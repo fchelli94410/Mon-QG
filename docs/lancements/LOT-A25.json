@@ -1,0 +1,163 @@
+{
+  "lot": "A25",
+  "demande": [
+    "Nuits louées : les réservations Booking de l'exercice sont lues en base, avec Abritel et Airbnb, sans aucun nom de voyageur gardé",
+    "Une plateforme est complète pour l'année quand les nuits lues ET le nombre de séjours lus égalent les jours loués et le nombre de séjours de son relevé fiscal annuel (DAC7)",
+    "La clé du bien loué une partie de l'année vaut nuits louées sur jours de l'année, écrite en fraction, jamais recopiée du cabinet",
+    "Des nuits encore à prouver donnent une clé basse et une clé haute, statut « à prouver »",
+    "Le calcul dépend du statut du loueur lu en base (jeu « statutbic »), jamais d'une constante : professionnel = charges COMMUNES multipliées par la clé ; non professionnel = charges communes entières et valeur locative de la période privée ajoutée ; frais propres aux voyageurs toujours entiers ; amortissement jamais réduit par ce lot",
+    "Le taux du cabinet reste affiché en comparaison seulement",
+    "Ce lot donne la clé et la méthode ; il ne modifie aucune charge ni aucune case de la liasse"
+  ],
+  "existant": "compta/faits/nuits.js (Abritel, Airbnb ; Booking toujours « sans fait »), api/_lmnp_nuits.js › compterBien (un seul comptage, gardé), api/_compta_faits_nuits.js (rangement), compta/preuves/part-privee.js (toujours « à prouver », clé jamais calculée), compta/faits/statut-bic.js (statut), compta/preuves/quote-part.js (part en centimes) ; cherché dans compta/, api/_compta*, config/ et tests/",
+  "preuve_de_fin": "Tests écrits avant, rouges puis verts ; en ligne, après les robots « Comptes intermédiaires » et « Classement » : le bien loué une partie de l'année a ses trois plateformes complètes, le total égal à celui compté à la main hors dépôt sur les relevés, une clé basse et une clé haute, statut « à prouver » avec trois raisons seulement : nuits du séjour direct, recettes du statut, pièces louées à l'année comme bureaux",
+  "cas_reels": [
+    {
+      "cas": "Réservations Booking d'un bien, réservations honorées et annulées mêlées, total égal au relevé fiscal annuel",
+      "attendu": "plateforme complète pour les douze mois, annulées comptées 0",
+      "piege": false
+    },
+    {
+      "cas": "Relevé annuel Abritel en PDF, plusieurs biens, le bloc d'un bien coupé par un changement de page",
+      "attendu": "jours loués rattachés au bon bien par le code postal de l'adresse du bien, jamais par l'adresse du propriétaire en tête de page",
+      "piege": true
+    },
+    {
+      "cas": "Relevé annuel Airbnb en CSV avec deux annonces du même compte",
+      "attendu": "chaque annonce rattachée par son numéro",
+      "piege": false
+    },
+    {
+      "cas": "Séjour à cheval sur deux années (arrivée le 31 décembre, ou départ en janvier)",
+      "attendu": "seules les nuits de l'année comptent ; la comparaison avec le relevé annuel ne prouve pas l'année ; le bien reste « à compléter » et la pièce qui débloque est nommée (réservations et relevé annuel de l'année suivante)",
+      "piege": true
+    },
+    {
+      "cas": "Nuits lues différentes des jours loués du relevé annuel",
+      "attendu": "plateforme non prouvée et écart dit avec les deux nombres",
+      "piege": true
+    },
+    {
+      "cas": "Voyageur jamais venu (NO_SHOW), 0 nuit imprimée",
+      "attendu": "0 nuit",
+      "piege": true
+    },
+    {
+      "cas": "Statut Booking jamais vu",
+      "attendu": "nuits à vérifier, jamais comptées en sûr",
+      "piege": true
+    },
+    {
+      "cas": "Même réservation présente dans deux fichiers",
+      "attendu": "comptée une fois ; versions différentes = à vérifier",
+      "piege": true
+    },
+    {
+      "cas": "Même nuit sur deux plateformes",
+      "attendu": "rouge, comme aujourd'hui, et aucune clé",
+      "piege": true
+    },
+    {
+      "cas": "Séjour payé en direct, reçu en banque, dates non prouvées par une pièce",
+      "attendu": "nuits à prouver, hors du total ; clé basse sans elles, clé haute avec elles",
+      "piege": true
+    },
+    {
+      "cas": "Nuit d'un séjour direct à prouver déjà louée par une plateforme",
+      "attendu": "pas comptée une seconde fois dans la clé haute",
+      "piege": true
+    },
+    {
+      "cas": "Pièces du même appartement louées comme bureaux à l'année à deux sociétés",
+      "attendu": "aucun jour ajouté aux nuits, et la clé reste « à prouver » avec cette raison tant que leur part des charges n'est pas tranchée",
+      "piege": true
+    },
+    {
+      "cas": "Séjour ancien régularisé cette année (paiement ou remboursement sans nuit de l'année)",
+      "attendu": "0 nuit, et il n'empêche plus la plateforme d'être complète si le relevé annuel est égal",
+      "piege": true
+    },
+    {
+      "cas": "Année bissextile",
+      "attendu": "diviseur 366",
+      "piege": true
+    },
+    {
+      "cas": "Statut professionnel lu mais ses recettes encore à prouver, ou statut absent",
+      "attendu": "clé montrée, statut « à prouver » avec la raison ; statut absent = aucune méthode choisie",
+      "piege": true
+    },
+    {
+      "cas": "Séjour de plus de 30 nuits",
+      "attendu": "hors du compteur courte durée, mais compté dans la comparaison au relevé annuel et dans les nuits louées de la clé",
+      "piege": true
+    },
+    {
+      "cas": "Statut non professionnel",
+      "attendu": "méthode « charges entières et valeur locative ajoutée » ; valeur locative absente = raison « à prouver », jamais nulle ni déduite",
+      "piege": true
+    },
+    {
+      "cas": "Annulation payée ou voyageur absent facturé, compté peut-être par le relevé annuel",
+      "attendu": "écart dit avec les nombres, plateforme non prouvée, jamais forcée",
+      "piege": true
+    },
+    {
+      "cas": "Un seul relevé annuel Booking pour deux établissements",
+      "attendu": "chaque ligne rattachée par le numéro d'établissement",
+      "piege": false
+    },
+    {
+      "cas": "Deux lignes du relevé annuel pour le même bien (même numéro ou même code postal), ou bloc d'un bien introuvable dans le PDF",
+      "attendu": "plateforme non prouvée, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Bien loué en entier (réponse de l'utilisateur, source écrite en config)",
+      "attendu": "plus de raison « surface non prouvée » pour ce bien ; elle reste pour un bien sans source",
+      "piege": false
+    },
+    {
+      "cas": "Même nombre de nuits mais nombre de séjours différent (compensation)",
+      "attendu": "plateforme non prouvée, écart dit",
+      "piege": true
+    },
+    {
+      "cas": "Plateforme du bien sans aucune activité dans l'année, donc absente du relevé annuel",
+      "attendu": "reste « à compléter » avec la pièce nommée ; aucun zéro supposé (cas absent en 2025 pour ce bien)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Colonnes absentes, ligne coupée, date ou nombre illisible : le fichier entier est « illisible », aucune de ses lignes n'est prise, le bien reste « à compléter » et le robot le compte ; jamais 0",
+    "service_sature": "OneDrive ou la base répond une erreur : l'opération échoue, rien n'est écrit, l'ancien jeu reste, le robot est rouge et recommence au passage suivant",
+    "donnee_absente": "Fichier de réservations ou relevé annuel absent, ou deux relevés annuels différents pour la même plateforme et la même année : plateforme non prouvée, pièce à fournir nommée ; aucune clé"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a59292082da8b95e5",
+    "verdict": "pro",
+    "avis": "Premier avis « non » (agent a3acfb75333b1d298) : bureaux loués à l'année, statut non professionnel et frais propres aux voyageurs mal traités ; cas ajoutés et attendus corrigés ; second avis « pro », aucun cas réel grave manquant"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Jeux « abritel », « airbnb », « nuits » et « statutbic » (version 2) en ligne et lus en base le 22/12/2026"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil LMNP prévenu le 22/12 de la liste exacte des fichiers ; il a répondu n'avoir commencé ni la 24 ni la 25"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Les deux relevés de réservations et les trois relevés annuels 2025 ouverts et lus dans OneDrive le 22/12/2026 ; texte du PDF lu avec la fonction du serveur"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Autres biens : leurs nuits ne changent que si leur relevé annuel est égal ; signature de la fin d'année complétée par le jeu du statut, donc recalcul au prochain « Classement » ; aucun nom de voyageur dans les faits, test à l'appui"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robots « Comptes intermédiaires » et « Classement » ; faits ajoutés seulement, rien d'effacé"
+    }
+  }
+}
