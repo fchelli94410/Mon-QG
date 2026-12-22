@@ -35,7 +35,7 @@ export function charges(f, texte) {
   const trouver = (/** @type {RegExp} */ re) => [...texte.matchAll(re)].map((m) => m[1]);
   /** @type {string[]} */ const direct = [], /** @type {string[]} */ demande = [];
   if (SCRIPT.test(f) || f.endsWith('.html')) {
-    direct.push(...trouver(/\b(?:from|import)\s*['"`](\.{0,2}\/[^'"`?]+)/g).map(depuis), ...trouver(/\breq(?:uire)?\(\s*['"`](\.{1,2}\/[^'"`?]+)/g).map(depuis));
+    direct.push(...trouver(/\b(?:from|import)\s*['"`](\.{0,2}\/[^'"`?]+)/g).map(depuis), ...trouver(/(?:\breq(?:uire)?|\)|\bnew URL)\(\s*['"`](\.{1,2}\/[^'"`?]+)/g).map(depuis));
     demande.push(...trouver(/\bimport\(\s*(?:\/\*.*?\*\/\s*)?['"`](\.{0,2}\/[^'"`?]+)/g).map(depuis));
   }
   // page ou script d'écran : balise, script ajouté à la volée, travailleur
@@ -50,9 +50,9 @@ export function charges(f, texte) {
   return { direct: uniques(direct), demande: uniques(demande).filter((c) => !direct.includes(c)) };
 }
 
-/** Un import() dont le chemin est calculé ne se contrôle pas : refusé dans le code de l'appli. @param {string} f @param {string} texte */
-export const chargeInconnue = (f, texte) => SCRIPT.test(f) && !f.startsWith('scripts/')
-  && /\bimport\(\s*(?!\s*(?:\/\*.*?\*\/\s*)?(?:'|"|`[^`$]*`|\)))/.test(texte.replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, ''));
+/** Un import() dont le chemin est calculé ne se contrôle pas : refusé. @param {string} f @param {string} texte */
+export const chargeInconnue = (f, texte) => SCRIPT.test(f)
+  && /\bimport\(\s*(?!\s*(?:\/\*.*?\*\/\s*)?(?:'|"|`[^`$]*`|\)))/.test(texte.replace(/^\s*(?:\/\/|\*|\/\*).*$|\s\/\/.*$/gm, ''));
 
 /** Ce qui existe vraiment dans le dépôt. Les tâches Windows du PC (« pc:… ») ne se lisent pas d'ici : non comparées.
  * @param {string} racine @param {string[]} outils noms des outils définis pour le connecteur (retirés compris) */

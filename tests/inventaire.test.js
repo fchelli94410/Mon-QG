@@ -128,10 +128,12 @@ test('robot gardé qui lance un fichier promis au retrait : refusé (chemin enti
   assert.match(fautes(i, r, { actions: new Set(['48']), outilsOfferts: ['lire'], lire: (x) => (x === '.github/r.yml' ? 'on: push\n  working-directory: robots\n  run: node v.mjs\n' : '') }).join(), /« robots\/v\.mjs » est « refaite » mais « \.github\/r\.yml », gardé, le charge/);
 });
 
-test('chemin d’import calculé : refusé dans le code de l’appli, un chemin écrit en entier passe', () => {
+test('chemin d’import calculé : refusé, un chemin écrit en entier passe', () => {
   assert.equal(chargeInconnue('api/a.js', 'await import(`./${nom}.js`);'), true);
   assert.equal(chargeInconnue('api/a.js', 'await import(chemin);'), true);
-  assert.equal(chargeInconnue('api/a.js', "// import(x)\nawait import('./b.js'); await import(`./c.js`);"), false);
+  assert.equal(chargeInconnue('api/a.js', "// import(x)\nawait import('./b.js'); await import(`./c.js`); // import(y)"), false);
+  assert.equal(chargeInconnue('scripts/a.mjs', 'await import(`${d}/x.js`);'), true);
+  assert.deepEqual(charges('api/a.js', "createRequire(import.meta.url)('./b.js'); fork(new URL('../robots/c.mjs', import.meta.url));").direct, ['api/b.js', 'robots/c.mjs']);
 });
 
 test('liste lue par git : fichier neuf vu, fichier ignoré et reste local à la racine laissés de côté, entrée inconnue suivie refusée', () => {
@@ -150,6 +152,12 @@ test('liste lue par git : fichier neuf vu, fichier ignoré et reste local à la 
     assert.deepEqual(r.robots, ['.github/workflows/r.yml', 'vercel:matin']);
     assert.deepEqual(r.ecrans, ['/a', 'public/a.html']);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('relecture 3 : ancien calcul dit « gardée », et ce qu’un écran ou un robot gardé lit encore dans un fichier promis au retrait', () => {
+  const inv = JSON.parse(lire('config/inventaire.json'));
+  for (const f of ['api/_lmnp_pieces.js', 'scripts/mesure-rapprochement.mjs']) assert.equal(inv.raisons[inv.fichiers[f]].statut, 'refaite', f);
+  for (const [b, mot] of [['_compta_etat.js', 'réglages'], ['_controle_controle.js', 'controles-nuit.yml'], ['_compta_points.js', 'compta-ui.js']]) assert.ok(inv.liensACouper[`api/home.js → api/${b}`].includes(mot), b);
 });
 
 test('statuts corrigés à la relecture 2 : gardés', () => {
