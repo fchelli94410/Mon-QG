@@ -1,5 +1,5 @@
 {
- "_note": "Inventaire de l'existant (feuille de route, action 67). Chaque ligne renvoie à une clé de « raisons », qui porte le statut : gardée = reste en service ; refaite = encore dans le dépôt, son travail est repris par l'action citée, puis elle est retirée ; abandonnée = retirée ou arrêtée, sinon écrite dans retraitEnAttente avec sa condition. liensACouper = un fichier gardé appelle encore, à la demande, un fichier promis au retrait : ce qu’il faut faire avant. Fichier, écran, robot ou outil nouveau = une ligne ici, sinon tests/inventaire.test.js bloque. « pc: » = tâche Windows, vue sur le PC le 22/12/2026.",
+ "_note": "Inventaire de l'existant (feuille de route, action 67). Chaque ligne renvoie à une clé de « raisons », qui porte le statut : gardée = reste en service ; refaite = encore dans le dépôt, son travail est repris par l'action citée, puis elle est retirée ; abandonnée = retirée ou arrêtée, sinon écrite dans retraitEnAttente avec sa condition. liensACouper = un fichier gardé appelle encore, à la demande, un fichier promis au retrait : ce qu’il faut faire avant. dossiers = raison des fichiers neufs d’un dossier qui ne sert qu’à une chose (une ligne à leur nom gagne). Ailleurs, fichier, écran, robot ou outil nouveau = une ligne ici, sinon tests/inventaire.test.js bloque. « pc: » = tâche Windows, vue sur le PC le 22/12/2026.",
  "raisons": {
   "organisation": {
    "statut": "gardée",
@@ -132,6 +132,9 @@
   "api/_outils_notes.js → api/_compta_chiffres.js": "Outil chiffres_compta du connecteur : lira les chiffres prouvés de la compta refaite (action 48).",
   "api/_outils_notes.js → api/_suivi_deduits.js": "Questions de l’ancien suivi dans l’outil etat_lmnp : à couper avec lui (action 51).",
   "api/_registre39c.js → api/_suivi_deduits.js": "Suivi des amortissements reportés de l’ancien registre : à couper avec les anciens contrôles (action 51)."
+ },
+ "dossiers": {
+  "compta/": "moteur"
  },
  "fichiers": {
   "api/_a_toi.js": "collecte",
@@ -514,6 +517,7 @@
   "compta/preuves/a-valider.js": "moteur",
   "compta/preuves/acquisitions-biens.js": "moteur",
   "compta/preuves/acquisitions-outils.js": "moteur",
+  "compta/preuves/acquisitions-paiement.js": "moteur",
   "compta/preuves/acquisitions-preuves.js": "moteur",
   "compta/preuves/acquisitions.js": "moteur",
   "compta/preuves/annees.js": "moteur",
@@ -527,6 +531,7 @@
   "compta/preuves/completude.js": "moteur",
   "compta/preuves/comptes.js": "moteur",
   "compta/preuves/config-lmnp.js": "moteur",
+  "compta/preuves/dotations-jours.js": "moteur",
   "compta/preuves/ecarts.js": "moteur",
   "compta/preuves/fec-complet.js": "moteur",
   "compta/preuves/fichier-direct.js": "moteur",
@@ -537,6 +542,7 @@
   "compta/preuves/intermediaires.js": "moteur",
   "compta/preuves/intermediaires.mjs": "moteur",
   "compta/preuves/joindre.js": "moteur",
+  "compta/preuves/juge-restaure.js": "moteur",
   "compta/preuves/lecture-scan.js": "moteur",
   "compta/preuves/lecture.mjs": "moteur",
   "compta/preuves/liasse-entiere.js": "moteur",
@@ -746,6 +752,7 @@
   "scripts/export-compta.mjs": "export-compta",
   "scripts/feuille-de-route.mjs": "outil-recette",
   "scripts/inventaire.mjs": "outil-recette",
+  "scripts/juge-restaure.mjs": "outil-recette",
   "scripts/lire-base.mjs": "outil-recette",
   "scripts/lire-qg.sh": "outil-recette",
   "scripts/mesure-rapprochement.mjs": "anciens-controles",
