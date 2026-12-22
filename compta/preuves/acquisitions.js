@@ -62,7 +62,7 @@
 //    20/21 nets de l'écriture : pas un apport si le paiement est prouvé par des lignes de banque d'un compte suivi, au centime, reliées à la
 //    facture (ou à l'acte) sans raison de paiement, sinon apport-paiement-a-prouver ; (2) ouverture_prouvee : ouverture de l'exercice
 //    (a-nouveaux.js) prouvée égale à la clôture de l'an dernier = plus de journal-ouverture-absent, ligne sous la tolérance du statut =
-//    a-nouveau-sous-tolerance ; (3) sansGerant : aucune source de gérant = aucun compte rendu exigé (complétude lue par completude.js).
+//    a-nouveau-sous-tolerance ; (3) sans gérant : déclaration positive sourcée par bien, jamais déduite d'une absence (complétude lue par completude.js).
 //  - correction de la 1re relecture « non » (acquisitions-15) : (G1) contrepartie 108 limitée aux comptes couverts par une source lue
 //    (contrepartie_exploitant.comptes_couverts : 21, achat d'une immobilisation corporelle réglé personnellement = débit 2183, crédit 108) ;
 //    comptes 20 = apport-exploitant ; compte suivi = id d'un compte de l'entité (completude.js › comptesSuivisEntite, seule définition),
