@@ -111,9 +111,15 @@
               "455870",
               "763800"
             ],
-            "regle": "écriture d'inventaire du cabinet : intérêts de comptes courants",
-            "source": null,
-            "piece": "comptes annuels des sociétés liées (une pièce par société nommée au libellé de la ligne ; ligne sans nom : société non nommée au libellé)"
+            "regle": "écriture d'inventaire du cabinet : intérêts de comptes courants d'associés à recevoir au 31/12",
+            "source": "Lot FCI-B2-3-5b (plan plan-B2-3-5b.md v2.1 « pro ») : PCG (règlement ANC 2014-03 à jour au 1er janvier 2026) art. 112-3 (produits de l'exercice sans tenir compte de leur date d'encaissement, lu le 22/12/2026) ; montant = intérêts imprimés pour l'entité dans le rapport spécial sur les conventions de la société débitrice (pièce de la société liée, lecteur rapport-conventions v3) ; comptes lus au grand livre du cabinet ; toute écriture de banque ou d'un autre journal sur ces comptes bloque la preuve",
+            "piece": "rapports spéciaux sur les conventions des sociétés liées (une société nommée au libellé de chaque ligne, après « Int CC - »)",
+            "preuve": {
+              "type": "interets-conventions",
+              "compte": "455870",
+              "produit": "763800",
+              "prefixe": "^Int CC - "
+            }
           },
           {
             "id": "abandons-cc",
@@ -243,7 +249,7 @@
         ],
         "aNouveaux": { "journal": "AN", "resultat": { "benefice": "120000", "perte": "129000" }, "source": "PCG art. 112-2 (règlement ANC 2024-07 du 06/12/2024, lu le 22/12/2026 sur anc.gouv.fr) : « Le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent. »" },
         "soldes": {
-          "_source": "Lot FCI-B2-3-2 : statut de chaque solde de l'exigence 32 quater (comptes courants 455, 467300, participations 261, titres 503128, produit de cession 767300) ; REFERENCE règle 16 (avances et parts lues sur les comptes des sociétés liées) ; état des pièces des sociétés liées = fouille OneDrive du 22/12/2026 (/mnt/project-files/refaire-zero/fci/fouille-comptes-courants.md), historique du compte-titres = lot B2-3-1 ; aucun document lu dans ce lot.",
+          "_source": "Lot FCI-B2-3-2 : statut de chaque solde de l'exigence 32 quater (comptes courants 455, 467300, participations 261, titres 503128, produit de cession 767300) ; REFERENCE règle 16 (avances et parts lues sur les comptes des sociétés liées) ; état des pièces des sociétés liées = fouille OneDrive du 22/12/2026 (/mnt/project-files/refaire-zero/fci/fouille-comptes-courants.md), historique du compte-titres = lot B2-3-1 ; aucun document lu dans ce lot. Lot FCI-B2-3-5b : compte d'intérêts de comptes courants (interets) prouvé par les rapports des conventions lus (intérêts imprimés pour l'entité), hors du lien par nom des comptes courants.",
           "racines": [
             "455",
             "261"
@@ -254,6 +260,9 @@
             "767300"
           ],
           "fouille": "22/12/2026",
+          "interets": {
+            "compte": "455870"
+          },
           "plusValue": {
             "compte": "767300",
             "entree": "cessions",
@@ -316,10 +325,6 @@
             "455010": {
               "etat": "introuvable",
               "piece": "comptes annuels 2024 et 2025 de la société liée"
-            },
-            "455870": {
-              "etat": "introuvable",
-              "piece": "convention de compte courant fixant les intérêts (aucune convention trouvée)"
             },
             "467300": {
               "etat": "introuvable",

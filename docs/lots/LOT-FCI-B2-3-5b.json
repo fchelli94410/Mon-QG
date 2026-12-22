@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-5b",
+  "objet": "intérêts de comptes courants prouvés par les rapports des conventions (pièce et solde du compte d'intérêts)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a75e983276fca88e7 (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c9cb1addaf038cd5eb57b94d4efc5a630e43b077",
+  "relu": "5f14819c9ce6685dab148ed660d34d5ff52f9a2e",
+  "rapport": "docs/lots/LOT-FCI-B2-3-5b-relecture.md",
+  "rapport_sha256": "20a6f75f81bb1804ca7433bacb26ed497baa305814888f5e5c144497c2224466"
+}

@@ -3,7 +3,8 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-11';
+import { contexteInterets, preuveInterets, soldeInterets, interetsImprimes } from './interets-entite.js';
+export const VERSION_INVENTAIRE = 'inventaire-entite-12';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -101,6 +102,12 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   const ordre = (/** @type {Ecriture} */ x) => `${x.compte}|${String(x.debit).padStart(15, '0')}|${String(x.credit).padStart(15, '0')}|${x.libelle}`;
   for (const [k, l] of pieces) pieces.set(k, [...l].sort((a, b) => ordre(a).localeCompare(ordre(b))));
   /** @type {Set<string>} */ const utilisees = new Set();
+  // lot B2-3-5b : intérêts de comptes courants (rubrique à preuve « interets-conventions »), contexte de l'exercice calculé une fois
+  const rubInt = /** @type {any} */ (cfg.rubriques.find((r) => r.preuve && r.preuve.type === 'interets-conventions'));
+  const titEntite = /** @type {any} */ (cfg).soldes && /** @type {any} */ (cfg).soldes.preuve ? String(/** @type {any} */ (cfg).soldes.preuve.titulaire || '') : '';
+  if (rubInt && !titEntite) erreurs.push('réglage : intérêts de comptes courants sans titulaire de l\'entité (soldes.preuve.titulaire)');
+  const ctxInt = rubInt && titEntite ? contexteInterets({ an, ecritures, journaux, journalAn: /** @type {any} */ (cfg).aNouveaux ? /** @type {any} */ (cfg).aNouveaux.journal : null, preuve: rubInt.preuve, titulaire: titEntite, conventions }) : null;
+  if (ctxInt && ctxInt.erreur) erreurs.push(ctxInt.erreur);
   const sortie = [...pieces.values()].sort((a, b) => `${a[0].date}|${a[0].piece}|${a[0].journal}`.localeCompare(`${b[0].date}|${b[0].piece}|${b[0].journal}`)).map((lignes) => {
     const { journal, piece, date } = lignes[0];
     const deb = lignes.reduce((s, l) => s + l.debit, 0), cre = lignes.reduce((s, l) => s + l.credit, 0);
@@ -122,7 +129,9 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
       if (lignes.some((l) => (parCompte.has(l.compte) || contreparties.has(l.compte)) && !lu.has(l.compte))) raisons.push(RAISONS_INVENTAIRE.totalRefuse);
     }
     const type = rubriques.length === 1 && /** @type {Rubrique} */ (rubriques[0]).preuve ? /** @type {any} */ (rubriques[0]).preuve.type : null;
-    const preuve = type === 'titres' ? preuveTitres({ an, date, lignes, rubrique: /** @type {Rubrique} */ (rubriques[0]), raisons, titres, ouverture, utilisees })
+    const r0 = /** @type {Rubrique} */ (rubriques[0]);
+    const preuve = type === 'interets-conventions' ? (ctxInt ? preuveInterets({ lignes, raisons, permises: [RAISONS_INVENTAIRE.pieceNonLue(r0.piece), ...(r0.action ? [RAISONS_INVENTAIRE.action(r0.action)] : [])], ctx: ctxInt }) : { ok: false, raisons: [], docs: [] })
+      : type === 'titres' ? preuveTitres({ an, date, lignes, rubrique: /** @type {Rubrique} */ (rubriques[0]), raisons, titres, ouverture, utilisees })
       : preuveIcne({ an, date, lignes, rubriques: /** @type {Rubrique[]} */ (rubriques), raisons, ecritures, icne, ouverture });
     return { journal, piece, date, rubriques: rubriques.map((r) => /** @type {Rubrique} */ (r).id), statut: preuve.ok ? 'prouvee' : 'a-prouver', raisons: preuve.ok ? [] : [...new Set([...raisons, ...preuve.raisons])], preuves: preuve.ok ? preuve.docs : [],
       ...(preuve.ok && preuve.notes && preuve.notes.length ? { notes: preuve.notes } : {}),
@@ -135,7 +144,7 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
   /** @type {any} */ const cfgSoldes = /** @type {any} */ (cfg).soldes;
   const rubTitres = /** @type {any} */ (cfg.rubriques.find((r) => r.preuve && r.preuve.type === 'titres'));
-  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes, conventions, { an, sortie, titres, cessions, compteTitres: rubTitres ? rubTitres.preuve.compte : null, journalAn: cfgAn ? cfgAn.journal : null }) : null;
+  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes, conventions, { an, sortie, titres, cessions, compteTitres: rubTitres ? rubTitres.preuve.compte : null, journalAn: cfgAn ? cfgAn.journal : null }, ctxInt ? { ctx: ctxInt, sortie, rubriqueId: rubInt.id } : null) : null;
   const compteurs = {
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
     prouvees: sortie.filter((p) => p.statut === 'prouvee').length, aProuver: sortie.filter((p) => p.statut === 'a-prouver').length, sansStatut: sortie.filter((p) => !p.statut).length,
@@ -185,17 +194,22 @@ function preuveIcne({ an, date, lignes, rubriques, raisons, ecritures, icne, ouv
  * rapport ne se rattache à aucun autre compte ; une seule phrase de solde au nom de l'entité (motif c.preuve.titulaire) ; attendu =
  * +montant si « créditeur » chez la société (créance de l'entité, débit − crédit positif), −montant si « débiteur » ; égal au solde
  * retenu → « prouvee » (preuves : rapport, phrase). Jamais de preuve sans solde retenu.
- * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }>, preuve?: { entree: string, racine: string, titulaire: string }, plusValue?: { compte: string, entree: string } }} c
+ * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }>, preuve?: { entree: string, racine: string, titulaire: string }, plusValue?: { compte: string, entree: string }, interets?: { compte: string } }} c
  * @param {Convention[] | { horsControle: number } | null} [conventions] (horsControle : un document de l'entrée non contrôlé, aucun lien)
  * @param {{ an: number, sortie: any[], titres: Titres | null, cessions: Cessions | null, compteTitres: string | null, journalAn: string | null } | null} [pv] (lot B2-3-4b)
- * @returns {{ compte: string, solde: number | null, statut: string, raisons: string[], preuves?: string[] }[]}
+ * @param {{ ctx: any, sortie: any[], rubriqueId: string } | null} [it] (lot B2-3-5b : intérêts de comptes courants)
+ * @returns {{ compte: string, solde: number | null, statut: string, raisons: string[], preuves?: string[], notes?: string[] }[]}
  */
-function soldesEntite(ecritures, totaux, c, conventions = null, pv = null) {
+function soldesEntite(ecritures, totaux, c, conventions = null, pv = null, it = null) {
   const pris = (/** @type {string} */ x) => (c.racines || []).some((r) => x.startsWith(r)) || (c.comptes || []).includes(x);
   /** @type {Map<string, number>} */ const somme = new Map();
   for (const e of ecritures) if (pris(e.compte)) somme.set(e.compte, (somme.get(e.compte) || 0) + e.debit - e.credit);
-  const comptes = [...new Set([...somme.keys(), ...Object.keys(totaux || {}).filter(pris)])].sort();
-  const liens = c.preuve && conventions ? liensConventions(comptes, totaux, conventions, c.preuve.racine) : new Map();
+  // lot B2-3-5b : compte d'intérêts (soldes.interets, facultatif) hors du lien par nom ; ajouté s'il est absent mais imprimé dans un rapport
+  const cInt = c.interets && it ? String(c.interets.compte) : null;
+  const presents = [...new Set([...somme.keys(), ...Object.keys(totaux || {}).filter(pris)])];
+  const ajoute = !!cInt && !presents.includes(cInt) && interetsImprimes(it && it.ctx);
+  const comptes = [...presents, ...(ajoute && cInt ? [cInt] : [])].sort();
+  const liens = c.preuve && conventions ? liensConventions(comptes.filter((x) => x !== cInt), totaux, conventions, c.preuve.racine) : new Map();
   /** solde retenu : total imprimé entier = Σ des écritures lues, sinon null avec sa raison */
   const soldeDe = (/** @type {string} */ x) => {
     const t = totaux && totaux[x];
@@ -207,8 +221,17 @@ function soldesEntite(ecritures, totaux, c, conventions = null, pv = null) {
   const pvRes = c.plusValue && pv ? preuvePlusValue({ ...pv, ecritures, totaux, compte: c.plusValue.compte, solde: soldeDe(c.plusValue.compte).solde }) : null;
   return comptes.map((x) => {
     /** @type {string[]} */ const raisons = [];
+    if (ajoute && x === cInt && it) {
+      const r = soldeInterets({ ecritures, solde: null, sortie: it.sortie, rubriqueId: it.rubriqueId, ctx: it.ctx });
+      return { compte: x, solde: null, statut: 'a-prouver', raisons: r.ok ? [] : r.raisons };
+    }
     const { solde, raison } = soldeDe(x);
     if (raison) raisons.push(raison);
+    if (cInt && x === cInt && it) {
+      const r = soldeInterets({ ecritures, solde, sortie: it.sortie, rubriqueId: it.rubriqueId, ctx: it.ctx });
+      if (r.ok && solde !== null) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: r.preuves, notes: r.notes };
+      return { compte: x, solde, statut: 'a-prouver', raisons: [...raisons, ...(r.ok ? [] : r.raisons)] };
+    }
     const p = c.pieces && c.pieces[x];
     if (pvRes && c.plusValue && x === c.plusValue.compte) {
       if (pvRes.ok) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: pvRes.preuves };
