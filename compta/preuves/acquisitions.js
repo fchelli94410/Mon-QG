@@ -55,7 +55,7 @@
 //    du vendeur même collé (sous-chaîne) et hors de la racine 20/21 de l'achat ; loyers et recettes du même bien (config) écartés ;
 //    double passage cherché de même en sous-chaîne.
 //  - lot A-5a-2a2e (acquisitions-13, MOYEN et FAIBLE de la relecture du lot A-5a-2a2d), même règle mouvementsInverses étendue : mots
-//    d'annulation complétés (config) et comparés à partir d'un début de mot ; motifs de loyer (mots, plateformes) en mots entiers ;
+//    d'annulation complétés (config) et cherchés en sous-chaîne dans le libellé net sans espaces (1re relecture « non ») ; motifs de loyer (mots, plateformes) en mots entiers ;
 //    plateforme = champ dédié de config/intermediaires.json ; ligne de paiement classée en charge = paiement-ligne-en-charge ; crédit FEC
 //    758/775 au nom du vendeur = contre-passation-possible ; relevés et comptes rendus prouvés complets jusqu'au 31/12 + fenetre_jours.
 import { createRequire } from 'node:module';
@@ -92,6 +92,8 @@ const sommeSure = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s ==
  * d'un mot de t (radical), jamais le milieu ; sinon mots entiers seulement @param {any} t @param {any} x @param {boolean} debut */
 const motsDans = (t, x, debut) => { const ws = net(t).split(' '), ms = net(x).split(' ').filter(Boolean);
   return ms.length > 0 && ws.some((_, i) => ms.every((m, k) => { const w = ws[i + k]; return w != null && (w === m || (debut && k === ms.length - 1 && w.startsWith(m))); })); };
+/** texte net sans espaces (mots d'annulation en sous-chaîne, 1re relecture « non » du lot A-5a-2a2e) @param {any} t */
+const colle = (t) => net(t).replace(/ /g, '');
 /** date AAAA-MM-JJ lue en JJ/MM (texte de complétude) @param {string} d */
 const jjmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
@@ -307,11 +309,11 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     .filter((/** @type {any} */ s) => s && s[PL.champ] === true && s.banque && s.banque.sens === PL.banque_sens && typeof s.banque.libelle === 'string')
     .map((/** @type {any} */ s) => new RegExp(`(?:^| )(?:${s.banque.libelle})(?: |$)`, 'i'));
   /** loyer ou recette de location (lot A-5a-2a2d, GRAVE) : libellé non vide qui porte une plateforme ou un mot de location EN MOTS ENTIERS
-   * (lot A-5a-2a2e, MOYEN), aucun mot d'annulation ou de remboursement (à partir d'un début de mot, jamais au milieu), montant différent
+   * (lot A-5a-2a2e, MOYEN), aucun mot d'annulation ou de remboursement (cherché en sous-chaîne dans le libellé net sans espaces : 1re relecture « non » du lot A-5a-2a2e), montant différent
    * de l'achat et de la facture @param {any} t @param {any} m @param {number} achat @param {any} facture */
   const loyer = (t, m, achat, facture) => { const n = net(t);
     return typeof t === 'string' && n !== '' && (plateformes.some((x) => x.test(n)) || MI.motifs_loyer.mots.some((/** @type {string} */ x) => motsDans(n, x, false)))
-      && !MI.mots_annulation.some((/** @type {string} */ x) => motsDans(n, x, true)) && Math.abs(m) !== achat && !(facture && Math.abs(m) === Math.abs(facture.montant)); };
+      && !MI.mots_annulation.some((/** @type {string} */ x) => colle(n).includes(colle(x))) && Math.abs(m) !== achat && !(facture && Math.abs(m) === Math.abs(facture.montant)); };
   /**
    * RÈGLE DE PRUDENCE GÉNÉRALE (correction de la 1re relecture « non » du lot A-5a-2a2c ; remplace les cas épars des lots A-5a-2a2 à
    * A-5a-2a2c) : un achat n'est « prouvee » que si AUCUN mouvement inverse n'est possiblement lié. Mouvement inverse : ligne de banque
