@@ -786,6 +786,23 @@
           "familles": [],
           "couverture": "annuelle",
           "_source": "Lot C2-2c5 (22/12/2026) : relevé annuel du compte excédent professionnel CA (« AAAA - Relevé annuel épargne professionnelle »), rangé dans le dossier unique 222 - Banque ; lu en faits par le lecteur commun (compta/faits/releve-epargne-pro.js) ; ses intérêts courus non échus imprimés au 31/12 prouvent la part de l'exercice des intérêts payés en N+1 (journal de l'entité, config journal-entites › od.interets_suivants.annuel). Aucune famille de classement (lignes de banque inchangées)."
+        },
+        {
+          "id": "loyer",
+          "lecteur": "convention-loyer",
+          "compte": "chelsy-ca-courant",
+          "dossier": "221 - Juridique",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - Avenant convention loyer [A-Z0-9]+ - Chelsy Invest\\.pdf$",
+          "familles": [
+            6
+          ],
+          "couverture": "contrat",
+          "reference": "CI010121",
+          "beneficiaire": "Chelsy Invest",
+          "signes": [
+            "bf6a42b459f9022cb89617df1ce03dc00dcac233b74f6801d2f14c02686a3ac1"
+          ],
+          "_source": "Lot C2-2c7 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c7.md) : avenant 1 de la convention CI010121 (bureau mis à disposition par le gérant), fait le 01/01/21, scan « AV_CI010121.pdf » (90 - Archives/…/avant 2021) copié dans 221 - Juridique sous le nom du motif ; deux signatures vues à l'image le 22/12/2026 (empreinte du PDF dans « signes ») ; l'acte décrit le bénéficiaire « Chelsy Invest » avec le RCS de FCI : erreur de l'acte, l'utilisateur a confirmé le 22/12/2026 (oui écrit) que l'avenant est celui de Chelsy. Aucun avenant postérieur connu (le projet de contrat 2027, non signé, cite les avenants 2015, 01/01/2018 et 01/01/2021). Règle 11 (22/12/2026) : contrat + paiement en banque ; compte PCG 6132 locations immobilières. Limite : un 2e avenant rangé sous ce motif qui touche l'exercice = « en double », plus rien ne prouve."
         }
       ]
     }
