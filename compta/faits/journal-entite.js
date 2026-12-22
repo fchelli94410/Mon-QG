@@ -293,7 +293,11 @@ export function journalEntite(e) {
     const r = c.releves.filter((x) => x.au <= `${an}-12-31`).sort((a, b) => a.au.localeCompare(b.au)).slice(-1)[0];
     if (r) soldes[c.compte] = { date: r.au, solde: r.nouveau };
   }
+  // lot FCI-B3-34-8 : compte de banque sans relevé, mouvements repris du journal de banque du cabinet (statut « repris-cabinet »)
+  const bc = cfg.banque_cabinet ? banqueCabinet({ an, cfg, ecrituresGl: e.ecrituresGl || null }) : null;
+  if (bc) od.push(...bc.od);
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
+  if (bc) controlerBanqueCabinet(j, bc, cfg, statuts, e.fec.length > 0);
   // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
   if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
   // lot FCI-B3-78a-3c : compte rendu des ventes (nombres seulement), écritures VE comptées dans le journal construit
@@ -316,6 +320,66 @@ export function journalEntite(e) {
   for (const [app, gl] of Object.entries(cfg.correspondance || {})) if (aProuver.has(String(gl))) aProuver.add(app);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
   return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0, anAppli: new Set(ouv.map((o) => String(o.compte))) }) }; // lot FCI-B3-33-1d-2
+}
+
+/**
+ * Lot FCI-B3-34-8 (cas /mnt/project-files/refaire-zero/fci/cas-B3-34-8.md v4, relu « pro » sous conditions) : compte de banque de config
+ * (banque_cabinet.compte) dont aucun relevé de l'exercice n'est lu après une date : ses mouvements sont repris, jour par jour, des lignes
+ * du journal de banque du cabinet (banque_cabinet.journal) lues au grand livre (faits « ecriture » du texte en vigueur). Statut des
+ * jambes « repris-cabinet » : hors PROUVES, donc jamais prouvé ; la validation du cabinet n'est pas une preuve. Un jour repris doit
+ * être équilibré, toucher le compte de banque, et chaque jambe doit être un numéro de compte ou un auxiliaire de la table d'alias
+ * (compte client de config) ; sinon le jour n'est pas repris et la raison est écrite. Fonction pure.
+ * @param {{ an: number, cfg: any, ecrituresGl: { compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null }} o
+ */
+export function banqueCabinet({ an, cfg, ecrituresGl }) {
+  const B = cfg.banque_cabinet;
+  if (!Array.isArray(ecrituresGl)) return { od: [], refus: ['grand livre du cabinet non lu'], jours: 0 };
+  const aux = new Set(Object.values((cfg.aux_libelle && cfg.aux_libelle.alias) || {}).map(String));
+  const client = cfg.ventes && cfg.ventes.client ? String(cfg.ventes.client) : null;
+  /** @type {Map<string, any[]>} */ const parJour = new Map();
+  for (const x of ecrituresGl) {
+    if (x.journal !== B.journal || !String(x.date || '').startsWith(`${an}-`)) continue;
+    const l = parJour.get(String(x.date)) || []; l.push(x); parJour.set(String(x.date), l);
+  }
+  /** @type {any[]} */ const od = []; /** @type {string[]} */ const refus = [];
+  for (const [date, xs] of [...parJour.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const lignes = xs.map((x) => /^\d{3,}$/.test(String(x.compte)) ? { compte: String(x.compte), aux: null }
+      : aux.has(String(x.compte)) && client ? { compte: client, aux: String(x.compte) } : null);
+    const d = xs.reduce((s, x) => s + x.debit, 0), c = xs.reduce((s, x) => s + x.credit, 0);
+    if (lignes.some((y) => !y)) { refus.push(`${date} : jambe sur un compte inconnu`); continue; }
+    if (d !== c || !Number.isInteger(d)) { refus.push(`${date} : jour non équilibré`); continue; }
+    if (!xs.some((x) => String(x.compte) === String(B.compte))) { refus.push(`${date} : aucune jambe au compte de banque`); continue; }
+    od.push({ journal: B.journal, date, piece: `${B.journal}-${date}`, lib: 'Mouvements de banque repris du grand livre du cabinet', source: `banque-cabinet-${date}`, statut: 'repris-cabinet',
+      lignes: xs.map((x, i) => ({ ...lignes[i], debit: x.debit, credit: x.credit, statut: 'repris-cabinet', raison: B.mention })) });
+  }
+  return { od, refus, jours: parJour.size };
+}
+
+/**
+ * Lot FCI-B3-34-8 : contrôles de la reprise (conditions du relecteur), écrits dans UN statut sans compte : il reste une cause globale de
+ * la liasse (toutes les cases calculées « à prouver », bilan jamais juste). Contrôles : virement interne soldé au centime ; chaque jambe
+ * reprise au virement interne égale à une ligne de banque lue (sens inverse) au plus banque_cabinet.delai_jours après ; ouverture lue
+ * (FEC de l'exercice précédent rangé) ; compte de banque soldé au 31/12 ; solde lu en cours d'exercice : « non vérifié » (capture non
+ * rangée en base, lot suivant).
+ * @param {any} j @param {{ od: any[], refus: string[] }} bc @param {any} cfg @param {any[]} statuts @param {boolean} fecRange
+ */
+export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange) {
+  const B = cfg.banque_cabinet, vi = String(cfg.virement_interne), delai = Number.isInteger(B.delai_jours) ? B.delai_jours : 5;
+  const repris = j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith('banque-cabinet-'));
+  const banque = j.ecritures.filter((/** @type {any} */ x) => x.origine === 'banque');
+  const jambesVi = repris.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => String(y.compte) === vi).map((/** @type {any} */ y) => ({ date: x.date, m: y.debit - y.credit })));
+  const recue = jambesVi.every((v) => banque.some((/** @type {any} */ x) => x.date >= v.date && x.date <= plusJours(v.date, delai)
+    && x.lignes.some((/** @type {any} */ y) => String(y.compte) === vi && y.debit - y.credit === -v.m)));
+  const soldeBanque = j.balance[String(B.compte)] ? j.balance[String(B.compte)].solde : 0;
+  const ctl = [
+    `jours repris ${repris.length}${bc.refus.length ? `, non repris : ${bc.refus.join(', ')}` : ''}`,
+    `virement interne ${j.controles.virement_interne_solde === 0 ? 'soldé' : 'non soldé'}`,
+    `réception sur le compte suivi ${jambesVi.length && recue ? 'égale' : 'non vérifiée'}`,
+    `ouverture ${fecRange ? 'lue (FEC de l\'exercice précédent)' : 'non lue'}`,
+    `compte de banque ${soldeBanque === 0 ? 'soldé au 31/12' : 'non soldé au 31/12'}`,
+    'solde lu en cours d\'exercice non vérifié (capture non rangée en base)'
+  ];
+  statuts.push({ quoi: 'banque reprise du cabinet', statut: 'a-prouver', raison: `${B.mention} Contrôles : ${ctl.join(' ; ')}` });
 }
 
 /**

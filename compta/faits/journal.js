@@ -35,6 +35,14 @@ export function controlerConfigJournal(c) {
   if (!c || typeof c !== 'object') return ['config absente'];
   for (const k of ['attente', 'virement_interne']) if (!num(c[k])) err.push(`${k} : numéro de compte attendu`);
   if (!c.ouverture || !/^[A-Z0-9]{2,6}$/.test(c.ouverture.code || '')) err.push('ouverture : code de journal attendu');
+  // lot FCI-B3-34-8 : banque reprise du grand livre du cabinet (compte, journal du cabinet, mention « Non prouvé » affichée)
+  if (c.banque_cabinet !== undefined) {
+    const B = c.banque_cabinet || {};
+    if (!num(B.compte)) err.push('banque_cabinet.compte : numéro de compte attendu');
+    if (!/^[A-Z0-9]{1,6}$/.test(B.journal || '')) err.push('banque_cabinet.journal : code de journal du cabinet attendu');
+    if (typeof B.mention !== 'string' || !B.mention.startsWith('Non prouvé : ') || B.mention.length < 60) err.push('banque_cabinet.mention : texte « Non prouvé : … » attendu');
+    if (B.delai_jours !== undefined && !(Number.isInteger(B.delai_jours) && B.delai_jours >= 0 && B.delai_jours <= 10)) err.push('banque_cabinet.delai_jours : entier de 0 à 10 attendu');
+  }
   for (const [id, n] of Object.entries(c.comptes || {})) if (!num(n)) err.push(`comptes.${id} : numéro de compte attendu`);
   for (const [id, j] of Object.entries(c.journaux || {})) if (!j || !/^[A-Z0-9]{2,6}$/.test(j.code || '')) err.push(`journaux.${id} : code attendu`);
   for (const id of Object.keys(c.comptes || {})) if (!(c.journaux || {})[id]) err.push(`journaux.${id} : journal absent`);

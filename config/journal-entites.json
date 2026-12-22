@@ -193,6 +193,7 @@
       "virement_interne": "580000",
       "annulation": "580000",
       "_annulation": "Virement rejeté et son annulation (statut « annulee » du classement, même compte, montants opposés au centime) : passés par le compte de transit 580000 (Plan de comptes du PCG : 58 virements internes), soldé à 0 ; le cabinet ne passe pas ces deux lignes.",
+      "banque_cabinet": { "compte": "512002", "journal": "BR", "delai_jours": 5, "mention": "Non prouvé : calculé avec des mouvements BRED repris du grand livre du cabinet, sans relevé BRED après le 10/01/2025. D'autres mouvements ne sont pas exclus. Une égalité avec le cabinet ne prouve rien : le montant vient de lui.", "_source": "Lot FCI-B3-34-8 (cas fci/cas-B3-34-8.md v4 relu « pro » sous conditions) : compte BRED fermé, aucun relevé après celui du 10/01 ; mouvements repris du journal de banque BR du grand livre 2025 du cabinet, jamais prouvés (C. com. art. L123-14 al. 1 : comptes réguliers et sincères ; la tenue du cabinet n'est pas une pièce)." },
       "ouverture": { "code": "AN", "lib": "A-nouveaux", "an_solde_nul": true, "a_prouver": "à-nouveau = solde de clôture du FEC de l'exercice précédent ; décision d'affectation et liasse de l'exercice précédent non lues (action 32 ter)" },
       "plan_comptes": true,
       "comparaison": "a-comparer",
