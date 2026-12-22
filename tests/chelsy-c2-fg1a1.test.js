@@ -48,9 +48,9 @@ test('FG1a1-1 : attestation conforme (tirets –, entrées sur deux lignes, apos
   assert.equal(r.clos, AN); assert.equal(r.periode, AN);
   assert.deepEqual(r.associes, [{ forme: 'physique', nom: 'Jean DUPONT', parts: 98, pct: 980 }, { forme: 'morale', nom: 'SARL EXEMPLE', parts: 2, pct: 20 }]);
   assert.deepEqual(Object.values(r.phrases), [true, true, true, true]);
-  // pourcentage décimal en dixièmes : 99,5 % = 995
-  const r2 = lireAttestation(texte({ parts: '200', valeur: '50', p1: '199', pc1: '99,5', p2: '1', pc2: '0,5' }));
-  assert.deepEqual(r2.refus, []); assert.deepEqual(r2.associes.map((a) => a.pct), [995, 5]);
+  // pourcentage décimal en dixièmes : 87,5 % = 875 (répartition inventée)
+  const r2 = lireAttestation(texte({ parts: '400', valeur: '25', p1: '350', pc1: '87,5', p2: '50', pc2: '12,5' }));
+  assert.deepEqual(r2.refus, []); assert.deepEqual(r2.associes.map((a) => a.pct), [875, 125]);
   assert.equal(norm('a\u00a0b’c – d\n  e'), 'a b\'c - d e');
 });
 
