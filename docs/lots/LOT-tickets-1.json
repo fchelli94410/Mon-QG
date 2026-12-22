@@ -1,0 +1,167 @@
+{
+  "lot": "tickets-1",
+  "objet": "Une page à plusieurs tickets : le ticket demandé montré seul, avec sa place",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agents Sonnet indépendants a88d780f85b8837ed et a5d4c98f805a93ca8",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "eb576a671816709f9776797eb47a0e61f24657f1",
+  "relu": "202efa80261890ed68c43b51644eb7043093ecd0",
+  "rapport": "docs/lots/LOT-tickets-1-relecture.md",
+  "rapport_sha256": "5b6e4fe3f33b176f829bd931c48bbe167b8bf58eda334c5f5b23d1a9185a79a8",
+  "regles_comptables": "aucune : affichage seulement, aucune pièce, aucun montant, aucun lien et aucune preuve ne changent",
+  "fin": {
+    "points": [
+      {
+        "demande": "Une page porte plusieurs tickets : l'écran « Papiers à valider » montre le ticket concerné seul, avec sa place sur la page (« en haut à gauche »)",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : ticket montré seul », trois tailles, captures regardées ; tests/places-tickets.test.js : « ticket demandé, place donnée »"
+      },
+      {
+        "demande": "Un ticket lu pareil par deux lecteurs, ou effacé pour les deux, n'est plus demandé à l'utilisateur",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « plus demandé »"
+      },
+      {
+        "demande": "Affichage seulement : aucune pièce, aucun montant, aucun lien avec la banque ne change ; un ticket plus demandé reste « à prouver »",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « ticket demandé, place donnée » et « plus demandé » : base identique hors marques, robot des scans compris"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Ticket encore demandé, sa place donnée sur une page de plusieurs tickets",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « ticket demandé, place donnée » ; tests/papiers-a-valider.test.js : « écran : ticket montré seul », trois tailles, captures regardées"
+      },
+      {
+        "cas": "Ticket lu pareil par deux lecteurs (même montant et même date que la note, ou date absente de la note)",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « plus demandé »"
+      },
+      {
+        "cas": "Champ effacé pour les deux lecteurs",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « plus demandé » (rang 4)"
+      },
+      {
+        "cas": "Page à plusieurs tickets sans place donnée",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « ticket demandé, place donnée » : écran comme avant sans marque"
+      },
+      {
+        "cas": "Papier avec une réponse de l'utilisateur, même partielle ou « je ne sais pas », puis marqué « plus demandé »",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « réponse de l’utilisateur »"
+      },
+      {
+        "cas": "Pièce notée à nouveau avec un autre montant, une autre date ou un autre vendeur",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « deux tickets » : notée autrement, la question revient"
+      },
+      {
+        "cas": "Même place, ou place qui recouvre plus d'un cinquième de celle d'un autre ticket de la page",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « refus sans rien écrire » et « deux tickets »"
+      },
+      {
+        "cas": "Place hors de la page, trop petite (moins de 3 % d'un côté), page absente ou différente de la note",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « refus sans rien écrire »"
+      },
+      {
+        "cas": "Deux lecteurs de même nom, ou « plus demandé » sans les deux lectures, ou deux lectures différentes",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « refus sans rien écrire » et « reste demandé »"
+      },
+      {
+        "cas": "Page couchée redressée par l'écran",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « page tournée » ; tests/places-tickets.test.js : « image »"
+      },
+      {
+        "cas": "Choix proposés : montants des autres tickets de la page",
+        "fait": false,
+        "raison": "Fait, sauf un cas laissé exprès : si les deux lecteurs disent le champ effacé et que le ticket reste demandé, les choix de la page restent, sans cadre, plutôt que la note seule avec un « Oui »"
+      },
+      {
+        "cas": "L'utilisateur feuillette vers une page",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « image » ; tests/papiers-a-valider.test.js : « écran : ticket montré seul », trois tailles, captures regardées"
+      },
+      {
+        "cas": "Photo (pas un PDF)",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « refus sans rien écrire » ; tests/places-tickets.test.js : « image »"
+      },
+      {
+        "cas": "Même fichier rangé deux fois",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « pannes »"
+      },
+      {
+        "cas": "Les deux lecteurs ne montrent pas le même endroit de la page, ou un seul donne une place",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « refus sans rien écrire »"
+      },
+      {
+        "cas": "Note sans montant mais montant lu, champ lu par un seul lecteur, ou lecture différente de la note",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « reste demandé, rien écrit »"
+      },
+      {
+        "cas": "L'utilisateur doute du ticket montré, même dans un PDF d'une seule page",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : ticket montré seul », trois tailles, captures regardées (pages = 1 et 2)"
+      },
+      {
+        "cas": "Aucune ligne lue par la machine dans la place, ou place des lignes inconnue",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « page tournée »"
+      },
+      {
+        "cas": "Pièce notée à nouveau : ancienne marque de la même page",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « deux tickets »"
+      },
+      {
+        "cas": "Deux envois au même moment sur le même fichier",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « pannes » : trois envois ensemble"
+      },
+      {
+        "cas": "Ticket retiré à tort de l'écran",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « plus demandé » : un nouvel envoi le remet"
+      },
+      {
+        "cas": "Un champ concordant ou effacé deux fois, l'autre non",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « reste demandé, rien écrit »"
+      },
+      {
+        "cas": "L'utilisateur annule sa réponse sur un ticket marqué « plus demandé »",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « réponse de l’utilisateur »"
+      },
+      {
+        "cas": "Réponse envoyée pour un ticket marqué pendant que la page était ouverte",
+        "fait": true,
+        "preuve": "tests/places-tickets.test.js : « réponse de l’utilisateur »"
+      },
+      {
+        "cas": "Le même ticket après une nouvelle marque de place",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : ticket montré seul », trois tailles, captures regardées : adresse avec la page et la place"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/places-tickets.test.js : « refus sans rien écrire » : envoi mal formé, tout refusé",
+      "service_sature": "tests/places-tickets.test.js : « pannes » : écriture perdue dite, base muette rendue en erreur",
+      "donnee_absente": "tests/places-tickets.test.js : « refus sans rien écrire » et « pannes » : marque illisible = écran comme avant"
+    },
+    "tests": "npm test après fusion de main et recette : résultat au rapport du passage de recette ; suite complète avant fusion : un seul échec (outil absent de la cartographie), corrigé",
+    "retour_arriere": "git revert du lot ; pour une marque, nouvel envoi avec demander vrai et sans lectures",
+    "controle_en_ligne": "À faire après mise en ligne : pièces relues avant et après avec chercher_base (identiques), liste de l'écran relue"
+  }
+}
