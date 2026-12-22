@@ -1,0 +1,149 @@
+// Lot e65-mesures (22/12/2026, feuille de route action 65) : mesures 2026 figées en config AVANT tout code du bloc E.
+// Écrit avant config/mesures-2026.json. Le test bloque si :
+//  - une déclaration exigée par l'action 65 manque pour une entité, ou un formulaire du calendrier (action 75) n'est ni repris ni écarté ;
+//  - un canal sort de la liste fermée, n'a pas sa source officielle https, ou un EDI n'a pas de partenaire nommé ;
+//  - une échéance n'est pas celle du calendrier (même formulaire, même entité) ou l'application diffère du calendrier ;
+//  - un nombre de cases diffère du fichier de cases recompté ;
+//  - un compte suivi manque, est inconnu, ou un relevé numéroté est compté 12 ;
+//  - une valeur ressemble à un numéro de compte, un montant ou une fin de numéro (dépôt public).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const lire = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+const M = lire('config/mesures-2026.json');
+const CAL = lire('config/calendrier.json');
+const SUIVIS = lire('config/comptes-suivis.json');
+
+const ENTITES = ['LMNP', 'FCI', 'CHELSY', 'perso'];
+const CANAUX = ['EFI', 'EDI-TDFC', 'saisie en ligne', 'guichet unique'];
+const APPLICATIONS = ["s'applique", 'à confirmer', 'sans objet'];
+const EXIGEES = {
+  LMNP: ['2031', '2033'],
+  FCI: ['2065', '2033', '2572', 'CA3', 'DAS2', '2561', '2777', 'greffe'],
+  CHELSY: ['2065', '2033', '2572', 'CA3', 'DAS2', '2561', '2777', 'greffe'],
+  perso: ['2042'],
+};
+const NUMEROTE = "tous les numéros de l'année, sans trou";
+const texte = (/** @type {unknown} */ v) => typeof v === 'string' && v.trim().length >= 15;
+
+/** Hôte d'une URL officielle admise pour un formulaire (domaine exact, jamais une sous-chaîne). */
+function hoteAdmis(/** @type {string} */ url, /** @type {string} */ formulaire) {
+  let h;
+  try { h = new URL(url); } catch { return false; }
+  if (h.protocol !== 'https:') return false;
+  if (formulaire === 'greffe') return h.hostname === 'inpi.fr' || h.hostname === 'www.inpi.fr';
+  return h.hostname === 'impots.gouv.fr' || h.hostname.endsWith('.impots.gouv.fr');
+}
+
+/** Entité d'une échéance du calendrier : LMNP, FCI, CHELSY ; une autre valeur seule = le foyer (perso), sans écrire de prénom. */
+function entitesEcheance(/** @type {{ qui?: string[] }} */ e) {
+  const connues = ['LMNP', 'FCI', 'CHELSY'];
+  const qui = (e.qui || []).map((q) => String(q).toUpperCase());
+  return qui.map((q) => (connues.includes(q) ? q : 'perso'));
+}
+
+const echeance = (/** @type {string} */ id) => CAL.echeances.find((/** @type {any} */ e) => e.id === id);
+const listeCal = (/** @type {string} */ f) => CAL.declarations.liste.find((/** @type {any} */ d) => d.formulaire === f);
+
+test('e65 : chaque déclaration exigée par l’action 65 est présente une fois par entité', () => {
+  for (const d of M.declarations) assert.ok(ENTITES.includes(d.entite), `entité inconnue ${d.entite}`);
+  const cles = M.declarations.map((/** @type {any} */ d) => `${d.entite}|${d.formulaire}`);
+  assert.equal(new Set(cles).size, cles.length, 'déclaration en double');
+  const manquent = Object.entries(EXIGEES).flatMap(([en, fs]) => fs.filter((f) => !cles.includes(`${en}|${f}`)).map((f) => `${en}|${f}`));
+  assert.deepEqual(manquent, []);
+});
+
+test('e65 : chaque formulaire du calendrier (action 75) est repris ou écarté avec sa raison', () => {
+  const repris = new Set(M.declarations.map((/** @type {any} */ d) => d.formulaire));
+  const ecartes = new Map(M.ecartes.map((/** @type {any} */ e) => [e.formulaire, e.raison]));
+  for (const { formulaire } of CAL.declarations.liste) {
+    assert.ok(repris.has(formulaire) || texte(ecartes.get(formulaire)), `${formulaire} ni repris ni écarté avec raison`);
+  }
+  for (const f of ecartes.keys()) assert.ok(listeCal(f), `écarté inconnu du calendrier : ${f}`);
+});
+
+test('e65 : canal en liste fermée, source officielle https, EDI avec partenaire, rien pour « sans objet »', () => {
+  for (const d of M.declarations) {
+    const n = `${d.entite}|${d.formulaire}`;
+    assert.ok(APPLICATIONS.includes(d.application), `${n} : application ${d.application}`);
+    if (d.application === 'sans objet') {
+      assert.equal(d.canal, null, `${n} : canal pour une déclaration sans objet`);
+      assert.ok(texte(d.raison), `${n} : raison absente`);
+      continue;
+    }
+    assert.ok(CANAUX.includes(d.canal), `${n} : canal ${d.canal}`);
+    assert.equal(d.canal === 'guichet unique', d.formulaire === 'greffe', `${n} : guichet unique réservé aux comptes au greffe`);
+    if (d.canal === 'EDI-TDFC') assert.ok(texte(d.partenaire), `${n} : EDI sans partenaire nommé`);
+    assert.ok(hoteAdmis(d.source, d.formulaire), `${n} : source non officielle ${d.source}`);
+    assert.ok(texte(d.sourceDit), `${n} : ce que dit la source manque`);
+  }
+});
+
+test('e65 : échéances = celles du calendrier, même formulaire, même entité, même application', () => {
+  for (const d of M.declarations) {
+    const n = `${d.entite}|${d.formulaire}`;
+    assert.ok(Array.isArray(d.echeances), `${n} : echeances absent`);
+    if (d.echeances.length === 0) assert.ok(texte(d.sansEcheance), `${n} : sans échéance et sans raison`);
+    const lc = listeCal(d.formulaire);
+    for (const id of d.echeances) {
+      const e = echeance(id);
+      assert.ok(e, `${n} : échéance inconnue ${id}`);
+      assert.ok(lc && lc.echeances.includes(id), `${n} : ${id} n'est pas une échéance du formulaire au calendrier`);
+      assert.ok(entitesEcheance(e).includes(d.entite), `${n} : ${id} est d'une autre entité`);
+      const app = e.applicabilite || "s'applique";
+      assert.equal(d.application, app, `${n} : application différente du calendrier (${id})`);
+    }
+    if (d.periode2026) assert.ok(texte(d.periode2026), `${n} : période 2026 sans raison`);
+  }
+});
+
+test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écrire » avec raison', () => {
+  for (const d of M.declarations) {
+    const n = `${d.entite}|${d.formulaire}`;
+    const c = d.cases;
+    assert.ok(c && typeof c === 'object', `${n} : cases absent`);
+    if (c.fichier === undefined) {
+      assert.ok(texte(c.aEcrire), `${n} : ni fichier ni raison`);
+      assert.equal(c.nombre, undefined, `${n} : nombre sans fichier source`);
+      continue;
+    }
+    const liste = lire(c.fichier);
+    const compte = liste.cases.filter((/** @type {any} */ x) => c.formulaires.includes(x.formulaire)).length;
+    assert.equal(c.nombre, compte, `${n} : ${c.nombre} cases écrites, ${compte} dans ${c.fichier}`);
+    assert.equal(c.version, liste.version, `${n} : version de la liste`);
+    assert.ok(texte(c.statut), `${n} : statut du millésime absent`);
+  }
+});
+
+test('e65 : chaque compte suivi présent une fois, rythme juste, numérotés jamais comptés 12', () => {
+  const ids = SUIVIS.comptes.map((/** @type {any} */ c) => c.id);
+  const mes = M.comptes.map((/** @type {any} */ c) => c.id);
+  assert.deepEqual([...mes].sort(), [...ids].sort());
+  for (const c of M.comptes) {
+    const s = SUIVIS.comptes.find((/** @type {any} */ x) => x.id === c.id);
+    if (s.numeros === true) assert.equal(c.rythme, 'numerote', `${c.id} : numéroté en config`);
+    const attendu = { mensuel: 12, annuel: 1, numerote: NUMEROTE }[/** @type {'mensuel'|'annuel'|'numerote'} */ (c.rythme)];
+    assert.notEqual(attendu, undefined, `${c.id} : rythme ${c.rythme}`);
+    assert.equal(c.attendus, attendu, `${c.id} : attendus`);
+  }
+  for (const h of M.horsSuivi) {
+    assert.ok(!ids.includes(h.id), `${h.id} est déjà suivi`);
+    assert.ok(texte(h.raison) && texte(h.attendu), `${h.id} : raison ou attendu`);
+  }
+});
+
+test('e65 : « juste » défini, points hors lot dits avec leur raison', () => {
+  for (const k of ['statuts', 'ecritures', 'cases', 'juge']) assert.ok(M.juste[k], `juste.${k}`);
+  assert.deepEqual(M.juste.statuts, ['juste', 'écart', 'à prouver']);
+  for (const k of ['siren', 'format']) assert.ok(M.horsLot[k] && M.horsLot[k].fait === false && texte(M.horsLot[k].raison), `horsLot.${k}`);
+});
+
+test('e65 : dépôt public, aucun numéro de compte, montant ni fin de numéro', () => {
+  const brut = JSON.stringify(M).replace(/"https:\/\/[^"]+"/g, '""');
+  assert.doesNotMatch(brut, /\d{5,}/, 'cinq chiffres de suite');
+  assert.doesNotMatch(brut, /€/, 'montant en euros');
+  assert.doesNotMatch(brut, /\d+,\d{2}\b/, 'nombre décimal');
+  assert.doesNotMatch(brut, /…\s?\d{4}/, 'fin de numéro de compte');
+  assert.doesNotMatch(brut, /\bFR\d{2}/, 'IBAN');
+});
