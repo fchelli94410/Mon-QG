@@ -1,0 +1,46 @@
+// Place prise par la base (22/12/2026, état des lieux, D1) : la base gratuite de Supabase passe en lecture seule au-delà de sa limite
+// (supabase.com/docs/guides/platform/database-size) et personne ne surveillait sa taille. Chaque soir, avec
+// les compteurs de la nuit (memoire.yml, op=garde quoi=mesures, api/_mesures.js › mesuresServeur) : taille lue par la Metrics API de Supabase (supabase.com/docs/guides/observability/metrics, lecture
+// seule, rien à créer dans la base), alerte rouge ouverte à partir du seuil, fermée toute seule en dessous.
+// Taille illisible = même alerte, avec la raison : jamais un faux « tout va bien ». Limite et seuil : config/organisation.json › base.
+import { createRequire } from 'node:module';
+const req = createRequire(import.meta.url);
+const REGLAGES = req('../config/organisation.json').base;
+export const NOM_ALERTE = 'Place de la base de données';
+
+/** Taille totale des bases, en octets, dans le texte des métriques ; null si elle n'y est pas. @param {string} texte */
+export function octetsBase(texte) {
+  for (const [nom, unite] of /** @type {[string, number][]} */ ([['pg_database_size_bytes', 1], ['pg_database_size_mb', 1024 * 1024]])) {
+    const v = [...String(texte).matchAll(new RegExp(`^${nom}(?:\\{[^}]*\\})?\\s+(\\S+)`, 'gm'))].map((m) => Number(m[1]));
+    if (v.length && v.every((x) => Number.isFinite(x) && x >= 0) && v.some((x) => x > 0)) return v.reduce((s, x) => s + x, 0) * unite;
+  }
+  return null;
+}
+
+async function lireMetriques() {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
+  if (!url || !cle) throw new Error('base pas branchée');
+  const r = await fetch(`${url}/customer/v1/privileged/metrics`, { headers: { Authorization: 'Basic ' + Buffer.from('service_role:' + cle).toString('base64') }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`métriques ${r.status}`);
+  return r.text();
+}
+
+/**
+ * @param {{ lire?: () => Promise<string>, reglages?: { limite_mo: number, alerte_pct: number }, alerter?: (o: { robot: string, lien: string, detail: string, continu: boolean }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any> }} [o]
+ */
+export async function tailleBase({ lire = lireMetriques, reglages = REGLAGES, alerter, retablir } = {}) {
+  const g = alerter && retablir ? null : await import('./_garde.js');
+  const ouvrir = alerter || /** @type {any} */ (g).alerte, fermer = retablir || /** @type {any} */ (g).retabli;
+  const limite = reglages.limite_mo, lien = 'https://supabase.com/docs/guides/platform/database-size';
+  let octets = null, raison = 'métrique absente';
+  try { octets = octetsBase(await lire()); } catch (e) { raison = String(/** @type {any} */ (e).message || e).slice(0, 40); }
+  if (octets === null) {
+    await ouvrir({ robot: NOM_ALERTE, lien, detail: `taille illisible (${raison})`, continu: true });
+    return { ok: false, mo: null, limite_mo: limite, alerte: true, erreur: raison };
+  }
+  const mo = Math.round(octets / 1024 / 1024), haut = mo >= limite * reglages.alerte_pct / 100;
+  if (haut) await ouvrir({ robot: NOM_ALERTE, lien, detail: `${mo} Mo pris sur ${limite} permis`, continu: true });
+  else await fermer({ robot: NOM_ALERTE });
+  return { ok: true, mo, limite_mo: limite, alerte: haut };
+}

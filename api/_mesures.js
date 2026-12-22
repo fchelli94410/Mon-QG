@@ -308,5 +308,7 @@ export async function mesuresServeur() {
   const base = (await import('./_coeur/base.js')).baseSupabase();
   const m = await mesuresNuit({ base });
   const t = /** @type {any} */ (await tirageDuMois({ base }).catch((e) => ({ fait: false, erreur: e.message })));
-  return { ok: true, jour: m.jour, effaces: m.effaces.length, ratés: Object.entries(m.compteurs).filter(([, v]) => v && typeof v === 'object' && v.ok === false).map(([k]) => k), tirage: t.fait ? t.liste.length : t.raison || t.erreur };
+  // 22/12 (état des lieux, D1) : place prise par la base, avec sa propre alerte ; une panne ici ne casse pas les compteurs, elle est dite
+  const place = await (await import('./_taille_base.js')).tailleBase().catch((e) => ({ ok: false, erreur: String(e.message).slice(0, 80) }));
+  return { ok: true, place, jour: m.jour, effaces: m.effaces.length, ratés: Object.entries(m.compteurs).filter(([, v]) => v && typeof v === 'object' && v.ok === false).map(([k]) => k), tirage: t.fait ? t.liste.length : t.raison || t.erreur };
 }

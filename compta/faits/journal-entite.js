@@ -35,6 +35,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   sci?: { sci: any[], a_prouver: string[] } | null,
  *   jur?: { pv_affectation: any, a_prouver?: string[] } | null,
  *   assureurs?: Record<string, string> | null,
+ *   ecrituresGl?: { compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
  *   inventaire?: { version_code: string, pieces: any[] } | null }} e
  */
@@ -314,7 +315,7 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-2b-1 : correspondance inverse : un compte du grand livre « à prouver » marque CHAQUE compte de l'appli qui y correspond
   for (const [app, gl] of Object.entries(cfg.correspondance || {})) if (aProuver.has(String(gl))) aProuver.add(app);
   for (const c of aProuver) if (j.balance[c]) j.balance[c].statut = 'a-prouver';
-  return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver) };
+  return { journal: j, statuts, comparaison: comparer(j, e.gl, cfg, aProuver, { an, ecrituresGl: e.ecrituresGl || null, fecRange: e.fec.length > 0, anAppli: new Set(ouv.map((o) => String(o.compte))) }) }; // lot FCI-B3-33-1d-2
 }
 
 /**
@@ -571,10 +572,10 @@ export function marquerAProuver(j, filtre, raison) {
 
 /**
  * Comparaison compte par compte au grand livre du cabinet (le cabinet n'est jamais le juge : il est « à comparer »).
- * @param {any} j journal @param {{ totaux: Record<string, { debit: number, credit: number, solde: number }> } | null} gl @param {any} cfg
+ * @param {any} j journal @param {{ totaux: Record<string, { debit: number, credit: number, solde: number }>, ecritures?: { egaux?: string[] } } | null} gl @param {any} cfg
  * @param {Set<string>} [aProuver] comptes (de l'appli ou du grand livre) rendus « à prouver » par un statut
  */
-export function comparer(j, gl, cfg, aProuver = new Set()) {
+export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ opts = null) {
   if (!gl) return { lignes: [], egaux: 0, ecarts: 0, sansCause: 0, absent: true };
   const vers = cfg.correspondance || {}; // compte de l'appli → compte du grand livre (même compte si absent)
   const causes = cfg.causes || {}; // compte du grand livre → { cause, article }
@@ -594,6 +595,17 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
     x.appli.push(`${c}/${a}`); x.debit += /** @type {any} */ (v).debit; x.credit += /** @type {any} */ (v).credit; x.solde += /** @type {any} */ (v).solde;
     m.set(g, x);
   }
+  // lot FCI-B3-33-1d-2 (option ouverture.an_solde_nul) : compte de bilan absent de l'appli dont le grand livre n'a QUE des à-nouveaux
+  // détaillés (journal d'ouverture réglé, 1er jour de l'exercice) de solde nul, Σ des écritures = total imprimé (compte « égal » du jeu
+  // du grand livre : aucune écriture refusée), FEC N-1 rangé et aucun à-nouveau de l'appli (solde de clôture N-1 nul)
+  const anSoldeNul = (/** @type {string} */ g, /** @type {any} */ a, /** @type {any} */ c) => {
+    if (!opts || !cfg.ouverture || cfg.ouverture.an_solde_nul !== true || !Array.isArray(opts.ecrituresGl) || opts.fecRange !== true) return false;
+    if (a.appli.length || c.solde !== 0 || c.debit !== c.credit || !(c.debit > 0) || !/^[1-5]\d/.test(g) || (opts.anAppli && opts.anAppli.has(g))) return false;
+    if (!((gl.ecritures && gl.ecritures.egaux) || []).includes(g)) return false;
+    const es = opts.ecrituresGl.filter((/** @type {any} */ x) => String(x.compte) === g);
+    return es.length > 0 && es.every((/** @type {any} */ x) => x.journal === cfg.ouverture.code && x.date === `${opts.an}-01-01`)
+      && es.reduce((s, /** @type {any} */ x) => s + x.debit, 0) === c.debit && es.reduce((s, /** @type {any} */ x) => s + x.credit, 0) === c.credit;
+  };
   /** @type {any[]} */ const lignes = [];
   for (const g of [...new Set([...m.keys(), ...Object.keys(gl.totaux)])].sort()) {
     const a = m.get(g) || { gl: g, appli: [], debit: 0, credit: 0, solde: 0, statut: 'prouve' }, c = gl.totaux[g] || { debit: 0, credit: 0, solde: 0 };
@@ -608,7 +620,7 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
     // solde égal, mouvements différents (le cabinet extourne puis repasse, l'appli solde directement) : règle fixe « solde-egal »,
     // seulement pour un compte prouvé ; la liasse ne reprend que les soldes
     const deuxCotes = a.appli.length > 0 && !!gl.totaux[g]; // un compte absent d'un côté n'est jamais « solde-egal » (flux manquant)
-    const cause = egal ? null : kOk ? k.cause : ap ? 'a-prouver' : deuxCotes && a.solde === c.solde ? 'solde-egal' : null;
+    const cause = egal ? null : kOk ? k.cause : ap ? 'a-prouver' : deuxCotes && a.solde === c.solde ? 'solde-egal' : anSoldeNul(g, a, c) ? 'an-solde-nul' : null;
     lignes.push({ gl: g, appli: a.appli, appli_debit: a.debit, appli_credit: a.credit, appli_solde: a.solde, gl_debit: c.debit, gl_credit: c.credit, gl_solde: c.solde, egal, cause, article: !egal && kOk ? k.article || null : null, statut: ap ? 'a-prouver' : a.statut });
   }
   // résultat AVANT IS (produits − charges des classes 6 et 7, hors 695 et 699) : appli et grand livre (feuille de route 37)
