@@ -87,7 +87,7 @@ export const LECTEURS = {
     plus: (lu) => ({ forme: lu.forme, mois: lu.mois, lignes: lu.lignes.length }), annee: () => null, couvre: () => false },
   // lot FCI-31d-1 : facture émise (vente) ; contrôles d'ensemble de l'exercice (copie, n° en double, doublon, séquence)
   'facture-emise': { version: VERSION_FACTURE_EMISE, type: 'facture-emise', faits: faitsFactureEmise, lecture: lectureFactureEmise, nom: nomFactureEmise,
-    plus: (lu) => ({ numero: lu.numero, date: lu.date }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble },
+    plus: (lu) => ({ numero: lu.numero, date: lu.date, ...(lu.htBasDePage !== null ? { ht_bas_de_page: lu.htBasDePage } : {}) }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble },
   // lot FCI-31e-1 : relevé ou attestation d'un contrat d'assurance ; plusieurs contrats dans une entrée : unicité par (année, contrat)
   'releve-assureur': { version: VERSION_ASSUREUR, type: 'releve-assureur', faits: faitsReleveAssureur, lecture: lectureAssureur, nom: () => [], plus: () => ({}),
     annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.contrat },

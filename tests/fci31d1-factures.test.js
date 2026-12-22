@@ -97,6 +97,76 @@ test('FCI31d1-4b : relecture 1 : n° OCR douteux, avoir, montant tronqué, date 
   assert.ok(lireFactureEmise(tableur({ siren: `Tel 99${E.siren}11` }), O).aProuver.includes(R.siren));
 });
 
+/** modèle tableur avec l'en-tête des lignes de prestation (montants inventés) @param {any} p */
+const complet = (p) => {
+  const base = p.base ?? '1 000.00 €', tva = p.tva ?? '200.00 €'; // inventé
+  return tableur({ ...p }).split('\n').flatMap((l) => (/Prestation en Régie/.test(l) ? [l, ...Array(p.entetes ?? 1).fill('   Désignation            Quantité      Prix Unitaire        Montant HT'), ...(p.lignes ?? [`Mission exemple /              1         ${base}         ${base}`, 'suite du texte 8000 contacts'])]
+    : /Base HT/.test(l) ? [`   Base HT        Taux TVA      Montant TVA            Total HT           ${p.ht ?? base}`]
+      : /Total TVA/.test(l) ? [`   ${base}       ${p.taux ?? '20.00'}       ${p.tvaTableau ?? tva}             Total TVA          ${tva}`, ...(p.tableauPlus ?? [])]
+        : /Total TTC/.test(l) ? [`                                                         Total TTC          ${p.ttc ?? '1 200.00 €'}`] : [l])).join('\n'); // inventé
+};
+
+test('ventes-lecture-1 : date sans deux chiffres lue seulement si une seule lecture existe au calendrier', () => {
+  for (const [d, attendu] of [['1/31/2025', '2025-01-31'], ['31/1/2025', '2025-01-31'], ['3/3/2025', '2025-03-03'], ['2/28/2025', '2025-02-28']]) {
+    const lu = lireFactureEmise(tableur({ date: d }), O);
+    assert.equal(lu.date, attendu, d); assert.deepEqual(lu.aProuver, [], d);
+  }
+  for (const d of ['2/3/2025', '12/3/2025', '1/2/2025']) { const lu = lireFactureEmise(tableur({ date: d }), O); assert.equal(lu.date, null, d); assert.deepEqual(lu.aProuver, [R.ambigue], d); }
+  for (const d of ['12/31/2025', '2/30/2025', '0/5/2025', '1/31/25', '13/31/2025']) { const lu = lireFactureEmise(tableur({ date: d }), O); assert.equal(lu.date, null, d); assert.deepEqual(lu.aProuver, [R.date], d); }
+});
+
+test('ventes-lecture-1 : date lue autrement que jj/mm/aaaa : la date imprimée reste gardée dans le fait', () => {
+  const t = tableur({ date: '1/31/2025' }), r = faitsFactureEmise({ texte: t, octetsSha: sha(t), nom: '2025-01-31 - Facture 101 - FCI.pdf', id: 'a', cfg: E });
+  assert.equal(r.faits[0][1].date, '2025-01-31'); assert.equal(r.faits[0][1].champs.date_imprimee, '1/31/2025');
+  const u = tableur({}), q = faitsFactureEmise({ texte: u, octetsSha: sha(u), nom: 'x', id: 'a', cfg: E });
+  assert.equal('date_imprimee' in q.faits[0][1].champs, false);
+});
+
+test('ventes-lecture-1 : référence en plusieurs mots ; n° coupé, montant ou date en lettres jamais devinés', () => {
+  const lu = lireFactureEmise(tableur({ ref: 'contrat REF0001' }), O);
+  assert.deepEqual([lu.numero, lu.date, lu.reference, lu.aProuver], ['101', '2025-03-12', 'contrat REF0001', []]);
+  for (const p of [{ n: '10 1' }, { n: '10', ref: '1REF0001' }, { n: '10', ref: '1. REF0001' }, { n: '104 777' }, { ref: 'contrat 1 200.00 €' }, { ref: 'contrat 50 €' }, { ref: `contrat ${'x'.repeat(40)}` }, { ref: 'contrat     autre colonne' }, { date: 'Le 3 mars 2025' }, { date: 'mars 3', n: '2025' }]) { // inventé
+    const x = lireFactureEmise(tableur(p), O);
+    assert.equal(x.numero, null, JSON.stringify(p)); assert.ok(x.aProuver.includes(R.numero), JSON.stringify(p));
+  }
+});
+
+test('ventes-lecture-1 : Total HT contredit par tout le reste = Base HT imprimée ; Total HT lu gardé et signalé', async () => {
+  const juste = lireFactureEmise(complet({}), O);
+  assert.deepEqual([juste.ht, juste.htBasDePage, juste.aProuver], [100000, null, []]);
+  const t = complet({ ht: '9 000.00 €' }), lu = lireFactureEmise(t, O); // inventé
+  assert.deepEqual([lu.ht, lu.tva, lu.ttc, lu.htBasDePage, lu.aProuver], [100000, 20000, 120000, 900000, []]);
+  const nom = '2025-03-12 - Facture 101 - FCI.pdf', r = faitsFactureEmise({ texte: t, octetsSha: sha(t), nom, id: 'a', cfg: E });
+  assert.equal(r.faits[0][1].champs.ht_bas_de_page, 900000); assert.equal(r.faits[0][1].champs.ht, 100000);
+  const faits = creerFaits(stockageMemoire());
+  const jeu = await rangerDocuments('at', 2025, { documents: [{ id: 'a', empreinte: sha(t), texte: t }] },
+    { faits, lister: async () => ({ ok: true, fichiers: [{ id: 'a', nom }] }), telecharger: async () => ({ empreinte: sha(t) }), classement: async () => ({ ok: true }), maintenant: new Date('2026-12-21T00:00:00Z') }, 'FCI', 'ventes');
+  assert.equal(jeu.ok, true, jeu.erreur);
+  const doc = (await faits.jeuActif('documents-fci-ventes', 2025)).valeur.docs[0];
+  assert.equal(doc.ht_bas_de_page, 900000); assert.deepEqual(doc.a_prouver, []);
+});
+
+test('ventes-lecture-1 : une seule condition fausse = « HT + TVA différent du TTC », jamais remplacé', () => {
+  const faux = { ht: '9 000.00 €' }; // inventé
+  const cas = {
+    'deux lignes de prestation': { lignes: ['Mission un      1      600.00 €      600.00 €', 'Mission deux      1      400.00 €      400.00 €'] }, // inventé
+    'ligne différente de la base': { lignes: ['Mission un      1      900.00 €      900.00 €'] }, // inventé
+    'aucune ligne chiffrée': { lignes: ['Mission un'] },
+    'en-tête imprimé deux fois': { entetes: 2 },
+    'en-tête absent': { entetes: 0 },
+    'débours hors tableau': { ttc: '1 250.00 €' }, // inventé
+    'TVA du tableau différente du Total TVA': { tvaTableau: '210.00 €' }, // inventé
+    'tableau à deux taux': { tableauPlus: ['   100.00 €       10.00       10.00 €'] } // inventé
+  };
+  for (const [quoi, p] of Object.entries(cas)) { const lu = lireFactureEmise(complet({ ...faux, ...p }), O); assert.ok(lu.aProuver.includes(R.somme), quoi); assert.equal(lu.ht, 900000, quoi); assert.equal(lu.htBasDePage, null, quoi); }
+  // TVA différente de base × taux (taux légal, somme juste) : HT non remplacé
+  const t = lireFactureEmise(complet({ ...faux, tva: '100.00 €', ttc: '1 100.00 €' }), O); // inventé
+  assert.ok(t.aProuver.includes(R.somme)); assert.equal(t.ht, 900000);
+  // Total HT non lu : rien de changé
+  const n = lireFactureEmise(complet({ ht: 'illisible' }), O);
+  assert.equal(n.ht, null); assert.ok(n.aProuver.includes(R.montants));
+});
+
 test('FCI31d1-5 : faits et lecture tirée des faits ; nom du fichier contrôlé, jamais source', () => {
   const t = tableur({}), r = faitsFactureEmise({ texte: t, octetsSha: sha(t), nom: '2025-03-12 - Facture 101 - FCI.pdf', id: 'a', cfg: E });
   assert.deepEqual(r.aProuver, []); assert.equal(r.faits.length, 1);

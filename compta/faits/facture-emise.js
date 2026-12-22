@@ -2,14 +2,16 @@
 // entité (vente) lue une fois et rangée en FAITS (api/_faits.js). Texte « pdftotext -layout », ou OCR en colonnes pour un scan,
 // envoyé par le robot « Journal de banque ». Valeurs IMPRIMÉES seulement, lues dans le TEXTE (jamais dans le nom du fichier,
 // qui est fait d'après la date imprimée) :
-//   1 fait « facture » : montant = Total TTC, date = date de la facture (jj/mm/aaaa seulement), reference = « Votre référence »,
+//   1 fait « facture » : montant = Total TTC, date = date de la facture (jj/mm/aaaa, ou une seule lecture possible), reference = « Votre référence »,
 //     tiers_imprime = client (1re ligne du bloc du destinataire), champs { etiquette "facture", numero, ht, tva, taux_centiemes,
 //     siren_ok 0/1 }.
+// v2 (lot ventes-lecture-1, 22/12/2026) : date sans deux chiffres lue si une seule lecture existe au calendrier ; référence en plusieurs
+// mots ; Total HT contredit par tout le reste de la facture = Base HT imprimée (Total HT lu gardé : ht_bas_de_page, non bloquant).
 // Deux modèles lus : tableur (en-tête « Date | Numéro de facture | Votre référence » puis la ligne des valeurs ; « Total HT »,
 // « Total TVA », « Total TTC » ; taux sous « Taux TVA ») et « FACTURE N°n » (« Date d'émission : », « Référence client : »,
 // « Facturé à : », « TVA (t%) », « Total TTC » ; HT = la seule valeur de la colonne « Montant HT » quand une seule ligne est imprimée).
 // Contrôles (tout échec = document « à prouver », raison fermée) : SIREN de l'entité imprimé (CGI art. 242 nonies A : mentions
-// obligatoires) ; n° et date lus une seule fois ; date jj/mm/aaaa (« 2/3/2025 » = date ambiguë) ; client lu ; HT + TVA = TTC au
+// obligatoires) ; n° et date lus une seule fois ; date jj/mm/aaaa (« 2/3/2025 » = ambiguë, « 1/31/2025 » = lue) ; client lu ; HT + TVA = TTC au
 // centime ; TVA = HT × taux imprimé à 1 centime près ; taux légal (taux de la configuration de l'entité).
 // Contrôles d'ensemble de l'exercice (controlesEnsemble) : copie (tout identique : un seul document compté), n° en double (contenus
 // différents), doublon possible (n° différents, tout le reste identique), autre exercice, séquence (n° manquants, n° décroissant).
@@ -59,14 +61,36 @@ const iso = (/** @type {string} */ d) => {
   return j.getUTCFullYear() === Number(m[3]) && j.getUTCMonth() === Number(m[2]) - 1 && j.getUTCDate() === Number(m[1]) ? `${m[3]}-${m[2]}-${m[1]}` : null;
 };
 const chiffres = (/** @type {string} */ s) => String(s || '').replace(/\D/g, '');
+/** date « a/b/aaaa » sans deux chiffres (lot ventes-lecture-1) : jour/mois et mois/jour essayés au calendrier ; les dates possibles,
+ * différentes : une seule = date certaine, deux = ambiguë ; null si ce n'est pas cette forme @param {string | null} d */
+const lecturesDate = (d) => {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(d || '')); if (!m || (m[1].length === 2 && m[2].length === 2)) return null;
+  const [a, b] = [m[1].padStart(2, '0'), m[2].padStart(2, '0')];
+  return [...new Set([iso(`${a}/${b}/${m[3]}`), iso(`${b}/${a}/${m[3]}`)].filter((x) => x !== null))];
+};
+/** Base HT imprimée, si toute la facture la confirme contre un Total HT qui ne tombe pas juste (lot ventes-lecture-1) : tableau de TVA
+ * à une ligne, une seule ligne de prestation chiffrée, dont le montant = base ; base + TVA = TTC ; TVA du tableau = Total TVA ;
+ * TVA = base × taux à 1 centime près. Une condition fausse = null @param {string[]} lignes @param {number} tva @param {number} ttc */
+function baseConfirmee(lignes, tva, ttc) {
+  const indices = (/** @type {RegExp} */ re) => lignes.flatMap((l, i) => (re.test(l) ? [i] : []));
+  const ib = indices(/Base HT\s+Taux TVA\s+Montant TVA/i), id = indices(/D[ée]signation.*Montant HT/i);
+  if (ib.length !== 1 || id.length !== 1 || id[0] > ib[0]) return null;
+  const valeurs = new RegExp(String.raw`^\s*(${MT})\s*€?\s+(\d{1,2}[.,]\d\d)\s*%?\s+(${MT})`);
+  const suite = lignes.slice(ib[0] + 1).filter((l) => l.trim()), v = suite.map((l) => valeurs.exec(l)).filter((m) => m);
+  if (v.length !== 1 || !valeurs.test(suite[0])) return null; // une 2e ligne de même forme = deux taux
+  const m = /** @type {RegExpExecArray} */ (v[0]), base = montantImprime(m[1]), taux = Math.round(Number(m[2].replace(',', '.')) * 100);
+  const prestations = lignes.slice(id[0] + 1, ib[0]).map((l) => [...l.matchAll(new RegExp(MT, 'g'))]).filter((x) => x.length);
+  if (base === null || prestations.length !== 1 || montantImprime(prestations[0][prestations[0].length - 1][0]) !== base) return null;
+  return base + tva === ttc && montantImprime(m[3]) === tva && Math.abs(Math.round((base * taux) / 10000) - tva) <= 1 ? base : null;
+}
 
 /**
  * @param {string} texte @param {{ siren?: string, taux?: string[] }} [o] siren de l'entité, taux légaux (« 20 », « 5.5 »…)
  */
 export function lireFactureEmise(texte, o = {}) {
   const t = String(texte || ''), lignes = t.split(/\r?\n/), aProuver = [];
-  /** @type {{ numero: string | null, date: string | null, client: string | null, reference: string | null, ht: number | null, tva: number | null, ttc: number | null, taux: number | null, pos: number }} */
-  const lu = { numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null, pos: 0 };
+  /** @type {{ numero: string | null, date: string | null, client: string | null, reference: string | null, ht: number | null, tva: number | null, ttc: number | null, taux: number | null, pos: number, htBasDePage: number | null }} */
+  const lu = { numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null, pos: 0, htBasDePage: null };
   // SIREN imprimé en un seul nombre (9 chiffres, groupés ou non), jamais pris dans une suite de chiffres plus longue
   const sr = chiffres(o.siren || ''), sirenRe = sr.length === 9 ? new RegExp(String.raw`(?<!\d)${sr.slice(0, 3)}[ \u00a0]?${sr.slice(3, 6)}[ \u00a0]?${sr.slice(6)}(?!\d)`) : null;
   if (!sirenRe || !sirenRe.test(t)) aProuver.push(RAISONS_FACTURES.siren);
@@ -94,8 +118,10 @@ export function lireFactureEmise(texte, o = {}) {
     const ie = lignes.findIndex((l) => /\bDate\b.*Num[ée]ro de facture/i.test(l));
     if (ie >= 0 && lignes.slice(ie + 1).filter((l) => /\bDate\b.*Num[ée]ro de facture/i.test(l)).length === 0) {
       const v = lignes.slice(ie + 1).find((l) => l.trim());
-      const m = v && /^\s*(\S+)\s+(\d{1,6})\s+(\S+)\s*$/.exec(v); // exactement 3 valeurs (date, n°, référence) : sinon n° non lu
-      if (m) { dateBrute = m[1]; lu.numero = m[2]; lu.reference = m[3]; lu.pos = t.indexOf(/** @type {string} */ (v)); }
+      // 3 valeurs (date, n°, référence) : sinon n° non lu. Référence : commence par une lettre (sinon morceau de n° possible) ; en
+      // plusieurs mots (lot ventes-lecture-1) : 40 caractères au plus, une espace entre les mots, ni montant ni €, date en chiffres
+      const m = v && /^\s*(\S+)\s+(\d{1,6})\s+(\p{L}\S*(?: \S+)*)\s*$/u.exec(v);
+      if (m && (!m[3].includes(' ') || (m[3].length <= 40 && !/€/.test(m[3]) && !new RegExp(MT).test(m[3]) && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(m[1])))) { dateBrute = m[1]; lu.numero = m[2]; lu.reference = m[3]; lu.pos = t.indexOf(/** @type {string} */ (v)); }
       // client : 1re ligne en majuscules entre la ligne de l'émetteur (1re ligne non vide) et le titre « FACTURE »
       const i0 = lignes.findIndex((l) => l.trim()), it = lignes.findIndex((l) => /^\s*\|?\s*FACTURE\s*\|?\s*$/.test(l));
       const c = lignes.slice(i0 + 1, it > i0 ? it : ie).map((l) => l.trim()).find((l) => /[A-Z]{2}/.test(l) && l === l.toUpperCase() && !/\d{5}/.test(l));
@@ -106,12 +132,17 @@ export function lireFactureEmise(texte, o = {}) {
     if (ib >= 0) { const v = lignes.slice(ib + 1).find((l) => l.trim()); const m = v && new RegExp(String.raw`^\s*${MT}\s*€?\s+(\d{1,2}[.,]\d\d)\s`).exec(v); if (m) lu.taux = Math.round(Number(m[1].replace(',', '.')) * 100); }
   }
   lu.ttc = apres(lignes, /Total\s+TTC/i);
+  if (!nos.length && lu.ht !== null && lu.tva !== null && lu.ttc !== null && lu.ht + lu.tva !== lu.ttc) {
+    const base = baseConfirmee(lignes, lu.tva, lu.ttc);
+    if (base !== null) { lu.htBasDePage = lu.ht; lu.ht = base; } // le Total HT lu reste gardé dans le fait et signalé dans le jeu
+  }
   // avoir : mot imprimé, ou signe moins devant un montant des lignes de totaux
   if (/\bAVOIR\b/i.test(t) || lignes.some((l) => /Total|TVA|Montant/i.test(l) && /[-\u2212]\s?\d/.test(l))) aProuver.push(RAISONS_FACTURES.avoir);
   if (!lu.numero) aProuver.push(RAISONS_FACTURES.numero);
-  if (dateBrute && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateBrute) && !/^\d\d\/\d\d\//.test(dateBrute)) aProuver.push(RAISONS_FACTURES.ambigue);
-  else if (!dateBrute || !iso(dateBrute)) aProuver.push(RAISONS_FACTURES.date);
-  else lu.date = iso(dateBrute);
+  const possibles = lecturesDate(dateBrute);
+  if (possibles && possibles.length === 2) aProuver.push(RAISONS_FACTURES.ambigue);
+  else lu.date = possibles ? possibles[0] || null : dateBrute ? iso(dateBrute) : null;
+  if (!lu.date && !(possibles && possibles.length === 2)) aProuver.push(RAISONS_FACTURES.date);
   if (!lu.client) aProuver.push(RAISONS_FACTURES.client);
   if (lu.ht === null || lu.tva === null || lu.ttc === null) aProuver.push(RAISONS_FACTURES.montants);
   else {
@@ -134,7 +165,7 @@ export function faitsFactureEmise(f) {
   if (lu.numero) faits.push([cleFait({ type: 'facture-emise', sha: f.octetsSha, position: lu.pos, version: VERSION_FACTURE_EMISE }), {
     ...(lu.ttc !== null ? { montant: lu.ttc } : {}), ...(lu.date ? { date: lu.date } : {}), ...(lu.reference ? { reference: lu.reference } : {}),
     ...(lu.client ? { tiers_imprime: lu.client } : {}), texte_sha: texteSha,
-    champs: { etiquette: 'facture', numero: lu.numero, ...(lu.ht !== null ? { ht: lu.ht } : {}), ...(lu.tva !== null ? { tva: lu.tva } : {}), ...(lu.taux !== null ? { taux_centiemes: lu.taux } : {}), ...(lu.dateBrute && !lu.date ? { date_imprimee: lu.dateBrute } : {}) } }]);
+    champs: { etiquette: 'facture', numero: lu.numero, ...(lu.ht !== null ? { ht: lu.ht } : {}), ...(lu.tva !== null ? { tva: lu.tva } : {}), ...(lu.taux !== null ? { taux_centiemes: lu.taux } : {}), ...(lu.htBasDePage !== null ? { ht_bas_de_page: lu.htBasDePage } : {}), ...(lu.dateBrute && (!lu.date || !iso(lu.dateBrute)) ? { date_imprimee: lu.dateBrute } : {}) } }]);
   const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_FACTURE_EMISE), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length + 1, origine: f.origine === 'ocr' ? 'ocr' : 'texte', version_code: VERSION_FACTURE_EMISE, texte_sha: texteSha }]);
   return { doc, faits, aProuver: [...new Set(lu.aProuver)] };
 }
@@ -142,9 +173,9 @@ export function faitsFactureEmise(f) {
 /** lecture tirée des faits (sans relire le fichier) @param {[string, any][]} faits */
 export function lectureFactureEmise(faits) {
   const f = faits.find(([, v]) => v.champs && v.champs.etiquette === 'facture');
-  if (!f) return { du: null, au: null, numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null };
+  if (!f) return { du: null, au: null, numero: null, date: null, client: null, reference: null, ht: null, tva: null, ttc: null, taux: null, htBasDePage: null };
   const v = f[1], c = v.champs;
-  return { du: null, au: null, cle: f[0], numero: c.numero, date: v.date ?? null, client: v.tiers_imprime ?? null, reference: v.reference ?? null, ht: c.ht ?? null, tva: c.tva ?? null, ttc: v.montant ?? null, taux: c.taux_centiemes ?? null };
+  return { du: null, au: null, cle: f[0], numero: c.numero, date: v.date ?? null, client: v.tiers_imprime ?? null, reference: v.reference ?? null, ht: c.ht ?? null, tva: c.tva ?? null, ttc: v.montant ?? null, taux: c.taux_centiemes ?? null, htBasDePage: c.ht_bas_de_page ?? null };
 }
 
 /** contrôle du nom (le nom n'est jamais une source) @param {string} nom @param {any} lu */
