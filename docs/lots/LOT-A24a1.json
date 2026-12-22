@@ -2,13 +2,13 @@
   "lot": "A24a1",
   "objet": "Intérêts des prêts courus au 31/12 (compte 1648), à prouver",
   "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
-  "relecteur": "agents a59a3c03e019e3018 et a006eec176f3707ba",
+  "relecteur": "agents a59a3c03e019e3018, a006eec176f3707ba et a65037cfef5731552",
   "verdict": "pro",
   "graves": 0,
   "base": "07d5ce488e6e85bae39c2ecf2e56d9ebe6fa62fa",
-  "relu": "85cf72d30e06d14a66de74cfe13f31c5ef8e2e4d",
+  "relu": "97a18da7efed136b9f818f7f8a5c9944245dd3ab",
   "rapport": "docs/lots/LOT-A24a1-relecture.md",
-  "rapport_sha256": "a5daac27b21043c5aa9df9d1b16ca4ce1c587e727343a65207684fde5443be52",
+  "rapport_sha256": "cc8d4979f3f15b135cf0d566105c64ee7f44abc49f5c530c5a4101bcc2e58228",
   "fin": {
     "points": [
       {
@@ -148,6 +148,9 @@
       "reponse_illisible": "test « tableau tronqué, rythme rompu, illisible, non lu » et test « panne isolée » : { erreur }, liasse rangée",
       "service_sature": "Sans objet : fonction pure, aucune lecture de service",
       "donnee_absente": "test « relecture : rien de lu = total et écart vides » et test « FEC absent dit »"
-    }
+    },
+    "tests": "npm test découpé en 4 : 2247 + 2129 + 2306 réussis, 0 échec, types et eslint sans erreur (SHA 85cf72d3) ; après les commentaires ajoutés, le fichier du lot relancé : 15 sur 15",
+    "retour_arriere": "git revert du lot puis robot « Classement » ; aucune donnée effacée",
+    "controle_en_ligne": "Après le robot « Classement » (lancé par le fil LMNP) : base-liasse › interets_courus, montant de chaque prêt égal au calcul fait à la main hors dépôt, Saint-Maurice sans montant, cases de la liasse inchangées"
   }
 }
