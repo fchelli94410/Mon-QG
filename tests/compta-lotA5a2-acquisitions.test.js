@@ -26,9 +26,9 @@ const fec = [
   { cle: 'f7', journal: 'OD', date: '2025-01-01', compte: '108000', libelle: 'INTEGRATION', debit: 0, credit: 1400000, ecriture: 'e5' }, // inventé
   { cle: 'f8', journal: 'AN', date: '2025-01-01', compte: '218400', libelle: 'A NOUVEAU', debit: 777700, credit: 0, ecriture: 'e8' }, // inventé
 ];
-const base = { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [] };
+const base = { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true };
 const par = (/** @type {any} */ r, /** @type {string} */ cle) => r.acquisitions.find((/** @type {any} */ a) => a.cle === cle);
-const ctl = (/** @type {any} */ r, /** @type {any} */ o = {}) => controlerAcquisitions(r, { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], ...o });
+const ctl = (/** @type {any} */ r, /** @type {any} */ o = {}) => controlerAcquisitions(r, { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, ...o });
 
 test('A-5a-2a1 (23) : version et structure ; à-nouveau, charge et 108 jamais des acquisitions', () => {
   const r = acquisitionsLmnp(base);
@@ -334,4 +334,67 @@ test('A-5a-2a1 relecture (FAIBLE) : contrôle de null, montants hors entiers sû
   const rb = acquisitionsLmnp({ ...base, biens: [biens[0], bienPiege] });
   assert.ok(rb.raisons.includes('entree-illisible'), 'bien à accesseur');
   assert.ok(lu <= 1);
+});
+
+// ---- Lot A-5a-2a1b : corrections de la 2e relecture du lot A-5a-2a1 (tests inventés, vus en échec avant le code) ----
+test('A-5a-2a1b (GRAVE) : bien seulement sur son id, son nom complet ou son nom court en mots entiers consécutifs, jamais un mot générique', () => {
+  const bz = [{ id: 'bz', nom: 'Residence Bourgxyz' }];
+  const t = { cle: 'ft', journal: 'AC', date: '2025-02-02', compte: '211400', libelle: 'TERRAIN RESIDENCE ZZZ', debit: 400000, credit: 0, ecriture: 'et' }; // inventé
+  const acte = { bien: 'bz', fichier: 'acte inventé', lu: true, valeur_acte: 1600000, part_terrain: { numerateur: 1, denominateur: 4 } }; // inventé
+  const r = acquisitionsLmnp({ ...base, fec: [t], biens: bz, actes: [acte] });
+  assert.equal(par(r, 'ft').bien, null, 'un seul mot générique du nom');
+  assert.ok(par(r, 'ft').raisons.includes('bien-inconnu'));
+  assert.equal(par(r, 'ft').terrain_acte, undefined, 'valeur du terrain jamais devinée');
+  assert.ok(par(r, 'ft').raisons.includes('terrain-acte-absent'));
+  assert.equal(par(acquisitionsLmnp({ ...base, fec: [{ ...t, libelle: 'TERRAIN BOURGXYZ' }], biens: bz }), 'ft').bien, null, 'nom complet absent');
+  assert.equal(par(acquisitionsLmnp({ ...base, fec: [{ ...t, libelle: 'TERRAIN RESIDENCE BOURGXYZ' }], biens: bz, actes: [acte] }), 'ft').terrain_acte, 400000); // inventé
+  // nom court générique (mot de métier seul) : jamais distinctif
+  assert.equal(par(acquisitionsLmnp({ ...base, fec: [t], biens: [{ id: 'bz', nom: 'Residence Bourgxyz', nomCourt: 'Residence' }] }), 'ft').bien, null);
+  assert.equal(par(acquisitionsLmnp({ ...base, fec: [{ ...t, libelle: 'TERRAIN LES ZZZ' }], biens: [{ id: 'bw', nom: 'Les' }] }), 'ft').bien, null, 'mot vide');
+  assert.equal(par(acquisitionsLmnp({ ...base, fec: [{ ...t, libelle: 'TERRAIN BOURGXYZ' }], biens: [{ id: 'bz', nom: 'Residence Bourgxyz', nomCourt: 'Bourgxyz' }] }), 'ft').bien, 'bz');
+  assert.equal(par(acquisitionsLmnp({ ...base, fec: [{ ...t, libelle: 'TERRAIN BOURGXYZAB' }], biens: [{ id: 'bz', nom: 'Bourgxyz' }] }), 'ft').bien, null, 'mot entier');
+});
+
+test('A-5a-2a1b (MOYEN) : fecComplet === true exigé (défaut false = fec-non-complet, jamais « aucune acquisition » prouvé)', () => {
+  const { fecComplet: _f, ...sans } = base;
+  const r = acquisitionsLmnp(/** @type {any} */ (sans));
+  assert.ok(r.raisons.includes('fec-non-complet'));
+  assert.ok(r.acquisitions.every((/** @type {any} */ a) => a.raisons.includes('fec-non-complet')));
+  for (const v of [false, 'true', 1]) assert.ok(acquisitionsLmnp({ ...base, fecComplet: /** @type {any} */ (v) }).raisons.includes('fec-non-complet'), String(v));
+  const vide = acquisitionsLmnp({ ...base, fec: fec.filter((l) => !l.compte.startsWith('2')), fecComplet: false });
+  assert.equal(vide.acquisitions.length, 0); assert.ok(vide.raisons.includes('fec-non-complet'), 'aucune acquisition non prouvée');
+  assert.ok(!acquisitionsLmnp(base).raisons.includes('fec-non-complet'));
+  assert.ok(ctl(r).length, 'le contrôle recalcule avec son propre fecComplet');
+  assert.deepEqual(ctl(r, { fecComplet: false }), []);
+});
+
+test('A-5a-2a1b (MOYEN) : « A NOUVEAU » dans un journal non déclaré (RAN) alors que AN est déclaré = raison sur la ligne', () => {
+  const ran = { cle: 'fr', journal: 'RAN', date: '2025-01-01', compte: '218400', libelle: 'A NOUVEAU', debit: 5000, credit: 0, ecriture: 'er' }; // inventé
+  const r = acquisitionsLmnp({ ...base, fec: [...fec, ran] });
+  assert.ok(par(r, 'fr').raisons.includes('ligne-ressemble-a-nouveau'));
+  const lib = acquisitionsLmnp({ ...base, fec: [...fec, { ...ran, journal: 'OD', date: '2025-02-01' }] });
+  assert.ok(par(lib, 'fr').raisons.includes('ligne-ressemble-a-nouveau'), 'libellé « a nouveau » dans un autre journal');
+  assert.ok(!par(r, 'f1').raisons.includes('ligne-ressemble-a-nouveau'));
+  assert.deepEqual(ctl(r, { fec: [...fec, ran] }), []);
+});
+
+test('A-5a-2a1b (FAIBLE) : une autre ligne 211 sans bien lu empêche la concordance acte × part', () => {
+  const acte = { bien: 'bx', fichier: 'acte inventé', lu: true, valeur_acte: 2000000, part_terrain: { numerateur: 1, denominateur: 4 } }; // inventé
+  const x = { cle: 'fx', journal: 'AC', date: '2025-02-02', compte: '211400', libelle: 'TERRAIN QQQ', debit: 1000, credit: 0, ecriture: 'ex' }; // inventé
+  const r = acquisitionsLmnp({ ...base, fec: [...fec, x], actes: [acte] });
+  assert.ok(par(r, 'f5').raisons.includes('terrain-ligne-sans-bien'));
+  assert.ok(!par(acquisitionsLmnp({ ...base, actes: [acte] }), 'f5').raisons.includes('terrain-ligne-sans-bien'));
+});
+
+test('A-5a-2a1b (FAIBLE) : Proxy révoqué = raison ou manquement, jamais TypeError ; libellé non texte = ligne illisible', () => {
+  const rv = () => { const p = Proxy.revocable(/** @type {any} */ ([]), {}); p.revoke(); return p.proxy; };
+  const r1 = acquisitionsLmnp({ ...base, fec: rv() });
+  assert.ok(r1.raisons.includes('entree-illisible'));
+  assert.ok(acquisitionsLmnp(rv()).raisons.includes('entree-illisible'));
+  for (const k of ['journauxOuverture', 'biens', 'quotePart', 'actes']) assert.ok(acquisitionsLmnp({ ...base, [k]: rv() }).raisons.includes('entree-illisible'), k);
+  assert.ok(controlerAcquisitions(rv(), { an: 2025 }).length);
+  assert.ok(controlerAcquisitions(acquisitionsLmnp(base), rv()).length);
+  const n = acquisitionsLmnp({ ...base, fec: [...fec, { cle: 'fl', journal: 'AC', date: '2025-02-02', compte: '218400', libelle: 123, debit: 100, credit: 0, ecriture: 'el' }] }); // inventé
+  assert.ok(n.raisons.includes('fec-illisible'));
+  assert.equal(par(n, 'fl'), undefined);
 });
