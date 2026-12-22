@@ -1,0 +1,114 @@
+{
+  "lot": "lancement-24b",
+  "objet": "Consigne 24 : cas réels, pannes et avis du relecteur avant le code",
+  "auteur": "fil Écrire la règle chef de projet et lead développeur",
+  "relecteur": "agents relecteurs indépendants (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f4e7f9b77be086c55492a6f2d12b8e69ad49e0c6",
+  "relu": "a7e4d3201fd522653c4b2b5f598b658ceaac7f91",
+  "rapport": "docs/lots/LOT-lancement-24b-relecture.md",
+  "rapport_sha256": "a1a0911b50981757d667b1b9b70ad69a90a0159225ec9fd98a12ec9f2b14a6ca",
+  "fin": {
+    "points": [
+      {
+        "demande": "Refuser un nouveau lot dont la fiche n'a pas la liste des cas réels, dont les cas pièges",
+        "fait": true,
+        "preuve": "test « 24b : listes absentes, creuses ou sans piège »"
+      },
+      {
+        "demande": "Refuser un nouveau lot dont la fiche n'a pas la liste des pannes possibles (réponse illisible, service saturé, donnée absente) avec ce que fait le code pour chacune",
+        "fait": true,
+        "preuve": "même test, champ pannes, et test « sans objet » creux"
+      },
+      {
+        "demande": "Refuser un nouveau lot sans l'avis du relecteur sur ces listes, donné avant le code",
+        "fait": true,
+        "preuve": "même test, champ avis_avant_code, et test de l'avis ajouté après le code"
+      },
+      {
+        "demande": "Ne pas bloquer les lots déjà en cours",
+        "fait": true,
+        "preuve": "test « lot commencé avant la règle » et lots en attente rejoués"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Nouveau lot avec les trois listes complètes et avis « pro »",
+        "fait": true,
+        "preuve": "test « fiche de lancement puis code puis fin : vert » et test sur la vraie fiche de ce lot"
+      },
+      {
+        "cas": "Lot déjà en cours, sans aucune de ces listes",
+        "fait": true,
+        "preuve": "test « lot commencé avant la règle », et lots en attente de la recette rejoués par le relecteur"
+      },
+      {
+        "cas": "Lot d'affichage qui n'appelle aucun service : panne sans objet",
+        "fait": true,
+        "preuve": "fiche des tests avec « sans objet : » et sa raison, acceptée"
+      },
+      {
+        "cas": "Liste de cas sans aucun piège, ou un seul cas",
+        "fait": true,
+        "preuve": "test « 24b : listes absentes, creuses ou sans piège »"
+      },
+      {
+        "cas": "Relecteur de la fiche identique à l'auteur, ou verdict autre que « pro »",
+        "fait": true,
+        "preuve": "même test : verdict « non » et relecteur identique à l'auteur refusés"
+      },
+      {
+        "cas": "Avis ajouté ou liste changée après le premier code",
+        "fait": true,
+        "preuve": "tests « avis ajouté après le premier code » et « fiche changée après le code »"
+      },
+      {
+        "cas": "Fin du lot qui oublie la preuve d'un cas ou d'une panne",
+        "fait": true,
+        "preuve": "test « à la fin, chaque cas et chaque panne a sa preuve »"
+      },
+      {
+        "cas": "Nouveau lot dont la plage contient la fusion de main avec conflit (relecture 3)",
+        "fait": true,
+        "preuve": "test « relecture 3 : fusion de main avec conflit »"
+      },
+      {
+        "cas": "Modèle recopié sans être rempli",
+        "fait": true,
+        "preuve": "test « le modèle recopié tel quel est refusé »"
+      },
+      {
+        "cas": "Panne « sans objet » sans vraie raison (« sans objet : non »)",
+        "fait": true,
+        "preuve": "test « sans objet creux sous toutes ses formes »"
+      },
+      {
+        "cas": "Cas réel qui n'a pas pu être vérifié (point abandonné)",
+        "fait": true,
+        "preuve": "test « à la fin » : cas avec fait: false et sa raison accepté"
+      },
+      {
+        "cas": "Cas en double, ou preuve de fin pour un cas absent de la fiche",
+        "fait": true,
+        "preuve": "tests « double » et « Un cas jamais annoncé »"
+      },
+      {
+        "cas": "Fiche lancée avec le modèle du lot 24 seul, sans les nouveaux champs",
+        "fait": true,
+        "preuve": "les deux lots sont poussés ensemble ; fiche 24 seule : 6 défauts nommés (essai du relecteur)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "test « fiche illisible » et test « fiche de lot nulle » : refus sans plantage",
+      "service_sature": {
+        "fait": false,
+        "raison": "lu dans recette.yml (git fetch en échec arrête l'étape), pas rejoué"
+      },
+      "donnee_absente": "tests de chaque champ retiré : champ nommé dans le refus"
+    },
+    "tests": "npm test : 6 440 réussis, 0 échec, 140 sautés",
+    "retour_arriere": "git revert des commits de code du lot, avec sa fiche",
+    "controle_en_ligne": "pousser un mauvais lot d'essai et voir la recette le refuser, en nommant le champ"
+  }
+}

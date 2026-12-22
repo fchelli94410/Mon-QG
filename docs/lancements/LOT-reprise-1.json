@@ -1,0 +1,155 @@
+{
+  "lot": "reprise-1",
+  "demande": [
+    "Cherche tous les autres robots qui abandonnent au premier raté (réponse illisible, service saturé, pièce non reprise) : ici, les robots de l'appli en bash ; pièces et robots Node = lot reprise-2",
+    "Donne-leur la même reprise, partagée dans un seul fichier",
+    "Un test par cas",
+    "Évite les robots que les fils LMNP, FCI, Chelsy et scans modifient en ce moment"
+  ],
+  "existant": "scripts/lire-qg.sh (en ligne depuis le 22/12, 6 essais, jeton neuf, utilisé par sauvegarde.yml) : élargi, pas de second code ; liste complète : robots-reprise/liste-robots-fragiles.md version 4",
+  "preuve_de_fin": "Dans les robots du lot, plus aucun jeton demandé hors de scripts/lire-qg.sh (test) ; un test par cas ; puis en ligne : un passage réussi de Mémoire, Tri des mails, Contrôles de nuit et Bilan de nuit lancés sur main, journaux lus",
+  "cas_reels": [
+    {
+      "cas": "Réponse coupée ou page HTML au premier essai, bonne au second (sauvegarde du 22/12)",
+      "attendu": "réponse bonne rendue, une seule fois, robot vert",
+      "piege": false
+    },
+    {
+      "cas": "Jeton GitHub illisible au premier essai",
+      "attendu": "nouveau jeton, l'appel ne part jamais avec un jeton vide",
+      "piege": false
+    },
+    {
+      "cas": "Bilan de nuit : 503 après que l'appel est parti",
+      "attendu": "pas de second appel (notification en double), robot rouge",
+      "piege": true
+    },
+    {
+      "cas": "Bilan de nuit : connexion refusée, l'appel n'est jamais parti",
+      "attendu": "nouvel essai, puis vert",
+      "piege": true
+    },
+    {
+      "cas": "Écriture sans effet double, mais délai de 70 s dépassé : le serveur travaille peut-être encore",
+      "attendu": "pas de second appel, code 28, robot rouge",
+      "piege": true
+    },
+    {
+      "cas": "Tri des mails : délai de 15 s dépassé",
+      "attendu": "normal comme aujourd'hui : ni rouge, ni alerte fermée",
+      "piege": true
+    },
+    {
+      "cas": "Tri des mails : 200 avec fait:false (« déjà en cours » ou « trop tôt »)",
+      "attendu": "ni rouge, ni alerte fermée",
+      "piege": true
+    },
+    {
+      "cas": "Alerte envoyée deux fois pour le même passage, ou premier essai mort avant l'écriture au Journal",
+      "attendu": "une seule ligne au Journal, jamais zéro ; deux passages différents : deux lignes",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle lisible qui dit ok:false",
+      "attendu": "pas de nouvel essai, rouge avec sa raison : le contrôle n'est pas abaissé",
+      "piege": true
+    },
+    {
+      "cas": "200 avec ok:false et « indisponible » (OneDrive)",
+      "attendu": "nouvel essai ; toujours indisponible : rendu tel quel, rouge",
+      "piege": true
+    },
+    {
+      "cas": "Erreur HTTP 500 dont le corps est un JSON lisible",
+      "attendu": "le code gagne : nouvel essai, jamais pris pour une réussite",
+      "piege": true
+    },
+    {
+      "cas": "Mémoire : un tour planté, puis « deja_en_cours » aux tours suivants (verrou resté)",
+      "attendu": "robot rouge et alerte ; une vraie synchro après le tour raté : vert",
+      "piege": true
+    },
+    {
+      "cas": "Maintenance : liste des erreurs illisible",
+      "attendu": "dit et rouge, jamais « 0 erreur » ; les tests et la correction tournent quand même",
+      "piege": true
+    },
+    {
+      "cas": "Refus 401 (jeton d'une autre branche, ou clé publique de GitHub illisible un instant)",
+      "attendu": "jeton neuf, 3 essais au plus dans tous les modes, puis arrêt ; 403 et 404 : arrêt au premier",
+      "piege": true
+    },
+    {
+      "cas": "Pire cas : tous les essais échouent dans chaque tâche",
+      "attendu": "la tâche finit avant son timeout-minutes, l'étape d'alerte comprise",
+      "piege": true
+    },
+    {
+      "cas": "Tri des mails : 500, le verrou reste posé",
+      "attendu": "pas de second appel : rouge et alerte ; un rejeu répondrait « déjà en cours » et cacherait le raté",
+      "piege": true
+    },
+    {
+      "cas": "« À toi de faire » : 500 après l'écriture de la liste",
+      "attendu": "pas de second appel (il répondrait « ok » sans rien envoyer), avertissement visible",
+      "piege": true
+    },
+    {
+      "cas": "POST (lecture des mails par Claude, bilan de maintenance) : jeton illisible au premier essai",
+      "attendu": "corps identique au second essai, jamais dans l'adresse ; un 503 une fois parti : pas de second dépôt",
+      "piege": true
+    },
+    {
+      "cas": "Copie du dépôt ratée : scripts/lire-qg.sh absent au moment d'alerter",
+      "attendu": "l'alerte part quand même par l'appel direct",
+      "piege": true
+    },
+    {
+      "cas": "« Rétabli » raté",
+      "attendu": "avertissement, le robot ne devient pas rouge",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle en 500 avec sa raison dans « message »",
+      "attendu": "la raison reste affichée, coupée à 200 signes, jamais le jeton",
+      "piege": true
+    },
+    {
+      "cas": "Alerte : ni le journal technique ni le Journal n'ont pu être écrits",
+      "attendu": "ok:false, donc nouvel essai ; avant : « ok » sans alerte",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réponse vide, coupée ou non JSON : nouvel essai en lecture et en écriture sans effet double ; après le dernier essai, code 1, étape rouge ou avertissement, jamais « rien à signaler »",
+    "service_sature": "408, 425, 429, 5xx : nouvel essai après une pause, temps total borné ; sauf appels « une fois » déjà partis : rouge tout de suite",
+    "donnee_absente": "Champ attendu absent (ok, etat, controles) dans une réponse lisible : le robot reste rouge comme aujourd'hui, la réponse n'est pas prise pour bonne"
+  },
+  "avis_avant_code": {
+    "relecteur": "deux agents indépendants (a57960e336d4ec629 puis a1611f438bd428222)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : un rejeu du tri ou de la mémoire après un 500 aurait caché le raté derrière le verrou resté posé ; 12 corrections écrites. Second avis « pro », 4 points moyens ajoutés avant le code : dépôt, imap et boîte passés en « une fois », alerte marquée après l'écriture."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots robot-sauvegarde et robot-fiches en ligne ; lot surveillance relu « pro » et poussé en recette (eecc7f95)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Robots compta, pièces et scans exclus de ce lot ; fil du calendrier prévenu (il ne touche que compta-*.yml) ; branches actives regardées avant le premier code"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Chaque appel lu dans le code du serveur (api/_garde.js et modules) pour décider s'il peut être rejoué ; aucun nouvel accès ni secret"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Écriture en double : trois modes, décidés appel par appel ; robot trop long : budget par tâche et test du pire cas ; copie du dépôt manquante : checkout ajouté et testé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : chaque robot reprend son appel direct ; aucune donnée ni aucun service changés"
+    }
+  }
+}

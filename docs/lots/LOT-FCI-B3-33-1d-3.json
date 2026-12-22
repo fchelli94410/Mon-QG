@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-33-1d-3",
+  "objet": "virement à l'assureur sans numéro de contrat en attente : comptes de cotisation 646210 et 646220 à prouver, réglage od.a_prouver (action 33)",
+  "auteur": "fil FCI (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agents a4ba6f266e214d030 et ad5bf20b645ac8a41",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "605be53234c3190411faabc78920b779b2a4ee3d",
+  "relu": "f66d9346f3535a901a29fb3ecc5cc460b792706a",
+  "rapport": "docs/lots/LOT-FCI-B3-33-1d-3-relecture.md",
+  "rapport_sha256": "0adf0d5d95e65cdc7db36eab96f476762b0c23fb7bf6ffbb7e86a75c34911e0e"
+}

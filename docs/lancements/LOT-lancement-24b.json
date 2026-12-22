@@ -1,0 +1,110 @@
+{
+  "lot": "lancement-24b",
+  "demande": [
+    "Refuser un nouveau lot dont la fiche n'a pas la liste des cas réels, dont les cas pièges",
+    "Refuser un nouveau lot dont la fiche n'a pas la liste des pannes possibles (réponse illisible, service saturé, donnée absente) avec ce que fait le code pour chacune",
+    "Refuser un nouveau lot sans l'avis du relecteur sur ces listes, donné avant le code",
+    "Ne pas bloquer les lots déjà en cours"
+  ],
+  "existant": "Lot lancement-24 (même branche) : fiche de lancement figée avant le premier code et fiche de fin ; on ajoute des champs, pas un second contrôle",
+  "preuve_de_fin": "Chaque champ retiré ou vidé un par un donne un refus qui le nomme ; une fiche complète passe ; un lot ancien passe",
+  "cas_reels": [
+    {
+      "cas": "Nouveau lot avec les trois listes complètes et avis « pro »",
+      "attendu": "accepté",
+      "piege": false
+    },
+    {
+      "cas": "Lot déjà en cours, sans aucune de ces listes",
+      "attendu": "accepté et nommé comme exempté",
+      "piege": false
+    },
+    {
+      "cas": "Lot d'affichage qui n'appelle aucun service : panne sans objet",
+      "attendu": "accepté si la raison « sans objet » est écrite",
+      "piege": true
+    },
+    {
+      "cas": "Liste de cas sans aucun piège, ou un seul cas",
+      "attendu": "refusé, champ nommé",
+      "piege": true
+    },
+    {
+      "cas": "Relecteur de la fiche identique à l'auteur, ou verdict autre que « pro »",
+      "attendu": "refusé",
+      "piege": true
+    },
+    {
+      "cas": "Avis ajouté ou liste changée après le premier code",
+      "attendu": "refusé : la fiche est figée",
+      "piege": true
+    },
+    {
+      "cas": "Fin du lot qui oublie la preuve d'un cas ou d'une panne",
+      "attendu": "refusé, cas ou panne nommé",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau lot dont la plage contient la fusion de main avec conflit (relecture 3)",
+      "attendu": "non exempté : fiche exigée",
+      "piege": true
+    },
+    {
+      "cas": "Modèle recopié sans être rempli",
+      "attendu": "refusé, chaque champ nommé",
+      "piege": true
+    },
+    {
+      "cas": "Panne « sans objet » sans vraie raison (« sans objet : non »)",
+      "attendu": "refusé, panne nommée : 15 caractères au moins après « sans objet : »",
+      "piege": true
+    },
+    {
+      "cas": "Cas réel qui n'a pas pu être vérifié (point abandonné)",
+      "attendu": "accepté si fait: false avec sa raison ; jamais une preuve inventée",
+      "piege": true
+    },
+    {
+      "cas": "Cas en double, ou preuve de fin pour un cas absent de la fiche",
+      "attendu": "refusé, cas nommé",
+      "piege": true
+    },
+    {
+      "cas": "Fiche lancée avec le modèle du lot 24 seul, sans les nouveaux champs",
+      "attendu": "impossible : les lots 24 et 24b arrivent en ligne ensemble",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fiche en JSON cassé, nulle ou de mauvais type : refus avec un message, jamais un plantage. Dans le modèle : vide, tronquée ou partielle, jamais présentée comme complète",
+    "service_sature": "GitHub ne répond pas (git fetch) : l'étape de la recette échoue, rien n'est mis en ligne",
+    "donnee_absente": "Fiche ou champ absent : refus qui nomme le fichier et le champ à écrire"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (avis avant code, 22/12)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : quatre cas pièges manquaient (sans objet creux, cas abandonné, ancien modèle, doublons). Ajoutés ; « pro » donné sous cette condition."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot lancement-24 codé, relu « pro » et testé sur la même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches actives regardées : aucune ne modifie controle-lot.mjs, ses tests ni CLAUDE.md"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée réelle nécessaire, dépôts git de test construits dans /tmp"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Fiches trop lourdes à remplir : trois listes courtes, « sans objet » permis avec sa raison"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du seul commit de code de ce lot, avec sa fiche"
+    }
+  }
+}

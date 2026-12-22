@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 const RACINE = new URL('../', import.meta.url);
 const lignes = (f) => fs.readFileSync(new URL(f, RACINE), 'utf8').split('\n').length;
-const DEPART = '447b349'; // 22/12 : home.js a reçu op=papiers-a-valider et op=papier-image (action 14) ; 17/12 : home.js a reçu op=garde quoi=chiffres-prets (D420) ; 15/12 : home.js a reçu op=registre-ligne (D241) ; home.js a reçu op=a-toi (D225) ; home.js a reçu les routes des boutons des points (D216) ; home.js a reçu les entrées d'argent de la revue unique (D208) ; 09/12 : home.js a reçu l'aiguillage d'une ligne vers la page /compta (D47) ; avant : 71ce280, départ de ce lot : la liste « À faire » en ligne (home.js a reçu depuis des lignes de main, hors lot : dernière fois le 09/12, copie datée des écrans, D43)
+const DEPART = '085d21ea'; // 22/12 : home.js envoie op=tri à _tri_route.js (D7) ; 22/12 : home.js a reçu op=garde quoi=robots-pc (D479) ; 22/12 : home.js a reçu op=papiers-a-valider et op=papier-image (action 14) ; 17/12 : home.js a reçu op=garde quoi=chiffres-prets (D420) ; 15/12 : home.js a reçu op=registre-ligne (D241) ; home.js a reçu op=a-toi (D225) ; home.js a reçu les routes des boutons des points (D216) ; home.js a reçu les entrées d'argent de la revue unique (D208) ; 09/12 : home.js a reçu l'aiguillage d'une ligne vers la page /compta (D47) ; avant : 71ce280, départ de ce lot : la liste « À faire » en ligne (home.js a reçu depuis des lignes de main, hors lot : dernière fois le 09/12, copie datée des écrans, D43)
 
 test('X-2 : fichiers du lot 2 sous leur plafond', () => {
   const plafonds = {
