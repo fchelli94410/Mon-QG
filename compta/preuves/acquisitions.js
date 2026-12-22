@@ -54,16 +54,23 @@
 //    jusqu'à la fenêtre après le 31/12 n'est « possiblement lié » ; écarté seulement s'il porte un AUTRE bien lu, aucun mot distinctif
 //    du vendeur même collé (sous-chaîne) et hors de la racine 20/21 de l'achat ; loyers et recettes du même bien (config) écartés ;
 //    double passage cherché de même en sous-chaîne.
+//  - lot A-5a-2a2e (acquisitions-13, MOYEN et FAIBLE de la relecture du lot A-5a-2a2d), même règle mouvementsInverses étendue : mots
+//    d'annulation complétés (config) et cherchés en sous-chaîne dans le libellé net sans espaces (1re relecture « non ») ; motifs de loyer (mots, plateformes) en mots entiers ;
+//    plateforme = champ dédié de config/intermediaires.json ; ligne de paiement classée en charge = paiement-ligne-en-charge ; crédit FEC
+//    758/775 au nom du vendeur = contre-passation-possible ; relevés et comptes rendus prouvés complets jusqu'au 31/12 + fenetre_jours.
 import { createRequire } from 'node:module';
 import { types, isDeepStrictEqual } from 'node:util';
 import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
 import { net as netJoindre, MOTS_VIDES, TYPES_DEPENSE } from './joindre.js';
 import { MOTS_METIER, pasVendeurDe } from './ecarts.js';
 import { METIERS } from './gerants.js';
+import { figer, elements, proprietes, ecartsAuRecalcul } from './acquisitions-outils.js';
+
+export { figer };
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-12';
+export const VERSION_ACQUISITIONS = 'acquisitions-13';
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
 /** raison de la liste fermée (repérée par le test config ↔ code) @param {string} x */
@@ -81,33 +88,16 @@ const acteLu = (/** @type {any} */ ac) => ac.lu === true && typeof ac.fichier ==
 const cleEcriture = (l) => { const e = l.ecriture == null ? '' : String(l.ecriture).trim(); return e && l.journal ? `${l.journal}|${e}` : null; };
 /** somme de montants en entiers sûrs ; null dès qu'elle en sort @param {number[]} ms */
 const sommeSure = (ms) => ms.reduce((/** @type {number | null} */ s, m) => (s == null || !Number.isSafeInteger(m) || !Number.isSafeInteger(s + m) ? null : s + m), 0);
+/** lot A-5a-2a2e : suite des mots de x (texte net) dans le texte net de t, mots consécutifs ; debut : le dernier mot de x peut être le début
+ * d'un mot de t (radical), jamais le milieu ; sinon mots entiers seulement @param {any} t @param {any} x @param {boolean} debut */
+const motsDans = (t, x, debut) => { const ws = net(t).split(' '), ms = net(x).split(' ').filter(Boolean);
+  return ms.length > 0 && ws.some((_, i) => ms.every((m, k) => { const w = ws[i + k]; return w != null && (w === m || (debut && k === ms.length - 1 && w.startsWith(m))); })); };
+/** texte net sans espaces (mots d'annulation en sous-chaîne, 1re relecture « non » du lot A-5a-2a2e) @param {any} t */
+const colle = (t) => net(t).replace(/ /g, '');
+/** date AAAA-MM-JJ lue en JJ/MM (texte de complétude) @param {string} d */
+const jjmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
-/**
- * Copie figée d'une valeur (relecture 1, FAIBLE) : chaque champ lu UNE fois par son descripteur ; seuls les tableaux et objets
- * simples sont copiés ; Proxy, accesseur (getter), fonction ou autre objet = exception (l'appelant la rend en raison ou en manquement).
- * @param {any} x @param {number} [prof]
- */
-export function figer(x, prof = 0) {
-  if (typeof x === 'function' || typeof x === 'symbol') throw new Error('valeur non simple');
-  if (x === null || typeof x !== 'object') return x;
-  if (prof > 32 || types.isProxy(x)) throw new Error('proxy ou profondeur');
-  const tab = Array.isArray(x), proto = Object.getPrototypeOf(x);
-  if (tab ? proto !== Array.prototype : (proto !== Object.prototype && proto !== null)) throw new Error('objet non simple');
-  /** @type {any} */ const c = tab ? [] : {};
-  for (const k of Object.keys(x)) {
-    const d = /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(x, k));
-    if (!d || !Object.prototype.hasOwnProperty.call(d, 'value')) throw new Error('accesseur');
-    Object.defineProperty(c, k, { value: figer(d.value, prof + 1), enumerable: true, writable: true, configurable: true });
-  }
-  return c;
-}
 
-/** éléments d'un tableau lus une fois par leur descripteur (chaque ligne est lue ensuite par lireLigneFec, qui refuse les siennes) ;
- * Proxy ou accesseur = exception @param {any[]} t */
-const elements = (t) => {
-  if (types.isProxy(t)) throw new Error('proxy');
-  return Array.from({ length: t.length }, (_, i) => { const d = Object.getOwnPropertyDescriptor(t, i); if (d && !Object.prototype.hasOwnProperty.call(d, 'value')) throw new Error('accesseur'); return d ? d.value : undefined; });
-};
 
 /** mots vides : MOTS_VIDES de joindre.js complétés par acquisitions.mots_vides_en_plus (articles, possessifs, points cardinaux… ; lot A-5a-2a2b) */
 const VIDES = new Set([...MOTS_VIDES, ...(CFG.mots_vides_en_plus || [])]);
@@ -118,10 +108,6 @@ const TYPES_BIEN = new Set(CFG.types_bien);
 const distinctif = (m) => m.length >= 4 && /[a-z]/.test(m) && !MOTS_METIER.has(m) && !VIDES.has(m) && !TYPES_BIEN.has(m);
 /** montant lu en centimes : entier sûr, ou texte d'un entier (« 5000 ») ; sinon null (jamais deviné) @param {any} x */
 const montantLu = (x) => (Number.isSafeInteger(x) ? x : typeof x === 'string' && /^-?\d+$/.test(x) && Number.isSafeInteger(Number(x)) ? Number(x) : null);
-/** propriétés propres d'un objet d'entrée lues une fois par leur descripteur ; accesseur = exception (entree-illisible) @param {any} o */
-const proprietes = (o) => { if (o == null || typeof o !== 'object') return {}; /** @type {any} */ const c = {};
-  for (const k of Object.keys(o)) { const d = Object.getOwnPropertyDescriptor(o, k); if (!d || !Object.prototype.hasOwnProperty.call(d, 'value')) throw new Error('accesseur'); c[k] = d.value; }
-  return c; };
 /** biens : id, nom, nom court → id (un seul bien), noms distinctifs (texte net) de chaque bien, mots des noms, bien lu dans un libellé :
  * id, nom complet ou nom court en mots entiers consécutifs, nom avec au moins un mot distinctif, un seul bien (lot A-5a-2a1b)
  * @param {any[]} biens */
@@ -180,7 +166,7 @@ export function lireFecAcquisitions(fec, journauxOuverture, an, cfg = CFG, fecCo
   const transferts = new Set(ex.filter((l) => l.credit - l.debit > 0 && (immo(l) || commence(l.compte, cfg.comptes_en_cours))).map(cleEcriture).filter(Boolean));
   const apports = new Set(ex.filter((l) => commence(l.compte, [cfg.compte_apport]) && l.credit - l.debit > 0).map(cleEcriture).filter(Boolean));
   const charges = ex.filter((l) => commence(l.compte, cfg.comptes_charge));
-  return { raisons, ouvInconnus, debits, credits, nuls, transferts, apports, charges };
+  return { raisons, ouvInconnus, debits, credits, nuls, transferts, apports, charges, exercice: ex };
 }
 
 /** ids des lignes de paiement d'un lien : lignes, plus ligne si elle n'y est pas (une ligne divergente compte aussi pour le partage)
@@ -299,6 +285,8 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     if (ys.some((y) => y.montant >= 0)) r.push(R('paiement-non-debit'));
     else if (ys.reduce((s, y) => s + y.montant, 0) !== -montant) r.push(R('paiement-different'));
     if (ys.some((y) => y.type !== 'lmnp' || commence(y.pcg, [cfg.compte_apport]))) r.push(R('paiement-non-lmnp'));
+    // lot A-5a-2a2e (MOYEN) : ligne classée en charge (classe 6, comptes_charge) : jamais la preuve d'un achat immobilisé
+    if (ys.some((y) => commence(y.pcg, cfg.comptes_charge))) r.push(R('paiement-ligne-en-charge'));
     if (ys.some((y) => !bien || B.idDe(y.bien) !== bien)) r.push(R('paiement-autre-bien'));
     if (ys.some((y) => horsFenetre(dateRef, y.date))) r.push(R('paiement-hors-fenetre'));
     return r;
@@ -314,16 +302,18 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     }); };
   const estFacture = (/** @type {any} */ p) => cfg.types_facture.includes(p.type);
   const MI = cfg.mouvements_inverses;
-  /** motifs des plateformes : banque.libelle des intermédiaires au sens crédit marqués plateforme, lus dans leur config (jamais en dur) */
+  /** motifs des plateformes : banque.libelle des sources au sens crédit dont le champ dédié (plateformes.champ) vaut true, lus dans leur
+   * config (jamais en dur ; lot A-5a-2a2e, FAIBLE : repère lu dans un champ, plus dans le nom de l'intermédiaire), en mots entiers */
   const PL = MI.motifs_loyer.plateformes;
   const plateformes = (req(`../../${PL.fichier}`).sources || [])
-    .filter((/** @type {any} */ s) => String(s.intermediaire || '').includes(PL.intermediaire_contient) && s.banque && s.banque.sens === PL.banque_sens && typeof s.banque.libelle === 'string')
-    .map((/** @type {any} */ s) => new RegExp(s.banque.libelle, 'i'));
-  /** loyer ou recette de location (lot A-5a-2a2d, GRAVE) : libellé non vide qui porte une plateforme ou un mot de location, aucun mot
-   * d'annulation ou de remboursement, montant différent de l'achat et de la facture @param {any} t @param {any} m @param {number} achat @param {any} facture */
+    .filter((/** @type {any} */ s) => s && s[PL.champ] === true && s.banque && s.banque.sens === PL.banque_sens && typeof s.banque.libelle === 'string')
+    .map((/** @type {any} */ s) => new RegExp(`(?:^| )(?:${s.banque.libelle})(?: |$)`, 'i'));
+  /** loyer ou recette de location (lot A-5a-2a2d, GRAVE) : libellé non vide qui porte une plateforme ou un mot de location EN MOTS ENTIERS
+   * (lot A-5a-2a2e, MOYEN), aucun mot d'annulation ou de remboursement (cherché en sous-chaîne dans le libellé net sans espaces : 1re relecture « non » du lot A-5a-2a2e), montant différent
+   * de l'achat et de la facture @param {any} t @param {any} m @param {number} achat @param {any} facture */
   const loyer = (t, m, achat, facture) => { const n = net(t);
-    return typeof t === 'string' && n !== '' && (plateformes.some((x) => x.test(n)) || MI.motifs_loyer.mots.some((/** @type {string} */ x) => n.includes(x)))
-      && !MI.mots_annulation.some((/** @type {string} */ x) => n.includes(x)) && Math.abs(m) !== achat && !(facture && Math.abs(m) === Math.abs(facture.montant)); };
+    return typeof t === 'string' && n !== '' && (plateformes.some((x) => x.test(n)) || MI.motifs_loyer.mots.some((/** @type {string} */ x) => motsDans(n, x, false)))
+      && !MI.mots_annulation.some((/** @type {string} */ x) => colle(n).includes(colle(x))) && Math.abs(m) !== achat && !(facture && Math.abs(m) === Math.abs(facture.montant)); };
   /**
    * RÈGLE DE PRUDENCE GÉNÉRALE (correction de la 1re relecture « non » du lot A-5a-2a2c ; remplace les cas épars des lots A-5a-2a2 à
    * A-5a-2a2c) : un achat n'est « prouvee » que si AUCUN mouvement inverse n'est possiblement lié. Mouvement inverse : ligne de banque
@@ -364,6 +354,10 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     }
     for (const c of [...F.credits, ...F.charges.filter((/** @type {any} */ x) => x.credit - x.debit > 0)]) {
       if (porte(c.date) && !ecarte(B.duLibelle(c.libelle), c.libelle, c.compte)) r.add(R('contre-passation-possible'));
+    }
+    // lot A-5a-2a2e (MOYEN) : crédit FEC 758 ou 775 (comptes_credit_vendeur) au nom du vendeur = lié, même règle d'écart
+    for (const c of F.exercice.filter((/** @type {any} */ x) => commence(x.compte, MI.comptes_credit_vendeur) && x.credit - x.debit > 0)) {
+      if (porte(c.date) && vendeur(c.libelle) && !ecarte(B.duLibelle(c.libelle), c.libelle, c.compte)) r.add(R('contre-passation-possible'));
     }
     for (const p of ps) {
       if (!(cfg.types_avoir.includes(p.type) || (typeof p.montant === 'number' && p.montant < 0)) || !porte(p.date) || ecarte(B.idDe(bienPiece(p)), p.vendeur, null)) continue;
@@ -432,8 +426,11 @@ const actesDuBien = (/** @type {any[]} */ actes, /** @type {any} */ bien, /** @t
 
 /**
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], lignes?: any[], pieces?: any[], liens?: any[], lignesGerant?: any[],
- *   biens?: any[], quotePart?: string[], actes?: any[], fecComplet?: boolean, cfg?: any }} e
+ *   biens?: any[], quotePart?: string[], actes?: any[], fecComplet?: boolean, relevesCompletsJusquau?: any, comptesRendusCompletsJusquau?: any, cfg?: any }} e
  *   fecComplet : true seulement si le FEC de l'exercice est prouvé complet (défaut false = fec-non-complet, comme cessions.js)
+ *   relevesCompletsJusquau, comptesRendusCompletsJusquau : date AAAA-MM-JJ jusqu'à laquelle les relevés bancaires (chaînage des soldes,
+ *   étape 1) et les comptes rendus des gérants sont prouvés complets ; avant le 31/12 + fenetre_jours, absente ou illisible = raison
+ *   (lot A-5a-2a2e)
  *   lignes : lignes de banque classées (id, date, montant signé, pcg, type, bien) ; pieces : pièces rangées (cle) ; liens : base-liens
  *   (piece, ligne | lignes, gerant { source, faits, part }) ; lignesGerant : faits des comptes rendus { fait, montant } ; actes :
  *   acquisitions.actes[an] par défaut
@@ -446,7 +443,7 @@ export function acquisitionsLmnp(e) {
   /** @type {any} */ let src;
   try { src = proprietes(e); } catch { return { version: VERSION_ACQUISITIONS, an: null, raisons: [R('entree-illisible')], acquisitions: [], comptes: [], compte: vide }; }
   const { an, fec: fecBrut, journauxOuverture: joBrut, lignes: lignesBrut = [], pieces: piecesBrut = [], liens: liensBrut = [], lignesGerant: gerantBrut = [],
-    biens: biensBrut = [], quotePart: qpBrut, actes: actesBrut, fecComplet = false, cfg = CFG } = src;
+    biens: biensBrut = [], quotePart: qpBrut, actes: actesBrut, fecComplet = false, relevesCompletsJusquau, comptesRendusCompletsJusquau, cfg = CFG } = src;
   const base = { version: VERSION_ACQUISITIONS, an };
   if (types.isProxy(fecBrut)) return { ...base, raisons: [R('entree-illisible')], acquisitions: [], comptes: [], compte: vide };
   if (!Array.isArray(fecBrut)) return { ...base, raisons: [R('fec-absent')], acquisitions: [], comptes: [], compte: vide };
@@ -459,6 +456,15 @@ export function acquisitionsLmnp(e) {
   const lignes = lire(lignesBrut, []), pieces = lire(piecesBrut, []), liens = lire(liensBrut, []), lignesGerant = lire(gerantBrut, []);
   const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg, fecComplet);
   if (illisible) F.raisons.push(R('entree-illisible'));
+  // lot A-5a-2a2e (MOYEN) : relevés et comptes rendus prouvés complets jusqu'au 31/12 + fenetre_jours (portée de mouvementsInverses),
+  // sinon un mouvement inverse peut manquer : raison globale et texte « … incomplets jusqu'au JJ/MM » ; date AAAA-MM-JJ réelle exigée
+  const fin = Number.isSafeInteger(an) && Number.isSafeInteger(cfg.fenetre_jours) ? Date.UTC(an, 11, 31) + cfg.fenetre_jours * 864e5 : NaN;
+  const exigee = Number.isFinite(fin) && Math.abs(fin) < 8.64e15 ? new Date(fin).toISOString().slice(0, 10) : null;
+  const couvre = (/** @type {any} */ d) => !!exigee && typeof d === 'string' && dateOk(d) && d >= exigee;
+  const jusqua = exigee ? jjmm(exigee) : '31/12 + délai (exercice ou délai illisible)';
+  const completude = { exigee, releves: relevesCompletsJusquau ?? null, comptes_rendus: comptesRendusCompletsJusquau ?? null, textes: /** @type {string[]} */ ([]) };
+  if (!couvre(relevesCompletsJusquau)) { F.raisons.push(R('releves-incomplets')); completude.textes.push(`relevés incomplets jusqu'au ${jusqua}`); }
+  if (!couvre(comptesRendusCompletsJusquau)) { F.raisons.push(R('comptes-rendus-incomplets')); completude.textes.push(`comptes rendus incomplets jusqu'au ${jusqua}`); }
   const lesActes = Array.isArray(actes) ? actes : ((cfg.actes || {})[String(an)] || []);
   const B = lesBiens(biens), qp = quoteParts(quotePart, B);
   // terrain : somme des débits 211 de l'exercice par bien (comparée à acte × part)
@@ -546,7 +552,7 @@ export function acquisitionsLmnp(e) {
   }
   const comptes = comparerComptes(acquisitions, F.raisons);
   const n = (/** @type {string} */ s) => acquisitions.filter((x) => x.statut === s).length;
-  return { ...base, raisons: F.raisons, acquisitions, comptes,
+  return { ...base, raisons: F.raisons, completude, acquisitions, comptes,
     compte: { total: acquisitions.length, prouvees: n('prouvee'), a_prouver: n('a-prouver'), plans_a_prouver: acquisitions.filter((x) => x.plan.statut !== 'sourcee').length } };
 }
 
@@ -581,31 +587,6 @@ export function planDe(l, cfg = CFG) {
   return plan.duree_ans != null && plan.source_lue ? { ...plan, statut: 'sourcee', raisons: [] } : { ...plan, statut: 'a-prouver', raisons: [R('duree-source-non-lue')] };
 }
 
-/** écarts entre le résultat fourni et le recalcul, par clé (acquisitions par cle, comptes par compte) @param {any} x @param {any} att */
-function ecartsAuRecalcul(x, att) {
-  /** @type {string[]} */ const err = [];
-  for (const k of new Set([...Object.keys(x), ...Object.keys(att)])) {
-    if (k !== 'acquisitions' && k !== 'comptes' && !isDeepStrictEqual(x[k], att[k])) err.push(`${k} : différent du recalcul`);
-  }
-  const parCle = (/** @type {any} */ xs, /** @type {any[]} */ as, /** @type {string} */ champ, /** @type {(k: any) => string} */ nom) => {
-    if (!Array.isArray(xs)) { err.push(`${champ} : illisible`); return; }
-    /** @type {Map<any, any>} */ const m = new Map();
-    for (const y of xs) { const k = y && typeof y === 'object' ? y[champ === 'comptes' ? 'compte' : 'cle'] : y; if (m.has(k)) err.push(`${nom(k)} : en double dans le résultat`); else m.set(k, y); }
-    const ma = new Map(as.map((y) => [y[champ === 'comptes' ? 'compte' : 'cle'], y]));
-    for (const [k, y] of ma) {
-      if (!m.has(k)) { err.push(`${nom(k)} : absente du résultat`); continue; }
-      const z = m.get(k);
-      if (!z || typeof z !== 'object') { err.push(`${nom(k)} : illisible`); continue; }
-      const champs = [...new Set([...Object.keys(y), ...Object.keys(z)])].filter((c) => !isDeepStrictEqual(y[c], z[c]));
-      if (champs.length) err.push(`${nom(k)} : ${champs.join(', ')} différent(s) du recalcul`);
-    }
-    for (const k of m.keys()) if (!ma.has(k)) err.push(`${nom(k)} : en trop dans le résultat (absente du recalcul)`);
-  };
-  parCle(x.acquisitions, att.acquisitions, 'acquisitions', (k) => String(k));
-  parCle(x.comptes, att.comptes, 'comptes', (k) => `compte ${k}`);
-  if (!err.length && !isDeepStrictEqual(x, att)) err.push('résultat différent du recalcul (ordre)');
-  return err;
-}
 
 /**
  * Test bloquant (action 23, lots A-5a-2a1 et A-5a-2a2) : RECALCULE le résultat complet depuis les entrées (an, fec, journaux
@@ -616,7 +597,7 @@ function ecartsAuRecalcul(x, att) {
  * Proxy = manquement). Rend la liste des manquements (vide = conforme).
  * @param {any} r résultat d'acquisitionsLmnp
  * @param {{ an?: number, fec?: any[] | null, journauxOuverture?: string[], pieces?: any[], lignes?: any[], liens?: any[], lignesGerant?: any[],
- *   biens?: any[], quotePart?: string[], actes?: any[], fecComplet?: boolean, cfg?: any }} [o]
+ *   biens?: any[], quotePart?: string[], actes?: any[], fecComplet?: boolean, relevesCompletsJusquau?: any, comptesRendusCompletsJusquau?: any, cfg?: any }} [o]
  */
 export function controlerAcquisitions(r, o) {
   /** @type {any} */ let x;
@@ -625,11 +606,11 @@ export function controlerAcquisitions(r, o) {
   if (types.isProxy(o)) return ['entrées du contrôle illisibles (Proxy)'];
   /** @type {any} */ let src;
   try { src = proprietes(o); } catch { return ['entrées du contrôle illisibles (accesseur)']; }
-  const { an, fec = null, journauxOuverture, pieces, lignes, liens, lignesGerant, biens, quotePart, actes, fecComplet = false, cfg = CFG } = src;
+  const { an, fec = null, journauxOuverture, pieces, lignes, liens, lignesGerant, biens, quotePart, actes, fecComplet = false, relevesCompletsJusquau, comptesRendusCompletsJusquau, cfg = CFG } = src;
   /** @type {string[]} */ const err = [];
   if (!Number.isSafeInteger(an)) return ['exercice non fourni au contrôle'];
   if (x.an !== an) err.push('exercice du résultat différent de celui du contrôle');
-  const att = acquisitionsLmnp({ an, fec, journauxOuverture, pieces, lignes, liens, lignesGerant, biens, quotePart, actes, fecComplet, cfg });
+  const att = acquisitionsLmnp({ an, fec, journauxOuverture, pieces, lignes, liens, lignesGerant, biens, quotePart, actes, fecComplet, relevesCompletsJusquau, comptesRendusCompletsJusquau, cfg });
   err.push(...ecartsAuRecalcul(x, att));
   const cles = att.acquisitions.filter((a) => a.source === 'fec').map((a) => a.cle);
   if (cles.some((c) => typeof c !== 'string' || !c) || new Set(cles).size !== cles.length) err.push('ligne 20/21 du FEC sans clé unique');

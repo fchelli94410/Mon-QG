@@ -326,6 +326,7 @@
     {
       "id": "booking-saint-maurice",
       "intermediaire": "Booking.com (plateforme)",
+      "plateforme": true,
       "bien": "Saint-Maurice",
       "compteIntermediaire": "411 Booking",
       "dossier": "Saint-Maurice",
@@ -404,6 +405,7 @@
     {
       "id": "abritel",
       "intermediaire": "Abritel (plateforme)",
+      "plateforme": true,
       "bien": "Saint-Maurice, Arles, Courbevoie",
       "compteIntermediaire": "411 Abritel",
       "dossier": "Saint-Maurice",
@@ -468,6 +470,7 @@
     {
       "id": "airbnb",
       "intermediaire": "Airbnb (plateforme, compte de Franck)",
+      "plateforme": true,
       "bien": "Saint-Maurice, Courbevoie",
       "compteIntermediaire": "411 Airbnb",
       "dossier": "Saint-Maurice",
