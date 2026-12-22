@@ -3,7 +3,7 @@
 // jamais par date ; cascade « non contrôlé » après un relevé non contrôlable ; option absente = aucun changement. Données inventées.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { journalEntite } from '../compta/faits/journal-entite.js';
+import { journalEntite, arretesDuJournal } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { controlesOk } from '../api/_compta_journal_entite.js';
 
@@ -100,6 +100,18 @@ test('78a-2c-9 : prélèvement de carte en parts (#1, #2) et virement interne en
   const autres = [{ compte: 'x', releves: [rel('X1', '2029-01-01', '2029-01-31', 1000)] }];
   const a = run(L, [rel('H1', '2029-01-01', '2029-01-31', 10000 - 150 - 1000)], AR, { autres }).journal.controles.arretes;
   assert.deepEqual({ total: a.total, egaux: a.egaux }, { total: 2, egaux: 2 });
+});
+
+test('78a-2c-11 : relevé sans date d\'arrêté → compté, non contrôlé, et les autres du compte non contrôlés ; OD datée ≤ arrêté comptée', () => {
+  const a = run(L3, [...R3, rel('H4', '2029-04-01', null, 11000)]).journal.controles.arretes;
+  assert.deepEqual({ t: a.total, c: a.controles, n: a.non_controles.length }, { t: 4, c: 0, n: 4 });
+  // OD de l'appli sur le compte de banque : comptée à l'arrêté qui suit sa date, pas avant
+  const j = { controles: { ok: true }, ecritures: [
+    { origine: 'ouverture', source: 'o', date: '2029-01-01', lignes: [{ compte: '512001', debit: 10000, credit: 0 }] },
+    { origine: 'banque', source: 'b|H1|1', date: '2029-01-10', lignes: [{ compte: '512001', debit: 500, credit: 0 }] },
+    { origine: 'od', source: 'od-x', date: '2029-02-15', lignes: [{ compte: '512001', debit: 0, credit: 300 }] }] };
+  arretesDuJournal(j, { comptes: [{ compte: 'b', releves: [rel('H1', '2029-01-01', '2029-01-31', 10500), rel('H2', '2029-02-01', '2029-02-28', 10200)] }], a_prouver: [] }, { comptes: { b: '512001' } }, 2029, []);
+  assert.deepEqual([j.controles.arretes.egaux, j.controles.arretes.ecarts], [2, []]);
 });
 
 test('78a-2c-10 : coupon 764000 : raison « nature du montant retenu non lue »', () => {

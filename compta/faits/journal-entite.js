@@ -357,16 +357,20 @@ const jjmmaaaa = (/** @type {string} */ d) => d.split('-').reverse().join('/');
  * « à prouver ». Compte sans arrêté contrôlé = statut « à prouver ». Modifie j (controles.arretes, ok, jambes) et statuts.
  * @param {any} j @param {any} rl jeu des relevés @param {any} cfg @param {number} an @param {any[]} statuts
  */
-function arretesDuJournal(j, rl, cfg, an, statuts) {
+export function arretesDuJournal(j, rl, cfg, an, statuts) {
   /** @type {any[]} */ const ecarts = [], nonControles = [];
   let total = 0, controles = 0, egaux = 0;
   const ap = /** @type {any[]} */ ((rl && rl.a_prouver) || []);
   for (const [id, num] of Object.entries(cfg.comptes || {})) {
     const c = ((rl && rl.comptes) || []).find((/** @type {any} */ x) => x.compte === id);
-    const rels = (c ? /** @type {any[]} */ (c.releves) : []).filter((r) => r && r.au && r.au >= `${an}-01-01` && r.au <= `${an}-12-31`).sort((a, b) => String(a.au).localeCompare(String(b.au)));
-    total += rels.length;
+    const tous = c ? /** @type {any[]} */ (c.releves).filter(Boolean) : [];
+    const rels = tous.filter((r) => r.au && r.au >= `${an}-01-01` && r.au <= `${an}-12-31`).sort((a, b) => String(a.au).localeCompare(String(b.au)));
+    // relevé à date d'arrêté non lue : jamais perdu ; compté et « non contrôlé », et les arrêtés de l'exercice qui suivent ne sont pas sûrs
+    const sansAu = tous.filter((r) => !r.au);
+    for (const r of sansAu) nonControles.push({ compte: id, date: null, raison: 'date d\'arrêté du relevé non lue' });
+    total += rels.length + sansAu.length;
     const sansDoc = ap.find((x) => x.compte === id && !x.doc && touche(x.raison, ECARTE_COMPTE));
-    /** @type {string | null} */ let coupe = sansDoc ? String(sansDoc.raison) : null;
+    /** @type {string | null} */ let coupe = sansDoc ? String(sansDoc.raison) : sansAu.length ? 'date d\'arrêté d\'un relevé du compte non lue' : null;
     /** @type {Set<string>} */ const vus = new Set();
     let premier = true, controlesCompte = 0;
     for (const r of rels) {
