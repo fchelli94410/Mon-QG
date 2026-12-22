@@ -31,6 +31,7 @@
  "departs_exclus": {
   "_note": "robots programmés non suivis ici : fichier du robot → la raison"
  },
+ "suspendus": { "_note": "robots arrêtés exprès dans GitHub : fichiers, début et fin (31 jours au plus) en UTC, raison ; pas d’alerte pour eux pendant ce temps", "le": "", "jusqu_au": "", "raison": "", "robots": [] },
  "base": {
   "_note": "place permise dans la base (en Mo, selon l'offre choisie) et part (en %) à partir de laquelle l'alerte s'ouvre",
   "limite_mo": 500,
