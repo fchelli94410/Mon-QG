@@ -3,6 +3,7 @@
 // dernier passage terminé de chaque robot GitHub (config/fraicheur.json). Une source jamais vue ou illisible est en retard.
 import { createRequire } from 'node:module';
 import { etatRuns } from './_orga_robots.js';
+import { SUSPENDUS, suspendu } from './_departs_robots.js';
 const req = createRequire(import.meta.url);
 /** Chemin écrit en entier : Vercel voit le fichier et l'embarque (comme api/_config.js). */
 // D429 (lot 4 de l'audit « outil pro », B3) : réglages illisibles = panne dite en rouge, jamais « aucun robot » en silence
@@ -20,11 +21,11 @@ export function dateReleve(r) {
 }
 
 /**
- * @param {{ pointage: any, runs: Record<string, any>, regles: any, comptes?: { compte: string, ferme?: string }[], serveur?: Record<string, any>, maintenant?: number }} o
+ * @param {{ pointage: any, runs: Record<string, any>, regles: any, comptes?: { compte: string, ferme?: string }[], serveur?: Record<string, any>, maintenant?: number, suspendus?: import('./_departs_robots.js').Suspension }} o
  *   runs[workflow] = derniers passages terminés (liste GitHub) ou { erreur } ; comptes = comptes attendus (réglages) ; serveur = valeurs qg_etat
  * @returns {{ aJourAu: string|null, retards: number, robots: number, groupes: { titre: string, lignes: { nom: string, date: string|null, quand: string|null, retard: boolean, action: string|null, robot?: boolean }[] }[] }}
  */
-export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, maintenant = Date.now() }) {
+export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, maintenant = Date.now(), suspendus = SUSPENDUS }) {
   const jr = Number(regles.joursReleve) || 40, jp = Number(regles.joursPointage) || 35;
   const auj = new Date(maintenant).toISOString().slice(0, 10);
   // relevés : le plus récent de chaque compte ; chaque compte attendu et pas fermé a sa ligne, même sans relevé lu
@@ -63,7 +64,7 @@ export function fraicheur({ pointage, runs, regles, comptes = [], serveur = {}, 
       if (e.etat === 'inconnu') ligne = { retard: true, quand: e.quand, action: 'aucun passage terminé connu' };
       else if (e.etat === 'rouge') ligne = { retard: true, quand: e.quand, action: 'dernier passage en échec : à regarder' };
       else if (sv && sv.statut === 'Raté') ligne = { retard: true, quand: sv.quand || e.quand, action: 'dernier passage raté sur le serveur : à regarder' };
-      else if (maintenant - Date.parse(String(e.quand)) > rb.maxHeures * HEURE) ligne = { retard: true, quand: e.quand, action: `pas passé depuis plus de ${rb.maxHeures} h` };
+      else if (maintenant - Date.parse(String(e.quand)) > rb.maxHeures * HEURE) ligne = { retard: true, quand: e.quand, action: suspendu(rb.workflow, Date.parse(String(e.quand)), maintenant, suspendus) || `pas passé depuis plus de ${rb.maxHeures} h` };
       else ligne = { retard: false, quand: e.quand, action: null };
     }
     if (!groupes.has(rb.groupe)) groupes.set(rb.groupe, []);

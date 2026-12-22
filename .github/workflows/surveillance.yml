@@ -7,6 +7,12 @@ on:
   workflow_run:
     workflows: ['Tri des mails', 'Journal de banque (compta)', 'Comptes intermédiaires (compta)', 'Classement (compta)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
     types: [completed]
+  # 22/12 (C9) : une alerte « robot · cible » née d'une faute de saisie, jamais rejouée, se ferme ici, à la main, avec son nom exact
+  workflow_dispatch:
+    inputs:
+      robot:
+        description: 'alerte à fermer : le nom entre « » affiché, ex. Robots des sites LMNP · site mal tapé'
+        required: true
 # 22/12 (état des lieux, C1) : « deployment_status » retiré, GitHub ne l'a jamais envoyé (0 passage sur 1 439).
 permissions:
   id-token: write
@@ -52,9 +58,13 @@ jobs:
       - name: Prévenir l’utilisateur
         if: steps.cause.outputs.muet != '1'
         env:
-          ROBOT: ${{ github.event.workflow_run.name }}
+          NOM: ${{ github.event.workflow.name || github.event.workflow_run.name }}
+          TITRE: ${{ github.event.workflow_run.display_title }}
           LIEN: ${{ github.event.workflow_run.html_url }}
         run: |
+          # 22/12 (C9) : « robot · cible » (run-name) = une alerte par cible ; tout autre titre (phrase d'un commit, vide) = le robot seul
+          ROBOT="$NOM"; case "$TITRE" in "$NOM · "*) ROBOT="$TITRE";; esac
+          echo "robot : $ROBOT"
           A=(--data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN")
           # reprise partagée ; copie du dépôt ratée = appel direct, l'alerte part quand même
           if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}"
@@ -63,7 +73,7 @@ jobs:
   retabli:
     # 04/12 : un passage réussi ferme l'alerte « en panne » de ce robot (sinon elle restait à l'accueil)
     # 22/12 : le tri ferme lui-même la sienne, seulement après une vraie réponse (« déjà en cours » finit en vert sans rien prouver)
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name != 'Tri des mails'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow.name != 'Tri des mails')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -75,8 +85,12 @@ jobs:
           persist-credentials: false
       - name: Fermer l'alerte du robot
         env:
-          ROBOT: ${{ github.event.workflow_run.name }}
+          NOM: ${{ inputs.robot || github.event.workflow.name || github.event.workflow_run.name }}
+          TITRE: ${{ github.event.workflow_run.display_title }}
         run: |
+          # 22/12 (C9) : « robot · cible » (run-name) = une alerte par cible ; tout autre titre (phrase d'un commit, vide) = le robot seul
+          ROBOT="$NOM"; case "$TITRE" in "$NOM · "*) ROBOT="$TITRE";; esac
+          echo "robot : $ROBOT"
           A=(--data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=$ROBOT")
           # reprise partagée ; copie du dépôt ratée = appel direct, l'alerte part quand même
           if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}"
@@ -85,7 +99,7 @@ jobs:
   mise-en-ligne:
     # 22/12 (C1) : ne tournait plus depuis le 07/12 (« Tests à la mise en ligne » n'est plus lancé tout seul). C'est la recette
     # réussie qui met en ligne : elle lance ce contrôle, qui attend d'abord que Vercel ait fini.
-    if: github.event.workflow_run.name == 'Recette (tests avant mise en ligne)' && github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow.name == 'Recette (tests avant mise en ligne)' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # 07/12 (3e relecture) : jamais deux contrôles après mise en ligne en même temps (deux mises en ligne rapprochées)
     concurrency:

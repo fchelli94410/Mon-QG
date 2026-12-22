@@ -1,0 +1,133 @@
+{
+  "lot": "A23b",
+  "demande": [
+    "Action 23 : pour chaque achat de l'exercice, dire à part si le paiement est prouvé au centime, sans attendre que l'immobilisation le soit",
+    "Action 23 : aucun achat ne devient « prouvée » par ce lot ; ce qui reste à prouver est rangé par famille, avec sa vraie cause. Seul durcissement : toute raison qui empêche de prouver le paiement est ajoutée aux raisons de l'achat (hors terrain) ; aucun achat ne devient « prouvée » par ce lot."
+  ],
+  "existant": "compta/preuves/acquisitions.js (acquisitions-18) : un seul statut par achat, 0 prouvé sur 14, où des raisons sans lien avec le paiement cachent un paiement exact ; réutilisés : facture retenue, liens pièce ↔ paiement, raisonsBanque, raisonsGerant, règle du vendeur, complétude des relevés ; réutilisés sans copie",
+  "preuve_de_fin": "Tests écrits avant le code ; en ligne, l'achat réglé par un virement au centime sort « paiement prouvé en banque » et reste « à prouver » comme immobilisation, avec ses raisons ; aucun achat ne devient « prouvée ». Seul durcissement : toute raison qui empêche de prouver le paiement est ajoutée aux raisons de l'achat (hors terrain) ; aucun achat ne devient « prouvée » par ce lot.",
+  "cas_reels": [
+    {
+      "cas": "Facture de l'exercice au montant vérifié, seule retenue, reliée par un lien unique à un débit au centime d'un compte suivi, ligne de banque sans bien",
+      "attendu": "paiement « prouve-banque » avec la réserve « bien non écrit en banque » ; statut de l'achat inchangé (« à prouver » avec ses raisons)",
+      "piege": false
+    },
+    {
+      "cas": "Même achat, mais ligne de banque rangée sur un AUTRE bien que celui de la facture, ou sur un bien non reconnu, ou bien inconnu des deux côtés",
+      "attendu": "paiement « a-prouver », raison paiement-autre-bien",
+      "piege": true
+    },
+    {
+      "cas": "Débit au montant voisin (dix-huit centimes de moins) quelques jours avant",
+      "attendu": "jamais rapproché : il faut le centime",
+      "piege": true
+    },
+    {
+      "cas": "Crédit du montant exact de l'achat ou de la facture, en banque, chez un gérant ou au grand livre (compte 20/21 ou de charge), de sept jours avant la facture à soixante jours après le 31/12",
+      "attendu": "paiement « a-prouver », raison remboursement-lie",
+      "piege": true
+    },
+    {
+      "cas": "Crédit au nom complet du vendeur, ou au nom de son dirigeant écrit entre parenthèses, quel que soit son montant ; crédit à un mot distinctif du vendeur et d'un montant au plus égal à l'achat ; crédit du montant exact d'une seule des lignes de paiement ; rejet ou annulation au montant du virement",
+      "attendu": "paiement « a-prouver », raison remboursement-lie",
+      "piege": true
+    },
+    {
+      "cas": "Crédit dont le libellé contient un bout de mot du vendeur (« renovation » pour « reno ») et d'un montant supérieur à l'achat",
+      "attendu": "ne lie pas : un remboursement ne dépasse pas l'achat ; il est listé à part, dans la réserve « crédit supérieur à l'achat portant un mot du vendeur »",
+      "piege": true
+    },
+    {
+      "cas": "Autres crédits sans lien (loyers, virements entre ses comptes, remises de chèques)",
+      "attendu": "ne bloquent pas le paiement ; ils restent une raison de l'achat, comme aujourd'hui ; réserve chiffrée : nombre et total des crédits de banque postérieurs au débit, au plus égaux à l'achat, non justifiés (type « piece »)",
+      "piege": false
+    },
+    {
+      "cas": "Relevés de banque prouvés complets jusqu'au 31/12 de l'exercice",
+      "attendu": "condition exigée ; ce qui suit le 31/12 n'est pas prouvé et c'est dit dans les réserves",
+      "piege": true
+    },
+    {
+      "cas": "Achat payé par un gérant, relié et contrôlé, comptes rendus de CE gérant prouvés complets jusqu'au 31/12",
+      "attendu": "paiement « prouve-gerant », total séparé, jamais ajouté au total payé en banque ; réserve : avance du gérant ou retenue sur versement non tranchée. Comptes rendus incomplets : « a-prouver », raison comptes-rendus-incomplets",
+      "piege": true
+    },
+    {
+      "cas": "Facture hors exercice, montant non vérifié, plusieurs factures, facture partagée, pièce qui n'est pas une facture, plusieurs liens, lien illisible, ligne de banque réutilisée ou en double ; débit d'un compte non suivi, paiement hors fenêtre, ligne au compte de l'exploitant",
+      "attendu": "paiement « a-prouver » avec la raison existante ; débit d'un compte non suivi : raison nouvelle paiement-compte-non-suivi, ajoutée à la liste fermée avec remboursement-lie",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de banque du paiement classée en charge, ou facture qui mêle équipement et réparation",
+      "attendu": "le paiement peut être prouvé ; la part immobilisée reste « à prouver », jamais répartie par le programme",
+      "piege": true
+    },
+    {
+      "cas": "Terrain, et entrée d'un bien personnel par le compte de l'exploitant sans facture",
+      "attendu": "paiement « a-prouver » : ni acte ni paiement",
+      "piege": false
+    },
+    {
+      "cas": "Le même débit prouve deux achats du grand livre",
+      "attendu": "aucun des deux paiements n'est prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Le débit déjà relié à un achat est aussi relisté comme ligne de banque classée en immobilisation",
+      "attendu": "ligne de source banque : aucun verdict de paiement, jamais comptée, jamais un second achat ; elle ne bloque pas l'achat du grand livre",
+      "piege": true
+    },
+    {
+      "cas": "Avoir au nom du vendeur ; avoir d'un autre vendeur nommé ; avoir sans vendeur lisible",
+      "attendu": "même vendeur : remboursement-lie ; autre vendeur nommé : ne bloque pas ; vendeur illisible : « a-prouver », raison avoir-vendeur-inconnu",
+      "piege": true
+    },
+    {
+      "cas": "Comptes rendus du gérant du bien incomplets, achat payé en banque",
+      "attendu": "paiement « prouve-banque » possible, avec la réserve « comptes rendus incomplets »",
+      "piege": true
+    },
+    {
+      "cas": "Résultat attendu sur l'exercice réel, treize achats du grand livre",
+      "attendu": "1 « prouve-banque » (radiateurs), 0 « prouve-gerant », 12 « a-prouver » ; les factures rangées « devis » ou « ticket » se corrigent dans un autre lot ; une mention « réglé » imprimée ne prouve jamais un paiement",
+      "piege": false
+    },
+    {
+      "cas": "Cohérence des deux verdicts",
+      "attendu": "tout achat « prouvée » hors terrain a son paiement prouvé ; tout remboursement-lie donne aussi une raison à l'achat ; le contrôle bloquant recalcule le verdict. Seul durcissement : toute raison qui empêche de prouver le paiement est ajoutée aux raisons de l'achat (hors terrain) ; aucun achat ne devient « prouvée » par ce lot.",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Entrée illisible (entree-illisible) : tous les paiements « a-prouver ». Crédit au montant illisible au nom du vendeur : remboursement-lie ; sans nom du vendeur : ne bloque pas, compté à part dans la réserve, sans montant",
+    "service_sature": "Sans objet : fonction pure, sans réseau ; panne du module rangée à part comme aujourd'hui",
+    "donnee_absente": "Facture, lien, relevés ou complétude absents : paiement « a-prouver » avec la raison, jamais zéro"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents af3889c405647362e et a8a7b4bf2935bac6f",
+    "verdict": "pro",
+    "avis": "Deux lectures « non » d'abord : ligne de banque relistée, réserve à définir, comptes rendus du gérant, avoirs, invariants, durcissement écrit, compte non suivi, données illisibles. Le second a écrit : « Avec ces trois phrases : pro, les tests peuvent s'écrire » ; les trois phrases sont recopiées telles quelles dans la fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A23a (grand livre complet) dans la recette ; lot A58a mis de côté, rien n'en est repris"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouveau module compta/preuves/acquisitions-paiement.js ; acquisitions.js touché de quelques lignes ; ni classement ni liens touchés ; config/fin-lmnp.json : raison ajoutée à la liste fermée et version"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Factures, liens, relevés et comptes rendus en base, essayés en lecture seule le 22/12"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un achat remboursé dit payé : tout crédit lié bloque, les crédits anonymes sont comptés en réserve, et le statut de l'achat ne change pas"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot par la recette puis robot Classement : résultat recalculé en entier, aucune donnée source modifiée"
+    }
+  }
+}
