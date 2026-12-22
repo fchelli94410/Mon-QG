@@ -82,12 +82,13 @@ export function faitsHistoriqueTitres(f) {
 /**
  * Lecture tirée des faits (lot FCI-B2-3-1 : frais imprimés en plus, pour la preuve des pièces de titres de l'inventaire). Période = première et dernière date d'opération ; année = celle des opérations.
  * @param {[string, any][]} faits
- * @returns {{ du: string | null, au: string | null, luLe: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number }[] }}
+ * @returns {{ du: string | null, au: string | null, luLe: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number, valeur: string, quantite: string }[] }}
  */
 export function lectureTitres(faits) {
   const operations = faits.filter(([, v]) => v.champs && v.champs.etiquette === 'operation').map(([cle, v]) => {
     const d = DATE.exec(String(v.periode_imprimee));
-    return { cle, date: d ? `${d[3]}-${d[2]}-${d[1]}` : '', type: String(v.libelle_imprime), montant: v.montant, frais: v.champs.frais };
+    // lot FCI-B2-3-4b : valeur (« NOM - ISIN ») et quantité imprimées, déjà dans les faits, pour la preuve de la plus-value de cession
+    return { cle, date: d ? `${d[3]}-${d[2]}-${d[1]}` : '', type: String(v.libelle_imprime), montant: v.montant, frais: v.champs.frais, valeur: String(v.champs.valeur || ''), quantite: String(v.champs.quantite || '') };
   });
   const dates = operations.map((o) => o.date).filter(Boolean).sort();
   const l = faits.find(([, v]) => v.champs && v.champs.etiquette === 'lu-le');

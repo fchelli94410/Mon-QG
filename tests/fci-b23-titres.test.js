@@ -83,5 +83,5 @@ test('B25-6 : plus-value (titres / produit) jamais prouvée ; compte de frais �
 
 test('B25-7 : lectureTitres rend les frais imprimés de chaque opération', () => {
   const f = [['fait:1', { periode_imprimee: '02/03/2030', libelle_imprime: 'ACHAT COMPTANT', montant: -1010, champs: { etiquette: 'operation', frais: 10, quantite: '5' } }]]; // inventé
-  assert.deepEqual(lectureTitres(f).operations, [{ cle: 'fait:1', date: '2030-03-02', type: 'ACHAT COMPTANT', montant: -1010, frais: 10 }]); // inventé
+  assert.deepEqual(lectureTitres(f).operations, [{ cle: 'fait:1', date: '2030-03-02', type: 'ACHAT COMPTANT', montant: -1010, frais: 10, valeur: '', quantite: '5' }]); // inventé
 });

@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-9';
+export const VERSION_INVENTAIRE = 'inventaire-entite-10';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -49,6 +49,14 @@ export const RAISONS_INVENTAIRE = {
   soldeConventionNonControle: 'un rapport des conventions de l\'exercice est à prouver (non lu ou hors format) : aucun lien par nom retenu',
   soldeConventionTitulaire: 'rapport des conventions de la société liée : aucune ou plusieurs phrases de solde au nom de l\'entité',
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
+  // lot B2-3-4b (action 32 quater) : produit de cession de titres prouvé par le relevé annuel des cessions et l'historique du compte-titres
+  plusValueDocs: 'plus-value : relevé annuel des cessions ou historique du compte-titres de l\'exercice non lu ou à prouver',
+  plusValueVente: 'plus-value : cessions du relevé et ventes de l\'historique non appariées une pour une (date, ISIN, prix brut = net + frais)',
+  plusValueAchat: 'plus-value : coût d\'une cession ≠ un achat de l\'exercice de même valeur et quantité (position d\'ouverture ou coût moyen), ou achat non cédé',
+  plusValueCompte: 'plus-value : compte titres avec à-nouveau ou non soldé au 31/12',
+  plusValuePerte: 'plus-value : moins-values imprimées non nulles (format non lu)',
+  plusValueEcart: 'plus-value : solde ≠ gains imprimés + frais des achats et ventes cédés',
+  plusValuePieces: 'plus-value : pièce d\'inventaire du compte titres à prouver, opération sans pièce prouvée, ou pièce de constatation absente ou multiple',
 };
 
 /**
@@ -56,12 +64,13 @@ export const RAISONS_INVENTAIRE = {
  * @typedef {{ id: string, objet: string, comptes: string[], regle: string, source: string | null, piece: string, action?: string, preuve?: { type: string, entrees?: string[], contrepartie?: string, entree?: string, compte?: string, frais?: string, fraisRegle?: string } }} Rubrique
  * @typedef {{ valeurs: number[], docs: string[], manquantes: string[] }} Icne
  * @typedef {{ doc: string, denomination: string | null, soldes: { cle: string, titulaire: string, sens: string, montant: number }[] }} Convention
- * @typedef {{ doc: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number }[], manquantes: string[] }} Titres
+ * @typedef {{ doc: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number, valeur?: string, quantite?: string }[], manquantes: string[] }} Titres
+ * @typedef {{ doc: string | null, moinsValues: number | null, cessions: { cle: string, date: string | null, isin: string, brut: number, gain: number }[], manquantes: string[] }} Cessions
  * @typedef {{ cle: string, compte: string, general: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
- * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, totauxGl?: Record<string, { debit: number, credit: number, solde: number, lib?: string }> | null, conventions?: Convention[] | { horsControle: number } | null,
+ * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, totauxGl?: Record<string, { debit: number, credit: number, solde: number, lib?: string }> | null, conventions?: Convention[] | { horsControle: number } | null, cessions?: Cessions | null,
  *   cfg: { journaux: string[], rubriques: Rubrique[], aNouveaux?: { journal: string, resultat: { benefice: string, perte: string }, source: string } } }} d
  */
-export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null, conventions = null }) {
+export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null, conventions = null, cessions = null }) {
   /** @type {string[]} */ const erreurs = [];
   if (refus) erreurs.push(`${refus} écriture(s) du grand livre refusée(s) par le lecteur`);
   if (ecartsGl) erreurs.push(`${ecartsGl} compte(s) du grand livre : Σ des écritures ≠ total imprimé`);
@@ -125,7 +134,8 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn, lu) : null;
   if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
   /** @type {any} */ const cfgSoldes = /** @type {any} */ (cfg).soldes;
-  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes, conventions) : null;
+  const rubTitres = /** @type {any} */ (cfg.rubriques.find((r) => r.preuve && r.preuve.type === 'titres'));
+  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes, conventions, { an, sortie, titres, cessions, compteTitres: rubTitres ? rubTitres.preuve.compte : null, journalAn: cfgAn ? cfgAn.journal : null }) : null;
   const compteurs = {
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
     prouvees: sortie.filter((p) => p.statut === 'prouvee').length, aProuver: sortie.filter((p) => p.statut === 'a-prouver').length, sansStatut: sortie.filter((p) => !p.statut).length,
@@ -175,11 +185,12 @@ function preuveIcne({ an, date, lignes, rubriques, raisons, ecritures, icne, ouv
  * rapport ne se rattache à aucun autre compte ; une seule phrase de solde au nom de l'entité (motif c.preuve.titulaire) ; attendu =
  * +montant si « créditeur » chez la société (créance de l'entité, débit − crédit positif), −montant si « débiteur » ; égal au solde
  * retenu → « prouvee » (preuves : rapport, phrase). Jamais de preuve sans solde retenu.
- * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }>, preuve?: { entree: string, racine: string, titulaire: string } }} c
+ * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }>, preuve?: { entree: string, racine: string, titulaire: string }, plusValue?: { compte: string, entree: string } }} c
  * @param {Convention[] | { horsControle: number } | null} [conventions] (horsControle : un document de l'entrée non contrôlé, aucun lien)
+ * @param {{ an: number, sortie: any[], titres: Titres | null, cessions: Cessions | null, compteTitres: string | null, journalAn: string | null } | null} [pv] (lot B2-3-4b)
  * @returns {{ compte: string, solde: number | null, statut: string, raisons: string[], preuves?: string[] }[]}
  */
-function soldesEntite(ecritures, totaux, c, conventions = null) {
+function soldesEntite(ecritures, totaux, c, conventions = null, pv = null) {
   const pris = (/** @type {string} */ x) => (c.racines || []).some((r) => x.startsWith(r)) || (c.comptes || []).includes(x);
   /** @type {Map<string, number>} */ const somme = new Map();
   for (const e of ecritures) if (pris(e.compte)) somme.set(e.compte, (somme.get(e.compte) || 0) + e.debit - e.credit);
@@ -193,6 +204,12 @@ function soldesEntite(ecritures, totaux, c, conventions = null) {
     else if (t.solde !== (somme.get(x) || 0)) raisons.push(RAISONS_INVENTAIRE.soldeEcart);
     else solde = t.solde;
     const p = c.pieces && c.pieces[x];
+    // lot B2-3-4b : produit de cession de titres (config soldes.plusValue.compte)
+    if (c.plusValue && x === c.plusValue.compte && pv) {
+      const r = preuvePlusValue({ ...pv, ecritures, totaux, compte: x, solde });
+      if (r.ok) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: r.preuves };
+      raisons.push(r.raison);
+    }
     const lien = c.preuve && x.startsWith(c.preuve.racine) ? liens.get(x) : undefined;
     if (lien && lien.raison) raisons.push(lien.raison);
     else if (lien && lien.doc) {
@@ -204,6 +221,69 @@ function soldesEntite(ecritures, totaux, c, conventions = null) {
     raisons.push(p ? RAISONS_INVENTAIRE.soldePiece(p.etat, p.piece, c.fouille) : RAISONS_INVENTAIRE.soldeSansPiece);
     return { compte: x, solde, statut: 'a-prouver', raisons };
   });
+}
+
+/** ISIN valide (ISO 6166 : 2 lettres, 9 alphanumériques, chiffre de contrôle de Luhn sur les lettres converties en nombres) */
+export const isinValide = (/** @type {string} */ x) => {
+  if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(x)) return false;
+  const ch = x.split('').map((c) => (/\d/.test(c) ? c : String(c.charCodeAt(0) - 55))).join('');
+  let s = 0; for (let i = 0; i < ch.length; i++) { let d = Number(ch[ch.length - 1 - i]); if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; } s += d; }
+  return s % 10 === 0;
+};
+/** même ISIN : égalité brute avec clé juste, sinon formes où la lettre O des caractères 3 à 12 devient 0 (lecture OCR), clé juste */
+export const memeIsin = (/** @type {string} */ a, /** @type {string} */ b) => {
+  if (a === b) return isinValide(a);
+  const n = (/** @type {string} */ x) => x.slice(0, 2) + x.slice(2).replace(/O/g, '0');
+  return n(a) === n(b) && isinValide(n(a));
+};
+
+/**
+ * Lot FCI-B2-3-4b (plan plan-B2-3-4.md v2.1 relu « pro » ; PCG art. 222-1, 221-1 → 213-8, frais en charges ; compte 767 du plan de
+ * comptes) : solde du compte de produit de cession prouvé si TOUT est vrai (sinon la 1re raison qui échoue) :
+ * a. relevé annuel des cessions et historique du compte-titres de l'exercice contrôlés ;
+ * b. cession ↔ VENTE COMPTANT un pour un : même date, même ISIN (memeIsin, ISIN = fin « - ISIN » de la valeur imprimée), brut = net + frais ;
+ * c. par cession : brut − frais de la vente − gain = |net| d'UN ACHAT COMPTANT non utilisé, même ISIN, même quantité, daté au plus tard
+ *    le jour de la vente ; tous les achats de l'exercice utilisés ;
+ * d. compte titres sans écriture du journal d'à-nouveaux ni du 1er jour de l'exercice, Σ des écritures = 0 et total imprimé = 0 ;
+ * e. moins-values imprimées = 0 ; solde (débit − crédit) = −(Σ gains + Σ frais des achats et ventes utilisés) ;
+ * f. pièces d'inventaire touchant le compte titres toutes « prouvee » sauf UNE de constatation (2 lignes : compte titres et compte du
+ *    produit, montant = |solde|) ; chaque opération utilisée citée dans les preuves d'une pièce « prouvee » (frais passés en charges).
+ * @param {{ an: number, sortie: any[], titres: Titres | null, cessions: Cessions | null, compteTitres: string | null, journalAn: string | null, ecritures: Ecriture[], totaux: Record<string, { solde: number }> | null, compte: string, solde: number | null }} d
+ * @returns {{ ok: true, preuves: string[] } | { ok: false, raison: string }}
+ */
+function preuvePlusValue({ an, sortie, titres, cessions, compteTitres, journalAn, ecritures, totaux, compte, solde }) {
+  const non = (/** @type {string} */ raison) => /** @type {{ ok: false, raison: string }} */ ({ ok: false, raison });
+  if (!titres || !cessions || titres.manquantes.length || cessions.manquantes.length || !titres.doc || !cessions.doc || !compteTitres) return non(RAISONS_INVENTAIRE.plusValueDocs);
+  const isin = (/** @type {any} */ o) => { const m = / - ([A-Z0-9]{12})$/.exec(String(o.valeur || '')); return m ? m[1] : ''; };
+  const ops = titres.operations.filter((o) => o.date.startsWith(`${an}-`));
+  const ventes = ops.filter((o) => o.type === 'VENTE COMPTANT'), achats = ops.filter((o) => o.type === 'ACHAT COMPTANT');
+  if (!cessions.cessions.length || ventes.length !== cessions.cessions.length || cessions.cessions.some((c) => !c.date)) return non(RAISONS_INVENTAIRE.plusValueVente);
+  /** @type {Set<string>} */ const pris = new Set();
+  let attendu = 0;
+  for (const c of [...cessions.cessions].sort((x, y) => String(x.date).localeCompare(String(y.date)))) {
+    const v = ventes.filter((o) => !pris.has(o.cle) && o.date === c.date && memeIsin(isin(o), c.isin) && o.montant + o.frais === c.brut);
+    if (v.length !== 1) return non(RAISONS_INVENTAIRE.plusValueVente);
+    pris.add(v[0].cle);
+    const cout = c.brut - v[0].frais - c.gain;
+    const a = achats.filter((o) => !pris.has(o.cle) && o.date <= String(c.date) && memeIsin(isin(o), c.isin) && o.quantite === v[0].quantite && -o.montant === cout);
+    if (a.length < 1) return non(RAISONS_INVENTAIRE.plusValueAchat);
+    const a0 = [...a].sort((x, y) => x.date.localeCompare(y.date))[0];
+    pris.add(a0.cle);
+    attendu += c.gain + v[0].frais + a0.frais;
+  }
+  if (achats.some((o) => !pris.has(o.cle))) return non(RAISONS_INVENTAIRE.plusValueAchat);
+  const surTitres = ecritures.filter((e) => e.compte === compteTitres);
+  const t = totaux && totaux[compteTitres];
+  if (surTitres.some((e) => (journalAn && e.journal === journalAn) || e.date === `${an}-01-01`) || surTitres.reduce((s, e) => s + e.debit - e.credit, 0) !== 0 || !t || t.solde !== 0) return non(RAISONS_INVENTAIRE.plusValueCompte);
+  if (cessions.moinsValues !== 0) return non(RAISONS_INVENTAIRE.plusValuePerte);
+  if (solde === null || solde !== -attendu) return non(RAISONS_INVENTAIRE.plusValueEcart);
+  const touchent = sortie.filter((p) => p.lignes.some((/** @type {any} */ l) => l.compte === compteTitres));
+  const constat = touchent.filter((p) => p.lignes.length === 2 && p.lignes.some((/** @type {any} */ l) => l.compte === compteTitres && l.debit === -solde && !l.credit)
+    && p.lignes.some((/** @type {any} */ l) => l.compte === compte && l.credit === -solde && !l.debit));
+  if (constat.length !== 1 || touchent.some((p) => p !== constat[0] && p.statut !== 'prouvee')) return non(RAISONS_INVENTAIRE.plusValuePieces);
+  const cites = new Set(sortie.filter((p) => p.statut === 'prouvee').flatMap((p) => p.preuves || []));
+  if ([...pris].some((k) => !cites.has(k))) return non(RAISONS_INVENTAIRE.plusValuePieces);
+  return { ok: true, preuves: [cessions.doc, titres.doc] };
 }
 
 /** mots d'un nom imprimé : « C/C » retiré (la chaîne seule, jamais une lettre isolée), majuscules sans accents, ponctuation et formes juridiques abrégées retirées */
