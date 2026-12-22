@@ -36,7 +36,7 @@ async function lignesDeBanque(depot, an, domaine, faits) {
   const { chercherBanqueEntite } = await import('./_compta_faits_releves.js');
   const r = /** @type {any[]} */ (await Promise.all([an, an + 1].map((a) => chercherBanqueEntite(a, domaine.toUpperCase(), {}, '', f))));
   // relevés de l'année du papier pas encore passés : banque dite « pas encore lue », même si l'année suivante l'est (relecture 1)
-  return r[0].enPlus && r[0].enPlus.jeu ? r.flatMap((x) => x.lignes || []) : [];
+  return r[0].enPlus && r[0].enPlus.jeu ? r.flatMap((x) => x.lignes || []).filter((l) => l.statut !== 'annulee') : []; // virement rejeté puis annulé : pas un paiement
 }
 
 /** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any, faits?: any }} [o] */

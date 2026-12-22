@@ -45,7 +45,7 @@ test('page à deux tickets : dite, jamais attribuée à une moitié ; numéro no
   const num = (/** @type {any} */ n, /** @type {any} */ s = scan('Facture N° 555-044444-2025', 'TVA 20 % 14:45 12000,50 45 rue Z12345')) => numeroSur(piece({ numero: n }), s);
   assert.deepEqual([num('555-044444-2025'), num('AB-1234 (1 chiffre masqué)', scan('', 'ref ab-1234')), num('555-066666', null)], ['555-044444-2025', 'AB-1234', '555-066666']);
   // un autre papier, un morceau de numéro, une heure, un taux, un montant, une rue
-  for (const n of ['555-066666-2025', '044444-202', '14:45', '20', '45', '12000', '12345', '', null]) assert.equal(num(n), null, String(n));
+  for (const n of ['555-066666-2025', '044444-202', '555-044444', '044444-2025', '14:45', '20', '45', '12000', '12345', '', null]) assert.equal(num(n), null, String(n));
 });
 
 test('réponse posée sur la pièce : complète seulement, signe gardé, jamais montant_verifie, jamais une pièce déjà prouvée', () => {
@@ -303,7 +303,7 @@ test('relecture 2d : papier repris : valeur et « inconnu » en une seule écrit
 test('société : sa propre banque, année et suivante ; robot : fichiers des pièces en doute, à lire même nommés d’une autre année (22/12/2026)', async () => {
   const { creerFaits, stockageMemoire, cleJeu, cleFin } = await import('../api/_faits.js'), faits = creerFaits(stockageMemoire()), d = depot();
   for (const [an, date] of /** @type {[number, string][]} */ ([[2025, '2025-12-29'], [2026, '2026-01-12']])) {
-    const j = { complet: true, colonnes: ['date', 'montant', 'libelle'], lignes: [[date, -50000, `CHEQUE ${an}`]] };
+    const j = { complet: true, colonnes: ['date', 'montant', 'libelle', 'statut'], lignes: [[date, -50000, `CHEQUE ${an}`, 'a-prouver'], [date, -70000, 'VIREMENT rejeté', 'annulee']] };
     await faits.ajouter([[cleJeu('classement-fci', an, j), j], [cleFin('classement-fci', an, new Date(LE)), { jeu: cleJeu('classement-fci', an, j) }]]);
   }
   d.etat.set('base-pieces-index:fci:2025', { ids: ['F9'], nb: { F9: 1 }, maj: LE });

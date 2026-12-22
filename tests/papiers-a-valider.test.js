@@ -78,9 +78,9 @@ test('photo : aucun bord coupé quand le texte peut tenir  ; barre seulement si 
 });
 
 test('légende : quel ticket, quel vendeur, quel numéro ; date d’une autre année et fin de la banque lue : dites', () => {
-  assert.deepEqual(R.legende(papier({ tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['Un des deux tickets de la page', 'Magasin Essai', 'n°\u00a012-345']);
-  assert.deepEqual(R.legende(papier()), ['Magasin Essai', 'noté le 12 juin 2025']);
-  assert.deepEqual(R.legende(papier({ tickets: 2, vendeur: null, note: {} })), ['Un des deux tickets de la page', 'ticket.pdf']);
+  assert.deepEqual(R.legende(papier({ tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['n°\u00a012-345', 'Magasin Essai', 'un des deux tickets de la page']);
+  assert.deepEqual(R.legende(papier()), ['date à vérifier\u00a0: 12 juin 2025', 'Magasin Essai']);
+  assert.deepEqual(R.legende(papier({ tickets: 2, vendeur: null, note: {} })), ['ticket.pdf', 'un des deux tickets de la page']);
   const q = { champ: 'date', choix: [c('2020-06-12')] };
   assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2020-06-12', false).gras, 'Cette date n’est pas de 2025.');
   assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2025-06-12', false).ton, 'info');
@@ -416,18 +416,30 @@ test('écran : papier à deux questions repris après « je ne sais pas » : hor
   } finally { await nav.close(); x.s.close(); }
 });
 
-test('écran : page à deux tickets : la légende dit lequel par son vendeur et son numéro ; reçu de don : date du versement', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+test('écran : page à deux tickets : le numéro du papier demandé est vraiment visible, partout, jusqu’au plus petit téléphone et en grand ; reçu de don : date du versement', { skip: !chromium && 'Chromium absent', timeout: 120000 }, async () => {
   const x = await scene(), nav = await chromium.launch();
+  // seulement les lettres qu'on voit : innerText rend aussi le texte coupé
+  const vu = (/** @type {any} */ p, /** @type {string} */ sel) => p.evaluate((/** @type {string} */ q) => {
+    const e = /** @type {Element} */ (document.querySelector(q)), b = e.getBoundingClientRect(), bas = b.bottom - parseFloat(getComputedStyle(e).paddingBottom) + 1, w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let t = '', n; while ((n = w.nextNode())) for (let i = 0; i < /** @type {any} */ (n).length; i++) { const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1); const c = g.getBoundingClientRect(); if (c.width && c.bottom <= bas && c.right <= b.right && c.top >= 0) t += /** @type {any} */ (n).data[i]; }
+    return t;
+  }, sel);
   try {
-    x.papiers.splice(0, x.papiers.length, papier({ cle: 'd1', numero: '5550456', tickets: 2, questions: [{ champ: 'montant', choix: [] }] }), papier({ cle: 'd2', theme: 'dons 2025', note: { montant: null, date: null }, questions: [{ champ: 'date', choix: [] }] }));
-    for (const [l, h] of [[390, 844], [816, 704], [1440, 900]]) {
-      const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage(); p.setDefaultTimeout(8000);
+    x.papiers.splice(0, x.papiers.length, papier({ cle: 'd1', vendeur: 'Station Essai du Grand Pont', numero: '0456-118-5550456', tickets: 2, questions: [{ champ: 'montant', choix: [c(1200), c(900)] }] }), papier({ cle: 'd2', theme: 'dons 2025', note: { montant: null, date: null }, questions: [{ champ: 'date', choix: [] }] })); // inventé
+    for (const [l, h] of [[390, 844], [390, 740], [390, 664], [360, 640], [375, 548], [320, 568], [320, 480], [844, 390], [667, 375], [816, 704], [1440, 900]]) {
+      const tel = l < 700 || h < 500, p = await (await nav.newContext({ viewport: { width: l, height: h }, isMobile: tel, hasTouch: tel })).newPage(); p.setDefaultTimeout(8000);
       await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden])');
-      const v = await p.evaluate(() => ({ barre: getComputedStyle(/** @type {Element} */ (document.querySelector('.photo .defile'))).overflowX, texte: /** @type {any} */ (document.querySelector('.legende')).innerText }));
-      assert.equal(v.barre, 'hidden', String(l));
-      assert.match(v.texte, /Un des deux tickets de la page · Magasin Essai · n°.5550456/);
+      assert.match(await vu(p, '.legende'), /^n°.0456-118-5550456/, `${l}x${h}`);
+      if (h > 740) assert.match(await vu(p, '.legende'), /Station Essai du ?Grand Pont · un des deux ?tickets ?de ?la ?page$/);
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}.png` });
-      await p.waitForTimeout(700); await p.click('[data-a="inconnu"]'); await p.waitForFunction(() => /Écris la date du versement/.test(document.body.innerText));
+      await p.waitForTimeout(700); await p.click('[data-a="grand"]'); await p.waitForSelector('.plein .legende');
+      assert.match(await vu(p, '.plein .legende'), /^n°.0456-118-5550456/, `en grand ${l}x${h}`);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}-grand.png` });
+      await p.click('.plein .b'); await p.waitForTimeout(700); await p.click('[data-a="ecrire"]'); await p.waitForSelector('.saisie');
+      // fenêtre de 320 × 480 : pas la place pendant la saisie, le numéro reste écrit à l'étape d'avant et en grand
+      if (l !== 320 || h !== 480) assert.match(await vu(p, '.legende'), /^n°.0456-118-5550456/, `en saisie ${l}x${h}`);
+      await p.waitForTimeout(700); await p.click('.rv'); await p.waitForTimeout(700); await p.click('[data-a="inconnu"]'); await p.waitForSelector('.jma');
+      if (l !== 320 || h !== 480) assert.match(await vu(p, '.legende'), /^Date du versement/, `${l}x${h}`);
       x.papiers.forEach((y) => { y.reponse = null; });
       await p.close();
     }

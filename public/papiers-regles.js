@@ -137,10 +137,10 @@
     return { k, x, y: place(boite.h, image.h * k, ((y0 + y1) / 2) * image.h * k), tout };
   }
 
-  /** ce qui dit de quel papier il s'agit, au-dessus de l'image : place sur la page, vendeur, numéro (sinon date notée) */
+  /** ce qui dit de quel papier il s'agit, au-dessus de l'image. D'abord ce qui distingue deux tickets d'une page (numéro, sinon date) : jamais coupé sur un petit téléphone */
   function legende(p) {
-    const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim(), ou = p.tickets === 2 ? 'Un des deux tickets de la page' : '';
-    return [ou, p.vendeur || p.nom || 'Papier', n ? `n°\u00a0${n}` : p.note && p.note.date ? `noté le ${dateFr(p.note.date)}` : ''].filter(Boolean);
+    const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim(), d = p.note && p.note.date;
+    return [n ? `n°\u00a0${n}` : d ? `date à vérifier\u00a0: ${dateFr(d)}` : '', p.vendeur || p.nom || 'Papier', p.tickets === 2 ? 'un des deux tickets de la page' : ''].filter(Boolean);
   }
 
   racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, bords, cadrage, legende };

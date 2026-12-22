@@ -47,15 +47,15 @@ function pageLue(p, s) {
 }
 
 /** numéro noté, montré seulement s'il est lu tel quel sur la page (celui d'un autre papier tromperait) ; moins de 5 lettres ou chiffres : jamais, il
- * pourrait être une heure, une rue ou un taux ; page pas lue par le robot : tel que noté. L'annotation entre parenthèses n'est pas dans le numéro.
+ * pourrait être une heure, une rue ou un taux ; papier pas lu par le robot : tel que noté ; page inconnue : pas montré. L'annotation entre parenthèses n'est pas dans le numéro.
  * Écarté (3 relectures, GRAVE) : s'en servir pour désigner tout seul un des deux tickets d'une page ; l'autre pouvait être pris quand le bon est mal lu.
  * @param {any} p @param {any} s texte-ocr @returns {string | null} */
 export function numeroSur(p, s) {
   const { lecteurs } = pageLue(p, s), n = String(p.numero || '').replace(/\s*\(.*$/, '').trim(), N = n.toUpperCase();
   if (N.replace(/[^A-Z0-9]/g, '').length < 5) return null;
   // bornes : un chiffre de plus, ou de moins après une virgule, un point, une barre ou deux-points = autre chose
-  const lu = (/** @type {string} */ l) => l.toUpperCase().split(N).some((x, i, t) => i > 0 && !/[A-Z0-9][,.:/]?$/.test(t[i - 1]) && !/^[,.:/]?[A-Z0-9]/.test(x));
-  return !lecteurs.length || lecteurs.some((l) => l.some(lu)) ? n : null;
+  const lu = (/** @type {string} */ l) => l.toUpperCase().split(N).some((x, i, t) => i > 0 && !/[A-Z0-9][-,.:/]?$/.test(t[i - 1]) && !/^[-,.:/]?[A-Z0-9]/.test(x));
+  return !s || lecteurs.some((l) => l.some(lu)) ? n : null;
 }
 
 /** ligne utile à l'écran : elle porte un montant ou une date (les autres ne sont pas rangées) @param {string} t */

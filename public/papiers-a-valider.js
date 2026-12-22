@@ -140,8 +140,10 @@
     const n = S.papiers.length, fait = Math.min(S.i, n), compte = S.ecran === 'liste' || !n ? '' : `${Math.min(S.i + 1, n)} / ${n}`;
     return `<div class="haut"><button class="rond" data-a="retour" aria-label="Retour">${svg(IC.retour)}</button><h1>${S.ecran === 'liste' ? 'Papiers validés' : 'Papiers à valider'}</h1><span class="compte">${compte}</span></div><div class="barre"><i style="width:${n ? (100 * fait) / n : 100}%"></i></div>`;
   }
+  /** de quel papier il s'agit ; reçu de don : la date demandée d'abord, car le titre est caché pendant la saisie sur un petit écran */
+  const legendeHtml = () => `<p class="legende">${[...(duVersement() && question().champ === 'date' ? ['Date du versement'] : []), ...R.legende(papier())].map((t, i) => (i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p>`;
   /** le papier, qui défile sur place ; ses boutons sont dessous, jamais posés dessus */
-  const photo = () => `<div class="photo"><p class="legende">${R.legende(papier()).map((t, i, l) => (i === l.length - 1 && i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p><div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
+  const photo = () => `<div class="photo">${legendeHtml()}<div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
 
   /** reçu de don : c'est la date du versement imprimée qui compte, pas celle du reçu */
   const duVersement = () => (/\bdons?\b|m[ée]c[ée]nat/i.test(papier().theme || '') ? ' du versement' : '');
@@ -261,7 +263,7 @@
     const p = papier(), q = question(), e = valeurEnCours(), im = await image(p, S.page), d = document.createElement('div');
     grand = true;
     d.className = 'plein'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
-    d.innerHTML = `<p>${esc(S.ecran === 'oui' ? `${q.champ === 'montant' ? 'Le total' : 'La date'} est bien ${R.texte(q.champ, e.valeur)} ?` : q.champ === 'montant' ? 'Quel est le total du papier ?' : `Quelle est la date${duVersement() || ' du papier'} ?`)}</p><div class="defile" tabindex="0"><div class="feuille"><img alt="Papier de ${esc(nom(p))}"></div></div><div class="zoom"><button aria-label="Réduire">−</button><button aria-label="Agrandir">+</button></div><button class="b">Fermer</button>`;
+    d.innerHTML = `<p>${esc(S.ecran === 'oui' ? `${q.champ === 'montant' ? 'Le total' : 'La date'} est bien ${R.texte(q.champ, e.valeur)} ?` : q.champ === 'montant' ? 'Quel est le total du papier ?' : `Quelle est la date${duVersement() || ' du papier'} ?`)}</p>${legendeHtml()}<div class="defile" tabindex="0"><div class="feuille"><img alt="Papier de ${esc(nom(p))}"></div></div><div class="zoom"><button aria-label="Réduire">−</button><button aria-label="Agrandir">+</button></div><button class="b">Fermer</button>`;
     document.body.append(d);
     const z = d.querySelector('.defile'), f = d.querySelector('.feuille'), cadres = cadresDe(p, q, e.valeur, im), c = autour(cadres);
     f.querySelector('img').src = im.url;
