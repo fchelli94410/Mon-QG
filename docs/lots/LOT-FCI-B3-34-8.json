@@ -1,0 +1,76 @@
+{
+  "lot": "FCI-B3-34-8",
+  "objet": "banque fermée reprise du grand livre du cabinet, jamais prouvée, cause globale précise",
+  "auteur": "Claude (fil Vérifier FCI et Chelsy 2025)",
+  "relecteur": "agents a7b04c8b64b08154d (non), a896510ccd9227600 (pro) et ac81a79b40b0b207f (pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "855e84c2f9e1f21625e8f58bf7d75edabcf82741",
+  "relu": "5957c61348f1686c38c3d81a07d59d6da194a02b",
+  "rapport": "docs/lots/LOT-FCI-B3-34-8-relecture.md",
+  "rapport_sha256": "41e3ad10ca47722583f1d7bfe7777bf41d5b647cb642643fde7019331399d975",
+  "fin": {
+    "points": [
+      {
+        "demande": "Accepter que les relevés de la banque fermée ne viendront pas pour 2025 et trouver un affichage honnête qui ne bloque pas toute la liasse (coordinateur, sur la demande de l'utilisateur du 22/12).",
+        "fait": true,
+        "preuve": "option banque_cabinet (config FCI, exercice 2025) : banqueCabinet reprend les jours du journal BR du grand livre lu ; la cause « contrôles du journal faux » est remplacée par une cause précise ; tests 348-2, 348-7"
+      },
+      {
+        "demande": "Trouver la solution dans ce que l'expert-comptable a déjà passé : lire au grand livre du cabinet chaque ligne du compte de cette banque avec le compte en face, en disant que c'est la source du cabinet, pas un relevé.",
+        "fait": true,
+        "preuve": "jambes en face lues au grand livre (compte ou auxiliaire client), statut « repris-cabinet », mention « Non prouvé : … grand livre du cabinet » ; tests 348-1, 348-10 ; cas écrit dans fci/cas-B3-34-8.md v4"
+      },
+      {
+        "demande": "Statut distinct, jamais compté juste et prouvé, avec une mention exacte ; les autres causes restent bloquantes.",
+        "fait": true,
+        "preuve": "statut hors PROUVES, cause sans compte = cause globale, comparaison jamais « égal » (cause repris-cabinet) ; 471000, TUP, comptes sans case inchangés ; tests 348-7, 348-11, 348-12"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Jour du journal de banque du cabinet avec une jambe banque et une jambe charge financière (intérêts débités puis recrédités quelques jours plus tard).",
+        "fait": true,
+        "preuve": "tests 348-1 (intérêts débités puis recrédités, net nul, statut repris-cabinet)"
+      },
+      {
+        "cas": "Jour avec deux virements clients sur la même date, jambes en face sur des auxiliaires du cabinet (code client de la table d'alias).",
+        "fait": true,
+        "preuve": "tests 348-1 (auxiliaire client de la table, compte client de config) et 348-10 (fournisseur refusé)"
+      },
+      {
+        "cas": "Virement de clôture passé en virement interne chez le cabinet, reçu le lendemain sur le compte suivi (ligne de banque lue).",
+        "fait": true,
+        "preuve": "tests 348-2 (virement interne soldé, réception égale) et 348-5 (hors délai, montant différent)"
+      },
+      {
+        "cas": "Jour du cabinet non équilibré, ou jambe sur un compte inconnu (ni numéro ni auxiliaire de la table).",
+        "fait": true,
+        "preuve": "tests 348-3 (non équilibré, compte inconnu, sans jambe banque) et 348-10 (compte non égal au grand livre)"
+      },
+      {
+        "cas": "Solde de la banque à une date lue sur une capture d'écran, pas encore rangé en base.",
+        "fait": true,
+        "preuve": "test 348-2 : contrôle « non vérifié (capture non rangée en base) » écrit, cause globale gardée"
+      },
+      {
+        "cas": "Option absente (autre entité) ou grand livre absent.",
+        "fait": true,
+        "preuve": "test 348-6 (grand livre absent, autre exercice) ; option absente : aucun appel (journal-entite.js, condition exercices) ; npm test complet vert"
+      },
+      {
+        "cas": "Une égalité appli = cabinet sur une case touchée par la banque reprise.",
+        "fait": true,
+        "preuve": "test 348-7 : témoin juste sans la reprise, 0 juste avec ; compteur des justes à 0"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "écriture refusée ou doublon : compte non égal au total du grand livre, jour non repris avec la raison ; test 348-10",
+      "service_sature": "sans objet : calcul pur sur faits rangés, aucun réseau ajouté",
+      "donnee_absente": "grand livre absent ou aucun jour repris : raison sans la mention ni « soldé » ; tests 348-6, 348-9"
+    },
+    "tests": "npm test complet : 6 933 tests, 6 794 réussis, 0 échec au commit relu 5957c613 (journal local) ; tests ciblés 12/12",
+    "retour_arriere": "retirer banque_cabinet de config/journal-entites.json rend le journal identique ; sinon git revert du lot avec sa fiche",
+    "controle_en_ligne": "au passage « Journal de banque » FCI : jeu journal-fci 2025 avec 5 écritures BR « repris-cabinet », virement interne 580000 soldé, statut « banque reprise du cabinet » ; puis liasse FCI : cause « contrôles du journal faux » absente, 0 case juste de plus"
+  }
+}
