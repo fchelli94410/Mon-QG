@@ -10,9 +10,10 @@
 // (controlerReponse) avant d'être lue ; une exception n'imprime que sa classe et son code. Pas de node:assert.
 // Code de sortie 1 au moindre appel en erreur ou hors schéma.
 import { pathToFileURL } from 'node:url';
+import { adresse } from '../../api/_adresse.js';
 import { controlerReponse, NOM_MESURE } from '../../api/_compta_garde.js';
 
-const BASE = process.env.MONQG_URL || 'https://mon-qg.vercel.app';
+const BASE = adresse();
 const ecrire = (/** @type {string} */ l) => console.log(l);
 const ent = (/** @type {any} */ x) => (Number.isInteger(x) && x >= 0 ? x : -1);
 const classe = (/** @type {any} */ e) => { const n = e && e.constructor && e.constructor.name; return /^[A-Za-z]{1,40}$/.test(String(n)) ? n : 'inconnue'; };
