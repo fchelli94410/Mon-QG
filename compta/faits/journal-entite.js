@@ -408,7 +408,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   const fs = /** @type {any[]} */ (ventes.factures || []).filter((f) => String(f.date || '').slice(0, 4) === String(an));
   if (!fs.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'aucune facture émise lue pour l\'exercice', comptes: tous });
   const majuscules = (/** @type {any} */ t) => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  /** @type {any[]} */ const ecrites = []; let aProuverEx = 0;
+  /** @type {any[]} */ const ecrites = [];
   for (const f of fs) {
     const noms = aliasTrouves(f.client, clients), codes = [...new Set(noms.map((x) => clients[x]))];
     if (f.aProuver) { statuts.push({ quoi: `facture émise ${f.numero}`, statut: 'a-prouver', raison: f.aProuver, comptes: codes.length === 1 ? [String(V.client), String(P[codes[0]]), String(V.tva_attente), String(V.tva_collectee)] : tous }); continue; }
