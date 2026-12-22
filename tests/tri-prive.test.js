@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { opTri, lancerHoraire, HORAIRES } from '../api/_tri_route.js';
 import { POST } from '../api/tri-horloge.js';
 import handler from '../api/home.js';
+import { lectureSeule, setLectureCookie } from '../api/_lib.js';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 /** Route du tri avec de faux lanceurs : ce qui est parti, et la réponse. */
@@ -36,7 +37,12 @@ test('la vraie route refuse aussi : inconnu, faux jeton, session en lecture seul
   };
   assert.equal(await appel({ 'user-agent': 'vercel-cron/1.0' }), 401);
   assert.equal(await appel({ authorization: 'Bearer faux.jeton.ici' }), 401);
-  assert.equal(await appel({ cookie: 'qg_lecture=abc' }), 401);
+  const avant = process.env.ROBOT_LECTURE; process.env.ROBOT_LECTURE = 'secret-invente-de-plus-de-32-caracteres';
+  try {
+    let cookie = ''; setLectureCookie({ setHeader: (_n, v) => { cookie = v.split(';')[0]; } });
+    assert.ok(lectureSeule({ headers: { cookie } }), 'vraie session en lecture seule');
+    assert.equal(await appel({ cookie }), 401);
+  } finally { if (avant === undefined) delete process.env.ROBOT_LECTURE; else process.env.ROBOT_LECTURE = avant; }
   assert.match(lire('api/_tri_route.js'), /isLoggedIn\(req\)/, 'session complète exigée : guard() laisserait passer la lecture seule si « op » manque dans l’adresse');
 });
 
@@ -81,6 +87,10 @@ test('fonction privée : nom lu dans l’en-tête de Vercel ; rien hors producti
     process.env.VERCEL_ENV = 'production';
     assert.equal((await POST(new Request('http://x/', { method: 'POST' }))).status, 400);
   } finally { if (avant === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = avant; }
+});
+
+test('horaires : les pages écrites partent dans la mémoire aussitôt, comme par api/home.js', () => {
+  assert.match(lire('api/tri-horloge.js'), /^import '\.\/_souvenirs\.js';/m, 'sans lui, l’écouteur des pages écrites n’est pas posé (relecture, M1)');
 });
 
 test('vercel.json : plus de cron public, 3 horaires vers la fonction privée, mêmes fichiers et durée que api/home.js', () => {

@@ -35,7 +35,7 @@ export async function lancerHoraire(nom, d = {}) {
   const o = { env: process.env.VERCEL_ENV || '', trierMails: vraiTri, passageTri: vraiPassage, entretienListe: vraiEntretien, ...d };
   const travail = Object.entries(HORAIRES).find(([n]) => n === nom)?.[1];
   if (!travail) return { code: 400, corps: { ok: false, raison: 'horaire inconnu' } };
-  // les horaires partent aussi sur les versions d'essai : l'une d'elles a déjà pris le verrou de la nuit (13/12)
+  // une version d'essai a déjà pris le verrou de la nuit (13/12) ; Vercel y coupe les horaires par défaut, mais un réglage peut les rallumer
   if (o.env !== 'production') { console.warn('horaire ignoré hors production :', nom); return { code: 200, corps: { ok: true, fait: false, raison: 'hors production' } }; }
   if (travail === 'entretien') { // doublons, petits dossiers, rattachement, sites : son propre passage (ensemble, trop long)
     console.log('entretien de nuit :', JSON.stringify(await o.entretienListe()));
