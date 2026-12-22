@@ -60,6 +60,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   return {
     ok: true, deja, ecritures: j.ecritures.length, lignesBanque: j.controles.lignes_banque.ecritures, lignesAttendues: j.controles.lignes_banque.attendu,
     equilibre: j.controles.equilibre, soldes: j.controles.soldes_banque.length, soldesEgaux: j.controles.soldes_banque.filter((s) => s.egal).length,
+    ...(j.controles.arretes ? { arretes: { total: j.controles.arretes.total, controles: j.controles.arretes.controles, egaux: j.controles.arretes.egaux, nonControles: j.controles.arretes.non_controles.length } } : {}),
     refusees: j.controles.refusees.length, aProuver: j.controles.a_prouver.length, comptes: c.lignes.length, egaux: c.egaux, ecarts: c.ecarts, sansCause: c.sansCause,
     // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
     // lot FCI-B3-78a-1a : mode « a-comparer » (entité dont l'action 33 n'est pas faite) : écarts sans cause et virement interne non soldé
@@ -74,6 +75,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
  */
 export function controlesOk(k, c, cfg) {
   const soldes = k.soldes_banque.length === Object.keys(cfg.comptes || {}).length;
+  // lot FCI-B3-78a-2c : un arrêté de relevé faux est bloquant, aussi en « a-comparer » (contrôle absent sans l'option)
+  if (k.arretes && k.arretes.ecarts.length) return false;
   if (cfg.comparaison !== 'a-comparer') return k.ok && !c.absent && c.sansCause === 0 && soldes;
   return k.equilibre && k.lignes_banque.attendu === k.lignes_banque.ecritures && k.soldes_banque.every((/** @type {any} */ s) => s.egal) && k.refusees.length === 0 && !c.absent && soldes;
 }

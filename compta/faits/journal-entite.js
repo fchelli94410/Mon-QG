@@ -242,7 +242,7 @@ export function journalEntite(e) {
     if (T) titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal: C.inventaire.journal });
     for (const x of inv.pieces) {
       if (T && x.couverte && x.statut === 'prouvee' && ecrites.has(String(x.couverte))) continue;
-      if (T && T.plusValue && pva && pva.lu && pva.paires.length && x.couverte === 'plus-value') continue; // lot 78a-2b-2 : constatation du cabinet = comparaison (Σ = Σ paires, inventaire-entite.js) // pièce du cabinet = comparaison ; écriture de l'opération ci-dessus
+      if (T && T.plusValue && pva && pva.lu && pva.paires.length && x.couverte === 'plus-value') continue; // lot 78a-2b-2 : constatation de la plus-value par le cabinet = comparaison seulement (Σ = Σ paires, inventaire-entite.js)
       if (x.appli && x.statut === 'prouvee') od.push({ journal: C.inventaire.journal, date: x.appli.date, piece: `INV-${x.journal}-${x.piece}`, lib: 'Écriture d\'inventaire (valeurs imprimées lues)', source: `inv-${x.journal}-${x.piece}-${x.date}`, statut: 'prouve', lignes: x.appli.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, debit: y.debit, credit: y.credit, statut: 'prouve', preuve: x.appli.preuves.join(' ; ') })) });
       else statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: x.statut === 'prouvee' ? 'écriture de l\'appli non construite pour cette rubrique (lot suivant)' : (x.raisons || []).join(' ; ') || 'pièce à prouver', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
     }
@@ -261,6 +261,8 @@ export function journalEntite(e) {
     if (r) soldes[c.compte] = { date: r.au, solde: r.nouveau };
   }
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
+  // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
+  if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
   // lot FCI-B3-78a-1a : jambes « à prouver » par config, au niveau de chaque ligne d'écriture (extourne et à-nouveaux compris)
   const banques = new Set(Object.values(cfg.comptes || {}).map(String));
   if (cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x, y) => x.origine === 'ouverture' && !banques.has(String(y.compte)), cfg.ouverture.a_prouver);
@@ -337,6 +339,64 @@ function notaire(N, lignes, not, an, od, statuts) {
   od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
     lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
   statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
+}
+
+// lot FCI-B3-78a-2c : raisons du jeu des relevés qui rendent un relevé (ou tout le compte, sans doc) non contrôlable : elles touchent le
+// solde imprimé ou les lignes (compta/faits/releves.js) ; les autres (carte différée, numéro illisible, fin d'année) n'écartent pas
+const ECARTE_DOC = ['soldes imprimés incohérents', 'relevé absent du journal de banque', 'faits ≠ journal de banque', 'lignes du journal de banque incomplètes', 'relevé en double', 'numéros de relevé non consécutifs', 'non rangé en fait'];
+const ECARTE_COMPTE = ['soldes non enchaînés', 'période non continue', 'début d\'année non couvert', 'solde au 31/12 non calculé : lignes du journal de banque absentes'];
+/** @param {string} raison @param {string[]} liste */
+const touche = (raison, liste) => liste.some((m) => String(raison || '').includes(m));
+const jjmmaaaa = (/** @type {string} */ d) => d.split('-').reverse().join('/');
+
+/**
+ * Lot FCI-B3-78a-2c : pour chaque compte suivi, chaque relevé arrêté dans l'exercice : journal = jambes d'à-nouveau du compte de banque
+ * + jambes des écritures de banque des relevés 1..k (relevé = 2e élément de l'id « compte|relevé|rang », jamais la date) + jambes des
+ * autres écritures datées au plus tard à l'arrêté ; comparé au nouveau solde imprimé. Cascade : à partir du premier relevé non
+ * contrôlable, lui et les suivants sont « non contrôlés ». Écart = contrôle faux (robot rouge) ; premier arrêté faux = à-nouveau
+ * « à prouver ». Compte sans arrêté contrôlé = statut « à prouver ». Modifie j (controles.arretes, ok, jambes) et statuts.
+ * @param {any} j @param {any} rl jeu des relevés @param {any} cfg @param {number} an @param {any[]} statuts
+ */
+function arretesDuJournal(j, rl, cfg, an, statuts) {
+  /** @type {any[]} */ const ecarts = [], nonControles = [];
+  let total = 0, controles = 0, egaux = 0;
+  const ap = /** @type {any[]} */ ((rl && rl.a_prouver) || []);
+  for (const [id, num] of Object.entries(cfg.comptes || {})) {
+    const c = ((rl && rl.comptes) || []).find((/** @type {any} */ x) => x.compte === id);
+    const rels = (c ? /** @type {any[]} */ (c.releves) : []).filter((r) => r && r.au && r.au >= `${an}-01-01` && r.au <= `${an}-12-31`).sort((a, b) => String(a.au).localeCompare(String(b.au)));
+    total += rels.length;
+    const sansDoc = ap.find((x) => x.compte === id && !x.doc && touche(x.raison, ECARTE_COMPTE));
+    /** @type {string | null} */ let coupe = sansDoc ? String(sansDoc.raison) : null;
+    /** @type {Set<string>} */ const vus = new Set();
+    let premier = true, controlesCompte = 0;
+    for (const r of rels) {
+      const h = String(r.doc || '').split(':')[1] || '';
+      vus.add(h);
+      if (!coupe) {
+        const p = ap.find((x) => x.compte === id && x.doc === r.doc && touche(x.raison, ECARTE_DOC));
+        if (p) coupe = String(p.raison);
+        else if (!Number.isInteger(r.nouveau)) coupe = 'solde imprimé non lu';
+        else if (r.equilibre !== true) coupe = 'soldes imprimés incohérents ou non lus';
+        else if (r.operations === null || r.operations === undefined) coupe = 'lignes du relevé absentes du journal de banque';
+      }
+      if (coupe) { nonControles.push({ compte: id, date: r.au, raison: coupe }); continue; }
+      let journal = 0;
+      for (const x of j.ecritures) {
+        const dedans = x.origine === 'ouverture' || (x.origine === 'banque' ? vus.has(String(x.source).split('|')[1] || '') : x.date <= r.au);
+        if (dedans) for (const y of x.lignes) if (y.compte === num) journal += y.debit - y.credit;
+      }
+      controles++; controlesCompte++;
+      if (journal === r.nouveau) egaux++;
+      else {
+        ecarts.push({ compte: id, num, date: r.au, attendu: r.nouveau, journal });
+        if (premier) marquerAProuver(j, (x, y) => x.origine === 'ouverture' && y.compte === num, `premier arrêté de relevé faux au ${jjmmaaaa(r.au)}`);
+      }
+      premier = false;
+    }
+    if (!controlesCompte) statuts.push({ quoi: `arrêtés du compte ${id}`, statut: 'a-prouver', raison: 'aucun arrêté de relevé contrôlé', comptes: [String(num)] });
+  }
+  j.controles.arretes = { total, controles, egaux, ecarts, non_controles: nonControles };
+  if (ecarts.length) j.controles.ok = false;
 }
 
 /**
