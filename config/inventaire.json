@@ -136,6 +136,7 @@
  "fichiers": {
   "api/_a_toi.js": "collecte",
   "api/_a_toi_op.js": "collecte",
+  "api/_adresse.js": "organisation",
   "api/_agenda_collecte.js": "collecte",
   "api/_agenda_societes.js": "collecte",
   "api/_annee_close.js": "partage",
@@ -764,6 +765,7 @@
   "scripts/preuves-sites.mjs": "outil-main",
   "scripts/reglages-client.mjs": "outil-main",
   "scripts/restaurer-sauvegarde.sh": "outil-recette",
+  "scripts/serveur-secours.mjs": "outil-main",
   "scripts/tableau-pro.mjs": "outil-recette",
   "scripts/tableau-sites-excel.py": "outil-main",
   "scripts/taux-bce.mjs": "outil-recette",

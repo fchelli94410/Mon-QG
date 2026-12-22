@@ -14,11 +14,17 @@ import http from 'node:http';
 import { readFileSync, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Seules adresses ouvertes ; api/tri-horloge.js est privée sur Vercel, elle n'existe pas ici. */
-export const ROUTES = ['compta', 'home', 'journal', 'login', 'mcp', 'auth/login', 'auth/callback'];
+/** @type {Record<string, () => Promise<any>>} */
+const FONCTIONS = {
+  compta: () => import('../api/compta.js'), home: () => import('../api/home.js'), journal: () => import('../api/journal.js'),
+  login: () => import('../api/login.js'), mcp: () => import('../api/mcp.js'),
+  'auth/login': () => import('../api/auth/login.js'), 'auth/callback': () => import('../api/auth/callback.js')
+};
+export const ROUTES = Object.keys(FONCTIONS);
 const CORPS_MAX = 4.5 * 1024 * 1024, DUREE_MAX = 300e3; // comme Vercel
 /** @type {Record<string, string>} */
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', ico: 'image/x-icon', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8' };
@@ -60,7 +66,7 @@ export function creerServeur({ racine = RACINE, enteteVisiteur = '', charger, jo
   const reecritures = reglages.rewrites.map((/** @type {any} */ r) => ({ re: motif(r.source), vers: new URL(r.destination, 'http://x') }));
   const entetes = reglages.headers.map((/** @type {any} */ h) => ({ re: motif(h.source), l: h.headers }));
   const dossier = realpathSync(path.join(racine, 'public')) + path.sep;
-  const module = charger || ((route) => import(pathToFileURL(path.join(racine, 'api', `${route}.js`)).href));
+  const module = charger || ((/** @type {string} */ route) => FONCTIONS[route]());
 
   /** Fichier de public/, ou null. @param {string} chemin @param {http.IncomingMessage} req @param {http.ServerResponse} res */
   async function fichier(chemin, req, res) {
