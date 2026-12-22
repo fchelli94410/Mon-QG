@@ -1,0 +1,121 @@
+{
+  "lot": "FCI-B3-34-7a",
+  "objet": "contrôle du fait enregistré de la plaquette et du PV d'approbation de l'exercice précédent (fonctions pures)",
+  "auteur": "Claude (fil Vérifier FCI et Chelsy 2025)",
+  "relecteur": "agents a0e079ab59c074ec4 (code, non) et afba3e691bb40909b (corrections, pro)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7992f71e1ebe913b0e89d1476bb1d8702a9d73ee",
+  "relu": "3b7b518b6e40c9d775e7fa19b2dee418ffbef39e",
+  "rapport": "docs/lots/LOT-FCI-B3-34-7a-relecture.md",
+  "rapport_sha256": "8ebcce0827d2b2f0884d221dc94d174c6e5d855cbe8f48f4ec18c48e666c660e",
+  "fin": {
+    "points": [
+      {
+        "demande": "un fait enregistré pour la plaquette et le PV : fichier, empreinte, page, phrase citée, société et exercice, lus par deux agents séparés, avec une date",
+        "fait": true,
+        "preuve": "schéma des lectures et du fait (fichier, empreinte, page, citations par valeur, entité, exercice, deux agents datés) contrôlé par fusionnerLectures ; tests 347a-5 à 347a-7, 347a-20, 347a-21. L'enregistrement réel en base attend le script 34-7b (mis de côté)"
+      },
+      {
+        "demande": "le programme vérifie que ce fait existe, que l'empreinte du fichier est la même et que les totaux lus sont égaux ; si le fichier change, le fait tombe",
+        "fait": true,
+        "preuve": "verifierIdentiteBilanN1 : fait absent, fichier changé, totaux et résultat recoupés avec les cases lues et le PV lu ; tests 347a-1, 347a-3, 347a-4, 347a-13, 347a-17, 347a-19"
+      },
+      {
+        "demande": "le nom de société reste en base, jamais dans le dépôt public",
+        "fait": true,
+        "preuve": "aucune dénomination ni donnée réelle dans le code ni les tests (noms inventés) ; dénomination prévue en base seulement ; relecture afba3e691bb40909b"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "plaquette N-1 de l'entité (exercice civil, bénéfice) et PV d'approbation signé citant le même résultat, deux lectures concordantes",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-1 (vert)"
+      },
+      {
+        "cas": "même contrôle pour une autre entité (SAS à AG) sans code propre à l'entité",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-2 (vert)"
+      },
+      {
+        "cas": "fichier remplacé : aucun fait ne porte l'empreinte actuelle, un fait porte l'ancienne",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-3 (vert)"
+      },
+      {
+        "cas": "aucun fait pour l'entité, l'exercice et la sorte",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-4 (vert)"
+      },
+      {
+        "cas": "deux lectures du même agent (nom normalisé) ou date de lecture future ou illisible",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-5 et 347a-20 (vert)"
+      },
+      {
+        "cas": "deux lectures qui diffèrent sur une valeur",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-6 (vert)"
+      },
+      {
+        "cas": "résultat en perte",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-8 (vert)"
+      },
+      {
+        "cas": "exercice décalé ou plaquette d'un autre exercice (N-2)",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-9 (vert)"
+      },
+      {
+        "cas": "PV absent, non signé ou non lu par le jeu juridique",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-10 (vert)"
+      },
+      {
+        "cas": "PV d'un autre exercice, décision autre qu'approbation, date de décision avant la clôture ou ≠ date lue du PV",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-11 et 347a-20 (vert)"
+      },
+      {
+        "cas": "dénominations différentes (autre société) ; différences de casse, accents, ponctuation S.A.R.L./SARL ou espaces seulement",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-12 et 347a-21 (vert)"
+      },
+      {
+        "cas": "total actif net ≠ 110 − 112, ≠ total passif ou ≠ 180 (y compris 1 € d'arrondi d'impression)",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-13 (vert)"
+      },
+      {
+        "cas": "case 110, 112, 136 ou 180 non lue ; 112 vide ancrée",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-14 (vert)"
+      },
+      {
+        "cas": "fait d'une autre entité, clé et valeur discordantes, valeur non objet, accord false",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-15 et 347a-22 (vert)"
+      },
+      {
+        "cas": "cases de la liasse N-1 venant d'un autre fichier que le fait plaquette",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-16 (vert)"
+      },
+      {
+        "cas": "résultat ou exercice lus par le programme dans le PV différents du fait PV",
+        "fait": true,
+        "preuve": "tests/fci-b3-347a.test.js, 347a-17 et 347a-19 (vert)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "fait non objet, date impossible, montant non entier, dénomination non texte : refus ou a-prouver sans exception ; tests 347a-15, 347a-20, 347a-21",
+      "service_sature": "sans objet : fonctions pures sans réseau dans ce lot",
+      "donnee_absente": "fait, case, empreinte ou PV absents : a-prouver avec la raison ; tests 347a-4, 347a-10, 347a-14, 347a-16"
+    },
+    "tests": "npm test complet 6 690 réussis, 0 échec au commit relu (journal local npm347a) ; tests ciblés 22/22 ; eslint et tsc sans erreur",
+    "retour_arriere": "git revert des commits de code (fichiers neufs seulement, aucun appelant), avec sa fiche",
+    "controle_en_ligne": "aucun appelant : rien ne change en ligne ; contrôle après mise en ligne = présence du module sur main et non-régression du robot FCI au prochain passage (robots coupés ce soir)"
+  }
+}

@@ -44,6 +44,13 @@
   "sauvegarde.yml": "déjà surveillée : plus de 30 h sans copie (api/_orga_robots.js)",
   "taux-bce.yml": "programmé en janvier seulement"
  },
+ "suspendus": {
+  "_note": "22/12/2026 (lot alertes-4) : robots arrêtés EXPRÈS dans GitHub (disable) : ni « ne part plus » ni « Mémoire en panne » pour eux. Finit seul à « jusqu_au » (31 jours au plus après « le »), et pour chaque robot dès qu'il repasse. À la reprise : rallumer dans GitHub, attendre un passage de chacun, puis vider la liste.",
+  "le": "2026-12-22T21:34:00Z",
+  "jusqu_au": "2027-01-05T06:00:00Z",
+  "raison": "hébergement gratuit dépassé",
+  "robots": ["tri-mails.yml", "memoire.yml", "pieces.yml", "robots-sites.yml", "robot-ohm.yml", "compta-journal.yml", "compta-intermediaires.yml", "compta-classement.yml", "controles-nuit.yml", "bilan-nuit.yml", "maintenance.yml"]
+ },
  "base": {
   "_note": "22/12/2026 : place permise dans la base (offre gratuite de Supabase : 500 Mo, au-delà lecture seule) et part à partir de laquelle l'alerte s'ouvre (api/_taille_base.js).",
   "limite_mo": 500,

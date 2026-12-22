@@ -3,11 +3,16 @@
 # au centime aux lignes du journal de banque (étape 2B) et compare les totaux de l'année au FEC du cabinet. Un écart ne bloque
 # plus s'il est inscrit dans compta/ecarts-acceptes.json. Journal public : aucun montant, aucun libellé, aucun nom de fichier.
 name: Comptes intermédiaires (compta)
+# 22/12 (C9) : la cible est dans le nom du passage ; surveillance.yml ne ferme que l'alerte de la même cible (tests/alerte-par-cible.test.js)
+run-name: ${{ github.workflow }}${{ inputs.an && format(' · {0}', inputs.an) || '' }}${{ inputs.date && ' · essai' || '' }}
 on:
   schedule:
     - cron: '10 6 * * *' # chaque nuit, après le journal de banque (5 h 40 UTC)
   workflow_dispatch:
     inputs:
+      comparer:
+        description: 'lot onedrive-direct : nombre de fichiers par opération pris aussi par l’ancienne voie, pour comparer (vide = 0)'
+        required: false
       an:
         description: 'année à juger (vide = celle de config/annees-jugees.json)'
         required: false
@@ -39,4 +44,6 @@ jobs:
       - name: Juger les comptes intermédiaires
         env:
           AN: ${{ steps.annee.outputs.an }}
+          VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
+          COMPARER_FICHIERS: ${{ inputs.comparer }}
         run: node compta/preuves/intermediaires.mjs --an="$AN"

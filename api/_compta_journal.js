@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { jugerReleve, VERSION_LECTEUR } from '../compta/preuves/releves.js';
+import { lienFichier, urlFiche } from './_onedrive_lien.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ racine: string, comptes: { id: string, banque: string, dossier: string, motif: string, debut: string, fin: string|null, entites: string[], racine?: string, numeros?: boolean, annees?: boolean, copies?: string }[] }} */
@@ -17,7 +18,7 @@ export const SUIVIS = req('../config/comptes-suivis.json');
 export const ENTITES = [...new Set(SUIVIS.comptes.flatMap((c) => c.entites || []))];
 export const comptesDe = (/** @type {string} */ entite = 'LMNP') => SUIVIS.comptes.filter((c) => (c.entites || []).includes(entite));
 /** dossier des relevés d'un compte : sa racine (lot FCI-30 : comptes d'une société rangés ailleurs) ou celle des banques */
-const dossierDe = (/** @type {{ racine?: string, dossier: string }} */ c) => `${c.racine || SUIVIS.racine}/${c.dossier}`;
+export const dossierDe = (/** @type {{ racine?: string, dossier: string }} */ c) => `${c.racine || SUIVIS.racine}/${c.dossier}`;
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent).join('/');
 
@@ -85,7 +86,7 @@ export async function listerReleves(at, an, entite = 'LMNP') {
 
 /** télécharge un relevé d'un compte suivi (refus si le fichier n'est pas sous la racine des banques ou ne suit pas le motif) */
 // lot FCI-31b-1 : motif = autre document suivi du même dossier (config/classement-entites.json › documents), au lieu du motif des relevés
-export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | null} */ dossier = null, unNiveau = false) {
+export async function telechargerReleve(/** @type {string} */ at, /** @type {string} */ compteId, /** @type {string} */ itemId, copie = false, /** @type {string | null} */ motif = null, /** @type {string | null} */ dossier = null, unNiveau = false, lien = false) {
   const c = compteSuivi(compteId);
   // lot FCI-31c-1 : dossier d'une entrée de documents (config, relatif à la racine du compte) : le fichier doit être DANS ce dossier
   // exactement (ni sous-dossier, ni dossier des relevés) ; chemin relatif simple seulement
@@ -93,7 +94,7 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   // lot Chelsy-35 : une copie (config copies) se télécharge seulement à la demande explicite (op=pdf&copie=1), jamais pour charger
   if (copie && !(c && c.copies)) throw new Error('compte sans copies suivies');
   if (!c) throw new Error('compte non suivi');
-  const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference`, { headers: { Authorization: `Bearer ${at}` } });
+  const m = await fetch(urlFiche(itemId, lien, 'name,parentReference'), { headers: { Authorization: `Bearer ${at}` } });
   if (!m.ok) throw new Error(`OneDrive ${m.status} (relevé)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
@@ -102,6 +103,7 @@ export async function telechargerReleve(/** @type {string} */ at, /** @type {str
   const sous = dossier !== null && unNiveau && parent.startsWith(`${baseDoc}/`) ? parent.slice(baseDoc.length + 1) : null;
   const dansDossier = dossier !== null ? parent === baseDoc || (sous !== null && !!sous && !sous.includes('/') && sous !== '.' && sous !== '..') : (parent.startsWith(`${dossierDe(c)}/`) || (c.annees === false && parent === dossierDe(c)));
   if (!dansDossier || !new RegExp(copie ? String(c.copies) : motif || c.motif).test(meta.name)) throw new Error('fichier hors des relevés du compte suivi');
+  if (lien) return { nom: meta.name, fichier: `${parent}/${meta.name}`, octets: Buffer.alloc(0), empreinte: '', ...(await lienFichier(at, itemId, meta)) }; // lot onedrive-direct : mêmes contrôles, contenu jamais lu ici
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu du relevé)`);
   const octets = Buffer.from(await r.arrayBuffer());

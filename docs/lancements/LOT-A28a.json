@@ -1,0 +1,138 @@
+{
+  "lot": "A28a",
+  "demande": [
+    "Action 28 : dotation de chaque immobilisation recalculée en jours, égale au tableau du cabinet ou écart avec sa cause",
+    "Action 28 : une dotation n'est jamais dite prouvée tant que l'achat (action 23), la mise en service et la durée ne le sont pas ; la raison est écrite ligne par ligne"
+  ],
+  "existant": "api/_compta_plan_amortissement.js › dotationTheorique (seule fonction de dotation, année de 360 jours du cabinet) ; compta/preuves/fin-annee.js (93 lignes recalculées en 360 jours, égales au tableau) ; compta/preuves/acquisitions.js (statut de chaque achat) ; compta/preuves/fin-lmnp.js (rangement dans base-liasse). Aucun calcul en jours réels, aucun lien entre la dotation et la preuve de l'achat",
+  "preuve_de_fin": "Tests écrits avant le code ; en ligne, fin_lmnp.dotations rend une ligne par immobilisation du tableau, 0 écart sans cause, les biens d'avant l'exercice égaux au cabinet au centime, et aucun montant dit prouvé sans achat prouvé",
+  "cas_reels": [
+    {
+      "cas": "Bien entré avant l'exercice, encore amorti toute l'année",
+      "attendu": "annuité entière, égale au cabinet ; statut « égal au cabinet, base à prouver », jamais « prouvée »",
+      "piege": false
+    },
+    {
+      "cas": "Bien déjà amorti en entier avant l'exercice",
+      "attendu": "0, jamais au-delà de la valeur",
+      "piege": false
+    },
+    {
+      "cas": "Bien dont la durée se termine dans l'exercice",
+      "attendu": "dotation = reste à amortir, pas l'annuité",
+      "piege": true
+    },
+    {
+      "cas": "Bien entré dans l'exercice",
+      "attendu": "valeur × jours réels (jour de mise en service compris) / (jours de l'année × durée), un SEUL arrondi au centime ; la base 360 du cabinet garde son double arrondi ; test inventé : 100,03 sur 5 ans depuis le 24 juillet = 8,82 et non 8,83",
+      "piege": false
+    },
+    {
+      "cas": "Bien entré le 1er janvier de l'exercice, sans preuve de mise en service",
+      "attendu": "annuité entière égale au cabinet, mais « à prouver » et hors du total prouvé ; la date n'est jamais déduite ; aucun écart de jours nommé",
+      "piege": true
+    },
+    {
+      "cas": "Année bissextile, bien entré le 29 février ou le 31 décembre",
+      "attendu": "diviseur 366, au moins un jour",
+      "piege": true
+    },
+    {
+      "cas": "Achat de l'exercice pas encore prouvé (facture, paiement ou bien)",
+      "attendu": "dotation calculée pour comparer, hors du total prouvé, raisons de l'achat reprises",
+      "piege": false
+    },
+    {
+      "cas": "Achat prouvé mais date de mise en service seulement supposée d'après la facture, ou durée sans source lue",
+      "attendu": "reste « à prouver » avec cette raison",
+      "piege": true
+    },
+    {
+      "cas": "Rapprochement tableau et grand livre par compte + date + montant, unique des deux côtés ; deux achats identiques, ou plusieurs lignes du tableau pour une écriture",
+      "attendu": "non relié : « à prouver » avec cette raison, jamais le premier pris ni une somme devinée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du tableau de l'exercice sans achat au grand livre, ou achat au grand livre sans ligne au tableau (terrain à part)",
+      "attendu": "anomalie listée",
+      "piege": true
+    },
+    {
+      "cas": "Terrain, jamais amorti au tableau du cabinet",
+      "attendu": "aucune dotation, listé non amorti",
+      "piege": false
+    },
+    {
+      "cas": "Écart qui ne vient pas des jours (dotation du cabinet fausse)",
+      "attendu": "cause « jours » seulement si le calcul en 360 redonne exactement la dotation du cabinet et que le calcul en jours en diffère ; sinon « inexpliqué », bien visible ; un écart inexpliqué va toujours dans la somme « à prouver », même pour un bien d'avant l'exercice",
+      "piege": true
+    },
+    {
+      "cas": "Bien remplacé en cours d'année sans sortie écrite",
+      "attendu": "la dotation de l'ancien bien reste entière avec la limite dite : sortie non traitée ici (action 58)",
+      "piege": true
+    },
+    {
+      "cas": "Facture d'un autre exercice, ou montant de facture différent de la valeur immobilisée",
+      "attendu": "achat non prouvé par l'action 23 : « à prouver » avec sa raison ; écart de valeur jamais nommé « jours »",
+      "piege": true
+    },
+    {
+      "cas": "Trois sommes séparées : prouvé, égal au cabinet mais base à prouver, à prouver",
+      "attendu": "jamais mélangées ; prouvé = 0 tant qu'aucune durée n'a sa source lue, et c'est dit",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes de même libellé dans un même bien, numéro de ligne en double, date impossible (30 février) ou début après l'exercice",
+      "attendu": "identifiées par leur numéro ; numéro en double, date impossible ou future : « à prouver », sans montant ; une ligne sans montant met à null la somme « à prouver » et le total général ; « prouvé » et « égal au cabinet » restent calculés, jamais partiels",
+      "piege": true
+    },
+    {
+      "cas": "Achat inventé entièrement prouvé : achat « prouvée » (action 23), mise en service déclarée avec sa source (config fin-lmnp.json › dotations.mises_en_service : numéro, date, source) à la même date, durée du plan de l'achat sourcée et égale à celle du tableau",
+      "attendu": "seul cas compté dans « prouvé »",
+      "piege": false
+    },
+    {
+      "cas": "Mise en service déclarée à une date différente de celle du tableau du cabinet",
+      "attendu": "dotation calculée depuis la date déclarée, écart de cause « mise-en-service », jamais « jours »",
+      "piege": true
+    },
+    {
+      "cas": "Exercice suivant d'un bien entré en 2025",
+      "attendu": "repart du cumul déposé (dotation du cabinet), jamais du cumul recalculé ; hors de ce lot, déclarations non modifiées",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Valeur, durée, début ou amortissements illisibles, négatifs ou durée nulle : ligne « à prouver » sans montant ; une ligne sans montant met à null la somme « à prouver » et le total général ; « prouvé » et « égal au cabinet » restent calculés, jamais partiels",
+    "service_sature": "Sans objet pour le calcul, fonction pure ; une panne du module est rangée en erreur à part, le reste de la fin d'année est gardé",
+    "donnee_absente": "Tableau d'un autre exercice ou absent : aucun calcul, raison dite ; acquisitions en erreur : tous les biens de l'exercice « à prouver »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents aade38277262cedae, ad25d2d77d81a6e54 et a4fda1aa2cf24659d",
+    "verdict": "pro",
+    "avis": "Deux « non » d'abord : arrondi, bien au 1er janvier, trois sommes séparées, rapprochement avec le grand livre, cause « jours », forme des preuves ; tout repris dans les cas. Troisième lecture « pro » ; sa dernière précision (portée des totaux absents) est écrite dans la fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Action 57 en ligne (ouverture comparée) ; action 23 : statut par achat en ligne, lot A23a dans la recette ; ce lot reprend ce statut, il n'attend pas qu'un achat soit prouvé"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouveau module compta/preuves/dotations-jours.js ; fin-lmnp.js et _compta_plan_amortissement.js touchés de quelques lignes ; partie de la recette du 22/12 au soir, fusion refaite avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tableau du cabinet dans config/lmnp.json ; essai du calcul fait en lecture seule sur les 93 lignes"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risques : deux calculs pour une même dotation (une seule fonction, base de jours en paramètre, 360 par défaut ; base-fin reste le contrôle du tableau du cabinet) ; ancien résultat servi (version du module dans les sources de fin_lmnp)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot par la recette puis robot Classement : résultat recalculé en entier, aucune donnée source modifiée"
+    }
+  }
+}

@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { enfants, rest, SUIVIS, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
+import { lienFichier, urlFiche } from './_onedrive_lien.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ racine: string, fec: { dossier: string, motif: string, archives?: { dossier: string, motif: string, source: string }[] }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
@@ -45,16 +46,17 @@ export async function listerPieces(at, an) {
 }
 
 /** télécharge une pièce d'une source (refus si elle n'est pas dans un dossier LMNP<aa>/<dossier> ou ne suit pas le motif) */
-export async function telechargerPiece(/** @type {string} */ at, /** @type {string} */ sourceId, /** @type {string} */ itemId) {
+export async function telechargerPiece(/** @type {string} */ at, /** @type {string} */ sourceId, /** @type {string} */ itemId, lien = false) {
   const s = INTERMEDIAIRES.sources.find((x) => x.id === sourceId);
   if (!s || !s.dossier || !s.motif) throw new Error('source inconnue');
-  const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference`, { headers: { Authorization: `Bearer ${at}` } });
+  const m = await fetch(urlFiche(itemId, lien, 'name,parentReference'), { headers: { Authorization: `Bearer ${at}` } });
   if (!m.ok) throw new Error(`OneDrive ${m.status} (pièce)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
   const bon = parent.startsWith(`${INTERMEDIAIRES.racine}/LMNP`) && /^LMNP\d\d$/.test(parent.slice(INTERMEDIAIRES.racine.length + 1).split('/')[0])
     && parent.endsWith(`/${s.dossier}`) && parent.split('/').length === INTERMEDIAIRES.racine.split('/').length + 2;
   if (!bon || !new RegExp(s.motif).test(meta.name)) throw new Error('fichier hors des pièces de la source');
+  if (lien) return { nom: meta.name, octets: Buffer.alloc(0), empreinte: '', ...(await lienFichier(at, itemId, meta)) }; // lot onedrive-direct
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
   const octets = Buffer.from(await r.arrayBuffer());
@@ -123,16 +125,17 @@ export function cheminPieceBienPermis(parent, pb, racine) {
 }
 
 /** télécharge une pièce d'un bien, tout format (refus si elle n'est ni dans <racine>/LMNP<aa>/<dossier des biens> (et un sous-dossier), ni sous un dossier « autres » configuré (3 niveaux)) */
-export async function telechargerPieceBien(/** @type {string} */ at, /** @type {string} */ itemId) {
+export async function telechargerPieceBien(/** @type {string} */ at, /** @type {string} */ itemId, lien = false) {
   const pb = /** @type {any} */ (INTERMEDIAIRES).piecesBiens;
   if (!pb) throw new Error('piecesBiens absent de la configuration');
-  const m = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}?$select=name,parentReference,size`, { headers: { Authorization: `Bearer ${at}` } });
+  const m = await fetch(urlFiche(itemId, lien, 'name,parentReference,size'), { headers: { Authorization: `Bearer ${at}` } });
   if (!m.ok) throw new Error(`OneDrive ${m.status} (pièce)`);
   const meta = await m.json();
   const parent = decodeURIComponent(String(meta.parentReference && meta.parentReference.path || '')).replace(/^\/drive\/root:\/?/, '');
   const bon = cheminPieceBienPermis(parent, pb, INTERMEDIAIRES.racine);
   if (!bon) throw new Error('fichier hors des pièces des biens');
   if (!(Number(meta.size) <= 30 * 1024 * 1024)) throw new Error('pièce trop lourde (plus de 30 Mo)'); // taille lue avant le contenu ; tout format, lu par le robot (compta/preuves/pj.js) ou compté non lu
+  if (lien) return { nom: meta.name, octets: Buffer.alloc(0), empreinte: '', ...(await lienFichier(at, itemId, meta)) }; // lot onedrive-direct
   const r = await fetch(`${GRAPH}/items/${encodeURIComponent(itemId)}/content`, { headers: { Authorization: `Bearer ${at}` } });
   if (!r.ok) throw new Error(`OneDrive ${r.status} (contenu de la pièce)`);
   const octets = Buffer.from(await r.arrayBuffer());
@@ -182,10 +185,11 @@ export async function telechargerItem(/** @type {string} */ at, /** @type {strin
   if (!r.ok) throw new Error(`OneDrive ${r.status} (FEC)`);
   return Buffer.from(await r.arrayBuffer());
 }
-export async function telechargerFec(/** @type {string} */ at, /** @type {number} */ an) {
+export async function telechargerFec(/** @type {string} */ at, /** @type {number} */ an, lien = false) {
   let f;
   try { f = await choisirFec(at, an); } catch (x) { if (x instanceof FecAmbigu) return { ok: false, erreur: x.message }; throw x; }
   if (!f) return { ok: false, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
+  if (lien) return { ok: true, nom: f.nom, ...(await lienFichier(at, f.id)) }; // lot onedrive-direct
   const octets = f.octets || await telechargerItem(at, f.id);
   return { ok: true, nom: f.nom, empreinte: crypto.createHash('sha256').update(octets).digest('hex'), contenu: octets.toString('base64') };
 }

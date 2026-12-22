@@ -17,6 +17,7 @@ import { CLE_CONTROLE } from './_facture_controle.js';
 import { valeurEtat } from './_etat.js';
 import { estLocataire } from './_locataires.js';
 import { IDS_SOCIETES } from './_config.js';
+import { suspendu } from './_departs_robots.js';
 
 export const DOMAINES = ['lmnp', ...IDS_SOCIETES, 'perso']; // 07/12 (T13) : config/gestion.json
 export const MAX_LISTE = 50; // fichiers listés au plus (le nombre exact est toujours dit)
@@ -91,9 +92,9 @@ export async function mesurerDomaine(at, { domaine = 'lmnp', an, depot = depotSu
 /**
  * Taux lu pour etat_lmnp et etat_gestion. Jamais d'exception : base illisible, pas mesuré ou trop vieux = alerte.
  * Outil sans fiches suivies (participations) → null.
- * @param {string} domaine @param {{ lire?: (k: string) => Promise<any>, maintenant?: () => number }} [o]
+ * @param {string} domaine @param {{ lire?: (k: string) => Promise<any>, maintenant?: () => number, suspendus?: import('./_departs_robots.js').Suspension }} [o]
  */
-export async function lireTaux(domaine, { lire, maintenant = Date.now } = {}) {
+export async function lireTaux(domaine, { lire, maintenant = Date.now, suspendus } = {}) {
   if (!DOMAINES.includes(domaine)) return null;
   const vide = { taux: null, sans_fiche_liste: [], illisibles_liste: [] };
   let v;
@@ -102,7 +103,8 @@ export async function lireTaux(domaine, { lire, maintenant = Date.now } = {}) {
   if (!v) return { ...vide, alerte: 'taux des fiches pas encore mesuré par le robot de nuit (pieces.yml)' };
   const { _maj, ...m } = v;
   const age = maintenant() - Date.parse(String(m.mesure_le || _maj || ''));
-  const alertes = [alerteTaux({ taux: m.taux ?? null, sans_fiche: Number(m.sans_fiche) || 0 }), !(age <= VIEILLE_MS) ? 'mesure de plus de 36 h : le robot de nuit des fiches n’est pas passé' : null].filter(Boolean);
+  const arret = suspendu('pieces.yml', Number.isFinite(age) ? maintenant() - age : null, maintenant(), suspendus);
+  const alertes = [alerteTaux({ taux: m.taux ?? null, sans_fiche: Number(m.sans_fiche) || 0 }), !(age <= VIEILLE_MS) ? `mesure de plus de 36 h : le robot de nuit des fiches ${arret ? 'est ' + arret : 'n’est pas passé'}` : null].filter(Boolean);
   return { ...m, alerte: alertes.length ? alertes.join(' ; ') : null };
 }
 

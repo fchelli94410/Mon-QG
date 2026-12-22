@@ -1,0 +1,142 @@
+{
+  "lot": "juge-restaure",
+  "demande": [
+    "Étape 73 de la feuille de route : rejouer le juge 2025 du journal de banque sur la base restaurée, jamais sur la vraie base, à chaque sauvegarde (donc refait en moins de 7 jours)"
+  ],
+  "existant": "scripts/restaurer-sauvegarde.sh restaure la sauvegarde de nuit dans une base vide du robot et compare lignes et compteurs (lot A-0). Le juge existe : jugerReleve et jugerChaine (compta/preuves/releves.js), soldeFinAnnee (compta/preuves/comptes.js), utilisés par le robot « Journal de banque ». Années jugées : config/annees-jugees.json ; comptes : config/comptes-suivis.json. Rien n'est réécrit : ces fonctions sont rappelées sur les lignes relues dans la base restaurée",
+  "preuve_de_fin": "Passage réel du robot « Sauvegarde de la base » : pour chaque compte suivi, autant de relevés justes que de relevés restaurés, soldes enchaînés, solde au 31/12 prouvé, 0 écart ; mêmes nombres que les derniers passages du robot « Journal de banque » sur la vraie base, entité par entité (LMNP la nuit ; FCI et Chelsy : derniers passages à la demande). Une base abîmée exprès (tests) est refusée",
+  "cas_reels": [
+    {
+      "cas": "Compte dont les totaux imprimés comprennent l'ancien solde (LCL ; information non gardée en base)",
+      "attendu": "totaux recalculés comme le lecteur : ancien solde retiré du total ; relevé juste",
+      "piege": true
+    },
+    {
+      "cas": "Compte ordinaire, 13 relevés dont le premier de l'année suivante",
+      "attendu": "tous justes, enchaînés, année couverte du 01/01 au 31/12, solde au 31/12 prouvé",
+      "piege": false
+    },
+    {
+      "cas": "Relevé sans aucune opération (livret, compte à terme de deux ans)",
+      "attendu": "juste : 0 opération, soldes égaux ; un seul relevé peut couvrir toute l'année",
+      "piege": true
+    },
+    {
+      "cas": "Une ligne perdue, un montant changé ou une date sortie de la période dans la base restaurée",
+      "attendu": "écart écrit avec le compte et le rang du relevé, sans montant ni libellé ; étape rouge",
+      "piege": true
+    },
+    {
+      "cas": "Relevé entier absent au milieu de l'année, ou en fin d'année",
+      "attendu": "écart « relevé manquant » ou « fin d'année non couverte » ; étape rouge",
+      "piege": true
+    },
+    {
+      "cas": "Compte suivi par la configuration et absent de la base restaurée",
+      "attendu": "écart « aucun relevé restauré » ; jamais sauté en silence",
+      "piege": true
+    },
+    {
+      "cas": "Compte en base inconnu de la configuration",
+      "attendu": "écart « compte non suivi »",
+      "piege": true
+    },
+    {
+      "cas": "Même relevé gardé avec deux versions du lecteur",
+      "attendu": "seule la version actuelle du lecteur est jugée ; le nombre des autres est écrit",
+      "piege": true
+    },
+    {
+      "cas": "Le robot est lancé par erreur avec l'adresse de la vraie base",
+      "attendu": "refus avant toute lecture : seule une base locale (localhost, 127.0.0.1 ou dossier de socket) est acceptée, et PGHOSTADDR, PGSERVICE, DATABASE_URL présents = refus ; aucune écriture dans le programme",
+      "piege": true
+    },
+    {
+      "cas": "Juge en écart alors que la sauvegarde est bonne (la vraie base est fausse)",
+      "attendu": "la sauvegarde est quand même chiffrée, envoyée et notée ; l'étape du juge, placée après, rend le robot rouge",
+      "piege": true
+    },
+    {
+      "cas": "Année suivante ajoutée aux années jugées",
+      "attendu": "même contrôle pour chaque année de config/annees-jugees.json, sans changer le code",
+      "piege": true
+    },
+    {
+      "cas": "Compte ouvert ou fermé en cours d'année",
+      "attendu": "même réponse que le robot Journal : solde au 31/12 « à prouver », écart écrit",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs années en base pour un compte : quels relevés jugent l'année",
+      "attendu": "relevés triés par fin de période : de celui qui contient le 01/01 au premier qui finit le 31/12 ou après, plus le suivant s'il existe (règle de couvertureAnnee, par les dates)",
+      "piege": true
+    },
+    {
+      "cas": "Décembre finit le 31/12 et le relevé de janvier suivant manque en base",
+      "attendu": "l'année reste jugée ; « relevé suivant : absent » est écrit au journal, sans rouge : le robot Journal fait de même, et la perte pendant la copie est déjà refusée par la restauration (nombre de lignes comparé)",
+      "piege": true
+    },
+    {
+      "cas": "PDF remplacé chez OneDrive : deux relevés en base, même compte et même période, empreintes différentes",
+      "attendu": "mêmes soldes, totaux et opérations (date, montant) : un seul est jugé, doublon compté au journal ; contenu différent : écart",
+      "piege": true
+    },
+    {
+      "cas": "Compte de la configuration ouvert après l'année ou fermé avant",
+      "attendu": "non attendu : ni écart ni « aucun relevé »",
+      "piege": true
+    },
+    {
+      "cas": "Même opération imprimée dans deux relevés d'un compte",
+      "attendu": "écart, par la même fonction que le robot Journal (doublonsEntreReleves)",
+      "piege": true
+    },
+    {
+      "cas": "Rang en double ou manquant, ou ligne dont le compte diffère de celui de son relevé",
+      "attendu": "écart",
+      "piege": true
+    },
+    {
+      "cas": "Version du lecteur augmentée, relevés pas encore rechargés",
+      "attendu": "écart clair : « relevés d'une ancienne version du lecteur seulement »",
+      "piege": true
+    },
+    {
+      "cas": "Relevé chargé pendant la copie : en-tête copié avant toutes ses lignes",
+      "attendu": "écart possible cette nuit-là, avec la raison « nombre de lignes » ; la copie est gardée ; la nuit suivante le corrige ; jamais un faux vert",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réponse de la base restaurée vide, coupée ou qui n'est pas du JSON : erreur, code de sortie 1, message fixe sans le contenu ; le nombre de lignes de chaque relevé est comparé au nombre imprimé en tête",
+    "service_sature": "sans objet : base locale du robot, aucun service extérieur appelé ; base injoignable = code de sortie 1",
+    "donnee_absente": "Aucun relevé ou aucune année jugée : écart et code de sortie 1, jamais « 0 écart »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a30eaaad13ab003d2 (avis avant code, sept ajouts repris ici)",
+    "verdict": "pro",
+    "avis": "1er avis : non sans sept ajouts (choix des relevés de l'année, relevé de janvier, PDF remplacé, compte hors année, doublons, rangs, version du lecteur), pro avec eux ; tous repris dans les cas. À tenir : ancien solde compris dans les totaux pour LCL ; étape après les envois et seulement si la restauration a réussi."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A-0 en ligne : restauration et compteurs identiques, dernier passage 51145018128 (113 relevés, 1839 lignes)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers neufs (compta/preuves/juge-restaure.js, scripts/juge-restaure.mjs, test) et une étape ajoutée à la fin de sauvegarde.yml, changé seulement par ce fil"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Vérifié le 22/12/2026 en lecture seule : 11 comptes, 113 relevés, version du lecteur unique ; soldes, totaux, enchaînement et périodes justes partout"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Journal public : comptes par leur identifiant, rangs et raisons fixes seulement, aucun montant. Aucune écriture en base. Aucun appel à l'appli : 0 consommation Vercel"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : l'étape disparaît, la sauvegarde et la restauration ne changent pas"
+    }
+  }
+}
