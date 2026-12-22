@@ -12,9 +12,10 @@
             "comptes": [
               "518000"
             ],
-            "regle": "écriture d'inventaire du cabinet : intérêts courus à recevoir",
-            "source": null,
-            "piece": "relevé de DAT ou d'épargne imprimant les intérêts acquis au 31/12"
+            "regle": "écriture d'inventaire du cabinet : intérêts courus à recevoir ; valeur = intérêts courus non échus imprimés au 31/12 par les relevés annuels (DAT, épargne pro) ; pièce prouvée si les ensembles sont égaux au centime (lot B2-1b-1)",
+            "source": "PCG (règlement ANC 2014-03) art. 112-3 : produits de l'exercice « sans qu'il soit tenu compte de leur date de paiement ou d'encaissement » ; plan de comptes (art. 1121-1) : 5188 « Intérêts courus à recevoir » (lus le 22/12/2026 sur anc.gouv.fr, PCG au 1er janvier 2026 et plan de comptes PCG 2025)",
+            "piece": "relevé de DAT ou d'épargne imprimant les intérêts acquis au 31/12",
+            "preuve": { "type": "icne", "entrees": ["dat", "epargne"], "contrepartie": "768000" }
           },
           {
             "id": "cca",
@@ -193,10 +194,17 @@
               "627501",
               "767300"
             ],
-            "regle": "écriture du cabinet : opérations sur titres de placement",
-            "source": null,
+            "regle": "achat ou vente de titres de placement : coût d'entrée = prix d'achat, frais d'acquisition en charges sur option ; plus- et moins-values de cession en produit ou charge",
+            "source": "PCG (règlement ANC 2014-03 à jour au 1er janvier 2026) art. 222-1, 221-1 renvoyant à 213-8",
             "piece": "avis d'opéré ou historique du compte titres",
-            "action": "32 quater"
+            "action": "32 quater",
+            "preuve": {
+              "type": "titres",
+              "entree": "titres",
+              "compte": "503128",
+              "frais": "627501",
+              "fraisRegle": "6271"
+            }
           },
           {
             "id": "comptes-courants",
@@ -232,7 +240,8 @@
         "journaux": [
           "DK",
           "OD"
-        ]
+        ],
+        "aNouveaux": { "journal": "AN", "resultat": { "benefice": "120000", "perte": "129000" }, "source": "PCG art. 112-2 (règlement ANC 2024-07 du 06/12/2024, lu le 22/12/2026 sur anc.gouv.fr) : « Le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent. »" }
       },
       "comptes": [
         "fci-ca-courant",

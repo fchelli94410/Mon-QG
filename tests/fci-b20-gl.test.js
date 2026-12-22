@@ -11,7 +11,8 @@ const J = createRequire(import.meta.url)('../config/journal-entites.json');
 
 test('B20-1 : réglage FCI : grand livre seul, motif sans nom, exercice dans le nom ; CHELSY inchangé', () => {
   assert.deepEqual(Object.keys(J.pieces.FCI).sort(), ['gl', 'racine']);
-  assert.ok(!J.fec.FCI && !(J.entites || {}).FCI, 'ni FEC ni journal pour FCI dans ce lot');
+  assert.ok(J.fec.FCI.journal === false && !(J.entites || {}).FCI, 'lot B2-2-1 : FEC N-1 seul, aucune étape journal pour FCI');
+  assert.ok(!('journal' in J.fec.CHELSY), 'CHELSY inchangé');
   const r = reglagesPiece('FCI', 2025, 'gl');
   assert.ok(r.dossier.endsWith('/217 - Bilans et impôts'));
   assert.ok(r.motif.test('2026-11-25 - Grand livre comptable - X - Y Z (GD LIVRE 2025 X).pdf'));
@@ -21,18 +22,18 @@ test('B20-1 : réglage FCI : grand livre seul, motif sans nom, exercice dans le 
   assert.equal(J.pieces.CHELSY.gl.motif, '^{an} - Grand livre - .+\\.pdf$');
 });
 
-const passage = async (reponses) => {
+const passage = async (reponses, fec = { ok: true, deja: true, lignes: 9 }, fecs = []) => {
   const { rangerGrandLivre } = await import('../compta/preuves/charger.mjs');
   const logs = [], appels = [];
   let i = 0;
-  const appel = async (q, corps) => { appels.push(q); return reponses[Math.min(i++, reponses.length - 1)]; };
+  const appel = async (q, corps) => { if (/op=fecfaits/.test(q)) { fecs.push(q); return fec; } appels.push(q); return reponses[Math.min(i++, reponses.length - 1)]; };
   const ecarts = await rangerGrandLivre(2025, 'FCI', appel, (m) => logs.push(m));
-  return { ecarts, logs, appels };
+  return { ecarts, logs, appels, fecs };
 };
 
 test('B20-2 : un grand livre rangé = vert, journal sans montant ; zéro ou deux = rouge ; refus serveur = rouge', async () => {
   const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0, // lot B2-1a-1 : FCI a un réglage d'inventaire
-    inventaire: { ok: true, erreurs: [], compteurs: { pieces: 1, lignes: 2, prouvees: 0, aProuver: 1, sansStatut: 0, horsRubrique: 0, ouverture: 0 } } };
+    inventaire: { ok: true, erreurs: [], compteurs: { pieces: 1, lignes: 2, prouvees: 0, aProuver: 1, sansStatut: 0, horsRubrique: 0, ouverture: 0, aNouveaux: 0, aNouveauxConformes: 0 } } }; // lot B2-2-2 : à-nouveaux
   let r = await passage([ok]);
   assert.equal(r.ecarts, 0);
   assert.ok(r.appels.every((q) => /op=piecesentite&an=2025&entite=FCI&sorte=gl/.test(q)));
@@ -56,4 +57,23 @@ test('B20-3 : entité sans réglage gl, ou avec étape « pièces et journal » 
   assert.equal(await rangerGrandLivre(2025, 'CHELSY', appel, () => {}), 0);
   assert.equal(await rangerGrandLivre(2025, 'LMNP', appel, () => {}), 0);
   assert.equal(appels.length, 0);
+});
+
+test('B20-4 (lot B2-2-1) : FEC N-1 rangé avant le grand livre (journal: false) ; FEC non rangé = rouge', async () => {
+  const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0,
+    inventaire: { ok: true, erreurs: [], compteurs: { pieces: 1, lignes: 2, prouvees: 0, aProuver: 1, sansStatut: 0, horsRubrique: 0, ouverture: 1, ouvertureConformes: 1, aNouveaux: 2, aNouveauxConformes: 2 } } };
+  let r = await passage([ok]);
+  assert.equal(r.ecarts, 0); assert.deepEqual(r.fecs, ['op=fecfaits&an=2024&entite=FCI']);
+  assert.ok(r.logs.some((l) => /dont 1 conformes au FEC 2024/.test(l)));
+  r = await passage([ok], { ok: false, erreur: 'absent' });
+  assert.equal(r.ecarts, 1); assert.equal(r.appels.length, 0, 'grand livre non rangé si le FEC manque');
+});
+
+test('B20-5 (lot B2-2-2) : à-nouveaux comptés au journal ; compteurs absents = rouge', async () => {
+  const k = { pieces: 1, lignes: 2, prouvees: 0, aProuver: 1, sansStatut: 0, horsRubrique: 0, ouverture: 0 };
+  const ok = { ok: true, deja: true, pieces: 1, lus: 0, faits: 9, aProuver: 2, comptes: 3, ecritures: 7, ecrituresAProuver: 1, ecrites: 0 };
+  let r = await passage([{ ...ok, inventaire: { ok: true, erreurs: [], compteurs: { ...k, aNouveaux: 4, aNouveauxConformes: 3 } } }]);
+  assert.equal(r.ecarts, 0); assert.ok(r.logs.some((l) => /à-nouveaux FCI 2025 : 4 comptes, 3 conformes au FEC 2024, 1 avec écart/.test(l)));
+  r = await passage([{ ...ok, inventaire: { ok: true, erreurs: [], compteurs: k } }]);
+  assert.equal(r.ecarts, 1);
 });

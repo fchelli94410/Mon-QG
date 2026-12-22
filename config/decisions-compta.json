@@ -152,6 +152,26 @@
       "auteur": "fil Claude « Vérifier Chelsy 2025 »"
     },
     {
+      "id": "chelsy-don-reintegre",
+      "date": "2026-12-22",
+      "choix": "Don à un organisme (charge du compte de don de config od.don, montant de l'OD du journal reliée au reçu) réintégré en 330 (2033-B) ; réduction mécénat : rien à déduire en 350 tant qu'aucune réduction n'est trouvée en 695 / 699 au journal (ligne 350 à 0 lue sur la balance, lot C2-3a1) ; imputation ou report à déterminer quand le résultat fiscal sera prouvé ; organisme éligible et parrainage à vérifier sur le reçu lu par programme",
+      "source": "CGI art. 238 bis, 8 : les versements effectués au titre de cet article ne sont pas déductibles pour la détermination du bénéfice imposable",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
+      "id": "chelsy-corrections-qp-sci",
+      "date": "2026-12-22",
+      "choix": "Corrections fiscales des quotes-parts de SCI à l'IR (2033-B) : quote-part du résultat de l'exercice de la SCI clos en N réintégrée en 330 (bénéfice) ou déduite en 350 (perte) ; quote-part de N-1 passée au journal en N déduite en 350 (produit) ou réintégrée en 330 (charge) ; montants = comptes de la SCI lus et OD du journal ; lignes et cases « à prouver » tant que la quote-part fiscale selon les règles IS de l'associé, les statuts (répartition) et l'imposition en N-1 (2033-B N-1) ne sont pas lus",
+      "source": "CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20 § 260-270 (part imposable au titre de l'exercice de clôture de la société de personnes)",
+      "verdict": "",
+      "relecteur": "",
+      "rapport": "",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+    },
+    {
       "id": "chelsy-quotes-parts-sci",
       "date": "2026-12-22",
       "choix": "Quote-part du résultat d'une SCI à l'IR dont la société est associée : résultat de N-1 de la SCI (comptes annuels de N lus, colonne N-1) × parts de la société / parts totales, passé dans l'exercice N où il est attribué, daté du 31/12/N (date de la décision d'affectation et statuts non lus) ; écriture « à prouver » tant que l'exercice de rattachement (N : attribution décidée par l'assemblée pendant N ; N-1 : clause des statuts attribuant le résultat à la clôture de la SCI) n'est pas prouvé par les statuts et la décision lus ; perte en 655 ou 661 (cabinet) : à prouver ; écriture seulement si l'affectation du résultat N-1 est lue dans les capitaux propres de N (aucun report à nouveau ni réserve) et les parts sans mouvement ; bénéfice : compte courant de la SCI / 761000 ; perte : 655000 / compte courant (config od.sci) ; sinon aucune écriture et « à prouver » ; 455 ou 267 : à prouver (comptes_a_prouver)",

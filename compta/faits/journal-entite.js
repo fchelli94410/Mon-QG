@@ -128,7 +128,7 @@ export function journalEntite(e) {
   // don : fiche du reçu lu ; paiement de banque (même montant) en N ou N+1
   if (C.don) {
     const recus = e.fiches.filter((f) => f.type_doc === C.don.type_doc && String(f.source).startsWith('contenu') && Number.isInteger(f.montant_centimes) && f.date_piece && f.date_piece.startsWith(`${an}-`));
-    if (recus.length > 1) statuts.push({ quoi: 'don', statut: 'a-prouver', raison: 'plusieurs reçus de l\'exercice : un par un à relier' });
+    if (recus.length > 1) statuts.push({ quoi: 'don', statut: 'a-prouver', raison: 'plusieurs reçus de l\'exercice : un par un à relier', cas: 'plusieurs-recus' });
     for (const f of recus.slice(0, 1)) {
       const paye = [...lignes, ...e.suivants].find((l) => l.montant === -(/** @type {number} */ (f.montant_centimes)) && new RegExp(C.don.libelle, 'i').test(l.libelle) && l.date >= /** @type {string} */ (f.date_piece));
       const r = don({ an, recu: { id: f.id, date: /** @type {string} */ (f.date_piece), montant: /** @type {number} */ (f.montant_centimes) }, comptes: { charge: C.don.charge, dette: C.don.dette, aux: C.don.aux || null }, debite: paye ? paye.date : null });
@@ -136,7 +136,7 @@ export function journalEntite(e) {
       od.push(...r.od.map((x) => ({ ...x, statut: 'a-prouver', raison })));
       statuts.push({ quoi: 'don', statut: 'a-prouver', raison, comptes: [C.don.charge, C.don.dette] });
     }
-    if (!recus.length) statuts.push({ quoi: 'don', statut: 'a-prouver', raison: 'aucun reçu de l\'exercice lu' });
+    if (!recus.length) statuts.push({ quoi: 'don', statut: 'a-prouver', raison: 'aucun reçu de l\'exercice lu', cas: 'aucun-recu' });
   }
   // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
   if (C.sci) {

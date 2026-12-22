@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2b3a",
+  "objet": "Lignes des corrections fiscales des SCI (2033-B 330 / 350), cases à prouver sans montant",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "888b9e20a16f709905e143e9de5bb6d238b5359c",
+  "relu": "471316bde20fafcfd543212e872bc5ab352b5f17",
+  "rapport": "docs/lots/LOT-chelsyC2-2b3a-relecture.md",
+  "rapport_sha256": "86f4377c712240de388d4ba4f42eb66c8ed3ba279c77368e4b159b72a573a9a8"
+}

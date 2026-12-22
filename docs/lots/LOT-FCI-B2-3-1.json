@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-1",
+  "objet": "pièces de titres de l'inventaire prouvées par l'historique du compte-titres (action 32 quater)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a27a8b7e2108a8ab0 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "0fa5206c472750157d9c8d50f918981c6e96ea5c",
+  "relu": "caf6e2694db14ac625bc39da0eea8fb413316588",
+  "rapport": "docs/lots/LOT-FCI-B2-3-1-relecture.md",
+  "rapport_sha256": "b24cb314c4c2c84c2cdfaa6dc04caa2d9be0c8446c4fb1c677f3bcbe2d1b5ef1"
+}
