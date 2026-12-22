@@ -83,6 +83,11 @@ test('FG1a3-2 : refus du lecteur', () => {
   refus({ usu: ' nu-propriétaire' }, /démembrement/);
   refus({ usu: ' en usu-\nfruit' }, /démembrement/);
   refus({ usu: ' en indivision' }, /démembrement ou indivision/);
+  refus({ usu: ' nus-propriétaires' }, /démembrement/);
+  refus({ usu: ' nues-propriétés' }, /démembrement/);
+  refus({ usu: ' en nue pro-\npriété' }, /démembrement/);
+  refus({ usu: ' démembrées' }, /démembrement/);
+  assert.deepEqual(lireStatuts(statuts({ civ: 'Madame', p2: '55' }).replace('cinquante-cinq parts sociales', 'entrepreneur individuel, cinquante-cinq parts sociales')).refus, []);
   refus({ civ: 'Madame', p2: '55 parts sociales avec Monsieur Paul MARTIN, ci 55' }, /plusieurs personnes/);
   assert.deepEqual(lireStatuts(statuts({ p2: '55' }).replace('cinquante-cinq parts', 'vingt et une parts')).refus, []);
   assert.equal(lireStatuts(statuts().replace('donne à son propriétaire un droit égal', 'ne donne aucun droit égal')).droits_egaux, false);
@@ -109,6 +114,9 @@ test('FG1a3-3 : jeu : statuts lus si date du nom = « Mis à jour le », ≤ 1er
   ap([piece(statuts(), '2019-06-15 - Statuts modifiés - Ex.pdf'), piece(statuts(), '2019-06-15 - Statuts modifiés - Ex (copie).pdf', P2)], /deux fichiers à la même date/);
   ap([], /non rangés/);
   ap([piece(statuts(), '2019-02-30 - Statuts modifiés - Ex.pdf')], /date du nom de fichier impossible/);
+  // un fichier sans date en tête (motif inventé plus large) n'est pas pris pour une date impossible
+  const j4 = jeuPieces('jur', 'EX', AN, [piece('illisible', 'Statuts modifiés - Ex.pdf', P2), piece(statuts(), '2019-06-15 - Statuts modifiés - Ex.pdf')], M, [], { ...CFG, motifs: { ...MOTIFS, statuts: /Statuts modifiés - .+\.pdf$/ } }).jeu[1];
+  assert.ok(j4.statuts); assert.ok(!/date du nom de fichier impossible/.test(j4.a_prouver.join()));
   ap([piece(statuts(), '2019-06-16 - Statuts modifiés - Ex.pdf')], /différente de la date du nom/);
   ap([piece(statuts(), '2019-06-15 - Statuts modifiés - Ex.pdf')], /SIREN imprimé différent/, { ...CFG, siren_entite: '555666777' });
   ap([piece(statuts({ p2: '54' }), '2019-06-15 - Statuts modifiés - Ex.pdf')], /statuts : .*somme des parts/);

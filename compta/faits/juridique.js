@@ -16,7 +16,7 @@ export const norm = (/** @type {string} */ s) => String(s || '').replace(/[\u00a
 export const net = (/** @type {string} */ s) => norm(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const FORMES_MORALES = 'SARL|SAS|SASU|SA|EURL|SCI|SNC|Soci[ée]t[ée]';
-/** « 20 000 » ou « 20000 » euros entiers → centimes */
+/** « 12 000 » ou « 12000 » euros entiers → centimes */
 const euros = (/** @type {string} */ s) => Number(String(s).replace(/[ \u00a0.]/g, '')) * 100;
 const N_EUROS = String.raw`(\d{1,3}(?:[ .]\d{3})*|\d+)`;
 
@@ -146,7 +146,7 @@ export function lireStatuts(texte) {
       const tot = /: (\d+) parts? sociales?\.?$/i.exec(norm(lignes[fin]));
       if (!tot) refus.push('total des parts non lu'); else total = Number(tot[1]);
       const bloc = lignes.slice(deb[0] + 1, fin).filter((l) => !/Docusign Envelope ID/i.test(l) && !/^\s*Page \d+ sur \d+\s*$/i.test(l));
-      if (/usu-? ?fruit|nue?[- ]*propri|indivi/i.test(net(bloc.join(''))) || /usu-? ?fruit|nue?[- ]+propri|indivi/i.test(net(bloc.join(' ')))) refus.push('démembrement ou indivision (usufruit, nue-propriété, indivision) dans le bloc d\'attribution');
+      if (/usufruit|nu(?:e|s|es)?propri|demembr/.test(net(bloc.join('')).replace(/[-\s]/g, '')) || /(?:^|[^a-z])indivis(?:ion|e|es)?(?:[^a-z]|$)/.test(net(bloc.join(' ')))) refus.push('démembrement ou indivision (usufruit, nue-propriété, indivision) dans le bloc d\'attribution');
       /** @type {string[]} */ const entrees = [];
       for (const l of bloc) {
         if (/^\s*à\s/i.test(l)) entrees.push(l.trim());
@@ -240,7 +240,7 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     /** @type {string[]} */ const ap = [];
     const dates = par.statuts.map((x) => ({ ...x, d: (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '' }));
     if (dates.some((x) => x.d > `${an}-01-01` && x.d <= `${an}-12-31`)) ap.push('statuts : statuts modifiés pendant l\'exercice');
-    if (dates.some((x) => !dateVraie(x.d))) ap.push('statuts : date du nom de fichier impossible');
+    if (dates.some((x) => x.d && !dateVraie(x.d))) ap.push('statuts : date du nom de fichier impossible');
     const avant = dates.filter((x) => dateVraie(x.d) && x.d <= `${an}-01-01`).sort((a, b) => b.d.localeCompare(a.d));
     if (!avant.length) ap.push('statuts en vigueur au 1er janvier de l\'exercice non rangés');
     else if (avant.length > 1 && avant[1].d === avant[0].d) ap.push('statuts : deux fichiers à la même date : lequel fait foi n\'est pas sourcé');
