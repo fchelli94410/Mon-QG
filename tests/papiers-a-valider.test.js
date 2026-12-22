@@ -74,7 +74,8 @@ test('onglet Papiers : ligne des papiers mal lus, rien quand il n’y a rien', (
   assert.equal(MalLus.texte({ attente: 0, sans_reponse: 0, valides: 0 }), null);
   assert.equal(MalLus.texte({ attente: 9, sans_reponse: 1, valides: 0 }).titre, 'Valider 9 papiers mal lus');
   assert.equal(MalLus.texte({ attente: 1, sans_reponse: 0, valides: 0 }).titre, 'Valider 1 papier mal lu');
-  assert.equal(MalLus.texte({ attente: 0, sans_reponse: 1, valides: 3 }), null);
+  assert.equal(MalLus.texte({ attente: 0, sans_reponse: 1, valides: 3 }).faire, true);
+  assert.equal(MalLus.texte({ attente: 0, sans_reponse: 0, valides: 3 }).faire, false);
 });
 
 // ——— l'écran, dans Chromium
@@ -186,6 +187,8 @@ const parcours = async (/** @type {number} */ l, /** @type {number} */ h) => {
     await taper('12,50'); await clic('[data-a="valider"]'); await p.waitForSelector('.jma'); await taper('01062025'); await clic('[data-a="valider"]');
     await p.waitForSelector('.fin'); await voir('fin');
     assert.match(await lire(), /3 papiers validés\. 1 sans réponse : il n’entre dans aucun total\./);
+    await clic('[data-a="liste"]'); await voir('liste'); assert.equal(await p.locator('.liste .o').count(), 3);
+    await clic('[data-a="retour"]'); await clic('[data-a="sans"]'); await p.waitForSelector('.o');
     await p.waitForTimeout(300);
     assert.deepEqual(posts, [{ cle: 'k1', champ: 'montant', valeur: 4890 }, { cle: 'k2', champ: 'montant', valeur: 12000 }, { cle: 'k2', champ: 'montant', annuler: true }, { cle: 'k2', inconnu: true },
       { cle: 'k3', champ: 'date', valeur: '2025-07-05' }, { cle: 'k4', champ: 'montant', valeur: 1250 }, { cle: 'k4', champ: 'date', valeur: '2025-06-01' }, { terminer: true }].map((x) => ({ an: 2025, ...x })));
@@ -194,6 +197,17 @@ const parcours = async (/** @type {number} */ l, /** @type {number} */ h) => {
 };
 test('écran : parcours complet sur téléphone, petit téléphone et ordinateur ; rien ne se recouvre, chaque réponse envoyée', { concurrency: 3, skip: !chromium && 'Chromium absent', timeout: 120000 }, async (t) => {
   await Promise.all([[390, 844], [390, 667], [1440, 900]].map(([l, h]) => t.test(`${l} × ${h}`, () => parcours(l, h))));
+});
+
+test('papier rouvert (relecture 2b) : réponse gardée montrée et déjà choisie ; seule la question sans réponse est redemandée', () => {
+  const q = [{ champ: 'montant', choix: [c(4890, [0, 0, 1, 1])] }, { champ: 'date', choix: [] }];
+  const p = R.rouvrir(papier({ questions: q, reponse: { montant: 8500, date: '2025-06-12', complete: true } }));
+  assert.equal(R.question(p).champ, 'montant');
+  assert.deepEqual(p.questions[0].choix.map((/** @type {any} */ x) => [x.valeur, x.intitule]), [[8500, 'ta réponse'], [4890, '']]);
+  assert.match(R.note(p, BANQUE, p.questions[0], 8500, true).gras, /^Lu sur le papier : 48,90/, 'la réponse gardée n’est pas une valeur lue');
+  assert.equal(R.connue(p, 'date'), '2025-06-12');
+  const s = R.rouvrir(papier({ questions: q, reponse: { montant: 8500, inconnu: true } }));
+  assert.deepEqual([R.question(s).champ, s.reponse], ['date', { montant: 8500 }]);
 });
 
 test('écran : papier pas affiché, Entrée sans paiement, page quittée, réponse refusée', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
@@ -222,5 +236,36 @@ test('écran : papier pas affiché, Entrée sans paiement, page quittée, répon
     etat.refus = 1; await clic('[data-a="inconnu"]'); await p.waitForSelector('.erreur'); assert.match(await p.innerText('.erreur'), /a changé entre-temps/);
     await Promise.all([p.waitForNavigation(), p.click('.erreur button')]);
     await p.waitForSelector('.v');
+  } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran : papier validé rouvert, « je ne sais pas », repris, annulé : la réponse gardée n’est jamais remplacée par la première lecture (relecture 2b)', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+  const x = await scene(), { posts, papiers } = x, nav = await chromium.launch(), k = x.cadres;
+  papiers.splice(0, 4, papier({ cle: 'k5', questions: [{ champ: 'montant', choix: [c(4890, k[4], 'TOTAL')] }], reponse: { montant: 8500, complete: true } }),
+    papier({ cle: 'k6', questions: [{ champ: 'date', choix: [c('2025-06-12', k[1])] }], reponse: { date: '2025-06-13', complete: true } })); // inventé
+  try {
+    const p = await (await nav.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })).newPage(); p.setDefaultTimeout(8000);
+    const clic = async (/** @type {string} */ sel) => { await p.waitForTimeout(650); await p.click(sel); }, recus = () => posts.splice(0).map(({ an: _, ...r }) => r), etat = (/** @type {string} */ cle) => papiers.find((y) => y.cle === cle).reponse;
+    const pret = () => p.waitForFunction(() => { const b = /** @type {any} */ (document.querySelector('[data-a="valider"]')); return b && !b.disabled; });
+    const choisie = () => p.innerText('[aria-pressed="true"]');
+    await p.goto(x.url); await p.waitForSelector('.fin'); assert.match(await p.innerText('#app'), /2 papiers validés\./);
+    await clic('[data-a="liste"]'); await clic('.liste .o >> nth=0'); await pret();
+    assert.match(await choisie(), /85,00\s€\s*Ta réponse/);
+    await p.waitForTimeout(650); await p.keyboard.press('Enter'); assert.deepEqual(recus(), []);
+    // « je ne sais pas », puis repris : la correction est toujours montrée et choisie
+    await clic('[data-a="inconnu"]'); await p.waitForSelector('.fin'); await clic('[data-a="sans"]'); await pret();
+    assert.match(await choisie(), /85,00\s€\s*Ta réponse/);
+    await p.evaluate(() => { /** @type {any} */ (document.getElementById('app')).scrollTop = 300; });
+    await clic('.o >> nth=1'); await clic('[data-a="valider"]'); await p.waitForSelector('.fin');
+    assert.equal(await p.evaluate(() => /** @type {any} */ (document.getElementById('app')).scrollTop), 0, 'téléphone couché : l’écran suivant commence en haut');
+    await clic('[data-a="annuler"]'); await pret(); await p.waitForTimeout(300);
+    assert.match(await choisie(), /85,00/);
+    assert.deepEqual(etat('k5'), { montant: 8500, inconnu: true, complete: false }, 'annuler rend exactement ce qui était gardé');
+    await clic('[data-a="valider"]'); await p.waitForSelector('.fin'); await p.waitForTimeout(300);
+    assert.deepEqual(etat('k5'), { montant: 8500, complete: true });
+    // date rouverte, différente de la lecture : la lecture est citée, bouton blanc, jamais « deux lectures »
+    await clic('[data-a="liste"]'); await clic('.liste .o >> nth=1'); await pret();
+    const t = await p.innerText('#app');
+    assert.match(t, /Lu sur le papier : le 12 juin 2025/); assert.doesNotMatch(t, /lectures différentes/); assert.equal(await p.locator('.b.oui').count(), 0);
   } finally { await nav.close(); x.s.close(); }
 });

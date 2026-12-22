@@ -14,6 +14,7 @@
   /** valeur connue d'un champ : réponse, sinon seule valeur proposée ; champ sans question : valeur notée, prouvée par un lecteur */
   const connue = (p, champ) => {
     if (p.reponse && p.reponse[champ] !== undefined) return p.reponse[champ];
+    if (p.gardee && p.gardee[champ] !== undefined) return p.gardee[champ]; // papier rouvert : la réponse gardée
     const q = p.questions.find((x) => x.champ === champ);
     return q ? (q.choix.length === 1 ? q.choix[0].valeur : null) : p.note ? p.note[champ] : null;
   };
@@ -47,7 +48,7 @@
   const ou = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ou ${l[l.length - 1]}`);
   /** note sous une valeur choisie ou écrite ; `ecrite` = tapée à la main */
   function note(p, banque, q, valeur, ecrite) {
-    const lues = q.choix.map((c) => c.valeur), hors = ecrite && lues.length > 0 && !lues.includes(valeur);
+    const lues = q.choix.filter((c) => !c.toi).map((c) => c.valeur), hors = ecrite && lues.length > 0 && !lues.includes(valeur);
     const lu = hors ? `Lu sur le papier : ${ou(lues.map((v) => avecLe(q.champ, v)))}.` : '';
     if (q.champ === 'montant') {
       const n = noteMontant(p, banque, valeur);
@@ -56,6 +57,19 @@
     const av = payeAvant(p, banque, valeur);
     if (av || hors) return { ton: 'alerte', gras: lu || verbe(p, av), texte: av ? (lu ? verbe(p, av) : 'Relis bien le papier.') : 'Relis bien le papier.' };
     return { ton: 'info', gras: '', texte: 'La banque ne dit pas la date d’achat : regarde le papier.' };
+  }
+
+  /** papier rouvert, tel que le serveur vient de le rendre : la réponse gardée est montrée en premier et déjà choisie ; ne rien toucher = ne
+   * rien changer. toi = valeur écrite par l'utilisateur, qu'aucun lecteur n'a lue */
+  function rouvrir(p) {
+    const g = p.reponse || {}, tout = p.questions.every((q) => g[q.champ] !== undefined);
+    // « je ne sais pas » avec une partie des réponses : seule la question sans réponse est redemandée
+    const reponse = tout ? null : Object.fromEntries(p.questions.filter((q) => g[q.champ] !== undefined).map((q) => [q.champ, g[q.champ]]));
+    return { ...p, gardee: g, reponse, questions: p.questions.map((q) => {
+      if (g[q.champ] === undefined) return q;
+      const lu = q.choix.find((c) => c.valeur === g[q.champ]);
+      return { ...q, choix: [{ ...(lu || { valeur: g[q.champ], cadre: null, toi: true }), intitule: 'ta réponse' }, ...q.choix.filter((c) => c !== lu)] };
+    }) };
   }
 
   /** montant tapé (« 85 », « 85,00 ») → centimes ; incomplet ou nul → null */
@@ -96,5 +110,5 @@
     return { k, x: place(utile, image.l * k, ((x0 + x1) / 2) * image.l * k), y: place(haute, image.h * k, ((y0 + y1) / 2) * image.h * k) };
   }
 
-  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, cadrage };
+  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, cadrage };
 })(typeof window !== 'undefined' ? window : globalThis);
