@@ -73,3 +73,13 @@ test('juge des virements internes : une ligne « poste-annexe » n\'est jamais u
   const it = j.parCompte.find((/** @type {any} */ x) => x.compte === 'interne');
   assert.equal(it ? it.banqueSeule.length : 0, 0); assert.equal(it ? it.lignes : 0, 0);
 });
+
+test('relecture : pied après « Solde précédent » jamais pris pour le livret ; 2e livret sans nom = aucune mention', () => {
+  const a = op('12.06', 'Virement', '1111111', '10,00', false), p = op('12.06', 'Virement', '1111111', '10,00', true);
+  const pied = releve([p], [a]).replace('Solde précédent                                        500,00', 'Solde précédent                                        500,00\n  Banque Test');
+  assert.ok(pied.includes('Banque Test'));
+  assert.equal(lireReleve(pied, 'BRED').ops[0].libelle, '[poste annexe : Livret Test] | Virement 1111111');
+  const deux = releve([p, op('13.06', 'Virement', '2222222', '5,00', true)], [a]).replace('Informations complémentaires', `  31.12                                                                   Solde précédent        1,00\n${op('13.06', 'Virement', '2222222', '5,00', false)}\nInformations complémentaires`);
+  const r = lireReleve(deux, 'BRED');
+  assert.match(r.ops[0].libelle, /^\[poste annexe : Livret Test\]/); assert.doesNotMatch(r.ops[1].libelle, /poste annexe/);
+});

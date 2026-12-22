@@ -76,7 +76,8 @@ function operationsColonnes(/** @type {string[]} */ lignes, /** @type {string} *
     const hh = enTete(l);
     if (hh) { h = hh; cur = null; attendNom = true; livret = null; continue; }
     if (!h) continue;
-    if (EXCLU.test(l)) { cur = null; attendNom = true; continue; }
+    // relecture A26e (MOYEN) : nom attendu seulement après l'en-tête ou la fin d'un livret (total, nouveau solde), jamais après « Solde précédent » ; fin d'un livret = nom oublié
+    if (EXCLU.test(l)) { cur = null; if (/Total des|Nouveau solde/i.test(l)) { attendNom = true; livret = null; } continue; }
     if (annexe && !cur && attendNom && /^\s*[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' -]{1,40}\s*$/.test(l) && !/^\s*\d\d\.\d\d\b/.test(l)) { livret = espaces(l); attendNom = false; continue; }
     if (l.trim()) attendNom = false;
     const m = /^\s*(\d\d\.\d\d)\b/.exec(l);
