@@ -88,15 +88,25 @@ test('32ter-1-6 : robot : plaquette N-1 rangée avant le grand livre (precedente
   const rouge = await rangerGrandLivre(2029, 'FCI', async (/** @type {string} */ q) => { vus.push(q); return /precedente=1/.test(q) ? { ok: false, erreur: 'panne' } : /op=fecfaits/.test(q) ? { ok: true, deja: true, lignes: 9 } : ok; }, () => {});
   assert.equal(rouge, 1);
   assert.ok(vus.some((q) => /sorte=gl/.test(q)), 'panne de la plaquette N-1 : grand livre et inventaire rangés quand même, rouge à la fin');
+  /** @type {string[]} */ const vus2 = [];
+  const exc = await rangerGrandLivre(2029, 'FCI', async (/** @type {string} */ q) => { vus2.push(q); if (/precedente=1/.test(q)) throw new Error('coupure'); return /op=fecfaits/.test(q) ? { ok: true, deja: true, lignes: 9 } : ok; }, () => {});
+  assert.equal(exc, 1); assert.ok(vus2.some((q) => /sorte=gl/.test(q)), 'exception de la plaquette N-1 : idem');
 });
 
 test('32ter-1-8 : chargement serveur : jeu liasse-<entité> de l\'année N-1, clé au contenu de l\'inventaire, état renvoyé', async () => {
   const { rangerInventaireEntite } = await import('../api/_compta_faits_inventaire.js');
   /** @type {any[]} */ const demandes = [];
   /** @type {any[]} */ let ecrit = [];
-  const faits = { jeuActif: async (/** @type {string} */ mot, /** @type {number} */ an) => { demandes.push([mot, an]); return null; }, faitsDuDoc: async () => [], ajouter: async (/** @type {any[]} */ x) => { ecrit = x; return { ecrites: x.length }; } };
-  const r = /** @type {any} */ (await rangerInventaireEntite(2029, 'FCI', { faits, lus: [], gl: { totaux: {}, a_prouver: [] } }));
-  assert.ok(demandes.some(([m, a]) => m === 'liasse-fci' && a === 2028));
-  assert.ok(!demandes.some(([m, a]) => m === 'liasse-fci' && a === 2029));
-  if (r && r.ok) { assert.deepEqual(r.liasseN1 && r.liasseN1.lue, false); assert.equal(ecrit[0][1].liasse_n1, null); }
+  const fecFaits = [['fait:fec:1', { compte_fec: '101000', journal_fec: 'OD', date: '2028-12-31', champs: { debit: 0, credit: 100000, ecriture_num: '1' } }], ['fait:fec:2', { compte_fec: '512000', journal_fec: 'OD', date: '2028-12-31', champs: { debit: 100000, credit: 0, ecriture_num: '1' } }]];
+  const jeux = /** @type {Record<string, any>} */ ({ 'fec-fci:2028': { cle: 'jeu:fec', valeur: { doc: 'doc:fec', lignes: 2 } }, 'liasse-fci:2028': { cle: 'jeu:liasse-fci:2028:x', valeur: JEU({ '120': lu(1000), '084': lu(1000), '110': lu(1000), '180': lu(1000) }) } });
+  const faits = { jeuActif: async (/** @type {string} */ mot, /** @type {number} */ an) => { demandes.push([mot, an]); return jeux[`${mot}:${an}`] || null; }, faitsDuDoc: async (/** @type {string} */ t) => (t === 'fec' ? fecFaits : []),
+    ajouter: async (/** @type {any[]} */ x) => { ecrit = x; return { ecrites: x.length }; } };
+  const e = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit, journal = 'AN', date = '2029-01-01') => [`f:${compte}:${journal}`, { reference: compte, date, libelle_imprime: journal, champs: { etiquette: 'ecriture', journal, piece: journal, debit, credit } }];
+  const lus = [e('101000', 0, 100000), e('512000', 100000, 0), e('486000', 500, 0, 'DK', '2029-12-31'), e('613200', 0, 500, 'DK', '2029-12-31'), e('580000', 700, 0, 'OD', '2029-06-30'), e('512000', 0, 700, 'OD', '2029-06-30')];
+  const r = /** @type {any} */ (await rangerInventaireEntite(2029, 'FCI', { faits, lus: [{ faits: lus }], gl: { totaux: {}, a_prouver: [] } }));
+  assert.equal(r.ok, true, JSON.stringify(r && r.erreurs));
+  assert.ok(demandes.some(([m, a]) => m === 'liasse-fci' && a === 2028)); assert.ok(!demandes.some(([m, a]) => m === 'liasse-fci' && a === 2029));
+  assert.deepEqual(r.liasseN1, { lue: true, raison: null });
+  assert.equal(ecrit[0][1].liasse_n1, 'jeu:liasse-fci:2028:x');
+  assert.equal(r.compteurs.liasseN1, 1); assert.equal(r.compteurs.liasseEcarts, 0);
 });

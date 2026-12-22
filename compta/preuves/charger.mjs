@@ -142,7 +142,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   const { rangerPieces } = await import('./pieces-entite.mjs');
   // lot FCI-32ter-1 : plaquette N-1 rangée avant l'inventaire (à-nouveaux comparés au bilan 2033-A N-1) ; panne = rouge, pièce absente = « à prouver »
   // relecture code (MOYEN 2) : panne de la plaquette N-1 = rouge à la fin, le grand livre et l'inventaire sont rangés quand même
-  const plaquetteN1 = J.pieces[entite].liasse_precedente ? await rangerPieces(an - 1, entite, 'liasse', (q, corps) => appel(`${q}&precedente=1`, corps), log) : 0;
+  const plaquetteN1 = J.pieces[entite].liasse_precedente ? await rangerPieces(an - 1, entite, 'liasse', (q, corps) => appel(`${q}&precedente=1`, corps), log).catch((e) => { log(`plaquette ${entite} ${an - 1} : ${sansChiffre(e && e.message)}`); return 1; }) : 0;
   if (plaquetteN1) log(`ÉCART plaquette ${entite} ${an - 1} : non rangée`);
   /** @type {any} */ let dernier = null;
   const c = await rangerPieces(an, entite, 'gl', async (q, corps) => (dernier = await appel(q, corps)), log);
