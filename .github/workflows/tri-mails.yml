@@ -32,7 +32,7 @@ jobs:
           set +e
           # 22/12 : une fois (un tri planté garde son verrou : redemandé, il répondrait « déjà en cours » et cacherait la panne) ;
           # redemandé seulement si l'appel n'est jamais parti. « fait: false » (déjà en cours, trop tôt) ne ferme pas l'alerte.
-          R=$(bash scripts/lire-qg.sh --une-fois --sans-jeton --delai 15 --budget 90 --chemin '/api/tri?passage=robot'); E=$?
+          R=$(bash scripts/lire-qg.sh --une-fois --delai 15 --budget 90 --chemin '/api/tri?passage=robot'); E=$?
           echo "tri : $(echo "$R" | jq -c '{ok, fait}' 2>/dev/null) (code $E)"
           if [ "$E" = 28 ]; then exit 0; fi
           if [ "$E" != 0 ]; then exit 1; fi

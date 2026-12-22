@@ -1,0 +1,88 @@
+{
+  "lot": "tri-prive",
+  "demande": [
+    "D7 (audit du 22/12) : le tri des mails ne se lance plus sans connexion",
+    "D7 : le rangement de nuit et l'entretien ne dépendent plus du nom de navigateur « vercel-cron », qui s'imite"
+  ],
+  "existant": "vientDeGithub (api/_direct.js, jeton GitHub signé), isLoggedIn (api/_lib.js), passageTri, trierMails et entretienListe sont réutilisés tels quels. Cherché : api/, vercel.json, .github/workflows, robots/, public/. Appelants de /api/tri : l'écran (connecté), le robot tri-mails.yml, 3 crons Vercel. L'avis Outlook appelle trierMails en direct et ne change pas.",
+  "preuve_de_fin": "Tests : /api/tri sans connexion = 401 et rien n'est lancé, même avec le nom vercel-cron ; écran connecté et robot GitHub = tri lancé. Les 3 horaires partent d'une fonction privée Vercel (cible « function », sans adresse publique, aucun secret). En ligne : appel sans connexion = 401, passage du robot « OK », tri:nuit noté la nuit suivante.",
+  "cas_reels": [
+    {
+      "cas": "L'utilisateur connecté ouvre l'écran du jour",
+      "attendu": "tri ordinaire lancé, sans lecture des robots",
+      "piege": false
+    },
+    {
+      "cas": "Le robot GitHub tri-mails.yml passe avec son jeton signé",
+      "attendu": "tri ordinaire lancé avec lecture des robots",
+      "piege": false
+    },
+    {
+      "cas": "L'horloge Vercel lance le tri du matin, le rangement de nuit puis l'entretien",
+      "attendu": "chaque horaire lance son travail et lui seul",
+      "piege": false
+    },
+    {
+      "cas": "Un inconnu appelle /api/tri, ?nuit=1 ou ?entretien=1 en se nommant vercel-cron",
+      "attendu": "401, rien n'est lancé ni écrit",
+      "piege": true
+    },
+    {
+      "cas": "Un utilisateur connecté ajoute ?nuit=1, ?entretien=1 ou ?passage=robot à la main",
+      "attendu": "tri ordinaire seulement, jamais la nuit ni l'entretien par cette adresse",
+      "piege": true
+    },
+    {
+      "cas": "La session en lecture seule du robot d'écran appelle /api/tri",
+      "attendu": "401, rien n'est lancé",
+      "piege": true
+    },
+    {
+      "cas": "Une version d'essai Vercel (branche recette) reçoit elle aussi les horaires, comme l'écrit la documentation",
+      "attendu": "ignoré hors production : elle ne prend jamais le verrou de la nuit (panne du 13/12)",
+      "piege": true
+    },
+    {
+      "cas": "Vercel livre deux fois le même horaire",
+      "attendu": "un seul rangement de nuit (garde « déjà fait » existante)",
+      "piege": true
+    },
+    {
+      "cas": "L'horaire du matin part sans perdre la surveillance des robots ni la préparation des rendez-vous",
+      "attendu": "passageTri reçoit robots vrai et nuit faux",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "horaire sans nom ou au nom inconnu : 400, rien n'est lancé ; le robot GitHub garde son contrôle de la réponse (lot reprise-1)",
+    "service_sature": "une erreur du tri donne 500 dans l'historique Vercel et « Raté » dans tri:nuit (passageTri), donc l'alerte existante ; clés GitHub injoignables = refus, puis reprise et alerte du robot",
+    "donnee_absente": "sans jeton ni session : 401 ; variable d'environnement de production absente : rien n'est lancé et le journal Vercel le dit"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur a6833e69 (n'a pas écrit la méthode)",
+    "verdict": "pro",
+    "avis": "0 GRAVE. À tenir : exiger isLoggedIn et non guard (op peut manquer dans req.url) ; garder robots:true le matin et nuit:true la nuit ; retirer --sans-jeton de tri-mails.yml après reprise-1 ; déplacer l'empreinte de api/home.js ; vérifier le déploiement Vercel « Ready » et les 3 horaires, car un refus bloquerait les lots suivants."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "le lot reprise-1 change aussi tri-mails.yml : attendu en ligne avant de toucher ce fichier, puis reçu par fusion de main"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "14 branches récentes comparées à main le 22/12 : seul reprise-1 (recette) touche tri-mails.yml ; aucune ne touche la route du tri ni les horaires de vercel.json"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucun secret ni accès nouveau ; documentation Vercel Schedules lue le 22/12 (cible privée, offre gratuite : un passage par 15 min au plus, 100 horaires)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "mise en ligne refusée si la fonction n'est pas reconnue : la version d'avant reste en service ; fichiers de config absents de la nouvelle fonction : mêmes includeFiles et durée que api/home.js, tenus égaux par un test ; horaires en double : crons retirés dans le même lot"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : les 3 crons et l'ancienne route reviennent, aucune donnée changée"
+    }
+  }
+}
