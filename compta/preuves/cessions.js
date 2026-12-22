@@ -19,6 +19,10 @@
 //  - « aucune cession » seulement si les deux sources sont lues et complètes, 0 raison, 0 crédit non classé et 0 sortie ; la liasse
 //    déposée (renvoi « cédées » de la 2033-A, diminutions de la 2033-C) est une comparaison : si elle imprime une cession, « aucune
 //    cession » tombe.
+// Lot A-5a-1e (22/12/2026, MOYEN de la relecture du lot A-5a-1d2) : une ligne du FEC de l'exercice sur un compte de créance sur
+// cession (cessions.comptes_creance_cession : 462, 465, source en config) = « à prouver », raison « creance-sur-cession », même seule ;
+// complétude du FEC : « aucune-cession » exige aussi fecComplet === true, fourni par l'appelant seulement si le FEC de l'exercice
+// est prouvé complet (défaut false : « fec-non-complet » ; un FEC d'à-nouveaux seuls ne prouve rien).
 import { createRequire } from 'node:module';
 import { lireLigneFec, dateOk, codeJournal } from './ligne-fec.js';
 
@@ -30,19 +34,22 @@ const simple = (/** @type {any} */ s) => String(s || '').normalize('NFD').replac
 const commence = (/** @type {string} */ c, /** @type {string[]} */ l) => l.some((p) => c.startsWith(p));
 // immobilisation brute : classes de config moins les comptes à solde créditeur normal (269, 279 : versements restant à effectuer)
 const immo = (/** @type {string} */ c) => commence(c, CFG.comptes_immobilisation) && !commence(c, CFG.comptes_immobilisation_exclus.comptes);
+const CREANCES = /** @type {string[]} */ (CFG.comptes_creance_cession.comptes);
 
 /**
- * @param {{ an: number, lignes: any[] | null, fec: any[] | null, journauxOuverture: string[], actes?: any[], banqueComplete?: boolean,
+ * @param {{ an: number, lignes: any[] | null, fec: any[] | null, journauxOuverture: string[], actes?: any[], banqueComplete?: boolean, fecComplet?: boolean,
  *   juge?: { cedees: number | null, diminutions: Record<string, number | null> } | null, autorises?: { types: string[], regles: string[] },
  *   seuil?: number }} e
  *   lignes : lignes de banque classées (base-banque : id, date, montant, libelle, regle, type, pcg) ; fec : lignes du FEC de
- *   l'exercice ; banqueComplete : true seulement si le jeu « releves » de l'exercice est complet ; actes : actes de cession déclarés
+ *   l'exercice ; banqueComplete : true seulement si le jeu « releves » de l'exercice est complet ; fecComplet : true seulement si le
+ *   FEC de l'exercice est prouvé complet ; actes : actes de cession déclarés
  *   pour l'exercice ; juge : valeurs lues sur la liasse déposée (null = non lue)
  */
-export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], banqueComplete = false, juge = null, autorises = CFG.classement_credit, seuil = CFG.seuil_credit_non_classe.centimes }) {
+export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], banqueComplete = false, fecComplet = false, juge = null, autorises = CFG.classement_credit, seuil = CFG.seuil_credit_non_classe.centimes }) {
   const dansAn = (/** @type {any} */ d) => dateOk(d) && String(d).startsWith(`${an}-`);
   /** @type {Set<string>} */ const raisons = new Set();
   if (!Array.isArray(fec)) raisons.add('fec-exercice-absent');
+  else if (fecComplet !== true) raisons.add('fec-non-complet');
   if (!Array.isArray(lignes)) raisons.add('banque-absente');
   else if (banqueComplete !== true) raisons.add('banque-non-complete');
   // FEC : lecture commune, aucune ligne filtrée par sa date ni ignorée (illisible = raison, jamais « aucune-cession »)
@@ -71,6 +78,11 @@ export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], b
   const sorties = lignesFec.filter((l) => l.compte !== null
     && (commence(l.compte, CFG.comptes_sortie) || (immo(l.compte) && num(l.credit) > num(l.debit))))
     .map((l) => ({ cle: l.cle || null, ecriture: l.ecriture ?? null, date: l.date, compte: /** @type {string} */ (l.compte), statut: 'a-prouver', raison: l.journal !== null && ouv.has(l.journal) ? 'sortie-en-ouverture' : sansActe }));
+  // lot A-5a-1e : créance sur cession (462, 465), même seule = indice de cession, à prouver
+  for (const l of lignesFec) if (l.compte !== null && commence(l.compte, CREANCES)) {
+    raisons.add('creance-sur-cession');
+    sorties.push({ cle: l.cle || null, ecriture: l.ecriture ?? null, date: l.date, compte: l.compte, statut: 'a-prouver', raison: 'creance-sur-cession' });
+  }
   // banque : un crédit classé sur un compte de sortie ou d'immobilisation est aussi une sortie
   for (const c of credits) if (c.statut === 'classe' && c.pcg && (commence(c.pcg, CFG.comptes_sortie) || immo(c.pcg))) sorties.push({ cle: c.id, ecriture: null, date: c.date, compte: c.pcg, statut: 'a-prouver', raison: sansActe });
   const jl = juge ? { lu: true, cedees: juge.cedees ?? null, diminutions: juge.diminutions || {} } : { lu: false, cedees: null, diminutions: {} };

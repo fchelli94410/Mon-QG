@@ -142,42 +142,42 @@ const ligne = (/** @type {string} */ id, /** @type {number} */ montant, /** @typ
 const LIGNES = [ligne('l2', -500, 'PRLV ASSURANCE')]; // inventé
 
 test('58 (bloquant) : 0 crédit de notaire ou de vente non classé et 0 sortie au FEC = « aucune cession » prouvé par la règle', () => {
-  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: [...AN_OK, ...AUTRES], journauxOuverture: REGLES.journauxOuverture, actes: [] });
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: [...AN_OK, ...AUTRES], journauxOuverture: REGLES.journauxOuverture, actes: [] });
   assert.equal(r.statut, 'aucune-cession'); assert.match(r.regle, /aucune cession/);
   assert.equal(r.compteurs.credits_notaire_vente, 0); assert.equal(r.compteurs.non_classes, 0); assert.equal(r.compteurs.sorties, 0);
 });
 
 test('58 (bloquant) : un crédit de notaire ou de vente sans règle, ou en attente de pièce = non classé, jamais « aucune cession »', () => {
   for (const o of [{ regle: null, type: null }, { type: 'piece' }]) {
-    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [...LIGNES, ligne('l3', 9000000, 'VIR OFFICE NOTARIAL DUPONT', o)], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [...LIGNES, ligne('l3', 9000000, 'VIR OFFICE NOTARIAL DUPONT', o)], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.statut, 'a-prouver'); assert.equal(r.compteurs.non_classes, 1);
     assert.equal(r.credits[0].statut, 'non-classe'); assert.equal(r.credits[0].raison, 'credit-non-classe');
   }
-  const classe = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { regle: 'r-vente', type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
+  const classe = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { regle: 'r-vente', type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
   assert.equal(classe.credits[0].statut, 'classe'); assert.equal(classe.statut, 'aucune-cession');
   // un débit au notaire n'est pas un produit de cession ; un crédit d'une autre année n'est pas de l'exercice
-  const hors = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l5', -700, 'PRLV NOTAIRE', { regle: null }), ligne('l6', 700, 'VIR NOTAIRE', { regle: null, date: `${AN - 1}-12-31` })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+  const hors = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('l5', -700, 'PRLV NOTAIRE', { regle: null }), ligne('l6', 700, 'VIR NOTAIRE', { regle: null, date: `${AN - 1}-12-31` })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
   assert.equal(hors.compteurs.credits_notaire_vente, 0);
 });
 
 test('58 : écriture de sortie au FEC (675, 775, crédit d\'une immobilisation brute) = sortie qui demande son acte', () => {
   const fec = [...AN_OK, fecL('OD', '213000', 0, 100000, `${AN}-09-01`), fecL('OD', '675000', 60000, 0, `${AN}-09-01`), fecL('OD', '281300', 40000, 0, `${AN}-09-01`)]; // inventé
-  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [] });
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [] });
   assert.equal(r.statut, 'a-prouver'); assert.equal(r.compteurs.sorties, 2);
   assert.ok(r.sorties.every((/** @type {any} */ s) => s.raison === 'acte-absent'));
-  const avecActe = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'dossier/acte.pdf' }] });
+  const avecActe = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'dossier/acte.pdf' }] });
   assert.ok(avecActe.sorties.every((/** @type {any} */ s) => s.raison === 'acte-non-lu')); assert.equal(avecActe.statut, 'a-prouver');
   // un amortissement (crédit 28) n'est pas une sortie ; les à-nouveaux ne comptent pas
-  const amort = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: [...AN_OK, fecL('OD', '281300', 0, 900, `${AN}-12-31`)], journauxOuverture: ['AN'], actes: [] }); // inventé
+  const amort = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: [...AN_OK, fecL('OD', '281300', 0, 900, `${AN}-12-31`)], journauxOuverture: ['AN'], actes: [] }); // inventé
   assert.equal(amort.statut, 'aucune-cession');
 });
 
 test('58 : sources absentes = « à prouver » ; liasse déposée qui imprime une cession = comparaison qui bloque « aucune cession »', () => {
-  assert.deepEqual(cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: null, journauxOuverture: ['AN'], actes: [] }).raisons, ['fec-exercice-absent']);
-  assert.deepEqual(cessionsLmnp({ an: AN, lignes: null, fec: AN_OK, journauxOuverture: ['AN'], actes: [] }).raisons, ['banque-absente']);
-  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 1000, diminutions: { 404: 0 } } }); // inventé
+  assert.deepEqual(cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: null, journauxOuverture: ['AN'], actes: [] }).raisons, ['fec-exercice-absent']);
+  assert.deepEqual(cessionsLmnp({ an: AN, lignes: null, fec: AN_OK, fecComplet: true, journauxOuverture: ['AN'], actes: [] }).raisons, ['banque-absente']);
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 1000, diminutions: { 404: 0 } } }); // inventé
   assert.equal(r.statut, 'a-prouver'); assert.ok(r.raisons.includes('diminution-lue-sans-sortie'));
-  const ok = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 0, diminutions: { 404: 0, 494: 0 } } });
+  const ok = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 0, diminutions: { 404: 0, 494: 0 } } });
   assert.equal(ok.statut, 'aucune-cession'); assert.equal(ok.juge.lu, true);
   for (const x of [...r.raisons]) assert.ok(x in CFG.cessions.raisons, x);
 });
@@ -187,10 +187,10 @@ test('58 (relecture 1) : règle large (perso, interne, intermédiaire…) sur un
   assert.ok(Array.isArray(cc.types) && Array.isArray(cc.regles) && cc.source.length > 20);
   for (const t of ['perso', 'interne', 'intermediaire', 'piece']) assert.ok(!cc.types.includes(t), t);
   for (const type of ['perso', 'interne', 'intermediaire', 'lmnp', 'pret', 'societe']) {
-    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { type })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { type })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.credits[0].statut, 'non-classe', type); assert.equal(r.statut, 'a-prouver', type);
   }
-  const autreRegle = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l4', 700, 'VIR NOTAIRE', { regle: 'r-autre' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
+  const autreRegle = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('l4', 700, 'VIR NOTAIRE', { regle: 'r-autre' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
   assert.equal(autreRegle.credits[0].statut, 'non-classe');
 });
 
@@ -198,7 +198,7 @@ test('58 (relecture 1) : aucun statut « sorties » sans acte lu : toute sortie 
   const { readFileSync } = await import('node:fs');
   assert.ok(!/'sorties'/.test(readFileSync('compta/preuves/cessions.js', 'utf8')));
   const fec = [...AN_OK, fecL('OD', '775000', 0, 500, `${AN}-09-01`)]; // inventé
-  assert.equal(cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'acte.pdf' }] }).statut, 'a-prouver');
+  assert.equal(cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'acte.pdf' }] }).statut, 'a-prouver');
 });
 
 // ---------- 25 : part privée d'un bien à usage mixte (bien INVENTÉ, config injectée) ----------
@@ -248,7 +248,7 @@ test('58 (relecture A-5a-1a, GRAVE) : chaque forme de libellé de notaire ou de 
   const formes = ['VIR ETUDE NOTARIALE X', 'VIR SCP X', 'VIR NOTARIAT', 'VIR ME X PRIX', 'VIR VENTES IMMO', 'VIR CESSIONS', 'VIR VTE APPART', // inventés
     'VIR NOTAIRES ASSOCIES', 'VIR ÉTUDE X', 'VIR SEQUESTRE X', 'VIR SÉQUESTRE X', 'VIR ACQUEREUR X', 'VIR ACQUÉREUR X', 'VIR PRIX DE VENTE', 'VIR CESSION PARTS', 'VIR VENTE X']; // inventés
   for (const lib of formes) {
-    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('f1', 700, lib, { type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('f1', 700, lib, { type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.compteurs.credits_notaire_vente, 1, lib); assert.equal(r.credits[0].statut, 'non-classe', lib); assert.notEqual(r.statut, 'aucune-cession', lib);
   }
 });
@@ -256,22 +256,22 @@ test('58 (relecture A-5a-1a, GRAVE) : chaque forme de libellé de notaire ou de 
 test('58 (relecture A-5a-1a, GRAVE) : tout crédit de banque SANS règle au-dessus du seuil de config = non classé, quel que soit son libellé', () => {
   const s = CFG.cessions.seuil_credit_non_classe;
   assert.ok(Number.isInteger(s.centimes) && s.centimes >= 0 && String(s.source).length > 20);
-  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [...LIGNES, ligne('s1', s.centimes + 1, 'VIR DIVERS X', { regle: null, type: null })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [...LIGNES, ligne('s1', s.centimes + 1, 'VIR DIVERS X', { regle: null, type: null })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
   assert.equal(r.statut, 'a-prouver'); assert.equal(r.compteurs.non_classes, 1);
   assert.equal(r.credits[0].raison, 'credit-non-classe'); assert.equal(r.credits[0].motif, 'seuil');
   // seuil injecté : un crédit sans règle sous le seuil n'est pas compté ; lot A-5a-1c2 : une ligne rangée par une règle large au-dessus
   // du seuil compte « non classé » (elle n'était pas comptée avant)
-  const sous = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('s2', 500, 'VIR DIVERS X', { regle: null, type: null }), ligne('s3', 900000, 'VIR DIVERS Y')], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
+  const sous = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('s2', 500, 'VIR DIVERS X', { regle: null, type: null }), ligne('s3', 900000, 'VIR DIVERS Y')], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
   assert.equal(sous.statut, 'a-prouver'); assert.equal(sous.compteurs.credits_notaire_vente, 1); assert.equal(sous.credits[0].id, 's3');
-  const pj = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('s4', 2000, 'VIR DIVERS X', { type: 'piece' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
+  const pj = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('s4', 2000, 'VIR DIVERS X', { type: 'piece' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
   assert.equal(pj.compteurs.non_classes, 1, 'en attente de pièce = non classé');
 });
 
 test('58 (relecture A-5a-1a, MOYEN) : ligne de FEC ou de banque sans date ou mal datée = « à prouver » avec sa raison, jamais « aucune cession »', () => {
   for (const date of [undefined, '', 'x', `${AN}-13-01`, `31/12/${AN}`]) {
-    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: [...AN_OK, { ...fecL('OD', '213000', 0, 900), date }], journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: LIGNES, fec: [...AN_OK, { ...fecL('OD', '213000', 0, 900), date }], journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.statut, 'a-prouver', String(date)); assert.ok(r.raisons.includes('fec-ligne-non-datee'), String(date));
-    const b = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [...LIGNES, ligne('d1', 700, 'VIR X', { date })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const b = cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [...LIGNES, ligne('d1', 700, 'VIR X', { date })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(b.statut, 'a-prouver', String(date)); assert.ok(b.raisons.includes('banque-ligne-non-datee'), String(date));
     for (const x of [...r.raisons, ...b.raisons]) assert.ok(x in CFG.cessions.raisons, x);
   }
@@ -385,9 +385,12 @@ test('calcul depuis la base : FEC de l\'an dernier, jeu « nuits » et pages du 
   const r = await finLmnpBase({ fx, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
   assert.equal(r.ouverture.source, 'fec-precedent'); assert.equal(r.ouverture.statut, 'prouve');
   // lot A-5a-1c2 (MOYEN de sa relecture) : sans indicateur de banque complète, jamais « aucune-cession »
-  assert.equal(r.cessions.statut, 'a-prouver'); assert.deepEqual(r.cessions.raisons, ['banque-non-complete']); assert.equal(r.cessions.juge.lu, false);
-  const complete = await finLmnpBase({ fx, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, banqueComplete: true, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
-  assert.equal(complete.cessions.statut, 'aucune-cession');
+  assert.equal(r.cessions.statut, 'a-prouver'); assert.deepEqual(r.cessions.raisons, ['fec-non-complet', 'banque-non-complete']); assert.equal(r.cessions.juge.lu, false);
+  // lot A-5a-1e : banqueComplete lu dans le jeu « releves » complet ; fecComplet jamais prouvé (aucun contrôle de complétude du FEC) :
+  // les cessions restent « à prouver » (fec-non-complet) même avec une banque complète
+  const fxRel = { ...fx, jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => (robot === 'releves' && an === AN ? { cle: 'jeu-rel', valeur: { complet: true } } : fx.jeuActif(robot, an)) };
+  const complete = await finLmnpBase({ fx: fxRel, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
+  assert.equal(complete.cessions.statut, 'a-prouver'); assert.deepEqual(complete.cessions.raisons, ['fec-non-complet']);
   assert.equal(r.part_privee['bien-test'].cle, null); assert.ok(r.part_privee['bien-test'].raisons.includes('nuits-incompletes'));
   // sans FEC de l'an dernier : la page 2033-A de la plaquette de l'an dernier
   const sans = await finLmnpBase({ fx: { jeuActif: async () => null, faitsDuDoc: async () => [] }, an: AN, fec: AN_OK, lignes: LIGNES, precA: PAGE_COMPLETE, pages: null, journauxOuverture: ['AN'], reglesBilan: REGLES.bilan, biens: BIENS });
@@ -416,7 +419,7 @@ test('57/58/25 (relecture 2) : raisons de la config = raisons du code, dans les 
   }
   // à l'exécution aussi : les raisons rendues par les cessions et la part privée sont dans la liste fermée
   const c = [cessionsLmnp({ an: AN, lignes: null, fec: null, journauxOuverture: ['AN'] }),
-    cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('n1', 900000, 'VIR NOTAIRE VENTE')], fec: [fecL('OD', '775000', 0, 1)], journauxOuverture: ['AN'], juge: { cedees: 1, diminutions: {} } })]; // inventé
+    cessionsLmnp({ an: AN, banqueComplete: true, fecComplet: true, lignes: [ligne('n1', 900000, 'VIR NOTAIRE VENTE')], fec: [fecL('OD', '775000', 0, 1)], journauxOuverture: ['AN'], juge: { cedees: 1, diminutions: {} } })]; // inventé
   for (const r of c) for (const x of [...r.raisons, ...r.credits.map((/** @type {any} */ y) => y.raison), ...r.sorties.map((/** @type {any} */ y) => y.raison)]) if (x !== null) assert.ok(x in CFG.cessions.raisons, x);
   const p = [partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: null, fec: null, cfg: CFG_BIEN }), partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: { biens: [bienNuits({ complet: true, rouge: true })] }, fec: FEC_CAB, cfg: { ...CFG_BIEN, surface: { prouvee: true }, regle_cle: 'r' } })];
   for (const r of p) for (const x of r.raisons) assert.ok(x in CFG.part_privee.raisons, x);

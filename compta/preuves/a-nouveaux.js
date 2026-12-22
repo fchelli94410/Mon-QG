@@ -27,6 +27,9 @@
 //    les faits du FEC de l'an dernier (compte_fec trimé) ; ligne au journal illisible = « journal-illisible », son compte et ses cases
 //    possibles « a-prouver » ; compte touché inconnu (compte illisible, élément null, fait illisible) = aucun compte ni aucune case
 //    égal, tous « a-prouver » ; un fait null ne crée aucune ligne de compte vide ;
+//  - lot A-5a-1e (FAIBLE de la relecture du lot A-5a-1d3) : compte de classe 6 ou 7 au journal illisible listé « a-prouver » ;
+//    montant illisible : ouverture (ou clôture de l'an dernier) affichée du compte, et ouverture_euros de ses cases possibles = null,
+//    jamais une somme partielle ;
 //  - aucun juge lu = « à prouver » ; jamais une valeur supposée. Piège connu (ancienne liasseIS) : les à-nouveaux ne sont jamais
 //    des acquisitions de l'exercice (case 182) : ce module ne touche qu'au bilan d'ouverture.
 import { createRequire } from 'node:module';
@@ -79,13 +82,14 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
   /** @type {Map<string, string>} */ const touches = new Map();
   const toucher = (/** @type {Map<string, string>} */ m, /** @type {string} */ k, /** @type {string} */ r) => { const p = m.get(k); if (!p || RANG.indexOf(r) < RANG.indexOf(p)) m.set(k, r); };
   const illisible = (/** @type {any} */ d, /** @type {any} */ c) => !Number.isInteger(d) || !Number.isInteger(c);
+  /** comptes au montant illisible : ouverture (montIll) ou clôture de l'an dernier (precIll) affichée null @type {Set<string>} */ const montIll = new Set(), precIll = new Set();
   for (const l of lignes) {
     const k = cleCompte(/** @type {string} */ (l.compte));
-    if (illisible(l.debit, l.credit)) { raisons.add('montant-illisible'); toucher(touches, k, 'montant-illisible'); }
+    if (illisible(l.debit, l.credit)) { raisons.add('montant-illisible'); toucher(touches, k, 'montant-illisible'); montIll.add(k); }
     if (l.date === null) { raisons.add('fec-ligne-non-datee'); toucher(touches, k, 'fec-ligne-non-datee'); }
     else if (l.date !== jour1) { raisons.add('a-nouveau-date'); toucher(touches, k, 'a-nouveau-date'); }
   }
-  for (const l of sansJournal) if (l.compte !== null && /^[1-5]/.test(l.compte)) toucher(touches, cleCompte(l.compte), 'journal-illisible');
+  for (const l of sansJournal) if (l.compte !== null) toucher(touches, cleCompte(l.compte), 'journal-illisible'); // lot A-5a-1e : classes 6 et 7 listées aussi
   // 2e relecture du lot A-5a-1c3 (MOYEN) : faits du FEC de l'an dernier lus aussi par lireLigneFec (compte_fec trimé), compte trimé et
   // montants entiers donnés au moteur commun (inchangé) ; un fait illisible (élément ou compte) : ce FEC n'est pas pris pour juge
   // (« fec-precedent-illisible ») et, le compte touché étant inconnu, aucun compte ne reste égal
@@ -95,9 +99,10 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
     const { ligne, raisons: rs } = lireLigneFec(f);
     if (!ligne || ligne.compte === null) { precIllisible = true; inconnuPar(ligne ? 'compte-illisible' : 'ligne-fec-illisible'); continue; }
     const k = /^[67]/.test(ligne.compte) ? '12' : cleCompte(ligne.compte);
-    if (rs.includes('montant-illisible')) { raisons.add('montant-illisible'); toucher(touches, k, 'montant-illisible'); }
+    if (rs.includes('montant-illisible')) { raisons.add('montant-illisible'); toucher(touches, k, 'montant-illisible'); precIll.add(k); }
     precLus.push({ ...f, compte_fec: ligne.compte, champs: { ...f.champs, debit: cent(ligne.debit), credit: cent(ligne.credit) } });
   }
+  const vu = (/** @type {string} */ k, /** @type {number} */ v) => (montIll.has(k) ? null : v); // ouverture affichée : null si un montant est illisible
   /** @type {Map<string, { comptes: Set<string>, solde: number }>} */ const ouverts = new Map();
   for (const l of lignes) {
     const c = /** @type {string} */ (l.compte);
@@ -139,7 +144,7 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
       const o = ouvT.get(q), p = clot.get(q), a = o ? o.solde : 0, b = p ? p.solde : 0, k = /** @type {any} */ (o || p).compte;
       const sansTiers = !tiersLus && aTiers.has(k), ill = touches.has(k);
       if (a === 0 && b === 0 && !sansTiers && !ill) continue;
-      const tiers = /** @type {any} */ (o || p).tiers, base = { compte: k, ...(tiers ? { tiers } : {}), comptes: o ? [...o.comptes].sort() : [], ouverture: a, cloture_precedente: b };
+      const tiers = /** @type {any} */ (o || p).tiers, base = { compte: k, ...(tiers ? { tiers } : {}), comptes: o ? [...o.comptes].sort() : [], ouverture: vu(k, a), cloture_precedente: precIll.has(k) ? null : b };
       if (ill) { comptes.push({ ...base, statut: 'a-prouver', raison: touches.get(k) }); continue; }
       const raison = a !== b ? (!o || a === 0 ? 'absent-ouverture' : !p || b === 0 ? 'absent-cloture' : 'ecart-montant') : sansTiers ? 'tiers-non-compares' : null;
       comptes.push({ ...base, statut: a !== b ? 'ecart' : raison ? 'a-prouver' : 'egal-centime', raison, ...(a !== b ? { ecart: a - b } : {}) });
@@ -167,7 +172,7 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
       const illisible = j.illisibles.includes(k) || !(k in j.cases), juge = illisible ? null : j.cases[k];
       if (calc === null && !illisible && !ill && juge === 0) continue; // case illisible : toujours « à prouver » (relecture 1)
       const raison = illisible ? 'case-illisible' : ill || (calc === juge ? null : calc === null || calc === 0 ? 'absent-ouverture' : 'ecart-montant');
-      cases.push({ case: k, ouverture_euros: calc ?? 0, juge_euros: juge, statut: illisible || ill ? 'a-prouver' : raison ? 'ecart' : 'egal-euro', raison,
+      cases.push({ case: k, ouverture_euros: ill === 'montant-illisible' ? null : calc ?? 0, juge_euros: juge, statut: illisible || ill ? 'a-prouver' : raison ? 'ecart' : 'egal-euro', raison,
         ...(raison && !illisible && !ill ? { ecart_euros: (calc ?? 0) - /** @type {number} */ (juge) } : {}) });
     }
     const etatCase = new Map(cases.map((c) => [c.case, c]));
@@ -176,7 +181,7 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
     for (const [k, o] of [...ouverts].sort(([a], [b]) => a.localeCompare(b))) {
       if (o.solde === 0 && !touches.has(k)) continue;
       const cs = caseDe.get(k), c = cs ? etatCase.get(cs) : null;
-      if (touches.has(k)) { comptes.push({ compte: k, comptes: [...o.comptes].sort(), ouverture: o.solde, ...casesTouche(k), statut: 'a-prouver', raison: touches.get(k) }); continue; }
+      if (touches.has(k)) { comptes.push({ compte: k, comptes: [...o.comptes].sort(), ouverture: vu(k, o.solde), ...casesTouche(k), statut: 'a-prouver', raison: touches.get(k) }); continue; }
       const plusieurs = !!cs && (nbParCase.get(cs) || 0) > 1; // des comptes d'une même case peuvent se compenser
       const statut = !c ? 'a-prouver' : c.statut === 'egal-euro' ? (plusieurs ? 'juge-par-case' : 'egal-euro') : c.statut;
       const raison = !cs ? 'compte-sans-case' : !c ? 'case-illisible' : c.statut === 'egal-euro' ? (plusieurs ? 'plusieurs-comptes-par-case' : 'centime-non-prouvable') : c.raison;
@@ -185,14 +190,14 @@ export function aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec
   } else {
     raisons.add('bilan-precedent-non-lu');
     comptes = [...ouverts].filter(([k, o]) => o.solde !== 0 || touches.has(k)).sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, o]) => ({ compte: k, comptes: [...o.comptes].sort(), ouverture: o.solde, statut: 'a-prouver', raison: touches.get(k) || 'bilan-precedent-non-lu' }));
+      .map(([k, o]) => ({ compte: k, comptes: [...o.comptes].sort(), ouverture: vu(k, o.solde), statut: 'a-prouver', raison: touches.get(k) || 'bilan-precedent-non-lu' }));
   }
   // 2e relecture du lot A-5a-1c (FAIBLE) : un compte touché par un montant illisible n'est jamais absent de la liste (solde nul des
   // deux côtés, ou absent de l'ouverture : le moteur commun écarte les soldes nuls)
   const listes = new Set(comptes.map((c) => c.compte));
   for (const k of [...touches.keys()].sort()) if (!listes.has(k)) {
     const o = ouverts.get(k);
-    comptes.push({ compte: k, comptes: o ? [...o.comptes].sort() : [], ouverture: o ? o.solde : 0, ...(casesDe ? casesTouche(k) : {}), statut: 'a-prouver', raison: touches.get(k) });
+    comptes.push({ compte: k, comptes: o ? [...o.comptes].sort() : [], ouverture: vu(k, o ? o.solde : 0), ...(casesDe ? casesTouche(k) : {}), statut: 'a-prouver', raison: touches.get(k) });
   }
   if (inconnu) { // compte touché inconnu : plus aucune égalité ni aucun écart affirmé
     const r = inconnu;
