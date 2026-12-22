@@ -21,8 +21,7 @@ jobs:
       - name: Récupérer la consigne et les mails à lire
         id: mails
         run: |
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --fail-with-body -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=tri-secours-liste" > secours.json
+          bash scripts/lire-qg.sh --budget 180 --chemin '/api/home?op=tri-secours-liste' > secours.json
           N=$(jq '.mails // 0' secours.json)
           jq -r '.texte // ""' secours.json > a-lire.txt
           rm -f secours.json
@@ -54,8 +53,8 @@ jobs:
           OUT: ${{ steps.claude.outputs.structured_output }}
         run: |
           set -o pipefail
-          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          echo "$OUT" | curl -sS --fail-with-body --max-time 120 -X POST -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' --data-binary @- "https://mon-qg.vercel.app/api/home?op=tri-secours-depot" | jq -c '{ok,gardes,attendus}'
+          # une fois : un second dépôt recompterait les mails oubliés
+          echo "$OUT" | bash scripts/lire-qg.sh --une-fois --delai 120 --budget 180 --poste - --chemin '/api/home?op=tri-secours-depot' | jq -c '{ok,gardes,attendus}'
       - name: Effacer les mails du robot
         if: always()
         run: rm -f a-lire.txt secours.json

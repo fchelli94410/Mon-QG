@@ -64,6 +64,8 @@
 | `config/liasse-2031.json` | Lot A-5c (22/12) : imprimé vierge de la 2031 par exercice (lignes, trous, cases, types), sans donnée de l'utilisateur ; un modèle à refaire chaque année |
 | `tests/compta-lotA5c.test.js` | Lot A-5c (22/12) : tests des actions 60, 61 et 62 sur données inventées |
 | `tests/compta-lotA5c2.test.js` | Lot A-5c-2 (22/12) : cases de la 2031 branchées dans la liasse, fraîcheur du calcul (données inventées) |
+| `tests/compta-lotA5c3.test.js` | Lot A5c3 (22/12) : affiliation du loueur, deux cas de l'article CSS L611-1, 6° (passage ou loueur professionnel), règle et choix comptables sourcés (données inventées) |
+| `tests/compta-lotA27b.test.js` | Case 195 : part du bien en fraction exacte, attestation jamais prise pour un tableau |
 | `tests/compta-lotA27.test.js` | Action 27 (22/12) : tests de la case 195 (dettes à plus d'un an) sur tableaux inventés |
 | `compta/faits/releve-factures.js` | Lot FCI-31b-1 (21/12) : lecteur pur du « Relevé de factures » mensuel CA (frais bancaires) : période, n°, totaux et une facture ou un avoir par fait (n°, TTC signé, « jj/mm » imprimé, HT, TVA, taux) ; n° de compte jamais gardé ; contrôles fermés (colonnes, HT + TVA = TTC, Σ factures = TOTAL = TOTAL PERIODE = prélevées, jour dans la période) ; `lectureFactures` relit les faits |
 | `compta/faits/releves.js` | Lot base 4a (21/12) : faits d'un relevé (soldes, totaux, période, achats et prélèvement de la carte à débit différé, chacun à sa position, lus par compta/preuves/releves.js) ; valeur introuvable ou imprimée deux fois différemment = à prouver ; jeu « releves » : équilibre, accord avec le journal, chaîne, couverture, solde au 31/12 (règle 7), carte = prélèvement |
@@ -201,6 +203,7 @@
 | `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
 | `api/_marchands.js` | Point 3 (07/12) : clé du marchand d'un libellé de relevé, ligne mal lue, clés de décision (marchand, règle « sans facture » + empreinte), reprise des décisions de l'an passé, liste de ce qui reste à décider dans le pointage |
 | `api/_rib_cibles.js` | D395 : compte cible des changements de RIB calculé depuis le classement compta (règle tranchée ou décisions du pointage, puis cibleRib du compte), toujours sourcé |
+| `api/_robots_pc.js` | D479 : bilan de version des robots du PC lu chaque nuit, alerte « Robots du PC » si retard ou silence |
 | `api/_marchands_op.js` | Point 3 (07/12) : route /api/home?op=lmnp-marchands : GET ce qui reste à décider, POST « perso » par marchand ou « je valide » une règle, avec la session connectée seulement ; écrit « Pointage décisions.json » par la porte d'écriture |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
@@ -253,6 +256,7 @@
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_question_lien.js` | Texte de la question « ce mail concerne-t-il ce dossier ? » : qui, quand, début du texte (D173, sorti de `_souvenirs.js` le 15/12) |
 | `api/_fichiers_annees.js` | Fichiers OneDrive de la mémoire qui citent une année : années récentes lues en un seul parcours (D203, sorti de `_souvenirs.js` le 15/12), liste gardée dans qg_etat « listefichiers » et tenue à jour par ecrire/effacer (D204) |
+| `api/_taille_base.js` | 22/12 : place prise par la base (Metrics API de Supabase, lue chaque soir avec les compteurs de la nuit) ; alerte ouverte à 80 % de la limite, fermée en dessous |
 | `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
 | `api/_atraiter.js` | Règle 4 des mails (C112, 13/12) : un mail mis par Franck dans « À traiter » devient une tâche dont le titre est l'action concrète lue dans le corps du mail par Gemini (gratuit, `essayerGemini` de `_tri_secours.js`), avec la date limite ; lecteur en panne = ancien titre « Traiter le mail … », tâche jamais perdue ni retardée. Utilisé par l'étape « drapeaux » du tri et par l'avis Outlook `/api/notif-atraiter` (op `notif-atraiter` de `_home_ops.js`, signé par clientState, abonnement tenu par `_direct.js`) : tâche en moins d'une minute |
 | `api/_tri_secours.js` | Lecture des nouveaux mails par l'IA (MAI4, 09/12, sorti de `_tri.js`) : Gemini gratuit (modèles vérifiés, 404 mis de côté, pause après 429 partout), secours par Claude (robot `tri-claude.yml`, 1 fois par heure au plus, actions `tri-secours-liste` / `tri-secours-depot` de /api/home), alerte « À savoir » des mails pas lus depuis plus d'1 h (`tri:retard`) ; l'appel Gemini lui-même est dans `_gemini.js` (C117) |
@@ -477,7 +481,7 @@
 | `scripts/audit-collecte.mjs` | Point 38 (D184) : liste les papiers attendus et leurs trous de collecte (`--json` : clés des trous, figées dans tests/donnees/v9-trous.json) |
 | `scripts/export-compta.mjs` | Export complet en CSV et en PDF (06/12 ; 07/12 : toutes les tables de la sauvegarde, récapitulatifs par année et société, LISEZ-MOI) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu en mémoire puis relu sur le disque avant d'être donné pour bon (CON2) |
 | `scripts/verifier-secrets.mjs` | Dernière relecture de la sauvegarde de nuit avant son envoi en artefact (07/12, CON2) : passe les règles bloquantes des secrets (api/_secret.js) sur tout le dossier, tables, schema.json, fonctions.json et restauration.txt ; un secret trouvé = code 1, rien ne part, le robot est rouge ; le message donne fichier, ligne et motif, jamais la valeur |
-| `scripts/lire-qg.sh` | 22/12 : lecture de Mon QG par le robot de sauvegarde (jeton GitHub puis réponse JSON), 6 essais au plus ; une réponse coupée ou illisible n’est jamais rendue ; échec = code HTTP dit |
+| `scripts/lire-qg.sh` | 22/12 : LA reprise des robots GitHub : appel de Mon QG (jeton GitHub puis réponse JSON), redemandé si illisible, coupé ou saturé ; trois façons (lecture, écriture sans effet double, une seule fois), temps total borné ; échec = code HTTP dit, jamais la réponse |
 | `scripts/verrouiller.sh` | C115 (13/12) : dépôt public : avant l’envoi en artefact, le dossier de nuit (sauvegarde/ ou export/) est remplacé par une archive chiffrée (AES-256, clé tirée chaque nuit et chiffrée avec config/sauvegarde-cle-publique.pem) ; échec = étape rouge, rien n’est envoyé |
 | `scripts/deverrouiller.sh` | C115 : rouvre une archive de scripts/verrouiller.sh avec la clé privée de l’utilisateur (gardée hors du dépôt, sur son OneDrive) |
 | `scripts/donnees-test.mjs` | D120 (13/12) : chiffre (AES-256-GCM) et relit les vraies données des tests bloquants ; clé = secret GitHub QG_CLE_DONNEES_TEST, jamais dans le dépôt |
@@ -523,6 +527,8 @@
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
 | `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV ; D478 : rapports de taxe de séjour (année finie et année en cours, ou --an) gardés tels que reçus ; lecture seule |
 | `pc/fouille.mjs` | D286 : fouille obligatoire avant d'ouvrir un site (fiche écrite, refus du robot sinon) |
+| `pc/depot-robots.mjs` | D479 : dossier réservé aux robots du PC : installation, mise à jour sur la version en ligne, retour à la version d'avant, bilan |
+| `pc/taches-robots.ps1` | D479 : passe les deux tâches Windows sur le dossier des robots (seulement avec -Appliquer) ou remet l'ancien réglage (-Retour) |
 | `pc/rib-cible.mjs` | D395 : le robot du PC refuse d'ouvrir le site d'un fournisseur dont la cible RIB n'a pas de source (exigerCible) |
 | `pc/site-airbnb.mjs` | D287 : versements Airbnb d'un profil co-hôte, export CSV rangé tel que reçu, lecture seule |
 | `pc/site-booking.mjs` | D477 : factures de commission, versements et relevé de réservations Booking, établissement par établissement, rangés tels que reçus, lecture seule |
@@ -569,6 +575,10 @@
 | `config/tri.json` | Rangement des mails (T13, 07/12) : règles de secours (expéditeurs → Immobilier, Sociétés, Pro et projets, Perso) quand le fichier des règles OneDrive est illisible, expéditeurs sans intérêt, mots des anciens dossiers Outlook à regrouper ; lu par api/_config.js (TRI), utilisé par api/_tri.js et api/_tri_boite.js |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
+| `config/annees-jugees.json` | 22/12 (lot C3-1) : exercice jugé chaque nuit par les trois robots compta (jamais tiré de la date du jour) et jour limite pour juger l'exercice suivant |
+| `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
+| `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
+| `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
 | `config/fci.json` | FCI : bilan 2025 et références |
@@ -615,7 +625,7 @@
 | `.github/workflows/chiffres-prets.yml` | D420 (17/12) : après les contrôles de nuit et le pointage (secours 5 h 37 UTC), prépare chaque entité et chaque année (op garde quoi=chiffres-prets) ; une entité en panne = robot rouge, surveillé par surveillance.yml et la pastille « À jour au » |
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
-| `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
+| `.github/workflows/surveillance.yml` | Robot raté ou coupé par sa limite de temps : alerte ; après chaque recette réussie, attend Vercel puis contrôle l'appli en ligne (22/12) |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
 
 ## tests/ — jeux permanents
@@ -740,3 +750,4 @@
 | `tests/d400-banque-reliee.test.js` | D400 : mouvements de banque hors trésorerie (cas Cleerz, écartés, prêt, crédits observés) |
 | `tests/d401-tableau-preuves.test.js` | D401 : tableau des preuves (synthèse, feuilles par bien, Excel relu) |
 | `tests/d403-debits-expliques.test.js` | D403 : débit de la location déjà expliqué (remboursé, cité par le registre, échéance de l'an passé) |
+| `tests/depot-robots.test.js` | D479 : mise à jour, version cassée refusée, retour en arrière, alerte de retard des robots du PC |

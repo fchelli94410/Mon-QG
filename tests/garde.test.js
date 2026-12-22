@@ -51,7 +51,7 @@ test('robots de garde présents : sauvegarde chaque nuit, surveillance des robot
   const r = readFileSync(new URL('../scripts/restaurer-sauvegarde.sh', import.meta.url), 'utf8');
   assert.equal(r.match(/TABLES="([^"]*)"/)[1], TABLES_SAUVEGARDE.join(' '));
   const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
-  assert.match(v, /conclusion == 'failure'/); assert.match(v, /deployment_status/);
+  assert.match(v, /\["failure","timed_out","startup_failure","cancelled"\]/); // coupures et contrôle après mise en ligne : tests/surveillance.test.js
   // chaque robot planifié est surveillé
   const noms = [...v.match(/workflows: \[(.*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   const dir = new URL('../.github/workflows/', import.meta.url);
@@ -87,19 +87,19 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   // 2e relecture du 07/12 : après mise en ligne aussi, les 7 parties (tout d'un coup = rouge à chaque mise en ligne)
   const sv = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(sv, /quoi=controle"/);
-  assert.match(sv, /\|\| \{ TOUT=0; RATES=/); assert.match(sv, /if \[ "\$TOUT" = 1 \]; then curl[^\n]*quoi=retabli/);
+  assert.match(sv, /\|\| \{ TOUT=0; RATES=/); assert.match(sv, /if \[ "\$TOUT" = 1 \]; then bash scripts\/lire-qg\.sh[^\n]*quoi=retabli/);
   // 3e relecture : délai du job compté sur le pire cas, vérifications comprises (lues dans le yml)
   const job = sv.slice(sv.indexOf('  mise-en-ligne:'));
   const maxT = (re) => Number(job.match(re)[1]);
   const essais = job.match(/for essai in ([\d ]+); do/)[1].trim().split(' ').length;
   const verifs = (job.match(/\bverifier [/'"]/g) || []).length;
   const parties = job.match(/for P in ([\d ]+); do/)[1].trim().split(' ').length;
-  const jeton = maxT(/JWT=\$\(curl -sS --max-time (\d+) /);
   assert.equal((job.match(/JWT=\$\(curl -sS -H/g) || []).length, 0, 'chaque appel de jeton a son --max-time');
-  const pire = maxT(/sleep (\d+)/) + essais * verifs * maxT(/verifier\(\) \{[^\n]*--max-time (\d+)/) + (essais - 1) * maxT(/\[ \$ok = 1 \] && break; sleep (\d+)/)
-    + parties * (jeton + maxT(/--max-time (\d+) -H "Authorization: Bearer \$JWT" "https:\/\/mon-qg\.vercel\.app\/api\/home\?op=garde&quoi=controle&partie/)) + jeton + 70;
+  const attente = Number(job.match(/for tour in \$\(seq 1 (\d+)\)/)[1]) * (maxT(/timeout (\d+) gh api/) + maxT(/"\$tour" = \d+ \] \|\| sleep (\d+)/)); // 22/12 : Vercel
+  const pire = attente + essais * verifs * maxT(/verifier\(\) \{[^\n]*--max-time (\d+)/) + (essais - 1) * maxT(/\[ \$ok = 1 \] && break; sleep (\d+)/)
+    + parties * maxT(/--budget (\d+) --chemin "\/api\/home\?op=garde&quoi=controle&partie/) + maxT(/--budget (\d+) --data-urlencode "op=garde" --data-urlencode "quoi=retabli"/); // 22/12 : temps total de scripts/lire-qg.sh
   assert.equal(verifs, 6); assert.equal(essais, 3);
-  assert.ok(maxT(/timeout-minutes: (\d+)\n    steps:\n      - name: Vérifier l'appli en ligne/) * 60 >= pire, `délai du job ≥ pire cas (${pire} s)`);
+  assert.ok(maxT(/timeout-minutes: (\d+)\n    steps:[\s\S]*?- name: Vérifier l'appli en ligne/) * 60 >= pire, `délai du job ≥ pire cas (${pire} s)`);
   // 3e relecture : jamais deux contrôles après mise en ligne en même temps
   assert.match(job, /concurrency:\n\s+group: mise-en-ligne\n\s+cancel-in-progress: false/);
   // une partie par étape lourde : le robot de nuit appelle exactement toutes les parties ; partie inconnue = ratée
@@ -109,10 +109,10 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   // 18/12 (étape 0 de docs/PLAN-RECONSTRUCTION.md) : les robots n'appellent plus que la partie 1 ; les parties compta restent au serveur
   const toutes = '1';
   assert.ok(n >= 2);
-  assert.equal(c.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie/)[1].trim(), toutes);
+  assert.equal(c.match(/for P in ([\d ]+); do\n[^\n]*quoi=controle&partie/)[1].trim(), toutes);
   // 3e relecture : après mise en ligne aussi, mêmes parties
   const sv0 = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
-  assert.equal(sv0.match(/for P in ([\d ]+); do\n[^\n]*\n[^\n]*quoi=controle&partie=\$P/)[1].trim(), toutes);
+  assert.equal(sv0.match(/for P in ([\d ]+); do\n[^\n]*quoi=controle&partie=\$P/)[1].trim(), toutes);
   const inconnue = await controle({ partie: n + 1 });
   assert.equal(inconnue.ok, false); assert.match(inconnue.rates[0], /partie inconnue/);
   const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');

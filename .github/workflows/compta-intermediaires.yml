@@ -9,7 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       an:
-        description: 'année à juger (vide = année passée)'
+        description: 'année à juger (vide = celle de config/annees-jugees.json)'
+        required: false
+      date:
+        description: 'essai seulement : jour simulé AAAA-MM-JJ (vide = aujourd’hui)'
         required: false
 permissions:
   contents: read
@@ -26,8 +29,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
+        id: annee
+        env:
+          AN: ${{ inputs.an }}
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" >> "$GITHUB_OUTPUT"
       - run: sudo apt-get install -y -qq poppler-utils >/dev/null && pdftotext -v 2>&1 | head -1
       - name: Juger les comptes intermédiaires
         env:
-          AN: ${{ inputs.an }}
-        run: node compta/preuves/intermediaires.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"
+          AN: ${{ steps.annee.outputs.an }}
+        run: node compta/preuves/intermediaires.mjs --an="$AN"
