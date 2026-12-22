@@ -8,7 +8,10 @@
 //   par memeBien ; plateformes de chaque bien : config/lmnp.json › biens[].nuits (abritel, airbnb, booking, conciergerie, manque) ;
 // - statuts en liste fermée (config intermediaires.json › sources[].nuits.statuts) : hors liste = à vérifier, jamais compté ;
 //   une réservation dont les lignes diffèrent (bien, statut, dates, nuitées imprimées) = douteuse.
-// Plateforme listée sans fait (Booking, conciergerie, « manque ») et contrats (config lmnp.json › nuits.faits.autres) :
+// Lot A25 (22/12/2026) : séjours Booking lus dans les faits « booking-sejour » ; une plateforme dont les nuits ET le nombre de séjours lus
+// égalent le relevé fiscal annuel (faits « releve-annuel ») est complète pour l'année (compta/faits/preuve-nuits.js) ; séjours directs
+// déclarés par année en config = nuits à prouver, à la place des contrats.
+// Plateforme listée sans fait (conciergerie, « manque ») et contrats (config lmnp.json › nuits.faits.autres) :
 // « incomplet » avec la pièce à fournir. Fonctions pures.
 import { createRequire } from 'node:module';
 import { cleJeu, cleFin } from '../../api/_faits.js';
@@ -17,6 +20,7 @@ import { memeBien } from '../../api/_meme_bien.js';
 import { dateLongue } from '../preuves/pieces.js';
 import { lignesUniques } from './abritel.js';
 import { bienDeAnnonce, PAYOUT } from './airbnb.js';
+import { preuveAnnuelle, nuitsDirectes, piecesDe } from './preuve-nuits.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
@@ -123,6 +127,26 @@ export function sejoursAirbnbFaits(an, exp, source) {
   return { sejours: sejoursDe(groupes, 'airbnb', statuts, an), aProuver, exportLe, marge: ecart === null ? null : Math.max(0, ecart) + 1, absent: false };
 }
 
+/**
+ * Séjours Booking lus dans les faits des relevés de réservations ; bien = celui qui porte le n° d'établissement (config nuits.booking).
+ * @param {number} an @param {any[]} pieces @param {any} regles config.pieces @param {any[]} biens
+ */
+export function sejoursBookingFaits(an, pieces, regles, biens) {
+  const lues = piecesDe(pieces, 'sejours', 'booking'), statuts = statutsDe({ nuits: regles }, 'Booking');
+  /** @type {Map<string, any[]>} */ const groupes = new Map();
+  /** @type {{ fait: string | null, bien: string | null, raison: string }[]} */ const aProuver = [];
+  for (const p of lues) {
+    if (p.illisible) { aProuver.push({ fait: null, bien: null, raison: 'Booking : relevé des réservations illisible, à redéposer' }); continue; }
+    for (const [cle, v] of parPosition(p.faits)) {
+      const c = v.champs, b = biens.find((x) => x.nuits && Array.isArray(x.nuits.booking) && x.nuits.booking.map(String).includes(String(c.etablissement)));
+      if (!b) { if (c.arrivee <= `${an}-12-31` && c.depart > `${an}-01-01`) aProuver.push({ fait: cle, bien: null, raison: 'Booking : établissement inconnu de la configuration' }); continue; }
+      const g = groupes.get(v.reference) || []; g.push({ cle, bien: b.id, arrivee: c.arrivee, depart: c.depart, statut: c.statut, nuitees: c.nuits }); groupes.set(v.reference, g);
+    }
+  }
+  return { sejours: sejoursDe(groupes, 'booking', statuts, an), aProuver, lus: lues.length > 0 && !lues.some((p) => p.illisible) };
+}
+const plateformeDe = (/** @type {string} */ raison) => (raison.startsWith('Abritel') ? 'abritel' : raison.startsWith('Booking') ? 'booking' : 'airbnb');
+
 /** plateformes d'un bien, lues telles quelles dans config/lmnp.json › biens[].nuits @param {any} n */
 export const plateformesDe = (/** @type {any} */ n) => [...(n.abritel === true ? ['abritel'] : []), ...['airbnb', 'booking', 'conciergerie'].filter((k) => Array.isArray(n[k]) && n[k].length), ...(Array.isArray(n.manque) ? n.manque.map(String) : [])];
 
@@ -130,19 +154,32 @@ export const plateformesDe = (/** @type {any} */ n) => [...(n.abritel === true ?
  * Jeu « nuits » de l'exercice.
  * @param {number} an
  * @param {{ abritel: { jeux: string[], comparaison: any, exports: { doc: string, modifie: string | null, faits: [string, any][] }[] } | null,
- *   airbnb: { jeu: string | null, export: { doc: string, nom: string, faits: [string, any][] } | null } | null }} entrees
- * @param {{ biens: any[], abritel: any, airbnb: any, autres: string[] }} config @param {Date} maintenant
+ *   airbnb: { jeu: string | null, export: { doc: string, nom: string, faits: [string, any][] } | null } | null, pieces?: any[] }} entrees
+ * @param {{ biens: any[], abritel: any, airbnb: any, autres: string[], pieces?: any }} config @param {Date} maintenant
  */
 export function jeuNuits(an, entrees, config, maintenant) {
   const ab = entrees.abritel && entrees.abritel.jeux.length ? sejoursAbritelFaits(an, entrees.abritel.exports, config.abritel) : (statutsDe(config.abritel, 'Abritel'), null);
   const ai = entrees.airbnb && entrees.airbnb.jeu ? sejoursAirbnbFaits(an, entrees.airbnb.export, config.airbnb) : (sejoursAirbnbFaits(an, null, config.airbnb), null);
   const proprietes = /** @type {string[]} */ (Object.values(config.abritel.proprietes || {}));
   const comparaison = (entrees.abritel && entrees.abritel.comparaison) || {};
-  const aProuver = [...(ab ? ab.aProuver : []), ...(ai ? ai.aProuver : [])];
+  const regles = config.pieces || null, pieces = (regles && entrees.pieces) || [];
+  const bk = regles ? sejoursBookingFaits(an, pieces, regles, config.biens) : null;
+  const aProuver = [...(ab ? ab.aProuver : []), ...(ai ? ai.aProuver : []), ...(bk ? bk.aProuver : [])];
   const biens = [];
   for (const b of config.biens.filter((x) => x.nuits)) {
-    const n = b.nuits, plateformes = plateformesDe(n), sejours = [], sources = [];
-    const raisons = aProuver.filter((x) => (x.bien ? memeBien(x.bien, b.id) : plateformes.includes(x.raison.startsWith('Abritel') ? 'abritel' : 'airbnb'))).map((x) => x.raison);
+    const n = b.nuits, plateformes = plateformesDe(n), sejours = [], sources = /** @type {any[]} */ ([]);
+    const concerne = (/** @type {any} */ x) => (x.bien ? memeBien(x.bien, b.id) : plateformes.includes(plateformeDe(x.raison)));
+    /** @type {any[]} */ const preuves = [];
+    const raisons = aProuver.filter(concerne).map((x) => x.raison);
+    /** année prouvée par le relevé fiscal annuel : preuve gardée, écart dit ; sinon la couverture mesurée reste la règle
+     * @param {any} source @param {string} plateforme @param {string} nom @param {any[]} siens @param {boolean} lus @param {(r: string) => boolean} estDuBien */
+    const prouver = (source, plateforme, nom, siens, lus, estDuBien) => {
+      if (!regles) return source;
+      const p = preuveAnnuelle({ an, plateforme, nom, pieces, estDuBien, sejours: siens, lus, doutes: aProuver.some((x) => concerne(x) && plateformeDe(x.raison) === plateforme) });
+      preuves.push(p);
+      if (p.raison) raisons.push(p.raison);
+      return p.prouvee ? { ...source, anneeProuvee: an } : { ...source, aFournirAnnuel: p.a_fournir };
+    };
     // ---- Abritel ----
     const abS = ab ? ab.sejours.filter((s) => memeBien(s.bien, b.id)) : [];
     if (abS.length && !plateformes.includes('abritel')) raisons.push('séjours Abritel lus pour ce bien, plateforme absente de config/lmnp.json › biens[].nuits');
@@ -155,9 +192,9 @@ export function jeuNuits(an, entrees, config, maintenant) {
       const p = cv && cleBien && cv.premier[cleBien] ? Number(cv.premier[cleBien].slice(5, 7)) : 13;
       const moisDebut = debutProuve ? (cv && cv.precedente ? 1 : 2) : Math.max(2, p);
       const erreur = !ab ? 'export Abritel « Revenus » de l\'exercice rangé en faits (robot « Comptes intermédiaires »)' : !cleBien ? 'n° de propriété Abritel du bien absent de config/intermediaires.json' : cv && cv.ecart === null ? 'écart arrivée → paiement Abritel non mesurable (aucune ligne positive datée) : à prouver' : null;
-      sources.push({ type: 'abritel', nom: 'export Abritel « Revenus » (faits)', erreur: !!erreur, ecart: cv ? cv.ecart : null, paiementMax: cv ? cv.paiementMax : null, moisDebut,
+      sources.push(prouver({ type: 'abritel', nom: 'export Abritel « Revenus » (faits)', erreur: !!erreur, ecart: cv ? cv.ecart : null, paiementMax: cv ? cv.paiementMax : null, moisDebut,
         aFournir: (/** @type {number} */ mois) => erreur || (mois < moisDebut ? (debutProuve ? 'export Abritel « Revenus » de l\'année précédente (séjours arrivés en décembre)' : 'début de l\'export Abritel non prouvé (totaux différents du FEC ou non comparés) : export Abritel de l\'année précédente, ou totaux égaux au FEC')
-          : `export Abritel avec un paiement daté après le ${fr(plus(finDuMois(an, mois), Math.max(0, /** @type {number} */ (cv && cv.ecart))))}`) });
+          : `export Abritel avec un paiement daté après le ${fr(plus(finDuMois(an, mois), Math.max(0, /** @type {number} */ (cv && cv.ecart))))}`) }, 'abritel', 'Abritel', abS, !!ab, (r) => memeBien(regles.codes_postaux[r], b.id)));
     }
     // ---- Airbnb ----
     const aiS = ai ? ai.sejours.filter((s) => memeBien(s.bien, b.id)) : [];
@@ -165,21 +202,28 @@ export function jeuNuits(an, entrees, config, maintenant) {
     if (plateformes.includes('airbnb') || aiS.length) {
       sejours.push(...aiS);
       const erreur = !ai || ai.absent ? 'export Airbnb « Montant payé » rangé en faits (robot « Comptes intermédiaires »)' : !ai.exportLe ? 'date de l\'export Airbnb illisible dans son nom (motif date_export) : export daté à fournir' : ai.marge === null ? 'marge de versement Airbnb non mesurable (aucune réservation datée dans l\'export) : à prouver' : null;
-      sources.push({ type: 'airbnb', nom: 'export Airbnb « Montant payé » (faits)', erreur: !!erreur, exportLe: ai ? ai.exportLe : null, marge: ai ? ai.marge : null,
-        aFournir: (/** @type {number} */ mois) => erreur || `export Airbnb « Montant payé » fait après le ${fr(plus(finDuMois(an, mois), /** @type {number} */ (/** @type {any} */ (ai).marge) - 1))}` });
+      sources.push(prouver({ type: 'airbnb', nom: 'export Airbnb « Montant payé » (faits)', erreur: !!erreur, exportLe: ai ? ai.exportLe : null, marge: ai ? ai.marge : null,
+        aFournir: (/** @type {number} */ mois) => erreur || `export Airbnb « Montant payé » fait après le ${fr(plus(finDuMois(an, mois), /** @type {number} */ (/** @type {any} */ (ai).marge) - 1))}` }, 'airbnb', 'Airbnb', aiS, !!ai && !ai.absent, (r) => memeBien(regles.annonces[r], b.id)));
     }
     // ---- plateformes listées sans fait, contrats : jamais oubliés ----
-    if (plateformes.includes('booking')) sources.push({ type: 'sans-fait', nom: 'Booking', aFournir: 'relevé Booking des réservations : pas encore rangé en faits (lecteur codé avec la 1re pièce réelle)' });
+    if (plateformes.includes('booking')) {
+      const bkS = bk ? bk.sejours.filter((s) => memeBien(s.bien, b.id)) : [];
+      sejours.push(...bkS);
+      const s = prouver({ type: 'sans-fait', nom: 'Booking', aFournir: 'relevé Booking des réservations : pas rangé en faits' }, 'booking', 'Booking', bkS, !!bk && bk.lus, (r) => n.booking.map(String).includes(r));
+      sources.push({ ...s, aFournir: s.aFournirAnnuel || s.aFournir });
+    }
     if (plateformes.includes('conciergerie')) sources.push({ type: 'sans-fait', nom: 'conciergerie', aFournir: 'rapports de gestion de la conciergerie : séjours pas encore rangés en faits' });
     for (const x of Array.isArray(n.manque) ? n.manque : []) sources.push({ type: 'sans-fait', nom: String(x), aFournir: `${x} : aucune source rangée en faits` });
-    for (const x of config.autres || []) sources.push({ type: 'sans-fait', nom: 'autres', aFournir: String(x) });
+    // séjours directs déclarés pour l'année : nuits à prouver, jamais dans le total ; année non déclarée = contrats à fournir
+    const directes = nuitsDirectes(n.directs, an, sejours);
+    if (directes === null) for (const x of config.autres || []) sources.push({ type: 'sans-fait', nom: 'autres', aFournir: String(x) });
     const r = compterBien({ sejours, sources, manque: [], raisons: [...new Set(raisons)], aVerifierBien: [] }, an);
-    biens.push({ bien: b.id, nom: b.nom, plateformes, ...r });
+    biens.push({ bien: b.id, nom: b.nom, plateformes, ...r, nuits_louees: r.total + r.mois.reduce((s, m) => s + m.nuitsMoyenneDuree, 0), nuits_a_prouver: directes, preuves_annuelles: preuves });
   }
   const contenu = JSON.parse(JSON.stringify({
-    regle: 'nuits par bien et par mois depuis les faits des jeux actifs « abritel » et « airbnb » (aucun CSV relu) ; comptage api/_lmnp_nuits.js › compterBien (arrivée incluse, départ exclu, annulée = 0, plus de 30 nuits = moyenne durée hors des 120, même nuit deux fois = rouge) ; une réservation = un n° (lignes différentes = douteuse) ; statuts en liste fermée (config nuits.statuts) ; Abritel : exports dédoublonnés comme le jeu « abritel », mois couvert si un paiement positif est daté après la fin du mois + le plus grand écart arrivée → paiement mesuré sur les lignes positives, début prouvé par l\'export de l\'an d\'avant (janvier) ou des totaux égaux au FEC (sinon janvier et les mois avant le 1er paiement incomplets) ; Airbnb : export le plus récent, date lue dans son nom, marge mesurée (écart arrivée → date de la ligne + 1), types non séjour exclus ; plateforme listée sans fait et contrats = incomplet avec la pièce à fournir',
+    regle: 'nuits par bien et par mois depuis les faits des jeux actifs « abritel » et « airbnb » (aucun CSV relu) ; comptage api/_lmnp_nuits.js › compterBien (arrivée incluse, départ exclu, annulée = 0, plus de 30 nuits = moyenne durée hors des 120, même nuit deux fois = rouge) ; une réservation = un n° (lignes différentes = douteuse) ; statuts en liste fermée (config nuits.statuts) ; Abritel : exports dédoublonnés comme le jeu « abritel », mois couvert si un paiement positif est daté après la fin du mois + le plus grand écart arrivée → paiement mesuré sur les lignes positives, début prouvé par l\'export de l\'an d\'avant (janvier) ou des totaux égaux au FEC (sinon janvier et les mois avant le 1er paiement incomplets) ; Airbnb : export le plus récent, date lue dans son nom, marge mesurée (écart arrivée → date de la ligne + 1), types non séjour exclus ; Booking : relevés des réservations, bien par n° d\'établissement ; plateforme complète pour l\'année si nuits et nombre de séjours lus égalent son relevé fiscal annuel (DAC7), sans séjour douteux ni à cheval sur deux années ; séjours directs déclarés = nuits à prouver hors du total ; plateforme listée sans fait et contrats = incomplet avec la pièce à fournir',
     version_code: VERSION_NUITS,
-    entrees: { abritel: entrees.abritel ? entrees.abritel.jeux : [], airbnb: entrees.airbnb ? entrees.airbnb.jeu : null },
+    entrees: { abritel: entrees.abritel ? entrees.abritel.jeux : [], airbnb: entrees.airbnb ? entrees.airbnb.jeu : null, ...(regles ? { pieces: pieces.map(({ faits: _f, ...p }) => p) } : {}) },
     config,
     couverture: { abritel: ab ? { ecart: ab.couverture.ecart, paiement_max: ab.couverture.paiementMax, precedente: ab.couverture.precedente } : null, airbnb: ai ? { export_le: ai.exportLe, marge: ai.marge } : null },
     biens, a_prouver: aProuver

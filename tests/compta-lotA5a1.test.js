@@ -204,7 +204,7 @@ test('58 (relecture 1) : aucun statut « sorties » sans acte lu : toute sortie 
 // ---------- 25 : part privée d'un bien à usage mixte (bien INVENTÉ, config injectée) ----------
 const CFG_BIEN = { bien_nuits: 'bientest', motif_fec: '\\bBIEN TEST\\b', surface: { prouvee: false, raison: 'pièce à fournir' }, regle_cle: null }; // inventé
 const BIENS = { 'bien-test': CFG_BIEN };
-const bienNuits = (/** @type {any} */ o) => ({ bien: 'bientest', complet: false, rouge: false, total: 16, aVerifier: [], aFournir: ['relevé des réservations de la plateforme B'], ...o }); // inventé
+const bienNuits = (/** @type {any} */ o) => ({ bien: 'bientest', complet: false, rouge: false, total: 16, nuits_louees: 16, aVerifier: [], aFournir: ['relevé des réservations de la plateforme B'], ...o }); // inventé
 const FEC_CAB = [
   fecL('OD', '635120', 1111, 0, `${AN}-12-31`, 'TF BIEN TEST 999 0.33'), // inventé
   fecL('OD', '661100', 2222, 0, `${AN}-12-31`, 'INTERETS EMPRUNT BIEN TEST 888.88 120/365'), // inventé
@@ -223,10 +223,10 @@ test('25 (bloquant) : aucune clé calculée tant que les nuits de l\'exercice ne
 
 test('25 : nuits complètes mais surface non prouvée et règle de clé non écrite = toujours aucune clé', () => {
   const r = partPriveeLmnp({ an: AN, bien: 'bien-test', cfg: CFG_BIEN, nuits: { biens: [bienNuits({ complet: true, aFournir: [] })] }, fec: FEC_CAB });
-  assert.equal(r.cle, null); assert.deepEqual(r.raisons, ['surface-non-prouvee', 'regle-cle-non-ecrite']);
+  assert.equal(r.cle, null); assert.deepEqual(r.raisons, ['surface-non-prouvee', 'regle-cle-non-ecrite', 'statut-loueur-a-prouver']); // lot A25 : statut du loueur
   const cfg = { ...CFG_BIEN, surface: { prouvee: true, source: 'pièce' }, regle_cle: { source: 'texte officiel' } };
   const r2 = partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: { biens: [bienNuits({ complet: true, aFournir: [] })] }, fec: FEC_CAB, cfg });
-  assert.equal(r2.cle, null); assert.deepEqual(r2.raisons, ['regle-cle-non-codee']);
+  assert.equal(r2.cle, null); assert.deepEqual(r2.raisons, ['regle-cle-non-codee', 'statut-loueur-a-prouver']);
   const sans = partPriveeLmnp({ an: AN, bien: 'bien-test', cfg: CFG_BIEN, nuits: null, fec: FEC_CAB });
   assert.ok(sans.raisons.includes('nuits-non-rangees')); assert.equal(sans.cle, null);
   const rouge = partPriveeLmnp({ an: AN, bien: 'bien-test', cfg: CFG_BIEN, nuits: { biens: [bienNuits({ complet: true, aFournir: [], rouge: true })] }, fec: FEC_CAB });
