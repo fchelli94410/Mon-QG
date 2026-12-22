@@ -127,33 +127,45 @@ export function defautsFin(fin, lancement) {
 // Champs de docs/lots/LOT-<n>.json (fiche de fin) : regles_comptables (identifiants de config/decisions-compta.json, ou « aucune : raison »),
 // regles_en_attente [{ id, raison }], sans_test (raison), tests_retires (fichier et raison).
 // L'exigence est ici : docs/lancements/CRITERES.json sert à l'affichage et à dater l'arrivée des critères (comme MODELE.json).
-// Limites dites, au relecteur : le texte officiel dit bien ce qu'on lui fait dire ; calcul écrit dans un fichier hors de la liste
+// Limites dites (docs/lancements/CRITERES.json, affichées à chaque passage), au relecteur : « aucune : raison » est une déclaration ; le texte officiel dit bien ce qu'on lui fait dire ; calcul écrit dans un fichier hors de la liste
 // ci-dessous ou dans un écran (public/) ; test adouci sans être retiré ; test vu en échec avant le code.
 const CRITERES = 'docs/lancements/CRITERES.json';
 const JOURNAL = 'config/decisions-compta.json';
-const ARTICLE = /\b(?:PCG|CGI|LPF|CIBS|CGCT|CSS|ANC|[Cc]ode|C\. ?(?:com|civ)\.)[^;]*?(?:\barticles? *[LRDA]?\.? ?\*?\d|\barts?\.? *[LRDA]?\.? ?\*?\d|\b[LRDA]\.? ?\*?\d{2,}|(?<![\d-])\d{3}-\d)|\bCGI,? \d{1,3}\b/;
-const BOI = /\bBOI(?:-[A-Z]+){2,}(?:-\d+)+/;
-/** Référence officielle précise : un article de loi ou de règlement, ou un BOI complet (même règle dans scripts/tableau-pro.mjs). @param {any} s */
-export const sourceOfficielle = (s) => typeof s === 'string' && (ARTICLE.test(s) || BOI.test(s));
+const TEXTE = /\b(?:PCG|CGI|LPF|CIBS|CGCT|CSS|ANC)\b|\bC\. ?(?:com|civ)\.|\bcode (?:de commerce|civil|général des impôts|des impositions sur les biens et services|de la sécurité sociale|général des collectivités territoriales|monétaire et financier|du travail|du tourisme|de l['’]urbanisme|de la construction et de l['’]habitation)|\blivre des procédures fiscales|\bplan comptable général|\b(?:loi|décret|ordonnance|règlement) n° ?\d|\barrêté du \d/i;
+const ARTICLE = /\bart(?:s?\.|icles?\b|s?\b) ?(?:[LRDA]\b)?[LRDA]?\.? ?\*?\d|\b[LRD]\.? ?\*?(?:\d{3}|\d+-\d)|(?<![\d-])\d{3}-\d|\bCGI,? \d{1,3}\b/;
+const BOI = /\bBOI-(?:BAREME|(?:[A-Z]+-){2,}\d+)-?\d*/;
+/** Référence officielle précise : un texte nommé et son article, dans n'importe quel ordre, ou un BOI complet (même règle dans scripts/tableau-pro.mjs). @param {any} s */
+export const sourceOfficielle = (s) => typeof s === 'string' && s.split(';').some((x) => (TEXTE.test(x) && ARTICLE.test(x)) || BOI.test(x));
 // fichiers qui portent un calcul ou une règle comptable (liste relue le 22/12) ; transport, accès, cache et lecture des mails exclus
 const CALCUL = [
   /^compta\/(?:faits|preuves)\/.+\.m?js$/, /^compta\/ecarts-acceptes\.json$/, /^robots\/(?:pointage_regles|virements_internes)\.mjs$/,
-  /^api\/_(?:compta|lmnp|ecritures|fec|liasse|tva|societe|societes|faits|fci|chelsy|perso|controles|gestion_debits|banque)(?:_[a-z0-9_]+)?\.js$/,
+  /^api\/_(?:compta|lmnp|ecritures|fec|liasse|tva|societe|societes|faits|perso|controles|gestion_debits|banque)(?:_[a-z0-9_]+)?\.js$/,
   /^api\/_(?:comptes_annuels|cloture|registre39c|regime|regles_gel|foncier|dri3916|suivi_deduits|pret_papier|simulations|annee_close|facture_controle|releves|echeanciers|historique_versements|rapprochement|comparer_cases|autocontrole|ecart_n1|declaration_controles)\.js$/,
-  /^config\/(?:fiscalite|taxe-tva|fin-lmnp|classement|classement-entites|journal-entites|intermediaires|decisions-ecarts|decisions-compta|liasse-2031|liasse-cases|liasse-dependances|liasse_is|plan-comptable-lmnp|plan-comptable-societe|pointage|raisons-liens|lmnp|fci|chelsy|perso)\.json$/,
+  /^config\/(?:fiscalite|taxe-tva|fin-lmnp|classement|classement-entites|journal-entites|intermediaires|decisions-ecarts|decisions-compta|liasse-2031|liasse-cases|liasse-dependances|liasse_is|plan-comptable-lmnp|plan-comptable-societe|pointage|raisons-liens|lmnp|perso)\.json$/,
 ];
 const PAS_CALCUL = /^api\/_(?:compta_(?:imap|mails|scans|acces|garde|cache_robot|fraicheur|lecture_en_ligne|pieces_robot|reglages|reglages_lus)|lmnp_mails|lmnp_coffre)\.js$/;
-/** @param {string} f */
-export const estCalculComptable = (f) => CALCUL.some((x) => x.test(f)) && !PAS_CALCUL.test(f);
-/** Nombre de tests et de tests sautés d'un fichier (commentaires exclus). @param {string} t */
+/** @param {string} f @param {string[]} [societes] identifiants des sociétés, lus dans config/gestion.json (jamais écrits ici) : api/_<id>….js et config/<id>.json */
+export const estCalculComptable = (f, societes = []) => !PAS_CALCUL.test(f) && (CALCUL.some((x) => x.test(f))
+  || societes.some((id) => f === `config/${id}.json` || f === `api/_${id}.js` || (f.startsWith(`api/_${id}_`) && f.endsWith('.js'))));
+/**
+ * Nombre de tests et de tests sautés d'un fichier (commentaires exclus). test(), it() et leurs variantes du dépôt (testD( : test sur vrais papiers).
+ * Un saut sous condition ({ skip: !chromium && … }) n'est pas compté : le test tourne là où l'outil existe.
+ * @param {string} t
+ */
 export function compterTests(t) {
-  const s = t.replace(/^\s*\/\/.*$/gm, '');
-  return { tests: (s.match(/(?:^|[\s;({])(?:t\.)?test(?:\.(?:only|skip|todo))?\(/gm) || []).length, sautes: (s.match(/\b(?:skip|todo|only)\s*:|\.(?:skip|todo|only)\(/g) || []).length };
+  const s = t.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, '').replace(/^[ \t]*\/\/.*$/gm, '');
+  const appels = s.match(/(?:^|[\s;({])(?:t\.)?(?:test|it)(?:[A-Z]\w*)?(?:\.(?:only|skip|todo))?\(/gm) || [];
+  return { tests: appels.filter((x) => !/testDonnees\($/.test(x)).length, sautes: (s.match(/\b(?:skip|todo|only) ?: ?(?:true\b|['"`])|\.(?:skip|todo|only)\(/g) || []).length };
 }
 const serre = (t) => String(t ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
-const identifiants = (t) => serre(t).match(/\ba[0-9a-f]{12,}\b|\bsession_\w+/g) || [];
+const identifiants = (t) => serre(t).toLowerCase().match(/\ba[0-9a-f]{12,}\b|\bsession_\w+/g) || [];
 const memePersonne = (a, b) => !!serre(a) && (serre(a).toLowerCase() === serre(b).toLowerCase() || identifiants(a).some((x) => identifiants(b).includes(x)));
-const ANONYME = /^(?:un |une |l['’])?(?:agents?|relect(?:eur|rice)s?|experts?(?:[- ]comptables?)?)(?: +(?:ind[ée]pendante?s?|comptables?|s[ée]par[ée]e?s?))*$/i;
+// un nom fait seulement de mots généraux (« agent expert-comptable indépendant ») ne désigne personne
+const GENERAL = /^(?:un|une|le|la|l|d|de|du|des|et|autre|sous|agents?|relect(?:eur|rice)s?|experts?|comptables?|independante?s?|separe?e?s?|seniors?|pro|different|differente|code|claude|ia|externe|second|seconde|deuxieme|\d)$/;
+const anonyme = (t) => !serre(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean).some((m) => !GENERAL.test(m));
+const jourReel = (j) => { const d = new Date(`${j}T00:00:00Z`); return /^\d{4}-\d\d-\d\d$/.test(String(j ?? '')) && !Number.isNaN(+d) && d.toISOString().startsWith(j) && +d <= Date.now() + 366 * 864e5; };
+/** Journal des règles utilisable : chaque entrée a un identifiant, sans double. @param {any} l */
+const journalSain = (l) => Array.isArray(l) && l.every((x) => x && typeof x === 'object' && serre(x.id)) && new Set(l.map((x) => String(x.id))).size === l.length;
 /** « aucune : » suivi d'une vraie raison. @param {any} t */
 const aucuneDite = (t) => typeof t === 'string' && /^\s*aucune\s*:/i.test(t) && rempli(t.replace(/^\s*aucune\s*:/i, ''));
 /**
@@ -164,7 +176,7 @@ const aucuneDite = (t) => typeof t === 'string' && /^\s*aucune\s*:/i.test(t) && 
  */
 export function defautsRegles({ fiche, choix, lire, calcul, touchees }) {
   if (!calcul && !touchees.length) return [];
-  if (!Array.isArray(choix)) return [`${JOURNAL} illisible : règles comptables pas contrôlables`];
+  if (!journalSain(choix)) return [`${JOURNAL} illisible (ou règle sans identifiant, ou identifiant en double) : règles comptables pas contrôlables`];
   const d = [], r = fiche?.regles_comptables, appliquees = Array.isArray(r) ? r.map(String) : [];
   if (!appliquees.length && !aucuneDite(r)) d.push('« regles_comptables » absent : le lot touche un calcul comptable. Écrire la liste des règles appliquées (identifiants de config/decisions-compta.json), ou « aucune : » et la raison si aucune règle ne change');
   const attente = listeDe(fiche?.regles_en_attente);
@@ -178,11 +190,12 @@ export function defautsRegles({ fiche, choix, lire, calcul, touchees }) {
     if (!c) { dire(`absente de ${JOURNAL}`); continue; }
     if (!rempli(c.choix)) dire('« choix » absent ou trop court');
     if (!sourceOfficielle(c.source)) dire('« source » : référence officielle précise attendue (article de loi ou de règlement, ou BOI complet)');
-    if (!/^\d{4}-\d\d-\d\d$/.test(String(c.date_texte ?? ''))) dire('« date_texte » : date de la version du texte lue, AAAA-MM-JJ');
+    if (!jourReel(c.date_texte)) dire('« date_texte » : date de la version du texte lue, AAAA-MM-JJ');
     if (!rempli(c.passage)) dire('« passage » : phrase du texte officiel qui justifie la règle');
-    if (!/^20\d\d$/.test(String(c.premiere_annee ?? ''))) dire('« premiere_annee » : première année où la règle s’applique');
+    if (!/^(?:19|20)\d\d$/.test(String(c.premiere_annee ?? ''))) dire('« premiere_annee » : première année où la règle s’applique');
     if (c.verdict !== 'pro') dire('« verdict » de l’expert-comptable absent ou différent de « pro »');
-    if (!serre(c.relecteur) || ANONYME.test(serre(c.relecteur))) dire('« relecteur » : nom précis de l’expert-comptable attendu');
+    if (!serre(c.auteur)) dire('« auteur » absent');
+    if (anonyme(c.relecteur)) dire('« relecteur » : nom précis de l’expert-comptable attendu');
     if (memePersonne(c.relecteur, c.auteur) || memePersonne(c.relecteur, fiche?.auteur)) dire('l’expert-comptable est l’auteur : une autre personne est attendue');
     if (memePersonne(c.relecteur, fiche?.relecteur)) dire('l’expert-comptable est aussi le relecteur du code : une autre personne est attendue');
     const brut = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.md$/.test(String(c.rapport)) ? lire(c.rapport) : null, t = serre(brut);
@@ -196,9 +209,13 @@ export function groupesCriteres(brut) {
   let l = null;
   try { l = JSON.parse(String(brut)).criteres; } catch { /* dit ci-dessous */ }
   if (!Array.isArray(l)) return [`Liste des critères illisible (${CRITERES}) : aucun contrôle coupé, affichage seul.`];
-  const de = (g) => l.filter((c) => c?.controle === g).map((c) => c.id), dit = (g, avant, apres = '') => `${avant} (${de(g).length})${apres} : ${de(g).join(', ')}`;
+  const de = (g) => l.filter((c) => c?.controle === g), dit = (g, avant, apres = '') => `${avant} (${de(g).length})${apres} : ${de(g).map((c) => c.id).join(', ')}`;
+  /** @type {Map<string, string[]>} */ const limites = new Map();
+  for (const c of de('recette')) if (c.limite) limites.set(c.limite, [...(limites.get(c.limite) || []), c.id]);
   return [
     dit('recette', 'Critères contrôlés à cette étape'),
+    ...[...limites].map(([m, ids]) => `  limite ${ids.join(', ')} : ${m}`),
+    dit('tests', 'Critères contrôlés par npm test, à l’étape suivante'),
     dit('comptes', 'PAS contrôlés ici', ', portent sur les comptes eux-mêmes'),
     dit('bientôt', 'PAS contrôlés', ', pas encore codés'),
     dit('relecteur', 'PAS contrôlés par un programme', ', au relecteur indépendant'),
@@ -317,8 +334,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   }
   // lot criteres-1 : bilan du lot entier, commit par commit ; une fusion est comparée à ce que la fusion automatique devait donner
   const contenu = (c, f) => { try { return execFileSync('git', ['show', `${c}:${f}`], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
-  const EST_TEST = /^tests\/.+\.(?:test\.js|mjs)$/, EST_PROGRAMME = /^(?!tests\/|docs\/).+\.(?:js|mjs|cjs|py|html)$/;
-  const reglesDe = (t) => { try { return new Map(JSON.parse(t).choix.map((x) => [String(x.id), JSON.stringify(x)])); } catch { return new Map(); } };
+  const societes = (() => { try { return Object.keys(JSON.parse(String(contenu('HEAD', 'config/gestion.json'))).societes).filter((x) => /^[\w-]+$/.test(x)); } catch { return []; } })();
+  const EST_TEST = /^tests\/.+\.(?:test\.js|mjs)$/, EST_PROGRAMME = /^(?!tests\/|docs\/).+\.(?:js|mjs|cjs|py|html|sh)$/;
+  const reglesDe = (t) => { try { return new Map(JSON.parse(t).choix.filter((x) => x && typeof x === 'object').map((x) => [String(x.id), JSON.stringify(x)])); } catch { return new Map(); } };
   for (const r of relus) {
     if (avantCriteres.includes(r) || !taille.get(r)) continue;
     const dire = (m) => erreurs.push(`${r.fiche} : ${m}`);
@@ -329,10 +347,10 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
       for (const f of (parCommit.find((x) => x.c === c)?.f || [])) {
         touches.add(f);
         if (EST_TEST.test(f)) {
-          const n = (x) => compterTests((x && contenu(x, f)) || ''), apres = n(c), avant1 = n(p[0]), avant2 = fusion ? n(p[1]) : null, socle = fusion ? n(b) : null;
+          const n = (x) => { const t = x ? contenu(x, f) : null; return { ...compterTests(t || ''), fichier: t === null ? 0 : 1 }; }, apres = n(c), avant1 = n(p[0]), avant2 = fusion ? n(p[1]) : null, socle = fusion ? n(b) : null;
           const ecart = (k) => apres[k] - (avant2 && socle ? avant1[k] + avant2[k] - socle[k] : avant1[k]);
-          const t = bilan.get(f) || { tests: 0, sautes: 0 };
-          bilan.set(f, { tests: t.tests + ecart('tests'), sautes: t.sautes + ecart('sautes') });
+          const t = bilan.get(f) || { tests: 0, sautes: 0, fichier: 0 };
+          bilan.set(f, { tests: t.tests + ecart('tests'), sautes: t.sautes + ecart('sautes'), fichier: t.fichier + ecart('fichier') });
           if (!fusion && Number(git('diff-tree', '--root', '--no-commit-id', '--numstat', '-r', c, '--', f).split('\t')[0]) > 0) testAjoute = true;
         }
         if (f === JOURNAL) {
@@ -345,15 +363,18 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
         }
       }
     }
+    // règle ajoutée puis retirée, ou remise comme avant, dans le même lot : rien n'a changé
+    const debut = reglesDe(contenu(r.base, JOURNAL)), fin = reglesDe(contenu('HEAD', JOURNAL));
+    for (const id of [...regles]) if (debut.get(id) === fin.get(id)) regles.delete(id);
     let choix = null;
-    const calcul = [...touches].some(estCalculComptable);
+    const calcul = [...touches].some((f) => estCalculComptable(f, societes));
     if (calcul) { try { choix = JSON.parse(String(contenu('HEAD', JOURNAL))).choix; } catch { /* dit par defautsRegles */ } }
     for (const m of defautsRegles({ fiche: r.l, choix, lire: (f) => contenu('HEAD', f), calcul, touchees: [...regles] })) dire(m);
     if ([...touches].some((f) => EST_PROGRAMME.test(f)) && !testAjoute && !rempli(r.l.sans_test)) dire('programme changé sans aucun test ajouté ni changé : ajouter un test, ou écrire la raison dans « sans_test »');
     for (const [f, t] of bilan) {
-      if (t.tests >= 0 && t.sautes <= 0) continue;
+      if (t.tests >= 0 && t.sautes <= 0 && t.fichier >= 0) continue;
       const nom = f.split('/').pop() || f;
-      if (!rempli(r.l.tests_retires) || !r.l.tests_retires.includes(nom)) dire(`${f} : ${t.tests < 0 ? `${-t.tests} test(s) retiré(s)` : `${t.sautes} test(s) sauté(s) en plus`} : raison à écrire dans « tests_retires », avec le nom du fichier (fichier renommé : le dire aussi)`);
+      if (!rempli(r.l.tests_retires) || !r.l.tests_retires.split(/[\s,;:()«»"'`]+/).some((x) => x.split('/').pop() === nom)) dire(`${f} : ${t.fichier < 0 ? 'fichier de tests retiré' : t.tests < 0 ? `${-t.tests} test(s) retiré(s)` : `${t.sautes} test(s) sauté(s) en plus`} : raison à écrire dans « tests_retires », avec le nom du fichier (fichier renommé : le dire aussi)`);
     }
   }
   // un commit peut être couvert par deux fiches (lots poussés ensemble) : une seule fiche en règle suffit

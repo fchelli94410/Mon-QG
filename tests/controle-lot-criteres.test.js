@@ -21,8 +21,8 @@ const juger = ({ fiche = {}, regle = {}, rapport = RAPPORT, touchees = [], calcu
 }).join('\n');
 
 test('source officielle : un article ou un BOI complet, pas un titre seul', () => {
-  for (const s of ['CGI art. 269-2-c', 'PCG art. 112-2', 'C. com. R123-174', 'CGCT art. L2333-29', 'LPF art. L169, L190, R*196-1', 'Code de la sécurité sociale art. L611-1', 'BOI-BIC-BASE-20-10 § 140', 'Code de commerce L123-22']) assert.equal(sourceOfficielle(s), true, s);
-  for (const s of ['', null, 'PCG 2025', 'BOFiP', 'BOI-BIC', 'comme le cabinet', 'règlement ANC 2014-03', 'site impots.gouv.fr']) assert.equal(sourceOfficielle(s), false, String(s));
+  for (const s of ['CGI art. 269-2-c', 'PCG art. 112-2', 'C. com. R123-174', 'CGCT art. L2333-29', 'LPF art. L169, L190, R*196-1', 'Code de la sécurité sociale art. L611-1', 'BOI-BIC-BASE-20-10 § 140', 'Code de commerce L123-22', 'article 39 du CGI', 'art. 269-2-c du CGI', 'articles L. 123-12 à L. 123-14 du code de commerce', 'loi n° 2008-776 du 4 août 2008 art. 7', 'décret n° 83-1020 article 3', 'BOI-BAREME-000001', 'CGI 39']) assert.equal(sourceOfficielle(s), true, s);
+  for (const s of ['', null, 'PCG 2025', 'BOFiP', 'BOI-BIC', 'comme le cabinet', 'règlement ANC 2014-03', 'site impots.gouv.fr', 'le code du fichier art. 12', 'code postal L75', 'PCG version A 2025', 'CGI ; art. 39 du contrat']) assert.equal(sourceOfficielle(s), false, String(s));
 });
 
 test('le tableau « travail pro » juge les sources comme la recette', () => {
@@ -32,13 +32,13 @@ test('le tableau « travail pro » juge les sources comme la recette', () => {
 });
 
 test('chemins : calcul comptable oui ; transport, lecteurs, écrans et agenda non', () => {
-  for (const f of ['compta/faits/journal.js', 'compta/preuves/liasse.js', 'api/_compta_journal.js', 'api/_lmnp_calculs.js', 'api/_societe_commun.js', 'api/_registre39c.js', 'api/_fec.js', 'config/fiscalite.json', 'config/journal-entites.json', JOURNAL, 'robots/pointage_regles.mjs', 'compta/ecarts-acceptes.json']) assert.equal(estCalculComptable(f), true, f);
-  for (const f of ['api/_compta_mails.js', 'api/_compta_acces.js', 'api/_compta_cache_robot.js', 'config/lecteurs.json', 'public/compta.js', 'api/_coeur/base.js', 'docs/PLAN-RECONSTRUCTION.md', 'tests/fec.test.js', 'compta/preuves/ocr2.py', 'config/calendrier.json']) assert.equal(estCalculComptable(f), false, f);
+  for (const f of ['compta/faits/journal.js', 'compta/preuves/liasse.js', 'api/_compta_journal.js', 'api/_lmnp_calculs.js', 'api/_societe_commun.js', 'api/_registre39c.js', 'api/_fec.js', 'api/_soc1.js', 'api/_soc1_2025.js', 'config/soc1.json', 'config/fiscalite.json', 'config/journal-entites.json', JOURNAL, 'robots/pointage_regles.mjs', 'compta/ecarts-acceptes.json']) assert.equal(estCalculComptable(f, ['soc1']), true, f);
+  for (const f of ['api/_compta_mails.js', 'api/_compta_acces.js', 'api/_compta_cache_robot.js', 'config/lecteurs.json', 'public/compta.js', 'api/_coeur/base.js', 'docs/PLAN-RECONSTRUCTION.md', 'tests/fec.test.js', 'compta/preuves/ocr2.py', 'config/calendrier.json', 'api/_soc12.js', 'api/_compta_mails.js']) assert.equal(estCalculComptable(f, ['soc1']), false, f);
 });
 
 test('chaque fichier de calcul nommé dans la liste existe (un renommage ne passe pas inaperçu)', () => {
   const suivis = execFileSync('git', ['ls-files', 'api', 'config', 'compta', 'robots'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n');
-  assert.ok(suivis.filter(estCalculComptable).length > 100);
+  assert.ok(suivis.filter((f) => estCalculComptable(f)).length > 100);
   for (const f of ['api/_foncier.js', 'api/_dri3916.js', 'api/_regime.js', 'api/_simulations.js', 'api/_cloture.js', 'robots/virements_internes.mjs', 'config/liasse_is.json']) assert.ok(suivis.includes(f) && estCalculComptable(f), f);
 });
 
@@ -53,7 +53,7 @@ test('calcul touché sans règle changée : une ligne « aucune : raison » suff
 });
 
 test('texte officiel, date, passage, année, avis : chaque manque est nommé', () => {
-  for (const [champ, v, dit] of [['source', 'PCG 2025', /source/], ['date_texte', '', /date_texte/], ['passage', 'court', /passage/], ['premiere_annee', '', /premiere_annee/], ['premiere_annee', 'bientôt', /premiere_annee/], ['verdict', '', /verdict/], ['relecteur', '', /relecteur/], ['rapport', 'docs/lots/autre.md', /rapport/]]) assert.match(juger({ regle: { [champ]: v } }), dit, `${champ} = ${v}`);
+  for (const [champ, v, dit] of [['source', 'PCG 2025', /source/], ['date_texte', '', /date_texte/], ['date_texte', '9999-99-99', /date_texte/], ['date_texte', '2025-02-30', /date_texte/], ['auteur', '', /auteur/], ['passage', 'court', /passage/], ['premiere_annee', '', /premiere_annee/], ['premiere_annee', 'bientôt', /premiere_annee/], ['verdict', '', /verdict/], ['relecteur', '', /relecteur/], ['rapport', 'docs/lots/autre.md', /rapport/]]) assert.match(juger({ regle: { [champ]: v } }), dit, `${champ} = ${v}`);
   assert.match(juger({ fiche: { regles_comptables: ['inconnue'] } }), /inconnue.*absente/);
 });
 
@@ -61,7 +61,8 @@ test('l’expert-comptable n’est ni l’auteur ni le relecteur du code', () =>
   assert.match(juger({ fiche: { relecteur: 'agents aaaaaaaaaaaaa1111 et accccccccccc3333' } }), /relecteur du code/);
   assert.match(juger({ fiche: { relecteur: ' AGENT  aaaaaaaaaaaaa1111' } }), /relecteur du code/);
   assert.match(juger({ fiche: { auteur: 'agent aaaaaaaaaaaaa1111' } }), /auteur/);
-  assert.match(juger({ regle: { relecteur: 'agent indépendant' }, rapport: RAPPORT.replaceAll('agent aaaaaaaaaaaaa1111', 'agent indépendant') }), /nom précis/);
+  assert.match(juger({ fiche: { relecteur: 'agent AAAAAAAAAAAAA1111 bis' } }), /relecteur du code/);
+  for (const nom of ['agent indépendant', 'agent expert-comptable', 'relecteur expert-comptable', 'expert-comptable senior', 'sous-agent', 'un autre agent', 'agent expert-comptable indépendant']) assert.match(juger({ regle: { relecteur: nom }, rapport: RAPPORT.replaceAll('agent aaaaaaaaaaaaa1111', nom) }), /nom précis/, nom);
 });
 
 test('règle changée après l’avis : refusée, le rapport doit recopier la règle actuelle', () => {
@@ -82,12 +83,21 @@ test('règle ajoutée ou changée dans le journal : citée, ou mise en attente a
 test('journal des règles illisible : refusé, jamais accepté en silence', () => {
   const d = defautsRegles({ fiche: { regles_comptables: 'aucune : relance d’une lecture coupée' }, choix: null, lire: () => null, calcul: true, touchees: [] }).join('\n');
   assert.match(d, /decisions-compta\.json illisible/);
+  for (const choix of [[null, REGLE], [REGLE, { choix: 'sans identifiant' }], [REGLE, { ...REGLE, choix: 'ancienne version' }]]) assert.match(juger({ choix }), /decisions-compta\.json illisible/);
 });
 
 test('compter les tests : sous-tests compris, commentaires et .test() des expressions exclus', () => {
   assert.deepEqual(compterTests("test('a', () => {});\n  await t.test('b', f);\n// test('c')\nif (/x/.test(s)) {}\n"), { tests: 2, sautes: 0 });
   assert.deepEqual(compterTests("test('a', { skip: true }, f);\ntest.only('b', f);\ntest.skip('c', f);\n"), { tests: 3, sautes: 3 });
   assert.deepEqual(compterTests(''), { tests: 0, sautes: 0 });
+  assert.deepEqual(compterTests("const testD = testDonnees('x/');\ntestD('a', f);\nit('b', f);\n/* test('c', f);\n*/\n"), { tests: 2, sautes: 0 }, 'tests sur vrais papiers comptés, bloc mis en commentaire exclu');
+  assert.deepEqual(compterTests("test('a', { skip: !chromium && 'absent' }, f);\nconst x = { todo: 3 };\n"), { tests: 1, sautes: 0 }, 'saut sous condition et simple donnée : pas des tests sautés');
+});
+
+test('chaque fichier de tests du dépôt a au moins un test compté (sinon un retrait ne se verrait pas)', () => {
+  const l = execFileSync('git', ['ls-files', 'tests'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.test.js'));
+  assert.ok(l.length > 100);
+  assert.deepEqual(l.filter((f) => !compterTests(lireDepot(f)).tests), []);
 });
 
 test('liste des critères : 113, chacun dans un seul groupe, aucun « relecteur » affiché comme contrôlé', () => {
@@ -95,10 +105,14 @@ test('liste des critères : 113, chacun dans un seul groupe, aucun « relecteur 
   assert.equal(j.criteres.length, 113);
   assert.equal(new Set(j.criteres.map((c) => c.id)).size, 113);
   const g = groupesCriteres(lireDepot(CRITERES));
-  assert.match(g[0], /^Critères contrôlés à cette étape \(21\) : .*C1, C2, C3/);
-  assert.match(g[1], /PAS contrôlés ici \(25\).*comptes/);
-  assert.match(g[2], /PAS contrôlés \(5\).*pas encore codés/);
-  assert.match(g[3], /PAS contrôlés par un programme \(62\).*relecteur/);
+  const ligne = (x) => g.find((y) => x.test(y)) || '';
+  assert.match(ligne(/^Critères contrôlés à cette étape/), /\(16\) : .*C1, C2, C3/);
+  assert.match(ligne(/npm test/), /\(5\) : 54, 55, 64, 69, 73$/);
+  assert.match(ligne(/PAS contrôlés ici/), /\(25\).*comptes/);
+  assert.match(ligne(/pas encore codés/), /PAS contrôlés \(5\)/);
+  assert.match(ligne(/PAS contrôlés par un programme/), /\(62\).*relecteur/);
+  assert.match(ligne(/limite C1 /), /au relecteur.*public\//);
+  assert.match(ligne(/limite .*65/), /affaibli/);
   assert.deepEqual(groupesCriteres('{cassé'), ['Liste des critères illisible (docs/lancements/CRITERES.json) : aucun contrôle coupé, affichage seul.']);
 });
 
@@ -174,6 +188,26 @@ test('recette : tests retirés sur main par un autre fil et reçus par fusion = 
   const b2 = q.g('rev-parse', 'origin/main');
   q.g('update-ref', 'refs/remotes/origin/main', m2);
   assert.match(q.finir(c, { base: b2 }), /tests\/a\.test\.js/);
+});
+
+test('recette : fichier de tests supprimé = refusé, même sans test compté dedans ; le nom d’un autre fichier ne suffit pas', () => {
+  const r = depot(); r.lancer();
+  r.g('update-ref', 'refs/remotes/origin/main', r.commit({ 'tests/verif.mjs': 'ok(1);\n' }));
+  const base = r.g('rev-parse', 'origin/main');
+  const c = r.commit({ 'api/a.js': '2\n', 'tests/verif.mjs': null, 'tests/a.test.js': `${DEUX}test('c', f);\n` });
+  assert.match(r.finir(c, { base }), /verif\.mjs : fichier de tests retiré/);
+  assert.match(r.finir(c, { base, tests_retires: 'autre-verif.mjs : remplacé par a.test.js' }), /verif\.mjs/);
+  assert.equal(r.finir(c, { base, tests_retires: 'tests/verif.mjs : remplacé par a.test.js' }), '');
+});
+
+test('recette : société lue dans config/gestion.json ; règle ajoutée puis retirée dans le lot = rien à citer', () => {
+  const r = depot(); r.lancer();
+  r.commit({ 'config/gestion.json': '{"societes":{"soc1":{}}}\n', 'api/_soc1.js': '1\n', [JOURNAL]: '{"choix":[{"id":"essai"}]}\n' });
+  const c = r.commit({ [JOURNAL]: '{"choix":[]}\n', 'tests/a.test.js': `${DEUX}test('c', f);\n` });
+  assert.equal(r.finir(c, AUCUNE), '');
+  const q = depot(); q.lancer();
+  const c2 = q.commit({ 'config/gestion.json': '{"societes":{"soc1":{}}}\n', 'api/_soc1.js': '1\n', 'tests/a.test.js': `${DEUX}test('c', f);\n` });
+  assert.match(q.finir(c2), /regles_comptables/);
 });
 
 test('recette : lot commencé avant l’arrivée des critères = exempté', () => {
