@@ -262,6 +262,19 @@
       "relecteur": "agent a02de06b622933a6a",
       "rapport": "docs/lots/LOT-A27c-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-journal-passage",
+      "date": "2026-12-23",
+      "choix": "Location meublée d'une personne physique dont les opérations passent par ses comptes personnels, comptes absents du bilan déposé. Le journal suit chaque compte bancaire par un compte 512 « de passage » : ouvert au 1er janvier par le 108 pour son solde imprimé, soldé au 31 décembre par le 108 après contrôle avec le relevé. Le bilan ne porte donc aucune banque, comme le bilan déposé, et le 108 (compte de l'exploitant) reçoit toute opération privée. Moyen de contrôle interne : aucun texte lu ne parle de comptes « de passage ». Les écritures de passage (ouverture et clôture des 512, virements, opérations privées) sont sans effet sur le résultat. La date retenue pour un achat par carte peut, elle, changer l'exercice de la charge. Comptes soldés avant validation : 471 (opération pas encore imputée), 580 (virement entre deux comptes suivis), un 467 pour la carte à débit différé (compte de passage soldé ; une dette de carte restant au 31/12 relèverait du 468). Date d'achat par carte : choix de méthode, la charge suivant son engagement et non son paiement ; la date d'achat remplace celle de la facture quand celle-ci n'est pas lue. Exceptions : achat de l'exercice précédent = 1er janvier contre 108, jamais une charge de l'exercice ; date absente ou postérieure au prélèvement = date du prélèvement, à prouver. Achats de décembre prélevés en janvier : non traités ici, donc journal gardé en brouillon. Les autres dépenses sont à la date de banque : le rattachement à l'année (dettes, créances, stocks, avances) vient des écritures de fin d'année, hors de cette règle. Vaut tant qu'aucun compte bancaire n'est inscrit au bilan",
+      "source": "Plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), intitulés lus : 108 « Compte de l'exploitant », 467 « Divers comptes débiteurs et produits à recevoir », 471 à 473 « Comptes d'attente », 512 « Banques », 58 « Virements internes » (580 : subdivision) ; articles de fonctionnement non lus. BOI-BIC-BASE-10-10 § 190 (03/02/2016), par analogie seulement : il vise une dette contractée auprès d'un tiers, que l'exploitant individuel peut garder hors de ses écritures ; aucun texte lu ne l'étend aux comptes bancaires personnels",
+      "date_texte": "2016-02-03",
+      "passage": "(à propos d'une dette envers un tiers) « regarder l'opération comme étrangère à l'exploitation de son entreprise et ne point la retracer dans ses écritures comptables »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a51fb8c0377fc4904",
+      "rapport": "docs/lots/LOT-A77a-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     }
   ]
 }
