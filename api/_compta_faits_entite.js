@@ -30,14 +30,19 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
   // lot C2-SCI-A : comptes annuels des SCI = un dossier par SCI, chemin complet depuis la racine du OneDrive (hors racine de l'entité)
   if (sorte === 'sci') return { dossier: null, motif: null, siren_entite: String(p.siren_entite), liste: (p.liste || []).map((/** @type {any} */ x) => ({ sci: String(x.id), siren_sci: String(x.siren), dossier: sub(x.chemin), motif: new RegExp(sub(x.motif)) })) };
   // lot C2-FG1a-1 : attestation de détention du capital (dossier juridique de l'entité) ; SIREN et signatures vues passés au jeu
-  if (sorte === 'jur') return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: new RegExp(sub(p.attestation)), jur: { siren_entite: String(p.siren_entite), signes: Array.isArray(p.signes) ? p.signes : [] } };
+  // lot C2-FG1a-3 : + statuts ; listage = fichiers passant au moins un motif ; motifs passés au jeu (classement par le nom actuel)
+  if (sorte === 'jur') {
+    const motifs = Object.fromEntries(['attestation', 'statuts'].filter((k) => typeof p[k] === 'string').map((k) => [k, new RegExp(sub(p[k]))]));
+    const ms = Object.values(motifs);
+    return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: { test: (/** @type {string} */ nom) => ms.some((m) => m.test(nom)) }, jur: { siren_entite: String(p.siren_entite), signes: Array.isArray(p.signes) ? p.signes : [], motifs } };
+  }
   return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: new RegExp(sub(p.motif)) };
 }
 
 /**
  * @param {string} at @param {number} an @param {string} entite @param {string} sorte
  * @param {{ pieces?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, reglages?: { dossier: string | null, motif: RegExp | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, reglages?: { dossier: string | null, motif: { test: (s: string) => boolean } | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
  */
 export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -79,11 +84,11 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   const lus = [];
   for (const x of pdfs) {
     const n = nouveaux.get(x.empreinte);
-    if (n) { lus.push(n); continue; }
+    if (n) { lus.push({ ...n, nom: x.nom }); continue; } // lot C2-FG1a-3 : nom ACTUEL du listage, copie par fichier
     const dv = existants.get(cle(x.empreinte));
     const l = (await faits.faitsDuDoc(sorte, cle(x.empreinte))).filter(([, y]) => y.texte_sha === dv.texte_sha);
     // les refus du grand livre ne sont pas des faits : relus du jeu actif s'il porte ce document
-    lus.push({ doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
+    lus.push({ nom: x.nom, doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
   }
   const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte), E, an, lus, d.maintenant || new Date(), r.liste ? r.liste.map((z) => z.sci) : [], r.jur || null);
   const deja = !nouveaux.size && actif && actif.cle === jeu[0];
