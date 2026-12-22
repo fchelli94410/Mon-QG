@@ -1,0 +1,78 @@
+{
+  "lot": "scans-garder-1",
+  "demande": [
+    "Un texte de scan sain n'est plus jamais abandonné après trois échecs ou 30 jours : il reste en attente",
+    "Il se voit : nombre de textes remis en attente à ce passage affiché dans le journal du robot Mémoire (pas le total de tous les lots)"
+  ],
+  "existant": "api/_scans.js › importerScans (essai de chaque texte) et garderReste : mêmes lots « reste », relus une fois par jour, même compteur en_attente. Hors de ce lot, gardés dans les fichiers du projet : recherche lente, alerte, compteurs complets, ordre de lecture des vieux « restes », vieux texte qui peut remplacer un plus récent (risque d'aujourd'hui, inchangé)",
+  "preuve_de_fin": "Tests des cas verts, suite à 0 échec ; en ligne, le journal du robot Mémoire porte le compteur « en_attente » dès qu'un « reste » est lu",
+  "cas_reels": [
+    {
+      "cas": "Lot neuf, texte dont la recherche rate trois fois",
+      "attendu": "mis de côté dans le « reste » pour que le lot avance, comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "« Reste » relu le lendemain, avec un texte à trois échecs (déposé avant ou après cette correction)",
+      "attendu": "le texte est de nouveau cherché ; trouvé, il est rangé",
+      "piege": true
+    },
+    {
+      "cas": "Dans un « reste », la recherche d'un texte rate encore",
+      "attendu": "ce texte attend le lendemain ; les autres textes et les autres lots sont cherchés ; l'erreur est dite",
+      "piege": true
+    },
+    {
+      "cas": "Même « reste » relu le même jour",
+      "attendu": "pas relu, comme aujourd'hui : pas de boucle",
+      "piege": true
+    },
+    {
+      "cas": "« Reste » de plus de 30 jours, fichier toujours inconnu de la base",
+      "attendu": "jamais renommé « fait » : gardé et compté en attente",
+      "piege": true
+    },
+    {
+      "cas": "Fichier apparu dans la base après 40 jours",
+      "attendu": "son texte est rangé, le « reste » vide est renommé « fait »",
+      "piege": false
+    },
+    {
+      "cas": "« Reste » coupé par le temps",
+      "attendu": "repris au passage suivant, ses textes gardés, comme aujourd'hui",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Lot qui n'est pas du JSON : gardé, erreur dite, comme aujourd'hui",
+    "service_sature": "Base qui dépasse le délai : au pire tous les textes attendent dans un « reste », relu le lendemain ; aucun perdu",
+    "donnee_absente": "Fichier absent de la base : en attente sans limite de durée"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agent Sonnet indépendant (avis avant code)",
+    "verdict": "pro",
+    "avis": "Comparé au comportement actuel : ni texte perdu, ni boucle, ni nouveau blocage des lots neufs. Limites à écrire : les « reste » s'accumulent et sont tous ouverts à chaque passage ; en_attente ne compte que ceux lus à ce passage. Garder l'erreur dite pour chaque recherche ratée. Une version plus large avait reçu deux « non » : réduite à ce morceau."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot demandé par le coordinateur le 22/12, avant les cases FCI ; lot date-montant en ligne"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil des robots a écrit ne plus toucher api/_scans.js ; aucune branche récente ne le modifie"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée réelle nécessaire : règles de garde éprouvées avec des lots inventés dans tests/scans.test.js"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Accumulation des « reste » dans le temps : écrite comme limite, ordre de lecture prévu dans un lot suivant ; aucun texte supprimé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : l'abandon à 30 jours revient, les lots restent dans OneDrive, aucune donnée effacée"
+    }
+  }
+}
