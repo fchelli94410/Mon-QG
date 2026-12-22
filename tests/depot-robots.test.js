@@ -158,5 +158,5 @@ test('D479 : les tâches Windows ne changent que sur ordre ; mise à jour avant 
   assert.ok(p.indexOf("if (-not $Appliquer)") > 0 && p.indexOf("if (-not $Appliquer)") < p.indexOf('Set-Reglages $nouveau'));
   assert.ok(p.indexOf('Out-File') < p.indexOf('Set-Reglages $nouveau'), 'ancien réglage gardé avant');
   assert.match(p, /--maj >> .*& .*lancer-ranger\.bat/); assert.doesNotMatch(p, /Unregister|Remove-Item/);
-  assert.match(p, /--hors-service\n  if \(\$LASTEXITCODE -ne 0\) \{ throw/, 'alerte pas arrêtée = dit, jamais passé sous silence');
+  assert.match(p, /--hors-service\r?\n  if \(\$LASTEXITCODE -ne 0\) \{ throw/, 'alerte pas arrêtée = dit, jamais passé sous silence');
 });

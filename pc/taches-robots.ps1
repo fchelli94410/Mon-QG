@@ -37,7 +37,7 @@ function Test-Reglages($voulu) {
 
 function Stop-Alerte {
   node $maj --hors-service
-  if ($LASTEXITCODE -ne 0) { throw 'taches remises a leur ancien reglage, mais alerte de retard pas arretee : relancer "node pc\depot-robots.mjs --hors-service"' }
+  if ($LASTEXITCODE -ne 0) { throw 'alerte de retard pas arretee ; verifier les deux taches, puis relancer "node pc\depot-robots.mjs --hors-service"' }
 }
 
 $avant = @(Read-Reglages)
