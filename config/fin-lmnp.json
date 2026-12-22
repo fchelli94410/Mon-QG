@@ -729,8 +729,8 @@
     },
     "comptes_fec": "^63",
     "credits": {
-      "motif": "imp[ôo]t (tf|cfe|th)\\b|d[ée]gr[èe]vement",
-      "source": "mêmes mots que les règles tf, cfe et th de config/classement.json, plus le mot imprimé sur un remboursement"
+      "motif": "imp[ôo]t (tf|cfe|th)\\b|d[ée]gr[èe]?v|(remb|restit)\\S*.*(tax|fonci|\\b(tf|cfe|th)\\b)|taxes? (fonci|d.habit)",
+      "source": "mêmes mots que les règles tf, cfe et th de config/classement.json, plus dégrèvement (entier ou abrégé) et remboursement ou restitution d'une taxe"
     },
     "biens_a_part": {
       "montevrain": {
@@ -754,6 +754,8 @@
       "credit-impot": "crédit d'un impôt local sans traitement écrit : année visée à lire",
       "avis-absent": "aucun avis foncier de l'exercice rangé pour ce bien",
       "releves-incomplets": "relevés de banque de l'exercice non prouvés complets : un débit peut manquer",
+      "numero-en-conflit": "deux avis portent le même numéro avec un montant, une date, un bien ou un débit différent : aucun des deux n'est compté",
+      "avis-autre-domaine": "cotisation foncière reconnue en location meublée par son débit, mais son avis est rangé dans un autre domaine",
       "aucun-avis": "aucun avis d'impôt rangé pour l'exercice"
     }
   }

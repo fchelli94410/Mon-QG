@@ -91,8 +91,9 @@ test('cabinet : écriture au même montant prise une fois, autre montant nommé,
   assert.deepEqual(c.ecritures_sans_avis_prouve.map((/** @type {any} */ x) => x.cle), ['b']); assert.deepEqual(c.avis_sans_ecriture, [{ piece: 'py', montant: 7000 }]);
 });
 test('pannes : rien de prouvé par défaut (avis, banque ou FEC absents, relevés incomplets, montant illisible, débit partagé, règle inconnue)', () => {
+  // relecture 1 : total vide (null) sans aucun avis, jamais zéro
   const vide = impotsTaxes({ an: AN, pieces: null, liens: null, lignes: null, fec: null, biens, quotePart: [], banqueComplete: false, cfg });
-  assert.equal(vide.prouve_centimes, 0); assert.equal(vide.statut, 'a-prouver'); assert.equal(vide.cabinet.total_centimes, null);
+  assert.equal(vide.prouve_centimes, null); assert.equal(vide.cabinet.ecart_centimes, null); assert.equal(vide.statut, 'a-prouver'); assert.equal(vide.cabinet.total_centimes, null);
   for (const x of ['aucun-avis', 'avis-absent', 'releves-incomplets']) assert.ok(raisons(vide).includes(x), x);
   const inc = calcul({ ...simple, banqueComplete: false }); assert.equal(inc.statut, 'a-prouver'); assert.equal(inc.prouve_centimes, 17000);
   for (const plus of [{ montant: null }, { montant: 10.5 }, { date: 'x' }]) refusee(calcul({ ...simple, pieces: [avis('p1', plus)] }), 'avis-illisible');
@@ -111,5 +112,25 @@ test('fin d\'année : impôts rangés dans fin_lmnp, version dans la fraîcheur,
   const f = /** @type {any} */ (await finLmnpBase({ fx: null, an: AN, fec: [], lignes: [Y.l], pieces: [Y.p], liens: [Y.k], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: [{ ...biens[1], type: 'bien' }, { id: 'zz', type: 'commun' }], quotePartLmnp: [] }));
   assert.equal(f.impots.prouve_centimes, 7000); assert.deepEqual(raisons(f.impots), ['releves-incomplets'], 'relevés non prouvés complets ; entrée « commun » jamais un bien');
   assert.ok(f.sources.versions.includes(VERSION_IMPOTS)); assert.ok(f.ouverture && f.cessions && f.acquisitions);
+  const panne = /** @type {any} */ (await finLmnpBase({ fx: null, an: AN, fec: [], lignes: [], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: [], quotePartLmnp: [], impotsDe: () => impotsSur(null) }));
+  assert.ok(panne.erreurs.some((/** @type {string} */ x) => /impôts en panne/.test(x)), 'panne dite dans les erreurs'); assert.ok(panne.ouverture);
   assert.match(impotsSur(/** @type {any} */ (null)).erreur, /impôts en panne/);
+});
+test('relecture 1 (GRAVE) : même numéro mais autre montant, date, bien ou débit : aucun compté ; dégrèvement au même numéro : jamais ignoré', () => {
+  const deux = (/** @type {any} */ plus, /** @type {any[]} */ ...ks) => calcul({ ...simple, pieces: [avis('p1', { numero: 'N1' }), avis('p2', { numero: 'N 1', ...plus })], lignes: [debit('l1'), debit('l2', { montant: -(plus.montant || 10000) })], liens: [lien('p1', 'l1'), ...ks] });
+  for (const plus of [{ montant: 2000 }, { date: `${AN}-09-01` }, { bien: 'by' }, {}]) {
+    const r = deux(plus, lien('p2', 'l2'));
+    refusee(r, 'numero-en-conflit'); assert.deepEqual(r.doublons, []);
+  }
+  const d = calcul({ ...simple, pieces: [avis('p1', { numero: 'N1' }), avis('d', { numero: 'N1', montant: -500 })] });
+  assert.deepEqual(raisons(d), ['degrevement']); assert.equal(d.prouve_centimes, 17000); assert.equal(d.statut, 'a-prouver');
+  // copie du même avis sans lien, comme son original (paiement ambigu) : à prouver, jamais comptée
+  refusee(calcul({ pieces: [avis('p1', { numero: 'N1' }), avis('p2', { numero: 'N1' })], lignes: [debit('l1')] }), 'sans-debit');
+});
+test('relecture 1 (MOYEN) : cotisation foncière à l\'avis rangé ailleurs dite ; remboursement en abrégé dit ; écriture illisible = pas de comparaison', () => {
+  const r = calcul({ ...simple, pieces: [...simple.pieces, avis('pp', { domaine: 'fci', montant: 300 })], lignes: [...simple.lignes, debit('lc', { regle: 'cfe', montant: -300 })], liens: [...simple.liens, lien('pp', 'lc')] });
+  assert.deepEqual(raisons(r), ['avis-autre-domaine']); assert.equal(r.statut, 'a-prouver');
+  for (const libelle of ['VIR DGFIP DEGREVT', 'REMBT TAXE FONCIERE', 'DGFIP RESTITUTION CFE']) assert.deepEqual(raisons(calcul({ ...simple, lignes: [...simple.lignes, debit('c', { regle: null, montant: 500, libelle })] })), ['credit-impot'], libelle);
+  const c = calcul({ ...simple, fec: [{ date: `${AN}-12-31`, compte: '635', debit: 1.5, credit: 0 }] }).cabinet;
+  assert.equal(c.total_centimes, null); assert.equal(c.ecart_centimes, null);
 });

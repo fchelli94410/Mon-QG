@@ -28,13 +28,20 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
   const banque = (lignes || []).filter((l) => l && deLAn(l.date) && entier(l.montant)), parId = new Map(banque.map((l) => [l.id, l]));
   const reliees = new Map((liens || []).filter((x) => x && x.ligne).map((x) => [x.piece, [...new Set(Array.isArray(x.lignes) && x.lignes.length ? x.lignes : [x.ligne])]]));
   const tous = (pieces || []).filter((p) => p && p.type === 'avis-impot');
-  // même numéro d'avis rangé deux fois : un seul compte, celui qui est relié d'abord
+  // copie = même numéro, montant, date et bien, sans débit à elle : un seul avis compte, celui qui est relié d'abord. Même numéro avec un
+  // autre montant, une autre date, un autre bien ou un autre débit : aucun des deux n'est compté (relecture 1, GRAVE) ; un dégrèvement
+  // porte souvent le numéro de son avis : il garde sa propre raison et l'avis reste jugé
   /** @type {Map<string, any>} */ const parNumero = new Map();
   /** @type {any[]} */ const avis = [], doublons = [];
+  /** @type {Set<string>} */ const conflits = new Set();
   for (const p of tous.filter((x) => x.domaine === 'lmnp').sort((a, b) => Number(reliees.has(b.cle)) - Number(reliees.has(a.cle)) || String(a.cle).localeCompare(String(b.cle)))) {
     const n = String(p.numero || '').replace(/\W/g, '');
-    if (n && parNumero.has(n)) { doublons.push({ piece: p.cle, de: parNumero.get(n) }); continue; }
-    if (n) parNumero.set(n, p.cle);
+    const q = n && !(p.montant < 0) ? parNumero.get(n) : null;
+    if (q) {
+      const ds = reliees.get(q.cle) || [], autres = (reliees.get(p.cle) || []).some((/** @type {string} */ id) => !ds.includes(id));
+      if (!autres && q.montant === p.montant && String(q.date) === String(p.date) && (memeBien(q.bien, p.bien) || (q.bien == null && p.bien == null))) { doublons.push({ piece: p.cle, de: q.cle }); continue; }
+      conflits.add(p.cle).add(q.cle);
+    } else if (n && !(p.montant < 0)) parNumero.set(n, p);
     avis.push(p);
   }
   const bienDe = (/** @type {any} */ p) => biens.find((b) => [b.id, b.nom, b.nomCourt].some((x) => memeBien(x, p.bien))) || null;
@@ -52,6 +59,7 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
     if (!entier(p.montant) || p.montant === 0 || !/^\d{4}-\d{2}-\d{2}/.test(String(p.date || ''))) { refus('avis-illisible'); continue; }
     if (!deLAn(p.date)) { if (ls.length) refus('autre-exercice'); continue; } // avis d'une autre année sans débit ici : hors de l'exercice
     if (p.montant < 0) { refus('degrevement'); continue; }
+    if (conflits.has(p.cle)) { refus('numero-en-conflit'); continue; }
     if (p.montant_verifie !== true && p.montant_ocr !== true) { refus('avis-non-verifie'); continue; }
     if (!ls.length) { refus('sans-debit'); continue; }
     if (ls.some((l) => (porte.get(l.id) || 0) > 1)) { refus('debit-partage'); continue; }
@@ -66,11 +74,14 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
     if (part && (refusPart(part.part) !== null || !part.source)) { refus('part-non-prouvee', { detail: part.raison }); continue; }
     prouvees.push({ ...ligne, montant: part ? partCentimes(p.montant, part.part) : p.montant, preuve, ...(part ? { part: part.part } : {}) });
   }
-  // débits et crédits d'impôt local qu'aucun avis n'explique ; une pièce d'un autre domaine reliée = hors location meublée
-  const prises = new Set(tous.flatMap((p) => reliees.get(p.cle) || [])), credit = new RegExp(cfg.credits.motif, 'i');
+  // débits et crédits d'impôt local qu'aucun avis n'explique ; avis d'un autre domaine relié = hors location meublée,
+  // sauf la cotisation foncière, que la règle du débit classe en location meublée : contradiction dite
+  const prises = new Set(avis.concat(doublons.map((d) => ({ cle: d.piece }))).flatMap((p) => reliees.get(p.cle) || []));
+  const ailleurs = new Set(tous.filter((p) => p.domaine !== 'lmnp').flatMap((p) => reliees.get(p.cle) || [])), credit = new RegExp(cfg.credits.motif, 'i');
   for (const l of banque) {
     if (prises.has(l.id)) continue;
     const l0 = { piece: null, numero: null, nature: nature(l), bien: null, date: l.date, avis: null, debits: [l.id], debite: -l.montant };
+    if (ailleurs.has(l.id)) { if (nature(l) === 'cfe') a_prouver.push({ ...l0, raison: 'avis-autre-domaine' }); continue; }
     if (l.montant < 0 && nature(l)) a_prouver.push({ ...l0, raison: nature(l) === 'habitation' ? 'occupant-a-etablir' : 'debit-sans-avis' });
     else if (l.montant > 0 && credit.test(String(l.libelle || ''))) a_prouver.push({ ...l0, raison: 'credit-impot' });
   }
@@ -80,11 +91,12 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
   if (banqueComplete !== true) sans('releves-incomplets');
   // comparaison avec le cabinet : une écriture au même montant qu'une ligne prouvée est prise une seule fois
   const compte = new RegExp(cfg.comptes_fec), ouv = new Set(journauxOuverture);
-  const ecritures = !Array.isArray(fec) ? null : fec.filter((l) => l && deLAn(l.date) && !ouv.has(l.journal) && compte.test(String(l.compte)) && entier(l.debit) && entier(l.credit))
+  const du63 = !Array.isArray(fec) ? null : fec.filter((l) => l && deLAn(l.date) && !ouv.has(l.journal) && compte.test(String(l.compte)));
+  const ecritures = !du63 || du63.some((l) => !entier(l.debit) || !entier(l.credit)) ? null : du63 // une écriture illisible : aucune comparaison
     .map((l) => ({ cle: l.cle || null, compte: String(l.compte), libelle: String(l.libelle || ''), montant: l.debit - l.credit }));
   const restantes = ecritures ? [...ecritures] : [], sansEcriture = [];
   for (const x of prouvees) { const i = restantes.findIndex((y) => y.montant === x.montant); if (i >= 0) restantes.splice(i, 1); else sansEcriture.push({ piece: x.piece, montant: x.montant }); }
-  const prouve = somme(prouvees), cabinet = ecritures ? somme(ecritures) : null;
+  const prouve = avis.some((p) => deLAn(p.date)) ? somme(prouvees) : null, cabinet = ecritures ? somme(ecritures) : null;
   return { version: VERSION_IMPOTS, an, case: '244', regle: cfg.regle, statut: a_prouver.length ? 'a-prouver' : 'prouvee', prouve_centimes: prouve, prouvees, a_prouver, doublons,
-    cabinet: { role: 'comparaison', total_centimes: cabinet, ecart_centimes: cabinet === null ? null : prouve - cabinet, ecritures_sans_avis_prouve: restantes, avis_sans_ecriture: sansEcriture } };
+    cabinet: { role: 'comparaison', total_centimes: cabinet, ecart_centimes: cabinet === null || prouve === null ? null : prouve - cabinet, ecritures_sans_avis_prouve: restantes, avis_sans_ecriture: sansEcriture } };
 }

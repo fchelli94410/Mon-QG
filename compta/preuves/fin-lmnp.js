@@ -151,14 +151,14 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
  *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, pieces?: any[], liens?: any[], biensLmnp?: any[], quotePartLmnp?: string[],
- *   declarationsGerants?: Record<string, any>, controler?: (r: any, e: any) => string[] }} e
+ *   declarationsGerants?: Record<string, any>, impotsDe?: (e: any) => any, controler?: (r: any, e: any) => string[] }} e
  *   declarationsGerants : déclarations par bien (défaut : config) ; controler : contrôle (tests : espion)
  *   biens : config/fin-lmnp.json › part_privee.biens ; banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) :
  *   lus ici (jeu « releves ») ou false ; lot A-5a-3 : pieces et liens du recalcul des liens ; biensLmnp, quotePartLmnp : config par
  *   défaut (tests : biens inventés) ; faits des gérants et complétude jamais reçus de l'appelant
  */
 export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, pieces = [], liens = [], biensLmnp = BIENS_LMNP, quotePartLmnp = QUOTE_PART_A_PROUVER,
-  declarationsGerants = CR.biens, controler = controlerAcquisitions }) {
+  declarationsGerants = CR.biens, impotsDe = impotsSur, controler = controlerAcquisitions }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null;
   /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, relevesJeu = null;
@@ -198,7 +198,8 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const ac = ger.lignes ? acquisitionsControlees({ an, fec, journauxOuverture, lignes, pieces, liens, lignesGerant: ger.lignes, biens: biensLmnp, quotePart: quotePartLmnp, preuves },
       { controler }) : null;
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
-    const impots = impotsSur({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
+    const impots = impotsDe({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
+    if (impots.erreur) erreurs.push(impots.erreur);
     return { ouverture, cessions, part_privee, impots, acquisitions, completude, erreurs, sources: src, sources_sha };
   } catch (x) {
     // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
