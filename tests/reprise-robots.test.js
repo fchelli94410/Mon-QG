@@ -197,7 +197,7 @@ test('place de la base : fermée puis rouverte = de nouveau au Journal ; tant qu
   assert.equal((await ouvertesTechniques(c.base)).length, 1);
 });
 test('tri vert sans preuve (« déjà en cours ») : la surveillance ne ferme pas son alerte à sa place', () => {
-  assert.match(yml('surveillance'), /\n  retabli:\n[^\n]*\n[^\n]*\n    if: [^\n]*conclusion == 'success' && github\.event\.workflow\.name != 'Tri des mails'\n/);
+  assert.match(yml('surveillance'), /\n  retabli:\n[^\n]*\n[^\n]*\n    if: github\.event_name == 'workflow_dispatch' \|\| \(github\.event\.workflow_run\.conclusion == 'success' && github\.event\.workflow\.name != 'Tri des mails'\)\n/);
   assert.match(yml('tri-mails'), /^name: Tri des mails$/m);
   assert.match(yml('tri-mails'), /if: success\(\) && steps\.tri\.outputs\.reussi == '1'[\s\S]*quoi=retabli/, 'il la ferme lui-même');
 });

@@ -82,7 +82,7 @@ test('C9 : sans cible (autre robot, phrase d’un commit, titre vide) = le nom d
 
 test('C9 : le nom fixe du robot vient de workflow.name (GitHub met le titre du passage dans workflow_run.name)', () => {
   const y = yml('surveillance');
-  assert.equal(y.match(/\n {10}NOM: \$\{\{ github\.event\.workflow\.name \|\| github\.event\.workflow_run\.name \}\}\n {10}TITRE: \$\{\{ github\.event\.workflow_run\.display_title \}\}\n/g)?.length, 2);
+  assert.equal(y.match(/\n {10}NOM: \$\{\{ (?:inputs\.robot \|\| )?github\.event\.workflow\.name \|\| github\.event\.workflow_run\.name \}\}\n {10}TITRE: \$\{\{ github\.event\.workflow_run\.display_title \}\}\n/g)?.length, 2);
   assert.doesNotMatch(y, /workflow_run\.name [!=]=/);
 });
 
@@ -91,4 +91,15 @@ test('C9 : le nom le plus long tient en 60 signes ; robots surveillés sous leur
   assert.equal(long, `${nomDe(J)} · CHELSY · 2025 · charge · essai`); assert.ok(long.length <= 60, String(long.length));
   assert.ok(titre(C, { an: '2025', sans_cache: 'oui', date: 'x' }).length <= 60);
   for (const f of [J, I, C, S, P]) { assert.equal(titre(f), nomDe(f)); assert.ok(yml('surveillance').includes(`'${nomDe(f)}'`), f); }
+});
+
+test('C9 : une alerte jamais rejouée (faute de saisie) se ferme à la main, à son nom exact, sans toucher les autres', async () => {
+  const y = yml('surveillance');
+  assert.match(y, /\n {2}workflow_dispatch:\n {4}inputs:\n {6}robot:\n[^\n]*\n {8}required: true\n/);
+  assert.equal(y.match(/inputs\.robot/g)?.length, 1); assert.match(y.slice(y.indexOf("- name: Fermer l'alerte du robot")), /NOM: \$\{\{ inputs\.robot \|\|/);
+  assert.equal(y.match(/event_name == 'workflow_dispatch'/g)?.length, 1, 'lancé à la main : seulement la fermeture');
+  const faute = `${nomDe(S)} · oragne`, k = coeur({ qui: 'garde', base: baseMemoire(), aujourdhui: () => '2026-12-22' });
+  for (const robot of [faute, nomDe(S)]) await alerte({ robot, lien: 'l' }, { k, quand: '2026-12-22', noterJournal: async () => {} });
+  await retabli({ robot: robotEnvoye('retabli', faute, '') }, { k });
+  assert.deepEqual((await pannesEcran(k.base)).map((p) => p.robot), [nomDe(S)]);
 });
