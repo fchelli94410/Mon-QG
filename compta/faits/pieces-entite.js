@@ -278,7 +278,7 @@ export function faitsPiece(sorte, p) {
     if (!p.sci) throw new Error('SCI de la pièce non réglée');
     const r = lireComptesSci(p.texte, p.sci);
     faits.push([cleFait({ type: 'sci', sha: p.empreinte, position: 0, version }), { reference: p.sci.id, date: r.exercice, montant: r.resultat_n1,
-      champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, ...(r.capitaux || {}), ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
+      champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, rf_associe: r.rf_associe, raison_rf: r.raison_rf, ...(r.capitaux || {}), ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) };
   }
   if (sorte === 'jur') { // lot C2-FG1a-1 / FG1a-3 : chaque pièce passée à TOUS les lecteurs (0 = attestation, 1 = statuts, 2 = PV à résolutions, 3 = PV de l'associé unique), refus dans les faits ;
@@ -372,7 +372,8 @@ export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = [], jur
       const [k, v] = /** @type {[string, any]} */ (ls[0].faits.find(([, y]) => y.champs && y.champs.sci === id));
       if (v.champs.refus) { aProuver.push(`SCI ${id} : ${v.champs.refus}`); continue; }
       sci.push({ id, doc: ls[0].doc[0], fait: k, exercice: v.date, resultat_n: v.champs.resultat_n, resultat_n1: v.champs.resultat_n1, ir: v.champs.ir === 'oui', parts: v.champs.parts, parts_total: v.champs.parts_total,
-        affectation_lue: v.champs.affectation_lue === 'oui', raison_affectation: v.champs.raison_affectation });
+        affectation_lue: v.champs.affectation_lue === 'oui', raison_affectation: v.champs.raison_affectation,
+        rf_associe: Number.isInteger(v.champs.rf_associe) ? v.champs.rf_associe : null, raison_rf: v.champs.raison_rf === undefined ? 'fait d\'une version sans ligne 28' : v.champs.raison_rf });
     }
     for (const x of lus) if (!x.faits.some(([, v]) => v.champs && attendus.includes(v.champs.sci))) aProuver.push(`pièce ${x.doc[1].nom} : SCI non réglée`);
     contenu = { regle: 'comptes annuels des SCI dont l\'entité est associée (lus par programme) : résultat N et N-1 en centimes, régime (2072), parts de l\'entité sans mouvement, affectation du résultat N-1 lue dans les capitaux propres ; aucune écriture', version_code: version, docs: lus.map((x) => x.doc[0]), sci, a_prouver: aProuver };
