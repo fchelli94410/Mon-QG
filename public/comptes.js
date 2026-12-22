@@ -194,18 +194,18 @@
   // op=feuille recalcule les chiffres : demandé une seule fois, et seulement pour une déclaration qui a une signature.
   let feuilles = {};
   function resteSignature(o) {
-    if (!feuxEtat) return 'signature pas encore lue';
+    if (!feuxEtat) return enRetard.feux ? `signature : ${TROP_LONG}` : 'signature pas encore lue';
     if (feuxEtat.erreur || !feuxEtat.signatures || feuxEtat.signatures[o.id] === undefined) return 'signature illisible';
     if (!feuxEtat.signatures[o.id]) return 'chiffres pas finis : feuille pas signée';
     const f = feuilles[o.id];
-    if (!f || f.attente) return 'signature en cours de vérification';
+    if (!f || f.attente) return enRetard[o.id + '|feuille'] ? `signature : ${TROP_LONG}` : 'signature en cours de vérification';
     return f.etat === 'signée' ? '' : f.etat === 'à resigner' ? 'un chiffre a changé : à resigner' : f.etat === 'non signée' ? 'chiffres pas finis : feuille pas signée' : 'signature à vérifier';
   }
   function verifierFeuilles() {
     for (const o of OUTILS) {
       if (o.controle || feuilles[o.id] || !(feuxEtat && feuxEtat.signatures && feuxEtat.signatures[o.id])) continue;
       const lot = feuilles; lot[o.id] = { attente: true };
-      api(`/api/home?op=feuille&decl=${encodeURIComponent(o.id)}&an=${AN}`).then((j) => { lot[o.id] = { etat: ((j.feuille || {}).signature || {}).etat || 'illisible' }; rendu(); })
+      surveiller(o.id + '|feuille', api(`/api/home?op=feuille&decl=${encodeURIComponent(o.id)}&an=${AN}`)).then((j) => { lot[o.id] = { etat: ((j.feuille || {}).signature || {}).etat || 'illisible' }; rendu(); })
         .catch(() => { lot[o.id] = { etat: 'illisible' }; rendu(); });
     }
   }
@@ -259,7 +259,7 @@
     for (const o of dec) { const m = etat[o.id].manque; if (m.erreur) continue; for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) if (c.etat === 'manque' && c.limite && c.limite < lim) vieux++; }
     const arr = dec.map((o) => { const a = avancement(avant[o.id]); return `${o.nom}:${a && !a.doute && !doute(etat[o.id].manque) ? a.pct : '-'}`; // 22/12 : lecture incomplète d'une des deux années = « non lu », jamais 100 %
       }).join(',');
-    api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}&an=${AN}`).then((j) => { feuxEtat = j; verifierFeuilles(); rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
+    surveiller('feux', api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}&an=${AN}`)).then((j) => { feuxEtat = j; verifierFeuilles(); rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
   }
   function blocFeux() {
     if (!feuxEtat) return `<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>${Object.values(enRetard).some(Boolean) ? 'Lecture trop longue : ' + TROP_LONG : 'Lecture…'}</p></section>`;
@@ -316,18 +316,19 @@
       window.LMNPJeu.ouvrirTout({ sources, an: AN, erreurs, recharger: () => { for (const o of OUTILS) { if (etat[o.id]) delete etat[o.id].manque; } feuxEtat = null; feuxDemandes = false; feuilles = {}; demarrer(); } });
     };
   }
+  let bloque = false; // écran de connexion affiché : plus de rendu par-dessus
+  // Pas de réponse après 2 minutes : l'écran le dit ; la réponse, si elle arrive ensuite, remplace le message.
+  const surveiller = (cle, p) => {
+    let fini = false; enRetard[cle] = false;
+    const t = setTimeout(() => { if (!fini) { enRetard[cle] = true; if (!bloque) rendu(); } }, ATTENTE);
+    if (t && t.unref) t.unref(); // hors navigateur (tests) : ce minuteur ne retient pas le programme
+    const arrive = () => { fini = true; enRetard[cle] = false; };
+    p.then(arrive, arrive);
+    return p;
+  };
   function demarrer() {
     rendu();
-    let bloque = false;
-    // Pas de réponse après 2 minutes : l'écran le dit ; la réponse, si elle arrive ensuite, remplace le message.
-    const surveiller = (cle, p) => {
-      let fini = false; enRetard[cle] = false;
-      const t = setTimeout(() => { if (!fini) { enRetard[cle] = true; if (!bloque) rendu(); } }, ATTENTE);
-      if (t && t.unref) t.unref(); // hors navigateur (tests) : ce minuteur ne retient pas le programme
-      const arrive = () => { fini = true; enRetard[cle] = false; };
-      p.then(arrive, arrive);
-      return p;
-    };
+    bloque = false;
     const prendre = (o, cle, url) => surveiller(o.id + '|' + cle, api(url)).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
       .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: window.QG_lisible(e.message) } }; rendu(); });
     for (const o of OUTILS) { prendre(o, 'manque', o.manque); if (o.chiffres) prendre(o, 'chiffres', o.chiffres); }

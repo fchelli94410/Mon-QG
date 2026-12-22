@@ -115,6 +115,11 @@ test('pas de réponse après 2 minutes : dit partout ; la réponse tardive rempl
   assert.doesNotMatch(p.html(), /2 minutes/); assert.match(p.ligne(), /99 % chiffres pas finis/);
   const c = await ouvrir((u) => (u === '/api/home?op=chelsy' ? JAMAIS : monde()(u))); for (const [f] of c.minuteurs) f();
   assert.match(c.carte('Chelsy'), /Chiffres : pas de réponse depuis 2 minutes/);
+  // feux ou feuille muets
+  const x = await ouvrir(monde({ feux: JAMAIS })); for (const [f] of x.minuteurs) f();
+  assert.match(x.ligne(), /99 % signature : pas de réponse depuis 2 minutes/); assert.match(x.feux(), /2 minutes/);
+  const y = await ouvrir(monde({ signatures: { chelsy: SIGNE }, feuille: JAMAIS })); for (const [f] of y.minuteurs) f();
+  assert.match(y.ligne(), /99 % signature : pas de réponse depuis 2 minutes/); assert.doesNotMatch(y.ligne('FCI'), /2 minutes/);
   // année précédente muette
   const q = await ouvrir(monde({ manque: chelsy(JAMAIS, AN - 1) })); for (const [f] of q.minuteurs) f();
   assert.match(q.feux(), /2 minutes/); assert.match(q.ligne(), /signature pas encore lue/);
