@@ -18,6 +18,7 @@ import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement,
 import { messageJeu, ligneEnBase, ecartsBase } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { lirePieceJointe } from './pj.js';
+import { etapeScans } from './scans.mjs';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
 import { creerCache } from './cache-robot.js';
 import { ecartsJugePieces, etapePieces } from './pieces-classement.mjs';
@@ -181,6 +182,13 @@ async function main() {
   console.log(`comptes justes au centime : ${justes.length}/${j.parCompte.length} (${justes.join(', ') || 'aucun'})`);
   for (const o of inscritsOrphelins(inscrits, { classement: vus })) { bloquants++; console.log(`ÉCART registre : écart inscrit classement › ${o.cle} disparu (à retirer de compta/ecarts-acceptes.json)`); }
   bilan('écarts', t0, { écarts: ecarts.length });
+  // action 14 : scans lus par un second lecteur, en dernier (un passage coupé reprend au suivant, scan par scan)
+  t0 = Date.now();
+  if (ep.scans && ep.telecharger) {
+    const es = await etapeScans({ an: AN, scans: ep.scans, appel: appli, telecharger: ep.telecharger, aujourdhui: new Date().toISOString().slice(0, 10) });
+    if (es.erreur) { bloquants++; console.log(`ÉCART ${sansChiffre(es.erreur)}`); }
+    bilan('second lecteur des scans', t0, { lus: es.lus });
+  }
   bilan('total', DEBUT, {});
   console.log(`${AN} : ${bloquants ? `${bloquants} ÉCART(S) non inscrit(s)` : 'OK, tous les écarts sont inscrits'}`);
   process.exit(bloquants ? 1 : 0);
