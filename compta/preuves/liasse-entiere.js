@@ -146,9 +146,9 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     let det = {};
     if (d) {
       const ecart = lu195 === null ? null : lu195 - Math.round(d.total_lu / 100), ok = d.total !== null && preuveOk;
-      if (!ok) { st.push('a-prouver'); cs.push({ cause: d.autres.length ? `échéance non lue pour ${d.autres.join(', ')} (emprunts ou comptes d’associés créditeurs)` : !d.prets.length ? 'aucun prêt au classement : case non contrôlée' : d.total === null ? 'total partiel : au moins un prêt à prouver' : 'FEC de l’exercice incomplet : autres dettes non contrôlées' }); }
+      if (!ok) { st.push('a-prouver'); cs.push({ cause: d.autres.length ? `échéance non lue pour ${d.autres.join(', ')} (emprunts ou comptes d’associés créditeurs)` : !d.prets.length ? 'aucun prêt au classement : case non contrôlée' : d.total === null ? 'total partiel : au moins un prêt à prouver ; l’écart affiché (en euros) est donc provisoire' : 'FEC de l’exercice incomplet : autres dettes non contrôlées' }); }
       if (ok && ecart) { st.push('controle-different'); cs.push({ cause: 'case déposée ≠ capital à plus d’un an des tableaux de prêt : cause du cabinet à prouver' }); }
-      det = { prouve_centimes: ok && ecart === 0 ? d.total : null, total_lu_centimes: d.total_lu, ecart, complet: ok };
+      det = { prouve_centimes: ok && ecart === 0 ? d.total : null, total_lu_centimes: d.total_lu, ecart_euros: ecart, complet: ok };
     }
     if (k === '195' && k in jR.cases && '176' in pa && jR.cases[k] > pa['176']) { st.push('controle-different'); cs.push({ cause: 'dettes à plus d’un an (195) supérieures au total des dettes (176) lus sur le juge' }); }
     ajouter('2033-A', k, null, jR, st, cs, k, det);

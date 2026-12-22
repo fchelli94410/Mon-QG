@@ -88,11 +88,12 @@ const c195 = (/** @type {any} */ e = {}) => liasseEntiere({ an: AN, fec: [E('108
   prets: { prets: P, tableaux: T, lus: lu(tableau(() => 10000)), quotesParts: {} }, ...e }).cases.find((/** @type {any} */ x) => x.case === '195');
 
 test('27 : case 195 de la liasse : prouvée si égale au tableau ; écart listé ; plus grande que le total des dettes = contrôle différent', () => {
-  const ok = c195(); assert.deepEqual([ok.juge, ok.statut, ok.prouve_centimes, ok.ecart], [48500, 'prouvee', 4850000, 0]);
-  const dif = c195({ pages: { '2033-A': page(48000, 49700) } }); assert.deepEqual([dif.statut, dif.ecart, dif.prouve_centimes], ['controle-different', -500, null]);
+  const ok = c195(); assert.deepEqual([ok.juge, ok.statut, ok.prouve_centimes, ok.ecart_euros], [48500, 'prouvee', 4850000, 0]);
+  const dif = c195({ pages: { '2033-A': page(48000, 49700) } }); assert.deepEqual([dif.statut, dif.ecart_euros, dif.prouve_centimes], ['controle-different', -500, null]);
   const trop = c195({ pages: { '2033-A': page(60000, 49700) } }); assert.equal(trop.statut, 'controle-different'); assert.ok(trop.causes.some((/** @type {any} */ x) => /176/.test(x.cause)));
   const sans = c195({ prets: null }); assert.equal(sans.statut, 'lu-cabinet'); assert.equal(sans.prouve_centimes, undefined);
   const part = c195({ prets: { prets: [...P, { id: 'z', comptes: [] }], tableaux: T, lus: lu(tableau(() => 10000)), quotesParts: {} } });
   assert.deepEqual([part.statut, part.prouve_centimes, part.total_lu_centimes, part.complet], ['a-prouver', null, 4850000, false]);
+  assert.ok(part.causes.some((/** @type {any} */ x) => /provisoire/.test(x.cause)));
   assert.equal(part.causes.filter((/** @type {any} */ x) => x.pret).length, 2);
 });
