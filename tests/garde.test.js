@@ -51,7 +51,7 @@ test('robots de garde présents : sauvegarde chaque nuit, surveillance des robot
   const r = readFileSync(new URL('../scripts/restaurer-sauvegarde.sh', import.meta.url), 'utf8');
   assert.equal(r.match(/TABLES="([^"]*)"/)[1], TABLES_SAUVEGARDE.join(' '));
   const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
-  assert.match(v, /conclusion == 'failure'/); assert.match(v, /deployment_status/);
+  assert.match(v, /\["failure","timed_out","startup_failure","cancelled"\]/); // coupures et contrôle après mise en ligne : tests/surveillance.test.js
   // chaque robot planifié est surveillé
   const noms = [...v.match(/workflows: \[(.*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   const dir = new URL('../.github/workflows/', import.meta.url);
@@ -96,7 +96,8 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   const parties = job.match(/for P in ([\d ]+); do/)[1].trim().split(' ').length;
   const jeton = maxT(/JWT=\$\(curl -sS --max-time (\d+) /);
   assert.equal((job.match(/JWT=\$\(curl -sS -H/g) || []).length, 0, 'chaque appel de jeton a son --max-time');
-  const pire = maxT(/sleep (\d+)/) + essais * verifs * maxT(/verifier\(\) \{[^\n]*--max-time (\d+)/) + (essais - 1) * maxT(/\[ \$ok = 1 \] && break; sleep (\d+)/)
+  const attente = Number(job.match(/for tour in \$\(seq 1 (\d+)\)/)[1]) * (maxT(/timeout (\d+) gh api/) + maxT(/"\$tour" = \d+ \] \|\| sleep (\d+)/)); // 22/12 : Vercel
+  const pire = attente + essais * verifs * maxT(/verifier\(\) \{[^\n]*--max-time (\d+)/) + (essais - 1) * maxT(/\[ \$ok = 1 \] && break; sleep (\d+)/)
     + parties * (jeton + maxT(/--max-time (\d+) -H "Authorization: Bearer \$JWT" "https:\/\/mon-qg\.vercel\.app\/api\/home\?op=garde&quoi=controle&partie/)) + jeton + 70;
   assert.equal(verifs, 6); assert.equal(essais, 3);
   assert.ok(maxT(/timeout-minutes: (\d+)\n    steps:\n      - name: Vérifier l'appli en ligne/) * 60 >= pire, `délai du job ≥ pire cas (${pire} s)`);

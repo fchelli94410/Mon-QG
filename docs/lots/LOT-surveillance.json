@@ -1,0 +1,29 @@
+{
+  "lot": "surveillance",
+  "objet": "Contrôle après mise en ligne remis en marche ; robot coupé par sa limite de temps signalé ; alerte sur la place prise par la base",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agent indépendant af106af438d1c99f0",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5a17272b61e39dec64e66030bf530796281b756f",
+  "relu": "a9622eb31da282108f173f087c9bbf428631f911",
+  "rapport": "docs/lots/LOT-surveillance-relecture.md",
+  "rapport_sha256": "9bdd77e85fc8ff55b968ebe2d9b51845e4d6e835172f32c442b5c22a19b1ef3a",
+  "fin": [
+    {
+      "point": "C1 : le contrôle après mise en ligne ne tourne plus depuis le 07/12",
+      "fait": true,
+      "preuve": "surveillance.yml, travail mise-en-ligne lancé par la recette réussie ; tests/surveillance.test.js (4 tests C1, étape jouée en bash) ; passage réel à lire après la mise en ligne"
+    },
+    {
+      "point": "C2 : un robot coupé par sa limite de temps n'alerte personne",
+      "fait": true,
+      "preuve": "étape « Coupé par sa limite de temps » ; essayée sur les passages réels 50814266475, 50888214255 et 50907740451 (alerte), 51138609991 et 51140115648 (rien) ; 3 tests C2"
+    },
+    {
+      "point": "Ajoute seulement une alerte sur cette taille (de la base) quand tu fais C2",
+      "fait": true,
+      "preuve": "api/_taille_base.js, lue chaque soir avec les compteurs de la nuit ; 4 tests D1 ; lecture réelle à constater après la mise en ligne, illisible = alerte avec la raison"
+    }
+  ]
+}
