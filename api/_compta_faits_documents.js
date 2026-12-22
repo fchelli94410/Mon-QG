@@ -132,10 +132,10 @@ export async function listerDocuments(at, an, entite, entree = 'factures') {
   if (!entreesDe(entite).length) return { ok: false, erreur: 'entité sans documents suivis' };
   if (!cfg || !c || !LECTEURS[cfg.lecteur]) return { ok: false, erreur: 'entrée de documents inconnue' };
   // lot FCI-B3-34-4 : autres pièces nommées d'un type de la liste fermée (config autresPieces) : signalées « autre », ne coupent pas
-  // les liens ; garde du code : un nom qui dit « rapport » ou « convention » n'est jamais « autre » (un rapport mal nommé bloque)
+  // les liens ; garde du code : un nom qui dit « rapp » ou « conv » (rapport, convention, abrégés) n'est jamais « autre » (un rapport mal nommé bloque)
   const autres = autresDe(cfg);
   if (autres === false) return { ok: false, erreur: 'réglage illisible : autresPieces (expression non vide attendue)' };
-  const estAutre = (/** @type {string} */ nom) => !!autres && autres.test(nom) && !/rapport|convention/.test(String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+  const estAutre = (/** @type {string} */ nom) => !!autres && autres.test(nom) && !/rapp|conv/.test(String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   const re = new RegExp(cfg.motif), base = `${c.racine}/${c.dossier}`, dossier = `${c.racine || SUIVIS.racine}/${dossierEntree(cfg, an)}`;
   // compte sans sous-dossier d'année (config annees: false, lot Chelsy-35) : un seul dossier, l'année est celle du nom (AAAA en tête)
   const l = cfg.dossier
