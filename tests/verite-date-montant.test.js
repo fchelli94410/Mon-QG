@@ -1,5 +1,5 @@
 // Lot date-montant (22/12/2026) : une date ou une heure imprimée juste avant un montant n'est plus lue comme ses milliers
-// (« 2025-07-01 456,78 » était lu 1 456,78). Un test par cas de docs/lancements/LOT-date-montant.json ; montants inventés.
+// (le jour « 01 » devenait un millier). Un test par cas de docs/lancements/LOT-date-montant.json ; montants inventés.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { montantsDuTexte, contextesDuTexte, montantDansPiece } from '../api/_verite.js';
@@ -86,6 +86,6 @@ test('contextes : le jour sorti est faible, jamais une preuve', () => {
 test('pourcentage et parts : règles inchangées', () => {
   assert.deepEqual(montantsDuTexte('2 500 100 %'), [250000]);
   assert.deepEqual(montantsDuTexte('Nombre de parts 2 456,78'), [45678]); // inventé
-  assert.deepEqual(contextesDuTexte('2025-07-01 100 %').filter((x) => x.faible).map((x) => x.faible), ['pourcent']);
+  assert.deepEqual(contextesDuTexte('2025-07-01 100 %').filter((x) => x.faible).map((x) => x.faible), ['annee', 'pourcent', 'pourcent'], 'lecture d’avant ce lot, gardée');
 });
 test('texte vide ou nul : liste vide', () => { assert.deepEqual(montantsDuTexte(''), []); assert.deepEqual(montantsDuTexte(null), []); });

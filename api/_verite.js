@@ -200,7 +200,7 @@ const DEBUT_JMA = /(?:^|\D)(?:0[1-9]|[12]\d|3[01])([-/])(?:0[1-9]|1[0-2])\1$/; /
 const DEBUT_JM = /(?:^|[^\d/])(?:0[1-9]|[12]\d|3[01])\/$/; // « 15/ », puis le mois
 const DEBUT_HEURE = /(?:^|\D|\D(?:19|20)\d{2})(?:[01]\d|2[0-3])[:h](?:[0-5]\d:)?$/; // « 14: », « 14h », « 14:32: », puis minutes ou secondes
 /**
- * Le premier groupe d'un nombre appartient-il à une date ou une heure (« 2025-07-01 456,78 »), ou commence-t-il par zéro (des
+ * Le premier groupe d'un nombre appartient-il à une date ou une heure (le jour, l'année courte, les minutes), ou commence-t-il par zéro (des
  * milliers ne commencent jamais par zéro) ? Jamais si le reste commence par zéro. sur = le montant porte des centimes ou €.
  * @param {string} avant texte juste avant @param {string[]} groupes @param {boolean} centimes @param {boolean} sur
  */
