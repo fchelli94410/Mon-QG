@@ -1,7 +1,7 @@
-// Feuille de route, action 14 (choix de Franck du 22/12/2026) : scans lus par DEUX lecteurs gratuits (tesseract, RapidOCR), sur le robot
+// Feuille de route, action 14 (choix de l'utilisateur du 22/12/2026) : scans lus par DEUX lecteurs gratuits (tesseract, RapidOCR), sur le robot
 // « Classement » (compta/preuves/scans.mjs). Op POST scansrobot de api/compta.js, réservée à ce robot :
 //   { demander: [sha], v }          → { manquants: [sha] } : scans pas encore lus par cette version (lu une fois = rangé)
-//   { ranger: { sha256, id, nom, modifie, pages1, pages2, pieces }, v } → texte-ocr:<sha> (textes masqués), relu après écriture
+//   { ranger: { sha256, id, nom, modifie, pages1, pages2 }, v } → texte-ocr:<sha> (textes masqués), relu après écriture
 //   { finir: true, an }             → pièces notées sans preuve sur leur ancien texte rejugées, puis liens recalculés
 // Le texte gardé par lire_piece_jointe (texte-piece:<sha>) n'est jamais réécrit : des faits portent leur position dedans.
 // Réponse : des comptes seulement (journal public, règle 11).
@@ -15,34 +15,25 @@ export const CLE_SCAN = 'texte-ocr:';
 export const MAX_DEMANDES = 500;
 const SHA = /^[0-9a-f]{64}$/, VERSION = /^[0-9a-f]{16}$/, JOUR = /^\d{4}-\d\d-\d\d$/;
 const MAX_PAGES = 2000, MAX_PAGE = 60000;
-const RAISONS = ['total-non-prouve', 'total-desaccord', 'date-incertaine', 'date-desaccord', 'plusieurs-totaux'];
-const entierOuNul = (/** @type {any} */ x) => x === null || Number.isSafeInteger(x);
-
 /** lecture envoyée par le robot : schéma fermé @param {any} x */
 const lectureOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha256)) && typeof x.id === 'string' && x.id.length > 0 && x.id.length <= 200
   && typeof x.nom === 'string' && x.nom.length <= 300 && Number.isFinite(Date.parse(String(x.modifie)))
   && [x.pages1, x.pages2].every((p) => Array.isArray(p) && p.length > 0 && p.length <= MAX_PAGES && p.every((t) => typeof t === 'string' && t.length <= MAX_PAGE))
-  && x.pages1.length === x.pages2.length
-  && Array.isArray(x.pieces) && x.pieces.every((/** @type {any} */ p) => p && Number.isInteger(p.page) && p.page >= 1 && p.page <= x.pages1.length && entierOuNul(p.montant)
-    && [null, 'tva', 'repete'].includes(p.preuve) && (p.date === null || JOUR.test(p.date)) && typeof p.sur === 'boolean'
-    && Array.isArray(p.raisons) && p.raisons.every((/** @type {any} */ r) => RAISONS.includes(r)) && p.sur === !p.raisons.length);
+  && x.pages1.length === x.pages2.length;
 
 /**
  * Pièce notée (lue une première fois par noter_pieces) retrouvée par l'un des lecteurs du scan : montant sur une ligne de total ET date de
- * pièce, chez le MÊME lecteur, sur la page notée (page inconnue : seulement si le PDF n'a qu'une page, ou est sûrement une seule pièce). Deux tickets
- * sur une page : chez le lecteur 2, dans le même ticket ; le lecteur 1 ne les sépare pas, il n'est pas consulté. Rend le lecteur, ou null.
- * Ce n'est pas la règle « sûr » d'une lecture sans personne (compta/preuves/lecture-scan.js › lirePiece) : ici une lecture existe déjà.
- * @param {{ montant?: any, date?: any, page?: any }} p @param {{ pages1: string[], pages2: string[], pieces?: any[] }} s @returns {1 | 2 | null}
+ * pièce, chez le MÊME lecteur, sur la page notée (page inconnue : seulement si le PDF n'a qu'une page). Deux tickets côte à côte :
+ * chez le lecteur 2, dans le même ticket ; le lecteur 1 ne les sépare pas, il n'est pas consulté. Rend le lecteur, ou null.
+ * @param {{ montant?: any, date?: any, page?: any }} p @param {{ pages1: string[], pages2: string[] }} s @returns {1 | 2 | null}
  */
 export function pieceDansLeScan(p, s) {
   if (!Number.isInteger(p.montant) || !p.montant || !JOUR.test(String(p.date || ''))) return null;
-  const nb = s.pages1.length, n = Number.isInteger(p.page) ? p.page : nb === 1 ? 1 : null, seule = Array.isArray(s.pieces) && s.pieces.length === 1 && s.pieces[0].sur === true;
-  if (n === null ? !seule : !(n >= 1 && n <= nb)) return null;
-  const m = Math.abs(p.montant), d = String(p.date), trouve = (/** @type {string} */ t) => pieceRetrouvee(t.split('\n'), m, d);
-  // un document d'une seule pièce porte souvent son total et sa date sur deux pages
-  const zones = seule ? [s.pages2.map((t, i) => t || s.pages1[i]).join('\n').replaceAll('\f', '\n')] : s.pages2[/** @type {number} */ (n) - 1].split('\f');
+  const nb = s.pages1.length, n = Number.isInteger(p.page) ? p.page : nb === 1 ? 1 : 0;
+  if (n < 1 || n > nb) return null;
+  const trouve = (/** @type {string} */ t) => pieceRetrouvee(t.split('\n'), Math.abs(p.montant), String(p.date)), zones = s.pages2[n - 1].split('\f');
   if (zones.some(trouve)) return 2;
-  return (seule || zones.length === 1) && trouve(seule ? s.pages1.join('\n') : s.pages1[/** @type {number} */ (n) - 1]) ? 1 : null;
+  return zones.length === 1 && trouve(s.pages1[n - 1]) ? 1 : null;
 }
 
 /** pièces de l'année notées sans preuve sur leur ancien texte : rejugées sur les scans relus ; nombre de pièces changées @param {any} depot @param {number} an */
@@ -107,8 +98,7 @@ export async function repondreScans(b, { depot = depotSupabase(), porte = porteE
   // un NUL refusé par la base est retiré ; secrets masqués page par page, comme les autres textes gardés
   const net = (/** @type {string[]} */ ps) => ps.map((t) => masquerTexte(t.replaceAll('\0', '')).texte);
   await porte();
-  await ecrireGroupe(depot, [[cle, { v, le, id: x.id, nom: masquerTexte(x.nom).texte, modifie: x.modifie, pages1: net(x.pages1), pages2: net(x.pages2),
-    pieces: x.pieces.map((/** @type {any} */ p) => ({ page: p.page, montant: p.montant, preuve: p.preuve, date: p.date, sur: p.sur, raisons: p.raisons })) }]]);
+  await ecrireGroupe(depot, [[cle, { v, le, id: x.id, nom: masquerTexte(x.nom).texte, modifie: x.modifie, pages1: net(x.pages1), pages2: net(x.pages2) }]]);
   const relu = (await lireGroupe(depot, [cle])).get(cle);
   return relu && relu.v === v && relu.le === le ? { ok: true } : { ok: false, erreur: 'lecture non relue après écriture' };
 }

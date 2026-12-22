@@ -1,6 +1,6 @@
 // Feuille de route, action 14 (22/12/2026) : dernière étape du robot « Classement ». Chaque PDF des biens qui porte des pages scannées est
-// lu par un second lecteur gratuit et local (RapidOCR, compta/preuves/ocr2.py), une seule fois par contenu et par version, puis
-// comparé au premier (tesseract, déjà rangé par l'étape « pièces ») : compta/preuves/lecture-scan.js. Rien ne sort de la machine
+// lu par un second lecteur gratuit et local (RapidOCR, compta/preuves/ocr2.py), une seule fois par contenu et par version. Les deux textes
+// sont rangés et les pièces notées sans preuve y sont cherchées (api/_compta_scans.js). Rien ne sort de la machine
 // du robot vers un service de lecture. Placée en dernier : si le plafond du job la coupe, ce qui est lu est déjà rangé.
 // Journal PUBLIC : des comptes et des durées seulement.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { texteDuPdf } from './charger.mjs';
 import { versionDe } from './cache-robot.js';
 import { OCR_DPI, OCR_PAGES_MAX } from './lecture.mjs';
-import { estHorsTaxe, lignesDesMots, lirePiece, montants, ticketsDeLaPage } from './lecture-scan.js';
+import { lignesDesMots, ticketsDeLaPage } from './lecture-scan.js';
 import { etatOsd, lirePgm, pgm, tourner } from './ocr-page.js';
 
 const ici = (/** @type {string} */ f) => new URL(f, import.meta.url);
@@ -52,45 +52,27 @@ export function motsLecteur2(octets, pages) {
 }
 
 /**
- * Les deux lectures d'un PDF comparées. Lot de tickets (au moins deux pièces sûres, de totaux et de dates différents) = une pièce par
- * ticket ; sinon tout le PDF est une seule pièce, « à valider » si une page porte un autre total sûr.
+ * Textes des deux lecteurs, page par page. Page de texte réel : gardée une seule fois (pages1), vide chez le lecteur 2. Deux tickets côte
+ * à côte sur une page : séparés par « \f » chez le lecteur 2. illisibles = pages que le second lecteur n'a pas pu lire.
  * @param {{ texte1: string, reel: string[], scannees: number[], mots: (import('./lecture-scan.js').Mot[] | null)[] }} o texte1 = lecteur 1, pages
  *   séparées par « \f » ; reel = texte pdftotext par page ; mots = lecteur 2, une entrée par page scannée
- * @param {{ min: string, max: string }} bornes
  */
-export function comparerLectures({ texte1, reel, scannees, mots }, bornes) {
+export function textesDesLecteurs({ texte1, reel, scannees, mots }) {
   const p1 = texte1.split('\f'), pages1 = reel.map((_, i) => String(p1[i] || '').slice(0, PAGE_MAX));
-  const parPage = reel.map((t, i) => {
-    const k = scannees.indexOf(i);
-    return k < 0 ? [t.split('\n')] : ticketsDeLaPage(mots[k] || []).map(lignesDesMots);
-  });
-  // page de texte réel : gardée une seule fois (pages1) ; deux tickets sur une page : séparés par « \f »
-  const pages2 = parPage.map((z, i) => (scannees.includes(i) ? z.map((l) => l.join('\n')).join('\f').slice(0, PAGE_MAX) : ''));
-  const separees = parPage.flatMap((z, i) => z.map((l) => ({ page: i + 1, ...lirePiece(l, pages1[i], bornes) })));
-  const sures = separees.filter((x) => x.sur), autres = new Set(separees.filter((x) => x.montant !== null).map((x) => x.montant));
-  // lot de tickets : au moins deux pièces sûres, de totaux et de dates différents
-  // (un document paginé « page 1/2 » n'est jamais un lot)
-  const paginee = [...pages1, ...parPage.flat(2)].some((t) => /page\s*:?\s*\d{1,3}\s*(?:\/|sur|de)\s*(?!1\b)\d{1,3}\b/i.test(t));
-  if (!paginee && sures.some((x) => sures.some((y) => y.montant !== x.montant && y.date !== x.date))) return { pages1, pages2, pieces: separees.filter((x) => x.montant !== null || x.date !== null) };
-  const seule = { page: 1, ...lirePiece(parPage.flat(2), pages1.join('\n'), bornes) };
-  seule.page = separees.find((x) => x.montant !== null && x.montant === seule.montant)?.page || 1;
-  // une autre page porte un autre total sûr sans qu'on puisse dire si c'est une autre pièce : l'utilisateur tranche
-  const lus = new Set(parPage.flat(2).flatMap(montants));
-  const autreTotal = (/** @type {number | null} */ m) => m !== null && m !== seule.montant && !(seule.montant !== null && estHorsTaxe(m, seule.montant, lus));
-  if (sures.some((x) => autreTotal(x.montant)) || (scannees.length === 1 && autres.size > 1)) { seule.sur = false; seule.raisons.push('plusieurs-totaux'); }
-  return { pages1, pages2, pieces: [seule] };
+  const pages2 = reel.map((_, i) => ticketsDeLaPage(mots[scannees.indexOf(i)] || []).map((z) => lignesDesMots(z).join('\n')).join('\f').slice(0, PAGE_MAX));
+  return { pages1, pages2, illisibles: scannees.filter((_, k) => !mots[k]).length };
 }
 
 /**
  * @param {{ an: number, scans: { id: string, nom: string, modifie: string, sha: string, texte: string }[], appel: (q: string, corps?: any) => Promise<any>,
- *   telecharger: (x: any) => Promise<{ octets: Buffer, sha: string } | null>, version?: string, aujourdhui: string, pret?: () => boolean,
+ *   telecharger: (x: any) => Promise<{ octets: Buffer, sha: string } | null>, version?: string, pret?: () => boolean,
  *   lire?: (octets: Buffer) => { reel: string[], scannees: number[], mots: (import('./lecture-scan.js').Mot[] | null)[] }, log?: (l: string) => void }} o
  * @returns {Promise<{ erreur: string | null, lus: number }>}
  */
-export async function etapeScans({ an, scans, appel, telecharger, aujourdhui, version = versionScans(), pret = lecteur2Pret, lire = lireScan, log = (l) => console.log(l) }) {
+export async function etapeScans({ an, scans, appel, telecharger, version = versionScans(), pret = lecteur2Pret, lire = lireScan, log = (l) => console.log(l) }) {
   const parSha = new Map(scans.filter((x) => x.modifie).map((x) => [x.sha, x]));
   /** @type {Record<string, number>} */ const causes = {};
-  const c = { lus: 0, injoignables: 0, erreurs: 0, pieces: 0, sures: 0 };
+  const c = { lus: 0, injoignables: 0, erreurs: 0, illisibles: 0 };
   const shas = [...parSha.keys()];
   /** @type {string[]} */ const manquants = [];
   for (let i = 0; i < shas.length; i += 100) {
@@ -99,22 +81,21 @@ export async function etapeScans({ an, scans, appel, telecharger, aujourdhui, ve
     manquants.push(...r.manquants);
   }
   if (manquants.length && !pret()) return { erreur: `scans : second lecteur absent, ${manquants.length} scan(s) non comparé(s)`, lus: 0 };
-  const bornes = { min: `${an - 1}-01-01`, max: aujourdhui };
   for (const s of manquants) {
     const x = /** @type {any} */ (parSha.get(s)), t = await telecharger(x);
     if (!t || t.sha !== s) { c.injoignables++; continue; }
     try {
-      const l = lire(t.octets), { pages1, pages2, pieces } = comparerLectures({ texte1: x.texte, ...l }, bornes);
-      const corps = { v: version, ranger: { sha256: s, id: x.id, nom: x.nom, modifie: x.modifie, pages1, pages2, pieces } };
+      const l = lire(t.octets), { pages1, pages2, illisibles } = textesDesLecteurs({ texte1: x.texte, ...l });
+      const corps = { v: version, ranger: { sha256: s, id: x.id, nom: x.nom, modifie: x.modifie, pages1, pages2 } };
       // trop lourd : les pages de texte réel sont laissées vides (leur texte est déjà gardé par l'étape « pièces »)
       if (Buffer.byteLength(JSON.stringify(corps)) > ENVOI_MAX) corps.ranger.pages1 = pages1.map((t, i) => (l.scannees.includes(i) ? t : ''));
       const r = await appel('op=scansrobot', corps);
       if (!r || !r.ok) { c.erreurs++; causes[r ? 'refusé par la base' : 'sans réponse'] = (causes[r ? 'refusé par la base' : 'sans réponse'] || 0) + 1; continue; }
-      c.lus++; c.pieces += pieces.length; c.sures += pieces.filter((p) => p.sur).length;
+      c.lus++; c.illisibles += illisibles;
     } catch (e) { const x = /** @type {any} */ (e), k = String(x?.code || x?.name || 'autre').replace(/[^A-Za-z_]/g, ''); c.erreurs++; causes[k] = (causes[k] || 0) + 1; } // type de l'erreur seulement : son message cite un fichier
   }
   const f = await appel('op=scansrobot', { finir: true, an }).catch(() => null);
-  log(`scans lus par deux lecteurs : ${shas.length} scan(s), ${shas.length - manquants.length} déjà en base, ${c.lus} lu(s), ${c.injoignables} injoignable(s), ${c.erreurs} en erreur${c.erreurs ? ` (${Object.entries(causes).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; pièces vues ${c.pieces}, total et date sûrs ${c.sures}`);
+  log(`scans lus par deux lecteurs : ${shas.length} scan(s), ${shas.length - manquants.length} déjà en base, ${c.lus} lu(s), ${c.injoignables} injoignable(s), ${c.erreurs} en erreur${c.erreurs ? ` (${Object.entries(causes).map(([k, n]) => `${k} ${n}`).join(', ')})` : ''} ; pages illisibles pour le second lecteur ${c.illisibles}`);
   if (!f || !f.ok) return { erreur: 'scans : pièces notées non rejugées', lus: c.lus };
   log(`pièces notées sans preuve sur leur texte : ${f.a_prouver}, dont scan relu ${f.relues}, montant et date retrouvés par un lecteur ${f.prouvees}${f.reliees === undefined ? '' : ` ; pièces reliées ${f.reliees}`}`);
   return { erreur: c.erreurs ? `scans : ${c.erreurs} lecture(s) en erreur` : null, lus: c.lus };

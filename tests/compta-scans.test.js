@@ -3,13 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { choisirDate, choisirTotal, dates, lignesDesMots, lirePiece, montants, ticketsDeLaPage } from '../compta/preuves/lecture-scan.js';
-import { comparerLectures, etapeScans, motsLecteur2, pagesScannees } from '../compta/preuves/scans.mjs';
+import { dates, lignesDesMots, montants, pieceRetrouvee, ticketsDeLaPage } from '../compta/preuves/lecture-scan.js';
+import { etapeScans, motsLecteur2, pagesScannees, textesDesLecteurs } from '../compta/preuves/scans.mjs';
 import { CLE_SCAN, pieceDansLeScan, rejugerScans, repondreScans } from '../api/_compta_scans.js';
 import { opAutorisee } from '../api/_compta_acces.js';
 import { depotMemoire } from '../api/_pieces.js';
 
-const bornes = { min: '2024-01-01', max: '2025-12-31' };
 /** lignes de texte → mots placés (une boîte par mot), à partir de x @param {string[]} lignes */
 const place = (lignes, x = 0) => lignes.flatMap((l, i) => { let p = x; return l.split(' ').map((texte) => { const m = { texte, x0: p, x1: p + texte.length * 10, y0: i * 40, y1: i * 40 + 30 }; p = m.x1 + 10; return m; }); });
 const TICKET_A = ['MAGASIN ESSAI', 'vis 10,00', 'TOTAL TTC 12,00', 'HT 10,00 TVA 2,00', 'CARTE 12,00', '03/04/2025 10:22'];
@@ -23,76 +22,39 @@ test('montants et dates : formats français, heure collée à l’année, jamais
   assert.deepEqual(dates('32/01/2025 30/02/2025 12/07/2025123'), []);
 });
 
-test('total : TVA juste au centime, ou montant répété ; jamais le hors taxe ni un montant seul', () => {
-  assert.deepEqual(choisirTotal(TICKET_A), { montant: 1200, preuve: 'tva' });
-  assert.deepEqual(choisirTotal(TICKET_B), { montant: 730, preuve: 'repete' });
-  assert.equal(choisirTotal(['TOTAL 7,30', 'colle 4,00']), null, 'montant écrit une seule fois : pas de preuve');
-  assert.equal(choisirTotal(['Total facture hors TVA 50,00', 'Total hors TVA 50,00']), null);
-  assert.equal(choisirTotal(['HT 10,00 TVA 2,02', 'TOTAL TTC 12,02']), null, 'TVA à deux centimes du taux : pas de preuve');
+test('montant retrouvé : sur une ligne de total seulement ; relectures 1 et 2 : jamais hors taxe, TVA, remise, espèces rendues, fidélité, report, solde', () => {
+  const D = 'le 03/04/2025 10:22', vu = (/** @type {number} */ m, /** @type {string[]} */ ...l) => pieceRetrouvee([D, ...l], m, '2025-04-03');
+  for (const l of ['TOTAL TTC 12,00', 'CB 12,00', 'NET A PAYER 12,00', 'Montant prélevé 12,00', '20% 10,00 2,00 12,00 total']) assert.equal(vu(1200, l), true, l);
+  for (const l of ['vis 12,00', 'TOTAL HT 12,00', 'Total hors taxes 12,00', 'Total TVA 12,00', 'Montant TVA 12,00', 'Remise : 12,00', 'montant remis 12,00', 'ESPECES 12,00', 'rendu 12,00',
+    'carte fidélité 12,00', 'solde cagnotte 12,00', 'à reporter total 12,00', 'Total articles 12,00', 'sous-total 12,00', 'acompte réglé 12,00', 'Solde précédent 12,00', 'Rappel du montant de la facture intermédiaire 12,00', '12 vis TOTAL 15,00', 'TOTAL 112,00']) assert.equal(vu(1200, l), false, l);
+  assert.equal(vu(1000, 'TOTAL 10,00 2,00 12,00'), false, 'ligne HT TVA TTC : le TTC seulement');
 });
 
-test('total, relecture 1 (GRAVE) : remise, espèces rendues, fidélité, nombre d’articles, report : jamais un total faux', () => {
-  assert.equal(choisirTotal(['HT 100,00 TVA 20,00', 'TOTAL TTC 120,00', 'Remise 30,00', 'NET A PAYER 90,00']), null, 'net écrit une seule fois : pas prouvé, et jamais 120');
-  assert.equal(choisirTotal(['HT 100,00 TVA 20,00', 'TOTAL TTC 120,00', 'Remise 30,00', 'NET A PAYER 9o,o0']), null, 'net illisible');
-  assert.deepEqual(choisirTotal(['HT 100,00 TVA 20,00', 'TOTAL TTC 120,00', 'NET A PAYER 90,00', 'CB 90,00']), { montant: 9000, preuve: 'repete' });
-  assert.deepEqual(choisirTotal(['TOTAL 12,00', 'CB 12,00', 'ESPECES 20,00', 'especes recues 20,00', 'rendu 8,00']), { montant: 1200, preuve: 'repete' });
-  assert.equal(choisirTotal(['TOTAL 12,00', 'ESPECES 20,00', 'montant remis 20,00', 'rendu 8,00']), null);
-  assert.equal(choisirTotal(['TOTAL 12,00', 'carte fidélité 45,00', 'solde cagnotte 45,00']), null);
-  assert.equal(choisirTotal(['Total articles 2 150,00', 'Total articles 2 150,00', 'à reporter 80,00', 'report 80,00']), null);
-  assert.equal(choisirTotal(['TOTAL 12,00', 'CB 12,00', 'TOTAL 30,00', 'CB 30,00']), null, 'deux totaux prouvés : aucun choix');
-  assert.deepEqual(choisirTotal(['20% 10,00 2,00 12,00', 'TOTAL 10,00 2,00 12,00', 'TOTAL 12,00']), { montant: 1200, preuve: 'tva' }, 'ligne HT TVA TTC');
+test('date retrouvée : celle de la pièce ; relectures 1 et 2 : jamais une échéance ou un prélèvement, même annoncés sur la ligne d’avant', () => {
+  const vu = (/** @type {string[]} */ ...l) => pieceRetrouvee(['TOTAL TTC 12,00', ...l], 1200, '2025-04-03');
+  for (const l of [['Facture du 03/04/2025'], ['Date : 03/04/2025'], ['03 avril 2025'], ['03/04/202510:22'], ['échéance 03/05/2025', 'Facture du 03/04/2025']]) assert.equal(vu(...l), true, l.join(' | '));
+  for (const l of [['échéance 03/04/2025'], ['Date d’échéance : 03/04/2025'], ['Echeance :', '03/04/2025'], ['Date d’échéance Montant', '03/04/2025 12,00'], ['Montant prélevé', '03/04/2025'], ['Montant prélevé', 'le 03/04/2025'], ['Montant prélevé 12,00', 'le 03/04/2025'], ['Echéance', 'date : 03/04/2025'], ['valable jusqu’au 03/04/2025'],
+    ['prélevé le 03/04/2025'], ['04/04/2025']]) assert.equal(vu(...l), false, l.join(' | '));
+  assert.equal(pieceRetrouvee([...TICKET_A, ...TICKET_B], 1200, '2025-06-09'), false, 'deux tickets l’un sous l’autre : jamais mélangés');
 });
 
-test('date : celle annoncée pour la pièce, sinon la seule possible ; plusieurs = aucune ; hors bornes = aucune', () => {
-  assert.equal(choisirDate(['Facture du 03/04/2025', 'prélevé le 18/04/2025', 'prochaine facture vers le 03/06/2025'], bornes), '2025-04-03');
-  assert.equal(choisirDate(['FACTURE EDITEE LE 21/10/2025', 'à payer avant le 20/11/2025'], bornes), '2025-10-21');
-  assert.equal(choisirDate(['Facture du 03/04/2025', 'Facture du 05/04/2025'], bornes), null);
-  assert.equal(choisirDate(['03/04/2025 10:22', 'échange jusqu’au 03/05/2025'], bornes), '2025-04-03');
-  assert.equal(choisirDate(['à payer, date d’échéance : 03/05/2025'], bornes), null, 'relecture 1 (GRAVE) : échéance seule');
-  assert.equal(choisirDate(['devis valable jusqu’au 03/05/2025'], bornes), null);
-  assert.equal(choisirDate(['06/08/2020 10:22'], bornes), null, 'année mal lue : jamais retenue');
-  assert.equal(choisirDate(['06/08/2026 10:22'], bornes), null, 'dans le futur');
-});
-
-test('une pièce n’est sûre que si les deux lecteurs voient le même total et la même date', () => {
-  assert.deepEqual(lirePiece(TICKET_A, TICKET_A.join('\n'), bornes), { montant: 1200, preuve: 'tva', date: '2025-04-03', sur: true, raisons: [] });
-  assert.deepEqual(lirePiece(TICKET_A, 'TOTAL 12,80 03/04/2025', bornes).raisons, ['total-desaccord']);
-  assert.deepEqual(lirePiece(TICKET_A, 'TOTAL 12,00 08/04/2025', bornes).raisons, ['date-desaccord']);
-  // relecture 1 (GRAVE) : lu n'importe où chez le lecteur 1 n'est pas un accord
-  assert.deepEqual(lirePiece(TICKET_A, 'vis 12,00\nTOTAL 72,00\n03/04/2025', bornes).raisons, ['total-desaccord']);
-  assert.deepEqual(lirePiece(TICKET_A, 'TOTAL 12,00\nà régler 9,00\n03/04/2025', bornes).raisons, ['total-desaccord']);
-  assert.deepEqual(lirePiece(TICKET_A, 'TOTAL 12,00\néchange jusqu’au 03/04/2025', bornes).raisons, ['date-desaccord']);
-  assert.deepEqual(lirePiece(['rien'], '', bornes), { montant: null, preuve: null, date: null, sur: false, raisons: ['total-non-prouve', 'date-incertaine'] });
-});
-
-test('deux tickets côte à côte séparés ; une facture et son reçu au même total restent une pièce', () => {
+test('deux tickets côte à côte séparés, même au même total ; un seul ticket reste entier', () => {
   const deux = ticketsDeLaPage([...place(TICKET_A), ...place(TICKET_B, 600)]);
-  assert.equal(deux.length, 2);
-  assert.deepEqual(deux.map((m) => choisirTotal(lignesDesMots(m))?.montant), [1200, 730]);
-  assert.equal(ticketsDeLaPage([...place(TICKET_A), ...place(TICKET_A, 600)]).length, 1);
+  assert.deepEqual(deux.map(lignesDesMots), [TICKET_A, TICKET_B]);
+  assert.equal(ticketsDeLaPage([...place(TICKET_A), ...place(TICKET_A.map((l) => l.replace('03/04', '17/04')), 600)]).length, 2, 'relecture 2 : le second ne disparaît pas');
   assert.equal(ticketsDeLaPage(place(TICKET_A)).length, 1);
 });
 
-test('comparerLectures : lot de tickets = une pièce par ticket ; autre total sûr non expliqué = à valider ; page de texte réel lue telle quelle', () => {
-  const lot = comparerLectures({ texte1: [TICKET_A, TICKET_B].map((t) => t.join('\n')).join('\f'), reel: ['', ''], scannees: [0, 1], mots: [place(TICKET_A), place(TICKET_B)] }, bornes);
-  assert.deepEqual(lot.pieces.map((p) => [p.page, p.montant, p.date, p.sur]), [[1, 1200, '2025-04-03', true], [2, 730, '2025-06-09', true]]);
-  const memeJour = TICKET_B.map((l) => l.replace('09/06/2025', '03/04/2025'));
-  const doute = comparerLectures({ texte1: [TICKET_A, memeJour].map((t) => t.join('\n')).join('\f'), reel: ['', ''], scannees: [0, 1], mots: [place(TICKET_A), place(memeJour)] }, bornes);
-  assert.deepEqual([doute.pieces.length, doute.pieces[0].sur, doute.pieces[0].raisons], [1, false, ['total-non-prouve', 'plusieurs-totaux']]);
-  const facture = [['Facture du 03/04/2025', 'page 1/2', 'TOTAL 7,30', 'CB 7,30'], ['Facture du 09/06/2025', 'page 2/2', ...TICKET_A.slice(2, 5)]];
-  const paginee = comparerLectures({ texte1: facture.map((t) => t.join('\n')).join('\f'), reel: ['', ''], scannees: [0, 1], mots: facture.map((t) => place(t)) }, bornes);
-  assert.deepEqual([paginee.pieces.length, paginee.pieces[0].sur], [1, false], 'relecture 1 (GRAVE) : document paginé jamais découpé');
-  const illisible = comparerLectures({ texte1: '', reel: [''], scannees: [0], mots: [null] }, bornes);
-  assert.equal(illisible.pieces[0].sur, false);
-  const mixte = comparerLectures({ texte1: `${TICKET_A.join('\n')}\f`, reel: [TICKET_A.join('\n'), ''], scannees: [1], mots: [[]] }, bornes);
-  assert.deepEqual([mixte.pieces.length, mixte.pieces[0].montant, mixte.pages2.length], [1, 1200, 2]);
+test('textes des deux lecteurs : page de texte réel gardée une fois, tickets séparés, page illisible comptée', () => {
+  const t = textesDesLecteurs({ texte1: 'un\fdeux\ftrois', reel: ['', 'deux', ''], scannees: [0, 2], mots: [[...place(TICKET_A), ...place(TICKET_B, 600)], null] });
+  assert.deepEqual(t, { pages1: ['un', 'deux', 'trois'], pages2: [`${TICKET_A.join('\n')}\f${TICKET_B.join('\n')}`, '', ''], illisibles: 1 });
   assert.deepEqual(pagesScannees(['a'.repeat(60), '', 'Page 2/2']), [1, 2]);
 });
 
 // ---------- serveur ----------
 const V = 'a'.repeat(16), S1 = '1'.repeat(64), S2 = '2'.repeat(64);
 const o = (/** @type {any} */ d) => ({ depot: d, porte: async () => ({ ok: true }), maintenant: () => '2025-12-20T10:00:00.000Z' });
-const lecture = (/** @type {any} */ x = {}) => ({ sha256: S1, id: 'F1', nom: 'tickets.pdf', modifie: '2025-07-01T10:00:00Z', pages1: ['TOTAL 12,00', ''], pages2: [TICKET_A.join('\n'), TICKET_B.join('\n')], pieces: [], ...x });
+const lecture = (/** @type {any} */ x = {}) => ({ sha256: S1, id: 'F1', nom: 'tickets.pdf', modifie: '2025-07-01T10:00:00Z', pages1: ['TOTAL 12,00', ''], pages2: [TICKET_A.join('\n'), TICKET_B.join('\n')], ...x });
 const fiche = (/** @type {any[]} */ pieces, empreinte = S1) => ({ fichier: 'F1', nom: 'tickets.pdf', dossier: null, lu_le: 'x', empreinte, pieces });
 const piece = (/** @type {any} */ x) => ({ rang: 1, type: 'ticket', vendeur: 'Magasin Essai', date: '2025-04-03', montant: 1200, page: 1, montant_verifie: false, montant_ocr: false, ...x });
 
@@ -105,8 +67,7 @@ test('op scansrobot : schéma fermé, secrets masqués, relu une seule fois par 
   assert.equal(d.etat.get(`texte-piece:${S1}`).texte, 'ancien');
   assert.deepEqual((await repondreScans({ v: V, demander: [S1, S2] }, o(d))).manquants, [S2]);
   assert.deepEqual((await repondreScans({ v: 'b'.repeat(16), demander: [S1] }, o(d))).manquants, [S1], 'nouvelle version : relu une fois');
-  for (const x of [{ pages2: ['une seule'] }, { pieces: [{ page: 3, montant: 1, preuve: 'tva', date: null, sur: false, raisons: ['date-incertaine'] }] }, { pieces: [{ page: 1, montant: 1.5, preuve: 'tva', date: null, sur: false, raisons: ['date-incertaine'] }] },
-    { pieces: [{ page: 1, montant: 1, preuve: 'tva', date: null, sur: true, raisons: ['date-incertaine'] }] }, { pieces: [{ page: 1, montant: 1, preuve: 'tva', date: null, sur: false, raisons: ['autre'] }] }, { sha256: 'zz' }]) {
+  for (const x of [{ pages2: ['une seule'] }, { pages1: [], pages2: [] }, { pages1: [1, 2] }, { modifie: 'hier' }, { id: '' }, { sha256: 'zz' }]) {
     assert.equal((await repondreScans({ v: V, ranger: lecture(x) }, o(d))).ok, false, JSON.stringify(x));
   }
   assert.equal((await repondreScans({ demander: [S1] }, o(d))).ok, false);
@@ -131,10 +92,7 @@ test('pièce notée retrouvée dans le scan : montant ET date, sur SA page seule
   assert.equal(pieceDansLeScan(piece({}), { pages1: [''], pages2: ['12 vis\nTOTAL 15,00\nle 03/04/2025 10:22'] }), null);
   assert.equal(pieceDansLeScan(piece({}), { pages1: [''], pages2: ['TOTAL HT 12,00\nle 03/04/2025'] }), null);
   assert.equal(pieceDansLeScan(piece({}), { pages1: [''], pages2: ['TOTAL TTC 12,00\néchéance le 03/04/2025'] }), null);
-  // document d'une seule pièce sûre : total et date sur deux pages ; pas sûre = page exigée
-  const deux = { pages1: ['', ''], pages2: ['Facture du 03/04/2025', 'TOTAL TTC 12,00'] };
-  assert.equal(pieceDansLeScan(piece({}), { ...deux, pieces: [{ sur: true }] }), 2);
-  assert.equal(pieceDansLeScan(piece({}), { ...deux, pieces: [{ sur: false }] }), null);
+  assert.equal(pieceDansLeScan(piece({}), { pages1: ['', ''], pages2: ['TOTAL 12,00', 'le 03/04/2025'] }), null, 'relecture 2 : montant et date de deux pages');
 });
 
 test('finir : pièces sans preuve rejugées et écrites une fois ; fiche d’un autre contenu laissée ; montant_verifie jamais changé', async () => {
@@ -157,12 +115,12 @@ const scan = { id: 'F1', nom: 'x.pdf', modifie: '2025-07-01T10:00:00Z', sha: S1,
 test('étape du robot : lu une fois, journal sans aucun montant, second lecteur absent = écart et non silence', async () => {
   const d = depotMemoire([]), appel = async (/** @type {string} */ q, /** @type {any} */ c) => { assert.equal(q, 'op=scansrobot'); return repondreScans(c, o(d)); };
   /** @type {string[]} */ const journal = []; let lus = 0;
-  const x = { an: 2025, scans: [scan, scan], appel, telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), aujourdhui: '2025-12-31', version: V, pret: () => true,
+  const x = { an: 2025, scans: [scan, scan], appel, telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), version: V, pret: () => true,
     lire: () => { lus++; return { reel: [''], scannees: [0], mots: [place(TICKET_A)] }; }, log: (/** @type {string} */ l) => { journal.push(l); } };
   assert.deepEqual(await etapeScans(x), { erreur: null, lus: 1 });
   assert.deepEqual(await etapeScans(x), { erreur: null, lus: 0 });
   assert.equal(lus, 1);
-  assert.equal(d.etat.get(CLE_SCAN + S1).pieces[0].sur, true);
+  assert.deepEqual(d.etat.get(CLE_SCAN + S1).pages2, [TICKET_A.join('\n')]);
   assert.ok(!/12,00|1200|x\.pdf|F1/.test(journal.join('\n')));
   const e = depotMemoire([]), appelE = async (/** @type {string} */ _q, /** @type {any} */ c) => repondreScans(c, o(e));
   assert.match(String((await etapeScans({ ...x, appel: appelE, pret: () => false })).erreur), /second lecteur absent, 1 scan/);
@@ -176,7 +134,7 @@ test('étape du robot : lu une fois, journal sans aucun montant, second lecteur 
 test('envoi trop lourd : pages de texte réel allégées, jamais les pages scannées ; aucune page = second lecteur non lancé', async () => {
   const d = depotMemoire([]); /** @type {any} */ let envoi = null;
   const gros = Array.from({ length: 90 }, () => 'é'.repeat(30000)), appel = async (/** @type {string} */ _q, /** @type {any} */ c) => { if (c.ranger) envoi = c; return repondreScans(c, o(d)); };
-  const r = await etapeScans({ an: 2025, scans: [{ ...scan, texte: ['scan lu', ...gros].join('\f') }], appel, telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), aujourdhui: '2025-12-31', version: V, pret: () => true,
+  const r = await etapeScans({ an: 2025, scans: [{ ...scan, texte: ['scan lu', ...gros].join('\f') }], appel, telecharger: async () => ({ octets: Buffer.from('x'), sha: S1 }), version: V, pret: () => true,
     lire: () => ({ reel: ['', ...gros], scannees: [0], mots: [place(TICKET_A)] }), log: () => {} });
   assert.deepEqual(r, { erreur: null, lus: 1 });
   assert.ok(Buffer.byteLength(JSON.stringify(envoi)) < 4_000_000);
@@ -188,6 +146,8 @@ test('workflow : paquets du second lecteur épinglés par empreinte ; premier le
   const yml = readFileSync(new URL('../.github/workflows/compta-classement.yml', import.meta.url), 'utf8'), paquets = readFileSync(new URL('../compta/preuves/ocr2-paquets.txt', import.meta.url), 'utf8');
   assert.match(yml, /--require-hashes[^\n]*ocr2-paquets\.txt/);
   assert.match(yml, /OCR2_PYTHON: \$\{\{ runner\.temp \}\}\/ocr2\/bin\/python/);
-  for (const l of paquets.split('\n').filter((x) => /^[a-z]/i.test(x))) assert.match(l, /^[A-Za-z0-9._-]+==[\w.]+ \\$/, l);
+  const noms = paquets.split('\n').filter((x) => /^[a-z]/i.test(x));
+  assert.ok(noms.length >= 10);
+  for (const l of noms) assert.match(l, /^[A-Za-z0-9._-]+==[\w.]+ \\$/, l);
   execFileSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read())', new URL('../compta/preuves/ocr2.py', import.meta.url).pathname]);
 });

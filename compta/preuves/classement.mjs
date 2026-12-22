@@ -185,7 +185,7 @@ async function main() {
   // action 14 : scans lus par un second lecteur, en dernier (un passage coupé reprend au suivant, scan par scan)
   t0 = Date.now();
   if (ep.scans && ep.telecharger) {
-    const es = await etapeScans({ an: AN, scans: ep.scans, appel: appli, telecharger: ep.telecharger, aujourdhui: new Date().toISOString().slice(0, 10) });
+    const es = await etapeScans({ an: AN, scans: ep.scans, appel: appli, telecharger: ep.telecharger });
     if (es.erreur) { bloquants++; console.log(`ÉCART ${sansChiffre(es.erreur)}`); }
     bilan('second lecteur des scans', t0, { lus: es.lus });
   }
