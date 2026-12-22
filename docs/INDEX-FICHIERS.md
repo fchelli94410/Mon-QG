@@ -257,6 +257,7 @@
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_question_lien.js` | Texte de la question « ce mail concerne-t-il ce dossier ? » : qui, quand, début du texte (D173, sorti de `_souvenirs.js` le 15/12) |
 | `api/_fichiers_annees.js` | Fichiers OneDrive de la mémoire qui citent une année : années récentes lues en un seul parcours (D203, sorti de `_souvenirs.js` le 15/12), liste gardée dans qg_etat « listefichiers » et tenue à jour par ecrire/effacer (D204) |
+| `api/_ecriture_base.js` | 22/12 (lot alertes-2) : la base accepte-t-elle les écritures ? Au début de chaque passage de la Mémoire (op=base-ecriture) ; lecture seule (25006) ou disque plein (53100) = robot rouge avec la raison |
 | `api/_taille_base.js` | 22/12 : place prise par la base (Metrics API de Supabase, lue chaque soir avec les compteurs de la nuit) ; alerte ouverte à 80 % de la limite, fermée en dessous |
 | `api/_tri_route.js` | Qui peut lancer le tri des mails (D7, C187, 22/12) : route `/api/tri` (session connectée ou jeton GitHub, sinon 401) et les 3 horaires Vercel |
 | `api/tri-horloge.js` | Fonction privée Vercel (sans adresse publique) lancée par les horaires `tri-matin`, `tri-nuit`, `tri-entretien` de `vercel.json` (D7, C187) |

@@ -180,13 +180,13 @@ test('C116 (F6) : un texte « poison » qui fait rater la recherche est mis de c
   } finally { globalThis.fetch = vraiFetch; Date.now = vraiNow; }
 });
 
-test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rappels, 10 min au plus) ; OneDrive au plus 1/3 du temps', () => {
+test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rappels, 11 min au plus) ; OneDrive au plus 1/3 du temps', () => {
   const lire = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const y = lire('.github/workflows/memoire.yml');
   assert.ok(y.includes("- cron: '7 0-21/3 * * *'"), '8 passages par jour, inchangés');
   assert.equal(Number(y.match(/for i in \$\(seq 1 (\d+)\); do/)[1]), 3);
   const synchro = y.slice(y.indexOf('  synchro:'), y.indexOf('  ecran-t6:'));
-  assert.equal(Number(synchro.match(/timeout-minutes: (\d+)/)[1]), 10);
+  assert.equal(Number(synchro.match(/timeout-minutes: (\d+)/)[1]), 11); // 22/12 : + 1 min pour l'étape « la base accepte-t-elle les écritures ? »
   assert.ok(!/curl -sS -H "Authorization: bearer/.test(y), 'jeton GitHub demandé avec --max-time 15');
   assert.match(synchro, /if: failure\(\) \|\| cancelled\(\)[\s\S]*quoi=alerte/, 'alerte aussi si le passage est coupé');
   assert.match(lire('api/_souvenirs.js'), /p === 'onedrive' && parties\.includes\('mails'\) \? Math\.min\(fin, Date\.now\(\) \+ budgetMs \/ 3\)/, 'les mails gardent au moins 2/3 du temps');

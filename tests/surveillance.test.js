@@ -117,7 +117,7 @@ test('D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la
     return { r, vus };
   };
   const mo = (/** @type {number} */ n) => async () => `pg_database_size_bytes ${n * 1024 * 1024}`;
-  assert.deepEqual(await essai(mo(614)), { r: { ok: true, mo: 614, limite_mo: 500, alerte: true }, vus: [['alerte', NOM_ALERTE, '614 Mo pris sur 500 permis']] });
+  assert.deepEqual(await essai(mo(614)), { r: { ok: true, mo: 614, limite_mo: 500, alerte: true, disque: null, lecture_seule: null }, vus: [['alerte', NOM_ALERTE, '614 Mo pris sur 500 permis']] });
   assert.equal((await essai(mo(400))).r.alerte, true);
   assert.deepEqual((await essai(mo(399))).vus, [['rétabli', NOM_ALERTE]]);
   const e = await essai(async () => { throw new Error('métriques 401'); });
