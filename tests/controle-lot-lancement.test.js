@@ -151,3 +151,42 @@ test('le modèle du dépôt existe, porte tous les champs, et recopié tel quel 
   const r = depot(); r.commit(LANCEMENT, JSON.stringify(m.lancement)); ficheDeLot(r, coder(r), { fin: m.fin });
   for (const champ of ['demande', 'existant', 'preuve_de_fin', ...Object.keys(m.lancement.controles), 'tests', 'controle_en_ligne']) assert.match(r.erreurs(), new RegExp(champ));
 });
+
+// ——— Relecture 1 (22/12) : cas trouvés par le relecteur
+const arriveeRegle = (r) => { r.g('checkout', '-q', 'main'); r.commit(MODELE, '{}\n', 'la règle arrive'); r.g('update-ref', 'refs/remotes/origin/main', 'HEAD'); r.g('checkout', '-q', 'fil'); r.g('merge', '-q', '--no-edit', 'origin/main'); };
+
+test('G1 : fiche qui ne couvre aucun code (documents seuls, ou vieille fiche retouchée) : jamais bloquée', () => {
+  const r = depot({ marqueur: false }); r.g('checkout', '-q', '-b', 'fil');
+  ficheDeLot(r, r.commit('docs/note.md', 'texte\n'), { n: '14' });
+  const base = r.g('rev-parse', 'HEAD'); ficheDeLot(r, coder(r), { base });
+  arriveeRegle(r);
+  assert.equal(r.erreurs(), '');
+  const r2 = depot(); const base2 = r2.g('rev-parse', 'HEAD'); const vieux = r2.commit('api/v.js', '1;\n'); ficheDeLot(r2, vieux, { n: '9', base: base2 }); r2.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  ficheDeLot(r2, vieux, { n: '9', base: base2, objet: 'retouche' }); lancer(r2); ficheDeLot(r2, coder(r2), { fin: fin() });
+  assert.equal(r2.erreurs(), '');
+});
+
+test('M1 : supprimer le modèle puis le remettre n’exempte pas un nouveau lot', () => {
+  const r = depot(); r.g('rm', '-q', MODELE); r.g('commit', '-q', '-m', 'ménage'); const relu = coder(r);
+  r.commit(MODELE, '{}\n'); ficheDeLot(r, r.g('rev-parse', 'HEAD')); assert.ok(relu);
+  assert.match(r.erreurs(), /fiche de lancement absente/);
+});
+
+test('M2 : nouveau lot qui fusionne un vieux fil déjà relu : le vieux est exempté, pas le nouveau', () => {
+  const r = depot({ marqueur: false }); r.g('checkout', '-q', '-b', 'vieux'); ficheDeLot(r, coder(r)); r.g('checkout', '-q', '-b', 'fil', 'main');
+  arriveeRegle(r); r.g('merge', '-q', '--no-edit', 'vieux');
+  ficheDeLot(r, r.commit('api/b.js', 'export const b = 1;\n', 'code neuf'), { n: '16' });
+  assert.match(r.erreurs(), /LOT-16\.json : fiche de lancement absente/);
+  assert.deepEqual(controlerLot({ cwd: r.d }).exemptes, ['docs/lots/LOT-15.json']);
+});
+
+test('F1 : points et demandes nuls : rouge sans plantage', () => {
+  const r = depot(); lancer(r, { demande: [null, ''] }); ficheDeLot(r, coder(r), { fin: fin({ points: [null] }) });
+  assert.match(r.erreurs(), /demande/);
+});
+
+test('F2 : nom d’un lot déjà en ligne réutilisé avec son ancienne fiche de lancement : rouge', () => {
+  const r = depot(); lancer(r); ficheDeLot(r, coder(r), { fin: fin() }); r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  ficheDeLot(r, coder(r, 3), { fin: fin() });
+  assert.match(r.erreurs(), /déjà en ligne/);
+});

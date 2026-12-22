@@ -61,9 +61,10 @@ function montantsAjoutes(git, principale) {
 //   - fiche de lancement docs/lancements/LOT-<n>.json, commitée avant le premier code du lot et figée ensuite ;
 //   - champ « fin » de docs/lots/LOT-<n>.json : chaque point de la demande, avec sa preuve ou la raison de ne pas l'avoir fait.
 // Champs : docs/lancements/MODELE.json. Nouveaux lots seulement : un lot dont un commit de code part d'un état du dépôt
-// sans ce modèle avait commencé avant la règle, il est exempté (et nommé dans le journal).
+// qui n'a jamais eu ce modèle avait commencé avant la règle, il est exempté (et nommé dans le journal).
 // Ce fichier reste seul (la recette le copie dans /tmp) : ne rien importer d'un autre fichier du dépôt.
-// Limites dites (vues par la relecture, pas par la machine) : sincérité des textes ; branche partie exprès d'un vieux commit.
+// Limites dites (vues par la relecture, pas par la machine) : sincérité des textes ; branche partie exprès d'un vieux commit ;
+// nouveau lot qui avale les vieux commits d'un autre fil sans fiche à eux. Vieux lot rebasé sur main : vu comme nouveau (fusionner main).
 const MODELE = 'docs/lancements/MODELE.json';
 const CONTROLES = ['etapes_avant', 'fichiers_libres', 'donnees_acces', 'risques', 'retour_arriere'];
 const rempli = (t) => typeof t === 'string' && t.trim().length >= 15 && !/à remplir/i.test(t.normalize('NFC'));
@@ -88,7 +89,7 @@ function defautsFin(fin, lancement) {
   for (const p of points) {
     const t = texte(p?.demande);
     if (!demande.includes(t)) d.push(`fin : point hors de la demande de lancement (nouveau lot) : « ${t.slice(0, 80)} »`);
-    else if (typeof p.fait !== 'boolean') d.push(`fin : « fait » (true ou false) absent : « ${t.slice(0, 80)} »`);
+    else if (typeof p?.fait !== 'boolean') d.push(`fin : « fait » (true ou false) absent : « ${t.slice(0, 80)} »`);
     else if (!rempli(p.fait ? p.preuve : p.raison)) d.push(`fin : ${p.fait ? 'preuve' : 'raison'} absente ou trop courte : « ${t.slice(0, 80)} »`);
   }
   for (const c of ['tests', 'retour_arriere', 'controle_en_ligne']) if (!rempli(fin[c])) d.push(`fin : « ${c} » absent ou trop court`);
@@ -165,11 +166,18 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   const avant = (c, f) => parents(c).map((p) => blob(p, f));
   const chemin = (r) => r.fiche.replace('docs/lots/', 'docs/lancements/');
   const commitsDe = (r) => [...lotsDe].filter(([, l]) => l.includes(r)).map(([c]) => c);
-  const anciens = relus.filter((r) => commitsDe(r).some((c) => avant(c, MODELE).includes(null)));
+  // relecture 1 (M1) : « le modèle a déjà existé avant ce commit », et non « il y est » (l'effacer n'exempte personne)
+  const sansRegle = (c) => parents(c).some((p) => !git('log', '-1', '--format=%H', p, '--', MODELE));
+  // relecture 1 (M2) : un commit appartient à la fiche la plus étroite qui le couvre ; un nouveau lot qui fusionne un vieux lot n'est pas exempté
+  const taille = new Map(relus.map((r) => [r, commitsDe(r).length]));
+  const possede = (r, c) => (lotsDe.get(c) || []).every((x) => (taille.get(x) || 0) >= (taille.get(r) || 0));
+  const anciens = relus.filter((r) => commitsDe(r).some((c) => possede(r, c) && sansRegle(c)));
   const lanceAvant = (c, r) => { const b = blob('HEAD', chemin(r)); return b !== null && avant(c, chemin(r)).includes(b); };
   for (const r of relus) {
-    if (anciens.includes(r)) continue;
+    // relecture 1 (G1) : fiche sans aucun code nouveau (documents seuls, vieille fiche retouchée) : rien à exiger
+    if (anciens.includes(r) || !taille.get(r)) continue;
     const dire = (m) => erreurs.push(`${r.fiche} : ${m}`);
+    if (blob(principale, r.fiche) !== null) dire('nom de lot déjà en ligne : prendre un nouveau nom, avec sa propre fiche de lancement');
     if (blob('HEAD', chemin(r)) === null) { dire(`fiche de lancement absente : ${chemin(r)} à commiter avant le premier code (modèle : ${MODELE})`); continue; }
     let l = null;
     try { l = JSON.parse(git('show', `HEAD:${chemin(r)}`)); } catch { /* illisible : dit par defautsLancement */ }
