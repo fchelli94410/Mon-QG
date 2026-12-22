@@ -83,6 +83,17 @@ test('contextes : le jour sorti est faible, jamais une preuve', () => {
   assert.equal(montantDansPiece(fiche, 1456.78, { libelle: 'Appel de fonds' }), 'non'); // inventé
   assert.notEqual(montantDansPiece(fiche, 456.78, { libelle: 'Appel de fonds' }), 'non'); // inventé
 });
+test('bornes : jour de 1 à 31, minutes sous 60, deux chiffres au plus (relecture)', () => {
+  a('réf 2025-07-45 456,78', 4545678); // inventé
+  a('14:75 456,78', 7545678); // inventé
+  a('réf 2025-07-012 345', 1234500);
+});
+test('contextes : le libellé du montant s’arrête juste avant lui, après le jour (relecture)', () => {
+  const x = contextesDuTexte('Total du 2025-07-15 456,78 €').find((y) => y.c === 45678); // inventé
+  assert.ok(x && x.avant.endsWith('15 '), JSON.stringify(x));
+  const z = contextesDuTexte('Total 14:32 456,78 €').find((y) => y.c === 45678); // inventé
+  assert.ok(z && z.avant.endsWith('32 '), JSON.stringify(z));
+});
 test('pourcentage et parts : règles inchangées', () => {
   assert.deepEqual(montantsDuTexte('2 500 100 %'), [250000]);
   assert.deepEqual(montantsDuTexte('Nombre de parts 2 456,78'), [45678]); // inventé
