@@ -52,9 +52,8 @@ export async function lireFaitsSejours(fx, nuits) {
 function lignesDe(pf, docs, src) {
   if (pf === 'abritel') {
     const { uniques } = lignesUniques(docs.map((faits, i) => ({ doc: `d${i}`, modifie: null, faits: parPosition(faits) })));
-    // ancien export : ligne pas encore payée (date vide) d'une réservation payée dans un export plus récent, écartée (relecture, MOYEN 1)
-    const payees = new Set(uniques.filter(({ v }) => v.date).map(({ v }) => v.reference));
-    return uniques.filter(({ v }) => v.date || !payees.has(v.reference)).map(({ cle, v }) => ({ cle, code: v.reference, date: v.date, devise: v.devise, sejour: true, debut: dateLongue(v.champs.arrivee) || null,
+    // ligne pas encore payée (date vide) à côté d'une ligne payée : gardée, donc « versement non lu » (un solde peut rester dû)
+    return uniques.map(({ cle, v }) => ({ cle, code: v.reference, date: v.date, devise: v.devise, sejour: true, debut: dateLongue(v.champs.arrivee) || null,
       brut: entier(v.champs.brut), frais: entier(v.champs.deductions), net: entier(v.champs.paiement) }));
   }
   return docs.flatMap((faits) => parPosition(faits)).filter(([, v]) => v.champs.type !== PAYOUT).map(([cle, v]) => {

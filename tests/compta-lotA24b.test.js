@@ -106,9 +106,11 @@ test('A24b : Abritel : dates longues, exports en double comptés une fois, relev
   const s = S('HA-1', '2025-12-30', '2026-01-01', 'abritel'), b = (x = {}) => [bien('bx', [s], ['abritel'], x)];
   const r = calcul(b(), [], { faits: { airbnb: [], abritel: [[f('2026-01-04')], [f('2026-01-04')]] } });
   assert.deepEqual([r.total_lu, r.complet, r.sejours.length], [18400, true, 1]);
-  // ligne pas encore payée d'un ancien export : ne bloque pas la même réservation payée dans le plus récent
-  const u = calcul(b(), [], { faits: { airbnb: [], abritel: [[f(null)], [f('2026-01-04')]] } });
-  assert.deepEqual([u.total_lu, u.complet], [18400, true]);
+  // une ligne payée et une ligne pas encore payée (solde dû possible) : jamais un montant partiel ni un oubli en silence (2e relecture, GRAVE)
+  for (const date of ['2025-12-30', '2026-01-04']) for (const abritel of [[[f(date), f(null)]], [[f(null)], [f(date)]]]) {
+    const u = calcul(b(), [], { faits: { airbnb: [], abritel } });
+    assert.deepEqual([u.total_lu, u.complet, dit(u, /versement non lu/).length], [null, false, 1]);
+  }
   const p = calcul(b({ preuves_annuelles: [{ plateforme: 'abritel', prouvee: false, sejours_lus: 1, sejours_releves: 2 }] }), [], { faits: { airbnb: [], abritel: [[f('2026-01-04')]] } }, { couverture: { abritel: { paiement_max: '2025-09-20' } } });
   assert.equal(p.complet, false); assert.match(dit(p, /relevé annuel/)[0].cause, /1 séjour\(s\) lu\(s\), 2 au relevé/); assert.match(dit(p, /dernier versement/)[0].cause, /20\/09\/2025/);
   const w = calcul(b(), [], { faits: { airbnb: [], abritel: [[f('2025-12-29')]] }, lignes: [{ id: 'k', compte: 'BQ', montant: 18400, date: '2025-12-31', libelle: 'ABRITEL' }] }); // inventé
