@@ -1,5 +1,13 @@
 # Mon QG : règles pour Claude
 
+- Les consignes du projet (Franck, 22/12/2026) gagnent sur ce fichier et sur les skills. Écart vu : le dire au coordinateur, ne pas choisir seul.
+
+## En tête : VÉRIFIER AVANT DE LANCER (consigne 24, 22/12/2026 ; bloqué par la recette, `scripts/controle-lot.mjs`)
+- Avant le premier code d'un nouveau lot : commiter seule la fiche `docs/lancements/LOT-<n>.json` (modèle et mode d'emploi : `docs/lancements/MODELE.json`). Elle ne change plus ensuite ; une demande nouvelle = un nouveau lot. Un contrôle à « non » se règle avant de coder.
+- Avant de dire « fini » : champ `fin` dans `docs/lots/LOT-<n>.json` : chaque point de la demande avec sa preuve, ou `fait: false` avec la raison.
+- Après la mise en ligne : regarder ce qui est écrit dans `controle_en_ligne`, sur les vraies données, sans rien modifier ni envoyer.
+- Un lot commencé avant l'arrivée du modèle dans sa branche n'est pas concerné.
+
 ## En tête : MÉTHODE (Franck, 20/12/2026)
 - Avant tout travail, charger le skill fabrication-appli (Skill tool) et l'appliquer, en particulier : comparer la vitesse avant de coder, lire une fois = ranger en base, ne relire que le nouveau.
 
@@ -7,17 +15,17 @@
 - COMPTA = `docs/PLAN-RECONSTRUCTION.md` SEUL. Le lire en entier avant de toucher à un chiffre, à un fichier `api/_lmnp*`, `api/_compta*`, `api/_ecritures*`, `compta/`, ou à un robot compta.
 - ABANDONNÉS pour la compta (ordre de Franck du 18/12, ~1 080 anciennes règles) : `docs/CAHIER-DES-CHARGES-COMPTA.md`, `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, LISTE-100, les règles `config/` antérieures au 18/12, le test D72 sur le registre, le registre Excel comme source. Ne pas les appliquer, ne pas coder dessus.
 - Pour la compta, les sections plus bas marquées « non compta » ne s'appliquent pas ; en cas de conflit, le plan gagne.
-- Franck ne valide rien et ne veut pas de nouvelles avant que l'appli soit fiable (18/12 9 h 34) : compte rendu au coordinateur du projet.
+- Compte rendu au coordinateur du projet, qui parle à Franck. Bloqué après avoir cherché partout : le dire aussitôt (consigne 16 du 22/12). Chiffre de l'expert-comptable différent du document : le document gagne et Franck est averti à chaque fois (consigne 17).
 
 ## Méthode de code (Franck, 20/12/2026)
 - Tout travail de code : d'abord le skill fabrication-appli de Franck, puis les skills Superpowers (`.claude/skills/`).
 - En cas de conflit : fabrication-appli gagne sur quoi construire, budget, validations ; Superpowers gagne sur la façon de coder, les tests, le débogage.
-- Lot 15a (20/12/2026, bloqué par la recette, `scripts/controle-lot.mjs`, version prise sur main) : tout lot qui change du code (tout fichier sauf les `.md` de `docs/`, donc aussi `docs/*.sql`, `CLAUDE.md`, skills) porte `docs/lots/LOT-<n>.json` : `{ lot, auteur, relecteur (agent indépendant ≠ auteur), verdict: "pro", graves: 0, base: <SHA complet d'avant le lot>, relu: <SHA complet du dernier commit de code relu>, rapport: "docs/lots/LOT-<n>-relecture.md", rapport_sha256 }`. Le rapport commence par la ligne exacte « Verdict : pro », recopie les deux SHA en entier et fait au moins 200 caractères. Ordre : code + tests → relecture indépendante de `base..relu` → commit du rapport et de la fiche (docs seulement) → recette. Refusés : code hors `base..relu` d'une fiche (code changé après la relecture, ou venu d'un autre fil sans fiche) ; fusion différente de la fusion automatique de ses parents (hors `.md` de docs/) ; fusion à plus de 2 parents. Un `git revert` est du code : il a sa propre fiche. Limite : un lot qui retire l'étape de recette.yml se soustrait au contrôle ; la relecture le vérifie (GRAVE).
+- Lot 15a (20/12/2026, bloqué par la recette, `scripts/controle-lot.mjs`, version prise sur main) : tout lot qui change du code (tout fichier sauf les `.md` de `docs/`, donc aussi `docs/*.sql`, `CLAUDE.md`, skills) porte `docs/lots/LOT-<n>.json` : `{ lot, auteur, relecteur (agent indépendant ≠ auteur), verdict: "pro", graves: 0, fin, base: <SHA complet d'avant le lot>, relu: <SHA complet du dernier commit de code relu>, rapport: "docs/lots/LOT-<n>-relecture.md", rapport_sha256 }`. Le rapport commence par la ligne exacte « Verdict : pro », recopie les deux SHA en entier et fait au moins 200 caractères. Ordre : fiche de lancement → code + tests → relecture indépendante de `base..relu` → commit du rapport et de la fiche (docs seulement) → recette. Refusés : code hors `base..relu` d'une fiche (code changé après la relecture, ou venu d'un autre fil sans fiche) ; fusion différente de la fusion automatique de ses parents (hors `.md` de docs/) ; fusion à plus de 2 parents. Un `git revert` est du code : il a sa propre fiche. Limite : un lot qui retire l'étape de recette.yml se soustrait au contrôle ; la relecture le vérifie (GRAVE).
 
 ## En tête (Franck, 15/12/2026 18 h 54)
-- Messages à Franck : 25 mots maximum, compter avant d'envoyer.
+- Messages à Franck : 60 mots maximum, sauf s'il dit « détail » ; la réponse dans la première phrase (consigne 1 du 22/12).
 - LISTE-100 n'est plus mise à jour ni figée (Franck 22/12/2026).
-- Tout ce qui est indépendant avance en parallèle, sans pause.
+- Tout ce qui est indépendant avance en parallèle, dans la limite de ce qu'on peut relire ; ce qui attend quelque chose se fait l'un après l'autre (consigne 4 du 22/12).
 - Outil Mon QG nouveau invisible dans une session déjà ouverte (liste chargée à l'ouverture) : le faire appeler par un nouveau fil, ou passer par le robot ; ne jamais rester bloqué.
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
@@ -37,7 +45,7 @@
 - Une demande est figée et listée avant tout code ; une remarque arrivée pendant le codage va au lot suivant.
 - Les tests des calculs (argent réel, impôts, amortissements) sont écrits avant le code.
 - Un écran à la fois : jamais plusieurs agents en parallèle sur les mêmes fichiers.
-- Relecture par un 2e agent seulement si un calcul ou une donnée change ; pur affichage (texte, mise en page) : pas de relecture, mais tests et recette toujours ; remarques groupées en un seul lot, une seule mise en ligne (décision de Franck du 09/12/2026, D87).
+- Relecture par un 2e agent selon le risque (consigne 19 du 22/12, remplace D87 sur ce point) : affichage = tests et une relecture rapide ; calcul comptable = jamais de chiffre faux en ligne ; après deux refus, le point est mis de côté (consigne 22). Remarques groupées en un seul lot, une seule mise en ligne.
 
 ## Rien n'est deviné (rappel de Franck du 07/12/2026)
 - Règle déjà écrite dans le skill fabrication-appli (section 6) : toute valeur affichée vient d'une source lue (fichier, relevé, mail), jamais d'une déduction entre plusieurs fichiers ou d'une supposition.

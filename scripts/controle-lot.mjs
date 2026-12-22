@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // relecture 1 (MOYEN 1) et 4 : seuls les textes .md de docs/ et les fiches de lot sont hors code (docs/*.sql, CLAUDE.md, skills : code)
-const HORS_TEXTE = (f) => /^docs\/.+\.md$/.test(f) || /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/.test(f);
+const HORS_TEXTE = (f) => /^docs\/.+\.md$/.test(f) || /^docs\/(?:lots|lancements)\/LOT-[A-Za-z0-9-]+\.json$/.test(f);
 const FICHE = /^docs\/lots\/LOT-[A-Za-z0-9-]+\.json$/;
 
 // Lot 9.0 (méthode étape 9, M9 b et M-4) : aucun NOUVEAU montant décimal en clair (dépôt public). Toute ligne AJOUTÉE par la
@@ -57,6 +57,44 @@ function montantsAjoutes(git, principale) {
   return trouves;
 }
 
+// Consigne 24 de Franck (22/12/2026), « vérifier avant de lancer » et « vérifier avant de dire fini » :
+//   - fiche de lancement docs/lancements/LOT-<n>.json, commitée avant le premier code du lot et figée ensuite ;
+//   - champ « fin » de docs/lots/LOT-<n>.json : chaque point de la demande, avec sa preuve ou la raison de ne pas l'avoir fait.
+// Champs : docs/lancements/MODELE.json. Nouveaux lots seulement : un lot dont un commit de code part d'un état du dépôt
+// sans ce modèle avait commencé avant la règle, il est exempté (et nommé dans le journal).
+// Ce fichier reste seul (la recette le copie dans /tmp) : ne rien importer d'un autre fichier du dépôt.
+// Limites dites (vues par la relecture, pas par la machine) : sincérité des textes ; branche partie exprès d'un vieux commit.
+const MODELE = 'docs/lancements/MODELE.json';
+const CONTROLES = ['etapes_avant', 'fichiers_libres', 'donnees_acces', 'risques', 'retour_arriere'];
+const rempli = (t) => typeof t === 'string' && t.trim().length >= 15 && !/à remplir/i.test(t.normalize('NFC'));
+const listeDe = (x) => (Array.isArray(x) ? x : []);
+/** Défauts de la fiche de lancement. @param {any} l @returns {string[]} */
+function defautsLancement(l) {
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return ['fiche illisible (objet JSON attendu)'];
+  const d = [];
+  if (!listeDe(l.demande).length || !listeDe(l.demande).every(rempli)) d.push('« demande » : liste des points demandés, un texte par point');
+  for (const c of ['existant', 'preuve_de_fin']) if (!rempli(l[c])) d.push(`« ${c} » absent ou trop court`);
+  for (const c of CONTROLES) if (l.controles?.[c]?.ok !== true || !rempli(l.controles[c].preuve)) d.push(`contrôle « ${c} » : ok: true et sa preuve (un « non » se règle avant de lancer)`);
+  return d;
+}
+/** Défauts de la fin du lot, comparée à la demande figée au lancement. @param {any} fin @param {any} lancement @returns {string[]} */
+function defautsFin(fin, lancement) {
+  if (!fin || typeof fin !== 'object') return ['champ « fin » absent (points, tests, retour_arriere, controle_en_ligne)'];
+  const d = [];
+  const texte = (t) => String(t ?? '').trim();
+  const demande = listeDe(lancement?.demande).map(texte);
+  const points = listeDe(fin.points);
+  for (const t of demande) if (points.filter((p) => texte(p?.demande) === t).length !== 1) d.push(`fin : point de la demande absent ou en double : « ${t.slice(0, 80)} »`);
+  for (const p of points) {
+    const t = texte(p?.demande);
+    if (!demande.includes(t)) d.push(`fin : point hors de la demande de lancement (nouveau lot) : « ${t.slice(0, 80)} »`);
+    else if (typeof p.fait !== 'boolean') d.push(`fin : « fait » (true ou false) absent : « ${t.slice(0, 80)} »`);
+    else if (!rempli(p.fait ? p.preuve : p.raison)) d.push(`fin : ${p.fait ? 'preuve' : 'raison'} absente ou trop courte : « ${t.slice(0, 80)} »`);
+  }
+  for (const c of ['tests', 'retour_arriere', 'controle_en_ligne']) if (!rempli(fin[c])) d.push(`fin : « ${c} » absent ou trop court`);
+  return d;
+}
+
 /** @param {{ cwd?: string, principale?: string, montantsSeuls?: boolean }} [o] */
 export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', montantsSeuls = false } = {}) {
   const git = (...a) => execFileSync('git', ['-c', 'core.quotepath=off', ...a], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -87,16 +125,16 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     erreurs.push(nul ? `texte illisible ajouté (octet nul : UTF-16 ou binaire) : ${m} (à convertir en UTF-8 pour être contrôlé)`
       : `montant décimal ajouté en clair : ${m} (dépôt public ; données inventées : tests/donnees-inventees/ ou ligne finie par « // inventé », « # inventé », « <!-- inventé --> »)`);
   }
-  if (montantsSeuls) return { erreurs, lots: [], commitsCode: 0 };
+  if (montantsSeuls) return { erreurs, lots: [], exemptes: [], commitsCode: 0 };
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
-  if (!code.length) return { erreurs, lots: [], commitsCode: 0 };
+  if (!code.length) return { erreurs, lots: [], exemptes: [], commitsCode: 0 };
   const fiches = [...new Set(parCommit.flatMap((x) => x.f).filter((f) => FICHE.test(f)))].filter((f) => existsSync(join(cwd, f)));
   if (!fiches.length) {
     erreurs.push(`code changé (${code.length} commit(s)) sans docs/lots/LOT-<n>.json : verdict « pro » d'un relecteur indépendant et SHA relu obligatoires`);
-    return { erreurs, lots: [], commitsCode: code.length };
+    return { erreurs, lots: [], exemptes: [], commitsCode: code.length };
   }
-  /** @type {{ base: string, relu: string }[]} */ const relus = [];
+  /** @type {{ base: string, relu: string, fiche: string, fin: any }[]} */ const relus = [];
   const lots = fiches.map((f) => {
     let l;
     try { l = JSON.parse(readFileSync(join(cwd, f), 'utf8')); } catch (e) { erreurs.push(`${f} : JSON illisible`); return { fichier: f }; }
@@ -115,19 +153,43 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     if (!connu(l.relu) || !connu(l.base)) dire('SHA relu ou SHA de base inconnu');
     else if (!ok('merge-base', '--is-ancestor', l.relu, 'HEAD')) dire('SHA relu absent de la recette');
     else if (!ok('merge-base', '--is-ancestor', l.base, l.relu) || l.base === l.relu) dire('SHA de base pas antérieur au SHA relu');
-    else relus.push({ base: l.base, relu: l.relu });
+    else relus.push({ base: l.base, relu: l.relu, fiche: f, fin: l.fin });
     return { fichier: f, lot: l.lot, relu: l.relu };
   });
-  for (const { c } of code) {
-    if (!relus.some((r) => ok('merge-base', '--is-ancestor', c, r.relu) && !ok('merge-base', '--is-ancestor', c, r.base))) erreurs.push(`commit ${c.slice(0, 8)} (${git('log', '-1', '--format=%s', c).slice(0, 70)}) : code changé après la relecture ou jamais relu`);
+  /** @type {Map<string, typeof relus>} */ const lotsDe = new Map(code.map(({ c }) => [c, relus.filter((r) => ok('merge-base', '--is-ancestor', c, r.relu) && !ok('merge-base', '--is-ancestor', c, r.base))]));
+  for (const [c, couvrants] of lotsDe) {
+    if (!couvrants.length) erreurs.push(`commit ${c.slice(0, 8)} (${git('log', '-1', '--format=%s', c).slice(0, 70)}) : code changé après la relecture ou jamais relu`);
   }
-  return { erreurs, lots, commitsCode: code.length };
+  // consigne 24 : fiche de lancement et fin, nouveaux lots seulement
+  const blob = (c, f) => { try { return git('rev-parse', '--verify', '-q', `${c}:${f}`); } catch { return null; } };
+  const avant = (c, f) => parents(c).map((p) => blob(p, f));
+  const chemin = (r) => r.fiche.replace('docs/lots/', 'docs/lancements/');
+  const commitsDe = (r) => [...lotsDe].filter(([, l]) => l.includes(r)).map(([c]) => c);
+  const anciens = relus.filter((r) => commitsDe(r).some((c) => avant(c, MODELE).includes(null)));
+  const lanceAvant = (c, r) => { const b = blob('HEAD', chemin(r)); return b !== null && avant(c, chemin(r)).includes(b); };
+  for (const r of relus) {
+    if (anciens.includes(r)) continue;
+    const dire = (m) => erreurs.push(`${r.fiche} : ${m}`);
+    if (blob('HEAD', chemin(r)) === null) { dire(`fiche de lancement absente : ${chemin(r)} à commiter avant le premier code (modèle : ${MODELE})`); continue; }
+    let l = null;
+    try { l = JSON.parse(git('show', `HEAD:${chemin(r)}`)); } catch { /* illisible : dit par defautsLancement */ }
+    for (const m of defautsLancement(l)) dire(`${chemin(r)} : ${m}`);
+    for (const m of defautsFin(r.fin, l)) dire(m);
+  }
+  // un commit peut être couvert par deux fiches (lots poussés ensemble) : une seule fiche en règle suffit
+  for (const [c, couvrants] of lotsDe) {
+    const presents = couvrants.filter((r) => blob('HEAD', chemin(r)) !== null);
+    if (couvrants.some((r) => anciens.includes(r)) || !presents.length || presents.some((r) => lanceAvant(c, r))) continue;
+    erreurs.push(`commit ${c.slice(0, 8)} (${git('log', '-1', '--format=%s', c).slice(0, 70)}) : ${chemin(presents[0])} doit être commitée avant le premier code du lot, puis ne plus changer (demande nouvelle = nouveau lot)`);
+  }
+  return { erreurs, lots, exemptes: anciens.map((r) => r.fiche), commitsCode: code.length };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const t0 = Date.now();
   const r = controlerLot({ montantsSeuls: process.argv.includes('--montants') });
   for (const e of r.erreurs) console.log(`::error::Liste pro : ${e}`);
+  for (const f of r.exemptes) console.log(`${f} : commencé avant la fiche de lancement (consigne 24), pas exigée.`);
   console.log(`Contrôle des lots : ${r.commitsCode} commit(s) de code, ${r.lots.length} fiche(s), ${r.erreurs.length} erreur(s), ${Date.now() - t0} ms.`);
   process.exit(r.erreurs.length ? 1 : 0);
 }

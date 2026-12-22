@@ -1,0 +1,153 @@
+// Consigne 24 (22/12/2026) : « vérifier avant de lancer » et « vérifier avant de dire fini » bloquent la recette.
+// Fiche de lancement docs/lancements/LOT-<n>.json commitée AVANT le premier code ; champ « fin » dans docs/lots/LOT-<n>.json.
+// Nouveaux lots seulement : un lot commencé avant l'arrivée de docs/lancements/MODELE.json n'est jamais bloqué.
+// Vrai dépôt git jetable dans /tmp, comme tests/controle-lot.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { controlerLot } from '../scripts/controle-lot.mjs';
+
+const MODELE = 'docs/lancements/MODELE.json';
+const LANCEMENT = 'docs/lancements/LOT-15.json';
+
+function depot({ marqueur = true } = {}) {
+  const d = mkdtempSync(join(tmpdir(), 'lancement-'));
+  const g = (...a) => execFileSync('git', a, { cwd: d, encoding: 'utf8' }).trim();
+  g('init', '-q', '-b', 'main');
+  g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+  const ecrire = (f, c) => { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), c); };
+  const commit = (f, c, m = 'x') => { ecrire(f, c); g('add', '-A'); g('commit', '-q', '-m', m); return g('rev-parse', 'HEAD'); };
+  commit('api/a.js', 'export const a = 1;\n', 'départ');
+  if (marqueur) commit(MODELE, '{}\n', 'la règle arrive');
+  g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return { d, g, ecrire, commit, erreurs: () => controlerLot({ cwd: d }).erreurs.join('\n') };
+}
+const controle = (ok = true) => ({ ok, preuve: 'branches comparées une par une avec git' });
+const lancement = (champs = {}) => ({
+  lot: '15', demande: ['La case du total est juste', 'Le bouton imprime la page'],
+  existant: 'fonction total() déjà dans api/a.js, réutilisée', preuve_de_fin: 'le test du total passe au vert',
+  controles: { etapes_avant: controle(), fichiers_libres: controle(), donnees_acces: controle(), risques: controle(), retour_arriere: controle() }, ...champs,
+});
+const fin = (champs = {}) => ({
+  points: [{ demande: 'La case du total est juste', fait: true, preuve: 'tests/total.test.js au vert' }, { demande: 'Le bouton imprime la page', fait: true, preuve: 'capture du bouton dans le rapport' }],
+  tests: 'npm test complet : 0 échec le 22/12', retour_arriere: 'git revert du commit de code du lot', controle_en_ligne: 'ouvrir la page et relire le total', ...champs,
+});
+const lancer = (r, champs, f = LANCEMENT) => r.commit(f, JSON.stringify(lancement(champs)), 'fiche de lancement');
+const coder = (r, n = 2) => r.commit('api/a.js', `export const a = ${n};\n`, `code ${n}`);
+function ficheDeLot(r, relu, { n = '15', base = r.g('rev-parse', 'origin/main'), ...champs } = {}) {
+  const rapport = `docs/lots/LOT-${n}-relecture.md`;
+  const texte = `Verdict : pro\nRelecture indépendante de ${base}..${relu}, 0 GRAVE.\n${'Détail des contrôles faits sur le code. '.repeat(6)}\n`;
+  r.ecrire(rapport, texte);
+  return r.commit(`docs/lots/LOT-${n}.json`, JSON.stringify({ lot: n, auteur: 'fil A', relecteur: 'agent relecteur', verdict: 'pro', graves: 0, base, relu, rapport, rapport_sha256: createHash('sha256').update(texte).digest('hex'), ...champs }), 'fiche du lot');
+}
+
+test('nouveau lot avec fiche de lancement puis code puis fin : vert', () => {
+  const r = depot(); lancer(r); ficheDeLot(r, coder(r), { fin: fin() });
+  assert.equal(r.erreurs(), '');
+});
+
+test('nouveau lot sans fiche de lancement : rouge, et le message dit quoi écrire', () => {
+  const r = depot(); ficheDeLot(r, coder(r), { fin: fin() });
+  assert.match(r.erreurs(), /fiche de lancement.*docs\/lancements\/LOT-15\.json/);
+});
+
+test('fiche de lancement écrite après le code, ou dans le même commit : rouge', () => {
+  const r = depot(); const relu = coder(r); lancer(r); ficheDeLot(r, relu, { fin: fin() });
+  assert.match(r.erreurs(), /avant le premier code/);
+  const r2 = depot(); r2.ecrire(LANCEMENT, JSON.stringify(lancement())); ficheDeLot(r2, coder(r2), { fin: fin() });
+  assert.match(r2.erreurs(), /avant le premier code/);
+});
+
+test('fiche de lancement changée après le premier code (demande réduite en route) : rouge', () => {
+  const r = depot(); lancer(r); coder(r); lancer(r, { demande: ['La case du total est juste'] });
+  ficheDeLot(r, coder(r, 3), { fin: fin({ points: fin().points.slice(0, 1) }) });
+  assert.match(r.erreurs(), /avant le premier code/);
+});
+
+test('fiche de lancement corrigée avant le premier code : vert', () => {
+  const r = depot(); lancer(r, { existant: 'rien' }); lancer(r); ficheDeLot(r, coder(r), { fin: fin() });
+  assert.equal(r.erreurs(), '');
+});
+
+test('fiche de lancement incomplète : rouge, champ nommé', () => {
+  const c = lancement().controles;
+  for (const [champs, attendu] of [
+    [{ demande: [] }, /demande/], [{ demande: 'texte' }, /demande/], [{ existant: 'ok' }, /existant/], [{ preuve_de_fin: undefined }, /preuve_de_fin/],
+    [{ existant: 'À REMPLIR : ce qui existe déjà' }, /existant/], [{ controles: { ...c, risques: undefined } }, /risques/],
+    [{ controles: { ...c, fichiers_libres: controle(false) } }, /fichiers_libres/], [{ controles: { ...c, donnees_acces: { ok: true, preuve: '' } } }, /donnees_acces/], [{ controles: null }, /etapes_avant/],
+  ]) {
+    const r = depot(); lancer(r, champs); ficheDeLot(r, coder(r), { fin: fin() });
+    assert.match(r.erreurs(), attendu, JSON.stringify(champs));
+  }
+});
+
+test('fiche de lancement illisible (JSON cassé, null) : rouge sans plantage', () => {
+  for (const t of ['{', 'null', '[]']) {
+    const r = depot(); r.commit(LANCEMENT, t); ficheDeLot(r, coder(r), { fin: fin() });
+    assert.match(r.erreurs(), /LOT-15\.json/, t);
+  }
+});
+
+test('fin absente, point de la demande oublié, point ajouté, preuve vide : rouge', () => {
+  const p = fin().points;
+  for (const [f, attendu] of [
+    [undefined, /« fin »/], [fin({ points: p.slice(0, 1) }), /Le bouton imprime la page/], [fin({ points: [...p, { demande: 'Autre chose en plus', fait: true, preuve: 'preuve assez longue ici' }] }), /Autre chose en plus/],
+    [fin({ points: [p[0], { ...p[1], preuve: 'ok' }] }), /preuve/], [fin({ points: [p[0], { ...p[1], fait: undefined }] }), /fait/], [fin({ points: null }), /La case du total est juste/],
+    [fin({ tests: '' }), /tests/], [fin({ retour_arriere: undefined }), /retour_arriere/], [fin({ controle_en_ligne: 'À REMPLIR avant la recette' }), /controle_en_ligne/],
+  ]) {
+    const r = depot(); lancer(r); ficheDeLot(r, coder(r), { fin: f });
+    assert.match(r.erreurs(), attendu, JSON.stringify(f));
+  }
+});
+
+test('point pas fait : accepté seulement avec sa raison (dire « pas fini » plutôt qu’inventer une preuve)', () => {
+  const p = fin().points;
+  const r = depot(); lancer(r); ficheDeLot(r, coder(r), { fin: fin({ points: [p[0], { demande: p[1].demande, fait: false, raison: 'reporté au lot 16, imprimante absente' }] }) });
+  assert.equal(r.erreurs(), '');
+  const r2 = depot(); lancer(r2); ficheDeLot(r2, coder(r2), { fin: fin({ points: [p[0], { demande: p[1].demande, fait: false }] }) });
+  assert.match(r2.erreurs(), /raison/);
+});
+
+test('lot commencé avant la règle : jamais bloqué, même s’il fusionne main puis continue', () => {
+  const r = depot({ marqueur: false });
+  r.g('checkout', '-q', '-b', 'fil'); const debut = coder(r);
+  r.g('checkout', '-q', 'main'); r.commit(MODELE, '{}\n', 'la règle arrive'); r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'fil'); r.g('merge', '-q', '--no-edit', 'origin/main');
+  ficheDeLot(r, coder(r, 3), { base: r.g('rev-parse', `${debut}~1`) });
+  assert.equal(r.erreurs(), '');
+  assert.deepEqual(controlerLot({ cwd: r.d }).exemptes, ['docs/lots/LOT-15.json']);
+});
+
+test('lot suivant du même fil, commencé après avoir reçu la règle : fiche exigée', () => {
+  const r = depot({ marqueur: false });
+  r.g('checkout', '-q', '-b', 'fil'); const ancien = coder(r); ficheDeLot(r, ancien);
+  r.g('checkout', '-q', 'main'); r.commit(MODELE, '{}\n', 'la règle arrive'); r.g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  r.g('checkout', '-q', 'fil'); r.g('merge', '-q', '--no-edit', 'origin/main');
+  const base = r.g('rev-parse', 'HEAD'); ficheDeLot(r, coder(r, 3), { n: '16', base });
+  assert.match(r.erreurs(), /docs\/lancements\/LOT-16\.json/);
+  assert.doesNotMatch(r.erreurs(), /docs\/lancements\/LOT-15\.json/);
+});
+
+test('deux nouveaux lots poussés ensemble, le second couvre aussi les commits du premier : vert', () => {
+  const r = depot(); lancer(r); const relu = coder(r); ficheDeLot(r, relu, { fin: fin() });
+  lancer(r, { lot: '16' }, 'docs/lancements/LOT-16.json');
+  ficheDeLot(r, r.commit('api/b.js', 'export const b = 1;\n', 'code 16'), { n: '16', fin: fin() });
+  assert.equal(r.erreurs(), '');
+});
+
+test('fiche de lancement seule : ce n’est pas du code', () => {
+  const r = depot(); lancer(r);
+  assert.equal(controlerLot({ cwd: r.d }).commitsCode, 0);
+  assert.equal(r.erreurs(), '');
+});
+
+test('le modèle du dépôt existe, porte tous les champs, et recopié tel quel il est refusé', () => {
+  const m = JSON.parse(readFileSync(new URL(`../${MODELE}`, import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(m.lancement.controles), Object.keys(lancement().controles));
+  const r = depot(); r.commit(LANCEMENT, JSON.stringify(m.lancement)); ficheDeLot(r, coder(r), { fin: m.fin });
+  for (const champ of ['demande', 'existant', 'preuve_de_fin', ...Object.keys(m.lancement.controles), 'tests', 'controle_en_ligne']) assert.match(r.erreurs(), new RegExp(champ));
+});

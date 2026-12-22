@@ -1,0 +1,28 @@
+{
+  "mode_emploi": [
+    "Consigne 24 : vérifier avant de lancer, vérifier avant de dire « fini ». La recette refuse un nouveau lot sans ces deux fiches.",
+    "1. Avant le premier code : recopier « lancement » dans docs/lancements/LOT-<n>.json (même nom que la future fiche docs/lots/LOT-<n>.json), remplir, et la commiter seule. Elle ne change plus ensuite : une demande nouvelle = un nouveau lot.",
+    "2. À la fin : ajouter « fin » dans docs/lots/LOT-<n>.json, avec chaque point de « demande » recopié mot pour mot, sa preuve, ou « fait »: false avec « raison ».",
+    "Chaque texte : 15 caractères au moins, aucun « à remplir » laissé. Dépôt public : aucun montant réel, nom ni compte.",
+    "Un lot commencé avant l'arrivée de ce fichier dans sa branche n'est pas concerné. Ne pas supprimer ce fichier : il marque cette date."
+  ],
+  "lancement": {
+    "lot": "<n>",
+    "demande": ["À REMPLIR : un point de la demande par ligne, tel que Franck l'a dit"],
+    "existant": "À REMPLIR : ce qui existe déjà et sera réutilisé, où cela a été cherché",
+    "preuve_de_fin": "À REMPLIR : ce qui prouvera que c'est fini, écrit avant de commencer",
+    "controles": {
+      "etapes_avant": { "ok": false, "preuve": "À REMPLIR : étapes dont ce lot dépend, finies" },
+      "fichiers_libres": { "ok": false, "preuve": "À REMPLIR : aucun autre fil ne modifie ces fichiers, branches regardées" },
+      "donnees_acces": { "ok": false, "preuve": "À REMPLIR : données et accès nécessaires, présents" },
+      "risques": { "ok": false, "preuve": "À REMPLIR : ce qui peut casser et comment c'est évité" },
+      "retour_arriere": { "ok": false, "preuve": "À REMPLIR : comment revenir en arrière" }
+    }
+  },
+  "fin": {
+    "points": [{ "demande": "À REMPLIR : point recopié de la fiche de lancement", "fait": true, "preuve": "À REMPLIR : test, capture ou lien qui le prouve" }],
+    "tests": "À REMPLIR : commande lancée et résultat",
+    "retour_arriere": "À REMPLIR : retour en arrière prêt",
+    "controle_en_ligne": "À REMPLIR : ce qui sera regardé en ligne juste après la mise en ligne"
+  }
+}
