@@ -14,7 +14,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-14'; // 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-15'; // 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
@@ -76,9 +76,10 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *   journal: { balance: Record<string, { debit: number, credit: number, solde: number, statut: string, a_prouver?: number }>, statuts: { quoi: string, statut: string, raison?: string | null, comptes?: string[] }[], ecritures?: { origine?: string, source?: string, lignes?: { compte: string, debit: number, credit: number }[] }[],
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
- *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any }} e
+ *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
+ *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null }} e
  */
-export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur = null }) {
+export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur = null, borne = null }) {
   const balance = (journal && journal.balance) || {};
   /** @type {string[]} */ const global = [];
   /** @type {Map<string, string[]>} */ const raisons = new Map();
@@ -284,8 +285,8 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
   }
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
-  const impot = statutImpot(cases, cfg, journal, conditionsPme({ cases, jur, journal }));
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
+  const impot = statutImpot(cases, cfg, journal, conditionsPme({ cases, jur, journal }), borne);
   return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
 }
 
@@ -311,13 +312,21 @@ export function resultatAvantIsPlaquette(cases, journal) {
 /**
  * Lot C2-3a2 : statut de l'IS : jamais calculé ici (C2-3b) ; compte d'IS lu sur la balance du journal (numéro en config od.is.compte).
  * Lot C2-FG1b-1 : conditions PME (compta/faits/pme.js) reprises dans la raison ; absentes = à prouver.
- * @param {Record<string, { statut: string }>} cases @param {any} cfg @param {any} journal @param {any} [pme]
+ * Lot chelsyC2-isb : borne haute du résultat fiscal (compta/faits/is-bornes.js) ≤ 0 → impôt nul ÉTABLI (statut « etabli », centimes 0)
+ * avec un texte qui dit toujours que le résultat fiscal exact reste à prouver ; jamais un 0 sans ce texte.
+ * @param {Record<string, { statut: string, imprime?: number | null }>} cases @param {any} cfg @param {any} journal @param {any} [pme] @param {any} [borne]
  */
-export function statutImpot(cases, cfg, journal, pme = null) {
+export function statutImpot(cases, cfg, journal, pme = null, borne = null) {
   const juste = (/** @type {string} */ id) => !!cases[id] && cases[id].statut === 'juste';
   const n444 = cfg && cfg.od && cfg.od.is && cfg.od.is.compte ? String(cfg.od.is.compte) : null, b4 = n444 && journal && journal.balance ? journal.balance[n444] : null;
   const compte444 = !n444 ? { compte: null, centimes: null, statut: null, raison: 'compte d\'IS non réglé en config' } : !journal ? { compte: n444, centimes: null, statut: null, raison: 'journal absent' }
     : !b4 ? { compte: n444, centimes: null, statut: null, raison: 'compte absent du journal' }
     : { compte: n444, centimes: b4.debit - b4.credit, statut: b4.statut, raison: b4.statut === 'prouve' ? null : `${b4.a_prouver || 0} ligne(s) à prouver au compte` };
-  return { centimes: null, statut: 'a-prouver', raison: `${juste('2033-B|352') && juste('2033-B|354') ? 'calcul de l\'IS : lot C2-3b' : 'résultat fiscal à prouver (2033-B 352 / 354) : aucun IS calculé, aucune écriture 695 / 444 (plan C2-3)'} ; conditions PME : ${pme ? `${pme.statut} (${Object.entries(pme.conditions).filter(([, x]) => x.statut !== 'lue').map(([k, x]) => `${k} : ${x.raison}`).join(' ; ')})` : 'a-prouver (non jugées)'}`, compte_444: compte444, pme };
+  if (borne && borne.etabli === true && Number.isInteger(borne.borne)) {
+    const imp = (/** @type {string} */ id) => (cases[id] && Number.isInteger(cases[id].imprime) ? /** @type {number} */ (cases[id].imprime) : null);
+    const cab = imp('2033-B|354') !== null && imp('2033-B|352') !== null ? /** @type {number} */ (imp('2033-B|352')) - /** @type {number} */ (imp('2033-B|354')) : null;
+    const texte = `impôt 0 € établi, résultat fiscal exact à prouver (${cab === null ? 'cabinet non lu' : `${cab} cabinet`}, ${borne.borne} appli)`;
+    return { centimes: 0, statut: 'etabli', texte, raison: `borne haute du résultat fiscal ${borne.borne} € ≤ 0 : résultat avant IS du journal − quotes-parts comptables des SCI + part fiscale imprimée aux 2072 + don réintégré (CGI art. 219 I, 238 bis K-I, 238 bis) ; réduction mécénat non imputée (report : CGI art. 220 E)`, borne_rf: borne.borne, detail: borne.detail, compte_444: compte444, pme };
+  }
+  return { centimes: null, statut: 'a-prouver', ...(borne && borne.raison ? { borne_raison: borne.raison } : {}), raison: `${juste('2033-B|352') && juste('2033-B|354') ? 'calcul de l\'IS : lot C2-3b' : 'résultat fiscal à prouver (2033-B 352 / 354) : aucun IS calculé, aucune écriture 695 / 444 (plan C2-3)'} ; conditions PME : ${pme ? `${pme.statut} (${Object.entries(pme.conditions).filter(([, x]) => x.statut !== 'lue').map(([k, x]) => `${k} : ${x.raison}`).join(' ; ')})` : 'a-prouver (non jugées)'}`, compte_444: compte444, pme };
 }
