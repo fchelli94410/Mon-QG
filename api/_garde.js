@@ -267,16 +267,24 @@ export async function alerte({ robot, lien, detail, continu = false }, deps = {}
   const t = texteAlerte({ robot, lien, quand, detail, continu });
   let k = deps.k;
   if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (coeurActif()) k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  // 22/12 (reprise des robots) : appel rejouable. `journal` = le passage (lien) déjà écrit au Journal, noté APRÈS l'écriture : redemandée,
+  // l'alerte du même passage n'écrit pas une 2e ligne, et un premier essai mort en route est complété.
+  const passage = lien || 'sans lien';
+  let ligne = null, J = null;
   if (k) {
     // C146 (utilisateur, 15/12 : « ça pollue de les voir, c'est tes tâches ») : plus de tâche, une ligne du journal technique (même clé = même ligne), lue par Claude
-    const J = await import('./_coeur/technique.js');
+    J = await import('./_coeur/technique.js');
     const deja = continu ? (await J.ouvertesTechniques(k.base)).find((l) => l.source_id === t.source_id) : null;
-    if (deja) { await J.modifierTechnique(k.base, deja.id, { detail: t.detail }); return { ok: true, ...t }; } // déjà ouverte : le chiffre du jour, sans nouvelle ligne
-    await J.noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).catch((e) => console.warn('journal technique', e.message));
+    // déjà ouverte : le chiffre du jour, sans nouvelle ligne ; sinon une ligne
+    const ecrire = deja ? J.modifierTechnique(k.base, deja.id, { detail: t.detail }) : J.noterTechnique(k.base, { titre: t.titre, detail: t.detail, date: quand, source_id: t.source_id, par: 'garde' }).then((r) => r.tache);
+    ligne = await ecrire.catch((e) => { console.warn('journal technique', e.message); return null; });
+    if (ligne && ligne.journal && (deja || ligne.journal === passage)) return { ok: true, ...t };
   }
   const noterJournal = deps.noterJournal || (await import('./_coeur/guichetProd.js')).noterJournal;
-  await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).catch(() => {});
-  return { ok: true, ...t };
+  const note = await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).then(() => true, () => false);
+  if (note && ligne && J) await J.modifierTechnique(k.base, ligne.id, { journal: passage }).catch(() => null);
+  // écrite nulle part = pas « ok » : le robot redemande, puis devient rouge
+  return ligne || note ? { ok: true, ...t } : { ok: false, message: 'alerte indisponible : écrite nulle part' };
 }
 
 // 07/12 (COL19) : colonnes « plus tard » (api/_schema.js › PLUS_TARD) : une tâche par colonne absente, avec la ligne SQL ;

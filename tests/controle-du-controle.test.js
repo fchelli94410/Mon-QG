@@ -239,7 +239,7 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
   assert.ok(y.indexOf('restaurer-sauvegarde.sh') < y.indexOf('quoi=sauvegarde-faite'), 'sauvegarde notée seulement après la restauration');
   for (const q of ['quoi=controle-du-controle', 'quoi=controle&partie', 'quoi=papiers', 'quoi=rib', 'comparer-fonctions']) assert.ok(!y.includes(q), `${q} encore dans la sauvegarde`);
   const v8 = etape(c, 'quoi=controle-du-controle');
-  assert.match(v8, /set -o pipefail/); assert.match(v8, /curl -sS --fail/); assert.match(v8, /jq -e/); assert.doesNotMatch(v8, /\|\| true/);
+  assert.match(v8, /set -o pipefail/); assert.match(v8, /\$\(bash scripts\/lire-qg\.sh --ecrit --raison /); assert.match(v8, /jq -e/); assert.doesNotMatch(v8, /\|\| true/);
   assert.match(v8, /\|\| \{ echo "contrôle du contrôle en échec : \$R"; exit 1; \}/, 'raison de l’échec montrée, robot rouge');
   for (const m of ['quoi=controle-du-controle', 'quoi=controle&partie', 'quoi=rib', 'comparer-fonctions']) assert.match(etape(c, m), /if: \$\{\{ !cancelled\(\) \}\}/, `${m} jamais sauté`);
   // le contrôle du contrôle lit la restauration de la nuit : il tourne après la sauvegarde (heure UTC du cron)
@@ -353,8 +353,11 @@ test('4e relecture du 07/12 : contrôles de nuit lancés seulement par les fiche
   const c = readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
   assert.match(c, /types: \[completed\]\n\s+branches: \[main\]/);
   const jetons = c.split('\n').filter((l) => l.includes('ACTIONS_ID_TOKEN_REQUEST_URL'));
-  assert.ok(jetons.length >= 5);
-  for (const l of jetons) assert.match(l, /curl -sS --max-time 15 /, l.trim());
+  // 22/12 (lot reprise-1) : jetons demandés par scripts/lire-qg.sh ; seul reste le secours de l'étape d'alerte
+  assert.equal(jetons.length, 1);
+  const s = readFileSync(new URL('../scripts/lire-qg.sh', import.meta.url), 'utf8').split('\n').filter((l) => l.includes('ACTIONS_ID_TOKEN_REQUEST_URL'));
+  assert.equal(s.length, 1);
+  for (const l of [...jetons, ...s]) assert.match(l, /curl -sS --max-time 15 /, l.trim());
 });
 
 test('4e relecture du 07/12 : quota et mémoire écrits après la dernière question : choix écrit dans le code', () => {

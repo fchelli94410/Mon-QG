@@ -2,6 +2,7 @@
   "_source": "Registre des écarts inscrits (docs/PLAN-RECONSTRUCTION.md, règle 4), créé le 20/12/2026 à l'étape 3, étendu à l'étape 4 (source « classement » : empreintes recopiées du 1er passage du robot « Classement », passage 50573688689, mêmes 25 clés que l'essai local). Dépôt public : aucun montant, aucune pièce en clair ; l'écart est désigné par sa source (config/intermediaires.json), sa clé et l'empreinte HMAC de sa valeur, clé secrète gardée par le serveur (api/_compta_intermediaires.js › empreintesEcarts, tirée de son secret de base : si ce secret change, toutes les empreintes changent et les écarts redeviennent bloquants) ; empreintes recopiées le 20/12/2026 du journal du 1er passage en production (robot « Comptes intermédiaires », passage 50563045734), après contrôle que les 16 écarts sont ceux de l'essai local (mêmes clés, mêmes raisons) ; « a-calculer » = empreinte encore à recopier (l'écart reste bloquant d'ici là). Si la valeur change, l'empreinte change et l'écart redevient bloquant. statut « accepte » = tranché par la pièce et la règle citée, sans recopier un chiffre du cabinet ; statut « a-prouver » = pièce manquante, cherchée partout (OneDrive, mails, mémoire) le 20/12/2026, à récupérer (robot du PC après la fouille D286) : l'écart reste affiché, il n'est jamais compté comme prouvé. corriger2025 : faut-il corriger les comptes 2025 déposés par Fideliance (règle 4).",
   "ecarts": [
     {
+      "an": 2025,
       "source": "baltard-montevrain",
       "cle": "honoraires",
       "empreinte": "827831160e0d3e86",
@@ -14,6 +15,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "baltard-montevrain",
       "cle": "net",
       "empreinte": "27debe3cb0c65c93",
@@ -26,6 +28,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "poulet-le-havre",
       "cle": "loyers",
       "empreinte": "13fae25014f568ad",
@@ -38,6 +41,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "poulet-le-havre",
       "cle": "charges",
       "empreinte": "6e0878b1697230e6",
@@ -50,6 +54,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "brut:saint-maurice",
       "empreinte": "58991608fc22755f",
@@ -62,6 +67,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "frais:saint-maurice",
       "empreinte": "0e934b884923539b",
@@ -74,6 +80,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-banque:2025-01",
       "empreinte": "0fd13f6a7ccf0133",
@@ -86,6 +93,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-banque:2025-02",
       "empreinte": "b0cef540a3c64d6f",
@@ -98,6 +106,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-banque:2025-03",
       "empreinte": "c285535ab9fb65a2",
@@ -110,6 +119,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-banque:2025-04",
       "empreinte": "240fed9167915c69",
@@ -122,6 +132,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-banque:2025-05",
       "empreinte": "fb749226f83ea71e",
@@ -134,6 +145,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-banque:2025-06",
       "empreinte": "fd2a84b930c0782a",
@@ -146,6 +158,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "airbnb",
       "cle": "sans-piece",
       "empreinte": "8d6c38c7109349bf",
@@ -158,6 +171,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "booking-saint-maurice",
       "cle": "sans-piece",
       "empreinte": "a527dece3714e963",
@@ -170,6 +184,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "cleerz-courbevoie",
       "cle": "sans-piece",
       "empreinte": "0724bb9d3988cc9e",
@@ -182,6 +197,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "conciergerie-arles",
       "cle": "sans-banque:2025-12",
       "empreinte": "84b5288d99bb7b76",
@@ -194,6 +210,7 @@
       "date": "2026-12-20"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "218110",
       "empreinte": "2aad7597cb7f1d14",
@@ -206,6 +223,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "218410",
       "empreinte": "ef2a5a1d2b59e215",
@@ -218,6 +236,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "218430",
       "empreinte": "9a74cbfa2956a87c",
@@ -230,6 +249,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "606100",
       "empreinte": "ee6edd259ab354de",
@@ -242,6 +262,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "606300",
       "empreinte": "9cfa3449863ec681",
@@ -254,6 +275,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "614000",
       "empreinte": "e769016f0c350ab1",
@@ -266,6 +288,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "615200",
       "empreinte": "bc52287301317aa3",
@@ -278,6 +301,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "616100",
       "empreinte": "0eb816066a05efc4",
@@ -290,6 +314,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "616110",
       "empreinte": "333871f2780e9a33",
@@ -302,6 +327,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "616120",
       "empreinte": "4b4ef2a942dfe91e",
@@ -314,6 +340,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "625700",
       "empreinte": "25eba7b8ed2b7254",
@@ -326,6 +353,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "626100",
       "empreinte": "318d83d056ec44e0",
@@ -338,6 +366,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "626200",
       "empreinte": "a0c57a4f190e9bdc",
@@ -350,6 +379,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "626300",
       "empreinte": "44f4a86058bbb77e",
@@ -362,6 +392,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "635120",
       "empreinte": "ed65339234018a1d",
@@ -374,6 +405,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pret:arles-ca",
       "empreinte": "8d8177c13241997c",
@@ -386,6 +418,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pret:courbevoie-ca-1",
       "empreinte": "2ab7fd95f63c74ee",
@@ -398,6 +431,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pret:courbevoie-ca-2",
       "empreinte": "a85b5b8446ad0f82",
@@ -410,6 +444,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pret:le-havre-lcl",
       "empreinte": "6374394c0c0a3f34",
@@ -422,6 +457,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pret:montevrain-lcl",
       "empreinte": "9b9efdc0cd2b6a2f",
@@ -434,6 +470,7 @@
       "relecteur": "2e agent, quatre relectures du 20/12/2026 (défauts des quatre corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pret:saint-maurice-bred",
       "empreinte": "c97f9e66780cc416",
@@ -446,6 +483,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "658000",
       "empreinte": "364db7e14fa05fb0",
@@ -458,6 +496,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "758000",
       "empreinte": "e6f8e8b3d364d5ee",
@@ -470,6 +509,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "interne",
       "empreinte": "e9b8954942cf158a",
@@ -482,6 +522,7 @@
       "relecteur": "2e agent, deux relectures du 20/12/2026 (défauts corrigés avant mise en ligne)"
     },
     {
+      "an": 2025,
       "source": "classement",
       "cle": "pieces",
       "empreinte": "c80cfab606fc4c80",

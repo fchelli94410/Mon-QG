@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { lireEcheances, interetsTableau, attribuerInterets, controleInterets } from '../compta/preuves/prets-interets.js';
 import { controlePrets, lireCapitalRestant, tableauxDuPret } from '../compta/preuves/prets-bilan.js';
+import { partValide } from '../compta/preuves/quote-part.js'; // lot A-19b
 import { liasse2033B } from '../compta/preuves/liasse.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../config/liasse_is.json');
@@ -69,7 +70,7 @@ test('lecture CA : montant ≠ capital + intérêts, restant non enchaîné ou b
 test('lecture LCL et LCL numérotée : contrôles montant = somme, total = restant + différés, restant enchaîné', () => {
   const r = /** @type {any} */ (lireEcheances(TEXTE_LCL, 'lcl'));
   assert.equal(r.ok, true);
-  assert.deepEqual(r.lignes[3], { date: '2031-12-13', capital: 0, interets: 0, differes: 1600, crd: 40900 }); // inventé
+  assert.deepEqual(r.lignes[3], { date: '2031-12-13', capital: 0, interets: 0, differes: 1600, crd: 40900, total: 0, assurance: 0, frais: 0 }); // inventé (lot A-19b : montant de l'échéance, assurance et frais imprimés gardés)
   const faux = TEXTE_LCL.replace('425,00', '426,00'); // inventé
   assert.match(/** @type {any} */ (lireEcheances(faux, 'lcl')).raison, /total/);
   const n = /** @type {any} */ (lireEcheances(TEXTE_NUM, 'lcl-num'));
@@ -188,12 +189,14 @@ test('liasse 2033-B : écritures 661 jugées avec leur prêt, case 294 porte le 
 test('config 2025 : quote-part du prêt de Montévrain prouvée avec sa source, trois tableaux datés, Saint-Maurice et assurances à prouver', () => {
   const cl = req('../config/classement.json'), lia = req('../config/liasses-deposees.json').lmnp['2025'];
   const q = cl.quotesParts['montevrain-pret'];
-  assert.ok(q.taux > 0 && q.taux < 1 && /lot 76/.test(q.source));
+  assert.ok(partValide(q) && q.num < q.den && /lot 76/.test(q.source)); // lot A-19b : fraction exacte { num, den }
   const m = tableauxDuPret(lia.prets, 'montevrain-lcl');
-  assert.equal(m.length, 3); assert.ok(m.every((t) => t.quotePart === 'montevrain-pret' && t.lecteur && (t.fichier || t.item)));
+  assert.equal(m.length, 4); assert.ok( // lot A-19b : + attestation LCL en contrôle
+    m.every((t) => t.quotePart === 'montevrain-pret' && t.lecteur && (t.fichier || t.item)));
   assert.ok(m.every((t) => !/\d,\d\d/.test(String(t.fichier || '')))); // nom de fichier sans montant (dépôt public)
   // lot A-4b (MOYEN 1) : base d'intérêts du cabinet sans pièce qui prouve la cause : raison écrite (« a-prouver »), plus de cause
-  assert.ok(m.find((t) => t.raison_interets) && !m.find((t) => t.cause_interets));
+  // lot A-19b : base d'intérêts du cabinet trouvée (attestation LCL) : contradiction attestation ↔ tableaux déclarée « a-prouver »
+  assert.ok(m.find((t) => t.contradiction === 'a-prouver') && !m.find((t) => t.cause_interets));
   for (const id of ['arles-ca', 'le-havre-lcl']) { const t = lia.prets.find((/** @type {any} */ x) => x.pret === id); assert.ok(t.cause_interets && t.source, id); }
   const sm = lia.prets.find((/** @type {any} */ x) => x.pret === 'saint-maurice-bred');
   // lot A-4b : l'attestation d'intérêts 2025 de la banque est déclarée (lue par le robot) ; la part louée reste à prouver

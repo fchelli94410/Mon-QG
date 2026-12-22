@@ -1,0 +1,19 @@
+{
+  "lot": "C3-1",
+  "demande": [
+    "2025 reste jugé chaque nuit",
+    "chaque écart accepté porte son année",
+    "Prouve-le par un essai avec la date du 01/01/2027, sans attendre ce jour",
+    "Garde ton lot petit, et fais passer 2025 toujours jugé en premier",
+    "2026 est jugé par la banque et les pièces sans exiger de FEC (lot suivant, C3-2)"
+  ],
+  "existant": "Les trois robots de nuit prennent déjà l'année en paramètre (--an) ; seul le choix par défaut « année en cours moins un » change. Registre compta/ecarts-acceptes.json et son juge réutilisés, aucune empreinte recalculée, aucun second robot, aucun calcul touché",
+  "preuve_de_fin": "En production, les trois robots lancés avec la date simulée du 01/01/2027 jugent l'année 2025 et donnent les mêmes lignes de résultat que le passage d'avant le lot ; leur journal dit que 2026 n'est pas jugé",
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Rapport d'audit C3 lu, code relu, méthode version 3 relue par un agent indépendant : verdict « pro » pour C3-1" },
+    "fichiers_libres": { "ok": true, "preuve": "Branches distantes comparées le 22/12 : aucune ne touche ces fichiers ; le fil des robots est d'accord ; question posée au fil LMNP, mise en ligne seulement après sa réponse" },
+    "donnees_acces": { "ok": true, "preuve": "41 écarts inscrits, tous de l'exercice 2025 (registre créé et étendu le 20/12 sur les passages an=2025)" },
+    "risques": { "ok": true, "preuve": "Registre sans année, année vide, date illisible, exercice sans réglage, date limite dépassée, exercice non jugé dans la liasse : chacun a son test" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot : l'année par défaut redevient celle de la date, aucune donnée effacée ni écrite" }
+  }
+}
