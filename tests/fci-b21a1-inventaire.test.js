@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { inventaireEntite, RAISONS_INVENTAIRE } from '../compta/faits/inventaire-entite.js';
 
-const cfg = { journal: 'IN', rubriques: [
+const cfg = { journaux: ['IN'], rubriques: [
   { id: 'r1', objet: 'o1', comptes: ['111111'], regle: 'x', source: 'S', piece: 'p1' },
   { id: 'r2', objet: 'o2', comptes: ['222222'], regle: 'x', source: null, piece: 'p2' }] };
 const e = (compte, piece, date, debit, credit, journal = 'IN', libelle = 'L') => ({ compte, piece, date, journal, libelle, debit, credit });
@@ -40,20 +40,20 @@ test('B21-3 : total du compte refusé au grand livre = raison en plus', () => {
 });
 
 test('B21-4 : erreurs (robot rouge) : 0 pièce, écriture refusée, journal nul, pièce déséquilibrée, Σ ≠ total, compte dans 2 rubriques ; aucun n° de pièce ni montant dans les erreurs', () => {
-  assert.ok(base([]).erreurs.some((x) => /aucune pièce/.test(x)));
+  assert.ok(base([]).erreurs.some((x) => /sans pièce lue/.test(x)));
   assert.ok(base([e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1)], { refus: 1 }).erreurs.length);
   assert.ok(base([e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1), e('111111', 'Z', '2030-12-31', 1, 0, null)]).erreurs.some((x) => /sans journal/.test(x)));
   const d = base([e('111111', 'PIECE9', '2030-12-31', 7, 0), e('999999', 'PIECE9', '2030-12-31', 0, 6)]).erreurs;
   assert.ok(d.some((x) => /déséquilibrée/.test(x)) && !d.some((x) => /PIECE9|7|6/.test(x)));
   assert.ok(base([e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1)], { ecartsGl: 2 }).erreurs.length);
-  const c2 = { ...cfg, rubriques: [...cfg.rubriques, { id: 'r3', objet: 'o', comptes: ['111111'], regle: 'x', source: null, piece: 'p' }] };
+  const c2 = { ...cfg, journaux: ['IN'], rubriques: [...cfg.rubriques, { id: 'r3', objet: 'o', comptes: ['111111'], regle: 'x', source: null, piece: 'p' }] };
   assert.ok(inventaireEntite({ an: 2030, ecritures: [e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1)], refus: 0, comptesTotalLu: [], ecartsGl: 0, cfg: c2 }).erreurs.some((x) => /deux rubriques/.test(x)));
 });
 
 test('B21-5 : réglage FCI : journal et rubriques en comptes exacts, aucun nom de société, CHELSY sans inventaire', () => {
   const C = createRequire(import.meta.url)('../config/classement-entites.json');
   const inv = C.entites.FCI.inventaire;
-  assert.equal(typeof inv.journal, 'string');
+  assert.ok(Array.isArray(inv.journaux) && inv.journaux.length >= 2 && !('journal' in inv));
   const tous = inv.rubriques.flatMap((r) => r.comptes);
   assert.ok(tous.every((c) => /^\d{6}$/.test(c)) && new Set(tous).size === tous.length);
   assert.ok(!/[A-Z]{4,}/.test(JSON.stringify(inv.rubriques)), 'aucun nom en capitales');
@@ -68,21 +68,21 @@ const passage = async (inventaire, entite = 'FCI') => {
 };
 
 test('B21-6 : robot : inventaire absent, en erreur ou avec une pièce sans statut = rouge ; sinon vert et compteurs au journal', async () => {
-  const k = { pieces: 3, lignes: 8, prouvees: 0, aProuver: 3, sansStatut: 0, horsRubrique: 1, ouverture: 1 };
+  const k = { pieces: 3, journal_DK: 2, journal_OD: 1, lignes: 8, prouvees: 0, aProuver: 3, sansStatut: 0, horsRubrique: 1, ouverture: 1 };
   assert.equal((await passage(undefined)).ecarts, 1);
   assert.equal((await passage({ ok: false, erreurs: ['aucune pièce du journal d\'inventaire lue'] })).ecarts, 1);
   assert.equal((await passage({ ok: true, erreurs: [], compteurs: { ...k, sansStatut: 1 } })).ecarts, 1);
   const v = await passage({ ok: true, erreurs: [], compteurs: k });
   assert.equal(v.ecarts, 0);
-  assert.ok(v.logs.some((l) => /3 pièces du journal d'inventaire, 0 prouvées, 3 à prouver \(dont 1 hors rubrique, 1 d'ouverture\)/.test(l)));
+  assert.ok(v.logs.some((l) => /3 pièces du cabinet \(DK 2, OD 1\), 0 prouvées, 3 à prouver \(dont 1 hors rubrique, 1 d'ouverture\)/.test(l)));
 });
 
 test('B21-7 (relecture code 1) : rangerInventaireEntite : même jeu quel que soit l\'ordre des faits (2e passage = 0 écriture), CHELSY sans réglage = null', async () => {
   const { rangerInventaireEntite } = await import('../api/_compta_faits_inventaire.js');
   const C = createRequire(import.meta.url)('../config/classement-entites.json');
-  const j = C.entites.FCI.inventaire.journal, [c1, c2] = C.entites.FCI.inventaire.rubriques[0].comptes.concat(['999998']);
-  const f = (pos, compte, debit, credit) => [`k${pos}`, { reference: compte, date: '2030-12-31', libelle_imprime: 'L', champs: { etiquette: 'ecriture', piece: 'P1', journal: j, debit, credit } }];
-  const faitsA = [f(2, c1, 10, 0), f(10, c2, 0, 4), f(100, c2, 0, 6)]; // inventé
+  const [j, j2] = C.entites.FCI.inventaire.journaux, [c1, c2] = C.entites.FCI.inventaire.rubriques[0].comptes.concat(['999998']);
+  const f = (pos, compte, debit, credit, jr = j) => [`k${pos}`, { reference: compte, date: '2030-12-31', libelle_imprime: 'L', champs: { etiquette: 'ecriture', piece: 'P1', journal: jr, debit, credit } }];
+  const faitsA = [f(2, c1, 10, 0), f(10, c2, 0, 4), f(100, c2, 0, 6), f(3, c1, 1, 0, j2), f(4, c2, 0, 1, j2)]; // inventé
   const faitsB = [...faitsA].reverse();
   /** @type {Map<string, any>} */ const base = new Map();
   let actif = null;
@@ -93,4 +93,22 @@ test('B21-7 (relecture code 1) : rangerInventaireEntite : même jeu quel que soi
   const r2 = await rangerInventaireEntite(2030, 'FCI', { faits, lus: [{ faits: faitsB }], gl });
   assert.equal(r2.ecrites, 0);
   assert.equal(await rangerInventaireEntite(2030, 'CHELSY', { faits, lus: [{ faits: faitsA }], gl }), null);
+});
+
+test('B21-8 (lot B2-1a-2) : deux journaux, un journal sans pièce = rouge, ancienne clé « journal » refusée, champ action = raison en plus sans changer le statut, pièce à 2 rubriques', () => {
+  const c = { journaux: ['IN', 'OD'], rubriques: [...cfg.rubriques, { id: 'r4', objet: 'o4', comptes: ['444444'], regle: 'x', source: 'S', piece: 'p4', action: '9 ter' }] };
+  const ok = inventaireEntite({ an: 2030, refus: 0, comptesTotalLu: ['111111', '444444', '999999'], ecartsGl: 0, cfg: c, ecritures: [
+    e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1),
+    e('444444', 'B', '2030-06-30', 2, 0, 'OD'), e('111111', 'B', '2030-06-30', 0, 2, 'OD')] }); // inventé
+  assert.deepEqual(ok.erreurs, []);
+  assert.equal(ok.compteurs.journal_IN, 1); assert.equal(ok.compteurs.journal_OD, 1);
+  const b = ok.pieces.find((p) => p.piece === 'B');
+  assert.deepEqual(b.rubriques.sort(), ['r1', 'r4']);
+  assert.equal(b.statut, 'a-prouver');
+  assert.ok(b.raisons.includes(RAISONS_INVENTAIRE.action('9 ter')));
+  const vide = inventaireEntite({ an: 2030, refus: 0, comptesTotalLu: [], ecartsGl: 0, cfg: c, ecritures: [e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1)] });
+  assert.ok(vide.erreurs.some((x) => /journal\(aux\) du cabinet sans pièce/.test(x)));
+  const vieux = inventaireEntite({ an: 2030, refus: 0, comptesTotalLu: [], ecartsGl: 0, cfg: /** @type {any} */ ({ journal: 'IN', rubriques: cfg.rubriques }), ecritures: [e('111111', 'A', '2030-12-31', 1, 0), e('999999', 'A', '2030-12-31', 0, 1)] });
+  assert.ok(vieux.erreurs.some((x) => /sans journaux/.test(x)));
+  assert.equal(RAISONS_INVENTAIRE.horsRubrique, 'pièce hors rubrique : à classer (action 32 ter à vérifier)');
 });

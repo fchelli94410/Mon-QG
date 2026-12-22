@@ -142,7 +142,7 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
   const inv = dernier.inventaire;
   if (!inv || !inv.ok || !inv.compteurs || inv.compteurs.sansStatut) { log(`ÉCART inventaire ${entite} ${an} : ${inv ? (inv.erreurs || []).join(' ; ') || 'pièce sans statut' : 'non calculé'}`); return 1; }
   const k = inv.compteurs;
-  log(`inventaire ${entite} ${an} : ${k.pieces} pièces du journal d'inventaire, ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture), 0 sans statut`);
+  log(`inventaire ${entite} ${an} : ${k.pieces} pièces du cabinet (${Object.entries(k).filter(([n]) => n.startsWith('journal_')).map(([n, v]) => `${n.slice(8)} ${v}`).join(', ')}), ${k.prouvees} prouvées, ${k.aProuver} à prouver (dont ${k.horsRubrique} hors rubrique, ${k.ouverture} d'ouverture), 0 sans statut`);
   return 0;
 }
 
