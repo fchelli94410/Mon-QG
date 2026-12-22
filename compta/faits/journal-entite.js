@@ -232,6 +232,7 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-2a-1 : écritures d'inventaire de l'appli (jeu « inventaire-<e> », champ appli : construites depuis les valeurs
   // imprimées lues, jamais depuis les lignes du cabinet) ; toute autre pièce de l'exercice = statut « à prouver » avec ses comptes ;
   // jeu absent ou d'une autre version = statut « à prouver » (aucune OD), jamais vert silencieux
+  /** @type {any[]} */ const piecesAff = []; // lot FCI-B3-AFF2
   if (C.inventaire) {
     const inv = e.inventaire || null;
     if (!inv || inv.version_code !== VERSION_INVENTAIRE || !Array.isArray(inv.pieces)) statuts.push({ quoi: 'écritures d\'inventaire', statut: 'a-prouver', raison: inv ? `jeu d'inventaire d'une autre version (${inv.version_code})` : 'jeu d\'inventaire de l\'exercice absent', comptes: [] });
@@ -243,6 +244,8 @@ export function journalEntite(e) {
     const pva = T && T.plusValue ? inv.plusValueAppli || null : null;
     if (T) titresDuJournal({ T, ta, pva, lignes, cfg, od, statuts, journal: C.inventaire.journal });
     for (const x of inv.pieces) {
+      // lot FCI-B3-AFF2 : pièce du cabinet de la seule rubrique d'affectation (od.affectation.rubrique) : jugée après l'écriture de l'appli
+      if (C.affectation && C.affectation.rubrique && Array.isArray(x.rubriques) && x.rubriques.length === 1 && x.rubriques[0] === C.affectation.rubrique) { piecesAff.push(x); continue; }
       if (T && x.couverte && x.statut === 'prouvee' && ecrites.has(String(x.couverte))) continue;
       if (T && T.plusValue && pva && pva.lu && pva.paires.length && x.couverte === 'plus-value') continue; // lot 78a-2b-2 : constatation de la plus-value par le cabinet = comparaison seulement (Σ = Σ paires, inventaire-entite.js)
       if (x.appli && x.statut === 'prouvee') od.push({ journal: C.inventaire.journal, date: x.appli.date, piece: `INV-${x.journal}-${x.piece}`, lib: 'Écriture d\'inventaire (valeurs imprimées lues)', source: `inv-${x.journal}-${x.piece}-${x.date}`, statut: 'prouve', lignes: x.appli.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, debit: y.debit, credit: y.credit, statut: 'prouve', preuve: x.appli.preuves.join(' ; ') })) });
@@ -258,6 +261,16 @@ export function journalEntite(e) {
     for (const o of ouv) solde[o.compte] = (solde[o.compte] || 0) + o.debit - o.credit;
     const r = affectationN1({ an, cfg: C.affectation, jur: e.jur || null, ouverture: solde });
     od.push(...r.od); statuts.push(r.statut);
+    // lot FCI-B3-AFF2 : la pièce d'affectation du cabinet n'est qu'une comparaison : sans statut si ses jambes (compte, débit, crédit)
+    // sont exactement celles de l'écriture de l'appli prouvée par le PV ; sinon « à prouver » avec la raison (jamais d'écriture du cabinet)
+    const cle = (/** @type {any} */ l) => `${l.compte}|${l.debit}|${l.credit}`;
+    const appli = r.statut.statut === 'prouve' ? r.od.flatMap((/** @type {any} */ x) => x.lignes.map(cle)).sort().join(';') : null;
+    let servie = false; // l'appli n'écrit qu'une affectation : une seule pièce du cabinet lui correspond, une 2e identique = doublon
+    for (const x of piecesAff) {
+      const cab = (x.lignes || []).map(cle).sort().join(';');
+      if (appli !== null && cab === appli && !servie) { servie = true; continue; }
+      statuts.push({ quoi: `pièce d'inventaire ${x.journal} ${x.piece}`, statut: 'a-prouver', raison: appli === null ? `affectation de l'appli non prouvée : ${r.statut.raison}` : cab === appli ? 'écriture d\'affectation du cabinet en double (l\'appli n\'en écrit qu\'une)' : 'écriture d\'affectation du cabinet ≠ écriture de l\'appli (PV lu)', comptes: [...new Set((x.lignes || []).map((/** @type {any} */ y) => String(y.compte)))] });
+    }
   }
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12

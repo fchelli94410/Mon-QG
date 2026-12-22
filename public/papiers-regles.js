@@ -98,17 +98,30 @@
   }
 
   /**
-   * Cadrage de la photo : échelle et décalage pour que la ligne encadrée soit entière, lisible et au milieu.
-   * boite = taille visible, droite, bas = place prise par le bouton « Voir en grand », image = taille naturelle, cadre = parts de l'image ou null
+   * Bords gauche et droit de ce qui est écrit sur la page (parts de la largeur) : les marges blanches ne prennent pas la place du texte.
+   * points = pixels RVBA d'une petite copie de la page ; un gris très pâle compte (ce qui est hors des bords ne se voit plus). Fond gris, bord sombre ou page vide : toute la largeur.
    */
-  function cadrage(boite, image, cadre, droite, bas) {
-    const utile = boite.l - droite, haute = boite.h - bas, base = utile / image.l;
-    if (!cadre) return { k: base, x: 0, y: 0 };
-    const [x0, y0, x1, y1] = cadre, large = (x1 - x0) * image.l, haut = (y1 - y0) * image.h;
-    const k = Math.max(Math.min(base * 3, (utile * 0.92) / large, (haute * 0.5) / haut), Math.min(base, (utile * 0.92) / large));
-    const place = (dispo, taille, centre) => (taille <= dispo ? (dispo - taille) / 2 : Math.min(0, Math.max(dispo - taille, dispo / 2 - centre)));
-    return { k, x: place(utile, image.l * k, ((x0 + x1) / 2) * image.l * k), y: place(haute, image.h * k, ((y0 + y1) / 2) * image.h * k) };
+  function bords(points, l, h) {
+    const ecrite = (x) => { for (let y = 0; y < h; y++) { const i = 4 * (y * l + x); if (points[i] + points[i + 1] + points[i + 2] < 735) return true; } return false; };
+    let g = 0, d = l - 1;
+    while (g < l && !ecrite(g)) g++;
+    while (d > g && !ecrite(d)) d--;
+    return g >= d ? [0, 1] : [Math.max(0, g / l - 0.02), Math.min(1, (d + 1) / l + 0.02)];
   }
 
-  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, cadrage };
+  /**
+   * Cadrage de la photo, sans ligne à encadrer : le texte prend toute la largeur, depuis le haut (page entière si couper ses marges ne le
+   * grossit pas d'un dixième). Sinon, la ligne encadrée est entière,
+   * lisible et au milieu. boite = place du papier, image = taille naturelle, cadre = parts de l'image ou null, ecrit = bords() de la page
+   */
+  function cadrage(boite, image, cadre, ecrit = [0, 1]) {
+    const base = boite.l / image.l;
+    if (!cadre) { const gain = Math.min(1.5, 1 / (ecrit[1] - ecrit[0])), k = gain < 1.1 ? base : base * gain, reste = image.l * k - boite.l; return { k, x: -Math.min(reste, Math.max(0, ((ecrit[0] + ecrit[1]) / 2) * image.l * k - boite.l / 2)), y: 0 }; }
+    const [x0, y0, x1, y1] = cadre, large = (x1 - x0) * image.l, haut = (y1 - y0) * image.h;
+    const k = Math.max(Math.min(base * 3, (boite.l * 0.92) / large, (boite.h * 0.5) / haut), Math.min(base, (boite.l * 0.92) / large));
+    const place = (dispo, taille, centre) => (taille <= dispo ? (dispo - taille) / 2 : Math.min(0, Math.max(dispo - taille, dispo / 2 - centre)));
+    return { k, x: place(boite.l, image.l * k, ((x0 + x1) / 2) * image.l * k), y: place(boite.h, image.h * k, ((y0 + y1) / 2) * image.h * k) };
+  }
+
+  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, bords, cadrage };
 })(typeof window !== 'undefined' ? window : globalThis);

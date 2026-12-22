@@ -137,7 +137,7 @@ test('CON2 : le robot de nuit lance l’export mensuel ; le script hors ligne é
   assert.match(readFileSync(new URL('../scripts/export-compta.mjs', import.meta.url), 'utf8'), /exportTout/); // 07/12 : exportTout écrit exportPDF + récapitulatifs
   assert.match(readFileSync(new URL('../api/_export_tables.js', import.meta.url), 'utf8'), /exportPDF\(/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@anthropic-ai/sdk', '@napi-rs/canvas', '@tesseract.js-data/fra', '@vercel/functions', 'tesseract.js', 'unpdf']);
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@anthropic-ai/sdk', '@napi-rs/canvas', '@tesseract.js-data/fra', '@vercel/functions', 'pdfjs-dist', 'tesseract.js', 'unpdf']); // pdfjs-dist : 22/12/2026, lot scans-2g, polices des PDF (pas l’export)
   const src = readFileSync(new URL('../api/_export_pdf.js', import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
   assert.doesNotMatch(src, /supabase|notion|vercel|fetch\(|https?:\/\/|import\(/i, 'le PDF ne dépend d’aucun service');
   assert.deepEqual([...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]), ['./_conservation.js']);

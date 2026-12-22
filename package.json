@@ -9,6 +9,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@tesseract.js-data/fra": "^1.0.0",
     "@vercel/functions": "^3.10.5",
+    "pdfjs-dist": "^6.5.438",
     "tesseract.js": "^7.0.0",
     "unpdf": "^2.2.1"
   },

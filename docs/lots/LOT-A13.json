@@ -1,0 +1,12 @@
+{
+  "lot": "A-13",
+  "objet": "Action 13 : compteur avant/après des liens de gérants au journal du robot Classement et raisons des pièces non reliées en liste fermée (config/raisons-liens.json)",
+  "auteur": "a365f928439919655",
+  "relecteur": "ae1105fb7d1fb9bdf",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2d7c971fbb99e09f1dfecd1869dbc334acd90682",
+  "relu": "a542a7a0a2e0eb1b6e3c7ea1e2792326c5c7bba7",
+  "rapport": "docs/lots/LOT-A13-relecture.md",
+  "rapport_sha256": "7566d543429ca8793033b64216babbe2a59c42222dbdd610d43521ea6f85bcf3"
+}
