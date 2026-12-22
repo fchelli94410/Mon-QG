@@ -223,6 +223,7 @@ jobs:
       # résumé du passage. Une métrique rouge ne rend pas le robot rouge ; une base illisible, si (la copie est déjà envoyée)
       - name: Mesurer le tableau « travail pro » sur la base restaurée (action 69)
         if: ${{ !cancelled() }}
+        timeout-minutes: 15 # GitHub lent : les essais s'arrêtent là, la copie est déjà envoyée
         env:
           PGHOST: localhost
           PGPORT: '5432'

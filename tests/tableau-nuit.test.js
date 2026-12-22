@@ -149,6 +149,10 @@ test('13 : baisse admise seulement si elle est écrite avec un choix « pro »',
 test('jeu dont une source n’est plus la bonne = périmé (11 et 13), même à deux niveaux', () => {
   const b = base(); b.jeu('classement-soc', 'neuf', b.etat.get(cle('classement-soc', 'cs')));
   rouge(b, '11', /SOC : .*périmé/); rouge(b, '13', /SOC : .*périmé/);
+  // relecture (MOYEN) : jeux cités par « documents » du classement
+  const d = base(); d.etat.get(cle('classement-soc', 'cs')).documents = { factures: cle('factures-soc', 'b'), autre: null }; d.jeu('factures-soc', 'b', {});
+  assert.equal(mes(d)['12'].vert, true, mes(d)['12'].valeur); d.jeu('factures-soc', 'c', {});
+  for (const id of ['11', '12', '13']) rouge(d, id, /SOC : .*périmé \(factures-soc/);
 });
 test('jeu absent ou de forme inconnue = absent ou illisible, jamais 0 ni vert', () => {
   const b = base(); for (const k of [...b.etat.keys()]) if (/^fin:classement-soc:/.test(k)) b.etat.delete(k); rouge(b, '12', /SOC : classement absent/);
@@ -212,6 +216,12 @@ test('GitHub : annulé écarté, main seulement, commit de documents remonté, r
   assert.equal(g.deploye, 'echec'); assert.deepEqual(g.restauration, { quand: '2026-12-21T01:00:00Z' });
   assert.ok(vues.filter((u) => u.includes('/runs?')).every((u) => u.includes('branch=main') && u.includes('status=completed')));
   assert.deepEqual((await lireGithub({ ...o, restauree: '2026-12-23T01:45:00Z' })).restauration, { quand: '2026-12-23T01:45:00Z' });
+});
+test('GitHub : tête de main sans état Vercel ou réponse de forme inattendue = non lue, sans exception (relecture, FAIBLE)', async () => {
+  const o = (/** @type {any} */ commits) => ({ depot: 'p/d', jeton: 'x', robots: [], projet: 'v', pause: 0, restauree: null, fetch: /** @type {any} */ (async (/** @type {string} */ u) => rep(u.includes('/commits?') ? commits : u.includes('/commits/a/') ? { statuses: [] } : u.includes('/commits/') ? { statuses: [{ context: 'v', state: 'success', description: 'fait' }] } : {})) });
+  assert.equal((await lireGithub(o([{ sha: 'a' }, { sha: 'b' }]))).deploye, 'inconnu');
+  assert.equal((await lireGithub(o([{ sha: 'b' }, { sha: 'a' }]))).deploye, 'ok');
+  assert.equal((await lireGithub(o({ message: 'x' }))).deploye, 'inconnu');
 });
 test('GitHub saturé : trois essais puis « non lu » avec le code, jamais une exception ni une vieille valeur', async () => {
   let n = 0; const f = /** @type {any} */ (async () => { n++; return rep({}, 502); });

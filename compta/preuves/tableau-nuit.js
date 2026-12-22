@@ -49,7 +49,7 @@ export function indexer(etat) {
 
 /** nom du premier jeu source qui n'est plus le jeu actif de son robot, sources des sources comprises ; null = à jour */
 function perime(/** @type {Etat} */ etat, /** @type {any} */ v, vus = new Set()) {
-  const sources = [...Object.values((v && v.sources) || {}), v && v.releves].filter((s) => typeof s === 'string');
+  const sources = [...Object.values((v && v.sources) || {}), ...Object.values((v && v.documents) || {}), v && v.releves].filter((s) => typeof s === 'string');
   for (const s of sources) {
     const m = /^jeu:([^:]+):(\d{4}):/.exec(s);
     if (!m || vus.has(s)) continue;

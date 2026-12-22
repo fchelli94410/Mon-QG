@@ -53,9 +53,11 @@ export async function lireGithub({ depot, jeton, fetch: f = fetch, robots, proje
   // dernier commit de main que Vercel devait construire : un commit de documents (construction ignorée) ou en attente est remonté
   let deploye = 'inconnu';
   const commits = await lire('/commits?sha=main&per_page=30');
-  for (const c of commits.v || []) {
+  const liste30 = Array.isArray(commits.v) ? commits.v : [];
+  for (const c of liste30) {
     const s = await lire(`/commits/${c.sha}/status`); if (s.erreur) break;
     const e = (s.v.statuses || []).find((/** @type {any} */ x) => x.context === projet);
+    if (!e && c === liste30[0]) break; // tête de main sans état Vercel : non lue, jamais l'ancien « ok »
     if (!e || e.state === 'pending' || IGNORE.test(String(e.description))) continue;
     deploye = e.state === 'success' ? 'ok' : 'echec'; break;
   }
