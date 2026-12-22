@@ -37,8 +37,9 @@ jobs:
       # OCR des scans (étape 5) : facultatif, son absence laisse seulement les scans sans texte
       - run: (sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-fra tesseract-ocr-osd catdoc libemail-outlook-message-perl >/dev/null && tesseract --version 2>&1 | head -1) || echo 'OCR indisponible'
       # second lecteur des scans (feuille de route, action 14) : gratuit, local, paquets épinglés par leur empreinte. Absent = scans
-      # « non comparés » (écart écrit au journal), le reste du passage n'en dépend pas
-      - run: python3 -m venv "$RUNNER_TEMP/ocr2" && "$RUNNER_TEMP/ocr2/bin/pip" install -q --require-hashes --only-binary=:all: -r compta/preuves/ocr2-paquets.txt || echo 'second lecteur indisponible'
+      # « non comparés » (écart écrit au journal), le reste du passage n'en dépend pas. Bloc « | » obligatoire : « : » suivi d’une espace casse la ligne
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/ocr2" && "$RUNNER_TEMP/ocr2/bin/pip" install -q --require-hashes --only-binary=:all: -r compta/preuves/ocr2-paquets.txt || echo 'second lecteur indisponible'
       - name: Classer et juger les lignes de banque
         env:
           OCR2_PYTHON: ${{ runner.temp }}/ocr2/bin/python

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import yaml from 'js-yaml';
 import { dates, lignesDesMots, montants, pieceRetrouvee, ticketsDeLaPage } from '../compta/preuves/lecture-scan.js';
 import { etapeScans, motsLecteur2, pagesScannees, textesDesLecteurs } from '../compta/preuves/scans.mjs';
 import { CLE_SCAN, pieceDansLeScan, rejugerScans, repondreScans } from '../api/_compta_scans.js';
@@ -150,4 +151,13 @@ test('workflow : paquets du second lecteur épinglés par empreinte ; premier le
   assert.ok(noms.length >= 10);
   for (const l of noms) assert.match(l, /^[A-Za-z0-9._-]+==[\w.]+ (?:\\$|--hash=sha256:[0-9a-f]{64} )/, l);
   execFileSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read())', new URL('../compta/preuves/ocr2.py', import.meta.url).pathname]);
+});
+
+test('tous les robots GitHub sont lisibles (22/12/2026 : un « : » dans une commande a rendu le robot Classement illisible, donc arrêté)', () => {
+  const dossier = new URL('../.github/workflows/', import.meta.url), fichiers = readdirSync(dossier).filter((f) => /\.ya?ml$/.test(f));
+  assert.ok(fichiers.length > 5);
+  for (const f of fichiers) {
+    const w = /** @type {any} */ (yaml.load(readFileSync(new URL(f, dossier), 'utf8')));
+    for (const [nom, j] of Object.entries(w.jobs)) for (const e of j.steps || []) assert.ok(typeof e.uses === 'string' || typeof e.run === 'string', `${f} › ${nom} : étape sans commande lisible`);
+  }
 });
