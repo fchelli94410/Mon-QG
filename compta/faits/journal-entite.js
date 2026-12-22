@@ -580,5 +580,12 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
   // résultat AVANT IS (produits − charges des classes 6 et 7, hors 695 et 699) : appli et grand livre (feuille de route 37)
   const avantIs = (/** @type {Record<string, { solde: number }>} */ t) => Object.entries(t).filter(([c]) => /^[67]\d{3,}$/.test(c) && !/^69[59]/.test(c)).reduce((x, [, v]) => x - v.solde, 0);
   const resultat = { appli: avantIs(j.balance), gl: avantIs(gl.totaux) };
-  return { lignes, egaux: lignes.filter((l) => l.egal).length, ecarts: lignes.filter((l) => !l.egal).length, sansCause: lignes.filter((l) => !l.egal && !l.cause).length, resultat_avant_is: { ...resultat, egal: resultat.appli === resultat.gl, statut: lignes.some((l) => /^[67]/.test(l.gl) && l.statut === 'a-prouver') ? 'a-prouver' : 'prouve' }, absent: false };
+  // lot C2-37f : cause de l'écart du résultat avant IS = somme exacte des écarts des comptes de résultat (classes 6 et 7, hors 695 et
+  // 699), chacun avec sa cause ; sinon aucune cause (« écart sans cause »). Feuille de route, action 37 : « résultat AVANT IS … égal ou
+  // écart avec cause ».
+  const ecartsResultat = lignes.filter((l) => /^[67]\d{3,}$/.test(l.gl) && !/^69[59]/.test(l.gl) && !l.egal && l.appli.every((/** @type {string} */ x) => /^[67]\d{3,}$/.test(x) && !/^69[59]/.test(x)))
+    .map((l) => ({ compte: l.gl, ecart: -(l.appli_solde - l.gl_solde), cause: l.cause }));
+  const sommeEcarts = ecartsResultat.reduce((t, x) => t + x.ecart, 0);
+  const causeResultat = resultat.appli === resultat.gl ? null : ecartsResultat.length && sommeEcarts === resultat.appli - resultat.gl && ecartsResultat.every((x) => x.cause) ? 'ecarts-des-comptes' : null;
+  return { lignes, egaux: lignes.filter((l) => l.egal).length, ecarts: lignes.filter((l) => !l.egal).length, sansCause: lignes.filter((l) => !l.egal && !l.cause).length, resultat_avant_is: { ...resultat, egal: resultat.appli === resultat.gl, cause: causeResultat, ecarts_comptes: resultat.appli === resultat.gl ? [] : ecartsResultat, statut: lignes.some((l) => /^[67]/.test(l.gl) && l.statut === 'a-prouver') ? 'a-prouver' : 'prouve' }, absent: false };
 }
