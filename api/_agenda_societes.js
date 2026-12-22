@@ -7,7 +7,7 @@
 //                     (connu après la liasse de mai) ; dus seulement au-delà de 3 000 € ; IS N-1 inconnu = ligne « à confirmer »
 //                     datée du 15/06, visible ; IS N-2 inconnu = alerte.
 // Les règles fixes (liasse, solde d'IS) restent dans api/_calendrier.js ; les dates fixes sont dans config/calendrier.json.
-import { SOCIETES_TENUES, chiffresSociete } from './_config.js';
+import { CALENDRIER, SOCIETES_TENUES, chiffresSociete } from './_config.js';
 import { periodiciteTVA } from './_tva_declarations.js';
 
 /** Sociétés par nom de déclarant (champ « qui » / « societe » de config/calendrier.json). */
@@ -17,18 +17,24 @@ export const SEUIL_ACOMPTES_IS = 3000;
 /** Règles calculées ici (les autres le sont par api/_calendrier.js). */
 export const REGLES_SOCIETES = new Set(['tva', 'acomptesIS']);
 
+/** Action 75 : première année sans régime simplifié de TVA et sa source (config/calendrier.json › finRegimeSimplifieTVA) ; dernière CA12 sur les opérations de l'année d'avant. */
+const FIN_SIMPLIFIE = CALENDRIER.finRegimeSimplifieTVA;
+const sansSimplifie = (/** @type {number} */ an) => Boolean(FIN_SIMPLIFIE) && an >= FIN_SIMPLIFIE.annee;
+/** Périodicité qui vaut pour l'année : une périodicité « annuelle » devient trimestrielle dès la fin du régime simplifié. @param {{ valeur: string|null, source: string|null }} p @param {number} an */
+const regimeDe = (p, an) => (p.valeur === 'annuelle' && sansSimplifie(an) ? { ...p, valeur: 'trimestrielle', source: `${p.source} ; ${FIN_SIMPLIFIE.source}` } : p);
+
 /** D115 (F5) : rythme de TVA en mots simples pour l'écran. @type {Record<string, string>} */
 const RYTHME = /** @type {Record<string, string>} */ ({ mensuelle: 'chaque mois', trimestrielle: 'chaque trimestre', annuelle: 'une fois par an' });
 const ISO_MOIS = (an, mois, jour) => `${an}-${String(mois).padStart(2, '0')}-${String(jour).padStart(2, '0')}`;
 const prefixe = (e) => String(e.id).replace(new RegExp(`-${e.annee}$`), '');
 
 /**
- * Lignes de TVA d'une échéance « tva » de l'année N selon la périodicité. Jour exact (15 au 24 selon la société) : dans l'espace
+ * Lignes de TVA d'une échéance « tva » de l'année N selon la périodicité. Jour exact (selon la société) : dans l'espace
  * professionnel ; l'outil vise le 15 (le plus tôt), reporté au jour ouvré suivant, et marque la date « estimée ».
  * D113 (lot F2, 14/12/2026) : « partie » sépare la déclaration qui porte sur les opérations de N-1 et tombe en N (CA3 de décembre ou
- * du 4e trimestre N-1 au 15/01/N, CA12 de N-1 en mai N), qui relève du régime de N-1, des déclarations des opérations de N.
+ * du 4e trimestre N-1 au 15/01/N, CA12 de N-1 en mai N, sans les 15 jours du dépôt en ligne des liasses), qui relève du régime de N-1, des déclarations des opérations de N.
  * @param {any} e échéance de config/calendrier.json (regle « tva ») @param {string|null} periodicite
- * @param {{ dateLiasse: (an: number) => string, jourOuvre: (iso: string) => string }} h
+ * @param {{ dateLiasse: (an: number, o?: { enLigne?: boolean }) => string, jourOuvre: (iso: string) => string }} h
  * @param {'avant'|'annee'|'tout'} [partie] avant : déclaration des opérations de N-1 ; annee : celles de N ; tout : les deux
  */
 function lignesTVA(e, periodicite, h, partie = 'tout') {
@@ -37,7 +43,7 @@ function lignesTVA(e, periodicite, h, partie = 'tout') {
   if (periodicite === 'mensuelle') l = Array.from({ length: 12 }, (_, i) => ({ ...base, avant: !i, id: `${p}-${String(i + 1).padStart(2, '0')}-${an}`, quoi: `TVA de ${e.societe} : CA3 ${i ? 'du mois précédent' : 'de décembre ' + (an - 1)}`, titreEcran: `Déclarer la TVA ${i ? 'du mois précédent' : 'de décembre ' + (an - 1)} (CA3)`, date: h.jourOuvre(ISO_MOIS(an, i + 1, 15)) }));
   else if (periodicite === 'trimestrielle') l = [[1, `4e trimestre ${an - 1}`], [4, '1er trimestre'], [7, '2e trimestre'], [10, '3e trimestre']].map(([m, t], i) => ({ ...base, avant: !i, id: `${p}-t${m}-${an}`, quoi: `TVA de ${e.societe} : CA3 du ${t}`, titreEcran: `Déclarer la TVA du ${t} (CA3)`, date: h.jourOuvre(ISO_MOIS(an, Number(m), 15)) }));
   else if (periodicite === 'annuelle') l = [
-    { ...base, avant: true, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, titreEcran: `Déclarer la TVA de ${an - 1} (CA12)`, date: h.dateLiasse(an) },
+    { ...base, avant: true, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, titreEcran: `Déclarer la TVA de ${an - 1} (CA12)`, date: h.dateLiasse(an, { enLigne: false }) },
     { ...base, avant: false, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (55 % de la TVA due l’année d’avant)`, titreEcran: 'Payer l’acompte de TVA de juillet', date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
     { ...base, avant: false, id: `${p}-acompte12-${an}`, quoi: `TVA de ${e.societe} : acompte de décembre (40 %)`, titreEcran: 'Payer l’acompte de TVA de décembre', date: h.jourOuvre(ISO_MOIS(an, 12, 15)) }];
   else return null;
@@ -47,7 +53,7 @@ function lignesTVA(e, periodicite, h, partie = 'tout') {
 /**
  * Développe une échéance à règle de société en lignes datées, en ligne « sans objet » ou « à confirmer », et en alertes.
  * @param {any} e échéance (regle « tva » ou « acomptesIS », champs societe, annee, exerciceBase)
- * @param {{ aujourdhui: string, societes?: Record<string, any>, dateLiasse: (an: number) => string, jourOuvre: (iso: string) => string }} o
+ * @param {{ aujourdhui: string, societes?: Record<string, any>, dateLiasse: (an: number, o?: { enLigne?: boolean }) => string, jourOuvre: (iso: string) => string }} o
  * @returns {{ lignes: any[], alertes: { id: string, quoi: string, qui: string[], bloquante: boolean, source: string|null }[] }}
  */
 export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jourOuvre }) {
@@ -60,10 +66,10 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
     // décembre N-1 au 15/01/N, CA12 de N-1 en mai N) relève du régime de N-1 : elle prend la périodicité de N-1 avec sa source ;
     // les déclarations des opérations de N prennent celle de N. Ids inchangés : aucune ligne en double ni oubliée entre N-1 et N.
     const N = Number(e.annee), h = { dateLiasse, jourOuvre };
-    const per = cfg.tva ? periodiciteTVA(cfg.tva, N) : { valeur: null, source: null };
-    const avant = cfg.tva ? periodiciteTVA(cfg.tva, N - 1) : { valeur: null, source: null };
+    const per = cfg.tva ? regimeDe(periodiciteTVA(cfg.tva, N), N) : { valeur: null, source: null };
+    const avant = cfg.tva ? regimeDe(periodiciteTVA(cfg.tva, N - 1), N - 1) : { valeur: null, source: null };
     const limite = `${e.annee}-01-01`; // les CA3 de l'année N commencent au 15/02 (mensuelle) ou au 15/04 : alerte dès le 01/01 (la déclaration du 15/01 suit N-1, D113)
-    const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
+    const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (${sansSimplifie(N) ? 'mensuelle ou trimestrielle' : 'mensuelle, trimestrielle ou annuelle'})`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
     const ferme = (/** @type {any[]} */ l, /** @type {any} */ p, /** @type {number} */ an) => l.map((x) => ({ ...x, sourcePeriodicite: p.source, anneePeriodicite: an }));
     // déclaration des opérations de N-1 : régime de N-1 s'il est lu ; sinon montrée sur le régime de N, « à confirmer », avec une alerte
     /** @type {any[]} */ let lAvant = [];
@@ -76,7 +82,7 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
     if (per.valeur) return { lignes: [...lAvant, ...ferme(/** @type {any[]} */ (lignesTVA(e, per.valeur, h, 'annee')), per, N)], alertes };
     // relecture du 08/12 (points 27 et 29) : périodicité de l'année d'avant connue (lue, avec sa source) : dates de N montrées « à confirmer »,
     // jamais fermes ; le régime de l'année se décide sur l'année d'avant (seuils), il n'est donc pas repris tel quel.
-    const parAvant = avant.valeur ? lignesTVA(e, avant.valeur, h, 'annee') : null;
+    const parAvant = avant.valeur ? lignesTVA(e, regimeDe(avant, N).valeur, h, 'annee') : null; // action 75 : jamais d'acompte ni de CA12 sur une année sans régime simplifié
     if (parAvant) {
       const raison = `périodicité ${e.annee} non écrite ; en ${N - 1} : ${avant.valeur} (${avant.source}) : à confirmer pour ${e.annee}`;
       const noteEcran = `Rythme ${e.annee} à confirmer (en ${N - 1} : ${RYTHME[String(avant.valeur)] || avant.valeur})`; // D115 (F5) : note courte de l'écran, la raison complète va dans « Sources »

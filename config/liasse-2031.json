@@ -1,0 +1,658 @@
+{
+ "_source": "Lot A-5c (22/12/2026, action 62 de la feuille de route) : cases imprimées de la 2031 (CGI art. 53 A), de la 2031 bis et de sa suite, lues par compta/faits/f2031.js. Un modèle par exercice, à refaire chaque année sur l'imprimé vierge du millésime : chaque ligne imprimée, sans espace ; {case} = contenu de la case ; {a|b} = contenu dont la colonne n'est pas connue ; {*a|b@repère} = lignes libres, à gauche ou à droite du repère ; {=an} et {=an1} = exercice et exercice + 1. Aucune donnée de l'utilisateur.",
+ "modeles": {
+  "2025": [
+   {
+    "formulaire": "2031",
+    "repere": "^N°2031$",
+    "lignes": [
+     "N°2031",
+     "RÉPUBLIQUEIMPÔTSURLEREVENU({=an1})",
+     "FRANÇAISEFormulaireobligatoire",
+     "Liberté(art.53Aou302septiesAbis",
+     "duCodeGénéraldesImpôts)",
+     "EgalitéBénéficesindustrielsetcommerciaux",
+     "Fraternité",
+     "Régime\"simplifiéd'imposition\"{regime-simplifie}ou\"réelnormal\"{regime-normal}",
+     "{exercice-ouvert}(cochezlaou",
+     "ExerciceouvertleOptionpourlacomptabilitésuper-simplifiée{super-simplifiee}TVA{tva}lescases",
+     "etclosle{exercice-clos}Optionpourlerégimedelataxationautonnage{tonnage}correspondantes)",
+     "(entreprisesdetransportmaritime)",
+     "AIDENTIFICATION",
+     "Dénominationdel'entreprise:{denomination}Adressedudéclarant(quandcelle-ciestdifférentede",
+     "l'adressedudestinataire)et/ouadressedudomicilede",
+     "Adressedel'entreprise:{adresse-entreprise}l'exploitantsielleestdifférentedel'adressedeladirection",
+     "del'entreprise:",
+     "{*adresse-entreprise|adresse-declarant@Adressedudéclarant}",
+     "Téléphone:{telephone}",
+     "SIRET{siret}",
+     "Préciserl'ancienneadresseencasdechangement:BDIVERS",
+     "{*ancienne-adresse|activites@BDIVERS}",
+     "Activitésexercées(soulignerl'activitéprincipale):",
+     "{*ancienne-adresse|activites@BDIVERS}",
+     "Personneinscriteaurépertoiredesmétiers,(cocher){repertoire-metiers}",
+     "CRÉCAPITULATIONDESÉLÉMENTSD'IMPOSITION(cf.notice,page3)Col.1Col.2",
+     "1.RésultatfiscalBénéficecol.1,Déficitcol.2(reportXNouXOdu2058Aou370ou372du2033B){1-benefice|1-deficit}",
+     "2.Revenusdevaleursetcapitauxmobiliers(comprisdanslesrésultatsci-dessus)",
+     "-Revenusexonérésdel'impôtsurlerevenu.......................................a{2a}",
+     "àdéduire:quote-partdesfraisetchargescorrespondants1..................b{2b}",
+     "revenusnetsexonérés(a-b)...............................................................c{2c}",
+     "-Revenussoumisàl'impôtsurlerevenu.............................................d{2d}Totalc+d.................{2-total}",
+     "3.Total{3-col1|3-col2}",
+     "4.Bénéficeimposable(col.1-col.2)ouDéficitdéductible(col.2-col.1)2{4-benefice|4-deficit}",
+     "4bis.Résultatnetdecession,deconcessionoudesous-concessiondesbrevetsetdroitsdepropriétéindustrielle",
+     "assimiléstaxableautauxde10%3{4bis}",
+     "4ter.Revenuscomprisdanslebénéficeimposablemaisexclusdel'assiettedel'acompteduprélèvementàlasource(art.204GduCGI)",
+     "-Quote-partdesubventionsd'équipement,d'indemnitésd'assurancecompensantlaperte",
+     "d'unélémentdel'actifimmobiliséetdesplus-valuesàcourttermedéfiniesàl'article39duodeciesduCGIe{4ter-e}",
+     "-Moins-valuesàcourttermedéfiniesàl'article39duodeciesduCGIf{4ter-f}",
+     "5.Plus-valuestaxéesselonlesrèglesprévues4àcourttermeetàlongterme5àlongtermeimposables4",
+     "pourlesparticuliers{5-particuliers}exonérées{5-exonerees}autauxde12,80%{5-lt-1280}",
+     "àlongtermedifféréede2ansdontplus-valuesàlongterme5dontplus-valueàcourttermeexonérée5",
+     "(art.39quindeciesI-1duCGI)4{5-lt-differee}exonérées(art.151septiesAduCGI){5-lt-151septiesA}(art.151septies,151septiesAet238quindecies){5-ct-exoneree}",
+     "6.Exonérations,Abattementsetcréditsd'impôtZonefranched'activités",
+     "nouvellegénération{6-44quaterdecies}Jeunesentreprisesinnovantes(JEI){6-44sexiesA}Autresdispositifs6{6-autres}",
+     "Entreprisenouvelleart.44sexies{6-44sexies}ZRRart44quindecies{6-44quindecies}art.44quaterdeciesart.44sexiesA",
+     "FranceRuralités",
+     "ZFU-territoiresent.44octiesA{6-44octiesA}Zonederestructurationdela{6-44terdecies}Bassinsurbainsàdynamiser{6-44sexdecies}Zonededéveloppementprioritaire{6-44septdecies}Revitalisation{6-44quindeciesA}",
+     "défenseart.44terdecies(BUD)art.44sexdeciesart.44septdeciesart.44quindeciesA",
+     "Exonérationou7surlesplus-valuesOptioncréditd'impôtoutre-mer",
+     "abattementpratiquéimposablesà12,80%{6-plus-values}surlebénéficeprofessionnel{6-benefice}secteurproductif(art.244quaterW){6-244quaterW}",
+     "7.dontBICnonprofessionnels(2031BISsuite)8a-Bénéfice{7a}b-Déficit{7b}",
+     "-Revenuscomprisdanslebénéficeimposablemaisexclusdel'assiettedel'acompteduprélèvementàlasource(art.204G).",
+     "Plus-valuesàcourtterme,subventionsd'équipementetindemnitésd'assurancepourperted'unMoins-valuesàcourtterme",
+     "élémentd'actif(art39duodecies){7-plus-values-ct}(art39duodécies){7-moins-values-ct}",
+     "-Plus-valuesPlus-valuesnettesàlongtermeimposablesà12,8%{7-plus-values-lt}",
+     "Exonérationouabattementpratiquesurlebénéficenonprofessionnel(art.44sexiesetsuivants)9{7-exoneration}",
+     "8.Régimedessociétésdepersonnes10",
+     "Cadreréservéauxsociétésdepersonnesdontlesassociéssontdespersonnesmoralessoumisesàl’impôtsurlerevenuetd’autresàl’impôtsurlessociétés.",
+     "Résultatfiscalissudumodedecalculdel’impôtsurlessociétés{8-resultat-is}",
+     "9.Comptabilitéinformatisée",
+     "L'entreprisedispose-t-elled'unecomptabilitéinformatisée?{9-informatisee}Sioui,indicationdulogicielutilisé{9-logiciel}",
+     "DCONTRIBUTIONTEMPORAIREDESOLIDARITE(cf.noticedeladéclarationn°2031-SD)",
+     "Assiettedelacontributiontemporairedesolidaritéautauxde33%{D-assiette}",
+     "ATTENTION:touteslesentreprisessoumisesàunrégimeréeld'impositionenmatièrederésultatsontl'obligationdesouscrireleur",
+     "déclarationderésultatsetsesannexesparvoiedématérialisée.Lenonrespectdecetteobligationestsanctionnéparl'applicationdela",
+     "majorationprévueparl'article1738ducodegénéraldesimpôts(CGI).",
+     "Nometadresseduprofessionneldel'expertisecomptable:Nometadresseduconseil:",
+     "{*expert-comptable|conseil@Nometadresseduconseil:}",
+     "Tél:{expert-comptable-tel}Tél:{conseil-tel}",
+     "Identitédudéclarant:",
+     "Date:{signature-date}Lieu:{signature-lieu}",
+     "Qualitéetnomdusignataire:{signataire}",
+     "Signature:{signature}",
+     "Examendeconformité",
+     "fiscale(ECF){ecf}prestataire:{ecf-prestataire}"
+    ],
+    "cases": [
+     {
+      "case": "regime-simplifie",
+      "libelle": "Régime simplifié d'imposition",
+      "type": "coche"
+     },
+     {
+      "case": "regime-normal",
+      "libelle": "Régime réel normal",
+      "type": "coche"
+     },
+     {
+      "case": "exercice-ouvert",
+      "libelle": "Exercice ouvert le",
+      "type": "date"
+     },
+     {
+      "case": "super-simplifiee",
+      "libelle": "Option comptabilité super-simplifiée",
+      "type": "coche"
+     },
+     {
+      "case": "tva",
+      "libelle": "TVA",
+      "type": "coche"
+     },
+     {
+      "case": "exercice-clos",
+      "libelle": "Exercice clos le",
+      "type": "date"
+     },
+     {
+      "case": "tonnage",
+      "libelle": "Option taxation au tonnage",
+      "type": "coche"
+     },
+     {
+      "case": "denomination",
+      "libelle": "Dénomination",
+      "type": "texte"
+     },
+     {
+      "case": "adresse-entreprise",
+      "libelle": "Adresse de l'entreprise",
+      "type": "texte"
+     },
+     {
+      "case": "adresse-declarant",
+      "libelle": "Adresse du déclarant",
+      "type": "texte"
+     },
+     {
+      "case": "telephone",
+      "libelle": "Téléphone",
+      "type": "texte"
+     },
+     {
+      "case": "siret",
+      "libelle": "SIRET",
+      "type": "texte"
+     },
+     {
+      "case": "ancienne-adresse",
+      "libelle": "Ancienne adresse",
+      "type": "texte"
+     },
+     {
+      "case": "activites",
+      "libelle": "Activités exercées",
+      "type": "texte"
+     },
+     {
+      "case": "repertoire-metiers",
+      "libelle": "Inscription au répertoire des métiers",
+      "type": "coche"
+     },
+     {
+      "case": "1-benefice",
+      "libelle": "1. Résultat fiscal, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "1-deficit",
+      "libelle": "1. Résultat fiscal, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "2a",
+      "libelle": "Revenus mobiliers exonérés",
+      "type": "montant"
+     },
+     {
+      "case": "2b",
+      "libelle": "Frais et charges des revenus exonérés",
+      "type": "montant"
+     },
+     {
+      "case": "2c",
+      "libelle": "Revenus nets exonérés",
+      "type": "montant"
+     },
+     {
+      "case": "2d",
+      "libelle": "Revenus mobiliers soumis à l'impôt",
+      "type": "montant"
+     },
+     {
+      "case": "2-total",
+      "libelle": "Total c + d",
+      "type": "montant"
+     },
+     {
+      "case": "3-col1",
+      "libelle": "3. Total, colonne 1",
+      "type": "montant"
+     },
+     {
+      "case": "3-col2",
+      "libelle": "3. Total, colonne 2",
+      "type": "montant"
+     },
+     {
+      "case": "4-benefice",
+      "libelle": "4. Bénéfice imposable",
+      "type": "montant"
+     },
+     {
+      "case": "4-deficit",
+      "libelle": "4. Déficit déductible",
+      "type": "montant"
+     },
+     {
+      "case": "4bis",
+      "libelle": "4 bis. Brevets taxés à 10 %",
+      "type": "montant"
+     },
+     {
+      "case": "4ter-e",
+      "libelle": "4 ter e. Subventions, indemnités, plus-values à court terme",
+      "type": "montant"
+     },
+     {
+      "case": "4ter-f",
+      "libelle": "4 ter f. Moins-values à court terme",
+      "type": "montant"
+     },
+     {
+      "case": "5-particuliers",
+      "libelle": "5. Plus-values, règles des particuliers",
+      "type": "montant"
+     },
+     {
+      "case": "5-exonerees",
+      "libelle": "5. Plus-values exonérées",
+      "type": "montant"
+     },
+     {
+      "case": "5-lt-1280",
+      "libelle": "5. Plus-values à long terme à 12,80 %",
+      "type": "montant"
+     },
+     {
+      "case": "5-lt-differee",
+      "libelle": "5. Plus-values à long terme différées",
+      "type": "montant"
+     },
+     {
+      "case": "5-lt-151septiesA",
+      "libelle": "5. Plus-values à long terme exonérées (151 septies A)",
+      "type": "montant"
+     },
+     {
+      "case": "5-ct-exoneree",
+      "libelle": "5. Plus-values à court terme exonérées",
+      "type": "montant"
+     },
+     {
+      "case": "6-44quaterdecies",
+      "libelle": "6. Exonération article 44 quaterdecies",
+      "type": "coche"
+     },
+     {
+      "case": "6-44sexiesA",
+      "libelle": "6. Exonération article 44 sexies A",
+      "type": "coche"
+     },
+     {
+      "case": "6-autres",
+      "libelle": "6. Autres dispositifs",
+      "type": "coche"
+     },
+     {
+      "case": "6-44sexies",
+      "libelle": "6. Exonération article 44 sexies",
+      "type": "coche"
+     },
+     {
+      "case": "6-44quindecies",
+      "libelle": "6. Exonération article 44 quindecies",
+      "type": "coche"
+     },
+     {
+      "case": "6-44octiesA",
+      "libelle": "6. Exonération article 44 octies A",
+      "type": "coche"
+     },
+     {
+      "case": "6-44terdecies",
+      "libelle": "6. Exonération article 44 terdecies",
+      "type": "coche"
+     },
+     {
+      "case": "6-44sexdecies",
+      "libelle": "6. Exonération article 44 sexdecies",
+      "type": "coche"
+     },
+     {
+      "case": "6-44septdecies",
+      "libelle": "6. Exonération article 44 septdecies",
+      "type": "coche"
+     },
+     {
+      "case": "6-44quindeciesA",
+      "libelle": "6. Exonération article 44 quindecies A",
+      "type": "coche"
+     },
+     {
+      "case": "6-plus-values",
+      "libelle": "6. Exonération sur les plus-values",
+      "type": "montant"
+     },
+     {
+      "case": "6-benefice",
+      "libelle": "6. Exonération sur le bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "6-244quaterW",
+      "libelle": "6. Crédit d'impôt outre-mer",
+      "type": "coche"
+     },
+     {
+      "case": "7a",
+      "libelle": "7a. dont BIC non professionnels, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "7b",
+      "libelle": "7b. dont BIC non professionnels, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "7-plus-values-ct",
+      "libelle": "7. Plus-values à court terme",
+      "type": "montant"
+     },
+     {
+      "case": "7-moins-values-ct",
+      "libelle": "7. Moins-values à court terme",
+      "type": "montant"
+     },
+     {
+      "case": "7-plus-values-lt",
+      "libelle": "7. Plus-values à long terme à 12,8 %",
+      "type": "montant"
+     },
+     {
+      "case": "7-exoneration",
+      "libelle": "7. Exonération du bénéfice non professionnel",
+      "type": "montant"
+     },
+     {
+      "case": "8-resultat-is",
+      "libelle": "8. Résultat fiscal selon l'IS",
+      "type": "montant"
+     },
+     {
+      "case": "9-informatisee",
+      "libelle": "9. Comptabilité informatisée",
+      "type": "texte"
+     },
+     {
+      "case": "9-logiciel",
+      "libelle": "9. Logiciel",
+      "type": "texte"
+     },
+     {
+      "case": "D-assiette",
+      "libelle": "Contribution temporaire de solidarité",
+      "type": "montant"
+     },
+     {
+      "case": "expert-comptable",
+      "libelle": "Expert-comptable",
+      "type": "texte"
+     },
+     {
+      "case": "conseil",
+      "libelle": "Conseil",
+      "type": "texte"
+     },
+     {
+      "case": "expert-comptable-tel",
+      "libelle": "Téléphone de l'expert-comptable",
+      "type": "texte"
+     },
+     {
+      "case": "conseil-tel",
+      "libelle": "Téléphone du conseil",
+      "type": "texte"
+     },
+     {
+      "case": "signature-date",
+      "libelle": "Date de signature",
+      "type": "texte"
+     },
+     {
+      "case": "signature-lieu",
+      "libelle": "Lieu de signature",
+      "type": "texte"
+     },
+     {
+      "case": "signataire",
+      "libelle": "Qualité et nom du signataire",
+      "type": "texte"
+     },
+     {
+      "case": "signature",
+      "libelle": "Signature",
+      "type": "texte"
+     },
+     {
+      "case": "ecf",
+      "libelle": "Examen de conformité fiscale",
+      "type": "coche"
+     },
+     {
+      "case": "ecf-prestataire",
+      "libelle": "Prestataire de l'examen de conformité",
+      "type": "texte"
+     }
+    ]
+   },
+   {
+    "formulaire": "2031-BIS",
+    "repere": "N°2031bis$",
+    "lignes": [
+     "FormulaireobligatoireIMPOTSURLEREVENUN°2031bis",
+     "(art.53Aou302septiesAbis",
+     "duCodegénéraldesimpôts)ANNEXEALADECLARATIONN°2031({=an1})",
+     "Désignationdel'entreprise:{bis-designation}etdatedeclôturedel'exercice:",
+     "{bis-cloture}",
+     "ERÉPARTITIONDESBÉNÉFICESETDESDÉFICITSDESSOCIÉTÉS(voirnotice)",
+     "Cecadreneconcernequelessociétésennomcollectifetassimilées,lessociétésencommanditesimple,lessociétésenparticipationetlessociétéscrééesdefaitquin'ont",
+     "pasoptépourlerégimefiscaldessociétésdecapitaux,lessociétésàresponsabilitélimitéeetlessociétésencommanditesimpledecaractèrefamilialayantoptépourle",
+     "régimefiscaldessociétésdepersonnes,ainsiquelesgroupementsd'intérêtéconomiqueetlessociétésdecopropriétairesdenavires(art.48-1et48-2ann.IIIauCGI).",
+     "(Silecadreestinsuffisant,joindreauprésentformulaireunétatdumêmemodèle)",
+     "Quote-partduQuote-partdes",
+     "Raisonsociale,Siren,",
+     "bénéficeouplus-valuesimposables",
+     "Adressedesassociéspersonnesmorales",
+     "dudéficitautauxréduit",
+     "{*E-associes-morales}",
+     "Quote-partduQuote-partduQuote-partdes",
+     "Gérant",
+     "Nom,Prénom,SPI,",
+     "Dateetlieudenaissancebénéficeoudubénéficeouduplus-values",
+     "Adressedesassociéspersonnesphysiquesdéficitdéficitnon-imposables",
+     "professionnelprofessionnelautauxréduit",
+     "{*E-associes-physiques}",
+     "Sociétésencommanditesimplemontantdesbénéficesdistribuésauxcommanditairesaucoursdel'année{E-commandite}"
+    ],
+    "cases": [
+     {
+      "case": "bis-designation",
+      "libelle": "Désignation de l'entreprise",
+      "type": "texte"
+     },
+     {
+      "case": "bis-cloture",
+      "libelle": "Clôture de l'exercice",
+      "type": "date"
+     },
+     {
+      "case": "E-associes-morales",
+      "libelle": "E. Associés personnes morales",
+      "type": "texte"
+     },
+     {
+      "case": "E-associes-physiques",
+      "libelle": "E. Associés personnes physiques",
+      "type": "texte"
+     },
+     {
+      "case": "E-commandite",
+      "libelle": "E. Bénéfices distribués aux commanditaires",
+      "type": "montant"
+     }
+    ]
+   },
+   {
+    "formulaire": "2031-BIS-SUITE",
+    "repere": "N°2031Bis\\(SUITE\\)$",
+    "lignes": [
+     "IMPOTSURLEREVENUN°2031Bis(SUITE)",
+     "Formulaireobligatoire",
+     "(art.53Aou302septiesAbisANNEXEALADECLARATIONN°2031({=an1})",
+     "duCodegénéraldesimpôts)",
+     "Désignationdel'entreprise:{suite-designation}etdatedeclôturedel'exercice:",
+     "{suite-cloture}",
+     "FRELEVÉDECERTAINSFRAISGÉNÉRAUXCetterubriqueneconcernequelesentreprisesindividuelles1elledoitêtreremplielorsquecesfraisexcèdent,",
+     "parexercice:3000€pourlescadeauxou6100€pourlesfraisderéception",
+     "1Lesautresentreprisesdoiventutiliser,lecaséchéant,lerelevédefraisgénérauxn°2067.Exercice",
+     "Montantdes:-Cadeauxdetoutenature,àl'exceptiondesobjetsconçusspécialementpourlapublicité,etdontlavaleur",
+     "unitairenedépassepas73€parbénéficiaire(toutestaxescomprises).{F-cadeaux}",
+     "-Fraisderéception,ycomprislesfraisderestaurantetdespectacles,quiserattachentàlagestionde",
+     "l'entrepriseetdontlachargeluiincombenormalement.{F-reception}",
+     "GDIVERSNOMETADRESSEDUPROPRIETAIREDUFONDS(encasdegérancelibre)",
+     "{*G-proprietaire}",
+     "ADRESSESDESAUTRESETABLISSEMENTS.(Sicecadreestinsuffisant,joindreunétatdumêmemodèle)",
+     "{*G-etablissements}",
+     "HCADRENECONCERNANTQUELESENTREPRISESPLACÉESSOUSLERÉGIMESIMPLIFIÉD'IMPOSITION",
+     "Montantbrutdessalaires,abstractionfaitedessommescomprisesdanslesD.A.D.S.etverséesauxapprentissouscontratetauxhandicapés",
+     "figurantdanslesDSNde{=an},montanttotaldesbasesbrutesfiscalesinscritesdanslacolonne18A.",
+     "Ilsdoiventêtre,lecaséchéant,majorésdesindemnitésexonéréesdelataxesurlessalaires,tellesnotammentlessommes",
+     "REMUNERATIONSportéesdanslacolonne20Cautitredelacontributiondel'employeuràl'acquisitiondeschèques-vacancesparlessalariés.{H-salaires}",
+     "Rétrocessionsd'honoraires,decommisionsetdecourtages{H-honoraires}",
+     "Montantdesprélèvementsfinancierseffectuésàtitrepersonnelaucoursdel'exercice(*)............................................................................{H-prelevements}",
+     "Montantdesapportsencapitaloudesversementsencomptecourantfaitsaucoursdel'exercice(*)........................................................{H-apports}",
+     "(*)Aremplirparlesentreprisespassiblesdel'impôtsurlerevenuetdispenséesdebilan.",
+     "PLUS-VALUESACQUISESENFRANCHISED'IMPOT",
+     "Cetterubriqueconcernelesentreprisesquioptentpourlerégimesimplifiéd'impositionetquientendentseplacersouslerégimed'exonérationdesplus-values.Enexerçant",
+     "pourlapremièrefoisl'optionpourlerégimesimplifiéellespeuventdéterminer,enfranchised'impôt,lesplus-valuesacquisesàladatedeprised'effetdecetteoptionpourles",
+     "élémentsnonamortissablesdeleuractifimmobilisé.",
+     "Danscettehypothèse,ilconviendradejoindreàladéclaration2031unenoterédigéesurpapierlibreportantindicationdétailléedelanatureetdelavaleurdesélémentsnon",
+     "amortissablesréévaluésetdelaméthodederéévaluation.",
+     "NaturedesimmobilisationsnonamortissablesValeurréévaluéePrixd'acquisitionPlus-value4",
+     "{*H-plus-values-franchise}",
+     "4Ilconvientdereporterchaqueannéelemontantdelaplus-valueacquiseenfranchised'impôt.",
+     "IBICNONPROFESSIONNELS",
+     "Déterminationdurésultatdel'exercice",
+     "BénéficeDéficit",
+     "Locationsmeubléesnonprofessionnellessoumisesauxcontributionssociales",
+     "parlesorganismesdesécuritésociale{I-cotisations-benefice|I-cotisations-deficit}",
+     "Autreslocationsmeubléesnonprofessionnelles{I-autres-benefice|I-autres-deficit}",
+     "Locationgérance{I-gerance-benefice|I-gerance-deficit}",
+     "Membresnonprofessionnelsdecopropriétédechevaldecourseoud'étalon{I-cheval-benefice|I-cheval-deficit}",
+     "AutresBICnonprofessionnels{I-divers-benefice|I-divers-deficit}",
+     "Résultatavantimputationdesdéficitsantérieurs{I-total-benefice|I-total-deficit}",
+     "àreportercase7aàreportercase7b"
+    ],
+    "cases": [
+     {
+      "case": "suite-designation",
+      "libelle": "Désignation de l'entreprise",
+      "type": "texte"
+     },
+     {
+      "case": "suite-cloture",
+      "libelle": "Clôture de l'exercice",
+      "type": "date"
+     },
+     {
+      "case": "F-cadeaux",
+      "libelle": "F. Cadeaux",
+      "type": "montant"
+     },
+     {
+      "case": "F-reception",
+      "libelle": "F. Frais de réception",
+      "type": "montant"
+     },
+     {
+      "case": "G-proprietaire",
+      "libelle": "G. Propriétaire du fonds",
+      "type": "texte"
+     },
+     {
+      "case": "G-etablissements",
+      "libelle": "G. Autres établissements",
+      "type": "texte"
+     },
+     {
+      "case": "H-salaires",
+      "libelle": "H. Salaires",
+      "type": "montant"
+     },
+     {
+      "case": "H-honoraires",
+      "libelle": "H. Rétrocessions d'honoraires",
+      "type": "montant"
+     },
+     {
+      "case": "H-prelevements",
+      "libelle": "H. Prélèvements personnels",
+      "type": "montant"
+     },
+     {
+      "case": "H-apports",
+      "libelle": "H. Apports",
+      "type": "montant"
+     },
+     {
+      "case": "H-plus-values-franchise",
+      "libelle": "H. Plus-values acquises en franchise",
+      "type": "texte"
+     },
+     {
+      "case": "I-cotisations-benefice",
+      "libelle": "I. locations meublées soumises aux cotisations sociales, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "I-cotisations-deficit",
+      "libelle": "I. locations meublées soumises aux cotisations sociales, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "I-autres-benefice",
+      "libelle": "I. autres locations meublées, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "I-autres-deficit",
+      "libelle": "I. autres locations meublées, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "I-gerance-benefice",
+      "libelle": "I. location-gérance, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "I-gerance-deficit",
+      "libelle": "I. location-gérance, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "I-cheval-benefice",
+      "libelle": "I. copropriété de cheval, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "I-cheval-deficit",
+      "libelle": "I. copropriété de cheval, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "I-divers-benefice",
+      "libelle": "I. autres BIC non professionnels, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "I-divers-deficit",
+      "libelle": "I. autres BIC non professionnels, déficit",
+      "type": "montant"
+     },
+     {
+      "case": "I-total-benefice",
+      "libelle": "I. résultat avant déficits antérieurs, bénéfice",
+      "type": "montant"
+     },
+     {
+      "case": "I-total-deficit",
+      "libelle": "I. résultat avant déficits antérieurs, déficit",
+      "type": "montant"
+     }
+    ]
+   }
+  ]
+ }
+}

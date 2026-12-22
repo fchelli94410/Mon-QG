@@ -44,7 +44,9 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const it = ann && ann.lecture && ann.lecture.interets;
   const epargne = ann ? { doc: ann.doc, icne: it && Number.isInteger(it.icne) ? it.icne : null, icneAu: it ? it.icneAu : null } : null;
   const ventes = cfg.ventes ? await ventesDuJeu(an, E, faits) : null; // lot FCI-B3-78a-3a
-  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur }); // lot FCI-B3-78a-2a-1
+  // lot FCI-B3-33-1c : type de contrat lu sur chaque document d'assureur contrôlé de l'exercice (faits rangés, aucune relecture)
+  const assureurs = await assureursDe(an, E, cfg, faits);
+  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
   const contenu = {
     regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
@@ -81,4 +83,18 @@ export function controlesOk(k, c, cfg) {
   if (k.arretes && k.arretes.ecarts.length) return false;
   if (cfg.comparaison !== 'a-comparer') return k.ok && !c.absent && c.sansCause === 0 && soldes;
   return k.equilibre && k.lignes_banque.attendu === k.lignes_banque.ecritures && k.soldes_banque.every((/** @type {any} */ s) => s.egal) && k.refusees.length === 0 && !c.absent && soldes;
+}
+
+/**
+ * Lot FCI-B3-33-1c : type de contrat imprimé de chaque document d'assureur contrôlé de l'exercice (doc → « retraite » | « prevoyance »),
+ * seulement si une règle compte_libelle de l'entité a l'option natures ; sinon null (journal inchangé).
+ * @param {number} an @param {string} E @param {any} cfg @param {any} faits
+ * @returns {Promise<Record<string, string> | null>}
+ */
+export async function assureursDe(an, E, cfg, faits) {
+  const regles = Array.isArray(cfg && cfg.compte_libelle) ? cfg.compte_libelle : [cfg && cfg.compte_libelle];
+  if (!regles.some((/** @type {any} */ t) => t && t.natures)) return null;
+  /** @type {Record<string, string>} */ const out = {};
+  for (const x of await annuelsControles(an, E, faits)) for (const d of /** @type {any[]} */ (x.docs || [])) if (d && d.doc && d.lecture && typeof d.lecture.nature === 'string') out[d.doc] = d.lecture.nature;
+  return out;
 }

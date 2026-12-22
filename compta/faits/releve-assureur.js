@@ -31,8 +31,12 @@ export function lireReleveAssureur(texte) {
   const ra = [...t.matchAll(new RegExp(`TOTAL DES VERSEMENTS BRUTS\\**\\s+EFFECTU[ÉE]S EN\\s+(\\d{4})\\s+S.[ÉE]L[ÈE]VE [ÀA]\\s+(${M})\\s*€`, 'g'))];
   const per = [...t.matchAll(new RegExp(`p[ée]riode du 01\\/01\\/(\\d{4}) au 31\\/12\\/(\\d{4})`, 'g'))];
   const tb = [...t.matchAll(new RegExp(`^[ \\t]*TOTAL[ \\t]+(${M})[ \\t]+euros[ \\t]*$`, 'gm'))];
-  if (!ra.length && !per.length && /ATTESTATION DE PAIEMENT DE COTISATION/.test(t)) return lirePaiement(t);
-  if (!numeros.size || (!ra.length && !per.length)) return { aProuver: ['format non lu (n° de contrat ou total des versements de l\'année absent)'], contrat: null, annee: null, total: null, versements: [] };
+  if (!ra.length && !per.length && /ATTESTATION DE PAIEMENT DE COTISATION/.test(t)) return { ...lirePaiement(t), nature: null, naturePos: null };
+  // lot FCI-B3-33-1c : type du contrat imprimé (« contrat de retraite » / « contrat de prévoyance ») ; les deux ou aucun = inconnu
+  const types = [...t.matchAll(/contrat\s+de\s+(retraite|pr[ée]voyance)\b/gi)];
+  const ns = new Set(types.map((m) => (/^retraite$/i.test(m[1]) ? 'retraite' : 'prevoyance')));
+  const nature = ns.size === 1 ? [...ns][0] : null, naturePos = nature ? /** @type {number} */ (types[0].index) : null;
+  if (!numeros.size || (!ra.length && !per.length)) return { aProuver: ['format non lu (n° de contrat ou total des versements de l\'année absent)'], contrat: null, annee: null, total: null, versements: [], nature: null, naturePos: null };
   if (numeros.size !== 1) aProuver.push('plusieurs n° de contrat imprimés');
   /** @type {{ montant: number, pos: number } | null} */ let total = null;
   /** @type {string | null} */ let annee = null;
@@ -45,7 +49,7 @@ export function lireReleveAssureur(texte) {
   if (forme && !versements.length) aProuver.push('aucun versement daté lu');
   if (versements.some((v) => !v.date || !annee || !v.date.startsWith(`${annee}-`))) aProuver.push('versement daté hors de l\'année imprimée');
   if (total && versements.length && versements.reduce((s, v) => s + v.montant, 0) !== total.montant) aProuver.push('somme des versements différente du total imprimé');
-  return { aProuver: [...new Set(aProuver)], contrat: numeros.size === 1 ? [...numeros][0] : null, annee, total, versements };
+  return { aProuver: [...new Set(aProuver)], contrat: numeros.size === 1 ? [...numeros][0] : null, annee, total, versements, nature, naturePos };
 }
 
 /**
@@ -93,6 +97,7 @@ export function faitsReleveAssureur(f) {
   if (lu.contrat) fait(0, { champs: { etiquette: 'contrat', numero: lu.contrat } });
   if (lu.total) fait(lu.total.pos, { montant: lu.total.montant, periode_imprimee: lu.annee, champs: { etiquette: 'total' } });
   for (const v of lu.versements) fait(v.pos, { date: v.date, montant: v.montant, champs: { etiquette: 'versement' } });
+  if (lu.nature && typeof lu.naturePos === 'number' && lu.naturePos > 0) fait(/** @type {number} */ (lu.naturePos), { champs: { etiquette: 'type-contrat', type_imprime: lu.nature } }); // lot FCI-B3-33-1c
   const doc = /** @type {[string, any]} */ ([cleDoc(f.octetsSha, VERSION_ASSUREUR), { nom: f.nom, sources: [f.id], modifie: f.modifie || null, pages: (texte.match(/\f/g) || []).length + 1, origine: f.origine === 'ocr' ? 'ocr' : 'texte', version_code: VERSION_ASSUREUR, texte_sha: texteSha }]);
   return { doc, faits, aProuver: lu.aProuver };
 }
@@ -100,12 +105,13 @@ export function faitsReleveAssureur(f) {
 /**
  * Lecture tirée des faits : contrat, année, total, versements ; période = année imprimée entière.
  * @param {[string, any][]} faits
- * @returns {{ du: string | null, au: string | null, contrat: string | null, annee: string | null, total: { cle: string, montant: number } | null, versements: { cle: string, date: string, montant: number }[] }}
+ * @returns {{ du: string | null, au: string | null, contrat: string | null, annee: string | null, nature: string | null, total: { cle: string, montant: number } | null, versements: { cle: string, date: string, montant: number }[] }}
  */
 export function lectureAssureur(faits) {
   const c = faits.find(([, v]) => v.champs && v.champs.etiquette === 'contrat'), t = faits.find(([, v]) => v.champs && v.champs.etiquette === 'total');
+  const n = faits.find(([, v]) => v.champs && v.champs.etiquette === 'type-contrat'); // lot FCI-B3-33-1c
   const annee = t ? String(t[1].periode_imprimee) : null;
-  return { du: annee ? `${annee}-01-01` : null, au: annee ? `${annee}-12-31` : null, contrat: c ? c[1].champs.numero : null, annee,
+  return { du: annee ? `${annee}-01-01` : null, au: annee ? `${annee}-12-31` : null, contrat: c ? c[1].champs.numero : null, annee, nature: n ? n[1].champs.type_imprime : null,
     total: t ? { cle: t[0], montant: t[1].montant } : null,
     versements: faits.filter(([, v]) => v.champs && v.champs.etiquette === 'versement').map(([k, v]) => ({ cle: k, date: v.date, montant: v.montant })) };
 }
