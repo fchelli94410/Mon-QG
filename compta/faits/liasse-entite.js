@@ -200,7 +200,9 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     if (journal && !ecr.length && [...connus].some((n) => /^2/.test(n) || ((cfg.alternatives || {})[n] || []).some((x) => /^2/.test(x)))) m('écritures du journal absentes : mouvements des immobilisations non vus');
     if ([...connus].some((n) => /^27/.test(n)) && [...connus].some((n) => /^76/.test(n))) m('titres immobilisés (27) et produits financiers (76) : distribution ou répartition de fonds (régularisations) possible');
   }
-  for (const z of ZPC) for (const n of connus) if (z.p.some((x) => n.startsWith(x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), z.raison.replace('{n}', n));
+  // un compte parent d'un préfixe (zéros de fin ôtés, ex. 660000 pour 661) peut le nourrir : il le voit aussi
+  const vu = (/** @type {string} */ n, /** @type {string} */ x) => { const r = n.replace(/0+$/, ''); return n.startsWith(x) || (r.length > 0 && x.startsWith(r)); };
+  for (const z of ZPC) for (const n of connus) if (z.p.some((x) => vu(n, x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), z.raison.replace('{n}', n));
   // relecture 1 : sans à-nouveaux, un solde ancien de bilan (classes 1 à 5) n'est pas vu : l'absence de compte ne prouve rien
   if (journal && !ouvertures.length) for (const z of ZPC) if (z.p.some((x) => /^[1-5]/.test(x))) for (const k of z.cases) marquer(idCase(z.formulaire, k), 'à-nouveaux absents du journal : soldes anciens non vus');
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
