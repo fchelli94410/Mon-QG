@@ -12,6 +12,19 @@
       }
     ]
   },
+  "piecesNuits": {
+    "_source": "Lot A25 (22/12/2026, action 25) : pièces qui prouvent les nuits louées de l'exercice, dans <racine>/<dossier> ({aa} = deux chiffres de l'année, {an} = année ; motif sur le nom du fichier). sejours = relevé des réservations de Booking (CSV) ; annuel = relevé fiscal annuel de la plateforme (DAC7 : jours loués et nombre de séjours par bien). statuts : liste fermée des statuts Booking (hors liste = à vérifier). Rattachement au bien : Booking par le n° d'établissement (config/lmnp.json › biens[].nuits.booking), Airbnb par le n° d'annonce, Abritel par le code postal de l'adresse du bien.",
+    "statuts": { "OK": "ok", "CANCELLED": "annulee", "NO_SHOW": "annulee" },
+    "annonces": { "27824893": "saint-maurice", "1150664849573954212": "courbevoie" },
+    "codes_postaux": { "94410": "saint-maurice", "13200": "arles", "92400": "courbevoie" },
+    "sources": [
+      { "id": "booking-sejours-1", "sorte": "sejours", "plateforme": "booking", "dossier": "LMNP{aa}/Saint-Maurice", "motif": "^{an} - Booking - Relevé (?:des|de) réservations .*\\.csv$" },
+      { "id": "booking-sejours-2", "sorte": "sejours", "plateforme": "booking", "dossier": "LMNP{aa}/Arles", "motif": "^{an} - Booking - Relevé (?:des|de) réservations .*\\.csv$" },
+      { "id": "booking-annuel", "sorte": "annuel", "plateforme": "booking", "dossier": "LMNP{aa}/Saint-Maurice", "motif": "^{an} - Booking - Relevé fiscal DAC7 .*\\.csv$" },
+      { "id": "airbnb-annuel", "sorte": "annuel", "plateforme": "airbnb", "dossier": "LMNP{aa}/Saint-Maurice", "motif": "^{an} - Airbnb - Export annuel des revenus .*\\.csv$" },
+      { "id": "abritel-annuel", "sorte": "annuel", "plateforme": "abritel", "dossier": "Abritel - rapports annuels", "motif": "^{an} - Abritel - Rapport annuel transmis aux impots .*\\.pdf$" }
+    ]
+  },
   "piecesBiens": {
     "_source": "Étape 5 (20/12/2026) : pièces des biens rangées par Franck dans <racine>/LMNP<aa>/<dossier> (année jugée et suivante), lues par le robot « Classement » pour relier chaque ligne « pièce attendue » (compta/preuves/relier.js : montant exact dans le texte, fenêtre de date du nom). autres : dossiers de chaque bien hors LMNP<aa> (factures, impôts, copropriété, achat et travaux ; sous-dossiers lus jusqu'à 3 niveaux), étiquetés du bien ; seules les pièces dont la date du nom touche l'année jugée sont téléchargées. Noms datés au mois, à l'année ou au jour (« AAAA-MM-JJ - … », relier-3 : ajoutés le 20/12/2026, le motif les refusait).",
     "dossiers": [

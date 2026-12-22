@@ -1,0 +1,146 @@
+{
+  "lot": "reprise-2",
+  "objet": "« Fiches des pièces » et sa voie lente : même reprise après un raté",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agents indépendants a6a62e69c4c8072b8 et a635f095f7da90319",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "345e339dbc9dc84e355f11e4b4711151b8416a8c",
+  "relu": "513dea5831c90268cae28f8bdfb362cc8f42863a",
+  "rapport": "docs/lots/LOT-reprise-2-relecture.md",
+  "rapport_sha256": "24904db6bd4fba70690f1c41d528c924ecf03be49551cc82a18e74c2c9f10256",
+  "fin": {
+    "points": [
+      {
+        "demande": "Cherche les autres robots qui abandonnent au premier raté (réponse illisible, service saturé, pièce non reprise) : ici, le robot « Fiches des pièces » (pieces.yml et robots/pieces-lent.mjs) ; robots des sites, écran et taux BCE = lot reprise-3",
+        "fait": true,
+        "preuve": "pieces.yml et robots/pieces-lent.mjs repris en entier ; robots des sites, écran et taux BCE au lot reprise-3, comme écrit"
+      },
+      {
+        "demande": "Donne-leur la même reprise, partagée dans un seul fichier",
+        "fait": true,
+        "preuve": "scripts/lire-qg.sh seul, appelé aussi par robots/qg.mjs ; test « un seul fichier » étendu à pieces.yml"
+      },
+      {
+        "demande": "Un test par cas",
+        "fait": true,
+        "preuve": "20 cas écrits, 20 testés (liste ci-dessous)"
+      },
+      {
+        "demande": "Évite les robots que les fils LMNP, FCI, Chelsy et scans modifient en ce moment",
+        "fait": true,
+        "preuve": "Branches comparées avant le code : aucune ne touche ces fichiers"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Taux des fiches : une réponse 500 puis une bonne",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « 500 puis bon = vert »"
+      },
+      {
+        "cas": "Taux des fiches : réponse bonne mais sous 100 %",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « sous 100 % = rouge, jamais redemandé »"
+      },
+      {
+        "cas": "Boucle des fiches : réponse illisible une fois, puis suite normale",
+        "fait": true,
+        "preuve": "tests/pieces-reprise.test.js « réponse illisible est redemandée, la pile continue »"
+      },
+      {
+        "cas": "Boucle des fiches : délai de 70 s dépassé, le serveur lit peut-être encore",
+        "fait": true,
+        "preuve": "tests/pieces-reprise.test.js « délai de 70 s dépassé = pas redemandé aussitôt »"
+      },
+      {
+        "cas": "Contrôle des empreintes : réponse coupée après que l'appel est parti",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « empreintes… jamais rejouées une fois parties »"
+      },
+      {
+        "cas": "Contrôle des empreintes : connexion refusée, l'appel n'est jamais parti",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « rejouées si l’appel n’est pas parti »"
+      },
+      {
+        "cas": "Retirer des fiches : 500 après envoi",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « fiches retirées : jamais rejouées une fois parties »"
+      },
+      {
+        "cas": "Export du mois : « arrêté à 40 s, à reprendre »",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « export du mois : repris tout de suite, 3 fois au plus »"
+      },
+      {
+        "cas": "Contrôle des factures : lot illisible",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « contrôle des factures : lot illisible redemandé »"
+      },
+      {
+        "cas": "Fiche demandée à la main : panne",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « fiche demandée à la main : panne = rouge »"
+      },
+      {
+        "cas": "Voie lente : liste ou lien en 503 puis bon",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « voie lente : l’appel Node passe par la reprise » (503 puis bon)"
+      },
+      {
+        "cas": "Voie lente : pièce refusée par l'IA saturée puis acceptée",
+        "fait": true,
+        "preuve": "tests/pieces-lent.test.js « refusée puis acceptée = même texte renvoyé »"
+      },
+      {
+        "cas": "Voie lente : IA qui refuse toujours",
+        "fait": true,
+        "preuve": "tests/pieces-lent.test.js « arrêt après 2 refus de suite » (4 reprises, pauses vérifiées)"
+      },
+      {
+        "cas": "Voie lente : fiche envoyée, réponse perdue en route",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « réponse perdue : jamais envoyée deux fois » et mode de chaque appel"
+      },
+      {
+        "cas": "Voie lente : téléchargement OneDrive coupé une fois",
+        "fait": true,
+        "preuve": "tests/pieces-lent.test.js « téléchargement coupé = nouveau lien puis lue »"
+      },
+      {
+        "cas": "Voie lente : texte d'une pièce avec guillemets, accents et retours à la ligne",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « texte entier dans le corps, jamais dans l’adresse ni au journal »"
+      },
+      {
+        "cas": "Alerte du robot : copie du dépôt ratée",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « alerte des pièces : copie du dépôt ratée = elle part quand même »"
+      },
+      {
+        "cas": "Export du mois : arrêt à 40 s pendant la lecture des comptes, dit seulement dans « erreurs »",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « export du mois », seconde forme du message"
+      },
+      {
+        "cas": "Voie lente : temps de la tâche presque écoulé pendant une pause ou un téléchargement",
+        "fait": true,
+        "preuve": "tests/pieces-lent.test.js « temps presque écoulé = pas de pause ni de nouvel essai »"
+      },
+      {
+        "cas": "Contrôle des factures : lent toute la nuit",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « contrôle des factures : arrêt à 10 minutes »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/pieces-reprise.test.js et tests/reprise-robots.test.js : redemandée, sinon compteur ou rouge",
+      "service_sature": "tests/reprise-robots.test.js : 503 redemandé ; tests/pieces-lent.test.js : IA saturée, même pièce reprise 2 fois",
+      "donnee_absente": "tests/reprise-robots.test.js : réponse sans taux ou sans « trouve » = rouge"
+    },
+    "tests": "Suite complète en 3 parties, 0 échec sur le commit relu ; eslint et tsc à 0 erreur",
+    "retour_arriere": "git revert du lot : chaque tâche reprend son appel direct ; aucune donnée ni service changés",
+    "controle_en_ligne": "Juste après : lancer « Fiches des pièces » (domaine tous) sur main et lire les journaux de chaque tâche"
+  }
+}

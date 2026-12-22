@@ -19,7 +19,7 @@ const lien = (piece, ligne, regle = 'unique', raison = null) => ({ piece, ligne,
 const un = (r, id) => r.verdicts.find((v) => v.ligne === id);
 
 test('version et liste fermée des verdicts', () => {
-  assert.equal(VERSION_VERDICTS, 'verdicts-1');
+  assert.equal(VERSION_VERDICTS, 'verdicts-2');
   assert.deepEqual(VERDICTS, ['reliee', 'perso', 'annule', 'a-prouver']);
 });
 
@@ -92,7 +92,7 @@ test('rangé en base avec les liens, rendu par chercher_base table banque (verdi
   assert.equal(r.ok, true);
   assert.deepEqual(r.verdicts, { reliee: 1, perso: 0, annule: 0, 'a-prouver': 1 });
   const v = d.etat.get('base-verdicts:2025');
-  assert.equal(v.version, 'verdicts-1'); assert.equal(v.maj, 'le'); assert.equal(v.verdicts.length, 2);
+  assert.equal(v.version, 'verdicts-2'); assert.equal(v.maj, 'le'); assert.equal(v.verdicts.length, 2);
   const c = await chercherBase({ table: 'banque', an: 2025, type: 'piece' }, { depot: d });
   assert.equal(c.nombre, 2);
   assert.equal(c.lignes.find((x) => x.id === 'a').verdict, 'reliee');
