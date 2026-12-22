@@ -1,4 +1,4 @@
-// 22/12/2026 (lot vercel-cadence) : une construction Vercel par heure au plus, aucune pour les documents et les tests.
+// 22/12/2026 (lot vercel-cadence) : une construction Vercel par heure au plus (deux heures la nuit), aucune pour les documents et les tests.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -9,14 +9,15 @@ import { LUS_EN_LIGNE, aConstruire, attendre, sansEffet } from '../scripts/caden
 
 const RACINE = new URL('../', import.meta.url).pathname;
 const lire = (/** @type {string} */ p) => readFileSync(join(RACINE, p), 'utf8');
-const MIN = 60e3, T0 = Date.parse('2026-12-22T20:00:00Z');
+const MIN = 60e3, SOIR = Date.parse('2026-12-22T20:00:00Z');
 
 /**
  * Recette jouée avec une horloge fausse. Les versions sont rangées dans l'ordre ; « x-doc » = sans effet.
- * @param {{ il_y_a?: number, tete?: string, main?: string, recette?: (min: number) => string, messages?: Record<string, string>,
+ * @param {{ debut?: string, il_y_a?: number, tete?: string, main?: string, recette?: (min: number) => string, messages?: Record<string, string>,
  *   envois?: () => any, statut?: (sha: string, min: number) => any, tests?: Record<string, boolean>, duree?: number, contient?: (a: string, b: string) => boolean }} c
  */
 async function jouer(c) {
+  const T0 = c.debut ? Date.parse(c.debut) : SOIR;
   let t = T0; const dit = /** @type {string[]} */ ([]), essais = /** @type {string[]} */ ([]); let tete = c.tete || 'a1';
   const ordre = ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'];
   const min = () => (t - T0) / MIN;
@@ -84,9 +85,31 @@ test('documents seulement : sans attendre, et ils ne remettent pas l’heure à 
   assert.equal((await jouer({ tete: 'a1-doc' })).min, 0);
   const non = { state: 'failure', description: 'x' };
   assert.equal((await jouer({ tete: 'a1-doc', statut: () => non })).min, 40, 'Vercel en échec : il construirait, donc un lot comme les autres');
-  const e = (/** @type {string} */ after, /** @type {number} */ m) => ({ before: 'z', after, timestamp: new Date(T0 - m * MIN).toISOString() });
+  const e = (/** @type {string} */ after, /** @type {number} */ m) => ({ before: 'z', after, timestamp: new Date(SOIR - m * MIN).toISOString() });
   assert.equal((await jouer({ envois: () => [e('a0-doc', 2), e('a0', 45)] })).min, 15);
   assert.deepEqual([(await jouer({ tete: 'a1', main: 'a2' })).r, (await jouer({ tete: 'a1', main: 'a2' })).min], ['deja', 0]);
+});
+
+test('nuit : une toutes les deux heures de 23 h à 7 h (Paris), jamais moins d’une heure, jamais au-delà de 7 h sauf cette heure', async () => {
+  // [dernière construction, lot prêt, départ], heures de Paris ; été = UTC+2, hiver = UTC+1
+  const cas = [['23:30', '00:00', '01:30'], ['21:20', '21:40', '22:20'], ['22:30', '22:40', '00:30'], ['05:30', '05:40', '07:00'], ['06:30', '06:35', '07:30'],
+    ['20:00', '02:00', '02:00'], ['21:59', '22:00', '22:59'], ['22:00', '22:10', '00:00'], ['05:00', '05:10', '07:00'], ['21:00', '23:00', '23:00'], ['04:59', '05:00', '06:59']];
+  const mn = (/** @type {string} */ h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3)), ecart = (/** @type {string} */ a, /** @type {string} */ b) => (mn(b) - mn(a) + 1440) % 1440;
+  for (const [jour, zone] of [['2026-12-22', '+01:00'], ['2026-07-14', '+02:00']]) for (const [derniere, pret, depart] of cas) {
+    const j = await jouer({ debut: `${jour}T${pret}:00${zone}`, il_y_a: ecart(derniere, pret) });
+    assert.deepEqual([j.r, j.min], ['publier', ecart(pret, depart)], `${jour} : ${derniere}, ${pret} → ${depart}`);
+    if (j.min) { assert.ok(j.dit.includes(`part vers ${depart}`), j.dit); assert.match(j.dit, /toutes les deux heures de 23 h à 7 h/); assert.match(j.dit, /Urgence: raison/); }
+  }
+});
+
+test('nuit : urgence et refus sans attendre, lots regroupés, dates fausses et liste illisible bornées à deux heures', async () => {
+  const debut = '2026-12-23T01:00:00+01:00', u = 'x\n\nUrgence: écran de compta en panne';
+  assert.equal((await jouer({ debut, il_y_a: 0, messages: { a1: u } })).min, 0);
+  assert.equal((await jouer({ debut, il_y_a: 0, recette: (m) => (m < 70 ? 'a1' : 'a2'), messages: { a2: u } })).min, 80);
+  assert.equal((await jouer({ debut, il_y_a: 0, statut: (s, m) => (s === 'a0' && m >= 90 ? { state: 'failure', description: 'x' } : null) })).min, 90);
+  const j = await jouer({ debut, il_y_a: 0, recette: (m) => (m < 100 ? 'a2' : 'a3') }); assert.deepEqual([j.min, j.tete, j.essais], [120, 'a3', ['a3']]);
+  assert.equal((await jouer({ debut, il_y_a: -500 })).min, 120);
+  assert.equal((await jouer({ debut, envois: () => [] })).min, 90);
 });
 
 test('pannes : envois illisibles ou vides, GitHub muet, recette réécrite, date dans le futur : 60 min au plus, son propre lot', async () => {
@@ -159,6 +182,6 @@ test('réglages : main seule construit ; l’attente est avant la mise en ligne,
   const i = ml.indexOf('node scripts/cadence.mjs --recette');
   assert.ok(i > 0 && i < ml.indexOf('git push origin HEAD:main'));
   assert.match(ml, /if: steps\.attente\.outputs\.deja != '1'/);
-  assert.ok(Number(/timeout-minutes: (\d+)/.exec(ml)?.[1]) >= 60 + 25 + 25, 'attente + tests du lot pris + étape de mise en ligne');
+  assert.ok(Number(/timeout-minutes: (\d+)/.exec(ml)?.[1]) >= 120 + 25 + 25, 'attente + tests du lot pris + étape de mise en ligne');
   for (const p of ['contents: write', 'statuses: read']) assert.ok(r.includes(p), p);
 });
