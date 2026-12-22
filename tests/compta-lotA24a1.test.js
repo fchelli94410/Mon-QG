@@ -38,8 +38,8 @@ test('A24a1 : FEC sans intérêts courus = écart avec sa cause ; ancien et nouv
 });
 
 test('A24a1 : pause CA : janvier rembourse des différés : seuls les intérêts du mois comptent, frais possibles dits', () => {
-  const ca = ['REALISATION 05/10/2025  1,0000  100 000,00  100 000,00', 'ECHEANCE DIFFEREE  05/11/2025  1,0000  31,00  100 031,00', 'ECHEANCE DIFFEREE  05/12/2025  1,0000  31,00  100 062,00',
-    'ECHEANCE  05/01/2026  1,0000  93,00  93,00  100 000,00', 'ECHEANCE  05/02/2026  1,0000  131,00  100,00  31,00  99 900,00'].join('\n');
+  const ca = ['REALISATION 05/10/2025  1,0000  100 000,00  100 000,00', 'ECHEANCE DIFFEREE  05/11/2025  1,0000  31,00  100 031,00', 'ECHEANCE DIFFEREE  05/12/2025  1,0000  31,00  100 062,00', // inventé
+    'ECHEANCE  05/01/2026  1,0000  93,00  93,00  100 000,00', 'ECHEANCE  05/02/2026  1,0000  131,00  100,00  31,00  99 900,00'].join('\n'); // inventé
   const r = calcul(ca, { lecteur: 'ca' });
   assert.equal(r.prets[0].interets, 3100, JSON.stringify(r.prets[0])); assert.deepEqual(un(r), [2600, 'a-prouver']);
   assert.match(r.prets[0].cause, /frais/);
@@ -65,7 +65,7 @@ test('A24a1 : tableau en vigueur au 31/12 seul lu ; attestation sans période ja
 
 test('A24a1 : part du bien : fraction exacte et un seul arrondi ; part non prouvée ou tableau remplacé = aucun montant, total provisoire', () => {
   const q = { q: { num: 1, den: 3 } };
-  assert.deepEqual(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: q })), [867, 'a-prouver']); // 2600 / 3 = 866,67
+  assert.deepEqual(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: q })), [867, 'a-prouver']); // 2600 / 3 = 866,67 // inventé
   const r = calcul(mensuel('05'), { quotePart: 'q', courus_refus: 'tableau remplacé' }, { quotesParts: { q: { taux: null, raison: 'sans pièce' } } });
   assert.deepEqual([...un(r), r.total_lu, r.complet], [null, 'a-prouver', null, false]);
   assert.match(r.prets[0].cause, /quote-part.*tableau remplacé/);
@@ -95,9 +95,9 @@ test('A24a1 : tableau tronqué, rythme rompu, illisible, non lu : aucun montant,
 });
 
 test('A24a1 : nouveau prêt : première échéance après le 31/12, départ lu en tête du tableau ; capitalisation sur l\'échéance', () => {
-  const t = ['DATE DE DEPART DU PRET : 05.12.2025', 'MONTANT TOTAL DEBLOQUE : EUR 9 900,00', '001 05/01/2026   100,00   31,00   0,00   0,00   131,00   9 800,00', '002 05/02/2026   100,00   30,00   0,00   0,00   130,00   9 700,00'].join('\n');
+  const t = ['DATE DE DEPART DU PRET : 05.12.2025', 'MONTANT TOTAL DEBLOQUE : EUR 9 900,00', '001 05/01/2026   100,00   31,00   0,00   0,00   131,00   9 800,00', '002 05/02/2026   100,00   30,00   0,00   0,00   130,00   9 700,00'].join('\n'); // inventé
   assert.deepEqual(un(calcul(t, { lecteur: 'lcl-num', periode: { du: '2025-12-06' } })), [2600, 'a-prouver']);
-  const cap = ['MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 62,00', L('2025-11-05', 0, 0, 990000, 0), L('2025-12-05', 0, 0, 990000, 3100), L('2026-01-05', 0, 0, 996200, 0), L('2026-02-05', 10000, 3100, 986200, 0)].join('\n');
+  const cap = ['MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 62,00', L('2025-11-05', 0, 0, 990000, 0), L('2025-12-05', 0, 0, 990000, 3100), L('2026-01-05', 0, 0, 996200, 0), L('2026-02-05', 10000, 3100, 986200, 0)].join('\n'); // inventé
   const r = calcul(cap); assert.equal(r.prets[0].interets, 3100, JSON.stringify(r.prets[0]));
 });
 
@@ -127,13 +127,13 @@ test('A24a1 relecture : rien de lu = total et écart vides, jamais un faux « é
 });
 
 test('A24a1 relecture : franchise dont les intérêts sont capitalisés à la fin (en-tête imprimé), échéance à 0 : aucun montant', () => {
-  const t = ['MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 62,00', L('2025-12-05', 0, 0, 990000), L('2026-01-05', 0, 0, 990000), L('2026-02-05', 0, 0, 990000)].join('\n');
+  const t = ['MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 62,00', L('2025-12-05', 0, 0, 990000), L('2026-01-05', 0, 0, 990000), L('2026-02-05', 0, 0, 990000)].join('\n'); // inventé
   assert.deepEqual(un(calcul(t)), [null, 'a-prouver']);
 });
 
 test('A24a1 relecture : déblocage entre les deux échéances = aucun montant ; différés LCL encore dus = total incomplet', () => {
-  const ca = ['REALISATION 05/10/2025  1,0000  100 000,00  100 000,00', 'ECHEANCE  05/11/2025  1,0000  131,00  100,00  31,00  99 900,00', 'ECHEANCE  05/12/2025  1,0000  131,00  100,00  31,00  99 800,00',
-    'REALISATION 20/12/2025  1,0000  1 000,00  100 800,00', 'ECHEANCE  05/01/2026  1,0000  131,00  100,00  31,00  100 700,00'].join('\n');
+  const ca = ['REALISATION 05/10/2025  1,0000  100 000,00  100 000,00', 'ECHEANCE  05/11/2025  1,0000  131,00  100,00  31,00  99 900,00', 'ECHEANCE  05/12/2025  1,0000  131,00  100,00  31,00  99 800,00', // inventé
+    'REALISATION 20/12/2025  1,0000  1 000,00  100 800,00', 'ECHEANCE  05/01/2026  1,0000  131,00  100,00  31,00  100 700,00'].join('\n'); // inventé
   const r = calcul(ca, { lecteur: 'ca' }); assert.deepEqual(un(r), [null, 'a-prouver']); assert.match(r.prets[0].cause, /déblocage/);
   const d = calcul([L('2025-12-05', 0, 0, 990000, 2000), L('2026-01-05', 10000, 3100, 980000, 2000), L('2026-02-05', 10000, 3000, 970000, 2000)].join('\n'));
   assert.equal(d.complet, false);
