@@ -34,6 +34,8 @@ concurrency:
 jobs:
   classement:
     runs-on: ubuntu-24.04
+    env:
+      MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
     # seul plafond de temps du robot (plus aucune coupure à l'horloge dans le code) ; un passage coupé reprend au suivant
     timeout-minutes: 100
     steps:
