@@ -12,6 +12,7 @@
 import { liasseIS } from '../../api/_liasse_is.js';
 import { ORDRE_STATUTS } from './liasse.js';
 import { controlePrets } from './prets-bilan.js';
+import { dettesPlusUnAn } from './prets-plus-un-an.js';
 import { lireLignesCodes, lireColonnes, lireRenvois, lire39C, lireAccuse, lireAnnexe, RANGEES_ACTIF, RANGEES_2033C, RANGEES_2033D, CODES_PASSIF, CODES_RENVOIS, LIGNES_39C } from './liasse-pages.js';
 
 const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includes(s)) || 'prouvee';
@@ -70,14 +71,14 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   /** @type {any[]} */ const out = [];
   /**
    * @param {string} formulaire @param {string} code @param {number|null} cab @param {{ cases: Record<string, number>, illisibles: string[] }} lu
-   * @param {string[]} st @param {any[]} causes @param {string} [jcode]
+   * @param {string[]} st @param {any[]} causes @param {string} [jcode] @param {any} [det] détail joint à la case
    */
-  const ajouter = (formulaire, code, cab, lu, st, causes, jcode = code) => {
+  const ajouter = (formulaire, code, cab, lu, st, causes, jcode = code, det = {}) => {
     const j = jcode in lu.cases ? lu.cases[jcode] : null, s = [...st];
     if (j === null || lu.illisibles.includes(jcode)) s.push('illisible');
     else if (!accuseOk || plusRecentes.length) s.push('juge-a-verifier');
     else if (cab !== null && j !== cab) s.push('correspondance-a-verifier');
-    out.push({ formulaire, case: code, cabinet: cab, juge: j, statut: pire(s), causes: causes.slice(0, 30), nb_causes: causes.length });
+    out.push({ formulaire, case: code, cabinet: cab, juge: j, statut: pire(s), causes: causes.slice(0, 30), nb_causes: causes.length, ...det });
   };
   const v = (/** @type {Record<string, number>} */ o, /** @type {string} */ k) => o[k] || 0;
   // contrôles des totaux lus (arrondis : 1 € par terme)
@@ -121,6 +122,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const actifVide = (/** @type {string} */ k) => rangeeNulle(jA, RANGEES_ACTIF, k);
   const n1Zero = (/** @type {string} */ k) => !CODES_PASSIF.includes(k) || (!jP.illisibles.includes(k) && ((jP.n1 || {})[k] ?? 0) === 0); // N-1 vide = 0, comme la colonne N
   const intacte = (/** @type {string} */ k) => k !== '136' && (k in TOTAUX_A ? TOTAUX_A[k].every(intacte) : k in prefA && sansEcriture(comptesFec, prefA[k]) && n1Zero(k) && actifVide(k));
+  const soldes = Object.fromEntries(Object.entries(comptesFec).map(([c, x]) => [c, x.credit - x.debit]));
   for (const [k, cab] of Object.entries(A)) {
     if (!/^\d{3}$/.test(k)) continue;
     const vide = preuveOk && cab === 0 && intacte(k);
@@ -128,7 +130,6 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     if (k === '136' && B['310']) { st.push(B['310'].statut); if (k in pa && B['310'].juge !== null && pa[k] !== B['310'].juge) { st.push('controle-different'); cs.push({ cause: 'résultat du bilan (136) ≠ résultat du compte de résultat (310) lus' }); } }
     if (k === '156') {
       // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
-      const soldes = Object.fromEntries(Object.entries(comptesFec).map(([c, x]) => [c, x.credit - x.debit]));
       const ctl = prets ? controlePrets({ an, ...prets, soldes }) : [];
       if (!ctl.length && !vide) cs.push({ cause: prets ? 'aucun prêt au classement (config/classement.json › prets) : case 156 non contrôlée' : 'prêts non fournis au contrôle : case 156 non contrôlée' });
       for (const x of ctl) { st.push(x.statut); cs.push(x); }
@@ -139,9 +140,18 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
     ajouter('2033-A', k, cab, lu, st, cs);
   }
   for (const k of CODES_RENVOIS.filter((x) => x !== '182')) {
-    const st = ['lu-cabinet'], cs = [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }];
+    // action 27 : dettes à plus d'un an lues sur les tableaux de prêt ; prouvée seulement si tout est lu et égal à la case déposée
+    const d = k === '195' && prets ? dettesPlusUnAn({ an, ...prets, soldes }) : null, lu195 = '195' in jR.cases ? jR.cases['195'] : null;
+    const st = d ? d.prets.map((x) => x.statut) : ['lu-cabinet'], cs = /** @type {any[]} */ (d ? [...d.prets] : [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }]);
+    let det = {};
+    if (d) {
+      const ecart = lu195 === null ? null : lu195 - Math.round(d.total_lu / 100), ok = d.total !== null && preuveOk;
+      if (!ok) { st.push('a-prouver'); cs.push({ cause: d.autres.length ? `échéance non lue pour ${d.autres.join(', ')} (emprunts ou comptes d’associés créditeurs)` : !d.prets.length ? 'aucun prêt au classement : case non contrôlée' : d.total === null ? 'total partiel : au moins un prêt à prouver ; l’écart affiché (en euros) est donc provisoire' : 'FEC de l’exercice incomplet : autres dettes non contrôlées' }); }
+      if (ok && ecart) { st.push('controle-different'); cs.push({ cause: 'case déposée ≠ capital à plus d’un an des tableaux de prêt : cause du cabinet à prouver' }); }
+      det = { prouve_centimes: ok && ecart === 0 ? d.total : null, total_lu_centimes: d.total_lu, ecart_euros: ecart, complet: ok };
+    }
     if (k === '195' && k in jR.cases && '176' in pa && jR.cases[k] > pa['176']) { st.push('controle-different'); cs.push({ cause: 'dettes à plus d’un an (195) supérieures au total des dettes (176) lus sur le juge' }); }
-    ajouter('2033-A', k, null, jR, st, cs);
+    ajouter('2033-A', k, null, jR, st, cs, k, det);
   }
 
   // ---- 2033-C ----

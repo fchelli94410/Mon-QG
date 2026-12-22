@@ -1,0 +1,12 @@
+{
+  "lot": "A5c2",
+  "objet": "Action 62 : cases de la 2031 déposée dans la liste de la liasse, recalcul si la 2031 lue change",
+  "auteur": "fil lot A-5c",
+  "relecteur": "agents aeaf1f62ef1c4ab65 et a368ae6f639447d84",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "abd190c40fb0e14ecbb1564bf1607cf10eafa380",
+  "relu": "7ea8e2ceed4de3b79fe1c8700ead73e7183cd38c",
+  "rapport": "docs/lots/LOT-A5c2-relecture.md",
+  "rapport_sha256": "4d1d48bb89bbb66ac630033c87710966ba11065c5c92171073a8730cbd9f3210"
+}
