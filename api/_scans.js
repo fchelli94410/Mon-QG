@@ -130,19 +130,21 @@ async function listerLots(h) {
   }
   return out;
 }
-export const RESTE = /-reste\.json$/i; export const RESTE_JOURS = 30;
+export const RESTE = /-reste\.json$/i;
 // C116 (relecture) : recherche par paquets (une requête pour PAQUET textes au plus) ; un texte dont la recherche rate ECHECS_MAX
 // fois (texte « poison », nom qui fait planter la requête) passe dans les « restes » au lieu de bloquer le lot.
+// Lot scans-garder-1 (22/12/2026) : base trop lente = échecs sans faute du texte ; dans un « reste », chaque texte est recherché
+// de nouveau à chaque relecture (une par jour), et un échec le garde pour le lendemain.
 export const PAQUET = 50, ECHECS_MAX = 3;
 const LIMITE_URL = 6000, LIMITE_LIGNES = 1000;
 const brut = (/** @type {any} */ e) => ({ chemin: (e.dossier ? e.dossier + '/' : '') + e.nom, texte: e.texte, ...(e.echecs ? { echecs: e.echecs } : {}) });
 // Audit 2 (G2) : textes dont le fichier n'est pas (encore) en base → lot « …-reste.json » relu aux passages suivants
-// (avant : comptés « sans_fichier » et perdus au renommage « fait »). Abandon après 30 jours, compté dans « abandonnes ».
+// (avant : comptés « sans_fichier » et perdus au renommage « fait »). Gardé sans limite de durée (22/12 : plus d'abandon à 30 jours) ;
+// limite connue : ces lots s'accumulent, et « en_attente » ne compte que ceux lus à ce passage.
 // C116 : le lot « reste » note le jour de sa lecture (« vu ») : il n'est relu qu'une fois par jour.
 // Renvoie true si le lot lu peut être marqué « fait ».
 async function garderReste(h, f, lot, restes, st, jour) {
   const depuis = (RESTE.test(f.name) && lot && lot.depuis) || jour;
-  if ((Date.parse(jour) - Date.parse(depuis)) / 86400000 > RESTE_JOURS) { st.abandonnes = (st.abandonnes || 0) + restes.length; return true; }
   const url = RESTE.test(f.name) ? `${G}/me/drive/items/${f.id}/content` : `${G}/me/drive/root:/${chem(DOSSIER_LOTS + '/' + f.name.replace(/\.json$/i, '-reste.json'))}:/content`;
   const corps = JSON.stringify({ version: 1, depuis, vu: jour, elements: restes.map(brut) }); // échecs gardés (F6)
   const r = await fetch(url, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: corps });
@@ -199,7 +201,7 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
     try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON, lot gardé'; continue; } // audit 2 (F4)
     if (reste && lot && lot.vu === jour) continue; // C116 : déjà relu aujourd'hui
     const lignes = [], restes = [], aChercher = []; let ko = null, faits = 0, unParUn = 0;
-    for (const el of elementsDuLot(lot)) ((el.echecs || 0) >= ECHECS_MAX ? restes : aChercher).push(el); // F6 : texte poison mis de côté
+    for (const el of elementsDuLot(lot)) (!reste && (el.echecs || 0) >= ECHECS_MAX ? restes : aChercher).push(el); // F6 : texte poison mis de côté ; cherché de nouveau dans un « reste »
     while (faits < aChercher.length) {
       if (faits && Date.now() > fin - 2000) break;
       const paquet = paquetDe(aChercher, faits, faits < unParUn ? 1 : PAQUET);
@@ -207,7 +209,8 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
       try { trouves = await lirePaquet(paquet, lire); } catch (e) { // audit 2 (G2) : base illisible ≠ fichier absent
         if (paquet.length > 1) { unParUn = faits + paquet.length; continue; } // F6 : paquet refusé → un par un pour trouver le texte en cause
         const el = paquet[0]; el.echecs = (el.echecs || 0) + 1;
-        if (el.echecs >= ECHECS_MAX) { restes.push(el); faits++; continue; } // F6 : 3e échec sur ce texte : mis de côté, le lot avance
+        if (reste) st.erreur = f.name + ' : recherche ratée (' + String((e && e.message) || e).slice(0, 120) + '), texte gardé pour demain';
+        if (reste || el.echecs >= ECHECS_MAX) { restes.push(el); faits++; continue; } // F6 : 3e échec sur ce texte : mis de côté, le lot avance
         ko = e; break;
       }
       paquet.forEach((el, k) => { if (trouves[k]) lignes.push(ligneScan(trouves[k], el, jour)); else restes.push(el); });

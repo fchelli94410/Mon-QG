@@ -1,0 +1,162 @@
+{
+  "lot": "vercel-cadence",
+  "demande": [
+    "Une seule construction Vercel par heure au plus : la recette regroupe les lots prêts et ne pousse main qu'une fois par heure",
+    "Une panne en ligne passe tout de suite",
+    "Aucune construction quand seuls des documents, des tests ou des fiches changent",
+    "Aucune construction des branches",
+    "Le journal de la recette dit quand le lot partira (demande du fil des tests d'écran)",
+    "« Vercel gratuit » corrigé dans CLAUDE.md, le cahier (BUD1, SRV4) et REGLES (P5)"
+  ],
+  "existant": "recette.yml (tests puis poussée sur main, une seule à la fois, les lots en attente sont remplacés par le plus récent) ; vercel.json (branches claude/** déjà coupées) ; product-builder coupé par une commande d'ignorance ; surveillance.yml contrôle l'appli après une recette réussie. Cherché dans .github/workflows, scripts, tests, vercel.json. Mesuré le 22/12 : 100 constructions en 21 h 30, toutes sur main, 4 sur 99 sans effet sur l'appli.",
+  "preuve_de_fin": "Tests tests/cadence.test.js écrits avant le code. En ligne : deux constructions Vercel consécutives espacées d'au moins 60 min (liste des déploiements), un envoi sans effet marqué « Canceled by Ignored Build Step » par Vercel (déploiement annulé, compté dans le quota mais sans minute de construction), minutes de construction du lendemain sous 100 au lieu de 404.",
+  "cas_reels": [
+    {
+      "cas": "Un lot arrive plus d'une heure après la dernière construction",
+      "attendu": "Mis en ligne dès les tests réussis, sans attente",
+      "piege": false
+    },
+    {
+      "cas": "Un lot arrive 20 min après la dernière construction",
+      "attendu": "Attend, le journal donne l'heure de départ, puis part",
+      "piege": false
+    },
+    {
+      "cas": "Seuls docs/, tests/, scripts/, .github/ ou .claude/ changent",
+      "attendu": "Poussé sans attendre, Vercel n'en construit rien, l'heure n'est pas remise à zéro",
+      "piege": false
+    },
+    {
+      "cas": "Un document lu par l'appli en ligne change (matrice, décisions, cadrage)",
+      "attendu": "Construit comme du code",
+      "piege": true
+    },
+    {
+      "cas": "Un envoi sans effet suit un envoi de code refusé par Vercel",
+      "attendu": "Construit : la comparaison part de la dernière version réussie, pas du commit d'avant",
+      "piege": true
+    },
+    {
+      "cas": "La copie de Vercel ne contient que 10 commits, la dernière version réussie n'y est pas",
+      "attendu": "Elle est récupérée ; sinon on construit",
+      "piege": true
+    },
+    {
+      "cas": "Un fichier de l'appli est renommé vers docs/",
+      "attendu": "Construit : le départ du fichier compte",
+      "piege": true
+    },
+    {
+      "cas": "Envoi sur une branche claude/x, recette ou autre",
+      "attendu": "Aucune construction ; main seule construit",
+      "piege": false
+    },
+    {
+      "cas": "Trois lots arrivent pendant l'attente",
+      "attendu": "13 min avant l'heure, le passage qui attend prend la recette la plus récente, relance contrôle des fiches et tests, et publie le tout en une seule construction",
+      "piege": false
+    },
+    {
+      "cas": "Le lot plus récent pris pendant l'attente échoue aux tests",
+      "attendu": "Le passage revient à son propre lot, déjà testé, et le publie à l'heure dite : un lot bon n'est jamais bloqué par un mauvais",
+      "piege": true
+    },
+    {
+      "cas": "Des lots arrivent toutes les 5 min pendant des heures",
+      "attendu": "À l'heure dite, le passage en cours publie toujours : jamais repoussé sans fin",
+      "piege": true
+    },
+    {
+      "cas": "Un correctif de panne porte la ligne « Urgence: raison » dans un de ses commits",
+      "attendu": "Publié dès ses tests réussis, même s'il arrive pendant l'attente d'un autre passage ; raison au journal",
+      "piege": false
+    },
+    {
+      "cas": "Un correctif ou un retour en arrière sans la ligne « Urgence: »",
+      "attendu": "Attend comme les autres, 60 min au plus ; le journal rappelle la ligne à écrire",
+      "piege": true
+    },
+    {
+      "cas": "Vercel a refusé la dernière mise en ligne, refus écrit avant ou pendant l'attente",
+      "attendu": "Le lot part sans attendre",
+      "piege": true
+    },
+    {
+      "cas": "Relance à la main du même commit, ou commit vide pour forcer une construction",
+      "attendu": "Construit : aucune différence de fichiers ne veut pas dire « sans effet »",
+      "piege": true
+    },
+    {
+      "cas": "Le projet Vercel doublon « product-builder » suit le même dépôt",
+      "attendu": "Reste coupé : la commande est posée dans le réglage du seul projet mon-qg, jamais dans vercel.json qui rallumerait le doublon",
+      "piege": true
+    },
+    {
+      "cas": "main avance pendant l'attente",
+      "attendu": "L'attente se fait avant l'étape existante : fusion puis tests relancés comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Vercel refuse pour quota atteint (100 constructions par jour) ou plusieurs fois de suite",
+      "attendu": "L'attente n'est levée qu'une fois par refus : si l'envoi refusé avait lui-même suivi un refus, ou si le refus parle de limite, le lot attend l'heure",
+      "piege": true
+    },
+    {
+      "cas": "Le passage suivant contient un lot déjà publié par regroupement",
+      "attendu": "Finit aussitôt sans attendre ni relancer les tests : rien à publier",
+      "piege": true
+    },
+    {
+      "cas": "Le lot pris pendant l'attente est testé moins bien que dans le premier travail (outil Excel absent)",
+      "attendu": "Mêmes outils installés, mêmes tests que le premier travail",
+      "piege": true
+    },
+    {
+      "cas": "Les tests du lot plus récent se bloquent ou durent trop",
+      "attendu": "Coupés à 20 min, retour au lot d'origine avec ses bibliothèques réinstallées",
+      "piege": true
+    },
+    {
+      "cas": "La recette a été réécrite et ne contient plus le lot du passage",
+      "attendu": "Jamais prise : le passage garde son propre lot",
+      "piege": true
+    },
+    {
+      "cas": "Une vieille branche garde l'ancien vercel.json",
+      "attendu": "Les branches claude/** y sont déjà coupées ; les autres construisent encore jusqu'à recevoir main : dit, pas caché",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste des envois sur main illisible ou vide : 3 essais, puis date du dernier commit de main, avertissement au journal ; attente de 60 min au plus dans tous les cas",
+    "service_sature": "GitHub muet pendant l'attente : on attend jusqu'à l'heure prévue puis on publie son propre lot, déjà testé",
+    "donnee_absente": "Dernière version réussie absente ou introuvable côté Vercel, ou erreur du script : construction faite, jamais ignorée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents indépendants a8d2e4e2863f49196 puis addc54e3974179457 (sonnet)",
+    "verdict": "pro",
+    "avis": "1er avis « non » : doublon rallumé par vercel.json, lot bon bloqué par un mauvais ; méthode changée. 2e avis : conception saine, le doute construit toujours ; six cas à écrire (quota, passage déjà publié, outils de test, tests bloqués, recette réécrite, vieilles branches), « une fois ces cas écrits dans la fiche, mon avis serait pro ». Les six sont écrits ci-dessus."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Mesures de facturation et de déploiements lues le 22/12 ; aucun autre lot attendu avant"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil qui possède recette.yml a écrit le 22/12 à 20 h 25 UTC : rien codé dedans, « passe en premier »"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Journal des envois de main lu avec succès par l'API GitHub le 22/12 ; déploiements Vercel lus"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Lot bloqué : attente bornée à 60 min, dans la limite de temps du robot (120 min) ; code jamais mis en ligne : tout doute côté Vercel construit ; statut écrit par Vercel sur un commit ignoré = success (lu sur main, projet doublon), donc pas de fausse alerte"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la recette pousse de nouveau aussitôt ; le script absent, la commande de Vercel échoue avec le code 1, donc construit ; réglage du projet vidé ensuite"
+    }
+  }
+}

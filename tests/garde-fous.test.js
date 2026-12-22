@@ -108,11 +108,11 @@ test('décision dite à l’oral : la règle d’écriture est dans les règles 
   assert.match(lire('docs/REGLES.md'), /décision.*(noter_journal|journal)/i);
 });
 
-// --- Limite Vercel (100 mises en ligne par jour en gratuit) : cause = chaque push de branche créait une version.
-// Règle : seules les poussées sur main sont mises en ligne ; au plus 12 fonctions (offre gratuite).
-test('limite Vercel : les branches claude/ ne déclenchent pas de mise en ligne, 12 fonctions au plus', () => {
+// --- Limite Vercel (100 mises en ligne par jour) : cause = chaque push de branche créait une version.
+// Règle : seules les poussées sur main sont mises en ligne ; au plus 12 fonctions.
+test('limite Vercel : aucune branche sauf main ne se met en ligne, 12 fonctions au plus', () => {
   const v = JSON.parse(lire('vercel.json'));
-  assert.equal(v.git && v.git.deploymentEnabled && v.git.deploymentEnabled['claude/**'], false);
+  assert.deepEqual(v.git && v.git.deploymentEnabled, { '**': false, main: true });
   const fonctions = fs.readdirSync(path.join(RACINE, 'api'), { recursive: true }).map(String)
     .filter((f) => /\.js$/.test(f) && !path.basename(f).startsWith('_') && !f.startsWith('_coeur'));
   assert.ok(fonctions.length <= 12, `${fonctions.length} fonctions Vercel (limite 12) : ${fonctions.join(', ')}`);
