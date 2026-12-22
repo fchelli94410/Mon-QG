@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gemini, oublierModeles } from '../api/_secours.js';
+import { MODELES } from '../api/_gemini.js';
 
 test('Gemini : modèles fixes saturés → modèle lu dans la liste de Google ; Gemma sans mode JSON', async () => {
   process.env.GEMINI_API_KEY = 'cle-test'; delete process.env.GEMINI_TRI_MODEL; oublierModeles();
@@ -56,7 +57,7 @@ test('accélération : chaque outil part d’un modèle gratuit différent (quot
       vus.push(url.split('/models/')[1].split(':')[0]); return { ok: false, status: 429 };
     }, decalage);
     oublierModeles();
-    return vus.filter((m) => !/3\.8|3\.5/.test(m))[0];
+    return vus.filter((m) => !MODELES.includes(m))[0];
   };
   assert.equal(await premier(0), 'gemma-a');
   assert.equal(await premier(1), 'gemma-c');

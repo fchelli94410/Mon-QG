@@ -1,0 +1,17 @@
+{
+  "lot": "surveillance",
+  "demande": [
+    "C1 : le contrôle après mise en ligne ne tourne plus depuis le 07/12",
+    "C2 : un robot coupé par sa limite de temps n'alerte personne",
+    "Ajoute seulement une alerte sur cette taille (de la base) quand tu fais C2"
+  ],
+  "existant": "surveillance.yml (alerte, rétabli, contrôle en ligne), op garde quoi=alerte et quoi=retabli (api/_garde.js), bandeau rouge des pannes (api/_coeur/technique.js), scripts/lire-qg.sh : réutilisés ; aucun nouvel écran, aucun nouveau robot",
+  "preuve_de_fin": "Après la mise en ligne : un passage de surveillance.yml, lancé par la recette, a contrôlé l'appli en ligne ; la règle « coupé par sa limite » relue sur les vrais passages 50814266475 (coupé) et 51138609991 (simplement annulé) donne oui puis non ; la taille lue par l'appli est celle de la base à 5 % près et l'alerte de place est ouverte tant qu'elle dépasse le seuil",
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Lots robot-sauvegarde et robot-fiches relus « pro », en recette ; ce lot part de cette recette" },
+    "fichiers_libres": { "ok": true, "preuve": "surveillance.yml et la partie alerte de api/_garde.js : confiés à ce fil par le coordinateur le 22/12 (constats C1 et C2 de l'état des lieux)" },
+    "donnees_acces": { "ok": true, "preuve": "Lu le 22/12 : passages coupés du 21/12 et leur annotation GitHub « exceeded the maximum execution time » ; passages annulés par la file : aucun job ; état « Vercel – mon-qg » posé sur chaque commit mis en ligne ; taille : Metrics API de Supabase (documentation officielle), sans rien créer dans la base" },
+    "risques": { "ok": true, "preuve": "Fausse alerte sur un passage simplement annulé ; cause illisible (alerte quand même) ; Vercel en échec ou jamais fini (alerte) ; mise en ligne suivante pendant l'attente ; taille illisible (rouge, jamais « tout va bien ») : un test par cas" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot : surveillance comme avant ; rien n'est supprimé ni créé dans la base" }
+  }
+}

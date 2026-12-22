@@ -26,6 +26,11 @@
   "memoire.yml": "7 0-21/3 * * *",
   "_memoire_t6": "7 21 * * *"
  },
+ "base": {
+  "_note": "22/12/2026 : place permise dans la base (offre gratuite de Supabase : 500 Mo, au-delà lecture seule) et part à partir de laquelle l'alerte s'ouvre (api/_taille_base.js).",
+  "limite_mo": 500,
+  "alerte_pct": 80
+ },
  "ecran": {
   "_note": "ECR7 (G32) : la ligne « N'oublie pas » de la fiche d'une tâche est à l'essai ; false l'éteint partout (api/_reglages_ecran.js).",
   "nOubliePas": true,

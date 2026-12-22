@@ -13,7 +13,7 @@
     if (!r.ok) throw new Error(j.message || (j.error === 'onedrive' ? 'OneDrive indisponible' : j.error) || 'Erreur ' + r.status);
     return j;
   };
-  const liste = (ok, textes, vide) => (textes.length ? `<ul class="points">${textes.map((t) => `<li>${ok ? '🟠' : '🔴'} ${esc(t)}</li>`).join('')}</ul>` : `<p class="sous">✅ ${esc(vide)}</p>`);
+  const liste = (ok, textes, vide) => (textes.length ? `<ul class="points">${textes.map((t) => `<li>${ok ? '🟠' : '🔴'} ${esc(t)}</li>`).join('')}</ul>` : `<p class="sous">${esc(vide)}</p>`);
 
   function vueComparaison(j) {
     if (!j || !j.saisie) return '<p class="sous">Rien de relu pour l’instant.</p>';

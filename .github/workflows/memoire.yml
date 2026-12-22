@@ -61,7 +61,8 @@ jobs:
           R=$(curl -sS --max-time 70 -w "\n%{http_code}" -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=mesures" || echo "000")
           C=$(echo "$R" | tail -n1); R=$(echo "$R" | sed '$d')
           case "$C" in 2*) ;; *) echo "::warning::mesures de la nuit : code $C, $(echo "$R" | jq -r .message 2>/dev/null | head -c 200)";; esac
-          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"]}' 2>/dev/null || echo 'réponse illisible')"
+          echo "mesures : $(echo "$R" | jq -c '{ok, jour, effaces, tirage, rates: .["ratés"], place}' 2>/dev/null || echo 'réponse illisible')"
+          [ "$(echo "$R" | jq -r '.place.ok' 2>/dev/null)" = true ] || echo "::warning::place prise par la base : pas lue"
       # 07/12 : prévient elle-même (alerte ou alerte fermée) au lieu de déclencher la surveillance après chaque passage (1 job de moins par heure)
       - name: Prévenir l’utilisateur si la mémoire a échoué
         if: failure() || cancelled() # C116 : aussi si le passage est coupé par timeout-minutes

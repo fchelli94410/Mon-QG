@@ -46,7 +46,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const ventes = cfg.ventes ? await ventesDuJeu(an, E, faits) : null; // lot FCI-B3-78a-3a
   // lot FCI-B3-33-1c : type de contrat lu sur chaque document d'assureur contrôlé de l'exercice (faits rangés, aucune relecture)
   const assureurs = await assureursDe(an, E, cfg, faits);
-  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs }); // lot FCI-B3-78a-2a-1
+  const ecrituresGl = await ecrituresGlDe(cfg, gl && gl.valeur, faits); // lot FCI-B3-33-1d-2
+  const r = journalEntite({ an, cfg, classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
   const contenu = {
     regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
@@ -96,5 +97,26 @@ export async function assureursDe(an, E, cfg, faits) {
   if (!regles.some((/** @type {any} */ t) => t && t.natures)) return null;
   /** @type {Record<string, string>} */ const out = {};
   for (const x of await annuelsControles(an, E, faits)) for (const d of /** @type {any[]} */ (x.docs || [])) if (d && d.doc && d.lecture && typeof d.lecture.nature === 'string') out[d.doc] = d.lecture.nature;
+  return out;
+}
+
+/**
+ * Lot FCI-B3-33-1d-2 : écritures du grand livre du cabinet lues (faits « ecriture » de chaque document du jeu, texte en vigueur, refus
+ * exclus), seulement si l'option ouverture.an_solde_nul est réglée ; sinon null (aucune lecture, journal inchangé).
+ * @param {any} cfg @param {any} glJeu @param {any} faits
+ * @returns {Promise<{ compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null>}
+ */
+export async function ecrituresGlDe(cfg, glJeu, faits) {
+  if (!cfg || !cfg.ouverture || cfg.ouverture.an_solde_nul !== true || !glJeu || !Array.isArray(glJeu.docs)) return null;
+  /** @type {{ compte: string, journal: string | null, date: string | null, debit: number, credit: number }[]} */ const out = [];
+  const docs = await faits.lire(glJeu.docs);
+  for (const doc of glJeu.docs) {
+    const dv = docs.get(doc);
+    if (!dv) return null; // document du jeu introuvable : aucune écriture plutôt qu'une liste partielle
+    for (const [, v] of await faits.faitsDuDoc('gl', doc)) {
+      if (v.texte_sha !== dv.texte_sha || !v.champs || v.champs.etiquette !== 'ecriture' || v.champs.refus) continue;
+      out.push({ compte: String(v.reference), journal: v.champs.journal || null, date: v.date || null, debit: Number(v.champs.debit) || 0, credit: Number(v.champs.credit) || 0 });
+    }
+  }
   return out;
 }

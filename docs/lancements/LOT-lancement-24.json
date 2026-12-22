@@ -1,0 +1,18 @@
+{
+  "lot": "lancement-24",
+  "demande": [
+    "Coder le contrôle automatique de la consigne 24 : fiche de lancement et fiche de fin exigées par la recette",
+    "Appliquer le contrôle aux nouveaux lots seulement, sans bloquer les lots déjà commencés",
+    "Aligner CLAUDE.md sur les consignes en vigueur",
+    "Prévenir les autres fils avant la mise en ligne"
+  ],
+  "existant": "Le lot 15a (scripts/controle-lot.mjs) exige déjà une fiche de lot relue ; il est complété, pas doublé",
+  "preuve_de_fin": "Un nouveau lot sans fiche est refusé, un lot ancien passe : cas construits dans un vrai dépôt git de test",
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Consigne 24 validée par Franck le 22/12 et écrite dans les consignes" },
+    "fichiers_libres": { "ok": true, "preuve": "Branches actives comparées à main : seul docs/INDEX-FICHIERS.md est partagé, une ligne changée" },
+    "donnees_acces": { "ok": true, "preuve": "Dépôt et recette accessibles, aucune donnée réelle nécessaire" },
+    "risques": { "ok": true, "preuve": "Bloquer la recette des autres fils : évité par l'exemption des lots commencés avant, testée" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du commit de code, avec sa fiche ; aucune donnée touchée" }
+  }
+}
