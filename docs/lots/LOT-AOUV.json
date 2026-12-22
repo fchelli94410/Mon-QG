@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "ef3015b6d2b9fda0be91999f7245ccfc19430ccc",
-  "relu": "4ca57e01bd905aea86408cf15b80d1a326626ef1",
+  "relu": "fc2edd958a4e34a00c9575f50430818191c0e6db",
   "rapport": "docs/lots/LOT-AOUV-relecture.md",
-  "rapport_sha256": "02b082450f998d79b4f58c2cfa9c38612bc769f9eedc2fc1ed4f6928a487b73b",
+  "rapport_sha256": "7b117bc2f4d007dacb7f10384a79982882c48716b5cf1b0a46f1121339a17c41",
   "fin": {
     "points": [
       {
