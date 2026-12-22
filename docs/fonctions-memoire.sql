@@ -24,7 +24,7 @@ begin
   tq_or := to_tsquery('french', nullif(array_to_string(array(select quote_literal(w) || ':*' from regexp_split_to_table(regexp_replace(qn, '[^a-z0-9@._-]+', ' ', 'g'), '\s+') w where length(w) > 1), ' | '), ''));
   -- C184 (22/12/2026) : classer un texte coûte cher ; un mot courant (« 2025 ») en faisait classer des milliers (7 à 20 s, coupé à 8 s).
   -- Dès 2 mots : d'abord les éléments qui ont tous les mots (8 au plus, les plus longs), puis tous sauf un, etc., jusqu'à 2 mots.
-  -- On ajoute tous les éléments d'un mot rare (400 au plus) et ceux dont le titre ressemble, et on ne classe que ceux-là.
+  -- On ajoute tous les éléments d'un mot rare (100 au plus dans toute la mémoire, compté avant les filtres : C186, sinon un mot courant dans les mails faisait tout relire) et ceux dont le titre ressemble, et on ne classe que ceux-là.
   -- Rien trouvé ainsi, ou un seul mot : recherche complète.
   mots := array(select w from (select distinct w from regexp_split_to_table(regexp_replace(qn, '[^a-z0-9@._-]+', ' ', 'g'), '\s+') w where length(w) > 1) z
     where numnode(to_tsquery('french', quote_literal(w) || ':*')) > 0 order by length(w) desc, w limit 8);
@@ -40,8 +40,8 @@ begin
   end loop;
   if cardinality(mots) >= 2 then
     for i in 1..cardinality(mots) loop
-      lot := array(select x.id from (select m.id from public.qg_memoire m where m.tsv @@ to_tsquery('french', quote_literal(mots[i]) || ':*') and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua) offset 0) x limit 401);
-      if cardinality(lot) <= 400 then ids := ids || lot; end if;
+      lot := array(select x.id from (select m.id from public.qg_memoire m where m.tsv @@ to_tsquery('french', quote_literal(mots[i]) || ':*') offset 0) x limit 101);
+      if cardinality(lot) <= 100 then ids := ids || array(select m.id from public.qg_memoire m where m.id = any(lot) and (sources is null or m.source = any(sources)) and (depuis is null or m.quand >= depuis) and (jusqua is null or m.quand <= jusqua)); end if;
     end loop;
     ids := array(select distinct x from unnest(ids) x);
   end if;

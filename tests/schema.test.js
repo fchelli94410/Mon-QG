@@ -70,6 +70,16 @@ test('texte des fonctions : identique malgré espaces de fin et « ; », écart 
   assert.match(ecartsFonctions({ qg_sujet: vu.qg_sujet }, sql).join(), /qg_chercher absente de la base/);
 });
 
+test('C186 : un mot rare est compté dans toute la mémoire (101 lignes lues au plus), les filtres viennent après', () => {
+  const sql = readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8');
+  const f = sql.slice(sql.indexOf('FUNCTION public.qg_chercher('));
+  const sonde = f.split('\n').find((l) => /limit 101\)/.test(l)) || '';
+  assert.match(sonde, /tsv @@ to_tsquery/);
+  assert.doesNotMatch(sonde, /sources|depuis|jusqua/, 'un filtre dans le comptage fait relire tous les textes d’un mot courant ailleurs');
+  const garde = f.split('\n').find((l) => l.includes('cardinality(lot) <= 100')) || '';
+  for (const x of ['m.id = any(lot)', 'm.source = any(sources)', 'm.quand >= depuis', 'm.quand <= jusqua']) assert.ok(garde.includes(x), x);
+});
+
 test('C184 : qg_chercher cherche d’abord les textes qui ont tous les mots, et garde la recherche complète', () => {
   const f = blocsFonctions(readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8')).qg_chercher;
   assert.match(f, /for niv in reverse cardinality\(mots\)\.\.2 loop/);
