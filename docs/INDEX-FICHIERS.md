@@ -502,6 +502,9 @@
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
 | `scripts/juge-restaure.mjs` | Étape 73 : rejoue le juge du journal de banque sur la base restaurée (locale seulement, lecture seule), à chaque sauvegarde, pour chaque année jugée ; rouge au moindre écart |
+| `scripts/tableau-nuit.mjs` | Action 69 : métriques 10 à 14 du tableau « travail pro », mesurées chaque nuit par le robot de sauvegarde sur la base restaurée (lecture seule), l'API GitHub et l'adresse de l'appli ; résumé du passage et annotation « tableau-nuit » |
+| `compta/preuves/tableau-nuit.js` | Action 69 : calcul des métriques 10 à 14 (mois rapprochés, journaux, pièces, régression, robots) et contrôle de la sortie publique |
+| `tests/tableau-nuit.test.js` | Action 69 : base juste verte, chaque panne rouge et nommée, rien de privé en sortie |
 | `compta/preuves/juge-restaure.js` | Étape 73 : choix des relevés de l'année et juge (fonctions du robot « Journal de banque ») sur les lignes relues ; journal sans montant ni libellé |
 | `tests/juge-restaure.test.js` | Étape 73 : base juste acceptée, chaque base abîmée refusée, vraie base refusée, essai sur une base Postgres jetable |
 | `scripts/audit-collecte.mjs` | Point 38 (D184) : liste les papiers attendus et leurs trous de collecte (`--json` : clés des trous, figées dans tests/donnees/v9-trous.json) |
