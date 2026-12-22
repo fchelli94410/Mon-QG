@@ -13,9 +13,9 @@ import { createRequire } from 'node:module';
 
 const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json');
 
-export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci'];
+export const SORTES = ['gl', 'dat', 'fac', 'not', 'liasse', 'sci', 'jur'];
 /** sortes facultatives : sans réglage pour l'entité, sautées avec une ligne de journal (lot C2-2a4b) ; les autres sans réglage = erreur */
-const FACULTATIVES = ['liasse', 'sci', 'dat', 'fac', 'not']; // sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée) ; dat, fac, not : lot FCI-B3-78a-1b (entité sans DAT, factures du cabinet ni notaire réglés)
+const FACULTATIVES = ['liasse', 'sci', 'dat', 'fac', 'not', 'jur']; // jur : lot C2-FG1a-1 (attestation de détention du capital) ; sci : lot C2-SCI-A (comptes annuels des SCI dont l'entité est associée) ; dat, fac, not : lot FCI-B3-78a-1b (entité sans DAT, factures du cabinet ni notaire réglés)
 
 /** @param {number} an @param {string} entite @param {string} sorte @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {(o: Buffer) => string} [lire] @param {(o: Buffer) => string} [ocr] */
 export async function rangerPieces(an, entite, sorte, appel = appli, log = console.log, lire = texteDuPdf, ocr = texteOcrColonnes) {
