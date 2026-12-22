@@ -135,9 +135,9 @@ test('temps total borné : aucun nouvel essai s’il ne tient plus', async () =>
   assert.equal(m.code, 28); assert.ok(Date.now() - t < 5000);
 });
 
-test('sauvegarde.yml : chaque appel passe par scripts/lire-qg.sh ; les deux signalements (écriture) une seule fois', () => {
+test('sauvegarde.yml : chaque appel passe par scripts/lire-qg.sh ou, pour les lectures, par $LIRE (relais Supabase, lot sauvegarde-directe) ; les deux signalements (écriture) une seule fois', () => {
   const y = lire('.github/workflows/sauvegarde.yml');
-  assert.deepEqual([...y.matchAll(/lire-qg\.sh .*?quoi=([\w-]+)/g)].map((m) => m[1]).sort(), ['compte', 'compte', 'definitions', 'export', 'sauvegarde', 'sauvegarde-faite', 'schema', 'signaler', 'signaler']);
+  assert.deepEqual([...y.matchAll(/(?:lire-qg\.sh|\$LIRE) .*?quoi=([\w-]+)/g)].map((m) => m[1]).sort(), ['compte', 'compte', 'definitions', 'export', 'sauvegarde', 'sauvegarde-faite', 'schema', 'signaler', 'signaler']);
   const l = y.split('\n').filter((x) => x.includes('quoi=signaler'));
   assert.equal(l.length, 2);
   for (const x of l) assert.match(x, /--une-fois .*\| jq -ce .*\|\| echo "::warning::/);
