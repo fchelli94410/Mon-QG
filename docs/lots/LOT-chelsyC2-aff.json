@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-aff",
+  "objet": "affectation du résultat de N-1 prouvée par le PV d'AG lu par programme (lecteur, jeu jur, écriture d'affectation)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a8562ebb78c0e82d955bcec05396fde2f433a158",
+  "relu": "d93e6a7ee623fe053e8d896da826bdaca42d6898",
+  "rapport": "docs/lots/LOT-chelsyC2-aff-relecture.md",
+  "rapport_sha256": "5ea2437e8c6d7dd936391e286ab76b20bd69dd0951b26cc23f5c630a2c70c48f"
+}
