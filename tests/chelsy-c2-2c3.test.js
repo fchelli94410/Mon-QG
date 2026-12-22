@@ -29,7 +29,7 @@ const run = (/** @type {any} */ j, /** @type {any} */ p = plaquette(), cfg = CFG
 const IDS = ZPC.flatMap((z) => z.cases.map((k) => `${z.formulaire}|${k}`));
 
 test('C2-2c3-1 : config : 17 cases connues de la liste commune, sans doublon, hors cadres déjà prouvés, hors attente d\'IS', () => {
-  assert.equal(IDS.length, 17); // 13 (lot C2-2c3) + 4 (lot C2-2c4)
+  assert.equal(IDS.length, 21); // 13 (lot C2-2c3) + 4 (lot C2-2c4) + 4 effectifs (lot C2-2c6)
   assert.equal(new Set(IDS).size, IDS.length);
   for (const id of IDS) assert.ok(LIASSE_CASES.cases.some((c) => `${c.formulaire}|${c.case}` === id), id);
   for (const z of ZPC) { assert.ok(z.p.length && z.p.every((x) => /^[1-7][0-9]*$/.test(x)), z.raison); assert.ok(z.raison.includes('{n}'), z.raison); }
