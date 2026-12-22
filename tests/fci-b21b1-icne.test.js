@@ -76,12 +76,13 @@ const C = createRequire(import.meta.url)('../config/classement-entites.json');
 const R = C.entites.FCI.inventaire.rubriques.find((x) => x.preuve && x.preuve.type === 'icne');
 const contrat = (icneV, au = '31.12.2030') => ({ libelle_imprime: 'C', periode_imprimee: 'du 01.01.2030 au 31.12.2030', montant: 1, texte_sha: 't', champs: { etiquette: 'contrat', souscrit: '01.01.2029', bruts: 1, icne: icneV, icne_du: icneV === null ? null : `01.12.2030 au ${au}` } });
 const epa = (icneV) => ({ montant: 5, texte_sha: 't', champs: { etiquette: 'interets', icne: icneV, icne_au: '31.12.2030' } });
+/** @type {any[]} */ const ranges = []; // lot 78a-2b-1 : contenus des jeux rangés (test du jeu d'inventaire)
 const serveur = (dat, ep, nDocs = 1) => {
   /** @type {any} */ let actif = null;
   const jeu = (v) => ({ cle: 'j', valeur: { version_code: v, docs: Array.from({ length: nDocs }, (_, i) => ({ doc: `doc:${v}:${i}`, a_prouver: [], annee: '2030', texte_sha: 't' })) } });
   return { jeuActif: async (nom) => (nom === 'fec-fci' ? { cle: 'jeu:fec0', valeur: { doc: `doc:${'b'.repeat(64)}:v`, lignes: 2 } } : nom === 'documents-fci-dat' ? jeu(VERSION_DAT) : nom === 'documents-fci-epargne' ? jeu(VERSION_EPARGNE) : /^inventaire-/.test(nom) ? actif : null),
     faitsDuDoc: async (type) => (type === 'fec' ? [['fait:fec:x:1:v', { journal_fec: 'OD', date: '2029-12-31', compte_fec: '606000', champs: { ecriture_num: '1', debit: 1, credit: 0 } }], ['fait:fec:x:2:v', { journal_fec: 'OD', date: '2029-12-31', compte_fec: '706000', champs: { ecriture_num: '1', debit: 0, credit: 1 } }]] : type === 'releve-dat' ? dat.map((v, i) => [`f${i}`, v]) : type === 'releve-epargne' ? [['e', ep]] : []),
-    ajouter: async (x) => { for (const [k] of x) if (!/fin/.test(k)) actif = { cle: k }; return { ecrites: x.length }; },
+    ajouter: async (x) => { for (const [k, v] of x) if (!/fin/.test(k)) { actif = { cle: k }; ranges.push(v); } return { ecrites: x.length }; },
     get actif() { return actif; } };
 };
 const lus = (vals) => [{ faits: vals.flatMap((v, i) => [[`a${i}`, { reference: R.comptes[0], date: '2030-12-31', libelle_imprime: 'L', champs: { etiquette: 'ecriture', piece: 'P', journal: 'OD', debit: v, credit: 0 } }],
@@ -99,4 +100,17 @@ test('B22-8 : serveur : DAT (ICNE 0 exclu) + épargne = écritures → 1 prouvé
     const r = await rangerInventaireEntite(2030, 'FCI', { faits: s, lus: lus([7, 4]), gl });
     assert.equal(r.compteurs.prouvees, 0, nom);
   }
+});
+
+test('78a-2b-1 serveur : le jeu rangé porte les clés des faits ICNE dans l\'appli et le résultat des frais sur titres (titresAppli)', async () => {
+  const { rangerInventaireEntite } = await import('../api/_compta_faits_inventaire.js');
+  ranges.length = 0;
+  const ok = await rangerInventaireEntite(2030, 'FCI', { faits: serveur([contrat(7), contrat(9), contrat(0)], epa(4)), lus: lus([9, 4, 7]), gl });
+  assert.equal(ok.ok, true);
+  const jeu = ranges[ranges.length - 1];
+  const p = jeu.pieces.find((x) => x.appli);
+  assert.ok(p, 'pièce ICNE avec appli');
+  assert.equal(p.appli.preuves.length, 3);
+  assert.ok(p.appli.preuves.every((k) => !/#/.test(k)), `clés des faits, pas jeu#doc : ${p.appli.preuves}`);
+  assert.equal(jeu.titresAppli.lu, false, 'historique du compte-titres absent du serveur inventé : lu false, rangé dans le jeu');
 });

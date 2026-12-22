@@ -4,7 +4,7 @@
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
 import { contexteInterets, preuveInterets, soldeInterets, interetsImprimes } from './interets-entite.js';
-export const VERSION_INVENTAIRE = 'inventaire-entite-14'; // lots FCI-B3-78a-2a-1/-2 : écriture de l'appli (appli) des pièces ICNE et intérêts CC prouvées
+export const VERSION_INVENTAIRE = 'inventaire-entite-15'; // lots FCI-B3-78a-2a-1/-2 : écriture de l'appli (appli) des pièces ICNE et intérêts CC prouvées
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -137,6 +137,8 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
       ...(preuve.ok && preuve.notes && preuve.notes.length ? { notes: preuve.notes } : {}),
       ...(conformite && date === ouverture ? { fecN1: conformite.get(`${journal}|${piece}|${date}`) } : {}),
       ...(preuve.ok ? appliDe(an, type, r0, icne, /** @type {any} */ (preuve).faits) : {}),
+      // lot FCI-B3-78a-2b-1 : pièce titres du cabinet appariée à UNE opération : comparaison seulement (l'écriture vient de l'opération)
+      ...(preuve.ok && type === 'titres' && /** @type {any} */ (preuve).op ? { couverte: String(/** @type {any} */ (preuve).op.cle) } : {}),
       lignes: lignes.map((l) => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit, valeur: 'lu-cabinet' })) };
   });
   if (desequilibrees) erreurs.push(`${desequilibrees} pièce(s) du cabinet déséquilibrée(s)`);
@@ -154,7 +156,24 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
     ...(aNouveaux ? { aNouveaux: aNouveaux.comptes.length, aNouveauxConformes: aNouveaux.comptes.filter((c) => c.conforme).length } : {}),
     ...(soldes ? { soldes: soldes.length, soldesProuves: soldes.filter((x) => x.statut === 'prouvee').length, soldesNonRetenus: soldes.filter((x) => x.solde === null).length, soldesSansStatut: soldes.filter((x) => !x.statut).length } : {}),
   };
-  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(soldes ? { soldes } : {}) };
+  const titresAppli = rubTitres && rubTitres.preuve.fraisAppli ? titresAppliDe(an, titres) : null;
+  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(soldes ? { soldes } : {}), ...(titresAppli ? { titresAppli } : {}) };
+}
+
+/**
+ * Lot FCI-B3-78a-2b-1 (plan /mnt/project-files/refaire-zero/fci/plan-B3-78a2b.md v3-v4) : frais sur titres de l'appli construits depuis
+ * CHAQUE opération ACHAT COMPTANT / VENTE COMPTANT de l'historique contrôlé du compte-titres datée dans l'exercice, au frais IMPRIMÉ
+ * (entier > 0 ; frais 0 : aucune écriture), jamais depuis les pièces du cabinet (comparaison seulement). `cles` = toutes les opérations
+ * de l'exercice (frais 0 et coupons compris) : contrôle inverse du journal (toute ligne de banque titres reliée à une opération lue).
+ * Historique absent, à prouver ou incomplet : lu = false avec la raison.
+ * @param {number} an @param {Titres | null} titres
+ * @returns {{ lu: true, operations: { cle: string, date: string, frais: number }[], cles: string[], autresFrais: number } | { lu: false, raison: string }}
+ */
+function titresAppliDe(an, titres) {
+  if (!titres || !titres.doc || titres.manquantes.length) return { lu: false, raison: titres && titres.manquantes.length ? titres.manquantes.join(' ; ') : 'historique du compte-titres de l\'exercice non lu' };
+  const ops = titres.operations.filter((o) => typeof o.date === 'string' && o.date.startsWith(`${an}-`));
+  const autres = ops.filter((o) => o.type !== 'ACHAT COMPTANT' && o.type !== 'VENTE COMPTANT' && o.frais !== 0).length; // frais d'une autre opération (coupon…) : non traités, à prouver
+  return { lu: true, cles: ops.map((o) => String(o.cle)), autresFrais: autres, operations: ops.filter((o) => (o.type === 'ACHAT COMPTANT' || o.type === 'VENTE COMPTANT') && Number.isInteger(o.frais) && o.frais > 0).map((o) => ({ cle: String(o.cle), date: o.date, frais: o.frais })) };
 }
 
 /**
@@ -369,7 +388,7 @@ function liensConventions(comptes, totaux, conventions, racine) {
  * Raisons restantes permises : « pièce non lue » et « traitée aussi en action … » de la rubrique. La preuve ne valide ni le prix unitaire
  * (non imprimé) ni le compte de frais du cabinet : notes.
  * @param {{ an: number, date: string | null, lignes: Ecriture[], rubrique: Rubrique, raisons: string[], titres: Titres | null, ouverture: string, utilisees: Set<string> }} d
- * @returns {{ ok: boolean, raisons: string[], docs: string[], notes?: string[] }}
+ * @returns {{ ok: boolean, raisons: string[], docs: string[], notes?: string[], op?: { cle: string, date: string, frais: number } }}
  */
 function preuveTitres({ an, date, lignes, rubrique: r, raisons, titres, ouverture, utilisees }) {
   const non = (/** @type {string[]} */ x) => ({ ok: false, raisons: x, docs: [] });
@@ -390,7 +409,7 @@ function preuveTitres({ an, date, lignes, rubrique: r, raisons, titres, ouvertur
   if (candidates.length !== 1) return non([RAISONS_INVENTAIRE.titresOperation]);
   utilisees.add(candidates[0].cle);
   const notes = [RAISONS_INVENTAIRE.titresPrix, ...(p.fraisRegle && p.fraisRegle !== p.frais ? [RAISONS_INVENTAIRE.titresFraisCompte(p.frais, p.fraisRegle)] : [])];
-  return { ok: true, raisons: [], docs: [titres.doc, candidates[0].cle], notes };
+  return { ok: true, raisons: [], docs: [titres.doc, candidates[0].cle], notes, op: candidates[0] };
 }
 
 /**

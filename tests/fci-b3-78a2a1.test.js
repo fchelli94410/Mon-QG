@@ -34,7 +34,7 @@ test('78a-2a-1-3 : rubrique à 2 comptes, pièce à prouver, autre rubrique : au
   assert.equal(sur(inv(piece([100]), [100], deux)).appli, undefined);
   const r = inv([...piece([100]), e('222222', 'Q', '2030-12-31', 50, 0), e('766666', 'Q', '2030-12-31', 0, 50)], [100]);
   assert.equal(sur(r, 'Q').appli, undefined);
-  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-14');
+  assert.equal(VERSION_INVENTAIRE, 'inventaire-entite-15');
 });
 
 // journal : option od.inventaire

@@ -31,7 +31,7 @@ test('78a-1b-1 : config FCI valide ; chaque règle de classement FCI a sa contre
   for (const c of ['503128', '764000']) assert.ok(F.lignes_a_prouver[c], `${c} à prouver (relecture 2 du plan, G1)`);
   // lot 78a-2a-1 : 518000 et 768000 sortis de lignes_a_prouver (courus de l'exercice construits depuis les ICNE lus ; extourne à prouver par ouverture.a_prouver)
   for (const c of ['518000', '768000']) assert.equal(F.lignes_a_prouver[c], undefined, c);
-  assert.deepEqual(F.od.extourne, ['518000']); assert.deepEqual(F.od.inventaire, { journal: 'OD' }); assert.ok(F.ouverture.a_prouver);
+  assert.deepEqual(F.od.extourne, ['518000']); assert.deepEqual(F.od.inventaire, { journal: 'OD', titres: { compte: '503128', frais: '627100', banque: 'fci-ca-titres' } }); assert.ok(F.ouverture.a_prouver);
   assert.ok(F.aux_libelle.obligatoire); assert.ok(F.compte_libelle.find((/** @type {any} */ t) => t.regles.includes('fci-avances')).verifier_gl);
   assert.equal(J.fec.FCI.journal, undefined, 'étape « pièces et journal » active pour FCI');
   assert.ok(!/\b\d{1,3}(?:[ .]\d{3})*,\d\d\b/.test(JSON.stringify(F)), 'aucun montant');

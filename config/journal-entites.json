@@ -195,11 +195,11 @@
       "plan_comptes": true,
       "comparaison": "a-comparer",
       "lignes_a_prouver": {
-        "503128": "titres : plus-value de cession au lot 78a-2b ; relevé de portefeuille au 31/12 non lu",
+        "503128": "titres : plus-value de cession et solde au 31/12 au lot 78a-2b-2",
         "764000": "revenus des titres : rattachement au lot 78a-2b avec les titres"
       },
-      "od": { "produit_interets": "768000", "extourne": ["518000"], "inventaire": { "journal": "OD" } },
-      "correspondance": { "411000": "41", "401000": "40" },
+      "od": { "produit_interets": "768000", "extourne": ["518000"], "inventaire": { "journal": "OD", "titres": { "compte": "503128", "frais": "627100", "banque": "fci-ca-titres" } } },
+      "correspondance": { "411000": "41", "401000": "40", "627100": "627501" },
       "comparer_aux": ["411000", "401000"],
       "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
       "compte_libelle": [
