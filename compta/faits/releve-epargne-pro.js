@@ -68,10 +68,12 @@ export function faitsReleveEpargne(f) {
 /**
  * Lecture tirée des faits. Période = des deux valorisations (du = 31.12 de l'année d'avant, au = 31.12 de l'année).
  * @param {[string, any][]} faits
- * @returns {{ du: string | null, au: string | null, interets: { cle: string, montant: number } | null }}
+ * @returns {{ du: string | null, au: string | null, interets: { cle: string, montant: number, icne: number | null, icneAu: string | null } | null }}
  */
 export function lectureEpargne(faits) {
   const dates = faits.filter(([, v]) => v.champs && v.champs.etiquette === 'valorisation').map(([, v]) => iso(String(v.periode_imprimee))).filter(Boolean).sort();
   const i = faits.find(([, v]) => v.champs && v.champs.etiquette === 'interets');
-  return { du: dates[0] || null, au: dates.length === 2 ? dates[1] : null, interets: i ? { cle: i[0], montant: i[1].montant } : null };
+  // lot FCI-B2-1b-1 : intérêts courus non échus imprimés et leur date (déjà dans les faits), pour l'inventaire
+  return { du: dates[0] || null, au: dates.length === 2 ? dates[1] : null, interets: i ? { cle: i[0], montant: i[1].montant,
+    icne: Number.isInteger(i[1].champs.icne) ? i[1].champs.icne : null, icneAu: i[1].champs.icne_au ? iso(String(i[1].champs.icne_au)) : null } : null };
 }

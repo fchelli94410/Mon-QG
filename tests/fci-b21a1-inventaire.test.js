@@ -86,7 +86,7 @@ test('B21-7 (relecture code 1) : rangerInventaireEntite : même jeu quel que soi
   const faitsB = [...faitsA].reverse();
   /** @type {Map<string, any>} */ const base = new Map();
   let actif = null;
-  const faits = { jeuActif: async () => actif, ajouter: async (x) => { for (const [k, v] of x) { base.set(k, v); if (!/fin/.test(k)) actif = { cle: k }; } return { ecrites: x.length }; } };
+  const faits = { jeuActif: async (nom) => (/^inventaire-/.test(nom) ? actif : null), faitsDuDoc: async () => [], ajouter: async (x) => { for (const [k, v] of x) { base.set(k, v); if (!/fin/.test(k)) actif = { cle: k }; } return { ecrites: x.length }; } };
   const gl = { totaux: { [c1]: {}, [c2]: {} }, ecritures: { a_prouver: [] } };
   const r1 = await rangerInventaireEntite(2030, 'FCI', { faits, lus: [{ faits: faitsA }], gl });
   assert.equal(r1.ok, true); assert.ok(r1.ecrites > 0);

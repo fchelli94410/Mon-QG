@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-2-1",
+  "objet": "extournes d'ouverture comparées au FEC N-1 (conformité, action 32 ter)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent ae0a94dc16d59bc6e (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "183dc199fd91b8aa153c4420cf2a02d42270ee3d",
+  "relu": "cf1ad7704e8e62ac5eccbf04ea8dba007e2e504b",
+  "rapport": "docs/lots/LOT-FCI-B2-2-1-relecture.md",
+  "rapport_sha256": "c4699797b92c87a8b383c0f5098742d3c1ce23640542ee292c5d41eaab8dc983"
+}
