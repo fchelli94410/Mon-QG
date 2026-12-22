@@ -25,7 +25,7 @@ const pieces = [
 ];
 const lignes = [{ id: 'B1', date: '2026-01-20', montant: -12000 }, { id: 'B2', date: '2025-12-12', montant: -36500 }]; // inventé
 const liens = [{ piece: 'p1', ligne: 'B1' }, { piece: 'p2', ligne: 'B2' }];
-const base = { an: 2025, fec, fecComplet: true, sejoursComplets: true, echeancesCompletes: true, journauxOuverture: ['AN'], pieces, piecesCompletes: true, lignes, liens, paiementsComplets: true, faitsGerant: [], immobilisations: [], sejours: [], echeances: [], prets: [], biens: [], quotePart: [], cfg: LU };
+const base = { an: 2025, fec, fecComplet: true, sejoursComplets: true, echeancesCompletes: true, journauxOuverture: ['AN'], pieces, piecesCompletes: true, lignes, liens, paiementsComplets: true, faitsGerant: [], immobilisations: [], sejours: [], echeances: [], prets: [], biens: [{ id: 'bxvilla' }], quotePart: [], cfg: LU };
 const cpt = (/** @type {any} */ r, /** @type {string} */ c) => r.comptes.find((/** @type {any} */ x) => x.compte === c);
 const rs = (/** @type {any} */ c) => c.causes.map((/** @type {any} */ x) => x.raison);
 const el = (/** @type {any} */ r, /** @type {string} */ c, /** @type {string} */ k) => cpt(r, c).elements.find((/** @type {any} */ e) => e.cle === k);

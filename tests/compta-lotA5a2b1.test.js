@@ -30,7 +30,7 @@ const echeances = [
 ];
 const fec0 = [{ cle: 'z1', journal: 'BQ', date: '2025-06-01', compte: '512000', libelle: 'X', debit: 1, credit: 0 }, { cle: 'z2', journal: 'BQ', date: '2025-06-01', compte: '706000', libelle: 'X', debit: 0, credit: 1 }]; // inventé
 // complétude des sources PROUVÉE (sinon jamais « egal ») : posée dans les cas nominaux, false par défaut
-const base = { an: 2025, fec, fecComplet: true, journauxOuverture: ['AN'], sejours, sejoursComplets: true, echeances, prets: ['pret-x'], echeancesCompletes: true, biens: [], quotePart: [], cfg: LU };
+const base = { an: 2025, fec, fecComplet: true, journauxOuverture: ['AN'], sejours, sejoursComplets: true, echeances, prets: ['pret-x'], echeancesCompletes: true, biens: [{ id: 'bxvilla' }], quotePart: [], cfg: LU };
 const cpt = (/** @type {any} */ r, /** @type {string} */ c) => r.comptes.find((/** @type {any} */ x) => x.compte === c);
 const rs = (/** @type {any} */ c) => c.causes.map((/** @type {any} */ x) => x.raison);
 const el = (/** @type {any} */ r, /** @type {string} */ c, /** @type {string} */ k) => cpt(r, c).elements.find((/** @type {any} */ e) => e.cle === k);
