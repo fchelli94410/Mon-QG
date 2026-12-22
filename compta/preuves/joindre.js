@@ -62,7 +62,7 @@ const jour = (/** @type {string} */ d) => Date.parse(`${String(d).slice(0, 10)}T
 const dateOk = (/** @type {any} */ d) => /^\d{4}-\d\d-\d\d$/.test(String(d || '')) && Number.isFinite(jour(d));
 /** un mot au début d'un mot du libellé */
 // lot 21 (relecture 1, MOYEN) : un mot qui finit par un chiffre (« sdc 144 ») est cherché en mot entier (jamais « sdc 1447 »)
-const vendeurDans = (/** @type {string[]} */ mots, /** @type {any} */ libelle) => { const l = ` ${net(libelle)} `; return mots.some((m) => l.includes(/[0-9]$/.test(m) ? ` ${m} ` : ` ${m}`)); };
+export const vendeurDans = (/** @type {string[]} */ mots, /** @type {any} */ libelle) => { const l = ` ${net(libelle)} `; return mots.some((m) => l.includes(/[0-9]$/.test(m) ? ` ${m} ` : ` ${m}`)); };
 const dateLigne = (/** @type {any} */ l) => l.date_achat || l.date;
 const dansFenetre = (/** @type {any} */ l, /** @type {string} */ debut, /** @type {string} */ fin, apres = APRES_J) => { const j = jour(dateLigne(l)); return j >= jour(debut) - AVANT_J && j <= jour(fin) + apres; };
 const parDate = (/** @type {any} */ a, /** @type {any} */ b, /** @type {(x: any) => string} */ d) => jour(d(a)) - jour(d(b)) || String(a.id ?? a.cle).localeCompare(String(b.id ?? b.cle));
@@ -85,6 +85,19 @@ export function libellesVendeurs(cfg) {
     .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) })).filter((x) => x.libelle.length);
 }
 
+/** mots cherchés dans un libellé de banque pour un vendeur @param {any} alias config/classement.json › libellesVendeurs */
+export function motsDeBanque(alias) {
+  // lot 19 : mots du libellé de banque d'un vendeur écrit autrement que son nom (config/classement.json › libellesVendeurs)
+  const al = libellesVendeurs(alias);
+  // lot 21 : vendeur de l'alias en plusieurs mots (« gerant essai ») : tous ses mots parmi ceux du vendeur de la pièce
+  const avec = (/** @type {string[]} */ mots) => [...mots, ...al.filter((a) => mots.includes(a.vendeur)
+    || (motsDuVendeur(a.vendeur).length > 0 && motsDuVendeur(a.vendeur).every((m) => mots.includes(m)))).flatMap((a) => a.libelle)];
+  // relecture 1 (MINEUR) : un vendeur écrit avec son libellé de banque (« Electricité de France ») rejoint le groupe de son nom (« EDF »)
+  const motsCles = (/** @type {any} */ v) => { const n = ` ${net(v)} `, a = al.find((x) => x.libelle.some((l) => n.includes(` ${l} `)));
+    return a ? [a.vendeur] : motsDuVendeur(v); };
+  return { avec, motsCles };
+}
+
 /**
  * Paiements groupés de la config (config/classement.json › paiementsGroupes) contrôlés : [{ vendeur, libelle: string[] }]
  * @param {any} cfg @returns {{ vendeur: string, libelle: string[] }[]}
@@ -103,14 +116,7 @@ export function paiementsGroupes(cfg) {
 export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   const ls = (lignes || []).filter((l) => l && Number.isInteger(l.montant) && dateOk(dateLigne(l)));
   const pg = paiementsGroupes(groupes);
-  // lot 19 : mots du libellé de banque d'un vendeur écrit autrement que son nom (config/classement.json › libellesVendeurs)
-  const al = libellesVendeurs(alias);
-  // lot 21 : vendeur de l'alias en plusieurs mots (« gerant essai ») : tous ses mots parmi ceux du vendeur de la pièce
-  const avec = (/** @type {string[]} */ mots) => [...mots, ...al.filter((a) => mots.includes(a.vendeur)
-    || (motsDuVendeur(a.vendeur).length > 0 && motsDuVendeur(a.vendeur).every((m) => mots.includes(m)))).flatMap((a) => a.libelle)];
-  // relecture 1 (MINEUR) : un vendeur écrit avec son libellé de banque (« Electricité de France ») rejoint le groupe de son nom (« EDF »)
-  const motsCles = (/** @type {any} */ v) => { const n = ` ${net(v)} `, a = al.find((x) => x.libelle.some((l) => n.includes(` ${l} `)));
-    return a ? [a.vendeur] : motsDuVendeur(v); };
+  const { avec, motsCles } = motsDeBanque(alias);
   const prises = new Set();
   /** @type {Map<string, { piece: string, ligne: string|null, lignes?: string[], regle: string|null, raison: string|null }>} */ const res = new Map();
   const sans = (/** @type {any} */ p, /** @type {string} */ raison) => res.set(p.cle, { piece: p.cle, ligne: null, regle: null, raison });

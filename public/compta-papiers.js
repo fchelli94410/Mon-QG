@@ -520,6 +520,7 @@
     const esc = ui.esc;
     const C = ui.COUL;
     let h = '';
+    const ligneMalLus = () => (racine.ComptaVues.malLus ? racine.ComptaVues.malLus(ent.id, anneeDe(d) || (d._photo && d._photo.an), ui) : ''); // public/compta-mal-lus.js
 
     // Recherche : ouvre la page des pièces.
     const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';
@@ -550,11 +551,13 @@
         if (ni) arch.push(`Archive : ${ni} ${ni > 1 ? 'papiers introuvables, plus demandés' : 'papier introuvable, plus demandé'}`);
         if (arch.length) c += `<div style="margin-top:12px;border-top:1px solid #F0F1F4;padding-top:10px">${arch.map((x) => `<div class="s">${esc(x)}</div>`).join('')}</div>`
         if (ni && racine.ComptaVues.introuvablesListe) c += racine.ComptaVues.introuvablesListe(d, ui); // D212 (année close : sans bouton) : la liste s'ouvre d'un clic
+        h += ligneMalLus();
         h += `<div class="card pad pap-clos" style="margin-top:12px">${c}</div>`;
         return h + plusDeDetails(ent, d, ui, L0);
       }
       const st = [[t.ok, 'papiers reçus', C.vert[1]], [t.a_verifier, 'reçus à vérifier', C.ambre[1]], [t.introuvable, 'introuvables, plus demandés', C.gris[1]]].filter(([n]) => typeof n === 'number');
       h += `<div class="card pad" style="margin-top:12px"><span class="tagg">Année ${esc(anneeDe(d) || (d._photo && d._photo.an) || '')} close</span><div class="s" style="margin-top:6px">Papiers remis au cabinet : plus rien à déposer ni à trancher ici.</div></div>`;
+      h += ligneMalLus();
       if (st.length) h += ui.stat(st);
       if (t.introuvable && racine.ComptaVues.introuvablesListe) h += racine.ComptaVues.introuvablesListe(d, ui); // D212 (année close : sans bouton)
       return h + plusDeDetails(ent, d, ui, L0);
@@ -605,6 +608,7 @@
     const RV = !foyerP && racine.ComptaVues.revueGroupes ? racine.ComptaVues.revueGroupes(ent, d, L.depenses.ailleurs == null ? L.depenses.liste : []) : [], nRv = RV.reduce((a, g) => a + g.lignes.length, 0);
     if (nRv) autres.unshift(ui.row(C.ambre[0], C.ambre[1], 'search', `Revue unique : ${nRv} ${nRv > 1 ? 'lignes' : 'ligne'} sans papier en ${RV.length} ${RV.length > 1 ? 'groupes' : 'groupe'}`, 'une réponse par payeur ou fournisseur', ' data-pap="revue" role="button" tabindex="0" style="cursor:pointer"'));
     if (autres.length) h += `<div class="card" style="margin-top:10px">${autres.join('')}</div>`;
+    h += ligneMalLus();
     if (foyerP) h += `<div class="card pad pap-recus" style="margin-top:10px">${recusCarte(d, ui, '0')}</div>`; // D132 (P10, P16) : comme l'année close
     const titres = { manquants: 'Papiers manquants', doublons: 'Papiers peut-être en double', depenses: L.depenses && L.depenses.ailleurs != null ? 'Dépenses à trancher' : 'Dépenses à justifier' }; // D130 (P8) : perso = à trancher (D129)
     const corps = { manquants: () => vueManquants(L, d, ui, ent) + (racine.ComptaVues.introuvablesListe ? racine.ComptaVues.introuvablesListe(d, ui, ent) : ''), doublons: () => vueDoublons(L, ent, d, ui), depenses: () => vueDepenses(L, ent, d, ui) };

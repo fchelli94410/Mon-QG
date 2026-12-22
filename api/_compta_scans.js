@@ -2,16 +2,20 @@
 // « Classement » (compta/preuves/scans.mjs). Op POST scansrobot de api/compta.js, réservée à ce robot :
 //   { demander: [sha], v }          → { manquants: [sha] } : scans pas encore lus par cette version (lu une fois = rangé)
 //   { ranger: { sha256, id, nom, modifie, pages1, pages2 }, v } → texte-ocr:<sha> (textes masqués), relu après écriture
-//   { finir: true, an }             → pièces notées sans preuve sur leur ancien texte rejugées, puis liens recalculés
+//   { finir: true, an }             → pièces notées sans preuve sur leur ancien texte rejugées, puis liens recalculés ; aPlacer = scans des
+//                                     pièces encore en doute dont la place des lignes n'est pas rangée (empreintes seulement)
+//   { placer: { sha256, pages }, v } → place-ocr:<sha> : place de chaque ligne sur la page droite, pour l'encadrer (écran « Papiers à valider »)
 // Le texte gardé par lire_piece_jointe (texte-piece:<sha>) n'est jamais réécrit : des faits portent leur position dedans.
 // Réponse : des comptes seulement (journal public, règle 11).
 import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
+import { CLE_REPONSES, cleReponse, enDoute, ligneUtile } from '../compta/preuves/a-valider.js';
 import { pieceRetrouvee } from '../compta/preuves/lecture-scan.js';
 
 export const CLE_SCAN = 'texte-ocr:';
+export const CLE_PLACE = 'place-ocr:';
 export const MAX_DEMANDES = 500;
 const SHA = /^[0-9a-f]{64}$/, VERSION = /^[0-9a-f]{16}$/, JOUR = /^\d{4}-\d\d-\d\d$/;
 const MAX_PAGES = 2000, MAX_PAGE = 60000;
@@ -20,6 +24,12 @@ const lectureOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha25
   && typeof x.nom === 'string' && x.nom.length <= 300 && Number.isFinite(Date.parse(String(x.modifie)))
   && [x.pages1, x.pages2].every((p) => Array.isArray(p) && p.length > 0 && p.length <= MAX_PAGES && p.every((t) => typeof t === 'string' && t.length <= MAX_PAGE))
   && x.pages1.length === x.pages2.length;
+
+/** place des lignes envoyée par le robot : schéma fermé @param {any} x */
+const placeOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha256)) && Array.isArray(x.pages) && x.pages.length <= MAX_PAGES && x.pages.every((/** @type {any} */ p) => p
+  && Number.isInteger(p.page) && p.page >= 1 && p.page <= MAX_PAGES && [0, 90, 180, 270].includes(p.deg) && typeof p.ratio === 'number' && p.ratio > 0 && p.ratio < 100 && Array.isArray(p.lignes) && p.lignes.length <= 400
+  && p.lignes.every((/** @type {any} */ l) => Array.isArray(l) && l.length === 6 && typeof l[0] === 'string' && l[0].length <= 200
+    && l.slice(1, 5).every((n) => typeof n === 'number' && n >= 0 && n <= 1) && Number.isInteger(l[5]) && l[5] >= 0 && l[5] <= 1));
 
 /**
  * Pièce notée (lue une première fois par noter_pieces) retrouvée par l'un des lecteurs du scan : montant sur une ligne de total ET date de
@@ -41,11 +51,13 @@ export async function rejugerScans(depot, an) {
   /** @type {any[]} */ const doute = (await piecesDeLAnnee(depot, an)).filter((p) => p.montant_verifie !== true && p.montant_ocr !== true && p.empreinte_fichier);
   const scans = await lireGroupe(depot, [...new Set(doute.map((p) => CLE_SCAN + p.empreinte_fichier))]);
   /** @type {Map<string, { sha: string, rangs: number[] }>} */ const parFichier = new Map();
+  const rep = ((await depot.etatLire(CLE_REPONSES + an)) || {}).reponses || {};
   let vues = 0;
   for (const p of doute) {
     const s = scans.get(CLE_SCAN + p.empreinte_fichier);
     if (!s) continue;
     vues++;
+    if (rep[cleReponse(p)]) continue; // l'utilisateur a répondu (« je ne sais pas » compris) : un lecteur ne passe jamais devant lui
     if (!pieceDansLeScan(p, s)) continue;
     const cle = `base-pieces:${p.domaine}:${an}:${p.fichier}`, f = parFichier.get(cle) || { sha: String(p.empreinte_fichier), rangs: /** @type {number[]} */ ([]) };
     f.rangs.push(p.rang); parFichier.set(cle, f);
@@ -66,7 +78,10 @@ export async function rejugerScans(depot, an) {
     }) }]);
   }
   if (aEcrire.length) await ecrireGroupe(depot, aEcrire);
-  return { a_prouver: doute.length, relues: vues, prouvees };
+  // pièces encore en doute, scan lu : leurs lignes seront encadrées sur l'image
+  const restent = [...new Set(doute.filter((p) => { const s = !enDoute(p) ? null : scans.get(CLE_SCAN + p.empreinte_fichier); return s && (rep[cleReponse(p)] || !pieceDansLeScan(p, s)); }).map((p) => String(p.empreinte_fichier)))];
+  const places = await lireGroupe(depot, restent.map((s) => CLE_PLACE + s));
+  return { a_prouver: doute.length, relues: vues, prouvees, aPlacer: restent.filter((s) => places.get(CLE_PLACE + s)?.v !== scans.get(CLE_SCAN + s).v) };
 }
 
 /** Op scansrobot (voir l'en-tête) @param {any} b @param {{ depot?: any, porte?: () => Promise<any>, maintenant?: () => string }} [o] */
@@ -91,6 +106,15 @@ export async function repondreScans(b, { depot = depotSupabase(), porte = porteE
       manquants.push(...lot.filter((s) => m.get(CLE_SCAN + s)?.v !== v));
     }
     return { ok: true, manquants };
+  }
+  if (b.placer !== undefined) {
+    if (!placeOk(b.placer)) return { ok: false, erreur: 'place des lignes illisible' };
+    const cleP = CLE_PLACE + b.placer.sha256, quand = maintenant();
+    await porte();
+    await ecrireGroupe(depot, [[cleP, { v, le: quand, pages: b.placer.pages.map((/** @type {any} */ p) => ({ page: p.page, deg: p.deg, ratio: p.ratio,
+      lignes: p.lignes.filter((/** @type {any[]} */ l) => ligneUtile(l[0])).map((/** @type {any[]} */ l) => [masquerTexte(l[0].replaceAll('\0', '')).texte, ...l.slice(1)]) })) }]]);
+    const lu = (await lireGroupe(depot, [cleP])).get(cleP);
+    return lu && lu.v === v && lu.le === quand ? { ok: true } : { ok: false, erreur: 'place des lignes non relue après écriture' };
   }
   const x = b.ranger;
   if (!lectureOk(x)) return { ok: false, erreur: 'lecture illisible' };

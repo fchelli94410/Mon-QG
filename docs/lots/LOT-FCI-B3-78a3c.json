@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a3c",
+  "objet": "Compte rendu des ventes au robot (nombres seulement)",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents a4b657c85b204d079 et af61c479d7d26fc9d (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "bf21e42591453bda845b4ce64baf0ad73b6debc5",
+  "relu": "dd4ddb4801ac948774b60b416b64354f1ce8cdb5",
+  "rapport": "docs/lots/LOT-FCI-B3-78a3c-relecture.md",
+  "rapport_sha256": "b8deaef2a9e6e47ec62c1930a89159e33fd53f787634014598b0be75b5da378d"
+}

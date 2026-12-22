@@ -249,7 +249,7 @@ export function journalEntite(e) {
     }
   }
   // lot FCI-B3-78a-3a : écritures de ventes de l'appli depuis les factures émises lues (option ventes)
-  if (cfg.ventes) ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !e.fec.length });
+  const compteVentes = cfg.ventes ? ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !e.fec.length }) : null;
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
   // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
@@ -265,6 +265,8 @@ export function journalEntite(e) {
   const j = construireJournal({ an, cfg, lignes, ouvertures: ouv, od, soldes, attendu: e.classement ? e.classement.compteurs.lignes : 0 });
   // lot FCI-B3-78a-2c : solde du journal à CHAQUE arrêté de relevé (option « arretes » ; journal.js inchangé)
   if (cfg.arretes === true) arretesDuJournal(j, e.releves, cfg, an, statuts);
+  // lot FCI-B3-78a-3c : compte rendu des ventes (nombres seulement), écritures VE comptées dans le journal construit
+  if (compteVentes) j.controles.ventes = compteVentes.lu ? { ...compteVentes, ecrites: j.ecritures.filter((/** @type {any} */ x) => String(x.source || '').startsWith('vente-')).length } : { lu: false };
   // lot FCI-B3-78a-1a : jambes « à prouver » par config, au niveau de chaque ligne d'écriture (extourne et à-nouveaux compris)
   const banques = new Set(Object.values(cfg.comptes || {}).map(String));
   if (cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x, y) => x.origine === 'ouverture' && !banques.has(String(y.compte)), cfg.ouverture.a_prouver);
@@ -389,7 +391,7 @@ const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de 
 function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lignes = [], fecAbsent = false }) {
   const err = controlerVentes(cfg);
   const V = cfg.ventes, P = V.produits || {}, tous = [String(V.client), ...Object.values(P).map(String), String(V.tva_attente), String(V.tva_collectee)];
-  if (err.length) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `configuration des ventes invalide : ${err.join(' ; ')}`, comptes: tous }); return; }
+  if (err.length) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `configuration des ventes invalide : ${err.join(' ; ')}`, comptes: tous }); return { lu: false }; }
   const fae = [...new Set(/** @type {any[]} */ (ouverture).map((x) => String(x.compte)).filter((c) => c.startsWith('418')))];
   if (fae.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures à établir d\'ouverture (418) : produit de N-1 peut-être facturé en N, extourne non vérifiée', comptes: [...fae, ...Object.values(P).map(String)] });
   const tvaC = [String(V.tva_attente), String(V.tva_collectee)];
@@ -399,7 +401,7 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
   else if (/** @type {any[]} */ (ouverture).some((x) => String(x.compte) === String(V.tva_attente))) tvaS('TVA collectée : TVA en attente à l\'ouverture (factures de N-1 encaissées en N) non virée par l\'appli');
   // lignes d'encaissement des règles de ventes de l'exercice, après les déclassements (alias, plan de comptes), annulées exclues
   const enc = /** @type {any[]} */ (lignes).filter((l) => !l.annulee && (V.regles || []).includes(l.regle) && String(l.date || '').slice(0, 4) === String(an));
-  if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); tvaEncaissee([]); return; }
+  if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); tvaEncaissee([]); return { lu: false }; }
   for (const m of ventes.manques || []) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `factures émises : ${m}`, comptes: tous });
   const alias = (cfg.aux_libelle && cfg.aux_libelle.alias) || {};
   const clients = Object.fromEntries(Object.entries(alias).filter(([, c]) => P[c] !== undefined));
@@ -425,6 +427,8 @@ function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [], lig
       ] });
   }
   tvaEncaissee(ecrites);
+  // lot FCI-B3-78a-3c : nombres seulement (dépôt public) ; a_prouver = factures de l'exercice sans écriture VE (statut ci-dessus)
+  return { lu: true, documents: (ventes.copies || 0) + (ventes.sansNumeroDate || 0) + (ventes.factures || []).length, copies: ventes.copies || 0, sans_numero_date: ventes.sansNumeroDate || 0, factures: (ventes.factures || []).length, exercice: fs.length, a_prouver: fs.length - ecrites.length, hors_exercice: (ventes.factures || []).length - fs.length };
 
   /** @param {any[]} ecr factures écrites en VE */
   function tvaEncaissee(ecr) {

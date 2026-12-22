@@ -1,0 +1,12 @@
+{
+  "lot": "scans-2a",
+  "objet": "données de l'écran Papiers à valider : questions, réponses gardées, image, place des lignes",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f8d01efd953eb957c8074b4094a8b181d5d55383",
+  "relu": "680a5eac96f3d4c505bfde0287d45e148ba36a60",
+  "rapport": "docs/lots/LOT-scans-2a-relecture.md",
+  "rapport_sha256": "97e59d425218d493cc220c9f7ed01d36760ea7133d6517f887223df5786357fc"
+}
