@@ -480,6 +480,8 @@
 | Fichier | Rôle |
 |---|---|
 | `scripts/feuille-de-route.mjs` | 21/12 : copie la structure de la feuille de route (actions, « fini quand », relecture) dans `docs/FEUILLE-DE-ROUTE.md`, montants masqués |
+| `scripts/inventaire.mjs` | Action 67 (22/12) : lit ce qui existe (fichiers, écrans, robots, outils du connecteur) et contrôle `config/inventaire.json` ; affiche le compte par statut et ce qui reste à retirer |
+| `config/inventaire.json` | Action 67 (22/12) : statut (gardée, refaite, abandonnée) et raison de chaque fichier de code, écran, robot et outil ; tout nouvel élément y a sa ligne |
 | `scripts/tableau-pro.mjs` | 21/12 : tableau « travail pro » (17 métriques ; 17 = durée du dernier passage réussi de chaque robot, API GitHub avec GH_TOKEN) → `docs/TABLEAU-PRO.md` ; tests bloquants `tests/tableau-pro.test.js`, `tests/tableau-pro-17.test.js` |
 | `config/tableau-pro.json` | 21/12 : raison écrite de chaque métrique rouge du tableau « travail pro » ; plafonds de durée des robots (`plafondsRobots`, métrique 17) |
 | `config/decisions-compta.json` | 21/12 : journal des choix comptables (règle, source officielle, verdict « pro » d'un expert-comptable indépendant), métrique 15 du tableau « travail pro » |
@@ -651,6 +653,7 @@
 | `tests/tableau-pro-17.test.js` | Lot « robot incrémental » (21/12) : métrique 17 du tableau « travail pro » (durée du dernier passage réussi de chaque robot ≤ plafond de config ; non mesurée = rouge ; lecture de l'API GitHub, fausse en test) |
 | `tests/jours-ouvres.test.js` | REL5 (lot 1a, 07/12) : `joursOuvres` (jours ouvrés, fériés de l'article L3133-1, Pâques calculé) sur 5 cas (vendredi, samedi, veille du 1er mai, lundi de Pâques, 25/12) pour l'année du jour et la suivante, plus 2026 et 2027 en dur ; Pâques connues, n = 0, date invalide ; relance par défaut branchée ; même résultat sous tout fuseau |
 | `tests/migration-elements.test.js` | Spec technique § 2.1 (lot 1a, 07/12) : éléments à la création, Notes ☑ / ➜ lues, essai à blanc sans écriture, paquets de 20 relançables, drapeau seulement si la comparaison est bonne, porte des 26 h, garde sans drapeau, bascule de la fermeture, retour arrière |
+| `tests/inventaire.test.js` | Action 67 (22/12) : bloque un élément sans statut, une raison vide, une « abandonnée » encore là sans retrait en attente, un robot abandonné qui part encore seul |
 | `tests/relances-recherche.test.js` | REL1 (lot 1a, 07/12) : recherche de la réponse dans l'ordre fil, personne, société, document, courrier postal ; accusé, promesse et document d'une autre société ne cochent rien (données inventées) |
 | `tests/matrice-agenda.test.js` | RA-4 : la matrice de l’organisation a les 80 numéros du cahier, des états connus, des fichiers qui existent ; « fait » = un test et du code |
 | `tests/relances-fermeture.test.js` | REL2 et REL3 (lot 1a, 07/12) : fermeture seule = « Répondu » + ligne « Fait seul » avec la preuve + Annuler qui remet tout (faux Notion, fausse base) ; doute = une question par élément au texte de la spec § 4.10, Oui coche l'élément, Non ne fait rien |
