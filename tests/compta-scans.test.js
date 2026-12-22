@@ -15,7 +15,7 @@ const TICKET_A = ['MAGASIN ESSAI', 'vis 10,00', 'TOTAL TTC 12,00', 'HT 10,00 TVA
 const TICKET_B = ['BOUTIQUE TEST', 'colle 7,30', 'TOTAL 7,30', 'CB 7,30', 'le 09/06/2025 18:04'];
 
 test('montants et dates : formats français, heure collée à l’année, jamais un morceau de nombre', () => {
-  assert.deepEqual(montants('1 234,56 € puis 12.30 et 1.234,00'), [123456, 1230, 123400]);
+  assert.deepEqual(montants('1 234,56 € puis 12.30 et 1.234,00'), [123456, 1230, 123400]); // inventé
   assert.deepEqual(montants('réf 12,345 ; 1.2.34 ; 3,5'), []);
   assert.deepEqual(dates('12/07/202518:04'), ['2025-07-12']);
   assert.deepEqual(dates('le 1er août 2025, 5.6.25, 2025-02-03').sort().reverse(), ['2025-08-01', '2025-02-03'], 'mois à deux chiffres exigé en chiffres');
@@ -148,6 +148,6 @@ test('workflow : paquets du second lecteur épinglés par empreinte ; premier le
   assert.match(yml, /OCR2_PYTHON: \$\{\{ runner\.temp \}\}\/ocr2\/bin\/python/);
   const noms = paquets.split('\n').filter((x) => /^[a-z]/i.test(x));
   assert.ok(noms.length >= 10);
-  for (const l of noms) assert.match(l, /^[A-Za-z0-9._-]+==[\w.]+ \\$/, l);
+  for (const l of noms) assert.match(l, /^[A-Za-z0-9._-]+==[\w.]+ (?:\\$|--hash=sha256:[0-9a-f]{64} )/, l);
   execFileSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read())', new URL('../compta/preuves/ocr2.py', import.meta.url).pathname]);
 });

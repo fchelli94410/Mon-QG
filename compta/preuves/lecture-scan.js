@@ -51,7 +51,7 @@ export function ticketsDeLaPage(mots) {
   return cotes.every((c) => c.length >= 8 && lignesDesMots(c).some((t) => LIGNE_TOTAL.test(t) && montants(t).length)) ? cotes : [mots];
 }
 
-/** montants au centime écrits dans un texte (« 1 234,56 », « 12.30 ») @param {string} t */
+/** montants au centime écrits dans un texte (« 12,30 », « 12.30 », espace ou point entre les milliers) @param {string} t */
 export function montants(t) {
   /** @type {number[]} */ const out = [];
   for (const m of t.matchAll(/(?<![\d.,])(\d{1,3}(?:[ .\u00a0]\d{3})+|\d+)\s?[.,]\s?(\d{2})(?!\d|[.,]\d)/g)) out.push(Number(m[1].replace(/\D/g, '')) * 100 + Number(m[2]));
