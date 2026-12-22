@@ -42,10 +42,27 @@ jobs:
         env:
           # D120 : clé du registre 2025 chiffré (test bloquant D92) ; jamais affichée
           QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
-  mise-en-ligne:
-    needs: tests
+  # Lot ecrans-recette (22/12/2026, audit É-E2) : les tests qui ouvrent un navigateur, en même temps que les autres (rien de plus à
+  # attendre). Sautés = rouge. Aucune clé ici : données inventées, serveur local, lecture seule du dépôt.
+  ecrans:
     runs-on: ubuntu-latest
-    timeout-minutes: 120 # attente de l'heure (60) + tests du lot pris pendant l'attente (25) + mise en ligne (25, comme avant)
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/tests-ecran.mjs
+  mise-en-ligne:
+    needs: [tests, ecrans]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150 # attente de l'heure (60) + tests et écrans du lot pris pendant l'attente (40) + mise en ligne, tests et écrans relancés (45)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,6 +100,7 @@ jobs:
               fi
               [ -d node_modules ] || npm ci --no-audit --no-fund
               npm test
+              node scripts/tests-ecran.mjs
             fi
             # D201 (15/12) : jamais de poussée forcée sur recette. Ce run teste le commit qui l'a lancé ; si recette a reçu
             # entre-temps un nouveau lot, une poussée forcée l'effaçait sans le mettre en ligne (lot D198 perdu le 15/12 vers 2 h 30).

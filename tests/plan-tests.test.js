@@ -9,7 +9,7 @@ const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 test('T10 : la recette lance npm test avant de pousser sur main, et seulement si main est déjà contenue', () => {
   const r = lire('.github/workflows/recette.yml');
   assert.match(r, /branches: \[recette\]/);
-  assert.match(r, /mise-en-ligne:\s*\n\s*needs: tests/);
+  assert.match(r, /mise-en-ligne:\s*\n\s*needs: \[tests, ecrans\]/);
   assert.match(r, /- run: npm test/);
   assert.match(r, /merge-base --is-ancestor origin\/main HEAD/);
 });
