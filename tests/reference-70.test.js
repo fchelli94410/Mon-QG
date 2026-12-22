@@ -47,6 +47,19 @@ test('structure : un compte rendu n’est jamais copié, même au milieu des cri
   assert.equal(structure(t), '## A\n1. ⬜ x. Fini quand :\n   - (a) un\n   - (b) deux\n32 bis. ⬜ y\n   - Fini quand : z');
 });
 
+test('structure : sous-lignes d’un compte rendu exclues ; « notes de frais » et « preuve d’ouverture » sont des critères, « Preuve : » une étiquette', () => {
+  assert.equal(structure('## A\n1. ⬜ x. Fini quand :\n   - Compte-rendu du jour : a\n     - SECRET\n       SECRET\n   - (b) deux'), '## A\n1. ⬜ x. Fini quand :\n   - (b) deux');
+  assert.equal(structure('## A\n1. ⬜ x. Fini quand :\n   - notes de frais : une pièce chacune\n   - preuve d’ouverture du compte : relevé\n   - Preuve : détail\n   - suite du détail'), '## A\n1. ⬜ x. Fini quand :\n   - notes de frais : une pièce chacune\n   - preuve d’ouverture du compte : relevé');
+  assert.equal(structure('## A\n1. ⬜ x. Fini quand :\n   - (a) un\n   - Fait 21/12 (lot) : détail\n   - Notes (relecture) : détail'), '## A\n1. ⬜ x. Fini quand :\n   - (a) un');
+});
+
+test('copie de la feuille : tout texte après la date réelle, ou étape datée, est refusé', () => {
+  for (const r of ['Réel : 21/12 : « à prouver » : contrat AB1234', 'Réel : 21/12 (lot x)', 'FINIE 21/12 : a', 'Fait 21/12 : a', 'Avancement 21/12 : a', 'Constat 20/12 : a', 'État 21/12 : a', 'COCHÉE 22/12']) // inventé
+    assert.throws(() => copieFeuille(feuille(`1. ✅ x. Prévu : 01/01. ${r}`)), /compte rendu.*1\b/i, r);
+  assert.throws(() => copieFeuille(feuille('1. ⬜ x. Fini quand :\n   - (a) un\n   - Avancement 21/12 : a')), /compte rendu.*1\b/i);
+  assert.ok(copieFeuille(feuille('1. ✅ x (cas fait le 13/12). Prévu : 01/01. Réel : 21/12.\n   - Fini quand : y')));
+});
+
 test('copie de la feuille : refusée si un compte rendu reste sur la ligne d’une action, si une action ouverte n’a pas de critère, si un numéro est inconnu ou disparaît', () => {
   assert.match(copieFeuille(feuille('1. ✅ x. Prévu : 01/01. Réel : 02/01.\n   - Fini quand : y')), /^<!-- .*\n# Plan/);
   assert.throws(() => copieFeuille(feuille('1. ✅ x. FINI le 21/12 : lot, robot run 12')), /compte rendu.*1\b/i);

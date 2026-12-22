@@ -26,16 +26,28 @@ const garde = (/** @type {string} */ n) => FORMULAIRES.has(n) || /^(?:19|20)\d\d
 export const resteMontant = (t) => /\d,\d|\d\s*(?:€|euros?\b|EUR\b)/i.test(t) || (String(t).match(/\b\d{4,}\b/g) || []).some((n) => !garde(n));
 /** ligne d'action : numéro (« 32 », « 32 bis »), puis état et intitulé */
 export const ACTION = /^(\d+(?: (?:bis|ter|quater|quinquies|sexies))?)\. /;
-const COMPTE_RENDU = /^\s+- Compte rendu\b/;
+const COMPTE_RENDU = /^\s+- Compte[- ]rendu(?![\p{L}])/iu;
+/** sans les comptes rendus ni leurs sous-lignes (plus en retrait) @param {string[]} ls */
+function sansComptesRendus(ls) {
+  let retrait = -1;
+  return ls.filter((l) => {
+    const r = l.search(/\S/);
+    if (r >= 0 && r <= retrait) retrait = -1;
+    if (retrait >= 0) return false;
+    if (!COMPTE_RENDU.test(l)) return true;
+    retrait = r; return false;
+  });
+}
 /** structure seule : en-tête jusqu'au 1er titre de bloc, titres, actions, « Fini quand », « Relecture » @param {string} t */
 export function structure(t) {
-  const ls = String(t).split('\n').filter((l) => !COMPTE_RENDU.test(l));
+  const ls = sansComptesRendus(String(t).split('\n'));
   const debut = ls.findIndex((l) => /^## /.test(l));
   // une ligne qui finit par « Fini quand … : » garde ses sous-lignes (le critère est dans la liste qui suit)
   let suite = false;
   const garder = (/** @type {string} */ l) => {
-    // sous-ligne de critère seulement : une sous-ligne « Fait / Notes / Preuve / Méthode… : » arrête la copie
-    if (suite && /^\s+- (?:Faits?|Notes?|Preuves?|Méthode|Détail|État|Résultat|Mesures?|Source|Remarques?)\b/i.test(l)) { suite = false; return false; }
+    // sous-ligne de critère seulement : une étiquette « Fait / Notes / Preuve / Méthode… : » arrête la copie ; « notes de frais : » ou
+    // « preuve d'ouverture : » est un critère
+    if (suite && /^\s+- (?:Faits?|Notes?|Preuves?|Méthode|Détail|État|Résultat|Mesures?|Source|Remarques?)(?: \([^)]*\)| (?:le |du |au )?\d\d\/\d\d[^:]*)? ?:/i.test(l)) { suite = false; return false; }
     if (/^\s+\S/.test(l) && suite) return true;
     suite = /Fini quand.*:\s*$/.test(l.replace(/(Fini quand[^:]*:)\s*Prévu ?:.*$/i, '$1'));
     return ACTION.test(l) || /^#{1,4} |^\s*- .*Fini quand|^Relecture ?:|^-{3,}$/.test(l);
@@ -43,8 +55,8 @@ export function structure(t) {
   return [...ls.slice(0, debut < 0 ? 0 : debut), ...ls.slice(debut < 0 ? 0 : debut).filter(garder)].join('\n');
 }
 const numeros = (/** @type {string} */ t) => String(t).split('\n').map((l) => (ACTION.exec(l) || [])[1]).filter(Boolean);
-/** compte rendu resté sur la ligne d'une action : il serait publié */
-const RECIT = /Vérif\. prod|\bFINIE? le\b|\bFAIT le\b|DÉCOCHÉE|\bCOCHÉE\b|AVANCEMENT|MANQUE\b|État \d\d\/\d\d|\brobot run\b/;
+/** compte rendu resté dans ce qui serait publié : mot de suivi, étape datée, ou texte après la date réelle (« Réel : jj/mm. » finit la ligne) */
+const RECIT = /Vérif\. prod|(?<!\p{L})(?:FINIE?S?|FAITE?S?|Finie?s?|Faite?s?|D[ÉE]COCHÉE|COCHÉE|AVANCEMENT|Avancement|État|Constat|REMISE EN COURS) ?:? ?(?:le |du )?\d\d\/\d\d|(?<!\p{L})(?:MANQUE|AVANCEMENT|COCHÉE|DÉCOCHÉE)(?!\p{L})|robot run|Réel ?: ?\d\d\/\d\d(?:\/\d{4})?\.?[ \t]*[^\s.]/u;
 /** bloc de chaque action (sa ligne et ses sous-lignes) @param {string} t @returns {[string, string][]} */
 function blocs(t) {
   /** @type {[string, string][]} */ const out = [];
