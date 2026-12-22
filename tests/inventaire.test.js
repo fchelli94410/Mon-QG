@@ -165,3 +165,11 @@ test('statuts corrigés à la relecture 2 : gardés', () => {
   for (const f of ['api/_doublons.js', 'api/_collecte_audit.js', 'scripts/audit-collecte.mjs']) assert.equal(statut(inv.fichiers[f]), 'gardée', f);
   assert.equal(statut(inv.robots['.github/workflows/bilan-nuit.yml']), 'gardée');
 });
+
+test('« abandonnée » = vraiment retirée : plus rien en attente de retrait, et le retrait est vérifié', () => {
+  const inv = JSON.parse(lire('config/inventaire.json')), reel = existant(RACINE, TOOLS.map((t) => t.name));
+  assert.deepEqual(inv.retraitEnAttente, {});
+  const finis = [...Object.entries(inv.fichiers), ...Object.entries(inv.robots)].filter(([, c]) => inv.raisons[/** @type {string} */ (c)].statut === 'abandonnée').map(([x]) => x);
+  assert.ok(finis.length >= 5, 'garde contre un test vide');
+  for (const x of finis) assert.ok(!reel.fichiers.includes(x) && !reel.robots.includes(x), `${x} : encore là`);
+});

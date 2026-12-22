@@ -405,7 +405,6 @@
 | `public/feuille.js` | Feuille de contrôle à l’écran et bouton « Je signe » (FC1, 05/12) : remplit chaque <div class="feuille-ctrl"> des pages LMNP, perso, FCI, Chelsy |
 | `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/decision-erreur.js` | Réponse refusée par le serveur (V6, 06/12), commune aux écrans LMNP et Gestion : bouton « Réessayer » et texte du refus à côté (ex. « Année validée : demande la correction à Claude avec un motif ») |
-| `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
 | `public/accueil.js` | Accueil v4 du téléphone (anneau, compteurs, À faire façon Things : « En retard (n) » repliable, 8 tâches puis « Voir les N autres », glisser, question, accès, animations, file hors ligne, réglages d'affichage) |
 | `public/carte.js` | Carte dépliée d’une ligne « À faire » (façon Things) : note complète avec liens sûrs, dossier, contact, « Ouvrir le mail » ; Fait, Plus tard, Date, Dossier, Archiver (Annuler 4 s), Reçu, Réglé |
 | `public/ajouter.js` | Lot 2 : feuille « Ajouter » (saisie, micro jusqu’à « Fini », puces « Je le range ainsi », ligne Siri ; hors ligne : rangé au retour du réseau) |
@@ -623,7 +622,6 @@
 | Fichier | Rôle |
 |---|---|
 | `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
-| `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
 | `.github/workflows/compta-journal.yml` | 18/12 (plan de reconstruction, étape 2B) : robot « Journal de banque », sans IA : juge rejouable de l'année passée chaque nuit (lecture seule) ; à la demande, ajoute en base les relevés jugés justes (compta/preuves/charger.mjs) |
 | `.github/workflows/compta-classement.yml` | 20/12 (plan de reconstruction, étape 4) : robot « Classement », sans IA, chaque nuit, lecture seule : chaque ligne du journal de banque classée par une règle écrite (cartes à débit différé ventilées par le détail du relevé), chaque compte du FEC et chaque prêt comparés au centime, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/classement.mjs) |
 | `.github/workflows/compta-intermediaires.yml` | 20/12 (plan de reconstruction, étape 3) : robot « Comptes intermédiaires », sans IA, chaque nuit, lecture seule : pièces des intermédiaires ↔ journal de banque au centime, totaux = FEC, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/intermediaires.mjs) |
@@ -637,11 +635,9 @@
 | `.github/workflows/taux-bce.yml` | Moyennes BCE de l'année écoulée, 6, 12 et 20 janvier : branche claude/taux-bce-<année> et demande de fusion en brouillon, rien en ligne sans « validé » |
 | `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
-| `.github/workflows/cibler-rattrapage.yml` | 08/12 (Franck, « ok go », ~0,10 $) : lancé à la main, appelle op=garde&quoi=cibler jusqu’à 25 fois de suite (2 réponses ratées de suite = arrêt) pour finir d'un coup le rattrapage des factures cherchées depuis chaque paiement (la nuit : un seul appel). |
 | `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (lancés à la fin des fiches des pièces, secours à 4 h 07 UTC) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 45 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
 | `.github/workflows/chiffres-prets.yml` | D420 (17/12) : après les contrôles de nuit et le pointage (secours 5 h 37 UTC), prépare chaque entité et chaque année (op garde quoi=chiffres-prets) ; une entité en panne = robot rouge, surveillé par surveillance.yml et la pastille « À jour au » |
 | `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
-| `.github/workflows/migration-elements.yml` | Migration des éléments des attentes (spec technique § 2.1), lancée à la main une fois après la mise en ligne du lot 1a : essai, ecrire (paquets jusqu'au bout, sauvegarde de moins de 26 h), retour-essai, retour, revue (REL4 : toutes les attentes ouvertes passent par la recherche de réponse, par paquets, bilan au journal) |
 | `.github/workflows/surveillance.yml` | Robot raté ou coupé par sa limite de temps : alerte ; après chaque recette réussie, attend Vercel puis contrôle l'appli en ligne (22/12) |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
 

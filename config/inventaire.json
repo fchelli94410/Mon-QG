@@ -97,28 +97,22 @@
   },
   "mort-code": {
    "statut": "abandonnée",
-   "raison": "Plus aucune page, fonction ni robot ne l’appelle (mesure du 22/12/2026) ; seuls ses propres tests le lisent encore, s’il en a."
+   "raison": "Plus aucune page, fonction ni robot ne l’appelait (mesure du 22/12/2026) : retiré du dépôt le 22/12/2026."
   },
   "robot-fini": {
    "statut": "abandonnée",
-   "raison": "Travail d’une seule fois, terminé le 08/12/2026 ; lancement à la main seulement."
+   "raison": "Travail d’une seule fois, terminé le 08/12/2026 (dernier passage réussi ce jour-là) : retiré du dépôt le 22/12/2026."
   },
   "robot-jamais": {
    "statut": "abandonnée",
-   "raison": "Jamais lancé, et bâti sur l’ancien outil de location meublée que la reconstruction arrête (étape 0 du plan)."
+   "raison": "Jamais lancé (0 passage chez GitHub), bâti sur l’ancien outil de location meublée : retiré du dépôt le 22/12/2026."
   },
   "outil-retire": {
    "statut": "abandonnée",
    "raison": "Écrivait un chiffre ou une ligne compta à la main : retiré du connecteur, appel refusé (étape 0 du plan)."
   }
  },
- "retraitEnAttente": {
-  "public/etat.js": "après la fin des fils LMNP, FCI, Chelsy et scans",
-  "public/vendor/dndkit.min.js": "après la fin des fils LMNP, FCI, Chelsy et scans",
-  ".github/workflows/cibler-rattrapage.yml": "après la fin des fils LMNP, FCI, Chelsy et scans",
-  ".github/workflows/lmnp-point.yml": "après la fin des fils LMNP, FCI, Chelsy et scans",
-  ".github/workflows/migration-elements.yml": "après la fin des fils LMNP, FCI, Chelsy et scans"
- },
+ "retraitEnAttente": {},
  "liensACouper": {
   "api/home.js → api/_compta_registre_op.js": "Adresse des anciens écrans : part avec eux (action 48).",
   "api/home.js → api/_compta_points.js": "Boutons « réglé » (point-regle, envoyés par public/compta-ui.js, gardé) et ouverture du registre (lien de api/_compta_cashflow.js) : retirer ces appels en même temps (action 48).",
@@ -481,7 +475,7 @@
   "compta/faits/f2044.js": "moteur",
   "compta/faits/facture-emise.js": "moteur",
   "compta/faits/factures.js": "moteur",
-  "compta/faits/fait-enregistre.js": "moteur",
+  "compta/faits/fait-enregistre.js": "a-brancher",
   "compta/faits/fec.js": "moteur",
   "compta/faits/frais-entite.js": "moteur",
   "compta/faits/gerant.js": "moteur",

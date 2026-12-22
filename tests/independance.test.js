@@ -93,7 +93,7 @@ const ENTREES_COMPTA = {
     'societe.html'].map((n) => [`public/${n}`, R])),
   'robots/depenses.mjs': 'robot des dépenses des sociétés', 'robots/ohm.mjs': 'robot des factures d’énergie', 'robots/releves_lecture.mjs': 'lecture des relevés bancaires',
   'robots/sites.mjs': 'robots des sites de factures', 'scripts/export-compta.mjs': X, 'scripts/mesure-rapprochement.mjs': P, 'scripts/plan-b.mjs': D,
-  'scripts/tableau-sites-excel.py': 'tableau des sites de factures', '.github/workflows/lmnp-point.yml': 'point des documents compta',
+  'scripts/tableau-sites-excel.py': 'tableau des sites de factures',
   '.github/workflows/lmnp-pointage.yml': 'pointage bancaire', '.github/workflows/pieces.yml': 'fiches des pièces compta', '.github/workflows/controles-nuit.yml': 'contrôles de la compta de nuit',
   'robots/pieces-lent.mjs': `${P}, voie lente du robot pieces.yml`,
   'api/_agenda_societes.js': `${D}, échéances fiscales des sociétés lues par le pont api/_calendrier.js (C16)`,
