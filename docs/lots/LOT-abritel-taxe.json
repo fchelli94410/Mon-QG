@@ -1,0 +1,12 @@
+{
+  "lot": "abritel-taxe",
+  "objet": "robot du PC : rapports de taxe de séjour Abritel, téléchargement seulement",
+  "auteur": "Claude (fil Récupérer les documents 2025 manquants)",
+  "relecteur": "agent indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "bdfe35ecd350e36ccac4ec844b0ec51495644a2a",
+  "relu": "4647fdc9ee9f6338dd7e4dfde6704aa109508414",
+  "rapport": "docs/lots/LOT-abritel-taxe-relecture.md",
+  "rapport_sha256": "282f2d71242501c58a67c68285b523b4ac9c99e78aa67138be7ee1192911b76b"
+}
