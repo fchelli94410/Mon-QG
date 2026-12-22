@@ -70,8 +70,10 @@ test('D196 : site « parMail » (Booking) jamais ouvert pour télécharger ; cha
   const conf = JSON.parse(fs.readFileSync(new URL('../pc/sites-factures.json', import.meta.url), 'utf8'));
   assert.equal(conf.sites.find((s) => s.id === 'booking').parMail, true);
   const src = fs.readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
-  assert.match(src, /if \(!PASSAGE && s\.parMail\)/);
-  assert.ok(src.indexOf('if (!PASSAGE && s.parMail)') < src.indexOf('await estConnecte(page, url, s)'));
+  // Seule exception (D476) : Booking demandé seul à la main (--seul=booking) ; la nuit, SEUL est vide, donc jamais ouvert.
+  const garde = "if (!PASSAGE && s.parMail && !(SEUL && s.id === 'booking'))";
+  assert.equal(src.split(garde).length, 2);
+  assert.ok(src.indexOf(garde) < src.indexOf('await estConnecte(page, url, s)'));
   assert.ok(typeof S.validerConfig === 'function');
 });
 
