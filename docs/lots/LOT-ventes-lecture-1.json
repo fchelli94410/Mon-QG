@@ -1,0 +1,107 @@
+{
+  "lot": "ventes-lecture-1",
+  "objet": "Dates, références et Total HT des factures de vente mieux lus",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agent Sonnet indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e3424eea9b7bac061737217047af943f47d6cf5a",
+  "relu": "8ccc3cbb977467c8f13276fab4d1d86db9dc9323",
+  "rapport": "docs/lots/LOT-ventes-lecture-1-relecture.md",
+  "rapport_sha256": "c31f48f0c13b634da422d38a484e08a6008365d556104c584b37411e797d896a",
+  "regles_comptables": "aucune : lecture d'un papier seulement, aucune règle de calcul ni de compte ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Une date de facture sans deux chiffres est lue quand une seule lecture existe au calendrier",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, date sans deux chiffres ; vraies factures relues en local, deux dates retrouvées"
+      },
+      {
+        "demande": "Une référence en plusieurs mots ne bloque plus la lecture du n° et de la date",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, référence en plusieurs mots ; vraie facture relue en local"
+      },
+      {
+        "demande": "Un Total HT contredit par tout le reste de la facture est remplacé par la Base HT imprimée, et le Total HT lu reste gardé et visible",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, Total HT contredit ; l'écart est rangé dans le jeu du robot (ht_bas_de_page)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Date « mois/jour/année » dont le jour dépasse 12",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, date sans deux chiffres, une seule lecture"
+      },
+      {
+        "cas": "Date à un chiffre dont les deux lectures existent et diffèrent",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, date ambiguë sans aucune date"
+      },
+      {
+        "cas": "Date à un chiffre où jour et mois sont égaux",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, jour égal au mois"
+      },
+      {
+        "cas": "Date à deux chiffres au format américain, ou date impossible",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, dates impossibles ou au format américain non lues"
+      },
+      {
+        "cas": "Référence de deux mots, premier mot en lettres",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, référence de deux mots lue"
+      },
+      {
+        "cas": "N° coupé par la lecture du scan, le reste collé ou non à la référence",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, n° coupé non lu, et règle plus stricte sur un scan"
+      },
+      {
+        "cas": "Référence longue, avec un montant, ou date écrite en lettres sur la ligne des valeurs",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, montant, longueur, autre colonne, date en lettres"
+      },
+      {
+        "cas": "Total HT mal lu sur un scan, une seule ligne de prestation, tout le reste d'accord",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, Total HT remplacé, sans raison bloquante"
+      },
+      {
+        "cas": "Total HT faux dans le papier lui-même, tout le reste d'accord",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, ht_bas_de_page lu dans le jeu"
+      },
+      {
+        "cas": "Deux lignes de prestation, tableau à deux taux, ou en-tête imprimé deux fois, avec un total faux",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, deux lignes, deux taux, en-tête double : somme fausse"
+      },
+      {
+        "cas": "Débours ou frais hors tableau : Base HT + TVA différent du TTC",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, débours hors tableau : somme fausse"
+      },
+      {
+        "cas": "TVA du tableau différente du Total TVA, ou TVA différente de base × taux",
+        "fait": true,
+        "preuve": "tests/fci31d1-factures.test.js : ventes-lecture-1, TVA du tableau ou base × taux différents"
+      },
+      {
+        "cas": "Facture déjà bien lue (total juste, date à deux chiffres, référence d'un mot en lettres)",
+        "fait": true,
+        "preuve": "tests FCI31d1-2 et 31d1-3 inchangés ; vraies factures déjà bien lues : mêmes valeurs en local"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fci31d1-factures.test.js : ventes-lecture-1, Total HT illisible : vide et raison de la liste fermée",
+      "service_sature": "Chemin du robot inchangé : écriture en un seul envoi ou rien, tests de rangement existants",
+      "donnee_absente": "ventesDuJeu : version du jeu différente = ventes non lues ; tests/fci-b3-78a3a.test.js"
+    },
+    "tests": "Suite complète en trois parts : 6 781 réussis, 0 échec ; syntaxe, eslint et types sans erreur",
+    "retour_arriere": "git revert du lot : la version 1 du lecteur et ses faits sont toujours en base",
+    "controle_en_ligne": "Après la mise en ligne et un passage du robot Journal de banque : factures lues, dates et montants comparés aux papiers, lecture seule"
+  }
+}

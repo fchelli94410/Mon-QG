@@ -1,0 +1,45 @@
+{
+  "lot": "FCI-B3-34-7a",
+  "demande": [
+    "un fait enregistré pour la plaquette et le PV : fichier, empreinte, page, phrase citée, société et exercice, lus par deux agents séparés, avec une date",
+    "le programme vérifie que ce fait existe, que l'empreinte du fichier est la même et que les totaux lus sont égaux ; si le fichier change, le fait tombe",
+    "le nom de société reste en base, jamais dans le dépôt public"
+  ],
+  "existant": "forme commune v1.1 relue pro (fil Chelsy) ; compta/faits/juridique.js (lecture du PV : pv_affectation avec date_ag, clos, sens, resultat, signature vue par config signes_pv) ; compta/faits/liasse-entite.js (cases de la plaquette lues : etat imprime ou vide-ancre, centimes) ; compta/preuves/liasse.js arrondiEuro ; règle commune ouverture-n-1 du fil LMNP (branche claude/a-ouv, statut repris du bilan N-1, aucun recouvrement) ; liste des cas /mnt/project-files/refaire-zero/fci/cas-B3-34-7.md (v1 et v2 refusées, découpée, 34-7a v3 relue pro)",
+  "preuve_de_fin": "module compta/faits/fait-enregistre.js (fonctions pures) et ses tests des cas ci-dessous verts, npm test 0 échec, relecture indépendante pro ; aucun branchement ni chiffre en ligne changé dans ce lot (branchement au lot suivant)",
+  "cas_reels": [
+    { "cas": "plaquette N-1 de l'entité (exercice civil, bénéfice) et PV d'approbation signé citant le même résultat, deux lectures concordantes", "attendu": "bilan-n1-identifie", "piege": false },
+    { "cas": "même contrôle pour une autre entité (SAS à AG) sans code propre à l'entité", "attendu": "bilan-n1-identifie", "piege": false },
+    { "cas": "fichier remplacé : aucun fait ne porte l'empreinte actuelle, un fait porte l'ancienne", "attendu": "a-prouver « fichier changé depuis l'enregistrement »", "piege": true },
+    { "cas": "aucun fait pour l'entité, l'exercice et la sorte", "attendu": "a-prouver « fait enregistré absent »", "piege": true },
+    { "cas": "deux lectures du même agent (nom normalisé) ou date de lecture future ou illisible", "attendu": "refus de la fusion", "piege": true },
+    { "cas": "deux lectures qui diffèrent sur une valeur", "attendu": "refus nommant le champ", "piege": true },
+    { "cas": "résultat en perte", "attendu": "centimes négatifs comparés en euros arrondis signés à la case 136", "piege": true },
+    { "cas": "exercice décalé ou plaquette d'un autre exercice (N-2)", "attendu": "a-prouver", "piege": true },
+    { "cas": "PV absent, non signé ou non lu par le jeu juridique", "attendu": "a-prouver « PV non signé ou non lu : approbation non prouvée »", "piege": true },
+    { "cas": "PV d'un autre exercice, décision autre qu'approbation, date de décision avant la clôture ou ≠ date lue du PV", "attendu": "a-prouver", "piege": true },
+    { "cas": "dénominations différentes (autre société) ; différences de casse, accents, ponctuation S.A.R.L./SARL ou espaces seulement", "attendu": "refus ; égales après normalisation", "piege": true },
+    { "cas": "total actif net ≠ 110 − 112, ≠ total passif ou ≠ 180 (y compris 1 € d'arrondi d'impression)", "attendu": "a-prouver avec l'écart en euros", "piege": true },
+    { "cas": "case 110, 112, 136 ou 180 non lue ; 112 vide ancrée", "attendu": "a-prouver « case non lue » ; vide ancrée = 0", "piege": true },
+    { "cas": "fait d'une autre entité, clé et valeur discordantes, valeur non objet, accord false", "attendu": "a-prouver", "piege": true },
+    { "cas": "cases de la liasse N-1 venant d'un autre fichier que le fait plaquette", "attendu": "a-prouver « cases lues dans un autre fichier »", "piege": true },
+    { "cas": "résultat ou exercice lus par le programme dans le PV différents du fait PV", "attendu": "a-prouver", "piege": true }
+  ],
+  "pannes": {
+    "reponse_illisible": "fait non objet, champ manquant ou montant non entier : a-prouver ou refus avec raison, jamais bilan-n1-identifie",
+    "service_sature": "sans objet : fonctions pures sans réseau dans ce lot ; la lecture en base viendra au branchement",
+    "donnee_absente": "fait, case, empreinte ou PV absents : a-prouver avec la raison exacte"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ab6d963c020cbcee4 (Sonnet, indépendant de l'auteur)",
+    "verdict": "pro",
+    "avis": "aucun GRAVE sur le périmètre découpé ; MOYEN intégrés aux cas : empreinte des cases liée au fait plaquette, limite écrite (citations, dates, décision et dénomination reposent sur les deux agents jusqu'au lot 34-7b), comparaison au PV lu par juridique.js, 112 vide ancrée = 0, arrondi d'impression refusé par prudence"
+  },
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "forme commune relue pro ; lecteur de PV et cases de plaquette déjà sur main ; extraction PDF sortie du lot (34-7b)" },
+    "fichiers_libres": { "ok": true, "preuve": "fichier neuf compta/faits/fait-enregistre.js et test neuf ; aucun autre fil ne l'écrit (branches regardées : a-ouv touche compta/preuves/ouverture-n-1.js)" },
+    "donnees_acces": { "ok": true, "preuve": "tests sur données inventées ; aucune donnée réelle ni accès réseau nécessaires" },
+    "risques": { "ok": true, "preuve": "aucun appelant dans ce lot : rien ne change en ligne ; statut jamais prouvee, test dédié" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du commit de code (fichiers neufs seulement)" }
+  }
+}
