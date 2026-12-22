@@ -1,0 +1,100 @@
+{
+  "lot": "ecrans-recette",
+  "demande": [
+    "Installer Chromium dans recette.yml pour que les tests d'écran tournent vraiment avant chaque mise en ligne (É-E2 de l'audit)",
+    "Faire échouer la recette si un test d'écran est sauté",
+    "Mesurer la durée ajoutée",
+    "Se mettre d'accord avant avec le fil « Contrôler la sécurité des données » (dépôt bientôt privé, robots sur le PC de Franck)"
+  ],
+  "existant": "4 fichiers de tests ouvrent déjà un navigateur (navigateur, ecrans-compta-tel, papiers-a-valider, t6-ecran) ; en recette ils sont sautés, Playwright n'étant pas installé. Aucun test d'écran à écrire : on les fait tourner. Lancés ici avec Chromium : 33 réussis, 0 échec, 0 sauté, 172 secondes",
+  "preuve_de_fin": "Journal d'un passage de recette réussi où l'étape des écrans montre 0 test sauté, avec sa durée ; et essai où un test sauté rend l'étape rouge",
+  "cas_reels": [
+    {
+      "cas": "Passage normal : Chromium installé, les 4 fichiers d'écran passent",
+      "attendu": "Étape verte, 0 sauté, mise en ligne permise",
+      "piege": false
+    },
+    {
+      "cas": "Playwright pas installé : tous les tests d'écran sont sautés et node --test sort quand même avec le code 0",
+      "attendu": "Étape rouge, noms des tests sautés écrits",
+      "piege": true
+    },
+    {
+      "cas": "Un nouveau fichier de test d'écran est ajouté plus tard par un autre fil",
+      "attendu": "Trouvé et lancé tout seul, sans liste à tenir",
+      "piege": true
+    },
+    {
+      "cas": "main a avancé pendant les tests : la recette fusionne et relance npm test avant de mettre en ligne",
+      "attendu": "Les tests d'écran sont relancés eux aussi sur le mélange",
+      "piege": true
+    },
+    {
+      "cas": "Un test d'écran échoue, les autres tests passent",
+      "attendu": "Rien n'est mis en ligne",
+      "piege": true
+    },
+    {
+      "cas": "La recette dure déjà 7 à 9 minutes avec une limite de 15 : ajouter 3 minutes à la suite ralentirait tous les fils",
+      "attendu": "Écrans lancés en même temps que les autres tests, dans une tâche à part",
+      "piege": true
+    },
+    {
+      "cas": "Même commande lancée sous Windows sur le PC, sans administrateur",
+      "attendu": "Aucun chemin Linux ni sudo dans le programme",
+      "piege": true
+    },
+    {
+      "cas": "Un lot arrive pendant l'attente d'une heure : scripts/cadence.mjs le reprend et relance ses propres contrôles",
+      "attendu": "Les tests d'écran y sont relancés aussi ; en échec, le lot n'est pas pris",
+      "piege": true
+    },
+    {
+      "cas": "Un test ordinaire qui parle de Playwright sans ouvrir de navigateur (plan-tests), ou le test de ce programme lui-même",
+      "attendu": "Pas pris pour un test d'écran",
+      "piege": true
+    },
+    {
+      "cas": "Playwright installé par ce programme, puis npm test relancé au 2e essai de mise en ligne",
+      "attendu": "package.json et package-lock.json inchangés ; npm test passe quand même",
+      "piege": true
+    },
+    {
+      "cas": "Playwright présent mais Chromium absent ou d'une autre version",
+      "attendu": "Vu au démarrage d'essai, installé ; sinon étape rouge",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Résultat des tests sans la ligne du nombre de tests, ou coupé : étape rouge, jamais comptée comme réussie",
+    "service_sature": "Téléchargement de Playwright ou de Chromium en échec ou bloqué : 3 essais coupés à 3 minutes, puis étape rouge avec la raison ; rien n'est mis en ligne",
+    "donnee_absente": "Aucun fichier de test d'écran trouvé, ou 0 test lancé : étape rouge"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a44bb3aa3595dcfc7",
+    "verdict": "pro",
+    "avis": "Pro, avec remarques reprises : deux tests existants à adapter (plan-tests, garde), limite de temps de la mise en ligne, tâche en lecture seule sans jeton gardé, relance sans la clé des données, version de Playwright du PC, toute forme de chargement trouvée, deux passages réels avant. Les cas de scripts/cadence.mjs viennent ensuite du fil Sécurité (22/12, 21 h 46)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Contrôle des lots en ligne depuis 20 h 27 ; lot vercel-cadence (attente d'une heure) déjà dans la recette et dans cette branche ; les 33 tests passent avec Chromium ici"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil Sécurité a fini recette.yml et cadence.mjs (22/12, 21 h 46) et sait que ce lot les modifie ensuite"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tests sur données inventées, serveur local ; aucun secret nécessaire dans la nouvelle tâche"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Recette bloquée pour tous si Chromium ne s'installe pas : 3 essais, message clair, essai à part avant la mise en ligne ; test d'écran instable : passage essayé 2 fois sur GitHub avant"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la recette redevient comme avant, aucune donnée touchée"
+    }
+  }
+}

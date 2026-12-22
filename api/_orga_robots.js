@@ -9,6 +9,7 @@
 // Aucune écriture hors de qg_etat (clés tri:dernier, tri:nuit, robots:etat) et des alertes existantes (api/_garde.js).
 import { createRequire } from 'node:module';
 import { DEPOT } from './_config.js';
+import { ID as DEPART, lireDeparts, suivreDeparts } from './_departs_robots.js';
 
 const req = createRequire(import.meta.url);
 /** Heures prévues des robots (UTC, cron) : config/organisation.json › robots. @type {Record<string, string>} */
@@ -178,6 +179,7 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
  * les robots rouges du jour pour T7) et prévient pour le robot que personne d'autre ne surveille (rangement de nuit).
  * Relecture du 08/12 (GRAVE 1) : alerte et « rétabli » seulement quand l'état de ce robot CHANGE (sinon une ligne de journal
  * à chaque passage) ; un seul passage à la fois (verrou) : deux passages simultanés ne préviennent jamais deux fois.
+ * 22/12 : les robots programmés qui ne partent plus sont suivis au même moment (api/_departs_robots.js), à la suite des 4 robots.
  * @param {{ base: any, gh?: (url: string) => Promise<any>, alerter?: (o: { robot: string, lien?: string }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: number }} o
  * @returns {Promise<any>} l'état gardé, ou null si un autre passage le lit déjà
  */
@@ -185,10 +187,10 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
   if (!(await base.prendreVerrou(VERROU_ROBOTS, 30000, maintenant))) return null;
   try {
     const [tri, rob] = await Promise.all([base.etats('tri:'), base.etats('robots:')]);
-    const robots = await lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant });
+    const [robots, departs] = await Promise.all([lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant }), lireDeparts({ gh, maintenant })]);
     const jour = jourParisDe(maintenant), avant = rob.etat || null;
-    const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...robots.filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
-    const g = alerter || retablir ? null : await import('./_garde.js');
+    const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...[...robots, ...departs].filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
+    const g = alerter && retablir ? null : await import('./_garde.js');
     const avantDe = (/** @type {string} */ id) => (avant && Array.isArray(avant.robots) ? avant.robots : []).find((x) => x.id === id) || {};
     const ancien = (id) => avantDe(id).etat || null;
     // Relecture du 08/12 : si l'alerte n'a pas pu être donnée, l'état « rouge » n'est pas gardé (« inconnu » à la place) :
@@ -219,8 +221,10 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
         else gardes.push(ouverte && r.etat !== 'ok' ? { ...r, alerte_ici: true } : r);
       }
     }
-    const etat = { quand: new Date(maintenant).toISOString(), jour, robots: gardes, rouges_du_jour: rouges };
+    const etat = { quand: new Date(maintenant).toISOString(), jour, robots: [...gardes, ...departs], rouges_du_jour: rouges };
     await base.etatEcrire('robots:etat', etat);
+    // après l'état : une alerte lente ou ratée n'empêche pas l'écran de dire la panne ; elle est retentée au passage suivant
+    await suivreDeparts({ base, departs, alerter: alerter || /** @type {any} */ (g).alerte, retablir: retablir || /** @type {any} */ (g).retabli }).catch((e) => console.warn('départs des robots', e && e.message));
     return etat;
   } finally { await base.lacherVerrou(VERROU_ROBOTS).catch(() => {}); }
 }
@@ -242,7 +246,9 @@ export function lectureRobots(v, maintenant = Date.now()) {
     return { alertes: [], manque: { source: 'D6', texte: `État des robots inconnu${v && v.quand ? ` depuis le ${parisCourt(v.quand)}` : ''} : à faire vérifier par Claude.` } };
   }
   const alertes = v.robots.filter((r) => r.etat === 'rouge').map((r) => ({ robot: r.nom, texte: `Robot « ${r.nom} » en panne${r.detail ? ` (${r.detail})` : ''} : le faire réparer par Claude.` }));
-  const inconnus = v.robots.filter((r) => r.etat === 'inconnu').map((r) => r.nom);
+  const inconnu = v.robots.filter((r) => r.etat === 'inconnu'), depart = (r) => String(r.id || '').startsWith(DEPART);
+  // un seul appel lit tous les départs : dits une seule fois, pas dix noms
+  const inconnus = [...inconnu.filter((r) => !depart(r)).map((r) => r.nom), ...(inconnu.some(depart) ? ['départs des robots programmés'] : [])];
   return { alertes, manque: inconnus.length ? { source: 'D6', texte: `État des robots inconnu (${inconnus.join(', ')}) : à faire vérifier par Claude.` } : null };
 }
 

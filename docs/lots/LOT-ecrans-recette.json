@@ -1,0 +1,101 @@
+{
+  "lot": "ecrans-recette",
+  "objet": "Les tests qui ouvrent un vrai navigateur tournent en recette et bloquent la mise en ligne ; un test sauté = refus",
+  "auteur": "fil règle chef de projet (session_01VeuripiyjiQYZvZN5c6aom)",
+  "relecteur": "agent a05c3c2de1b4795e0 (après agent ae957072c0a904db3 ; fusion relue par agent a1c797d283eb692ee)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a4e03efa9ac88f1b5ffb02cbd34aff766c573902",
+  "relu": "1ed47197731305ab2a90ccfabd413720fecca322",
+  "rapport": "docs/lots/LOT-ecrans-recette-relecture.md",
+  "rapport_sha256": "8f6c6ed7dbf3f722006ecdf3f479103eebe402995228b59f0d90a06b32d81fe2",
+  "fin": {
+    "points": [
+      {
+        "demande": "Installer Chromium dans recette.yml pour que les tests d'écran tournent vraiment avant chaque mise en ligne (É-E2 de l'audit)",
+        "fait": true,
+        "preuve": "Tâche « ecrans » de recette.yml ; GitHub 51168760559 : 33 réussis, 0 sauté"
+      },
+      {
+        "demande": "Faire échouer la recette si un test d'écran est sauté",
+        "fait": true,
+        "preuve": "GitHub 51167056454 : test sauté exprès, étape rouge"
+      },
+      {
+        "demande": "Mesurer la durée ajoutée",
+        "fait": true,
+        "preuve": "131 à 167 s sur GitHub, en même temps que npm test : aucune attente de plus sur un passage normal"
+      },
+      {
+        "demande": "Se mettre d'accord avant avec le fil « Contrôler la sécurité des données » (dépôt bientôt privé, robots sur le PC de Franck)",
+        "fait": true,
+        "preuve": "Accord du fil Sécurité le 22/12 (20 h 32 et 21 h 46) : ce lot passe après le sien et complète cadence.mjs"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Passage normal : Chromium installé, les 4 fichiers d'écran passent",
+        "fait": true,
+        "preuve": "GitHub 51168760559 : 3 fois sur 3, 33 réussis, 0 sauté ; mise en ligne permise seulement après la tâche ecrans (needs)"
+      },
+      {
+        "cas": "Playwright pas installé : tous les tests d'écran sont sautés et node --test sort quand même avec le code 0",
+        "fait": true,
+        "preuve": "GitHub 51167056454, tâche « saute » : test sauté exprès, étape rouge, nom écrit"
+      },
+      {
+        "cas": "Un nouveau fichier de test d'écran est ajouté plus tard par un autre fil",
+        "fait": true,
+        "preuve": "tests/tests-ecran.test.js : fichiers trouvés sans liste ; filet sur tout test qui ouvre un navigateur"
+      },
+      {
+        "cas": "main a avancé pendant les tests : la recette fusionne et relance npm test avant de mettre en ligne",
+        "fait": true,
+        "preuve": "tests/tests-ecran.test.js : fusion, tests, écrans, puis mise en ligne, dans cet ordre"
+      },
+      {
+        "cas": "Un test d'écran échoue, les autres tests passent",
+        "fait": true,
+        "preuve": "GitHub 51167056454 : un écran en échec a rendu la tâche rouge ; mise-en-ligne attend tests et ecrans"
+      },
+      {
+        "cas": "La recette dure déjà 7 à 9 minutes avec une limite de 15 : ajouter 3 minutes à la suite ralentirait tous les fils",
+        "fait": true,
+        "preuve": "tâche ecrans à part, sans attendre tests ; 2 min 45 contre 7 à 8 min pour npm test, donc rien de plus à attendre"
+      },
+      {
+        "cas": "Même commande lancée sous Windows sur le PC, sans administrateur",
+        "fait": true,
+        "preuve": "Aucun sudo ni chemin Linux (tests/tests-ecran.test.js : version du navigateur). Pas essayé sur un vrai Windows"
+      },
+      {
+        "cas": "Un lot arrive pendant l'attente d'une heure : scripts/cadence.mjs le reprend et relance ses propres contrôles",
+        "fait": true,
+        "preuve": "tests/tests-ecran.test.js : scripts/cadence.mjs relance les écrans après npm test"
+      },
+      {
+        "cas": "Un test ordinaire qui parle de Playwright sans ouvrir de navigateur (plan-tests), ou le test de ce programme lui-même",
+        "fait": true,
+        "preuve": "tests/tests-ecran.test.js : plan-tests et ce fichier ne sont pas pris"
+      },
+      {
+        "cas": "Playwright installé par ce programme, puis npm test relancé au 2e essai de mise en ligne",
+        "fait": true,
+        "preuve": "Verrou respecté : 11 ajouts, aucun changement de version, package.json inchangé (2e relecture)"
+      },
+      {
+        "cas": "Playwright présent mais Chromium absent ou d'une autre version",
+        "fait": true,
+        "preuve": "tests/tests-ecran.test.js : installation : démarrage d'essai, 3 essais, puis refus avec la raison"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/tests-ecran.test.js : résultat coupé ou sans résumé = rouge",
+      "service_sature": "tests/tests-ecran.test.js : 3 essais puis refus avec la raison ; simulé aussi par la 1re relecture avec un faux npm",
+      "donnee_absente": "tests/tests-ecran.test.js : zéro test ou fichier vide = rouge ; aucun fichier trouvé = rouge (1re relecture)"
+    },
+    "tests": "npm test : 6 762 réussis, 0 échec (22/12, 22 h 26) ; écrans : 33 réussis, 0 sauté",
+    "retour_arriere": "git revert du lot : la recette redevient comme avant, aucune donnée touchée",
+    "controle_en_ligne": "Lire le journal du premier passage de recette avec la tâche ecrans : 0 sauté, durée"
+  }
+}

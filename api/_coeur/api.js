@@ -359,7 +359,8 @@ export const sourcesSures = (c) => etatSources(c).catch((e) => { console.warn('�
 // leur état inconnu y sont dits, pas ceux des autres robots (copie de la sauvegarde, rangement de nuit)
 const LIES_ATTENTES = ['tri', 'memoire'];
 async function pourAttentes(s) {
-  const noms = (await import('../_orga_robots.js')).ROBOTS.filter((r) => LIES_ATTENTES.includes(r.id)).map((r) => r.nom);
+  const D = await import('../_departs_robots.js'); // 22/12 : « Tri des mails : ne part plus » compte aussi
+  const noms = [...(await import('../_orga_robots.js')).ROBOTS.filter((r) => LIES_ATTENTES.includes(r.id)).map((r) => r.nom), ...['tri-mails.yml'].filter((f) => D.DEPARTS[f]).map((f) => D.nomDepart(D.DEPARTS[f].nom))];
   const lie = (m) => m && (m.source !== 'D6' || !/\(([^)]*)\)/.test(m.texte) || noms.some((n) => m.texte.includes(n)));
   return { manque: s.manque.filter(lie), alertes: s.alertes.filter((a) => noms.includes(a.robot)) };
 }

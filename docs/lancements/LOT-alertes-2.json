@@ -1,0 +1,123 @@
+{
+  "lot": "alertes-2",
+  "demande": [
+    "Si la base refuse d'écrire (lecture seule, 25006), le robot devient rouge avec ce texte précis, et une trace part hors de la base ; le premier passage qui écrit doit le voir",
+    "Ajouter la place libre du disque (node_filesystem_avail_bytes et node_filesystem_size_bytes) à la réponse de op=garde quoi=mesures"
+  ],
+  "existant": "Aucun contrôle d'écriture aujourd'hui : lu dans api/_souvenirs.js, une base qui refuse d'écrire compte des « lignes refusées » et la Mémoire répond quand même ok. l'étape d'alerte de la Mémoire appelle alerte() de api/_garde.js, qui écrit déjà au Journal Notion quand la base refuse. api/_taille_base.js lit déjà la page des métriques : même lecture réutilisée pour le disque",
+  "preuve_de_fin": "Un test par cas ; puis en ligne : l'étape « La base accepte-t-elle les écritures ? » passe au vert dans la Mémoire, et l'étape des compteurs affiche le disque (libre et total)",
+  "cas_reels": [
+    {
+      "cas": "La base refuse d'écrire : « cannot execute INSERT in a read-only transaction » (25006)",
+      "attendu": "robot Mémoire rouge dans GitHub avec « la base refuse d'écrire : LECTURE SEULE (25006) », étapes suivantes pas faites, l'alerte habituelle part au Journal Notion",
+      "piege": false
+    },
+    {
+      "cas": "Disque plein (53100)",
+      "attendu": "rouge aussi, avec « DISQUE PLEIN (53100) »",
+      "piege": true
+    },
+    {
+      "cas": "Mode lecture seule posé par Supabase, mais l'appli écrit encore (son accès ouvre ses écritures à part)",
+      "attendu": "vert : le contrôle dit ce que la base fait vraiment ; le réglage, s'il est dans les métriques, est affiché avec la place",
+      "piege": true
+    },
+    {
+      "cas": "La base accepte l'écriture",
+      "attendu": "rien à dire, la Mémoire continue comme avant ; une seule petite ligne d'état, toujours la même",
+      "piege": false
+    },
+    {
+      "cas": "La base est lente ou coupée une fois (délai dépassé, 503)",
+      "attendu": "redemandé pendant 40 s au plus ; toujours en échec = avertissement, la Mémoire continue et juge elle-même",
+      "piege": true
+    },
+    {
+      "cas": "Un autre refus de la base (droit refusé, colonne absente)",
+      "attendu": "avertissement avec le code, jamais dit « lecture seule »",
+      "piege": true
+    },
+    {
+      "cas": "OneDrive déconnecté",
+      "attendu": "le contrôle marche quand même : il ne demande aucun accès OneDrive",
+      "piege": true
+    },
+    {
+      "cas": "Copie du dépôt ratée dans le robot",
+      "attendu": "avertissement, la Mémoire suit sa route d'aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Le message brut de la base",
+      "attendu": "jamais recopié dans le journal public de GitHub : seulement le code",
+      "piege": true
+    },
+    {
+      "cas": "Le passage dure plus longtemps",
+      "attendu": "temps permis du robot augmenté d'autant : la fin (alerte, compteurs) n'est pas coupée",
+      "piege": true
+    },
+    {
+      "cas": "Métriques avec plusieurs disques",
+      "attendu": "chacun avec son point de montage, libre et total en Mo ; les disques en mémoire vive (tmpfs) écartés",
+      "piege": false
+    },
+    {
+      "cas": "Disque plein dans les métriques : libre = 0",
+      "attendu": "0 affiché, jamais « inconnu »",
+      "piege": true
+    },
+    {
+      "cas": "Métriques du disque absentes ou taille totale à zéro",
+      "attendu": "disque vide (null), la taille de la base est rendue quand même",
+      "piege": true
+    },
+    {
+      "cas": "Taille de la base absente mais disque lisible",
+      "attendu": "le disque est rendu quand même",
+      "piege": true
+    },
+    {
+      "cas": "Passage du soir avec la base fermée ou le disque plein",
+      "attendu": "l'étape des compteurs tourne quand même : la place du disque est dite justement ce jour-là",
+      "piege": true
+    },
+    {
+      "cas": "Disque presque plein, la petite ligne passe encore",
+      "attendu": "vert : le vrai témoin est la place libre du disque, affichée chaque soir",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "redemandée pendant 40 s au plus, puis avertissement, jamais « lecture seule » sans le code",
+    "service_sature": "pareil : avertissement, la Mémoire continue",
+    "donnee_absente": "métrique du disque ou réglage absent = null, dit tel quel"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot alertes-1 codé, tests à 0 échec ; demande du fil Audit du 22/12 à 21 h 34, base à 631 Mo pour 500 permis"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Aucun autre fil ne touche memoire.yml, api/_taille_base.js, api/_home_ops.js (22/12, 21 h 50)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "default_transaction_read_only lu à 21 h 31 : off ; page des métriques déjà lue chaque soir par l'appli"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Mémoire arrêtée à tort : seulement si le code 25006 ou 53100 est lu ; 40 s de plus au pire par passage, temps permis relevé d'une minute ; public : point de montage et taille seulement"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; la clé d'état « garde:ecriture » reste, une ligne sans effet"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a147d00250a49c60a (lecture seule)",
+    "verdict": "pro",
+    "avis": "Un premier avis « non » (aab34f452d93b0c51) a fait refaire le lot : la base peut être en lecture seule alors que l'appli écrit encore, le contrôle dit donc ce que la base fait vraiment. Deuxième avis « pro », aucun point grave ; ses points moyens sont repris : avertir dès que ok n'est pas vrai, compteurs du soir gardés, délai de l'écriture borné à 10 s, code lu dans le champ prévu."
+  }
+}

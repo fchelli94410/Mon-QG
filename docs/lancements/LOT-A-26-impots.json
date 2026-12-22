@@ -1,0 +1,119 @@
+{
+  "lot": "A-26-impots",
+  "demande": [
+    "Les avis de CFE et de taxe foncière de l'exercice, un par bien et par commune, chacun relié à son débit en banque",
+    "La case 244 (impôts et taxes) calculée depuis les avis prouvés et comparée au cabinet, écart expliqué",
+    "Ce qui n'est pas prouvé reste listé avec la raison ; module à part, sans toucher classement.js, classement-verdicts.js ni liasse.js"
+  ],
+  "existant": "Avis déjà notés en base (type avis-impot), liens pièce/débit de compta/preuves/joindre.js, règles de banque tf, cfe et th de config/classement.json, part exacte de compta/preuves/quote-part.js, part privée (part-privee.js), liste des biens à quote-part non prouvée (config-lmnp.js), branchement et fraîcheur de fin-lmnp.js : tout est réutilisé ; aucun calcul de la 244 depuis les avis n'existe aujourd'hui (liasse.js part du FEC du cabinet)",
+  "preuve_de_fin": "Après un passage du robot Classement, la fin d'année LMNP rend pour l'exercice clos : le total prouvé du dossier du projet refaire-zero/attendu-a26-244.md, les deux biens à quote-part et la taxe d'habitation à prouver, rien au total pour eux, les écarts avec le cabinet nommés",
+  "cas_reels": [
+    {
+      "cas": "Taxe foncière d'un bien loué en entier, avis relié à un débit du même montant",
+      "attendu": "ligne prouvée pour le montant de l'avis",
+      "piege": false
+    },
+    {
+      "cas": "Cotisation foncière des entreprises, scan lu par OCR, avis sans bien, relié à son débit",
+      "attendu": "ligne prouvée en entier, sans bien, preuve OCR dite",
+      "piege": false
+    },
+    {
+      "cas": "Un seul avis foncier pour plusieurs lots dont un seul est en location meublée (bien absent de quotePartAProuver, donc listé dans la config impots_taxes)",
+      "attendu": "à prouver, montant de l'avis montré, rien dans le total",
+      "piege": true
+    },
+    {
+      "cas": "Bien à usage mixte, clé de la part louée pas encore prouvée",
+      "attendu": "à prouver, clé lue dans la part privée, jamais recopiée ni recalculée",
+      "piege": true
+    },
+    {
+      "cas": "Taxe d'habitation payée depuis un compte suivi (elle peut être due par l'occupant, ou par le loueur pour un meublé gardé à sa disposition)",
+      "attendu": "jamais comptée d'office : à prouver tant que l'occupant redevable n'est pas établi",
+      "piege": true
+    },
+    {
+      "cas": "Le même avis rangé deux fois (même numéro)",
+      "attendu": "compté une seule fois, doublon dit",
+      "piege": true
+    },
+    {
+      "cas": "Avis d'une autre année que l'exercice mais débité dans l'exercice",
+      "attendu": "à prouver, rien au total : date de mise en recouvrement à lire (CGI art. 39, 1, 4°)",
+      "piege": true
+    },
+    {
+      "cas": "Avis payé en plusieurs débits, ou débit plus grand que l'avis (majoration)",
+      "attendu": "prouvé seulement si la somme des débits est égale à l'avis au centime ; sinon à prouver, majoration jamais comptée (CGI art. 39, 2)",
+      "piege": true
+    },
+    {
+      "cas": "Débit de taxe foncière ou de CFE sans avis relié (dont l'acompte de CFE de juin)",
+      "attendu": "à prouver : débit sans avis ; le solde relié à son avis reste compté, la case est incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Bien loué sans aucun avis foncier de l'exercice",
+      "attendu": "à prouver : avis absent, jamais zéro prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Avis rangé dans un autre domaine (perso ou société)",
+      "attendu": "ni dans le total ni à prouver pour la location meublée",
+      "piege": true
+    },
+    {
+      "cas": "Avis de dégrèvement (montant négatif), ou crédit d'impôt sur un compte suivi",
+      "attendu": "à prouver, jamais ignoré ni compté : l'année visée décide du compte (année antérieure = produit hors 244)",
+      "piege": true
+    },
+    {
+      "cas": "Écriture du cabinet sur un compte 63 d'un montant différent de tout avis prouvé",
+      "attendu": "écart nommé avec son montant ; écriture au même montant : égale, prise une seule fois",
+      "piege": true
+    },
+    {
+      "cas": "Avis foncier sans bien, ou bien inconnu de la liste des biens",
+      "attendu": "à prouver : bien non identifié ; seule la CFE, reconnue par la règle de son débit, compte sans bien",
+      "piege": true
+    },
+    {
+      "cas": "Avis de l'exercice sans débit dans l'exercice (impayé au 31/12)",
+      "attendu": "à prouver, montant de l'avis montré, rien au total",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "montant, date ou lien illisible : la ligne est à prouver avec sa raison, jamais comptée ; une exception du module est rangée en erreur à part, les autres contrôles de fin d'année restent",
+    "service_sature": "aucun appel réseau dans le module ; une panne de lecture de la base en amont rend la fin d'année en erreur ou périmée, règle existante gardée",
+    "donnee_absente": "aucun avis, aucune ligne de banque ou FEC absent : total prouvé vide et case à prouver avec la raison, jamais un zéro prouvé"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (sonnet), second avis du 22/12/2026",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : sept manques (bien à plusieurs lots compté en entier, avis sans bien, critère de l'année, dégrèvement, acompte de CFE, majoration, taxe d'habitation exclue d'office), tous ajoutés aux cas. Second avis « pro ». À respecter en codant : pour la CFE, montant de l'avis = net à payer (solde) ; quand la clé du bien mixte sera prouvée, ne pas réduire la charge sans regarder le statut (en non professionnel la charge reste entière)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Attendu écrit et relu avant le code ; avis de CFE noté et relié en base le 22/12 ; l'action 25 (clé du bien mixte) n'est pas finie : la ligne reste à prouver et sera reprise sans changer le module"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Accord du fil LMNP le 22/12 (case 244 confiée à ce fil) ; branches récentes regardées : aucune ne modifie fin-lmnp.js ni config/fin-lmnp.json"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Six avis de l'exercice en base, tous reliés à un débit ; FEC et jeu des relevés rangés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Total présenté comme sûr alors qu'une ligne manque : le statut de la case est à prouver tant qu'une ligne l'est ; versions des sources changées : la liasse rangée est périmée jusqu'au prochain passage du robot"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis un passage du robot Classement ; rien n'est supprimé en base"
+    }
+  }
+}

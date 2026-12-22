@@ -1,0 +1,128 @@
+{
+  "lot": "A23a",
+  "demande": [
+    "Action 23 (acquisitions 2025 par composants) : lever le blocage « FEC non complet » par un vrai test, jamais par un interrupteur",
+    "Action 58 (cessions) : le même test sert aux cessions (à-nouveaux égaux au bilan de l'an dernier, débit = crédit, numéros sans trou)"
+  ],
+  "existant": "Aucun contrôle de complétude du FEC (fecComplet = false en dur dans compta/preuves/fin-lmnp.js) ; réutilisés : ligne-fec.js (lecture stricte), ouverturePrise (acquisitions-preuves.js), liasse-entiere.js › comptesDuFec et api/_liasse_is.js › liasseIS (cases du FEC, un seul calcul), liasse-pages.js et liasse.js › lireCases2033B (cases déposées)",
+  "preuve_de_fin": "Tests sur FEC inventés ; puis, en ligne après le robot Classement, la raison « fec-non-complet » a disparu des cessions et des acquisitions 2025, et fin_lmnp.completude.fec porte les cinq contrôles réussis ; aucun montant de la liasse ne change",
+  "cas_reels": [
+    {
+      "cas": "FEC réel de l'exercice : une seule suite de numéros pour tous les journaux, du premier au dernier sans trou ; chaque journal pris seul a des trous",
+      "attendu": "complet : numérotation unique, permise par BOI-CF-IOR-60-40-20 § 100",
+      "piege": false
+    },
+    {
+      "cas": "FEC numéroté par journal, chaque journal de 1 à n sans trou",
+      "attendu": "complet : numérotation propre à chaque journal, permise par le même § 100",
+      "piege": false
+    },
+    {
+      "cas": "Une écriture du milieu manque (trou dans la suite), le total débit = crédit reste juste",
+      "attendu": "non complet, raison « numero-manquant » avec les numéros",
+      "piege": true
+    },
+    {
+      "cas": "Les dernières écritures manquent : aucun trou visible, chaque écriture équilibrée",
+      "attendu": "non complet dès qu'une case de la 2033-A, de la 2033-B ou de la 2033-C déposées change à l'euro",
+      "piege": true
+    },
+    {
+      "cas": "Dernière écriture manquante qui ne change aucune case du bilan : un achat au compte 21 payé par un autre compte 21",
+      "attendu": "non complet : augmentations ou diminutions de la 2033-C (cases 492 et 494) différentes des débits et crédits 20/21 hors ouverture",
+      "piege": true
+    },
+    {
+      "cas": "Même numéro utilisé dans deux journaux alors que la suite n'est pas complète par journal",
+      "attendu": "non complet, raison « numero-en-double »",
+      "piege": true
+    },
+    {
+      "cas": "Une écriture déséquilibrée compensée par une autre : total général juste",
+      "attendu": "non complet, raison « ecriture-desequilibree »",
+      "piege": true
+    },
+    {
+      "cas": "Ouverture différente de la clôture de l'an dernier, ou FEC de l'an dernier absent",
+      "attendu": "non complet, raison « ouverture-non-prouvee »",
+      "piege": false
+    },
+    {
+      "cas": "Numéro d'écriture absent, avec lettres ou zéro devant (« 07 »)",
+      "attendu": "non complet, raison « numero-illisible » : jamais corrigé en silence",
+      "piege": true
+    },
+    {
+      "cas": "Case de la 2033-A ou de la 2033-C illisible sur la page scannée",
+      "attendu": "non complet, raison « cloture-non-lue » : jamais prise pour zéro",
+      "piege": true
+    },
+    {
+      "cas": "Écritures non chronologiques dans un journal (une inversion en AC, une en OD dans le vrai FEC)",
+      "attendu": "signalé, sans bloquer : l'ordre n'enlève aucune écriture",
+      "piege": true
+    },
+    {
+      "cas": "Dernière écriture manquante de quelques centimes, ou entre deux comptes d'une même case",
+      "attendu": "non détectable par la liasse : limite écrite dans le résultat, jamais tue ; aucune case de la liasse n'en dépend",
+      "piege": true
+    },
+    {
+      "cas": "Un journal entier manque alors que chaque journal a sa propre numérotation",
+      "attendu": "non complet par la comparaison à la liasse déposée",
+      "piege": true
+    },
+    {
+      "cas": "La suite ne commence pas à 1",
+      "attendu": "non complet, raison « numero-manquant »",
+      "piege": true
+    },
+    {
+      "cas": "Un même numéro porte deux dates d'écriture",
+      "attendu": "non complet, raison « numero-en-double »",
+      "piege": true
+    },
+    {
+      "cas": "Case imprimée vide sur la liasse (diminutions, par exemple) et 0 au FEC",
+      "attendu": "égal : une case vide imprimée vaut 0, une case illisible bloque",
+      "piege": true
+    },
+    {
+      "cas": "Nombre de lignes du FEC de l'exercice différent du nombre annoncé par son jeu de faits",
+      "attendu": "exception déjà levée par api/_compta_base.js › lignesFec avant le calcul : rien n'est rangé",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne du FEC ou page de la liasse illisible : non complet avec sa raison, jamais une exception",
+    "service_sature": "Sans objet : fonction pure, sans réseau ; une panne de lecture en amont donne déjà fecPrec ou pages absents, donc non complet",
+    "donnee_absente": "FEC, page 2033-A, 2033-B ou 2033-C, ouverture absents : non complet avec sa raison (les blocages d'aujourd'hui restent)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a8a9e28fb6715d4bf (indépendant, lecture seule)",
+    "verdict": "pro",
+    "avis": "Pro avec ajouts, tous repris ci-dessus : comparer aussi la 2033-B et les amortissements de la 2033-C (deux retraits sur 239 restaient invisibles, quelques centimes), écrire la limite restante, journal entier absent, suite qui ne commence pas à 1, numéro à deux dates, case vide contre illisible, écrire « égal par case » et jamais « compte prouvé », fecComplet recalculé par le contrôle depuis les preuves, texte completude.fec.pourquoi à corriger"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Ouverture 2025 égale à la clôture 2024 (action 57) et liasse lue en ligne"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil LMNP consulté le 22/12 : il code classement.js, _compta_faits_classement.js et rangerBanque ; le fil des déficits code prets-plus-un-an.js ; aucun de ces fichiers n'est touché ici"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "FEC 2025 et 2024, pages 2033-A et 2033-C déposées : présents en base, essayés en lecture seule : suite sans trou, clôture égale sur toutes les cases, augmentations égales"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Faux « complet » : cinq contrôles indépendants exigés ensemble ; aucun chiffre n'en dépend, seulement la levée d'une raison ; les autres raisons restent"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot par la recette, puis robot Classement : le résultat est recalculé en entier, aucune donnée source n'est modifiée"
+    }
+  }
+}
