@@ -96,11 +96,19 @@ test('A24b : douteux, même n° sur deux biens, versement non lu, devise, net nu
   assert.equal(un(s, '2026-01-01', l({ montant_ligne: undefined })).total_lu, 24000); // anciens faits : net = bruts − frais
 });
 
+test('A24b : Airbnb : long séjour (28 nuits ou plus), mensualités possibles : cause, aucun montant', () => {
+  const s = S('H1', '2025-12-31', '2026-02-10', 'airbnb', { nuits: 41 });
+  const r = un(s, '2026-01-01'); assert.deepEqual([r.total_lu, dit(r, /mensualités/).length], [null, 1]);
+});
+
 test('A24b : Abritel : dates longues, exports en double comptés une fois, relevé annuel, export arrêté avant la fin de l’année', () => {
   const f = (date) => [cle('abritel'), { date, reference: 'HA-1', devise: 'EUR', champs: { propriete: '1', arrivee: '30 décembre 2025', depart: '1 janvier 2026', brut: 20000, deductions: 1600, paiement: 18400 } }]; // inventé
   const s = S('HA-1', '2025-12-30', '2026-01-01', 'abritel'), b = (x = {}) => [bien('bx', [s], ['abritel'], x)];
   const r = calcul(b(), [], { faits: { airbnb: [], abritel: [[f('2026-01-04')], [f('2026-01-04')]] } });
   assert.deepEqual([r.total_lu, r.complet, r.sejours.length], [18400, true, 1]);
+  // ligne pas encore payée d'un ancien export : ne bloque pas la même réservation payée dans le plus récent
+  const u = calcul(b(), [], { faits: { airbnb: [], abritel: [[f(null)], [f('2026-01-04')]] } });
+  assert.deepEqual([u.total_lu, u.complet], [18400, true]);
   const p = calcul(b({ preuves_annuelles: [{ plateforme: 'abritel', prouvee: false, sejours_lus: 1, sejours_releves: 2 }] }), [], { faits: { airbnb: [], abritel: [[f('2026-01-04')]] } }, { couverture: { abritel: { paiement_max: '2025-09-20' } } });
   assert.equal(p.complet, false); assert.match(dit(p, /relevé annuel/)[0].cause, /1 séjour\(s\) lu\(s\), 2 au relevé/); assert.match(dit(p, /dernier versement/)[0].cause, /20\/09\/2025/);
   const w = calcul(b(), [], { faits: { airbnb: [], abritel: [[f('2025-12-29')]] }, lignes: [{ id: 'k', compte: 'BQ', montant: 18400, date: '2025-12-31', libelle: 'ABRITEL' }] }); // inventé

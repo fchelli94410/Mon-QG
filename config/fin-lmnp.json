@@ -142,7 +142,7 @@
         ],
         "sens": "debit",
         "compte_od": "418100",
-        "nom": "produits à recevoir (séjours finis non versés)",
+        "nom": "produits à recevoir (séjours versés après la clôture)",
         "extourne": true,
         "comparaison": "cloture",
         "compte_produit": "706000",

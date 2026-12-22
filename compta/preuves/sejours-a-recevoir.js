@@ -17,7 +17,7 @@ import { cleDoc } from '../../api/_faits.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').regularisation;
 const SOURCES = req('../../config/intermediaires.json').sources;
-const COMPTE = '418', LUES = ['airbnb', 'abritel'];
+const COMPTE = '418', LUES = ['airbnb', 'abritel'], LONG_SEJOUR = 28;
 export const VERSION_SEJOURS_A_RECEVOIR = 'sejours-a-recevoir-1';
 const entier = (/** @type {any} */ n) => (Number.isSafeInteger(n) ? n : null);
 const plus = (/** @type {string} */ d, /** @type {number} */ n) => { let x = d; for (let i = 0; i < n; i += 1) x = jourSuivant(x); return x; };
@@ -52,7 +52,9 @@ export async function lireFaitsSejours(fx, nuits) {
 function lignesDe(pf, docs, src) {
   if (pf === 'abritel') {
     const { uniques } = lignesUniques(docs.map((faits, i) => ({ doc: `d${i}`, modifie: null, faits: parPosition(faits) })));
-    return uniques.map(({ cle, v }) => ({ cle, code: v.reference, date: v.date, devise: v.devise, sejour: true, debut: dateLongue(v.champs.arrivee) || null,
+    // ancien export : ligne pas encore payée (date vide) d'une réservation payée dans un export plus récent, écartée (relecture, MOYEN 1)
+    const payees = new Set(uniques.filter(({ v }) => v.date).map(({ v }) => v.reference));
+    return uniques.filter(({ v }) => v.date || !payees.has(v.reference)).map(({ cle, v }) => ({ cle, code: v.reference, date: v.date, devise: v.devise, sejour: true, debut: dateLongue(v.champs.arrivee) || null,
       brut: entier(v.champs.brut), frais: entier(v.champs.deductions), net: entier(v.champs.paiement) }));
   }
   return docs.flatMap((faits) => parPosition(faits)).filter(([, v]) => v.champs.type !== PAYOUT).map(([cle, v]) => {
@@ -115,6 +117,8 @@ export function sejoursARecevoir({ an, fec, journauxOuverture, nuits, faits, lig
     if (l.devise !== src[s.plateforme].devise) { dire('versement dans une autre devise que celle de la configuration', qui); continue; }
     if (l.net === null || l.brut === null || l.frais === null || l.brut - l.frais !== l.net) { dire('montants du versement absents ou contradictoires (brut, frais, net)', qui); continue; }
     if (l.net <= 0 || l.brut < l.net) { dire('versement nul ou négatif, ou frais négatifs : jamais un produit à recevoir', { ...qui, montant: l.net }); continue; }
+    // Airbnb paie les longs séjours par mensualités : le premier versement ne couvre pas toutes les nuits
+    if (s.plateforme === 'airbnb' && s.nuits >= LONG_SEJOUR) { dire(`séjour de ${s.nuits} nuits : versé par mensualités possible, part de l’exercice non calculée`, { ...qui, montant: l.net }); continue; }
     sejours.push({ cle: `recevoir-${an}-${s.plateforme}-${s.code}`, bien: s.bien, plateforme: s.plateforme, code: s.code, debut: s.arrivee, fin: s.depart, net: l.net, brut: l.brut, verse_le: l.date, fait: l.cle, lu: true, raisons: ['versement-suivant-non-controle'] });
   }
   // lignes versées après le 31/12 hors des séjours gardés : résolution, annulation indemnisée, séjour ancien ou absent du jeu « nuits »
