@@ -1,0 +1,116 @@
+{
+  "lot": "alertes-2",
+  "objet": "La base refuse d'écrire = robot rouge avec la raison ; place libre du disque",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agents indépendants aef84d6c12d14eb3b et a4aee0340db576a70",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7f5e51df875788c879e07b8587c5d14bf6e0ae78",
+  "relu": "4fb9f14305d8576bdc24dd61074775e5b05e8332",
+  "rapport": "docs/lots/LOT-alertes-2-relecture.md",
+  "rapport_sha256": "e64ced05ddf1838d66c6c5732c8599b861b58c6da9f9a52c87215b625005613d",
+  "fin": {
+    "points": [
+      {
+        "demande": "Si la base refuse d'écrire (lecture seule, 25006), le robot devient rouge avec ce texte précis, et une trace part hors de la base ; le premier passage qui écrit doit le voir",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge » ; l'étape d'alerte existante écrit au Journal Notion ; première étape de chaque passage de la Mémoire"
+      },
+      {
+        "demande": "Ajouter la place libre du disque (node_filesystem_avail_bytes et node_filesystem_size_bytes) à la réponse de op=garde quoi=mesures",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « mesures : le disque est rendu avec la taille » : « disque » et « lecture_seule » dans la réponse de quoi=mesures"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "La base refuse d'écrire : « cannot execute INSERT in a read-only transaction » (25006)",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge » (étape jouée pour de vrai) et tests/ecriture-base.test.js « écriture acceptée = ok ; 25006 et 53100 »"
+      },
+      {
+        "cas": "Disque plein (53100)",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge », DISQUE PLEIN"
+      },
+      {
+        "cas": "Mode lecture seule posé par Supabase, mais l'appli écrit encore (son accès ouvre ses écritures à part)",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « réglage lecture seule » : affiché, ne décide pas du rouge"
+      },
+      {
+        "cas": "La base accepte l'écriture",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « une seule ligne, toujours la même clé » et tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge »"
+      },
+      {
+        "cas": "La base est lente ou coupée une fois (délai dépassé, 503)",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge » : 503 puis bon = vert ; toujours en échec = avertissement (nouvel essai si le premier finit en 10 s)"
+      },
+      {
+        "cas": "Un autre refus de la base (droit refusé, colonne absente)",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « autre refus, base lente ou coupée »"
+      },
+      {
+        "cas": "OneDrive déconnecté",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « op=base-ecriture : jeton GitHub obligatoire, aucun accès OneDrive »"
+      },
+      {
+        "cas": "Copie du dépôt ratée dans le robot",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge », copie ratée"
+      },
+      {
+        "cas": "Le message brut de la base",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « jamais le message brut » et tests/ecriture-base.test.js « passage du soir, base fermée »"
+      },
+      {
+        "cas": "Le passage dure plus longtemps",
+        "fait": true,
+        "preuve": "tests/reprise-robots.test.js « pire cas : chaque tâche finit avant sa limite » et tests/scans.test.js (11 min)"
+      },
+      {
+        "cas": "Métriques avec plusieurs disques",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « disques : libre et total par point de montage »"
+      },
+      {
+        "cas": "Disque plein dans les métriques : libre = 0",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « disques : libre et total par point de montage », libre 0"
+      },
+      {
+        "cas": "Métriques du disque absentes ou taille totale à zéro",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « disques : libre et total par point de montage », absent = null"
+      },
+      {
+        "cas": "Taille de la base absente mais disque lisible",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « mesures : le disque est rendu avec la taille, et même quand la taille manque »"
+      },
+      {
+        "cas": "Passage du soir avec la base fermée ou le disque plein",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « passage du soir, base fermée » et condition de l’étape vérifiée dans tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge »"
+      },
+      {
+        "cas": "Disque presque plein, la petite ligne passe encore",
+        "fait": true,
+        "preuve": "tests/ecriture-base.test.js « mesures : le disque est rendu avec la taille » : la place libre est rendue chaque soir"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge » : avertissement, jamais « lecture seule »",
+      "service_sature": "tests/reprise-robots.test.js « mémoire : base qui refuse d’écrire = rouge » : 503 redemandé puis avertissement, la mémoire continue",
+      "donnee_absente": "tests/ecriture-base.test.js « disques : libre et total par point de montage » : absent = null"
+    },
+    "tests": "Suite complète en 3 parties sur le commit relu : 0 échec ; eslint et tsc à 0 erreur",
+    "retour_arriere": "git revert du lot ; la clé d'état garde:ecriture reste, sans effet",
+    "controle_en_ligne": "Juste après : lancer « Mémoire totale » sur main, lire l'étape « La base accepte-t-elle les écritures ? » et le disque dans l'étape des compteurs"
+  }
+}

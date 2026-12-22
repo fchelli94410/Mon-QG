@@ -1,0 +1,142 @@
+{
+  "lot": "alertes-1",
+  "demande": [
+    "C5 : un robot qui ne part plus du tout n'est vu que pour la mémoire et la copie de la sauvegarde : l'étendre à tous les robots programmés"
+  ],
+  "existant": "api/_orga_robots.js › surveillerRobots, lancé à chaque passage du tri, sait déjà ouvrir et fermer l'alerte d'un robot arrêté (« arrete », « alerte_ici ») pour la mémoire (8 h) et la copie (30 h) : repris tel quel, avec de nouvelles entrées ; alerte et retabli de api/_garde.js",
+  "preuve_de_fin": "Un test qui refuse tout robot programmé absent de la liste suivie ; un test par cas ; puis en ligne, après un passage du tri : robots:etat montre les 10 robots suivis avec la date de leur dernier départ programmé, la même que dans GitHub",
+  "cas_reels": [
+    {
+      "cas": "Fiches des pièces : dernier départ programmé il y a 31 h",
+      "attendu": "alerte « Fiches des pièces : ne part plus », avec la date du dernier départ",
+      "piege": false
+    },
+    {
+      "cas": "Même robot toujours arrêté aux passages suivants",
+      "attendu": "pas de deuxième alerte",
+      "piege": true
+    },
+    {
+      "cas": "Robot reparti après l'alerte",
+      "attendu": "alerte fermée toute seule au passage suivant du tri",
+      "piege": false
+    },
+    {
+      "cas": "Robot parti il y a 20 h mais en échec",
+      "attendu": "pas d'alerte « ne part plus » : son échec est signalé par lui-même",
+      "piege": true
+    },
+    {
+      "cas": "Robot lancé à la main hier, plus aucun départ programmé depuis 3 jours",
+      "attendu": "alerte : un passage à la main ne prouve pas que l'horaire marche",
+      "piege": true
+    },
+    {
+      "cas": "Départ en retard d'une heure",
+      "attendu": "pas d'alerte (30 h de tolérance, robots quotidiens ou plus fréquents)",
+      "piege": true
+    },
+    {
+      "cas": "GitHub ne répond pas, ou réponse illisible",
+      "attendu": "état inconnu dit une seule fois pour tous les départs, aucune alerte ouverte ni fermée",
+      "piege": true
+    },
+    {
+      "cas": "Alerte ouverte, puis GitHub muet, puis robot reparti",
+      "attendu": "l'alerte se ferme quand même",
+      "piege": true
+    },
+    {
+      "cas": "État robots:etat perdu alors qu'une alerte est ouverte, robot reparti",
+      "attendu": "alerte retrouvée au journal technique et fermée",
+      "piege": true
+    },
+    {
+      "cas": "Robot absent de la liste des départs, qui remonte à plus de 30 h",
+      "attendu": "compté comme plus parti",
+      "piege": false
+    },
+    {
+      "cas": "Liste des départs trop courte pour remonter à 30 h, robot absent",
+      "attendu": "état inconnu, jamais une fausse alerte",
+      "piege": true
+    },
+    {
+      "cas": "Robot programmé ajouté aujourd'hui, jamais parti",
+      "attendu": "pas d'alerte pendant ses 48 premières heures (date écrite dans la liste)",
+      "piege": true
+    },
+    {
+      "cas": "Mémoire et sauvegarde arrêtées",
+      "attendu": "une seule alerte chacune, celle qui existe déjà",
+      "piege": true
+    },
+    {
+      "cas": "Passage « T6 seul » de la mémoire",
+      "attendu": "ne compte pas : la mémoire garde sa surveillance à elle",
+      "piege": true
+    },
+    {
+      "cas": "Taux BCE : programmé en janvier seulement",
+      "attendu": "pas suivi ici, exception écrite avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau robot programmé ajouté dans le dépôt sans être dans la liste",
+      "attendu": "test rouge : mise en ligne bloquée",
+      "piege": true
+    },
+    {
+      "cas": "Robot retiré de la liste alors que son alerte est ouverte",
+      "attendu": "alerte fermée au passage suivant",
+      "piege": true
+    },
+    {
+      "cas": "Dix robots arrêtés d'un coup",
+      "attendu": "trois alertes par passage du tri au plus, les autres au passage suivant et déjà rouges à l'écran : le tri n'est pas ralenti",
+      "piege": true
+    },
+    {
+      "cas": "Liste avec un fichier sans horaire, ou un horaire retiré du robot",
+      "attendu": "test rouge, sinon l'alerte resterait ouverte pour toujours",
+      "piege": true
+    },
+    {
+      "cas": "Le tri des mails lui-même ne part plus",
+      "attendu": "alerte, et « J'attends » dit que la liste n'est peut-être pas à jour",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "GitHub illisible = état inconnu, aucune alerte ouverte ni fermée, relu au passage suivant",
+    "service_sature": "un seul appel GitHub pour tous les robots, délai de 8 s, jamais bloquant pour le tri (borne déjà en place)",
+    "donnee_absente": "robot jamais vu = « ne part plus » seulement si la liste couvre 30 h et s'il est suivi depuis plus de 48 h, sinon inconnu"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "reprise-1 en ligne et contrôlée ; reprise-2 relue « pro » et en recette (ba5c7800). Le grand lot « alertes » a reçu un avis « non » : découpé ; ici C5 seul, ses remarques MOYEN sur C5 sont des cas. C7 mis de côté avec le fil des scans"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Aucune des 20 dernières branches ne touche api/_orga_robots.js (22/12, 21 h 40) ; aucun robot modifié dans ce lot"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Appel lu à la main le 22/12 à 21 h 45 : 100 derniers départs programmés, depuis le 19/12 à 3 h 13, les 12 robots y sont, chemin du fichier donné par « path »"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Fausse alerte : 30 h, retards réels vus au plus 40 min ; alerte bloquée : fermeture retentée et recherche au journal ; tri ralenti : borne déjà en place, 3 alertes par passage"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; une alerte « ne part plus » encore ouverte se ferme par op=garde quoi=retabli ; aucune donnée changée, sauf robots:etat, refait à chaque passage. La surveillance (surveillance.yml), sans horaire, n'est pas couverte : dit au coordinateur"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant ad60592d50176c586 (lecture seule)",
+    "verdict": "pro",
+    "avis": "Aucun point grave. Cinq points moyens repris dans le code ou les cas : date du dernier départ dans l'alerte, tri des mails relié à « J'attends », fermeture d'après le journal technique, réglages d'exemple, 10 robots suivis et non 11."
+  }
+}
