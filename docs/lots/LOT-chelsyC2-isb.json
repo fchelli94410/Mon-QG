@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "de1711c1771fff8751e234f637f096733a2c0fbc",
-  "relu": "ca17799968955a2f657f67a7803a725dd3ed1c05",
+  "relu": "51fd2f2c8dc0452005323f3a2e7064b3df07d7db",
   "rapport": "docs/lots/LOT-chelsyC2-isb-relecture.md",
-  "rapport_sha256": "b89fc3b9897455439a40415036de1dc3cd54e94360b1b571b519a355bbe64908",
+  "rapport_sha256": "1288a8138c50d9ade2ed41ab0d1e16652010412d35266befab944f5452476933",
   "fin": {
     "points": [
       {
