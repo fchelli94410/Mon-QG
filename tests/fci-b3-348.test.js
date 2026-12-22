@@ -148,3 +148,16 @@ test('348-11 : comparaison au grand livre : compte touché par la reprise jamais
   assert.equal(l('661000').egal, false); assert.equal(l('661000').cause, 'repris-cabinet');
   assert.equal(l('101000').egal, true);
 });
+
+test('348-12 : relecture 2 : auxiliaire sans jambe reprise reste comparé normalement ; écart réel sur un compte repris garde sa cause', () => {
+  const { j } = journal();
+  j.auxiliaires['411000'].CY = { debit: 100, credit: 0, solde: 100 };
+  const cfg = { ...CFG, comparer_aux: ['411000'] };
+  const gl = { totaux: { CX: { debit: 0, credit: 50000, solde: -50000 }, CY: { debit: 100, credit: 0, solde: 100 }, 661000: { debit: 1000, credit: 900, solde: 100 } }, ecritures: { egaux: [] } };
+  const c = comparer(j, gl, cfg);
+  const l = (g) => c.lignes.find((x) => x.gl === g);
+  assert.equal(l('CX').cause, 'repris-cabinet');
+  assert.notEqual(l('CY').cause, 'repris-cabinet');
+  assert.equal(l('661000').egal, false);
+  assert.notEqual(l('661000').cause, 'repris-cabinet'); // écart réel : jamais masqué par la reprise
+});

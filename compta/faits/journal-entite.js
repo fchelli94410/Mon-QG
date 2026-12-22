@@ -678,13 +678,15 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
     return es.length > 0 && es.every((/** @type {any} */ x) => x.journal === cfg.ouverture.code && x.date === `${opts.an}-01-01`)
       && es.reduce((s, /** @type {any} */ x) => s + x.debit, 0) === c.debit && es.reduce((s, /** @type {any} */ x) => s + x.credit, 0) === c.credit;
   };
-  const reprisCabinet = new Set(j.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.statut === 'repris-cabinet' && (y.debit || y.credit)).map((/** @type {any} */ y) => String(y.compte))));
+  const reprisCabinet = new Set(j.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => y.statut === 'repris-cabinet' && (y.debit || y.credit)).flatMap((/** @type {any} */ y) => y.aux ? [`${y.compte}/${y.aux}`, String(y.compte)] : [String(y.compte)])));
   /** @type {any[]} */ const lignes = [];
   for (const g of [...new Set([...m.keys(), ...Object.keys(gl.totaux)])].sort()) {
     const a = m.get(g) || { gl: g, appli: [], debit: 0, credit: 0, solde: 0, statut: 'prouve' }, c = gl.totaux[g] || { debit: 0, credit: 0, solde: 0 };
     // lot FCI-B3-34-8 : compte touché par des mouvements repris du grand livre du cabinet : l'égalité serait une copie, jamais « égal »
-    const repris = reprisCabinet.has(g) || a.appli.some((x) => reprisCabinet.has(x.split('/')[0]));
-    const egal = !repris && a.debit === c.debit && a.credit === c.credit && a.solde === c.solde;
+    // (auxiliaire : seulement celui qui a une jambe reprise ; cause « repris-cabinet » seulement à montants égaux, sinon l'écart garde sa cause)
+    const repris = a.appli.some((x) => reprisCabinet.has(x));
+    const memes = a.debit === c.debit && a.credit === c.credit && a.solde === c.solde;
+    const egal = !repris && memes;
     // cause « explique » d'un compte : seulement si l'écart de solde vaut exactement les OD de la règle citée (source qui commence
     // par k.od) sur les comptes de l'appli de ce compte ; sinon la cause ne s'applique pas
     const k = causes[g];
@@ -695,7 +697,7 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
     // solde égal, mouvements différents (le cabinet extourne puis repasse, l'appli solde directement) : règle fixe « solde-egal »,
     // seulement pour un compte prouvé ; la liasse ne reprend que les soldes
     const deuxCotes = a.appli.length > 0 && !!gl.totaux[g]; // un compte absent d'un côté n'est jamais « solde-egal » (flux manquant)
-    const cause = egal ? null : repris ? 'repris-cabinet' : kOk ? k.cause : ap ? 'a-prouver' : deuxCotes && a.solde === c.solde ? 'solde-egal' : anSoldeNul(g, a, c) ? 'an-solde-nul' : null;
+    const cause = egal ? null : repris && memes ? 'repris-cabinet' : kOk ? k.cause : ap ? 'a-prouver' : deuxCotes && a.solde === c.solde ? 'solde-egal' : anSoldeNul(g, a, c) ? 'an-solde-nul' : null;
     lignes.push({ gl: g, appli: a.appli, appli_debit: a.debit, appli_credit: a.credit, appli_solde: a.solde, gl_debit: c.debit, gl_credit: c.credit, gl_solde: c.solde, egal, cause, article: !egal && kOk ? k.article || null : null, statut: ap ? 'a-prouver' : a.statut });
   }
   // résultat AVANT IS (produits − charges des classes 6 et 7, hors 695 et 699) : appli et grand livre (feuille de route 37)
