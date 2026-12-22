@@ -62,8 +62,9 @@ async function prendreTaxe(page, s, b, o) {
       if (!r.ok()) { dit(`taxe de séjour ${an} : rapport refusé (${r.status()})`); continue; }
       const lu = rapportTaxe(octets.toString('utf8'), an);
       if ('erreur' in lu) { dit(`taxe de séjour ${an} : ${lu.erreur}, rien gardé`); continue; }
-      const nom = `${s.id} - taxe de séjour ${an}${Number(an) === cette ? ' (année en cours)' : ''} lue le ${o.jour}.csv`;
-      fs.writeFileSync(path.join(o.sortie, nom), octets); // zéro ligne : gardé aussi, c'est la preuve d'une année sans séjour
+      const nom = `${s.id} - taxe de séjour ${an}${Number(an) === cette ? ' (année en cours)' : ''}${lu.lignes ? '' : ' (vide)'} lue le ${o.jour}.csv`;
+      fs.writeFileSync(path.join(o.sortie, nom), octets);
+      if (!lu.lignes) dit(`taxe de séjour ${an} : rapport vide, à recouper avec les versements`); // il n'imprime pas son année : ne prouve pas à lui seul une année sans séjour
       o.log(`[${s.id}] taxe de séjour ${an} : ${lu.lignes} ligne(s) dans « ${nom} »`);
     } catch (e) { dit(`taxe de séjour ${an} : ${String(e.message).split('\n')[0]}`); }
   }

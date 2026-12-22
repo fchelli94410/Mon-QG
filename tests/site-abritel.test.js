@@ -46,6 +46,7 @@ test('D478 : rapport gardé seulement s\'il est entier, reconnu et de la bonne a
   assert.deepEqual(rapportTaxe(rapport(), '2024'), { lignes: 0 }, 'année sans séjour');
   assert.deepEqual(rapportTaxe(rapport(SEJOUR('HA-AAA111', '1er mai 2024')), '2024'), { lignes: 1 });
   assert.match(rapportTaxe(RAPPORT, '2025').erreur, /ligne 2 pas/, 'autre année');
+  assert.match(rapportTaxe(RAPPORT.replace(NOTE, `${NOTE};"x"`), '2024').erreur, /incomplet/, 'note à plusieurs cellules');
   const mauvaises = [SEJOUR('', '6 mai 2024'), SEJOUR('HA-A1', '45 truc 2024'), SEJOUR('HA-A1', '2024'), SEJOUR('HA-A1', '6 mai 2024', { bien: '' }), SEJOUR('HA-A1', '6 mai 2024', { depart: '' }),
     SEJOUR('HA-A1', '6 mai 2024', { abritel: '' }), SEJOUR('HA-A1', '6 mai 2024', { vous: 'N/A' }), SEJOUR('HA-A1', '6 mai 2024') + ';"en trop"', NOTE];
   for (const l of mauvaises) assert.match(rapportTaxe(rapport(SEJOUR('HA-BON1', '6 mai 2024'), l), '2024').erreur || '', /ligne 3 pas reconnue/, l);
@@ -70,11 +71,11 @@ const passage = async (reponse, { an = '', jour = '2026-12-22', b = {} } = {}) =
     return { b, demandes, taxe: Object.fromEntries(Object.entries(f).filter(([x]) => x.includes('taxe de séjour'))) };
   } finally { fs.rmSync(sortie, { recursive: true, force: true }); }
 };
-test('D478 : le robot garde le rapport octet pour octet, année vide comprise', async () => {
-  for (const corps of [RAPPORT, rapport()]) {
+test('D478 : le robot garde le rapport octet pour octet ; un rapport vide est nommé vide et dit au bilan', async () => {
+  for (const [corps, vide, b] of [[RAPPORT, '', {}], [rapport(), ' (vide)', { erreur: 'Abritel : taxe de séjour 2024 : rapport vide, à recouper avec les versements' }]]) {
     const r = await passage({ statut: 200, corps }, { an: '2024' });
-    assert.deepEqual(r.taxe, { 'abritel - taxe de séjour 2024 lue le 2026-12-22.csv': corps });
-    assert.deepEqual(r.b, {}); assert.deepEqual(r.demandes, [adresseTaxe('2024')]);
+    assert.deepEqual(r.taxe, { [`abritel - taxe de séjour 2024${vide} lue le 2026-12-22.csv`]: corps });
+    assert.deepEqual(r.b, b); assert.deepEqual(r.demandes, [adresseTaxe('2024')]);
   }
 });
 test('D478 : refus, coupure ou année à venir : rien gardé, dit au bilan sans cacher l\'erreur d\'avant', async () => {

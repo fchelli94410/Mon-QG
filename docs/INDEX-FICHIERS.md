@@ -511,7 +511,7 @@
 | `tests/connexion-tr.test.js` | D284 : numéro français seulement, code jamais tapé sur une page inconnue, jamais au journal |
 | `pc/banque-lcl.mjs` | D220 : documents de LCL pris par le robot du PC d'après la liste fixe, lecture seule |
 | `tests/banque-lcl.test.js` | D220 : liste fixe appliquée aux titres de LCL, session tombée dite, jeton jamais au journal |
-| `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV ; D478 : rapport de taxe de séjour d'une année gardé tel que reçu ; lecture seule |
+| `pc/site-abritel.mjs` | D217 : versements Abritel lus dans l'Espace Propriétaire et écrits en CSV ; D478 : rapports de taxe de séjour (année finie et année en cours, ou --an) gardés tels que reçus ; lecture seule |
 | `pc/fouille.mjs` | D286 : fouille obligatoire avant d'ouvrir un site (fiche écrite, refus du robot sinon) |
 | `pc/rib-cible.mjs` | D395 : le robot du PC refuse d'ouvrir le site d'un fournisseur dont la cible RIB n'a pas de source (exigerCible) |
 | `pc/site-airbnb.mjs` | D287 : versements Airbnb d'un profil co-hôte, export CSV rangé tel que reçu, lecture seule |
