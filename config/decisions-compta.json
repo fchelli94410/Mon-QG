@@ -216,8 +216,8 @@
       "date": "2026-12-22",
       "choix": "Intérêts d'un prêt bancaire courus au 31/12 : intérêts de l'échéance suivante imprimés sur le tableau de la banque × jours écoulés depuis la dernière échéance / jours entre les deux échéances (jours réels), × part du bien, un seul arrondi ; compte 1648 pour les exercices ouverts à compter du 01/01/2025, 16884 avant ; intérêts différés remboursés par l'échéance suivante retirés. L'ouverture (31/12 précédent) est un écart de l'exercice précédent, jamais mélangé",
       "source": "PCG (règlement ANC n° 2014-03) art. 1121-1 et règlement ANC n° 2022-06 (exercices ouverts à compter du 01/01/2025) : compte 1648 ; BOI-BIC-CHG-50-20-20, § 1 (charges engagées pendant l'exercice, quelle que soit la date de paiement) et § 40 (intérêts courus à la clôture) ; BOI-BIC-BASE-20-10, § 140 (intérêts acquis au fur et à mesure). Aucun texte trouvé n'impose 30/360 ou jours réels : choix des jours réels",
-      "verdict": "pro",
-      "relecteur": "A-COMPLETER",
+      "verdict": "a-relire",
+      "relecteur": "",
       "rapport": "docs/lots/LOT-A24a1-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
     }
