@@ -75,7 +75,7 @@ test('SUI4 : les 3 feux, verts seulement si chaque critère est tenu', async () 
   assert.deepEqual(vert.map((f) => f.vert), [true, true, true]);
   const rouge = feux({ arrivee: [{ nom: 'LMNP', pct: 100 }, { nom: 'FCI', pct: 90 }], vieuxManques: 2, compteur: { n: 12, derniere: '2026-11-24', derniereCause: 'sauvegarde' }, demandes: [{ classe: 'défaut', quand: '2026-12-01', cause: 'demande de renommer un fichier' }], maintenant: T });
   assert.deepEqual(rouge.map((f) => f.vert), [false, false, false]);
-  assert.match(rouge[0].texte, /FCI 90 %.*2 papiers/);
+  assert.match(rouge[0].texte, /^pas au complet : FCI ; 2 papiers/);
   assert.match(rouge[1].texte, /12 \/ 30.*24\/11\/2026/);
   assert.match(rouge[2].texte, /1 demande/);
   const b = memoire();
