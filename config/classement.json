@@ -33,7 +33,12 @@
     "amazon",
     "amzn"
    ],
-   "source": "Relecture du lot 13 (20/12/2026) : une commande Amazon payée en une fois regroupe plusieurs factures (référence de paiement commune) ; le libellé de banque écrit « AMAZON » ou « AMZN ». Sert seulement la règle c de compta/preuves/joindre.js."
+   "source": "Relecture du lot 13 (20/12/2026) : une commande Amazon payée en une fois regroupe plusieurs factures (référence de paiement commune) ; le libellé de banque écrit « AMAZON » ou « AMZN ». Sert seulement la règle c de compta/preuves/joindre.js.",
+   "proche": {
+    "avant": 3,
+    "apres": 2,
+    "source": "Lot A-15 (22/12/2026) : délai entre la date de la facture et le débit, mesuré sur les factures Amazon 2025 déjà reliées à une seule ligne possible : de 3 jours avant à 2 jours après. Sert seulement quand plusieurs lignes ont le même montant."
+   }
   }
  ],
  "journauxHorsJuge": [

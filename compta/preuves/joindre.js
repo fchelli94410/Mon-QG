@@ -31,9 +31,12 @@
 //     le libellé porte la référence en mot entier, au montant (opposé) d'une mensualité, prises par aucune autre pièce ; une
 //     ligne visée par deux contrats n'est reliée à aucun. Résultat : ligne = la 1re, lignes = toutes. Alias de libellé : source
 //     obligatoire (config) ; vendeur de plusieurs mots = tous ses mots dans le vendeur de la pièce ;
+//  lot A-15 : règle c, plusieurs lignes possibles : reliée si UNE seule est passée dans le délai écrit et sourcé pour ce vendeur
+//     (config › paiementsGroupes › proche, en jours) et qu'aucune autre pièce ou référence du vendeur à ce montant n'a cette ligne
+//     dans son propre délai (« ref_paiement_proche ») ; raisons plus précises pour les pièces sans ligne : raisonFine ;
 //  e. sinon pas de lien, avec la raison. JAMAIS de lien par le montant seul (règle 2 du plan : rien n'est deviné).
 
-export const VERSION_JOINDRE = 'joindre-6';
+export const VERSION_JOINDRE = 'joindre-7';
 /** lot 19 : ligne passée entre −2 et +4 jours de la date de prélèvement imprimée sur la pièce */
 export const PRELEVE_AVANT_J = 2;
 export const PRELEVE_APRES_J = 4;
@@ -41,6 +44,10 @@ export const PRELEVE_APRES_J = 4;
 export const MENSUEL_J = 35;
 export const AVANT_J = 10;
 export const APRES_J = 60;
+/** lot A-15 : délai « proche » d'un vendeur : 10 jours au plus */
+export const PROCHE_MAX_J = 10;
+const AUCUNE_LIGNE = 'aucune ligne au montant dans la fenêtre de dates';
+const REF_NON_CONFIGUREE = 'référence de paiement : vendeur absent de config/classement.json › paiementsGroupes';
 /** lot 18 : un avis d'impôt est prélevé jusqu'à 90 jours après sa date (taxe foncière : avis début août, prélèvement fin octobre) */
 export const APRES_AVIS_J = 90;
 /** lot 18 : délai après la date d'une pièce au-delà duquel son paiement n'est plus cherché */
@@ -100,11 +107,28 @@ export function motsDeBanque(alias) {
 
 /**
  * Paiements groupés de la config (config/classement.json › paiementsGroupes) contrôlés : [{ vendeur, libelle: string[] }]
- * @param {any} cfg @returns {{ vendeur: string, libelle: string[] }[]}
+ * @param {any} cfg @returns {{ vendeur: string, libelle: string[], proche?: { avant: number, apres: number } }[]}
  */
 export function paiementsGroupes(cfg) {
   return (Array.isArray(cfg) ? cfg : []).filter((x) => x && typeof x.vendeur === 'string' && net(x.vendeur) && Array.isArray(x.libelle))
-    .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3) }));
+    .map((x) => ({ vendeur: net(x.vendeur), libelle: x.libelle.map(net).filter((m) => m.length >= 3), ...(procheOk(x.proche) ? { proche: { avant: x.proche.avant, apres: x.proche.apres } } : {}) }));
+}
+
+/** lot A-15 : délai facture → débit d'un vendeur : jours entiers de 0 à 10, source de 20 caractères au moins ; sinon ignoré @param {any} x */
+const procheOk = (x) => Boolean(x && [x.avant, x.apres].every((j) => Number.isInteger(j) && j >= 0 && j <= PROCHE_MAX_J)
+  && typeof x.source === 'string' && x.source.trim().length >= 20);
+
+/** lot A-15 : types de papier qui ne demandent aucun paiement (la dépense a sa propre facture ou sa ligne de prêt) */
+export const TYPES_SANS_DEMANDE = ['devis', 'attestation', 'tableau-pret'];
+/**
+ * lot A-15 : raison plus précise d'une pièce restée sans ligne (jamais un lien, jamais une raison « ambigu » ou « montant » remplacée)
+ * @param {any} p @param {string} raison @param {number} fin dernier jour des lignes lues
+ */
+function raisonFine(p, raison, fin) {
+  const aucune = raison === AUCUNE_LIGNE, preleve = raison.startsWith('prélèvement imprimé') && raison.includes(' : aucune ligne du vendeur à ');
+  if (TYPES_SANS_DEMANDE.includes(String(p.type)) && (aucune || raison === REF_NON_CONFIGUREE)) return 'document sans demande de paiement (devis, attestation ou tableau de prêt), aucune ligne à son montant ou à sa référence';
+  if ((aucune && jour(p.date) + apresDe(p) > fin) || (preleve && jour(p.preleve_le) + PRELEVE_APRES_J > fin)) return 'aucune ligne au montant ; fenêtre de paiement au-delà de la dernière ligne lue de l’année';
+  return raison;
 }
 
 /**
@@ -117,7 +141,7 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   const ls = (lignes || []).filter((l) => l && Number.isInteger(l.montant) && dateOk(dateLigne(l)));
   const pg = paiementsGroupes(groupes);
   const { avec, motsCles } = motsDeBanque(alias);
-  const prises = new Set();
+  const prises = new Set(), prisesProche = new Set();
   /** @type {Map<string, { piece: string, ligne: string|null, lignes?: string[], regle: string|null, raison: string|null }>} */ const res = new Map();
   const sans = (/** @type {any} */ p, /** @type {string} */ raison) => res.set(p.cle, { piece: p.cle, ligne: null, regle: null, raison });
   // pièces écartées de tout lien
@@ -163,14 +187,37 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   // c bis (relecture lot 17, GRAVE) : nombre de pièces d'une référence compté sur TOUTES les pièces reçues (OCR seul compris)
   /** @type {Map<string, number>} */ const nbRef = new Map();
   for (const p of pieces) if (String(p.ref_paiement || '').trim()) { const k = net(p.ref_paiement); nbRef.set(k, (nbRef.get(k) || 0) + 1); }
+  // lot A-15 : pièces reçues du vendeur, écartées comprises, réunies par référence (une pièce sans référence = seule)
+  const dansDelai = (/** @type {any} */ l, /** @type {any[]} */ g, /** @type {any} */ d) => { const j = jour(dateLigne(l)), ds = g.map((p) => jour(p.date));
+    return j >= Math.min(...ds) - d.avant && j <= Math.max(...ds) + d.apres; };
+  const seuleProche = (/** @type {any[]} */ c, /** @type {any[]} */ g, /** @type {any} */ conf, /** @type {string[]} */ mots) => {
+    const ok = c.filter((l) => dansDelai(l, g, conf.proche));
+    if (ok.length !== 1) return null;
+    /** @type {Map<string, any[]>} */ const autres = new Map();
+    for (const q of pieces) {
+      if (g.includes(q) || !Number.isInteger(q.montant) || !dateOk(q.date) || !motsDuVendeur(q.vendeur).some((m) => mots.includes(m))) continue;
+      const k = String(q.ref_paiement || '').trim() ? `ref ${net(q.ref_paiement)}` : `piece ${q.cle}`;
+      autres.set(k, [...(autres.get(k) || []), q]);
+    }
+    const rivale = [...autres.values()].some((x) => (x.reduce((s, q) => s + q.montant, 0) === -ok[0].montant || x.some((q) => q.montant === -ok[0].montant)) && dansDelai(ok[0], x, conf.proche));
+    return rivale ? null : ok[0];
+  };
   for (const g of [...refs.values()].sort((a, b) => Math.min(...a.map((p) => jour(p.date))) - Math.min(...b.map((p) => jour(p.date))))) {
     const conf = pg.find((c) => g.every((p) => motsDuVendeur(p.vendeur).includes(c.vendeur)));
     if (!conf && nbRef.get(net(g[0].ref_paiement)) === 1) continue; // c bis : règles a/b
-    if (!conf) { for (const p of g) sans(p, 'référence de paiement : vendeur absent de config/classement.json › paiementsGroupes'); continue; }
+    if (!conf) { for (const p of g) sans(p, REF_NON_CONFIGUREE); continue; }
     const somme = g.reduce((s, p) => s + p.montant, 0), dates = g.map((p) => String(p.date)).sort();
     const mots = [...new Set([...g.flatMap((p) => motsDuVendeur(p.vendeur)), ...conf.libelle])];
-    const c = ls.filter((l) => !prises.has(l.id) && l.montant === -somme && vendeurDans(mots, l.libelle) && dansFenetre(l, dates[0], dates[dates.length - 1], Math.max(...g.map(apresDe))));
-    if (c.length !== 1) { for (const p of g) sans(p, c.length ? `ambigu : ${c.length} lignes possibles pour la référence de paiement` : 'référence de paiement : aucune ligne du vendeur à la somme des pièces'); continue; }
+    // lot A-15 : une ligne prise par « proche » reste comptée : la ligne qui reste n'est jamais donnée par élimination
+    const toutes = ls.filter((l) => (!prises.has(l.id) || prisesProche.has(l.id)) && l.montant === -somme && vendeurDans(mots, l.libelle) && dansFenetre(l, dates[0], dates[dates.length - 1], Math.max(...g.map(apresDe))));
+    const c = toutes.filter((l) => !prises.has(l.id));
+    const proche = toutes.length > 1 && conf.proche ? seuleProche(c, g, conf, mots) : null;
+    if (proche) {
+      prises.add(proche.id); prisesProche.add(proche.id);
+      for (const p of g) res.set(p.cle, { piece: p.cle, ligne: proche.id, regle: suffixe(p, 'ref_paiement_proche'), raison: null });
+      continue;
+    }
+    if (toutes.length !== 1 || !c.length) { for (const p of g) sans(p, toutes.length ? `ambigu : ${toutes.length} lignes possibles pour la référence de paiement` : 'référence de paiement : aucune ligne du vendeur à la somme des pièces'); continue; }
     prises.add(c[0].id);
     for (const p of g) res.set(p.cle, { piece: p.cle, ligne: c[0].id, regle: suffixe(p, 'ref_paiement'), raison: null });
   }
@@ -254,12 +301,15 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
   for (const x of cands) for (const l of x.c) vues.set(l.id, (vues.get(l.id) || 0) + 1);
   for (const { ps, mots, c, apres, bloque } of cands) {
     if (!ps.length) continue;
+    // lot A-15 : ligne du vendeur au montant prise par « proche » dans la période : rien n'est donné par élimination
+    const nProche = ls.filter((l) => prisesProche.has(l.id) && l.montant === -ps[0].montant && vendeurDans(avec(mots), l.libelle) && dansFenetre(l, ps[0].date, ps[ps.length - 1].date, apres)).length;
+    if (nProche) { for (const p of ps) sans(p, `ambigu : ${ps.length} pièce(s) du vendeur au montant pour ${c.length + nProche} ligne(s) candidate(s) sur la période`); continue; }
     if (bloque) { for (const p of ps) sans(p, bloque); continue; }
     if (c.some((l) => (vues.get(l.id) || 0) > 1)) { for (const p of ps) sans(p, 'ambigu : ligne candidate pour plusieurs vendeurs ou montants'); continue; }
     if (!c.length) {
       for (const p of ps) {
         const auMontant = ls.filter((l) => l.montant === -p.montant && dansFenetre(l, p.date, p.date, apres));
-        sans(p, !auMontant.length ? 'aucune ligne au montant dans la fenêtre de dates'
+        sans(p, !auMontant.length ? AUCUNE_LIGNE
           : !auMontant.some((l) => vendeurDans(avec(mots), l.libelle)) ? 'vendeur absent du libellé des lignes au montant'
             : 'lignes du vendeur au montant déjà prises par d’autres pièces');
       }
@@ -286,5 +336,6 @@ export function joindre(pieces, lignes, { groupes = [], alias = [] } = {}) {
     if (!ps.every((p, i) => dansFenetre(c[i], p.date, p.date, apresDe(p)))) { for (const p of ps) sans(p, `ambigu : une paire pièce ↔ ligne (dans l’ordre des dates) sort de la fenêtre −${AVANT_J}/+${APRES_J} jours (+${APRES_AVIS_J} pour un avis d’impôt) de sa pièce`); continue; }
     ps.forEach((p, i) => { prises.add(c[i].id); res.set(p.cle, { piece: p.cle, ligne: c[i].id, regle: suffixe(p, ps.length === 1 ? 'unique' : 'abonnement'), raison: null }); });
   }
-  return pieces.map((p) => /** @type {any} */ (res.get(p.cle)));
+  const fin = Math.max(-Infinity, ...ls.map((l) => jour(String(l.date))));
+  return pieces.map((p) => { const r = /** @type {any} */ (res.get(p.cle)); return r.raison ? { ...r, raison: raisonFine(p, r.raison, ls.length ? fin : Infinity) } : r; });
 }

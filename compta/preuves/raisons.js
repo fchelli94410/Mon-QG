@@ -9,6 +9,8 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 /** @type {Record<string, string>} */
 export const RAISONS = req('../../config/raisons-liens.json').raisons;
+/** lot A-15 : règles de lien en liste fermée (joindre.js et gerants.js) @type {Record<string, string>} */
+export const REGLES_LIENS = req('../../config/raisons-liens.json').regles;
 
 // motif du texte écrit par joindre() → code ; l'ordre compte (le plus précis d'abord)
 /** @type {[RegExp, string][]} */
@@ -31,6 +33,8 @@ const MOTIFS = [
   [/^ambigu : \d+ pièce\(s\) du vendeur au montant ; une ligne du vendeur au montant reste sans pièce hors de la période du groupe$/, 'ambigu-ligne-hors-periode'],
   [/^ambigu : ligne candidate pour plusieurs vendeurs ou montants$/, 'ambigu-ligne-plusieurs-groupes'],
   [/^aucune ligne au montant dans la fenêtre de dates$/, 'aucune-ligne-au-montant'],
+  [/^document sans demande de paiement /, 'document-sans-demande-de-paiement'],
+  [/^aucune ligne au montant ; fenêtre de paiement au-delà de la dernière ligne lue de l’année$/, 'fenetre-au-dela-des-lignes'],
   [/^vendeur absent du libellé des lignes au montant$/, 'vendeur-absent-libelle'],
   [/^lignes du vendeur au montant déjà prises par d’autres pièces$/, 'lignes-deja-prises'],
   [/^ambigu : \d+ pièce\(s\) du vendeur au montant pour \d+ ligne\(s\) candidate\(s\) sur la période ; \d+ ligne\(s\) dans la fenêtre /, 'ambigu-mensuel'],
@@ -52,7 +56,12 @@ const relie = (x) => Boolean(x && (x.ligne || x.gerant));
 /** liens complétés de raison_code (null pour un lien relié) ; lien non relié sans raison = erreur @param {any[]} liens */
 export function avecCodes(liens) {
   return (liens || []).map((x) => {
-    if (relie(x)) return { ...x, raison_code: null };
+    if (relie(x)) {
+      // lot A-15, bloquant « 0 pièce classée hors règle » : le robot s'arrête, rien n'est rangé
+      const regle = String(x.regle || '').replace(/\+ocr$/, '');
+      if (x.raison || !Object.prototype.hasOwnProperty.call(REGLES_LIENS, regle)) throw new Error(`pièce ${x.piece} classée hors règle (« ${regle.slice(0, 40)} » absente de config/raisons-liens.json › regles, ou lien avec une raison)`);
+      return { ...x, raison_code: null };
+    }
     if (typeof x.raison !== 'string' || !x.raison) throw new Error(`lien de la pièce ${x && x.piece} non relié et sans raison`);
     return { ...x, raison_code: codeRaison(x.raison) };
   });

@@ -224,8 +224,8 @@ test('joindre c : pièces d’une même ref_paiement : somme reliée à une seul
   // vendeur de la pièce absent du libellé et des mots configurés : pas de lien
   const autre = [P('b1', '2025-04-02', 1999, 'Boutique Test', { ref_paiement: 'REF-B' }), P('b2', '2025-04-03', 3001, 'Boutique Test', { ref_paiement: 'REF-B' })];
   assert.ok(joindre(autre, ls, { groupes: PAIEMENTS_GROUPES }).every((x) => x.ligne === null));
-  // deux lignes possibles : ambigu
-  assert.ok(joindre(ps, [ls[0], L('l3', '2025-04-06', -5000, 'CB AMAZON')], { groupes: PAIEMENTS_GROUPES }).every((x) => x.ligne === null && /ambigu/.test(x.raison)));
+  // deux lignes possibles dans le délai du vendeur (lot A-15) : ambigu
+  assert.ok(joindre(ps, [ls[0], L('l3', '2025-04-04', -5000, 'CB AMAZON')], { groupes: PAIEMENTS_GROUPES }).every((x) => x.ligne === null && /ambigu/.test(x.raison)));
 });
 
 test('config/classement.json › paiementsGroupes : lue par le code, vendeur et mots du libellé, source écrite', () => {
