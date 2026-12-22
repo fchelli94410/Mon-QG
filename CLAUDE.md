@@ -29,7 +29,7 @@
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
 - Vercel est PAYANT (formule Pro depuis le 04/12/2026, crédit de 20 $ par mois inclus, le reste facturé à l'usage) : chaque construction coûte. Ne jamais écrire « Vercel gratuit ».
-- Une construction par heure au plus (22/12/2026, `scripts/cadence.mjs`) : la recette attend l'heure et regroupe les lots prêts ; l'heure de départ est au journal du passage. Recette verte = en ligne, sauf « Documents et tests seulement ».
+- Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h (22/12/2026, `scripts/cadence.mjs`) : la recette attend l'heure et regroupe les lots prêts ; l'heure de départ est au journal du passage. Recette verte = en ligne, sauf « Documents et tests seulement ».
 - Panne en ligne : écrire la ligne « Urgence: <raison> » dans un commit du correctif, il part dès ses tests réussis. Jamais pour un lot ordinaire.
 - Documents, tests, fiches, scripts seulement : Vercel ne construit rien (réglage « Ignored Build Step » du projet mon-qg), sauf les trois documents que l'appli lit en ligne : `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, `docs/PROMPT-CADRAGE-COMPTA.md`. Seule la branche main se construit.
 - Pendant le travail : commits et envois seulement sur la branche `claude/...` (seule main se construit, voir vercel.json).
