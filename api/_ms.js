@@ -181,20 +181,6 @@ export async function exchangeCodeForToken(code) {
 }
 
 // ---------- Mails (lecture seule) ----------
-// Jeton de lecture des mails à partir de la connexion Outlook de l'appareil. Ne touche pas aux cookies :
-// si le droit « lire les mails » manque (ancienne connexion), on renvoie { reconnect: true }.
-export async function getMailToken(refreshToken) {
-  const c = msConfig();
-  if (c.error || !c.secret || !refreshToken) return { reconnect: true };
-  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: refreshToken, grant_type: 'refresh_token', scope: 'Mail.Read offline_access' });
-  try {
-    const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
-    const data = await r.json().catch(() => ({}));
-    if (data.access_token) return { accessToken: data.access_token };
-    return data.error ? { reconnect: true } : null;
-  } catch { return null; }
-}
-
 // Derniers mails de la boîte de réception (expéditeur, sujet, heure, lu ou non, début du texte).
 export async function getInboxMails(accessToken, { top = 10, nonLus = false, recherche = '' } = {}) {
   const sel = '$select=subject,from,receivedDateTime,isRead,bodyPreview,hasAttachments';

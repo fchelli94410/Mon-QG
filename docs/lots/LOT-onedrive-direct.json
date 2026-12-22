@@ -1,0 +1,121 @@
+{
+  "lot": "onedrive-direct",
+  "auteur": "fil « Contrôler la sécurité des données »",
+  "relecteur": "agents a2c55a30601008b7f puis ab0e7cf92a6c10351",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8f9c10aec8724e5c650dce92f992718b239f957b",
+  "relu": "c6c409601b75b4251a5028489ec705e6838854d8",
+  "rapport": "docs/lots/LOT-onedrive-direct-relecture.md",
+  "rapport_sha256": "1b4c331aa5f874c48cf81dfa43db17e3a0705245e6d9490142ca251d7a997531",
+  "regles_comptables": "aucune : seul le chemin des fichiers change, aucune règle ni aucun calcul",
+  "fin": {
+    "points": [
+      {
+        "demande": "Zéro euro d'hébergement : les robots compta prennent les fichiers lus à chaque passage (op pdf, piece, piecebien, fec) directement sur OneDrive, sans les faire passer par l'appli (étape 2 de la méthode relue « pro »)",
+        "fait": true,
+        "preuve": "Code et tests : appli() demande un lien pour pdf, piece, piecebien et fec, et l'appli ne lit plus le contenu ; mesure réelle après la mise en ligne (controle_en_ligne)"
+      },
+      {
+        "demande": "Les robots gardent les mêmes contrôles et les mêmes résultats : mêmes fichiers permis, mêmes octets, mêmes empreintes",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : mêmes refus, mêmes octets, même forme ; comparaison des deux voies sur les vrais fichiers prévue en ligne"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Relevé de banque PDF d'un compte suivi",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « un fichier pris sur OneDrive a la même forme » et « relevé : lien rendu après les mêmes contrôles »"
+      },
+      {
+        "cas": "Pièce d'un bien de 30 Mo, aujourd'hui servie en parts de 3 Mo",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : même test, pièce de 7 Mo en une seule part, empreinte de la pièce entière"
+      },
+      {
+        "cas": "FEC du cabinet : dans les échanges, ou dans l'archive avec deux copies identiques",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « FEC : lien du fichier choisi, aucun contenu rendu » ; choix entre copies d'archive inchangé (choisirFec, tests A-5a-6)"
+      },
+      {
+        "cas": "Fichier hors du dossier permis, ou motif différent, ou id d'un autre compte",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « relevé… hors dossier, hors motif = même refus » et « pièce d'un bien »"
+      },
+      {
+        "cas": "Robot non autorisé pour cette opération qui demande un lien",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « branchement » : opAutorisee contrôlée avant la lecture de lien=1, autre robot refusé"
+      },
+      {
+        "cas": "Pièce de plus de 30 Mo, FEC ambigu ou FEC absent",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « pièce d'un bien… plus de 30 Mo = même refus » ; FEC absent = même erreur ; FEC ambigu : code inchangé avant le lien"
+      },
+      {
+        "cas": "Nom avec accents, apostrophe ou espace ; fichier de 0 octet",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : nom « pièce d’août.pdf » rendu tel quel ; 0 octet annoncé et reçu accepté"
+      },
+      {
+        "cas": "Fichier modifié ou supprimé entre la demande du lien et le téléchargement",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « contenu changé, coupé ou page HTML »"
+      },
+      {
+        "cas": "Document Office (zip : docx, xlsx ; ancien format OLE : doc, xls, msg) dont SharePoint annonce une taille ou une empreinte différente des octets servis",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « document Office (zip ou OLE) » : accepté après deux lectures identiques, PDF jamais"
+      },
+      {
+        "cas": "Le robot de main est plus récent que l'appli en ligne (une mise en ligne par heure) : l'appli ignore la demande de lien",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « appli plus ancienne que le robot : contenu comme avant, compté »"
+      },
+      {
+        "cas": "Pièce jointe d'un mail (op mailpj)",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « seules les quatre opérations de contenu passent par un lien » (mailpj exclue)"
+      },
+      {
+        "cas": "Journal public du robot en cas d'erreur de téléchargement",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : sansLien() sur chaque erreur, et « add-mask : seulement dans GitHub Actions »"
+      },
+      {
+        "cas": "Lien vers un hôte inconnu, en http, ou redirigé vers un hôte inconnu",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « hôtes : Microsoft en https seulement, redirections comprises » ; aucun en-tête envoyé"
+      },
+      {
+        "cas": "Variantes de op pdf : copie=1, document d'une entité avec entrée et année, sous-dossier d'un niveau",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « relevé : lien rendu… » : sous-dossier d'un niveau, copie non suivie refusée"
+      },
+      {
+        "cas": "Autres opérations qui rendent un contenu : avisfaits, piecesentite, liassejuge",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « seules les quatre opérations… » : les autres ops ne changent pas"
+      },
+      {
+        "cas": "Lien qui contient des signes « % » (adresse encodée)",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « add-mask » : « % » échappé"
+      },
+      {
+        "cas": "Empreinte quickXorHash mal calculée par notre code : tout serait refusé",
+        "fait": true,
+        "preuve": "tests/onedrive-direct.test.js : « quickXorHash : vecteurs publics de rclone, et plus de 160 octets »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/onedrive-direct.test.js : « contenu changé, coupé ou page HTML » : un nouveau lien, puis erreur",
+      "service_sature": "tests/onedrive-direct.test.js : « OneDrive saturé ou coupé » et « budget unique »",
+      "donnee_absente": "tests/onedrive-direct.test.js : « lien expiré », « sans lien dans la fiche », « sans empreinte annoncée »"
+    },
+    "tests": "Suite complète le 22/12/2026 sur la branche fusionnée avec recette (72308959) : 6972 tests, 0 échec, plus les contrôles divers (sortie 0)",
+    "retour_arriere": "Variable du dépôt VOIE_FICHIERS=appli (transmise par les trois robots), ou git revert du lot",
+    "controle_en_ligne": "Classement lancé seul avec comparer=3 : fichiers identiques par les deux voies ; puis passage ordinaire : « servis par l'appli : 0 », Mo pris sur OneDrive, même résultat qu'au dernier passage, calcul et transfert Vercel mesurés avant et après"
+  }
+}

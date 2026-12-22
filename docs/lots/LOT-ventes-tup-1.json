@@ -1,0 +1,87 @@
+{
+  "lot": "ventes-tup-1",
+  "objet": "Facture au nom d'une société absorbée rattachée au client qui l'a absorbée",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agent Sonnet indépendant",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e494573888473fa7f9c39585af21e4d8b3366f9b",
+  "relu": "44dbfadca21b91d8bdd8535bbfaa6f65f5777b88",
+  "rapport": "docs/lots/LOT-ventes-tup-1-relecture.md",
+  "rapport_sha256": "3802f6e1f126f413fd47aaa783a8ab08881b133ec16ff4b1f07a276593f469cd",
+  "regles_comptables": "aucune : le client débiteur est lu sur les pièces de l'absorption, aucune règle de calcul ni de compte ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Une facture de vente au nom d'une société absorbée par un client connu est rattachée à ce client, au lieu de bloquer les comptes de tous les clients",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, écriture chez le client, plus aucun « client non relié »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture de l'exercice au nom de la société absorbée",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, écriture, produit à prouver"
+      },
+      {
+        "cas": "Facture du même jour au nom du client lui-même",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, un seul auxiliaire, un seul libellé"
+      },
+      {
+        "cas": "Facture d'avant la date écrite dans l'option",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, date de l'option postérieure"
+      },
+      {
+        "cas": "Client imprimé qui cite le nom absorbé et le client lui-même",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, deux noms, un client"
+      },
+      {
+        "cas": "Client imprimé qui cite le nom absorbé et un autre client",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, avec un autre client, tous les comptes"
+      },
+      {
+        "cas": "Avoir ou facture douteuse au nom absorbé",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, avoir"
+      },
+      {
+        "cas": "Facture au nom absorbé sans date certaine, année certaine",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, sans date certaine"
+      },
+      {
+        "cas": "Ligne de banque ou de fournisseur qui cite le nom absorbé",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, banque et fournisseurs comparés avec et sans l'option"
+      },
+      {
+        "cas": "Un seul virement pour deux factures, relevé absent",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, deux factures non soldées"
+      },
+      {
+        "cas": "Option absente de la configuration",
+        "fait": true,
+        "preuve": "tests 78a-3a, 78a-3b et 78a-3c inchangés et réussis sans l'option"
+      },
+      {
+        "cas": "Option mal écrite : code inconnu, date impossible, nom déjà dans la table commune",
+        "fait": true,
+        "preuve": "tests/fci-b3-78a3a.test.js : ventes-tup-1, cinq options mal écrites refusées"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fci-b3-78a3a.test.js : ventes-portee-1, client absent = tous les comptes",
+      "service_sature": "Chemin du robot inchangé : écriture en un seul envoi ou rien, tests de rangement existants",
+      "donnee_absente": "tests/fci-b3-78a3a.test.js : 78a-3a-6 jeu absent ; option absente = tests d'avant"
+    },
+    "tests": "Suite complète en trois parts : 6 784 réussis, 0 échec ; syntaxe, eslint et types sans erreur",
+    "retour_arriere": "git revert du lot, ou retrait de l'option de la configuration",
+    "controle_en_ligne": "Après la mise en ligne et un passage du robot Journal de banque : facture écrite chez le client, comptes des autres clients libérés, lecture seule"
+  }
+}

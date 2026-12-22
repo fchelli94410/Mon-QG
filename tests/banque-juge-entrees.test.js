@@ -165,7 +165,7 @@ test('M4 : ligne d’arrivée : « banque : entrées à expliquer » dit à part
   const q = await page({ bloquant: true, bloquantDebits: false, entrees: { questions: [{ cle: 'x' }] } });
   assert.match(q, /banque : entrées à expliquer/);
   assert.doesNotMatch(q, /débits à justifier/);
-  assert.match(q, /99 %/);
+  assert.match(q, /Pas prête/);
   const d = await page({ bloquant: true, bloquantDebits: true, entrees: { questions: [] } });
   assert.match(d, /banque : débits à justifier/);
   assert.doesNotMatch(d, /entrées à expliquer/);

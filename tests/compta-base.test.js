@@ -254,7 +254,7 @@ test('basebanque : lignes rangées, liens calculés et rangés ; réponse en com
   // lot A-5a-3 (correction G2) : sans FEC, la liasse n'est jamais rangée : acquisitions non rangées, dit au robot (bloquant)
   assert.match(String(r.erreur_acquisitions), /^acquisitions non rangées : FEC/);
   assert.deepEqual([r.ecarts, r.erreur_ecarts], [null, 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)']);
-  assert.deepEqual(r.verdicts, { reliee: 2, perso: 0, annule: 0, 'a-prouver': 0 });
+  assert.deepEqual(r.verdicts, { reliee: 2, perso: 0, annule: 0, 'a-prouver': 1 }); // lot A26c : la ligne « lmnp » sans pièce a son verdict
   assert.equal(d.etat.get('base-banque:2025').lignes.length, 3);
   const liens = d.etat.get('base-liens:2025').liens;
   assert.equal(liens.find((x) => x.piece === 'P1#1').ligne, 'c1|e1|1#0');
