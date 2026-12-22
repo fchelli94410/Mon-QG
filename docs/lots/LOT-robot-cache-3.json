@@ -1,0 +1,12 @@
+{
+  "lot": "robot-cache-3",
+  "objet": "robot Classement : lecture PDF (champ sansOrientation) acceptée par le schéma du cache, plus relue à chaque passage",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agent a263ac89ed6245016",
+  "relecteur": "agent relecteur indépendant ae162551845bf867d",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "51fe2600675bcf111ee03f7816b6364ced757075",
+  "relu": "c3a182fbc1d0e2c656e710aa2aa051cd2a806f76",
+  "rapport": "docs/lots/LOT-robot-cache-3-relecture.md",
+  "rapport_sha256": "e2f27442081d92ab34e654177cdbb09121ef1a7f993e1bd167270425331fb2e2"
+}
