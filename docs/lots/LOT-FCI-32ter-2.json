@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-32ter-2",
+  "objet": "Actif 2033-A lu sur deux mises en page réelles (juge-is-a3c)",
+  "auteur": "Claude (fil FCI)",
+  "relecteur": "agents a58aade0ea6b65445 et a60c79c37d09a7b76 (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "5016c0d1f746605b60a4ac14088e5af3c2d6b522",
+  "relu": "3510254ae116c579794fbaf33006683efe6eeb1d",
+  "rapport": "docs/lots/LOT-FCI-32ter-2-relecture.md",
+  "rapport_sha256": "4bdde43d7d1cd4acb239ad8e891a5ead9968f4ffd8502a0337cfed121268783f"
+}

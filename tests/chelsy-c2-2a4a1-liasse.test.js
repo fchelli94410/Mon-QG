@@ -131,6 +131,8 @@ const FICHIERS_JUGE = ['compta/preuves/liasse-is-pages.js', 'compta/preuves/lias
 const EMPREINTES = /** @type {Record<string, string>} */ ({
   'juge-is-a3a': 'e873468a1e7de01e87efb664480cc7100b8a3badb53c2e573970c5b6b6f62f15',
   'juge-is-a3b': 'f1a24787a0abad066978a07ecb9d297dd4fe4d6b859a79351e8622b447ed09fa',
+  'juge-is-a3c': '7fdaffddc0db2a5e8246e77cda9eec589a888251d8a707c0a0194a82dcd13b50', // lot FCI-32ter-2 : code en colonne N-1 ignoré, codes empilés à brut collé
+  'juge-is-a3d': '105f468c3c72a63084c8c86b2da9f06384455e98a9ae9b283e21efcf3c05f4f1', // lot A-4c : VERSION_LIASSE de liasse.js importé
 });
 test('C2-2a4a1-8 : tout changement du juge, de ses imports directs ou de la liste change VERSION_JUGE_IS', () => {
   const h = createHash('sha256');

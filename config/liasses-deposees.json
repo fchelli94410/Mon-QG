@@ -84,7 +84,18 @@
             "du": "2025-11-08"
           },
           "item": "01FRNT2NMIJUOCRTK4BZCZYWDPP5DS7KLH",
-          "document": "tableau du nouveau prêt LCL édité le 18/12/2025 (date de départ imprimée, contrôlée : période à partir du lendemain ; franchise de 12 mois ; même dossier)"
+          "document": "tableau du nouveau prêt LCL édité le 18/12/2025 (date de départ imprimée, contrôlée : période à partir du lendemain ; franchise de 12 mois ; même dossier)",
+          "sens_ecart": "tableau>fec",
+          "nature_ecart": "arrondi",
+          "raison_ecart": "lot A-4c (22/12/2026) : à prouver : le solde du compte 164 du cabinet est un nombre rond (écriture OD « quote part LMNP » qui ajuste le solde) qui correspond au restant dû du tableau × rapport EXACT des prix des lots de l'attestation VEFA (lot du studio / total), arrondi à l'euro ; la config arrondit ce rapport à deux décimales de pourcentage (quotesParts › montevrain-pret) : l'écart vient de cet arrondi et de l'arrondi à l'euro du cabinet (lu sur le FEC et le tableau ; détail hors dépôt : refaire-zero/attendu-a4c.md) ; à trancher : taux arrondi ou rapport exact des prix"
+        },
+        {
+          "pret": "saint-maurice-bred-2022",
+          "pretDe": "saint-maurice-bred",
+          "lecteur": "bred",
+          "quotePart": "saint-maurice",
+          "item": "01FRNT2NIA7WNORAZN55EZDWJHE67H5TQ6",
+          "document": "tableau d'amortissement rectificatif BRED du 11/02/2022 (tableau au 05/09/2021, échéances mensuelles couvrant l'exercice), rangé hors des dossiers LMNP sous un nom sans rapport : déclaré par son identifiant OneDrive seul (lot A-4c ; chemin du dossier retiré, dépôt public)"
         },
         {
           "pret": "saint-maurice-bred",
@@ -93,10 +104,15 @@
           "libelle_interets": "int[ée]r[êe]ts",
           "quotePart": "saint-maurice",
           "document": "attestation d'intérêts 2025 de la banque (BRED) rangée dans LMNP25/Saint-Maurice ; l'autre exemplaire du même dossier (scan papier) n'est pas déclaré : son nom porte un montant (dépôt public)",
-          "raison": "lot A-4b : seul le total des intérêts 2025 du prêt est lu sur l'attestation (lecteur strict : un seul montant après le libellé des intérêts, sur sa ligne, sinon illisible) ; la part louée (quote-part « saint-maurice ») reste à prouver : la part LMNP n'est jamais déduite ; aucun tableau BRED couvrant 2025 rangé ; échéance de décembre impayée au 31/12 (dette) ; prêt absent du bilan du cabinet"
+          "raison": "lot A-4c : l'attestation (intérêts VERSÉS dans l'exercice, total du prêt) sert de contrôle du tableau de la banque, jamais additionnée : elle doit valoir les intérêts des premières échéances de l'exercice ; les échéances suivantes de l'exercice, échues et non versées au 31/12 (prélevées l'année suivante), sont une dette et leurs intérêts une charge de l'exercice ; montant imprimé sur la ligne « la somme de : » qui suit le libellé des intérêts ; la part louée (quote-part « saint-maurice ») reste à prouver : la part LMNP n'est jamais déduite ; prêt absent du bilan du cabinet",
+          "role": "controle",
+          "libelle_montant": "la somme de"
         }
       ]
     }
   },
-  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit. Lot A-4b (21/12/2026) : « lecteur » « attestation-interets » = attestation annuelle des intérêts de la banque (total du prêt, lu par compta/preuves/prets-interets.js › lireAttestationInterets ; « libelle_interets » = motif du libellé, sans casse) ; « raison_interets » = écart d'intérêts sans cause prouvée par une pièce : « a-prouver » avec cette raison (« a-corriger » exige « cause_interets » + « source » nommant la pièce)."
+  "raisons_prets": {
+    "dette-a-prouver-banque": "échéance échue dans l'exercice mais absente du montant versé de l'attestation : impayé au 31/12 à prouver par la banque (relevé ou avis d'impayé) ; intérêts seuls (charge de l'exercice), le capital échu impayé reste dans le capital restant dû"
+  },
+  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit. Lot A-4b (21/12/2026) : « lecteur » « attestation-interets » = attestation annuelle des intérêts de la banque (total du prêt, lu par compta/preuves/prets-interets.js › lireAttestationInterets ; « libelle_interets » = motif du libellé, sans casse) ; « raison_interets » = écart d'intérêts sans cause prouvée par une pièce : « a-prouver » avec cette raison (« a-corriger » exige « cause_interets » + « source » nommant la pièce). Lot A-4c : « raison_ecart » (case 156, écart sans pièce, reste « a-prouver ») n'est montrée qu'avec « sens_ecart » et « nature_ecart » (liste fermée compta/preuves/prets-bilan.js › NATURES_ECART : « arrondi » = solde du FEC rond à l'euro et écart dans la borne de l'arrondi du taux) ; « raisons_prets » = textes des raisons en liste fermée (dette au 31/12 : compta/preuves/prets-interets.js › RAISONS_DETTE)."
 }

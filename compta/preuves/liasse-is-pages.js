@@ -10,7 +10,7 @@ import { MONTANT, valeur, lireColonnes, lireRenvois, lireLignesCodes, RANGEES_AC
 import { lireCases2033B } from './liasse.js';
 import { LIASSE_CASES } from '../faits/liasse-cases.js';
 
-export const VERSION_JUGE_IS = 'juge-is-a3b';
+export const VERSION_JUGE_IS = 'juge-is-a3d'; // a3d : lot A-4c (liasse.js importé changé : VERSION_LIASSE), lecture IS inchangée
 /** formulaires de ce lot et leurs cadres dans config/liasse-cases.json */
 export const CADRES_A1 = /** @type {Record<string, string[]>} */ ({ '2033-A': ['Actif', 'Passif', 'Renvois'], '2033-B': ['A - Résultat comptable', 'B - Résultat fiscal'],
   '2033-C': ['I - Immobilisations', 'II - Amortissements', 'III - Plus-values, moins-values'], '2033-D': ['I-A - Provisions', 'I-B - Amortissements dérogatoires', 'I-C - Provisions et charges à payer non déductibles',
@@ -64,23 +64,31 @@ export function lireActif(texte) {
   /** @type {Record<string, number>} */ const net = {};
   /** @type {Set<string>} */ const ill = new Set();
   // où est imprimé un code : champ code (n, i) ou montant collé devant le code
-  const ou = (/** @type {string} */ code) => lignes.flatMap((ch, n) => ch.map((c, i) => (estCode(c.t, code) || colle(c.t, code) !== null ? { n, i } : null)).filter((x) => x).map((x) => /** @type {{ n: number, i: number }} */ (x)));
+  // lot FCI-32ter-2 : un champ qui commence dans la colonne Net N ou à sa droite (« 1 098 » en N-1) n'est jamais un code d'actif
+  const avantNet = (/** @type {any} */ c) => !(xN !== undefined && c.d >= xN);
+  const ou = (/** @type {string} */ code) => lignes.flatMap((ch, n) => ch.map((c, i) => ((estCode(c.t, code) || colle(c.t, code) !== null) && avantNet(c) ? { n, i } : null)).filter((x) => x).map((x) => /** @type {{ n: number, i: number }} */ (x)));
   for (const [b, a] of RANGEES_ACTIF) {
     const ob = ou(b), oa = ou(a);
     if (ob.length !== 1 || oa.length !== 1 || ob[0].n < h || oa[0].n < h) { ill.add(b); ill.add(a); continue; }
     const nb = ob[0].n, na = oa[0].n;
-    if (nb !== na) {
+    // lot FCI-32ter-2 : codes empilés, code brut SEUL sur sa ligne (rien de chiffré avant ni après, aucun montant collé), montant
+    // brut collé au code d'amortissement sur sa propre ligne, au plus 4 lignes plus bas, rien de chiffré à sa gauche (« 068 » puis
+    // « 1 234 070 ») : la rangée se lit sur la ligne du code d'amortissement (contrôles de la page juges)
+    const lb = lignes[nb], la = lignes[na];
+    const seul = na > nb && na - nb <= 4 && colle(lb[ob[0].i].t, b) === null && !lb.some((c, i) => i !== ob[0].i && /\d/.test(c.t))
+      && colle(la[oa[0].i].t, a) !== null && !la.slice(0, oa[0].i).some((c) => /\d/.test(c.t));
+    if (nb !== na && !seul) {
       // codes empilés : vides seulement si aucune des deux lignes ne porte de nombre après son code
       const nu = (/** @type {{ n: number, i: number }} */ o) => !lignes[o.n].slice(o.i + 1).some((c) => /\d/.test(c.t)) && colle(lignes[o.n][o.i].t, lignes[o.n][o.i].t.slice(-3)) === null;
       if (nu(ob[0]) && nu(oa[0])) { cases[b] = 0; cases[a] = 0; } else { ill.add(b); ill.add(a); }
       continue;
     }
-    const ch = lignes[nb], ia = oa[0].i;
+    const ch = lignes[na], ia = oa[0].i;
     /** @type {number[]} */ const vb = [], va = [], vn = [], vn1 = [];
     let faux = false;
     const cA = colle(ch[ia].t, a);
     if (cA !== null) vb.push(cA);
-    for (let j = ob[0].i + 1; j < ch.length; j++) {
+    for (let j = seul ? ia + 1 : ob[0].i + 1; j < ch.length; j++) {
       if (j === ia) continue;
       const c = ch[j];
       if (!/\d/.test(c.t)) continue;
@@ -96,7 +104,7 @@ export function lireActif(texte) {
   }
   // montant à gauche de la colonne Net sur une ligne du bloc actif sans code d'actif : non attribuable, page fausse
   // (bloc : de la première ligne portant un code d'actif à l'en-tête du passif ; la ligne des numéros de colonnes est avant)
-  const aCode = (/** @type {any[]} */ ch) => ch.some((c) => codes.some((k) => estCode(c.t, k) || colle(c.t, k) !== null));
+  const aCode = (/** @type {any[]} */ ch) => ch.some((c) => avantNet(c) && codes.some((k) => estCode(c.t, k) || colle(c.t, k) !== null));
   const debut = lignes.findIndex((ch, n) => n > h && aCode(ch));
   const fin = brut.findIndex((l, n) => n > h && /Exercice N/.test(l));
   const orphelins = debut < 0 ? 0 : lignes.slice(debut, fin < 0 ? lignes.length : fin).filter((ch) => !aCode(ch) && ch.some((c) => MONTANT.test(c.t) && !/^\(\d\)$/.test(c.t) && c.d < xN)).length; // « (2) » = appel de renvoi

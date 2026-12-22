@@ -1,0 +1,12 @@
+{
+  "lot": "A-4c",
+  "objet": "Prêts LMNP 2025 : capitalisation des intérêts de franchise, tableau de report raccordé, attestation BRED en contrôle, dette de décembre à prouver par la banque",
+  "auteur": "abc91c67897c064cf, afffb2f3460c2677f",
+  "relecteur": "a025c2f9b14c8b1d9, a9f4038d4f432f00d",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e59ebea7fc89a6511d684275294800c02bba3591",
+  "relu": "d1a5906f427d1ec4a9b7e7dc7fec2549cfec138b",
+  "rapport": "docs/lots/LOT-A4c-relecture.md",
+  "rapport_sha256": "15a31ab203ca98283198394c320f783cf0a93409f96875b50e944ea687e552b4"
+}
