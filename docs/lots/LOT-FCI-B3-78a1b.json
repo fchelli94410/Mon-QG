@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a1b",
+  "objet": "journal en partie double de FCI par le moteur commun (config, robot) et MOYEN du lot 78a-1a",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a295053b93ba0662a (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a29267030f05f59717b060d16ba38b137a338dd8",
+  "relu": "76a9533137a7d328a289b267129b4b9344e570ef",
+  "rapport": "docs/lots/LOT-FCI-B3-78a1b-relecture.md",
+  "rapport_sha256": "3db702750cedd4f3c94054082b19455772e47ea488709fef32787123f0c5a366"
+}
