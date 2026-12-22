@@ -60,10 +60,11 @@ export function motsDePlace([x0, y0, x1, y1]) {
 
 /**
  * Le papier tel que l'écran le montre quand la place du ticket est connue : page, cadres et forme ramenés au ticket découpé. Les questions
- * posées ne changent jamais ; seuls les choix perdent les valeurs des autres tickets de la page.
- * @param {any} q résultat de questionsDe @param {any} p pièce notée @param {any} pl place-ocr:<sha> ou null @param {Marque | null} m
+ * posées ne changent jamais ; seuls les choix perdent les valeurs des autres tickets de la page. Ce que les deux lecteurs ont lu est toujours
+ * proposé (relecture, GRAVE : la note seule aurait été montrée comme sûre) ; s'ils n'ont rien pu lire, les choix de la page restent.
+ * @param {any} q résultat de questionsDe @param {any} p pièce notée @param {any} pl place-ocr:<sha> ou null @param {Marque | null} m @param {any} [s] texte-ocr:<sha>
  */
-export function montrerTicket(q, p, pl, m) {
+export function montrerTicket(q, p, pl, m, s = null) {
   if (!m || !m.zone) return q;
   const P = pl && Array.isArray(pl.pages) ? pl.pages.find((/** @type {any} */ x) => x.page === m.page) : null, deg = P ? P.deg : 0;
   const droite = zoneDroite(m.zone, deg), [x0, y0, x1, y1] = zoneDroite(avecMarge(m.zone), deg), l = x1 - x0, h = y1 - y0;
@@ -71,9 +72,12 @@ export function montrerTicket(q, p, pl, m) {
   const lignes = P ? P.lignes.filter(dedans) : [], textes = lignes.map((/** @type {any[]} */ x) => x[0]);
   const borne = (/** @type {number} */ v) => Math.min(1, Math.max(0, v));
   const note = /** @type {any} */ ({ montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null });
-  const lues = /** @type {any} */ ({ montant: [...totauxLus(textes)], date: [...new Set(datesDePiece(textes).map((x) => x.date))] });
-  return { ...q, page: m.page, deg, ratio: P && P.ratio ? (P.ratio * l) / h : null, tickets: 1, place: motsDePlace(droite), vue: m.zone.map((x) => Math.round(x * 1e4)).join('-'),
-    questions: q.questions.map((/** @type {any} */ x) => ({ champ: x.champ, choix: [...new Set([...(note[x.champ] === null ? [] : [note[x.champ]]), ...lues[x.champ]])].slice(0, MAX_CHOIX).map((valeur) => {
+  // le mot « échéance » peut être sur la ligne d'avant, absente des lignes placées : la page entière dit quelles dates sont celles d'un papier
+  const page = s && m.page !== null ? [s.pages1, s.pages2].map((t) => t && t[Number(m.page) - 1]).filter(Boolean) : [], dePiece = page.length ? new Set(page.flatMap((t) => datesDePiece(t.split(/[\n\f]/)).map((x) => x.date))) : null;
+  const lues = /** @type {any} */ ({ montant: [...totauxLus(textes)], date: [...new Set(datesDePiece(textes).map((x) => x.date))].filter((d) => !dePiece || dePiece.has(d)) });
+  const choixDe = (/** @type {any} */ x) => { const vus = m.lectures.map((l) => /** @type {any} */ (l)[x.champ]).filter((v) => valeurOk(x.champ, v, '9999-12-31')); return [...new Set([...(note[x.champ] === null ? [] : [note[x.champ]]), ...vus, ...lues[x.champ], ...(vus.length ? [] : x.choix.map((/** @type {any} */ c) => c.valeur))])].slice(0, MAX_CHOIX); };
+  return { ...q, page: m.page, deg, ratio: P && P.ratio ? (P.ratio * l) / h : null, tickets: 1, place: motsDePlace(droite), vue: [m.page, ...m.zone.map((x) => Math.round(x * 1e4))].join('-'),
+    questions: q.questions.map((/** @type {any} */ x) => ({ champ: x.champ, choix: choixDe(x).map((valeur) => {
       const porte = (/** @type {string} */ t) => (x.champ === 'montant' ? montants(t).includes(valeur) : dates(t).includes(valeur)), avant = x.choix.find((/** @type {any} */ c) => c.valeur === valeur);
       const sur = (/** @type {string} */ t) => (x.champ === 'montant' ? totauxLus([t]).has(valeur) : datesDePiece([t]).some((d) => d.date === valeur));
       const li = lignes.find((/** @type {any[]} */ t) => sur(t[0])) || lignes.find((/** @type {any[]} */ t) => porte(t[0]));

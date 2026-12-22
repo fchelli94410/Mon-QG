@@ -202,7 +202,7 @@
   }
   const images = new Map(); // clé|page → promesse { url, l, h, pages }
   function image(p, page) {
-    const k = `${p.cle}|${page}`;
+    const k = `${p.cle}|${page || p.vue || 0}`;
     if (!images.has(k)) images.set(k, (async () => {
       const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin' });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || `Le papier ne s’ouvre pas (${r.status}).`); }

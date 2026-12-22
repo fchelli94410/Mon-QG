@@ -36,15 +36,17 @@ function lireTicket(t, pieces, scan, le, aujourdhui) {
   if (!zoneOk(a) || !zoneOk(b)) return non('place attendue des deux lecteurs : [gauche, haut, droite, bas], de 0 à 1, 3 % de la page au moins de chaque côté');
   if (!memePlace(a, b)) return non('les deux lecteurs ne montrent pas le même endroit');
   if (!/\.pdf$/i.test(String(p.nom || ''))) return non('place refusée : photo, son sens dépend du navigateur');
-  if (!Number.isInteger(t.page) || t.page < 1 || !scan || !Array.isArray(scan.pages1) || t.page > scan.pages1.length) return non('page absente du fichier, ou fichier pas encore lu par le robot');
-  if (Number.isInteger(p.page) && p.page !== t.page) return non('page différente de la note');
+  const page = t.lectures[0].page;
+  if (page !== t.lectures[1].page) return non('les deux lecteurs ne donnent pas la même page');
+  if (!Number.isInteger(page) || page < 1 || !scan || !Array.isArray(scan.pages1) || page > scan.pages1.length) return non('page absente du fichier, ou fichier pas encore lu par le robot');
+  if (Number.isInteger(p.page) && p.page !== page) return non('page différente de la note');
   // la place gardée contient les deux : le total n'est jamais coupé
-  return { p, marque: { demander: t.demander, page: t.page, zone: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], lectures: net, le } };
+  return { p, marque: { demander: t.demander, page, zone: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], lectures: net, le } };
 }
 
 /**
  * Outil noter_places_tickets : tout l'envoi ou rien.
- * @param {any} b { an, empreinte, tickets: [{ rang, page, demander, lectures: [{ lecteur, montant, date, place }] }] }
+ * @param {any} b { an, empreinte, tickets: [{ rang, demander, lectures: [{ lecteur, montant, date, page, place }] }] }
  * @param {{ depot?: any, porte?: () => Promise<any>, maintenant?: () => string, aujourdhui?: string }} [o]
  */
 export async function noterPlacesTickets(b, { depot = depotSupabase(), porte = porteEcriture, maintenant = () => new Date().toISOString(), aujourdhui = jourParis() } = {}) {
