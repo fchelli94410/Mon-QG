@@ -34,7 +34,7 @@ test('342a1-3 liquidation citée hors du dispositif, rejet, « n\'y avoir lieu �
   const motifsSeuls = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal proroge la période d\'observation de la SARL EXEMPLE.\n');
   assert.equal(motifsSeuls.procedure, null); assert.match(motifsSeuls.refus.join(), /dispositif/);
   const nya = lireJugement(ENTETE() + 'PAR CES MOTIFS\nDit n\'y avoir lieu à prononcer la liquidation judiciaire de la SARL EXEMPLE.\n');
-  assert.equal(nya.procedure, null); assert.match(nya.refus.join(), /n'y avoir lieu/);
+  assert.equal(nya.procedure, null); assert.match(nya.refus.join(), /non affirmative/);
   const sauv = lireJugement(ENTETE() + 'PAR CES MOTIFS\nOuvre une procédure de sauvegarde à l\'égard de la SARL EXEMPLE.\n');
   assert.equal(sauv.procedure, null); assert.match(sauv.refus.join(), /sauvegarde/);
   const sans = lireJugement(ENTETE() + 'Le tribunal prononce la liquidation judiciaire de la SARL EXEMPLE.\n');
@@ -113,4 +113,39 @@ test('342a1-10 jeu : date du nom ≠ date lue, refus du lecteur, OCR signalé ; 
 
 test('342a1-11 version du lecteur changée (nouveaux faits à côté des anciens)', () => {
   assert.equal(VERSIONS.jur, 'jur-entite-v5');
+});
+
+// ---- relecture du code 1 (« non ») : chaque erreur trouvée devient un test
+test('342a1-12 décisions non affirmatives sur la liquidation : refus', () => {
+  for (const d of [
+    'Rejette la demande tendant à ce que soit prononcée la liquidation judiciaire de la SARL EXEMPLE.',
+    'Dit qu\'il n\'y a pas lieu de prononcer la liquidation judiciaire de la SARL EXEMPLE.',
+    'Refuse de prononcer la liquidation judiciaire de la SARL EXEMPLE.',
+    'Infirme le jugement qui prononce la liquidation judiciaire de la SARL EXEMPLE.',
+    'Rappelle que le jugement prononce la liquidation judiciaire de la SARL EXEMPLE.',
+  ]) {
+    const r = lireJugement(ENTETE() + 'PAR CES MOTIFS\n' + d + '\n');
+    assert.equal(r.procedure, null, d); assert.ok(r.refus.length, d);
+  }
+});
+
+test('342a1-13 dénomination : tronquée, plus longue dans le bloc, société citée comme présidente : refus', () => {
+  const sarl = lireJugement(ENTETE('26 Août 2025', 'SAS AUTRE 2 rue X\nRCS VILLE : 552100554') + 'PAR CES MOTIFS\nPrononce la liquidation judiciaire de la S.A.R.L. EXEMPLE,\n');
+  assert.equal(sarl.siren_debiteur, null);
+  const holding = lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE HOLDING 1 rue X\nRCS VILLE : 552100554') + DISPO_LJ);
+  assert.equal(holding.siren_debiteur, null); assert.match(holding.refus.join(), /identification/);
+  const pres = lireJugement(ENTETE('26 Août 2025', 'SAS AUTRE, présidée par la SARL EXEMPLE\nRCS VILLE : 552100554') + DISPO_LJ);
+  assert.equal(pres.siren_debiteur, null);
+});
+
+test('342a1-14 RCS d\'un tiers dans le bloc du débiteur (banque) : ignoré, refus faute de RCS du débiteur', () => {
+  const r = lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE 1 rue X\nen présence de sa banque RCS VILLE : 552100554') + DISPO_LJ);
+  assert.equal(r.siren_debiteur, null); assert.match(r.refus.join(), /SIREN du débiteur/);
+});
+
+test('342a1-15 pas de faux refus : dépens « n\'y avoir lieu », « sauvegarde des intérêts » hors procédure, simplifiée, « à l\' égard » OCR, nom puis saut de ligne', () => {
+  const a = lireJugement(ENTETE() + DISPO_LJ + 'Dit n\'y avoir lieu à statuer sur les dépens.\nOrdonne toute mesure de sauvegarde des intérêts des créanciers.\n');
+  assert.deepEqual([a.refus, a.procedure], [[], 'liquidation']);
+  const b = lireJugement(ENTETE() + 'PAR CES MOTIFS\nOuvre une procédure de liquidation judiciaire simplifiée à l\' égard de la SARL EXEMPLE\nNomme le liquidateur.\n');
+  assert.deepEqual([b.refus, b.procedure, b.siren_debiteur], [[], 'liquidation', '732829320']);
 });

@@ -138,7 +138,7 @@ test('FG1a3-4 : serveur : quatre faits par pièce (lots C2-AFF, AFF2 : + PV des 
   const mo = { test: (/** @type {string} */ n) => MOTIFS.attestation.test(n) || MOTIFS.statuts.test(n) };
   const d = (/** @type {Date} */ m) => ({ faits, reglages: { dossier: 'R/221', motif: mo, jur: CFG }, lister: async () => fichiers, telecharger: async () => P1, maintenant: m });
   const r1 = await rangerPiecesEntite('j', AN, 'EX', 'jur', { pieces: [{ id: 'S', empreinte: sha(P1), texte: statuts() }] }, d(M));
-  assert.equal(r1.ok, true); assert.equal(r1.lus, 1); assert.equal(r1.faits, 4);
+  assert.equal(r1.ok, true); assert.equal(r1.lus, 1); assert.equal(r1.faits, 5); // lot FCI-B3-34-2a1 : + fait du jugement
   const j1 = await faits.jeuActif('jur-ex', AN);
   assert.equal(j1.valeur.statuts, null); assert.match(j1.valeur.a_prouver.join(), /attestation : /);
   fichiers = [{ nom: '2019-06-15 - Statuts modifiés - Ex.pdf', id: 'S' }];

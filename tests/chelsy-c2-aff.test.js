@@ -166,7 +166,7 @@ test('AFF-5 : réglages : motif pv et signes_pv transmis ; serveur : renommage s
   let fichiers = [{ nom: NOM, id: 'S' }];
   const d = (/** @type {Date} */ m) => ({ faits, reglages: { dossier: 'R/J', motif: { test: (/** @type {string} */ n) => MOTIFS.pv.test(n) }, jur: CFG }, lister: async () => fichiers, telecharger: async () => P1, maintenant: m });
   const r1 = await rangerPiecesEntite('j', 2024, 'EX', 'jur', { pieces: [{ id: 'S', empreinte: sha(P1), texte: pv() }] }, d(M));
-  assert.equal(r1.ok, true); assert.equal(r1.faits, 4);
+  assert.equal(r1.ok, true); assert.equal(r1.faits, 5); // lot FCI-B3-34-2a1 : + fait du jugement
   assert.ok((await faits.jeuActif('jur-ex', 2024)).valeur.pv_affectation);
   fichiers = [{ nom: '2024-06-14 - PV AG approbation comptes 2023 - Ex.pdf', id: 'S' }];
   const r2 = await rangerPiecesEntite('j', 2024, 'EX', 'jur', {}, d(new Date('2024-09-02T00:00:00Z')));

@@ -355,48 +355,63 @@ const luhn = (s) => /^\d{9}$/.test(s) && [...s].reverse().reduce((t, c, i) => { 
  */
 export function lireJugement(texte, maintenant = new Date()) {
   /** @type {string[]} */ const refus = [];
-  const t = norm(texte);
-  if (t.length < 200) return { refus: ['jugement illisible (texte vide ou trop court)'], procedure: null, date_jugement: null, siren_debiteur: null };
-  // date : titre en majuscules seulement (la lettre du greffe et le « jugement du » d'ouverture cité ne comptent pas)
-  const dates = [...new Set([...t.matchAll(/JUGEMENT DU (\d{1,2})(?:er)? ([A-Za-zÀ-ÿ]+) (\d{4})\b/g)].map((m) => {
-    const mo = MOIS[/** @type {keyof typeof MOIS} */ (net(m[2]).toUpperCase())];
-    return mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}` : `mois:${m[2]}`;
+  const vide = (/** @type {string} */ r) => ({ refus: [r], procedure: null, date_jugement: null, siren_debiteur: null });
+  if (norm(texte).length < 200) return vide('jugement illisible (texte vide ou trop court)');
+  const lignes = String(texte).split(/\r?\n/).map(norm).filter((x) => x.length);
+  // date : LIGNE entière « JUGEMENT DU <j> <mois> <aaaa> » en majuscules (lettre du greffe, jugement cité dans une phrase : ignorés)
+  const dates = [...new Set(lignes.map((l) => /^JUGEMENT DU (\d{1,2})(?:er)? ([A-Za-zÀ-ÿ]+) (\d{4})$/.exec(l)).filter((m) => m).map((m) => {
+    const x = /** @type {RegExpExecArray} */ (m), mo = MOIS[/** @type {keyof typeof MOIS} */ (net(x[2]).toUpperCase())];
+    return mo ? `${x[3]}-${String(mo).padStart(2, '0')}-${x[1].padStart(2, '0')}` : `mois:${x[2]}`;
   }))];
   /** @type {string | null} */ let date = null;
-  if (dates.length !== 1 || !dateVraie(dates[0])) refus.push('date du jugement non lue (titre « JUGEMENT DU … » absent, double ou impossible)');
+  if (dates.length !== 1 || !dateVraie(dates[0])) refus.push('date du jugement non lue (ligne de titre « JUGEMENT DU … » absente, double ou impossible)');
   else if (dates[0] > new Date(maintenant).toISOString().slice(0, 10)) refus.push('date du jugement future');
   else date = dates[0];
-  // procédure : dispositif seulement
+  // procédure : dispositif seulement, clause affirmative ; tout doute (rejet, renvoi, rappel, infirmation) = refus
   /** @type {'liquidation' | 'redressement' | null} */ let procedure = null;
   /** @type {string | null} */ let nom = null;
-  const i = t.indexOf('PAR CES MOTIFS');
-  if (i < 0) refus.push('dispositif « PAR CES MOTIFS » absent : procédure non lue');
+  const k = lignes.findIndex((l) => /^PAR CES MOTIFS\b/.test(l));
+  if (k < 0) refus.push('dispositif « PAR CES MOTIFS » absent : procédure non lue');
   else {
-    const d = t.slice(i), dn = net(d);
-    if (/n'y avoir lieu/.test(dn)) refus.push('dispositif « n\'y avoir lieu » : procédure non prononcée');
-    else if (/sauvegarde/.test(dn)) refus.push('procédure de sauvegarde : non lue par ce lecteur');
-    else if (/cloture[^.]{0,80}insuffisance d'actif/.test(dn)) refus.push('clôture pour insuffisance d\'actif : non lue par ce lecteur');
-    else {
-      const lj = /(?:prononce|ouvre)[^.]{0,80}?liquidation judiciaire (?:a l'egard )?(?:de la |de l'|du |de )([^,.\n]+)/.exec(dn)
-        || /convertit[^.]{0,120}?redressement judiciaire (?:de la |de l'|du |de )(.+?) en liquidation judiciaire/.exec(dn);
-      const rj = /(?:prononce|ouvre)[^.]{0,80}?redressement judiciaire (?:a l'egard )?(?:de la |de l'|du |de )([^,.\n]+)/.exec(dn);
-      if (lj) { procedure = 'liquidation'; nom = lj[1].trim(); }
-      else if (rj && !/liquidation judiciaire/.test(dn)) { procedure = 'redressement'; nom = rj[1].trim(); }
-      else refus.push('procédure non prononcée dans le dispositif');
+    // clauses du dispositif : lignes recollées puis coupées aux virgules et points-virgules de fin de décision
+    const clauses = lignes.slice(k + 1).join('\n').split(/[;,]\s*\n|\.\s*\n|\n(?=[A-ZÉÈ][a-zéèêàâç]+ )/).map((c) => net(c).replace(/\s+/g, ' ').trim()).filter((c) => c.length);
+    const vise = clauses.filter((c) => /(liquidation|redressement) judiciaire|procedure de sauvegarde|insuffisance d'actif/.test(c) && !/^(vu|dit que les depens|fixe a|nomme|maintient|met fin a la mission)/.test(c));
+    /** @type {{ p: 'liquidation' | 'redressement', nom: string }[]} */ const trouves = [];
+    for (const c of vise) {
+      if (/\b(rejette|deboute|refuse|infirme|rappelle|annule|sursoit|renvoie|tendant|qui prononce|qui ouvre)\b|pas lieu|n'y a |n'y avoir/.test(c)) { refus.push('dispositif : décision sur la procédure non affirmative (rejet, renvoi, rappel ou infirmation)'); continue; }
+      if (/procedure de sauvegarde/.test(c)) { refus.push('procédure de sauvegarde : non lue par ce lecteur'); continue; }
+      if (/insuffisance d'actif/.test(c)) { refus.push('clôture pour insuffisance d\'actif : non lue par ce lecteur'); continue; }
+      const de = '(?:de la |de l\'|du |de )';
+      const m = new RegExp(`(?:^|\\bet |^le tribunal,? )(?:prononce|ouvre)(?: une procedure de| la)? liquidation judiciaire (?:simplifiee )?(?:a l' ?egard |a l'encontre )?${de}([^,;]+?)(?:[,;]|$)`).exec(c)
+        || new RegExp(`(?:^|\\bet |^le tribunal,? )convertit la procedure de redressement judiciaire ${de}([^,;]+?) en liquidation judiciaire(?:[,;.]|$)`).exec(c);
+      const r = new RegExp(`(?:^|\\bet |^le tribunal,? )(?:prononce|ouvre)(?: une procedure de| le)? redressement judiciaire (?:a l' ?egard |a l'encontre )?${de}([^,;]+?)(?:[,;]|$)`).exec(c);
+      if (m) trouves.push({ p: 'liquidation', nom: m[1].trim() });
+      else if (r) trouves.push({ p: 'redressement', nom: r[1].trim() });
+    }
+    const ps = [...new Set(trouves.map((x) => `${x.p}|${x.nom}`))];
+    if (!refus.length) {
+      if (ps.length === 1) { procedure = trouves[0].p; nom = trouves[0].nom.replace(/[.\s]+$/, ''); }
+      else refus.push(ps.length ? 'deux décisions de procédure dans le dispositif : laquelle fait foi n\'est pas sourcé' : 'procédure non prononcée dans le dispositif');
     }
   }
-  // SIREN : bloc DEBITEUR (jusqu'à « Représentant légal » ou « COMPOSITION »), qui doit porter le nom du dispositif
+  // SIREN : ligne « DEBITEUR » seule, puis ligne d'identification = dénomination ENTIÈRE du dispositif suivie de l'adresse (chiffre)
+  // ou de rien ; RCS sur une ligne qui commence par « RCS », dans les 3 lignes suivantes ; le RCS d'un autre (banque, liquidateur) est ignoré
   /** @type {string | null} */ let siren = null;
-  const b = /\bDEBITEUR\b([\s\S]{0,400}?)(?:Repr[ée]sentant l[ée]gal|COMPOSITION|$)/.exec(t);
   if (procedure && nom) {
-    if (!b) refus.push('SIREN du débiteur non lu (bloc « DEBITEUR » absent)');
-    else if (!net(b[1]).includes(nom)) refus.push('SIREN du débiteur non lu (bloc « DEBITEUR » d\'une autre société que celle du dispositif)');
+    if (nom.length < 4) refus.push('débiteur non nommé dans le dispositif (dénomination tronquée)');
     else {
-      const ss = [...new Set([...b[1].matchAll(/RCS[^:\n]{0,40}:\s*(\d{9}|\d{3} \d{3} \d{3})(?!\d)/g)].map((m) => m[1].replace(/ /g, '')))];
-      if (ss.length !== 1 || !luhn(ss[0])) refus.push('SIREN du débiteur non lu (absent, double ou clé fausse)');
-      else siren = ss[0];
+      const d = lignes.findIndex((l) => /^DEBITEURS?$/.test(l.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+      const id = d >= 0 ? net(lignes[d + 1] || '') : '';
+      const reste = id.startsWith(nom) ? id.slice(nom.length) : null;
+      if (d < 0) refus.push('SIREN du débiteur non lu (ligne « DEBITEUR » absente)');
+      else if (reste === null || !(reste === '' || /^ +\d/.test(reste))) refus.push('SIREN du débiteur non lu (identification du débiteur différente de la dénomination du dispositif)');
+      else {
+        const ss = [...new Set(lignes.slice(d + 2, d + 5).filter((l) => /^RCS\b/.test(l)).flatMap((l) => [...l.matchAll(/:\s*(\d{9}|\d{3} \d{3} \d{3})(?!\d)/g)].map((m) => m[1].replace(/ /g, ''))))];
+        if (ss.length !== 1 || !luhn(ss[0])) refus.push('SIREN du débiteur non lu (absent, double ou clé fausse)');
+        else siren = ss[0];
+      }
     }
-  } else if (procedure) refus.push('débiteur non nommé dans le dispositif');
+  }
   return { refus, procedure: refus.length ? null : procedure, date_jugement: refus.length ? null : date, siren_debiteur: refus.length ? null : siren };
 }
 
@@ -531,13 +546,14 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     /** @type {string[]} */ const ap = []; /** @type {any[]} */ const ls = []; const vus = new Set();
     for (const x of par.jugement) {
       const sha = String(x.doc[0]).split(':')[1];
-      if (vus.has(sha)) continue; // même empreinte sous deux noms = une seule pièce
+      if (vus.has(sha)) continue; // même empreinte sous deux noms = une seule pièce (chaque nom jugé ci-dessous)
       vus.add(sha);
+      const noms = par.jugement.filter((y) => String(y.doc[0]).split(':')[1] === sha).map((y) => y.nom);
       const f = x.faits.find(([, v]) => v.champs && v.champs.piece === 'jugement'), c = f ? f[1].champs : null;
-      const d = (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '';
       if (!c) { ap.push(`jugement : ${x.nom} : aucun fait lu`); continue; }
       if (c.refus) { ap.push(`jugement : ${x.nom} : ${c.refus}`); continue; }
-      if (c.date_jugement !== d) { ap.push(`jugement : ${x.nom} : date du nom différente de la date du jugement lue`); continue; }
+      const faux = noms.filter((n) => ((/^(\d{4}-\d\d-\d\d) /.exec(n) || [])[1] || '') !== c.date_jugement);
+      if (faux.length) { ap.push(...faux.map((n) => `jugement : ${n} : date du nom différente de la date du jugement lue`)); continue; }
       ls.push({ procedure: c.procedure, date_jugement: c.date_jugement, siren_debiteur: c.siren_debiteur, origine: (x.doc[1] && x.doc[1].origine) || null, doc: x.doc[0], fait: f ? f[0] : null });
     }
     if (!par.jugement.length) ap.push('jugement non rangé');
