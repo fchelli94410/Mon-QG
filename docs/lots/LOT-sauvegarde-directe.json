@@ -105,7 +105,7 @@
       "service_sature": "tests/sauvegarde-directe.test.js, tests « pannes… » (429, 546, 503) et « clés de GitHub muettes ou illisibles »",
       "donnee_absente": "tests/sauvegarde-directe.test.js, test « donnée absente ou base en panne »"
     },
-    "tests": "À COMPLETER",
+    "tests": "Suite complète le 22/12/2026 sur la branche fusionnée avec recette : 6942 tests, 6802 réussis, 0 échec, 140 sautés, plus les contrôles divers (sortie 0)",
     "retour_arriere": "Choix « mon-qg » au lancement à la main, ou git revert du lot ; la fonction Supabase peut rester, elle n'écrit rien",
     "controle_en_ligne": "Lancer sauvegarde.yml à la main avec « comparer » : passage vert, 10 tables identiques par les deux voies (écarts expliqués), restauration identique, octets reçus lus dans la dernière étape ; puis relire le passage de 2 h 41"
   }
