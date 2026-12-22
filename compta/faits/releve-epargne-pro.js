@@ -3,6 +3,7 @@
 //   « valorisation » × 2 (periode_imprimee = date « AU jj.mm.aaaa » recopiée, montant) : début (31.12 de l'année d'avant) et fin ;
 //   « crediteurs » / « debiteurs » (totaux des mouvements de l'année, signe imprimé) ;
 //   « interets » (intérêts bruts versés sur le compte pour cette période), champs { icne (intérêts courus non échus), icne_au }.
+// v2 (lot C2-2c5) : nom du produit suivi d'un chiffre (« COMPTE EXCEDENT PROFESSIONNEL 2 ») accepté pour trouver le n° imprimé.
 // AUCUN n° de compte n'est gardé (règle de releve-factures.js) : le relevé est rangé pour le compte de suivi de son entrée de config.
 // Contrôles (tout échec = document « à prouver ») : un seul compte imprimé (un seul n° distinct, un seul « Souscrit le ») ;
 // deux valorisations datées du 31.12 de deux années qui se suivent ; valorisation début + créditeurs − débiteurs = valorisation fin ;
@@ -26,7 +27,7 @@ export function lireReleveEpargne(texte) {
   const t = String(texte || '');
   if (!/EPARGNE PROFESSIONNELLE/i.test(t) || !/VALORISATION EN CAPITAL/.test(t)) return { aProuver: ['format non lu (« EPARGNE PROFESSIONNELLE » ou « VALORISATION EN CAPITAL » absent)'], valorisations: [], crediteurs: null, debiteurs: null, interets: null };
   // un seul compte : n° distincts imprimés sous une ligne « COMPTE … » (jamais gardés), un seul bloc « Souscrit le »
-  const numeros = new Set([...t.matchAll(/^[ \t]*COMPTE [A-Z ]+\n(?:[ \t]*\n)*[ \t]*n° ?(\d+)\b/gm)].map((m) => m[1].replace(/\s/g, '')));
+  const numeros = new Set([...t.matchAll(/^[ \t]*COMPTE [A-Z][A-Z0-9 ]*\n(?:[ \t]*\n)*[ \t]*n° ?(\d+)\b/gm)].map((m) => m[1].replace(/\s/g, '')));
   const souscrit = [...t.matchAll(/Souscrit le \d\d\.\d\d\.\d{4}/g)].length;
   if (numeros.size !== 1 || souscrit !== 1) aProuver.push('plusieurs comptes imprimés, ou compte introuvable');
   const valorisations = [...t.matchAll(new RegExp(`VALORISATION EN CAPITAL[^\\n]*(?:\\n[^\\n]*?){0,3}?\\bAU (${D})\\s+(${M})`, 'g'))]

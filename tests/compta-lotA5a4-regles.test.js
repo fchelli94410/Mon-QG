@@ -30,7 +30,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 const raisons = (/** @type {any} */ r, /** @type {string} */ cle) => par(r, cle).raisons;
 
 test('A-5a-4 (1) : version et config sourcée de la contrepartie 108', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-17'); // lot A-5a-5c : version suivante (extension N+1 retirée)
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   const c = CFG.contrepartie_exploitant;
   assert.ok(c && c.actif === true, 'règle activée en config');
   assert.deepEqual(c.comptes_banque, ['512']);
