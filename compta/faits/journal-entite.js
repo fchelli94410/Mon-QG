@@ -10,7 +10,7 @@
 //   égal, ou écart avec cause (explique + article / a-prouver), sinon « sans cause ».
 // Fonctions pures ; aucune donnée réelle dans ce fichier.
 import { construireJournal, aNouveauxDuFec } from './journal.js';
-import { partExercice, regles408, don, quotesParts } from './od-fin.js';
+import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
 const veille = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
@@ -27,6 +27,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   fac?: { factures: { numero: string, date: string, ttc: number, ht: number, taux: string, lignes: { libelle: string, ht: number, cloture: string | null }[] }[], a_prouver: string[] } | null,
  *   not?: { releves: { date: string, solde_debiteur: number, solde_crediteur: number, lignes: { date: string, libelle: string, debit: number, credit: number, fait: string }[], fait: string }[], a_prouver: string[] } | null,
  *   dat: { courus: { montant: number, du: string, au: string } | null } | null,
+ *   sci?: { sci: any[], a_prouver: string[] } | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null }} e
  */
 const FICHE_IA = 'fiche de la pièce remplie par IA (montant, date, exercice) : non relue par un lecteur par programme';
@@ -137,9 +138,9 @@ export function journalEntite(e) {
     }
     if (!recus.length) statuts.push({ quoi: 'don', statut: 'a-prouver', raison: 'aucun reçu de l\'exercice lu' });
   }
-  // quotes-parts des SCI : PV + comptes rangés (aucun lecteur à ce jour → « à prouver » par SCI)
+  // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
   if (C.sci) {
-    const r = quotesParts({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, pv: null, comptes: null, resultat: null, parts: null, compte_courant: s.compte_courant, date: null })) });
+    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant })), jeu: e.sci || null });
     od.push(...r.od);
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: [C.sci.liste.find((/** @type {any} */ x) => x.id === s.sci).compte_courant, C.sci.produit, C.sci.charge] });
   }
