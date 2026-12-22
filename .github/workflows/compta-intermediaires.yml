@@ -28,6 +28,8 @@ concurrency:
 jobs:
   intermediaires:
     runs-on: ubuntu-24.04
+    env:
+      MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

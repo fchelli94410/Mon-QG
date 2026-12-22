@@ -105,6 +105,7 @@
         },
         {
           "pret": "saint-maurice-bred-2022",
+          "courus_refus": "tableau remplacé en janvier 2026 par la banque (échéances suspendues), nouveau tableau pas encore rangé : l'échéance qui suit le 31/12 n'est pas celle de ce tableau",
           "pretDe": "saint-maurice-bred",
           "lecteur": "bred",
           "quotePart": "saint-maurice",
@@ -122,11 +123,19 @@
           "role": "controle",
           "libelle_montant": "la somme de"
         }
+      ],
+      "horsBilan": [
+        {
+          "pret": "saint-maurice-bred",
+          "choix": "lmnp-pret-hors-bilan",
+          "raison": "prêt souscrit pour l'habitation, sans compte d'emprunt au FEC (ouverture comprise) ni montant au bilan déposé"
+        }
       ]
     }
   },
   "raisons_prets": {
     "dette-a-prouver-banque": "échéance échue dans l'exercice mais absente du montant versé de l'attestation : impayé au 31/12 à prouver par la banque (relevé ou avis d'impayé) ; intérêts seuls (charge de l'exercice), le capital échu impayé reste dans le capital restant dû"
   },
-  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit. Lot A-4b (21/12/2026) : « lecteur » « attestation-interets » = attestation annuelle des intérêts de la banque (total du prêt, lu par compta/preuves/prets-interets.js › lireAttestationInterets ; « libelle_interets » = motif du libellé, sans casse) ; « raison_interets » = écart d'intérêts sans cause prouvée par une pièce : « a-prouver » avec cette raison (« a-corriger » exige « cause_interets » + « source » nommant la pièce). Lot A-4c : « raison_ecart » (case 156, écart sans pièce, reste « a-prouver ») n'est montrée qu'avec « sens_ecart » et « nature_ecart » (liste fermée compta/preuves/prets-bilan.js › NATURES_ECART : « arrondi » = solde du FEC rond à l'euro et écart dans la borne de l'arrondi du taux) ; « raisons_prets » = textes des raisons en liste fermée (dette au 31/12 : compta/preuves/prets-interets.js › RAISONS_DETTE)."
+  "_source_prets": "Lot 30 (21/12/2026) : tableaux d'amortissement des prêts (chemin OneDrive) dont le capital restant dû au 31/12 est LU par le robot « Classement » pour contrôler la case 156 (compta/preuves/prets-bilan.js). « lecteur » = mise en page de la banque ; « quotePart » = clé de config/classement.json › quotesParts (part du bien dans le prêt) ; « cause_ecart » + « source » = explication écrite d'un écart prouvé à l'étape 5 (sans montant : dépôt public). Prêt sans « fichier » = tableau pas encore déclaré. « item » (au lieu de « fichier ») = identifiant OneDrive du tableau : son nom porte un numéro de contrat ou un montant (dépôt public) ; « document » le décrit. Lot A-4b (21/12/2026) : « lecteur » « attestation-interets » = attestation annuelle des intérêts de la banque (total du prêt, lu par compta/preuves/prets-interets.js › lireAttestationInterets ; « libelle_interets » = motif du libellé, sans casse) ; « raison_interets » = écart d'intérêts sans cause prouvée par une pièce : « a-prouver » avec cette raison (« a-corriger » exige « cause_interets » + « source » nommant la pièce). Lot A-4c : « raison_ecart » (case 156, écart sans pièce, reste « a-prouver ») n'est montrée qu'avec « sens_ecart » et « nature_ecart » (liste fermée compta/preuves/prets-bilan.js › NATURES_ECART : « arrondi » = solde du FEC rond à l'euro et écart dans la borne de l'arrondi du taux) ; « raisons_prets » = textes des raisons en liste fermée (dette au 31/12 : compta/preuves/prets-interets.js › RAISONS_DETTE).",
+  "_source_horsBilan": "Lot A27c (22/12/2026) : prêts privés que le bilan déposé de l'exercice ne porte pas : 0 en case 195, jamais reconduit d'un exercice à l'autre ; « choix » = identifiant de config/decisions-compta.json, verdict « pro » exigé ; refusé si un compte 16, 17, 45 ou 467 inconnu existe au FEC ou si la case 156 déposée ne se recoupe pas (compta/preuves/prets-plus-un-an.js)."
 }

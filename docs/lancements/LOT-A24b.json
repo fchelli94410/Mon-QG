@@ -1,0 +1,174 @@
+{
+  "lot": "A24b",
+  "demande": [
+    "Action 24, deuxième morceau : au 31/12, chaque séjour dont des nuits sont passées dans l'exercice et que la plateforme a versé après le 31/12 est un produit à recevoir (compte 418), comparé au FEC du cabinet ; créance au net dû par la plateforme, produit au brut, commission retenue en charge",
+    "Séjour à cheval sur deux années : seules les nuits passées au 31/12 comptent (texte officiel cité dans config/decisions-compta.json)",
+    "Montant toujours « à prouver » tant que le versement de l'année suivante n'est pas lu en banque ; rien n'est deviné quand un versement ou un séjour manque : cause écrite"
+  ],
+  "existant": "compta/preuves/regularisation.js calcule déjà le 418 des séjours finis dans l'exercice (aucun appelant ne lui donne de séjours) : il sera étendu, jamais refait. Séjours lus par un seul module, compta/faits/nuits.js (jeu « nuits » : arrivée, départ, plateforme, faits sources, preuve annuelle par plateforme). Montants et dates de versement déjà rangés dans les faits « airbnb » et « abritel ». Modèle du module : compta/preuves/interets-courus.js. Cherché dans compta/preuves, compta/faits, api et dans les branches des fils. Règle comptable à ajouter dans config/decisions-compta.json : CGI art. 38, 2 bis et BOI-BIC-BASE-20-10, § 140 (version du 04/12/2012) ; le partage par nuits est le choix de méthode.",
+  "preuve_de_fin": "Sur les vraies données en lecture seule : un seul séjour au 418, montant égal au calcul fait à la main hors dépôt, FEC à 0, écart dit avec sa cause ; séjours Booking sans date de versement et séjour Abritel absent de l'export dits ; aucune case de la liasse ne change ; npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Séjour Airbnb arrivé le 30/12 et fini le 01/01, versé le 01/01 : toutes ses nuits sont de l'exercice",
+      "attendu": "418 = net entier, « à prouver » (versement de l'année suivante pas lu en banque)",
+      "piege": true
+    },
+    {
+      "cas": "Séjour Airbnb à cheval, versé après le 31/12, dont une partie des nuits tombe après le 31/12",
+      "attendu": "418 = net × nuits passées au 31/12 / nuits du séjour, arrondi une fois ; produit = brut × même fraction, arrondi une fois ; commission = produit − 418",
+      "piege": true
+    },
+    {
+      "cas": "Séjour Airbnb fini avant le 31/12 et versé avant le 31/12",
+      "attendu": "Rien au 418, sans cause",
+      "piege": false
+    },
+    {
+      "cas": "Séjour Airbnb versé par la plateforme quelques jours avant le 31/12 : le versement entier (ligne « Payout » qui contient la réservation, parfois plusieurs réservations) est crédité en banque avant le 31/12",
+      "attendu": "Rien au 418, sans cause ; c'est le montant du versement entier qui est cherché en banque, jamais le net du séjour ; crédit de la plateforme, daté de la date du versement à 5 jours après, chaque ligne de banque ne servant qu'une fois",
+      "piege": true
+    },
+    {
+      "cas": "Même versement, mais aucun crédit de ce montant lu en banque au 31/12 (versement en route, ou parti sur un autre compte)",
+      "attendu": "Montant du versement listé à part « en transit, à prouver », hors du total du 418 ; cause écrite",
+      "piege": true
+    },
+    {
+      "cas": "Séjour commencé après le 31/12, versé en janvier",
+      "attendu": "Rien, sans cause",
+      "piege": true
+    },
+    {
+      "cas": "Séjour commencé avant le 31/12, fini après, versé avant le 31/12",
+      "attendu": "Pas de 418 ; cause : produit constaté d'avance (487) pour les nuits d'après, non traité dans ce lot ; départ le 01/01 (aucune nuit après le 31/12) : aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Séjour arrivé l'année d'avant et fini dans l'exercice, versé dans l'exercice",
+      "attendu": "Rien au 418 de clôture ; l'ouverture reste mise de côté, dit dans le résultat",
+      "piege": false
+    },
+    {
+      "cas": "Séjour versé en plusieurs fois (même code de réservation sur plusieurs lignes)",
+      "attendu": "Une ligne versée après le 31/12 = cause « versé en plusieurs fois », jamais un prorata deviné ; lignes lues dans les faits de la plateforme, le jeu « nuits » n'en gardant qu'une",
+      "piege": true
+    },
+    {
+      "cas": "Régularisation ou versement de résolution daté après le 31/12 sur une réservation de l'exercice",
+      "attendu": "Cause dite avec son montant, jamais ajouté ni retiré du 418",
+      "piege": true
+    },
+    {
+      "cas": "Régularisation datée dans l'exercice",
+      "attendu": "Sans effet sur le 418",
+      "piege": false
+    },
+    {
+      "cas": "Abritel : export arrêté avant la fin de l'année, une réservation de fin d'année absente ; relevé annuel de la plateforme = plus de séjours que lus",
+      "attendu": "Cause par bien et plateforme : séjours lus / séjours au relevé annuel ; total dit incomplet",
+      "piege": true
+    },
+    {
+      "cas": "Booking : relevé des réservations sans date ni montant de versement",
+      "attendu": "Cause par bien pour tout séjour dont le départ est en décembre ou après et qui a une nuit passée au 31/12 : nombre et codes de réservation, versement non lu ; aucun montant ; départs d'avant décembre : une cause générale, versements non lus un par un",
+      "piege": true
+    },
+    {
+      "cas": "Réservation annulée, ou annulation indemnisée versée après le 31/12",
+      "attendu": "Annulée sans versement : ignorée ; avec une ligne versée après le 31/12 : cause avec son montant, jamais ajoutée au 418",
+      "piege": true
+    },
+    {
+      "cas": "Séjour marqué douteux dans le jeu « nuits » (deux lignes qui se contredisent)",
+      "attendu": "Pas de montant ; cause",
+      "piege": true
+    },
+    {
+      "cas": "Séjours pris en direct ou par une conciergerie, sans plateforme",
+      "attendu": "Cause : source manquante du jeu « nuits », total incomplet",
+      "piege": true
+    },
+    {
+      "cas": "Gérants (Le Havre, Montévrain) : loyers encaissés par le gérant",
+      "attendu": "Hors 418 : solde dû par le gérant, morceau suivant ; dit dans le résultat",
+      "piege": false
+    },
+    {
+      "cas": "Montant ligne absent (anciens faits « v1 ») : revenus bruts et frais lus",
+      "attendu": "Net = bruts − frais ; frais absents = cause, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Devise autre que l'euro, ou net nul ou négatif",
+      "attendu": "Pas de montant ; cause",
+      "piege": true
+    },
+    {
+      "cas": "Deux exports de la même plateforme en base",
+      "attendu": "Seuls les documents du jeu actif sont lus, jamais un séjour compté deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Bien occupé en partie à titre privé (Saint-Maurice)",
+      "attendu": "Le loyer d'un séjour est un produit en entier : aucune part privée appliquée au 418",
+      "piege": true
+    },
+    {
+      "cas": "FEC du cabinet sans aucun 418",
+      "attendu": "Écart = total lu, cause « aucun produit à recevoir au FEC »",
+      "piege": false
+    },
+    {
+      "cas": "FEC absent ou illisible",
+      "attendu": "Comparaison non faite, jamais dit égal",
+      "piege": true
+    },
+    {
+      "cas": "Aucun séjour lu versé après le 31/12, mais sources incomplètes",
+      "attendu": "Total vide (pas 0), incomplet dit",
+      "piege": true
+    },
+    {
+      "cas": "Séjour à cheval ou fini dans l'exercice dont la date de versement n'est pas lue (Abritel vide, Booking)",
+      "attendu": "Cause « versement non lu », jamais ignoré en silence (Booking : règle du cas « relevé des réservations »)",
+      "piege": true
+    },
+    {
+      "cas": "Export Airbnb daté avant le 31/12, ou trop tôt après le 31/12 pour contenir les versements de janvier",
+      "attendu": "Total incomplet, date de l'export écrite dans la cause ; seuil : 31/12 + marge mesurée par le jeu « nuits » (plus grand écart entre l'arrivée et le versement)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fait ou jeu mal formé : cause par séjour, ou module en erreur isolée ({ erreur }) ; le reste de la liasse est rangé comme avant.",
+    "service_sature": "Base des faits en panne : { erreur } sur ce seul résultat, aucune relance ; empreinte « non-lu » pour que le calcul soit refait au passage suivant.",
+    "donnee_absente": "Jeu « nuits » absent : source-non-fournie, total vide ; bien sans pièce : cause avec la pièce manquante. Relevés de banque de l'exercice non lus ou non prouvés complets : « versement non contrôlé en banque », jamais « en transit »."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a5ed5bbcf934ac009",
+    "verdict": "pro",
+    "avis": "1re liste refusée par l'agent a907c51203162201f (versement groupé, séjour à cheval jamais ignoré, brut et net, versement en route, annulation indemnisée, export trop ancien) ; 2e liste : pro, les 8 points traités, aucun point grave ; ses précisions (banque non lue, crédit de la date du versement à 5 jours après, départs de décembre, départ le 01/01, seuil de l'export, lignes multiples) sont écrites ci-dessus."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Actions 25 (jeu « nuits » avec preuves annuelles) et base des faits des plateformes en ligne ; lot A24a1 fini et relu « pro »."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil LMNP travaille sur l'ouverture (fin-lmnp.js, a-nouveaux.js) puis l'action 26 (recettes) ; il a confirmé ne pas toucher regularisation.js. Le branchement évite les lignes qu'il modifie."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lu en base le 22/12/2026, lecture seule : jeu « nuits » 2025, faits « airbnb » et « abritel » avec dates de versement et montants, faits « booking-sejour » sans versement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Séjour à cheval jusqu'ici ignoré en silence par regularisation.js : règle changée avec ses tests ; aucune case de la liasse ne lit ce résultat ; api/_compta_base.js est à sa taille maximale (branchement sans ligne de plus)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Classement » ; aucune donnée effacée."
+    }
+  }
+}

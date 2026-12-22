@@ -6,8 +6,9 @@
 // /oauth/authorize, /oauth/token.
 import crypto from 'node:crypto';
 import { isLoggedIn, checkPassword } from './_lib.js';
+import { adresse } from './_adresse.js';
 
-const BASE = 'https://mon-qg.vercel.app';
+const BASE = adresse();
 const RESOURCE = BASE + '/api/mcp';
 const DUREE = { code: 5 * 60, at: 30 * 24 * 3600, rt: 365 * 24 * 3600 }; // secondes
 

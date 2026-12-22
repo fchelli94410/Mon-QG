@@ -1,0 +1,78 @@
+{
+  "lot": "chelsy-i13",
+  "demande": [
+    "Coordinateur 22/12 22 h 42 : après le lot 330/350, ce qui ferme l'étape 79 (journal Chelsy 2025) ; même niveau de preuve, une relecture par lot.",
+    "Étape 79 (b′) : lignes d'intérêts du compte excédent professionnel « à prouver : versement non relié » alors que le relevé annuel épargne 2025 est lu et contrôlé (lot C2-2c5) : les relier par le total annuel imprimé (famille 13, règle commune déjà utilisée par FCI), sans code nouveau."
+  ],
+  "existant": "compta/faits/banque-entite.js › jugerAnnuels (famille 13, lot FCI-31b-2, épargne : groupe par compte de l'entrée, Σ des lignes = intérêts imprimés au centime) ; config/classement-entites.json › entites.CHELSY.documents › epargne (familles vide depuis C2-2c5) ; jeu documents-chelsy-epargne 2025 complet, relevé 2025 contrôlé ; jeu classement-chelsy 2025 : 4 lignes famille 13 sur le compte excédent ; lus le 23/12 vers 1 h.",
+  "preuve_de_fin": "Tests du lot verts et npm test à 0 échec ; après mise en ligne et passage du robot « Journal de banque » Chelsy 2025 : en base, les lignes d'intérêts du compte excédent « reliee » par total annuel, leur jambe de contrepartie en « prouvé » au journal, 4 lignes « à prouver » de moins ; le compte 768000 reste « à prouver » à cause des intérêts du dépôt à terme ; écriture des intérêts courus de l'épargne (ICNE, extourne) inchangée.",
+  "cas_reels": [
+    {
+      "cas": "Somme des lignes d'intérêts du compte excédent égale aux intérêts imprimés du relevé annuel",
+      "attendu": "toutes reliées par total annuel, preuve = clé du document",
+      "piege": false
+    },
+    {
+      "cas": "Somme différente d'un centime",
+      "attendu": "tout le groupe reste à prouver avec la raison du total",
+      "piege": true
+    },
+    {
+      "cas": "Relevé annuel de l'exercice absent ou non contrôlé",
+      "attendu": "lignes à prouver, raison « aucun relevé annuel d'épargne lu et contrôlé »",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts du dépôt à terme versés sur le compte courant",
+      "attendu": "inchangés (autre compte, relevé du dépôt à terme non lu par programme)",
+      "piege": true
+    },
+    {
+      "cas": "Écriture des intérêts courus de l'épargne au 31/12 (ICNE et extourne) déjà tirée du même relevé",
+      "attendu": "montants inchangés, aucun double produit en 768000 ; seul le statut des lignes de banque change",
+      "piege": true
+    },
+    {
+      "cas": "Deux relevés annuels d'épargne contrôlés pour le même exercice",
+      "attendu": "aucun document retenu, lignes à prouver (raison « aucun relevé annuel … lu et contrôlé », sans chiffre faux)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'intérêts datée hors de l'exercice, ou intérêts imprimés sans aucune ligne",
+      "attendu": "hors somme ; intérêts sans ligne listés dans « sans_ligne »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Relevé annuel illisible : contrôles de lecture non passés, document non contrôlé, lignes à prouver (code existant).",
+    "service_sature": "sans objet : réglage seulement, calcul existant appelé par le robot sur des jeux déjà en base.",
+    "donnee_absente": "Jeu documents-chelsy-epargne absent : lignes à prouver avec la raison du relevé manquant (code existant)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet indépendant a4227442 (relecture de cette fiche avant le code, 23/12/2026 vers 1 h)",
+    "verdict": "pro",
+    "avis": "Demande, cas et pannes justes au regard du code ; aucun effet de bord nuisible de la famille 13 sur l'entrée épargne. À ajouter : non-régression de l'écriture des intérêts courus (journal-entite.js:159-161), cas de deux relevés contrôlés, lignes hors exercice et intérêts sans ligne ; changer l'assertion familles vide de tests/chelsy-c2-2c5.test.js:36 ; mettre à jour le _source de l'entrée."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot C2-2c5 en production (relevé annuel épargne lu, jeu documents-chelsy-epargne 2025 complet) ; famille 13 en production (FCI-31b-2)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Entrée CHELSY de config/classement-entites.json : propre au fil Chelsy."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Relevé déjà en base : intérêts imprimés lus (fait releve-epargne « interets »), aucune lecture nouvelle."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Ligne reliée à tort : refusée sauf égalité au centime du groupe entier (code existant, testé) ; classement recalculé car l'empreinte de la config change."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot : familles de l'entrée épargne revenues à vide, lignes à prouver."
+    }
+  }
+}

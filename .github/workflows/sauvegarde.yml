@@ -35,6 +35,9 @@ on:
 permissions:
   id-token: write
   contents: read
+  # action 69 : état des robots et de la mise en ligne, lus pour le tableau « travail pro »
+  actions: read
+  statuses: read
 # 06/12 (relecture) : jamais deux sauvegardes en même temps (une seule copie, une seule restauration à la fois)
 concurrency:
   group: sauvegarde
@@ -208,6 +211,7 @@ jobs:
       # Étape 73 (lot juge-restaure) : juge des relevés bancaires rejoué sur la base restaurée. Après les envois : un écart vient de la
       # vraie base, la copie est donc gardée et notée ; le robot devient rouge
       - name: Rejouer le juge du journal de banque sur la base restaurée (étape 73)
+        id: juge
         if: always() && steps.restauration.outcome == 'success'
         env:
           PGHOST: localhost
@@ -215,6 +219,22 @@ jobs:
           PGUSER: postgres
           PGDATABASE: postgres
         run: node scripts/juge-restaure.mjs
+      # Action 69 (lot 69-tableau-base) : métriques 10 à 14 du tableau « travail pro », mesurées sur la base restaurée et écrites dans le
+      # résumé du passage. Une métrique rouge ne rend pas le robot rouge ; une base illisible, si (la copie est déjà envoyée)
+      - name: Mesurer le tableau « travail pro » sur la base restaurée (action 69)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15 # GitHub lent : les essais s'arrêtent là, la copie est déjà envoyée
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          RESTAURATION: ${{ steps.restauration.outcome }}
+          JUGE: ${{ steps.juge.outcome }}
+          GH_TOKEN: ${{ github.token }}
+          APPLI: https://mon-qg.vercel.app
+          PROJET: Vercel – mon-qg
+        run: node scripts/tableau-nuit.mjs
       - name: Octets reçus de Supabase (5 Go par mois gratuits)
         if: always()
         run: |
