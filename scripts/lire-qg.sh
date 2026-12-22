@@ -8,16 +8,17 @@
 set -uo pipefail
 R=$(mktemp); trap 'rm -f "$R"' EXIT
 QG=${QG_URL:-https://mon-qg.vercel.app/api/home}
+QUOI=$(printf '%s ' "$@" | grep -oE '(quoi|table)=[A-Za-z_-]+' | tr '\n' ' ') # dit au journal quelle lecture échoue, jamais la clé lue
 for i in 1 2 3 4 5 6; do
   : > "$R"
   if ! CODE=$(curl -sS --max-time 20 -o "$R" -w '%{http_code}' -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" "${ACTIONS_ID_TOKEN_REQUEST_URL:-}&audience=mon-qg"); then CODE="${CODE:-?}, coupé"; fi
   JWT=''; [ "$CODE" = 200 ] && JWT=$(jq -r '.value // empty' "$R" 2>/dev/null)
-  if [ -z "$JWT" ]; then echo "essai $i sur 6 : jeton GitHub refusé ou illisible (HTTP $CODE)" >&2
+  if [ -z "$JWT" ]; then echo "${QUOI}: essai $i sur 6 : jeton GitHub refusé ou illisible (HTTP $CODE)" >&2
   else
     : > "$R"
     if ! CODE=$(curl -sS --max-time 70 -o "$R" -w '%{http_code}' -G -H "Authorization: Bearer $JWT" "$QG" "$@"); then CODE="${CODE:-?}, coupé"; fi
     if [ "$CODE" = 200 ] && jq -e 'type == "object" or type == "array"' "$R" > /dev/null 2>&1; then cat "$R"; exit 0; fi
-    echo "essai $i sur 6 : réponse de Mon QG refusée ou illisible (HTTP $CODE)" >&2
+    echo "${QUOI}: essai $i sur 6 : réponse de Mon QG refusée ou illisible (HTTP $CODE)" >&2
   fi
   [ "$i" = 6 ] || sleep "${LIRE_PAUSE:-15}"
 done

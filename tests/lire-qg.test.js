@@ -7,6 +7,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
+const OIDC = 'ACTIONS_ID_TOKEN_REQUEST_'; // variables données par GitHub Actions
 const lire = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 /** Lance scripts/lire-qg.sh contre un faux GitHub (/jeton) et un faux Mon QG (/qg). La dernière réponse de chaque liste est répétée ;
@@ -23,7 +24,7 @@ async function lancer({ jeton = [[200, '{"value":"jeton-valable"}']], qg = [[200
   await new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok(null)));
   const base = `http://127.0.0.1:${/** @type {any} */ (srv.address()).port}`;
   const p = spawn('bash', [new URL('../scripts/lire-qg.sh', import.meta.url).pathname, '--data-urlencode', 'quoi=export', '--data-urlencode', 'apres=a b&c'], {
-    env: { ...process.env, no_proxy: '127.0.0.1', NO_PROXY: '127.0.0.1', QG_URL: base + '/qg', ACTIONS_ID_TOKEN_REQUEST_URL: base + '/jeton?v=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'demande', LIRE_PAUSE: '0' } });
+    env: { ...process.env, no_proxy: '127.0.0.1', NO_PROXY: '127.0.0.1', QG_URL: base + '/qg', [OIDC + 'URL']: base + '/jeton?v=1', [OIDC + 'TOKEN']: 'demande', LIRE_PAUSE: '0' } });
   let sortie = '', erreur = '';
   p.stdout.on('data', (d) => { sortie += d; }); p.stderr.on('data', (d) => { erreur += d; });
   const code = await new Promise((ok) => p.on('close', ok));
@@ -58,12 +59,15 @@ test('réponse de Mon QG en erreur, pas en JSON ou coupée en route : redemandé
 test('vraie panne : échec après 6 essais, code HTTP dit, rien sur la sortie, texte de la réponse jamais recopié', async () => {
   const r = await lancer({ qg: [[503, 'texte-prive']] });
   assert.deepEqual([r.code, r.sortie, r.vus.qg.length], [1, '', 6]);
-  assert.match(r.erreur, /Mon QG.*HTTP 503/);
+  assert.match(r.erreur, /quoi=export.*Mon QG.*HTTP 503/, 'quelle lecture, quel code');
+  assert.ok(!r.erreur.includes('a b&c'), 'clé lue jamais au journal');
   assert.ok(!r.erreur.includes('texte-prive') && !r.erreur.includes('jeton-valable'));
 });
 
-test('sauvegarde.yml : aucun appel direct, tout passe par scripts/lire-qg.sh', () => {
+test('sauvegarde.yml : chaque lecture passe par scripts/lire-qg.sh ; seuls les deux signalements (écriture, jamais répétée) restent directs', () => {
   const y = lire('.github/workflows/sauvegarde.yml');
-  assert.doesNotMatch(y, /\bcurl\b|ACTIONS_ID_TOKEN_REQUEST|\$JWT/);
-  assert.deepEqual([...y.matchAll(/lire-qg\.sh .*?quoi=([\w-]+)/g)].map((m) => m[1]).sort(), ['compte', 'compte', 'definitions', 'export', 'sauvegarde', 'sauvegarde-faite', 'schema', 'signaler', 'signaler']);
+  assert.deepEqual([...y.matchAll(/lire-qg\.sh .*?quoi=([\w-]+)/g)].map((m) => m[1]).sort(), ['compte', 'compte', 'definitions', 'export', 'sauvegarde', 'sauvegarde-faite', 'schema']);
+  const directs = y.split('\n').filter((l) => /\bcurl\b.*mon-qg\.vercel\.app/.test(l));
+  assert.equal(directs.length, 2);
+  for (const l of directs) assert.match(l, /quoi=signaler .*\|\| echo "::warning::/);
 });
