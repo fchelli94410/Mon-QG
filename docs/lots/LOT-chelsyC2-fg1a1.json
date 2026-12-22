@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-fg1a1",
+  "objet": "attestation de détention du capital de l'exercice lue par programme (sorte jur, lecteur jur-entite-v1, jeu jur-<e>)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "80e97ce90f70478684be6c696edc32d61b041ee2",
+  "relu": "ab33eb4cadb5349a8eaad416420b31863d53bf2c",
+  "rapport": "docs/lots/LOT-chelsyC2-fg1a1-relecture.md",
+  "rapport_sha256": "e79c167d5770438f7d35cd9eaadeb31b3434a9196035298ad39baf0fcf57145c"
+}
