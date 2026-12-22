@@ -132,13 +132,13 @@ test('FG1a3-3 : jeu : statuts lus si date du nom = « Mis à jour le », ≤ 1er
   assert.equal(j3.statuts, null); assert.match(j3.a_prouver.join(), /deux motifs/);
 });
 
-test('FG1a3-4 : serveur : deux faits par pièce ; renommage (même empreinte) jugé selon le nouveau nom sans relecture', async () => {
+test('FG1a3-4 : serveur : trois faits par pièce (lot C2-AFF : + PV) ; renommage (même empreinte) jugé selon le nouveau nom sans relecture', async () => {
   const faits = creerFaits(stockageMemoire());
   let fichiers = [{ nom: '2024-01-10 - Attestation détention du capital 2023 - Ex.pdf', id: 'S' }];
   const mo = { test: (/** @type {string} */ n) => MOTIFS.attestation.test(n) || MOTIFS.statuts.test(n) };
   const d = (/** @type {Date} */ m) => ({ faits, reglages: { dossier: 'R/221', motif: mo, jur: CFG }, lister: async () => fichiers, telecharger: async () => P1, maintenant: m });
   const r1 = await rangerPiecesEntite('j', AN, 'EX', 'jur', { pieces: [{ id: 'S', empreinte: sha(P1), texte: statuts() }] }, d(M));
-  assert.equal(r1.ok, true); assert.equal(r1.lus, 1); assert.equal(r1.faits, 2);
+  assert.equal(r1.ok, true); assert.equal(r1.lus, 1); assert.equal(r1.faits, 3);
   const j1 = await faits.jeuActif('jur-ex', AN);
   assert.equal(j1.valeur.statuts, null); assert.match(j1.valeur.a_prouver.join(), /attestation : /);
   fichiers = [{ nom: '2019-06-15 - Statuts modifiés - Ex.pdf', id: 'S' }];

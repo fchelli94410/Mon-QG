@@ -14,7 +14,7 @@ import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 import { jugeLiasseA1, pageDe, ENTETES } from '../preuves/liasse-is-pages.js';
 import { LIASSE_CASES } from './liasse-cases.js';
 import { lireComptesSci } from './comptes-sci.js';
-import { lireAttestation, champsAttestation, lireStatuts, champsStatuts, jeuJur } from './juridique.js';
+import { lireAttestation, champsAttestation, lireStatuts, champsStatuts, lirePvAffectation, champsPv, jeuJur } from './juridique.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
@@ -267,10 +267,12 @@ export function faitsPiece(sorte, p) {
       champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, ...(r.capitaux || {}), ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) };
   }
-  if (sorte === 'jur') { // lot C2-FG1a-1 / FG1a-3 : chaque pièce passée à TOUS les lecteurs (0 = attestation, 1 = statuts), refus dans les faits ;
+  if (sorte === 'jur') { // lot C2-FG1a-1 / FG1a-3 : chaque pièce passée à TOUS les lecteurs (0 = attestation, 1 = statuts, 2 = PV), refus dans les faits ;
     // le jeu classe la pièce par son nom actuel (un renommage ne demande aucune relecture) ; contrôles dans le jeu
     faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 0, version }), { date: null, champs: champsAttestation(lireAttestation(p.texte)), texte_sha: ts }]);
     faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 1, version }), { date: null, champs: champsStatuts(lireStatuts(p.texte)), texte_sha: ts }]);
+    // lot C2-AFF : 2 = PV d'AG (approbation des comptes et affectation du résultat)
+    faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 2, version }), { date: null, champs: champsPv(lirePvAffectation(p.texte)), texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: [] };
   }
   if (sorte === 'not') {

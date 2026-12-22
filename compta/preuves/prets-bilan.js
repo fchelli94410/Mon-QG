@@ -15,8 +15,19 @@ export const montantDebloque = (/** @type {string} */ texte) => {
 /** lot A-4 : début d'une ligne d'échéance LCL numérotée (« 001 jj/mm/aaaa … », nouveau prêt sans colonne d'intérêts différés) */
 export const DEBUT_NUM = /^\s*(\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/;
 
+/** lot A-4c : montant des intérêts de franchise capitalisés imprimé en tête d'un tableau LCL ; null si absent */
+export const interetsCapitalises = (/** @type {string} */ texte) => {
+  const m = /MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE\s*:\s*EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\b/.exec(String(texte || ''));
+  return m ? cent(m[1]) : null;
+};
+/** lot A-4c : tableau BRED : montant du prêt (« Montant : … EUR », restant d'avant la 1re ligne) et montant de l'échéance imprimé */
+const montantPretBred = (/** @type {string} */ texte) => {
+  const m = /^\s*Montant\s*:\s*(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s*EUR/m.exec(String(texte || ''));
+  return m ? cent(m[1]) : null;
+};
+const MONTANT_ECHEANCE_BRED = /Montant de l['’]échéance\s*:\s*(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s*EUR/;
 /** mises en page de tableaux connues (config/liasses-deposees.json › prets › lecteur) */
-export const LECTEURS = ['ca', 'lcl', 'lcl-num'];
+export const LECTEURS = ['ca', 'lcl', 'lcl-num', 'bred'];
 /** relecture A-4 (G1) : ligne datée « jj/mm/aaaa » portant au moins 2 montants « n,nn » : une échéance possible, jamais sautée */
 const ligneDatee = (/** @type {string} */ l) => /\d\d\/\d\d\/\d{4}/.test(l) && (l.match(/\d,\d\d(?!\d)/g) || []).length >= 2;
 const iso = (/** @type {RegExpExecArray} */ m, /** @type {number} */ j) => `${m[j + 2]}-${m[j + 1]}-${m[j]}`;
@@ -59,7 +70,7 @@ function situer(lignes, i, fin) {
   }
   return null;
 }
-/** @typedef {{ date: string, capital: number, interets: number, differes: number, crd: number }} Ligne */
+/** @typedef {{ date: string, capital: number, interets: number, differes: number, crd: number, capitalises?: number }} Ligne */
 /**
  * Lot A-4, relecture M5 : SEUL lecteur des tableaux d'amortissement, pour la case 156 (restant dû) comme pour la case 294 (intérêts).
  * Lignes d'échéance contrôlées une à une (échéance = somme des colonnes, restant enchaîné) ; une ligne datée portant au moins
@@ -74,6 +85,15 @@ function situer(lignes, i, fin) {
  *   « DBL jj/mm/aaaa » = déblocage (5 premières colonnes nulles, restant qui monte).
  * lcl-num : « NNN jj/mm/aaaa amortissement intérêts assurance frais échéance restant » (sans différés ; 1re ligne enchaînée au
  *   montant débloqué imprimé en tête).
+ * lcl, lot A-4c : capitalisation des intérêts différés de la franchise : ligne sans amortissement, intérêts ni frais (assurance
+ *   seule permise, relecture G1) dont le restant monte du montant
+ *   « INTERETS CAPITALISES AU COURS DE LA FRANCHISE » imprimé en tête, différés remis à 0 alors qu'ils étaient dus juste avant (au
+ *   plus le montant capitalisé) ; une seule fois par tableau ; le montant capitalisé est une charge (champ capitalises).
+ * bred, lot A-4c : « N jj/mm/aaaa capital franchise intérêts-à-percevoir intérêts assurance commission restant charges » ; montant
+ *   de l'échéance imprimé avant les lignes (« Montant de l'échéance : … EUR ») = somme des 6 premières colonnes ; restant =
+ *   précédent − capital (1re ligne : montant du prêt imprimé « Montant : … EUR ») ; charges restantes = précédentes − franchise ;
+ *   intérêts à percevoir non nuls = mise en page non vue (illisible) ; intérêts = colonne « intérêts de l'échéance » ; la franchise
+ *   amortie (intérêts d'une franchise passée) n'est ni du capital ni une charge de l'exercice.
  * premierControle : restant de la 1re échéance contrôlé (déblocage ou montant débloqué avant elle) ; deblocages : dates des
  * déblocages (un déblocage après la dernière échéance retenue change le restant).
  * @param {string} texte @param {string} lecteur
@@ -83,7 +103,9 @@ export function lireEcheances(texte, lecteur) {
   if (!LECTEURS.includes(lecteur)) return { ok: false, raison: 'mise en page de tableau inconnue' };
   /** @type {Ligne[]} */ const lignes = [];
   /** @type {string[]} */ const deblocages = [];
-  const debloque = lecteur === 'lcl-num' ? montantDebloque(texte) : null;
+  const debloque = lecteur === 'lcl-num' ? montantDebloque(texte) : lecteur === 'bred' ? montantPretBred(texte) : null;
+  const capImprime = lecteur === 'lcl' ? interetsCapitalises(texte) : null;
+  let capVue = false, montantEch = /** @type {number|null} */ (null), charges = /** @type {number|null} */ (null);
   /** @type {number|null} */ let prec = debloque, premierControle = debloque !== null;
   let dus = 0; // ca : intérêts différés dus (somme des différés moins les remboursements)
   const ko = (/** @type {string} */ d, /** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `échéance du ${d} : ${r} : tableau illisible` });
@@ -130,6 +152,23 @@ export function lireEcheances(texte, lecteur) {
       if (ok.length !== 1) return ko(d, ok.length ? 'capital ou intérêts : lecture ambiguë' : 'restant non enchaîné à l’échéance d’avant');
       dus += nouveau - ok[0].r; echeance({ date: d, capital: ok[0].k, interets: ok[0].i, differes: dus, crd }); continue;
     }
+    if (lecteur === 'bred') {
+      const me = MONTANT_ECHEANCE_BRED.exec(l);
+      if (me) { montantEch = cent(me[1]); continue; }
+      const mb = /^\s*(\d{1,3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l);
+      if (!mb) { if (ligneDatee(l)) return { ok: false, raison: 'ligne datée avec montants non reconnue : tableau illisible' }; continue; }
+      const d = iso(mb, 2), c = colonnes(l.slice(mb[0].length));
+      if (!dateReelle(d)) return ko(d, 'date impossible');
+      if (c.length !== 8 || !c.every((x) => NB.test(x))) return ko(d, 'montants illisibles (colonnes non séparées)');
+      const v = c.map(cent);
+      if (montantEch === null || v.slice(0, 6).reduce((t, x) => t + x, 0) !== montantEch) return ko(d, 'montant de l’échéance imprimé absent ou ≠ somme des colonnes');
+      if (v[2] !== 0) return ko(d, 'intérêts à percevoir non nuls (mise en page non vue)');
+      if (prec === null) return ko(d, 'montant du prêt non lu en tête du tableau');
+      if (v[6] !== prec - v[0]) return ko(d, lignes.length ? 'restant ≠ précédent − capital amorti' : 'premier restant ≠ montant du prêt − capital amorti');
+      if (charges !== null && v[7] !== charges - v[1]) return ko(d, 'charges restantes ≠ précédentes − franchise amortie');
+      charges = v[7];
+      echeance({ date: d, capital: v[0], interets: v[3], differes: 0, crd: v[6] }); continue;
+    }
     const m = lecteur === 'lcl' ? /^\s*(ECH|DBL|\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l) : DEBUT_NUM.exec(l);
     if (!m) { if (ligneDatee(l)) return { ok: false, raison: 'ligne datée avec montants non reconnue : tableau illisible' }; continue; }
     const d = iso(m, 2), c = colonnes(l.slice(m[0].length));
@@ -142,6 +181,14 @@ export function lireEcheances(texte, lecteur) {
     if (m[1] === 'DBL') {
       if (v.slice(0, 5).some((x) => x !== 0) || (prec !== null && v[5] < prec)) return ko(d, 'déblocage avec échéance non nulle ou restant qui baisse');
       prec = v[5]; deblocages.push(d); continue;
+    }
+    // lot A-4c : capitalisation des différés de la franchise (montant imprimé en tête, une fois, différés dus juste avant) ;
+    // relecture G1 : amortissement, intérêts et frais nuls (seule l'assurance peut être payée) : les intérêts du mois sont DANS le
+    // montant capitalisé, jamais comptés en plus
+    const dus0 = lignes.length ? lignes[lignes.length - 1].differes : 0;
+    if (lecteur === 'lcl' && prec !== null && !capVue && capImprime !== null && capImprime > 0 && v[0] === 0 && v[1] === 0 && v[3] === 0
+      && differes === 0 && v[5] - prec === capImprime && dus0 > 0 && dus0 <= capImprime) {
+      capVue = true; echeance({ date: d, capital: 0, interets: 0, differes: 0, crd: v[5], capitalises: capImprime }); continue;
     }
     if (prec !== null && v[5] !== prec - v[0]) return ko(d, lignes.length ? 'restant ≠ précédent − amortissement' : 'premier restant ≠ montant débloqué − amortissement');
     if (prec === null && lecteur === 'lcl-num') return ko(d, 'montant débloqué non lu en tête du tableau');
@@ -166,11 +213,9 @@ export const dansPeriode = (t, d) => { const p = (t && t.periode) || {}; return 
  * lot A-4 : contrôles communs aux cases 156 et 294 sur une entrée de tableau : quote-part prouvée, texte rangé = tableau déclaré.
  * @returns {{ statut: string, cause: string } | null} null = entrée utilisable
  */
-export function entreeInvalide(/** @type {any} */ t, /** @type {any} */ lus, /** @type {any} */ quotesParts) {
-  if (t.quotePart) {
-    const q = (quotesParts || {})[t.quotePart];
-    if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} absente ou sans taux entre 0 et 1)` };
-  }
+export function entreeInvalide(/** @type {any} */ t, /** @type {any} */ lus, /** @type {any} */ quotesParts, sansQuotePart = false) {
+  const qp = sansQuotePart ? null : quotePartInvalide(t, quotesParts);
+  if (qp) return qp;
   if (!t.lecteur) return { statut: 'a-prouver', cause: String(t.raison || 'tableau d’amortissement sans mise en page déclarée') };
   const l = lus && lus[t.pret];
   if (!l || typeof l.texte !== 'string') return { statut: 'illisible', cause: `tableau ${t.pret} pas encore lu par le robot « Classement »` };
@@ -181,6 +226,16 @@ export function entreeInvalide(/** @type {any} */ t, /** @type {any} */ lus, /**
     if (!dep) return { statut: 'illisible', cause: `tableau ${t.pret} : date de départ du prêt non lue en tête du tableau` };
     if (((t.periode || {}).du || null) !== lendemain(dep)) return { statut: 'illisible', cause: `tableau ${t.pret} : début de période déclaré ≠ lendemain de la date de départ imprimée (${dep}) (config/liasses-deposees.json › prets › periode)` };
   }
+  return null;
+}
+/**
+ * lot A-4c : quote-part de l'entrée non prouvée (taux entre 0 et 1 absent de la config) ; null = prouvée ou sans quote-part.
+ * @param {any} t @param {any} quotesParts @returns {{ statut: string, cause: string } | null}
+ */
+export function quotePartInvalide(t, quotesParts) {
+  if (!t || !t.quotePart) return null;
+  const q = (quotesParts || {})[t.quotePart];
+  if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} absente ou sans taux entre 0 et 1${q && q.raison ? ` : ${q.raison}` : ''})` };
   return null;
 }
 /** relecture M4 : « DATE DE DEPART DU PRET : jj.mm.aaaa » (ou jj/mm/aaaa) imprimée en tête d'un tableau LCL ; null si absente */
@@ -201,6 +256,27 @@ export function sensRefuse(ecart, sens, champ) {
   if (sens !== 'tableau>fec' && sens !== 'tableau<fec') return `cause écrite sans sens attendu de l’écart (config › ${champ} : « tableau>fec » ou « tableau<fec »)`;
   if (ecart === 0) return 'écart nul alors qu’une cause d’écart est écrite : la cause ne colle plus';
   if ((ecart > 0) !== (sens === 'tableau>fec')) return `écart de sens contraire à la cause écrite (${sens} attendu)`;
+  return null;
+}
+/** relecture M2 du lot A-4c : natures d'écart qu'une raison écrite (raison_ecart) peut porter (config › nature_ecart), liste fermée */
+export const NATURES_ECART = ['arrondi'];
+/**
+ * Relecture M2 du lot A-4c : la raison écrite d'un écart de la case 156 (raison_ecart) colle-t-elle à l'écart ? Même contrôle de sens
+ * que cause_ecart (sens_ecart), nature dans NATURES_ECART, et taille : « arrondi » = taux de quote-part arrondi au dernier chiffre
+ * écrit en config et solde du FEC arrondi à l'euro par le cabinet : solde du FEC multiple de 100 centimes et |écart| ≤ restant lu ×
+ * demi-unité du dernier chiffre du taux (0 sans quote-part) + 50 (arrondi à l'euro) + 1 (notre arrondi au centime).
+ * @param {number} ecart @param {any} t @param {number} brut restant lu (prêt entier, centimes) @param {number} taux @param {number} fec
+ * @returns {string | null} null = raison retenue
+ */
+export function refusRaison(ecart, t, brut, taux, fec) {
+  const sens = sensRefuse(ecart, t.sens_ecart, 'sens_ecart');
+  if (sens) return sens;
+  if (!NATURES_ECART.includes(t.nature_ecart)) return `nature de l’écart non déclarée (config › nature_ecart : ${NATURES_ECART.join(', ')})`;
+  if (fec % 100 !== 0) return 'solde du FEC non arrondi à l’euro : l’arrondi du cabinet n’explique pas l’écart';
+  const dec = taux === 1 ? null : /^0\.(\d+)$/.exec(String(taux));
+  if (taux !== 1 && !dec) return 'taux de quote-part sans écriture décimale lisible : borne de l’arrondi inconnue';
+  const borne = (dec ? Math.ceil(brut * 5 / 10 ** (dec[1].length + 1)) : 0) + 51;
+  if (Math.abs(ecart) > borne) return `écart hors de la borne de l’arrondi (${borne} centimes au plus)`;
   return null;
 }
 /**
@@ -252,6 +328,12 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
       return refus ? { ...lu, statut: 'a-prouver', cause: `${refus} ; cause écrite : ${t.cause_ecart}` } : { ...lu, statut: 'a-corriger', cause: String(t.cause_ecart), source: String(t.source) };
     }
     if (ecart === 0) return { ...lu, statut: 'prouvee', cause: 'capital restant dû lu sur le tableau = solde du FEC au centime' };
+    // lot A-4c : écart expliqué par une raison écrite SANS pièce qui la prouve : reste « a-prouver », avec la raison ; relecture M2 :
+    // la raison n'est montrée que si l'écart a le sens écrit et tient dans la borne de sa nature (refusRaison), sinon raison générique
+    if (t.raison_ecart) {
+      const refus = refusRaison(ecart, t, r.crd, taux, fec || 0);
+      return { ...lu, statut: 'a-prouver', cause: refus ? `capital restant dû lu sur le tableau ≠ solde du FEC, écart sans cause écrite (raison écrite non retenue : ${refus})` : `capital restant dû lu sur le tableau ≠ solde du FEC ; écart sans cause prouvée par une pièce : ${t.raison_ecart}` };
+    }
     return { ...lu, statut: 'a-prouver', cause: 'capital restant dû lu sur le tableau ≠ solde du FEC, écart sans cause écrite' };
   });
 }
