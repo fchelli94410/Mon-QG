@@ -53,7 +53,7 @@ test('un seul fichier : dans ces robots, aucun appel direct de Mon QG, sauf le s
 
 test('chaque tâche qui appelle scripts/lire-qg.sh copie d’abord le dépôt', () => {
   for (const f of ROBOTS) for (const job of yml(f).split(/\n {2}(?=[\w-]+:\n)/).slice(1)) {
-    const a = job.indexOf('bash scripts/lire-qg.sh'); if (a < 0) continue;
+    const a = job.indexOf('bash scripts/lire-qg.sh', Math.max(0, job.indexOf('\n    steps:'))); if (a < 0) continue; // un réglage « env » au-dessus des étapes n'est pas un appel
     const c = job.indexOf('uses: actions/checkout@v4'); assert.ok(c > 0 && c < a, `${f} : ${job.slice(0, 30)}`);
   }
 });
@@ -63,7 +63,25 @@ test('effet double possible = « une fois » ; écritures rejouables = « écrit
   const modes = (/** @type {RegExp} */ re) => { const l = tout.filter((x) => re.test(x)); assert.ok(l.length, String(re)); return [...new Set(l.map((x) => (/--(une-fois|ecrit)/.exec(x) || [])[1] || 'lecture'))].join(); };
   for (const re of [/quoi=bilan-nuit/, /op=memoire/, /op=attentes/, /op=a-toi/, /quoi=boite&societe/, /quoi=imap/, /quoi=cibler/, /quoi=signaler/, /tri-secours-depot/, /--poste - --chemin '\/api\/home\?op=maint'/, /api\/tri\?/]) assert.equal(modes(re), 'une-fois', String(re));
   for (const re of [/quoi=controle-du-controle/, /quoi=rib/, /quoi=seance/, /quoi=robots-pc/, /quoi=mesures'/, /op=mesures-nuit/]) assert.equal(modes(re), 'ecrit', String(re));
-  for (const re of [/quoi=controle&partie/, /quoi=boite'/, /quoi=definitions/, /tri-secours-liste/, /op=maint&heures/]) assert.equal(modes(re), 'lecture', String(re));
+  for (const re of [/quoi=controle&partie/, /quoi=boite'/, /quoi=definitions/, /tri-secours-liste/, /op=maint&heures/, /op=base-ecriture/]) assert.equal(modes(re), 'lecture', String(re));
+});
+
+test('mémoire : base qui refuse d’écrire = rouge avec la raison, tout de suite ; base lente ou muette = avertissement et on continue', () => {
+  const etape = (/** @type {[number, number, string][]} */ reponses, copie = true) => jouer('memoire', 'La base accepte-t-elle les écritures ?', { reponses, copie });
+  const seule = etape([[200, 0, '{"ok":false,"refus":"25006","message":"la base refuse"}']]);
+  assert.equal(seule.code, 1); assert.match(seule.texte, /::error::la base refuse d'écrire : LECTURE SEULE \(25006\)/); assert.equal(seule.vus.length, 1);
+  const plein = etape([[200, 0, '{"ok":false,"refus":"53100"}']]);
+  assert.equal(plein.code, 1); assert.match(plein.texte, /DISQUE PLEIN \(53100\)/);
+  const bon = etape([[200, 0, '{"ok":true}']]);
+  assert.equal(bon.code, 0); assert.match(bon.texte, /écriture : oui/); assert.doesNotMatch(bon.texte, /::/);
+  const passager = etape([[200, 0, '{"ok":false,"message":"écriture dans la base indisponible (503)"}'], [200, 0, '{"ok":true}']]);
+  assert.equal(passager.code, 0); assert.equal(passager.vus.length, 2); assert.match(passager.texte, /écriture : oui/);
+  for (const r of [etape([[200, 0, '{"ok":false,"message":"écriture dans la base indisponible (42501)"}']]), etape([[503, 0, 'x']]), etape([[200, 28, '']]), etape([[200, 0, '<html>']]), etape([[200, 0, '{"ok":true}']], false)]) {
+    assert.equal(r.code, 0); assert.match(r.texte, /::warning::écriture dans la base : pas de réponse sûre/); assert.doesNotMatch(r.texte, /LECTURE SEULE|::error::/);
+  }
+  const y = yml('memoire');
+  assert.ok(y.indexOf('La base accepte-t-elle') < y.indexOf('- name: Mettre la mémoire à jour'), 'avant toute écriture');
+  assert.match(y, /- name: Compteurs de la nuit et tirage du mois\n +if: \$\{\{ !cancelled\(\) \}\}/, 'la place du disque est dite même ce jour-là');
 });
 
 test('pire cas : chaque tâche finit avant sa limite, étape d’alerte comprise', () => {
