@@ -4,9 +4,10 @@
 // confie à OUTLOOK.EXE /select (clé HKCU\Software\Classes\outlook posée sur le PC avec l'accord de Franck).
 // MAI1 (08/12) : plus jamais de lien Outlook web, ni sur le PC ni sur l'iPhone (appli Outlook, voir ouvrirMail plus bas).
 import { PRENOM } from './_config.js';
+import { adresse } from './_adresse.js';
 import { appareil, REPLI_IPHONE, REPLI_BUREAU } from '../public/appareil.js'; // AGE3 : le même choix iPhone / ordinateur que l'agenda
 const G = 'https://graph.microsoft.com/v1.0';
-export const BASE_QG = () => process.env.MONQG_URL || 'https://mon-qg.vercel.app';
+export const BASE_QG = adresse;
 export const ID_OK = /^[A-Za-z0-9_=+\/-]{20,300}$/;
 
 // Id du mail à partir d'un lien Outlook web (…/owa/?ItemID=AAMk…%2F…%2B…) ou d'un id Graph.
