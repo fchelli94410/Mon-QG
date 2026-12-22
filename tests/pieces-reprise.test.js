@@ -7,7 +7,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as P from '../api/_pieces.js';
-import { gemini, oublierModeles } from '../api/_secours.js';
+import { gemini, oublierModeles, BUDGET_MS } from '../api/_secours.js';
 import { MODELES } from '../api/_gemini.js';
 
 const piece = (id) => ({ id, nom: id + '.pdf', dossier: 'D', modifie: '2030-03-03T10:00:00Z', bien: 'b', docs: [], biens: [] });
@@ -48,6 +48,21 @@ test('IA : tous les modèles gratuits vérifiés de l’appli sont essayés ; un
   } finally { delete process.env.GEMINI_API_KEY; oublierModeles(); }
 });
 
+test('IA : tous les modèles lents = rendu avant les 20 s d’une pièce (« ia indisponible », reprise), jamais « trop long »', async (t) => {
+  assert.ok(BUDGET_MS <= P.LIMITE_FICHIER_MS - 3000);
+  process.env.GEMINI_API_KEY = ['cle', 'test'].join('-'); oublierModeles();
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const vus = /** @type {string[]} */ ([]), diag = /** @type {string[]} */ ([]);
+  let rendu = false;
+  const p = gemini('x', 10, diag, (/** @type {string} */ url) => { if (url.includes('/models?')) return Promise.resolve({ ok: false }); vus.push(url); return new Promise(() => {}); }).then((g) => { rendu = true; return g; });
+  let ms = 0;
+  for (; ms <= 20000 && !rendu; ms += 100) { await new Promise((ok) => setImmediate(ok)); t.mock.timers.tick(100); }
+  t.mock.timers.reset(); delete process.env.GEMINI_API_KEY; oublierModeles();
+  assert.equal(await p, null);
+  assert.ok(ms <= BUDGET_MS + 500, `rendu après ${ms} ms`);
+  assert.ok(vus.length >= 3, `${vus.length} modèles essayés`);
+});
+
 /** Joue l'étape « Lire les fichiers sans fiche » de pieces.yml avec de fausses réponses (la dernière est répétée). @param {any[]} reponses */
 function jouer(reponses) {
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
@@ -68,6 +83,12 @@ test('robot : rien à reprendre = un seul passage ; pièce refusée = reprise ap
   assert.deepEqual([jouer([fini(0)]).appels, jouer([fini(0)]).pauses], [1, []]);
   const r = jouer([{ ...fini(1, 4), restants: 3, fin: false, erreurs: [{ erreur: 'ia indisponible (x 503)' }] }, fini(1, 3), fini(1), fini(0, 1)]);
   assert.deepEqual([r.code, r.appels, r.pauses], [0, 4, [2, 90, 150]], 'cas du passage 77');
+});
+
+test('robot : 40 refus de l’IA = arrêt aussi pendant les reprises', () => {
+  const r = jouer([{ ...fini(15, 15), erreurs: Array(15).fill({ erreur: 'ia indisponible (x 503)' }) }]);
+  assert.deepEqual([r.code, r.appels, r.pauses], [0, 3, [90, 150]]);
+  assert.match(r.texte, /45 refus dans ce passage/);
 });
 
 test('robot : IA refusée jusqu’au bout = 6 reprises, avertissement, arrêt ; le contrôle du taux reste bloquant sous 100 %', () => {
