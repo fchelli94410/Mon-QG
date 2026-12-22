@@ -33,10 +33,13 @@ function sansCopies(/** @type {any[]} */ tries) {
 
 /**
  * @param {{ releves: any[], lignes: any[], comptes: { id: string, debut?: string|null, fin?: string|null }[], an: number }} o tables relues et config/comptes-suivis.json
- * @returns {{ journal: string[], ecarts: number, justes: number, releves: number }}
+ * comptes (lot 69-tableau-base) : relevés de l'année de chaque compte, justes ou non, enchaînés ou non (`suit` : après un trou, le relevé
+ * suivant reste bon ; des soldes qui ne s'enchaînent pas sans trou, non), pour compter les mois rapprochés.
+ * @returns {{ journal: string[], ecarts: number, justes: number, releves: number, comptes: { id: string, ecarts: number, copies: number, doublons: number, releves: { du: string, au: string, ok: boolean, suit: boolean }[] }[] }}
  */
 export function rejouerJournal({ releves, lignes, comptes, an }) {
   const journal = /** @type {string[]} */ ([]); let ecarts = 0, justes = 0, total = 0;
+  const detail = /** @type {any[]} */ ([]);
   const ecart = (/** @type {string} */ t) => { ecarts++; journal.push(`ÉCART ${an} ${t}`); };
   const deb = `${an}-01-01`, fin = `${an}-12-31`;
   const parReleve = new Map();
@@ -46,9 +49,10 @@ export function rejouerJournal({ releves, lignes, comptes, an }) {
   const attendus = comptes.filter((c) => !(c.debut && c.debut > fin) && !(c.fin && c.fin < deb));
   if (!attendus.length) ecart(': aucun compte attendu');
   for (const c of attendus) {
+    const avant = ecarts, d = { id: c.id, ecarts: 0, copies: 0, doublons: 0, releves: /** @type {any[]} */ ([]) }; detail.push(d);
     const duCompte = releves.filter((r) => r.compte === c.id);
     const actuels = duCompte.filter((r) => r.version_lecteur === VERSION_LECTEUR);
-    if (!actuels.length) { ecart(`${c.id} : ${duCompte.length ? "relevés d'une ancienne version du lecteur seulement" : 'aucun relevé restauré'}`); continue; }
+    if (!actuels.length) { ecart(`${c.id} : ${duCompte.length ? "relevés d'une ancienne version du lecteur seulement" : 'aucun relevé restauré'}`); d.ecarts = ecarts - avant; continue; }
     const tous = actuels.map((r) => enLecture(r, parReleve.get(r.empreinte) || [])).sort((a, b) => String(a.au).localeCompare(String(b.au)) || String(a.du).localeCompare(String(b.du)));
     const { gardes, copies, differents } = sansCopies(tous);
     if (differents) ecart(`${c.id} : ${differents} relevé(s) de même période et de contenu différent`);
@@ -60,8 +64,10 @@ export function rejouerJournal({ releves, lignes, comptes, an }) {
       if (l.ops.some((/** @type {any} */ o, /** @type {number} */ k) => o.rang !== k + 1)) raisons.push('rangs non continus');
       if (l.ops.some((/** @type {any} */ o) => o.compte !== l.compte)) raisons.push('ligne rangée sur un autre compte');
       if (raisons.length) ecart(`${c.id} relevé ${i + 1} : ${raisons.join(' ; ')}`); else ok++;
+      d.releves.push({ du: l.du, au: l.au, ok: !raisons.length, suit: true });
     });
     const ch = jugerChaine(annee);
+    for (const i of ch.ruptures) if (!ch.trous.includes(i)) d.releves[i - 1].suit = false;
     if (ch.ruptures.length) ecart(`${c.id} : soldes non enchaînés (relevés ${ch.ruptures.join(', ')})`);
     if (ch.trous.length) ecart(`${c.id} : relevé manquant avant les relevés ${ch.trous.join(', ')}`);
     if (!annee.length || !annee[0].du || annee[0].du > deb) ecart(`${c.id} : début d'année non couvert`);
@@ -71,9 +77,10 @@ export function rejouerJournal({ releves, lignes, comptes, an }) {
     const partiel = (c.debut && c.debut > deb) || (c.fin && c.fin < fin);
     const s31 = partiel ? { ok: false, ecart: "compte ouvert ou fermé en cours d'année : solde au 31/12 à prouver" } : soldeFinAnnee(annee, an);
     if (!s31.ok) ecart(`${c.id} : ${s31.ecart}`);
+    d.ecarts = ecarts - avant; d.copies = copies; d.doublons = dbl;
     justes += ok; total += annee.length;
     const anciens = duCompte.length - actuels.length;
     journal.push(`${an} ${c.id} : OK ${ok}/${annee.length} relevés${s31.ok ? ', solde au 31/12 prouvé' : ''}, relevé suivant : ${suivant ? 'présent' : 'absent'}${copies ? `, ${copies} copie(s) écartée(s)` : ''}${anciens ? `, ${anciens} relevé(s) d'une ancienne version` : ''}`);
   }
-  return { journal, ecarts, justes, releves: total };
+  return { journal, ecarts, justes, releves: total, comptes: detail };
 }
