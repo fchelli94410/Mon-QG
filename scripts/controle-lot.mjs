@@ -59,7 +59,8 @@ function montantsAjoutes(git, principale) {
 
 // Consigne 24 de Franck (22/12/2026), « vérifier avant de lancer » et « vérifier avant de dire fini » :
 //   - fiche de lancement docs/lancements/LOT-<n>.json, commitée avant le premier code du lot et figée ensuite ;
-//   - champ « fin » de docs/lots/LOT-<n>.json : chaque point de la demande, avec sa preuve ou la raison de ne pas l'avoir fait.
+//     elle porte aussi les cas réels (dont un piège), les pannes possibles et l'avis d'un relecteur sur ces listes ;
+//   - champ « fin » de docs/lots/LOT-<n>.json : chaque point de la demande, chaque cas et chaque panne, avec sa preuve ou la raison de ne pas l'avoir fait.
 // Champs : docs/lancements/MODELE.json. Nouveaux lots seulement : un lot dont un commit de code part d'un état du dépôt
 // qui n'a jamais eu ce modèle avait commencé avant la règle, il est exempté (et nommé dans le journal).
 // Ce fichier reste seul (la recette le copie dans /tmp) : ne rien importer d'un autre fichier du dépôt.
@@ -67,31 +68,46 @@ function montantsAjoutes(git, principale) {
 // nouveau lot qui avale les vieux commits d'un autre fil sans fiche à eux. Vieux lot rebasé sur main : vu comme nouveau (fusionner main).
 const MODELE = 'docs/lancements/MODELE.json';
 const CONTROLES = ['etapes_avant', 'fichiers_libres', 'donnees_acces', 'risques', 'retour_arriere'];
+// Lot lancement-24b (22/12, Franck : « la vraie raison, pour qu'on la corrige ») : cas réels, pannes possibles, avis avant le code.
+const PANNES = ['reponse_illisible', 'service_sature', 'donnee_absente'];
 const rempli = (t) => typeof t === 'string' && t.trim().length >= 15 && !/à remplir/i.test(t.normalize('NFC'));
 const listeDe = (x) => (Array.isArray(x) ? x : []);
-/** Défauts de la fiche de lancement. @param {any} l @returns {string[]} */
-function defautsLancement(l) {
+const texte = (t) => String(t ?? '').trim();
+/** « sans objet » accepté pour une panne, mais seulement suivi d'une vraie raison. @param {any} t */
+const panneDite = (t) => rempli(t) && (!/^sans objet/i.test(t.trim()) || rempli(t.trim().replace(/^sans objet[\s:,.]*/i, '')));
+/** Défauts de la fiche de lancement. @param {any} l @param {any} auteur auteur du lot @returns {string[]} */
+export function defautsLancement(l, auteur) {
   if (!l || typeof l !== 'object' || Array.isArray(l)) return ['fiche illisible (objet JSON attendu)'];
   const d = [];
   if (!listeDe(l.demande).length || !listeDe(l.demande).every(rempli)) d.push('« demande » : liste des points demandés, un texte par point');
   for (const c of ['existant', 'preuve_de_fin']) if (!rempli(l[c])) d.push(`« ${c} » absent ou trop court`);
+  const cas = listeDe(l.cas_reels);
+  if (cas.length < 2 || !cas.every((c) => rempli(c?.cas) && rempli(c.attendu))) d.push('« cas_reels » : au moins 2 cas, chacun avec « cas » et « attendu »');
+  if (!cas.some((c) => c?.piege === true)) d.push('« cas_reels » : aucun cas piège (piege: true)');
+  if (new Set(cas.map((c) => texte(c?.cas))).size !== cas.length) d.push('« cas_reels » : cas en double');
+  for (const p of PANNES) if (!panneDite(l.pannes?.[p])) d.push(`panne « ${p} » : ce que fait le code, ou « sans objet : » et la raison`);
+  const avis = l.avis_avant_code;
+  if (avis?.verdict !== 'pro' || !texte(avis.relecteur) || texte(avis.relecteur).toLowerCase() === texte(auteur).toLowerCase() || !rempli(avis.avis)) d.push('« avis_avant_code » : relecteur différent de l’auteur, verdict « pro » et son avis sur les cas et les pannes, avant le code');
   for (const c of CONTROLES) if (l.controles?.[c]?.ok !== true || !rempli(l.controles[c].preuve)) d.push(`contrôle « ${c} » : ok: true et sa preuve (un « non » se règle avant de lancer)`);
   return d;
 }
 /** Défauts de la fin du lot, comparée à la demande figée au lancement. @param {any} fin @param {any} lancement @returns {string[]} */
-function defautsFin(fin, lancement) {
-  if (!fin || typeof fin !== 'object') return ['champ « fin » absent (points, tests, retour_arriere, controle_en_ligne)'];
+export function defautsFin(fin, lancement) {
+  if (!fin || typeof fin !== 'object') return ['champ « fin » absent (points, cas, pannes, tests, retour_arriere, controle_en_ligne)'];
   const d = [];
-  const texte = (t) => String(t ?? '').trim();
-  const demande = listeDe(lancement?.demande).map(texte);
-  const points = listeDe(fin.points);
-  for (const t of demande) if (points.filter((p) => texte(p?.demande) === t).length !== 1) d.push(`fin : point de la demande absent ou en double : « ${t.slice(0, 80)} »`);
-  for (const p of points) {
-    const t = texte(p?.demande);
-    if (!demande.includes(t)) d.push(`fin : point hors de la demande de lancement (nouveau lot) : « ${t.slice(0, 80)} »`);
-    else if (typeof p?.fait !== 'boolean') d.push(`fin : « fait » (true ou false) absent : « ${t.slice(0, 80)} »`);
-    else if (!rempli(p.fait ? p.preuve : p.raison)) d.push(`fin : ${p.fait ? 'preuve' : 'raison'} absente ou trop courte : « ${t.slice(0, 80)} »`);
-  }
+  // chaque point de la demande et chaque cas réel : repris une fois, avec sa preuve ou la raison de ne pas l'avoir fait
+  const comparer = (nom, attendus, donnes, cle) => {
+    for (const t of attendus) if (donnes.filter((p) => texte(p?.[cle]) === t).length !== 1) d.push(`fin : ${nom} absent ou en double : « ${t.slice(0, 80)} »`);
+    for (const p of donnes) {
+      const t = texte(p?.[cle]);
+      if (!attendus.includes(t)) d.push(`fin : ${nom} absent de la fiche de lancement (nouveau lot) : « ${t.slice(0, 80)} »`);
+      else if (typeof p?.fait !== 'boolean') d.push(`fin : « fait » (true ou false) absent : « ${t.slice(0, 80)} »`);
+      else if (!rempli(p.fait ? p.preuve : p.raison)) d.push(`fin : ${p.fait ? 'preuve' : 'raison'} absente ou trop courte : « ${t.slice(0, 80)} »`);
+    }
+  };
+  comparer('point de la demande', listeDe(lancement?.demande).map(texte), listeDe(fin.points), 'demande');
+  comparer('cas réel', listeDe(lancement?.cas_reels).map((c) => texte(c?.cas)), listeDe(fin.cas), 'cas');
+  for (const p of PANNES) if (!panneDite(fin.pannes?.[p])) d.push(`fin : preuve pour la panne « ${p} » absente, ou « sans objet : » sans raison`);
   for (const c of ['tests', 'retour_arriere', 'controle_en_ligne']) if (!rempli(fin[c])) d.push(`fin : « ${c} » absent ou trop court`);
   return d;
 }
@@ -135,7 +151,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     erreurs.push(`code changé (${code.length} commit(s)) sans docs/lots/LOT-<n>.json : verdict « pro » d'un relecteur indépendant et SHA relu obligatoires`);
     return { erreurs, lots: [], exemptes: [], commitsCode: code.length };
   }
-  /** @type {{ base: string, relu: string, fiche: string, fin: any }[]} */ const relus = [];
+  /** @type {{ base: string, relu: string, fiche: string, fin: any, auteur: any }[]} */ const relus = [];
   const lots = fiches.map((f) => {
     let l;
     try { l = JSON.parse(readFileSync(join(cwd, f), 'utf8')); } catch (e) { erreurs.push(`${f} : JSON illisible`); return { fichier: f }; }
@@ -154,7 +170,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     if (!connu(l.relu) || !connu(l.base)) dire('SHA relu ou SHA de base inconnu');
     else if (!ok('merge-base', '--is-ancestor', l.relu, 'HEAD')) dire('SHA relu absent de la recette');
     else if (!ok('merge-base', '--is-ancestor', l.base, l.relu) || l.base === l.relu) dire('SHA de base pas antérieur au SHA relu');
-    else relus.push({ base: l.base, relu: l.relu, fiche: f, fin: l.fin });
+    else relus.push({ base: l.base, relu: l.relu, fiche: f, fin: l.fin, auteur: l.auteur });
     return { fichier: f, lot: l.lot, relu: l.relu };
   });
   /** @type {Map<string, typeof relus>} */ const lotsDe = new Map(code.map(({ c }) => [c, relus.filter((r) => ok('merge-base', '--is-ancestor', c, r.relu) && !ok('merge-base', '--is-ancestor', c, r.base))]));
@@ -172,12 +188,12 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   // relecture 1 (M2) : un commit appartient à la fiche la plus étroite qui le couvre ; un nouveau lot qui fusionne un vieux lot n'est pas exempté
   const taille = new Map(relus.map((r) => [r, commitsDe(r).length]));
   const possede = (r, c) => (lotsDe.get(c) || []).every((x) => (taille.get(x) || 0) >= (taille.get(r) || 0));
-  // relecture 2 : ancien = un commit de code de sa propre ligne (premiers parents) d'avant la règle ; ou un vieux commit simple qui lui
+  // relecture 2 : ancien = un commit de code de sa propre ligne (premiers parents) d'avant la règle, fusions exclues (relecture 3) ; ou un vieux commit simple qui lui
   // appartient ; ou une fiche qui n'a que des fusions, dont une d'avant la règle. Un vieux fil fusionné avec conflit n'exempte pas.
   const anciens = relus.filter((r) => {
     const siens = commitsDe(r).filter((c) => possede(r, c));
     const ligne = new Set(lignes(git('rev-list', '--first-parent', `${r.base}..${r.relu}`)));
-    return commitsDe(r).some((c) => ligne.has(c) && sansModele(parents(c)[0]))
+    return commitsDe(r).some((c) => ligne.has(c) && parents(c).length === 1 && sansModele(parents(c)[0]))
       || siens.some((c) => parents(c).length === 1 && sansRegle(c))
       || (siens.every((c) => parents(c).length > 1) && siens.some(sansRegle));
   });
@@ -190,7 +206,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     if (blob('HEAD', chemin(r)) === null) { dire(`fiche de lancement absente : ${chemin(r)} à commiter avant le premier code (modèle : ${MODELE})`); continue; }
     let l = null;
     try { l = JSON.parse(git('show', `HEAD:${chemin(r)}`)); } catch { /* illisible : dit par defautsLancement */ }
-    for (const m of defautsLancement(l)) dire(`${chemin(r)} : ${m}`);
+    for (const m of defautsLancement(l, r.auteur)) dire(`${chemin(r)} : ${m}`);
     for (const m of defautsFin(r.fin, l)) dire(m);
   }
   // un commit peut être couvert par deux fiches (lots poussés ensemble) : une seule fiche en règle suffit

@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { controlerLot } from '../scripts/controle-lot.mjs';
+import { controlerLot, defautsLancement, defautsFin } from '../scripts/controle-lot.mjs';
 
 const MODELE = 'docs/lancements/MODELE.json';
 const LANCEMENT = 'docs/lancements/LOT-15.json';
@@ -27,13 +27,20 @@ function depot({ marqueur = true } = {}) {
   return { d, g, ecrire, commit, erreurs: () => controlerLot({ cwd: d }).erreurs.join('\n') };
 }
 const controle = (ok = true) => ({ ok, preuve: 'branches comparées une par une avec git' });
+const CAS = [{ cas: 'Un total simple de deux lignes', attendu: 'la somme juste au centime', piege: false }, { cas: 'Une ligne vide au milieu du relevé', attendu: 'ligne ignorée et comptée', piege: true }];
+const PANNES = { reponse_illisible: 'réponse vide ou tronquée : refusée et notée', service_sature: 'trois essais puis « en panne » affiché', donnee_absente: 'sans objet : aucune donnée n’est lue ici' };
+const AVIS = { relecteur: 'agent B', verdict: 'pro', avis: 'cas et pannes complets, rien à ajouter' };
 const lancement = (champs = {}) => ({
   lot: '15', demande: ['La case du total est juste', 'Le bouton imprime la page'],
   existant: 'fonction total() déjà dans api/a.js, réutilisée', preuve_de_fin: 'le test du total passe au vert',
+  cas_reels: CAS, pannes: PANNES, avis_avant_code: AVIS,
   controles: { etapes_avant: controle(), fichiers_libres: controle(), donnees_acces: controle(), risques: controle(), retour_arriere: controle() }, ...champs,
 });
+// les tableaux de champs se testent sur les fonctions seules (rapide) ; leur branchement dans la recette, sur de vrais dépôts git
 const fin = (champs = {}) => ({
   points: [{ demande: 'La case du total est juste', fait: true, preuve: 'tests/total.test.js au vert' }, { demande: 'Le bouton imprime la page', fait: true, preuve: 'capture du bouton dans le rapport' }],
+  cas: CAS.map((c) => ({ cas: c.cas, fait: true, preuve: 'tests/total.test.js, cas joué' })),
+  pannes: { reponse_illisible: 'test avec réponse coupée au milieu', service_sature: 'test avec trois refus de suite', donnee_absente: 'sans objet : aucune donnée n’est lue ici' },
   tests: 'npm test complet : 0 échec le 22/12', retour_arriere: 'git revert du commit de code du lot', controle_en_ligne: 'ouvrir la page et relire le total', ...champs,
 });
 const lancer = (r, champs, f = LANCEMENT) => r.commit(f, JSON.stringify(lancement(champs)), 'fiche de lancement');
@@ -80,8 +87,7 @@ test('fiche de lancement incomplète : rouge, champ nommé', () => {
     [{ existant: 'À REMPLIR : ce qui existe déjà' }, /existant/], [{ controles: { ...c, risques: undefined } }, /risques/],
     [{ controles: { ...c, fichiers_libres: controle(false) } }, /fichiers_libres/], [{ controles: { ...c, donnees_acces: { ok: true, preuve: '' } } }, /donnees_acces/], [{ controles: null }, /etapes_avant/],
   ]) {
-    const r = depot(); lancer(r, champs); ficheDeLot(r, coder(r), { fin: fin() });
-    assert.match(r.erreurs(), attendu, JSON.stringify(champs));
+    assert.match(defautsLancement(lancement(champs), 'fil A').join('\n'), attendu, JSON.stringify(champs));
   }
 });
 
@@ -99,8 +105,7 @@ test('fin absente, point de la demande oublié, point ajouté, preuve vide : rou
     [fin({ points: [p[0], { ...p[1], preuve: 'ok' }] }), /preuve/], [fin({ points: [p[0], { ...p[1], fait: undefined }] }), /fait/], [fin({ points: null }), /La case du total est juste/],
     [fin({ tests: '' }), /tests/], [fin({ retour_arriere: undefined }), /retour_arriere/], [fin({ controle_en_ligne: 'À REMPLIR avant la recette' }), /controle_en_ligne/],
   ]) {
-    const r = depot(); lancer(r); ficheDeLot(r, coder(r), { fin: f });
-    assert.match(r.erreurs(), attendu, JSON.stringify(f));
+    assert.match(defautsFin(f, lancement()).join('\n'), attendu, JSON.stringify(f));
   }
 });
 
@@ -149,7 +154,7 @@ test('le modèle du dépôt existe, porte tous les champs, et recopié tel quel 
   const m = JSON.parse(readFileSync(new URL(`../${MODELE}`, import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(m.lancement.controles), Object.keys(lancement().controles));
   const r = depot(); r.commit(LANCEMENT, JSON.stringify(m.lancement)); ficheDeLot(r, coder(r), { fin: m.fin });
-  for (const champ of ['demande', 'existant', 'preuve_de_fin', ...Object.keys(m.lancement.controles), 'tests', 'controle_en_ligne']) assert.match(r.erreurs(), new RegExp(champ));
+  for (const champ of ['demande', 'existant', 'preuve_de_fin', ...Object.keys(m.lancement.controles), 'cas_reels', ...Object.keys(PANNES), 'avis_avant_code', 'tests', 'controle_en_ligne']) assert.match(r.erreurs(), new RegExp(champ));
 });
 
 // ——— Relecture 1 (22/12) : cas trouvés par le relecteur
@@ -205,4 +210,48 @@ test('nouveau lot qui fusionne un vieux fil avec conflit : pas exempté', () => 
   r.ecrire('api/a.js', 'export const a = 6;\n'); r.g('add', '-A'); r.g('commit', '-q', '--no-edit');
   ficheDeLot(r, r.g('rev-parse', 'HEAD'), { n: '16' });
   assert.match(r.erreurs(), /LOT-16\.json : fiche de lancement absente/);
+});
+
+// ——— Lot lancement-24b (22/12, demande de Franck : corriger la cause) : cas réels, pannes, avis avant le code
+test('24b : listes absentes, creuses ou sans piège, avis absent : rouge, champ nommé', () => {
+  for (const [champs, attendu] of [
+    [{ cas_reels: undefined }, /cas_reels/], [{ cas_reels: [CAS[1]] }, /cas_reels/], [{ cas_reels: [CAS[0], { ...CAS[1], piege: false }] }, /piège/], [{ cas_reels: [CAS[0], { ...CAS[1], attendu: '' }] }, /cas_reels/],
+    [{ cas_reels: [CAS[0], { ...CAS[1], cas: CAS[0].cas }] }, /double/], [{ cas_reels: [null, null] }, /cas_reels/],
+    [{ pannes: undefined }, /reponse_illisible/], [{ pannes: { ...PANNES, service_sature: 'ok' } }, /service_sature/], [{ pannes: { ...PANNES, donnee_absente: 'sans objet : non' } }, /donnee_absente/],
+    [{ avis_avant_code: undefined }, /avis_avant_code/], [{ avis_avant_code: { ...AVIS, verdict: 'non' } }, /avis_avant_code/], [{ avis_avant_code: { ...AVIS, avis: 'ok' } }, /avis_avant_code/], [{ avis_avant_code: { ...AVIS, relecteur: ' Fil A ' } }, /avis_avant_code/],
+  ]) {
+    assert.match(defautsLancement(lancement(champs), 'fil A').join('\n'), attendu, JSON.stringify(champs));
+  }
+});
+
+test('24b : à la fin, chaque cas et chaque panne a sa preuve ; cas non vérifié seulement avec sa raison', () => {
+  const c = fin().cas;
+  for (const [f, attendu] of [
+    [fin({ cas: undefined }), /Une ligne vide au milieu/], [fin({ cas: c.slice(0, 1) }), /Une ligne vide au milieu/], [fin({ cas: [...c, { cas: 'Un cas jamais annoncé', fait: true, preuve: 'preuve assez longue ici' }] }), /Un cas jamais annoncé/],
+    [fin({ cas: [c[0], { ...c[1], preuve: '' }] }), /Une ligne vide au milieu/], [fin({ cas: [c[0], { cas: c[1].cas, fait: false }] }), /raison/], [fin({ pannes: null }), /service_sature/], [fin({ pannes: { ...fin().pannes, service_sature: 'ok' } }), /service_sature/],
+  ]) {
+    assert.match(defautsFin(f, lancement()).join('\n'), attendu, JSON.stringify(f));
+  }
+  const r = depot(); lancer(r); ficheDeLot(r, coder(r), { fin: fin({ cas: [c[0], { cas: c[1].cas, fait: false, raison: 'relevé jamais reçu, reporté au lot 16' }] }) });
+  assert.equal(r.erreurs(), '');
+});
+
+test('24b : avis du relecteur ajouté après le premier code : rouge', () => {
+  const r = depot(); lancer(r, { avis_avant_code: undefined }); const relu = coder(r); lancer(r); ficheDeLot(r, relu, { fin: fin() });
+  assert.match(r.erreurs(), /avant le premier code/);
+});
+
+test('relecture 3 : nouveau lot dont la plage contient la fusion de main avec conflit : pas exempté', () => {
+  const r = depot({ marqueur: false }); r.g('checkout', '-q', '-b', 'fil'); ficheDeLot(r, coder(r)); const base = r.g('rev-parse', 'HEAD');
+  r.g('checkout', '-q', 'main'); r.ecrire(MODELE, '{}\n'); coder(r, 5); r.g('update-ref', 'refs/remotes/origin/main', 'HEAD'); r.g('checkout', '-q', 'fil');
+  try { r.g('merge', '-q', '--no-edit', 'origin/main'); } catch { /* conflit attendu */ }
+  r.ecrire('api/a.js', 'export const a = 6;\n'); r.g('add', '-A'); r.g('commit', '-q', '--no-edit');
+  ficheDeLot(r, r.commit('api/b.js', 'export const b = 1;\n', 'code neuf'), { n: '16', base });
+  assert.match(r.erreurs(), /LOT-16\.json : fiche de lancement absente/);
+});
+
+test('fiche de lancement et fin branchées dans la recette : un défaut de chacune sort en erreur, relecteur comparé à l’auteur du lot', () => {
+  const r = depot(); lancer(r, { existant: 'ok', avis_avant_code: { ...AVIS, relecteur: 'fil A' } }); ficheDeLot(r, coder(r), { fin: fin({ tests: '' }) });
+  for (const m of [/« existant »/, /avis_avant_code/, /fin : « tests »/]) assert.match(r.erreurs(), m);
+  assert.deepEqual(defautsLancement(lancement(), 'fil A'), []); assert.deepEqual(defautsFin(fin(), lancement()), []);
 });
