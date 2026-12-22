@@ -14,10 +14,11 @@ import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 import { jugeLiasseA1, pageDe, ENTETES } from '../preuves/liasse-is-pages.js';
 import { LIASSE_CASES } from './liasse-cases.js';
 import { lireComptesSci } from './comptes-sci.js';
+import { lireAttestation, champsAttestation, jeuJur } from './juridique.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
-export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'], liasse: LECTEURS['liasse-entite'], sci: LECTEURS['sci-entite'] }; // sci : lot C2-SCI-A
+export const VERSIONS = { gl: LECTEURS['gl-entite'], dat: LECTEURS['dat-entite'], fac: LECTEURS['fac-entite'], not: LECTEURS['not-entite'], liasse: LECTEURS['liasse-entite'], sci: LECTEURS['sci-entite'], jur: LECTEURS['jur-entite'] }; // sci : lot C2-SCI-A ; jur : lot C2-FG1a-1 (attestation de détention du capital)
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MT = String.raw`-?\d{1,3}(?:[ \u00a0.]\d{3})*,\d{2}`;
 /** « -1 234,56 » → centimes entiers */ // inventé
@@ -222,7 +223,7 @@ export function lireReleveNotaire(texte) {
 }
 
 /**
- * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string, sci?: { id: string, an: number, siren_entite: string, siren_sci: string } }} p
+ * Faits d'une pièce. @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} sorte @param {{ texte: string, nom: string, id: string, empreinte: string, modifie?: string | null, origine?: string, sci?: { id: string, an: number, siren_entite: string, siren_sci: string } }} p
  */
 /** Lot FCI-B2-3-3a-1 (gl-entite-v3) : libellé imprimé du compte, mention de suite de page « (Suite) » et espaces en trop retirés, rien d'autre */
 export const libCompte = (/** @type {string} */ l) => String(l || '').replace(/\(\s*Suite\s*\)\s*$/i, '').replace(/\s+/g, ' ').trim();
@@ -266,6 +267,11 @@ export function faitsPiece(sorte, p) {
       champs: { sci: p.sci.id, resultat_n: r.resultat_n, resultat_n1: r.resultat_n1, ir: r.ir ? 'oui' : 'non', parts: r.parts, parts_total: r.parts_total, affectation_lue: r.affectation_lue ? 'oui' : 'non', raison_affectation: r.raison_affectation, ...(r.capitaux || {}), ...(r.refus.length ? { refus: r.refus.join(' ; ') } : {}) }, texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) };
   }
+  if (sorte === 'jur') { // lot C2-FG1a-1 : attestation de détention du capital, valeurs brutes en un fait (position 0) ; contrôles dans le jeu
+    const r = lireAttestation(p.texte);
+    faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 0, version }), { date: null, champs: champsAttestation(r), texte_sha: ts }]);
+    return { doc: docDe(p, version, ts), faits, refus: r.refus.map((raison) => ({ raison })) };
+  }
   if (sorte === 'not') {
     const r = lireReleveNotaire(p.texte);
     const k = (/** @type {number} */ i) => cleFait({ type: 'not', sha: p.empreinte, position: i, version });
@@ -285,9 +291,9 @@ const docDe = (/** @type {any} */ p, /** @type {string} */ version, /** @type {s
  * l'exercice. Valeur absente ou en double = « à prouver ».
  * fac : factures lues sans refus (n°, date, T.T.C., taux, lignes) ; une facture refusée ou un n° en double = « à prouver ».
  * sci (lot C2-SCI-A) : une ligne par SCI attendue (attendus = ids réglés) ; aucune pièce, deux pièces ou une pièce refusée = « à prouver ».
- * @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant @param {string[]} [attendus]
+ * @param {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} sorte @param {string} entite @param {number} an @param {{ doc: [string, any], faits: [string, any][], refus: any[] }[]} lus @param {Date} maintenant @param {string[]} [attendus] @param {any} [jur] config jur (siren_entite, signes), lot C2-FG1a-1
  */
-export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = []) {
+export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = [], jur = null) {
   const mot = `${sorte}-${String(entite).toLowerCase()}`, version = VERSIONS[sorte];
   /** @type {string[]} */ const aProuver = [];
   let contenu;
@@ -336,6 +342,9 @@ export function jeuPieces(sorte, entite, an, lus, maintenant, attendus = []) {
     contenu = { regle: 'factures d\'honoraires lues (n°, date, lignes avec date de clôture imprimée, totaux contrôlés : Σ lignes = H.T., base × taux = TVA, H.T. + TVA = T.T.C.)', version_code: version, docs: lus.map((x) => x.doc[0]), factures, a_prouver: aProuver };
   } else if (sorte === 'liasse') {
     contenu = jeuLiasse(lus, version, aProuver);
+  } else if (sorte === 'jur') {
+    contenu = jeuJur(lus, an, jur, version, maintenant);
+    aProuver.push(...contenu.a_prouver);
   } else if (sorte === 'sci') {
     /** @type {any[]} */ const sci = [];
     for (const id of attendus) {

@@ -1,0 +1,12 @@
+{
+  "lot": "scans-1b",
+  "objet": "robot Classement de nouveau lisible par GitHub ; test sur tous les robots",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8cd32f7aebcf3c154c8d0f07cef3bf93f313b07e",
+  "relu": "14a28a2e9c15197daa53126c993a5b5721dcdac3",
+  "rapport": "docs/lots/LOT-scans-1b-relecture.md",
+  "rapport_sha256": "ea5a8fcf33be6b4af8eea0b8ca716a8c5472feeddec4f5f9cc60ac1662d2d590"
+}

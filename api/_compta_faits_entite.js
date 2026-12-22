@@ -29,13 +29,15 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
   const sub = (/** @type {string} */ s) => String(s).replaceAll('{an1}', String(an + 1)).replaceAll('{an}', String(an));
   // lot C2-SCI-A : comptes annuels des SCI = un dossier par SCI, chemin complet depuis la racine du OneDrive (hors racine de l'entité)
   if (sorte === 'sci') return { dossier: null, motif: null, siren_entite: String(p.siren_entite), liste: (p.liste || []).map((/** @type {any} */ x) => ({ sci: String(x.id), siren_sci: String(x.siren), dossier: sub(x.chemin), motif: new RegExp(sub(x.motif)) })) };
+  // lot C2-FG1a-1 : attestation de détention du capital (dossier juridique de l'entité) ; SIREN et signatures vues passés au jeu
+  if (sorte === 'jur') return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: new RegExp(sub(p.attestation)), jur: { siren_entite: String(p.siren_entite), signes: Array.isArray(p.signes) ? p.signes : [] } };
   return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: new RegExp(sub(p.motif)) };
 }
 
 /**
  * @param {string} at @param {number} an @param {string} entite @param {string} sorte
  * @param {{ pieces?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
- * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, reglages?: { dossier: string | null, motif: RegExp | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[] } | null }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof enfants, telecharger?: (at: string, id: string) => Promise<Buffer>, maintenant?: Date, reglages?: { dossier: string | null, motif: RegExp | null, siren_entite?: string, liste?: { sci: string, siren_sci: string, dossier: string, motif: RegExp }[], jur?: any } | null }} [d]
  */
 export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -46,7 +48,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
   if (!r) return { ok: false, erreur: 'réglages de la pièce absents (config/journal-entites.json › pieces)' };
   const t0 = Date.now();
   const faits = d.faits || creerFaits(stockageQgEtat());
-  const version = VERSIONS[/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
+  const version = VERSIONS[/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte)], mot = `${sorte}-${E.toLowerCase()}`;
   const lister = d.lister || enfants;
   /** @type {{ id: string, nom: string, modifie?: string | null, sci?: { sci: string, siren_sci: string } }[]} */ const trouves = r.liste
     ? (await Promise.all(r.liste.map(async (z) => (await lister(at, z.dossier)).filter((x) => z.motif.test(x.nom)).map((x) => ({ ...x, sci: { sci: z.sci, siren_sci: z.siren_sci } }))))).flat()
@@ -63,7 +65,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     const e = envoyes.find((y) => y.id === x.id);
     if (!e) continue;
     if (e.empreinte !== x.empreinte) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
-    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte',
+    nouveaux.set(x.empreinte, faitsPiece(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte), { texte: e.texte, nom: x.nom, id: x.id, empreinte: x.empreinte, modifie: x.modifie || null, origine: e.origine === 'ocr' ? 'ocr' : 'texte',
       ...(x.sci ? { sci: { id: x.sci.sci, an, siren_entite: String(r.siren_entite), siren_sci: x.sci.siren_sci } } : {}) }));
   }
   const reste = aLire.filter((x) => !nouveaux.has(x.empreinte));
@@ -83,7 +85,7 @@ export async function rangerPiecesEntite(at, an, entite, sorte, corps = {}, d = 
     // les refus du grand livre ne sont pas des faits : relus du jeu actif s'il porte ce document
     lus.push({ doc: /** @type {[string, any]} */ ([cle(x.empreinte), dv]), faits: l, refus: actif && actif.valeur && actif.valeur.docs && actif.valeur.docs.includes(cle(x.empreinte)) && sorte === 'gl' ? (actif.valeur.a_prouver || []).filter((/** @type {string} */ s) => /^total du compte/.test(s)).map((/** @type {string} */ raison) => ({ raison })) : [] });
   }
-  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci'} */ (sorte), E, an, lus, d.maintenant || new Date(), r.liste ? r.liste.map((z) => z.sci) : []);
+  const { jeu, fin } = jeuPieces(/** @type {'gl' | 'dat' | 'fac' | 'not' | 'liasse' | 'sci' | 'jur'} */ (sorte), E, an, lus, d.maintenant || new Date(), r.liste ? r.liste.map((z) => z.sci) : [], r.jur || null);
   const deja = !nouveaux.size && actif && actif.cle === jeu[0];
   const paires = [...[...nouveaux.values()].flatMap((x) => [x.doc, ...x.faits]), ...(deja ? [] : actif && actif.cle === jeu[0] ? [jeu] : [jeu, fin])];
   const ecrites = paires.length ? (await faits.ajouter(paires)).ecrites : 0;
