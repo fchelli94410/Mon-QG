@@ -137,45 +137,47 @@ test('57/58/25 : toute raison produite est dans la liste fermée de config/fin-l
 
 // ---------- 58 : cessions et sorties d'actifs ----------
 const ligne = (/** @type {string} */ id, /** @type {number} */ montant, /** @type {string} */ libelle, /** @type {any} */ o = {}) => ({ id, compte: 'cpt-a', date: `${AN}-06-10`, montant, libelle, regle: 'r1', type: 'perso', pcg: null, bien: null, ...o });
-const LIGNES = [ligne('l1', 12345, 'VIR PLATEFORME VERSEMENT', { type: 'intermediaire' }), ligne('l2', -500, 'PRLV ASSURANCE')]; // inventé
+// lot A-5a-1c2 : un crédit rangé par une règle large (intermédiaire) compte désormais « non classé » (tests/compta-lotA5a1c2.test.js) ;
+// les lignes témoin n'en portent plus
+const LIGNES = [ligne('l2', -500, 'PRLV ASSURANCE')]; // inventé
 
 test('58 (bloquant) : 0 crédit de notaire ou de vente non classé et 0 sortie au FEC = « aucune cession » prouvé par la règle', () => {
-  const r = cessionsLmnp({ an: AN, lignes: LIGNES, fec: [...AN_OK, ...AUTRES], journauxOuverture: REGLES.journauxOuverture, actes: [] });
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: [...AN_OK, ...AUTRES], journauxOuverture: REGLES.journauxOuverture, actes: [] });
   assert.equal(r.statut, 'aucune-cession'); assert.match(r.regle, /aucune cession/);
   assert.equal(r.compteurs.credits_notaire_vente, 0); assert.equal(r.compteurs.non_classes, 0); assert.equal(r.compteurs.sorties, 0);
 });
 
 test('58 (bloquant) : un crédit de notaire ou de vente sans règle, ou en attente de pièce = non classé, jamais « aucune cession »', () => {
   for (const o of [{ regle: null, type: null }, { type: 'piece' }]) {
-    const r = cessionsLmnp({ an: AN, lignes: [...LIGNES, ligne('l3', 9000000, 'VIR OFFICE NOTARIAL DUPONT', o)], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [...LIGNES, ligne('l3', 9000000, 'VIR OFFICE NOTARIAL DUPONT', o)], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.statut, 'a-prouver'); assert.equal(r.compteurs.non_classes, 1);
     assert.equal(r.credits[0].statut, 'non-classe'); assert.equal(r.credits[0].raison, 'credit-non-classe');
   }
-  const classe = cessionsLmnp({ an: AN, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { regle: 'r-vente', type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
+  const classe = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { regle: 'r-vente', type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
   assert.equal(classe.credits[0].statut, 'classe'); assert.equal(classe.statut, 'aucune-cession');
   // un débit au notaire n'est pas un produit de cession ; un crédit d'une autre année n'est pas de l'exercice
-  const hors = cessionsLmnp({ an: AN, lignes: [ligne('l5', -700, 'PRLV NOTAIRE', { regle: null }), ligne('l6', 700, 'VIR NOTAIRE', { regle: null, date: `${AN - 1}-12-31` })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+  const hors = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l5', -700, 'PRLV NOTAIRE', { regle: null }), ligne('l6', 700, 'VIR NOTAIRE', { regle: null, date: `${AN - 1}-12-31` })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
   assert.equal(hors.compteurs.credits_notaire_vente, 0);
 });
 
 test('58 : écriture de sortie au FEC (675, 775, crédit d\'une immobilisation brute) = sortie qui demande son acte', () => {
   const fec = [...AN_OK, fecL('OD', '213000', 0, 100000, `${AN}-09-01`), fecL('OD', '675000', 60000, 0, `${AN}-09-01`), fecL('OD', '281300', 40000, 0, `${AN}-09-01`)]; // inventé
-  const r = cessionsLmnp({ an: AN, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [] });
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [] });
   assert.equal(r.statut, 'a-prouver'); assert.equal(r.compteurs.sorties, 2);
   assert.ok(r.sorties.every((/** @type {any} */ s) => s.raison === 'acte-absent'));
-  const avecActe = cessionsLmnp({ an: AN, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'dossier/acte.pdf' }] });
+  const avecActe = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'dossier/acte.pdf' }] });
   assert.ok(avecActe.sorties.every((/** @type {any} */ s) => s.raison === 'acte-non-lu')); assert.equal(avecActe.statut, 'a-prouver');
   // un amortissement (crédit 28) n'est pas une sortie ; les à-nouveaux ne comptent pas
-  const amort = cessionsLmnp({ an: AN, lignes: LIGNES, fec: [...AN_OK, fecL('OD', '281300', 0, 900, `${AN}-12-31`)], journauxOuverture: ['AN'], actes: [] }); // inventé
+  const amort = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: [...AN_OK, fecL('OD', '281300', 0, 900, `${AN}-12-31`)], journauxOuverture: ['AN'], actes: [] }); // inventé
   assert.equal(amort.statut, 'aucune-cession');
 });
 
 test('58 : sources absentes = « à prouver » ; liasse déposée qui imprime une cession = comparaison qui bloque « aucune cession »', () => {
-  assert.deepEqual(cessionsLmnp({ an: AN, lignes: LIGNES, fec: null, journauxOuverture: ['AN'], actes: [] }).raisons, ['fec-exercice-absent']);
+  assert.deepEqual(cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: null, journauxOuverture: ['AN'], actes: [] }).raisons, ['fec-exercice-absent']);
   assert.deepEqual(cessionsLmnp({ an: AN, lignes: null, fec: AN_OK, journauxOuverture: ['AN'], actes: [] }).raisons, ['banque-absente']);
-  const r = cessionsLmnp({ an: AN, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 1000, diminutions: { 404: 0 } } }); // inventé
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 1000, diminutions: { 404: 0 } } }); // inventé
   assert.equal(r.statut, 'a-prouver'); assert.ok(r.raisons.includes('diminution-lue-sans-sortie'));
-  const ok = cessionsLmnp({ an: AN, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 0, diminutions: { 404: 0, 494: 0 } } });
+  const ok = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: AN_OK, journauxOuverture: ['AN'], actes: [], juge: { cedees: 0, diminutions: { 404: 0, 494: 0 } } });
   assert.equal(ok.statut, 'aucune-cession'); assert.equal(ok.juge.lu, true);
   for (const x of [...r.raisons]) assert.ok(x in CFG.cessions.raisons, x);
 });
@@ -185,10 +187,10 @@ test('58 (relecture 1) : règle large (perso, interne, intermédiaire…) sur un
   assert.ok(Array.isArray(cc.types) && Array.isArray(cc.regles) && cc.source.length > 20);
   for (const t of ['perso', 'interne', 'intermediaire', 'piece']) assert.ok(!cc.types.includes(t), t);
   for (const type of ['perso', 'interne', 'intermediaire', 'lmnp', 'pret', 'societe']) {
-    const r = cessionsLmnp({ an: AN, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { type })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l4', 700, 'VIR VENTE MEUBLE', { type })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.credits[0].statut, 'non-classe', type); assert.equal(r.statut, 'a-prouver', type);
   }
-  const autreRegle = cessionsLmnp({ an: AN, lignes: [ligne('l4', 700, 'VIR NOTAIRE', { regle: 'r-autre' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
+  const autreRegle = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('l4', 700, 'VIR NOTAIRE', { regle: 'r-autre' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], autorises: { types: [], regles: ['r-vente'] } }); // inventé
   assert.equal(autreRegle.credits[0].statut, 'non-classe');
 });
 
@@ -196,7 +198,7 @@ test('58 (relecture 1) : aucun statut « sorties » sans acte lu : toute sortie 
   const { readFileSync } = await import('node:fs');
   assert.ok(!/'sorties'/.test(readFileSync('compta/preuves/cessions.js', 'utf8')));
   const fec = [...AN_OK, fecL('OD', '775000', 0, 500, `${AN}-09-01`)]; // inventé
-  assert.equal(cessionsLmnp({ an: AN, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'acte.pdf' }] }).statut, 'a-prouver');
+  assert.equal(cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec, journauxOuverture: ['AN'], actes: [{ fichier: 'acte.pdf' }] }).statut, 'a-prouver');
 });
 
 // ---------- 25 : part privée d'un bien à usage mixte (bien INVENTÉ, config injectée) ----------
@@ -246,7 +248,7 @@ test('58 (relecture A-5a-1a, GRAVE) : chaque forme de libellé de notaire ou de 
   const formes = ['VIR ETUDE NOTARIALE X', 'VIR SCP X', 'VIR NOTARIAT', 'VIR ME X PRIX', 'VIR VENTES IMMO', 'VIR CESSIONS', 'VIR VTE APPART', // inventés
     'VIR NOTAIRES ASSOCIES', 'VIR ÉTUDE X', 'VIR SEQUESTRE X', 'VIR SÉQUESTRE X', 'VIR ACQUEREUR X', 'VIR ACQUÉREUR X', 'VIR PRIX DE VENTE', 'VIR CESSION PARTS', 'VIR VENTE X']; // inventés
   for (const lib of formes) {
-    const r = cessionsLmnp({ an: AN, lignes: [ligne('f1', 700, lib, { type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('f1', 700, lib, { type: 'perso' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.compteurs.credits_notaire_vente, 1, lib); assert.equal(r.credits[0].statut, 'non-classe', lib); assert.notEqual(r.statut, 'aucune-cession', lib);
   }
 });
@@ -254,21 +256,22 @@ test('58 (relecture A-5a-1a, GRAVE) : chaque forme de libellé de notaire ou de 
 test('58 (relecture A-5a-1a, GRAVE) : tout crédit de banque SANS règle au-dessus du seuil de config = non classé, quel que soit son libellé', () => {
   const s = CFG.cessions.seuil_credit_non_classe;
   assert.ok(Number.isInteger(s.centimes) && s.centimes >= 0 && String(s.source).length > 20);
-  const r = cessionsLmnp({ an: AN, lignes: [...LIGNES, ligne('s1', s.centimes + 1, 'VIR DIVERS X', { regle: null, type: null })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+  const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [...LIGNES, ligne('s1', s.centimes + 1, 'VIR DIVERS X', { regle: null, type: null })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
   assert.equal(r.statut, 'a-prouver'); assert.equal(r.compteurs.non_classes, 1);
   assert.equal(r.credits[0].raison, 'credit-non-classe'); assert.equal(r.credits[0].motif, 'seuil');
-  // seuil injecté : un crédit sans règle sous le seuil n'est pas compté ; une ligne classée (hors motif) non plus
-  const sous = cessionsLmnp({ an: AN, lignes: [ligne('s2', 500, 'VIR DIVERS X', { regle: null, type: null }), ligne('s3', 900000, 'VIR DIVERS Y')], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
-  assert.equal(sous.statut, 'aucune-cession'); assert.equal(sous.compteurs.credits_notaire_vente, 0);
-  const pj = cessionsLmnp({ an: AN, lignes: [ligne('s4', 2000, 'VIR DIVERS X', { type: 'piece' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
+  // seuil injecté : un crédit sans règle sous le seuil n'est pas compté ; lot A-5a-1c2 : une ligne rangée par une règle large au-dessus
+  // du seuil compte « non classé » (elle n'était pas comptée avant)
+  const sous = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('s2', 500, 'VIR DIVERS X', { regle: null, type: null }), ligne('s3', 900000, 'VIR DIVERS Y')], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
+  assert.equal(sous.statut, 'a-prouver'); assert.equal(sous.compteurs.credits_notaire_vente, 1); assert.equal(sous.credits[0].id, 's3');
+  const pj = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('s4', 2000, 'VIR DIVERS X', { type: 'piece' })], fec: AN_OK, journauxOuverture: ['AN'], actes: [], seuil: 1000 }); // inventé
   assert.equal(pj.compteurs.non_classes, 1, 'en attente de pièce = non classé');
 });
 
 test('58 (relecture A-5a-1a, MOYEN) : ligne de FEC ou de banque sans date ou mal datée = « à prouver » avec sa raison, jamais « aucune cession »', () => {
   for (const date of [undefined, '', 'x', `${AN}-13-01`, `31/12/${AN}`]) {
-    const r = cessionsLmnp({ an: AN, lignes: LIGNES, fec: [...AN_OK, { ...fecL('OD', '213000', 0, 900), date }], journauxOuverture: ['AN'], actes: [] }); // inventé
+    const r = cessionsLmnp({ an: AN, banqueComplete: true, lignes: LIGNES, fec: [...AN_OK, { ...fecL('OD', '213000', 0, 900), date }], journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(r.statut, 'a-prouver', String(date)); assert.ok(r.raisons.includes('fec-ligne-non-datee'), String(date));
-    const b = cessionsLmnp({ an: AN, lignes: [...LIGNES, ligne('d1', 700, 'VIR X', { date })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
+    const b = cessionsLmnp({ an: AN, banqueComplete: true, lignes: [...LIGNES, ligne('d1', 700, 'VIR X', { date })], fec: AN_OK, journauxOuverture: ['AN'], actes: [] }); // inventé
     assert.equal(b.statut, 'a-prouver', String(date)); assert.ok(b.raisons.includes('banque-ligne-non-datee'), String(date));
     for (const x of [...r.raisons, ...b.raisons]) assert.ok(x in CFG.cessions.raisons, x);
   }
@@ -381,7 +384,10 @@ test('calcul depuis la base : FEC de l\'an dernier, jeu « nuits » et pages du 
   };
   const r = await finLmnpBase({ fx, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
   assert.equal(r.ouverture.source, 'fec-precedent'); assert.equal(r.ouverture.statut, 'prouve');
-  assert.equal(r.cessions.statut, 'aucune-cession'); assert.equal(r.cessions.juge.lu, false);
+  // lot A-5a-1c2 (MOYEN de sa relecture) : sans indicateur de banque complète, jamais « aucune-cession »
+  assert.equal(r.cessions.statut, 'a-prouver'); assert.deepEqual(r.cessions.raisons, ['banque-non-complete']); assert.equal(r.cessions.juge.lu, false);
+  const complete = await finLmnpBase({ fx, an: AN, fec: [...AN_OK, ...AUTRES, ...FEC_CAB], lignes: LIGNES, banqueComplete: true, precA: null, pages: null, journauxOuverture: REGLES.journauxOuverture, reglesBilan: REGLES.bilan, biens: BIENS });
+  assert.equal(complete.cessions.statut, 'aucune-cession');
   assert.equal(r.part_privee['bien-test'].cle, null); assert.ok(r.part_privee['bien-test'].raisons.includes('nuits-incompletes'));
   // sans FEC de l'an dernier : la page 2033-A de la plaquette de l'an dernier
   const sans = await finLmnpBase({ fx: { jeuActif: async () => null, faitsDuDoc: async () => [] }, an: AN, fec: AN_OK, lignes: LIGNES, precA: PAGE_COMPLETE, pages: null, journauxOuverture: ['AN'], reglesBilan: REGLES.bilan, biens: BIENS });
@@ -400,7 +406,9 @@ test('57/58/25 (relecture 2) : raisons de la config = raisons du code, dans les 
   const AUTRES = { ouverture: ['a-prouver', 'egal-centime', 'egal-euro', 'juge-par-case', 'fec-precedent', 'liasse-precedente'], cessions: ['a-prouver', 'aucune-cession', 'non-classe'],
     part_privee: ['a-prouver', 'lu-cabinet'] };
   for (const [cle, f] of [['ouverture', 'a-nouveaux'], ['cessions', 'cessions'], ['part_privee', 'part-privee']]) {
-    const src = readFileSync(`compta/preuves/${f}.js`, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    // lots A-5a-1c2/c3 : un module qui lit le FEC par la lecture commune produit aussi ses raisons (compta/preuves/ligne-fec.js)
+    const brut = readFileSync(`compta/preuves/${f}.js`, 'utf8'), commun = brut.includes("from './ligne-fec.js'") ? readFileSync('compta/preuves/ligne-fec.js', 'utf8') : '';
+    const src = `${brut}\n${commun}`.replace(/^\s*\/\/.*$/gm, '');
     const code = new Set([...src.matchAll(/'([a-z0-9]+(?:-[a-z0-9]+)+)'/g)].map((m) => m[1]).filter((x) => !AUTRES[cle].includes(x)));
     const conf = new Set(Object.keys(CFG[cle].raisons));
     for (const x of code) assert.ok(conf.has(x), `${f}.js : raison « ${x} » absente de config/fin-lmnp.json › ${cle}.raisons`);
@@ -408,7 +416,7 @@ test('57/58/25 (relecture 2) : raisons de la config = raisons du code, dans les 
   }
   // à l'exécution aussi : les raisons rendues par les cessions et la part privée sont dans la liste fermée
   const c = [cessionsLmnp({ an: AN, lignes: null, fec: null, journauxOuverture: ['AN'] }),
-    cessionsLmnp({ an: AN, lignes: [ligne('n1', 900000, 'VIR NOTAIRE VENTE')], fec: [fecL('OD', '775000', 0, 1)], journauxOuverture: ['AN'], juge: { cedees: 1, diminutions: {} } })]; // inventé
+    cessionsLmnp({ an: AN, banqueComplete: true, lignes: [ligne('n1', 900000, 'VIR NOTAIRE VENTE')], fec: [fecL('OD', '775000', 0, 1)], journauxOuverture: ['AN'], juge: { cedees: 1, diminutions: {} } })]; // inventé
   for (const r of c) for (const x of [...r.raisons, ...r.credits.map((/** @type {any} */ y) => y.raison), ...r.sorties.map((/** @type {any} */ y) => y.raison)]) if (x !== null) assert.ok(x in CFG.cessions.raisons, x);
   const p = [partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: null, fec: null, cfg: CFG_BIEN }), partPriveeLmnp({ an: AN, bien: 'bien-test', nuits: { biens: [bienNuits({ complet: true, rouge: true })] }, fec: FEC_CAB, cfg: { ...CFG_BIEN, surface: { prouvee: true }, regle_cle: 'r' } })];
   for (const r of p) for (const x of r.raisons) assert.ok(x in CFG.part_privee.raisons, x);
@@ -464,4 +472,94 @@ test('fraîcheur (A-5a-1b, relecture 2) : liasse relue en jsonb (clés réordonn
   assert.match(b, /finLmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.signatureFinLmnp\(\{ fx, an, precA: jp \? jp\.page_2033a \|\| null : null \}\)/);
   assert.match(b, /l\.fin_lmnp = await \(await import\('\.\.\/compta\/preuves\/fin-lmnp\.js'\)\)\.finLmnpBase\(/);
   assert.ok(b.split('\n').length <= 700);
+});
+
+// lot A-5a-1c3 (21/12/2026) : par la liasse de l'an dernier, un montant illisible ne laisse ni compte ni case égal (MOYEN de la
+// relecture 1 du lot A-5a-1c), même quand le compte touché a un solde nul (GRAVE de la 2e relecture : classer saute les soldes nuls)
+const illisibleParLiasse = (/** @type {any[]} */ en_plus) => aNouveauxLmnp({ ...base, fec: [...AN_OK, ...en_plus], fecPrec: null, pagePrec: PAGE_COMPLETE });
+test('57 (A-5a-1c3) : compte et case touchés par un montant illisible = « a-prouver » montant-illisible, hors egaux_euro', () => {
+  for (const v of [NaN, null, '5']) {
+    const r = illisibleParLiasse([fecL('AN', '164000', 0, /** @type {any} */ (v))]); // inventé
+    const c = r.comptes.find((/** @type {any} */ x) => x.compte === '164000');
+    assert.equal(c.statut, 'a-prouver', String(v)); assert.equal(c.raison, 'montant-illisible', String(v));
+    const k = r.cases.find((/** @type {any} */ x) => x.case === c.case);
+    assert.equal(k.statut, 'a-prouver', String(v)); assert.equal(k.raison, 'montant-illisible', String(v));
+    assert.equal(r.compteurs.egaux_euro, 4, String(v)); assert.equal(r.compteurs.cases_egales, 4, String(v));
+  }
+});
+
+test('57 (A-5a-1c3, GRAVE) : compte illisible de solde nul = sa case et ses comptes « a-prouver » montant-illisible (101000 dans la case 120)', () => {
+  for (const [d, c] of [[NaN, 0], [0, NaN], [null, 0], [0, undefined], ['5', 0], [1.5, 0]]) {
+    const r = illisibleParLiasse([fecL('AN', '101000', /** @type {any} */ (d), /** @type {any} */ (c))]), m = `${d}/${c}`; // inventé
+    const k = r.cases.find((/** @type {any} */ x) => x.case === '120');
+    assert.equal(k.statut, 'a-prouver', m); assert.equal(k.raison, 'montant-illisible', m);
+    for (const n of ['101000', '108000']) {
+      const x = r.comptes.find((/** @type {any} */ y) => y.compte === n);
+      assert.ok(x, `${n} listé ${m}`); assert.equal(x.statut, 'a-prouver', `${n} ${m}`); assert.equal(x.raison, 'montant-illisible', `${n} ${m}`); assert.equal(x.case, '120', `${n} ${m}`);
+    }
+    assert.equal(r.compteurs.egaux_euro, 4, m); assert.equal(r.compteurs.cases_egales, 4, m); assert.notEqual(r.statut, 'egal-euro', m);
+  }
+});
+
+test('57 (A-5a-1c3, GRAVE) : amortissement illisible de solde nul : 281000 dans la case 030 (avec 281300), 280000 dans la case 016', () => {
+  const r = illisibleParLiasse([fecL('AN', '281000', /** @type {any} */ (NaN), 0)]); // inventé
+  const k = r.cases.find((/** @type {any} */ x) => x.case === '030');
+  assert.equal(k.statut, 'a-prouver'); assert.equal(k.raison, 'montant-illisible');
+  for (const n of ['281000', '281300']) assert.equal(r.comptes.find((/** @type {any} */ y) => y.compte === n)?.raison, 'montant-illisible', n);
+  assert.equal(r.compteurs.cases_egales, 4);
+  const s = illisibleParLiasse([fecL('AN', '280000', 0, /** @type {any} */ (null))]); // inventé
+  const z = s.cases.find((/** @type {any} */ x) => x.case === '016');
+  assert.ok(z, 'case 016 listée'); assert.equal(z.statut, 'a-prouver'); assert.equal(z.raison, 'montant-illisible');
+  assert.equal(s.comptes.find((/** @type {any} */ y) => y.compte === '280000')?.case, '016');
+  assert.equal(s.compteurs.cases_egales, 5, 'les autres cases restent égales');
+});
+
+test('57 (A-5a-1c3) : compte illisible dont la case dépend du signe du solde (512) = toutes ses cases possibles « a-prouver »', () => {
+  const r = illisibleParLiasse([fecL('AN', '512000', /** @type {any} */ (NaN), 0)]); // inventé
+  for (const cs of ['084', '156']) {
+    const k = r.cases.find((/** @type {any} */ x) => x.case === cs);
+    assert.ok(k, cs); assert.equal(k.statut, 'a-prouver', cs); assert.equal(k.raison, 'montant-illisible', cs);
+  }
+  const c = r.comptes.find((/** @type {any} */ y) => y.compte === '512000');
+  assert.equal(c?.raison, 'montant-illisible');
+  // relecture du lot A-5a-1c3 (GRAVE) : plusieurs cases possibles = aucune case choisie
+  assert.equal(c.case, null); assert.deepEqual(c.cases_possibles, ['084', '156']);
+});
+
+test('57 (relecture A-5a-1c3, GRAVE) : compte touché à une seule case possible = cette case, jamais tirée d\'un solde partiel', () => {
+  const r = illisibleParLiasse([fecL('AN', '164000', 0, /** @type {any} */ (NaN))]); // inventé
+  const c = r.comptes.find((/** @type {any} */ x) => x.compte === '164000');
+  assert.equal(c.case, '156'); assert.deepEqual(c.cases_possibles, ['156']);
+});
+
+test('57 (relecture A-5a-1c3, MOYEN) : par la liasse, compte et case touchés par une ligne hors du 01/01 ou sans date = « a-prouver », hors compteurs', () => {
+  for (const [date, raison] of [[`${AN}-02-01`, 'a-nouveau-date'], [null, 'fec-ligne-non-datee']]) {
+    // 164000 : 35 000 au 01/01 + 0 ailleurs = égal à l'euro sans la ligne mal datée ; la ligne mal datée vaut 0, le solde reste égal
+    const r = illisibleParLiasse([{ ...fecL('AN', '164000', 0, 0), date }]); // inventé
+    const c = r.comptes.find((/** @type {any} */ x) => x.compte === '164000');
+    assert.equal(c.statut, 'a-prouver', String(date)); assert.equal(c.raison, raison, String(date));
+    const k = r.cases.find((/** @type {any} */ x) => x.case === '156');
+    assert.equal(k.statut, 'a-prouver', String(date)); assert.equal(k.raison, raison, String(date));
+    assert.equal(r.compteurs.egaux_euro, 4, String(date)); assert.equal(r.compteurs.cases_egales, 4, String(date)); assert.notEqual(r.statut, 'egal-euro');
+  }
+});
+
+// lot A-5a-1d3 (2e relecture du lot A-5a-1c3) : par la liasse, ligne au journal illisible et compte illisible
+test('57 (A-5a-1d3, GRAVE) : par la liasse, compte d\'une ligne au journal illisible = « a-prouver » journal-illisible, ses cases aussi', () => {
+  for (const j of [null, '', {}]) {
+    const r = illisibleParLiasse([fecL(/** @type {any} */ (j), '164000', 0, 0)]), m = JSON.stringify(j); // inventé
+    const c = r.comptes.find((/** @type {any} */ x) => x.compte === '164000');
+    assert.equal(c.statut, 'a-prouver', m); assert.equal(c.raison, 'journal-illisible', m);
+    const k = r.cases.find((/** @type {any} */ x) => x.case === '156');
+    assert.equal(k.statut, 'a-prouver', m); assert.equal(k.raison, 'journal-illisible', m);
+    assert.equal(r.compteurs.cases_egales, 4, m); assert.ok(r.raisons.includes('journal-illisible'), m);
+  }
+});
+
+test('57 (A-5a-1d3, FAIBLE) : par la liasse, compte illisible (« 101 000 ») = aucun compte ni aucune case égal', () => {
+  const r = illisibleParLiasse([fecL('AN', '101 000', 0, 0)]); // inventé
+  assert.ok(r.raisons.includes('compte-illisible'));
+  assert.equal(r.compteurs.egaux_euro + r.compteurs.juges_par_case + r.compteurs.cases_egales, 0);
+  assert.ok(r.comptes.length && r.comptes.every((/** @type {any} */ x) => x.statut === 'a-prouver'));
+  assert.notEqual(r.statut, 'egal-euro');
 });

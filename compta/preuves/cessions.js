@@ -1,60 +1,83 @@
 // Lot A-5a-1 (21/12/2026, feuille de route LMNP, action 58) : cessions et sorties d'actifs de l'exercice. Fonction pure.
 // Règle, motifs et liste FERMÉE des raisons : config/fin-lmnp.json › cessions.
-//  - banque : chaque crédit de l'exercice dont le libellé (minuscules, sans accents) porte un motif de notaire ou de vente doit être
-//    classé par une règle AUTORISÉE en config (cessions.classement_credit : types ou identifiants de règle, chacun ajouté avec sa
-//    pièce lue ; une règle large perso / interne / intermédiaire ne suffit pas) et dont la catégorie n'attend pas sa pièce ; sinon
-//    « non classé » ; tout crédit SANS règle (ou en attente de pièce) au-dessus du seuil de config (cessions.seuil_credit_non_classe,
-//    avec sa source) est aussi « non classé », quel que soit son libellé (relecture 1 du lot A-5a-1a) ;
-//  - une ligne de FEC ou un crédit de banque sans date lisible (AAAA-MM-JJ) n'est jamais ignoré : raison, pas d'« aucune cession » ;
-//  - FEC de l'exercice hors à-nouveaux : une ligne sur un compte de sortie (675, 775) ou au crédit d'une immobilisation brute
-//    = sortie d'actif, qui demande son acte (déclaré en config ; lecteur d'acte à coder avec la 1re pièce réelle) : tant qu'aucun
-//    acte n'est lu par programme, toute sortie reste « à prouver » (aucun statut « sorties » prouvé) ;
-//  - « aucune cession » seulement si les deux sources sont lues, 0 crédit non classé et 0 sortie ; la liasse déposée (renvoi
-//    « cédées » de la 2033-A, diminutions de la 2033-C) est une comparaison : si elle imprime une cession, « aucune cession » tombe.
+//  - lignes du FEC lues par la lecture stricte compta/preuves/ligne-fec.js › lireLigneFec (lot A-5a-1d2, remplace A-5a-1c2) : toute
+//    raison qu'elle rend (journal-illisible, compte-illisible, fec-ligne-non-datee, montant-illisible, ligne-fec-illisible) est
+//    reprise, jamais « aucune-cession » ; FEC vide, ou sans aucune ligne datée de l'exercice = « fec-vide » ;
+//  - banque : tout crédit de l'exercice dont le libellé (minuscules, sans accents) porte un motif de notaire ou de vente, et tout
+//    crédit au-dessus du seuil de config (cessions.seuil_credit_non_classe) quel que soit son libellé, doit être classé par une
+//    règle AUTORISÉE en config (cessions.classement_credit : types ou identifiants de règle, chacun ajouté avec sa pièce lue) et
+//    dont la catégorie n'attend pas sa pièce ; une règle large non listée (perso, interne, intermédiaire) = « non classé » ;
+//    crédit non daté = « banque-ligne-non-datee », montant non entier = « montant-illisible », élément null = « banque-ligne-illisible » ;
+//  - complétude : « aucune-cession » exige banqueComplete === true, fourni par l'appelant seulement si le jeu « releves » de
+//    l'exercice est complet ; sans cet indicateur = « banque-non-complete » (des lignes [] ne prouvent rien) ;
+//  - FEC de l'exercice, TOUTES lignes (à-nouveaux compris, quelle que soit la date) : une ligne sur un compte de sortie
+//    (cessions.comptes_sortie : 657, 667, 757, 767 du règlement ANC n° 2022-06, et 675, 775, source en config)
+//    ou au crédit d'une immobilisation brute (cessions.comptes_immobilisation moins comptes_immobilisation_exclus 269, 279) = sortie
+//    d'actif, qui demande son acte (déclaré en config ; lecteur d'acte à coder avec la 1re pièce réelle) : tant qu'aucun acte n'est
+//    lu par programme, toute sortie reste « à prouver » ; dans un journal d'ouverture = « sortie-en-ouverture » ; ligne datée hors
+//    exercice = « ligne-hors-exercice », jamais filtrée par sa date ;
+//  - « aucune cession » seulement si les deux sources sont lues et complètes, 0 raison, 0 crédit non classé et 0 sortie ; la liasse
+//    déposée (renvoi « cédées » de la 2033-A, diminutions de la 2033-C) est une comparaison : si elle imprime une cession, « aucune
+//    cession » tombe.
 import { createRequire } from 'node:module';
+import { lireLigneFec, dateOk, codeJournal } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').cessions;
 export const VERSION_CESSIONS = CFG.version;
 const MOTIFS = /** @type {string[]} */ (CFG.motifs_credit).map((m) => new RegExp(m, 'i'));
 const simple = (/** @type {any} */ s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-/** date AAAA-MM-JJ réelle (mois 01-12, jour du mois) @param {any} d */
-const dateOk = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d ?? '')); if (!m) return false; const x = new Date(`${m[0]}T00:00:00Z`); return !Number.isNaN(x.getTime()) && x.toISOString().slice(0, 10) === m[0]; };
 const commence = (/** @type {string} */ c, /** @type {string[]} */ l) => l.some((p) => c.startsWith(p));
+// immobilisation brute : classes de config moins les comptes à solde créditeur normal (269, 279 : versements restant à effectuer)
+const immo = (/** @type {string} */ c) => commence(c, CFG.comptes_immobilisation) && !commence(c, CFG.comptes_immobilisation_exclus.comptes);
 
 /**
- * @param {{ an: number, lignes: any[] | null, fec: any[] | null, journauxOuverture: string[], actes?: any[],
+ * @param {{ an: number, lignes: any[] | null, fec: any[] | null, journauxOuverture: string[], actes?: any[], banqueComplete?: boolean,
  *   juge?: { cedees: number | null, diminutions: Record<string, number | null> } | null, autorises?: { types: string[], regles: string[] },
  *   seuil?: number }} e
  *   lignes : lignes de banque classées (base-banque : id, date, montant, libelle, regle, type, pcg) ; fec : lignes du FEC de
- *   l'exercice ; actes : actes de cession déclarés pour l'exercice ; juge : valeurs lues sur la liasse déposée (null = non lue)
+ *   l'exercice ; banqueComplete : true seulement si le jeu « releves » de l'exercice est complet ; actes : actes de cession déclarés
+ *   pour l'exercice ; juge : valeurs lues sur la liasse déposée (null = non lue)
  */
-export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], juge = null, autorises = CFG.classement_credit, seuil = CFG.seuil_credit_non_classe.centimes }) {
+export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], banqueComplete = false, juge = null, autorises = CFG.classement_credit, seuil = CFG.seuil_credit_non_classe.centimes }) {
   const dansAn = (/** @type {any} */ d) => dateOk(d) && String(d).startsWith(`${an}-`);
-  /** @type {string[]} */ const raisons = [];
-  if (!Array.isArray(fec)) raisons.push('fec-exercice-absent');
-  if (!Array.isArray(lignes)) raisons.push('banque-absente');
-  if ((fec || []).some((l) => l && !dateOk(l.date))) raisons.push('fec-ligne-non-datee');
-  if ((lignes || []).some((l) => l && l.montant > 0 && !dateOk(l.date))) raisons.push('banque-ligne-non-datee');
+  /** @type {Set<string>} */ const raisons = new Set();
+  if (!Array.isArray(fec)) raisons.add('fec-exercice-absent');
+  if (!Array.isArray(lignes)) raisons.add('banque-absente');
+  else if (banqueComplete !== true) raisons.add('banque-non-complete');
+  // FEC : lecture commune, aucune ligne filtrée par sa date ni ignorée (illisible = raison, jamais « aucune-cession »)
+  const lus = (fec || []).map(lireLigneFec);
+  for (const l of lus) for (const r of l.raisons) raisons.add(r);
+  const lignesFec = lus.flatMap((l) => (l.ligne ? [l.ligne] : []));
+  if (lignesFec.some((l) => l.date !== null && !dansAn(l.date))) raisons.add('ligne-hors-exercice');
+  if (Array.isArray(fec) && !lignesFec.some((l) => l.date !== null && dansAn(l.date))) raisons.add('fec-vide');
+  const ouv = new Set((journauxOuverture || []).map(codeJournal));
+  const banque = Array.isArray(lignes) ? lignes : [];
+  const objet = (/** @type {any} */ l) => !!l && typeof l === 'object' && !Array.isArray(l);
+  if (banque.some((l) => !objet(l))) raisons.add('banque-ligne-illisible');
+  const bl = banque.filter(objet);
+  if (bl.some((l) => l.montant > 0 && !dateOk(l.date))) raisons.add('banque-ligne-non-datee');
+  if (bl.some((l) => !Number.isInteger(l.montant) && (!dateOk(l.date) || dansAn(l.date)))) raisons.add('montant-illisible');
   const sansRegle = (/** @type {any} */ l) => !l.regle || !l.type || l.type === 'piece';
-  const credits = (lignes || []).filter((l) => l && dansAn(l.date) && l.montant > 0)
-    .map((l) => ({ l, motif: MOTIFS.some((re) => re.test(simple(l.libelle))) ? 'libelle' : sansRegle(l) && l.montant > seuil ? 'seuil' : null }))
+  const credits = bl.filter((l) => dansAn(l.date) && l.montant > 0)
+    .map((l) => ({ l, motif: MOTIFS.some((re) => re.test(simple(l.libelle))) ? 'libelle' : l.montant > seuil ? 'seuil' : null }))
     .filter((x) => x.motif)
     .map(({ l, motif }) => {
       const classe = !sansRegle(l) && (autorises.regles.includes(String(l.regle)) || autorises.types.includes(String(l.type)));
       return { id: l.id, date: l.date, regle: l.regle || null, type: l.type || null, pcg: l.pcg || null, motif, statut: classe ? 'classe' : 'non-classe', raison: classe ? null : 'credit-non-classe' };
     });
-  const ouv = new Set(journauxOuverture), sansActe = actes && actes.length ? 'acte-non-lu' : 'acte-absent';
-  const sorties = (fec || []).filter((l) => l && dansAn(l.date) && !ouv.has(String(l.journal))
-    && (commence(String(l.compte), CFG.comptes_sortie) || (commence(String(l.compte), CFG.comptes_immobilisation) && (l.credit || 0) > (l.debit || 0))))
-    .map((l) => ({ cle: l.cle || null, ecriture: l.ecriture ?? null, date: l.date, compte: String(l.compte), statut: 'a-prouver', raison: sansActe }));
+  const sansActe = actes && actes.length ? 'acte-non-lu' : 'acte-absent';
+  const num = (/** @type {any} */ v) => (Number.isInteger(v) ? v : 0); // illisible : déjà « montant-illisible »
+  const sorties = lignesFec.filter((l) => l.compte !== null
+    && (commence(l.compte, CFG.comptes_sortie) || (immo(l.compte) && num(l.credit) > num(l.debit))))
+    .map((l) => ({ cle: l.cle || null, ecriture: l.ecriture ?? null, date: l.date, compte: /** @type {string} */ (l.compte), statut: 'a-prouver', raison: l.journal !== null && ouv.has(l.journal) ? 'sortie-en-ouverture' : sansActe }));
   // banque : un crédit classé sur un compte de sortie ou d'immobilisation est aussi une sortie
-  for (const c of credits) if (c.statut === 'classe' && c.pcg && (commence(c.pcg, CFG.comptes_sortie) || commence(c.pcg, CFG.comptes_immobilisation))) sorties.push({ cle: c.id, ecriture: null, date: c.date, compte: c.pcg, statut: 'a-prouver', raison: sansActe });
+  for (const c of credits) if (c.statut === 'classe' && c.pcg && (commence(c.pcg, CFG.comptes_sortie) || immo(c.pcg))) sorties.push({ cle: c.id, ecriture: null, date: c.date, compte: c.pcg, statut: 'a-prouver', raison: sansActe });
   const jl = juge ? { lu: true, cedees: juge.cedees ?? null, diminutions: juge.diminutions || {} } : { lu: false, cedees: null, diminutions: {} };
   const imprimee = jl.lu && ((jl.cedees || 0) !== 0 || Object.values(jl.diminutions).some((v) => (v || 0) !== 0));
-  if (imprimee && !sorties.length) raisons.push('diminution-lue-sans-sortie');
+  if (imprimee && !sorties.length) raisons.add('diminution-lue-sans-sortie');
   const nonClasses = credits.filter((c) => c.statut === 'non-classe').length;
-  const statut = !raisons.length && !nonClasses && !sorties.length ? 'aucune-cession' : 'a-prouver';
-  return { version: VERSION_CESSIONS, an, regle: CFG.regle, statut, raisons, credits, sorties, juge: jl,
+  const statut = !raisons.size && !nonClasses && !sorties.length ? 'aucune-cession' : 'a-prouver';
+  return { version: VERSION_CESSIONS, an, regle: CFG.regle, statut, raisons: [...raisons], credits, sorties, juge: jl,
     compteurs: { credits_notaire_vente: credits.length, non_classes: nonClasses, sorties: sorties.length, actes: (actes || []).length } };
 }
