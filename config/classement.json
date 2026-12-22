@@ -130,8 +130,9 @@
    "raison": "part du studio LMNP dans les appels de charges de Montévrain : à lire sur l'appel de fonds par lot (tantièmes du lot)"
   },
   "montevrain-pret": {
-   "taux": 0.2794,
-   "source": "attestation de vente VEFA (prix par lot) : prix du lot 76 (studio) / prix total des lots de l'acte, arrondi à 27,94 % (deux décimales de pourcentage). Le cabinet, lui, prend le rapport EXACT des prix des lots, sans arrondi (lu sur l'assurance de prêt 2025 du FEC, qui vaut le rapport exact et pas 27,94 % : lot A-4c, refaire-zero/attendu-a4c.md) : écarts d'arrondi possibles avec ses chiffres ; à trancher : taux arrondi ou rapport exact"
+   "num": 88,
+   "den": 315,
+   "source": "attestation de vente VEFA (prix par lot) : prix du lot 76 (studio) / prix total des lots de l'acte, rapport EXACT écrit en fraction réduite (lot A-19b, 22/12/2026 : plus de pourcentage arrondi ; part calculée en centimes entiers par compta/preuves/quote-part.js) ; c'est aussi le rapport que prend le cabinet (assurance et intérêts de prêt 2025 du FEC égaux au centime à ce rapport, lot A-19b, refaire-zero/attendu-a19b.md)"
   }
  },
  "regles": [

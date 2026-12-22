@@ -7,6 +7,7 @@
 // (débit < 0) ; raisons sans montant.
 
 import crypto from 'node:crypto';
+import { partValide } from './quote-part.js'; // lot A-19b : quote-part prouvée = fraction ou taux valide (un seul endroit)
 
 export const VERSION_CLASSEMENT = 'classement-1';
 
@@ -57,7 +58,7 @@ export function classer(ligne, cfg) {
     if (!new RegExp(r.libelle, 'i').test(sansPied(ligne.libelle))) continue;
     // quote-part sans taux prouvé : la part LMNP n'est pas connue, la ligne attend sa pièce (jamais 100 % LMNP par défaut)
     const qp = r.categorie?.quotePart ? (/** @type {any} */ (cfg).quotesParts || {})[r.categorie.quotePart] : null;
-    if (qp && typeof qp.taux !== 'number') return { regle: r.id, categorie: { type: 'piece', raison: qp.raison || 'quote-part à prouver', lmnp: r.categorie } };
+    if (qp && !partValide(qp)) return { regle: r.id, categorie: { type: 'piece', raison: qp.raison || 'quote-part à prouver', lmnp: r.categorie } };
     return { regle: r.id, categorie: r.categorie };
   }
   return { regle: null, categorie: null, raison: 'aucune règle écrite ne couvre ce libellé (règle 2 : rien par défaut)' };

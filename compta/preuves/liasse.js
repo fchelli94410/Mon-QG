@@ -22,7 +22,7 @@ import { classer } from '../../api/_liasse_is.js';
 import { fiscalite } from '../../api/_lmnp_calculs.js';
 import { controleInterets } from './prets-interets.js';
 
-export const VERSION_LIASSE = 'liasse-5'; // lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
+export const VERSION_LIASSE = 'liasse-6'; // lot A-19b : part du bien en fraction exacte (quote-part.js), attestation LCL en contrôle par bloc, contradiction attestation ↔ tableaux « a-prouver », échéances débitées en banque ; liasse-5 = lot A-4c : capitalisation LCL, tableaux enchaînés, tableau BRED et attestation en contrôle, raison de l'écart 156 ; liasse-4 = lot A-4b : attestation d'intérêts lue, raison sans pièce = a-prouver, dates en double refusées ; liasse-3 : relecture A-4 (M3) : intérêts et restant dû lus par un seul lecteur, sens des causes, références des prêts
 // le pire d'abord
 export const ORDRE_STATUTS = ['hors-lot', 'illisible', 'juge-a-verifier', 'correspondance-a-verifier', 'controle-different', 'a-prouver', 'lu-cabinet', 'a-corriger', 'explique', 'prouvee'];
 export const HORS_LOT_LIASSE = [
@@ -109,7 +109,7 @@ const pire = (/** @type {string[]} */ ss) => ORDRE_STATUTS.find((s) => ss.includ
  *   juge: { texte: string, fichier: string, sha256: string, accuse?: string|null, plus_recentes?: string[] } | null, biensQuotePart?: string[], journauxOuverture?: string[], regles: any[],
  *   sources?: Record<string, { prouvee: boolean, raison: string }>,
  *   fiscal?: { ard: number|null, regime: string|null, reintegrer: number|null, deduire: number|null } | null,
- *   prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
+ *   prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any>, regles?: any[] } | null }} e
  * prets (lot A-4) : entrées du contrôle des intérêts par prêt (api/_compta_liasse_juge.js › pretsPourLiasse) ; absent = 661 à prouver
  * fiscal (lot 29) : ard = stock d'amortissements non déduits au début (ligne H de l'état 39 C de l'an dernier, lu sur la plaquette
  * N-1, euros) ; regime = régime d'imposition lu sur l'accusé de dépôt ; reintegrer / deduire = totalisations lues sur les annexes
@@ -132,7 +132,7 @@ export function liasse2033B({ an, fec, ecarts, verdicts, lignes, pieces, accepte
   const sourcesAProuver = new Set((acceptes || []).filter((x) => x && x.statut === 'a-prouver').map((x) => x.source));
   const parCompte = new Map(((ecarts && ecarts.comptes) || []).map((/** @type {any} */ x) => [x.compte, x]));
   // lot A-4 : intérêts d'emprunt (661) jugés avec leur prêt : tableau d'amortissement contre les écritures attribuées au prêt
-  const interets = prets ? controleInterets({ an, ...prets, fec }) : null;
+  const interets = prets ? controleInterets({ an, ...prets, fec, banque: lignes || null }) : null; // lot A-19b : lignes de banque (échéances débitées)
   const pretDe = new Map(interets ? interets.prets.flatMap((/** @type {any} */ x) => x.ecritures.map((/** @type {string} */ c) => [c, x])) : []);
   /** @type {Map<string, { statuts: string[], causes: any[], nonProuve: number }>} */ const preuve = new Map();
   const ajout = (/** @type {string} */ c, /** @type {string} */ statut, /** @type {any} */ cause, /** @type {number} */ montant) => {

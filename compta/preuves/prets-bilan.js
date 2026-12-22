@@ -2,6 +2,7 @@
 // tableau d'amortissement de la banque (règle 6 du plan : jamais recalculé), comparé au solde de ses comptes 164 du FEC du cabinet.
 // Texte « pdftotext -layout » des tableaux rangé par le robot « Classement » (base-juge-prets:<an>, api/_compta_liasse_juge.js).
 // Fonctions pures.
+import { refusPart, partCentimes, borneEcriture } from './quote-part.js';
 
 export const NB = /^\d{1,3}(?:[ \u00a0]\d{3})*,\d{2}$/;
 export const cent = (/** @type {string} */ s) => Math.round(Number(s.replace(/[ \u00a0]/g, '').replace(',', '.')) * 100);
@@ -70,7 +71,7 @@ function situer(lignes, i, fin) {
   }
   return null;
 }
-/** @typedef {{ date: string, capital: number, interets: number, differes: number, crd: number, capitalises?: number }} Ligne */
+/** @typedef {{ date: string, capital: number, interets: number, differes: number, crd: number, capitalises?: number, total?: number }} Ligne */
 /**
  * Lot A-4, relecture M5 : SEUL lecteur des tableaux d'amortissement, pour la case 156 (restant dû) comme pour la case 294 (intérêts).
  * Lignes d'échéance contrôlées une à une (échéance = somme des colonnes, restant enchaîné) ; une ligne datée portant au moins
@@ -167,7 +168,7 @@ export function lireEcheances(texte, lecteur) {
       if (v[6] !== prec - v[0]) return ko(d, lignes.length ? 'restant ≠ précédent − capital amorti' : 'premier restant ≠ montant du prêt − capital amorti');
       if (charges !== null && v[7] !== charges - v[1]) return ko(d, 'charges restantes ≠ précédentes − franchise amortie');
       charges = v[7];
-      echeance({ date: d, capital: v[0], interets: v[3], differes: 0, crd: v[6] }); continue;
+      echeance({ date: d, capital: v[0], interets: v[3], differes: 0, crd: v[6], total: montantEch }); continue;
     }
     const m = lecteur === 'lcl' ? /^\s*(ECH|DBL|\d{3})\s+(\d\d)\/(\d\d)\/(\d{4})\s/.exec(l) : DEBUT_NUM.exec(l);
     if (!m) { if (ligneDatee(l)) return { ok: false, raison: 'ligne datée avec montants non reconnue : tableau illisible' }; continue; }
@@ -188,11 +189,11 @@ export function lireEcheances(texte, lecteur) {
     const dus0 = lignes.length ? lignes[lignes.length - 1].differes : 0;
     if (lecteur === 'lcl' && prec !== null && !capVue && capImprime !== null && capImprime > 0 && v[0] === 0 && v[1] === 0 && v[3] === 0
       && differes === 0 && v[5] - prec === capImprime && dus0 > 0 && dus0 <= capImprime) {
-      capVue = true; echeance({ date: d, capital: 0, interets: 0, differes: 0, crd: v[5], capitalises: capImprime }); continue;
+      capVue = true; echeance({ date: d, capital: 0, interets: 0, differes: 0, crd: v[5], capitalises: capImprime, total: v[4] }); continue;
     }
     if (prec !== null && v[5] !== prec - v[0]) return ko(d, lignes.length ? 'restant ≠ précédent − amortissement' : 'premier restant ≠ montant débloqué − amortissement');
     if (prec === null && lecteur === 'lcl-num') return ko(d, 'montant débloqué non lu en tête du tableau');
-    echeance({ date: d, capital: v[0], interets: v[1], differes, crd: v[5] });
+    echeance({ date: d, capital: v[0], interets: v[1], differes, crd: v[5], total: v[4] }); // lot A-19b : montant de l'échéance imprimé (contrôle banque)
   }
   if (!lignes.length) return { ok: false, raison: 'aucune échéance lue sur le tableau' };
   for (let i = 1; i < lignes.length; i++) if (lignes[i].date < lignes[i - 1].date) return { ok: false, raison: 'échéances lues hors de l’ordre des dates' };
@@ -234,8 +235,8 @@ export function entreeInvalide(/** @type {any} */ t, /** @type {any} */ lus, /**
  */
 export function quotePartInvalide(t, quotesParts) {
   if (!t || !t.quotePart) return null;
-  const q = (quotesParts || {})[t.quotePart];
-  if (!q || typeof q.taux !== 'number' || !Number.isFinite(q.taux) || q.taux <= 0 || q.taux > 1) return { statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} absente ou sans taux entre 0 et 1${q && q.raison ? ` : ${q.raison}` : ''})` };
+  const q = (quotesParts || {})[t.quotePart], refus = refusPart(q); // lot A-19b : fraction { num, den } (quote-part.js)
+  if (refus) return { statut: 'a-prouver', cause: `quote-part du bien dans le prêt non prouvée en base (config quotesParts › ${t.quotePart} : ${refus}${q && q.raison ? ` : ${q.raison}` : ''})` };
   return null;
 }
 /** relecture M4 : « DATE DE DEPART DU PRET : jj.mm.aaaa » (ou jj/mm/aaaa) imprimée en tête d'un tableau LCL ; null si absente */
@@ -264,18 +265,20 @@ export const NATURES_ECART = ['arrondi'];
  * Relecture M2 du lot A-4c : la raison écrite d'un écart de la case 156 (raison_ecart) colle-t-elle à l'écart ? Même contrôle de sens
  * que cause_ecart (sens_ecart), nature dans NATURES_ECART, et taille : « arrondi » = taux de quote-part arrondi au dernier chiffre
  * écrit en config et solde du FEC arrondi à l'euro par le cabinet : solde du FEC multiple de 100 centimes et |écart| ≤ restant lu ×
- * demi-unité du dernier chiffre du taux (0 sans quote-part) + 50 (arrondi à l'euro) + 1 (notre arrondi au centime).
- * @param {number} ecart @param {any} t @param {number} brut restant lu (prêt entier, centimes) @param {number} taux @param {number} fec
+ * demi-unité du dernier chiffre du taux (0 sans quote-part ou pour une fraction exacte, lot A-19b) + 50 (arrondi à l'euro) + 1 (notre
+ * arrondi au centime).
+ * @param {number} ecart @param {any} t @param {number} brut restant lu (prêt entier, centimes) @param {any} q quote-part (null = sans) @param {number} fec
  * @returns {string | null} null = raison retenue
  */
-export function refusRaison(ecart, t, brut, taux, fec) {
+export function refusRaison(ecart, t, brut, q, fec) {
   const sens = sensRefuse(ecart, t.sens_ecart, 'sens_ecart');
   if (sens) return sens;
   if (!NATURES_ECART.includes(t.nature_ecart)) return `nature de l’écart non déclarée (config › nature_ecart : ${NATURES_ECART.join(', ')})`;
   if (fec % 100 !== 0) return 'solde du FEC non arrondi à l’euro : l’arrondi du cabinet n’explique pas l’écart';
-  const dec = taux === 1 ? null : /^0\.(\d+)$/.exec(String(taux));
-  if (taux !== 1 && !dec) return 'taux de quote-part sans écriture décimale lisible : borne de l’arrondi inconnue';
-  const borne = (dec ? Math.ceil(brut * 5 / 10 ** (dec[1].length + 1)) : 0) + 51;
+  // lot A-19b : borne de l'écriture de la part (fraction exacte : 0 ; ancien taux décimal : demi-unité du dernier chiffre)
+  const b0 = borneEcriture(brut, q);
+  if (b0 === null) return 'taux de quote-part sans écriture décimale lisible : borne de l’arrondi inconnue';
+  const borne = b0 + 51;
   if (Math.abs(ecart) > borne) return `écart hors de la borne de l’arrondi (${borne} centimes au plus)`;
   return null;
 }
@@ -320,8 +323,8 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
     const l = lus[t.pret];
     const r = lireCapitalRestant(l.texte, t.lecteur, an);
     if (!r.ok) return { ...base, statut: 'illisible', cause: r.raison };
-    const taux = t.quotePart ? quotesParts[t.quotePart].taux : 1;
-    const crd = Math.round(r.crd * taux), ecart = crd - (fec || 0);
+    const q = t.quotePart ? quotesParts[t.quotePart] : null; // lot A-19b : part calculée en un seul endroit (quote-part.js)
+    const crd = q ? partCentimes(r.crd, q) : r.crd, ecart = crd - (fec || 0);
     const lu = { ...base, crd, date: r.date, differes: r.differes, ecart, sha256: l.sha256 || null };
     if (t.cause_ecart && t.source) {
       const refus = sensRefuse(ecart, t.sens_ecart, 'sens_ecart');
@@ -331,7 +334,7 @@ export function controlePrets({ an, prets, tableaux, lus, soldes, quotesParts })
     // lot A-4c : écart expliqué par une raison écrite SANS pièce qui la prouve : reste « a-prouver », avec la raison ; relecture M2 :
     // la raison n'est montrée que si l'écart a le sens écrit et tient dans la borne de sa nature (refusRaison), sinon raison générique
     if (t.raison_ecart) {
-      const refus = refusRaison(ecart, t, r.crd, taux, fec || 0);
+      const refus = refusRaison(ecart, t, r.crd, q, fec || 0);
       return { ...lu, statut: 'a-prouver', cause: refus ? `capital restant dû lu sur le tableau ≠ solde du FEC, écart sans cause écrite (raison écrite non retenue : ${refus})` : `capital restant dû lu sur le tableau ≠ solde du FEC ; écart sans cause prouvée par une pièce : ${t.raison_ecart}` };
     }
     return { ...lu, statut: 'a-prouver', cause: 'capital restant dû lu sur le tableau ≠ solde du FEC, écart sans cause écrite' };

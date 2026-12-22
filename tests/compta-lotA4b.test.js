@@ -95,7 +95,8 @@ test('config 2025 : Saint-Maurice lu sur l’attestation (LMNP25), quote-part no
   const q = cl.quotesParts[sm.quotePart];
   assert.ok(q && q.taux === null, 'quote-part de Saint-Maurice non prouvée : part LMNP jamais déduite');
   for (const t of lia.prets.filter((/** @type {any} */ x) => x.pretDe === 'montevrain-lcl')) assert.equal(t.cause_interets, undefined, t.pret);
-  assert.ok(lia.prets.some((/** @type {any} */ x) => x.pretDe === 'montevrain-lcl' && /pièce/.test(String(x.raison_interets))));
+  // lot A-19b : « aucune pièce lue ne donne la base » remplacé par l'attestation LCL lue en contrôle (contradiction « a-prouver »)
+  assert.ok(lia.prets.some((/** @type {any} */ x) => x.pretDe === 'montevrain-lcl' && x.contradiction === 'a-prouver'));
   for (const t of lia.prets) if (t.cause_interets) assert.ok(t.source, t.pret);
 });
 
@@ -146,5 +147,5 @@ test('serveur : attestation rangée avec sa version de lecture (relue si la vers
 });
 
 test('version de la liasse changée (lecteur des intérêts changé : base-liasse refaite)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-5'); // lot A-4c
+  assert.equal(VERSION_LIASSE, 'liasse-6'); // lot A-19b // lot A-4c
 });

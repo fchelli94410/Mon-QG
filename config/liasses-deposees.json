@@ -60,7 +60,6 @@
             "au": "2025-06-30"
           },
           "item": "01FRNT2NKFUY753VE3QZBYCW2XIU26QDT4",
-          "raison_interets": "à prouver : aucune pièce lue ne donne la base d'intérêts du cabinet (ses écritures 661 ne sont pas les intérêts des tableaux 2025 de la banque × part du studio ; feuille de prorata du cabinet lue : base saisie sans source) ; pièce à fournir : le décompte des intérêts 2025 utilisé par le cabinet",
           "document": "tableau d'amortissement LCL du 07/07/2022 (studio + F2), échéances jusqu'au report de juin 2025 (dossier « 114-Montévrain/5 - Commun studio + F2/1 - Achat et prêt »)"
         },
         {
@@ -85,9 +84,24 @@
           },
           "item": "01FRNT2NMIJUOCRTK4BZCZYWDPP5DS7KLH",
           "document": "tableau du nouveau prêt LCL édité le 18/12/2025 (date de départ imprimée, contrôlée : période à partir du lendemain ; franchise de 12 mois ; même dossier)",
-          "sens_ecart": "tableau>fec",
+          "sens_ecart": "tableau<fec",
           "nature_ecart": "arrondi",
-          "raison_ecart": "lot A-4c (22/12/2026) : à prouver : le solde du compte 164 du cabinet est un nombre rond (écriture OD « quote part LMNP » qui ajuste le solde) qui correspond au restant dû du tableau × rapport EXACT des prix des lots de l'attestation VEFA (lot du studio / total), arrondi à l'euro ; la config arrondit ce rapport à deux décimales de pourcentage (quotesParts › montevrain-pret) : l'écart vient de cet arrondi et de l'arrondi à l'euro du cabinet (lu sur le FEC et le tableau ; détail hors dépôt : refaire-zero/attendu-a4c.md) ; à trancher : taux arrondi ou rapport exact des prix"
+          "raison_ecart": "lot A-19b (22/12/2026) : à prouver : le solde du compte 164 du cabinet est un nombre rond (écriture OD « quote part LMNP » qui ajuste le solde) : restant dû du tableau × part du studio (rapport exact des prix des lots, fraction de quotesParts › montevrain-pret), arrondi à l’euro par le cabinet ; l’écart restant n’est que cet arrondi à l’euro (détail hors dépôt : refaire-zero/attendu-a19b.md)"
+        },
+        {
+          "pret": "montevrain-lcl-attestation",
+          "pretDe": "montevrain-lcl",
+          "lecteur": "attestation-interets",
+          "role": "controle",
+          "contradiction": "a-prouver",
+          "banque": "LCL",
+          "quotePart": "montevrain-pret",
+          "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Le Havre/2026-03 - LCL - Attestation intérêts prêts immobiliers 2025 - Le Havre.pdf",
+          "libelle_interets": "int[ée]r[êe]ts pay[ée]s",
+          "bloc_debut": "Pr[êe]t immobilier n°",
+          "bloc_pret": "X11AH",
+          "document": "attestation LCL des intérêts payés en 2025 (datée du 30/03/2026, rangée dans LMNP25/Le Havre) : deux prêts listés, seul le bloc du prêt de Montévrain (fin de référence du dossier, comme la règle de banque pret-mtv) est lu",
+          "raison": "lot A-19b : attestation en CONTRÔLE (jamais additionnée) : elle ne vaut pas les intérêts des échéances des tableaux de la même banque ; on garde les tableaux (échéances débitées en banque hors assurance = capital + intérêts des tableaux) : « a-prouver » avec la contradiction chiffrée ; c'est la base d'intérêts du cabinet (attestation × part du studio = écritures 661 du FEC)"
         },
         {
           "pret": "saint-maurice-bred-2022",
