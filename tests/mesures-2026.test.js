@@ -4,7 +4,7 @@
 //  - un canal sort de la liste fermée, n'a pas sa source officielle https, ou un EDI n'a pas de partenaire nommé ;
 //  - une échéance n'est pas celle du calendrier (même formulaire, même entité) ou l'application diffère du calendrier ;
 //  - un nombre de cases diffère du fichier de cases recompté ;
-//  - un compte suivi manque, est inconnu, ou un relevé numéroté est compté 12 ;
+//  - un compte suivi manque, est inconnu, son rythme diffère de son motif (numéroté jamais compté 12), un compte hors suivi est oublié ;
 //  - une valeur ressemble à un numéro de compte, un montant ou une fin de numéro (dépôt public).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,6 +95,23 @@ test('e65 : échéances = celles du calendrier, même formulaire, même entité,
       assert.equal(d.application, app, `${n} : application différente du calendrier (${id})`);
     }
     if (d.periode2026) assert.ok(texte(d.periode2026), `${n} : période 2026 sans raison`);
+    if (d.echeances.length === 0) {
+      // application lue sur une ligne du calendrier du même formulaire et de la même entité, jamais choisie librement
+      const e = echeance(d.applicationLue);
+      const obligations = new Set((lc ? lc.echeances : []).map((/** @type {string} */ id) => echeance(id)?.obligation).filter(Boolean));
+      assert.ok(e && lc && (lc.echeances.includes(d.applicationLue) || obligations.has(e.obligation)), `${n} : application sans ligne du calendrier pour ce formulaire (${d.applicationLue})`);
+      assert.ok(entitesEcheance(e).includes(d.entite), `${n} : ${d.applicationLue} est d'une autre entité`);
+      assert.equal(d.application, e.applicabilite || "s'applique", `${n} : application différente du calendrier (${d.applicationLue})`);
+    }
+  }
+});
+
+test('e65 : chaque échéance du calendrier d’un formulaire repris est citée (aucune nouvelle ligne oubliée)', () => {
+  const repris = new Set(M.declarations.map((/** @type {any} */ d) => d.formulaire));
+  for (const { formulaire, echeances } of CAL.declarations.liste) {
+    if (!repris.has(formulaire)) continue;
+    const cites = M.declarations.filter((/** @type {any} */ d) => d.formulaire === formulaire).flatMap((/** @type {any} */ d) => [...d.echeances, d.applicationLue].filter(Boolean));
+    for (const id of echeances) assert.ok(cites.includes(id), `${formulaire} : échéance ${id} du calendrier non citée`);
   }
 });
 
@@ -108,7 +125,11 @@ test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écri
       assert.equal(c.nombre, undefined, `${n} : nombre sans fichier source`);
       continue;
     }
+    assert.equal(c.fichier, 'config/liasse-cases.json', `${n} : seul fichier de cases admis aujourd'hui`);
+    assert.ok(['FCI', 'CHELSY'].includes(d.entite), `${n} : la liste des cases IS ne vaut pas pour ${d.entite}`);
     const liste = lire(c.fichier);
+    const attendus = d.formulaire === '2065' ? ['2065'] : [...new Set(liste.cases.map((/** @type {any} */ x) => x.formulaire))].filter((f) => f.startsWith(`${d.formulaire}-`));
+    assert.deepEqual([...c.formulaires].sort(), attendus.sort(), `${n} : formulaires de la liste`);
     const compte = liste.cases.filter((/** @type {any} */ x) => c.formulaires.includes(x.formulaire)).length;
     assert.equal(c.nombre, compte, `${n} : ${c.nombre} cases écrites, ${compte} dans ${c.fichier}`);
     assert.equal(c.version, liste.version, `${n} : version de la liste`);
@@ -122,11 +143,15 @@ test('e65 : chaque compte suivi présent une fois, rythme juste, numérotés jam
   assert.deepEqual([...mes].sort(), [...ids].sort());
   for (const c of M.comptes) {
     const s = SUIVIS.comptes.find((/** @type {any} */ x) => x.id === c.id);
-    if (s.numeros === true) assert.equal(c.rythme, 'numerote', `${c.id} : numéroté en config`);
+    const lu = s.numeros === true || /n\\d\+|\\d\{3\}/.test(s.motif) ? 'numerote' : /\bDAT\b/.test(s.motif) ? 'annuel' : 'mensuel';
+    assert.equal(c.rythme, lu, `${c.id} : rythme lu dans le motif de config/comptes-suivis.json`);
+    assert.ok(texte(M.rythmes[c.rythme]), `${c.id} : source du rythme`);
     const attendu = { mensuel: 12, annuel: 1, numerote: NUMEROTE }[/** @type {'mensuel'|'annuel'|'numerote'} */ (c.rythme)];
     assert.notEqual(attendu, undefined, `${c.id} : rythme ${c.rythme}`);
     assert.equal(c.attendus, attendu, `${c.id} : attendus`);
   }
+  const HORS = ['bunq', 'trade-republic', 'bred-autre-structure', 'epargne-perso-ca', 'bred-pea-pme', 'fci-ca-dat', 'binance', 'paypal'];
+  assert.deepEqual(M.horsSuivi.map((/** @type {any} */ h) => h.id).sort(), [...HORS].sort(), 'comptes 2026 hors suivi');
   for (const h of M.horsSuivi) {
     assert.ok(!ids.includes(h.id), `${h.id} est déjà suivi`);
     assert.ok(texte(h.raison) && texte(h.attendu), `${h.id} : raison ou attendu`);
@@ -146,4 +171,6 @@ test('e65 : dépôt public, aucun numéro de compte, montant ni fin de numéro',
   assert.doesNotMatch(brut, /\d+,\d{2}\b/, 'nombre décimal');
   assert.doesNotMatch(brut, /…\s?\d{4}/, 'fin de numéro de compte');
   assert.doesNotMatch(brut, /\bFR\d{2}/, 'IBAN');
+  assert.doesNotMatch(brut, /\d\s?euros?\b/i, 'montant en euros écrit en lettres');
+  assert.doesNotMatch(brut, /\bcompte(\s+[A-Z][A-Za-z]*)?\s+\d{4}\b/, 'numéro de compte après « compte »');
 });

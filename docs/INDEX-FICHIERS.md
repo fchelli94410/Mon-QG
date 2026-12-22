@@ -597,6 +597,7 @@
 | `config/fci.json` | FCI : bilan 2025 et références |
 | `config/fiscalite.json` | Règles fiscales par année (source écrite à côté) |
 | `config/liasse_is.json` | Passage des comptes du plan comptable aux cases 2033 (formulaire et notice 2026) |
+| `config/mesures-2026.json` | Lot e65-mesures (22/12) : mesures 2026 figées avant le code du bloc E (action 65) : relevés attendus par compte suivi, comptes hors suivi, déclarations par entité avec application, canal et source officielle, ids d'échéances de l'action 75, cases recomptées ou « à écrire », définition de « juste » ; aucun nom, montant ni numéro (test tests/mesures-2026.test.js) |
 | `config/liasse-cases.json` | Lot C2-1 (21/12) : liste COMMUNE des cases de la liasse IS simplifiée (2033-A à E et 2065 cadre C, formulaires DGFiP 2026, 360 cases) lue par toutes les sociétés à l'IS ; N du compteur « N sur N » ; aucun montant |
 | `config/liasse-dependances.json` | Lot C2-2b1b (22/12) : graphe des totaux de la liasse IS (mêmes formules que centimesIS) et liste des cases qui attendent l'écriture d'IS ; lu par compta/faits/liasse-entite.js ; aucun montant |
 | `compta/preuves/liasse-is-pages.js` | Lots C2-2a1, C2-2a2-x1, x2, y, z1, z2a et C2-2a3a (21/12) : juge de la liasse IS (2033-A par colonnes, B, C I-II-III, D I-A à IV, E effectifs, valeur ajoutée et cadre CVAE, 2065 cadre C) lu sur le texte -layout de la plaquette ; règle R4 (case vide = 0 seulement ancrée et contrôles de page vrais, sinon illisible) ; fonctions pures, ne prouve rien |
