@@ -11,7 +11,7 @@ import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { masquerTexte } from './_secret.js';
 import { ecrireGroupe, lireGroupe, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
-import { CLE_REPONSES, cleReponse, enDoute } from '../compta/preuves/a-valider.js';
+import { CLE_REPONSES, cleReponse, enDoute, ligneUtile } from '../compta/preuves/a-valider.js';
 import { pieceRetrouvee } from '../compta/preuves/lecture-scan.js';
 
 export const CLE_SCAN = 'texte-ocr:';
@@ -27,7 +27,7 @@ const lectureOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha25
 
 /** place des lignes envoyée par le robot : schéma fermé @param {any} x */
 const placeOk = (x) => !!x && typeof x === 'object' && SHA.test(String(x.sha256)) && Array.isArray(x.pages) && x.pages.length <= MAX_PAGES && x.pages.every((/** @type {any} */ p) => p
-  && Number.isInteger(p.page) && p.page >= 1 && p.page <= MAX_PAGES && [0, 90, 180, 270].includes(p.deg) && Array.isArray(p.lignes) && p.lignes.length <= 400
+  && Number.isInteger(p.page) && p.page >= 1 && p.page <= MAX_PAGES && [0, 90, 180, 270].includes(p.deg) && typeof p.ratio === 'number' && p.ratio > 0 && p.ratio < 100 && Array.isArray(p.lignes) && p.lignes.length <= 400
   && p.lignes.every((/** @type {any} */ l) => Array.isArray(l) && l.length === 6 && typeof l[0] === 'string' && l[0].length <= 200
     && l.slice(1, 5).every((n) => typeof n === 'number' && n >= 0 && n <= 1) && Number.isInteger(l[5]) && l[5] >= 0 && l[5] <= 1));
 
@@ -79,7 +79,7 @@ export async function rejugerScans(depot, an) {
   }
   if (aEcrire.length) await ecrireGroupe(depot, aEcrire);
   // pièces encore en doute, scan lu : leurs lignes seront encadrées sur l'image
-  const restent = [...new Set(doute.filter((p) => { const s = !enDoute(p) ? null : scans.get(CLE_SCAN + p.empreinte_fichier); return s && !pieceDansLeScan(p, s); }).map((p) => String(p.empreinte_fichier)))];
+  const restent = [...new Set(doute.filter((p) => { const s = !enDoute(p) ? null : scans.get(CLE_SCAN + p.empreinte_fichier); return s && (rep[cleReponse(p)] || !pieceDansLeScan(p, s)); }).map((p) => String(p.empreinte_fichier)))];
   const places = await lireGroupe(depot, restent.map((s) => CLE_PLACE + s));
   return { a_prouver: doute.length, relues: vues, prouvees, aPlacer: restent.filter((s) => places.get(CLE_PLACE + s)?.v !== scans.get(CLE_SCAN + s).v) };
 }
@@ -111,8 +111,8 @@ export async function repondreScans(b, { depot = depotSupabase(), porte = porteE
     if (!placeOk(b.placer)) return { ok: false, erreur: 'place des lignes illisible' };
     const cleP = CLE_PLACE + b.placer.sha256, quand = maintenant();
     await porte();
-    await ecrireGroupe(depot, [[cleP, { v, le: quand, pages: b.placer.pages.map((/** @type {any} */ p) => ({ page: p.page, deg: p.deg,
-      lignes: p.lignes.map((/** @type {any[]} */ l) => [masquerTexte(l[0].replaceAll('\0', '')).texte, ...l.slice(1)]) })) }]]);
+    await ecrireGroupe(depot, [[cleP, { v, le: quand, pages: b.placer.pages.map((/** @type {any} */ p) => ({ page: p.page, deg: p.deg, ratio: p.ratio,
+      lignes: p.lignes.filter((/** @type {any[]} */ l) => ligneUtile(l[0])).map((/** @type {any[]} */ l) => [masquerTexte(l[0].replaceAll('\0', '')).texte, ...l.slice(1)]) })) }]]);
     const lu = (await lireGroupe(depot, [cleP])).get(cleP);
     return lu && lu.v === v && lu.le === quand ? { ok: true } : { ok: false, erreur: 'place des lignes non relue après écriture' };
   }

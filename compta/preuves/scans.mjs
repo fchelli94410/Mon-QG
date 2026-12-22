@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { texteDuPdf } from './charger.mjs';
 import { OCR_DPI, OCR_PAGES_MAX } from './lecture.mjs';
 import { lignesDesMots, lignesSituees, ticketsDeLaPage } from './lecture-scan.js';
+import { ligneUtile } from './a-valider.js';
 import { etatOsd, lirePgm, pgm, tourner } from './ocr-page.js';
 
 const ici = (/** @type {string} */ f) => new URL(f, import.meta.url);
@@ -72,13 +73,14 @@ export function textesDesLecteurs({ texte1, reel, scannees, mots }) {
 
 /**
  * Place de chaque ligne lue sur les pages scannées, pour l'encadrer sur l'image (écran « Papiers à valider ») : parts de la page droite,
- * de 0 à 1. zone = ticket de la page (deux tickets côte à côte). @param {number[]} scannees @param {Vue[]} vues
+ * de 0 à 1 ; seulement les lignes avec un montant ou une date (relecture : rien d'autre n'est gardé). ratio = largeur / hauteur : une image
+ * d'une autre forme n'est pas encadrée. zone = ticket de la page (deux tickets côte à côte). @param {number[]} scannees @param {Vue[]} vues
  */
 export function placesDesLignes(scannees, vues) {
   const part = (/** @type {number} */ x, /** @type {number} */ t) => Math.round(Math.min(1, Math.max(0, x / t)) * 1e4) / 1e4;
   return scannees.flatMap((i, k) => {
     const { mots, deg, l, h } = vues[k];
-    return mots ? [{ page: i + 1, deg, lignes: ticketsDeLaPage(mots).flatMap((z, zone) => lignesSituees(z).map((m) => [m.texte.slice(0, 200), part(m.x0, l), part(m.y0, h), part(m.x1, l), part(m.y1, h), zone])).slice(0, 400) }] : [];
+    return mots ? [{ page: i + 1, deg, ratio: Math.round((l / h) * 1e4) / 1e4, lignes: ticketsDeLaPage(mots).flatMap((z, zone) => lignesSituees(z).filter((m) => ligneUtile(m.texte)).map((m) => [m.texte.slice(0, 200), part(m.x0, l), part(m.y0, h), part(m.x1, l), part(m.y1, h), zone])).slice(0, 400) }] : [];
   });
 }
 

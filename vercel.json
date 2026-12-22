@@ -50,6 +50,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/papiers-a-valider",
+      "destination": "/papiers-a-valider.html"
+    },
+    {
       "source": "/api/lmnp",
       "destination": "/api/home?op=lmnp"
     },

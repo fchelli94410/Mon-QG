@@ -35,25 +35,30 @@ export function avecReponse(p, reponses) {
 function pageLue(p, s) {
   const nb = s ? s.pages1.length : 0, page = Number.isInteger(p.page) && p.page >= 1 ? p.page : nb === 1 ? 1 : null;
   // relecture (GRAVE) : page inconnue = dite inconnue, jamais la première
-  if (!s || page === null || page > nb) return { page, zones: 0, lecteurs: [] };
+  if (!s || page === null || page > nb) return { page: s && page !== null && page > nb ? null : page, zones: 0, lecteurs: [] };
   const zones = s.pages2[page - 1].split('\f');
   return { page, zones: zones.length, lecteurs: [...zones, s.pages1[page - 1]].map((t) => t.split('\n')) };
 }
 
-/** place d'une valeur sur la page : d'abord une ligne qu'un lecteur prend pour un total ou une date de pièce @param {any[]} lignes @param {Champ} champ @param {any} valeur */
-function cadre(lignes, champ, valeur) {
+/** ligne utile à l'écran : elle porte un montant ou une date (les autres ne sont pas rangées) @param {string} t */
+export const ligneUtile = (t) => montants(t).length > 0 || dates(t).length > 0;
+
+/** ligne de la page qui porte une valeur : d'abord une ligne qu'un lecteur prend pour un total ou une date de pièce @param {any[]} lignes @param {Champ} champ @param {any} valeur */
+function ligneDe(lignes, champ, valeur) {
   const a = (/** @type {string} */ t) => (champ === 'montant' ? montants(t).includes(valeur) : dates(t).includes(valeur));
   const sur = (/** @type {string} */ t) => (champ === 'montant' ? totauxLus([t]).has(valeur) : datesDePiece([t]).some((x) => x.date === valeur));
-  const l = lignes.find((x) => sur(x[0])) || lignes.find((x) => a(x[0]));
-  return l ? l.slice(1, 5) : null;
+  return lignes.find((x) => sur(x[0])) || lignes.find((x) => a(x[0])) || null;
 }
+
+/** mots imprimés devant un montant (« NET A PAYER ») : aide à choisir entre deux totaux @param {string} t */
+const intitule = (t) => (/^[^\d]{0,60}/.exec(t) || [''])[0].replace(/[\s:.*€=-]+$/, '').trim().slice(0, 24);
 
 /**
  * Questions d'une pièce en doute. Un champ noté qu'un lecteur retrouve n'est pas redemandé, sauf si la page porte plusieurs tickets.
  * page null = page inconnue : l'écran fait feuilleter le papier. dejaPoses = questions déjà posées pour cette pièce : gardées même si un
  * lecteur a retrouvé la valeur depuis (relecture : sinon le papier ne serait jamais fini).
  * @param {any} p pièce notée (sans réponse posée dessus) @param {any} s texte-ocr:<sha> ou null @param {any} pl place-ocr:<sha> ou null @param {Champ[]} [dejaPoses]
- * @returns {{ page: number | null, deg: number, questions: { champ: Champ, choix: { valeur: any, cadre: number[] | null }[] }[] }}
+ * @returns {{ page: number | null, deg: number, ratio: number | null, questions: { champ: Champ, choix: { valeur: any, cadre: number[] | null, intitule: string }[] }[] }}
  */
 export function questionsDe(p, s, pl, dejaPoses = []) {
   const { page, zones, lecteurs } = pageLue(p, s), P = pl && Array.isArray(pl.pages) ? pl.pages.find((/** @type {any} */ x) => x.page === page) : null;
@@ -65,11 +70,14 @@ export function questionsDe(p, s, pl, dejaPoses = []) {
   // montant et date chacun retrouvés, mais pas par le même lecteur : le total est redemandé (sinon la pièce n'aurait aucune question)
   const trouve = (/** @type {Champ} */ c) => seul && note[c] !== null && lus[c].some((l) => /** @type {any[]} */ (l).includes(note[c]));
   const poser = champs.filter((c) => !trouve(c) || dejaPoses.includes(c));
-  return { page, deg: P ? P.deg : 0, questions: (poser.length ? poser : [champs[0]]).map((champ) => {
+  return { page, deg: P ? P.deg : 0, ratio: P ? P.ratio : null, questions: (poser.length ? poser : [champs[0]]).map((champ) => {
     /** @type {Map<any, number>} */ const voix = new Map();
     for (const l of lus[champ]) for (const v of l) voix.set(v, (voix.get(v) || 0) + 1);
     const vus = [...voix].sort((a, b) => b[1] - a[1]).map(([v]) => v).filter((v) => v !== note[champ]);
-    return { champ, choix: [...(note[champ] === null ? [] : [note[champ]]), ...vus].slice(0, MAX_CHOIX).map((valeur) => ({ valeur, cadre: P ? cadre(P.lignes, champ, valeur) : null })) };
+    return { champ, choix: [...(note[champ] === null ? [] : [note[champ]]), ...vus].slice(0, MAX_CHOIX).map((valeur) => {
+      const l = P ? ligneDe(P.lignes, champ, valeur) : null;
+      return { valeur, cadre: l ? l.slice(1, 5) : null, intitule: l && champ === 'montant' ? intitule(l[0]) : '' };
+    }) };
   }) };
 }
 

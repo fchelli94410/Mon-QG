@@ -30,10 +30,10 @@ test('questions : seul ce qu’aucun lecteur ne retrouve est demandé ; valeur n
 });
 
 test('cadre : la ligne de total avant une autre ligne au même montant ; rotation de la page gardée', () => {
-  const pl = { pages: [{ page: 1, deg: 90, lignes: [['vis 12,00', 0.1, 0.1, 0.5, 0.12, 0], ['TOTAL 12,00', 0.1, 0.6, 0.5, 0.62, 0], ['Date 03/04/2025', 0.1, 0.8, 0.5, 0.82, 0]] }] };
+  const pl = { pages: [{ page: 1, deg: 90, ratio: 0.5, lignes: [['vis 12,00', 0.1, 0.1, 0.5, 0.12, 0], ['TOTAL 12,00', 0.1, 0.6, 0.5, 0.62, 0], ['Date 03/04/2025', 0.1, 0.8, 0.5, 0.82, 0]] }] };
   const r = questionsDe({ ...ID, ...piece() }, scan('rien', 'TOTAL 17,00'), pl);
-  assert.equal(r.deg, 90);
-  assert.deepEqual(r.questions[0].choix, [{ valeur: 1200, cadre: [0.1, 0.6, 0.5, 0.62] }, { valeur: 1700, cadre: null }]);
+  assert.deepEqual([r.deg, r.ratio], [90, 0.5]);
+  assert.deepEqual(r.questions[0].choix, [{ valeur: 1200, cadre: [0.1, 0.6, 0.5, 0.62], intitule: 'TOTAL' }, { valeur: 1700, cadre: null, intitule: '' }]);
   assert.deepEqual(r.questions[1].choix[0].cadre, [0.1, 0.8, 0.5, 0.82]);
 });
 
@@ -69,7 +69,7 @@ test('parcours : liste, réponse, liens recalculés, annulation, « je ne sais p
   assert.equal(l.papiers.length, 2, 'la pièce déjà prouvée n’est pas une question');
   assert.deepEqual([l.papiers[0].nommees, l.papiers[1].nommees], [[0], []]);
   assert.deepEqual(l.banque[0], ['2025-04-05', -1700, 'CARTE MAGASIN ESSAI']);
-  assert.deepEqual(await compterPapiers(2025, 'lmnp', d), { an: 2025, attente: 2, sans_reponse: 0 });
+  assert.deepEqual(await compterPapiers(2025, 'lmnp', d), { an: 2025, attente: 2, sans_reponse: 0, valides: 0 });
   assert.equal((await compterPapiers(2025, 'perso', d)).attente, 0);
   const lie = async () => { await recalculerLiens(d, 2025, LE).catch(() => null); return d.etat.get('base-liens:2025').liens.find((/** @type {any} */ x) => x.piece === 'F1#1'); };
   assert.equal((await lie()).ligne, null);
@@ -78,12 +78,12 @@ test('parcours : liste, réponse, liens recalculés, annulation, « je ne sais p
   const x = await lie();
   assert.deepEqual([x.ligne, x.regle], ['L1', 'unique+ocr'], 'la banque reste le juge');
   assert.equal((await listePapiers({ an: 2025 }, o(d))).papiers[0].reponse?.montant, 1700, 'jamais redemandée, mais on peut la rouvrir');
-  assert.equal((await compterPapiers(2025, null, d)).attente, 1);
+  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 0, valides: 1 });
   assert.deepEqual(await repondrePapier({ an: 2025, cle, annuler: true }, o(d)), { ok: true, complete: false });
   assert.equal((await lie()).ligne, null);
   assert.equal((await piecesDeLAnnee(d, 2025))[0].montant, 1200);
   assert.equal((await repondrePapier({ an: 2025, cle, inconnu: true }, o(d))).ok, true);
-  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 1 });
+  assert.deepEqual(await compterPapiers(2025, null, d), { an: 2025, attente: 1, sans_reponse: 1, valides: 0 });
   assert.equal((await lie()).ligne, null, 'hors des totaux');
   assert.equal(JSON.stringify([d.etat.get('base-pieces:lmnp:2025:F1'), d.etat.get('base-pieces:lmnp:2025:F2')]), fiches);
 });
@@ -131,13 +131,13 @@ test('relecture : page inconnue dite ; « je ne sais pas » annulé rend la rép
 test('robot : place des lignes demandée seulement pour un papier encore en doute, rangée masquée, une fois par version', async () => {
   const d = depot();
   assert.deepEqual((await rejugerScans(d, 2025)).aPlacer, [S1]);
-  const pages = placesDesLignes([0], [{ mots: [{ texte: 'Mot de passe : Zq8kLp3x', x0: 10, y0: 20, x1: 90, y1: 40 }], deg: 90, l: 100, h: 200 }]);
-  assert.deepEqual(pages, [{ page: 1, deg: 90, lignes: [['Mot de passe : Zq8kLp3x', 0.1, 0.1, 0.9, 0.2, 0]] }]);
+  const pages = placesDesLignes([0], [{ mots: [{ texte: 'Mot de passe : Zq8kLp3x', x0: 10, y0: 20, x1: 90, y1: 40 }, { texte: 'Mot de passe : Zq8kLp3x TOTAL 12,00', x0: 10, y0: 60, x1: 90, y1: 80 }], deg: 90, l: 100, h: 200 }]);
+  assert.deepEqual(pages, [{ page: 1, deg: 90, ratio: 0.5, lignes: [['Mot de passe : Zq8kLp3x TOTAL 12,00', 0.1, 0.3, 0.9, 0.4, 0]] }], 'une ligne sans montant ni date n’est pas rangée');
   assert.deepEqual(placesDesLignes([0], [{ mots: null, deg: 0, l: 1, h: 1 }]), [], 'page illisible');
   assert.equal((await repondreScans({ v: V, placer: { sha256: S1, pages } }, o(d))).ok, true);
   assert.ok(!JSON.stringify(d.etat.get(CLE_PLACE + S1)).includes('Zq8kLp3x'));
   assert.deepEqual((await rejugerScans(d, 2025)).aPlacer, []);
-  for (const p of [[{ page: 0, deg: 0, lignes: [] }], [{ page: 1, deg: 45, lignes: [] }], [{ page: 1, deg: 0, lignes: [['a', 0, 0, 2, 1, 0]] }], [{ page: 1, deg: 0, lignes: [['a', 0, 0, 1, 1]] }], 'x']) assert.equal((await repondreScans({ v: V, placer: { sha256: S1, pages: p } }, o(d))).ok, false, JSON.stringify(p));
+  for (const p of [[{ page: 0, deg: 0, ratio: 1, lignes: [] }], [{ page: 1, deg: 45, ratio: 1, lignes: [] }], [{ page: 1, deg: 0, ratio: 1, lignes: [['a', 0, 0, 2, 1, 0]] }], [{ page: 1, deg: 0, ratio: 1, lignes: [['a', 0, 0, 1, 1]] }], [{ page: 1, deg: 0, lignes: [] }], 'x']) assert.equal((await repondreScans({ v: V, placer: { sha256: S1, pages: p } }, o(d))).ok, false, JSON.stringify(p));
 });
 
 test('lecteur de scans changé sans nouvelle version : bloqué (les textes rangés ne correspondraient plus)', () => {
@@ -182,4 +182,17 @@ test('routes : session exigée, réponse par la personne connectée seulement', 
   assert.equal((await appel({ method: 'DELETE' }))[0], 405);
   assert.equal((await appel({ url: '/api/home?op=papiers-a-valider&an=2025&domaine=zz' }))[0], 400);
   assert.equal((await appel({ url: '/api/home?op=papiers-a-valider&an=2025&compte=1' }))[1].attente, 2);
+});
+
+test('deux copies du même papier : une seule question ; champ illisible refusé même avec « annuler » ; question affichée gardée si le robot lit le papier avant la première réponse', async () => {
+  const d = depot();
+  d.etat.set('base-pieces-index:lmnp:2025', { ids: ['F1', 'F2', 'F3'], nb: { F1: 2, F2: 1, F3: 1 }, maj: LE });
+  d.etat.set('base-pieces:lmnp:2025:F3', { ...d.etat.get('base-pieces:lmnp:2025:F2'), fichier: 'F3', nom: 'copie.jpg' });
+  const l = await listePapiers({ an: 2025 }, o(d)), cle = l.papiers[1].cle;
+  assert.deepEqual([l.papiers.length, (await compterPapiers(2025, null, d)).attente], [2, 2]);
+  assert.deepEqual(l.papiers[1].note, { montant: 500, date: '2025-04-03' });
+  assert.equal((await repondrePapier({ an: 2025, cle, champ: '__proto__', annuler: true }, o(d))).ok, false);
+  assert.deepEqual(l.papiers[1].questions.map((x) => x.champ), ['montant', 'date']);
+  d.etat.set(CLE_SCAN + S2, scan('', D));
+  assert.equal((await repondrePapier({ an: 2025, cle, champ: 'date', valeur: '2025-04-03' }, o(d))).ok, true, 'la date était demandée à l’écran');
 });

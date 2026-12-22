@@ -358,6 +358,11 @@
 | `public/compta-ui.js` | Page /compta : briques d'affichage communes (lignes, titres, euros, dates, onglets, pastilles), texte toujours échappé |
 | `public/compta-accueil.js` | Onglet Accueil de /compta : état de la déclaration ou des comptes, « À faire » et « En chiffres », tout lu dans l'état de l'entité |
 | `public/compta-papiers.js` | Onglet Papiers de /compta (D62) : Chercher, Scanner, Déposer ; 3 chiffres cliquables (papiers manquants dont relevés, doublons à trancher, dépenses sans papier) qui ouvrent leur liste et leur action (décisions par /api/lmnp-decision et /api/gestion-decision, 2e clic « Confirmer ») ; « Plus de détails » replié (ex-onglet Comptes : contrôle des relevés, mois après mois, entrées d'argent, toutes les lignes, cases, à classer, lecture des papiers) |
+| `public/compta-mal-lus.js` | 22/12 (action 14, lot scans-2b) : ligne « Valider N papiers mal lus » de l'onglet Papiers (nombre lu par `op=papiers-a-valider&compte=1`), qui ouvre `/papiers-a-valider` ; rien si rien à valider ni à rouvrir |
+| `public/papiers-a-valider.html` | 22/12 (lot scans-2b) : page `/papiers-a-valider?e=&an=` : charge les règles, l'écran et sa feuille de style |
+| `public/papiers-a-valider.css` | 22/12 (lot scans-2b) : style de l'écran « Papiers à valider » (maquette validée : téléphone, petit téléphone, ordinateur) |
+| `public/papiers-a-valider.js` | 22/12 (lot scans-2b) : écran « Papiers à valider » : un papier, une question, un clic ; photo cadrée sur la ligne lue, « Voir en grand », annulation, réponses envoyées une par une, « Pas enregistré » + « Réessayer » |
+| `public/papiers-regles.js` | 22/12 (lot scans-2b) : règles pures de cet écran : ce que dit la banque, avertissements, saisie au pavé, cadrage de la photo |
 | `public/compta-revue.js` | Revue unique de l'onglet Papiers (D205, D39) : lignes sans papier groupées par payeur ou fournisseur, une réponse par groupe. |
 | `tests/compta-revue.test.js` | Tests de la revue unique (D205), données fictives. |
 | `public/compta-registre.js` | Carte « Registre de la location meublée » de l'onglet Papiers (D320, point 45) : recette oubliée, ligne corrigée, par op=registre-ligne. |
@@ -678,6 +683,7 @@
 | `tests/gar9-tri-rythme.test.js` | GAR9 (C90, 09/12) : tri des mails 7 fois par jour (cron du robot = réglages, heures de Paris et de Thaïlande) ; alerte à l’arrivée d’un mail (abonnement Outlook vers /api/notif, faux Graph ; tri en direct signé, 15 s au plus) |
 | `tests/compta-accueil.test.js` | Page /compta, onglet accueil : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-papiers.test.js` | Page /compta, onglet papiers : chaque chiffre égal à sa liste, actions et décisions, « à vérifier » si champ absent, détails repliés (tests de l'ex-onglet Comptes repris), texte échappé |
+| `tests/papiers-a-valider.test.js` | 22/12 (lot scans-2b) : règles de l'écran « Papiers à valider », puis parcours complet dans Chromium sur trois tailles (rien ne se recouvre, cadre visible, double appui, panne, annulation, réponses envoyées) ; papiers inventés |
 | `tests/t6-ecran.test.js` | MES2 T6 (C93) : comptage pur, cadre overflow:hidden / calque / clip-path = cachée (pur, et au navigateur dans un processus à part si Playwright est là), `t6DuRobot` jamais un faux vert, `noterT6` (jour du robot, jamais réécrit en « non mesuré »), vue jour en lecture pure (aucune question touchée), ops robots, job ecran-t6 |
 | `tests/compta-agenda.test.js` | Page /compta, onglet agenda : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-bilan.test.js` | Page /compta, onglet bilan : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |

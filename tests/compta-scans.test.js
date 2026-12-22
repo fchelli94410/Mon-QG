@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { dates, lignesDesMots, montants, pieceRetrouvee, ticketsDeLaPage } from '../compta/preuves/lecture-scan.js';
 import { etapeScans, motsLecteur2, pagesScannees, textesDesLecteurs } from '../compta/preuves/scans.mjs';
+import { ligneUtile } from '../compta/preuves/a-valider.js';
 import { CLE_PLACE, CLE_SCAN, pieceDansLeScan, rejugerScans, repondreScans } from '../api/_compta_scans.js';
 import { opAutorisee } from '../api/_compta_acces.js';
 import { depotMemoire } from '../api/_pieces.js';
@@ -140,7 +141,7 @@ test('étape du robot : place des lignes rangée pour un papier encore en doute,
     lire: () => { lus++; return { reel: [''], scannees: [0], vues: [VUE] }; }, log: (/** @type {string} */ l) => { journal.push(l); } };
   assert.deepEqual(await etapeScans(x), { erreur: null, lus: 1 });
   assert.equal(lus, 1);
-  assert.equal(d.etat.get(CLE_PLACE + S1).pages[0].lignes.length, TICKET_A.length);
+  assert.equal(d.etat.get(CLE_PLACE + S1).pages[0].lignes.length, TICKET_A.filter((/** @type {any} */ l) => ligneUtile(JSON.stringify(l))).length, 'seulement les lignes avec un montant ou une date');
   d.etat.delete(CLE_PLACE + S1);
   assert.match(String((await etapeScans({ ...x, lire: () => { throw new Error('non'); } })).erreur), /1 scan\(s\) sans place/);
   assert.deepEqual(await etapeScans(x), { erreur: null, lus: 0 });

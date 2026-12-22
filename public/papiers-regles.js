@@ -1,0 +1,99 @@
+// Écran « Papiers à valider » (action 14, lot scans-2b ; maquette validée le 22/12/2026) : règles pures, sans page ni réseau.
+// Testées par tests/papiers-a-valider.test.js. Montants en centimes, dates AAAA-MM-JJ.
+(function (racine) {
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const AVANT_J = 10, APRES_J = 60; // même fenêtre que le lien papier ↔ banque (compta/preuves/joindre.js)
+  const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 864e5;
+  const eur = (c) => `${String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+$)/g, '\u202f')},${String(c % 100).padStart(2, '0')}\u00a0€`;
+  const dateFr = (d) => { const [a, m, j] = d.split('-').map(Number); return `${j === 1 ? '1er' : j} ${MOIS[m - 1]} ${a}`; };
+  const texte = (champ, v) => (champ === 'montant' ? eur(v) : dateFr(v));
+  const avecLe = (champ, v) => (champ === 'montant' ? eur(v) : `le ${dateFr(v)}`);
+
+  /** première question encore sans réponse d'un papier, ou null */
+  const question = (p) => (p.reponse && (p.reponse.inconnu || p.reponse.complete) ? null : p.questions.find((q) => !p.reponse || p.reponse[q.champ] === undefined) || null);
+  /** valeur connue d'un champ : réponse, sinon seule valeur proposée ; champ sans question : valeur notée, prouvée par un lecteur */
+  const connue = (p, champ) => {
+    if (p.reponse && p.reponse[champ] !== undefined) return p.reponse[champ];
+    const q = p.questions.find((x) => x.champ === champ);
+    return q ? (q.choix.length === 1 ? q.choix[0].valeur : null) : p.note ? p.note[champ] : null;
+  };
+
+  /** paiement de ce montant : { date, libelle, nomme } ; d'abord une ligne qui nomme le vendeur, puis la plus proche du papier */
+  function paiement(p, banque, montant, date) {
+    const nommees = new Set(p.nommees), but = (p.avoir ? 1 : -1) * montant;
+    const l = banque.map((x, i) => ({ date: x[0], montant: x[1], libelle: x[2], nomme: nommees.has(i), ecart: date ? jour(x[0]) - jour(date) : 0 }))
+      .filter((x) => x.montant === but && (!date || (x.ecart >= -AVANT_J && x.ecart <= APRES_J)))
+      .sort((a, b) => Number(b.nomme) - Number(a.nomme) || Math.abs(a.ecart) - Math.abs(b.ecart))[0];
+    return l ? { date: l.date, libelle: l.libelle, nomme: l.nomme } : null;
+  }
+
+  /** ce que dit la banque d'un total : { ton: 'oui' | 'info' | 'alerte', gras, texte } */
+  function noteMontant(p, banque, montant) {
+    const x = paiement(p, banque, montant, connue(p, 'date'));
+    if (!x) return { ton: 'alerte', gras: `Pas de paiement de ${eur(montant)} à la banque.`, texte: 'Relis bien le papier.' };
+    return { ton: x.nomme ? 'oui' : 'info', gras: '', texte: `À la banque : ${eur(montant)} le ${dateFr(x.date)}, «\u00a0${x.libelle}\u00a0».` };
+  }
+
+  /** date du dernier paiement passé AVANT cette date de papier, si aucun paiement n'est passé après ; sinon null. Vendeur nommé seulement */
+  function payeAvant(p, banque, date) {
+    const montant = connue(p, 'montant');
+    if (montant === null) return null;
+    const nommees = new Set(p.nommees), but = (p.avoir ? 1 : -1) * montant;
+    const ds = banque.filter((x, i) => nommees.has(i) && x[1] === but && Math.abs(jour(x[0]) - jour(date)) <= APRES_J).map((x) => x[0]).sort();
+    return ds.length && !ds.some((d) => d >= date) ? ds[ds.length - 1] : null;
+  }
+
+  const ou = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ou ${l[l.length - 1]}`);
+  /** note sous une valeur choisie ou écrite ; `ecrite` = tapée à la main */
+  function note(p, banque, q, valeur, ecrite) {
+    const lues = q.choix.map((c) => c.valeur), hors = ecrite && lues.length > 0 && !lues.includes(valeur);
+    const lu = hors ? `Lu sur le papier : ${ou(lues.map((v) => avecLe(q.champ, v)))}.` : '';
+    if (q.champ === 'montant') {
+      const n = noteMontant(p, banque, valeur);
+      return hors ? { ton: 'alerte', gras: lu, texte: n.ton === 'alerte' ? n.gras : n.texte } : n;
+    }
+    const av = payeAvant(p, banque, valeur);
+    if (av || hors) return { ton: 'alerte', gras: lu || `La banque a payé avant, le ${dateFr(av)}.`, texte: av ? (lu ? `La banque a payé avant, le ${dateFr(av)}.` : 'Relis bien le papier.') : 'Relis bien le papier.' };
+    return { ton: 'info', gras: '', texte: 'La banque ne dit pas la date d’achat : regarde le papier.' };
+  }
+
+  /** montant tapé (« 85 », « 85,00 ») → centimes ; incomplet ou nul → null */
+  const lireMontant = (s) => { const m = /^(\d{1,7})(?:,(\d\d))?$/.exec(s), c = m ? Number(m[1]) * 100 + Number(m[2] || 0) : 0; return c > 0 && c <= 1e8 ? c : null; };
+  /** touche du pavé sur un montant : trop de chiffres = touche sans effet */
+  const taperMontant = (s, t) => {
+    if (t === 'effacer') return s.slice(0, -1);
+    const n = s + (t === ',' && !s ? '0,' : t);
+    return /^(?:0|[1-9]\d{0,6})(?:,\d{0,2})?$/.test(n) ? n : s;
+  };
+  /** date tapée { j, m, a } → { valeur } ou { erreur } si elle est complète et impossible, ou {} si elle n'est pas finie */
+  function lireDate(x, aujourdhui) {
+    if (x.j.length < 2 || x.m.length < 2 || x.a.length < 4) return {};
+    const d = `${x.a}-${x.m}-${x.j}`, t = new Date(`${d}T12:00:00Z`);
+    if (!Number.isFinite(t.getTime()) || t.toISOString().slice(0, 10) !== d || d < '2000-01-01') return { erreur: 'Cette date n’existe pas.' };
+    return d > aujourdhui ? { erreur: 'Cette date n’est pas encore passée.' } : { valeur: d };
+  }
+  /** touche du pavé sur une date : passe seule à la case suivante ; rend { x, sur } */
+  function taperDate(x, sur, t) {
+    const L = { j: 2, m: 2, a: 4 }, ordre = ['j', 'm', 'a'], i = ordre.indexOf(sur);
+    if (t === ',') return { x, sur };
+    if (t === 'effacer') { const c = x[sur] || !i ? sur : ordre[i - 1]; return { x: { ...x, [c]: x[c].slice(0, -1) }, sur: c }; }
+    if (x[sur].length >= L[sur]) return { x, sur };
+    const n = { ...x, [sur]: x[sur] + t };
+    return { x: n, sur: n[sur].length === L[sur] && i < 2 ? ordre[i + 1] : sur };
+  }
+
+  /**
+   * Cadrage de la photo : échelle et décalage pour que la ligne encadrée soit entière, lisible et au milieu.
+   * boite = taille visible, droite, bas = place prise par le bouton « Voir en grand », image = taille naturelle, cadre = parts de l'image ou null
+   */
+  function cadrage(boite, image, cadre, droite, bas) {
+    const utile = boite.l - droite, haute = boite.h - bas, base = utile / image.l;
+    if (!cadre) return { k: base, x: 0, y: 0 };
+    const [x0, y0, x1, y1] = cadre, large = (x1 - x0) * image.l, haut = (y1 - y0) * image.h;
+    const k = Math.max(Math.min(base * 3, (utile * 0.92) / large, (haute * 0.5) / haut), Math.min(base, (utile * 0.92) / large));
+    const place = (dispo, taille, centre) => (taille <= dispo ? (dispo - taille) / 2 : Math.min(0, Math.max(dispo - taille, dispo / 2 - centre)));
+    return { k, x: place(utile, image.l * k, ((x0 + x1) / 2) * image.l * k), y: place(haute, image.h * k, ((y0 + y1) / 2) * image.h * k) };
+  }
+
+  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, cadrage };
+})(typeof window !== 'undefined' ? window : globalThis);

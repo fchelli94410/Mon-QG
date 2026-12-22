@@ -1,5 +1,5 @@
 // Écran « Papiers à valider » (feuille de route, action 14) : routes de /api/home, session connectée de l'utilisateur.
-//   GET  ?op=papiers-a-valider&an=&domaine=   → { papiers: [{ cle, vendeur, nom, page, deg, nommees, questions, reponse }],
+//   GET  ?op=papiers-a-valider&an=&domaine=   → { papiers: [{ cle, vendeur, nom, note, page, deg, ratio, nommees, questions, reponse }],
 //        banque: [[date, centimes, libellé]] } ; nommees = rangs des lignes de banque dont le libellé nomme le vendeur du papier
 //   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, annuler: true } → réponse gardée, relue
 //   POST ?op=papiers-a-valider { an, terminer: true } → liens pièce ↔ banque recalculés avec les réponses
@@ -20,8 +20,8 @@ const LARGEUR = 1400, ENVOI_MAX = 4_000_000; // octets : l'hébergeur refuse une
 const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const anOk = (/** @type {any} */ a) => (/^20\d\d$/.test(String(a)) ? Number(a) : null);
 
-/** pièces en doute de l'année, sans les réponses, avec leur clé de réponse @param {any} depot @param {number} an @param {string | null} [domaine] */
-const enQuestion = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(enDoute).map((p) => ({ ...p, cle: cleReponse(p) }));
+/** pièces en doute de l'année, sans les réponses, avec leur clé de réponse ; deux copies du même papier = une question @param {any} depot @param {number} an @param {string | null} [domaine] */
+const enQuestion = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(enDoute).map((p) => ({ ...p, cle: cleReponse(p) })).filter((p, i, l) => l.findIndex((x) => x.cle === p.cle) === i);
 const lireReponses = async (/** @type {any} */ depot, /** @type {number} */ an) => { const x = await depot.etatLire(CLE_REPONSES + an); return x && x.reponses && typeof x.reponses === 'object' ? x.reponses : {}; };
 
 /** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any }} [o] */
@@ -35,7 +35,7 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
   const papiers = pieces.map((p) => {
     const mots = avec(motsCles(p.vendeur));
     const s = lus.get(CLE_SCAN + p.empreinte_fichier) || null, r = reponses[p.cle] || null;
-    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, avoir: p.montant < 0 || p.type === 'avoir', nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
+    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, avoir: p.montant < 0 || p.type === 'avoir', note: { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null }, nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
       reponse: r ? { ...(r.montant === undefined ? {} : { montant: r.montant }), ...(r.date === undefined ? {} : { date: r.date }), ...(r.inconnu ? { inconnu: true } : {}), complete: repondue(r) } : null };
   });
   return { an, papiers, banque: lignes.map((/** @type {any} */ l) => [l.date_achat || l.date, l.montant, l.libelle]) };
@@ -44,7 +44,8 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
 /** nombre de papiers qui attendent une réponse @param {number} an @param {string | null} domaine @param {any} [depot] */
 export async function compterPapiers(an, domaine, depot = depotSupabase()) {
   const [pieces, reponses] = await Promise.all([enQuestion(depot, an, domaine), lireReponses(depot, an)]);
-  return { an, attente: pieces.filter((p) => !repondue(reponses[p.cle]) && !(reponses[p.cle] || {}).inconnu).length, sans_reponse: pieces.filter((p) => (reponses[p.cle] || {}).inconnu).length };
+  const valides = pieces.filter((p) => repondue(reponses[p.cle])).length, sans = pieces.filter((p) => (reponses[p.cle] || {}).inconnu).length;
+  return { an, attente: pieces.length - valides - sans, sans_reponse: sans, valides };
 }
 
 /** réponse de l'utilisateur @param {any} b @param {{ depot?: any, porte?: () => Promise<any>, maintenant?: () => string, aujourdhui?: string }} [o] */
@@ -59,7 +60,9 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
   const p = (await enQuestion(depot, an)).find((x) => x.cle === b.cle);
   if (!p) return { ok: false, erreur: 'papier inconnu' };
   const s = (await lireGroupe(depot, [CLE_SCAN + p.empreinte_fichier])).get(CLE_SCAN + p.empreinte_fichier) || null;
-  const poses = ((await lireReponses(depot, an))[p.cle] || {}).champs || [], champs = questionsDe(p, s, null, poses).questions.map((q) => q.champ);
+  if (b.champ !== undefined && b.champ !== 'montant' && b.champ !== 'date') return { ok: false, erreur: 'réponse illisible' };
+  // la question affichée est gardée même si le robot a lu le papier entre-temps
+  const poses = [...(((await lireReponses(depot, an))[p.cle] || {}).champs || []), ...(b.champ ? [b.champ] : [])], champs = questionsDe(p, s, null, poses).questions.map((q) => q.champ);
   const ferme = b.annuler === true || b.inconnu === true;
   if (!ferme && !(champs.includes(b.champ) && valeurOk(b.champ, b.valeur, aujourdhui))) return { ok: false, erreur: 'réponse illisible' };
   await porte();
