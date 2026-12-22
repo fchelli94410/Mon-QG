@@ -4,7 +4,7 @@
 // suffit à revenir en arrière. La pièce validée suit alors les mêmes règles qu'une pièce retrouvée par un lecteur de scans
 // (montant_ocr) : montant_verifie reste faux et la banque reste le juge du paiement (compta/preuves/joindre.js).
 import { net } from './joindre.js';
-import { dates, datesDePiece, montants, totauxLus } from './lecture-scan.js';
+import { dates, datesDePiece, montants, pieceRetrouvee, totauxLus } from './lecture-scan.js';
 
 /** réponses d'une année : { reponses: { <clé de réponse>: { champs, montant?, date?, inconnu?, le } } } */
 export const CLE_REPONSES = 'reponses-scans:';
@@ -41,18 +41,18 @@ export function avecReponse(p, reponses) {
 const suitesDuNumero = (numero) => String(numero || '').split(/\D+/).filter((x) => x.length >= 5);
 
 /**
- * Moitié de la page qui porte CE papier quand deux tickets y sont côte à côte (lot scans-2h) : son numéro, son total et sa date, lus dans une
- * seule des deux moitiés. Un numéro ou un total, au moins, et aucun indice pour l'autre moitié ; sinon null, jamais deviné.
+ * Moitié de la page qui porte CE papier quand deux tickets y sont côte à côte (lot scans-2h). Deux preuves possibles, lues dans une seule des deux
+ * moitiés : son numéro en entier (toutes ses suites ; un numéro de magasin seul ne dit rien), ou son total ET sa date. Aucune des deux, ou l'une
+ * contre l'autre : null, jamais deviné (relecture 1, GRAVE : un seul indice pouvait venir de l'autre ticket quand le bon est mal lu).
  * @param {any} p pièce notée @param {string[]} zones texte de chaque moitié @returns {number | null}
  */
 export function zoneDuPapier(p, zones) {
   if (zones.length !== 2) return null;
-  const lignes = zones.map((z) => z.split('\n')), montant = Number.isInteger(p.montant) && p.montant ? Math.abs(p.montant) : null;
-  /** moitié seule à porter l'indice @param {(i: number) => boolean} a */
-  const seule = (a) => { const l = [0, 1].filter(a); return l.length === 1 ? l[0] : null; };
-  const forts = [...suitesDuNumero(p.numero).map((n) => seule((i) => lignes[i].some((l) => l.includes(n)))), montant === null ? null : seule((i) => totauxLus(lignes[i]).has(montant))].filter((x) => x !== null);
-  const date = JOUR.test(String(p.date || '')) ? seule((i) => datesDePiece(lignes[i]).some((x) => x.date === p.date)) : null;
-  return forts.length && new Set(date === null ? forts : [...forts, date]).size === 1 ? forts[0] : null;
+  const lignes = zones.map((z) => z.split('\n')), suites = suitesDuNumero(p.numero), a = (/** @type {number} */ i, /** @type {string} */ n) => lignes[i].some((l) => l.includes(n));
+  const parNumero = suites.length ? [0, 1].filter((i) => suites.every((n) => a(i, n)) && suites.some((n) => !a(1 - i, n))) : [];
+  const parTotal = Number.isInteger(p.montant) && p.montant && JOUR.test(String(p.date || '')) ? [0, 1].filter((i) => pieceRetrouvee(lignes[i], Math.abs(p.montant), p.date)) : [];
+  const vues = new Set([...parNumero, ...parTotal]);
+  return vues.size === 1 ? [...vues][0] : null;
 }
 
 /** part de la largeur de la page où est cette moitié, coupée au milieu du blanc entre les deux tickets ; null si les lignes placées ne le disent pas @param {any[]} lignes @param {number} zone @returns {number[] | null} */
@@ -81,9 +81,11 @@ function pageLue(p, s) {
  * @param {any} p @param {any} s texte-ocr @returns {string | null} */
 export function numeroSur(p, s) {
   const { lecteurs } = pageLue(p, s), net = (/** @type {string} */ t) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!p.numero || !lecteurs.length) return p.numero || null;
-  const suites = suitesDuNumero(p.numero), texte = lecteurs.map((l) => net(l.join(' '))).join(' ');
-  return (suites.length ? suites.every((x) => texte.includes(x)) : texte.includes(net(String(p.numero)))) ? p.numero : null;
+  // annotation entre parenthèses (« 1 chiffre masqué ») : pas dans le numéro
+  const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim();
+  if (!n || !lecteurs.length) return n || null;
+  const suites = suitesDuNumero(n), texte = lecteurs.map((l) => net(l.join(' '))).join(' ');
+  return (suites.length ? suites.every((x) => texte.includes(x)) : texte.includes(net(n))) ? n : null;
 }
 
 /** ligne utile à l'écran : elle porte un montant ou une date (les autres ne sont pas rangées) @param {string} t */
