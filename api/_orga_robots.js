@@ -9,7 +9,7 @@
 // Aucune écriture hors de qg_etat (clés tri:dernier, tri:nuit, robots:etat) et des alertes existantes (api/_garde.js).
 import { createRequire } from 'node:module';
 import { DEPOT } from './_config.js';
-import { ID as DEPART, SUSPENDUS, lireDeparts, suivreDeparts, suspendu } from './_departs_robots.js';
+import { ID as DEPART, SUSPENDUS, lireDeparts, robotsRepris, suivreDeparts, suspendu } from './_departs_robots.js';
 
 const req = createRequire(import.meta.url);
 /** Heures prévues des robots (UTC, cron) : config/organisation.json › robots. @type {Record<string, string>} */
@@ -191,7 +191,9 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
   if (!(await base.prendreVerrou(VERROU_ROBOTS, 30000, maintenant))) return null;
   try {
     const [tri, rob] = await Promise.all([base.etats('tri:'), base.etats('robots:')]);
-    const [robots, departs] = await Promise.all([lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant, suspendus }), lireDeparts({ gh, maintenant, suspendus })]);
+    const repris = robotsRepris(rob.etat && rob.etat.repris, [], suspendus);
+    const arretes = { ...suspendus, robots: (suspendus.robots || []).filter((/** @type {string} */ f) => !repris.robots.includes(f)) };
+    const [robots, departs] = await Promise.all([lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant, suspendus: arretes }), lireDeparts({ gh, maintenant, suspendus: arretes })]);
     const jour = jourParisDe(maintenant), avant = rob.etat || null;
     const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...[...robots, ...departs].filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
     const g = alerter && retablir ? null : await import('./_garde.js');
@@ -225,7 +227,8 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
         else gardes.push(ouverte && r.etat !== 'ok' ? { ...r, alerte_ici: true } : r);
       }
     }
-    const etat = { quand: new Date(maintenant).toISOString(), jour, robots: [...gardes, ...departs], rouges_du_jour: rouges };
+    const etat = { quand: new Date(maintenant).toISOString(), jour, robots: [...gardes, ...departs], rouges_du_jour: rouges,
+      repris: robotsRepris(repris, [...departs.map((d) => /** @type {[string, string|null]} */ ([d.id.slice(DEPART.length), d.quand])), ['memoire.yml', robots.find((r) => r.id === 'memoire')?.quand || null]], suspendus) };
     await base.etatEcrire('robots:etat', etat);
     // après l'état : une alerte lente ou ratée n'empêche pas l'écran de dire la panne ; elle est retentée au passage suivant
     await suivreDeparts({ base, departs, alerter: alerter || /** @type {any} */ (g).alerte, retablir: retablir || /** @type {any} */ (g).retabli }).catch((e) => console.warn('départs des robots', e && e.message));

@@ -31,6 +31,17 @@ export const nomDepart = (/** @type {string} */ nom) => nom + FIN;
 const court = (/** @type {number} */ t) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(t)).replace(/,? /, ' à ');
 
 /**
+ * Robots repassés depuis le début de la suspension : gardés dans robots:etat, parce que leur départ sort vite de la liste de GitHub
+ * (100 derniers, tous robots confondus) et qu'une panne après la reprise redeviendrait « suspendu » (relecture alertes-4).
+ * @param {{ le?: string, robots?: string[] } | null | undefined} avant marque gardée @param {[string, string|null][]} passages fichier et dernier passage
+ * @param {Suspension} [s] @returns {{ le: string, robots: string[] }}
+ */
+export function robotsRepris(avant, passages, s = SUSPENDUS) {
+  const le = String(s.le || ''), gardes = avant && avant.le === le && Array.isArray(avant.robots) ? avant.robots : [];
+  return { le, robots: [...new Set([...gardes, ...passages.filter(([, q]) => q && Date.parse(q) > Date.parse(le)).map(([f]) => f)])] };
+}
+
+/**
  * État des départs : un seul appel. GitHub illisible, ou liste trop courte pour juger = « inconnu », jamais une fausse alerte.
  * @param {{ gh: (url: string) => Promise<any>, suivis?: Record<string, { nom: string, depuis?: string }>, maintenant?: number, suspendus?: Suspension }} o
  * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu'|'suspendu', quand: string|null, detail?: string, arrete?: boolean }[]>}

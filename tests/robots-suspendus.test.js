@@ -88,6 +88,22 @@ test('rallumé : « suspendu » jusqu’au premier départ, « ok » ensuite, pu
   assert.equal(re.ouvertes.length, 2);
 });
 
+test('rallumé, vu reparti, puis en panne : son départ sorti de la liste de GitHub, il reste rouge et l’alerte reste ouverte', async () => {
+  const f = 'pieces.yml', retour = LE + 48 * H, base = baseMemoire();
+  assert.deepEqual((await passage(base, retour + H, { par: { [f]: retour } })).e.repris, { le: S.le, robots: [f] });
+  const now = retour + 5 * 24 * H, gh = github({ now, par: { [f]: retour } });
+  // liste pleine de départs plus récents : celui des Fiches n'y est plus
+  const sorti = async (/** @type {string} */ url) => (url.startsWith('/actions/runs?') ? { total_count: 900, workflow_runs: Array.from({ length: 100 }, (_, i) => ({ path: WF + 'sauvegarde.yml', created_at: iso(now - i * H) })) } : gh(url));
+  for (const t of [now, now + H]) {
+    const e = await surveillerRobots({ base, gh: sorti, maintenant: t, suspendus: S, alerter: (x) => alerte(x, { k: { base }, quand: iso(t).slice(0, 10), noterJournal: async () => {} }), retablir: (x) => retabli(x, { k: { base } }) });
+    assert.equal(e.robots.find((r) => r.id === 'depart:' + f).etat, 'rouge');
+    assert.equal(e.robots.find((r) => r.id === 'depart:maintenance.yml').etat, 'suspendu', 'jamais reparti : toujours suspendu');
+    assert.ok((await ouvertesTechniques(base)).some((l) => l.titre.includes('Fiches des pièces : ne part plus')));
+  }
+  const autre = await passage(base, now + 2 * H, {}, { ...S, le: iso(now + H) });
+  assert.deepEqual(autre.e.repris.robots, [], 'nouvelle suspension : la marque de l’ancienne ne compte plus');
+});
+
 test('tri suspendu : état des robots lisible 26 h (un passage par jour), puis inconnu ; tri reparti : 8 h', async () => {
   const now = LE + 8 * H, { e } = await passage(baseMemoire(), now);
   assert.equal(lectureRobots(e, now + 25 * H).manque, null);
@@ -119,6 +135,7 @@ test('liste absente, sans raison, sans dates ou illisible : aucune suspension', 
 });
 
 test('vraie liste : robots existants et programmés, 31 jours au plus, Sauvegarde jamais dedans ; expirée = pas de blocage', () => {
+  assert.ok(Array.isArray(SUSPENDUS.robots), 'config/organisation.json › suspendus › robots (liste vide = aucun)');
   const l = SUSPENDUS.robots || [];
   if (!l.length) return;
   for (const f of l) { assert.ok(existsSync(WF + f), f); assert.match(readFileSync(WF + f, 'utf8'), /^\s+- cron:/m, f); }
