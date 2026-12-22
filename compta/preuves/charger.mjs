@@ -155,6 +155,11 @@ export async function rangerGrandLivre(an, entite, appel = appli, log = console.
     if (k.aNouveaux === undefined) { log(`ÉCART à-nouveaux ${entite} ${an} : non comparés`); return 1; }
     log(`à-nouveaux ${entite} ${an} : ${k.aNouveaux} comptes, ${k.aNouveauxConformes} conformes au FEC ${an - 1}, ${k.aNouveaux - k.aNouveauxConformes} avec écart ou raison ; tous à prouver`);
   }
+  // lot FCI-B2-3-2 : statut de chaque solde de l'exigence 32 quater si le réglage le demande ; compteurs absents ou solde sans statut = rouge
+  if (C.entites[entite].inventaire.soldes) {
+    if (!k.soldes || k.soldesSansStatut) { log(`ÉCART soldes ${entite} ${an} : ${!k.soldes ? 'aucun compte calculé' : `${k.soldesSansStatut} sans statut`}`); return 1; }
+    log(`soldes ${entite} ${an} : ${k.soldes} comptes (comptes courants, participations, titres), ${k.soldesNonRetenus} sans solde retenu, 0 sans statut ; tous à prouver`);
+  }
   return 0;
 }
 

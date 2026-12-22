@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-6';
+export const VERSION_INVENTAIRE = 'inventaire-entite-7';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -33,6 +33,14 @@ export const RAISONS_INVENTAIRE = {
   titresOperation: 'pièce de titres : aucune ou plusieurs opérations de l\'historique du compte-titres de même date, type, frais et net',
   titresPrix: 'prix unitaire non imprimé à l\'historique : prix brut = net ∓ frais par l\'équilibre de la pièce',
   titresFraisCompte: (/** @type {string} */ c, /** @type {string} */ r) => `frais au compte ${c} du cabinet ; règle du journal de l'appli : ${r}`,
+  // lot B2-3-2 (action 32 quater) : statut de chaque solde de l'exigence, jamais prouvé dans ce lot
+  soldeTotal: 'total imprimé du grand livre absent ou refusé : solde non retenu',
+  soldeEcart: 'Σ des écritures ≠ total imprimé du grand livre : solde non retenu',
+  soldeSansPiece: 'compte sans pièce configurée (à chercher, action 32 quater)',
+  soldePiece: (/** @type {string} */ etat, /** @type {string} */ piece, /** @type {string} */ fouille) => etat === 'trouvee'
+    ? `pièce trouvée, non lue (preuve du solde à faire, action 32 quater) : ${piece}`
+    : etat === 'lue' ? `pièce lue, solde non encore prouvé (action 32 quater) : ${piece}`
+    : etat === 'a-verifier' ? `pièce à vérifier (fouille du ${fouille}) : ${piece}` : `pièce introuvable (fouille du ${fouille}) : ${piece}`,
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
 };
 
@@ -42,10 +50,10 @@ export const RAISONS_INVENTAIRE = {
  * @typedef {{ valeurs: number[], docs: string[], manquantes: string[] }} Icne
  * @typedef {{ doc: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number }[], manquantes: string[] }} Titres
  * @typedef {{ cle: string, compte: string, general: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
- * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null,
+ * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, totauxGl?: Record<string, { debit: number, credit: number, solde: number }> | null,
  *   cfg: { journaux: string[], rubriques: Rubrique[], aNouveaux?: { journal: string, resultat: { benefice: string, perte: string }, source: string } } }} d
  */
-export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null }) {
+export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null }) {
   /** @type {string[]} */ const erreurs = [];
   if (refus) erreurs.push(`${refus} écriture(s) du grand livre refusée(s) par le lecteur`);
   if (ecartsGl) erreurs.push(`${ecartsGl} compte(s) du grand livre : Σ des écritures ≠ total imprimé`);
@@ -108,14 +116,17 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   /** @type {any} */ const cfgAn = /** @type {any} */ (cfg).aNouveaux;
   const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn, lu) : null;
   if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
+  /** @type {any} */ const cfgSoldes = /** @type {any} */ (cfg).soldes;
+  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes) : null;
   const compteurs = {
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
     prouvees: sortie.filter((p) => p.statut === 'prouvee').length, aProuver: sortie.filter((p) => p.statut === 'a-prouver').length, sansStatut: sortie.filter((p) => !p.statut).length,
     horsRubrique: sortie.filter((p) => !p.rubriques.length).length, ouverture: sortie.filter((p) => p.rubriques.length && p.date === ouverture).length,
     ouvertureConformes: sortie.filter((p) => p.rubriques.length && p.date === ouverture && p.fecN1 && p.fecN1.conforme).length,
     ...(aNouveaux ? { aNouveaux: aNouveaux.comptes.length, aNouveauxConformes: aNouveaux.comptes.filter((c) => c.conforme).length } : {}),
+    ...(soldes ? { soldes: soldes.length, soldesNonRetenus: soldes.filter((x) => x.solde === null).length, soldesSansStatut: soldes.filter((x) => !x.statut).length } : {}),
   };
-  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}) };
+  return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(soldes ? { soldes } : {}) };
 }
 
 /**
@@ -143,6 +154,33 @@ function preuveIcne({ an, date, lignes, rubriques, raisons, ecritures, icne, ouv
   if (exercice.length !== debits.length) return non([RAISONS_INVENTAIRE.icnePlusieurs]);
   if (tri(debits) !== tri(credits) || tri(debits) !== tri(icne.valeurs)) return non([RAISONS_INVENTAIRE.icneEcart]);
   return { ok: true, raisons: [], docs: icne.docs };
+}
+
+/**
+ * Lot FCI-B2-3-2 (plan plan-B2-3.md B2-3-2 v2 relu « pro », REFERENCE règle 16) : statut de chaque solde de l'exigence 32 quater. Comptes =
+ * comptes du grand livre (total imprimé ou écritures) commençant par une racine ou égaux à un compte exact de la config. Solde = solde du
+ * total imprimé (débit − crédit déjà contrôlé), retenu seulement s'il est égal à Σ des écritures rangées ; sinon null avec raison. Statut
+ * toujours « a-prouver » : raison = état de la pièce (lue, trouvée non lue, à vérifier, introuvable) ou compte sans pièce configurée.
+ * @param {Ecriture[]} ecritures @param {Record<string, { debit: number, credit: number, solde: number }> | null} totaux
+ * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }> }} c
+ * @returns {{ compte: string, solde: number | null, statut: string, raisons: string[] }[]}
+ */
+function soldesEntite(ecritures, totaux, c) {
+  const pris = (/** @type {string} */ x) => (c.racines || []).some((r) => x.startsWith(r)) || (c.comptes || []).includes(x);
+  /** @type {Map<string, number>} */ const somme = new Map();
+  for (const e of ecritures) if (pris(e.compte)) somme.set(e.compte, (somme.get(e.compte) || 0) + e.debit - e.credit);
+  const comptes = [...new Set([...somme.keys(), ...Object.keys(totaux || {}).filter(pris)])].sort();
+  return comptes.map((x) => {
+    /** @type {string[]} */ const raisons = [];
+    const t = totaux && totaux[x];
+    let solde = null;
+    if (!t || !Number.isInteger(t.solde)) raisons.push(RAISONS_INVENTAIRE.soldeTotal);
+    else if (t.solde !== (somme.get(x) || 0)) raisons.push(RAISONS_INVENTAIRE.soldeEcart);
+    else solde = t.solde;
+    const p = c.pieces && c.pieces[x];
+    raisons.push(p ? RAISONS_INVENTAIRE.soldePiece(p.etat, p.piece, c.fouille) : RAISONS_INVENTAIRE.soldeSansPiece);
+    return { compte: x, solde, statut: 'a-prouver', raisons };
+  });
 }
 
 /**

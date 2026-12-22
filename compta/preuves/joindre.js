@@ -50,7 +50,7 @@ const ocr = (/** @type {any} */ p) => p.montant_verifie !== true && p.montant_oc
 const suffixe = (/** @type {any} */ p, /** @type {string} */ r) => (ocr(p) ? `${r}+ocr` : r);
 /** types de pièce dont le montant est une dépense (positif) ; un avoir est négatif */
 export const TYPES_DEPENSE = ['facture', 'ticket', 'appel-fonds', 'avis-impot'];
-const MOTS_VIDES = new Set(['sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie',
+export const MOTS_VIDES = new Set(['sas', 'sasu', 'sarl', 'eurl', 'sci', 'snc', 'ste', 'societe', 'ets', 'etablissements', 'cie', 'compagnie',
   'les', 'des', 'del', 'den', 'der', 'die', 'the', 'and', 'pour', 'par', 'sur', 'aux', 'avec', 'chez', 'une', 'ltd', 'inc', 'llc', 'gmbh',
   'france', 'europe', 'group', 'groupe', 'services', 'service', 'www', 'com', 'net', 'org', 'facture', 'factures', 'client', 'clients']);
 

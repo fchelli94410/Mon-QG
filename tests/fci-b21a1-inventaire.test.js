@@ -68,7 +68,7 @@ const passage = async (inventaire, entite = 'FCI') => {
 };
 
 test('B21-6 : robot : inventaire absent, en erreur ou avec une pièce sans statut = rouge ; sinon vert et compteurs au journal', async () => {
-  const k = { pieces: 3, journal_DK: 2, journal_OD: 1, lignes: 8, prouvees: 0, aProuver: 3, sansStatut: 0, horsRubrique: 1, ouverture: 1, aNouveaux: 0, aNouveauxConformes: 0 };
+  const k = { pieces: 3, journal_DK: 2, journal_OD: 1, lignes: 8, prouvees: 0, aProuver: 3, sansStatut: 0, horsRubrique: 1, ouverture: 1, aNouveaux: 0, aNouveauxConformes: 0, soldes: 1, soldesNonRetenus: 0, soldesSansStatut: 0 };
   assert.equal((await passage(undefined)).ecarts, 1);
   assert.equal((await passage({ ok: false, erreurs: ['aucune pièce du journal d\'inventaire lue'] })).ecarts, 1);
   assert.equal((await passage({ ok: true, erreurs: [], compteurs: { ...k, sansStatut: 1 } })).ecarts, 1);
