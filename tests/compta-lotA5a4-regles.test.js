@@ -29,7 +29,7 @@ const raisons = (/** @type {any} */ r, /** @type {string} */ cle) => par(r, cle)
 
 test('A-5a-4 (1) : version et config sourcée de la contrepartie 108', () => {
   assert.equal(VERSION_ACQUISITIONS, 'acquisitions-14');
-  const c = CFG.contrepartie_108;
+  const c = CFG.contrepartie_exploitant;
   assert.ok(c && c.actif === true, 'règle activée en config');
   assert.deepEqual(c.comptes_banque, ['512']);
   assert.equal(c.comptes_suivis.fichier, 'config/comptes-suivis.json');
@@ -50,7 +50,7 @@ test('A-5a-4 (1) : un 512 au FEC = règle ancienne (apport-exploitant), jamais d
   assert.equal(a.statut, 'a-prouver'); assert.ok(a.raisons.includes('apport-exploitant'));
   assert.ok(!a.raisons.includes('apport-paiement-a-prouver'));
   // règle coupée en config = règle ancienne
-  const off = par(acquisitionsLmnp({ ...e108, cfg: { ...CFG, contrepartie_108: { ...CFG.contrepartie_108, actif: false } } }), 'f1');
+  const off = par(acquisitionsLmnp({ ...e108, cfg: { ...CFG, contrepartie_exploitant: { ...CFG.contrepartie_exploitant, actif: false } } }), 'f1');
   assert.ok(off.raisons.includes('apport-exploitant'));
 });
 
