@@ -1,0 +1,98 @@
+{
+  "lot": "A26c",
+  "objet": "Les lignes classées « lmnp » reçoivent un verdict ; la liasse ne prouve une ligne rapprochée que pièce reliée, montant vérifié sur texte, sans quote-part à prouver",
+  "auteur": "claude-fil-refaire-zero",
+  "relecteur": "add223b3f1cbebb6e",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f73b72862625d75e334e8411cf821f840bd40c63",
+  "relu": "9717913958b87a389f5ecfa88015d359baa5dcc3",
+  "rapport": "docs/lots/LOT-A26c-relecture.md",
+  "rapport_sha256": "667185977931486aab7739619b1cf484db2940e3e3d6019be9a9f85bacbbf3ae",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 26, case 242 (petit lot) : une ligne de banque classée « lmnp » (charge ou recette sûre par sa règle) doit aussi être prouvée par un document (REFERENCE règle 4, consigne n° 11 de l'utilisateur : « Tout chiffre doit être prouvé par un document et par le paiement en banque »). Aujourd'hui le juge des pièces (compta/preuves/verdicts.js:50, jugerLignes) ne juge que les lignes de type « piece » : la liasse (compta/preuves/liasse.js:149) marque donc toute ligne « lmnp » rapprochée « verdict absent », même quand sa pièce est déjà reliée (base-liens).",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) ; npm test : seuls les 3 échecs connus pdfjs (compta-a-valider) ; relecture add223b3f1cbebb6e"
+      },
+      {
+        "demande": "Le juge donne un verdict aux lignes de type « lmnp » avec les mêmes règles que pour « piece » (reliee / perso / annule / a-prouver). Version du juge montée (verdicts-3). Aucun autre changement : la liste du classement (classement-verdicts.js) ne lit toujours que les lignes « piece-attendue ».",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) ; npm test : seuls les 3 échecs connus pdfjs (compta-a-valider) ; relecture add223b3f1cbebb6e"
+      },
+      {
+        "demande": "Correction de la relecture avant code (MOYEN, a19110f48dcfdf622) : dans la liasse (compta/preuves/liasse.js:149-151), une ligne rapprochée n'est prouvée que si son verdict est « reliee » ET le montant de la pièce est vérifié sur son texte (montant_ocr = false, comme le classement, classement-verdicts.js:84) ET aucun bien de la ligne ni de ses pièces (verdict.biens, pièces reliées) n'est à quote-part non prouvée ; sinon « à prouver » avec la raison. Plus strict qu'aujourd'hui, pour « piece » comme pour « lmnp ».",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) ; npm test : seuls les 3 échecs connus pdfjs (compta-a-valider) ; relecture add223b3f1cbebb6e"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA26c.test.js : ligne illisible : a-prouver avec la raison (existant)",
+      "service_sature": "sans objet : fonction pure ; le robot ne fait aucun appel de plus (liens déjà calculés pour toutes les lignes)",
+      "donnee_absente": "tests/compta-lotA26c.test.js : pièces ou liens absents : a-prouver « aucune pièce rangée au montant » ; base-verdicts d'une autre version : classement en repli prudent (existant)"
+    },
+    "cas": [
+      {
+        "cas": "Ligne lmnp débit avec une pièce LMNP reliée (EDF CA, 12 lignes)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp avec une pièce d'un autre domaine reliée (perso, société)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp avec pièces de domaines différents",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp crédit sans pièce (218, 20 lignes, loyers)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp achat puis remboursement même marchand ≤ 10 jours",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp contrepartie d'une ligne « piece » (annulation croisée)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp illisible (montant ou date)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Lignes perso, interne, intermediaire, pret, societe",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Pièce payée par un gérant ou quote-part non prouvée",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne lmnp sans bien reliée à une pièce d'un bien à quote-part non prouvée (Saint-Maurice)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      },
+      {
+        "cas": "Ligne reliée à une pièce dont le montant n'est lu que par OCR, ou verdict sans montant_ocr",
+        "fait": true,
+        "preuve": "tests/compta-lotA26c.test.js (6 tests rouges avant le code, verts après) et tests mis à jour lot20, lot28, lotA16, base ; relecture add223b3f1cbebb6e (données inventées)"
+      }
+    ],
+    "tests": "Après fusion avec AOUV : TZ=Europe/Paris node --test tests/*.test.js : 6948 tests, 6806 réussis, 3 échecs connus hors lot (pdfjs-dist absent, tests/compta-a-valider.test.js 1689, 1690, 1694) ; tsc à 0 ; relecteurs : 148 tests ciblés puis 26 après fusion, 0 échec",
+    "retour_arriere": "git revert du lot ; base-verdicts reprend verdicts-2 au passage suivant du robot, les lignes lmnp redeviennent « verdict absent » (à prouver), aucun chiffre faux",
+    "controle_en_ligne": "après le robot Classement : base-verdicts:2025 version verdicts-3 avec des verdicts pour les lignes lmnp ; base-liasse:2025 case 242 : les 12 lignes EDF ne portent plus « verdict absent » (prouvées ou à prouver pour montant OCR ou quote-part) ; aucune case passée à prouvée sans pièce reliée",
+    "ecarts": "MOYEN reportés : VERSION_LIASSE non montée (base-liasse recalculée au prochain passage) ; préexistant liasse.js 156-159 et ecarts.js 98-101 (écriture prouvée par pièce lue par OCR seulement) au lot suivant"
+  },
+  "regles_comptables": "aucune : la règle 4 de REFERENCE.md (document ET banque) est appliquée telle quelle aux lignes lmnp ; aucune règle de comptabilisation ni de case ne change"
+}

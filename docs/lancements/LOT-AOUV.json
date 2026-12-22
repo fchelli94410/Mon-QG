@@ -1,0 +1,90 @@
+{
+  "lot": "AOUV",
+  "demande": [
+    "Décision du coordinateur (22/12 21 h 45) : ouverture 2025 = clôture du bilan 2024 déposé (intangibilité du bilan d'ouverture : C. com. L123-19, PCG art. 112-2, CGI art. 38-4 bis)",
+    "L'appli écrit la source « ouverture : bilan 2024 déposé », jamais « prouvé par pièce d'achat »",
+    "Une erreur connue dans l'ouverture devient un écart listé, jamais corrigée en silence",
+    "La même règle sert à FCI et à Chelsy : une seule fonction"
+  ],
+  "existant": "Cherché dans origin/main 07d5ce48 : compta/preuves/liasse-entiere.js (2033-C : toutes les cases « lu-cabinet », cause « immobilisations d'avant l'exercice non prouvées par leurs pièces ») ; compta/preuves/a-nouveaux.js (ouverture des comptes = FEC de l'an dernier au centime, page 2033-A de l'an dernier à l'euro, statut au mieux « lu-cabinet ») ; api/_compta_liasse_juge.js (plaquette de l'an dernier rangée en base-juge-liasse-prec avec page 39 C et page_2033a seulement) ; compta/preuves/classement.mjs ligne 117 (le robot n'envoie que les pages 39C et 2033-A de l'an dernier) ; compta/preuves/liasse-pages.js (RANGEES_2033C, lecteur des 4 colonnes début, augmentations, diminutions, fin) ; compta/preuves/liasse.js (ORDRE_STATUTS). Table /mnt cases-lmnp-57.md : 7 cases trous 420, 430, 450, 470, 520, 540, 560 bloquent 17 totaux.",
+  "preuve_de_fin": "Tests rouges avant le code puis verts (tests/compta-lotAOUV.test.js) ; npm test sans autre échec que les 3 connus hors lot ; après le robot Classement suivant la mise en ligne : base-juge-liasse-prec:2025 porte la clé page_2033c (texte, ou null avec raison si la plaquette 2024 n'a pas de 2033-C lisible) ; dans base-liasse:2025, chaque case de la colonne « début » de la 2033-C (première case de chaque rangée de RANGEES_2033C, totaux 490 et 570 compris) qui était « lu-cabinet » devient : « ouverture-n-1 » si elle est égale à l'euro à la case « fin » de la même rangée de la 2033-C 2024 et au solde d'ouverture des comptes de la rangée dans le FEC 2025, avec la source « ouverture : bilan de l'an dernier (PCG art. 112-2), dépôt non prouvé » (l'accusé lu est celui de l'exercice, jamais celui de l'an dernier) ; « controle-different » avec l'écart en euros et sa source si une des égalités manque ; « a-prouver » avec la raison si la page 2024 est absente ou illisible. Les cases début déjà « prouvee » (lot 34, sans écriture) gardent leur statut si la case fin de l'an dernier est égale ou non lue, et prennent controle-different si elle diffère (compté) ; illisible, juge-a-verifier et correspondance-a-verifier restent prioritaires ; aucune case des colonnes augmentations, diminutions et fin ne change ; compteurs (liasse, fusion, f2031, tableau) recomptés en test : seules les cases début bougent, comme dit ci-dessus",
+  "cas_reels": [
+    {
+      "cas": "Case 420 (terrains, valeur brute au début) 2025 égale à la case 426 (fin) de la 2033-C 2024 et à l'ouverture des comptes 211 du FEC 2025",
+      "attendu": "statut ouverture-n-1, source « ouverture : bilan 2024 (PCG art. 112-2) », jamais le mot « prouvé »",
+      "piege": false
+    },
+    {
+      "cas": "Case 520 (amortissements au début) 2025 différente de la case fin de la même rangée 2024",
+      "attendu": "controle-different, écart en euros listé, valeur du cabinet 2025 gardée telle quelle",
+      "piege": true
+    },
+    {
+      "cas": "Case début égale à 2024 mais différente de l'ouverture des comptes de la rangée au FEC 2025",
+      "attendu": "controle-different ; ouverture du FEC par rangée = même ventilation que la liasse (r.c, ligneImmobilisation), jamais une 2e somme ; un compte 20 à 28 hors rangée (horsRangee) = aucune case début ouverture-n-1",
+      "piege": true
+    },
+    {
+      "cas": "Plaquette 2024 rangée sans clé page_2033c (rangement d'avant ce lot)",
+      "attendu": "le robot relit la plaquette une fois (deja exige la clé page_2033c) ; d'ici là a-prouver, raison « page 2033-C de l'an dernier non rangée »",
+      "piege": true
+    },
+    {
+      "cas": "Page 2033-C de la plaquette de l'an dernier absente, sans le repère DGFiP N° 2033-C, dont la date de clôture imprimée (lue sur la page) n'est pas le 31/12 de an − 1, ou rangée qui ne vérifie pas début + augmentations − diminutions = fin",
+      "attendu": "page null ou rangée rejetée, cases début concernées a-prouver avec la raison ; jamais égales",
+      "piege": true
+    },
+    {
+      "cas": "Case début 2025 déjà « prouvee » sans écriture (lot 34, ex. 400 à 0) ou illisible",
+      "attendu": "statut gardé si la case fin de l'an dernier est égale ou non lue ; controle-different si elle diffère ; illisible reste prioritaire",
+      "piege": true
+    },
+    {
+      "cas": "Totaux 490 et 570 colonne début",
+      "attendu": "jugés contre 496 et 576 de 2024 ; statut jamais meilleur que la pire rangée",
+      "piege": true
+    },
+    {
+      "cas": "Colonnes augmentations, diminutions et fin 2025",
+      "attendu": "inchangées",
+      "piege": true
+    },
+    {
+      "cas": "Entités FCI et Chelsy (même règle)",
+      "attendu": "fonction partagée compta/preuves/ouverture-n-1.js exportée et testée seule ; leurs fils la branchent (prévenus) ; ce lot ne touche pas leurs fichiers",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "page 2033-C de l'an dernier tronquée, sans repère, d'un autre exercice ou rangée incohérente : rejetée, cases début a-prouver avec la raison",
+    "service_sature": "sans objet : calcul pur sur des pages déjà rangées ; le rangement garde la relance réseau actuelle du robot",
+    "donnee_absente": "plaquette 2024 non déclarée, page 2033-C absente ou FEC 2025 sans ouverture : cases début a-prouver, raison écrite ; aucune valeur supposée"
+  },
+  "avis_avant_code": {
+    "relecteur": "a749212993262ab42 (2e tour ; 1er tour ad9bf5f83c180b356 « non », points 1 à 6 corrigés)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants et sans trou grave, à condition de trancher le cas d'une case déjà prouvee qui diffère, de prendre l'ouverture FEC par la même ventilation que la liasse (compte hors rangée = rien d'égal), de ne jamais tirer le dépôt 2024 de l'accusé 2025, de dire d'où l'exercice de la page est lu et de monter avec VERSION_LIASSE la version du juge IS et ses tests. (Ces 5 points sont repris dans la fiche.)"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "action 57 cochée (ouverture des comptes = FEC 2024 au centime, 2033-A 2024 à l'euro) ; plaquette 2024 déjà rangée (base-juge-liasse-prec:2025)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fil A-5c sur regularisation.js et config fin-lmnp regularisation (message du 22/12 21 h 45) ; fil Préparer sur 23 (acquisitions) ; aucun ne touche liasse-entiere.js 2033-C, _compta_liasse_juge.js ni classement.mjs ligne des pages (à revérifier par git log avant le push)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Supabase en lecture (base-juge-liasse-prec:2025 présent : page, page_2033a) ; la plaquette 2024 est dans OneDrive (fichier déclaré en config)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "statut nouveau « ouverture-n-1 » placé dans ORDRE_STATUTS juste avant « prouvee » (pire() le connaît) et dans l'enum statut de chercher_base (api/_outils_notes.js) ; écart = « controle-different » existant ; tous les lecteurs d'ORDRE_STATUTS lancés en test (liasse, liasse-entiere, f2031, _compta_base, tests lotA5c, lot28, chelsy-c2-2b2b2) ; _compta_base.js à 699 lignes : aucune ligne ajoutée ; VERSION_LIASSE montée (liasse-8) car l'empreinte de la plaquette 2024 ne change pas ; VERSION_JUGE_IS (liasse-is-pages.js) montée avec, lignes « liasse-7 » des tests lot28, lotA4c, lotA19b et empreinte ajoutée (ajout seul) dans tests/chelsy-c2-2a4a1-liasse.test.js : fichiers de test partagés, prévenir le fil Chelsy"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; la page 2033-C rangée en plus ne gêne aucun lecteur"
+    }
+  }
+}

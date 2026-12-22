@@ -1,0 +1,99 @@
+{
+  "lot": "A26c",
+  "demande": [
+    "Action 26, case 242 (petit lot) : une ligne de banque classée « lmnp » (charge ou recette sûre par sa règle) doit aussi être prouvée par un document (REFERENCE règle 4, consigne n° 11 de l'utilisateur : « Tout chiffre doit être prouvé par un document et par le paiement en banque »). Aujourd'hui le juge des pièces (compta/preuves/verdicts.js:50, jugerLignes) ne juge que les lignes de type « piece » : la liasse (compta/preuves/liasse.js:149) marque donc toute ligne « lmnp » rapprochée « verdict absent », même quand sa pièce est déjà reliée (base-liens).",
+    "Le juge donne un verdict aux lignes de type « lmnp » avec les mêmes règles que pour « piece » (reliee / perso / annule / a-prouver). Version du juge montée (verdicts-3). Aucun autre changement : la liste du classement (classement-verdicts.js) ne lit toujours que les lignes « piece-attendue ».",
+    "Correction de la relecture avant code (MOYEN, a19110f48dcfdf622) : dans la liasse (compta/preuves/liasse.js:149-151), une ligne rapprochée n'est prouvée que si son verdict est « reliee » ET le montant de la pièce est vérifié sur son texte (montant_ocr = false, comme le classement, classement-verdicts.js:84) ET aucun bien de la ligne ni de ses pièces (verdict.biens, pièces reliées) n'est à quote-part non prouvée ; sinon « à prouver » avec la raison. Plus strict qu'aujourd'hui, pour « piece » comme pour « lmnp »."
+  ],
+  "existant": "Cherché (origin/main 07d5ce48) : compta/preuves/verdicts.js (jugerLignes, filtre type === 'piece' l.48 et l.50) ; api/_compta_base.js:389-449 (recalculerLiens → base-verdicts → liasse2033B) ; compta/preuves/liasse.js:129-152 (verdictDe : seul « reliee » prouve une ligne rapprochée) ; compta/faits/classement-verdicts.js:58 (ne lit que statut « piece-attendue ») ; tests/compta-lot20.test.js, lot21, lotA16 (jugerLignes). Mesure avant code : /mnt/project-files/refaire-zero/attendu-a26c.md (33 lignes « verdict absent », toutes « lmnp » : 242 12 lignes EDF avec lien, 244 1 avec lien, 218 20 sans lien).",
+  "preuve_de_fin": "Tests rouges puis verts (tests/compta-lotA26c.test.js, montants inventés) ; tests lot20, lot21, lotA16 et liasse relancés ; npm test sans autre échec que les 3 connus hors lot ; en ligne (après feu vert Vercel et un passage du robot Classement) : causes « verdict absent » = 0 dans base-liasse:2025, et chiffres de attendu-a26c.md retrouvés ; tests de la liasse dont les verdicts inventés n'ont pas montant_ocr : mis à jour (montant_ocr false), jamais assouplis",
+  "cas_reels": [
+    {
+      "cas": "Ligne lmnp débit avec une pièce LMNP reliée (EDF CA, 12 lignes)",
+      "attendu": "verdict reliee → la liasse ne la compte plus à prouver",
+      "piege": false
+    },
+    {
+      "cas": "Ligne lmnp avec une pièce d'un autre domaine reliée (perso, société)",
+      "attendu": "verdict perso → liasse « à prouver » (seul reliee prouve) ; classement inchangé (la ligne reste classée lmnp)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne lmnp avec pièces de domaines différents",
+      "attendu": "a-prouver avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "Ligne lmnp crédit sans pièce (218, 20 lignes, loyers)",
+      "attendu": "a-prouver « aucune pièce rangée au montant » ; statut liasse inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Ligne lmnp achat puis remboursement même marchand ≤ 10 jours",
+      "attendu": "annule (règle existante) ; liasse : à prouver (seul reliee prouve) ; classement inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne lmnp contrepartie d'une ligne « piece » (annulation croisée)",
+      "attendu": "les deux ont un verdict ; classement-verdicts lit la contrepartie par son statut « classee » comme avant (l.88) : inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne lmnp illisible (montant ou date)",
+      "attendu": "a-prouver « montant ou date de la ligne illisible », comme une ligne piece",
+      "piege": true
+    },
+    {
+      "cas": "Lignes perso, interne, intermediaire, pret, societe",
+      "attendu": "toujours sans verdict (hors du lot)",
+      "piege": true
+    },
+    {
+      "cas": "Pièce payée par un gérant ou quote-part non prouvée",
+      "attendu": "inchangé : la liasse garde ses contrôles quote-part (liasse.js:151)",
+      "piege": false
+    },
+    {
+      "cas": "Ligne lmnp sans bien reliée à une pièce d'un bien à quote-part non prouvée (Saint-Maurice)",
+      "attendu": "a-prouver « quote-part du bien … non prouvée » (bien lu sur la pièce)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne reliée à une pièce dont le montant n'est lu que par OCR, ou verdict sans montant_ocr",
+      "attendu": "a-prouver « montant de la pièce non vérifié sur son texte »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "ligne illisible : a-prouver avec la raison (existant)",
+    "service_sature": "sans objet : fonction pure ; le robot ne fait aucun appel de plus (liens déjà calculés pour toutes les lignes)",
+    "donnee_absente": "pièces ou liens absents : a-prouver « aucune pièce rangée au montant » ; base-verdicts d'une autre version : classement en repli prudent (existant)"
+  },
+  "avis_avant_code": {
+    "relecteur": "a19110f48dcfdf622 (agent indépendant, Sonnet, lecture seule)",
+    "verdict": "pro",
+    "avis": "0 GRAVE. Classement non touché (classement-verdicts.js:75), ecartsJugePieces d'un autre juge, table banque annoncée. MOYEN : quote-part jugée sur le seul bien de la ligne (liasse.js:151) et montant_ocr non contrôlé par la liasse (liasse.js:150) : ajoutés à la demande et aux cas. FAIBLE : jeu périmé entre la mise en ligne et le passage du robot (existant, repli prudent) ; tests lot20 et lotA16 figent verdicts-2 (à modifier) ; 2031 et historique de liasse suivent les nouveaux statuts (dit ici)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "mesure avant code écrite (attendu-a26c.md)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/verdicts.js : aucun autre fil annoncé dessus ; revérifié par git log avant le push"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-liens:2025, base-liasse:2025 lus en lecture seule"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "empreinte des verdicts change → jeu classement recalculé une fois (statuts identiques, test) ; table banque de chercher_base montre plus de verdicts (attendu)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; version verdicts-2 revient au passage suivant"
+    }
+  }
+}

@@ -488,6 +488,7 @@
 | `config/decisions-compta.json` | 21/12 : journal des choix comptables (règle, source officielle, verdict « pro » d'un expert-comptable indépendant), métrique 15 du tableau « travail pro » |
 | `config/questions-utilisateur.json` | 21/12 : journal des questions comptables posées à Franck, métrique 16 du tableau « travail pro » |
 | `scripts/cadence.mjs` | 22/12 : coût de Vercel. Dans la recette : une construction par heure au plus (toutes les deux heures de 23 h à 7 h), lots regroupés, « Urgence: raison » = sans attendre ; dans le réglage du projet Vercel : rien à construire quand seuls documents, tests ou scripts changent ; `tests/cadence.test.js` |
+| `scripts/tests-ecran.mjs` | Lot ecrans-recette (22/12) : lance les tests qui ouvrent un vrai navigateur (trouvés seuls dans tests/), installe Playwright et Chromium s'ils manquent ; un test sauté ou un résultat coupé = rouge ; tâche « ecrans » de la recette, relancé après chaque fusion et par `scripts/cadence.mjs` ; `tests/tests-ecran.test.js` |
 | `scripts/controle-lot.mjs` | Lot 15a (20/12) : étape de la recette ; refuse tout lot de code sans `docs/lots/LOT-<n>.json` (verdict « pro » d'un relecteur indépendant, 0 GRAVE, SHA relu, rapport commité à son empreinte) et tout code changé après la relecture ; consigne 24 (22/12) : nouveau lot refusé sans `docs/lancements/LOT-<n>.json` commitée avant le premier code et sans champ « fin » (modèle `docs/lancements/MODELE.json`) ; lot criteres-1 (22/12) : calcul comptable sans texte officiel, année ou avis d'expert-comptable, lot sans test, test retiré ou sauté sans raison = refusés ; liste des 113 critères et de qui les contrôle : `docs/lancements/CRITERES.json` |
 | `scripts/taux-bce.mjs` | Relève les moyennes annuelles BCE (série EXR, CSV) et ajoute dans config/taux-bce.json les années finies qui manquent ; refuse tout si une année déjà écrite diffère ; `--ecrire` pour écrire (point 38, 07/12) |
 | `scripts/reglages-client.mjs` | Écrit `public/reglages.js` (réglages lus par les écrans) depuis config/profil.json et config/gestion.json ; à relancer après chaque changement de ces réglages ; vérifié par tests/reglages-client.test.js (T13, 07/12) |
@@ -768,3 +769,11 @@
 | `tests/d401-tableau-preuves.test.js` | D401 : tableau des preuves (synthèse, feuilles par bien, Excel relu) |
 | `tests/d403-debits-expliques.test.js` | D403 : débit de la location déjà expliqué (remboursé, cité par le registre, échéance de l'an passé) |
 | `tests/depot-robots.test.js` | D479 : mise à jour, version cassée refusée, retour en arrière, alerte de retard des robots du PC |
+| `supabase/functions/sauvegarde/relais.js` | Relais Supabase de la sauvegarde de nuit (lot sauvegarde-directe, 22/12) : contrôle entier du jeton GitHub, lecture seule des tables en liste fixe, sans passer par Vercel |
+| `supabase/config.toml` | Réglage de la fonction Supabase « sauvegarde » : pas de jeton Supabase demandé (relais.js contrôle celui de GitHub) |
+| `supabase/functions/sauvegarde/index.ts` | Entrée de la fonction Supabase « sauvegarde » (déposée avec verify_jwt = false : relais.js contrôle le jeton GitHub) |
+| `supabase/functions/sauvegarde/reglages.json` | Seul robot admis par le relais : numéro du dépôt, branche, fichier du robot, déclencheurs, destinataire du jeton |
+| `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
+| `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
+| `scripts/comparer-voies.mjs` | Preuve à la demande : tables relues par l'ancienne voie (appli Vercel) et comparées ligne à ligne |
+| `tests/sauvegarde-directe.test.js` | Lot sauvegarde-directe : jetons faux refusés, demandes interdites, mêmes pages que l'ancienne voie, pannes, dimanche de Paris, appli en pause |

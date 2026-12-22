@@ -430,7 +430,7 @@ test('écran : page à deux tickets : le numéro du papier demandé est vraiment
       const tel = l < 700 || h < 500, p = await (await nav.newContext({ viewport: { width: l, height: h }, isMobile: tel, hasTouch: tel })).newPage(); p.setDefaultTimeout(8000);
       await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden])');
       assert.match(await vu(p, '.legende'), /^n°.0456-118-5550456/, `${l}x${h}`);
-      if (h > 740) assert.match(await vu(p, '.legende'), /Station Essai du ?Grand Pont · un des deux ?tickets ?de ?la ?page$/);
+      if (h > 740) assert.match((await vu(p, '.legende')).replace(/\s/g, ''), /StationEssaiduGrandPont·undesdeuxticketsdelapage$/); // toutes les lettres ; l'espace d'un retour à la ligne dépend de la police (recette GitHub, 22/12)
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}.png` });
       await p.waitForTimeout(700); await p.click('[data-a="grand"]'); await p.waitForSelector('.plein .legende');
       assert.match(await vu(p, '.plein .legende'), /^n°.0456-118-5550456/, `en grand ${l}x${h}`);

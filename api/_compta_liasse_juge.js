@@ -51,6 +51,9 @@ export const PAGES_JUGE = /** @type {Record<string, RegExp[]>} */ ({
   '39C': [/39 C/, /suivi/i], reintegrer: [/Divers à réintégrer/, /Totalisation/], deduire: [/Divers à déduire/, /Totalisation/],
 });
 const pageOk = (/** @type {string} */ k, /** @type {any} */ t) => typeof t === 'string' && t.length <= 60000 && (PAGES_JUGE[k] || []).every((re) => re.test(t));
+/** lot AOUV : page 2033-C de la plaquette de l'an dernier (juge de la colonne début) ; absente ou sans son repère = null avec la raison */
+const pageN1C = (/** @type {any} */ corps) => (corps.pages && pageOk('2033-C', corps.pages['2033-C']) ? { page_2033c: corps.pages['2033-C'] }
+  : { page_2033c: null, raison_2033c: corps.pages && typeof corps.pages['2033-C'] === 'string' ? 'page 2033-C de l’an dernier sans le repère « DGFiP N° 2033-C » ou trop longue' : 'page 2033-C absente de la plaquette de l’an dernier' });
 /** mots du motif tous présents dans le nom (sans casse) */
 const motifDans = (/** @type {string} */ nom, /** @type {string[]} */ mots) => mots.every((m) => nom.toLowerCase().includes(String(m).toLowerCase()));
 /** accusé de dépôt de l'exercice : le plus récent (date AAAA-MM-JJ du nom) des fichiers du dossier dont le nom porte tous les mots du motif */
@@ -63,7 +66,8 @@ export function choisirAccuse(/** @type {string[]} */ noms, /** @type {any} */ c
  * doc = « plaquette » (défaut) : sans corps, rend le PDF à lire (ou « deja » si ses pages sont rangées pour cette empreinte) ;
  * avec { octetsSha, page, pages } : range la page 2033-B et les pages du lot 29 (PAGES_JUGE).
  * doc = « precedente » : plaquette de l'an dernier ; { octetsSha, page, pages } = page 39 C et (lot A-5a-1) page 2033-A, bilan de
- * l'an dernier déposé, juge des à-nouveaux (base-juge-liasse-prec:<an> › page, page_2033a ; page sans son repère = null).
+ * l'an dernier déposé, juge des à-nouveaux, et (lot AOUV) page 2033-C, juge de la colonne début (base-juge-liasse-prec:<an> ›
+ * page, page_2033a, page_2033c ; page sans son repère = null, raison_2033c).
  * doc = « accuse » : accusé de dépôt cherché dans son dossier (motif) ; { octetsSha, texte } (base-juge-accuse:<an>).
  * @param {string} at @param {number} an @param {any} corps @param {any} [depot] @param {string} [doc]
  */
@@ -109,12 +113,12 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
     const octets = await octetsDe(at, fichier);
     if (!octets) return { ok: false, erreur: 'document introuvable dans OneDrive' };
     const sha = crypto.createHash('sha256').update(octets).digest('hex'), deja = await depot.etatLire(cle);
-    // lot A-5a-1 : plaquette de l'an dernier rangée sans sa page 2033-A (version d'avant) = relue une fois
-    if (vide) return deja && deja.sha256 === sha && (doc === 'accuse' || 'page_2033a' in deja) ? { ok: true, deja: true } : { ok: true, deja: false, nom: fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
+    // lot A-5a-1 / AOUV : plaquette de l'an dernier rangée sans sa page 2033-A ou 2033-C (version d'avant) = relue une fois
+    if (vide) return deja && deja.sha256 === sha && (doc === 'accuse' || ('page_2033a' in deja && 'page_2033c' in deja)) ? { ok: true, deja: true } : { ok: true, deja: false, nom: fichier.split('/').pop(), empreinte: sha, contenu: octets.toString('base64') };
     if (corps.octetsSha !== sha) return { ok: false, erreur: 'empreinte du PDF lu par le robot différente de celle du fichier' };
     const v = doc === 'accuse'
       ? (typeof corps.texte === 'string' && corps.texte.length <= 60000 && /Synth[eè]se de la d[eé]claration/i.test(corps.texte) ? { fichier, sha256: sha, texte: corps.texte, le: new Date().toISOString() } : null)
-      : (pageOk('39C', corps.page) ? { fichier, sha256: sha, page: corps.page, page_2033a: corps.pages && pageOk('2033-A', corps.pages['2033-A']) ? corps.pages['2033-A'] : null, le: new Date().toISOString() } : null);
+      : (pageOk('39C', corps.page) ? { fichier, sha256: sha, page: corps.page, page_2033a: corps.pages && pageOk('2033-A', corps.pages['2033-A']) ? corps.pages['2033-A'] : null, ...pageN1C(corps), le: new Date().toISOString() } : null);
     if (!v) return { ok: false, erreur: doc === 'accuse' ? 'texte de l’accusé absent ou trop long' : 'page 39 C absente ou trop longue' };
     await depot.etatEcrire(cle, v);
     const relu = await depot.etatLire(cle);

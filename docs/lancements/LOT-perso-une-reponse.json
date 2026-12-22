@@ -1,0 +1,134 @@
+{
+  "lot": "perso-une-reponse",
+  "demande": [
+    "« ensuite la page Impôts perso 2026 » : une seule réponse sur la déclaration 2026, plus « rangés » puis « pas encore relue » (constat EL-3)",
+    "une seule réponse sur ce qui manque, plus « Rien ne manque » puis « 7 cases manquantes » (constat EL-3)",
+    "Affichage seulement : aucun calcul changé (textes et choix du texte)"
+  ],
+  "existant": "public/apres-depot.js (controlesPerso) reçoit de op=archives : declarations, avis, attendue, manques. Cause lue : quand la pièce n'est pas encore attendue, manques est vide et l'écran en déduit « rangés », sans regarder declarations ni avis. public/perso.js (vueManque) dit « Rien ne manque » pour les papiers en retard seulement ; public/feuille.js et api/_signature.js disent « manquantes » pour des cases dont le chiffre n'est pas encore connu.",
+  "preuve_de_fin": "Tests qui font tourner les vrais fichiers d'écran pour chaque cas, puis en ligne sur /perso : la déclaration de l'année en cours est dite « pas encore à déposer » et aucune phrase de la page ne la contredit",
+  "cas_reels": [
+    {
+      "cas": "Revenus d'une année pas terminée (le 22/12/2026 pour 2026) : ni déclaration ni avis trouvés",
+      "attendu": "« Pas encore à déposer : la déclaration des revenus 2026 se fait en 2027 » ; déficits préremplis : « rien à relire avant le dépôt » ; jamais « rangés »",
+      "piege": false
+    },
+    {
+      "cas": "Déclaration et avis de l'année tous deux trouvés",
+      "attendu": "« Déclaration et avis des revenus … rangés », comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Déclaration trouvée, avis pas trouvé et pas encore attendu",
+      "attendu": "« Déclaration rangée ; avis pas encore attendu »",
+      "piege": true
+    },
+    {
+      "cas": "Avis trouvé, déclaration pas trouvée et pas encore attendue",
+      "attendu": "« Avis rangé ; déclaration pas trouvée »",
+      "piege": true
+    },
+    {
+      "cas": "Une pièce attendue manque",
+      "attendu": "liste orange ou rouge, inchangée",
+      "piege": false
+    },
+    {
+      "cas": "Déclaration trouvée mais jamais relue case par case",
+      "attendu": "le message « pas encore relue » reste : il est vrai",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration attendue mais introuvable",
+      "attendu": "le message « pas encore relue » reste, avec la pièce signalée manquante",
+      "piege": true
+    },
+    {
+      "cas": "Cases déjà relues, déclaration pas encore attendue",
+      "attendu": "la comparaison des déficits s'affiche, inchangée",
+      "piege": true
+    },
+    {
+      "cas": "Documents de l'année : aucun en retard, certains pas encore dus, certains à vérifier",
+      "attendu": "« Aucun papier en retard », puis le nombre pas encore dus et le nombre à vérifier ; jamais « Rien ne manque »",
+      "piege": true
+    },
+    {
+      "cas": "Documents : tout est reçu",
+      "attendu": "« Tous les papiers suivis sont reçus »",
+      "piege": false
+    },
+    {
+      "cas": "Documents : aucune case en retard mais lecture incomplète",
+      "attendu": "« Aucun papier en retard parmi ceux qui ont pu être lus », sous l'alerte rouge existante",
+      "piege": true
+    },
+    {
+      "cas": "Documents : liste vide",
+      "attendu": "« Aucun papier suivi », jamais « tous reçus »",
+      "piege": true
+    },
+    {
+      "cas": "Feuille préparée dont 7 cases n'ont pas encore leur chiffre",
+      "attendu": "« 7 cases pas encore remplies » à la feuille et dans la raison du refus de signer ; signature toujours refusée",
+      "piege": false
+    },
+    {
+      "cas": "Année terminée, dépôt ouvert ou proche (janvier à la date limite, ou au 1er septembre sans date connue) : ni déclaration ni avis trouvés",
+      "attendu": "« Déclaration des revenus … pas trouvée : à déposer cette année, ou à ranger si c'est fait » ; jamais « pas encore à déposer » ; déficits : le message du serveur reste",
+      "piege": true
+    },
+    {
+      "cas": "Jeu « On en est où ? » sans carte à traiter, papiers à venir ou à vérifier",
+      "attendu": "« Aucun papier en retard », jamais « Rien ne manque : tous tes documents sont là »",
+      "piege": true
+    },
+    {
+      "cas": "Jeu « On en est où ? » ouvert depuis /perso avec une lecture incomplète",
+      "attendu": "« Pas tout vérifié », jamais « Tu es à jour » ; même règle pour LMNP, sociétés et gestion qui partagent ce jeu",
+      "piege": true
+    },
+    {
+      "cas": "Documents : aucun en retard, au moins une case tranchée « introuvable »",
+      "attendu": "le nombre d'introuvables est dit ; jamais « tous reçus »",
+      "piege": true
+    },
+    {
+      "cas": "Bloc « Avant dépôt » sans comparaison avec l'année d'avant, alors que la feuille est préparée",
+      "attendu": "« Cases … : pas encore comparées avec … », plus « pas encore préparées »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "op=archives répond sans les listes attendues : « Réponse illisible », jamais « rangés » ; op=gestion sans groupes : message d'erreur, page pas bloquée",
+    "service_sature": "op=archives en erreur : l'erreur est dite ; le message des déficits reste celui du serveur",
+    "donnee_absente": "Pièce absente : dite « pas encore à déposer », « pas encore attendu » ou manquante selon la date, jamais rangée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a773e53e135ce1c7b (après un avis « non » de l'agent ab2b49367a55286b2)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants, justes, sans contradiction. À couvrir par les tests : « Non relu… recopier à la main » avant le dépôt, titre « Tu es à jour » du jeu, lecture incomplète déduite des données par le jeu."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot ecrans-tout-est-la relu « pro », envoyé en recette le 22/12 (434d2de6)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Aucune des 25 branches distantes les plus récentes ne modifie apres-depot.js, perso.js, feuille.js, lmnp-jeu.js, _signature.js ni _avant_depot.js (textes seulement pour ces deux derniers) ; coordinateur : chantier confié à ce fil"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Affichage seul : réponses inventées dans les tests ; contrôle en ligne par le PC de Franck"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Pièce vraiment manquante cachée (la liste orange ou rouge ne change pas, testée) ; signature permise à tort (condition inchangée, testée) ; LMNP et sociétés partagent feuille.js (texte affiché seulement s'il y a des cases préparées)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : affichage seul, aucune donnée écrite"
+    }
+  }
+}

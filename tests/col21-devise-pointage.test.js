@@ -214,11 +214,11 @@ test('MINEUR 6 : question, manque, débit à confirmer : banque bloquante ; lign
   const conf = await page({ banque: { etat: 'bloquant', bloquant: true, bloquantDebits: true, enRetard: [], sansStatut: [], aConfirmer: [{ cle: 'x' }] } });
   assert.match(conf, /1 débit à confirmer \(taux estimé\)/);
   assert.doesNotMatch(conf, /débits à justifier/);
-  assert.match(conf, /99 %/);
-  assert.match(await page({ banque: { etat: 'bloquant', bloquant: true, bloquantDebits: true, enRetard: [], sansStatut: [], facturesDevise: [{ statut: 'question' }, { statut: 'manque' }, { statut: 'rapprochée' }] } }), /2 factures en devise sans débit sûr.*99 %|99 %.*2 factures en devise sans débit sûr/s);
+  assert.match(conf, /Pas prête/);
+  assert.match(await page({ banque: { etat: 'bloquant', bloquant: true, bloquantDebits: true, enRetard: [], sansStatut: [], facturesDevise: [{ statut: 'question' }, { statut: 'manque' }, { statut: 'rapprochée' }] } }), /Pas prête.*2 factures en devise sans débit sûr/s);
   const disp = await page({ facturesDisparues: [{ id: 'z', nom: 'z.pdf' }] });
   assert.match(disp, /1 facture : fichier disparu/);
-  assert.match(disp, /99 %/);
+  assert.match(disp, /Pas prête/);
   assert.match(await page({ facturesDisparuesNonJugees: 'fichiers disparus non jugés : dossier absent' }), /fichiers disparus non vérifiés/);
 });
 

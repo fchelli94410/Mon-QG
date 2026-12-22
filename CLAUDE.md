@@ -28,7 +28,7 @@
 - Outil Mon QG nouveau invisible dans une session déjà ouverte (liste chargée à l'ouverture) : le faire appeler par un nouveau fil, ou passer par le robot ; ne jamais rester bloqué.
 
 ## Mise en ligne (décision de Franck du 04/12/2026)
-- Vercel est PAYANT (formule Pro depuis le 04/12/2026, crédit de 20 $ par mois inclus, le reste facturé à l'usage) : chaque construction coûte. Ne jamais écrire « Vercel gratuit ».
+- Vercel est GRATUIT (Hobby) depuis le 22/12/2026, décision de Franck : 0 €. Limites par 30 jours : 4 h de calcul et 10 Go envoyés par les fonctions ; au-delà, l'appli est mise en pause. Donc aucun gros fichier ni lecture en masse par l'appli : relais Supabase (sauvegarde) ou lien direct OneDrive. Ne jamais reprendre une formule payante sans son accord.
 - Une construction par heure au plus, une toutes les deux heures de 23 h à 7 h (22/12/2026, `scripts/cadence.mjs`) : la recette attend l'heure et regroupe les lots prêts ; l'heure de départ est au journal du passage. Recette verte = en ligne, sauf « Documents et tests seulement ».
 - Panne en ligne : écrire la ligne « Urgence: <raison> » dans un commit du correctif, il part dès ses tests réussis. Jamais pour un lot ordinaire.
 - Documents, tests, fiches, scripts seulement : Vercel ne construit rien (réglage « Ignored Build Step » du projet mon-qg), sauf les trois documents que l'appli lit en ligne : `docs/DECISIONS.md`, `docs/MATRICE-EXIGENCES.md`, `docs/PROMPT-CADRAGE-COMPTA.md`. Seule la branche main se construit.
@@ -60,7 +60,7 @@
 - Test bloquant sur les vrais chiffres : l'appli refait 2025 et `npm test` échoue si un total diffère des comptes Fideliance (un écran de comparaison ne suffit pas). Codé le 13/12/2026 : `tests/d72-2025-bloquant.test.js` (D92).
 - Chaque robot prend l'année en paramètre ; un test le fait tourner sur une année close (le robot du pointage ne lisait que l'année en cours, D71).
 - Aucune valeur propre à Franck dans le code (prénom, sociétés, années, biens) : tout dans `config/` ; le test T13 bloque tout nouveau cas.
-- Le test d'écran `tests/navigateur.test.js` tourne en recette avec Chromium et bloque la mise en ligne (aujourd'hui il est sauté sans Chromium ; à installer dans recette.yml).
+- Les tests d'écran tournent en recette avec Chromium et bloquent la mise en ligne (tâche « ecrans », lot ecrans-recette du 22/12/2026) ; un test d'écran sauté = refus. En local : `node scripts/tests-ecran.mjs`.
 - Aucun écran codé sans maquette validée par Franck.
 - « Fini » seulement après lecture des journaux et preuve montrée sur ses vraies données en production.
 - (Supprimé le 22/12/2026 : mise à jour du cahier et de DECISIONS seulement quand une règle de l'appli change ; LISTE-100 n'est plus mise à jour.)

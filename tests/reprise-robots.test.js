@@ -53,7 +53,7 @@ test('un seul fichier : dans ces robots, aucun appel direct de Mon QG, sauf le s
 
 test('chaque tâche qui appelle scripts/lire-qg.sh copie d’abord le dépôt', () => {
   for (const f of ROBOTS) for (const job of yml(f).split(/\n {2}(?=[\w-]+:\n)/).slice(1)) {
-    const a = job.indexOf('bash scripts/lire-qg.sh'); if (a < 0) continue;
+    const a = job.indexOf('bash scripts/lire-qg.sh', Math.max(0, job.indexOf('\n    steps:'))); if (a < 0) continue; // un réglage « env » au-dessus des étapes n'est pas un appel
     const c = job.indexOf('uses: actions/checkout@v4'); assert.ok(c > 0 && c < a, `${f} : ${job.slice(0, 30)}`);
   }
 });

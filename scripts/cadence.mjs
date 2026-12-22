@@ -137,7 +137,7 @@ function outils() {
       const mien = tete();
       const bon = bash(`git checkout -qf --detach ${sha}; git show origin/main:scripts/controle-lot.mjs > /tmp/controle-lot-attente.mjs; node /tmp/controle-lot-attente.mjs
 npm ci --no-audit --no-fund; python3 -m pip install --quiet --break-system-packages openpyxl || python3 -m pip install --quiet openpyxl
-timeout -k 30 20m npm test; git checkout -qf ${sha}`);
+timeout -k 30 20m npm test; timeout -k 30 20m node scripts/tests-ecran.mjs; git checkout -qf ${sha}`);
       if (!bon && !bash(`git checkout -qf --detach ${mien}; npm ci --no-audit --no-fund || echo "::warning::bibliothèques pas réinstallées"`)) throw new Error('retour au lot testé impossible');
       return bon;
     },
