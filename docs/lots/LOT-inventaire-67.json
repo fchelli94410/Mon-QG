@@ -1,0 +1,63 @@
+{
+ "lot": "inventaire-67",
+ "objet": "Inventaire de l'existant : statut et raison de chaque fichier de code, écran, robot et outil ; 5 vieux éléments retirés",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a47b18c5c7de62eec",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "11792fc3f3501efba535b5c2e21ca2473dfc7efa",
+ "relu": "706b93daba6b8b4d979583fdab888233de48dc37",
+ "rapport": "docs/lots/LOT-inventaire-67-relecture.md",
+ "rapport_sha256": "b1f2683661c915b36dcb30cc036e57262421dc49a596fbc6f4cfd5758c25d332",
+ "regles_comptables": "aucune : inventaire de fichiers et retrait de code mort, aucun calcul comptable changé",
+ "tests_retires": "tests/regles.test.js : 4 tests de la mémoire « en vol » retirés avec public/etat.js, qu'aucune page ne chargeait ; tests/journaux-publics.test.js : contrôle de lmnp-point.yml retiré avec ce robot ; tests/independance.test.js et tests/interdits.test.js : exception du dossier public/vendor retirée, contrôle plus strict",
+ "fin": {
+  "points": [
+   {
+    "demande": "inventaire en config",
+    "fait": true,
+    "preuve": "config/inventaire.json : fichiers, écrans, robots et outils, chacun avec statut et raison"
+   },
+   {
+    "demande": "test qui échoue si un fichier ou un outil manque ou n'a pas de statut",
+    "fait": true,
+    "preuve": "tests/inventaire.test.js ; essais de casse du relecteur dans une copie"
+   },
+   {
+    "demande": "« abandonnée » = robot désactivé ou fichier retiré, vérifié par le programme",
+    "fait": true,
+    "preuve": "tests/inventaire.test.js : les éléments abandonnés n'existent plus, retraitEnAttente vide"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Fichier neuf sans ligne, dans n'importe quel dossier suivi",
+    "fait": true,
+    "preuve": "essai du relecteur : test en échec, le message donne la ligne à ajouter"
+   },
+   {
+    "cas": "Fichier gardé qui charge un fichier promis au retrait",
+    "fait": true,
+    "preuve": "tests/inventaire.test.js, contrôles charges() et liensACouper"
+   },
+   {
+    "cas": "Élément abandonné remis dans le dépôt",
+    "fait": true,
+    "preuve": "essai du relecteur : test en échec"
+   },
+   {
+    "cas": "Tâche Windows du PC",
+    "fait": false,
+    "raison": "invisible depuis le dépôt : listée d'après la lecture du PC du 22/12/2026, pas contrôlée par le programme"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : lecture de fichiers du dépôt seulement, un JSON illisible fait échouer le test",
+   "service_sature": "sans objet : aucun service extérieur appelé par ce contrôle",
+   "donnee_absente": "tests/inventaire.test.js : élément absent, ligne absente ou raison absente font échouer le test"
+  }
+ },
+ "tests": "suite complète du 22/12/2026 sur 706b93da : 7028 réussis, 0 échec, 140 sautés en local (syntaxe, eslint, tsc, node --test)",
+ "retour_arriere": "git revert de la fusion du lot ; aucune donnée ni table changée",
+ "controle_en_ligne": "pas encore en ligne ; à faire : l'accueil et /comptes s'ouvrent, aucun robot retiré ne manque à la surveillance"
+}

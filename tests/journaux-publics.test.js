@@ -65,9 +65,6 @@ test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une
     const lancements = y.split('\n').filter((l) => /\bnode (ecran|ohm|sites|pointage-run)\.mjs/.test(l));
     assert.ok(lancements.length >= 1 && lancements.every((l) => /\.mjs > (captures|traces)\/[\w.-]+\.txt 2>&1(?: \|\| s=\$\?)?\s*$/.test(l)), f + ' : aucun autre lancement en clair');
   }
-  const p = lire('.github/workflows/lmnp-point.yml');
-  assert.ok(p.includes('> point.txt') && p.indexOf('bash scripts/verrouiller.sh point') < p.indexOf('uses: actions/upload-artifact'), 'lmnp-point.yml : liste dans un fichier chiffré');
-  for (const l of p.split('\n').filter((x) => /^\s+jq /.test(x))) assert.match(l, />>? point\.txt$/, 'lmnp-point.yml : rien dans le journal : ' + l.trim());
 });
 
 test('D120 : la clé des vraies données de test ne va qu’à la recette et à main ; la maintenance ne peut pas changer tests ni scripts', () => {

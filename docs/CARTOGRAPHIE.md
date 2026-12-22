@@ -144,7 +144,6 @@ Limite connue : la liste des outils est figée par discussion Claude ; un outil 
 | `robots-sites` | le 8 du mois | autres sites LMNP |
 | `sauvegarde` | chaque nuit vers 2 h 41 | copie des tables du cœur, sans secret, gardée 90 jours dans GitHub (`/api/home?op=garde&quoi=sauvegarde`, `api/_garde.js`) |
 | `surveillance` | à la fin de chaque robot, à chaque mise en ligne | robot raté ou appli qui ne répond plus → tâche du jour « Robot X en panne : le faire réparer par Claude » (`op=garde&quoi=alerte`) |
-| `lmnp-point` | à la demande | point LMNP (`mails-claude` retiré par RET2, C84 ; `test-mail-claude`, `methode-franck` et `regroupement-mails` retirés par RET5, C89) |
 Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des PDF, OCR Windows, pièces jointes Outlook, factures SFR/Orange.
 
 ## 7. Variables d'environnement (noms seulement, jamais les valeurs)

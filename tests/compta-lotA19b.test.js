@@ -147,5 +147,5 @@ test('A19b-6 : config : part de Montévrain en fraction réduite (sans taux), at
   // classement : une quote-part en fraction est prouvée (jamais « pièce attendue »)
   const r = classer({ compte: 'X', montant: -100, libelle: 'Sdc' }, { regles: [{ id: 'r', libelle: 'Sdc', categorie: { type: 'lmnp', compte: '614000', quotePart: 'f' } }], quotesParts: { f: Q } }); // inventé
   assert.equal(r.categorie.type, 'lmnp');
-  assert.equal(VERSION_LIASSE, 'liasse-8');
+  assert.equal(VERSION_LIASSE, 'liasse-9');
 });
