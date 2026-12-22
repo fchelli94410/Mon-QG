@@ -66,7 +66,7 @@ export function journalEntite(e) {
   if (C.courus_dat) {
     const c = e.dat && e.dat.courus;
     if (c && c.au === `${an}-12-31`) od.push({ journal: 'OD', date: `${an}-12-31`, piece: 'DAT-COURUS', lib: 'Intérêts courus du DAT (imprimés)', source: 'courus-dat', statut: 'prouve', lignes: [{ compte: C.courus_dat, debit: c.montant, credit: 0 }, { compte: C.produit_interets, debit: 0, credit: c.montant }] });
-    else statuts.push({ quoi: 'intérêts courus du DAT', statut: 'a-prouver', raison: 'courus au 31/12 non imprimés sur un relevé rangé' });
+    else statuts.push({ quoi: 'intérêts courus du DAT', statut: 'a-prouver', raison: 'courus au 31/12 non imprimés sur un relevé rangé', comptes: [C.courus_dat, C.produit_interets] });
   }
   // lot C2-2c5 : intérêts courus non échus au 31/12 IMPRIMÉS sur le relevé annuel contrôlé du compte rémunéré (entrée de documents
   // config › interets_suivants.annuel, jeu « documents-<e>-<id> ») : part de l'exercice prouvée, au centime ; à défaut, la part

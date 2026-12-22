@@ -94,3 +94,13 @@ test('2c5-5 : serveur : relevé annuel contrôlé lu dans le jeu documents-chels
   assert.ok(!jeu2.ecritures.some((e) => e.source === 'courus-n1-epargne'));
   assert.ok(jeu2.ecritures.some((e) => e.source === 'courus-n1-s2'));
 });
+
+test('2c5-6 : courus du DAT non imprimés : 518800 et 768000 restent « à prouver » même avec l\'ICNE du compte rémunéré prouvé', () => {
+  const r = journalEntite({ ...args, dat: null, epargne: { doc: 'doc:x', icne: 4321, icneAu: '2029-12-31' } });
+  const s = r.statuts.find((x) => x.quoi === 'intérêts courus du DAT');
+  assert.deepEqual(s && s.comptes, [CFG.od.courus_dat, CFG.od.produit_interets]);
+  assert.equal(r.journal.balance[CFG.od.courus_compte].statut, 'a-prouver');
+  assert.equal(r.journal.balance[CFG.od.produit_interets].statut, 'a-prouver');
+  const ok = journalEntite({ ...args, dat: { courus: { montant: 700, du: '2029-11-24', au: '2029-12-31' } }, epargne: { doc: 'doc:x', icne: 4321, icneAu: '2029-12-31' } });
+  assert.ok(!ok.statuts.some((x) => x.quoi === 'intérêts courus du DAT'));
+});
