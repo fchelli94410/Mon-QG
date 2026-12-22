@@ -785,9 +785,11 @@
           "lecteur": "releve-epargne-pro-ca",
           "compte": "chelsy-ca-excedent",
           "motif": "^\\d{4} - Relevé annuel épargne professionnelle - Chelsy Invest\\.pdf$",
-          "familles": [],
+          "familles": [
+            13
+          ],
           "couverture": "annuelle",
-          "_source": "Lot C2-2c5 (22/12/2026) : relevé annuel du compte excédent professionnel CA (« AAAA - Relevé annuel épargne professionnelle »), rangé dans le dossier unique 222 - Banque ; lu en faits par le lecteur commun (compta/faits/releve-epargne-pro.js) ; ses intérêts courus non échus imprimés au 31/12 prouvent la part de l'exercice des intérêts payés en N+1 (journal de l'entité, config journal-entites › od.interets_suivants.annuel). Aucune famille de classement (lignes de banque inchangées)."
+          "_source": "Lot C2-2c5 (22/12/2026) : relevé annuel du compte excédent professionnel CA (« AAAA - Relevé annuel épargne professionnelle »), rangé dans le dossier unique 222 - Banque ; lu en faits par le lecteur commun (compta/faits/releve-epargne-pro.js) ; ses intérêts courus non échus imprimés au 31/12 prouvent la part de l'exercice des intérêts payés en N+1 (journal de l'entité, config journal-entites › od.interets_suivants.annuel). Lot chelsy-i13 (23/12/2026) : famille 13 : les lignes « Intérêts Du Trimestre » du compte excédent sont reliées par le total des intérêts imprimé (règle commune, Σ au centime)."
         },
         {
           "id": "loyer",
