@@ -17,21 +17,24 @@
   @media (max-width: 640px) { .resume { grid-template-columns: repeat(2, minmax(0, 1fr)); } .afaire li { grid-template-columns: 1fr; gap: 4px; } .afaire .quand { text-align: left; } }
   .chiffres td { padding: 6px 8px; } .gros { font-size: 22px; font-weight: 800; }
   .champ { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin: 8px 0 14px; } .champ input { width: 130px; padding: 8px; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); font: inherit; }
-  .point { border-left: 5px solid var(--manque); padding: 10px 14px; margin: 10px 0; background: var(--fond); border-radius: 10px; } .point.fait { border-color: var(--ok); }
+  .point { border-left: 5px solid var(--manque); padding: 10px 14px; margin: 10px 0; background: var(--fond); border-radius: 10px; } .point.neutre { border-color: var(--trait); }
   .calcul td:last-child { white-space: nowrap; } .champ input[type=checkbox] { width: auto; }
+  /* tableaux larges de la Déclaration : ils défilent dans leur bloc, la page et le bandeau restent à la largeur du téléphone */
+  @media (max-width: 620px) { #app .bloc { overflow-x: auto; } }
 </style>
 </head>
 <body>
+<div id="bandeau-reconstruction" role="alert" style="background:#fdecea;color:#7a1c12;padding:10px 14px;font:600 14px/1.4 system-ui,sans-serif;text-align:center;border-bottom:2px solid #e0a29a">Anciens chiffres, non prouvés : comptabilité en reconstruction depuis la banque. Aucun total ci-dessous n'est sûr.</div>
 <div id="app"><p class="charge">Chargement…</p></div>
 <div class="feuille-ctrl" data-decl=""></div>
 <script src="/reglages.js?v=2"></script>
 <script src="/lmnp-jeu.js?v=8"></script>
 <script src="/ou-trouver.js?v=2"></script>
 <script src="/depenses.js?v=4"></script>
-<script src="/liasse-is.js?v=2"></script>
-<script src="/societe.js?v=1"></script>
+<script src="/liasse-is.js?v=3"></script>
+<script src="/societe.js?v=2"></script>
 <script src="/apres-depot.js?v=3"></script>
-<script src="/feuille.js?v=9"></script>
+<script src="/feuille.js?v=10"></script>
 <script src="/question-claude.js?v=1"></script>
 </body>
 </html>
