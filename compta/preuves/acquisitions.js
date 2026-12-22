@@ -88,12 +88,14 @@ import { figer, elements, proprietes, ecartsAuRecalcul } from './acquisitions-ou
 import { comptesSuivisEntite } from './completude.js';
 import { ouverturePrise, entreesDesPreuves } from './acquisitions-preuves.js';
 import { lesBiens as lesBiensLus, lecteurBienFec } from './acquisitions-biens.js';
+import { paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
 
 export { figer };
 
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
-export const VERSION_ACQUISITIONS = 'acquisitions-18';
+//  - lot A23b (acquisitions-19) : paiement de chaque achat dit à part (verdict_paiement, acquisitions-paiement.js) ; aucun achat ne devient prouvé.
+export const VERSION_ACQUISITIONS = 'acquisitions-19';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
@@ -120,8 +122,6 @@ const motsDans = (t, x, debut) => { const ws = net(t).split(' '), ms = net(x).sp
 const colle = (t) => net(t).replace(/ /g, '');
 /** date AAAA-MM-JJ lue en JJ/MM (texte de complétude) @param {string} d */
 const jjmm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-
-
 
 /** mots vides : MOTS_VIDES de joindre.js complétés par acquisitions.mots_vides_en_plus (articles, possessifs, points cardinaux… ; lot A-5a-2a2b) */
 const VIDES = new Set([...MOTS_VIDES, ...(CFG.mots_vides_en_plus || [])]);
@@ -488,7 +488,8 @@ export function acquisitionsLmnp(e) {
   const lignes = lire(lignesBrut, []), pieces = lire(piecesBrut, []), liens = lire(liensBrut, []), lignesGerant = lire(gerantBrut, []);
   // M4 et lot A23a : preuves données = complétude (FEC compris : fecComplet reçu ignoré) et ouverture recalculées ici ; preuves ET entrées toutes faites = ambigu (entree-illisible)
   const ambigu = preuves !== undefined && [relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouvBrut].some((v) => v !== undefined);
-  if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut, fecComplet } = entreesDesPreuves(lire(preuves, null), { an, fec, journauxOuverture }));
+  /** @type {any} */ let detail = null; const pv = preuves === undefined ? null : lire(preuves, null);
+  if (preuves !== undefined) ({ relevesCompletsJusquau, comptesRendusCompletsJusquau, sansGerant, ouverture: ouvBrut, fecComplet, completude: detail } = entreesDesPreuves(pv, { an, fec, journauxOuverture }));
   const F = lireFecAcquisitions(fec, journauxOuverture, an, cfg, fecComplet, lire(ouvBrut, null));
   if (ambigu) F.raisons.push(R('entree-illisible'));
   if (illisible) F.raisons.push(R('entree-illisible'));
@@ -587,6 +588,10 @@ export function acquisitionsLmnp(e) {
   for (const a of acquisitions) for (const i of new Set((a.paiement && a.paiement.lignes) || [])) usage.set(i, (usage.get(i) || 0) + 1);
   for (const a of acquisitions) {
     if (((a.paiement && a.paiement.lignes) || []).some((/** @type {string} */ i) => /** @type {number} */ (usage.get(i)) > 1) && !a.raisons.includes(R('paiement-ligne-reutilisee'))) a.raisons.push(R('paiement-ligne-reutilisee'));
+    // lot A23b : verdict de paiement, après le filet ; ses raisons sont aussi celles de l'achat (seul durcissement)
+    /** @type {any} */ (a).verdict_paiement = paiementAchat(a, { an, cfg, F, B, BANQUES, pieceDe: P.pieceDe, ligneDe: P.ligneDe, lignes, lignesGerant, pieces, illisible: illisible || ambigu,
+      relevesJusquau: relevesCompletsJusquau, crJusquau: comptesRendusCompletsJusquau, sansGerant, crDetail: detail && detail.comptes_rendus, declarations: pv && pv.declarations, releves: pv && pv.releves,
+      o: { net, dateOk, ecartJ, commence, montantLu, motsVendeur, vendeurColleDans, motsDoublePassage, bienPiece } });
     a.statut = a.raisons.length ? 'a-prouver' : 'prouvee';
   }
   // lignes de banque de l'exercice classées en immobilisation, reliées à aucune acquisition prouvée : rien n'est déduit
@@ -596,11 +601,11 @@ export function acquisitionsLmnp(e) {
     const m = Number.isSafeInteger(b.montant) ? -b.montant : null;
     acquisitions.push({ cle: b.id, source: 'banque', compte: b.pcg, date: b.date, montant: /** @type {any} */ (m), libelle: b.libelle ?? null, bien: B.idDe(b.bien),
       terrain: commence(b.pcg, cfg.comptes_terrain), plan: planDe({ compte: b.pcg, libelle: b.libelle }, cfg), piece: null, paiement: { lignes: [b.id], gerant: null },
-      statut: 'a-prouver', raisons: m != null && m < 0 ? [R('banque-non-reliee'), R('banque-credit-immobilisation')] : [R('banque-non-reliee')] });
+      verdict_paiement: null, statut: 'a-prouver', raisons: m != null && m < 0 ? [R('banque-non-reliee'), R('banque-credit-immobilisation')] : [R('banque-non-reliee')] });
   }
   const comptes = comparerComptes(acquisitions, F.raisons);
   const n = (/** @type {string} */ s) => acquisitions.filter((x) => x.statut === s).length;
-  return { ...base, raisons: F.raisons, completude, journal_ouverture: F.ouverture, acquisitions, comptes,
+  return { ...base, raisons: F.raisons, completude, journal_ouverture: F.ouverture, acquisitions, comptes, paiements: totauxPaiements(acquisitions),
     compte: { total: acquisitions.length, prouvees: n('prouvee'), a_prouver: n('a-prouver'), plans_a_prouver: acquisitions.filter((x) => x.plan.statut !== 'sourcee').length } };
 }
 
@@ -634,7 +639,6 @@ export function planDe(l, cfg = CFG) {
   const plan = { composant: r.id, amortissable: true, duree_ans: r.duree_ans ?? null, source: src.texte || null, source_lue: src.lue === true };
   return plan.duree_ans != null && plan.source_lue ? { ...plan, statut: 'sourcee', raisons: [] } : { ...plan, statut: 'a-prouver', raisons: [R('duree-source-non-lue')] };
 }
-
 
 /**
  * Test bloquant (action 23, lots A-5a-2a1 et A-5a-2a2) : RECALCULE le résultat complet depuis les entrées (an, fec, journaux
@@ -679,6 +683,7 @@ export function controlerAcquisitions(r, o) {
     if (a.terrain && (plan.amortissable !== false || plan.duree_ans != null)) err.push(`${a.cle} : terrain amorti`);
     if (plan.duree_ans != null && (cfg.composants_source || {}).lue !== true) err.push(`${a.cle} : durée sans source lue`);
     if (plan.statut !== 'sourcee' && !prs.length) err.push(`${a.cle} : plan à prouver sans raison`);
+    err.push(...ecartsPaiement(a, cfg));
     if (a.statut === 'prouvee') { if (rs.length) err.push(`${a.cle} : prouvée avec des raisons`); continue; }
     if (a.statut !== 'a-prouver') { err.push(`${a.cle} : statut inconnu ${a.statut}`); continue; }
     if (!rs.length) err.push(`${a.cle} : à prouver sans raison`);

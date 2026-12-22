@@ -1,7 +1,10 @@
 // Données inventées communes aux tests des lots A-5a-2a1 et A-5a-2a2 (acquisitions, action 23) ; aucun montant, nom ni compte réel
 // (dépôt public) ; chaque montant porte la marque « inventé ». Fichier découpé du test (lot A-5a-2a2b, MOYEN : fichiers ≤ 700 lignes).
+import { readFileSync } from 'node:fs';
 import { controlerAcquisitions } from '../compta/preuves/acquisitions.js';
 
+// lot A23b : une ligne de paiement porte l'id d'un compte suivi de l'entité, lu en config (1er compte LMNP), jamais écrit ici
+export const SUIVI = JSON.parse(readFileSync(new URL('../config/comptes-suivis.json', import.meta.url), 'utf8')).comptes.find((/** @type {any} */ c) => (c.entites || []).includes('LMNP')).id;
 export const biens = [{ id: 'bx', nom: 'Bourgxyz', nomCourt: 'Bourgxyz' }, { id: 'by', nom: 'Villeqrs', nomCourt: 'Villeqrs' }];
 // FEC inventé : 1 achat (bien au libellé), 1 achat sans bien, 1 achat doublé en charge, 1 entrée par apport (terrain + structure),
 // 1 à-nouveau d'immobilisation (jamais une acquisition)
@@ -22,7 +25,7 @@ export const base = { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart
 export const par = (/** @type {any} */ r, /** @type {string} */ cle) => r.acquisitions.find((/** @type {any} */ a) => a.cle === cle);
 export const ctl = (/** @type {any} */ r, /** @type {any} */ o = {}) => controlerAcquisitions(r, { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, ...complets, ...o });
 
-export const lignes = [{ id: 'L1', date: '2025-04-09', montant: -123456, pcg: '218420', type: 'lmnp', libelle: 'VIR ZORGLUB RENO', bien: 'by' }]; // inventé
+export const lignes = [{ id: 'L1', date: '2025-04-09', montant: -123456, pcg: '218420', type: 'lmnp', libelle: 'VIR ZORGLUB RENO', bien: 'by', compte: SUIVI }]; // inventé
 export const pieces = [
   { cle: 'p1', domaine: 'lmnp', type: 'facture', vendeur: 'ZORGLUB RENO SASU', date: '2025-03-05', montant: 123456, montant_verifie: true, bien: 'by' }, // inventé
   { cle: 'p2', domaine: 'lmnp', type: 'devis', vendeur: 'PLOMBIX', date: '2025-07-01', montant: 65432, montant_verifie: false, bien: 'bx' }, // inventé
@@ -32,7 +35,7 @@ export const b2 = { ...base, lignes, pieces, liens, lignesGerant: [] };
 export const c2 = (/** @type {any} */ r, /** @type {any} */ o = {}) => ctl(r, { pieces, lignes, liens, lignesGerant: [], quotePart: [], ...o });
 export const f9 = { cle: 'f9', journal: 'AC', date: '2025-03-06', compte: '218420', libelle: 'KRONKO MEUBLE', debit: 123456, credit: 0, ecriture: 'e9' }; // inventé
 export const p9 = { cle: 'p9', domaine: 'lmnp', type: 'facture', vendeur: 'KRONKO', date: '2025-03-06', montant: 123456, montant_verifie: true, bien: 'by' }; // inventé
-export const L9 = { id: 'L9', date: '2025-03-20', montant: -123456, pcg: '218420', type: 'lmnp', libelle: 'CB KRONKO', bien: 'by' }; // inventé
+export const L9 = { id: 'L9', date: '2025-03-20', montant: -123456, pcg: '218420', type: 'lmnp', libelle: 'CB KRONKO', bien: 'by', compte: SUIVI }; // inventé
 export const fec9 = [...fec, f9];
 /** fait de gérant lu et contrôlé (dépense, débit, bien by, daté) @param {string} fait @param {number} montant */
 export const gf = (fait, montant) => ({ fait, montant, controlee: true, classe: 'depense', sens: 'debit', bien: 'by', date: '2025-03-20' });

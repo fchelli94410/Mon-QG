@@ -47,6 +47,7 @@ export async function chercherFin({ depot, an, a, q, faitsDe, contient, empreint
   return { lignes, enPlus: { compte_fin: f.compte, totaux: f.totaux, sous_totaux_differents: f.sousTotaux.filter((/** @type {any} */ x) => !x.egal),
     dotations_differentes: f.dotations.filter((/** @type {any} */ x) => !x.egal), hors_lot: f.hors_lot, fec_jeu: f.fec_jeu, maj: f.maj,
     version_acquisitions: ac.version, raisons_acquisitions: ac.raisons, completude: ac.completude, comptes_acquisitions: ac.comptes, compte_acquisitions: ac.compte,
+    paiements_acquisitions: ac.paiements ?? null, // lot A23b : nombre et total par statut de paiement, jamais mélangés ; détail par ligne : verdict_paiement
     gerants_sans_jeu: ac.gerants_sans_jeu || null, source_acquisitions: 'compta/preuves/acquisitions.js (base-liasse › fin_lmnp.acquisitions)',
     dotations_jours: fl.dotations || null, // lot A28a : dotations en jours réels (compta/preuves/dotations-jours.js), 3 sommes jamais mélangées
     montant_est: 'débit de l\'acquisition de l\'exercice (centimes) ; vérifié seulement si « prouvee » ; dotations en centimes' } };
