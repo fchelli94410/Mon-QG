@@ -74,7 +74,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque case = somme des lignes prouvées ; chaque avis CFE/TF 2025 lu = débit bancaire au centime ; reste listé avec la raison.
 27. ⬜ Case 195 (dettes à plus d'un an) : anomalie du cabinet (plus grand que le total des dettes). Prévu : 23/12.
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.
-28. 🔁 Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12) ; jours réels codés, relus « pro », tests à 0 échec (lot A28a) ; attend le feu vert de mise en ligne. Mesuré : 81 lignes égales au cabinet, 12 à prouver, aucun écart sans cause.
+28. 🔁 Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12) ; jours réels codés, relus « pro », tests à 0 échec (lot A28a) ; envoyé en recette le 22/12 à 23 h 34 (commit [montant]) ; manque : mise en ligne puis passage du robot Classement (coupé) et lecture sur les vraies données. Mesuré : 81 lignes égales au cabinet, 12 à prouver, aucun écart sans cause.
    - Fini quand : dotation de chaque immobilisation recalculée en jours depuis l'action 23 = tableau du cabinet ou écart avec cause.
 59. ⬜ Article 39 C : dotation déduite plafonnée, amortissements différés (après 28). Prévu : 23/12.
    - Fini quand : dotation déduite ≤ loyers − autres charges, calculée par le programme ; ARD au 31/12/2025 = ARD 2024 lus + différé 2025 ; = 2033-B et tableau déposés, ou écart avec cause.

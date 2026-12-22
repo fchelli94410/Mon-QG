@@ -90,7 +90,7 @@ export function copieFeuille(t, ancienne = '') {
 /** copie de la référence, en entier @param {string} t */
 export function copieReference(t) {
   for (const x of 'ABCDEFGH') if (!new RegExp(`^## ${x}\\. `, 'm').test(String(t))) throw new Error(`référence tronquée : section ${x} absente`);
-  return copie(t, 'copie de REFERENCE.md, montants masqués (scripts/feuille-de-route.mjs) ; en cas de conflit avec docs/PLAN-RECONSTRUCTION.md, l’ordre écrit le plus récent de Franck gagne');
+  return copie(t, 'copie de REFERENCE.md, montants masqués (scripts/feuille-de-route.mjs) ; en cas de conflit avec docs/PLAN-RECONSTRUCTION.md, l’ordre écrit le plus récent gagne');
 }
 /** @param {string[]} args @param {string} docs @returns {number} code de sortie */
 function principal(args, docs) {

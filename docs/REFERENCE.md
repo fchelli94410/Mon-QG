@@ -1,4 +1,4 @@
-<!-- copie de REFERENCE.md, montants masqués (scripts/feuille-de-route.mjs) ; en cas de conflit avec docs/PLAN-RECONSTRUCTION.md, l’ordre écrit le plus récent de Franck gagne -->
+<!-- copie de REFERENCE.md, montants masqués (scripts/feuille-de-route.mjs) ; en cas de conflit avec docs/PLAN-RECONSTRUCTION.md, l’ordre écrit le plus récent gagne -->
 # RÉFÉRENCE UNIQUE de l'appli compta Mon QG — version 1, 21/12/2026
 
 Ce document REMPLACE, pour l'appli compta, tous les autres : cahier des charges compta, DECISIONS, LISTE-100, matrice, anciennes règles de CLAUDE.md, du skill et de la mémoire, et le plan de reconstruction (dont il reprend les règles utiles). En cas de doute : ce document gagne. Il ne change que sur un ordre écrit de Franck (« change », « arrête »), noté en bas avec sa date. Le détail technique est dans `specification.md` (même dossier), qui obéit à ce document.
