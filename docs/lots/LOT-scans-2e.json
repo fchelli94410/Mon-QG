@@ -1,0 +1,12 @@
+{
+  "lot": "scans-2e",
+  "objet": "écran Papiers à valider : papier lisible sans clic, boutons sous le papier",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "33c0e36cc7663b84a00efbafa6f8313476e8826d",
+  "relu": "028dc3dfc10573205c24b39d88a1746c0a5f3751",
+  "rapport": "docs/lots/LOT-scans-2e-relecture.md",
+  "rapport_sha256": "ea79a5bb45a17b43e5dbebcb3bd15a0284402c85feee9cd1aed9e4fdca084c40"
+}
