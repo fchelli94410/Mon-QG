@@ -2,13 +2,13 @@
   "lot": "A27",
   "objet": "Action 27 : dettes à plus d'un an (case 195) lues sur les tableaux de prêt",
   "auteur": "fil lot A-5c",
-  "relecteur": "agents a17228039110d5771 et af197e4b919101a18",
+  "relecteur": "agents a17228039110d5771 et af197e4b919101a18 et a64ad4ca595426eeb",
   "verdict": "pro",
   "graves": 0,
-  "base": "06880a3ef22f851582a2cebe0aa97f0ee4bd3c91",
+  "base": "4337cae9f9af2b60507b57826e42f5d00e901137",
   "relu": "9b98452574d9213d4fb09aef704bd879fa1edad9",
   "rapport": "docs/lots/LOT-A27-relecture.md",
-  "rapport_sha256": "95509473d0df9a58a040d8da8f314f76b7e09368a6235199a740949825c86d12",
+  "rapport_sha256": "6d313826cd17fe19c8142f33e72f10dd8f54da2fe02b0907ac7d931834a1f143",
   "fin": {
     "points": [
       {
