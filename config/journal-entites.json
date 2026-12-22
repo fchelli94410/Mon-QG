@@ -202,8 +202,8 @@
       "od": { "produit_interets": "768000", "extourne": ["518000"], "inventaire": { "journal": "OD", "titres": { "compte": "503128", "frais": "627100", "banque": "fci-ca-titres", "plusValue": "767100" } } },
       "correspondance": { "411000": "41", "401000": "40", "627100": "627501", "767100": "767300" },
       "comparer_aux": ["411000", "401000"],
-      "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "UP MY FACTORY": "CUPMY", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
-      "ventes": { "journal": "VE", "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUPMY": "706005", "CSYLOLAB": "706006" } },
+      "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "UP MY FACTORY": "CUP", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
+      "ventes": { "journal": "VE", "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUP": "706005", "CSYLOLAB": "706006" } },
       "compte_libelle": [
         { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
         { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },

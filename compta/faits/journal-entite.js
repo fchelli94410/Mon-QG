@@ -249,7 +249,7 @@ export function journalEntite(e) {
     }
   }
   // lot FCI-B3-78a-3a : écritures de ventes de l'appli depuis les factures émises lues (option ventes)
-  if (cfg.ventes) ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts });
+  if (cfg.ventes) ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv });
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
   // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
@@ -376,12 +376,16 @@ const RAISON_RATTACHEMENT = 'rattachement à la date de facture (achèvement de 
  * d'encaissement (CGI art. 269-2-c). Facture à prouver ou client non relié (un seul alias client de produits dans le client imprimé) :
  * aucune écriture, statut. Jeu absent, manques du jeu, aucune facture : statut. Libellé du 706 au grand livre sans le nom du client :
  * jambe 706 « à prouver ». Statut fixe sur la TVA collectée (virement de l'attente au lot 78a-3b). Modifie od et statuts.
- * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[] }} o
+ * À-nouveau sur un compte 418 (factures à établir de N-1, PCG) : statut sur ce compte et tous les 706 (produit peut-être déjà constaté
+ * en N-1 : extourne non vérifiée ici, jamais déduite).
+ * @param {{ an: number, cfg: any, ventes: any, gl: any, od: any[], statuts: any[], ouverture?: any[] }} o
  */
-function ventesDuJournal({ an, cfg, ventes, gl, od, statuts }) {
+function ventesDuJournal({ an, cfg, ventes, gl, od, statuts, ouverture = [] }) {
   const err = controlerVentes(cfg);
   const V = cfg.ventes, P = V.produits || {}, tous = [String(V.client), ...Object.values(P).map(String), String(V.tva_attente)];
   if (err.length) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `configuration des ventes invalide : ${err.join(' ; ')}`, comptes: tous }); return; }
+  const fae = [...new Set(/** @type {any[]} */ (ouverture).map((x) => String(x.compte)).filter((c) => c.startsWith('418')))];
+  if (fae.length) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures à établir d\'ouverture (418) : produit de N-1 peut-être facturé en N, extourne non vérifiée', comptes: [...fae, ...Object.values(P).map(String)] });
   statuts.push({ quoi: 'TVA collectée', statut: 'a-prouver', raison: 'TVA collectée : exigible à l\'encaissement (CGI art. 269-2-c), virement de l\'attente à la date du crédit au lot 78a-3b', comptes: [String(V.tva_attente), String(V.tva_collectee)] });
   if (!ventes || !ventes.lu) { statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: 'factures émises de l\'exercice non lues (jeu des factures émises absent ou d\'une autre version)', comptes: tous }); return; }
   for (const m of ventes.manques || []) statuts.push({ quoi: 'ventes', statut: 'a-prouver', raison: `factures émises : ${m}`, comptes: tous });

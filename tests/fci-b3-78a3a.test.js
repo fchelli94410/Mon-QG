@@ -86,6 +86,15 @@ test('78a-3a-8 : aliasTrouves = règle de la banque (sous-chaîne en majuscules)
   assert.equal(journalDe('CHELSY').ventes, undefined);
 });
 
+test('78a-3a-10 : à-nouveau 418 → statut sur 418 et tous les 706', () => {
+  const fec = [{ compte_fec: '418100', date: '2028-12-31', libelle_imprime: null, journal_fec: 'OD', champs: { debit: 500, credit: 0 } }, { compte_fec: '101000', date: '2028-12-31', libelle_imprime: null, journal_fec: 'OD', champs: { debit: 0, credit: 500 } }];
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: { colonnes: COL, compteurs: { lignes: 0 }, lignes: [] }, fec, releves: null, suivants: [], fiches: [], dat: null, gl: GL, ventes: { lu: true, factures: [fac('111')], manques: [] } });
+  const s = st(r, /factures à établir d'ouverture/);
+  assert.equal(s.length, 1); assert.deepEqual(s[0].comptes, ['418100', '706001', '706002']);
+  assert.equal(r.journal.balance['706001'].statut, 'a-prouver');
+  assert.equal(st(run({ lu: true, factures: [fac('111')], manques: [] }), /factures à établir/).length, 0);
+});
+
 test('78a-3a-9 : ventesDuJeu : jeu absent, autre version, manques listés, copie écartée, doc sans n° ou sans date', async () => {
   const faits = (/** @type {any} */ actif, /** @type {Record<string, any[]>} */ parDoc = {}) => ({ jeuActif: async () => actif, faitsDuDoc: async (/** @type {string} */ _t, /** @type {string} */ d) => parDoc[d] || [] });
   assert.deepEqual(await ventesDuJeu(2029, 'FCI', /** @type {any} */ (faits(null))), { lu: false, factures: [], manques: [] });
@@ -98,4 +107,7 @@ test('78a-3a-9 : ventesDuJeu : jeu absent, autre version, manques listés, copie
   assert.deepEqual(r.factures.map((f) => [f.numero, f.aProuver]), [['101', null], ['100', null]], 'copie écartée ; « ordre » non bloquant');
   assert.equal(r.manques.length, 5);
   assert.match(r.manques.join('|'), /sans n° ou sans date lue \(facture émise : date ambiguë/);
+  // version sans date d'un n° qui a une autre version datée : la version datée est bloquée (« n° en double »)
+  const r2 = await ventesDuJeu(2029, 'FCI', /** @type {any} */ (faits({ valeur: { ...v, docs: [v.docs[0], { doc: 'd5', texte_sha: 't', a_prouver: [] }] } }, { d1: fait('101', '2029-01-31'), d5: fait('101', null) })));
+  assert.match(String(r2.factures[0].aProuver), /n° en double/);
 });
