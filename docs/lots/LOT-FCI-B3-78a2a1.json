@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B3-78a2a1",
+  "objet": "écritures d'inventaire ICNE de l'appli construites depuis les valeurs imprimées lues (option od.inventaire), extourne d'ouverture à prouver",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent ae9fd5e6cca8a70ca (Sonnet), 1re relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "47edabf81731ce6bdaf2fb3cca2cdb0dfa78ce3a",
+  "relu": "cce69fee692dc9c331043fffb2635c122f303734",
+  "rapport": "docs/lots/LOT-FCI-B3-78a2a1-relecture.md",
+  "rapport_sha256": "cafbabc1ca5618300bb0422d3a91ab222a7e7f54d44701271e6728cf555b1444"
+}
