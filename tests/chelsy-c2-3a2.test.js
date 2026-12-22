@@ -28,7 +28,7 @@ test('C2-3a2-1 : cause possible : plaquette = appli + 60 % du don (don au seuil 
   const generique = (/** @type {any[]} */ ls, /** @type {any} */ p) => { const c = run(ls, p).cases['2033-B|350']; assert.doesNotMatch(c.raison, POSSIBLE); assert.equal(c.statut, 'a-prouver'); };
   generique(base, plaq({ 350: 89900 }));                                                             // autre écart
   generique(base, plaq({ 350: 24000 }));                                                             // plaquette < appli
-  generique([L('sci-n1', '350', 30000), L('don', '330', 2000100)], plaq({ 350: 1230060 }));         // au-delà du seuil fixe
+  generique([L('sci-n1', '350', 30000), L('don', '330', 2000500)], plaq({ 350: 1230300 }));         // au-delà du seuil fixe
   generique([L('sci-n1', '350', 30000), L('don', '330', 101)], plaq({ 350: 30100 }));               // 60 % non entier de centimes
   generique([...base, L('don', '330', 100000)], plaq({ 350: 90000 }));                              // deux lignes don
   generique([L('sci-n1', '350', null), L('don', '330', 100000)], plaq({ 350: 90000 }));             // appli null
@@ -47,6 +47,7 @@ test('C2-3a2-2 : impot : centimes null, a-prouver ; raison selon 352 / 354 ; com
   assert.deepEqual([ok.impot.compte_444.statut, ok.impot.compte_444.raison], ['prouve', null]);
   assert.match(run([], null, { journal: { ...JOURNAL, balance: { '512000': b(1, 0) } } }).impot.compte_444.raison, /compte absent du journal/);
   assert.equal(run([], null, { journal: null }).impot.compte_444.raison, 'journal absent');
+  assert.equal(run([], null, { journal: { ...JOURNAL, balance: { ...JOURNAL.balance, '444000': b(0, 700) } } }).impot.compte_444.centimes, -700, 'solde = débit − crédit');
   assert.match(run([], null, { cfg: { ...CFG, od: {} } }).impot.compte_444.raison, /non réglé en config/);
   const E = JE.entites.CHELSY;
   assert.ok(Object.values(E.contreparties).includes(E.od.is.compte), 'compte d\'IS de la config = contrepartie d\'une règle de banque');
