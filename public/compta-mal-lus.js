@@ -1,14 +1,13 @@
 // Onglet « Papiers » de la compta : ligne « Valider N papiers mal lus » (action 14), qui ouvre l'écran /papiers-a-valider.
-// Le nombre vient de la même route que l'écran (?op=papiers-a-valider&compte=1). Rien à valider ni à rouvrir = pas de ligne.
+// Le nombre vient de la même route que l'écran (?op=papiers-a-valider&compte=1). Rien à valider = pas de ligne.
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
   const s = (n) => (n > 1 ? 's' : '');
   /** ligne à afficher pour { attente, sans_reponse, valides }, ou null */
   const texte = (/** @type {any} */ c) => {
-    const n = c.attente, r = c.sans_reponse, v = c.valides;
+    const n = c.attente;
     if (n) return { titre: `Valider ${n} papier${s(n)} mal lu${s(n)}`, sous: 'un clic par papier', faire: true };
-    if (r) return { titre: `Revoir ${r} papier${s(r)} mal lu${s(r)}, sans réponse`, sous: 'hors des totaux tant que tu n’as pas répondu', faire: true };
-    return v ? { titre: `${v} papier${s(v)} mal lu${s(v)}, validé${s(v)} par toi`, sous: 'tu peux les rouvrir', faire: false } : null;
+    return null;
   };
   racine.ComptaVues.malLusTexte = texte;
   const dessin = (/** @type {any} */ c, ent, an, ui) => {

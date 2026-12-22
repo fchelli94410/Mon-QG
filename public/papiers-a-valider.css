@@ -98,6 +98,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #1A1C21;outline-offset:2p
   .saisir .haut{display:none}.saisir .bas{padding-bottom:0}.saisir .barre{margin-top:14px}
   .pave{margin-top:32px;gap:6px;padding-bottom:8px}.pave button{height:44px}.place,.ann{height:52px}
 }
+@media (max-width:999px) and (max-height:600px){.saisie{height:50px;font-size:30px;margin:6px 3px}.photo.p{min-height:76px}.pave{margin-top:20px}}
 /* téléphone couché : la page défile */
 @media (max-width:999px) and (max-height:480px){#app{overflow-y:auto}.ecran{height:auto;min-height:100%}.photo,.photo.p{flex:none;height:170px}.q{flex:none;overflow:visible}}
 @media (min-width:1000px){

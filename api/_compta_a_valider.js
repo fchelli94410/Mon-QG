@@ -82,7 +82,7 @@ export async function repondrePapier(b, { depot = depotSupabase(), porte = porte
     } else reponses[p.cle] = JSON.parse(JSON.stringify({ ...avant, champs, ...(b.inconnu === true ? { inconnu: true } : { inconnu: undefined, [b.champ]: b.valeur }), le: maintenant() }));
     await depot.etatEcrire(CLE_REPONSES + an, { maj: maintenant(), reponses });
     const relu = (await lireReponses(depot, an))[p.cle];
-    if (reponses[p.cle] ? !memeReponse(relu, reponses[p.cle]) : relu) return { ok: false, erreur: 'réponse non relue après écriture' };
+    if (reponses[p.cle] ? !memeReponse(relu, reponses[p.cle]) : relu) return { ok: false, erreur: 'réponse non relue après écriture', reessayer: true };
     return { ok: true, complete: repondue(relu) };
   });
 }
@@ -131,7 +131,7 @@ export async function opPapiers(op, req, res, { send, guard, isLoggedIn, jetonSe
   try {
     if (op === 'papiers-a-valider' && req.method === 'POST') {
       const r = await repondrePapier(req.body && typeof req.body === 'object' ? req.body : {}, o);
-      return send(res, r.ok ? 200 : 400, r);
+      return send(res, r.ok ? 200 : /** @type {any} */ (r).reessayer ? 500 : 400, r);
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'GET seulement' });
     if (!an || (domaine && !DOMAINES.includes(domaine))) return send(res, 400, { error: 'demande illisible' });
