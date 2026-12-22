@@ -1,0 +1,12 @@
+{
+  "lot": "memoire-file",
+  "objet": "au plus 2 recherches à la fois dans la mémoire (C185, GAR10)",
+  "auteur": "agent organisation (C185)",
+  "relecteur": "agent relecteur indépendant (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a81e7a56d9bab726ef2eb5b00fd83ad88fcf7a57",
+  "relu": "d4503a644404b423fb3874170b738630e714b196",
+  "rapport": "docs/lots/LOT-memoire-file-relecture.md",
+  "rapport_sha256": "008bdbfcac9a336c4b7748220df31b56145c81d9cbf98bdec9987cec87da2935"
+}

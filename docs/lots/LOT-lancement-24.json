@@ -1,0 +1,39 @@
+{
+  "lot": "lancement-24",
+  "objet": "Consigne 24 : fiches de lancement et de fin exigées par la recette",
+  "auteur": "fil Écrire la règle chef de projet et lead développeur",
+  "relecteur": "agents relecteurs indépendants (lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "11792fc3f3501efba535b5c2e21ca2473dfc7efa",
+  "relu": "f4e7f9b77be086c55492a6f2d12b8e69ad49e0c6",
+  "rapport": "docs/lots/LOT-lancement-24-relecture.md",
+  "rapport_sha256": "22b3069c1a4109825308716ad30902557f38aac54f913460c7aa6bf1b2be26b2",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coder le contrôle automatique de la consigne 24 : fiche de lancement et fiche de fin exigées par la recette",
+        "fait": true,
+        "preuve": "tests/controle-lot-lancement.test.js : lot sans fiche ou sans fin refusé"
+      },
+      {
+        "demande": "Appliquer le contrôle aux nouveaux lots seulement, sans bloquer les lots déjà commencés",
+        "fait": true,
+        "preuve": "test « lot commencé avant la règle : jamais bloqué »"
+      },
+      {
+        "demande": "Aligner CLAUDE.md sur les consignes en vigueur",
+        "fait": true,
+        "preuve": "CLAUDE.md : 60 mots, parallèle, relecture selon le risque ; CodeGraph laissé, décision attendue"
+      },
+      {
+        "demande": "Prévenir les autres fils avant la mise en ligne",
+        "fait": true,
+        "preuve": "dix fils prévenus à 19 h 24 (heure de Paris) ; le fil des sites par le coordinateur"
+      }
+    ],
+    "tests": "npm test : 6 389 réussis, 0 échec, 140 sautés",
+    "retour_arriere": "git revert des commits de code du lot, avec sa fiche",
+    "controle_en_ligne": "pousser un mauvais lot d'essai et voir la recette le refuser"
+  }
+}
