@@ -28,7 +28,7 @@ Monsieur Jean DUPONT
 test('2c7-1 : version du lecteur en config ; lecteur et banque changés de version', () => {
   assert.equal(VERSION_CONVENTION_LOYER, req('../config/lecteurs.json').conventionloyer);
   assert.equal(VERSION_CONVENTION_LOYER, 'convention-loyer-v1');
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-9');
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-10');
   assert.ok(LECTEURS['convention-loyer']);
 });
 

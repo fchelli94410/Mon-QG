@@ -208,7 +208,7 @@ test('FCI31c1-10 : sans_ligne : composantes > 0 des échéances de l\'exercice ;
 });
 
 test('FCI31c1-11 : version du classement, autres familles inchangées', () => {
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-9'); // lot C2-2c7 : famille 6 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-10'); // lot C2-2c7 : famille 6 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
   const autres = [L('u', '2025-01-06', -1000, '06.01 Prlv URSSAF D\'ile De France')]; // inventé
   assert.equal(juge(autres, [PRET]).u.raison, raisonFamille(3, CFG, 2025));
   const k = jeuBanqueEntite('FCI', 2025, { lignes: JAN, releves: 'jeu:r', documents: { 'pret-pge': 'jeu:p' }, annuels: [PRET] }, new Date('2026-12-21T00:00:00Z'));

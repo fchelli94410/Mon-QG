@@ -612,12 +612,12 @@
           "lecteur": "releve-assureur",
           "compte": "fci-ca-courant",
           "dossier": "216 - Rémunération et social/{an}",
-          "motif": "^\\d{4}-\\d\\d-\\d\\d - [^/]+ - (Releve annuel|Attestation fiscale) - [A-Z]{2}\\d+ - FCI\\.pdf$",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - [^/]+ - (Releve annuel|Attestation fiscale|Attestation de paiement) - (?:[A-Z]{2}\\d+|\\d{8,20}) - FCI\\.pdf$",
           "familles": [
             4
           ],
           "couverture": "annuelle",
-          "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année)."
+          "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année). Lot FCI-B3-78a5a : attestation de paiement de cotisation (n° d’adhésion en chiffres seuls, lu après « CONTRAT » dans le libellé) acceptée."
         },
         {
           "id": "conventions",
@@ -635,7 +635,7 @@
       "recherches": {
         "2025": {
           "3": "OneDrive, mails et base cherchés le 21/12/2026 : aucun appel, échéancier ni attestation Urssaf de l’exercice ; urssaf.fr non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)",
-          "4": "OneDrive (dossier de l’assureur et dossiers de la société), mails et base cherchés le 21/12/2026 : aucun appel ni attestation de l’assureur pour ces lignes",
+          "4": "OneDrive (dossier de l’assureur et dossiers de la société), mails et base cherchés le 21/12/2026, puis mails 2024-2026 de l’agence de l’assureur et dossiers impôts le 22/12/2026 : attestation de paiement de la complémentaire santé trouvée et rangée ; aucun appel ni attestation pour les autres lignes (contrats de prévoyance collectifs)",
           "5": "déclarations CA3 déposées de l’exercice cherchées dans OneDrive et les mails le 21/12/2026 : introuvables ; avis CFE et IS : recherche non notée ; impots.gouv non lu (aucun robot de site pour cet exercice, ordre du 21/12/2026)"
         }
       },
