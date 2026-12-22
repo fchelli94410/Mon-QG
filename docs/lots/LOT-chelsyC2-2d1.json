@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2d1",
+  "objet": "Cadre Valeur ajoutée du tableau 2033-E calculé depuis le journal de l'entité",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c935981180d1da18466cc2fdc810cf3da7175370",
+  "relu": "370daf7473298dee04856779593e8723d15990bb",
+  "rapport": "docs/lots/LOT-chelsyC2-2d1-relecture.md",
+  "rapport_sha256": "5ae1e60819afb5040fbbd02eeca21ed0680705f80b1f14c980e309c1b19006a7"
+}
