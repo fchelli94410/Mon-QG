@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "4a8868d1e5cb9a3ffeae5ed7056d3dbf2af8f422",
-  "relu": "6b8aa99da81211d93b781f6bdc3c17ac8ee9572f",
+  "relu": "a2b9f16d0ee7d4c394180d5465e5f96ee42e49fd",
   "rapport": "docs/lots/LOT-reprise-1-relecture.md",
-  "rapport_sha256": "2985880db3806fa1619361922b7d53a78f7273b224a55d9a70c5517c4dcd9cf7",
+  "rapport_sha256": "5d7625672861df6517f1b7e6cb7d354188cf0a2f910728db1cfa0a8b83090dd7",
   "fin": {
     "points": [
       {
@@ -24,7 +24,7 @@
       {
         "demande": "Un test par cas",
         "fait": true,
-        "preuve": "tests/lire-qg.test.js (17 tests) et tests/reprise-robots.test.js (20 tests) : un par cas de la fiche"
+        "preuve": "tests/lire-qg.test.js (14 tests) et tests/reprise-robots.test.js (19 tests) : un par cas de la fiche"
       },
       {
         "demande": "Évite les robots que les fils LMNP, FCI, Chelsy et scans modifient en ce moment",
