@@ -58,12 +58,12 @@ test('27c : tous les prêts hors bilan, ou un autre prêt sans tableau : aucun t
   assert.equal(D({ tableaux: [] }).total, null); assert.equal(D({ lus: { a: { texte: 'illisible', fichier: 'f' } } }).total, null);
 });
 
-const Q = { q: { num: 2, den: 7 } }, part = 1420000; // 49 700 × 2/7 = 14 200,00
+const Q = { q: { num: 2, den: 7 } }, part = 1420000; // 49 700 × 2/7 = 14 200,00 // inventé
 const M = (/** @type {number} */ fec, /** @type {any} */ plus = {}, q = /** @type {any} */ (Q)) => dettesPlusUnAn({ ...BASE, prets: [A], horsBilan: [], quotesParts: q, soldes: { 164001: fec }, tableaux: [{ ...T, quotePart: 'q', raison_ecart: 'arrondi du solde', nature_ecart: 'arrondi', sens_ecart: 'tableau<fec', ...plus }] });
 
 test('27c : part de l’acte et raison « arrondi » retenue par le contrôle de la case 156 : prouvée', () => {
   // solde rond et part non ronde : 48 100 dus à la clôture n'existent pas ici, on déplace la fraction
-  const q = { q: { num: 1, den: 3 } }; // 49 700 / 3 = 16 566,67 ; solde du cabinet 16 567,00
+  const q = { q: { num: 1, den: 3 } }; // 49 700 / 3 = 16 566,67 ; solde du cabinet 16 567,00 // inventé
   const r = M(1656700, {}, q);
   assert.deepEqual([r.prets[0].statut, r.prets[0].montant, r.total], ['prouvee', 1616667, 1616667]);
   assert.equal(M(part).prets[0].statut, 'prouvee'); // écart nul
