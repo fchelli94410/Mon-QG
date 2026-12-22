@@ -433,7 +433,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
         const l = liasse2033B({ an, fec: fec.lignes, ecarts: e, verdicts: v.verdicts, lignes, pieces, acceptes: ecartsPourLiasse(ECARTS_ACCEPTES, an, ANNEES_JUGEES),
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu, prets: pretsPourLiasse(an, jr) });
-        const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });
+        const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], precN1: jp, prets: pretsPourLiasse(an, jr) }); // AOUV : precN1 = 2033-C N-1
         l.f2031_jeu = await brancher2031(faitsDe(depot), an, ent, { b: l.cases, accuse: acc, plusRecentes: jg ? jg.plus_recentes || [] : [], jugeSha: jg ? jg.sha256 : null }); fusionnerLiasse(l, ent, acc); // lot A-5c-2 : cases de la 2031 déposée
         // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée) ; A-5a-3 : acquisitions (action 23)
         const FL = await import('../compta/preuves/fin-lmnp.js'), pa = jp ? jp.page_2033a || null : null;
