@@ -132,6 +132,14 @@ test('ventes-lecture-1 : référence en plusieurs mots ; n° coupé, montant ou 
   }
 });
 
+test('ventes-lecture-1 : texte d\'un scan : date sans deux chiffres et référence en plusieurs mots jamais lues (un chiffre a pu être perdu)', () => {
+  const lire = (p, origine) => { const t = tableur(p); return faitsFactureEmise({ texte: t, octetsSha: sha(t), nom: 'x', id: 'a', cfg: E, origine }); };
+  for (const date of ['21/1/2025', '1/31/2025', '2/3/2025', '3/3/2025']) { const x = lire({ date }, 'ocr'); assert.deepEqual(x.aProuver, [R.ambigue], date); assert.equal('date' in x.faits[0][1], false, date); }
+  for (const p of [{ ref: 'contrat REF0001' }, { n: '1', ref: 'OO REF0001' }, { n: '10', ref: 'll REF0001' }]) { const x = lire(p, 'ocr'); assert.equal(x.faits.length, 0, JSON.stringify(p)); assert.ok(x.aProuver.includes(R.numero)); }
+  assert.deepEqual(lire({ date: '1/31/2025', ref: 'contrat REF0001' }, 'texte').aProuver, []);
+  assert.deepEqual(lire({}, 'ocr').aProuver, []);
+});
+
 test('ventes-lecture-1 : Total HT contredit par tout le reste = Base HT imprimée ; Total HT lu gardé et signalé', async () => {
   const juste = lireFactureEmise(complet({}), O);
   assert.deepEqual([juste.ht, juste.htBasDePage, juste.aProuver], [100000, null, []]);

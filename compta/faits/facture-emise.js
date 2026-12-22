@@ -5,8 +5,8 @@
 //   1 fait « facture » : montant = Total TTC, date = date de la facture (jj/mm/aaaa, ou une seule lecture possible), reference = « Votre référence »,
 //     tiers_imprime = client (1re ligne du bloc du destinataire), champs { etiquette "facture", numero, ht, tva, taux_centiemes,
 //     siren_ok 0/1 }.
-// v2 (lot ventes-lecture-1, 22/12/2026) : date sans deux chiffres lue si une seule lecture existe au calendrier ; référence en plusieurs
-// mots ; Total HT contredit par tout le reste de la facture = Base HT imprimée (Total HT lu gardé : ht_bas_de_page, non bloquant).
+// v2 (lot ventes-lecture-1, 22/12/2026) : date sans deux chiffres lue si une seule lecture existe au calendrier, référence en plusieurs
+// mots (les deux jamais sur un scan) ; Total HT contredit par tout le reste de la facture = Base HT imprimée (Total HT lu gardé : ht_bas_de_page, non bloquant).
 // Deux modèles lus : tableur (en-tête « Date | Numéro de facture | Votre référence » puis la ligne des valeurs ; « Total HT »,
 // « Total TVA », « Total TTC » ; taux sous « Taux TVA ») et « FACTURE N°n » (« Date d'émission : », « Référence client : »,
 // « Facturé à : », « TVA (t%) », « Total TTC » ; HT = la seule valeur de la colonne « Montant HT » quand une seule ligne est imprimée).
@@ -68,7 +68,7 @@ const lecturesDate = (d) => {
   const [a, b] = [m[1].padStart(2, '0'), m[2].padStart(2, '0')];
   return [...new Set([iso(`${a}/${b}/${m[3]}`), iso(`${b}/${a}/${m[3]}`)].filter((x) => x !== null))];
 };
-/** la suite du n° est bien une référence, jamais un morceau de n° coupé par la lecture d'un scan (lot ventes-lecture-1). Un seul mot :
+/** la suite du n° est bien une référence, pas un morceau de n° coupé (lot ventes-lecture-1). Un seul mot :
  * tout, sauf un chiffre collé à des lettres (« 1REF ») ou un mot de moins de 4 signes qui commence par un chiffre. Plusieurs mots : le
  * premier a au moins deux lettres au début, 40 caractères au plus, ni montant ni €, et la date est en chiffres
  * @param {string} r @param {string} date */
@@ -92,7 +92,8 @@ function baseConfirmee(lignes, tva, ttc) {
 }
 
 /**
- * @param {string} texte @param {{ siren?: string, taux?: string[] }} [o] siren de l'entité, taux légaux (« 20 », « 5.5 »…)
+ * @param {string} texte @param {{ siren?: string, taux?: string[], ocr?: boolean }} [o] siren de l'entité, taux légaux (« 20 », « 5.5 »…) ; ocr : texte lu
+ *   sur un scan, un chiffre peut manquer : ni date sans deux chiffres, ni référence en plusieurs mots
  */
 export function lireFactureEmise(texte, o = {}) {
   const t = String(texte || ''), lignes = t.split(/\r?\n/), aProuver = [];
@@ -127,7 +128,7 @@ export function lireFactureEmise(texte, o = {}) {
       const v = lignes.slice(ie + 1).find((l) => l.trim());
       // 3 valeurs (date, n°, référence) : sinon n° non lu
       const m = v && /^\s*(\S+)\s+(\d{1,6})\s+(\S+(?: \S+)*)\s*$/.exec(v);
-      if (m && referenceSure(m[3], m[1])) { dateBrute = m[1]; lu.numero = m[2]; lu.reference = m[3]; lu.pos = t.indexOf(/** @type {string} */ (v)); }
+      if (m && referenceSure(m[3], m[1]) && !(o.ocr && m[3].includes(' '))) { dateBrute = m[1]; lu.numero = m[2]; lu.reference = m[3]; lu.pos = t.indexOf(/** @type {string} */ (v)); }
       // client : 1re ligne en majuscules entre la ligne de l'émetteur (1re ligne non vide) et le titre « FACTURE »
       const i0 = lignes.findIndex((l) => l.trim()), it = lignes.findIndex((l) => /^\s*\|?\s*FACTURE\s*\|?\s*$/.test(l));
       const c = lignes.slice(i0 + 1, it > i0 ? it : ie).map((l) => l.trim()).find((l) => /[A-Z]{2}/.test(l) && l === l.toUpperCase() && !/\d{5}/.test(l));
@@ -146,9 +147,10 @@ export function lireFactureEmise(texte, o = {}) {
   if (/\bAVOIR\b/i.test(t) || lignes.some((l) => /Total|TVA|Montant/i.test(l) && /[-\u2212]\s?\d/.test(l))) aProuver.push(RAISONS_FACTURES.avoir);
   if (!lu.numero) aProuver.push(RAISONS_FACTURES.numero);
   const possibles = lecturesDate(dateBrute);
-  if (possibles && possibles.length === 2) aProuver.push(RAISONS_FACTURES.ambigue);
+  const ambigue = !!possibles && (possibles.length === 2 || (!!o.ocr && possibles.length === 1)); // scan : un chiffre a pu être perdu
+  if (ambigue) aProuver.push(RAISONS_FACTURES.ambigue);
   else lu.date = possibles ? possibles[0] || null : dateBrute ? iso(dateBrute) : null;
-  if (!lu.date && !(possibles && possibles.length === 2)) aProuver.push(RAISONS_FACTURES.date);
+  if (!lu.date && !ambigue) aProuver.push(RAISONS_FACTURES.date);
   if (!lu.client) aProuver.push(RAISONS_FACTURES.client);
   if (lu.ht === null || lu.tva === null || lu.ttc === null) aProuver.push(RAISONS_FACTURES.montants);
   else {
@@ -166,7 +168,7 @@ const nomLu = (nom) => { const m = /^(?:(\d{4}-\d\d-\d\d)|(\d{4})) - Facture (\d
 export function faitsFactureEmise(f) {
   if (!/^[0-9a-f]{64}$/.test(String(f.octetsSha))) throw new Error('facture émise : empreinte du fichier invalide');
   const texte = String(f.texte || ''), texteSha = sha(texte), cfg = f.cfg || {};
-  const lu = lireFactureEmise(texte, { siren: cfg.siren, taux: cfg.taux });
+  const lu = lireFactureEmise(texte, { siren: cfg.siren, taux: cfg.taux, ocr: f.origine === 'ocr' });
   /** @type {[string, any][]} */ const faits = [];
   if (lu.numero) faits.push([cleFait({ type: 'facture-emise', sha: f.octetsSha, position: lu.pos, version: VERSION_FACTURE_EMISE }), {
     ...(lu.ttc !== null ? { montant: lu.ttc } : {}), ...(lu.date ? { date: lu.date } : {}), ...(lu.reference ? { reference: lu.reference } : {}),
