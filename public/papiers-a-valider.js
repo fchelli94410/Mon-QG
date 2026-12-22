@@ -16,7 +16,7 @@
 
   /** S : papiers de la visite, rang, écran (oui, choix, ecrire, fin, liste), valeur choisie, valeur tapée, dernière réponse */
   const S = { banque: /** @type {any[]} */ ([]), tous: /** @type {any[]} */ ([]), papiers: /** @type {any[]} */ ([]), i: 0, ecran: 'oui', direct: false, choisi: null, montant: '', date: { j: '', m: '', a: '' }, sur: 'j', dernier: /** @type {any} */ (null), page: 0 };
-  let verrou = 0, recalculer = false, envoi = Promise.resolve(), grand = false, echec = false, perime = false, nouveau = true;
+  let verrou = 0, recalculer = false, envoi = Promise.resolve(), grand = false, echec = false, perime = false, nouveau = true, efface = 0;
   const attente = /** @type {any[]} */ ([]), vus = new Set(); // réponses pas encore confirmées ; papiers dont l'image s'est affichée
   const papier = () => S.papiers[S.i], question = () => R.question(papier());
 
@@ -83,11 +83,20 @@
     if (valeur === null || r.complete) { S.i++; S.page = 0; }
     ouvrir();
   }
+  /** « pas de montant sur ce papier » : papier fini, rien d'autre à demander, dans aucun total */
+  function sansMontant() {
+    const p = papier();
+    S.dernier = { i: S.i, champ: 'montant', avant: p.reponse, inconnu: false, page: S.page, titre: 'Pas de montant sur ce papier', qui: nom(p) };
+    p.reponse = { ...(p.reponse || {}), inconnu: false, sans_montant: true, complete: true };
+    envoyer({ cle: p.cle, champ: 'montant', sans_montant: true });
+    S.i++; S.page = 0;
+    ouvrir();
+  }
   function annuler() {
     const d = S.dernier, p = S.papiers[d.i], g = p.gardee || {};
     p.reponse = d.avant; S.i = d.i; S.page = d.page; S.dernier = null;
     // papier rouvert : le serveur reprend ce qu'il gardait, « je ne sais pas » compris ; sinon la réponse est retirée
-    if (!d.inconnu) envoyer({ cle: p.cle, champ: d.champ, ...(g[d.champ] === undefined ? { annuler: true } : { valeur: g[d.champ] }), ...(g.inconnu ? { inconnu: true } : {}) });
+    if (!d.inconnu) envoyer({ cle: p.cle, champ: d.champ, ...(g[d.champ] !== undefined ? { valeur: g[d.champ] } : d.champ === 'montant' && g.sans_montant ? { sans_montant: true } : { annuler: true }), ...(g.inconnu ? { inconnu: true } : {}) });
     else if (!g.inconnu) envoyer({ cle: p.cle, annuler: true });
     ouvrir();
   }
@@ -139,7 +148,7 @@
   function ecranChoix(q, e) {
     const vues = q.choix.filter((c) => c.cadre).length, m = q.champ === 'montant', nl = q.choix.filter((c) => !c.toi).length, plusieurs = nl > 1, deux = { ton: 'info', texte: `${nl > 2 ? 'Trois' : 'Deux'} lectures différentes : ${vues > 1 ? 'regarde les lignes encadrées' : vues ? 'regarde la ligne encadrée' : 'regarde le papier'}.` };
     const n = e.note && (m || e.note.ton === 'alerte') ? e.note : plusieurs ? deux : e.note;
-    return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Quel est le bon total ?' : 'Quelle est la bonne date ?'}</h2><div class="choix">${q.choix.map((c, i) => `<button class="o" data-a="choisir" data-i="${i}" aria-pressed="${S.choisi === c.valeur}"><span>${esc(R.texte(q.champ, c.valeur))}</span><small>${esc(majuscule(c.intitule))}</small></button>`).join('')}<button class="o t" data-a="ecrire">${m ? 'Écrire un autre montant' : 'Écrire une autre date'}</button></div>${n ? noteHtml(n) : ''}</div>
+    return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Quel est le bon total ?' : 'Quelle est la bonne date ?'}</h2><div class="choix">${q.choix.map((c, i) => `<button class="o" data-a="choisir" data-i="${i}" aria-pressed="${S.choisi === c.valeur}"><span>${esc(R.texte(q.champ, c.valeur))}</span><small>${esc(majuscule(c.intitule))}</small></button>`).join('')}<button class="o t" data-a="ecrire">${m ? 'Autre montant, ou aucun' : 'Écrire une autre date'}</button></div>${n ? noteHtml(n) : ''}</div>
       <div class="bas">${annulerHtml()}<div class="duo">${boutonValider(q, e)}<button class="b" data-a="inconnu">Je ne sais pas</button></div></div>`;
   }
   /** bouton bleu seulement si rien ne contredit la valeur */
@@ -149,7 +158,7 @@
     const champ = m ? `<div class="saisie" role="status" aria-label="Total">${esc(S.montant)}<i></i>€</div>` : `<div class="jma">${cases.map(([k, t]) => `<button data-a="case" data-k="${k}" aria-pressed="${S.sur === k}">${t}<b>${esc(S.date[k])}</b></button>`).join('')}</div>`;
     const touches = ['1', '2', '3', '4', '5', '6', '7', '8', '9', m ? ',' : '', '0', 'effacer'];
     return `<div class="q"><h2 class="titre" tabindex="-1">${m ? 'Écris le total du papier' : 'Écris la date du papier'}</h2>${champ}${e.note ? noteHtml(e.note) : e.erreur ? noteHtml({ ton: 'alerte', gras: e.erreur, texte: '' }) : S.dernier && !S.montant && !S.date.j ? annulerHtml() : ''}</div>
-      <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}">${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${boutonValider(q, e)}</div></div>
+      <div class="bas"><div class="duo"><button class="b rv" data-a="${q.choix.length ? 'retour' : 'inconnu'}">${q.choix.length ? 'Revoir' : 'Je ne sais pas'}</button>${m && !S.montant ? `<button class="b" data-a="aucun"${vus.has(papier().cle) ? '' : ' disabled'}>Pas de montant sur ce papier</button>` : boutonValider(q, e)}</div></div>
       <div class="pave">${touches.map((t) => (t ? `<button data-a="touche" data-t="${t}"${t === 'effacer' ? ` aria-label="Effacer">${svg(IC.effacer, 26)}` : `>${t}`}</button>` : '<span class="v"></span>')).join('')}</div>`;
   }
   function ecranFin() {
@@ -158,7 +167,7 @@
       <h2 class="titre" tabindex="-1">${S.tous.length ? 'C’est terminé' : 'Aucun papier à valider'}</h2><p>${ok.length ? `${pl(ok.length, 'papier')} ${ok.length > 1 ? 'validés' : 'validé'}.` : ''}${sans.length ? ` ${sans.length} sans réponse : ${sans.length > 1 ? 'ils n’entrent' : 'il n’entre'} dans aucun total.` : ''}</p></div>
       <div class="bas">${annulerHtml()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${sans.length ? `<button class="b" data-a="sans">${sans.length > 1 ? `Voir les ${sans.length} papiers sans réponse` : 'Voir le papier sans réponse'}</button>` : ''}${ok.length ? '<button class="lien" data-a="liste">Un papier validé peut toujours être rouvert.</button>' : ''}</div>`;
   }
-  const ecranListe = () => `<div class="liste">${S.tous.map((p) => (p.reponse && p.reponse.complete ? `<button class="o" data-a="rouvrir" data-cle="${esc(p.cle)}"><div><span>${esc(nom(p))}</span><small>${esc(p.questions.filter((q) => p.reponse[q.champ] !== undefined).map((q) => R.texte(q.champ, p.reponse[q.champ])).join(' · '))}</small></div><small>Rouvrir</small></button>` : '')).join('')}</div>`;
+  const ecranListe = () => `<div class="liste">${S.tous.map((p) => (p.reponse && p.reponse.complete ? `<button class="o" data-a="rouvrir" data-cle="${esc(p.cle)}"><div><span>${esc(nom(p))}</span><small>${esc(p.reponse.sans_montant ? 'Pas de montant sur ce papier' : p.questions.filter((q) => p.reponse[q.champ] !== undefined).map((q) => R.texte(q.champ, p.reponse[q.champ])).join(' · '))}</small></div><small>Rouvrir</small></button>` : '')).join('')}</div>`;
 
   function dessiner(neuf = false) {
     const simple = S.ecran === 'fin' || S.ecran === 'liste', q = simple ? null : question(), e = simple ? null : valeurEnCours();
@@ -232,11 +241,12 @@
       if (boite.dataset.cadrage !== cadrage) {
         const g = R.cadrage({ l: zone.clientWidth, h: zone.clientHeight }, im, c, im.ecrit);
         feuille.style.width = `${im.l * g.k}px`; feuille.style.height = `${im.h * g.k}px`; feuille.style.marginTop = `${Math.max(0, g.y)}px`;
+        zone.style.overflowX = c ? '' : 'hidden'; // sans ligne à encadrer, seules des marges blanches dépassent : pas de barre
         boite.dataset.cadrage = cadrage; ou = [-g.x, -g.y];
       }
       [zone.scrollLeft, zone.scrollTop] = ou;
       // rien ne se valide avant que le papier soit à l'écran
-      if (!vus.has(p.cle)) { vus.add(p.cle); verrou = Math.max(verrou, Date.now() + VERROU); const b = app.querySelector('[data-a="valider"]'); if (b) /** @type {any} */ (b).disabled = !valeurEnCours().valeur; }
+      if (!vus.has(p.cle)) { vus.add(p.cle); verrou = Math.max(verrou, Date.now() + VERROU); const b = app.querySelector('[data-a="valider"]'); if (b) /** @type {any} */ (b).disabled = !valeurEnCours().valeur; const s = app.querySelector('[data-a="aucun"]'); if (s) /** @type {any} */ (s).disabled = false; }
       const suivant = S.papiers[S.i + 1];
       if (suivant) image(suivant, 0).catch(() => {}); // papier suivant prêt d'avance
     } catch (e) { if (boite.isConnected) etat.innerHTML = `<div>${esc(String((e && e.message) || e))}<button class="b" data-a="image">Rouvrir le papier</button></div>`; }
@@ -278,7 +288,7 @@
 
   // ——— gestes
   function taper(t) {
-    if (question().champ === 'montant') S.montant = R.taperMontant(S.montant, t);
+    if (question().champ === 'montant') { S.montant = R.taperMontant(S.montant, t); if (!S.montant) efface = Date.now(); }
     else { const r = R.taperDate(S.date, S.sur, t); S.date = r.x; S.sur = r.sur; }
     dessiner();
   }
@@ -297,6 +307,8 @@
     if (a === 'grand') return voirEnGrand();
     if (a === 'page-' || a === 'page+') { S.page = Number(b.parentElement.dataset.n) + (a === 'page+' ? 1 : -1); return dessiner(); }
     if (a === 'inconnu') return repondre(null);
+    // montant effacé à l'instant : ce bouton vient de prendre la place de « Valider »
+    if (a === 'aucun') return Date.now() < efface + VERROU ? undefined : sansMontant();
     if (a === 'corriger') { S.dernier = null; return aller('choix'); }
     if (a === 'ecrire') { S.dernier = null; return aller('ecrire'); }
     if (a === 'case') { S.sur = b.dataset.k; S.date = { ...S.date, [S.sur]: '' }; return dessiner(); }
