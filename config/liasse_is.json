@@ -1158,6 +1158,196 @@
     ],
     "raison": "amortissement dérogatoire possible (compte {n}) : cadre non calculé"
    }
+  ],
+  "_source_cases": "Lot C2-2c3 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c3.md) : cases une à une prouvées à 0 seulement par l'absence de tout compte des préfixes p (balance, statuts du journal, réglages à prouver, alternatives) ; aucun montant calculé. Libellés et renvois : notice 2033-NOT-SD millésime 2026 ; comptes : PCG 2025 (108 compte de l'exploitant, 644 / 646 rémunération et cotisations de l'exploitant, 445 TVA, 612 crédit-bail, 6615 intérêts des comptes courants, 14 provisions réglementées, 28 / 68 amortissements et dotations, 29 / 39 / 49 / 59 dépréciations).",
+  "cases": [
+   {
+    "formulaire": "2033-A",
+    "cases": [
+     "066"
+    ],
+    "p": [
+     "49"
+    ],
+    "raison": "dépréciation possible (compte {n}) : amortissements et provisions des avances versées non calculés"
+   },
+   {
+    "formulaire": "2033-A",
+    "cases": [
+     "086"
+    ],
+    "p": [
+     "59"
+    ],
+    "raison": "dépréciation possible (compte {n}) : amortissements et provisions des disponibilités non calculés"
+   },
+   {
+    "formulaire": "2033-A",
+    "cases": [
+     "094"
+    ],
+    "p": [
+     "486",
+     "49"
+    ],
+    "raison": "charges constatées d'avance ou dépréciation (compte {n}) : amortissements et provisions non calculés"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "209",
+     "215",
+     "217"
+    ],
+    "p": [
+     "70"
+    ],
+    "raison": "chiffre d'affaires (compte {n}) : part à l'export non calculée"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "255",
+     "347",
+     "348"
+    ],
+    "p": [
+     "20",
+     "28",
+     "68"
+    ],
+    "raison": "immobilisation incorporelle, amortissement ou dotation (compte {n}) : détail des dotations non calculé"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "259"
+    ],
+    "p": [
+     "14",
+     "687",
+     "787"
+    ],
+    "raison": "provision réglementée possible (compte {n}) : provision fiscale non calculée"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "260"
+    ],
+    "p": [
+     "6281"
+    ],
+    "raison": "cotisation possible (compte {n}) : part syndicale et professionnelle non calculée"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "380"
+    ],
+    "p": [
+     "108",
+     "644",
+     "646"
+    ],
+    "raison": "compte de l'exploitant (compte {n}) : cotisations personnelles non calculées"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "247"
+    ],
+    "p": [
+     "6615"
+    ],
+    "raison": "intérêts de comptes courants (compte {n}) : part excédentaire non calculée"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "249",
+     "251"
+    ],
+    "p": [
+     "612",
+     "613"
+    ],
+    "raison": "redevance ou loyer (compte {n}) : crédit-bail possible, fractions de loyers non calculées"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "318"
+    ],
+    "p": [
+     "28",
+     "68"
+    ],
+    "raison": "amortissement ou dotation (compte {n}) : part excédentaire non calculée"
+   },
+   {
+    "formulaire": "2033-B",
+    "cases": [
+     "997",
+     "998",
+     "999"
+    ],
+    "p": [
+     "70",
+     "74"
+    ],
+    "raison": "produit d'exploitation (compte {n}) : activité taxée au tonnage non exclue"
+   },
+   {
+    "formulaire": "2033-D",
+    "cases": [
+     "601",
+     "603",
+     "605",
+     "607"
+    ],
+    "p": [
+     "14",
+     "15",
+     "29",
+     "39",
+     "49",
+     "59",
+     "68",
+     "78"
+    ],
+    "raison": "provision, dépréciation ou dotation (compte {n}) : majorations exceptionnelles non calculées"
+   },
+   {
+    "formulaire": "2033-D",
+    "cases": [
+     "325",
+     "327",
+     "381",
+     "399",
+     "690",
+     "691",
+     "692",
+     "693"
+    ],
+    "p": [
+     "108",
+     "644",
+     "646"
+    ],
+    "raison": "compte de l'exploitant (compte {n}) : cadres de l'exploitant non calculés"
+   },
+   {
+    "formulaire": "2033-D",
+    "cases": [
+     "374",
+     "378"
+    ],
+    "p": [
+     "445"
+    ],
+    "raison": "TVA (compte {n}) : montants de TVA non calculés"
+   }
   ]
  }
 }

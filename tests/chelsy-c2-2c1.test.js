@@ -34,8 +34,8 @@ const IDS = LIASSE_CASES.cases.filter((c) => (c.formulaire === '2033-C' && /^(I|
 test('C2-2c1-1 : titres en à-nouveau seulement, prouvés : 480 / 486 / 490 / 496 = montant, justes ; cases sans compte à 0 justes ; « dont » 601-607 hors règle', () => {
   const c = run(journal(BASE));
   for (const id of ['2033-C|480', '2033-C|486', '2033-C|490', '2033-C|496']) { assert.equal(c[id].appli, 700, id); assert.equal(c[id].statut, 'juste', id); }
-  for (const id of IDS.filter((x) => !/\|(480|486|490|496|601|603|605|607)$/.test(x))) { assert.equal(c[id].appli, 0, id); assert.equal(c[id].statut, 'juste', id); }
-  for (const id of ['2033-D|601', '2033-D|607', '2033-D|870']) // 2033-C III et 2033-D I-B : lot C2-2c2 (zéro prouvé)
+  for (const id of IDS.filter((x) => !/\|(480|486|490|496)$/.test(x))) { assert.equal(c[id].appli, 0, id); assert.equal(c[id].statut, 'juste', id); }
+  for (const id of ['2033-D|870']) // 2033-C III et 2033-D I-B : lot C2-2c2 ; 601-607 : lot C2-2c3 (zéro prouvé)
     assert.equal(c[id].statut, 'a-prouver', id);
 });
 
