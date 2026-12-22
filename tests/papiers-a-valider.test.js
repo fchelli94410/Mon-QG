@@ -136,7 +136,7 @@ async function scene() {
     papier({ cle: 'k3', questions: [{ champ: 'date', choix: [c('2025-06-12', k[1])] }] }),
     papier({ cle: 'k4', vendeur: null, page: null, pages: 2, ratio: null, note: { montant: null, date: null }, questions: [{ champ: 'montant', choix: [] }, { champ: 'date', choix: [] }] }),
   ];
-  const posts = /** @type {any[]} */ ([]), etat = { panne: 0, refus: 0, lent: 0, sansImage: false, image: /** @type {any} */ (null) };
+  const posts = /** @type {any[]} */ ([]), etat = { panne: 0, refus: 0, lent: 0, muet: '', listes: 0, sansImage: false, image: /** @type {any} */ (null) };
   const s = http.createServer(async (req, res) => {
     const u = new URL(String(req.url), 'http://x'), json = (/** @type {number} */ n, /** @type {any} */ j) => { res.writeHead(n, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
     try {
@@ -148,6 +148,8 @@ async function scene() {
         if (etat.lent) await new Promise((ok) => setTimeout(ok, etat.lent));
         const x = JSON.parse(b), p = papiers.find((y) => y.cle === x.cle); posts.push(x); if (p) p.reponse = gardee(p, x); return json(200, { ok: true });
       }
+      if (u.pathname === '/api/home') etat.listes++;
+      if (u.pathname === '/api/home' && etat.muet) { if (etat.muet === 'coupe') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.write('{"papiers":['); } else if (etat.muet === '500') return json(500, { message: 'base saturée' }); else if (etat.muet === '401') return json(401, {}); else if (etat.muet === 'autre') return json(200, { papiers: 'x' }); return undefined; }
       if (u.pathname === '/api/home') return json(200, { an: 2025, papiers, banque: BANQUE });
       const f = u.pathname === '/papiers-a-valider' ? '/papiers-a-valider.html' : u.pathname, data = await readFile(new URL('../public' + f, import.meta.url));
       res.writeHead(200, { 'Content-Type': TYPES[f.slice(f.lastIndexOf('.'))] || 'application/octet-stream' }); return res.end(data);
@@ -470,4 +472,32 @@ test('écran : ticket montré seul, sa place dite ; page entière à un clic, sa
       await p.close();
     }
   } finally { await nav.close(); x.s.close(); }
+});
+
+test('écran : liste qui n’arrive pas : arrêt après 20 s, message et « Réessayer », jamais « aucun papier » ; un seul essai par appui (22/12/2026)', { skip: !chromium && 'Chromium absent', timeout: 60000 }, async () => {
+  const x = await scene(), nav = await chromium.launch();
+  try {
+    for (const muet of ['rien', 'coupe']) {
+      const p = await (await nav.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.setDefaultTimeout(8000);
+      x.etat.muet = muet; x.etat.listes = 0;
+      await p.clock.install(); await p.goto(x.url); await p.waitForTimeout(300);
+      await p.clock.fastForward(19000); assert.match(await p.innerText('#app'), /Chargement/, muet);
+      await p.clock.fastForward(1500); await p.waitForSelector('.attente button');
+      assert.match(await p.innerText('#app'), /met trop de temps à répondre[\s\S]*Réessayer[\s\S]*Retour aux papiers/);
+      assert.doesNotMatch(await p.innerText('#app'), /Aucun papier|terminé/);
+      if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/attente-${muet}.png` });
+      assert.equal(x.etat.listes, 1, 'aucun nouvel essai tout seul');
+      x.etat.muet = ''; await p.dblclick('.attente button'); await p.waitForSelector('.feuille:not([hidden])');
+      assert.deepEqual([x.etat.listes, await p.innerText('.compte')], [2, '1 / 4']);
+      await p.clock.fastForward(30000); assert.equal(await p.locator('.attente').count(), 0, 'la limite s’arrête avec la réponse');
+      await p.close();
+    }
+    const p = await (await nav.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.setDefaultTimeout(8000);
+    for (const [muet, m, n] of [['500', /base saturée/, 1], ['autre', /répondu 200/, 1], ['401', /Reconnecte-toi/, 0]]) { x.etat.muet = String(muet); await p.goto(x.url); await p.waitForFunction(() => !/Chargement/.test(document.body.innerText)); assert.match(await p.innerText('#app'), /** @type {RegExp} */ (m)); assert.equal(await p.locator('.attente button').count(), n); }
+    // attente dépassée en rouvrant un papier : réponses déjà parties, et une fenêtre redimensionnée ne redessine pas l'ancien écran
+    x.etat.muet = ''; x.papiers.splice(0, 4, papier({ reponse: { montant: 4890, complete: true } })); await p.goto(x.url); await p.waitForSelector('.fin'); await p.waitForTimeout(700); await p.click('[data-a="liste"]'); await p.waitForTimeout(700);
+    x.etat.muet = '500'; await p.click('[data-a="rouvrir"]'); await p.waitForSelector('.attente button'); await p.setViewportSize({ width: 800, height: 500 }); await p.waitForTimeout(200);
+    assert.equal(await p.locator('.attente button').count(), 1);
+    x.etat.muet = ''; await p.click('.attente button'); await p.waitForSelector('.fin'); assert.deepEqual(x.papiers[0].reponse, { montant: 4890, complete: true });
+  } finally { await nav.close(); x.s.closeAllConnections(); x.s.close(); }
 });

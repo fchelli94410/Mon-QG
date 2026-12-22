@@ -6,7 +6,7 @@
   const R = window.PapiersRegles, app = document.getElementById('app'), qs = new URLSearchParams(location.search);
   const ent = qs.get('e') || 'lmnp', an = /^20\d\d$/.test(qs.get('an') || '') ? qs.get('an') : new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4);
   const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
-  const API = '/api/home?op=papiers-a-valider', RETOUR = `/compta?e=${encodeURIComponent(ent)}&o=2&an=${an}`, VERROU = 600;
+  const API = '/api/home?op=papiers-a-valider', RETOUR = `/compta?e=${encodeURIComponent(ent)}&o=2&an=${an}`, VERROU = 600, ATTENTE_MAX = 20000;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const svg = (d, t = 20, plus = '') => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${plus}>${d}</svg>`;
   const IC = { retour: '<path d="M15 5l-7 7 7 7"/>', oui: '<path d="M5 13l4 4L19 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>', loupe: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
@@ -351,13 +351,29 @@
 
   /** liste des papiers de l'année ; un échec est dit à l'écran, rien d'autre n'est montré */
   async function charger() {
+    const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), ATTENTE_MAX);
     try {
-      const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin' }), j = await r.json().catch(() => ({}));
+      const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin', signal: arret.signal }), j = await r.json().catch(() => ({}));
+      if (arret.signal.aborted) throw new Error('réponse coupée');
       if (r.status === 401) { app.innerHTML = '<p class="attente">Reconnecte-toi à <a href="/" style="text-decoration:underline">Mon QG</a>, puis reviens ici.</p>'; return false; }
       if (!r.ok || !Array.isArray(j.papiers)) throw new Error(j.message || `Le serveur a répondu ${r.status}.`);
       S.banque = j.banque; S.tous = j.papiers.map((p) => ({ ...p, an: Number(an) }));
       return true;
-    } catch (e) { app.innerHTML = `<p class="attente">Les papiers ne s’affichent pas : ${esc(String((e && e.message) || e))}<br><a href="${RETOUR}" style="text-decoration:underline">Retour aux papiers</a></p>`; return false; }
+    } catch (e) {
+      S.papiers = []; // rien n'est redessiné par-dessus ce message
+      const cause = arret.signal.aborted ? 'le serveur met trop de temps à répondre.' : esc(String((e && e.message) || e));
+      app.innerHTML = `<div class="attente" role="alert"><p>Les papiers ne s’affichent pas : ${cause}</p><button class="b oui">Réessayer</button><p><a href="${RETOUR}" style="text-decoration:underline">Retour aux papiers</a></p></div>`;
+      const b = /** @type {any} */ (app.querySelector('button'));
+      b.addEventListener('click', () => { app.innerHTML = '<p class="attente">Chargement…</p>'; demarrer(); }, { once: true });
+      b.focus();
+      return false;
+    } finally { clearTimeout(minuteur); }
   }
-  charger().then((ok) => { if (!ok) return; S.papiers = S.tous.filter((p) => R.question(p)); if (S.papiers.length) ouvrir(); else aller('fin'); });
+  /** visite depuis le début : au chargement de la page et après « Réessayer » (jamais tout seul : la base est peut-être saturée) */
+  async function demarrer() {
+    if (!await charger()) return;
+    S.papiers = S.tous.filter((p) => R.question(p)); S.i = 0; S.page = 0; S.dernier = null;
+    if (S.papiers.length) ouvrir(); else aller('fin');
+  }
+  demarrer();
 })();
