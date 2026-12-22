@@ -204,7 +204,7 @@
       "compte_libelle": [
         { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
         { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },
-        { "regles": ["fci-prevoyance"], "noms": { "AXA FRANCE": "646200", "RETRAITE SUPPLEMENTA": "646210" } },
+        { "regles": ["fci-prevoyance"], "noms": { "AXA FRANCE": "646200", "RETRAITE SUPPLEMENTA": "646210" }, "natures": { "retraite": "646210", "prevoyance": "646220" } },
         { "regles": ["fci-impots"], "noms": { "3310CA3": "445510", "CFE": "635110" } },
         { "regles": ["fci-titres"], "noms": { "VENTE": "503128", "ACHAT": "503128", "COUPON": "764000", "COUPONS": "764000" } }
       ]
