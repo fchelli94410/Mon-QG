@@ -36,7 +36,7 @@ jobs:
           persist-credentials: false
       - name: Mettre la mémoire à jour
         run: |
-          COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
+          COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, en_attente, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
           # 22/12 : un tour planté laisse son verrou, et « deja_en_cours » ensuite ne prouve rien : un tour raté sans vraie
           # synchro après lui = robot rouge et alerte (avant : une réponse illisible comptait comme « fini », en vert)
           RATE=0
