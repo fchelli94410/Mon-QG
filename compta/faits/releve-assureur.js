@@ -50,7 +50,7 @@ export function lireReleveAssureur(texte) {
 
 /**
  * Lot FCI-B3-78a5a : 3e forme, « ATTESTATION DE PAIEMENT DE COTISATION » (assureur santé, aucune forme v1 vue).
- * n° d'adhésion = ligne non vide IMMÉDIATEMENT après la ligne « Adhésion », faite de 8 à 20 chiffres ; un seul n° distinct.
+ * n° d'adhésion = ligne non vide IMMÉDIATEMENT après la ligne « Adhésion », faite de 12 à 20 chiffres (borne basse : le libellé de banque colle d’autres chiffres après le n°) ; un seul n° distinct.
  * total = ligne « Total de(s) cotisation(s) … : M € » lue une seule fois ; versements = lignes entières « jj/mm/aaaa M € »
  * (la date imprimée est la date d'EFFET de la cotisation, pas celle du paiement) ; année = année commune de toutes ces dates.
  * @param {string} t
@@ -63,7 +63,7 @@ function lirePaiement(t) {
     if (!/^[ \t]*Adh[ée]sion[ \t]*$/.test(lignes[i])) continue;
     let j = i + 1;
     while (j < lignes.length && !lignes[j].trim()) j++;
-    const m = j < lignes.length ? /^[ \t]*(\d{8,20})[ \t]*$/.exec(lignes[j]) : null;
+    const m = j < lignes.length ? /^[ \t]*(\d{12,20})[ \t]*$/.exec(lignes[j]) : null;
     if (m) numeros.add(m[1]);
   }
   const tb = [...t.matchAll(new RegExp(`^[ \\t]*Total de\\(s\\) cotisation\\(s\\)[^:\\n]*:[ \\t]*(${M})[ \\t]*€[ \\t]*$`, 'gm'))];

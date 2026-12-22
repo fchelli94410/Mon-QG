@@ -1,4 +1,5 @@
 // Lot FCI-B3-78a5a (plan /mnt/project-files/refaire-zero/fci/plan-B3-78a5a.md v1.1 « pro ») : attestation de paiement de cotisation
+// Libellés de banque : nom de l'assureur repris de la règle de config/classement-entites.json (famille 4), comme tests/fci31e1-assureur.test.js.
 // d'un assureur (n° d'adhésion en chiffres seuls) ; famille 4 reliée si le libellé porte « CONTRAT » + ce n°. Données INVENTÉES.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import { jugerBanqueEntite, reglesDe, PAR_TOTAL_CONTRAT, raisonFamille } from '.
 import { entreeDe } from '../api/_compta_faits_documents.js';
 
 const CFG = reglesDe('FCI');
-const N = '0000012345678901', N2 = '0000012345678'; // inventés (N2 = préfixe de N)
+const N = '0000012345678901', N2 = '000001234567'; // inventés (N2 = préfixe de N, 12 chiffres)
 const att = ({ num = N, num2 = null, total = '30,50', lignes = ['01/07/2025 10,50 €', '01/08/2025 10,00 €', '01/09/2025 10,00 €'], titre = true, saut = '' } = {}) => `
 M UTILISATEUR
 ${titre ? 'ATTESTATION DE PAIEMENT DE COTISATION' : 'AUTRE DOCUMENT'}
@@ -46,7 +47,7 @@ test('78a5a-3 : config : motif accepte « Attestation de paiement » + n° en ch
   assert.ok(m.test(`2026-02-01 - Assureur - Attestation de paiement - ${N} - FCI.pdf`));
   assert.ok(m.test('2026-04-11 - AG2R - Releve annuel - RA000000000011 - FCI.pdf'));
   assert.ok(!m.test(`2026-02-01 - Assureur - Echeancier 2026 - ${N} - FCI.pdf`));
-  assert.ok(!m.test('2026-02-01 - Assureur - Attestation de paiement - 1234 - FCI.pdf'));
+  assert.ok(!m.test('2026-02-01 - Assureur - Attestation de paiement - 12345678901 - FCI.pdf'));
 });
 
 const L = (id, date, montant, libelle) => ({ id, compte: 'fci-ca-courant', date, montant, libelle });
@@ -70,4 +71,11 @@ test('78a5a-5 : ligne en plus, remboursement, n° sans « CONTRAT », lettre col
   assert.equal(juge([L('c', '2025-07-03', -1050, `03.07 Prlv AXA France Vie SA | XCONTRAT${N}00`)], [ASS([DOC(N, 1050)])]).c.raison, raisonFamille(4, CFG, 2025));
   assert.equal(juge([PR('d', '2025-07-03', -1050, '0000099999999999')], [ASS([DOC(N, 1050)])]).d.raison, raisonFamille(4, CFG, 2025));
   assert.match(juge(LIG, [ASS([DOC(N, 3050), DOC(N2, 3050, 'doc:p2')])]).a1.raison, /plusieurs n° de contrat imprimés ou plusieurs documents/);
+});
+
+test('78a5a-6 : n° de moins de 12 chiffres jamais pris (lecteur et libellé) ; document au n° préfixe seul relie seulement si « CONTRAT » + ce n°', () => {
+  assert.match(lireReleveAssureur(att({ num: '12345678901' })).aProuver.join(), /format non lu/);
+  assert.equal(juge([PR('e', '2025-07-03', -1050, '12345678901')], [ASS([DOC('12345678901', 1050)])]).e.raison, raisonFamille(4, CFG, 2025));
+  // limite écrite (règle l. 209) : sans borne de fin, le n° préfixe à 12 chiffres est reconnu ; le total au centime reste exigé
+  assert.match(juge(LIG, [ASS([DOC(N2, 9999)])]).a1.raison, /somme des lignes du contrat différente/);
 });

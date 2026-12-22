@@ -94,7 +94,7 @@ test('FCI31d2-6 : B refusée si deux factures du client reliées par A ont le m�
   assert.equal(par.c.raison, R.candidats); assert.equal(par.d.raison, R.qualifier); assert.equal(par.e.raison, R.clientNonLu);
 });
 
-test('FCI31d2-7 : jeu banque-entite-9 (famille 6, lot C2-2c7) : compteur ventes_reliees, créances au 31/12, autres familles inchangées', () => {
+test('FCI31d2-7 : jeu banque-entite (famille 6, lot C2-2c7) : compteur ventes_reliees, créances au 31/12, autres familles inchangées', () => {
   assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-10'); // lot C2-2c7 : famille 6
   const v = [V('doc:801', '801', '2025-03-10', 'CLIENT ALPHA', 120000)]; // inventé
   const autre = L('z', '2025-03-03', -3500, '04.03 Cotis Offre Compte à composer Pro | Facture N°2500000000001'); // inventé

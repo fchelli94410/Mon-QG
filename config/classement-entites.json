@@ -612,7 +612,7 @@
           "lecteur": "releve-assureur",
           "compte": "fci-ca-courant",
           "dossier": "216 - Rémunération et social/{an}",
-          "motif": "^\\d{4}-\\d\\d-\\d\\d - [^/]+ - (Releve annuel|Attestation fiscale|Attestation de paiement) - (?:[A-Z]{2}\\d+|\\d{8,20}) - FCI\\.pdf$",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - [^/]+ - (Releve annuel|Attestation fiscale|Attestation de paiement) - (?:[A-Z]{2}\\d+|\\d{12,20}) - FCI\\.pdf$",
           "familles": [
             4
           ],
