@@ -15,7 +15,7 @@ import { estLocataire } from './_locataires.js';
 import { lireGroupe, LIBELLES_VENDEURS, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
 import { CLE_PLACE, CLE_SCAN } from './_compta_scans.js';
 import { motsDeBanque, vendeurDans } from '../compta/preuves/joindre.js';
-import { CLE_REPONSES, cleReponse, enDoute, questionsDe, repondue, sansPreuve, valeurOk } from '../compta/preuves/a-valider.js';
+import { CLE_REPONSES, cleReponse, enDoute, numeroSur, questionsDe, repondue, sansPreuve, valeurOk } from '../compta/preuves/a-valider.js';
 
 const LARGEUR = 1400, ENVOI_MAX = 4_000_000; // octets : l'hébergeur refuse une réponse au-delà de 4,5 Mo
 const jourParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -28,18 +28,29 @@ const lireReponses = async (/** @type {any} */ depot, /** @type {number} */ an) 
 /** papiers de l'écran : ceux en doute, et tout papier déjà répondu (relecture 2g : une réponse reste visible et peut être rouverte) @param {any[]} pieces @param {any} reponses */
 const enQuestion = (pieces, reponses) => pieces.filter((p) => enDoute(p) || reponses[p.cle]);
 
-/** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any }} [o] */
-export async function listePapiers({ an, domaine = null }, { depot = depotSupabase() } = {}) {
-  const [notees, reponses, b] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an), depot.etatLire(`base-banque:${an}`)]);
+/** lignes de banque où chercher le paiement : celles de la société (année et suivante, déjà passées par le robot), sinon celles des biens @param {any} depot @param {number} an @param {string | null} domaine @param {any} [faits] */
+async function lignesDeBanque(depot, an, domaine, faits) {
+  if (!domaine || domaine === 'lmnp' || domaine === 'perso') { const b = await depot.etatLire(`base-banque:${an}`); return b && Array.isArray(b.lignes) ? b.lignes : []; }
+  const f = faits || depot.faits || (!(depot.etat instanceof Map) && process.env.SUPABASE_URL ? await import('./_faits.js').then((m) => m.creerFaits(m.stockageQgEtat())) : null);
+  if (!f) return [];
+  const { chercherBanqueEntite } = await import('./_compta_faits_releves.js');
+  const r = /** @type {any[]} */ (await Promise.all([an, an + 1].map((a) => chercherBanqueEntite(a, domaine.toUpperCase(), {}, '', f))));
+  // relevés de l'année du papier pas encore passés : banque dite « pas encore lue », même si l'année suivante l'est (relecture 1)
+  return r[0].enPlus && r[0].enPlus.jeu ? r.flatMap((x) => x.lignes || []).filter((l) => l.statut !== 'annulee') : []; // virement rejeté puis annulé : pas un paiement
+}
+
+/** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any, faits?: any }} [o] */
+export async function listePapiers({ an, domaine = null }, { depot = depotSupabase(), faits } = {}) {
+  const [notees, reponses, lignes] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an), lignesDeBanque(depot, an, domaine, faits)]);
   const pieces = enQuestion(notees, reponses), shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
   /** @type {Map<string, any>} */ const lus = new Map();
   // par petits groupes : chaque valeur porte deux textes entiers
   for (let i = 0; i < shas.length; i += 20) for (const [k, v] of await lireGroupe(depot, shas.slice(i, i + 20).flatMap((s) => [CLE_SCAN + s, CLE_PLACE + s]))) lus.set(k, v);
-  const lignes = b && Array.isArray(b.lignes) ? b.lignes : [], { avec, motsCles } = motsDeBanque(LIBELLES_VENDEURS);
+  const { avec, motsCles } = motsDeBanque(LIBELLES_VENDEURS);
   const papiers = pieces.map((p) => {
     const mots = avec(motsCles(p.vendeur));
     const s = lus.get(CLE_SCAN + p.empreinte_fichier) || null, r = reponses[p.cle] || null;
-    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, avoir: p.montant < 0 || p.type === 'avoir', note: { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null }, nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
+    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, numero: numeroSur(p, s), theme: p.theme || null, avoir: p.montant < 0 || p.type === 'avoir', note: { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null }, nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
       reponse: r ? { ...(r.montant === undefined ? {} : { montant: r.montant }), ...(r.date === undefined ? {} : { date: r.date }), ...(r.inconnu ? { inconnu: true } : {}), ...(r.sans_montant ? { sans_montant: true } : {}), complete: repondue(r) } : null };
   });
   return { an, papiers, banque: lignes.map((/** @type {any} */ l) => [l.date_achat || l.date, l.montant, l.libelle]) };

@@ -33,6 +33,7 @@ export function lireGrandLivre(texte) {
   /** @type {{ compte: string, lib: string, debit: number, credit: number, solde: number, position: number }[]} */ const comptes = [];
   /** @type {{ position: number, raison: string }[]} */ const refus = [];
   let pos = 0, courant = null;
+  /** @type {ReturnType<typeof lireEcrituresGrandLivre> | null} */ let ecr = null; // lot FCI-B3-33-1e : lu une fois, seulement si besoin
   const lignes = String(texte).split('\n');
   // colonnes imprimées (elles se décalent d'une page à l'autre, avec le mot « Total ») : fins des colonnes débit, crédit, solde
   // lues sur la ligne Total à trois montants la plus proche ayant le même retrait du mot « Total » ; jamais supposées
@@ -52,21 +53,34 @@ export function lireGrandLivre(texte) {
     const t = /^\s+Total\s+(?!des |du )(.*)$/.exec(l);
     if (t && courant) {
       const mm = [...l.matchAll(new RegExp(MT, 'g'))], m = mm.map((x) => centimes(x[0]));
-      let d = null, k = null, s = null;
+      let d = null, k = null, s = null, garde = false;
       if (m.length === 3) [d, k, s] = m;
       else if (m.length === 2) {
         // deux montants : débit ou crédit selon la colonne imprimée du premier ; le second doit être dans la colonne du solde
         const f = colonnes(i), fin = (/** @type {RegExpMatchArray} */ x) => /** @type {number} */ (x.index) + x[0].length;
+        let creditCol = false;
         if (f) {
           const a = fin(mm[0]), b = fin(mm[1]), pres = (/** @type {number} */ x, /** @type {number} */ c1, /** @type {number} */ c2) => Math.abs(x - c1) + 8 < Math.abs(x - c2);
+          creditCol = pres(b, f[1], f[2]);
           if (pres(b, f[2], f[1])) {
             s = m[1];
             if (pres(a, f[0], f[1])) [d, k] = [m[0], 0];
             else if (pres(a, f[1], f[0]) && pres(a, f[1], f[2])) [d, k] = [0, m[0]];
           }
         }
+        // lot FCI-B3-33-1e (gl-entite-v4) : colonnes non décisives (aucune ligne Total à 3 montants de même retrait, ou page aux
+        // colonnes décalées) : SIGNE imprimé du solde (2e montant = 1er → débit seul ; = −1er → crédit seul), retenu seulement si les
+        // écritures du compte lues par le solde progressif (au moins une, aucune refusée) ont le même débit et le même crédit au centime
+        if ((d === null || k === null) && !creditCol && m[0] !== null && m[1] !== null && m[0] > 0 && (m[1] === m[0] || m[1] === -m[0])) {
+          const [dd, kk] = m[1] === m[0] ? [m[0], 0] : [0, m[0]];
+          ecr = ecr || lireEcrituresGrandLivre(texte);
+          const es = ecr.ecritures.filter((x) => x.compte === courant.compte), nr = ecr.refus.filter((x) => x.compte === courant.compte).length;
+          if (es.length && !nr && es.reduce((t, x) => t + x.debit, 0) === dd && es.reduce((t, x) => t + x.credit, 0) === kk) [d, k, s] = [dd, kk, m[1]];
+          else garde = true;
+        }
       }
-      if (d === null || k === null || s === null || d - k !== s) refus.push({ position: pos, raison: `total du compte ${courant.compte} : solde imprimé ≠ débit − crédit ou montants illisibles` });
+      if (garde) refus.push({ position: pos, raison: `total du compte ${courant.compte} : solde imprimé par signe seul, écritures du compte ≠ total imprimé (ou absentes, ou refusées)` });
+      else if (d === null || k === null || s === null || d - k !== s) refus.push({ position: pos, raison: `total du compte ${courant.compte} : solde imprimé ≠ débit − crédit ou montants illisibles` });
       else comptes.push({ ...courant, debit: d, credit: k, solde: s, position: pos });
       courant = null;
     }

@@ -45,11 +45,12 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
   if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
   log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
-  let c = 0, plaquetteEnErreur = false;
+  let c = 0, plaquetteEnErreur = false, jurEnErreur = false;
   for (const s of SORTES) {
     if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
     const cs = await rangerPieces(an, entite, s, appel, log);
     if (s === 'liasse' && cs) plaquetteEnErreur = true;
+    if (s === 'jur' && cs) jurEnErreur = true; // lot C2-FG1b-1 : conditions PME lues sur le jeu jur
     c = Math.max(c, cs);
   }
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
@@ -61,6 +62,7 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   if (!(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite].liasse)) { log(`liasse appli ${entite} ${an} : aucun réglage, sautée`); return c; }
   // plaquette non rangée à ce passage : la comparer à un ancien jeu donnerait des « justes » périmés
   if (plaquetteEnErreur) { log(`liasse appli ${entite} ${an} : plaquette non rangée à ce passage, sautée`); return 1; }
+  if (jurEnErreur) { log(`liasse appli ${entite} ${an} : pièces juridiques non rangées à ce passage, sautée`); return 1; }
   const l = await appel(`op=liasseentite&an=${an}&entite=${entite}`, {});
   if (!l.ok) { log(`::error::liasse appli ${entite} ${an} : ${sansChiffre(l.erreur)}`); return 1; }
   const on = (/** @type {boolean} */ x) => (x ? 'oui' : 'non');

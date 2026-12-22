@@ -1,0 +1,17 @@
+{
+  "lot": "A27",
+  "demande": [
+    "Action 27 : case 195 (dettes à plus d'un an) = capital restant dû à plus d'un an des tableaux de prêt au centime",
+    "Action 27 : écart avec le cabinet listé",
+    "Réussir du premier coup : lister tous les cas sur les vrais papiers et les faire contrôler avant de coder"
+  ],
+  "existant": "Lecteur unique des tableaux de prêt et capital restant dû (compta/preuves/prets-bilan.js), textes des tableaux déjà rangés en base (base-juge-prets), renvois de la 2033-A déjà lus (liasse-pages.js) : réutilisés, aucun nouveau lecteur",
+  "preuve_de_fin": "Après le robot « Classement » en ligne : la case 195 porte le détail prêt par prêt, chaque montant égal à la ligne imprimée du tableau de la banque (liste hors dépôt refaire-zero/attendu-a27.md, écrite avant le code), et l'écart avec la case déposée",
+  "controles": {
+    "etapes_avant": { "ok": true, "preuve": "Actions 18, 19 et 20 (tableaux de prêt lus) cochées ; lot A-5c-2 relu, en attente de recette" },
+    "fichiers_libres": { "ok": true, "preuve": "Branches distantes comparées le 22/12 ; le fil LMNP a répondu n'avoir rien de non poussé dans liasse.js" },
+    "donnees_acces": { "ok": true, "preuve": "Tableaux des six prêts présents en base, lignes de fin d'exercice suivant relues une par une" },
+    "risques": { "ok": true, "preuve": "Dette née après la clôture, tableau remplacé, quote-part non prouvée, autre emprunt au bilan : chacun a son test et reste « à prouver »" },
+    "retour_arriere": { "ok": true, "preuve": "git revert du lot : la case 195 redevient « contrôle différent » sans détail, aucune donnée effacée" }
+  }
+}

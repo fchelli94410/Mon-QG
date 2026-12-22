@@ -2,6 +2,7 @@
 // « Classement » (compta/preuves/scans.mjs). Op POST scansrobot de api/compta.js, réservée à ce robot :
 //   { demander: [sha], v }          → { manquants: [sha] } : scans pas encore lus par cette version (lu une fois = rangé)
 //   { ranger: { sha256, id, nom, modifie, pages1, pages2 }, v } → texte-ocr:<sha> (textes masqués), relu après écriture
+//   { attendus: true, an }          → { fichiers: [id] } : fichiers des pièces encore sans preuve, à lire même si leur nom porte une autre année
 //   { finir: true, an }             → pièces notées sans preuve sur leur ancien texte rejugées, puis liens recalculés ; aPlacer = scans des
 //                                     pièces encore en doute dont la place des lignes n'est pas rangée (empreintes seulement)
 //   { placer: { sha256, pages }, v } → place-ocr:<sha> : place de chaque ligne sur la page droite, pour l'encadrer (écran « Papiers à valider »)
@@ -93,6 +94,11 @@ export async function repondreScans(b, { depot = depotSupabase(), porte = porteE
     const r = await rejugerScans(depot, an);
     const l = r.prouvees ? await recalculerLiens(depot, an, maintenant()) : null;
     return { ok: true, ...r, ...(l ? { reliees: l.reliees } : {}) };
+  }
+  if (b && b.attendus === true) {
+    const an = Number(b.an);
+    if (!Number.isInteger(an) || an < 2015 || an > 2100) return { ok: false, erreur: 'année illisible' };
+    return { ok: true, fichiers: [...new Set((await piecesDeLAnnee(depot, an)).filter(enDoute).map((p) => String(p.fichier)))] };
   }
   const v = String((b && b.v) || '');
   if (!VERSION.test(v)) return { ok: false, erreur: 'version illisible' };

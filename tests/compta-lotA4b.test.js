@@ -146,5 +146,5 @@ test('serveur : attestation rangée avec sa version de lecture (relue si la vers
 });
 
 test('version de la liasse changée (lecteur des intérêts changé : base-liasse refaite)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-5'); // lot A-4c
+  assert.equal(VERSION_LIASSE, 'liasse-6'); // lot A-4c
 });

@@ -285,3 +285,24 @@ test('vider : un lot refusé par l\'hébergeur est redécoupé ; seule l\'entré
   assert.equal(c.compte.ecrits, 11);
   assert.equal(c.compte.erreurs, 1);
 });
+
+test('scan nommé d’une autre année, mais qui porte une pièce en doute de l’année : lu pour le second lecteur, sans rien changer au juge ni à ses compteurs (22/12/2026)', async () => {
+  const w = monde(), sans = await passage(monde(), depotMemoire());
+  w.fichiers.set('X1', { dossier: 'BienA', nom: '2026-08-06 - Facturette.pdf', modifie: '2026-08-06T10:00:00Z', contenu: 'tickets // inventé' });
+  w.fichiers.set('X2', { dossier: 'BienA', nom: '2026-08-07 - Autre.pdf', modifie: '2026-08-07T10:00:00Z', contenu: 'rien de 2025 // inventé' });
+  const depot = depotMemoire(), lancer = async (/** @type {any} */ liste) => {
+    const a = appli(w, depot), journal = /** @type {string[]} */ ([]), lec = lecteurs();
+    const appel = async (/** @type {string} */ q, /** @type {any} */ corps) => (q === 'op=scansrobot' ? liste : a.appel(q, corps));
+    const r = await etapePieces({ an: AN, attendues, inter: { piecesBiens: {} }, appel, cache: creerCache({ appel }), versions, lecteurs: { ...lec, pdf: (/** @type {Buffer} */ o) => ({ ...lec.pdf(o), ...(o.length ? { relues: 1 } : {}) }) }, log: (l) => journal.push(l), horloge: HORLOGE });
+    return { r, a, journal };
+  };
+  const { r, a, journal } = await lancer({ ok: true, fichiers: ['X1', 'B1', 'absent'] });
+  assert.ok(r.scans?.some((/** @type {any} */ s) => s.id === 'X1' && s.sha), 'donné au second lecteur');
+  assert.ok(!r.scans?.some((/** @type {any} */ s) => s.id === 'X2'), 'aucune pièce en doute : jamais ouvert');
+  assert.ok(journal.some((l) => /autre année par leur nom : 1 listé\(s\), 1 lu\(s\), 0 injoignable/.test(l)), journal.join('\n'));
+  assert.equal(JSON.stringify(r.jp?.verdicts), JSON.stringify(JSON.parse(sans.resultat).verdicts), 'même jugement');
+  assert.equal(a.n.piecebien, 6);
+  assert.equal((await lancer({ ok: true, fichiers: ['X1'] })).a.n.piecebien, 0, 'lu une fois : pas retéléchargé');
+  const panne = await lancer({ ok: false });
+  assert.ok(!panne.r.scans?.some((/** @type {any} */ s) => s.id === 'X1') && panne.journal.some((l) => /liste indisponible, non lus/.test(l)));
+});

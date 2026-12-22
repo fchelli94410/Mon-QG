@@ -1,0 +1,12 @@
+{
+  "lot": "securite-1",
+  "objet": "test bloquant : aucune donnée personnelle nouvelle dans le dépôt public (action 52)",
+  "auteur": "Claude Opus (fil Contrôler la sécurité des données)",
+  "relecteur": "agent indépendant (sonnet), relecture 3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "11792fc3f3501efba535b5c2e21ca2473dfc7efa",
+  "relu": "691b89749ec6ac81daeeb8fcf35e883210d22ec8",
+  "rapport": "docs/lots/LOT-securite-1-relecture.md",
+  "rapport_sha256": "2418bbb06760fd05fb34309606df54340f696148f6886fcaa8962803714cd054"
+}

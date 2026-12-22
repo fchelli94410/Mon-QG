@@ -36,6 +36,9 @@ const EXEMPLES = [
   ['ambigu : 2 pièce(s) du vendeur au montant ; une ligne du vendeur au montant reste sans pièce hors de la période du groupe', 'ambigu-ligne-hors-periode'],
   ['ambigu : ligne candidate pour plusieurs vendeurs ou montants', 'ambigu-ligne-plusieurs-groupes'],
   ['aucune ligne au montant dans la fenêtre de dates', 'aucune-ligne-au-montant'],
+  ['document sans demande de paiement (devis, attestation ou tableau de prêt)', 'document-sans-demande-de-paiement'], // lot A-15
+  ['fenêtre de paiement au-delà de la dernière ligne lue de l’année', 'fenetre-au-dela-des-lignes'], // lot A-15
+  ['commission retenue par la plateforme sur ses versements : aucun paiement séparé en banque', 'commission-retenue-sur-versements'], // lot A-15
   ['vendeur absent du libellé des lignes au montant', 'vendeur-absent-libelle'],
   ['lignes du vendeur au montant déjà prises par d’autres pièces', 'lignes-deja-prises'],
   ['ambigu : 2 pièce(s) du vendeur au montant pour 3 ligne(s) candidate(s) sur la période ; 2 ligne(s) dans la fenêtre −10/+35 jours de la pièce', 'ambigu-mensuel'],
@@ -107,7 +110,7 @@ const piecesJeu = [
   P('p2', '2025-04-08', 41200, 'Zorglub Peinture'), // inventé
   P('p3', '2025-04-20', 9900, 'Vendeur Seul') // inventé
 ];
-const lignesJeu = [L('b1', '2025-03-10', -4200, 'PRLV FOURNISSEUR ESSAI')]; // inventé
+const lignesJeu = [L('b1', '2025-03-10', -4200, 'PRLV FOURNISSEUR ESSAI'), L('b9', '2025-12-31', -100, 'X')]; // inventé (b9 : lignes lues jusqu'à la fin de l'année)
 
 test('A-13 : compteur : un gérant relie une pièce que joindre ne reliait pas ; avant 1, après 2 ; raisons comptées par code', () => {
   const avant = avecCodes(joindre(piecesJeu, lignesJeu));
