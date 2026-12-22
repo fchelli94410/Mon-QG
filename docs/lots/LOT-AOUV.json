@@ -1,0 +1,92 @@
+{
+  "lot": "AOUV",
+  "objet": "Colonne « début » de la 2033-C reprise du bilan de l'an dernier (statut ouverture-n-1, jamais une preuve)",
+  "auteur": "a6568ce583280fef4",
+  "relecteur": "a4119f25bffce0640",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ef3015b6d2b9fda0be91999f7245ccfc19430ccc",
+  "relu": "4ca57e01bd905aea86408cf15b80d1a326626ef1",
+  "rapport": "docs/lots/LOT-AOUV-relecture.md",
+  "rapport_sha256": "02b082450f998d79b4f58c2cfa9c38612bc769f9eedc2fc1ed4f6928a487b73b",
+  "fin": {
+    "points": [
+      {
+        "demande": "Décision du coordinateur (22/12 21 h 45) : ouverture 2025 = clôture du bilan 2024 déposé (intangibilité du bilan d'ouverture : C. com. L123-19, PCG art. 112-2, CGI art. 38-4 bis)",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (10 tests rouges avant le code, verts après) ; relecture a4119f25bffce0640"
+      },
+      {
+        "demande": "L'appli écrit la source « ouverture : bilan 2024 déposé », jamais « prouvé par pièce d'achat »",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (10 tests rouges avant le code, verts après) ; relecture a4119f25bffce0640"
+      },
+      {
+        "demande": "Une erreur connue dans l'ouverture devient un écart listé, jamais corrigée en silence",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (10 tests rouges avant le code, verts après) ; relecture a4119f25bffce0640"
+      },
+      {
+        "demande": "La même règle sert à FCI et à Chelsy : une seule fonction",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (10 tests rouges avant le code, verts après) ; relecture a4119f25bffce0640"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Case 420 (terrains, valeur brute au début) 2025 égale à la case 426 (fin) de la 2033-C 2024 et à l'ouverture des comptes 211 du FEC 2025",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Case 520 (amortissements au début) 2025 différente de la case fin de la même rangée 2024",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Case début égale à 2024 mais différente de l'ouverture des comptes de la rangée au FEC 2025",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Plaquette 2024 rangée sans clé page_2033c (rangement d'avant ce lot)",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Page 2033-C de la plaquette de l'an dernier absente, sans le repère DGFiP N° 2033-C, dont la date de clôture imprimée (lue sur la page) n'est pas le 31/12 de an − 1, ou rangée qui ne vérifie pas début + augmentations − diminutions = fin",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Case début 2025 déjà « prouvee » sans écriture (lot 34, ex. 400 à 0) ou illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Totaux 490 et 570 colonne début",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Colonnes augmentations, diminutions et fin 2025",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      },
+      {
+        "cas": "Entités FCI et Chelsy (même règle)",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (données inventées)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotAOUV.test.js : page absente, non rangée, illisible ou incohérente = a-prouver avec la raison",
+      "service_sature": "tests/compta-lotAOUV.test.js : page absente, non rangée, illisible ou incohérente = a-prouver avec la raison",
+      "donnee_absente": "tests/compta-lotAOUV.test.js : page absente, non rangée, illisible ou incohérente = a-prouver avec la raison"
+    },
+    "tests": "TZ=Europe/Paris npm test : 6675 réussis, 3 échecs connus hors lot (pdfjs-dist absent, tests/compta-a-valider.test.js) ; relecteur : 1550 tests des fichiers touchés, 0 échec",
+    "retour_arriere": "git revert du lot ; la clé page_2033c en plus ne gêne aucun lecteur",
+    "controle_en_ligne": "après le robot Classement : base-juge-liasse-prec:2025 › page_2033c porte un texte ; base-liasse:2025 version liasse-8 ; cases début 420, 430, 450, 470, 520, 540, 560 en ouverture-n-1 ou controle-different avec écart, aucune case hors colonne début changée",
+    "ecarts": "source écrite « repris du bilan de l'an dernier (PCG art. 112-2), dépôt non prouvé ; jamais une preuve » au lieu de « ouverture : bilan… » (consigne du coordinateur 22/12 22 h 10) ; date de clôture non imprimée sur la 2033-C : exercice lu sur l'état 39 C du même PDF ; compte 20-28 hors rangée et FEC sans à-nouveau = a-prouver"
+  }
+}
