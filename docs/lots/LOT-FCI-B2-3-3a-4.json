@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-3a-4",
+  "objet": "lecteur des rapports spéciaux des conventions des sociétés liées (phrases entières, montant sur sa ligne)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent aaa1fff1bbf23990c (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "3bbb71f3b567b0ec5dcb34e5745204974ef7e715",
+  "relu": "67b33b88ac6ea662a36c06e1c1d83c1797c3b1a4",
+  "rapport": "docs/lots/LOT-FCI-B2-3-3a-4-relecture.md",
+  "rapport_sha256": "50ee9231b1797dc33ea781c2b732c48ce9088657c053910b39adc208fec3b3a2"
+}

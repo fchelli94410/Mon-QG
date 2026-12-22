@@ -254,6 +254,11 @@
             "767300"
           ],
           "fouille": "22/12/2026",
+          "preuve": {
+            "entree": "conventions",
+            "racine": "455",
+            "titulaire": "^FCI$"
+          },
           "pieces": {
             "261001": {
               "etat": "introuvable",
@@ -592,6 +597,18 @@
           ],
           "couverture": "annuelle",
           "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année)."
+        },
+        {
+          "id": "conventions",
+          "lecteur": "rapport-conventions",
+          "compte": "fci-ca-courant",
+          "dossier": "211 - Juridique/Sociétés liées/{an}",
+          "motif": "^\\d{4}-12-31 - Rapport special conventions - [0-9]+ - FCI\\.pdf$",
+          "listerTout": true,
+          "raisonHorsMotif": "non lu : nom hors motif (rapport des conventions mal nommé ? tant qu'il est là, aucun lien de compte courant par nom)",
+          "familles": [],
+          "couverture": "annuelle",
+          "_source": "Lot FCI-B2-3-3a-2 : rapport spécial sur les conventions réglementées de l'exercice de chaque société liée (copie rangée dans 211 - Juridique/Sociétés liées/AAAA, nom AAAA-12-31 - Rapport special conventions - <rang> - FCI.pdf, original dans le dossier de la société) ; lu en faits (compta/faits/rapport-conventions.js) ; preuve des soldes de comptes courants (inventaire.soldes.preuve, REFERENCE règle 16)."
         }
       ],
       "recherches": {

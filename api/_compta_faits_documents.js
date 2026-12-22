@@ -27,6 +27,7 @@ import { faitsReleveFactures, lectureFactures, VERSION_FACTURES } from '../compt
 import { faitsReleveDat, lectureDat, VERSION_DAT } from '../compta/faits/releve-dat.js';
 import { faitsReleveEpargne, lectureEpargne, VERSION_EPARGNE } from '../compta/faits/releve-epargne-pro.js';
 import { faitsReleveAssureur, lectureAssureur, VERSION_ASSUREUR } from '../compta/faits/releve-assureur.js';
+import { faitsRapportConventions, lectureConventions, VERSION_CONVENTIONS } from '../compta/faits/rapport-conventions.js';
 import { faitsHistoriqueTitres, lectureTitres, VERSION_TITRES } from '../compta/faits/historique-titres.js';
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
@@ -82,7 +83,10 @@ export const LECTEURS = {
     plus: (lu) => ({ numero: lu.numero, date: lu.date }), annee: () => null, couvre: () => false, ensemble: controlesEnsemble },
   // lot FCI-31e-1 : relevé ou attestation d'un contrat d'assurance ; plusieurs contrats dans une entrée : unicité par (année, contrat)
   'releve-assureur': { version: VERSION_ASSUREUR, type: 'releve-assureur', faits: faitsReleveAssureur, lecture: lectureAssureur, nom: () => [], plus: () => ({}),
-    annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.contrat }
+    annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.contrat },
+  // lot FCI-B2-3-3a-2 : rapport spécial des conventions d'une société liée ; un document par société (clé = dénomination imprimée)
+  'rapport-conventions': { version: VERSION_CONVENTIONS, type: 'rapport-conventions', faits: faitsRapportConventions, lecture: lectureConventions, nom: () => [],
+    plus: (lu) => ({ denomination: lu.denomination }), annee: (lu) => lu.annee, couvre: (lu, an) => lu.annee === String(an), cle: (lu) => lu.denomination }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];
@@ -280,7 +284,10 @@ export async function annuelsControles(an, entite, faits) {
     const ok = actif && actif.valeur.version_code === L.version ? /** @type {any[]} */ (actif.valeur.docs).filter((x) => !x.a_prouver.length && x.annee === String(an)) : [];
     const lire = async (/** @type {any} */ x) => L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
     // lot FCI-31e-1 : lecteur à clé (un document par contrat) : liste « docs » de tous les documents contrôlés de l'exercice
-    if (L.cle) { out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc: null, lecture: null, docs: await Promise.all(ok.map(async (x) => ({ doc: x.doc, lecture: await lire(x) }))) }); continue; }
+    // lot FCI-B2-3-3a-5 : « horsControle » = documents du jeu actif écartés (à prouver, autre année) + fichiers manquants, non lus (scan,
+    // illisible) ou hors motif (listerTout) :
+    // un lien par nom ne se fait pas quand un document de l'entrée n'a pas été contrôlé (il aurait pu être le bon)
+    if (L.cle) { out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc: null, lecture: null, docs: await Promise.all(ok.map(async (x) => ({ doc: x.doc, lecture: await lire(x) }))), horsControle: actif && actif.valeur.version_code === L.version ? actif.valeur.docs.length - ok.length + (actif.valeur.manquants || []).length + (actif.valeur.non_lus || []).length + (actif.valeur.hors_motif || []).length : 0 }); continue; }
     let lecture = null, doc = null;
     if (ok.length === 1) { doc = ok[0].doc; lecture = await lire(ok[0]); }
     out.push({ id: e.id, lecteur: e.lecteur, compte: e.compte, familles: e.familles || [], jeu: actif ? actif.cle : null, doc, lecture });

@@ -3,7 +3,7 @@
 // « ecriture ») ; aucune pièce relue. Chaque PIÈCE du journal d'inventaire du cabinet (code en config) reçoit un statut et ses raisons.
 // « prouvee » seulement par une preuve de rubrique (lot B2-1b-1 : intérêts courus par les ICNE imprimés, preuveIcne) ; les montants sont ceux
 // du grand livre du cabinet (« lu-cabinet »), jamais repris pour construire le journal de l'appli.
-export const VERSION_INVENTAIRE = 'inventaire-entite-8';
+export const VERSION_INVENTAIRE = 'inventaire-entite-9';
 
 export const RAISONS_INVENTAIRE = {
   horsRubrique: 'pièce hors rubrique : à classer (action 32 ter à vérifier)',
@@ -43,6 +43,11 @@ export const RAISONS_INVENTAIRE = {
     : etat === 'a-verifier' ? `pièce à vérifier (fouille du ${fouille || 'date non notée'}) : ${piece}`
     : etat === 'introuvable' ? `pièce introuvable (fouille du ${fouille || 'date non notée'}) : ${piece}`
     : `état de pièce « ${etat} » non reconnu dans le réglage (lot B2-3-2c : jamais lu comme « introuvable »)`,
+  // lot B2-3-3a-2 : solde de compte courant prouvé par le rapport spécial des conventions de la société liée (REFERENCE règle 16)
+  soldeConventionEcart: 'solde ≠ solde imprimé au rapport spécial des conventions de la société liée',
+  soldeConventionAmbigu: 'rapport des conventions rattaché à plusieurs comptes, ou compte rattaché à plusieurs rapports : lien non retenu',
+  soldeConventionNonControle: 'un rapport des conventions de l\'exercice est à prouver (non lu ou hors format) : aucun lien par nom retenu',
+  soldeConventionTitulaire: 'rapport des conventions de la société liée : aucune ou plusieurs phrases de solde au nom de l\'entité',
   icnePlusieurs: 'intérêts courus passés dans plusieurs pièces de l\'exercice',
 };
 
@@ -50,12 +55,13 @@ export const RAISONS_INVENTAIRE = {
  * @typedef {{ compte: string, date: string | null, piece: string | null, journal: string | null, libelle: string, debit: number, credit: number }} Ecriture
  * @typedef {{ id: string, objet: string, comptes: string[], regle: string, source: string | null, piece: string, action?: string, preuve?: { type: string, entrees?: string[], contrepartie?: string, entree?: string, compte?: string, frais?: string, fraisRegle?: string } }} Rubrique
  * @typedef {{ valeurs: number[], docs: string[], manquantes: string[] }} Icne
+ * @typedef {{ doc: string, denomination: string | null, soldes: { cle: string, titulaire: string, sens: string, montant: number }[] }} Convention
  * @typedef {{ doc: string | null, operations: { cle: string, date: string, type: string, montant: number, frais: number }[], manquantes: string[] }} Titres
  * @typedef {{ cle: string, compte: string, general: string, date: string, journal: string, ecriture: string, solde: number }} LigneFec
- * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, totauxGl?: Record<string, { debit: number, credit: number, solde: number }> | null,
+ * @param {{ an: number, ecritures: Ecriture[], refus: number, comptesTotalLu: string[], ecartsGl: number, icne?: Icne | null, titres?: Titres | null, fecN1?: LigneFec[] | null, totauxGl?: Record<string, { debit: number, credit: number, solde: number, lib?: string }> | null, conventions?: Convention[] | { horsControle: number } | null,
  *   cfg: { journaux: string[], rubriques: Rubrique[], aNouveaux?: { journal: string, resultat: { benefice: string, perte: string }, source: string } } }} d
  */
-export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null }) {
+export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsGl, cfg, icne = null, titres = null, fecN1 = null, totauxGl = null, conventions = null }) {
   /** @type {string[]} */ const erreurs = [];
   if (refus) erreurs.push(`${refus} écriture(s) du grand livre refusée(s) par le lecteur`);
   if (ecartsGl) erreurs.push(`${ecartsGl} compte(s) du grand livre : Σ des écritures ≠ total imprimé`);
@@ -119,14 +125,14 @@ export function inventaireEntite({ an, ecritures, refus, comptesTotalLu, ecartsG
   const aNouveaux = cfgAn ? aNouveauxEntite(an, ecritures, fecN1, cfgAn, lu) : null;
   if (aNouveaux && aNouveaux.erreur) erreurs.push(aNouveaux.erreur);
   /** @type {any} */ const cfgSoldes = /** @type {any} */ (cfg).soldes;
-  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes) : null;
+  const soldes = cfgSoldes ? soldesEntite(ecritures, totauxGl, cfgSoldes, conventions) : null;
   const compteurs = {
     pieces: sortie.length, ...Object.fromEntries(Object.entries(parJournal).map(([j, n]) => [`journal_${j}`, n])), lignes: sortie.reduce((s, p) => s + p.lignes.length, 0),
     prouvees: sortie.filter((p) => p.statut === 'prouvee').length, aProuver: sortie.filter((p) => p.statut === 'a-prouver').length, sansStatut: sortie.filter((p) => !p.statut).length,
     horsRubrique: sortie.filter((p) => !p.rubriques.length).length, ouverture: sortie.filter((p) => p.rubriques.length && p.date === ouverture).length,
     ouvertureConformes: sortie.filter((p) => p.rubriques.length && p.date === ouverture && p.fecN1 && p.fecN1.conforme).length,
     ...(aNouveaux ? { aNouveaux: aNouveaux.comptes.length, aNouveauxConformes: aNouveaux.comptes.filter((c) => c.conforme).length } : {}),
-    ...(soldes ? { soldes: soldes.length, soldesNonRetenus: soldes.filter((x) => x.solde === null).length, soldesSansStatut: soldes.filter((x) => !x.statut).length } : {}),
+    ...(soldes ? { soldes: soldes.length, soldesProuves: soldes.filter((x) => x.statut === 'prouvee').length, soldesNonRetenus: soldes.filter((x) => x.solde === null).length, soldesSansStatut: soldes.filter((x) => !x.statut).length } : {}),
   };
   return { pieces: sortie, compteurs, erreurs, ...(aNouveaux ? { aNouveaux: aNouveaux.comptes } : {}), ...(soldes ? { soldes } : {}) };
 }
@@ -163,15 +169,22 @@ function preuveIcne({ an, date, lignes, rubriques, raisons, ecritures, icne, ouv
  * comptes du grand livre (total imprimé ou écritures) commençant par une racine ou égaux à un compte exact de la config. Solde = solde du
  * total imprimé (débit − crédit déjà contrôlé), retenu seulement s'il est égal à Σ des écritures rangées ; sinon null avec raison. Statut
  * toujours « a-prouver » : raison = état de la pièce (lue, trouvée non lue, à vérifier, introuvable) ou compte sans pièce configurée.
- * @param {Ecriture[]} ecritures @param {Record<string, { debit: number, credit: number, solde: number }> | null} totaux
- * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }> }} c
- * @returns {{ compte: string, solde: number | null, statut: string, raisons: string[] }[]}
+ * @param {Ecriture[]} ecritures @param {Record<string, { debit: number, credit: number, solde: number, lib?: string }> | null} totaux
+ * Lot B2-3-3a-2 : compte de la racine de c.preuve rattaché à UN rapport des conventions contrôlé de l'exercice d'une société liée quand
+ * tous les mots de son libellé lu au grand livre (sans « C/C » ni forme juridique) sont dans la dénomination lue du rapport, et que ce
+ * rapport ne se rattache à aucun autre compte ; une seule phrase de solde au nom de l'entité (motif c.preuve.titulaire) ; attendu =
+ * +montant si « créditeur » chez la société (créance de l'entité, débit − crédit positif), −montant si « débiteur » ; égal au solde
+ * retenu → « prouvee » (preuves : rapport, phrase). Jamais de preuve sans solde retenu.
+ * @param {{ racines: string[], comptes: string[], fouille: string, pieces: Record<string, { etat: string, piece: string }>, preuve?: { entree: string, racine: string, titulaire: string } }} c
+ * @param {Convention[] | { horsControle: number } | null} [conventions] (horsControle : un document de l'entrée non contrôlé, aucun lien)
+ * @returns {{ compte: string, solde: number | null, statut: string, raisons: string[], preuves?: string[] }[]}
  */
-function soldesEntite(ecritures, totaux, c) {
+function soldesEntite(ecritures, totaux, c, conventions = null) {
   const pris = (/** @type {string} */ x) => (c.racines || []).some((r) => x.startsWith(r)) || (c.comptes || []).includes(x);
   /** @type {Map<string, number>} */ const somme = new Map();
   for (const e of ecritures) if (pris(e.compte)) somme.set(e.compte, (somme.get(e.compte) || 0) + e.debit - e.credit);
   const comptes = [...new Set([...somme.keys(), ...Object.keys(totaux || {}).filter(pris)])].sort();
+  const liens = c.preuve && conventions ? liensConventions(comptes, totaux, conventions, c.preuve.racine) : new Map();
   return comptes.map((x) => {
     /** @type {string[]} */ const raisons = [];
     const t = totaux && totaux[x];
@@ -180,9 +193,40 @@ function soldesEntite(ecritures, totaux, c) {
     else if (t.solde !== (somme.get(x) || 0)) raisons.push(RAISONS_INVENTAIRE.soldeEcart);
     else solde = t.solde;
     const p = c.pieces && c.pieces[x];
+    const lien = c.preuve && x.startsWith(c.preuve.racine) ? liens.get(x) : undefined;
+    if (lien && lien.raison) raisons.push(lien.raison);
+    else if (lien && lien.doc) {
+      const ph = lien.doc.soldes.filter((s) => new RegExp(/** @type {any} */ (c.preuve).titulaire).test(s.titulaire));
+      if (ph.length !== 1) raisons.push(RAISONS_INVENTAIRE.soldeConventionTitulaire);
+      else if (solde !== null && solde === (ph[0].sens === 'crediteur' ? ph[0].montant : -ph[0].montant)) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: [lien.doc.doc, ph[0].cle] };
+      else if (solde !== null) raisons.push(RAISONS_INVENTAIRE.soldeConventionEcart);
+    }
     raisons.push(p ? RAISONS_INVENTAIRE.soldePiece(p.etat, p.piece, c.fouille) : RAISONS_INVENTAIRE.soldeSansPiece);
     return { compte: x, solde, statut: 'a-prouver', raisons };
   });
+}
+
+/** mots d'un nom imprimé : « C/C » retiré (la chaîne seule, jamais une lettre isolée), majuscules sans accents, ponctuation et formes juridiques abrégées retirées */
+const STOP = new Set(['SCI', 'SC', 'SAS', 'SASU', 'SARL', 'SARLU', 'EURL', 'SA']);
+const mots = (/** @type {string | null | undefined} */ l) => String(l || '').replace(/\bC\s*\/\s*C\b/gi, ' ').replace(/\./g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z0-9]+/).filter((m) => m && !STOP.has(m));
+
+/**
+ * Lot B2-3-3a-2 : lien compte ↔ rapport des conventions, lu des deux côtés (libellé du compte au grand livre, dénomination du rapport).
+ * @param {string[]} comptes @param {Record<string, { lib?: string }> | null} totaux @param {Convention[] | { horsControle: number }} conventions @param {string} racine
+ * @returns {Map<string, { doc?: Convention, raison?: string }>}
+ */
+function liensConventions(comptes, totaux, conventions, racine) {
+  /** @type {Map<string, { doc?: Convention, raison?: string }>} */ const out = new Map();
+  const libs = new Map(comptes.filter((x) => x.startsWith(racine)).map((x) => [x, mots(totaux && totaux[x] && totaux[x].lib)]));
+  if (!Array.isArray(conventions)) { for (const x of libs.keys()) out.set(x, { raison: RAISONS_INVENTAIRE.soldeConventionNonControle }); return out; }
+  const va = (/** @type {string[]} */ m, /** @type {Convention} */ d) => { const dn = new Set(mots(d.denomination)); return m.length > 0 && m.every((w) => dn.has(w)); };
+  for (const [x, m] of libs) {
+    const docs = conventions.filter((d) => va(m, d));
+    if (!docs.length) continue;
+    const autres = docs.length === 1 ? [...libs].filter(([y, my]) => y !== x && va(my, docs[0])).length : 0;
+    out.set(x, docs.length === 1 && !autres ? { doc: docs[0] } : { raison: RAISONS_INVENTAIRE.soldeConventionAmbigu });
+  }
+  return out;
 }
 
 /**

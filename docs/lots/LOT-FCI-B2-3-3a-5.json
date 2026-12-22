@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-3a-5",
+  "objet": "entrée documents « conventions » et lecteur rapport-conventions enregistré ; horsControle",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent a01c4a47d02572d2a (Sonnet), 2e relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "67b33b88ac6ea662a36c06e1c1d83c1797c3b1a4",
+  "relu": "4ae294f69229e43185b9ea448e114fba993cef52",
+  "rapport": "docs/lots/LOT-FCI-B2-3-3a-5-relecture.md",
+  "rapport_sha256": "4b2d8f759e665f7723a809d7ae15477b23c65a291d0d3979f116ae1d342ee55a"
+}

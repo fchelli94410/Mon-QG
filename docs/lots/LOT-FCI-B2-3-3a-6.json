@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-3a-6",
+  "objet": "rapports des conventions : associé personne physique, phrase sans date (lecteur v2)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent adfb6dc9d43abbbf3 (Sonnet), 2e relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ed87e38d7045e4f5f7c3bee8d47dc86a96e639d8",
+  "relu": "f58d43ef855182d6c3e9d57dd74a05922f3ae885",
+  "rapport": "docs/lots/LOT-FCI-B2-3-3a-6-relecture.md",
+  "rapport_sha256": "07994633850ed440c38053428ba3a9eb114a37a3a3ee19a29c7dce140f1de16e"
+}
