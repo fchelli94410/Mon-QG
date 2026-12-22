@@ -112,3 +112,16 @@ test('B21-8 (lot B2-1a-2) : deux journaux, un journal sans pièce = rouge, ancie
   assert.ok(vieux.erreurs.some((x) => /sans journaux/.test(x)));
   assert.equal(RAISONS_INVENTAIRE.horsRubrique, 'pièce hors rubrique : à classer (action 32 ter à vérifier)');
 });
+
+test('B21-9 (relecture code B2-1a-2) : avec le réglage FCI, une pièce du 1er journal sur un compte d\'une rubrique ajoutée pour les OD prend aussi cette rubrique', () => {
+  const C = createRequire(import.meta.url)('../config/classement-entites.json');
+  const inv = C.entites.FCI.inventaire;
+  const rOd = inv.rubriques.find((r) => r.id === 'tva-od'), rDk = inv.rubriques.find((r) => r.id === 'regul-tva');
+  const [j1, j2] = inv.journaux;
+  const r = inventaireEntite({ an: 2030, refus: 0, comptesTotalLu: [rOd.comptes[0], rDk.comptes[0]], ecartsGl: 0, cfg: inv, ecritures: [
+    e(rOd.comptes[0], 'A', '2030-12-31', 3, 0, j1), e(rDk.comptes[0], 'A', '2030-12-31', 0, 3, j1),
+    e(rOd.comptes[0], 'B', '2030-12-31', 1, 0, j2), e('999999', 'B', '2030-12-31', 0, 1, j2)] }); // inventé
+  assert.deepEqual(r.erreurs, []);
+  assert.deepEqual(r.pieces.find((p) => p.piece === 'A').rubriques.sort(), ['regul-tva', 'tva-od']);
+  assert.ok(/en plus la facture/.test(inv.rubriques.find((x) => x.id === 'comptes-courants').piece));
+});

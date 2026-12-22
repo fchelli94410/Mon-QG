@@ -1,5 +1,5 @@
-// Lot FCI-B2-1a-1 (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B2-1.md v5 relu « pro ») : jeu « inventaire-<entité> »
-// = pièces du journal d'inventaire du cabinet (compta/faits/inventaire-entite.js), calculé depuis les écritures du grand livre déjà
+// Lots FCI-B2-1a-1 et B2-1a-2 (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B2-1.md relu « pro ») : jeu « inventaire-<entité> »
+// = pièces des journaux du cabinet listés en config (inventaire, OD) (compta/faits/inventaire-entite.js), calculé depuis les écritures du grand livre déjà
 // rangées en faits (lecteur gl-entite-v2), à chaque rangement du grand livre (op piecesentite, sorte gl), aussi quand il est « déjà
 // rangé ». Aucun document relu. Réponse en comptes seulement (journal public du robot).
 import { cleJeu, cleFin } from './_faits.js';

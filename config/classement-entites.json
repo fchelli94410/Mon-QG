@@ -4,7 +4,7 @@
   "entites": {
     "FCI": {
       "inventaire": {
-        "source": "Lot FCI-B2-1a-1 (22/12/2026, plan plan-B2-1.md v5 relu « pro ») : journal d'inventaire du cabinet = code « DK » lu au grand livre FCI 2025 (pièces de clôture et d'ouverture) ; comptes exacts constatés au grand livre ; règle sans source lue = « règle à sourcer » (source null). Lot FCI-B2-1a-2 (22/12/2026, plan plan-B2-1.md B2-1a-2 v2 relu « pro ») : journal des OD du cabinet ajouté (« OD », lu au grand livre FCI 2025 : 33 pièces) ; nouvelles rubriques en comptes exacts ; « action » = autre action ouverte de la feuille qui traite aussi le compte (raison ajoutée, statut inchangé) ; 768000 = contrepartie des intérêts courus (dans la même pièce que 518000, sans rubrique).",
+        "source": "Lot FCI-B2-1a-1 (22/12/2026, plan plan-B2-1.md v5 relu « pro ») : journal d'inventaire du cabinet = code « DK » lu au grand livre FCI 2025 (pièces de clôture et d'ouverture) ; comptes exacts constatés au grand livre ; règle sans source lue = « règle à sourcer » (source null). Lot FCI-B2-1a-2 (22/12/2026, plan plan-B2-1.md B2-1a-2 v2 relu « pro ») : journal des OD du cabinet ajouté (« OD », lu au grand livre FCI 2025 : 33 pièces) ; nouvelles rubriques en comptes exacts ; « action » = autre action ouverte de la feuille qui traite aussi le compte (raison ajoutée, statut inchangé) ; 768000 = contrepartie des intérêts courus (dans la même pièce que 518000, sans rubrique). Les rubriques valent pour tous les journaux listés : une pièce DK sur 445712 ou 637180/646100 prend aussi « tva-od » ou « social-tns ».",
         "rubriques": [
           {
             "id": "interets-courus",
@@ -213,7 +213,7 @@
             ],
             "regle": "écriture du cabinet : comptes courants d'associés et intérêts",
             "source": null,
-            "piece": "convention et comptes de la société liée, ou facture / note de frais passée par le compte fournisseur divers",
+            "piece": "convention et comptes de la société liée ; pour une pièce passée par le compte fournisseur divers, en plus la facture ou la note de frais",
             "action": "32 quater"
           },
           {
