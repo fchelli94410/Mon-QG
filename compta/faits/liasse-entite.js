@@ -47,6 +47,8 @@ function casesAnnexes(num, regles) {
   const li = ligneImmobilisation(num, regles.immobilisations || []), lp = ligneProvision(num, regles.provisions || []);
   return [...(li ? li.cases.map((k) => idCase('2033-C', k)) : []), ...(lp ? lp.cases.map((k) => idCase('2033-D', k)) : [])];
 }
+// lot C2-2d1 (relecture 1) : cases hors 2033-E d'un compte ; un compte que seule la valeur ajoutée voit reste « sans case connue »
+const horsE = (/** @type {string} */ num, /** @type {any} */ regles) => [...casesPossibles(num, regles)].some((id) => !id.startsWith('2033-E|'));
 const ANNEXE = (/** @type {{ formulaire: string, cadre: string }} */ lc) => (lc.formulaire === '2033-C' && /^(I|II) - /.test(lc.cadre)) || (lc.formulaire === '2033-D' && lc.cadre.startsWith('I-A '));
 const CADRE_VA = 'Valeur ajoutée';
 // cases du cadre jamais calculées (117, 128) et leur raison : config/liasse_is.json › valeur_ajoutee › non_calculees
@@ -125,15 +127,14 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
     const lignes = (journal.controles && journal.controles.a_prouver) || [];
     for (const [n, x] of Object.entries(balance)) {
       if (x.statut === 'prouve' && !lignes.some((y) => y.compte === n)) continue;
-      if (!casesPossibles(n, regles).size) global.push(`compte ${n} à prouver sans case connue`);
+      if (!horsE(n, regles)) global.push(`compte ${n} à prouver sans case connue`);
       contaminer(n, `compte ${n} à prouver`);
     }
     for (const s of journal.statuts || []) {
       if (s.statut === 'prouve') continue;
-      const avant = raisons.size;
       for (const n of s.comptes || []) contaminer(n, `${s.quoi} : ${s.raison || 'à prouver'}`);
       // un statut qui ne touche aucune case connue (comptes que nulle règle ne classe) ne doit pas disparaître sans bruit
-      if (s.comptes && s.comptes.length && !(s.comptes.some((n) => casesPossibles(n, regles).size)) && raisons.size === avant) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (comptes cités sans case)`);
+      if (s.comptes && s.comptes.length && !(s.comptes.some((n) => horsE(n, regles)))) global.push(`${s.quoi} : ${s.raison || 'à prouver'} (comptes cités sans case)`);
     }
   }
   for (const [n, r] of Object.entries(cfg.comptes_a_prouver || {})) {

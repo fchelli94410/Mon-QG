@@ -86,3 +86,12 @@ test('C2-2d1-5 : compte à prouver (balance, statut du journal, alternative) et 
   const ex = run(journal([OUV, E('641000', 10000), E('661100', 10000)])); // inventé
   for (const k of SIMPLES) assert.equal(ex[e(k)].statut, 'juste', k);
 });
+
+test('C2-2d1-6 : compte à prouver vu seulement par la valeur ajoutée (603, ligne de stock) : cause globale « sans case connue » gardée ; compte 79 : cadre à prouver', () => {
+  const r = casesEntite({ an: AN, cfg: CFG, journal: journal([OUV], { statuts: [{ quoi: 'x', statut: 'a-prouver', raison: 'r', comptes: ['603000'] }] }), liasse: plaquette({}), regles: LIASSE_IS });
+  assert.ok(r.causes_globales.some((x) => /comptes cités sans case/.test(x)));
+  const b = casesEntite({ an: AN, cfg: CFG, journal: journal([OUV, E('603000', 10000, 'a-prouver')]), liasse: plaquette({}), regles: LIASSE_IS });
+  assert.ok(b.causes_globales.some((x) => /603000 à prouver sans case connue/.test(x)));
+  const t = run(journal([OUV, P('791000', 10000)]));
+  for (const k of SIMPLES) assert.equal(t[e(k)].statut, 'a-prouver', k);
+});
