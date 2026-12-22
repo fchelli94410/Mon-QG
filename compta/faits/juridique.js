@@ -185,11 +185,114 @@ export function champsStatuts(r) {
   return c;
 }
 
+// Lot C2-AFF (22/12/2026, plan refaire-zero/chelsy/plan-c2-aff-v3.md relu « pro ») : PV de l'assemblée qui approuve les comptes de
+// N-1 et décide l'affectation du résultat. Seules les RÉSOLUTIONS comptent (le rapport de gestion qui précède et la feuille de
+// présence qui suit sont coupés). Tout montant des résolutions autre que le résultat, les lignes et le total = refus (une
+// distribution ou un prélèvement non lu ne passe jamais). Limites voulues : « affecter la totalité au report à nouveau » sans
+// lignes = refus ; un montant légitime d'une autre résolution (conventions) = refus.
+const MOIS = { JANVIER: 1, FEVRIER: 2, MARS: 3, AVRIL: 4, MAI: 5, JUIN: 6, JUILLET: 7, AOUT: 8, SEPTEMBRE: 9, OCTOBRE: 10, NOVEMBRE: 11, DECEMBRE: 12 };
+const sansAccents = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** « 1 234,56 » → centimes */
+const centimes = (/** @type {string} */ s) => { const [e, c] = s.replace(/[ .]/g, '').split(','); return Number(e) * 100 + Number(c); };
+const MT = String.raw`(\d{1,3}(?: \d{3})*,\d\d)`;
+const TITRE = /^(premiere|deuxieme|seconde|troisieme|quatrieme|cinquieme|sixieme|septieme|huitieme|neuvieme|dixieme|[a-z]+ieme) resolution$/;
+const NEGATION = /aucun dividende n'a ete distribue au titre (?:des trois exercices precedents|de l'exercice precedent)/g;
+
+/**
+ * @param {string} texte
+ * @returns {{ refus: string[], siren: string | null, date_ag: string | null, clos: number | null, sens: 'benefice' | 'perte' | null,
+ *   resultat: number | null, affectations: { libelle: string, montant: number }[], docusign: boolean }}
+ */
+export function lirePvAffectation(texte) {
+  /** @type {string[]} */ const refus = [];
+  const brut = String(texte || '');
+  const out = { refus, siren: /** @type {string | null} */ (null), date_ag: /** @type {string | null} */ (null), clos: /** @type {number | null} */ (null),
+    sens: /** @type {'benefice' | 'perte' | null} */ (null), resultat: /** @type {number | null} */ (null), affectations: /** @type {{ libelle: string, montant: number }[]} */ ([]), docusign: false };
+  const sirens = [...norm(brut).matchAll(/(?<!\d)(\d{3} ?\d{3} ?\d{3}) RCS\b/g)].map((m) => m[1].replace(/ /g, ''));
+  if (!sirens.length) refus.push('SIREN non imprimé'); else if (new Set(sirens).size !== 1) refus.push('SIREN imprimé de façon différente'); else out.siren = sirens[0];
+  // date de l'AG : titres EN MAJUSCULES du texte brut (« du 3 juillet 1978 » en minuscules n'est jamais lu)
+  const ds = [...sansAccents(brut).matchAll(/\bDU (\d{1,2})(?:ER)? (JANVIER|FEVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOUT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DECEMBRE) (\d{4})\b/g)]
+    .map((m) => `${m[3]}-${String(MOIS[/** @type {keyof typeof MOIS} */ (m[2])]).padStart(2, '0')}-${m[1].padStart(2, '0')}`);
+  if (!ds.length) refus.push('date de l\'assemblée non imprimée');
+  else if (new Set(ds).size !== 1) refus.push('date de l\'assemblée imprimée de façon différente');
+  else if (!dateVraie(ds[0])) refus.push('date de l\'assemblée impossible');
+  else out.date_ag = ds[0];
+  // lignes : Docusign et « Page N sur M » retirées ; fin coupée à « L'ordre du jour étant épuisé »
+  const lignes = [];
+  for (const l of brut.split(/\r?\n|\f/)) {
+    if (/^\s*Docusign Envelope ID\b/i.test(l)) { out.docusign = true; continue; }
+    if (/^\s*Page \d+ sur \d+\s*$/i.test(l)) continue;
+    lignes.push(l);
+  }
+  const fin = lignes.findIndex((l) => net(l).includes('l\'ordre du jour etant epuise'));
+  if (fin < 0) { refus.push('fin des résolutions non trouvée (« L\'ordre du jour étant épuisé »)'); return out; }
+  /** @type {string[][]} */ const blocs = [];
+  for (const l of lignes.slice(0, fin)) {
+    const t = l.trim(), n = net(t), maj = t === t.toUpperCase() && /[A-Z]/.test(sansAccents(t));
+    if (maj && TITRE.test(n)) { blocs.push([]); continue; }
+    if (maj && /resolution$/.test(n)) { refus.push(`titre de résolution non reconnu (« ${t} »)`); continue; }
+    if (blocs.length) blocs[blocs.length - 1].push(l);
+  }
+  if (!blocs.length) { refus.push('aucune résolution lue'); return out; }
+  const ns = blocs.map((b) => net(b.join('\n')));
+  ns.forEach((n, i) => {
+    const k = (n.match(/resolution est adoptee/g) || []).length;
+    if (k !== 1) refus.push(`résolution ${i + 1} : ${k} formule(s) d'adoption`);
+    if (/rejet|n'est pas adoptee|pas adoptee/.test(n)) refus.push(`résolution ${i + 1} : rejet ou non-adoption imprimé`);
+    if (/dividende|distribu|prelev/.test(n.replace(NEGATION, ''))) refus.push(`résolution ${i + 1} : distribution ou prélèvement imprimé`);
+  });
+  // approbation : une seule résolution « approuve les comptes » + « exercice clos le 31 décembre AAAA »
+  const ap = ns.filter((n) => n.includes('approuve les comptes') && /exercice clos le 31 decembre \d{4}/.test(n));
+  if (ap.length !== 1) refus.push('approbation des comptes non lue (aucune ou plusieurs résolutions)');
+  else {
+    const an = [...ap[0].matchAll(/exercice clos le 31 decembre (\d{4})/g)].map((m) => m[1]);
+    if (new Set(an).size !== 1) refus.push('approbation des comptes : exercices clos différents'); else out.clos = Number(an[0]);
+  }
+  // affectation
+  const ia = ns.map((n, i) => (n.includes('decide d\'affecter') ? i : -1)).filter((i) => i >= 0);
+  /** @type {Set<number>[]} */ const permis = ns.map(() => new Set());
+  if (ia.length !== 1) refus.push('affectation du résultat non lue (aucune ou plusieurs résolutions « décide d\'affecter »)');
+  else {
+    const n = ns[ia[0]], P = permis[ia[0]];
+    const cl = [...n.matchAll(/exercice clos le 31 decembre (\d{4})/g)].map((m) => Number(m[1]));
+    if (!cl.length || cl.some((x) => x !== out.clos)) refus.push('affectation : exercice clos absent ou différent de l\'approbation');
+    const rs = [...n.matchAll(new RegExp(String.raw`\bune? (benefice|perte) de ${MT} euros`, 'g'))];
+    const ls = [...n.matchAll(new RegExp(String.raw`au compte ["«“] ?([^"«»“”]+?) ?["»”] ${MT} euros`, 'g'))];
+    const ts = [...n.matchAll(new RegExp(String.raw`\b(benefice|perte) de l'exercice ${MT} euros`, 'g'))];
+    const pos = (/** @type {RegExpMatchArray} */ m, /** @type {string} */ v) => /** @type {number} */ (m.index) + m[0].lastIndexOf(v);
+    if (rs.length !== 1) refus.push('affectation : résultat (« un bénéfice / une perte de … euros ») non lu une seule fois');
+    if (!ls.length) refus.push('affectation : aucune ligne « Au compte « … » … euros »');
+    if (ts.length !== 1) refus.push('affectation : total (« Bénéfice / Perte de l\'exercice … euros ») non lu une seule fois');
+    if (rs.length === 1 && ls.length && ts.length === 1) {
+      const x = centimes(rs[0][2]), t = centimes(ts[0][2]), s = ls.reduce((a, m) => a + centimes(m[2]), 0);
+      if (rs[0][1] !== ts[0][1]) refus.push('affectation : sens du total différent du résultat');
+      if (s !== t || t !== x) refus.push('affectation : somme des lignes, total et résultat différents');
+      out.sens = /** @type {'benefice' | 'perte'} */ (rs[0][1]); out.resultat = x;
+      out.affectations = ls.map((m) => ({ libelle: m[1].trim(), montant: centimes(m[2]) }));
+      P.add(pos(rs[0], rs[0][2])); P.add(pos(ts[0], ts[0][2])); for (const m of ls) P.add(pos(m, m[2]));
+    }
+  }
+  // tout autre montant des résolutions = refus
+  ns.forEach((n, i) => {
+    for (const m of n.matchAll(/(?<![\w,.])(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,\d+)?\s?(?:k\s?€|€|euros?\b|eur\b)/g))
+      if (!permis[i].has(/** @type {number} */ (m.index))) refus.push(`résolution ${i + 1} : montant non lu dans les résolutions (« ${m[0]} » : distribution ou prélèvement possible)`);
+  });
+  return out;
+}
+
+/** Champs PLATS du fait du PV. @param {ReturnType<typeof lirePvAffectation>} r */
+export function champsPv(r) {
+  /** @type {Record<string, string | number | null>} */ const c = { piece: 'pv', siren: r.siren, date_ag: r.date_ag, clos: r.clos, sens: r.sens, resultat: r.resultat, nb: r.affectations.length, docusign: r.docusign ? 'oui' : 'non' };
+  r.affectations.forEach((a, i) => Object.assign(c, { [`l${i + 1}_libelle`]: a.libelle, [`l${i + 1}_montant`]: a.montant }));
+  if (r.refus.length) c.refus = r.refus.join(' ; ');
+  return c;
+}
+
 /**
  * Jeu « jur-<e> » : chaque pièce classée par son nom ACTUEL (motifs de la config) ; attestation et statuts jugés séparément ;
  * contrôles qui dépendent de la config et de l'exercice refaits à chaque passage.
  * @param {{ doc: [string, any], faits: [string, any][], nom?: string }[]} lus @param {number} an
- * @param {{ siren_entite?: string, signes?: { sha256: string, date_vue: string, source: string }[], motifs?: { attestation?: RegExp, statuts?: RegExp } } | null | undefined} cfg
+ * @param {{ siren_entite?: string, signes?: { sha256: string, date_vue: string, source: string }[], signes_pv?: { sha256: string, date_vue: string, source: string }[], motifs?: { attestation?: RegExp, statuts?: RegExp, pv?: RegExp } } | null | undefined} cfg
  * @param {string} version @param {Date} maintenant
  */
 export function jeuJur(lus, an, cfg, version, maintenant) {
@@ -197,10 +300,10 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
   const base = { regle: 'attestation de détention du capital de l\'exercice et statuts lus par programme ; pièce classée par son nom actuel ; signature de l\'attestation vue à l\'image ; conditions du taux réduit non jugées ici (CGI art. 219, I-b ; BOI-IS-LIQ-20-10)', version_code: version, docs: lus.map((x) => x.doc[0]) };
   const motifs = (cfg && cfg.motifs) || {};
   const nomDe = (/** @type {{ doc: [string, any], nom?: string }} */ x) => String(x.nom ?? (x.doc[1] && x.doc[1].nom) ?? '');
-  /** @type {Record<string, { doc: [string, any], faits: [string, any][], nom: string }[]>} */ const par = { attestation: [], statuts: [] };
+  /** @type {Record<string, { doc: [string, any], faits: [string, any][], nom: string }[]>} */ const par = { attestation: [], statuts: [], pv: [] };
   for (const x of lus) {
     const nom = nomDe(x), est = Object.keys(par).filter((k) => motifs[k] instanceof RegExp && /** @type {RegExp} */ (motifs[k]).test(nom));
-    if (est.length > 1) { aProuver.push('pièce dont le nom passe deux motifs (attestation et statuts) : ignorée'); continue; }
+    if (est.length > 1) { aProuver.push(`pièce dont le nom passe deux motifs (${est.join(' et ')}) : ignorée`); continue; }
     if (est.length === 1) par[est[0]].push({ ...x, nom });
   }
   const sirenOk = (/** @type {any} */ c, /** @type {string} */ quoi, /** @type {string[]} */ ap) => {
@@ -262,5 +365,43 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     }
     aProuver.push(...ap);
   }
-  return { ...base, attestation, statuts, limites, a_prouver: aProuver };
+  // lot C2-AFF : PV d'AG approuvant les comptes de N-1 (affectation) ; jugé seulement si le motif pv est réglé
+  /** @type {any} */ let pvAffectation = null;
+  if (motifs.pv instanceof RegExp) {
+    /** @type {string[]} */ const ap = [];
+    const limite = new Date(maintenant).toISOString().slice(0, 10);
+    /** @type {any[]} */ const bons = [];
+    for (const x of par.pv) {
+      const d = (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '';
+      const f = x.faits.find(([, v]) => v.champs && v.champs.piece === 'pv'), c = f ? f[1].champs : null;
+      // un PV daté (nom) dans l'exercice, refusé ou sans exercice clos lu, bloque toujours (rectificatif possible)
+      if (!(d >= `${an}-01-01` && d <= `${an}-12-31`) && !(c && c.clos === an - 1)) continue;
+      /** @type {string[]} */ const r = [];
+      if (!c) r.push('aucun fait lu');
+      else {
+        if (c.refus) r.push(c.refus);
+        if (!Number.isInteger(c.clos)) r.push('exercice clos non lu');
+        sirenOk(c, 'SIREN', r);
+        if (c.date_ag !== d) r.push('date du nom différente de la date de l\'assemblée imprimée');
+        if (!(String(c.date_ag) >= `${an}-01-01` && String(c.date_ag) <= `${an}-12-31`)) r.push('assemblée tenue hors de l\'exercice');
+        const sha = String(x.doc[0]).split(':')[1];
+        const s = (cfg && Array.isArray(cfg.signes_pv) ? cfg.signes_pv : []).filter((y) => y && y.sha256 === sha);
+        const vu = s.length === 1 && dateVraie(s[0].date_vue) && s[0].date_vue >= String(c.date_ag) && s[0].date_vue <= limite && typeof s[0].source === 'string' && s[0].source.trim().length > 0;
+        if (!vu) r.push('signature non vue (empreinte absente de config › signes_pv, date vue avant l\'assemblée ou future, ou source vide)');
+      }
+      if (r.length) ap.push(...r.map((y) => `PV : ${x.nom} : ${y}`));
+      else if (c.clos === an - 1) bons.push({ x, f, c });
+    }
+    if (!ap.length && bons.length > 1) ap.push('PV : deux PV ou plus approuvant les comptes de N-1 : lequel fait foi n\'est pas sourcé');
+    if (!ap.length && !bons.length) ap.push('PV : PV approuvant les comptes de N-1 non rangé');
+    if (!ap.length) {
+      const [{ x, f, c }] = bons;
+      /** @type {{ libelle: string, montant: number }[]} */ const affectations = [];
+      for (let i = 1; i <= c.nb; i++) affectations.push({ libelle: c[`l${i}_libelle`], montant: c[`l${i}_montant`] });
+      pvAffectation = { date_ag: c.date_ag, clos: c.clos, sens: c.sens, resultat: c.resultat, affectations, doc: x.doc[0], fait: f[0] };
+      limites.push('PV : date de signature électronique non imprimée, non contrôlée');
+    }
+    aProuver.push(...ap);
+  }
+  return { ...base, attestation, statuts, pv_affectation: pvAffectation, limites, a_prouver: aProuver };
 }

@@ -12,6 +12,7 @@
 import { construireJournal, aNouveauxDuFec } from './journal.js';
 import { VERSION_INVENTAIRE } from './inventaire-entite.js';
 import { partExercice, regles408, don, quotesPartsLues } from './od-fin.js';
+import { affectationN1 } from './affectation.js';
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
 const veille = (/** @type {string} */ d) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
@@ -30,6 +31,7 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   dat: { courus: { montant: number, du: string, au: string } | null } | null,
  *   epargne?: { doc: string | null, icne: number | null, icneAu: string | null } | null,
  *   sci?: { sci: any[], a_prouver: string[] } | null,
+ *   jur?: { pv_affectation: any, a_prouver?: string[] } | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
  *   inventaire?: { version_code: string, pieces: any[] } | null }} e
  */
@@ -250,6 +252,13 @@ export function journalEntite(e) {
   }
   // lot FCI-B3-78a-3a : écritures de ventes de l'appli depuis les factures émises lues (option ventes)
   const compteVentes = cfg.ventes ? ventesDuJournal({ an, cfg, ventes: e.ventes || null, gl: e.gl || null, od, statuts, ouverture: ouv, lignes, fecAbsent: !e.fec.length }) : null;
+  // lot C2-AFF : affectation du résultat de N-1 depuis le PV d'AG lu (jeu « jur-<e> »), contrôlée contre les à-nouveaux (toutes lignes)
+  if (C.affectation) {
+    /** @type {Record<string, number>} */ const solde = {};
+    for (const o of ouv) solde[o.compte] = (solde[o.compte] || 0) + o.debit - o.credit;
+    const r = affectationN1({ an, cfg: C.affectation, jur: e.jur || null, ouverture: solde });
+    od.push(...r.od); statuts.push(r.statut);
+  }
   for (const s of C.a_prouver || []) statuts.push({ quoi: s.quoi, statut: 'a-prouver', raison: s.raison, comptes: s.comptes || [] });
   // soldes prouvés : solde au 31/12 du jeu des relevés (règle 7, soldeFinAnnee, compta/faits/releves.js : relevé à cheval sur le 31/12
   // compris) ; à défaut, dernier relevé de chaque compte suivi arrêté au plus tard le 31/12 (contrôle daté de ce relevé)
