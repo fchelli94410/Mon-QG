@@ -586,6 +586,9 @@ export function comparer(j, gl, cfg, aProuver = new Set()) {
   const ecartsResultat = lignes.filter((l) => /^[67]\d{3,}$/.test(l.gl) && !/^69[59]/.test(l.gl) && !l.egal && l.appli.every((/** @type {string} */ x) => /^[67]\d{3,}$/.test(x) && !/^69[59]/.test(x)))
     .map((l) => ({ compte: l.gl, ecart: -(l.appli_solde - l.gl_solde), cause: l.cause }));
   const sommeEcarts = ecartsResultat.reduce((t, x) => t + x.ecart, 0);
-  const causeResultat = resultat.appli === resultat.gl ? null : ecartsResultat.length && sommeEcarts === resultat.appli - resultat.gl && ecartsResultat.every((x) => x.cause) ? 'ecarts-des-comptes' : null;
+  // un écart sans cause qui touche un compte de résultat (ligne mêlée à une autre classe par correspondance) interdit toute cause
+  const resultatTouche = (/** @type {string} */ c) => /^[67]\d{3,}$/.test(c) && !/^69[59]/.test(c);
+  const horsSomme = lignes.some((l) => !l.egal && !l.cause && (resultatTouche(l.gl) || l.appli.some((/** @type {string} */ x) => resultatTouche(x.split('/')[0]))));
+  const causeResultat = resultat.appli === resultat.gl ? null : !horsSomme && ecartsResultat.length && sommeEcarts === resultat.appli - resultat.gl && ecartsResultat.every((x) => x.cause) ? 'ecarts-des-comptes' : null;
   return { lignes, egaux: lignes.filter((l) => l.egal).length, ecarts: lignes.filter((l) => !l.egal).length, sansCause: lignes.filter((l) => !l.egal && !l.cause).length, resultat_avant_is: { ...resultat, egal: resultat.appli === resultat.gl, cause: causeResultat, ecarts_comptes: resultat.appli === resultat.gl ? [] : ecartsResultat, statut: lignes.some((l) => /^[67]/.test(l.gl) && l.statut === 'a-prouver') ? 'a-prouver' : 'prouve' }, absent: false };
 }

@@ -31,3 +31,25 @@ test('37f-2 : un écart de compte sans cause, ou une somme différente, laisse l
   const r3 = comparer({ ...j3, balance: { ...j3.balance, 768100: b(0, 20, 'a-prouver') } }, { totaux: { 706000: t(0, 300), 471000: t(0, 20) } }, { correspondance: { 768100: '471000' } });
   assert.notEqual(r3.resultat_avant_is.appli, r3.resultat_avant_is.gl); assert.equal(r3.resultat_avant_is.cause, null);
 });
+
+test('37f-3 : relecture : deux comptes de résultat sans cause rattachés à une autre classe, qui se compensent = aucune cause', () => {
+  const j = { balance: { 706000: b(0, 300), 768000: b(0, 120, 'a-prouver'), 768100: b(0, 20), 627100: b(20, 0) }, auxiliaires: {}, ecritures: [] };
+  const r = comparer(j, { totaux: { 706000: t(0, 300), 768000: t(0, 100), 471000: t(0, 0), 401000: t(0, 0) } }, { correspondance: { 768100: '471000', 627100: '401000' } });
+  assert.equal(r.sansCause, 2);
+  assert.equal(r.resultat_avant_is.appli - r.resultat_avant_is.gl, 20);
+  assert.equal(r.resultat_avant_is.cause, null);
+});
+
+import { resultatAvantIsPlaquette } from '../compta/faits/liasse-entite.js';
+test('37f-4 : résultat avant IS de la plaquette = 2033-B 310 + 306 ; cause reprise du grand livre seulement si plaquette = grand livre à l\'euro', () => {
+  const journal = { comparaison: { resultat_avant_is: { appli: 500049, gl: 499951, cause: 'ecarts-des-comptes', ecarts_comptes: [{ compte: '768000', ecart: 98, cause: 'explique' }] } } };
+  const cases = { '2033-B|310': { imprime: 5100 }, '2033-B|306': { imprime: -100 } };
+  const r = resultatAvantIsPlaquette(cases, journal);
+  assert.deepEqual([r.appli, r.plaquette, r.gl, r.egal, r.cause], [5000, 5000, 5000, true, null]);
+  const r2 = resultatAvantIsPlaquette(cases, { comparaison: { resultat_avant_is: { ...journal.comparaison.resultat_avant_is, appli: 510049 } } });
+  assert.equal(r2.egal, false); assert.equal(r2.cause, 'ecarts-des-comptes'); assert.match(r2.raison, /768000 explique/);
+  const r3 = resultatAvantIsPlaquette({ ...cases, '2033-B|310': { imprime: 5300 } }, { comparaison: { resultat_avant_is: { ...journal.comparaison.resultat_avant_is, appli: 510049 } } });
+  assert.equal(r3.cause, null); assert.match(r3.raison, /sans cause/);
+  assert.equal(resultatAvantIsPlaquette({ '2033-B|310': { imprime: null } }, journal).cause, null);
+  assert.match(resultatAvantIsPlaquette(cases, null).raison, /absent/);
+});
