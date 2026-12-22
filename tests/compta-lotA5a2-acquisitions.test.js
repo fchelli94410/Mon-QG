@@ -1,0 +1,222 @@
+// Lot A-5a-2a1, action 23 (feuille de route LMNP 2025 : acquisitions de l'exercice, case 028/182, par composants) : INVENTAIRE
+// SANS PREUVE. Tests écrits AVANT le code (compta/preuves/acquisitions.js). Données inventées : aucun montant, nom ni compte réel
+// (dépôt public) ; chaque montant porte la marque « inventé ».
+// Test bloquant : aucun achat « prouvee » à ce lot (preuve-non-branchee) ; à-nouveaux jamais des acquisitions ; terrain jamais
+// amorti ; raisons de la liste fermée (config/fin-lmnp.json › acquisitions.raisons), config ↔ code dans les deux sens ; comparaison au
+// FEC compte par compte recalculée par le contrôle.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from '../compta/preuves/acquisitions.js';
+
+const CFG = createRequire(import.meta.url)('../config/fin-lmnp.json').acquisitions;
+const SRC = readFileSync(new URL('../compta/preuves/acquisitions.js', import.meta.url), 'utf8');
+const biens = [{ id: 'bx', nom: 'Bourgxyz', nomCourt: 'Bourgxyz' }, { id: 'by', nom: 'Villeqrs', nomCourt: 'Villeqrs' }];
+// FEC inventé : 1 achat (bien au libellé), 1 achat sans bien, 1 achat doublé en charge, 1 entrée par apport (terrain + structure),
+// 1 à-nouveau d'immobilisation (jamais une acquisition)
+const fec = [
+  { cle: 'f1', journal: 'AC', date: '2025-03-05', compte: '218420', libelle: 'ZORGLUB RENO VILLEQRS', debit: 123456, credit: 0, ecriture: 'e1' }, // inventé
+  { cle: 'f1b', journal: 'AC', date: '2025-03-05', compte: '401000', libelle: 'ZORGLUB RENO VILLEQRS', debit: 0, credit: 123456, ecriture: 'e1' }, // inventé
+  { cle: 'f2', journal: 'AC', date: '2025-07-22', compte: '218110', libelle: 'PLOMBIX CHAUFFE EAU', debit: 65432, credit: 0, ecriture: 'e2' }, // inventé
+  { cle: 'f3', journal: 'AC', date: '2025-03-10', compte: '218430', libelle: 'GRUMPF ZAPLOU VILLEQRS', debit: 33333, credit: 0, ecriture: 'e3' }, // inventé
+  { cle: 'f4', journal: 'AC', date: '2025-03-01', compte: '614000', libelle: 'STUDIO VILLEQRS', debit: 33333, credit: 0, ecriture: 'e4' }, // inventé
+  { cle: 'f5', journal: 'OD', date: '2025-01-01', compte: '211400', libelle: 'TERRAIN BOURGXYZ', debit: 500000, credit: 0, ecriture: 'e5' }, // inventé
+  { cle: 'f6', journal: 'OD', date: '2025-01-01', compte: '213400', libelle: 'STRUCTURE GROS OEUVRE BOURGXYZ', debit: 900000, credit: 0, ecriture: 'e5' }, // inventé
+  { cle: 'f7', journal: 'OD', date: '2025-01-01', compte: '108000', libelle: 'INTEGRATION', debit: 0, credit: 1400000, ecriture: 'e5' }, // inventé
+  { cle: 'f8', journal: 'AN', date: '2025-01-01', compte: '218400', libelle: 'A NOUVEAU', debit: 777700, credit: 0, ecriture: 'e8' }, // inventé
+];
+const base = { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [] };
+const par = (/** @type {any} */ r, /** @type {string} */ cle) => r.acquisitions.find((/** @type {any} */ a) => a.cle === cle);
+const ctl = (/** @type {any} */ r, /** @type {any} */ o = {}) => controlerAcquisitions(r, { fec, journauxOuverture: ['AN'], biens, actes: [], ...o });
+
+test('A-5a-2a1 (23) : version et structure ; à-nouveau, charge et 108 jamais des acquisitions', () => {
+  const r = acquisitionsLmnp(base);
+  assert.equal(r.version, VERSION_ACQUISITIONS);
+  assert.equal(r.version, CFG.version);
+  assert.equal(r.an, 2025);
+  assert.deepEqual(r.acquisitions.map((/** @type {any} */ a) => a.cle).sort(), ['f1', 'f2', 'f3', 'f5', 'f6']);
+  assert.equal(par(r, 'f8'), undefined);
+  assert.ok(!r.comptes.some((/** @type {any} */ c) => c.compte === '218400'), 'aucun compte 218400 comparé : seule ligne en AN');
+});
+
+test('A-5a-2a1 (23) : aucun achat « prouvee » à ce lot (preuve-non-branchee) ; composant et durée', () => {
+  const r = acquisitionsLmnp(base);
+  for (const a of r.acquisitions) { assert.equal(a.statut, 'a-prouver', a.cle); assert.ok(a.raisons.includes('preuve-non-branchee'), a.cle); }
+  assert.equal(r.compte.prouvees, 0);
+  const a = par(r, 'f1');
+  assert.equal(a.bien, 'by');
+  assert.equal(a.montant, 123456); // inventé
+  assert.equal(a.plan.composant, 'mobilier-equipement');
+  assert.equal(a.plan.duree_ans, null);
+  assert.equal(a.plan.statut, 'a-prouver');
+  assert.deepEqual(a.plan.raisons, ['duree-source-non-lue']);
+  assert.equal(par(r, 'f2').plan.composant, 'installations-techniques');
+  assert.ok(par(r, 'f2').raisons.includes('bien-inconnu'));
+});
+
+test('A-5a-2a1 (23) : plusieurs règles de composant = à prouver (jamais la première) ; aucune règle', () => {
+  const f = { cle: 'fc', journal: 'AC', date: '2025-05-05', compte: '213100', libelle: 'TOITURE ET ETANCHEITE', debit: 4000, credit: 0, ecriture: 'ec' }; // inventé
+  const g = { cle: 'fg', journal: 'AC', date: '2025-05-05', compte: '205000', libelle: 'LOGICIEL', debit: 4000, credit: 0, ecriture: 'eg' }; // inventé
+  const r = acquisitionsLmnp({ ...base, fec: [...fec, f, g] });
+  assert.equal(par(r, 'fc').plan.composant, null); assert.deepEqual(par(r, 'fc').plan.raisons, ['composant-plusieurs-regles']);
+  assert.equal(par(r, 'fg').plan.composant, null); assert.deepEqual(par(r, 'fg').plan.raisons, ['composant-sans-regle']);
+});
+
+test('A-5a-2a1 (23) : même montant en charge au FEC (nom du bien dans le libellé) = double passage', () => {
+  const a = par(acquisitionsLmnp(base), 'f3');
+  assert.ok(a.raisons.includes('double-passage-charge'));
+  assert.equal(a.double_passage, 'f4');
+  const r = acquisitionsLmnp({ ...base, fec: [...fec, { cle: 'f4c', journal: 'OD', date: '2025-12-31', compte: '614000', libelle: 'ANNUL', debit: 0, credit: 33333, ecriture: 'e4c' }] }); // inventé
+  assert.ok(!par(r, 'f3').raisons.includes('double-passage-charge'), 'contre-écriture au même compte');
+  const r2 = acquisitionsLmnp({ ...base, fec: fec.map((l) => (l.cle === 'f4' ? { ...l, libelle: 'STUDIO BOURGXYZ' } : l)) });
+  assert.ok(!par(r2, 'f3').raisons.includes('double-passage-charge'), 'charge d\'un autre bien, sans mot de l\'achat');
+});
+
+test('A-5a-2a1 (23) : apport (108 dans la même écriture, clé journal|écriture) ; terrain jamais amorti, plan à prouver', () => {
+  const r = acquisitionsLmnp(base);
+  const t = par(r, 'f5'), c = par(r, 'f6');
+  assert.equal(t.terrain, true);
+  assert.equal(t.plan.composant, 'terrain');
+  assert.equal(t.plan.amortissable, false);
+  assert.equal(t.plan.duree_ans, null);
+  assert.equal(t.plan.statut, 'a-prouver');
+  assert.deepEqual(t.plan.raisons, ['terrain-source-non-lue']);
+  assert.ok(t.raisons.includes('terrain-acte-absent'));
+  assert.ok(t.raisons.includes('apport-exploitant'));
+  assert.equal(t.bien, 'bx');
+  assert.equal(c.terrain, false);
+  assert.equal(c.plan.composant, 'structure');
+  assert.ok(c.raisons.includes('apport-exploitant'));
+  // même numéro d'écriture dans un AUTRE journal : pas la même écriture (jamais le numéro seul)
+  const autre = acquisitionsLmnp({ ...base, fec: fec.map((l) => (l.cle === 'f7' ? { ...l, journal: 'BQ' } : l)) });
+  assert.ok(!par(autre, 'f5').raisons.includes('apport-exploitant'));
+  assert.ok(!par(autre, 'f6').raisons.includes('apport-exploitant'));
+});
+
+test('A-5a-2a1 (23) : débit sans numéro d\'écriture = ecriture-inconnue (contrepartie non lue)', () => {
+  const r = acquisitionsLmnp({ ...base, fec: fec.map((l) => (l.cle === 'f2' ? { ...l, ecriture: null } : l)) });
+  assert.ok(par(r, 'f2').raisons.includes('ecriture-inconnue'));
+  const b = acquisitionsLmnp({ ...base, fec: fec.map((l) => (l.cle === 'f2' ? { ...l, ecriture: '  ' } : l)) });
+  assert.ok(par(b, 'f2').raisons.includes('ecriture-inconnue'));
+});
+
+test('A-5a-2a1 (23) : terrain = valeur de l\'acte × part lue dans l\'acte (au centime), non amorti', () => {
+  const acte = { bien: 'bx', fichier: 'acte inventé', lu: true, valeur_acte: 2000000, part_terrain: { numerateur: 1, denominateur: 4 } }; // inventé
+  const t = par(acquisitionsLmnp({ ...base, actes: [acte] }), 'f5');
+  assert.equal(t.terrain_acte, 500000); // inventé
+  assert.ok(!t.raisons.some((/** @type {string} */ x) => ['terrain-acte-absent', 'terrain-acte-non-lu', 'terrain-ecart-acte'].includes(x)));
+  assert.equal(t.plan.amortissable, false);
+  assert.ok(par(acquisitionsLmnp({ ...base, actes: [{ ...acte, part_terrain: { numerateur: 1, denominateur: 3 } }] }), 'f5').raisons.includes('terrain-ecart-acte'));
+  assert.ok(par(acquisitionsLmnp({ ...base, actes: [{ ...acte, lu: false }] }), 'f5').raisons.includes('terrain-acte-non-lu'));
+  assert.ok(par(acquisitionsLmnp({ ...base, actes: [{ ...acte, fichier: '' }] }), 'f5').raisons.includes('terrain-acte-non-lu'));
+  assert.ok(par(acquisitionsLmnp({ ...base, actes: [acte, { ...acte, fichier: 'autre' }] }), 'f5').raisons.includes('terrain-acte-non-lu'));
+  // acte déclaré par le nom du bien : ramené à son id
+  assert.equal(par(acquisitionsLmnp({ ...base, actes: [{ ...acte, bien: 'Bourgxyz' }] }), 'f5').terrain_acte, 500000); // inventé
+  const d = par(acquisitionsLmnp({ ...base, actes: [{ ...acte, valeur_acte: 1000001, part_terrain: { numerateur: 1, denominateur: 2 } }] }), 'f5'); // inventé
+  assert.equal(d.terrain_acte, 500001); // inventé : demi-centime vers le haut (règle écrite)
+  assert.ok(typeof CFG.terrain_arrondi === 'string' && CFG.terrain_arrondi.length > 20);
+});
+
+test('A-5a-2a1 (23) : la config ne donne jamais de durée ni d\'amortissement au terrain (test bloquant)', () => {
+  for (const c of CFG.composants) {
+    const terrain = c.comptes.some((/** @type {string} */ x) => CFG.comptes_terrain.some((/** @type {string} */ t) => x.startsWith(t)));
+    if (terrain) { assert.equal(c.amortissable, false, c.id); assert.equal(c.duree_ans, null, c.id); }
+    if (c.duree_ans != null) assert.equal(CFG.composants_source.lue, true, `${c.id} : durée sans source lue`);
+  }
+});
+
+test('A-5a-2a1 (23) : bien à quote-part non prouvée (par id ou par nom), liste illisible', () => {
+  assert.ok(par(acquisitionsLmnp({ ...base, quotePart: ['Villeqrs'] }), 'f1').raisons.includes('quote-part-a-prouver'));
+  assert.ok(par(acquisitionsLmnp({ ...base, quotePart: ['by'] }), 'f1').raisons.includes('quote-part-a-prouver'));
+  assert.ok(par(acquisitionsLmnp({ ...base, quotePart: ['Nullepartxyz'] }), 'f1').raisons.includes('quote-part-a-prouver'));
+  assert.ok(!par(acquisitionsLmnp({ ...base, quotePart: ['bx'] }), 'f1').raisons.includes('quote-part-a-prouver'));
+});
+
+test('A-5a-2a1 (23) : crédit d\'un compte 20/21 et transfert 23 → 21 = à prouver avec raison', () => {
+  const avoir = { cle: 'fa', journal: 'AC', date: '2025-06-01', compte: '218420', libelle: 'AVOIR ZORGLUB', debit: 0, credit: 1000, ecriture: 'ea' }; // inventé
+  const t1 = { cle: 'ft1', journal: 'OD', date: '2025-06-02', compte: '213500', libelle: 'MISE EN SERVICE', debit: 7000, credit: 0, ecriture: 'et' }; // inventé
+  const t2 = { cle: 'ft2', journal: 'OD', date: '2025-06-02', compte: '231000', libelle: 'MISE EN SERVICE', debit: 0, credit: 7000, ecriture: 'et' }; // inventé
+  const r = acquisitionsLmnp({ ...base, fec: [...fec, avoir, t1, t2] });
+  assert.equal(par(r, 'fa').statut, 'a-prouver'); assert.deepEqual(par(r, 'fa').raisons, ['credit-immobilisation']); assert.equal(par(r, 'fa').montant, -1000); // inventé
+  assert.ok(par(r, 'ft1').raisons.includes('transfert-entre-immobilisations'));
+  const c = r.comptes.find((/** @type {any} */ x) => x.compte === '218420');
+  assert.equal(c.egal, false); assert.equal(c.fec, 123456); assert.equal(c.credits, -1000); // inventé
+  // même numéro d'écriture dans un autre journal : pas un transfert
+  const r2 = acquisitionsLmnp({ ...base, fec: [...fec, t1, { ...t2, journal: 'BQ' }] });
+  assert.ok(!par(r2, 'ft1').raisons.includes('transfert-entre-immobilisations'));
+});
+
+test('A-5a-2a1 (23) : comparaison au FEC compte par compte ; jamais égal sans preuve', () => {
+  const r = acquisitionsLmnp(base);
+  const c = Object.fromEntries(r.comptes.map((/** @type {any} */ x) => [x.compte, x]));
+  assert.equal(c['218420'].fec, 123456); assert.equal(c['218420'].appli, 0); assert.equal(c['218420'].egal, false); // inventé
+  assert.ok(c['218420'].causes.includes('preuve-non-branchee'));
+  assert.equal(r.compte.total, 5); assert.equal(r.compte.prouvees, 0); assert.equal(r.compte.a_prouver, 5);
+});
+
+test('A-5a-2a1 (23) : FEC absent, vide ou illisible ; journaux d\'ouverture inconnus', () => {
+  assert.deepEqual(acquisitionsLmnp({ ...base, fec: null }).raisons, ['fec-absent']);
+  assert.deepEqual(acquisitionsLmnp({ ...base, fec: [] }).raisons, ['fec-vide']);
+  const b = acquisitionsLmnp({ ...base, fec: [...fec, { cle: 'fz', journal: null, date: '2025-02-02', compte: '614000', debit: 100, credit: 0 }] }); // inventé
+  assert.ok(b.raisons.includes('fec-illisible'));
+  assert.ok(b.comptes.every((/** @type {any} */ x) => x.egal === false));
+  assert.ok(b.acquisitions.every((/** @type {any} */ a) => a.raisons.includes('fec-illisible')));
+  for (const j of [[], undefined, null, [' ']]) {
+    const r = acquisitionsLmnp({ ...base, journauxOuverture: /** @type {any} */ (j) });
+    assert.ok(r.raisons.includes('journaux-ouverture-inconnus'), String(j));
+    assert.ok(r.comptes.every((/** @type {any} */ c) => c.egal === false), String(j));
+  }
+});
+
+test('A-5a-2a1 (23) : TEST BLOQUANT : contrôle conforme ; toute « prouvee », terrain amorti, raison inventée attrapés', () => {
+  const r = acquisitionsLmnp(base);
+  assert.deepEqual(ctl(r), []);
+  const faux = structuredClone(r); Object.assign(par(faux, 'f1'), { statut: 'prouvee', raisons: [] });
+  assert.ok(ctl(faux).some((x) => x.startsWith('f1')));
+  const faux2 = structuredClone(r); par(faux2, 'f5').plan.amortissable = true;
+  assert.ok(ctl(faux2).some((x) => x.startsWith('f5')));
+  const faux3 = structuredClone(r); par(faux3, 'f2').raisons.push('raison-inventee');
+  assert.ok(ctl(faux3).some((x) => x.startsWith('f2')));
+  const faux4 = structuredClone(r); par(faux4, 'f2').raisons = [];
+  assert.ok(ctl(faux4).some((x) => x.startsWith('f2')));
+  const faux5 = structuredClone(r); par(faux5, 'f1').plan.duree_ans = 10;
+  assert.ok(ctl(faux5).some((x) => x.startsWith('f1')));
+});
+
+test('A-5a-2a1 (23) : le contrôle recalcule les comptes (égal seulement si fec = appli au centime) et la liste', () => {
+  const r = acquisitionsLmnp(base);
+  const faux = structuredClone(r); const c = faux.comptes.find((/** @type {any} */ x) => x.compte === '218420');
+  Object.assign(c, { appli: c.fec, egal: true, causes: [] });
+  assert.ok(ctl(faux).some((x) => x.includes('218420')), 'égal sans preuve');
+  const faux2 = structuredClone(r); faux2.comptes.find((/** @type {any} */ x) => x.compte === '218420').fec = 1; // inventé
+  assert.ok(ctl(faux2).some((x) => x.includes('218420')), 'total du FEC faux');
+  const faux3 = structuredClone(r); faux3.comptes = faux3.comptes.filter((/** @type {any} */ x) => x.compte !== '218420');
+  assert.ok(ctl(faux3).some((x) => x.includes('218420')), 'compte manquant');
+  const faux4 = structuredClone(r); faux4.acquisitions = faux4.acquisitions.filter((/** @type {any} */ a) => a.cle !== 'f2');
+  assert.ok(ctl(faux4).some((x) => x.includes('f2')), 'débit 20/21 du FEC absent de la liste');
+  const faux5 = structuredClone(r); faux5.acquisitions.push({ ...structuredClone(par(r, 'f1')), cle: 'f8', compte: '218400', montant: 777700 }); // inventé
+  assert.ok(ctl(faux5).some((x) => x.includes('f8')), 'à-nouveau compté en acquisition');
+  const faux6 = structuredClone(r); par(faux6, 'f1').montant = 1; // inventé
+  assert.ok(ctl(faux6).some((x) => x.includes('f1')), 'montant différent du FEC');
+});
+
+test('A-5a-2a1 (23) : liste fermée des raisons, config ↔ code dans les deux sens (toutes les raisons R(…) du source)', () => {
+  const code = new Set([...SRC.matchAll(/\bR\('([^']+)'\)/g)].map((m) => m[1]));
+  for (const k of code) assert.ok(k in CFG.raisons, `raison du code absente de la config : ${k}`);
+  for (const k of Object.keys(CFG.raisons)) assert.ok(code.has(k), `raison de la config jamais produite : ${k}`);
+  // aucune raison écrite hors de R(…) : toute chaîne du source qui est une raison passe par R
+  const brutes = [...SRC.matchAll(/(?<!R\()'([a-z0-9]+(?:-[a-z0-9]+)+)'/g)].map((m) => m[1]).filter((x) => x in CFG.raisons);
+  assert.deepEqual(brutes, [], 'raison écrite sans R(…)');
+  for (const a of acquisitionsLmnp(base).acquisitions) for (const x of [...a.raisons, ...a.plan.raisons]) assert.ok(x in CFG.raisons, x);
+});
+
+test('A-5a-2a1 (23) : toute clé de config lue par le code existe (FAIBLE)', () => {
+  const lues = new Set([...SRC.matchAll(/\bcfg\.([a-z_]+)/g)].map((m) => m[1]));
+  for (const k of lues) assert.ok(k in CFG, `clé lue mais absente de la config : ${k}`);
+});
+
+test('A-5a-2a1 (23) : le contrôle refuse une ligne 20/21 du FEC sans clé unique', () => {
+  const f = fec.map((l) => (l.cle === 'f2' ? { ...l, cle: 'f1' } : l));
+  assert.ok(ctl(acquisitionsLmnp({ ...base, fec: f }), { fec: f }).some((x) => x.includes('clé unique')));
+});
