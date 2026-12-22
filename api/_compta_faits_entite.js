@@ -33,8 +33,8 @@ export function reglagesPiece(/** @type {string} */ entite, /** @type {number} *
   // lot C2-FG1a-1 : attestation de détention du capital (dossier juridique de l'entité) ; SIREN et signatures vues passés au jeu
   // lot C2-FG1a-3 : + statuts ; listage = fichiers passant au moins un motif ; motifs passés au jeu (classement par le nom actuel)
   if (sorte === 'jur') {
-    // lot C2-AFF : + pv (PV d'AG approuvant N-1) et signes_pv (signatures du PV vues à l'image)
-    const motifs = Object.fromEntries(['attestation', 'statuts', 'pv'].filter((k) => typeof p[k] === 'string').map((k) => [k, new RegExp(sub(p[k]))]));
+    // lot C2-AFF : + pv (PV d'AG approuvant N-1) et signes_pv (signatures du PV vues à l'image) ; lot FCI-B3-34-2a1 : + jugement
+    const motifs = Object.fromEntries(['attestation', 'statuts', 'pv', 'jugement'].filter((k) => typeof p[k] === 'string').map((k) => [k, new RegExp(sub(p[k]))]));
     const ms = Object.values(motifs);
     return { dossier: `${e.racine}/${sub(p.dossier)}`, motif: { test: (/** @type {string} */ nom) => ms.some((m) => m.test(nom)) }, jur: { siren_entite: String(p.siren_entite), signes: Array.isArray(p.signes) ? p.signes : [], signes_pv: Array.isArray(p.signes_pv) ? p.signes_pv : [], ...(p.modele_pv !== undefined ? { modele_pv: typeof p.modele_pv === 'string' ? p.modele_pv : JSON.stringify(p.modele_pv) } : {}), motifs } };
   }

@@ -14,7 +14,7 @@ import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 import { jugeLiasseA1, pageDe, ENTETES } from '../preuves/liasse-is-pages.js';
 import { LIASSE_CASES } from './liasse-cases.js';
 import { lireComptesSci } from './comptes-sci.js';
-import { lireAttestation, champsAttestation, lireStatuts, champsStatuts, lirePvAffectation, lirePvDecisions, champsPv, jeuJur } from './juridique.js';
+import { lireAttestation, champsAttestation, lireStatuts, champsStatuts, lirePvAffectation, lirePvDecisions, champsPv, lireJugement, champsJugement, jeuJur } from './juridique.js';
 
 const req = createRequire(import.meta.url);
 const LECTEURS = req('../../config/lecteurs.json');
@@ -289,6 +289,8 @@ export function faitsPiece(sorte, p) {
     faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 2, version }), { date: null, champs: champsPv(lirePvAffectation(p.texte)), texte_sha: ts }]);
     // lot C2-AFF2 : 3 = PV des décisions de l'associé unique (2e modèle ; le jeu prend le fait du modèle réglé)
     faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 3, version }), { date: null, champs: champsPv(lirePvDecisions(p.texte)), texte_sha: ts }]);
+    // lot FCI-B3-34-2a1 : 4 = jugement de procédure collective d'une société tierce (procédure du dispositif, date du titre, SIREN du débiteur)
+    faits.push([cleFait({ type: 'jur', sha: p.empreinte, position: 4, version }), { date: null, champs: champsJugement(lireJugement(p.texte)), texte_sha: ts }]);
     return { doc: docDe(p, version, ts), faits, refus: [] };
   }
   if (sorte === 'not') {

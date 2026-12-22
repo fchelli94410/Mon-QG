@@ -342,11 +342,76 @@ export function champsPv(r) {
   return c;
 }
 
+/** Clé de Luhn d'un SIREN (9 chiffres). @param {string} s */
+const luhn = (s) => /^\d{9}$/.test(s) && [...s].reverse().reduce((t, c, i) => { let d = Number(c) * (i % 2 ? 2 : 1); if (d > 9) d -= 9; return t + d; }, 0) % 10 === 0;
+
+/**
+ * Lot FCI-B3-34-2a1 : jugement d'une procédure collective (liquidation ou redressement judiciaire) d'une société tierce.
+ * Procédure lue dans le SEUL dispositif (après « PAR CES MOTIFS ») ; date = titre « JUGEMENT DU <j> <mois> <aaaa> » en majuscules,
+ * unique ; SIREN lu seulement dans le bloc « DEBITEUR » qui porte le nom de la société nommée dans le dispositif (clé de Luhn).
+ * Aucun montant retenu. Tout doute = refus avec raison (rien deviné).
+ * @param {string} texte @param {Date} [maintenant]
+ * @returns {{ refus: string[], procedure: 'liquidation' | 'redressement' | null, date_jugement: string | null, siren_debiteur: string | null }}
+ */
+export function lireJugement(texte, maintenant = new Date()) {
+  /** @type {string[]} */ const refus = [];
+  const t = norm(texte);
+  if (t.length < 200) return { refus: ['jugement illisible (texte vide ou trop court)'], procedure: null, date_jugement: null, siren_debiteur: null };
+  // date : titre en majuscules seulement (la lettre du greffe et le « jugement du » d'ouverture cité ne comptent pas)
+  const dates = [...new Set([...t.matchAll(/JUGEMENT DU (\d{1,2})(?:er)? ([A-Za-zÀ-ÿ]+) (\d{4})\b/g)].map((m) => {
+    const mo = MOIS[/** @type {keyof typeof MOIS} */ (net(m[2]).toUpperCase())];
+    return mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}` : `mois:${m[2]}`;
+  }))];
+  /** @type {string | null} */ let date = null;
+  if (dates.length !== 1 || !dateVraie(dates[0])) refus.push('date du jugement non lue (titre « JUGEMENT DU … » absent, double ou impossible)');
+  else if (dates[0] > new Date(maintenant).toISOString().slice(0, 10)) refus.push('date du jugement future');
+  else date = dates[0];
+  // procédure : dispositif seulement
+  /** @type {'liquidation' | 'redressement' | null} */ let procedure = null;
+  /** @type {string | null} */ let nom = null;
+  const i = t.indexOf('PAR CES MOTIFS');
+  if (i < 0) refus.push('dispositif « PAR CES MOTIFS » absent : procédure non lue');
+  else {
+    const d = t.slice(i), dn = net(d);
+    if (/n'y avoir lieu/.test(dn)) refus.push('dispositif « n\'y avoir lieu » : procédure non prononcée');
+    else if (/sauvegarde/.test(dn)) refus.push('procédure de sauvegarde : non lue par ce lecteur');
+    else if (/cloture[^.]{0,80}insuffisance d'actif/.test(dn)) refus.push('clôture pour insuffisance d\'actif : non lue par ce lecteur');
+    else {
+      const lj = /(?:prononce|ouvre)[^.]{0,80}?liquidation judiciaire (?:a l'egard )?(?:de la |de l'|du |de )([^,.\n]+)/.exec(dn)
+        || /convertit[^.]{0,120}?redressement judiciaire (?:de la |de l'|du |de )(.+?) en liquidation judiciaire/.exec(dn);
+      const rj = /(?:prononce|ouvre)[^.]{0,80}?redressement judiciaire (?:a l'egard )?(?:de la |de l'|du |de )([^,.\n]+)/.exec(dn);
+      if (lj) { procedure = 'liquidation'; nom = lj[1].trim(); }
+      else if (rj && !/liquidation judiciaire/.test(dn)) { procedure = 'redressement'; nom = rj[1].trim(); }
+      else refus.push('procédure non prononcée dans le dispositif');
+    }
+  }
+  // SIREN : bloc DEBITEUR (jusqu'à « Représentant légal » ou « COMPOSITION »), qui doit porter le nom du dispositif
+  /** @type {string | null} */ let siren = null;
+  const b = /\bDEBITEUR\b([\s\S]{0,400}?)(?:Repr[ée]sentant l[ée]gal|COMPOSITION|$)/.exec(t);
+  if (procedure && nom) {
+    if (!b) refus.push('SIREN du débiteur non lu (bloc « DEBITEUR » absent)');
+    else if (!net(b[1]).includes(nom)) refus.push('SIREN du débiteur non lu (bloc « DEBITEUR » d\'une autre société que celle du dispositif)');
+    else {
+      const ss = [...new Set([...b[1].matchAll(/RCS[^:\n]{0,40}:\s*(\d{9}|\d{3} \d{3} \d{3})(?!\d)/g)].map((m) => m[1].replace(/ /g, '')))];
+      if (ss.length !== 1 || !luhn(ss[0])) refus.push('SIREN du débiteur non lu (absent, double ou clé fausse)');
+      else siren = ss[0];
+    }
+  } else if (procedure) refus.push('débiteur non nommé dans le dispositif');
+  return { refus, procedure: refus.length ? null : procedure, date_jugement: refus.length ? null : date, siren_debiteur: refus.length ? null : siren };
+}
+
+/** Champs PLATS du fait du jugement (mots permis : procedure, date_jugement, siren_debiteur). @param {ReturnType<typeof lireJugement>} r */
+export function champsJugement(r) {
+  /** @type {Record<string, string | null>} */ const c = { piece: 'jugement', procedure: r.procedure, date_jugement: r.date_jugement, siren_debiteur: r.siren_debiteur };
+  if (r.refus.length) c.refus = r.refus.join(' ; ');
+  return c;
+}
+
 /**
  * Jeu « jur-<e> » : chaque pièce classée par son nom ACTUEL (motifs de la config) ; attestation et statuts jugés séparément ;
  * contrôles qui dépendent de la config et de l'exercice refaits à chaque passage.
  * @param {{ doc: [string, any], faits: [string, any][], nom?: string }[]} lus @param {number} an
- * @param {{ siren_entite?: string, signes?: { sha256: string, date_vue: string, source: string }[], signes_pv?: { sha256: string, date_vue: string, source: string }[], modele_pv?: string, motifs?: { attestation?: RegExp, statuts?: RegExp, pv?: RegExp } } | null | undefined} cfg
+ * @param {{ siren_entite?: string, signes?: { sha256: string, date_vue: string, source: string }[], signes_pv?: { sha256: string, date_vue: string, source: string }[], modele_pv?: string, motifs?: { attestation?: RegExp, statuts?: RegExp, pv?: RegExp, jugement?: RegExp } } | null | undefined} cfg
  * @param {string} version @param {Date} maintenant
  */
 export function jeuJur(lus, an, cfg, version, maintenant) {
@@ -354,7 +419,7 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
   const base = { regle: 'attestation de détention du capital de l\'exercice et statuts lus par programme ; pièce classée par son nom actuel ; signature de l\'attestation vue à l\'image ; conditions du taux réduit non jugées ici (CGI art. 219, I-b ; BOI-IS-LIQ-20-10)', version_code: version, docs: lus.map((x) => x.doc[0]) };
   const motifs = (cfg && cfg.motifs) || {};
   const nomDe = (/** @type {{ doc: [string, any], nom?: string }} */ x) => String(x.nom ?? (x.doc[1] && x.doc[1].nom) ?? '');
-  /** @type {Record<string, { doc: [string, any], faits: [string, any][], nom: string }[]>} */ const par = { attestation: [], statuts: [], pv: [] };
+  /** @type {Record<string, { doc: [string, any], faits: [string, any][], nom: string }[]>} */ const par = { attestation: [], statuts: [], pv: [], jugement: [] };
   for (const x of lus) {
     const nom = nomDe(x), est = Object.keys(par).filter((k) => motifs[k] instanceof RegExp && /** @type {RegExp} */ (motifs[k]).test(nom));
     if (est.length > 1) { aProuver.push(`pièce dont le nom passe deux motifs (${est.join(' et ')}) : ignorée`); continue; }
@@ -460,5 +525,24 @@ export function jeuJur(lus, an, cfg, version, maintenant) {
     }
     aProuver.push(...ap);
   }
-  return { ...base, attestation, statuts, pv_affectation: pvAffectation, limites, a_prouver: aProuver };
+  // lot FCI-B3-34-2a1 : jugements (procédures collectives de sociétés tierces) : listés sans choix, raisons à part (pme.js lit a_prouver)
+  /** @type {any} */ let procedures = null;
+  if (motifs.jugement instanceof RegExp) {
+    /** @type {string[]} */ const ap = []; /** @type {any[]} */ const ls = []; const vus = new Set();
+    for (const x of par.jugement) {
+      const sha = String(x.doc[0]).split(':')[1];
+      if (vus.has(sha)) continue; // même empreinte sous deux noms = une seule pièce
+      vus.add(sha);
+      const f = x.faits.find(([, v]) => v.champs && v.champs.piece === 'jugement'), c = f ? f[1].champs : null;
+      const d = (/^(\d{4}-\d\d-\d\d) /.exec(x.nom) || [])[1] || '';
+      if (!c) { ap.push(`jugement : ${x.nom} : aucun fait lu`); continue; }
+      if (c.refus) { ap.push(`jugement : ${x.nom} : ${c.refus}`); continue; }
+      if (c.date_jugement !== d) { ap.push(`jugement : ${x.nom} : date du nom différente de la date du jugement lue`); continue; }
+      ls.push({ procedure: c.procedure, date_jugement: c.date_jugement, siren_debiteur: c.siren_debiteur, origine: (x.doc[1] && x.doc[1].origine) || null, doc: x.doc[0], fait: f ? f[0] : null });
+    }
+    if (!par.jugement.length) ap.push('jugement non rangé');
+    procedures = { lus: ls, a_prouver: ap };
+    if (ls.length) limites.push('jugement : appel éventuel non vu (délai d\'appel de dix jours, exécution provisoire)');
+  }
+  return { ...base, attestation, statuts, pv_affectation: pvAffectation, procedures, limites, a_prouver: aProuver };
 }

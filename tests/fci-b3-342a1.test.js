@@ -1,0 +1,116 @@
+// Lot FCI-B3-34-2a1 (22/12/2026) : jugement de liquidation judiciaire lu (procédure du dispositif, date du titre, SIREN du débiteur nommé).
+// Textes INVENTÉS (dépôt public) : société « SARL EXEMPLE », SIREN à clé de Luhn juste 732829320, autre SIREN 552100554.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lireJugement, champsJugement, jeuJur } from '../compta/faits/juridique.js';
+import { VERSIONS } from '../compta/faits/pieces-entite.js';
+
+const LETTRE = 'GREFFE DU TRIBUNAL DE COMMERCE DE VILLE\nAFFAIRE n° 2099J00001\nVille, le 4 septembre 2025\nCOMMUNICATION DU JUGEMENT DE CONVERSION EN LIQUIDATION JUDICIAIRE\nMaître, veuillez trouver la copie du jugement du 26 Août 2025.\n';
+const ENTETE = (date = '26 Août 2025', debiteur = 'SARL EXEMPLE  1 rue de la Paix 75000 VILLE\nRCS VILLE : 732829320 2007 B 1234') =>
+  `TRIBUNAL DE\nCOMMERCE\nJUGEMENT DU ${date}\nN° RG: 2099L00001\nMandataire judiciaire: SELARL MANDATAIRE\nDEBITEUR\n${debiteur}\nReprésentant légal : M. Personne\nCOMPOSITION DU TRIBUNAL\nPar jugement en date du 4 juin 2025, le tribunal a ouvert une procédure de redressement judiciaire. L’administrateur demande au tribunal de prononcer la liquidation judiciaire de l'entreprise. Le passif est conséquent et la situation est difficile, ce qui justifie la mesure demandée par les organes.\n`;
+const DISPO_LJ = 'PAR CES MOTIFS\nLe tribunal,\nMet fin à la période d\'observation et prononce la liquidation judiciaire de la SARL EXEMPLE,\nNomme le liquidateur,\nFixe à 2 ans le délai au terme duquel la clôture de la procédure devra être examinée.\n';
+const ok = LETTRE + ENTETE() + DISPO_LJ;
+
+test('342a1-1 conversion en liquidation : procédure, date du titre (pas la lettre ni le « jugement du » cité), SIREN du débiteur', () => {
+  const r = lireJugement(ok);
+  assert.deepEqual(r.refus, []);
+  assert.equal(r.procedure, 'liquidation');
+  assert.equal(r.date_jugement, '2025-08-26');
+  assert.equal(r.siren_debiteur, '732829320');
+  const c = champsJugement(r);
+  assert.equal(c.piece, 'jugement');
+  assert.ok(!('refus' in c));
+  for (const k of Object.keys(c)) assert.ok(!/nature|societe|entite|exercice/.test(k), k);
+});
+
+test('342a1-2 liquidation d\'emblée et dispositif « convertit … en liquidation judiciaire »', () => {
+  const a = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal ouvre une procédure de liquidation judiciaire à l\'égard de la SARL EXEMPLE, désigne le liquidateur.\n');
+  assert.deepEqual([a.refus, a.procedure], [[], 'liquidation']);
+  const b = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal convertit la procédure de redressement judiciaire de la SARL EXEMPLE en liquidation judiciaire.\n');
+  assert.deepEqual([b.refus, b.procedure], [[], 'liquidation']);
+});
+
+test('342a1-3 liquidation citée hors du dispositif, rejet, « n\'y avoir lieu », sauvegarde, PAR CES MOTIFS absent : refus', () => {
+  const motifsSeuls = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal proroge la période d\'observation de la SARL EXEMPLE.\n');
+  assert.equal(motifsSeuls.procedure, null); assert.match(motifsSeuls.refus.join(), /dispositif/);
+  const nya = lireJugement(ENTETE() + 'PAR CES MOTIFS\nDit n\'y avoir lieu à prononcer la liquidation judiciaire de la SARL EXEMPLE.\n');
+  assert.equal(nya.procedure, null); assert.match(nya.refus.join(), /n'y avoir lieu/);
+  const sauv = lireJugement(ENTETE() + 'PAR CES MOTIFS\nOuvre une procédure de sauvegarde à l\'égard de la SARL EXEMPLE.\n');
+  assert.equal(sauv.procedure, null); assert.match(sauv.refus.join(), /sauvegarde/);
+  const sans = lireJugement(ENTETE() + 'Le tribunal prononce la liquidation judiciaire de la SARL EXEMPLE.\n');
+  assert.equal(sans.procedure, null); assert.match(sans.refus.join(), /PAR CES MOTIFS/);
+  const clos = lireJugement(ENTETE() + 'PAR CES MOTIFS\nPrononce la clôture pour insuffisance d\'actif de la liquidation judiciaire de la SARL EXEMPLE.\n');
+  assert.equal(clos.procedure, null); assert.match(clos.refus.join(), /clôture/);
+});
+
+test('342a1-4 redressement seul lu comme « redressement »', () => {
+  const r = lireJugement(ENTETE() + 'PAR CES MOTIFS\nLe tribunal ouvre une procédure de redressement judiciaire à l\'égard de la SARL EXEMPLE.\n');
+  assert.deepEqual([r.refus, r.procedure], [[], 'redressement']);
+});
+
+test('342a1-5 date : deux titres différents, aucun titre, titre en minuscules, date impossible ou future : refus', () => {
+  assert.match(lireJugement(ENTETE() + ENTETE('27 Août 2025') + DISPO_LJ).refus.join(), /date du jugement/);
+  assert.match(lireJugement(ENTETE().replace('JUGEMENT DU', 'AUDIENCE DU') + DISPO_LJ).refus.join(), /date du jugement/);
+  assert.match(lireJugement(ENTETE().replace('JUGEMENT DU', 'Jugement du') + DISPO_LJ).refus.join(), /date du jugement/);
+  assert.match(lireJugement(ENTETE('31 Février 2025') + DISPO_LJ).refus.join(), /date du jugement/);
+  assert.match(lireJugement(ENTETE('1 Janvier 2999') + DISPO_LJ, new Date('2026-12-22T00:00:00Z')).refus.join(), /future/);
+});
+
+test('342a1-6 SIREN : absent, clé fausse, deux SIREN, SIREN d\'un autre seul, débiteur non nommé : refus', () => {
+  const sans = lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE 1 rue de la Paix') + DISPO_LJ);
+  assert.equal(sans.siren_debiteur, null); assert.match(sans.refus.join(), /SIREN du débiteur/);
+  assert.match(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE\nRCS VILLE : 732829321') + DISPO_LJ).refus.join(), /SIREN du débiteur/);
+  assert.match(lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE\nRCS VILLE : 732829320\nRCS VILLE : 552100554') + DISPO_LJ).refus.join(), /SIREN du débiteur/);
+  // seul SIREN imprimé : celui du liquidateur, hors du bloc du débiteur
+  const autre = lireJugement(ENTETE('26 Août 2025', 'SARL EXEMPLE 1 rue de la Paix').replace('SELARL MANDATAIRE', 'SELARL MANDATAIRE RCS VILLE : 552100554') + DISPO_LJ);
+  assert.equal(autre.siren_debiteur, null);
+  // bloc du débiteur d'une autre société que celle du dispositif
+  const nom = lireJugement(ENTETE('26 Août 2025', 'SAS AUTRE\nRCS VILLE : 732829320') + DISPO_LJ);
+  assert.equal(nom.siren_debiteur, null); assert.match(nom.refus.join(), /débiteur/);
+});
+
+test('342a1-7 texte vide ou trop court : refus « jugement illisible »', () => {
+  assert.match(lireJugement('').refus.join(), /illisible/);
+  assert.match(lireJugement('JUGEMENT DU 1 Mars 2025').refus.join(), /illisible/);
+});
+
+// ---- jeu jur : section « procedures » à part, aucun choix, doublon d'empreinte, nom ≠ date lue, autres pièces inchangées
+const SHA = (c) => c.repeat(64);
+const docJ = (sha, nom, texte = ok, origine = 'texte') => {
+  const c = champsJugement(lireJugement(texte));
+  return { doc: [`doc:${sha}:${VERSIONS.jur}`, { nom, origine }], nom, faits: [[`fait:jur:${sha}:o4:${VERSIONS.jur}`, { date: null, champs: c }]] };
+};
+const CFG = { siren_entite: '999999999', motifs: { jugement: /^\d{4}-\d\d-\d\d - Jugement .*\.pdf$/ } };
+
+test('342a1-8 jeu : jugement lu listé dans procedures, raisons à part (pas dans a_prouver du jeu), appel non vu en limites', () => {
+  const j = jeuJur([docJ(SHA('a'), '2025-08-26 - Jugement liquidation - X.pdf')], 2025, CFG, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
+  assert.equal(j.procedures.lus.length, 1);
+  assert.deepEqual([j.procedures.lus[0].procedure, j.procedures.lus[0].date_jugement, j.procedures.lus[0].siren_debiteur, j.procedures.lus[0].origine], ['liquidation', '2025-08-26', '732829320', 'texte']);
+  assert.deepEqual(j.procedures.a_prouver, []);
+  assert.ok(!j.a_prouver.some((x) => /jugement/i.test(x)));
+  assert.ok(j.limites.some((x) => /appel/.test(x)));
+});
+
+test('342a1-9 jeu : même empreinte sous deux noms = une pièce ; deux jugements différents = deux listés, aucun choix', () => {
+  const a = docJ(SHA('a'), '2025-08-26 - Jugement liquidation - X.pdf'), a2 = docJ(SHA('a'), '2025-08-26 - Jugement liquidation copie - X.pdf');
+  const j1 = jeuJur([a, a2], 2025, CFG, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
+  assert.equal(j1.procedures.lus.length, 1);
+  const b = docJ(SHA('b'), '2025-08-26 - Jugement autre - X.pdf', LETTRE + ENTETE() + DISPO_LJ + ' ');
+  const j2 = jeuJur([a, b], 2025, CFG, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
+  assert.equal(j2.procedures.lus.length, 2);
+  assert.ok(!('retenu' in j2.procedures));
+});
+
+test('342a1-10 jeu : date du nom ≠ date lue, refus du lecteur, OCR signalé ; motif non réglé = pas de section', () => {
+  const j = jeuJur([docJ(SHA('c'), '2025-08-27 - Jugement - X.pdf'), docJ(SHA('d'), '2025-08-26 - Jugement - X.pdf', ''), docJ(SHA('e'), '2025-08-26 - Jugement scan - X.pdf', ok, 'ocr')], 2025, CFG, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
+  assert.equal(j.procedures.lus.length, 1);
+  assert.equal(j.procedures.lus[0].origine, 'ocr');
+  assert.ok(j.procedures.a_prouver.some((x) => /date du nom/.test(x)));
+  assert.ok(j.procedures.a_prouver.some((x) => /illisible/.test(x)));
+  const sans = jeuJur([docJ(SHA('a'), '2025-08-26 - Jugement - X.pdf')], 2025, { siren_entite: '999999999', motifs: {} }, VERSIONS.jur, new Date('2026-12-22T00:00:00Z'));
+  assert.equal(sans.procedures, null);
+});
+
+test('342a1-11 version du lecteur changée (nouveaux faits à côté des anciens)', () => {
+  assert.equal(VERSIONS.jur, 'jur-entite-v5');
+});
