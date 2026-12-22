@@ -1,0 +1,176 @@
+{
+  "lot": "A25",
+  "objet": "Nuits louées prouvées par les relevés fiscaux annuels ; clé du bien loué une partie de l'année",
+  "auteur": "fil lot A-5c",
+  "relecteur": "agents a688bd6f92de211e9 et a3c5bb48eb93bf407",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "120f57d2864cd779b055f12a411de4e88bdac5d4",
+  "relu": "4e02271199bebeb88ebba3bfbf50858ffdbacb16",
+  "rapport": "docs/lots/LOT-A25-relecture.md",
+  "rapport_sha256": "dae64e2cfb56b68c41e80438a6060cc9c750bb37ca9c40c728fec9f9764a6e2f",
+  "fin": {
+    "points": [
+      {
+        "demande": "Nuits louées : les réservations Booking de l'exercice sont lues en base, avec Abritel et Airbnb, sans aucun nom de voyageur gardé",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « A25 lecteurs » (aucun voyageur gardé) et « nuits et séjours égaux au relevé annuel »"
+      },
+      {
+        "demande": "Une plateforme est complète pour l'année quand les nuits lues ET le nombre de séjours lus égalent les jours loués et le nombre de séjours de son relevé fiscal annuel (DAC7)",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « nuits et séjours égaux » et « nuits différentes, ou même nuits mais séjours différents »"
+      },
+      {
+        "demande": "La clé du bien loué une partie de l'année vaut nuits louées sur jours de l'année, écrite en fraction, jamais recopiée du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « A25 clé : nuits louées sur jours de l'année en fraction »"
+      },
+      {
+        "demande": "Des nuits encore à prouver donnent une clé basse et une clé haute, statut « à prouver »",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « A25 clé : nuits à prouver = clé basse et clé haute »"
+      },
+      {
+        "demande": "Le calcul dépend du statut du loueur lu en base (jeu « statutbic »), jamais d'une constante : professionnel = charges COMMUNES multipliées par la clé ; non professionnel = charges communes entières et valeur locative de la période privée ajoutée ; frais propres aux voyageurs toujours entiers ; amortissement jamais réduit par ce lot",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « A25 clé : la méthode suit le statut lu »"
+      },
+      {
+        "demande": "Le taux du cabinet reste affiché en comparaison seulement",
+        "fait": true,
+        "preuve": "tests/compta-lotA5a1.test.js, « taux du cabinet LUS… comparaison seulement »"
+      },
+      {
+        "demande": "Ce lot donne la clé et la méthode ; il ne modifie aucune charge ni aucune case de la liasse",
+        "fait": true,
+        "preuve": "compta/preuves/part-privee.js ne rend qu'une clé et une méthode ; aucun module de charges ni de liasse touché dans base..relu"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Réservations Booking d'un bien, réservations honorées et annulées mêlées, total égal au relevé fiscal annuel",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « nuits et séjours égaux au relevé annuel »"
+      },
+      {
+        "cas": "Relevé annuel Abritel en PDF, plusieurs biens, le bloc d'un bien coupé par un changement de page",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « A25 lecteurs », bloc coupé par un changement de page"
+      },
+      {
+        "cas": "Relevé annuel Airbnb en CSV avec deux annonces du même compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « A25 lecteurs » et « Airbnb par n° d'annonce »"
+      },
+      {
+        "cas": "Séjour à cheval sur deux années (arrivée le 31 décembre, ou départ en janvier)",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « séjour à cheval sur deux années »"
+      },
+      {
+        "cas": "Nuits lues différentes des jours loués du relevé annuel",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « nuits différentes… »"
+      },
+      {
+        "cas": "Voyageur jamais venu (NO_SHOW), 0 nuit imprimée",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « nuits et séjours égaux », ligne NO_SHOW"
+      },
+      {
+        "cas": "Statut Booking jamais vu",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « statut jamais vu »"
+      },
+      {
+        "cas": "Même réservation présente dans deux fichiers",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « même réservation dans deux fichiers »"
+      },
+      {
+        "cas": "Même nuit sur deux plateformes",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « même nuit sur deux plateformes »"
+      },
+      {
+        "cas": "Séjour payé en direct, reçu en banque, dates non prouvées par une pièce",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « séjours directs déclarés » et « clé basse et clé haute »"
+      },
+      {
+        "cas": "Nuit d'un séjour direct à prouver déjà louée par une plateforme",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « séjours directs déclarés », nuit déjà louée"
+      },
+      {
+        "cas": "Pièces du même appartement louées comme bureaux à l'année à deux sociétés",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « clé basse et clé haute ; pièces louées à l'année = raison »"
+      },
+      {
+        "cas": "Séjour ancien régularisé cette année (paiement ou remboursement sans nuit de l'année)",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « Abritel par code postal » : export sans couverture mesurée, année complète par le relevé annuel"
+      },
+      {
+        "cas": "Année bissextile",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « nuits louées sur jours de l'année », 366"
+      },
+      {
+        "cas": "Statut professionnel lu mais ses recettes encore à prouver, ou statut absent",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « la méthode suit le statut lu »"
+      },
+      {
+        "cas": "Séjour de plus de 30 nuits",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « séjour de plus de 30 nuits compté dans la clé »"
+      },
+      {
+        "cas": "Statut non professionnel",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « la méthode suit le statut lu », valeur locative"
+      },
+      {
+        "cas": "Annulation payée ou voyageur absent facturé, compté peut-être par le relevé annuel",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « nuits différentes, ou même nuits mais séjours différents »"
+      },
+      {
+        "cas": "Un seul relevé annuel Booking pour deux établissements",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « un seul relevé Booking pour deux établissements »"
+      },
+      {
+        "cas": "Deux lignes du relevé annuel pour le même bien (même numéro ou même code postal), ou bloc d'un bien introuvable dans le PDF",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « relevé annuel absent, en double… » et « lecteurs : bloc manquant »"
+      },
+      {
+        "cas": "Bien loué en entier (réponse de l'utilisateur, source écrite en config)",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « aucune clé si… surface sans source »"
+      },
+      {
+        "cas": "Même nombre de nuits mais nombre de séjours différent (compensation)",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « même nuits mais séjours différents »"
+      },
+      {
+        "cas": "Plateforme du bien sans aucune activité dans l'année, donc absente du relevé annuel",
+        "fait": true,
+        "preuve": "tests/compta-lotA25.test.js, « relevé annuel absent… » et « (relecture) Airbnb couvert par son export »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA25.test.js, « lecteurs : pièce entière refusée » et « rangement : pièce illisible comptée, réessayée »",
+      "service_sature": "tests/compta-lotA25.test.js, « rangement : panne d'OneDrive = rien d'écrit »",
+      "donnee_absente": "tests/compta-lotA25.test.js, « relevé annuel absent, en double… = jamais prouvé ni 0 »"
+    },
+    "tests": "Suite complète en trois parts sur le commit relu : 6 576 réussis, 0 échec ; types et style : 0 erreur ; calcul rejoué hors dépôt sur les vrais relevés : trois plateformes égales",
+    "retour_arriere": "git revert du lot puis robots « Comptes intermédiaires » et « Classement » ; faits ajoutés seulement, rien d'effacé",
+    "controle_en_ligne": "Après « Comptes intermédiaires » : jeu « nuits », bien complet, trois plateformes prouvées, total égal au compte fait à la main ; après « Classement » : base-liasse, part privée avec clé basse, clé haute et trois raisons"
+  }
+}

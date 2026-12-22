@@ -145,9 +145,8 @@ test('MES4 / D1 : chaque passage du tri est noté (tri:dernier, tri:nuit) ; un t
   base.kv.set('tri:dernier', { quand: '2026-12-10T09:06:00.000Z', statut: 'OK', ok_le: '2026-12-10T09:06:00.000Z' });
   await passageTri(async () => ({ fait: false, raison: 'trop tôt', dernier: new Date('2026-12-10T12:01:00Z') }), { base, surveiller, maintenant: t });
   assert.equal(base.kv.get('tri:dernier').ok_le, '2026-12-10T12:01:00.000Z');
-  // home.js : surveillance seulement pour le robot GitHub (?passage=robot) et le cron Vercel
-  const h = lire('api/home.js');
-  assert.match(h, /passageTri\(\(\) => trierMails\(\{ nuit \}\), \{ nuit, robots: \/\[\?&\]passage=robot\/\.test\(req\.url \|\| ''\) \|\| \/vercel-cron\/i\.test/);
+  // surveillance seulement pour le robot GitHub et les horaires Vercel, jamais l'écran (D7, 22/12 : vu marcher dans tri-prive.test.js)
+  assert.match(lire('api/_tri_route.js'), /robots: !connecte/);
   assert.match(lire('.github/workflows/tri-mails.yml'), /api\/tri\?passage=robot/);
 });
 

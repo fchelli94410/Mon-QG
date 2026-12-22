@@ -738,6 +738,16 @@
     "booking": [
      "6526564"
     ],
+    "directs": {
+     "2025": [
+      {
+       "arrivee": "2025-08-19",
+       "depart": "2025-08-21",
+       "raison": "séjour payé en direct : reçu en banque le 20/08, aucune pièce ne prouve ses dates ni ses nuits"
+      }
+     ]
+    },
+    "_directs": "Lot A25 (22/12/2026) : séjours loués sans plateforme, par année. Seul encaissement direct d'un voyageur trouvé pour ce bien dans le journal de banque 2025 (encaissements des douze mois lus le 22/12/2026) ; deux remises de chèques (2 janvier et 16 décembre) restent sans pièce. Nuits « à prouver » tant qu'aucune pièce ne donne les dates : jamais dans le total, seulement dans la clé haute (compta/preuves/part-privee.js). Année absente ici = séjours directs non déclarés, bien « à compléter ».",
     "aVerifier": "export Airbnb recoupé seulement en janvier 2026 (rapport mensuel Airbnb) ; à recouper pour les autres mois (rapports mensuels Airbnb ou versements Airbnb sur le compte)",
     "note": "6526564 = Saint-Maurice (colonne City des relevés Booking). Franck, 08/12/2026 : pas d'Abritel ni de location en direct en 2026 (« s'il n'y a rien d'écrit, ça doit être le cas ») ; logement loué en moyenne durée du 02/12/2026 à février 2027 (HMNTAH3WDR, Airbnb)."
    },
