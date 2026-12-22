@@ -121,8 +121,10 @@ const procheOk = (x) => Boolean(x && [x.avant, x.apres].every((j) => Number.isIn
 
 /** lot A-15 : types de papier qui ne demandent aucun paiement (la dépense a sa propre facture ou sa ligne de prêt) */
 export const TYPES_SANS_DEMANDE = ['devis', 'attestation', 'tableau-pret'];
-/** lot A-15 : référence de paiement utilisable : au moins un chiffre (« carte bancaire », « cb sans contact » = moyen de paiement) @param {any} r */
-const refDe = (r) => (/\d/.test(String(r || '')) ? net(r) : '');
+/** lot A-15 : mots d'un moyen de paiement : « carte bancaire », « cb sans contact » ne sont pas des références de paiement */
+const MOYENS = new Set(['carte', 'bancaire', 'bleue', 'cb', 'sans', 'contact', 'especes', 'cheque', 'virement', 'prelevement', 'paiement', 'par', 'visa', 'mastercard', 'paypal', 'sepa', 'tip', 'en', 'ligne']);
+/** référence de paiement nettoyée, vide si ce n'est qu'un moyen de paiement @param {any} r */
+const refDe = (r) => { const n = net(r); return n.split(' ').every((m) => MOYENS.has(m)) ? '' : n; };
 /**
  * lot A-15 : plateformes qui retiennent leur commission sur les versements (config/classement.json › retenuesVersements, source obligatoire) :
  * leur facture n'a pas de paiement séparé en banque @param {any} cfg @returns {string[]}

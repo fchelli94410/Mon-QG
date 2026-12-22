@@ -117,8 +117,10 @@ test('A-15 bloquant « 0 pièce hors règle » : règle de lien hors de la liste
 });
 
 test('A-15 liste des cas : « carte bancaire » n’est pas une référence de paiement : chaque ticket suit ses propres règles', () => {
-  const s = { type: 'ticket', ref_paiement: 'carte bancaire' };
-  assert.deepEqual(jouer([P('a', '2025-05-02', 1500, s), P('b', '2025-05-03', 700, { ...s, vendeur: 'Autre Essai' })], [L('l1', '2025-05-03', -1500), L('z', '2025-12-31', -1, 'X')]), { a: 'l1', b: 'aucune-ligne-au-montant' });
+  for (const ref_paiement of ['carte bancaire', 'CB sans contact', 'Espèces']) {
+  const s = { type: 'ticket', ref_paiement };
+  assert.deepEqual(jouer([P('a', '2025-05-02', 1500, s), P('b', '2025-05-03', 700, { ...s, vendeur: 'Autre Essai' })], [L('l1', '2025-05-03', -1500), L('z', '2025-12-31', -1, 'X')]), { a: 'l1', b: 'aucune-ligne-au-montant' }, ref_paiement);
+  }
 });
 
 test('A-15 liste des cas : facture de commission d’une plateforme qui la retient sur ses versements ; source obligatoire ; jamais un avoir', () => {
