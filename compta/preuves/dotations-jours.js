@@ -9,7 +9,8 @@ import { createRequire } from 'node:module';
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
 import { dateOk } from './ligne-fec.js';
 
-const FIN = createRequire(import.meta.url)('../../config/fin-lmnp.json'), CFG = FIN.dotations;
+const req = createRequire(import.meta.url);
+const FIN = req('../../config/fin-lmnp.json'), CFG = FIN.dotations;
 const TERRAINS = /** @type {string[]} */ (FIN.acquisitions.comptes_terrain);
 export const VERSION_DOTATIONS = 'dotations-1';
 const LIMITES = [
