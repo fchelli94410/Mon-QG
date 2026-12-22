@@ -9,7 +9,7 @@
 // Aucune écriture hors de qg_etat (clés tri:dernier, tri:nuit, robots:etat) et des alertes existantes (api/_garde.js).
 import { createRequire } from 'node:module';
 import { DEPOT } from './_config.js';
-import { ID as DEPART, lireDeparts, suivreDeparts } from './_departs_robots.js';
+import { ID as DEPART, SUSPENDUS, lireDeparts, suivreDeparts, suspendu } from './_departs_robots.js';
 
 const req = createRequire(import.meta.url);
 /** Heures prévues des robots (UTC, cron) : config/organisation.json › robots. @type {Record<string, string>} */
@@ -24,6 +24,7 @@ export const ROBOTS = [
   { id: 'copie', nom: 'Copie de la sauvegarde', workflow: 'sauvegarde.yml', etape: 'copie', etapeNom: 'Copier les tables' }
 ];
 export const ETAT_PERIME_MS = 8 * H; // le tri passe toutes les 3 h, 6 h la nuit (MAI3) : au-delà de 8 h, l'état n'est plus su
+export const ETAT_PERIME_SUSPENDU_MS = 26 * H; // tri GitHub suspendu exprès : seul l'horaire interne du matin lit les robots, une fois par jour
 export const NUIT_MAX_MS = 26 * H; // rangement de nuit : une fois par nuit (cron Vercel)
 export const COPIE_MAX_MS = 30 * H; // sauvegarde : une fois par nuit
 export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en retard : 1 h de tolérance
@@ -142,10 +143,10 @@ export async function ghLire(url) {
 
 /**
  * Lit l'état des 4 robots (MES4). Dépendances injectables (tests).
- * @param {{ gh?: (url: string) => Promise<any>, tri?: any, nuit?: any, maintenant?: number }} [o] tri, nuit : valeurs tri:dernier et tri:nuit
- * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu', quand: string|null, lien?: string|null, detail?: string, arrete?: boolean }[]>} arrete : plus aucun passage (C86)
+ * @param {{ gh?: (url: string) => Promise<any>, tri?: any, nuit?: any, maintenant?: number, suspendus?: import('./_departs_robots.js').Suspension }} [o] tri, nuit : valeurs tri:dernier et tri:nuit
+ * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu'|'suspendu', quand: string|null, lien?: string|null, detail?: string, arrete?: boolean }[]>} arrete : plus aucun passage (C86)
  */
-export async function lireRobots({ gh = ghLire, tri = null, nuit = null, maintenant = Date.now() } = {}) {
+export async function lireRobots({ gh = ghLire, tri = null, nuit = null, maintenant = Date.now(), suspendus = SUSPENDUS } = {}) {
   const lu = (/** @type {() => Promise<any>} */ p) => Promise.resolve().then(p).then((x) => (x && !x.erreur ? x : null), () => null);
   const runs = async (wf) => { const x = await lu(() => gh(`/actions/workflows/${wf}/runs?per_page=5&status=completed`)); return x && Array.isArray(x.workflow_runs) ? x.workflow_runs : null; };
   return Promise.all(ROBOTS.map(async (r) => {
@@ -166,6 +167,9 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
       const l = await runs(/** @type {string} */ (r.workflow));
       // C93 : un run « T6 seul » réussi ne cache jamais une mémoire en échec (il est écarté de l'état de la mémoire)
       e = l ? etatRuns(r.id === 'memoire' ? l.filter((x) => !runT6(x)) : l) : { etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
+      // suspendue exprès : seule l'absence de passage est excusée ; un dernier passage en échec reste rouge
+      const arret = r.id === 'memoire' && e.etat === 'ok' ? suspendu('memoire.yml', e.quand ? Date.parse(e.quand) : null, maintenant, suspendus) : null;
+      if (arret) e = { ...e, etat: 'suspendu', detail: arret };
       if (r.id === 'memoire' && e.etat === 'ok' && e.quand && maintenant - Date.parse(e.quand) > MEMOIRE_MAX_MS) e = { ...e, etat: 'rouge', detail: `pas passé depuis le ${parisCourt(e.quand)}`, arrete: true };
       // le tri lancé par GitHub n'attend pas la fin : le serveur dit si le passage a raté (tri:dernier)
       if (r.id === 'tri' && e.etat !== 'rouge' && tri && tri.statut === 'Raté') e = { etat: 'rouge', quand: tri.quand, detail: 'tri raté sur le serveur' };
@@ -180,14 +184,14 @@ export async function lireRobots({ gh = ghLire, tri = null, nuit = null, mainten
  * Relecture du 08/12 (GRAVE 1) : alerte et « rétabli » seulement quand l'état de ce robot CHANGE (sinon une ligne de journal
  * à chaque passage) ; un seul passage à la fois (verrou) : deux passages simultanés ne préviennent jamais deux fois.
  * 22/12 : les robots programmés qui ne partent plus sont suivis au même moment (api/_departs_robots.js), à la suite des 4 robots.
- * @param {{ base: any, gh?: (url: string) => Promise<any>, alerter?: (o: { robot: string, lien?: string }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: number }} o
+ * @param {{ base: any, gh?: (url: string) => Promise<any>, alerter?: (o: { robot: string, lien?: string }) => Promise<any>, retablir?: (o: { robot: string }) => Promise<any>, maintenant?: number, suspendus?: import('./_departs_robots.js').Suspension }} o
  * @returns {Promise<any>} l'état gardé, ou null si un autre passage le lit déjà
  */
-export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, maintenant = Date.now() }) {
+export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, maintenant = Date.now(), suspendus = SUSPENDUS }) {
   if (!(await base.prendreVerrou(VERROU_ROBOTS, 30000, maintenant))) return null;
   try {
     const [tri, rob] = await Promise.all([base.etats('tri:'), base.etats('robots:')]);
-    const [robots, departs] = await Promise.all([lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant }), lireDeparts({ gh, maintenant })]);
+    const [robots, departs] = await Promise.all([lireRobots({ gh, tri: tri.dernier || null, nuit: tri.nuit || null, maintenant, suspendus }), lireDeparts({ gh, maintenant, suspendus })]);
     const jour = jourParisDe(maintenant), avant = rob.etat || null;
     const rouges = [...new Set([...(avant && avant.jour === jour ? avant.rouges_du_jour || [] : []), ...[...robots, ...departs].filter((r) => r.etat === 'rouge').map((r) => r.nom)])];
     const g = alerter && retablir ? null : await import('./_garde.js');
@@ -207,7 +211,7 @@ export async function surveillerRobots({ base, gh = ghLire, alerter, retablir, m
         // (marque alerte_ici gardée tant qu'elle est ouverte) et fermée ici quand il repasse vert (son propre « rétabli » porte
         // le nom du robot GitHub, pas celui de l'alerte). Alerte pas donnée : « inconnu », retentée au passage suivant.
         if (r.arrete && !ouverte) gardes.push((await donner()) ? { ...r, alerte_ici: true } : { ...r, etat: 'inconnu', detail: 'alerte pas donnée, retentée au prochain passage' });
-        else if (ouverte && r.etat === 'ok') gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
+        else if (ouverte && (r.etat === 'ok' || r.etat === 'suspendu')) gardes.push((await fermer()) ? r : { ...r, alerte_ici: true });
         else gardes.push(ouverte ? { ...r, alerte_ici: true } : r);
         continue;
       }
@@ -242,7 +246,8 @@ export const VERROU_TRI_ETAT = 'verrou:tri-etat';
  * @returns {{ alertes: { robot: string, texte: string }[], manque: null | { source: 'D6', texte: string } }}
  */
 export function lectureRobots(v, maintenant = Date.now()) {
-  if (!v || !v.quand || !Array.isArray(v.robots) || maintenant - Date.parse(v.quand) > ETAT_PERIME_MS) {
+  const triSuspendu = !!v && Array.isArray(v.robots) && v.robots.some((/** @type {any} */ r) => r.id === DEPART + 'tri-mails.yml' && r.etat === 'suspendu');
+  if (!v || !v.quand || !Array.isArray(v.robots) || maintenant - Date.parse(v.quand) > (triSuspendu ? ETAT_PERIME_SUSPENDU_MS : ETAT_PERIME_MS)) {
     return { alertes: [], manque: { source: 'D6', texte: `État des robots inconnu${v && v.quand ? ` depuis le ${parisCourt(v.quand)}` : ''} : à faire vérifier par Claude.` } };
   }
   const alertes = v.robots.filter((r) => r.etat === 'rouge').map((r) => ({ robot: r.nom, texte: `Robot « ${r.nom} » en panne${r.detail ? ` (${r.detail})` : ''} : le faire réparer par Claude.` }));

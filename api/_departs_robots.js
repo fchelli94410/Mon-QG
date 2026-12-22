@@ -8,6 +8,21 @@ const req = createRequire(import.meta.url);
 /** @type {Record<string, { nom: string, depuis?: string }>} */
 export const DEPARTS = (() => { try { return Object.fromEntries(Object.entries(req('../config/organisation.json').departs || {}).filter(([k]) => !k.startsWith('_'))); } catch { return {}; } })();
 const H = 3600e3;
+/** 22/12 (lot alertes-4) : robots arrêtés EXPRÈS (config/organisation.json › suspendus) : { le, jusqu_au, raison, robots }.
+ * @typedef {{ le?: string, jusqu_au?: string, raison?: string, robots?: string[] }} Suspension */
+/** @type {Suspension} */
+export const SUSPENDUS = (() => { try { return req('../config/organisation.json').suspendus || {}; } catch { return {}; } })();
+/**
+ * « suspendu exprès depuis le … » si ce robot est dans la liste, sinon null. Une suspension oubliée ne cache pas une panne : elle
+ * finit à `jusqu_au`, et pour un robot dès qu'il est passé après `le`. Date ou raison absente = pas de suspension.
+ * @param {string} fichier @param {number|null} passage dernier passage connu @param {number} [maintenant] @param {Suspension} [s]
+ */
+export function suspendu(fichier, passage, maintenant = Date.now(), s = SUSPENDUS) {
+  const le = Date.parse(String(s.le)), fin = Date.parse(String(s.jusqu_au));
+  if (!s.raison || !Array.isArray(s.robots) || !s.robots.includes(fichier)) return null;
+  if (!(maintenant >= le && maintenant < fin) || (passage !== null && passage > le)) return null;
+  return `suspendu exprès depuis le ${court(le)} : ${s.raison}`;
+}
 export const DEPART_MAX_MS = 30 * H; // robots quotidiens ou plus fréquents ; retards de GitHub vus : 40 min au plus
 export const NEUF_MS = 48 * H; // robot ajouté depuis peu : pas encore d'horaire passé, pas d'alerte
 export const ALERTES_PAR_PASSAGE = 3; // le tri n'attend pas : les autres, déjà rouges à l'écran, au passage suivant
@@ -17,10 +32,10 @@ const court = (/** @type {number} */ t) => new Intl.DateTimeFormat('fr-FR', { ti
 
 /**
  * État des départs : un seul appel. GitHub illisible, ou liste trop courte pour juger = « inconnu », jamais une fausse alerte.
- * @param {{ gh: (url: string) => Promise<any>, suivis?: Record<string, { nom: string, depuis?: string }>, maintenant?: number }} o
- * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu', quand: string|null, detail?: string, arrete?: boolean }[]>}
+ * @param {{ gh: (url: string) => Promise<any>, suivis?: Record<string, { nom: string, depuis?: string }>, maintenant?: number, suspendus?: Suspension }} o
+ * @returns {Promise<{ id: string, nom: string, etat: 'ok'|'rouge'|'inconnu'|'suspendu', quand: string|null, detail?: string, arrete?: boolean }[]>}
  */
-export async function lireDeparts({ gh, suivis = DEPARTS, maintenant = Date.now() }) {
+export async function lireDeparts({ gh, suivis = DEPARTS, maintenant = Date.now(), suspendus = SUSPENDUS }) {
   if (!Object.keys(suivis).length) return [];
   const lu = await Promise.resolve().then(() => gh('/actions/runs?event=schedule&per_page=100')).catch(() => null);
   const runs = lu && Array.isArray(lu.workflow_runs) ? lu.workflow_runs.map((/** @type {any} */ r) => ({ path: String((r && r.path) || '').split('@')[0], t: Date.parse(r && r.created_at) })).filter((/** @type {any} */ r) => r.path && Number.isFinite(r.t)) : null;
@@ -31,6 +46,8 @@ export async function lireDeparts({ gh, suivis = DEPARTS, maintenant = Date.now(
     if (!runs || !runs.length) return { ...base, etat: 'inconnu', quand: null, detail: 'GitHub ne répond pas' };
     const siens = runs.filter((/** @type {any} */ r) => r.path.endsWith('/' + fichier)).map((/** @type {any} */ r) => r.t);
     const t = siens.length ? Math.max(...siens) : null, quand = t === null ? null : new Date(t).toISOString();
+    const arret = suspendu(fichier, t, maintenant, suspendus);
+    if (arret) return { ...base, etat: 'suspendu', quand, detail: arret };
     if (t !== null && maintenant - t <= DEPART_MAX_MS) return { ...base, etat: 'ok', quand };
     if (t === null && !couvre) return { ...base, etat: 'inconnu', quand, detail: 'liste des départs trop courte' };
     if (s.depuis && maintenant - Date.parse(s.depuis) < NEUF_MS) return { ...base, etat: 'ok', quand, detail: 'robot nouveau, pas encore parti' };
@@ -49,7 +66,7 @@ export async function suivreDeparts({ base, departs, alerter, retablir }) {
   const sur = (/** @type {() => Promise<any>} */ f) => Promise.resolve().then(f).catch((e) => { console.warn('départs des robots', e && e.message); });
   for (const nom of ouvertes) {
     const d = departs.find((x) => x.nom === nom);
-    if (!d || d.etat === 'ok') await sur(() => retablir({ robot: nom }));
+    if (!d || d.etat === 'ok' || d.etat === 'suspendu') await sur(() => retablir({ robot: nom }));
   }
   const aDire = departs.filter((d) => d.etat === 'rouge' && !ouvertes.includes(d.nom)).slice(0, ALERTES_PAR_PASSAGE);
   const lien = 'https://github.com/' + (await import('./_config.js')).DEPOT + '/actions';
