@@ -442,7 +442,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
       return nouvelle;
     }
   };
-  if (revue) { // REL4 : un paquet de la revue de mise en ligne (robot « Migration des éléments », mode revue)
+  if (revue) { // REL4 : un paquet de la revue de mise en ligne (mode revue)
     if (!k) return { ok: false, message: 'cœur inactif : revue impossible' };
     const res = await revueAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, etat: (await k.base.etats('fermeture:revue'))[''] || null, paquet: max || 12, finA: Date.now() + budgetMs, documents });
     if (!res.deja) await k.base.etatEcrire('fermeture:revue', res.etat);
