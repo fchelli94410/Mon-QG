@@ -2,7 +2,7 @@
   "name": "mon-qg-robot-pc",
   "private": true,
   "type": "module",
-  "description": "D201 : dépendances du seul robot du PC (navigateur). Hors du package.json racine : la recette GitHub n'a pas de Chromium et ses tests d'écran restent sautés.",
+  "description": "D201 : dépendances du seul robot du PC (navigateur). Hors du package.json racine : la recette GitHub l'installe seule dans sa tâche « ecrans » (scripts/tests-ecran.mjs), à cette version.",
   "dependencies": {
     "playwright": "^1.66.0"
   }
