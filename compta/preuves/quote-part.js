@@ -55,7 +55,7 @@ export function borneEcriture(brut, q) {
   return dec ? Math.ceil(Math.abs(brut) * 5 / 10 ** (dec[1].length + 1)) : null;
 }
 
-/** montant en centimes écrit en euros « 1 234,56 » (texte d'une cause : montant calculé, jamais écrit dans le code) @param {number} c */
+/** montant en centimes écrit en euros (espaces de milliers, virgule décimale) (texte d'une cause : montant calculé, jamais écrit dans le code) @param {number} c */
 export function euros(c) {
   const s = c < 0 ? '−' : '', a = Math.abs(c), e = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return `${s}${e},${String(a % 100).padStart(2, '0')}`;
