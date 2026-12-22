@@ -1,0 +1,107 @@
+{
+  "lot": "alertes-3",
+  "demande": [
+    "C9 : une alerte ouverte par le passage d'une société (ou d'un site) ne doit plus être fermée par le passage réussi d'une autre société"
+  ],
+  "existant": "surveillance.yml ouvre et ferme l'alerte au seul nom du robot (github.event.workflow_run.name) ; alerte() et retabli() de api/_garde.js comparent déjà le titre exact, donc un nom plus précis suffit, sans changer l'appli. memoire.yml utilise déjà run-name pour distinguer son passage T6. Lu : 86 lancements à la main réussis du Journal de banque pour 1 passage de nuit",
+  "preuve_de_fin": "Un test par cas ; puis en ligne : un vrai lancement à la main avec une année porte le nom « robot · année » dans GitHub, et la surveillance écrit ce nom dans son journal",
+  "cas_reels": [
+    {
+      "cas": "Le Journal de banque échoue pour une société et une année, puis réussit pour une autre société",
+      "attendu": "l'alerte « Journal de banque (compta) · société année » reste ouverte ; elle se ferme au premier passage réussi de la même société et même année",
+      "piege": false
+    },
+    {
+      "cas": "Le passage de nuit échoue, puis un lancement à la main réussit pour une société précise",
+      "attendu": "l'alerte de la nuit (nom du robot seul, comme aujourd'hui) reste ouverte jusqu'à un passage réussi sans choix particulier (la nuit suivante, ou à la main sans rien remplir)",
+      "piege": true
+    },
+    {
+      "cas": "Lancement à la main sans rien remplir (mêmes réglages que la nuit)",
+      "attendu": "même nom que la nuit : ouvre et ferme la même alerte",
+      "piege": false
+    },
+    {
+      "cas": "Le chargement des relevés échoue (charger = oui), puis un simple contrôle réussit pour la même société",
+      "attendu": "l'alerte du chargement reste ouverte : un contrôle ne prouve pas que le chargement marche ; le nom porte « chargement »",
+      "piege": true
+    },
+    {
+      "cas": "Essai avec un jour simulé, ou diagnostic d'un compte, qui réussit après une vraie panne",
+      "attendu": "ne ferme pas l'alerte de la nuit : le nom porte « essai » ou « diagnostic », sans recopier la date ni le compte demandés",
+      "piege": true
+    },
+    {
+      "cas": "Robots des sites : un seul site échoue à la main, puis le passage du jour (d'autres sites) réussit",
+      "attendu": "l'alerte « Robots des sites LMNP · site » reste ouverte jusqu'au passage réussi de ce site",
+      "piege": false
+    },
+    {
+      "cas": "Robot qui n'a pas de choix (Tri, Sauvegarde, Recette…), ou passage lancé par un envoi de code dont le titre est la phrase du commit",
+      "attendu": "nom du robot seul, comme aujourd'hui ; jamais la phrase du commit dans l'alerte",
+      "piege": true
+    },
+    {
+      "cas": "Alertes déjà ouvertes le jour de la mise en ligne, au nom du robot seul",
+      "attendu": "se ferment comme avant, au premier passage de nuit réussi",
+      "piege": false
+    },
+    {
+      "cas": "Titre avec des guillemets, des signes du shell ou très long",
+      "attendu": "passé par une variable, jamais exécuté ; nom coupé à 60 signes de la même façon à l'ouverture et à la fermeture",
+      "piege": true
+    },
+    {
+      "cas": "Passage complet du Classement (sans mémoire) raté, puis passage normal réussi",
+      "attendu": "l'alerte du passage complet reste ouverte : le nom porte « complet »",
+      "piege": true
+    },
+    {
+      "cas": "Le nom le plus long (société, année, chargement, essai)",
+      "attendu": "tient en 60 signes : société et année jamais coupées, deux cibles ne se confondent jamais",
+      "piege": true
+    },
+    {
+      "cas": "Société vide ou « LMNP » dans le Journal de banque",
+      "attendu": "même cible, même nom : les deux ferment la même alerte",
+      "piege": true
+    },
+    {
+      "cas": "GitHub met le titre du passage aussi dans workflow_run.name (vu sur la Mémoire)",
+      "attendu": "la comparaison et le repli utilisent le nom fixe du robot (workflow.name)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "titre du passage vide ou inattendu : nom du robot seul, l'alerte part quand même",
+    "service_sature": "inchangé : appels par scripts/lire-qg.sh, repris 3 fois, appel direct de secours",
+    "donnee_absente": "choix pas remplis : rien d'ajouté au nom (testé avec valeur absente et valeur vide)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant ac99d75c7d34cfb5e",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants ; utiliser workflow.name et non workflow_run.name ; ajouter passage complet, nom long, LMNP ou vide ; dire la limite des Robots des sites et la fermeture à la main : ajoutés à la fiche"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots reprise-2 en ligne, alertes-1 et alertes-2 envoyés à la recette ; ce lot part de leur code"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "40 dernières branches regardées le 22/12 à 22 h 25 pour les 6 workflows ; fils LMNP, FCI, Chelsy et préparation prévenus avant le code ; une seule ligne run-name ajoutée par workflow, « name: » inchangé"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "champ display_title et objet workflow lus dans l'API GitHub sur de vrais passages ; aucun nouvel accès"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "une alerte au nom précis reste ouverte tant que ce passage n'est pas rejoué : voulu, la refermer autrement serait mentir ; l'écran la montre avec son nom exact. Noms de robots suivis ailleurs (surveillance, état des robots) : par fichier ou « name: », inchangés. Pas couvert, dit ici : le passage du jour des Robots des sites visite des sites différents sous le même nom (l'erreur d'un site n'y rend pas le robot rouge) ; l'état des robots compte tout passage réussi, quelle que soit la société. Une saisie fautive jamais rejouée se ferme à la main par quoi=retabli avec son nom"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; les alertes au nom précis encore ouvertes se ferment par op=garde quoi=retabli avec leur nom"
+    }
+  }
+}

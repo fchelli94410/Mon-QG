@@ -55,7 +55,7 @@ const LIGNE = "Vérifier l'appli en ligne";
 const BON = `P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1))]}"; done
 case "$*" in *https://jeton*) echo '{"value":"x"}' > "$F"; echo -n 200;; *quoi=controle*) echo '{"ok":true,"controles":[]}' > "$F"; echo -n 200;; *-o\\ /tmp/r*) echo 'Mon QG' > /tmp/r; echo -n 200;; *) echo '{"ok":true}' > "$F"; echo -n 200;; esac`;
 test('C1 : la recette réussie lance le contrôle ; un nom qui n’existe plus ne peut plus l’éteindre en silence', () => {
-  const nom = /** @type {RegExpMatchArray} */ (y.match(/workflow_run\.name == '([^']+)' && github\.event\.workflow_run\.conclusion == 'success'/))[1];
+  const nom = /** @type {RegExpMatchArray} */ (y.match(/event\.workflow\.name == '([^']+)' && github\.event\.workflow_run\.conclusion == 'success'/))[1];
   const r = readFileSync(new URL('../.github/workflows/recette.yml', import.meta.url), 'utf8');
   assert.equal(/** @type {RegExpMatchArray} */ (r.match(/^name: (.*)$/m))[1].trim(), nom, 'même nom que le robot qui met en ligne');
   assert.match(r, /on:\n  push:\n    branches: \[recette\]/, 'robot lancé tout seul');

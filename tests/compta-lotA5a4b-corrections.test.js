@@ -28,7 +28,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 
 // ---------- G1 ----------
 test('G1 : source de l\'immobilisation payée par l\'exploitant citée exactement, règle limitée aux comptes couverts', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-18'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-19'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   const c = CFG.contrepartie_exploitant;
   const immo = c.sources.find((/** @type {any} */ s) => s.url === 'https://l-expert-comptable.com/plan-comptable/compte-108-compte-de-l-exploitant');
   assert.ok(immo && /2183/.test(immo.dit) && /108/.test(immo.dit) && /réglé personnellement/.test(immo.dit) && immo.lu_le === '2026-12-22', 'source de l\'immobilisation');

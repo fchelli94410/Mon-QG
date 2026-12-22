@@ -1,0 +1,119 @@
+{
+  "lot": "alertes-4",
+  "demande": [
+    "Vérifie que ces arrêts n'ouvrent pas de fausses alertes (11 robots suspendus exprès le 22/12)"
+  ],
+  "existant": "api/_departs_robots.js alerte quand un robot programmé n'est pas parti depuis 30 h (config/organisation.json › departs) ; api/_orga_robots.js alerte quand la Mémoire n'est pas passée depuis 8 h et dit « état des robots inconnu » après 8 h sans tri ; api/_compta_fraicheur.js écrit « pas passé depuis plus de N h ». Aucun ne sait qu'un robot est arrêté exprès. Ajout : une liste « suspendus » (fichiers, le, jusqu_au, raison) dans config/organisation.json, lue par une seule fonction de api/_departs_robots.js. Hors du lot : « Mails non lus depuis… » reste affiché, il est vrai",
+  "preuve_de_fin": "Un test par cas, avec les vrais réglages ; puis en ligne : après un tri interne, robots:etat porte « suspendu » et aucune alerte « ne part plus » ni « Mémoire » n'est ouverte dans le journal technique",
+  "cas_reels": [
+    {
+      "cas": "Les 10 robots de « departs » sont suspendus et pas partis depuis 40 h",
+      "attendu": "état « suspendu », aucune alerte ouverte, rien de rouge à l'écran",
+      "piege": false
+    },
+    {
+      "cas": "Mémoire suspendue, dernier passage réussi il y a 9 h",
+      "attendu": "état « suspendu », aucune alerte « Mémoire et robots de nuit »",
+      "piege": false
+    },
+    {
+      "cas": "La date de fin de la suspension est passée et le robot ne repart pas",
+      "attendu": "l'alerte s'ouvre comme avant : une suspension oubliée ne cache jamais une panne pour toujours",
+      "piege": true
+    },
+    {
+      "cas": "Un robot PAS dans la liste (Sauvegarde) ne passe plus",
+      "attendu": "alerte comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Une alerte était déjà ouverte avant la mise en ligne de la suspension (Mémoire à 6 h 17, ou « ne part plus »)",
+      "attendu": "elle se ferme au tri suivant",
+      "piege": true
+    },
+    {
+      "cas": "Robot suspendu dont le dernier passage est en ÉCHEC",
+      "attendu": "reste rouge : la suspension ne couvre que l'absence de passage, jamais une vraie panne",
+      "piege": true
+    },
+    {
+      "cas": "Robot rallumé et reparti, encore dans la liste, puis arrêté de nouveau",
+      "attendu": "« ok » dès le départ, puis alerte normale après 30 h (Mémoire : 8 h) : un départ après la suspension la termine pour ce robot",
+      "piege": true
+    },
+    {
+      "cas": "Robot rallumé, pas encore reparti",
+      "attendu": "reste « suspendu » jusqu'à son départ ou la date de fin : pas de fausse alerte entre les deux",
+      "piege": true
+    },
+    {
+      "cas": "Tri suspendu : un seul passage interne par jour lit les robots (6 h 17)",
+      "attendu": "l'état des robots reste lisible 26 h, puis « inconnu » ; tri pas suspendu ou reparti : 8 h comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Écran /compta « À jour au » pour un robot suspendu",
+      "attendu": "toujours compté en retard (les chiffres restent « pas revérifiés »), mais la raison dit « suspendu depuis le 22/12 »",
+      "piege": true
+    },
+    {
+      "cas": "Tri suspendu, mais un tri interne de Vercel a raté",
+      "attendu": "reste rouge à la lecture suivante, dans « À savoir » (le tri n'a jamais ouvert d'alerte au journal technique) ; la suspension ne le cache pas",
+      "piege": true
+    },
+    {
+      "cas": "Mesure des fiches de plus de 36 h, robot des Fiches suspendu",
+      "attendu": "l'alerte reste et dit que le robot est suspendu",
+      "piege": false
+    },
+    {
+      "cas": "Liste absente, date de fin absente ou illisible",
+      "attendu": "aucune suspension : les alertes partent comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Nom de fichier mal écrit dans la liste, ou date de fin à plus de 31 jours du début",
+      "attendu": "le test bloque la mise en ligne ; une liste expirée ne bloque pas",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "GitHub illisible : état « inconnu » comme avant, la suspension ne le change pas",
+    "service_sature": "aucun appel de plus à GitHub ni à la base",
+    "donnee_absente": "liste, date ou raison absente = pas de suspension, alertes comme avant"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a28f74d9fdeacaaa5",
+    "verdict": "pro",
+    "avis": "ATTENTION, avis rendu APRÈS l'écriture du code, le 22/12/2026 vers 23 h 40. Le premier avis, avant le code (agent ad2560be63aceb977), était « non » : ses trois points ont été repris dans la fiche, puis le code écrit sans redemander l'avis. Second avis sur la fiche corrigée : « pro », aucun GRAVE. MOYEN dits : robot rallumé qui ne repart pas = « suspendu » jusqu'à la date de fin (assumé) ; tant que Contrôles de nuit est coupé, les robots du PC ne sont plus surveillés ; la mesure des fiches peut nommer la mauvaise cause",
+    "exception": {
+      "accordee_par": "l'utilisateur, sur une carte de décision du projet : « Oui, cette fois »",
+      "le": "2026-12-22 23:29 (Paris)",
+      "motif": "avis repris après le code",
+      "portee": "ce seul lot, ce seul motif",
+      "historique": "code déjà écrit et relu dans les commits 50fefacc et 29cee0a2, reposé ici à l'identique après cette fiche ; scripts/controle-lot.mjs n'est pas modifié"
+    }
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "alertes-1 et alertes-2 sont sur main (f73b7286) ; alertes-3 relu « pro », part dans le même envoi"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "branches du dépôt comparées à main le 22/12 à 22 h 50 : aucune autre ne modifie api/_departs_robots.js, api/_orga_robots.js, api/_compta_fraicheur.js, api/_pieces_taux.js ni config/organisation.json ; sauvegarde.yml, pris par le fil sécurité, n'est pas touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "les 11 workflows lus « disabled_manually » dans l'API GitHub le 22/12 à 22 h 34 ; aucun nouvel accès ; tri-claude.yml coupé ensuite (23 h 25) : sans horaire, pas suivi par « departs », il n'ouvre pas de fausse alerte"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "cacher une vraie panne : évité par la date de fin, l'échec qui reste rouge et la Sauvegarde hors liste"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "vider la liste « suspendus » ou git revert du lot"
+    }
+  }
+}
