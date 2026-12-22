@@ -404,7 +404,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
   if (!rv || !Array.isArray(rv.verdicts) || rv.verdicts.length !== v.verdicts.length) throw new Error('verdicts non relus après écriture');
   // lot 22 : écarts avec le FEC du cabinet (faits « fec », jeu actif) recalculés avec les liens ; FEC absent ou illisible :
   // aucun écart écrit (les anciens restent, marqués périmés par leurs dates), la raison est rendue
-  let ecarts = null, erreurEcarts = null, fin = null, erreurFin = null, liasse = null, erreurLiasse = null, historique = /** @type {any} */ (null);
+  let ecarts = null, erreurEcarts = null, fin = null, erreurFin = null, liasse = null, erreurLiasse = null, historique = /** @type {any} */ (null), acq = /** @type {string | null} */ (null);
   try {
     const fec = await lignesFec(depot, an);
     if (!fec) erreurEcarts = 'FEC de l\'année pas encore rangé en faits (robot « Comptes intermédiaires »)';
@@ -431,7 +431,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
           juge: jg ? { texte: jg.page, fichier: jg.fichier, sha256: jg.sha256, accuse: acc.ok ? `dépôt du ${/** @type {any} */ (acc).depot}, compte-rendu positif du destinataire` : null, plus_recentes: jg.plus_recentes } : null,
           biensQuotePart: biensQuotePart(), journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_RESULTAT, sources: etatSources, fiscal: fiscalLu, prets: pretsPourLiasse(an, jr) });
         const ent = liasseEntiere({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, regles: REGLES_LIASSE, b: l, pages, prec39c: jp ? jp.page : null, accuseOk: acc.ok, plusRecentes: jg ? jg.plus_recentes || [] : [], prets: pretsPourLiasse(an, jr) });
-        fusionnerLiasse(l, ent, acc); l.fin_lmnp = await (await import('../compta/preuves/fin-lmnp.js')).finLmnpBase({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, precA: jp ? jp.page_2033a || null : null, pages, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan }).catch((/** @type {any} */ x) => ({ erreur: String((x && x.message) || x).slice(0, 160) })); // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée)
+        fusionnerLiasse(l, ent, acc); l.fin_lmnp = await (await import('../compta/preuves/fin-lmnp.js')).finLmnpBase({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, pieces, liens, precA: jp ? jp.page_2033a || null : null, pages, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan }).catch((/** @type {any} */ x) => ({ erreur: String((x && x.message) || x).slice(0, 160) })); acq = (await import('../compta/preuves/fin-lmnp.js')).erreurAcquisitions(l.fin_lmnp); // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée) ; A-5a-3 : acquisitions (action 23), contrôle bloquant rendu au robot
         await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, prets_sig: jr ? jr.sig || null : null, ...l });
         const rl = await depot.etatLire(`base-liasse:${an}`);
         if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');
@@ -439,7 +439,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
       } catch (x) { erreurLiasse = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
     }
   } catch (x) { erreurEcarts = String((x && /** @type {any} */ (x).message) || x).slice(0, 160); }
-  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(liasse ? { liasse } : {}), ...(historique && historique.erreur_historique ? { erreur_historique: historique.erreur_historique } : {}), ...(erreurLiasse ? { erreur_liasse: erreurLiasse } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}) };
+  return { pieces: pieces.length, reliees: liens.filter((x) => x.ligne).length, liens, verdicts: v.compte, ecarts, ...(fin ? { fin } : {}), ...(erreurFin ? { erreur_fin: erreurFin } : {}), ...(liasse ? { liasse } : {}), ...(historique && historique.erreur_historique ? { erreur_historique: historique.erreur_historique } : {}), ...(erreurLiasse ? { erreur_liasse: erreurLiasse } : {}), ...(erreurEcarts ? { erreur_ecarts: erreurEcarts } : {}), ...(acq ? { erreur_acquisitions: acq } : {}) };
   });
 }
 
@@ -520,7 +520,7 @@ export async function rangerBanque(b, { depot = depotSupabase(), porte = porteEc
   const jc = await import('./_compta_faits_classement.js').then((m) => m.rangerClassement(an, lignes, { faits: faitsDe(depot), ...(depot.journalBanque ? { journal: depot.journalBanque } : {}) })).catch((e) => ({ erreur_jeu: String((e && e.message) || e).slice(0, 120) }));
   /** @type {any} */ let r;
   try { r = await recalculerLiens(depot, an, le, lignes); } catch (e) { return { ok: false, erreur: `banque rangée, liens ou verdicts non calculés : ${String((e && /** @type {any} */ (e).message) || e).slice(0, 80)}`, ...jc }; }
-  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}) };
+  return { ok: true, an, ...jc, lignes: lignes.length, pieces: r.pieces, reliees: r.reliees, sans_lien: r.liens.length - r.reliees, verdicts: r.verdicts, ecarts: r.ecarts, ...(r.fin ? { fin: r.fin } : {}), ...(r.erreur_fin ? { erreur_fin: r.erreur_fin } : {}), ...(r.erreur_ecarts ? { erreur_ecarts: r.erreur_ecarts } : {}), ...(r.erreur_acquisitions ? { erreur_acquisitions: r.erreur_acquisitions } : {}) };
 }
 
 /** contient tous les mots de q @param {string} q @param {any[]} champs */

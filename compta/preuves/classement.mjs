@@ -145,6 +145,8 @@ async function main() {
   console.log(bb.ok ? `base : ${bb.lignes} lignes rangées, ${bb.pieces} pièces notées, ${bb.reliees} reliées, ${bb.sans_lien} sans lien` : `base : non rangée (${sansChiffre(bb.erreur)})`);
   const mj = messageJeu(bb, sansChiffre); // lot base 4b : jeu « classement » (erreur = ÉCART, sans chiffre)
   if (mj) { if (mj.ecart) bloquants++; console.log(mj.texte); }
+  // lot A-5a-3 : contrôle bloquant des acquisitions de l'exercice (fin_lmnp, recalcul depuis les mêmes entrées) ; texte sans chiffre
+  if (bb.erreur_acquisitions) { bloquants++; console.log(`ÉCART acquisitions : ${sansChiffre(bb.erreur_acquisitions)}`); }
   // lot A-3a : taxe de séjour et TVA (jeu « taxe-tva ») depuis les jeux qu'on vient de ranger ; 706 ou 445 en écart = bloquant
   const tt = await appli(`op=taxefaits&an=${AN}`, {}).catch((e) => ({ ok: false, erreur: e.message }));
   const mt = messageTaxeTva(tt, sansChiffre);
