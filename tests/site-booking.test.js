@@ -47,17 +47,18 @@ test('relecture : avoir, numéro ou date illisible, autre année, autre établis
 test('relecture : PDF et CSV contrôlés dans leur texte (établissement, numéro, date, montant, mois, réservations)', () => {
   const v = { numero: '1600000001', date: '2026-01-03', montant: '10,50' };
   assert.equal(factureLue(texteFac(), ID, v), true);
-  assert.equal(factureLue(texteFac(ID, '1600000001', '1 010,50'), ID, { ...v, montant: '1.010,50' }), true, 'séparateur de milliers');
+  assert.equal(factureLue(texteFac(ID, '1600000001', '1 010,50'), ID, { ...v, montant: '1.010,50' }), true, 'séparateur de milliers'); // inventé
   for (const t of [texteFac('7654321'), texteFac(ID, '1600000002'), texteFac(ID, '1600000001', '77,00'), texteFac().replace('03/01', '03/02'), texteFac().replace('FACTURE', 'NOTE DE CRÉDIT'), '']) assert.equal(factureLue(t, ID, v), false, t);
   assert.equal(versementLu(texteVer(), ID, '2025-01'), true);
   for (const t of [texteVer('7654321'), texteVer(ID, 'février 2025'), texteVer(ID, 'janvier 2024'), '']) assert.equal(versementLu(t, ID, '2025-01'), false, t);
   assert.equal(csvDuPdf(VERS, texteVer()), true);
   assert.equal(csvDuPdf(VERS.replace('111', '222'), texteVer()), false, 'réservation absente du PDF');
   assert.equal(csvDuPdf(VERS, ''), false, 'pas de PDF contrôlé');
-  const deux = texteVer().replace('€ 9,00', '€ 1 018,50');
+  const deux = texteVer().replace('€ 9,00', '€ 1 018,50'); // inventé
   assert.equal(csvDuPdf(VERS, deux), false, 'CSV incomplet : somme des nets différente du total payé');
-  assert.equal(csvDuPdf(`${VERS}Réservation,9,1009.50,abd\n`, deux), true, 'total avec séparateur de milliers');
+  assert.equal(csvDuPdf(`${VERS}Réservation,9,1009.50,abd\n`, deux), true, 'total avec séparateur de milliers'); // inventé
   assert.equal(csvDuPdf(VERS, texteVer().replace(/Montant total.*/, '')), false, 'total pas lu');
+  assert.equal(csvDuPdf(VERS, `${texteVer()}\nMontant total de votre paiement € 5,00`), false, 'deux totaux : lequel ? pas rangé');
 });
 
 /** Fausse page Booking : clics et adresses lues notés. */

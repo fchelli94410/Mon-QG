@@ -75,7 +75,7 @@ export const factureLue = (t, id, v) => mot(t, id) && mot(t, v.numero) && /\bFAC
 export const versementLu = (t, id, mois) => mot(t, id) && new RegExp(`Récapitulatif des paiements \\( ?${MOIS[Number(mois.slice(5)) - 1]} ${mois.slice(0, 4)} ?\\)`, 'i').test(net(t));
 const centimes = (x) => (/^-?\d+[.,]\d{2}$/.test(x) ? Number(x.replace(/[.,]/, '')) : NaN);
 /** CSV de versements : colonnes attendues, toutes ses réservations dans le PDF contrôlé du même mois, et somme des nets = total payé du PDF (fichier complet). */
-export const csvDuPdf = (csv, t) => { if (!/^\ufeff?"?Type"?,.*Identifiant du paiement/.test(csv)) return false; const l = lireCSV(csv), n = l.map((x) => net(x['Numéro de réservation'])).filter((x) => /^\d+$/.test(x)), total = /Montant total de votre paiement\s*€\s*(-?[\d\s\u00a0\u202f.]*\d,\d{2})/.exec(t); return n.length > 0 && n.every((x) => mot(t, x)) && !!total && l.reduce((s, x) => s + centimes(net(x.Net)), 0) === centimes(serre(total[1])); };
+export const csvDuPdf = (csv, t) => { if (!/^\ufeff?"?Type"?,.*Identifiant du paiement/.test(csv)) return false; const l = lireCSV(csv), n = l.map((x) => net(x['Numéro de réservation'])).filter((x) => /^\d+$/.test(x)), totaux = [...t.matchAll(/Montant total de votre paiement\s*€\s*(-?[\d\s\u00a0\u202f.]*\d,\d{2})/g)]; return n.length > 0 && n.every((x) => mot(t, x)) && totaux.length === 1 && l.reduce((s, x) => s + centimes(net(x.Net)), 0) === centimes(serre(totaux[0][1])); };
 
 const pdfsDans = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).map(String).filter((x) => /booking.*\.pdf$/i.test(path.basename(x))).map((x) => path.join(d, x)) : []);
 
