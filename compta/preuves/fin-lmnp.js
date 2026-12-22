@@ -43,7 +43,7 @@
 // Lot A23a (22/12/2026, actions 23 et 58) : FEC complet prouvé par programme (fec-complet.js : suite des numéros, écritures équilibrées,
 // ouverture prouvée, cases de la liasse du juge égales à l'euro) ; un seul résultat (entreesDesPreuves), repris par les acquisitions et
 // les cessions, rangé dans completude.fec. Lignes de banque reçues rapprochées du jeu « releves » (completude.js › banqueDuJeu : somme
-// des lignes de chaque compte = solde au 31/12 − solde d'ouverture) : une banque vide ou partielle n'est jamais « complète ». Les pages du juge sont suivies par liasseAJour (juge_sha), la version entre dans les sources.
+// des lignes de chaque compte = solde au 31/12 − solde d'ouverture) : une banque vide ou des seuls débits n'est jamais « complète ». Les pages du juge sont suivies par liasseAJour (juge_sha), la version entre dans les sources.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { aNouveauxLmnp, VERSION_OUVERTURE } from './a-nouveaux.js';
@@ -175,7 +175,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
         else erreurs.push('FEC de l\'an dernier : nombre de faits différent des lignes du jeu, non pris pour juge');
       }
     } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${texteErreur(x, 'sans message').slice(0, 80)})`); }
-    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true && banqueDuJeu(r.valeur, lignes); relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
+    try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true && banqueDuJeu(r.valeur, lignes, an); relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
     // lot A25 : statut du loueur, dont dépend la méthode de la part privée
     try { const s = await fx.jeuActif(JEU_STATUT, an); statutJeu = s ? s.cle : null; statut = s && s.valeur ? s.valeur : null; } catch { statutJeu = 'non-lu'; erreurs.push('jeu du statut du loueur non lu'); }

@@ -181,9 +181,9 @@ test('A23a-13 : banque vide, partielle ou des seuls débits : jamais « complèt
   const { banqueDuJeu } = await import('../compta/preuves/completude.js');
   const jeu = { complet: true, comptes: [{ compte: 'x-courant', banque: 'X', solde_ouverture: 1000, solde_31_12: 900 }] }; // inventé
   const debit = { id: 'd', compte: 'X', date: `${AN}-02-01`, montant: -600, libelle: 'INVENTE' }, credit = { id: 'c', compte: 'X', date: `${AN}-03-01`, montant: 500, libelle: 'INVENTE' };
-  assert.equal(banqueDuJeu(jeu, [debit, credit]), true);
-  for (const ls of [[], [debit], [credit], null, [debit, { ...credit, compte: 'Y' }], [debit, credit, null], [debit, { ...credit, montant: '500' }]]) assert.equal(banqueDuJeu(jeu, ls), false, JSON.stringify(ls));
-  for (const v of [null, {}, { comptes: [] }, { comptes: [{ ...jeu.comptes[0], solde_31_12: null }] }, { comptes: [jeu.comptes[0], jeu.comptes[0]] }]) assert.equal(banqueDuJeu(v, [debit, credit]), false);
+  assert.equal(banqueDuJeu(jeu, [debit, credit], AN), true);
+  for (const ls of [[], [debit], [credit], null, [debit, { ...credit, compte: 'Y' }], [debit, credit, null], [debit, { ...credit, montant: '500' }]]) assert.equal(banqueDuJeu(jeu, ls, AN), false, JSON.stringify(ls));
+  for (const v of [null, {}, { comptes: [] }, { comptes: [{ ...jeu.comptes[0], solde_31_12: null }] }, { comptes: [jeu.comptes[0], jeu.comptes[0]] }]) assert.equal(banqueDuJeu(v, [debit, credit], AN), false);
   const fx = { jeuActif: async (/** @type {string} */ r, /** @type {number} */ an) => (r === 'fec' && an === AN - 1 ? { cle: 'jp', valeur: { doc: 'dp', lignes: PREC.length } } : r === 'releves' ? { cle: 'jr', valeur: jeu } : null), faitsDuDoc: async () => PREC.map((v) => [v.cle, v]) };
   const e = { fx, an: AN, fec: FEC, pieces: [], liens: [], precA: preuves().ouverture.pagePrec, pages: PAGES, journauxOuverture: JO, reglesBilan: REGLES.bilan, biens: {}, biensLmnp: [], quotePartLmnp: [], declarationsGerants: {} };
   const f = async (/** @type {any[]} */ lignes) => /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...e, lignes }))).cessions;

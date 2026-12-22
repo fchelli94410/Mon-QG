@@ -109,7 +109,7 @@ test('C2 (FAIBLE) : 269 / 279 créditeurs ne sont pas des sorties ; liste d\'exc
 });
 
 test('C2 : version relevée', () => {
-  assert.equal(CFG.cessions.version, 'cessions-7');
+  assert.equal(CFG.cessions.version, 'cessions-8');
 });
 
 // relecture du lot A-5a-1c2 (« non ») : lignes du FEC lues brutes (cessions.js:67-68) ; banque [] prise pour complète (:48, :59) ;
