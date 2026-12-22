@@ -1,0 +1,12 @@
+{
+  "lot": "A5a4b",
+  "objet": "acquisitions LMNP : contrepartie 108 sourcée (comptes 21), ouverture par son contenu, complétude lue sur les preuves",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro » (session_01Veurioioo6HnbMKp4TJQF2), agents ad53e1d70b5248bbd, a8784dd0b1ec05d2c",
+  "relecteur": "agent relecteur indépendant a050be6aaef17e4f1",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "da6e8d42f411fc6aa41e9af1a487e3eff2c01def",
+  "relu": "c5a58edb72540374d1f9d45856d2202c66186646",
+  "rapport": "docs/lots/LOT-A5a4b-relecture.md",
+  "rapport_sha256": "b61edb96190de36351fb4a78e5af9cb4f747b25a7c756e2e2279412cc3bf4f62"
+}
