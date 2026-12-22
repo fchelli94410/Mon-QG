@@ -1,0 +1,12 @@
+{
+  "lot": "chelsyC2-2c1",
+  "objet": "Cases 2033-C cadres I-II et 2033-D cadre I-A calculées depuis le journal de l'entité",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent indépendant Sonnet",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "18b049c16a724df1684680c5d47ef6e240938fd6",
+  "relu": "87e9ff3fc7c5f19e8c774baf5bf60dc742073025",
+  "rapport": "docs/lots/LOT-chelsyC2-2c1-relecture.md",
+  "rapport_sha256": "1f21b78f7468e15dbfca01abc33f0a52be80fb2b63eb621fa22b2428ddb19db2"
+}

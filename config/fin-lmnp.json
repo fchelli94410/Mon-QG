@@ -105,8 +105,8 @@
     }
   },
   "regularisation": {
-    "version": "regularisation-5",
-    "regle": "Lot A-5a-2b1, action 24 (feuille de route LMNP 2025 : clôture ; le lot A-5a-2b, refusé par sa 2e relecture, est découpé en A-5a-2b1 et A-5a-2b2). Comptes de l'appli au 31/12, chacun tiré d'une source lue (jamais deviné) ; tout séjour ou échéance fourni qui n'entre dans aucun cas prévu = cause, jamais « egal » 0 en silence. 418 = séjour fini dans l'exercice (date de fin lue, net lu > 0, non annulé) dont le versement lu tombe après le 31/12 ; 1688 = intérêts lus de l'échéance qui couvre le 31/12 (du ≤ 31/12 < au, tableau d'amortissement), courus du début de l'échéance au 31/12 ; tout prêt fourni sans échéance qui couvre le 31/12 = cause par prêt (sauf capital restant dû lu à 0 sur la DERNIÈRE échéance connue du prêt, seule à sa date de fin, finie au plus tard le 31/12). Comptes de comptes_traites seulement ; les autres (401, 408, 486) sont marqués non-traite-ce-lot, jamais égaux. Comparés au solde au 31/12 du même compte dans le FEC du cabinet (toutes lignes de l'exercice, à-nouveaux compris) : égal au centime ou écart avec sa cause ; écriture de clôture = datée du dernier jour de l'exercice, hors journaux d'ouverture, d'un journal de journaux_cloture si la liste n'est pas vide ; appariée à un élément de l'appli seulement par le même montant ET un mot distinctif de 4 lettres au moins du libellé (bien, référence du prêt ; hors mots_generiques et mots de métier), un seul candidat dans les deux sens (sinon appariement-ambigu), jamais par le montant seul. Écritures produites pour le moteur commun compta/faits/journal.js (champ od), jamais un 2e moteur. Relecture 1 du lot A-5a-2b1 : (a) jamais « egal » sans complétude PROUVÉE de chaque source (fecComplet, sejoursComplets, echeancesCompletes, false par défaut) ; (b) controlerRegularisation recalcule tout le résultat depuis les entrées et exige l'égalité stricte ; (c) chaque champ d'entrée lu une seule fois (copie des propriétés propres de données), Proxy ou accesseur = entrée illisible avec cause, jamais une exception ; FEC : règle de compta/preuves/cessions.js (fec-vide si aucune ligne de l'exercice, ligne hors exercice jamais filtrée en silence) ; part arrondie à 0 = cause ; élément sans bien lu ou liste de quote-part absente = à prouver, ligne od comprise ; ligne od à prouver toujours avec sa raison",
+    "version": "regularisation-8",
+    "regle": "Lot A-5a-2b (action 24, feuille de route LMNP 2025 : clôture), découpé en A-5a-2b1 (418, 1688) et A-5a-2b2 (401, 408, 486). Comptes de l'appli au 31/12, chacun tiré d'une source lue (jamais deviné) ; toute pièce, tout séjour ou toute échéance fourni qui n'entre dans aucun cas prévu = cause, jamais « egal » 0 en silence. 401 = pièce de dépense (types_pieces) datée au plus tard le 31/12 (reçue) dont le paiement lu n'est pas entier au 31/12 ; 408 = pièce de dépense datée après le 31/12 (non parvenue) pour un service dont la période imprimée commence au plus tard le 31/12 (à cheval : prorata à prouver), même payée par un gérant ; 486 = pièce de dépense reçue dont la période imprimée court après le 31/12 (sans période : periode-absente, charge constatée d'avance possible) ; facture d'immobilisation (liste immobilisations) non payée au 31/12 : facture-immobilisation (404 non traité). Paiement : lignes de banque reliées (débits seulement, somme signée, une ligne ne paie qu'une pièce) ou lignes du gérant (date LUE sur la ligne du compte rendu, jamais le mois seul ; non lue : paiement-gerant-non-date ; part d'un appel commun : paiement-gerant-partiel) ; paiement illisible, non daté ou ligne introuvable : cause, jamais « rien payé au 31/12 ». 418 = séjour fini dans l'exercice (date de fin lue, net lu > 0, non annulé) dont le versement lu tombe après le 31/12 ; 1688 = intérêts lus de l'échéance qui couvre le 31/12 (du ≤ 31/12 < au), courus du début de l'échéance au 31/12 ; tout prêt fourni sans échéance qui couvre le 31/12 = cause par prêt (sauf capital restant dû lu à 0 sur la DERNIÈRE échéance connue du prêt, seule à sa date de fin, finie au plus tard le 31/12). Comparés au solde au 31/12 du même compte dans le FEC du cabinet (toutes lignes de l'exercice, à-nouveaux compris) : égal au centime ou écart avec sa cause ; 401 (comparaison « solde ») : solde seulement, les factures du cabinet sont passées à leur date ; autres comptes : écriture de clôture = datée du dernier jour de l'exercice, hors journaux d'ouverture, d'un journal de journaux_cloture si la liste n'est pas vide, appariée à un élément de l'appli seulement par le même montant ET un mot distinctif de 4 lettres au moins du libellé (vendeur, bien, référence du prêt ; hors mots_generiques et mots de métier), un seul candidat dans les deux sens (sinon appariement-ambigu), jamais par le montant seul. Écritures produites pour le moteur commun compta/faits/journal.js (champ od), jamais un 2e moteur. Relecture 1 du lot A-5a-2b1 : (a) jamais « egal » sans complétude PROUVÉE de chaque source (fecComplet, sejoursComplets, echeancesCompletes, false par défaut) ; (b) controlerRegularisation recalcule tout le résultat depuis les entrées et exige l'égalité stricte ; (c) chaque champ d'entrée lu une seule fois (copie des propriétés propres de données), Proxy ou accesseur = entrée illisible avec cause, jamais une exception ; FEC : règle de compta/preuves/cessions.js (fec-vide si aucune ligne de l'exercice, ligne hors exercice jamais filtrée en silence) ; part arrondie à 0 = cause ; élément sans bien lu ou liste de quote-part absente = à prouver, ligne od comprise ; ligne od à prouver toujours avec sa raison. Relecture 1 du lot A-5a-2b2 : paiement d'un gérant au montant LU du fait (entier > 0), sinon paiement-illisible ; même ligne ou même fait répété dans un lien : paiement-repete (jamais compté deux fois) ; un fait ne paie qu'une pièce (fait-partage), sauf règle gerant-1:fichier (compta/preuves/gerants.js : un seul fait par lien, ligne = somme exacte des pièces au centime) ; 486 examiné aussi pour une pièce datée après le 31/12 payée dans l'exercice (avance : à prouver, paiement-avant-facture) et pour la part après le 31/12 d'une pièce à cheval payée dans l'exercice ; pièce datée après le 31/12 sans paiement lu ou lien du gérant sans faits : paiement-illisible sur 408 et 486, écartée sans cause SEULEMENT si son paiement est lu, rien payé au 31/12 et sa période après le 31/12 ; liste des immobilisations absente : cause sur 401, 408 et 486, aucun élément prouvé ; complétude prouvée des pièces (piecesCompletes) et des paiements (paiementsComplets : banque, liens, comptes rendus des gérants), false par défaut ; deux liens d'une pièce (lien-en-double), deux lignes ou deux faits de même clé (ligne-en-double), montant non vérifié même sans élément (montant-non-verifie) : causes ; pièce sans bien lu : bien-non-lu ; lot A-5a-2b2b (relecture 2 « non » du lot A-5a-2b2, découpé) : lien sans ligne ni gérant (forme de compta/preuves/joindre.js pour une pièce non reliée : ligne null, regle null, raison) = aucun paiement (pieces-sans-paiement pour une pièce reçue, paiement-illisible pour une pièce datée après le 31/12), jamais « payé » à 0 ; pièce de la liste immobilisations : jamais au 486 (immobilisation-hors-486) ; domaine hors api/_pieces_taux.js › DOMAINES : domaine-inconnu ; bien non vide absent de la liste des biens : bien-inconnu ; entrée de quotePart sans bien : quote-part-bien-inconnu ; ligne et lignes d'un lien qui divergent : paiement-illisible ; lignes et faits de tout lien (illisible ou en double compris) comptés pour ligne-partagee et fait-partage ; capital restant dû lu à 0 puis échéance qui couvre le 31/12 : tableau-pret-contradictoire ; 418 apparié sans mot de plateforme, sans mot commun à deux biens, sans type de logement (mots_generiques)",
     "comptes": {
       "401": {
         "prefixes": [
@@ -115,7 +115,8 @@
         "sens": "credit",
         "compte_od": "401000",
         "nom": "fournisseurs, factures reçues non payées au 31/12",
-        "extourne": false
+        "extourne": false,
+        "comparaison": "solde"
       },
       "408": {
         "prefixes": [
@@ -124,7 +125,8 @@
         "sens": "credit",
         "compte_od": "408100",
         "nom": "fournisseurs, factures non parvenues au 31/12",
-        "extourne": true
+        "extourne": true,
+        "comparaison": "cloture"
       },
       "418": {
         "prefixes": [
@@ -133,7 +135,8 @@
         "sens": "debit",
         "compte_od": "418100",
         "nom": "produits à recevoir (séjours finis non versés)",
-        "extourne": true
+        "extourne": true,
+        "comparaison": "cloture"
       },
       "486": {
         "prefixes": [
@@ -142,7 +145,8 @@
         "sens": "debit",
         "compte_od": "486000",
         "nom": "charges constatées d'avance",
-        "extourne": true
+        "extourne": true,
+        "comparaison": "cloture"
       },
       "1688": {
         "prefixes": [
@@ -151,14 +155,18 @@
         "sens": "credit",
         "compte_od": "168800",
         "nom": "intérêts courus sur emprunts",
-        "extourne": true
+        "extourne": true,
+        "comparaison": "cloture"
       }
     },
     "comptes_traites": [
+      "401",
+      "408",
       "418",
+      "486",
       "1688"
     ],
-    "comptes_traites_pourquoi": "lot A-5a-2b1 : 418 et 1688 seulement ; 401, 408 et 486 (pièces) au lot A-5a-2b2 : marqués non-traite-ce-lot, jamais égaux",
+    "comptes_traites_pourquoi": "lot A-5a-2b2 : les cinq comptes ; non-traite-ce-lot reste pour un compte de la config retiré de cette liste (jamais égal)",
     "comptes_source": "PCG (règlement ANC n° 2014-03, liste des comptes) : 401 « Fournisseurs », 408 « Fournisseurs - Factures non parvenues », 418 « Clients - Produits non encore facturés », 486 « Charges constatées d'avance », 1688 « Intérêts courus » ; rattachement à l'exercice : C. com. art. L123-21 et CGI art. 38-2 bis. Source non lue (texte officiel injoignable depuis le poste de ce lot) : comptes_source_lue false",
     "comptes_source_lue": false,
     "comptes_source_pourquoi": "source non lue : tout élément de l'appli reste « à prouver » (definition-source-non-lue) tant que la définition des comptes n'est pas lue dans le texte officiel",
@@ -168,8 +176,22 @@
     "compte_attente": "471000",
     "compte_attente_source": "contrepartie inconnue (compte de charge ou de produit non lu sur la pièce) : compte d'attente 471, comme le moteur commun compta/faits/journal.js (PCG art. 944-47, imputation incertaine)",
     "compte_interets": "661100",
+    "types_pieces": {
+      "facture": "depense",
+      "ticket": "depense",
+      "appel-fonds": "depense",
+      "avis-impot": "depense",
+      "assurance": "depense",
+      "avoir": "a-prouver",
+      "autre": "a-prouver",
+      "devis": "sans-effet",
+      "attestation": "sans-effet",
+      "tableau-pret": "sans-effet",
+      "contrat": "sans-effet"
+    },
+    "types_pieces_source": "liste des types rangés par le code : api/_compta_base.js › TYPES_PIECE (test statique dans les deux sens). depense : traitée (401, 408, 486) ; a-prouver : avoir (créance ou dette réduite, non traitée) et autre : type-non-traite ; sans-effet : ni dette ni charge (devis, attestation, tableau de prêt lu pour le 1688 par ses échéances, contrat), listée dans pieces_sans_effet, mais reliée à un paiement (banque ou gérant) : type-non-traite ; type inconnu : type-non-traite",
     "prorata": {
-      "regle": "1688 = intérêts lus de l'échéance qui couvre le 31/12 × jours du début de l'échéance (exclu) au 31/12 / jours du début de l'échéance (exclu) à sa fin ; arrondi au centime une seule fois",
+      "regle": "part d'une période en jours calendaires, bornes incluses : 486 = montant × jours du 01/01 suivant à periode_au / jours de periode_du à periode_au ; 408 = montant × jours de periode_du au 31/12 / jours de periode_du à periode_au ; 1688 = intérêts lus de l'échéance qui couvre le 31/12 × jours du début de l'échéance (exclu) au 31/12 / jours du début de l'échéance (exclu) à sa fin ; arrondi au centime une seule fois",
       "source": "rattachement prorata temporis : PCG (intérêts courus) et CGI art. 38-2 bis ; textes non relus à ce lot",
       "lue": false,
       "pourquoi": "source non lue : un montant calculé au prorata reste « à prouver » (prorata-source-non-lue)"
@@ -179,10 +201,10 @@
       "fec-vide": "FEC de l'exercice fourni vide : aucun compte de régularisation comparé, jamais égal",
       "fec-illisible": "au moins une ligne du FEC de l'exercice illisible (compta/preuves/ligne-fec.js) : elle peut toucher un compte de régularisation, jamais égal",
       "journaux-ouverture-absents": "journaux d'ouverture non fournis, vides ou illisibles : à-nouveaux et écritures de l'exercice non séparables, jamais égal",
-      "source-non-fournie": "source de l'appli non fournie (séjours, échéances des tableaux de prêt, liste des prêts, liste des biens ou liste des biens en quote-part absents : undefined ou null) : rien n'est prouvé, jamais 0 deviné",
+      "source-non-fournie": "source de l'appli non fournie (pièces, lignes de banque, liens, lignes des comptes rendus des gérants, liste des immobilisations, séjours, échéances des tableaux de prêt, liste des prêts, liste des biens ou liste des biens en quote-part absents : undefined ou null) : rien n'est prouvé, jamais 0 deviné",
       "definition-source-non-lue": "définition du compte (PCG) non lue dans sa source officielle (comptes_source_lue false) : élément à prouver",
       "non-traite-ce-lot": "compte pas encore calculé par l'appli à ce lot (comptes_traites) : jamais égal",
-      "cle-en-double": "deux séjours, deux échéances ou deux prêts de même clé : lecture en double ou clé fausse, aucun des deux n'est pris, à prouver",
+      "cle-en-double": "deux pièces, deux séjours, deux échéances ou deux prêts de même clé : lecture en double ou clé fausse, aucun n'est pris, à prouver",
       "sejour-non-lu": "séjour sans date de fin, montant net ou versement lisibles (export de la plateforme ou relevé du gérant)",
       "sejour-annule": "séjour annulé (champ annule) ou net lu ≤ 0 (remboursé) : exclu du 418, à prouver, jamais un produit négatif",
       "versement-absent": "séjour fini au plus tard le 31/12 sans versement lu (ni dans l'exercice ni après) : produit à recevoir non prouvé",
@@ -196,6 +218,24 @@
       "piece-sans-ecriture-cabinet": "élément prouvé de l'appli sans écriture du cabinet au même montant avec un mot du libellé (écart avec le cabinet)",
       "ecart-montant": "solde du FEC au 31/12 différent du total prouvé de l'appli alors que chaque écriture de clôture est appariée (lignes hors clôture sur le compte)",
       "extourne-non-branchee": "à-nouveau sur un compte extourné à l'ouverture : l'extourne n'est pas émise au moteur commun par ce module, compte à prouver",
+      "piece-illisible": "pièce non objet, sans clé ou sans domaine : entité inconnue, à prouver",
+      "type-non-traite": "type de pièce non traité par ce module (avoir, autre, type inconnu) ou pièce sans effet (devis, attestation, tableau de prêt, contrat) reliée à un paiement : à prouver",
+      "date-illisible": "pièce sans date lisible (AAAA-MM-JJ réelle) : exercice inconnu, à prouver sur 401, 408 et 486",
+      "montant-illisible": "montant de la pièce absent ou illisible (entier de centimes > 0) : à prouver",
+      "montant-non-verifie": "montant de la pièce non vérifié sur son texte",
+      "periode-absente": "pièce sans période imprimée : datée après le 31/12, le service peut être de l'exercice (408) ; reçue au plus tard le 31/12, le service peut courir après (486) ; jamais déduit de la date de la pièce",
+      "periode-illisible": "période de la pièce imprimée à moitié ou illisible (AAAA-MM-JJ réelle, début ≤ fin) : rien n'est réparti",
+      "pieces-sans-paiement": "pièce rangée sans paiement relié (ni banque, ni gérant) : dette ou charge au 31/12 à prouver (preuve de paiement ou de non-paiement)",
+      "paiement-illisible": "paiement relié illisible : ligne de banque introuvable, en double ou illisible, montant du fait du gérant non lu (entier de centimes > 0), lien illisible ou lien du gérant sans faits, ou pièce datée après le 31/12 sans paiement lu : jamais « rien payé au 31/12 »",
+      "paiement-non-debit": "ligne reliée au crédit ou nulle : seul un débit paie une pièce (somme signée)",
+      "ligne-partagee": "même ligne de banque reliée à plusieurs pièces : une ligne ne paie qu'une pièce",
+      "paiement-different": "paiement relié dont la somme dépasse le montant de la pièce, ou à la fois banque et gérant",
+      "paiement-partiel": "paiement relié qui ne solde pas la pièce au 31/12 (ou après) : reste à prouver",
+      "paiement-avant-facture": "pièce datée après le 31/12 payée en tout ou partie au plus tard le 31/12 (acompte) : cas non prévu, à prouver",
+      "paiement-avant-exercice": "charge constatée d'avance d'une pièce payée avant le début de l'exercice : la charge n'est pas de l'exercice, à prouver",
+      "paiement-gerant-partiel": "pièce payée en partie par un gérant (part d'un appel commun) : pas payée en entier, à prouver",
+      "paiement-gerant-non-date": "pièce payée par un gérant dont la date de paiement n'est pas lue sur la ligne du compte rendu (ligne absente, mois seul, date illisible, acomptes de part et d'autre du 31/12 sans montant lu) : à prouver sur 401, 408 et 486",
+      "facture-immobilisation": "facture d'immobilisation (liste immobilisations) non payée en entier au 31/12 : dette sur immobilisation (404) non traitée par ce module, à prouver",
       "exercice-illisible": "exercice (an) absent ou illisible, ou entrée entière illisible : rien n'est calculé, jamais égal",
       "entree-illisible": "source fournie mais illisible (pas une liste, Proxy, accesseur, élément illisible, champ qui lève) : rien n'est prouvé, jamais une exception",
       "fec-non-complet": "FEC de l'exercice non prouvé complet (fecComplet différent de true) : jamais égal",
@@ -206,7 +246,18 @@
       "bien-non-lu": "séjour ou échéance sans bien lu : quote-part non vérifiable, élément à prouver",
       "part-nulle": "montant d'un élément nul après arrondi (prorata à 0 jour ou intérêts trop faibles) ou illisible : cause, jamais un élément jeté en silence",
       "appariement-ambigu": "plusieurs écritures de clôture du cabinet candidates pour un élément de l'appli, ou une écriture candidate pour plusieurs éléments (même montant et même mot) : aucune n'est appariée",
-      "contrepartie-non-lue": "contrepartie de l'écriture de clôture non lue sur la pièce : compte d'attente, ligne à prouver"
+      "contrepartie-non-lue": "contrepartie de l'écriture de clôture non lue sur la pièce : compte d'attente, ligne à prouver",
+      "paiement-repete": "même ligne de banque ou même fait du gérant répété dans le lien d'une pièce : jamais compté deux fois, paiement à prouver",
+      "fait-partage": "fait du gérant relié à plusieurs pièces hors règle gerant-1:fichier (un seul fait par lien, ligne = somme exacte des pièces au centime) : paiement à prouver",
+      "pieces-non-completes": "liste des pièces non prouvée complète (piecesCompletes différent de true) : une pièce manquante changerait 401, 408 ou 486, jamais égal",
+      "paiements-non-complets": "lignes de banque, liens et lignes des comptes rendus des gérants non prouvés complets (paiementsComplets différent de true) : jamais égal",
+      "lien-en-double": "deux liens pour une même pièce : paiement non lu, aucun n'est pris, à prouver",
+      "ligne-en-double": "deux lignes de banque ou deux faits du gérant de même clé : aucun n'est pris, paiement des pièces reliées illisible",
+      "domaine-inconnu": "pièce d'un domaine (entité) inconnu, hors liste api/_pieces_taux.js › DOMAINES : entité non vérifiable, jamais écartée en silence, à prouver sur 401, 408 et 486",
+      "immobilisation-hors-486": "pièce de la liste immobilisations dont la période court après le 31/12 ou payée d'avance : une immobilisation n'est jamais une charge constatée d'avance, hors 486, à prouver",
+      "bien-inconnu": "bien non vide de la pièce, du séjour ou de l'échéance absent de la liste des biens (id, nom, nomCourt) : bien mal lu ou liste incomplète, élément à prouver",
+      "quote-part-bien-inconnu": "entrée de la liste quotePart sans bien correspondant dans la liste des biens : quote-part non rattachable, jamais ignorée, jamais égal",
+      "tableau-pret-contradictoire": "tableau de prêt contradictoire : capital restant dû lu à 0 sur une échéance, puis une échéance plus tardive qui couvre le 31/12 : intérêts courus non prouvés"
     },
     "mots_generiques": [
       "pret",
@@ -235,8 +286,164 @@
       "regul",
       "regularisation",
       "cloture",
-      "bilan"
+      "bilan",
+      "studio",
+      "studios",
+      "appartement",
+      "appartements",
+      "appart",
+      "maison",
+      "maisons",
+      "logement",
+      "logements",
+      "chambre",
+      "chambres",
+      "gite",
+      "gites",
+      "loft",
+      "duplex",
+      "residence",
+      "meuble",
+      "meubles"
     ],
-    "mots_generiques_regle": "mots jamais pris seuls pour apparier une écriture de clôture du cabinet à un élément de l'appli (communs à toutes les écritures d'un même compte) : en plus des mots de métier (compta/preuves/ecarts.js › MOTS_METIER) ; un élément sans mot distinctif n'est jamais apparié (jamais le montant seul)"
+    "mots_generiques_regle": "mots jamais pris seuls pour apparier une écriture de clôture du cabinet à un élément de l'appli (communs à toutes les écritures d'un même compte) : en plus des mots de métier (compta/preuves/ecarts.js › MOTS_METIER) ; un élément sans mot distinctif n'est jamais apparié (jamais le montant seul) ; types de logement (studio, appartement, maison…) ajoutés au lot A-5a-2b2b ; pour le 418, mots de plateforme et mots communs aux noms de deux biens (ville, type) exclus aussi"
+  },
+  "acquisitions": {
+    "version": "acquisitions-5b",
+    "regle": "Lot A-5a-2a1, action 23 (feuille de route LMNP 2025 : acquisitions de l'exercice, case 028/182, par composants) : INVENTAIRE SANS PREUVE (la preuve « facture + paiement au centime » vient au lot A-5a-2a2). Acquisition = ligne du FEC de l'exercice au débit (débit − crédit > 0) d'un compte d'immobilisation (comptes_immobilisation), HORS journaux d'ouverture (les à-nouveaux ne sont JAMAIS des acquisitions : piège de l'ancienne case 182), lue par compta/preuves/ligne-fec.js. Même règle que compta/preuves/cessions.js : aucune ligne lisible datée de l'exercice = fec-vide ; ligne datée hors exercice = ligne-hors-exercice, jamais filtrée en silence ; débit ou crédit négatif, ou somme hors des entiers sûrs = montant-hors-bornes. Journaux d'ouverture vides, absents ou illisibles : raison journaux-ouverture-inconnus, aucun compte égal ; journal d'ouverture déclaré absent du FEC alors qu'une autre ligne ressemble à un à-nouveau (ressemble_a_nouveau) : journal-ouverture-absent, aucun journal choisi. Toute raison globale est reprise sur chaque ligne listée. Ligne 20/21 au débit et au crédit non nuls (même égaux) : listée, ligne-debit-et-credit. Quote-part non fournie : quote-part-non-fournie (jamais une liste vide par défaut). Entrées lues une seule fois (copie figée) : accesseur ou Proxy = entree-illisible. Tout crédit d'un tel compte est listé « à prouver » (credit-immobilisation) ; tout débit dont l'écriture (clé journal|écriture, jamais le numéro seul) crédite un compte 20/21/23 est un transfert, et toute contrepartie 108 au crédit dans la même écriture est un apport : listés « à prouver ». Aucun achat n'est « prouvee » à ce lot (preuve-non-branchee). Bien : lu dans le libellé seulement si celui-ci contient l'id, le nom complet ou le nom court du bien en mots entiers consécutifs, nom qui a au moins un mot distinctif (3 caractères ou plus, une lettre, ni mot de métier de compta/preuves/ecarts.js › MOTS_METIER ni mot vide de compta/preuves/joindre.js › MOTS_VIDES), un seul bien, sinon bien-inconnu (lot A-5a-2a1b : jamais un seul mot générique du nom). FEC prouvé complet exigé (fecComplet === true, sinon fec-non-complet). Libellé non texte = ligne illisible. Ligne d'un journal non déclaré d'ouverture dont le code ou le libellé ressemble à un à-nouveau : ligne-ressemble-a-nouveau. Autre ligne 211 sans bien lu : terrain-ligne-sans-bien. Terrain (comptes_terrain) : jamais amorti ; valeur = valeur de l'acte × part du terrain, toutes deux lues dans l'acte par programme (actes), comparée à la SOMME des débits terrain du bien dans l'exercice (deux lignes 211 du même bien = une seule valeur d'acte), sinon « à prouver ». Composant : UNE règle de config (compte du FEC puis motif du libellé) ; plusieurs = composant-plusieurs-regles ; durée : non écrite tant que sa source n'est pas lue (duree-source-non-lue) ; plan du terrain « à prouver » tant que la source du non-amortissement n'est pas lue (terrain-source-non-lue). Comparaison au FEC compte par compte : fec = somme des débits de l'exercice hors ouverture, appli = somme des acquisitions prouvées ; égal seulement si fec = appli au centime et aucune cause. Contrôle bloquant (controlerAcquisitions) : recalcule le résultat complet depuis les entrées (an, fec, journaux d'ouverture, biens, quote-part, actes) et exige l'égalité stricte, puis les invariants (aucune « prouvee » à ce lot, liste fermée, terrain non amorti, durée sourcée, clé unique)",
+    "comptes_immobilisation": [
+      "20",
+      "21"
+    ],
+    "comptes_immobilisation_source": "feuille de route LMNP 2025, action 23 : acquisitions = débits 20/21 de l'exercice (PCG, classe 2 : 20 incorporelles, 21 corporelles ; règlement ANC n° 2014-03, liste des comptes, texte non relu à ce lot)",
+    "comptes_terrain": [
+      "211"
+    ],
+    "comptes_terrain_source": {
+      "texte": "PCG, compte 211 « Terrains » ; un terrain ne se déprécie pas par l'usage et n'est pas amorti (PCG art. 214-13 ; CGI art. 39, 1, 2° : amortissement de ce qui se déprécie). 212 (agencements de terrains) n'en fait pas partie : amortissable",
+      "lue": false,
+      "pourquoi": "textes non relus à ce lot : le terrain n'est jamais amorti (prudence, aucune dotation), mais son plan reste « à prouver » (terrain-source-non-lue) tant que la source n'est pas lue"
+    },
+    "comptes_charge": [
+      "6"
+    ],
+    "compte_apport": "108",
+    "compte_apport_source": "PCG, compte 108 « Compte de l'exploitant » : contrepartie 108 au crédit dans la même écriture (clé journal|écriture) = entrée d'un bien personnel ou achat payé hors des comptes suivis ; pièce de la valeur d'entrée (acte, estimation datée) ou facture + preuve de paiement à fournir (plan, étape 5)",
+    "comptes_en_cours": [
+      "23"
+    ],
+    "comptes_en_cours_source": "PCG, compte 23 « Immobilisations en cours » : une écriture qui crédite 23 (ou 20/21) et débite 20/21 est un transfert, jamais un achat de l'exercice",
+    "ressemble_a_nouveau": {
+      "journal": "^(A ?N|RAN|ANO|ANX|OUV|REPORTS?)$",
+      "libelle": "\\b(a ?nouveaux?|reports? a nouveau|ouverture|bilan d ouverture|soldes? d ouverture)\\b",
+      "premier_jour": true,
+      "source": "indice seulement, jamais une décision : un à-nouveau est passé au 1er jour de l'exercice dans un journal dédié (pratique comptable, aucun texte relu à ce lot). Une ligne d'un journal non déclaré d'ouverture dont le code (majuscules), le libellé (minuscules sans accents) ou la date (1er janvier de l'exercice) ressemble à un à-nouveau, alors qu'un journal d'ouverture déclaré est absent du FEC = journal-ouverture-absent ; aucun journal n'est pris pour l'ouverture à sa place (prudent : faux positif = « à prouver »)"
+    },
+    "fenetre_jours": 60,
+    "fenetre_source": "même fenêtre que le lot 25 (compta/preuves/fin-annee.js, fenetreJours) entre la date d'une charge du FEC et celle de l'acquisition (double passage)",
+    "composants": [
+      {
+        "id": "terrain",
+        "comptes": [
+          "211"
+        ],
+        "motif": null,
+        "amortissable": false,
+        "duree_ans": null
+      },
+      {
+        "id": "structure",
+        "comptes": [
+          "213"
+        ],
+        "motif": "\\b(structure|gros oeuvre|gros uvre)\\b",
+        "amortissable": true,
+        "duree_ans": null
+      },
+      {
+        "id": "toiture",
+        "comptes": [
+          "213"
+        ],
+        "motif": "\\btoitures?\\b",
+        "amortissable": true,
+        "duree_ans": null
+      },
+      {
+        "id": "etancheite",
+        "comptes": [
+          "213"
+        ],
+        "motif": "\\betancheite\\b",
+        "amortissable": true,
+        "duree_ans": null
+      },
+      {
+        "id": "installations-techniques",
+        "comptes": [
+          "213",
+          "2181"
+        ],
+        "motif": "\\b(installations? electriques?|electricite|plomberie|chauffe eau|chauffage|radiateurs?)\\b",
+        "amortissable": true,
+        "duree_ans": null
+      },
+      {
+        "id": "agencements",
+        "comptes": [
+          "2181"
+        ],
+        "motif": "\\b(agencements?|amenagements?)\\b",
+        "amortissable": true,
+        "duree_ans": null
+      },
+      {
+        "id": "mobilier-equipement",
+        "comptes": [
+          "2184"
+        ],
+        "motif": null,
+        "amortissable": true,
+        "duree_ans": null
+      }
+    ],
+    "composants_source": {
+      "texte": "approche par composants : PCG art. 214-9 (composants à durée d'utilisation différente amortis séparément) ; durée d'usage d'un composant : PCG art. 214-13 et CGI art. 39, 1, 2° (usages de la profession), BOFiP BOI-BIC-AMT-20-20 (durées d'usage) et BOI-BIC-AMT-20-30-20 (composants)",
+      "lue": false,
+      "pourquoi": "textes non relus à ce lot : aucune durée écrite. duree_ans null = plan « à prouver », raison duree-source-non-lue ; la durée du tableau du cabinet n'est jamais reprise. Composant choisi par le compte du FEC puis le motif du libellé (minuscules sans accents) ; aucun composant = composant-sans-regle ; plusieurs = composant-plusieurs-regles (jamais le premier). Le compte 211 (terrain) ne porte jamais de durée (test)"
+    },
+    "actes": {},
+    "actes_source": "acte d'acquisition de chaque bien entré dans l'exercice, déclaré ici par exercice ({ \"<an>\": [ … ] }), chacun { bien, fichier (obligatoire), lu: true seulement quand un lecteur a lu par programme valeur_acte (centimes) et part_terrain ({ numerateur, denominateur }) dans l'acte } ; aucun lecteur d'acte n'existe encore : liste vide, terrain « à prouver »",
+    "terrain_arrondi": "terrain = valeur_acte × numérateur ÷ dénominateur, arrondi au centime le plus proche, demi-centime vers le haut (Math.round) ; comparé au FEC au centime (1 centime d'écart = terrain-ecart-acte)",
+    "raisons": {
+      "fec-absent": "FEC de l'exercice pas encore rangé en faits : aucune acquisition comparée",
+      "fec-vide": "aucune ligne lisible du FEC datée de l'exercice (FEC rangé vide, ou toutes ses lignes hors exercice) : aucune acquisition comparée, jamais égal",
+      "fec-illisible": "au moins une ligne du FEC de l'exercice illisible (compta/preuves/ligne-fec.js : journal, compte, date ou montant) : elle peut être une acquisition, une contrepartie 108 ou une charge ; aucun compte égal, aucune acquisition prouvée",
+      "journaux-ouverture-inconnus": "journaux d'ouverture de l'exercice vides, absents ou illisibles : un à-nouveau peut être pris pour un achat ; aucun compte égal",
+      "ecriture-inconnue": "débit 20/21 sans numéro d'écriture : sa contrepartie (108, transfert) ne peut pas être lue",
+      "bien-inconnu": "bien de l'achat inconnu : nommé dans aucune source lue (id, nom ou nom court), ou plusieurs possibles",
+      "quote-part-a-prouver": "bien dont la quote-part n'est pas prouvée (config/intermediaires.json › piecesBiens.quotePartAProuver), ou liste des quotes-parts illisible",
+      "credit-immobilisation": "crédit d'un compte 20/21 dans l'exercice (contre-passation, avoir, sortie ou transfert) : jamais un achat, à expliquer par sa pièce",
+      "transfert-entre-immobilisations": "débit 20/21 dont l'écriture (clé journal|écriture) crédite un compte 20/21/23 : transfert, pas un achat de l'exercice",
+      "apport-exploitant": "écriture du FEC dont la contrepartie est le compte de l'exploitant (108) au crédit dans la même écriture (clé journal|écriture) : entrée d'un bien personnel ou achat payé hors des comptes suivis ; pièce de la valeur d'entrée ou facture + preuve de paiement à fournir",
+      "double-passage-charge": "même montant passé aussi en charge (classe 6) au FEC dans la fenêtre, sans contre-écriture, avec le nom du bien ou un mot distinctif de l'achat dans son libellé : possible doublon (une immobilisation ne se déduit que par ses dotations, CGI art. 39, 1, 2°) ; à trancher par une décision écrite",
+      "terrain-acte-absent": "terrain sans acte déclaré pour son bien dans l'exercice (acquisitions.actes) : valeur et part du terrain non lues",
+      "terrain-acte-non-lu": "acte déclaré sans son fichier, ou valeur ou part du terrain pas encore lues par programme, ou plusieurs actes pour le bien",
+      "terrain-ecart-acte": "valeur de l'acte × part du terrain lue différente du montant du FEC au centime",
+      "terrain-source-non-lue": "terrain jamais amorti, mais la source du non-amortissement (acquisitions.comptes_terrain_source) n'est pas lue : plan à prouver",
+      "composant-sans-regle": "aucune règle de composant (acquisitions.composants) pour ce compte et ce libellé",
+      "composant-plusieurs-regles": "plusieurs règles de composant conviennent au compte et au libellé : aucune choisie",
+      "duree-source-non-lue": "durée d'amortissement non écrite : sa source officielle n'est pas lue (acquisitions.composants_source)",
+      "preuve-non-branchee": "preuve « facture + paiement au centime » pas encore branchée (lot A-5a-2a2) : aucun achat n'est prouvé à ce lot",
+      "ligne-hors-exercice": "ligne lisible du FEC datée hors de l'exercice : jamais filtrée en silence (même règle que compta/preuves/cessions.js) ; aucun compte égal",
+      "montant-hors-bornes": "débit ou crédit négatif au FEC, ou somme d'un compte hors des entiers sûrs de centimes : ligne non prise, total null, aucun compte égal",
+      "journal-ouverture-absent": "journal d'ouverture déclaré absent du FEC alors qu'une ligne d'un autre journal ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau) : un à-nouveau peut être pris pour un achat ; aucun journal choisi, aucun compte égal",
+      "quote-part-non-fournie": "liste des biens à quote-part non prouvée non fournie au calcul (config/intermediaires.json › piecesBiens.quotePartAProuver) : jamais une liste vide par défaut",
+      "ligne-debit-et-credit": "ligne d'un compte 20/21 portant à la fois un débit et un crédit non nuls (même égaux) : listée à prouver, jamais ignorée",
+      "entree-illisible": "entrée du calcul (FEC, journaux d'ouverture, biens, quote-part ou actes) illisible : accesseur, Proxy ou objet non simple ; lue une seule fois, rien n'est prouvé, aucun compte égal (lot A-5a-2a1b : Proxy révoqué compris, reconnu avant toute lecture, jamais TypeError)",
+      "fec-non-complet": "complétude du FEC de l'exercice non prouvée (fecComplet absent ou différent de true ; même règle que compta/preuves/cessions.js) : un FEC partiel ne prouve ni la liste des acquisitions ni « aucune acquisition » ; aucun compte égal (lot A-5a-2a1b)",
+      "ligne-ressemble-a-nouveau": "ligne d'un journal non déclaré d'ouverture dont le code de journal ou le libellé ressemble à un à-nouveau (acquisitions.ressemble_a_nouveau, indice seulement) : peut-être un à-nouveau, jamais pris pour un achat prouvé (lot A-5a-2a1b)",
+      "terrain-ligne-sans-bien": "une autre ligne 211 de l'exercice n'a pas de bien lu : elle peut appartenir à ce bien, la somme des débits terrain du bien n'est pas comparable à acte × part (lot A-5a-2a1b)"
+    }
   }
 }
