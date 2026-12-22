@@ -2,9 +2,9 @@
   "mode_emploi": [
     "Consigne 24 : vérifier avant de lancer, vérifier avant de dire « fini ». La recette refuse un nouveau lot sans ces deux fiches.",
     "1. Avant le premier code : recopier « lancement » dans docs/lancements/LOT-<n>.json (même nom que la future fiche docs/lots/LOT-<n>.json), remplir, et la commiter seule. Elle ne change plus ensuite : une demande nouvelle = un nouveau lot.",
-    "2. À la fin : ajouter « fin » dans docs/lots/LOT-<n>.json, avec chaque point de « demande » recopié mot pour mot, sa preuve, ou « fait »: false avec « raison ».",
+    "2. À la fin : ajouter « fin » dans docs/lots/LOT-<n>.json (autres champs : CLAUDE.md, lot 15a), avec chaque point de « demande » recopié mot pour mot, sa preuve, ou « fait »: false avec « raison ».",
     "Chaque texte : 15 caractères au moins, aucun « à remplir » laissé. Dépôt public : aucun montant réel, nom ni compte.",
-    "Un lot commencé avant n'est pas concerné : il a au moins un commit de code fait avant d'avoir reçu ce fichier. Pour recevoir main : fusionner, jamais rebaser. Ne pas supprimer ce fichier : il marque cette date."
+    "Un lot commencé avant n'est pas concerné : il a au moins un commit de code, pas encore en ligne, fait avant d'avoir reçu ce fichier. Pour recevoir main : fusionner, jamais rebaser. Pour continuer ce lot ou régler un conflit : élargir sa fiche (même nom, même base, nouveau relu) ; une fiche nouvelle, même « -bis » ou « -fusion », demande sa fiche de lancement. Ne pas supprimer ce fichier : il marque cette date."
   ],
   "lancement": {
     "lot": "<n>",

@@ -167,17 +167,26 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
   const chemin = (r) => r.fiche.replace('docs/lots/', 'docs/lancements/');
   const commitsDe = (r) => [...lotsDe].filter(([, l]) => l.includes(r)).map(([c]) => c);
   // relecture 1 (M1) : « le modèle a déjà existé avant ce commit », et non « il y est » (l'effacer n'exempte personne)
-  const sansRegle = (c) => parents(c).some((p) => !git('log', '-1', '--format=%H', p, '--', MODELE));
+  const sansModele = (p) => !!p && !git('log', '-1', '--format=%H', p, '--', MODELE);
+  const sansRegle = (c) => parents(c).some(sansModele);
   // relecture 1 (M2) : un commit appartient à la fiche la plus étroite qui le couvre ; un nouveau lot qui fusionne un vieux lot n'est pas exempté
   const taille = new Map(relus.map((r) => [r, commitsDe(r).length]));
   const possede = (r, c) => (lotsDe.get(c) || []).every((x) => (taille.get(x) || 0) >= (taille.get(r) || 0));
-  const anciens = relus.filter((r) => commitsDe(r).some((c) => possede(r, c) && sansRegle(c)));
+  // relecture 2 : ancien = un commit de code de sa propre ligne (premiers parents) d'avant la règle ; ou un vieux commit simple qui lui
+  // appartient ; ou une fiche qui n'a que des fusions, dont une d'avant la règle. Un vieux fil fusionné avec conflit n'exempte pas.
+  const anciens = relus.filter((r) => {
+    const siens = commitsDe(r).filter((c) => possede(r, c));
+    const ligne = new Set(lignes(git('rev-list', '--first-parent', `${r.base}..${r.relu}`)));
+    return commitsDe(r).some((c) => ligne.has(c) && sansModele(parents(c)[0]))
+      || siens.some((c) => parents(c).length === 1 && sansRegle(c))
+      || (siens.every((c) => parents(c).length > 1) && siens.some(sansRegle));
+  });
   const lanceAvant = (c, r) => { const b = blob('HEAD', chemin(r)); return b !== null && avant(c, chemin(r)).includes(b); };
   for (const r of relus) {
     // relecture 1 (G1) : fiche sans aucun code nouveau (documents seuls, vieille fiche retouchée) : rien à exiger
     if (anciens.includes(r) || !taille.get(r)) continue;
     const dire = (m) => erreurs.push(`${r.fiche} : ${m}`);
-    if (blob(principale, r.fiche) !== null) dire('nom de lot déjà en ligne : prendre un nouveau nom, avec sa propre fiche de lancement');
+    if (blob(principale, r.fiche) !== null) { dire('nom de lot déjà en ligne : prendre un nouveau nom, avec sa propre fiche de lancement'); continue; }
     if (blob('HEAD', chemin(r)) === null) { dire(`fiche de lancement absente : ${chemin(r)} à commiter avant le premier code (modèle : ${MODELE})`); continue; }
     let l = null;
     try { l = JSON.parse(git('show', `HEAD:${chemin(r)}`)); } catch { /* illisible : dit par defautsLancement */ }

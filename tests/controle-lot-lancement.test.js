@@ -190,3 +190,19 @@ test('F2 : nom d’un lot déjà en ligne réutilisé avec son ancienne fiche de
   ficheDeLot(r, coder(r, 3), { fin: fin() });
   assert.match(r.erreurs(), /déjà en ligne/);
 });
+
+// ——— Relecture 2 (22/12)
+test('vieux lot avec une seconde fiche plus large (« -bis ») : toujours exempté', () => {
+  const r = depot({ marqueur: false }); const base = r.g('rev-parse', 'HEAD'); r.g('checkout', '-q', '-b', 'fil');
+  ficheDeLot(r, coder(r), { base }); arriveeRegle(r); ficheDeLot(r, coder(r, 3), { n: '15-bis', base });
+  assert.equal(r.erreurs(), '');
+});
+
+test('nouveau lot qui fusionne un vieux fil avec conflit : pas exempté', () => {
+  const r = depot({ marqueur: false }); r.g('checkout', '-q', '-b', 'vieux'); ficheDeLot(r, coder(r)); r.g('checkout', '-q', '-b', 'fil', 'main');
+  arriveeRegle(r); coder(r, 5);
+  try { r.g('merge', '-q', '--no-edit', 'vieux'); } catch { /* conflit attendu */ }
+  r.ecrire('api/a.js', 'export const a = 6;\n'); r.g('add', '-A'); r.g('commit', '-q', '--no-edit');
+  ficheDeLot(r, r.g('rev-parse', 'HEAD'), { n: '16' });
+  assert.match(r.erreurs(), /LOT-16\.json : fiche de lancement absente/);
+});

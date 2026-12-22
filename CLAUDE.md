@@ -6,7 +6,7 @@
 - Avant le premier code d'un nouveau lot : commiter seule la fiche `docs/lancements/LOT-<n>.json` (modèle et mode d'emploi : `docs/lancements/MODELE.json`). Elle ne change plus ensuite ; une demande nouvelle = un nouveau lot. Un contrôle à « non » se règle avant de coder.
 - Avant de dire « fini » : champ `fin` dans `docs/lots/LOT-<n>.json` : chaque point de la demande avec sa preuve, ou `fait: false` avec la raison.
 - Après la mise en ligne : regarder ce qui est écrit dans `controle_en_ligne`, sur les vraies données, sans rien modifier ni envoyer.
-- Un lot commencé avant n'est pas concerné : il a au moins un commit de code fait avant d'avoir reçu le modèle. Pour recevoir main : fusionner, jamais rebaser.
+- Un lot commencé avant n'est pas concerné : il a au moins un commit de code, pas encore en ligne, fait avant d'avoir reçu le modèle. Pour recevoir main : fusionner, jamais rebaser. Pour continuer ce lot ou régler un conflit : élargir sa fiche (même nom, même base, nouveau relu) ; une fiche nouvelle, même « -bis » ou « -fusion », demande sa fiche de lancement.
 
 ## En tête : MÉTHODE (Franck, 20/12/2026)
 - Avant tout travail, charger le skill fabrication-appli (Skill tool) et l'appliquer, en particulier : comparer la vitesse avant de coder, lire une fois = ranger en base, ne relire que le nouveau.
