@@ -762,6 +762,8 @@
   "scripts/outils-cloud.sh": "outil-main",
   "scripts/plan-b.mjs": "anciens-controles",
   "scripts/preuves-sites.mjs": "outil-main",
+  "scripts/public.jq": "outil-recette",
+  "scripts/public.sh": "outil-recette",
   "scripts/reglages-client.mjs": "outil-main",
   "scripts/restaurer-sauvegarde.sh": "outil-recette",
   "scripts/tableau-pro.mjs": "outil-recette",
