@@ -107,7 +107,9 @@ test('C2-2b1b-6 : plaquette : illisible, absente, non multiple de 100 = illisibl
   assert.equal(ec.cases['2033-A|084'].statut, 'ecart');
   assert.match(ec.cases['2033-A|084'].raison, /1600.*1601|1601.*1600/);
   assert.equal(ec.cases['2033-A|084'].cause, null);
-  assert.equal(ec.compteur.sans_cause, 1);
+  // lot C2-2d1 : les cases 2033-E de la valeur ajoutée (charges du journal inventé, plaquette à 0) sont aussi des écarts sans cause
+  assert.equal(ec.compteur.sans_cause, Object.values(ec.cases).filter((x) => x.statut === 'ecart').length);
+  assert.deepEqual(Object.keys(ec.cases).filter((k) => ec.cases[k].statut === 'ecart' && !k.startsWith('2033-E|')), ['2033-A|084']);
   const ap = run(journal(), { ...plaquette(BON), a_prouver: ['formulaire 2065 : page introuvable'] });
   assert.deepEqual(ap.a_prouver_plaquette, ['formulaire 2065 : page introuvable']);
 });

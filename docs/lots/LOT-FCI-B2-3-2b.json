@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-2b",
+  "objet": "soldes de l'exigence 32 quater au jeu d'inventaire, au robot et en config",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent ae8430820fc99cbaf (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "dc557f824461436d158a37bbc97e85c862e5d16a",
+  "relu": "ee53d6504f8724e634d25d8bdfda574544729b55",
+  "rapport": "docs/lots/LOT-FCI-B2-3-2b-relecture.md",
+  "rapport_sha256": "c21b5dbd376548b74e623da7df943ff446b52a4040b646278cd68c34ae96daa0"
+}

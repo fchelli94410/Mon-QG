@@ -818,5 +818,346 @@
    ]
   }
  ],
- "note_provisions": "2033-D cadre I : début (à-nouveaux), dotations (crédits de l'année), reprises (débits), fin ; totaux 680 à 686."
+ "note_provisions": "2033-D cadre I : début (à-nouveaux), dotations (crédits de l'année), reprises (débits), fin ; totaux 680 à 686.",
+ "valeur_ajoutee": {
+  "_source": "Notice 2033-NOT-SD millésime 2026, tableau 2033-E, cadre « Valeur ajoutée » (lue le 22/12/2026) ; PCG après règlement ANC 2022-06. Lot C2-2d1, plan refaire-zero/chelsy/plan-c2-2d1.md v2. sens P = produit (crédit − débit), C = charge (débit − crédit) ; positif = ligne prise seulement si le solde net va dans son sens.",
+  "lignes": [
+   {
+    "case": "108",
+    "sens": "P",
+    "p": [
+     "701",
+     "702",
+     "703",
+     "704",
+     "705",
+     "706",
+     "707",
+     "708",
+     "709"
+    ]
+   },
+   {
+    "case": "118",
+    "sens": "P",
+    "p": [
+     "751"
+    ]
+   },
+   {
+    "case": "115",
+    "sens": "P",
+    "p": [
+     "752",
+     "753",
+     "754",
+     "756",
+     "758"
+    ]
+   },
+   {
+    "case": "143",
+    "sens": "P",
+    "p": [
+     "721",
+     "722"
+    ]
+   },
+   {
+    "case": "113",
+    "sens": "P",
+    "p": [
+     "740",
+     "741",
+     "742",
+     "743",
+     "744",
+     "745",
+     "746",
+     "748",
+     "749"
+    ]
+   },
+   {
+    "case": "111",
+    "sens": "P",
+    "p": [
+     "603",
+     "713"
+    ],
+    "positif": true
+   },
+   {
+    "case": "153",
+    "sens": "P",
+    "p": [
+     "7714"
+    ]
+   },
+   {
+    "case": "121",
+    "sens": "C",
+    "p": [
+     "601",
+     "602",
+     "604",
+     "605",
+     "606",
+     "607",
+     "608",
+     "609"
+    ]
+   },
+   {
+    "case": "145",
+    "sens": "C",
+    "p": [
+     "603",
+     "713"
+    ],
+    "positif": true
+   },
+   {
+    "case": "125",
+    "sens": "C",
+    "p": [
+     "611",
+     "614",
+     "615",
+     "616",
+     "617",
+     "618",
+     "619",
+     "62"
+    ]
+   },
+   {
+    "case": "146",
+    "sens": "C",
+    "p": [
+     "612",
+     "613"
+    ]
+   },
+   {
+    "case": "133",
+    "sens": "C",
+    "p": [
+     "631",
+     "632",
+     "633",
+     "634",
+     "635",
+     "636",
+     "637",
+     "638"
+    ]
+   },
+   {
+    "case": "148",
+    "sens": "C",
+    "p": [
+     "651",
+     "652",
+     "653",
+     "654",
+     "656",
+     "658"
+    ]
+   },
+   {
+    "case": "135",
+    "sens": "C",
+    "p": [
+     "681"
+    ]
+   }
+  ],
+  "exclus": [
+   "64",
+   "655",
+   "657",
+   "755",
+   "757",
+   "747",
+   "775",
+   "675",
+   "66",
+   "67",
+   "68",
+   "69",
+   "76",
+   "77",
+   "78"
+  ],
+  "nature": [
+   {
+    "p": [
+     "775",
+     "675",
+     "657",
+     "757"
+    ],
+    "cases": [
+     "119",
+     "150"
+    ],
+    "sans_valeur": true,
+    "raison": "cession d'immobilisation : qualification « activité normale et courante » non lue (notice 2033-E, lignes 119 et 150)"
+   },
+   {
+    "p": [
+     "757"
+    ],
+    "cases": [
+     "115"
+    ],
+    "sans_valeur": true,
+    "raison": "757 : produit de cession non qualifié (notice 2033-E, ligne 115)"
+   },
+   {
+    "p": [
+     "657"
+    ],
+    "cases": [
+     "148"
+    ],
+    "sans_valeur": true,
+    "raison": "657 : charge de cession non qualifiée (notice 2033-E, ligne 148)"
+   },
+   {
+    "p": [
+     "758"
+    ],
+    "cases": [
+     "115",
+     "113",
+     "153"
+    ],
+    "raison": "758 : abandon de créance commerciale ou rentrée sur créance amortie possible (notice 2033-E, lignes 113, 115 et 153)"
+   },
+   {
+    "p": [
+     "747"
+    ],
+    "cases": [
+     "113"
+    ],
+    "raison": "747 : subvention d'investissement, hors 113 seulement si sa nature est lue"
+   },
+   {
+    "p": [
+     "77"
+    ],
+    "cases": [
+     "113",
+     "153"
+    ],
+    "raison": "compte 77 : subvention ou rentrée sur créance amortie rattachée à l'exploitation non lue (notice 2033-E, lignes 113 et 153)"
+   },
+   {
+    "p": [
+     "72"
+    ],
+    "cases": [
+     "143"
+    ],
+    "sans_valeur": true,
+    "raison": "production immobilisée : plafond des charges déductibles non lu (notice 2033-E, ligne 143)"
+   },
+   {
+    "p": [
+     "612",
+     "613"
+    ],
+    "cases": [
+     "146",
+     "125"
+    ],
+    "sans_valeur_cases": [
+     "146"
+    ],
+    "raison": "loyers 612 / 613 : durée de location > 6 mois ou sous-location non lue (notice 2033-E, ligne 146) ; 125 calculée sans eux"
+   },
+   {
+    "p": [
+     "63"
+    ],
+    "cases": [
+     "133"
+    ],
+    "sans_valeur": true,
+    "raison": "impôts et taxes : part déductible (taxes sur le chiffre d'affaires, contributions indirectes) non lue (notice 2033-E, ligne 133)"
+   },
+   {
+    "p": [
+     "681"
+    ],
+    "cases": [
+     "135"
+    ],
+    "sans_valeur": true,
+    "raison": "dotations : part des biens loués plus de 6 mois non lue (notice 2033-E, ligne 135)"
+   }
+  ],
+  "couverts": [
+   "60",
+   "61",
+   "62",
+   "63",
+   "65",
+   "70",
+   "71",
+   "72",
+   "73",
+   "74",
+   "75",
+   "79"
+  ],
+  "non_calculees": {
+   "117": "valeur ajoutée assujettie : exonérations de CFE non lues (notice 2033-E, ligne 117)",
+   "128": "charges afférentes à la production immobilisée : aucune règle de compte lue (R6)"
+  }
+ },
+ "zero_prouve": {
+  "_source": "Lot C2-2c2 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c2.md v2 relu « pro ») : cadres prouvés à 0 seulement par l'absence d'opération (aucun montant calculé). Notice 2033-NOT-SD millésime 2026, 2033-C cadre III (cession = toute sortie d'un élément de l'actif ; régularisations) ; PCG 2025 (6671 / 7671 cessions financières, 145 et 687 / 787 amortissements dérogatoires).",
+  "cadres": [
+   {
+    "formulaire": "2033-C",
+    "cadre": "III - Plus-values, moins-values",
+    "cessions": true,
+    "p": [
+     "675",
+     "775",
+     "657",
+     "757",
+     "667",
+     "767",
+     "672",
+     "772",
+     "778",
+     "758",
+     "462",
+     "29",
+     "105",
+     "145",
+     "146",
+     "687",
+     "787",
+     "612"
+    ],
+    "raison": "opération de cession ou de régularisation possible (compte {n}) : plus et moins-values non calculées"
+   },
+   {
+    "formulaire": "2033-D",
+    "cadre": "I-B - Amortissements dérogatoires",
+    "p": [
+     "145",
+     "687",
+     "787"
+    ],
+    "raison": "amortissement dérogatoire possible (compte {n}) : cadre non calculé"
+   }
+  ]
+ }
 }

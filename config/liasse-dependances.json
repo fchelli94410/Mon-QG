@@ -1,5 +1,5 @@
 {
-  "_source": "Lot C2-2b1b (22/12/2026) : graphe des dépendances des cases de la liasse IS (plan-c2.md R2) = formules de api/_liasse_is.js › centimesIS (test de cohérence tests/chelsy-c2-2b1b-liasse-entite.test.js). « plus » − « moins » ; « comptes » = comptes qui entrent sans être une case (136 : comptes 12). « attend_is » : cases qui lisent l'écriture d'IS (lot C2-3), toujours « a-prouver » avant.",
+  "_source": "Lot C2-2b1b (22/12/2026) : graphe des dépendances des cases de la liasse IS (plan-c2.md R2) = formules de api/_liasse_is.js › centimesIS (test de cohérence tests/chelsy-c2-2b1b-liasse-entite.test.js). « plus » − « moins » ; « comptes » = comptes qui entrent sans être une case (136 : comptes 12). Lot C2-2c1 : totaux 2033-C 490-496, 570-576 et 2033-D 680-686 (= centimesAnnexes). « attend_is » : cases qui lisent l'écriture d'IS (lot C2-3), toujours « a-prouver » avant. Lot C2-2d1 : totaux 2033-E 106, 144, 152 (avec 128, jamais calculée) et 137.",
   "totaux": {
     "2033-A|044": {
       "plus": [
@@ -138,12 +138,203 @@
         "2033-B|300",
         "2033-B|306"
       ]
+    },
+    "2033-C|490": {
+      "plus": [
+        "2033-C|400",
+        "2033-C|410",
+        "2033-C|420",
+        "2033-C|430",
+        "2033-C|440",
+        "2033-C|450",
+        "2033-C|460",
+        "2033-C|470",
+        "2033-C|480"
+      ]
+    },
+    "2033-C|570": {
+      "plus": [
+        "2033-C|495",
+        "2033-C|500",
+        "2033-C|510",
+        "2033-C|520",
+        "2033-C|530",
+        "2033-C|540",
+        "2033-C|550",
+        "2033-C|560"
+      ]
+    },
+    "2033-D|680": {
+      "plus": [
+        "2033-D|600",
+        "2033-D|610",
+        "2033-D|620",
+        "2033-D|630",
+        "2033-D|640",
+        "2033-D|650",
+        "2033-D|660"
+      ]
+    },
+    "2033-C|492": {
+      "plus": [
+        "2033-C|402",
+        "2033-C|412",
+        "2033-C|422",
+        "2033-C|432",
+        "2033-C|442",
+        "2033-C|452",
+        "2033-C|462",
+        "2033-C|472",
+        "2033-C|482"
+      ]
+    },
+    "2033-C|572": {
+      "plus": [
+        "2033-C|497",
+        "2033-C|502",
+        "2033-C|512",
+        "2033-C|522",
+        "2033-C|532",
+        "2033-C|542",
+        "2033-C|552",
+        "2033-C|562"
+      ]
+    },
+    "2033-D|682": {
+      "plus": [
+        "2033-D|602",
+        "2033-D|612",
+        "2033-D|622",
+        "2033-D|632",
+        "2033-D|642",
+        "2033-D|652",
+        "2033-D|662"
+      ]
+    },
+    "2033-C|494": {
+      "plus": [
+        "2033-C|404",
+        "2033-C|414",
+        "2033-C|424",
+        "2033-C|434",
+        "2033-C|444",
+        "2033-C|454",
+        "2033-C|464",
+        "2033-C|474",
+        "2033-C|484"
+      ]
+    },
+    "2033-C|574": {
+      "plus": [
+        "2033-C|498",
+        "2033-C|504",
+        "2033-C|514",
+        "2033-C|524",
+        "2033-C|534",
+        "2033-C|544",
+        "2033-C|554",
+        "2033-C|564"
+      ]
+    },
+    "2033-D|684": {
+      "plus": [
+        "2033-D|604",
+        "2033-D|614",
+        "2033-D|624",
+        "2033-D|634",
+        "2033-D|644",
+        "2033-D|654",
+        "2033-D|664"
+      ]
+    },
+    "2033-C|496": {
+      "plus": [
+        "2033-C|406",
+        "2033-C|416",
+        "2033-C|426",
+        "2033-C|436",
+        "2033-C|446",
+        "2033-C|456",
+        "2033-C|466",
+        "2033-C|476",
+        "2033-C|486"
+      ]
+    },
+    "2033-C|576": {
+      "plus": [
+        "2033-C|499",
+        "2033-C|506",
+        "2033-C|516",
+        "2033-C|526",
+        "2033-C|536",
+        "2033-C|546",
+        "2033-C|556",
+        "2033-C|566"
+      ]
+    },
+    "2033-D|686": {
+      "plus": [
+        "2033-D|606",
+        "2033-D|616",
+        "2033-D|626",
+        "2033-D|636",
+        "2033-D|646",
+        "2033-D|656",
+        "2033-D|666"
+      ]
+    },
+    "2033-E|106": {
+      "plus": [
+        "2033-E|108",
+        "2033-E|118",
+        "2033-E|119"
+      ]
+    },
+    "2033-E|144": {
+      "plus": [
+        "2033-E|115",
+        "2033-E|143",
+        "2033-E|113",
+        "2033-E|111",
+        "2033-E|153"
+      ]
+    },
+    "2033-E|152": {
+      "plus": [
+        "2033-E|121",
+        "2033-E|145",
+        "2033-E|125",
+        "2033-E|146",
+        "2033-E|133",
+        "2033-E|148",
+        "2033-E|135",
+        "2033-E|150",
+        "2033-E|128"
+      ]
+    },
+    "2033-E|137": {
+      "plus": [
+        "2033-E|106",
+        "2033-E|144"
+      ],
+      "moins": [
+        "2033-E|152"
+      ]
     }
   },
   "corrections": {
     "_source": "Lot C2-2b3a (22/12/2026) : cases de la 2033-B nourries par des lignes de corrections fiscales (compta/faits/corrections-fiscales.js) et motifs permis par case ; lot 2b3b-2 : montant de la case = somme des lignes de la case, arrondie une fois, seulement si toutes sont chiffrées, sans ligne de case inconnue ni motif non permis ; statut toujours à prouver. Lot 2b3b-1 : don (330), réduction mécénat et produit d'impôt (350).",
-    "2033-B|330": ["sci-n", "sci-n1", "don"],
-    "2033-B|350": ["sci-n", "sci-n1", "reduction-mecenat", "produit-impot"]
+    "2033-B|330": [
+      "sci-n",
+      "sci-n1",
+      "don"
+    ],
+    "2033-B|350": [
+      "sci-n",
+      "sci-n1",
+      "reduction-mecenat",
+      "produit-impot"
+    ]
   },
   "attend_is": [
     "2033-B|306",
