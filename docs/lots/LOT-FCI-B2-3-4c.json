@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-4c",
+  "objet": "MOYEN du lot B2-3-4b corrigés (quantité vide, gardes testées) ; refactor du solde retenu ; compte titres laissé à prouver",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agent ad717f869d124c5bf (Sonnet), 2e relecture",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "9872bf0a33e2f5f75e83d775bc7f9120e78ac33f",
+  "relu": "da65de55764af54452f63c5586950fec193d7b4a",
+  "rapport": "docs/lots/LOT-FCI-B2-3-4c-relecture.md",
+  "rapport_sha256": "0287dfba9a0953aa433ff1696b304f4423d4cf541759964f3788123ef7318393"
+}
