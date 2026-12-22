@@ -10,3 +10,5 @@ Relecture du code adf01154f907948a2 (6c92d55b..51e29875) : GRAVE aucun ; MOYEN :
 Correctif b34da3b0 relu par a8c06a2a624ea0399 : les deux premiers MOYEN réglés, rien d'autre ne change ; 8 tests sur 8. GRAVE aucun.
 
 Vrai relevé BRED n° 7 (texte layout, non copié) : 3 opérations marquées (12/06 deux, 15/06 une), 9 inchangées, jugerReleve sans écart.
+
+Note du 23/12 : commits réécrits avant tout envoi pour retirer des fiches les montants réels (dépôt public) ; code identique octet pour octet : 6c92d55b → 8652aa6e, 51e29875 → 198d36e4, b34da3b0 → 0eb774fe (relu).

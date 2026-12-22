@@ -8,7 +8,7 @@
   "base": "abfd5b0e6cee6be6643dfbf5ddce0056fd964dca",
   "relu": "0eb774fed7e9c68bda434e03a9e0e9e45f1c4e7b",
   "rapport": "docs/lots/LOT-A26e-relecture.md",
-  "rapport_sha256": "01b4016dfd0bc4fc5973cf3a88924d0344d923cec25a5b1238270285085cbe1e",
+  "rapport_sha256": "504f7070059c66ec591eae697cc4ffcd6fa8650a450c1abcc479d76ac8f9583c",
   "regles_comptables": "aucune : un virement entre deux comptes du même exploitant n'est ni une charge ni un produit (règle « interne » existante) ; seule la lecture du relevé change",
   "fin": {
     "points": [
