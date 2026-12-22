@@ -35,7 +35,7 @@ test('C2-2d1-1 : aucun compte du cadre, plaquette à 0 : cases simples justes à
   for (const k of SIMPLES) { assert.equal(c[e(k)].appli, 0, k); assert.equal(c[e(k)].statut, 'juste', k); }
   for (const k of ['117', '128', '152', '137']) assert.equal(c[e(k)].statut, 'a-prouver', k);
   assert.match(c[e('117')].raison, /exonérations de CFE/); assert.match(c[e('152')].raison, /128/);
-  for (const k of ['376', '020', '022', '026']) assert.equal(c[e(k)].statut, 'a-prouver', k);
+  for (const k of ['023', '020', '022', '026']) assert.equal(c[e(k)].statut, 'a-prouver', k); // 376 : à zéro prouvé depuis le lot C2-2c6
   assert.equal(VA.length, 22);
   const sans = run(journal([OUV]), null);
   for (const k of VA) assert.notEqual(sans[e(k)].statut, 'juste', k);
