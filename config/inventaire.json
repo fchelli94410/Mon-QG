@@ -524,6 +524,7 @@
   "compta/preuves/cache-robot.js": "moteur",
   "compta/preuves/cessions.js": "moteur",
   "compta/preuves/charger.mjs": "moteur",
+  "compta/preuves/charges-avance.js": "moteur",
   "compta/preuves/classement.js": "moteur",
   "compta/preuves/classement.mjs": "moteur",
   "compta/preuves/completude.js": "moteur",
