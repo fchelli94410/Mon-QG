@@ -1,0 +1,12 @@
+{
+  "lot": "scans-2h",
+  "objet": "écran « Papiers à valider » : scans nommés d'une autre année lus, aucun bord coupé, papier nommé au-dessus de l'image, écran ouvert aux sociétés",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "agent indépendant (sonnet), relecture 5 et retouche",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "11792fc3f3501efba535b5c2e21ca2473dfc7efa",
+  "relu": "3696e3af22c51a3cfefae015deef8ec9a5a86182",
+  "rapport": "docs/lots/LOT-scans-2h-relecture.md",
+  "rapport_sha256": "27c84a53d10649d00eb7e61e9c9d35a5ae1d7d833a56a88e720c19a72b7093c7"
+}
