@@ -35,31 +35,38 @@ export function csvVersements(liste) {
 const COLONNES_TAXE = ['N° de propriété', 'N° de réservation', "Date d'arrivée", 'Date de départ', 'Taxes perçues et versées par Abritel | Taxes versées par Abritel', 'Taxes perçues et versées par vous | Taxes versées par vous*'];
 /** Adresse du rapport de taxe de séjour d'une année (arrivées du 1er janvier au 31 décembre). */
 export const adresseTaxe = (an) => `https://www.abritel.fr/p/opr/api/download?startDate=${an}-01-01&endDate=${an}-12-31&dateFilterType=checkindate&reportType=lodgingtaxreports`;
-/** Le fichier reçu est bien ce rapport, pour cette année : colonnes attendues, puis chaque ligne avec sa réservation et une arrivée dans l'année.
- * @returns {{ lignes: number } | { erreur: string }} */
+const TAXE_LUE = /^-?\d+\.\d{2}$/, JOUR_FR = /^\d{1,2}(er)? (janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \d{4}$/;
+/** Le fichier reçu est bien ce rapport, ENTIER, pour cette année : colonnes attendues ; note d'Abritel en toute dernière ligne (toujours là,
+ * même une année sans séjour, vu le 22/12/2026 sur 10 années ; absente = fichier coupé) ; chaque ligne avec son bien, sa réservation, une
+ * arrivée dans l'année et ses deux taxes lisibles. @returns {{ lignes: number } | { erreur: string }} */
 export function rapportTaxe(texte, an) {
-  let tete, corps;
-  try { [tete, ...corps] = lignesCsv(String(texte || '').replace(/^\ufeff/, '')).map((l) => l.cells.map(net)); } catch (e) { return { erreur: e.message }; } // fichier coupé
+  let toutes;
+  try { toutes = lignesCsv(String(texte || '').replace(/^\ufeff/, '')).map((l) => l.cells.map(net)); } catch (e) { return { erreur: e.message }; } // fichier coupé dans un guillemet
+  const [tete, ...corps] = toutes;
   if (!tete || !COLONNES_TAXE.every((c) => tete.includes(c))) return { erreur: 'colonnes pas reconnues' };
-  const cle = tete, lignes = corps.filter((c) => !(c.length === 1 && c[0].startsWith('* '))) // dernière ligne : note d'Abritel, pas un séjour
-    .map((c) => (c.length === cle.length ? Object.fromEntries(cle.map((k, i) => [k, c[i]])) : {}));
-  const mauvaise = lignes.find((l) => !RESA.test(net(l['N° de réservation'])) || !DATE.test(net(l["Date d'arrivée"])) || !net(l["Date d'arrivée"]).endsWith(` ${an}`));
-  return mauvaise ? { erreur: `ligne pas reconnue (${net(mauvaise['N° de réservation']) || 'sans réservation'})` } : { lignes: lignes.length };
+  const note = corps.pop();
+  if (!note || note.length !== 1 || !/^\* .+\.$/.test(note[0])) return { erreur: 'rapport incomplet (note de fin absente)' };
+  const [bien, resa, arrivee, depart, abritel, vous] = COLONNES_TAXE.map((c) => tete.indexOf(c));
+  const bonne = (c) => c.length === tete.length && /^\d+$/.test(c[bien]) && RESA.test(c[resa]) && JOUR_FR.test(c[arrivee]) && c[arrivee].endsWith(` ${an}`) && JOUR_FR.test(c[depart]) && TAXE_LUE.test(c[abritel]) && TAXE_LUE.test(c[vous]);
+  const n = corps.findIndex((c) => !bonne(c));
+  return n >= 0 ? { erreur: `ligne ${n + 2} pas reconnue` } : { lignes: corps.length };
 }
 
 async function prendreTaxe(page, s, b, o) {
-  const an = String(o.an || anFini(o.jour)), dit = (t) => { b.erreur = b.erreur || `Abritel : ${t}`; o.log(`[${s.id}] ${t}`); };
-  if (!/^20\d{2}$/.test(an) || an > o.jour.slice(0, 4)) return dit('taxe de séjour : année illisible ou à venir, rien pris');
-  try {
-    const r = await page.request.get(adresseTaxe(an), { timeout: 45000 }), octets = await r.body();
-    if (!r.ok()) return dit(`taxe de séjour ${an} : rapport refusé (${r.status()})`);
-    const lu = rapportTaxe(octets.toString('utf8'), an);
-    if ('erreur' in lu) return dit(`taxe de séjour ${an} : ${lu.erreur}, rien gardé`);
-    if (!lu.lignes) return o.log(`[${s.id}] taxe de séjour ${an} : aucun séjour dans le rapport`);
-    const nom = `${s.id} - taxe de séjour ${an} lue le ${o.jour}.csv`;
-    fs.writeFileSync(path.join(o.sortie, nom), octets);
-    o.log(`[${s.id}] taxe de séjour ${an} : ${lu.lignes} séjour(s) dans « ${nom} »`);
-  } catch (e) { dit(`taxe de séjour ${an} : ${String(e.message).split('\n')[0]}`); }
+  const dit = (t) => { b.erreur = [b.erreur, `Abritel : ${t}`].filter(Boolean).join(' ; '); o.log(`[${s.id}] ${t}`); }; // jamais cachée par une erreur d'avant
+  const cette = Number(o.jour.slice(0, 4)), ans = o.an ? [String(o.an)] : [String(cette - 1), String(cette)]; // année finie, puis année en cours (partielle)
+  for (const an of ans) {
+    if (!/^20\d{2}$/.test(an) || Number(an) > cette) { dit('taxe de séjour : année illisible ou à venir, rien pris'); continue; }
+    try {
+      const r = await page.request.get(adresseTaxe(an), { timeout: 30000 }), octets = await r.body();
+      if (!r.ok()) { dit(`taxe de séjour ${an} : rapport refusé (${r.status()})`); continue; }
+      const lu = rapportTaxe(octets.toString('utf8'), an);
+      if ('erreur' in lu) { dit(`taxe de séjour ${an} : ${lu.erreur}, rien gardé`); continue; }
+      const nom = `${s.id} - taxe de séjour ${an}${Number(an) === cette ? ' (année en cours)' : ''} lue le ${o.jour}.csv`;
+      fs.writeFileSync(path.join(o.sortie, nom), octets); // zéro ligne : gardé aussi, c'est la preuve d'une année sans séjour
+      o.log(`[${s.id}] taxe de séjour ${an} : ${lu.lignes} ligne(s) dans « ${nom} »`);
+    } catch (e) { dit(`taxe de séjour ${an} : ${String(e.message).split('\n')[0]}`); }
+  }
 }
 
 export async function prendreAbritel(page, s, b, fin, o) {
