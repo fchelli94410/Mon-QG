@@ -263,7 +263,7 @@
       "condition": "un occupant ou un usage a changé entre le 02/01/2026 et le 01/01/2027, ou logement jamais déclaré",
       "source": "CGI art. 1418 (avant le 1er juillet, soit le 30 juin 2027 au plus tard) et 1770 terdecies (150 € par local) ; impots.gouv.fr/particulier/la-declaration-doccupation ; notice du formulaire 1208-OD-SD (location saisonnière : case à cocher, sans nom d'occupant)",
       "fait": null,
-      "titreEcran": "Déclarer qui occupe chaque logement dont l’usage a changé en 2026, ou jamais déclaré",
+      "titreEcran": "Déclarer qui occupe chaque logement dont l’occupant ou l’usage a changé en 2026, ou jamais déclaré",
       "lien": {
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
