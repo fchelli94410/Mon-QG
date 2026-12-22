@@ -1,0 +1,144 @@
+{
+  "lot": "A59",
+  "objet": "Article 39 C : limite de déduction et amortissements reportés du LMNP, comparés à la liasse déposée",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agent a2f058eae0dd28698",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "09a85caff811cb288bb9b855893bbe4d4b0365f8",
+  "relu": "e868f9c97bc44d8eda9b94e928d63992341822b6",
+  "rapport": "docs/lots/LOT-A59-relecture.md",
+  "rapport_sha256": "978a38bafab928412c10e5b3f2c517137fcd17f97bc7eeea38f58ff7f6a879ae",
+  "regles_comptables": [
+    "lmnp-limite-39c"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 59 : dotation déduite ≤ loyers − autres charges, calculée par le programme",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-7 (plafond) et A59-2 (limite)"
+      },
+      {
+        "demande": "Action 59 : amortissements reportés (ARD) au 31/12 = report lu sur l'état 39 C de l'an dernier + part écartée de l'exercice − report imputé",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-7 et A59-9"
+      },
+      {
+        "demande": "Action 59 : égal à la 2033-B et au tableau 39 C déposés, ou écart avec sa cause",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-1, A59-3 et A59-12 ; contrôle sur les vraies cases après la mise en ligne"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Limite du dépôt = résultat avant amortissements (tous produits − toutes charges hors comptes 6811 et 6812)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-1 et A59-12"
+      },
+      {
+        "cas": "Limite du texte = solde des comptes 704 à 709 − solde de toutes les charges hors dotations aux amortissements (6811, 6812) et hors comptes déclarés « frais d'activité » pour ce FEC",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-2"
+      },
+      {
+        "cas": "Compte de comptabilité déclaré en config pour un exercice : empreinte du FEC rangé, compte exact, nombre de lignes lues, source",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-2 et A59-4"
+      },
+      {
+        "cas": "FEC changé, une ligne de plus au compte, autre exercice, ou aucune déclaration",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-4"
+      },
+      {
+        "cas": "Honoraires de gestion dans un compte voisin",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-5"
+      },
+      {
+        "cas": "CFE (compte déclaré « à trancher »)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-2"
+      },
+      {
+        "cas": "Produits hors des comptes 704 à 709 (arrondi, refacturation, produit financier)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-2 et A59-3"
+      },
+      {
+        "cas": "Ordre et plafond",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-7"
+      },
+      {
+        "cas": "Limite négative ou nulle",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-8"
+      },
+      {
+        "cas": "Limite plus grande que la dotation ; plus grande que dotation + report ; égale à la dotation au centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-7"
+      },
+      {
+        "cas": "Résultat après amortissements, avant tout autre retraitement fiscal (notamment 316, 322, 324, 330, 342 et les autres déductions de la 350), affiché sous ce nom",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-2, A59-3 et A59-8"
+      },
+      {
+        "cas": "Écart entre les deux limites (avant plancher à 0)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-3 et A59-10"
+      },
+      {
+        "cas": "Report d'ouverture non lu, ou ligne B déposée différente de la ligne H lue l'an dernier",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-9"
+      },
+      {
+        "cas": "Sortie possible d'un bien dans l'exercice : crédit d'un compte 20 à 23 hors ouverture, ou mouvement sur un compte de sortie ou de créance de cession (listes déjà en config : 657, 667, 675, 757, 767, 775, 462, 465)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-10"
+      },
+      {
+        "cas": "Amortissement exceptionnel ou dérogatoire (6871 et 6872 et leurs sous-comptes)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-10"
+      },
+      {
+        "cas": "Écritures d'ouverture ou d'un autre exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-11"
+      },
+      {
+        "cas": "Déficits antérieurs",
+        "fait": true,
+        "preuve": "compta/preuves/limite-39c.js : la fonction fiscalite est appelée avec des déficits à 0 et ses déficits ne sont pas rendus ; A59-7 (report seul)"
+      },
+      {
+        "cas": "Loyers, charges ou dotations encore « à prouver »",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-14"
+      },
+      {
+        "cas": "Relancer deux fois",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-14"
+      },
+      {
+        "cas": "Mouvement sur un compte 695 à 699 (impôt sur les bénéfices, anormal pour une personne physique)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, A59-10"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA59.test.js, A59-13",
+      "service_sature": "tests/compta-lotA59.test.js, A59-14 : panne rangée à part",
+      "donnee_absente": "tests/compta-lotA59.test.js, A59-9 et A59-13"
+    },
+    "tests": "TZ=Europe/Paris npm test sur le lot fusionné avec la recette du 23/12 : en cours",
+    "retour_arriere": "git revert du lot par la recette puis robot Classement : liasse recalculée sans limite_39c, aucune donnée source modifiée",
+    "controle_en_ligne": "Après la mise en ligne et le robot Classement : lire limite_39c dans base-liasse de l'exercice, sans rien modifier : six cases « egal », trois contrôles à vrai, déclaration appliquée (declaration-perimee absente), cases et statuts de la liasse inchangés"
+  }
+}
