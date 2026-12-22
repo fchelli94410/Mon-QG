@@ -14,12 +14,13 @@ import { comparer } from '../scripts/comparer-voies.mjs';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const reglages = JSON.parse(lire('supabase/functions/sauvegarde/reglages.json'));
+const DEPOT = JSON.parse(lire('config/profil.json')).depot;
 const T = 1_800_000_000_000, S = T / 1000;
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const autre = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' };
 const b64 = (/** @type {any} */ o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const bonnes = { iss: EMETTEUR, aud: 'mon-qg-sauvegarde', exp: S + 300, nbf: S - 10, repository: reglages.depot, repository_id: reglages.depot_id, ref: 'refs/heads/main', job_workflow_ref: `${reglages.depot}/.github/workflows/sauvegarde.yml@refs/heads/main`, event_name: 'schedule' };
+const bonnes = { iss: EMETTEUR, aud: 'mon-qg-sauvegarde', exp: S + 300, nbf: S - 10, repository: DEPOT, repository_id: reglages.depot_id, ref: 'refs/heads/main', job_workflow_ref: `${DEPOT}/.github/workflows/sauvegarde.yml@refs/heads/main`, event_name: 'schedule' };
 const jeton = (/** @type {any} */ c = {}, { tete = {}, cle = privateKey } = {}) => {
   const p = { ...bonnes, ...c }, t = `${b64({ alg: 'RS256', kid: 'k1', ...tete })}.${b64(p)}`;
   return `${t}.${sign('RSA-SHA256', Buffer.from(t), cle).toString('base64url')}`;
@@ -47,7 +48,7 @@ const appel = (/** @type {any} */ f, /** @type {string} */ q, { j = jeton(), met
 const id = (/** @type {number} */ n) => 'i' + String(n).padStart(5, '0');
 
 test('réglages : ce dépôt, ce robot, sa branche ; tables, colonnes et pages égales à celles de l’appli', () => {
-  assert.equal(reglages.depot, JSON.parse(lire('config/profil.json')).depot);
+  assert.match(reglages.depot_id, /^\d{6,}$/);
   assert.ok(existsSync(new URL('../' + reglages.robot, import.meta.url)));
   assert.notEqual(reglages.destinataire, 'mon-qg', 'un jeton fait pour l’appli n’ouvre jamais la base');
   assert.deepEqual(Object.keys(TABLES).sort(), [...TABLES_SAUVEGARDE, ...Object.keys(TABLES_EXPORT)].sort());
@@ -65,8 +66,8 @@ test('jeton : le bon passe ; chaque variante fausse est refusée en 401 sans dé
     HS256: jeton({}, { tete: { alg: 'HS256' } }), none: `${b64({ alg: 'none', kid: 'k1' })}.${tr[1]}.${tr[2]}`, 'contenu changé': `${tr[0]}.${b64({ ...bonnes, exp: S + 9999 })}.${tr[2]}`,
     émetteur: jeton({ iss: EMETTEUR + '/x' }), 'destinataire de l’appli': jeton({ aud: 'mon-qg' }), 'liste de destinataires': jeton({ aud: ['mon-qg-sauvegarde'] }),
     expiré: jeton({ exp: S }), 'sans fin': jeton({ exp: undefined }), 'fin en texte': jeton({ exp: String(S + 300) }), 'pas encore': jeton({ nbf: S + 61 }), 'sans début': jeton({ nbf: undefined }),
-    dépôt: jeton({ repository: 'x/Mon-QG' }), 'n° de dépôt': jeton({ repository_id: '1' }), 'sans n°': jeton({ repository_id: undefined }), branche: jeton({ ref: 'refs/heads/recette' }),
-    robot: jeton({ job_workflow_ref: `${reglages.depot}/.github/workflows/recette.yml@refs/heads/main` }), 'robot d’une branche': jeton({ job_workflow_ref: bonnes.job_workflow_ref.replace('main', 'autre') }),
+    dépôt: jeton({ repository: 'x/Mon-QG' }), 'n° de dépôt': jeton({ repository_id: '1' }), 'sans n°': jeton({ repository_id: undefined }), 'autre dépôt entier': jeton({ repository: 'x/y', repository_id: '2', job_workflow_ref: 'x/y/.github/workflows/sauvegarde.yml@refs/heads/main' }), 'sans dépôt': jeton({ repository: undefined, job_workflow_ref: 'undefined/.github/workflows/sauvegarde.yml@refs/heads/main' }), branche: jeton({ ref: 'refs/heads/recette' }),
+    robot: jeton({ job_workflow_ref: `${DEPOT}/.github/workflows/recette.yml@refs/heads/main` }), 'robot d’une branche': jeton({ job_workflow_ref: bonnes.job_workflow_ref.replace('main', 'autre') }),
     déclencheur: jeton({ event_name: 'pull_request_target' }), 'sans déclencheur': jeton({ event_name: undefined })
   };
   for (const [nom, j] of Object.entries(faux)) {

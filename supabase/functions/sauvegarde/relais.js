@@ -53,7 +53,8 @@ export function clesGithub({ fetch, maintenant }) {
   };
 }
 
-/** Jeton de CE robot, sur la branche principale de CE dépôt, signé par GitHub et valable maintenant ? Lève seulement si les clés de
+/** Jeton de CE robot, sur la branche principale de CE dépôt, signé par GitHub et valable maintenant ? Le dépôt est reconnu par son
+ * numéro, que GitHub ne redonne jamais (un nom peut être repris). Lève seulement si les clés de
  * GitHub sont illisibles (l'appel est alors refusé en 503, jamais accepté sans contrôle).
  * @param {string} entete @param {any} r réglages @param {(kid: string) => Promise<any>} cle @param {number} maintenant ms */
 export async function jetonValable(entete, r, cle, maintenant) {
@@ -65,8 +66,8 @@ export async function jetonValable(entete, r, cle, maintenant) {
   const s = Math.floor(maintenant / 1000);
   const bon = c.iss === EMETTEUR && c.aud === r.destinataire
     && Number.isFinite(c.exp) && c.exp > s && Number.isFinite(c.nbf) && c.nbf <= s + 60
-    && c.repository === r.depot && String(c.repository_id) === r.depot_id && c.ref === r.branche
-    && c.job_workflow_ref === `${r.depot}/${r.robot}@${r.branche}` && r.declencheurs.includes(c.event_name);
+    && String(c.repository_id) === r.depot_id && c.ref === r.branche
+    && typeof c.repository === 'string' && c.job_workflow_ref === `${c.repository}/${r.robot}@${r.branche}` && r.declencheurs.includes(c.event_name);
   if (!bon) return false;
   const jwk = await cle(tete.kid);
   if (!jwk || jwk.kty !== 'RSA') return false;
