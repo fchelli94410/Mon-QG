@@ -16,9 +16,11 @@ export const fec = [
   { cle: 'f7', journal: 'OD', date: '2025-01-01', compte: '108000', libelle: 'INTEGRATION', debit: 0, credit: 1400000, ecriture: 'e5' }, // inventé
   { cle: 'f8', journal: 'AN', date: '2025-01-01', compte: '218400', libelle: 'A NOUVEAU', debit: 777700, credit: 0, ecriture: 'e8' }, // inventé
 ];
-export const base = { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true };
+// lot A-5a-2a2e : relevés et comptes rendus prouvés complets jusqu'au 31/12 + fenetre_jours (dates inventées)
+export const complets = { relevesCompletsJusquau: '2026-03-01', comptesRendusCompletsJusquau: '2026-03-01' };
+export const base = { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, ...complets };
 export const par = (/** @type {any} */ r, /** @type {string} */ cle) => r.acquisitions.find((/** @type {any} */ a) => a.cle === cle);
-export const ctl = (/** @type {any} */ r, /** @type {any} */ o = {}) => controlerAcquisitions(r, { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, ...o });
+export const ctl = (/** @type {any} */ r, /** @type {any} */ o = {}) => controlerAcquisitions(r, { an: 2025, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, ...complets, ...o });
 
 export const lignes = [{ id: 'L1', date: '2025-04-09', montant: -123456, pcg: '218420', type: 'lmnp', libelle: 'VIR ZORGLUB RENO', bien: 'by' }]; // inventé
 export const pieces = [

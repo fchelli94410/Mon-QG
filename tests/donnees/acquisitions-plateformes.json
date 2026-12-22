@@ -1,0 +1,7 @@
+{
+  "_source": "Lot A-5a-2a2e : intermédiaires inventés pour tester le repère « plateforme » lu dans un champ dédié (jamais dans le nom) ; aucune donnée réelle.",
+  "sources": [
+    { "id": "zapnuit", "intermediaire": "Zapnuit (plateforme)", "banque": { "sens": "credit", "libelle": "zapnuit" } },
+    { "id": "kipnuit", "intermediaire": "Kipnuit", "plateforme": true, "banque": { "sens": "credit", "libelle": "kipnuit" } }
+  ]
+}
