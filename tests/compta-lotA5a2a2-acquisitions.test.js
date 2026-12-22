@@ -158,7 +158,8 @@ test('A-5a-2a2 (23) : terrain prouvé seulement avec l\'acte lu et son paiement 
   // achat avec facture et paiement, mais contrepartie 108 : toujours à prouver (apport)
   const f = [{ ...fec[0] }, { ...fec[1], compte: '108000' }];
   const a = par(acquisitionsLmnp({ ...b2, fec: f }), 'f1');
-  assert.equal(a.statut, 'a-prouver'); assert.ok(a.raisons.includes('apport-exploitant'));
+  // lot A-5a-4 : FEC sans 512, ligne de banque sans compte suivi lu : paiement par l'exploitant à prouver (tests/compta-lotA5a4-regles.test.js)
+  assert.equal(a.statut, 'a-prouver'); assert.ok(a.raisons.includes('apport-paiement-a-prouver'));
 });
 
 test('A-5a-2a2 (23) : ligne de banque en immobilisation reliée à aucune acquisition prouvée ; remboursement jamais un achat', () => {
