@@ -12,7 +12,8 @@ import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { partCentimes, refusPart } from './quote-part.js';
 
-const CFG = createRequire(import.meta.url)('../../config/fin-lmnp.json').impots_taxes;
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/fin-lmnp.json').impots_taxes;
 export const VERSION_IMPOTS = CFG.version;
 const entier = (/** @type {any} */ x) => Number.isSafeInteger(x);
 const somme = (/** @type {any[]} */ xs) => xs.reduce((t, x) => t + x.montant, 0);
