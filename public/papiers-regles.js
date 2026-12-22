@@ -120,15 +120,15 @@
    * Cadrage de la photo, sans ligne à encadrer : le texte prend toute la largeur, depuis le haut (page entière si couper ses marges ne le
    * grossit pas d'un dixième). Sinon, la ligne encadrée est entière, lisible et au milieu ; aucun bord de texte n'est coupé si un quart
    * d'agrandissement en moins suffit. boite = place du papier, image = taille naturelle, cadre = parts de l'image ou null, ecrit = bords()
-   * de la page (moitie : un ticket sur deux, montré seul). tout = tout le texte tient en largeur : pas de barre horizontale
+   * de la page. tout = tout le texte tient en largeur : pas de barre horizontale
    */
-  function cadrage(boite, image, cadre, ecrit = [0, 1], moitie = false) {
+  function cadrage(boite, image, cadre, ecrit = [0, 1]) {
     const base = boite.l / image.l, texteL = (ecrit[1] - ecrit[0]) * image.l;
-    if (!cadre) { const gain = Math.min(moitie ? 3 : 1.5, 1 / (ecrit[1] - ecrit[0])), k = gain < 1.1 ? base : base * gain, reste = image.l * k - boite.l; return { k, x: -Math.min(reste, Math.max(0, ((ecrit[0] + ecrit[1]) / 2) * image.l * k - boite.l / 2)), y: 0, tout: true }; }
+    if (!cadre) { const gain = Math.min(1.5, 1 / (ecrit[1] - ecrit[0])), k = gain < 1.1 ? base : base * gain, reste = image.l * k - boite.l; return { k, x: -Math.min(reste, Math.max(0, ((ecrit[0] + ecrit[1]) / 2) * image.l * k - boite.l / 2)), y: 0, tout: true }; }
     const [x0, y0, x1, y1] = cadre, large = (x1 - x0) * image.l, haut = (y1 - y0) * image.h;
     let k = Math.max(Math.min(base * 3, (boite.l * 0.92) / large, (boite.h * 0.5) / haut), Math.min(base, (boite.l * 0.92) / large));
-    // un peu trop grand pour que tout le texte tienne : un peu moins agrandi, plutôt qu'un bord coupé ; un ticket sur deux est toujours vu en entier
-    if (k * texteL > boite.l && (moitie || k * texteL <= boite.l * 1.25)) k = boite.l / texteL;
+    // un peu trop grand pour que tout le texte tienne : un peu moins agrandi, plutôt qu'un bord coupé
+    if (k * texteL > boite.l && k * texteL <= boite.l * 1.25) k = boite.l / texteL;
     const place = (dispo, taille, centre) => (taille <= dispo ? (dispo - taille) / 2 : Math.min(0, Math.max(dispo - taille, dispo / 2 - centre)));
     const w = image.l * k, tout = k * texteL <= boite.l + 0.5, gauche = -ecrit[0] * w;
     let x = place(boite.l, w, ((x0 + x1) / 2) * w);
@@ -137,14 +137,11 @@
     return { k, x, y: place(boite.h, image.h * k, ((y0 + y1) / 2) * image.h * k), tout };
   }
 
-  /** part de la largeur à montrer : la moitié de ce papier quand deux tickets sont côte à côte, sans ses marges blanches */
-  const partie = (cote, ecrit) => { const g = Math.max(cote[0], ecrit[0]), d = Math.min(cote[1], ecrit[1]); return d - g > 0.1 ? [g, d] : cote; };
-
   /** ce qui dit de quel papier il s'agit, au-dessus de l'image : place sur la page, vendeur, numéro (sinon date notée) */
   function legende(p) {
-    const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim(), ou = p.cote ? (p.cote[0] > 0 ? 'Ticket de droite' : 'Ticket de gauche') : p.tickets === 2 ? 'Un des deux tickets de la page' : '';
+    const n = String(p.numero || '').replace(/\s*\(.*$/, '').trim(), ou = p.tickets === 2 ? 'Un des deux tickets de la page' : '';
     return [ou, p.vendeur || p.nom || 'Papier', n ? `n°\u00a0${n}` : p.note && p.note.date ? `noté le ${dateFr(p.note.date)}` : ''].filter(Boolean);
   }
 
-  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, bords, cadrage, partie, legende };
+  racine.PapiersRegles = { AVANT_J, APRES_J, eur, dateFr, texte, avecLe, question, connue, paiement, note, rouvrir, noteMontant, payeAvant, lireMontant, taperMontant, lireDate, taperDate, bords, cadrage, legende };
 })(typeof window !== 'undefined' ? window : globalThis);

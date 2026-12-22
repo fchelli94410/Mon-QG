@@ -144,7 +144,7 @@
   const photo = () => `<div class="photo"><p class="legende">${R.legende(papier()).map((t, i, l) => (i === l.length - 1 && i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p><div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
 
   /** reçu de don : c'est la date du versement imprimée qui compte, pas celle du reçu */
-  const duVersement = () => (papier().theme === 'don' ? ' du versement' : '');
+  const duVersement = () => (/\bdons?\b|m[ée]c[ée]nat/i.test(papier().theme || '') ? ' du versement' : '');
 
   function ecranOui(q, e) {
     const v = R.texte(q.champ, e.valeur);
@@ -222,12 +222,8 @@
     const m = 0.006, [x0, y0, x1, y1] = c.cadre;
     return [Math.max(0, x0 - m), Math.max(0, y0 - m * p.ratio), Math.min(1, x1 + m), Math.min(1, y1 + m * p.ratio)];
   }
-  /** part de la page où est ce ticket quand elle en porte deux, seulement sur la page notée et si l'image a la forme de la page lue */
-  const coteDe = (p, im) => (!p.cote || (S.page && S.page !== p.page) || !p.ratio || Math.abs(im.l / im.h / p.ratio - 1) > 0.02 ? null : p.cote);
-  const poserCadres = (feuille, l, cote) => {
-    feuille.querySelectorAll('.cadre,.voile').forEach((x) => x.remove());
-    // l'autre ticket est voilé : on voit lequel est demandé
-    if (cote) { const v = document.createElement('div'); v.className = 'voile'; v.style.cssText = cote[0] > 0 ? `left:0;width:${cote[0] * 100}%` : `left:${cote[1] * 100}%;right:0`; feuille.append(v); }
+  const poserCadres = (feuille, l) => {
+    feuille.querySelectorAll('.cadre').forEach((x) => x.remove());
     for (const c of l) { const d = document.createElement('div'); d.className = 'cadre'; d.style.cssText = `left:${c[0] * 100}%;top:${c[1] * 100}%;width:${(c[2] - c[0]) * 100}%;height:${(c[3] - c[1]) * 100}%`; feuille.append(d); }
   };
   async function montrerPhoto(valeur, ou) {
@@ -235,10 +231,10 @@
     try {
       const im = await image(p, S.page);
       if (!boite.isConnected) return;
-      const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), cote = coteDe(p, im), ecrit = cote ? R.partie(cote, im.ecrit) : im.ecrit, zone = boite.querySelector('.defile');
+      const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), zone = boite.querySelector('.defile');
       const img = feuille.querySelector('img');
       if (img.src !== im.url) img.src = im.url;
-      poserCadres(feuille, cadres, cote);
+      poserCadres(feuille, cadres);
       feuille.hidden = false; etat.hidden = true; boite.querySelector('.outils').hidden = false;
       const pages = boite.querySelector('.pages');
       if (im.pages > 1) {
@@ -249,7 +245,7 @@
       // recadré seulement si la ligne à montrer ou la place a changé ; sinon le papier reste où l'utilisateur l'a mis
       const cadrage = JSON.stringify([zone.clientWidth, c, c && zone.clientHeight]);
       if (boite.dataset.cadrage !== cadrage) {
-        const g = R.cadrage({ l: zone.clientWidth, h: zone.clientHeight }, im, c, ecrit, !!cote);
+        const g = R.cadrage({ l: zone.clientWidth, h: zone.clientHeight }, im, c, im.ecrit);
         feuille.style.width = `${im.l * g.k}px`; feuille.style.height = `${im.h * g.k}px`; feuille.style.marginTop = `${Math.max(0, g.y)}px`;
         zone.style.overflowX = g.tout ? 'hidden' : ''; // tout le texte tient : seules des marges blanches dépassent, pas de barre
         boite.dataset.cadrage = cadrage; ou = [-g.x, -g.y];
@@ -267,9 +263,9 @@
     d.className = 'plein'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
     d.innerHTML = `<p>${esc(S.ecran === 'oui' ? `${q.champ === 'montant' ? 'Le total' : 'La date'} est bien ${R.texte(q.champ, e.valeur)} ?` : q.champ === 'montant' ? 'Quel est le total du papier ?' : `Quelle est la date${duVersement() || ' du papier'} ?`)}</p><div class="defile" tabindex="0"><div class="feuille"><img alt="Papier de ${esc(nom(p))}"></div></div><div class="zoom"><button aria-label="Réduire">−</button><button aria-label="Agrandir">+</button></div><button class="b">Fermer</button>`;
     document.body.append(d);
-    const z = d.querySelector('.defile'), f = d.querySelector('.feuille'), cadres = cadresDe(p, q, e.valeur, im), c = autour(cadres), cote = coteDe(p, im), ecrit = cote && R.partie(cote, im.ecrit);
+    const z = d.querySelector('.defile'), f = d.querySelector('.feuille'), cadres = cadresDe(p, q, e.valeur, im), c = autour(cadres);
     f.querySelector('img').src = im.url;
-    poserCadres(f, cadres, cote);
+    poserCadres(f, cadres);
     const base = z.clientWidth / im.l;
     let k = 0;
     // le point visé (x, y : place dans la fenêtre) reste sous le doigt ou la souris
@@ -278,8 +274,8 @@
       k = nk; f.style.width = `${im.l * k}px`; f.style.height = `${im.h * k}px`;
       z.scrollLeft = (sx + x) * r - x; z.scrollTop = (sy + y) * r - y;
     };
-    zoomer(Math.min(Math.max(1, base / 3), c ? R.cadrage({ l: z.clientWidth, h: z.clientHeight }, im, c).k : ecrit ? base / (ecrit[1] - ecrit[0]) : base));
-    if (c) { z.scrollLeft = ((c[0] + c[2]) / 2) * im.l * k - z.clientWidth / 2; z.scrollTop = ((c[1] + c[3]) / 2) * im.h * k - z.clientHeight / 2; } else if (ecrit) z.scrollLeft = ecrit[0] * im.l * k;
+    zoomer(Math.min(Math.max(1, base / 3), c ? R.cadrage({ l: z.clientWidth, h: z.clientHeight }, im, c).k : base));
+    if (c) { z.scrollLeft = ((c[0] + c[2]) / 2) * im.l * k - z.clientWidth / 2; z.scrollTop = ((c[1] + c[3]) / 2) * im.h * k - z.clientHeight / 2; }
     const fermer = () => { grand = false; d.remove(); document.removeEventListener('keydown', touche, true); verrou = Date.now() + VERROU; const l = /** @type {any} */ (app.querySelector('.loupe')); if (l) l.focus(); };
     const touche = (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); fermer(); }

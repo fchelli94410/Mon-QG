@@ -70,19 +70,17 @@ test('photo : la ligne encadrée est toujours entière dans la partie visible', 
   }
 });
 
-test('photo : aucun bord coupé quand le texte peut tenir ; un ticket sur deux montré seul et entier ; barre seulement si du texte dépasse (22/12/2026)', () => {
+test('photo : aucun bord coupé quand le texte peut tenir  ; barre seulement si du texte dépasse (22/12/2026)', () => {
   const vu = (/** @type {any} */ g, /** @type {number} */ l, /** @type {any} */ im, /** @type {number[]} */ e) => g.x + e[0] * im.l * g.k >= -0.5 && g.x + e[1] * im.l * g.k <= l + 0.5;
   // papier 1 : facture presque pleine page, ligne encadrée large
   for (const l of [375, 458, 657]) { const im = { l: 1400, h: 1980 }, e = [0.02, 0.985], g = R.cadrage({ l, h: 640 }, im, [0.08, 0.6, 0.92, 0.63], e); assert.ok(g.tout && vu(g, l, im, e), JSON.stringify([l, g])); }
-  for (const m of [[0, 0.48], [0.52, 1]]) for (const c of [null, [m[0] + 0.05, 0.4, m[0] + 0.2, 0.42]]) { const im = { l: 1400, h: 1000 }, e = R.partie(m, [0.03, 0.97]), g = R.cadrage({ l: 458, h: 600 }, im, c, e, true); assert.ok(g.tout && vu(g, 458, im, e) && g.k > (1.8 * 458) / 1400, JSON.stringify([m, c, g])); }
   assert.equal(R.cadrage({ l: 375, h: 300 }, { l: 1400, h: 1980 }, [0.1, 0.5, 0.3, 0.52], [0.02, 0.98]).tout, false, 'petite ligne agrandie : le reste se fait défiler');
-  assert.deepEqual([R.partie([0, 0.5], [0.1, 0.9]), R.partie([0.5, 1], [0.1, 0.55])], [[0.1, 0.5], [0.5, 1]]);
 });
 
 test('légende : quel ticket, quel vendeur, quel numéro ; date d’une autre année et fin de la banque lue : dites', () => {
-  assert.deepEqual(R.legende(papier({ cote: [0.5, 1], tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['Ticket de droite', 'Magasin Essai', 'n°\u00a012-345']);
-  assert.deepEqual(R.legende(papier({ cote: [0, 0.5], tickets: 2 })), ['Ticket de gauche', 'Magasin Essai', 'noté le 12 juin 2025']);
-  assert.deepEqual(R.legende(papier({ cote: null, tickets: 2, vendeur: null, note: {} })), ['Un des deux tickets de la page', 'ticket.pdf']);
+  assert.deepEqual(R.legende(papier({ tickets: 2, numero: '12-345 (1 chiffre masqué)' })), ['Un des deux tickets de la page', 'Magasin Essai', 'n°\u00a012-345']);
+  assert.deepEqual(R.legende(papier()), ['Magasin Essai', 'noté le 12 juin 2025']);
+  assert.deepEqual(R.legende(papier({ tickets: 2, vendeur: null, note: {} })), ['Un des deux tickets de la page', 'ticket.pdf']);
   const q = { champ: 'date', choix: [c('2020-06-12')] };
   assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2020-06-12', false).gras, 'Cette date n’est pas de 2025.');
   assert.equal(R.note(papier({ an: 2025, questions: [q] }), BANQUE, q, '2025-06-12', false).ton, 'info');
@@ -418,16 +416,16 @@ test('écran : papier à deux questions repris après « je ne sais pas » : hor
   } finally { await nav.close(); x.s.close(); }
 });
 
-test('écran : page à deux tickets : celui du papier est entier, l’autre voilé, le vendeur et le numéro écrits ; reçu de don : date du versement', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
+test('écran : page à deux tickets : la légende dit lequel par son vendeur et son numéro ; reçu de don : date du versement', { skip: !chromium && 'Chromium absent', timeout: 90000 }, async () => {
   const x = await scene(), nav = await chromium.launch();
   try {
-    x.papiers.splice(0, x.papiers.length, papier({ cle: 'd1', numero: '5550456', cote: [0.5, 1], tickets: 2, questions: [{ champ: 'montant', choix: [] }] }), papier({ cle: 'd2', theme: 'don', note: { montant: null, date: null }, questions: [{ champ: 'date', choix: [] }] }));
+    x.papiers.splice(0, x.papiers.length, papier({ cle: 'd1', numero: '5550456', tickets: 2, questions: [{ champ: 'montant', choix: [] }] }), papier({ cle: 'd2', theme: 'dons 2025', note: { montant: null, date: null }, questions: [{ champ: 'date', choix: [] }] }));
     for (const [l, h] of [[390, 844], [816, 704], [1440, 900]]) {
       const p = await (await nav.newContext({ viewport: { width: l, height: h } })).newPage(); p.setDefaultTimeout(8000);
-      await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden]) .voile');
-      const v = await p.evaluate(() => { const r = (/** @type {string} */ s) => /** @type {Element} */ (document.querySelector(s)).getBoundingClientRect(), z = r('.photo .defile'), f = r('.feuille'), o = r('.voile'); return { milieu: (o.right - z.left) / z.width, droite: f.right - z.right, barre: getComputedStyle(/** @type {Element} */ (document.querySelector('.photo .defile'))).overflowX, texte: /** @type {any} */ (document.querySelector('.legende')).innerText }; });
-      assert.ok(v.milieu < 0.35 && v.barre === 'hidden', JSON.stringify([l, v]));
-      assert.match(v.texte, /Ticket de droite · Magasin Essai · n°.5550456/);
+      await p.goto(x.url); await p.waitForSelector('.feuille:not([hidden])');
+      const v = await p.evaluate(() => ({ barre: getComputedStyle(/** @type {Element} */ (document.querySelector('.photo .defile'))).overflowX, texte: /** @type {any} */ (document.querySelector('.legende')).innerText }));
+      assert.equal(v.barre, 'hidden', String(l));
+      assert.match(v.texte, /Un des deux tickets de la page · Magasin Essai · n°.5550456/);
       if (process.env.CAPTURES) await p.screenshot({ path: `${process.env.CAPTURES}/deux-${l}x${h}.png` });
       await p.waitForTimeout(700); await p.click('[data-a="inconnu"]'); await p.waitForFunction(() => /Écris la date du versement/.test(document.body.innerText));
       x.papiers.forEach((y) => { y.reponse = null; });
