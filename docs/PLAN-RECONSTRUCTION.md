@@ -2,6 +2,7 @@
 
 > Ordre de Franck du 18/12/2026 : les anciennes règles (cahier des charges compta, `docs/DECISIONS.md`, LISTE-100 pour la compta, règles `config/` antérieures au 18/12, test D72 sur le registre) sont abandonnées. Pour tout ce qui touche aux chiffres de la comptabilité, ce fichier est la seule référence. Toute session (Claude Code, appli Claude, robot de nuit) le lit avant de toucher à la compta.
 > Franck ne valide rien entre les étapes et ne veut pas de nouvelles avant la fin (ordre du 18/12, 9 h 34). Chaque étape est jugée par son juge extérieur et son test bloquant ; compte rendu au coordinateur du projet (la session Claude qui pilote le projet « finir mon QG compta »).
+> Règles revues par Franck le 22/12/2026 : `docs/REFERENCE.md` ; plan de travail numéroté : `docs/FEUILLE-DE-ROUTE.md` (copies sans montants, lot 70-reference). En cas de conflit entre ces documents, l'ordre écrit le plus récent de Franck gagne.
 
 ## A. Règles (numérotées, à appliquer telles quelles)
 
