@@ -17,7 +17,6 @@ import { createRequire } from 'node:module';
 import { cleJeu, cleFin } from '../../api/_faits.js';
 import { memeBien } from '../../api/_meme_bien.js';
 import { plateformesDe } from './nuits.js';
-import { PAYOUT } from './airbnb.js';
 import { depuisRapportTaxe, depuisVersements, entreeAutreProfil, sejoursDirects } from './taxe-releves.js';
 
 const req = createRequire(import.meta.url);
@@ -98,10 +97,21 @@ function depuisExport(b, pl, cfg, e, ctx) {
   const r = /** @type {any} */ ({ bien: b.id, plateforme: pl, source: e ? e.jeu : null });
   const ap = (/** @type {string} */ raison) => Object.assign(r, { statut: 'a-prouver', raison });
   if (!e) return ap(`jeu « ${cfg.jeu} » absent : export ${pl} pas encore rangé en faits`);
-  // relecture A-55-56 : ligne de séjour que le jeu a mise « à prouver » (bien, dates ou montants douteux) = jamais oubliée ; un versement n'est pas un séjour
-  const doute = (e.a_prouver || []).filter((/** @type {any} */ x) => ((e.faits[x.fait] || {}).champs || {}).type !== PAYOUT);
+  // relecture A-55-56 : ligne que le jeu a mise « à prouver » = jamais oubliée (un versement sans réservation cache peut-être un séjour)
+  const doute = e.a_prouver || [];
   if (doute.length) return ap(`${doute.length} ligne(s) à prouver dans le jeu « ${cfg.jeu} » : ${doute[0].raison}`);
-  const toutes = e.lignes.filter((/** @type {any} */ l) => l.bien && memeBien(l.bien, b.id) && Number.isInteger(l.brut) && l.brut > 0);
+  if (e.lignes.some((/** @type {any} */ l) => !l.bien)) return ap(`ligne sans bien dans le jeu « ${cfg.jeu} »`);
+  const duBien = e.lignes.filter((/** @type {any} */ l) => memeBien(l.bien, b.id)), positif = (/** @type {any} */ l) => Number.isInteger(l.brut) && l.brut > 0;
+  const toutes = duBien.filter(positif);
+  // relecture 2 : ligne sans brut positif jamais écartée sans le dire. Admise seulement si c'est la régularisation (type sans frais, montant
+  // négatif, aucune taxe) d'une réservation lue par ailleurs ; elle est alors comptée à part
+  const regularise = (/** @type {any} */ l) => {
+    const c = (e.faits[l.fait] || {}).champs || {}, t = (ctx.lecture.typesAirbnb || {})[l.type];
+    return !!t && t.frais === false && Number.isInteger(l.brut) && l.brut < 0 && !c.taxe_illisible && ecrit(c.colonnes_taxe) && String(c.colonnes_taxe).split(',').every((k) => c[k] === 0 || c[k] === null) && !!l.reservation && toutes.some((x) => x.reservation === l.reservation);
+  };
+  const reste = duBien.filter((/** @type {any} */ l) => !positif(l)), sansBrut = reste.filter((/** @type {any} */ l) => !regularise(l));
+  if (sansBrut.length) return ap(`${sansBrut.length} ligne(s) sans montant brut positif et non reliée(s) à une réservation lue : ${sansBrut.slice(0, 5).map((/** @type {any} */ l) => l.reservation || 'sans n°').join(', ')}`);
+  if (reste.length) r.regularisations = reste.length;
   // lot A-55-56 : annulée (statut en liste fermée) sans taxe imprimée = aucune nuit passée, donc aucune taxe due ; l'indemnité reste un
   // revenu. Taxe non nulle ou illisible sur une annulée = comptée comme les autres (à prouver si la règle n'est pas vérifiée).
   const sansNuit = (/** @type {any} */ l) => { const c = (e.faits[l.fait] || {}).champs || {}; return (cfg.annulees || []).includes(c.statut) && !c.taxe_illisible && ecrit(c.colonnes_taxe) && String(c.colonnes_taxe).split(',').every((k) => c[k] === 0 || c[k] === null); };
@@ -120,7 +130,7 @@ function depuisExport(b, pl, cfg, e, ctx) {
   // est vérifiée sur la ligne (dansBrut « controle » : Revenus bruts − frais = Montant imprimé), ou si une pièce de la plateforme
   // (chemin « piece » en config) définit la colonne ; « utilisateur » et « dans le brut » seulement avec cette pièce ; sinon
   // « inconnu » : à prouver, jamais « plateforme » ni écart 706 bloquant.
-  let util = 0, inco = 0, plat = 0, avec = 0, nonVerif = 0, illis = 0;
+  let util = 0, inco = 0, plat = 0, avec = 0, nonVerif = 0, illis = 0, nega = 0;
   for (const { l, v } of vs) {
     let ici = false;
     const ill = String(v.champs.taxe_illisible || '').split(',').filter((k) => colonnes.includes(k));
@@ -129,7 +139,8 @@ function depuisExport(b, pl, cfg, e, ctx) {
       const t = v.champs[k];
       if (!Number.isInteger(t) || t === 0) continue;
       const c = cfg.champs[k] || {}, piece = ecrit(c.piece);
-      if (c.role === 'plateforme' && c.dansBrut === 'controle') {
+      // taxe négative = taxe rendue : elle ne prouve pas que ce séjour a été taxé
+      if (t < 0) { inco += t; nega++; ctx.aProuver706(b.id, pl, l.fait, `taxe « ${k} » négative`); } else if (c.role === 'plateforme' && c.dansBrut === 'controle') {
         if (Number.isInteger(v.champs.montant_ligne) && Number.isInteger(l.frais ?? null) && l.brut - l.frais === v.champs.montant_ligne) { plat += t; ici = true; }
         else { inco += t; nonVerif++; ctx.aProuver706(b.id, pl, l.fait, `taxe « ${k} » : Revenus bruts − frais ≠ Montant imprimé (ou Montant absent ou illisible) : rôle « plateforme » et taxe hors du 706 non vérifiés ligne à ligne`); }
       } else if ((c.role === 'plateforme' || c.role === 'utilisateur') && piece) {
@@ -149,6 +160,7 @@ function depuisExport(b, pl, cfg, e, ctx) {
     return ap(`taxe à reverser par l'utilisateur lue dans l'export ; reversement en banque ${rev === null ? 'non lu (jeu « classement » absent)' : rev === 0 ? 'introuvable (aucune ligne classée par une règle de reversement)' : 'différent de la taxe lue'}`);
   }
   if (nonVerif > 0) return ap(`${nonVerif} taxe(s) dont la règle Revenus bruts − frais = Montant imprimé n'est pas vérifiée ligne à ligne : rôle « plateforme » non prouvé`);
+  if (nega > 0) return ap(`${nega} taxe(s) négative(s) dans l'export : taxe rendue, séjour non prouvé taxé`);
   if (inco > 0) return ap(`colonne de taxe non nulle : ${RAISON_ROLE} (qui la reverse, et si elle est dans le montant brut)`);
   if (avec === resas.length) return Object.assign(r, { statut: 'plateforme', raison: `chaque réservation de l'exercice (${avec}) imprime une taxe reversée par la plateforme` });
   if (avec > 0) return ap(`${avec}/${resas.length} réservations seulement impriment une taxe reversée par la plateforme`);
@@ -164,12 +176,16 @@ function depuisFactures(b, pl, cfg, ctx) {
   if (!ids.length) return ap(`aucune source de factures configurée pour ce bien (config/taxe-tva.json › ${pl})`);
   const absents = ids.filter((/** @type {string} */ id) => !ctx.factures[id]);
   if (absents.length) return ap(`jeu « ${absents.join(', ')} » absent : factures pas encore rangées en faits`);
-  const lignes = ids.flatMap((/** @type {string} */ id) => ctx.factures[id].lignes).filter((/** @type {any} */ l) => l.bien && memeBien(l.bien, b.id));
+  const toutes = ids.flatMap((/** @type {string} */ id) => ctx.factures[id].lignes);
+  if (toutes.some((/** @type {any} */ l) => !l.bien)) return ap(`facture sans bien dans ${ids.join(', ')}`);
+  const lignes = toutes.filter((/** @type {any} */ l) => l.bien && memeBien(l.bien, b.id));
   r.reservations = lignes.length;
   if (!lignes.length) return ap(`aucune facture ${ids.join(', ')} de l'exercice pour ce bien`);
   const etiquettes = [...new Set(lignes.flatMap((/** @type {any} */ l) => Object.keys(l.montants || {})))].sort();
   const taxes = etiquettes.filter((k) => Object.hasOwn(cfg.etiquettes || {}, k));
   if (!taxes.length) return ap(`factures lues (${lignes.length}) : étiquettes rangées (${etiquettes.join(', ')}) ; aucune taxe de séjour lue`);
+  const nonLues = lignes.filter((/** @type {any} */ l) => taxes.some((k) => !Number.isInteger((l.montants || {})[k])));
+  if (nonLues.length) return ap(`${nonLues.length}/${lignes.length} facture(s) sans la taxe lisible`);
   const somme = (/** @type {string} */ role) => lignes.reduce((/** @type {number} */ s, /** @type {any} */ l) => s + taxes.filter((k) => cfg.etiquettes[k] === role).reduce((t, k) => t + (Number.isInteger(l.montants[k]) ? l.montants[k] : 0), 0), 0);
   const util = somme('utilisateur'), plat = somme('plateforme');
   Object.assign(r, { taxe_plateforme: plat, taxe_utilisateur: util });
@@ -196,6 +212,7 @@ export function jeuTaxeTva(an, entrees, config, maintenant) {
   /** @type {any[]} */ const dans706 = [], aProuver706 = [];
   const ctx = {
     an, exports: entrees, pieces: entrees.pieces || [], nuits: (entrees.nuits && entrees.nuits.pieces) || [], lecture: config.lecture || {},
+    etablissements: config.biens.flatMap((b) => ((b.nuits && b.nuits.booking) || []).map(String)),
     versions: config.versions, factures: entrees.factures || {}, classement, regles: (taxe.reversement && taxe.reversement.regles) || [],
     dans706: (/** @type {string} */ bien, /** @type {string} */ plateforme, /** @type {number} */ m, /** @type {string} */ raison) => { const x = dans706.find((d) => d.bien === bien && d.plateforme === plateforme && d.raison === raison); if (x) x.montant += m; else dans706.push({ bien, plateforme, montant: m, raison }); },
     aProuver706: (/** @type {string} */ bien, /** @type {string} */ plateforme, /** @type {string | null} */ fait, /** @type {string} */ raison) => aProuver706.push({ bien, plateforme, fait, raison })
@@ -215,6 +232,13 @@ export function jeuTaxeTva(an, entrees, config, maintenant) {
     }
     const directs = sejoursDirects(b, ctx);
     if (directs) taxeSejour.push(directs);
+  }
+  // séjours d'un export rangés sur un bien dont la configuration ne dit pas cette plateforme : jamais oubliés
+  for (const [pl, cfg] of Object.entries(taxe.plateformes)) {
+    const x = cfg.type === 'export' ? /** @type {any} */ (entrees)[cfg.jeu] : null;
+    for (const bien of new Set(((x && x.lignes) || []).map((/** @type {any} */ l) => l.bien).filter(Boolean))) {
+      if (!config.biens.some((b) => memeBien(b.id, bien) && b.nuits && plateformesDe(b.nuits).includes(pl))) taxeSejour.push({ bien, plateforme: pl, statut: 'a-prouver', raison: `lignes ${pl} lues pour ce bien, mais plateforme absente de sa configuration (config/lmnp.json › biens[].nuits)`, source: x.jeu });
+    }
   }
   // lignes de banque de reversement classées au 706 : toujours un écart (jamais un loyer)
   if (classement) for (const l of classement.lignes) if (ctx.regles.includes(l.regle) && /^706/.test(String(l.pcg || ''))) dans706.push({ bien: l.bien ?? null, plateforme: null, montant: Math.abs(l.montant), ligne: l.id, raison: `ligne de banque classée au 706 par la règle de reversement « ${l.regle} »` });

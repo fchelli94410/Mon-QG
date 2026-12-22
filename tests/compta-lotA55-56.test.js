@@ -57,14 +57,14 @@ test('lecteurs : colonne absente ou en double, ligne coupée, date impossible, m
 
 // ---------- configuration inventée ----------
 const CONFIG = {
-  biens: [{ id: 'b1', nuits: { abritel: true, booking: ['111'] } }],
+  biens: [{ id: 'b1', nuits: { abritel: true, booking: ['111'] } }, { id: 'b9', nuits: { booking: ['999'] } }],
   taxe: { plateformes: { airbnb: { type: 'export', jeu: 'airbnb', lecteur: 'airbnb', annulees: ['Annulée par le voyageur'], champs: { taxes_reversees: { role: 'plateforme', dansBrut: 'controle' } } }, abritel: { type: 'export', jeu: 'abritel', releve: 'taxe-abritel', champs: {} },
     booking: { type: 'facture', jeux: [], releve: 'versements-booking', attendu: { type: 'Réservation', statut: 'ok', statut_paiement: 'by_booking' }, delaiBanque: 7 } },
   autresProfils: [{ bien: 'b2', nom: 'autres plateformes', releve: 'airbnb-autre-profil', regle: 'airbnb', annonce: '^Annonce Deux', total: { jeu: 'concierge', etiquette: 'percu' } }], manque: 'aucune source' },
   tva: { seuil: 3, prestations: [], comptes: '^445', biens: { b1: { statut: 'a-prouver', source: 's', raison: 'r' }, b2: { statut: 'a-prouver', source: 's', raison: 'r' } } },
   versions: {}, lecture: { devise: 'EUR', proprietes: { 900: 'b1', 901: 'b2' }, statutsAbritel: { 'Réservée': 'ok', 'Annulée': 'annulee' }, statutsBooking: { OK: 'ok', CANCELLED: 'annulee' }, codes_postaux: { '00001': 'b1' }, typesAirbnb: { 'Réservation': { frais: true } } }
 };
-const piece = (/** @type {string} */ sorte, /** @type {any} */ lu, bien = 'b1', plus = {}) => ({ sorte, bien, doc: lu.doc[0], illisible: null, faits: lu.faits, ...plus });
+const piece = (/** @type {string} */ sorte, /** @type {any} */ lu, bien = 'b1', plus = {}) => ({ sorte, bien, doc: lu.doc[0], modifie: '2026-12-01T00:00:00Z', illisible: null, faits: lu.faits, ...plus });
 const annuel = (/** @type {string} */ plateforme, /** @type {string} */ reference, /** @type {number} */ nuits, /** @type {number} */ sejours) => ({ sorte: 'annuel', plateforme, doc: `doc:${plateforme}`, illisible: null, faits: [['k', { reference, periode_imprimee: null, champs: { nuits, sejours, plateforme } }]] });
 const sejours = (/** @type {any[][]} */ l) => ({ sorte: 'sejours', plateforme: 'booking', doc: 'doc:s', illisible: null, faits: l.map(([ref, arrivee, depart, nuits, statut = 'OK', etablissement = '111'], i) => [`s${i}`, { reference: ref, champs: { arrivee, depart, nuits, statut, etablissement } }]) });
 /** jeu « abritel » : [n°, arrivée, départ, statut, remises] ; brut 100, déductions 10, payé 90 (inventé) */
@@ -216,9 +216,9 @@ test('Airbnb : annulée par le voyageur, indemnité, taxe 0 ou vide = pas un sé
   assert.deepEqual([t.statut, t.reservations, t.annulees], ['plateforme', 2, undefined]);
   assert.equal(s([lai('H1'), lai('H2', { statut: 'Annulée par l\'hôte', taxe: '0.00' })]).statut, 'a-prouver');
   assert.equal(s([lai('H1'), lai('H2', { statut: 'Annulée par le voyageur', taxe: 'x' })]).statut, 'a-prouver');
-  // ligne de séjour mise « à prouver » par le jeu = à prouver ; versement à prouver = sans effet
+  // ligne mise « à prouver » par le jeu = à prouver, versement compris (il cache peut-être une réservation)
   const e = entreeAi([lai('H1')]), avec = (/** @type {any} */ type) => juger({ airbnb: { ...e, a_prouver: [{ fait: 'z', raison: 'devise inventée' }], faits: { ...e.faits, z: { champs: { type } } } } }, 'b1', 'airbnb', config).s;
-  assert.match(avec('Réservation').raison, /1 ligne\(s\) à prouver.*devise inventée/); assert.equal(avec('Payout').statut, 'plateforme');
+  assert.match(avec('Réservation').raison, /1 ligne\(s\) à prouver.*devise inventée/); assert.match(avec('Payout').raison, /1 ligne\(s\) à prouver/);
 });
 
 test('autre profil Airbnb d\'une conciergerie : plateforme si Airbnb + Booking payés dans l\'année = total perçu au centime ; sinon à prouver', () => {
@@ -242,6 +242,46 @@ test('séjour payé en direct déclaré = à prouver, et 706 à prouver ; aucun 
   const { s, j } = juger({}, 'b1', DIRECTS, b({ 2025: [{ arrivee: '2025-08-19', depart: '2025-08-21', raison: 'raison inventée' }] }));
   assert.equal(s.statut, 'a-prouver'); assert.match(s.raison, /raison inventée/); assert.equal(j.a_prouver_706.length, 1);
   assert.equal(juger({}, 'b1', DIRECTS, b({ 2025: [] })).s, undefined); assert.equal(juger({}, 'b1', DIRECTS, b({ 2024: [{ raison: 'x' }] })).s, undefined);
+});
+
+// ---------- relecture 2 : rien n'est écarté sans le dire ----------
+test('Airbnb : ligne sans brut positif = à prouver, sauf la régularisation négative et sans taxe d\'une réservation lue ; taxe négative et ligne sans bien = à prouver', () => {
+  const config = { ...CONFIG, biens: [{ id: 'b1', nuits: { airbnb: ['x'] } }], lecture: { ...CONFIG.lecture, typesAirbnb: { 'Réservation': { frais: true }, 'Régul': { frais: false } } } };
+  const s = (/** @type {any[]} */ plus) => { const e = entreeAi([lai('H1')]); plus.forEach(([l, taxe = 0], i) => { e.lignes.push({ fait: `p${i}`, bien: 'b1', frais: null, reservation: 'H1', type: 'Régul', ...l }); e.faits[`p${i}`] = { champs: { colonnes_taxe: 'taxes_reversees', taxes_reversees: taxe } }; }); return juger({ airbnb: e }, 'b1', 'airbnb', config).s; };
+  const ok = s([[{ brut: -500 }], [{ brut: -500 }, null]]); assert.deepEqual([ok.statut, ok.reservations, ok.regularisations], ['plateforme', 1, 2]); // inventé
+  for (const l of [[{ brut: null }], [{ brut: 0 }], [{ brut: -500, type: 'Réservation' }], [{ brut: -500, type: 'Inconnu' }], [{ brut: -500, reservation: 'H9' }], [{ brut: -500, reservation: null }], [{ brut: -500 }, -44]]) { const r = s([l]); assert.equal(r.statut, 'a-prouver', JSON.stringify(l)); assert.match(r.raison, /1 ligne\(s\) sans montant brut positif/); } // inventé
+  assert.match(s([[{ brut: 500, bien: null }]]).raison, /ligne sans bien/); // inventé
+  assert.match(juger({ airbnb: entreeAi([lai('H1'), lai('H2', { taxe: '-4.40' })]) }, 'b1', 'airbnb', config).s.raison, /1 taxe\(s\) négative/); // inventé
+});
+
+test('autre profil : réservation de l\'année au brut vide, nul ou négatif, ou sans frais = à prouver, même si le total perçu tombe juste', () => {
+  const config = { ...CONFIG, biens: [{ id: 'b2', nuits: { manque: ['autres plateformes'] } }] };
+  const s = (/** @type {string} */ l2, percu = 23100) => juger({ pieces: [piece('airbnb-autre-profil', exp([lai('C1'), l2]), 'b2', { jour: '2026-12-16' }), piece('versements-booking', faitsVersementsBooking(F(versements([V1]))), 'b2')],
+    factures: { concierge: { jeu: 'jeu:c', lignes: [{ bien: 'b2', montants: { percu } }] } } }, 'b2', 'autres plateformes', config).s; // 97,00 + 50,00 + 84,00 (inventé)
+  const c2 = (/** @type {string} */ frais, /** @type {string} */ brut) => lai('C2', { taxe: '' }).replace('EUR,97.00,,3.00,,,,100.00', `EUR,50.00,,${frais},,,,${brut}`); // inventé
+  for (const brut of ['', '0.00', '-50.00']) { const r = s(c2('0.00', brut)); assert.equal(r.statut, 'a-prouver', brut); assert.match(r.raison, /C2/); }
+  assert.match(s(c2('', '')).raison, /frais de service absents/);
+  assert.match(s(c2('', '50.00')).raison, /frais de service absents/);
+});
+
+test('Abritel : rapport enregistré avant la fin de l\'année ou sans date = à prouver ; impôts retenus d\'une annulée ou d\'un séjour ancien = 706 à prouver ; déduction rendue jamais « hors du brut »', () => {
+  const lu = faitsTaxeAbritel(F(rapport([lab(R1)]))), nuits = { jeu: 'n', pieces: [annuel('abritel', '00001', 3, 1)] };
+  const s = (/** @type {any} */ plus, jeu = jeuAb([J1])) => juger({ pieces: [piece('taxe-abritel', lu, 'b1', plus), AVANT], abritel: jeu, nuits });
+  assert.equal(s({}).s.statut, 'plateforme');
+  for (const modifie of ['2025-12-31T23:00:00Z', null]) assert.match(s({ modifie }).s.raison, /enregistré avant la fin de l'année 2025, ou sans date/);
+  for (const autre of [['HA-5', '1 mai 2025', '2 mai 2025', 'Annulée'], ['HA-6', '1 mars 2021', '2 mars 2021']]) { const jeu = jeuAb([J1, autre]); jeu.faits.a1.champs.impots_retenus = 100; const r = s({}, jeu); assert.equal(r.s.statut, 'plateforme', r.s.raison); assert.equal(r.j.a_prouver_706.filter((/** @type {any} */ x) => /sans séjour jugé/.test(x.raison)).length, 1); } // inventé
+  const rendu = jeuAb([J1, J1]); rendu.lignes[0].frais = 500; rendu.lignes[1].frais = -500; assert.equal(s({}, rendu).j.a_prouver_706.length, 1); // inventé
+  const sans = jeuAb([J1]); /** @type {any} */ (sans.lignes[0]).bien = null; assert.match(s({}, sans).s.raison, /ligne sans bien/);
+});
+
+test('Booking : établissement d\'aucun bien = à prouver ; factures sans bien ou taxe non lue = à prouver ; export d\'un bien sans cette plateforme en config = dit', () => {
+  assert.match(book([S1, S2, ['30', '2025-03-01', '2025-03-02', 1, 'OK', '555']], [V1, V2]).s.raison, /établissement\(s\) 555 d'aucun bien/);
+  const config = { ...CONFIG, biens: [{ id: 'b1', nuits: { conciergerie: ['x'] } }], taxe: { ...CONFIG.taxe, plateformes: { ...CONFIG.taxe.plateformes, conciergerie: { type: 'facture', jeux: ['c'], etiquettes: { sejour: 'plateforme' } } } } };
+  const s = (/** @type {any[]} */ lignes) => juger({ factures: { c: { jeu: 'jeu:c', lignes } } }, 'b1', 'conciergerie', config).s;
+  const l = { bien: 'b1', montants: { sejour: 300 } }; // inventé
+  assert.equal(s([l]).statut, 'plateforme');
+  assert.match(s([l, { ...l, bien: null }]).raison, /facture sans bien/); assert.match(s([l, { bien: 'b1', montants: {} }]).raison, /sans la taxe lisible/);
+  const x = juger({ airbnb: entreeAi([lai('H1')]) }, 'b1', 'airbnb'); assert.equal(x.s.statut, 'a-prouver'); assert.match(x.s.raison, /absente de sa configuration/);
 });
 
 // ---------- TVA ----------

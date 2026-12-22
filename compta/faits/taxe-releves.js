@@ -47,6 +47,10 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   if (rapports.some((p) => p.illisible)) return ap(`rapport de taxe de séjour ${pl} illisible : ${rapports.find((p) => p.illisible).illisible}`);
   if (!rapports.some((p) => p.faits.some((/** @type {[string, any]} */ [, v]) => v.champs.arrivee.startsWith(`${an - 1}-`)))) return ap(`rapport de taxe de séjour ${pl} des arrivées ${an - 1} absent : un séjour à cheval sur les deux années pourrait manquer`);
   if (!jeu) return ap(`jeu « ${cfg.jeu} » absent : relevé des paiements ${pl} pas encore rangé en faits`);
+  // un rapport enregistré avant la fin de l'année n'a pas toutes ses arrivées (borne basse : la date d'export n'est pas imprimée)
+  const deLAnnee = new Set(rapports.filter((p) => p.faits.some((/** @type {[string, any]} */ [, v]) => v.champs.arrivee.startsWith(`${an}-`))).map((p) => p.doc));
+  if ((ctx.pieces || []).some((/** @type {any} */ p) => p.sorte === cfg.releve && deLAnnee.has(p.doc) && !(String(p.modifie || '').slice(0, 10) > `${an}-12-31`))) return ap(`rapport de taxe de séjour ${pl} enregistré avant la fin de l'année ${an}, ou sans date : arrivées peut-être absentes`);
+  if (jeu.lignes.some((/** @type {any} */ x) => !x.bien)) return ap(`ligne sans bien dans le jeu « ${cfg.jeu} »`);
   // lignes du rapport ; même ligne dans deux rapports différents = une fois ; valeurs différentes = gardées toutes les deux (doute plus bas)
   const vues = new Set(), doubles = new Set(), lignes = [];
   for (const p of rapports) {
@@ -81,14 +85,17 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     if (!v) return ap(`fait d'une ligne du jeu « ${cfg.jeu} » introuvable en base`);
     const s = { reference: String(l.reservation || ''), arrivee: dateLongue(v.champs.arrivee), depart: dateLongue(v.champs.depart) };
     if (!s.reference || !jourReel(s.arrivee) || !jourReel(s.depart)) return ap(`relevé des paiements ${pl} : n° ou dates d'un séjour illisibles`);
+    const retenus = !!v.champs.impots_retenus || String(v.champs.taxe_illisible || '').includes('impots_retenus');
+    const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null;
+    // argent de l'exercice sans séjour jugé (autre année, annulée) : une taxe imprimée y compte aussi pour le 706
+    if (retenus && (!touche(s, an) || etat === 'annulee')) ctx.aProuver706(b.id, pl, l.fait, 'colonne « Impôts retenus » non nulle ou illisible sur une ligne sans séjour jugé : présence de la taxe dans le montant brut non lue');
     if (!touche(s, an)) { ailleurs++; continue; }
     if (v.champs.lodging_tax_remits || String(v.champs.taxe_illisible || '').includes('lodging_tax_remits')) doutes.push(`${s.reference} (taxe remise à l'exploitant, ou illisible, au relevé des paiements)`);
-    const etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null;
     if (!etat) doutes.push(`${s.reference} (statut inconnu)`);
     else if (etat === 'annulee') { annulees++; if (duBien.has(s.reference)) doutes.push(`${s.reference} (annulée, mais taxée au rapport)`); continue; }
     payes.set(s.reference, s);
     const p = paiements.get(s.reference) || { fait: l.fait, frais: 0, retenus: false };
-    p.frais += l.frais; p.retenus = p.retenus || !!v.champs.impots_retenus || String(v.champs.taxe_illisible || '').includes('impots_retenus');
+    p.frais += Number.isInteger(l.frais) ? Math.abs(l.frais) : Infinity; p.retenus = p.retenus || retenus; // déduction rendue ou non lue = jamais une taxe « hors du brut »
     paiements.set(s.reference, p);
   }
   const refs = [...new Set([...payes.keys(), ...duBien.keys()])].sort(), juges = [];
@@ -128,7 +135,10 @@ export function depuisVersements(b, pl, cfg, ctx) {
   if (!resas.length) return ap(`relevé des réservations ${pl} ${an} absent (jeu « nuits »)`);
   if (resas.some((p) => p.illisible)) return ap(`relevé des réservations ${pl} ${an} illisible`);
   const st = ctx.lecture.statutsBooking || {};
-  const lus = resas.flatMap((p) => p.faits.map((/** @type {[string, any]} */ [, v]) => ({ reference: v.reference, ...v.champs }))).filter((s) => etab.includes(String(s.etablissement)) && touche(s, an));
+  const tous = resas.flatMap((p) => p.faits.map((/** @type {[string, any]} */ [, v]) => ({ reference: v.reference, ...v.champs }))).filter((s) => touche(s, an));
+  const inconnus = [...new Set(tous.map((s) => String(s.etablissement)).filter((x) => !ctx.etablissements.includes(x)))];
+  if (inconnus.length) return ap(`relevé des réservations ${pl} : établissement(s) ${liste(inconnus)} d'aucun bien de la configuration`);
+  const lus = tous.filter((s) => etab.includes(String(s.etablissement)));
   const ok = lus.filter((s) => st[s.statut] === 'ok');
   Object.assign(r, { reservations: ok.length, annulees: lus.filter((s) => st[s.statut] === 'annulee').length });
   if (lus.some((s) => !Object.hasOwn(st, s.statut))) return ap(`relevé des réservations ${pl} : statut inconnu de la configuration`);
@@ -192,6 +202,7 @@ export function entreeAutreProfil(b, cfg, ctx) {
     if (!dansAn && !payeDansAn) continue;
     if (!bienDeAnnonce({ [b.id]: cfg.annonce }, v.libelle_imprime)) return { raison: 'export Airbnb : annonce inconnue de la configuration' };
     if (!Object.hasOwn(types, String(c.type)) || v.devise !== ctx.lecture.devise || c.illisible) return { raison: 'export Airbnb : type, devise ou montant d\'une ligne hors de la liste ou illisible' };
+    if ((c.frais_service != null) !== types[String(c.type)].frais) return { raison: 'export Airbnb : frais de service absents, ou imprimés sur un type de ligne qui n\'en a pas' };
     if (payeDansAn) { if (!Number.isInteger(c.montant_ligne)) return { raison: 'export Airbnb : Montant d\'une ligne absent ou illisible' }; paye += c.montant_ligne; }
     if (dansAn) { lignes.push({ fait: cle, bien: b.id, type: c.type, brut: c.revenus_bruts, frais: c.frais_service, reservation: v.reference }); faits[cle] = v; }
   }
