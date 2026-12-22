@@ -84,3 +84,14 @@ test('C2-2c1-4 : garde-fous : ouverture absente, 269, 232, virement de poste à 
   const multi = run(journal([...BASE, E('m', [L('218300', 100, 0), L('218400', 100, 0), L('512000', 0, 200)])]), plaquette({ '2033-C|472': 2, '2033-C|476': 2 }));
   assert.doesNotMatch(multi['2033-C|472'].raison || '', /poste à poste/);
 });
+
+test('C2-2c1-5 : compte de classe 2 sans ligne du tableau (217, 2810) : cadres I et II à prouver ; 232 en alternative ; statut sur un compte de provision', () => {
+  for (const n of ['217000', '281000']) {
+    const c = run(journal([...BASE, E('s', [L(n, 0, 5000, 'a-prouver'), L('512000', 5000, 0)])]), plaquette({}));
+    for (const id of ['2033-C|490', '2033-C|496', '2033-C|572', '2033-C|576', '2033-C|410']) { assert.equal(c[id].statut, 'a-prouver', `${n} ${id}`); assert.match(c[id].raison, new RegExp(`${n} de classe 2 sans ligne`)); }
+  }
+  const alt = run(journal(BASE), plaquette(PLAQ), { ...CFG, comptes_a_prouver: { '218300': 'nature' }, alternatives: { '218300': ['232000'] } });
+  assert.match(alt['2033-C|410'].raison, /232 \/ 237/);
+  const pr = run(journal(BASE, { statuts: [{ quoi: 'x', statut: 'a-prouver', raison: 'r', comptes: ['151000'] }] }), plaquette(PLAQ));
+  assert.equal(pr['2033-D|620'].statut, 'a-prouver'); assert.equal(pr['2033-D|680'].statut, 'a-prouver'); assert.equal(pr['2033-D|610'].statut, 'juste');
+});

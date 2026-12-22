@@ -132,8 +132,12 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
   }
   // lot C2-2c1 : garde-fous des tableaux 2033-C / 2033-D (plan-c2-2c1.md v2)
   const C_ = (/** @type {string[]} */ l) => l.map((k) => idCase('2033-C', k));
-  if (Object.keys(balance).some((n) => /^2[67]9/.test(n))) for (const id of C_(['480', '482', '484', '486'])) marquer(id, 'versements restant à effectuer (269 / 279) : non déduits des immobilisations financières');
-  if (Object.keys(balance).some((n) => /^23[27]/.test(n))) for (const id of C_(['410', '412', '414', '416', '470', '472', '474', '476'])) marquer(id, 'immobilisation incorporelle en cours (232 / 237) classée en corporelle par la règle');
+  // comptes connus de toutes les sources (balance, statuts du journal, config à prouver et alternatives)
+  const connus = new Set([...Object.keys(balance), ...((journal && journal.statuts) || []).flatMap((x) => x.comptes || []), ...Object.keys(cfg.comptes_a_prouver || {}), ...Object.values(cfg.alternatives || {}).flat()]);
+  const IDS_C = LIASSE_CASES.cases.filter((x) => x.formulaire === '2033-C' && /^(I|II) - /.test(x.cadre)).map((x) => idCase(x.formulaire, x.case));
+  for (const n of connus) if (/^2/.test(n) && !casesAnnexes(n, regles).length) for (const id of IDS_C) marquer(id, `compte ${n} de classe 2 sans ligne du tableau 2033-C (config/liasse_is.json)`);
+  if ([...connus].some((n) => /^2[67]9/.test(n))) for (const id of C_(['480', '482', '484', '486'])) marquer(id, 'versements restant à effectuer (269 / 279) : non déduits des immobilisations financières');
+  if ([...connus].some((n) => /^23[27]/.test(n))) for (const id of C_(['410', '412', '414', '416', '470', '472', '474', '476'])) marquer(id, 'immobilisation incorporelle en cours (232 / 237) classée en corporelle par la règle');
   if (journal && !ouvertures.length) {
     for (const r of regles.immobilisations || []) for (const k of [r.brut, r.amort].filter(Boolean)) for (const i of [0, 3]) marquer(idCase('2033-C', k[i]), 'à-nouveaux absents du journal');
     for (const r of regles.provisions || []) for (const i of [0, 3]) marquer(idCase('2033-D', r.cases[i]), 'à-nouveaux absents du journal');
@@ -150,7 +154,7 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections }) {
         g.ids.push(idCase(f, x.cases[1]), idCase(f, x.cases[2])); parTableau.set(t, g);
       }
     }
-    const extourne = String(e.source || '').startsWith('extourne-');
+    const extourne = String(e.source || '').startsWith('extourne-'); // préfixe des sources d'extourne écrit par compta/faits/journal-entite.js
     for (const g of parTableau.values()) if ((g.d && g.c) || extourne) for (const id of g.ids) marquer(id, extourne ? 'extourne sur un compte du tableau : mouvements bruts non séparés' : 'virement de poste à poste ou contre-passation : mouvements bruts non séparés');
   }
   for (const id of ATTEND_IS) marquer(id, RAISON_IS);
