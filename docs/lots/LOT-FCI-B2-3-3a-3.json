@@ -1,0 +1,12 @@
+{
+  "lot": "FCI-B2-3-3a-3",
+  "objet": "soldes de comptes courants prouvés par le rapport des conventions de la société liée (lien lu des deux côtés)",
+  "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+  "relecteur": "agents ac9a0d340c2b64b3e puis a0bd96b63236aa94d (Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4ae294f69229e43185b9ea448e114fba993cef52",
+  "relu": "ff09a7513dfd1e4c026c4abb98e128efce46c459",
+  "rapport": "docs/lots/LOT-FCI-B2-3-3a-3-relecture.md",
+  "rapport_sha256": "c253afd1c14ea4df38a53de2dd529e454f1f42e1bcf07b38a8373037a88a7582"
+}
