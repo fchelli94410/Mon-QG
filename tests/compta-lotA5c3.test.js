@@ -42,8 +42,19 @@ test('règle : version à jour citée, plus de renvoi à la version de 2018 ; an
   const x = await jugerStatut(2026, {}); assert.equal(x.absent, true); assert.match(String(x.raison), /pas relue/);
 });
 
+test('panne : base muette = le robot s\'arrête en erreur, rien n\'est écrit ; avis illisible = statut « à prouver », jamais « non »', async () => {
+  let ecrit = 0;
+  const muette = /** @type {any} */ ({ jeuActif: async () => { throw new Error('base 500'); }, ajouter: async () => { ecrit++; return { ecrites: 1 }; } });
+  await assert.rejects(jugerStatut(2025, { faits: muette, liasse: async () => null }), /base 500/); assert.equal(ecrit, 0);
+  const regle = { seuilRecettes: 23000, seuilAffiliation: 23000, ansReport: 10, plateformes: ['P1'] };
+  const d = (/** @type {number} */ n) => ({ cle: 'k', valeur: { lecture: { cases: {}, eco: [{ raison: 'P1', brut: n, commissions: 0, transactions: 1 }] } } });
+  const s = (/** @type {number} */ n) => statutLoueur(2025, { avis: null, avisAvant: null, declaration: d(n), liasse218: { centimes: 3000000, statut: 'prouvee', maj: null }, regle, cases: {} });
+  assert.equal(s(3000000).statut, 'à prouver'); assert.equal(s(3000000).affiliation.reponse, 'oui');
+  assert.equal(s(1000000).affiliation.reponse, 'à prouver');
+});
+
 test('choix comptables : texte, date et passage écrits pour l\'affiliation et les dettes à plus d\'un an', () => {
   const c = json('decisions-compta.json').choix;
   const a = c.find((/** @type {any} */ x) => x.id === 'lmnp-affiliation-loueur'), d = c.find((/** @type {any} */ x) => x.id === 'lmnp-dettes-plus-un-an');
-  assert.match(a.source, /CGI art\. 155.*L611-1.*16\/12\/2020/); assert.match(d.source, /PCG art\. 835-10.*durée restant à courir/);
+  assert.match(a.source, /CGI art\. 155.*L611-1.*16\/12\/2020/); assert.match(d.source, /PCG art\. 834-10.*835-10.*durée restant à courir/);
 });
