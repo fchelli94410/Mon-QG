@@ -60,7 +60,7 @@
 - Test bloquant sur les vrais chiffres : l'appli refait 2025 et `npm test` échoue si un total diffère des comptes Fideliance (un écran de comparaison ne suffit pas). Codé le 13/12/2026 : `tests/d72-2025-bloquant.test.js` (D92).
 - Chaque robot prend l'année en paramètre ; un test le fait tourner sur une année close (le robot du pointage ne lisait que l'année en cours, D71).
 - Aucune valeur propre à Franck dans le code (prénom, sociétés, années, biens) : tout dans `config/` ; le test T13 bloque tout nouveau cas.
-- Le test d'écran `tests/navigateur.test.js` tourne en recette avec Chromium et bloque la mise en ligne (aujourd'hui il est sauté sans Chromium ; à installer dans recette.yml).
+- Les tests d'écran tournent en recette avec Chromium et bloquent la mise en ligne (tâche « ecrans », lot ecrans-recette du 22/12/2026) ; un test d'écran sauté = refus. En local : `node scripts/tests-ecran.mjs`.
 - Aucun écran codé sans maquette validée par Franck.
 - « Fini » seulement après lecture des journaux et preuve montrée sur ses vraies données en production.
 - (Supprimé le 22/12/2026 : mise à jour du cahier et de DECISIONS seulement quand une règle de l'appli change ; LISTE-100 n'est plus mise à jour.)
