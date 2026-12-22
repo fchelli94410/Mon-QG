@@ -30,7 +30,7 @@ test('B34b-1 : produit de cession prouvé (vente ↔ cession, coût = achat de l
   const r = run();
   assert.deepEqual(r.erreurs, []);
   assert.equal(pv(r).statut, 'prouvee'); assert.deepEqual(pv(r).preuves, ['doc:c', 'doc:t']); assert.equal(pv(r).solde, -10000); // inventé
-  assert.equal(r.compteurs.soldesProuves, 2); // produit + compte titres (lot c)
+  assert.equal(r.compteurs.soldesProuves, 1);
   assert.equal(r.pieces.find((p) => p.piece === 'K').statut, 'a-prouver');
 });
 
@@ -91,14 +91,12 @@ test('B34b-6 : lectureTitres rend la valeur et la quantité imprimées', () => {
   assert.equal(l.operations[0].valeur, VAL); assert.equal(l.operations[0].quantite, '10');
 });
 
-// Lot FCI-B2-3-4c (22/12/2026) : compte titres soldé prouvé par les mêmes conditions ; MOYEN de la relecture du lot b.
+// Lot FCI-B2-3-4c (22/12/2026) : MOYEN de la relecture du lot b. Le compte titres reste à prouver : l'historique ne montre pas une
+// position détenue sans opération dans l'exercice (relevé de portefeuille au 31/12 nécessaire, relecture lot c « non »).
 const ti2 = (r) => r.soldes.find((x) => x.compte === T);
-test('B34c-1 : compte titres soldé prouvé avec le produit de cession, sinon à prouver avec sa raison', () => {
+test('B34c-1 : compte titres soldé non prouvé par le seul produit de cession', () => {
   const r = run();
-  assert.equal(ti2(r).statut, 'prouvee'); assert.deepEqual(ti2(r).preuves, ['doc:c', 'doc:t']); assert.equal(ti2(r).solde, 0);
-  assert.equal(r.compteurs.soldesProuves, 2);
-  const k = ti2(run({ mv: 100 })); // inventé
-  assert.equal(k.statut, 'a-prouver'); assert.ok(k.raisons.includes(RAISONS_INVENTAIRE.titresSolde));
+  assert.equal(pv(r).statut, 'prouvee'); assert.equal(ti2(r).statut, 'a-prouver'); assert.equal(r.compteurs.soldesProuves, 1);
 });
 
 test('B34c-2 : quantité vide, opération sans pièce prouvée, vente sans cession → à prouver', () => {

@@ -57,7 +57,6 @@ export const RAISONS_INVENTAIRE = {
   plusValuePerte: 'plus-value : moins-values imprimées non nulles (format non lu)',
   plusValueEcart: 'plus-value : solde ≠ gains imprimés + frais des achats et ventes cédés',
   plusValuePieces: 'plus-value : pièce d\'inventaire du compte titres à prouver, opération sans pièce prouvée, ou pièce de constatation absente ou multiple',
-  titresSolde: 'compte titres : solde nul non prouvé (le produit de cession n\'est pas prouvé : même historique et même relevé des cessions)',
 };
 
 /**
@@ -214,11 +213,6 @@ function soldesEntite(ecritures, totaux, c, conventions = null, pv = null) {
     if (pvRes && c.plusValue && x === c.plusValue.compte) {
       if (pvRes.ok) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: pvRes.preuves };
       raisons.push(pvRes.raison);
-    }
-    // lot B2-3-4c : compte titres soldé prouvé par les mêmes conditions (aucune position d'ouverture ni de clôture à l'historique)
-    if (pvRes && pv && x === pv.compteTitres) {
-      if (pvRes.ok && solde === 0) return { compte: x, solde, statut: 'prouvee', raisons: [], preuves: pvRes.preuves };
-      raisons.push(RAISONS_INVENTAIRE.titresSolde);
     }
     const lien = c.preuve && x.startsWith(c.preuve.racine) ? liens.get(x) : undefined;
     if (lien && lien.raison) raisons.push(lien.raison);
