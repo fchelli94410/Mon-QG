@@ -403,7 +403,10 @@ test('dossiers lus à moitié : dits et jamais gardés ; délai dépassé jamais
   W.dossiers = DOSSIERS; W.panne = null;
   r = await S.chercherAvecEtat('zoulou', { sources: MAILS });
   assert.deepEqual([r.complet, r.avertissement, r.resultats[0].infos.pieces_jointes], [true, null, ['a.pdf']]);
-  const passe = Date.now() - 1;
+  // connexion lente : l'accès n'arrive pas avant l'échéance
+  const f = global.fetch, passe = Date.now() - 1; global.fetch = async (u, o) => { if (/login\.microsoft/.test(String(u))) await new Promise((ok) => setTimeout(ok, 50)); return f(u, o); };
+  T.oublierJetons();
   assert.match((await S.chercherAvecEtat('zoulou', { sources: MAILS, echeance: passe })).avertissement, /délai dépassé/);
+  T.oublierJetons();
   assert.match((await D.mailEntier('mail:AAkA-zoulou', async () => ({ id: 'x' }), { finA: passe })).avertissement, /délai dépassé/);
 });
