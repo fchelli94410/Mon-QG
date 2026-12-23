@@ -1,0 +1,72 @@
+{
+  "lot": "69-copie-2312c",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a8bbf09f996106dbe",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : document de suivi recopié, aucun calcul ne change",
+  "sans_test": "les tests bloquants existent déjà (tests/tableau-pro.test.js, tests/reference-70.test.js) ; ils sont relancés, sans être changés",
+  "fin": {
+    "points": [
+      {
+        "demande": "Copie de la feuille de route refaite après les actions 53, 59 et 69 (critère de l'action 70 : copie du dépôt = version de travail sans montants, différence vide hors montants)",
+        "fait": true,
+        "preuve": "node scripts/feuille-de-route.mjs --verifier : 0 ligne différente le 23/12 ; tests/reference-70.test.js vert"
+      },
+      {
+        "demande": "Action 69 : le tableau « travail pro » du dépôt montre les métriques 10 à 14 mesurées par le robot de nuit",
+        "fait": true,
+        "preuve": "docs/TABLEAU-PRO.md : 10 à 14 avec leur valeur et la date du 23/12, relues du passage 51221471494 ; mêmes nombres que la base"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Actions 53, 59, 69 qui deviennent cochées",
+        "fait": true,
+        "preuve": "diff relu ligne à ligne ; tests/tableau-pro.test.js vert"
+      },
+      {
+        "cas": "Action déjà cochée dont le texte aurait changé dans la version de travail",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js vert, aucune action cochée changée"
+      },
+      {
+        "cas": "Compte rendu ou montant sous une action",
+        "fait": true,
+        "preuve": "diff relu : aucun compte rendu ni montant"
+      },
+      {
+        "cas": "Mesure du robot : montant, nom ou longue suite de chiffres",
+        "fait": true,
+        "preuve": "docs/tableau-nuit.json relu par un second agent, aucune donnée privée"
+      },
+      {
+        "cas": "Métrique mesurée rouge (11, 12, 14)",
+        "fait": true,
+        "preuve": "11, 12 et 14 rouges avec leur raison dans docs/TABLEAU-PRO.md"
+      },
+      {
+        "cas": "La feuille change pendant le lot",
+        "fait": true,
+        "preuve": "16 et 24 cochées entre-temps par d'autres fils : copie refaite et contrôlée avant l'envoi"
+      },
+      {
+        "cas": "Métrique devenue verte (10, 13)",
+        "fait": true,
+        "preuve": "raisons 10 et 13 retirées de config/tableau-pro.json, test vert"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reference-70.test.js : copie tronquée ou action disparue refusée",
+      "service_sature": "lu par le premier relecteur dans scripts/tableau-pro.mjs : l'ancienne mesure reste ; la phrase « non relue » n'est pas apparue à la génération",
+      "donnee_absente": "lu dans le code : dossier absent, message et rien d’écrit"
+    },
+    "tests": "tests touchés réussis (21), 0 échec ; suite complète relancée par la recette",
+    "retour_arriere": "git revert, plus une ligne « reprises » par action dont la coche disparaît (16, 24, 53, 59, 69) ; aucune donnée",
+    "controle_en_ligne": "--verifier sur main : 0 ligne différente, sauf action cochée depuis par un autre fil"
+  },
+  "base": "6594e71e28a0810c025e353714d41b9c8124826e",
+  "relu": "4a8f301e3db4d0588a4765c143f244960726b715",
+  "rapport": "docs/lots/LOT-69-copie-2312c-relecture.md",
+  "rapport_sha256": "b891978c6ebf8b27a3b833481eaf393ee8408fa93ff0945fd84fd55728807153"
+}

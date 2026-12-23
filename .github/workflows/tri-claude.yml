@@ -13,17 +13,25 @@ concurrency:
 jobs:
   lire:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
+    env:
+      QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # 23/12 (lot journaux-tri-maintenance) : relancé avec le débogage de GitHub, l'action montre toute la conversation au journal public
+      - name: Refuser un passage avec le débogage de GitHub
+        if: runner.debug == '1'
+        run: |
+          echo "::error::débogage de GitHub allumé : rien n'est lu, relancer sans lui"; exit 1
       - name: Récupérer la consigne et les mails à lire
         id: mails
         run: |
           bash scripts/lire-qg.sh --budget 180 --chemin '/api/home?op=tri-secours-liste' > secours.json
-          N=$(jq '.mails // 0' secours.json)
-          jq -r '.texte // ""' secours.json > a-lire.txt
+          N=$(jq -r 'if type == "object" then .mails // 0 else "illisible" end' secours.json 2>/dev/null || true)
+          [[ "$N" =~ ^[0-9]{1,6}$ ]] || { echo "::error::nombre de mails illisible"; exit 1; }
+          jq -r '.texte // ""' secours.json > a-lire.txt 2>/dev/null
           rm -f secours.json
           echo "nombre=$N" >> "$GITHUB_OUTPUT"
           echo "$N mail(s) à lire"
@@ -48,13 +56,21 @@ jobs:
             --disallowedTools Bash,Write,Edit,WebFetch,WebSearch
             --json-schema '{"type":"object","properties":{"resultats":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"type":{"type":"string","enum":["action","info","pub"]},"question":{"type":"string"},"limite":{"type":["string","null"]},"rdv":{"type":["object","null"]}},"required":["id","type","question"]}}},"required":["resultats"]}'
       - name: Donner la lecture à Mon QG (le tri l'applique)
-        if: steps.mails.outputs.nombre != '0' && steps.claude.outcome == 'success' && steps.claude.outputs.structured_output != ''
+        if: steps.mails.outputs.nombre != '0' && steps.claude.outcome == 'success'
         env:
-          OUT: ${{ steps.claude.outputs.structured_output }}
+          FICHIER: ${{ steps.claude.outputs.execution_file }} # le chemin seulement : GitHub recopie au journal public la valeur de chaque env
         run: |
-          set -o pipefail
+          LU=$(jq -cs 'flatten(1) | map(select(type == "object" and .type == "result")) | last | .structured_output | select(type == "object" and (.resultats | type) == "array")' "$FICHIER" 2>/dev/null || true)
+          [ -n "$LU" ] || { echo "::error::lecture de Claude illisible : rien envoyé à Mon QG"; exit 1; }
           # une fois : un second dépôt recompterait les mails oubliés
-          echo "$OUT" | bash scripts/lire-qg.sh --une-fois --delai 120 --budget 180 --poste - --chemin '/api/home?op=tri-secours-depot' | jq -c '{ok,gardes,attendus}'
+          R=$(printf '%s' "$LU" | bash scripts/lire-qg.sh --une-fois --delai 120 --budget 180 --poste - --chemin '/api/home?op=tri-secours-depot')
+          [[ "$R" =~ ^[[:space:]]*\{ ]] || { echo "::error::réponse du dépôt illisible"; exit 1; }
+          echo "dépôt : $(echo "$R" | bash scripts/public.sh '{ok: (.ok | sur), gardes: (.gardes | sur), attendus: (.attendus | sur)}')"
       - name: Effacer les mails du robot
         if: always()
-        run: rm -f a-lire.txt secours.json
+        run: rm -f a-lire.txt secours.json "$RUNNER_TEMP/claude-execution-output.json"
+      - name: Garder les causes, chiffrées
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ./.github/actions/causes

@@ -1,0 +1,113 @@
+{
+  "lot": "A-26-part",
+  "demande": [
+    "Montévrain : la part du studio dans l'avis de taxe foncière de 2025 passe en prouvé, une fois la fiche des impôts du lot lue, et entre dans la case 244",
+    "Une part prouvée pour une année n'est jamais appliquée à une autre année"
+  ],
+  "existant": "compta/preuves/impots-taxes.js sait déjà appliquer une fraction avec sa source (biens_a_part de config/fin-lmnp.json, part vide aujourd'hui) et compta/preuves/quote-part.js calcule au centime ; il manque la part lue et son année. Cherché dans compta/, api/ et config/ : aucun autre calcul de cette part.",
+  "preuve_de_fin": "Tests sur données inventées verts ; rejeu hors dépôt sur les vrais avis de 2025 égal au montant écrit d'avance dans refaire-zero/attendu-a26-244.md ; puis lecture de fin_lmnp.impots en ligne après le passage du robot Classement ; la case 244 reste « à prouver » (bien à usage mixte), seule la ligne du bien à part passe en prouvé",
+  "cas_reels": [
+    {
+      "cas": "Avis de plusieurs lots, part de l'année écrite avec sa source, débit égal à l'avis",
+      "attendu": "part comptée au centime, ligne prouvée",
+      "piege": false
+    },
+    {
+      "cas": "Même bien, exercice suivant, part écrite seulement pour l'année d'avant",
+      "attendu": "à prouver (part-non-prouvee), rien au total",
+      "piege": true
+    },
+    {
+      "cas": "Part de l'année écrite sans source, ou fraction non réduite, nulle ou plus grande que 1",
+      "attendu": "à prouver, rien au total",
+      "piege": true
+    },
+    {
+      "cas": "Avis de plusieurs lots dont le débit n'est pas égal à l'avis entier",
+      "attendu": "à prouver (montant-different), même avec une part",
+      "piege": true
+    },
+    {
+      "cas": "Bien à usage mixte avec une part écrite pour l'année",
+      "attendu": "toujours à prouver ici, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Bien loué en entier, sans part écrite",
+      "attendu": "avis compté en entier, inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Ancien champ sans année rempli, parts par année absentes ou vides",
+      "attendu": "à prouver, jamais repris",
+      "piege": true
+    },
+    {
+      "cas": "Parts différentes écrites pour deux années ; exercice antérieur à la première part",
+      "attendu": "chaque exercice prend la sienne ; antérieur : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Deux avis fonciers de numéros différents la même année pour le même bien à part",
+      "attendu": "part jamais appliquée deux fois : les deux à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Part écrite en taux décimal au lieu d'une fraction",
+      "attendu": "à prouver, rien au total",
+      "piege": true
+    },
+    {
+      "cas": "Source vide, faite d'espaces, ou qui n'écrit pas l'année de la part",
+      "attendu": "à prouver, rien au total",
+      "piege": true
+    },
+    {
+      "cas": "Avis à part payé en plusieurs débits dont la somme est égale à l'avis",
+      "attendu": "part calculée une seule fois sur l'avis entier",
+      "piege": true
+    },
+    {
+      "cas": "Part qui tombe à la demi-unité de centime",
+      "attendu": "arrondi au centime supérieur, montant écrit d'avance",
+      "piege": true
+    },
+    {
+      "cas": "Lecture des pièces : mêmes taxes et taux par ligne, valeur brute, dépendance louée avec le lot, lot loué toute l'année",
+      "attendu": "contrôlé à la main et écrit dans la source, sans code",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun service appelé ; un avis illisible reste « avis-illisible », à prouver, comme avant",
+    "service_sature": "sans objet : calcul local sur des faits déjà en base, aucun appel réseau dans ce lot",
+    "donnee_absente": "part absente pour l'année de l'exercice, ou sans source : ligne listée « part-non-prouvee » avec la raison, jamais ajoutée au total ; bien à part dont les parts sont absentes, nulles ou mal formées (tableau, année mal écrite) : même refus, jamais l'avis compté en entier, aucune exception"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a51e3a3cf95ff3e35, expert-comptable indépendant",
+    "verdict": "pro",
+    "avis": "Premier avis « non en l'état » : huit cas et une panne manquaient (B1 à B9), tous ajoutés ici, ce qui le rend « pro » selon son avis écrit. Règle « pro » à la rédaction qu'il a donnée : clé = valeur locative, avis entier, marge d'arrondi dite, part valable pour l'année lue seulement."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A-26-impots en ligne ; fiche du local et du lot lue le 23/12/2026 dans OneDrive ; avis foncier, avis d'habitation et débit déjà lus"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Les 15 branches distantes les plus récentes comparées à main le 23/12/2026 : aucune ne touche impots-taxes.js, fin-lmnp.json ni leur test"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Trois pièces des impôts lues dans OneDrive (LMNP25), aucune donnée nouvelle à demander, aucun montant recopié dans le dépôt"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Part gardée pour une autre année : évité par la part rangée par année et son test ; total faux : rejeu sur les vrais avis avant l'envoi"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : la part redevient vide et la ligne « à prouver », aucune donnée écrite en base par ce lot"
+    }
+  }
+}

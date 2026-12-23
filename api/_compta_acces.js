@@ -25,6 +25,7 @@ export const ACCES_COMPTA = Object.freeze({
   cacherobot: CLASSEMENT, // lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js)
   nuitsfaits: INTERMEDIAIRES,
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
+  journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
   charger: JOURNAL,
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
   gardecompta: GARDE

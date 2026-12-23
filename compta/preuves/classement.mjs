@@ -18,6 +18,7 @@ import { texteBrut, inscritsOrphelins } from './intermediaires.mjs';
 import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement, sansPied, unites } from './classement.js';
 import { messageJeu, ligneEnBase, ecartsBase } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
+import { messageJournalLmnp } from './journal-message.js';
 import { lirePieceJointe } from './pj.js';
 import { etapeScans } from './scans.mjs';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
@@ -157,6 +158,10 @@ async function main() {
   const mt = messageTaxeTva(tt, sansChiffre);
   if (mt.ecart) bloquants++;
   console.log(mt.texte);
+  // lot A77d : journal LMNP et comparaison au FEC du cabinet ; jamais sur un jeu « classement » d'un autre passage
+  const mjl = messageJournalLmnp(bb.ok && !bb.erreur_jeu ? await appli(`op=journallmnp&an=${AN}`, {}).catch(() => ({ ok: false, code: 'lecture-ratee' })) : null);
+  if (mjl.ecart) bloquants++;
+  for (const t of mjl.textes) console.log(t);
   bilan('base', t0, {});
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));

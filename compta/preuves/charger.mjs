@@ -39,7 +39,7 @@ export async function appli(q, corps) {
     return prendreFichier(q, { demander: (x, signal) => appliUneFois(x, undefined, signal), compte: fichiers, comparer: Number(process.env.COMPARER_FICHIERS) || 0 });
   }
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|gerantfaits|relevefaits|documentsfaits|avisfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|gerantfaits|relevefaits|documentsfaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (!relancable || essai >= 3) throw e;
