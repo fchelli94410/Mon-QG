@@ -8,7 +8,7 @@
   "base": "abfd5b0e6cee6be6643dfbf5ddce0056fd964dca",
   "relu": "c7438877af15c21ff1a3c7e689c14882d7391ee3",
   "rapport": "docs/lots/LOT-A22a-relecture.md",
-  "rapport_sha256": "7a92802a48dd8d6e9edfacff5ff34eae21084d29e4a7ddeb40ebbe3b786c4b1f",
+  "rapport_sha256": "f2b34cb287d2c625a923521751c55275bf2f05fa214f5ef6981d412dad26d1ff",
   "regles_comptables": [
     "lmnp-zero-cabinet"
   ],
