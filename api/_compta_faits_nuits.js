@@ -9,11 +9,11 @@
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { memeBien } from './_meme_bien.js';
+import { LMNP_BRUT as LMNP } from './_brut.js';
 import { jeuNuits, VERSION_NUITS } from '../compta/faits/nuits.js';
 import { listerPiecesNuits, lirePiecesNuits, memesPieces } from './_compta_pieces_nuits.js';
 
 const req = createRequire(import.meta.url);
-const LMNP = req('../config/lmnp.json');
 const INTER = req('../config/intermediaires.json');
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const CLES_NUITS = ['abritel', 'airbnb', 'booking', 'conciergerie', 'manque', 'directs'];

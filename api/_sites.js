@@ -26,6 +26,7 @@ export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 import { docCollecteEn } from './_doc_annee.js';
+import { LMNP_BRUT } from './_brut.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { listeDeDepart, sourcesDeDepart, completerDepuisDepart } from './_sites_depart.js'; // 07/12 : liste de départ et « completer »
 export { listeDeDepart, sourcesDeDepart, completerDepuisDepart };
@@ -34,7 +35,7 @@ import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail
 export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
 
 const req = createRequire(import.meta.url);
-const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
+const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: LMNP_BRUT });
 
 export const COLONNES = /** @type {const} */ ([
   ['site', 'Site'], ['connexion', 'Adresse de connexion'], ['identifiant', 'Identifiant'], ['mode', 'Mode de connexion'],

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { photo } from '../api/_compta_etat.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 const require = createRequire(import.meta.url);
 require('../public/compta-ui.js');
 require('../public/compta-accueil.js');
@@ -192,7 +193,7 @@ test('photo() année close : panne des relevés ou de l’année d’avant = jam
 });
 
 // Lot D66 (A3, Franck 09/12/2026) : année close = résultat fiscal définitif lu dans la liasse corrigée (config/lmnp.json › plaquettesCorrigees)
-test('A3 : année close : résultat fiscal définitif de la liasse corrigée (lu, avec sa source), copie figée comprise ; année ouverte : rien', async () => {
+testVraisLmnp('A3 : année close : résultat fiscal définitif de la liasse corrigée (lu, avec sa source), copie figée comprise ; année ouverte : rien', async () => {
   const { fiscalDefinitif } = await import('../api/_compta_etat.js');
   const { LMNP } = await import('../api/_config.js');
   const f = await fiscalDefinitif(2025, {});

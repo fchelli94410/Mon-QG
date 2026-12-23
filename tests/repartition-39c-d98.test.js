@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { etat39C, poidsReportsDecides, sourcePoidsDecides } from '../api/_lmnp_calculs.js';
 import { LMNP } from '../api/_config.js';
 import { tableauAmortissements, etapesBilan } from '../api/_compta_bilan.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const biens = [{ nom: 'A', amort: 1000, recettes: 0, charges: 0 }, { nom: 'B', amort: 3000, recettes: 0, charges: 0 }];
 
@@ -33,7 +34,7 @@ test('D98 : reports par bien lus (onglet ou registre) passent avant la décision
   assert.deepEqual(sans.biens.map((b) => b.B), [100, 300]); assert.equal(sans.decide, false);
 });
 
-test('D98 : vrais réglages : décision du 07/12 = poids 2026, somme 23 362 € (stock au centime de l’outil L6)', () => {
+testVraisLmnp('D98 : vrais réglages : décision du 07/12 = poids 2026, somme 23 362 € (stock au centime de l’outil L6)', () => {
   const p = poidsReportsDecides(LMNP.deduitsHistorique.repartitionDecidee, 2026);
   assert.ok(p);
   assert.equal(Object.values(p).reduce((s, x) => s + x, 0), 2336200);

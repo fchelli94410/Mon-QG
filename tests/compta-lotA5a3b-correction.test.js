@@ -17,9 +17,10 @@ import { chercherBase, rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { sansChiffre } from '../compta/preuves/charger.mjs';
+import { configLue } from './aide-reglages-prives.js';
 
 const req = createRequire(import.meta.url);
-const IMMOS = req('../config/lmnp.json').immobilisations;
+const IMMOS = configLue('lmnp.json').immobilisations;
 const AN = Number(String(IMMOS.au).slice(0, 4));
 const SOURCES_G = req('../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.bien).map((/** @type {any} */ s) => s.id);
 

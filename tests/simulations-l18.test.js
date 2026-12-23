@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { FISCALITE, LMNP } from '../api/_config.js';
 import { simulationMicro, cfeAnnee, departPlusValue } from '../api/_simulations.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const require = createRequire(import.meta.url);
 require('../public/compta-simul.js');
@@ -120,7 +121,7 @@ test('L18 CFE : lue au registre (2025 : 356 € à Arles), jamais calculée', ()
   assert.equal(cfeAnnee({ an: 2026, biens: [] }).total, null);
 });
 
-test('L18 départ plus-value : prix lu sur l’acte, valeur d’entrée refusée comme prix d’achat, cumul déduit du suivi', () => {
+testVraisLmnp('L18 départ plus-value : prix lu sur l’acte, valeur d’entrée refusée comme prix d’achat, cumul déduit du suivi', () => {
   const amort = { lignes: [{ nom: 'Arles', cumulDeduit: 1234500, cumulComplet: true }] };
   const d = departPlusValue({ an: 2025, biens: [], total: { recettes: 6639885 }, datesMiseEnLocation: { 'Le Havre': { date: '2019-06-01' }, 'Montévrain': { date: '2020-01-01' }, 'Saint-Maurice': { date: '2025-01-01' }, Arles: { date: '2019-03-01' }, Courbevoie: { date: '2022-11-01' } } }, LMNP.biens, amort, { statut: 'LMP' }, FISCALITE);
   const arles = d.biens.find((x) => x.bien === 'Arles'), sm = d.biens.find((x) => x.bien === 'Saint-Maurice');
