@@ -113,3 +113,27 @@ test('cause-case-9 : fonction pure sur cases interdites (total, dont, annexe, 20
   assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: null, cfg: CFG(), regles: LIASSE_IS, c }), null);
   const r = run(); assert.equal(r.cases['2033-B|218'].statut, 'juste'); assert.equal(r.cases['2033-B|218'].cause, null);
 });
+
+test('cause-case-10 : balance changée après la comparaison (périmée), config du jour « a-prouver » sur une ligne rangée « explique », nombres non entiers → aucune cause', () => {
+  const per = journal(); per.balance = { ...per.balance, '768000': b(0, 3200), '761000': b(0, 49900) }; // inventé
+  sans(run(per, CFG(), { ...PL }));
+  const p2 = journal(); p2.balance = { ...p2.balance, '768000': b(0, 3200), '512000': b(243100, 30000) }; // inventé
+  const c2 = centimesIS(Object.fromEntries(Object.entries(p2.balance).map(([n, x]) => [n, { lib: '', debit: x.debit, credit: x.credit }])), LIASSE_IS);
+  assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: p2, cfg: CFG(), regles: LIASSE_IS, c: c2 }), null);
+  sans(run(journal(), CFG({ causes: { ...CAUSES, '768000': { ...CAUSES['768000'], cause: 'a-prouver' } } })));
+  const l = journal(); l.comparaison = { ...l.comparaison, lignes: l.comparaison.lignes.map((/** @type {any} */ x) => x.gl === '101300' ? { ...x, gl_credit: 100000.5 } : x) }; sans(run(l));
+  const bl = journal(); const c = centimesIS(Object.fromEntries(Object.entries(bl.balance).map(([n, x]) => [n, { lib: '', debit: x.debit, credit: x.credit }])), LIASSE_IS);
+  assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: bl, cfg: CFG(), regles: LIASSE_IS, c })?.cause, 'ecarts-des-comptes');
+  bl.balance = { ...bl.balance, '706000': { ...bl.balance['706000'], debit: 0.5 } }; // inventé
+  assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: bl, cfg: CFG(), regles: LIASSE_IS, c }), null);
+});
+
+test('cause-case-11 : lignes d\'auxiliaires non numériques (collectif et tiers) : la cause reste écrite ; causes rangées non « explique » sur une ligne à écart → aucune cause', () => {
+  const aux = journal({ balance: { '401000': b(100, 100) } });
+  aux.comparaison = { ...aux.comparaison, lignes: [...aux.comparaison.lignes, { gl: 'FTIERS', appli: ['401000/FTIERS'], gl_debit: 100, gl_credit: 100, gl_solde: 0, appli_debit: 100, appli_credit: 100, appli_solde: 0, egal: true, cause: null, statut: 'a-prouver' }] };
+  assert.equal(run(aux).cases['2033-B|280'].cause, 'ecarts-des-comptes');
+  for (const cause of ['a-prouver', 'repris-cabinet', 'solde-egal', 'an-solde-nul', 'renvoye-c2', null]) {
+    const j = journal(); j.comparaison = { ...j.comparaison, lignes: j.comparaison.lignes.map((/** @type {any} */ x) => x.gl === '768000' ? { ...x, cause } : x) };
+    sans(run(j));
+  }
+});
