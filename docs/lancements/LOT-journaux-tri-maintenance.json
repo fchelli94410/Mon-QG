@@ -1,0 +1,153 @@
+{
+ "lot": "journaux-tri-maintenance",
+ "demande": [
+  "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : tri de secours, maintenance, chiffres prêts, agenda des robots"
+ ],
+ "existant": "scripts/public.sh et scripts/public.jq (sur, raison, compteurs), scripts/lire-qg.sh, le test au mot témoin et la règle fixe de tests/journaux-publics-robots.test.js, tests/aide-robots.js. Fuites lues dans le code : tri-claude.yml met la lecture des mails faite par Claude dans « env: OUT », que GitHub recopie en tête d'étape ; maintenance.yml écrit la réponse du Journal et met 150 caractères du bilan libre de Claude dans le message de commit public ; chiffres-prets.yml écrit le corps d'une réponse refusée et des champs reçus ; robots/agenda-du-jour.mjs écrit jusqu'à 200 caractères d'un message d'erreur, au journal et dans PANNE. Aucun fichier de api/.",
+ "methode": "1) tri-claude.yml : l'action officielle écrit la conversation dans un fichier (sortie execution_file, lue dans action.yml v1) ; l'étape reçoit seulement le CHEMIN, prend structured_output du dernier message « result » par jq, le garde dans une variable et l'envoie par l'entrée standard. La sortie d'étape outputs.structured_output n'est plus citée, ni dans env, ni dans if. Fichier absent, illisible ou sans lecture alors que Claude a réussi : phrase fixe, rouge, rien d'envoyé (avant : étape sautée, vert). Réponse du dépôt gardée dans une variable d'abord (un refus arrête l'étape en rouge), un objet exigé, puis public.sh : ok, gardes, attendus. Nombre de mails : entier exigé, sinon phrase fixe et rouge ; messages de jq cachés. Le fichier est effacé à la fin avec les autres, même en échec, par son chemin fixe dans RUNNER_TEMP. Première étape de tri-claude.yml et de maintenance.yml : si le passage est relancé avec le débogage de GitHub (runner.debug), phrase fixe et rouge avant toute lecture, car l'action montrerait alors toute la conversation. 2) maintenance.yml : show_full_output: false écrit ; message de commit = phrase fixe ; commit silencieux (il imprime sinon le nom des fichiers nouveaux, choisi par Claude) ; réponse du Journal gardée dans une variable (refus = rouge), puis public.sh, ok seulement ; jq muet en erreur. Le bilan de Claude va au Journal privé, coupé à 600 caractères comme aujourd'hui, mais par jq. 3) chiffres-prets.yml (à la main seulement, coupé par le plan) : checkout ajouté, appels par lire-qg.sh (liste : 6 essais ; calcul : UN seul essai de 290 s, comme aujourd'hui, pour ne pas multiplier les calculs Vercel ; un appel raté ne coupe pas la boucle), entrées lues une par une, phrase fixe si la liste est illisible, société et année écrites seulement si elles ont la forme d'un identifiant et d'une année, état seulement s'il est dans la liste sûr, provisoire, incomplet, panne. Entrée de forme inconnue : comptée, rouge. 4) agenda-du-jour.mjs : le message d'erreur est remplacé par son type s'il est dans une liste (SyntaxError, TypeError, RangeError, ReferenceError, Error), sinon « erreur » ; le repli et la tâche « alerte » ne changent pas. 5) Test bloquant : tri-claude, maintenance et chiffres-prets entrent dans FAITS (mot témoin partout et règle fixe) ; tout fichier de .github/workflows doit être dans FAITS ou dans une liste écrite avec sa raison, donc un robot nouveau est refusé tant qu'il n'est pas classé ; interdits dans tous les fichiers, hors commentaires : outputs.structured_output, outputs['structured_output'], toJSON(steps). La règle fixe reçoit seulement ces formes étroites de plus : variable lue par jq dans un fichier avec 2>/dev/null, jq -r vers un fichier avec 2>/dev/null, jq -n ou jq -Rs qui fabrique le corps envoyé à lire-qg.sh, liste lue par « while read ». Rouge et vert vérifiés étape par étape ; chiffres-prets rejoint les robots de tests/reprise-robots.test.js.",
+ "preuve_de_fin": "Étapes jouées pour de vrai avec le mot témoin dans la réponse, dans la lecture de Claude, dans son bilan et dans l'erreur de l'agenda : il ne sort ni au journal, ni dans les sorties, ni dans le message de commit ; le corps envoyé à Mon QG est exact. Puis, robots rallumés sur feu vert du fil sécurité : premier journal public lu en entier",
+ "cas_reels": [
+  {
+   "cas": "Tri de secours : 12 mails, Claude rend 12 résultats",
+   "attendu": "corps envoyé = {resultats:[…]} identique, « ok, gardes 12, attendus 12 » au journal",
+   "piege": false
+  },
+  {
+   "cas": "Tri de secours : 0 mail",
+   "attendu": "Claude pas lancé, rien d'envoyé, vert",
+   "piege": false
+  },
+  {
+   "cas": "Question d'un mail avec accents, guillemets, retour à la ligne, apostrophe ou $(…)",
+   "attendu": "envoyée telle quelle, jamais exécutée, jamais au journal",
+   "piege": true
+  },
+  {
+   "cas": "Fichier de l'action : tableau JSON de plusieurs messages, ou un message par ligne ; plusieurs messages « result »",
+   "attendu": "le dernier « result » est pris",
+   "piege": true
+  },
+  {
+   "cas": "Fichier absent, vide, coupé, sans result, structured_output absent ou qui n'est pas un objet avec une liste resultats",
+   "attendu": "phrase fixe, rouge, rien d'envoyé",
+   "piege": true
+  },
+  {
+   "cas": "Claude échoue ou dépasse son temps (continue-on-error)",
+   "attendu": "dépôt sauté comme aujourd'hui, Mon QG relit plus tard",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt répond ok: false, 500 avec un message privé, HTML, champs en texte",
+   "attendu": "phrase fixe ou « texte privé » ; 500 et illisible = rouge ; ok: false = même code qu'avant",
+   "piege": true
+  },
+  {
+   "cas": "Liste des mails : nombre en texte privé, négatif, décimal, réponse sans le champ mails",
+   "attendu": "sans le champ = 0 comme aujourd'hui ; autre qu'un entier = rouge, phrase fixe",
+   "piege": true
+  },
+  {
+   "cas": "Effacement final après un échec",
+   "attendu": "a-lire.txt, secours.json et fichier de l'action effacés",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance : bilan.txt de Claude qui cite une erreur privée",
+   "attendu": "message de commit fixe ; bilan (600 caractères) au Journal privé ; rien au journal public",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance : erreurs.json illisible, erreurs en texte ou en nombre",
+   "attendu": "« illisible », robot rouge à la fin, comme aujourd'hui, sans message de jq",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance : le Journal répond avec le titre et le résumé, ou refuse",
+   "attendu": "« ok » seulement ; refus = rouge comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance : correction de Claude qui recopierait dans le code un texte d'erreur privé, ou le ferait sortir dans les tests rejoués ensuite",
+   "attendu": "PAS vu par ce lot : limite dite ; le code passe par la recette et ses tests d'indépendance",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance : fichier nouveau créé par Claude, au nom privé",
+   "attendu": "nom pas imprimé par le commit ; dans le dépôt : même limite que le code",
+   "piege": true
+  },
+  {
+   "cas": "Tri de secours ou maintenance relancé avec le débogage de GitHub",
+   "attendu": "rouge à la première étape, phrase fixe, aucun mail ni erreur lus",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt du tri ou Journal qui répond par une liste",
+   "attendu": "rouge comme aujourd'hui pour le tri ; « réponse illisible » pour le Journal, code inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Chiffres prêts : liste refusée avec un corps privé, liste vide, entrée avec un nom privé ou une année en texte",
+   "attendu": "phrase fixe et rouge ; entrée illisible comptée, jamais recopiée ni appelée",
+   "piege": true
+  },
+  {
+   "cas": "Chiffres prêts : une entité en panne, une incomplète, une réponse coupée",
+   "attendu": "panne et coupée = rouge ; incomplet = vert, avec le nombre de raisons",
+   "piege": true
+  },
+  {
+   "cas": "Agenda : configuration JSON cassée (Node recopie un morceau du fichier dans son message)",
+   "attendu": "« agenda de collecte en panne (SyntaxError) », repli sur le 8, tâche alerte en échec",
+   "piege": true
+  },
+  {
+   "cas": "Agenda : erreur qui n'est pas une Error, sans nom, ou au nom inventé",
+   "attendu": "« erreur », même repli",
+   "piege": true
+  },
+  {
+   "cas": "Plantage de l'action de Claude avec un message d'erreur de l'API",
+   "attendu": "texte écrit par l'action officielle, pas par nous : limite dite, lu au premier journal public",
+   "piege": true
+  },
+  {
+   "cas": "Nouveau fichier dans .github/workflows, classé nulle part",
+   "attendu": "npm test échoue et nomme le fichier",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "« réponse illisible » ou phrase fixe, rouge là où c'était rouge ; lecture de Claude illisible = rouge, rien d'envoyé",
+  "service_sature": "reprise partagée lire-qg.sh ; dépôt une seule fois, calcul des chiffres une seule fois, comme aujourd'hui",
+  "donnee_absente": "champ absent = vide, jamais 0 inventé ; nombre de mails absent = 0, comme aujourd'hui"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a2054cb84b5b5744b (Claude Sonnet, lecture seule), différent de l'auteur",
+  "verdict": "pro",
+  "avis": "Avis favorable : la méthode ferme les fuites citées sans changer les décisions des robots, à condition d'interdire seulement la sortie de l'action et non le mot lu dans son fichier. Il faut préciser le maintien du rouge malgré la porte d'affichage qui sort toujours en succès, et les formes jq admises par la règle fixe. Restent à traiter la relance en mode débogage et les noms de fichiers affichés par le commit de nuit. Aucun GRAVE ; les 5 points MOYEN et les 4 FAIBLE sont repris dans cette fiche avant le code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journaux-filtre-2 et 3 en ligne (e550be16) ; journaux-pieces-1 et 2 finis sur la même branche, 0 erreur au contrôle des lots"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tri-claude.yml, maintenance.yml, chiffres-prets.yml, robots/agenda-du-jour.mjs, scripts/public.jq et des tests ; les 12 branches les plus récentes regardées, aucune autre ne les touche ; aucun fichier de api/"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "action.yml et execution-file.ts de claude-code-action v1 lus le 23/12 ; aucun accès nouveau ; aucun service payant ; aucun robot rallumé"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "perdre la lecture de Claude : corps envoyé comparé à la lecture dans le test ; casser l'étape si l'action change son fichier : rouge visible au lieu d'un vert muet ; les tests qui citent l'ancien texte (tri-secours, agenda-collecte) changent avec lui, aucun n'est retiré"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite"
+  }
+ }
+}
