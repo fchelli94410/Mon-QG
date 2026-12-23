@@ -90,7 +90,7 @@ test('ancien Word : n’écrase jamais une case tapée dans le tableau, ni celle
   assert.deepEqual(exclusImport(['essai', 'n26'], d), [...EXCLUS_IMPORT, 26]);
   noterEnregistrement('n36', '2026-01-10T10:00:30Z', { dossier: d }); noterEnregistrement('essai', '2026-01-10T10:00:30Z', { dossier: d });
   assert.deepEqual(exclusImport(['essai', 'n26'], d), [...EXCLUS_IMPORT, 26, 36]);
-  assert.match(lire('coffre.mjs'), /exclus: exclusImport\(ids\)/);
+  assert.match(lire('coffre.mjs'), /exclus: exclusImport\(ids, dossier\)/);
   fs.rmSync(d, { recursive: true });
 });
 
