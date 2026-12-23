@@ -15,8 +15,11 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-17'; // 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-18'; // 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
+/** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
+export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
+export const PHRASE_REPRIS_DEPOSE = 'montant de la plaquette du cabinet repris à part (repris_depose), dépôt non prouvé ; jamais compté juste ni prouvé : statuts et compteur des justes inchangés';
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
 const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une case de résultat net calculée avant l\'écriture d\'IS n\'est jamais juste';
@@ -112,9 +115,9 @@ function raisonHors(/** @type {{ formulaire: string, cadre: string, case?: strin
  *     controles: { ok: boolean, a_prouver?: { compte: string }[], soldes_banque?: { compte: string, date: string, egal: boolean }[] } } | null,
  *   liasse: { cases: Record<string, { etat: string, centimes?: number }>, a_prouver?: string[] } | null, regles: any,
  *   corrections?: { lignes: { sci?: string, motif: string, case: string | null, centimes: number | null, raison: string }[] }, jur?: any,
- *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null }} e
+ *   borne?: { borne: number | null, etabli: boolean, raison: string | null, detail: Record<string, number> | null } | null, raisonPlaquette?: string[] | null }} e
  */
-export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur = null, borne = null }) {
+export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur = null, borne = null, raisonPlaquette = null }) {
   const balance = (journal && journal.balance) || {};
   /** @type {string[]} */ const global = [];
   /** @type {Map<string, string[]>} */ const raisons = new Map();
@@ -318,12 +321,32 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
       cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }
   }
+  // lot FCI-repris-depose-1 : avec le réglage liasse_repris seulement, chaque case porte à part le montant imprimé de la plaquette
+  // (après les corrections fiscales) ; statut, raison et compteur des justes inchangés ; jamais 0 déduit, jamais une preuve
+  let repris = /** @type {number | null} */ (null);
+  if (/** @type {any} */ (cfg).liasse_repris === true) {
+    repris = 0;
+    const pas = liasse ? null : (Array.isArray(raisonPlaquette) && raisonPlaquette.length ? raisonPlaquette.join(' ; ') : 'plaquette non lue');
+    for (const lc of LIASSE_CASES.cases) {
+      const id = idCase(lc.formulaire, lc.case), x = cases[id];
+      if (!x) continue;
+      const p = liasse && liasse.cases ? liasse.cases[id] : null;
+      /** @type {any} */ let rd;
+      if ((/** @type {any} */ (lc).type || 'montant') !== 'montant') rd = { euros: null, repris_raison: 'case non monétaire : pas de reprise' };
+      else if (pas) rd = { euros: null, repris_raison: pas };
+      else if (!p) rd = { euros: null, repris_raison: 'case absente de la plaquette lue' };
+      else if (!(p.etat === 'imprime' || p.etat === 'vide-ancre') || !Number.isInteger(p.centimes) || /** @type {number} */ (p.centimes) % 100 !== 0) rd = { euros: null, repris_raison: `case de la plaquette ${p.etat} : non reprise` };
+      else { rd = { euros: /** @type {number} */ (p.centimes) / 100, source: SOURCE_REPRIS_DEPOSE, lu: p.etat === 'vide-ancre' ? 'case vide, lue 0' : 'montant imprimé' }; repris++; }
+      cases[id] = { ...x, repris_depose: rd };
+    }
+  }
   // lot e48-calc : comptes de chaque case, pour relier ses écritures à leur ligne de banque et à leur pièce (compta/preuves/preuve-case.js) ; aucun statut ni montant
   // n'en dépend. Comptes classés dans la case (soldes non nuls), comptes mouvementés à solde nul que les règles peuvent y classer,
   // comptes des lignes d'immobilisation, de provision et de valeur ajoutée, préfixes et composantes des totaux.
   for (const [id, l] of comptesDesCases(balance, c, regles)) if (cases[id]) cases[id] = { ...cases[id], comptes: l };
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
+  if (repris !== null) Object.assign(compteur, { repris_depose: repris });
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
   const impot = statutImpot(cases, cfg, journal, conditionsPme({ cases, jur, journal }), borne);
   return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };

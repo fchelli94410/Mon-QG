@@ -19,6 +19,7 @@ import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 import { texteOffice } from '../faits/texte-office.js';
 import { aJuger, controlerRythmes, fecManquant, jourDuPassage, releveAttendu } from './annee-en-cours.js';
 import { bilanFichiers, nouveauCompte, opDirecte, prendreFichier } from './fichier-direct.js';
+import { ligneDossiers } from './dossiers.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -332,6 +333,7 @@ async function main() {
   };
   const liste = await appli(`op=releves&an=${AN}${ENT}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
+  console.log(ligneDossiers(liste.comptes));
   const defauts = juger ? [] : controlerRythmes(rythmes, lireConfig('../../config/comptes-suivis.json').comptes.map((/** @type {any} */ c) => c.id));
   if (defauts.length) { console.log(`::error::config/rythmes-releves.json : ${defauts.join(' ; ')}`); process.exit(1); }
   let ecarts = 0, total = 0, charges = 0, ops = 0, scans = 0;

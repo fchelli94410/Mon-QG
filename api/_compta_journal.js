@@ -24,20 +24,32 @@ const chemin = (/** @type {string} */ c) => c.split('/').map(encodeURIComponent)
 
 export const compteSuivi = (/** @type {string} */ id) => SUIVIS.comptes.find((c) => c.id === id) || null;
 
-/** relevés (nom + id OneDrive) d'un compte suivi pour un dossier d'année ; dossier absent = liste vide */
-export async function enfants(/** @type {string} */ at, /** @type {string} */ dossier) {
-  /** @type {{ nom: string, id: string, modifie?: string }[]} */ const out = [];
-  let url = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file,lastModifiedDateTime&$top=200`;
-  while (url) {
+/**
+ * Lot C3-2-a0 : fichiers (nom + id OneDrive) d'un dossier, et s'il a été trouvé : introuvable (404) n'est pas vide.
+ * Réponse anormale (sans liste, illisible, page suivante perdue) = erreur, jamais une liste vide ou coupée.
+ * @param {string} at @param {string} dossier @returns {Promise<{ trouve: boolean, fichiers: { nom: string, id: string, modifie?: string }[] }>}
+ */
+export async function lireDossier(at, dossier) {
+  const debut = `${GRAPH}/root:/${chemin(dossier)}:/children?$select=name,id,file,lastModifiedDateTime&$top=200`;
+  /** @type {{ nom: string, id: string, modifie?: string }[]} */ const fichiers = [];
+  for (let url = debut; url;) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
-    if (r.status === 404) return out;
+    if (r.status === 404 && url === debut) return { trouve: false, fichiers };
     if (!r.ok) throw new Error(`OneDrive ${r.status} (liste ${dossier.split('/').slice(-2).join('/')})`);
-    const j = await r.json();
-    for (const x of j.value || []) if (x.file) out.push({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: x.lastModifiedDateTime } : {}) }); // lot base 2 : date de modification (lu une fois)
+    // texte fixe : le message d'un JSON illisible cite la réponse (noms de fichiers), et le journal des robots est public
+    const j = await r.json().catch(() => null);
+    if (!j || !Array.isArray(j.value)) throw new Error('OneDrive : réponse illisible (liste d\'un dossier)');
+    for (const x of j.value) if (x.file) fichiers.push({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: x.lastModifiedDateTime } : {}) }); // lot base 2 : date de modification (lu une fois)
     url = j['@odata.nextLink'] || '';
   }
-  return out;
+  return { trouve: true, fichiers };
 }
+
+/** fichiers d'un dossier ; dossier absent = liste vide (pour le savoir : lireDossier) */
+export const enfants = async (/** @type {string} */ at, /** @type {string} */ dossier) => (await lireDossier(at, dossier)).fichiers;
+
+/** lot C3-2-a0 : mots des dossiers introuvables, dans l'ordre donné @param {Record<string, { trouve: boolean }>} lus */
+export const introuvables = (lus) => Object.keys(lus).filter((m) => !lus[m].trouve);
 
 /** lot annee-en-cours-1 : le dossier existe-t-il ? (enfants et sousDossiers rendent [] sur un 404) @param {string} at @param {string} dossier */
 export async function dossierExiste(at, dossier) {
@@ -63,7 +75,7 @@ export async function sousDossiers(/** @type {string} */ at, /** @type {string} 
 }
 
 /**
- * Relevés de chaque compte suivi de l'entité dans les dossiers <an> et <an+1>.
+ * Relevés de chaque compte suivi de l'entité dans les dossiers <an> et <an+1> ; introuvables : dossiers que OneDrive ne trouve pas.
  * @param {string} at jeton OneDrive
  * @param {number} an
  * @param {string} [entite] LMNP par défaut (lot FCI-30)
@@ -81,13 +93,13 @@ export async function listerReleves(at, an, entite = 'LMNP') {
     // prouve que chacune est un doublon d'un relevé lu (même PDF, ou même lecture) ou la dit « à prouver »
     const copies = (/** @type {{nom:string,id:string}[]} */ l) => (c.copies ? { copies: l.filter((x) => new RegExp(String(c.copies)).test(x.nom) && !re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom)) } : {});
     if (c.annees === false) {
-      const tous = await enfants(at, base);
+      const dossier = await lireDossier(at, base), tous = dossier.fichiers;
       const de = (/** @type {number} */ a) => tous.filter((x) => new RegExp(`^${a}(-| - )`).test(String(x.nom)));
-      comptes.push({ id: c.id, banque: c.banque, annee: garder(de(an)), suivante: garder(de(an + 1)), ...copies(de(an)) });
+      comptes.push({ id: c.id, banque: c.banque, annee: garder(de(an)), suivante: garder(de(an + 1)), ...copies(de(an)), introuvables: introuvables({ dossier }) });
       continue;
     }
-    const [a, s] = await Promise.all([enfants(at, `${base}/${an}`), enfants(at, `${base}/${an + 1}`)]);
-    comptes.push({ id: c.id, banque: c.banque, annee: garder(a), suivante: garder(s), ...copies(a) });
+    const [annee, suivante] = await Promise.all([lireDossier(at, `${base}/${an}`), lireDossier(at, `${base}/${an + 1}`)]);
+    comptes.push({ id: c.id, banque: c.banque, annee: garder(annee.fichiers), suivante: garder(suivante.fichiers), ...copies(annee.fichiers), introuvables: introuvables({ annee, suivante }) });
   }
   return { ok: true, an, entite, comptes };
 }
