@@ -3,6 +3,8 @@ rem Double-clic UNE SEULE FOIS : installe le veilleur. Ensuite Claude lance lui-
 chcp 65001 >nul
 set QG=
 if exist "%~dp0veilleur.bat" set "QG=%~dp0.."
+rem D481 : lance du Bureau = la copie des robots, jamais le dossier de travail si elle existe
+if not defined QG if exist "%USERPROFILE%\IndexDocs\robots-mon-qg\pc\veilleur.bat" set "QG=%USERPROFILE%\IndexDocs\robots-mon-qg"
 if not defined QG if exist "%OneDriveCommercial%\05 - Projets\56.Mon QG appli\code\pc\veilleur.bat" set "QG=%OneDriveCommercial%\05 - Projets\56.Mon QG appli\code"
 if not defined QG if exist "%OneDrive%\05 - Projets\56.Mon QG appli\code\pc\veilleur.bat" set "QG=%OneDrive%\05 - Projets\56.Mon QG appli\code"
 if not defined QG (
