@@ -19,7 +19,9 @@ const ENTETES = { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId
 
 export const directActif = () => String(process.env.QG_MAILS_DIRECT || '').trim().toLowerCase() !== 'non';
 export const estMail = (/** @type {string} */ s) => /^mail_/.test(s);
-const erreur = (/** @type {string} */ texte, status = 0) => Object.assign(new Error(texte), { status });
+const erreur = (/** @type {string} */ texte, status = 0) => Object.assign(new Error(texte), { status, propre: true });
+/** Raison montrable : jamais le message d'une bibliothèque, qui peut recopier un bout de mail. @param {any} e */
+export const dite = (e) => (e && e.propre ? e.message : 'lecture ratée');
 
 // ---------- Appels (au plus 2 à la fois par serveur, 8 s chacun, jamais au-delà de l'échéance) ----------
 const DE_FRONT = 2, file = /** @type {(() => void)[]} */ ([]);
@@ -45,8 +47,8 @@ async function lire(at, chemin, finA) {
     for (let essai = 0; ; essai++) {
       const reste = finA - Date.now();
       if (reste <= 0) throw erreur('délai dépassé');
-      const r = await fetch(G + chemin, { headers: { Authorization: 'Bearer ' + at, ...ENTETES }, signal: AbortSignal.timeout(Math.min(APPEL_MS, reste)) });
-      if (r.ok) return await r.json(); // JSON coupé = erreur, jamais « aucun mail »
+      const r = await fetch(G + chemin, { headers: { Authorization: 'Bearer ' + at, ...ENTETES }, signal: AbortSignal.timeout(Math.min(APPEL_MS, reste)) }).catch(() => { throw erreur('Outlook ne répond pas'); });
+      if (r.ok) return await r.json().catch(() => { throw erreur('réponse d’Outlook illisible'); }); // JSON coupé = erreur, jamais « aucun mail »
       const attente = Number(r.headers.get('retry-after') || 1) * 1000;
       if ((r.status === 429 || r.status === 503) && !essai && attente <= 2000 && finA - Date.now() > attente) { await dormir(attente); continue; }
       throw erreur('Outlook ' + r.status, r.status);
@@ -62,7 +64,7 @@ const ADRESSE = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/g; // jam
 export function motsDe(q) {
   const s = String(q || '').normalize('NFC').toLowerCase();
   const adresses = s.match(ADRESSE) || [];
-  const mots = [...new Set(s.replace(ADRESSE, ' ').split(/[^\p{L}\p{N}]+/u).filter((m) => m.length > 1))];
+  const mots = [...new Set(s.replace(ADRESSE, ' ').split(/[^\p{L}\p{N}\p{M}]+/u).filter((m) => m.length > 1))];
   const pleins = mots.filter((m) => !MOTS_VIDES.has(m));
   return [...new Set([...adresses, ...(pleins.length || adresses.length ? pleins : mots)])];
 }
@@ -151,7 +153,7 @@ async function essai(at, d, mots, sources, b, finA) {
   const lus = await Promise.allSettled(lieux.map((x) => cherche(at, x.chemin, mots, b, envois, finA)));
   const rates = /** @type {PromiseRejectedResult[]} */ (lus.filter((x) => x.status === 'rejected'));
   if (rates.length === lus.length) throw rates[0].reason;
-  const notes = lus.flatMap((x, i) => (x.status === 'rejected' ? [`${lieux[i].nom} : non lu (${x.reason.message})`] : []));
+  const notes = lus.flatMap((x, i) => (x.status === 'rejected' ? [`${lieux[i].nom} : non lu (${dite(x.reason)})`] : []));
   const parId = new Map();
   for (const x of lus) if (x.status === 'fulfilled') for (const m of x.value.mails) if (m && m.id && !m.isDraft && d[m.parentFolderId] !== 'drafts' && !parId.has(m.id)) parId.set(m.id, m);
   const lignes = [...parId.values()].map((m) => ({ ...ligneDe(m, d), brut: m }))
@@ -166,7 +168,7 @@ async function lireEntier(at, id, finA) {
   return m;
 }
 /** Adresse de l'expéditeur : première des personnes d'une ligne. @param {any} l */
-const expediteur = (l) => (/^[^,]*?<([^>]+)>/.exec(String(l.personnes || '')) || [])[1]?.toLowerCase() || '';
+const expediteur = (l) => (/<([^<>\s]+@[^<>\s]+)>/.exec(String(l.personnes || '')) || [])[1]?.toLowerCase() || ''; // un nom peut avoir une virgule
 /** Même mail : même identifiant fixe, ou mêmes objet, minute et expéditeur (deux alertes jumelles d'expéditeurs différents restent deux). @param {any} a @param {any} b */
 const memeMail = (a, b) => a.id === b.id || (objetNu(a.titre) === objetNu(b.titre) && String(a.quand).slice(0, 16) === String(b.quand).slice(0, 16) && !!expediteur(a) && expediteur(a) === expediteur(b));
 /** Dossiers liés dans la base, par identifiants exacts. @param {string[]} ids @returns {Promise<Map<string, string>>} */
@@ -179,13 +181,11 @@ export async function liensDe(ids) {
   return out;
 }
 
-/** Ligne de la copie qui a sûrement tous les mots : vus dans ce qu'elle montre, ou jugés présents par la base (2 points). @param {any} l @param {string[]} mots */
-const solide = (l, mots) => { const t = nu(`${l.titre} ${l.personnes} ${l.extrait}`); return Number(l.score) >= 2 || mots.every((m) => t.includes(nu(debutDe(m)))); };
 /**
  * Mails trouvés dans Outlook, à la forme des lignes de la base, complétés par la copie (mail supprimé pour de bon, ou tout juste arrivé).
  * Lève si Outlook n'a rien pu lire : l'appelant passe à la copie seule.
  * @param {string} at @param {string} question
- * @param {{ sources: string[], depuis?: any, jusqua?: any, limite: number, finA: number, copie: Promise<{ lignes: any[], coupee: boolean }> }} o copie = même question entière, même période, dans la base
+ * @param {{ sources: string[], depuis?: any, jusqua?: any, limite: number, finA: number, copie: Promise<{ lignes: any[], coupee: boolean }> }} o copie = lignes de la base qui ont TOUS les mots, même période
  */
 export async function mailsOutlook(at, question, { sources, depuis, jusqua, limite, finA, copie }) {
   const mots = motsDe(question);
@@ -200,17 +200,15 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
   // la copie est jugée avant d'élargir : un mail supprimé d'Outlook qui a tous les mots vaut mieux qu'une recherche plus vague
   const c = await avant(copie, finA).catch(() => null);
   if (!c) rates.add('copie non recoupée');
-  const deCopie = (c ? c.lignes : []).filter((x) => solide(x, mots));
+  const deCopie = c ? c.lignes : [];
   for (const l of r.lignes.length || deCopie.length ? [] : essais.slice(1)) {
-    try { r = await essai(at, d, l, sources, b, finA); } catch (e) { rates.add(`recherche élargie non faite (${/** @type {any} */ (e).message})`); break; }
+    try { r = await essai(at, d, l, sources, b, finA); } catch (e) { rates.add(`recherche élargie non faite (${dite(e)})`); break; }
     for (const n of r.notes) rates.add(n);
     coupee = coupee || r.coupee; cherches = l;
     if (r.lignes.length) break;
   }
   const elargi = !!r.lignes.length && cherches.length < mots.length;
-  // rien nulle part avec les mots sûrs : ce que la copie a d'approchant, comme avant
-  const reste = r.lignes.length || deCopie.length || !c ? deCopie : c.lignes;
-  const lignes = [...r.lignes, ...reste.filter((x) => !r.lignes.some((y) => memeMail(x, y))).map((x) => ({ ...x, note: HORS_OUTLOOK }))];
+  const lignes = [...r.lignes, ...deCopie.filter((x) => !r.lignes.some((y) => memeMail(x, y))).map((x) => ({ ...x, note: HORS_OUTLOOK }))];
   // les mots dans le titre ou les personnes d'abord, puis les plus récents
   const clefs = cherches.map((m) => nu(debutDe(m)));
   const rang = (/** @type {any} */ l) => { const t = nu(`${l.titre} ${l.personnes}`); return clefs.length && clefs.every((m) => t.includes(m)) ? 0 : 1; };
@@ -228,7 +226,7 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
     lignes: finis.map(({ brut, corps, texte, ...l }) => ({ ...l, meta: { ...l.meta, ...(liens && liens.get(l.id) ? { fiche_id: liens.get(l.id) } : {}) } })),
     complet: !rates.size && !plein,
     notes: [...rates, ...(liens ? [] : ['liens avec les dossiers non lus']), ...(elargi ? [cherches.length === 1 ? `recherche élargie au mot « ${cherches[0]} »` : 'recherche élargie : pas tous les mots'] : []),
-      ...(!r.lignes.length && !deCopie.length && reste.length ? ['recherche approchante dans la copie : pas tous les mots'] : []), ...(plein ? ['liste coupée : préciser la question'] : [])]
+      ...(plein ? ['liste coupée : préciser la question'] : [])]
   };
 }
 
@@ -259,7 +257,7 @@ export async function mailEntier(id, copie, { finA = Date.now() + DUREE_MS } = {
     const fiche = lien && (lien.get(l.id) || lien.get(String(id)));
     return { ...l, meta: { ...l.meta, ...(fiche ? { fiche_id: fiche } : {}) } };
   } catch (e) {
-    if (/** @type {any} */ (e).status !== 404) return secours(`copie de l’appli : Outlook n’a pas répondu (${/** @type {any} */ (e).message})`, 'mail non vérifié, Outlook injoignable');
+    if (/** @type {any} */ (e).status !== 404) return secours(`copie de l’appli : Outlook n’a pas répondu (${dite(e)})`, 'mail non vérifié, Outlook injoignable');
   }
   const c = await copie();
   if (estFixe(fixe)) return c ? { ...c, avertissement: 'absent d’Outlook : copie de l’appli' + ((c.meta || {}).texte_retire ? ', texte plus gardé' : '') } : null;

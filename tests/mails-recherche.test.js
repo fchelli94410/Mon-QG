@@ -69,14 +69,19 @@ async function base(url, o) {
   if (W.basePanne && W.basePanne(u)) return rep('{"code":"57014"}', 500);
   if (/rpc\/qg_chercher/.test(u)) { // comme la vraie fonction : aussi les éléments qui n'ont qu'un des mots, notés moins de 2 points
     const mots = corps.q.toLowerCase().split(/[^\p{L}\p{N}@._-]+/u).filter((w) => w.length > 1), a = (x, w) => pli(`${x.titre} ${x.texte} ${x.personnes}`).includes(pli(w));
+    // note : un seul mot dans le titre donne déjà plus de 2 points dans la vraie base (mesuré), donc la note ne prouve rien
     return rep(W.copie.filter((x) => corps.sources.includes(x.source) && (!corps.depuis || x.quand >= corps.depuis) && (!corps.jusqua || x.quand <= corps.jusqua) && mots.some((w) => a(x, w)))
-      .map((x) => ({ ...x, texte: undefined, extrait: x.texte, score: mots.every((w) => a(x, w)) ? 3 : 0.5 })).sort((x, y) => y.score - x.score).slice(0, corps.limite));
+      .map((x) => ({ ...x, texte: undefined, extrait: x.texte, score: mots.every((w) => a(x, w)) ? 3 : 2.5 })).sort((x, y) => y.score - x.score).slice(0, corps.limite));
   }
   if (/qg_etat\?/.test(u)) return rep(/cle=eq\.mails$/.test(u) && W.dossiers ? [{ valeur: { dossiers: W.dossiers }, maj: 'x' }] : []);
     const eq = /[?&]id=eq\.([^&]+)/.exec(u), dans = /[?&]id=in\.\(([^)]*)\)/.exec(u), src = /source=in\.\(([^)]*)\)/.exec(u);
-  let l = W.copie.filter((x) => (!eq || x.id === eq[1]) && (!dans || dans[1].includes('"' + x.id + '"')) && (!src || src[1].split(',').includes(x.source)) && (!/fiche_id=not\.is\.null/.test(u) || x.fiche_id));
+  const plein = /[?&]or=\(tsv\.fts\(french\)\."([^"]*)",and\(/.exec(u), voulus = plein && plein[1].split(' & ').map((w) => /^\(?'([^']+)':\*/.exec(w)[1]);
+  if (/tsv/.test(u)) assert.ok(plein, 'filtre de mots illisible : ' + u);
+  const borne = (op) => (new RegExp(`quand=${op}\\.([^&]+)`).exec(u) || [])[1], de = borne('gte'), jusque = borne('lte');
+  let l = W.copie.filter((x) => (!voulus || voulus.every((w) => pli(`${x.titre} ${x.texte} ${x.personnes}`).includes(w))) && (!de || x.quand >= de) && (!jusque || x.quand <= jusque) && (!eq || x.id === eq[1]) && (!dans || dans[1].includes('"' + x.id + '"')) && (!src || src[1].split(',').includes(x.source)) && (!/fiche_id=not\.is\.null/.test(u) || x.fiche_id));
   assert.ok(!['PATCH', 'DELETE', 'PUT'].includes(o.method), 'rien d’écrit dans la base');
-  return rep(l);
+  const max = Number((/[?&]limit=(\d+)/.exec(u) || [])[1] || 1e9);
+  return rep([...l].sort((x, y) => String(y.quand).localeCompare(String(x.quand))).slice(0, max));
 }
 beforeEach(async () => {
   W = { mails: [], copie: [], graph: [], base: [], dossiers: DOSSIERS, fixes: {}, invisibles: new Set(), lenteur: 0, front: 0, maxFront: 0 };
@@ -209,7 +214,7 @@ test('mail tout juste arrivé, pas encore visible dans la recherche : pris dans 
   W.invisibles.add(neuf.id); copier(neuf); copier({ ...vu, id: 'AAMk-ancien-000000000002' });
   const r = await X.chercherDirect('bravo', { sources: MAILS });
   assert.deepEqual(objets(r), ['Bravo tout neuf', 'RE: Bravo vu']);
-  W.basePanne = (u) => /rpc/.test(u);
+  W.basePanne = (u) => /rpc|tsv/.test(u);
   const p = await X.chercherDirect('bravo', { sources: MAILS });
   assert.deepEqual([objets(p), p.complet], [['RE: Bravo vu'], false]);
 });
@@ -220,7 +225,7 @@ test('pannes : réponse illisible, jeton absent, 503, copie en panne aussi', asy
     W.panne = panne; const r = await X.chercherDirect('bravo', { sources: MAILS });
     assert.deepEqual([objets(r), r.complet], [['Bravo copie'], false]); assert.match(r.avertissement, /copie de l’appli/);
   }
-  W.basePanne = (u) => /rpc/.test(u); await assert.rejects(X.chercherDirect('bravo', { sources: MAILS }), (e) => /mémoire 500$/.test(e.message) && !/57014|bravo/i.test(e.message)); W.basePanne = null;
+  W.basePanne = (u) => /rpc|tsv/.test(u); await assert.rejects(X.chercherDirect('bravo', { sources: MAILS }), (e) => /mémoire 500$/.test(e.message) && !/57014|bravo/i.test(e.message)); W.basePanne = null;
   W.panne = null; T.oublierJetons(); const f = global.fetch; global.fetch = async (u, o) => (/login\.microsoft/.test(String(u)) ? rep({ error: 'invalid_grant' }, 400) : f(u, o));
   const r = await X.chercherDirect('bravo', { sources: MAILS });
   assert.deepEqual([objets(r), r.complet], [['Bravo copie'], false]); assert.match(r.avertissement, /Outlook à reconnecter/);
@@ -293,22 +298,24 @@ test('mail supprimé pour de bon : trouvé dans la copie, sur toute la période,
   let r = await X.chercherDirect('contrat tango', { sources: MAILS });
   assert.deepEqual([objets(r), r.complet, r.resultats[0].note], [['Contrat Tango signé'], true, 'copie de l’appli, non vu dans cette recherche Outlook']);
   assert.equal(new Set(cherches()).size, 1, 'la copie a tous les mots : pas de recherche plus vague');
-  assert.equal(W.base.find((x) => /rpc/.test(x.url)).corps.depuis, null, 'pas seulement les deux derniers jours');
+  assert.doesNotMatch(W.base.find((x) => /tsv/.test(x.url)).url, /quand=gte/, 'pas seulement les deux derniers jours');
   mail({ objet: 'Alerte Tango', de: 'a@un.fr', quand: il(9) }); copier({ ...mail({ objet: 'Alerte Tango', de: 'b@deux.fr', quand: il(9) }), id: 'AAMk-ancien-jumeau-0001' }); W.mails.pop();
   assert.equal((await X.chercherDirect('alerte tango', { sources: MAILS })).resultats.length, 2, 'même objet, même minute, autre expéditeur : deux mails');
-  // un seul des mots dans la copie : montré seulement quand Outlook n'a rien, et dit
-  r = await X.chercherDirect('tango kilo', { sources: MAILS }); assert.ok(r.resultats.every((x) => !/Contrat/.test(x.titre))); assert.match(r.avertissement, /recherche élargie au mot « tango »/);
-  W.mails.length = 0; r = await X.chercherDirect('contrat quebec', { sources: MAILS });
-  assert.deepEqual(objets(r), ['Contrat Tango signé']); assert.match(r.avertissement, /approchante/);
-  W.basePanne = (u) => /rpc/.test(u); mail({ objet: 'Tango là' });
+  // relecture, G1 : la copie n'a qu'un des mots (noté plus de 2 par la base) : elle n'empêche pas d'élargir et n'est pas montrée à la place
+  W.mails.length = W.copie.length = 0; mail({ objet: 'Résiliation internet' }); W.copie.push({ id: 'mail:tango', source: 'mail_recu', titre: 'Tango', texte: '', personnes: 'P <p@x.fr>', quand: il(3), meta: {} });
+  r = await X.chercherDirect('tango résiliation internet', { sources: MAILS }); assert.deepEqual(objets(r), ['Résiliation internet']); assert.match(r.avertissement, /recherche élargie/);
+  W.mails.length = 0;
+  W.basePanne = (u) => /rpc|tsv/.test(u); mail({ objet: 'Tango là' });
   r = await X.chercherDirect('tango', { sources: MAILS }); assert.deepEqual([objets(r), r.complet], [['Tango là'], false]); assert.match(r.avertissement, /copie non recoupée/);
 });
 
-test('copie pleine de mails qui ont tous les mots = liste coupée ; pleine de mails approchants = non', async () => {
+test('copie pleine = liste coupée ; filtre de la base : tous les mots, français ou simples', async () => {
   for (let i = 0; i < 60; i++) W.copie.push({ id: 'mail:x' + i, source: 'mail_recu', titre: 'Uniforme ' + i, texte: '', personnes: 'P <p@x.fr>', quand: il(20 + i), meta: {} });
   assert.equal((await X.chercherDirect('uniforme', { sources: MAILS, limite: 50 })).complet, false);
   mail({ objet: 'Uniforme victor' });
   const r = await X.chercherDirect('uniforme victor', { sources: MAILS }); assert.deepEqual([objets(r), r.complet], [['Uniforme victor'], true]);
+  assert.equal(X.filtreMots(['échéances', 'a.b@c.fr']), `(tsv.fts(french)."'echeance':* & 'a.b@c.fr':*",and(or(tsv.fts(french)."'echeance':*",tsv.fts(simple)."'echeance':*"),or(tsv.fts(french)."'a.b@c.fr':*",tsv.fts(simple)."'a.b@c.fr':*")))`);
+  assert.match(X.filtreMots(['12']), /^\(tsv\.fts\(french\)\."\('12':\* \| '-12':\*\)"/);
 });
 
 test('vieux mail au texte retiré de la copie : trouvé par un mot de son texte, lu en entier ; Outlook injoignable = dit', async () => {
@@ -358,4 +365,46 @@ test('les autres lecteurs gardent la copie : chercher() et elementComplet() n’
   const { execFileSync } = await import('node:child_process');
   const lecteurs = execFileSync('grep', ['-rlE', '_recherche_directe|_mails_direct', 'api', 'robots', 'scripts'], { encoding: 'utf8' }).trim().split('\n').sort();
   assert.deepEqual(lecteurs, ['api/_mails_direct.js', 'api/_outils_aides.js', 'api/_recherche_directe.js']);
+});
+
+test('jamais complet à tort : suite annoncée, plus de 10 mots, panne en élargissant, fiches coupées ou non lues, date ou source inconnue', async () => {
+  mail({ objet: 'Bravo' });
+  W.panne = ({ chemin, q }) => (chemin === '/me/messages' && q.get('$search') ? rep({ value: [], '@odata.nextLink': 'https://graph.microsoft.com/suite' }) : null);
+  assert.equal((await X.chercherDirect('bravo', { sources: MAILS })).complet, false, 'page courte avec une suite');
+  W.panne = null; mail({ objet: 'un1 deux2 trois3 quatre4 cinq5 six6 sept7 huit8 neuf9 dix10' });
+  let r = await X.chercherDirect('un1 deux2 trois3 quatre4 cinq5 six6 sept7 huit8 neuf9 dix10 onze11', { sources: MAILS }); assert.deepEqual([r.resultats.length, r.complet], [1, false]);
+  let n = 0; W.panne = ({ chemin }) => (/messages$/.test(chemin) && ++n > 2 ? rep({}, 500) : null);
+  r = await X.chercherDirect('zebre yack', { sources: MAILS }); assert.deepEqual([r.resultats, r.complet], [[], false]); assert.match(r.avertissement, /élargie non faite \(Outlook 500\)/);
+  n = 0; W.panne = ({ chemin }) => (/messages$/.test(chemin) && ++n > 2 && /deleted/.test(chemin) ? rep({}, 500) : null);
+  r = await X.chercherDirect('zebre bravo', { sources: MAILS }); assert.equal(r.complet, false); assert.match(r.avertissement, /corbeille : non lu/);
+  W.panne = null; for (let i = 0; i < 20; i++) W.copie.push({ id: 'fichier:' + i, source: 'document', titre: 'Bravo ' + i, texte: '', personnes: '', quand: il(3), meta: {} });
+  for (const sources of [['document'], ['document', 'mail_recu']]) { r = await X.chercherDirect('bravo', { sources }); assert.equal(r.complet, false); assert.match(r.avertissement, /les premiers seulement/); }
+  W.basePanne = (u) => /rpc/.test(u); r = await X.chercherDirect('bravo', {}); assert.deepEqual([objets(r), r.complet], [['Bravo'], false]); assert.match(r.avertissement, /documents non lus \(mémoire 500\)/); W.basePanne = null;
+  await assert.rejects(X.chercherDirect('bravo', { depuis: 'hier' }), /date illisible/); await assert.rejects(X.chercherDirect('bravo', { sources: ['mails'] }), /source inconnue/);
+});
+
+test('appels : un seul nouvel essai, arrêt dès que ça trouve, 8 secondes par appel ; une réponse cassée ne laisse sortir aucun texte', async () => {
+  mail({ objet: 'Contrat internet' }); W.panne = ({ chemin }) => (/messages/.test(chemin) ? rep('', 429, { 'retry-after': '0' }) : null);
+  await X.chercherDirect('bravo', { sources: MAILS }); assert.equal(W.graph.filter((x) => /messages/.test(x.chemin)).length, 4, '2 lieux, 2 essais chacun');
+  W.panne = null; W.graph.length = 0; await X.chercherDirect('contrat internet zoulou', { sources: MAILS }); assert.equal(new Set(cherches()).size, 2); // 3 mots, puis 2 : trouvé, jamais 1 seul
+  W.graph.length = 0; await X.chercherDirect('contrat internet', { sources: MAILS }); assert.equal(new Set(cherches()).size, 1);
+  assert.equal(D.APPEL_MS, 8000); assert.match((await import('node:fs')).readFileSync('api/_mails_direct.js', 'utf8'), /AbortSignal\.timeout\(Math\.min\(APPEL_MS, reste\)\)/);
+  const m = mail({ objet: 'Privé' }); copier(m); W.panne = () => rep('{"id": Mot de passe zorglub');
+  for (const x of [await X.chercherDirect('bravo', { sources: MAILS }), await X.lireDirect('mail:' + m.id)]) { assert.match(x.avertissement, /réponse d’Outlook illisible/); assert.doesNotMatch(JSON.stringify(x), /zorglub|JSON/); }
+});
+
+test('mail entier : brouillon jamais rendu ; ancien identifiant avec deux jumeaux = pas deviné ; nom avec virgule reconnu ; texte coupé à 12 000', async () => {
+  const b = mail({ objet: 'Brouillon', brouillon: true }); assert.equal(await X.lireDirect('mail:' + b.id), null);
+  const m = mail({ objet: 'Jumeau', nom: 'ALPHA, Paul', texte: 'z'.repeat(13000) }), vieux = { ...m, id: 'AAMk-ancien-jumeau-0002' }; copier(vieux);
+  const e = await X.lireDirect('mail:' + vieux.id); assert.equal(e.id, 'mail:' + m.id); assert.ok(e.texte.length <= 12001 && e.texte.length > 11900);
+  assert.equal((await X.chercherDirect('jumeau', { sources: MAILS })).resultats.length, 1, 'nom avec virgule : même mail, une seule ligne');
+  mail({ objet: 'Jumeau', nom: 'ALPHA, Paul' }); assert.match((await X.lireDirect('mail:' + vieux.id)).avertissement, /peut-être déplacé/);
+});
+
+test('outil : échéance de 25 s donnée à la recherche et à l’état, mise à jour bornée au temps restant', async () => {
+  const code = (await import('node:fs')).readFileSync('api/_outils_notes.js', 'utf8');
+  assert.match(code, /chercherDirect\(a\.question, \{ \.\.\.a, fin: debut \+ 25000 \}\), etatVite\(debut \+ 25000\)/);
+  assert.match(code, /const reste = Math\.min\(40000, 55000 - \(Date\.now\(\) - debut\)\);\s+if \(reste > 5000\) waitUntil\(synchroniser\(\{ budgetMs: reste \}\)/);
+  W.lenteur = 400; const t = Date.now(), r = await X.chercherDirect('bravo', { sources: MAILS, fin: Date.now() + 150 }).catch((e) => e);
+  assert.ok(Date.now() - t < 1500); assert.ok(r instanceof Error || r.complet === false);
 });

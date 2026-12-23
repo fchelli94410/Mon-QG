@@ -3,7 +3,7 @@ import { LIASSE_CASES } from '../compta/faits/liasse-cases.js'; // lot C2-2b2b-2
 import {
   notion, withRetry, jetonServeur, MOI_MAIL, createDraft, listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons,
   joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercherDirect,
-  lireDirect, etatMemoire, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
+  lireDirect, etatVite, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
   marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach, sel
 } from './_outils_aides.js';
 
@@ -600,7 +600,7 @@ export const OUTILS = [
       }
       // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
       // lot mails-recherche-1 : 25 s au plus pour toute la réponse ; la mise à jour en arrière-plan n'a que le temps qui reste (60 s par appel)
-      const debut = Date.now(), [r, etat] = await Promise.all([chercherDirect(a.question, { ...a, fin: debut + 25000 }), etatMemoire().catch(() => null)]), { resultats } = r;
+      const debut = Date.now(), [r, etat] = await Promise.all([chercherDirect(a.question, { ...a, fin: debut + 25000 }), etatVite(debut + 25000)]), { resultats } = r;
       const reste = Math.min(40000, 55000 - (Date.now() - debut));
       if (reste > 5000) waitUntil(synchroniser({ budgetMs: reste }).catch(() => {}));
       return {
