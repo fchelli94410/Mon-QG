@@ -177,7 +177,7 @@ export function mesurer({ releves, lignes, etat, comptes, annees, baisses = [], 
     parts[10].push(...metrique10(detail, an));
     for (const e of entites) {
       const siens = releves.filter((r) => e.comptes.has(r.compte) && r.version_lecteur === VERSION_LECTEUR), siennes = actuelles.filter((l) => e.comptes.has(l.compte) && String(l.date_op).startsWith(`${an}-`));
-      const dit = (/** @type {string} */ id, /** @type {Part} */ p) => parts[id].push({ ...p, t: `${e.nom}${annees.length > 1 ? ` ${an}` : ''} : ${p.t}` });
+      const dit = (/** @type {string} */ id, /** @type {Part} */ p) => parts[id].push({ ...p, t: `${e.nom} ${an} : ${p.t}` });
       const j = journalJuste(etat, e.suffixe, an, e.nom === PRINCIPALE ? null : siennes.length);
       const r = reimport(etat, `journal-banque${e.nom === PRINCIPALE ? '' : `-${e.suffixe}`}`, an, siens, nb);
       const d = detail.filter((c) => e.comptes.has(c.id)), copies = d.reduce((s, c) => s + c.copies, 0), dbl = d.reduce((s, c) => s + c.doublons, 0);

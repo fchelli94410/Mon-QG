@@ -1,5 +1,17 @@
 {
   "_note": "Raisons écrites des métriques rouges du tableau « travail pro » (scripts/tableau-pro.mjs, demande de Franck du 21/12/2026 10 h 35). Une métrique rouge sans raison fait échouer la recette (tests/tableau-pro.test.js). Texte seulement, aucun montant.",
+  "_compteur": "Compteur gelé (lot A51d, action 51) : annees_gelees = exercices dont les nombres de cases et de lignes de docs/tableau-nuit.json ne peuvent plus se dégrader ; un exercice gelé le reste. sans_annee = exercice des copies mesurées avant que la mesure de nuit écrive l'année ; à retirer dès que main porte une copie avec année. baisses = changements voulus : { compteur, de, a, date JJ/MM/AAAA, raison }, une ligne par changement, ne sert qu'une fois.",
+  "compteur": {
+    "annees_gelees": [
+      2025
+    ],
+    "sans_annee": {
+      "annee": 2025,
+      "jusqu_au": "2026-12-27T00:00:00Z",
+      "source": "config/annees-jugees.json ne porte que 2025 depuis sa création le 22/12/2026"
+    },
+    "baisses": []
+  },
   "_finies": "Actions ✅ cochées avant la règle « fini quand » (21/12/2026), avec leur preuve dans l'intitulé ; gelées, donc jamais complétées (une action ✅ ne change plus). Liste fermée : toute autre action sans « fini quand » fait échouer la recette.",
   "finiesSansFiniQuand": [
     2,
