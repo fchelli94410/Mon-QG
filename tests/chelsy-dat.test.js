@@ -21,7 +21,10 @@ test('DAT-1 : config CHELSY : entrée « dat » = modèle FCI, motif du compte s
   assert.ok(r.test('2030-01-13 - Relevé DAT 123 - Chelsy Invest.pdf'));
   assert.ok(!r.test('2030-01-13 - CA DAT 123 - Releve au - Chelsy Invest.pdf'), 'copie du compte suivi');
   const suivi = JSON.parse(readFileSync(new URL('../config/comptes-suivis.json', import.meta.url), 'utf8')).comptes.find((x) => x.id === 'chelsy-ca-dat');
-  assert.ok(new RegExp(suivi.motif).test('2030-01-13 - Relevé DAT 9342 - Chelsy Invest.pdf') && r.test('2030-01-13 - Relevé DAT 9342 - Chelsy Invest.pdf'));
+  const fin = (/\\d\*(\d+) - /.exec(suivi.motif) || [])[1]; // fin du n° lue dans la config du compte suivi, jamais écrite ici
+  assert.ok(fin, 'motif du compte suivi lisible');
+  const nom = `2030-01-13 - Relevé DAT ${fin} - Chelsy Invest.pdf`;
+  assert.ok(new RegExp(suivi.motif).test(nom) && r.test(nom));
   assert.ok(!/\d{6,}/.test(e.motif), 'aucun n° de contrat dans le motif');
   assert.ok(entreesDe('FCI').some((x) => x.id === 'dat' && x.compte === 'fci-ca-courant'), 'FCI inchangé');
 });
