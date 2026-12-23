@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { testVraisSocietes } from './aide-reglages-prives.js';
+import { testVraisLmnp, testVraisSocietes } from './aide-reglages-prives.js';
 const { BASE, fusion, valeur, lireMontantFr, baseAffichee, modifierCommun } = await import('../api/_commun.js');
 const P = await import('../api/_perso.js');
 const F = await import('../api/_fci.js');
@@ -138,7 +138,7 @@ testVraisSocietes('B2 : report des pertes : jamais négatif, plafond 1 M€ + 50
 });
 
 // ---------- B3 : seuil de recouvrement ----------
-test('B3 : impôt sur le revenu sous 61 € → 0 € à payer (seuil dans config/fiscalite.json)', () => {
+testVraisLmnp('B3 : impôt sur le revenu sous 61 € → 0 € à payer (seuil dans config/fiscalite.json)', () => {
   const d = { ...P.anneeEstimee(), pinel: 0 };
   let vu = 0;
   for (let g = 8000; g <= 16000; g += 50) {

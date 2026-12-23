@@ -10,10 +10,10 @@ import { applicabiliteRecalculee, donneesAgendaFEC, SEUIL_DAS2 } from '../api/_a
 import { echeances } from '../api/_calendrier.js';
 import { autresRevenusActivite, origineAutresRevenus, seuilsLMNP } from '../api/_controles_compta.js';
 import { CALENDRIER, LMNP } from '../api/_config.js';
-import { persoBrut } from './aide-reglages-prives.js';
+import { persoBrut, testVraisLmnp } from './aide-reglages-prives.js';
 
 // ---------- L5 ----------
-test('L5 : date de mise en location lue dans cumulOuverture.parBien[].debutAmortissement, avec sa source, pour les 5 biens', async () => {
+testVraisLmnp('L5 : date de mise en location lue dans cumulOuverture.parBien[].debutAmortissement, avec sa source, pour les 5 biens', async () => {
   const d = await datesMiseEnLocation();
   assert.deepEqual(Object.keys(d).sort(), ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice']);
   assert.equal(d.Arles, '2019-02-05');
@@ -333,7 +333,7 @@ test('F1 : relevé commencé le 20/07 d’un compte ouvert le 06/07 : « relevé
   assert.match(j2.raison, /relevé lu du 06 au 10\/07\/2026, du 15 au 31\/07\/2026, manque du 11 au 14\/07\/2026/);
 });
 
-test('M5 : ouverture prouvée par la première opération (virement d’ouverture) ; une opération avant la date déclarée = alerte', () => {
+testVraisLmnp('M5 : ouverture prouvée par la première opération (virement d’ouverture) ; une opération avant la date déclarée = alerte', () => {
   for (const c of SOUS) assert.match(/** @type {any} */ (LMNP).comptesPointes.find((x) => x.compte === c).preuveOuverture, /première opération : virement d'ouverture .* le 06\/07\/2026/, c);
   const releves = relevesBunq();
   assert.ok(releves.filter((r) => SOUS.includes(r.compte)).every((r) => r.premiere === '2026-07-06'), 'première opération lue = date d’ouverture');

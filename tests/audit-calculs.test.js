@@ -1,7 +1,7 @@
 // 20/11 : audit des calculs — chaque défaut trouvé est bloqué par un test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { testVraisSocietes, testVraisPerso } from './aide-reglages-prives.js';
+import { testVraisLmnp, testVraisPerso, testVraisSocietes } from './aide-reglages-prives.js';
 const { BASE, fusion, valeur } = await import('../api/_commun.js');
 const { etatPerso, estimerAnnee: perso26 } = await import('../api/_perso.js');
 const { estimerAnnee: chelsy26, etatChelsy } = await import('../api/_chelsy.js');
@@ -53,7 +53,7 @@ test('LMNP : taux d’impôt absent → 30 % par défaut, pas 0 %', () => {
 test('LMNP : une durée « 0 an » ne donne pas une dotation infinie', () => {
   assert.ok(Number.isFinite(dotationAchat(100000, '2026-03-01', '0 ans', 2026).dotation));
 });
-test('base commune : nombre saisi en texte lu correctement, négatif ignoré', () => {
+testVraisLmnp('base commune : nombre saisi en texte lu correctement, négatif ignoré', () => {
   assert.equal(valeur(fusion(BASE, { 'flux.per_ag2r.annees.2026': '3 690,00' }), 'per_ag2r', 2026), 3690);
   assert.equal(valeur(fusion(BASE, { 'flux.per_ag2r.annees.2026': -5 }), 'per_ag2r', 2026), 3688.3);
   assert.equal(valeur(BASE, 'per_ag2r', 2026), 2 * 599.15 + 2490);

@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const L = await import('../api/_lmnp.js');
 const CPT = await import('../api/_compta.js');
@@ -53,7 +54,7 @@ async function vite(f) {
 }
 const lire = async () => { const d = await L.chiffresLMNP('t', { an: 2026, frais: true }); return { d, p: L.projeter(d, { tmi: 30 }) }; };
 
-test('audit 9 : point de départ juste (FEC 2025 lu, provision couverte par un point réglé) → fiable', () => vite(async () => {
+testVraisLmnp('audit 9 : point de départ juste (FEC 2025 lu, provision couverte par un point réglé) → fiable', () => vite(async () => {
   fauxOneDrive();
   const { d, p } = await lire();
   assert.equal(d.sourcesNonLues, undefined);

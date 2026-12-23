@@ -9,10 +9,11 @@
 // Règles pures, sans réseau (tests/ecart-n1.test.js). Montants en euros.
 import { classer } from './_liasse_is.js';
 import { LIASSE_IS, COMMUN } from './_config.js';
+import { siLu } from './_prive.js';
 
 /** @type {{ pourcent: number, euros: number, verifier: { pourcent: number, euros: number } }} */
 export const SEUILS = /** @type {any} */ (COMMUN).seuilsEcartN1;
-const EXPLICATIONS = /** @type {any} */ (COMMUN).ecartsExpliques || [];
+const EXPLICATIONS = siLu(() => /** @type {any} */ (COMMUN).ecartsExpliques || []);
 
 /** Seuil unique (contrôle des liasses et feuille de contrôle) : écart d'au moins « euros » € ET de plus de « pourcent » (nouveau ou disparu : les euros seuls). */
 export function ecartNotable(n, n1, seuils = SEUILS) {

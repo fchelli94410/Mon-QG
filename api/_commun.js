@@ -8,9 +8,10 @@ const G = 'https://graph.microsoft.com/v1.0';
 // 20/11 (contre-audit) : lecture OneDrive commune avec l'outil LMNP (module sans dépendance, pas de boucle d'import)
 import { cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { COMMUN as CONFIG_COMMUN } from './_config.js';
+import { siLu } from './_prive.js';
 
 // 04/12 : clés de partage et chiffres partagés (avec leur source) dans config/commun.json (rien d'écrit en dur ici).
-export const BASE = CONFIG_COMMUN.base;
+export const BASE = siLu(() => CONFIG_COMMUN.base);
 
 const arrondi = (x) => Math.round(x * 100) / 100;
 
@@ -120,7 +121,7 @@ export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
 // ch = chiffres LMNP (montants en centimes, lignes par bien). Rend une ligne par chiffre partagé connu pour l'année.
 /** @type {Array<{ flux: string[], part?: string, bien: string, sens: string, mots: RegExp, sauf?: RegExp } & Record<string, any>>} */
 const CONTROLES = /** @type {any} */ (CONFIG_COMMUN.controles); // config/commun.json (« mots » et « sauf » compilés en expressions)
-const ECARTS_EXPLIQUES = CONFIG_COMMUN.ecartsExpliques || []; // écarts acceptés, chacun avec sa cause écrite
+const ECARTS_EXPLIQUES = siLu(() => CONFIG_COMMUN.ecartsExpliques || []); // écarts acceptés, chacun avec sa cause écrite
 export function controleCommun(ch, base, an) {
   const out = [];
   for (const c of CONTROLES) {

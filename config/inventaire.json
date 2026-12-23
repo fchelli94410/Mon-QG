@@ -420,6 +420,7 @@
   "api/_plan_b.js": "anciens-controles",
   "api/_porte.js": "gardes-compta",
   "api/_pret_papier.js": "partage",
+  "api/_brut.js": "organisation",
   "api/_prive.js": "organisation",
   "api/_push.js": "organisation",
   "api/_question_lien.js": "collecte",

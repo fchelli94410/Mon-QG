@@ -1,0 +1,174 @@
+{
+  "lot": "72e-retrait-lmnp",
+  "demande": [
+    "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : LMNP (immobilisations, prix d'achat, liasses, amortissements déduits, déficits, écarts, points réglés chiffrés) et chiffres partagés entre LMNP, sociétés et perso ; l'appli affiche exactement la même chose"
+  ],
+  "existant": "En ligne : méthode prouvée pour les impôts perso (72c, contrôlée) ; sociétés (72d, tests verts, mise en ligne en cours). config/lmnp.json est lu par api/_config.js et, en plus, directement par sept autres modules (deux de compta/preuves, cinq de api/) ; config/commun.json par api/_config.js, et par deux lectures directes de réglages sans montant. Mesuré sur une copie du dépôt, blocs vidés : sept lectures dès le chargement d'un module, qui arrêteraient robots et programmes du PC ; une fois ces 7 lectures mises à la demande, 408 modules sur 408 hors écrans FCI et Chelsy se chargent sans jeu ; suite sans jeu : aucune pile ne passe par robots/, pc/ ou scripts/, une seule famille par compta/preuves/fin-lmnp.js (empreinte des réglages, calcul fait par le serveur) ; avec le vrai jeu, 21 essais à adapter (lectures directes, limite de 700 lignes) ; avec un jeu inventé cohérent, une trentaine d'essais de vrais montants en plus.",
+  "methode": "Comparé : A) garder les montants dans le dépôt, chiffrés : clé à poser partout, ne met pas en base, écarté ; B) donner la base aux robots GitHub : inutile, aucun ne lit ces montants, écarté ; C) retenu : même méthode que 72c et 72d, 0 €, aucune lecture en plus au réveil. Une seule porte de lecture : api/_brut.js rend config/lmnp.json posé et gardé aux sept modules qui le lisaient en direct ; charger() de api/_config.js garde aussi. Lecture au chargement : siLu() de api/_prive.js rend la valeur si le jeu est là (rien ne change en ligne), sinon un objet qui s'arrête au premier usage avec le message fixe. Chemin par identifiant (biens.id=<bien>.prixAchatHorsTerrain, comptesPointes.compte=<compte>.preuveOuverture) au lieu du rang, car un prix null est une valeur normale ; un seul résolveur, acces() de api/_prive.js, remplace les six découpages de chemin (pose, garde, préparation, construction, essais). Blocs : lmnp.json : plaquettes, plaquettesCorrigees, deficitsParOrigine, cumulOuverture, deduitsHistorique, ecartsGrandLivreFEC, provisionsInitiales, copieTest, immobilisations, prixAchatHorsTerrainNote, cashflow._banqueAttendue, prix d'achat et sa source par bien, quatre preuves d'ouverture, la liste entière des points réglés (reglesInitiales : sujets, mots et preuves portent des montants), et les phrases à montants : biens.id=montevrain.prets.fin=2025-12.source, biens.id=saintmaurice.prets.banque=BRED.assuranceSource, cashflow._fraisGestionnaire ; commun.json : base, ecartsExpliques. Essai nouveau : aucun nombre du vrai jeu (ses phrases comprises), aucun montant à centimes et aucun chiffre suivi de € ou EUR ne reste dans ces deux fichiers, hors une courte liste d'exceptions écrite avec sa raison (120 nuits, numéro de dossier, articles de loi, motifs de lecture). Restent publics : réglages de lecture, quotes-parts, durées, seuils.",
+  "preuve_de_fin": "Essai : réglages vidés plus vrai jeu = fichiers d'avant à l'identique (même texte, même empreinte des réglages, donc aucun recalcul lancé) ; suite complète verte avec le vrai jeu, puis avec l'exemple ; essais d'écran verts avec l'exemple ; après mise en ligne, journal « réglages privés : lus » avec les cinq fichiers, aucun « réglage privé non lu », et le premier Classement de l'horaire suivant se termine sans cette erreur ; plus aucun montant dans config/lmnp.json et config/commun.json, vérifié par l'essai.",
+  "cas_reels": [
+    {
+      "cas": "Écrans LMNP, bilan, liasse, amortissements et plan par appartement, année close 2025 et 2026",
+      "attendu": "mêmes chiffres : réglage vidé plus jeu = fichier d'avant à l'identique",
+      "piege": false
+    },
+    {
+      "cas": "Module qui lit un bloc dès son chargement (base commune, points réglés, provisions, écarts expliqués, immobilisations et leur empreinte, empreinte des réglages de fin LMNP)",
+      "attendu": "siLu() : valeur normale avec le jeu ; sans jeu, chargement réussi et arrêt au premier usage",
+      "piege": true
+    },
+    {
+      "cas": "Lecture directe de config/lmnp.json par sept modules, hors de la pose et de la garde",
+      "attendu": "tous passent par api/_brut.js ; essai : plus aucune lecture directe d'un fichier listé hors api/_config.js et api/_brut.js, sauf réglage sans montant nommé dans l'essai",
+      "piege": true
+    },
+    {
+      "cas": "Empreinte des réglages rangée avec les calculs en base (fin LMNP, tableau du cabinet)",
+      "attendu": "même empreinte qu'avant : aucun recalcul complet déclenché ; essai sur le vrai jeu",
+      "piege": true
+    },
+    {
+      "cas": "Robots GitHub (Classement, journal, pointage, sites, OHM, sauvegarde) et programmes du PC sans jeu",
+      "attendu": "se chargent et rendent les mêmes cases (72c-6) ; une demande d'un bloc retiré s'arrête avec le message fixe",
+      "piege": true
+    },
+    {
+      "cas": "Un bien est ajouté ou déplacé dans la liste des biens",
+      "attendu": "chemin par identifiant : le prix ne va jamais sur un autre bien ; identifiant absent = arrêt à l'essai",
+      "piege": true
+    },
+    {
+      "cas": "Une entrée insérée avant dans comptesPointes ou dans les prêts d'un bien",
+      "attendu": "comptes par nom, prêts par une clé unique dans le bien (date de fin, banque) ; essai : chaque chemin listé tombe sur un null ; un identifiant absent ou en double = rouge, jamais ignoré",
+      "piege": true
+    },
+    {
+      "cas": "Un identifiant de bien ou de compte renommé",
+      "attendu": "chemin introuvable : construction refusée et essai rouge, au lieu de rien",
+      "piege": true
+    },
+    {
+      "cas": "Une valeur privée à corriger ou une année à ajouter plus tard (plaquettes, provisions)",
+      "attendu": "procédure écrite en tête de scripts/reglages-prives.mjs : copie complète avec tous les chemins, nouvelle ligne en base avant l'envoi en recette, nouvelle empreinte, jeu de test rechiffré ; empreinte sans ligne en base = construction refusée",
+      "piege": true
+    },
+    {
+      "cas": "Essais existants limités aux trois premiers fichiers",
+      "attendu": "72c-1 passe à cinq fichiers ; 72a-9 surveille aussi lmnp.json et commun.json ; 72c-6 charge aussi pointage et sites",
+      "piege": true
+    },
+    {
+      "cas": "Prix d'achat null d'un nouveau bien (« à renseigner »)",
+      "attendu": "reste null, valeur normale : seul un chemin listé est un repère",
+      "piege": true
+    },
+    {
+      "cas": "Test Array.isArray ou ?? sur un bloc non lu, qui le prendrait pour vide",
+      "attendu": "l'objet d'arrêt n'est jamais vide en silence : lecture, énumération, longueur, copie et JSON s'arrêtent ; essai sur chaque usage ; seuls typeof, comparaison et test de vérité ne s'arrêtent pas (écrit en commentaire), sans effet en ligne où un jeu absent arrête la construction",
+      "piege": true
+    },
+    {
+      "cas": "Une autre erreur pendant une lecture au chargement",
+      "attendu": "siLu() ne retient que l'arrêt « réglage privé non lu » ; toute autre erreur passe",
+      "piege": true
+    },
+    {
+      "cas": "Objet lu par deux modules et modifié par l'un (compilation, garde)",
+      "attendu": "api/_brut.js rend sa propre copie ; essai",
+      "piege": true
+    },
+    {
+      "cas": "api/_compta_base.js est à une ligne de la limite de 700",
+      "attendu": "aucune ligne de plus",
+      "piege": true
+    },
+    {
+      "cas": "Un autre lot (fil LMNP, 52 factures) change lmnp.json pendant ce lot",
+      "attendu": "fil prévenu avant ; copie comparée à config/ après la dernière fusion ; différence dans un bloc = nouvelle copie, nouvelle empreinte",
+      "piege": true
+    },
+    {
+      "cas": "Fil LMNP qui travaille sans la clé",
+      "attendu": "il garde la suite avec le jeu inventé ; une trentaine d'essais de vrais montants sautés chez lui avec la raison, toujours lancés en recette",
+      "piege": true
+    },
+    {
+      "cas": "Exemple inventé faux pour la comptabilité",
+      "attendu": "dotations recalculées depuis valeur, durée et date, sous-totaux et totaux égaux, cumul par bien, chaîne 39 C et liasse qui se suivent ; essai de cohérence",
+      "piege": true
+    },
+    {
+      "cas": "Exemple inventé qui trahirait un montant, un nom, une date d'achat ou une source",
+      "attendu": "essai 72c-7 sur les cinq fichiers ; désignations et numéros inventés, jours d'achat changés",
+      "piege": true
+    },
+    {
+      "cas": "Test d'une autre personne (T13) et réglages vides",
+      "attendu": "le jeu est neutralisé comme config/ ; arrêt clair si vides",
+      "piege": true
+    },
+    {
+      "cas": "tests/lmnp.mjs et tests/audit écrits sur les vrais montants",
+      "attendu": "lancés avec le vrai jeu en recette, sautés avec la raison sinon",
+      "piege": true
+    },
+    {
+      "cas": "Un des cinq jeux illisible pendant la construction",
+      "attendu": "construction arrêtée, ancienne version gardée ; aucun fichier partiel",
+      "piege": true
+    },
+    {
+      "cas": "Cinq lectures pendant la construction au lieu de trois, base chargée",
+      "attendu": "une ligne par fichier, lue par sa clé : environ 45 Ko en tout, une fois par mise en ligne",
+      "piege": true
+    },
+    {
+      "cas": "Emballage Vercel : fichier de config lu par un nom littéral",
+      "attendu": "api/_brut.js écrit le nom en clair ; essai qui charge les modules, puis journal en ligne",
+      "piege": true
+    },
+    {
+      "cas": "Exposition pendant le chiffrement",
+      "attendu": "le texte clair poussé une fois contient ce qui est déjà public dans config/ : rien de neuf",
+      "piege": true
+    },
+    {
+      "cas": "Retour arrière après la mise en ligne",
+      "attendu": "git revert remet les blocs dans config/, qui gagne sur le jeu",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse coupée ou autre empreinte : 3 essais, puis construction arrêtée, ancienne version gardée",
+    "service_sature": "3 essais de 10 secondes par fichier, puis construction arrêtée, ancienne version gardée",
+    "donnee_absente": "ligne absente : construction arrêtée ; hors de l'appli, repère vide lu : arrêt avec un message sans valeur"
+  },
+  "limites": "L'historique public garde les anciennes valeurs (dit sur la carte). Des essais et des documents portent encore de vrais montants recopiés. Restent dans config/, pour les lots suivants : decisions-ecarts, tri, profil, sites-depart, phrases de calendrier et de gestion, reste de perso.json, noms dans les règles de relevés et les biens (villes, banques, gérants, locataires), numéros et libellés de prêt, quotes-parts des biens.",
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (23/12/2026)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » (agent indépendant, 23/12/2026, avant le code) : montants restés dans des phrases, chemins par rang, procédure de changement absente ; fiche corrigée. Deuxième avis, autre agent, même jour : « pro », aucun GRAVE ; deux fichiers parcourus en entier ; aucun robot, script ou programme du PC n'appelle un calcul lisant un bloc retiré. Ses MOYEN intégrés ici : essai qui refuse aussi un montant rond suivi de € et les nombres des phrases du jeu, prêts désignés par une clé unique (date de fin ou banque) et non leur rang, chemins des phrases écrits en entier."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "72c en ligne et contrôlée le 23/12 à 11 h 24 ; 72d : tests et écrans de la recette verts (passage 51324877544), à contrôler en ligne avant d'envoyer ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune des 20 branches les plus récentes ne change lmnp.json ni commun.json face à recette (23/12, 13 h) ; fil LMNP à prévenir avant de vider, à revoir après la dernière fusion"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "ajout en base permis par le oui de la carte ; clé de test donnée à la recette ; chiffrement déjà utilisé pour perso et les sociétés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "écran vide ou faux : construction refusée ; robot arrêté : essai à blanc sans jeu sur 408 modules ; recalcul en base : empreintes comparées ; deux passages complets de la suite"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : config/ rempli gagne, les lignes en base restent"
+    }
+  }
+}
