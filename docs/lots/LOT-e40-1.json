@@ -8,7 +8,7 @@
   "relu": "d6771255852fc6c09739d43418bf0dc576be2836",
   "rapport": "docs/lots/LOT-e40-1-relecture.md",
   "rapport_sha256": "4011ff4ba4d07c7827739a08383f13ac88bf63f90db977a66b035661e3a69ec2",
-  "regles_comptables": "aucune règle de calcul : aucun montant calculé ni changé ; statuts de constat seulement. DSAE comparée au jeu « statutbic » déjà relu (CSS art. L611-1, 6°) ; 5GA … 5GJ = exercice - 10 … - 1 (brochure 2042-C-PRO 2026), dit dans la raison",
+  "regles_comptables": "aucune : aucun montant calculé ni changé, statuts de constat seulement ; DSAE comparée au jeu « statutbic » déjà relu (CSS art. L611-1, 6°) ; 5GA … 5GJ = exercice - 10 … - 1 (brochure 2042-C-PRO 2026), dit dans la raison",
   "fin": {
     "points": [
       {
