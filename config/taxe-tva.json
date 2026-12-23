@@ -59,7 +59,7 @@
         "delaiBanque": 7,
         "reglesBanque": ["booking"],
         "vente": "ventes",
-        "_vente": "Lot A-55c : étiquette de la facture de la plateforme qui donne le loyer (jeux ci-dessus) ; elle doit égaler, au centime, la somme (Montant + taxe négative) des séjours partis le même mois, sinon le versement reste à prouver. Versement classé directement au 706 : la vente est le net ; admis seulement si ce bien n'a aucune facture de la plateforme dans l'exercice.",
+        "_vente": "Lot A-55c : étiquette de la facture de la plateforme qui donne le loyer (jeux ci-dessus) ; elle doit égaler, au centime, la somme (Montant + taxe négative) des séjours partis le même mois, sinon le versement reste à prouver. Versement classé directement au 706 : à prouver dès que des factures (jeux) sont configurées, car la vente serait peut-être comptée deux fois.",
         "_releve": "Lot A-55-56 : la preuve est le récapitulatif mensuel des versements (colonne « Taxe de séjour » négative = retenue par Booking ; Montant + taxe + commission + frais = Net), séjour par séjour contre le relevé des réservations du jeu « nuits ». attendu = valeurs imprimées admises (liste fermée, lues sur les relevés réels) ; delaiBanque = jours entre le versement et la ligne de banque ; reglesBanque = règles de config/classement.json qui reconnaissent un versement de Booking (un loyer du même montant ne prouve rien)."
       },
       "conciergerie": {

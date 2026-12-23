@@ -9,7 +9,8 @@
 //    commission + frais = net, au centime) ; un même ensemble de séjours donne les nuits ET le nombre du relevé fiscal annuel (seuls
 //    les séjours à cheval sur deux années peuvent en être absents) ; le Montant imprimé INCLUT la taxe : hors du 706 seulement si le
 //    net versé est, au centime, une ligne de banque de la plateforme ET si la facture du mois du départ porte des ventes égales à la
-//    somme (Montant + taxe négative) des séjours partis ce mois (lot A-55c) ;
+//    somme (Montant + taxe négative) des séjours partis ce mois (lot A-55c) ; ligne de banque classée
+//    directement au 706 : admise seulement sans facture de la plateforme configurée ;
 //  - autres plateformes d'une conciergerie : l'export d'un autre profil Airbnb, complet si Σ Airbnb + Σ Booking payés dans l'année =
 //    total perçu imprimé sur la facture annuelle de la conciergerie, au centime ;
 //  - Airbnb (profil principal et autre profil) : un séjour à cheval sur le 31/12 est jugé aussi (lignesACheval), et l'export doit être
@@ -325,27 +326,25 @@ const lignesVersements = (/** @type {any[]} */ pieces) => pieces.flatMap((p) => 
  * centime, la somme (Montant + taxe, la taxe étant négative) de tous les séjours du bien partis ce mois. Une facture lue mais à prouver
  * bloque son mois, ou tous les mois si le sien n'est pas lu.
  * @param {string} bien @param {any} cfg @param {any} ctx @param {string} mois @param {any[]} lignes versements lus du bien @param {(l: any) => boolean} retenue
- * @returns {{ raison: string | null, sansFacture?: boolean }} raison null = prouvée ; sansFacture = aucune facture, même douteuse, n'a pu porter cette vente
+ * @returns {string | null} raison ; null = prouvée
  */
 function venteDuMois(bien, cfg, ctx, mois, lignes, retenue) {
   const ids = cfg.jeux || [], jeux = ids.map((/** @type {string} */ id) => ctx.factures[id]);
-  if (!ids.length) return { raison: 'aucune facture de la plateforme configurée : vente du mois non contrôlée', sansFacture: true };
-  if (jeux.some((/** @type {any} */ j) => !j)) return { raison: 'factures de la plateforme pas encore rangées : vente du mois non contrôlée' };
+  if (!ids.length) return 'aucune facture de la plateforme configurée : vente du mois non contrôlée';
+  if (jeux.some((/** @type {any} */ j) => !j)) return 'factures de la plateforme pas encore rangées : vente du mois non contrôlée';
   const douteuse = jeux.some((/** @type {any} */ j) => (j.a_prouver || []).some((/** @type {any} */ x) => x.doc && (!x.periode || x.periode === mois)));
-  if (douteuse) return { raison: `facture de la plateforme à prouver pour ${mois} (ou de mois non lu) : vente du mois non contrôlée` };
-  if (jeux.some((/** @type {any} */ j) => !cfg.vente || j.revenu !== cfg.vente)) return { raison: 'le loyer lu sur les factures de la plateforme n\'est pas l\'étiquette contrôlée : vente du mois non contrôlée' };
+  if (douteuse) return `facture de la plateforme à prouver pour ${mois} (ou de mois non lu) : vente du mois non contrôlée`;
+  if (jeux.some((/** @type {any} */ j) => !cfg.vente || j.revenu !== cfg.vente)) return 'le loyer lu sur les factures de la plateforme n\'est pas l\'étiquette contrôlée : vente du mois non contrôlée';
   const f = jeux.flatMap((/** @type {any} */ j) => j.lignes).filter((/** @type {any} */ x) => x.periode === mois && memeBien(x.bien, bien));
-  // « sans facture » ne vaut preuve (versement au 706) que pour un mois de l'exercice et un bien sans aucune facture de l'exercice : une facture
-  // peut couvrir plusieurs mois (seul son premier mois est rangé), et celles des autres exercices ne sont pas lues ici
-  if (!f.length) return { raison: `facture de la plateforme de ${mois} absente pour ce bien : vente du mois non contrôlée`, sansFacture: mois.startsWith(`${ctx.an}-`) && !jeux.some((/** @type {any} */ j) => j.lignes.some((/** @type {any} */ x) => memeBien(x.bien, bien))) };
-  if (f.length > 1) return { raison: `${f.length} factures de la plateforme pour ${mois} : vente du mois non contrôlée` };
+  if (!f.length) return `facture de la plateforme de ${mois} absente pour ce bien : vente du mois non contrôlée`;
+  if (f.length > 1) return `${f.length} factures de la plateforme pour ${mois} : vente du mois non contrôlée`;
   const ventes = f[0].montants && f[0].montants[cfg.vente], l = lignes.filter((x) => String(x.depart).startsWith(`${mois}-`));
-  if (!Number.isInteger(ventes)) return { raison: `ventes de la facture de ${mois} non lues` };
-  if (new Set(l.map((x) => x.reference)).size !== l.length) return { raison: `séjour de ${mois} sur deux lignes de versement : vente du mois non contrôlée` };
-  if (!l.every(retenue)) return { raison: `séjour de ${mois} sans taxe retenue : vente du mois non contrôlée` };
+  if (!Number.isInteger(ventes)) return `ventes de la facture de ${mois} non lues`;
+  if (new Set(l.map((x) => x.reference)).size !== l.length) return `séjour de ${mois} sur deux lignes de versement : vente du mois non contrôlée`;
+  if (!l.every(retenue)) return `séjour de ${mois} sans taxe retenue : vente du mois non contrôlée`;
   const brut = l.reduce((t, x) => t + x.montant, 0), taxe = l.reduce((t, x) => t + x.taxe, 0);
-  if (ventes === brut + taxe) return { raison: null };
-  return { raison: ventes === brut ? `ventes de la facture de ${mois} égales aux Montants, taxe comprise : la taxe est dans la vente` : `ventes de la facture de ${mois} différentes de la somme des séjours sans la taxe` };
+  if (ventes === brut + taxe) return null;
+  return ventes === brut ? `ventes de la facture de ${mois} égales aux Montants, taxe comprise : la taxe est dans la vente` : `ventes de la facture de ${mois} différentes de la somme des séjours sans la taxe`;
 }
 
 /** @param {any} b @param {string} pl @param {any} cfg @param {any} ctx */
@@ -390,7 +389,8 @@ export function depuisVersements(b, pl, cfg, ctx) {
   }
   // 706 : le net versé (sans la taxe) doit être, au centime, une ligne de banque reconnue par une règle de la plateforme (un loyer du même
   // montant ne prouve rien), chaque ligne du versement doit montrer sa taxe retenue, et la vente ne doit pas contenir la taxe : ligne classée
-  // en compte intermédiaire = la vente est la facture du mois du départ (venteDuMois) ; ligne classée au 706 = la vente est le net lui-même
+  // en compte intermédiaire = la vente est la facture du mois du départ (venteDuMois) ; ligne classée au 706 = la vente est le net lui-même,
+  // admis seulement si aucune facture de la plateforme n'est configurée (sinon la même vente pourrait être comptée deux fois)
   const regles = cfg.reglesBanque || [], sure = (/** @type {any} */ l) => l.statut === 'classee' && l.journal_ok === true;
   const banque = ctx.classement ? ctx.classement.lignes.filter((/** @type {any} */ l) => (/^706/.test(String(l.pcg || '')) || l.type === 'intermediaire') && regles.includes(l.regle) && sure(l) && l.bien && memeBien(l.bien, b.id)) : [], pris = new Set();
   const retenue = (/** @type {any} */ x) => x.taxe < 0 && x.devise === ctx.lecture.devise && x.montant + x.taxe + x.commission + x.frais === x.net;
@@ -400,8 +400,8 @@ export function depuisVersements(b, pl, cfg, ctx) {
     const trouve = banque.find((/** @type {any} */ x) => !pris.has(x.id) && x.montant === net && x.date >= l[0].date && x.date <= plusJours(l[0].date, cfg.delaiBanque));
     if (!trouve) { ctx.aProuver706(b.id, pl, l[0].cle, 'taxe comprise dans le Montant imprimé ; net versé introuvable au centime sur une ligne de banque de la plateforme'); continue; }
     pris.add(trouve.id);
-    const direct = /^706/.test(String(trouve.pcg || '')), mois = [...new Set(l.map((x) => String(x.depart).slice(0, 7)))].sort();
-    const refus = mois.map((m) => venteDuMois(b.id, cfg, ctx, m, lignes, retenue)).map((x) => (direct ? (x.sansFacture ? null : 'versement classé au 706 alors que la vente est peut-être aussi sur une facture de la plateforme (lue, douteuse ou d\'un autre exercice)') : x.raison)).find(Boolean);
+    const mois = [...new Set(l.map((x) => String(x.depart).slice(0, 7)))].sort(), direct = /^706/.test(String(trouve.pcg || ''));
+    const refus = direct ? ((cfg.jeux || []).length ? 'versement classé au 706 alors que le loyer vient des factures de la plateforme : vente peut-être comptée deux fois' : null) : mois.map((m) => venteDuMois(b.id, cfg, ctx, m, lignes, retenue)).find(Boolean);
     if (refus) ctx.aProuver706(b.id, pl, l[0].cle, refus);
   }
   // nuits de l'année versées une autre année : produit de l'année quand même (décision « lmnp-sejours-a-cheval »), sans ligne de banque de l'année

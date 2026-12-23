@@ -284,16 +284,10 @@ test('A-55c : ligne de banque douteuse, d\'une autre règle ou d\'un autre bien 
   assert.equal(dbl.length, 3); assert.match(dbl[0], /sur deux lignes de versement/);
 });
 
-test('A-55c : virement classé au 706 : la vente est le net ; refusé si une facture du même mois existe ou est douteuse', () => {
-  const d = PAYES.map((x) => ({ ...x, type: null, pcg: '706300' }));
-  assert.deepEqual(vente([V1, V2], d, { lignes: [] }), []);
-  for (const f of [{ lignes: [fac('2025-08', 20000)] }, { lignes: [], a_prouver: [{ doc: 'x', periode: '2025-08' }] }, { lignes: [], a_prouver: [{ doc: 'x', periode: null }] }, null]) { // inventé
-    const r = vente([V1, V2], d, f); assert.equal(r.length, 2); assert.match(r[0], /peut-être aussi sur une facture/);
-  }
-  // facture de juillet-août rangée sous juillet ; séjour parti l'année d'avant : jamais « sans facture »
-  assert.equal(vente([V1, V2], d, { lignes: [fac('2025-07', 20000)] }).length, 2); assert.deepEqual(vente([V1, V2], d, { lignes: [fac('2025-07', 20000, 'b2')] }), []); // inventé
-  const vieux = vente([V1, V2, lbk('9', '28 déc. 2024', '30 déc. 2024', { le: '3 janv. 2025' })], [...d, { ...d[0], id: 'Z', date: '2025-01-04' }], { lignes: [] });
-  assert.equal(vieux.length, 1); assert.match(vieux[0], /d'un autre exercice/);
+test('A-55c : virement classé au 706 alors que des factures de la plateforme sont configurées : toujours à prouver, quelle que soit la facture', () => {
+  const d = PAYES.map((x) => ({ ...x, type: null, pcg: '706300' })), n = (/** @type {any} */ f, v = [V1, V2]) => vente(v, d, f);
+  const bonnes = [{ lignes: [] }, { lignes: [fac('2025-08', 20000)] }, { lignes: [fac('2025-07', 20000)] }, { lignes: [], a_prouver: [{ doc: 'x', periode: '2025-07' }] }, { lignes: [], hors_exercice: 1 }, null]; // inventé
+  for (const f of bonnes) { const r = n(f); assert.equal(r.length, 2, JSON.stringify(f)); for (const x of r) assert.match(x, /comptée deux fois/); }
 });
 
 // ---------- Airbnb : annulée, autre profil ----------
