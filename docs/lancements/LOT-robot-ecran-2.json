@@ -1,0 +1,130 @@
+{
+ "lot": "robot-ecran-2",
+ "demande": [
+  "Étape 49, É-E8, deuxième moitié : le robot ouvre chaque écran gardé avec les vraies données, en lecture seule, un seul passage par écran",
+  "Un écran cassé exprès déclenche l'alerte ; l'écran réparé la ferme",
+  "Aucun texte d'écran, nom ni montant dans le journal public"
+ ],
+ "existant": "Lot session-ecran-1 (C195) : POST /api/login { ecran: true } donne une session de 30 minutes à ecran.yml sur main ; lectures permises écrites dans api/_session_ecran.js ; refusés exprès : sites, siri-cle, papier-image, réglages de la compta, vue comptable. robots/ecran.mjs et ecran.yml (04/12) : parcourt /lmnp en trois tailles à la main ; écritures bloquées dans le navigateur ; détail chiffré (scripts/verrouiller.sh, D104). Écrans gardés : config/inventaire.json, lus par tests/ecrans-gardes.test.js (9 écrans, réponses inventées de chacun dans CAS). surveillance.yml n'écoute pas le robot d'écran : son échec ne dit rien aujourd'hui.",
+ "methode": "Trois façons de juger un écran : a) comparer à une image gardée : les vraies données changent chaque jour, faux rouge permanent ; b) chercher seulement des textes d'erreur : une réponse coupée passe (vu au 2e avis) ; c) RETENU : trois preuves exigées ensemble. 1) TABLE robots/ecrans-gardes.mjs (pure) : pour chaque écran gardé, son adresse, les appels attendus avec leurs paramètres exacts (la copie de la compta ne vaut jamais pour la lecture directe) et le code attendu de CHAQUE appel (200, ou 403 pour les refus exprès : Sites, Siri, et les deux lectures « reglages » de Réglages de la compta, dont la liste rend 200) et un REPÈRE de contenu réussi (un élément que la page n'affiche qu'après une bonne réponse, vide compris). Essais : exactement les écrans « gardée » de l'inventaire ; chaque repère est absent quand le serveur rend 500 ou une réponse coupée (sauf Notifications, qui n'appelle rien : son repère est un texte exact, absent si le service factice échoue), présent avec une bonne réponse, sur la vraie page avec Chromium ; chaque appel attendu en 200 est permis par api/_session_ecran.js, chaque appel attendu en 403 est refusé. 2) VOIR, en 390 px, sans clic, un seul passage (accueil avec tel=1) : attendre toutes les réponses des appels attendus (90 s au plus, la compta affiche d'abord sa copie). BON seulement si : (a) page en 200 et aucune erreur JavaScript ; (b) chaque appel attendu est parti et a rendu son code exact, et en 200 un JSON que le robot relit lui-même, sans champ erreur, photoErreur, biensErreur ni cashflowErreur ; tout autre appel en 5xx = cassé ; (c) repère visible, attendu après les réponses (10 s), aucun « undefined », « NaN », « Invalid Date », « [object Object] », et ni #attente-max, ni .etat[role=alert], ni .attente[role=alert], ni p.err, ni p.erreur (écrans attendus en 200). Jamais comptés : .bandeau-rouge (pannes de robots, sinon l'alerte de ce robot ne se fermerait jamais), listes « manque » et bandeaux compta. Écran attendu en 403 : page en 200, aucune erreur JavaScript, code exact 403. Servi par le navigateur du robot, jamais demandé au serveur : /api/tri (il écrit), papier-image (un PNG 1×1 valide), un service de notifications factice pour la page Notifications ; tout POST est bloqué. Un écran pas bon est rouvert une fois 20 s après ; deux fois = cassé. Écrans en série, jamais en parallèle (base lente). Budget de tout le passage : 18 minutes comptées par le robot, un écran non ouvert à temps = échec dit ; l'étape est limitée à 20 minutes et le robot à 25, pour que l'artefact chiffré parte toujours. Fiches préchargées par l'accueil : jamais obligatoires. Fichier neuf robots/ecrans.mjs ; l'ancien ecran.mjs reste tel quel pour l'entrée pages. 3) DIRE : le journal public ne dit qu'une ligne fixe « Robot d'écran : N écrans ouverts sur T, M cassés ; détail dans l'artefact chiffré « captures-ecran ». » ; adresse, cause, image partent chiffrées. Sortie en erreur si M > 0, si N < T ou si l'entrée est refusée. Le cookie n'est jamais écrit. 4) ALERTE : « Robot d'écran (lecture seule) » ajouté aux robots écoutés par surveillance.yml ; échec = alerte, réussite suivante = fermée. Un passage limité à certaines pages (entrée pages, ancien parcours /lmnp gardé tel quel) porte un autre nom, texte fixe « · pages » sans la saisie : il ne ferme jamais l'alerte du passage complet. Un seul passage à la fois. 5) CASSER EXPRÈS : entrée « casse » (oui ou non) au lancement à la main ; le navigateur du robot rend 500 à TOUS les appels attendus de l'écran « À toi de faire », aux deux ouvertures ; l'appli de l'utilisateur n'est pas touchée ; ce passage garde le nom du passage complet, exprès. Il doit finir rouge ; s'il finit vert, le robot sort quand même en erreur avec la phrase fixe « l'écran cassé exprès n'a pas été vu ». « casse » avec « pages » = refusé. Limites écrites : photos des papiers, contenu de Sites, Siri et Réglages de la compta, onglet Bilan comptable et autres sociétés de la compta non contrôlés. PAS dans ce lot : le départ après chaque mise en ligne et chaque nuit (lot robot-ecran-3, après lecture du compteur Vercel). 0 €.",
+ "preuve_de_fin": "Essais rouges puis verts avec un vrai Chromium et un serveur local : tous bons = réussite ; 500, réponse coupée, script absent, appel jamais parti = échec. En vrai, au feu vert du fil sécurité : un passage normal vert, 9 écrans sur 9 ; un passage « casse » rouge qui ouvre l'alerte dans la base ; le passage normal suivant la ferme ; journaux publics relus en entier ; durée et nombre d'appels à Vercel notés pour le lot 3.",
+ "cas_reels": [
+  {
+   "cas": "les 9 écrans gardés répondent comme attendu",
+   "attendu": "réussite, 9 sur 9, 0 cassé",
+   "piege": false
+  },
+  {
+   "cas": "essai « casse » : tous les appels de « À toi de faire » en 500, aux deux ouvertures",
+   "attendu": "écran cassé, sortie en erreur, alerte ouverte",
+   "piege": true
+  },
+  {
+   "cas": "un appel rend 500 une fois puis répond (serveur froid)",
+   "attendu": "rouvert une fois, vert",
+   "piege": true
+  },
+  {
+   "cas": "accueil : réponse 200 coupée ou illisible",
+   "attendu": "écran cassé (JSON relu par le robot et bloc .etat[role=alert])",
+   "piege": true
+  },
+  {
+   "cas": "réponse 200 avec erreur, photoErreur ou biensErreur dedans",
+   "attendu": "écran cassé",
+   "piege": true
+  },
+  {
+   "cas": "un script de la page est absent ou plante",
+   "attendu": "écran cassé",
+   "piege": true
+  },
+  {
+   "cas": "la page s'affiche mais l'appel attendu ne part jamais (données de l'appareil)",
+   "attendu": "écran cassé, jamais « bon »",
+   "piege": true
+  },
+  {
+   "cas": "compta : copie affichée, lecture directe en 60 s",
+   "attendu": "on attend, vert ; lecture directe en échec après la copie : cassé",
+   "piege": true
+  },
+  {
+   "cas": "Sites, Siri, Réglages de la compta : 403 voulu",
+   "attendu": "bons si exactement 403 ; cassés sur 500, 200 ou page plantée",
+   "piege": true
+  },
+  {
+   "cas": "liste vide réelle (rien à valider, rien à faire)",
+   "attendu": "bon : le repère existe aussi quand la liste est vide",
+   "piege": true
+  },
+  {
+   "cas": "après un passage « casse », l'accueil montre le bandeau rouge du robot d'écran",
+   "attendu": "le passage normal suivant est vert et ferme l'alerte",
+   "piege": true
+  },
+  {
+   "cas": "passage à la main sur une seule page réussi",
+   "attendu": "ne ferme pas l'alerte du passage complet",
+   "piege": true
+  },
+  {
+   "cas": "Notifications : navigateur du robot sans service de notifications",
+   "attendu": "service factice, bon ; script planté : cassé",
+   "piege": true
+  },
+  {
+   "cas": "session de 30 minutes finie pendant le passage (écrans très lents)",
+   "attendu": "401 = écran cassé, dit dans le détail ; limite du robot 25 minutes, donc avant",
+   "piege": true
+  },
+  {
+   "cas": "un écran gardé de plus demain, absent de la table",
+   "attendu": "essai rouge",
+   "piege": true
+  },
+  {
+   "cas": "« casse » et « pages » remplis ensemble",
+   "attendu": "refusé en rouge, jamais un vert",
+   "piege": true
+  },
+  {
+   "cas": "compta : seule la copie répond, la lecture directe ne part jamais",
+   "attendu": "écran cassé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse coupée ou illisible : écran cassé ; aucun écran sauté en silence, N < T = échec",
+  "service_sature": "serveur muet ou 402 : écran cassé après deux ouvertures, une seule alerte pour tout le passage ; robot limité à 25 minutes, coupé = alerte par surveillance.yml",
+  "donnee_absente": "jeton GitHub absent, entrée refusée ou table vide : échec tout de suite, jamais un vert"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a4108c346b7f36e65 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE ; les deux défauts des avis précédents sont réglés. 6 MOYEN pris : casse et pages ensemble refusés, Notifications jugée sur un texte exact, code attendu par appel, cashflowErreur ajouté, paramètres exacts, essais des journaux publics adaptés à des phrases fixes. FAIBLE pris : fiches préchargées facultatives, repère attendu après les réponses, apostrophe doublée dans surveillance.yml, budget de temps, aucune société dans la table."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot session-ecran-1 relu « pro » et en ligne avant le premier passage réel"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_bilan_nuit.js, api/_controle_quotidien.js, bilan-nuit.yml (étape 50) et sauvegarde.yml : pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table ; jeton GitHub déjà permis dans ecran.yml (id-token) ; robot d'écran en lecture seule accepté par l'utilisateur le 04/12"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "faux rouge : deux ouvertures, 90 s, vide accepté ; faux vert : trois preuves ensemble et l'essai « casse » ; coût Vercel : un passage, une taille, aucun départ automatique dans ce lot"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; ecran.yml désactivable seul"
+  }
+ }
+}

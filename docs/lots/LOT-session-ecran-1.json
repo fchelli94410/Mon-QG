@@ -1,0 +1,87 @@
+{
+ "lot": "session-ecran-1",
+ "objet": "Le robot d'écran entre dans l'appli en lecture seule, 30 minutes, liste fermée, sans secret à créer (C195)",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant ac5cf3eb31fe98939",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "8141e2395a42301a6266379294607474fdf5813b",
+ "relu": "075842354e015d6ba1abf97f672b12d324b1adf0",
+ "rapport": "docs/lots/LOT-session-ecran-1-relecture.md",
+ "rapport_sha256": "6ff681103bc6196e720b28ca51669b7a79429eab3d80f05cb72104a3b56f24ab",
+ "regles_comptables": "aucune : accès au serveur ; aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 49, É-E8, première moitié : le robot d'écran peut entrer dans l'appli en lecture seule, sans secret à créer et sans rien ouvrir de plus que les écrans gardés",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js (9 essais) ; entrée en vrai au premier passage du lot suivant"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "le robot d'écran sur main demande l'entrée, puis lit coeur&vue=huit",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « le robot d’écran sur main entre… »"
+   },
+   {
+    "cas": "jeton GitHub d'un autre robot du dépôt, d'une autre branche, d'un autre dépôt ou périmé",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « refusés, sans cookie… » (13 jetons)"
+   },
+   {
+    "cas": "cookie du robot périmé, modifié, ou signé avec un autre mot de passe",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « cookie périmé, prolongé, modifié… »"
+   },
+   {
+    "cas": "cookie du robot sur une écriture, op=sites, op=siri-cle, op=memoire ou une opération inconnue",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « tout le reste : 403 »"
+   },
+   {
+    "cas": "op répétée ou écrite deux fois dans l'adresse (?op=coeur&op=sites), adresse réécrite par vercel.json",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « tout le reste : 403 » (op répétée, req.query différent)"
+   },
+   {
+    "cas": "utilisateur connecté normalement",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « les autres sessions ne changent pas… »"
+   },
+   {
+    "cas": "cookie du robot sur /api/journal?op=coeur&id=… ou /api/auth/login?op=coeur",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « tout le reste : 403 » (journal, auth)"
+   },
+   {
+    "cas": "cookie du robot sur op=coeur&vue=jour, sans vue, ou deux fois vue",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « tout le reste : 403 » (vue absente, vide, double, jour)"
+   },
+   {
+    "cas": "sur Vercel, /api/compta-etat réécrit vers /api/home?op=compta-etat",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « lectures permises… » (op présente ou ajoutée) ; à revoir en vrai au premier passage"
+   },
+   {
+    "cas": "adresse bloquée après 10 mots de passe faux",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « l'entrée du robot ne touche pas au compteur… » : demande traitée avant le compteur"
+   },
+   {
+    "cas": "le robot demande une fermeture ou un envoi (POST, PATCH, DELETE, HEAD)",
+    "fait": true,
+    "preuve": "tests/session-ecran.test.js « tout le reste : 403 » (POST, PATCH, PUT, DELETE, HEAD)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/session-ecran.test.js « cookie périmé… mal formé » et « refusés… coupé, illisible »",
+   "service_sature": "tests/session-ecran.test.js « une réponse d’erreur de GitHub… » : injoignable puis erreur = 401, puis relu",
+   "donnee_absente": "tests/session-ecran.test.js « sans mot de passe ou sans second secret… » et « refusés… aucun chemin »"
+  },
+  "tests": "Suite entière le 23/12/2026 sur a87e2493 : 8099 réussis, 140 sautés (écrans sans navigateur, comme avant), 1 échec (SEC2 : noms de variables pris pour des secrets), corrigé dans 07584235 puis repassé avec les essais voisins : 32 réussis, 0 échec ; eslint, tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; le cookie meurt seul en 30 minutes",
+  "controle_en_ligne": "Pas encore fait : aucun appelant avant le lot robot-ecran-2 ; son premier passage dira 200 sur les lectures permises et 403 sur le reste"
+ }
+}

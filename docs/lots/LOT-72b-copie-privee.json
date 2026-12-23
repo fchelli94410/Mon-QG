@@ -1,0 +1,82 @@
+{
+  "lot": "72b-copie-privee",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a2430baeeb12ab580",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : liste de réglages privés seulement, aucun calcul changé",
+  "sans_test": "réglage seulement ; les essais 72a-1 à 72a-10, déjà en place, contrôlent toute entrée de config/prives.json",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : la copie des années 2021 à 2026 des impôts perso, en base et vue en ligne, sans rien retirer du code",
+        "fait": false,
+        "raison": "la copie est en base et listée ; elle ne pourra être vue en ligne (« réglages privés : lus ») qu'après la mise en ligne de ce lot"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Impôts perso 2021 à 2026 : jeu rangé en base, empreinte et chemins listés dans config/prives.json",
+        "fait": true,
+        "preuve": "empreinte recalculée par la base : juste ; tests/reglages-prives.test.js, essai 72a-8 ; poser() rejoué avec le vrai jeu : réglage identique"
+      },
+      {
+        "cas": "Un autre lot change une valeur de config/perso.json entre la copie et le retrait",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 ; comparaison refaite avant le retrait"
+      },
+      {
+        "cas": "Un autre lot renomme ou retire une année listée",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-8"
+      },
+      {
+        "cas": "Faute de recopie dans la ligne écrite en base",
+        "fait": true,
+        "preuve": "requête du 23/12 : 1 ligne ajoutée, empreinte égale"
+      },
+      {
+        "cas": "Une ligne de la même clé existe déjà",
+        "fait": true,
+        "preuve": "requête avec « on conflict do nothing »"
+      },
+      {
+        "cas": "Une nouvelle version de la copie, plus tard",
+        "fait": true,
+        "preuve": "règle écrite dans la note de config/prives.json"
+      },
+      {
+        "cas": "Valeur vide normale à l'intérieur d'une année (un gain inconnu, des cotisations inconnues)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-1 (« sans toucher aux autres null »)"
+      },
+      {
+        "cas": "Construction Vercel avec un jeu listé mais base muette",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-6 et 72a-10"
+      },
+      {
+        "cas": "Journal public et dépôt",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-4 et 72a-7"
+      },
+      {
+        "cas": "Essais, robots et postes sans fichier généré",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5 et 72a-6",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72a-6 et 72a-8"
+    },
+    "tests": "suite complète sur d4be4112 : 8115 réussis, 1 échec étranger à ce lot (titre d'un essai du notaire renommé par un autre lot), corrigé dans le lot 51g",
+    "retour_arriere": "git revert ; config/ est complet",
+    "controle_en_ligne": "journal d'exécution Vercel : « réglages privés : lus (perso.json 69c6973f4943) »"
+  },
+  "base": "05ebc6f26e188ab1a7e5137530064db7587effd6",
+  "relu": "d4be4112026e0d50286dfff3ea00f3f40606d397",
+  "rapport": "docs/lots/LOT-72b-copie-privee-relecture.md",
+  "rapport_sha256": "ac1ce1902d4bdf0118065d1141652c7ffda23e8d18b32e49544d2ad9beca9ae2"
+}
