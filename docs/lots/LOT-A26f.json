@@ -1,0 +1,48 @@
+{
+  "lot": "A26f",
+  "objet": "Empreinte de l'écart classement › pieces 2025 après le lot A26e",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro »",
+  "relecteur": "a7990617f1455bd09",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c8579b9a5eb0b0284b00f8b36282efad2ebc9474",
+  "relu": "8bab15d215a0e800f2180dcd346f398d6d489aeb",
+  "rapport": "docs/lots/LOT-A26f-relecture.md",
+  "rapport_sha256": "431f18177f88267273a11f2015b86f833c977dc8db9f89d7c69984973f816fbc",
+  "regles_comptables": "aucune : seule l'empreinte d'un écart déjà inscrit change, aucun choix comptable",
+  "fin": {
+    "points": [
+      {
+        "demande": "Le second passage du robot Classement 2025 après la mise en ligne du lot A26e (run 51226085798, main c8579b9a) échoue sur « 2 ÉCART(S) non inscrit(s) » : l'écart « classement › pieces » a une empreinte nouvelle (795f1d460d5b7bf2, 330 lignes) parce que des virements BRED venus du livret, classés avant par la règle « carte-a-piece », sont maintenant « interne-poste-annexe » ; l'ancienne empreinte (c80cfab606fc4c80) est donc dite « disparue ». Mettre à jour l'empreinte de cet écart dans compta/ecarts-acceptes.json (an 2025, source classement, clé pieces), sans changer son statut « a-prouver », sa raison ni les autres écarts.",
+        "fait": true,
+        "preuve": "compta/ecarts-acceptes.json (empreinte 795f1d460d5b7bf2) ; journaux des runs 51212103559 (334) et 51226085798 (330)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Écart pieces 2025 avec la nouvelle empreinte",
+        "fait": true,
+        "preuve": "empreinte recopiée du journal du run 51226085798"
+      },
+      {
+        "cas": "Autre écart du même passage (comptes, prêts, interne)",
+        "fait": true,
+        "preuve": "diff : une seule ligne changée (relecture a7990617f1455bd09)"
+      },
+      {
+        "cas": "Ensemble des lignes « pièce » qui change de nouveau (autre lot)",
+        "fait": true,
+        "preuve": "empreinte exacte, pas de joker : comportement du robot inchangé"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : fichier de configuration ; JSON vérifié valide par les tests",
+      "service_sature": "sans objet : un seul passage Classement groupé",
+      "donnee_absente": "écart absent = le robot échoue, inchangé"
+    },
+    "tests": "tests/compta-annees.test.js, compta-intermediaires.test.js, controle-lot-criteres.test.js : 58/58",
+    "retour_arriere": "git revert du lot",
+    "controle_en_ligne": "Classement 2025 suivant : plus de « ÉCART(S) non inscrit(s) », écart pieces 330 lignes inscrit (a-prouver).",
+    "ecarts": "aucun"
+  }
+}

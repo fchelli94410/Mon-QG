@@ -55,6 +55,11 @@ test('D104 : aucun workflow n’envoie un artefact sans le chiffrer avant (dép�
     const envois = [...y.matchAll(/uses: actions\/upload-artifact/g)].map((m) => m.index);
     for (const i of envois) assert.ok(y.slice(0, i).includes('scripts/verrouiller.sh'), f + ' : artefact envoyé sans scripts/verrouiller.sh avant');
   }
+  // 23/12 (causes-chiffrees-1) : les actions du dépôt aussi
+  for (const f of readdirSync(join(RACINE, '.github/actions'))) {
+    const y = lire(`.github/actions/${f}/action.yml`);
+    for (const m of y.matchAll(/uses: actions\/upload-artifact/g)) assert.ok(/\n +bash scripts\/verrouiller\.sh /.test(y.slice(0, m.index)), f + ' : artefact envoyé sans scripts/verrouiller.sh avant');
+  }
 });
 
 test('D104 : la sortie entière des robots LMNP va dans le dossier chiffré (une erreur imprévue ne sort pas non plus)', () => {

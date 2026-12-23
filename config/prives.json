@@ -1,0 +1,4 @@
+{
+  "_note": "Étape 72 : réglages privés, hors du dépôt public. Par fichier de config/ : « empreinte » (SHA-256 du texte rangé en base, clé reglages:<fichier>:<empreinte>) et « chemins » (valeurs privées ; valeur null dans le fichier = repère à remplir). Lu par api/_prive.js et scripts/reglages-prives.mjs. Vide tant qu'aucun jeu n'est rangé en base.",
+  "fichiers": {}
+}

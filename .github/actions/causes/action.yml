@@ -1,0 +1,31 @@
+# Lot causes-chiffrees-1 (23/12/2026) : le journal public ne dit qu'une phrase fixe. Ce que Mon QG a répondu au robot (gardé par
+# scripts/lire-qg.sh dans qg-causes/) part en pièce jointe CHIFFRÉE, comme la sauvegarde (C115, scripts/verrouiller.sh), 7 jours.
+# Sa présence ne veut pas dire « panne » : toutes les réponses y sont, sans tri. Lecture, sur le PC qui a la clé privée :
+#   bash scripts/deverrouiller.sh <pièce jointe dézippée> <clé privée> <dossier de sortie>
+name: Garder les causes, chiffrées
+description: Chiffre les réponses de Mon QG reçues par ce job, puis les envoie en pièce jointe ; rien n'est envoyé si le chiffrement échoue
+inputs:
+  numero:
+    description: numéro du job dans sa matrice (0 sans matrice)
+    default: '0'
+runs:
+  using: composite
+  steps:
+    - name: Chiffrer
+      id: verrou
+      shell: bash
+      run: |
+        D="$RUNNER_TEMP/qg-causes"; F="$RUNNER_TEMP/qg-causes-fermees"
+        if [ ! -d "$D" ] || [ -z "$(ls -A "$D")" ]; then echo "aucun appel à garder"; exit 0; fi
+        mv "$D" "$F" # un appel resté en route n'écrit plus dans ce qui part
+        bash scripts/verrouiller.sh "$F" config/sauvegarde-cle-publique.pem
+        echo 'pret=oui' >> "$GITHUB_OUTPUT"
+    - name: Envoyer
+      if: steps.verrou.outcome == 'success' && steps.verrou.outputs.pret == 'oui'
+      uses: actions/upload-artifact@v4
+      with:
+        name: causes-${{ github.job }}-${{ inputs.numero }}-${{ github.run_attempt }}
+        path: |
+          ${{ runner.temp }}/qg-causes-fermees/*.tgz.enc
+          ${{ runner.temp }}/qg-causes-fermees/*.cle.enc
+        retention-days: 7
