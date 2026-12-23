@@ -9,7 +9,7 @@
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { jeuTaxeTva, VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
-import { faitsTaxeAbritel, faitsVersementsBooking, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
+import { faitsPaiementsAbritel, faitsTaxeAbritel, faitsVersementsBooking, VERSION_PAIEMENT_ABRITEL, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
 import { faitsAirbnb, VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { listerPiecesNuits, lirePiecesNuits, memesPieces, typeDe } from './_compta_pieces_nuits.js';
 
@@ -24,6 +24,7 @@ const PAQUET = 100;
 /** sorte de pièce (config/taxe-tva.json › pieces.sources) → type de fait, version et lecteur */
 const SORTES = /** @type {Record<string, { type: string, version: string, lire: (f: any) => any }>} */ ({
   'taxe-abritel': { type: 'taxe-abritel', version: VERSION_TAXE_ABRITEL, lire: faitsTaxeAbritel },
+  'paiements-abritel': { type: 'paiement-abritel', version: VERSION_PAIEMENT_ABRITEL, lire: faitsPaiementsAbritel },
   'versements-booking': { type: 'versement-booking', version: VERSION_VERSEMENT_BOOKING, lire: faitsVersementsBooking },
   'airbnb-autre-profil': { type: 'airbnb', version: VERSION_AIRBNB, lire: faitsAirbnb }
 });
@@ -49,7 +50,7 @@ export function configTaxeTva(lmnp = LMNP, cfg = TAXE_TVA, lecteurs = LECTEURS, 
 export function comptes(c) {
   const compte = (/** @type {string} */ s) => c.taxe_sejour.filter((/** @type {any} */ x) => x.statut === s).length;
   const tva = (/** @type {string} */ s) => c.tva.filter((/** @type {any} */ x) => x.statut === s).length;
-  return { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length, directsNonDeclares: (c.directs_non_declares || []).length,
+  return { ok: true, couples: c.taxe_sejour.length, plateforme: compte('plateforme'), utilisateur: compte('utilisateur'), aProuver: compte('a-prouver'), sansObjet: compte('sans-objet'), dans706: c.taxe_dans_706.length, aProuver706: c.a_prouver_706.length, directsNonDeclares: (c.directs_non_declares || []).length,
     tvaBiens: c.tva.length, tvaAssujettis: tva('assujetti'), tvaFranchise: tva('franchise'), tvaAutres: (c.tva_autres || []).filter((/** @type {any} */ x) => x.statut === 'a-prouver').length, tvaAProuver: tva('a-prouver'), tvaManquants: c.tva_manquants.length, comptes445: c.comptes_445.length, fec445: c.fec_445 };
 }
 

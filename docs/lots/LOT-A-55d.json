@@ -1,0 +1,187 @@
+{
+  "lot": "A-55d",
+  "objet": "Taxe de séjour : lignes prouvées sur pièces (rapport de paiement Abritel, total perçu de la conciergerie, plateforme sans objet) (action 55)",
+  "auteur": "fil « Prouver les recettes et la TVA LMNP »",
+  "relecteur": "agents aac1d2d54d8c3d587 et ad5df9b262606bc09, indépendants",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ab2c2651b179957777e427b98b64e8affad64777",
+  "relu": "82afd61df3c9c8a4a339cef7e1766166697c4ed8",
+  "rapport": "docs/lots/LOT-A-55d-relecture.md",
+  "rapport_sha256": "abb19070072d885836095f7d62c161061338dabe9afbeabc30e8450cb81b7a52",
+  "regles_comptables": "aucune : le contrôle lit une pièce de plus et compare des faits déjà rangés ; aucun montant, compte ni case de liasse ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 55 : que l'appli affiche prouvées les lignes de taxe de séjour prouvées sur pièces (versements Booking du bien géré par une conciergerie, séjours Abritel, plateforme sans aucun séjour), sans toucher au montant des loyers ; les autres lignes restent « à prouver »",
+        "fait": true,
+        "preuve": "compta/faits/taxe-releves.js (preuvePaiement, loyerPercu, sansObjet) et ses tests ; rejeu hors dépôt sur les vrais rapports : Abritel 4 séjours prouvés sur 5 (le 5e a une ligne au montant « Inconnu », il reste à prouver selon la fiche) ; attendu en ligne 5 lignes à prouver au lieu de 17"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Versement Booking, loyer du bien = total perçu de la conciergerie, total égal à Airbnb + Booking payés, net trouvé en banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Booking, loyer = total perçu de la conciergerie »"
+      },
+      {
+        "cas": "Même bien, total perçu différent de la somme des payés, ou export Airbnb absent",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Booking, loyer = total perçu de la conciergerie »"
+      },
+      {
+        "cas": "Même bien, une facture de commission Booking existe aussi (lue pour ce bien, ou sans bien lu), ou le jeu des factures Booking n'est pas rangé",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Booking, loyer = total perçu de la conciergerie »"
+      },
+      {
+        "cas": "Jeu de la conciergerie dont le loyer n'est pas l'étiquette « percu », ou avec une facture à prouver",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Booking, loyer = total perçu de la conciergerie »"
+      },
+      {
+        "cas": "Versement du même bien sans taxe retenue sur une ligne, ou net introuvable en banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Booking, loyer = total perçu de la conciergerie »"
+      },
+      {
+        "cas": "Virement de ce bien classé directement au 706",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Booking, loyer = total perçu de la conciergerie »"
+      },
+      {
+        "cas": "Bien sans conciergerie (factures Booking)",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, tests « A-55c », tous verts sans changement"
+      },
+      {
+        "cas": "Séjour Abritel, taxe plus petite que les déductions. Colonnes du rapport : R « Vos Revenus », C « Frais de Commission » (≤ 0), F « Frais de transaction » (≥ 0), T « Taxe de séjour (versée par Abritel) » (≤ 0), M « Montant à régler ». Exigé : sur chaque ligne M = R − T − F (exemple inventé : R 100, T −6, F 4, M 102) ; sur le séjour ΣR = brut de l'export, −ΣC + ΣF = déductions, −ΣT = taxe du rapport officiel, ΣM + ΣT + ΣC = paiement de l'export",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : taxe plus petite que les déductions »"
+      },
+      {
+        "cas": "Séjour payé en deux fois (deux lignes, taxe et commission sur la première)",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : taxe plus petite que les déductions »"
+      },
+      {
+        "cas": "Séjour absent de tous les exports de paiements lus (fin d'année), présent au rapport de paiement",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : séjour sans paiement lu à l'export »"
+      },
+      {
+        "cas": "Revenus du rapport ≠ brut de l'export, ou commission + frais ≠ déductions",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Revenus qui contiennent la taxe : M = R − F alors que T n'est pas nulle (exemple inventé : R 106, T −6, F 4, M 102), ou signe inattendu (T ou F du mauvais signe, C positive)",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Taxe du rapport de paiement ≠ taxe du rapport officiel",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Colonne « Taxe de séjour (versée par vous) », colonne « Taxe » (autre taxe, distincte de T) ou colonne « TVA sur Commission » non nulle",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Ligne « Remboursé », ou de type vide (points de fidélité, montants « Inconnu »), pour le même numéro",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type » et tests/compta-lotA55d.test.js, test « lecteur : valeurs imprimées »"
+      },
+      {
+        "cas": "Ligne « Paiement par lot », sans numéro de réservation",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « lecteur : valeurs imprimées »"
+      },
+      {
+        "cas": "Autre propriété, autres dates, autre devise au rapport de paiement",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Même ligne dans deux rapports (deux années, deux dossiers)",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : taxe plus petite que les déductions » et tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Colonne « Impôts retenus » non nulle à l'export",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type »"
+      },
+      {
+        "cas": "Taxe plus grande que toutes les déductions",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Abritel : 706 — taxe plus grande que les déductions = hors du brut », vert sans changement"
+      },
+      {
+        "cas": "Séjour d'une année ancienne payé dans l'année (régularisation), absent des rapports de taxe",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : séjour sans paiement lu à l'export »"
+      },
+      {
+        "cas": "Séjour déjà en doute (absent du rapport officiel de taxe)",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : séjour sans paiement lu à l'export »"
+      },
+      {
+        "cas": "Plateforme d'un bien sans aucun séjour de l'année : déclaration en configuration pour ce bien, cette plateforme et cette année, avec la pièce lue, sa source, sa période (du 1er janvier au 31 décembre au moins) et chaque annonce de conciergerie du bien avec ce qui la prouve",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « plateforme sans aucun séjour de l'année »"
+      },
+      {
+        "cas": "Déclaration « sans objet » contredite : séjour OK lu, statut ou établissement inconnu, versement lu, facture de la plateforme (pour ce bien ou sans bien), virement de la plateforme sur ce bien ou sans bien, ligne avec des nuits ou des séjours au relevé fiscal annuel",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « « sans objet » : déclaration incomplète ou contredite »"
+      },
+      {
+        "cas": "Déclaration d'une autre année, sans pièce, sans source, période incomplète, ou annonce de conciergerie du bien non citée",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « « sans objet » : déclaration incomplète ou contredite »"
+      },
+      {
+        "cas": "Réservations annulées seulement",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « plateforme sans aucun séjour de l'année »"
+      },
+      {
+        "cas": "Relevé des réservations absent, illisible ou enregistré avant la fin de l'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « « sans objet » : déclaration incomplète ou contredite »"
+      },
+      {
+        "cas": "Deuxième passage du robot, même entrée",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « rangerTaxeTva : rapport de paiement lu une fois »"
+      },
+      {
+        "cas": "Séjour payé sur deux années, ou ligne d'export sans date de paiement",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « Abritel : export voisin et ligne sans date de paiement »"
+      },
+      {
+        "cas": "Ligne « Payé » sans numéro de réservation au rapport de paiement",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « lecteur : valeurs imprimées »"
+      },
+      {
+        "cas": "Journal du robot et comptes",
+        "fait": true,
+        "preuve": "tests/compta-lotA55d.test.js, test « plateforme sans aucun séjour de l'année »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA55d.test.js, test « lecteur : valeurs imprimées » et tests/compta-lotA55d.test.js, test « Abritel : toute égalité fausse, signe, type » (pièce illisible du bien)",
+      "service_sature": "tests/compta-lotA55-56.test.js, test « rangerTaxeTva : relevés lus une fois » (OneDrive en panne = erreur, rien d'écrit), chemin réutilisé sans changement",
+      "donnee_absente": "tests/compta-lotA55d.test.js, test « Abritel : taxe plus petite que les déductions » (rapport absent) et tests/compta-lotA55d.test.js, test « « sans objet » : déclaration incomplète ou contredite » (relevé, factures, classement ou relevé fiscal absents)"
+    },
+    "tests": "npm test complet sur la fusion fea65761 (code relu + recette + main) : 8078 réussis, 0 échec, 140 sautés ; syntaxe, eslint, tsc et les autres contrôles à 0",
+    "retour_arriere": "git revert du lot : ces lignes redeviennent à prouver ; aucun loyer ni chiffre de liasse n'en dépend",
+    "controle_en_ligne": "jeu taxe-tva de 2025 après le robot Classement : lignes 706 à prouver 17 → 5, un couple « sans objet », taxe dans le 706 à 0, loyers et liasse inchangés"
+  }
+}

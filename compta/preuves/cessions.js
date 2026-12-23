@@ -23,6 +23,7 @@
 // cession (cessions.comptes_creance_cession : 462, 465, source en config) = « à prouver », raison « creance-sur-cession », même seule ;
 // complétude du FEC : « aucune-cession » exige aussi fecComplet === true, fourni par l'appelant seulement si le FEC de l'exercice
 // est prouvé complet (défaut false : « fec-non-complet » ; un FEC d'à-nouveaux seuls ne prouve rien).
+// Lot A58c (action 58) : crédits au libellé de notaire ou de vente possible comptés à part (credits_vente, statut_vente) ; statut général inchangé.
 import { createRequire } from 'node:module';
 import { lireLigneFec, dateOk, codeJournal } from './ligne-fec.js';
 
@@ -64,7 +65,8 @@ export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], b
   if (banque.some((l) => !objet(l))) raisons.add('banque-ligne-illisible');
   const bl = banque.filter(objet);
   if (bl.some((l) => l.montant > 0 && !dateOk(l.date))) raisons.add('banque-ligne-non-datee');
-  if (bl.some((l) => !Number.isInteger(l.montant) && (!dateOk(l.date) || dansAn(l.date)))) raisons.add('montant-illisible');
+  const montantBanque = bl.some((l) => !Number.isInteger(l.montant) && (!dateOk(l.date) || dansAn(l.date)));
+  if (montantBanque) raisons.add('montant-illisible');
   const sansRegle = (/** @type {any} */ l) => !l.regle || !l.type || l.type === 'piece';
   const credits = bl.filter((l) => dansAn(l.date) && l.montant > 0)
     .map((l) => ({ l, motif: MOTIFS.some((re) => re.test(simple(l.libelle))) ? 'libelle' : l.montant > seuil ? 'seuil' : null }))
@@ -89,7 +91,11 @@ export function cessionsLmnp({ an, lignes, fec, journauxOuverture, actes = [], b
   const imprimee = jl.lu && ((jl.cedees || 0) !== 0 || Object.values(jl.diminutions).some((v) => (v || 0) !== 0));
   if (imprimee && !sorties.length) raisons.add('diminution-lue-sans-sortie');
   const nonClasses = credits.filter((c) => c.statut === 'non-classe').length;
+  // lot A58c : la banque seule (le FEC lève le même « montant-illisible » : drapeau à part)
+  const vente = credits.filter((c) => c.motif === 'libelle'), venteNc = vente.filter((c) => c.statut === 'non-classe').length;
+  const banqueLue = !montantBanque && !['banque-absente', 'banque-non-complete', 'banque-ligne-illisible', 'banque-ligne-non-datee'].some((r) => raisons.has(r));
   const statut = !raisons.size && !nonClasses && !sorties.length ? 'aucune-cession' : 'a-prouver';
-  return { version: VERSION_CESSIONS, an, regle: CFG.regle, statut, raisons: [...raisons], credits, sorties, juge: jl,
-    compteurs: { credits_notaire_vente: credits.length, non_classes: nonClasses, sorties: sorties.length, actes: (actes || []).length } };
+  return { version: VERSION_CESSIONS, an, regle: CFG.regle, statut, statut_vente: banqueLue && !vente.length ? 'aucun-credit-de-vente' : 'a-prouver', vente_regle: CFG.vente_regle, raisons: [...raisons], credits, sorties, juge: jl,
+    compteurs: { credits_notaire_vente: credits.length, non_classes: nonClasses, sorties: sorties.length, actes: (actes || []).length,
+      credits_vente: vente.length, credits_vente_non_classes: venteNc, autres_non_classes: nonClasses - venteNc } };
 }
