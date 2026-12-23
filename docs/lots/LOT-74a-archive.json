@@ -1,0 +1,141 @@
+{
+  "lot": "74a-archive",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a12f11ce0d88d431f puis aa4427ac2fe62317c",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : aucun chiffre ni choix comptable ; la durée de conservation vient de l'action 74 de la feuille de route (C. com. L123-22, LPF L102 B)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Chaque pièce liée a son empreinte et une copie archivée",
+        "fait": false,
+        "raison": "le robot est codé et essayé ; les copies de 2025 se feront à son premier passage, après la mise en ligne ; FCI et Chelsy au lot 74b"
+      },
+      {
+        "demande": "Le test relit l'empreinte, 0 écart",
+        "fait": false,
+        "raison": "la relecture complète est codée et essayée ; « 0 écart » sur les vraies pièces se lira au premier passage du robot"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Une facture PDF liée à une ligne de banque, jamais archivée",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-1, contenus inventés"
+      },
+      {
+        "cas": "Le même contenu rangé deux fois, ou plusieurs pièces dans un même fichier (id#n), ou une pièce liée à plusieurs lignes",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-1, contenus inventés et 74a-2"
+      },
+      {
+        "cas": "Une pièce payée par un gérant (lien sans ligne de banque)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-1, contenus inventés"
+      },
+      {
+        "cas": "Une pièce citée par un lien n'existe pas en base",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-11, contenus inventés"
+      },
+      {
+        "cas": "Le même fichier noté dans deux domaines avec deux empreintes",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-12, contenus inventés"
+      },
+      {
+        "cas": "Deuxième passage, rien de nouveau",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-3, contenus inventés"
+      },
+      {
+        "cas": "L'original a changé depuis sa lecture",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-4, contenus inventés"
+      },
+      {
+        "cas": "L'original est à la corbeille ou introuvable, sans copie",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-4, contenus inventés"
+      },
+      {
+        "cas": "L'original est introuvable mais la copie existe et est juste",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-4, contenus inventés"
+      },
+      {
+        "cas": "L'original change entre sa relecture par le robot et la demande de copie",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-5, contenus inventés"
+      },
+      {
+        "cas": "Une copie est modifiée à la main",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-6, contenus inventés"
+      },
+      {
+        "cas": "Une copie est supprimée ou déplacée à la main",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-7, contenus inventés"
+      },
+      {
+        "cas": "Passage coupé entre la copie et la note en base",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-8, contenus inventés et 74a-10 ter"
+      },
+      {
+        "cas": "Les copies sont vues par la recherche de documents, le robot des fiches, la recherche compta ou les doublons",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-15, contenus inventés et 74a-17"
+      },
+      {
+        "cas": "Le dossier d'archive est partagé avec quelqu'un",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-10, contenus inventés et 74a-10 bis"
+      },
+      {
+        "cas": "Une demande vise une empreinte qui n'est pas celle d'une pièce liée de l'exercice",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-13, contenus inventés"
+      },
+      {
+        "cas": "Un autre robot, ou une autre branche que main, appelle l'opération",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-16, contenus inventés et tests/compta-garde.test.js"
+      },
+      {
+        "cas": "Le journal du robot est public",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-14, contenus inventés"
+      },
+      {
+        "cas": "Autre exercice (2026)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-1, contenus inventés sur l'exercice 2031 ; dossier et durée dans config/archive.json"
+      },
+      {
+        "cas": "Pièces FCI et Chelsy rangées ailleurs que dans base-pieces",
+        "fait": true,
+        "preuve": "seules les pièces de base-pieces sont lues (api/_compta_archive.js › lirePieces) ; l'étape 74 reste ouverte pour le lot 74b"
+      },
+      {
+        "cas": "Pièce déliée ensuite",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-16, contenus inventés : aucun code de suppression ni de modification"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/archive-pieces.test.js, essai 74a-9, contenus inventés et 74a-10 (page manquante)",
+      "service_sature": "tests/archive-pieces.test.js, essai 74a-9, contenus inventés et 74a-10 ter (attente suivie)",
+      "donnee_absente": "tests/archive-pieces.test.js, essai 74a-11, contenus inventés"
+    },
+    "tests": "suite complète le 23/12 : 7 610 réussis, 0 échec, 140 sautés (données chiffrées sans clé sur ce poste) ; types et style sans erreur",
+    "retour_arriere": "git revert du lot ; aucune copie n'est supprimée, garder alors la règle du nom",
+    "controle_en_ligne": "lancer le robot « Archive des pièces » sur 2025 : journal « copies relues justes 219 sur 219, 0 écart » ; recompter les empreintes distinctes en SQL ; relancer une fois : aucune copie de plus"
+  },
+  "base": "12f00c1eb2f142e9c8610f35953b45227b7f344a",
+  "relu": "584fdd73a76cb0d86fdee5a6b209ed725e3290dd",
+  "rapport": "docs/lots/LOT-74a-archive-relecture.md",
+  "rapport_sha256": "8b10e5b67465d2dcfebe0fa330fa3af9f22516904f7b398fd59e956b04b14d7b"
+}
