@@ -1,0 +1,233 @@
+{
+  "lot": "journaux-filtre-2",
+  "demande": [
+    "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : reprise partagée, Contrôles de nuit, Surveillance, Bilan de nuit, alertes du tri des mails"
+  ],
+  "existant": "scripts/lire-qg.sh (reprise unique de tous les robots) recopie avec --raison le message brut du serveur. Les robots impriment aussi eux-mêmes des textes de réponses 200 : controles-nuit.yml (problemes, rates, lents, erreurs, erreur, message, detail, RANGÉ/PISTE/ERREUR avec débit et nom de fichier, début de réponse illisible), surveillance.yml (rates, erreur, lents). scripts/comparer-fonctions.mjs (texte des fonctions de la base) ; bilan-nuit.yml (compteur entier, avec derniereCause) ; tri-mails.yml n'imprime que ok et fait, sauf ses deux étapes d'alerte. Réutilisé : jq, scripts/lire-qg.sh, l'outil jouer() de tests/reprise-robots.test.js. PAS dans ce lot : memoire.yml et robots/t6.mjs (lot journaux-filtre-3, même jour) ; la cause entière gardée en base (cause-privee-1) ; pieces.yml, tri-claude.yml, maintenance.yml, chiffres-prets.yml (journaux-2). Les autres robots (sites, OHM, pointage, compta, robots/qg.mjs, qui rend maintenant la phrase fixe) sont passés un par un, avec un essai bloquant général, dans journaux-2. Aucun de ces robots n'est rallumé avant tous ces lots et le feu vert du fil sécurité. Histoire, dite franchement : ce lot vient du découpage de journaux-filtre-1. Sa fiche avait reçu un avis « pro » avant tout code (agent a50ac653d31f5210e), son code a ensuite été refusé deux fois en relecture (agents a31466daceaf66346 et ade5a5651c9bc9c02 : robot vert à tort sans liste de contrôles ; nombre de brouillons faux). Règle « deux refus = découper ». Le code refusé n'est jamais entré dans la recette ; une partie sera reprise, corrigée, après l'avis sur cette fiche. Un premier avis avant tout code (agent affbb8a080f12b5be) a dit « non » aux deux fiches journaux-filtre-2 et journaux-filtre-3 (attendus rouge ou vert de « ok: false » faux, formes de réponse manquantes) ; corrigées, puis soumises à un nouvel avis.",
+  "methode": "1) scripts/public.jq, une seule liste de règles d'affichage. raison : phrase fixe selon des mots connus, ordre fixe (base qui refuse d'écrire, quota dépassé, trop lent, service indisponible, sinon « cause non affichée ici ») ; elle reconnaît aussi ses propres phrases, car lire-qg.sh l'applique une première fois ; le code HTTP écrit par lire-qg.sh est redit (chiffres seulement, début de phrase exact) ; une simple coupure n'est pas dite « trop lent ». sur : nombre, oui/non, vide, date entière ; liste = nombre d'éléments ; autre texte = « texte privé ». compteurs : clés nommées seulement. Un OBJET n'est jamais compté par ses clés quand le robot l'affiche : ses compteurs sont nommés un par un d'après la vraie réponse du serveur (relue dans api/ pour chaque champ). controles et lentes : nom d'étape dans une liste fermée. 2) scripts/public.sh, seule porte d'affichage : code 0 toujours, erreur jamais recopiée, « réponse illisible » sinon. 3) Règle rouge ou vert lue à part (.ok), jamais dans l'affichage ; le contrôle de bout en bout exige aussi la liste des contrôles, comme aujourd'hui dans Contrôles de nuit. 4) lire-qg.sh : message remplacé par la phrase fixe, message de l'essai précédent jamais repris, nom d'appel pris dans l'adresse et les arguments exacts. 5) Réponses aux alertes jetées. 6) Changement de règle dit : Surveillance et Contrôles de nuit exigent une vraie liste de contrôles, non vide ; tout le reste du rouge ou vert est inchangé (bilan de nuit : code de sortie de lire-qg.sh, et rouge aussi si la réponse n'est pas un objet ou si notification n'est ni un objet ni vide, lu à part de l'affichage). 7) comparer-fonctions.mjs n'imprime plus aucun texte de la base ; il se relit par l'appel privé op=garde&quoi=definitions.",
+  "preuve_de_fin": "Tests : chaque étape concernée jouée pour de vrai avec un faux Mon QG qui met un mot témoin privé dans tous les champs (200 ok, 200 ok:false, 200 incomplet, 500, illisible, types inattendus) ; le témoin n'apparaît ni en sortie, ni en erreur, ni dans GITHUB_OUTPUT ; nombres affichés vérifiés sur la vraie forme de chaque réponse. Changent avec leur raison : tests/lire-qg.test.js, tests/reprise-robots.test.js, tests/pieces-reprise.test.js, tests/surveillance.test.js (exigeaient le message brut). Puis, robots rallumés sur feu vert du fil sécurité : premier journal public de chacun lu en entier",
+  "cas_reels": [
+    {
+      "cas": "Appel raté (500), message de la base avec une valeur (« duplicate key value … (cle)=(…) »)",
+      "attendu": "« réponse de Mon QG refusée ou illisible (HTTP 500) : cause non affichée ici » ; ni la valeur ni le message, en sortie comme en erreur",
+      "piege": true
+    },
+    {
+      "cas": "Message de panne qui contient un mot connu (« timeout », « quota », « read-only », « indisponible ») et une valeur privée",
+      "attendu": "la phrase fixe seulement, jamais le texte autour",
+      "piege": true
+    },
+    {
+      "cas": "Message qui contient plusieurs mots connus à la fois",
+      "attendu": "toujours la même phrase, dans l'ordre fixe : base qui refuse d'écrire, quota, trop lent, indisponible",
+      "piege": true
+    },
+    {
+      "cas": "Premier essai raté avec un message, second essai coupé sans réponse",
+      "attendu": "la phrase du dernier essai ; le message du premier n'est pas repris",
+      "piege": true
+    },
+    {
+      "cas": "Même phrase filtrée deux fois : lire-qg.sh dit déjà « HTTP 500 … la base refuse d'écrire », le robot la repasse par raison",
+      "attendu": "« HTTP 500 : la base refuse d'écrire », jamais « cause non affichée ici »",
+      "piege": true
+    },
+    {
+      "cas": "Jeton GitHub refusé (HTTP 401), ou « cause non affichée ici » repassée une seconde fois",
+      "attendu": "même phrase fixe, sans texte ajouté",
+      "piege": true
+    },
+    {
+      "cas": "Connexion refusée, ou réponse 503 coupée en route",
+      "attendu": "code HTTP dit ; jamais « trop lent »",
+      "piege": true
+    },
+    {
+      "cas": "Réponse 200 « ok: false » avec textes privés dans erreur, message, erreurs, rates, problemes",
+      "attendu": "aucun de ces textes ; phrase fixe et nombres ; rouge ou vert de chaque étape comme aujourd'hui. ROUGE : contrôle de bout en bout, boîte, RIB, séance, IMAP, factures ciblées, robots du PC, comparaison des fonctions, Surveillance. VERT : contrôle du contrôle (l'alerte du mois est créée côté serveur), Bilan de nuit, tri des mails (sans fermer son alerte)",
+      "piege": true
+    },
+    {
+      "cas": "L'appel échoue (500 ou coupé) au bilan de nuit, au contrôle du contrôle, à la comparaison des fonctions, au tri",
+      "attendu": "bilan, contrôle, comparaison : rouge et alerte, jamais un vert ni une alerte fermée parce que l'affichage a réussi ; tri : délai dépassé (28) = vert sans fermer l'alerte, autre échec = rouge",
+      "piege": true
+    },
+    {
+      "cas": "Factures cherchées depuis un paiement (RANGÉ, PISTE, ERREUR : débit, dossier, nom du fichier)",
+      "attendu": "les nombres seulement (rangés, pistes, erreurs) ; les lignes de détail disparaissent du journal, le détail reste dans l'état gardé en base par la recherche",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle de bout en bout : un écran raté ou lent",
+      "attendu": "nom de l'étape (écrit dans le code), durée en ms, « RATÉ » et phrase fixe ; robot rouge si raté, avertissement si lent",
+      "piege": false
+    },
+    {
+      "cas": "Une étape a répondu ok en plus de 45 s (ratée côté serveur)",
+      "attendu": "« RATÉ trop lent » avec son nom, pas « ok »",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle de bout en bout : 200 « ok: true » avec « controles » absent, qui n'est pas une liste, ou vide",
+      "attendu": "robot rouge ; durcissement pour Surveillance (ne lisait que ok) et pour Contrôles de nuit (acceptait un texte ou une liste vide) ; l'alerte part",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle de bout en bout : étape « calculs <société> » ou nom inconnu, ratée",
+      "attendu": "« étape N : RATÉ » avec son rang ; le nom n'est ni montré ni écrit dans le code ; robot rouge ; lente : « étape N : lent » ; réussie : « étape N : ok »",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle de bout en bout : l'appel échoue, donc pas de liste d'étapes ratées",
+      "attendu": "la raison seulement, jamais « 0 étape ratée »",
+      "piege": true
+    },
+    {
+      "cas": "Boîte d'arrivée : retenues_plafond est un objet de 5 clés et pas_posee un objet compteur par motif",
+      "attendu": "vrais nombres (ouvertes, gardées, pas claires ; somme des non posées), jamais le nombre de clés",
+      "piege": true
+    },
+    {
+      "cas": "Boîtes lues en IMAP : la réponse porte l'adresse de la boîte et des noms de pièces",
+      "attendu": "une ligne de nombres par boîte, sans son adresse",
+      "piege": true
+    },
+    {
+      "cas": "Réponse illisible ou coupée (page HTML avec du texte privé)",
+      "attendu": "« réponse illisible » sans en recopier le début ; robot rouge comme avant ; sauf au tri : délai dépassé (28) = vert sans fermer l'alerte, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Champ d'un type inattendu (texte à la place d'une liste ou d'un objet, réponse qui est un tableau) avec un texte privé",
+      "attendu": "rien de ce texte, ni en sortie ni en erreur ; rouge ou vert de chaque étape comme aujourd'hui (une erreur de jq qui rendait rouge, par exemple bilan reçu en tableau ou notification en texte, reste rouge)",
+      "piege": true
+    },
+    {
+      "cas": "Une date suivie d'un texte privé (« 2026-12-22 … »)",
+      "attendu": "« texte privé », jamais montré comme une date",
+      "piege": true
+    },
+    {
+      "cas": "Comparaison des fonctions de la base : réponse 200 « ok: false » avec un message, ou fonction inconnue du dépôt",
+      "attendu": "robot rouge ; ni le message, ni le texte, ni le nom inconnu : seulement leur nombre",
+      "piege": true
+    },
+    {
+      "cas": "Bilan de nuit : le compteur porte la dernière cause (noms de fournisseurs)",
+      "attendu": "nombre de nuits et date seulement",
+      "piege": true
+    },
+    {
+      "cas": "Bilan de nuit : aucun téléphone abonné (message fixe du serveur)",
+      "attendu": "« attente: true », pas « texte privé »",
+      "piege": false
+    },
+    {
+      "cas": "Message envoyé à l'appli qui contient lui-même « op=… » ou « quoi=… » suivi d'un mot privé",
+      "attendu": "ce mot n'apparaît pas dans le nom d'appel écrit au journal",
+      "piege": true
+    },
+    {
+      "cas": "Alerte ouverte ou fermée par un robot : la réponse de Mon QG n'est plus imprimée",
+      "attendu": "rien au journal ; un refus fait toujours échouer l'étape, l'appel direct de secours marche toujours",
+      "piege": true
+    },
+    {
+      "cas": "scripts/public.jq absent ou cassé pendant un passage de la mémoire",
+      "attendu": "« réponse illisible » au journal ; rouge ou vert et alerte comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Passage normal : nombres, dates, oui/non",
+      "attendu": "toujours lisibles au journal (contrôles, boîte, RIB à changer, IMAP, factures ciblées, bilan)",
+      "piege": false
+    },
+    {
+      "cas": "Champ texte nouveau ajouté un jour par le serveur, ou nom de clé privé dans un objet",
+      "attendu": "pas montré : seuls les champs nommés dans le robot sortent, les clés inattendues non plus",
+      "piege": true
+    },
+    {
+      "cas": "Réponse 200 « ok: false » « indisponible » (OneDrive)",
+      "attendu": "rendue telle quelle au robot et redemandée comme aujourd'hui ; seul l'affichage change",
+      "piege": true
+    },
+    {
+      "cas": "Une réponse demandée à l'appli par Franck ou Claude (écran, outil)",
+      "attendu": "rien ne change : les messages restent entiers dans l'appli, seuls les journaux publics sont filtrés",
+      "piege": false
+    },
+    {
+      "cas": "Boîte : la liste des sociétés contient un texte qui n'est pas un identifiant, ou n'a aucun identifiant",
+      "attendu": "ce texte n'est ni écrit ni appelé ; aucun identifiant = rouge",
+      "piege": true
+    },
+    {
+      "cas": "Dossier scripts/ non copié : alerte ou rétabli par appel direct (curl)",
+      "attendu": "réponse jetée aussi ; refus = étape en échec comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Contrôle du contrôle : mois « AAAA-MM », population, ecarts, non_reverifiables, et problemes (liste de textes)",
+      "attendu": "mois lisible, nombres, problemes = leur nombre",
+      "piege": true
+    },
+    {
+      "cas": "Robots du PC : robots.ok false avec une phrase de détail",
+      "attendu": "avertissement gardé avec une phrase fixe du robot, étape verte comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Factures ciblées ou IMAP : « ok: true » avec un message du serveur (pas de pointage de l'année, boîte pas réglée)",
+      "attendu": "« message: true » dit qu'il y en a un, sans son texte ; vert comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "IMAP : laisses est une liste d'objets dont la raison cite un nom de fichier",
+      "attendu": "leur nombre seulement",
+      "piege": true
+    },
+    {
+      "cas": "Boîte : pas_claires vide (null), ou suivi vide (année validée)",
+      "attendu": "vide, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Comparaison des fonctions : fonction connue du dépôt au texte différent dans la base, avec un mot privé dans ce texte",
+      "attendu": "robot rouge ; nom de la fonction (déjà écrit dans le dépôt) et « texte différent » ; jamais le texte de la base",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "« réponse illisible », jamais le début de la réponse ; code HTTP dit par lire-qg.sh ; robot rouge comme avant",
+    "service_sature": "reprises inchangées (mêmes essais, mêmes délais) ; à la fin, code HTTP et phrase fixe ",
+    "donnee_absente": "champ absent = vide ; pas de message = code HTTP seul ; fichier public.jq absent (copie du dépôt ratée) = « réponse illisible » ou code HTTP seul, jamais le message ; la règle rouge ou vert ne dépend pas de public.jq : elle lit .ok à part, donc jamais verte parce qu'un affichage a raté"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a80d57aa2b9f0d992 (Claude Sonnet, lecture seule, n'a rien écrit)",
+    "verdict": "pro",
+    "avis": "Avant tout code (avis redemandé après un premier « non »). Les attendus rouge ou vert de « ok: false » concordent avec le code en ligne, ainsi que les formes de réponse vérifiées ; pas de défaut grave. Précisions demandées reprises dans la fiche après son avis et avant le code. Reprises : type inattendu, règle du bilan de nuit, comparaison des fonctions, liste des contrôles vide, étape lente."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "reprise-1, reprise-2, alertes-1 à alertes-4 en ligne ; branche partie de la dernière recette"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers de ce lot tenus par ce seul fil ; aucun fichier de api/ modifié ; sauvegarde.yml, tenu par le fil sécurité, n'utilise pas --raison et n'est pas touché ; recherche ciblée et migration : robots supprimés entre-temps par le lot inventaire-67"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucune donnée lue ni écrite en plus ; aucune table, clé ni accès nouveau ; les robots copient déjà le dossier scripts/"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un robot qui lirait le texte de « erreur » pour décider : cherché dans robots/ et .github/workflows, seuls pieces-lent.mjs et pieces.yml lisent « ^ia indisponible », venu d'une réponse 200, rendue inchangée ; règles rouge/vert des étapes inchangées, sauf le contrôle de bout en bout, durci, vérifiées par les tests existants ; tests/reprise-robots.test.js exige la forme de l'appel de secours : redirection placée avant les arguments ; entre ce lot et cause-privee-1, la cause d'une panne se lit dans les journaux privés de Vercel, sauf pour op garde, qui n'y écrit rien aujourd'hui : elle ne sera connue que par sa phrase fixe. Dit franchement : c'est le prix de l'intervalle ; les robots coupés le restent jusqu'à cause-privee-1, seule Surveillance tourne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; aucune donnée écrite, rien d'autre à défaire"
+    }
+  }
+}
