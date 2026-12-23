@@ -183,6 +183,7 @@ test('écran LMNP : chaque pièce attendue affichée (nom, dossier, date limite)
   assert.match(html, /Écarts des historiques de plateforme \(1\)/);
   assert.match(html, /non lus \(1\).*ne classe aucune entrée/);
   assert.equal(window.LMNPPiecesAttendues({ piecesAttendues: [], ecarts: [], historiquesNonLus: [] }, { esc }), '');
+  new Function('window', fs.readFileSync(new URL('../public/lmnp-jeu.js', import.meta.url), 'utf8'))(window);
   new Function('window', fs.readFileSync(new URL('../public/lmnp-afaire.js', import.meta.url), 'utf8'))(window);
   const d = { total: { ok: 1 }, biens: [], pointage: { aJustifier: [], juge: { entrees: r } } };
   const vue = window.LMNPAFaire.vue(d, { esc, aRecuperer: () => '', aClasser: () => '', paiements: () => '', carteBien: () => '', legende: '', nJeu: 0, ligneClose: '' });

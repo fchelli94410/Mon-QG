@@ -1,0 +1,165 @@
+{
+  "lot": "A77g",
+  "demande": [
+    "Action 77 : écrire la dette fournisseur de clôture (401) dans le journal LMNP, depuis le calcul déjà rangé avec la liasse",
+    "Action 77 : préparer les extournes au 1er janvier suivant des écritures de fin d'année"
+  ],
+  "existant": "compta/preuves/dettes-cloture.js calcule les dettes (base-liasse › fin_lmnp.dettes_cloture) ; compta/preuves/journal-fin-annee.js reprend déjà dotations, intérêts courus et séjours et dit « dettes fournisseurs » et « extournes » non calculées ; config/fin-lmnp.json › regularisation.comptes porte déjà « extourne » par compte (401 : non ; 408, 418, 486, 1648 : oui) ; le compte de charge vient de compta/preuves/compte-piece.js (lot A77f). Rien n'est recalculé.",
+  "preuve_de_fin": "Tests sur dettes et pièces inventées, un par cas ; en ligne après le Classement suivant : la dette calculée au 401 est écrite au 31/12, débit = crédit, somme des écarts à 0, extournes listées au 01/01 suivant pour les seuls intérêts courus et séjours",
+  "cas_reels": [
+    {
+      "cas": "Facture de conciergerie de décembre, payée par virement en janvier (dette prouvée par le paiement)",
+      "attendu": "une écriture au 31/12 : charge 622620 au débit, 401000 au crédit, montant toutes taxes comprises, statut à prouver ; réserves : ménage, fournitures, travaux, achats à immobiliser et sommes avancées à sortir, avoir après la clôture non vérifié"
+    },
+    {
+      "cas": "La pièce de la dette n'est reliée à aucune ligne : elle n'était pas lue par le branchement",
+      "attendu": "les clés des dettes s'ajoutent aux pièces lues, à leur empreinte et à la relecture avant l'écriture",
+      "piege": true
+    },
+    {
+      "cas": "Facture de conciergerie payée et reliée dans l'exercice, sans règle d'intermédiaire",
+      "attendu": "622620 à prouver, même réserve (nouveau couple de la règle de la pièce) ; une ligne prise par une règle d'intermédiaire reste au 467",
+      "piege": true
+    },
+    {
+      "cas": "Pièce notée conciergerie qui est un avoir, un dépôt de garantie, des travaux, du mobilier",
+      "attendu": "compte d'attente ou dette non écrite",
+      "piege": true
+    },
+    {
+      "cas": "Facture dont la nature est admise par la règle de la pièce (consommables, assurance)",
+      "attendu": "compte de cette règle, mêmes refus et mêmes réserves : le jugement de la pièce est réutilisé, jamais recopié"
+    },
+    {
+      "cas": "Pièce de la dette introuvable, en double, d'une autre société, mal formée, ou de nature hors liste",
+      "attendu": "non écrite, listée dans « ecartees » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Montant de la dette différent de celui de la pièce",
+      "attendu": "non écrite, listée dans « ecartees » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Dette sans paiement trouvé, ou pièce « à part » (montant non vérifié, récurrente, part à prouver)",
+      "attendu": "jamais écrite ; nommée dans « non_comptes » avec sa raison, famille incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Facture de l'année suivante qui imprime l'exercice (408 possible, par exemple facture annuelle de conciergerie émise en janvier)",
+      "attendu": "jamais écrite ; nombre dit dans les raisons de la famille",
+      "piege": true
+    },
+    {
+      "cas": "Total du 401 différent de la somme des dettes reçues, ligne du 401 absente ou en double",
+      "attendu": "famille refusée, aucune écriture ; jamais comparé au FEC du cabinet",
+      "piege": true
+    },
+    {
+      "cas": "Aucune dette prouvée, total 0, factures plus anciennes de l'exercice sans paiement relié",
+      "attendu": "aucune écriture ; nombre de ces factures dit dans les raisons, famille incomplète, jamais « aucune dette »"
+    },
+    {
+      "cas": "Total non calculé (banque ou relevés suivants non lus)",
+      "attendu": "famille incomplète, aucune écriture, jamais « aucune dette »",
+      "piege": true
+    },
+    {
+      "cas": "Résultat absent, en erreur, d'un autre exercice ou illisible",
+      "attendu": "famille absente ou refusée avec la raison, les autres familles inchangées",
+      "piege": true
+    },
+    {
+      "cas": "Dette au 408 dans la liste, ou statut autre que « prouvee-par-le-paiement »",
+      "attendu": "non écrite, listée dans « ecartees » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Deux dettes de la même pièce",
+      "attendu": "aucune des deux n'est écrite : source en double",
+      "piege": true
+    },
+    {
+      "cas": "Dette datée hors de l'exercice, ou paiement avant la clôture",
+      "attendu": "non écrite, listée dans « ecartees » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Facture d'un bien à part privée",
+      "attendu": "normalement déjà « à part » ; si elle arrive parmi les dettes : montant entier, réserve « part privée à retirer au 31/12 »",
+      "piege": true
+    },
+    {
+      "cas": "Facture déjà payée et reliée dans l'exercice",
+      "attendu": "dette dont la pièce est reliée à une ligne du classement, parts de carte comprises : non écrite, listée dans « ecartees » avec sa raison ; liste des pièces reliées absente : aucune dette écrite",
+      "piege": true
+    },
+    {
+      "cas": "Paiement de la facture en janvier de l'année suivante",
+      "attendu": "rien dans le journal de l'exercice : la ligne de banque est de l'exercice suivant"
+    },
+    {
+      "cas": "Extourne au 1er janvier suivant : intérêts courus, séjours à recevoir",
+      "attendu": "liste « extournes » : mêmes jambes en sens inverse et mêmes comptes, statut et raison de l'origine gardés, date au 01/01 suivant, source propre ; jamais dans les écritures de l'exercice ; les comptes à extourner sont lus en configuration"
+    },
+    {
+      "cas": "Extourne de la dette 401, des dotations, des charges d'avance",
+      "attendu": "aucune : le 401 est soldé par son paiement, l'amortissement est définitif, aucune écriture de charge d'avance n'est passée ici",
+      "piege": true
+    },
+    {
+      "cas": "Extourne d'une écriture non écrite (écartée, source en double)",
+      "attendu": "aucune extourne",
+      "piege": true
+    },
+    {
+      "cas": "Exercice suivant : reprise des extournes dans son journal",
+      "attendu": "hors de ce lot, dit : les à-nouveaux de l'exercice suivant doivent d'abord venir du journal de l'appli",
+      "piege": true
+    },
+    {
+      "cas": "Comparaison au FEC du cabinet",
+      "attendu": "les comptes 401 et 622 changent ; somme des écarts toujours 0 ; aucun compte prouvé en plus"
+    },
+    {
+      "cas": "Total du journal, deuxième passage avec les mêmes sources",
+      "attendu": "une écriture de plus par dette écrite, débit = crédit, soldes de banque inchangés ; mêmes sources : rien n'est réécrit"
+    },
+    {
+      "cas": "Réponse publique du robot",
+      "attendu": "nombres et codes seulement, aucun nom ni montant"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "résultat des dettes mal formé : famille refusée, les autres familles et le journal restent ; résultat { erreur } sans exercice : famille absente, aucun message ni nom dans la réponse publique",
+    "service_sature": "lecture des pièces ratée : rien d'écrit, jeu précédent gardé (code lecture-ratee)",
+    "donnee_absente": "dettes ou pièces absentes : famille absente ou dettes listées, jamais zéro"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent expert-comptable et relecteur a66e58e30a41b1325",
+    "verdict": "pro",
+    "avis": "Aucun grave. Règle « pro » avec son texte corrigé, repris mot pour mot. Huit moyens repris dans cette fiche avant le code : pièce de la dette à lire, effet du couple « conciergerie » sur les lignes de banque, factures plus anciennes à citer, pièce déjà reliée, jugement de la pièce réutilisé, paiement de l'exercice suivant, contrôle du total 401, statut et comptes des extournes. Faibles repris : versions, mots exclus, sources propres, panne sans exercice."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A77f relu « pro » et envoyé en recette le 23/12/2026 ; dettes de clôture (A24h) rangées en ligne, lues le 23/12/2026"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-fin-annee.js, _compta_journal_lmnp.js, compte-piece.js : à ce fil ; dettes-cloture.js : lu seulement, à un autre fil ; demande du coordinateur du 23/12/2026"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "dettes_cloture 2025 lu en base le 23/12/2026 : une dette, sa pièce, sa nature et son paiement"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "1) la facture mêle commission, ménage et fournitures : tout au 622 avec réserve ; 2) d'autres dettes manquent : famille toujours incomplète tant que des pièces sont à part ; 3) les règlements des autres factures de conciergerie sont encore au compte 467 : lot suivant ; 4) exercice suivant : le paiement doit débiter le 401, jamais une charge ; tant que ce n'est pas codé, son journal reste un brouillon ; 5) le nouveau couple « conciergerie » vaut aussi pour les lignes de banque reliées ; 6) aucun écran ne change"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : la dette redevient « non calculée » au Classement suivant"
+    }
+  }
+}

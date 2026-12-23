@@ -84,10 +84,11 @@ import { lireLigneFec, codeJournal, dateOk } from './ligne-fec.js';
 import { net as netJoindre, MOTS_VIDES, TYPES_DEPENSE } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 import { METIERS } from './gerants.js';
-import { figer, elements, proprietes, ecartsAuRecalcul } from './acquisitions-outils.js';
+import { figer, elements, proprietes, ecartsAuRecalcul, moisHorsFenetre } from './acquisitions-outils.js';
 import { comptesSuivisEntite } from './completude.js';
 import { ouverturePrise, entreesDesPreuves } from './acquisitions-preuves.js';
 import { lesBiens as lesBiensLus, lecteurBienFec } from './acquisitions-biens.js';
+import { dureeUsuelle } from './durees-usuelles.js';
 import { sommeSure, paiementAchat, totauxPaiements, ecartsPaiement } from './acquisitions-paiement.js';
 
 export { figer };
@@ -95,7 +96,8 @@ export { figer };
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
 //  - lot A23b (acquisitions-19) : paiement de chaque achat dit à part (verdict_paiement, acquisitions-paiement.js) ; aucun achat ne devient prouvé.
-export const VERSION_ACQUISITIONS = 'acquisitions-19';
+//  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js).
+export const VERSION_ACQUISITIONS = 'acquisitions-21';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
@@ -195,8 +197,10 @@ const idsDuLien = (x) => { if (!x) return []; const ls = Array.isArray(x.lignes)
 const lienIllisible = (x) => !!x && ((x.lignes != null && !Array.isArray(x.lignes)) || (Array.isArray(x.lignes) && x.lignes.length > 0 && !!x.ligne && !x.lignes.includes(x.ligne)));
 /** gérant qui a payé en entier (aucune part), sinon null @param {any} x */
 const gerantDuLien = (x) => (x && x.gerant && Array.isArray(x.gerant.faits) && x.gerant.faits.length && x.gerant.part == null ? x.gerant : null);
-// relecture 1 du lot A-5a-2a2 (MOYEN) : seul le champ bien de la pièce est lu (le bien du dossier n'est jamais une source du bien)
+// relecture 1 du lot A-5a-2a2 (MOYEN) : bien ÉCRIT sur la pièce seulement ; il reste seul lu pour les avoirs et les remboursements (lot A23d : bienAchat ailleurs)
 const bienPiece = (/** @type {any} */ p) => p.bien || null;
+/** lot A23d (décision du 22/12/2026) : bien de l'achat = celui écrit sur la facture, sinon celui du dossier où elle est rangée @param {any} p */
+const bienAchat = (p) => bienPiece(p) || p.bien_du_dossier || null;
 
 /**
  * Règle du vendeur PROPRE aux acquisitions (relecture 1 du lot A-5a-2a2, GRAVE ; compta/preuves/ecarts.js › ecartsFec inchangé) :
@@ -280,14 +284,14 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
     }
     // lot A-5a-2a2b (GRAVE 1) : chaque pièce du groupe est une dépense LMNP (ni devis ni avoir) de montant > 0 vérifié, du même bien
     const sain = [...groupe].every((c) => { const p = pieceDe.get(c);
-      return !!p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(p.type) && Number.isSafeInteger(p.montant) && p.montant > 0 && p.montant_verifie === true
-        && !!bien && B.idDe(bienPiece(p)) === bien; });
+      return !!p && p.domaine === 'lmnp' && TYPES_DEPENSE.includes(p.type) && Number.isSafeInteger(p.montant) && p.montant > 0 && (p.montant_verifie === true || (p.montant_ocr === true && groupe.size === 1))
+        && !!bien && B.idDe(bienAchat(p)) === bien; });
     /** @type {string[]} */ const r = sain ? [] : [R('paiement-gerant-groupe-non-prouve')];
     const lus = [...faits].map((x) => (faitDe.has(x) ? faitDe.get(x) : null));
     if (lus.some((x) => x == null)) return [...r, R('paiement-gerant-non-lu')];
     if (lus.some((x) => x.controlee !== true || x.classe !== 'depense' || x.sens !== 'debit')) r.push(R('paiement-gerant-non-controle'));
     if (lus.some((x) => !bien || B.idDe(x.bien) !== bien)) r.push(R('paiement-autre-bien'));
-    if (lus.some((x) => horsFenetre(dateRef, x.date))) r.push(R('paiement-hors-fenetre'));
+    if (lus.some((x) => x.date == null ? moisHorsFenetre(dateRef, x.periode, f) : horsFenetre(dateRef, x.date))) r.push(R('paiement-hors-fenetre'));
     const montants = lus.map((x) => x.montant);
     const memeLien = [...groupe].every((c) => (liensDe.get(c) || []).length === 1 && gerantDuLien((liensDe.get(c) || [])[0]));
     const sp = [...groupe].map((c) => pieceDe.get(c)).reduce((s, p) => (s == null || !p || !Number.isSafeInteger(p.montant) ? null : s + p.montant), /** @type {number | null} */ (0));
@@ -316,9 +320,11 @@ function contextePreuve({ an, pieces = [], liens = [], lignes = [], actes = [], 
   const candidates = (l) => { const v = l.debit - l.credit, bl = BF(l);
     return lmnp.filter((p) => {
       if (p.montant !== v || !dansFenetre(p.date, l.date, cfg.fenetre_jours)) return false;
-      const bp = B.idDe(bienPiece(p));
+      const bp = B.idDe(bienAchat(p));
       if (bp && bl && bp !== bl) return false;
-      return !!vendeurAcquisition(p.vendeur, l.libelle, B, cfg);
+      // lot A23d (règle 1) : facture du même jour que l'écriture = un mot distinctif du vendeur, entier dans le libellé, suffit
+      return !!vendeurAcquisition(p.vendeur, l.libelle, B, cfg)
+        || (p.date === l.date && [...distinctifsVendeur(p.vendeur, B, cfg)].some((m) => ` ${net(l.libelle)} `.includes(` ${m} `)));
     }); };
   const estFacture = (/** @type {any} */ p) => cfg.types_facture.includes(p.type);
   const MI = cfg.mouvements_inverses;
@@ -402,9 +408,10 @@ function bienDe(l, facture, BF, B) {
   if (BF.nommes(l).length > 1) return null;
   const bl = BF(l);
   if (!facture) return bl;
-  const brut = bienPiece(facture);
+  const brut = bienAchat(facture);
   if (brut == null) return bl;
   const bp = B.idDe(brut);
+  if (!bp && !bienPiece(facture)) return bl; // lot A23d : dossier qui n'est pas celui d'un bien (« commun ») = libellé seul, comme avant
   return bp && (!bl || bl === bp) ? bp : null;
 }
 
@@ -522,8 +529,9 @@ export function acquisitionsLmnp(e) {
     const retenue = !terrain && fs.length === 1 && usages(fs[0].cle) === 1 ? fs[0] : null;
     const bien = bienDe(l, retenue, BF, B);
     const { raisons, dbl } = raisonsInventaire(l, bien, F, qp, B, cfg, retenue);
-    const a = { cle: l.cle, source: 'fec', compte: l.compte, date: l.date, montant: v, libelle: l.libelle ?? null, bien, terrain, plan: planDe(l, cfg),
+    const a = { cle: l.cle, source: 'fec', compte: l.compte, date: l.date, montant: v, libelle: l.libelle ?? null, bien, terrain, plan: { ...planDe(l, cfg), ...(terrain ? {} : { duree_usuelle: dureeUsuelle(net(l.libelle), cfg.durees_usuelles) }) },
       piece: /** @type {string | null} */ (null), paiement: /** @type {any} */ (null), statut: 'a-prouver', raisons };
+    if (retenue && bien && !BF(l) && !bienPiece(retenue)) /** @type {any} */ (a).bien_source = 'dossier';
     if (dbl.length) /** @type {any} */ (a).double_passage = dbl.length === 1 ? dbl[0].cle : null;
     // correction de la 1re relecture du lot A-5a-2a2c : règle de prudence générale (mouvementsInverses), pour tout achat
     raisons.push(...P.mouvementsInverses(l, retenue, bien, F));
@@ -554,7 +562,7 @@ export function acquisitionsLmnp(e) {
       a.piece = retenue.cle;
       // correction de la 1re relecture du lot A-5a-2a2b (GRAVE 1) : facture datée dans l'exercice de la ligne (comme ecartsFec)
       if (!String(retenue.date).startsWith(`${an}-`)) raisons.push(R('facture-hors-exercice'));
-      if (retenue.montant_verifie !== true) raisons.push(R('montant-non-verifie'));
+      let paye = false; // lot A23d (règle 3) : montant OCR admis si le paiement relié ne porte aucune raison
       const xs = P.liensDe.get(retenue.cle) || [];
       if (xs.length > 1) raisons.push(R('plusieurs-liens-paiement'));
       else if (!xs.length) raisons.push(R('paiement-absent'));
@@ -564,10 +572,11 @@ export function acquisitionsLmnp(e) {
         if (lienIllisible(xs[0])) raisons.push(R('paiement-lien-illisible'));
         // relecture 1 du lot A-5a-2a2 (MOYEN) : un lien qui porte des lignes ET un gérant ne dit pas qui a payé
         else if (ids.length && xs[0].gerant) raisons.push(R('paiement-lien-ambigu'));
-        else if (ids.length) { a.paiement = { lignes: ids, gerant: null }; banque(ids, v, retenue.date); }
-        else if (g) { a.paiement = { lignes: [], gerant: g.source, faits: g.faits }; raisons.push(...P.raisonsGerant(retenue.cle, bien, retenue.date)); }
+        else if (ids.length) { a.paiement = { lignes: ids, gerant: null }; banque(ids, v, retenue.date); paye = !P.raisonsBanque(ids, v, bien, retenue.date).length; }
+        else if (g) { a.paiement = { lignes: [], gerant: g.source, faits: g.faits }; const rg = P.raisonsGerant(retenue.cle, bien, retenue.date); raisons.push(...rg); paye = !rg.length; }
         else raisons.push(R('paiement-absent'));
       }
+      if (retenue.montant_verifie !== true && !(retenue.montant_ocr === true && paye)) raisons.push(R('montant-non-verifie'));
     }
     // lot A-5a-4 : contrepartie 108 sans compte de banque au FEC : pas un apport seulement si payé par la banque d'un compte suivi
     const ke = cleEcriture(l);

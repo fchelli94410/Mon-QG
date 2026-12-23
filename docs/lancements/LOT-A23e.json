@@ -1,0 +1,112 @@
+{
+ "lot": "A23e",
+ "demande": [
+  "Action 23 : « chaque immobilisation a composant, durée et source ». Aujourd'hui aucune durée n'a de source. Donner à chaque achat de l'exercice la durée usuelle écrite dans le texte officiel, son paragraphe, et l'écart avec la durée du cabinet, sans changer aucun total"
+ ],
+ "existant": "compta/preuves/acquisitions.js › planDe (composant par compte et mots, durée jamais écrite, interrupteur unique composants_source.lue = false) ; compta/preuves/dotations-jours.js (dotation en jours réels, durée du tableau du cabinet) ; api/_compta_plan_amortissement.js › dotationTheorique, seule fonction de dotation. Règle préparée et refusée deux fois : les trois corrections demandées sont reprises ci-dessous",
+ "preuve_de_fin": "Tests du lot verts, relecture indépendante ; en ligne après « Classement » : les 12 achats amortissables ont composant et durée usuelle avec texte et paragraphe, sauf la literie (« aucun texte trouvé ») ; terrain jamais amorti ; sommes prouvé, égal cabinet, à prouver et total de dotations identiques au centime à avant",
+ "cas_reels": [
+  {
+   "cas": "RÈGLE : une table fermée en config (acquisitions.durees_usuelles) donne par NATURE la durée usuelle, le texte officiel, son paragraphe et la date de lecture. Motifs en mots entiers sur le libellé net, liste exacte : gros-oeuvre « gros oeuvre » ; toiture « toiture(s) » ; electricite « electricite », « installation(s) electrique(s) » ; etancheite « etancheite » ; agencements « agencement(s) » ; equipement-pose « chauffe eau », « radiateur(s) », « pare douche » ; electromenager « aspirateur(s) », « cafetiere(s) », « plaque(s) de cuisson » ; literie « literie » (sans texte, sans durée). « radiateur electrique » = equipement-pose seul, car « electrique » seul n'est pas un motif. Jamais le compte. Seulement les achats du FEC au débit, hors terrain (ni crédits, ni lignes de banque). Aucune nature ou deux natures : aucune durée, raison dite. Gros œuvre 50 ans (BOI-BIC-AMT-10-40-30 § 3, habitations 1 à 2 %) ; toiture 25 et électricité 25 (BOI-BIC-AMT-10-40-10 § 200) ; étanchéité 15 et agencements 15 (§ 80 et 200) ; équipements posés : chauffe-eau, radiateurs, pare-douche 10 (§ 80 ; AMT-10-40-30 § 7, agencements 5 à 10 % soit 10 à 20 ans) ; meubles et électroménager : aspirateur, cafetière, plaque de cuisson 10 (AMT-10-40-30 § 7, mobilier 10 %). La fourchette du texte est rangée dans la table et affichée : durée indicative (50 ans = borne basse de 1 à 2 %, soit 50 à 100 ans)",
+   "attendu": "chaque achat a sa durée usuelle et sa source",
+   "piege": false
+  },
+  {
+   "cas": "Literie (couette, protège-matelas)",
+   "attendu": "aucune durée : aucun texte trouvé, raison duree-sans-texte",
+   "piege": true
+  },
+  {
+   "cas": "Les 12 libellés réels, nature attendue : aspirateur, cafetière, plaque de cuisson = electromenager ; radiateurs, chauffe eau, pare douche = equipement-pose ; literie = literie ; toiture = toiture ; étanchéité = etancheite ; structure gros œuvre = gros-oeuvre ; installations électriques = electricite ; agencements intérieurs = agencements",
+   "attendu": "11 avec durée et texte, 1 sans texte ; les 12 ont déjà un composant (comptes 2134, 2181, 2184 vérifiés contre la config)",
+   "piege": false
+  },
+  {
+   "cas": "Statut du plan : « usuelle », jamais « sourcee » ni « prouvée » : un texte de fourchette indique, il ne prouve pas",
+   "attendu": "plan.statut reste « a-prouver » avec sa raison duree-source-non-lue, duree_ans et composants_source.lue inchangés ; la durée va dans un nouveau champ plan.duree_usuelle { statut « usuelle », nature, ans, fourchette, texte, paragraphe, lu_le } ou { statut « absente », raison } ; ni achat ni dotation prouvés par ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Durée du cabinet égale à la durée usuelle (gros œuvre, toiture, électricité, étanchéité, agencements)",
+   "attendu": "ligne « à prouver » avec la raison duree-usuelle-egale, dotation usuelle = dotation en jours actuelle",
+   "piege": true
+  },
+  {
+   "cas": "Durée du cabinet différente, plus courte ou plus longue (vrai cas : 5 ans contre 10 : équipements posés, électroménager)",
+   "attendu": "raison duree-cabinet-differente ; calcul seulement si l'achat se relie à UNE ligne du tableau du cabinet (achat-non-relie sinon : dotation usuelle null, rien de déduit) ; dotation usuelle calculée À CÔTÉ (champs dotation_usuelle, ecart_usuel, note_duree ; raisons rangées dans config dotations) ; dotation retenue, sommes et chiffres du cabinet inchangés au centime",
+   "piege": true
+  },
+  {
+   "cas": "Calcul de la dotation usuelle",
+   "attendu": "même fonction dotationTheorique en jours réels, même date de début retenue, même plafond, seule la durée change ; aucun second calcul",
+   "piege": true
+  },
+  {
+   "cas": "Radiateurs : facture qui contient aussi une petite réparation (charge) et une dépose",
+   "attendu": "la valeur reste celle du tableau, à prouver ; limite écrite : la part en charge n'est pas retirée ici",
+   "piege": true
+  },
+  {
+   "cas": "Biens entrés avant l'exercice",
+   "attendu": "aucune durée usuelle, aucun écart : années déposées, hors du lot",
+   "piege": true
+  },
+  {
+   "cas": "Terrain inscrit dans l'exercice",
+   "attendu": "jamais de durée ni de dotation ; « à prouver » inchangé : l'acte ne donne pas la part du terrain (BOI-BIC-AMT-10-20 § 230 cité pour le non-amortissement)",
+   "piege": true
+  },
+  {
+   "cas": "Libellé qui porte deux natures (toiture et électricité), ou un mot collé, ou une nature inconnue",
+   "attendu": "aucune durée usuelle, raison duree-nature-inconnue ; jamais la première trouvée",
+   "piege": true
+  },
+  {
+   "cas": "Table de config sans texte, sans paragraphe, sans date de lecture ou avec une durée non entière",
+   "attendu": "durée ignorée, raison duree-nature-inconnue ; un test contrôle la table",
+   "piege": true
+  },
+  {
+   "cas": "Composant de chaque achat",
+   "attendu": "inchangé (compte puis mots) ; plaque, pare-douche, chauffe-eau et radiateurs gardent le composant actuel",
+   "piege": false
+  },
+  {
+   "cas": "Rejouer sur un autre exercice",
+   "attendu": "même table, aucune année ni nom dans le code",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Libellé vide ou illisible : aucune durée usuelle, raison dite",
+  "service_sature": "Aucune lecture nouvelle",
+  "donnee_absente": "Acquisitions en panne : dotations sans durée usuelle, le reste inchangé"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant abe99c358c7b50894",
+  "verdict": "pro",
+  "avis": "Un avis « non » avant (adf9609f41fe17956) : motifs exacts par nature et champs du statut « usuelle » non écrits ; ajoutés. Second avis « pro » : aucun GRAVE ni MOYEN ; FAIBLE intégrés (paragraphe dans le champ, durée du cabinet plus longue, raisons rangées en config)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A23d codé avant sur la même branche ; A28a (dotations) en ligne"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "acquisitions.js, dotations-jours.js, config/fin-lmnp.json : aucun autre lot en cours dessus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Libellés et comptes des 13 achats lus en base le 23/12 ; textes lus le 22 et 23/12, deux relecteurs d'accord sur le fond des durées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Changer un résultat déposé : impossible, champs à part, test qui compare toutes les sommes avant et après ; dire « prouvée » une durée d'usage : interdit par le statut « usuelle » et testé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée à défaire : fin_lmnp et base-liens sont recalculés à chaque passage de Classement"
+  }
+ }
+}
