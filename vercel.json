@@ -33,7 +33,7 @@
   "functions": {
     "api/compta.js": {
       "maxDuration": 120,
-      "includeFiles": "{config/lecteurs.json,config/intermediaires.json}"
+      "includeFiles": "{config/lecteurs.json,config/formats-releves.json,config/intermediaires.json}"
     },
     "api/home.js": {
       "maxDuration": 300,
@@ -41,7 +41,7 @@
     },
     "api/mcp.js": {
       "maxDuration": 60,
-      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,config/lecteurs.json,config/intermediaires.json}"
+      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,config/lecteurs.json,config/formats-releves.json,config/intermediaires.json}"
     },
     "api/tri-horloge.js": {
       "maxDuration": 300,
