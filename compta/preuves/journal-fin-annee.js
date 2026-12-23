@@ -195,7 +195,7 @@ function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces,
   f.total = calcul;
   if (calcul === null) { incomplet(f, 'total non calculé : une source n\'est pas lue'); for (const d of r.dettes) ecarter(f, source(d), d.montant, 'total non calculé'); return f; }
   const quotes = Array.isArray(biensQuotePart) ? new Set(biensQuotePart.map(net)) : null, reliees = Array.isArray(piecesReliees) ? new Set(piecesReliees.map(String)) : null;
-  const x = objet(comptesPieces) ? contextePieces({ an, cfg: comptesPieces, pieces, biensConnus, quotes, credits: [] }) : null;
+  const x = objet(comptesPieces) && Array.isArray(comptesPieces.couples) ? contextePieces({ an, cfg: comptesPieces, pieces, biensConnus, quotes, credits: [] }) : null;
   for (const d of r.dettes) {
     const src = source(d), paye = objet(d.paiement) ? String(d.paiement.date) : '';
     if (src !== '?') f.recues.push(src);

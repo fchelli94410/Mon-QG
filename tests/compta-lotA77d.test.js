@@ -286,4 +286,6 @@ test('A77g : dette 401 écrite, pièce lue et relue avant l\'écriture ; extourn
   // la même pièce reliée à une ligne de banque de l'exercice : jamais une deuxième charge
   const e = await neuve({ verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] });
   await lancer(e, { biensConnus: BIENS_INV }); const [k] = await lu(e); if (k.erreur) assert.fail(k.erreur); assert.equal(k.journal.balance['401000'], undefined); assert.match(k.fin_annee.ecartees.map((x) => x.raison).join(), /déjà reliée/);
+  // reliée seulement par une ligne du classement (part de carte) : même refus
+  const h = await neuve({ cl: { lignes: [C(BANQUE[0], 'perso'), { ...C(BANQUE[1], 'charge'), pieces: ['f1#1'] }, C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')] } }); await lancer(h, { biensConnus: BIENS_INV }); assert.match((await lu(h))[0].fin_annee.ecartees.map((x) => x.raison).join(), /déjà reliée/);
 });

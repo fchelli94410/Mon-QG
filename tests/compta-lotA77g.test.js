@@ -9,6 +9,7 @@ import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { comparerFec } from '../compta/preuves/fec-comptes.js';
 
 const req = createRequire(import.meta.url), LMNP = req('../config/journal-entites.json').lmnp, AN = 2031;
+const [BIEN_IMMO, { compte: COMPTE_IMMO }] = Object.values(req('../config/plan-comptable-lmnp.json').immobilisations).flatMap((c) => Object.entries(c)).find(([, x]) => x.compte === '213100');
 const BIENS = [{ id: 'b1', nom: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', type: 'bien' }];
 const P = (o = {}) => ({ cle: 'f#1', domaine: 'lmnp', type: 'facture', theme: 'conciergerie', bien: 'b1', bien_du_dossier: 'b1', vendeur: 'ZORGLUB', remarque: 'conciergerie + ménage + consommables', date: '2031-12-30', montant: 9000, devise: 'EUR', montant_verifie: true, ...o });
 const T = (o = {}) => ({ cle: 'f#1', vendeur: 'ZORGLUB', type: 'facture', date: '2031-12-30', bien: 'b1', montant: 9000, compte: '401', statut: 'prouvee-par-le-paiement', paiement: { ligne: 'x', compte: 'c', date: '2032-01-19' }, ...o });
@@ -37,7 +38,7 @@ test('autre nature admise : compte de la règle de la pièce ; bien à part priv
 test('pièce introuvable, en double, d\'une autre société, mal formée, hors liste, avoir ou travaux : non écrite, listée', () => {
   refuse(F(R([T()]), { pieces: [] }), /introuvable/); refuse(F(R([T()]), { pieces: null }), /non fournies/); refuse(F(R([T()]), { pieces: [P(), P({ domaine: 'fci' })] }), /en double/); refuse(F(R([T()]), { pieces: [P({ domaine: 'fci' })] }), /autre entité/);
   refuse(F(R([T()]), { pieces: [{ cle: 'f#1' }] }), /./); refuse(F(R([T()]), { pieces: [P({ theme: 'gestion' })] }), /hors liste/); refuse(F(R([T()]), { pieces: [P({ type: 'avoir' })] }), /type.*hors liste/);
-  for (const remarque of ['avoir', 'dépôt de garantie', 'caution', 'travaux de peinture', 'mobilier']) refuse(F(R([T()]), { pieces: [P({ remarque })] }), /conciergerie avec/);
+  for (const remarque of ['avoir', 'dépôt de garantie', 'caution', 'travaux de peinture', 'mobilier', 'cautions rendues', 'dépôts de garantie', 'avoirs', 'meubles', 'rénovation', 'remboursement', 'lave-linge']) refuse(F(R([T()]), { pieces: [P({ remarque })] }), /conciergerie avec/);
   refuse(F(R([T()]), { pieces: [P({ remarque: 'à vérifier' })] }), /à vérifier/); refuse(F(R([T()]), { pieces: [P({ montant_verifie: false })] }), /non vérifié/); refuse(F(R([T()]), { comptesPieces: null }), /comptes des pièces/); refuse(F(R([T()]), { biensConnus: null }), /biens non fournie/);
 });
 
@@ -74,6 +75,8 @@ test('extournes : intérêts et séjours en sens inverse au 1er janvier, statut 
   assert.deepEqual(r.extournes.map((o) => [o.source, o.date, o.lignes.map((l) => [l.compte, l.debit, l.credit])]), [['extourne-regul-1648-p', '2032-01-01', [['164800', 500, 0], ['661100', 0, 500]]], ['extourne-regul-418-s', '2032-01-01', [['418100', 0, 300], ['622000', 0, 40], ['706000', 340, 0]]]]);
   for (const o of r.extournes) for (const l of o.lignes) { assert.equal(l.statut, 'a-prouver'); assert.equal(l.raison, 'prorata'); }
   assert.deepEqual(F(null, { interetsCourus: { ...INT, total_lu: 1000, od: [INT.od[0], INT.od[0]] } }).extournes, []); assert.ok(r.non_calculees.some((x) => /exercice suivant/.test(x)));
+  const dot = { an: AN, raisons: [], anomalies: [], sommes: { prouve: 0, egal_cabinet: 100, a_prouver: 0, total: 100 }, lignes: [{ numero: 'A1', compte: COMPTE_IMMO, bien: BIEN_IMMO, designation: 'Zorglub', dotation: 100, statut: 'egal-cabinet', raisons: [] }] };
+  const w = F(R([T()]), { dotations: dot, acquisitionsLues: true, chargesAvance: { an: AN, retenues: [{ cle: 'k', avance: 50 }], a_part: [], total: 50 } }); assert.equal(w.od.length, 2, 'dotation et dette écrites'); assert.deepEqual(w.extournes, [], 'jamais la dotation, la dette ni la charge d\'avance');
 });
 
 test('journal et FEC : une écriture de plus, équilibrée, banque inchangée ; somme des écarts à 0, aucun compte prouvé en plus', () => {
