@@ -105,14 +105,15 @@ function famille(p, e, connus) {
     f.lignes += 1; if (entier(l.brut)) f.brut += l.brut;
     const champs = p.facture ? {} : (faits.get(l.cle) || {}).champs, compte = compteLoyer(l.bien, biens), ids = docs.filter((/** @type {any} */ d) => d && d.doc === l.cle);
     const s418 = recevoir.find((/** @type {any} */ s) => s.fait === l.cle), meme = estSejour(l) && recevoir.some((/** @type {any} */ s) => s.code === l.code), connu = p.facture ? null : connus.find((s) => s.plateforme === p.pf && s.code === l.code);
-    const depart = p.facture ? null : connu ? connu.depart : champs ? (p.id === 'airbnb' ? champs.fin : dateLongue(champs.depart)) : null;
+    // dates du séjour : jeu « nuits », sinon le fait
+    const dates = p.facture ? null : connu || (champs ? (p.id === 'airbnb' ? { arrivee: champs.debut, depart: champs.fin } : { arrivee: dateLongue(champs.arrivee), depart: dateLongue(champs.depart) }) : null), arrivee = dates && dates.arrivee, depart = dates && dates.depart;
     const frais = l.frais === null || l.frais === undefined ? null : l.frais;
     const non = !l.cle || vus.get(l.cle) > 1 ? 'fait absent ou en double dans le jeu' : !entier(l.brut) || (frais !== null && !entier(frais)) ? 'montant illisible' : frais === null && estSejour(l) ? 'frais absents : jamais zéro'
       : !dateOk(l.date) || !String(l.date).startsWith(`${an}-`) ? 'date illisible ou hors de l\'exercice' : !compte ? 'bien sans compte de loyer unique' : !l.brut && !frais ? 'brut et frais nuls : rien à écrire'
         : p.facture && ids.length !== 1 ? 'document de la facture absent ou en double : double compte non exclu' : p.facture && debits.has(String(ids[0].id)) ? 'facture reliée à un débit de banque : double compte non exclu'
           : s418 ? (au418(l.code) ? 'séjour déjà au 418' : 'séjour au 418 dont l\'écriture est non écrite') : meme ? 'même réservation qu\'un séjour du 418, autre ligne' : !p.facture && !champs ? 'fait introuvable en base'
             : p.id === 'abritel' && l.brut - (frais || 0) !== l.paiement ? 'brut moins frais différent du paiement' : p.id === 'airbnb' && entier(champs.montant_ligne) && champs.montant_ligne !== l.brut - (frais || 0) ? 'montant de la ligne différent de brut moins frais'
-              : depart && depart <= debut ? 'séjour entièrement de l\'exercice précédent' : null;
+              : depart && depart <= debut ? 'séjour entièrement de l\'exercice précédent' : arrivee && arrivee > fin ? 'séjour entièrement de l\'exercice suivant' : null;
     if (non) { f.ecartees += 1; if (entier(l.brut)) f.brut_ecarte += l.brut; ecartees.push({ famille: p.id, source: String(l.cle || '?'), montant: entier(l.brut) ? l.brut : null, raison: non }); if (!/^(séjour déjà au 418|brut et frais nuls)/.test(non)) incomplet('lignes écartées : voir la liste'); continue; }
 
     const reserves = ['relevé de la plateforme, versement à rapprocher de la banque'];
@@ -123,7 +124,7 @@ function famille(p, e, connus) {
     } else {
       if (!connu) doute('séjour annulé ou dates du séjour non lues dans le jeu « nuits »');
       else if (connu.douteux) doute('dates du séjour contradictoires dans le jeu « nuits »');
-      else if (connu.arrivee < debut || connu.depart > lendemain) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
+      if ((arrivee && arrivee < debut) || (depart && depart > lendemain)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
       if (champs.taxe_illisible || String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k])) doute('taxe de séjour peut-être comprise dans le brut');
       if (p.id === 'airbnb' && !entier(champs.montant_ligne)) doute('net calculé, montant de la ligne non imprimé');
       if (p.id === 'airbnb' && !estSejour(l) && l.brut > 0) doute('nature non lue : loyer ou indemnité');
@@ -131,19 +132,21 @@ function famille(p, e, connus) {
     const x = { statut: 'a-prouver', raison: reserves.join(' ; ') }, jambe = (/** @type {string} */ c, /** @type {number} */ m) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
     od.push({ journal: REG.journal_od, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: 'a-prouver',
       lignes: [jambe(e.comptes[p.id], l.brut - (frais || 0)), jambe(String(COMMISSION.compte), frais || 0), jambe(/** @type {string} */ (compte), -l.brut)].filter((y) => y.debit || y.credit) });
-    f.ecrites += 1; f.brut_ecrit += l.brut; if (estSejour(l)) ecrits.push(l);
+    f.ecrites += 1; f.brut_ecrit += l.brut; if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
   }
 
   // séjours connus ayant des nuits dans l'exercice et portés par aucune écriture
   for (const s of connus) {
-    if (s.plateforme !== p.pf || s.arrivee > fin || s.depart <= debut) continue;
+    if (s.plateforme !== p.pf || (!s.douteux && (s.arrivee > fin || s.depart <= debut))) continue;
     if (p.facture ? ecrits.some((l) => l.periode === s.depart.slice(0, 7) && memeBien(l.bien, s.bien)) : ecrits.some((l) => l.code === s.code) || au418(s.code)) continue;
     f.produit_manquant.push(s);
   }
   if (f.produit_manquant.length) incomplet(`séjours connus sans loyer écrit (produit de l'exercice manquant) : ${f.produit_manquant.length}`);
   if (v.a_prouver.length) incomplet(`lignes ou complétude à prouver dans le jeu : ${v.a_prouver.length}`);
-  const partiels = p.facture ? 0 : (Array.isArray(e.sejoursARecevoir.causes) ? e.sejoursARecevoir.causes : []).filter((/** @type {any} */ c) => c && c.incomplet && c.plateforme === p.pf && Array.isArray(c.codes)).length;
-  if (partiels) incomplet(`séjours ou versements d'après la clôture non calculés au 418 (causes dans les séjours à recevoir) : ${partiels}`);
+  // causes du 418 : celles de la plateforme, ou de toutes (ni plateforme ni bien) ; une cause d'un bien seul vise une autre source
+  const causes = p.facture ? [] : e.sejoursARecevoir.causes;
+  if (!Array.isArray(causes)) incomplet('causes des séjours à recevoir non lues');
+  else { const n = causes.filter((/** @type {any} */ c) => c && c.incomplet && (c.plateforme ? c.plateforme === p.pf : !c.bien)).length; if (n) incomplet(`séjours ou versements d'après la clôture non calculés ou non prouvés complets au 418 (causes dans les séjours à recevoir) : ${n}`); }
   if (p.facture) incomplet('factures au mois : séjours non détaillés, séjour parti le 1er janvier non vu');
   if (!Array.isArray(e.ouvertures)) incomplet('à-nouveaux absents : un produit déjà compté l\'an dernier est possible');
   else if (e.ouvertures.some((/** @type {any} */ o) => o && /^(411|418|467)/.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0))) incomplet('créance ouverte dans les à-nouveaux : un produit déjà compté l\'an dernier est possible');

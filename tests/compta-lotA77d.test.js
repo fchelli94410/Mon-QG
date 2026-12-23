@@ -306,7 +306,7 @@ async function plateformes(b, brut = 43210, c = 'f', le = '2026-01-02') { // mon
 }
 async function baseP() { // liasse à jour avec des séjours à recevoir lus et vides
   const b = await base({ liasse: true }), k = `base-liasse:${AN}`, l = await b.depot.etatLire(k);
-  await b.depot.etatEcrire(k, { ...l, fin_lmnp: { ...l.fin_lmnp, sejours_a_recevoir: { an: AN, sejours: [], a_prouver: [], sans_montant: [], od: [], statut: 'prouve', complet: true } } }); return b;
+  await b.depot.etatEcrire(k, { ...l, fin_lmnp: { ...l.fin_lmnp, sejours_a_recevoir: { an: AN, sejours: [], causes: [], a_prouver: [], sans_montant: [], od: [], statut: 'prouve', complet: true } } }); return b;
 }
 
 test('A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 dits ; réponse sans montant ni réservation ; mêmes sources = rien réécrit', async () => {

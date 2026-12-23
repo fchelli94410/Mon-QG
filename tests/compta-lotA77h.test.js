@@ -24,7 +24,7 @@ const sejourDe = (pf) => (l) => S(pf, l.reservation, pf === 'airbnb' ? '2031-03-
 /** entrée complète ; o : airbnb, abritel, booking (lignes), sejours, faits, x (champs remplacés) */
 function E({ airbnb = [], abritel = [], booking = [], sejours, faits, ...x } = {}) {
   const sj = sejours || [...airbnb.map(sejourDe('airbnb')), ...abritel.map(sejourDe('abritel'))], parBien = [...new Set(sj.map((s) => s.bien))].map((bien) => ({ bien, mois: [{ reservations: sj.filter((s) => s.bien === bien).map(({ bien: _b, ...s }) => s) }] }));
-  return { an: AN, comptes: LMNP.intermediaires, biensConnus: BIENS, liasseFraiche: true, sejoursARecevoir: { an: AN, sejours: [] }, od: [], classement: [], banque: [], piecesDebits: [], ouvertures: [],
+  return { an: AN, comptes: LMNP.intermediaires, biensConnus: BIENS, liasseFraiche: true, sejoursARecevoir: { an: AN, sejours: [], causes: [] }, od: [], classement: [], banque: [], piecesDebits: [], ouvertures: [],
     jeux: { airbnb: { cle: 'jA', valeur: { version_code: VERSION_AIRBNB, lignes: airbnb, a_prouver: [] } }, abritel: { cle: 'jB', valeur: { version_code: VERSION_ABRITEL, lignes: abritel, a_prouver: [] } },
       'booking-saint-maurice': { cle: 'jK', valeur: { version_code: V_BK, lignes: booking, a_prouver: [], docs: booking.map((l) => ({ id: `id-${l.doc}`, doc: l.doc })) } } },
     nuits: { cle: 'jN', valeur: { entrees: { airbnb: 'jA', abritel: ['jB'] }, biens: parBien } }, faits: new Map(faits || [...airbnb.map((l) => FA(l)), ...abritel.map((l) => FB(l))]), ...x };
@@ -76,14 +76,14 @@ test('418 : le même séjour jamais écrit deux fois ; autre fait de réservatio
 
 test('origine : jeu « nuits » d\'un autre export, liasse périmée, séjours à recevoir absents : Airbnb et Abritel refusés, Booking écrit', () => {
   const o = { airbnb: [A('a', 10000, 1500)], abritel: [B('b', 8000, 800)], booking: [K('d1', 200, 30)] }, e = E(o); e.nuits.valeur.entrees = { airbnb: 'ancien', abritel: ['ancien'] };
-  for (const r of [ecrituresPlateformes(e), F({ ...o, nuits: null }), F({ ...o, liasseFraiche: false }), F({ ...o, od: null }), F({ ...o, sejoursARecevoir: null }), F({ ...o, sejoursARecevoir: { an: AN, sejours: [], erreur: 'x' } }), F({ ...o, sejoursARecevoir: { an: 2030, sejours: [] } })]) {
+  for (const r of [ecrituresPlateformes(e), F({ ...o, nuits: null }), F({ ...o, liasseFraiche: false }), F({ ...o, od: null }), F({ ...o, sejoursARecevoir: null }), F({ ...o, sejoursARecevoir: { an: AN, sejours: [], causes: [], erreur: 'x' } }), F({ ...o, sejoursARecevoir: { an: 2030, sejours: [] } })]) {
     assert.deepEqual(r.familles.map((f) => [f.famille, f.etat]), [['airbnb', 'refusee'], ['abritel', 'refusee'], [BK, 'incomplete']]); assert.equal(r.od.length, 1);
   }
 });
 
 test('séjours à cheval : versé avant et fini après = produit manquant ; début ou fin hors exercice = réserve ; inconnu du jeu nuits = réserve', () => {
   let f = fam(F({ sejours: [S('airbnb', 'X', '2031-12-28', '2032-01-03')] }), 'airbnb'); assert.equal(f.etat, 'incomplete'); assert.deepEqual(f.produit_manquant.map((s) => s.code), ['X']);
-  f = fam(F({ sejours: [S('airbnb', 'X', '2031-12-28', '2032-01-03')], sejoursARecevoir: { an: AN, sejours: [{ plateforme: 'airbnb', code: 'X', fait: 'x' }] }, od: [{ source: `regul-418-recevoir-${AN}-airbnb-X` }] }), 'airbnb'); assert.deepEqual(f.produit_manquant, []); assert.equal(f.etat, 'complete');
+  f = fam(F({ sejours: [S('airbnb', 'X', '2031-12-28', '2032-01-03')], sejoursARecevoir: { an: AN, causes: [], sejours: [{ plateforme: 'airbnb', code: 'X', fait: 'x' }] }, od: [{ source: `regul-418-recevoir-${AN}-airbnb-X` }] }), 'airbnb'); assert.deepEqual(f.produit_manquant, []); assert.equal(f.etat, 'complete');
   for (const [a, d] of [['2030-12-30', '2031-01-04'], ['2031-12-30', '2032-01-04']]) { const r = F({ abritel: [B('b', 8000, 800)], sejours: [S('abritel', 'Rb', a, d, 'b2')] }); assert.match(raison(r), /nuits d'un autre exercice/); assert.equal(fam(r, 'abritel').etat, 'incomplete'); assert.equal(fam(r, 'abritel').brut_a_cheval, 8000); }
   const r = F({ airbnb: [A('a', 10000, 1500)], sejours: [] }); assert.match(raison(r), /dates du séjour non lues/); assert.equal(fam(r, 'airbnb').etat, 'incomplete'); assert.equal(fam(F({ airbnb: [A('a', 10000, 1500)] }), 'airbnb').etat, 'complete');
 });
@@ -150,10 +150,12 @@ test('restes des comptes 467 : solde, causes possibles, un compte pour deux bien
 test('séjour versé en plusieurs fois, dont après la clôture (cause du 418) : famille incomplète, dite', () => {
   const cause = { cause: 'séjour versé en plusieurs fois', plateforme: 'abritel', codes: ['Rb'], incomplet: true }, o = { abritel: [B('b', 8000, 800)] };
   const f = (causes) => fam(F({ ...o, sejoursARecevoir: { an: AN, sejours: [], causes } }), 'abritel'); assert.equal(f([]).etat, 'complete'); assert.equal(f([cause]).etat, 'incomplete'); assert.match(f([cause]).raisons.join(), /après la clôture.* : 1/); assert.equal(f([{ ...cause, plateforme: 'airbnb' }]).etat, 'complete'); assert.equal(f([{ ...cause, incomplet: false }]).etat, 'complete');
+  // causes sans numéro de séjour, ou sans plateforme : dites aussi ; cause d'un bien seul (autre plateforme, location directe) : pas la famille
+  for (const c of [{ cause: 'x', plateforme: 'abritel', incomplet: true }, { cause: 'x', incomplet: true }]) assert.equal(f([c]).etat, 'incomplete'); assert.equal(f([{ cause: 'x', bien: 'b2', incomplet: true }]).etat, 'complete'); assert.equal(f('illisible').etat, 'incomplete'); assert.equal(f([null]).etat, 'complete');
 });
 
 test('séjour douteux du jeu nuits, ou même numéro avec d\'autres dates : réserve « dates contradictoires », famille incomplète', () => {
-  const l = A('a', 10000, 1500), s = S('airbnb', 'Ra', '2031-01-01', '2031-01-04'); for (const sejours of [[{ ...s, douteux: true }], [s, { ...s, arrivee: '2030-12-29' }]]) { const r = F({ airbnb: [l], sejours }); assert.match(raison(r), /contradictoires/); assert.equal(fam(r, 'airbnb').etat, 'incomplete'); }
+  const l = A('a', 10000, 1500), s = S('airbnb', 'Ra', '2031-01-01', '2031-01-04'); for (const sejours of [[{ ...s, douteux: true }], [s, { ...s, arrivee: '2030-12-29' }], [s, { ...s, depart: '2031-01-05' }], [s, { ...s, bien: 'b2' }]]) { const r = F({ airbnb: [l], sejours }); assert.match(raison(r), /contradictoires/); assert.equal(fam(r, 'airbnb').etat, 'incomplete'); }
 });
 
 test('nom d\'un bien écrit de deux façons (tiret, accents) : un seul bien compté', () => {
@@ -183,4 +185,15 @@ test('Booking : à cheval sur la clôture = produit manquant ; le séjour d\'un 
 test('bien à part privée : loyer entier et commission entière', () => { // la clé ne vise que les charges communes
   const CFG = { ...LMNP, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'A' } } }, j = journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: { regles: [], prets: [], quotesParts: { b1: { num: 1, den: 3, source: 'x' } } }, cfg: CFG, ouvertures: null, biensQuotePart: ['b1', N1], od: [], odPlateformes: F({ airbnb: [A('a', 10000, 1500)] }).od });
   assert.equal(j.balance[C1].solde, -10000); assert.equal(j.balance['622620'].solde, 1500);
+});
+
+test('séjour absent du jeu nuits : dates du fait lues ; exercice suivant : écarté ; à cheval : réserve et brut à cheval', () => {
+  const l = B('b', 8000, 800), avec = (arrivee, depart) => F({ abritel: [l], sejours: [], faits: [FB(l, { arrivee, depart })] }); refuse(avec('10 janvier 2032', '14 janvier 2032'), /exercice suivant/); refuse(avec('1 janvier 2032', '4 janvier 2032'), /exercice suivant/);
+  for (const r of [avec('30 décembre 2031', '4 janvier 2032'), avec('30 décembre 2030', '4 janvier 2031')]) { assert.match(raison(r), /nuits d'un autre exercice/); assert.equal(fam(r, 'abritel').brut_a_cheval, 8000); }
+  assert.doesNotMatch(raison(avec('1 avril 2031', '4 avril 2031')), /autre exercice/); refuse(F({ abritel: [l], sejours: [S('abritel', 'Rb', '2032-01-02', '2032-01-05', 'b2')] }), /exercice suivant/);
+});
+
+test('ligne Abritel négative seule : ne couvre pas le séjour ; séjour douteux vu hors exercice par une version : dit', () => {
+  const s = [S('abritel', 'Rb', '2031-04-01', '2031-04-04', 'b2')]; assert.deepEqual(fam(F({ abritel: [B('b', -8000, 0)], sejours: s }), 'abritel').produit_manquant.map((x) => x.code), ['Rb']);
+  const f = fam(F({ sejours: [S('abritel', 'X', '2030-12-20', '2030-12-28', 'b2'), S('abritel', 'X', '2030-12-20', '2031-01-04', 'b2')] }), 'abritel'); assert.deepEqual(f.produit_manquant.map((x) => x.code), ['X']); assert.equal(f.etat, 'incomplete');
 });
