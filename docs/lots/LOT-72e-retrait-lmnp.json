@@ -1,7 +1,7 @@
 {
   "lot": "72e-retrait-lmnp",
   "auteur": "fil « Mettre la référence compta dans le dépôt »",
-  "relecteur": "deux agents indépendants, le dernier a7c45f3e55b4639a6",
+  "relecteur": "trois agents indépendants, les deux derniers a7c45f3e55b4639a6 et a46e1daffe383bf8a",
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : mêmes montants, lus ailleurs ; aucun calcul changé",
@@ -151,12 +151,12 @@
       "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
       "donnee_absente": "tests/reglages-prives.test.js, essai 72d-3 et 72c-5"
     },
-    "tests": "23/12/2026, commit 2ba57238 : suite complète avec le vrai jeu, 8 443 réussis, 0 échec, 140 sautés ; avec l'exemple inventé, 8 346 réussis, 0 échec, 237 sautés ; types et style sans erreur ; essais d'écran avec l'exemple : 115 réussis, 0 sauté",
+    "tests": "23/12/2026, commit 2ba57238 : suite complète avec le vrai jeu, 8 443 réussis, 0 échec, 140 sautés ; avec l'exemple inventé, 8 346 réussis, 0 échec, 237 sautés ; types et style sans erreur ; essais d'écran avec l'exemple : 115 réussis, 0 sauté. Depuis, seulement le dossier des jeux inventés a changé : 112 essais touchés relancés, 0 échec, vrai jeu et exemple",
     "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
     "controle_en_ligne": "journal Vercel : « réglages privés : lus » avec cinq fichiers, dont lmnp.json 57c6c16ad59e et commun.json 2d05093a1545 ; aucune erreur « réglage privé non lu » ; premier Classement de l'horaire sans cette erreur"
   },
   "base": "6755e91024dde91c73a923abb60173d4e4f3a975",
-  "relu": "c523a7dadfd4bc0639cb76a0f0f91f1f00b03fcd",
+  "relu": "909bf33599ad7e0c55ebb47f7110a6a963d7f412",
   "rapport": "docs/lots/LOT-72e-retrait-lmnp-relecture.md",
-  "rapport_sha256": "cfe3a5a19798f8498322229fbc992e58470a4ced80fe60e182d1eca42f78e1af"
+  "rapport_sha256": "8ffe01a500cbfb729047a736d3456789e0c9b4f946d8d9151ccf5f260613b567"
 }
