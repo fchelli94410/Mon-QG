@@ -1,0 +1,111 @@
+{
+  "lot": "e48-calc",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agents indépendants a54d8dc78fd7a2399 (pro sur 1137ab6f) et a1eccccd14864d842 (pro sur 8fb7a14b)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1e58615b0f6e41eeb5b4aea8f81b06b88287776a",
+  "relu": "8fb7a14ba3e8fa552adffd1b0e8983873fe3b542",
+  "rapport": "docs/lots/LOT-e48-calc-relecture.md",
+  "rapport_sha256": "9302345724690cac7ed75915209222c13e7d6a0187a3e89b638f24e17dcb1ebe",
+  "regles_comptables": "aucune : statuts et montants de la liasse inchangés ; classement de preuve sans effet sur un chiffre (aucun écran dans ce lot)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Pour e48-2, garde le calcul (pièce + banque par case) sans écran, et prépare une maquette simple, image au format téléphone, soit de /justes, soit mieux : la même information dans l'écran /compta déjà validé. Je la montrerai à Franck à son réveil.",
+        "fait": true,
+        "preuve": "calcul gardé sans écran (ce lot) ; maquette téléphone dans /compta : /mnt/project-files/etape-48/maquette-compta-cases-prouvees.png, envoyée au coordinateur"
+      },
+      {
+        "demande": "Ce lot : le calcul seulement, sans route ni écran (maquette livrée à part, /mnt/project-files/etape-48/) : (1) comptes de chaque case rangés dans le jeu liasse-appli-<e> (compta/faits/liasse-entite.js, nouvelle version liasse-entite-17, aucun statut ni montant changé, accord du fil Chelsy) ; (2) preuve de chaque ligne gardée dans le jeu journal-<e> (api/_compta_journal_entite.js, champ preuves_lignes, accord du fil Chelsy) ; (3) module pur compta/preuves/preuve-case.js : classement de chaque écriture (banque + pièce, calcul, à prouver) et de chaque case (juste, par calcul, à 0 sans écriture, à prouver), avec la raison",
+        "fait": true,
+        "preuve": "commits 1137ab6f et 8fb7a14b ; tests/e48-calc.test.js (7 tests) ; suite Chelsy C2 verte"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "CHELSY 2025 : case de frais bancaires juste au calcul, écritures de banque reliées à un relevé de factures du CA (preuve « fait:… doc:… »)",
+        "fait": true,
+        "preuve": "classerEcriture : banque reliée + document présent = banque (E48C-4) ; sur les vraies données : au contrôle en ligne après le passage du robot"
+      },
+      {
+        "cas": "Case juste au calcul nourrie par des intérêts courus, une écriture d'inventaire ou une extourne (aucune ligne de banque)",
+        "fait": true,
+        "preuve": "E48C-5 (courus-, extourne-, inv- prouvés = calcul)"
+      },
+      {
+        "cas": "Case juste à 0 sans aucune écriture sur ses comptes (zéro prouvé par l'absence de compte)",
+        "fait": true,
+        "preuve": "E48C-6 (zero) ; E48C-7 (ancien rangement : jamais « à 0 »)"
+      },
+      {
+        "cas": "Extourne en début d'exercice dont le montant vient d'un à-nouveau encore « à prouver »",
+        "fait": true,
+        "preuve": "E48C-5 (extourne à ligne non prouvée = à prouver)"
+      },
+      {
+        "cas": "Case qui mêle écritures de banque prouvées et écritures de calcul",
+        "fait": true,
+        "preuve": "E48C-6 (Bm = par calcul ; E sans écriture et non nulle = à prouver)"
+      },
+      {
+        "cas": "Total (ex. total du bilan, résultat) juste au calcul",
+        "fait": true,
+        "preuve": "E48C-1 (2033-B 264 porte l'union de ses composantes)"
+      },
+      {
+        "cas": "Écriture de banque dont la contrepartie est « à prouver » ou reliée sans document, sur une case juste au calcul",
+        "fait": true,
+        "preuve": "E48C-4 (non reliée, sans preuve, virement interne)"
+      },
+      {
+        "cas": "Facture d'achat de l'exercice payée en banque : écriture de facture (pièce) et écriture de paiement (banque) sur des comptes différents",
+        "fait": true,
+        "preuve": "E48C-5 (fac- = facture sans ligne de banque)"
+      },
+      {
+        "cas": "Compte soldé à 0 dans l'exercice (fournisseur payé, 444 soldé) mais mouvementé, rattaché à une case",
+        "fait": true,
+        "preuve": "E48C-1 (401 soldé rattaché)"
+      },
+      {
+        "cas": "Preuve d'une autre forme que « fait:… doc:… » : vente encaissée (preuve = doc:<sha>:<lecteur> de la facture émise seul) ; notaire ; règlements « num pièce » ; total annuel ; titres (fait:historique-titres:… doc:…)",
+        "fait": true,
+        "preuve": "E48C-4 (vente doc: = banque ; total annuel, titres, forme sans doc: = à prouver)"
+      },
+      {
+        "cas": "Jeu journal-<e> rangé par l'ancienne version (lignes sans preuve)",
+        "fait": true,
+        "preuve": "E48C-7 (preuves non rangées)"
+      },
+      {
+        "cas": "À-nouveaux de l'exercice (ouverture) sur un compte de bilan",
+        "fait": true,
+        "preuve": "E48C-5, E48C-6 (à-nouveau = à prouver)"
+      },
+      {
+        "cas": "Jeu liasse-appli rangé par l'ancienne version (sans comptes par case), avant le passage du robot",
+        "fait": true,
+        "preuve": "E48C-7 (comptes par case non rangés)"
+      },
+      {
+        "cas": "Document cité par une preuve absent de la base (clé doc: introuvable)",
+        "fait": true,
+        "preuve": "E48C-4 (absent de la base)"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "diff et tests : données inventées seulement (relectures)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "E48C-4 (écriture illisible), E48C-7 (journal illisible) : à prouver avec la raison",
+      "service_sature": "sans objet : module pur, aucune lecture ajoutée ; journal-fci 2025 mesuré à 312 436 octets avant ajout des preuves",
+      "donnee_absente": "E48C-7 (sans comptes, sans preuves), E48C-4 (document absent)"
+    },
+    "tests": "TZ=Europe/Paris npm test sur 1137ab6f : 7 801 tests, 7 661 réussis, 0 échec, 140 sautés, EXIT 0 ; correction 8fb7a14b (preuve-case.js et son test seulement) : tests/e48-calc.test.js 7/7, suites Chelsy C2 250/250 (relecteur), tsc 0",
+    "retour_arriere": "git revert des commits 1137ab6f et 8fb7a14b ; anciens jeux gardés (ajout seul)",
+    "controle_en_ligne": "après le passage du robot « Journal de banque » (lancé par le fil sécurité) : liasse-appli-chelsy 2025 en version liasse-entite-17 toujours 202 justes / 154 à prouver / 4 illisibles / 0 écart, cases avec comptes ; journal-chelsy et journal-fci avec preuves_lignes"
+  }
+}
