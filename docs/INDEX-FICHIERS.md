@@ -608,6 +608,7 @@
 | `scripts/verrouiller.sh` | C115 (13/12) : dépôt public : avant l’envoi en artefact, le dossier de nuit (sauvegarde/ ou export/) est remplacé par une archive chiffrée (AES-256, clé tirée chaque nuit et chiffrée avec config/sauvegarde-cle-publique.pem) ; échec = étape rouge, rien n’est envoyé |
 | `scripts/deverrouiller.sh` | C115 : rouvre une archive de scripts/verrouiller.sh avec la clé privée de l’utilisateur (gardée hors du dépôt, sur son OneDrive) |
 | `.github/actions/causes/action.yml` | 23/12 (causes-chiffrees-1) : dernière étape des robots : chiffre ce que Mon QG leur a répondu (gardé par `scripts/lire-qg.sh`, QG_CAUSES=1) et l’envoie en pièce jointe, 7 jours ; lecture sur le PC : `scripts/deverrouiller.sh` |
+| `scripts/donnees-scellees.mjs` | 24/12 : scelle sur un poste, avec la clé publique, les vraies données des tests (boîte scellée libsodium) : la copie en clair n'est jamais envoyée ; ouvre aussi les anciens fichiers |
 | `scripts/donnees-test.mjs` | D120 (13/12) : chiffre (AES-256-GCM) et relit les vraies données des tests bloquants ; clé = secret GitHub QG_CLE_DONNEES_TEST, jamais dans le dépôt |
 | `scripts/mesure-rapprochement.mjs` | V5 (06/12) : rejoue chaque appel des tests aux règles de rapprochement relevé ↔ pièce dans deux versions et liste les rapprochements perdus ou gagnés (`node scripts/mesure-rapprochement.mjs HEAD~1 HEAD`) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
@@ -747,6 +748,7 @@
 | `.github/workflows/compta-intermediaires.yml` | 20/12 (plan de reconstruction, étape 3) : robot « Comptes intermédiaires », sans IA, chaque nuit, lecture seule : pièces des intermédiaires ↔ journal de banque au centime, totaux = FEC, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/intermediaires.mjs) |
 | `.github/workflows/compta-garde.yml` | Lot 9.1 (21/12, étape 9) : robot « Garde compta », lancé à la main seulement (workflow_dispatch), jeton OIDC en lecture : mesure de la base des faits par l'op gardecompta, rien d'écrit, journal sans valeur |
 | `.github/workflows/compta-archive.yml` | Étape 74 (23/12) : robot « Archive des pièces », le 3 de chaque mois et à la main ; jeton OIDC, aucun secret |
+| `.github/workflows/donnees-scellees.yml` | 24/12 : à la demande, lecture seule : écrit la clé publique des données de test et dit si un fichier scellé d'une branche claude/… s'ouvre avec la vraie clé |
 | `.github/workflows/chiffrer-donnees-test.yml` | D120 (13/12) : à la demande, chiffre chez GitHub un fichier de vraies données de test, retire la copie en clair et pousse sur une branche claude/… |
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/tri-claude.yml` | Secours du tri des mails (MAI4, 09/12) : Claude lit les nouveaux mails quand Gemini est saturé, lancé par Mon QG au plus 1 fois par heure ; même consigne et même JSON que Gemini, jamais d'envoi |

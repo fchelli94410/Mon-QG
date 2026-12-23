@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { dechiffrer } from '../scripts/donnees-test.mjs';
+import { ouvrir } from '../scripts/donnees-scellees.mjs';
 import { donnee, octetsDonnee } from './donnees-lues.js';
 import { testVraisSocietes } from './aide-reglages-prives.js';
 // D120 (13/12/2026) : dépôt public : la copie du registre n'y est plus que chiffrée (lmnp-registre-2025.json.enc). Clé : secret
@@ -26,7 +26,7 @@ const lire = (nom) => {
   const clair = new URL('./donnees/' + nom, import.meta.url), enc = new URL('./donnees/' + nom + '.enc', import.meta.url);
   if (fs.existsSync(clair)) return JSON.parse(fs.readFileSync(clair, 'utf8'));
   if (!CLE) return null;
-  try { return JSON.parse(dechiffrer(CLE, fs.readFileSync(enc, 'utf8')).toString('utf8')); } catch { throw new Error('D120 : ' + nom + '.enc illisible avec la clé (fichier absent, abîmé ou autre clé)'); }
+  try { return JSON.parse(ouvrir(CLE, fs.readFileSync(enc, 'utf8')).toString('utf8')); } catch { throw new Error('D120 : ' + nom + '.enc illisible avec la clé (fichier absent, abîmé ou autre clé)'); }
 };
 const REGISTRE = lire('lmnp-registre-2025.json'), FIGE = lire('lmnp-2025-fige.json');
 const SAUTE = REGISTRE && FIGE && octetsDonnee('lmnp-fec-2025.txt') && octetsDonnee('lmnp-grand-livre-2025.txt') ? false : 'clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)';
