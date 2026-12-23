@@ -13,7 +13,7 @@ import { partCentimes, refusPart } from './quote-part.js';
 export const VERSION_JOURNAL_PRETS = 'journal-prets-1';
 /** débuts de source réservés à ces écritures (refusés dans les écritures reçues) */
 export const SOURCES_PRETS = ['echeance|', 'echeance-differee|'];
-const FRAIS_DIFFERES = 'des frais peuvent être compris dans les intérêts différés', ASSURANCE = 'assurance imposée par le prêteur à lire sur l\'offre de prêt';
+const FRAIS_DIFFERES = 'des frais peuvent être compris dans les intérêts différés', RENDU = 'crédit à prouver du même montant : échéance peut-être rendue', ASSURANCE = 'assurance imposée par le prêteur à lire sur l\'offre de prêt';
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((t, x) => t + x[k], 0);
 
@@ -56,7 +56,8 @@ function echeancesDuPret(/** @type {any} */ p, /** @type {any} */ e) {
     const texte = lus[t.pret].texte, r = /** @type {any} */ (interetsTableau(texte, t.lecteur, an, t.periode || {}, avant)), l = /** @type {any} */ (lireEcheances(texte, t.lecteur));
     if (!r.ok || !l.ok) return { refus: r.raison || l.raison };
     const premier = l.lignes.findIndex((/** @type {any} */ x) => x.date >= r.du);
-    let dus = premier > 0 ? l.lignes[premier - 1].differes : avant ? avant.differes : 0;
+    let dus = premier > 0 ? l.lignes[premier - 1].differes : 0;
+    if (avant && avant.differes !== dus) return { refus: 'intérêts différés non raccordés d\'un tableau au suivant' };
     for (const x of l.lignes.filter((/** @type {any} */ y) => y.date >= r.du && y.date <= r.au)) {
       if (t.lecteur !== 'ca' && (dus || x.differes || x.capitalises)) return { refus: 'intérêts différés hors du restant dû' };
       if (x.frais) return { refus: 'frais dans l\'échéance, à classer' };
@@ -81,13 +82,15 @@ const jambe = (/** @type {string} */ compte, /** @type {number} */ m, /** @type 
 function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {any} */ e) {
   const { cfg, blocage } = e, c164 = p.comptes[0], out = { od: /** @type {any[]} */ ([]), partagees: /** @type {string[]} */ ([]), raisons: /** @type {[string, string][]} */ ([]) };
   const refuser = (/** @type {string} */ raison) => ({ od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } });
+  if (e.prets.filter((/** @type {any} */ y) => y.id === p.id).length > 1) return refuser('prêt déclaré deux fois');
+  if (p.comptes.length > 1) return refuser('prêt à plusieurs comptes');
   if (!e.tableaux || !e.lus) return refuser('échéanciers non fournis');
   if (lignes.some((l) => l.montant > 0)) return refuser('crédit sur le prêt dans l\'exercice : échéance rejetée ou rendue à lire');
   const r = /** @type {any} */ (echeancesDuPret(p, e));
   if (r.refus) return refuser(r.refus);
-  const { ech, q } = r, parts = partager(ech, q), t = { interets: 0, assurance: 0, capital: 0, part_privee: 0 }, vues = new Set();
-  let nonDebitees = 0;
-  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, r.raison661, x.varie ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
+  const { ech, q } = r, rendu = (/** @type {number} */ m) => e.creditsAProuver.some((/** @type {any} */ c) => c.montant === m), parts = partager(ech, q), t = { interets: 0, assurance: 0, capital: 0, part_privee: 0 }, vues = new Set();
+  let nonDebitees = 0, rendues = 0;
+  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, x.rendu ? RENDU : null, r.raison661, x.varie ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
   const ecrire = (/** @type {string} */ source, /** @type {any} */ x, /** @type {any} */ y, /** @type {number} */ prive) => {
     const jambes = [jambe(cfg.interets, y.charge, raison661(x)), jambe(cfg.assurance_pret, y.assurance, ASSURANCE), jambe(cfg.exploitant, prive), jambe(c164, -(y.charge + y.assurance + prive))].filter((j) => j.debit || j.credit);
     if (jambes.length) out.od.push({ journal: cfg.journal_prets.code, journalLib: cfg.journal_prets.lib, date: x.date, piece: source, source, lib, lignes: jambes });
@@ -99,31 +102,42 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
     if (attendu === 0) {
       if (x.varie) ecrire(`echeance-differee|${p.id}|${x.date}`, x, y, 0);
       for (const l of jour) out.raisons.push([l.id, 'débit un jour où l\'échéance imprimée est nulle']);
-    } else if (jour.length === 1 && -jour[0].montant === attendu) {
-      out.partagees.push(jour[0].id); ecrire(`echeance|${jour[0].id}`, x, y, attendu - y.capital - y.payes - y.assurance);
+    } else if (jour.length === 1 && jour[0].ecrite && -jour[0].montant === attendu) {
+      const doute = rendu(attendu);
+      if (doute) { rendues++; out.raisons.push([jour[0].id, RENDU]); } else out.partagees.push(jour[0].id);
+      ecrire(`echeance|${jour[0].id}`, { ...x, rendu: doute }, y, attendu - y.capital - y.payes - y.assurance);
     } else {
       nonDebitees++;
-      for (const l of jour) out.raisons.push([l.id, jour.length > 1 ? 'deux débits du prêt le même jour' : 'débit différent de l\'échéance imprimée']);
+      for (const l of jour) out.raisons.push([l.id, jour.length > 1 ? 'deux débits du prêt le même jour' : !jour[0].ecrite ? 'débit du prêt pas écrit à son compte' : 'débit différent de l\'échéance imprimée']);
     }
   });
   const autreJour = lignes.filter((l) => !vues.has(l.id));
   for (const l of autreJour) out.raisons.push([l.id, 'aucune échéance imprimée ce jour-là']);
   const complet = r.couvert && !nonDebitees && !out.raisons.length;
-  return { ...out, resume: { pret: p.id, compte: c164, etat: complet ? 'partage' : 'incomplet', complet, ...t, echeances_non_debitees: nonDebitees, debits_autre_jour: autreJour.length, restant_du: q ? partCentimes(r.restant, q) : r.restant, attestation: r.raison661 } };
+  return { ...out, resume: { pret: p.id, compte: c164, etat: complet ? 'partage' : 'incomplet', complet, ...t, echeances_non_debitees: nonDebitees, echeances_peut_etre_rendues: rendues, debits_autre_jour: autreJour.length, restant_du: q ? partCentimes(r.restant, q) : r.restant, attestation: r.raison661 } };
 }
 
 /**
  * Partage des échéances de l'exercice.
- * @param {{ an: number, cfg: any, prets: any[], lignes: { id: string, pret: string, date: string, montant: number }[], tableaux?: any[] | null, lus?: Record<string, any> | null, quotesParts?: Record<string, any>, blocage?: string | null }} e
- *   lignes : lignes de banque ENTIÈRES écrites au compte 164 de leur prêt ; tableaux, lus, quotesParts : mêmes entrées que controlePrets ;
+ * @param {{ an: number, cfg: any, prets: any[], lignes: { id: string, pret: string, date: string, montant: number, ecrite: boolean }[], creditsAProuver?: { montant: number }[], comptesOuverts?: Set<string>, tableaux?: any[] | null, lus?: Record<string, any> | null, quotesParts?: Record<string, any>, blocage?: string | null }} e
+ *   lignes : toute ligne de banque dont la règle est celle d'un prêt, quel que soit son statut ; ecrite = ligne ENTIÈRE écrite au compte 164
+ *   du prêt, seule partagée ; creditsAProuver : crédits de l'exercice non prouvés (échéance peut-être rendue) ; comptesOuverts : comptes
+ *   des à-nouveaux (prêt au bilan sans ligne ni tableau = dit) ; tableaux, lus, quotesParts : mêmes entrées que controlePrets ;
  *   blocage : raison qui garde toute charge « à prouver » (à-nouveaux non fournis ou dette ouverte)
  * @returns {{ od: any[], partagees: Set<string>, raisons: Map<string, string>, prets: any[] }}
  */
 export function partagePrets(e) {
-  const x = { ...e, quotesParts: e.quotesParts || {} }, res = (e.prets || []).filter((p) => (p.comptes || []).length === 1)
-    .map((p) => {
-      const lignes = e.lignes.filter((l) => l.pret === p.id).sort((a, b) => (a.id < b.id ? -1 : 1));
-      return !lignes.length && !(e.tableaux && tableauxDuPret(e.tableaux, p.id).length) ? null : unPret(p, lignes, x);
-    }).filter(Boolean).sort((/** @type {any} */ a, /** @type {any} */ b) => (a.resume.pret < b.resume.pret ? -1 : 1));
+  const x = { creditsAProuver: [], comptesOuverts: new Set(), ...e, quotesParts: e.quotesParts || {}, prets: e.prets || [] };
+  const un = (/** @type {any} */ p) => {
+    const lignes = e.lignes.filter((l) => l.pret === p.id).sort((a, b) => (a.id < b.id ? -1 : 1));
+    try {
+      return lignes.length || (e.tableaux && tableauxDuPret(e.tableaux, p.id).length) || p.comptes.some((/** @type {string} */ c) => x.comptesOuverts.has(c)) ? unPret(p, lignes, x) : null;
+    } catch (err) { // un prêt mal déclaré ne fait jamais perdre les autres
+      const raison = `déclaration du prêt illisible (${String((err && /** @type {any} */ (err).message) || err)})`;
+      return { od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } };
+    }
+  };
+  const vus = new Map(x.prets.filter((p) => (p.comptes || []).length).map((p) => [p.id, p])); // déclaré deux fois = un seul résumé
+  const res = [...vus.values()].map(un).filter(Boolean).sort((/** @type {any} */ a, /** @type {any} */ b) => (a.resume.pret < b.resume.pret ? -1 : 1));
   return { od: res.flatMap((r) => /** @type {any} */ (r).od), partagees: new Set(res.flatMap((r) => /** @type {any} */ (r).partagees)), raisons: new Map(res.flatMap((r) => /** @type {any} */ (r).raisons)), prets: res.map((r) => /** @type {any} */ (r).resume) };
 }

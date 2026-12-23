@@ -161,7 +161,7 @@ function controlerReleves(/** @type {any[] | null | undefined} */ releves, /** @
   for (const k of [...new Set(ecrites.map((l) => `${l.compte}|${l.releve}`))].filter((c) => !connus.has(c)).sort(parTexte)) { const [compte, ...r] = k.split('|'); out.push({ compte, releve: r.join('|'), fin: null, etat: 'non fourni' }); }
   const ruptures = [];
   for (const compte of [...new Set(lus.map((r) => r.compte))].sort(parTexte)) {
-    const s = lus.filter((r) => r.compte === compte && dateOk(r.fin)).sort((a, b) => parTexte(a.fin, b.fin));
+    const s = lus.filter((r, i) => r.compte === compte && dateOk(r.fin) && out[i].etat !== 'hors exercice').sort((a, b) => parTexte(a.fin, b.fin));
     for (let i = 1; i < s.length; i++) if (s[i].solde_debut !== s[i - 1].solde_fin) ruptures.push({ compte, releve: s[i].releve, raison: 'relevé manquant ou en double' });
   }
   // solde fourni par l'appelant contre solde imprimé du relevé qui commence le 1er janvier ou finit le 31 décembre
@@ -170,7 +170,7 @@ function controlerReleves(/** @type {any[] | null | undefined} */ releves, /** @
 }
 
 /** écriture reçue lisible : journal, date, jambes à compte et montants entiers positifs */
-const bienFormee = (/** @type {any} */ o) => /^[A-Z0-9]{2,6}$/.test(String(o.journal || '')) && dateOk(o.date) && Array.isArray(o.lignes) && o.lignes.length > 1
+const bienFormee = (/** @type {any} */ o) => typeof o.journal === 'string' && /^[A-Z0-9]{2,6}$/.test(o.journal) && dateOk(o.date) && Array.isArray(o.lignes) && o.lignes.length > 1
   && o.lignes.every((/** @type {any} */ y) => y && /^\d{3,}$/.test(String(y.compte)) && [y.debit || 0, y.credit || 0].every((m) => Number.isInteger(m) && m >= 0));
 
 /** écriture de passage : 512 contre 108 (m > 0 : débit du 512) */
@@ -210,21 +210,25 @@ function construire(/** @type {any} */ e) {
   const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l }) => l);
   const x = { an, cfg, regles, prets: new Map((cfgClassement.prets || []).map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, paires: pairesInternes(internes, cfg.delai_virement_jours),
     quotes: Array.isArray(biensQuotePart) ? new Set([...biensQuotePart, ...Object.keys(cfgClassement.quotesParts || {})].map(net)) : null };
-  /** @type {any[]} */ const lignes = [], propres = [], echeances = [];
+  /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
+  const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
   for (const { l, u } of jugees) {
     const c = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
-    if (c.pret) echeances.push({ id: cleDe(l), pret: c.pret, date: l.date, montant: l.montant });
+    // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
+    for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id });
+    if (l.montant > 0 && !c.prouve) creditsAProuver.push({ montant: l.montant });
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
-  const achats = propres.length, prets = partagePrets({ an, cfg, prets: cfgClassement.prets || [], lignes: echeances, tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
+  const achats = propres.length, prets = partagePrets({ an, cfg, prets: cfgClassement.prets || [], lignes: echeances, creditsAProuver, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
   propres.push(...prets.od);
   for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
   const comptes = Object.keys(cfg.comptes).sort(parTexte);
   for (const id of comptes) { const s = (soldesOuverture || {})[id]; if (Number.isInteger(s) && s !== 0) propres.push(passage(cfg, id, `${an}-01-01`, s, 'Solde d\'ouverture du compte suivi', `passage-ouverture|${id}`)); }
   // écritures reçues : une source en double, absente ou déjà prise n'est jamais écrite
-  const recues = parCanon((od || []).filter(Boolean)), prises = new Set([...lignes.map((l) => l.id), ...propres.map((p) => p.source), ...comptes.map((id) => `passage-cloture|${id}`)]);
+  if (od && !Array.isArray(od)) refusees.push({ source: '?', raison: 'écritures reçues illisibles : une liste est attendue' });
+  const recues = parCanon((Array.isArray(od) ? od : []).filter(Boolean)), prises = new Set([...lignes.map((l) => l.id), ...propres.map((p) => p.source), ...comptes.map((id) => `passage-cloture|${id}`)]);
   const gardees = recues.filter((o) => {
     if (!bienFormee(o)) { refusees.push({ source: String(o.source || '?'), raison: 'écriture mal formée' }); return false; }
     const unique = typeof o.source === 'string' && o.source !== '' && !prises.has(o.source) && ![...SOURCES_PRETS, 'ouverture-'].some((d) => o.source.startsWith(d)) && recues.filter((y) => y.source === o.source).length === 1;
@@ -262,7 +266,9 @@ function construire(/** @type {any} */ e) {
   si(solde(cfg.virement_interne), 'virements-non-soldes');
   si(solde(cfg.carte), 'carte-non-soldee');
   si(aProuver, 'lignes-a-prouver', aProuver);
-  const restes = prets.prets.map((p) => (p.complet && ouvertures ? { ...p, ecart_restant_du: -solde(p.compte) - p.restant_du } : p)), incomplets = restes.filter((p) => !p.complet).length;
+  const memes = (/** @type {any} */ p) => prets.prets.filter((y) => y.compte === p.compte), partage = (/** @type {any} */ p) => (cfgClassement.prets || []).filter((/** @type {any} */ y) => (y.comptes || []).includes(p.compte)).length > memes(p).length;
+  // deux prêts sur le même compte : comparés ensemble, seulement si tous sont complets
+  const restes = prets.prets.map((p) => (p.complet && ouvertures && !partage(p) && memes(p).every((y) => y.complet) ? { ...p, ecart_restant_du: -solde(p.compte) - memes(p).reduce((t, y) => t + y.restant_du, 0) } : p)), incomplets = restes.filter((p) => !p.complet).length;
   si(incomplets, 'echeances-de-pret-incompletes', incomplets);
   si(restes.some((p) => p.ecart_restant_du), 'capital-restant-du-different');
   si(!ouvertures, 'a-nouveaux-non-fournis');
