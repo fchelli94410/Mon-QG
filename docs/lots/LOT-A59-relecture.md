@@ -1,6 +1,8 @@
 Verdict : pro
 
-Lot A59 (article 39 C, limite de déduction et amortissements reportés) relu par l'agent a2f058eae0dd28698, distinct de l'auteur, sur l'étendue 09a85caff811cb288bb9b855893bbe4d4b0365f8..e868f9c97bc44d8eda9b94e928d63992341822b6. Aucun défaut grave.
+Lot A59 (article 39 C, limite de déduction et amortissements reportés) relu par l'agent a2f058eae0dd28698, distinct de l'auteur, sur l'étendue 09a85caff811cb288bb9b855893bbe4d4b0365f8..4575db18aa1ccaa94b2f51428f63ee4737db1d8a. Aucun défaut grave.
+
+Le dernier commit de cette étendue ajoute seulement un marqueur « inventé » en fin de ligne d'un test ; il a été relu par l'agent a55ff4da1ce08d7ff (« pro »), le reste jusqu'à e868f9c97bc44d8eda9b94e928d63992341822b6 par le premier.
 
 Exécuté par le relecteur : tests/compta-lotA59.test.js (16 réussis, 0 échec), tsc et eslint sans erreur, 14 essais sur ses propres chiffres inventés (montants, signes et somme des causes exacts au centime, null jamais devenu 0) ; bout en bout sur une copie jetable : les 301 cases et le compte des statuts identiques avant et après le lot ; panne provoquée dans le module : liasse rangée, erreur à part ; version présente dans les sources de la fin d'année, donc liasse rangée recalculée ; aucun import circulaire ; aucune donnée privée ajoutée. 28 erreurs introduites une à une : 22 vues par les tests, 5 non vues, 1 sans objet.
 
