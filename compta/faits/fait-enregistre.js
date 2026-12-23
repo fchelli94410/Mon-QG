@@ -17,18 +17,21 @@
 // (SARL : C. com. L223-31 ; SAS : statuts), lue sur le PV.
 import { arrondiEuro } from '../preuves/liasse.js';
 
-export const SORTES_FAIT = /** @type {const} */ (['plaquette', 'pv-approbation']);
+export const SORTES_FAIT = /** @type {const} */ (['plaquette', 'pv-approbation', 'recu-don']);
 export const STATUT_IDENTIFIE = 'bilan-n1-identifie';
 /** valeurs obligatoires (chacune avec une citation) par sorte */
 export const CHAMPS_FAIT = /** @type {Record<string, string[]>} */ ({
   plaquette: ['denomination', 'du', 'au', 'resultat_net', 'total_actif_net', 'total_passif'],
   'pv-approbation': ['denomination', 'exercice_au', 'resultat_net', 'date_decision', 'decision'],
+  'recu-don': ['organisme', 'donateur', 'montant', 'date_versement', 'mode'], // lot fait-lu-1
 });
-const MONTANTS = new Set(['resultat_net', 'total_actif_net', 'total_passif']);
-const DATES = new Set(['du', 'au', 'exercice_du', 'exercice_au', 'date_decision']);
+const MONTANTS = new Set(['resultat_net', 'total_actif_net', 'total_passif', 'montant']);
+const DATES = new Set(['du', 'au', 'exercice_du', 'exercice_au', 'date_decision', 'date_versement']);
 const HEX = /^[0-9a-f]{64}$/;
 const ISO = /^\d{4}-\d\d-\d\d$/;
 
+/** sorte inconnue ou nom d'une propriété du langage (« constructor ») : aucun champ, jamais une exception @param {any} s */
+const champsDe = (s) => (Object.hasOwn(CHAMPS_FAIT, String(s)) ? CHAMPS_FAIT[String(s)] : []);
 const estObjet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const dateVraie = (/** @type {any} */ d) => typeof d === 'string' && ISO.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 /** date et heure de lecture : AAAA-MM-JJTHH:MM… réelle */
@@ -41,6 +44,10 @@ export function normaliserNom(s) {
     .replace(/[\u2018\u2019\u02bc'`]/g, ' ').replace(/[.,;:()«»"\-_/\u2010-\u2015]/g, ' ').replace(/(?<=\b[a-z]) (?=[a-z]\b)/g, '')
     .replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 }
+const NOMS = new Set(['denomination', 'organisme', 'donateur']);
+const sansBlanc = (/** @type {any} */ x) => String(x ?? '').replace(/\s/g, '');
+/** même valeur pour un champ : nom comparé sans casse ni ponctuation, SIREN sans espaces @param {string} k @param {any} va @param {any} vb */
+export const memeValeur = (k, va, vb) => (NOMS.has(k) ? normaliserNom(va) === normaliserNom(vb) : k === 'siren' ? sansBlanc(va) === sansBlanc(vb) : JSON.stringify(va) === JSON.stringify(vb));
 const nomAgent = (/** @type {any} */ s) => normaliserNom(s).replace(/ /g, '');
 
 /** @param {{ entite: any, exercice: any, sorte: any, empreinte: any }} f @returns {string | null} */
@@ -52,7 +59,7 @@ export function cleFaitEnregistre({ entite, exercice, sorte, empreinte }) {
 
 /** @param {any} cle @returns {{ entite: string, exercice: number, sorte: string, empreinte: string } | null} */
 export function lireCle(cle) {
-  const m = /^enregistre:([a-z0-9-]+):(\d{4}):(plaquette|pv-approbation):([0-9a-f]{64})$/.exec(String(cle ?? ''));
+  const m = /^enregistre:([a-z0-9-]+):(\d{4}):(plaquette|pv-approbation|recu-don):([0-9a-f]{64})$/.exec(String(cle ?? ''));
   return m ? { entite: m[1], exercice: Number(m[2]), sorte: m[3], empreinte: m[4] } : null;
 }
 
@@ -70,13 +77,13 @@ function erreursLecture(l, maintenant) {
   else if (Date.parse(l.lu_par.date) > maintenant.getTime()) e.push('date de lecture future');
   if (!estObjet(l.valeurs)) return [...e, 'valeurs absentes'];
   const cites = new Set((Array.isArray(l.citations) ? l.citations : []).filter((c) => estObjet(c) && typeof c.phrase === 'string' && c.phrase.trim()).map((c) => c.champ));
-  for (const k of CHAMPS_FAIT[l.sorte] || []) {
+  for (const k of champsDe(l.sorte)) {
     const v = l.valeurs[k];
     if (v === undefined || v === null || v === '') { e.push(`valeur « ${k} » absente`); continue; }
     if (!cites.has(k)) e.push(`valeur « ${k} » sans phrase citée`);
   }
   for (const [k, v] of Object.entries(l.valeurs)) {
-    if (v !== undefined && v !== null && !(CHAMPS_FAIT[l.sorte] || []).includes(k) && !cites.has(k)) e.push(`valeur « ${k} » sans phrase citée`);
+    if (v !== undefined && v !== null && !(champsDe(l.sorte)).includes(k) && !cites.has(k)) e.push(`valeur « ${k} » sans phrase citée`);
     if (MONTANTS.has(k) && !Number.isInteger(v)) e.push(`montant « ${k} » illisible (centimes entiers attendus)`);
     if (DATES.has(k) && v !== undefined && v !== null && !dateVraie(v)) e.push(`date « ${k} » illisible (AAAA-MM-JJ attendu)`);
   }
@@ -97,9 +104,7 @@ export function fusionnerLectures(a, b, maintenant = new Date()) {
   for (const k of ['sorte', 'entite', 'exercice', 'page']) if (a[k] !== b[k]) return { ok: false, raison: `lectures différentes : ${k}` };
   if (a.fichier.empreinte !== b.fichier.empreinte) return { ok: false, raison: 'lectures différentes : empreinte du fichier' };
   for (const k of new Set([...Object.keys(a.valeurs), ...Object.keys(b.valeurs)])) {
-    const va = a.valeurs[k], vb = b.valeurs[k];
-    const egal = k === 'denomination' ? normaliserNom(va) === normaliserNom(vb) : va === vb;
-    if (!egal) return { ok: false, raison: `lectures différentes : ${k}` };
+    if (!memeValeur(k, a.valeurs[k], b.valeurs[k])) return { ok: false, raison: `lectures différentes : ${k}` };
   }
   const cle = cleFaitEnregistre({ entite: a.entite, exercice: a.exercice, sorte: a.sorte, empreinte: a.fichier.empreinte });
   if (!cle) return { ok: false, raison: 'clé impossible (entité, exercice, sorte ou empreinte)' };

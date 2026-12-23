@@ -1,0 +1,142 @@
+{
+ "lot": "homonyme-1",
+ "objet": "Guichet des questions : le mail retenu pour fermer une question est bien celui de la personne, jamais d'un homonyme",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "adaa0c1feb8feae79",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "c5eea46d7922da421605082676b31d353da3e6d4",
+ "relu": "267755270ac07d74acb63b18aff571e8ad544af2",
+ "rapport": "docs/lots/LOT-homonyme-1-relecture.md",
+ "rapport_sha256": "b4f70e22dbf75b1938b2b6058921e4b97512f76c7c189d10c3100b4c34f79ed4",
+ "regles_comptables": "aucune : choix d'un mail pour une question de l'agenda, aucun calcul comptable",
+ "fin": {
+  "points": [
+   {
+    "demande": "Une question « Même attente que… ? » n'est plus fermée toute seule à cause du mail d'une autre personne qui porte un des mêmes mots (même nom de famille, même prénom)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « guichet entier » : ouverte malgré le mail récent de l'homonyme ; 9 tests échouent sur l'ancien code"
+   },
+   {
+    "demande": "Quand le bon mail est là, la question se ferme comme avant",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « guichet entier » : fermée quand le mail de la bonne personne est là ; tests/guichet.test.js inchangé et réussi"
+   },
+   {
+    "demande": "Petit lot séparé : seul le choix du mail de la personne change, rien n'est effacé ni envoyé",
+    "fait": true,
+    "preuve": "deux fichiers de code changés (guichetProd.js, guichet.js), aucune écriture ajoutée ; lu par deux relecteurs"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "La recherche rend seulement le mail d'une autre personne au même nom de famille",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : premier test, homonyme seul : aucun mail retenu"
+   },
+   {
+    "cas": "Un mail récent d'une autre personne au même nom de famille et un mail plus ancien de la bonne personne, tous deux dans les 36 heures",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : premier test : le mail plus ancien de la bonne personne est retenu"
+   },
+   {
+    "cas": "Nom écrit autrement : majuscules, accents, nom avant prénom, trait d'union, virgule dans le nom",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « même personne écrite autrement », 6 écritures"
+   },
+   {
+    "cas": "Les mots du nom sont répartis sur deux personnes du même mail (le prénom chez l'une, le nom chez l'autre)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « pas la même personne », deux participants"
+   },
+   {
+    "cas": "Mot contenu dans un autre (Martin et Martinez)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « pas la même personne », Martin et Martinez"
+   },
+   {
+    "cas": "L'adresse de la personne est connue dans la question, et le mail vient d'un parfait homonyme (même prénom, même nom, autre adresse)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « adresse connue : elle décide »"
+   },
+   {
+    "cas": "L'adresse est connue et le mail affiche un autre nom (surnom, nom de l'agence)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « adresse connue », surnom d'agence retenu"
+   },
+   {
+    "cas": "Participant sans nom affiché, seulement une adresse prenom.nom@…",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « sans nom affiché », deux formes"
+   },
+   {
+    "cas": "Civilité dans le nom (M., Mme, Maître)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : tests « écrite autrement » et civilité seule"
+   },
+   {
+    "cas": "Mail envoyé par l'utilisateur à cette personne",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « mail reçu / mail envoyé »"
+   },
+   {
+    "cas": "Liste des personnes coupée (beaucoup de destinataires)",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « liste coupée » : rien n'est retenu"
+   },
+   {
+    "cas": "Contact « Dupont, Jean <a@b> » : le guichet retire aujourd'hui l'adresse et coupe à la virgule avant de chercher",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : tests « guichet : nom entier et adresse » et « virgule ou précision »"
+   },
+   {
+    "cas": "Personne seulement en copie ou destinataire d'un mail reçu d'un tiers",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « mail reçu : elle est l'expéditeur »"
+   },
+   {
+    "cas": "Contact du même nom que l'utilisateur",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « mes adresses ne comptent jamais »"
+   },
+   {
+    "cas": "Deux fils de la même personne dans les 36 heures",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « deux fils de la même personne : le plus récent »"
+   },
+   {
+    "cas": "Prénom composé : « Jean Dupont » demandé, « Jean-Pierre Dupont » a écrit ; ou nom d'un seul mot et nom affiché plus long",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « pas la même personne », prénom composé et nom d'un seul mot"
+   },
+   {
+    "cas": "Parfait homonyme, sans adresse connue",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « parfait homonyme sans adresse connue »"
+   },
+   {
+    "cas": "Participant sans adresse, collé au suivant par le découpage",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « participant sans adresse ignoré »"
+   },
+   {
+    "cas": "« destinataires » avec plusieurs adresses",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « guichet : nom entier et adresse », une et plusieurs adresses"
+   },
+   {
+    "cas": "Mail envoyé par l'utilisateur à un tiers, avec la personne en copie",
+    "fait": true,
+    "preuve": "tests/homonyme.test.js : test « elle est destinataire ou en copie »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/homonyme.test.js : mail sans personnes, sans date ou à la liste coupée : ignoré",
+   "service_sature": "tests/homonyme.test.js : base coupée : homonyme refusé après la recherche avec moins de mots ; base en panne : erreur, aucun mail retenu",
+   "donnee_absente": "tests/homonyme.test.js : pas de nom ni d'adresse, ou aucun mail : aucun mail retenu"
+  },
+  "tests": "suite complète du 23/12/2026 sur 382e0fe8 : 7134 réussis, 0 échec ; relancée sur la version fusionnée avant l'envoi en recette",
+  "retour_arriere": "git revert du lot ; aucune donnée ni table changée",
+  "controle_en_ligne": "à faire juste après la mise en ligne, en lecture seule : questions fermées pour « le fil a avancé » et personne du mail retenu"
+ }
+}

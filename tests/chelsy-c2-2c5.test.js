@@ -28,7 +28,7 @@ test('2c5-1 : lecteur v2 : produit suivi d\'un chiffre = un seul compte ; deux n
 
 test('2c5-2 : config : entrée « factures » inchangée (même jeu), entrée « epargne » annuelle, famille 13 (lot chelsy-i13), reliée au journal', () => {
   const es = entreesDe('CHELSY');
-  assert.deepEqual(es.map((x) => x.id), ['factures', 'epargne', 'loyer']); // lot C2-2c7 : entrée « loyer »
+  assert.deepEqual(es.map((x) => x.id), ['factures', 'epargne', 'loyer', 'dat']); // lot C2-2c7 : entrée « loyer » ; lot chelsy-dat : entrée « dat »
   const f = es[0];
   assert.deepEqual([f.lecteur, f.couverture, f.familles, f.compte], ['releve-factures-ca', 'mensuelle', [2], 'chelsy-ca-courant']);
   assert.equal(nomJeuDocuments('CHELSY', 'factures'), 'documents-chelsy');
