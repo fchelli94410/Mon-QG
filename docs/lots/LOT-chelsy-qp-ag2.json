@@ -1,0 +1,121 @@
+{
+  "lot": "chelsy-qp-ag2",
+  "objet": "Sans PV d'attribution prouvé, aucune écriture de quote-part de SCI (règle chelsy-qp-sci-sans-pv) ; garde-fou d'attribution négative",
+  "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+  "relecteur": "agents Sonnet a2569f37234fe84c6 puis a6643240d96f67f78 (indépendants de l'auteur et de l'expert)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "54ba3663e86007130674544914eaadce6151c07d",
+  "relu": "ee271802a90fba61ce940e6595de0dcba4d79323",
+  "rapport": "docs/lots/LOT-chelsy-qp-ag2-relecture.md",
+  "rapport_sha256": "55885b5e23f58318032dde267098bc6b79fb8dae235b67c4dac4a5b4e33cf3fa",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 18 h 38 UTC : le GRAVE de l'expert (sans PV lu, aucune écriture).",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-sci-c.test.js : C2-SCI-C-1, -3, -4 (aucune OD sans PV prouvé, statuts « a-prouver ») ; node --test tests/chelsy-qp-ag.test.js : qp-ag-4, -5, -7, -9 (raison, pièces à fournir, liasse « à prouver »)"
+      },
+      {
+        "demande": "Coordinateur 23/12 18 h 38 UTC : le garde-fou d'attribution négative.",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-8 (phrase réelle acceptée, 17 citations négatives, ajournées ou sans placement refusées)"
+      },
+      {
+        "demande": "Coordinateur 23/12 18 h 38 UTC : la cause écrite de l'écart 280 (intérêts courus d'épargne).",
+        "fait": false,
+        "raison": "lot à part chelsy-cause-case : avis avant code « non » sur les conditions de la cause d'une case (GRAVE de l'agent a703e5613f76c6802)"
+      },
+      {
+        "demande": "Coordinateur 23/12 18 h 38 UTC : un seul lot si les fichiers sont les mêmes (lu : les points 1 et 2 ici ; le point 3 touche d'autres fichiers et son avis avant code est « non » (conditions de la cause à écrire) : il part dans un lot à part, chelsy-cause-case).",
+        "fait": true,
+        "preuve": "points 1 et 2 dans ce lot, point 3 dans un lot à part (fiche de lancement)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "SCI en perte, PV de l'AG lu pour une autre entité, statuts introuvables, aucun PV listé pour l'entité (cas de la 3e SCI)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-sci-c.test.js C2-SCI-C-1 et node --test tests/chelsy-qp-ag.test.js qp-ag-5 (aucune écriture, comptes du sens), qp-ag-6 (sci-n1 sans montant, raison reprise), qp-ag-9 (cases 262, 294, 330, 350, 310, 136, 072, 173 « à prouver », aucune juste ni écart) ; en ligne : contrôle après le robot"
+      },
+      {
+        "cas": "SCI en bénéfice, PV lu et prouvé (cas des deux autres SCI)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-3 inchangé (date de l'AG, 761 « prouve », compte courant « a-prouver »)"
+      },
+      {
+        "cas": "Option rattachement absente (règle d'avant, aucune entité aujourd'hui)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-5 (option absente : aucune écriture, raison nommée)"
+      },
+      {
+        "cas": "Quote-part nulle, comptes de la SCI non lus, affectation non lue",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-c2-sci-c.test.js C2-SCI-C-1 (quote-part nulle) et C2-SCI-C-2 (comptes non lus, affectation non lue : arrêt avant la recherche du PV)"
+      },
+      {
+        "cas": "Phrases réelles d'attribution des deux PV prouvés (deux faits, deux lectures chacun, même texte) : « Les sommes ainsi attribuées aux associés seront portées au crédit des comptes courants ouverts au nom de chacun des associés dans les écritures sociales. Cette résolution est adoptée à l'unanimité. »",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-8 : la phrase réelle (même texte dans les deux faits rangés, relus en base le 23/12) est acceptée"
+      },
+      {
+        "cas": "Citations négatives ou ajournées : « n'est pas attribué », « décide de ne pas attribuer », « ne sont pas portées », « aucune somme n'est attribuée », « n'est plus », « jamais attribué », « est ajournée », « différée », « sursis », « sera décidée ultérieurement », « reportée », « seront rémunérés »",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-8"
+      },
+      {
+        "cas": "Attribution sans verbe de placement (« attribué aux associés. Cette résolution est adoptée. »)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-8 (« Les sommes sont attribuées aux associés. … » refusée)"
+      },
+      {
+        "cas": "PV lu et listé, mais un contrôle échoue (doublon au FEC N-1, SIREN différent, perte attribuée par le PV, texte non vérifié)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-4 (chaque contrôle en échec : raison du contrôle affichée, aucune écriture) et qp-ag-7"
+      },
+      {
+        "cas": "Borne haute d'IS et résultat avant IS après l'écriture en moins",
+        "fait": false,
+        "raison": "borne d'IS non testée en propre : relecture 1 l'a vue cohérente à la lecture (la quote-part sort du résultat et de la somme retirée) ; résultat avant IS : comportement existant, à voir en ligne"
+      },
+      {
+        "cas": "Statuts lus mais PV absent ou en échec ; ou PV lu mais statuts non lus ; ou ni l'un ni l'autre",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-qp-ag.test.js qp-ag-7 (PV, statuts, les deux, PV listé non rangé, perte, contrôle à lever)"
+      },
+      {
+        "cas": "Remplacement de l'ancienne règle chelsy-quotes-parts-sci",
+        "fait": true,
+        "preuve": "node --test tests/compta-lot51e.test.js : 10/10 (règle chelsy-qp-sci-sans-pv, parties et pannes) ; tests changés : chelsy-c2-sci-c, chelsy-qp-ag, compta-lot51e ; renvois de config/journal-entites.json et commentaires de od-fin.js mis à jour"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "node --test tests/chelsy-qp-ag.test.js qp-ag-4 (fait sans accord, un agent, texte non vérifié : aucune écriture, raison)",
+      "service_sature": "non testé dans ce lot : chargement inchangé (api/_compta_journal_entite.js), l'erreur remonte comme avant",
+      "donnee_absente": "node --test tests/chelsy-qp-ag.test.js qp-ag-4 et qp-ag-7 ; node --test tests/chelsy-c2-sci-c.test.js C2-SCI-C-2"
+    },
+    "tests": "npm test sur ee271802 : node --test 8 788 tests, 8 547 réussis, 0 échec, 241 sautés (existants) ; puis tests/nuit.mjs en échec (« mail de Franck à lui-même », « rangement de nuit ») : même échec sur origin/main dans ce conteneur, hors du lot ; après fusion de recette : chelsy-qp-ag, chelsy-c2-sci-c 13/13, compta-lot51e 10/10, controle-lot 0 erreur",
+    "controle_en_ligne": "après le robot Journal CHELSY 2025 (journal puis liasse), lire en base par clé exacte : aucune écriture QP pour la SCI en perte, statut « aucune écriture … à fournir … » ; QP prouvées au jour de l'AG inchangées ; cases 262, 294, 330, 350 « à prouver » ; rien modifié ni envoyé",
+    "retour_arriere": "git revert du lot (fiche propre), puis relancer le robot Journal de l'entité",
+    "version_journal": {
+      "fait": false,
+      "raison": "MOYEN 3 de la relecture 1 : VERSION_JOURNAL non montée ; le robot recalcule journal et liasse après la mise en ligne (contrôle en ligne)"
+    }
+  },
+  "regles_comptables": [
+    "chelsy-qp-sci-sans-pv"
+  ],
+  "changements_methode": [
+    {
+      "id": "chelsy-quotes-parts-sci",
+      "raison": "remplacée (règle sans verdict) : GRAVE de l'expert du lot chelsy-qp-ag, écriture au 31/12/N sans décision",
+      "effet": "la quote-part non prouvée n'est plus écrite : cases 330, 350, résultat et cases de la perte « à prouver » (test qp-ag-9) ; effet sur le journal vu en ligne après le robot"
+    }
+  ],
+  "regles_en_attente": [
+    {
+      "id": "chelsy-quotes-parts-sci",
+      "raison": "retirée et remplacée par chelsy-qp-sci-sans-pv (GRAVE de l'expert du lot chelsy-qp-ag : écriture au 31/12/N sans décision) ; plus appliquée"
+    }
+  ]
+}

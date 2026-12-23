@@ -99,7 +99,7 @@
         "455001": "avance en compte courant : 455 si la société en face est associée, 267 si participation ; convention non rangée",
         "455000": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
         "455002": "compte courant d'une SCI dont l'entité est associée (remboursements, quotes-parts) : 455 ou 267 selon la nature de la créance ; convention non rangée",
-        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-quotes-parts-sci sans verdict d'expert-comptable"
+        "655000": "quote-part de perte d'une SCI : 655 (quote-part de résultat sur opérations faites en commun) ou 661 comme le cabinet ; choix chelsy-qp-sci-sans-pv : aucune écriture tant qu'aucun PV ne prouve la perte"
       },
       "od": {
         "is": {
@@ -138,7 +138,7 @@
           "produit": "761000",
           "charge": "655000",
           "rattachement": "decision-ag",
-          "_source_rattachement": "Lot chelsy-qp-ag (23/12/2026) : quote-part N-1 = produit de l'exercice où l'AG de la SCI l'attribue, à la date de l'AG, montant du PV (choix chelsy-quotes-parts-sci, Cass. com. 13/09/2017 n° 16-13.674, PCG 621-3/621-4 par analogie) ; pv = PV par exercice approuvé (empreinte, page et source de la signature vue à l'image, réserve) ; statuts = statuts lus sans clause d'attribution à la clôture (source, date). Freeriders : statuts introuvables, aucun PV listé.",
+          "_source_rattachement": "Lot chelsy-qp-ag (23/12/2026) : quote-part N-1 = produit de l'exercice où l'AG de la SCI l'attribue, à la date de l'AG, montant du PV (choix chelsy-qp-sci-decision-ag ; sans PV prouvé, aucune écriture : chelsy-qp-sci-sans-pv, Cass. com. 13/09/2017 n° 16-13.674, PCG 621-3/621-4 par analogie) ; pv = PV par exercice approuvé (empreinte, page et source de la signature vue à l'image, réserve) ; statuts = statuts lus sans clause d'attribution à la clôture (source, date). Freeriders : statuts introuvables, aucun PV listé.",
           "liste": [
             {
               "id": "sci-1",
