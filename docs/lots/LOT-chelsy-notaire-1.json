@@ -1,0 +1,71 @@
+{
+  "lot": "chelsy-notaire-1",
+  "objet": "Provision du notaire : jambe de charge à prouver (compte seul en doute), 467 prouvé",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "relecteur Sonnet C22",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ffa717982c37cefde4961b3f85b5e8a360df7c8f",
+  "relu": "a4308c252c1037c586498dc5adaf396e856beaad",
+  "rapport": "docs/lots/LOT-chelsy-notaire-1-relecture.md",
+  "rapport_sha256": "7ba6dabf3ccb701584fcd737bedb138271c6db0ec4377be333ad3aad26a0d720",
+  "regles_comptables": [
+    "chelsy-notaire-provision"
+  ],
+  "regles_en_attente": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 7 h 00 UTC : l'appli affiche « juste » une case qui ne l'est pas. Découpe en deux, avec les remarques de A19 et A20 : 1) la case 244 et la ligne du notaire passent « à prouver » ; l'impôt affiché dit alors ce qui est vrai, « 0 sous réserve du décompte », ou « à prouver » si la règle de borne n'est pas prête ; 2) la règle de borne de l'impôt, dans un second lot.",
+        "fait": false,
+        "raison": "partie 1 faite dans ce lot ; partie 2 (règle de borne de l'impôt) = lot suivant, comme demandé (« dans un second lot »)"
+      },
+      {
+        "demande": "Ce lot = partie 1 seulement : la jambe de charge de l'OD NOTAIRE-PROV passe « à prouver » (raison écrite), la jambe 467 reste prouvée ; la règle de borne n'est pas prête (lot 2), donc l'impôt affiché devient « à prouver » par la borne existante, sans changer is-bornes.js.",
+        "fait": true,
+        "preuve": "journal-entite.js : jambe de charge « a-prouver » avec raison, 467 « prouve » ; test 37e-3 mis à jour ; is-bornes.js non modifié, cas de borne refusée ajouté (chelsy-c2-isb-bornes)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Provision sur frais versée et consommée, toutes les conditions du lot 37e-2 tiennent, aucun décompte imputant la provision (cas réel de l'exercice)",
+        "fait": true,
+        "preuve": "test 37e-3 : jambes [charge a-prouver, 467 prouve], raison « compte de charge à prouver : », preuve gardée, statut « provision du notaire » prouvé"
+      },
+      {
+        "cas": "Balance et comparaison au grand livre du compte de charge",
+        "fait": false,
+        "raison": "balance « a-prouver » testée (37e-3) ; comparaison « égal » avec statut à prouver non testée dans ce lot (MOYEN de C22) : à vérifier en base après mise en ligne et passage du robot Journal de banque Chelsy 2025 (clé exacte), écrit dans controle_en_ligne"
+      },
+      {
+        "cas": "Borne haute de l'impôt sur ce journal (is-bornes.js non modifié)",
+        "fait": true,
+        "preuve": "test chelsy-c2-isb-bornes « charge du notaire à prouver » : borne null, établi faux, raison donnée ; en base : à vérifier en base après mise en ligne et passage du robot Journal de banque Chelsy 2025 (clé exacte), écrit dans controle_en_ligne"
+      },
+      {
+        "cas": "Liasse : case 2033-B 244 alimentée par ce seul compte",
+        "fait": false,
+        "raison": "case 244 à prouver non testée dans ce lot (MOYEN de C22) ; aucune case ne dépend de l'impôt établi (avis A21, liasse-entite.js:249) : à vérifier en base après mise en ligne et passage du robot Journal de banque Chelsy 2025 (clé exacte), écrit dans controle_en_ligne"
+      },
+      {
+        "cas": "Conditions de la provision non tenues (solde créditeur, restitution, relevé hors exercice) ou somme gardée nulle",
+        "fait": true,
+        "preuve": "tests 37e-4 et 37e-6 inchangés et verts : pas d'OD, statut à prouver, ou 467 soldé prouvé"
+      },
+      {
+        "cas": "Autre entité sans od.notaire (FCI, LMNP)",
+        "fait": true,
+        "preuve": "la fonction du notaire ne tourne que si od.notaire existe (config CHELSY seule) ; npm test complet à 0 échec"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Relevé refusé : comportement existant, provision à prouver, pas d'OD (test 37e-2).",
+      "service_sature": "sans objet : calcul local sur des faits déjà en base, aucun service appelé.",
+      "donnee_absente": "Relevé absent : « relevé de compte du notaire non lu » (test 37e-4) ; décompte absent : jambe de charge à prouver (test 37e-3)."
+    },
+    "remarques": "Avis avant code A21 « pro » ; code relu C22 « pro » 0 GRAVE. FAIBLE reportés dans le rapport (doublon de cas de borne, impot.raison générique). Partie 2 (règle de borne chelsy-notaire-borne, expert E18 pro) : lot suivant.",
+    "tests": "npm test (23/12/2026 ~8 h 50 Paris, HEAD a4308c25) : 8 115 tests, 7 975 réussis, 0 échec (140 sautés), code de sortie 0 ; tests ciblés 21/21",
+    "retour_arriere": "git revert de a4308c25 : jambe de charge de nouveau prouvée au passage suivant du robot.",
+    "controle_en_ligne": "Après mise en ligne et passage du robot Journal de banque Chelsy 2025, sans rien modifier : jambe de charge de NOTAIRE-PROV « a-prouver », 467 « prouve » ; comparaison du compte « égal » statut à prouver ; impot.statut « a-prouver », borne_raison nomme le compte ; liasse 2033-B 244 « à prouver » avec sa valeur, justes comptées (201 attendu)."
+  }
+}
