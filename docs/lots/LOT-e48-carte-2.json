@@ -1,0 +1,123 @@
+{
+  "lot": "e48-carte-2",
+  "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "a3fee98978ccf5953 (agent sonnet indépendant, lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "38ab20b3aa3014194f16f28c0bea7f85e7731425",
+  "relu": "65f1c1f903a6aa946c0de2567b993505e9e53b3d",
+  "rapport": "docs/lots/LOT-e48-carte-2-relecture.md",
+  "rapport_sha256": "c908237cb7c5e5cb2aade63a4fe466ded6485d083c5cf75fca629caf3b25f2b4",
+  "regles_comptables": "aucune : affichage des erreurs et de la péremption seulement, aucun classement, statut ni montant changé",
+  "maquettes": "aucune page public/*.html nouvelle : carte existante de l'Accueil (maquette validée par Franck le 23/12), seuls ses messages d'erreur et de calcul périmé changent",
+  "tests_retires": "aucun test retiré ; tests changés pour le nouveau comportement voulu : E48K-3 (périmé = calcul à refaire), E48K-5 (pannes = phrase française + statut), E48K-7 (affichage erreur et calcul à refaire), E48K-9 (jeu ou journal illisibles = 500) dans tests/e48-carte.test.js",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, contrôle en ligne de l'étape 48 (23/12 22 h 20) : « Quand la base répond en retard, la carte montre à Franck un message technique en anglais, avec un statut 200 : une phrase simple en français et un vrai statut d'erreur. »",
+        "fait": true,
+        "preuve": "api/_compta_cases_prouvees.js › erreurCases + sorteErreur : phrase française (ERREURS_CASES), statut_http 503/409/500 envoyé par la route api/_compta_etat.js, détail technique dans « detail » jamais affiché ; base muette coupée à 15 s (DELAI_CASES_MS) ; tests E48K-5, E48K-10"
+      },
+      {
+        "demande": "« Quand le code change de version, la carte tombe à 0 juste jusqu'au prochain calcul. Affiche alors « calcul à refaire » au lieu de 360 « à prouver », sans montrer d'anciens chiffres comme justes. »",
+        "fait": true,
+        "preuve": "réponse périmée : a_refaire, raisons en mots simples (raisonsSimples), ni compteur ni case ni écriture ; carte « Calcul à refaire » sans « justes sur », barre ni légende ; tests E48K-3, E48K-7"
+      },
+      {
+        "demande": "« Propose, sans la coder, une relance automatique du calcul après une mise en ligne, gratuite. » (proposition dans le compte rendu seulement, aucun code)",
+        "fait": true,
+        "preuve": "proposition écrite dans le compte rendu au coordinateur (aucun code) : étape de fin de recette.yml (GitHub Actions, gratuit) qui lance le robot « Journal de banque » avec entite pour chaque société quand VERSION_LIASSE_ENTITE change"
+      },
+      {
+        "demande": "Lecture retenue : « calcul à refaire » vaut pour tout calcul périmé (autre version du code, journal ou plaquette rangés à nouveau), car la carte tombe aussi à 0 dans ces cas ; la raison est dite en mots simples.",
+        "fait": true,
+        "preuve": "raisons de péremption traduites pour tout calcul périmé (version, journal, plaquette, SCI, pièces juridiques, repli) ; test E48K-10"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "FCI ou Chelsy 2025 réels après une mise en ligne qui change VERSION_LIASSE_ENTITE, avant le passage du robot « Journal de banque »",
+        "fait": true,
+        "preuve": "code et test E48K-3 (données inventées) ; sur les vraies données : non vérifié avant la mise en ligne, contrôle en lecture seule prévu ensuite"
+      },
+      {
+        "cas": "Base Supabase lente : lecture coupée (statement timeout rendu en 500 par la base, ou fin d'attente du fetch)",
+        "fait": true,
+        "preuve": "E48K-5, E48K-10 : statement timeout, 5xx, 429, fetch failed, fin d'attente = 503 et phrase française ; E48K-7 : la carte n'affiche que la phrase"
+      },
+      {
+        "cas": "Calcul à jour, base qui répond normalement",
+        "fait": true,
+        "preuve": "E48K-1, E48K-2, E48K-6 inchangés et verts (réponse 200 de même forme)"
+      },
+      {
+        "cas": "Journal ou plaquette rangés à nouveau depuis le calcul (périmé sans changement de version)",
+        "fait": true,
+        "preuve": "E48K-3 : raison « le journal de banque a été rangé à nouveau depuis le calcul »"
+      },
+      {
+        "cas": "Base qui rend une erreur 4xx ou un message inconnu (pas une lenteur)",
+        "fait": true,
+        "preuve": "E48K-5, E48K-10 : statement timeout, 5xx, 429, fetch failed, fin d'attente = 503 et phrase française ; E48K-7 : la carte n'affiche que la phrase"
+      },
+      {
+        "cas": "Base pas branchée (variables Supabase absentes, essai local)",
+        "fait": true,
+        "preuve": "E48K-5 : faits absents = 503 ; E48K-10 : « base pas branchée » = absente"
+      },
+      {
+        "cas": "Jeu de la liasse ou journal changé pendant la lecture (robot qui range au même moment)",
+        "fait": true,
+        "preuve": "E48K-5 : jeu de la liasse ou journal changés = 409"
+      },
+      {
+        "cas": "Jeu sans cases ou journal sans écritures (forme inconnue)",
+        "fait": true,
+        "preuve": "E48K-9 : 500, phrase demandant un passage réussi du robot"
+      },
+      {
+        "cas": "Année affichée sans liasse, liasse de l'année d'avant périmée",
+        "fait": true,
+        "preuve": "code : an_liasse dans la réponse « à refaire » et titre de la carte (E48K-7 vérifie le titre) ; pas de test propre pour l'année d'avant périmée"
+      },
+      {
+        "cas": "Erreur affichée puis retour sur l'Accueil",
+        "fait": true,
+        "preuve": "public/compta.js › lireCases inchangé sur ce point (erreur relue, réponse 200 gardée) ; pas de test propre"
+      },
+      {
+        "cas": "Base muette : aucune réponse de Supabase (pas d'erreur, attente sans fin)",
+        "fait": true,
+        "preuve": "E48K-10 : base qui ne répond jamais = 503 à la limite (30 ms dans le test, 15 s en ligne)"
+      },
+      {
+        "cas": "Réponse non JSON (502 ou 504 de Vercel, page d'erreur HTML)",
+        "fait": true,
+        "preuve": "public/compta.js › lireCases : phrase française avec le statut ; E48K-10 (lecture du source)"
+      },
+      {
+        "cas": "Calcul périmé ET journal absent ou différent de celui cité par la liasse",
+        "fait": true,
+        "preuve": "E48K-3 : périmé avec journal différent ou sans écritures = a_refaire, sans erreur"
+      },
+      {
+        "cas": "Plusieurs raisons de péremption à la fois, ou une raison inconnue (ajoutée plus tard)",
+        "fait": true,
+        "preuve": "E48K-10 : raisonsSimples, doublons enlevés, repli « le calcul n'est plus à jour »"
+      },
+      {
+        "cas": "Ancien écran gardé en cache par le téléphone (ancien carteCases) recevant la nouvelle réponse sans compteurs",
+        "fait": true,
+        "preuve": "public/compta.html ?v=40 / ?v=33 et public/sw.js qg-v314 montés ; la réponse garde a_jour false"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "E48K-9 : jeu sans cases ou journal sans écritures = 500, phrase française ; public/compta.js : réponse non JSON = phrase française avec le statut",
+      "service_sature": "E48K-5, E48K-10 : base lente, muette, 429 ou 5xx = 503 « La base répond trop lentement… », coupure à 15 s, aucun repli, détail jamais affiché",
+      "donnee_absente": "E48K-4 inchangé (pas de liasse rangée) ; E48K-3 : calcul périmé = « calcul à refaire » sans case ni compteur"
+    },
+    "controle_en_ligne": "Après la mise en ligne : GET /api/compta-etat?s=CHELSY&an=2025&vue=cases-prouvees et s=FCI, lecture seule, par le coordinateur ou le fil Sites : statut HTTP, a_refaire ou compteurs, aucune phrase technique ; rien modifié ni envoyé.",
+    "tests": "tests/e48-carte.test.js (10 tests, données inventées) ; npm test complet : 0 échec (8 930 tests node, puis relances, nuit, lmnp, gestion, perso, zip, pointage à 0) ; tests d'écran : 194 réussis, 0 sauté (node scripts/tests-ecran.mjs)",
+    "retour_arriere": "git revert du commit 65f1c1f9 ; aucune donnée écrite en base"
+  }
+}

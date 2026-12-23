@@ -107,13 +107,13 @@
   const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS' || e.type === 'foyer'); }; // D123 (P1) : perso (« foyer ») : calendrier et rendez-vous
   const montrer = () => { if (dehors || !entites.length) return; app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert, _cases: casesP[`${ent}|${an}`], _casesOuvertes: casesOuvertes } : null, an, menu); guetter(); };
   // Lot e48-carte : carte « X justes sur Y » des sociétés à l'IS (vue=cases-prouvees), lue à part : l'Accueil ne l'attend pas ;
-  // réponse rangée sous sa société et son année (une réponse tardive n'est jamais affichée sous une autre)
+  // réponse rangée sous sa société et son année (une réponse tardive n'est jamais affichée sous une autre) ; lot e48-carte-2 : erreur = phrase française seule
   const casesP = /** @type {Record<string, any>} */ ({}), casesOuvertes = new Set();
   async function lireCases(s) {
     const e = entites.find((x) => x.id === s), cle = `${s}|${an}`;
     if (!e || e.type !== 'societeIS' || (casesP[cle] && !casesP[cle].erreur)) return;
     casesP[cle] = { _enCours: true, an };
-    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; } catch { casesP[cle] = { an, erreur: 'réseau indisponible' }; }
+    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && j.erreur) || `Les cases prouvées n’ont pas pu être lues (erreur ${r.status}). Recharge la page dans une minute.` }; } catch { casesP[cle] = { an, erreur: 'Pas de réseau : les cases prouvées n’ont pas pu être lues. Recharge la page dans une minute.' }; }
     if (s === ent) montrer();
   }
   // Lot 49-2 : limite d'attente (public/attente-max.js). On suit ce qui manque à l'écran, pas chaque lecture : une copie affichée et relue

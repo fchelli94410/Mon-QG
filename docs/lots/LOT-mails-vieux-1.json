@@ -227,6 +227,6 @@
   },
   "tests": "suite complète le 23/12/2026 sur le commit relu : 8 390 réussis, 0 échec, 201 sautés en local (écrans et base, joués par la recette) ; 7 essais .mjs réussis ; eslint et tsc à 0 erreur",
   "retour_arriere": "git revert pour le code ; lignes remises depuis l'archive chiffrée du passage (90 jours), remise essayée sur la copie à chaque passage",
-  "controle_en_ligne": "à faire : fonctions créées en base et droits lus, passage « allegement », « retrait » et « effacement », nombres du journal comparés à la base, puis un vieux mail effacé retrouvé dans Outlook par l'outil memoire"
+  "controle_en_ligne": "fait le 23/12/2026, passage 51424304402 du 23/12/2026 : essai 41 777, vraie base 41 777 copies effacées, recompte « 0 encore à effacer », 9 727 vieilles copies gardées ; 4 vieux mails absents de la base retrouvés dans Outlook par l'outil memoire ; place rendue ensuite par réécriture de la table : base de 687 à 437 Mo, 99 448 lignes comparées, 0 manquante, 0 changée à tort"
  }
 }

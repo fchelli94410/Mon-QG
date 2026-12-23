@@ -182,6 +182,6 @@
   },
   "tests": "suite complète le 23/12/2026 sur le premier commit : 7 976 réussis, 0 échec, 7 tests .mjs à 0 erreur ; après les corrections : 983 tests voisins, 0 échec, eslint et tsc à 0 erreur ; la recette relance tout",
   "retour_arriere": "git revert ; la clé base-ouverture-<société>:<an> n'est lue par rien",
-  "controle_en_ligne": "à faire après la mise en ligne : Journal de banque 2025 pour FCI puis Chelsy ; une ligne d'ouverture et une clé par société, 0 écart ; journaux et liasses 2025 inchangés"
+  "controle_en_ligne": "fait le 23/12/2026 : Journal de banque 2025 pour FCI (passage 51337879039) et Chelsy (51344209149) : une clé d'ouverture 2026 par société, FCI 44 lignes et 27 cases égales, Chelsy 16 lignes et 16 cases égales, 0 écart ; FCI reste « incomplet » (31 cases illisibles sur la plaquette), dépôt du bilan non prouvé pour les deux. Repassés le soir (51441987389 et 51441126894) : « déjà rangée ». Ouverture LMNP 2026 inchangée (empreinte). Non prouvé : liasses 2025 inchangées par ce seul lot, d'autres lots les ont recalculées le même jour"
  }
 }
