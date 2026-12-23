@@ -47,9 +47,15 @@ export function indexer(etat) {
 }
 /** @typedef {ReturnType<typeof indexer>} Etat @typedef {{ t: string, ok: boolean, illisible?: boolean }} Part */
 
-/** nom du premier jeu source qui n'est plus le jeu actif de son robot, sources des sources comprises ; null = à jour */
-function perime(/** @type {Etat} */ etat, /** @type {any} */ v, vus = new Set()) {
-  const sources = [...Object.values((v && v.sources) || {}), ...Object.values((v && v.documents) || {}), v && v.releves].filter((s) => typeof s === 'string');
+/** clés des jeux sources d'un jeu (sources, documents, relevés) ; lot e48-1 : partagé avec l'écran « justes » @param {any} v @returns {string[]} */
+export function sourcesDe(v) {
+  return [...Object.values((v && v.sources) || {}), ...Object.values((v && v.documents) || {}), v && v.releves].filter((s) => typeof s === 'string');
+}
+
+/** nom du premier jeu source qui n'est plus le jeu actif de son robot, sources des sources comprises ; null = à jour.
+ * Lot e48-1 : exporté ; etat = tout objet qui a actif(robot, an) → { cle, valeur } | null */
+export function perime(/** @type {{ actif: (robot: string, an: number) => { cle: string, valeur: any } | null }} */ etat, /** @type {any} */ v, vus = new Set()) {
+  const sources = sourcesDe(v);
   for (const s of sources) {
     const m = /^jeu:([^:]+):(\d{4}):/.exec(s);
     if (!m || vus.has(s)) continue;
@@ -160,8 +166,8 @@ function pieces(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe: str
   return { t: t.join(', '), ok: banque.size > 0 && !n.sans && !dehors && !enTrop && !p };
 }
 
-/** cases justes d'un jeu de liasse, au format de nonRegression ; null = forme inconnue */
-function justes(/** @type {any} */ v) {
+/** cases justes d'un jeu de liasse, au format de nonRegression ; null = forme inconnue (lot e48-1 : exporté pour l'écran « justes ») */
+export function justes(/** @type {any} */ v) {
   if (v && v.cases && typeof v.cases === 'object' && !Array.isArray(v.cases)) {
     const c = Object.entries(v.cases);
     return { total: c.length, jeu: { version: v.version_code, prouvees_journal: c.filter(([, x]) => x && /** @type {any} */ (x).statut === 'juste').map(([k]) => k) } };

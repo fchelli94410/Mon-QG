@@ -793,7 +793,10 @@
   "scripts/verifier-secrets.mjs": "outil-recette",
   "scripts/verrouiller.sh": "outil-recette",
   "supabase/functions/sauvegarde/index.ts": "outil-recette",
-  "supabase/functions/sauvegarde/relais.js": "outil-recette"
+  "supabase/functions/sauvegarde/relais.js": "outil-recette",
+  "api/_compta_justes.js": "moteur",
+  "public/justes.html": "moteur",
+  "public/justes.js": "moteur"
  },
  "ecrans": {
   "/a-toi": "collecte",
@@ -824,7 +827,9 @@
   "public/siri.html": "organisation",
   "public/sites.html": "collecte",
   "public/societe.html": "anciens-chiffres",
-  "public/suivi.html": "avancement"
+  "public/suivi.html": "avancement",
+  "/justes": "moteur",
+  "public/justes.html": "moteur"
  },
  "robots": {
   ".github/workflows/bilan-nuit.yml": "robot-service",
