@@ -156,7 +156,7 @@ test('robot : à blanc d’abord, écart de plus de 1 % = rien retiré ; pages s
 test('robot de sauvegarde : retrait seulement sur le choix, après l’envoi de l’archive avec les lignes d’origine', () => {
   const y = lire('.github/workflows/sauvegarde.yml');
   assert.match(y, /retrait:\n\s+description: .*\n\s+type: boolean\n\s+default: false/);
-  assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && inputs\.retrait && steps\.envoi\.outcome == 'success' && steps\.restauration\.outcome == 'success' \}\}[\s\S]*?ENVOI: \$\{\{ steps\.envoi\.outcome \}\}\n\s+run: node scripts\/retrait-mails\.mjs export-brut/);
+  assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && inputs\.retrait && steps\.envoi\.outcome == 'success' && steps\.restauration\.outcome == 'success' && steps\.complete\.outcome == 'success' && steps\.gardee\.outcome == 'success' \}\}[\s\S]*?ENVOI: \$\{\{ steps\.envoi\.outcome \}\}\n\s+run: node scripts\/retrait-mails\.mjs export-brut/);
   assert.match(y, /id: envoi\n\s+if: always\(\) && steps\.export\.outcome == 'success'\n\s+with:\n\s+name: export-complet/);
   const copie = y.indexOf('cp export-brut/*.jsonl export/'); assert.ok(copie > y.indexOf('mv export-tmp export') && copie < y.indexOf('bash scripts/verrouiller.sh export'));
   assert.equal((y.match(/retrait-mails\.mjs export-brut/g) || []).length, 1); assert.match(y, /timeout-minutes: \$\{\{ inputs\.retrait && 150 \|\| inputs\.allegement && 80 \|\| 50 \}\}/);
