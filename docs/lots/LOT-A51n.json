@@ -1,0 +1,64 @@
+{
+ "lot": "A51n",
+ "objet": "Dotations LMNP : mise en service déclarée qui contredit le tableau d'amortissement = à prouver",
+ "auteur": "fil Refaire l'appli compta de zéro (agent aa2591d0490c0b95c)",
+ "relecteur": "agent afdcdb2d7df4c740f",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "460a6b57d2f104f632d0d82496c986a86f4dc491",
+ "relu": "06dbca1fa7f8f55d4d033afc5c586125a6cbceba",
+ "rapport": "docs/lots/LOT-A51n-relecture.md",
+ "rapport_sha256": "fad6680239390fbb7340b1c546e44aac6da61d63706bf67a7e687a6e9c382192",
+ "regles_comptables": [],
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Écart signalé par le fil du lot 51i-courts (étape 51, 23/12, accord du fil « Préparer » pour ce fichier) : compta/preuves/dotations-jours.js, si le tableau d'amortissement porte une entrée l'année d'avant et que la mise en service déclarée tombe dans l'exercice, le code ignore cette mise en service et rend l'annuité entière, avec « egal-cabinet ». Le choix « lmnp-prorata-jours » dit : départ à la mise en service. Aligner le code sur le choix, avec un test (consigne 7 : en expert-comptable, avec le texte).",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-1 », « A51n-4 » et « A51n-2 (piège) »"
+   },
+   {
+    "demande": "Décision (avis d'expert-comptable « pro » avant le code, BOI-BIC-AMT-20-10 § 120, 140, 240) : pour une ligne entrée avant l'exercice avec UNE déclaration de mise en service de l'exercice, sourcée, à date valide : statut « a-prouver », raison nouvelle « mise-en-service-contredit-tableau », dotation null (aucune écriture proposée), montant du cabinet gardé à côté. Déclaration sans source, en double ou à date illisible pour cette ligne : « a-prouver », raison « mise-en-service-a-prouver », dotation gardée. Jamais « egal-cabinet » dans ces deux cas. Sans déclaration : inchangé.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-1 », « A51n-1c » (aucune écriture au journal de fin d'année), « A51n-2 (piège) », « A51n-3 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Bien au tableau avec une entrée l'année d'avant, et une mise en service déclarée et sourcée dans l'exercice.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-1 » et « A51n-1c »"
+   },
+   {
+    "cas": "Même cas, mais déclaration sans source, ou deux déclarations pour le même numéro, ou date illisible.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-2 (piège) »"
+   },
+   {
+    "cas": "Bien ancien sans aucune déclaration de mise en service.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-3 » et « A51n-1b »"
+   },
+   {
+    "cas": "Mise en service déclarée l'exercice suivant pour un bien déjà au tableau.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-4 (piège) »"
+   },
+   {
+    "cas": "Déclaration datée de l'exercice précédent pour un bien ancien.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51n.test.js, « A51n-5 (piège) »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA51n.test.js, « A51n-2 (piège) » (date illisible, inexistante ou nulle)",
+   "service_sature": "Sans objet : calcul en mémoire, aucune lecture ni appel nouveau.",
+   "donnee_absente": "tests/compta-lotA51n.test.js, « A51n-3 » (liste absente ou pas un tableau, numéro inconnu : inchangé)"
+  },
+  "reste": "FAIBLE reportés : raison de la case 254 quand le total est null (liasse-natures.js) ; note de config sur l'année où ranger une déclaration ; réserve « base reprise du cabinet » perdue pour une déclaration douteuse.",
+  "tests": "TZ=Europe/Paris npm test : 8735 tests, 4 échecs d'environnement connus (polices et images : compta-a-valider ×3, places-tickets ×1) ; tests/compta-lotA51n.test.js 7/7 ; mutation « déclaration ignorée » : 5/7 échouent",
+  "retour_arriere": "git revert du commit 06dbca1f ; aucun chiffre en ligne ne change (config mises_en_service vide).",
+  "controle_en_ligne": "Après le prochain Classement LMNP 2025 : base-liasse:2025 › fin_lmnp.dotations.version = dotations-4 ; mêmes statuts et sommes qu'avant (aucune déclaration de mise en service rangée)."
+ }
+}
