@@ -82,7 +82,7 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
   const comptes = (/** @type {RegExp} */ re) => [...new Set(vives.flat().map((l) => l.compte))].filter((c) => re.test(c)).sort(parTexte), enEcart = (/** @type {string} */ c) => lignes.some((l) => l.compte === c && seules.has(l.cle));
   const non = (/** @type {string} */ famille, /** @type {string} */ compte, /** @type {string} */ raison) => { non_calculees.push({ famille, compte, raison }); };
   const deux = (/** @type {any[]} */ ls) => ls.some((l) => l.cote === 'appli') && ls.some((l) => l.cote === 'cabinet');
-  const ajouter = (/** @type {string} */ id, /** @type {string} */ type, /** @type {string} */ compte, /** @type {string} */ motif, /** @type {any[]} */ ls) => { causes.push({ id: `calcul|${id}`, type, motif, compte, lignes: sansPaires(ls, seules).map((l) => l.cle).sort(parTexte) }); };
+  const ajouter = (/** @type {string} */ id, /** @type {string} */ type, /** @type {string} */ compte, /** @type {string} */ motif, /** @type {any[]} */ ls) => { if (ls.length) causes.push({ id: `calcul|${id}`, type, motif, compte, lignes: ls.map((l) => l.cle).sort(parTexte) }); };
 
   /** @type {Set<string>} */ const prises = new Set();
   for (const c of comptes(/^28/)) {
@@ -95,7 +95,10 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
     const manque = effet !== 0 && (!Array.isArray(dotationsEcartees) || dotationsEcartees.some((x) => !x || !x.compte28 || x.compte28 === c));
     for (const l of ls) prises.add(l.cle);
     if (manque) { non('dotations', c, 'une dotation manque peut-être dans l\'appli (écartée, refusée, ou achats non comparés au tableau)'); continue; }
-    ajouter(`amortissement|${c}`, 'amortissement', c, `dotations écrites par immobilisation dans l'appli, par compte chez le cabinet${effet ? ' ; montant de la dotation différent' : ''}`, ls);
+    // une fois les lignes pareilles ôtées, un seul côté reste : immobilisation absente de l'autre, à lire
+    const restent = sansPaires(ls, seules);
+    if (restent.length && !deux(restent)) { non('dotations', c, `dotation restante ${UN_COTE}`); continue; }
+    ajouter(`amortissement|${c}`, 'amortissement', c, `dotations écrites par immobilisation dans l'appli, par compte chez le cabinet${effet ? ' ; montant de la dotation différent' : ''}`, restent);
   }
 
   const lus = (Array.isArray(prets) ? prets : []).filter((p) => p && typeof p === 'object' && /^\d{3,}$/.test(String(p.compte || ''))), comptesPrets = [...new Set(lus.map((p) => String(p.compte)))].sort(parTexte);
@@ -108,10 +111,10 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
     if (ms.some((m) => !m)) { non('prets', c, SANS_CONTRE); continue; }
     const ls = /** @type {any[]} */ (ms.flat()), soldes = new Map();
     for (const l of ls) { prises.add(l.cle); if (l.compte !== exploitant) soldes.set(l.compte, (soldes.get(l.compte) || 0) + signe(l)); }
-    ajouter(`pret|${c}`, 'pret', c, `échéances du prêt : ${[...soldes.values()].some((s) => s !== 0) ? 'montants différents' : 'mêmes montants, écrits autrement'}, part privée comprise`, ls);
+    ajouter(`pret|${c}`, 'pret', c, `échéances du prêt : ${[...soldes.values()].some((s) => s !== 0) ? 'montants différents' : 'mêmes montants, écrits autrement'}, part privée comprise`, sansPaires(ls, seules));
   }
 
-  const couru = (/** @type {string} */ c) => COURUS.test(c) && !comptesPrets.includes(c), chezLui = lignes.some((l) => l.cote === 'cabinet' && COURUS.test(l.compte));
+  const couru = (/** @type {string} */ c) => COURUS.test(c) && !comptesPrets.includes(c), chezLui = /* à-nouveau compris : « absents » serait faux */ lignes.some((l) => l.cote === 'cabinet' && COURUS.test(l.compte));
   for (const g of vives.filter((x) => x[0].cote === 'appli' && x.some((l) => couru(l.compte)))) {
     if (g[0].date !== `${an}-12-31` || !g.every((l) => (couru(l.compte) ? l.credit > 0 : /^661/.test(l.compte) && l.debit > 0))) continue;
     const c = g.find((l) => couru(l.compte)).compte;
@@ -130,10 +133,12 @@ export function causesCalculees({ an, exploitant, lignes, seules, prets, dotatio
  */
 export function dotationsManquantes({ an, tableau: t, achatsLus, ecartees, refusees, plan = PLAN_28 }) {
   if (achatsLus !== true || !t || t.an !== an || !Array.isArray(t.lignes) || !Array.isArray(t.anomalies) || !Array.isArray(ecartees) || !Array.isArray(refusees)) return null;
-  const debut = `dotation-${an}-`, numeros = new Map(t.lignes.map((/** @type {any} */ l) => [`${debut}${l && l.numero}`, l && l.compte])), de = (/** @type {any} */ compte) => plan.get(String(compte)) || null;
+  const debut = `dotation-${an}-`, de = (/** @type {any} */ compte) => plan.get(String(compte)) || null;
+  // numéro porté par plusieurs lignes du tableau : tous leurs comptes ; numéro inconnu : compte introuvable
+  const comptes28 = (/** @type {any} */ source) => { const c = [...new Set(t.lignes.filter((/** @type {any} */ l) => l && `${debut}${l.numero}` === source).map((/** @type {any} */ l) => de(l.compte)))]; return c.length ? c : [null]; };
   return [
-    ...ecartees.filter((x) => x && x.famille === 'dotations' && x.montant !== 0).map((x) => ({ compte28: de(numeros.get(x.source)), raison: String(x.raison) })),
-    ...refusees.filter((x) => x && String(x.source).startsWith(debut)).map((x) => ({ compte28: de(numeros.get(x.source)), raison: String(x.raison) })),
+    ...ecartees.filter((x) => x && x.famille === 'dotations' && x.montant !== 0).flatMap((x) => comptes28(x.source).map((compte28) => ({ compte28, raison: String(x.raison) }))),
+    ...refusees.filter((x) => x && String(x.source).startsWith(debut)).flatMap((x) => comptes28(x.source).map((compte28) => ({ compte28, raison: String(x.raison) }))),
     ...t.anomalies.filter((/** @type {any} */ a) => !a || a.raison === 'achat-sans-ligne').map((/** @type {any} */ a) => ({ compte28: a ? de(a.compte) : null, raison: 'achat sans ligne au tableau' })),
   ];
 }

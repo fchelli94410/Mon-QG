@@ -202,8 +202,8 @@ function construire(/** @type {any} */ e) {
   // causes calculées (lot A63d) : une exception les retire toutes, et c'est dit ; la comparaison reste entière
   /** @type {{ retenues: any[], non: any[], ratees?: boolean } | null} */ let calcul = null;
   if (e.calculees === true) try { calcul = calculer(e, recues, lignes, x, parCle, (c) => compte({ cote: 'appli', compte: String(c) })); } catch { calcul = { retenues: [], non: [], ratees: true }; }
-  const { admises, refusees } = trierCauses([...recues, ...(calcul ? calcul.retenues : [])], parCle, x);
-  refusees.push(...prefixees);
+  const tri = trierCauses([...recues, ...(calcul ? calcul.retenues : [])], parCle, x), { admises } = tri;
+  const refusees = [...tri.refusees, ...prefixees].sort((a, b) => parTexte(a.id, b.id) || parTexte(a.raison, b.raison));
   const citees = new Set(admises.flatMap((k) => k.lignes.map((/** @type {any} */ l) => l.cle)));
   const { seules, eloignees } = rapprocher(lignes.filter((l) => !citees.has(l.cle)), cfg.delai_rapprochement_jours);
   // totaux par comparer() : seuls montants et « égal » sont repris

@@ -147,11 +147,45 @@ test('intérêts courus : une cause par écriture, sauf si le cabinet a un 1648 
   const cab2 = [...cab, ['OD', '2', '2031-12-31', ['661100', 4], ['168810', -4]]]; r = R(app, cab2); sain(r, app, cab2); assert.deepEqual(types(r), []); assert.match(raison(r, '164800'), /aussi chez le cabinet/);
 });
 
+test('intérêts courus : extourne au 31/12, à-nouveau du cabinet au 1688 : aucune cause', () => {
+  const cab = [['OD', '1', '2031-02-01', ['606000', 9], ['108000', -9]]]; let r = R([['ext', '2031-12-31', ['164800', 12], ['661100', -12]]], cab); assert.deepEqual(types(r), []); assert.match(raison(r, '164800'), /restées seules/);
+  r = R([['regul-1648-a', '2031-12-31', ['661100', 12], ['164800', -12]]], [...cab, ['AN', '1', '2031-01-01', ['168800', -4], ['101000', 4]]]); assert.deepEqual(types(r), []); assert.match(raison(r, '164800'), /aussi chez le cabinet/);
+});
+
+test('dotation : lignes pareilles ôtées, un seul côté reste : aucune cause ; prêt : même intérêt pour deux prêts, chacun sa ligne', () => {
+  const app = [D('a', '281300', 100)], cab = [DK(['281300', 100], ['281300', 7])]; let r = R(app, cab); sain(r, app, cab); assert.deepEqual(types(r), []); assert.match(raison(r, '281300'), /restante d'un seul côté/);
+  const a2 = [...EA(1, '164100', 100, 10), ...EA(1, '164120', 70, 10).map(([s, ...x]) => [`${s}b`, ...x])], c2 = [['OD', '1', '2031-01-05', ['164100', -10], ['661100', 10], ['164120', -10], ['661100', 10]], LOT('164100', 101), LOT('164120', 71)], o = { prets: [PRET('164100'), PRET('164120')] };
+  r = R(a2, c2, o); sain(r, a2, c2, o); assert.equal(types(r).length, 2); assert.deepEqual([cpt(r, '164100').sans_cause.nombre, cpt(r, '164120').sans_cause.nombre], [0, 0]);
+});
+
+test('lignes ôtées d\'une cause : celles déjà rapprochées d\'abord, les lignes restées seules sont citées', () => {
+  const l = (cote, cle, ecriture, compte, m) => ({ cote, cle, ecriture, date: '2031-12-31', origine: compte, compte, debit: Math.max(m, 0), credit: Math.max(-m, 0) });
+  const lignes = [...['a', 'b'].flatMap((n) => [l('appli', `${n}1`, n, '281300', -50), l('appli', `${n}2`, n, '681120', 50)]), l('cabinet', 'k1', 'K', '281300', -50), l('cabinet', 'k2', 'K', '681120', 50), l('cabinet', 'k3', 'K', '281300', -51), l('cabinet', 'k4', 'K', '681120', 51)];
+  for (const n of ['a', 'b']) assert.deepEqual(causesCalculees({ an: 2031, exploitant: '108000', lignes, seules: new Set([`${n}1`, `${n}2`, 'k3', 'k4']), prets: [], dotationsEcartees: [] }).causes[0].lignes, [`${n}1`, `${n}2`, 'k3', 'k4']);
+});
+
+test('gardes : chacune seule empêche la cause, avec sa raison', () => {
+  const o = { prets: [PRET('164100')] };
+  // 108 égal, dont la ligne du prêt est rapprochée d'une autre écriture du cabinet
+  let app = [['A|1', '2031-01-05', ['512010', -100], ['164100', 100]]], cab = [['HA', '1', '2031-01-05', ['606000', 100], ['108000', -100]], ['OD', '1', '2031-01-05', ['164100', -5], ['661100', 5]]], r = R(app, cab, o);
+  sain(r, app, cab, o); assert.deepEqual(types(r), []); assert.equal(cpt(r, '108000').etat, 'egal'); assert.equal(raison(r, '164100'), 'elle défait un compte déjà égal');
+  // 616 pas égal, mais une de ses lignes est déjà rapprochée
+  app = [['A|1', '2031-01-05', ['512010', -100], ['164100', 100]], ['echeance|A|1', '2031-01-05', ['616110', 4], ['164100', -4]]]; cab = [['AC', '1', '2031-01-31', ['616110', 4], ['108000', -4]], ['AC', '2', '2031-01-31', ['616110', 9], ['108000', -9]], LOT('164100', 90)]; r = R(app, cab, o);
+  sain(r, app, cab, o); assert.deepEqual(types(r), []); assert.equal(raison(r, '164100'), 'elle laisse seule une ligne déjà rapprochée');
+});
+
+test('correspondance de comptes : prêts et dotations manquantes convertis comme les lignes', () => {
+  const app = [...EA(1, '164100', 100, 10), D('a', '281300', 100), D('b', '281300', 40)], cab = [['OD', '1', '2031-01-05', ['164900', -10], ['661100', 10]], LOT('164900', 101), DK(['281900', 150])], o = { prets: [PRET('164100')], correspondance: { 164100: '164900', 281300: '281900' } };
+  let r = R(app, cab, o); sain(r, app, cab, o); assert.deepEqual(types(r), ['calcul|amortissement|281900', 'calcul|pret|164900']);
+  r = R(app, cab, { ...o, dotationsEcartees: [{ compte28: '281300', raison: 'x' }] }); assert.deepEqual(types(r), ['calcul|pret|164900']); assert.match(raison(r, '281900'), /manque/);
+});
+
 test('causes reçues : jugées d\'abord, jamais prises ni refusées à cause d\'une cause calculée ; préfixe réservé', () => {
   const app = [D('a', '281300', 100), D('b', '281300', 50), D('c', '281400', 30), D('d', '281400', 40)], cab = [DK(['281300', 150], ['281400', 70])];
   const k = (o) => ({ id: 'main', type: 'amortissement', motif: 'motif écrit pour cet essai', lignes: ['appli:dotation-2031-a#0', 'appli:dotation-2031-a#1'], ...o });
   let r = R(app, cab, { causes: [k()] }); assert.deepEqual(r.causes_refusees, []); assert.deepEqual(types(r), ['calcul|amortissement|281400', 'main']); assert.match(raison(r, '281300'), /cause reçue/);
   r = R(app, cab, { causes: [k({ id: 'calcul|amortissement|281400' })] }); assert.match(r.causes_refusees[0].raison, /préfixe réservé/); assert.ok(types(r).includes('calcul|amortissement|281400'));
+  const p2 = ['calcul|b', 'calcul|a'].map((id) => k({ id })); assert.deepEqual(R(app, cab, { causes: p2 }).causes_refusees, R(app, cab, { causes: [...p2].reverse() }).causes_refusees);
   // « double » reçu : sa jumelle n'est citée par aucune cause ; une cause calculée qui la citerait n'est pas produite
   const cab2 = [DK(['281300', 150]), ['OD', '7', '2031-12-30', ['681120', 150], ['108000', -150]]];
   r = R(app.slice(0, 2), cab2, { causes: [{ id: 'dbl', type: 'double', motif: 'motif écrit pour cet essai', lignes: ['cabinet:OD7-0', 'cabinet:OD7-1'] }] });
@@ -170,6 +204,9 @@ test('dotations manquantes de l\'appli : écartées, refusées par le journal, a
   const plan = new Map([['213000', '281300'], ['214000', '281400']]), tableau = { an: 2031, lignes: [{ numero: 'a', compte: '213000' }, { numero: 'b', compte: '214000' }, { numero: 'z', compte: '219999' }], anomalies: [{ raison: 'achat-sans-ligne', compte: '214000', cle: 'k' }, { raison: 'ligne-sans-achat', numero: 'a', compte: '213000' }] };
   const f = (o = {}) => dotationsManquantes({ an: 2031, tableau, achatsLus: true, plan, refusees: [{ source: 'dotation-2031-b', raison: 'écriture mal formée' }, { source: 'regul-1', raison: 'x' }], ecartees: [{ famille: 'dotations', source: 'dotation-2031-a', montant: null, raison: 'sans montant' }, { famille: 'dotations', source: 'dotation-2031-b', montant: 0, raison: 'nulle' }, { famille: 'dotations', source: '?', montant: 4, raison: 'numéro absent' }, { famille: 'dotations', source: 'dotation-2031-z', montant: 4, raison: 'compte inconnu' }, { famille: 'interets-courus', source: 's', montant: 4, raison: 'x' }], ...o });
   assert.deepEqual(f().map((x) => x.compte28), ['281300', null, null, '281400', '281400']);
+  // source en double : numéro porté par deux lignes, tous leurs comptes sont bloqués
+  const deuxFois = { ...tableau, anomalies: [], lignes: [{ numero: '7', compte: '213000' }, { numero: '7', compte: '214000' }] }, e7 = [{ famille: 'dotations', source: 'dotation-2031-7', montant: 50, raison: 'source en double' }];
+  assert.deepEqual(f({ tableau: deuxFois, ecartees: e7, refusees: [] }).map((x) => x.compte28), ['281300', '281400']); assert.deepEqual(f({ tableau: deuxFois, ecartees: [], refusees: [{ source: 'dotation-2031-7', raison: 'x' }] }).map((x) => x.compte28), ['281300', '281400']);
   for (const o of [{ achatsLus: false }, { tableau: null }, { tableau: { ...tableau, anomalies: null } }, { tableau: { ...tableau, an: 2030 } }, { ecartees: null }, { refusees: undefined }]) assert.equal(f(o), null);
 });
 
