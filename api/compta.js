@@ -85,7 +85,7 @@ export default async function handler(req, res) {
       const r = await repondreGarde({ mode: u.get('mode'), quoi: u.get('quoi'), an: u.get('an') }, { faits: creerFaits(stockageQgEtat()) });
       return send(res, r.statut, r.corps);
     }
-    if (op === 'etat') return send(res, 200, await j.etatJournal());
+    if (op === 'etat') return send(res, 200, await j.etatJournal(undefined, u.get('fins') === '1'));
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)

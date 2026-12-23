@@ -6,7 +6,7 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { createRequire } from 'node:module';
 import { faitsDuFec, jeuDuFec, VERSION_FEC, VERSION_FEC_ENTITE } from '../compta/faits/fec.js';
 import { choisirFec, telechargerItem, FecAmbigu } from './_compta_intermediaires.js';
-import { enfants } from './_compta_journal.js';
+import { dossierExiste, enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ fec: Record<string, { racine: string, dossier: string, sous_dossier: string, motif: string }> }} */
@@ -32,17 +32,24 @@ async function sousDossiers(at, dossier) {
 /**
  * Lot C1 (21/12/2026) : FEC d'une entité (config/journal-entites.json › fec.<ENTITÉ>) : sous-dossier le plus récent dont le nom
  * suit « sous_dossier », fichier de l'exercice suivant « motif ». null si absent.
- * @param {string} at @param {number} an @param {string} entite @param {{ lister?: typeof enfants, dossiers?: typeof sousDossiers }} [d]
+ * @param {string} at @param {number} an @param {string} entite @param {{ lister?: typeof enfants, dossiers?: typeof sousDossiers, existe?: typeof dossierExiste }} [d]
  */
 export async function choisirFecEntite(at, an, entite, d = {}) {
   const c = (JOURNAL.fec || {})[entite];
   if (!c) throw new Error('entité sans source de FEC en config');
   const base = `${c.racine}/${c.dossier}`;
   const sd = (await (d.dossiers || sousDossiers)(at, base)).filter((n) => new RegExp(c.sous_dossier).test(n)).sort();
-  if (!sd.length) return null;
+  // lot annee-en-cours-1 : dossier introuvable = erreur, jamais « absent »
+  const present = d.existe || (d.lister || d.dossiers ? async () => true : dossierExiste);
+  if (!sd.length) { if (!(await present(at, base))) throw new FecAmbigu('dossier des FEC introuvable'); return null; }
   const re = new RegExp(c.motif.replace('{an}', String(an)));
-  const l = (await (d.lister || enfants)(at, `${base}/${sd[sd.length - 1]}`)).filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
-  return l.length ? l[l.length - 1] : null;
+  const dossier = `${base}/${sd[sd.length - 1]}`, tous = await (d.lister || enfants)(at, dossier);
+  const l = tous.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
+  if (l.length) return l[l.length - 1];
+  if (!tous.length && !(await present(at, dossier))) throw new FecAmbigu('dossier des FEC introuvable');
+  // fichier qui se dit FEC de l'année sous un autre nom que le motif : à regarder, jamais « absent »
+  if (tous.some((x) => new RegExp(`FEC ?${an}`, 'i').test(x.nom))) throw new FecAmbigu('FEC à vérifier : un fichier porte ce nom et cette année, hors du motif attendu');
+  return null;
 }
 
 /**
@@ -61,8 +68,9 @@ export async function rangerFec(at, an, d = {}) {
   // lot A-5a-6 (G1) : FEC ambigu dans l'archive (plusieurs SIREN ou contenus) = rien rangé, erreur bloquante (jamais « absent »)
   try { f = await (d.choisir || (ent ? (/** @type {string} */ a, /** @type {number} */ n) => choisirFecEntite(a, n, ent) : choisirFec))(at, an); }
   catch (x) { if (x instanceof FecAmbigu) return { ok: false, erreur: x.message }; throw x; }
-  if (!f) return { ok: false, absent: true, erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
   const actif = await faits.jeuActif(mot, an);
+  // lot annee-en-cours-1 : jamais_range = aucun FEC de cette année rangé un jour ; un FEC rangé puis disparu n'est pas un FEC jamais reçu
+  if (!f) return { ok: false, absent: true, ...(actif ? {} : { jamais_range: true }), erreur: 'FEC de l\'année absent du dossier des échanges comptables' };
   const v = actif && actif.valeur;
   if (v && v.version_code === version && v.fichier && v.fichier.id === f.id && f.modifie && v.fichier.modifie === f.modifie) {
     return { ok: true, deja: true, lignes: v.lignes, telecharge: false, ecrites: 0, ms: Date.now() - t0 };
