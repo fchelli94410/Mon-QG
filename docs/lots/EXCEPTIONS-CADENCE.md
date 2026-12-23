@@ -9,3 +9,4 @@ La cadence (`scripts/cadence.mjs`) réserve la ligne « Urgence » aux pannes en
 
 Départs faits sous l'accord du 23/12 à 0 h 33 : 0 h 57 ; 2e groupe à 1 h 37 (dont les étapes 22, 24 et 59).
 3e groupe à 2 h 21 (dont les étapes 16, 55 et 56).
+4e groupe à 3 h 02 (dont l’étape 24, les lots A77b, A77c et A63a, et les relevés 2026).
