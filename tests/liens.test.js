@@ -11,7 +11,7 @@ const suffren = profilFiche({ id: 'F-SUFFREN', titre: 'Suffren 27 : vente, box, 
 const fiches = [cleerz, suffren];
 
 test('références : numéros longs (espaces retirés), codes facture, pas les années ni les montants', () => {
-  const r = references('Résa 5012345678, client 037 005 2920, facture F-1084892, en 2026, 1 084,64 €');
+  const r = references('Résa 5012345678, client 037 005 2920, facture F-1084892, en 2026, 1 084,64 €'); // inventé
   assert.ok(r.has('5012345678'));
   assert.ok(r.has('0370052920'));
   assert.ok(r.has('f1084892'));
