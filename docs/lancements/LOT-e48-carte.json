@@ -1,0 +1,129 @@
+{
+  "lot": "e48-carte",
+  "demande": [
+    "Étape 48 : Franck a répondu oui sur la maquette « X justes sur Y » en haut de Compta (maquette-compta-cases-prouvees.png) : « Oui, on l'ajoute, on fais comme tu veux, comme c'est toi l'expert, c'est bon, oui, pourquoi pas. »",
+    "Règle de l'étape 48 : « juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; écriture sans banque par nature (intérêts courus, extourne, inventaire) = « par calcul », compté à part ; « à 0 sans écriture » à part ; le reste « à prouver » avec sa raison.",
+    "Ce lot : carte « Liasse <année> · cases prouvées » en haut de l'onglet Accueil de /compta pour chaque société à l'IS : « X justes sur Y », barre et légende (justes, par calcul, à 0 sans écriture, à prouver), liste des cases justes et par calcul (chaque case s'ouvre sur ses écritures : date, libellé, montant, ligne de banque, pièce), cases à prouver avec leur raison dans une liste repliée. Calcul : compta/preuves/preuve-case.js › classerCases (lot e48-calc, aucun 2e calcul), branché par une route en lecture seule GET /api/compta-etat?s=<société>&an=<année>&vue=cases-prouvees (api/_compta_cases_prouvees.js). api/compta.js (lot PayPal) n'est pas touché.",
+    "Règles d'affichage fixées avant le code (avis du relecteur) : date, libellé et pièce seulement lus (pièce = champ « nom » de la fiche doc: citée, toutes les pièces, « nom non lu » si absent ; jamais un nom composé) ; montant = lignes de l'écriture sur les comptes de la case, débit et crédit chacun tel quel, sans compensation ; ligne de banque = date et montant de la ligne 512 lue, aucune pour une écriture par calcul ; « à 0 » = montant de l'appli égal à 0 (jamais la plaquette ni le montant repris ; null n'est pas 0) ; case non juste au calcul : statut et raison du jeu affichés."
+  ],
+  "existant": "Cherché le 23/12 dans le dépôt (branche partie de recette cd047f92) : compta/preuves/preuve-case.js (classerEcriture, classerCases, docsDe ; lot e48-calc en ligne, appelé seulement par les tests) ; jeux « journal-<e> » (écritures avec preuve par ligne, preuves_lignes) et « liasse-appli-<e> » (cases avec statut et comptes, liasse-entite-19) rangés par le robot « Journal de banque » ; api/_compta_liasse_entite.js › chercherLiasseEntite (fraîcheur du jeu : journal, plaquette, SCI, pièces juridiques, version ; libellés et montants par case) réutilisé tel quel pour la fraîcheur ; config/journal-entites.json › virement_interne (journalDe) ; fiches « doc:<sha>:<lecteur> » en base (champ nom = nom du fichier). Ancienne page /justes (lots e48-1, e48-1b) retirée sans maquette (lot e48-retrait) : sa règle « calcul périmé = aucune case juste » est reprise. Écran Compta : public/compta.js (chargement), public/compta-accueil.js (Accueil), public/compta.css.",
+  "preuve_de_fin": "tests/e48-carte.test.js (données inventées) : compteurs juste / par calcul / à 0 / à prouver = classerCases sur les jeux lus, leur somme = nombre de cases de la liste commune ; calcul périmé = 0 juste avec la raison ; année sans liasse = liasse de l'année d'avant, dite dans le titre ; aucune liasse = message « pas de liasse rangée » ; location meublée et perso = pas de carte ; base en panne = erreur dite, rien de vert ; carte rendue (HTML) avec barre, légende, case ouverte sur ses écritures. npm test 0 échec. Après mise en ligne : GET vue=cases-prouvees pour CHELSY et FCI 2025 lu en lecture seule (compteurs, somme = 360), sans rien modifier.",
+  "cas_reels": [
+    {
+      "cas": "Chelsy 2025 réel : liasse de l'appli à jour, journal avec preuves par ligne, 38 cases avec comptes",
+      "attendu": "X justes sur 360 avec X = cases dont toutes les écritures ont banque + pièce présente en base ; par calcul, à 0 sans écriture et à prouver comptés à part ; somme des 4 = 360",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "FCI 2025 réel : 73 cases avec comptes, beaucoup d'écritures sans pièce reliée",
+      "attendu": "la plupart à prouver, chaque case avec la raison de sa première écriture non prouvée ; aucune case juste sans pièce ET banque",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Année affichée 2026 (année en cours par défaut) sans liasse 2026 rangée",
+      "attendu": "la carte montre la liasse de l'année d'avant (2025) et le titre dit « Liasse 2025 » ; jamais des chiffres 2025 sous un titre 2026",
+      "piege": true,
+      "probabilite": "certain (ouverture par défaut)"
+    },
+    {
+      "cas": "Journal ou plaquette rangés à nouveau depuis le calcul de la liasse (jeu périmé), ou liasse d'une autre version",
+      "attendu": "0 juste, 0 par calcul : chaque case à prouver « calcul périmé : <raison> » (même fraîcheur que chercherLiasseEntite)",
+      "piege": true,
+      "probabilite": "possible entre deux passages du robot"
+    },
+    {
+      "cas": "Ancien journal sans preuves_lignes ou liasse sans comptes par case",
+      "attendu": "aucune case juste, raison « passage du robot « Journal de banque » à faire » (classerCases)",
+      "piege": true,
+      "probabilite": "faible (robot passé après e48-calc)"
+    },
+    {
+      "cas": "Écriture dont la preuve cite un document absent de la base, ou virement interne entre deux comptes de la société",
+      "attendu": "case à prouver avec la raison (document absent / virement interne)",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Location meublée ou Perso ouvert dans /compta",
+      "attendu": "pas de carte (la preuve pièce + banque par case n'existe que pour les liasses des sociétés) ; le reste de l'Accueil inchangé",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Même écriture sur deux comptes de deux cases (compte partagé)",
+      "attendu": "l'écriture est listée sous chaque case, avec le montant porté sur les comptes de cette case",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Case total (ex. total des charges) dont une écriture a ses deux lignes sur des comptes de la case",
+      "attendu": "les deux lignes affichées, débit et crédit chacun, jamais un net à 0 ni un signe inventé ; la liste des écritures est repliée",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Case au statut « ecart », « erreur-cabinet » ou « illisible » au calcul de la liasse, même si ses écritures ont banque + pièce",
+      "attendu": "à prouver, avec le statut et la raison lus dans le jeu",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Case à montant non nul venue d'une formule de la liasse, sans écriture sur ses comptes",
+      "attendu": "à prouver « aucune écriture du journal sur les comptes de la case », avec la raison du jeu ; jamais comptée « à 0 »",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Montant de l'appli absent (null) pour une case sans écriture",
+      "attendu": "à prouver, jamais « à 0 sans écriture » ; le montant de la plaquette n'est jamais utilisé",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Liasse 2026 rangée (année en cours) avec peu de cases justes",
+      "attendu": "la carte montre 2026, titre « Liasse 2026 » ; 2025 se voit en choisissant l'année 2025 ; pas de mélange",
+      "piege": true,
+      "probabilite": "possible après le 1er passage 2026"
+    },
+    {
+      "cas": "Changement de société ou d'année pendant la lecture de la carte",
+      "attendu": "la réponse arrivée trop tard est rangée sous sa société et son année, jamais affichée sous une autre",
+      "piege": true,
+      "probabilite": "possible"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de forme inconnue (cases ou écritures absentes) ou jeu changé pendant la lecture : la route rend « erreur » avec la raison ; la carte affiche « Cases prouvées illisibles : <raison> », aucun compteur ni vert ; le reste de l'Accueil reste affiché",
+    "service_sature": "base muette ou en erreur : la route rend l'erreur (statut 200 avec « erreur ») ; la carte dit « Cases prouvées illisibles : <erreur> » ; jamais un 0 présenté comme juste ; la carte est lue à part, l'Accueil ne l'attend pas ; lecture du jeu de l'année en échec = erreur, jamais de repli sur l'année d'avant ; lecture des fiches doc: en échec = erreur, jamais « document absent »",
+    "donnee_absente": "aucune liasse de l'appli pour l'année ni l'année d'avant : « Pas de liasse rangée (passage du robot « Journal de banque ») » ; document cité absent de la base : écriture à prouver ; case absente du jeu : à prouver « case absente du jeu »"
+  },
+  "avis_avant_code": {
+    "relecteur": "ab626f488c28ac884 (agent sonnet indépendant, lecture seule ; 2e relecture, la 1re a2ea9bb476e5e6f9a disait « non » et ses manques ont été ajoutés)",
+    "verdict": "pro",
+    "avis": "Cas réels et pannes suffisants et justes : pièces et dates lues, sans compensation ni repli, calcul périmé ou lecture en échec jamais verts. À surveiller au code : un total qui comprend une part sans compte non prouvée ne doit pas sortir juste, et le journal classé doit être celui cité par le jeu de la liasse. Faibles : cases hors liste commune exclues des compteurs ; chaque écriture envoyée une seule fois."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot e48-calc en ligne (f039778f) : jeux journal-<e> avec preuves_lignes et liasse-appli-<e> avec comptes rangés pour CHELSY et FCI 2025 (contrôle lecture seule du 23/12 ~6 h) ; maquette validée par Franck le 23/12 (message relayé par le coordinateur)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "comparé à /mnt/project-files/audit-existant/chantiers-qui-se-genent-2312.md et aux 60 dernières branches : aucune ne touche public/compta-accueil.js, public/compta.js, public/compta.css, api/_compta_etat.js ; api/compta.js (PayPal) et api/_compta_journal_lmnp.js non touchés ; registres partagés (docs/INDEX-FICHIERS.md, config/inventaire.json) : une ligne ajoutée, fusion automatique"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeux liasse-appli et journal de CHELSY et FCI 2025 présents en base (requête par préfixe, tailles lues) ; 709 fiches doc: de quelques centaines d'octets chacune (lecture des seules clés citées)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "lecture seule, aucun statut ni montant écrit ; un seul calcul (classerCases) ; fraîcheur reprise de chercherLiasseEntite ; volume : 2 jeux + fiches citées par ouverture de l'Accueil d'une société (quelques dizaines de Ko), dans les limites Vercel gratuites ; carte lue à part, une erreur ne casse pas l'Accueil"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits de code ; aucune donnée écrite"
+    }
+  }
+}
