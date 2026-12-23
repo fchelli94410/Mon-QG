@@ -122,7 +122,7 @@ test('FG1b1-3 : pièces : statuts absents, modifiés dans l\'exercice, divergent
 });
 
 test('FG1b1-4 : capital non appelé, appelé non versé, apports, défaillants (PCG 109, 1011, 1012, 4561, 4562, 4566) : libéré à prouver', () => {
-  for (const c of ['109000', '101100', '101200', '456000', '456100', '456200', '456600']) {
+  for (const c of ['109000', '101100', '101200', '456000', '456100', '456200', '456600']) { // inventé
     const b = { [c]: { debit: 10000, credit: 0, solde: 10000, statut: 'prouve', a_prouver: 0 } }; // inventé
     assert.equal(pme({ journal: journal({ balance: b }) }).conditions.libere.statut, 'a-prouver', c);
   }

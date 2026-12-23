@@ -7,36 +7,36 @@ import { readFileSync } from 'node:fs';
 import { resultatsPerso } from '../api/_compta_resultats_perso.js';
 
 const P = {
-  annee2024: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 49071 }], revenuImposable: 43873, avis: { impot: 2796 }, cases2042: { source: '2025-06-04 - Declaration revenus 2024.pdf' } },
-  annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'Déduction de 10 %', montant: -2766 }], revenuImposable: 24741, avis: { impot: 1203 }, cases2042: { source: '2026-06-03 - Declaration revenus 2025.pdf' } },
+  annee2024: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 44126 }], revenuImposable: 43873, avis: { impot: 3057 }, cases2042: { source: '2025-06-04 - Declaration revenus 2024.pdf' } },
+  annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }, { libelle: 'Déduction de 10 %', montant: -2877 }], revenuImposable: 25740, avis: { impot: 1143 }, cases2042: { source: '2026-06-03 - Declaration revenus 2025.pdf' } },
   annee2026: {}
 };
 const etat = { annee: 2026, anneeCloturee: 2025,
-  anEstime: { per: 3688.3, connus: [{ libelle: 'Allocation France Travail', montant: 4787, abattement: true }, { libelle: 'Loyers (estimation)', montant: 5030, abattement: false }],
-    sansSalaire: { revenuGerant: 5188.3, revenuImposable: 10688, impotFinal: 0, impotCapitaux: 0, prelevementsSociaux: 865 } } };
+  anEstime: { per: 3913.3, connus: [{ libelle: 'Allocation France Travail', montant: 4554, abattement: true }, { libelle: 'Loyers (estimation)', montant: 5030, abattement: false }],
+    sansSalaire: { revenuGerant: 5413.3, revenuImposable: 10455, impotFinal: 0, impotCapitaux: 0, prelevementsSociaux: 865 } } };
 const impot = (an) => ({ an, statut: an === 2026 ? 'estime' : 'lu', montant: an === 2026 ? 0 : P[`annee${an}`].avis.impot, aVerifier: an === 2026 ? [{ texte: 'Chiffre définitif sur l’avis d’impôt', detail: 'x' }] : [] });
 
 test('P3-1 année close : lignes lues sur la déclaration, revenu imposable lu, impôt repris de la carte (D72)', () => {
   const r = resultatsPerso({ an: 2025, perso: P, etat, impot: impot(2025) });
   assert.equal(r.statut, 'lu');
-  assert.deepEqual(r.lignes.map((x) => x.montant), [27655, -2766]);
-  assert.equal(r.revenuImposable, 24741);
-  assert.equal(r.impot.montant, 1203);
+  assert.deepEqual(r.lignes.map((x) => x.montant), [28765, -2877]);
+  assert.equal(r.revenuImposable, 25740);
+  assert.equal(r.impot.montant, 1143);
   assert.match(r.source, /Declaration revenus 2025/);
 });
 
 test('P3-2 année close : comparaison avec N-1 seulement sur des chiffres lus', () => {
   const r = resultatsPerso({ an: 2025, perso: P, etat, impot: impot(2025) });
-  assert.deepEqual(r.precedente, { an: 2024, revenuImposable: 43873, impot: 2796 });
+  assert.deepEqual(r.precedente, { an: 2024, revenuImposable: 43873, impot: 3057 });
 });
 
 test('P3-3 année en cours : estimation provisoire, lignes de etatPerso, aucune ligne calculée ici', () => {
   const r = resultatsPerso({ an: 2026, perso: P, etat, impot: impot(2026) });
   assert.equal(r.statut, 'estime');
-  assert.equal(r.revenuImposable, 10688);
-  assert.deepEqual(r.lignes.map((x) => x.montant), [5188, -3688, 4787, 5030]);
+  assert.equal(r.revenuImposable, 10455);
+  assert.deepEqual(r.lignes.map((x) => x.montant), [5413, -3913, 4554, 5030]);
   assert.ok(r.aVerifier.length >= 1);
-  assert.deepEqual(r.precedente, { an: 2025, revenuImposable: 24741, impot: 1203 });
+  assert.deepEqual(r.precedente, { an: 2025, revenuImposable: 25740, impot: 1143 });
 });
 
 test('P3-4 année sans revenus recopiés ni estimation : à vérifier, aucun chiffre', () => {

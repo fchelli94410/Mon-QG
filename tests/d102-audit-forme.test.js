@@ -30,12 +30,12 @@ test('Résultats : total en haut (même composant que l’Accueil, D106 R1), moi
   const CF = { an: 2040, dernierMoisClos: 12, total: { loyers: 300000, depenses: 50000, pret: 120000, impots: 10000, reste: 120000, complet: true },
     biens: [{ nom: 'Bien A', loyers: 300000, depenses: 50000, pret: 120000, impots: 10000, reste: 120000, complet: true, prets: [], manques: [] }],
     mois: [{ mois: '2040-01', loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: true, manques: [] }, { mois: '2040-02', loyers: 1, depenses: 0, pret: 0, impots: 0, reste: 1, complet: false, manques: ['x'] }], manques: [], sources: [] };
-  const p = { an: 2040, close: true, cashflow: CF, biens: [{ nom: 'Bien A', resultatComptable: -1013817 }], total: { resultatComptable: -1013817 },
-    fiscalDefinitif: { comptable: { resultat: -1006900, ecartRegistre: -6917 } } };
+  const p = { an: 2040, close: true, cashflow: CF, biens: [{ nom: 'Bien A', resultatComptable: -994731 }], total: { resultatComptable: -994731 },
+    fiscalDefinitif: { comptable: { resultat: -987300, ecartRegistre: -7431 } } };
   const h = V.bilan({ id: 'lmnp' }, { annee: 2040, _photo: p }, ui), t = txt(h);
   assert.match(h, /cf-duo/); assert.doesNotMatch(t, /Total de la location meublée|· registre/);
   assert.match(t, /2 mois, dont 1 incomplet/); assert.doesNotMatch(t, /en vert, \d+ en rouge/);
-  assert.match(t, /la liasse corrigée du cabinet retient −10 069,00 € \(écart de 69,17 €, registre plus bas/); assert.match(t, /La liasse déposée fait foi/);
+  assert.match(t, /la liasse corrigée du cabinet retient −9 873,00 € \(écart de 74,31 €, registre plus bas/); assert.match(t, /La liasse déposée fait foi/); // inventé
   assert.doesNotMatch(t, /déjà rapproché/); // relecture G4 : rien d'affirmé sans le lire
   assert.doesNotMatch(t, /[Tt]ouche /);
 });
@@ -65,10 +65,10 @@ test('Bilan comptable : aucun texte technique (chemin, outil, moteur, prénom) ;
   assert.match(h, /class="bc-num"/);
   assert.doesNotMatch(h, /<th>Cumul déduit<\/th>/); assert.match(txt(h), /Cumul déduit par appartement : pas encore disponible/); // D106 (B7)
   // liasse du cabinet lue : note sous le tableau
-  const b2 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2336100, ecart: 6917 } } };
-  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet : 23 361,00 € reportés.*le registre en compte 69,17 € de plus.*la liasse déposée fait foi/);
+  const b2 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2403100, ecart: 7431 } } };
+  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet : 24 031,00 € reportés.*le registre en compte 74,31 € de plus.*la liasse déposée fait foi/); // inventé
   // relecture G3 : écart inconnu = « à vérifier », jamais « égal au registre »
-  const b3 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2336100, ecart: null } } };
+  const b3 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2403100, ecart: null } } };
   const t3 = txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b3 }, ui));
   assert.match(t3, /écart avec le registre : à vérifier/); assert.doesNotMatch(t3, /égal au registre/);
 });
@@ -85,10 +85,10 @@ test('relecture G1-G2 : l’Accueil compte les papiers comme Papiers (cases seul
 
 test('serveur : écart registre − liasse en centimes ; total reporté de la liasse lu par fiscalDefinitif', async () => {
   const { fiscalDefinitif } = await import('../api/_compta_etat.js');
-  const cfg = { plaquettesCorrigees: { 2040: { resultatFiscal: 0, b: { 310: -10069 }, e39C: { H: 23361 } } } };
-  const r = await fiscalDefinitif(2040, { configLmnp: cfg, configPerso: {} }, -1013817);
-  assert.equal(r.fiscalDefinitif.comptable.resultat, -1006900); assert.equal(r.fiscalDefinitif.comptable.ecartRegistre, -6917);
-  assert.equal(r.fiscalDefinitif.amortReportesCumul, 2336100);
+  const cfg = { plaquettesCorrigees: { 2040: { resultatFiscal: 0, b: { 310: -9873 }, e39C: { H: 24031 } } } };
+  const r = await fiscalDefinitif(2040, { configLmnp: cfg, configPerso: {} }, -994731);
+  assert.equal(r.fiscalDefinitif.comptable.resultat, -987300); assert.equal(r.fiscalDefinitif.comptable.ecartRegistre, -7431);
+  assert.equal(r.fiscalDefinitif.amortReportesCumul, 2403100);
   assert.equal((await fiscalDefinitif(2040, { configLmnp: cfg, configPerso: {} })).fiscalDefinitif.comptable.ecartRegistre, undefined);
 });
 

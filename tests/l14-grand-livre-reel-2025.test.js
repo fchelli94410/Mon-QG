@@ -38,9 +38,9 @@ test('L14 : total collé incohérent (débit − crédit ≠ solde) = illisible,
   const t = (l) => soldesGrandLivre(`Date Crédit SoldeLibellé compte\nCompte 108000 EXPLOITANT\n${l}`);
   assert.equal(t('Total 241 388,01147 556,14 -90 000,00').erreurs.length, 1);
   assert.equal(t('Total 100,00 50,00').erreurs.length, 1, 'un montant, solde différent');
-  assert.deepEqual(t('Total 1 011,602 043,60 1 032,00').comptes['108000'], { lib: 'EXPLOITANT', debit: 204360, credit: 101160 });
-  assert.deepEqual(t('Total 15 357,27 -15 357,27').comptes['108000'], { lib: 'EXPLOITANT', debit: 0, credit: 1535727 });
-  assert.deepEqual(t('Total 31 770,00 31 770,00').comptes['108000'], { lib: 'EXPLOITANT', debit: 3177000, credit: 0 });
+  assert.deepEqual(t('Total 1 011,602 139,60 1 128,00').comptes['108000'], { lib: 'EXPLOITANT', debit: 213960, credit: 101160 }); // inventé
+  assert.deepEqual(t('Total 14 240,71 -14 240,71').comptes['108000'], { lib: 'EXPLOITANT', debit: 0, credit: 1424071 }); // inventé
+  assert.deepEqual(t('Total 28 886,00 28 886,00').comptes['108000'], { lib: 'EXPLOITANT', debit: 2888600, credit: 0 }); // inventé
 });
 
 testD('N° 6 : dotations 2025 par bien de la config (deduitsHistorique) = mouvements 2025 des comptes 28 du vrai grand livre, bien par bien', () => {

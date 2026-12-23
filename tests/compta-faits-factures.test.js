@@ -73,14 +73,14 @@ test('lot base 3g : étiquette gardée = début de sa ligne jusqu\'au 1er écart
 test('lot base 3g : jeu Cleerz = mois du nom, bien de la config, totaux et comparaison au FEC ; champ absent, mois absent ou en double = à prouver', () => {
   const docs = [];
   for (let m = 1; m <= 12; m++) docs.push(docDe('cleerz', f(`C${m}`, `2025-${String(m).padStart(2, '0')} - Cleerz - Facture fictive.pdf`, CLEERZ())));
-  const fec = [['fait:fec:x:o1:v', { compte_fec: '706500', libelle_imprime: 'CA Cleerz', champs: { debit: 0, credit: 1200000 } }], ['fait:fec:x:o2:v', { compte_fec: '622620', libelle_imprime: 'Cleerz commission', champs: { debit: 144000, credit: 0 } }]];
+  const fec = [['fait:fec:x:o1:v', { compte_fec: '706500', libelle_imprime: 'CA Cleerz', champs: { debit: 0, credit: 1200000 } }], ['fait:fec:x:o2:v', { compte_fec: '622620', libelle_imprime: 'Cleerz commission', champs: { debit: 144000, credit: 0 } }]]; // inventé
   const { jeu, fin } = jeuFacture(2025, docs, SRC_CLEERZ, { fec: /** @type {any} */ (fec), jeuFec: 'jeu:fec:2025:x' }, new Date('2026-12-01T00:00:00Z'));
   const c = jeu[1];
   assert.equal(c.lignes.length, 12); assert.equal(c.a_prouver.length, 0);
-  assert.deepEqual(c.totaux, { ttc: 216000, commission: 144000, encaisse: 1200000 });
+  assert.deepEqual(c.totaux, { ttc: 216000, commission: 144000, encaisse: 1200000 }); // inventé
   assert.deepEqual(c.comparaison.encaisse, { lu: 1200000, fec: 1200000, ecart: 0 });
-  assert.deepEqual(c.comparaison.commission, { lu: 144000, fec: 144000, ecart: 0 });
-  assert.equal(c.comparaison.ttc.ecart, 216000 - 144000);
+  assert.deepEqual(c.comparaison.commission, { lu: 144000, fec: 144000, ecart: 0 }); // inventé
+  assert.equal(c.comparaison.ttc.ecart, 216000 - 144000); // inventé
   assert.ok(c.lignes.every((l) => l.bien === 'courbe' && l.montant === l.montants.encaisse));
   assert.deepEqual(c.biens, ['courbe']);
   assert.ok(jeu[0].startsWith('jeu:cleerz-x:2025:') && fin[1].jeu === jeu[0]);

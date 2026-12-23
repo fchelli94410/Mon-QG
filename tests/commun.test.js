@@ -46,8 +46,8 @@ essaiVraiRegistre(testVraisLmnp)('registre LMNP 2026 comparé à la base : loyer
 
 test('ligne de dépense LMNP : vérifiée avant d’être écrite', async () => {
   const { ligneChargeValide } = await import('../api/_lmnp.js');
-  const ok = ligneChargeValide({ date: '2026-12', bien: 'Montévrain', categorie: 'Prêt', fournisseur: 'LCL', objet: 'Assurance prêt part studio', montant: 1059.96, deductible: 296.15 });
-  assert.equal(ok.valeurs[6], 296.15);
+  const ok = ligneChargeValide({ date: '2026-12', bien: 'Montévrain', categorie: 'Prêt', fournisseur: 'LCL', objet: 'Assurance prêt part studio', montant: 1109.96, deductible: 310.12 }); // inventé
+  assert.equal(ok.valeurs[6], 310.12);
   assert.ok(ligneChargeValide({ date: '2026-12', bien: 'Paris', fournisseur: 'x', objet: 'y', montant: 1 }).erreur);
   assert.ok(ligneChargeValide({ date: '2026-12', bien: 'Arles', fournisseur: 'x', objet: 'y', montant: 1, deductible: 5 }).erreur);
 });

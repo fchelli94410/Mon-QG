@@ -18,7 +18,7 @@ const vrai = { charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortisse
 
 // ---------- L9 / CP14 : chauffe-eau du Havre amorti deux fois (incident du 26/11) ----------
 test('CP14 : chauffe-eau du Havre déjà amorti dans l’onglet ET acheté « À amortir » dans les charges → signalé', () => {
-  const amort = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2026': 1365 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52, Remarque: 'Plaquette Fideliance' }];
+  const amort = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2026': 1205 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52, Remarque: 'Plaquette Fideliance' }];
   const achat = { Date: '2026-03-10', Bien: 'Le Havre', Fournisseur: 'Leroy Merlin', Objet: 'Chauffe-eau 200 L', 'Montant TTC': 520, 'Déductible': 0, Traitement: 'À amortir', Remarque: '' };
   const r = doubleAmortissement(amort, 2026, [achat]);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'double_amortissement'); assert.equal(r[0].bien, 'Le Havre'); assert.match(r[0].detail, /Chauffe-eau/);
@@ -49,11 +49,11 @@ test('CP14 : vrai registre 2026 (copie de test) sans fausse alerte', () => {
 });
 
 // ---------- L10 / CP15 : recette Airbnb « T1 Paix » comptée sur deux biens (26/10) ----------
-test('CP15 : « T1 Paix » (23 787 €) compté pour Courbevoie et Saint-Maurice → signalé ; au centime près (relecture : 0,01 €)', () => {
-  const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Objet: 'Airbnb « T1 Paix », année', Montant: 23787, 'Compté': 'Oui', Remarque: '' };
-  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '23 787,00' }]);
+test('CP15 : « T1 Paix » (25 004 €) compté pour Courbevoie et Saint-Maurice → signalé ; au centime près (relecture : 0,01 €)', () => {
+  const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Objet: 'Airbnb « T1 Paix », année', Montant: 25004, 'Compté': 'Oui', Remarque: '' };
+  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '25 004,00' }]); // inventé
   assert.equal(r.length, 1); assert.equal(r[0].code, 'recette_deux_biens'); assert.match(r[0].detail, /Courbevoie et Saint-Maurice/);
-  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 23787.02 }]), []);
+  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 25004.02 }]), []); // inventé
   assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', 'Compté': 'Non' }]), [], 'la correction (une seule ligne comptée) éteint l’alerte');
   assert.deepEqual(recetteDeuxBiens([l, { ...l }]), [], 'même bien : pas ce contrôle');
   assert.deepEqual(recetteDeuxBiens(vrai.recettes), [], 'vrai registre 2026');
@@ -107,8 +107,8 @@ test('CP22 : LMP si recettes > 23 000 € ET > autres revenus d’activité (blo
   assert.equal(s(3000000, 3000000).code, 'lmnp', 'recettes = autres revenus : pas « au-dessus »');
   assert.equal(s(3000001, 3000000).code, 'lmp');
   assert.deepEqual([s(3000000, null).code, s(3000000, null).ok, s(3000000, null).bloquant], ['lmp_a_verifier', false, true], 'relecture G3 : LMP impossible à exclure = bloquant');
-  const ind = code(controlesSeuils({ recettesMeublees: 7024459, autresRevenusActivite: null, autresRevenusAnPasse: 2765500 }), 'lm');
-  assert.match(ind.nom, /l'an passé : 27\s655,00\s€, les recettes les dépassent/); assert.equal(ind.bloquant, true);
+  const ind = code(controlesSeuils({ recettesMeublees: 7024459, autresRevenusActivite: null, autresRevenusAnPasse: 2876500 }), 'lm');
+  assert.match(ind.nom, /l'an passé : 28\s765,00\s€, les recettes les dépassent/); assert.equal(ind.bloquant, true);
   assert.equal(s(1000000, null).code, 'lmnp', 'sous 23 000 € : LMNP sans connaître les autres revenus');
 });
 

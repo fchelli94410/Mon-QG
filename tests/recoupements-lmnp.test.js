@@ -16,8 +16,8 @@ const biens = cfg.biens.filter((b) => b.type === 'bien');
 const ko = (r) => r.filter((x) => !x.ok);
 
 // ---------- L2 : liasse ↔ plaquette du cabinet, piloté par l'année ----------
-const LIASSE = { b: { 218: 8895500, 310: 1409600 }, c: { brutFin: 71519400 }, d: { 870: 784100 }, d2031: { benefice: 1409600 } };
-const PLAQ = { 2025: { source: 'plaquette test', b: { 218: 88955, 310: 14096 }, c: { brutFin: 715194 }, d: { 870: 7841 }, d2031: { benefice: 14096 } } };
+const LIASSE = { b: { 218: 9612600, 310: 1328500 }, c: { brutFin: 76809600 }, d: { 870: 837700 }, d2031: { benefice: 1328500 } };
+const PLAQ = { 2025: { source: 'plaquette test', b: { 218: 96126, 310: 13285 }, c: { brutFin: 768096 }, d: { 870: 8377 }, d2031: { benefice: 13285 } } };
 
 // D70 (Franck 09/12) : la liasse est en euros arrondis ; un écart jusqu'à config/commun.json › arrondiLiasse.euros = arrondi, ok
 const TOL = COMMUN.arrondiLiasse.euros * 100;
@@ -26,9 +26,9 @@ test('L2 : plaquette de l’année présente et identique → chaque case ok ; �
   assert.equal(r.length, 5);
   assert.deepEqual(ko(r), []);
   assert.ok(r.every((x) => x.etat === 'ok' && x.bloquant));
-  const faux = recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + TOL + 100 } }, PLAQ);
+  const faux = recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1328500 + TOL + 100 } }, PLAQ);
   assert.deepEqual(ko(faux).map((x) => [x.code, x.case, x.etat, x.bloquant]), [['plaquette_ecart', 'b.310', 'ecart', true]]);
-  assert.deepEqual(ko(recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1409600 + TOL } }, PLAQ)), [], 'cabinet arrondi à l’euro : écart d’arrondi = ok (D70)');
+  assert.deepEqual(ko(recouperPlaquette(2025, { ...LIASSE, b: { ...LIASSE.b, 310: 1328500 + TOL } }, PLAQ)), [], 'cabinet arrondi à l’euro : écart d’arrondi = ok (D70)');
 });
 
 test('L2 : plaquette absente avant 2026 → « à venir », jamais vert, pas bloquant ; à partir de 2026 → sans objet (D01), relecture de l’expert (D07)', () => {
@@ -48,9 +48,9 @@ test('L2 : plaquette absente avant 2026 → « à venir », jamais vert, pas blo
 test('L2 : case de la plaquette que l’outil ne calcule pas → inconnu (jamais vert) ; écart expliqué dans la config → ok « expliqué »', () => {
   const r = recouperPlaquette(2025, LIASSE, { 2025: { b: { 999: 10 } } });
   assert.deepEqual(r.map((x) => [x.etat, x.ok, x.bloquant]), [['inconnu', false, true]]);
-  const e = recouperPlaquette(2025, { ...LIASSE, b: { 218: 8895500 + TOL + 100 } }, { 2025: { b: { 218: 88955 }, ecartsExpliques: { 'b.218': { ecart: TOL / 100 + 1, raison: 'écart connu du cabinet' } } } });
+  const e = recouperPlaquette(2025, { ...LIASSE, b: { 218: 9612600 + TOL + 100 } }, { 2025: { b: { 218: 96126 }, ecartsExpliques: { 'b.218': { ecart: TOL / 100 + 1, raison: 'écart connu du cabinet' } } } });
   assert.deepEqual(e.map((x) => [x.etat, x.ok]), [['explique', true]]);
-  const mauvais = recouperPlaquette(2025, { ...LIASSE, b: { 218: 8895500 + TOL + 300 } }, { 2025: { b: { 218: 88955 }, ecartsExpliques: { 'b.218': { ecart: TOL / 100 + 1, raison: 'écart connu' } } } });
+  const mauvais = recouperPlaquette(2025, { ...LIASSE, b: { 218: 9612600 + TOL + 300 } }, { 2025: { b: { 218: 96126 }, ecartsExpliques: { 'b.218': { ecart: TOL / 100 + 1, raison: 'écart connu' } } } });
   assert.equal(mauvais[0].ok, false, 'explication d’un autre montant : l’écart reste bloquant');
 });
 
@@ -110,7 +110,7 @@ test('L8 : chaque ligne mixte recalculée au centime (arrondi au plus proche) ; 
     ['quote_part_a_noter', 'a_noter', false, 34935, 34934], // 545 × 64,1 % = 349,345 : demi-centime exact
     ['quote_part_ecart', 'ecart', true, 100813, 100811], ['quote_part_ecart', 'ecart', true, 100813, 100815]]);
   assert.match(r[1].nom, /demi-centime exact/); assert.doesNotMatch(r[0].nom, /demi-centime/);
-  assert.deepEqual(ko(controleQuotesParts(chDe('Montévrain', [ligne(105996, 29615, 'mixte 27,94 %')]), qp)), []);
+  assert.deepEqual(ko(controleQuotesParts(chDe('Montévrain', [ligne(110996, 31012, 'mixte 27,94 %')]), qp)), []);
   assert.equal(ko(controleQuotesParts(chDe('Saint-Maurice', [ligne(10000, 6000, 'Mixte 60 %')]), qp))[0].code, 'quote_part_taux', 'taux écrit ≠ taux de la config');
   assert.deepEqual(controleQuotesParts(chDe('Saint-Maurice', [ligne(10000, 10000, ''), ligne(10000, 0, 'Mixte 64,1 %', 'Perso')]), qp), [], 'lignes non mixtes ou non déduites : rien');
   const sansTaux = controleQuotesParts(chDe('Arles', [ligne(10000, 5000, 'Mixte 50 %')]), qp);
@@ -126,7 +126,7 @@ Total compte 606100 2 977,32 0,00
 Compte 706100 LOYERS ARLES
 Total compte 706100 0,00 4 802,35
 Compte 408100 FACTURES NON PARVENUES
-Total compte 408100 0,00 1 032,00`;
+Total compte 408100 0,00 1 128,00`; // inventé
 
 test('L14 : soldes du grand livre lus compte par compte (débit, crédit)', () => {
   const s = soldesGrandLivre(GL);
@@ -139,24 +139,24 @@ test('L14 : soldes du grand livre lus compte par compte (débit, crédit)', () =
 const fec = (comptes) => ({ comptes: Object.fromEntries(Object.entries(comptes).map(([n, [d, c]]) => [n, { lib: n, debit: d, credit: c }])) });
 
 test('L14 : écart par compte nul → ok ; écart non expliqué → bloquant ; expliqué du même montant → ok', () => {
-  const f = fec({ 606100: [297732, 0], 706100: [0, 480235], 408100: [0, 103200] });
+  const f = fec({ 606100: [297732, 0], 706100: [0, 480235], 408100: [0, 112800] });
   assert.deepEqual(ko(comparerGrandLivreFEC(soldesGrandLivre(GL), f, {})), []);
-  const f2 = fec({ 606100: [297832, 0], 706100: [0, 480235], 408100: [0, 103200], 622600: [103200, 0] });
+  const f2 = fec({ 606100: [297832, 0], 706100: [0, 480235], 408100: [0, 112800], 622600: [112800, 0] });
   const r = comparerGrandLivreFEC(soldesGrandLivre(GL), f2, {});
-  assert.deepEqual(ko(r).map((x) => [x.compte, x.ecart, x.bloquant]), [['606100', -100, true], ['622600', -103200, true]]);
-  const ex = comparerGrandLivreFEC(soldesGrandLivre(GL), f2, { 606100: { ecart: -1, raison: 'facture EDF saisie après l’édition du grand livre' }, 622600: { ecart: -1032, raison: 'honoraires passés après l’édition' } });
+  assert.deepEqual(ko(r).map((x) => [x.compte, x.ecart, x.bloquant]), [['606100', -100, true], ['622600', -112800, true]]);
+  const ex = comparerGrandLivreFEC(soldesGrandLivre(GL), f2, { 606100: { ecart: -1, raison: 'facture EDF saisie après l’édition du grand livre' }, 622600: { ecart: -1128, raison: 'honoraires passés après l’édition' } });
   assert.deepEqual(ko(ex), []);
   assert.ok(ex.filter((x) => x.etat === 'explique').length === 2);
 });
 
 test('L14 : le sens du solde compte : solde inversé = rouge ; solde sans sens écrit = inconnu', () => {
-  const f = fec({ 706100: [0, 480235], 408100: [0, 103200] });
+  const f = fec({ 706100: [0, 480235], 408100: [0, 112800] });
   const inverse = comparerGrandLivreFEC(soldesGrandLivre('Compte 706100 LOYERS ARLES\nTotal compte 706100 4 802,35 0,00'), fec({ 706100: [0, 480235] }), {});
   assert.deepEqual(inverse.map((x) => [x.etat, x.ok, x.ecart]), [['ecart', false, 960470]], 'débit au grand livre, crédit au FEC');
   const un = (t) => comparerGrandLivreFEC(soldesGrandLivre(`Compte 408100 FNP\nTotal compte 408100 ${t}\nCompte 706100 LOYERS\nTotal compte 706100 0,00 4 802,35`), f, {}).find((x) => x.compte === '408100');
-  assert.deepEqual([un('1 032,00 C').etat, un('1 032,00 Créditeur').etat, un('-1 032,00').etat], ['ok', 'ok', 'ok']);
-  assert.deepEqual([un('1 032,00 D').etat, un('1 032,00 D').ok, un('1 032,00 Débiteur').ecart], ['ecart', false, 206400], 'solde inversé : rouge');
-  assert.deepEqual([un('1 032,00').etat, un('1 032,00').ok, un('1 032,00').bloquant], ['inconnu', false, true], 'sens non écrit : jamais vert');
+  assert.deepEqual([un('1 128,00 C').etat, un('1 128,00 Créditeur').etat, un('-1 128,00').etat], ['ok', 'ok', 'ok']); // inventé
+  assert.deepEqual([un('1 128,00 D').etat, un('1 128,00 D').ok, un('1 128,00 Débiteur').ecart], ['ecart', false, 225600], 'solde inversé : rouge'); // inventé
+  assert.deepEqual([un('1 128,00').etat, un('1 128,00').ok, un('1 128,00').bloquant], ['inconnu', false, true], 'sens non écrit : jamais vert'); // inventé
   assert.equal(un('1 000,00').etat, 'ecart', 'montant différent : rouge même sans sens');
 });
 

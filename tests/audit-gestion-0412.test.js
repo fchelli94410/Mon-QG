@@ -174,19 +174,19 @@ test('M1 + B6 : etatGestion dit l’échec des décisions et la coupure des mail
 
 test('M12 : info connue : 1GB ET 6DE toutes deux ; l’avance seulement par sa clé', () => {
   const g = doc('perso', 'justificatifs', 'gerant');
-  const seul1GB = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }] } };
+  const seul1GB = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }] } };
   assert.equal(valeurConnue(g, 2025, seul1GB), null);
   assert.equal(marquerConnuEtDemande(g, manque(), 2025, [], null, seul1GB).etat, 'manque');
-  const lesDeux = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
+  const lesDeux = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }, { libelle: 'CSG déductible', montant: -163 }] } };
   const v = valeurConnue(g, 2025, lesDeux);
-  assert.match(v.texte, /27655 € ; CSG déductible : -163 €/);
+  assert.match(v.texte, /28765 € ; CSG déductible : -163 €/);
   // 06/12 (V1) : connus dans perso.json mais sans preuve : « à vérifier » (jamais vert, jamais à demander), les deux chiffres dits
   const c2 = marquerConnuEtDemande(g, manque(), 2025, [], null, lesDeux);
   assert.equal(c2.etat, 'a_verifier'); assert.equal(c2.aDemander, undefined);
   assert.match(c2.motif, /1GB.*CSG/);
   const av = doc('perso', 'declaration', 'avance');
   assert.equal(valeurConnue(av, 2026, { annee2025: { revenus: [{ libelle: 'Avance sur commission Airbnb', montant: 120 }] } }), null);
-  assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2604 } } }).montant, 2604);
+  assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2837 } } }).montant, 2837);
 });
 
 test('M11 : etat_gestion transmet « mal_adresse » à Claude', () => {

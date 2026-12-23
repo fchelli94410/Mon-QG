@@ -12,7 +12,7 @@ import { planBHorsLigne } from '../scripts/plan-b.mjs';
 import { testVraisPerso } from './aide-reglages-prives.js';
 
 const lire = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-const liasse = { b: { 310: 1409600, 352: 1409600, 354: 0 }, a: { cases: { 180: 5566400 } }, d2042: { '5NA': 1409600, '5NY': 0 }, controles: [{ libelle: '2033-B 310 = recettes − charges', ok: false }] };
+const liasse = { b: { 310: 1328500, 352: 1328500, 354: 0 }, a: { cases: { 180: 5566400 } }, d2042: { '5NA': 1328500, '5NY': 0 }, controles: [{ libelle: '2033-B 310 = recettes − charges', ok: false }] };
 const feuille = () => construireFeuille(EFI.lmnp, liasse, { an: 2025, sources: { resultat: [{ nom: 'Registre 2025 › Recettes' }] } });
 
 test('FC4 : chaque déclaration gérée a son mode d’emploi (perso, LMNP, FCI, Chelsy)', () => {
@@ -25,7 +25,7 @@ test('FC4 : l’export suffit sans Mon QG : où déposer, étapes, chaque case a
   assert.match(t, /## Où déposer\n\nimpots\.gouv\.fr/);
   assert.match(t, /## Étapes\n\n1\. /);
   for (const l of f.lignes) assert.ok(t.includes(`| ${l.n} | ${l.formulaire} | ${l.case} |`), `case ${l.formulaire} ${l.case} absente de l’export`);
-  assert.match(t, /\| 2033-B \| 310 \| .* \| 14 096 € \| Registre 2025 › Recettes \| ROUGE /);
+  assert.match(t, /\| 2033-B \| 310 \| .* \| 13 285 € \| Registre 2025 › Recettes \| ROUGE /);
   assert.match(t, /Total du bilan \(2033-A, case 180\) : 55 664 €/);
   assert.match(t, /\*\*contrôle rouge : 2033-B 310 = recettes − charges\*\*/);
   assert.match(t, /Dossier OneDrive : « .+ »/);

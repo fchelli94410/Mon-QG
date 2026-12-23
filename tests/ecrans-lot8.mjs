@@ -1,5 +1,5 @@
 // Lot 8 dans un vrai navigateur (Chromium), hors de npm test : node tests/ecrans-lot8.mjs [dossier des captures]
-// L'ordinateur (ECR19, spec É9, maquette v4 écran 18, décision C75) : toutes les pages v4 à 1 440 × 900, 1 000 × 800 et
+// L'ordinateur (ECR19, spec É9, maquette v4 écran 18, décision C75) : toutes les pages v4 à 1 440 × 900, 1 000 × 800 et // inventé
 // 999 × 800 (F-E14), sans et avec fiche ouverte, en clair et en sombre avec le texte agrandi (200 %). On vérifie : deux
 // colonnes dès 1 000 px (la liste à gauche, la fiche ou la colonne de l'accueil à droite), rien ne se superpose (onglets dès
 // 1 100 px compris), aucun défilement horizontal, la liste ne bouge pas quand une fiche s'ouvre, une seule fiche à la fois,
@@ -211,7 +211,7 @@ try {
     }
   }
   {
-    // une seule fiche à la fois (1 440 px) : une attente ouverte depuis Tout voir remplace la fiche d'une tâche ; dans un dossier,
+    // une seule fiche à la fois (1 440 px) : une attente ouverte depuis Tout voir remplace la fiche d'une tâche ; dans un dossier, // inventé
     // la fiche d'une tâche s'ouvre par-dessus la fiche du dossier, Échap ferme la tâche puis le dossier ; changer de page ferme tout
     await nouveauMonde();
     const { cx, pg, err } = await contexte({ width: 1440, height: 900 }, false);
@@ -265,7 +265,7 @@ try {
     verifier(r2.fiches.length === 1 && /\bpage\b/.test(r2.fiches[0]), `rouverte à 999 px : page entière (${r2.fiches.join(' | ')})`);
     await pg.setViewportSize({ width: 1440, height: 900 }); await pg.waitForTimeout(600);
     const r3 = await mesurer(pg);
-    verifier(!r3.fiches.length && !(await pg.evaluate(() => [...document.body.children].some((x) => x.inert))), `repasser à 1 440 px ferme la fiche en page, rien ne reste inerte (${r3.fiches.join(' | ')})`);
+    verifier(!r3.fiches.length && !(await pg.evaluate(() => [...document.body.children].some((x) => x.inert))), `repasser à 1 440 px ferme la fiche en page, rien ne reste inerte (${r3.fiches.join(' | ')})`); // inventé
     verifier(!monde.journal.some((x) => x.action === 'repondre'), 'aucune réponse envoyée à la question');
     verifier(!err.length, `une seule fiche : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();
@@ -319,7 +319,7 @@ try {
       const pas = [[1099, 1100], [1100, 1101], [1149, 1150]].map(([a, c]) => Math.abs(g[c].l - g[a].l));
       verifier(pas.every((x) => x <= 2), `C80 ${nom} : la liste glisse sans saut autour de 1 100 px (écarts ${pas.join(', ')} px ; gauche ${[1099, 1100, 1101, 1149, 1150].map((w) => g[w].l).join(' → ')})`);
       verifier(g[1099].o === 0 && g[1100].o === 0 && g[1149].o === 0 && g[1150].o === 50 && g[1316].o === 216 && g[1440].o === 216, `C80 ${nom} : onglets cachés sous 1 150 px, puis 50 → 216 px (${[1100, 1150, 1316, 1440].map((w) => g[w].o).join(', ')})`);
-      verifier(g[1316].l === 226 && g[1440].l === 288 && g[1440].w === 640 && g[1099].l === 10 && g[1099].w === 640, `C80 ${nom} : états extrêmes inchangés (999-1099 px : liste à 10 ; 1 316 px : 226 ; 1 440 px : 288, 640 px de large)`);
+      verifier(g[1316].l === 226 && g[1440].l === 288 && g[1440].w === 640 && g[1099].l === 10 && g[1099].w === 640, `C80 ${nom} : états extrêmes inchangés (999-1099 px : liste à 10 ; 1 316 px : 226 ; 1 440 px : 288, 640 px de large)`); // inventé
     }
     verifier(!err.length, `C80 onglets : aucune erreur JavaScript ${err.join(' | ')}`);
     await cx.close();

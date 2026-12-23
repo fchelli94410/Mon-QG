@@ -57,9 +57,9 @@ test('débit et crédit sur une même ligne signalés', () => {
 });
 
 test('comparerAvecOutil : zéro écart exigé, un centime suffit', () => {
-  const r = parseFEC(fec([ligne('OD', 3, '681120', 'D', '29925,87', '0'), ligne('OD', 3, '281300', 'A', '0', '29925,87')]));
-  assert.deepEqual(comparerAvecOutil(r, { amort: 2992587 }), []);
-  assert.equal(comparerAvecOutil(r, { amort: 2992600 }).length, 1);
+  const r = parseFEC(fec([ligne('OD', 3, '681120', 'D', '31574,87', '0'), ligne('OD', 3, '281300', 'A', '0', '31574,87')])); // inventé
+  assert.deepEqual(comparerAvecOutil(r, { amort: 3157487 }), []);
+  assert.equal(comparerAvecOutil(r, { amort: 3157500 }).length, 1);
 });
 
 test('propriété : FEC aléatoire équilibré, toute année, toujours ok et somme exacte', () => {
@@ -82,12 +82,12 @@ test('propriété : FEC aléatoire équilibré, toute année, toujours ok et som
 import { provisionsDepuisFEC } from '../api/_fec.js';
 test('provisionsDepuisFEC : lit les 408 au crédit, ignore soldes nuls et autres comptes, aucun montant en dur', () => {
   const r = parseFEC(fec([
-    ligne('AC', 1, '606300', 'x', '1032,00', '0'), ligne('AC', 1, '408100', 'FNP CAPEX BILAN 2025', '0', '1032,00'),
+    ligne('AC', 1, '606300', 'x', '1128,00', '0'), ligne('AC', 1, '408100', 'FNP CAPEX BILAN 2025', '0', '1128,00'), // inventé
     ligne('AC', 2, '606300', 'x', '50,00', '0'), ligne('AC', 2, '408200', 'FNP Autre', '0', '50,00'),
     ligne('OD', 3, '408200', 'FNP Autre', '50,00', '0'), ligne('OD', 3, '512000', 'B', '0', '50,00')
   ]));
   const p = provisionsDepuisFEC(r, { an: 2025 });
-  assert.equal(p.length, 1); assert.equal(p[0].montant, 1032); assert.equal(p[0].compte, '408100');
+  assert.equal(p.length, 1); assert.equal(p[0].montant, 1128); assert.equal(p[0].compte, '408100');
   assert.deepEqual(provisionsDepuisFEC(null), []);
 });
 
@@ -105,8 +105,8 @@ test('genererFEC : relu par parseFEC, équilibré, 18 colonnes, refuse déséqui
 
 import { fusionProvisions } from '../api/_fec.js';
 test('fusionProvisions : garde le nom connu, ajoute l\'inconnu du FEC, ne perd pas une connue absente du FEC', () => {
-  const fecP = [{ fournisseur: 'FACTURES NON PARVENUES', montant: 1032, compte: '408100' }, { fournisseur: 'FNP X', montant: 50, compte: '408200' }];
-  const connues = [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100' }, { fournisseur: 'Y', montant: 7, compte: '408300' }];
+  const fecP = [{ fournisseur: 'FACTURES NON PARVENUES', montant: 1128, compte: '408100' }, { fournisseur: 'FNP X', montant: 50, compte: '408200' }];
+  const connues = [{ fournisseur: 'Fideliance', montant: 1128, compte: '408100' }, { fournisseur: 'Y', montant: 7, compte: '408300' }];
   const f = fusionProvisions(fecP, connues);
   assert.deepEqual(f.map((p) => p.fournisseur), ['Fideliance', 'FNP X', 'Y']);
   assert.deepEqual(fusionProvisions([], []), []);
@@ -114,10 +114,10 @@ test('fusionProvisions : garde le nom connu, ajoute l\'inconnu du FEC, ne perd p
 
 import { comparerFEC } from '../api/_fec.js';
 test('comparerFEC : arrondi à l\'euro toléré mais tracé, au-delà = anomalie, recettes/charges exactes', () => {
-  const r = { amort: 2992587, produits: 6643543, chargesHorsAmort: 4657840 };
-  const a = comparerFEC(r, { amort: 2992600, recettes: 6643543, charges: 4657840 }, { amort: 15 });
+  const r = { amort: 3157487, produits: 6643543, chargesHorsAmort: 4657840 };
+  const a = comparerFEC(r, { amort: 3157500, recettes: 6643543, charges: 4657840 }, { amort: 15 });
   assert.equal(a.ecarts.length, 0); assert.equal(a.arrondis.length, 1); assert.equal(a.arrondis[0].ecart, -13);
-  assert.equal(comparerFEC(r, { amort: 2993600 }, { amort: 15 }).ecarts.length, 1);
+  assert.equal(comparerFEC(r, { amort: 3158500 }, { amort: 15 }).ecarts.length, 1);
   assert.equal(comparerFEC(r, { recettes: 6643542 }, {}).ecarts.length, 1);
-  assert.equal(comparerFEC(r, { amort: 2992587 }, { amort: 15 }).arrondis.length, 0);
+  assert.equal(comparerFEC(r, { amort: 3157487 }, { amort: 15 }).arrondis.length, 0);
 });

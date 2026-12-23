@@ -20,7 +20,7 @@ test('7e relecture 1 (GRAVE) : entre le libellé et le montant, seulement sépar
   assert.equal(dans('Remboursement de frais 80', 80, q('avis.rembourse')), 'hors contexte');
   assert.equal(dans('Revenu fiscal de référence   Revenu brut global   31 000', 31000, RFR), 'hors contexte');
   // séparateurs et mots de liaison permis
-  assert.equal(dans('Revenu fiscal de référence du foyer : 26 749 €', 26749, RFR), 'oui');
+  assert.equal(dans('Revenu fiscal de référence du foyer : 24 784 €', 24784, RFR), 'oui');
   assert.equal(dans('Reste à payer en euros = 929', 929, SOLDE), 'oui');
   assert.equal(dans('Impôt sur le revenu net . 3 120 €', 3120, IMPOT), 'oui');
 });
@@ -29,20 +29,20 @@ test('7e relecture 2 (GRAVE) : la ligne du dessus seulement si rien n’est écr
   assert.equal(dans('Revenu fiscal de référence\nRevenu brut global 31 000 €', 31000, RFR), 'hors contexte');
   assert.equal(dans('Impôt sur le revenu net\nTotal de l’impôt à payer 3 900', 3900, IMPOT), 'hors contexte');
   assert.equal(dans('Reste à payer\nMontant de la majoration 120 €', 120, SOLDE), 'hors contexte');
-  assert.equal(dans('2 604 € Montant de votre avance 1 000 €', 1000, AVANCE), 'hors contexte');
-  assert.equal(dans('Revenu fiscal de référence\n26 749 €', 26749, RFR), 'oui', 'rien à gauche : le dessus compte');
-  assert.equal(dans('Revenu fiscal de référence\n: 26 749 €', 26749, RFR), 'oui');
+  assert.equal(dans('2 837 € Montant de votre avance 1 000 €', 1000, AVANCE), 'hors contexte');
+  assert.equal(dans('Revenu fiscal de référence\n24 784 €', 24784, RFR), 'oui', 'rien à gauche : le dessus compte');
+  assert.equal(dans('Revenu fiscal de référence\n: 24 784 €', 24784, RFR), 'oui');
 });
 
 // 7e relecture 3 et 4 (texte relu d'un mail ou du journal, délai Graph) : retirées à la 8e relecture (plus de preuve par mail
 // ni par journal ; seul le clic de Franck dans l'appli tranche, tests/verite-8.test.js).
 
 test('7e relecture 5 : note non prouvée et même chiffre de perso.json au même montant : une seule ligne à relire', () => {
-  const perso = { annee2024: { avis: { rfr: 26749, avance: 2604 } } };
-  const notes = { annee2024: [{ cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, source: AVIS }] };
-  assert.deepEqual(chiffresARelire(notes, perso).map((x) => [x.cle, x.montant, x.source]), [['avis.rfr', 26749, AVIS], ['avis.avance', 2604, 'config/perso.json']]);
+  const perso = { annee2024: { avis: { rfr: 24784, avance: 2837 } } };
+  const notes = { annee2024: [{ cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 24784, source: AVIS }] };
+  assert.deepEqual(chiffresARelire(notes, perso).map((x) => [x.cle, x.montant, x.source]), [['avis.rfr', 24784, AVIS], ['avis.avance', 2837, 'config/perso.json']]);
   // montant différent : les deux restent à relire
-  const autre = { annee2024: [{ ...notes.annee2024[0], montant: 26750 }] };
+  const autre = { annee2024: [{ ...notes.annee2024[0], montant: 24785 }] };
   assert.equal(chiffresARelire(autre, perso).filter((x) => x.cle === 'avis.rfr').length, 2);
 });
 

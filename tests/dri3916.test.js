@@ -42,7 +42,7 @@ test('compte oublié, compte en trop, case 8UU vide, compte clos : signalés', (
 });
 
 test('DRI : DSEC sous le revenu de gérant, dividendes déclarés alors qu’aucun n’est versé, montant absent : signalés', () => {
-  assert.ok(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0 }, { revenuGerant1GB: 27655 }).controles.some((c) => !c.ok));
+  assert.ok(caseDRI({ DSAE: true, DSEC: 1000, DSAA: 0 }, { revenuGerant1GB: 28765 }).controles.some((c) => !c.ok));
   assert.ok(caseDRI({ DSAE: true, DSEC: 30000, DSAA: 500 }, { distributions: 0 }).controles.some((c) => !c.ok));
   assert.ok(caseDRI({ DSAE: true, DSEC: null }).points.some((p) => /DSEC/.test(p.titre)));
 });

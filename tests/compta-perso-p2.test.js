@@ -11,16 +11,16 @@ const ids = ['papiers', 'revenus', 'cases', 'controle', 'depot', 'avis', 'rectif
 const cfgClose = {
   annee2025: {
     sources: ['31 - Impôts/2026-06-03 - Declaration revenus 2025.pdf', '31 - Impôts/2026 - Avis impot 2026 sur revenus 2025.pdf'],
-    avis: { impot: 1203 },
-    cases2042: { source: '2026-06-03 - Declaration revenus 2025.pdf', cases: { '1GB': 27655, '4BA': 15, '5NA': 0, '6DE': 163 },
-      corrective: { source: 'Déclaration corrective en ligne (30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4340 } } },
+    avis: { impot: 1143 },
+    cases2042: { source: '2026-06-03 - Declaration revenus 2025.pdf', cases: { '1GB': 28765, '4BA': 15, '5NA': 0, '6DE': 163 },
+      corrective: { source: 'Déclaration corrective en ligne (30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4002 } } },
     points: [{ id: 'pinel', action: 'Corrigé : corrective du 30/11/2026. Reste l’avis d’impôt corrigé, pas encore reçu.' }]
   },
-  annee2026: { pinel: 4340 }
+  annee2026: { pinel: 4002 }
 };
 const etat = {
   annee: 2026, anneeCloturee: 2025,
-  anClos: { controleOk: true, rejoue: { impot: 1203, ecarts: [] } },
+  anClos: { controleOk: true, rejoue: { impot: 1143, ecarts: [] } },
   avantDepot: [
     { annee: 2026, feu: 'orange', blocs: [{ nom: '2042 : cases', feu: 'orange', points: [{ niveau: 'orange', texte: 'Cases 2026 pas encore préparées : rien à comparer avec 2025.' }] }], limite: { date: '2027-05-20', confirmee: false } },
     { annee: 2025, feu: 'orange', blocs: [{ nom: '2042 : cases', feu: 'vert', points: [] }, { nom: 'DRI : revenus d’indépendant', feu: 'orange', points: [{ niveau: 'orange', texte: 'DRI : DSEC incomplète' }] }], limite: null }
@@ -42,7 +42,7 @@ test('P2-2 : année close (avis lu) : déclaration déposée et avis vérifié �
   assert.match(p.depot.source, /Declaration revenus 2025\.pdf/);
   assert.match(p.depot.detail, /corrective/);
   assert.equal(p.avis.etat, 'fait');
-  assert.match(p.avis.detail, /1 203 €/);
+  assert.match(p.avis.detail, /1 143 €/);
   assert.match(p.avis.source, /Avis impot 2026 sur revenus 2025\.pdf/);
   assert.equal(p.rectification.etat, 'attendu');
   assert.match(p.rectification.detail, /corrective du 30\/11/);
@@ -59,17 +59,17 @@ test('P2-3 : avis corrigé lu dans les réglages = correction « fait » ; avis 
   const cfg = JSON.parse(JSON.stringify(cfgClose));
   cfg.annee2025.avisCorrige = { impot: 0, source: 'Avis corrigé 2025.pdf' };
   assert.equal(etapesPerso({ an: 2025, cfg, e: etat, auj: '2026-12-20' }).find((x) => x.id === 'rectification').etat, 'fait');
-  const e2 = { ...etat, anClos: { controleOk: false, rejoue: { impot: 1500, ecarts: ['impôt 1500 € ≠ avis 1203 €'] } } };
+  const e2 = { ...etat, anClos: { controleOk: false, rejoue: { impot: 1500, ecarts: ['impôt 1500 € ≠ avis 1143 €'] } } };
   const av = etapesPerso({ an: 2025, cfg: cfgClose, e: e2, auj: '2026-12-14' }).find((x) => x.id === 'avis');
   assert.equal(av.etat, 'à vérifier');
-  assert.match(av.source, /1500 € ≠ avis 1203 €/);
+  assert.match(av.source, /1500 € ≠ avis 1143 €/);
 });
 
 test('P2-4 : sans corrective : correction « sans objet » ; sans déclaration lue : dépôt « à vérifier » avec ce qu’il faut fournir', () => {
-  const cfg = { annee2024: { avis: { impot: 2796 }, sources: ['Avis 2025 sur revenus 2024.pdf'], cases2042: { source: 'Declaration 2024.pdf', cases: { '1GB': 1 } } } };
+  const cfg = { annee2024: { avis: { impot: 3057 }, sources: ['Avis 2025 sur revenus 2024.pdf'], cases2042: { source: 'Declaration 2024.pdf', cases: { '1GB': 1 } } } };
   const r = etapesPerso({ an: 2024, cfg, e: { ...etat, anneeCloturee: 2025 }, auj: '2026-12-14' });
   assert.equal(r.find((x) => x.id === 'rectification').etat, 'sans objet');
-  const sans = etapesPerso({ an: 2024, cfg: { annee2024: { avis: { impot: 2796 } } }, e: etat, auj: '2026-12-14' });
+  const sans = etapesPerso({ an: 2024, cfg: { annee2024: { avis: { impot: 3057 } } }, e: etat, auj: '2026-12-14' });
   const d = sans.find((x) => x.id === 'depot');
   assert.equal(d.etat, 'à vérifier');
   assert.match(d.source, /à fournir/);

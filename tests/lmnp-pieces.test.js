@@ -195,10 +195,10 @@ testD('opPiece : FEC téléchargé en pièce jointe, comparaison en JSON, pièce
 // D66 : la liasse corrigée du cabinet remplace celle d'origine pour la comparaison (version définitive déposée)
 test('D66 : plaquettesDefinitives prend la liasse corrigée, cases vides = 0', async () => {
   const { plaquettesDefinitives } = await import('../api/_lmnp_pieces.js');
-  const r = plaquettesDefinitives({ plaquettes: { 2024: { b: { 218: 1 } }, 2025: { b: { 218: 88955 } } },
-    plaquettesCorrigees: { _note: 'x', 2025: { fichier: 'd/liasse.pdf', luLe: '2026-12-09', a: { 120: 5 }, b: { 218: 66435 }, vides: ['352'], c: { brutFin: 7, amortFin: 8, dotation: 9 }, d: { neant: true } } } });
+  const r = plaquettesDefinitives({ plaquettes: { 2024: { b: { 218: 1 } }, 2025: { b: { 218: 96126 } } },
+    plaquettesCorrigees: { _note: 'x', 2025: { fichier: 'd/liasse.pdf', luLe: '2026-12-09', a: { 120: 5 }, b: { 218: 62817 }, vides: ['352'], c: { brutFin: 7, amortFin: 8, dotation: 9 }, d: { neant: true } } } });
   assert.equal(r['2024'].b['218'], 1);
-  assert.equal(r['2025'].b['218'], 66435);
+  assert.equal(r['2025'].b['218'], 62817);
   assert.equal(r['2025'].b['352'], 0);
   assert.deepEqual(r['2025'].c, { brutFin: 7, amortFin: 8, dotation: 9 }, 'relecture D66 (M4) : la dotation de la 2033-C est comparée aussi');
   assert.equal(r['2025'].d, undefined);
@@ -235,9 +235,9 @@ test('M4 : liasse corrigée : état 39 C (B, C, H) et dotation (2033-C) comparé
   assert.deepEqual(r.lignes.map((l) => [l.case, l.etat]), [['c.dotation', 'egal'], ['e39C.B', 'egal'], ['e39C.C', 'a_expliquer'], ['e39C.H', 'egal']]);
   assert.equal(r.lignes.find((l) => l.case === 'e39C.C').ecart, li.e39.total.C - (e(li.e39.total.C) + 7) * 100, 'écart en centimes (config en euros)');
   // plaquettesDefinitives garde e39C et la dotation de la liasse corrigée
-  const d = plaquettesDefinitives({ plaquettesCorrigees: { 2025: { fichier: 'x.pdf', b: {}, c: { brutFin: 1, amortFin: 2, dotation: 29926 }, e39C: { B: 13292, C: 10069, H: 23361 } } } });
-  assert.deepEqual(d['2025'].c, { brutFin: 1, amortFin: 2, dotation: 29926 });
-  assert.deepEqual(d['2025'].e39C, { B: 13292, C: 10069, H: 23361 });
+  const d = plaquettesDefinitives({ plaquettesCorrigees: { 2025: { fichier: 'x.pdf', b: {}, c: { brutFin: 1, amortFin: 2, dotation: 31575 }, e39C: { B: 14158, C: 9873, H: 24031 } } } });
+  assert.deepEqual(d['2025'].c, { brutFin: 1, amortFin: 2, dotation: 31575 });
+  assert.deepEqual(d['2025'].e39C, { B: 14158, C: 9873, H: 24031 });
   const vraie = plaquettesDefinitives(LMNP)['2025'];
   assert.deepEqual(vraie.e39C, LMNP.plaquettesCorrigees['2025'].e39C); assert.equal(vraie.c.dotation, LMNP.plaquettesCorrigees['2025'].c.dotation);
 });
@@ -265,8 +265,8 @@ testD('M4 : grand livre produit ↔ grand livre « après modifs » du cabinet, 
 
 test('M5 : déficit sans année d’origine : jamais perdu en silence dans la 2042 produite (point « à vérifier »)', () => {
   const liasse = { d2042: { '5NA': 0, '5NY': 0 } };
-  const ch = { fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1421900 }, { an: null, montant: 50000 }] } } };
-  assert.deepEqual(cases2042(liasse, ch, 2025), { '5NA': 0, '5NY': 0, '5GE': 14219 });
+  const ch = { fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1340800 }, { an: null, montant: 50000 }] } } };
+  assert.deepEqual(cases2042(liasse, ch, 2025), { '5NA': 0, '5NY': 0, '5GE': 13408 });
   const pts = points2042(ch);
   assert.deepEqual(pts, ['Déficit de 500 € sans année d’origine : case inconnue, à vérifier']);
   assert.match(texte2042(cases2042(liasse, ch, 2025), 2025, '', pts), /Déficit de 500 € sans année d’origine : case inconnue, à vérifier/);
@@ -303,8 +303,8 @@ test('D70 : écart d’arrondi de la liasse (≤ arrondiLiasse.euros) = égal ; 
   const { COMMUN } = await import('../api/_config.js');
   const tol = COMMUN.arrondiLiasse.euros;
   assert.ok(Number.isFinite(tol) && tol >= 1);
-  const liasse = { b: { 218: 6643500 + tol * 100, 242: 3603500 + (tol + 1) * 100 } };
-  const r = recouperPlaquette(2025, liasse, { 2025: { b: { 218: 66435, 242: 36035 } } });
+  const liasse = { b: { 218: 6281700 + tol * 100, 242: 3931800 + (tol + 1) * 100 } };
+  const r = recouperPlaquette(2025, liasse, { 2025: { b: { 218: 62817, 242: 39318 } } });
   assert.equal(r.find((x) => x.case === 'b.218').etat, 'ok');
   assert.match(r.find((x) => x.case === 'b.218').nom, /arrondi/);
   assert.equal(r.find((x) => x.case === 'b.242').etat, 'ecart');
@@ -344,10 +344,10 @@ testD('D74 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal 
 
 testVraisLmnp('D74 : déficit du registre sans année, réparti par année d’origine lue (config deficitsParOrigine) : cases 5GE / 5GF ; total différent = rien réparti', () => {
   const liasse = { d2042: { '5NA': 0, '5NY': 0 } };
-  const ch = { fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193700 }] } } };
-  const orig = { repartition: { 2019: 14219, 2020: 7718 }, source: 'mail du cabinet' };
+  const ch = { fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2166200 }] } } };
+  const orig = { repartition: { 2019: 13408, 2020: 8254 }, source: 'mail du cabinet' };
   const c = cases2042(liasse, ch, 2025, orig);
-  assert.equal(c['5GE'], 14219); assert.equal(c['5GF'], 7718);
+  assert.equal(c['5GE'], 13408); assert.equal(c['5GF'], 8254);
   assert.deepEqual(points2042(ch, orig), []);
   const faux = cases2042(liasse, ch, 2025, { repartition: { 2019: 100 }, source: 'x' });
   assert.equal(faux['5GE'], undefined);
@@ -422,8 +422,8 @@ test('D80 : année close : case de la liasse que le registre ne calcule pas (nou
 
 test('D81 : année close : grand livre expliqué quand le FEC est égal au cabinet et que l’écart grand livre − FEC est relevé', () => {
   const fec = { lignes: [{ compte: '706500', etat: 'egal', ecart: 0 }, { compte: '706100', etat: 'egal', ecart: 0 }] };
-  const gl = { lignes: [{ compte: '706500', etat: 'a_expliquer', ecart: -61847 }, { compte: '706100', etat: 'a_expliquer', ecart: -100 }], resume: {} };
-  const r = expliquerGLParFEC(gl, fec, { '706500': { ecart: 618.47, raison: 'Cleerz février corrigé' } }, 2025);
+  const gl = { lignes: [{ compte: '706500', etat: 'a_expliquer', ecart: -65738 }, { compte: '706100', etat: 'a_expliquer', ecart: -100 }], resume: {} };
+  const r = expliquerGLParFEC(gl, fec, { '706500': { ecart: 657.38, raison: 'Cleerz février corrigé' } }, 2025);
   assert.equal(r.lignes[0].etat, 'explique'); assert.match(r.lignes[0].raison, /FEC identique au cabinet ; .*Cleerz février/);
   assert.equal(r.lignes[1].etat, 'a_expliquer', 'sans écart relevé, jamais vert');
   assert.equal(r.resume.aExpliquer, 1);
@@ -433,9 +433,9 @@ test('D81 : année close : grand livre expliqué quand le FEC est égal au cabin
 
 test('D83 : année close : 264 sans les intérêts, 270, brut des immobilisations et 39 C expliqués par les mêmes écarts ; sinon à expliquer', () => {
   const fec = { lignes: [{ compte: '614000', ecart: 72421, etat: 'explique' }, { compte: '635120', ecart: 88015, etat: 'explique' }, { compte: '661100', ecart: -157189, etat: 'explique' },
-    { compte: '706200', ecart: 3650, etat: 'explique' }, { compte: '213400', ecart: -10546800, etat: 'explique' }, { compte: '211400', ecart: -3102000, etat: 'explique' }] };
+    { compte: '706200', ecart: 3650, etat: 'explique' }, { compte: '213400', ecart: -11237400, etat: 'explique' }, { compte: '211400', ecart: -3207000, etat: 'explique' }] };
   const L = (c, e, et = 'a_expliquer') => ({ case: c, nous: 1, cabinet: 1, ecart: e, etat: et });
-  const li = { lignes: [L('b.264', 160436), L('b.270', -164151), L('b.318', 6917, 'egal'), L('e39C.C', 6917), L('e39C.H', 6917), L('c.brutFin', -13648800 + 30)], resume: {} };
+  const li = { lignes: [L('b.264', 160436), L('b.270', -164151), L('b.318', 6917, 'egal'), L('e39C.C', 6917), L('e39C.H', 6917), L('c.brutFin', -14444400 + 30)], resume: {} };
   const r = expliquerLiasseParFEC(li, fec, [{ prefixe: '661', ligne: 294 }, { prefixe: '63', ligne: 244 }, { prefixe: '6', ligne: 242 }]);
   const e = Object.fromEntries(r.lignes.map((l) => [l.case, l]));
   assert.equal(e['b.264'].etat, 'explique'); assert.equal(e['b.270'].etat, 'explique'); assert.equal(e['c.brutFin'].etat, 'explique');
