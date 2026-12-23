@@ -91,7 +91,7 @@
             "preuve": "annonce du rapport annuel 2025 de la conciergerie"
           },
           {
-            "re": " III$",
+            "re": "^PRS - T1 Paix - \\S+ III$",
             "preuve": "première apparition dans les rapports de la conciergerie en mars 2026"
           }
         ]

@@ -81,6 +81,17 @@ test('Abritel : toute égalité fausse, signe, type, propriété, dates ou devis
   assert.equal(raisons(abri([pay()], jeuAb(), [piece('paiements-abritel', lireP([pay({ R: 101, M: 103 })], 'P2'))])).length, 1, 'même opération, valeurs différentes'); // inventé
   assert.equal(raisons(abri([pay()], jeuAb(), [{ sorte: 'paiements-abritel', bien: 'b1', doc: null, illisible: 'colonnes absentes', faits: [] }])).length, 1, 'pièce illisible du bien');
   assert.deepEqual(raisons(abri([pay()], jeuAb(), [{ sorte: 'paiements-abritel', bien: 'b2', doc: null, illisible: 'colonnes absentes', faits: [] }])), [], 'pièce illisible d\'un autre bien');
+  // séjour absent de l'export : la règle ligne à ligne et les signes sont les seules gardes
+  const vide = { jeu: 'j', lignes: [], faits: {} };
+  assert.deepEqual(raisons(abri([pay()], vide)), []);
+  for (const o of [{ R: 106 }, { F: -4, M: 110 }, { C: 8 }, { taxe: 1 }, { vous: 1 }, { devise: 'USD' }]) assert.equal(raisons(abri([pay(o)], vide)).length, 1, `sans export ${JSON.stringify(o)}`); // inventé
+  assert.match(raisons(abri([pay()], vide, [piece('paiements-abritel', lireP([pay({ C: -9 })], 'P2'))]))[0], /contradictoires/); // inventé
+  assert.match(raisons(abri([pay()], jeuAb(), [piece('paiements-abritel', lireP([pay({ n: 'HA-Z', R: 50, M: 52 })], 'P2'))]))[0], /deux réservations/); // inventé
+  // une seule égalité fausse à la fois
+  assert.equal(raisons(abri([pay()], jeuAb([{ brut: 10100, deductions: 1300 }]))).length, 1, 'brut et déductions décalés'); // inventé
+  assert.equal(raisons(abri([pay()], jeuAb([{ deductions: 1300 }]))).length, 1, 'déductions seules'); assert.equal(raisons(abri([pay()], jeuAb([{ brut: 10100 }]))).length, 1, 'brut seul'); // inventé
+  // séjour jugé au rapport officiel mais de statut inconnu à l'export : le rapport de paiement ne le sauve pas
+  assert.match(raisons(abri([pay()], jeuAb([{ statut: 'Nouveau' }])))[0], /déjà en doute/);
   // export : brut, déductions ou paiement différents ; taxe imprimée à l'export
   for (const o of [{ brut: 10100, paiement: 8900 }, { deductions: 1300, paiement: 8700 }, { paiement: 8801 }, { impots_retenus: 1 }, { lodging_tax_remits: 1 }]) assert.ok(raisons(abri([pay()], jeuAb([o]))).length >= 1, JSON.stringify(o)); // inventé
   // deux paiements à l'export : sommes ; brut du rapport pour un seul
@@ -123,18 +134,21 @@ const airbnb = () => piece('airbnb-autre-profil', faitsAirbnb(F(`${TETE_AI}\r\n0
 const banque = (/** @type {number} */ n, x = {}) => ({ id: `L${n}`, date: `2025-08-1${n}`, montant: 8400, pcg: null, type: 'intermediaire', statut: 'classee', journal_ok: true, bien: 'b2', regle: 'booking', ...x }); // inventé
 const B2 = { ...CONFIG, biens: [{ id: 'b2', nuits: { booking: ['222'], manque: ['autres plateformes'] } }] };
 const conc = (/** @type {any} */ o = {}) => { const v = { percu: 26500, revenu: 'percu', aProuver: [], fb: { lignes: [], a_prouver: [{ doc: null, periode: null, raison: 'complétude non prouvée' }] }, vers: [V1, V2], banque: [banque(1), banque(2)], ai: airbnb(), ...o }; // 97,00 + 84,00 + 84,00 (inventé)
-  return raisons(juger({ pieces: [vers(v.vers), ...(v.ai ? [v.ai] : [])], nuits: { jeu: 'n', pieces: [sejours([S1, S2]), annuel('booking', '222', 3, 2)] }, classement: { jeu: 'c', lignes: v.banque }, factures: { concierge: { jeu: 'jc', revenu: v.revenu, a_prouver: v.aProuver, lignes: [{ bien: 'b2', montants: { percu: v.percu } }] }, ...(v.fb ? { fb: { jeu: 'jfb', revenu: 'ventes', ...v.fb } } : {}) } }, 'b2', 'booking', B2).j, 'b2', 'booking'); };
+  return raisons(juger({ pieces: [vers(v.vers), ...(v.ai ? [v.ai] : [])], nuits: { jeu: 'n', pieces: [sejours([S1, S2]), annuel('booking', '222', 3, 2)] }, classement: { jeu: 'c', lignes: v.banque }, factures: { concierge: { jeu: 'jc', revenu: v.revenu, a_prouver: v.aProuver, lignes: [{ bien: 'b2', montants: { percu: v.percu } }] }, ...(v.fb ? { fb: { jeu: 'jfb', revenu: 'ventes', ...v.fb } } : {}) } }, 'b2', 'booking', v.config || B2).j, 'b2', 'booking'); };
 
 test('Booking, loyer = total perçu de la conciergerie : versements prouvés ; sinon à prouver', () => {
   assert.deepEqual(conc(), []);
   const refus = /** @type {[any, number][]} */ ([
     [{ percu: 26600 }, 2], [{ ai: null }, 2], [{ revenu: 'ttc' }, 2], [{ revenu: null }, 2], [{ aProuver: [{ doc: 'x', periode: '2025' }] }, 2], // inventé
     [{ fb: null }, 2], [{ fb: { lignes: [{ doc: 'd', bien: 'b2', periode: '2025-08', montants: { ventes: 1 } }] } }, 2], [{ fb: { lignes: [{ doc: 'd', bien: null, periode: '2025-02' }] } }, 2], [{ fb: { lignes: [], a_prouver: [{ doc: 'x', periode: '2025-02' }] } }, 2],
-    [{ banque: [banque(1)] }, 1], [{ banque: [banque(1), banque(2, { pcg: '706100' })] }, 1], [{ banque: [banque(1), banque(2, { regle: 'loyer' })] }, 1], [{ banque: [] }, 2]
+    [{ banque: [banque(1)] }, 1], [{ banque: [banque(1), banque(2, { pcg: '706100' })] }, 2], [{ banque: [banque(1), banque(2), banque(3, { pcg: '706100', montant: 5000, regle: 'autre' })] }, 2], [{ fb: { lignes: [{ doc: 'd', bien: 'b2', periode: '2025-08', montants: { ventes: 20000 } }] } }, 2], [{ banque: [banque(1), banque(2, { regle: 'loyer' })] }, 1], [{ banque: [] }, 2]
   ]);
   for (const [o, n] of refus) assert.equal(conc(o).length, n, JSON.stringify(o));
   // une ligne sans taxe retenue : le versement reste à prouver, même si le total tombe juste
   assert.equal(conc({ vers: [V1, lbk('12', '5 août 2025', '6 août 2025', { taxe: '0.00', net: '94.00' })], percu: 27500, banque: [banque(1), banque(2, { montant: 9400 })] }).length, 1); // inventé
+  // aucune facture de la plateforme configurée : un virement au 706 double quand même le total perçu
+  const sans = { ...B2, taxe: { ...B2.taxe, plateformes: { ...B2.taxe.plateformes, booking: { ...B2.taxe.plateformes.booking, jeux: [] } } } };
+  assert.deepEqual(conc({ config: sans }), []); assert.equal(conc({ config: sans, banque: [banque(1), banque(2, { pcg: '706100' })] }).length, 2);
   // facture d'un autre bien : sans effet
   assert.deepEqual(conc({ fb: { lignes: [{ doc: 'd', bien: 'b1', periode: '2025-08', montants: { ventes: 1 } }] } }), []);
 });
@@ -150,6 +164,7 @@ const so = (/** @type {any} */ o = {}) => {
 test('plateforme sans aucun séjour de l\'année : « sans objet » avec sa déclaration, aucune ligne 706, compté à part', () => {
   const { s, j } = so();
   assert.equal(s.statut, 'sans-objet', s.raison); assert.equal(s.annulees, 1); assert.match(s.raison, /dossier\/rapport\.pdf/);
+  assert.match(s.raison, /réservations de 2024 et 2026 non rangées/);
   assert.ok(!j.a_prouver_706.some((/** @type {any} */ x) => x.plateforme === 'booking'));
   const c = comptes(j); assert.deepEqual([c.sansObjet, c.plateforme, c.aProuver], [1, 0, 1]); // la conciergerie reste à prouver
   assert.match(messageTaxeTva(c, (x) => x).texte, /1 sans objet/);

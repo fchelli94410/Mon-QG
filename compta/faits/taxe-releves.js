@@ -153,18 +153,20 @@ function reservations(pl, ctx) {
 function preuvePaiement(b, cfg, ctx, s, versee, exportees) {
   const pieces = (ctx.pieces || []).filter((/** @type {any} */ p) => p.sorte === cfg.paiements), prop = ctx.lecture.proprietes || {}, devise = ctx.lecture.devise;
   if (pieces.some((/** @type {any} */ p) => p.illisible && (!p.bien || memeBien(p.bien, b.id)))) return 'rapport de paiement illisible';
-  /** @type {Map<string, any>} */ const parOp = new Map(), dit = (/** @type {any} */ v) => JSON.stringify([v.devise, Object.entries(v.champs).sort()]);
+  /** @type {Map<string, any>} */ const parOp = new Map(), ailleurs = new Set(), dit = (/** @type {any} */ v) => JSON.stringify([v.devise, Object.entries(v.champs).sort()]);
   for (const p of pieces) {
     const ici = new Set();
     for (const [, v] of p.faits) {
-      if (v.reference !== s.reference) continue;
       const op = v.champs.operation;
+      // même n° d'opération sous une autre réservation : contradiction dite, même quand elle est lue avant ou après
+      if (v.reference !== s.reference) { if (op) ailleurs.add(op); continue; }
       if (!op || ici.has(op) || (parOp.has(op) && dit(parOp.get(op)) !== dit(v))) return 'lignes du rapport de paiement sans n° d\'opération, en double ou contradictoires';
       ici.add(op); parOp.set(op, v);
     }
   }
   const l = [...parOp.values()].map((v) => ({ devise: v.devise, ...v.champs }));
   if (!l.length) return 'rapport de paiement absent, ou sans ce séjour';
+  if (l.some((x) => ailleurs.has(x.operation))) return 'même n° d\'opération pour deux réservations au rapport de paiement';
   if (l.some((x) => !(cfg.typesPayes || []).includes(x.type))) return 'rapport de paiement : ligne remboursée ou de type hors de la liste';
   if (l.some((x) => !Object.hasOwn(prop, x.propriete) || !memeBien(prop[x.propriete], b.id) || x.arrivee !== s.arrivee || x.depart !== s.depart || x.devise !== devise)) return 'rapport de paiement : autre propriété, autres dates ou autre devise';
   if (l.some((x) => x.inconnus || ['revenus', 'commission', 'frais', 'taxe', 'regler'].some((k) => !Number.isInteger(x[k])))) return 'rapport de paiement : montant vide ou inconnu';
@@ -396,6 +398,7 @@ function loyerPercu(b, autre, cfg, ctx) {
   const f = ctx.factures[autre.total.jeu], jeux = (cfg.jeux || []).map((/** @type {string} */ id) => ctx.factures[id]);
   if (!f || f.revenu !== autre.total.etiquette) return 'le loyer de ce bien n\'est pas le total perçu de la conciergerie';
   if ((f.a_prouver || []).some((/** @type {any} */ x) => x.doc)) return 'facture de la conciergerie à prouver';
+  if (ctx.classement && ctx.classement.lignes.some((/** @type {any} */ l) => /^706/.test(String(l.pcg || '')) && l.bien && memeBien(l.bien, b.id))) return 'ligne de banque de ce bien classée au 706 en plus du total perçu : loyer peut-être compté deux fois';
   const double = facturesDuBien(b, jeux);
   if (double) return `${double} : vente peut-être comptée deux fois`;
   const { entree, raison } = entreeAutreProfil(b, autre, ctx);
@@ -456,7 +459,7 @@ export function depuisVersements(b, pl, cfg, ctx) {
   if (lus.some((s) => !Object.hasOwn(st, s.statut))) return ap(`relevé des réservations ${pl} : statut inconnu de la configuration`);
   if (!ok.length) {
     const { declaration: d, raison } = sansObjet(b, pl, cfg, ctx, resas);
-    if (d) return Object.assign(r, { statut: 'sans-objet', piece: d.piece, raison: `aucun séjour ${pl} de ce bien en ${an} : ${d.source} (${d.piece})` });
+    if (d) return Object.assign(r, { statut: 'sans-objet', piece: d.piece, raison: `aucun séjour ${pl} de ce bien en ${an} : ${d.source} (${d.piece})${manque.length ? ` ; réservations de ${manque.join(' et ')} non rangées : séjours à cheval non croisés avec elles` : ''}` });
     if (raison) return ap(`aucun séjour ${pl} lu pour ce bien, absence non prouvée : ${raison}`);
   }
   if (!ok.length) return ap(`aucun séjour ${pl} lu pour ce bien : l'absence de séjour n'est pas prouvée (établissement absent des relevés, versements peut-être faits à une conciergerie : son rapport de chaque annonce est à fournir)`);
