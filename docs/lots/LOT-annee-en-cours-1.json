@@ -187,6 +187,6 @@
   },
   "tests": "suite complète le 23/12/2026 : 8 064 tests, 1 échec (tests/compta-garde.test.js, op=etat écrite deux fois), corrigé puis relancé avec 298 tests voisins : 0 échec ; 7 tests .mjs, eslint et tsc à 0 erreur ; la recette relance tout",
   "retour_arriere": "git revert ; aucune donnée écrite par ce lot",
-  "controle_en_ligne": "à faire après la mise en ligne : Journal de banque 2026 pour LMNP, FCI et Chelsy, avec charge puis sans, un passage à la fois ; six alertes fermées ; 2025 inchangé"
+  "controle_en_ligne": "fait le 23/12/2026 : Journal de banque 2026 relu pour LMNP (passage 51287510074), FCI (51288010949) et Chelsy (51290441331), verts tous les trois, « pas encore finie » affiché avec la date du prochain relevé attendu ; avant ce lot, les mêmes passages finissaient en échec. Relevés 2026 de Chelsy comparés à la base : 15 sur 15 rangés, rien à charger. Pas refait : un passage avec charge (rien de nouveau à ranger). À refaire en janvier 2027 avec les relevés de décembre"
  }
 }

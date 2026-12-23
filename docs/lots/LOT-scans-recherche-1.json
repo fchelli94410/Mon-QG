@@ -97,6 +97,6 @@
     },
     "tests": "suite complète après fusion de la recette : 7 822 tests, 0 échec, en 4 parties ; tsc et eslint sans erreur ; après le dernier commit (2 lignes de test), les 21 tests du fichier, 0 échec",
     "retour_arriere": "git revert des trois commits ; aucune donnée à refaire",
-    "controle_en_ligne": "à faire au premier passage du robot Mémoire : lots en attente relus sans « recherche ratée », nombre de textes rangés"
+    "controle_en_ligne": "en partie, le 23/12/2026 : recherche rejouée sur la vraie base après sa réécriture, en lecture seule, avec 50 vrais noms de fichiers : 50 retrouvés sur 50 en 0,5 s, par l'index des mots. À faire au premier passage du robot Mémoire (éteint, prévu le 27/12) : lots en attente relus sans « recherche ratée », nombre de textes rangés"
   }
 }
