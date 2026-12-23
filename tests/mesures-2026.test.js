@@ -161,6 +161,7 @@ test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écri
     const c = d.cases;
     assert.ok(c && typeof c === 'object', `${n} : cases absent`);
     if (c.fichier === undefined) {
+      assert.notEqual(d.formulaire, 'CA3', `${n} : la liste des cases de la CA3 existe (config/ca3-cases.json)`);
       assert.ok(texte(c.aEcrire), `${n} : ni fichier ni raison`);
       assert.equal(c.nombre, undefined, `${n} : nombre sans fichier source`);
       continue;

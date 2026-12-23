@@ -11,7 +11,7 @@
     "cadre réservé à la correspondance",
     "réservé à l'administration : somme, date de réception, N° PEC, n° d'opération, pénalités 9005, 9006, 9007"
   ],
-  "notes": "selon la notice, la colonne (a) de l'accise est remplie d'office depuis l'annexe 3310-TIC et les bases I1 à I6 sont pré-remplies (corrigeables) : cases de l'imprimé, pas forcément saisies par l'appli",
+  "notes": "selon la notice, la colonne (a) de l'accise, les lignes Z1, Z2, Z3 et M7 à M9 sont remplies d'office depuis l'annexe 3310-TIC-SD et les bases I1 à I6 sont pré-remplies (corrigeables) : cases de l'imprimé, pas forcément saisies par l'appli",
   "cases": [
     {
       "cadre": "entete",
@@ -67,7 +67,7 @@
       "ligne": "A5",
       "colonne": "montant",
       "code": "0051",
-      "libelle": "Sorties de régime fiscal suspensif et de régime particulier douanier"
+      "libelle": "Sorties de régime fiscal suspensif (autres que les produits pétroliers) et sorties de régime particulier douanier uniquement lorsque des livraisons ont eu lieu en cours de régime"
     },
     {
       "cadre": "A",
@@ -144,7 +144,7 @@
       "ligne": "E6",
       "colonne": "montant",
       "code": "0054",
-      "libelle": "Importations placées sous régime fiscal suspensif"
+      "libelle": "Importations placées sous régime fiscal suspensif (autres que les produits pétroliers)"
     },
     {
       "cadre": "A",
@@ -606,7 +606,7 @@
       "ligne": "21",
       "colonne": "dont-autres",
       "code": null,
-      "libelle": "dont régularisation de TVA collectée sur autres produits ou de TVA déductible"
+      "libelle": "dont régularisation de TVA collectée sur autres produits ou PS ou de TVA déductible"
     },
     {
       "cadre": "B-deductible",
@@ -676,7 +676,7 @@
       "ligne": "X1",
       "colonne": "montant",
       "code": "8100",
-      "libelle": "Accise sur électricité : crédit imputé sur la TVA (b)"
+      "libelle": "Accise sur électricité : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
@@ -704,7 +704,7 @@
       "ligne": "X2",
       "colonne": "montant",
       "code": "8101",
-      "libelle": "Accise sur gaz naturels : crédit imputé sur la TVA (b)"
+      "libelle": "Accise sur gaz naturels : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
@@ -732,7 +732,7 @@
       "ligne": "X3",
       "colonne": "montant",
       "code": "8102",
-      "libelle": "Accise sur charbons : crédit imputé sur la TVA (b)"
+      "libelle": "Accise sur charbons : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
@@ -760,7 +760,7 @@
       "ligne": "XA",
       "colonne": "montant",
       "code": "8105",
-      "libelle": "Accise sur autres produits énergétiques : crédit imputé sur la TVA (b)"
+      "libelle": "Accise sur autres produits énergétiques : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
@@ -788,7 +788,7 @@
       "ligne": "M1",
       "colonne": "montant",
       "code": "8200",
-      "libelle": "Majoration de l'accise sur électricité : crédit imputé sur la TVA (b)"
+      "libelle": "Majoration de l'accise sur électricité : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
@@ -816,7 +816,7 @@
       "ligne": "M2",
       "colonne": "montant",
       "code": "8201",
-      "libelle": "Majoration de l'accise sur gaz naturels : crédit imputé sur la TVA (b)"
+      "libelle": "Majoration de l'accise sur gaz naturels : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
@@ -844,7 +844,7 @@
       "ligne": "M3",
       "colonne": "montant",
       "code": "8202",
-      "libelle": "Majoration de l'accise sur charbons : crédit imputé sur la TVA (b)"
+      "libelle": "Majoration de l'accise sur charbons : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
     },
     {
       "cadre": "accise",
