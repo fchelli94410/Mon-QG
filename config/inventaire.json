@@ -582,6 +582,7 @@
   "compta/preuves/journal-gerants-lots.js": "moteur",
   "compta/preuves/journal-gerants.js": "moteur",
   "compta/preuves/journal-plateformes.js": "moteur",
+  "compta/preuves/fec-causes.js": "moteur",
   "compta/preuves/fec-comptes.js": "moteur",
   "compta/preuves/compte-piece.js": "moteur",
   "compta/preuves/journal-prets.js": "moteur",
