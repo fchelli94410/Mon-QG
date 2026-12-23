@@ -197,11 +197,12 @@ test('taux des fiches : 500 puis bon = vert ; sous 100 % = rouge, jamais redeman
 });
 
 test('empreintes et fiches retirées : jamais rejouées une fois parties, rejouées si l’appel n’est pas parti', () => {
+  const evenement = { inputs: { retirer: 'a' } };
   for (const [nom, ok] of [['Recalculer les empreintes', '{"ok":true}'], ['Retirer les fiches', '{"retires":["a"],"refuses":[]}']]) {
     for (const r of /** @type {[number, number, string][]} */ ([[200, 0, '{"ok":'], [500, 0, '{}'], [0, 28, ''], [0, 56, '']])) {
-      const x = jouer('pieces', nom, { reponses: [r, [200, 0, ok]] }); assert.deepEqual([x.code, x.vus.length], [1, 1], `${nom} ${r}`);
+      const x = jouer('pieces', nom, { reponses: [r, [200, 0, ok]], evenement }); assert.deepEqual([x.code, x.vus.length], [1, 1], `${nom} ${r}`);
     }
-    const refuse = jouer('pieces', nom, { reponses: [[0, 7, ''], [200, 0, ok]] }); assert.deepEqual([refuse.code, refuse.vus.length], [0, 2], nom);
+    const refuse = jouer('pieces', nom, { reponses: [[0, 7, ''], [200, 0, ok]], evenement }); assert.deepEqual([refuse.code, refuse.vus.length], [0, 2], nom);
   }
   assert.equal(jouer('pieces', 'Recalculer les empreintes', { reponses: [[200, 0, '{"ok":false,"alterations":[1]}']] }).code, 1, 'altération = rouge');
 });
@@ -223,11 +224,6 @@ test('contrôle des factures : lot illisible redemandé ; toujours raté = avert
   assert.match(bloc, /\[ "\$\(date \+%s\)" -lt "\$FIN" \] \|\| \{ echo "::warning::\$D : 10 minutes écoulées/);
 });
 
-test('fiche demandée à la main : panne = rouge, jamais « rien trouvé »', () => {
-  const r = jouer('pieces', 'Fiche gardée', { reponses: [[503, 0, '']], env: { NOM: 'facture' } }); assert.equal(r.code, 1); assert.match(r.texte, /réponse sans résultat/);
-  assert.equal(jouer('pieces', 'Fiche gardée', { reponses: [[200, 0, '{"trouve":0}']], env: { NOM: 'facture' } }).code, 0);
-});
-
 test('alerte des pièces : copie du dépôt ratée = elle part quand même ; écrite nulle part = rouge', () => {
   const env = { RESULTATS: 'success failure', MATIN: '0' };
   const s = jouer('pieces', 'Alerte rouge', { copie: false, env }); assert.equal(s.code, 0); assert.match(s.vus[0], /quoi=alerte/);
@@ -237,13 +233,13 @@ test('alerte des pièces : copie du dépôt ratée = elle part quand même ; éc
 
 test('pièces : modes de chaque appel, et limites de temps tenues', () => {
   const y = yml('pieces'), ligne = (/** @type {string} */ op) => y.split('\n').find((l) => l.includes('lire-qg.sh') && new RegExp(`op=${op}["&]`).test(l)) || '';
-  for (const [op, mode] of [['pieces', 'ecrit'], ['pieces-controle', 'ecrit'], ['export-mensuel', 'ecrit'], ['empreintes', 'une-fois'], ['pieces-retirer', 'une-fois'], ['pieces-taux', ''], ['pieces-fiche', '']]) assert.equal((/--(une-fois|ecrit)/.exec(ligne(op)) || ['', ''])[1], mode, op);
+  for (const [op, mode] of [['pieces', 'ecrit'], ['pieces-controle', 'ecrit'], ['export-mensuel', 'ecrit'], ['empreintes', 'une-fois'], ['pieces-retirer', 'une-fois'], ['pieces-taux', '']]) assert.equal((/--(une-fois|ecrit)/.exec(ligne(op)) || ['', ''])[1], mode, op);
   const limite = (/** @type {string} */ job) => 60 * Number(/timeout-minutes: (\d+)/.exec(y.split(`\n  ${job}:\n`)[1])?.[1]);
   const b = (/** @type {string} */ op) => Number(/--budget (\d+)/.exec(ligne(op))?.[1]);
   assert.ok(40 * 60 + b('pieces') + 390 + 60 < limite('fiches'));
   assert.ok(10 * 60 + b('pieces-controle') + 60 < limite('controle'));
   assert.ok(4 * b('pieces-taux') + 60 < limite('taux')); assert.ok(3 * b('export-mensuel') + 60 < limite('export'));
-  assert.ok(b('empreintes') + 60 < limite('empreintes')); assert.ok(b('pieces-retirer') + 60 < limite('retirer')); assert.ok(b('pieces-fiche') + 60 < limite('fiche'));
+  assert.ok(b('empreintes') + 60 < limite('empreintes')); assert.ok(b('pieces-retirer') + 60 < limite('retirer'));
   // voie lente : 100 min, puis dernière pièce : lien 300 s, téléchargement 300 s, texte et OCR 840 s, fiche 300 s
   assert.ok(100 * 60 + 300 + 300 + 840 + 300 + 300 < limite('lent'), 'dont 5 min d’installation');
   const lent = readFileSync(RACINE + 'robots/pieces-lent.mjs', 'utf8'); assert.match(lent, /appelQG\(op, params, corps, \{ mode: modeDe\(op\),/); assert.match(lent, /if \(Date\.now\(\) > finA\) \{.*break tous; \}/, 'plus aucune liste demandée après la fin');

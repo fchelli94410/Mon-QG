@@ -1,0 +1,133 @@
+{
+ "lot": "journaux-pieces-1",
+ "demande": [
+  "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : Fiches des pièces, premier morceau (tout sauf la lecture)"
+ ],
+ "existant": "pieces.yml : le job « fiche », lancé à la main, montre nom, dossier, fournisseur, montants et dates d'un papier au journal public ; « retirer » montre identifiants et raisons ; empreintes, taux et contrôle impriment le message brut ; l'export imprime dossier, résumé (montants) et erreurs (noms de fichiers) ; l'alerte imprime la réponse entière. Réutilisé : scripts/public.jq et scripts/public.sh (journaux-filtre-2), tests/journaux-publics-robots.test.js, tests/aide-robots.js. La fiche d'un papier se lit en privé par l'outil Mon QG fiche_fichier. PAS dans ce lot (morceau suivant, journaux-pieces-2, écrit avant de rallumer) : l'étape « Lire les fichiers sans fiche » et robots/pieces-lent.mjs. Aucun fichier de api/ ; aucun robot rallumé.",
+ "methode": "1) Job « fiche », son entrée, sa part du groupe concurrency et toutes les conditions « !inputs.fiche » supprimés de pieces.yml ; l'en-tête du fichier corrigé ; l'op pieces-fiche du serveur reste (outil privé). 2) retirer : IDS n'est plus dans le bloc env ; le script lit .inputs.retirer dans $GITHUB_EVENT_PATH, jamais affiché. Journal : nombre de retirés, nombre de refus, refus par motif (fichier encore dans OneDrive ; fiche non effacée ; aucune fiche ; erreur ; sinon autre), et « donner 1 à 10 identifiants » si c'est l'erreur reçue, sinon « raison ». Règle rouge inchangée. 3) empreintes : ok et nombres par « sur » ; une liste absente n'est pas affichée (jamais 0 inventé) ; raisons = motifs altérée, disparue, 0 vérifiée, autre, sans texte ; message par « raison ». 4) taux : taux, lisibles, avec_fiche, sans_fiche, illisibles par « sur », message par « raison » ; raisons_illisibles retiré : dans api/_pieces_taux.js cette liste ne contient que « illisible », déjà compté par illisibles. 5) controle : suivis, controles, alertes, restants, erreurs, fin par « sur », message par « raison ». 6) export : ok, deja par « sur » ; fichiers, manques en nombre s'ils sont présents ; ni dossier ni résumé ; message par « raison » ; erreurs par motif et nombre, fonction nouvelle « motifs_export » de public.jq. Le motif est reconnu par le DÉBUT écrit par api/_export_mensuel.js (arrêté à 40 s ; base des pièces non lue ; décisions non lues ; FEC refusé ; FEC non lu ; dossier OneDrive non relu ; PDF), ou, après « nom de fichier .csv, .pdf ou .txt : », par le début du reste : relecture CSV (absent, N lignes relues, montant ou sens illisible, totaux relus, débit), relecture OneDrive (absent du dossier après dépôt, N octets dans OneDrive, déjà là), PDF (les phrases de verifierPDF), sinon dépôt. Le texte libre entre parenthèses ne choisit jamais le motif ; rien de reconnu = autre. 7) prevenir : réponse jetée, > /dev/null pour lire-qg.sh et -o /dev/null pour le curl de secours, comme memoire.yml ; le code d'échec est gardé. Les décisions rouge ou vert, les reprises et les limites de temps ne changent pas : elles lisent la réponse à part. 8) Pas dans ce lot : anciens journaux de pieces.yml encore lisibles (à décider avec le fil sécurité avant de rallumer) ; ne jamais relancer un ancien passage, qui rejoue l'ancien code. domaine et an restent montrés par GitHub : ce que le lanceur tape.",
+ "preuve_de_fin": "Tests : chaque étape de ce lot jouée avec un mot témoin privé partout, aux vraies formes (raisons, refus, erreurs d'export en texte), avec la ligne utile exigée et pas seulement « réponse illisible » ; nombres vrais ; rouge ou vert et nombre d'appels comparés à l'ancien code sur les mêmes réponses. La lecture du premier journal public attend le morceau suivant et le feu vert du fil sécurité",
+ "cas_reels": [
+  {
+   "cas": "Demande à la main de la fiche d'un papier (entrée « fiche »)",
+   "attendu": "l'entrée n'existe plus : rien à montrer ; la fiche se lit par l'outil privé",
+   "piege": true
+  },
+  {
+   "cas": "Retirer : un accepté, un encore dans OneDrive, un sans fiche, un en erreur avec un message privé",
+   "attendu": "nombres et motifs seulement ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Retirer : l'identifiant tapé à la main, ou un nom de fichier tapé par erreur",
+   "attendu": "n'est jamais montré par GitHub ni par le script ; il part au serveur entier, virgules et espaces compris",
+   "piege": true
+  },
+  {
+   "cas": "Retirer : trop d'identifiants, ou aucun",
+   "attendu": "« donner 1 à 10 identifiants » ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Empreintes : pièce altérée, pièce disparue, aucune vérifiée",
+   "attendu": "motifs distincts et nombres ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Empreintes : appel raté, listes absentes",
+   "attendu": "pas de 0 inventé ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Taux sous 100 %, avec listes de noms de fichiers",
+   "attendu": "nombres seulement ; rouge comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle des factures : erreurs en nombre, message privé",
+   "attendu": "nombres ; jamais rouge pour une alerte ; lot sans contrôle = avertissement",
+   "piege": true
+  },
+  {
+   "cas": "Export : dossier, résumé avec montants, erreurs avec noms de fichiers",
+   "attendu": "aucun de ces textes ; erreurs par motif",
+   "piege": true
+  },
+  {
+   "cas": "Export : message privé entre parenthèses qui contient les mots d'un autre motif (« absent », « PDF »)",
+   "attendu": "le motif vient du début fixe, pas du message",
+   "piege": true
+  },
+  {
+   "cas": "Export arrêté à 40 s",
+   "attendu": "repris 3 fois au plus, comme aujourd'hui ; « arrêté à 40 s » lisible",
+   "piege": true
+  },
+  {
+   "cas": "Export déjà fait ce mois",
+   "attendu": "deja lisible, vert",
+   "piege": false
+  },
+  {
+   "cas": "Réponse illisible, page HTML, 500, coupée, liste, types inattendus",
+   "attendu": "« réponse illisible » ou phrase fixe, rien de jq ; rouge ou vert comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "« ok: true » avec un message rempli d'un texte privé",
+   "attendu": "phrase fixe ; vert",
+   "piege": true
+  },
+  {
+   "cas": "scripts/public.jq ou public.sh absent ou cassé",
+   "attendu": "« réponse illisible » ou rien ; décisions et alerte inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Alerte ouverte ou fermée, avec et sans le dossier scripts/",
+   "attendu": "réponse jamais imprimée ; un refus fait toujours échouer l'étape",
+   "piege": true
+  },
+  {
+   "cas": "Passage de nuit, du matin, pour un seul outil ou pour « tous »",
+   "attendu": "mêmes jobs, même ordre, même groupe d'attente qu'aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Passage du matin alors que la nuit n'est pas prouvée bonne",
+   "attendu": "l'alerte reste ouverte, inchangé",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "« réponse illisible », jamais le début de la réponse ; rouge ou vert comme avant",
+  "service_sature": "reprises inchangées ; la phrase fixe de « raison » dit service indisponible, quota dépassé ou trop lent",
+  "donnee_absente": "champ absent = vide ou pas affiché, jamais 0 inventé ; motif inconnu = « autre » ; entrée « retirer » illisible dans l'événement = aucun appel, rouge"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aaea58a1540d04889 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Aucun point grave. À faire pendant le code : la cause de chaque erreur d'export et de retrait par la phrase fixe de « raison » ; société, année et source des décisions si elles ont une forme fermée ; le résumé de l'export ne contient que des nombres (écritures, pièces, avec empreinte, décisions), aucun montant : gardés par « compteurs » ; proteges au taux ; motifs_export tient bon si erreurs n'est pas une liste ou contient autre chose qu'un texte ; absent du dossier avant absent. Tests : fournir toujours son propre GITHUB_EVENT_PATH ; exclure nommément « Lire les fichiers sans fiche ». Secours sans scripts/ : seul un refus HTTP fait échouer, comme aujourd'hui."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journaux-filtre-2 et journaux-filtre-3 dans la recette (5e0f0cc9), fonctions de scripts/public.jq en place"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "pieces.yml et scripts/public.jq seulement, plus des tests ; aucun fichier de api/ ; les fils actifs travaillent sur la compta, api/_scans.js et sauvegarde.yml"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée lue ni écrite en plus ; aucun accès nouveau ; aucun service payant"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "perdre une raison utile : export et retrait ne sont gardés nulle part, ils sortent donc par motif de liste fermée ; changer une décision : tests/reprise-robots rejoués, ancien et nouveau comparés. Tests qui exigent l'entrée « fiche » et changent : tests/fiche-fichier, tests/reprise-robots, tests/robots-bandeau ; tests retirés déclarés dans tests_retires"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite"
+  }
+ }
+}

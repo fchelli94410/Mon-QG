@@ -41,7 +41,25 @@ test('règle : version à jour citée, plus de renvoi à la version de 2018 ; an
   const r = json('fiscalite.json').statutLoueurMeuble;
   assert.match(r.source, /16\/12\/2020/); assert.match(r.source, /loueur professionnel/); assert.doesNotMatch(r.controle, /2018/);
   for (const m of ['régime général', 'chambres d\'hôtes', 'début ou de fin']) assert.ok(r.nonLu.includes(m), m);
-  const x = await jugerStatut(2026, {}); assert.equal(x.absent, true); assert.match(String(x.raison), /pas relue/);
+  for (const an of [2024, 2027]) { const x = await jugerStatut(an, {}); assert.equal(x.absent, true, String(an)); assert.match(String(x.raison), /pas relue/); }
+});
+
+// Lot A5c5 (23/12/2026) : règle relue pour les revenus 2026
+test('A5c5 : 2026 relue, limites écrites ; exercice en cours sans avis ni déclaration = « à prouver », jamais LMP ni LMNP d\'office', async () => {
+  const r = json('fiscalite.json').statutLoueurMeuble; assert.deepEqual(r.annees, [2025, 2026]); assert.doesNotMatch(r.controle, /avant d'ajouter/);
+  assert.match(r.source, /non-résidents seulement/); assert.match(r.controle, /loi de finances pour 2027 n'étant pas promulguée/); assert.match(r.nonLu, /foyer non résident/);
+  /** @type {any[]} */ const ecrits = [];
+  const faits = /** @type {any} */ ({ jeuActif: async () => null, ajouter: async (/** @type {any} */ x) => { ecrits.push(...x); return { ecrites: x.length }; } });
+  const x = await jugerStatut(2026, { faits, liasse: async () => null }); assert.equal(x.ok, true); assert.equal(x.absent, undefined); assert.equal(x.statutsVides, 0); assert.ok(Number(x.aProuver) > 0);
+  const s = ecrits[0][1].statut; assert.deepEqual([s.an, s.statut, s.affiliation.reponse, s.depose], [2026, 'à prouver', 'à prouver', 'à prouver']);
+});
+
+test('A5c5 : avis et déclaration présents : même calcul en 2026 qu\'en 2025 avec la règle du dépôt', () => {
+  const f = json('fiscalite.json'), regle = { ...f.statutLoueurMeuble, deduction: Math.round(f.deduction10.taux * 100) }, lect = (/** @type {any} */ l) => ({ cle: 'k', valeur: { lecture: l } });
+  const avis = lect({ salaires_nets: 1000000, brut_global: 1000000, fois: { salaires_nets: 1, brut_global: 1 } });
+  const s = (/** @type {number} */ an, /** @type {number} */ n) => { const { an: _a, ...x } = statutLoueur(an, /** @type {any} */ ({ avis, avisAvant: null, cases: {}, regle, liasse218: { centimes: n, statut: 'prouvee', maj: null },
+    declaration: lect({ cases: { '5NA': 0, '1AJ': 1111111 }, fois: { '1AJ': 1 }, eco: [{ raison: 'AIRBNB', brut: n, commissions: 0, transactions: 1 }] }), recettes: { total: n, biens: [], sources: [], manquantes: [] } })); return x; };
+  for (const [n, statut] of /** @type {[number, string][]} */ ([[3000000, 'LMP'], [2300000, 'LMNP'], [2300001, 'LMP']])) { assert.equal(s(2026, n).statut, statut); assert.deepEqual(s(2026, n), s(2025, n)); }
 });
 
 test('panne : base muette = le robot s\'arrête en erreur, rien n\'est écrit ; avis illisible = statut « à prouver », jamais « non »', async () => {

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../api/_pieces.js';
 import * as T from '../api/_pieces_taux.js';
-import { passerLent } from '../robots/pieces-lent.mjs';
+import { ligneJournal, passerLent } from '../robots/pieces-lent.mjs';
 import { readFileSync } from 'node:fs';
 
 const MOD = '2026-11-02T00:00:00Z';
@@ -166,7 +166,8 @@ test('point 1 (08/12) : robot de la voie lente : chaque erreur comptée par sa r
   };
   const c = await passerLent('fci', { appel, telecharger: async () => Buffer.from(''), dormir: async () => {}, ecrireJournal: () => {} });
   assert.equal(c.erreurs, 3);
-  assert.deepEqual(c.raisonsErreurs, { 'lien : OneDrive a répondu 400': 2, 'lien : boom …': 1 });
+  assert.deepEqual(c.raisonsErreurs, { 'lien : OneDrive a répondu 400': 2, 'lien : boom 01FRNT2NOKTXWLGLVDWNC23D2ZBAAPAEQD': 1 }, 'texte entier en mémoire');
+  assert.match(ligneJournal(c), /"raisonsErreurs":\{"lien : OneDrive a répondu 400":2,"lien : cause non affichée ici":1\}/, 'au journal : une phrase fixe');
 });
 
 test('08/12 : ancienne fiche « illisible : texte vide » relue une fois, la nouvelle jamais', async () => {

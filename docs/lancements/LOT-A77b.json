@@ -1,0 +1,166 @@
+{
+  "lot": "A77b",
+  "demande": [
+    "Action 77 : deuxième lot : partage de chaque échéance de prêt entre capital, intérêts, assurance et part privée, par écriture à la date de l'échéance",
+    "Action 77 : corriger avant tout branchement les quatre points MOYENS et les cinq FAIBLES de la relecture du lot A77a",
+    "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés"
+  ],
+  "existant": "compta/preuves/journal-lmnp.js (lot A77a, non branché) ; moteur commun compta/faits/journal.js inchangé ; lecteur unique des tableaux compta/preuves/prets-bilan.js › lireEcheances ; compta/preuves/prets-interets.js › interetsTableau (charge d'intérêts de l'exercice, dont intérêts différés et capitalisés) et controleBanque (échéance = débit au centime) ; compta/preuves/quote-part.js › partCentimes ; comptes des prêts dans config/classement.json › prets. Aucun de ces calculs n'est refait : le total des intérêts du journal doit égaler interetsTableau",
+  "preuve_de_fin": "Tests écrits avant le code, chiffres inventés, un par cas ; somme des intérêts passés au journal = interetsTableau × part, au centime ; module non branché, journal toujours « brouillon »",
+  "cas_reels": [
+    {
+      "cas": "Échéance débitée, tableau imprimé, prêt entièrement du bien loué",
+      "attendu": "ligne de banque entière au 164 (lot A77a), puis une écriture à la même date, source « echeance » + identifiant de la ligne : débit 661 des intérêts, débit 616 de l'assurance, crédit 164 du total des deux ; le 164 ne garde que le capital"
+    },
+    {
+      "cas": "Prêt dont une part seulement finance le bien loué (fraction prouvée)",
+      "attendu": "chaque montant × fraction, arrondi sur le cumul de l'exercice (part du cumul moins part du cumul d'avant) pour que la somme de l'année soit au centime celle de partCentimes sur le total ; le reste, capital compris, au 108 ; le 164 ne garde que la part du bien. Par échéance : débit 661 = part de la charge, débit 616 = part de l'assurance, débit 108 = débit de banque − part du capital − part des intérêts payés − part de l'assurance (par différence, jamais arrondi à part), crédit 164 = somme des trois. Échéance reportée sans débit : débit 661 et crédit 164 de la seule part du bien, rien au 108"
+    },
+    {
+      "cas": "Fraction absente, refusée, ou écrite en taux décimal",
+      "attendu": "aucune écriture de partage, ligne laissée au 164, « à prouver », raison dite. Prêt entier seulement si aucun de ses tableaux déclarés ne porte de clé quotePart ; clé présente sans fraction utilisable, ou clés différentes d'un tableau à l'autre : aucune écriture de partage, « à prouver ». Un prêt sans clé dont le bien figure dans quotesParts : « à prouver » aussi",
+      "piege": true
+    },
+    {
+      "cas": "Débit de banque différent de l'échéance imprimée, ou aucune échéance ce jour-là",
+      "attendu": "aucune écriture de partage, ligne au 164 « à prouver » avec la raison ; jamais un montant ajusté",
+      "piege": true
+    },
+    {
+      "cas": "Échéance rejetée puis représentée : débit, crédit, débit",
+      "attendu": "une échéance ne sert qu'à un seul débit ; un crédit du prêt n'est jamais partagé : dès qu'un crédit existe sur le prêt dans l'exercice, aucune écriture de partage pour ce prêt, toutes ses lignes restent « à prouver » (mis de côté dans ce lot)",
+      "piege": true
+    },
+    {
+      "cas": "Échéance avec intérêts due dans l'exercice, sans débit en banque",
+      "attendu": "aucune écriture de partage pour cette échéance ; prêt listé « échéance non débitée », raison au journal",
+      "piege": true
+    },
+    {
+      "cas": "Pause de prêt : intérêts reportés dans le capital restant dû (échéance différée)",
+      "attendu": "pas de ligne de banque ; écriture à la date de l'échéance : débit 661, crédit 164 des intérêts reportés ; lors du remboursement, les intérêts payés déjà passés en charge ne le sont pas une deuxième fois : charge de l'échéance = intérêts payés + variation des différés dus. Toute échéance d'un tableau « ca » qui ajoute ou rembourse des différés : écriture passée, mais 661 toujours « à prouver : des frais peuvent être compris dans les différés ». Source d'une échéance reportée : « echeance-differee|prêt|date » ; préfixes « echeance » et « echeance-differee » réservés, refusés dans les écritures reçues ; code du journal de partage lu dans la configuration"
+    },
+    {
+      "cas": "Intérêts différés tenus à part du capital restant, puis capitalisés",
+      "attendu": "mis de côté : aucune écriture pour ce prêt, « à prouver : intérêts différés hors du restant dû »",
+      "piege": true
+    },
+    {
+      "cas": "Frais, commission ou franchise dans l'échéance d'un prêt au bilan",
+      "attendu": "mis de côté : aucune écriture de partage pour ce prêt, « à prouver : frais à classer », aucun compte deviné",
+      "piege": true
+    },
+    {
+      "cas": "Assurance ou montant total non imprimés par la banque",
+      "attendu": "débit comparé à capital + intérêts seulement ; égal = partage sans assurance ; différent = « à prouver », jamais une assurance déduite par différence",
+      "piege": true
+    },
+    {
+      "cas": "Prêt à plusieurs tableaux successifs dans l'exercice (report, nouveau prêt)",
+      "attendu": "seules les échéances dans la période déclarée de chaque tableau ; périodes contiguës et sans chevauchement, sinon aucune écriture de partage ; différés dus au début repris de la dernière échéance retenue du tableau d'avant ; cumul des arrondis par clé de quote-part sur tout l'exercice, jamais par tableau ; total comparé à la somme des interetsTableau de chaque période, part appliquée une fois",
+      "piege": true
+    },
+    {
+      "cas": "Débit attendu par l'échéance imprimée",
+      "attendu": "débit attendu = capital + intérêts payés + assurance + frais imprimés. Débit attendu nul et différés qui varient = échéance reportée, écriture sans banque. Débit attendu non nul sans débit ce jour-là = « échéance non débitée », même pour du capital ou de l'assurance seuls, et total de l'exercice « incomplet ». Débit de banque un jour où le débit attendu est nul = « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Deux débits du même prêt le même jour ; échéance débitée le jour ouvré suivant",
+      "attendu": "deux débits du même prêt le même jour : aucun n'est partagé, les deux « à prouver » ; débit un autre jour que l'échéance : « à prouver », compté et affiché",
+      "piege": true
+    },
+    {
+      "cas": "Attestation d'intérêts de la banque différente des tableaux, ou non lue",
+      "attendu": "attestation déclarée pour le prêt et différente des tableaux, ou non lue : 661 « à prouver », jamais prouvé par le tableau seul",
+      "piege": true
+    },
+    {
+      "cas": "Prêt privé, sans compte au bilan",
+      "attendu": "ligne au 108 comme avant, aucune écriture de partage"
+    },
+    {
+      "cas": "Statut de l'écriture de partage",
+      "attendu": "661 « à prouver » tant que les à-nouveaux ne sont pas fournis ou qu'une dette d'à-nouveau reste ouverte (intérêts courus compris), sinon prouvé par le tableau et le débit ; la ligne de banque au 164 devient prouvée quand son échéance est retrouvée au centime. 616 : seulement l'assurance imprimée dans l'échéance de la banque ; « à prouver : assurance imposée par le prêteur à lire sur l'offre de prêt » tant que cette pièce n'est pas lue. Assurance prélevée à part : hors de ce partage"
+    },
+    {
+      "cas": "Tableaux non fournis, tableau illisible, deux échéances à la même date, montant non entier, prêt inconnu",
+      "attendu": "aucune écriture de partage, lignes laissées à leur compte du lot A77a, « à prouver », raison ; jamais une exception. L'écriture de partage n'existe que si la ligne de banque entière est elle-même écrite au compte 164 de ce prêt ; ligne restée au compte d'attente 471 (prêt inconnu, prêt à plusieurs comptes, classement à prouver ou incohérent), au 108, en double ou illisible : aucune écriture de partage, la ligne reste où le lot A77a l'a mise. interetsTableau refuse le tableau : aucune écriture de partage pour ce prêt, raison recopiée",
+      "piege": true
+    },
+    {
+      "cas": "Deux prêts débités le même jour du même montant",
+      "attendu": "chaque ligne suit son prêt par la règle de classement, jamais par le montant",
+      "piege": true
+    },
+    {
+      "cas": "Total de l'exercice par prêt",
+      "attendu": "rendu à part : intérêts, assurance, capital et part privée ; intérêts = interetsTableau × fraction, au centime, quand toutes les échéances sont passées ; sinon « incomplet », jamais un total présenté comme entier. Le solde du 164 peut différer d'un centime de partCentimes(restant dû au 31/12) : écart affiché, jamais corrigé en silence"
+    },
+    {
+      "cas": "Correction M1 : ligne reliée à plusieurs pièces dont une sans bien lu",
+      "attendu": "règle sans bien et plus de pièces que de biens lus : « à prouver : bien non lu sur une pièce »",
+      "piege": true
+    },
+    {
+      "cas": "Correction M2 : compte 512, 58, 471 ou carte autre que ceux de la configuration",
+      "attendu": "refusé par racine (512, 58, 471) dans les à-nouveaux et les écritures reçues, listé, comme les comptes configurés",
+      "piege": true
+    },
+    {
+      "cas": "Correction M3 : bien à usage mixte dont la part est maintenant écrite",
+      "attendu": "dépense encore « à prouver : part privée à retirer » tant que l'écriture du 31/12 n'existe pas (lot suivant) : tout bien présent dans quotesParts, avec ou sans fraction, hors clés de prêt. Ne s'applique pas aux écritures de partage des prêts, dont la part privée est déjà sortie",
+      "piege": true
+    },
+    {
+      "cas": "Correction M4 : solde d'ouverture ou de fin différent du relevé qui commence le 1er janvier ou finit le 31 décembre",
+      "attendu": "contrôle de banque faux, aucune clôture, raison au journal",
+      "piege": true
+    },
+    {
+      "cas": "Corrections FAIBLES : tiers distingués par leur seul libellé ; écriture reçue mal formée ; liste d'à-nouveaux vide ; relevé hors exercice ; source « ouverture » réservée",
+      "attendu": "clé du tiers = numéro sinon libellé ; écriture refusée et listée, le reste du journal est rendu ; liste vide = « non fournis » ; « hors exercice », ignoré du contrôle ; source réservée refusée",
+      "piege": true
+    },
+    {
+      "cas": "Relance ou entrées dans un autre ordre",
+      "attendu": "mêmes écritures, mêmes numéros, même empreinte"
+    },
+    {
+      "cas": "Autre exercice, autre prêt, autre bien",
+      "attendu": "tout vient des entrées et de la configuration ; aucun nom, montant ni année dans le code"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Tableau ou échéance illisible : aucune écriture de partage pour ce prêt, raison listée, lignes laissées au 164 « à prouver »",
+    "service_sature": "Fonction pure, aucun service ; une panne rend { erreur } à part",
+    "donnee_absente": "Tableaux absents : journal du lot A77a inchangé, raison « échéanciers non fournis »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a6356e6f0c212af4e",
+    "verdict": "pro",
+    "avis": "Deux « non en l'état », levés par des phrases dictées : « la fiche passe à pro si les phrases G1 à G4 et M1 à M6 sont recopiées telles quelles », de même pour la règle, « aucun nouvel avis nécessaire ». Phrases recopiées. Calculs vérifiés par lui avec les vrais lecteurs : échéance normale, fraction 1/3 sur douze mois, pause et remboursement des différés, somme des charges = interetsTableau."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A77a codé et relu « pro » le 23/12 ; lecture des tableaux de prêt en ligne depuis les lots A-4b, A-4c et A-19b"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/journal-lmnp.js (à ce fil), un nouveau fichier compta/preuves/journal-prets.js, un test, clé lmnp de config/journal-entites.json ; lecteurs de tableaux et moteur non touchés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Forme des échéances lue dans prets-bilan.js (date, capital, interets, differes, capitalises, assurance, frais, total) ; tests sur données inventées de même forme"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Intérêts comptés deux fois (différés, intérêts courus) : charge = intérêts payés + variation des différés, égalité exigée avec interetsTableau, intérêts courus et leur extourne hors de ce lot et dits ; arrondi de la part : sur le cumul ; montant ajusté : interdit ; journal toujours « brouillon »"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Module non branché : git revert du lot, aucun effet en ligne ni donnée modifiée"
+    }
+  }
+}

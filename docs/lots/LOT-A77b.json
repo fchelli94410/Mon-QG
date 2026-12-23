@@ -1,0 +1,174 @@
+{
+  "lot": "A77b",
+  "objet": "Partage des échéances de prêt dans le journal LMNP et corrections du lot A77a, non branché",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a1481f3019395ac2c, ae8b7936de88a9e9d et a7d178dd9906d6a40",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "b9a8e449873a0b75a713c3557ff166e5b03f1f0b",
+  "relu": "4ee023863fd3d94469c26dedb19fb1e99f97964d",
+  "rapport": "docs/lots/LOT-A77b-relecture.md",
+  "rapport_sha256": "c2e6324d0a7522b29afa91cce3c3689c7c1bcaef1e284141d41df1eaffff226e",
+  "regles_comptables": [
+    "lmnp-echeance-pret"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : deuxième lot : partage de chaque échéance de prêt entre capital, intérêts, assurance et part privée, par écriture à la date de l'échéance",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « échéance normale : intérêts et assurance sortis du 164, qui ne garde que le capital » et « quote-part : arrondi sur le cumul, reste au 108 par différence, total de l'année au centime » et « pause : charge à la date reportée, 164 augmenté, jamais comptée deux fois au remboursement »"
+      },
+      {
+        "demande": "Action 77 : corriger avant tout branchement les quatre points MOYENS et les cinq FAIBLES de la relecture du lot A77a",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « M1 : plus de pièces que de biens lus = à prouver » et « M2 : tout compte 512, 58 ou 471 refusé dans les à-nouveaux et les écritures reçues » et « M3 : bien à usage mixte, même avec sa part écrite : dépense à prouver » et « M4 : solde fourni différent du relevé du 1er janvier ou du 31 décembre : pas de clôture » et « FAIBLES : tiers par libellé, écriture mal formée, liste vide, relevé hors exercice, sources réservées »"
+      },
+      {
+        "demande": "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés",
+        "fait": true,
+        "preuve": "module non branché, chiffres inventés ; action 77 non cochée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Échéance débitée, tableau imprimé, prêt entièrement du bien loué",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « échéance normale : intérêts et assurance sortis du 164, qui ne garde que le capital »"
+      },
+      {
+        "cas": "Prêt dont une part seulement finance le bien loué (fraction prouvée)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « quote-part : arrondi sur le cumul, reste au 108 par différence, total de l'année au centime » et « restant dû × part du bien ; deux prêts sur un compte comparés ensemble »"
+      },
+      {
+        "cas": "Fraction absente, refusée, ou écrite en taux décimal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « quote-part absente, refusée, en taux, ou bien à usage mixte sans clé : rien de partagé »"
+      },
+      {
+        "cas": "Débit de banque différent de l'échéance imprimée, ou aucune échéance ce jour-là",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « débit différent, autre jour, deux débits le même jour, crédit : jamais un montant ajusté »"
+      },
+      {
+        "cas": "Échéance rejetée puis représentée : débit, crédit, débit",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « crédit ou deuxième débit du prêt pas écrit à son compte : jamais ignoré » et « échéance peut-être rendue : toutes les jambes à prouver ; crédit prouvé du même montant : aucun doute »"
+      },
+      {
+        "cas": "Échéance avec intérêts due dans l'exercice, sans débit en banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « échéance due sans débit, même en capital ou assurance seuls : incomplet, dit »"
+      },
+      {
+        "cas": "Pause de prêt : intérêts reportés dans le capital restant dû (échéance différée)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « pause : charge à la date reportée, 164 augmenté, jamais comptée deux fois au remboursement »"
+      },
+      {
+        "cas": "Intérêts différés tenus à part du capital restant, puis capitalisés",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « mis de côté : différés hors du restant dû, frais ; assurance non imprimée jamais déduite par différence » et « tableaux « ca » successifs : différés non raccordés = rien de partagé ; raccordés = une seule fois »"
+      },
+      {
+        "cas": "Frais, commission ou franchise dans l'échéance d'un prêt au bilan",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « mis de côté : différés hors du restant dû, frais ; assurance non imprimée jamais déduite par différence »"
+      },
+      {
+        "cas": "Assurance ou montant total non imprimés par la banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « mis de côté : différés hors du restant dû, frais ; assurance non imprimée jamais déduite par différence »"
+      },
+      {
+        "cas": "Prêt à plusieurs tableaux successifs dans l'exercice (report, nouveau prêt)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « tableaux successifs : chaque échéance une fois, dans la période de son tableau ; trou ou clés différentes : refus » et « tableaux « ca » successifs : différés non raccordés = rien de partagé ; raccordés = une seule fois » et « restant dû non raccordé entre deux tableaux, ou déblocage dans l'exercice : prêt refusé »"
+      },
+      {
+        "cas": "Débit attendu par l'échéance imprimée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « échéance due sans débit, même en capital ou assurance seuls : incomplet, dit »"
+      },
+      {
+        "cas": "Deux débits du même prêt le même jour ; échéance débitée le jour ouvré suivant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « débit différent, autre jour, deux débits le même jour, crédit : jamais un montant ajusté »"
+      },
+      {
+        "cas": "Attestation d'intérêts de la banque différente des tableaux, ou non lue",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « attestation de la banque contraire ou non lue, à-nouveaux absents, dette ouverte : 661 à prouver »"
+      },
+      {
+        "cas": "Prêt privé, sans compte au bilan",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « ligne qui n'est pas au 164 : prêt privé, à plusieurs comptes, classement à prouver, double : aucun partage »"
+      },
+      {
+        "cas": "Statut de l'écriture de partage",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « échéance normale : intérêts et assurance sortis du 164, qui ne garde que le capital » et « attestation de la banque contraire ou non lue, à-nouveaux absents, dette ouverte : 661 à prouver » et « échéance peut-être rendue : toutes les jambes à prouver ; crédit prouvé du même montant : aucun doute »"
+      },
+      {
+        "cas": "Tableaux non fournis, tableau illisible, deux échéances à la même date, montant non entier, prêt inconnu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « tableaux non fournis, illisibles, doublés, refusés par interetsTableau : lignes laissées, jamais une exception » et « période d'un tableau, même unique, mal écrite : prêt refusé »"
+      },
+      {
+        "cas": "Deux prêts débités le même jour du même montant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « deux prêts débités le même jour du même montant : chacun son échéancier »"
+      },
+      {
+        "cas": "Total de l'exercice par prêt",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « année non couverte par les tableaux : jamais complète »"
+      },
+      {
+        "cas": "Correction M1 : ligne reliée à plusieurs pièces dont une sans bien lu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « M1 : plus de pièces que de biens lus = à prouver »"
+      },
+      {
+        "cas": "Correction M2 : compte 512, 58, 471 ou carte autre que ceux de la configuration",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « M2 : tout compte 512, 58 ou 471 refusé dans les à-nouveaux et les écritures reçues »"
+      },
+      {
+        "cas": "Correction M3 : bien à usage mixte dont la part est maintenant écrite",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « M3 : bien à usage mixte, même avec sa part écrite : dépense à prouver » et « bien à usage mixte connu par la seule liste, liste non fournie ou bien du prêt non lu : prêt sans clé à prouver »"
+      },
+      {
+        "cas": "Correction M4 : solde d'ouverture ou de fin différent du relevé qui commence le 1er janvier ou finit le 31 décembre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « M4 : solde fourni différent du relevé du 1er janvier ou du 31 décembre : pas de clôture »"
+      },
+      {
+        "cas": "Corrections FAIBLES : tiers distingués par leur seul libellé ; écriture reçue mal formée ; liste d'à-nouveaux vide ; relevé hors exercice ; source « ouverture » réservée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « FAIBLES : tiers par libellé, écriture mal formée, liste vide, relevé hors exercice, sources réservées »"
+      },
+      {
+        "cas": "Relance ou entrées dans un autre ordre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « ordre des entrées sans effet ; autre exercice »"
+      },
+      {
+        "cas": "Autre exercice, autre prêt, autre bien",
+        "fait": true,
+        "preuve": "tests/compta-lotA77b.test.js, « ordre des entrées sans effet ; autre exercice » et « un prêt mal déclaré ne fait pas perdre les autres ; prêt en double ; prêt au bilan sans rien »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77b.test.js, « tableaux non fournis, illisibles, doublés, refusés par interetsTableau : lignes laissées, jamais une exception »",
+      "service_sature": "tests/compta-lotA77b.test.js, « tableaux non fournis, illisibles, doublés, refusés par interetsTableau : lignes laissées, jamais une exception »",
+      "donnee_absente": "tests/compta-lotA77b.test.js, « tableaux non fournis, illisibles, doublés, refusés par interetsTableau : lignes laissées, jamais une exception »"
+    },
+    "tests": "npm test par parties sur les lots A77b et A77c réunis : 7456 réussis, 0 échec, 140 sautés (23/12/2026)",
+    "retour_arriere": "git revert du lot par la recette : module non branché, aucun effet en ligne ni donnée modifiée",
+    "controle_en_ligne": "Module non branché : après la mise en ligne, vérifier que l'appli répond et que rien n'a changé dans la liasse ; les écritures réelles seront contrôlées au branchement"
+  }
+}

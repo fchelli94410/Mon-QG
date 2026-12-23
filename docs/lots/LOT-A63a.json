@@ -1,0 +1,182 @@
+{
+  "lot": "A63a",
+  "objet": "FEC du cabinet comparé compte par compte au journal LMNP, causes en liste fermée, non branché",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a63b8ecc0ec3f8e21 et a7d178dd9906d6a40",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "26a06c112c7042a6c21c7e87147e5b672a6f1ac9",
+  "relu": "89a7d025394470138470df18940b255fb36cfa4e",
+  "rapport": "docs/lots/LOT-A63a-relecture.md",
+  "rapport_sha256": "c29c8e29220f11504232d9bbb16084172c1554822b3f4fa512e527f5490eab44",
+  "regles_comptables": "aucune : contrôle interne, le cabinet n'est qu'une comparaison ; le lot ne change ni n'ajoute de règle comptable",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 63 : chaque compte du FEC du cabinet comparé au journal de l'appli : débit, crédit et solde au centime, ou écart avec sa cause ; 0 écart sans cause",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « compte égal : « égal » et « prouvé » séparés » et « écart : lignes restées seules des deux côtés, somme au centime, montant de la cause jamais saisi » et « compte d'un seul côté : écart entier, jamais prouvé »"
+      },
+      {
+        "demande": "Action 63, règle 77(a) : comptes 512 de passage hors comparaison ; 108 comparé en solde, et en débit et crédit après neutralisation des écritures de passage ; comptes 10, 11 et 12 comparés ensemble",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « écritures de passage et lignes personnelles : retirées, solde du 108 inchangé ; à prouver = listées » et « comptes 10, 11, 12 ensemble, 108 toujours seul ; à-nouveaux repris = copie, jamais prouvés »"
+      },
+      {
+        "demande": "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés",
+        "fait": true,
+        "preuve": "module non branché, chiffres inventés ; action 63 non cochée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Compte égal en débit, crédit et solde, avec des lignes toutes prouvées, ou non",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « compte égal : « égal » et « prouvé » séparés »"
+      },
+      {
+        "cas": "Écart sur un compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « écart : lignes restées seules des deux côtés, somme au centime, montant de la cause jamais saisi »"
+      },
+      {
+        "cas": "Cause d'un écart",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « cause refusée : hors liste, « divers », sans motif, ligne inconnue ou citée deux fois » et « cause sans pièce, pièce inconnue, ligne à prouver : « à prouver », jamais expliquée »"
+      },
+      {
+        "cas": "Cause hors de la liste fermée, sans motif écrit, ou « divers »",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « cause refusée : hors liste, « divers », sans motif, ligne inconnue ou citée deux fois »"
+      },
+      {
+        "cas": "Cause sans pièce citée",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « cause sans pièce, pièce inconnue, ligne à prouver : « à prouver », jamais expliquée »"
+      },
+      {
+        "cas": "Cause qui cite une ligne inconnue, ou une ligne déjà citée par une autre cause",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « cause refusée : hors liste, « divers », sans motif, ligne inconnue ou citée deux fois »"
+      },
+      {
+        "cas": "Contrôles propres à certaines causes",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « oubli et double : un seul côté ; mauvaise année : date de la pièce » et « vente nette contre vente brute et commission : somme nulle, effet nul sur le résultat » et « classement : mêmes débits et crédits des deux côtés » et « charge ou immobilisation : effet sur le résultat affiché » et « clé, prêt, amortissement : comptes et bien exigés » et « chaque contrôle de cause, refusé pour sa seule raison »"
+      },
+      {
+        "cas": "Vente nette chez le cabinet, vente brute et commission dans l'appli",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « vente nette contre vente brute et commission : somme nulle, effet nul sur le résultat »"
+      },
+      {
+        "cas": "Deux lignes identiques chez le cabinet, une seule dans l'appli (charge en double)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « charge en double chez le cabinet : une cause ne vide pas un écart » et « double : une autre ligne du cabinet de même montant et de même classe est exigée ; motif de plusieurs mots » et « double : la jumelle ne doit être citée par aucune cause ; crédit, côté et montant exacts »"
+      },
+      {
+        "cas": "Même solde, causes qui se compensent",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « toute cause est de somme nulle, 108 compris » et « arrondi : par paire, moins d'un euro, jamais sur la somme »"
+      },
+      {
+        "cas": "Même montant rapproché à des dates très éloignées",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « date la plus proche d'abord ; date éloignée comptée » et « virement interne : deux comptes différents, délai à la limite »"
+      },
+      {
+        "cas": "Compte présent d'un seul côté",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « compte d'un seul côté : écart entier, jamais prouvé »"
+      },
+      {
+        "cas": "Comptes 512 de passage de l'appli, absents du FEC du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « écritures de passage et lignes personnelles : retirées, solde du 108 inchangé ; à prouver = listées »"
+      },
+      {
+        "cas": "Ligne personnelle : 512 contre 108",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « écritures de passage et lignes personnelles : retirées, solde du 108 inchangé ; à prouver = listées »"
+      },
+      {
+        "cas": "Virement entre deux comptes suivis (580)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « virements internes : retirés par paire ; seul ou trop loin = écart » et « virements : montants opposés seulement, la paire la plus proche d'abord » et « virement interne : deux comptes différents, délai à la limite »"
+      },
+      {
+        "cas": "Compte 512 non soldé au 31 décembre (clôture non faite)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « banque non contrôlée : comparaison incomplète, 108 jamais prouvé » et « compte de banque non soldé, sans raison du journal : 108 jamais prouvé, jamais fini »"
+      },
+      {
+        "cas": "Écritures du cabinet passées puis annulées",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « écritures annulées : groupe retiré seulement s'il fait zéro compte par compte » et « écriture annulée ou virement retirés avec une jambe à prouver : listés, 108 jamais prouvé ; groupes admis rendus »"
+      },
+      {
+        "cas": "Comptes 10, 11 et 12",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « comptes 10, 11, 12 ensemble, 108 toujours seul ; à-nouveaux repris = copie, jamais prouvés » et « comptes 11 avec 10 et 12 ; regroupement d'une ligne contre une refusé ; identifiant de cause en double ; motif »"
+      },
+      {
+        "cas": "Compte du cabinet et compte de l'appli différents pour la même nature (subdivision)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « classement : mêmes débits et crédits des deux côtés » et « correspondance du 108 : le doute suit ; autre classe ou 108 mêlé : refusée » et « correspondance : deux premiers chiffres égaux exigés »"
+      },
+      {
+        "cas": "Comptes d'attente 471, carte 467 ou écriture refusée encore ouverts dans l'appli",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « carte soldée remplacée comme les 512 ; non soldée, attente : écart » et « toute raison du journal empêche « fini » ; statut inconnu jamais prouvé »"
+      },
+      {
+        "cas": "Somme de tous les écarts de solde",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « résultat : passage du cabinet à l'appli cause par cause, à prouver tant que brouillon ; aucun sous-total « corrigé » »"
+      },
+      {
+        "cas": "FEC illisible : ligne au montant, compte, journal ou date illisible, écriture déséquilibrée, ligne hors de l'exercice, identifiant en double",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « FEC ou journal illisible, absent, hostile : erreur, jamais une comparaison partielle ni une exception »"
+      },
+      {
+        "cas": "Résultat avant et après écarts",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « résultat : passage du cabinet à l'appli cause par cause, à prouver tant que brouillon ; aucun sous-total « corrigé » » et « fini et résultat prouvé : seulement sans aucune raison ouverte »"
+      },
+      {
+        "cas": "Même chose avec les entrées dans un autre ordre, ou relancée",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « ordre des entrées sans effet ; autre exercice »"
+      },
+      {
+        "cas": "Autre exercice, autre cabinet, autres comptes",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « ordre des entrées sans effet ; autre exercice »"
+      },
+      {
+        "cas": "Une ligne du cabinet contre plusieurs lignes de l'appli, ou l'inverse (total du mois)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « regroupement : une ligne contre plusieurs, même compte, même sens, sommes égales » et « comptes 11 avec 10 et 12 ; regroupement d'une ligne contre une refusé ; identifiant de cause en double ; motif »"
+      },
+      {
+        "cas": "Dotation différente (base, durée, jours)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « clé, prêt, amortissement : comptes et bien exigés »"
+      },
+      {
+        "cas": "À-nouveaux de l'appli repris du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA63a.test.js, « comptes 10, 11, 12 ensemble, 108 toujours seul ; à-nouveaux repris = copie, jamais prouvés » et « à-nouveau copié, cité ou annulé : à prouver tant que l'ouverture n'est pas prouvée »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA63a.test.js, « FEC ou journal illisible, absent, hostile : erreur, jamais une comparaison partielle ni une exception » et « objet hostile : { erreur }, jamais une exception »",
+      "service_sature": "tests/compta-lotA63a.test.js, « FEC ou journal illisible, absent, hostile : erreur, jamais une comparaison partielle ni une exception » et « objet hostile : { erreur }, jamais une exception »",
+      "donnee_absente": "tests/compta-lotA63a.test.js, « FEC ou journal illisible, absent, hostile : erreur, jamais une comparaison partielle ni une exception »"
+    },
+    "tests": "49 tests du lot réussis, 0 échec ; npm test entier des lots A77b et A77c : 7456 réussis, 0 échec, 140 sautés ; la recette relance tout (23/12/2026)",
+    "retour_arriere": "git revert du lot par la recette : module non branché, aucun effet en ligne ni donnée modifiée",
+    "controle_en_ligne": "Module non branché : après la mise en ligne, vérifier que l'appli répond et que rien n'a changé dans la liasse ; les écarts réels seront contrôlés au branchement"
+  }
+}

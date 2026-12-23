@@ -859,7 +859,50 @@
     "cause_non_passee": "charge payée d'avance non passée par le cabinet, à prouver",
     "cause_differente": "charges payées d'avance du FEC différentes du calcul sur les pièces, à prouver",
     "cause_ouverture": "effet d'ouverture de l'exercice précédent non chiffré : écart à ne pas porter au résultat en l'état",
-    "cause_dettes": "à prouver : dettes de fin d'année non calculées par l'appli ; solde du FEC non vérifié, des dettes connues peuvent y manquer"
+    "cause_dettes": "à prouver : solde du FEC seulement ici ; calcul de l'appli et causes de l'écart dans fin_lmnp.dettes_cloture ; des dettes connues peuvent y manquer"
+  },
+  "dettes_cloture": {
+    "regle": "Lot A24g (action 24, 23/12/2026) : dettes fournisseurs à la clôture (401, 408), compta/preuves/dettes-cloture.js. 401 = facture reçue à la clôture, 408 = facture non parvenue (comptes du plan comptable, texte officiel non lu : à prouver). Comptée seulement avec la facture ET son paiement trouvé en banque après la clôture. delai_facture : jours au plus entre la facture et le débit ; recul : jours de relevés lus après le débit, pour voir un second débit au même prix.",
+    "delai_facture": 90,
+    "recul": 35,
+    "transfert": "(?:^| )(?:vir|virement|prlv|prelevement)(?: |$)",
+    "types_suivants": ["facture", "ticket", "appel-fonds"],
+    "raisons": {
+      "date": "date de la pièce non lue",
+      "montant": "montant non vérifié",
+      "vendeur": "vendeur non lu",
+      "plateforme": "commission retenue sur le versement : pas une dette",
+      "immobilisation": "immobilisation : fournisseur d'immobilisation (404), pas une dette de charge",
+      "bien": "bien non lu ou commun",
+      "part": "part à prouver",
+      "lien": "lien de paiement non lu ou en double",
+      "syndic": "appel ou régularisation du syndic non relié : à prouver",
+      "recurrent": "montant récurrent : à prouver (même montant et même vendeur sur un autre débit ou une autre pièce)",
+      "sans_paiement": "à prouver : aucun paiement trouvé après la clôture (l'absence de paiement ne prouve pas une dette)",
+      "banque_suivante": "à prouver : banque de l'année suivante non lue",
+      "carte": "à prouver : le débit n'est ni un virement ni un prélèvement (un achat par carte peut dater d'avant la clôture)",
+      "nom": "à prouver : le libellé de banque ne porte pas tous les mots du vendeur",
+      "debit_partage": "à prouver : le même débit irait à deux factures",
+      "trop_tard": "à prouver : débit trop éloigné de la date de la facture",
+      "recul": "à prouver : relevés pas encore lus assez loin",
+      "service": "pièce de l'année suivante qui imprime l'exercice : service de l'exercice à prouver"
+    },
+    "causes": {
+      "appli": "dette non passée par le cabinet, ou passée comme payée par l'exploitant : à prouver",
+      "appli_solde": "dette non retrouvée ligne à ligne dans le FEC, dont une part du solde n'est pas expliquée : à prouver",
+      "cabinet": "aucune pièce retenue pour ce montant (facture absente des pièces de l'exercice ou à part) : à prouver",
+      "solde": "solde non expliqué ligne à ligne",
+      "montant_seul": "écriture du cabinet rapprochée par le montant seul : à prouver"
+    },
+    "provisoire": "total provisoire : pièces à part non comptées, d'autres dettes peuvent manquer",
+    "sans_total": {
+      "immobilisations": "liste des immobilisations non lue : aucun total",
+      "banque": "banque de l'exercice non complète : aucun total ni écart",
+      "suivantes": "banque de l'année suivante non lue ou vide : aucun total ni écart",
+      "liens": "liens de paiement non lus : aucun total",
+      "fec": "FEC de l'exercice absent, vide ou illisible : solde non comparé"
+    },
+    "anterieures": "paiement non relié : datées plus tôt dans l'exercice, jamais dites dues"
   },
   "dotations": {
     "version": "dotations-1",
