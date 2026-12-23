@@ -208,9 +208,9 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : la recette refuse toute baisse du compteur ; tableau règle ↔ test sans trou.
 71. ⬜ FEC conforme (LPF art. A47 A-1) pour LMNP, FCI et Chelsy : 2025 prévu le 05/01/2027 ; 2026 prévu le 31/03/2027, après 44, 45b et 46.
    - Fini quand : contrôle des 18 colonnes, ordre chronologique, numérotation continue, équilibre par écriture et par journal ; 0 erreur.
-52. ⬜ Sécurité : aucun montant, relevé, nom ou numéro de compte dans le dépôt public ; banques et impôts en lecture seule. Prévu : 23/12 (scan), reste le 29/12. Reste ouverte jusqu'au dépôt privé, choisi par Franck le 22/12 : les anciennes versions du code gardent les données.
+52. ⬜ Sécurité : aucun montant, relevé, nom ou numéro de compte dans le dépôt public ; banques et impôts en lecture seule. Prévu : 23/12 (scan), reste le 29/12. Reste ouverte jusqu'au passage en dépôt privé, choisi par Franck le 22/12.
    - Fini quand : contrôle automatique en recette vert ; scan de tout l'historique git = 0 donnée réelle en clair, ou dépôt privé (accord de Franck) ; remède écrit avant le scan (dépôt privé ou historique réécrit, puis secrets changés ; accord de Franck demandé une seule fois, sous forme de choix) ; contrôle RLS Supabase à 0 erreur ; secret des empreintes sauvegardé.
-72. ⬜ (partie de 52) Fichiers config sans montants ni noms (config/fci.json et autres ; règle 25 de REFERENCE, signalé par le fil FCI le 21/12). Prévu : 29/12.
+72. ✅ (partie de 52) Fichiers config sans montants ni noms (config/fci.json et autres ; règle 25 de REFERENCE, signalé par le fil FCI le 21/12). Prévu : 29/12. Réel : 23/12.
    - Fini quand : 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base.
 73. ✅ Sauvegarde et restauration, avant les écritures de masse des blocs A, B, C. Prévu : 21/12. Réel : 23/12.
    - Fini quand : la dernière sauvegarde restaurée dans une base de test, le juge 2025 rejoué, compteur identique ; refait tous les 7 jours (métrique 14).

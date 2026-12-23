@@ -103,8 +103,8 @@ test('journal des mails : pièce jointe rangée (par la clé du mail ou par le s
   const carte = texteVersLiens(liensVersTexte([{ mid: 'AAMk-un', chemin: '01 - Immobilier/11.LMNP/LMNP26/Arles/2026-11-16 - Facture.pdf' }]));
   assert.equal(Object.keys(carte)[0], cleCourte('AAMk-un'));
   assert.equal(ceQuiAEteFait({ id: 'AAMk-un', sujet: 'x', rangeDans: 'Immobilier' }, carte, []), 'Pièce jointe rangée : LMNP26/Arles/2026-11-16 - Facture.pdf · Mail rangé dans Immobilier');
-  const anciens = ['OneDrive/04 - Quotidien/Pièces jointes reçues/2026-11/2026-11-16 - AISSETA DABO - RE- Prêt 06146137 - attestation des inté (attestation).pdf'];
-  assert.match(ceQuiAEteFait({ id: 'autre', sujet: 'RE: Prêt 06146137 - attestation des intérêts payés en 2025', rangeDans: 'Archive' }, {}, anciens), /^Pièce jointe rangée : Pièces jointes reçues\/2026-11\/.*· Mail rangé dans Archive$/);
+  const anciens = ['OneDrive/04 - Quotidien/Pièces jointes reçues/2026-11/2026-11-16 - CLAIRE EXEMPLE - RE- Prêt 07000001 - attestation des inté (attestation).pdf'];
+  assert.match(ceQuiAEteFait({ id: 'autre', sujet: 'RE: Prêt 07000001 - attestation des intérêts payés en 2025', rangeDans: 'Archive' }, {}, anciens), /^Pièce jointe rangée : Pièces jointes reçues\/2026-11\/.*· Mail rangé dans Archive$/);
   assert.equal(ceQuiAEteFait({ id: 'x', sujet: 'Bonjour', rangeDans: '' }, {}, anciens), '');
 });
 

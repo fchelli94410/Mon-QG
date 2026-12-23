@@ -337,10 +337,10 @@ test('B : « même chose que… ? » entre deux tâches sans aucun mot commun es
     const base = baseMemoire({
       qg_taches: [{ id: 't1', titre: 'Mettre les mots de passe des sites dans l’outil LMNP', statut: 'ouverte' }, { id: 't2', titre: 'Décider l’organisation des comptes bunq (LMNP)', statut: 'ouverte' },
         { id: 't3', titre: 'Facture Saur Arles', statut: 'ouverte' }, { id: 't4', titre: 'Payer la facture Saur', statut: 'ouverte' }],
-      qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Confirmation de fuite radiateur', contact: 'Kimberly', statut: 'ouverte', cle: 'a:k' }],
+      qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Confirmation de fuite radiateur', contact: 'Wendy', statut: 'ouverte', cle: 'a:k' }],
       qg_questions: [
         { id: 'qa', cle: 'x:a', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:47:00Z', choix: ['Oui', 'Non'], texte: 'Même chose ?', action: { type: 'reunir_taches', garder: 't2', retirer: 't1' }, contexte: {} },
-        { id: 'qb', cle: 'x:b', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:48:00Z', choix: ['Oui', 'Non'], texte: 'Kimberly a écrit « Re: Please park properly in space 29 » : c’est la réponse ?', action: { type: 'fermer_relance', relance: 'r1', mail: 'm' }, contexte: { objet: 'Re: Please park properly in space 29 (red car).' } },
+        { id: 'qb', cle: 'x:b', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:48:00Z', choix: ['Oui', 'Non'], texte: 'Wendy a écrit « Re: Please park properly in space 29 » : c’est la réponse ?', action: { type: 'fermer_relance', relance: 'r1', mail: 'm' }, contexte: { objet: 'Re: Please park properly in space 29 (red car).' } },
         { id: 'qc', cle: 'x:c', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:49:00Z', choix: ['Oui', 'Non'], texte: 'Même chose ?', action: { type: 'reunir_taches', garder: 't3', retirer: 't4' }, contexte: {} }
       ] });
     const c = coeur({ base, aujourdhui: () => JOUR });

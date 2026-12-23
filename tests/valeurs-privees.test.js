@@ -108,14 +108,14 @@ test('52b-3 : le compte est bien formé : restes seulement dans tests/ et docs/,
 
 // ——— Formes vues, sur un réglage inventé.
 const INVENTE = JSON.stringify({ valeurs: { a: { mail: 'jeanne.exemple@exemple.fr', compte: 'compte 40718293655', rue: '12 rue des Exemples, Ville', solde: 4321.98, taxe: 6543.2, part: 7891, bis: 34567, rond: 12000, an: 2042, note: 'payé 1 234,56 € puis 87,65 €, impôt 5 678 €' } } }); // inventé
-const v0 = valeursPrivees([INVENTE], ['72fb7fa5901adf3b'], ['Paul', 'Exemple']); // empreinte de « zoubida »
+const v0 = valeursPrivees([INVENTE], ['7136c9efacb75770'], ['Paul', 'Exemple']); // empreinte de « capucine »
 
 test('52b-4 : chaque forme d’une valeur est vue ; format, chiffre rond, petit montant, SIREN et nom de l’utilisateur sont permis', () => {
   for (const [l, g] of /** @type {[string, string][]} */ ([['// écrit à Jeanne.Exemple@exemple.fr', 'adresse mail'], ['re: jeanne\\.exemple@exemple\\.fr', 'adresse mail'], ['IBAN 4071 8293 655', 'numéro'], ['n° 40718293655', 'numéro'],
     ['au 12, rue des exemples', 'adresse postale'], ['soit 4 321,98 €', 'montant'], ['soit 4\u202f321,98', 'montant'], ['4321.98', 'montant'], ['4.321,98', 'montant'], ['4,321.98', 'montant'], ['x: 432198,', 'montant'], ['x: 123_456', 'montant'], ['-1234,56', 'montant'], // inventé
     ['[1,4321.98]', 'montant'], ['[4321.98,7]', 'montant'], ['a,4321.98,b', 'montant'], ['[-432198,12]', 'montant'], ['x = 6543.2;', 'montant'], ['6 543,20 €', 'montant'], ['le 12 4 321,98', 'montant'], ['4 321,98 87,65', 'montant'], // inventé
     ['5 678 €', 'montant entier'], ['7 891', 'montant entier'], ['7891 €', 'montant entier'], ['7.891,00', 'montant entier'], ['34567', 'montant entier'], ['3456700', 'montant entier'], ['4071-8293  655', 'numéro'], // inventé
-    ['bail de Zoubida', 'nom'], ['BAIL ZOUBIDA', 'nom']])) assert.deepEqual(genres(l, v0, false), [g], l);
+    ['bail de Capucine', 'nom'], ['BAIL CAPUCINE', 'nom']])) assert.deepEqual(genres(l, v0, false), [g], l);
   for (const l of ['« 9 876,54 € »', '4 321,97', '4 321 €', '87,65 €', 'x@exemple.fr', 'M. Paul Exemple', '14321,98', '2026-12-23', 'a4321980', '7891', '{7,891}', 'n° 2026-34567', '12 000 €', 'case 2042', '7 891 € // inventé']) assert.deepEqual(genres(l, v0, / inventé$/.test(l)), [], l); // inventé
   assert.deepEqual(genres('4 321,98 € // inventé', v0), ['montant'], 'à centimes : jamais une coïncidence'); // inventé
   assert.deepEqual(genres('5 678 €', valeursPrivees([INVENTE], [], [], ['{"seuil": "5 678 €"}'])), [], 'déjà dans un réglage public');
