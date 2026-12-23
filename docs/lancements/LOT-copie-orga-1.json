@@ -1,0 +1,94 @@
+{
+ "lot": "copie-orga-1",
+ "demande": [
+  "Accord de l'utilisateur du 24/12/2026 (« ok ») pour préparer le passage complet de Mon QG sur la copie gratuite, l'appli étant coupée chez Vercel",
+  "Les robots GitHub de l'organisation (tri des mails et son secours, mémoire et T6, bilan de nuit, surveillance) suivent l'appli quand elle change d'adresse"
+ ],
+ "existant": "La variable de dépôt MONQG_URL existe déjà (lot serveur-secours) : api/_adresse.js et les robots compta la lisent. scripts/lire-qg.sh porte tous les appels des robots de l'organisation. Un premier brouillon de ce lot, jamais envoyé, a été écrit par erreur avant cette fiche (24/12) ; relu par un autre agent, ses défauts (réveil manquant, version non vérifiée annoncée bonne, barre finale, temps du tri) sont repris ici comme cas, et le code est refait après cette fiche.",
+ "limites": "Ne passent pas sur la copie dans ce lot : tri de nuit et entretien (horaires privés de Vercel), tri lancé à l'ouverture de l'écran, adresse montrée pour Siri, sauvegarde, contrôles de nuit, pièces, chiffres préparés, maintenance, robot d'écran, pointage, robots des sites et OHM, robots du PC. Clés à coller chez l'hébergeur, adresse à déclarer chez Microsoft et variable à poser : gestes de l'utilisateur, hors de ce lot.",
+ "preuve_de_fin": "tests/copie-orga.test.js joue pour de vrai les étapes des robots avec un faux Mon QG, variable vide puis posée ; les anciens tests des robots restent verts sous Linux (recette). Rien ne change en ligne tant que la variable est vide.",
+ "cas_reels": [
+  {
+   "cas": "Variable MONQG_URL vide ou absente",
+   "attendu": "tous les appels à l'adresse officielle, attente de Vercel comprise, exactement comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Variable posée avec une adresse https simple",
+   "attendu": "tous les robots de l'organisation appellent cette adresse, y compris les alertes de secours sans copie du dépôt",
+   "piege": false
+  },
+  {
+   "cas": "Adresse posée avec une barre finale",
+   "attendu": "aucune double barre dans les appels",
+   "piege": true
+  },
+  {
+   "cas": "Adresse posée en http, avec un chemin, un port, une espace ou des identifiants",
+   "attendu": "adresse officielle partout, même résultat pour les robots en bash et pour T6 : jamais le jeton du robot envoyé en clair",
+   "piege": true
+  },
+  {
+   "cas": "Copie endormie au moment du tri des mails",
+   "attendu": "réveillée d'abord (90 s au plus), puis le tri part",
+   "piege": false
+  },
+  {
+   "cas": "Copie qui ne se réveille pas, ou répond 502, au moment du tri",
+   "attendu": "passage rouge chez GitHub, jamais vert parce que le tri dépasse 15 s ; alerte tentée, mais elle passe par la même copie muette : elle peut ne pas arriver dans l'appli",
+   "piege": true
+  },
+  {
+   "cas": "Copie endormie au moment du bilan de nuit ou d'une alerte de surveillance",
+   "attendu": "réveillée avant l'appel ; un réveil raté n'empêche pas d'essayer",
+   "piege": true
+  },
+  {
+   "cas": "Recette réussie pendant que la copie sert (elle n'est jamais mise à jour toute seule)",
+   "attendu": "l'appli est contrôlée sans attendre Vercel ; le journal dit « version non vérifiée », jamais « success »",
+   "piege": true
+  },
+  {
+   "cas": "Pire cas de durée de chaque robot qui reçoit un réveil (tri, bilan, mémoire, surveillance)",
+   "attendu": "chacun sous sa limite de temps, réveil, causes, démarrage et copie du dépôt compris, compté par un test",
+   "piege": true
+  },
+  {
+   "cas": "Copie endormie au départ de la Mémoire (19 h 07 UTC)",
+   "attendu": "réveillée avant le premier appel, jamais rouge à cause du seul réveil",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Règles de scripts/lire-qg.sh inchangées : lecture redemandée puis rouge ; appel « une fois » (tri, bilan, tour de mémoire) jamais redemandé, rouge tout de suite, la mémoire ayant sa propre boucle de tours.",
+  "service_sature": "Copie muette ou 5xx au réveil : tri rouge chez GitHub, alerte tentée ; ailleurs, avertissement puis reprise habituelle.",
+  "donnee_absente": "Variable absente ou mal écrite : adresse officielle, comme aujourd'hui."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a055fcba4970c5a4b",
+  "verdict": "pro",
+  "avis": "2e avis (1er : non, repris point par point) : cas réels, pièges et pannes couvrent ce qui avait été trouvé ; la fiche dit franchement le brouillon écrit trop tôt et ce qui ne passe pas sur la copie ; aucun cas grave manquant."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot serveur-secours et lot render-bouton relus « pro » et en ligne ; copie qui répond 200 le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches distantes récentes regardées le 24/12 : lots comptables, essais et mails, aucun sur ces robots ; à revérifier à la fusion"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune clé ni donnée nécessaire pour le code ; faux Mon QG pour les essais"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Fichier partagé scripts/lire-qg.sh : les robots sans la variable gardent l'adresse officielle, prouvé par un test"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "Vider la variable du dépôt, ou git revert du lot : retour immédiat à l'adresse officielle"
+  }
+ }
+}
