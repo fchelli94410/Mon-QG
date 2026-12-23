@@ -1,0 +1,167 @@
+{
+ "lot": "A26j-1",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste."
+ ],
+ "existant": "compta/preuves/journal-lmnp.js : journal en partie double, chaque ligne porte son statut (reliee, a-prouver) et sa raison ; compta/preuves/journal-prets.js : intérêts lus sur le tableau, écrits seulement si le débit est égal à l'échéance ; config/liasse_is.json › resultat : comptes de chaque case ; api/_compta_journal_lmnp.js range le journal et la comparaison ensemble. Essai du code actuel sur le journal réel : toutes les lignes des comptes 6 et 7 sont « à prouver », y compris les intérêts lus sur le tableau et payés, parce qu'une seule facture de fournisseur ouverte par les à-nouveaux bloque toutes les charges. Aucune case n'est calculée depuis le journal ; la liasse (liasse.js) part des lignes du cabinet : elle n'est pas changée.",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, sur les vraies données : pour 218, 230, 242, 262 et 294, prouvé + à prouver = solde des comptes du journal ; 294 a une part prouvée égale au centime aux intérêts des tableaux payés (sans la première échéance, les différés, les attestations différentes, l'échéance peut-être rendue ni les intérêts courus) ; les autres cases ont 0 prouvé et leurs raisons. Le statut et le montant prouvé de la liasse ne changent pas.",
+ "cas_reels": [
+  {
+   "cas": "Case avec des lignes reliées et des lignes à prouver",
+   "attendu": "total, prouvé et à prouver séparés ; à prouver regroupé par raison avec nombre et montant",
+   "piege": false
+  },
+  {
+   "cas": "Intérêts d'une échéance ordinaire (pas la première), une facture de fournisseur (compte 40) ouverte par les à-nouveaux",
+   "attendu": "intérêts prouvés : une dette de fournisseur ne peut pas concerner un intérêt lu sur le tableau de prêt et débité pour le même montant",
+   "piege": true
+  },
+  {
+   "cas": "Autre charge, produit ou immobilisation avec la même dette de fournisseur",
+   "attendu": "reste à prouver, comme avant : loyers des bureaux et appels de copropriété n'ont que cette raison et ne sont pas prouvés",
+   "piege": true
+  },
+  {
+   "cas": "Dette ouverte à un autre compte (168, 1648, 44, 45, 46, 47), seule ou avec une dette de fournisseur",
+   "attendu": "intérêts à prouver, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux non fournis",
+   "attendu": "intérêts à prouver, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Première échéance de l'exercice d'un prêt (janvier)",
+   "attendu": "à prouver : elle couvre des jours de l'exercice d'avant ; raison écrite, montant laissé au journal",
+   "piege": true
+  },
+  {
+   "cas": "Deux tableaux successifs du même prêt, ou premier débit de janvier absent",
+   "attendu": "seule la première échéance imprimée de l'exercice porte cette raison ; la première du second tableau non",
+   "piege": true
+  },
+  {
+   "cas": "Première échéance différée (sans banque)",
+   "attendu": "à prouver avec les deux raisons",
+   "piege": true
+  },
+  {
+   "cas": "Attestation de la banque différente, échéance peut-être rendue, intérêts différés",
+   "attendu": "à prouver avec leur raison, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Échéance payée en deux débits dans le délai déclaré",
+   "attendu": "prouvée comme une échéance payée en une fois",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus de fin d'année (compte 1688)",
+   "attendu": "à prouver : comptés dans 294, jamais dans le prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Case sans aucune ligne au journal (230, 262)",
+   "attendu": "total 0, prouvé 0, dit « aucune ligne au journal », jamais présentée comme une case prouvée à 0",
+   "piege": true
+  },
+  {
+   "cas": "Produit au crédit, remboursement au débit du même compte",
+   "attendu": "signe de la case (produit = crédit − débit), le remboursement diminue",
+   "piege": true
+  },
+  {
+   "cas": "Compte 6 ou 7 sans case dans les règles",
+   "attendu": "listé à part, jamais oublié ni mis dans une case",
+   "piege": true
+  },
+  {
+   "cas": "Case 244 (impôts), 254 (amortissements)",
+   "attendu": "non rendues dans ce lot : déjà calculées ailleurs, une seule source par chiffre",
+   "piege": true
+  },
+  {
+   "cas": "Somme des lignes différente du solde du compte au journal, ou ligne au montant ou statut illisible",
+   "attendu": "case en erreur, aucun montant prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Même calcul la nuit suivante",
+   "attendu": "rien de réécrit pour le journal ; la clé des cases suit la liasse du jour",
+   "piege": true
+  },
+  {
+   "cas": "Liasse recalculée après les cases, choix « sans justificatif » changé depuis, ou ancienne version du code",
+   "attendu": "la lecture dit « à recalculer », aucun montant rendu",
+   "piege": true
+  },
+  {
+   "cas": "Liasse d'une société (FCI, Chelsy) ou année sans journal",
+   "attendu": "aucune case ajoutée pour une société ; année sans journal : « pas encore calculé »",
+   "piege": true
+  },
+  {
+   "cas": "Prêt refusé, ou échéance non partagée : ses intérêts restent dans le compte du prêt",
+   "attendu": "294 dite incomplète, avec le prêt, la date et la raison ; aucun montant deviné",
+   "piege": true
+  },
+  {
+   "cas": "Compte d'attente non soldé, ou écritures refusées par le journal",
+   "attendu": "chaque case dit que le total est celui du journal, pas la case définitive, et pourquoi",
+   "piege": true
+  },
+  {
+   "cas": "Première échéance imprimée à zéro",
+   "attendu": "la raison « première échéance » va jusqu'à la première dont les intérêts ne sont pas nuls",
+   "piege": true
+  },
+  {
+   "cas": "Compte 6 ou 7 d'une case pas demandée dans ce lot (290, 300…)",
+   "attendu": "case nommée « non rendue », distincte d'un compte sans case ; 6087 va en 234, pas en 242",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'une autre charge déjà reliée par son propre module malgré la dette de fournisseur (séjours d'un autre profil)",
+   "attendu": "comptée prouvée : le statut du journal est la seule source",
+   "piege": true
+  },
+  {
+   "cas": "Clé des cases d'un autre calcul que le journal",
+   "attendu": "journal, comparaison et cases réécrits ensemble au passage suivant ; à la lecture « à recalculer »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "journal en erreur, ou clé des cases illisible : la clé des cases dit l'erreur, la lecture dit « à recalculer » sans montant",
+  "service_sature": "lecture ratée au calcul : rien d'écrit (comportement existant) ; lecture ratée de la clé des cases dans la recherche : la liasse est rendue, les cases disent « lecture ratée »",
+  "donnee_absente": "classement, relevés ou banque absents : les trois clés disent la même erreur ; à-nouveaux absents : tout reste à prouver"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ae872695a700770ed",
+  "verdict": "pro",
+  "avis": "Premier avis « non » pour un seul point grave (intérêts d'un prêt non partagé absents de 294 sans le dire), avec la mention « ce point ajouté, mon avis devient pro ». Le point et ses précisions (échéance nulle, cases non rendues, même calcul, statut du journal seule source) sont ajoutés aux cas ci-dessus. Principe jugé juste : une dette de fournisseur est sans effet sur un intérêt lu et débité ; première échéance et intérêts courus restent à prouver."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journal LMNP (lots A77a à A77m, GER-1) en ligne ou en recette ; aucun autre lot attendu"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fil LMNP interrogé : aucun changement non envoyé dans journal-prets.js, journal-lmnp.js ni _compta_journal_lmnp.js ; il repart de cette version"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "journal réel lu en base en lecture seule ; données d'essai inventées des tests A77b, A77d et A77m"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "essai du changement fait puis retiré : seuls trois essais actuels changent, à corriger dans le lot (A77b « échéance normale », A77b « attestation de la banque contraire », A77m « prêts déjà partagés » : raison de la première échéance) ; s'y ajoutent l'essai de version du partage (A77m) et le nombre de clés écrites (A77d, « deuxième passage »). Aucun montant du journal ne change, seulement statuts et raisons des intérêts"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est refait à la nuit suivante, la clé des cases n'est plus lue"
+  }
+ }
+}
