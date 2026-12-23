@@ -53,7 +53,7 @@ test('C2 : l’étape qui prévient suit cette raison ; droits de lecture donné
 const LIGNE = "Vérifier l'appli en ligne";
 // 22/12 (lot reprise-1) : les appels de Mon QG passent par scripts/lire-qg.sh : la réponse va dans le fichier de « -o », le code sur la sortie
 const BON = `P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1))]}"; done
-case "$*" in *https://jeton*) echo '{"value":"x"}' > "$F"; echo -n 200;; *quoi=controle*) echo '{"ok":true,"controles":[]}' > "$F"; echo -n 200;; *-o\\ /tmp/r*) echo 'Mon QG' > /tmp/r; echo -n 200;; *) echo '{"ok":true}' > "$F"; echo -n 200;; esac`;
+case "$*" in *https://jeton*) echo '{"value":"x"}' > "$F"; echo -n 200;; *quoi=controle*) echo '{"ok":true,"controles":[{"nom":"OneDrive","ok":true,"ms":5}]}' > "$F"; echo -n 200;; *-o\\ /tmp/r*) echo 'Mon QG' > /tmp/r; echo -n 200;; *) echo '{"ok":true}' > "$F"; echo -n 200;; esac`;
 test('C1 : la recette réussie lance le contrôle ; un nom qui n’existe plus ne peut plus l’éteindre en silence', () => {
   const nom = /** @type {RegExpMatchArray} */ (y.match(/event\.workflow\.name == '([^']+)' && github\.event\.workflow_run\.conclusion == 'success'/))[1];
   const r = readFileSync(new URL('../.github/workflows/recette.yml', import.meta.url), 'utf8');
@@ -79,8 +79,8 @@ test('C1 : Vercel en échec, jamais fini ou illisible = rouge et alerte, sans di
 });
 
 test('C1 : en ligne mais un contrôle raté = rouge et alerte', () => {
-  const r = jouer(LIGNE, { gh: 'echo success', curl: BON.replace('"ok":true,"controles":[]', '"ok":false,"rates":["écran jour"]') });
-  assert.equal(r.code, 1); assert.match(r.texte, /écran jour/); assert.match(r.curl, /quoi=alerte/);
+  const r = jouer(LIGNE, { gh: 'echo success', curl: BON.replace('"ok":true,"controles":[{"nom":"OneDrive","ok":true,"ms":5}]', '"ok":false,"rates":["écran jour : mot privé"],"controles":[{"nom":"écran jour","ok":false,"ms":5,"erreur":"mot privé"}]') });
+  assert.equal(r.code, 1); assert.match(r.texte, /écran jour : RATÉ/); assert.doesNotMatch(r.texte, /mot privé/, 'journal public'); assert.match(r.curl, /quoi=alerte/);
 });
 
 test('C1 : appli muette (curl en erreur) = 3 essais, rouge et alerte ; un seul raté = réessayé, puis bon', () => {
@@ -127,5 +127,5 @@ test('D1 : alerte dès le seuil, fermée en dessous ; illisible = alerte avec la
 test('D1 : lue chaque soir avec les compteurs de la nuit ; une panne y est dite, sans casser les compteurs', () => {
   const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   assert.match(lire('api/_mesures.js'), /taille: async \(\) => \(await import\('\.\/_taille_base\.js'\)\)\.tailleBase\(\)[\s\S]*return \{ ok: true, place,/); // panne : tests/ecriture-base.test.js
-  assert.match(lire('.github/workflows/memoire.yml'), /quoi=mesures[\s\S]*, place\}'[^\n]*\n[^\n]*\.place\.ok[^\n]*::warning::place prise par la base/);
+  assert.match(lire('.github/workflows/memoire.yml'), /quoi=mesures[\s\S]*place: \(\.place \| place\)\}'[^\n]*\n[^\n]*\.place\.ok[^\n]*::warning::place prise par la base/);
 });

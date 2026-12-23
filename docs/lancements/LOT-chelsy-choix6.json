@@ -1,0 +1,68 @@
+{
+  "lot": "chelsy-choix6",
+  "demande": [
+    "Coordinateur 23/12 0 h 25 : les 6 choix sans verdict : tranche-les maintenant comme un expert-comptable, avec le texte officiel, et fais-les juger par un relecteur indépendant en une seule passe. Aucun ne va à Franck (consigne 7).",
+    "Choix concernés (config/decisions-compta.json) : chelsy-dat-classement, chelsy-sci-compte, chelsy-notaire-provision, chelsy-don-reintegre, chelsy-corrections-qp-sci, chelsy-quotes-parts-sci."
+  ],
+  "existant": "config/decisions-compta.json : 6 choix Chelsy sans verdict (source vide pour 2, sans date_texte, passage ni premiere_annee) ; scripts/controle-lot.mjs › defautsRegles (C1 à C3 : source officielle, date_texte, passage, premiere_annee, verdict « pro » d'un expert-comptable ≠ auteur ≠ relecteur du code, rapport qui recopie le texte) ; PCG version au 1er janvier 2025 rangé dans 221 - Juridique (lu le 23/12 vers 0 h 40, pdftotext) ; aucun code ne lit le texte des choix (journal de justification seulement).",
+  "preuve_de_fin": "node scripts/controle-lot.mjs sans erreur avec les choix « pro » dans regles_comptables et ceux refusés dans regles_en_attente (raison écrite) ; npm test à 0 échec ; rapport de l'expert-comptable docs/lots/LOT-chelsy-choix6-expert.md qui recopie choix, source, passage, « Première année : 2025 » ; aucun montant, aucun nom de personne.",
+  "cas_reels": [
+    {
+      "cas": "Choix jugé « pro » par l'expert-comptable",
+      "attendu": "verdict, relecteur, rapport, date_texte, passage, premiere_annee remplis ; cité dans regles_comptables",
+      "piege": false
+    },
+    {
+      "cas": "Choix jugé « non » par l'expert-comptable",
+      "attendu": "verdict vide, texte corrigé ou laissé, cité dans regles_en_attente avec la raison de l'expert ; reste « à prouver » dans l'appli",
+      "piege": true
+    },
+    {
+      "cas": "Texte officiel cité dont la numérotation a changé (PCG 2025 : art. 947-65 devenu 1221-65)",
+      "attendu": "source corrigée sur la version lue, date_texte = date de cette version",
+      "piege": true
+    },
+    {
+      "cas": "Choix qui changerait un montant ou un statut calculé",
+      "attendu": "aucun : le lot change seulement le journal des choix ; tout ce qui reste « à prouver » le reste",
+      "piege": true
+    },
+    {
+      "cas": "Expert-comptable, auteur et relecteur du code",
+      "attendu": "trois personnes différentes (controle-lot le vérifie)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte officiel illisible ou introuvable : choix en attente (regles_en_attente) avec la raison, jamais une source devinée.",
+    "service_sature": "sans objet : fichier de config seulement, aucun appel en ligne.",
+    "donnee_absente": "Pièce manquante (convention du dépôt à terme, PV d'AG des SCI) : le choix dit « à prouver » tant qu'elle manque ; aucune valeur déduite."
+  },
+  "avis_avant_code": {
+    "relecteur": "expert-comptable Sonnet E6 (agent indépendant a6785a0f4b70256d0, relecture de cette fiche avant le code, 23/12/2026 vers 0 h 35)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants. À ajouter au rapport de fin : version d'un texte postérieure à 2025 dite ; texte de choix corrigé comparé aux comptes de config (notaire, quotes-parts) sans changer les écritures."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots chelsyC2-rf28 et chelsy-i13 poussés en recette (2666bf1d) ; aucune dépendance de code."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Entrées chelsy-* de config/decisions-compta.json : propres au fil Chelsy."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "PCG 2025 lu ; CGI et BOFiP lus en ligne par l'expert-comptable (WebFetch)."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un verdict mal fondé rendrait une règle « justifiée » à tort : relecture expert indépendante + relecture du code séparée ; aucun calcul changé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : choix revenus sans verdict."
+    }
+  }
+}

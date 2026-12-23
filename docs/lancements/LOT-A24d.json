@@ -1,0 +1,143 @@
+{
+  "lot": "A24d",
+  "demande": [
+    "Action 24, réduite : compte 486 (charges payées d'avance) calculé sur les pièces rangées, comparé au FEC du cabinet, écart avec sa cause",
+    "Action 24 : comptes 401 et 408 : solde du FEC écrit, « à prouver » avec la raison, sans calcul de l'appli"
+  ],
+  "existant": "compta/preuves/regularisation.js calcule 401, 408 et 486 mais n'est pas branché faute de périodes, et prend des montants entiers trop facilement (deux avis « non » sur un lot plus large, mis de côté). Modèles de branchement : interets-courus.js et sejours-a-recevoir.js, rangés par fin-lmnp.js. Textes complets des pièces déjà en base (texte-piece:<empreinte>). Cas chiffrés : action-24.md (préparation, hors dépôt)",
+  "preuve_de_fin": "Tests écrits avant, rouges puis verts ; en ligne après « Classement » : bloc à part de fin_lmnp avec, pour le 486, FEC, calcul, écart, pièces retenues et pièces à part ; les montants retenus égalent au centime la fiche de préparation ; 401 et 408 « à prouver »",
+  "cas_reels": [
+    {
+      "cas": "RÈGLE UNIQUE (compte 486 seul) : une pièce entre dans le total calculé seulement si TOUT est lu : dépense LMNP datée dans l'exercice, texte complet, une seule période sur la page de la pièce, au plus 366 jours, finie après le 31/12, paiement par la banque unique, entier et dans l'exercice, bien connu sans quote-part, aucune mention exclue, aucune pièce jumelle",
+      "attendu": "sinon elle est écrite « à part » avec sa ou ses raisons et son montant ; même dans le total, elle reste « à prouver » ; le compte n'est jamais dit égal",
+      "piege": true
+    },
+    {
+      "cas": "Avis d'assurance annuel payé en une fois dans l'exercice, une période imprimée finie l'année suivante, libellé coupé par la mise en page",
+      "attendu": "486 = montant × jours après le 31/12 ÷ jours de la période, bornes comprises, un seul arrondi au centime ; pièce et paiement cités",
+      "piege": false
+    },
+    {
+      "cas": "Abonnement internet ou téléphone à cheval sur le 31/12, dates avec barres ou points, année sur deux ou quatre chiffres",
+      "attendu": "même calcul, deux chiffres lus 20AA",
+      "piege": false
+    },
+    {
+      "cas": "Facture dont la seule période finit au plus tard le 31/12, texte complet",
+      "attendu": "aucun effet sur le 486 ; comptée dans « période finie dans l'exercice »",
+      "piege": false
+    },
+    {
+      "cas": "Facture d'eau, d'électricité ou de gaz (kWh ou m³ sur la page)",
+      "attendu": "à part, « abonnement et consommation mêlés », jamais de prorata",
+      "piege": true
+    },
+    {
+      "cas": "Appel de fonds du syndic portant un fonds de travaux, un fonds ALUR, la loi ALUR, une cotisation fonds de travaux ou des travaux, un solde antérieur, un report, un arriéré, un trop-perçu, un avoir ou une régularisation",
+      "attendu": "à part, « montant de la période non isolé »",
+      "piege": true
+    },
+    {
+      "cas": "Un même fichier porte plusieurs pièces, une par page, avec des périodes différentes",
+      "attendu": "chaque pièce prend la période de SA page ; page inconnue dans un fichier à plusieurs pièces : à part, « période absente », jamais celle d'une autre page",
+      "piege": true
+    },
+    {
+      "cas": "Deux périodes différentes ou plus sur la page",
+      "attendu": "à part, « plusieurs périodes », même si une seule court après le 31/12 ; toutes finies au plus tard le 31/12 et texte complet : aucun effet",
+      "piege": true
+    },
+    {
+      "cas": "Texte rangé incomplet ou absent, avec une seule période visible ou aucune",
+      "attendu": "à part, « texte incomplet » ou « texte absent », montant écrit",
+      "piege": true
+    },
+    {
+      "cas": "Deux dates voisines sans « au » ni tiret, dates en toutes lettres, date impossible, période inversée ou de plus de 366 jours (garantie, bail, contrat)",
+      "attendu": "jamais une période prise : à part, « période absente » ou « période illisible »",
+      "piege": true
+    },
+    {
+      "cas": "Pièce sans aucune période (achats, ménages, taxe foncière, CFE)",
+      "attendu": "regroupées en une ligne : nombre et total, « période absente » ; jamais « pas de charge d'avance »",
+      "piege": true
+    },
+    {
+      "cas": "Prime annuelle payée par mois, paiement partiel, par le gérant, après le 31/12, ligne partagée, ou aucun paiement relié",
+      "attendu": "à part, « paiement non prouvé entier » ; rien n'est dit payé d'avance",
+      "piege": true
+    },
+    {
+      "cas": "Double possible : même montant et même période lue (même avis reçu par mail et par l'extranet) ; ou même montant et même vendeur quand la période d'une des deux n'est pas lue. Deux périodes lues différentes (abonnement mensuel) = deux pièces",
+      "attendu": "« double possible » : les deux à part, les deux clés citées, aucune dans le total",
+      "piege": true
+    },
+    {
+      "cas": "Facture d'une immobilisation (travaux, meuble), ou liste des immobilisations illisible",
+      "attendu": "jamais au 486 ; à part, « immobilisation » ; liste illisible : aucun total",
+      "piege": true
+    },
+    {
+      "cas": "Bien en quote-part, partagé avec un usage privé, inconnu ; ou bien dont l'adresse ou le contrat peut couvrir un lot hors location (réglage du bien ou mention sur la page)",
+      "attendu": "à part, « part à prouver », aucun prorata privé dans ce lot ; un essai porte le cas réel d'une assurance couvrant deux lots, sans nom ni montant réel",
+      "piege": true
+    },
+    {
+      "cas": "Pièce d'une autre entité, devis, attestation, tableau de prêt",
+      "attendu": "hors champ ; son texte n'est pas lu",
+      "piege": true
+    },
+    {
+      "cas": "Pièce datée après le 31/12, même payée dans l'exercice",
+      "attendu": "à part, « datée après la clôture » : ni 486 ni 408 calculé dans ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Comptes 401 et 408 (dettes de fin d'année), dont l'écriture d'honoraires du cabinet au 408",
+      "attendu": "solde du FEC écrit, aucun calcul de l'appli : « à prouver : dettes de fin d'année non calculées par l'appli ; solde du FEC non vérifié, des dettes connues peuvent y manquer » ; jamais un écart nul ni un zéro",
+      "piege": true
+    },
+    {
+      "cas": "Compte 486 vide au FEC du cabinet alors que l'appli calcule un montant",
+      "attendu": "écart = calcul moins FEC, dit provisoire, cause « charge payée d'avance non passée par le cabinet, à prouver » et « effet d'ouverture de l'exercice précédent non chiffré : écart à ne pas porter au résultat en l'état » ; aucune case de la liasse ne change",
+      "piege": true
+    },
+    {
+      "cas": "Rejouer sur l'exercice suivant ou précédent, période d'une année bissextile (366 jours)",
+      "attendu": "mêmes règles, aucune année ni nom de fournisseur dans le code",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte vide, coupé ou de forme inconnue : période non prise, pièce à part avec sa raison ; FEC illisible : solde absent, aucun écart écrit",
+    "service_sature": "Base muette pendant la lecture des textes : le bloc rend { erreur }, les autres résultats de fin d'année restent rangés ; lectures par petits groupes, une seule par fichier",
+    "donnee_absente": "Texte, lien, ligne de banque ou FEC absent : raison écrite ; liste des immobilisations absente : aucun total, jamais un zéro dit juste"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a2c5f54fab2cd1a21",
+    "verdict": "pro",
+    "avis": "Cinq corrections demandées par un premier relecteur (agent aabf431cb31d492bd, « non ») vérifiées dans la fiche, sans contradiction ; aucun cas réel préparé ne fait entrer un montant faux dans le total, à condition que le réglage du bien écarte l'assurance qui couvre deux lots, même sans mention reconnue sur la page. Dit : un hors-forfait de téléphone serait partagé en entier, reste « à prouver »."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A24a1 (1648) et A24b (418) relus « pro » et envoyés en recette ; FEC et relevés prouvés complets en base (fin_lmnp › completude)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouveau module à part ; compta/preuves/fin-lmnp.js : trois petites additions, le fil de l'étape 59 est prévenu ; api/_compta_base.js : une ligne existante complétée, sans dépasser 700 lignes"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Requêtes en lecture seule du 22/12 : textes présents pour toutes les pièces de dépense rangées, périodes d'assurance et d'abonnement imprimées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Période étrangère au service (garantie, offre) : au plus 366 jours, une seule sur la page, tout reste « à prouver » et listé ; aucune case de la liasse n'est touchée"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot « Classement » ; le résultat est un bloc à part, aucune donnée effacée"
+    }
+  }
+}
