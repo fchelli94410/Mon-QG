@@ -348,7 +348,7 @@
       "date": "2027-01-29",
       "applicabilite": "à confirmer",
       "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire (seuil relevé de 1 200 € à 2 400 € depuis les revenus 2024)",
-      "raison": "honoraires 2025 de FCI : 2 224 € pour Fideliance et le juridique ensemble (liasse 2025) ; total 2026 versé à Fideliance à lire sur ses factures",
+      "raison": "honoraires 2025 de FCI, Fideliance et juridique ensemble : montant dans la liasse 2025, sous le seuil ; total 2026 versé à Fideliance à lire sur ses factures",
       "confirmee": false,
       "source": "CGI art. 240 et 89 A ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140 (seuil 2 400 €) et § 400 (courant janvier ; par dérogation avec la liasse, ann. III art. 344 I-0 bis) : le 31/01/2027 est un dimanche, l’outil vise le vendredi 29",
       "fait": null,
@@ -357,7 +357,7 @@
         "texte": "Ouvrir impots.gouv",
         "url": "https://www.impots.gouv.fr"
       },
-      "noteEcran": "Montant 2026 à lire sur les factures du cabinet (en 2025 : 2 224 €, cabinet et juridique ensemble)"
+      "noteEcran": "Montant 2026 à lire sur les factures du cabinet (2025 : liasse, cabinet et juridique ensemble)"
     },
     {
       "id": "das2-chelsy-2026",
@@ -368,7 +368,7 @@
       "obligation": "das2",
       "applicabilite": "à confirmer",
       "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire",
-      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation), sous 2 400 € ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
+      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; honoraires Fideliance 2026 estimés (config/chelsy.json › estimation) sous 2 400 €, TVA comprise ; recalculé sur le FEC 2026 de Chelsy (comptes 6221, 6222, 6226 et 6228 par ligne 401, api/_agenda_societes.js)",
       "confirmee": false,
       "source": "CGI art. 240 ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140",
       "fait": null,
@@ -459,7 +459,7 @@
       "obligation": "acompteCFE",
       "applicabilite": "à confirmer",
       "condition": "CFE de l’année précédente ≥ 3 000 €",
-      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; CFE de FCI : 1 252 € avec la formation en 2025 (liasse), 1 134 € estimés en 2026, sous 3 000 € ; recalculé sur l'avis de CFE 2026 (case « Avis de CFE » de FCI, config/gestion.json)",
+      "raison": "07/12 (DC24) : une estimation ne donne jamais « sans objet » ; CFE de FCI en 2025 (liasse, avec la formation) et estimée en 2026 : sous 3 000 € ; recalculé sur l'avis de CFE 2026 (case « Avis de CFE » de FCI, config/gestion.json)",
       "confirmee": false,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (acompte au 15/06 si la CFE N-1 ≥ 3 000 €)",
       "fait": null,

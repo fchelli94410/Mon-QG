@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { POINTAGE } from '../api/_config.js';
 import { jugerEntreesLMNP } from '../api/_lmnp_entrees.js';
+import { testVraisPointage } from './aide-reglages-prives.js';
 import { pointer, ACHAT_ANNULE } from '../robots/pointage.mjs';
 
 const credit = (libelle, montant, compte, date) => ({ cle: `banque|${compte}|${date}|${montant.toFixed(2)}|c`, compte, date, montant, libelle, sens: 'credit' });
@@ -26,7 +27,7 @@ test('D315 : débit sans piste LMNP d’un compte mixte = perso par défaut ; av
   assert.equal(q('Floa').statut, 'à justifier', 'compte d’un bien : jamais perso par défaut');
 });
 
-test('D315 : payeur hors LMNP écrit avec sa source : classé, source dans la raison ; un autre payeur reste une question', () => {
+testVraisPointage('D315 : payeur hors LMNP écrit avec sa source : classé, source dans la raison ; un autre payeur reste une question', () => {
   const a = credit('Virement Vir Inst de Mme B Conceicao Ou M', 70, 'Crédit Agricole', '2026-03-03');
   const b = credit('Virement Vir Inst de Mme X Durand', 70, 'Crédit Agricole', '2026-03-04');
   const r = jugerEntreesLMNP({ entrees: [a, b], recettes: [], decisions: {} });
@@ -57,7 +58,7 @@ test('D316 : remboursement d’une commande = même n°, même compte, même mon
   assert.equal(l(e).statut, 'question', 'débit sur un autre compte : question');
 });
 
-test('D315 : rachat d’assurance-vie prouvé par l’avis d’opération rangé : pas une recette LMNP', () => {
+testVraisPointage('D315 : rachat d’assurance-vie prouvé par l’avis d’opération rangé : pas une recette LMNP', () => {
   const a = credit('VIR RECU 0885200216S / DE: SOGECAP / MOTIF: 00569522440700252515300985SOGEC / REF: 00569522440700252515300985SOGEC', 24982.98, 'Société Générale', '2026-07-08');
   const b = credit('VIR RECU 1111 / DE: SOGECAP / MOTIF: 99999999999900252515300985SOGEC', 500, 'Société Générale', '2026-07-09');
   const r = jugerEntreesLMNP({ entrees: [a, b], recettes: [], decisions: {} });

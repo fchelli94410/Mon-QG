@@ -9,7 +9,8 @@
 //   - "{an}", "{an+1}", "{an-1}", "{aa}" dans une chaîne → chemin qui dépend de l'année (fonction de l'année)
 // Toute erreur de configuration arrête le chargement avec un message clair (jamais un écran faux en silence).
 import { createRequire } from 'node:module';
-import { poser, garder } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
+import { poser, garder, PRIVES } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
+export { siLu } from './_prive.js';
 const req = createRequire(import.meta.url);
 // Chemins écrits en entier (pas de gabarit) : l'outil de mise en ligne Vercel voit ainsi chaque fichier et l'embarque.
 const FICHIERS = {
@@ -187,7 +188,7 @@ export const dossierProfil = (cle, an = '') => String(((PROFIL.dossiers || {})[c
 /** Le cabinet comptable de l'utilisateur, ou « le cabinet » s'il n'en a pas. */
 export function verifierTri(c) {
   const e = [];
-  if (!Array.isArray(c.regles)) e.push('tri.json › regles : liste attendue');
+  if (!Array.isArray(c.regles) && !(c.regles === null && PRIVES['tri.json'].chemins.includes('regles'))) e.push('tri.json › regles : liste attendue');
   for (const r of c.regles || []) if (!['IMMO', 'SOC', 'PRO', 'PERSO'].includes(r.dossier)) e.push(`tri.json : dossier inconnu « ${r.dossier} »`);
   for (const [k, v] of Object.entries(c.anciensDossiers || {})) if (!(v instanceof RegExp)) e.push(`tri.json › anciensDossiers.${k} : expression attendue`);
   return e;
