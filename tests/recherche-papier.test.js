@@ -6,10 +6,12 @@ import { readFileSync } from 'node:fs';
 import { construireRecherche, controlerRecherche, envoyerRecherche, LIBELLE_MAX } from '../compta/preuves/recherche-papier.js';
 import { etapePieces, JUGE_PIECES } from '../compta/preuves/pieces-classement.mjs';
 import { cleFouille, creerCache, sha256 } from '../compta/preuves/cache-robot.js';
+import { requetesMails } from '../api/_compta_mails.js';
 import { lirePieceJointe } from '../compta/preuves/pj.js';
 import { repondreCacheRobot } from '../api/_compta_cache_robot.js';
 import { rangerRecherche } from '../api/_compta_recherche.js';
 import { depotMemoire } from '../api/_pieces.js';
+import { porteEcriture } from '../api/_porte.js';
 
 const AN = 2031, R = 'a'.repeat(64);
 const id = (/** @type {number} */ n, part = 0) => `banque-x|${R}|${n}#${part}`;
@@ -32,8 +34,8 @@ test('page blanche ou dossier non lu : dossiers faux, la fouille finie de la lig
 
 test('ligne reliée, ligne jamais fouillée, part de carte : toutes présentes, jamais « finies »', () => {
   const att = [L(1, -1000, 'A'), L(2, -2000, 'B'), L(3, -3000, 'C', '2031-03-10', 1), L(3, -4000, 'D', '2031-03-10', 2)];
-  const v = base({ attendues: att, mails: new Map(), closes: new Set([id(1)]), verdicts: [{ ligne: id(1), verdict: 'reliee', regle: 'piece-nom-mot' }, { ligne: id(2), verdict: 'aProuver', raison: 'montant-seul' }, { ligne: id(3, 1), verdict: 'aProuver', raison: 'plusieurs-biens' }, { ligne: id(3, 2), verdict: 'aProuver', raison: 'mails-non-fouilles' }] });
-  assert.deepEqual(v.lignes.map((x) => [x.id, x.etat, x.complet, x.close, x.avec]), [[id(1), 'piece-nom-mot', false, false, 0], [id(2), 'montant-seul', false, false, 0], [id(3, 1), 'plusieurs-biens', false, false, 0], [id(3, 2), 'mails-non-fouilles', false, false, 0]]);
+  const v = base({ attendues: att, mails: new Map(), closes: new Set([id(1)]), verdicts: [{ ligne: id(1), verdict: 'reliee', regle: 'facture-datee-mot' }, { ligne: id(2), verdict: 'aProuver', raison: 'montant-seul' }, { ligne: id(3, 1), verdict: 'aProuver', raison: 'plusieurs-biens' }, { ligne: id(3, 2), verdict: 'aProuver', raison: 'mails-non-fouilles' }] });
+  assert.deepEqual(v.lignes.map((x) => [x.id, x.etat, x.complet, x.close, x.avec]), [[id(1), 'facture-datee-mot', false, false, 0], [id(2), 'montant-seul', false, false, 0], [id(3, 1), 'plusieurs-biens', false, false, 0], [id(3, 2), 'mails-non-fouilles', false, false, 0]]);
   assert.equal(controlerRecherche(v, JUGE_PIECES), true);
 });
 
@@ -49,6 +51,7 @@ test('schéma fermé : tout écart de forme est refusé', () => {
   non({ ...x, dossiers: 1 }, 'dossiers'); non({ ...x, lignes: {} }, 'lignes'); non({ ...x, lignes: [l, l] }, 'doublon'); non({ ...x, dossiers: true, pages_blanches: true }, 'pages blanches et dossiers complets');
   for (const [k, v] of /** @type {[string, any][]} */ ([['id', `banque-x|releve.pdf|1#0`], ['id', `${id(1)}x`], ['id', `${'b'.repeat(200)}|${R}|1#0`], ['ligne', 'zz'], ['etat', 'fini'], ['complet', 1], ['close', null], ['avec', -1], ['avec', 1.5], ['libelle', 'x']])) non({ ...x, lignes: [{ ...l, [k]: v }] }, `${k} ${v}`);
   non({ ...x, lignes: [{ ...l, complet: false }] }, 'aucune-piece sans fouille finie'); non({ ...x, lignes: [{ ...l, avec: 1 }] }, 'aucune-piece avec un mail'); non({ ...x, dossiers: false }, 'aucune-piece sans tous les dossiers');
+  for (const y of [{ etat: 'mails-non-finis' }, { etat: 'mails-non-fouilles' }, { etat: 'mails-non-finis', complet: false, avec: 1 }, { etat: 'montant-dans-un-mail' }]) non({ ...x, lignes: [{ ...l, ...y }] }, `contradiction ${JSON.stringify(y)}`);
   const n = (/** @type {number} */ k) => ({ ...x, lignes: Array.from({ length: k }, (_, i) => ({ ...l, id: id(i) })) });
   assert.equal(controlerRecherche(n(5000), JUGE_PIECES), true); non(n(5001), 'trop de lignes');
   non(x.lignes, 'lignes seules'); assert.equal(controlerRecherche(x, null), false, 'sans liste fermée : refus');
@@ -67,11 +70,11 @@ test('op : rangé sous une clé par an, daté par le serveur, remplacé en entie
 });
 
 test('op : schéma, année, sauvegarde, base en panne, relecture différente : code seul, rien de faux', async () => {
-  const depot = depotMemoire(), leve = (/** @type {string} */ m) => async () => { throw Object.assign(new Error(m), { status: 423 }); };
+  const depot = depotMemoire();
   const f = (/** @type {any} */ b, /** @type {any} */ o = {}) => rangerRecherche(b, { depot, porte, maintenant: NOW, ...o }), bon = { an: AN, resultat: base() };
   for (const b of [null, {}, { ...bon, an: '2031' }, { ...bon, an: 1999 }, { ...bon, plus: 1 }, { an: AN, resultat: { ...base(), le: 'x' } }]) assert.deepEqual(await f(b), { ok: false, code: 'schema' });
-  assert.deepEqual(await f(bon, { porte: leve('Enregistrement refusé : dernière sauvegarde réussie il y a 40 h (plus de 26 h).') }), { ok: false, code: 'sauvegarde' });
-  assert.deepEqual(await f(bon, { porte: leve('Enregistrement refusé : impossible de vérifier la dernière sauvegarde (délai).') }), { ok: false, code: 'ecriture' });
+  assert.deepEqual(await f(bon, { porte: () => porteEcriture({ lire: async () => ({ quand: '2031-01-01T00:00:00Z' }), maintenant: Date.parse('2031-01-03T00:00:00Z') }) }), { ok: false, code: 'sauvegarde' });
+  assert.deepEqual(await f(bon, { porte: () => porteEcriture({ lire: async () => { throw new Error('délai'); } }) }), { ok: false, code: 'ecriture' });
   assert.equal(await depot.etatLire('recherche-papier:2031'), null, 'rien écrit');
   assert.deepEqual(await f(bon, { depot: { ...depot, etatLire: depot.etatLire, etatEcrire: async () => { throw new Error('base 500 secret'); } } }), { ok: false, code: 'ecriture' });
   assert.deepEqual(await f(bon, { depot: { etatLire: async () => null, etatEcrire: async () => {} } }), { ok: false, code: 'ecriture' }, 'relecture vide');
@@ -104,6 +107,8 @@ test('envoi : 3 essais au plus ; schéma, sauvegarde et refus ne sont pas réess
   assert.deepEqual(await f([{ ok: false, code: 'mot du serveur' }]), [{ ok: false, code: 'muet' }, 3], 'code hors liste');
   assert.deepEqual(await f([null]), [{ ok: false, code: 'muet' }, 3]);
   assert.deepEqual(await f([ok], /** @type {any} */ ({ ...base(), requetes: '' })), [{ ok: false, code: 'schema' }, 0], 'hors schéma : jamais envoyé');
+  const minuteries = () => process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length, avant = minuteries();
+  await envoyerRecherche({ an: AN, resultat: base(), juge: JUGE_PIECES, appel: async () => ok, delais: { essai: 300, pauses: [1] } }); assert.equal(minuteries(), avant, 'aucun délai ne retient le robot');
   let n = 0; assert.deepEqual(await envoyerRecherche({ an: AN, resultat: base(), juge: JUGE_PIECES, appel: () => { n++; return new Promise(() => {}); }, delais: { essai: 5, pauses: [1, 1] } }), { ok: false, code: 'muet' }); assert.equal(n, 3);
 });
 
@@ -145,7 +150,9 @@ test('étape : résultat FINAL rangé (pièce jointe comprise), après le jugeme
 
 test('étape : fenêtre des mails encore ouverte, document au nom sans date, page blanche, dossier en erreur', async () => {
   const etat = (/** @type {any} */ x, n = 2) => { const l = x.rangee.lignes.find((/** @type {any} */ y) => y.id === id(n)); return [l.etat, l.complet, l.close]; };
-  assert.deepEqual(etat(await etape({ jour: '2031-03-12T08:00:00Z' })), ['aucune-piece', true, false]);
+  const au = requetesMails(attendues[1]).au, lendemain = new Date(Date.parse(au) + 86400000).toISOString().slice(0, 10);
+  assert.deepEqual(etat(await etape({ jour: `${au}T08:00:00Z` })), ['aucune-piece', true, false], 'dernier jour de la fenêtre : un mail peut encore arriver');
+  assert.deepEqual(etat(await etape({ jour: `${lendemain}T08:00:00Z` })), ['aucune-piece', true, true]);
   assert.deepEqual(etat(await etape({ plus: [['B2', { dossier: 'BienA', nom: 'scan.pdf', t: 'total 120,00 EUR' }]] }))[0], 'nom-non-date');
   const v = await etape({ vierges: true }); assert.deepEqual([v.rangee.dossiers, v.rangee.pages_blanches, ...etat(v)], [false, true, 'pages-blanches', true, true]);
   const d = await etape({ dossiersEnErreur: 1 }); assert.deepEqual([d.rangee.dossiers, ...etat(d)], [false, 'pieces-non-toutes-lues', true, true]);

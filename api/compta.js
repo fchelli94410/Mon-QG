@@ -79,7 +79,7 @@ export default async function handler(req, res) {
     // lot 9.1 : op permise au seul workflow appelant (api/_compta_acces.js, table complète testée), avant OneDrive, Outlook et la base
     const { opAutorisee, ACCES_COMPTA } = await import('./_compta_acces.js');
     if (!Object.hasOwn(ACCES_COMPTA, String(op))) return send(res, 400, { ok: false, erreur: 'op inconnue' });
-    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot' });
+    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot', code: 'refuse' });
     if (op === 'gardecompta') {
       // lot 9.1 : garde compta, lecture seule ; schéma fermé contrôlé avant l'envoi ; erreur = code seul, jamais le message (F-4)
       const { repondreGarde } = await import('./_compta_garde.js');

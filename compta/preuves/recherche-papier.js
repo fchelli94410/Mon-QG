@@ -36,9 +36,11 @@ export function controlerRecherche(v, juge) {
   if (typeof v.requetes !== 'string' || !/^[A-Za-z0-9:._-]{1,100}$/.test(v.requetes) || typeof v.dossiers !== 'boolean' || typeof v.pages_blanches !== 'boolean' || (v.dossiers && v.pages_blanches)) return false;
   if (!Array.isArray(v.lignes) || v.lignes.length > LIGNES_MAX) return false;
   const mots = new Set([...juge.raisons, ...juge.regles].map((/** @type {any} */ x) => x.id));
+  // le mot du juge et la fouille de la ligne se contredisent : refusé
+  const accord = (/** @type {any} */ l) => (l.etat === 'aucune-piece' ? l.complet && l.avec === 0 && v.dossiers
+    : l.etat === 'mails-non-finis' || l.etat === 'mails-non-fouilles' ? !l.complet && l.avec === 0 : l.etat !== 'montant-dans-un-mail' || l.avec > 0);
   const ok = (/** @type {any} */ l) => exact(l, ['id', 'ligne', 'etat', 'complet', 'close', 'avec']) && typeof l.id === 'string' && ID.test(l.id) && typeof l.ligne === 'string' && SHA.test(l.ligne)
-    && mots.has(l.etat) && typeof l.complet === 'boolean' && typeof l.close === 'boolean' && Number.isInteger(l.avec) && l.avec >= 0 && l.avec <= 1e6
-    && (l.etat !== 'aucune-piece' || (l.complet && l.avec === 0 && v.dossiers));
+    && mots.has(l.etat) && typeof l.complet === 'boolean' && typeof l.close === 'boolean' && Number.isInteger(l.avec) && l.avec >= 0 && l.avec <= 1e6 && accord(l);
   return v.lignes.every(ok) && new Set(v.lignes.map((/** @type {any} */ l) => l.id)).size === v.lignes.length;
 }
 
