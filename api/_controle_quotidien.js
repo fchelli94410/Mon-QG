@@ -308,14 +308,14 @@ async function lireSur(lire, k, essais = 3) {
 /**
  * Le témoin du jour (après le contrôle) : échoue si le rapport du jour manque (contrôle pas lancé), si son témoin a raté, ou si
  * les sources n'ont rien rendu. lecture = faux : l'état n'a pas pu être lu (pas une preuve d'échec : nouvel essai au passage suivant).
- * @param {{ lire: (k: string) => Promise<any>, date: string }} o @returns {Promise<{ ok: boolean, raison: string, lecture: boolean }>}
+ * @param {{ lire: (k: string) => Promise<any>, date: string }} o @returns {Promise<{ ok: boolean, raison: string, lecture: boolean, sources?: boolean }>} sources = vrai : seules les sources manquent
  */
 export async function verifierTemoin({ lire, date }) {
   const { lu, v: r } = await lireSur(lire, `controle-quotidien:${date}`);
   if (!lu) return { ok: false, lecture: false, raison: `rapport du ${date} illisible pour l’instant (nouvel essai au prochain passage)` };
   if (!r || r.date !== date) return { ok: false, lecture: true, raison: `aucun rapport du contrôle quotidien le ${date} : le contrôle n’a pas tourné` };
   if (!r.temoin || !r.temoin.ok) return { ok: false, lecture: true, raison: `témoin raté le ${date} : ${(r.temoin && r.temoin.raison) || 'résultat inconnu'}` };
-  if (r.impossible) return { ok: false, lecture: true, raison: `témoin : les sources n’ont rien rendu le ${date} (${r.impossible})` };
+  if (r.impossible) return { ok: false, lecture: true, sources: true, raison: `témoin : les sources n’ont rien rendu le ${date} (${r.impossible})` };
   return { ok: true, lecture: true, raison: '' };
 }
 
