@@ -1,0 +1,132 @@
+{
+ "lot": "A23d",
+ "objet": "Factures d'achats reconnues et paiement par le gérant relié",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a70d353a635165e86",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "03ce2ac575d675024e0a859891d4ea49f19d0ae8",
+ "relu": "cd666b780d479dc3218c44d65d1c83fcfdb33484",
+ "rapport": "docs/lots/LOT-A23d-relecture.md",
+ "rapport_sha256": "1b0996abc002e89f677b6bb0750fbab9421f6617cddcc5d240c13f7585896ddd",
+ "regles_comptables": "aucune : aucune règle comptable, case ni dotation ne change ; règles de preuve d'une facture et de son paiement seulement",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 23 : 12 achats de l'exercice restent « à prouver » alors que leurs factures sont rangées. Factures rouvertes une par une : reconnaître la facture et relier le paiement fait par le gérant, sans rien deviner. Remplace le lot A23c (complétude), abandonné : il ne changeait le statut d'aucun achat",
+    "fait": true,
+    "preuve": "cinq vrais achats rejoués en local avec leurs factures et lignes de gérant lues en base (sans rien écrire) : résultats de la fiche obtenus ; tests/compta-lotA23d.test.js, test « A23d règle 1 : même jour » ; tests/compta-lotA23d.test.js, test « A23d règle 4 : acompte et solde »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "RÈGLE 1, facture reconnue : montant égal au centime ET (tous les mots du vendeur dans le libellé du FEC, règle actuelle inchangée, OU facture datée du MÊME JOUR que l'écriture ET au moins un mot distinctif du vendeur, règle distinctifVendeur existante, en mot entier dans le libellé). Vrais cas : enseigne imprimée avec un mot ou une région en plus, artisan imprimé avec son métier, libellé du cabinet au nom court suivi de l'objet",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 1 : même jour » ; cinq vrais achats rejoués en local avec leurs factures et lignes de gérant lues en base (sans rien écrire) : résultats de la fiche obtenus"
+   },
+   {
+    "cas": "Même montant, un mot distinctif, mais facture datée d'un autre jour que l'écriture",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 1 : même jour »"
+   },
+   {
+    "cas": "Même jour, même montant, mais seul un mot de métier, un mot vide ou le nom d'un bien en commun",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 1 : mot de métier »"
+   },
+   {
+    "cas": "Deux factures du même jour et du même montant portant un mot distinctif",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 1 : mot de métier »"
+   },
+   {
+    "cas": "Pièce proche mais illisible (similairesIllisibles)",
+    "fait": true,
+    "preuve": "règle inchangée (similairesIllisibles non modifiée) ; tests/compta-lotA5a2a2-acquisitions.test.js"
+   },
+   {
+    "cas": "RÈGLE 2, bien de l'achat : bien écrit sur la facture, sinon bien du dossier où l'utilisateur a rangé la facture (décision du 22/12/2026 : « facture, puis dossier OneDrive par appartement »). Fonction distincte de bienPiece, utilisée seulement pour le bien de l'achat (bienDe), la compatibilité de la facture (candidates) et le groupe payé par un gérant (raisonsGerant) ; un bien écrit mais non reconnu reste inconnu, jamais remplacé par le dossier. Le bien de l'achat venu du dossier sert aussi à comparer les lignes de banque et de gérant ; les avoirs et le verdict de paiement (bien-non-ecrit-en-banque) gardent bienPiece, le bien écrit seul",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 2 : bien du dossier »"
+   },
+   {
+    "cas": "Libellé du FEC qui nomme un autre bien que le dossier",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 2 : bien du dossier »"
+   },
+   {
+    "cas": "Avoir rangé dans le dossier d'un autre bien, sans bien écrit",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 2 : un avoir »"
+   },
+   {
+    "cas": "RÈGLE 3, montant d'une facture scannée (montant et date retrouvés dans le texte OCR gardé, montant_ocr) : accepté seulement si la facture a UN lien de paiement, et que la somme payée (lignes de banque ou faits contrôlés du gérant, sans raison de paiement) est égale au centime. S'applique à deux endroits : (a) raisonsGerant, contrôle du groupe : montant_verifie === true, OU montant_ocr === true quand le groupe n'a que cette pièce ; (b) montant-non-verifie n'est pas posé si montant_ocr === true et si raisonsBanque ou raisonsGerant, seules raisons de paiement regardées, ne rendent RIEN pour ce lien. Les raisons posées plus tard (acquisitions-paiement.js : remboursement, compte non suivi, complétude) bloquent toujours d'elles-mêmes. Le FEC, la facture et le paiement donnent alors le même centime",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 3 : montant OCR admis » ; tests/compta-lotA23d.test.js, test « A23d règle 3 : montant OCR payé »"
+   },
+   {
+    "cas": "Montant OCR sans paiement relié, ou paiement avec une raison (autre bien, hors fenêtre, montant différent)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 3 : montant OCR admis »"
+   },
+   {
+    "cas": "Montant ni vérifié ni retrouvé dans l'OCR avec sa date (vrai cas : chauffe-eau, date lisible à l'œil, absente du texte OCR)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 3 : montant OCR admis »"
+   },
+   {
+    "cas": "Fait de gérant partagé par plusieurs factures dont une au montant OCR",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 3 : montant OCR payé »"
+   },
+   {
+    "cas": "RÈGLE 4, acompte et solde : le compte rendu du gérant ne nomme pas le vendeur mais porte exactement deux lignes de dépense contrôlées du même bien et du même gérant, « acompte … » (ou « accompte ») et « solde … », au reste de libellé identique après ces mots, ce reste contenant le mot « facture » et au moins un mot d'objet, en mot entier, présent dans la remarque de la pièce (4 lettres au moins ; exclus : facture, acompte, accompte, solde, mots de métier, mots vides, noms de biens : motDistinctif de gerants.js), dont la somme = le montant de la pièce au centime, dans la fenêtre actuelle de relierGerants (-31 à +120 jours, date de repli = 1er du mois de la période, inchangée), aucune autre pièce ne pouvant les prendre. Vrai cas : plaque de cuisson, acompte et solde le même mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 4 : acompte et solde »"
+   },
+   {
+    "cas": "Somme différente d'un centime ; ou objet différent entre acompte et solde ; ou objet absent de la pièce ; ou trois lignes ; ou deux pièces possibles ; ou une ligne déjà prise",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 4 : un centime » ; tests/compta-lotA23d.test.js, test « A23d règle 4 : ligne déjà prise »"
+   },
+   {
+    "cas": "Ligne de gérant sans date mais avec sa période imprimée (mois), cas de la plaque de cuisson",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d : ligne de gérant sans date »"
+   },
+   {
+    "cas": "Vrai piège trouvé avant le code : la literie avancée par le gérant en juillet est refacturée au locataire sortant dans le compte rendu de septembre, au même centime, dans le détail des recettes (sens « detail », sans date)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d de bout en bout » ; cinq vrais achats rejoués en local avec leurs factures et lignes de gérant lues en base (sans rien écrire) : résultats de la fiche obtenus"
+   },
+   {
+    "cas": "Remboursement par le gérant ou la banque au même montant, ou au nom du vendeur",
+    "fait": true,
+    "preuve": "règle inchangée ; tests/compta-lotA23b.test.js ; tests/compta-lotA23d.test.js, test « A23d de bout en bout »"
+   },
+   {
+    "cas": "Achat payé par un gérant dont le compte est débiteur (avance)",
+    "fait": true,
+    "preuve": "règle inchangée ; tests/compta-lotA23b.test.js"
+   },
+   {
+    "cas": "Les 13 achats, attendu écrit avant le code : 1 aspirateur : facture retenue sans paiement, raison lue en base aujourd'hui paiement-absent, inchangé ; 2 cafetière : facture reconnue, réglée par un compte de paiement en ligne non suivi, facture au nom d'une autre société : paiement-absent, à prouver ; 3 radiateurs : prouve-banque, inchangé ; 4 plaque : prouve-gerant ; 5 chauffe-eau : à prouver (date absente de l'OCR) ; 6 literie : à prouver, remboursement-lie (cas suivant) ; 7 pare-douche : prouve-gerant ; 8 à 13 composants d'un immeuble entré : inchangés ; ligne de banque du 3 : inchangée",
+    "fait": true,
+    "preuve": "cinq vrais achats rejoués en local avec leurs factures et lignes de gérant lues en base (sans rien écrire) : résultats de la fiche obtenus ; les autres achats ne passent par aucune des quatre règles ; à contrôler en ligne"
+   },
+   {
+    "cas": "Rejouer sur un autre exercice ou une autre personne",
+    "fait": true,
+    "preuve": "tests/compta-lotA23d.test.js, test « A23d règle 1 : même jour » ; année et noms en paramètre, tests T13"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA23d.test.js, test « A23d : ligne de gérant sans date » ; tests/compta-lotA23d.test.js, test « A23d règle 3 : montant OCR admis » (valeur illisible)",
+   "service_sature": "aucune lecture nouvelle",
+   "donnee_absente": "tests/compta-lotA23d.test.js, test « A23d règle 4 : un centime » (compte rendu incomplet, remarque absente) ; tests/compta-lotA23d.test.js, test « A23d règle 2 : bien du dossier » (dossier sans bien)"
+  },
+  "tests": "suite complète : 7 695 réussis, 0 échec, 140 sautés (tests d'écran, lancés en recette) ; types : 0 erreur ; tests/compta-lotA23d.test.js et tests/compta-lotA23e.test.js",
+  "retour_arriere": "git revert du lot ; aucune donnée à défaire, liens et fin d'année recalculés à chaque passage de Classement",
+  "controle_en_ligne": "Après correction des quatre factures mal typées (noter_pieces) et « Classement » 2025 : paiements 1 prouvé en banque, 2 par un gérant, 10 à prouver avec leur raison ; la literie porte remboursement-lie ; aucune immobilisation prouvée"
+ }
+}

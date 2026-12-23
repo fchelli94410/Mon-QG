@@ -1,0 +1,102 @@
+{
+ "lot": "A23e",
+ "objet": "Durée d'amortissement usuelle de chaque achat avec son texte officiel",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a3687aaaa3071bf91",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "9bc8423997a9ba90391720beac9ac2b3a6294bf4",
+ "relu": "3346da0d72bb7ff2f821c10853615ce4e417d1cb",
+ "rapport": "docs/lots/LOT-A23e-relecture.md",
+ "rapport_sha256": "e09b2cf77b82895a0ddbc2144029259c2dbe4077d49897d2c170079b01829ab5",
+ "regles_comptables": "aucune : durée indicative rangée à côté ; ni la durée retenue, ni une dotation, ni une somme, ni une case ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 23 : « chaque immobilisation a composant, durée et source ». Aujourd'hui aucune durée n'a de source. Donner à chaque achat de l'exercice la durée usuelle écrite dans le texte officiel, son paragraphe, et l'écart avec la durée du cabinet, sans changer aucun total",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-1 » ; tests/compta-lotA23e.test.js, test « A23e-8 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "RÈGLE : une table fermée en config (acquisitions.durees_usuelles) donne par NATURE la durée usuelle, le texte officiel, son paragraphe et la date de lecture. Motifs en mots entiers sur le libellé net, liste exacte : gros-oeuvre « gros oeuvre » ; toiture « toiture(s) » ; electricite « electricite », « installation(s) electrique(s) » ; etancheite « etancheite » ; agencements « agencement(s) » ; equipement-pose « chauffe eau », « radiateur(s) », « pare douche » ; electromenager « aspirateur(s) », « cafetiere(s) », « plaque(s) de cuisson » ; literie « literie » (sans texte, sans durée). « radiateur electrique » = equipement-pose seul, car « electrique » seul n'est pas un motif. Jamais le compte. Seulement les achats du FEC au débit, hors terrain (ni crédits, ni lignes de banque). Aucune nature ou deux natures : aucune durée, raison dite. Gros œuvre 50 ans (BOI-BIC-AMT-10-40-30 § 3, habitations 1 à 2 %) ; toiture 25 et électricité 25 (BOI-BIC-AMT-10-40-10 § 200) ; étanchéité 15 et agencements 15 (§ 80 et 200) ; équipements posés : chauffe-eau, radiateurs, pare-douche 10 (§ 80 ; AMT-10-40-30 § 7, agencements 5 à 10 % soit 10 à 20 ans) ; meubles et électroménager : aspirateur, cafetière, plaque de cuisson 10 (AMT-10-40-30 § 7, mobilier 10 %). La fourchette du texte est rangée dans la table et affichée : durée indicative (50 ans = borne basse de 1 à 2 %, soit 50 à 100 ans)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-1 » ; tests/compta-lotA23e.test.js, test « A23e-5 »"
+   },
+   {
+    "cas": "Literie (couette, protège-matelas)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-1 »"
+   },
+   {
+    "cas": "Les 12 libellés réels, nature attendue : aspirateur, cafetière, plaque de cuisson = electromenager ; radiateurs, chauffe eau, pare douche = equipement-pose ; literie = literie ; toiture = toiture ; étanchéité = etancheite ; structure gros œuvre = gros-oeuvre ; installations électriques = electricite ; agencements intérieurs = agencements",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-1 »"
+   },
+   {
+    "cas": "Statut du plan : « usuelle », jamais « sourcee » ni « prouvée » : un texte de fourchette indique, il ne prouve pas",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-2 »"
+   },
+   {
+    "cas": "Durée du cabinet égale à la durée usuelle (gros œuvre, toiture, électricité, étanchéité, agencements)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-6 »"
+   },
+   {
+    "cas": "Durée du cabinet différente, plus courte ou plus longue (vrai cas : 5 ans contre 10 : équipements posés, électroménager)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-6 » ; tests/compta-lotA23e.test.js, test « A23e-7 »"
+   },
+   {
+    "cas": "Calcul de la dotation usuelle",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-6 » (même fonction dotationTheorique)"
+   },
+   {
+    "cas": "Radiateurs : facture qui contient aussi une petite réparation (charge) et une dépose",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-8 » ; valeur du tableau inchangée, limite écrite dans la fiche"
+   },
+   {
+    "cas": "Biens entrés avant l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-7 »"
+   },
+   {
+    "cas": "Terrain inscrit dans l'exercice",
+    "fait": false,
+    "raison": "terrain sans durée ni dotation : tests/compta-lotA23e.test.js, test « A23e-4 » ; la citation BOI-BIC-AMT-10-20 § 230 n'est pas recopiée dans la config (comptes_terrain_source inchangé)"
+   },
+   {
+    "cas": "Libellé qui porte deux natures (toiture et électricité), ou un mot collé, ou une nature inconnue",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-3 »"
+   },
+   {
+    "cas": "Table de config sans texte, sans paragraphe, sans date de lecture ou avec une durée non entière",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-5 »"
+   },
+   {
+    "cas": "Composant de chaque achat",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-1 »"
+   },
+   {
+    "cas": "Rejouer sur un autre exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA23e.test.js, test « A23e-5 » ; année en paramètre"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA23e.test.js, test « A23e-3 »",
+   "service_sature": "aucune lecture nouvelle",
+   "donnee_absente": "tests/compta-lotA23e.test.js, test « A23e-7 »"
+  },
+  "tests": "suite complète : 7 695 réussis, 0 échec, 140 sautés (tests d'écran, lancés en recette) ; types : 0 erreur ; tests/compta-lotA23d.test.js et tests/compta-lotA23e.test.js",
+  "retour_arriere": "git revert du lot ; aucune donnée à défaire, liens et fin d'année recalculés à chaque passage de Classement",
+  "controle_en_ligne": "Après « Classement » 2025 : 11 achats amortissables avec durée usuelle, texte et paragraphe, la literie sans texte ; sommes de dotations identiques au centime à avant"
+ }
+}
