@@ -155,6 +155,8 @@
    "service_sature": "tests/releves-2026.test.js : « deux relevés de même début » avec un PDF injoignable : aucun relevé couvert à tort",
    "donnee_absente": "tests/releves-2026.test.js : libellé d'intérêts sans date : relevé refusé"
   },
-  "controle_en_ligne": "à faire juste après la mise en ligne : passage 2026 du Journal de banque sans charger, écarts lus un par un, puis passage 2025 comparé"
+  "controle_en_ligne": "à faire juste après la mise en ligne : passage 2026 du Journal de banque sans charger, écarts lus un par un, puis passage 2025 comparé",
+  "tests": "suite complète : 7 408 réussis, 0 échec sur 9b4367df ; après le dernier commit, les 23 tests des relevés et du journal, 0 échec ; suite relancée après la fusion avec la recette",
+  "retour_arriere": "git revert des deux commits de code ; aucune donnée écrite par le lot ; le chargement des relevés 2026 est un ajout à part, après la mise en ligne"
  }
 }
