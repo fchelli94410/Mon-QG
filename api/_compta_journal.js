@@ -39,6 +39,14 @@ export async function enfants(/** @type {string} */ at, /** @type {string} */ do
   return out;
 }
 
+/** lot annee-en-cours-1 : le dossier existe-t-il ? (enfants et sousDossiers rendent [] sur un 404) @param {string} at @param {string} dossier */
+export async function dossierExiste(at, dossier) {
+  const r = await fetch(`${GRAPH}/root:/${chemin(dossier)}?$select=id,folder`, { headers: { Authorization: `Bearer ${at}` } });
+  if (r.status === 404) return false;
+  if (!r.ok) throw new Error(`OneDrive ${r.status} (dossier)`);
+  return !!(await r.json()).folder;
+}
+
 /** lot FCI-31c-2a : noms des SOUS-DOSSIERS d'un dossier (un niveau), triés ; dossier absent = [] */
 export async function sousDossiers(/** @type {string} */ at, /** @type {string} */ dossier) {
   /** @type {string[]} */ const out = [];
@@ -206,14 +214,15 @@ export async function journalDuReleve(/** @type {string} */ empreinte, base = re
 }
 
 /** état de la base du journal : tables présentes, nombre de relevés et de lignes, lignes sans relevé connu */
-export async function etatJournal(base = rest) {
+// lot annee-en-cours-1 : fins = true ajoute la dernière fin de relevé de chaque compte (toutes versions du lecteur, ajout seul)
+export async function etatJournal(base = rest, fins = false) {
   try {
     const tout = async (/** @type {string} */ c) => { const out = []; for (let o = 0; ; o += 1000) { const p = await base(`${c}&order=${c.startsWith('compta_lignes') ? 'id' : 'empreinte,version_lecteur'}&limit=1000&offset=${o}`) || []; out.push(...p); if (p.length < 1000) return out; } };
-    const r = await tout('compta_releves?select=empreinte,operations');
+    const r = await tout(`compta_releves?select=empreinte,operations${fins ? ',compte,au' : ''}`);
     const l = await tout('compta_lignes?select=releve');
     const connus = new Set((r || []).map((/** @type {any} */ x) => x.empreinte));
     const sansReleve = (l || []).filter((/** @type {any} */ x) => !connus.has(x.releve)).length;
     const attendu = (r || []).reduce((s, /** @type {any} */ x) => s + x.operations, 0);
-    return { ok: sansReleve === 0 && attendu === (l || []).length, tables: true, releves: (r || []).length, lignes: (l || []).length, sansReleve, attendu };
+    return { ok: sansReleve === 0 && attendu === (l || []).length, tables: true, releves: (r || []).length, lignes: (l || []).length, sansReleve, attendu, ...(fins ? { fins: (r || []).reduce((/** @type {Record<string, string>} */ m, /** @type {any} */ x) => { if (x.au && !(m[x.compte] >= x.au)) m[x.compte] = x.au; return m; }, {}) } : {}) };
   } catch (e) { return { ok: false, tables: false, erreur: String(/** @type {Error} */ (e).message) }; }
 }

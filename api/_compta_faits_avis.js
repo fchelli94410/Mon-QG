@@ -18,7 +18,7 @@ import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta
 import { faitsIfu, jeuIfu, VERSION_IFU } from '../compta/faits/ifu.js';
 import { faits2044, jeu2044, VERSION_2044 } from '../compta/faits/f2044.js';
 import { faits2031, jeu2031, VERSION_2031, MODELES_2031 } from '../compta/faits/f2031.js';
-import { enfants } from './_compta_journal.js';
+import { dossierExiste, enfants } from './_compta_journal.js';
 
 const req = createRequire(import.meta.url);
 export const MAX_TEXTE = 200000; // avis : quelques dizaines de Ko ; au-delà, refusé (jamais coupé)
@@ -75,7 +75,7 @@ const MAX_ENVOI = 2_500_000;
 /**
  * @param {string} at @param {number} an @param {{ avis?: { id: string, empreinte: string, texte: string, origine?: string }[] }} corps
  * @param {{ faits?: ReturnType<typeof creerFaits>, reglages?: { dossier: string, motif: RegExp, ancienne: any, attendus?: string[], connues?: string[], lecteur?: (nom: string) => string | null } | null, lister?: (at: string, dossier: string) => Promise<{ nom: string, id: string, modifie?: string }[]>,
- *   telecharger?: typeof telechargerAvis, maintenant?: Date, sorte?: string, banque?: (an: number) => Promise<any[]> }} [d]
+ *   telecharger?: typeof telechargerAvis, maintenant?: Date, sorte?: string, banque?: (an: number) => Promise<any[]>, existe?: typeof dossierExiste }} [d]
  */
 export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -96,6 +96,13 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   const tele = d.telecharger || telechargerAvis;
   // le serveur dit quel fichier est l'avis de l'exercice, jamais le robot
   const trouves = (await (d.lister || enfants)(at, r.dossier)).filter((x) => r.motif.test(x.nom)).sort((a, b) => a.nom.localeCompare(b.nom));
+  // lot annee-en-cours-1 : zéro avis (ou déclaration) se dit « absent » seulement si le dossier existe et si rien n'a jamais été rangé ;
+  // le jeu qui a un document n'est pas remplacé par un jeu vide (sinon le 2e passage ne verrait plus la perte)
+  if (!trouves.length && (sorte === 'avis' || sorte === 'declaration')) {
+    if (!(await (d.existe || (d.lister ? async () => true : dossierExiste))(at, r.dossier))) return { ok: false, erreur: 'dossier des papiers fiscaux introuvable' };
+    const rang = await faits.jeuActif(sorte, an);
+    if (rang && rang.valeur && Array.isArray(rang.valeur.docs) && rang.valeur.docs.length) return { ok: false, erreur: 'papier déjà rangé, introuvable dans son dossier' };
+  }
   const envoyes = Array.isArray(corps.avis) ? corps.avis : [];
   for (const e of envoyes) if (!e || !trouves.some((x) => x.id === e.id) || !SHA.test(String(e.empreinte)) || typeof e.texte !== 'string') return { ok: false, erreur: 'avis illisible dans l\'envoi (id hors du dossier, empreinte ou texte) : rien écrit' };
   for (const e of envoyes) if (e.texte.length > MAX_TEXTE) return { ok: false, erreur: 'texte de l\'avis trop long : rien écrit' };

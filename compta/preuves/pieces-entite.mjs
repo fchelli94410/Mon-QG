@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
+import { aJuger, fecManquant, jourDuPassage } from './annee-en-cours.js';
 import { createRequire } from 'node:module';
 
 const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json');
@@ -41,11 +42,14 @@ export async function rangerPieces(an, entite, sorte, appel = appli, log = conso
   return 0;
 }
 
-/** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {any} [cfg] */
-export async function journalEntite(an, entite, appel = appli, log = console.log, cfg = JOURNAL) {
+/** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {any} [cfg]
+ * @param {boolean} [juger] lot annee-en-cours-1 : false = exercice pas encore à juger, FEC N-1 seulement (jamais reçu = « manquant ») */
+export async function journalEntite(an, entite, appel = appli, log = console.log, cfg = JOURNAL, juger = true) {
   const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
-  if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
-  log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
+  if (!juger && fecManquant(f)) log(`FEC ${entite} ${an - 1} : manquant (jamais rangé)`);
+  else if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
+  else log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
+  if (!juger) { log(`pièces et journal ${entite} ${an} : pas encore calculés, exercice pas encore à juger`); return 0; }
   let c = 0, plaquetteEnErreur = false, jurEnErreur = false;
   for (const s of SORTES) {
     if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
@@ -95,5 +99,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!Number.isInteger(an) || !/^[A-Z][A-Z0-9]{1,19}$/.test(entite)) { console.log('::error::--an=AAAA et --entite=E obligatoires'); process.exit(1); }
   // lot FCI-B2-2-1 : journal: false = FEC N-1 seulement (rangé par le robot « Journal de banque »), étape sautée (lot FCI-B3-78a-1b : FCI a son journal)
   if (!(JOURNAL.fec || {})[entite] || JOURNAL.fec[entite].journal === false) { console.log(`journal ${entite} : aucune configuration (config/journal-entites.json), étape sautée`); process.exit(0); }
-  journalEntite(an, entite).then((c) => process.exit(c)).catch((e) => { console.log(`::error::pièces et journal : ${sansChiffre(e.message)}`); process.exit(1); });
+  const juger = aJuger(an, jourDuPassage((process.argv.find((a) => a.startsWith('--date=')) || '').slice(7)), createRequire(import.meta.url)('../../config/annees-jugees.json'));
+  journalEntite(an, entite, appli, console.log, JOURNAL, juger).then((c) => process.exit(c)).catch((e) => { console.log(`::error::pièces et journal : ${sansChiffre(e.message)}`); process.exit(1); });
 }

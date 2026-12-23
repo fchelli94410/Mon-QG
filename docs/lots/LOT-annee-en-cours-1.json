@@ -1,0 +1,192 @@
+{
+ "lot": "annee-en-cours-1",
+ "objet": "Robot « Journal de banque » : une année pas encore à juger se juge jusqu'au dernier relevé attendu (action 42)",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a9a6bdbde7b6b44db",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f5caae83c50f501423913b723b1420b6cabf427e",
+ "relu": "2ff53f2b4fa2508699268899701ec51e942d0e79",
+ "rapport": "docs/lots/LOT-annee-en-cours-1-relecture.md",
+ "rapport_sha256": "b664b8b909ad92c9fc54ba8a108a6701ac182ac48460f7e00f37cf513279f248",
+ "regles_comptables": "aucune : contrôle de présence des papiers à une date, aucune règle de calcul ni aucun montant ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 42 : le robot « Journal de banque » d'une année en cours se juge jusqu'au dernier relevé attendu à la date du jour et affiche « pas encore finie », pas un échec",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevé mensuel », « fin d'année d'un compte », « robot documents »"
+   },
+   {
+    "demande": "Un mois passé sans relevé reste un échec ; une année terminée garde la règle du 31/12",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevé mensuel » (retard) et « à juger » ; 2025 identique sur 9 scénarios"
+   },
+   {
+    "demande": "Un FEC du cabinet absent se note « manquant », sans bloquer ni passer pour une comparaison réussie, sauf exercice à juger (accord du coordinateur, 23/12/2026)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC d'avant » : manquant, aucun autre appel, aucun mot « égal » ni « comparé »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "2026 le 23/12/2026, cinq comptes LMNP, derniers relevés du 21/11 au 09/12",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « fin d'année d'un compte » ; essai du relecteur avec le vrai charger.mjs : LMNP vert au 23/12/2026"
+   },
+   {
+    "cas": "Relevé mensuel qui finit le 21/11, celui du 21/12 pas encore rangé le 23/12",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevé mensuel » (21/11 attendu jusqu'au 05/01)"
+   },
+   {
+    "cas": "Compte mensuel sans relevé depuis plus d'un mois et 15 jours",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevé mensuel » (en retard = échec)"
+   },
+   {
+    "cas": "Relevé manquant au milieu de l'année, les suivants présents",
+    "fait": true,
+    "preuve": "essai du relecteur avec le vrai charger.mjs : trou = rouge ; lignes inchangées"
+   },
+   {
+    "cas": "Comptes à relevés espacés (excédent FCI : 4 mois au plus entre deux relevés ; titres FCI : 6 ; excédent Chelsy : 3 ; dépôt à terme : 12)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevés espacés » et « config » (rythme = intervalle constaté)"
+   },
+   {
+    "cas": "Aucun relevé de l'année en cours pour un compte",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « fin d'année d'un compte » (aucun relevé)"
+   },
+   {
+    "cas": "Fin de mois : relevé au 31/01, rythme d'un mois",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « dates »"
+   },
+   {
+    "cas": "Année terminée 2025, jugée le 23/12/2026",
+    "fait": true,
+    "preuve": "essai du relecteur avec le vrai charger.mjs : 9 scénarios 2025 identiques à l'ancien code ; tests/annee-en-cours.test.js : « à juger »"
+   },
+   {
+    "cas": "Exercice 2026 le 05/01/2027 : le relevé qui contient le 31/12 n'est pas encore sorti",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevé mensuel » ; essai du relecteur avec le vrai charger.mjs : LMNP vert au 05/01/2027"
+   },
+   {
+    "cas": "Exercice 2026 le 01/03/2027, compte mensuel sans relevé contenant le 31/12",
+    "fait": true,
+    "preuve": "essai du relecteur avec le vrai charger.mjs : rouge au 01/03/2027"
+   },
+   {
+    "cas": "Début d'année non couvert (premier relevé après le 01/01) dans une année en cours",
+    "fait": true,
+    "preuve": "charger.mjs : ligne « début d'année non couvert » inchangée, lue par le relecteur ; tests/annee-en-cours.test.js : « classement » (cette raison refuse le code)"
+   },
+   {
+    "cas": "Compte ouvert ou fermé en cours d'année",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « fin d'année d'un compte » (compte ouvert)"
+   },
+   {
+    "cas": "Année future demandée (2027 en 2026)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « robot : année future »"
+   },
+   {
+    "cas": "Relevé préliminaire en décembre",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js et charger.mjs : relevé écarté de la liste, écart gardé, lu par le relecteur"
+   },
+   {
+    "cas": "Un relevé faux (soldes, base différente) dans une année en cours",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « fin d'année d'un compte » (soldes faux) ; essai du relecteur avec le vrai charger.mjs : rouge"
+   },
+   {
+    "cas": "Classement FCI ou Chelsy non calculé parce que la seule chose qui manque est la fin d'année",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « classement » et « robot documents »"
+   },
+   {
+    "cas": "FEC du cabinet 2025 absent, année 2026 en cours",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC d'avant »"
+   },
+   {
+    "cas": "FEC de N-1 absent, exercice clos mais pas encore à juger (avant le 30/04 suivant, config/annees-jugees.json › limite)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC d'avant » et « à juger » (jusqu'au 30/04/2027)"
+   },
+   {
+    "cas": "FEC de N-1 absent, exercice à juger = écrit dans jugees, ou limite du 30/04 suivant dépassée (2025 aujourd'hui, 2026 après le 30/04/2027 ou dès qu'il est écrit dans jugees)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC d'avant » (à juger = échec)"
+   },
+   {
+    "cas": "Sous-dossier FEC : fichier dont le nom contient « FEC2025 » ou « FEC 2025 » (année du FEC cherché) mais hors du motif",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC côté serveur » (à vérifier)"
+   },
+   {
+    "cas": "Robot Comptes intermédiaires, qui lit la même réponse fecfaits (ok faux, absent vrai)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC côté serveur » ; intermediaires.mjs lit seulement ok, absent et erreur"
+   },
+   {
+    "cas": "FEC de N-1 déjà rangé en base puis fichier disparu du dossier",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC côté serveur » et « FEC d'avant » (rangé puis disparu)"
+   },
+   {
+    "cas": "FEC présent mais ambigu, déséquilibré ou illisible",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC d'avant » (ambigu = échec)"
+   },
+   {
+    "cas": "Grand livre du cabinet, pièces, inventaire et journal de FCI ou Chelsy, exercice pas encore à juger, FEC de N-1 présent ou non",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « FEC d'avant » (un seul appel)"
+   },
+   {
+    "cas": "Relevé déjà chargé en base puis disparu ou renommé dans OneDrive (ex. l'excédent FCI du 30/11, le dernier lu devient celui du 31/10)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « relevé chargé puis disparu » et « dernière fin de relevé » ; essai du relecteur avec le vrai charger.mjs : rouge"
+   },
+   {
+    "cas": "Avis d'impôt et déclaration de l'exercice, absents avant le 30/09 de l'année suivante",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « papiers fiscaux »"
+   },
+   {
+    "cas": "Avis absent après le 30/09 de l'année suivante, ou document présent avec un contrôle faux",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « papiers fiscaux »"
+   },
+   {
+    "cas": "Avis ou déclaration déjà rangé un jour puis introuvable dans son dossier",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « avis ou déclaration rangé puis disparu »"
+   },
+   {
+    "cas": "Date simulée (entrée « date » du robot)",
+    "fait": true,
+    "preuve": "tests/annee-en-cours.test.js : « robot : année future et date illisible »"
+   },
+   {
+    "cas": "Passage « charge » de 2026 sans relevé nouveau",
+    "fait": true,
+    "preuve": "charger.mjs : le chargement n'est pas touché par le lot ; à voir en ligne"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/annee-en-cours.test.js : « FEC d'avant » (réponses sans absent vrai = échec)",
+   "service_sature": "tests/annee-en-cours.test.js : « FEC côté serveur » (503), « papiers fiscaux » (503), « dernière fin de relevé » (base en panne)",
+   "donnee_absente": "tests/annee-en-cours.test.js : « config » (rythme absent ou illisible) et « relevé chargé puis disparu »"
+  },
+  "tests": "suite complète le 23/12/2026 : 8 064 tests, 1 échec (tests/compta-garde.test.js, op=etat écrite deux fois), corrigé puis relancé avec 298 tests voisins : 0 échec ; 7 tests .mjs, eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert ; aucune donnée écrite par ce lot",
+  "controle_en_ligne": "à faire après la mise en ligne : Journal de banque 2026 pour LMNP, FCI et Chelsy, avec charge puis sans, un passage à la fois ; six alertes fermées ; 2025 inchangé"
+ }
+}

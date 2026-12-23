@@ -1,0 +1,191 @@
+{
+ "lot": "annee-en-cours-1",
+ "demande": [
+  "Action 42 : le robot « Journal de banque » d'une année en cours se juge jusqu'au dernier relevé attendu à la date du jour et affiche « pas encore finie », pas un échec",
+  "Un mois passé sans relevé reste un échec ; une année terminée garde la règle du 31/12",
+  "Un FEC du cabinet absent se note « manquant », sans bloquer ni passer pour une comparaison réussie, sauf exercice à juger (accord du coordinateur, 23/12/2026)"
+ ],
+ "existant": "compta/preuves/charger.mjs (fin d'année et solde au 31/12 exigés, deux écarts par compte), compta/preuves/pieces-entite.mjs et rangerGrandLivre (FEC de N-1 absent = arrêt en erreur), compta/preuves/avis.mjs (avis d'impôt et déclaration absents = « à prouver » = erreur), api/_compta_faits_releves.js › rangerClassementEntite (relevés incomplets = non calculé), config/comptes-suivis.json (dont fin-lmnp.js prend l'empreinte : ne pas y toucher), config/mesures-2026.json (rythme mensuel / numerote / annuel par compte, pour le compte des relevés attendus, sans délai), config/annees-jugees.json (limite : un exercice clos est à juger au plus tard le 30/04 suivant). Journaux des 8 passages 2026 du 23/12/2026 lus : 5 causes, pas 2 : 31/12 exigé ; classement non calculé (FCI, Chelsy) ; FEC 2025 absent dans deux étapes ; et, pour les trois cibles, avis d'impôt et déclaration 2026 qui n'existent pas encore",
+ "preuve_de_fin": "Après la mise en ligne, les 6 cibles 2026 (LMNP, FCI, CHELSY, avec et sans charge) relancées une par une avant le 31/12/2026, pour chaque cible avec charge d'abord puis sans, mêmes entrées que l'alerte et sans date simulée : passage vert, ligne « 2026 pas encore finie » par compte avec la date du dernier relevé et celle du prochain au plus tard, « FEC 2025 manquant » pour les 4 passages FCI et Chelsy, 0 relevé ajouté sauf un relevé rangé depuis le 23/12, alors nommé par compte ; les 6 alertes se ferment ; 2025 des trois cibles : mêmes lignes et même code qu'avant, et l'empreinte de sources de fin_lmnp 2025 inchangée",
+ "cas_reels": [
+  {
+   "cas": "2026 le 23/12/2026, cinq comptes LMNP, derniers relevés du 21/11 au 09/12",
+   "attendu": "vert, « pas encore finie », dernier relevé et date limite du prochain dits pour chaque compte"
+  },
+  {
+   "cas": "Relevé mensuel qui finit le 21/11, celui du 21/12 pas encore rangé le 23/12",
+   "attendu": "pas un échec : un mois après la fin du dernier relevé, plus 15 jours pour sortir et être rangé",
+   "piege": true
+  },
+  {
+   "cas": "Compte mensuel sans relevé depuis plus d'un mois et 15 jours",
+   "attendu": "échec : « relevé attendu au plus tard le JJ/MM/AAAA, manquant »",
+   "piege": true
+  },
+  {
+   "cas": "Relevé manquant au milieu de l'année, les suivants présents",
+   "attendu": "échec inchangé (période non continue, soldes non enchaînés)",
+   "piege": true
+  },
+  {
+   "cas": "Comptes à relevés espacés (excédent FCI : 4 mois au plus entre deux relevés ; titres FCI : 6 ; excédent Chelsy : 3 ; dépôt à terme : 12)",
+   "attendu": "rythme_mois par compte dans config/rythmes-releves.json avec sa source (les deux fins de relevé qui donnent le plus long intervalle) ; ligne distincte « aucun relevé depuis le JJ/MM/AAAA, relevés espacés, absence non prouvée, limite le JJ/MM/AAAA », jamais « à jour » ; au-delà = échec ; choix accepté par le coordinateur le 23/12/2026",
+   "piege": true
+  },
+  {
+   "cas": "Aucun relevé de l'année en cours pour un compte",
+   "attendu": "échec comme aujourd'hui (début d'année non couvert) : limite acceptée, 2027 n'est lancé par personne en janvier ; le dépôt à terme de Chelsy a son relevé rangé en 2026 et n'est pas concerné",
+   "piege": true
+  },
+  {
+   "cas": "Fin de mois : relevé au 31/01, rythme d'un mois",
+   "attendu": "28 ou 29/02 puis 15 jours, jamais le 03/03",
+   "piege": true
+  },
+  {
+   "cas": "Année terminée 2025, jugée le 23/12/2026",
+   "attendu": "règle du 31/12 inchangée : tout délai est passé, mêmes textes et mêmes codes qu'aujourd'hui"
+  },
+  {
+   "cas": "Exercice 2026 le 05/01/2027 : le relevé qui contient le 31/12 n'est pas encore sorti",
+   "attendu": "même délai que pour un mois ordinaire (dernier relevé + rythme + 15 jours) : « relevé du 31/12 attendu au plus tard le … », pas un échec ; délai passé, ou exercice à juger = échec (demande du coordinateur, 23/12)",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2026 le 01/03/2027, compte mensuel sans relevé contenant le 31/12",
+   "attendu": "échec, règle du 31/12",
+   "piege": true
+  },
+  {
+   "cas": "Début d'année non couvert (premier relevé après le 01/01) dans une année en cours",
+   "attendu": "échec inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Compte ouvert ou fermé en cours d'année",
+   "attendu": "comportement inchangé : « pas encore codé » = échec",
+   "piege": true
+  },
+  {
+   "cas": "Année future demandée (2027 en 2026)",
+   "attendu": "échec : une année pas commencée n'est pas « en cours »",
+   "piege": true
+  },
+  {
+   "cas": "Relevé préliminaire en décembre",
+   "attendu": "toujours un écart, il ne prolonge pas la date du dernier relevé",
+   "piege": true
+  },
+  {
+   "cas": "Un relevé faux (soldes, base différente) dans une année en cours",
+   "attendu": "échec : seul l'écart exact « aucun relevé ne contient le 31/12 » est excusé, aucun autre",
+   "piege": true
+  },
+  {
+   "cas": "Classement FCI ou Chelsy non calculé parce que la seule chose qui manque est la fin d'année",
+   "attendu": "dit « pas encore calculé, année pas encore finie », sans échec ; le serveur rend un code fermé « fin-annee » seulement si toutes les raisons du jeu sont « fin d'année non couverte » et « solde au 31/12 non calculé : relevés de l'année incomplets », et zéro relevé sans fait ; toute autre raison ou jeu absent = échec ; code rendu aussi quand le jeu est déjà rangé ; le robot n'excuse que si aucun compte n'est en retard ; jeu et version inchangés",
+   "piege": true
+  },
+  {
+   "cas": "FEC du cabinet 2025 absent, année 2026 en cours",
+   "attendu": "« FEC FCI 2025 : manquant (jamais rangé) » ; grand livre, inventaire et journal « pas encore calculés » ; sans échec, jamais « égal » ni « comparé »",
+   "piege": true
+  },
+  {
+   "cas": "FEC de N-1 absent, exercice clos mais pas encore à juger (avant le 30/04 suivant, config/annees-jugees.json › limite)",
+   "attendu": "« FEC … manquant (jamais rangé) », sans échec",
+   "piege": true
+  },
+  {
+   "cas": "FEC de N-1 absent, exercice à juger = écrit dans jugees, ou limite du 30/04 suivant dépassée (2025 aujourd'hui, 2026 après le 30/04/2027 ou dès qu'il est écrit dans jugees)",
+   "attendu": "« manquant » et passage rouge : sans à-nouveaux on ne peut pas juger. Pour que 2026 ne reste pas rouge sans fin, l'ouverture 2026 de FCI et Chelsy, tirée d'une pièce qui imprime les soldes par compte (grand livre ou plaquette 2025) et comparée au bilan 2025 déposé, statut « repris du bilan déposé » distinct de « prouvé », est un calcul à part : lot suivant « ouverture-entites-2026-1 », sa propre fiche, avant le 30/04/2027 ; report annoncé au coordinateur",
+   "piege": true
+  },
+  {
+   "cas": "Sous-dossier FEC : fichier dont le nom contient « FEC2025 » ou « FEC 2025 » (année du FEC cherché) mais hors du motif",
+   "attendu": "erreur « FEC à vérifier », jamais « manquant »",
+   "piege": true
+  },
+  {
+   "cas": "Robot Comptes intermédiaires, qui lit la même réponse fecfaits (ok faux, absent vrai)",
+   "attendu": "réponse gardée telle quelle, seul « jamais_range » est ajouté ; ses lignes et codes ne changent pas",
+   "piege": true
+  },
+  {
+   "cas": "FEC de N-1 déjà rangé en base puis fichier disparu du dossier",
+   "attendu": "erreur, même en année en cours : une pièce perdue n'est pas une pièce jamais reçue",
+   "piege": true
+  },
+  {
+   "cas": "FEC présent mais ambigu, déséquilibré ou illisible",
+   "attendu": "erreur, jamais « manquant »",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre du cabinet, pièces, inventaire et journal de FCI ou Chelsy, exercice pas encore à juger, FEC de N-1 présent ou non",
+   "attendu": "pas demandés, dits « pas encore calculés : exercice pas encore à juger » ; donc jamais comparés à un grand livre vide ni remplacés par un jeu vide. Dès que l'exercice est à juger : tout est demandé, règles d'aujourd'hui sans excuse",
+   "piege": true
+  },
+  {
+   "cas": "Relevé déjà chargé en base puis disparu ou renommé dans OneDrive (ex. l'excédent FCI du 30/11, le dernier lu devient celui du 31/10)",
+   "attendu": "échec « relevé déjà chargé, introuvable dans son dossier » au 1er et au 2e passage : la dernière fin de relevé du compte est lue dans compta_releves (ajout seul), jamais dans le jeu réécrit ; demandée à part, seulement quand la fin d'année n'est pas couverte et que l'exercice n'est pas à juger, toutes versions du lecteur ; op=releves des autres robots inchangée ; base illisible = échec",
+   "piege": true
+  },
+  {
+   "cas": "Avis d'impôt et déclaration de l'exercice, absents avant le 30/09 de l'année suivante",
+   "attendu": "« pas encore sorti » sans échec si zéro document ; date en config (avis publiés de fin juillet à août, impots.gouv.fr)",
+   "piege": true
+  },
+  {
+   "cas": "Avis absent après le 30/09 de l'année suivante, ou document présent avec un contrôle faux",
+   "attendu": "échec inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Avis ou déclaration déjà rangé un jour puis introuvable dans son dossier",
+   "attendu": "échec au 1er et au 2e passage : le jeu actif qui a des documents n'est pas remplacé par un jeu vide",
+   "piege": true
+  },
+  {
+   "cas": "Date simulée (entrée « date » du robot)",
+   "attendu": "même date pour toutes les étapes ; date illisible = échec ; sinon date du jour à Paris"
+  },
+  {
+   "cas": "Passage « charge » de 2026 sans relevé nouveau",
+   "attendu": "0 relevé ajouté, vert, l'alerte de cette cible se ferme"
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse sans « absent: true » explicite ou sans code connu = échec comme aujourd'hui ; rien n'est excusé par défaut",
+  "service_sature": "OneDrive ou base en panne pendant la recherche du FEC, de l'avis ou des relevés = échec, jamais « manquant » ni « pas encore finie » ; dossier de base introuvable (404, contrôle à part : enfants et sousDossiers gardent leur comportement) au moment où rien n'est trouvé = échec « dossier introuvable », pour le FEC d'une entité comme pour l'avis et la déclaration ; FEC : 404 sur le dossier racine ou sur le sous-dossier qu'on vient de lister = échec, dossier présent sans sous-dossier ou sans fichier = manquant ; ifu, f2044, f2031 et FEC LMNP inchangés",
+  "donnee_absente": "rythme illisible en config = échec dit ; aucun relevé lu dans l'année = échec"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (3e avis, 23/12/2026, sans lien avec l'auteur ; les deux premiers, d'autres agents, étaient « non »)",
+  "verdict": "pro",
+  "avis": "Aucun grave au 3e avis. Refus traités : config qui périme la liasse 2025, relevé ou papier disparu après rangement, dossier introuvable, grand livre vide comparé, classement en début d'année, délai plus long que la date de jugement. Remarques reprises dans la fiche : lecture de la base à part, portée fermée des contrôles du serveur, ordre des passages de preuve, écart exact excusé, code rendu aussi au 2e passage, année future refusée pour les trois robots. Découpage accepté : ouverture FCI et Chelsy dans un lot suivant"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "59 relevés LMNP, 27 FCI et 16 Chelsy 2026 lus et égaux à la base au passage du 23/12/2026 ; seuls écarts : ceux listés dans « existant »"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "coordinateur : ces fichiers reviennent à l'action 42 ; aucun commit récent d'un autre fil sur charger.mjs, pieces-entite.mjs et avis.mjs hors étape 71 (ce fil)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "périodes des relevés lues en base le 23/12/2026 pour les 11 comptes ; aucun document nouveau à lire"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque principal : faux vert ; seules trois absences datées sont excusées, chacune avec son test contraire ; aucun calcul ne change ; config/comptes-suivis.json n'est pas touché (test sur l'empreinte), tests/fci-b20-gl.test.js reste vert sans modification"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; aucune donnée écrite par ce lot"
+  }
+ },
+ "methode": "Trois façons : 1) ne plus lancer 2026 : refusé, un relevé manquant ne se verrait plus ; 2) déduire le rythme des relevés passés à chaque passage : refusé, une panne répétée allongerait le rythme toute seule ; 3) retenue : module pur compta/preuves/annee-en-cours.js. Relevés : pour chaque compte, si la fin d'année n'est pas couverte, prochain relevé au plus tard = fin du dernier relevé juste + rythme_mois (jour ramené à la fin du mois) + delai_jours ; le jour ne dépasse pas cette date = « pas encore finie » ; sinon la règle d'aujourd'hui. Le même calcul sert donc en janvier. Une seule question ferme toutes les excuses de relevés, de FEC et de journal : l'exercice est-il à juger (écrit dans jugees, ou jour après la limite) ? Si oui, code d'aujourd'hui. Papiers fiscaux : jusqu'au 30/09 suivant. Réglages dans config/rythmes-releves.json (nouveau) : 15 jours et 30/09 sont des choix, pas des règles officielles ; un test exige un rythme pour chaque compte suivi, aucun oublié, cohérent avec config/mesures-2026.json (mensuel = 1, annuel = 12). Le robot n'excuse que des codes fermés du serveur. Année future refusée dès annees.mjs, qui sert aussi aux robots Comptes intermédiaires et Classement. La date simulée est passée aux étapes. Limite connue, hors lot : 2026 n'est pas jugé la nuit (annees-jugees = 2025), un retard 2026 se voit seulement au lancement à la main"
+}

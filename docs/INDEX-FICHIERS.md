@@ -70,6 +70,7 @@
 | `compta/preuves/journal-fin-annee.js` | Lot A77c (action 77, branché par le lot A77d) : écritures de fin d'année du LMNP (dotations, intérêts courus, séjours à recevoir) reprises des modules qui les calculent, recoupées à leur total ; tout ce qui n'est pas écrit est listé |
 | `compta/preuves/journal-lmnp.js` | Lot A77a (action 77, branché par le lot A77d) : journal en partie double du LMNP par le moteur commun `compta/faits/journal.js` ; chaque ligne de banque imprimée = une écriture, 471 si non tranchée, contrôle de chaque relevé ; toujours « brouillon » |
 | `compta/preuves/journal-message.js` | Lot A77d : codes publics (liste fermée) et lignes du robot « Classement » pour le journal LMNP et la comparaison au FEC ; jamais un montant, un compte ni un nom |
+| `compta/preuves/journal-plateformes.js` | Loyers bruts et commissions des plateformes (Airbnb, Abritel, Booking) écrits dans le journal LMNP contre leur compte 467, depuis les jeux de faits ; lignes écartées, séjours sans loyer et restes des comptes 467 dits (lot A77h) |
 | `compta/preuves/ouverture-suivante.js` | Étape 66 : ouverture LMNP au 1er janvier N+1 = clôture du FEC de N (moteur `aNouveauxDuFec`), refus de toute ligne retouchée, cases comparées à la 2033-A déposée ; message public du robot |
 | `compta/preuves/forme-fec.js` | Étape 71 : forme du FEC (LPF art. A47 A-1) tiré d'un journal en brouillard : ce qui manque, numéros, ordre, équilibre ; ne juge aucun montant |
 | `compta/preuves/fec-comptes.js` | Lot A63a (action 63, branché par le lot A77d) : FEC du cabinet comparé compte par compte au journal LMNP (débit, crédit, solde) ; totaux par `comparer()` des sociétés, chaque écart = lignes restées seules, causes en liste fermée qui citent ces lignes, jamais un montant |
@@ -651,6 +652,8 @@
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
 | `config/annees-jugees.json` | 22/12 (lot C3-1) : exercice jugé chaque nuit par les trois robots compta (jamais tiré de la date du jour) et jour limite pour juger l'exercice suivant |
 | `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
+| `compta/preuves/annee-en-cours.js` | 23/12 (lot annee-en-cours-1) : exercice pas encore à juger = relevé pas encore attendu, FEC d'avant jamais rangé, papier fiscal pas encore sorti ; toute autre absence reste un échec |
+| `config/rythmes-releves.json` | 23/12 (lot annee-en-cours-1) : plus long intervalle entre deux relevés de chaque compte suivi, délai d'arrivée, date limite des papiers fiscaux |
 | `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
 | `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |

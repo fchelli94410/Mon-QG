@@ -134,6 +134,11 @@ async function classementApres(/** @type {number} */ an, /** @type {string} */ e
   try { return { classement: await rangerClassementEntite(an, entite, { faits, maintenant: d.maintenant }) }; } catch (e) { return { classement: { ok: false, erreur: String(/** @type {any} */ (e).message || e).slice(0, 200) } }; }
 }
 
+/** lot annee-en-cours-1 : raisons du jeu (compta/faits/releves.js) qui disent seulement que l'année n'est pas finie */
+const RAISONS_FIN = ['fin d\'année non couverte', 'solde au 31/12 non calculé : relevés de l\'année incomplets'];
+export const manqueSeulementLaFin = (/** @type {any} */ v) => Array.isArray(v.a_prouver) && v.a_prouver.length > 0 && v.a_prouver.every((/** @type {any} */ x) => RAISONS_FIN.includes(x.raison))
+  && v.a_prouver.some((/** @type {any} */ x) => x.raison === RAISONS_FIN[0]) && v.docs_sans_fait === 0 && Array.isArray(v.manquants) && v.manquants.length === 0;
+
 /**
  * Lot FCI-31a : jeu « classement-<entité> » = statut de chaque ligne de banque de l'exercice (compta/faits/banque-entite.js).
  * Population = lignes du journal de banque des relevés du jeu « releves-<entité> » actif, qui doit être complet (sinon rien écrit).
@@ -144,7 +149,8 @@ export async function rangerClassementEntite(an, entite, d = {}) {
   if (entite === 'LMNP' || !reglesDe(entite)) return { ok: false, erreur: 'entité sans règles de classement' };
   const faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuClassement(entite);
   const [rel, actif] = await Promise.all([faits.jeuActif(nomJeu(entite), an), faits.jeuActif(nom, an)]);
-  if (!rel || !rel.valeur.complet) return { ok: false, erreur: 'relevés de l\'exercice incomplets : classement non calculé' };
+  // lot annee-en-cours-1 : code fermé quand il ne manque QUE la fin d'année (le robot décide si elle est déjà attendue)
+  if (!rel || !rel.valeur.complet) return { ok: false, erreur: 'relevés de l\'exercice incomplets : classement non calculé', ...(rel && manqueSeulementLaFin(rel.valeur) ? { code: 'fin-annee' } : {}) };
   const docs = /** @type {any[]} */ (rel.valeur.docs);
   const journal = await (d.journal || journalDesReleves)(docs.map((x) => x.doc.split(':')[1]));
   if (docs.some((x) => !journal.has(x.doc.split(':')[1]))) return { ok: false, erreur: 'relevé absent du journal de banque : classement non calculé' };

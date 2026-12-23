@@ -461,3 +461,28 @@ test('49-2 : copie affichée puis session finie : après le mot de passe tout es
     });
   }
 });
+
+// Lot 49-3 : une seule source pour les papiers, celle de l'état de la page (Accueil).
+const etape = (/** @type {string} */ detail) => ({ id: 'papiers', titre: 'Papiers complets', etat: 'à faire', detail, source: 's' }), autre = (/** @type {string} */ detail) => ({ id: 'depot', titre: 'Dépôt', etat: 'fait', detail, source: 's' });
+const PAPIERS = (/** @type {URL} */ u) => {
+  const v = direct(u) ? 'direct' : 'copie', d = direct(u) ? {} : { copie: LU };
+  if (q(u, 'vue') === 'comptable') return { an: 2031, etapes: [etape(`bilan ${v}`), autre(`autre ${v}`)], ...d };
+  return entite(u) ? { ...COMPTA(new URL(u.origin + '/?s=' + q(u, 's'))), etape_papiers: etape(`accueil ${v}`), ...d } : COPIES(u);
+};
+const parcoursDirect = (/** @type {URL} */ u) => q(u, 'vue') === 'comptable' && direct(u);
+
+test('49-3 : copie du bilan périmée, Accueil à jour : le bilan montre les papiers de l’Accueil, avant et après sa propre lecture', saut, () => surCompta({ url: '/compta?e=lmnp&an=2031&o=4', rep: PAPIERS, muetSi: parcoursDirect }, async (o) => {
+  await voir(o.p, 'autre copie'); await voir(o.p, 'accueil direct');
+  assert.equal(await o.p.getByText('bilan copie').count(), 0);
+  parler(); await voir(o.p, 'autre direct'); await voir(o.p, 'accueil direct'); // zone seule redessinée : l'état neuf, pas celui du premier dessin
+  assert.equal(await o.p.getByText(/bilan (copie|direct)|accueil copie/).count(), 0);
+}));
+
+test('49-3 : bilan lu en direct avant l’état : papiers de la copie de l’Accueil, puis les neufs seuls', saut, () => surCompta({ url: '/compta?e=lmnp&an=2031&o=4', rep: PAPIERS, muetSi: (/** @type {URL} */ u) => entite(u) && direct(u) }, async (o) => {
+  await voir(o.p, 'autre direct'); await voir(o.p, 'accueil copie');
+  parler(); await voir(o.p, 'accueil direct'); assert.equal(await o.p.getByText('accueil copie').count(), 0);
+}));
+
+test('49-3 : relecture de l’état en échec : papiers de la copie, avec « mise à jour impossible »', saut, () => surCompta({ url: '/compta?e=lmnp&an=2031&o=4', rep: PAPIERS, statutSi: (/** @type {URL} */ u) => (entite(u) && direct(u) ? 500 : 0) }, async (o) => {
+  await voir(o.p, /Chiffres de la lecture du .* mise à jour impossible/); await voir(o.p, 'accueil copie');
+}));
