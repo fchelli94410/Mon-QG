@@ -1,0 +1,152 @@
+{
+ "lot": "ouverture-2026-1",
+ "objet": "Étape 66 : ouverture LMNP 2026 = bilan 2025 déposé, sans retouche",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a7635b78b47873e25",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "666635258639f894fc67dd0d75923c0a77599f26",
+ "relu": "1f60381de43c3ae00c5560265b84164e4304ae03",
+ "rapport": "docs/lots/LOT-ouverture-2026-1-relecture.md",
+ "rapport_sha256": "7ff07d8afee8f49a59f466842ff9d3b87baa2712ccbb642ae029796fd53e9560",
+ "regles_comptables": "aucune : la règle d'ouverture (PCG art. 112-2 ; CGI art. 38-4 bis) est déjà dans config/fin-lmnp.json et dans le moteur commun ; le lot l'applique à l'année suivante sans la changer",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 66 : à-nouveaux LMNP du 1er janvier 2026 = bilan 2025 déposé, sans retouche (PCG art. 112-2 ; CGI art. 38-4 bis)",
+    "fait": true,
+    "preuve": "essai en lecture seule sur la vraie base le 23/12/2026 avec le module : 6 cases de détail sur 6 égales au bilan déposé, débit = crédit, aucun compte sans case ; ouverture rangée par le robot au prochain passage 2025 du « Classement »"
+   },
+   {
+    "demande": "Chaque compte au 01/01/2026 = clôture 2025 déposée, au centime",
+    "fait": true,
+    "preuve": "au centime contre le FEC 2025 déposé (751 lignes, même moteur), à l'euro et par case contre la 2033-A déposée, qui n'a pas de centimes ; tests/compta-ouverture-suivante.test.js : test « passage normal »"
+   },
+   {
+    "demande": "Chaque correction de l'étape 64 = une écriture 2026 datée et sourcée, ou une déclaration 2025 rectificative, jamais dans les à-nouveaux ; un test le bloque",
+    "fait": false,
+    "raison": "l'interdiction est codée, contrôlée avant et après l'écriture et testée ; la création des écritures 2026 datées et sourcées reste à faire quand l'étape 64 donne une correction"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Passage normal : FEC 2025 rangé en faits, plaquette 2025 et accusé de dépôt rangés",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « passage normal » ; essai en lecture seule sur la vraie base le 23/12/2026 avec le module : 6 cases de détail sur 6 égales au bilan déposé, débit = crédit, aucun compte sans case"
+   },
+   {
+    "cas": "Résultat 2025 négatif, et exploitant individuel (compte 108, débiteur ou créditeur)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « passage normal » (108 débiteur, perte en 129) et « signes »"
+   },
+   {
+    "cas": "Résultat d'une année antérieure resté au compte 12x à la clôture",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « résultat antérieur resté au 12x »"
+   },
+   {
+    "cas": "Compte soldé à la clôture (compte d'attente, résultat 2024 déjà viré)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « passage normal » (compte 471 soldé absent)"
+   },
+   {
+    "cas": "Comptes de charges et de produits",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « étape 64 » (charge ouverte refusée) et « passage normal »"
+   },
+   {
+    "cas": "Correction trouvée à l'étape 64 (doublon, oubli, frais en trop du cabinet sur 2025)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « étape 64 : toute correction glissée dans l’ouverture est refusée » (11 retouches) et « contrôle strict avant d’écrire »"
+   },
+   {
+    "cas": "Compte de bilan sans case dans la 2033-A (règle absente)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « compte sans case, trésorerie, écart d’un euro, arrondi par case »"
+   },
+   {
+    "cas": "Compte 512 absent du bilan du cabinet, alors que l'appli suit 5 comptes de banque",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « compte sans case, trésorerie, écart d’un euro, arrondi par case » ; vraie base : aucun compte de classe 5"
+   },
+   {
+    "cas": "Arrondis : liasse en euros, FEC en centimes, plusieurs comptes dans une case",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « passage normal » : deux comptes d’une case dont la somme des arrondis différerait d’un euro ; et « écart d’un euro »"
+   },
+   {
+    "cas": "Plaquette plus récente que celle rangée, ou accusé d'un dépôt postérieur à la plaquette",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « bilan déposé remplacé, dépôt non prouvé, document non confirmé » ; limite écrite en tête du module"
+   },
+   {
+    "cas": "Déclaration 2025 rectificative",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « contrôle strict avant d’écrire et après relecture » (FEC, plaquette, puis accusé remplacés un par un)"
+   },
+   {
+    "cas": "FEC et plaquette de versions différentes",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « source illisible… écart au bilan déposé bloquant »"
+   },
+   {
+    "cas": "FEC de N : ses propres à-nouveaux, et années voisines",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « bilan déposé remplacé… » (FEC sans à-nouveaux) et « contrôle strict… » (seule l’année N demandée)"
+   },
+   {
+    "cas": "Ouverture du journal 2026 (lot A77d) et ouverture rangée ici",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « même moteur que le journal » ; les deux appellent aNouveauxDuFec sur les faits du même jeu"
+   },
+   {
+    "cas": "Deuxième passage sans changement",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « ouverture rangée sous l’année suivante… 2e passage = rien d’écrit »"
+   },
+   {
+    "cas": "Source disparue ou devenue illisible après un « egal-depose »",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « source illisible = l’erreur remplace l’ancien » et « documents absents » (FEC disparu)"
+   },
+   {
+    "cas": "Autre année (FEC de l'exercice pas encore là)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « documents absents, autre année » : fec-absent, rien rangé, non bloquant"
+   },
+   {
+    "cas": "Plaquette ou accusé non confirmé dans ce passage du robot (OneDrive en échec, PDF remplacé puis mal lu)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « chaque document confirmé » et branchement du robot"
+   },
+   {
+    "cas": "Jeu du FEC déclaré mais introuvable en base, à côté d'une vraie panne de lecture",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « source illisible » : jeu introuvable remplace, panne 503 garde l’ancien résultat"
+   },
+   {
+    "cas": "FEC déjà clôturé (classes 6 et 7 soldées, résultat déjà au compte 12)",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « FEC déjà clôturé : rien d’ajouté »"
+   },
+   {
+    "cas": "Signe moins isolé, séparé du montant par plusieurs espaces dans la 2033-A",
+    "fait": true,
+    "preuve": "tests/compta-ouverture-suivante.test.js : test « signes : signe détaché = case illisible »"
+   },
+   {
+    "cas": "Écritures 2026 qui corrigent 2025",
+    "fait": false,
+    "raison": "aucune écriture corrective 2026 dans ce lot : elle dépend des corrections de l'étape 64"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-ouverture-suivante.test.js : test « FEC illisible : jamais une ouverture partielle » (11 formes) et « signes »",
+   "service_sature": "tests/compta-ouverture-suivante.test.js : test « source illisible » (503), « porte refusée, écriture ratée » et « contrôle strict » (accusé injoignable) : rien d'écrit",
+   "donnee_absente": "tests/compta-ouverture-suivante.test.js : test « documents absents, autre année »"
+  },
+  "tests": "suite complète sur 1f60381d fusionné avec la recette (cea52360) : 7 783 tests, 0 échec, 4 parties en parallèle ; tsc et eslint sans erreur",
+  "retour_arriere": "git revert des deux commits de code ; la clé base-ouverture:2026 n'est lue par aucun autre calcul",
+  "controle_en_ligne": "passage 2025 du robot « Classement » : ligne « ouverture LMNP suivante » en « egal-depose », clé base-ouverture:2026 relue en base, puis 2e passage « déjà rangée » ; liasse 2025 inchangée"
+ }
+}
