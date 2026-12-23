@@ -6,42 +6,34 @@
 //  - ce qui n'est pas écrit est dans « ecartees » avec sa raison. Fonctions pures, montants en centimes. Cas : docs/lancements/LOT-arles-brut-1.json.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
-import { PAYOUT } from '../faits/airbnb.js';
-import { parPosition } from '../faits/nuits.js';
 import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
 import { entreeAutreProfil, lignesVersements, loyerPercu, versementsDe } from '../faits/taxe-releves.js';
 import { compteLoyer, motifDe } from './journal-plateformes.js';
+import { versementsAirbnb } from './versements-airbnb.js';
 import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
 const AIRBNB = req('../../config/intermediaires.json').sources.find((/** @type {any} */ s) => s.id === 'airbnb'), TAXE = req('../../config/taxe-tva.json').taxeSejour;
 const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_AUTRE_PROFIL = 'journal-autre-profil-1';
+export const VERSION_AUTRE_PROFIL = 'journal-autre-profil-2';
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
 export const CONFIG_AUTRE_PROFIL = [TAXE.autresProfils, TAXE.plateformes.booking, AIRBNB.banque, AIRBNB.nuits];
 /** jeux de factures dont le jeu « taxe-tva » doit avoir lu la même version @param {any} taxe config taxeSejour */
 export const jeuxAutreProfil = (taxe) => [...new Set([...(taxe.autresProfils || []).map((/** @type {any} */ x) => x.total.jeu), ...((taxe.plateformes.booking || {}).jeux || [])])].map(String).sort();
 
+/** faits de l'export Airbnb le plus récent de chaque autre profil déclaré ; null si un seul manque, est illisible ou en double le même jour
+ * @param {any[]} autres config taxeSejour.autresProfils @param {any[]} pieces pièces de ces biens, avec leurs faits @returns {[string, any][][] | null} */
+export function exportsAutresProfils(autres, pieces) {
+  const lus = autres.map((x) => {
+    const siens = [...new Map(pieces.filter((p) => p.sorte === x.releve && memeBien(p.bien, x.bien)).map((p) => [p.doc, p])).values()], max = siens.map((p) => String(p.jour || '')).sort().pop(), e = siens.filter((p) => String(p.jour || '') === max);
+    return e.length === 1 && !e[0].illisible && e[0].faits.length ? e[0].faits : null;
+  });
+  return lus.includes(null) ? null : /** @type {[string, any][][]} */ (lus);
+}
+
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const plusJours = (/** @type {string} */ d, /** @type {number} */ n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
-
-/** lignes et versements d'un export Airbnb : chaque « Payout » est suivi des lignes qu'il contient @param {[string, any][]} faits @param {any} devise */
-function versementsAirbnb(faits, devise) {
-  /** @type {any[]} */ const versements = [], lignes = [];
-  /** @type {any} */ let cours = null;
-  for (const [cle, v] of parPosition(faits)) {
-    const c = v.champs;
-    if (c.type === PAYOUT) { cours = { date: v.date, montant: c.verse, somme: 0, vide: true, illisible: !!c.illisible || v.devise !== devise }; versements.push(cours); continue; }
-    if (cours) { cours.vide = false; if (v.date !== cours.date) cours.illisible = true; if (entier(c.montant_ligne)) cours.somme += c.montant_ligne; else cours.illisible = true; }
-    const sejour = AIRBNB.nuits.sejour.includes(c.type), frais = c.frais_service ?? null;
-    lignes.push({ cle, code: v.reference, debut: c.debut, fin: c.fin, brut: c.revenus_bruts, frais: frais ?? 0, net: c.montant_ligne, date: v.date, versement: cours, non: null,
-      doutes: [...(sejour && Object.hasOwn(AIRBNB.nuits.statuts, String(c.statut)) ? [] : ['nature non lue : résolution ou réservation annulée payée']), ...(sejour && (frais < 0 || !(c.revenus_bruts > 0) || !(c.fin > c.debut)) ? ['signe de la commission ou dates du séjour inattendus'] : [])] });
-  }
-  // un long séjour a plusieurs versements ; même numéro et même montant = peut-être la même ligne deux fois
-  for (const l of lignes) if (lignes.some((x) => x !== l && x.code === l.code && x.brut === l.brut && x.debut === l.debut)) l.doutes.push('même réservation et même montant sur deux lignes');
-  return { versements, lignes };
-}
 
 /** même forme pour les récapitulatifs Booking : un versement = un identifiant de paiement @param {any[]} lus @param {any} cfg @param {any} devise */
 function versementsBooking(lus, cfg, devise) {

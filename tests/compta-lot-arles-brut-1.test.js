@@ -115,8 +115,10 @@ test('versement Airbnb imprimé différent de ses lignes, ligne sans versement :
 });
 
 test('régularisation ou réservation annulée payée : écrite, à prouver ; le séjour normal du même versement est prouvé', () => {
-  const air = AIR(PAY('2031-05-15', [['HA1', '2031-05-12', '2031-05-15', 71000, 11000], ['HA2', '2031-03-01', '2031-03-02', -4000, null, { type: 'Régularisation de la résolution' }], ['HA3', '2031-03-05', '2031-03-06', 6000, 600, { statut: 'Annulée par le voyageur' }]])); // inventé
+  // lot A26j-2 : le séjour visé par la reprise est connu (exercice précédent)
+  const air = AIR(PAY('2030-03-02', [['HA2', '2030-03-01', '2030-03-02', 9000, 900]]), PAY('2031-05-15', [['HA1', '2031-05-12', '2031-05-15', 71000, 11000], ['HA2', '2031-03-01', '2031-03-02', -4000, null, { type: 'Régularisation de la résolution' }], ['HA3', '2031-03-05', '2031-03-06', 6000, 600, { statut: 'Annulée par le voyageur' }]])); // inventé
   const r = R({ air, banque: [L('airbnb', '2031-05-17', 61400)] }); assert.equal(statut(r, 'HA1'), 'reliee'); for (const c of ['HA2', 'HA3']) assert.match(raison(r, c), /nature non lue/); assert.deepEqual(de(r, 'HA2')[0].lignes.map((l) => [l.compte, l.debit - l.credit]), [[KA, -4000], [C1, 4000]]); // inventé
+  const s = R({ air: AIR(...SA, PAY('2032-02-03', [['HA1', '2031-05-12', '2031-05-15', -4000, null, { type: 'Régularisation de la résolution' }]])) }); assert.match(String(s.od.find((o) => o.piece === 'HA1').lignes[0].raison), /somme reprise ensuite/); // lot A26j-2 (inventé)
 });
 
 test('même numéro Booking sur deux lignes : aucune écrite ; même réservation sur le profil principal : écartée', () => {
@@ -184,7 +186,8 @@ test('robot : jeux et faits lus en base et passés au module, écritures au jour
   const b = await base(); let vu, vuP; const ecriture = { journal: 'OD', date: '2031-05-15', piece: 'HA1', source: 'autre-profil|2031|x', lib: 'x', statut: 'reliee', lignes: [{ compte: KA, debit: 700, credit: 0, statut: 'reliee' }, { compte: C1, debit: 0, credit: 700, statut: 'reliee' }] }; // inventé
   const modules = { ecrituresAutreProfil: (e) => { vu = e; return { od: [ecriture], familles: [], ecartees: [], ecrits: ['booking|B1'] }; }, ecrituresPlateformes: (e) => { vuP = e; return { od: [], familles: [], ecartees: [] }; } };
   const r = await b.lancer({ modules }), j = await b.lu(); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(vu.pieces.map((p) => [p.sorte, p.faits.length]), [['airbnb-autre-profil', 2], ['versements-booking', 2]]); assert.equal(vu.airbnbPrincipal.length, 2); assert.equal(vu.taxeTva.cle, b.kT); assert.equal(vu.od, null);
-  assert.deepEqual(vuP.ecritsAilleurs, ['booking|B1']); assert.equal(j.journal.balance[C1].solde, -700); assert.equal(j.journal.balance[C1].statut, 'prouve'); assert.ok(j.sources.autre_profil.includes(b.kT)); assert.deepEqual([j.autre_profil.od, j.autre_profil.ecrits], [1, 1]); // inventé
+  assert.deepEqual(vuP.ecritsAilleurs, ['booking|B1']); assert.deepEqual([vuP.airbnbPrincipal.length, vuP.airbnbAutres.map((x) => x.length), vuP.taxeTva.cle, vuP.paypal], [2, [2], b.kT, null]); // lot A26j-2
+  assert.equal(j.journal.balance[C1].solde, -700); assert.equal(j.journal.balance[C1].statut, 'prouve'); assert.ok(j.sources.autre_profil.includes(b.kT)); assert.deepEqual([j.autre_profil.od, j.autre_profil.ecrits], [1, 1]); // inventé
   assert.equal((await b.lancer({ modules })).deja, true); assert.doesNotMatch(JSON.stringify(r), /HA1|B1|b1/);
 });
 
