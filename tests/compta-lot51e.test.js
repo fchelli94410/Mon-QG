@@ -21,7 +21,7 @@ const rendue = (/** @type {any} */ l, /** @type {string} */ e, /** @type {any} *
 test('51e : chaque choix comptable a sa ligne, à jour ; sans test = liste fermée, et jamais cité dans le code', () => {
   const e = ecartsChoix(CHOIX, T.choix, SANS_TEST, CODE);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(CHOIX.length >= 35, 'aucun choix perdu');
+  assert.ok(CHOIX.length >= 36, 'aucun choix perdu');
 });
 
 test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur une comparaison', async () => {
@@ -29,7 +29,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, voitLaPanne);
   const e = lignes.map((/** @type {any} */ l, /** @type {number} */ i) => r[i] && `${l.id} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 32, 'aucune ligne perdue');
+  assert.ok(lignes.length >= 33, 'aucune ligne perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
@@ -49,8 +49,9 @@ test('51e : choix ajouté, retiré, changé, double, sans « non_couvert » ou �
   assert.deepEqual(avec((c) => { Object.assign(trouve(c, C), { verdict: 'autre', rapport: 'autre', relecteur: 'autre' }); }), [], 'un verdict ne change pas la règle');
   assert.match(avec((_c, l) => { l.push(structuredClone(ligne(C))); }).join(), /ligne en double/);
   assert.match(avec((_c, l) => { delete trouve(l, C).non_couvert; }).join(), /« non_couvert » obligatoire/);
+  for (const v of [undefined, '', ' ']) assert.match(avec((_c, l) => { trouve(l, C).prouve = v; }).join(), /« prouve » obligatoire/);
   assert.match(avec((_c, l) => { trouve(l, C).non_couvert = ['']; }).join(), /« non_couvert » obligatoire/);
-  assert.match(avec((_c, l) => { const x = trouve(l, C); for (const k of ['test', 'titre', 'panne', 'non_couvert']) delete x[k]; x.sans_test = { raison: 'x', etape: 'y' }; }).join(), /liste fermée/);
+  assert.match(avec((_c, l) => { const x = trouve(l, C); for (const k of ['test', 'titre', 'panne', 'prouve', 'non_couvert']) delete x[k]; x.sans_test = { raison: 'x', etape: 'y' }; }).join(), /liste fermée/);
   assert.match(avec((_c, l) => { trouve(l, S).sans_test = { raison: '' }; }).join(), /raison et étape/);
   assert.match(avec((_c, l) => { trouve(l, S).test = 'x'; }).join(), /à la fois/);
   assert.match(avec(() => {}, `// règle ${S}`).join(), /cité dans le code/);

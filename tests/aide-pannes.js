@@ -1,7 +1,7 @@
 // Lot 51e (étape 51, 23/12/2026) : prouver qu'un test voit une règle. Chaque choix de config/decisions-compta.json a sa ligne dans
 // tests/regles-choix.json : un test (fichier + titre exact) et UNE panne (un morceau du code remplacé par la règle contraire). Le test doit
 // réussir sans la panne et échouer avec elle, sur une comparaison. La panne est posée en mémoire (tests/panne-chargee.mjs), jamais écrite.
-// Limite : une panne prouve une partie de la règle ; le reste est écrit dans « non_couvert ». Que la panne soit bien la règle contraire est
+// Limite : une panne ne prouve que ce que dit « prouve » ; le reste du choix est réputé non prouvé (manques connus : « non_couvert »). Que la panne soit bien la règle contraire est
 // jugé par le relecteur.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -95,7 +95,10 @@ export function ecartsChoix(choix, lignes, fermes, code) {
       if (!texte(l.sans_test && l.sans_test.raison) || !texte(l.sans_test && l.sans_test.etape)) e.push(`choix ${c.id} : sans test, raison et étape à écrire`);
       if (l.test || l.panne) e.push(`choix ${c.id} : à la fois testé et sans test`);
       if (code.includes(c.id)) e.push(`choix ${c.id} : cité dans le code, il lui faut un test`);
-    } else if (!Array.isArray(l.non_couvert) || !l.non_couvert.every(texte)) e.push(`choix ${c.id} : « non_couvert » obligatoire (liste vide si la panne couvre toute la règle)`);
+    } else {
+      if (!texte(l.prouve)) e.push(`choix ${c.id} : « prouve » obligatoire (la seule chose que cette panne prouve, le reste du choix étant réputé non prouvé)`);
+      if (!Array.isArray(l.non_couvert) || !l.non_couvert.every(texte)) e.push(`choix ${c.id} : « non_couvert » obligatoire (manques connus ; liste vide si la panne couvre toute la règle)`);
+    }
   }
   for (const l of lignes) if (!l || !choix.some((c) => c.id === l.id)) e.push(`ligne sans choix : ${l ? l.id : 'vide'}`);
   return e;

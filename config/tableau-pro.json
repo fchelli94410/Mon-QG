@@ -88,7 +88,7 @@
     "5": "Échéances fiscales 2027 pas encore listées par action : à ajouter (bloc E).",
     "6": "Mesure manuelle seulement (messages du coordinateur) : pas encore de journal lisible par programme.",
     "7": "Contrôlé par chaque relecteur de lot, pas encore par programme.",
-    "8": "Tests : 0 échec vérifié par la recette. Tableau règle ↔ test tenu par des tests bloquants (lots A51a et 51e) ; rouge tant qu'un choix comptable n'est prouvé qu'en partie (parties écrites dans tests/regles-choix.json › non_couvert) ou n'a pas de code.",
+    "8": "Tests : 0 échec vérifié par la recette. Tableau règle ↔ test tenu par des tests bloquants (lots A51a et 51e) ; rouge tant qu'un choix comptable n'est prouvé qu'en partie (ce qui est prouvé : tests/regles-choix.json › prouve) ou n'a pas de code.",
     "11": "Mesurée chaque nuit ; rouge tant que la LMNP n'a pas de journal en partie double (action 77) et que les contrôles du journal FCI ne sont pas tous justes.",
     "12": "Mesurée chaque nuit ; rouge tant que les lignes de prêts et de comptes intermédiaires de la LMNP n'ont pas de statut de preuve ligne par ligne.",
     "14": "Mesurée chaque nuit ; rouge tant que des robots sont suspendus exprès (hébergement gratuit dépassé, jusqu'au 05/01/2027).",
