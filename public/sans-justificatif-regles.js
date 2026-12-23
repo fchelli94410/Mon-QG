@@ -120,16 +120,19 @@
   /**
    * Ce que veut dire une réponse à un envoi. « ko » : le serveur dit que rien n'est enregistré ; « incertain » : on ne sait pas.
    * @param {number} statut 0 = pas de réponse @param {any} j corps lu, ou null
-   * @returns {{ type: 'ok' | 'login' | 'refus' | 'ko' | 'incertain', code?: string, titre?: string, texte?: string }}
+   * @returns {{ type: 'ok' | 'login' | 'refus' | 'ko' | 'incertain', login?: boolean, code?: string, titre?: string, texte?: string }}
    */
   function reponse(statut, j) {
     const code = objet(j) && typeof j.code === 'string' ? j.code : '';
     if (statut === 200 && objet(j) && j.ok === true) return { type: 'ok' };
-    if (statut === 401) return { type: 'login', titre: 'Pas enregistré', texte: 'Reconnectez-vous à Mon QG, puis réessayez.' };
+    if (statut === 401) return { type: 'login', login: true, titre: 'Pas enregistré', texte: 'Reconnectez-vous à Mon QG, puis réessayez.' };
     if ((statut === 400 || statut === 409) && code) return { type: 'refus', code, ...(statut === 409 || CHANGEE.includes(code) ? { titre: 'La liste a changé', texte: statut === 409 ? etat(code) : 'Vérifiez la dépense avant de choisir de nouveau.' } : { titre: 'Choix refusé', texte: `Raison : ${raison(code)}.` }) };
     if ([423, 500, 503].includes(statut) && code) return { type: 'ko', titre: 'Pas enregistré', texte: typeof j.message === 'string' && j.message ? j.message : 'Réessayez.' };
     return { type: 'incertain', titre: 'Enregistrement non confirmé', texte: 'Le serveur n’a pas répondu clairement.' };
   }
 
-  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, trouveDepuis, reponse, RAISONS, ETATS, RESERVES };
+  /** réponse arrivée alors qu'un autre essai du même envoi est resté sans réponse sûre : seul un « ok » lève le doute */
+  const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'Le premier envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
+
+  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
 })(typeof window !== 'undefined' ? window : globalThis);

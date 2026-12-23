@@ -86,7 +86,7 @@ test('totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; g
   assert.doesNotMatch(R.etat('totaux-non-surs'), /prochain calcul/);
   const g = R.groupes(v, '2031-12-31');
   assert.deepEqual(g.map((/** @type {any} */ x) => [x.titre, x.lignes.length]), [['Compté, sans justificatif', 2], ['Pas encore calculé', 1], ['Pas compté', 1], ['À revoir', 2]]);
-  assert.equal(g[0].lignes[0].sous, 'Bien Un, Internet, téléphone, validé le 31 déc.'); assert.match(g[0].lignes[1].note, /trouvé depuis/); assert.equal(g[0].lignes[0].note, '');
+  assert.equal(g[0].lignes[0].sous, 'Bien Un, Internet, téléphone, validé le 31 déc.'); assert.match(g[0].lignes[1].note, /trouvé depuis/); assert.equal(R.trouveDepuis({ recherche: { ...RIEN, mails: 'montant-trouve' }, recherche_du_jour: { ...RIEN, mails: 'montant-trouve' } }), false, 'déjà vu au moment du choix'); assert.equal(g[0].lignes[0].note, '');
   assert.match(g[1].lignes[0].sous, /^à compter/); assert.equal(g[2].lignes[0].sous, 'noté le 31 déc.');
   assert.deepEqual(g[3].lignes.map((/** @type {any} */ l) => l.note), ['À revoir : un justificatif a été trouvé.', 'À revoir : à vérifier.']);
 });
@@ -97,6 +97,8 @@ test('réponse à un envoi : enregistré, refusé, pas enregistré, ou non confi
   assert.equal(t(401, {}).type, 'login'); assert.equal(t(0, null).type, 'incertain'); assert.equal(t(502, null).type, 'incertain'); assert.equal(t(503, null).type, 'incertain', 'passerelle, pas notre route');
   assert.equal(t(503, { ok: false, code: 'occupe', message: 'M' }).texte, 'M'); assert.equal(t(423, { code: 'sauvegarde', message: 'S' }).titre, 'Pas enregistré');
   assert.equal(t(400, { code: 'a-regarder' }).titre, 'La liste a changé'); assert.equal(t(409, { code: 'a-recalculer' }).titre, 'La liste a changé'); assert.equal(t(400, { code: 'part-privee' }).titre, 'Choix refusé'); assert.equal(t(400, null).type, 'incertain');
+  assert.equal(R.douter(t(200, { ok: true })).type, 'ok');
+  for (const r of [t(423, { code: 'sauvegarde', message: 'rien n’est enregistré' }), t(400, { code: 'a-regarder' }), t(401, {}), t(0, null)]) { const d = R.douter(r); assert.equal(d.type, 'incertain'); assert.doesNotMatch(d.titre + d.texte, /rien n’est|pas enregistré|refusé/i); }
 });
 
 test('le serveur dit quel logement des réglages nomme la ligne, écrit autrement ou non ; inconnu = null', async () => {
@@ -123,6 +125,7 @@ async function scene(/** @type {any} */ o = {}) {
         const poste = req.method === 'POST', panne = poste ? etat.post : etat.get; let b = '';
         if (poste) { for await (const x of req) b += x; posts.push(JSON.parse(b)); } else etat.lectures++;
         if (panne && panne.avant) { const p = panne.avant; if (panne.une) { if (poste) etat.post = null; else etat.get = null; } if (p === 'coupe') return req.socket.destroy(); return rendre(p[0], p[1], p[2]); }
+        if (panne && panne.tenir) { if (panne.une) { if (poste) etat.post = null; else etat.get = null; } await new Promise((ok) => { panne.tenir.push(() => ok(null)); }); } // retenue AVANT la route
         const requete = { url: req.url, method: req.method, headers: {}, ...(poste ? { body: JSON.parse(b) } : {}) };
         const r = await m.appel(requete, { isLoggedIn: () => true, porte: async () => {}, maintenant: () => '2032-01-05T10:00:00.000Z', ...(o.reglages || {}) });
         if (panne && panne.retenir) await new Promise((ok) => { panne.retenir.push(() => ok(null)); });
@@ -276,6 +279,96 @@ test('envoi muet 20 s : jamais coupé ; Fermer dit qu’il peut aboutir ; sa ré
     await x.appuyer('Ne pas compter'); await x.p.waitForTimeout(200); await x.p.clock.fastForward(19000); assert.equal(await x.p.locator('.erreur').count(), 0); await x.p.clock.fastForward(2000); await x.voir('Enregistrement non confirmé');
     await x.p.getByRole('button', { name: 'Fermer' }).click(); await x.voir('L’enregistrement peut encore aboutir'); assert.match(await x.texte(), /34,90/);
     laisser(); await x.voir('12,50'); assert.match(await x.texte(), /2 \/ 2/); assert.equal(x.posts.length, 1);
+  } finally { await x.fin(); }
+});
+
+/** état du serveur : [libellé, choix] */
+const auServeur = async (/** @type {any} */ x) => (await x.m.vue()).decisions.map((/** @type {any} */ d) => [d.libelle, d.choix]);
+const muet = async (/** @type {any} */ x) => { await x.p.waitForTimeout(200); await x.p.clock.fastForward(20500); await x.voir('Enregistrement non confirmé'); };
+const bandeau = (/** @type {any} */ x, /** @type {string} */ nom) => x.p.locator('.erreur').getByRole('button', { name: nom }).click();
+
+test('écrit mais réponse perdue, puis « Réessayer » reçoit 423, 401 ou un refus : jamais « pas enregistré »', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] });
+  try {
+    await x.voir('34,90'); x.etat.post = { perdre: true }; await x.appuyer('Ne pas compter'); await x.voir('Enregistrement non confirmé');
+    for (const p of [[423, { ok: false, code: 'sauvegarde', message: 'rien n’est enregistré' }], [401, { code: 'login' }], [400, { ok: false, code: 'a-regarder', message: 'M' }]]) {
+      x.etat.post = { avant: p }; const n = x.posts.length; await bandeau(x, 'Réessayer'); await x.p.waitForFunction(() => document.querySelector('.erreur')); assert.equal(x.posts.length, n + 1);
+      assert.doesNotMatch(await x.p.locator('body').innerText(), /pas enregistré|rien n’est|refusé/i);
+    }
+    await bandeau(x, 'Fermer'); await x.voir('12,50'); assert.deepEqual(await auServeur(x), [['ZORGLUB 1', 'ne-pas-compter']]); assert.match(await x.texte(), /2 \/ 2/);
+  } finally { await x.fin(); }
+});
+
+test('envoi muet doublé, puis annulé : quand le premier aboutit enfin, l’écran le dit', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir('34,90'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Réessayer'); await x.voir('12,50'); await x.appuyer('Annuler'); await x.voir('34,90');
+    t[0](); await x.voir('Un envoi précédent a été enregistré.'); await x.voir('12,50'); await x.appuyer('Plus tard'); await x.voir('1 choix enregistré.'); assert.match(await x.texte(), /1 dépense remise à plus tard/); assert.equal((await auServeur(x)).length, 1);
+  } finally { await x.fin(); }
+});
+
+test('envoi muet, « Fermer », écrit puis réponse coupée : la liste est relue, aucun ancien total', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250), P(3, -990)], decisions: { [idDe(3)]: D(P(3, -990)) } }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir('34,90'); x.etat.post = { tenir: t, perdre: true }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir'); assert.match(await x.texte(), /34,90/);
+    x.etat.post = { perdre: true }; /* Chromium rejoue une fois une connexion coupée */ t[0](); await x.voir('12,50'); await x.appuyer('Sans justificatif'); await x.voir('vos choix seront pris en compte'); const s = await x.texte(); assert.match(s, /34,90/); assert.doesNotMatch(s, /Prouvé/);
+  } finally { await x.fin(); }
+});
+
+test('envoi muet, « Fermer », écrit plus tard sans que la réponse arrive : la liste est relue avant de s’ouvrir', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250), P(3, -990)], decisions: { [idDe(3)]: D(P(3, -990)) } }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]), g = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir('34,90'); x.etat.post = { tenir: t, retenir: g }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir');
+    t[0](); while (!g.length) await x.p.waitForTimeout(50);
+    await x.appuyer('Sans justificatif'); await x.voir('vos choix seront pris en compte'); assert.match(await x.texte(), /34,90/); g[0]();
+  } finally { await x.fin(); }
+});
+
+test('dernière dépense, envoi muet écrit sans réponse, « Plus tard » : l’écran de fin compte le vrai état', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490)] }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]), g = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir('34,90'); x.etat.post = { tenir: t, retenir: g }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir');
+    t[0](); while (!g.length) await x.p.waitForTimeout(50);
+    await x.appuyer('Plus tard'); await x.voir('1 choix enregistré.'); assert.doesNotMatch(await x.texte(), /plus tard/i); g[0]();
+  } finally { await x.fin(); }
+});
+
+test('annulation muette, « Fermer », sa réponse arrive pendant un autre envoi : la dépense annulée revient dans la file', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250), P(3, -990)] }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]), u = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir('34,90'); await x.appuyer('Ne pas compter'); await x.voir('12,50'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Annuler'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('12,50');
+    x.etat.post = { tenir: u, une: true }; await x.appuyer('Ne pas compter'); await x.p.waitForTimeout(300); t[0](); await x.p.waitForTimeout(400); u[0]();
+    await x.voir('34,90'); assert.match(await x.texte(), /2 \/ 3/); assert.deepEqual(await auServeur(x), [['ZORGLUB 2', 'ne-pas-compter']]);
+  } finally { await x.fin(); }
+});
+
+test('« Valider » muet, « Fermer », puis « Ne pas compter » sur la même dépense ; le premier aboutit après : plus de bandeau faux, la liste dit le vrai choix', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490, { bien: 'b1' }), P(2, -1250)] }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir('34,90'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider sans justificatif'); for (const b of ['Internet, téléphone', String(AN), 'Valider sans justificatif']) await x.appuyer(b);
+    await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir'); await x.appuyer('Ne pas compter'); await x.voir('12,50'); await x.voir('Pas compté'); const n = x.etat.lectures;
+    t[0](); while (x.etat.lectures === n) await x.p.waitForTimeout(50); await x.p.locator('.ann').waitFor({ state: 'detached' });
+    assert.deepEqual(await auServeur(x), [['ZORGLUB 1', 'compter']]); await x.appuyer('Sans justificatif'); await x.voir('à compter, Bien Un');
+  } finally { await x.fin(); }
+});
+
+test('lecture partie avant un envoi : ignorée, la dépense tranchée ne revient pas', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250), P(3, -990)] }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]), g = /** @type {(() => void)[]} */ ([]), u = /** @type {(() => void)[]} */ ([]);
+  try {
+    // relecture de fond (réponse tardive) retenue après la route : elle porte l'état d'avant l'envoi suivant
+    await x.voir('34,90'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Réessayer'); await x.voir('12,50');
+    x.etat.get = { retenir: g }; t[0](); while (!g.length) await x.p.waitForTimeout(50);
+    x.etat.get = null; x.etat.post = { tenir: u, une: true }; await x.appuyer('Ne pas compter'); while (!u.length) await x.p.waitForTimeout(50);
+    const n = x.etat.lectures; g[0](); await x.p.waitForTimeout(500); u[0](); await x.voir('9,90'); assert.equal(x.etat.lectures, n + 1, 'la lecture d’avant ne compte pas : relu après l’envoi');
+    const s = await x.texte(); assert.match(s, /3 \/ 3/); assert.match(s, /9,90/); assert.doesNotMatch(s, /12,50/);
+  } finally { await x.fin(); }
+});
+
+test('clavier : le titre de chaque écran reçoit le focus, listes comprises', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -700, { verdict: { pieces: ['p'] } }), P(3, -990)], decisions: { [idDe(3)]: D(P(3, -990)) } }, [1440, 900]), actif = () => x.p.evaluate(() => document.activeElement && document.activeElement.textContent);
+  try {
+    await x.voir('34,90'); assert.equal(await actif(), 'Justificatif disponible ?'); await x.appuyer('Sans justificatif'); await x.voir('Compté, sans justificatif'); assert.equal(await actif(), 'Sans justificatif');
+    await x.appuyer('Retour à la liste'); await x.voir('34,90'); await x.appuyer('À vérifier d’abord (1)'); await x.voir('à relier'); assert.equal(await actif(), 'À vérifier d’abord');
   } finally { await x.fin(); }
 });
 
