@@ -80,6 +80,7 @@ test('impôt sous 61 € pas réclamé (CGI art. 1657, 1 bis), prélèvements so
   const e = (/** @type {number} */ gerant, foncier = 0, revenusCapitaux = 0) => estimerAnnee(gerant, /** @type {any} */ ({ per: 0, pinel: 0, revenusCapitaux, connus: foncier ? [{ montant: foncier, abattement: false }] : [] }));
   // intérêts de 472 : 12,8 % = 60,42 donc 60 d'impôt, pas réclamé ; 473 : 60,54 donc 61, réclamé
   assert.deepEqual([e(0, 0, 472).impotCapitaux, e(0, 0, 473).impotCapitaux], [0, 61]);
+  assert.equal(e(0, 0, 1000).prelevementsSociaux, 186); // 18,6 % de 1 000 d'intérêts
   // 351 × 17,2 % = 60,37 donc 60, pas réclamé ; 352 × 17,2 % = 60,54 donc 61, réclamé
   assert.deepEqual([e(0, 351).prelevementsSociaux, e(0, 352).prelevementsSociaux], [0, 61]);
   assert.deepEqual([e(145000).deduction, e(145600).deduction, e(300000).deduction], [14500, 14555, 14555]);
@@ -111,7 +112,7 @@ test('textes : acomptes de TVA de 55 % et 40 % ; amende d\'un compte d\'actifs n
 
 // ---------- Le tableau ----------
 // Seuls nombres qu'aucun calcul ne lit : la liste ne s'allonge que par une relecture de ce fichier
-const SANS_EFFET = ['deduction10.parAnnee.2024.minimum', 'deduction10.parAnnee.2024.plafond', 'deduction10.parAnnee.2025.minimum', 'deduction10.parAnnee.2025.plafond', 'deficitFoncier.dureeReport', 'plusValueImmo.abattementIR.an22', 'plusValueImmo.surtaxe.tranches.1.4', 'plusValueImmo.surtaxe.tranches.3.4', 'plusValueImmo.surtaxe.tranches.5.4', 'plusValueImmo.surtaxe.tranches.7.4', 'plusValueImmo.surtaxe.tranches.9.4'];
+const SANS_EFFET = ['pfu.parAnnee.2025.impot', 'pfu.parAnnee.2025.sociaux', 'pfu.parAnnee.2025.sociauxPlusValues', 'deduction10.parAnnee.2024.minimum', 'deduction10.parAnnee.2024.plafond', 'deduction10.parAnnee.2025.minimum', 'deduction10.parAnnee.2025.plafond', 'deficitFoncier.dureeReport', 'plusValueImmo.abattementIR.an22', 'plusValueImmo.surtaxe.tranches.1.4', 'plusValueImmo.surtaxe.tranches.3.4', 'plusValueImmo.surtaxe.tranches.5.4', 'plusValueImmo.surtaxe.tranches.7.4', 'plusValueImmo.surtaxe.tranches.9.4'];
 const NOMBRES = nombresFiscaux(TEXTE);
 
 test('51r : chaque nombre des règles fiscales a sa ligne, sans trou ni ligne de trop', () => {
@@ -129,12 +130,12 @@ test('51r : chaque nombre changé, seul, fait échouer l\'essai nommé, sur une 
 });
 
 test('51r : nombre ajouté, retiré, sans raison, hors liste ou mal écrit : vu', () => {
-  const t = '{ "version": 3, "a": { "taux": 0.15, "annees": [2025], "texte": "x \\" 7" }, "b": { "parAnnee": { "2025": { "seuil": 3000 } } } }', n = nombresFiscaux(t);
-  assert.deepEqual(n.map((x) => [x.cle, x.brut]), [['a.taux', '0.15'], ['b.parAnnee.2025.seuil', '3000']]);
-  const bon = { 'a.taux': { test: 't', titre: 'x', voit: 'calcul' }, 'b.parAnnee.2025.seuil': { sans_effet: 'r' } }, liste = ['b.parAnnee.2025.seuil'];
+  const t = '{ "version": 3, "a": { "taux": 0.15, "annees": [2025], "annee": { "plafond": 9 }, "texte": "x \\" 7" }, "b": { "parAnnee": { "2025": { "seuil": 3000 } } } }', n = nombresFiscaux(t);
+  assert.deepEqual(n.map((x) => [x.cle, x.brut]), [['a.taux', '0.15'], ['a.annee.plafond', '9'], ['b.parAnnee.2025.seuil', '3000']]);
+  const bon = { 'a.taux': { test: 't', titre: 'x', voit: 'calcul' }, 'a.annee.plafond': { test: 't', titre: 'x', voit: 'texte' }, 'b.parAnnee.2025.seuil': { sans_effet: 'r' } }, liste = ['b.parAnnee.2025.seuil'];
   const vu = (/** @type {any} */ change, l = liste) => ecartsValeurs(n, { ...bon, ...change }, l).join(' | ');
   assert.equal(vu({}), '');
-  assert.match(ecartsValeurs(n, { 'b.parAnnee.2025.seuil': bon['b.parAnnee.2025.seuil'] }, liste).join(), /^a\.taux : aucun essai/);
+  assert.match(ecartsValeurs(n, { 'a.annee.plafond': bon['a.annee.plafond'], 'b.parAnnee.2025.seuil': bon['b.parAnnee.2025.seuil'] }, liste).join(), /^a\.taux : aucun essai/);
   assert.match(vu({ c: { sans_effet: 'r' } }), /^c : absent des règles/);
   assert.match(vu({}, []), /hors de la liste fermée/);
   assert.match(vu({ 'b.parAnnee.2025.seuil': { sans_effet: ' ' } }), /sans raison/);
@@ -143,7 +144,7 @@ test('51r : nombre ajouté, retiré, sans raison, hors liste ou mal écrit : vu'
   assert.match(vu({ 'a.taux': { ...bon['a.taux'], voit: 'tout' } }), /« voit »/);
   assert.match(vu({ 'a.taux': { ...bon['a.taux'], sens: 'plus' } }), /« sens »/);
   assert.match(vu({ 'a.taux': { ...bon['a.taux'], sans_effet: 'r' } }), /test, titre, voit en trop/);
-  assert.deepEqual([unSeulChange(t, n[0], 'plus').includes('"taux": 0.16,'), unSeulChange(t, n[1], 'moins').includes('"seuil": 2970 ')], [true, true]);
+  assert.deepEqual([unSeulChange(t, n[0], 'plus').includes('"taux": 0.16,'), unSeulChange(t, n[2], 'moins').includes('"seuil": 2970 ')], [true, true]);
 });
 
 test('51r : essai rouge au départ, absent, qui ne charge pas les règles, ne voit pas le nombre ou plante : refusé', async () => {

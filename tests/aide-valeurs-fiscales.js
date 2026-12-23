@@ -28,7 +28,7 @@ export function nombresFiscaux(t) {
       i++; return;
     }
     const brut = /** @type {RegExpExecArray} */ (/^[^\s,\]}]+/.exec(t.slice(i)))[0];
-    if (/^-?\d/.test(brut) && !HORS.has(String(p[0])) && !p.some((k) => /^annees?$/.test(String(k)))) out.push({ cle: p.join('.'), ou: i, brut });
+    if (/^-?\d/.test(brut) && !HORS.has(String(p[0])) && !/^annees?$/.test(String(p.at(-1))) && p.at(-2) !== 'annees') out.push({ cle: p.join('.'), ou: i, brut });
     i += brut.length;
   };
   lire([]);
