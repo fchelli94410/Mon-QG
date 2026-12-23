@@ -1,0 +1,167 @@
+{
+  "lot": "A63d",
+  "objet": "FEC du cabinet : causes des écarts calculées par règle (dotations, prêts partagés, intérêts courus)",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents abbee0ebd632f613e et af090d9f76e719a67",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "05ebc6f26e188ab1a7e5137530064db7587effd6",
+  "relu": "e3e54933bca3f55c94242f3eb1a77a5ab7e49966",
+  "rapport": "docs/lots/LOT-A63d-relecture.md",
+  "rapport_sha256": "1998fa6058551f68eeb8e981fa0f9ee3117d25b3c62fc6de2b5e7d65e4c34119",
+  "regles_comptables": "aucune : contrôle interne, le FEC du cabinet n'est qu'une comparaison ; aucun chiffre du journal ni de la liasse ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 63 : écrire la cause des écarts avec le cabinet pour trois familles calculables par règle : dotations aux amortissements, prêts dont les échéances sont entièrement partagées, intérêts courus de fin d'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : une cause par compte 28, contrepartie 681 de même montant, effet zéro » et tests/compta-lotA63d.test.js, « prêt complet : appli échéance par échéance, cabinet remboursement de l'année ; une cause, 108 compris » et tests/compta-lotA63d.test.js, « intérêts courus : une cause par écriture, sauf si le cabinet a un 1648 ou 1688 » ; tests/compta-lotA77d.test.js, « A63d : la comparaison calcule ses causes ; dotations manquantes passées, null si la liasse ou les achats manquent »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dotations : une écriture par immobilisation dans l'appli (681 contre un compte 28), une seule écriture chez le cabinet avec une ligne par compte 28 et autant de lignes au 681",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : une cause par compte 28, contrepartie 681 de même montant, effet zéro »"
+      },
+      {
+        "cas": "Même compte 28, même total des deux côtés",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : une cause par compte 28, contrepartie 681 de même montant, effet zéro »"
+      },
+      {
+        "cas": "Même compte 28, total différent de quelques centimes ou plus",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : total différent, motif distinct, effet montré, jamais « arrondi » »"
+      },
+      {
+        "cas": "Dotation écartée par l'appli (montant absent, source en double, compte inconnu), refusée par le journal, ou achat sans ligne au tableau : elle manque au journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : une dotation manquante de l'appli bloque la cause du compte qui diffère, pas des autres » et tests/compta-lotA63d.test.js, « dotations manquantes de l'appli : écartées, refusées par le journal, achats sans ligne ; null si non comparées »"
+      },
+      {
+        "cas": "Plusieurs lignes du cabinet au même compte 28, ou une reprise au débit",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : 28 sans 681 de même montant, ou une ligne de plusieurs sans contrepartie, jamais de cause partielle »"
+      },
+      {
+        "cas": "Deux lignes 681 du cabinet de même montant dans l'écriture, pour deux comptes 28 différents",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : deux 681 de même montant servent une fois chacune ; ordre des entrées sans effet »"
+      },
+      {
+        "cas": "Ligne 28 du cabinet sans ligne 681 de même montant dans son écriture (dotation partagée ou regroupée)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : 28 sans 681 de même montant, ou une ligne de plusieurs sans contrepartie, jamais de cause partielle »"
+      },
+      {
+        "cas": "Compte 28 avec une seule ligne de chaque côté, même montant, et 681 pareil",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : compte égal ligne à ligne, dotation d'un seul côté, à-nouveau et sortie jamais cités »"
+      },
+      {
+        "cas": "Dotation présente d'un seul côté (immobilisation absente chez le cabinet ou dans l'appli)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : compte égal ligne à ligne, dotation d'un seul côté, à-nouveau et sortie jamais cités » et tests/compta-lotA63d.test.js, « dotation : lignes pareilles ôtées, un seul côté reste : aucune cause ; prêt : même intérêt pour deux prêts, chacun sa ligne »"
+      },
+      {
+        "cas": "À-nouveau qui porte un compte 28, un 164, des capitaux",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : compte égal ligne à ligne, dotation d'un seul côté, à-nouveau et sortie jamais cités » et tests/compta-lotA63d.test.js, « prêt : morceau ambigu, sans contrepartie exacte, ou d'un seul côté : aucune cause »"
+      },
+      {
+        "cas": "Prêt citable (complet, sans attestation contraire, restant dû égal au tableau) : échéance en banque puis part d'intérêts dans l'appli ; chez le cabinet capital et intérêts chaque mois, et remboursement de l'année en une écriture contre le 108",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt complet : appli échéance par échéance, cabinet remboursement de l'année ; une cause, 108 compris » ; les lignes des deux côtés qui se rapprochent entre elles ne sont pas citées : une cause ne cite que des lignes restées seules (jugé fidèle par les deux relecteurs)"
+      },
+      {
+        "cas": "Le cabinet écrit trois prêts dans la même écriture mensuelle, dont un que l'appli n'a pas fini de partager",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « trois prêts dans la même écriture du cabinet : seul le morceau équilibré des prêts complets est cité »"
+      },
+      {
+        "cas": "Prêt « à prouver » ou incomplet dans l'appli (intérêts pas encore séparés du capital)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt non citable : incomplet, attestation contraire, restant dû différent ou non comparé, compte partagé, aucun prêt »"
+      },
+      {
+        "cas": "Morceau du cabinet ambigu : deux contreparties de même montant à des comptes différents, ou aucune (intérêts et assurance regroupés en une ligne du prêt)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt : morceau ambigu, sans contrepartie exacte, ou d'un seul côté : aucune cause »"
+      },
+      {
+        "cas": "Prêt complet mais restant dû non comparé ou différent du tableau, ou attestation de banque contraire ; deux prêts sur le même compte dont un refusé (le restant dû n'est alors pas comparé)",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt non citable : incomplet, attestation contraire, restant dû différent ou non comparé, compte partagé, aucun prêt »"
+      },
+      {
+        "cas": "Prêt citable sans aucune ligne citable chez le cabinet à ce compte, hors à-nouveaux, ou l'inverse",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt : morceau ambigu, sans contrepartie exacte, ou d'un seul côté : aucune cause »"
+      },
+      {
+        "cas": "Prêt écrit pareil des deux côtés : toutes ses lignes se rapprochent seules",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt écrit pareil des deux côtés, ou cause qui défait un compte juste ou une ligne rapprochée : aucune cause »"
+      },
+      {
+        "cas": "Assurance ou intérêts écrits à part par le cabinet, déjà rapprochés d'une ligne que la cause du prêt citerait",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt écrit pareil des deux côtés, ou cause qui défait un compte juste ou une ligne rapprochée : aucune cause » et tests/compta-lotA63d.test.js, « gardes : chacune seule empêche la cause, avec sa raison »"
+      },
+      {
+        "cas": "Prêt d'un bien à usage mixte, part privée au 108",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt : part privée au 108 comprise »"
+      },
+      {
+        "cas": "Centimes de fin d'année du cabinet entre le 164 et le 658 ou le 758",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « centimes du cabinet au 658 ou 758 : cités sous un euro ; au-delà, côté appli ou sans ligne 16 : refusés, reçus compris »"
+      },
+      {
+        "cas": "Échéance reportée par la banque : intérêts ajoutés au capital dans l'appli, échéance normale chez le cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « prêt complet : appli échéance par échéance, cabinet remboursement de l'année ; une cause, 108 compris »"
+      },
+      {
+        "cas": "Intérêts courus au 31/12 dans l'appli (écriture datée du dernier jour, 661 au débit contre un compte 1648 ou 1688 au crédit), rien chez le cabinet à ces comptes",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « intérêts courus : une cause par écriture, sauf si le cabinet a un 1648 ou 1688 »"
+      },
+      {
+        "cas": "Intérêts courus chez le cabinet aussi, à un compte 1648 ou 1688 même différent ; extourne ou autre date",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « intérêts courus : une cause par écriture, sauf si le cabinet a un 1648 ou 1688 » et tests/compta-lotA63d.test.js, « intérêts courus : extourne au 31/12, à-nouveau du cabinet au 1688 : aucune cause »"
+      },
+      {
+        "cas": "Cause reçue de l'extérieur citant une ligne déjà prise par une cause calculée",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « causes reçues : jugées d'abord, jamais prises ni refusées à cause d'une cause calculée ; préfixe réservé »"
+      },
+      {
+        "cas": "Écritures annulées ou retirées, ligne à zéro",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : une cause par compte 28, contrepartie 681 de même montant, effet zéro » ; le calcul part des lignes gardées par fec-comptes.js, essais des retraits : tests/compta-lotA63a.test.js"
+      },
+      {
+        "cas": "Mêmes entrées dans un autre ordre",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « dotations : deux 681 de même montant servent une fois chacune ; ordre des entrées sans effet »"
+      },
+      {
+        "cas": "Autre exercice, autre personne, aucun prêt ni immobilisation",
+        "fait": true,
+        "preuve": "tests/compta-lotA63d.test.js, « rien à calculer, entrées illisibles ou exception : comparaison rendue, jamais en silence » et tests/compta-lotA63d.test.js, « aucun montant, bien ni compte propre à une personne dans le module »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA63d.test.js, « prêt non citable : incomplet, attestation contraire, restant dû différent ou non comparé, compte partagé, aucun prêt » et tests/compta-lotA63d.test.js, « rien à calculer, entrées illisibles ou exception : comparaison rendue, jamais en silence »",
+      "service_sature": "sans objet : fonction pure, aucun service appelé ; lectures et écritures en base inchangées",
+      "donnee_absente": "tests/compta-lotA63d.test.js, « rien à calculer, entrées illisibles ou exception : comparaison rendue, jamais en silence » ; tests/compta-lotA77d.test.js, « A63d : la comparaison calcule ses causes ; dotations manquantes passées, null si la liasse ou les achats manquent »"
+    },
+    "tests": "Suite entière en trois parties sur b09d715b (réunion avec origin/recette, 23/12/2026) : 8 172 réussis, 0 échec, 140 ignorés ; tsc et eslint 0 erreur",
+    "retour_arriere": "git revert du lot : la comparaison repasse sans cause calculée au Classement suivant",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-fec-comptes:2025 › causes_refusees vide ; causes_calculees présentes ; chaque compte 28, 681, 16 avec lignes seules figure dans causes_non_calculees avec sa raison ; écarts, résultat, comptes égaux et prouvés identiques à une comparaison sans causes ; somme des écarts à 0"
+  }
+}

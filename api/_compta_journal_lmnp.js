@@ -22,6 +22,7 @@ import { aNouveauxDuFec } from '../compta/faits/journal.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
 import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
+import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
@@ -31,7 +32,7 @@ import { codesPublics } from '../compta/preuves/journal-message.js';
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-7';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-8';
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -183,7 +184,8 @@ async function ranger(an, d) {
 
   const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...ger.od, ...con.od], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus });
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
-  const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
+  const fl = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp : null, manquantes = fl && fin.resultat ? dotationsManquantes({ an, tableau: fl.dotations, achatsLus: acquisitionsLues(fl.acquisitions, an), ecartees: fin.resultat.ecartees, refusees: j.listes && j.listes.refusees }) : null;
+  const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, calculees: true, dotationsEcartees: manquantes, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
   const restes = restesIntermediaires(cfg.intermediaires, j.balance, [...plat.familles, ...ger.familles, ...con.familles]), inattendus = (/** @type {boolean} */ oui) => restes.filter((/** @type {any} */ x) => x.egal === false && JEUX_CONCIERGERIE.includes(x.famille) === oui).length;
   const plus = [...fin.codes, ...codesPlat, ...[['gerants-solde-inattendu', inattendus(false)], ['conciergerie-solde-inattendu', inattendus(true)]].filter(([, n]) => n).map(([code, nombre]) => ({ code, nombre })), ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
   const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;

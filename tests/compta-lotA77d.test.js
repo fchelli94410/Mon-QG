@@ -398,3 +398,14 @@ test('A77L : facture écrite par le robot ; pièces reliées et empreintes pass�
   const c = await base({ liasse: true }), vrai = c.faits.jeuActif; await poser(c); let n = 0; c.faits.jeuActif = async (id, an) => { const y = await vrai(id, an); return id === CON && n++ ? { ...y, cle: 'autre' } : y; }; assert.equal((await lancerC(c)).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null]);
   c.faits.jeuActif = async (id, an) => { if (id === CON) throw new Error('saturé'); return vrai(id, an); }; assert.equal((await lancerC(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null]);
 });
+
+// Lot A63d : causes calculées demandées à la comparaison ; dotations manquantes : liste si les achats sont comparés au tableau, sinon « non fournie »
+test('A63d : la comparaison calcule ses causes ; dotations manquantes passées, null si la liasse ou les achats manquent', async () => {
+  const b = await base({ liasse: true }); let v = await espion(b); assert.equal(v.fec.calculees, true); assert.equal(v.fec.causes, null); assert.equal(v.fec.dotationsEcartees === null || Array.isArray(v.fec.dotationsEcartees), true);
+  const [, c] = await lu(b); assert.ok(Array.isArray(c.comparaison.causes_calculees) && Array.isArray(c.comparaison.causes_non_calculees)); assert.deepEqual(c.comparaison.causes_refusees, []);
+  const cle = `base-liasse:${AN}`, l = await b.depot.etatLire(cle), dot = { an: AN, raisons: [], lignes: [], anomalies: [], sommes: { prouve: 0, egal_cabinet: 0, a_prouver: 0, total: 0 } };
+  const poser = (acquisitions) => b.depot.etatEcrire(cle, { ...l, fin_lmnp: { ...l.fin_lmnp, dotations: dot, acquisitions } });
+  await poser({ an: AN, controle: [], raisons: [], gerants_sans_jeu: [], lignes: [], acquisitions: [], a_prouver: [] }); v = await espion(b); const lus = acquisitionsLues((await b.depot.etatLire(cle)).fin_lmnp.acquisitions, AN); assert.deepEqual(v.fec.dotationsEcartees, lus ? [] : null); assert.equal(lus, true);
+  await poser({ an: AN, erreur: 'x' }); v = await espion(b); assert.equal(v.fec.dotationsEcartees, null);
+  v = await espion(await base()); assert.equal(v.fec.dotationsEcartees, null);
+});
