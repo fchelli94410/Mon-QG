@@ -542,6 +542,7 @@
   "compta/preuves/acquisitions-biens.js": "moteur",
   "compta/preuves/acquisitions-outils.js": "moteur",
   "compta/preuves/acquisitions-paiement.js": "moteur",
+  "compta/preuves/liasse-raisons.js": "moteur",
   "compta/preuves/sorties-remplacement.js": "moteur",
   "compta/preuves/durees-usuelles.js": "moteur",
   "compta/preuves/acquisitions-preuves.js": "moteur",
