@@ -45,9 +45,9 @@ export function fenetreAchat(a, c) {
   }
   const suivi = lecteurCompte(c);
   /** @type {Map<string, string>} */ const derniere = new Map();
-  // compte « à carte » : une ligne de l'exercice au motif strict (ventilée ou non) ou une part (date d'achat présente, ou id « …#n » du
-  // classement, même sans date d'achat écrite) ; date de prélèvement illisible = gardée (prudence) ; aucune date d'achat lue = bloqué
-  const partOuCarte = (/** @type {any} */ y) => y.date_achat != null || /#\d+$/.test(String(y.id ?? '')) || MOTIF_CARTE_DIFFEREE.test(String(y.libelle ?? ''));
+  // compte « à carte » : une ligne de l'exercice au motif strict (ventilée ou non) ou une part (date d'achat présente, ou id « …#n », n ≥ 1, du
+  // classement, même sans date d'achat écrite ; « #0 » = ligne entière, comme compta/faits/classement.js) ; date de prélèvement illisible = gardée (prudence) ; aucune date d'achat lue = bloqué
+  const partOuCarte = (/** @type {any} */ y) => y.date_achat != null || /#[1-9]\d*$/.test(String(y.id ?? '')) || MOTIF_CARTE_DIFFEREE.test(String(y.libelle ?? ''));
   for (const y of ls) {
     const lisible = typeof y.date === 'string' && o.dateOk(y.date);
     if (!partOuCarte(y) || (lisible && !y.date.startsWith(`${an}-`)) || !suivi(y)) continue;

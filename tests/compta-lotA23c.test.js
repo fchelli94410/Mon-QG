@@ -95,6 +95,12 @@ test('A23c : ligne de carte sans détail (somme des parts fausse = ligne entièr
   // relecture 1 (GRAVE) : compte à carte sans aucune date d'achat lue = jamais couvert
   bloque(avec([carte('2025-01-03', 'Virement Carte X9999')]), 'compte à carte sans part lue');
   bloque(avec([{ ...part('C1#1', '2025-01-05', null), date_achat: undefined }]), 'part sans date d\'achat (id « #n ») seule');
+  // relecture 2 (GRAVE) : ids de la base, « …#0 » = ligne entière (jamais une part) ; virement sur un compte sans carte : levé
+  const prod = (/** @type {string} */ id) => ({ ...b2, ...au31, lignes: [{ ...L1, id }], liens: [{ piece: 'p1', ligne: id }] });
+  const v = par(acquisitionsLmnp(prod(`${SUIVI}|r1|3#0`)), 'f1');
+  assert.equal(v.fenetre.raison, null); assert.equal(v.statut, 'prouvee', v.raisons.join());
+  const k = { ...b2, ...au31, lignes: [L1, { id: `${SUIVI}|r1|9#0`, date: '2025-01-03', montant: -2000, pcg: null, type: 'piece', bien: null, libelle: 'Virement Carte X9999', compte: SUIVI }] }; // inventé
+  assert.ok(par(acquisitionsLmnp(k), 'f1').fenetre.raison, 'ligne entière au motif strict, aucune part lue : compte à carte non couvert');
   libre(avec([part('C1#1', 'illisible', '2025-07-01')]), 'part au prélèvement illisible : comptée, sa date d\'achat lue couvre E');
   bloque(avec([part('C1#1', 'illisible', '2025-05-01')]), 'part au prélèvement illisible : comptée, ne couvre pas E');
   libre(avec([carte('2025-05-31', 'PAIEMENT Carte X9999 MAGASIN')]), 'motif large seul');
