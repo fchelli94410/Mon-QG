@@ -2,14 +2,15 @@
 // Essai d'allègement de la base (lot mails-controle-1, 23/12/2026), dans la base JETABLE du robot de sauvegarde : jamais la vraie.
 // 1. restaure mémoire et discussions de la copie complète et les compare ligne à ligne ; 2. liste les mails d'Outlook (lecture seule, par
 // Mon QG) ; 3. classe les vieux mails : présent, à part (corbeille…), absent, non vérifié, forme inconnue ; 4. retire, ICI seulement, le
-// texte des vieux mails présents, et mesure la place. Journal public : des nombres, des tailles, le nom de l'étape ; jamais un texte reçu.
+// texte des vieux mails présents, par la fonction même de la vraie base (lot mails-texte-1), et mesure la place. Journal public : des nombres, des tailles, le nom de l'étape ; jamais un texte reçu.
 // Usage : node scripts/essai-allegement.mjs <dossier de la copie en clair>   (connexion par PGHOST, PGPORT, PGUSER, PGDATABASE)
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { regleTexte } from '../api/_mails_texte.js';
+import { blocsFonctions } from '../api/_schema.js';
 
-export const JOURS = 90;
 const ID_FIXE = /^AAkA[A-Za-z0-9_=-]{20,}$/;
 const ICI = fileURLToPath(new URL('..', import.meta.url));
 const INDEX = ['qg_memoire_pkey', 'qg_memoire_quand', 'qg_memoire_source', 'qg_memoire_fiche', 'qg_memoire_parent', 'qg_memoire_tsv', 'qg_memoire_trgm'];
@@ -143,34 +144,43 @@ export async function classer(o, limite, demander, dire) {
   return { total, ...n };
 }
 
-// première ligne gardée quand c'est la liste des pièces jointes écrite par l'appli ; ensuite, `debut` caractères du corps
-const garde = (/** @type {number} */ debut) => `(case when m.meta ? 'pieces_jointes' and m.texte like 'Pièces jointes : %' then split_part(m.texte, e'\\n', 1)
-  || case when ${debut} > 0 and position(e'\\n' in m.texte) > 0 then e'\\n' || left(substr(m.texte, position(e'\\n' in m.texte) + 1), ${debut}) else '' end else left(m.texte, ${debut}) end)`;
-/** Retire, dans la base d'essai, le texte des vieux mails présents. @param {number} debut caractères du corps gardés */
-export function retirer(debut) {
-  const [n, avant, apres] = sql('retrait', `create temp table r as select m.id, ${garde(debut)} as t, length(m.texte) as l from qg_memoire m join vieux v on v.id = m.id and v.etat = 'present' where ${garde(debut)} <> m.texte;
-update qg_memoire m set texte = r.t from r where r.id = m.id; select count(*), coalesce(sum(l), 0), coalesce(sum(length(t)), 0) from r;`).split(' ').map(Number);
-  return { n, caracteres: avant - apres };
+/** Appelle la fonction de la vraie base (docs/fonctions-memoire.sql › qg_alleger_mails) sur la base d'essai, par paquets de 100. @param {string[]} ids @param {{ limite: string, envoyesDepuis: string }} r @param {boolean} ecrire */
+export function alleger(ids, r, ecrire) {
+  const n = /** @type {Record<string, number>} */ ({ trouves: 0, gardes: 0, retires: 0, caracteres: 0 });
+  sql('identifiants', `drop table if exists donnes; create table donnes (n serial, id text);\ncopy donnes (id) from stdin;\n${ids.join('\n')}\n\\.\n`);
+  const l = sql('retrait', `do $$ declare p int; r jsonb; begin drop table if exists faits; create table faits (r jsonb);
+for p in 0..(select max(n) / 100 from donnes) loop
+  select public.qg_alleger_mails(array(select id from donnes where n / 100 = p), ${texteSql(r.limite)}, ${texteSql(r.envoyesDepuis)}, ${ecrire}) into r;
+  insert into faits values (r); end loop; end $$;
+select ${Object.keys(n).map((k) => `sum((r->>'${k}')::bigint)`).join(', ')} from faits;`).split(' ').map(Number);
+  Object.keys(n).forEach((k, i) => { n[k] = l[i]; });
+  return n;
 }
 
 /** @param {string} dossier */
 export async function essai(dossier, { demander = monQg, dire = (/** @type {string} */ t) => console.log(t), maintenant = Date.now() } = {}) {
-  const limite = new Date(maintenant - JOURS * 86400000).toISOString();
+  const r = regleTexte(maintenant), { limite } = r;
   restaurer(dossier, dire);
-  dire(`Postgres d’essai ${sql('version', 'show server_version').split(' ')[0]} ; vieux = avant le ${limite}`);
-  const c = await classer(await listerOutlook(demander, dire), limite, demander, dire);
+  sql('fonction', blocsFonctions(readFileSync(join(ICI, 'docs/fonctions-memoire.sql'), 'utf8')).qg_alleger_mails + ';');
+  dire(`Postgres d’essai ${sql('version', 'show server_version').split(' ')[0]} ; vieux = avant le ${limite} ; mails envoyés gardés depuis le ${r.envoyesDepuis}`);
+  const o = await listerOutlook(demander, dire), c = await classer(o, limite, demander, dire);
+  const presents = sql('présents', "select substr(id, 6) from vieux where etat = 'present' order by id").split('\n').filter(Boolean);
+  if (!presents.length) throw new Error('aucun vieux mail présent dans Outlook');
   dire(`vieux mails présents dont le texte est en partie masqué dans la copie (•••• : ne reviendrait pas tel quel) : ${sql('masqués', "select count(*) from qg_memoire m join vieux v using (id) where v.etat = 'present' and m.texte like '%••••%'")}`);
-  // témoin : tout ce qui n'est pas un vieux mail présent doit rester identique
-  const temoin = () => sql('témoin', "select count(*), md5(string_agg(md5(m::text), '' order by m.id)) from qg_memoire m where not exists (select 1 from vieux v where v.id = m.id and v.etat = 'present')");
+  // témoin : tout ce qui n'est pas un vieux mail présent, ou qui est un envoyé gardé, doit rester identique ; sujet, personnes, date et lien aussi pour les autres
+  const temoin = () => sql('témoin', `select count(*), md5(string_agg(md5(case when v.id is null or (m.source = 'mail_envoye' and m.quand >= ${texteSql(r.envoyesDepuis)}) then m::text
+    else (to_jsonb(m) - 'texte' - 'tsv' - 'meta')::text || (m.meta - 'texte_retire' - 'garder_texte')::text end), '' order by m.id)) from qg_memoire m left join vieux v on v.id = m.id and v.etat = 'present'`);
   const t0 = temoin(), avant = mesurer('avant retrait', dire);
-  const aRetirer = sql('à retirer', `select count(*) from qg_memoire m join vieux v on v.id = m.id and v.etat = 'present' where ${garde(0)} <> m.texte`);
-  const r200 = retirer(200); dire(`texte retiré, 200 premiers caractères gardés : ${r200.n} mails, ${r200.caracteres} caractères`); const debut = mesurer('avec 200 caractères gardés', dire);
-  const r0 = retirer(0); dire(`texte retiré en entier : ${aRetirer} mails, ${r200.caracteres + r0.caracteres} caractères en tout`); const rien = mesurer('sans le texte', dire);
+  const compte = alleger(presents, r, false), fait = alleger(presents, r, true), reste = alleger(presents, r, false);
+  if (compte.trouves !== presents.length || compte.retires !== fait.retires || reste.retires !== 0) throw new Error('le retrait n’a pas fait ce qui était compté');
   memeTemoin(t0, temoin());
-  dire('lignes à garder (récents, absents, corbeille, documents…) : identiques après le retrait');
-  dire(`gain : ${mo(avant.total - debut.total)} avec 200 caractères gardés, ${mo(avant.total - rien.total)} sans le texte. Dans la vraie base, place rendue seulement après réécriture de la table.`);
+  dire(`texte retiré : ${fait.retires} mails, ${fait.caracteres} caractères ; déjà sans texte : ${fait.trouves - fait.gardes - fait.retires} ; mails envoyés gardés entiers : ${fait.gardes}`);
+  dire('lignes à garder (récents, absents, corbeille, envoyés gardés, documents…) : identiques après le retrait');
+  dire(`taille juste après le retrait, avant réécriture de la table : ${mo(sql('taille gonflée', "select pg_total_relation_size('qg_memoire')"))}`);
+  const rien = mesurer('sans le texte', dire);
+  dire(`gain : ${mo(avant.total - rien.total)}. Dans la vraie base, place rendue seulement après réécriture de la table.`);
   if (recus) dire(`octets reçus de Mon QG pour le contrôle (par Vercel, aucun de Supabase) : ${mo(recus)}`);
-  return { classes: c, avant, debut, rien };
+  return { classes: c, avant, rien, fait, presents, regle: r };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
