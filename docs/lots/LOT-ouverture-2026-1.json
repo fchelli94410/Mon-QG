@@ -147,6 +147,6 @@
   },
   "tests": "suite complète après fusion de la recette (66ba14ff) : 7 787 tests, 0 échec, 4 parties en parallèle ; tsc et eslint sans erreur ; après le dernier commit (un cas de test), les 14 tests du lot, 0 échec",
   "retour_arriere": "git revert des deux commits de code ; la clé base-ouverture:2026 n'est lue par aucun autre calcul",
-  "controle_en_ligne": "passage 2025 du robot « Classement » : ligne « ouverture LMNP suivante » en « egal-depose », clé base-ouverture:2026 relue en base, puis 2e passage « déjà rangée » ; liasse 2025 inchangée"
+  "controle_en_ligne": "FAIT le 23/12/2026 : Classement 2025 (passage 51244663320, réussi) : « ouverture LMNP suivante : 41 comptes, 6/6 cases égales au bilan déposé, egal-depose ; raisons : aucune » ; base-ouverture:2026 relue (statut egal-depose, 6 cases égales, 0 écart, 0 à prouver). Deuxième passage « déjà rangée » : à lire au prochain Classement."
  }
 }
