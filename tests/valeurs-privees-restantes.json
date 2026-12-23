@@ -263,10 +263,6 @@
   "tests/declaration-controles.test.js": {
    "montant entier": 23
   },
-  "tests/donnees/reference-avant-config.json": {
-   "montant": 15,
-   "montant entier": 44
-  },
   "tests/double-lecture.test.js": {
    "montant entier": 6
   },

@@ -53,7 +53,7 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 | # | Pratique | État | Preuve |
 |---|---|---|---|
 | 4.1 | Tests automatiques des règles et des calculs | Conforme | 508 tests (`tests/*.test.js`) + 7 scripts (`npm test`) |
-| 4.2 | Test de non-régression chiffré (mêmes résultats) | Conforme (corrigé le 04/12) | `tests/donnees/reference-avant-config.json` comparé à chaque `npm test` |
+| 4.2 | Test de non-régression chiffré (mêmes résultats) | Conforme (corrigé le 04/12) | `tests/donnees/reference-avant-config.json.enc` (chiffré) comparé à chaque `npm test` |
 | 4.3 | Un test par incident | Conforme (corrigé le 04/12) | `tests/garde-fous.test.js` liste `INCIDENTS` (14 incidents, chacun relié à son test) |
 | 4.4 | Tests de mutation (le test échoue vraiment si le code est faux) | Conforme | `tests/mutation-renfort*.test.js` |
 | 4.5 | Tests lancés à chaque mise en ligne | Conforme (corrigé le 04/12) | `.github/workflows/tests.yml` (push sur `main`) ; avant : seulement à la main et la nuit (`maintenance.yml`) |
