@@ -873,6 +873,7 @@
     "delai_facture": 90,
     "recul": 35,
     "transfert": "(?:^| )(?:vir|virement|prlv|prelevement)(?: |$)",
+    "beneficiaire": { "regle": "Lot A24h : dans un libellé de virement émis, compte et banque du bénéficiaire, et zone de son nom", "compte": "\\bCPT\\s+([0-9A-Z]{8,34})\\b", "banque": "\\bCHEZ:\\s*([A-Z0-9]{8}(?:[A-Z0-9]{3})?)\\b", "nom": "(?:^|\\|)\\s*POUR:\\s*([^|]*)" },
     "types_suivants": ["facture", "ticket", "appel-fonds"],
     "raisons": {
       "date": "date de la pièce non lue",
