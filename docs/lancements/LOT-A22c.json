@@ -1,0 +1,127 @@
+{
+ "lot": "A22c",
+ "demande": [
+  "Action 22 : « chaque case à montant … « à prouver » avec sa raison » : le contrôle en ligne du 23/12 trouve des raisons fausses ou creuses (2033-A : la même phrase « à-nouveaux de l'an dernier » sur toutes les cases, même le résultat, les achats de l'année et les factures à recevoir ; 2033-C : « immobilisations d'avant l'exercice » sur les achats et dotations de l'année ; 39 C : une formule ; 254 : ce qui manque n'est pas dit) ; écrire la vraie raison de chacune, tirée des écritures"
+ ],
+ "existant": "compta/preuves/liasse-raisons.js (lot A22b : raison des totaux de la 2033-B, à étendre) ; compta/preuves/liasse-entiere.js (causes aNouveaux et tableau, posées sur toutes les cases) ; api/_liasse_is.js › liasseIS rend déjà les comptes de chaque case du bilan (a.details) et ligneImmobilisation la rangée de chaque compte ; comptesDuFec sépare l'ouverture des écritures de l'année ; liasse.js non modifié",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; en ligne après « Classement » : aucune case à montant de l'année ne dit « à-nouveaux » si aucun de ses comptes n'a d'ouverture ; aucun montant, statut ni nombre de cases changé ; juge neuf sur le critère de l'étape 22",
+ "cas_reels": [
+  {
+   "cas": "2033-A 028, 030 : comptes 21x et 281x, avec ouverture au 1er janvier et écritures de l'année",
+   "attendu": "deux raisons : « ouverture au 1er janvier (comptes …) : pas reconstruite depuis la banque et les pièces » et « écritures de l'exercice au FEC du cabinet (comptes …) : pas rattachées une par une à une pièce et à un paiement dans cette case »",
+   "piege": false
+  },
+  {
+   "cas": "2033-A 166 : compte 408, sans ouverture ou soldée, passé par le cabinet au 31/12",
+   "attendu": "seulement la raison « écritures de l'exercice », jamais « ouverture » si l'ouverture du compte est nulle ; seuls les comptes au solde non nul de la case sont cités",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 156, 195 : contrôle des prêts déjà détaillé",
+   "attendu": "raisons des prêts gardées à l'octet près, après la raison d'ouverture et celle de l'année ; 195 inchangée",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 136 : résultat de l'exercice",
+   "attendu": "« calculée à partir d'autres cases (310 de la 2033-B) » ; la contradiction 136 ≠ 310 reste dite si elle existe ; comptes 12 cités seulement s'ils ont un solde",
+   "piege": true
+  },
+  {
+   "cas": "2033-A 182 : acquisitions de l'année",
+   "attendu": "« calculée à partir d'autres cases (492 de la 2033-C) »",
+   "piege": false
+  },
+  {
+   "cas": "2033-A totaux 044, 048, 096, 098, 110, 112, 142, 176, 180",
+   "attendu": "composantes directes non prouvées citées par une liste propre (110 = 044 et 096 ; 112 = 048 et 098 ; 180 = 142, 154, 176), pas la liste aplatie TOTAUX_A ; les contrôles propres (bilan déséquilibré) restent dits",
+   "piege": false
+  },
+  {
+   "cas": "2033-C achats de l'année (422, 432, 452, 472)",
+   "attendu": "« acquisitions, virements ou corrections de l'exercice au FEC du cabinet (comptes …) : facture et paiement à prouver achat par achat (détail, s'il est calculé : fin_lmnp.acquisitions) »",
+   "piege": false
+  },
+  {
+   "cas": "2033-C dotations de l'année (522, 542, 562)",
+   "attendu": "« dotations de l'exercice au FEC du cabinet (comptes …) : dépendent de la valeur d'entrée, de la date et de la durée de chaque immobilisation, à prouver une par une (détail : fin_lmnp.dotations) » ; pas de facture demandée",
+   "piege": false
+  },
+  {
+   "cas": "2033-C sorties et reprises non nulles (aucune en 2025)",
+   "attendu": "« sorties, virements ou reprises de l'exercice au FEC du cabinet (comptes …) : pièce de chaque écriture à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "2033-C colonne début (420, 430…, 490, 570)",
+   "attendu": "montant non nul : inchangée (ouverture reprise du bilan N-1, lot AOUV, et immobilisations d'avant l'exercice non prouvées) ; début à 0 sur une rangée ouverte dans l'année : « 0 calculé… », jamais « immobilisations d'avant l'exercice »",
+   "piege": true
+  },
+  {
+   "cas": "2033-C colonne fin (426, 436…) et totaux (492, 496, 572, 576)",
+   "attendu": "« calculée à partir d'autres cases » : fin = début, augmentations, diminutions de la rangée ; total = les rangées de sa colonne ; écart entre formulaires (572 et 254, 496 et 044, 576 et 048) toujours dit ; compte d'immobilisation hors de toute rangée (216…) : dit dans le total",
+   "piege": false
+  },
+  {
+   "cas": "Case à 0 touchée par des écritures (2033-A 066, 072, 086, 094… ; 2033-C 424…)",
+   "attendu": "« 0 calculé sur les écritures du cabinet (comptes …) : aucune source indépendante ne dit 0 » ; aucune écriture mais FEC incomplet ou compte sans case : « 0 non établi », ni ouverture ni écritures citées ; case à 0 sans aucune écriture : phrase du lot A22a inchangée",
+   "piege": true
+  },
+  {
+   "cas": "39C-C, 39C-D, 39C-G, 39C-H",
+   "attendu": "la formule reste, précédée des cases non prouvées dont elle dépend (318 et 350 de la 2033-B ; B et C ; D et G)",
+   "piege": false
+  },
+  {
+   "cas": "2033-B 254 : dotations",
+   "attendu": "raisons actuelles gardées, précédées d'une raison qui dit ce qui manque : valeur d'entrée, date et durée de chaque immobilisation, aucune facture ni paiement propre à la dotation ; nb_causes + 1 (la liste gardée est déjà coupée à 30)",
+   "piege": false
+  },
+  {
+   "cas": "Toutes les cases : montants, statut, statut_detail, ordre, nombre, compteurs",
+   "attendu": "identiques avant et après ; seules les causes et nb_causes changent",
+   "piege": true
+  },
+  {
+   "cas": "Autres cases de la 2033-B, 2033-D, 2031, 39C-A, 39C-B, sociétés à l'IS",
+   "attendu": "inchangées à l'octet près",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice ou autre propriétaire",
+   "attendu": "même code : comptes lus dans le FEC, aucun nom, aucune année, aucun montant écrit",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Case illisible sur la liasse déposée : statut gardé ; raison du calcul écrite, défaut propre dit en premier pour les cases calculées",
+  "service_sature": "Aucune lecture nouvelle : fonctions pures sur le FEC déjà lu",
+  "donnee_absente": "FEC sans écriture ou compte sans case : « 0 calculé… » ou raison générale, jamais une case sans raison, aucune exception"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a1c49811602c44ee2",
+  "verdict": "pro",
+  "avis": "Aucun GRAVE. Cinq MOYEN intégrés aux cas : virements et corrections, comptes soldés, raison de 254 en tête et compteur + 1, début à 0, liste propre des totaux. FAIBLE intégrés : FEC incomplet, détail « s'il est calculé », compte hors rangée. Pannes : aucune oubliée."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A22b en ligne le 23/12, Classement 51307293806 vert : 330 cases, 0 sans raison, 0 case à montant hors « à prouver » ; juge indépendant : raisons fausses ou creuses, étape 22 non cochée"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "liasse-raisons.js et liasse-entiere.js : dernier changement = lot A22b de ce fil ; fil LMNP prévenu avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "base-liasse:2025 relue le 23/12 à 10 h 18 UTC : causes de 87 cases « à prouver » lues une par une"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Changer un montant ou un statut : test d'égalité champ par champ ; écrire une raison fausse : comptes tirés du FEC, ouverture et année séparées"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; tout est recalculé à chaque passage de Classement"
+  }
+ }
+}

@@ -1,0 +1,170 @@
+{
+ "lot": "SJ-1",
+ "demande": [
+  "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable, « je prends la responsabilité de ne pas les avoir » ; oui écrit le même jour aux 4 écrans",
+  "Coordinateur, 23/12/2026 : la dépense compte dans les totaux, à part, annulable ; jamais « prouvé », aucune borne d'impôt levée ; papiers d'abord, erreurs ensuite, avis d'un relecteur avant le code",
+  "Premier lot : le calcul seulement, sans route ni écran ; sans décision en base, le journal rend les mêmes écritures et les mêmes totaux"
+ ],
+ "existant": "journal-lmnp.js › contrepartie met au compte d'attente 471 une dépense « pièce attendue » (200 débits en 2025, mesuré le 23/12 dans base-journal-lmnp) ; compte-piece.js a déjà le plafond de 500 €, les biens à quote-part et le remboursement possible ; verdicts.js distingue « aucune pièce au montant » (pieces vide) de « pièce au montant pas reliée » (pieces rempli) ; _compta_journal_lmnp.js lit, contrôle et range ; config/decisions-compta.json › repli-prudent (dépense sans pièce non déduite) reste la règle par défaut. Aucun code pour une décision de l'utilisateur sur une dépense sans pièce",
+ "methode": "Module pur compta/preuves/sans-justificatif.js. PORTÉE : seulement les débits au statut « pièce attendue » (compte d'attente 471 aujourd'hui) ; une ligne classée par une règle à compte fixe est déjà en charge « à prouver » : hors de ce lot, refusée « sans-objet ». Entrées ajoutées à journalLmnp : decisions (clé de base sans-justificatif:<an>, contenu { version, decisions: { <ligne>: { compte, date, date_achat, montant, libelle, choix: compter ou ne-pas-compter, bien, nature, annee_charge, le } } }, décisions en cours seulement ; historique et annulation : lot SJ-2) et libelles (id d'unité → libellé, lu dans base-banque:<an>, déjà la source du libellé propre à chaque achat de carte ; base-banque relue avec son « maj » juste avant d'écrire, comme aujourd'hui). Conditions COMMUNES aux deux choix : unité unique au classement, débit, statut « pièce attendue », verdicts frais, un seul verdict « a-prouver » avec pieces vide, compte, date, date d'achat, montant et libellé égaux à ceux de la banque (libellé absent = ligne-changee, base-banque lue en une fois avec son « maj ») ; part de carte (#1 et suivantes) seulement : date d'achat lisible, pas après le prélèvement et dans l'exercice ; ligne entière (#0) : date de banque. Conditions de « compter » EN PLUS : annee_charge = exercice ; bien connu et sans quote-part ; nature de la liste fermée avec un compte ; règle de la ligne ni prêt, ni assurance de prêt, ni impôt (liste fermée regles_refusees, et mots d'impôt ou d'amende dans le libellé : mots_refuses) ; montant au plus du plafond pour fournitures et réparation ; aucun crédit du même montant dans les 90 jours qui suivent (credits du journal, même délai que compte-piece.js) ; montant différent de toute charge (classe 6) et de toute dette (classe 4) des écritures reçues (fin d'année, gérants, conciergerie, plateformes), et de toute dette d'ouverture (classe 4, par tiers). ORDRE UNIQUE des refus, premier motif gagnant : reglages-absents, ligne-inconnue, recette, papier-retrouve (statut piece-reliee ou hors-lmnp), sans-objet (tout autre statut que pièce attendue), ligne-changee, date-achat-illisible, autre-annee (achat de carte d'avant), recherche-a-refaire, papier-possible, remboursement-possible (verdict annule compris), puis pour « compter » : annee-a-dire, autre-annee, logement-a-dire, part-privee (liste des biens à quote-part absente comprise), nature-sans-compte, nature-contraire, a-immobiliser-possible, deja-en-charge-possible. Effet de « compter » : jambe au compte de la nature, statut « a-prouver » GARDÉ (moteur commun journal.js inchangé, donc jamais prouvé), raison « sans justificatif : validé par l'utilisateur », suivie des réserves : « remboursement après le 31/12 non vérifié » pour les 90 derniers jours ; « période non lue » pour eau ou énergie, internet, assurance ; « double charge non vérifiée » si les à-nouveaux ou les écritures de fin d'année manquent ; réserve des à-nouveaux du journal reprise telle quelle. Effet de « ne-pas-compter » : compte de l'exploitant 108, « a-prouver », raison fixe. Tout refus : la ligne reste où elle était (471 ou 108 pour un achat de l'exercice précédent), décision listée avec un code. Sortie nouvelle sans_justificatif { comptees: [{ source, compte, montant }], total (centimes, positif), non_comptees: [{ source, montant }], refusees: [{ ligne, code }] }. Raisons du journal : « lignes-a-prouver » ne compte plus ces jambes, y compris les 108 de « ne-pas-compter », un code « sans-justificatif » les compte à part ; controles.a_prouver du moteur les garde toutes ; versions du journal et du branchement montées. journal-message.js : codes « sans-justificatif », « decisions-refusees » (RAISONS) et « decisions-illisibles » (ARRETS). _compta_journal_lmnp.js lit la clé exacte, la met dans les sources, la relit juste avant d'écrire, ne l'écrit jamais. Natures (config/journal-entites.json › lmnp.sans_justificatif) : petites fournitures 606300 (plafond), réparation 615200 (plafond), eau ou énergie 606100, internet ou téléphone 626200, assurance du logement 616120 ; meuble et autre : sans compte ; bloc mal formé = erreur de configuration, bloc absent = reglages-absents. Règle comptable nouvelle lmnp-sans-justificatif. Limites écrites : une pièce à un autre montant, un paiement groupé de plusieurs factures ou dettes, une charge à cheval sur deux années ne sont pas vus, ni une pièce hors de la fenêtre de dates du juge, un achat fractionné sous 500 €, un remboursement après 90 jours ou groupé (société de l'utilisateur comprise : l'écran devra le demander) ; deux achats de même date, montant et libellé sont interchangeables ; un abonnement mensuel dont une facture de même montant est en dette est refusé, par prudence ; un achat de décembre prélevé en janvier n'est jamais compté. Écartés : un statut nouveau dans le moteur commun (interface figée, sans rien apporter) ; écrire dans la liasse (une déclaration déposée ne change pas).",
+ "preuve_de_fin": "Un test au moins par cas ci-dessous, écrit avant le code. Sans clé, puis avec une clé vide : écritures, balance et empreinte des écritures identiques à avant (tests existants du journal inchangés). Après la mise en ligne, sans rien écrire : le journal 2025 de la nuit suivante a les mêmes écritures, sauf cause d'un autre lot, et sans_justificatif est vide",
+ "cas_reels": [
+  {
+   "cas": "Achat sans facture ni mail, 34,90 €, nature « petites fournitures », logement et année donnés",
+   "attendu": "606300 débité de 34,90 € TTC, statut a-prouver, listé dans comptees et dans total ; 471 baisse d'autant",
+   "piege": false
+  },
+  {
+   "cas": "Achat du même genre payé par carte, détaillé en parts",
+   "attendu": "même effet, à la date d'achat, contre le compte de la carte",
+   "piege": false
+  },
+  {
+   "cas": "Douze paiements pareils : douze décisions, le montant d'une ligne change après relecture du relevé",
+   "attendu": "onze comptées ; la douzième refusée « ligne-changee », au 471",
+   "piege": true
+  },
+  {
+   "cas": "Deux achats de carte de même date et même montant échangés après relecture du relevé, ou libellé absent",
+   "attendu": "refusée « ligne-changee » : la décision ne suit jamais un autre achat",
+   "piege": true
+  },
+  {
+   "cas": "Achat puis crédit du même montant dans les 90 jours, non reconnu comme annulation",
+   "attendu": "refusée « remboursement-possible » : jamais l'achat seul en charge",
+   "piege": true
+  },
+  {
+   "cas": "Achat validé dans les 90 derniers jours de l'exercice",
+   "attendu": "comptée, avec la réserve « remboursement après le 31/12 non vérifié »",
+   "piege": true
+  },
+  {
+   "cas": "Pièce rangée au même montant mais non reliée, reliée avec un montant lu par OCR seulement, ou d'un autre domaine",
+   "attendu": "refusée « papier-possible » : l'utilisateur doit d'abord dire si c'est elle (écran, lot suivant)",
+   "piege": true
+  },
+  {
+   "cas": "Papier retrouvé et relié après la décision",
+   "attendu": "la pièce gagne : contrepartie de la pièce, décision refusée « papier-retrouve », montant une seule fois",
+   "piege": true
+  },
+  {
+   "cas": "Même montant déjà en charge ou en dette par une facture de conciergerie, un compte rendu de gérant, une commission, une écriture de fin d'année ou une dette d'ouverture",
+   "attendu": "refusée « deja-en-charge-possible », jamais compté deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Paiement en janvier d'une facture de l'année d'avant : annee_charge = année d'avant, ou absente",
+   "attendu": "refusée « autre-annee » ou « annee-a-dire », au 471",
+   "piege": true
+  },
+  {
+   "cas": "Achat par carte de l'année d'avant prélevé en janvier ; date d'achat absente ou après le prélèvement",
+   "attendu": "refusée « autre-annee » (reste au 108) ou « date-achat-illisible » (reste au 471)",
+   "piege": true
+  },
+  {
+   "cas": "Logement à usage mixte (quote-part non prouvée) ; logement absent ou inconnu",
+   "attendu": "refusée « part-privee » ou « logement-a-dire », au 471",
+   "piege": true
+  },
+  {
+   "cas": "Meuble, « autre », nature inconnue ; fournitures ou réparation au-dessus de 500 € TTC",
+   "attendu": "refusée « nature-sans-compte » ou « a-immobiliser-possible », au 471",
+   "piege": true
+  },
+  {
+   "cas": "Ligne reconnue par une règle de prêt, d'assurance de prêt, de taxe foncière ou d'habitation",
+   "attendu": "refusée « nature-contraire », au 471",
+   "piege": true
+  },
+  {
+   "cas": "Impôt ou amende reconnus seulement à leur libellé (règle fourre-tout de la carte)",
+   "attendu": "refusée « nature-contraire », au 471",
+   "piege": true
+  },
+  {
+   "cas": "Assurance, énergie ou internet validés ; à-nouveaux ou écritures de fin d'année non fournis",
+   "attendu": "comptée avec la réserve « période non lue » ; et « double charge non vérifiée »",
+   "piege": true
+  },
+  {
+   "cas": "Comparaison au FEC du cabinet après une validation",
+   "attendu": "l'écart du compte de charge reste « à prouver », jamais « expliqué »",
+   "piege": true
+  },
+  {
+   "cas": "Recette, avec « compter » ou « ne-pas-compter »",
+   "attendu": "refusée « recette » ; elle reste où elle était, jamais retirée des produits",
+   "piege": true
+  },
+  {
+   "cas": "« Ne pas compter » sur un débit pièce attendue",
+   "attendu": "108, aucune charge, listée dans non_comptees ; aucune autre ligne ne bouge",
+   "piege": false
+  },
+  {
+   "cas": "L'un ou l'autre choix sur un loyer, une échéance de prêt, un virement interne, une ligne perso, annulée ou classée par une règle à compte fixe",
+   "attendu": "refusée « sans-objet » ; écriture d'avant identique",
+   "piege": true
+  },
+  {
+   "cas": "Décision pour une ligne absente du journal, en double ou illisible",
+   "attendu": "refusée « ligne-inconnue » ; écriture d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Verdicts du juge absents ou périmés",
+   "attendu": "refusée « recherche-a-refaire » : on ne sait plus si une pièce existe",
+   "piege": true
+  },
+  {
+   "cas": "Autre année, autre personne, réglages sans bloc sans_justificatif",
+   "attendu": "journal comme avant ; une décision présente est refusée « reglages-absents » ; aucun nom, bien ni montant réel dans le code",
+   "piege": true
+  },
+  {
+   "cas": "Aucune décision en base, ou liste vide",
+   "attendu": "écritures, balance et empreinte des écritures identiques à avant",
+   "piege": false
+  },
+  {
+   "cas": "Une décision change pendant le calcul",
+   "attendu": "« entrees-changees », rien de rangé, le passage suivant refait",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "valeur de sans-justificatif:<an> d'une autre version ou qui n'est pas { version, decisions }, décision sans choix connu : les deux clés du journal disent l'erreur « decisions-illisibles », jamais « zéro décision » ni un ancien chiffre, comme les autres entrées illisibles",
+  "service_sature": "lecture de la base en échec : code « lecture-ratee » comme aujourd'hui, rien d'écrit ; le journal d'avant reste avec sa date",
+  "donnee_absente": "clé absente = aucune décision : journal comme avant. Bien, nature, année ou libellé manquant dans une décision : décision refusée avec son code, jamais une valeur supposée"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents a46fe65b36c6ddb44 (premier avis « non », 3 points graves corrigés) et a8e49d2a65db7286f (second avis)",
+  "verdict": "pro",
+  "avis": "Les cas couvrent les vrais pièges : double charge, remboursement, papier retrouvé, autre année, part privée, immobilisation, ligne changée ; chaque refus laisse la ligne où elle était. Les pannes sont justes : clé absente = journal d'avant, clé illisible = erreur dite, lecture ratée = rien d'écrit, et une dépense validée reste « à prouver ». Avis pro, à condition d'écrire avant le code (fait dans cette fiche) : date d'achat exigée pour la carte seulement, réserve ou refus quand un contrôle manque de données, ordre unique des refus, impôt reconnu au libellé, réserve de période. Ajouts du fil « Préparer les prochains calculs LMNP 2025 » : remboursement, empreinte avec les décisions, écart au FEC jamais « expliqué »."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Journal LMNP 2025 en base (base-journal-lmnp:2025, calculé le 23/12 à 10 h 19 UTC) ; oui écrit de Franck aux 4 écrans ; la route et l'écran viennent après ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil auteur de ces deux fichiers a répondu le 23/12 : aucun lot en cours dessus ; branches distantes regardées : aucune ne change journal-lmnp.js ni _compta_journal_lmnp.js ; fil LMNP prévenu"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle ; tests sur des lignes inventées ; comptages lus en base sans montant ni nom ; aucune écriture en base dans ce lot"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Compter deux fois une charge : contrôle du même montant déjà en charge. Présenter comme prouvé : statut « a-prouver » gardé, moteur commun inchangé. Changer 2025 : sans clé, écritures identiques, prouvé par les tests existants"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune clé écrite, aucune table, aucun réglage de l'hébergeur ; le passage de nuit suivant refait le journal"
+  }
+ }
+}

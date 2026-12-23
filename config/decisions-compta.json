@@ -433,6 +433,19 @@
       "relecteur": "agent af29a7f57d3bc80c6",
       "rapport": "docs/lots/LOT-A77L-regle.md",
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
+      "id": "lmnp-sans-justificatif",
+      "date": "2026-12-23",
+      "choix": "Dépense réelle de la location meublée, payée depuis un compte suivi (débit lu sur le relevé), dont le justificatif reste introuvable après recherche : elle peut être comptée en charge au seul choix et au risque du loueur, qui la valide ligne par ligne en écrivant le logement, la nature et l'année de la charge. Aucun texte lu ne donne un droit à déduire sans pièce : l'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables. Montant toutes taxes comprises (franchise en base, aucune TVA déduite), listé et totalisé à part, jamais « prouvé », annulable, avertissement affiché. Comptes : fourniture consommable 6063 et réparation d'entretien 6152 (dépense entière de 500 € toutes taxes comprises au plus, prudence interne) ; eau, énergie 6061 ; internet, téléphone 626 ; assurance du logement 616. Jamais : meuble, équipement, amélioration, nature « autre », part privée possible, prêt et son assurance, impôt, recette, amende, remboursement possible, montant déjà en charge, charge d'une autre année. Sans validation : non déduite (« repli-prudent »). Ne change pas une déclaration déposée.",
+      "source": "BOI-BIC-CHG-10-20-20, § 1, 10 et 40 (version en vigueur du 19/05/2014) ; BOI-BIC-CHG-10 (23/01/2019), conditions générales",
+      "date_texte": "2014-05-19",
+      "passage": "(§ 10) « lorsque le contribuable n'a pu fournir les pièces de dépenses susceptibles de justifier l'exactitude de certains frais » ; « l'administration est en droit de réintégrer d'office le montant des frais en cause dans les bénéfices imposables » ; (§ 40) « les menues acquisitions de produits consommables peuvent ne pas être assorties des factures correspondantes »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a48254990a79f005e",
+      "rapport": "docs/lots/LOT-SJ-1-regle.md",
+      "auteur": "fil Claude « Avancer quand un papier manque »"
     }
   ]
 }
