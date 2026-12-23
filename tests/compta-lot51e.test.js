@@ -184,6 +184,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
   'chelsy-don-charge': {
     essais: [
       'un don débité dans l\'exercice n\'a pas d\'écriture de dette',
+      'au journal, un don débité dans l\'exercice n\'est pas compté deux fois',
       'un reçu daté d\'une autre année n\'est pas une charge de l\'exercice',
       'charge à la date du reçu, pas au débit du chèque',
       'sans reçu lu, aucune charge : « à prouver »',
@@ -274,7 +275,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 156, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 157, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

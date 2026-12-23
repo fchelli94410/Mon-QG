@@ -120,6 +120,10 @@ test('C1-J-1 ter : don débité après la clôture : charge et dette à la date 
   const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
   const dons = r.journal.ecritures.filter((e) => String(e.source).startsWith('don-'));
   assert.deepEqual(dons.map((e) => [e.date, ...e.lignes.map((l) => [l.compte, l.debit, l.credit])]), [['2029-12-20', ['623800', 40000, 0], ['401000', 0, 40000]]]); // inventé
+  // chèque débité dans l'exercice : la ligne de banque suffit, le don n'est pas compté deux fois
+  const paye = { ...CL, compteurs: { lignes: 6 }, lignes: [...CL.lignes, ligneCl('a6', 'chelsy-ca-courant', '2029-12-28', -40000, '28.12 Chèque 1', null)] }; // inventé
+  const p = journalEntite({ an: 2029, cfg: CFG, classement: paye, fec: FEC1, releves: RL, suivants: [], fiches: FICHES, dat: DATJ, gl: null });
+  assert.deepEqual(p.journal.ecritures.filter((e) => String(e.source).startsWith('don-')), []);
 });
 
 test('C1-J-2 : comparaison au grand livre : égal, explique (OD prouvées citées, montant exact seulement), à prouver, sans cause', () => {
