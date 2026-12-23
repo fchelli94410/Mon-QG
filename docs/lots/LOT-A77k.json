@@ -1,0 +1,149 @@
+{
+  "lot": "A77k",
+  "objet": "Journal LMNP : part des lots hors location meublée dans les virements d'un gérant, du 467 vers le 108",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents aab2faec990697312, a4f5919b73e76c337 et a9b3eda543e751142",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "22dd753a7295ef7e67bf4d74bcb87dce00e57425",
+  "relu": "c8e67ea374a983e135db76085bcf5402f065236a",
+  "rapport": "docs/lots/LOT-A77k-relecture.md",
+  "rapport_sha256": "5663d0104fb60df6ade610a92df88e7ad6bcdab021ba188067e55d5276a88898",
+  "regles_comptables": [
+    "lmnp-gerant-brut"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : sortir du compte 467 du gérant la part des lots étrangers à la location meublée comprise dans ses virements, vers le compte de l'exploitant (108), lue sur le récapitulatif du gérant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « douze virements rapprochés : 467 au débit, 108 au crédit, à la date de banque ; solde du 467 = attendu ; ouverture réglée l'an d'avant » et tests/compta-lotA77k.test.js, « journal : aucune part refusée, débit = crédit, produits et charges inchangés, 467 soldé, FEC sans écart nouveau » ; règle docs/lots/LOT-A77j-regle.md ; douze mois de vrais papiers rejoués par le relecteur"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Virement du gérant égal au centime au total d'un récapitulatif, reçu entre le 1er jour de son mois et 15 jours après sa fin, un seul récapitulatif et un seul virement possibles",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « douze virements rapprochés : 467 au débit, 108 au crédit, à la date de banque ; solde du 467 = attendu ; ouverture réglée l'an d'avant »"
+      },
+      {
+        "cas": "Lot étranger au débit (charges plus fortes que son loyer) ou part étrangère négative",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « part négative : 108 au débit ; part nulle : aucune écriture, virement rapproché »"
+      },
+      {
+        "cas": "Part étrangère nulle",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « part négative : 108 au débit ; part nulle : aucune écriture, virement rapproché »"
+      },
+      {
+        "cas": "Deux récapitulatifs de même total dans l'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « deux récapitulatifs de même total : chacun dans sa fenêtre ; deux candidats dans la même : rien d'écrit pour eux »"
+      },
+      {
+        "cas": "Virement sans récapitulatif égal (règlement d'un autre exercice, montant différent d'un centime)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « virement sans récapitulatif égal, un centime d'écart, hors fenêtre, récapitulatif sans virement : listés » et tests/compta-lotA77k.test.js, « un seul défaut restant empêche « égal » : virement en trop, règlement partiel, lot dont un mois ne suit pas l'autre, mois hors de l'exercice »"
+      },
+      {
+        "cas": "Récapitulatif sans virement en banque dans l'exercice (décembre payé en janvier)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « virement sans récapitulatif égal, un centime d'écart, hors fenêtre, récapitulatif sans virement : listés »"
+      },
+      {
+        "cas": "Ligne du lot loué meublé absente ou en double dans le récapitulatif",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « ligne du lot absente, en double, ou numéro lu seulement dans l'adresse : rien pour ce mois »"
+      },
+      {
+        "cas": "Ligne du lot loué meublé différente du solde de fin imprimé par son propre compte rendu du même mois, ou compte rendu absent",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « ligne du lot différente de son compte rendu, ou compte rendu du mois absent : rien pour ce mois »"
+      },
+      {
+        "cas": "Total imprimé différent de la somme signée des lots, ligne non contrôlée, montant non entier, sens non lu, classe inconnue, deux totaux",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « total différent de la somme, ligne non contrôlée, montant non entier, sens non lu, classe inconnue, deux totaux : rien pour ce mois »"
+      },
+      {
+        "cas": "Les 12 virements rapprochés, 12 récapitulatifs, soldes du lot suivis sur 12 mois",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « douze virements rapprochés : 467 au débit, 108 au crédit, à la date de banque ; solde du 467 = attendu ; ouverture réglée l'an d'avant » et tests/compta-lotA77k.test.js, « lignes listées : le 467 garde leur montant, égal à l'attendu, avec sa cause » et tests/compta-lotA77k.test.js, « part manquante, en double ou de sens inversé : « égal » devient faux »"
+      },
+      {
+        "cas": "Un seul virement ou récapitulatif non rapproché",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « virement sans récapitulatif égal, un centime d'écart, hors fenêtre, récapitulatif sans virement : listés » et tests/compta-lotA77k.test.js, « un seul défaut restant empêche « égal » : virement en trop, règlement partiel, lot dont un mois ne suit pas l'autre, mois hors de l'exercice »"
+      },
+      {
+        "cas": "Virement de décembre imprimé sur le compte rendu de janvier suivant, virement imprimé en janvier mais reçu en décembre d'avant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « douze virements rapprochés : 467 au débit, 108 au crédit, à la date de banque ; solde du 467 = attendu ; ouverture réglée l'an d'avant »"
+      },
+      {
+        "cas": "Gérant sans récapitulatif dans la configuration (un seul lot)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « configuration : jeu du récapitulatif lu et compté dans l'empreinte ; gérant d'un seul lot inchangé ; plus rien à calculer sur les lots » et tests/compta-lotA77j.test.js, « solde attendu du 467 = solde imprimé de fin − début − listées, corrigé des décalages de banque, au centime »"
+      },
+      {
+        "cas": "Jeu du récapitulatif absent, illisible, d'une autre version, montants hors section, sans sens ou hors colonne, ou ligne à prouver sans période",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « jeu absent, illisible, d'une autre version, hors section, ou à prouver sans mois : aucune part, dit ; le reste du lot reste écrit »"
+      },
+      {
+        "cas": "Jeu du récapitulatif changé pendant le passage ; mêmes sources au passage suivant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77k : récapitulatif du gérant lu par le robot : compte de l'exploitant et jeu passés au module, clé dans les sources ; changé pendant le passage ou illisible en base = rien d'écrit ; réponse sans montant »"
+      },
+      {
+        "cas": "Virement du gérant non classé, à prouver, ou pris pour l'acompte du propriétaire",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « virement non classé ou à prouver, acompte du propriétaire : jamais rapproché ; famille refusée : aucune part » et tests/compta-lotA77k.test.js, « acompte du propriétaire avec un récapitulatif : au 467 par la banque, jamais une part ; solde attendu juste »"
+      },
+      {
+        "cas": "Famille du gérant refusée ou absente (loyers non écrits)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « virement non classé ou à prouver, acompte du propriétaire : jamais rapproché ; famille refusée : aucune part »"
+      },
+      {
+        "cas": "Réponse publique du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77k : récapitulatif du gérant lu par le robot : compte de l'exploitant et jeu passés au module, clé dans les sources ; changé pendant le passage ou illisible en base = rien d'écrit ; réponse sans montant »"
+      },
+      {
+        "cas": "Comparaison au FEC et liasse",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « journal : aucune part refusée, débit = crédit, produits et charges inchangés, 467 soldé, FEC sans écart nouveau »"
+      },
+      {
+        "cas": "Récapitulatif avec un compte de lot absent de la liste fermée des lots hors location meublée, ou numéro de lot non lu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « lot inconnu, en double ou sans numéro : jamais supposé privé »"
+      },
+      {
+        "cas": "Virement imprimé sur le compte rendu du mois suivant différent de la part du lot du mois",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « virement imprimé le mois suivant différent de la part du lot : mois dit, solde attendu non calculé » et tests/compta-lotA77k.test.js, « un seul défaut restant empêche « égal » : virement en trop, règlement partiel, lot dont un mois ne suit pas l'autre, mois hors de l'exercice »"
+      },
+      {
+        "cas": "Ligne à prouver qui porte une période (mois absent, en double, total différent), année en cours comprise",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « ligne à prouver d'un mois, année en cours : les autres mois sont écrits, solde attendu non calculé »"
+      },
+      {
+        "cas": "Solde précédent de janvier réglé par un virement imprimé daté de l'exercice d'avant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77k.test.js, « ouverture : solde de janvier non réglé l'an d'avant, 467 déjà repris ou à-nouveaux absents : solde attendu non calculé, jamais « égal » » et tests/compta-lotA77k.test.js, « douze virements rapprochés : 467 au débit, 108 au crédit, à la date de banque ; solde du 467 = attendu ; ouverture réglée l'an d'avant »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77k.test.js, « jeu absent, illisible, d'une autre version, hors section, ou à prouver sans mois : aucune part, dit ; le reste du lot reste écrit »",
+      "service_sature": "tests/compta-lotA77d.test.js, « A77k : récapitulatif du gérant lu par le robot : compte de l'exploitant et jeu passés au module, clé dans les sources ; changé pendant le passage ou illisible en base = rien d'écrit ; réponse sans montant »",
+      "donnee_absente": "tests/compta-lotA77k.test.js, « jeu absent, illisible, d'une autre version, hors section, ou à prouver sans mois : aucune part, dit ; le reste du lot reste écrit »"
+    },
+    "tests": "Suite entière en trois parties sur c8e67ea3 (23/12/2026) : 8 043 réussis, 0 échec, 140 ignorés ; tsc 0 erreur",
+    "retour_arriere": "git revert du lot : la part des autres lots reste dans le 467 au Classement suivant, avec sa cause",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › gerants.familles › autres_lots (12 récapitulatifs, 12 virements, 12 rapprochés, restes et chaine vides, refus null), plateformes.restes du gérant (egal vrai), débit = crédit, soldes de banque et résultat inchangés ; base-fec-comptes:2025 : somme des écarts à 0"
+  }
+}

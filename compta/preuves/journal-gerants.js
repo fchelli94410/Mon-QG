@@ -7,6 +7,7 @@
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { VERSION_GERANT } from '../faits/gerant.js';
+import { partsAutresLots } from './journal-gerants-lots.js';
 import { compteLoyer, finDeMois, motifDe } from './journal-plateformes.js';
 import { net } from './joindre.js';
 import { dateOk } from './ligne-fec.js';
@@ -14,12 +15,14 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-1';
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-2';
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
+/** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
+export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
 /** règles de classement d'un virement du gérant : leurs lignes de banque sont à son 467 */
 const reglesDe = (/** @type {string} */ id) => new Set(REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id).map((/** @type {any} */ r) => r.id));
 /** part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
-export const CONFIG_GERANTS = [CFG, SOURCES.filter((/** @type {any} */ s) => JEUX_GERANTS.includes(s.id)), JEUX_GERANTS.map((id) => [...reglesDe(id)])];
+export const CONFIG_GERANTS = [CFG, SOURCES.filter((/** @type {any} */ s) => JEUX_LUS_GERANTS.includes(s.id)), JEUX_GERANTS.map((id) => [...reglesDe(id)])];
 
 const re = (/** @type {string} */ x) => new RegExp(x);
 const LOYER = re(CFG.loyer), LOYER_EXCLUS = re(CFG.loyer_exclus), TOTAL = re(CFG.total), TVA = re(CFG.tva), TRAVAUX = re(CFG.travaux), TAXE = re(CFG.taxe_payee), ACOMPTE = re(CFG.acompte_proprietaire);
@@ -66,7 +69,7 @@ function banqueDe(id, e) {
   // compte et bien d'un débit : ceux du classement, sinon ceux de sa règle (le compte d'une ligne reliée à une pièce est choisi plus tard)
   const parRegle = new Map(REGLES.map((/** @type {any} */ r) => [r.id, { ...r.categorie, ...((r.categorie || {}).lmnp || {}) }]));
   const debits = us.filter((/** @type {any} */ u) => u.montant < 0).map((/** @type {any} */ u) => ({ compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
-  return { debits, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
+  return { debits, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), douteux: us.filter((/** @type {any} */ u) => u.statut !== 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
 }
 
 /** pourquoi la famille entière ne peut pas être écrite, ou null @param {string} id @param {any} e */
@@ -81,7 +84,7 @@ function refus(id, e) {
 /** soldes imprimés : chaque mois, début + recettes et dépenses + virements = fin ; chaque début = la fin du mois d'avant
  * @param {Map<string, any[]>} parMois @param {number} an */
 function soldesImprimes(parMois, an) {
-  const mois = [...parMois.keys()].sort(parTexte), virements = [], ecarts = [], inconnues = [];
+  const mois = [...parMois.keys()].sort(parTexte), virements = [], ecarts = [], inconnues = [], fins = new Map();
   let debut = null, fin = null, suivi = mois.length === 12 && mois.every((m, i) => m === `${an}-${String(i + 1).padStart(2, '0')}`);
   for (const m of mois) {
     const ls = /** @type {any[]} */ (parMois.get(m)).filter((l) => l.controlee && (l.sens === 'credit' || l.sens === 'debit') && entier(l.montant));
@@ -95,8 +98,9 @@ function soldesImprimes(parMois, an) {
     if (fin !== null && fin !== d) { suivi = false; ecarts.push({ periode: m, ecart: d - fin }); }
     if (debut === null) debut = d;
     fin = f;
+    if (!ecart && soldes.length === 1) fins.set(m, f);
   }
-  return { debut, fin, mois: mois.length, suivi: suivi && !ecarts.length && !inconnues.length, ecarts, virements, inconnues };
+  return { debut, fin, mois: mois.length, suivi: suivi && !ecarts.length && !inconnues.length, ecarts, virements, inconnues, fins };
 }
 
 /** nombre de virements imprimés sans leur ligne de banque, et de lignes de banque sans virement imprimé @param {any[]} imprimes @param {any[]} banque */
@@ -217,7 +221,19 @@ function famille(id, e) {
   f.soldes = { debut: s.debut, fin: s.fin, mois: s.mois, controle: !s.mois ? 'non-controle' : s.ecarts.length ? 'ecart' : 'egal', ecarts: s.ecarts };
   if (s.mois !== 12) incomplet(`mois sans compte rendu : ${12 - s.mois}`);
   if (s.ecarts.length) incomplet(`soldes imprimés qui ne se suivent pas : ${s.ecarts.length}`);
-  if (g.autres_lots !== false) f.causes.push('part des lots hors location meublée dans les virements du gérant, à sortir vers le compte de l\'exploitant');
+  if (g.autres_lots !== false) {
+    // part des autres lots (lot A77k) : écrite mois par mois ; solde attendu seulement si les 12 mois sont rapprochés et si le lot n'a rien d'ouvert au 1er janvier
+    const p = g.recapitulatif ? partsAutresLots({ an, id, recapitulatif: g.recapitulatif, jeu: (e.jeux || {})[g.recapitulatif.jeu] || null, compte: e.comptes[id], exploitant: String(e.exploitant || ''), journal: JOURNAL_OD, virements: bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)), douteux: bq.douteux, fins: s.fins, imprimes: s.virements }) : null;
+    if (p) { od.push(...p.od); f.autres_lots = p.resume; }
+    const janvier = s.virements.filter((l) => l.periode === `${an}-01` && anneeDe(libelle(l)) === String(an - 1)), solde = !s.debut || somme(janvier, signe) === -s.debut;
+    const repris = !Array.isArray(e.ouvertures) || e.ouvertures.some((/** @type {any} */ o) => o && String(o.compte) === e.comptes[id] && (o.debit || 0) !== (o.credit || 0));
+    if (!p || !p.complet) f.causes.push('part des lots hors location meublée dans les virements du gérant, à sortir vers le compte de l\'exploitant');
+    else if (!s.suivi) f.causes.push('soldes imprimés non suivis sur les 12 mois : solde attendu non calculé');
+    else if (!solde) f.causes.push('ouverture à reprendre des à-nouveaux : solde du 1er janvier non réglé l\'année d\'avant');
+    else if (repris) f.causes.push('ouverture du compte du gérant à vérifier : à-nouveaux absents, ou solde repris alors qu\'il a été réglé l\'année d\'avant');
+    else f.attendu = f.net - f.net_ecarte - f.net_deja - somme(bq.gerant, (u) => u.montant) + p.montant;
+    if (p && !p.complet) incomplet('virements du gérant et récapitulatifs non tous rapprochés');
+  }
   else if (!s.suivi) f.causes.push('soldes imprimés non suivis sur les 12 mois : solde attendu non calculé');
   else {
     // attendu au 467 : solde imprimé de fin − solde du début (sauf déjà repris par les à-nouveaux) − lignes listées, corrigé des décalages avec la banque
@@ -241,8 +257,8 @@ function famille(id, e) {
 /**
  * Écritures des comptes rendus des gérants ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null, classement: any[], banque: any[],
- *   lignesAvecPiece: string[] | null, ouvertures: any[] | null }} e
- *   comptes : config/journal-entites.json › lmnp.intermediaires ; od : écritures de fin d'année gardées (null = aucune n'est écrite) ; lignesAvecPiece : lignes de banque reliées à une pièce (null = non lues)
+ *   lignesAvecPiece: string[] | null, ouvertures: any[] | null, exploitant?: string }} e
+ *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : son compte 108 ; od : écritures de fin d'année gardées (null = aucune n'est écrite) ; lignesAvecPiece : lignes de banque reliées à une pièce (null = non lues)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */
 export function ecrituresGerants(e) {
