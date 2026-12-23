@@ -289,9 +289,7 @@ test('lot 24 : décisions d’expert (règle + source), toutes ou rien, écart p
 });
 
 test('lot 24 : config/decisions-ecarts.json bien formée (règle, source, statut connu, montants entiers)', async () => {
-  const { createRequire } = await import('node:module');
-  const req = createRequire(import.meta.url);
-  const c = req('../config/decisions-ecarts.json');
+  const c = (await import('./aide-reglages-prives.js')).configLue('decisions-ecarts.json');
   assert.ok(c._source && Array.isArray(c.decisions) && c.decisions.length);
   for (const d of c.decisions) {
     assert.ok(d.id && Number.isInteger(d.an) && STATUTS_ECARTS.includes(d.statut) && d.regle && d.source, d.id);
