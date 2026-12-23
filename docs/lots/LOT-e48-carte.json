@@ -106,19 +106,12 @@
       }
     ],
     "pannes": {
-      "reponse_illisible": {
-        "fait": true,
-        "preuve": "E48K-5 et E48K-9 : jeu changé pendant la lecture, jeu sans cases, journal sans écritures = erreur ; carte « Cases prouvées illisibles », aucun compteur (E48K-7)"
-      },
-      "service_sature": {
-        "fait": true,
-        "preuve": "E48K-5 : base en erreur (fiches ou jeux) = erreur dite, pas de repli sur l'année d'avant ni « document absent » ; carte lue à part (public/compta.js › lireCases)"
-      },
-      "donnee_absente": {
-        "fait": true,
-        "preuve": "E48K-4 : aucune liasse = « pas de liasse rangée » ; E48K-1 : document absent = à prouver ; E48K-6 : case absente du jeu = à prouver"
-      }
+      "reponse_illisible": "E48K-5 et E48K-9 : jeu changé pendant la lecture, jeu sans cases, journal sans écritures = erreur ; carte « Cases prouvées illisibles », aucun compteur (E48K-7)",
+      "service_sature": "E48K-5 : base en erreur (fiches ou jeux) = erreur dite, pas de repli sur l'année d'avant ni « document absent » ; carte lue à part (public/compta.js › lireCases)",
+      "donnee_absente": "E48K-4 : aucune liasse = « pas de liasse rangée » ; E48K-1 : document absent = à prouver ; E48K-6 : case absente du jeu = à prouver"
     },
-    "controle_en_ligne": "Après la mise en ligne : GET /api/compta-etat?s=CHELSY&an=2025&vue=cases-prouvees et s=FCI, lecture seule : compteurs (somme = 360), a_jour, taille de la réponse ; rien modifié ni envoyé."
+    "controle_en_ligne": "Après la mise en ligne : GET /api/compta-etat?s=CHELSY&an=2025&vue=cases-prouvees et s=FCI, lecture seule : compteurs (somme = 360), a_jour, taille de la réponse ; rien modifié ni envoyé.",
+    "tests": "tests/e48-carte.test.js (9 tests, données inventées) ; npm test complet avant l'envoi en recette",
+    "retour_arriere": "git revert des commits 01693b56 et f70b4d4a (fiche à part) ; aucune donnée écrite en base"
   }
 }
