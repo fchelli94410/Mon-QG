@@ -448,7 +448,10 @@ function notaire(N, lignes, not, an, od, statuts) {
           : dernier.solde_crediteur !== 0 ? 'solde créditeur au dernier relevé du notaire : provision non consommée' : null;
   if (raison) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison, comptes }); return; }
   od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
-    lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' ') }, { compte: N.compte, debit: 0, credit: montant }] });
+    lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' '),
+      // lot chelsy-notaire-1 : montant et consommation prouvés par le relevé, compte de charge à prouver (choix chelsy-notaire-provision)
+      statut: 'a-prouver', raison: 'compte de charge à prouver : le relevé du notaire n\'impute pas la provision à une nature de frais (décompte non lu)' },
+    { compte: N.compte, debit: 0, credit: montant, statut: 'prouve' }] });
   statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
 }
 
