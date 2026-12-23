@@ -1,0 +1,86 @@
+{
+  "lot": "51q-gerant-conciergerie",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet a9920d4c7e165450f",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau d'essais seulement ; aucun calcul ni choix changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier les choix loyers bruts encaissés par un gérant et facture mensuelle de conciergerie",
+        "fait": true,
+        "preuve": "77 essais, 15 sans code, 1 hors règle ; tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Loyer du gérant avec provisions, « pour mémoire », loyer rendu, autre mois, dépôt de garantie mêlé",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Honoraires, TVA qui suit, assurance des loyers impayés, appel de fonds courant ou avec un mot de plus, réparation, honoraires liés à des travaux",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Taxe portée au débit et au crédit, débits différents, taxe d'une autre année",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Solde du 467 du gérant : solde de début, acompte vu deux fois, solde imprimé faux, virement absent de la banque, part d'autres lots",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Double compte avec la banque, les écritures de fin d'année ou une recette déjà classée",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Dépôt de garantie rendu ou gardé, impayés, présentation au 468",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Facture de conciergerie payée, sans paiement, déjà au 401, d'un autre mois, datée après la clôture",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Deux factures du même montant ou du même mois, deux copies du même PDF, paiement avant la facture",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Facture sans pièce notée, contenu « avoir », autre nature, caution, montant non lu, écritures de fin d'année non lues",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Travaux, ménage ou achat à immobiliser dans la facture de conciergerie",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Un seul loyer simple, une seule facture simple payée",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-gerant-brut » et « lmnp-facture-conciergerie-mensuelle » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié, phrase fausse… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » ; essai renommé cassé sur copie par le relecteur"
+    },
+    "tests": "16 sur 16 : choix comptables et cartographie ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "970f00b6c371c1bf8e21cabf2e4c817090f77059",
+  "relu": "c79e1eb24f45ed8c7157706292857e87935887ce",
+  "rapport": "docs/lots/LOT-51q-gerant-conciergerie-relecture.md",
+  "rapport_sha256": "5a08bbae112d38d24d808c0afd9c94a598bf9bc2b17dc37032ad9baba7fa4373"
+}
