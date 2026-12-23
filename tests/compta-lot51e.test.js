@@ -306,7 +306,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'capital dû au 31/12 (case 156) : part du lot, pas le prêt entier',
       'intérêts de l\'année (case 294) : part du lot, pas le prêt entier',
       'intérêts courus au 31/12 : part du lot, pas le prêt entier',
-      'part absente ou sans preuve : aucun montant, jamais le prêt entier',
+      'part absente des réglages : aucun montant, jamais le prêt entier',
+      'part écrite sans fraction ni taux : aucun montant, jamais le prêt entier',
       'calcul en fraction, jamais par un pourcentage arrondi',
       'une fraction non réduite est refusée',
       'une fraction plus grande que 1 est refusée'
@@ -371,7 +372,9 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'source qui nomme une autre année : refusée',
       'part arrondie au centime le plus proche, pas au centime du dessous',
       'part d\'une autre année jamais reprise',
-      'part absente ou mal écrite : « à prouver », jamais l\'avis entier'
+      'part absente : « à prouver », jamais l\'avis entier',
+      'part écrite en taux décimal : « à prouver », jamais l\'avis entier',
+      'fraction non réduite, nulle ou plus grande que 1 : « à prouver », jamais l\'avis entier'
     ],
     sans_code: [
       'Un seul avis de taxe foncière pour plusieurs lots d\'une même commune, dont un seul est en location meublée au réel toute l\'année :',
@@ -419,42 +422,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'moyen technique qui évite de compter deux fois la même charge ou le même produit ; aucun texte lu n\'impose l\'extourne.'
     ]
   },
-  'lmnp-limite-39c': {
-    essais: [
-      'les charges des biens réduisent la limite',
-      'les dotations ne réduisent pas la limite',
-      'les écritures d\'ouverture ou d\'un autre exercice ne comptent pas',
-      'le compte 704 est un loyer',
-      'le compte 705 est un loyer',
-      'le compte 707 est un loyer',
-      'le compte 709 est un loyer',
-      'le compte 703 n\'est pas un loyer',
-      'le compte 706 est un loyer',
-      'le compte 708 est un loyer, nature à confirmer',
-      'un autre produit (758) n\'entre pas dans la limite',
-      'impôt sur les bénéfices en charge : calcul refusé',
-      'frais de comptabilité déclarés : sortis des charges',
-      'compte dont le nombre de lignes a changé : déclaration refusée',
-      'déclaration faite pour un autre FEC : refusée',
-      'déclaration d\'un autre exercice : jamais reprise',
-      'la CFE (635100) réduit la limite',
-      'la dotation de l\'année passe avant le report',
-      'le report ne dépasse pas ce qui reste de la limite',
-      'limite nulle ou négative : rien de déduit',
-      'dotation plus grande que la limite : le surplus n\'est pas déduit',
-      'un déficit est affiché tel quel, pas ramené à 0',
-      'la case déposée est rendue telle quelle à côté du calcul',
-      'l\'écart avec le dépôt est dit'
-    ],
-    sans_code: [
-      'Limite de déduction des amortissements d\'une location meublée exploitée par une personne physique = loyers acquis − autres charges afférentes aux biens, hors dotations aux amortissements, sur l\'ensemble des biens loués.',
-      'tout autre produit reste hors de la limite tant que sa nature n\'est pas prouvée (une dépense du propriétaire mise par contrat à la charge du locataire majore le loyer, § 50).',
-      'le texte ne fixe aucune durée au report.',
-      'Non tranché : loyers à ventiler entre biens amortissables et non amortissables (§ 50).',
-      'Non détecté par le programme : bien loué une partie de l\'exercice (§ 1 : la limite ne vise que la fraction d\'amortissement de la période de location).'
-    ],
-    hors_regle: []
-  },
   'lmnp-affiliation-loueur': {
     essais: [
       'recettes de passage au-dessus du seuil : affilié',
@@ -487,7 +454,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 264, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 244, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

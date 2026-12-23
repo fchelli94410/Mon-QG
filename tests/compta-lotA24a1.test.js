@@ -71,6 +71,7 @@ test('A24a1 : part du bien : fraction exacte et un seul arrondi ; part non prouv
   assert.match(r.prets[0].cause, /quote-part.*tableau remplacé/);
   assert.equal(un(calcul(mensuel('05'), { courus_refus: 'tableau remplacé' }))[0], null);
   assert.equal(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: { q: { taux: 0.5 } } }))[0], null);
+  assert.equal(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: {} }))[0], null, 'part absente des réglages');
 });
 
 test('A24a1 : deux prêts dont un sans montant : l\'autre reste calculé, le total est dit incomplet', () => {
