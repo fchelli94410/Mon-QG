@@ -9,9 +9,7 @@
  "relu": "96a0cecfe66e5a4a20e8958887f234f7a3bb8013",
  "rapport": "docs/lots/LOT-A51m-relecture.md",
  "rapport_sha256": "1c05bce3e2b60efe518da81e639df67a82e147aa97b589e7a706ae8eefae2f5a",
- "regles_comptables": [
-  "a-nouveaux-bilan-cloture"
- ],
+ "regles_comptables": "aucune : aucune règle de config/decisions-compta.json ne change dans ce lot ; le code est aligné sur le choix « a-nouveaux-bilan-cloture » (PCG art. 112-2, avis d'expert « pro » dans la fiche de lancement), dont l'entrée du journal n'a pas encore date du texte, passage, première année ni avis d'expert enregistré : à compléter par un lot de règle.",
  "changements_methode": [],
  "fin": {
   "points": [
