@@ -58,6 +58,15 @@ test('27 : dette née ou changée après la clôture : jamais prouvée (pause, d
   for (const x of [p2, t]) assert.equal(D({ lus: lu(x) }).total, null);
 });
 
+test('27 bis : intérêts différés ajoutés au capital après la clôture, ou encore dus un an après : « à prouver », aucun total', () => {
+  // franchise : différés 10, 20, 30 euros puis 40 euros ajoutés au capital en janvier, remboursement ensuite
+  const cap = ["MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 40,00", ...[1000, 2000, 3000].map((d, m) => L(`13/${10 + m}/2030`, 0, 0, 5000000, d)), L('13/01/2031', 0, 0, 5004000), // inventé
+    ...Array.from({ length: 13 }, (_, k) => L(`13/${String((1 + k) % 12 + 1).padStart(2, '0')}/${2031 + Math.floor((1 + k) / 12)}`, 10000, 1000, 5004000 - 10000 * (k + 1)))].join('\n');
+  const c = D({ lus: lu(cap) }); assert.deepEqual([c.prets[0].statut, c.prets[0].montant, c.total], ['a-prouver', null, null]); assert.match(c.prets[0].cause, /capitalisés après la clôture/);
+  const dus = D({ lus: lu(tableau(() => 10000, 5000000, undefined, () => 2000)) });
+  assert.deepEqual([dus.prets[0].statut, dus.prets[0].montant, dus.total], ['a-prouver', null, null]); assert.match(dus.prets[0].cause, /encore dus à la fin de l’exercice suivant/);
+});
+
 test('27 : prêt soldé dans l\'année = 0 ; tableau arrêté avant la fin de l\'exercice suivant = illisible ; tableau absent = à prouver', () => {
   const sol = [L('13/11/2030', 10000, 10, 20000), L('13/12/2030', 10000, 10, 10000), L('13/01/2031', 10000, 10, 0)].join('\n');
   assert.deepEqual([D({ lus: lu(sol) }).total, D({ lus: lu(sol) }).prets[0].statut], [0, 'prouvee']);

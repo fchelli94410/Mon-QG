@@ -44,6 +44,13 @@ test('règle : version à jour citée, plus de renvoi à la version de 2018 ; an
   for (const an of [2024, 2027]) { const x = await jugerStatut(an, {}); assert.equal(x.absent, true, String(an)); assert.match(String(x.raison), /pas relue/); }
 });
 
+test('A5c3 bis : année pas relue : rien de jugé, rien d\'écrit', async () => {
+  /** @type {any[]} */ const ecrits = [];
+  const faits = /** @type {any} */ ({ jeuActif: async () => null, ajouter: async (/** @type {any} */ x) => { ecrits.push(...x); return { ecrites: x.length }; } });
+  for (const an of [2020, 2024, 2027]) { const x = await jugerStatut(an, { faits, liasse: async () => null }); assert.equal(x.absent, true, String(an)); }
+  assert.deepEqual(ecrits, []);
+});
+
 // Lot A5c5 (23/12/2026) : règle relue pour les revenus 2026
 test('A5c5 : 2026 relue, limites écrites ; exercice en cours sans avis ni déclaration = « à prouver », jamais LMP ni LMNP d\'office', async () => {
   const r = json('fiscalite.json').statutLoueurMeuble; assert.deepEqual(r.annees, [2025, 2026]); assert.doesNotMatch(r.controle, /avant d'ajouter/);

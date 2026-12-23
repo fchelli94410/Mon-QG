@@ -263,6 +263,209 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'choix retenu, à prouver (fiche plan-rattachement-sci.md relue « pro » le 22/12/2026) :',
       'PV de cette décision non rangé ;'
     ]
+  },
+  'usage-prive-partiel': {
+    essais: [
+      'la clé suit les nuits louées, pas l\'année entière',
+      'aucune clé quand la surface louée n\'est pas prouvée',
+      'des pièces du logement louées à l\'année : la clé reste « à prouver »',
+      'journal : une dépense d\'un bien à usage mixte garde la réserve « part privée à retirer »'
+    ],
+    sans_code: [
+      'Bien loué en partie et utilisé en partie à titre privé : clé de répartition des charges'
+    ],
+    hors_regle: []
+  },
+  'lmnp-cle-part-privee': {
+    essais: [
+      'diviseur 366 une année bissextile',
+      'une nuit déclarée sans preuve de date n\'entre pas dans la clé',
+      'une plateforme sans relevé annuel égal : aucune clé',
+      'nuits à vérifier : aucune clé',
+      'méthode affichée pour un loueur professionnel : charges communes × clé',
+      'statut du loueur non lu : aucune méthode, « à prouver »',
+      'méthode affichée pour un loueur non professionnel : charges communes entières',
+      'non professionnel : valeur locative de la période privée dite « à prouver », jamais supposée',
+      'méthode affichée : frais des voyageurs en entier',
+      'journal : la dotation d\'un bien à usage mixte reste « à prouver », part privée à répartir',
+      'le taux 120/365 lu chez le cabinet reste une comparaison, jamais la clé'
+    ],
+    sans_code: [
+      'Loueur professionnel : seules les charges communes × clé sont déduites ;',
+      'non professionnel : charges communes entières et valeur locative de la période privée ajoutée au résultat ;',
+      'frais propres aux voyageurs déduits en entier.',
+      'Limites : vaut pour un logement que le loueur occupe lui-même hors location (un jour vacant d\'un bien toujours offert à la location n\'est pas privé) ;',
+      'l\'amortissement est aussi à répartir, avant toute écriture de charge.'
+    ],
+    hors_regle: []
+  },
+  'part-pret-prix-acte': {
+    essais: [
+      'la fraction est appliquée au montant du prêt, numérateur sur dénominateur',
+      'capital dû au 31/12 (case 156) : part du lot, pas le prêt entier',
+      'intérêts de l\'année (case 294) : part du lot, pas le prêt entier',
+      'intérêts courus au 31/12 : part du lot, pas le prêt entier',
+      'part absente ou sans preuve : aucun montant, jamais le prêt entier',
+      'calcul en fraction, jamais par un pourcentage arrondi',
+      'une fraction non réduite est refusée',
+      'une fraction plus grande que 1 est refusée'
+    ],
+    sans_code: [
+      'Prêt commun à plusieurs lots achetés par le même acte : part du lot loué = prix du lot / prix total des lots de l\'acte,',
+      'Ne vaut pas si l\'offre ou l\'acte de prêt affecte un montant à chaque lot, ou finance autre chose que ces prix'
+    ],
+    hors_regle: [
+      'Aucun texte lu ne fixe la répartition d\'un prêt : le prêt suit le prix qu\'il a payé, par analogie avec la ventilation du coût d\'actifs acquis ensemble.'
+    ]
+  },
+  'lmnp-dettes-plus-un-an': {
+    essais: [
+      'capital restant après la dernière échéance de l\'exercice suivant, pas au 31/12',
+      'tableau qui s\'arrête avant : illisible, jamais 0',
+      'un prêt sans tableau : aucun total',
+      'un autre emprunt au bilan sans tableau : aucun total',
+      'part du bien appliquée au capital restant',
+      'déblocage après la clôture : « à prouver »',
+      'intérêts ajoutés au capital après la clôture : « à prouver »',
+      'nouveaux intérêts différés après la clôture : « à prouver »',
+      'pause ou report des échéances après la clôture : « à prouver »',
+      'remboursement du capital interrompu après la clôture : « à prouver »',
+      'intérêts différés encore dus un an après : « à prouver »',
+      'part du bien sans preuve : aucun montant, jamais 0',
+      'part encore à trancher : montant montré, « à prouver »'
+    ],
+    sans_code: [
+      'appliqué à partir de l\'exercice 2025, premier exercice refait, imprimé lu dans son édition 2026 (exercices clos en 2025)'
+    ],
+    hors_regle: []
+  },
+  'lmnp-pret-hors-bilan': {
+    essais: [
+      'un prêt déclaré hors bilan compte pour 0 dans la case 195',
+      'prêt qui a un compte d\'emprunt : déclaration refusée',
+      'FEC absent ou incomplet : déclaration refusée',
+      'journal : l\'échéance de ce prêt va au compte de l\'exploitant, pas en charge',
+      'déclaration de 2025 jamais reprise pour 2026',
+      'sans déclaration : « à prouver », jamais 0',
+      'compte de dette inconnu au FEC, même soldé : déclaration refusée',
+      'case 156 déposée différente des prêts connus : déclaration refusée',
+      'intérêts de ce prêt passés en charges par le cabinet : dits dans la cause'
+    ],
+    sans_code: [
+      'Prêt contracté pour un usage privé, dont ni les comptes de dettes ni le bilan déposé de l\'exercice ne portent le capital : tenu pour étranger à l\'activité de cet exercice, donc 0 dans la case 195 ;'
+    ],
+    hors_regle: [
+      'Le bilan déposé est la trace du choix de l\'exploitant ; un oubli du cabinet n\'est pas exclu.'
+    ]
+  },
+  'lmnp-part-fonciere-lot': {
+    essais: [
+      'avis de plusieurs lots sans part écrite : « à prouver », jamais l\'avis entier',
+      'deux avis fonciers la même année : la part n\'est appliquée à aucun',
+      'bien à usage mixte : « à prouver », même avec une part écrite',
+      'la part du lot est appliquée à l\'avis, pas l\'avis entier',
+      'débit différent du total de l\'avis : « à prouver »',
+      'part sans source : refusée',
+      'source qui nomme une autre année : refusée',
+      'part arrondie au centime le plus proche, pas au centime du dessous',
+      'part d\'une autre année jamais reprise',
+      'part absente ou mal écrite : « à prouver », jamais l\'avis entier'
+    ],
+    sans_code: [
+      'Un seul avis de taxe foncière pour plusieurs lots d\'une même commune, dont un seul est en location meublée au réel toute l\'année :',
+      'part du lot loué = valeur locative cadastrale brute de ses locaux / total des valeurs locatives de l\'avis (2 × les bases imprimées, la base étant 50 % de la valeur locative),',
+      'Condition : mêmes taxes et mêmes taux sur toutes les lignes de l\'avis, contrôlés par le rapport cotisations / base ; sinon à prouver.',
+      'Valeurs lues sur des pièces de l\'administration de l\'année même (avis foncier ; pour le lot : avis de taxe d\'habitation, fiche du local ou relevé de propriété) ;',
+      'le lot est relié à son local par une pièce qui écrit les deux.'
+    ],
+    hors_regle: [
+      'Clé déduite du mode de calcul de l\'impôt, aucun texte lu ne traitant ce partage ; les bases étant arrondies à l\'euro, la part est exacte à moins de 1 € près et le centime est une convention.'
+    ]
+  },
+  'lmnp-dette-facture-cloture': {
+    essais: [
+      'facture d\'un autre exercice : pas une dette de l\'exercice',
+      'facture payée avant la clôture : pas une dette',
+      'facture payée le 31 décembre même : pas une dette',
+      'facture déjà reliée à un paiement de l\'exercice : jamais écrite deux fois',
+      'la charge est au débit, le fournisseur au crédit',
+      'fournisseurs au compte 401000',
+      'écriture datée du 31 décembre, pas du paiement',
+      'montant entier de la facture, TVA comprise',
+      'facture de conciergerie : compte 622620',
+      'la réserve est écrite sur chaque ligne',
+      'facture d\'assurance : compte de sa nature, pas celui de la conciergerie',
+      'écriture jamais « prouvée »',
+      'dette au 401 jamais annulée au 1er janvier',
+      'intérêts courus annulés au 1er janvier',
+      'produits à recevoir annulés au 1er janvier',
+      'annulation en sens inverse',
+      'annulation datée du 1er janvier suivant',
+      'dotation jamais annulée au 1er janvier',
+      'facture au montant non vérifié : listée, jamais écrite',
+      'facture notée « à vérifier » : listée, jamais écrite',
+      'paiement absent : listée, jamais écrite',
+      'dette que son paiement ne prouve pas : listée, jamais écrite',
+      'nature hors liste : listée, jamais écrite'
+    ],
+    sans_code: [
+      'Facture d\'une conciergerie ou d\'un gérant : rémunérations d\'intermédiaires et honoraires (622) pour le tout,',
+      'elle est soldée par son paiement, qui débite le 401 et jamais une charge.',
+      'Les écritures de rattachement de fin d\'année (produits à recevoir 418, factures non parvenues 408, intérêts courus 1648, charges constatées d\'avance 486) sont reprises en sens inverse au 1er janvier suivant,'
+    ],
+    hors_regle: [
+      'moyen technique qui évite de compter deux fois la même charge ou le même produit ; aucun texte lu n\'impose l\'extourne.'
+    ]
+  },
+  'lmnp-limite-39c': {
+    essais: [
+      'les charges des biens réduisent la limite',
+      'les dotations ne réduisent pas la limite',
+      'les écritures d\'ouverture ou d\'un autre exercice ne comptent pas',
+      'le compte 704 est un loyer',
+      'le compte 705 est un loyer',
+      'le compte 707 est un loyer',
+      'le compte 709 est un loyer',
+      'le compte 703 n\'est pas un loyer',
+      'le compte 706 est un loyer',
+      'le compte 708 est un loyer, nature à confirmer',
+      'un autre produit (758) n\'entre pas dans la limite',
+      'impôt sur les bénéfices en charge : calcul refusé',
+      'frais de comptabilité déclarés : sortis des charges',
+      'compte dont le nombre de lignes a changé : déclaration refusée',
+      'déclaration faite pour un autre FEC : refusée',
+      'déclaration d\'un autre exercice : jamais reprise',
+      'la CFE (635100) réduit la limite',
+      'la dotation de l\'année passe avant le report',
+      'le report ne dépasse pas ce qui reste de la limite',
+      'limite nulle ou négative : rien de déduit',
+      'un déficit est affiché tel quel, pas ramené à 0',
+      'la case déposée est rendue telle quelle à côté du calcul',
+      'l\'écart avec le dépôt est dit'
+    ],
+    sans_code: [
+      'tout autre produit reste hors de la limite tant que sa nature n\'est pas prouvée (une dépense du propriétaire mise par contrat à la charge du locataire majore le loyer, § 50).',
+      'le texte ne fixe aucune durée au report.',
+      'Non tranché : loyers à ventiler entre biens amortissables et non amortissables (§ 50).',
+      'Non détecté par le programme : bien loué une partie de l\'exercice (§ 1 : la limite ne vise que la fraction d\'amortissement de la période de location).'
+    ],
+    hors_regle: []
+  },
+  'lmnp-affiliation-loueur': {
+    essais: [
+      'recettes de passage au-dessus du seuil : affilié',
+      'recettes égales au seuil : pas dépassé',
+      'seuil de 23 000 €',
+      'un loueur professionnel est affilié même sans clientèle de passage',
+      'recettes de passage inconnues : jamais « non »',
+      'statut non tranché : jamais « non »',
+      '« non » demande aussi la case 218 au plus au seuil',
+      '« non » demande aussi les recettes lues au plus au seuil',
+      'année pas relue : rien de jugé',
+      'les cas non lus sont écrits dans les réserves du statut'
+    ],
+    sans_code: [],
+    hors_regle: []
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -279,7 +482,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 157, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 260, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
