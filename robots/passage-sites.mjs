@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import { finDeCompte, accesRefuse } from '../api/_collecte_voyants.js';
 
+// refus écrit en toutes lettres (certains sites cachent alors le champ du mot de passe)
+const REFUS = /(identifiants?|mot de passe|e-?mail)[^.\n]{0,40}(incorrects?|erron[ée]s?|invalides?|non reconnus?)|compte (bloqu[ée]|verrouill[ée])/i;
 const DOUBLE_AUTH = /code (de v[ée]rification|de s[ée]curit[ée]|à usage unique|re[çc]u)|double authentification|v[ée]rifi(ez|er) votre identit[ée]|saisissez le code|envoy[ée] par sms|captcha|je ne suis pas un robot/i;
 const CHAMP_ID = 'input[autocomplete=username], input[type=email], input[name*=login i], input[name*=user i], input[name*=ident i], input[name*=mail i], input[id*=login i], input[id*=user i], input[id*=ident i], input[id*=mail i], input[type=tel], input[type=text]';
 const CHAMP_MDP = 'input[type=password]';
@@ -49,6 +51,7 @@ async function reperer(page, site, log) {
 
 /**
  * Connexion au site. suivi.traite = vrai dès que le mot de passe part ou qu'un code est demandé : plus de nouvel essai le lendemain ;
+ * suivi.code = un code est demandé : pas de nouvel essai avant le prochain passage prévu, même dans une fenêtre de plusieurs jours ;
  * suivi.refus = le site a refusé : plus aucun essai avant une nouvelle saisie (D482).
  */
 export async function connexion(page, fiche, c, suivi) {
@@ -60,7 +63,7 @@ export async function connexion(page, fiche, c, suivi) {
   }
   await fermerCookies(page);
   if (!(await remplir(page, CHAMP_MDP, c.motdepasse))) {
-    if (DOUBLE_AUTH.test(await page.locator('body').innerText().catch(() => ''))) { suivi.traite = true; throw new Error('double authentification demandée : robot impossible pour ce site'); }
+    if (DOUBLE_AUTH.test(await page.locator('body').innerText().catch(() => ''))) { suivi.traite = suivi.code = true; throw new Error('double authentification demandée : robot impossible pour ce site'); }
     throw new Error('champ mot de passe introuvable');
   }
   suivi.traite = true; // le mot de passe part : cet essai compte
@@ -68,8 +71,8 @@ export async function connexion(page, fiche, c, suivi) {
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(3000);
   const texte = await page.locator('body').innerText().catch(() => '');
-  if (DOUBLE_AUTH.test(texte)) throw new Error('double authentification demandée : robot impossible pour ce site');
-  if (await page.locator(CHAMP_MDP).filter({ visible: true }).count()) { suivi.refus = true; throw new Error('connexion refusée (mot de passe ?) — ' + texte.replace(/\s+/g, ' ').slice(0, 200)); }
+  if (DOUBLE_AUTH.test(texte)) { suivi.code = true; throw new Error('double authentification demandée : robot impossible pour ce site'); }
+  if (REFUS.test(texte) || await page.locator(CHAMP_MDP).filter({ visible: true }).count()) { suivi.refus = true; throw new Error('connexion refusée (mot de passe ?) — ' + texte.replace(/\s+/g, ' ').slice(0, 200)); }
 }
 
 /** Documents d'une page : compte b.ranges, b.deja, b.recus (reçus et gardés par le filtre du site), b.rates (vrai document pas reçu ou pas déposé). */
@@ -104,7 +107,7 @@ export async function telecharger(page, site, fiche, noms, b, { log, moisDe, dep
       if (r.deja) b.deja++; else { b.ranges++; noms.push(r.nom); log(`  [${site}] rangé : ${r.nom}`); }
     } catch (e) {
       // D482 : raté = un document déjà reçu, ou une ligne qui a les mots des documents de ce site ; « Télécharger l'application » ne compte pas
-      if (recu || (fiche.garder && fiche.garder.test(ligne))) b.rates++;
+      if (recu || ((fiche.garder || fiche.liens || /(?!)/).test(ligne))) b.rates++;
       log(`  [${site}] document ${i + 1} : ${e.message}`);
     }
   }
@@ -135,11 +138,13 @@ export async function passerLesSites({ fiches, nouvelleSession, outils, parFranc
       if (comptes.length) noms = (await Promise.all(biens.map((b) => dejaRanges(b, an)))).flat(); // illisible = erreur, jamais un dossier vide
     } catch (e) { log(`[${site}] pas ouvert : ${e.message}`); await fini(site, { erreur: `site pas ouvert : ${e.message}` }, true); continue; }
     if (!comptes.length) { log(`[${site}] pas d'accès enregistré : sauté`); await fini(site, { sansAcces: true }, false); continue; }
-    const b = { ranges: 0, deja: 0, pasRanges: 0, rates: 0, traite: false, acces: {} }, erreurs = [];
+    const b = { ranges: 0, deja: 0, pasRanges: 0, rates: 0, traite: false, code: false, acces: {} }, erreurs = [], refusees = new Set();
     for (const c of comptes) {
       const refuse = parFranck ? null : accesRefuse(((marques || {})[site] || {}).acces, c);
       if (refuse) { b.traite = true; erreurs.push(`mot de passe refusé le ${refuse.slice(0, 10).split('-').reverse().join('/')} : à ressaisir, aucun nouvel essai`); log(`[${site}] refus déjà noté : pas de connexion`); continue; }
-      const p = { ranges: 0, deja: 0, recus: 0, rates: 0 }, suivi = { traite: false, refus: false };
+      const memes = JSON.stringify([c.identifiant, c.motdepasse]); // jamais écrit ni envoyé
+      if (refusees.has(memes)) { b.acces[c.bien] = 'refus'; log(`[${site}] mêmes identifiants que le compte refusé : pas de second essai`); continue; }
+      const p = { ranges: 0, deja: 0, recus: 0, rates: 0 }, suivi = { traite: false, code: false, refus: false };
       let ctx = null, erreur = '';
       try {
         ctx = await nouvelleSession();
@@ -156,8 +161,8 @@ export async function passerLesSites({ fiches, nouvelleSession, outils, parFranc
         }
       } catch (e) { erreur = e.message; }
       if (ctx) await ctx.close().catch(() => {});
-      if (suivi.refus) b.acces[c.bien] = 'refus';
-      b.traite = b.traite || suivi.traite;
+      b.traite = b.traite || suivi.traite; b.code = b.code || suivi.code;
+      if (suivi.refus) { b.acces[c.bien] = 'refus'; refusees.add(memes); await envoyerBilan(site, { ...b, erreur }); } // noté tout de suite : un passage coupé ensuite ne le perd pas
       erreur = finDeCompte({ ...p, erreur });
       if (erreur) { erreurs.push(erreur); log(`[${site}] ${erreur}`); }
       b.ranges += p.ranges; b.deja += p.deja; b.rates += p.rates; b.pasRanges += Math.max(0, p.recus - p.ranges - p.deja);

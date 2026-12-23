@@ -264,7 +264,9 @@ export function robotsDuJour({ auj = aujourdhuiParis(), config = CONFIG(), rattr
   // une seule relance par passage prévu (le lendemain de la fin de sa fenêtre), jamais 3 ; robots/agenda-du-jour.mjs le signale.
   // D482 : un essai allé jusqu'au bout sans document, refusé ou arrêté par un code n'est pas rattrapé non plus (une connexion, pas trois)
   const reussiDepuis = (robot, passage) => { const b = bilans && bilans[robot]; return !!b && [b.reussi, b.traite].some((d) => d && aujourdhuiParis(new Date(d)) >= passage); };
-  const garder = (robot, passage, finFenetre) => auj <= finFenetre || (bilans ? !reussiDepuis(robot, passage) : auj === plus(finFenetre, 1));
+  // code demandé depuis le passage prévu : plus d'essai, même dans la fenêtre (Cleerz) ; 0 document : la fenêtre continue, le papier peut sortir le lendemain
+  const codeDepuis = (robot, passage) => { const b = bilans && bilans[robot]; return !!(b && b.code && aujourdhuiParis(new Date(b.code)) >= passage); };
+  const garder = (robot, passage, finFenetre) => !codeDepuis(robot, passage) && (auj <= finFenetre || (bilans ? !reussiDepuis(robot, passage) : auj === plus(finFenetre, 1)));
   for (const x of documentsCollecte(config)) {
     const m = /^robot:([a-z]+)$/.exec(String(x.doc.collecte || ''));
     if (!m) continue;

@@ -89,9 +89,22 @@ test('reçu sans date, ou vrai téléchargement raté : compté et gardé ; en e
 });
 
 test('erreur de connexion gardée telle quelle ; deux comptes : celui qui marche est rangé', async () => {
-  const deux = [{ bien: 'A' }, { bien: 'B' }];
+  const deux = [{ bien: 'A', identifiant: 'a' }, { bien: 'B', identifiant: 'b' }];
   const r = await passer({ comptes: deux, pages: { p1: [facture('2026-11')] }, connecter: (c, s) => (c.bien === 'A' ? refusee(c, s) : null) });
   assert.deepEqual([r.echec, r.b.erreur, r.b.ranges, r.b.acces], [true, 'connexion refusée (mot de passe ?)', 1, { A: 'refus', B: 'ok' }]);
+});
+
+test('mêmes identifiants pour deux biens : un seul essai refusé, noté pour les deux, envoyé tout de suite', async () => {
+  const m = { identifiant: 'moi@exemple.test', motdepasse: 'x' }, envois = [];
+  const r = await passer({ comptes: [{ bien: 'A', ...m }, { bien: 'B', ...m }], connecter: refusee, outils: { envoyerBilan: async (s, b) => { envois.push(structuredClone(b)); return true; } } });
+  assert.deepEqual([r.connexions, envois.length, envois[0].acces, envois[1].acces], [1, 2, { A: 'refus' }, { A: 'refus', B: 'refus' }]);
+  assert.doesNotMatch(JSON.stringify(envois), /exemple|motdepasse/, 'aucun identifiant dans le bilan');
+});
+
+test('Cleerz (pas de filtre) : un rapport raté est compté', async () => {
+  const f = { pages: ['p1'], liens: /factures?|rapports?/i, type: 'C', bien: 'Lieu' };
+  const r = await passer({ fiches: { box: f }, pages: { p1: [{ ligne: 'Rapport de novembre', rien: true }, { ligne: 'Télécharger l’application', rien: true }, { ligne: 'Rapport 2026-10', nom: '2026-10.pdf' }] } });
+  assert.deepEqual([r.echec, r.b.ranges, r.b.rates], [false, 1, 1]);
 });
 
 test('deux sites : chacun son bilan, passage rouge si un seul échoue ; bilan refusé par Mon QG : rouge', async () => {
@@ -149,6 +162,12 @@ test('saisie : une date sans heure (anciens comptes) ne lève pas un refus du m�
   assert.equal(finDeCompte({}), 'aucun document trouvé');
 });
 
+test('agenda, fenêtre Cleerz du 8 au 10 : code demandé = un seul essai jusqu’au mois suivant ; 0 document = la fenêtre continue, puis s’arrête', () => {
+  const suite = (b) => ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2027-01-08'].map((auj) => robotsDuJour({ auj, bilans: { cleerz: bilanSuivant(null, b, '2026-12-08T07:00:00.000Z') } }).some((r) => r.robot === 'cleerz'));
+  assert.deepEqual(suite({ erreur: 'double authentification', traite: true, code: true }), [false, false, false, false, true]);
+  assert.deepEqual(suite({ erreur: 'aucun document trouvé', traite: true }), [true, true, false, false, true]);
+});
+
 test('agenda : 0 document, refus ou code = pas de reconnexion le lendemain ; panne passagère = rattrapée ; ancien bilan lu comme avant', () => {
   const suite = (b) => ['2026-12-09', '2026-12-10'].map((auj) => robotsDuJour({ auj, bilans: { airbnb: bilanSuivant(null, b, '2026-12-08T07:00:00.000Z') } }).some((r) => r.robot === 'airbnb'));
   assert.ok(robotsDuJour({ auj: '2026-12-08', bilans: {} }).some((r) => r.robot === 'airbnb'));
@@ -170,12 +189,13 @@ function pageConnexion({ mdp = true, apres = 'Mes factures', refus = false }) {
   return f;
 }
 test('connexion : refus, code et panne avant la saisie sont distingués', async () => {
-  const essai = async (o) => { const s = { traite: false, refus: false }; let e = ''; try { await connexion(pageConnexion(o), { login: 'x' }, { identifiant: 'a', motdepasse: 'b' }, s); } catch (x) { e = x.message; } return [s.traite, s.refus, e.slice(0, 18)]; };
-  assert.deepEqual(await essai({}), [true, false, '']);
-  assert.deepEqual(await essai({ refus: true }), [true, true, 'connexion refusée ']);
-  assert.deepEqual(await essai({ apres: 'Saisissez le code reçu' }), [true, false, 'double authentific']);
-  assert.deepEqual(await essai({ mdp: false, apres: 'Saisissez le code' }), [true, false, 'double authentific']);
-  assert.deepEqual(await essai({ mdp: false, apres: 'Erreur' }), [false, false, 'champ mot de passe']);
+  const essai = async (o) => { const s = { traite: false, refus: false }; let e = ''; try { await connexion(pageConnexion(o), { login: 'x' }, { identifiant: 'a', motdepasse: 'b' }, s); } catch (x) { e = x.message; } return [s.traite, s.refus, !!s.code, e.slice(0, 18)]; };
+  assert.deepEqual(await essai({}), [true, false, false, '']);
+  assert.deepEqual(await essai({ refus: true }), [true, true, false, 'connexion refusée ']);
+  assert.deepEqual(await essai({ apres: 'Votre mot de passe est incorrect' }), [true, true, false, 'connexion refusée ']);
+  assert.deepEqual(await essai({ apres: 'Saisissez le code reçu' }), [true, false, true, 'double authentific']);
+  assert.deepEqual(await essai({ mdp: false, apres: 'Saisissez le code' }), [true, false, true, 'double authentific']);
+  assert.deepEqual(await essai({ mdp: false, apres: 'Erreur' }), [false, false, false, 'champ mot de passe']);
 });
 
 test('branchement : le vrai robot sort en erreur, une phrase fixe ; robot du PC : seulement après un téléchargement général', () => {

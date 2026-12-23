@@ -78,22 +78,22 @@ export async function bilansFusionnes(lire, an) {
   for (const b of [avant || {}, cette || {}]) for (const [site, x] of Object.entries(b)) {
     const n = x && typeof x === 'object' ? x : {}, s = r[site] || (r[site] = { reussi: null });
     s.reussi = recent(n.reussi, s.reussi);
-    if (n.traite) s.traite = recent(n.traite, s.traite);
+    for (const k of ['traite', 'code']) if (n[k]) s[k] = recent(n[k], s[k]);
     // D482 : dates du dernier refus et de la dernière connexion, par compte, sur les deux années (un refus de décembre tient en janvier)
     for (const [bien, d] of Object.entries(n.acces || {})) { s.acces = s.acces || {}; const v = s.acces[bien] || {}; s.acces[bien] = { refus: recent(d.refus, v.refus), ok: recent(d.ok, v.ok) }; }
   }
   return r;
 }
 // Bilan d'un site après un passage (pur, testable ; COL7) : la date du dernier passage réussi est gardée quand celui-ci échoue.
-// D482 : traite = dernier essai allé jusqu'au bout (connecté, refusé ou code demandé) ; acces = refus et connexion réussie par compte.
+// D482 : traite = dernier essai allé jusqu'au bout (connecté, refusé ou code demandé) ; code = dernier code demandé ; acces = refus et connexion réussie par compte.
 export function bilanSuivant(ancien, b, quand) {
   const erreur = String((b && b.erreur) || '').slice(0, 200), sansAcces = !!(b && b.sansAcces), nb = (x) => Number(b && b[x]) || 0;
   const acces = new Map(Object.entries((ancien && ancien.acces) || {}));
   for (const [bien, e] of Object.entries((b && b.acces) || {}).slice(0, 12)) if (e === 'ok' || e === 'refus') acces.set(String(bien).slice(0, 60), { ...acces.get(bien), [e]: quand });
-  const traite = (b && b.traite === true ? quand : ancien && ancien.traite) || null;
+  const garde = (k) => { const d = (b && b[k] === true ? quand : ancien && ancien[k]) || null; return d ? { [k]: d } : {}; };
   return {
     quand, ranges: nb('ranges'), deja: nb('deja'), erreur, sansAcces, reussi: !erreur && !sansAcces ? quand : (ancien && ancien.reussi) || null,
-    ...(nb('pasRanges') ? { pasRanges: nb('pasRanges') } : {}), ...(nb('rates') ? { rates: nb('rates') } : {}), ...(traite ? { traite } : {}), ...(acces.size ? { acces: Object.fromEntries(acces) } : {})
+    ...(nb('pasRanges') ? { pasRanges: nb('pasRanges') } : {}), ...(nb('rates') ? { rates: nb('rates') } : {}), ...garde('traite'), ...garde('code'), ...(acces.size ? { acces: Object.fromEntries(acces) } : {})
   };
 }
 // D482 : comment finit un compte ouvert : '' = réussi (au moins un document rangé ou reconnu), sinon la raison. L'erreur d'origine
