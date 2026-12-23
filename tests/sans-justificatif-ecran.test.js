@@ -245,7 +245,7 @@ test('même refus deux fois : remise à plus tard, dit, la suivante s’affiche'
   const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] });
   try {
     await x.voir('34,90'); x.etat.post = { avant: [400, { ok: false, code: 'part-privee', message: 'M' }] };
-    await x.appuyer('Ne pas compter'); await x.voir('Choix refusé'); await x.voir('34,90'); await x.appuyer('Ne pas compter'); await x.voir('remise à plus tard'); await x.voir('12,50'); assert.match(await x.texte(), /2 \/ 2/);
+    await x.appuyer('Ne pas compter'); await x.voir('Choix refusé'); await x.voir('34,90'); await x.appuyer('Ne pas compter'); await x.voir('remise à plus tard'); await x.voir('12,50'); await x.voir('ZORGLUB 1, 34,90 €, 10 mars 2031'); assert.match(await x.texte(), /2 \/ 2/);
   } finally { await x.fin(); }
 });
 
@@ -304,7 +304,7 @@ test('envoi muet doublé, puis annulé : quand le premier aboutit enfin, l’éc
   const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]);
   try {
     await x.voir('34,90'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Réessayer'); await x.voir('12,50'); await x.appuyer('Annuler'); await x.voir('34,90');
-    t[0](); await x.voir('Un choix est enregistré pour la dépense précédente.'); await x.voir('12,50'); await x.appuyer('Plus tard'); await x.voir('1 choix enregistré.'); assert.match(await x.texte(), /1 dépense remise à plus tard/); assert.equal((await auServeur(x)).length, 1);
+    t[0](); await x.voir('Un choix est enregistré pour cette dépense.'); await x.voir('12,50'); await x.appuyer('Plus tard'); await x.voir('1 choix enregistré.'); assert.match(await x.texte(), /1 dépense remise à plus tard/); assert.equal((await auServeur(x)).length, 1);
   } finally { await x.fin(); }
 });
 
@@ -422,6 +422,22 @@ test('refus affiché sur une dépense : la réponse tardive d’une autre ne l�
     await x.voir('34,90'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir'); await x.appuyer('Plus tard'); await x.voir('12,50');
     x.etat.post = { avant: [400, { ok: false, code: 'part-privee', message: 'M' }], une: true }; await x.appuyer('Ne pas compter'); await x.voir('Choix refusé'); const n = x.etat.lectures;
     t[0](); while (x.etat.lectures === n) await x.p.waitForTimeout(50); await x.p.waitForTimeout(400); const s = await x.texte(); assert.match(s, /Choix refusé/); assert.match(s, /12,50/); assert.match(s, /2 \/ 3/);
+  } finally { await x.fin(); }
+});
+
+test('refus d’une dépense sortie de la liste : le message la nomme au-dessus de la suivante ; nommée seulement si ce n’est pas celle affichée', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] });
+  try {
+    await x.voir('34,90'); const v = await x.m.vue(); x.etat.post = { avant: [400, { ok: false, code: 'papier-possible', message: 'M' }], une: true }; x.etat.get = { avant: [200, { ...v, depenses: v.depenses.map((/** @type {any} */ d) => (d.id === idDe(1) ? { ...d, code: 'papier-possible' } : d)) }] };
+    await x.appuyer('Ne pas compter'); await x.voir('12,50'); assert.match(await x.p.locator('.alerte').innerText(), /Choix refusé\nZORGLUB 1, 34,90\s€, 10 mars 2031\nRaison :/);
+    x.etat.post = { avant: [400, { ok: false, code: 'part-privee', message: 'M' }], une: true }; await x.appuyer('Ne pas compter'); await x.p.getByText(/^Choix refusé/).waitFor(); assert.doesNotMatch(await x.p.locator('.alerte').innerText(), /ZORGLUB/);
+  } finally { await x.fin(); }
+});
+
+test('choix que le calcul n’a pas suivi : l’écran de fin et le lien le disent, jamais « C’est terminé »', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490)], decisions: { [idDe(1)]: D(P(1, -3490), { montant: -3400 }) } }, [360, 640]);
+  try {
+    await x.voir('Rien d’autre à choisir'); await x.voir('1 choix à revoir dans « Sans justificatif » : pas pris en compte.'); await verifier(x.p, 'a-revoir'); await x.appuyer('Sans justificatif (1 à revoir)'); await x.voir('À revoir : ');
   } finally { await x.fin(); }
 });
 

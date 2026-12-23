@@ -37,7 +37,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #1A
 .note{display:flex;gap:10px;color:#3B3F47}
 .note svg{flex:none;margin-top:1px;color:#4B5160}
 .alerte{background:#FFF1D6;border-radius:14px;padding:10px 14px;color:#5C3B00}
-.alerte b{display:block}
+.alerte b,.alerte .visee{display:block}
 .puces{display:flex;flex-wrap:wrap;gap:8px;padding:3px}
 .puce{background:#fff;border:1px solid #D5D8DF;border-radius:28px;min-height:48px;padding:6px 18px;font-weight:600;text-align:left}
 .puce[aria-pressed=true]{border-color:transparent;box-shadow:0 0 0 3px #2463CF}

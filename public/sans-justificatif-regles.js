@@ -105,9 +105,12 @@
   /** un justificatif possible est apparu depuis le choix */
   const trouveDepuis = (x) => possible(x.recherche_du_jour) && !possible(x.recherche);
   const GROUPES = [['comptee', 'Compté, sans justificatif'], ['pas-calculee', 'Pas encore calculé'], ['pas-comptee', 'Pas compté'], ['refusee', 'À revoir']];
+  const connus = GROUPES.map(([k]) => k), groupeDe = (x) => (connus.includes(x.etat) ? x.etat : 'refusee');
+  /** choix que le dernier calcul n'a pas suivis */
+  const aRevoir = (vue) => (vue.decisions || []).filter((x) => groupeDe(x) === 'refusee');
   /** choix enregistrés par groupe ; un état inconnu va dans « À revoir » @returns {{ titre: string, lignes: { id: string, nom: string, montant: number, sous: string, note: string }[] }[]} */
   function groupes(vue, aujourdhui) {
-    const connus = GROUPES.map(([k]) => k), l = (vue.decisions || []).map((x) => ({ x, k: connus.includes(x.etat) ? x.etat : 'refusee' }));
+    const l = (vue.decisions || []).map((x) => ({ x, k: groupeDe(x) }));
     return GROUPES.map(([k, titre]) => ({ titre, lignes: l.filter((y) => y.k === k).map(({ x }) => {
       const nature = vue.natures.find((n) => n.id === x.nature), le = dateCourte(x.le, aujourdhui), compte = x.choix === 'compter';
       const quoi = k === 'pas-calculee' || k === 'refusee' ? (compte ? 'à compter' : 'à ne pas compter') : '';
@@ -136,5 +139,5 @@
   /** réponse arrivée alors qu'un autre essai du même envoi est resté sans réponse sûre : seul un « ok » lève le doute */
   const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'L’envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
 
-  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
+  racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, aRevoir, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
 })(typeof window !== 'undefined' ? window : globalThis);

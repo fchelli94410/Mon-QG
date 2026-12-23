@@ -56,7 +56,7 @@
     if (!await charger()) return undefined;
     const but = S.ecran, meme = S.d && restantes().find((x) => x.id === S.d.id);
     if (but === 'liste' || but === 'verifier') { if (S.d && !meme) S.d = null; return aller(but); }
-    if (!voulu && S.d && !meme && but !== 'fin') S.message = { titre: 'La liste a changé', texte: (S.vue.decisions || []).some((d) => d.id === S.d.id) ? 'Un choix est enregistré pour la dépense précédente.' : 'La dépense précédente n’est plus à choisir ici.' };
+    if (!voulu && S.d && !meme && but !== 'fin') S.message = { d: S.d, titre: 'La liste a changé', texte: (S.vue.decisions || []).some((d) => d.id === S.d.id) ? 'Un choix est enregistré pour cette dépense.' : 'Cette dépense n’est plus à choisir ici.' };
     if (meme && but === 'choix') { S.d = meme; const q = R.questions(S.vue, meme); if (!q.biens.some((b) => b.id === S.saisie.bien)) S.saisie.bien = q.choisi; if (!R.refusValider(meme)) return aller('choix'); }
     return montrer(meme || null, true);
   }
@@ -131,12 +131,14 @@
     S.dernier = { d: x.d, choix: x.quoi, titre: x.quoi === 'compter' ? 'Sans justificatif' : 'Pas compté' };
     return montrer(null);
   }
+  /** dépense visée par un envoi ; annulée depuis la liste : lue dans les choix */
+  const visee = (x) => x.d || (S.vue.decisions || []).find((d) => d.id === x.corps.ligne) || null;
   /** refus : liste relue, dépense remontrée ; le même refus une seconde fois = plus tard, dit */
   function refuser(x, r) {
     const cle = `${x.corps.ligne}|${r.code}`, encore = refus.has(cle) && x.quoi !== 'annuler';
     refus.add(cle);
     if (encore) S.passees.add(x.corps.ligne);
-    S.message = { titre: r.titre, texte: encore ? `${r.texte} Cette dépense est remise à plus tard.` : r.texte };
+    S.message = { d: visee(x), titre: r.titre, texte: encore ? `${r.texte} Cette dépense est remise à plus tard.` : r.texte };
     attendre();
     return relire(x.quoi === 'annuler' && x.but === 'liste' ? 'liste' : 'depense');
   }
@@ -152,7 +154,7 @@
     refaire.addEventListener('click', () => { d.remove(); poster(x); }, { once: true });
     fermer.addEventListener('click', () => {
       d.remove(); x.ferme = true; envoi = null;
-      if (r.type === 'incertain') S.message = { de: x, titre: r.titre, texte: x.recues < x.essais ? 'L’enregistrement peut encore aboutir. La liste montre l’état actuel.' : 'La liste montre l’état actuel.' };
+      if (r.type === 'incertain') S.message = { de: x, d: visee(x), titre: r.titre, texte: x.recues < x.essais ? 'L’enregistrement peut encore aboutir. La liste montre l’état actuel.' : 'La liste montre l’état actuel.' };
       attendre(); relire(x.but === 'liste' ? 'liste' : 'depense');
     }, { once: true });
   }
@@ -163,7 +165,11 @@
     const titre = S.ecran === 'liste' ? 'Sans justificatif' : S.ecran === 'verifier' ? 'À vérifier d’abord' : 'Justificatifs manquants', fait = S.tranchees.size + S.passees.size, n = fait + restantes().length, compte = ['depense', 'choix'].includes(S.ecran);
     return `<div class="haut"><button class="rond" data-a="retour" aria-label="Retour">${svg(IC.retour)}</button><h1${compte ? '' : ' class="titre" tabindex="-1"'}>${titre}</h1><span class="compte">${compte ? `${fait + 1} / ${n}` : ''}</span></div>${compte ? `<div class="barre"><i style="width:${(100 * fait) / n}%"></i></div>` : ''}`;
   }
-  const messageHtml = () => (S.message ? `<div class="alerte" role="alert"><b>${esc(S.message.titre)}</b>${esc(S.message.texte)}</div>` : '');
+  /** un message sur une autre dépense que celle affichée la nomme toujours */
+  function messageHtml() {
+    const m = S.message, d = m && m.d, ici = ['depense', 'choix'].includes(S.ecran) && S.d;
+    return m ? `<div class="alerte" role="alert"><b>${esc(m.titre)}</b>${d && !(ici && S.d.id === d.id) ? `<span class="visee">${esc(`${R.libelle(d)}, ${R.eur(Math.abs(d.montant))}, ${R.dateFr(d.date)}`)}</span>` : ''}${esc(m.texte)}</div>` : '';
+  }
   const note = (t, ic = 'info') => `<div class="note">${svg(IC[ic])}<span>${esc(t)}</span></div>`;
   const montant = (c) => { const t = R.eur(Math.abs(c)); return `<div class="v${t.length > 12 ? ' long' : ''}">${esc(t)}</div>`; };
   const carte = (d) => `<div class="carte"><div class="n">${esc(R.libelle(d))}</div>${montant(d.montant)}<p>${esc(R.sous(S.vue, d))}</p></div>`;
@@ -171,8 +177,8 @@
   const bandeau = () => (S.dernier ? `<div class="ann" role="status"><div><span>${esc(S.dernier.titre)}</span><em>${esc(R.libelle(S.dernier.d))}</em></div><button data-a="reprendre">Annuler</button></div>` : '');
   /** accès aux deux listes, visibles sur chaque dépense */
   function liens() {
-    const v = R.aVerifier(S.vue).length, choix = (S.vue.decisions || []).length || S.tranchees.size;
-    return choix || v ? `<div class="liens">${choix ? '<button class="lien" data-a="liste">Sans justificatif</button>' : ''}${v ? `<button class="lien" data-a="verifier">À vérifier d’abord (${v})</button>` : ''}</div>` : '';
+    const v = R.aVerifier(S.vue).length, revoir = R.aRevoir(S.vue).length, choix = (S.vue.decisions || []).length || S.tranchees.size;
+    return choix || v ? `<div class="liens">${choix ? '<button class="lien" data-a="liste">Sans justificatif' + (revoir ? ` (${revoir} à revoir)` : '') + '</button>' : ''}${v ? `<button class="lien" data-a="verifier">À vérifier d’abord (${v})</button>` : ''}</div>` : '';
   }
 
   function ecranDepense(d) {
@@ -192,9 +198,9 @@
       <div class="bas"><p class="aide">${manque.length ? `À préciser : ${esc(manque.join(', '))}.` : RISQUE}</p><button class="b oui" data-a="valider2"${R.pret(S.vue, d, s) ? '' : ' disabled'}>Valider sans justificatif</button><div class="duo"><button class="b" data-a="ne-pas">Perso ou inconnu</button><button class="b" data-a="tard">Plus tard</button></div></div>`;
   }
   function ecranFin() {
-    const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size, bloquees = R.aVerifier(v).length;
-    const titre = !liste ? 'Liste indisponible' : n || bloquees || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
-    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : ''].filter(Boolean);
+    const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size, bloquees = R.aVerifier(v).length, revoir = R.aRevoir(v).length;
+    const titre = !liste ? 'Liste indisponible' : n || bloquees || revoir || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
+    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : '', revoir ? `${revoir} choix à revoir dans « Sans justificatif » : pas pris en compte.` : ''].filter(Boolean);
     return `<div class="fin">${messageHtml()}<h2 class="titre" tabindex="-1">${titre}</h2>${textes.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
       <div class="bas">${bandeau()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${liste && n ? `<button class="b" data-a="revoir">Revoir ${n > 1 ? `les ${n} dépenses` : 'la dépense'}</button>` : ''}${liens()}</div>`;
   }
@@ -209,7 +215,7 @@
       ${g.length ? note('Si le justificatif est retrouvé, il remplace la validation.', 'oui') : illisible ? '' : '<p class="gris">Aucun choix enregistré.</p>'}</div>
       <div class="bas"><button class="b oui" data-a="retour">Retour à la liste</button></div>`;
   }
-  const ecranVerifier = () => `<div class="q"><p class="gris">Ces dépenses ne peuvent pas encore être tranchées ici.</p><section>${R.aVerifier(S.vue).map((d) => `<div class="o"><div><b>${esc(R.libelle(d))}</b><small>${esc(`${R.eur(Math.abs(d.montant))}, ${R.dateFr(d.date)}`)}</small><small class="a">Raison : ${esc(R.raison(d.code))}.</small></div></div>`).join('')}</section></div>
+  const ecranVerifier = () => `<div class="q"><p class="gris">${R.aVerifier(S.vue).length ? 'Ces dépenses ne peuvent pas encore être tranchées ici.' : 'Aucune dépense à vérifier.'}</p><section>${R.aVerifier(S.vue).map((d) => `<div class="o"><div><b>${esc(R.libelle(d))}</b><small>${esc(`${R.eur(Math.abs(d.montant))}, ${R.dateFr(d.date)}`)}</small><small class="a">Raison : ${esc(R.raison(d.code))}.</small></div></div>`).join('')}</section></div>
       <div class="bas"><button class="b oui" data-a="retour">Retour à la liste</button></div>`;
 
   function dessiner() {
