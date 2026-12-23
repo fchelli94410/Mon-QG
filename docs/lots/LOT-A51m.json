@@ -1,0 +1,66 @@
+{
+ "lot": "A51m",
+ "objet": "À-nouveaux avant répartition du résultat, puis écriture d'affectation séparée au 1er janvier",
+ "auteur": "fil Refaire l'appli compta de zéro (agent a8cdd3bbda4b3c387)",
+ "relecteur": "agent adb4211a9dc0d6b90 (relecteur neuf, après deux « non » d'af791aa68e1b49428 et a1cf28578d83d6953 sur des essais)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "21635688de47afdcbd92c9f0cfff7c03493191d0",
+ "relu": "96a0cecfe66e5a4a20e8958887f234f7a3bb8013",
+ "rapport": "docs/lots/LOT-A51m-relecture.md",
+ "rapport_sha256": "1c05bce3e2b60efe518da81e639df67a82e147aa97b589e7a706ae8eefae2f5a",
+ "regles_comptables": [
+  "a-nouveaux-bilan-cloture"
+ ],
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Écart signalé par le fil du lot 51i-courts (étape 51, 23/12 ; accord du fil « Préparer » pour ce fichier) : api/_ecritures.js › aNouveaux (appelé par api/_lmnp_pieces.js) rouvre l'année avec les soldes APRÈS affectation du résultat, alors que le choix « a-nouveaux-bilan-cloture » dit : bilan d'ouverture = bilan de clôture de N-1, avant répartition. compta/faits/journal.js suit déjà le choix. Aligner le code sur le choix, avec un test (consigne 7).",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 1 », « A51m LMNP branché », « A51m sociétés branchées »"
+   },
+   {
+    "demande": "Décision (avis d'expert-comptable « pro » avant le code ; PCG art. 112-2 et 1211-12, code de commerce L123-19) : aNouveaux rend (a) l'écriture d'à-nouveaux au 1er janvier avec les classes 1 à 5 telles qu'à la clôture, le résultat restant en 120000 (bénéfice) ou 129000 (perte) ; (b) une deuxième écriture d'affectation au 1er janvier (journal OD, pièce AFF<N-1>) = soldes après affectation moins soldes avant. Pas d'écriture (b) si le résultat est nul, si l'affectation rend une erreur, ou si le compte de destination manque. Brancher dans tenirAnnee et ecrituresLMNP ; libellé de l'à-nouveau corrigé ; le rapprochement avec le cabinet (api/_lmnp_pieces.js › rapprocher) écarte aussi l'écriture d'affectation quand le cabinet n'en a pas. Aucun résultat ni solde de clôture ne change.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 1 » à « cas 5 », « A51m LMNP branché », « A51m sociétés branchées », « A51m rapprocher » ; tests/lmnp-pieces.test.js et tests/ecritures.test.js « à-nouveaux 2026 » adaptés"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "LMNP en perte : clôture N-1 avec un résultat déficitaire au 129.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 1 »"
+   },
+   {
+    "cas": "LMNP en bénéfice : résultat au 120.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 2 »"
+   },
+   {
+    "cas": "À-nouveaux du cabinet déjà affectés (balance de clôture sans compte 12).",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 3 (piège) »"
+   },
+   {
+    "cas": "Société : dividendes décidés supérieurs au bénéfice.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 4 (piège) »"
+   },
+   {
+    "cas": "Société avec report à nouveau débiteur (119) apuré par l'affectation.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51m.test.js, « A51m cas 5 (piège) »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA51m.test.js, « A51m panne « réponse illisible » »",
+   "service_sature": "Sans objet : calcul en mémoire, aucune lecture ni appel nouveau.",
+   "donnee_absente": "tests/compta-lotA51m.test.js, « A51m panne « donnée absente » »"
+  },
+  "reste": "FAIBLE reportés : apparier les lignes ordinaires avant l'AFF dans rapprocher ; avant 2027, société en bénéfice sans décision écrite = point plutôt qu'erreur ; raison « non comparé » du 120 dans config/plan-comptable-lmnp.json à mettre à jour ; pièce AFF<N-1> ici, AFF-<N-1> dans compta/faits/affectation.js.",
+  "tests": "TZ=Europe/Paris npm test sur 51817be6 : 8795 tests, 4 échecs d'environnement connus (polices ×3, places-tickets ×1) ; après les corrections (essais et commentaires seulement) : tests/compta-lotA51m.test.js 10/10, lmnp-pieces, ecritures, chelsy-c1, compta-lot51e, coupure-extournes, societes-annuel 0 échec ; FEC LMNP réel rejoué en local : mêmes résultats avant et après le lot ; mutation « soldes après affectation dans l'à-nouveau » : 8/10 échouent",
+  "retour_arriere": "git revert des commits 51817be6, 1c3f4746 et 96a0cecf ; aucun résultat ni solde de clôture ne change.",
+  "controle_en_ligne": "Après la mise en ligne : écritures LMNP 2026 (ecrituresLMNP) avec un à-nouveau portant le 129 et une écriture OD AFF2025 au 01/01 ; 108 final inchangé ; compta tenue FCI et Chelsy 2026 sans erreur nouvelle."
+ }
+}
