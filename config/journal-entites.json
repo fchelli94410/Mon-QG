@@ -18,7 +18,7 @@
     "sans_justificatif": {
       "_source": "Lot SJ-1 (23/12/2026), règle config/decisions-compta.json › lmnp-sans-justificatif : natures que l'utilisateur peut donner à une dépense sans justificatif qu'il valide → compte de charge ; compte null = jamais comptée ; plafond : comptes_pieces.plafond_consommable ; periode : réserve de période ; regles_refusees : règles de classement d'un impôt (s'ajoutent à comptes_pieces.regles_en_attente) ; mots_refuses : mots entiers du libellé d'un impôt ou d'une amende. Aucune donnée réelle ici.",
       "regles_refusees": ["tf", "th"],
-      "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "antai", "urssaf"],
+      "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "contravention", "contraventions", "fps", "antai", "urssaf", "tresorerie", "direction generale des finances", "d g f i p", "sie", "cfe", "echeance pret"],
       "natures": [
         { "id": "fournitures", "lib": "Petites fournitures", "compte": "606300", "plafond": true },
         { "id": "reparation", "lib": "Réparation du logement", "compte": "615200", "plafond": true },

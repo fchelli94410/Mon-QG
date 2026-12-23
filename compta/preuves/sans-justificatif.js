@@ -100,10 +100,9 @@ export function jugeDecisions(e) {
       }
       const r = aCompter(u, d);
       if (r.code !== undefined) return refuser(r.code);
-      const date = dateOk(u.date_achat) ? u.date_achat : u.date;
       comptees.push({ source: id, compte: String(r.nature.compte), montant: -u.montant });
       return { contre: String(r.nature.compte), prouve: false, lib: null, raison: ['sans justificatif : validé par l\'utilisateur', e.blocage, r.nature.periode ? 'période non lue : charge d\'un autre exercice possible' : null,
-        e.verifiable ? null : 'double charge non vérifiée', jours(date, `${an}-12-31`) < delai ? 'remboursement après le 31/12 non vérifié' : null].filter(Boolean).join(' ; ') };
+        e.verifiable ? null : 'double charge non vérifiée', jours(u.date, `${an}-12-31`) < delai /* carte : date du prélèvement, plus tard que l'achat */ ? 'remboursement après le 31/12 non vérifié' : null].filter(Boolean).join(' ; ') };
     },
     /** bilan des décisions, une fois toutes les lignes écrites ; une décision sans ligne écrite est « ligne-inconnue » */
     bilan() {

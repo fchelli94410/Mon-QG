@@ -57,6 +57,11 @@ test('part de carte : même effet, à la date d\'achat ; achat de l\'année d\'a
   }
 });
 
+test('carte à prélèvement zéro : l\'achat validé est compté à sa date ; remboursé du même montant : refusé', () => {
+  const l = L(1, 0), faire = (retour) => { const a = U(l, { montant: -3000, date_achat: '2031-03-01' }, 1), us = [a, ...retour.map((m, i) => U(l, { montant: m, date_achat: '2031-03-05' }, i + 2))]; return J([l], us, { [a.id]: D(a) }).sans_justificatif; };
+  assert.equal(faire([1000, 2000]).total, 3000); assert.deepEqual(faire([3000]).refusees.map((x) => x.code), ['remboursement-possible']);
+});
+
 test('douze paiements pareils : onze comptés, celui dont le montant a changé est refusé', () => {
   const ls = Array.from({ length: 12 }, (_, i) => L(i + 1, -1310, { date: `2031-${String(i + 1).padStart(2, '0')}-05` })), us = ls.map((l) => U(l));
   const d = Object.fromEntries(us.map((u) => [u.id, D(u, { nature: 'assurance-logement' })])); d[us[4].id].montant = -1300;
@@ -71,7 +76,8 @@ test('ligne changée : date, compte, date d\'achat, libellé différent ou absen
 test('crédit du même montant dans les 90 jours : refusé ; après ou avant : compté ; fin d\'exercice : réserve', () => {
   const credit = (date) => { const l = L(2, 3490, { date }); return { avec: [{ l, u: U(l) }] }; };
   refuse(un({}, {}, credit('2031-04-10')), 'remboursement-possible'); refuse(un({ choix: 'ne-pas-compter' }, {}, credit('2031-03-10')), 'remboursement-possible');
-  compte(un({}, {}, credit('2031-09-10')), '606300'); compte(un({}, {}, credit('2031-03-01')), '606300');
+  refuse(un({}, {}, credit('2031-06-08')), 'remboursement-possible'); compte(un({}, {}, credit('2031-06-09')), '606300'); // 90 et 91 jours
+  compte(un({}, {}, credit('2031-03-01')), '606300');
   refuse(un({}, {}, { v: { verdict: 'annule', contrepartie: 'x' } }), 'remboursement-possible');
   compte(un({}, {}, { l: { date: '2031-11-20' } }), '606300', /remboursement après le 31\/12 non vérifié/); assert.doesNotMatch(un().x.raison, /31\/12/);
 });
@@ -102,7 +108,7 @@ test('année de la charge : absente ou autre = refusé', () => {
 test('logement : absent, inconnu, commun, contraire à la ligne, à part privée, liste non fournie', () => {
   for (const bien of [null, undefined, '', 'zorglub', 'commun']) refuse(un({ bien }), 'logement-a-dire');
   refuse(un({}, {}, { u: { bien: 'b2' } }), 'logement-a-dire'); refuse(un({}, { biensConnus: null }), 'logement-a-dire');
-  refuse(un({ bien: 'b2' }), 'part-privee'); refuse(un({ bien: 'Bien Deux' }), 'part-privee'); refuse(un({}, { biensQuotePart: null }), 'part-privee');
+  refuse(un({ bien: 'b2' }), 'part-privee'); refuse(un({ bien: 'Bien Deux' }), 'part-privee'); refuse(un({ bien: 'Bien Deux' }, { biensQuotePart: ['b2'] }), 'part-privee'); refuse(un({}, { biensQuotePart: null }), 'part-privee');
 });
 
 test('nature : meuble, autre, inconnue, absente ; plafond ; prêt, impôt par la règle ou par le libellé', () => {
@@ -110,7 +116,7 @@ test('nature : meuble, autre, inconnue, absente ; plafond ; prêt, impôt par la
   for (const nature of ['fournitures', 'reparation']) { compte(un({ nature }, {}, { m: -50000 }), nature === 'fournitures' ? '606300' : '615200'); refuse(un({ nature }, {}, { m: -50001 }), 'a-immobiliser-possible'); }
   compte(un({ nature: 'energie-eau' }, {}, { m: -50001 }), '606100');
   for (const regle of [PRET, IMPOT]) refuse(un({}, {}, { u: { regle } }), 'nature-contraire');
-  for (const libelle of ['CARTE IMPF 123', 'PRLV Impôts', 'AMENDE.GOUV']) refuse(un({ libelle }, { libelles: { 'A|r1|1#0': libelle } }), 'nature-contraire');
+  for (const libelle of ['CARTE IMPF 123', 'PRLV Impôts', 'AMENDE.GOUV', 'DIRECTION GENERALE DES FINANCES', 'TRESORERIE MUNICIPALE', 'PRLV SIE', 'CFE 2031', 'FPS STATIONNEMENT', 'CONTRAVENTION', 'D.G.F.I.P', 'ECHEANCE PRET']) refuse(un({ libelle }, { libelles: { 'A|r1|1#0': libelle } }), 'nature-contraire');
   compte(un({ libelle: 'SIMPFA MAGASIN' }, { libelles: { 'A|r1|1#0': 'SIMPFA MAGASIN' } }), '606300');
   const refusees = new Set(req('../config/classement.json').regles.map((r) => r.id)); for (const r of CFG0.sans_justificatif.regles_refusees) assert.ok(refusees.has(r), r);
 });
@@ -167,8 +173,11 @@ test('comparaison au FEC : l\'écart d\'une dépense validée n\'est jamais prou
   const F = (compte, montant) => ({ cle: `HA1-${compte}`, journal: 'HA', ecriture: '1', date: '2031-03-10', compte, libelle: 'ZORGLUB', debit: Math.max(montant, 0), credit: Math.max(-montant, 0) });
   for (const chez of [['614000', 700], ['606300', 700], ['606300', 3490]]) { // absent, différent, égal chez le cabinet
     const c = comparerFec({ an: AN, cfg: CFG, journal: un().j, fec: [F(...chez), F('108000', -chez[1])], causes: null, calculees: true, biensQuotePart: [] }), x = c.comptes.find((y) => y.compte === '606300');
-    assert.equal(c.erreur, undefined); assert.equal(x.prouve, false); assert.doesNotMatch(JSON.stringify((c.causes || []).filter((k) => JSON.stringify(k).includes('appli:A|r1|1'))), /"statut":"explique"/);
+    assert.equal(c.erreur, undefined); assert.equal(x.prouve, false); assert.notEqual(x.statut, 'explique'); assert.ok(Array.isArray(x.causes)); assert.doesNotMatch(JSON.stringify([x.causes, c.causes_calculees]), /"explique"/);
   }
+  // même citée par une cause écrite avec une pièce : « à prouver »
+  const k = { id: 'c1', type: 'oubli', motif: 'achat absent chez le cabinet', piece: 'p1', lignes: ['appli:A|r1|1#0', 'appli:A|r1|1#1'] }, c = comparerFec({ an: AN, cfg: CFG, journal: un().j, fec: [F('614000', 700), F('108000', -700)], causes: [k], pieces: [{ id: 'p1', date: '2031-03-10' }], biensQuotePart: [] });
+  assert.deepEqual(c.causes_refusees, []); assert.deepEqual(c.comptes.find((y) => y.compte === '606300').causes.map((y) => y.statut), ['a-prouver']);
 });
 
 // branchement sur la base
@@ -189,8 +198,8 @@ const range = (u, o = {}) => ({ version: VERSION_DECISIONS, decisions: { [u.id]:
 test('base : décision lue, journal rangé, réponse en codes seuls ; décision retirée = recalculé, jamais l\'ancien total', async () => {
   const b = await base((u) => range(u)), r = await b.lancer(), [j] = await b.lu();
   assert.equal(r.ok, true); assert.equal(j.journal.sans_justificatif.total, 3490); assert.deepEqual(r.raisons.find((x) => x.code === 'sans-justificatif'), { code: 'sans-justificatif', nombre: 1 }); assert.doesNotMatch(JSON.stringify(r), /3490|ZORGLUB|606300/);
-  assert.equal((await b.lancer()).deja, true);
-  await b.depot.etatEcrire(CLE_DECISIONS(AN), { version: VERSION_DECISIONS, decisions: {} }); assert.equal((await b.lancer()).deja, false); assert.equal((await b.lu())[0].journal.sans_justificatif.total, 0);
+  assert.equal((await b.lancer()).deja, true); assert.match(j.sources.decisions_sha, /^[0-9a-f]{64}$/); const avant = j.sources.decisions_sha;
+  await b.depot.etatEcrire(CLE_DECISIONS(AN), { version: VERSION_DECISIONS, decisions: {} }); assert.equal((await b.lancer()).deja, false); const [k] = await b.lu(); assert.equal(k.journal.sans_justificatif.total, 0); assert.notEqual(k.sources.decisions_sha, avant);
 });
 
 test('base : sans clé = aucune décision ; la clé n\'est jamais créée ; libellé de base-banque différent = refusé et dit', async () => {
