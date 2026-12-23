@@ -1,0 +1,188 @@
+{
+ "lot": "EC-4",
+ "objet": "Écarts constatés rangés par groupe, choix fiche par fiche, rien à valider sans preuve",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "a30c696dc7a4f995c, puis ada0cb03fd66e7639",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b87f96ba149e5438648d562f93d4049c76c25887",
+ "relu": "31114c895d4319524d4f431d2d555b9026a8bc53",
+ "rapport": "docs/lots/LOT-EC-4-relecture.md",
+ "rapport_sha256": "86dcd639e9c13fd125a295d036f091a68ea80855c6d3d8b49e6791661de9cfb6",
+ "regles_comptables": "aucune : l'écran montre une liste et range des choix de l'utilisateur ; aucun calcul comptable ne change",
+ "tests_retires": "tests/ecarts-constates-ecran.test.js et tests/ecarts-constates.test.js : essais réécrits, aucun fichier retiré ; le parcours « un écart à la fois » (EC-2) est remplacé par l'accueil et les groupes, chaque ancien cas (réponse perdue, tardive ou coupée, changement ailleurs, filtre, panne) a son essai dans le nouveau parcours ; « pas un écart » n'est plus permis sur une fiche à prouver",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 20 h 52 (écrit) : « ok » à la présentation montrée (maquette-ecarts-groupes.png) : les écarts rangés par cause, un bouton par groupe, le choix fiche par fiche, et « à prouver » sans bouton de validation",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler » ; tests/ecarts-constates-ecran.test.js : « annuler le groupe par le bandeau : tout est retiré en un envoi et le groupe revient » ; captures comparées à maquette-ecarts-groupes.png"
+   },
+   {
+    "demande": "Coordinateur, 23/12/2026 20 h 52 : choix enregistré fiche par fiche et annulable ; aucun bouton sur « à prouver » ; les trois séjours à cheval sur deux années restent hors des groupes à valider tant que le lot de règle n'est pas en ligne, nombres affichés ajustés ; l'écran doit pouvoir servir aux autres sociétés sans tout refaire",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « classe : prouvé = état sûr ; à prouver, corrigé et retiré n'ont aucun bouton et un envoi forcé est refusé » ; tests/ecarts-constates-ecran.test.js : « choix sur une fiche à prouver, retirée ou illisible : sous « À revoir », annulable, jamais proposé à valider » ; tests/ecarts-constates-ecran.test.js : « filtre par entité : adresse en minuscules, nombres et groupes de l’entité, fin qui dit ce qui reste ailleurs ; entité inconnue dite » ; liste réelle : les trois séjours restent « à prouver » (à charger après la mise en ligne, relue à part)"
+   },
+   {
+    "demande": "Hors de ce lot : compter à part les cases touchées (EC-3), changer la règle des séjours, un écran propre à chaque société, relier une facture à la main",
+    "fait": true,
+    "preuve": "rien de tout cela dans le code du lot"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Groupe de cinq fiches : tout valider",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « groupe validé puis annulé : une seule écriture chaque fois, une entrée d'historique par fiche » ; tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Une fiche décochée",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Fiche décochée, puis refus, panne ou passage par son détail",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « fiche changée, choisie autrement ailleurs ou retirée pendant la visite : rien pour le groupe, la fiche est nommée, les coches gardées » ; tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Ancien « pas un écart » devenu à revoir, dans un groupe",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « ancien « pas un écart » à revoir : décoché dans le groupe, avec la mention ; se valide par un geste » ; tests/ecarts-constates-ecran.test.js : « coches : d’avance dans un groupe nommé seulement ; ensuite gardées ; arrivée, changée ou à revoir = décochée »"
+   },
+   {
+    "cas": "Fiches d'un groupe aux effets sur l'impôt différents",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « total : seulement si le groupe s’additionne et si toutes les fiches ont un montant ; impôt dit seulement s’il est le même partout »"
+   },
+   {
+    "cas": "Séjours à cheval sur deux années",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « choix sur une fiche à prouver, retirée ou illisible : sous « À revoir », annulable, jamais proposé à valider » ; tests/ecarts-constates.test.js : « classe : prouvé = état sûr ; à prouver, corrigé et retiré n'ont aucun bouton et un envoi forcé est refusé »"
+   },
+   {
+    "cas": "Fiche renommée ou changée de groupe après un choix",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « empreinte : titre et groupe n'y sont pas, « retire » y est ; un choix tient après un renommage, à revoir après un retrait » ; tests/ecarts-constates-ecran.test.js : « coches : d’avance dans un groupe nommé seulement ; ensuite gardées ; arrivée, changée ou à revoir = décochée »"
+   },
+   {
+    "cas": "Une fiche du groupe déjà rangée à l'identique ailleurs",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « une fiche déjà rangée à l’identique ailleurs : le bandeau ne compte et n’annule que les autres » ; tests/ecarts-constates.test.js : « groupe : une fiche déjà rangée à l'identique est passée, les autres écrites ; deux envois = une fois »"
+   },
+   {
+    "cas": "Aucune fiche cochée dans le groupe",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « bouton du groupe : dit ce qui sera validé ; bloqué sans coche ou au-delà de 60 » ; tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Une fiche du groupe a changé ou a été choisie autrement ailleurs pendant la visite",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « groupe : tout ou rien ; la fiche en cause est nommée ; contrôlée même si elle est déjà rangée » ; tests/ecarts-constates-ecran.test.js : « fiche changée, choisie autrement ailleurs ou retirée pendant la visite : rien pour le groupe, la fiche est nommée, les coches gardées »"
+   },
+   {
+    "cas": "Réponse perdue alors que le groupe est rangé",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « réponse perdue : la liste relue tranche, jamais envoyé deux fois ; enregistré = dit, sans « Annuler » ; coches gardées » ; tests/ecarts-constates.test.js : « groupe, réponse d'écriture perdue : enregistré une fois si toutes les entrées sont relues, sinon 503 ; écriture d'un autre appareil gardée »"
+   },
+   {
+    "cas": "Réponse perdue, groupe pas rangé ou seulement en partie visible",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « réponse perdue : la liste relue tranche, jamais envoyé deux fois ; enregistré = dit, sans « Annuler » ; coches gardées » ; tests/ecarts-constates-ecran.test.js : « groupe envoyé : « enregistré » seulement si toutes les fiches sont dans la liste relue, sans choix à revoir ; refus = rien pour le groupe »"
+   },
+   {
+    "cas": "Annuler le groupe par le bandeau, ou une seule fiche dans la liste des choix",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « annuler le groupe par le bandeau : tout est retiré en un envoi et le groupe revient » ; tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Fiche à prouver, corrigée ou retirée",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « classe : prouvé = état sûr ; à prouver, corrigé et retiré n'ont aucun bouton et un envoi forcé est refusé » ; tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Fiche prouvée avec réserve",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « « Pas un écart » depuis le détail d’une fiche avec réserve ; tout choisi dit, avec ce qui manque encore »"
+   },
+   {
+    "cas": "Choix enregistré sur une fiche qui passe ensuite à prouver, ou qui est retirée",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « choix déjà rangé sur une fiche à prouver, à empreinte égale : à revoir, jamais compté validé, annulable » ; tests/ecarts-constates-ecran.test.js : « choix sur une fiche à prouver, retirée ou illisible : sous « À revoir », annulable, jamais proposé à valider »"
+   },
+   {
+    "cas": "Groupe dont les fiches vont en sens contraire ou se recouvrent, ou une fiche sans montant",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « total : seulement si le groupe s’additionne et si toutes les fiches ont un montant ; impôt dit seulement s’il est le même partout »"
+   },
+   {
+    "cas": "Fiche sans groupe, groupe inconnu, liste d'avant ce lot",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « groupes : dans l'ordre de la liste ; groupe ou titre absent, inconnu ou mal formé = « Autres », libellé entier ; ancienne liste lisible » ; tests/ecarts-constates-ecran.test.js : « groupes : ordre de la liste, « Autres écarts » à la fin, jamais de fiche perdue ; prouvés et à prouver séparés ; groupe suivant » ; tests/ecarts-constates-ecran.test.js : « liste sans groupes : rien coché d’avance ; plus de quatre groupes : quatre, puis tous ; douze fiches défilent »"
+   },
+   {
+    "cas": "Groupe avec des fiches prouvées et d'autres à prouver",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « groupes : ordre de la liste, « Autres écarts » à la fin, jamais de fiche perdue ; prouvés et à prouver séparés ; groupe suivant »"
+   },
+   {
+    "cas": "Groupe d'une seule fiche",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « bouton du groupe : dit ce qui sera validé ; bloqué sans coche ou au-delà de 60 »"
+   },
+   {
+    "cas": "Filtre par entité, entité inconnue dans l'adresse",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « filtre par entité : adresse en minuscules, nombres et groupes de l’entité, fin qui dit ce qui reste ailleurs ; entité inconnue dite »"
+   },
+   {
+    "cas": "Plus de quatre groupes",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « liste sans groupes : rien coché d’avance ; plus de quatre groupes : quatre, puis tous ; douze fiches défilent »"
+   },
+   {
+    "cas": "Tout est choisi",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « accueil : nombres de l’entité, groupes où il reste à choisir ; « Tout est validé » seulement si rien ne reste, nulle part » ; tests/ecarts-constates-ecran.test.js : « « Pas un écart » depuis le détail d’une fiche avec réserve ; tout choisi dit, avec ce qui manque encore »"
+   },
+   {
+    "cas": "Aucun prouvé, aucun à prouver, ou liste vide",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « accueil : nombres de l’entité, groupes où il reste à choisir ; « Tout est validé » seulement si rien ne reste, nulle part » ; tests/ecarts-constates-ecran.test.js : « lecture en panne, coupée, illisible ou muette : dit, « Réessayer » reprend, jamais « aucun écart » ; liste pas chargée dite »"
+   },
+   {
+    "cas": "Noms longs, 360 px de large, douze fiches dans un groupe",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler » ; tests/ecarts-constates-ecran.test.js : « liste sans groupes : rien coché d’avance ; plus de quatre groupes : quatre, puis tous ; douze fiches défilent »"
+   },
+   {
+    "cas": "Double appui, touche Entrée tenue",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler » ; tests/ecarts-constates-ecran.test.js : « clavier : coche à la barre d’espace, foyer gardé ; touche Entrée tenue : un seul envoi, jamais confirmé tout seul »"
+   },
+   {
+    "cas": "Clavier et lecteur d'écran",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « clavier : coche à la barre d’espace, foyer gardé ; touche Entrée tenue : un seul envoi, jamais confirmé tout seul »"
+   },
+   {
+    "cas": "Texte de la liste avec des balises, dans un nom de groupe ou une raison",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler »"
+   },
+   {
+    "cas": "Lot vide, plus de 60, id en double, choix et annulation mêlés, « pas un écart » en lot",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « groupe illisible : vide, plus de 60, id en double, choix et annulation mêlés, « pas un écart » : 400, rien lu »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/ecarts-constates-ecran.test.js : « lecture en panne, coupée, illisible ou muette : dit, « Réessayer » reprend, jamais « aucun écart » ; liste pas chargée dite » ; tests/ecarts-constates-ecran.test.js : « réponse du serveur : une autre forme est refusée, jamais prise pour « aucun écart » » ; tests/ecarts-constates-ecran.test.js : « groupe envoyé : « enregistré » seulement si toutes les fiches sont dans la liste relue, sans choix à revoir ; refus = rien pour le groupe »",
+   "service_sature": "tests/ecarts-constates-ecran.test.js : « lecture en panne, coupée, illisible ou muette : dit, « Réessayer » reprend, jamais « aucun écart » ; liste pas chargée dite » ; tests/ecarts-constates-ecran.test.js : « relecture en panne après un envoi : contrôlé dès que la liste est lue ; sauvegarde en retard : « Pas enregistré », rien pour le groupe » ; tests/ecarts-constates.test.js : « groupe, réponse d'écriture perdue : enregistré une fois si toutes les entrées sont relues, sinon 503 ; écriture d'un autre appareil gardée » ; tests/ecarts-constates-ecran.test.js : « envoi muet 21 s : « il peut encore aboutir » ; arrivé après coup : liste relue, message ancien retiré, écran du moment gardé » ; tests/ecarts-constates.test.js : « sauvegarde trop vieille ou invérifiable : 423, rien lu ni écrit, annuler compris »",
+   "donnee_absente": "tests/ecarts-constates.test.js : « liste absente, illisible ou vide : trois réponses ; une ligne illisible est comptée ; annuler reste possible » ; tests/ecarts-constates.test.js : « groupes : dans l'ordre de la liste ; groupe ou titre absent, inconnu ou mal formé = « Autres », libellé entier ; ancienne liste lisible » ; tests/ecarts-constates-ecran.test.js : « total : seulement si le groupe s’additionne et si toutes les fiches ont un montant ; impôt dit seulement s’il est le même partout » ; tests/ecarts-constates-ecran.test.js : « annulation perdue : choix encore là = « non confirmée » ; choix devenus illisibles = jamais « annulation enregistrée » »"
+  },
+  "tests": "essais complets : 8 903 essais, 8 648 réussis, 252 sautés, 3 échecs (un même essai d'écran, corrigé) ; après correction, essais du lot : 121 réussis, 0 échec, 0 sauté",
+  "retour_arriere": "remettre d'abord l'ancienne liste (fichiers du projet), puis git revert ; les choix restent dans ecarts-choix, lisibles par l'ancienne route",
+  "controle_en_ligne": "sans rien enregistrer : page servie avec ses fichiers en version 2, route sans connexion = 401, ecarts-choix toujours absente ; puis liste réelle chargée, relue avec le code en ligne : nombres et groupes attendus"
+ }
+}
