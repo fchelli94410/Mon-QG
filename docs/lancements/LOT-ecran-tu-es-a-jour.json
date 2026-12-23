@@ -1,0 +1,100 @@
+{
+ "lot": "ecran-tu-es-a-jour",
+ "demande": [
+  "Écran « On en est où ? » : ne plus écrire « Tu es à jour ! », « Rien ne manque » ni « Tes comptes sont à jour », que ces cartes ne peuvent pas prouver (point mis de côté dans le lot ecrans-phrases-prouvees)",
+  "Écran « À récupérer » : « Tout est là » jamais écrit quand un document est « à revérifier »"
+ ],
+ "existant": "public/lmnp-jeu.js › ouvrir, ouvrirTout, victoire (phrases de fin), cartes, incomplet et phraseVide (règle déjà en recette) ; appelé par public/lmnp.js, perso.js, societe.js et comptes.js.",
+ "methode": "Comparées : A) garder la phrase et ajouter une condition par cas ouvert (refusé trois fois : banque, entrées, autocontrôle, factures disparues, relevés… il en manque toujours un) ; B) recalculer un état complet dans cet écran (deuxième calcul du même état, interdit) ; C) choix : la phrase de fin dit seulement ce que l'écran sait : il n'y a plus de carte, et combien ont eu une réponse. L'état complet reste écrit à un seul endroit, l'écran des comptes.",
+ "preuve_de_fin": "Essais rouges avant le code sur le vrai script ; essais d'écran Chromium ; relecture rapide (affichage).",
+ "cas_reels": [
+  {
+   "cas": "Aucune carte, tous les documents reçus",
+   "attendu": "« Aucune carte pour le moment », « Je n'ai pas de carte à te montrer. Ce n'est pas un contrôle complet : le détail est sur ton écran. » Jamais « à jour », « rien ne manque » ni « sont là »",
+   "piege": false
+  },
+  {
+   "cas": "Aucune carte, mais une carte remise à plus tard ou une facture déposée un autre jour",
+   "attendu": "« Aucune carte pour le moment », « Je n'ai pas de carte à te montrer. Ce n'est pas un contrôle complet : le détail est sur ton écran. » Jamais « à jour », « rien ne manque » ni « sont là »",
+   "piege": true
+  },
+  {
+   "cas": "Aucune carte, mais des paiements de société, des entrées ou un relevé restent à vérifier sur l'écran",
+   "attendu": "« Aucune carte pour le moment », « Je n'ai pas de carte à te montrer. Ce n'est pas un contrôle complet : le détail est sur ton écran. » Jamais « à jour », « rien ne manque » ni « sont là »",
+   "piege": true
+  },
+  {
+   "cas": "Partie finie, toutes les cartes ont eu une réponse, dont un document « il est dans A TRAITER » pas encore rangé",
+   "attendu": "« Bravo ! », « Tu as répondu à 3 cartes. » ; jamais « réglées », ni « à jour »",
+   "piege": true
+  },
+  {
+   "cas": "Partie finie avec une carte remise à plus tard",
+   "attendu": "« Bravo ! », « Tu as répondu à 2 cartes, 1 remise à plus tard : je te la redemande dans 2 jours. »",
+   "piege": false
+  },
+  {
+   "cas": "Toutes les cartes remises à plus tard, aucune réponse",
+   "attendu": "« C'est noté », « 2 cartes remises à plus tard : je te les redemande dans 2 jours. » ; pas « 0 carte »",
+   "piege": true
+  },
+  {
+   "cas": "Un outil illisible dans « Mes comptes »",
+   "attendu": "« Pas tout vérifié » et le nom de l'outil, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Un seul écran (LMNP, perso, société) dont la lecture est incomplète",
+   "attendu": "« Pas tout vérifié » et son nom ; avant : « Tu es à jour ! »",
+   "piege": true
+  },
+  {
+   "cas": "Lecture incomplète et des cartes ont eu une réponse",
+   "attendu": "« Bravo ! », le nombre de réponses, puis ce qui n'a pas pu être lu",
+   "piege": false
+  },
+  {
+   "cas": "Toutes les cartes remises à plus tard et un outil illisible",
+   "attendu": "« C'est noté », le nombre remis, puis ce qui n'a pas pu être lu ; ni « Bravo », ni « 0 carte »",
+   "piege": true
+  },
+  {
+   "cas": "Écran « À récupérer » : un document « à revérifier », rien d'autre",
+   "attendu": "« Il reste 1 document à revérifier. » ; ni « Tout est là », ni « Rien à récupérer » (le document peut manquer : conflit entre deux valeurs)",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Réponse sans liste de documents : traitée comme non lue, « Pas tout vérifié ».",
+  "service_sature": "Lecture incomplète (erreursLecture, sourcesNonLues, fiable faux) : « Pas tout vérifié », avec le nom.",
+  "donnee_absente": "Aucune carte faute de donnée : la phrase n'affirme rien ; mémoire du téléphone illisible : toutes les cartes montrées, comme avant."
+ },
+ "limites": "Seulement les phrases de fin et « À récupérer » ; cartes, boutons et réponses enregistrées inchangés. Même mise en page, même coupe et mêmes confettis quand il n'y a plus de carte et rien d'illisible.",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Trois avis « non » repris : lister les cas ouverts ne suffit jamais (la phrase sûre est donc retirée) ; tout remis à plus tard avec un outil illisible ; document à revérifier dans « À récupérer ». Avis final : aucune phrase attendue ne ment ni ne se contredit dans les cas décrits."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot ecrans-phrases-prouvees en recette : incomplet et phraseVide disponibles"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "public/lmnp-jeu.js : aucun autre fil ne le change en recette (git log origin/main..origin/recette)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "formes lues dans api/_lmnp.js, api/_gestion.js ; essais sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "affichage seulement ; un ancien essai (audit-jeu) attend « Tu es à jour » sans aucune donnée : il change avec la demande"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}
