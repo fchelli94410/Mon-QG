@@ -1,0 +1,154 @@
+{
+ "lot": "chelsy-qp-ag",
+ "objet": "quote-part N-1 d'une SCI prouvée par le PV de l'AG, datée du jour de l'AG",
+ "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+ "relecteur": "relecteur Sonnet C24",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f941d4c5ff2f343f0d2cc9c5ec4e3f9498880243",
+ "relu": "d9c48b9de48422cfc56ddc71dc65e27d62a37f02",
+ "rapport": "docs/lots/LOT-chelsy-qp-ag-relecture.md",
+ "rapport_sha256": "989b272397c94a7e35998c775185f6883d743712cc67f126223a7e77447c6950",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur 23/12 15 h 46 UTC : règle (A) comptable seule : la quote-part 2024 décidée par l'AG de 2025 s'enregistre en 2025, pour le montant du PV ; l'impôt reste affiché « à prouver ».",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-3 (OD datée du jour de l'AG, montant du PV, produit prouvé) ; qp-ag-6 (case 350 toujours à prouver)"
+   },
+   {
+    "demande": "Coordinateur 23/12 15 h 48 UTC : coder le lot maintenant (compte 761, Trident et Les 3M), l'écart de date de la feuille de présence restant affiché dans la raison.",
+    "fait": true,
+    "preuve": "config/journal-entites.json (CHELSY od.sci : rattachement decision-ag, Trident et Les 3M avec empreinte, signature vue, statuts ; réserve de la feuille de présence) ; node --test tests/chelsy-qp-ag.test.js : qp-ag-3 (réserve affichée dans la raison)"
+   },
+   {
+    "demande": "Coordinateur 23/12 15 h 48 UTC : lire aussi la ligne FCI dans les PV de Trident et Freeriders pour que FCI s'en serve ensuite ; Freeriders attend ses statuts.",
+    "fait": false,
+    "raison": "lecture des lignes FCI des PV de Trident et Freeriders par noter_fait_lu après la mise en ligne (outil en ligne seulement) ; Freeriders attend ses statuts"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Trident : PV signé Docusign (signatures vues à l'image) de l'AG du 30/06/2025, comptes 2024 approuvés (1re résolution), 2e résolution « Attribué en totalité aux associés au prorata… » avec la ligne de l'entité (« Société … titulaire de N parts sociales, soit … euros », coupée sur deux lignes du PDF), « Les sommes ainsi attribuées aux associés seront portées au crédit des comptes courants … Cette résolution est adoptée à l'unanimité. » ; statuts 2017 lus, art. 20 sans attribution automatique",
+    "fait": false,
+    "raison": "vrai PV de Trident : fait pv-sci rangé par l'outil noter_fait_lu, qui n'existe qu'en ligne ; lecture et contrôle en base après la mise en ligne (controle_en_ligne)"
+   },
+   {
+    "cas": "Les 3M : même forme, PV daté du 30/06/2025, signatures vues à l'image, mais feuille de présence jointe datée du 11/06/2025 ; aucun certificat de signature trouvé ; statuts 2011 lus, art. 20 sans attribution automatique",
+    "fait": false,
+    "raison": "vrai PV des 3M : même raison que Trident ; la réserve (feuille de présence du 11/06) est en config et sera vue en base après la mise en ligne"
+   },
+   {
+    "cas": "Freeriders : PV d'une PERTE affectée « Aux comptes courants des associés », avec « portées au crédit » (sens contradictoire), statuts introuvables",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-5 (perte : à prouver, raison « perte », statut sur 455 et 655 seulement)"
+   },
+   {
+    "cas": "Option absente en config (autre entité, FCI aujourd'hui)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-5 (option absente : OD au 31/12, ancienne raison mot pour mot) ; tests/chelsy-c2-sci-c.test.js C2-SCI-C-1 à 3"
+   },
+   {
+    "cas": "Fait pv-sci absent, empreinte du PV absente en config, fait illisible, accord absent, texte non vérifié (scan), ou fichier remplacé (autre empreinte)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (fait absent, accord absent, un seul agent, texte non vérifié, autre empreinte)"
+   },
+   {
+    "cas": "Fait d'un autre exercice (PV sur comptes 2025 lu pour le journal 2025), date de l'AG hors de l'exercice N, ou exercice approuvé ≠ N-1",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (date de l'AG hors de l'exercice) ; clé du fait = exercice N-1 (api/_compta_journal_entite.js)"
+   },
+   {
+    "cas": "Résultat du PV ≠ résultat N-1 lu dans les comptes de la SCI, ou quote-part du PV ≠ quote-part calculée (parts × résultat / total) au centime",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (résultat du PV ≠ comptes de la SCI ; quote-part du PV ≠ quote-part calculée)"
+   },
+   {
+    "cas": "Bénéfice mis en réserve ou en report à nouveau, attribution partielle, affectation rejetée alors que l'approbation des comptes est adoptée, comptes non approuvés",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-2 (projet, report à nouveau, attribution non adoptée, valeur « reserve ») ; limites restantes : MOYEN 1 de docs/lots/LOT-chelsy-qp-ag-relecture.md"
+   },
+   {
+    "cas": "Ligne citée qui n'est pas celle de l'entité (ligne FCI ou d'un autre associé dans le même PV)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-2 (ligne d'un autre associé : « ne nomme pas l'entité »)"
+   },
+   {
+    "cas": "Quote-part déjà passée en N-1 dans le FEC N-1 : au compte courant de la SCI ou à ses comptes alternatifs, ou à un compte de produit ou de charge de quote-part (761, 755, 655, 661 et sous-comptes), même montant ou arrondi à l'euro près",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (doublon au compte de produit, sous-compte à 1 € près, compte alternatif)"
+   },
+   {
+    "cas": "Statuts : clause d'attribution à la clôture, statuts absents, non déclarés lus en config pour la SCI, ou sans date",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (statuts absents, clause à la clôture, statuts datés après l'exercice)"
+   },
+   {
+    "cas": "Signature non vue (empreinte sans signature vue en config), ou PDF sans signature (projet)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (source de signature vide, signature vue avant la décision ou dans le futur)"
+   },
+   {
+    "cas": "PV d'une autre SCI placé par erreur sous l'empreinte d'une SCI (SIREN du fait ≠ SIREN de la SCI en config)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (SIREN différent)"
+   },
+   {
+    "cas": "Parts imprimées sur la ligne de l'entité ≠ parts lues dans les comptes de la SCI",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (parts imprimées ≠ parts lues)"
+   },
+   {
+    "cas": "Fait rangé mais refait faux ou incomplet (accord absent, un seul agent, date de lecture future, texte non vérifié parce qu'une annexe scannée ajoute de l'OCR)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 et qp-ag-6 (fait rangé revalidé à la lecture : champ manquant refusé)"
+   },
+   {
+    "cas": "Ligne de quote-part coupée par un en-tête de page ou de signature électronique",
+    "fait": false,
+    "raison": "aucun test d'une ligne coupée par un en-tête : phraseDansTexte exige les mots dans l'ordre (tests/fait-lu.test.js), un en-tête intercalé n'a pas de test propre"
+   },
+   {
+    "cas": "Deux empreintes listées en config pour la même SCI et le même exercice (PV rectificatif)",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (deux PV listés : plusieurs PV)"
+   },
+   {
+    "cas": "Raison de la case 350 (corrections fiscales N-1) quand le PV est lu",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-6 (raison de la ligne sci-n1 sans « PV de l'AG … non lu », toujours « imposition en N-1 non contrôlée »)"
+   },
+   {
+    "cas": "Produit 761 de l'appli différent du grand livre du cabinet après preuve",
+    "fait": false,
+    "raison": "comparaison au grand livre du cabinet non changée par ce lot ; écart éventuel du 761 vu en base après la mise en ligne et dit à Franck (consigne 17)"
+   },
+   {
+    "cas": "Quote-part de perte : ligne d'associé « soit - … euros » (signe imprimé) ou sans signe",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-2 (quote-part de signe contraire au résultat refusée) ; qp-ag-5 (perte jamais prouvée)"
+   },
+   {
+    "cas": "Statut de la SCI après preuve, et SCI en perte à prouver",
+    "fait": true,
+    "preuve": "node --test tests/chelsy-qp-ag.test.js : qp-ag-3 (statut prouvé sur 761 seul) ; qp-ag-5 (statut à prouver sur les comptes du sens) ; tests/chelsy-c2-sci-c.test.js C2-SCI-C-3"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 et qp-ag-6",
+   "service_sature": "non testé dans ce lot : la lecture des faits passe par faits.lire, dont l'erreur remonte comme pour les autres jeux (api/_compta_journal_entite.js) ; MOYEN 2 de la relecture",
+   "donnee_absente": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (aucun PV, fait absent, statuts absents, FEC N-1 absent)"
+  },
+  "tests": "npm test : voir le passage de recette"
+ },
+ "regles_comptables": [
+  "chelsy-qp-sci-decision-ag"
+ ],
+ "regles_en_attente": [
+  {
+   "id": "chelsy-quotes-parts-sci",
+   "raison": "cas sans PV lu (écriture au 31/12 « à prouver ») : l'expert-comptable Sonnet E24 demande aucune écriture et une alerte « PV à fournir » ; lot à part"
+  }
+ ],
+ "controle_en_ligne": "après la mise en ligne : faits pv-sci de Trident et des 3M rangés par deux lectures, robot Journal CHELSY 2025, puis lecture en base par clé exacte : OD QP datées 2025-06-30, ligne 761 « prouve », ligne 455 et écriture « a-prouver », raison 350 sans « PV non lu » ; rien modifié ni envoyé"
+}
