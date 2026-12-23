@@ -5,17 +5,20 @@
 //   POST /api/compta?op=archive&an=AAAA  { mode: 'etat' } | { mode: 'copier', sha, taille, quickXor } | { mode: 'noter', copies: [...] }
 // Le robot n'envoie qu'une empreinte, une taille et l'empreinte Microsoft lues par lui : jamais un identifiant, un nom ni un dossier.
 // Écrit une seule clé : archive-pieces:<an> { garder_jusqu_au, copies: { <sha>: { taille, quickXor, le } }, maj }. Rien n'est jamais supprimé.
-// Copie de sécurité dans le même OneDrive, pas un archivage légal. Cas : docs/lancements/LOT-74a-archive.json.
+// Lot 74b : s'y ajoute tout document (fiche doc:) cité par le dernier jeu de chaque robot de l'exercice : sociétés, relevés de banque.
+// Copie de sécurité dans le même OneDrive, pas un archivage légal. Cas : docs/lancements/LOT-74a-archive.json et LOT-74b-archive-societes.json.
 import { createRequire } from 'node:module';
 import { dossierProfil } from './_config.js';
 import { nomArchive, empreinteDuNom } from './_archive_nom.js';
 import { g, cheminApi } from './_jsonsur.js';
 import { lienFichier } from './_onedrive_lien.js';
-import { piecesDeLAnnee } from './_compta_base.js';
+import { piecesDeLAnnee, faitsDe } from './_compta_base.js';
 import { depotSupabase } from './_pieces.js';
 
 const req = createRequire(import.meta.url);
 const CFG = req('../config/archive.json');
+const CLASSEMENTS = Object.keys(req('../config/classement-entites.json').entites).map((e) => `classement-${e.toLowerCase()}`);
+const VIREMENT_INTERNE = 8; // famille de preuve (config/classement-entites.json) : prouvé par les relevés des deux comptes
 const G = 'https://graph.microsoft.com/v1.0';
 const SHA = /^[0-9a-f]{64}$/;
 export const cleArchive = (/** @type {number} */ an) => `archive-pieces:${an}`;
@@ -24,7 +27,7 @@ const annee = (/** @type {any} */ an) => Number.isInteger(an) && an >= 2000 && a
 
 /** erreur à code fixe (journal public) */
 class Arret extends Error {}
-const CODES = ['aucune-piece', 'liens-absents', 'dossier-partage', 'liste-incomplete', 'dossier-non-cree', 'acces-refuse'];
+const CODES = ['aucune-piece', 'aucun-jeu', 'jeu-absent', 'liens-absents', 'dossier-partage', 'liste-incomplete', 'dossier-non-cree', 'acces-refuse'];
 /** @param {any} e @returns {string} */
 const codeDe = (e) => (e instanceof Arret && CODES.includes(e.message) ? e.message : e && e.reconnect ? 'acces-refuse' : 'injoignable');
 
@@ -66,7 +69,62 @@ async function lirePieces(depot, an) {
     if (!parSha.has(p.empreinte_fichier)) parSha.set(p.empreinte_fichier, new Map());
     /** @type {Map<string, string>} */ (parSha.get(p.empreinte_fichier)).set(p.fichier, String(p.nom || ''));
   }
-  return { pieces, parSha, sans: sans.size };
+  const jeux = await documentsDesJeux(depot, an);
+  for (const [sha, { nom, ids }] of jeux.docs) {
+    if (!ids.size) { sans.add(`fiche ${sha}`); continue; }
+    const m = parSha.get(sha) || new Map();
+    for (const id of ids) if (!m.has(id)) m.set(id, nom);
+    parSha.set(sha, m);
+  }
+  return { pieces, parSha, sans: sans.size, jeux: { documents: jeux.docs.size, reliees: jeux.reliees, docSansFiche: jeux.docSansFiche, relieesSansDoc: jeux.relieesSansDoc, sansClassement: jeux.sansClassement } };
+}
+
+/** documents cités par le dernier jeu de chaque robot de l'exercice : empreinte → { nom, ids OneDrive }. Un document = une empreinte qui a
+ * une fiche doc: ; écrite « doc:<empreinte> » ou « compte|<empreinte>|rang » (relevé d'une ligne) sans fiche = comptée, jamais tue.
+ * @param {any} depot @param {number} an */
+async function documentsDesJeux(depot, an) {
+  const faits = faitsDe(depot);
+  if (!faits) throw new Arret('aucun-jeu');
+  const [derniers, fiches] = await Promise.all([faits.derniersJeux(an), faits.fichesDocuments()]);
+  if (!derniers.size) throw new Arret('aucun-jeu');
+  const lus = await faits.lire([...derniers.values()]);
+  /** @type {Map<string, { nom: string, ids: Set<string> }>} */ const connus = new Map(), docs = new Map();
+  for (const { cle, valeur } of fiches) {
+    const sha = cle.split(':')[1], d = connus.get(sha) || { nom: String((valeur && valeur.nom) || ''), ids: new Set() };
+    for (const id of (valeur && valeur.sources) || []) if (id) d.ids.add(String(id));
+    connus.set(sha, d);
+  }
+  /** @type {Set<string>} */ const sansFiche = new Set();
+  for (const jeu of derniers.values()) {
+    const v = lus.get(jeu);
+    if (!v || typeof v !== 'object') throw new Arret('jeu-absent');
+    for (const m of JSON.stringify(v).matchAll(/(doc:|\||(?<![0-9a-f]))([0-9a-f]{64})(?![0-9a-f])(\|)?/g)) {
+      const d = connus.get(m[2]);
+      if (d) docs.set(m[2], d); else if (m[1].startsWith('doc') || (m[1] === '|' && m[3])) sansFiche.add(m[2]);
+    }
+    identifiants(v, connus);
+  }
+  let reliees = 0, relieesSansDoc = 0, sansClassement = 0;
+  for (const robot of CLASSEMENTS) {
+    const v = lus.get(String(derniers.get(robot)));
+    if (!v || !Array.isArray(v.lignes) || !Array.isArray(v.colonnes)) { sansClassement++; continue; }
+    const [statut, famille, preuve] = ['statut', 'famille', 'preuve'].map((c) => v.colonnes.indexOf(c));
+    if (statut < 0 || famille < 0 || preuve < 0) { sansClassement++; continue; }
+    for (const l of v.lignes) {
+      if (l[statut] !== 'reliee') continue;
+      reliees++;
+      if (Number(l[famille]) !== VIREMENT_INTERNE && !(String(l[preuve] ?? '').match(/[0-9a-f]{64}/g) || []).some((s) => docs.has(s))) relieesSansDoc++;
+    }
+  }
+  return { docs, docSansFiche: sansFiche.size, reliees, relieesSansDoc, sansClassement };
+}
+/** un original redéposé a un nouvel identifiant, écrit seulement dans le jeu à côté du document ({ doc, id }) : ajouté aux sources
+ * @param {any} v @param {Map<string, { ids: Set<string> }>} connus */
+function identifiants(v, connus) {
+  if (!v || typeof v !== 'object') return;
+  const d = typeof v.doc === 'string' && typeof v.id === 'string' && /^[A-Z0-9!]{10,}$/.test(v.id) && connus.get(v.doc.split(':')[1]);
+  if (d) d.ids.add(v.id);
+  for (const x of Object.values(v)) identifiants(x, connus);
 }
 /** nom d'une nouvelle copie : extension du premier original ; une copie présente se reconnaît à son empreinte, pas à son extension @param {string} sha @param {Map<string, string>} sources */
 const nomDe = (sha, sources) => nomArchive(sha, sources.get([...sources.keys()].sort()[0]));
@@ -92,6 +150,18 @@ async function listerCopies(at, id) {
     url = r['@odata.nextLink'] || '';
   }
   return out;
+}
+/** liste gardée 5 minutes pour relire les copies seulement : jamais avant une demande de copie ni une note, oubliée à chaque état
+ * @type {WeakMap<object, { an: number, le: number, v: Promise<Map<string, { id: string }>> }>} */
+const LISTES = new WeakMap();
+/** @param {any} depot @param {string} at @param {number} an @returns {Promise<Map<string, { id: string }>>} */
+function copiesGardees(depot, at, an) {
+  const a = LISTES.get(depot);
+  if (a && a.an === an && Date.now() - a.le < GARDE_MS) return a.v;
+  const v = dossierArchive(at, an).then((d) => (d ? listerCopies(at, d.id) : new Map()));
+  LISTES.set(depot, { an, le: Date.now(), v });
+  v.catch(() => LISTES.delete(depot));
+  return v;
 }
 /** crée le dossier, niveau par niveau ; un niveau déjà là (409) est gardé @param {string} at @param {number} an @param {(ms: number) => Promise<any>} dormir */
 async function creerDossier(at, an, dormir) {
@@ -120,7 +190,7 @@ export async function lienArchive(quoi, sha, an, { at, depot = depotParDefaut(),
       id = [...sources.keys()].sort()[rang];
       if (!id) return { ok: false, erreur: 'plus-de-source' };
     } else {
-      const d = await dossierArchive(at, an), c = d && (await listerCopies(at, d.id)).get(String(sha));
+      const c = (await copiesGardees(depot, at, an)).get(String(sha));
       if (!c) return { ok: false, erreur: 'introuvable' };
       id = c.id;
     }
@@ -134,22 +204,23 @@ export async function lienArchive(quoi, sha, an, { at, depot = depotParDefaut(),
 export async function repondreArchive(corps, an, { at, depot = depotParDefaut(), maintenant = () => new Date().toISOString(), dormir = dormirVrai }) {
   if (!annee(an) || !corps || !['etat', 'copier', 'noter'].includes(corps.mode)) return { ok: false, code: 'demande-illisible' };
   try {
-    const { pieces, parSha, sans } = await piecesNotees(depot, an, corps.mode === 'etat');
-    if (corps.mode === 'etat') return await etat({ at, depot, an, pieces, parSha, sans });
+    if (corps.mode === 'etat') LISTES.delete(depot);
+    const { pieces, parSha, sans, jeux } = await piecesNotees(depot, an, corps.mode === 'etat');
+    if (corps.mode === 'etat') return await etat({ at, depot, an, pieces, parSha, sans, jeux });
     if (corps.mode === 'copier') return await copier({ at, an, parSha, demande: corps, dormir });
     return await noter({ at, depot, an, parSha, copies: corps.copies, maintenant });
   } catch (e) { return { ok: false, code: codeDe(e) }; }
 }
 
-/** @param {{ at: string, depot: any, an: number, pieces: any[], parSha: Map<string, Map<string, string>>, sans: number }} p */
-async function etat({ at, depot, an, pieces, parSha, sans }) {
+/** @param {{ at: string, depot: any, an: number, pieces: any[], parSha: Map<string, Map<string, string>>, sans: number, jeux: Record<string, number> }} p */
+async function etat({ at, depot, an, pieces, parSha, sans, jeux }) {
   const [l, reg] = await Promise.all([depot.etatLire(`base-liens:${an}`), depot.etatLire(cleArchive(an))]);
   if (!l || !Array.isArray(l.liens) || !l.liens.length) throw new Arret('liens-absents');
   const d = await dossierArchive(at, an), copies = d ? await listerCopies(at, d.id) : new Map(), notees = (reg && reg.copies) || {};
   const cles = new Set(pieces.map((p) => p.cle));
   // même règle que compta/preuves/raisons.js › relie : ligne de banque OU compte rendu de gérant
   const liees = new Set(l.liens.filter((/** @type {any} */ x) => x && (x.ligne || x.gerant)).map((/** @type {any} */ x) => String(x.piece)));
-  return { ok: true, pieces: pieces.length, liees: liees.size, lieesSansPiece: [...liees].filter((c) => !cles.has(c)).length, sansEmpreinte: sans,
+  return { ok: true, pieces: pieces.length, liees: liees.size, lieesSansPiece: [...liees].filter((c) => !cles.has(c)).length, sansEmpreinte: sans, ...jeux,
     fichiers: [...parSha.keys()].map((sha) => ({ sha, copie: copies.has(sha), notee: Object.hasOwn(notees, sha) })) };
 }
 

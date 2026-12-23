@@ -1,5 +1,5 @@
 {
- "_note": "Archive des pièces (étape 74, lot 74a-archive) : copie de sécurité de chaque pièce notée d'un exercice, dans le même OneDrive. dossier = sous le dossier « claude » de config/profil.json, un sous-dossier par exercice. annees = durée de conservation après la clôture : la plus longue des deux règles écrites ici. Rien ne supprime une copie, ni avant ni après.",
+ "_note": "Archive des pièces (étape 74, lot 74a-archive) : copie de sécurité de chaque pièce notée d'un exercice et de chaque document cité par les robots (lot 74b), dans le même OneDrive. dossier = sous le dossier « claude » de config/profil.json, un sous-dossier par exercice. annees = durée de conservation après la clôture : la plus longue des deux règles écrites ici. Rien ne supprime une copie, ni avant ni après.",
  "dossier": "Archive des pièces",
  "annees": 10,
  "textes": [

@@ -61,6 +61,15 @@ export async function jugerStatut(/** @type {number} */ an, appel = appli, log =
   return r.sansSource || r.statutsVides ? 1 : 0;
 }
 
+/** action 40 (lot e40-1) : statut de chaque case de l'action 40 (jeu « cases40 »), après « statutbic » ; « à prouver » et écarts sont
+ * des constats ; code 1 si l'appli refuse ou si une case reste sans statut */
+export async function jugerCases40(/** @type {number} */ an, appel = appli, log = console.log) {
+  const r = await appel(`op=avisfaits&an=${an}&sorte=cases40`, {});
+  if (!r.ok) { log(`::error::Cases de l'action 40 ${an} : ${sansChiffre(r.erreur)}`); return 1; }
+  log(`Cases de l'action 40 ${an} : ${r.cases} case(s) dont ${r.eco} bloc(s) d'économie collaborative, ${r.justes} justes, ${r.ecarts} écarts, ${r.aProuver} à prouver (dont ${r.attente29} en attente de l'étape 29), ${r.sansStatut} sans statut${r.deja ? ' (inchangé)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  return r.sansStatut ? 1 : 0;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const an = Number((process.argv.find((a) => a.startsWith('--an=')) || '').slice(5));
   if (!Number.isInteger(an)) { console.log('::error::--an=AAAA obligatoire'); process.exit(1); }
@@ -69,6 +78,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   (async () => {
     let c = 0; for (const sorte of SORTES) c = Math.max(c, await rangerAvis(an, appli, console.log, texteDuPdf, sorte));
     await rangerAvis(an - 1, appli, console.log, texteDuPdf, 'avis');
-    return Math.max(c, await jugerCases41(an), await jugerStatut(an));
+    const c41 = await jugerCases41(an), cs = await jugerStatut(an);
+    return Math.max(c, c41, cs, await jugerCases40(an));
   })().then((c) => process.exit(c)).catch((e) => { console.log(`::error::papiers fiscaux : ${sansChiffre(e.message)}`); process.exit(1); });
 }

@@ -194,7 +194,19 @@ export function creerFaits(stockage) {
       const v = (await stockage.lire([cle])).get(cle);
       verifier(v !== undefined, `fin ${der.cle} : jeu ${String(cle).slice(0, 40)} introuvable`);
       return { cle, valeur: v };
-    }
+    },
+    // lot 74b : jeu désigné par la dernière fin de CHAQUE robot de l'exercice, et toutes les fiches de documents (lecture seule)
+    /** @param {number} exercice @returns {Promise<Map<string, string>>} robot → clé du jeu */
+    async derniersJeux(exercice) {
+      const fins = /** @type {Map<string, { cle: string, jeu: string }>} */ (new Map());
+      for (const { cle, valeur } of await tranche('fin:')) {
+        const [, robot, an] = cle.split(':'), a = fins.get(robot);
+        if (Number(an) === exercice && (!a || cle > a.cle)) fins.set(robot, { cle, jeu: String(valeur && valeur.jeu) });
+      }
+      return new Map([...fins].map(([robot, x]) => [robot, x.jeu]));
+    },
+    /** @returns {Promise<{ cle: string, valeur: any }[]>} */
+    fichesDocuments: () => tranche('doc:')
   };
 }
 

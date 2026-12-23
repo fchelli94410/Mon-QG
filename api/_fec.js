@@ -108,8 +108,9 @@ export function provisionsDepuisFEC(r, { an } = {}) {
 
 // Export FEC conforme (A.47 A-1 LPF) : 18 colonnes dans l'ordre, tabulation, dates AAAAMMJJ, virgule décimale, une écriture = débit total = crédit total.
 // ecritures : [{ journal, journalLib, num, date:'AAAA-MM-JJ', piece, pieceDate, lib, lignes:[{compte, compteLib, debit, credit}] }] (montants en centimes entiers)
-/** @param {any[]} ecritures @param {{ an?: number | string }} [opts] */
-export function genererFEC(ecritures, { an } = {}) {
+// Lot fec-forme-1 : brouillard = aucune valeur de remplacement (libellé de journal, date de pièce) et ValidDate vide : rien n'est encore validé.
+/** @param {any[]} ecritures @param {{ an?: number | string, brouillard?: boolean }} [opts] */
+export function genererFEC(ecritures, { an, brouillard = false } = {}) {
   const erreurs = [];
   const d8 = (s) => String(s || '').replace(/-/g, '');
   const eur = (c) => { const n = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(n / 100) + ',' + String(n % 100).padStart(2, '0'); };
@@ -121,7 +122,7 @@ export function genererFEC(ecritures, { an } = {}) {
     if (!Number.isInteger(d) || !Number.isInteger(c) || d !== c) { erreurs.push(`écriture ${e.num} : déséquilibrée (${d} / ${c} c)`); continue; }
     for (const l of e.lignes) {
       if (!/^\d{3,}$/.test(String(l.compte))) { erreurs.push(`écriture ${e.num} : compte illisible`); continue; }
-      L.push([e.journal, e.journalLib || e.journal, e.num, d8(e.date), l.compte, l.compteLib || '', l.aux || '', l.aux ? (l.auxLib || '') : '', e.piece || '', d8(e.pieceDate || e.date), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), l.lettrage || '', '', d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
+      L.push([e.journal, e.journalLib || (brouillard ? '' : e.journal), e.num, d8(e.date), l.compte, l.compteLib || '', l.aux || '', l.aux ? (l.auxLib || '') : '', e.piece || '', d8(e.pieceDate || (brouillard ? '' : e.date)), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), l.lettrage || '', '', brouillard ? '' : d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
     }
   }
   return { texte: L.join('\n') + '\n', erreurs };
