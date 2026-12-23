@@ -116,16 +116,20 @@ test('72a-8 : config/prives.json : chaque chemin existe dans son fichier, emprei
 });
 
 test('72a-9 : lectures directes d’un fichier listé : même pose que api/_config.js, ou réglage sans montant nommé ici', () => {
-  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse', 'api/_sites_preuves.js:essaisRobotDepuis', 'compta/preuves/prets-interets.js:raisons_prets', 'compta/preuves/classement.mjs:const cfgLiasse', 'scripts/export-compta.mjs:const conf = new URL'];
+  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], parts = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse', 'api/_sites_preuves.js:essaisRobotDepuis', 'compta/preuves/prets-interets.js:raisons_prets', 'compta/preuves/classement.mjs:const cfgLiasse', 'scripts/export-compta.mjs:const conf = new URL'];
   for (const dossier of ['api', 'compta', 'robots', 'scripts']) for (const f of readdirSync(new URL(`../${dossier}`, import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => /\.m?js$/.test(x) && !x.includes('node_modules') && x !== '_config.js')) {
     readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => {
       const nom = (re.exec(l.replace(/typeof import\([^)]*\)/g, '')) || [])[1];
+      if (/biens_a_part/.test(l.replace(/^\s*(?:\/\/|\/?\*).*/, ''))) parts.push(`${dossier}/${f}`);
+      if (nom === 'fin-lmnp.json' && `${dossier}/${f}` !== 'api/_brut.js') return; // lot 72i : seules les parts d’un avis commun sont privées, voir « parts »
       if (!nom || sansMontant.some((x) => `${dossier}/${f}` === x.split(':')[0] && l.includes(x.split(':')[1]))) return;
       (l.includes(`garder('${nom}', `) && l.includes(`poser('${nom}', req(`) ? vues : fautes).push(`${dossier}/${f}:${i + 1}`);
     });
   }
   assert.deepEqual(fautes, []);
-  assert.equal(vues.length, 7, 'les sept lectures connues (perso deux fois, api/_brut.js quatre fois, api/_sites_depart.js) sont bien vues par ce test');
+  assert.deepEqual([...new Set(parts)], ['compta/preuves/impots-taxes.js'], 'fin-lmnp.json : un seul fichier lit les parts, avec le jeu');
+  assert.doesNotMatch(readFileSync(new URL('../compta/preuves/impots-taxes.js', import.meta.url), 'utf8'), /config\/fin-lmnp\.json'\)/);
+  assert.equal(vues.length, 8, 'les huit lectures connues (perso deux fois, api/_brut.js cinq fois, api/_sites_depart.js) sont bien vues par ce test');
   const lus = [...readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8').matchAll(/cfgLiasse\b(?! =)(\.\w+)?/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(lus)], ['.prets'], 'le robot « Classement » ne lit que les prêts, publics');
   assert.match(readFileSync(new URL('../api/_config.js', import.meta.url), 'utf8'), /const lire = \(f\) => poser\(f, FICHIERS\[f\]\(\)\);/);
@@ -137,9 +141,9 @@ test('72a-10 : construction lancée par Vercel, son échec arrête la mise en li
   assert.equal(sansEffet('scripts/cadence.mjs'), true);
 });
 
-test('72c-1 : les quatorze fichiers listés (perso, FCI, Chelsy, LMNP, commun, écarts, pointage, tri, sites, liasses déposées, profil, boîtes, demandes, sociétés) : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
+test('72c-1 : les quinze fichiers listés (perso, FCI, Chelsy, LMNP, commun, écarts, pointage, tri, sites, liasses déposées, profil, boîtes, demandes, sociétés, parts d’un avis de taxe) : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
   const genere = lireJson('api/_prive_genere.json');
-  assert.deepEqual(Object.keys(PRIVES).sort(), ['boites.json', 'chelsy.json', 'commun.json', 'decisions-ecarts.json', 'demandes.json', 'fci.json', 'gestion.json', 'liasses-deposees.json', 'lmnp.json', 'perso.json', 'pointage.json', 'profil.json', 'sites-depart.json', 'tri.json']);
+  assert.deepEqual(Object.keys(PRIVES).sort(), ['boites.json', 'chelsy.json', 'commun.json', 'decisions-ecarts.json', 'demandes.json', 'fci.json', 'fin-lmnp.json', 'gestion.json', 'liasses-deposees.json', 'lmnp.json', 'perso.json', 'pointage.json', 'profil.json', 'sites-depart.json', 'tri.json']);
   assert.doesNotMatch(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'), /(?<!\d)\d{9,}(?!\d)/, 'aucun numéro de compte');
   for (const [nom, { chemins }] of Object.entries(PRIVES)) {
     const c = lireJson('config/' + nom), j = genere[nom], attendu = structuredClone(c), listes = new Set(chemins.map((ch) => (acces(c, ch) || { rang: ch }).rang));
@@ -207,7 +211,7 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
     for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
     const r = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json, decisions-ecarts\.json, pointage\.json, tri\.json, sites-depart\.json, liasses-deposees\.json, profil\.json, boites\.json, demandes\.json, gestion\.json vide sans son jeu : mise en ligne arrêtée/);
+    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json, decisions-ecarts\.json, pointage\.json, tri\.json, sites-depart\.json, liasses-deposees\.json, profil\.json, boites\.json, demandes\.json, gestion\.json, fin-lmnp\.json vide sans son jeu : mise en ligne arrêtée/);
     assert.equal(existsSync(join(d, 'api/_prive_genere.json')), false);
     const f = join(d, 'config/lmnp.json'), lu = readFileSync(f, 'utf8'), renomme = lu.replace(/"id": ?"arles"/, '"id":"renomme"'); // identifiant renommé : refus avant même de lire la base
     assert.notEqual(renomme, lu);
@@ -289,7 +293,7 @@ test('72d-2 : les essais des sociétés sont sautés dès qu’un seul des deux 
 test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, chaque bloc retiré s’arrête à la lecture', () => {
   const code = `import { registerHooks } from 'node:module';
     registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
-    const C = await import('./api/_config.js'), { PRIVES, acces, garder: G } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN, 'pointage.json': C.POINTAGE, 'tri.json': C.TRI, 'profil.json': C.PROFIL, 'boites.json': C.BOITES, 'demandes.json': C.DEMANDES, 'gestion.json': C.GESTION, 'sites-depart.json': (await import('./api/_sites_depart.js')).departLu(), 'liasses-deposees.json': (await import('./api/_brut.js')).LIASSES_BRUT, 'decisions-ecarts.json': G('decisions-ecarts.json', JSON.parse((await import('node:fs')).readFileSync('config/decisions-ecarts.json', 'utf8'))) }, lus = [];
+    const C = await import('./api/_config.js'), { PRIVES, acces, garder: G } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN, 'pointage.json': C.POINTAGE, 'tri.json': C.TRI, 'profil.json': C.PROFIL, 'boites.json': C.BOITES, 'demandes.json': C.DEMANDES, 'gestion.json': C.GESTION, 'fin-lmnp.json': (await import('./api/_brut.js')).FIN_LMNP_BRUT, 'sites-depart.json': (await import('./api/_sites_depart.js')).departLu(), 'liasses-deposees.json': (await import('./api/_brut.js')).LIASSES_BRUT, 'decisions-ecarts.json': G('decisions-ecarts.json', JSON.parse((await import('node:fs')).readFileSync('config/decisions-ecarts.json', 'utf8'))) }, lus = [];
     for (const [nom, { chemins }] of Object.entries(PRIVES)) for (const ch of chemins) {
       try { const a = acces(R[nom], ch); void a.parent[a.cle]; lus.push(nom + ' › ' + ch); } catch (e) { if (!/réglage privé non lu/.test(e.message)) lus.push(nom + ' › ' + ch + ' : autre erreur'); }
     }

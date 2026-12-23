@@ -776,9 +776,7 @@
    "type": "bien",
    "gestion": "Conciergerie arlésienne (courte durée)",
    "micro": {"type": "tourisme", "classe": null, "source": "aucune décision de classement trouvée le 13/12/2026 (chercher_document : seulement le mail « Classez votre logement ! » du 10/12/2025) : compté non classé, à vérifier ; n° d'enregistrement 1300400270017"},
-   "reconnaitre": {
-    "re": "arles|allovoisins|conciergerie|ana[iï]s"
-   },
+   "reconnaitre": null,
    "entite": {
     "re": "arles|borie",
     "f": ""
