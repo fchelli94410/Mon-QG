@@ -2,6 +2,8 @@ Verdict : pro
 
 # Règle lmnp-sans-justificatif, jugée le 23/12/2026 par l'agent a48254990a79f005e (expert-comptable, ni auteur ni relecteur du code)
 
+Choix lmnp-sans-justificatif : pro (expert-comptable, agent a48254990a79f005e)
+
 Choix : Dépense réelle de la location meublée, payée depuis un compte suivi (débit lu sur le relevé), dont le justificatif reste introuvable après recherche : elle peut être comptée en charge au seul choix et au risque du loueur, qui la valide ligne par ligne en écrivant le logement, la nature et l'année de la charge. Aucun texte lu ne donne un droit à déduire sans pièce : l'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables. Montant toutes taxes comprises (franchise en base, aucune TVA déduite), listé et totalisé à part, jamais « prouvé », annulable, avertissement affiché. Comptes : fourniture consommable 6063 et réparation d'entretien 6152 (dépense entière de 500 € toutes taxes comprises au plus, prudence interne) ; eau, énergie 6061 ; internet, téléphone 626 ; assurance du logement 616. Jamais : meuble, équipement, amélioration, nature « autre », part privée possible, prêt et son assurance, impôt, recette, amende, remboursement possible, montant déjà en charge, charge d'une autre année. Sans validation : non déduite (« repli-prudent »). Ne change pas une déclaration déposée.
 
 Source : BOI-BIC-CHG-10-20-20, § 1, 10 et 40 (version en vigueur du 19/05/2014) ; BOI-BIC-CHG-10 (23/01/2019), conditions générales
