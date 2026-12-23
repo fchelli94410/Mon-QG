@@ -176,7 +176,7 @@ test('tableaux « ca » successifs : différés non raccordés = rien de partag�
   const t1 = CA(100000, [['2031-01-05', 10000, 100], ['2031-02-05', 90], ['2031-03-05', 10000, 180]]), sans = CA(100000, [['2031-01-05', 10000, 100], ['2031-02-05', 0, 90], ['2031-03-05', 10000, 90], ['2032-01-05', 10000, 80]]);
   const avec = CA(100000, [['2031-01-05', 10000, 100], ['2031-02-05', 90], ['2031-03-05', 10000, 180, 90], ['2032-01-05', 10000, 80]]), l = [['p1', '2031-01-05', -10100], ['p1', '2031-03-05', -10180]];
   refuse(J(l, per, { t1, t2: sans }), /non raccordés/); refuse(J(l, per, { t1: sans, t2: avec }), /non raccordés/);
-  refuse(J(l, per, { t1, t2: ['ECHEANCE DE 05/03/2031   101,80   100,00   1,80   800,90', 'ECHEANCE DE 05/01/2032   100,80   100,00   0,80   700,90'].join('\n') }), /./);
+  refuse(J(l, per, { t1, t2: ['ECHEANCE DE 05/03/2031   101,80   100,00   1,80   800,90', 'ECHEANCE DE 05/01/2032   100,80   100,00   0,80   700,90'].join('\n') }), /./); // inventé
   const j = J(l, per, { t1, t2: avec }); assert.equal(pret(j).complet, true); assert.equal(solde(j, '661900'), 100 + 90 + 90); assert.equal(pret(j).ecart_restant_du, 0);
 });
 
