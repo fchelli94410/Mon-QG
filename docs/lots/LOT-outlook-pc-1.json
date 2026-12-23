@@ -1,0 +1,66 @@
+{
+  "lot": "outlook-pc-1",
+  "objet": "robot du PC : mails d'Outlook lus même si l'installation d'Office est incomplète",
+  "auteur": "Claude Opus (fil du PC, documents 2025)",
+  "relecteur": "agent indépendant (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6c771570fa08e184fef4654aa5b2468b2dda6938",
+  "relu": "3bd3c3850285d2202e44838f00df4fa4b7b1273e",
+  "rapport": "docs/lots/LOT-outlook-pc-1-relecture.md",
+  "rapport_sha256": "e9e970b048f541a964381b41f21a91fd08e3bd8fe13a55937ce62bb2c43b4c06",
+  "fin": {
+    "points": [
+      {
+        "demande": "Le robot de 3 h du PC lit les mails d'Outlook chaque nuit : la nuit du 23/12, comme celles des 9, 11 et 17/12, il a lu 0 mail (contrôle du passage de 3 h demandé au fil du PC)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » ; lecture réelle : 3 723 mails, 17 pièces ; la nuit de 3 h le fera une fois en ligne"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Outlook fermé, clé d'interface absente du registre (nuit du 23/12)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » ; lecture réelle : 3 723 mails, 17 pièces"
+      },
+      {
+        "cas": "Outlook déjà ouvert sur le PC de Franck",
+        "fait": true,
+        "preuve": "lecture seule : aucun appel de déplacement, d'envoi ni de suppression dans les scripts ; pas de fermeture d'Outlook"
+      },
+      {
+        "cas": "Outlook ne répond vraiment pas",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » ; code 1 déjà testé par « panne d'un site » (D483)"
+      },
+      {
+        "cas": "Boîtes ouvertes mais aucun mail lu sur 30 jours",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » : dernière ligne du script, code 1 à 0 mail"
+      },
+      {
+        "cas": "Mails lus mais aucune pièce nouvelle (nuit du 20/12 : 3 563 mails, 0 pièce)",
+        "fait": true,
+        "preuve": "le code 1 dépend des mails lus, pas des pièces : tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom »"
+      },
+      {
+        "cas": "Code de connexion envoyé par mail (pc/code-mail.mjs) : même appel, même panne",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » ; lecture réelle par Stores : 227 mails, aucun code écrit"
+      },
+      {
+        "cas": "Pièces des nuits ratées",
+        "fait": true,
+        "preuve": "lecture réelle du 23/12 sur 30 jours : 17 pièces reprises"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "boîte ou dossier illisible : passé, les autres sont lus (inchangé)",
+      "service_sature": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » : Outlook muet, code 1",
+      "donnee_absente": "tests/robot-pc-bilan.test.js : « D484 : Outlook lu par le nom » : 0 mail, code 1"
+    },
+    "tests": "7247 tests lancés sur le PC (version 8d751cf5, puis une ligne de DECISIONS.md changée) : aucun échec de plus que la version de départ (105 échecs propres à Windows) ; 3 fichiers de tests d'écran pas lancés sur le PC",
+    "retour_arriere": "retirer le commit : l'ancien appel revient, aucune donnée changée",
+    "controle_en_ligne": "nuit suivante : journal, « mails lus » plus grand que 0"
+  }
+}
