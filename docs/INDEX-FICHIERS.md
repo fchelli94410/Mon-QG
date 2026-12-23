@@ -11,6 +11,7 @@
 | `api/_compta_faits_fec.js` | Lot base 2 (21/12) : range le FEC du cabinet de l'exercice en faits « fec » (api/_faits.js), op POST fecfaits du robot « Comptes intermédiaires » ; rien téléchargé ni écrit si le jeu actif vient du même fichier |
 | `api/_compta_faits_entite.js` | Lot C1 (21/12) : range le grand livre du cabinet et le relevé annuel de DAT d'une entité en faits (jeux « gl-<e> », « dat-<e> »), op POST piecesentite du robot « Journal de banque », échange en deux temps (lu une fois) |
 | `api/_compta_journal_entite.js` | Lot C1 (21/12) : journal en partie double d'une entité pour l'exercice (compta/faits/journal-entite.js) rangé en jeu « journal-<e> », op POST journalentite du robot « Journal de banque » ; lit la base seulement |
+| `api/_compta_justes.js` | Lot e48-1 (23/12) : « X justes sur Y » de la liasse par entité et année (vue=justes de /api/compta-etat, page /justes) ; X et Y = justes() de la métrique 13, lignes de chercherLiasseEntite ou base-liasse ; fraîcheur la plus stricte (a_jour, perime() récursif, liasseFraiche) ; calcul périmé = aucune case juste |
 | `api/_compta_journal_lmnp.js` | Lot A77d (actions 77 et 63) : lit la base, passe ses entrées au journal LMNP et à la comparaison au FEC du cabinet, range `base-journal-lmnp:<an>` et `base-fec-comptes:<an>` ; op POST journallmnp du robot « Classement » |
 | `api/_compta_liasse_entite.js` | Lot C2-2b2 (22/12) : cases de la liasse IS de l'appli (compta/faits/liasse-entite.js › casesEntite) rangées en jeu « liasse-appli-<e> », op POST liasseentite du robot « Journal de banque » ; lit la base seulement ; réponse en compteurs. Lot C2-2b2b-1 : lecture de ce jeu par chercher_base (table liasse, domaine = entité), sans calcul, fraîcheur par clés |
 | `compta/faits/fec.js` | Lot base 2 (21/12) : lecteur pur du FEC : une ligne = un fait imprimé (position + empreinte du texte), jeu « fec » = totaux par compte calculés depuis les faits |
@@ -36,6 +37,8 @@
 | `api/_onedrive_lien.js` | Lot onedrive-direct (22/12) : lien temporaire OneDrive, taille et empreinte d'un fichier déjà contrôlé (ops pdf, piece, piecebien, fec de `api/compta.js` avec `&lien=1`) ; le contenu ne passe plus par l'appli |
 | `api/_compta_garde.js` | Lot 9.1 (21/12, étape 9) : op gardecompta, lecture seule : modes version (VERCEL_GIT_COMMIT_SHA) et mesure (clés, octets, ms par préfixe de la base des faits, un appel par préfixe, plafond explicite = code « plafond ») ; réponse en schéma fermé contrôlé avant l'envoi |
 | `compta/garde/garde.mjs` | Lot 9.1 (21/12, étape 9) : robot « Garde compta » (mesure) : appelle gardecompta préfixe par préfixe ; journal public limité aux noms de la liste fermée, entiers et codes |
+| `tests/e48-justes.test.js` | Lot e48-1 : lecture « justes » (sociétés, location meublée, perso, périmé, illisible, route) et rendu de la page (données inventées) |
+| `tests/e48-justes-ecran.test.js` | Lot e48-1 : page /justes dans Chromium, 390 et 1440 px, case ouverte en moins de 5 s (données inventées) |
 | `tests/compta-garde.test.js` | Lot 9.1 (21/12) : tests de l'op gardecompta (schéma fermé, mesure sur stockageMemoire, plafond), de la table des accès aux ops compta et du journal du garde (données inventées) |
 | `tests/compta-lotA4.test.js` | Lot A-4 (21/12) : lecteurs ligne par ligne des tableaux CA, LCL et LCL numérotés (différés, pauses, lignes ambiguës), intérêts de l'exercice par période, attribution des écritures 661, contrôle de la case 294, config 2025 des prêts (données inventées) |
 | `tests/compta-lotA4-relecture.test.js` | Lot A-4, corrections de la relecture (21/12) : lignes datées non reconnues = tableau illisible, lecteur unique des cases 156 et 294, mises en page réelles (réalisation, déblocage, échéances numérotées, colonnes situées sur la page, dernière échéance soldée), sens des causes d'écart, date de départ du nouveau prêt, version de la liasse (données inventées) |
@@ -407,6 +410,8 @@
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
 | `public/compta.html` | Page /compta (D47) : un seul cadre pour Location meublée, sociétés tenues et Perso, 5 onglets Accueil · Comptes · Papiers · Agenda · Bilan (style v4b validé le 09/12) |
 | `public/compta.css` | Styles de la page /compta (repris des maquettes v4b validées) |
+| `public/justes.html` | Lot e48-1 : page /justes, cases justes de la liasse par entité et année, lecture seule (classes de compta.css) |
+| `public/justes.js` | Lot e48-1 : rendu de la page /justes (corps et choix purs, testés), attente 20 s puis « Réessayer », clic = détail de la case |
 | `public/compta-reglages.html` | D135 : page /reglages-compta (Réglages : Mes comptes, Collecte) |
 | `public/compta-reglages.js` | D135 : écran Réglages : 10 rubriques (2 codées), tableau des comptes filtré par entité, fiche, Collecte avec dernier passage lu dans la fraîcheur |
 | `public/compta-reglages.css` | D135 : styles de l'écran Réglages (maquettes validées le 14/12) |
@@ -648,6 +653,7 @@
 | `config/liasse-dependances.json` | Lot C2-2b1b (22/12) : graphe des totaux de la liasse IS (mêmes formules que centimesIS) et liste des cases qui attendent l'écriture d'IS ; lu par compta/faits/liasse-entite.js ; aucun montant |
 | `compta/preuves/liasse-is-pages.js` | Lots C2-2a1, C2-2a2-x1, x2, y, z1, z2a et C2-2a3a (21/12) : juge de la liasse IS (2033-A par colonnes, B, C I-II-III, D I-A à IV, E effectifs, valeur ajoutée et cadre CVAE, 2065 cadre C) lu sur le texte -layout de la plaquette ; règle R4 (case vide = 0 seulement ancrée et contrôles de page vrais, sinon illisible) ; fonctions pures, ne prouve rien |
 | `compta/faits/liasse-cases.js` | Lot C2-1 (21/12) : charge et contrôle config/liasse-cases.json (doublon, formulaire, minimum) ; compteur « N sur N » (case sans raison, statut hors liste refusé) ; fonctions pures |
+| `compta/preuves/justes-liasse.js` | Lot e48-1 (23/12) : règles de la métrique 13 (justes(), perime(), sourcesDe(), meme()) sorties de tableau-nuit.js, partagées avec l'écran « justes » (api/_compta_justes.js) ; fonctions pures |
 | `compta/faits/liasse-format.js` | Lot e65-format (22/12) : liste des cases du millésime de l'exercice (exercice + 1, sinon erreur nommée) et contrôle de la liasse produite (cases absentes, sans statut, hors liste) ; fonctions pures ; lot e65-branche : appelé par api/_compta_liasse_entite.js (champ « format » du jeu liasse-appli-<e>, texteFormat), ligne à part du robot « Journal de banque » (::warning:: non bloquant) |
 | `config/gestion.json` | Chemins OneDrive et catalogue du moteur « Ce qui manque » commun |
 | `config/perso.json` | Impôt du foyer : déclarations et avis par année |
