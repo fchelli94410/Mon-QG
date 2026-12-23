@@ -82,7 +82,7 @@ test('totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; g
   assert.deepEqual(R.totaux(v), { phrase: null, nombre: 2, sans: 3490, prouve: 1000, deux: 4490, reste: 500 });
   assert.equal(R.totaux(vueDe({ charges: { prouve: -200, sans_justificatif: 100, a_prouver: 0, total: -100 } })).deux, -100);
   assert.match(R.totaux(vueDe({ charges: null })).phrase, /à vérifier/);
-  for (const [code, mot] of [['choix-a-calculer', /vos choix seront pris en compte au prochain calcul/], ['totaux-non-surs', /d’autres points des comptes/], ['pas-calcule', /pas encore calculés/], ['a-recalculer', /recalculés/], ['journal-en-erreur', /échoué/]]) assert.match(R.totaux(vueDe({ a_jour: false, code, charges: null })).phrase, mot);
+  for (const [code, mot] of [['choix-a-calculer', /ils seront refaits au prochain calcul/], ['totaux-non-surs', /d’autres points des comptes/], ['pas-calcule', /pas encore calculés/], ['a-recalculer', /recalculés/], ['journal-en-erreur', /échoué/]]) assert.match(R.totaux(vueDe({ a_jour: false, code, charges: null })).phrase, mot);
   assert.doesNotMatch(R.etat('totaux-non-surs'), /prochain calcul/);
   const g = R.groupes(v, '2031-12-31');
   assert.deepEqual(g.map((/** @type {any} */ x) => [x.titre, x.lignes.length]), [['Compté, sans justificatif', 2], ['Pas encore calculé', 1], ['Pas compté', 1], ['À revoir', 2]]);
@@ -198,7 +198,7 @@ for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`écran ${l} ×
     await appuyer('Perso ou inconnu'); await voir('12,50'); assert.equal(posts[1].choix, 'ne-pas-compter'); assert.equal(posts[1].bien, undefined);
     await appuyer('Plus tard'); await voir('8,00'); await voir('Validation sans justificatif impossible'); assert.equal(await p.getByRole('button', { name: 'Valider sans justificatif' }).count(), 0); await verifier(p, `${t}-5-impot`);
     await appuyer('À vérifier d’abord (1)'); await voir('un justificatif possible est à relier'); await verifier(p, `${t}-6-verifier`); await appuyer('Retour à la liste'); await voir('8,00');
-    await appuyer('Sans justificatif'); await voir('vos choix seront pris en compte au prochain calcul'); await verifier(p, `${t}-7-liste`);
+    await appuyer('Sans justificatif'); await voir('ils seront refaits au prochain calcul'); await verifier(p, `${t}-7-liste`);
     s = await x.texte(); assert.match(s, /Pas encore calculé/); assert.doesNotMatch(s, /Prouvé|0,00/);
     await appuyer('Retour à la liste'); await voir('8,00'); await appuyer('Plus tard'); await voir('Rien d’autre à choisir'); assert.equal(posts.length, 2, '« Plus tard » n’enregistre rien'); await verifier(p, `${t}-8-fin`);
     await appuyer('Revoir les 2 dépenses'); await voir('12,50');
@@ -209,7 +209,7 @@ for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`écran ${l} ×
     await x.attendreVerrou(); await annuler.click(); await p.getByRole('button', { name: /^Confirmer l’annulation/ }).waitFor(); assert.equal(posts.length, 2);
     await p.locator('h1').click(); await annuler.waitFor(); assert.equal(posts.length, 2, 'appui ailleurs : rien d’annulé');
     await x.attendreVerrou(); await annuler.click(); await x.attendreVerrou(); await p.getByRole('button', { name: /^Confirmer l’annulation/ }).click();
-    await voir('vos choix seront pris en compte'); assert.deepEqual(posts[2], { an: AN, ligne: idDe(1), annuler: true }); assert.doesNotMatch(await x.texte(), /99,00/);
+    await voir('ils seront refaits au prochain calcul'); assert.deepEqual(posts[2], { an: AN, ligne: idDe(1), annuler: true }); assert.doesNotMatch(await x.texte(), /99,00/);
     await appuyer('Retour à la liste'); await voir('12,50'); await verifier(p, `${t}-10-retour`);
   } finally { await x.fin(); }
 });
@@ -267,12 +267,12 @@ test('réponse perdue après l’écriture : « non confirmé » ; Réessayer = 
   try {
     await x.voir('34,90'); x.etat.post = { perdre: true }; await x.appuyer('Ne pas compter'); await x.voir('Enregistrement non confirmé'); assert.doesNotMatch(await x.p.locator('body').innerText(), /Pas enregistré/);
     x.etat.post = null; await x.p.getByRole('button', { name: 'Réessayer' }).click(); await x.voir('12,50'); assert.equal((await x.m.vue()).decisions.length, 1);
-    x.etat.post = { perdre: true }; await x.appuyer('Ne pas compter'); await x.voir('Enregistrement non confirmé'); x.etat.post = null; await x.p.getByRole('button', { name: 'Fermer' }).click(); await x.voir('9,90'); assert.match(await x.texte(), /La liste montre l’état actuel/);
+    x.etat.post = { perdre: true }; await x.appuyer('Ne pas compter'); await x.voir('Enregistrement non confirmé'); x.etat.post = null; await x.p.getByRole('button', { name: 'Fermer' }).click(); await x.voir('9,90'); assert.match(await x.texte(), /Choix enregistré\nZORGLUB 2/);
     x.etat.post = { avant: [502, '<html>passerelle</html>', 'text/html'] }; await x.appuyer('Ne pas compter'); await x.voir('Enregistrement non confirmé');
   } finally { await x.fin(); }
 });
 
-test('envoi muet 20 s : jamais coupé ; Fermer dit qu’il peut aboutir ; sa réponse tardive fait relire la liste', saut, async () => {
+test('envoi muet 21 s : jamais coupé ; Fermer dit qu’il peut aboutir ; sa réponse tardive fait relire la liste', saut, async () => {
   const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] }, [390, 844], true);
   try {
     // la vraie route n'écrit qu'à la fin : la première lecture après « Fermer » montre encore la dépense
@@ -285,7 +285,7 @@ test('envoi muet 20 s : jamais coupé ; Fermer dit qu’il peut aboutir ; sa ré
 
 /** état du serveur : [libellé, choix] */
 const auServeur = async (/** @type {any} */ x) => (await x.m.vue()).decisions.map((/** @type {any} */ d) => [d.libelle, d.choix]);
-const muet = async (/** @type {any} */ x) => { await x.p.waitForTimeout(200); await x.p.clock.fastForward(20500); await x.voir('Enregistrement non confirmé'); };
+const muet = async (/** @type {any} */ x) => { await x.p.waitForTimeout(200); await x.p.clock.fastForward(21500); await x.voir('Enregistrement non confirmé'); };
 const bandeau = (/** @type {any} */ x, /** @type {string} */ nom) => x.p.locator('.erreur').getByRole('button', { name: nom }).click();
 
 test('écrit mais réponse perdue, puis « Réessayer » reçoit 423, 401 ou un refus : jamais « pas enregistré »', saut, async () => {
@@ -312,7 +312,7 @@ test('envoi muet, « Fermer », écrit puis réponse coupée : la liste est relu
   const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250), P(3, -990)], decisions: { [idDe(3)]: D(P(3, -990)) } }, [390, 844], true), t = /** @type {(() => void)[]} */ ([]);
   try {
     await x.voir('34,90'); x.etat.post = { tenir: t, perdre: true }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir'); assert.match(await x.texte(), /34,90/);
-    x.etat.post = { perdre: true }; /* Chromium rejoue une fois une connexion coupée */ t[0](); await x.voir('12,50'); await x.appuyer('Sans justificatif'); await x.voir('vos choix seront pris en compte'); const s = await x.texte(); assert.match(s, /34,90/); assert.doesNotMatch(s, /Prouvé/);
+    x.etat.post = { perdre: true }; /* Chromium rejoue une fois une connexion coupée */ t[0](); await x.voir('12,50'); await x.appuyer('Sans justificatif'); await x.voir('ils seront refaits au prochain calcul'); const s = await x.texte(); assert.match(s, /34,90/); assert.doesNotMatch(s, /Prouvé/);
   } finally { await x.fin(); }
 });
 
@@ -321,7 +321,7 @@ test('envoi muet, « Fermer », écrit plus tard sans que la réponse arrive : l
   try {
     await x.voir('34,90'); x.etat.post = { tenir: t, retenir: g }; await x.appuyer('Ne pas compter'); await muet(x); await bandeau(x, 'Fermer'); await x.voir('peut encore aboutir');
     t[0](); while (!g.length) await x.p.waitForTimeout(50);
-    await x.appuyer('Sans justificatif'); await x.voir('vos choix seront pris en compte'); assert.match(await x.texte(), /34,90/); g[0]();
+    await x.appuyer('Sans justificatif'); await x.voir('ils seront refaits au prochain calcul'); assert.match(await x.texte(), /34,90/); g[0]();
   } finally { await x.fin(); }
 });
 
@@ -391,7 +391,7 @@ test('choix fait dans un autre onglet, puis calcul refait : la liste et l’écr
   try {
     await x.voir('34,90'); const d = (await x.m.vue()).depenses[0], autre = { isLoggedIn: () => true, porte: async () => {} };
     assert.equal((await x.m.appel({ method: 'POST', body: { an: AN, ligne: d.id, choix: 'compter', bien: 'b1', nature: 'internet', annee_charge: AN, vu: d.recherche } }, autre)).s, 200);
-    await x.appuyer('Sans justificatif'); await x.voir('vos choix seront pris en compte'); assert.match(await x.texte(), /34,90/); assert.doesNotMatch(await x.texte(), /Prouvé/);
+    await x.appuyer('Sans justificatif'); await x.voir('ils seront refaits au prochain calcul'); assert.match(await x.texte(), /34,90/); assert.doesNotMatch(await x.texte(), /Prouvé/);
     await x.appuyer('Retour à la liste'); await x.voir('12,50'); await x.m.calculer(); await x.appuyer('Sans justificatif'); await x.voir('Totaux du dernier calcul.'); const s = await x.texte(); assert.match(s, /2 paiements/); assert.match(s, /44,80/);
     await x.appuyer('Retour à la liste'); await x.voir('12,50'); const e = (await x.m.vue()).depenses[0]; assert.equal((await x.m.appel({ method: 'POST', body: { an: AN, ligne: e.id, choix: 'ne-pas-compter', vu: e.recherche } }, autre)).s, 200);
     await x.appuyer('Plus tard'); await x.voir('C’est terminé'); assert.doesNotMatch(await x.texte(), /plus tard/i);
@@ -438,6 +438,22 @@ test('choix que le calcul n’a pas suivi : l’écran de fin et le lien le dise
   const x = await ouvrir({ lignes: [P(1, -3490)], decisions: { [idDe(1)]: D(P(1, -3490), { montant: -3400 }) } }, [360, 640]);
   try {
     await x.voir('Rien d’autre à choisir'); await x.voir('1 choix à revoir dans « Sans justificatif » : pas pris en compte.'); await verifier(x.p, 'a-revoir'); await x.appuyer('Sans justificatif (1 à revoir)'); await x.voir('À revoir : ');
+  } finally { await x.fin(); }
+});
+
+test('choix à revoir, puis autre dépense tranchée : il reste signalé à la fin, dans la liste et après rechargement ; annulé, il ne l’est plus', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)], decisions: { [idDe(1)]: D(P(1, -3490), { montant: -3400, le: '2020-01-02T10:00:00.000Z' }) } });
+  try {
+    await x.voir('12,50'); await x.voir('Sans justificatif (1 à revoir)'); await x.appuyer('Ne pas compter'); await x.voir('Rien d’autre à choisir'); assert.match(await x.texte(), /1 choix enregistré\.[^]*prochain calcul[^]*1 choix à revoir/);
+    await x.p.reload(); await x.voir('Rien d’autre à choisir'); await x.appuyer('Sans justificatif (1 à revoir)'); await x.voir('À revoir : '); await x.voir('ils seront refaits au prochain calcul');
+    await x.attendreVerrou(); await x.p.getByRole('button', { name: /^Annuler : ZORGLUB 1/ }).click(); await x.attendreVerrou(); await x.p.getByRole('button', { name: /^Confirmer/ }).click(); await x.p.getByText('ZORGLUB 1').waitFor({ state: 'detached' }); await x.voir('Pas encore calculé'); assert.doesNotMatch(await x.texte(), /À revoir|ZORGLUB 1/);
+  } finally { await x.fin(); }
+});
+
+test('réponse perdue, choix écrit, « Fermer » : l’écran dit que le choix est enregistré', saut, async () => {
+  const x = await ouvrir({ lignes: [P(1, -3490), P(2, -1250)] });
+  try {
+    await x.voir('34,90'); x.etat.post = { perdre: true }; await x.appuyer('Ne pas compter'); await x.voir('Enregistrement non confirmé'); await bandeau(x, 'Fermer'); await x.voir('Choix enregistré'); await x.voir('12,50'); assert.match(await x.p.locator('.alerte').innerText(), /ZORGLUB 1/); assert.doesNotMatch(await x.texte(), /non confirmé/);
   } finally { await x.fin(); }
 });
 

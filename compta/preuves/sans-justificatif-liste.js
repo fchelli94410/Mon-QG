@@ -88,6 +88,9 @@ export function rechercheDuJour(jeu, banque, verdicts, r) {
   return (/** @type {string} */ id) => { const l = classees.get(id), b = enBanque.get(id); return l && b ? recherche({ id, date: l.date, montant: l.montant, libelle: String(b.libelle ?? '') }, verdicts, r) : null; };
 }
 
+/** refus du dernier calcul encore valables quand un autre choix attend le prochain : ceux des choix pas touchés depuis @param {any} s @param {Record<string, any>} decisions @param {any} maj date du journal */
+export const refusEncoreValables = (s, decisions, maj) => ({ comptees: [], non_comptees: [], refusees: s.refusees.filter((/** @type {any} */ x) => { const d = Object.hasOwn(decisions, x.ligne) ? Date.parse(decisions[x.ligne].le) : NaN; return d <= Date.parse(maj); }) });
+
 /** décisions rangées et ce que le journal en a fait ; s absent (journal pas à jour) = toutes « pas-calculee »
  * @param {Record<string, any>} decisions @param {any} s journal.sans_justificatif @param {(id: string) => any} duJour rechercheDuJour */
 export function decisionsVues(decisions, s, duJour) {
@@ -144,6 +147,6 @@ export function vueSansJustificatif(e, { toutes = false } = {}) {
   const banque = e.banque && Array.isArray(e.banque.lignes) ? e.banque.lignes : [], recherches = lireRecherche(e.rangee, e.juge);
   const depenses = s && choix ? depensesATrancher({ examinees: s.examinees, jeu: e.jeu, banque, verdicts: e.verdicts, decisions: toutes ? {} : choix, natures, recherches, biens: e.biens }) : null;
   if (s && !depenses) etat = { a_jour: false, code: 'a-recalculer', reserves: [] };
-  return { an: e.an, a_jour: etat.a_jour, code: etat.code, limites: LIMITES, reserves: etat.reserves, depenses, decisions: choix && decisionsVues(choix, etat.a_jour || etat.code === 'totaux-non-surs' ? s : null, rechercheDuJour(e.jeu, banque, e.verdicts, recherches)),
+  return { an: e.an, a_jour: etat.a_jour, code: etat.code, limites: LIMITES, reserves: etat.reserves, depenses, decisions: choix && decisionsVues(choix, etat.a_jour || etat.code === 'totaux-non-surs' ? s : s && etat.code === 'choix-a-calculer' ? refusEncoreValables(s, choix, e.journal.maj) : null, rechercheDuJour(e.jeu, banque, e.verdicts, recherches)),
     charges: etat.a_jour ? s.charges : null, attente: etat.a_jour ? s.attente : null, biens: biensProposes(e.biens, e.aPart), natures: natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })) };
 }

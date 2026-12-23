@@ -6,7 +6,7 @@
   const R = window.SansJustificatif, app = document.getElementById('app'), voulue = new URLSearchParams(location.search).get('an') || '';
   const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   const an = Number(/^20\d\d$/.test(voulue) ? voulue : aujourdhui().slice(0, 4));
-  const API = '/api/home?op=sans-justificatif', RETOUR = `/compta?e=lmnp&o=2&an=${an}`, VERROU = 600, ATTENTE_MAX = 20000;
+  const API = '/api/home?op=sans-justificatif', RETOUR = `/compta?e=lmnp&o=2&an=${an}`, VERROU = 600, ATTENTE_MAX = 21000;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const svg = (d, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = { retour: '<path d="M15 5l-7 7 7 7"/>', oui: '<path d="M5 13l4 4L19 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>' };
@@ -54,6 +54,7 @@
   async function relire(/** @type {string | null} */ voulu = 'depense') {
     if (voulu) S.ecran = voulu;
     if (!await charger()) return undefined;
+    if (S.message && S.message.de && (S.vue.decisions || []).some((d) => d.id === S.message.de.corps.ligne && d.choix === S.message.de.quoi)) S.message = { d: S.message.d, titre: 'Choix enregistré', texte: '' };
     const but = S.ecran, meme = S.d && restantes().find((x) => x.id === S.d.id);
     if (but === 'liste' || but === 'verifier') { if (S.d && !meme) S.d = null; return aller(but); }
     if (!voulu && S.d && !meme && but !== 'fin') S.message = { d: S.d, titre: 'La liste a changé', texte: (S.vue.decisions || []).some((d) => d.id === S.d.id) ? 'Un choix est enregistré pour cette dépense.' : 'Cette dépense n’est plus à choisir ici.' };
@@ -200,7 +201,7 @@
   function ecranFin() {
     const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size, bloquees = R.aVerifier(v).length, revoir = R.aRevoir(v).length;
     const titre = !liste ? 'Liste indisponible' : n || bloquees || revoir || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
-    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : '', revoir ? `${revoir} choix à revoir dans « Sans justificatif » : pas pris en compte.` : ''].filter(Boolean);
+    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', v.code === 'choix-a-calculer' ? 'Les comptes seront refaits au prochain calcul.' : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : '', revoir ? `${revoir} choix à revoir dans « Sans justificatif » : pas pris en compte.` : ''].filter(Boolean);
     return `<div class="fin">${messageHtml()}<h2 class="titre" tabindex="-1">${titre}</h2>${textes.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
       <div class="bas">${bandeau()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${liste && n ? `<button class="b" data-a="revoir">Revoir ${n > 1 ? `les ${n} dépenses` : 'la dépense'}</button>` : ''}${liens()}</div>`;
   }

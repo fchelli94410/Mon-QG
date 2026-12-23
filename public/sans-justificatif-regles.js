@@ -35,7 +35,7 @@
   const ETATS = {
     'pas-calcule': 'Les comptes de cette année ne sont pas encore calculés.', 'a-recalculer': 'Les comptes ont changé, ils doivent être recalculés.', 'journal-en-erreur': 'Le calcul des comptes a échoué.',
     'reglages-absents': 'Les réglages comptables des dépenses sans justificatif manquent.', 'decisions-illisibles': 'Les choix enregistrés sont illisibles.',
-    'choix-a-calculer': 'Totaux non affichés : vos choix seront pris en compte au prochain calcul.', 'totaux-non-surs': 'Totaux non affichés : d’autres points des comptes sont à régler d’abord.'
+    'choix-a-calculer': 'Totaux non affichés : ils seront refaits au prochain calcul.', 'totaux-non-surs': 'Totaux non affichés : d’autres points des comptes sont à régler d’abord.'
   };
   const etat = (code) => (Object.hasOwn(ETATS, code) ? ETATS[code] : 'Les comptes de cette année sont à vérifier.');
 
