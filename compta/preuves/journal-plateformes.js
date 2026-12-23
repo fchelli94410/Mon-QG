@@ -15,7 +15,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
 export const VERSION_PLATEFORMES = 'journal-plateformes-1';
-export const NON_CALCULEES = ['factures de conciergerie (le montant « encaissé » imprimé n\'est jamais un loyer)', 'part des lots privés dans les virements d\'un gérant (108)', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
+export const NON_CALCULEES = ['factures de conciergerie (le montant « encaissé » imprimé n\'est jamais un loyer)', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);

@@ -368,3 +368,13 @@ test('A77j : solde attendu différent du 467 = code public', async () => {
   const b = await base({ liasse: true }), faux = () => ({ od: [], ecartees: [], familles: [{ famille: GERANT, gerant: true, etat: 'incomplete', biens: ['x'], attendu: 5, causes: ['c'], soldes: { fin: 7 } }] }); // inventé
   assert.ok(codes(await lancerG(b, { modules: { ecrituresGerants: faux } })).includes('gerants-solde-inattendu')); const reste = (await lu(b))[0].plateformes.restes.find((x) => x.famille === GERANT); assert.deepEqual([reste.solde, reste.attendu, reste.egal, reste.imprime, reste.causes], [0, 5, false, 7, ['c']]); // inventé
 });
+
+test('A77k : récapitulatif du gérant lu par le robot : compte de l\'exploitant et jeu passés au module, clé dans les sources ; changé pendant le passage ou illisible en base = rien d\'écrit ; réponse sans montant', async () => {
+  const REC = 'baltard-virements', poser = async (b, montant = 4321, le = '2026-01-02') => { const valeur = { version_code: VERSION_GERANT, a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: [{ fait: 'v1', bien: 'montevrain', periode: '2031-03', date: null, classe: 'solde', sens: 'credit', libelle: 'ZORGLUB', montant, controlee: true }] }, k = cleJeu(REC, AN, valeur); // inventé
+    await b.faits.ajouter([[k, valeur], [cleFin(REC, AN, new Date(`${le}T01:00:00.000Z`)), { jeu: k, version_code: 'x' }]]); return k; };
+  const b = await base({ liasse: true }); await gerant(b); const k = await poser(b); let vu; const faux = (e) => { vu = e; return { od: [], familles: [], ecartees: [] }; };
+  const r = await lancerG(b, { modules: { ecrituresGerants: faux } }); assert.equal(r.ok, true); assert.equal(vu.exploitant, CFGG.exploitant); assert.equal(vu.jeux[REC].cle, k); assert.ok((await lu(b))[0].sources.gerants.includes(k)); assert.doesNotMatch(JSON.stringify(r), /4321|ZORGLUB/);
+  assert.equal((await lancerG(b, { modules: { ecrituresGerants: faux } })).deja, true); await poser(b, 4322, '2026-01-03'); assert.equal((await lancerG(b, { modules: { ecrituresGerants: faux } })).deja, false); // inventé
+  const c = await base({ liasse: true }), vrai = c.faits.jeuActif; await poser(c); let n = 0; c.faits.jeuActif = async (id, an) => { const x = await vrai(id, an); return id === REC && n++ ? { ...x, cle: 'autre' } : x; }; assert.equal((await lancerG(c)).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null]);
+  c.faits.jeuActif = async (id, an) => { if (id === REC) throw new Error('saturé'); return vrai(id, an); }; assert.equal((await lancerG(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null]);
+});

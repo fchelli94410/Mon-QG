@@ -5,6 +5,7 @@
 // « périmé » ; aucun des trois n'est vert, ni compté 0.
 import { rejouerJournal } from './juge-restaure.js';
 import { VERSION_LECTEUR } from './releves.js';
+import { jugerBanqueEntite, reglesDe } from '../faits/banque-entite.js';
 import { contenuLiasse, nonRegression } from '../../api/_compta_liasse_suivi.js';
 import { suspendu } from '../../api/_departs_robots.js';
 import { MASQUE } from '../../api/_secret.js';
@@ -121,8 +122,19 @@ const STATUTS = /** @type {Record<string, string>} */ ({ reliee: 'reliees', annu
 /** statuts d'une ligne de banque : le plus faible de ses achats (une ligne de carte éclatée = une seule ligne) */
 const ORDRE = ['sans', 'prouver', 'reliees', 'annulees', 'perso', 'interne'];
 
+/**
+ * Lot 51f : lignes annulées retrouvées sur le relevé, rejugées par LA fonction du classement (même montant, même objet imprimé).
+ * Libellé masqué dans la copie : le lien écrit n'est pas lisible, la ligne n'est pas retrouvée.
+ * @param {any[]} lignes toutes les années de l'entité @param {any} cfg @param {number} an @returns {Set<string>} « relevé|rang »
+ */
+function annulationsRetrouvees(lignes, cfg, an) {
+  const cle = (/** @type {any} */ l) => `${l.releve}|${l.rang}`, masquees = new Set(lignes.filter((l) => String(l.libelle).includes(MASQUE)).map(cle));
+  const j = jugerBanqueEntite({ an, cfg, lignes: lignes.map((l) => ({ id: cle(l), compte: l.compte, date: l.date_op, montant: Number(l.montant), libelle: l.libelle })) });
+  return new Set(j.lignes.filter((l) => l.statut === 'annulee' && !masquees.has(l.id)).map((l) => l.id));
+}
+
 /** @returns {Part} */
-function pieces(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe: string }} */ e, /** @type {number} */ an, /** @type {any[]} */ lignes, /** @type {string[]} */ empreintes) {
+function pieces(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe: string }} */ e, /** @type {number} */ an, /** @type {any[]} */ lignes, /** @type {string[]} */ empreintes, /** @type {() => Set<string>} */ retrouvees) {
   const connu = (/** @type {string} */ r) => { if (!r.includes(MASQUE)) return r; const c = empreintes.filter((x) => meme(r, x)); return c.length === 1 ? c[0] : r; };
   /** @type {Map<string, string>} */ const classees = new Map(); let sansRegle = 0, p = /** @type {string | null} */ (null);
   const poser = (/** @type {string} */ id, /** @type {string} */ s) => {
@@ -145,13 +157,19 @@ function pieces(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe: str
     if (!c) return { t: 'classement absent', ok: false };
     const w = c.valeur, col = (/** @type {string} */ n) => (w && Array.isArray(w.colonnes) ? w.colonnes.indexOf(n) : -1), [ci, cs, cr] = [col('id'), col('statut'), col('regle')];
     if (ci < 0 || cs < 0 || cr < 0 || !Array.isArray(w.lignes)) return illisible;
-    for (const x of w.lignes) { if (!Array.isArray(x) || !poser(x[ci], STATUTS[x[cs]] || 'sans')) return illisible; if (!x[cr]) sansRegle++; }
+    /** @type {Set<string> | null} */ let annulees = null;
+    for (const x of w.lignes) {
+      if (!Array.isArray(x) || !poser(x[ci], STATUTS[x[cs]] || 'sans')) return illisible;
+      if (x[cr]) continue;
+      if (x[cs] === 'annulee') { const [, r, rang] = String(x[ci]).split('|'); annulees ||= retrouvees(); if (annulees.has(`${connu(r)}|${Number(rang)}`)) continue; }
+      sansRegle++;
+    }
     p = perime(etat, w);
   }
   const banque = new Set(lignes.map((l) => `${l.releve}|${l.rang}`)), n = Object.fromEntries(ORDRE.map((o) => [o, 0]));
   let dehors = 0; for (const k of banque) { const s = classees.get(k); if (s) n[s]++; else dehors++; }
   const enTrop = [...classees.keys()].filter((k) => !banque.has(k)).length;
-  const t = [`${banque.size} lignes, ${n.reliees} reliées, ${n.annulees} annulées, ${n.prouver} à prouver${sansRegle ? ` (${sansRegle} sans règle)` : ''}`];
+  const t = [`${banque.size} lignes, ${n.reliees} reliées, ${n.annulees} annulées, ${n.prouver} à prouver${sansRegle ? `, ${sansRegle} sans règle` : ''}`];
   if (n.perso || n.interne) t.push(`${n.perso} perso et ${n.interne} virements internes à part`);
   if (n.sans) t.push(`${n.sans} sans statut`);
   if (dehors) t.push(`${dehors} ligne(s) de banque hors du classement`);
@@ -191,10 +209,10 @@ function regression(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe:
 }
 
 /**
- * Métriques 10 à 13. @param {{ releves: any[], lignes: any[], etat: Etat, comptes: any[], annees: number[], baisses?: any[], decisions?: any[] }} o
+ * Métriques 10 à 13. @param {{ releves: any[], lignes: any[], etat: Etat, comptes: any[], annees: number[], baisses?: any[], decisions?: any[], regles?: (entite: string) => any }} o
  * @returns {{ id: string, vert: boolean, valeur: string, illisible: boolean }[]}
  */
-export function mesurer({ releves, lignes, etat, comptes, annees, baisses = [], decisions = [] }) {
+export function mesurer({ releves, lignes, etat, comptes, annees, baisses = [], decisions = [], regles = reglesDe }) {
   const entites = [...new Set(comptes.map((c) => c.entites[0]))].map((nom) => ({ nom, suffixe: nom.toLowerCase(), comptes: new Set(comptes.filter((c) => c.entites[0] === nom).map((c) => c.id)) }));
   /** @type {Map<string, number>} */ const nb = new Map();
   const actuelles = lignes.filter((l) => l.version_lecteur === VERSION_LECTEUR); for (const l of actuelles) nb.set(l.releve, (nb.get(l.releve) || 0) + 1);
@@ -209,7 +227,9 @@ export function mesurer({ releves, lignes, etat, comptes, annees, baisses = [], 
       const r = reimport(etat, `journal-banque${e.nom === PRINCIPALE ? '' : `-${e.suffixe}`}`, an, siens, nb);
       const d = detail.filter((c) => e.comptes.has(c.id)), copies = d.reduce((s, c) => s + c.copies, 0), dbl = d.reduce((s, c) => s + c.doublons, 0);
       dit('11', { t: [j.t, copies ? `${copies} relevé(s) en double` : '', dbl ? `${dbl} opération(s) en double` : '', copies || dbl ? '' : '0 doublon', r.t].filter(Boolean).join(', '), ok: j.ok && r.ok && !copies && !dbl, illisible: j.illisible || r.illisible });
-      dit('12', pieces(etat, e, an, siennes, siens.map((x) => x.empreinte)));
+      // un relevé ou une opération en double pourrait équilibrer un vrai virement : rien n'est alors retrouvé
+      const cfg = copies || dbl ? null : regles(e.nom);
+      dit('12', pieces(etat, e, an, siennes, siens.map((x) => x.empreinte), () => (cfg ? annulationsRetrouvees(actuelles.filter((l) => e.comptes.has(l.compte)), cfg, an) : new Set())));
       dit('13', regression(etat, e, an, baisses, decisions));
     }
   }

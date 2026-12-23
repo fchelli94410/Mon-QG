@@ -1,0 +1,149 @@
+{
+ "lot": "A58c",
+ "demande": [
+  "Action 58 : « 0 crédit de notaire ou de vente non classé » : compter à part les crédits dont le libellé parle de notaire ou de vente ; aujourd'hui le compteur mélange tous les crédits de l'année",
+  "Action 58 : « chaque sortie a son acte » : lister les équipements remplacés sans prix, prouvés par la facture qui écrit leur dépose, et dire que leur ancienne valeur reste à prouver",
+  "Action 23 : la literie d'un montant minime est une charge (PCG art. 212-6), elle n'a donc pas de durée à trouver"
+ ],
+ "existant": "compta/preuves/cessions.js (cessions-7 : motifs, seuil 0, statut « aucune-cession » très prudent, inchangé) ; compta/preuves/durees-usuelles.js et dotations-jours.js (durée indicative et dotation à côté, lot A23e) ; compta/preuves/charges-avance.js › texteDe et textesALire (texte gardé de chaque facture, déjà lu à chaque passage) ; acquisitions.js (facture reliée à chaque achat). Lots A58a (origine de chaque crédit par texte) et A58b (immeubles, banque suivante) mis de côté : non repris",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; en ligne après « Classement » : crédits de notaire ou de vente 0, non classés 0, autres crédits sans origine comptés à part ; 4 équipements remplacés avec leur facture ; literie en charge ; statut général des cessions et toutes les sommes de dotations inchangés",
+ "cas_reels": [
+  {
+   "cas": "Vrais crédits de l'exercice, relevés complets : plateformes, gérants dont le nom contient « IMMO », loyers, virements entre ses comptes, vente d'objets par une plateforme d'occasion",
+   "attendu": "compteurs ajoutés : credits_vente (motif « libelle » : libellé de notaire ou de vente POSSIBLE) 0, credits_vente_non_classes 0, autres_non_classes = non_classes moins credits_vente_non_classes ; statut_vente « aucun-credit-de-vente » ; nouveaux motifs repassés sur les vrais libellés avant la mise en ligne",
+   "piege": false
+  },
+  {
+   "cas": "Virement interne « apport travaux DPE appartement … » : le mot appartement seul",
+   "attendu": "pas un crédit de vente : un mot du logement (liste B) seul ne compte pas ; avec un mot de la liste A, oui",
+   "piege": true
+  },
+  {
+   "cas": "Libellés possibles, absents de l'exercice. Motifs AJOUTÉS à cessions.motifs_credit : \\bselarls?\\b, \\bselas\\b, \\bcdc\\b, \\bcaisse des depots\\b, \\bexpropriations?\\b, \\breventes?\\b, \\bvends\\b, \\bcompromis\\b, et, n'importe où dans le libellé, A puis B ou B puis A avec A = achat, acquisition, promesse et B = appartement, appart, studio, maison, immeuble, logement, local, terrain, parking, garage, cave (mots entiers). Exemples : « SELARL », « SELAS », « SCP », « OFFICE NOTARIAL », « CAISSE DES DEPOTS », « CDC », « EXPROPRIATION », « REVENTE », « VENDS », « ACHAT APPARTEMENT », « COMPROMIS »",
+   "attendu": "crédit de vente, non classé, statut_vente « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Prix de vente sous un libellé neutre (« VIR M X »)",
+   "attendu": "compté dans autres_non_classes ; le statut général reste « a-prouver » : le nouveau compteur ne dit jamais « aucune cession », sa phrase de règle l'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Banque absente, banque-non-complete, banque-ligne-illisible, banque-ligne-non-datee, ou montant illisible DE LA BANQUE (drapeau à part : le FEC lève le même code)",
+   "attendu": "statut_vente « a-prouver » ; une raison venue du seul FEC ne change pas statut_vente ; un crédit de vente, même classé par une règle autorisée, = « a-prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Statut général, liste des crédits, sorties du FEC, anciens compteurs",
+   "attendu": "inchangés ; seuls des champs s'ajoutent, et les motifs de vente élargis changent le motif affiché « seuil » en « libelle »",
+   "piege": false
+  },
+  {
+   "cas": "Quatre factures réelles d'équipement posé : « Dépose de radiateurs et mise en décharge », « Dépose de la plaque et mise en déchetterie », « La dépose du CE » avec retraitement des déchets, « Dépose du pare-douche en place, évacuation »",
+   "attendu": "(les quatre ont leur facture reliée, a.piece vu en base le 23/12) quatre lignes dans fin_lmnp.sorties : achat, bien, date de la facture, pièce, document « facture-lue », prix_lu null, ancienne_valeur null, statut « a-prouver », raison « ancienne-valeur-non-identifiee »",
+   "piege": false
+  },
+  {
+   "cas": "RÈGLE de dépose, sur le texte net (minuscules sans accents, ponctuation = espace) de la page de la facture. D = « depose » suivi de de, du, des, d, « l ancien », ancien/ancienne(s), ou « et » (sauf « et repose »). D ne compte pas si le mot juste avant est sans, hors, ni, ou « pas de » ; si l'objet qui suit (article sauté) est dechets, gravats, encombrants, echafaudage ou benne ; si « repose », « remise en place », « non compris(e)(s) », « non inclus(e)(s) », « pas compris(e)(s) », « pas inclus(e)(s) » ou « en option » suit à 60 caractères au plus. E = mot entier decharge, dechetterie, dechets, evacuation, recyclage ou rebut à 600 caractères au plus, avant ou après D (le plus long des quatre vrais cas : environ 270)",
+   "attendu": "sortie seulement si un D valable et un E proche ; exemples testés : « depose et repose du radiateur », « depose des dechets en dechetterie », « depose non comprise, evacuation », « sans depose » = aucune sortie ; « depose ancien chauffe eau et evacuation », « depose et mise en decharge » = sortie",
+   "piege": true
+  },
+  {
+   "cas": "Factures réelles d'aspirateur, de cafetière et de literie : aucune dépose (l'une parle de déchets et de reprise dans ses conditions générales)",
+   "attendu": "aucune sortie",
+   "piege": true
+  },
+  {
+   "cas": "Population : acquisitions de montant positif venues du FEC (source fec), terrain compris ; les lignes de banque et les crédits sont hors du compte. Achat sans facture reliée (a.piece absent) ou pièce introuvable dans la liste",
+   "attendu": "aucune sortie affirmée ; non_juges avec « facture-non-reliee » ; date de facture hors de l'exercice : non_juges avec « facture-hors-exercice »",
+   "piege": true
+  },
+  {
+   "cas": "Texte de la facture absent, incomplet, ou page inconnue dans un fichier à plusieurs pièces",
+   "attendu": "non_juges avec la raison « texte-non-lu », jamais « aucune sortie »",
+   "piege": true
+  },
+  {
+   "cas": "Ancien équipement absent du tableau d'amortissement, ou compris dans des travaux plus larges",
+   "attendu": "ancienne valeur jamais devinée ni estimée : null, à prouver ; aucune écriture, aucune dotation arrêtée",
+   "piege": true
+  },
+  {
+   "cas": "Conclusion affichée",
+   "attendu": "jamais « aucune sortie ». Phrase figée dans la config : « Seules les factures reliées aux achats immobilisés sont lues ; vente sous libellé neutre, encaissée après le 31/12 ou hors des comptes suivis, bien jeté ou donné, facture passée en charge : non vus. »",
+   "piege": true
+  },
+  {
+   "cas": "Literie (couette, protège-matelas), montant minime",
+   "attendu": "duree_usuelle { statut « charge », nature « literie », texte « PCG art. 212-6 », lu_le } ; dotation usuelle 0, écart = moins la dotation retenue, note « charge-proposee » (rangée dans dotations.raisons). Proposée seulement : l'art. 212-6 dit « peuvent ». Codage : dureeUsuelle(libelle, table, montant en centimes) ; config de la nature : charge { plafond_centimes, texte, lu_le, choix } ; branche « charge » dans dotations-jours.js › usuelle",
+   "piege": false
+  },
+  {
+   "cas": "Même nature au-dessus du plafond de config, montant illisible ou négatif, ou config du traitement incomplète",
+   "attendu": "aucun changement : « duree-sans-texte »",
+   "piege": true
+  },
+  {
+   "cas": "Plafond : 500 €. Choix de prudence écrit comme tel dans la config, par analogie avec BOI-BIC-CHG-20-30-10, qui ne s'applique pas directement (le meuble loué est l'objet de l'activité) ; le PCG ne donne aucun chiffre",
+   "attendu": "égal au plafond = charge ; un centime de plus = non",
+   "piege": true
+  },
+  {
+   "cas": "Autres natures (aspirateur, cafetière sous 500 €)",
+   "attendu": "inchangées : durée usuelle ; la charge ne vise que la nature déclarée en config",
+   "piege": true
+  },
+  {
+   "cas": "Sommes de dotations, dotation retenue, plan de l'achat, statut de l'achat, cases de la liasse",
+   "attendu": "identiques au centime avant et après",
+   "piege": true
+  },
+  {
+   "cas": "Articles du PCG cités pour une sortie d'actif : 214-19 et 221-1 sont faux",
+   "attendu": "règle corrigée : art. 511-2 (valeur nette en charge), 512-1 (prix en produit), 212-8 (éléments récupérés)",
+   "piege": false
+  },
+  {
+   "cas": "Versions rangées dans l'empreinte des sources",
+   "attendu": "cessions-8, acquisitions-22, dotations-3 et version des sorties (sorties-1) dans l'empreinte des sources, pour que le passage suivant recalcule",
+   "piege": false
+  },
+  {
+   "cas": "Autre exercice, autre propriétaire",
+   "attendu": "même code, aucune année, aucun nom, aucun montant réel",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte de facture illisible ou incomplet : « texte-non-lu », rien d'affirmé",
+  "service_sature": "Textes des pièces non lus (base muette) : fin_lmnp.sorties = { erreur }, le reste de la liasse est rangé",
+  "donnee_absente": "Acquisitions en panne : fin_lmnp.sorties = { erreur } ; banque absente : statut_vente « a-prouver »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant afaede182744fb125",
+  "verdict": "pro",
+  "avis": "Un avis « non » avant (ab2c184a576be1267) : motifs, règle de dépose, population, drapeau de banque et versions non écrits exactement ; ajoutés. Second avis « pro » : aucun GRAVE ; deux MOYEN (repose plus loin, autres façons d'écrire « non compris ») et les FAIBLE intégrés ici."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A23d et A23e en ligne le 23/12, contrôlés sur les vraies données"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Les deux autres fils comptables ont répondu le 23/12 au matin : rien en cours sur 58, 22 ni 23"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lus en base le 23/12 : crédits de l'exercice par libellé (0 de notaire ou de vente), textes complets des sept factures (quatre avec dépose et élimination, trois sans)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Faire croire « aucune vente » à tort : le statut général ne change pas et la phrase de règle dit la limite ; changer un chiffre : champs à part, test d'égalité des sommes"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; tout est recalculé à chaque passage de Classement"
+  }
+ }
+}

@@ -46,6 +46,13 @@ test('total en baisse, anomalies en hausse : chaque compteur refusé et nommé',
   refuse(comparer(copie(), copie(2, LIGNES, CASES.replace('0 perdue(s)', '1 perdue(s)'))), /A 2031, cases perdues : 0 vers 1/);
 });
 
+test('51f : ancienne phrase « (3 sans règle) » et nouvelle « , 3 sans règle » lues pareil', () => {
+  const l = (n) => LIGNES.replace(' (3 sans règle)', n);
+  accepte(comparer(copie(), copie(2, l(', 3 sans règle'))));
+  refuse(comparer(copie(), copie(2, l(', 4 sans règle'))), /A 2031, lignes sans règle : 3 vers 4/);
+  refuse(comparer(copie(2, l(', 3 sans règle')), copie(3, l(', 5 sans règle'))), /A 2031, lignes sans règle : 3 vers 5/);
+});
+
 test('baisse voulue : seulement avec une raison nouvelle, exacte, datée et écrite', () => {
   const b = copie(2, LIGNES.replace('40 reliées', '35 reliées')), avec = (r, o = {}) => comparer(copie(), b, { baisses: [r], ...o }), bon = R('A 2031, lignes reliées', 40, 35);
   accepte(avec(bon));

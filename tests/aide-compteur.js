@@ -12,7 +12,7 @@ const RAISON_MIN = 20;
 const PERIME = '(?:, périmé \\([^()]+\\))?$';
 const FORMES = /** @type {Record<string, { re: RegExp, noms: string[], non: RegExp }>} */ ({
   12: {
-    re: new RegExp(`^(\\d+) lignes, (\\d+) reliées, \\d+ annulées, \\d+ à prouver(?: \\((\\d+) sans règle\\))?(?:, \\d+ perso et \\d+ virements internes à part)?(?:, (\\d+) sans statut)?(?:, (\\d+) ligne\\(s\\) de banque hors du classement)?(?:, (\\d+) ligne\\(s\\) du classement hors de la banque)?${PERIME}`),
+    re: new RegExp(`^(\\d+) lignes, (\\d+) reliées, \\d+ annulées, \\d+ à prouver(?:(?: \\(|, )(\\d+) sans règle\\)?)?(?:, \\d+ perso et \\d+ virements internes à part)?(?:, (\\d+) sans statut)?(?:, (\\d+) ligne\\(s\\) de banque hors du classement)?(?:, (\\d+) ligne\\(s\\) du classement hors de la banque)?${PERIME}`),
     noms: ['lignes', 'lignes reliées', 'lignes sans règle', 'lignes sans statut', 'lignes de banque hors du classement', 'lignes du classement hors de la banque'], non: /^classement (?:absent|illisible)$/
   },
   13: { re: new RegExp(`^(\\d+) justes sur (\\d+), (?:(\\d+) perdue\\(s\\) sur \\d+ calculs|rien à comparer)${PERIME}`), noms: ['cases justes', 'cases', 'cases perdues'], non: /^liasse (?:absente|illisible)$/ }
