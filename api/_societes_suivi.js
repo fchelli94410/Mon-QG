@@ -8,6 +8,7 @@
 // Fonctions pures, en centimes ; aucun chiffre ni nom dans le code (tout vient de la configuration).
 
 import { PRENOM } from './_config.js';
+import { millionsFiscaux, tauxFiscal, valeurFiscale } from './_fiscalite.js';
 const eur = (/** @type {number} */ c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 const eurRond = (/** @type {number} */ e) => Math.round(e).toLocaleString('fr-FR') + ' €'; // montants des déficits : euros
 
@@ -43,8 +44,8 @@ export function tvaSociete(cfg, comptes) {
 }
 
 // ---------- S3 : années d'origine des déficits ----------
-/** Plafond d'imputation d'un déficit antérieur (art. 209 I CGI) : 1 M€ + 50 % du bénéfice au-delà. @param {number} b bénéfice (euros) */
-export const plafondImputation = (b) => (b <= 1000000 ? b : 1000000 + Math.floor((b - 1000000) / 2));
+/** Plafond d'imputation d'un déficit antérieur (art. 209 I CGI) : franchise + part du bénéfice au-delà (config/fiscalite.json › reportDeficitsIS). @param {number} b bénéfice (euros) */
+export const plafondImputation = (b) => { const f = valeurFiscale('reportDeficitsIS', 'franchise'); return b <= f ? b : f + Math.floor((b - f) * valeurFiscale('reportDeficitsIS', 'tauxAuDela')); };
 
 /**
  * Relit la suite des tableaux de déficits (2033-D : 982 début, 983 imputé, 860 créé, 870 fin) année par année :
@@ -70,7 +71,7 @@ export function originesDepuisLiasses(liasses) {
     if (impute > l.debut) ecarts.push({ an: l.an, montant: impute - l.debut, titre: `Déficits ${l.an} : imputé (${eurRond(impute)}) plus que le report (${eurRond(l.debut)})`, detail: l.source || '' });
     if (l.benefice != null) {
       const max = Math.min(l.debut, plafondImputation(l.benefice));
-      if (impute > max) ecarts.push({ an: l.an, montant: impute - max, titre: `Déficits ${l.an} : imputation au-delà du plafond (1 M€ + 50 %)`, detail: `imputé ${eurRond(impute)}, maximum ${eurRond(max)}. ${l.source || ''}`.trim() });
+      if (impute > max) ecarts.push({ an: l.an, montant: impute - max, titre: `Déficits ${l.an} : imputation au-delà du plafond (${millionsFiscaux('reportDeficitsIS', 'franchise')} + ${tauxFiscal('reportDeficitsIS', 'tauxAuDela')})`, detail: `imputé ${eurRond(impute)}, maximum ${eurRond(max)}. ${l.source || ''}`.trim() });
       if (impute < max) ecarts.push({ an: l.an, montant: max - impute, titre: `Déficits ${l.an} : imputation incomplète`, detail: `bénéfice ${eurRond(l.benefice)}, imputé ${eurRond(impute)} au lieu de ${eurRond(max)} (l'imputation n'est pas facultative). ${l.source || ''}`.trim() });
     }
     ajuster(-impute); // ordre d'ancienneté

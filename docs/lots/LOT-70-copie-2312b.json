@@ -1,0 +1,72 @@
+{
+  "lot": "70-copie-2312b",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a78ad731990d10709",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : document de suivi recopié, aucun calcul ne change",
+  "sans_test": "les tests bloquants existent déjà (tests/tableau-pro.test.js, tests/reference-70.test.js) ; ce lot les a fait échouer puis réussir, sans les changer",
+  "fin": {
+    "points": [
+      {
+        "demande": "Copie de la feuille de route refaite : « copie du dépôt (docs/FEUILLE-DE-ROUTE.md) = cette version sans montants, différence vide hors montants » (critère de l'action 70)",
+        "fait": true,
+        "preuve": "--verifier : 0 ligne différente ; 17 tests réussis"
+      },
+      {
+        "demande": "Demande du coordinateur du 23/12 : retirer la date « Réel » de l'action 16 rouverte, mettre la date réelle de l'action 67",
+        "fait": true,
+        "preuve": "--verifier : 0 ligne différente ; 17 tests réussis"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Action 67 cochée, date réelle ajoutée, raison écrite",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js vert avec la ligne de 67"
+      },
+      {
+        "cas": "La copie sans la ligne de reprise",
+        "fait": true,
+        "preuve": "test lancé sur la copie commitée seule : « actions ✅ modifiées après coche : 67 »"
+      },
+      {
+        "cas": "Action 67 changée une seconde fois sans nouvelle ligne",
+        "fait": true,
+        "preuve": "lu dans rouvertes : une ligne excuse un seul changement ; simulation des relecteurs avant le code"
+      },
+      {
+        "cas": "Action 16, ouverte, qui perd sa date réelle",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js : 16 non signalée"
+      },
+      {
+        "cas": "Action 27 qui devient cochée",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js : 27 non signalée"
+      },
+      {
+        "cas": "Compte rendu ou montant écrit sous une action de la version de travail",
+        "fait": true,
+        "preuve": "tests/reference-70.test.js vert et diff de 3 lignes relu"
+      },
+      {
+        "cas": "La feuille de travail change pendant le lot (autres fils)",
+        "fait": true,
+        "preuve": "--verifier relancé juste avant l’envoi : 0 différence"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reference-70.test.js : copie tronquée ou action disparue refusée",
+      "service_sature": "sans objet : aucun service extérieur appelé",
+      "donnee_absente": "lu dans le code : dossier absent, message et rien d’écrit"
+    },
+    "tests": "tests touchés réussis, 0 échec ; suite complète relancée par la recette",
+    "retour_arriere": "git revert en gardant la ligne 67, plus une nouvelle ligne pour 67 et une pour 27 ; aucune donnée",
+    "controle_en_ligne": "--verifier sur main : 0 ligne différente, sauf action cochée depuis par un autre fil"
+  },
+  "base": "11ef0465ca1b1804978a8ca5eb7807b734d0dfcc",
+  "relu": "8163b2d6e79aadd09881b90e8f1ef2721444fe3a",
+  "rapport": "docs/lots/LOT-70-copie-2312b-relecture.md",
+  "rapport_sha256": "5c91edab1103ecfd31812ff899839de6ba6b04ddd2b07a90e0e13c45821891dc"
+}

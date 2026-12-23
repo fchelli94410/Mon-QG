@@ -185,7 +185,7 @@
       <tr class="tot"><td>Réduction Pinel perdue</td><td>${eur(e.pinelPerdu)}</td></tr>
       <tr><td>Impôt sur le revenu${e.nonRecouvre ? ` (${eur(e.impotCalcule)} calculés, sous le seuil de recouvrement : pas réclamé)` : ''}</td><td>${eur(e.impotFinal)}</td></tr>
       ${e.revenusCapitaux || e.plusValuesCapitaux ? `<tr><td>Impôt sur les revenus financiers (PFU)</td><td>${eur(e.impotCapitaux)}</td></tr>` : ''}
-      <tr><td>Prélèvements sociaux${e.revenusCapitaux || e.plusValuesCapitaux ? ' (revenus fonciers et financiers)' : ' sur les revenus fonciers'}${e.psPatrimoineNonRecouvre ? ' (moins de 61 € sur les revenus fonciers et plus-values : pas réclamés)' : ''}</td><td>${eur(e.prelevementsSociaux)}</td></tr>
+      <tr><td>Prélèvements sociaux${e.revenusCapitaux || e.plusValuesCapitaux ? ' (revenus fonciers et financiers)' : ' sur les revenus fonciers'}${e.psPatrimoineNonRecouvre ? ` (${Number.isFinite(d.seuilRecouvrementPS) ? `moins de ${d.seuilRecouvrementPS} €` : 'sous le seuil de recouvrement'} sur les revenus fonciers et plus-values : pas réclamés)` : ''}</td><td>${eur(e.prelevementsSociaux)}</td></tr>
       ${e.deficitFoncier && e.deficitFoncier.total ? `<tr><td>Déficit foncier : ${eur(e.deficitFoncier.imputeRevenuGlobal)} déduits du revenu, ${eur(e.deficitFoncier.reporte)} reportés sur les loyers des 10 prochaines années (dont ${eur(e.deficitFoncier.reporteInterets)} d’intérêts d’emprunt)</td><td>${eur(e.deficitFoncier.total)}</td></tr>` : ''}
       <tr class="tot"><td>Impôt dû pour ${anE()}</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
       <p class="sous">Impôt dû pour l’année, avant ce qui est déjà prélevé à la source ou versé en acompte : le solde à payer (ou rembourser) sera sur l’avis.</p>

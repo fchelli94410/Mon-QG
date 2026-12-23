@@ -1,0 +1,163 @@
+{
+  "lot": "journaux-filtre-3",
+  "demande": [
+    "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : Mémoire totale et sa mesure d'écran T6"
+  ],
+  "existant": "memoire.yml imprime des textes de réponses 200 : erreur, raison, tirage, place (avec le nom des disques), et la réponse entière aux alertes ; robots/t6.mjs imprime l'erreur du navigateur ou le début de la vue du jour. Une réponse 200 qui est un tableau arrête l'étape de mise à jour sur une erreur de jq. Réutilisé : scripts/public.jq et scripts/public.sh du lot journaux-filtre-2 (mis en ligne avec ou avant celui-ci), l'outil jouer() des tests. Le nom des erreurs de la mémoire (notion_erreur, mails_erreur…) vient du code et reste utile au diagnostic. PAS dans ce lot : la cause entière gardée en base (cause-privee-1). Histoire, dite franchement : ce lot vient du découpage de journaux-filtre-1. Sa fiche avait reçu un avis « pro » avant tout code (agent a50ac653d31f5210e), son code a ensuite été refusé deux fois en relecture (agents a31466daceaf66346 et ade5a5651c9bc9c02 : robot vert à tort sans liste de contrôles ; nombre de brouillons faux). Règle « deux refus = découper ». Le code refusé n'est jamais entré dans la recette ; une partie sera reprise, corrigée, après l'avis sur cette fiche. Un premier avis avant tout code (agent affbb8a080f12b5be) a dit « non » aux deux fiches journaux-filtre-2 et journaux-filtre-3 (attendus rouge ou vert de « ok: false » faux, formes de réponse manquantes) ; corrigées, puis soumises à un nouvel avis.",
+  "methode": "Chaque ligne du journal passe par scripts/public.sh, champs nommés un par un d'après la vraie réponse du serveur (relue dans api/_souvenirs.js, _fermeture.js, _a_toi_op.js, _mesures.js, _taille_base.js). Un objet n'est jamais compté par ses clés : brouillons = préparés, échecs, questions, plus oui/non pour une panne (clé erreur ou message) ; scans = ses compteurs nommés ; place = nombres et disques sans nom. Noms d'erreurs : seulement notion_erreur, documents_erreur, onedrive_erreur, mails_erreur, relier_erreur, scans_erreur, sinon leur nombre. Tirage : nombre tiré ; « tirage du mois déjà fait » ; toute autre chaîne = « tirage en panne » et phrase fixe. Compteurs ratés : T1 à T8 seulement. t6.mjs : phrase fixe au journal, fichier envoyé à l'appli inchangé. Règle rouge ou vert inchangée ; une réponse en tableau à la mise à jour compte comme un tour raté (rouge si rien ne réussit après), au lieu de laisser jq arrêter l'étape. Changement dit : aujourd'hui l'étape s'arrête en rouge tout de suite sur un tableau ; désormais un tour réussi ensuite la rend verte.",
+  "preuve_de_fin": "Tests : chaque étape de memoire.yml jouée pour de vrai avec un mot témoin privé dans tous les champs, et avec la vraie forme de chaque réponse : nombres affichés vérifiés un par un ; journal de T6 vérifié. Puis, robot rallumé sur feu vert du fil sécurité : premier journal public lu en entier",
+  "cas_reels": [
+    {
+      "cas": "Réponse 200 « ok: false » avec erreur, message ou erreurs remplis de textes privés",
+      "attendu": "aucun de ces textes ; mise à jour de la mémoire : tour raté, rouge si rien ne réussit après ; attentes et à toi de faire : verts ; compteurs : avertissement, vert ; T6 : ne fait jamais échouer le robot ; base : rouge seulement si refus 25006 ou 53100",
+      "piege": true
+    },
+    {
+      "cas": "Attentes : brouillons est un objet {prepares, echecs, questions}, avec 0, puis 5 préparés et 1 échec",
+      "attendu": "« prepares: 0 », puis « prepares: 5, echecs: 1 » ; jamais 3, le nombre de clés",
+      "piege": true
+    },
+    {
+      "cas": "Attentes : brouillons en panne ({erreur: texte privé})",
+      "attendu": "« brouillons_en_panne: true », aucun nombre inventé, pas le texte",
+      "piege": true
+    },
+    {
+      "cas": "Tirage : un soir normal (« tirage du mois déjà fait »), puis une panne (code 25006 ou texte privé)",
+      "attendu": "« tirage du mois déjà fait » ; puis « tirage en panne » avec « la base refuse d'écrire » ou « cause non affichée ici », jamais lu comme un soir normal",
+      "piege": true
+    },
+    {
+      "cas": "Tirage fait ce soir : la réponse porte le nombre de relances tirées",
+      "attendu": "ce nombre",
+      "piege": false
+    },
+    {
+      "cas": "Mémoire : une partie a raté (mails_erreur avec un texte privé), ou une clé d'erreur inconnue",
+      "attendu": "le nom de la partie connue et le nombre d'erreurs ; ni le texte, ni la clé inconnue",
+      "piege": true
+    },
+    {
+      "cas": "Mémoire : un tour raté (pas de réponse, ou ok: false) puis « déjà en cours »",
+      "attendu": "robot rouge et alerte, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Place de la base : disques avec leur nom, ou place.erreur",
+      "attendu": "nombres libres et totaux sans nom ; phrase fixe pour l'erreur ; avertissement « pas lue » si place.ok n'est pas vrai",
+      "piege": true
+    },
+    {
+      "cas": "À toi de faire : alertes parties ou appel raté",
+      "attendu": "nombres seulement ; appel raté = avertissement, étape verte comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Réponse 200 qui est un tableau, ou appel raté (500, page HTML avec du texte privé)",
+      "attendu": "« réponse illisible » ou avertissement fixe, sans en recopier le début ; mise à jour de la mémoire : tour raté, rouge si rien ne réussit après ; attentes et à toi de faire : verts ; compteurs : avertissement, vert ; T6 : ne fait jamais échouer le robot ; base : rouge seulement si refus 25006 ou 53100",
+      "piege": true
+    },
+    {
+      "cas": "Champ d'un type inattendu (texte à la place d'un nombre, d'une liste ou d'un objet) avec un texte privé",
+      "attendu": "rien de ce texte, ni en sortie ni en erreur ; rouge ou vert comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Une date suivie d'un texte privé (« 2026-12-22 … »)",
+      "attendu": "« texte privé », jamais montré comme une date",
+      "piege": true
+    },
+    {
+      "cas": "T6 : la vue du jour répond 200 mais illisible, ou le navigateur tombe avec un message qui contient un texte privé",
+      "attendu": "phrase fixe au journal ; fichier envoyé à l'appli inchangé ; T6 « non mesuré », jamais un faux zéro",
+      "piege": true
+    },
+    {
+      "cas": "Alerte ouverte ou fermée par un robot : la réponse de Mon QG n'est plus imprimée",
+      "attendu": "rien au journal ; un refus fait toujours échouer l'étape, l'appel direct de secours marche toujours",
+      "piege": true
+    },
+    {
+      "cas": "scripts/public.jq absent ou cassé pendant un passage de la mémoire",
+      "attendu": "« réponse illisible » au journal ; rouge ou vert et alerte comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Passage normal : nombres, dates, oui/non",
+      "attendu": "toujours lisibles au journal (mémoire, attentes, compteurs, place du disque)",
+      "piege": false
+    },
+    {
+      "cas": "Champ texte nouveau ajouté un jour par le serveur, ou nom de clé privé dans un objet",
+      "attendu": "pas montré : seuls les champs nommés dans le robot sortent, les clés inattendues non plus",
+      "piege": true
+    },
+    {
+      "cas": "Une réponse demandée à l'appli par Franck ou Claude (écran, outil)",
+      "attendu": "rien ne change : les messages restent entiers dans l'appli, seuls les journaux publics sont filtrés",
+      "piege": false
+    },
+    {
+      "cas": "Attentes : réponse complète, avec vues, fermees, cochees, taches, questions et manque remplis d'objets ou de titres privés, documents = texte ou vide",
+      "attendu": "nombres seulement, aucun élément ; documents : vide ou « texte privé »",
+      "piege": true
+    },
+    {
+      "cas": "Attentes : Outlook ne répond pas ({prepares: [], echecs: [objets], questions: [], message}, sans clé erreur)",
+      "attendu": "nombre d'échecs, et « brouillons_en_panne: true »",
+      "piege": true
+    },
+    {
+      "cas": "Compteurs ou tirage : codes rendus par le serveur (25006, 53100, 503, « délai dépassé », « pas de réponse », « compteurs pas gardés (code) », « base pas branchée »)",
+      "attendu": "25006 et 53100 : « la base refuse d'écrire » ; « délai dépassé » : « trop lent » ; 503 : « service indisponible » ; « pas de réponse », « base pas branchée » : « cause non affichée ici » ; « compteurs pas gardés (code) » : la phrase du code",
+      "piege": true
+    },
+    {
+      "cas": "Place de la base : disque, mo ou lecture_seule vides (null) ; alerte ou lecture_seule vraies",
+      "attendu": "lecture_seule et alerte visibles ; vide = vide, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "T6 : passage normal, par_taille est un objet (3 tailles d'écran, 4 compteurs chacune)",
+      "attendu": "les 12 nombres lisibles, comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "T6 : la réponse de l'appli porte raison = message de panne ; ou t6.mjs plante hors de ses essais protégés",
+      "attendu": "phrase fixe ; ni message, ni pile avec du texte privé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "« réponse illisible », jamais le début de la réponse ; code HTTP dit par lire-qg.sh ; robot rouge comme avant",
+    "service_sature": "reprises inchangées (mêmes essais, mêmes délais) ; à la fin, code HTTP et phrase fixe ",
+    "donnee_absente": "champ absent = vide ; pas de message = code HTTP seul ; fichier public.jq absent (copie du dépôt ratée) = « réponse illisible » ou code HTTP seul, jamais le message ; la règle rouge ou vert ne dépend pas de public.jq : elle lit .ok à part, donc jamais verte parce qu'un affichage a raté"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a80d57aa2b9f0d992 (Claude Sonnet, lecture seule, n'a rien écrit)",
+    "verdict": "pro",
+    "avis": "Avant tout code (avis redemandé après un premier « non »). Les formes (brouillons, place, tirage, compteurs ratés, T6) sont conformes à api/ ; la seule règle changée est annoncée ; pas de défaut grave. Précisions demandées reprises dans la fiche après son avis et avant le code. Reprises : phrase de chaque code, liste des noms d'erreurs, tour raté puis « déjà en cours »."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "reprise-1, reprise-2, alertes-1 à alertes-4 en ligne ; journaux-filtre-2 codé et relu avant, sur la même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers de ce lot tenus par ce seul fil ; aucun fichier de api/ modifié ; sauvegarde.yml, tenu par le fil sécurité, n'utilise pas --raison et n'est pas touché ; recherche ciblée et migration : robots supprimés entre-temps par le lot inventaire-67"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucune donnée lue ni écrite en plus ; aucune table, clé ni accès nouveau ; les robots copient déjà le dossier scripts/"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un robot qui lirait le texte de « erreur » pour décider : cherché dans robots/ et .github/workflows, seuls pieces-lent.mjs et pieces.yml lisent « ^ia indisponible », venu d'une réponse 200, rendue inchangée ; règles rouge/vert des étapes inchangées, vérifiées par les tests existants ; tests/reprise-robots.test.js exige la forme de l'appel de secours : redirection placée avant les arguments ; entre ce lot et cause-privee-1, la cause d'une panne se lit dans les journaux privés de Vercel, sauf pour op garde, qui n'y écrit rien aujourd'hui : elle ne sera connue que par sa phrase fixe. Dit franchement : c'est le prix de l'intervalle ; les robots coupés le restent jusqu'à cause-privee-1, seule Surveillance tourne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; aucune donnée écrite, rien d'autre à défaire"
+    }
+  }
+}

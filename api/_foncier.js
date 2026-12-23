@@ -3,6 +3,7 @@
 // (config/fiscalite.json › revenusFonciers2044 et deficitFoncier). Une ligne absente n'est jamais prise pour 0 : elle est signalée.
 
 import { FISCALITE } from './_config.js';
+import { eurosFiscaux } from './_fiscalite.js';
 
 const RECETTES = ['211', '212', '213', '214'];
 const FRAIS = ['221', '222', '223', '224', '225', '226', '227', '228', '229'];
@@ -37,7 +38,7 @@ function immeuble(im, erreurs, aCollecter) {
     aCollecter.push({ immeuble: im.nom, ligne: k, ...(src || {}) });
   }
   const forfait = FISCALITE.revenusFonciers2044.fraisParLocal * (im.locaux || 1);
-  if (v['222'] != null && Number.isFinite(v['222']) && v['222'] !== forfait) erreurs.push(`${im.nom} : ligne 222 = ${v['222']} €, la notice donne ${forfait} € (20 € par local)`);
+  if (v['222'] != null && Number.isFinite(v['222']) && v['222'] !== forfait) erreurs.push(`${im.nom} : ligne 222 = ${v['222']} €, la notice donne ${forfait} € (${eurosFiscaux('revenusFonciers2044', 'fraisParLocal')} par local)`);
   // somme connue seulement si aucune ligne n'est illisible ni obligatoire absente
   const somme = (/** @type {string[]} */ ks) => (ks.some((k) => Number.isNaN(v[k]) || (OBLIGATOIRES.includes(k) && v[k] == null)) ? null : ks.reduce((s, k) => s + (v[k] || 0), 0));
   const recettes = somme(RECETTES), frais = somme(FRAIS), d230 = somme(['230']);

@@ -3,6 +3,7 @@
 // l'oubli de la réduction Pinel (case 7JW) en 2025, vu à la main par Claude.
 
 /** @typedef {{ case: string, avant: number|boolean|null, apres: number|boolean|null, explication: string|null, texte?: string }} Ecart */
+import { ansReportLmnp } from './_fiscalite.js';
 import { casesDeficitsLMNP } from './_declaration_controles.js';
 
 // 06/12 : les cases 5GA à 5GJ (déficits LMNP des 10 années passées) glissent d'une case chaque année : le déficit de 2020 est en
@@ -20,7 +21,7 @@ function deficitsParAnnee(a, b, ex, an) {
   let benefice = Number(a['5NA']) || 0;
   for (const x of attendu.sort((p, q) => p.y - q.y)) { const u = Math.min(benefice, x.m); x.m -= u; benefice -= u; }
   if (Number(a['5NY']) > 0) attendu.push({ y: an - 1, m: Number(a['5NY']), de: '5NY' });
-  const ans = [...new Set([...attendu.map((x) => x.y), ...Object.keys(b).filter((k) => GLISSANTES.test(k) && Number(b[k])).map((k) => apres[k])])].filter((y) => y >= an - 10).sort();
+  const ans = [...new Set([...attendu.map((x) => x.y), ...Object.keys(b).filter((k) => GLISSANTES.test(k) && Number(b[k])).map((k) => apres[k])])].filter((y) => y >= an - ansReportLmnp()).sort();
   const out = { disparues: /** @type {Ecart[]} */ ([]), nouvelles: /** @type {Ecart[]} */ ([]), variations: /** @type {Ecart[]} */ ([]), aVoir: /** @type {Ecart[]} */ ([]) };
   for (const y of ans) {
     const x = attendu.find((z) => z.y === y), m = x ? x.m : 0, k = /** @type {string} */ (caseDe(apres, y)), v = Number(b[k]) || 0;

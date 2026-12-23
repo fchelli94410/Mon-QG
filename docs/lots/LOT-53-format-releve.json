@@ -1,0 +1,131 @@
+{
+  "lot": "53-format-releve",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a7bed07a090b0d849, ace0c8b72c23902dc et a474bd83faa10729e",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : lecture de relevés, aucun calcul ni aucune règle comptable ne change ; les 5 banques actuelles sont lues comme avant",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 53 de la feuille de route, 3e critère : un exemple de nouveau format de relevé passe le lecteur",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : relevé inventé d’une banque inventée, lu, jugé juste, rangé en faits et équilibré dans le jeu"
+      },
+      {
+        "demande": "Action 53 : un nouveau format de relevé s'ajoute par une règle et un test, sans réécrire le lecteur",
+        "fait": true,
+        "preuve": "config/formats-releves.json (mode d’emploi dans le fichier) ; aucun des 5 lecteurs n’a changé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Relevé d'une banque nouvelle, colonnes Débit et Crédit, dates jj/mm/aaaa, montants à virgule avec séparateur de milliers, décrit en configuration",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « un nouveau format décrit en configuration passe le lecteur et le juge » et « du relevé au jeu »"
+      },
+      {
+        "cas": "Relevé d'une banque nouvelle à une seule colonne avec le signe imprimé devant ou derrière le montant (signe moins collé avant ou après)",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « colonne unique signée (devant ou derrière)… »"
+      },
+      {
+        "cas": "Dates des opérations sans année (jj/mm), relevé à cheval sur deux années",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « colonne unique signée… dates sans année à cheval sur deux années »"
+      },
+      {
+        "cas": "Banque inconnue, sans description",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « banque inconnue : refusée avec la raison… »"
+      },
+      {
+        "cas": "Un chiffre change dans le relevé, ou une opération n'est pas vue",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « un chiffre changé, une opération perdue : refusé par le juge »"
+      },
+      {
+        "cas": "Étiquette imprimée deux fois (rappel du solde en page 2) avec la même valeur ; ou avec deux valeurs différentes",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « étiquette imprimée deux fois… »"
+      },
+      {
+        "cas": "Mot de l'étiquette présent dans le libellé d'une opération (« SOLDE INITIAL FACTURE 12 »)",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « un nouveau format… » (opération SOLDE (EUR) INITIAL FACTURE 7)"
+      },
+      {
+        "cas": "Opération sur plusieurs lignes, ligne de date de valeur en 2e colonne, saut de page avec en-tête répété",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « un nouveau format… » (suite de libellé, date de valeur, page 2)"
+      },
+      {
+        "cas": "Relevé d'un mois sans opération",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « découvert… » (mois sans opération, totaux à 0)"
+      },
+      {
+        "cas": "Total imprimé absent du format (la banque n'imprime pas de total)",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « description fautive… » (totaux)"
+      },
+      {
+        "cas": "Description fautive : champ absent, champ inconnu (faute de frappe), code déjà pris par une des 5 banques, deux formats au même nom de fichier",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « description fautive… »"
+      },
+      {
+        "cas": "Étiquette contenant un caractère spécial (« Solde (EUR) », « Total + frais »)",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « un nouveau format… » (étiquettes « Solde (EUR) initial » et « Total + frais »)"
+      },
+      {
+        "cas": "Relevé d'une des 5 banques actuelles, et relevé annuel du dépôt à terme",
+        "fait": true,
+        "preuve": "tests existants des 5 banques inchangés et verts (compta-journal, compta-faits-releves, chelsy35-releves, fci30-releves, compta-lot38)"
+      },
+      {
+        "cas": "Compte à découvert : solde de début ou de fin négatif",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « découvert… » et « relecture : signe non reconnu… »"
+      },
+      {
+        "cas": "Deux mois enchaînés, dont un à découvert",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « deux mois enchaînés, dont un à découvert »"
+      },
+      {
+        "cas": "Montant sans séparateur de milliers (« 1200 » et deux décimales) ou avec un séparateur inattendu",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « montant jamais tronqué… »"
+      },
+      {
+        "cas": "Relevé qui n'imprime qu'un total net, ou une période sans début ou sans fin",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « description fautive… » (totaux, periode)"
+      },
+      {
+        "cas": "Le relevé inventé suivi jusqu'au jeu « releves » de l'année (faits, journal, jeu)",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « du relevé au jeu « releves »… »"
+      },
+      {
+        "cas": "Nom de fichier qui contient le nom de la banque nouvelle",
+        "fait": true,
+        "preuve": "tests/format-releve.test.js : « banque du nom… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/format-releve.test.js : « texte vide ou date impossible : illisible, jamais 0 »",
+      "service_sature": "sans objet : aucun service extérieur appelé par ce lot",
+      "donnee_absente": "tests/format-releve.test.js : « texte vide… » et « banque inconnue… »"
+    },
+    "tests": "suite complète du 23/12/2026 : 7 138 tests réussis, 0 échec, 140 sautés (vrais papiers absents d’ici, comme avant) ; les 7 programmes .mjs, eslint et tsc réussis",
+    "retour_arriere": "git revert du lot : aucune donnée en base, aucun compte suivi n’utilise un format décrit",
+    "controle_en_ligne": "construction Vercel réussie, et prochain passage du robot « Journal de banque » : même nombre de relevés justes qu’avant, 0 écart nouveau"
+  },
+  "base": "9f6830dd9bc350e974345e98f06dd34b162809b0",
+  "relu": "a7a06edca28e9b215de31ee49b2786d01d1f2cd8",
+  "rapport": "docs/lots/LOT-53-format-releve-relecture.md",
+  "rapport_sha256": "3a02f18dfd1c1d545e22a794af5960a01bbc2545ed36e2097fa0371530615282"
+}
