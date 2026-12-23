@@ -1,0 +1,137 @@
+{
+  "lot": "chelsy-cause-case",
+  "objet": "cause écrite d'une case de solde en écart avec la plaquette, seulement si chaque condition fermée est prouvée",
+  "auteur": "Claude (fil Vérifier Chelsy 2025)",
+  "relecteur": "agent a8ef8941eb6cfa2af (code), puis a04e8ccc76f2bdef2 et acd93d547f2eaf6d2 (tests)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "423ce14aa2bed4fb4e6e25152d5c1bc3d0026490",
+  "relu": "49efe18e785704bec71246050b284cfa39699478",
+  "rapport": "docs/lots/LOT-chelsy-cause-case-relecture.md",
+  "rapport_sha256": "5ef7dde31d78c2bfa51a834c8732acc11525057d87354525d8129f29817a234d",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 18 h 38 UTC : la cause écrite de l'écart 280 (intérêts courus d'épargne).",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js (11 tests) ; essai local sur les vraies lignes : cause écrite pour 280 ; en ligne : contrôle après le robot"
+      },
+      {
+        "demande": "Coordinateur 23/12 19 h 35 UTC : la cause 280, avec ses conditions corrigées, relecteur neuf.",
+        "fait": true,
+        "preuve": "conditions fermées de la fiche (avis a491eb1734cd9c03a « non » puis a7214c764f3b48a6a « pro », relecteurs neufs) ; code relu « pro » (a8ef8941eb6cfa2af), tests relus « non » puis « pro » (a04e8ccc76f2bdef2, acd93d547f2eaf6d2)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Case 2033-B 280 de l'entité : deux comptes, l'un égal au grand livre, l'autre (intérêts) en écart avec cause « explique » vérifiée (OD des intérêts courus, toutes lignes « prouve ») ; la case recalculée sur le grand livre vaut la plaquette à l'euro",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-1 (case 280 : cause écrite, raison nommant le compte, la cause et l'article) ; essai local sur les vraies lignes de comparaison (hors dépôt) : cause écrite pour 280"
+      },
+      {
+        "cas": "Même case, mais la cause du compte en config n'a pas d'od (cause non vérifiée par comparer)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-2"
+      },
+      {
+        "cas": "Compte en écart dont la cause est « a-prouver », « renvoye-c2 », « repris-cabinet », « solde-egal », « an-solde-nul » ou nulle",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-2 (cause rangée non vérifiée) et cause-case-11 (a-prouver, repris-cabinet, solde-egal, an-solde-nul, renvoye-c2, nulle)"
+      },
+      {
+        "cas": "Plaquette différente de la case recalculée sur le grand livre (le cabinet a imprimé autre chose que son grand livre)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-5"
+      },
+      {
+        "cas": "Compte mêlé : un compte de l'appli ou du grand livre de la ligne est classé dans une autre case aussi (correspondance vers un compte classé ailleurs, ou case « dont »)",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-7 (correspondance vers une autre case ; lignes à cheval) ; contrôle en double avec les écarts de ligne nuls et la somme (relecture)"
+      },
+      {
+        "cas": "Somme des écarts signés des comptes de la case différente de (case appli − case grand livre) au centime, par exemple un compte présent d'un seul côté sans ligne de comparaison",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-6 (compte au seul grand livre) et cause-case-10 (balance périmée)"
+      },
+      {
+        "cas": "Case total (2033-B 310, 2033-A 136, 142…), case de correction fiscale (330, 350), case du résultat fiscal, annexe 2033-C, D ou E",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-1 (310, 136, 142 sans cause) et cause-case-9 (310, 2033-C, 2065, 2033-E, case « dont » : null)"
+      },
+      {
+        "cas": "Journal sans comparaison au grand livre (gl absent) ou lignes sans gl_debit / gl_credit",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-8 (comparaison absente, lignes illisibles, écritures absentes)"
+      },
+      {
+        "cas": "Case juste, à prouver ou illisible",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-1 et cause-case-9 (case juste, cause null)"
+      },
+      {
+        "cas": "Cause « explique » rangée dans le journal mais od absent de la config du jour, faux, ou non revérifiable sur les écritures actuelles",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-2 (od absent, faux) et cause-case-10 (config du jour « a-prouver »)"
+      },
+      {
+        "cas": "od présent mais somme des OD différente de l'écart du compte, ou une ligne d'OD non « prouve », ou article vide",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-2 (article vide) et cause-case-3 (OD absentes, non prouvées, somme différente, non entières)"
+      },
+      {
+        "cas": "Ligne « explique » au statut « a-prouver », ou autre ligne de la case (même égale) au statut « a-prouver »",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-4 (ligne de la case « a-prouver »)"
+      },
+      {
+        "cas": "Comparaison périmée : appli_solde différent de la somme des soldes de la balance du journal, ou gl_solde différent de gl_debit − gl_credit",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-4 et cause-case-10 (comparaison et balance périmées, gl_solde incohérent)"
+      },
+      {
+        "cas": "Correspondances réelles de l'entité : 512200 → 503000 (deux cases selon le côté), 655000 → 661000, 401000 → « 40 » avec lignes d'auxiliaires 401000/xxx",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-7 (correspondance vers une autre case) et cause-case-11 (auxiliaires non numériques exclus, collectif seul compté) ; 655000 → 661000 et 512200 → 503000 non testés à part : même contrôle de compte mêlé"
+      },
+      {
+        "cas": "Solde de signe opposé entre appli et grand livre (compte de trésorerie à l'actif d'un côté, en dette de l'autre)",
+        "fait": false,
+        "raison": "aucun test dédié : un signe opposé déplace le compte dans une autre case d'un côté, donc compte mêlé ou écart de ligne non expliqué (même contrôles) ; relecteur : non bloquant"
+      },
+      {
+        "cas": "Deux comptes en écart dans la case, un expliqué et un non expliqué, même si leurs écarts se compensent",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-6"
+      },
+      {
+        "cas": "Compte présent seulement au grand livre, classé dans la case",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-6 (compte au seul grand livre)"
+      },
+      {
+        "cas": "Grand livre avec un compte non classé, un total manquant ou non équilibré",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-8 (grand livre déséquilibré, compte non classé, compte hors classes 1 à 7)"
+      },
+      {
+        "cas": "Deux cases en écart, une seule remplit toutes les conditions",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-1 (280 et la case de trésorerie, deux causes) ; une seule des deux remplissant les conditions : cause-case-7 (trésorerie sans cause)"
+      },
+      {
+        "cas": "Une ligne expliquée plus deux lignes à écart nul, chacune à cheval sur deux cases, qui se compensent",
+        "fait": true,
+        "preuve": "node --test tests/chelsy-cause-case.test.js cause-case-7 (deux lignes à cheval qui se compensent)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "node --test tests/chelsy-cause-case.test.js cause-case-8 et cause-case-10 (nombres non entiers, lignes illisibles : aucune cause, aucune exception)",
+      "service_sature": "non testé dans ce lot : chargement inchangé (api/_compta_liasse_entite.js), l'erreur remonte comme avant",
+      "donnee_absente": "node --test tests/chelsy-cause-case.test.js cause-case-8 (comparaison absente, écritures, causes ou correspondance absentes) et cause-case-9 (journal null)"
+    },
+    "tests": "npm test sur ec516949 (+ tests en cours d'écriture) : node --test 8 874 tests, 8 623 réussis, 250 sautés, 1 échec = cause-case-10 lu pendant qu'il était modifié ; relancé seul sur 49efe18e : 11/11 ; scripts relances, lmnp, gestion, perso, zip, pointage : 0 échec ; nuit.mjs : échec connu aussi sur main dans ce conteneur (lot précédent)",
+    "controle_en_ligne": "après le robot Journal CHELSY 2025, lire en base par clé exacte (jeu liasse-appli-chelsy 2025) : 280 « ecart » avec cause « ecarts-des-comptes » et raison nommant le compte d'intérêts ; regarder aussi la case de trésorerie ; mêmes nombres de justes, à prouver, illisibles ; sans_cause baissé ; rien modifié ni envoyé",
+    "retour_arriere": "git revert du lot (fiche propre), puis relancer le robot Journal de l'entité"
+  },
+  "regles_comptables": "aucune : le lot n'écrit qu'une cause de comparaison, à partir de causes déjà en config ; aucun montant ni écriture ne change"
+}
