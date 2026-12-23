@@ -42,3 +42,13 @@ test('à-nouveau de l\'appli à 3 chiffres (repris du FEC N-1) : lisible ; explo
   assert.equal(r.comptes.find((x) => x.compte === '401').ecart.solde, 0);
   assert.ok(r.comptes.find((x) => x.compte === '108'), '108 à 3 chiffres gardé à part');
 });
+
+test('compte à 3 chiffres du cabinet et compte à 6 chiffres de l\'appli : jamais rapprochés, deux comptes en écart', () => {
+  const app = [['s1', '2031-03-05', ['512010', -900], ['401000', 900]]];
+  const r = R(app, [['OD', '1', '2031-03-05', ['401', 900], ['108000', -900]]]);
+  assert.equal(r.erreur, undefined);
+  const a = r.comptes.find((x) => x.compte === '401'), b = r.comptes.find((x) => x.compte === '401000');
+  assert.ok(a && b, 'deux comptes distincts');
+  assert.deepEqual([a.etat, b.etat], ['ecart', 'ecart']);
+  assert.deepEqual([a.ecart.solde, b.ecart.solde], [-900, 900]);
+});
