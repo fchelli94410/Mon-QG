@@ -24,7 +24,7 @@ function page(v) {
 }
 const F = (journal, compte, montant, date = `${AN}-03-04`, plus = {}) => ({ journal_fec: journal, date, compte_fec: compte, reference: null, libelle_imprime: 'ZORGLUB', champs: { ecriture_num: '1', piece_date: null, debit: Math.max(montant, 0), credit: Math.max(-montant, 0), ...plus } });
 // perte de 1 300,40 ; 108 débiteur ; 471 soldé ; deux comptes dans la case 028
-const FAITS = () => [F('AN', '213100', 500050, `${AN}-01-01`), F('AN', '218400', 100030, `${AN}-01-01`), F('AN', '164100', -400000, `${AN}-01-01`), F('AN', '101000', -200080, `${AN}-01-01`),
+const FAITS = () => [F('AN', '213100', 500030, `${AN}-01-01`), F('AN', '218400', 100030, `${AN}-01-01`), F('AN', '164100', -400000, `${AN}-01-01`), F('AN', '101000', -200060, `${AN}-01-01`),
   F('OD', '281310', -130040), F('OD', '681100', 130040), F('BQ', '471000', 5000), F('BQ', '471000', -5000), F('BQ', '108000', 40000), F('BQ', '706000', -40000), F('HA', '614000', 40000), F('HA', '401000', -40000)];
 const PAGE = { '028': 6001, '030': 1300, 120: 1601, 136: -1300, 156: 4000, 166: 400 };
 const CAPITAL = Object.keys(PAGE); // cases de la page fictive
@@ -34,7 +34,7 @@ const calc = (o = {}) => ouvertureSuivante({ an: AN, faits: FAITS(), page: page(
 test('passage normal : ouverture = clôture au centime, cases égales à l\'euro, perte en 129, comptes soldés et de gestion absents', () => {
   const r = calc();
   assert.deepEqual(r.cases.filter((c) => c.statut !== 'egal-euro'), []); assert.deepEqual(r.raisons, []); assert.equal(r.statut, 'egal-depose'); assert.equal(r.compteurs.cases_egales, CAPITAL.length);
-  assert.deepEqual(r.lignes.map((l) => [l.compte, l.debit - l.credit]), [['101000', -200080], ['108000', 40000], ['129000', 130040], ['164100', -400000], ['213100', 500050], ['218400', 100030], ['281310', -130040], ['401000', -40000]]);
+  assert.deepEqual(r.lignes.map((l) => [l.compte, l.debit - l.credit]), [['101000', -200060], ['108000', 40000], ['129000', 130040], ['164100', -400000], ['213100', 500030], ['218400', 100030], ['281310', -130040], ['401000', -40000]]);
   assert.ok(r.lignes.every((l) => l.date === `${AN + 1}-01-01`)); assert.equal(r.total_debit, r.total_credit); assert.equal(r.perimetre, 'compte'); assert.equal(r.tresorerie_au_bilan, false); assert.deepEqual(r.dits, []); assert.equal(r.compteurs.comptes_a_case_commune, 4);
 });
 
@@ -73,11 +73,11 @@ test('compte sans case, trésorerie, écart d\'un euro, arrondi par case', () =>
 
 test('signes : « (1 300) » et « -1 300 » négatifs ; signe détaché = case illisible, jamais un positif', () => {
   assert.equal(calc({ page: page({ ...PAGE, 136: '-1 300' }) }).statut, 'egal-depose'); assert.equal(calc({ page: page({ ...PAGE, 136: 1300 }) }).statut, 'ecart');
-  for (const t of ['- 1 300', '-   1 300', '−   1 300']) { const r = calc({ page: page({ ...PAGE, 136: t }) }); assert.equal(r.statut, 'a-prouver', t); assert.ok(r.raisons.includes('case-illisible')); assert.equal(r.cases.find((c) => c.case === '136').juge_euros, null); }
+  for (const t of ['- 1 300', '-   1 300', '−   1 300', '(   1 300)', '1 300)', '(1 300']) { const r = calc({ page: page({ ...PAGE, 136: t }) }); assert.equal(r.statut, 'a-prouver', t); assert.ok(r.raisons.includes('case-illisible')); assert.equal(r.cases.find((c) => c.case === '136').juge_euros, null); }
   // même quand le montant perdu serait égal au bilan calculé
   const g = FAITS().map((f) => (f.compte_fec === '706000' ? F('BQ', '706000', -300080) : f.compte_fec === '108000' ? F('BQ', '108000', 300080) : f));
   assert.equal(calc({ faits: g, page: page({ ...PAGE, 120: -1000, 136: '-   1 300' }) }).statut, 'a-prouver');
-  assert.deepEqual([...signesIsoles(page(PAGE))], []); assert.deepEqual([...signesIsoles('  Net  -  030   12')], []);
+  assert.deepEqual([...signesIsoles(page(PAGE))], []); assert.deepEqual([...signesIsoles('  Net  -  030   12')], []); assert.deepEqual([...signesIsoles('TVA 169        ) 172     12')], []);
 });
 
 test('bilan déposé remplacé, dépôt non prouvé, document non confirmé', () => {
@@ -89,7 +89,7 @@ test('bilan déposé remplacé, dépôt non prouvé, document non confirmé', ()
   for (const a of [null, { ok: false, causes: [] }, { ok: false, depot: DEPOT, causes: ['négatif'] }]) assert.deepEqual(st({ accuse: a }), ['a-prouver', ['depot-non-prouve']]);
   assert.deepEqual(st({ confirme: false }), ['a-prouver', ['juge-non-confirme']]); assert.deepEqual(st({ plusRecentes: undefined }), ['a-prouver', ['juge-non-confirme']]);
   for (const p of [null, 'autre page']) assert.deepEqual(st({ page: p }), ['a-prouver', ['bilan-depose-absent']]);
-  assert.equal(calc({ page: '2033-A-SD' }).statut, 'a-prouver'); // page sans aucune case lisible
+  assert.ok(calc({ page: '2033-A-SD' }).raisons.includes('aucune-case-jugee')); // page sans aucune case lisible
   assert.ok(calc({ faits: FAITS().map((f) => ({ ...f, journal_fec: 'OD' })) }).raisons.includes('fec-sans-a-nouveaux'));
 });
 
@@ -123,7 +123,7 @@ const lu = (b) => b.depot.etatLire(CLE_OUVERTURE(AN));
 test('base : ouverture rangée sous l\'année suivante, réponse en codes et en nombres ; 2e passage = rien d\'écrit', async () => {
   const b = await base(), r = await lancer(b), v = await lu(b);
   assert.equal(CLE_OUVERTURE(AN), `base-ouverture:${AN + 1}`); assert.equal(r.ok, true); assert.equal(r.deja, false); assert.equal(r.statut, 'egal-depose'); assert.equal(v.ouverture.lignes.length, 8); assert.equal(v.exercice_clos, AN); assert.equal(v.sources.depot, DEPOT);
-  assert.doesNotMatch(JSON.stringify(r), /ZORGLUB|213100|164100|500050|6001|plaquette/);
+  assert.doesNotMatch(JSON.stringify(r), /ZORGLUB|213100|164100|500030|6001|plaquette/);
   let n = 0; const e = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrire = async (k, x) => { n++; return e(k, x); };
   assert.deepEqual(await lancer(b, OUI, { maintenant: () => 'plus tard' }), { ...r, deja: true }); assert.equal(n, 0);
   const nc = await lancer(b, {}); assert.equal(nc.statut, 'a-prouver'); assert.deepEqual(nc.raisons, ['juge-non-confirme']); assert.equal((await lu(b)).ouverture.statut, 'a-prouver'); assert.equal(n, 1);
@@ -153,10 +153,27 @@ test('base : documents absents, autre année, porte refusée, écriture ratée',
   assert.deepEqual((await lancer(await base({ accuse: { texte: accuseFictif(AN, DEPOT, { positif: false }) } }))).raisons, ['depot-non-prouve']);
   assert.deepEqual((await lancer(await base({ accuse: { texte: accuseFictif(AN, '30/11/2032') } }))).raisons, ['bilan-depose-remplace']);
   let b = await base({ fec: null }); assert.deepEqual(await lancer(b), { ok: true, code: 'fec-absent' }); assert.equal(await lu(b), null);
-  b = await base(); await lancer(b); const r = await lancer({ depot: b.depot, faits: creerFaits(stockageMemoire()) }); assert.equal(r.code, 'fec-absent'); assert.equal((await lu(b)).erreur, 'fec-absent'); // disparu après coup : remplacé
+  b = await base(); await lancer(b); const r = await lancer({ depot: b.depot, faits: creerFaits(stockageMemoire()) }); assert.equal(r.code, 'fec-absent'); assert.equal(messageOuverture(r).ecart, true); assert.match(messageOuverture(r).textes[0], /disparu/); assert.equal((await lu(b)).erreur, 'fec-absent'); // disparu après coup : remplacé
   b = await base(); assert.deepEqual(await lancer(b, OUI, { porte: async () => { throw new Error('x'); } }), { ok: false, code: 'ecriture-refusee' }); assert.equal(await lu(b), null);
   b.depot.etatEcrire = async () => {}; assert.deepEqual(await lancer(b), { ok: false, code: 'ecriture-ratee' });
   for (const a of [NaN, 1999, '2031']) assert.equal((await rangerOuvertureLmnp(/** @type {any} */ (a), OUI, {})).code, 'annee-illisible');
+});
+
+test('base : contrôle strict avant d\'écrire et après relecture ; chaque document confirmé ; chaque source dans l\'empreinte', async () => {
+  let b = await base(); assert.deepEqual(await lancer(b, OUI, { controler: () => false }), { ok: false, code: 'ouverture-retouchee' }); assert.equal(await lu(b), null);
+  // la base rend autre chose que ce qui est écrit, empreinte refaite comprise
+  const e = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrire = async (k, v) => { const x = structuredClone(v); x.ouverture.lignes.pop(); return e(k, x); }; assert.equal((await lancer(b)).code, 'ecriture-ratee');
+  for (const c of [{ plaquette: true, accuse: false }, { plaquette: false, accuse: true }, null, { plaquette: 'oui', accuse: 'oui' }]) assert.deepEqual((await lancer(await base(), c)).raisons, ['juge-non-confirme']);
+  // déclaration rectificative : FEC, plaquette et accusé tous remplacés = nouvelle ouverture égale ; un seul remplacé = jamais égale
+  b = await base(); await lancer(b); const v1 = await lu(b), plus = [F('HA', '614000', 10000), F('HA', '401000', -10000)];
+  await fec(b.faits, [...FAITS(), ...plus], 'f'.repeat(64), undefined, '2026-01-03T01:00:00.000Z'); assert.equal((await lancer(b)).code, 'ecart-bilan-depose');
+  await b.depot.etatEcrire(`base-juge-liasse:${AN}`, { fichier: 'x/2032-11-30 rectificative.pdf', sha256: 'p2', plus_recentes: [], page: 'x', pages: { '2033-A': page({ ...PAGE, 136: -1400, 166: 500 }) } }); assert.deepEqual((await lancer(b)).raisons, ['depot-non-prouve']);
+  await b.depot.etatEcrire(`base-juge-accuse:${AN}`, { fichier: 'b.pdf', sha256: 'a2', texte: accuseFictif(AN, '30/11/2032') }); assert.equal((await lancer(b)).statut, 'egal-depose'); const v2 = await lu(b); assert.notEqual(v2.calcul, v1.calcul); assert.notEqual(v2.sources.fec, v1.sources.fec);
+  // même contenu, autre empreinte de document = rangé de nouveau
+  await b.depot.etatEcrire(`base-juge-accuse:${AN}`, { fichier: 'b.pdf', sha256: 'a3', texte: accuseFictif(AN, '30/11/2032') }); assert.equal((await lancer(b)).deja, false); assert.match((await lu(b)).sources.config_sha, /^[0-9a-f]{64}$/);
+  // le FEC de l'année suivante n'est jamais demandé ; lecture d'une clé en échec = rien d'écrit
+  b = await base(); /** @type {number[]} */ const ans = [], f = { ...b.faits, jeuActif: async (t, a) => { ans.push(a); return b.faits.jeuActif(t, a); } }; await lancer(b, OUI, { faits: f }); assert.deepEqual(ans, [AN]);
+  const l = b.depot.etatLire.bind(b.depot); b.depot.etatLire = async (k) => { if (/accuse/.test(k)) throw new Error('base 503'); return l(k); }; assert.deepEqual(await lancer(b), { ok: false, code: 'lecture-ratee' });
 });
 
 test('robot : codes de listes fermées et nombres ; accès et branchement', async () => {
@@ -165,7 +182,7 @@ test('robot : codes de listes fermées et nombres ; accès et branchement', asyn
   m = messageOuverture({ ok: false, code: 'Zorglub 12', statut: 'Zorglub', raisons: ['Zorglub'], dits: 'Zorglub', compteurs: { lignes: 'Zorglub', cases: 1.5 } }); assert.equal(m.ecart, true); assert.doesNotMatch(m.textes.join(' '), /Zorglub|1\.5/);
   for (const r of [null, undefined, {}, { ok: true }]) assert.equal(messageOuverture(r).ecart, true);
   const ref = (f, b = 'main') => `x/y/.github/workflows/${f}@refs/heads/${b}`; assert.equal(opAutorisee('ouverturelmnp', ref('compta-classement.yml')), true); for (const x of [ref('compta-journal.yml'), ref('compta-classement.yml', 'recette'), '']) assert.equal(opAutorisee('ouverturelmnp', x), false);
-  const robot = readFileSync('compta/preuves/classement.mjs', 'utf8'); assert.match(robot, /op=ouverturelmnp&an=\$\{AN\}`, \{ plaquette: confirmes\.plaquette === true, accuse: confirmes\.accuse === true \}/); assert.match(robot, /confirmes\[doc\] = lj\.ok === true && !lj\.absent/); assert.match(readFileSync('compta/preuves/charger.mjs', 'utf8'), /\|ouverturelmnp\|/);
+  const robot = readFileSync('compta/preuves/classement.mjs', 'utf8'); assert.match(robot, /op=ouverturelmnp&an=\$\{AN\}`, \{ plaquette: confirmes\.plaquette === true, accuse: confirmes\.accuse === true \}/); assert.match(robot, /if \(mo\.ecart\) bloquants\+\+;/); assert.match(robot, /confirmes\[doc\] = lj\.ok === true && !lj\.absent/); assert.match(readFileSync('compta/preuves/charger.mjs', 'utf8'), /\|ouverturelmnp\|/);
   // chaque code écrit dans les modules est dans une liste fermée
   const src = readFileSync('compta/preuves/ouverture-suivante.js', 'utf8'); for (const [, c] of src.matchAll(/raisons\.add\('([a-z-]+)'\)/g)) assert.ok(RAISONS_OUVERTURE.includes(c), c); for (const [, c] of src.matchAll(/dits\.add\('([a-z-]+)'\)/g)) assert.ok(DITS_OUVERTURE.includes(c), c);
   for (const [, c] of readFileSync('api/_compta_ouverture_lmnp.js', 'utf8').matchAll(/code: '([a-z-]+)'/g)) assert.ok(ARRETS_OUVERTURE.includes(c), c);

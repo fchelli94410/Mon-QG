@@ -54,7 +54,7 @@ export function controlerOuverture(lignes, faits, an) {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-/** codes de la 2033-A dont la ligne porte un signe moins isolé juste avant un montant : signe perdu par les lecteurs @param {string} page */
+/** codes de la 2033-A dont le montant porte un signe détaché (« -   1 300 », « (   1 300) », « 1 300) ») : signe perdu par les lecteurs @param {string} page */
 export function signesIsoles(page) {
   const codes = new Set([...CODES_PASSIF, ...RANGEES_ACTIF.flat()]), out = new Set();
   const codeDe = (/** @type {string} */ t) => { const m = /(?:^|[^\d\s]\s+)(\d{3})$/.exec(t); return m && codes.has(m[1]) ? m[1] : null; };
@@ -64,7 +64,9 @@ export function signesIsoles(page) {
     ch.forEach((t, i) => {
       const k = codeDe(t);
       if (k) { code = k; return; }
-      if (code && /^[-\u2010-\u2015\u2212]$/.test(t) && ch[i + 1] && MONTANT.test(ch[i + 1]) && !codeDe(ch[i + 1])) out.add(code);
+      if (!code) return;
+      const suivant = ch[i + 1], montant = !!suivant && MONTANT.test(suivant) && !codeDe(suivant);
+      if ((/^[-(\u2010-\u2015\u2212]$/.test(t) && montant) || (MONTANT.test(t) && t.startsWith('(') !== t.endsWith(')'))) out.add(code);
     });
   }
   return out;
@@ -134,6 +136,6 @@ export function messageOuverture(r) {
     textes.push(`ouverture LMNP suivante : ${r.deja === true ? 'déjà rangée, ' : ''}${entier(n.lignes)} comptes, ${entier(n.cases_egales)}/${entier(n.cases)} cases égales au bilan déposé, ${['egal-depose', 'ecart', 'a-prouver'].includes(r.statut) ? r.statut : 'autre'} ; raisons : ${liste.join(', ') || 'aucune'}`);
   }
   if (r && r.ok === true && n) return { ecart: false, textes };
-  if (r && r.ok === true && code === 'fec-absent') return { ecart: false, textes: ['ouverture LMNP suivante : pas encore calculée (fec-absent)'] };
-  return { ecart: true, textes: [...textes, `ÉCART ouverture LMNP suivante : ${code}`] };
+  if (r && r.ok === true && code === 'fec-absent' && r.disparu !== true) return { ecart: false, textes: ['ouverture LMNP suivante : pas encore calculée (fec-absent)'] };
+  return { ecart: true, textes: [...textes, `ÉCART ouverture LMNP suivante : ${code}${r && r.disparu === true ? ' (rangé avant, disparu)' : ''}`] };
 }

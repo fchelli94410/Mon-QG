@@ -38,7 +38,7 @@ async function fecDe(faits, an) {
 /**
  * Calcule et range ; réponse { ok, code?, deja?, statut?, raisons?, dits?, compteurs? } sans montant, compte ni nom ; jamais une exception.
  * @param {number} an exercice clos @param {any} corps { plaquette, accuse } : true si le robot a confirmé le document dans ce passage
- * @param {{ depot?: any, faits?: any, porte?: () => Promise<any>, maintenant?: () => string }} [d] @returns {Promise<any>}
+ * @param {{ depot?: any, faits?: any, controler?: any, porte?: () => Promise<any>, maintenant?: () => string }} [d] controler : remplacé par les tests seulement @returns {Promise<any>}
  */
 export async function rangerOuvertureLmnp(an, corps, d = {}) {
   try { return await ranger(an, corps, d); } catch { return { ok: false, code: 'lecture-ratee' }; }
@@ -58,6 +58,8 @@ async function ranger(an, corps, d) {
   if ('erreur' in o && o.erreur === 'fec-absent' && !ancien) return { ok: true, code: 'fec-absent' }; // rien à remplacer
   const erreur = 'erreur' in o ? String(o.erreur) : null, contenu = erreur ? { sources, erreur } : { sources, ouverture: o }, calcul = empreinte(contenu);
   const juste = (/** @type {any} */ v) => !!v && v.calcul === calcul && empreinte(v) === calcul && (!!erreur || controlerOuverture(v.ouverture.lignes, fec.faits, an));
+  // contrôle bloquant AVANT d'écrire : une ligne différente de la clôture du FEC n'est jamais rangée (étape 64)
+  if (!erreur && !(d.controler || controlerOuverture)(/** @type {any} */ (o).lignes, fec.faits, an)) return { ok: false, code: 'ouverture-retouchee' };
   // la clé rangée ne correspond plus à sa propre empreinte : quelqu'un l'a changée hors de ce programme
   const retouchee = !!ancien && empreinte(ancien) !== ancien.calcul, deja = juste(ancien);
   if (!deja) {
@@ -69,5 +71,6 @@ async function ranger(an, corps, d) {
   }
   const code = retouchee ? 'ouverture-retouchee' : erreur || (/** @type {any} */ (o).statut === 'ecart' ? 'ecart-bilan-depose' : null);
   const suite = erreur ? {} : { deja, statut: /** @type {any} */ (o).statut, raisons: /** @type {any} */ (o).raisons, dits: /** @type {any} */ (o).dits, compteurs: /** @type {any} */ (o).compteurs };
-  return { ok: !code || code === 'fec-absent', ...(code ? { code } : {}), ...suite };
+  const disparu = code === 'fec-absent'; // un résultat était rangé, son FEC n'est plus là : bloquant
+  return { ok: !code, ...(code ? { code } : {}), ...(disparu ? { disparu } : {}), ...suite };
 }
