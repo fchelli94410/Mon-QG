@@ -67,7 +67,7 @@ test('IA : tous les modèles lents = rendu avant les 20 s d’une pièce (« ia 
 function jouer(reponses) {
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
   const bloc = y.slice(y.indexOf('- name: Lire les fichiers sans fiche')), debut = bloc.indexOf('run: |\n') + 7;
-  const script = bloc.slice(debut, bloc.indexOf('\n  # 07/12 (point 1) : voie lente')).split('\n').map((l) => l.slice(10)).join('\n');
+  const script = bloc.slice(debut, bloc.indexOf('\n      - name: ', debut)).split('\n').map((l) => l.slice(10)).join('\n');
   const d = mkdtempSync(join(tmpdir(), 'pieces-'));
   mkdirSync(join(d, 'scripts')); for (const f of ['lire-qg.sh', 'public.sh', 'public.jq']) cpSync(new URL('../scripts/' + f, import.meta.url).pathname, join(d, 'scripts', f));
   reponses.forEach((r, i) => writeFileSync(join(d, `r${i + 1}`), typeof r === 'string' ? r : JSON.stringify(r)));

@@ -1,0 +1,107 @@
+{
+ "lot": "A24h",
+ "demande": [
+  "Action 24, suite de la lecture en ligne du lot A24g : le virement de janvier au nom court du vendeur est refusé parce que la facture porte aussi un nom de ville ; accepter ce nom seulement si la banque prouve que c'est le même bénéficiaire"
+ ],
+ "existant": "compta/preuves/dettes-cloture.js › nomEntier : tous les mots du vendeur de la facture doivent être dans le libellé du débit ; les libellés de virement émis d'une banque impriment le compte et la banque du bénéficiaire",
+ "preuve_de_fin": "Tests du lot verts, relecture indépendante ; en ligne après « Classement » : la facture de décembre payée en janvier n'a plus la raison « le libellé de banque ne porte pas tous les mots du vendeur » ; elle est comptée au 401 si les relevés sont lus 35 jours après le débit, sinon seule cette raison reste ; aucune autre facture ne change de raison",
+ "cas_reels": [
+  {
+   "cas": "RÈGLE UNIQUE : le débit d'après la clôture ne porte pas tous les mots du vendeur, mais en porte au moins un (règle actuelle, inchangée). Le nom est accepté seulement si son libellé imprime un compte bénéficiaire (« CPT » suivi de 8 à 34 chiffres ou lettres majuscules, au moins 8 chiffres) et une banque bénéficiaire (« CHEZ: » suivi d'un code BIC de 8 ou 11 caractères), chacun une seule fois, et si un AUTRE débit du MÊME compte bancaire du client, dans l'exercice ou après, imprime le même compte bénéficiaire et la même banque, et porte TOUS les mots du vendeur. Dans cet AUTRE débit, dit de référence, tous les mots du vendeur sont lus en mots entiers dans la seule zone qui suit « POUR: » jusqu'au « | » suivant, jamais dans MOTIF, REF ni le reste du libellé. Le nom reste refusé si un débit lu (tous les comptes du client, exercice et après) imprime ce même compte bénéficiaire et cette même banque sans porter aucun mot du vendeur dans sa zone « POUR: » (zone absente = aucun mot)",
+   "attendu": "la raison « nom » disparaît ; toutes les autres conditions du lot A24g restent exigées, sans changement",
+   "piege": true
+  },
+  {
+   "cas": "Vrai cas : facture d'une conciergerie au nom suivi de sa ville ; virement de janvier au nom court ; en janvier de l'exercice, un virement au nom complet, avec la ville, vers le même compte et la même banque",
+   "attendu": "nom accepté ; reste « relevés pas encore lus assez loin » tant qu'ils le sont",
+   "piege": false
+  },
+  {
+   "cas": "Deux sociétés au nom proche (même premier mot, deux villes), chacune avec son compte",
+   "attendu": "compte bénéficiaire différent : refusé, « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Compte bénéficiaire partagé (prestataire de paiement, cabinet qui encaisse pour plusieurs) : un débit vers ce même compte et cette banque ne porte aucun mot du vendeur",
+   "attendu": "refusé pour toute facture de ce vendeur : le compte ne prouve plus le nom",
+   "piege": true
+  },
+  {
+   "cas": "Même numéro de compte mais autre banque, ou banque absente du libellé",
+   "attendu": "refusé",
+   "piege": true
+  },
+  {
+   "cas": "Libellé sans compte bénéficiaire (prélèvement, autre banque, format différent), ou avec deux comptes ou deux banques différents",
+   "attendu": "refusé, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Virement reçu du vendeur (crédit) portant son nom complet et son compte",
+   "attendu": "ne prouve rien : seuls les débits comptent",
+   "piege": true
+  },
+  {
+   "cas": "Débit de référence au nom court, avec la ville dans le motif (« travaux » suivi de la ville)",
+   "attendu": "refusé : le motif ne prouve pas le nom",
+   "piege": true
+  },
+  {
+   "cas": "Le vendeur change de compte bancaire",
+   "attendu": "refusé, « à prouver » : au pire une vraie dette reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Nom complet dans le libellé",
+   "attendu": "accepté sans regarder le compte, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Nom accepté par le compte, mais montant récurrent, carte, plus de 90 jours, relevés trop courts, part à prouver, plateforme, immobilisation",
+   "attendu": "chaque autre raison reste écrite : non comptée",
+   "piege": true
+  },
+  {
+   "cas": "Le numéro de compte du bénéficiaire",
+   "attendu": "jamais écrit dans le résultat, le code, les tests (numéros inventés) ni les journaux ; le résultat cite seulement la clé de la ligne de banque qui prouve le nom",
+   "piege": true
+  },
+  {
+   "cas": "Rejouer sur un autre exercice",
+   "attendu": "même règle, aucune année, aucun nom ni numéro réel dans le code",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Libellé absent ou illisible : pas de compte bénéficiaire, nom refusé, facture « à prouver »",
+  "service_sature": "Aucune lecture nouvelle : les lignes déjà lues par A24g suffisent ; leur panne garde son comportement ({ erreur })",
+  "donnee_absente": "Banque de l'exercice non lue : aucun total ni dette prouvée, comme dans A24g ; aucun débit de référence nulle part : nom refusé"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant af4a1e6db80a27f2b",
+  "verdict": "pro",
+  "avis": "Un avis « non » avant (a220d67b4390ff672) : nom complet lu dans la seule zone « POUR: », compte partagé refusé dans la règle elle-même ; les deux ajoutés. Second avis « pro » : aucun GRAVE ; sa précision (mot du vendeur cherché dans la zone « POUR: », zone absente = aucun mot) est ajoutée à la règle"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A24g en ligne et lu en base le 23/12 ; aucun autre lot n'est attendu"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/dettes-cloture.js et config/fin-lmnp.json › dettes_cloture : créés par ce fil, aucun autre fil n'y touche"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lu en base le 23/12 par clé exacte, compte et version de lecteur : le virement de janvier suivant et celui de janvier de l'exercice impriment le même compte et la même banque du bénéficiaire ; le second porte le nom complet"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dette fausse : il faudrait un compte bénéficiaire partagé par deux sociétés au même mot distinctif, et une facture au même montant ; un compte partagé vu en banque fait refuser"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée à défaire, le bloc est recalculé à chaque passage de Classement"
+  }
+ }
+}

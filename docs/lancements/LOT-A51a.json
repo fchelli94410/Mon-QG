@@ -1,0 +1,114 @@
+{
+  "lot": "A51a",
+  "demande": [
+    "Action 51, première partie : un test par règle de classement de la location meublée, dans un tableau règle ↔ test sans trou, bloquant en recette",
+    "Action 51 : reprendre le test « 0 ligne classée hors règle » de l'action 15 sur le classement des lignes de banque",
+    "Restent pour des lots suivants : les choix comptables de config/decisions-compta.json reliés à leur test (A51b), le compteur 2025 gelé (A51c) ; l'action 51 n'est pas cochée par ce lot"
+  ],
+  "existant": "compta/preuves/classement.js › classer (première règle qui convient) et controlerConfig (forme des règles) ; compta/faits/classement.js › jeuClassement (« à prouver » si aucune règle) ; tests/compta-classement.test.js (règles inventées) ; compta/preuves/relier.js › controlerJuge et compta/preuves/raisons.js (listes fermées des liens, déjà testées dans les deux sens par A-13 et A-15). Mesuré le 23/12/2026 : 66 règles dans config/classement.json, 46 citées dans aucun test. Cherché dans docs/INDEX-FICHIERS.md, config/tableau-pro.json et par grep",
+  "preuve_de_fin": "npm test : le nouveau fichier de tests passe, et échoue sur une copie de la configuration quand on ajoute ou retire une règle, change son compte, son bien, son type, son sens, sa banque ou son motif (même à nombre de branches égal), ou change l'ordre des règles ; chaque panne est rejouée dans le test lui-même. Aucun code de l'appli changé : aucun chiffre en ligne ne bouge",
+  "cas_reels": [
+    {
+      "cas": "Les 66 règles de config/classement.json",
+      "attendu": "tests/regles-classement.json porte une ligne par règle : effet complet (type, compte du plan, bien, prêt, source, quote-part, jambe, contrat), sens ou « les deux » écrit, banques, nombre d'exemples, empreinte SHA-256 du motif ; égalité dans les deux sens ; une clé inconnue dans une règle ou une catégorie = échec ; un écart nomme la règle ; « raison » et « source » sont des clés connues, non figées"
+    },
+    {
+      "cas": "Chaque branche du motif d'une règle (414 exemples environ, règles à suite comptée et à exclusion comprises)",
+      "attendu": "un exemple de libellé est construit depuis le motif pour chaque branche ; classer() rend cette règle, sur chaque banque et chaque sens permis"
+    },
+    {
+      "cas": "Règle limitée à un sens ou à une banque",
+      "attendu": "les mêmes exemples, dans l'autre sens ou sur une autre banque, ne donnent jamais cette règle"
+    },
+    {
+      "cas": "Exemple pris par une règle placée avant (cinq paires de règles connues, dont trois branches de vie-cartes prises par vie-cartes-2)",
+      "attendu": "écrit dans la liste fermée « cachees » : règle, rang de l'exemple, sens, banque(s), règle qui gagne, raison ; Basic Fit figé dans les deux sens (vie-cartes au débit, abonnements au crédit) ; un nouveau cas, ou un cas qui n'existe plus, fait échouer le test",
+      "piege": true
+    },
+    {
+      "cas": "Libellés presque pareils, écrits à la main : Boulangerie Dupont (donne bricolage), abricot et Allainville (bricolage), satisfaction et contribution (aucune règle), Amazon Prime (vie-cartes), AMZN Prime et Amazon Prime à deux espaces (amazon), Carte SFR paiement (vie-cartes), Prlv SFR paiement et Prlv SFR DIGITAL MOBI (sfr-box), Prlv SFR sur la SG (aucune), Café avec accent (aucune) et CAFE sans accent (vie-cartes), Restaurant (aucune) ; Cafés du coin au pluriel (vie-cartes) ; loyer d'une société écrit avant son nom (societe, perso) ou après (loyer-fci)",
+      "attendu": "le résultat réel d'aujourd'hui est figé, même quand il surprend ; les surprises sont listées dans le rapport pour un lot qui corrigera la règle, jamais corrigées ici",
+      "piege": true
+    },
+    {
+      "cas": "Règles avec une quote-part sans taux prouvé : edf-bred, copro-stm, copro-mtv",
+      "attendu": "type « piece », et categorie.lmnp garde le compte et le bien ; sur une copie avec une fraction valide, la ligne devient « lmnp » ; avec un taux nul, négatif ou supérieur à un, elle reste « pièce attendue » ; le tableau porte l'état réel de la quote-part (non prouvée) : le jour où elle est prouvée, le test échoue en nommant la quote-part et demande de changer la ligne après preuve",
+      "piege": true
+    },
+    {
+      "cas": "Règle dont le motif contient un nom de personne",
+      "attendu": "aucun nom écrit dans les tests : l'exemple est construit depuis la configuration à l'exécution ; toutes les comparaisons portent sur des identifiants et des rangs, jamais sur un libellé, « cachees » comprise",
+      "piege": true
+    },
+    {
+      "cas": "Motif que le constructeur d'exemples ne connaît pas, ou exemple nu qui ne convient pas à son propre motif (café à cause de l'accent, asf- à cause du tiret)",
+      "attendu": "erreur nette qui nomme la règle ; la branche entre dans la liste fermée « sans_exemple_nu » avec un contexte écrit qui convient (un mot collé après asf-) ou la mention « branche morte » et sa raison ; jamais sautée en silence",
+      "piege": true
+    },
+    {
+      "cas": "Motif changé à nombre de branches égal : une enseigne remplacée par une autre, numéro de contrat changé, limite de mot retirée, accent retiré, « .* » retiré ; ou branche ajoutée",
+      "attendu": "empreinte du motif différente = échec qui nomme la règle ; ces six changements sont rejoués dans le test sur une copie de la configuration et doivent tous être vus",
+      "piege": true
+    },
+    {
+      "cas": "Toutes les lignes construites passées dans le jeu « classement », plus un libellé inconnu et une ligne envoyée avec une règle fausse",
+      "attendu": "règle, type, compte et bien de chaque ligne du jeu comparés au TABLEAU, pas à classer() ; aucune ligne « classée » hors du tableau ; l'inconnu et la règle fausse sortent « à prouver »"
+    },
+    {
+      "cas": "Règles des juges de pièces et de liens (3 règles de config/pieces-juge.json, 11 de config/raisons-liens.json)",
+      "attendu": "chacune est reliée dans le tableau à un test existant, retrouvé par son fichier et son titre, non sauté, dont le corps cite l'identifiant entre guillemets ; règle sans test = échec ; les 14 et 26 raisons restent hors tableau (listes déjà fermées par A-3b-2, A-13 et A-15) ; le test cité est un test de compta qui exerce le juge, vérifié par le relecteur"
+    },
+    {
+      "cas": "Un lot en cours d'un autre fil ajoute ou change une règle, puis reçoit ce test par fusion",
+      "attendu": "le message d'échec donne la ligne de tableau prête à coller (sans libellé) et rappelle d'écrire à la main un libellé attendu ; aucun mode ne régénère le tableau tout seul ; l'ordre vient de l'ordre des lignes, une insertion ne change qu'une ligne",
+      "piege": true
+    },
+    {
+      "cas": "Ordre des règles changé : axa-autres avant axa-arles, une règle personnelle ou un virement interne avant un loyer, carte-a-piece avant sfr-box, interne-poste-annexe mis en dernier",
+      "attendu": "l'ordre des 66 identifiants est figé ; des libellés inventés qui conviennent à deux règles à la fois gardent la règle attendue (contrat AXA d'Arles, loyer versé par la société, poste annexe avec un motif de virement interne, échéance de prêt LCL avec sa référence) ; les cinq déplacements sont rejoués sur une copie et vus",
+      "piege": true
+    },
+    {
+      "cas": "Avoir, rejet ou remboursement au crédit d'une règle limitée au débit (avoir de magasin, remboursement EDF, régularisation de copropriété, dégrèvement, rejet SFR)",
+      "attendu": "aucune règle, donc « à prouver », jamais classé ; à l'inverse, un rejet d'échéance de prêt au crédit reste classé « prêt » (règle sans sens) : résultat figé ; avoir Amazon au crédit : amazon, pièce ; « Rejet Prlv SFR » : aucune règle ; « Rejet Prlv SFR DIGITAL MOBI » : carte-a-piece",
+      "piege": true
+    },
+    {
+      "cas": "Pied de page collé au libellé, accents décomposés, montant nul",
+      "attendu": "motif placé avant le pied : la règle ; après le pied : aucune règle ; accents décomposés : aucune règle (prudent) ; montant nul lu comme un crédit ; les trois résultats sont figés (résultat de classer() seul : le robot normalise les accents avant de classer)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "tableau ou configuration illisible (JSON cassé, ligne sans effet) : le test échoue, la recette bloque",
+    "service_sature": "aucun service appelé : test local sans réseau ni base",
+    "donnee_absente": "règle absente du tableau, ligne du tableau sans règle, exemple non construit ou qui ne convient pas à son motif, test cité introuvable : échec avec l'identifiant"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents indépendants adbc982f6eaf8a0e2 puis a90b116e29939eb76 (développeur et expert-comptable)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : le test suivait le motif et ne voyait pas l'ordre des règles ; fiche complétée (empreinte du motif, ordre figé, résultats réels écrits, crédits, quotes-parts, comparaison au tableau). Deuxième avis « pro », 0 GRAVE, 3 MOYEN et 7 FAIBLE repris dans les cas ci-dessus (sens et banque des règles cachées, état des quotes-parts, ordre des mots d'un loyer)"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Action 15 en ligne (compta/preuves/raisons.js et relier.js, tests bloquants vus dans origin/recette, départ de ce lot)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Seulement des fichiers nouveaux dans tests/ ; config/classement.json lu, jamais changé ; fil LMNP prévenu qu'une nouvelle règle demande une ligne au tableau"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Tout est dans le dépôt : configuration publique et libellés construits ou inventés ; aucune donnée de banque"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Test qui se recopie lui-même (exemple tiré du motif) : effet, empreinte du motif et ordre écrits à part, pièges écrits à la main ; gêne pour les autres fils : une ligne à coller, donnée par le message"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : le test disparaît, l'appli n'est pas touchée"
+    }
+  }
+}
