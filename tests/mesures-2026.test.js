@@ -155,11 +155,35 @@ function verifierCa3(/** @type {string} */ n, /** @type {any} */ d, /** @type {a
   assert.ok(texte(c.statut), `${n} : statut du millésime absent`);
 }
 
+// lot e65-imprimes : listes lues dans les imprimés 2572, DAS2, 2561, 2777 et 2042 de 2026
+/** @type {Record<string, { fichier: string, imprimes: string[] }>} */ const IMPRIMES = {
+  2572: { fichier: 'config/imprimes-2026.json', imprimes: ['2572-SD'] },
+  DAS2: { fichier: 'config/imprimes-2026.json', imprimes: ['DAS2-T-SD', 'DAS2-I'] },
+  2561: { fichier: 'config/imprimes-2026.json', imprimes: ['2561', '2561 bis', '2561 ter'] },
+  2777: { fichier: 'config/imprimes-2026.json', imprimes: ['2777-SD'] },
+  2042: { fichier: 'config/cases-2042.json', imprimes: ['2042', '2042 C', '2042 C PRO', '2042 RICI'] },
+};
+/** nombre, version et empreinte recomptés depuis la liste de l'imprimé ; plus de « à écrire » pour ces formulaires */
+function verifierImprimes(/** @type {string} */ n, /** @type {any} */ d, /** @type {any} */ c) {
+  const { fichier, imprimes } = IMPRIMES[d.formulaire];
+  assert.equal(c.fichier, fichier, `${n} : liste des cases de ${fichier} attendue`);
+  assert.deepEqual(c.formulaires, imprimes, `${n} : imprimés de la liste`);
+  const liste = lire(fichier);
+  const ids = imprimes.flatMap((f) => (d.formulaire === '2042'
+    ? Object.entries(liste.imprimes[f].pages).flatMap(([p, l]) => l.map((/** @type {string} */ x) => `${f}|${p}|${x}`))
+    : liste.imprimes[f].cases.map((/** @type {any} */ x) => `${f}|${x.ligne}|${x.colonne}|${x.code ?? ''}`)));
+  assert.equal(c.nombre, ids.length, `${n} : ${c.nombre} cases écrites, ${ids.length} dans ${fichier}`);
+  assert.equal(c.version, liste.version, `${n} : version de la liste`);
+  assert.equal(c.empreinte, lettres(createHash('sha256').update(ids.sort().join('\n')).digest('hex')), `${n} : empreinte des cases (case renommée, code changé ?)`);
+  assert.match(c.statut, d.formulaire === 'DAS2' ? /imprimé 01-2027 des sommes versées en 2026/ : /modèle 2026.*à revoir au millésime 2027/, `${n} : statut du millésime`);
+}
+
 test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écrire » avec raison', () => {
   for (const d of M.declarations) {
     const n = `${d.entite}|${d.formulaire}`;
     const c = d.cases;
     assert.ok(c && typeof c === 'object', `${n} : cases absent`);
+    if (IMPRIMES[d.formulaire]) { verifierImprimes(n, d, c); continue; }
     if (c.fichier === undefined) {
       assert.notEqual(d.formulaire, 'CA3', `${n} : la liste des cases de la CA3 existe (config/ca3-cases.json)`);
       assert.ok(texte(c.aEcrire), `${n} : ni fichier ni raison`);
