@@ -44,7 +44,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'achat de l\'exercice précédent : contre le 108, jamais une charge',
       'l\'achat sans date lisible est écrit à la date du prélèvement',
       'date d\'achat absente ou postérieure : date du prélèvement, « à prouver »',
-      'achats de décembre prélevés en janvier : dits, journal gardé en brouillon',
+      'achats de décembre prélevés en janvier : dits dans les raisons du journal',
       'le journal est toujours rendu « brouillon »',
       'une dépense est écrite à la date de sa ligne de banque',
       'un compte de banque dans les à-nouveaux : aucun à-nouveau écrit'
@@ -52,7 +52,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [
       'Comptes soldés avant validation :',
       'une dette de carte restant au 31/12 relèverait du 468).',
-      'la date d\'achat remplace celle de la facture quand celle-ci n\'est pas lue.'
+      'la date d\'achat remplace celle de la facture quand celle-ci n\'est pas lue.',
+      'Vaut tant qu\'aucun compte bancaire n\'est inscrit au bilan'
     ],
     hors_regle: [
       'Location meublée d\'une personne physique dont les opérations passent par ses comptes personnels, comptes absents du bilan déposé.',
@@ -136,7 +137,7 @@ test('51h : programme cassé et avalé par le code : jamais une panne vue', () =
   const tap = (/** @type {string} */ m) => `not ok 1 - x\n  ---\n  error: |-\n    ${m}\n  code: 'ERR_ASSERTION'\n`;
   assert.equal(panneVue(tap('Expected values to be strictly deep-equal:')), true);
   assert.equal(panneVue(tap('Expected values').replace('ERR_ASSERTION', 'ERR_TEST_FAILURE')), false);
-  for (const m of ["Cannot read properties of undefined (reading 'x')", 'x is not defined', 'x.y is not a function', 'x is not iterable', "Cannot access 'x' before initialization", 'Assignment to constant variable.', 'X is not a constructor', 'Invalid time value', "Unexpected token ')'", 'configuration : compte attendu', 'déclaration du prêt illisible']) assert.equal(panneVue(tap(m)), false, m);
+  for (const m of ["Cannot read properties of undefined (reading 'x')", 'x is not defined', "Cannot set properties of null (setting 'x')", 'Cannot convert undefined or null to object', 'compte A sans numéro en config', 'x.y is not a function', 'x is not iterable', "Cannot access 'x' before initialization", 'Assignment to constant variable.', 'X is not a constructor', 'Invalid time value', "Unexpected token ')'", 'configuration : compte attendu', 'déclaration du prêt illisible']) assert.equal(panneVue(tap(m)), false, m);
 });
 
 test('51e : règle de société ajoutée, retirée, changée, déplacée ou cachée : vue, sans jamais montrer le motif', () => {

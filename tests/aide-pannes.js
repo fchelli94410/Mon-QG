@@ -35,7 +35,7 @@ export function refusPanne(p, racine = RACINE) {
 }
 
 // programme cassé dont le message a été avalé par le code (il rend une erreur, l'essai la compare) : jamais une panne vue
-const CASSE = /Cannot read propert|is not defined|is not a function|is not iterable|is not a constructor|before initialization|constant variable|Invalid time value|Unexpected token|configuration : |déclaration du prêt illisible/;
+const CASSE = /Cannot (?:read|set) propert|Cannot convert |en config\b|is not defined|is not a function|is not iterable|is not a constructor|before initialization|constant variable|Invalid time value|Unexpected token|configuration : |déclaration du prêt illisible/;
 /** un essai rouge l'est-il par une vraie comparaison ? @param {string} bloc sortie de cet essai */
 export const panneVue = (bloc) => /^ {2}code: 'ERR_ASSERTION'$/m.test(bloc) && !CASSE.test(bloc.slice(bloc.indexOf('\n')));
 
