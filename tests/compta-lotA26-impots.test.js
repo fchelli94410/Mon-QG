@@ -7,7 +7,7 @@ import { impotsTaxes, VERSION_IMPOTS } from '../compta/preuves/impots-taxes.js';
 
 const CFG = JSON.parse(readFileSync(new URL('../config/fin-lmnp.json', import.meta.url), 'utf8')).impots_taxes;
 const AN = 2031;
-const cfg = { ...CFG, biens_a_part: { lots: { raison: 'plusieurs lots', part: null } } };
+const cfg = { ...CFG, biens_a_part: { lots: { raison: 'plusieurs lots', parts: null } } };
 const biens = [{ id: 'bx', nom: 'Bien X' }, { id: 'by', nom: 'Bien Y' }];
 /** @param {string} cle @param {any} [plus] */
 const avis = (cle, plus = {}) => ({ cle, domaine: 'lmnp', type: 'avis-impot', bien: 'bx', numero: `N-${cle}`, date: `${AN}-08-07`, montant: 10000, montant_verifie: true, ...plus });
@@ -32,12 +32,57 @@ test('cotisation foncière sans bien, lue par OCR : comptée en entier, preuve �
   assert.equal(r.prouve_centimes, 17300); assert.equal(r.statut, 'prouvee');
   assert.equal(r.prouvees.find((/** @type {any} */ x) => x.piece === 'pc').preuve, 'ocr');
 });
-test('avis de plusieurs lots : à prouver sans part ; avec une fraction sourcée, part au centime', () => {
-  const e = { pieces: [avis('p1', { bien: 'lots' })], lignes: [debit('l1')], liens: [lien('p1', 'l1')], biens: [{ id: 'lots', nom: 'Lots' }, biens[1]] };
-  const r = calcul(e);
-  refusee(r, 'part-non-prouvee'); assert.equal(r.a_prouver[0].avis, 10000);
-  assert.equal(calcul({ ...e, cfg: { ...cfg, biens_a_part: { lots: { part: { num: 1, den: 3 }, source: 'pièce inventée' } } } }).prouve_centimes, 7000 + 3333);
-  refusee(calcul({ ...e, cfg: { ...cfg, biens_a_part: { lots: { part: { num: 1, den: 3 } } } } }), 'part-non-prouvee'); // sans source : refusée
+// ---------- lot A-26-part : bien à part (un avis pour plusieurs lots), part rangée par année ----------
+const lots = (/** @type {any} */ parts, /** @type {any} */ plus = {}) => calcul({ pieces: [avis('p1', { bien: 'lots' })], lignes: [debit('l1')], liens: [lien('p1', 'l1')], biens: [{ id: 'lots', nom: 'Lots' }, biens[1]],
+  cfg: { ...cfg, biens_a_part: { lots: { raison: 'plusieurs lots', ...(parts === undefined ? {} : { parts }) } } }, ...plus });
+const TIERS = { num: 1, den: 3, source: `pièces inventées de ${AN}` };
+test('avis de plusieurs lots : à prouver sans part ; avec la part de l\'année et sa source, part au centime', () => {
+  const r = lots(null);
+  refusee(r, 'part-non-prouvee'); assert.equal(r.a_prouver[0].avis, 10000); assert.equal(r.a_prouver[0].detail, 'plusieurs lots');
+  const ok = lots({ [AN]: TIERS });
+  assert.equal(ok.prouve_centimes, 7000 + 3333); assert.equal(ok.statut, 'prouvee');
+  assert.deepEqual(ok.prouvees.find((/** @type {any} */ x) => x.piece === 'p1').part, { num: 1, den: 3 });
+});
+test('part d\'une autre année : jamais reprise ; deux années écrites : chacune la sienne', () => {
+  refusee(lots({ [AN - 1]: { ...TIERS, source: `pièces inventées de ${AN - 1}` } }), 'part-non-prouvee');
+  refusee(lots({ [AN + 1]: { ...TIERS, source: `pièces inventées de ${AN + 1}` } }), 'part-non-prouvee');
+  const deux = { [AN]: TIERS, [AN + 1]: { num: 1, den: 4, source: `pièces inventées de ${AN + 1}` } };
+  assert.equal(lots(deux).prouve_centimes, 7000 + 3333);
+  const suivant = lots(deux, { an: AN + 1, pieces: [avis('p1', { bien: 'lots', date: `${AN + 1}-08-07` })], lignes: [debit('l1', { date: `${AN + 1}-10-27` })] });
+  assert.equal(suivant.prouvees.find((/** @type {any} */ x) => x.piece === 'p1').montant, 2500);
+});
+test('part refusée : source absente, vide ou sans l\'année, taux décimal, fraction non réduite, nulle ou plus grande que 1', () => {
+  for (const q of [{ num: 1, den: 3 }, { ...TIERS, source: '' }, { ...TIERS, source: '   ' }, { ...TIERS, source: 'pièce sans date' }, { ...TIERS, source: `n° 1${AN}7` }, { taux: 0.5, source: TIERS.source },
+    { ...TIERS, num: 2, den: 6 }, { ...TIERS, num: 0 }, { ...TIERS, num: 4 }, null, 'x', []]) refusee(lots({ [AN]: q }), 'part-non-prouvee');
+});
+test('parts absentes ou mal formées, ancien champ sans année : à prouver, jamais l\'avis en entier, aucune exception', () => {
+  for (const ps of [undefined, null, {}, [], [TIERS], 'x', 3, { [`${AN} `]: TIERS }, { an: TIERS }]) refusee(lots(ps), 'part-non-prouvee');
+  for (const x of [null, 'x', [], { part: { num: 1, den: 3 }, source: TIERS.source }]) refusee(lots(null, { cfg: { ...cfg, biens_a_part: { lots: x } } }), 'part-non-prouvee');
+});
+test('bien à part : débit différent, usage mixte, plusieurs débits, demi-centime', () => {
+  const parts = { [AN]: TIERS };
+  refusee(lots(parts, { lignes: [debit('l1', { montant: -9999 })] }), 'montant-different');
+  refusee(lots(parts, { quotePart: ['Lots'] }), 'part-non-prouvee');
+  const r = lots(parts, { pieces: [avis('p1', { bien: 'lots', montant: 10001 })], lignes: [debit('l1', { montant: -5000 }), debit('l2', { montant: -5001 })], liens: [lien('p1', 'l1', 'l2')] });
+  assert.equal(r.prouve_centimes, 7000 + 3334); // 10 001 / 3 = 3 333,67 ; débit par débit donnerait 1 667 + 1 667
+  const demi = lots({ [AN]: { num: 1, den: 2, source: TIERS.source } }, { pieces: [avis('p1', { bien: 'lots', montant: 10001 })], lignes: [debit('l1', { montant: -10001 })] });
+  assert.equal(demi.prouve_centimes, 7000 + 5001); // 5 000,5 → 5 001
+});
+test('bien à part : deux avis fonciers la même année = les deux à prouver ; la taxe d\'habitation à côté ne gêne pas', () => {
+  const deux = (/** @type {any} */ p2, /** @type {any} */ l2) => lots({ [AN]: TIERS }, { pieces: [avis('p1', { bien: 'lots' }), avis('p2', { bien: 'lots', montant: 3000, ...p2 })], lignes: [debit('l1'), ...(l2 ? [debit('l2', { montant: -3000, ...l2 })] : [])],
+    liens: [lien('p1', 'l1'), ...(l2 ? [lien('p2', 'l2')] : [])] });
+  for (const r of [deux({}, {}), deux({}, null)]) { refusee(r, 'part-non-prouvee'); assert.equal(r.a_prouver.filter((/** @type {any} */ x) => ['p1', 'p2'].includes(x.piece)).length, 2); }
+  assert.equal(deux({}, { regle: 'th' }).prouve_centimes, 7000 + 3333);
+  assert.equal(deux({ date: `${AN - 1}-08-07` }, null).prouve_centimes, 7000 + 3333);
+});
+test('config réelle : chaque part écrite par année est une fraction réduite avec une source qui nomme l\'année', () => {
+  for (const [bien, x] of Object.entries(/** @type {Record<string, any>} */ (CFG.biens_a_part))) {
+    assert.equal(x.part, undefined, `${bien} : ancien champ « part » retiré`);
+    for (const [a, q] of Object.entries(/** @type {Record<string, any>} */ (x.parts || {}))) {
+      const r = impotsTaxes({ an: Number(a), pieces: [avis('p1', { bien, date: `${a}-08-07` })], lignes: [debit('l1', { date: `${a}-10-27` })], liens: [lien('p1', 'l1')], fec: [], biens: [{ id: bien, nom: bien }], quotePart: [], banqueComplete: true });
+      assert.deepEqual(r.prouvees.map((/** @type {any} */ y) => y.part), [{ num: q.num, den: q.den }], `${bien} ${a}`);
+    }
+  }
 });
 test('bien à usage mixte : à prouver, même avec une fraction ; liste absente = tous à prouver', () => {
   refusee(calcul({ ...simple, quotePart: ['Bien X'] }), 'part-non-prouvee');
