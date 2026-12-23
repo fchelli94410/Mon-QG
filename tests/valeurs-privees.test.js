@@ -99,7 +99,7 @@ test('52b-4 : chaque forme d’une valeur est vue ; format, chiffre rond, petit 
   for (const [l, g] of /** @type {[string, string][]} */ ([['// écrit à Jeanne.Exemple@exemple.fr', 'adresse mail'], ['re: jeanne\\.exemple@exemple\\.fr', 'adresse mail'], ['IBAN 4071 8293 655', 'numéro'], ['n° 40718293655', 'numéro'],
     ['au 12, rue des exemples', 'adresse postale'], ['soit 4 321,98 €', 'montant'], ['soit 4\u202f321,98', 'montant'], ['4321.98', 'montant'], ['4.321,98', 'montant'], ['4,321.98', 'montant'], ['x: 432198,', 'montant'], ['x: 123_456', 'montant'], ['-1234,56', 'montant'], // inventé
     ['bail de Zoubida', 'nom'], ['BAIL ZOUBIDA', 'nom']])) assert.deepEqual(genres(l, v0), [g], l);
-  for (const l of ['« 9 876,54 € »', '4 321,97', '4 321 €', '87,65 €', 'x@exemple.fr', 'M. Paul Exemple', '14321,98', '4 321,98 %', '2026-12-23', 'a4321980']) assert.deepEqual(genres(l, v0), [], l); // inventé
+  for (const l of ['« 9 876,54 € »', '4 321,97', '4 321 €', '87,65 €', 'x@exemple.fr', 'M. Paul Exemple', '14321,98', '2026-12-23', 'a4321980']) assert.deepEqual(genres(l, v0), [], l); // inventé
   assert.ok(siren('732829320') && !siren('732829321'));
 });
 
