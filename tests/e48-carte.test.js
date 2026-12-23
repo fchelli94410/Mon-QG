@@ -227,7 +227,7 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   const hc = V.carteCases({ ...r, _detail: { [CJ]: { ecritures: dj.ecritures } } }, ui, new Set([K]));
   assert.match(hc, /Banque : ligne du 14\/03/);
   assert.match(hc, new RegExp(`Pièce : <a class="cp-p" href="/api/compta-etat\\?s=soc&amp;an=${AN}&amp;vue=piece-doc&amp;doc=${encodeURIComponent(DOC)}" target="_blank" rel="noopener">Releve mars\\.pdf</a>`), 'lot e48-carte-4 : pièce lue = lien vers le fichier, année de la liasse lue');
-  assert.match(h, /sans banque<\/span>/); assert.match(h, /sans banque par nature<\/span>/, 'lot e48-carte-5 : légende du groupe à part');
+  assert.match(h, /sans banque par nature<\/span>/, 'lot e48-carte-5 : légende du groupe à part');
   const dc = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, { ...deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d, caseDemandee: CC, jeuDemande: r.jeu }));
   const KC = `soc|${AN}|${CC}`, hcc = V.carteCases({ ...r, _detail: { [CC]: { ecritures: dc.ecritures } } }, ui, new Set([KC]));
   assert.match(hcc, /Sans banque par nature/);
@@ -362,4 +362,30 @@ test('E48K-15 : carte : aucun lien pour une pièce sans fiche ; route branchée 
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
   assert.match(html, /compta-accueil\.js\?v=43/); assert.match(html, /compta\.css\?v=40/);
   assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v317/);
+});
+
+test('E48K-16 : vue d\'une case : à-nouveau jugé sur les comptes de la case ; libellés de la source lue ; PV en pièce avec son lien (lot e48-carte-5)', async () => {
+  const PV = 'doc:' + 'e'.repeat(64) + ':pv-ag-v1';
+  const ouv = { origine: 'ouverture', source: `ouverture-${AN}`, date: `${AN}-01-01`, lib: 'À-nouveaux', lignes: [L('101300', 0, 30), { ...L('401000', 0, 7), statut: 'a-prouver', raison: 'solde fournisseur à prouver' }, L('120000', 0, 5), L('110000', 0, 5)] };
+  const aff = { origine: 'od', source: 'affectation-n1', date: `${AN}-06-30`, lib: 'Affectation', lignes: [{ ...L('120000', 5, 0), preuve: `${PV} fait:pv-x` }, { ...L('110000', 0, 5), preuve: `${PV} fait:pv-x` }] };
+  const [C1, C2, C3] = [CJ, CC, CZ];
+  const dd = deps({ journal: { ecritures: [ouv, aff], preuves_lignes: true } });
+  dd.d.faits.jeuActif = async (/** @type {string} */ r, /** @type {number} */ a) => (a !== AN ? null : r.startsWith('liasse-appli') ? { cle: 'jeu:liasse-appli-soc:L', valeur: { cases: { [C1]: { statut: 'juste', comptes: ['101300'] }, [C2]: { statut: 'juste', comptes: ['401000'] }, [C3]: { statut: 'juste', comptes: ['120000'] } }, sources: { journal: 'jeu:journal-soc:J' } } } : { cle: 'jeu:journal-soc:J', valeur: { ecritures: [ouv, aff], preuves_lignes: true } });
+  dd.d.lireCles = async (/** @type {string[]} */ c) => new Map(c.map((k) => [k, { nom: 'PV AG.pdf' }]));
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, dd.d));
+  const c = (/** @type {string} */ id) => r.cases.find((/** @type {any} */ x) => x.case === id);
+  assert.equal(c(C1).etat, 'calcul'); assert.match(c(C1).raison, /^sans banque par nature \(à-nouveau repris de la clôture de l'an dernier\)$/, 'sans « le reste » quand il n\'y a que l\'à-nouveau');
+  assert.equal(c(C2).etat, 'a-prouver'); assert.equal(c(C3).etat, 'calcul');
+  assert.equal(r.compte.juste + r.compte.calcul + r.compte.zero + r.compte.a_prouver, IDS.length);
+  const v1 = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...dd.d, caseDemandee: C1, jeuDemande: r.jeu }));
+  const v2 = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...dd.d, caseDemandee: C2, jeuDemande: r.jeu }));
+  const v3 = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...dd.d, caseDemandee: C3, jeuDemande: r.jeu }));
+  assert.equal(v1.ecritures[0].etat, 'reprise'); assert.equal(v2.ecritures[0].etat, 'a-prouver', 'même écriture : état jugé sur les comptes de la case');
+  assert.match(v2.ecritures[0].raison, /solde fournisseur à prouver/);
+  const pv = v3.ecritures.find((/** @type {any} */ e) => e.etat === 'pv'); assert.ok(pv); assert.deepEqual(pv.pieces, [{ doc: PV, nom: 'PV AG.pdf', fiche: true }]);
+  const K1 = `soc|${AN}|${C1}`, K3 = `soc|${AN}|${C3}`;
+  const h = V.carteCases({ ...r, _detail: { [C1]: { ecritures: v1.ecritures }, [C3]: { ecritures: v3.ecritures } } }, ui, new Set([K1, K3]));
+  assert.match(h, /Repris de la clôture de l’an dernier \(FEC de l’exercice précédent\)/); assert.doesNotMatch(h, /bilan déposé/);
+  assert.match(h, /Prouvé par le procès-verbal · Pièce : <a class="cp-p"[^>]*>PV AG\.pdf<\/a>/);
+  assert.match(h, /tagv">sans banque par nature</);
 });

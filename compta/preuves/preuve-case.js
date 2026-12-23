@@ -25,12 +25,11 @@ export function docsDe(p) { return typeof p === 'string' ? [...p.matchAll(DOC)].
 
 /**
  * Classe une écriture du journal (forme rangée par api/_compta_journal_entite.js).
- * @param {any} e docs = clés doc: présentes en base
- * @param {{ docs: Set<string>, virement: string | null, ouvNon?: Set<string> }} o2 ouvNon = comptes dont une ligne d'à-nouveau n'est pas prouvée
+ * @param {any} e
+ * @param {{ docs: Set<string>, virement: string | null, ouvNon?: Set<string> }} o docs = clés doc: présentes en base ; ouvNon = comptes dont une ligne d'à-nouveau n'est pas prouvée
  * @returns {{ etat: 'banque' | 'calcul' | 'reprise' | 'pv' | 'a-prouver', raison: string | null, pieces: string[], nonProuves?: Map<string, string> }}
  */
-export function classerEcriture(e, o2) {
-  const o = o2;
+export function classerEcriture(e, o) {
   const lignes = Array.isArray(e.lignes) ? e.lignes : [];
   const src = String(e.source || '');
   if (e.origine === 'banque') {
@@ -124,7 +123,8 @@ export function classerCases(journal, casesJeu, o, montants) {
     const eff = idx.map((i) => etatPourCase(classes[i], c.comptes || []));
     const non = eff.filter((k) => k.etat === 'a-prouver');
     if (non.length) { out.set(id, { etat: 'a-prouver', raison: `${non.length} écriture(s) sur ${idx.length} sans banque + pièce, dont : ${non[0].raison}`, ecritures: idx }); continue; }
-    out.set(id, eff.some((k) => k.etat !== 'banque') ? { etat: 'calcul', raison: `sans banque par nature (${[...new Set(eff.filter((k) => k.etat !== 'banque').map((k) => NATURE[k.etat]))].join(', ')}), le reste banque + pièce`, ecritures: idx } : { etat: 'juste', raison: null, ecritures: idx });
+    const sansB = eff.filter((k) => k.etat !== 'banque'), reste = sansB.length < eff.length ? ', le reste banque + pièce' : '';
+    out.set(id, sansB.length ? { etat: 'calcul', raison: `sans banque par nature (${[...new Set(sansB.map((k) => NATURE[k.etat]))].join(', ')})${reste}`, ecritures: idx } : { etat: 'juste', raison: null, ecritures: idx });
   }
   return { cases: out, classes };
 }

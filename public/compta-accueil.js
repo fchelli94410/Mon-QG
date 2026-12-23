@@ -383,7 +383,7 @@
     // valeur de l'appli telle que lue : euros arrondis pour un montant, sinon la valeur seule (nombre, coche, date)
     const valeur = (x) => (x.type_valeur && x.type_valeur !== 'montant' ? (x.appli === null || x.appli === undefined ? 'valeur non calculée' : ui.esc(String(x.appli)))
       : (typeof x.appli === 'number' ? ui.esc(ui.eur(x.appli)) : 'montant non calculé'));
-    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'sans banque'], 'a-prouver': ['tago', 'à prouver'] };
+    const TAG = { juste: ['tagg', 'juste'], calcul: ['tagv', 'sans banque par nature'], 'a-prouver': ['tago', 'à prouver'] };
     const caseH = (x) => {
       const t = TAG[x.etat] || TAG['a-prouver'], ne = Number.isInteger(x.n_ecritures) ? x.n_ecritures : 0;
       const sous = `${valeur(x)} · ${x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '')}`;
