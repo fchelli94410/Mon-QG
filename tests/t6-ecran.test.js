@@ -168,7 +168,7 @@ test('T6 : ops robots et job ecran-t6 de memoire.yml (après les compteurs, sans
   const yml = readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');
   const job = yml.slice(yml.indexOf('  ecran-t6:'));
   assert.ok(yml.indexOf('  ecran-t6:') > yml.indexOf('- name: Compteurs de la nuit'), 'job après les compteurs');
-  assert.ok(/needs: synchro/.test(job) && /if: always\(\)/.test(job) && /timeout-minutes: 12/.test(job), 'job à part, son propre délai');
+  assert.ok(/needs: synchro/.test(job) && /if: always\(\)/.test(job) && /timeout-minutes: 14/.test(job), 'job à part, son propre délai');
   // coût (relecture 2, M1) : une ligne cron à elle, condition au niveau du JOB (aucune machine aux 7 autres passages)
   assert.ok(yml.includes("- cron: '7 0-21/3 * * *'") && yml.includes("- cron: '7 21 * * *'"), 'cron de la mémoire inchangé, une ligne pour T6');
   assert.ok(job.includes("if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')"));
