@@ -1,0 +1,72 @@
+{
+ "lot": "A51e",
+ "objet": "Règle du journal de passage LMNP : texte aligné sur le code pour la date d'achat des cartes",
+ "auteur": "fil Refaire l'appli compta de zéro (agent a67fe86af46fb8b6b)",
+ "relecteur": "agent acb2be5768c0c28dc",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a71104014138fec3269561b50c994e571929ea80",
+ "relu": "18996d568f5d11c4a6cac47fd7e22d41cf04f0fe",
+ "rapport": "docs/lots/LOT-A51e-relecture.md",
+ "rapport_sha256": "f7c79e00a5088a4ff6fbbaba26eb8674e4a65d29ba4261d23b263473ee8c0755",
+ "regles_comptables": [
+  "lmnp-journal-passage"
+ ],
+ "changements_methode": [
+  {
+   "id": "lmnp-journal-passage",
+   "raison": "le texte disait que la date d'achat ne remplace la date de facture que si celle-ci n'est pas lue ; le code prend toujours la date d'achat ; texte aligné, avec la règle juste (livraison ou exécution) et la prudence écrite ; nouvel avis d'expert-comptable",
+   "effet": "aucun chiffre ni écriture changé (texte seulement) ; aucune déclaration déposée changée"
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur (23/12, écart trouvé par le fil « Préparer les prochains calculs LMNP 2025 », étape 51) : le choix comptable « lmnp-journal-passage » dit que la date d'achat remplace celle de la facture seulement quand celle-ci n'est pas lue, mais le code garde toujours la date d'achat. Trancher en expert-comptable avec le texte officiel, puis aligner l'un sur l'autre avec un test.",
+    "fait": true,
+    "preuve": "docs/lots/LOT-A51e-regle.md (expert-comptable « pro », PCG art. 322-7, BOI-BIC-CHG-10-30-10 § 20) ; config/decisions-compta.json › lmnp-journal-passage ; tests/compta-lotA51e.test.js"
+   },
+   {
+    "demande": "Décision (avis d'expert-comptable « pro », avant le code) : aligner le TEXTE sur le code. La date d'achat d'un relevé de carte à débit différé est une date d'attente, pas la règle : la charge suit la livraison du bien ou l'exécution du service (PCG art. 322-7) ; pour un bien, BOI-BIC-CHG-10-30-10 § 20 retient l'achat ferme. Supprimer la phrase « la date d'achat remplace celle de la facture quand celle-ci n'est pas lue », écrire la prudence (achats proches du 31/12 et services à période à vérifier sur pièce avant validation ; journal en brouillon tant que ce n'est pas fait). Un test fige que l'écriture d'un achat détaillé de carte prend la date d'achat, jamais la date de la facture.",
+    "fait": true,
+    "preuve": "config/decisions-compta.json › lmnp-journal-passage (phrase « quand celle-ci n'est pas lue » supprimée, prudence écrite) ; tests/compta-lotA51e.test.js (3 tests, mutation « date de facture » = 3 échecs)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Achat en ligne payé par carte à débit différé, facture datée de l'expédition quelques jours après la commande, même mois.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51e.test.js, facture datée après l'achat"
+   },
+   {
+    "cas": "Achat commandé et débité fin décembre, livré et facturé en janvier suivant.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51e.test.js, achat du 27/12 facturé en janvier suivant ; texte : achats proches du 31/12 à vérifier sur pièce, journal en brouillon"
+   },
+   {
+    "cas": "Facture lue avec une date différente de l'achat.",
+    "fait": true,
+    "preuve": "tests/compta-lotA51e.test.js, facture datée avant l'achat ou non lue : toujours la date d'achat"
+   },
+   {
+    "cas": "Assurance ou abonnement payé par carte pour une période à cheval.",
+    "fait": true,
+    "preuve": "config/decisions-compta.json › lmnp-journal-passage (services à période à vérifier sur pièce ; charges constatées d'avance calculées à part, à prouver)"
+   },
+   {
+    "cas": "Achat daté de l'exercice précédent, livré dans l'exercice.",
+    "fait": true,
+    "preuve": "config/decisions-compta.json › lmnp-journal-passage (exception inchangée, « à reprendre alors à la main ») ; compta/preuves/journal-lmnp.js inchangé"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Sans objet : texte de règle et test seulement ; le code (inchangé) date à la date du prélèvement, à prouver, une date d'achat illisible.",
+   "service_sature": "Sans objet : aucune lecture ni appel nouveau.",
+   "donnee_absente": "Sans objet : code inchangé ; date d'achat absente = date du prélèvement à prouver ; achats de décembre prélevés en janvier = journal en brouillon."
+  },
+  "reste": "FAIBLE reportés : test de l'exception « exercice précédent → 1er janvier contre 108 » ; « non_couvert » de tests/regles-choix.json à jour ; achats proches du 31/12 et services à période à marquer « à prouver » avant tout journal définitif (avis d'expert, point 5).",
+  "tests": "TZ=Europe/Paris npm test : 8576 tests, 4 échecs, tous d'environnement et présents sur la base (compta-a-valider ×3 polices, places-tickets ×1 pdfjs) ; tests/compta-lotA51e.test.js 3/3",
+  "retour_arriere": "git revert du commit de code 18996d56 ; aucun chiffre ne change.",
+  "controle_en_ligne": "Après mise en ligne : lire config/decisions-compta.json servi (règle lmnp-journal-passage, nouveau texte) ; aucun chiffre à comparer, aucun robot à relancer pour ce lot."
+ }
+}
