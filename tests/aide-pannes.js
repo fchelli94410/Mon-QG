@@ -97,7 +97,7 @@ export function ecartsChoix(choix, lignes, fermes, code) {
       if (code.includes(c.id)) e.push(`choix ${c.id} : cité dans le code, il lui faut un test`);
     } else {
       if (!texte(l.prouve)) e.push(`choix ${c.id} : « prouve » obligatoire (la seule chose que cette panne prouve, le reste du choix étant réputé non prouvé)`);
-      if (!Array.isArray(l.non_couvert) || !l.non_couvert.every(texte)) e.push(`choix ${c.id} : « non_couvert » obligatoire (manques connus ; liste vide si la panne couvre toute la règle)`);
+      if (!Array.isArray(l.non_couvert) || !l.non_couvert.every(texte)) e.push(`choix ${c.id} : « non_couvert » obligatoire (manques connus)`);
     }
   }
   for (const l of lignes) if (!l || !choix.some((c) => c.id === l.id)) e.push(`ligne sans choix : ${l ? l.id : 'vide'}`);

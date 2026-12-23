@@ -122,12 +122,13 @@ test('51e : test inutile, absent, double, sauté ou panne qui casse le programme
 });
 
 test('51e : métrique 8 du tableau : testés, en partie, sans test ; verte seulement si tout est testé', () => {
-  const j = { choix: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }, l = { choix: [{ id: 'a', titre: 'x', non_couvert: [] }, { id: 'b', titre: 'x', non_couvert: ['reste'] }], entites: [{ id: 'r' }] }, r = { regles: [{ id: 'q' }, { id: 's' }] };
+  const j = { choix: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }, l = { choix: [{ id: 'a', titre: 'x', entiere: true, non_couvert: [] }, { id: 'b', titre: 'x', non_couvert: ['reste'] }], entites: [{ id: 'r' }] }, r = { regles: [{ id: 'q' }, { id: 's' }] };
   const m = reglesTestees(j, l, r);
   assert.deepEqual([m.id, m.vert], ['8', false]);
   assert.match(m.valeur, /3 règles de classement testées/); assert.match(m.valeur, /choix comptables : 1 testés, 1 en partie, 1 sans test \(c\)/); assert.match(m.valeur, /hors config\/decisions-ecarts\.json/);
   assert.equal(reglesTestees({ choix: [{ id: 'a' }] }, l, r).vert, true);
   assert.equal(reglesTestees({ choix: [{ id: 'a' }, { id: 'b' }] }, l, r).vert, false, '« en partie » n\'est jamais « testé »');
+  for (const faux of [{}, { entiere: 'true' }, { entiere: true, non_couvert: ['reste'] }]) assert.match(reglesTestees({ choix: [{ id: 'a' }] }, { choix: [{ id: 'a', titre: 'x', non_couvert: [], ...faux }], entites: [{ id: 'r' }] }, r).valeur, /0 testés, 1 en partie/, 'liste vide seule : jamais « testé »');
   for (const abime of [null, {}, { choix: 'x' }]) assert.equal(reglesTestees({ choix: [{ id: 'a' }] }, /** @type {any} */ (abime), r).vert, false, 'tableau abîmé = rouge');
   assert.equal(reglesTestees(j, { choix: [null, { id: 'a', titre: 'x' }], entites: [] }, r).vert, false, 'ligne mal écrite = sans test');
   const vrai = metriques({}).find((x) => x.id === '8');
