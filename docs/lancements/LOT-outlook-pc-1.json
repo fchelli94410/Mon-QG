@@ -1,0 +1,77 @@
+{
+  "lot": "outlook-pc-1",
+  "demande": [
+    "Le robot de 3 h du PC lit les mails d'Outlook chaque nuit : la nuit du 23/12, comme celles des 9, 11 et 17/12, il a lu 0 mail (contrôle du passage de 3 h demandé au fil du PC)"
+  ],
+  "existant": "pc/pj-outlook.ps1 appelle $ol.GetNamespace('MAPI') par l'assembly d'Office : le cast vers l'interface _Application échoue (TYPE_E_CANTLOADLIBRARY), car la clé Interface\\{00063001…} manque au registre. Reproduit trois fois le 23/12 en 64 et en 32 bits. Le même appel fait par le nom (InvokeMember, sans l'assembly) marche : 8 boîtes, mails et pièces lus.",
+  "preuve_de_fin": "Test bloquant : plus aucun appel direct GetNamespace en PowerShell dans pc/, code 1 à 0 mail lu ; lectures réelles sur le PC : les deux scripts corrigés lisent plus de 0 mail (Folders pour pj-outlook, Stores pour code-mail, nombre seulement, aucun code écrit) alors que les anciens échouent",
+  "cas_reels": [
+    {
+      "cas": "Outlook fermé, clé d'interface absente du registre (nuit du 23/12)",
+      "attendu": "boîtes lues par l'appel par le nom, pièces jointes enregistrées",
+      "piege": false
+    },
+    {
+      "cas": "Outlook déjà ouvert sur le PC de Franck",
+      "attendu": "même lecture, Outlook reste ouvert, rien déplacé ni supprimé",
+      "piege": true
+    },
+    {
+      "cas": "Outlook ne répond vraiment pas",
+      "attendu": "message « Outlook ne repond pas » et code 1 (D483), jamais une nuit réussie",
+      "piege": true
+    },
+    {
+      "cas": "Boîtes ouvertes mais aucun mail lu sur 30 jours",
+      "attendu": "code 1 : 0 mail lu sur 30 jours est une panne, pas une nuit calme",
+      "piege": true
+    },
+    {
+      "cas": "Mails lus mais aucune pièce nouvelle (nuit du 20/12 : 3 563 mails, 0 pièce)",
+      "attendu": "code 0 : nuit normale",
+      "piege": true
+    },
+    {
+      "cas": "Code de connexion envoyé par mail (pc/code-mail.mjs) : même appel, même panne",
+      "attendu": "même correction : dossiers lus par l'appel par le nom ; aucun code écrit au journal (inchangé) ; Outlook muet dit une fois au journal, jamais pris pour un code pas reçu",
+      "piege": true
+    },
+    {
+      "cas": "Pièces des nuits ratées",
+      "attendu": "reprises seules : le script relit 30 jours et ne réécrit pas un fichier déjà là",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "boîte ou dossier illisible : passé, les autres sont lus (inchangé)",
+    "service_sature": "Outlook muet : message et code 1",
+    "donnee_absente": "0 mail lu : code 1"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), avis avant code",
+    "verdict": "pro",
+    "avis": "Avis du 23/12 : pro. Deux MOYEN pris dans la fiche (preuve sans faux objet COM ; lecture réelle de code-mail par Stores), un FAIBLE pris (Outlook muet dit au journal). La nuit de 3 h ne prend la correction qu'une fois en ligne sur main."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot robot-pc-bilan-1 fini, relu « pro » et envoyé (115184cc) avant ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "pc/pj-outlook.ps1 (déjà dans cette branche, D483) et pc/code-mail.mjs ; pc/fouille.mjs lit Outlook par un script Windows sans l'assembly : pas touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Outlook du PC, lecture seule ; aucun mot de passe, aucun site"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Aucun changement du registre ni d'Office ; aucun mail modifié, déplacé ou envoyé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le commit : l'ancien appel revient, aucune donnée changée"
+    }
+  }
+}
