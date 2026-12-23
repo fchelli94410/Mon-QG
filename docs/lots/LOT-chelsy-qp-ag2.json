@@ -111,5 +111,11 @@
       "raison": "remplacée (règle sans verdict) : GRAVE de l'expert du lot chelsy-qp-ag, écriture au 31/12/N sans décision",
       "effet": "la quote-part non prouvée n'est plus écrite : cases 330, 350, résultat et cases de la perte « à prouver » (test qp-ag-9) ; effet sur le journal vu en ligne après le robot"
     }
+  ],
+  "regles_en_attente": [
+    {
+      "id": "chelsy-quotes-parts-sci",
+      "raison": "retirée et remplacée par chelsy-qp-sci-sans-pv (GRAVE de l'expert du lot chelsy-qp-ag : écriture au 31/12/N sans décision) ; plus appliquée"
+    }
   ]
 }

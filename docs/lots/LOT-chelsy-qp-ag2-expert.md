@@ -1,3 +1,6 @@
+Verdict : pro
+Choix chelsy-qp-sci-sans-pv : pro (expert-comptable, expert-comptable Sonnet a703e5613f76c6802)
+
 # Lot chelsy-qp-ag2 : avis d'expert-comptable sur la règle chelsy-qp-sci-sans-pv
 
 Relecture par l'expert-comptable Sonnet a703e5613f76c6802, indépendant de l'auteur et du relecteur du code. Verdict : pro.
