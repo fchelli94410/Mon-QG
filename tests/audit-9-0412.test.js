@@ -11,11 +11,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { testVraisLmnp } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
 const L = await import('../api/_lmnp.js');
 const CPT = await import('../api/_compta.js');
 const G = await import('../api/_gestion.js');
-const REG0 = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const REG0 = registreEssai();
 const PLOMBIER = ['2026-01-20', 'Montévrain', 'Entretien', 'Plombier Zed', 'Réparation fuite', 480, 480, 'Charge', 'Rangé', ''];
 const H = 'JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise';
 const ligne = (n, c, lib, d, k) => ['OD', 'OD', n, '20251231', c, lib, '', '', 'P' + n, '20251231', 'FNP', d, k, '', '', '20251231', '', ''].join('\t');
@@ -54,7 +55,7 @@ async function vite(f) {
 }
 const lire = async () => { const d = await L.chiffresLMNP('t', { an: 2026, frais: true }); return { d, p: L.projeter(d, { tmi: 30 }) }; };
 
-testVraisLmnp('audit 9 : point de départ juste (FEC 2025 lu, provision couverte par un point réglé) → fiable', () => vite(async () => {
+essaiVraiRegistre(testVraisLmnp)('audit 9 : point de départ juste (FEC 2025 lu, provision couverte par un point réglé) → fiable', () => vite(async () => {
   fauxOneDrive();
   const { d, p } = await lire();
   assert.equal(d.sourcesNonLues, undefined);

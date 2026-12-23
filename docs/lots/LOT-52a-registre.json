@@ -1,0 +1,127 @@
+{
+  "lot": "52a-registre",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "trois agents indépendants (a8f7df4507f17c9e4, a1d4496d1bf6d8141, a401213ae523640ae)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : données d'essai, commentaires et documents, aucun calcul touché",
+  "tests_retires": "aucun retiré, tous lancés en recette avec le vrai registre. Sautés seulement sans la clé des données d'essai : tests/audit-8-0412.test.js, G1 : fichier commun absent (404) = pas de correction, aucune alerte, f ; tests/audit-8-0412.test.js, G1 : correction ambiguë « 6.392 » écartée → ignorees relayé, fiable fa ; tests/audit-9-0412.test.js, audit 9 : point de départ juste (FEC 2025 lu, provision couverte par u ; tests/banque-lmnp-entrees.test.js, loyer viré en direct reconnu dans le registre (même montant, même mois ; tests/banque-lmnp-entrees.test.js, plateformes : brut du mois moins commission du mois (Airbnb, Abritel)  ; tests/banque-lmnp-entrees.test.js, recette « Compté : Non » : même montant à ±3 jours ne prouve pas que c ; tests/banque-lmnp-entrees.test.js, « 7 x 799 » au registre : 7 loyers de 799 € classés, le 8e (hors pério ; tests/banque-lmnp-entrees.test.js, plateformes : rapprochées de leurs versements (ligne du registre, tota ; tests/commun.test.js, registre LMNP 2026 comparé à la base : loyers du bureau et prêt LCL (p ; tests/copie-test.test.js, l’empreinte écrite dans config/lmnp.json est celle de la copie (copie  ; tests/copie-test.test.js, copie à jour : aucun écart ; tests/copie-test.test.js, vrai registre avec une ligne de plus ou un montant changé : copie sign ; tests/copie-test.test.js, outil : vrai registre différent de la copie → autocontrole.entretien « ; tests/declaration-controles.test.js, P7 sur les vraies données : déclaration des revenus 2024 (5GF, 5GG) =  ; tests/garde-fous.test.js, zéro écart : 2 centimes d’écart sans cause écrite sont signalés ; tests/lmnp-controles-0612.test.js, L12 : fonds de travaux passé en charge → à vérifier ; « retiré » dans  ; tests/lmnp.mjs en entier, comme avant",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 23/12, 19 h 52 : d'abord le numéro de compte et le registre 2026 en clair (jeu chiffré ou inventé), dans un petit premier lot",
+        "fait": true,
+        "preuve": "tests/donnees/registre-2026.json.enc, tests/aide-registre.js ; git grep des quatre numéros : 0"
+      },
+      {
+        "demande": "Même message : n'affaiblis aucun essai qui utilise un vrai montant : vrai jeu chiffré, ou exemple inventé qui garde le même contrôle",
+        "fait": true,
+        "preuve": "mêmes essais, mêmes résultats avant et après avec le vrai registre, contrôlé aussi par le relecteur"
+      },
+      {
+        "demande": "Même message : 52 reste ouverte jusqu'au dépôt privé : l'écrire dans la feuille de route, sans changer le critère",
+        "fait": true,
+        "preuve": "docs/FEUILLE-DE-ROUTE.md, étape 52, « Fini quand » inchangé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Recette avec la clé",
+        "fait": true,
+        "preuve": "liste nom par nom des treize fichiers, vrai jeu, identique avant et après (163 lignes, 11 sautés des deux côtés)"
+      },
+      {
+        "cas": "Poste d'un autre fil, sans la clé",
+        "fait": true,
+        "preuve": "tests/aide-registre.js ; seize essais sautés avec la raison, tous nommés dans tests_retires, 0 échec"
+      },
+      {
+        "cas": "Clé donnée mais .enc illisible ou absent",
+        "fait": true,
+        "preuve": "tests/controles.test.js lancé sous CI par le relecteur : clé fausse, .enc absent ou sans clé = erreur D120. Hors CI, .enc absent = exemple (écart dit au rapport)"
+      },
+      {
+        "cas": "Vrais réglages et registre inventé, ou l'inverse",
+        "fait": true,
+        "preuve": "tests/aide-registre.js, essaiVraiRegistre s'ajoute à testVraisLmnp et testVraisPerso ; vrais réglages et exemple lancés : 0 échec ; l'inverse est lu dans le code, pas lancé"
+      },
+      {
+        "cas": "Copie de test et son empreinte (copieTest, réglage privé)",
+        "fait": true,
+        "preuve": "tests/copie-test.test.js, essais « l’empreinte écrite » et « copie à jour »"
+      },
+      {
+        "cas": "Essai qui modifie le registre lu (ligne ajoutée, montant changé)",
+        "fait": true,
+        "preuve": "tests/aide-registre.js, registreEssai relit le texte à chaque appel ; tests/copie-test.test.js, essai « vrai registre avec une ligne de plus »"
+      },
+      {
+        "cas": "Montant inventé tombé par hasard sur un vrai montant",
+        "fait": true,
+        "preuve": "comparé par programme par l'auteur et par les deux relecteurs : 0 en commun à partir de 100"
+      },
+      {
+        "cas": "Nom, montant ou nom de fichier dans une colonne de texte (fournisseur, objet, justificatif, remarque)",
+        "fait": true,
+        "preuve": "tests/donnees-inventees/registre-2026.json, comparé par les deux relecteurs ; restent banques, impôts, plateformes et Cleerz"
+      },
+      {
+        "cas": "Numéro de compte de l'essai de gestion, qui choisit la case par ce numéro",
+        "fait": true,
+        "preuve": "tests/gestion.mjs, numéros lus dans le réglage posé, OK avec les deux jeux (la case se choisit en fait par les mots)"
+      },
+      {
+        "cas": "Référence de mandat dans un libellé d'essai",
+        "fait": true,
+        "preuve": "tests/papiers-d315-d316.test.js, essai « D315 : rachat d’assurance-vie » : référence lue dans la règle privée, car la règle la compare"
+      },
+      {
+        "cas": "docs/DECISIONS.md, lu par l'appli en ligne",
+        "fait": true,
+        "preuve": "docs/DECISIONS.md, D118 et D189 : « [numéro du compte] »"
+      },
+      {
+        "cas": "Ancienne version du registre dans l'historique public",
+        "fait": true,
+        "preuve": "docs/FEUILLE-DE-ROUTE.md, étape 52, et rapport"
+      },
+      {
+        "cas": "Euros ronds et montants écrits dans une phrase",
+        "fait": true,
+        "preuve": "même comparaison par programme : nombres lus aussi dans les textes"
+      },
+      {
+        "cas": "Onglets sans fournisseur (amortissements, reports, immobilisations, bilan)",
+        "fait": true,
+        "preuve": "tests/audit-lmnp-2-0412.test.js et tests/controles.test.js, 0 échec avec l'exemple"
+      },
+      {
+        "cas": "Maintenance de nuit, QG_SANS_DONNEES_REELLES=1",
+        "fait": true,
+        "preuve": "treize fichiers lancés ainsi par le second relecteur, 0 échec"
+      },
+      {
+        "cas": "Commit du robot de chiffrement sur la branche",
+        "fait": true,
+        "preuve": "538139ab, compris dans base..relu"
+      },
+      {
+        "cas": "Vrai registre refait plus tard (règle C16)",
+        "fait": true,
+        "preuve": "tests/aide-registre.js, mode d'emploi en tête ; docs/REGLES.md, C16"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/aide-registre.js, contrôle des six onglets",
+      "service_sature": "sans objet : aucun service appelé",
+      "donnee_absente": "tests/controles.test.js lancé sous CI sans clé par le relecteur : erreur D120"
+    },
+    "tests": "vrai jeu : 8 695 réussis, 0 échec, 140 sautés ; exemple : 8 585 réussis, 0 échec, 250 sautés ; après la correction de l'exemple, treize fichiers relancés avec les deux jeux : 0 échec ; après les derniers montants masqués, essais des fichiers touchés : 21 réussis, 0 échec ; relances, nuit, lmnp, gestion, perso, zip et pointage : 0 échec. Écrans non relancés : aucun écran changé, la recette les lance",
+    "retour_arriere": "git revert : aucune donnée en base ni en ligne n'est changée",
+    "controle_en_ligne": "rien ne change dans l'appli ; à regarder : recette verte avec le vrai registre"
+  },
+  "base": "53ec62d0f7d42bd7205d3d0d67586cebbeb45e84",
+  "relu": "22ee7f3129b79fccf6e3f971e241978e932e30d7",
+  "rapport": "docs/lots/LOT-52a-registre-relecture.md",
+  "rapport_sha256": "db6e9d52cc6541b48965bcea316680169e8198d88a1feb8238d2d90dad6a4b44"
+}

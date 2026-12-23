@@ -1,0 +1,131 @@
+{
+  "lot": "52a-registre",
+  "demande": [
+    "Coordinateur, 23/12, 19 h 52 : d'abord le numéro de compte et le registre 2026 en clair (jeu chiffré ou inventé), dans un petit premier lot",
+    "Même message : n'affaiblis aucun essai qui utilise un vrai montant : vrai jeu chiffré, ou exemple inventé qui garde le même contrôle",
+    "Même message : 52 reste ouverte jusqu'au dépôt privé : l'écrire dans la feuille de route, sans changer le critère"
+  ],
+  "existant": "Scan du 23/12 (tous les fichiers suivis hors config/, contre les valeurs des quinze réglages privés) : tests/registre-2026.json est le registre LMNP 2026 entier (six onglets) en clair, lu par douze fichiers d'essais et tests/lmnp.mjs ; quatre numéros (trois comptes et une référence de mandat) sont écrits dans pc/ranger-banques.mjs (commentaire), tests/gestion.mjs, tests/papiers-d315-d316.test.js et docs/DECISIONS.md (D118, D189). Déjà en place : .enc et workflow chiffrer-donnees-test.yml, tests/donnees-lues.js (testDonnees), exemples inventés de tests/donnees-inventees/, tests/aide-reglages-prives.js.",
+  "methode": "Comparé : A) chiffrer seulement : les essais du registre seraient sautés chez tous les fils sans la clé, perte de contrôle avant l'envoi, écarté seul ; B) inventer seulement : la recette ne contrôlerait plus le vrai registre, interdit ; C) retenu, 0 € : les deux. Vrai registre chiffré (texte exact, tests/donnees/registre-2026.json.enc), employé en recette par tous les essais. Sans la clé : registre inventé de même forme (tests/donnees-inventees/registre-2026.json). Un seul module, tests/aide-registre.js : REGISTRE() rend une copie neuve ; testVraiRegistre = test seulement si le registre ET les réglages LMNP sont vrais, sinon sauté avec la raison, dans tous les mélanges ; clé donnée sous CI et exemple employé = erreur, comme tests/aide-reglages-prives.js ; QG_SANS_DONNEES_REELLES=1 (maintenance de nuit) = exemple. tests/lmnp.mjs, script sans test() : sa branche déjà écrite « sauté, vrais montants absents » dit aussi le registre. Exemple : seules restent les colonnes utiles aux essais : date, bien, catégorie, traitement, compté, sources des plateformes. Fournisseur, objet, justificatif et remarque sont réécrits avec une liste fermée de textes inventés (jamais nettoyés à la volée) ; un mot recherché par un essai y est mis exprès. Montants des charges et recettes tirés au sort par fournisseur et objet, égalités et part déductible gardées ; Amortissements, Reports, Immobilisations et Bilan N-1 : valeurs rondes inventées, cohérentes entre elles (cumul inférieur au brut, reports positifs). Fabrication contrôlée hors du dépôt : aucun nombre d'au moins trois chiffres du vrai registre, rond ou non, dans une case ou dans un texte, ne se retrouve dans l'exemple, hors années ; aucun texte libre commun. Numéros de compte : inventés, même longueur et même forme ; dans docs/DECISIONS.md, masqués en entier (aucun chiffre gardé). Chiffrement : tests/donnees/registre-2026.json ajouté à .gitignore, suivi le temps du workflow (git add -f), retiré par le commit du robot, qui entre dans base..relu avant la relecture. Mise à jour du vrai registre (règle C16) : mode d'emploi en tête de tests/aide-registre.js ; ancien chemin corrigé dans REGLES, CARTOGRAPHIE, LMNP-GUIDE et les commentaires d'api/.",
+  "preuve_de_fin": "git grep des quatre numéros = 0 ; tests/registre-2026.json absent ; .enc fait par le workflow, relu par lui (« verifier ») depuis le fichier d'avant ; avec la copie en clair du vrai registre et des vrais réglages sur ce poste : liste des essais, nom par nom, avec leur résultat, identique avant et après dans les treize fichiers ; avec l'exemple : 0 échec, chaque essai devenu sauté est nommé dans la fiche de fin ; contrôle des valeurs communes = 0 ; suite complète à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Recette avec la clé",
+      "attendu": "le vrai registre est lu par les treize fichiers, aucun essai sauté de plus qu'avant",
+      "piege": false
+    },
+    {
+      "cas": "Poste d'un autre fil, sans la clé",
+      "attendu": "registre inventé lu ; chaque essai sauté est nommé avec la raison, aucun ne passe à vide (les boucles trouvent des lignes)",
+      "piege": false
+    },
+    {
+      "cas": "Clé donnée mais .enc illisible ou absent",
+      "attendu": "échec dit, jamais l'exemple à la place",
+      "piege": true
+    },
+    {
+      "cas": "Vrais réglages et registre inventé, ou l'inverse",
+      "attendu": "essais de vrais totaux sautés avec la raison dans les deux sens, jamais comparés à un autre jeu",
+      "piege": true
+    },
+    {
+      "cas": "Copie de test et son empreinte (copieTest, réglage privé)",
+      "attendu": "le vrai registre redonne l'empreinte ; l'exemple n'est jamais comparé à elle",
+      "piege": true
+    },
+    {
+      "cas": "Essai qui modifie le registre lu (ligne ajoutée, montant changé)",
+      "attendu": "chaque fichier reçoit sa propre copie, aucun effet sur un autre",
+      "piege": true
+    },
+    {
+      "cas": "Montant inventé tombé par hasard sur un vrai montant",
+      "attendu": "comparé à la fabrication, refait s'il est égal",
+      "piege": true
+    },
+    {
+      "cas": "Nom, montant ou nom de fichier dans une colonne de texte (fournisseur, objet, justificatif, remarque)",
+      "attendu": "textes réécrits depuis une liste fermée, aucun texte libre commun avec le vrai registre",
+      "piege": true
+    },
+    {
+      "cas": "Numéro de compte de l'essai de gestion, qui choisit la case par ce numéro",
+      "attendu": "numéro lu dans le réglage posé, donc bon avec les deux jeux",
+      "piege": true
+    },
+    {
+      "cas": "Référence de mandat dans un libellé d'essai",
+      "attendu": "chiffres inventés, même longueur, même résultat de l'essai",
+      "piege": true
+    },
+    {
+      "cas": "docs/DECISIONS.md, lu par l'appli en ligne",
+      "attendu": "numéro masqué en entier, la décision garde son sens",
+      "piege": true
+    },
+    {
+      "cas": "Ancienne version du registre dans l'historique public",
+      "attendu": "toujours visible : dit dans la feuille de route et le rapport",
+      "piege": true
+    },
+    {
+      "cas": "Euros ronds et montants écrits dans une phrase",
+      "attendu": "contrôlés comme les montants à centimes, aucun en commun",
+      "piege": true
+    },
+    {
+      "cas": "Onglets sans fournisseur (amortissements, reports, immobilisations, bilan)",
+      "attendu": "valeurs rondes inventées, cohérentes entre elles, contrôles de l'appli verts",
+      "piege": true
+    },
+    {
+      "cas": "Maintenance de nuit, QG_SANS_DONNEES_REELLES=1",
+      "attendu": "exemple employé, sans échec",
+      "piege": true
+    },
+    {
+      "cas": "Commit du robot de chiffrement sur la branche",
+      "attendu": "compris dans base..relu, relu",
+      "piege": true
+    },
+    {
+      "cas": "Vrai registre refait plus tard (règle C16)",
+      "attendu": "mode d'emploi écrit : copie en clair ignorée par git, workflow, nouvelle empreinte",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "registre déchiffré qui n'est pas un JSON avec ses six onglets : l'essai s'arrête et le dit",
+    "service_sature": "sans objet : aucun service appelé par les essais ; le chiffrement se fait une fois chez GitHub",
+    "donnee_absente": "ni copie ni clé : exemple sur un poste et avec QG_SANS_DONNEES_REELLES=1 ; sous GitHub avec la clé, exemple employé ou .enc illisible = échec ; sous GitHub sans la clé ni QG_SANS_DONNEES_REELLES=1 = échec, comme tests/donnees-lues.js"
+  },
+  "limites": "L'historique public garde l'ancien registre et les numéros. Les autres montants, noms et adresses des essais, du code et des documents sont dans les lots suivants (52b code avec l'essai bloquant, 52c essais, 52d documents). Aucun essai ne bloque encore le retour d'un numéro de compte : il vient avec 52b.",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "scan et liste du 23/12 (securite/etape-52/restes-2312.md) ; ordre des lots donné par le coordinateur"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fil sécurité prévenu à 19 h 50 (réponse demandée seulement en cas de conflit) ; origin/recette dfc75b5b ne touche pas ces fichiers d'essais"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "workflow de chiffrement déjà employé pour les quinze réglages ; la copie en clair est celle déjà publique"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "essai affaibli sans le voir : nombre de réussis comparé avant et après, fichier par fichier, avec le vrai registre"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune donnée en base ni en ligne n'est changée"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), a5422b7593eb89cf8, 23/12, après un premier « non » (a14e30d137a282840)",
+    "verdict": "pro",
+    "avis": "La liste suffit pour commencer. À appliquer : le vrai registre s'ajoute aux conditions déjà posées (perso, LMNP, FEC), ne les remplace pas ; échec sous CI sans clé ; copie identique à l'octet près ; tests/lmnp.mjs compris dans la comparaison avant et après."
+  }
+}

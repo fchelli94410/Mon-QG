@@ -1,0 +1,96 @@
+{
+  "lot": "72j-reconstruction",
+  "demande": [
+    "Demande du coordinateur du 23/12 (18 h 21), avant de fermer l'étape 72 : garder une copie exacte et privée de toutes les lignes « reglages: » et prouver, par un essai sur une base restaurée, que l'appli se reconstruit avec",
+    "Même demande, second point : regarder si d'autres réglages privés déclenchent le même refus ou le même masquage dans la sauvegarde",
+    "Demandes du fil « Auditer ce qui est déjà fait » (lot secret-reglages-1) : un nouveau réglage dont l'aléa ressemble à un secret est retiré au sort de nouveau ; l'exemple inventé de boites.json prend la forme de la vraie phrase"
+  ],
+  "existant": "Les quinze lignes « reglages:<fichier>:<empreinte> » sont dans qg_etat, donc dans la sauvegarde de nuit (artefact chiffré, 90 jours). Mesuré le 23/12 sur les vrais réglages, 20 tirages chacun : seul boites.json est masqué et refusé ; les quatorze autres passent tels quels. Le lot secret-reglages-1 (autre fil, commit c718c1bd) copie tel quel un réglage dont l'empreinte est celle de config/prives.json, et refuse de noter la sauvegarde réussie si un réglage listé manque ou n'est pas exact (scripts/reglages-sauvegarde.mjs, chaque nuit). Seconde copie déjà en place : tests/donnees/reglages-<fichier>.json.enc, texte exact (empreintes égales, vérifié le 23/12), chiffré, dans le dépôt. scripts/restaurer-sauvegarde.sh restaure dans une base vide et compare ligne à ligne, chaque nuit. scripts/reglages-prives.mjs › construire lit la base pendant la mise en ligne et arrête la construction si une empreinte diffère. Aucun essai ne fait le chemin entier.",
+  "methode": "Comparé : A) croire la comparaison de nuit : elle prouve que la base restaurée égale la sauvegarde, pas que l'appli se reconstruit, écarté seul ; B) une copie de plus ailleurs (OneDrive) : une donnée privée de plus à garder, sans besoin, puisque deux copies existent, écarté ; C) retenu, 0 € : un essai bloquant en recette avec les vrais réglages. Il passe les quinze lignes par pageSauvegarde (masquage compris), écrit les fichiers .jsonl, les restaure avec scripts/restaurer-sauvegarde.sh dans un Postgres vide local, puis lance construire() qui lit cette base au lieu de Supabase, et compare chaque jeu à l'original. L'essai prouve la mécanique ; la présence des lignes chaque nuit est contrôlée par le lot voisin. L'essai vérifie aussi que le jeu reconstruit, posé sur config/, ne laisse aucun repère vide, et lit les vrais réglages chiffrés par le même outil que les autres essais (octetsDonnee), car la recette n'a pas de copie en clair. preparer() : même juge que la sauvegarde (reglageExact du lot voisin), pour qu'un réglage accepté le jour ne soit pas refusé la nuit. Valeurs jugées d'abord avec un aléa neutre : douteuses = arrêt, à relire avant de ranger, message sans valeur. Puis nouvel aléa tant que le texte est refusé, dix tirages au plus. Exemple inventé de boites.json : phrase au même modèle que la vraie. Aucun fichier du lot voisin n'est touché.",
+  "preuve_de_fin": "tests/reglages-sauvegarde.test.js : 72j-1 vert avec les vrais réglages et le lot secret-reglages-1, rouge sans lui (« boites.json non lu en 3 essais », vu le 23/12) ; 72j-2 : une ligne absente ou changée d'un signe arrête la reconstruction ; 72j-3 : aléa douteux retiré, valeurs douteuses refusées ; suite complète à 0 échec ; en ligne : la sauvegarde de nuit dit « 15 sur 15 copiés tels quels » et la restauration est réussie.",
+  "cas_reels": [
+    {
+      "cas": "Les quinze vrais réglages, chemin entier sauvegarde, restauration, reconstruction",
+      "attendu": "quinze jeux identiques à l'original",
+      "piege": false
+    },
+    {
+      "cas": "boites.json, dont la consigne parle d'un mot de passe sans en donner",
+      "attendu": "copié tel quel ; sans le lot voisin, essai rouge",
+      "piege": true
+    },
+    {
+      "cas": "Une ligne « reglages: » absente de la sauvegarde",
+      "attendu": "construction arrêtée, aucun fichier écrit, ancienne version gardée",
+      "piege": true
+    },
+    {
+      "cas": "Une ligne changée d'un seul signe",
+      "attendu": "construction arrêtée",
+      "piege": true
+    },
+    {
+      "cas": "Accents, retours à la ligne et guillemets dans les textes, passés par jsonb",
+      "attendu": "empreinte inchangée après restauration",
+      "piege": true
+    },
+    {
+      "cas": "Ancienne copie de lmnp.json restée en base (ajout seul)",
+      "attendu": "ignorée, même présente dans la base restaurée : la construction demande la clé de config/prives.json",
+      "piege": true
+    },
+    {
+      "cas": "Aléa qui ressemble à un secret (environ un tirage sur dix mille)",
+      "attendu": "nouveau tirage, texte sans secret probable",
+      "piege": true
+    },
+    {
+      "cas": "Un futur réglage dont une valeur est un vrai mot de passe",
+      "attendu": "preparer() s'arrête, rien n'est rangé ; le message ne dit pas la valeur",
+      "piege": true
+    },
+    {
+      "cas": "Poste sans la clé des données d'essai",
+      "attendu": "72j-1 et 72j-2 sautés avec la raison ; en recette, clé donnée et jeu inventé = échec",
+      "piege": true
+    },
+    {
+      "cas": "Réglage dont un nom de champ annonce un secret (mot de passe, jeton) avec une valeur",
+      "attendu": "preparer() s'arrête comme la sauvegarde le ferait",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "ligne restaurée illisible ou empreinte différente : construire() s'arrête, essai rouge",
+    "service_sature": "base muette : trois essais puis arrêt, ancienne version gardée (déjà essayé, 72a-6) ; aucun service extérieur dans l'essai, Postgres local",
+    "donnee_absente": "réglage absent de la sauvegarde : essai rouge ; chaque nuit, sauvegarde non notée réussie (lot voisin)"
+  },
+  "limites": "L'essai utilise les vrais réglages chiffrés du dépôt, pas l'artefact de la nuit : celui-ci est restauré et contrôlé par le robot. Il ne remet pas l'appli en ligne depuis une vraie base neuve : il s'arrête au fichier que la construction embarque. Garder l'une des deux clés (sauvegarde ou données d'essai) reste nécessaire ; leur garde relève de la sécurité (étape 52). L'essai lance construire(), pas le code de sortie du script (déjà essayé, 72a-6).",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "72i relue « pro », en recette (b533d7f2) ; secret-reglages-1 écrit (c718c1bd), à recevoir par la recette avant ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "partage écrit avec l'autre fil le 23/12 à 18 h 23 : lui api/_garde.js, api/_reglages_copie.js, api/_secret.js, scripts/verifier-secrets.mjs, sauvegarde.yml ; moi scripts/reglages-prives.mjs, l'exemple de boites.json et le nouvel essai"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "clé des données d'essai à la recette ; Postgres déjà employé par tests/juge-restaure.test.js ; aucune lecture ni écriture de la vraie base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "vraies valeurs dans un journal public : l'essai compare des noms de fichiers, jamais les valeurs ; base d'essai dans un dossier temporaire effacé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : aucune donnée en base n'est changée"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), a787ae37edee0e9cc, 23/12",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE. Remarques prises : lire les .enc et non une copie en clair absente en recette ; même juge dans preparer() et dans la sauvegarde ; ancienne copie de lmnp.json et aléa ajoutés aux essais ; aucun repère vide après la pose ; code de sortie dit dans les limites."
+  }
+}

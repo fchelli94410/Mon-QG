@@ -24,7 +24,7 @@ export function rangementBanque(fichier, sites) {
   const d = m[2].match(/^(\d{4})-(\d{2})-(\d{2}) (.+?)(?: \((\d+)\))?$/);
   if (!d) return null;
   let reste = d[4], compte = '';
-  // « Relevé n°002 du 09-02-2026 - CCHQ 44552960001 M. X » : la banque écrit le type de compte, son numéro et le titulaire à la fin
+  // « Relevé n°002 du 09-02-2026 - CCHQ <numéro> M. X » : la banque écrit le type de compte, son numéro et le titulaire à la fin
   const c = reste.match(/^(.*) - ([A-Z][A-Z ]*?) (\d{11}) .+$/);
   if (c) { reste = c[1]; compte = (r.comptes || {})[c[2]] || `${c[2]} ${c[3].slice(-4)}`; }
   // date écrite par la banque dans le titre (arrêté du relevé) ; sinon le jour où elle a déposé le document

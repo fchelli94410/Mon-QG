@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { testVraisLmnp } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 const { BASE, part, repartir, fusion, cheminValide, vueCommun } = await import('../api/_commun.js');
 const { etatPerso, loyersFonciers } = await import('../api/_perso.js');
 
@@ -27,11 +28,11 @@ testVraisLmnp('copropriété Montévrain 2025 partagée au centime entre studio,
   assert.equal(Math.round(t.parking), 351);
 });
 
-testVraisLmnp('registre LMNP 2026 comparé à la base : loyers du bureau et prêt LCL (part studio) OK', async () => {
+essaiVraiRegistre(testVraisLmnp)('registre LMNP 2026 comparé à la base : loyers du bureau et prêt LCL (part studio) OK', async () => {
   const { calculerChiffres } = await import('../api/_lmnp.js');
   const { controleCommun } = await import('../api/_commun.js');
   const fs = await import('node:fs');
-  const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url)));
+  const j = registreEssai();
   const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
   const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an: 2026 });
   const r = Object.fromEntries(controleCommun(ch, BASE, 2026).map((x) => [x.libelle, x]));

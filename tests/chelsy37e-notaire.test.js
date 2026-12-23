@@ -183,3 +183,11 @@ test('37e-9 (relecture 4) : relevé refusé à côté d\'un relevé lu, provisio
   const rendu = R0.replace(lg('15/01/2029', 'VRT FRAIS DE FORMALITE', '50,00', ''), lg('15/01/2029', 'REMBT PROVISION', '50,00', '')); // inventé
   assert.ok(run(BANQUE, jeuNot(rendu)).statuts.some((s) => s.quoi === 'provision du notaire' && /visant la provision/.test(s.raison)));
 });
+
+test('51t : versement jusqu\'à quinze jours avant le reçu du notaire, restitution jusqu\'à quinze jours après, un jour de plus à prouver', () => {
+  const sans = (/** @type {string} */ verse, /** @type {string} */ rendu) => {
+    const s = run([ligne('b1', verse, -105000), ligne('b2', rendu, 100000)], jeuNot(R0)).statuts.find((x) => x.quoi === 'notaire'); // inventé
+    return s && s.raison ? ['b1', 'b2'].filter((x) => s.raison.includes(x)) : [];
+  };
+  assert.deepEqual([sans('2028-12-26', '2029-03-16'), sans('2028-12-25', '2029-03-16'), sans('2028-12-26', '2029-03-17')], [[], ['b1'], ['b2']]);
+});

@@ -1,0 +1,165 @@
+{
+  "lot": "51t-reglages",
+  "demande": [
+    "Étape 51 : tableau règle ↔ test sans trou, réglages de calcul : chaque nombre des dix fichiers de réglages de calcul suivis (délais, plafonds, parts, tailles de texte) a un essai nommé qui échoue si ce seul nombre change, en plus et en moins (un seul sens pour deux nombres, avec la raison), ou est dit sans effet avec sa raison",
+    "Un nombre ajouté à l'un de ces dix fichiers (hors années, version, taux de change publiés, délais par fournisseur et année de l'imprimé), un essai cassé, ou un nouveau fichier de réglages qui porte un nombre bloque la recette"
+  ],
+  "existant": "Mesure (chaque nombre changé un à un contre tous les fichiers d'essais qui chargent le réglage) : 62 nombres, 37 vus par aucun essai de calcul. Le tableau des règles fiscales (lot 51r) et ses outils tests/aide-valeurs-fiscales.js, tests/aide-pannes.js, tests/panne-chargee.mjs sont repris.",
+  "methode": "Comparées : A) recopier les valeurs dans un essai (double saisie, ne prouve aucun calcul) ; B) une phrase « prouve » par réglage (prose toujours contestée) ; C) retenue, comme le lot 51r : un nombre = une ligne = un essai existant ou un cas à la borne, le nombre est changé en mémoire dans les deux sens et l'essai doit rougir sur une comparaison. Les cas neufs lancent la vraie fonction avec le vrai réglage ; le jour ou le centime attendu est écrit en clair. Mesure : 60 nombres, 118 changements, en 28 secondes. Aucun calcul ni réglage changé.",
+  "preuve_de_fin": "tests/regles-reglages-valeurs.json : 62 lignes = 60 nombres vus par un essai + 2 sans effet, en liste fermée dans l'essai. Recette rouge si un nombre n'a pas de ligne, si l'essai nommé ne le voit plus, ou si un fichier de réglages inconnu porte un nombre.",
+  "cas_reels": [
+    {
+      "cas": "Intermédiaires (huit sources) : versement la veille de la pièce, le jour même, le dernier jour admis, le lendemain",
+      "attendu": "relié le jour même et le dernier jour seulement",
+      "piege": true
+    },
+    {
+      "cas": "Airbnb : opération de contrôle d'un centime, puis de deux centimes",
+      "attendu": "la première écartée, la seconde comptée",
+      "piege": true
+    },
+    {
+      "cas": "En-tête d'une facture : nom qui finit au 60e caractère, puis au 61e",
+      "attendu": "lu, puis pas lu",
+      "piege": true
+    },
+    {
+      "cas": "Crédit d'un centime sans règle",
+      "attendu": "non classé",
+      "piege": true
+    },
+    {
+      "cas": "Équipement déposé : élimination écrite à 600 puis 601 caractères ; « repose » à 60 puis 61",
+      "attendu": "déposé puis non ; refusé puis accepté",
+      "piege": true
+    },
+    {
+      "cas": "Achat payé 10 puis 11 jours avant la facture, 60 puis 61 jours après",
+      "attendu": "admis, puis hors fenêtre",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveau égal à l'euro près : ligne du 1er janvier de 99 centimes, puis d'un euro ; au centime près : un centime",
+      "attendu": "à prouver, puis non ; non, et l'ouverture reste prouvée",
+      "piege": true
+    },
+    {
+      "cas": "Compte mixte : entrée de 300,00 €, puis 300,01 €",
+      "attendu": "question rangée par émetteur, puis question à part",
+      "piege": true
+    },
+    {
+      "cas": "Facture en devise : débit à 3 % d'écart, puis 3,1 %, au-dessus et au-dessous",
+      "attendu": "admis, puis non",
+      "piege": true
+    },
+    {
+      "cas": "Liste des cases de la liasse coupée à 259 cases, puis 258",
+      "attendu": "admise, puis refusée",
+      "piege": true
+    },
+    {
+      "cas": "Literie de 500 €, puis un centime de plus",
+      "attendu": "charge, puis non",
+      "piege": true
+    },
+    {
+      "cas": "Frais de comptabilité déclarés : quatre lignes au compte, puis cinq",
+      "attendu": "appliqués, puis déclaration périmée",
+      "piege": true
+    },
+    {
+      "cas": "Écriture du 1er janvier et débit du 31 décembre, même montant",
+      "attendu": "rapprochés ligne à ligne",
+      "piege": true
+    },
+    {
+      "cas": "Prêt commun : 88/315 d'un montant",
+      "attendu": "au centime",
+      "piege": false
+    },
+    {
+      "cas": "Échéance de prêt soldée 7 puis 8 jours après",
+      "attendu": "partagée, puis à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Virement entre deux comptes à 5 puis 6 jours",
+      "attendu": "une paire, puis non",
+      "piege": true
+    },
+    {
+      "cas": "Achat de l'appli et du cabinet à 45 puis 46 jours",
+      "attendu": "rien, puis date éloignée signalée",
+      "piege": true
+    },
+    {
+      "cas": "Gérant : virement retrouvé à 10 puis 11 jours ; acompte à 45 puis 46 jours",
+      "attendu": "retrouvés, puis non",
+      "piege": true
+    },
+    {
+      "cas": "Mouvement repris du cabinet reçu à 5 puis 6 jours ; exercice 2025 puis 2026",
+      "attendu": "égal puis non vérifié ; repris puis non",
+      "piege": true
+    },
+    {
+      "cas": "Notaire : versement 15 puis 16 jours avant, restitution 15 puis 16 jours après",
+      "attendu": "reliés, puis à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Booking : versement en banque 7 puis 8 jours après",
+      "attendu": "prouvé, puis à prouver",
+      "piege": true
+    },
+    {
+      "cas": "TVA : deux puis trois prestations prouvées ; autoliquidation de 20 %, un centime de plus",
+      "attendu": "non assujetti puis assujetti ; admise puis refusée",
+      "piege": true
+    },
+    {
+      "cas": "Numéro de page d'un procès-verbal",
+      "attendu": "dit sans effet, avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Fichier de réglages nouveau qui porte un nombre, ou nombre ajouté à un fichier suivi hors des clés écartées",
+      "attendu": "recette rouge tant qu'il n'est pas suivi ou écarté avec sa raison",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réglage illisible : l'essai s'arrête sur la raison de lecture ; ligne du tableau mal écrite : échec qui nomme le nombre",
+    "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « vu »",
+    "donnee_absente": "essai renommé, disparu ou déjà rouge, réglage jamais chargé, ou nombre sans effet sur l'essai : échec qui nomme le nombre"
+  },
+  "limites": "L'essai prouve que changer ce nombre d'un petit pas (1 pour un délai, 1 % pour un grand entier, 0,01 pour une part) change un résultat ; il ne prouve pas que ce délai est le bon. Deux nombres ne sont changés que dans un sens (liste UN_SENS). La fenêtre du classement est changée de 2 jours, en moins seulement : 1 jour est sans effet. La tolérance d'ouverture « lu-cabinet » est changée de 2 centimes ; en moins, seul le refus d'une tolérance négative est vu. Les années suivies bougent de 1 %. Ne sont pas comptés comme nombres suivis : années d'application, version, et clés de tête note, gels, loiFinances. Les durées usuelles d'amortissement sont vues sur la durée rendue pour un libellé, pas sur un montant. config/classement-entites.json est écarté : ses numéros de famille, dont ceux de la CA3, sont des étiquettes, pas des délais ni des seuils ; une étiquette changée n'est pas vue ici. Pas encore faits, écrits dans la liste RESTE de l'essai : config/lmnp.json, commun.json et fci.json (fichiers de l'étape 72), rythmes-releves.json, délais par fournisseur de pointage.json. Taux de change de factures.json : valeurs publiées, pas suivies ici. Seuls les nombres sont vus : ni les listes de mots, ni les comptes. L'essai de la reprise du cabinet et celui du prêt appellent la fonction directement, pas le robot entier. L'étape 51 n'est pas cochée.",
+  "avis_avant_code": {
+    "relecteur": "agent indépendant sonnet a1751a0c669b56a4f",
+    "verdict": "pro",
+    "avis": "Aucun grave, quatre remarques facultatives appliquées avant l'envoi. Le brouillon des essais et du tableau était déjà écrit, pas commité, quand l'avis a été donné. Deux avis « non » avant celui-ci (agents a727d533f415dd374 et a971280722cae729d) : nombres vus seulement par une copie ou par un texte affiché, changement essayé dans un seul sens, raison fausse pour une tolérance ; tout corrigé."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot 51r-fiscal relu « pro » et en recette (07d6c37f) ; base de ce lot : recette dfc75b5b"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "deux fichiers neufs dans tests/, et trois fichiers de tests/ complétés ; aucun fichier de l'étape 72, aucun code de calcul, aucun réglage"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "tout est dans le dépôt ; montants inventés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "nombre changé en mémoire seulement, jamais écrit ; 30 secondes de plus en recette"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert, rien en base"
+    }
+  }
+}

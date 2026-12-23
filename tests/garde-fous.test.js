@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { controleCommun, BASE } from '../api/_commun.js';
 import { calculerChiffres } from '../api/_lmnp.js';
 import { configLue, testVraisLmnp } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -42,11 +43,11 @@ test('chaque incident des 10 derniers jours a toujours son test', () => {
 
 // --- 0,02 € : cause = tolérance d'1 € dans le contrôle des chiffres communs. Règle : zéro écart, ou cause écrite.
 const registre2026 = () => {
-  const j = JSON.parse(lire('tests/registre-2026.json'));
+  const j = registreEssai();
   const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, k) => [c, r[k]]))); };
   return calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an: 2026 });
 };
-testVraisLmnp('zéro écart : 2 centimes d’écart sans cause écrite sont signalés', () => {
+essaiVraiRegistre(testVraisLmnp)('zéro écart : 2 centimes d’écart sans cause écrite sont signalés', () => {
   const base = structuredClone(BASE);
   const id = 'loyer_bureau_sm_fci';
   const ou = base[id] || (base.flux && base.flux[id]);

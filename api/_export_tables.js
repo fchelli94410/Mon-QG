@@ -13,6 +13,7 @@
 import { enCSV, lireCSV, montantCSV, dateFR, eurosCSV, ecrituresCSV, debitCredit, exportComplet, relireExport, fusionRegistres, PREFIXE } from './_conservation.js';
 import { exportPDF, pdfDepuisLignes, verifierPDF, euros } from './_export_pdf.js';
 import { masquerObjet, secretsRestants } from './_secret.js';
+import { masquerLigne } from './_reglages_copie.js';
 import { PRENOM } from './_config.js';
 
 export const CELLULE_MAX = 32000; // Excel : 32 767 caractères au plus par case
@@ -53,7 +54,7 @@ export function caseRelue(c, fichiers) {
 
 /** Une table → { csv, colonnes, lignes, longs, propres } (propres = lignes avec secrets masqués, ce qui est exporté). @param {string} nom @param {any[]} lignes */
 export function tableCSV(nom, lignes) {
-  const propres = (lignes || []).map((l) => masquerObjet(l));
+  const propres = (lignes || []).map((l) => masquerLigne(l));
   const vues = new Set();
   for (const l of propres) for (const k of Object.keys(l || {})) vues.add(k);
   const base = [...['id', 'cle'].filter((k) => vues.has(k)), ...[...vues].filter((k) => k !== 'id' && k !== 'cle')];

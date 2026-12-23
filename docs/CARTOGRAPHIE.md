@@ -153,7 +153,7 @@ Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des P
 - Commande : `npm test` (syntaxe + linter ESLint + contrôle des types `tsc` + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **537 tests, 0 échec** au 04/12 (dont l'écran ouvert dans Chromium : `tests/navigateur.test.js`). Connexion : 10 essais faux en 15 min → bloqué 15 min (`api/_essais.js`). Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
 - Garde-fous des incidents : `tests/garde-fous.test.js` (chaque incident relié à son test ; zéro écart ; pas de code en double ; taille des fichiers ; limite Vercel ; registre des règles). Configuration : `tests/config.test.js`.
 - Couverture : règles du cœur (`coeur.test.js`), écrans (`ecran.test.js`), contre-audit LMNP (`contre-audit.test.js`), audit des calculs (`audit-calculs.test.js`), audit des documents et des mails, pointage, liens, mémoire, serveur, outlook PC, etc.
-- Jeux de données de test : `tests/donnees/`, `tests/registre-2026.json`, faux services `tests/faux.js`.
+- Jeux de données de test : `tests/donnees/` (vraies données, chiffrées), `tests/donnees-inventees/`, registre par `tests/aide-registre.js`, faux services `tests/faux.js`.
 - **Trous connus** (voir §10) : pas de test de bout en bout contre un vrai OneDrive ; pas d'autocontrôle planifié qui compare l'écran aux fichiers réels ; les calculs 2025 ne sont recoupés qu'avec Fideliance.
 
 ## 9. Exploitation (runbook)

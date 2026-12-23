@@ -227,10 +227,10 @@ test('CON2 : montants « 1.234,56 », FEC en Montant + Sens (équilibre réel), 
 
 test('CON2 : le module et le script d’export n’appellent ni Vercel, ni Supabase, ni Notion, ni le réseau', () => {
   // 07/12 : + export de toutes les tables et règles des secrets ; aucune variable d'environnement lue (aucun secret ne peut en sortir)
-  for (const f of ['../api/_conservation.js', '../api/_export_pdf.js', '../api/_export_tables.js', '../api/_secret.js', '../scripts/export-compta.mjs']) {
+  for (const f of ['../api/_conservation.js', '../api/_export_pdf.js', '../api/_export_tables.js', '../api/_secret.js', '../api/_reglages_copie.js', '../scripts/export-compta.mjs']) {
     const s = readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.doesNotMatch(s, /supabase|notion|vercel|fetch\(|https?:\/\/|process\.env/i, f);
-    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['./_conservation.js', './_export_pdf.js', './_secret.js', '../api/_export_tables.js', '../api/_secret.js', './_config.js'].includes(m)), [], f); // 07/12 (T13) : _config.js lit seulement config/ sur le disque
+    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['./_conservation.js', './_export_pdf.js', './_secret.js', './_reglages_copie.js', '../api/_export_tables.js', '../api/_secret.js', './_config.js'].includes(m)), [], f); // 07/12 (T13) : _config.js lit seulement config/ sur le disque
   }
 });
 

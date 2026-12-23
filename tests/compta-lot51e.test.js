@@ -735,6 +735,62 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'au bilan, un reste créditeur se présente en 468.'
     ],
     hors_regle: []
+  },
+  'lmnp-sans-justificatif': {
+    essais: [
+      'une ligne interne, perso ou déjà classée en charge n\'est jamais touchée',
+      'un choix sur une ligne qui n\'est pas au relevé est dit refusé (« ligne-inconnue »)',
+      'verdict du rapprochement des pièces absent, périmé, manquant ou en double : refusée',
+      'aucune recherche faite (ni mails ni documents) : « compter » est refusé à l\'enregistrement',
+      'mail au même montant ou document possible : rien n\'est enregistré tant que la recherche du jour n\'a pas été montrée',
+      'ligne présente deux fois au relevé : refusée',
+      'justificatif retrouvé et relié : le refus dit « papier retrouvé »',
+      'le rapprochement des pièces ne conclut pas « à prouver, sans aucune pièce » (pièce rangée possible) : refusée',
+      'seule la personne connectée enregistre un choix : sinon refusé (401)',
+      'montant de la ligne changé depuis la validation : elle est refusée',
+      'libellé de la ligne changé depuis la validation : refusée',
+      'logement non écrit : refusée',
+      'logement différent de celui de la ligne : refusée',
+      'nature inconnue ou non écrite : refusée',
+      'année de la charge non écrite : le refus dit « année à dire »',
+      'la liste des dépenses validées et son total portent le montant entier lu, sans TVA retirée',
+      'les dépenses validées sont totalisées à part',
+      'une dépense validée n\'est jamais « prouvée »',
+      'décision retirée : l\'empreinte des décisions rangée avec le journal change',
+      'un choix annulé est retiré des décisions rangées',
+      'fourniture consommable : 606300',
+      'réparation : 615200',
+      'eau, énergie : 606100',
+      'internet, téléphone : 626200',
+      'assurance du logement : 616120',
+      'fourniture ou réparation à 500 € juste : admise',
+      'fourniture ou réparation au-dessus de 500 € : refusée',
+      'nature « Meuble ou appareil » : jamais comptée, même validée (on ne juge que la nature choisie)',
+      'nature « autre » : jamais comptée',
+      'logement à part privée : refusée',
+      'parts privées non fournies : refusée',
+      'libellé portant « ECHEANCE PRET » : refusée',
+      'ligne classée par la règle d\'une assurance de prêt : refusée',
+      'ligne classée par la règle d\'un impôt : refusée',
+      'libellé portant « IMPF » : refusée',
+      'libellé portant « AMENDE » : refusée',
+      'une recette n\'est jamais touchée',
+      'crédit du même montant dans les 90 jours : refusée',
+      'à 90 jours juste, encore refusée',
+      'même montant déjà en charge ou en dette ailleurs : refusée',
+      'année de charge écrite par le loueur différente de l\'exercice : refusée',
+      'achat par carte de l\'année d\'avant : refusé',
+      'sans décision, la dépense reste en attente, hors des charges',
+      '« ne pas compter » : aucune charge'
+    ],
+    sans_code: [
+      'Montant toutes taxes comprises (franchise en base, aucune TVA déduite), listé et totalisé à part, jamais « prouvé », annulable, avertissement affiché.',
+      'Jamais : meuble, équipement, amélioration, nature « autre », part privée possible, prêt et son assurance, impôt, recette, amende, remboursement possible, montant déjà en charge, charge d\'une autre année.',
+      'Ne change pas une déclaration déposée.'
+    ],
+    hors_regle: [
+      'Aucun texte lu ne donne un droit à déduire sans pièce : l\'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables.'
+    ]
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -751,7 +807,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 420, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 464, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

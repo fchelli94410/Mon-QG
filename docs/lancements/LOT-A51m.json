@@ -1,0 +1,68 @@
+{
+ "lot": "A51m",
+ "demande": [
+  "Écart signalé par le fil du lot 51i-courts (étape 51, 23/12 ; accord du fil « Préparer » pour ce fichier) : api/_ecritures.js › aNouveaux (appelé par api/_lmnp_pieces.js) rouvre l'année avec les soldes APRÈS affectation du résultat, alors que le choix « a-nouveaux-bilan-cloture » dit : bilan d'ouverture = bilan de clôture de N-1, avant répartition. compta/faits/journal.js suit déjà le choix. Aligner le code sur le choix, avec un test (consigne 7).",
+  "Décision (avis d'expert-comptable « pro » avant le code ; PCG art. 112-2 et 1211-12, code de commerce L123-19) : aNouveaux rend (a) l'écriture d'à-nouveaux au 1er janvier avec les classes 1 à 5 telles qu'à la clôture, le résultat restant en 120000 (bénéfice) ou 129000 (perte) ; (b) une deuxième écriture d'affectation au 1er janvier (journal OD, pièce AFF<N-1>) = soldes après affectation moins soldes avant. Pas d'écriture (b) si le résultat est nul, si l'affectation rend une erreur, ou si le compte de destination manque. Brancher dans tenirAnnee et ecrituresLMNP ; libellé de l'à-nouveau corrigé ; le rapprochement avec le cabinet (api/_lmnp_pieces.js › rapprocher) écarte aussi l'écriture d'affectation quand le cabinet n'en a pas. Aucun résultat ni solde de clôture ne change."
+ ],
+ "existant": "Lu (avis d'expert) : api/_ecritures.js › affecter et aNouveaux ; api/_lmnp_pieces.js (~105, ~112 : decision { reste: compte de l'exploitant 108000 } ; rapprocher ~310 n'écarte que le journal AN) ; tenirAnnee / comptaTenue (sociétés) ; compta/faits/journal.js › aNouveauxDuFec (120/129, conforme) ; tests/lmnp-pieces.test.js « à-nouveaux 2026 » ; tests chelsy-c1 (lit affectation.soldes) ; config/decisions-compta.json › a-nouveaux-bilan-cloture (texte inchangé).",
+ "preuve_de_fin": "Tests des 5 cas réels (dont pièges) verts ; mutation « soldes après affectation dans l'à-nouveau » fait échouer le test principal ; test « à-nouveaux 2026 » adapté (108 lu sur AN + AFF) et noté s'il est remplacé ; suite complète à 0 échec hors échecs d'environnement connus ; aucun résultat ni solde de clôture changé.",
+ "cas_reels": [
+  {
+   "cas": "LMNP en perte : clôture N-1 avec un résultat déficitaire au 129.",
+   "attendu": "À-nouveau au 1er janvier avec le 129 ; puis écriture d'affectation D108 / C129 ; soldes finaux identiques à aujourd'hui.",
+   "piege": false
+  },
+  {
+   "cas": "LMNP en bénéfice : résultat au 120.",
+   "attendu": "À-nouveau avec le 120 ; puis D120 / C108.",
+   "piege": false
+  },
+  {
+   "cas": "À-nouveaux du cabinet déjà affectés (balance de clôture sans compte 12).",
+   "attendu": "Pas d'écriture d'affectation ; à-nouveau inchangé.",
+   "piege": true
+  },
+  {
+   "cas": "Société : dividendes décidés supérieurs au bénéfice.",
+   "attendu": "Erreur d'affectation remontée ; le 12 est conservé dans l'à-nouveau ; aucune écriture d'affectation ; à-nouveau équilibré.",
+   "piege": true
+  },
+  {
+   "cas": "Société avec report à nouveau débiteur (119) apuré par l'affectation.",
+   "attendu": "L'apurement n'apparaît que dans l'écriture d'affectation, pas dans l'à-nouveau.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Solde illisible ou balance de clôture déséquilibrée : erreur « à-nouveaux déséquilibrés » (existant), aucune écriture d'affectation.",
+  "service_sature": "Sans objet : calcul en mémoire, aucune lecture ni appel nouveau.",
+  "donnee_absente": "FEC ou balance N-1 absent : point « non passés » inchangé. Compte de destination de l'affectation absent : pas d'écriture d'affectation, erreur dite (au lieu du 106800 par défaut)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a592e52bae4932fb3 (expert-comptable et développeur)",
+  "verdict": "pro",
+  "avis": "Pro pour changer le code, pas le texte : PCG art. 112-2 (« le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent »), L123-19, PCG art. 1211-12 (le 12 est soldé après la décision d'affectation ; en entreprise individuelle, viré au compte de l'exploitant). compta/faits/journal.js › aNouveauxDuFec est conforme ; api/_ecritures.js › aNouveaux ne l'est pas. Plus petit changement : à-nouveau avant répartition, puis écriture d'affectation distincte au 1er janvier ; rapprocher doit écarter l'écriture AFF sans pendant au cabinet, sinon l'explication du 108 devient fausse. Les cas et pannes listés sont complets ; aucun résultat ni solde de clôture ne change ; la liasse ne lit pas ces écritures."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Choix a-nouveaux-bilan-cloture écrit le 21/12 ; écart relevé par le fil 51i ; avis d'expert avant le code."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fil « Préparer » (51k, 51l) : ne touche pas api/_ecritures.js ni ce choix (message du 23/12 16 h 19 UTC). Partir d'origin/recette ; tests/regles-choix.json : seulement la ligne de ce choix si besoin."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "FEC et grand livre téléchargeables : une écriture de plus, numéros OD décalés ; comparaison au cabinet protégée dans rapprocher ; tests sociétés (chelsy-c1, compta tenue) relancés."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; aucun résultat ni solde de clôture ne change."
+  }
+ }
+}

@@ -1,0 +1,92 @@
+{
+  "lot": "72j-reconstruction",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "deux agents indépendants (aebc11ab1511a298b, a654b720be8df27c6)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essai de sauvegarde et outil de rangement des réglages, aucun calcul touché",
+  "tests_retires": "aucun retiré. tests/reglages-sauvegarde.test.js : 72j-1 et 72j-2 sautés sans la clé des données d'essai, lancés en recette ; tests/reglages-prives.test.js : 72c-5 copie deux modules de plus ; tests/nuit.mjs : adresse lue dans le réglage",
+  "fin": {
+    "points": [
+      {
+        "demande": "Demande du coordinateur du 23/12 (18 h 21), avant de fermer l'étape 72 : garder une copie exacte et privée de toutes les lignes « reglages: » et prouver, par un essai sur une base restaurée, que l'appli se reconstruit avec",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-1 ; copie exacte et privée : tests/donnees/reglages-<fichier>.json.enc, empreintes égales"
+      },
+      {
+        "demande": "Même demande, second point : regarder si d'autres réglages privés déclenchent le même refus ou le même masquage dans la sauvegarde",
+        "fait": true,
+        "preuve": "mesuré le 23/12, vingt tirages par réglage : seul boites.json était masqué ; il passe maintenant tel quel, tests/reglages-sauvegarde.test.js, essai 72j-1"
+      },
+      {
+        "demande": "Demandes du fil « Auditer ce qui est déjà fait » (lot secret-reglages-1) : un nouveau réglage dont l'aléa ressemble à un secret est retiré au sort de nouveau ; l'exemple inventé de boites.json prend la forme de la vraie phrase",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-3 ; tests/donnees-inventees/reglages/boites.json"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Les quinze vrais réglages, chemin entier sauvegarde, restauration, reconstruction",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-1"
+      },
+      {
+        "cas": "boites.json, dont la consigne parle d'un mot de passe sans en donner",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-1 ; sans la copie exacte du lot voisin, rouge : « boites.json non lu en 3 essais »"
+      },
+      {
+        "cas": "Une ligne « reglages: » absente de la sauvegarde",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-2"
+      },
+      {
+        "cas": "Une ligne changée d'un seul signe",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-2"
+      },
+      {
+        "cas": "Accents, retours à la ligne et guillemets dans les textes, passés par jsonb",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-1, ligne inventée relue dans la base restaurée"
+      },
+      {
+        "cas": "Ancienne copie de lmnp.json restée en base (ajout seul)",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-1"
+      },
+      {
+        "cas": "Aléa qui ressemble à un secret (environ un tirage sur dix mille)",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-3"
+      },
+      {
+        "cas": "Un futur réglage dont une valeur est un vrai mot de passe",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-3"
+      },
+      {
+        "cas": "Poste sans la clé des données d'essai",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-1 et 72j-2 sautés avec la raison, vu avec le jeu inventé ; clé donnée et jeu inventé = échec, vu par le relecteur, sans essai dédié"
+      },
+      {
+        "cas": "Réglage dont un nom de champ annonce un secret (mot de passe, jeton) avec une valeur",
+        "fait": true,
+        "preuve": "tests/reglages-sauvegarde.test.js, essai 72j-3"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-sauvegarde.test.js, essai 72j-2",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 (base muette) ; ici Postgres local seulement",
+      "donnee_absente": "tests/reglages-sauvegarde.test.js, essai 72j-2 ; chaque nuit, scripts/reglages-sauvegarde.mjs du lot voisin"
+    },
+    "tests": "au commit b8cff09f, vrai jeu : 8 668 réussis, 0 échec, 140 sautés ; exemple : 8 564 réussis, 0 échec, 244 sautés ; relances, nuit, lmnp, gestion, perso, zip et pointage : 0 échec dans les deux ; au commit relu, essais des fichiers changés et des réglages : 70 réussis, 0 échec ; tsc : 0 erreur, ESLint : 0 erreur, 1 avertissement ancien. Écrans non relancés : aucun fichier d'écran ni de api/ changé, la recette les lance",
+    "retour_arriere": "git revert : aucune donnée en base n'est changée",
+    "controle_en_ligne": "rien ne change dans l'appli ; à regarder : essai 72j-1 vert dans la recette, puis sauvegarde de nuit « 15 sur 15 copiés tels quels » et restauration réussie"
+  },
+  "base": "afc31530d454685ef7a9fcb9080961c15583c39b",
+  "relu": "5f6c854632062c4d5738017edc5dcfbb9ae6ab86",
+  "rapport": "docs/lots/LOT-72j-reconstruction-relecture.md",
+  "rapport_sha256": "973fdaf8b921a416dceb16461720299d2827edb96d8760d035d9143497488afd"
+}
