@@ -28,7 +28,7 @@ export function normaliserEntree(e = {}) {
   return { entree: { id: e.id || `pr-${norm(e.sujet).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${e.date}`, empreinte: e.empreinte || null, mots: (e.mots || []).map(norm), sujet: e.sujet, decision: e.decision || '', par: e.par || `${PRENOM}`, date: e.date, preuve: e.preuve, statut: e.statut || 'regle' } };
 }
 
-// 04/12 (audit LMNP-M3) : un mot-clé chiffré (« 120 », « 23 361 ») ne compte que comme nombre entier : « 120 » ne reconnaît
+// 04/12 (audit LMNP-M3) : un mot-clé chiffré (« 120 », « 12 345 ») ne compte que comme nombre entier : « 120 » ne reconnaît
 // ni « 120,50 » ni « 1 120 » ; un mot-clé en lettres garde la recherche simple
 const echappe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function motPresent(texte, m) {

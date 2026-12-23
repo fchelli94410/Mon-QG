@@ -674,7 +674,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 }
 
 // Même personne : une adresse mail en commun, ou au moins 2 mots du nom en commun (1 si le nom n'a qu'un mot).
-// « SIP Arles (impots.gouv) » = « SIP Arles (impots.gouv) – Mme Verlhac » = « SIP Arles ; conciliateur@dgfip… ».
+// « SIP Arles (impots.gouv) » = « SIP Arles (impots.gouv) – Mme Nom » = « SIP Arles ; conciliateur@dgfip… ».
 export function memeContact(a, b) {
   if (!a || !b) return false;
   const adr = (s) => new Set((String(s).toLowerCase().match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []));

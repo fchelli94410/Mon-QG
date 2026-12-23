@@ -151,7 +151,7 @@ export function casesDuTexte(texte, codes, coches = []) {
   const NB = '-?(?:\\d{1,3}(?: \\d{3})+|\\d{1,9})(?:,\\d+)?(?!\\d)'; // D143 (relecture) : jamais un SIREN/SIRET (10 chiffres et plus)
   for (const c of [...new Set(codes)]) {
     const code = c.replace(/[^0-9A-Z]/gi, '');
-    // D143 (14/12, point 28, FC3) : récapitulatif de télédéclaration impots.gouv, une case par ligne « 1GB Libellé - Déclarant 1 : 27655 »
+    // D143 (14/12, point 28, FC3) : récapitulatif de télédéclaration impots.gouv, une case par ligne « 1GB Libellé - Déclarant 1 : 12345 »
     // (le libellé contient un tiret et un chiffre). Une ligne qui commence par la case décide seule : un seul « : nombre » en fin de
     // ligne = la valeur ; « : X » seul = case cochée (1, D145) ; sinon (montant ailleurs, deux nombres) non trouvée, jamais une année ou un nombre voisin.
     const debut = new RegExp(`(?:^|\\n)[ \\t]*${code}[ \\t]([^\\n]*)`, 'i').exec(t);
@@ -164,7 +164,7 @@ export function casesDuTexte(texte, codes, coches = []) {
       if (fin && !plusieurs) cases[c] = Math.round(Number(fin[1].replace(/ /g, '').replace(',', '.'))); else if (coche) cases[c] = 1; else nonTrouvees.push(c);
       continue;
     }
-    // Ancienne forme (« Rémunérations 1GB 27 655 ») : « 2DC) » (informations connues de l'administration) n'est pas la case déclarée
+    // Ancienne forme (« Rémunérations 1GB 12 345 ») : « 2DC) » (informations connues de l'administration) n'est pas la case déclarée
     const m = new RegExp(`(?:^|[^0-9A-Z])${code}(?![0-9A-Z)])[^0-9\\n-]{0,40}(${NB})`, 'i').exec(t);
     if (m) cases[c] = Math.round(Number(m[1].replace(/ /g, '').replace(',', '.'))); else nonTrouvees.push(c);
   }

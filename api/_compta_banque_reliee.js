@@ -56,7 +56,7 @@ const motsMarchand = (t, motsBanque) => new Set(motsDe(t).filter((w) => w.length
  * remboursement, hors motif remboursementExclu : prêt, crédit), même montant au centime, un mot du marchand en commun (hors motsBanque),
  * 0 à 90 jours après, le plus proche ; le crédit sert une fois (comptes du pointage = comptes du titulaire). 2) Cité par le registre :
  * ligne Perso ou Exclu de même montant au centime dont le fournisseur (mot entier, 3 lettres et plus) est dans le libellé, à 45 jours ;
- * ou ligne à 0 € dont l'objet ou la remarque écrit son montant (« 62,79 ») et qui est datée du jour du débit ou nomme le marchand, sans
+ * ou ligne à 0 € dont l'objet ou la remarque écrit son montant et qui est datée du jour du débit ou nomme le marchand, sans
  * « à vérifier » (doublon, charge déjà au grand livre de l'an passé). La ligne la plus proche, une fois. Rien n'est supposé.
  * @param {any} l débit @param {any[]} entrees @param {any[]} lignesReg @param {Set<any>} pris @param {any} R règles (config)
  * @returns {string|null}

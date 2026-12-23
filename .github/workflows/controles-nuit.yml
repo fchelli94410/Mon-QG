@@ -114,7 +114,7 @@ jobs:
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 180 --chemin '/api/home?op=garde&quoi=seance' || true)
           echo "séance : $(echo "$R" | bash scripts/public.sh '{ok, seances, retirees, inactif} | map_values(sur)')"
           [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Séance codes : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
-      - name: Boîtes lues en IMAP, lecture seule → pièces jointes rangées dans OneDrive (point 9, cf@fci-consulting.fr)
+      - name: Boîtes lues en IMAP, lecture seule → pièces jointes rangées dans OneDrive (point 9, boîte de FCI)
         if: ${{ !cancelled() }}
         run: |
           R=$(bash scripts/lire-qg.sh --une-fois --raison --budget 100 --chemin '/api/home?op=garde&quoi=imap' || true)

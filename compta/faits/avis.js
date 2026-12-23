@@ -63,7 +63,7 @@ const LISTES = CHAMPS.filter((c) => c.sorte === 'liste').map((c) => c.cle);
 /** toujours imprimés sur un avis d'impôt sur le revenu : leur absence = lecture ratée (à prouver) */
 export const TOUJOURS = ['revenu_imposable', 'rfr', 'impot_net', 'taux_moyen', 'tmi'];
 
-/** nombres écrits après le libellé : « - 2766 », « + 2604 », « = 13461 », « 5,46% » (signe isolé, séparé du nombre par des espaces de colonne) */
+/** nombres écrits après le libellé : « - 1234 », « + 1234 », « = 12345 », « 5,46% » (signe isolé, séparé du nombre par des espaces de colonne) */
 function nombresApres(/** @type {string} */ reste, /** @type {number} */ decalage) {
   /** @type {{ brut: string, pos: number }[]} */ const out = [];
   const re = /(?:^|\s)(?:([-+=])\s+)?(\d+(?:,\d+)?%?)(?=\s|$)/g; let m;

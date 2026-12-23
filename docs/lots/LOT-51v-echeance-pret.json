@@ -1,0 +1,76 @@
+{
+  "lot": "51v-echeance-pret",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet a9507f0711f417ea3",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais seulement ; aucun calcul ni choix changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier le choix échéance de prêt, dernier choix à découper",
+        "fait": true,
+        "preuve": "45 essais, 2 sans code, 2 hors règle ; tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Échéance simple avec assurance",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Pause dont les intérêts sont ajoutés au restant dû",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Intérêts reportés hors du restant dû, encore dus au 31 décembre ou dus à l'ouverture",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Sous-compte mal choisi : autre racine, intérêts courus de fin d'année, compte d'un emprunt, deux prêts",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Prêt d'un bien loué et d'un bien privé, fraction absente ou en taux",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Prêt hors du bilan avec débit et tableau lisibles",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Débit d'un centime de plus ou de moins, échéance en deux débits, débit un jour après le délai, délai non déclaré",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Débit rendu : autre montant, autre date, même jour, ligne pas écrite, capital imprimé, aucun tableau ce jour-là",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Débit rendu égal à l'assurance imprimée ce jour-là",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-echeance-pret » ; tests/compta-lot51v-echeance.test.js ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié, phrase fausse… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » ; essai renommé cassé sur copie par le relecteur"
+    },
+    "tests": "29 sur 29 : tests/compta-lot51e.test.js et tests/compta-lot51v-echeance.test.js ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "1d0a21ae38766b2da2ef5a654b8db43b18982db3",
+  "relu": "e5c9b6689e46d642ea6913d175638fa22b2b662f",
+  "rapport": "docs/lots/LOT-51v-echeance-pret-relecture.md",
+  "rapport_sha256": "5509e25c60d2ecbf9308de42dddf631d9cddd54eea53f0d0c6a3155e8cddc798"
+}

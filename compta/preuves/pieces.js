@@ -10,7 +10,7 @@
 
 export const VERSION_PIECES = 'pieces-1';
 
-/** « 1 037,05 », « 1.037,05 », « 1255.42 », « 1801,31 » → centimes ; null si illisible */
+/** milliers par espace ou point, décimales par virgule ou point → centimes ; null si illisible */
 export function montant(/** @type {string|undefined|null} */ s) {
   if (s == null) return null;
   let t = String(s).replace(/[\s\u00a0\u202f€]/g, '');

@@ -1,0 +1,119 @@
+{
+ "lot": "51w-reference",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : les 27 règles numérotées de docs/REFERENCE.md dans un tableau contrôlé, dont l'essai lit lui-même les numéros"
+ ],
+ "existant": "Outil tests/aide-pannes.js et tableaux des lots 51e à 51v (choix, taux, réglages, classement). Les règles de docs/REFERENCE.md n'ont aucun tableau : une règle peut y être ajoutée, changée ou perdue sans qu'aucun test ne le voie. Inventaire hors du dépôt (fichiers du projet) : refaire-zero/inventaire-regles-tests.md, § 4 et 5.",
+ "methode": "Comparées : A) une ligne par règle (cache les phrases sans essai) ; B) recopier le texte dans le tableau (recopie des noms de biens) ; C) retenue : une ligne par phrase, numéro et empreinte seulement ; essais existants quand ils affirment déjà la règle, neufs quand aucun ne la voit ; listes fermées pour « sans code » et « hors calcul ». Aucun code de calcul changé.",
+ "preuve_de_fin": "tests/regles-reference.json : 64 phrases, 52 essais avec leur panne vue, 35 phrases avec une partie sans essai (raison, étape), 24 hors calcul ; tests/compta-lot51w-reference.test.js vert. Recette rouge si le reste du document change (ordre noté en partie H), si une phrase est ajoutée, retirée, changée ou déclassée, ou si une panne n'est plus vue.",
+ "cas_reels": [
+  {
+   "cas": "Phrase d'une règle changée ou retirée",
+   "attendu": "échec qui donne le numéro et l'empreinte à écrire",
+   "piege": false
+  },
+  {
+   "cas": "Règle ajoutée après la dernière, sans numéro, ou numéro sauté",
+   "attendu": "échec",
+   "piege": true
+  },
+  {
+   "cas": "Phrase avec essai déclassée en « sans code » ou « hors calcul »",
+   "attendu": "échec : liste fermée, ou nombre d'essais",
+   "piege": true
+  },
+  {
+   "cas": "Même panne citée deux fois",
+   "attendu": "échec",
+   "piege": true
+  },
+  {
+   "cas": "Règle qui nomme un bien",
+   "attendu": "le tableau garde le numéro et l'empreinte, jamais le texte",
+   "piege": true
+  },
+  {
+   "cas": "La même part de ligne envoyée deux fois avec un total juste",
+   "attendu": "aucune part classée, panne vue",
+   "piege": true
+  },
+  {
+   "cas": "Parts à un centime de la ligne",
+   "attendu": "aucune part classée, panne vue",
+   "piege": true
+  },
+  {
+   "cas": "Montant avec centimes ou date complète dans le motif d'une règle de classement",
+   "attendu": "refusé, une panne chacun",
+   "piege": true
+  },
+  {
+   "cas": "TVA lue sur une facture, différente du cinquième du hors taxe",
+   "attendu": "la TVA lue est gardée, panne vue",
+   "piege": true
+  },
+  {
+   "cas": "Nuit louée en direct et déjà prise par une plateforme",
+   "attendu": "comptée une fois, panne vue",
+   "piege": true
+  },
+  {
+   "cas": "Ordre nouveau noté en partie H, ligne en tête du document ou titre glissé entre deux règles",
+   "attendu": "échec : relire les règles",
+   "piege": true
+  },
+  {
+   "cas": "Nuit déclarée en direct",
+   "attendu": "comptée « à prouver » ; hors du total, écrit dans le tableau",
+   "piege": true
+  },
+  {
+   "cas": "Fraction d'un bien écrite sans pièce",
+   "attendu": "acceptée par l'appli : trou écrit dans le tableau, pas corrigé ici",
+   "piege": true
+  },
+  {
+   "cas": "Séjour Abritel payé un autre mois que sa fin",
+   "attendu": "l'appli suit la date de paiement : écart avec la règle écrit dans le tableau, pas corrigé ici",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque sans pièce reliée",
+   "attendu": "hors du total prouvé, avec raison et montant, une panne chacun",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "docs/REFERENCE.md sans parties A à F, ligne sans numéro ou tableau illisible : échec qui le dit",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la phrase"
+ },
+ "limites": "Une panne ne prouve que ce que dit « prouve » : LMNP seulement, ou une seule plateforme, quand c'est écrit. Les façons de travailler ne sont pas des règles de calcul : aucun essai ici. Le classement « hors calcul » est jugé par le relecteur. L'appli s'écarte de la référence au moins sur ces points, écrits dans le tableau et pas corrigés ici : Abritel compté à la date de paiement (exercice faux pour un séjour payé une autre année) et Booking au mois des départs facturé (exercice juste) (11.2), aucune règle sur l'IBAN (9.2), fraction acceptée sans pièce (12.1), nuits en direct et baux de plus d'un mois hors du total (13.1), deuxième calcul d'amortissement (14.3), aucun avertissement automatique d'un écart (5.5), validation des écritures non codée (15.3), travaux payés par un gérant non écrits (10.1). Autres trous : colonne « sans code » du tableau. La phrase 12.4 dit les nuits Booking 2025 absentes des documents rangés : à relire par l'auteur de docs/REFERENCE.md. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent indépendant sonnet a99dd6c059ca34183, après les agents a189930f3a538aa50, a375e8e4ba9c029c8 et a811c9cac3cee7043",
+  "verdict": "pro",
+  "avis": "Trois avis « non » le 23/12 (trous non dits, raisons fausses, nuits en direct mal prouvées, verrou des périodes signées oublié), tous corrigés ; lot mis de côté après le deuxième, repris après le lot 51x. Quatrième avis « pro » : 52 pannes vues, raisons « sans code » non contredites. Deux précisions de la fiche appliquées. Avis donnés sur le brouillon complet (cas et essais), avant tout commit."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51v-echeance-pret relu « pro » et poussé en recette (b87f96ba), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/compta-lot51w-reference.test.js et tests/regles-reference.json, nouveaux ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

@@ -19,7 +19,7 @@
   const BC = (ui, chiffre, attrs, html) => (racine.ComptaVues.boutonChiffre ? racine.ComptaVues.boutonChiffre(ui, chiffre, attrs, html) : html);
   /** Montant signé en centimes : « +1 234,00 € » ou « −56,00 € ». */
   const signe = (ui, c) => (nombre(c) ? `${c >= 0 ? '+' : '−'}${ui.eur(Math.abs(c) / 100)}` : '—');
-  // D216 (Franck 15/12 : « Honoraires 823,20 € » sans signe) : une sortie négative = argent revenu (avoir, remboursement) : « + »
+  // D216 (Franck 15/12 : des honoraires sans signe) : une sortie négative = argent revenu (avoir, remboursement) : « + »
   const sortie = (ui, c) => (nombre(c) ? `${c > 0 ? '−' : c < 0 ? '+' : ''}${ui.eur(Math.abs(c) / 100)}` : '—');
   const couleur = (c) => (c >= 0 ? VERT : ROUGE);
   const ligne = (lib, val, coul, gras) => `<div class="mt"><div class="s">${gras ? `<b>${lib}</b>` : lib}</div><div class="amt"${coul ? ` style="color:${coul}"` : ''}>${val}</div></div>`;

@@ -8,7 +8,7 @@ export const TABLES = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers'
 
 // Champs dont l'unicité est garantie par la base (voir docs/schema-coeur.sql).
 // `toujours` : unique même une fois fait (ex. un mail ne crée jamais deux tâches, même après l'avoir cochée).
-// `ouverts` : unique parmi les éléments ouverts seulement (on peut recréer « Appeler Fabien » le mois prochain).
+// `ouverts` : unique parmi les éléments ouverts seulement (on peut recréer « Appeler le plombier » le mois prochain).
 export const UNICITE = {
   qg_taches: { toujours: ['source_id'], ouverts: ['cle', 'groupe'] },
   qg_relances: { toujours: ['source_id'], ouverts: ['cle'] },
