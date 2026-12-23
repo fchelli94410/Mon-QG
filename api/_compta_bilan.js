@@ -91,6 +91,30 @@ function etapesDefinitives(an, close, def, c2042) {
 }
 
 /**
+ * Étape 1 « Papiers complets » : les 3 chiffres de l'onglet Papiers (chiffresPapiers, même calcul), donnée absente = « à vérifier ».
+ * Lot 49-3 : seule fonction qui l'écrit ; aussi envoyée avec l'état de la page (api/_compta_etat.js), pour que l'Accueil et le Bilan
+ * comptable montrent les papiers de la même lecture. Introuvables : dits, jamais redemandés, l'état de l'étape n'en dépend pas.
+ * @param {any} papiers résumé etat_lmnp @param {string|null} [papiersErreur]
+ */
+export function etapePapiers(papiers, papiersErreur = null) {
+  const src = 'les 3 chiffres de l’onglet Papiers (papiers manquants, papiers peut-être en double, dépenses sans papier)';
+  const faire = (/** @type {string} */ etat, /** @type {string} */ detail) => etape('papiers', 'Papiers complets', etat, detail, src);
+  if (!papiers) return faire(ETATS.aVerifier, `État des papiers non lu${papiersErreur ? ` (${papiersErreur})` : ''} : réessaie dans une minute.`);
+  const k = chiffresPapiers(papiers);
+  const pannes = [...(papiers.erreurs_lecture || []), ...(papiers.sources_non_lues || [])];
+  if (pannes.length) return faire(ETATS.aVerifier, `Lecture incomplète (${pannes.length} source${pannes.length > 1 ? 's' : ''} non lue${pannes.length > 1 ? 's' : ''}) : ${pannes.slice(0, 2).join(' ; ')}`);
+  const absents = [k.manquants == null ? 'papiers manquants' : '', k.doublons == null ? 'doublons' : '', k.depenses == null ? 'dépenses sans papier' : ''].filter(Boolean);
+  const aFaire = [k.manquants ? `${pluriel(k.manquants, 'papier')} manquant${k.manquants > 1 ? 's' : ''}` : '', k.doublons ? `${pluriel(k.doublons, 'papier')} peut-être en double` : '', k.depenses ? `${pluriel(k.depenses, 'dépense')} sans papier` : ''].filter(Boolean);
+  // année close : le total compte aussi les papiers à clore (api/_lmnp.js › resumeEtatLMNP), donc « plus demandés » et non « déjà tranchés »
+  const n = Number(papiers.total && papiers.total.introuvable) || 0, s = n > 1 ? 's' : '';
+  const fin = n ? ` ; ${n} introuvable${s}, ${papiers.annee_close ? `plus demandé${s}` : `déjà tranché${s}`}.` : '.';
+  if (aFaire.length) return faire(ETATS.aFaire, aFaire.join(', ') + (absents.length ? ` ; à vérifier : ${absents.join(', ')}` : '') + fin);
+  if (absents.length && k.close) return faire(ETATS.aVerifier, `Année close dans les réglages : relevés et papiers ne sont plus demandés ; non recomptés (${absents.join(', ')})${fin}`);
+  if (absents.length) return faire(ETATS.aVerifier, `État non reçu : ${absents.join(', ')}${fin}`);
+  return faire(ETATS.fait, `Aucun papier manquant, aucun papier en double, aucune dépense sans papier${fin}`);
+}
+
+/**
  * Les 6 étapes. Entrées toutes LUES (aucune n'est devinée) :
  * @param {{ an: number, auj: string, close?: any, definitif?: any, papiers?: any, papiersErreur?: string|null, ch?: any, chErreur?: string|null,
  *   signature?: string|null, c2042?: any, preuve?: any, archives?: any, archivesErreur?: string|null, registreChemin?: string }} o
@@ -104,22 +128,7 @@ export function etapesBilan({ an, auj, close = null, definitif = null, papiers =
   if (definitif && definitif.fichier) return etapesDefinitives(an, close, definitif, c2042);
   const enCours = String(auj) < `${an + 1}-01-01`; // l'année n'est pas finie : écritures et liasse ne peuvent pas être finales
   const out = [];
-  // 1. Papiers complets : les 3 chiffres de l'onglet Papiers (chiffresPapiers, même calcul), donnée absente = « à vérifier »
-  {
-    const src = 'les 3 chiffres de l’onglet Papiers (papiers manquants, papiers peut-être en double, dépenses sans papier)';
-    if (!papiers) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État des papiers non lu${papiersErreur ? ` (${papiersErreur})` : ''} : réessaie dans une minute.`, src));
-    else {
-      const k = chiffresPapiers(papiers);
-      const pannes = [...(papiers.erreurs_lecture || []), ...(papiers.sources_non_lues || [])];
-      const absents = [k.manquants == null ? 'papiers manquants' : '', k.doublons == null ? 'doublons' : '', k.depenses == null ? 'dépenses sans papier' : ''].filter(Boolean);
-      const aFaire = [k.manquants ? `${pluriel(k.manquants, 'papier')} manquant${k.manquants > 1 ? 's' : ''}` : '', k.doublons ? `${pluriel(k.doublons, 'papier')} peut-être en double` : '', k.depenses ? `${pluriel(k.depenses, 'dépense')} sans papier` : ''].filter(Boolean);
-      if (pannes.length) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `Lecture incomplète (${pannes.length} source${pannes.length > 1 ? 's' : ''} non lue${pannes.length > 1 ? 's' : ''}) : ${pannes.slice(0, 2).join(' ; ')}`, src));
-      else if (aFaire.length) out.push(etape('papiers', 'Papiers complets', ETATS.aFaire, aFaire.join(', ') + (absents.length ? ` ; à vérifier : ${absents.join(', ')}` : '') + '.', src));
-      else if (absents.length && k.close) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `Année close dans les réglages : relevés et papiers ne sont plus demandés ; non recomptés (${absents.join(', ')}).`, src));
-      else if (absents.length) out.push(etape('papiers', 'Papiers complets', ETATS.aVerifier, `État non reçu : ${absents.join(', ')}.`, src));
-      else out.push(etape('papiers', 'Papiers complets', ETATS.fait, 'Aucun papier manquant, aucun papier en double, aucune dépense sans papier.', src));
-    }
-  }
+  out.push(etapePapiers(papiers, papiersErreur)); // 1. Papiers complets
   // 2. Écritures : registre de l'année (onglets Recettes, Charges), lu et contrôlé par le moteur
   const nomReg = String(registreChemin || (ch && ch.registre) || '').split('/').pop(); // D102 : nom du fichier seul, jamais son chemin
   const srcReg = `registre${nomReg ? ` « ${nomReg} »` : ''} (onglets Recettes, Charges), contrôlé par Mon QG`;
