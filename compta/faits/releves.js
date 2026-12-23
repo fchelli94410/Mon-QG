@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cleDoc, cleFait, cleJeu, cleFin } from '../../api/_faits.js';
 import { masquerTexte } from '../../api/_secret.js';
-import { lireReleve, lireCartesDifferees, jugerCartesDifferees, jugerChaine, centimes, avecAnnee } from '../preuves/releves.js';
+import { BANQUES, FORMATS, lireReleve, lireCartesDifferees, jugerCartesDifferees, jugerChaine, centimes, avecAnnee } from '../preuves/releves.js';
 import { soldeFinAnnee } from '../preuves/comptes.js';
 
 const req = createRequire(import.meta.url);
@@ -39,19 +39,20 @@ const etiquetteAvant = (/** @type {string} */ texte, /** @type {number} */ pos) 
 };
 
 /**
- * Faits d'un relevé. @param {{ texte: string, banque: 'LCL'|'BRED'|'CA'|'SG'|'N26', octetsSha: string, nom: string, id: string, modifie?: string | null, origine?: 'texte'|'ocr' }} f
+ * Faits d'un relevé. @param {{ texte: string, banque: string, octetsSha: string, nom: string, id: string, modifie?: string | null, origine?: 'texte'|'ocr' }} f
+ * @param {Record<string, any>} [formats] formats décrits en configuration
  * @returns {{ doc: [string, any], faits: [string, any][], aProuver: { cle: string, raison: string }[] }}
  */
-export function faitsReleve(f) {
+export function faitsReleve(f, formats = FORMATS) {
   if (!/^[0-9a-f]{64}$/.test(String(f.octetsSha))) throw new Error('relevé : empreinte du PDF invalide');
-  if (!['LCL', 'BRED', 'CA', 'SG', 'N26'].includes(f.banque)) throw new Error('relevé : banque inconnue');
+  if (!BANQUES.includes(f.banque) && !Object.hasOwn(formats, f.banque)) throw new Error('relevé : banque inconnue');
   const texte = String(f.texte || ''), texteSha = sha(texte);
   /** @type {Map<string, { pos: number, brut: string, plus: Record<string, any> }[]>} */ const places = new Map();
   // N26 (lot 4a bis, vrai relevé de janvier) : un sous-compte « Espace » imprime son propre bloc « Espaces vue d’ensemble » (ancien,
   // sorties, entrées, nouveau) après celui du compte : une valeur placée dans ce bloc n'est pas celle du compte (l'étape 2 lit la 1re)
   const espaces = f.banque === 'N26' ? [...texte.matchAll(/(Espaces )?[Vv]ue d[’']ensemble/g)].map((m) => ({ pos: m.index ?? 0, espace: !!m[1] })) : [];
   const dansEspace = (/** @type {number} */ pos) => { const t = espaces.filter((x) => x.pos <= pos).pop(); return !!(t && t.espace); };
-  const lu = lireReleve(texte, f.banque, (cle, pos, brut, plus) => { if (!dansEspace(pos)) places.set(cle, [...(places.get(cle) || []), { pos, brut, plus }]); });
+  const lu = lireReleve(texte, f.banque, (cle, pos, brut, plus) => { if (!dansEspace(pos)) places.set(cle, [...(places.get(cle) || []), { pos, brut, plus }]); }, formats);
   /** @type {[string, any][]} */ const faits = [];
   /** @type {{ cle: string, raison: string }[]} */ const aProuver = [];
   const fait = (/** @type {string} */ type, /** @type {number} */ pos, /** @type {Record<string, any>} */ v) => faits.push([cleFait({ type, sha: f.octetsSha, position: pos, version: VERSION_RELEVES }), { libelle_imprime: etiquetteAvant(texte, pos), ...v, texte_sha: texteSha }]);
