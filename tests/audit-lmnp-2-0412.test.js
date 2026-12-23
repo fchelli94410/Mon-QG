@@ -69,10 +69,10 @@ test('G3 : sans colonne « Montant {an} » ni « Montant », pas de colonne d\'u
   assert.equal(ch.total.amort, 0);
   assert.match(ch.erreurs.join(' '), /pas de colonne « Montant 2027 »/);
   assert.equal(deuxiemeMoteur({ amortissements, an: 2027 }, ch).amortissements, 0);
-  const a2 = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2025': 1400, 'Montant 2026': 1365 }];
+  const a2 = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2025': 1400, 'Montant 2026': 1205 }];
   assert.equal(calculerChiffres({ ...vide, amortissements: a2, an: 2027 }).total.amort, 0);
-  assert.equal(calculerChiffres({ ...vide, amortissements: a2, an: 2026 }).total.amort, 136500);
-  assert.equal(calculerChiffres({ ...vide, amortissements: [{ Bien: 'Le Havre', Composant: 'Bâti', Montant: 1365 }], an: 2027 }).total.amort, 136500);
+  assert.equal(calculerChiffres({ ...vide, amortissements: a2, an: 2026 }).total.amort, 120500);
+  assert.equal(calculerChiffres({ ...vide, amortissements: [{ Bien: 'Le Havre', Composant: 'Bâti', Montant: 1205 }], an: 2027 }).total.amort, 120500);
   assert.equal(doubleAmortissement([...a2, ...a2], 2027).length, 0);
   assert.equal(doubleAmortissement([...a2, ...a2], 2026).length, 1);
 });
@@ -101,10 +101,10 @@ test('G5 : 2033-C, valeur de début illisible ou catégorie inconnue = erreur (j
 });
 
 test('M1 : provision N-1 repérée avec « charge » en minuscules et Déductible vide (= TTC)', () => {
-  const prov = [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100' }];
-  const ligne = { Date: '2026-01-15', Bien: 'Le Havre', 'Catégorie': 'Gestion', Fournisseur: 'Fideliance', Objet: 'Honoraires bilan 2025', 'Montant TTC': 1032 };
-  for (const c of [{ ...ligne, 'Déductible': 1032, Traitement: 'Charge' }, { ...ligne, 'Déductible': 1032, Traitement: 'charge' }, { ...ligne, 'Déductible': '', Traitement: 'Charge' }]) {
-    assert.equal(chiffres({ charges: [c] }).total.charges, 103200);
+  const prov = [{ fournisseur: 'Fideliance', montant: 1128, compte: '408100' }];
+  const ligne = { Date: '2026-01-15', Bien: 'Le Havre', 'Catégorie': 'Gestion', Fournisseur: 'Fideliance', Objet: 'Honoraires bilan 2025', 'Montant TTC': 1128 };
+  for (const c of [{ ...ligne, 'Déductible': 1128, Traitement: 'Charge' }, { ...ligne, 'Déductible': 1128, Traitement: 'charge' }, { ...ligne, 'Déductible': '', Traitement: 'Charge' }]) {
+    assert.equal(chiffres({ charges: [c] }).total.charges, 112800);
     assert.equal(provisionsRededuites(prov, [c]).length, 1, JSON.stringify(c));
   }
 });

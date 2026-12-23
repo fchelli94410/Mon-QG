@@ -15,16 +15,16 @@ function pdf(texte) {
   s += `xref\n0 6\n0000000000 65535 f \n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
   return Buffer.from(s);
 }
-const TEXTE = 'Tableau d amortissement du pret immobilier : echeance du 07/12/2026, interets 354,53, capital restant du 282 712,33, assurance 88,33, montant echeance 1 355,26';
+const TEXTE = 'Tableau d amortissement du pret immobilier : echeance du 07/12/2026, interets 316,54, capital restant du 282 712,33, assurance 88,33, montant echeance 1 317,27'; // inventé
 
 test('PDF avec texte : lu sans service payant, type reconnu', async () => {
   process.env.GEMINI_API_KEY = ''; process.env.ANTHROPIC_API_KEY = '';
   const r = await lireContenu('application/pdf', pdf(TEXTE));
   assert.equal(r.lu_par, 'texte du PDF (gratuit)');
   assert.equal(r.type, 'tableau d’amortissement de prêt');
-  assert.match(r.texte, /354,53/);
+  assert.match(r.texte, /316,54/);
   const c = await lireContenu('application/pdf', pdf(TEXTE), { complet: true });
-  assert.match(c.texte_complet, /^=== Page 1 ===\n.*354,53/s);
+  assert.match(c.texte_complet, /^=== Page 1 ===\n.*316,54/s);
 });
 
 test('PDF presque vide (scan) : renvoyé à l’OCR', async () => {

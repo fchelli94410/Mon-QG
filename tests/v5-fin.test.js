@@ -66,9 +66,9 @@ test('attestation d’artisan : plusieurs virements seulement si leur somme est 
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié', 'à justifier']);
   assert.match(r[2].question, /pas la somme exacte/);
   // somme différente d'un centime : rien de justifié
-  r = pointer([v('2026-02-10', 100), v('2026-03-01', 69.99)], att('170,00 €'), {});
+  r = pointer([v('2026-02-10', 100), v('2026-03-01', 78.99)], att('179,00 €'), {});
   assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier']);
-  assert.match(r[0].question, /ces 2 virements font 169,99 €/);
+  assert.match(r[0].question, /ces 2 virements font 178,99 €/);
   // attestation sans montant dans son nom : question, jamais justifiée
   r = pointer([v('2026-02-10', 100), v('2026-03-01', 70)], ['LMNP26/Arles/2026-02-01 - Attestation Bertin Bellecombe - Arles.pdf'], {});
   assert.ok(r.every((x) => x.statut === 'à justifier' && /sans montant/.test(x.question)), JSON.stringify(r));

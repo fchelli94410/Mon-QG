@@ -11,10 +11,10 @@ test('plafonds : source écrite et valeurs vérifiées le 05/12/2026', () => {
   assert.equal(c.plafonds.meuble_tourisme_non_classe['2025'], 254000);
 });
 
-test('LMNP 2025 (88 955 €), FCI (42 055 €) : simplifié, dépôt gratuit', () => {
-  assert.equal(regimeDepot(88955, 'meuble_tourisme_non_classe', 2025).statut, 'simplifie');
-  assert.equal(regimeDepot(42055, 'services', 2025).statut, 'simplifie');
-  assert.equal(regimeDepot(88955, 'meuble_tourisme_non_classe', 2025).marge, 254000 - 88955);
+test('LMNP 2025 (96 126 €), FCI (37 474 €) : simplifié, dépôt gratuit', () => {
+  assert.equal(regimeDepot(96126, 'meuble_tourisme_non_classe', 2025).statut, 'simplifie');
+  assert.equal(regimeDepot(37474, 'services', 2025).statut, 'simplifie');
+  assert.equal(regimeDepot(96126, 'meuble_tourisme_non_classe', 2025).marge, 254000 - 96126);
 });
 
 test('bornes : 80 % du plafond = à surveiller, plafond exact = encore simplifié, 1 € de plus = dépassé', () => {
@@ -34,8 +34,8 @@ test('entrée inconnue ou invalide : erreur claire, jamais un résultat inventé
 test('2033-E : exigée seulement au-dessus de 152 500 € de chiffre d’affaires (notice officielle)', async () => {
   const { exige2033E } = await import('../api/_regime.js');
   assert.match(FISCALITE.formulairesRSI.source, /2033-NOT-SD/);
-  assert.equal(exige2033E(88955), false); // LMNP 2025
-  assert.equal(exige2033E(42055), false); // FCI 2025
+  assert.equal(exige2033E(96126), false); // LMNP 2025
+  assert.equal(exige2033E(37474), false); // FCI 2025
   assert.equal(exige2033E(152500), false);
   assert.equal(exige2033E(152501), true);
   assert.equal(exige2033E(80000, 6), true); // 6 mois : ramené à 12 mois = 160 000 €

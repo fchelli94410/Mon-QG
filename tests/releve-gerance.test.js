@@ -206,21 +206,22 @@ Folio 1`, `${entete('00903')}
 AVRIL 2031
 5 Rue des Essais
 Report 100.00 € 650.00 €
-Facture DIAG FICTIF 10/03/2031 120.00 €
+Facture DIAG FICTIF 10/03/2031 130.00 €${'' // inventé
+}
 ADMINISTRATION99
 Nos honoraires de gestion 5.00 % sur 550.00 27.50 €
-Total sur la période 247.50 € 650.00 €
+Total sur la période 257.50 € 650.00 €
 Soit à votre crédit la somme de
 Virement sur le compte FR7xxxxxxxxxxxxxxxxxxxxx999
-402.50 €
+392.50 €
 Folio 2`];
 
 test('BLOQUANT D253 : CRG de 2 folios lu comme un seul CRG (reports pas comptés en dépenses)', () => {
   const r = lireCompteRenduGerance(crgDeuxFolios, 'f');
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.lots.length, 1);
-  assert.deepEqual([r.lots[0].loyer, r.lots[0].retenues, r.lots[0].verse], [55000, 14750, 40250]);
-  assert.equal(r.versement.centimes, 40250);
+  assert.deepEqual([r.lots[0].loyer, r.lots[0].retenues, r.lots[0].verse], [55000, 15750, 39250]);
+  assert.equal(r.versement.centimes, 39250);
   // une 2e page SANS « Report » ni « Folio 2 » reste un autre CRG (jamais fusionné par erreur)
   const deux = lireCompteRenduGerance([crgDeuxFolios[0].replace('Folio 1', ''), crgDeuxFolios[1].replace(/Report.*\n/, '').replace('Folio 2', '')], 'f');
   assert.equal(deux.lots.length, 2);
@@ -244,7 +245,7 @@ test('BLOQUANT D254 — relevé : loyer = loyer + provisions + TOM, honoraires r
     dates: ['10/04/2031 Diagnostic électricité 120,00', '19/04/2031 Taxe foncière 2031 payée par vos soins 500,00',
       '19/04/2031 Ordures ménagères 2031 payées par vos soins 100,00', '19/04/2031 TOM et TF 2031 payées par vos soins 600,00',
       '30/04/2031 Honoraires de gestion Avr 2031 (420 x 5%) 21,00', '30/04/2031 TVA sur Honoraires de gestion Avr 2031 4,20'].join('\n'),
-    totImm: ['745,20', '1 020,00'], soldeImm: '274,80', sp: '50,00',
+    totImm: ['745,20', '1 020,00'], soldeImm: '274,80', sp: '50,00', // inventé
     versements: '01/04/2031 Règlement Virement (N° virement) 50,00\n15/04/2031 Acompte Virement (N° virement) 200,00',
     totCompte: ['250,00', '324,80'], soldeFinal: '74,80'
   });
@@ -319,12 +320,12 @@ test('relevé : total faux ou sens ambigu = erreur, jamais un chiffre deviné', 
   const base = {
     periodeLot: 'Loyer 600,00\nProvisions Charges 40,00\nTotal période 640,00\n',
     dates: '30/04/2031 Honoraires de gestion Avr 2031 (640 x 5%) 32,00\n30/04/2031 TVA sur Honoraires de gestion Avr 2031 6,40',
-    totImm: ['38,40', '640,00'], soldeImm: '601,60', sp: '0,00', versements: '15/04/2031 Acompte Virement (N° virement) 500,00',
-    totCompte: ['500,00', '601,60'], soldeFinal: '101,60'
+    totImm: ['38,40', '640,00'], soldeImm: '601,60', sp: '0,00', versements: '15/04/2031 Acompte Virement (N° virement) 510,00',
+    totCompte: ['510,00', '601,60'], soldeFinal: '91,60'
   };
   assert.deepEqual(lireReleveImmeuble(releve(base), 'ok.pdf').erreurs, []);
   assert.ok(lireReleveImmeuble(releve({ ...base, totImm: ['38,40', '640,01'] }), 'f.pdf').erreurs.length);
-  assert.ok(lireReleveImmeuble(releve({ ...base, soldeFinal: '101,61' }), 'f.pdf').erreurs.length);
+  assert.ok(lireReleveImmeuble(releve({ ...base, soldeFinal: '91,61' }), 'f.pdf').erreurs.length);
   // deux lignes de même montant, l'une recette et l'autre dépense : impossible de savoir laquelle → à vérifier
   const ambigu = releve({ ...base, dates: base.dates + '\n10/04/2031 Ligne A 50,00\n11/04/2031 Ligne B 50,00', totImm: ['88,40', '690,00'] });
   assert.match(lireReleveImmeuble(ambigu, 'f.pdf').erreurs.join(' '), /ambigu/);

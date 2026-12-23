@@ -7,13 +7,13 @@ import { construireFeuille, signer, etatSignature, casesCalculees } from '../api
 import { EFI } from '../api/_config.js';
 
 // Liasse LMNP minimale (centimes), même forme que liasseLMNP (api/_lmnp_liasse.js)
-const liasse = (r = 1409600) => ({
-  b: { 218: 8895500, 232: 8895500, 242: 3511300, 244: 321400, 254: 2992600, 264: 6825300, 270: 2070200, 294: 660600, 310: r, 318: 0, 350: 0, 352: r, 354: 0, 360: r, 370: 0, 372: 0 },
+const liasse = (r = 1328500) => ({
+  b: { 218: 9612600, 232: 9612600, 242: 3302600, 244: 283200, 254: 3157500, 264: 6743300, 270: 2869300, 294: 1540800, 310: r, 318: 0, 350: 0, 352: r, 354: 0, 360: r, 370: 0, 372: 0 },
   a: { cases: { '028': 1, '030': 1, '044': 1, '048': 1, '084': 0, '096': 0, '110': 1, '112': 1, '120': 1, '136': r, '142': 1, '156': 1, '166': 1, '176': 1, '180': 5566400, '182': 1 } },
   c: { brutDebut: 1, augmentations: 1, brutFin: 1, amortDebut: 1, dotations: 1, amortFin: 1 },
-  d: { 982: 2193700, 983: r, 860: 0, 870: 784100 },
+  d: { 982: 2166200, 983: r, 860: 0, 870: 837700 },
   d2031: { benefice: r, deficit: 0 },
-  d2042: { '5NA': r, '5NY': 0, deficitsPasses: 2193700 },
+  d2042: { '5NA': r, '5NY': 0, deficitsPasses: 2166200 },
   controles: [{ libelle: 'Résultat comptable (310) = recettes − charges − amortissements', ok: true }, { libelle: 'Terrain jamais amorti', ok: true }]
 });
 const SOURCES = { bilan: [{ nom: 'Registre 2025 › Bilan N', lien: 'https://x/1' }], resultat: [{ nom: 'Registre 2025 › Recettes, Charges', lien: 'https://x/2' }], immobilisations: [{ nom: 'Registre 2025 › Immobilisations', lien: 'https://x/3' }], reports: [{ nom: 'Registre 2025 › Reports', lien: 'https://x/4' }] };
@@ -37,12 +37,12 @@ test('FC2 : chaque case calculée par la liasse est dans config/efi.json (sinon 
 test('FC1 : montant en euros arrondi, numéro officiel, mots simples, pièce source, contrôles qui touchent la case', () => {
   const f = feuille();
   const l310 = f.lignes.find((x) => x.formulaire === '2033-B' && x.case === '310');
-  assert.equal(l310.montant, 14096);
+  assert.equal(l310.montant, 13285);
   assert.match(l310.clair, /[Rr]ésultat/);
   assert.equal(l310.sources[0].lien, 'https://x/2');
   assert.deepEqual(l310.controles.map((c) => c.ok), [true]);
-  assert.equal(f.lignes.find((x) => x.case === '5NA').montant, 14096);
-  assert.deepEqual(f.totaux.map((t) => t.montant), [55664, 14096, 14096]);
+  assert.equal(f.lignes.find((x) => x.case === '5NA').montant, 13285);
+  assert.deepEqual(f.totaux.map((t) => t.montant), [55664, 13285, 13285]);
   assert.equal(f.existe, true);
 });
 
@@ -53,7 +53,7 @@ test('FCR1 : une case sans pièce source → la feuille n’existe pas et dit le
 });
 
 test('FCR2 : un contrôle bloquant rouge empêche la signature, raison donnée', () => {
-  const l = liasse(); l.controles.push({ libelle: '2042 C PRO 0,00 € ≠ 2031 ligne 7 14 096,00 €', ok: false });
+  const l = liasse(); l.controles.push({ libelle: '2042 C PRO 0,00 € ≠ 2031 ligne 7 13 285,00 €', ok: false }); // inventé
   const f = feuille(l);
   assert.equal(f.signable, false);
   assert.match(f.raisons.join(' '), /2042 C PRO/);
@@ -69,7 +69,7 @@ test('FCR3, FCR4 : signature = qui, quand, empreinte ; un chiffre changé change
   const s = signer(f, { qui: 'Franck', quand: '2026-12-05T18:00:00Z' });
   assert.deepEqual(s, { declaration: 'lmnp', an: 2025, qui: 'Franck', quand: '2026-12-05T18:00:00Z', empreinte: f.empreinte });
   assert.equal(etatSignature(f, s), 'signée');
-  const f2 = feuille(liasse(1409700));
+  const f2 = feuille(liasse(1328600));
   assert.notEqual(f2.empreinte, f.empreinte);
   assert.equal(etatSignature(f2, s), 'à resigner');
   assert.equal(etatSignature(f, null), 'non signée');

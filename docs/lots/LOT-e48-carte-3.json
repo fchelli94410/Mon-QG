@@ -1,0 +1,140 @@
+{
+  "lot": "e48-carte-3",
+  "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "ae7d454a48d677c50 (agent sonnet indépendant, lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "75185b55effb15b4cc96eae4b731344f404e11a0",
+  "relu": "5ced8b6cd51004cc263f6c393832e64936a1fd9b",
+  "rapport": "docs/lots/LOT-e48-carte-3-relecture.md",
+  "rapport_sha256": "9aa7f9b9afe54a2f6c526c81c9503fabe309853191332b53be730adb23ece95e",
+  "regles_comptables": "aucune : affichage et découpage de la réponse seulement ; une case non juste au calcul garde « à prouver » et reçoit ses écritures, aucun classement ni montant changé",
+  "maquettes": "aucune page public/*.html nouvelle : carte existante de l'Accueil (maquette validée par Franck le 23/12), même dessin ; valeur ajoutée sur la ligne de sous-titre existante",
+  "tests_retires": "aucun test retiré ; tests changés pour le nouveau comportement voulu : E48K-1 (liste sans écritures, n_ecritures) et E48K-7 (écritures lues au clic) dans tests/e48-carte.test.js",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, recontrôle de l'étape 48 (23/12 22 h 45) : « b) les cases « à prouver » envoient aussi leurs écritures et la raison (159 cases de Chelsy ne se déplient pas) »",
+        "fait": true,
+        "preuve": "compta/preuves/preuve-case.js : case à prouver garde ses écritures ; api/_compta_cases_prouvees.js vue d'une case ; tests E48K-1, E48K-11"
+      },
+      {
+        "demande": "« c) le montant est affiché sur la ligne de la case »",
+        "fait": true,
+        "preuve": "public/compta-accueil.js › valeur(x) sur la ligne de la case ; E48K-7, E48K-11"
+      },
+      {
+        "demande": "« d) plus d'empreinte illisible dans les raisons »",
+        "fait": true,
+        "preuve": "sansEmpreinte ; E48K-11"
+      },
+      {
+        "demande": "« e) la réponse FCI ne doit plus expirer : charger la liste d'abord, les écritures d'une case au clic seulement »",
+        "fait": false,
+        "preuve": "code fait (liste sans écritures, une case au clic, jeu lu une fois par requête), mais aucune mesure en ligne sur FCI ; le test « jeu lu une fois » ne prouve rien (liasse simulée, MOYEN du relecteur) ; à prouver par le fil Sites après la mise en ligne (statut, taille, temps)",
+        "raison": "pas encore mesuré sur les vraies données FCI : la mesure en ligne (statut, taille, temps de la liste puis d'une case) se fait après la mise en ligne, par le fil Sites, en lecture seule"
+      },
+      {
+        "demande": "« Même dessin que la maquette validée par Franck ; si tu dois le changer vraiment, montre-moi une image d'abord. » Le point a) (pièce ouvrable par un lien) et le classement des à-nouveaux et de l'affectation du résultat font chacun un lot suivant.",
+        "fait": true,
+        "preuve": "même dessin (carte, lignes, dépliants existants) ; points a) et à-nouveaux : lots suivants"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Chelsy 2025 réel : environ 160 cases à prouver, dont la plupart au statut « à prouver au calcul » avec des comptes",
+        "fait": true,
+        "preuve": "E48K-1, E48K-11 (données inventées) : chaque case à prouver dépliable, écritures et raison lues au clic ; vraies données : contrôle en ligne prévu"
+      },
+      {
+        "cas": "FCI 2025 réel : 73 cases avec comptes, environ 270 écritures",
+        "fait": false,
+        "preuve": "mesure locale sur données inventées de la taille FCI : liste 84 Ko en 11 ms, une case 9 Ko en 5 ms (calcul seul) ; temps réel en ligne NON mesuré : à confirmer par le fil Sites après la mise en ligne",
+        "raison": "pas encore mesuré sur les vraies données FCI : la mesure en ligne (statut, taille, temps de la liste puis d'une case) se fait après la mise en ligne, par le fil Sites, en lecture seule"
+      },
+      {
+        "cas": "Raison d'une écriture qui cite un document absent de la base (empreinte de 64 caractères) ou une preuve « fait:… »",
+        "fait": true,
+        "preuve": "sansEmpreinte : nom du document ou « document du lecteur X » ; E48K-11"
+      },
+      {
+        "cas": "Case à 0 sans écriture (environ 198 chez Chelsy)",
+        "fait": true,
+        "preuve": "comptée à part comme avant ; E48K-6 inchangé"
+      },
+      {
+        "cas": "Montant de l'appli absent (null) ou négatif",
+        "fait": true,
+        "preuve": "« montant non calculé » pour null ; négatif affiché par ui.eur, non testé (FAIBLE du relecteur)"
+      },
+      {
+        "cas": "Clic sur une case alors que le robot a rangé un nouveau calcul depuis la lecture de la liste",
+        "fait": true,
+        "preuve": "jeu de la liste envoyé avec le clic ; jeu différent = 409 « recharge la page » ; E48K-11"
+      },
+      {
+        "cas": "Clic sur une case quand le calcul est périmé, ou case inconnue (adresse modifiée à la main)",
+        "fait": true,
+        "preuve": "périmé = « calcul à refaire » ; case inconnue = 400 ; E48K-11"
+      },
+      {
+        "cas": "Case dépliée puis refermée puis rouverte, ou deux clics rapides",
+        "fait": true,
+        "preuve": "lecture au premier dépliage seulement, en cours gardée ; testé par lecture du code (regex), pas en navigateur"
+      },
+      {
+        "cas": "Écran redessiné pendant la lecture d'une case (autre lecture qui arrive)",
+        "fait": true,
+        "preuve": "détail gardé dans casesP ; testé par regex seulement"
+      },
+      {
+        "cas": "Même écriture sur les comptes de deux cases",
+        "fait": true,
+        "preuve": "écriture listée sous chaque case ; E48K-1"
+      },
+      {
+        "cas": "Case juste ou par calcul",
+        "fait": true,
+        "preuve": "écritures au clic comme les autres ; E48K-7"
+      },
+      {
+        "cas": "Ancien écran en cache recevant la liste sans table d'écritures",
+        "fait": true,
+        "preuve": "compta.html ?v= et sw.js montés (v41, qg-v315)"
+      },
+      {
+        "cas": "Case dépliée dont la lecture a échoué, puis écran redessiné (montrer réinsère <details open>, l'écoute « toggle » se redéclenche)",
+        "fait": true,
+        "preuve": "erreur gardée au redessin, effacée à la fermeture, relue à la réouverture ; regex seulement"
+      },
+      {
+        "cas": "Case qui n'est pas un montant (nombre, coche, date ; une dizaine dans la liste commune)",
+        "fait": true,
+        "preuve": "valeur brute affichée, « valeur non calculée » si absente ; E48K-11"
+      },
+      {
+        "cas": "Raison du jeu de la liasse ou de la case citant une clé « jeu: », « fin: », « sha256: » ou une empreinte de 16 caractères hexadécimaux ou plus",
+        "fait": true,
+        "preuve": "sansEmpreinte retire jeu:, fin:, fait:, sha256: et 16+ caractères hexadécimaux ; E48K-11 (FAIBLE : une référence de 16 chiffres devient « … »)"
+      },
+      {
+        "cas": "Vue d'une case qui reçoit « absente », « Calcul à refaire » (200), 401 (session expirée) ou une erreur",
+        "fait": true,
+        "preuve": "lireCase : absente, calcul à refaire, 401 « Connexion expirée », erreur = phrase française ; regex seulement"
+      },
+      {
+        "cas": "Case à prouver sans aucune écriture sur ses comptes (ou sans comptes)",
+        "fait": true,
+        "preuve": "raison affichée sans dépliant (n_ecritures 0) ; E48K-11"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "lireCase : réponse non JSON = phrase française avec le statut (regex) ; jeu illisible = 500 (E48K-9)",
+      "service_sature": "coupure 15 s et 503 conservés (E48K-10) pour la liste et la vue d'une case",
+      "donnee_absente": "case inconnue = 400, jeu changé = 409, calcul périmé = « calcul à refaire » (E48K-11)"
+    },
+    "controle_en_ligne": "Après la mise en ligne : GET vue=cases-prouvees FCI et CHELSY 2025 (statut, taille, temps), puis &case=<une case à prouver>&jeu=<jeu> ; lecture seule par le fil Sites ; rien modifié ni envoyé.",
+    "tests": "tests/e48-carte.test.js 11 tests ; npm test complet : npm test complet sur les lots 3, 4 et 4-index réunis : 8 697 tests node réussis, 2 échecs (nouveau fichier absent de l'inventaire et de l'index) corrigés par le lot e48-carte-4-index, puis relancés (inventaire, cartographie, e48 : 46/46), eslint et tsc 0 erreur, suites relances, nuit, lmnp, gestion, perso, zip, pointage à 0 ; tests d'écran : tests d'écran : 194 réussis, 0 sauté (node scripts/tests-ecran.mjs, 530 s)",
+    "retour_arriere": "git revert du commit 5ced8b6c ; aucune donnée écrite en base"
+  }
+}

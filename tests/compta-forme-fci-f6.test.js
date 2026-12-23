@@ -34,10 +34,10 @@ test('D116 (R-3, R-4, R-5) : soldes en noir sans « + », « Sources » replié 
 });
 
 test('D116 (B-8, B-9, B-1) : année close : chiffre clé en tête, étape papiers faite sans bouton, pièces dans « Documents de l’année »', () => {
-  const resume = { an: 2029, resultat: -4142175, source: 'décision', date: '2030-06-04', liasse: null };
+  const resume = { an: 2029, resultat: -3876425, source: 'décision', date: '2030-06-04', liasse: null };
   const etapes = [{ id: 'papiers', titre: 'Papiers', etat: 'fait', detail: 'lu', source: 's' }];
   const h = V.comptable.parcoursSociete({ an: 2029, definitif: true, etapes, resume, documents: { cabinet: [] } }, ui, 2029, { id: 'x' });
-  assert.match(h, /Résultat comptable 2029[\s\S]*class="cf-gros" style="color:#B3442B">−41\s421,75\s€/);
+  assert.match(h, /Résultat comptable 2029[\s\S]*class="cf-gros" style="color:#B3442B">−38\s764,25\s€/);
   assert.doesNotMatch(h, /Aller aux papiers/);
   assert.ok(h.indexOf('Retrouver toutes les pièces') < h.lastIndexOf('<summary>Sources</summary>'), 'Sources tout en bas');
 });

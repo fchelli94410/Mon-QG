@@ -63,7 +63,7 @@ test('A : une question posée par n’importe quel générateur porte la marque 
 
 // ---------- B : vérifications ----------
 test('B : un morceau « RÉGLÉ » de fiche ne règle que son propre point (Pinel reste ouvert)', () => {
-  const fiche = 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 27 655 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 340 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\n03/12 RÉGLÉ : PER non déduit, Binance seul, pertes LMNP confirmées (mail Fideliance 30/11). Ne plus les redemander.';
+  const fiche = 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 28 765 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 002 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\n03/12 RÉGLÉ : PER non déduit, Binance seul, pertes LMNP confirmées (mail Fideliance 30/11). Ne plus les redemander.';
   const { regles, ouverts } = morceauxFiche(fiche);
   assert.equal(regles.length, 2);
   assert.equal(ouverts.length, 1);
@@ -77,7 +77,7 @@ test('B : un morceau « RÉGLÉ » de fiche ne règle que son propre point (Pine
 // ---------- Cas réels du 04/12 rejoués ----------
 const FICHES = [
   { id: 'fiche-binance', titre: '· Binance : nouveaux frais sur le compte', clos: true, texte: 'Où on en est : 19/11 : Franck choisit de transférer ses cryptos vers Trade Republic.' },
-  { id: 'fiche-perso', titre: 'Mes comptes perso (outil compta et impôts)', clos: false, texte: 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 27 655 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 340 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\nQuestion : Fideliance a confirmé la correction Pinel 2025 ?' },
+  { id: 'fiche-perso', titre: 'Mes comptes perso (outil compta et impôts)', clos: false, texte: 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 28 765 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 002 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\nQuestion : Fideliance a confirmé la correction Pinel 2025 ?' },
   { id: 'fiche-lmnp', titre: 'Outils Gestion LMNP', clos: false, texte: 'Où on en est : outil en ligne.' },
   { id: 'fiche-cleerz', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', clos: false, texte: 'Où on en est : le 09/11, Franck a posé des questions à Firmin.' }
 ];

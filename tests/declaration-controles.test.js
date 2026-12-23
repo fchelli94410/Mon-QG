@@ -12,7 +12,7 @@ import { EFI, PERSO } from '../api/_config.js';
 import { testVraisPerso } from './aide-reglages-prives.js';
 import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
-const REG = [{ an: 2019, montant: 14219 }, { an: 2020, montant: 7718 }];
+const REG = [{ an: 2019, montant: 13408 }, { an: 2020, montant: 8254 }];
 
 test('P7 : 5GA = N-10 … 5GJ = N-1 (2042 C PRO des revenus 2025 : 5GA = 2015, 5GF = 2020, 5GJ = 2024)', () => {
   const c = casesDeficitsLMNP(2025);
@@ -22,24 +22,24 @@ test('P7 : 5GA = N-10 … 5GJ = N-1 (2042 C PRO des revenus 2025 : 5GA = 2015, 5
 });
 
 test('P7 : préremplissage juste = rien à signaler', () => {
-  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: REG, declare: { '5GE': 14219, '5GF': '7 718' } });
+  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: REG, declare: { '5GE': 13408, '5GF': '8 254' } });
   assert.equal(r.ok, true);
   assert.deepEqual(r.ecarts, []);
-  assert.deepEqual(r.lignes.map((x) => [x.case, x.an, x.monQG, x.declare]), [['5GE', 2019, 14219, 14219], ['5GF', 2020, 7718, 7718]]);
+  assert.deepEqual(r.lignes.map((x) => [x.case, x.an, x.monQG, x.declare]), [['5GE', 2019, 13408, 13408], ['5GF', 2020, 8254, 8254]]);
 });
 
 test('P7 : préremplissage faux = signalé case par case (montant faux, déficit oublié, déficit en trop)', () => {
-  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: REG, declare: { '5GF': 7841, '5GH': 500 } });
+  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: REG, declare: { '5GF': 8377, '5GH': 500 } });
   assert.equal(r.ok, false);
   assert.equal(r.ecarts.length, 3);
-  assert.match(r.ecarts.find((e) => e.includes('5GE')), /déficit de 2019.*impots\.gouv dit 0 €, Mon QG 14 219 €/);
-  assert.match(r.ecarts.find((e) => e.includes('5GF')), /impots\.gouv dit 7 841 €, Mon QG 7 718 € \(écart 123 €\)/);
+  assert.match(r.ecarts.find((e) => e.includes('5GE')), /déficit de 2019.*impots\.gouv dit 0 €, Mon QG 13 408 €/);
+  assert.match(r.ecarts.find((e) => e.includes('5GF')), /impots\.gouv dit 8 377 €, Mon QG 8 254 € \(écart 123 €\)/);
   assert.match(r.ecarts.find((e) => e.includes('5GH')), /déficit de 2022.*500 €, Mon QG 0 €/);
   assert.ok(r.controles.some((c) => /5GF/.test(c.nom) && !c.ok));
 });
 
 test('P7 : déficit sans année, déficit de plus de dix ans et case BIC hors meublé remplie : signalés', () => {
-  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: [...REG, { an: null, montant: 100 }, { an: 2014, montant: 50 }], declare: { '5GE': 14219, '5GF': 7718, '5RO': 7718, '5GX': 1 } });
+  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: [...REG, { an: null, montant: 100 }, { an: 2014, montant: 50 }], declare: { '5GE': 13408, '5GF': 8254, '5RO': 8254, '5GX': 1 } });
   assert.equal(r.ok, false, 'année inconnue : impossible de vérifier');
   assert.ok(r.points.some((p) => /sans année d'origine/.test(p)));
   assert.ok(r.points.some((p) => /2014.*plus de dix ans/.test(p)));
@@ -58,29 +58,29 @@ essaiVraiRegistre(testVraisPerso)('P7 sur les vraies données : déclaration des
 });
 
 // --- FC3 ---
-const liasse = { b: { 310: 1409600, 352: 1409600, 354: 0 }, a: { cases: { 180: 5566400 } }, d2042: { '5NA': 1409600, '5NY': 0 }, controles: [] };
+const liasse = { b: { 310: 1328500, 352: 1328500, 354: 0 }, a: { cases: { 180: 5566400 } }, d2042: { '5NA': 1328500, '5NY': 0 }, controles: [] };
 const efiMini = { id: 'lmnp', declaration: 'LMNP', lignes: EFI.lmnp.lignes.filter((l) => ['180', '310', '352', '354', '5NA'].includes(l.case)), totaux: EFI.lmnp.totaux };
 const feuille = () => construireFeuille(/** @type {any} */ (efiMini), liasse, { an: 2025, sources: {} });
 
 test('FC3 : saisie identique à la feuille = rien à signaler ; tout relu = complet', () => {
   const f = feuille();
-  const r = comparerSaisie(f, { cases: { 180: 55664, 310: '14 096', 352: 14096, 354: 0, '5NA': 14096 }, totaux: { 'Total du bilan (2033-A, case 180)': 55664 } });
+  const r = comparerSaisie(f, { cases: { 180: 55664, 310: '13 285', 352: 13285, 354: 0, '5NA': 13285 }, totaux: { 'Total du bilan (2033-A, case 180)': 55664 } });
   assert.equal(r.ok, true); assert.equal(r.complet, true);
   assert.ok(r.lignes.every((x) => x.statut === 'ok'));
 });
 
 test('FC3 : un écart de saisie est signalé avec sa case, son formulaire et les deux montants ; le total donne la ligne probable', () => {
   const f = feuille();
-  const r = comparerSaisie(f, { cases: { '2033-B 310': 14069, '5NA': 14096 }, totaux: { 'Résultat comptable (2033-B, ligne 310)': 14069 } });
+  const r = comparerSaisie(f, { cases: { '2033-B 310': 13258, '5NA': 13285 }, totaux: { 'Résultat comptable (2033-B, ligne 310)': 13258 } });
   assert.equal(r.ok, false); assert.equal(r.complet, false);
   assert.equal(r.lignes.find((x) => x.case === '310').statut, 'écart');
-  assert.match(r.ecarts[0], /2033-B case 310 .*saisi 14 069 €, feuille 14 096 € \(écart -27 €\)/);
+  assert.match(r.ecarts[0], /2033-B case 310 .*saisi 13 258 €, feuille 13 285 € \(écart -27 €\)/);
   assert.ok(r.ecarts.some((e) => /Résultat comptable.*ligne probable : 2033-B 310/.test(e)));
   assert.ok(r.nonRelues > 0, 'les cases non relues sont comptées');
 });
 
 test('FC3 : case saisie absente de la feuille, montant illisible : signalés', () => {
-  const r = comparerSaisie(feuille(), { cases: { '5NY': 300, '5NA': '14.096' } });
+  const r = comparerSaisie(feuille(), { cases: { '5NY': 300, '5NA': '13.285' } });
   assert.ok(r.ecarts.some((e) => /5NY saisie \(300 €\) mais absente de la feuille/.test(e)));
   assert.ok(r.ecarts.some((e) => /5NA : montant relu illisible/.test(e)));
 });
@@ -94,9 +94,9 @@ test('FC3 : même numéro sur deux formulaires = il faut écrire le formulaire (
 });
 
 test('FC3 : cases lues dans le texte du PDF de la déclaration (lecture mécanique), absentes rendues à part', () => {
-  const t = 'Rémunérations 1GB 27 655\nDéficits 2020 5GF : 7 841,00 €\nCSG 6DE 163';
+  const t = 'Rémunérations 1GB 28 765\nDéficits 2020 5GF : 8 377,00 €\nCSG 6DE 163'; // inventé
   const r = casesDuTexte(t, ['1GB', '5GF', '6DE', '7JW']);
-  assert.deepEqual(r.cases, { '1GB': 27655, '5GF': 7841, '6DE': 163 });
+  assert.deepEqual(r.cases, { '1GB': 28765, '5GF': 8377, '6DE': 163 });
   assert.deepEqual(r.nonTrouvees, ['7JW']);
 });
 
@@ -128,12 +128,12 @@ testVraisPerso('FC3 sur la vraie feuille perso 2025 : les cases en vigueur (corr
 
 // --- 06/12, relecture : clés de l'écran, rien de relu, cases non gérées, saisie gardée sans rien écraser ---
 test('P7 : clés envoyées par l’écran (« 2042 C PRO 5GF ») lues comme « 5GF » (pas de faux rouge à 0 €)', () => {
-  assert.equal(valeurCase({ '2042 C PRO 5GF': '7 718' }, '5GF'), '7 718');
+  assert.equal(valeurCase({ '2042 C PRO 5GF': '8 254' }, '5GF'), '8 254');
   assert.equal(valeurCase({ '5gf': 1 }, '5GF'), 1);
-  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: [{ an: 2019, montant: 14219 }, { an: 2020, montant: 7718 }],
-    declare: { '2042 C PRO 5GE': '14 219', '2042 C PRO 5GF': '7718', '2042 C PRO 5GA': '0' } });
+  const r = verifierDeficitsPreremplis({ revenus: 2025, registre: [{ an: 2019, montant: 13408 }, { an: 2020, montant: 8254 }],
+    declare: { '2042 C PRO 5GE': '13 408', '2042 C PRO 5GF': '8254', '2042 C PRO 5GA': '0' } });
   assert.equal(r.ok, true, r.ecarts.join(' '));
-  assert.deepEqual(r.lignes.map((x) => [x.case, x.declare]), [['5GE', 14219], ['5GF', 7718]]);
+  assert.deepEqual(r.lignes.map((x) => [x.case, x.declare]), [['5GE', 13408], ['5GF', 8254]]);
 });
 
 test('P7 : cases non gérées (déclarant 2, personne à charge, micro-BIC) remplies = point « à vérifier à la main »', () => {
@@ -151,7 +151,7 @@ test('FC3 : rien de relu (PDF sans aucune case trouvée) = « non relu », jamai
   assert.equal(c.etat, 'non relu');
   assert.equal(c.ok, false);
   assert.equal(c.complet, false);
-  const deficitsSeuls = comparerSaisie(feuille, { cases: { '2042 C PRO 5GF': 7718 } });
+  const deficitsSeuls = comparerSaisie(feuille, { cases: { '2042 C PRO 5GF': 8254 } });
   assert.deepEqual(deficitsSeuls.enTrop, [], 'déficits 5G : contrôlés par P7, pas « en trop »');
   assert.equal(comparerSaisie(feuille, { cases: { '2042 1GB': 100 } }).etat, 'complet');
 });
@@ -162,15 +162,15 @@ test('saisie relue : taille limitée (50 Ko), objets simples de nombres, sinon r
   for (const corps of [[1], 'x', { cases: [1] }, { cases: { A: { b: 1 } } }, { totaux: { T: 'douze' } }, { cases: { A: true } }]) {
     assert.throws(() => validerSaisie(corps), (e) => e.status === 400, JSON.stringify(corps));
   }
-  assert.deepEqual(validerSaisie({ cases: { '2042 C PRO 5GF': '7 718', '1GB': '' }, depuisPdf: 'oui' }), { cases: { '2042 C PRO 5GF': 7718 }, totaux: {}, depuisPdf: false });
+  assert.deepEqual(validerSaisie({ cases: { '2042 C PRO 5GF': '8 254', '1GB': '' }, depuisPdf: 'oui' }), { cases: { '2042 C PRO 5GF': 8254 }, totaux: {}, depuisPdf: false });
 });
 
 test('saisie relue : une lecture du PDF n’écrase pas la saisie manuelle ; la saisie manuelle passe avant, case par case', () => {
-  let g = fusionnerSaisie(null, { cases: { '2042 C PRO 5GF': 7718 }, totaux: { T: 1 } }, 't1');
-  g = fusionnerSaisie(g, { pdf: 'Decl.pdf', cases: { '5GF': 7841, '1GB': 27655 }, nonTrouvees: ['8HW'] }, 't2');
-  assert.deepEqual(g.manuel.cases, { '2042 C PRO 5GF': 7718 }, 'saisie manuelle gardée');
+  let g = fusionnerSaisie(null, { cases: { '2042 C PRO 5GF': 8254 }, totaux: { T: 1 } }, 't1');
+  g = fusionnerSaisie(g, { pdf: 'Decl.pdf', cases: { '5GF': 8377, '1GB': 28765 }, nonTrouvees: ['8HW'] }, 't2');
+  assert.deepEqual(g.manuel.cases, { '2042 C PRO 5GF': 8254 }, 'saisie manuelle gardée');
   const e = saisieEffective(g);
-  assert.deepEqual(e.cases, { '2042 C PRO 5GF': 7718, '1GB': 27655 });
+  assert.deepEqual(e.cases, { '2042 C PRO 5GF': 8254, '1GB': 28765 });
   assert.deepEqual(e.nonTrouvees, ['8HW']);
   assert.match(e.source, /recopié par Franck \+ PDF Decl\.pdf/);
   assert.equal(saisieEffective({}), null, 'mémoire vide = rien de relu');
@@ -178,9 +178,9 @@ test('saisie relue : une lecture du PDF n’écrase pas la saisie manuelle ; la 
 });
 
 test('P7 : déficits relus remplacent les 5G de la déclaration déposée, les autres cases restent ; rien des deux = null', () => {
-  const deposees = { '5GF': 7841, '5RO': 5000, '1GB': 1 };
-  const r = casesPourDeficits(deposees, { cases: { '2042 C PRO 5GE': 14219 } });
-  assert.deepEqual(r.declare, { '5RO': 5000, '1GB': 1, '2042 C PRO 5GE': 14219 });
+  const deposees = { '5GF': 8377, '5RO': 5000, '1GB': 1 };
+  const r = casesPourDeficits(deposees, { cases: { '2042 C PRO 5GE': 13408 } });
+  assert.deepEqual(r.declare, { '5RO': 5000, '1GB': 1, '2042 C PRO 5GE': 13408 });
   assert.equal(r.source, 'relu sur impots.gouv');
   assert.equal(casesPourDeficits(deposees, { cases: { '1GB': 2 } }).source, 'déclaration en vigueur, corrective comprise (config/perso.json)');
   assert.equal(casesPourDeficits(null, null), null);

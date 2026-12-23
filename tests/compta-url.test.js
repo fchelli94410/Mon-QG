@@ -18,6 +18,6 @@ test('texteDe : un 404 reste une erreur claire (jamais « introuvable » silenci
 });
 test('texteDe : lit un fichier texte reçu par le lien', async () => {
   const f0 = globalThis.fetch; let vu = '';
-  globalThis.fetch = async (u) => { vu = u; return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('Compte 408100 FACTURES NON PARVENUES 1 032,00') }; };
+  globalThis.fetch = async (u) => { vu = u; return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('Compte 408100 FACTURES NON PARVENUES 1 128,00') }; }; // inventé
   try { const t = await texteDe('t', { nom: 'gl.txt', dossier: '', lien: 'https://x/y/gl.txt', modifie: 'm' + Math.random() }); assert.match(t, /408100/); assert.match(vu, /\/shares\/u!/); } finally { globalThis.fetch = f0; }
 });

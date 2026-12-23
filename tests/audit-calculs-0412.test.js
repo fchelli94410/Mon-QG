@@ -121,7 +121,7 @@ testVraisSocietes('B1 : la perte fiscale Chelsy 2025 (−226 €) se reporte sur
 
 // ---------- B2 : pertes FCI jamais négatives, plafond 1 M€ + 50 % ----------
 testVraisSocietes('B2 : report des pertes : jamais négatif, plafond 1 M€ + 50 % au-delà', () => {
-  assert.deepEqual(C.reporterDeficits(231038, 300000), { imputes: 231038, imposable: 68962, fin: 0 });
+  assert.deepEqual(C.reporterDeficits(219467, 300000), { imputes: 219467, imposable: 80533, fin: 0 });
   assert.deepEqual(C.reporterDeficits(5000000, 3000000), { imputes: 2000000, imposable: 1000000, fin: 3000000 });
   assert.deepEqual(C.reporterDeficits(100, -50), { imputes: 0, imposable: 0, fin: 150 });
   const f = CONFIG_FCI.annee2025.fiscal, avant = f.resultat;
@@ -172,14 +172,14 @@ test('B6 : 12 factures mensuelles ne déclenchent plus d’alerte par la somme ;
   assert.equal(provisionsRededuites(gen, [l('2026-01-12')]).length, 1);
   assert.equal(provisionsRededuites(gen, [l('2026-06-12')]).length, 0);
   assert.equal(provisionsRededuites(gen, [l('2026-01-12'), l('2026-01-02', -480)]).length, 0); // extourne
-  // cas réel conservé : 5 × 206,40 = 1 032 € (somme exacte)
-  const fid = Array.from({ length: 5 }, (_, i) => ({ Date: `2026-0${i + 2}-15`, Bien: 'Courbevoie', Fournisseur: 'Fideliance', 'Déductible': 206.4, Traitement: 'Charge' }));
-  assert.equal(provisionsRededuites([{ fournisseur: 'Fideliance', montant: 1032 }], fid).length, 1);
+  // cas réel conservé : 5 × 225,60 = 1 128 € (somme exacte)
+  const fid = Array.from({ length: 5 }, (_, i) => ({ Date: `2026-0${i + 2}-15`, Bien: 'Courbevoie', Fournisseur: 'Fideliance', 'Déductible': 225.6, Traitement: 'Charge' }));
+  assert.equal(provisionsRededuites([{ fournisseur: 'Fideliance', montant: 1128 }], fid).length, 1);
 });
 
 // ---------- B7 : arrondi identique nombre / texte ----------
 test('B7 : versCentimes arrondit pareil un nombre et son texte', () => {
-  for (const v of [1.005, -0.005, 0.015, 2.675, 1084.645, 206.4, 123456.785]) assert.equal(versCentimes(v), versCentimes(String(v)), String(v));
+  for (const v of [1.005, -0.005, 0.015, 2.675, 1084.645, 225.6, 123456.785]) assert.equal(versCentimes(v), versCentimes(String(v)), String(v));
   assert.equal(versCentimes(1e-7), 0);
   assert.equal(versCentimes(1.005), 101);
   assert.equal(versCentimes(-0.005), -1);
@@ -189,7 +189,7 @@ test('B7 : versCentimes arrondit pareil un nombre et son texte', () => {
 // ---------- B8 : séparateur des milliers dans la base commune ----------
 test('B8 : « 6.392,00 » lu 6 392 € ; « 6.392 » ambigu refusé et signalé', async () => {
   assert.deepEqual(lireMontantFr('6.392,00'), { n: 6392 });
-  assert.deepEqual(lireMontantFr('3 688,30'), { n: 3688.3 });
+  assert.deepEqual(lireMontantFr('3 912,60'), { n: 3912.60 }); // inventé
   assert.deepEqual(lireMontantFr('1.234.567'), { n: 1234567 });
   assert.match(lireMontantFr('6.392').erreur, /ambigu/);
   const ignorees = [];

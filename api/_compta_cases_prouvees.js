@@ -8,6 +8,9 @@
 // Lot e48-carte-2 (fiche docs/lancements/LOT-e48-carte-2.json relue « pro ») : erreurs = phrase française + statut HTTP (statut_http,
 // enlevé par la route) + détail technique à part (jamais affiché) ; base muette coupée à 15 s ; calcul périmé = « calcul à refaire »,
 // raisons en mots simples, aucune case ni compteur (aucun ancien chiffre montré).
+// Lot e48-carte-3 (fiche docs/lancements/LOT-e48-carte-3.json relue « pro ») : liste d'abord (cases avec état, raison, valeur de l'appli,
+// nombre d'écritures, aucune écriture) ; écritures d'UNE case à la demande (caseDemandee + jeuDemande), même calcul que la liste ;
+// raisons rendues sans empreinte ni clé (sansEmpreinte) ; jeuActif mémorisé pendant la requête (journal lu une seule fois).
 import { classerCases, docsDe } from '../compta/preuves/preuve-case.js';
 import { LIASSE_CASES, idCase } from '../compta/faits/liasse-cases.js';
 import { createRequire } from 'node:module';
@@ -23,7 +26,25 @@ export const ERREURS_CASES = {
   change: [409, 'Le calcul vient de changer pendant la lecture. Recharge la page.'],
   illisible: [500, 'Le calcul rangé est illisible : il faut un passage réussi du robot « Journal de banque ».'],
   autre: [500, 'Les cases prouvées n\'ont pas pu être lues. Recharge la page plus tard.'],
+  case: [400, 'Case inconnue : recharge la page.'],
 };
+
+/**
+ * Raison lisible : jetons doc: remplacés par le nom lu du fichier (sinon « document du lecteur <lecteur> »), clés fait:/jeu:/fin: par
+ * « fait lu », toute empreinte (sha256:…, 16 caractères hexadécimaux ou plus) retirée. @param {any} t @param {Map<string, string>} [noms] doc: → nom lu
+ */
+export function sansEmpreinte(t, noms) {
+  if (t === null || t === undefined) return t;
+  let x = String(t).replace(/doc:[0-9a-f]{8,}:([A-Za-z0-9._-]+)/gi, (m, lec) => { const n = noms && noms.get(m); return n ? `« ${n} »` : `document du lecteur ${lec}`; });
+  x = x.replace(/\b(?:fait|jeu|fin):[^\s;,)]+/g, 'fait lu').replace(/sha256:[0-9a-f]+/gi, 'empreinte').replace(/[0-9a-f]{16,}/gi, '…');
+  return x.replace(/fait lu(?:[\s,;]+fait lu)+/g, 'fait lu');
+}
+
+/** jeuActif mémorisé pendant une requête : chaque jeu lu une seule fois (la route puis chercherLiasseEntite) @param {any} faits */
+export function faitsMemo(faits) {
+  /** @type {Map<string, Promise<any>>} */ const vus = new Map();
+  return Object.assign(Object.create(faits), { jeuActif: (/** @type {string} */ r, /** @type {number} */ a) => { const k = `${r}|${a}`; if (!vus.has(k)) vus.set(k, faits.jeuActif(r, a)); return /** @type {Promise<any>} */ (vus.get(k)); } });
+}
 export const DELAI_CASES_MS = 15000; // sous les 20 s d'attente de l'écran (lot 49-2) et loin des 300 s de Vercel
 
 /** @param {any} x erreur levée ou texte @returns {keyof typeof ERREURS_CASES} */
@@ -62,7 +83,7 @@ export function casesSansCompte() {
 
 /**
  * @param {string} s id de la société (config) @param {number} an année affichée
- * @param {{ faits: any, lireCles: (cles: string[]) => Promise<Map<string, any>>, liasseEntite?: Function, journalDe?: (e: string) => any, estSociete: (s: string) => boolean, delaiMs?: number }} d
+ * @param {{ faits: any, lireCles: (cles: string[]) => Promise<Map<string, any>>, liasseEntite?: Function, journalDe?: (e: string) => any, estSociete: (s: string) => boolean, delaiMs?: number, caseDemandee?: string | null, jeuDemande?: string | null }} d
  */
 export async function etatCasesProuvees(s, an, d) {
   /** @type {any} */ let t;
@@ -74,25 +95,26 @@ export async function etatCasesProuvees(s, an, d) {
 async function lireCasesProuvees(s, an, d) {
   if (!d.estSociete(s)) return { entite: s, an, sans_carte: true, note: 'preuve pièce + banque par case : liasses des sociétés seulement' };
   if (!d.faits) return erreurCases(s, an, 'absente', 'base des faits pas branchée');
-  const e = s.toLowerCase(), E = s.toUpperCase();
+  const e = s.toLowerCase(), E = s.toUpperCase(), F = faitsMemo(d.faits);
   try {
     // année affichée ; sans liasse rangée (absence lue, pas une erreur) : l'année d'avant, dite dans la réponse
-    let lu = an, actif = await d.faits.jeuActif(`liasse-appli-${e}`, an);
-    if (!actif) { lu = an - 1; actif = await d.faits.jeuActif(`liasse-appli-${e}`, lu); }
+    let lu = an, actif = await F.jeuActif(`liasse-appli-${e}`, an);
+    if (!actif) { lu = an - 1; actif = await F.jeuActif(`liasse-appli-${e}`, lu); }
     if (!actif) return { entite: s, an, absente: true, note: 'pas de liasse rangée (passage du robot « Journal de banque » avec plaquette réglée)', regle: REGLE_CASES };
     const lire = d.liasseEntite || (await import('./_compta_liasse_entite.js')).chercherLiasseEntite;
-    const r = await lire(lu, E, { max: 2000 }, '', d.faits);
+    const r = await lire(lu, E, { max: 2000 }, '', F);
     if (r.erreur) return erreurCases(s, an, sorteErreur(r.erreur), String(r.erreur), { an_liasse: lu });
     const v = actif.valeur;
     if (!v || typeof v.cases !== 'object' || !v.cases) return erreurCases(s, an, 'illisible', 'liasse illisible (jeu sans cases)', { an_liasse: lu });
     if (r.enPlus.jeu !== actif.cle) return erreurCases(s, an, 'change', 'jeu de la liasse changé pendant la lecture', { an_liasse: lu });
+    if (d.jeuDemande && d.jeuDemande !== actif.cle) return erreurCases(s, an, 'change', 'jeu de la liasse changé depuis la lecture de la liste', { an_liasse: lu });
     // calcul périmé (autre version du code, journal ou plaquette rangés à nouveau) : « calcul à refaire », avant tout contrôle du journal
     if (!r.enPlus.a_jour) {
       const brutes = r.enPlus.raisons_perime || [];
       return { entite: s, an, an_liasse: lu, jeu: actif.cle, a_jour: false, a_refaire: true, raisons_perime: raisonsSimples(brutes), detail: brutes.join(' ; ') || 'calcul périmé', regle: REGLE_CASES,
         note: 'les chiffres reviennent après le prochain passage réussi du robot « Journal de banque »' };
     }
-    const jo = await d.faits.jeuActif(`journal-${e}`, lu);
+    const jo = await F.jeuActif(`journal-${e}`, lu);
     if (!jo || !v.sources || jo.cle !== v.sources.journal) return erreurCases(s, an, 'change', 'journal changé pendant la lecture', { an_liasse: lu });
     const journal = jo.valeur;
     if (!journal || !Array.isArray(journal.ecritures)) return erreurCases(s, an, 'illisible', 'journal illisible (jeu sans écritures)', { an_liasse: lu });
@@ -101,37 +123,39 @@ async function lireCasesProuvees(s, an, d) {
     const cites = [...new Set(ecr.flatMap((x) => (x.lignes || []).flatMap((/** @type {any} */ l) => docsDe(l.preuve))))];
     const fiches = cites.length ? await d.lireCles(cites) : new Map();
     const cfg = (d.journalDe || (await import('../compta/faits/journal.js')).journalDe)(E);
+    /** @type {Map<string, string>} */ const noms = new Map([...fiches].filter(([, f]) => f && typeof f.nom === 'string' && f.nom).map(([k, f]) => [k, f.nom]));
     const o = { docs: new Set(fiches.keys()), virement: cfg && cfg.virement_interne ? String(cfg.virement_interne) : null };
     /** @type {Map<string, number | null>} */ const montants = new Map(r.lignes.map((/** @type {any} */ l) => [l.case, Number.isFinite(l.appli) ? l.appli : null]));
     const casesJeu = Object.fromEntries(LIASSE_CASES.cases.map((c) => [idCase(c.formulaire, c.case), v.cases[idCase(c.formulaire, c.case)] || null]));
     const { cases, classes } = classerCases({ ecritures: ecr, preuves_lignes: journal.preuves_lignes === true }, /** @type {any} */ (casesJeu), o, montants);
     const sansCompte = casesSansCompte();
     const lignesParId = new Map(r.lignes.map((/** @type {any} */ l) => [l.case, l]));
-    /** @type {Set<number>} */ const utiles = new Set();
     const liste = LIASSE_CASES.cases.map((c) => {
       const id = idCase(c.formulaire, c.case), x = /** @type {any} */ (cases.get(id)), jeu = casesJeu[id], l = lignesParId.get(id) || {};
       let etat = x.etat, raison = x.raison;
       if (!jeu) { etat = 'a-prouver'; raison = 'case absente du jeu (liste commune changée depuis le calcul) : relancer le robot'; }
       else if (jeu.statut !== 'juste') raison = `statut « ${jeu.statut || 'aucun'} » au calcul de la liasse${jeu.raison ? ` : ${jeu.raison}` : ''}`;
       else if ((etat === 'juste' || etat === 'calcul') && sansCompte.has(id)) { etat = 'a-prouver'; raison = 'une part de la case ne vient d\'aucun compte (corrections fiscales ou résultat fiscal) : pas de pièce ni de banque montrées'; }
-      const comptes = new Set((jeu && jeu.comptes) || []);
-      const ecritures = x.ecritures.map((/** @type {number} */ i) => {
-        utiles.add(i);
-        return { i, lignes: (ecr[i].lignes || []).filter((/** @type {any} */ y) => comptes.has(String(y.compte))).map((/** @type {any} */ y) => ({ compte: String(y.compte), debit: y.debit || 0, credit: y.credit || 0 })) };
-      });
-      return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison, appli: l.appli ?? null, ecritures };
+      return { case: id, formulaire: c.formulaire, code: c.case, libelle: c.libelle, etat, raison: sansEmpreinte(raison, noms), appli: l.appli ?? null, type_valeur: l.type_valeur || c.type || 'montant',
+        n_ecritures: x.ecritures.length, _idx: /** @type {number[]} */ (x.ecritures), _comptes: new Set((jeu && jeu.comptes) || []) };
     });
+    const base = { entite: s, an, an_liasse: lu, jeu: actif.cle, journal: jo.cle, a_jour: true, regle: REGLE_CASES };
+    const sortie = (/** @type {any} */ c) => { const { _idx, _comptes, ...y } = c; return y; };
+    if (d.caseDemandee !== undefined && d.caseDemandee !== null) {
+      const c = liste.find((y) => y.case === d.caseDemandee);
+      if (!c) return erreurCases(s, an, 'case', 'case hors de la liste commune', { an_liasse: lu });
+      const ecritures = c._idx.map((i) => {
+        const x = ecr[i], k = classes[i], b = x.origine === 'banque' ? (x.lignes || [])[0] : null;
+        return { date: x.date || null, lib: x.lib || null, etat: k.etat, raison: sansEmpreinte(k.raison, noms),
+          lignes: (x.lignes || []).filter((/** @type {any} */ y) => c._comptes.has(String(y.compte))).map((/** @type {any} */ y) => ({ compte: String(y.compte), debit: y.debit || 0, credit: y.credit || 0 })),
+          banque: b ? { date: x.date || null, compte: String(b.compte), debit: b.debit || 0, credit: b.credit || 0 } : null,
+          pieces: k.pieces.map((p) => ({ doc: p, nom: noms.get(p) || null, fiche: fiches.has(p) })) }; // fiche = lien possible (lot e48-carte-4)
+      });
+      return { ...base, ...sortie(c), ecritures, montants: 'centimes (lignes du journal de l\'appli)' };
+    }
     const compte = { juste: 0, calcul: 0, zero: 0, a_prouver: 0 };
     for (const c of liste) compte[c.etat === 'a-prouver' ? 'a_prouver' : /** @type {'juste' | 'calcul' | 'zero'} */ (c.etat)]++;
-    /** @type {Record<number, any>} */ const table = {};
-    for (const i of [...utiles].sort((a, b) => a - b)) {
-      const x = ecr[i], k = classes[i], b = x.origine === 'banque' ? (x.lignes || [])[0] : null;
-      table[i] = { date: x.date || null, lib: x.lib || null, etat: k.etat, raison: k.raison,
-        banque: b ? { date: x.date || null, compte: String(b.compte), debit: b.debit || 0, credit: b.credit || 0 } : null,
-        pieces: k.pieces.map((p) => { const f = fiches.get(p); return { doc: p, nom: f && typeof f.nom === 'string' && f.nom ? f.nom : null }; }) };
-    }
-    return { entite: s, an, an_liasse: lu, jeu: actif.cle, journal: jo.cle, a_jour: true, regle: REGLE_CASES,
-      total: liste.length, compte, cases: liste, ecritures: table, montants: 'centimes (lignes du journal de l\'appli) ; appli = euros arrondis de la liasse de l\'appli' };
+    return { ...base, total: liste.length, compte, cases: liste.map(sortie), montants: 'appli = euros arrondis de la liasse de l\'appli (valeur telle que lue si la case n\'est pas un montant) ; écritures d\'une case : case=<case>&jeu=<jeu>' };
   } catch (x) {
     return erreurCases(s, an, sorteErreur(x), `lecture impossible : ${String((x && /** @type {any} */ (x).message) || x)}`);
   }

@@ -69,7 +69,7 @@ test('G2 : la projection applique la règle des 10 ans comme le moteur principal
 });
 
 test('M3 : date d\'une ligne RÉGLÉ jamais future, jamais impossible', () => {
-  const fiches = [{ titre: 'Outils LMNP', fiche: { ou: 'RÉGLÉ 26/12 : écart 1 182,84 € corrigé', histo: ['RÉGLÉ : provision 12/2025 de 2 345,67 € annulée'] } }];
+  const fiches = [{ titre: 'Outils LMNP', fiche: { ou: 'RÉGLÉ 26/12 : écart 1 243,56 € corrigé', histo: ['RÉGLÉ : provision 12/2025 de 2 345,67 € annulée'] } }]; // inventé
   const e = entreesDepuisFiches(fiches, { annee: 2026, aujourdhui: '2026-12-04' });
   assert.deepEqual(e.map((x) => x.date), ['2025-12-26']);
   assert.equal(dateReglee('RÉGLÉ 03/12 : 2 500 €', 2026, '2026-12-04'), '2026-12-03');
@@ -82,7 +82,7 @@ test('M3 : date d\'une ligne RÉGLÉ jamais future, jamais impossible', () => {
 test('M4 : régime de dépôt et 2033-E', () => {
   for (const v of ['', null, '   ', [], false, undefined, {}]) assert.throws(() => regimeDepot(v, 'services', 2026), /invalide/, JSON.stringify(v));
   for (const v of ['', null, []]) assert.throws(() => exige2033E(v), /invalide/);
-  assert.equal(regimeDepot('88 955', 'meuble_tourisme_non_classe', 2025).statut, 'simplifie');
+  assert.equal(regimeDepot('96 126', 'meuble_tourisme_non_classe', 2025).statut, 'simplifie');
   assert.equal(exige2033E(76250.4, 6), true); // 152 500,80 € sur 12 mois
   assert.equal(exige2033E(76250, 6), false);
   assert.equal(regimeDepot(286000.4, 'services', 2026).statut, 'depasse');

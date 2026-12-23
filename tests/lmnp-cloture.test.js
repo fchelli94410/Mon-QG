@@ -106,14 +106,14 @@ test('intérêts courus : intérêts de la 1re échéance de l\'an prochain × j
 });
 
 test('reprise : facture non parvenue de l\'an passé (FEC du cabinet) extournée au 01/01 contre la facture payée ; jamais deux fois', () => {
-  const provisionsN1 = [{ fournisseur: 'Cabinet', montant: 1032, compte: '408100', source: 'grand livre 2030' }];
-  const payee = ch({ Date: '2031-04-10', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Bilan 2030', 'Montant TTC': '1032', Justificatif: 'facture' });
+  const provisionsN1 = [{ fournisseur: 'Cabinet', montant: 1128, compte: '408100', source: 'grand livre 2030' }];
+  const payee = ch({ Date: '2031-04-10', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Bilan 2030', 'Montant TTC': '1128', Justificatif: 'facture' });
   const c = ecrituresCloture({ an: AN, charges: [payee], recettes: [], provisionsN1 });
   const e = c.ecritures.find((x) => x.type === 'extourne');
-  assert.equal(e.montant, -103200); assert.equal(e.compte, '408100'); assert.equal(e.date, '01/01/2031');
-  const deja = ecrituresCloture({ an: AN, charges: [payee, ch({ Date: '2031-01-01', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Extourne FNP bilan 2030', 'Montant TTC': '-1032' })], recettes: [], provisionsN1 });
+  assert.equal(e.montant, -112800); assert.equal(e.compte, '408100'); assert.equal(e.date, '01/01/2031');
+  const deja = ecrituresCloture({ an: AN, charges: [payee, ch({ Date: '2031-01-01', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Extourne FNP bilan 2030', 'Montant TTC': '-1128' })], recettes: [], provisionsN1 });
   assert.equal(deja.ecritures.length, 0, 'extourne déjà écrite à la main dans le registre');
-  assert.deepEqual(deja.effetALaMain, { charges: -103200, recettes: 0 }, 'D386 : extourne à la main gardée à part (sans argent) pour les flux de l’exploitant');
+  assert.deepEqual(deja.effetALaMain, { charges: -112800, recettes: 0 }, 'D386 : extourne à la main gardée à part (sans argent) pour les flux de l’exploitant');
   assert.deepEqual(c.effetALaMain, { charges: 0, recettes: 0 });
   const sansFacture = ecrituresCloture({ an: AN, charges: [], recettes: [], provisionsN1 });
   assert.equal(sansFacture.ecritures.length, 0); assert.ok(sansFacture.infos.some((x) => /Cabinet/.test(x)));

@@ -28,11 +28,11 @@ test('doublon possible détecté, sauf si la remarque l\'écarte déjà', () => 
   assert.equal(doublonsCharges(l).length, 0);
   assert.equal(doublonsCharges([{ ...l[0] }, { ...l[0], Date: '2026-12-30' }]).length, 0);
 });
-test('provision N-1 déduite à nouveau en N : détectée (cas facture non parvenue 1 032 €)', () => {
-  const charges = Array.from({ length: 5 }, (_, i) => ({ Date: `2026-0${i + 1}-15`, Bien: 'Courbevoie', Fournisseur: 'Fideliance', 'Montant TTC': 206.4, 'Déductible': 206.4, Traitement: 'Charge' }));
-  const r = provisionsRededuites([{ fournisseur: 'Fideliance', montant: 1032, compte: '408100' }], charges);
+test('provision N-1 déduite à nouveau en N : détectée (cas facture non parvenue 1 128 €)', () => {
+  const charges = Array.from({ length: 5 }, (_, i) => ({ Date: `2026-0${i + 1}-15`, Bien: 'Courbevoie', Fournisseur: 'Fideliance', 'Montant TTC': 225.6, 'Déductible': 225.6, Traitement: 'Charge' }));
+  const r = provisionsRededuites([{ fournisseur: 'Fideliance', montant: 1128, compte: '408100' }], charges);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'provision_rededuite');
-  assert.deepEqual(provisionsRededuites([{ fournisseur: 'Fideliance', montant: 1032 }], [{ Date: '2026-01-01', Bien: 'Arles', Fournisseur: 'EDF', 'Déductible': 1032, Traitement: 'Charge' }]), []);
+  assert.deepEqual(provisionsRededuites([{ fournisseur: 'Fideliance', montant: 1128 }], [{ Date: '2026-01-01', Bien: 'Arles', Fournisseur: 'EDF', 'Déductible': 1128, Traitement: 'Charge' }]), []);
 });
 test('le relevé fait foi, l\'écart est tracé', () => {
   const r = retenirMontant({ releve: '1 466,39', facture: '1 466,00' });
@@ -40,14 +40,14 @@ test('le relevé fait foi, l\'écart est tracé', () => {
   assert.equal(retenirMontant({ releve: null, facture: 10 }).source, 'facture');
 });
 test('quote-part en centimes avec arrondi tracé (27,94 %)', () => {
-  assert.deepEqual(quotePart(105996, 2794), { part: 29615, arrondi: 2824 });
+  assert.deepEqual(quotePart(110996, 2794), { part: 31012, arrondi: 2824 });
   const r = quotePartLignes([100, 100, 100], 3333);
   assert.equal(r.details.length, 3); assert.equal(typeof r.ecartArrondi, 'number');
 });
 
 test('recette sur deux biens : détectée ; écartée si remarque ; registre 2026 propre', async () => {
   const { recetteDeuxBiens, doubleAmortissement } = await import('../api/_controles.js');
-  const l = [{ Date: '2025-03', Bien: 'Courbevoie', Source: 'Airbnb', Montant: 23787, 'Compté': 'Oui', Remarque: '' }, { Date: '2025-03', Bien: 'Saint-Maurice', Source: 'Airbnb', Montant: '23 787,00', 'Compté': 'Oui', Remarque: '' }];
+  const l = [{ Date: '2025-03', Bien: 'Courbevoie', Source: 'Airbnb', Montant: 25004, 'Compté': 'Oui', Remarque: '' }, { Date: '2025-03', Bien: 'Saint-Maurice', Source: 'Airbnb', Montant: '25 004,00', 'Compté': 'Oui', Remarque: '' }]; // inventé
   assert.equal(recetteDeuxBiens(l).length, 1);
   l[1]['Compté'] = 'Non'; assert.equal(recetteDeuxBiens(l).length, 0);
   assert.deepEqual(recetteDeuxBiens(entree().recettes), []);

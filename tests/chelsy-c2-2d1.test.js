@@ -42,15 +42,15 @@ test('C2-2d1-1 : aucun compte du cadre, plaquette à 0 : cases simples justes à
 });
 
 test('C2-2d1-2 : honoraires, frais bancaires, dons courants prouvés : 125 = somme arrondie, juste si la plaquette est égale ; écart sinon', () => {
-  const j = journal([OUV, E('622600', 158520), E('627800', 38460), E('623800', 100000)]); // inventé
-  const c = run(j, plaquette({ [e('125')]: 2970 }));
-  assert.equal(c[e('125')].appli, 2970); assert.equal(c[e('125')].statut, 'juste');
+  const j = journal([OUV, E('622600', 167340), E('627800', 35443), E('623800', 100000)]); // inventé
+  const c = run(j, plaquette({ [e('125')]: 3028 }));
+  assert.equal(c[e('125')].appli, 3028); assert.equal(c[e('125')].statut, 'juste');
   assert.equal(c[e('152')].statut, 'a-prouver'); assert.equal(c[e('152')].appli, null);
   assert.equal(run(j)[e('125')].statut, 'ecart');
 });
 
 test('C2-2d1-3 : loyer 613 : 146 sans valeur, 125 calculée sans lui et à prouver ; taxe 635 : 133 sans valeur ; 655 : 148 juste à 0', () => {
-  const c = run(journal([OUV, E('613200', 298800), E('622600', 100000), E('635400', 24000), E('655000', 50000)]), plaquette({ [e('125')]: 1000 }));
+  const c = run(journal([OUV, E('613200', 298800), E('622600', 100000), E('635400', 24000), E('655000', 50000)]), plaquette({ [e('125')]: 1000 })); // inventé
   assert.equal(c[e('146')].appli, null); assert.equal(c[e('146')].statut, 'a-prouver'); assert.match(c[e('146')].raison, /6 mois/);
   assert.equal(c[e('125')].appli, 1000); assert.equal(c[e('125')].statut, 'a-prouver');
   assert.equal(c[e('133')].appli, null); assert.equal(c[e('133')].statut, 'a-prouver');
@@ -59,7 +59,7 @@ test('C2-2d1-3 : loyer 613 : 146 sans valeur, 125 calculée sans lui et à prouv
 
 test('C2-2d1-4 : comptes de nature à prouver : chaque case de la colonne 3 à prouver, sans valeur où le plan le dit ; aucun compte compté deux fois', () => {
   const cas = [['657000', E, ['119', '150', '148'], ['119', '150', '148']], ['757000', P, ['119', '150', '115'], ['119', '150', '115']], ['775000', P, ['119', '150', '113', '153'], ['119', '150']],
-    ['675000', E, ['119', '150'], ['119', '150']], ['771400', P, ['113', '153'], []], ['758000', P, ['115', '113', '153'], []], ['747000', P, ['113'], []], ['721000', P, ['143'], ['143']], ['681100', E, ['135'], ['135']]];
+    ['675000', E, ['119', '150'], ['119', '150']], ['771400', P, ['113', '153'], []], ['758000', P, ['115', '113', '153'], []], ['747000', P, ['113'], []], ['721000', P, ['143'], ['143']], ['681100', E, ['135'], ['135']]]; // inventé
   for (const [n, f, marquees, nulles] of /** @type {any[]} */ (cas)) {
     const c = run(journal([OUV, f(n, 10000)]));
     for (const k of marquees) assert.equal(c[e(k)].statut, 'a-prouver', `${n} ${k}`);
