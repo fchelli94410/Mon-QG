@@ -1,10 +1,10 @@
-// Lot e48-carte (fiche docs/lancements/LOT-e48-carte.json), puis e48-carte-2 (erreurs et « calcul à refaire ») : carte « Liasse · cases prouvées » de l'Accueil Compta d'une société.
+// Lot e48-carte (fiche docs/lancements/LOT-e48-carte.json), puis e48-carte-2 (erreurs et « calcul à refaire ») et e48-carte-3 (liste d'abord, écritures au clic) : carte « Liasse · cases prouvées » de l'Accueil Compta d'une société.
 // Données inventées : aucun montant, nom ni compte réel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { etatCasesProuvees, casesSansCompte, raisonsSimples, sorteErreur, ERREURS_CASES } from '../api/_compta_cases_prouvees.js';
+import { etatCasesProuvees, casesSansCompte, raisonsSimples, sorteErreur, ERREURS_CASES, sansEmpreinte } from '../api/_compta_cases_prouvees.js';
 import { LIASSE_CASES, idCase } from '../compta/faits/liasse-cases.js';
 
 const require = createRequire(import.meta.url);
@@ -56,16 +56,66 @@ test('E48K-1 : compteurs = classerCases sur les jeux lus ; somme = cases de la l
   assert.equal(c(CJ).etat, 'a-prouver', 'une écriture sur deux comptes sans banque : à prouver');
   assert.equal(c(CE).etat, 'a-prouver'); assert.match(c(CE).raison, /statut « ecart » au calcul de la liasse : écart avec la plaquette X/);
   assert.equal(r.compte.juste, 0);
-  // montant par ligne, sans compensation : l'OD sur deux comptes de la case partagée garde débit et crédit
-  const od = c(CP).ecritures.find((/** @type {any} */ x) => x.i === 4);
+  // lot e48-carte-3 : liste sans écriture ; nombre d'écritures et valeur de l'appli par case
+  assert.equal(r.ecritures, undefined); assert.ok(r.cases.every((/** @type {any} */ x) => !('ecritures' in x) && Number.isInteger(x.n_ecritures)));
+  assert.equal(c(CA).appli, 12); assert.equal(c(CZ).n_ecritures, 0);
+  // écritures d'une case au clic : montant par ligne, sans compensation (l'OD sur deux comptes de la case partagée garde débit et crédit)
+  const cp = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CP, jeuDemande: r.jeu }));
+  assert.equal(cp.case, CP); assert.equal(cp.etat, c(CP).etat); assert.equal(cp.raison, c(CP).raison); assert.equal(cp.ecritures.length, c(CP).n_ecritures);
+  const od = cp.ecritures.find((/** @type {any} */ x) => x.lib === 'OD DEUX COMPTES');
   assert.deepEqual(od.lignes, [{ compte: '627000', debit: 300, credit: 0 }, { compte: '606000', debit: 0, credit: 300 }]);
   // pièce = nom lu de la fiche ; nom vide = null (jamais composé) ; ligne de banque lue
-  assert.deepEqual(r.ecritures[0].pieces, [{ doc: DOC, nom: 'Releve mars.pdf' }]);
-  assert.equal(r.ecritures[0].banque.date, `${AN}-03-14`);
-  assert.equal(r.ecritures[1].banque, null, 'calcul : aucune ligne de banque');
-  assert.deepEqual(r.ecritures[1].pieces, [{ doc: DOC2, nom: null }]);
-  // chaque écriture envoyée une seule fois (table commune)
-  assert.equal(Object.keys(r.ecritures).length, new Set(r.cases.flatMap((/** @type {any} */ x) => x.ecritures.map((/** @type {any} */ y) => y.i))).size);
+  const cj = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CJ, jeuDemande: r.jeu }));
+  assert.deepEqual(cj.ecritures[0].pieces, [{ doc: DOC, nom: 'Releve mars.pdf' }]);
+  assert.equal(cj.ecritures[0].banque.date, `${AN}-03-14`);
+  const cc = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CC, jeuDemande: r.jeu }));
+  assert.equal(cc.ecritures[0].banque, null, 'calcul : aucune ligne de banque');
+  assert.deepEqual(cc.ecritures[0].pieces, [{ doc: DOC2, nom: null }]);
+});
+
+test('E48K-11 : lot e48-carte-3 : case à prouver au calcul avec ses écritures ; raisons sans empreinte ; vue d\'une case = même calcul ; jeu lu une fois', async () => {
+  const x = deps(); let lus = 0; const j0 = /** @type {any} */ (x.d.faits).jeuActif;
+  /** @type {any} */ (x.d.faits).jeuActif = async (/** @type {string} */ rb, /** @type {number} */ a) => { lus++; return j0(rb, a); };
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, x.d));
+  // case au statut « ecart » : reste à prouver, raison du calcul, et ses écritures se montrent
+  const ce = r.cases.find((/** @type {any} */ y) => y.case === CE);
+  assert.equal(ce.etat, 'a-prouver'); assert.ok(ce.n_ecritures > 0);
+  const ve = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CE, jeuDemande: r.jeu }));
+  assert.equal(ve.etat, 'a-prouver'); assert.equal(ve.ecritures.length, ce.n_ecritures);
+  // compteurs inchangés par rapport au calcul (classerCases) : aucune case à prouver au calcul ne devient juste, calcul ni zéro
+  assert.equal(r.compte.juste + r.compte.calcul + r.compte.zero + r.compte.a_prouver, IDS.length);
+  // aucune empreinte ni clé dans les raisons rendues (document absent ABS cité dans la raison de CA)
+  const tout = JSON.stringify(r.cases.map((/** @type {any} */ y) => y.raison)) + JSON.stringify(ve.ecritures.map((/** @type {any} */ y) => y.raison));
+  assert.doesNotMatch(tout, /[0-9a-f]{16,}|doc:|fait:|jeu:|fin:/i);
+  assert.match(r.cases.find((/** @type {any} */ y) => y.case === CA).raison, /document du lecteur z-v1/);
+  assert.equal(sansEmpreinte(`document absent : ${DOC} fait:x:${'d'.repeat(64)}:p1r1:v1 fait:y`, new Map([[DOC, 'Releve.pdf']])), 'document absent : « Releve.pdf » fait lu');
+  assert.equal(sansEmpreinte('jeu:liasse-appli-soc:L ; sha256:abcdef'), 'fait lu ; empreinte');
+  // journal et liasse lus une seule fois par requête (jeuActif mémorisé) : 2 robots, pas 3 ou plus
+  assert.equal(lus, 2, `jeuActif appelé ${lus} fois`);
+  // jeu changé depuis la liste = 409 ; case inconnue = 400 ; périmé = à refaire
+  assert.equal(/** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CE, jeuDemande: 'jeu:liasse-appli-soc:AUTRE' })).statut_http, 409);
+  assert.equal(/** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: 'X:999', jeuDemande: r.jeu })).statut_http, 400);
+  assert.equal(/** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps({ aJour: false }).d, caseDemandee: CE, jeuDemande: r.jeu })).a_refaire, true);
+  // carte : valeur sur la ligne (euros tels que lus, jamais /100 ; non-montant tel quel ; null = non calculé)
+  const ui2 = ui, cases = [{ case: 'A', formulaire: 'F', code: '1', libelle: 'L1', etat: 'a-prouver', raison: 'r', appli: 1234, type_valeur: 'montant', n_ecritures: 2 },
+    { case: 'B', formulaire: 'F', code: '2', libelle: 'L2', etat: 'a-prouver', raison: 'r', appli: null, type_valeur: 'montant', n_ecritures: 0 },
+    { case: 'C', formulaire: 'F', code: '3', libelle: 'L3', etat: 'a-prouver', raison: 'r', appli: 3, type_valeur: 'nombre', n_ecritures: 0 },
+    { case: 'D', formulaire: 'F', code: '4', libelle: 'L4', etat: 'zero', raison: 'z', appli: 0, type_valeur: 'montant', n_ecritures: 0 }];
+  const base = { entite: 'soc', an: AN, an_liasse: AN, jeu: 'J', a_jour: true, total: 4, compte: { juste: 0, calcul: 0, zero: 1, a_prouver: 3 }, cases };
+  const ouv = new Set([`soc|${AN}|A`, `soc|${AN}|a-prouver`]);
+  const h = V.carteCases(base, ui2, ouv);
+  assert.ok(h.includes(ui2.esc(ui2.eur(1234))), 'montant en euros tel que lu'); assert.ok(!h.includes(ui2.esc(ui2.eur(12.34))));
+  assert.match(h, /montant non calculé/); assert.match(h, /3 · r/);
+  assert.match(h, /data-cp-case="A" open/); assert.match(h, /Lecture des écritures…/);
+  assert.doesNotMatch(h, /data-cp-case="B"/, 'case sans écriture : ne se déplie pas'); assert.doesNotMatch(h, /L4/, 'case à 0 : aucune ligne ajoutée');
+  assert.match(V.carteCases({ ...base, _detail: { A: { erreur: 'Calcul à refaire : recharge la page.' } } }, ui2, ouv), /cp-err">Calcul à refaire : recharge la page\./);
+  const hd = V.carteCases({ ...base, _detail: { A: { ecritures: [{ date: `${AN}-03-14`, lib: 'FRAIS X', etat: 'a-prouver', raison: 'sans pièce', lignes: [{ compte: '627000', debit: 1000, credit: 0 }], banque: null, pieces: [] }] } } }, ui2, ouv);
+  assert.match(hd, /14\/03<\/b> · FRAIS X/); assert.match(hd, /À prouver : sans pièce/);
+  // écran : lecture au premier dépliage seulement, erreur gardée au redessin, relue après fermeture
+  const js = readFileSync(new URL('../public/compta.js', import.meta.url), 'utf8');
+  assert.match(js, /if \(!t\.open\) \{ if \(dt\[cc\] && dt\[cc\]\.erreur\) delete dt\[cc\]; return; \}/);
+  assert.match(js, /if \(!dt\[cc\]\) lireCase\(/);
+  assert.match(js, /&case=\$\{encodeURIComponent\(cc\)\}&jeu=\$\{encodeURIComponent\(c\.jeu\)\}/);
 });
 
 test('E48K-2 : case juste seulement avec banque + pièce présente ; virement interne à prouver', async () => {
@@ -170,13 +220,18 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   assert.match(h, /class="cp-bar"/);
   assert.match(h, new RegExp(`${r.compte.a_prouver} à prouver`));
   assert.equal(cj.etat, 'juste');
-  assert.ok(h.includes(`data-cp="${ui.esc(K)}" open`), 'case ouverte gardée sous sa société et son année');
+  assert.ok(h.includes(`data-cp="${ui.esc(K)}" data-cp-case="${ui.esc(CJ)}" open`), 'case ouverte gardée sous sa société et son année');
   assert.doesNotMatch(V.carteCases({ ...r, entite: 'autre' }, ui, new Set([K])), / open>/, 'jamais ouverte chez une autre société');
-  assert.match(h, /Banque : ligne du 14\/03/);
-  assert.match(h, /Pièce : Releve mars\.pdf/);
+  assert.match(h, /Lecture des écritures…/, 'écritures lues au clic');
+  const dj = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, { ...deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d, caseDemandee: CJ, jeuDemande: r.jeu }));
+  const hc = V.carteCases({ ...r, _detail: { [CJ]: { ecritures: dj.ecritures } } }, ui, new Set([K]));
+  assert.match(hc, /Banque : ligne du 14\/03/);
+  assert.match(hc, /Pièce : Releve mars\.pdf/);
   assert.match(h, /par calcul<\/span>/);
-  assert.match(h, /Sans banque par nature/);
-  assert.match(h, /nom non lu \(facture-y-v1\)/);
+  const dc = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, { ...deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d, caseDemandee: CC, jeuDemande: r.jeu }));
+  const KC = `soc|${AN}|${CC}`, hcc = V.carteCases({ ...r, _detail: { [CC]: { ecritures: dc.ecritures } } }, ui, new Set([KC]));
+  assert.match(hcc, /Sans banque par nature/);
+  assert.match(hcc, /nom non lu \(facture-y-v1\)/);
   assert.match(h, new RegExp(`class="pap-plus cp-plus"[^>]*><summary>Voir les ${r.compte.a_prouver} cases à prouver`));
   // pannes et absences : dites, jamais de compteur
   assert.match(V.carteCases({ erreur: 'La base répond trop lentement.', detail: 'base 503 timeout', an: AN }, ui), /cp-err">La base répond trop lentement\.</);
@@ -190,7 +245,7 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   // même une ancienne réponse périmée avec compteurs n'affiche aucun ancien chiffre
   assert.doesNotMatch(V.carteCases({ ...r, a_jour: false, raisons_perime: ['x'] }, ui), /justes sur|cp-bar/);
   // échappement : un libellé lu n'injecte rien
-  const x = V.carteCases({ ...r, ecritures: { ...r.ecritures, 0: { ...r.ecritures[0], lib: '<img src=x>' } } }, ui, new Set([K]));
+  const x = V.carteCases({ ...r, _detail: { [CJ]: { ecritures: [{ ...dj.ecritures[0], lib: '<img src=x>', raison: '<b>r</b>' }] } } }, ui, new Set([K]));
   // pendant la lecture : aucune année devinée dans le titre
   assert.match(V.carteCases({ _enCours: true, an: AN + 1 }, ui), /Liasse · cases prouvées/);
   assert.doesNotMatch(V.carteCases({ _enCours: true, an: AN + 1 }, ui), new RegExp(String(AN + 1)));

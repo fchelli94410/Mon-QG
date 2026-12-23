@@ -75,7 +75,8 @@ export async function opComptaEtat(req, res, { send, guard }) {
     const an = q.get('an') ? Number(q.get('an')) : Number(aujourdhuiParis().slice(0, 4));
     // lot e48-carte-2 : erreur = vrai statut HTTP (503 base lente ou absente, 409 calcul changé, 500 illisible), phrase française dans « erreur »
     const { statut_http: code, ...o } = /** @type {any} */ (await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
-      estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS') }));
+      estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS'),
+      caseDemandee: q.get('case'), jeuDemande: q.get('jeu') })); // lot e48-carte-3 : écritures d'une case au clic
     return send(res, code || 200, o);
   }
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
