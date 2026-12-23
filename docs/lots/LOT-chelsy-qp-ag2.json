@@ -94,7 +94,7 @@
       "service_sature": "non testé dans ce lot : chargement inchangé (api/_compta_journal_entite.js), l'erreur remonte comme avant",
       "donnee_absente": "node --test tests/chelsy-qp-ag.test.js qp-ag-4 et qp-ag-7 ; node --test tests/chelsy-c2-sci-c.test.js C2-SCI-C-2"
     },
-    "tests": "npm test : résultat écrit après la fin de la suite",
+    "tests": "npm test sur ee271802 : node --test 8 788 tests, 8 547 réussis, 0 échec, 241 sautés (existants) ; puis tests/nuit.mjs en échec (« mail de Franck à lui-même », « rangement de nuit ») : même échec sur origin/main dans ce conteneur, hors du lot ; après fusion de recette : chelsy-qp-ag, chelsy-c2-sci-c 13/13, compta-lot51e 10/10, controle-lot 0 erreur",
     "controle_en_ligne": "après le robot Journal CHELSY 2025 (journal puis liasse), lire en base par clé exacte : aucune écriture QP pour la SCI en perte, statut « aucune écriture … à fournir … » ; QP prouvées au jour de l'AG inchangées ; cases 262, 294, 330, 350 « à prouver » ; rien modifié ni envoyé",
     "retour_arriere": "git revert du lot (fiche propre), puis relancer le robot Journal de l'entité",
     "version_journal": {
