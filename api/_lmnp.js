@@ -225,7 +225,7 @@ export function fichiersPropres(b, fichiers, catalogue, an) {
 // tant que la tâche n'est pas faite : l'outil ne dépend plus de la mémoire de Claude.
 const DOC_ATTENDU = /attestation|facture|relev[ée]|\bavis\b|appels? de (fonds|provisions)|contrat|justificatif|[ée]ch[ée]ancier|tableau d.amortissement|certificat|quittance|\bbail\b|documents?/i;
 // Reconnaître le bien dans un texte : champ « reconnaitre » de chaque bien (config/lmnp.json)
-const BIEN_DE = BIENS.filter((b) => b.reconnaitre).map((b) => [b.nomCourt, b.reconnaitre]);
+const BIEN_DE = siLu(() => BIENS.filter((b) => b.reconnaitre).map((b) => [b.nomCourt, b.reconnaitre])); // sans jeu privé : arrêt à l'usage (lot 72i)
 export function bienDe(texte) { for (const [b, re] of BIEN_DE) if (re.test(texte)) return b; return 'Tous les biens'; }
 export async function attendusMonQG() {
   const sortie = [];

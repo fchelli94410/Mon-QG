@@ -1,0 +1,224 @@
+{
+  "lot": "72i-essai-final",
+  "demande": [
+    "Étape 72, « fini quand » de docs/FEUILLE-DE-ROUTE.md : « 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base ». Choix de l'utilisateur sur la carte du 23/12 (15 h 58) : « Oui, laisser mon nom » : son nom reste, ceux des autres non. Cette partie : les deux derniers montants et un prénom, trouvés par les relecteurs avant le code, et l'essai bloquant final"
+  ],
+  "existant": "Les valeurs sont déjà en base et retirées de config/ (lots 72a à 72h, quatorze fichiers). Essais en place : 72e-4 (montants de lmnp et commun), 72g-3 et 72h-2 (valeurs retirées cherchées, avec le vrai jeu seulement), 72h-1 (adresses, téléphone, liens), 72f-3 (écarts). Deux montants restent (valeurs lues sur des avis de taxe) : config/fin-lmnp.json › impots_taxes.biens_a_part.montevrain.parts.2025.num et .den, ajoutés le 23/12 par un autre fil. Seul compta/preuves/impots-taxes.js les lit, au moment du calcul, appelé par l'appli (api/_compta_base.js), qui a le jeu ; les 25 autres lecteurs du fichier prennent d'autres blocs. Un prénom d'une autre personne reste dans une expression (config/lmnp.json › biens.id=arles.reconnaitre), écrit avec une classe de caractères. compta/preuves/fin-lmnp.js › EMPREINTE_CFG est calculée sur le fichier brut. Aucun essai ne regarde tous les fichiers de config/ pour les montants et les noms. tests/independance.test.js cherche les noms dans le code, pas dans config/ ; ses empreintes de noms (config/organisation.json › empreintes.personnes) sont réutilisées.",
+  "methode": "Comparé : A) chercher seulement les valeurs du jeu privé : ne voit pas une valeur nouvelle et se saute sans la clé, écarté seul (72g-3 et 72h-2 le font déjà) ; B) modèle de langue : payant et variable, écarté ; C) retenu, 0 € : un essai de forme, sans clé, sur chaque valeur et chaque clé de tous les config/*.json. Montants : nombres de 100 ou plus ou à décimales, nombre suivi ou précédé d'une monnaie, k, milliers séparés (espaces fines comprises, points), décimales dans une phrase, signe moins ; exceptions nommées par fichier, chemin exact et valeur exacte, avec la raison ; exception inutile = échec. Noms : une liste de prénoms courants, une civilité suivie d'un nom, les noms connus par empreinte ; mots permis nommés par chemin exact (rue, commerce, fondation, service de paiement). Le message ne dit jamais la valeur. Les deux montants : même mécanique que les quatorze fichiers. Comparé : a) un pourcentage arrondi : refusé par la règle comptable (fraction exacte) ; b) une exception dans l'essai : contraire à « 0 montant » ; c) retenu : config/fin-lmnp.json devient le quinzième fichier de config/prives.json (deux chemins), lu avec le jeu par api/_brut.js › FIN_LMNP_BRUT, que impots-taxes.js emploie à la place de sa lecture directe ; copie en base par ajout ; jeu chiffré et exemple inventé. Les autres lecteurs gardent leur lecture directe, permise par l'essai 72a-9 à une condition vérifiée : « biens_a_part » n'est écrit dans aucun autre fichier de api/, compta/, robots/ ou scripts/. Le calcul ne change pas. EMPREINTE_CFG ajoute l'empreinte du jeu (config/prives.json) à celle du fichier : une part corrigée en base refait les calculs, sans que le jeu soit nécessaire au chargement. Le prénom : l'expression entière du bien passe en base (un chemin de plus dans lmnp.json, nouvelle copie complète, ajout seulement) ; les lectures faites au chargement d'un module passent par siLu.",
+  "preuve_de_fin": "tests/config-sans-montant.test.js vert sur les réglages actuels ; rouge si on ajoute un montant ou un nom inventé, y compris dans une ligne permise ; passe sans la clé, donc jamais sauté ; lancé sur les réglages d'avant l'étape 72 (premier commit avant 72a), il voit les montants et les noms ; suite complète à 0 échec avec le vrai jeu et avec l'exemple ; réglage vidé plus vrai jeu = fichier d'avant à l'identique ; en ligne : quinze fichiers au journal, case 244 de 2025 inchangée au Classement suivant.",
+  "cas_reels": [
+    {
+      "cas": "Tous les config/*.json d'aujourd'hui",
+      "attendu": "aucun montant ni nom hors des exceptions nommées",
+      "piege": false
+    },
+    {
+      "cas": "Les mêmes fichiers avant l'étape 72 (perso, fci, chelsy, lmnp, commun, decisions-ecarts, tri)",
+      "attendu": "essai rouge sur chacun",
+      "piege": false
+    },
+    {
+      "cas": "Seuils de la loi (85 000 €, 3 000 €, 500 €) dans calendrier, fci, taxe-tva, decisions-compta",
+      "attendu": "permis par chemin et valeur exacte",
+      "piege": false
+    },
+    {
+      "cas": "Un vrai montant glissé dans une phrase déjà permise, ou à la place d'un seuil",
+      "attendu": "refusé",
+      "piege": true
+    },
+    {
+      "cas": "Fichiers de barèmes officiels (fiscalite, taux-bce)",
+      "attendu": "montants non cherchés, noms cherchés",
+      "piege": false
+    },
+    {
+      "cas": "Montant écrit « 4 321 » avec une espace fine, le même avec un point et deux décimales, « - 11,22 », « 12 CHF », « 42k »",
+      "attendu": "vu",
+      "piege": true
+    },
+    {
+      "cas": "Montant ou nom écrit dans une clé",
+      "attendu": "vu, la clé n'est pas dite dans le message",
+      "piege": true
+    },
+    {
+      "cas": "Expression de recherche avec {0,20}, \\d{3}",
+      "attendu": "sa syntaxe n'est pas prise pour un montant ; un montant réel dedans est vu",
+      "piege": true
+    },
+    {
+      "cas": "Phrase avec crochets sous une clé d'expression",
+      "attendu": "lue comme une phrase",
+      "piege": true
+    },
+    {
+      "cas": "Dates, années, pourcentages, versions 1.2.3, 27,94 %",
+      "attendu": "pas pris pour des montants",
+      "piege": true
+    },
+    {
+      "cas": "Son prénom et son nom, seuls ou après « M »",
+      "attendu": "permis, son choix",
+      "piege": false
+    },
+    {
+      "cas": "Prénom courant d'une autre personne, en majuscules, avec ou sans accent",
+      "attendu": "refusé",
+      "piege": false
+    },
+    {
+      "cas": "« Mme » ou « Maître » suivi d'un nom rare",
+      "attendu": "refusé",
+      "piege": false
+    },
+    {
+      "cas": "Saint-Maurice, ST MAURICE, écrit aussi en expression",
+      "attendu": "commune, permise ; « Maurice X » refusé",
+      "piege": true
+    },
+    {
+      "cas": "Rue André Benoît, abbé Pierre, Lydia, commerces au nom d'un prénom",
+      "attendu": "permis à leur chemin exact seulement",
+      "piege": true
+    },
+    {
+      "cas": "« Claude » (le logiciel)",
+      "attendu": "permis ; une personne de ce prénom ne serait pas vue : dit dans les limites",
+      "piege": true
+    },
+    {
+      "cas": "Nom d'une personne connue par son empreinte, sans civilité",
+      "attendu": "refusé",
+      "piege": false
+    },
+    {
+      "cas": "Exception devenue inutile, ou fichier renommé",
+      "attendu": "échec : à retirer",
+      "piege": false
+    },
+    {
+      "cas": "Liste où une entrée est insérée avant une exception (l'indice change)",
+      "attendu": "échec visible, l'auteur corrige l'indice ; jamais un montant laissé passer",
+      "piege": true
+    },
+    {
+      "cas": "Un autre fil ajoute un choix, une règle ou un fichier dans config/ pendant le lot",
+      "attendu": "essai relancé après la dernière fusion ; ensuite il bloque chez l'autre fil avec le chemin",
+      "piege": true
+    },
+    {
+      "cas": "Part de Montévrain 2025, calculée dans l'appli avec le jeu",
+      "attendu": "même fraction exacte, même montant au centime, avec sa source",
+      "piege": false
+    },
+    {
+      "cas": "La même part sans le jeu (robot GitHub, PC, poste)",
+      "attendu": "le module se charge ; arrêt à la lecture de la part, rendu « impôts en panne », jamais un montant ni « non prouvée » par erreur",
+      "piege": true
+    },
+    {
+      "cas": "Autre lecteur de fin-lmnp.json (25 fichiers)",
+      "attendu": "inchangé, ne touche pas aux repères vides ; un nouveau lecteur de « biens_a_part » fait échouer l'essai",
+      "piege": true
+    },
+    {
+      "cas": "Une part écrite plus tard pour 2026 en clair dans config/",
+      "attendu": "refusée par l'essai : nouvelle copie en base (procédure en tête de scripts/reglages-prives.mjs)",
+      "piege": true
+    },
+    {
+      "cas": "Année sans part, part recopiée d'une autre année",
+      "attendu": "à prouver, comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Seuils de la loi collés dans les lignes de la 2031, seuils du greffe, tolérances d'écart (500 et 1 000), arrondi « 1 € », « 0 € », plafonds, exemples chiffrés de texte public",
+      "attendu": "permis un par un avec la raison",
+      "piege": false
+    },
+    {
+      "cas": "Plafond de dépense d'une relecture (suivi.json) et part 88/315 (rapport de prix réduit)",
+      "attendu": "permis : ni un montant des comptes, ni un prix ; dit à la relecture",
+      "piege": false
+    },
+    {
+      "cas": "Nombres qui ne sont pas de l'argent (part en %, nuits maximum, port, ligne d'imprimé, taux de change, version)",
+      "attendu": "permis un par un avec la raison",
+      "piege": false
+    },
+    {
+      "cas": "Prénoms employés comme noms de commerces, en minuscules dans une expression",
+      "attendu": "vus sans la casse, permis à ce chemin ; un prénom ajouté à la même ligne est refusé",
+      "piege": true
+    },
+    {
+      "cas": "« me », « dr », « m » en minuscules dans une phrase ; « Msel » (abréviation de « mensuel » dans un libellé)",
+      "attendu": "pas pris pour une civilité ni un nom : civilités lues avec leur casse",
+      "piege": true
+    },
+    {
+      "cas": "Mail, pièce ou virement qui nomme le bien par ce prénom",
+      "attendu": "reconnu comme avant : même expression avec le jeu",
+      "piege": false
+    },
+    {
+      "cas": "Reconnaissance du bien sans le jeu (robots, PC)",
+      "attendu": "modules chargés ; arrêt à l'usage, jamais « aucun bien » en silence",
+      "piege": true
+    },
+    {
+      "cas": "Part corrigée en base (nouvelle empreinte, fichier config/fin-lmnp.json inchangé)",
+      "attendu": "calculs rangés jugés périmés et refaits",
+      "piege": true
+    },
+    {
+      "cas": "Prénom écrit avec une classe de caractères ou une lettre facultative dans une expression",
+      "attendu": "vu : la classe est dépliée sur sa première lettre",
+      "piege": true
+    },
+    {
+      "cas": "Nom d'une résidence, d'un commerce ou d'une salle qui ressemble à un nom de famille (motsLmnp, sansFacture)",
+      "attendu": "vérifiés un par un le 23/12 : une résidence d'Arles, des commerces ; permis",
+      "piege": true
+    },
+    {
+      "cas": "Recette, maintenance de nuit et poste sans la clé",
+      "attendu": "même résultat partout, jamais sauté",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "un config/ qui n'est pas du JSON fait échouer l'essai",
+    "service_sature": "aucun service appelé",
+    "donnee_absente": "liste d'empreintes vide ou dossier presque vide : essai rouge, jamais « rien trouvé » ; exception sans valeur exacte, ou pour un bloc entier : impossible, elle est comparée valeur par valeur ; ligne de fin-lmnp.json absente en base : construction arrêtée, ancienne version gardée"
+  },
+  "limites": "Pas vus par l'essai, écrits en tête du fichier : un entier sous 100, ou entre 1990 et 2099, sans monnaie ; un montant en toutes lettres ; un entier écrit seul en texte (« 4321 », comme un numéro de compte), même si c'est un montant ; un prénom rare ou un nom de famille seul, sans civilité et absent des empreintes ; « Claude » porté par une personne. Pour ceux-là : 72g-3 et 72h-2 avec le vrai jeu, et une recherche croisée faite à la main le 23/12 (aucun nom du jeu privé retrouvé dans config/). Seul config/ est couvert, comme le demande l'étape ; docs/, essais et commentaires du code : signalés au fil sécurité. Les empreintes de noms de config/organisation.json sont sans sel : un prénom essayé dans une liste s'y retrouve ; signalé au même fil. L'historique public garde les anciennes valeurs (dit sur la carte). Fiche refaite le 23/12 après le code, avec le oui de l'utilisateur sur la carte de 18 h 28 (« Oui, refais l'envoi ») : la première (commit 16d098e3, branche claude/project-thread-0vghby, gardée) citait dans un cas un montant inventé à décimales, refusé par controle-lot ; seuls ce montant et cette phrase changent.",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "72g en ligne le 23/12 à 17 h 45 (dix fichiers lus, aucune erreur) ; 72h relue « pro », envoyée en recette, à voir en ligne avant de demander la coche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/fin-lmnp.json et compta/preuves/impots-taxes.js sont ceux du fil LMNP : deux valeurs et une ligne de lecture changées ; comparaison refaite après la dernière fusion ; part de 88c678fa"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "ajout en base permis par le oui de la carte du 23/12 ; clé de test à la recette"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "bloquer un autre fil pour un faux positif : le message donne le chemin, une exception s'ajoute avec sa raison et se voit à la relecture"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : config/ rempli gagne sur le jeu, la ligne en base reste"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agents indépendants (Sonnet), a5ebf148fc6608651 puis a21b23baed6163136 pour le verdict, 23/12",
+    "verdict": "pro",
+    "avis": "Premier avis : « non », deux montants restaient dans config/fin-lmnp.json ; plan changé pour les sortir. Second avis : « pro ». Remarques prises : empreinte des réglages de fin d'année liée au jeu, essais à adapter, prénom écrit dans une expression sorti lui aussi, classes de caractères dépliées, mots ressemblant à des noms vérifiés un par un, empreintes sans sel signalées."
+  }
+}

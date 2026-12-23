@@ -13,6 +13,7 @@
 import { rapprocherDevise } from './_facture_controle.js';
 import { normFournisseur } from './_boite_arrivee.js';
 import { LMNP as CONFIG_LMNP, MOTS_UTILISATEUR } from './_config.js';
+import { PriveNonLu } from './_prive.js';
 
 /** Tolérance d'un rapprochement en euros : zéro centime (V5). */
 export const TOLERANCE_EUROS_CENTIMES = 0;
@@ -159,7 +160,9 @@ const ALIAS = [[/anthropic|claude\.ai/, /anthropic|claude/i], [/openai|chatgpt/,
 // contiennent l'un d'eux (« saintmaurice », « lehavre »). « St Maurice » est coupé en « st » (trop court) et « maurice » (retiré).
 // Les fournisseurs listés dans `reconnaitre` (Citya, Cleerz…) restent des tiers : ce sont de vrais fournisseurs.
 const MOTS_BIENS = new Set((CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien').flatMap((b) => plat(b.nomCourt).split(/[^a-z0-9]+/)).filter((w) => w.length >= 3));
-const RE_BIENS = (CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien' && b.reconnaitre).map((b) => b.reconnaitre);
+// Lot 72i : robot sans jeu privé : le nom court du bien suffit, seuls comptent ici les mots qui le contiennent (motDeBien).
+export const reDuBien = (b) => { try { return b.reconnaitre; } catch (e) { if (!(e instanceof PriveNonLu)) throw e; return new RegExp(plat(b.nomCourt).replace(/[^a-z0-9]+/g, '.?'), 'i'); } };
+const RE_BIENS = (CONFIG_LMNP.biens || []).filter((b) => b.type === 'bien').map(reDuBien).filter(Boolean);
 /** Mot qui nomme un bien (« arles », « courbevoie », « stmaurice »…). @param {string} w */
 export const motDeBien = (w) => MOTS_BIENS.has(w) || (RE_BIENS.some((re) => re.test(w)) && [...MOTS_BIENS].some((m) => w.includes(m)));
 const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w) && !BRUIT_CATEGORIE.test(plat(w)) && !motDeBien(plat(w)));
