@@ -2,7 +2,9 @@ Verdict : pro
 
 Relecture indépendante du lot chelsy-qp-ag par le relecteur Sonnet C24 (ni auteur, ni expert-comptable de la règle).
 Base relue : f941d4c5ff2f343f0d2cc9c5ec4e3f9498880243
-Dernier commit de code relu : fe8b11d5398075cff10708b52628f3eec1e26951
+Dernier commit de code relu : 89a729e62c14e99192415df1fad68002cfc9e30f
+Fusion de recette 89a729e62c14e99192415df1fad68002cfc9e30f relue « pro » : un seul conflit (tests/regles-choix.json), résolu par le côté recette tel quel plus la ligne de la règle chelsy-qp-sci-decision-ag ; rien d'autre ajouté.
+Avant : relecture jusqu'à fe8b11d5398075cff10708b52628f3eec1e26951
 Première relecture jusqu'à d9c48b9de48422cfc56ddc71dc65e27d62a37f02 ; puis relecture de d9c48b9..fe8b11d (texte de source d'une règle complété par l'article 1844-1 du Code civil, empreinte de la règle) : « pro », aucun calcul changé, aucune valeur réelle ajoutée.
 
 GRAVE : aucun.
