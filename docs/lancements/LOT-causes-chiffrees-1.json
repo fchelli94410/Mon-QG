@@ -1,0 +1,148 @@
+{
+ "lot": "causes-chiffrees-1",
+ "demande": [
+  "Garder en privé la vraie cause quand un appel de robot échoue, puisque les journaux publics de GitHub ne montrent plus que des phrases fixes"
+ ],
+ "existant": "Déjà en service pour robots-sites, robot-ohm, lmnp-pointage et sauvegarde (D104, C115, accord de l'utilisateur) : scripts/verrouiller.sh chiffre un dossier avec la clé publique config/sauvegarde-cle-publique.pem, l'archive part en pièce jointe du passage, seule la clé privée de l'utilisateur la rouvre (scripts/deverrouiller.sh). Les appels des robots visés (memoire, controles-nuit, bilan-nuit, tri-mails, tri-claude, chiffres-prets, pieces, surveillance) passent par scripts/lire-qg.sh, ceux de la voie lente des pièces compris (robots/pieces-lent.mjs par robots/qg.mjs). Hors du lot, dit : maintenance, agenda-du-jour, commun, ecran, pointage-run, robots/t6.mjs et l'appel direct de secours des alertes.",
+ "methode": "Trois refus avant code (causes-chiffrees deux fois, puis ce lot une fois) avaient la même cause : une règle qui devine quelles réponses sont des échecs, alors que l'appli en a des dizaines de formes (erreur seule, mails_erreur, scans.erreur, erreurs[], refuses[], statut « Raté »). Cette règle est SUPPRIMÉE, le morceau 2 aussi : tout ce que Mon QG répond aux robots visés est gardé, réussi ou non ; rien n'est trié, donc rien n'est oublié. Exposition : même clé et même protection que la sauvegarde de nuit, qui part déjà ainsi avec la base ; en plus de la sauvegarde, le texte des mails à trier. Les liens temporaires (valeur de « url ») sont remplacés par « [lien] » dans la copie gardée. Trois façons comparées. A) cause en base, masquée (lot cause-privee-2, deux « non », puis avis « non » sur cause-texte) : il faut reconnaître tout secret, ce que les règles de masquage ne garantissent pas, et la base saturée est justement une des pannes. B) journaux Vercel : gardés trop peu de temps. C) RETENUE : pièce jointe chiffrée, code déjà éprouvé, 0 €, aucun appel ni écriture en plus chez Mon QG, rien à masquer. Prix de C, assumé : la cause ne se lit que sur le PC de l'utilisateur, avec sa clé privée ; un fil le fait par une commande sur ce PC, sans voir la clé, seulement PC allumé. 1) scripts/lire-qg.sh : seulement si QG_CAUSES=1 (posé par les robots visés, jamais par les tests) et si ${RUNNER_TEMP:-} n'est pas vide, chaque réponse reçue de Mon QG, essai raté ou réponse rendue, est écrite dans $RUNNER_TEMP/qg-causes/, un fichier par essai au nom fait de l'heure et de numéros seulement : heure, QUOI (op, quoi, table seulement), numéro d'essai, code HTTP et code de curl, puis la réponse ; au-delà de 1 Mo, le début et la fin (500 Ko chacun), avec « tronqué » et la taille d'origine. 50 Mo au plus par job : au-delà, un fichier « trop » le dit et compte ce qui manque. La réponse du service de jetons GitHub n'est jamais gardée, ni le jeton, ni le corps envoyé, ni les autres arguments. Écriture ratée (disque plein, dossier refusé) : ignorée, tout le bloc rendu muet ({ …; } 2>/dev/null), même sortie et même code qu'avant. Hors GitHub : rien. 2) .github/actions/causes/action.yml (action locale, un seul endroit) : si le dossier existe et n'est pas vide, il est renommé (un appel resté en route n'y écrit plus), puis scripts/verrouiller.sh, puis envoi des seuls fichiers *.tgz.enc et *.cle.enc en pièce jointe « causes-<job>-<numéro de matrice>-<essai du passage> » gardée 7 jours, seulement si le chiffrement a réussi. Dossier vide : rien n'est envoyé. 3) dans chaque job qui appelle scripts/lire-qg.sh, directement ou par un script Node qui charge robots/qg.mjs (job « lent » de pieces.yml), QG_CAUSES: '1' dans l'env du job et une dernière étape « Garder les causes, chiffrées » : if: always(), continue-on-error: true, timeout-minutes: 2 ; la copie partielle du dépôt prend scripts, config et .github/actions. Dernière étape : elle vient après l'alerte, ne la retarde pas et ne change pas la couleur du passage ; la durée maximale de chaque job visé est relevée de 2 minutes, celles de l'étape ajoutée, pour qu'elle ne coupe jamais un pire cas déjà compté. Hors du lot, écrits dans la liste fermée : sauvegarde.yml (tenu par un autre fil) et maintenance.yml (un agent avec Bash y tourne et pourrait changer la clé ou le script avant le chiffrement ; ce job lance aussi les tests ; il n'a que deux appels, et reste à la phrase fixe). 4) test bloquant : tout job qui appelle lire-qg.sh (ecran-t6 de memoire compris), par son texte ou par un script Node qui importe qg.mjs ou lance lire-qg.sh, a cette étape en dernier, avec les dossiers copiés, sauf une liste fermée avec sa raison ; aucune autre pièce jointe ne prend qg-causes ; l'action elle-même est lue : envoi seulement si le chiffrement a réussi, un seul dossier envoyé ; le contrôle existant « aucun envoi sans chiffrement » (tests/journaux-publics.test.js) lit aussi .github/actions. Tests existants adaptés sans baisser ce qu'ils contrôlent : tests/pieces-reprise.test.js (il découpe le script d'une étape jusqu'à un commentaire placé après le job : borne remplacée par la fin de l'étape), et ceux qui écrivent une durée exacte (tests/scans.test.js, tests/t6-ecran.test.js).",
+ "preuve_de_fin": "Essais rouges puis verts ; archive faite par la vraie action jouée ici avec une clé d'essai, rouverte, cause retrouvée entière ; recherche de la réponse factice dans la sortie publique et dans l'archive fermée : 0. Fini en vrai seulement quand une archive d'un passage réel a été ouverte sur le PC avec la clé privée, sans la montrer.",
+ "cas_reels": [
+  {
+   "cas": "base 503 avec un message contenant une ligne de table",
+   "attendu": "phrase fixe au journal ; message entier dans l'archive chiffrée",
+   "piege": false
+  },
+  {
+   "cas": "six essais : cinq ratés puis réussi",
+   "attendu": "cinq causes gardées, robot vert, réponse rendue inchangée",
+   "piege": true
+  },
+  {
+   "cas": "réponse 200 avec seulement erreur (pieces-lent-url), avec mails_erreur sous ok: true, scans.erreur, erreurs[], refuses[], statut « Raté »",
+   "attendu": "gardée comme toutes les autres ; réponse rendue à l'octet près",
+   "piege": true
+  },
+  {
+   "cas": "passage sans aucun échec, ou délai dépassé normal (tri des mails)",
+   "attendu": "une pièce jointe chiffrée quand même, 7 jours : sa présence ne veut pas dire panne ; aucun effet sur le robot",
+   "piege": true
+  },
+  {
+   "cas": "tri de secours : la réponse contient le texte des mails",
+   "attendu": "gardée chiffrée ; jamais au journal public",
+   "piege": true
+  },
+  {
+   "cas": "appel resté en route qui écrit pendant le chiffrement",
+   "attendu": "il écrit hors du dossier envoyé ; seuls les fichiers chiffrés partent",
+   "piege": true
+  },
+  {
+   "cas": "lien de téléchargement temporaire dans la réponse",
+   "attendu": "remplacé par [lien] dans la copie ; intact dans la réponse rendue",
+   "piege": true
+  },
+  {
+   "cas": "voie lente des pièces : appels faits depuis Node",
+   "attendu": "causes gardées et envoyées comme les autres",
+   "piege": true
+  },
+  {
+   "cas": "tests qui démarrent lire-qg.sh sur GitHub (recette, maintenance)",
+   "attendu": "QG_CAUSES absent : aucune fausse cause écrite",
+   "piege": true
+  },
+  {
+   "cas": "page HTML d'erreur, réponse vide, réponse coupée au milieu, délai dépassé",
+   "attendu": "ce qui est arrivé est gardé, avec le code",
+   "piege": true
+  },
+  {
+   "cas": "service de jetons GitHub refusé, ou 200 avec un corps bizarre",
+   "attendu": "seulement « jeton refusé », jamais son corps",
+   "piege": true
+  },
+  {
+   "cas": "corps envoyé (--poste) ou argument contenant du privé",
+   "attendu": "jamais dans l'archive ; QUOI ne prend que op, quoi, table",
+   "piege": true
+  },
+  {
+   "cas": "réponse de plusieurs Mo ; boucle de plusieurs centaines d'appels",
+   "attendu": "1 Mo par fichier, début et fin gardés, 50 Mo en tout, le manque compté et dit",
+   "piege": true
+  },
+  {
+   "cas": "deux appels en même temps dans la même étape",
+   "attendu": "deux fichiers, aucun écrasé",
+   "piege": true
+  },
+  {
+   "cas": "chiffrement raté : clé absente, openssl absent",
+   "attendu": "rien n'est envoyé, passage de la même couleur",
+   "piege": true
+  },
+  {
+   "cas": "copie du dépôt ratée (jobs d'alerte, continue-on-error)",
+   "attendu": "action introuvable : étape ignorée, alerte déjà partie",
+   "piege": true
+  },
+  {
+   "cas": "job en matrice (pièces) et passage relancé",
+   "attendu": "noms différents, pas de collision",
+   "piege": true
+  },
+  {
+   "cas": "passage coupé par sa durée ou annulé",
+   "attendu": "étape jouée quand même si GitHub le permet ; sinon rien, jamais en clair",
+   "piege": true
+  },
+  {
+   "cas": "tri-claude : l'agent lit des mails dans le même job",
+   "attendu": "l'étape de chiffrement est la dernière ; l'agent n'a ni Bash ni écriture (contrôlé par le test)",
+   "piege": true
+  },
+  {
+   "cas": "lire-qg.sh lancé sur un PC ou dans les tests, sans QG_CAUSES",
+   "attendu": "rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "dossier RUNNER_TEMP en lecture seule ou disque plein",
+   "attendu": "aucun message nouveau au journal, même code de sortie",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "gardée telle quelle, bornée ; rendue ou refusée comme aujourd'hui",
+  "service_sature": "chaque essai raté gardé ; aucun appel en plus vers Mon QG ; envoi de la pièce jointe raté = passage inchangé",
+  "donnee_absente": "aucun appel parti = aucun dossier = aucune pièce jointe ; clé publique absente = rien n'est envoyé"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a1952e9cf3ea928da (indépendant, lecture seule)",
+  "verdict": "pro",
+  "avis": "Avis favorable : garder toutes les réponses supprime l'oubli lié au tri, et aucun chemin trouvé ne les fait sortir en clair. La mention « aucune exposition nouvelle » était à corriger (liens temporaires, texte des mails à trier). Deux points mineurs : marquer les réponses tronquées et élargir le test aux scripts qui appellent directement la reprise. Les trois sont repris dans la méthode ci-dessus."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journaux-tri-maintenance fini sur la même branche (c331050e) ; plus aucun robot concerné ne montre la cause au public"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "lire-qg.sh et les robots relus par ce seul fil ; sauvegarde.yml pas touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée de l'appli lue ni écrite en plus ; clé publique déjà au dépôt ; pièces jointes d'un dépôt public : gratuites"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "fuite en clair : envoi seulement si le chiffrement a réussi, et verrouiller.sh vide le dossier avant ; panne ajoutée : dernière étape, continue-on-error, écriture sans effet sur le code de sortie"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : les robots reviennent à la phrase fixe seule ; pièces jointes effacées seules après 7 jours"
+  }
+ }
+}

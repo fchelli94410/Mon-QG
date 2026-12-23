@@ -18,7 +18,9 @@ concurrency:
 jobs:
   preparer:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 47
+    env:
+      QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,3 +42,8 @@ jobs:
             [ "$(echo "$R" | jq -r .etat 2>/dev/null)" = "panne" ] && { echo "::error::$S $A en panne"; OK=0; }
           done < <(echo "$L" | jq -r '.liste[] | if type == "object" and (.s | type) == "string" and (.s | test("\\A[a-z][a-z0-9_-]{0,19}\\z")) and (.an | tostring | test("\\A20[0-9]{2}\\z")) then "\(.s) \(.an)" else "?" end' 2>/dev/null)
           [ "$OK" = 1 ]
+      - name: Garder les causes, chiffrées
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ./.github/actions/causes
