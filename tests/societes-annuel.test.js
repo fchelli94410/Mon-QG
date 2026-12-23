@@ -296,7 +296,7 @@ testD('S1 : relevé sans nom de fichier → pièce « à vérifier » et point �
   assert.ok(t.points.some((p) => /sans nom de fichier/.test(p.titre)));
 });
 
-testVraisSocietes('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du 04/06/2026 = comptes (perte 41 421,75 € en autres réserves)', async () => {
+testVraisSocietes('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du 04/06/2026 = comptes (perte en autres réserves)', async () => {
   const { balanceVersComptes } = await import('../api/_liasse_is.js');
   const r = liasseSociete(FCI, 2025, null);
   const comptes = balanceVersComptes(FCI.liasse.annees['2025'].balance).comptes;

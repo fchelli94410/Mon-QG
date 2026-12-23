@@ -35,7 +35,7 @@ test('C1 (1) : compte excédent Chelsy : le motif reconnaît les deux façons de
   assert.ok(!plat('2026-11-30 - Relevé 011 compte courant 60305135245 - Chelsy Invest.pdf').includes(plat(c.motif)));
 });
 
-testVraisSocietes('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100 1 585,20 €) reprise au 01/01/2026 vers 622600', async () => {
+testVraisSocietes('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100) reprise au 01/01/2026 vers 622600', async () => {
   const { extournesCoupure } = await import('../api/_ecritures.js');
   const cfg = configLue('chelsy.json');
   const pcg = JSON.parse(readFileSync(new URL('../config/plan-comptable-societe.json', import.meta.url), 'utf8'));
@@ -77,7 +77,7 @@ test('C1 (3) : virements des SCI Les Trois M et Le Trident rangés en compte cou
   assert.equal(v.aClasser.length, 1);
 });
 
-testVraisSocietes('C1 (5) : 2025 de Chelsy close = PV d’AG signé lu (bénéfice 4 348,76 € = grand livre), affectation reprise au 01/01/2026', async () => {
+testVraisSocietes('C1 (5) : 2025 de Chelsy close = PV d’AG signé lu (bénéfice = grand livre), affectation reprise au 01/01/2026', async () => {
   const { anneesClosesSociete } = await import('../api/_compta_tresorerie_societe.js');
   const { aNouveaux, resultatDe } = await import('../api/_ecritures.js');
   const cfg = configLue('chelsy.json');
