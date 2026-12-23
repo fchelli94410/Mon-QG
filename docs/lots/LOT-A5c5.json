@@ -1,0 +1,62 @@
+{
+ "lot": "A5c5",
+ "objet": "Statut du loueur en meublé : règle relue pour les revenus 2026",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant ae013df8df0a6e455",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "e550be16f2680e581003d1bcbac84dede21279cc",
+ "relu": "0fe845a9abbbe0f42bfa291c5e73acc817bbaf04",
+ "rapport": "docs/lots/LOT-A5c5-relecture.md",
+ "rapport_sha256": "97488a0afdbe04815970628248cba8b939faf0ff4ef9a2b840255355817ffd39",
+ "regles_comptables": "aucune : seuils et comparaison inchangés ; la règle fiscale déjà en place est seulement déclarée relue pour 2026, source écrite dans config/fiscalite.json",
+ "fin": {
+  "points": [
+   {
+    "demande": "Règle du statut du loueur en meublé (professionnel ou non) relue pour les revenus 2026 dans config/fiscalite.json, avec son test",
+    "fait": true,
+    "preuve": "config/fiscalite.json ; tests/compta-lotA5c3.test.js, test « A5c5 : 2026 relue »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Exercice 2026 en cours : ni avis ni déclaration 2026",
+    "fait": true,
+    "preuve": "tests/compta-lotA5c3.test.js, test « A5c5 : 2026 relue »"
+   },
+   {
+    "cas": "Exercice 2026 avec avis et déclaration inventés, mêmes seuils qu'en 2025",
+    "fait": true,
+    "preuve": "tests/compta-lotA5c3.test.js, test « A5c5 : avis et déclaration présents »"
+   },
+   {
+    "cas": "Exercice pas encore relu (2027, 2024)",
+    "fait": true,
+    "preuve": "tests/compta-lotA5c3.test.js, test « règle : version à jour citée » (2024 et 2027)"
+   },
+   {
+    "cas": "Changement de la loi de finances pour 2026 (art. 53 : non-résidents)",
+    "fait": true,
+    "preuve": "config/fiscalite.json › statutLoueurMeuble.source ; tests/compta-lotA5c3.test.js, test « A5c5 : 2026 relue »"
+   },
+   {
+    "cas": "Loi de finances pour 2027, pas encore promulguée, qui changerait les revenus 2026",
+    "fait": true,
+    "preuve": "config/fiscalite.json › statutLoueurMeuble.controle ; tests/compta-lotA5c3.test.js, test « A5c5 : 2026 relue »"
+   },
+   {
+    "cas": "Résultat 2025 déjà rangé",
+    "fait": true,
+    "preuve": "tests/compta-lotA5c3.test.js, test « A5c5 : avis et déclaration présents » ; tests/compta-lotA5c4.test.js, montants 2025 inchangés"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA5c3.test.js, test « panne » : statut « à prouver », raison écrite",
+   "service_sature": "tests/compta-lotA5c3.test.js, test « panne » : rien n'est affirmé, le reste est rangé",
+   "donnee_absente": "tests/compta-lotA5c3.test.js, test « A5c5 : 2026 relue » : sans avis ni déclaration, 2026 reste « à prouver »"
+  },
+  "tests": "Suite complète sur le commit relu : 7257 réussis, 0 échec, 140 sautés ; syntaxe, eslint, tsc et scripts verts",
+  "retour_arriere": "git revert du lot : 2026 redevient « pas relue pour cet exercice » ; aucune donnée à défaire",
+  "controle_en_ligne": "Après « Journal de banque » 2026 : plus de ligne « pas relue pour cet exercice » ; jeu statutbic 2026 « à prouver » ; 2025 inchangé"
+ }
+}

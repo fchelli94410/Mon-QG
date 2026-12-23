@@ -1,0 +1,82 @@
+{
+  "lot": "fait-lu-2",
+  "objet": "Un scan lu par deux agents n'est plus refusé à cause du texte deviné par la reconnaissance de caractères",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agent Sonnet indépendant a259b83d1d73a2100",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "6c1e6375977a1c5e4d3bd7dc6a5475fd6f133095",
+  "relu": "9a14bfeb3a7c2fe0211dc5c0a367db115273b0d7",
+  "rapport": "docs/lots/LOT-fait-lu-2-relecture.md",
+  "rapport_sha256": "bcaa6abda62fca1ec0e354425495fa42879c21e82ef79a48e2666caee0bb9856",
+  "regles_comptables": "aucune : outil de rangement, aucun calcul ne lit ces faits",
+  "fin": {
+    "points": [
+      {
+        "demande": "Un scan dont le texte rangé vient de la reconnaissance de caractères ne fait plus refuser un fait lu par deux agents : il est rangé « texte non vérifié »",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » : scan rangé, texte_verifie faux"
+      },
+      {
+        "demande": "Le vrai texte d'un PDF reste comparé mot pour mot, et une phrase absente reste un refus",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » et test « phrase contre le texte rangé » : phrase absente refusée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Reçu scanné, texte rangé complet mais issu de la reconnaissance de caractères, phrases lues à l'œil par deux agents",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (scan, phrases absentes)"
+      },
+      {
+        "cas": "PDF avec son vrai texte, phrases présentes",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (premier contrôle : vérifié)"
+      },
+      {
+        "cas": "PDF avec son vrai texte, une phrase absente",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (texte « autre » refusé)"
+      },
+      {
+        "cas": "Texte rangé sans indication d'origine (ancien enregistrement)",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (origine absente, origine inconnue)"
+      },
+      {
+        "cas": "Scan dont le texte reconnu contient par chance toutes les phrases",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (phrases présentes par chance)"
+      },
+      {
+        "cas": "Scan dont une valeur déclarée diffère de la phrase recopiée, ou lectures différentes",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (valeur différente, lectures différentes : refus)"
+      },
+      {
+        "cas": "PDF mêlant un peu de vrai texte et du texte reconnu ajouté à la suite (« === Lu par OCR === »)",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (mêlé)"
+      },
+      {
+        "cas": "PDF « cherchable » : texte reconnu par le scanner, présenté comme du vrai texte",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » : phrase absente du vrai texte refusée ; limite écrite dans le code et la relecture"
+      },
+      {
+        "cas": "Texte trop long coupé au rangement, phrase au-delà de la coupure",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js, test « lot fait-lu-2 » (coupé)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fait-lu.test.js, test « lot fait-lu-2 » (coupé, origine inconnue) et « texte incomplet = non vérifié »",
+      "service_sature": "lecture de la base avant toute écriture, code inchangé (test du lot fait-lu-1)",
+      "donnee_absente": "test « bilan, procès-verbal et reçu lus à deux » : sans texte rangé, texte_verifie faux"
+    },
+    "tests": "suite complète lancée sur la version fusionnée avant l'envoi : 0 échec exigé",
+    "retour_arriere": "git revert du commit de code ; aucun fait rangé n'est modifié",
+    "controle_en_ligne": "relancer l'appel du reçu refusé le 23/12 : ok, texte_verifie faux, puis « deja » au second appel"
+  }
+}

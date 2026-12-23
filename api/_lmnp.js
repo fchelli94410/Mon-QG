@@ -19,7 +19,7 @@ import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites, fondsTravauxEnCharge } from './_controles.js'; import { seuilsLMNP } from './_controles_compta.js'; // 06/12 (L13)
-import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
+import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js'; import { ansReportLmnp, valeurFiscale } from './_fiscalite.js';
 import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete, PRENOM, DEPOT } from './_config.js';
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
@@ -742,7 +742,7 @@ async function fecFCIDe(at, an, sourcesNonLues) {
       const y = /(?<!\d)(20\d\d)(?!\d)/.exec(String(r.Nature || ''));
       if (!y) { sansAnnee += m; deficitsParAn.push({ an: null, montant: m }); return; }
       // 04/12 (audit LMNP-H7) : un déficit s'impute sur les 10 années qui suivent ; au-delà, il est perdu
-      if (an - Number(y[1]) > 10) { if (m) infos.push(`Déficit de ${y[1]} (${(m / 100).toLocaleString('fr-FR')} €) perdu : plus imputable en ${an} (règle des 10 ans).`); return; }
+      if (an - Number(y[1]) > ansReportLmnp()) { if (m) infos.push(`Déficit de ${y[1]} (${(m / 100).toLocaleString('fr-FR')} €) perdu : plus imputable en ${an} (règle des ${ansReportLmnp()} ans).`); return; }
       deficitsParAn.push({ an: Number(y[1]), montant: m });
     } else if (/amortissement/i.test(r.Nature)) {
       ard += m;
@@ -751,7 +751,7 @@ async function fecFCIDe(at, an, sourcesNonLues) {
     }
     else erreurs.push(`${ou} : nature inconnue « ${r.Nature ?? ''} » (« Déficits antérieurs (AAAA) » ou « Amortissements reportés »)`); // 04/12 (audit 2, G4)
   });
-  if (sansAnnee > 0) infos.push("Année d'origine des déficits à préciser : écrire une ligne par année dans l'onglet Reports (« Déficits antérieurs (2019) »…) pour appliquer la règle des 10 ans.");
+  if (sansAnnee > 0) infos.push(`Année d'origine des déficits à préciser : écrire une ligne par année dans l'onglet Reports (« Déficits antérieurs (2019) »…) pour appliquer la règle des ${ansReportLmnp()} ans.`);
 
   const liste = [...biens.values()].map((b) => ({
     ...b, avantAmort: b.recettes - b.charges, apresAmort: b.recettes - b.charges - b.amort,
@@ -798,13 +798,13 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   const dC = biens.reduce((s, b) => s + b.charges, 0);
   const R = ch.total.recettes + dR, C = ch.total.charges + dC;
   // 04/12 (audit 6) : mêmes paramètres que le moteur principal, année comprise (sinon un déficit de N-10 passe en N+1)
-  if (!Number.isInteger(ch.an)) throw new Error('projeter : année des chiffres absente (règle des 10 ans des déficits)');
+  if (!Number.isInteger(ch.an)) throw new Error(`projeter : année des chiffres absente (règle des ${ansReportLmnp()} ans des déficits)`);
   const f = fiscalite(R - C, ch.total.amort, (ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard, ch.an);
   const erreurs = [...(ch.erreurs || [])], autocontrole = ch.autocontrole || null, coherence = ch.coherence || [], sourcesNonLues = ch.sourcesNonLues || []; // audit 6/7/8 : erreurs, autocontrôle, écarts et sources non lues
   const impotIR = Math.round(f.imposable * tauxIR / 100);
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
-    tmi: tauxIR, ps: PRELEVEMENTS_SOCIAUX, biens,
+    tmi: tauxIR, ps: PRELEVEMENTS_SOCIAUX, seuilLMP: valeurFiscale('statutLoueurMeuble', 'seuilRecettes'), biens,
     fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt

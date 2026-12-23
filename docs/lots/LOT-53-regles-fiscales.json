@@ -1,0 +1,166 @@
+{
+  "lot": "53-regles-fiscales",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a3008b3bd49b04e10 et afca9a8cff12f26bb",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : les valeurs passent du code à la configuration, sans changer un seul calcul ni un seul résultat ; les textes officiels sont cités dans config/fiscalite.json",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 53 : mises à jour : nouvelle loi = règle + test (la partie « nouveau format de relevé » est un second lot, 53-format-releve)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : 10 tests verts, dont 13 défauts de config et environ 110 endroits du code vus rouges avant ; le nouveau format de relevé est dans le lot 53-format-releve"
+      },
+      {
+        "demande": "Fini quand : chaque taux ou seuil fiscal est en config avec article et date",
+        "fait": true,
+        "preuve": "config/fiscalite.json : chaque règle avec source, article, verifieLe et annees ; tests/regles-fiscales.test.js : « config réelle : chaque règle a un texte officiel et son article… » et « code réel : aucun taux ni seuil fiscal écrit hors de config/fiscalite.json »"
+      },
+      {
+        "demande": "Fini quand : un test refuse une règle sans source",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « une règle sans source précise, sans date, future ou sans années est refusée… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Règle de la config avec un texte et son article (« CGI art. 219 »)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « config réelle : chaque règle a un texte officiel et son article… »"
+      },
+      {
+        "cas": "Règle dont la source est une notice, un site ou « loi de finances 2026 » sans article",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « une règle sans source précise, sans date, future ou sans années est refusée… »"
+      },
+      {
+        "cas": "Règle sans source, sans date, avec une date impossible ou dans le futur, ou sans années",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « une règle sans source précise, sans date, future ou sans années est refusée… »"
+      },
+      {
+        "cas": "Loi de finances en discussion (loiFinances)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « une règle sans source précise, sans date, future ou sans années est refusée… »"
+      },
+      {
+        "cas": "Seuil déplacé en centimes dans le code (2 300 000) et en euros dans la config (23 000)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « chaque limite garde son sens : égal au seuil, puis un centime au-dessus »"
+      },
+      {
+        "cas": "Sens de la comparaison différent selon la règle : acompte de CFE dû dès 3 000 € (égal compris), acompte d'IS dû seulement au-dessus de 3 000 €",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « chaque limite garde son sens : égal au seuil, puis un centime au-dessus »"
+      },
+      {
+        "cas": "Même nombre, deux règles : 3 000 € pour l'IS et pour la CFE",
+        "fait": true,
+        "preuve": "deux règles séparées, cfeAcompte et acomptesIS, chacune avec son article ; « chaque limite garde son sens : égal au seuil, puis un centime au-dessus »"
+      },
+      {
+        "cas": "Seuil de loueur professionnel et seuil d'affiliation sociale, tous deux 23 000 €",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « chaque limite garde son sens : égal au seuil, puis un centime au-dessus » : api/_controles_compta.js lit seuilRecettes"
+      },
+      {
+        "cas": "Seuil recopié dans un texte d'écran (« 23 000 € », « 42 500 premiers euros », « 152 500 € »)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « textes : écrits depuis la config, mot pour mot comme avant » et « écrans : valeur envoyée par l’appli… »"
+      },
+      {
+        "cas": "Limite de nuits de la résidence principale : 120, que la commune peut abaisser à 90",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « chaque limite garde son sens : égal au seuil, puis un centime au-dessus » : 120, et 90 quand le réglage du bien le dit"
+      },
+      {
+        "cas": "Nombre technique égal à un seuil (attente de 3 000 ms, 15 000 ms, 60 000 ms)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « recherche : ce qui est vu et ce qui ne l’est pas »"
+      },
+      {
+        "cas": "Constante technique nommée SEUIL ou PLAFOND (heures, ressemblance de textes, lignes lues)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « code réel : aucun taux ni seuil fiscal écrit hors de config/fiscalite.json » : liste fermée, exception inutile refusée"
+      },
+      {
+        "cas": "Développeur qui ajoute demain « const SEUIL_X = 12345 » dans un calcul",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « recherche : ce qui est vu et ce qui ne l’est pas »"
+      },
+      {
+        "cas": "Seuil cité dans un commentaire du code",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « recherche : ce qui est vu et ce qui ne l’est pas »"
+      },
+      {
+        "cas": "Seuil DAS2 passé de 1 200 € à 2 400 € depuis les sommes versées en 2024",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « veille : une règle nouvelle… »"
+      },
+      {
+        "cas": "Règles d'une année gelée (config/fiscalite.json › gels)",
+        "fait": true,
+        "preuve": "tests/regles-gel.test.js vert ; aucune année gelée"
+      },
+      {
+        "cas": "Nouvelle règle ajoutée à la config sans années ni nom lisible",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « veille : une règle nouvelle… »"
+      },
+      {
+        "cas": "Texte d'écran de public/ : la valeur vient de l'API ; ancienne réponse gardée en mémoire sans cette valeur",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « écrans : valeur envoyée par l’appli… »"
+      },
+      {
+        "cas": "Petit taux écrit dans un texte (« 55 % », « 10 % du capital », « 20 € par local »)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « code réel : aucun taux ni seuil fiscal écrit hors de config/fiscalite.json » et « recherche : ce qui est vu et ce qui ne l’est pas »"
+      },
+      {
+        "cas": "Texte imprimé sur un formulaire officiel et recherché par un lecteur (« Bénéfice imposable à 15% », « abattement de 40% »)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « code réel : aucun taux ni seuil fiscal écrit hors de config/fiscalite.json » : exceptions « libellé imprimé », chacune avec sa raison"
+      },
+      {
+        "cas": "Clés de la config qui ne sont pas des règles (version, note, gels)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « config réelle : chaque règle a un texte officiel et son article… » et « une règle sans source précise, sans date, future ou sans années est refusée… »"
+      },
+      {
+        "cas": "Valeur affichée d'un taux à virgule ou d'un nombre à milliers (un taux de 7 et demi pour cent, 10 000 000 → « 10 M€ », 42500 → « 42 500 »)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « lecture d’une valeur… »"
+      },
+      {
+        "cas": "Seuil écrit en fraction entière dans un calcul (4 × parts ≥ 3 × total, pour 75 %)",
+        "fait": true,
+        "preuve": "tests/chelsy-c2-fg1b1.test.js vert, limite de 75 % mesurée sur les parts entières ; formule 100 × phys ≥ 75 × parts, relue équivalente à 4 × phys ≥ 3 × parts"
+      },
+      {
+        "cas": "Texte qui cite deux bornes (« de 90 à 120 nuits »)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « textes : écrits depuis la config, mot pour mot comme avant »"
+      },
+      {
+        "cas": "Déficit de location meublée de l'année N-9, N-10 et N-11, dans chacun des quatre calculs",
+        "fait": true,
+        "preuve": "tests/regles-fiscales.test.js : « déficits de location meublée : dix ans… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "appli : JSON illisible refusé au démarrage, comme avant ; valeur illisible : tests/regles-fiscales.test.js : « lecture d’une valeur… »",
+      "service_sature": "sans objet : lecture de fichiers du dépôt, aucun service appelé",
+      "donnee_absente": "tests/regles-fiscales.test.js : « lecture d’une valeur… » et « écrans : valeur envoyée par l’appli… »"
+    },
+    "tests": "suite complète du 23/12/2026 : 7 158 réussis, 2 échecs du tableau pro venus de la base du lot (corrigés dans la recette par 70-reprise-16, relancés verts après fusion), 140 sautés ; les 7 programmes .mjs, eslint et tsc réussis",
+    "retour_arriere": "git revert du lot : aucune donnée en base, valeurs identiques avant et après",
+    "controle_en_ligne": "construction Vercel réussie, et prochain passage des robots de compta : mêmes chiffres qu’avant, aucune erreur « config/fiscalite.json › … absent »"
+  },
+  "base": "c2ff7ee6174909061a09af827e3904c7fefd5464",
+  "relu": "79170d09a369d1e992d8cc47b429bd96939bb58a",
+  "rapport": "docs/lots/LOT-53-regles-fiscales-relecture.md",
+  "rapport_sha256": "3ef1a100589e4924ac7d70279fb9b96e5231ed244cef4ed5eee9751aafb178fe"
+}

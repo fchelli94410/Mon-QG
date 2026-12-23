@@ -1,0 +1,135 @@
+{
+  "lot": "A-55-56",
+  "objet": "Taxe de séjour jugée séjour par séjour et franchise en base de TVA (actions 55 et 56)",
+  "auteur": "fil « Prouver les impôts LMNP 2025 »",
+  "relecteur": "agents a0956fdedc5a3eb81 (11e relecture, code du lot), a28082cc2a8fb778e (12e, fusion et inventaire) et a312665018f3c25ec (13e, un commentaire de test), indépendants",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f73b72862625d75e334e8411cf821f840bd40c63",
+  "relu": "acc1fdd8ce9e1b2325d3ba8faab738b9bce64c0a",
+  "rapport": "docs/lots/LOT-A-55-56-relecture.md",
+  "rapport_sha256": "3cdab89181a722359a91694763e5c9b476b30d0a03fa23375c20ae280fd54d0e",
+  "regles_comptables": [
+    "lmnp-taxe-sejour-par-plateforme",
+    "lmnp-tva-franchise-en-base"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 55 : pour chaque bien × plateforme, « collectée par la plateforme » lu sur le relevé de la plateforme, sinon à prouver avec la raison ; test « 0 taxe de séjour dans le 706 »",
+        "fait": true,
+        "preuve": "compta/faits/taxe-releves.js ; tests/compta-lotA55-56.test.js ; essai hors dépôt sur les pièces de 2025 : 6 couples « plateforme » lus, 2 Airbnb en plus attendus en ligne, 3 à prouver avec leur raison ; taxe trouvée dans le 706 : 0"
+      },
+      {
+        "demande": "Action 56 : statut « franchise en base » possible par bien, avec sa source (CGI 293 B) ; test « 0 TVA collectée sur les loyers » ; autoliquidation des commissions étrangères permise dans son compte à elle ; aucune régularisation ; l'année précédente lue seulement chez le cabinet reste à prouver",
+        "fait": true,
+        "preuve": "compta/faits/taxe-tva.js › statutTva et controle445 ; tests « franchise » et « TVA : 4456 et 4457 bloquants » ; statut des biens : franchise à prouver, faute de pièce sur l'année précédente ; aucune régularisation"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Abritel : chaque réservation de l'année est au rapport officiel, perçue et versée par Abritel, rien par l'exploitant",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Abritel : chaque séjour au rapport officiel »"
+      },
+      {
+        "cas": "Abritel : le même rapport déposé dans trois dossiers de biens",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Abritel : chaque séjour au rapport officiel… même rapport dans trois dossiers = compté une fois »"
+      },
+      {
+        "cas": "Abritel : séjour à cheval sur deux années, lu dans le rapport de l'année d'avant ; séjour arrivé le 31/12 et payé l'année suivante",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Abritel : séjour à cheval lu au rapport de l'année d'avant, séjour de fin d'année pas encore payé »"
+      },
+      {
+        "cas": "Abritel : régularisation payée dans l'année pour un séjour ancien",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Abritel : séjour à cheval… régularisation d'un séjour ancien »"
+      },
+      {
+        "cas": "Abritel : réservation du relevé des paiements absente du rapport de taxe, ou propriété inconnue",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Abritel : à prouver — absente du rapport, propriété inconnue »"
+      },
+      {
+        "cas": "Booking : chaque séjour OK a une ligne de versement avec taxe négative et identité du net au centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Booking : chaque séjour OK a sa ligne de versement »"
+      },
+      {
+        "cas": "Booking : un mois de versements manque, ou un versement sans séjour",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Booking : à prouver — mois de versements absent, versement sans séjour »"
+      },
+      {
+        "cas": "Booking : séjour à cheval absent du relevé fiscal annuel ; même ensemble de séjours pour les nuits et le nombre",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Booking : séjour à cheval absent du relevé fiscal »"
+      },
+      {
+        "cas": "Booking : la taxe est comprise dans le Montant imprimé ; seul le net versé en banque va au 706",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Booking : la taxe est dans le Montant »"
+      },
+      {
+        "cas": "Booking : bien sans aucun séjour lu, versé peut-être à une conciergerie",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Booking : établissement d'aucun bien = à prouver »"
+      },
+      {
+        "cas": "Airbnb : réservation annulée par le voyageur, indemnité versée, taxe 0",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « Airbnb : annulée par le voyageur, indemnité, taxe 0 ou vide »"
+      },
+      {
+        "cas": "Arles : autres plateformes de la conciergerie = Airbnb, si Σ Airbnb + Σ Booking payés dans l'année = total perçu imprimé sur sa facture",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « autre profil Airbnb d'une conciergerie »"
+      },
+      {
+        "cas": "Conciergerie : réservations manuelles sans n° ni dates identiques à un séjour taxé",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « vraie config : … conciergerie à prouver »"
+      },
+      {
+        "cas": "Séjour payé en direct déclaré en config",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « séjour payé en direct déclaré = à prouver »"
+      },
+      {
+        "cas": "Autre année sans aucune pièce",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « vraie config : … autre année sans pièce »"
+      },
+      {
+        "cas": "Franchise : seuil de l'année ou de l'année précédente sans pièce",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « franchise : seulement si l'année, l'année précédente et l'absence d'option ont une pièce »"
+      },
+      {
+        "cas": "Ligne 4457 ou 4456 sur un bien en franchise ou exonéré",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « TVA : 4456 et 4457 bloquants en franchise ou exonéré »"
+      },
+      {
+        "cas": "Ligne 4452 : règle déclarée, facture étrangère rangée, montant = commission × taux",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « TVA : … 4452 admis seulement avec règle déclarée, facture rangée et montant exact »"
+      },
+      {
+        "cas": "Loyers de bureaux classés avec la LMNP",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, test « vraie config : … bureaux à part »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA55-56.test.js, test « lecteurs : colonne absente ou en double, ligne coupée, date impossible »",
+      "service_sature": "tests/compta-lotA55-56.test.js, test « rangerTaxeTva : … sans jeton ou OneDrive en panne = erreur, rien d'écrit »",
+      "donnee_absente": "tests/compta-lotA55-56.test.js, test « Abritel : pièce ou jeu absent, pièce illisible, relevé fiscal absent = à prouver »"
+    },
+    "tests": "suite complète en 3 parts sur 0e7778e9 : 7 306 réussis, 1 échec (inventaire : deux fichiers non déclarés), 140 sautés ; corrigé en 8a22528e, tests/inventaire.test.js relancé : 18 réussis, 0 échec ; syntaxe, eslint, tsc et les 7 autres contrôles à 0 ; après fusion de recette (d5ad39f2) : tests compta, inventaire, contrôle de lot et indépendance : 1 865 réussis, 0 échec, 13 sautés",
+    "retour_arriere": "git revert du lot ; faits en ajout seul, l'ancien jeu taxe-tva-v1 reste en base",
+    "controle_en_ligne": "Après la mise en ligne et un passage de « Classement » 2025 : lire le jeu taxe-tva de 2025 ; 8 couples « plateforme » et 3 à prouver attendus, 0 taxe dans le 706, 0 ligne au 445 ; durée du passage sous 120 s ; aucune case de la liasse changée"
+  }
+}

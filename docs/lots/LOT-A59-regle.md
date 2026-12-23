@@ -1,0 +1,14 @@
+Verdict : pro
+
+Choix lmnp-limite-39c : pro (expert-comptable, agent ab28a909ebb37353a)
+
+Relecture de la règle comptable du lot A59, avant le code (23/12/2026), par des agents distincts de l'auteur et du relecteur du code.
+
+- Choix : Limite de déduction des amortissements d'une location meublée exploitée par une personne physique = loyers acquis − autres charges afférentes aux biens, hors dotations aux amortissements, sur l'ensemble des biens loués. Loyers = comptes 704 à 709 ; tout autre produit reste hors de la limite tant que sa nature n'est pas prouvée (une dépense du propriétaire mise par contrat à la charge du locataire majore le loyer, § 50). Un impôt sur les bénéfices passé en charge n'est pas une charge du bien : calcul refusé. Toute autre charge est retranchée, sauf les frais de comptabilité, liés à l'activité et non au bien (§ 70), quand leur compte a été lu ligne par ligne et déclaré pour l'exercice. La CFE, citée par aucun paragraphe lu, est retranchée par prudence. Dotation de l'exercice d'abord, puis amortissements reportés, dans la même limite ; le texte ne fixe aucune durée au report. Le résultat après amortissements est affiché tel quel, bénéfice ou déficit, avant tout autre retraitement fiscal. Non tranché : loyers à ventiler entre biens amortissables et non amortissables (§ 50). Non détecté par le programme : bien loué une partie de l'exercice (§ 1 : la limite ne vise que la fraction d'amortissement de la période de location). Déclaration déposée non modifiée : l'écart est dit.
+- Source : BOI-BIC-AMT-20-40-10-20 § 1, 40, 50, 60, 70, 80 et 100 (01/03/2017) ; BOI-BIC-AMT-20-40-10-30 § 10 (« en sus de l'annuité normale », limite commune) et § 70 (exemple d'où se déduit l'ordre) (12/09/2012)
+- Passage : « les charges liées purement à l'activité de location mais non au bien » ; « à la condition que l'ensemble des amortissements déduits au titre d'un exercice déterminé demeurent dans la limite »
+- Version du texte lue : BOI-BIC-AMT-20-40-10-20 en vigueur depuis le 2017-03-01 ; BOI-BIC-AMT-20-40-10-30 en vigueur depuis le 2012-09-12
+- Première année : 2025
+
+Déroulé : deux premiers relecteurs (a1a5ec5ac3b0bffc6, a1c67ed6b5c55bdf7) ont dit « non » à une version plus large (reconnaissance des écritures par libellé, phrases sur le signe du résultat) : ces points ont été retirés. Le troisième (aa6f9ecf8464c8e89) et le quatrième (ab28a909ebb37353a) ont jugé la règle réduite « pro » ; le quatrième a relu en ligne les § 1, 40, 50, 60, 70, 80 et 100 du premier texte et exécuté la fonction de calcul sur des chiffres inventés. Il n'a pas rouvert le second texte, lu par les relecteurs précédents.
+Limites dites : textes lus par extraits, pas la page brute ; la CFE n'est citée par aucun paragraphe lu (retranchée par prudence) ; loyers non ventilés selon le § 50 ; bien loué une partie de l'exercice non détecté (§ 1) ; report non réparti par bien (§ 100).

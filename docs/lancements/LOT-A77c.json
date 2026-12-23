@@ -1,0 +1,156 @@
+{
+  "lot": "A77c",
+  "demande": [
+    "Action 77 : écritures de fin d'année du journal en partie double de la location meublée, données au moteur commun, jamais un deuxième moteur ni un deuxième calcul",
+    "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés"
+  ],
+  "existant": "Les montants sont déjà calculés ailleurs et ne sont pas refaits : compta/preuves/dotations-jours.js (dotation de chaque bien), interets-courus.js et sejours-a-recevoir.js (qui rendent déjà leurs écritures dans « od », faites par regularisation.js), charges-avance.js (montant sans compte de charge) ; compta/preuves/journal-lmnp.js reçoit des écritures par son entrée « od » (lot A77a) ; comptes 28 et 6811 dans config/plan-comptable-lmnp.json ; comptes de régularisation dans config/fin-lmnp.json. Regardé : docs/PLAN-RECONSTRUCTION.md, fiche de cas action 77 (partie D)",
+  "preuve_de_fin": "Tests écrits avant le code, sur des chiffres inventés, un par cas ; module pur non branché, rien ne change en ligne ; les écritures rendues passent telles quelles dans journalLmnp sans aucun refus et le journal reste équilibré ; somme des écritures = total du module d'origine, au centime ; tout montant non écrit est listé avec sa raison",
+  "cas_reels": [
+    {
+      "cas": "Dotation d'un bien amorti, montant calculé en jours réels",
+      "attendu": "une écriture par ligne du tableau, au 31 décembre, journal des opérations diverses : débit 681120, crédit du compte 28 du bien lu dans config/plan-comptable-lmnp.json à partir de son compte 21 ; source « dotation-<exercice>-<numéro de ligne> » ; montant = « dotation » du module d'origine, jamais recalculé ni remplacé par celui du cabinet"
+    },
+    {
+      "cas": "Dotation « prouvee », « egal-cabinet » ou « a-prouver »",
+      "attendu": "écriture prouvée seulement pour « prouvee » sans aucune raison ; « egal-cabinet » (base reprise du cabinet) et « a-prouver » : écriture « à prouver », avec la raison ; raison écrite par ce module : \"base reprise du cabinet, non prouvée par ses pièces\"."
+    },
+    {
+      "cas": "Dotation sans montant (ligne illisible, numéro absent ou en double, date impossible)",
+      "attendu": "aucune écriture ; ligne listée avec sa raison ; la famille « dotations » est dite incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Bien entièrement amorti : dotation à zéro",
+      "attendu": "aucune écriture, compté à part, la famille reste complète ; Dotation à zéro portant une raison : aucune écriture, mais listée avec sa raison.",
+      "piege": true
+    },
+    {
+      "cas": "Achat de l'exercice sans ligne au tableau d'amortissement, ou ligne sans achat",
+      "attendu": "aucune dotation inventée ; anomalies recomptées dans la famille, dite incomplète ; Entrée acquisitionsLues : sans true, famille dotations incomplète, raison \"achats de l'exercice non comparés au tableau\".",
+      "piege": true
+    },
+    {
+      "cas": "Terrain au tableau",
+      "attendu": "jamais de dotation ; une dotation reçue sur un compte 211, ou sur un compte 21 absent du plan, n'est pas écrite et est listée",
+      "piege": true
+    },
+    {
+      "cas": "Dotation d'un bien à quote-part non prouvée (entrée biensQuotePart, comme journalLmnp)",
+      "attendu": "écriture \"à prouver\", raison \"part privée à répartir\" ; liste non fournie : toutes les dotations \"à prouver\".",
+      "piege": true
+    },
+    {
+      "cas": "Tableau d'amortissement absent ou d'un autre exercice (le module rend une liste vide et sa raison, sans erreur)",
+      "attendu": "Dotations avec raisons non vides : famille \"absente\" avec la raison, jamais complète ni zéro.",
+      "piege": true
+    },
+    {
+      "cas": "Amortissement limité fiscalement (39 C)",
+      "attendu": "sans effet ici : l'écriture comptable porte la dotation entière, la limite reste au calcul fiscal (action 59)",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts courus d'un prêt au 31 décembre",
+      "attendu": "écriture reprise de interets_courus.od : débit 661100, crédit du compte d'intérêts courus de l'exercice (164800, ou 168840 pour un exercice d'avant 2025, comme la config) ; montant inchangé"
+    },
+    {
+      "cas": "Loyer d'un séjour à cheval ou versé après le 31 décembre",
+      "attendu": "écriture reprise de sejours_a_recevoir.od : débit 418100 au net, débit de la commission, crédit du loyer au brut ; seulement le compte de produit et de commission de la config ; commission nulle : pas de ligne 622000, deux lignes seulement"
+    },
+    {
+      "cas": "Montant d'origine « à prouver »",
+      "attendu": "toute l'écriture reste « à prouver » avec sa raison : une écriture n'est jamais plus prouvée que le résultat dont elle vient ; une ligne « prouve » dans un résultat « a-prouver » devient « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Total du module incomplet (prêt sans tableau, séjours non prouvés complets)",
+      "attendu": "les écritures connues sont écrites « à prouver » ; la famille est dite incomplète ; jamais présentée comme entière",
+      "piege": true
+    },
+    {
+      "cas": "Somme des écritures différente du total rendu par le module, ou total absent alors que des écritures existent",
+      "attendu": "famille refusée en entier, raison « total différent », aucune écriture ; Dotations : si une ligne est sans montant, total null normal : les autres lignes sont écrites si leurs sommes par statut égalent sommes.prouve et sommes.egal_cabinet, et a_prouver quand il n'est pas null ; famille incomplète. Le total est contrôlé sur les montants reçus, avant tout tri : dotations = somme des lignes ; 1648 = crédit du compte d'intérêts courus ; 418 = débit du 418100 au net. Écriture écartée ensuite : les autres restent, famille incomplète, montant écarté affiché ; total du module = écrit + écarté.",
+      "piege": true
+    },
+    {
+      "cas": "Charge payée d'avance (486) dont le compte de charge n'est pas lu",
+      "attendu": "aucune écriture : le montant est connu, pas le compte à diminuer ; chaque pièce listée avec cette raison ; jamais de compte d'attente au 31 décembre ; Les pièces a_part sont comptées et listées avec leurs raisons ; famille 486 toujours incomplète.",
+      "piege": true
+    },
+    {
+      "cas": "Écriture reçue dont une ligne porte le compte d'attente, une banque, ou un compte hors de la liste de sa famille",
+      "attendu": "écriture non écrite, listée ; les autres restent",
+      "piege": true
+    },
+    {
+      "cas": "Écriture reçue déséquilibrée, montant non entier, négatif ou nul, autre date que le 31 décembre de l'exercice, autre journal",
+      "attendu": "écriture non écrite, listée avec sa raison ; sens contraire à la famille (418100 au crédit, 1648 au débit…), ou ligne portant débit et crédit : non écrite, listée.",
+      "piege": true
+    },
+    {
+      "cas": "Deux écritures de même source, dans une famille ou entre deux familles",
+      "attendu": "aucune des deux n'est écrite, les deux listées",
+      "piege": true
+    },
+    {
+      "cas": "Résultat d'un autre exercice que celui demandé",
+      "attendu": "famille refusée en entier, raison dite, aucune écriture",
+      "piege": true
+    },
+    {
+      "cas": "Part privée, dettes fournisseurs (401, 408), créances sur gérants, extournes au 1er janvier, sorties de biens, partage des échéances de prêt",
+      "attendu": "hors de ce lot : toujours dites dans la liste « non_calculees », jamais supposées nulles ; produits constatés d'avance (487), versements en transit",
+      "piege": true
+    },
+    {
+      "cas": "Écritures passées au journal",
+      "attendu": "journalLmnp reçoit la liste telle quelle : aucune refusée, journal équilibré, mouvement des écritures de fin d'année sur les comptes 28, 418 et 1648 (ou 16884) = montants écrits, à-nouveaux exclus ; journal toujours « brouillon »"
+    },
+    {
+      "cas": "Relance sans changement, ou lignes dans un autre ordre",
+      "attendu": "même résultat, même ordre (par source)"
+    },
+    {
+      "cas": "Autre exercice, autre personne",
+      "attendu": "exercice en paramètre, comptes en config ; aucun nom, montant ni année dans le code"
+    },
+    {
+      "cas": "Exercice sans bien, sans prêt ni séjour (résultats lus et vides)",
+      "attendu": "aucune écriture ; dotations \"absente\" (tableau-absent) ; intérêts incomplets (le module rend complet false, total null) ; séjours complets seulement si complet true.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Résultat d'un module en { erreur } ou de forme inattendue : la famille est « absente » avec la raison, les autres sont écrites ; jamais une exception",
+    "service_sature": "Fonction pure, aucun service ; une panne interne rend { erreur } sans écriture",
+    "donnee_absente": "Résultat non fourni : famille « absente », listée ; jamais lu comme zéro"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a928e34af35ea9db3",
+    "verdict": "pro",
+    "avis": "Premier avis : « non », 4 GRAVE (deux attendus contradictoires sur le total, part privée d'un bien à usage mixte, tableau absent lu comme zéro), 7 MOYEN et 2 FAIBLE, chacun levé par une phrase dictée. « Mon avis devient pro une fois ces phrases reprises telles quelles » : les treize sont reprises avant tout code."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Modules des actions 24 et 28 en ligne ou en recette ; ce lot reprend leurs résultats et leurs « à prouver » ; seule la coche de l'action 77 attend le reste, comme demandé"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouveau fichier compta/preuves/journal-fin-annee.js, son test, une ligne d'inventaire et d'index ; journal-lmnp.js, moteur et modules d'origine non touchés (le partage des prêts mis de côté touche journal-lmnp.js, pas ce fichier)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Formes des résultats lues dans le code des modules d'origine ; tests avec leurs vraies fonctions sur des données inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Deuxième calcul : interdit, montants repris et recoupés au total ; montant à moitié écrit : une écriture est entière ou absente ; oubli présenté comme zéro : familles absentes et non calculées toujours listées ; compte faux : liste fermée lue en config"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Module non branché : git revert du lot, aucun effet en ligne ni donnée modifiée"
+    }
+  }
+}

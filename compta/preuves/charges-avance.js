@@ -3,7 +3,7 @@
 // LMNP datée dans l'exercice, texte complet, une seule période de 366 jours au plus finie après le 31/12, un seul débit de banque pour
 // le montant entier, bien sans part à prouver, aucune mention exclue, aucune pièce jumelle) ; sinon elle est « à part » avec ses
 // raisons et son montant. Prorata en jours, arrondi et contrôle : regularisation.js, jamais refaits ici. Tout reste « à prouver » ;
-// aucune case de la liasse ne change. 401 et 408 : solde du FEC seulement, aucun calcul de l'appli dans ce lot.
+// aucune case de la liasse ne change. 401 et 408 : solde du FEC seulement ici, calcul dans dettes-cloture.js (lot A24g).
 import { createRequire } from 'node:module';
 import { regularisationLmnp, controlerRegularisation } from './regularisation.js';
 import { biensAQuotePart } from './config-lmnp.js';
@@ -44,7 +44,7 @@ export const textesALire = (pieces) => [...new Set((pieces || []).filter((p) => 
 
 /** texte de la pièce : sa page ; tout le fichier s'il ne porte qu'elle @param {any} p @param {any} t @param {number} nb pièces du fichier
  * @returns {{ texte: string | null, raison: string | null }} */
-function texteDe(p, t, nb) {
+export function texteDe(p, t, nb) {
   if (!t || typeof t.texte !== 'string' || !t.texte.trim()) return { texte: null, raison: 'texte absent' };
   if (t.complet !== true) return { texte: null, raison: 'texte incomplet' };
   if (nb <= 1) return { texte: t.texte, raison: null };
@@ -54,11 +54,13 @@ function texteDe(p, t, nb) {
 
 /** biens dont une part peut être hors location : liste des quotes-parts à prouver, et tout bien nommé dans les quotes-parts du classement
  * @param {any[]} biens @param {any} quotePart @param {Record<string, any>} parts @returns {Set<string>} */
-function biensPartages(biens, quotePart, parts) {
+export function biensPartages(biens, quotePart, parts) {
   const ids = new Set(biensAQuotePart(biens, quotePart)), noms = new Set(Object.keys(parts).map(colle));
   for (const b of biens) if ([b.id, b.nom, b.nomCourt].some((n) => n && noms.has(colle(n)))) ids.add(b.id);
   return ids;
 }
+/** bien de la pièce (lu sur la pièce, sinon son dossier) @param {any} p @param {any[]} biens */
+export const bienDe = (p, biens) => { const n = colle(p.bien || p.bien_du_dossier); return n ? biens.find((b) => [b.id, b.nom, b.nomCourt].some((x) => x && colle(x) === n)) : undefined; };
 
 /**
  * @param {{ an: number, fec: any[] | null, journauxOuverture: string[], pieces: any[], liens: any[], lignes: any[] | null, lignesGerant: any[] | null,
@@ -68,7 +70,6 @@ function biensPartages(biens, quotePart, parts) {
 export function chargesAvance({ an, fec, journauxOuverture, pieces, liens, lignes, lignesGerant, biens, quotePart, immobilisations, textes, parts = PARTS }) {
   const fin = `${an}-12-31`, debut = `${an}-01-01`;
   const partages = biensPartages(biens, quotePart, parts), immos = new Set(immobilisations || []);
-  const bienDe = (/** @type {any} */ p) => { const n = colle(p.bien || p.bien_du_dossier); return n ? biens.find((b) => [b.id, b.nom, b.nomCourt].some((x) => x && colle(x) === n)) : undefined; };
   const lienDe = new Map((liens || []).map((/** @type {any} */ l) => [l.piece, l]));
   /** @type {Map<string, number>} */ const nbFichier = new Map();
   for (const p of pieces) nbFichier.set(String(p.fichier), (nbFichier.get(String(p.fichier)) || 0) + 1);
@@ -98,7 +99,7 @@ export function chargesAvance({ an, fec, journauxOuverture, pieces, liens, ligne
     else if (!ps.length) { if (dansAn) { compter(sansPeriode, p); continue; } rs.push('période absente'); }
     else if (ps.every((y) => y.au <= fin)) { if (dansAn) { compter(finies, p); continue; } } else if (!une) rs.push('plusieurs périodes');
     if (immos.has(p.cle)) rs.push('immobilisation, jamais une charge payée d’avance');
-    const b = bienDe(p);
+    const b = bienDe(p, biens);
     if (!b || b.type === 'commun') rs.push('bien de la pièce non lu ou commun à plusieurs biens');
     else if (partages.has(b.id)) rs.push('part à prouver : le bien ou le contrat peut couvrir un lot hors location');
     if (x.texte !== null) for (const m of mentions) if ((!m.types || m.types.includes(p.type)) && m.re.test(x.texte)) rs.push(m.raison);

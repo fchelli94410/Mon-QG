@@ -6,6 +6,7 @@
 
 /** @typedef {{ nom: string, ok: boolean }} Controle */
 /** @typedef {{ titre: string, detail: string }} Point */
+import { tauxFiscal } from './_fiscalite.js';
 import { disparus3916 } from './_controles_compta.js'; // 05/12 (P5, CP29) : compte de l'an passé disparu = bloquant
 import { SOCIETE_GERANT, nomsSocietes, chiffresSociete } from './_config.js';
 /** Config de la société qui rémunère le gérant (config/gestion.json › remunereGerant). */
@@ -81,7 +82,7 @@ export function caseDRI(dri, { revenuGerant1GB, distributions, calcul = null, to
   if (!dri || res.cases.DSEC == null) res.aCollecter.push(...SOURCES_DRI.DSEC);
   if (distributions == null) res.aCollecter.push(...SOURCES_DRI.DSAA);
   if (!dri && calcul) res.points.push({ titre: calcul.validee ? 'DRI : DSEC calculée' : 'DRI : DSEC à vérifier', detail: `${fourchette(calcul)} d’après la balance de clôture ${G} (${detailDSEC(calcul)}).${calcul.validee ? ` À reporter sur la DRI, case DSEC, en ajoutant les autres gérances de l’année s’il y en a (la case les couvre toutes).` : ' Règle pas encore validée : ce n’est pas un chiffre à déclarer.'} Règle : ${calcul.source}.` });
-  if (!dri) { /** @type {any} */ (res).dsecCalculee = calcul; res.points.push({ titre: 'DRI', detail: `Pas encore remplie : DSEC = rémunération de gérant brute de cotisations (${SOURCES_DRI.DSEC.map((x) => x.ou).join(' ; ')}), DSAA = dividendes au-delà de 10 % du capital (${SOURCES_DRI.DSAA.map((x) => x.ou).join(' ; ')}).` }); return res; }
+  if (!dri) { /** @type {any} */ (res).dsecCalculee = calcul; res.points.push({ titre: 'DRI', detail: `Pas encore remplie : DSEC = rémunération de gérant brute de cotisations (${SOURCES_DRI.DSEC.map((x) => x.ou).join(' ; ')}), DSAA = dividendes au-delà de ${tauxFiscal('cotisationsDividendes', 'partCapital')} du capital (${SOURCES_DRI.DSAA.map((x) => x.ou).join(' ; ')}).` }); return res; }
   if (res.cases.DSEC == null) res.points.push({ titre: 'DRI : case DSEC', detail: 'Rémunération brute de cotisations à remplir (jamais 0 sans le dire).' });
   if (res.cases.DSEC != null && revenuGerant1GB != null) res.controles.push({ nom: 'DSEC (brut de cotisations) ≥ revenu de gérant 1GB', ok: res.cases.DSEC >= revenuGerant1GB });
   // 08/12 (P4) : DSEC déposée comparée à la fourchette calculée sur la balance de clôture ; hors fourchette = rouge, jamais corrigé

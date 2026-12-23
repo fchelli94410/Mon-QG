@@ -65,7 +65,9 @@ test('A-5a-5c : versions suivantes et config sans aucun bloc N+1', () => {
 
 test('A-5a-5c : aucun code N+1 dans les modules (lecture, jonction, motif de carte, raison_suivant, mouvements N+1)', () => {
   for (const f of ['../compta/preuves/completude.js', '../compta/preuves/acquisitions-preuves.js', '../compta/preuves/acquisitions.js', '../compta/preuves/fin-lmnp.js']) {
-    const code = lire(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n'); // hors commentaires
+    const code = lire(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l) // hors commentaires
+      // lot A24g : seules les lignes qui lisent la banque d'après la clôture pour les dettes fournisseurs ; sans effet sur le reste : tests/compta-lotA24g.test.js
+      && !(f.endsWith('fin-lmnp.js') && /\blireSuivantes\b|\bsuivantesEnPanne\b/.test(l))).join('\n');
     for (const mot of ['suivant', 'Suivant', 'lignes_suivantes', 'raison_suivant', 'MOTIF_CARTE', 'motif_ligne_carte', 'suivantes', 'lireJournal', 'journalParDefaut', 'an + 1']) {
       assert.ok(!code.includes(mot), `${f} : « ${mot} » encore dans le code`);
     }

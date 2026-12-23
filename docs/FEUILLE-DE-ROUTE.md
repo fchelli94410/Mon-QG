@@ -37,7 +37,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
 12. ✅ Conciergerie d'Arles : [montant] « perçu » non détaillé.
    - Fini quand : détail trouvé dans les documents rangés et égal au centime, sinon « à prouver ».
 ### A3. Factures (ce qui sort) — 256 rangées, 111 reliées, 145 restantes
-16. ⬜ (après 73) Règle de repli écrite (ordre de Franck 21/12) : dépense sans pièce ni règle = non déduite ; recette sans pièce = comptée. Faite en premier : les actions 13 à 15 l'utilisent. Prévu : 21/12. Réel : 21/12.
+16. ⬜ (après 73) Règle de repli écrite (ordre de Franck 21/12) : dépense sans pièce ni règle = non déduite ; recette sans pièce = comptée. Faite en premier : les actions 13 à 15 l'utilisent. Prévu : 21/12.
    - Fini quand : code + test bloquant ; chaque ligne concernée listée « à prouver » avec la raison ; compteur des lignes en repli affiché.
 13. ✅ Relier les factures de gérants (Poulet, Baltard) aux lignes des comptes rendus (lot 35 relu « pro », en recette le 21/12) ; rejouée avec la règle 16 une fois en ligne. Prévu : 21/12. Réel : 22/12.
    - Fini quand : chaque pièce des biens gérés = reliée à une ligne de compte rendu au centime par une règle nommée, OU « à prouver » avec la raison (liste fermée) ; 0 pièce sans statut ; compteur avant/après.
@@ -74,7 +74,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : « à prouver » tant que les nuits Booking 2025 manquent (aucune clé déduite de nuits incomplètes) ; 33 % du cabinet affiché en comparaison seulement.
 26. ⬜ Loyers (218), charges (242), impôts (244, CFE et taxe foncière par avis et par commune), intérêts (294), 230 et 262 : recalculés depuis A2, A3, A4. Prévu : 23/12.
    - Fini quand : chaque case = somme des lignes prouvées ; chaque avis CFE/TF 2025 lu = débit bancaire au centime ; reste listé avec la raison.
-27. ⬜ Case 195 (dettes à plus d'un an) : anomalie du cabinet (plus grand que le total des dettes). Prévu : 23/12.
+27. ✅ Case 195 (dettes à plus d'un an) : anomalie du cabinet (plus grand que le total des dettes). Prévu : 23/12. Réel : 23/12.
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.
 28. ✅ Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12). Prévu : 23/12. Réel : 22/12.
    - Fini quand : dotation de chaque immobilisation recalculée en jours depuis l'action 23 = tableau du cabinet ou écart avec cause.
@@ -183,7 +183,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : modèle du bloc D, cases N/N ; format de dépôt (saisie ou EDI) écrit avec sa source.
 ---------------------------------------------------------------
 ## F. OUTIL FINI (écrans, robots, sécurité, mises à jour)
-67. ✅ Action 0 du bloc F : inventaire de l'existant (fichiers api, écrans, robots, outils du connecteur) avec « gardée / refaite / abandonnée » et la raison. Prévu : 22/12 (en parallèle).
+67. ✅ Action 0 du bloc F : inventaire de l'existant (fichiers api, écrans, robots, outils du connecteur) avec « gardée / refaite / abandonnée » et la raison. Prévu : 22/12 (en parallèle). Réel : 23/12.
    - Fini quand : inventaire en config ; test qui échoue si un fichier ou un outil manque ou n'a pas de statut ; « abandonnée » = robot désactivé ou fichier retiré, vérifié par le programme.
 68. ✅ Tableau « travail pro » (14 métriques, demande de Franck 21/12 10 h 35) : docs/TABLEAU-PRO.md généré par scripts/tableau-pro.mjs. Prévu : 21/12. Réel : 21/12.
    - Fini quand : en ligne ; test bloquant « métrique rouge sans raison écrite » ; une action ✅ qui change fait échouer la recette.
