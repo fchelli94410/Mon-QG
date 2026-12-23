@@ -310,7 +310,7 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
  * @param {string} compte @param {any[]} ecritures écritures produites @param {any[]} detail lignes du FEC du cabinet (parseFEC details) */
 export function rapprocher(compte, ecritures, detail) {
   // lot A51m : l'écriture d'affectation du résultat N-1 (OD du 01/01, pièce AFF<N-1>) reclasse des soldes d'ouverture : appariée à une
-  // ligne du cabinet de même montant s'il en a une (son affectation hors journal AN), sinon écartée comme l'à-nouveau (le 108 reste juste)
+  // ligne du cabinet de même montant s'il en a une (son affectation hors journal AN), sinon écartée comme l'à-nouveau (ses lignes 120/129 n'entrent pas dans les écarts ; le 108 n'est jamais rapproché ici)
   const estAff = (/** @type {any} */ e) => e.journal === 'OD' && /^AFF\d{4}$/.test(String(e.piece || ''));
   const lignesDe = (/** @type {any[]} */ E) => E.flatMap((e) => (e.lignes || []).filter((/** @type {any} */ x) => x.compte === compte).map((/** @type {any} */ x) => ({ lib: String(x.lib || e.lib || ''), montant: x.debit - x.credit })));
   const nous = lignesDe(ecritures.filter((e) => e.journal !== 'AN' && !estAff(e))), aff = lignesDe(ecritures.filter(estAff));

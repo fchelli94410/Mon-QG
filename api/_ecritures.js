@@ -43,6 +43,7 @@ export function resultatDe(balance) {
  * capital : montant décidé, alerte s'il manque), puis les dividendes, le reste en « reste » (106800 autres réserves par défaut,
  * ou 110000 report à nouveau). Perte : au report à nouveau débiteur (119000), sauf « reste » imposé.
  * Comme les cabinets de FCI et Chelsy (2024 → 2025) : sans décision écrite, tout le bénéfice restant va aux autres réserves.
+ * aNouveaux, lui, ne passe aucune écriture d'affectation d'un bénéfice sans compte « reste » écrit (erreur dite, lot A51m).
  * @param {{ num: string, lib?: string, solde: number }[]} balance soldes de clôture en euros (avec les classes 6 et 7)
  * @param {{ reserveLegale?: number, dividendes?: number, reste?: string, apurerReportANouveau?: boolean }} [decision]
  */

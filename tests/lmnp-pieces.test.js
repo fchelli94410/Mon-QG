@@ -37,7 +37,9 @@ testD('écritures 2026 (toute l’année) : partie double équilibrée, mêmes t
   assert.deepEqual([...new Set(e.ecritures.map((x) => x.journal))].sort(), ['AC', 'AN', 'OD', 'VT']);
   // tout compte utilisé vient du plan comptable ou du FEC de l'an dernier (à-nouveaux)
   const connus = new Set([PLAN.exploitant.compte, PLAN.dotations.compte, ...Object.values(PLAN.recettes).map((x) => x.compte), ...PLAN.charges.regles.map((x) => x.compte),
-    ...Object.values(PLAN.immobilisations).flatMap((c) => Object.values(c).flatMap((x) => [x.compte, x.amort])), ...Object.keys(FEC25.comptes)]);
+    ...Object.values(PLAN.immobilisations).flatMap((c) => Object.values(c).flatMap((x) => [x.compte, x.amort])), ...Object.keys(FEC25.comptes),
+    // résultat N-1 repris en à-nouveau avant affectation (lot A51m), soldé par l'écriture AFF
+    '120000', '129000']);
   for (const x of e.ecritures) for (const l of x.lignes) assert.ok(connus.has(l.compte), l.compte);
   // achat à amortir de Courbevoie (chauffe-eau…) : agencements Courbevoie
   assert.ok(e.ecritures.some((x) => x.journal === 'AC' && x.lignes.some((l) => l.compte === '218120' && l.debit === 339955)));
