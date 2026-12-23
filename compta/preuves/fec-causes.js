@@ -1,0 +1,139 @@
+// Lot A63d (action 63, 23/12/2026) : causes des écarts avec le FEC du cabinet que des règles suffisent à calculer, pour comparerFec()
+// (compta/preuves/fec-comptes.js), qui les contrôle ensuite comme toute autre cause. Trois familles : dotations aux amortissements, prêts
+// entièrement partagés, intérêts courus. Une cause cite des lignes, jamais un montant ; elle dit d'où vient l'écart, elle ne le prouve pas.
+//  - un défaut possible de l'appli (dotation manquante, prêt incomplet, restant dû différent) n'est jamais expliqué : raison rendue ;
+//  - jamais une cause partielle ni une contrepartie « au plus proche » : montant exact ou rien ;
+//  - à-nouveaux et écritures d'une autre famille : jamais cités.
+// Contrôle interne, aucune règle comptable. Cas : docs/lancements/LOT-A63d.json. Fonctions pures, montants en centimes.
+import { createRequire } from 'node:module';
+
+const req = createRequire(import.meta.url);
+/** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
+/** compte d'immobilisation → compte de ses amortissements */
+const PLAN_28 = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.values(c)).filter((/** @type {any} */ x) => x && x.compte && x.amort).map((/** @type {any} */ x) => [String(x.compte), String(x.amort)]));
+
+const COURUS = /^(1648|1688)/, FAMILLE_PRET = /^(661|616|658|758|108)/, UN_COTE = 'd\'un seul côté : à lire', SANS_CONTRE = 'contrepartie exacte absente ou ambiguë dans une écriture';
+const parTexte = (/** @type {any} */ a, /** @type {any} */ b) => (a < b ? -1 : a > b ? 1 : 0);
+const net = (/** @type {any} */ l) => l.debit - l.credit;
+const signe = (/** @type {any} */ l) => (l.cote === 'appli' ? net(l) : -net(l));
+const total = (/** @type {any[]} */ ls, /** @type {(l: any) => number} */ f) => ls.reduce((s, l) => s + f(l), 0);
+
+/**
+ * Une ligne de contrepartie, de montant exact et de sens opposé, jamais déjà prise ; null si aucune, ou si deux comptes différents conviennent.
+ * @param {any[]} lignes @param {number} montant net à compenser @param {RegExp} re comptes permis @param {Set<string>} prises
+ */
+function contrepartie(lignes, montant, re, prises) {
+  const c = lignes.filter((l) => re.test(l.compte) && net(l) === -montant && net(l) !== 0 && !prises.has(l.cle)).sort((a, b) => parTexte(a.cle, b.cle));
+  return c.length && new Set(c.map((l) => l.compte)).size === 1 ? c[0] : null;
+}
+
+/** lignes sans celles qui se rapprochent entre elles (même compte, sens et montant, une de chaque côté) : elles n'ont rien à expliquer, et la
+ * somme ne change pas ; les lignes déjà restées seules sont gardées d'abord @param {any[]} ls @param {Set<string>} seules */
+function sansPaires(ls, seules) {
+  const m = new Map(), otees = new Set(), ordre = (/** @type {any} */ a, /** @type {any} */ b) => Number(seules.has(a.cle)) - Number(seules.has(b.cle)) || parTexte(a.cle, b.cle);
+  for (const l of ls) { const k = `${l.compte}|${l.debit}|${l.credit}`, g = m.get(k); if (g) g.push(l); else m.set(k, [l]); }
+  for (const g of m.values()) {
+    const A = g.filter((/** @type {any} */ l) => l.cote === 'appli').sort(ordre), K = g.filter((/** @type {any} */ l) => l.cote === 'cabinet').sort(ordre), n = Math.min(A.length, K.length);
+    for (const l of [...A.slice(0, n), ...K.slice(0, n)]) otees.add(l.cle);
+  }
+  return ls.filter((l) => !otees.has(l.cle));
+}
+
+/** lignes au compte 28 d'une écriture, chacune avec sa ligne 681 ; null si une seule n'en a pas @param {any[]} g @param {string} compte @param {Set<string>} prises */
+function morceauDotation(g, compte, prises) {
+  const out = [], ici = new Set(prises);
+  for (const l of g.filter((y) => y.compte === compte).sort((a, b) => parTexte(a.cle, b.cle))) {
+    const c = g.filter((y) => /^681/.test(y.compte) && net(y) === -net(l) && !ici.has(y.cle)).sort((a, b) => parTexte(a.cle, b.cle))[0];
+    if (!c) return null;
+    ici.add(c.cle); out.push(l, c);
+  }
+  return out;
+}
+
+/** lignes d'un prêt dans une écriture : l'écriture entière si elle ne porte que lui, sinon ses lignes et une seule contrepartie exacte ; null sinon
+ * @param {any[]} g @param {string} compte @param {Set<string>} prises */
+function morceauPret(g, compte, prises) {
+  const siennes = g.filter((l) => l.compte === compte), autres = g.filter((l) => l.compte !== compte);
+  if (autres.every((l) => FAMILLE_PRET.test(l.compte))) return g;
+  const m = total(siennes, net), c = m ? contrepartie(autres, m, FAMILLE_PRET, prises) : null;
+  return c ? [...siennes, c] : null;
+}
+
+/** raison qui empêche d'expliquer un prêt, ou null @param {any[]} ps prêts de ce compte */
+function pretNonCitable(ps) {
+  return ps.some((p) => p.complet !== true) ? 'prêt pas entièrement partagé par l\'appli : l\'écart peut venir d\'elle'
+    : ps.some((p) => p.attestation !== null) ? 'attestation de la banque contraire ou non lue'
+      : ps.some((p) => p.ecart_restant_du !== 0) ? 'restant dû différent du tableau, ou non comparé' : null;
+}
+
+/**
+ * Causes calculables par règle. lignes : lignes normalisées de comparerFec (cote, cle, ecriture, date, origine, compte, debit, credit) ;
+ * seules : identifiants des lignes que rien ne rapproche ; prets : journalLmnp().prets, au compte comparé ; dotationsEcartees :
+ * dotationsManquantes(), null = non fournie.
+ * @param {{ an: number, exploitant: string, lignes: any[], seules: Set<string>, prets: any, dotationsEcartees: { compte28: string | null, raison: string }[] | null }} e
+ * @returns {{ causes: { id: string, type: string, motif: string, compte: string, lignes: string[] }[], non_calculees: { famille: string, compte: string, raison: string }[] }}
+ */
+export function causesCalculees({ an, exploitant, lignes, seules, prets, dotationsEcartees }) {
+  /** @type {any[]} */ const causes = [], non_calculees = [];
+  /** @type {Map<string, any[]>} */ const ecritures = new Map();
+  for (const l of [...lignes].sort((a, b) => parTexte(a.cle, b.cle))) { const k = `${l.cote}|${l.ecriture}`, g = ecritures.get(k); if (g) g.push(l); else ecritures.set(k, [l]); }
+  const ouverture = (/** @type {any[]} */ g) => (g[0].cote === 'appli' ? g[0].ecriture.startsWith('ouverture-') : g.some((l) => /^1[012]/.test(l.origine) && !/^108/.test(l.origine)));
+  const vives = [...ecritures.values()].filter((g) => !ouverture(g)), touche = (/** @type {string} */ c) => vives.filter((g) => g.some((l) => l.compte === c));
+  const comptes = (/** @type {RegExp} */ re) => [...new Set(vives.flat().map((l) => l.compte))].filter((c) => re.test(c)).sort(parTexte), enEcart = (/** @type {string} */ c) => lignes.some((l) => l.compte === c && seules.has(l.cle));
+  const non = (/** @type {string} */ famille, /** @type {string} */ compte, /** @type {string} */ raison) => { non_calculees.push({ famille, compte, raison }); };
+  const deux = (/** @type {any[]} */ ls) => ls.some((l) => l.cote === 'appli') && ls.some((l) => l.cote === 'cabinet');
+  const ajouter = (/** @type {string} */ id, /** @type {string} */ type, /** @type {string} */ compte, /** @type {string} */ motif, /** @type {any[]} */ ls) => { causes.push({ id: `calcul|${id}`, type, motif, compte, lignes: sansPaires(ls, seules).map((l) => l.cle).sort(parTexte) }); };
+
+  /** @type {Set<string>} */ const prises = new Set();
+  for (const c of comptes(/^28/)) {
+    // seules les écritures de dotation (28 et 681) ; une sortie d'immobilisation n'est jamais citée ni bloquante
+    const gs = touche(c).filter((g) => g.some((l) => /^681/.test(l.compte))), ms = gs.map((g) => morceauDotation(g, c, prises));
+    if (!enEcart(c)) { if (ms.every(Boolean)) for (const l of ms.flat()) prises.add(/** @type {any} */ (l).cle); continue; } // sa ligne 681 est la sienne
+    if (!ms.length || ms.some((m) => !m)) { non('dotations', c, ms.length ? SANS_CONTRE : 'aucune dotation à ce compte'); continue; }
+    const ls = /** @type {any[]} */ (ms.flat()), effet = total(ls.filter((l) => l.compte === c), signe);
+    if (!deux(ls)) { non('dotations', c, `dotation présente ${UN_COTE}`); continue; }
+    const manque = effet !== 0 && (!Array.isArray(dotationsEcartees) || dotationsEcartees.some((x) => !x || !x.compte28 || x.compte28 === c));
+    for (const l of ls) prises.add(l.cle);
+    if (manque) { non('dotations', c, 'une dotation manque peut-être dans l\'appli (écartée, refusée, ou achats non comparés au tableau)'); continue; }
+    ajouter(`amortissement|${c}`, 'amortissement', c, `dotations écrites par immobilisation dans l'appli, par compte chez le cabinet${effet ? ' ; montant de la dotation différent' : ''}`, ls);
+  }
+
+  const lus = (Array.isArray(prets) ? prets : []).filter((p) => p && typeof p === 'object' && /^\d{3,}$/.test(String(p.compte || ''))), comptesPrets = [...new Set(lus.map((p) => String(p.compte)))].sort(parTexte);
+  for (const c of comptesPrets) {
+    if (!enEcart(c)) continue;
+    const refus = pretNonCitable(lus.filter((p) => String(p.compte) === c)), gs = touche(c);
+    if (refus) { non('prets', c, refus); continue; }
+    if (!deux(gs.flat())) { non('prets', c, `prêt présent ${UN_COTE}`); continue; }
+    const ms = gs.map((g) => morceauPret(g, c, prises));
+    if (ms.some((m) => !m)) { non('prets', c, SANS_CONTRE); continue; }
+    const ls = /** @type {any[]} */ (ms.flat()), soldes = new Map();
+    for (const l of ls) { prises.add(l.cle); if (l.compte !== exploitant) soldes.set(l.compte, (soldes.get(l.compte) || 0) + signe(l)); }
+    ajouter(`pret|${c}`, 'pret', c, `échéances du prêt : ${[...soldes.values()].some((s) => s !== 0) ? 'montants différents' : 'mêmes montants, écrits autrement'}, part privée comprise`, ls);
+  }
+
+  const couru = (/** @type {string} */ c) => COURUS.test(c) && !comptesPrets.includes(c), chezLui = lignes.some((l) => l.cote === 'cabinet' && COURUS.test(l.compte));
+  for (const g of vives.filter((x) => x[0].cote === 'appli' && x.some((l) => couru(l.compte)))) {
+    if (g[0].date !== `${an}-12-31` || !g.every((l) => (couru(l.compte) ? l.credit > 0 : /^661/.test(l.compte) && l.debit > 0))) continue;
+    const c = g.find((l) => couru(l.compte)).compte;
+    if (chezLui) { if (!non_calculees.some((x) => x.compte === c)) non('interets-courus', c, 'intérêts courus aussi chez le cabinet : à rapprocher'); continue; }
+    ajouter(`interets-courus|${g[0].ecriture}`, 'pret', c, 'intérêts courus de fin d\'année, absents chez le cabinet aux comptes 1648 et 1688', g);
+  }
+  for (const c of comptes(/^16/)) if (!COURUS.test(c) && !comptesPrets.includes(c) && enEcart(c)) non('prets', c, 'aucun prêt calculé à ce compte');
+  return { causes, non_calculees };
+}
+
+/**
+ * Dotations que l'appli n'a pas écrites, avec leur compte 28 (null = compte introuvable) ; null si on ne peut pas le savoir.
+ * @param {{ an: number, tableau: any, achatsLus: boolean, ecartees: any, refusees: any, plan?: Map<string, string> }} e
+ *   tableau : dotations-jours.js (lignes, anomalies) ; ecartees : ecrituresFinAnnee().ecartees ; refusees : journalLmnp().listes.refusees
+ * @returns {{ compte28: string | null, raison: string }[] | null}
+ */
+export function dotationsManquantes({ an, tableau: t, achatsLus, ecartees, refusees, plan = PLAN_28 }) {
+  if (achatsLus !== true || !t || t.an !== an || !Array.isArray(t.lignes) || !Array.isArray(t.anomalies) || !Array.isArray(ecartees) || !Array.isArray(refusees)) return null;
+  const debut = `dotation-${an}-`, numeros = new Map(t.lignes.map((/** @type {any} */ l) => [`${debut}${l && l.numero}`, l && l.compte])), de = (/** @type {any} */ compte) => plan.get(String(compte)) || null;
+  return [
+    ...ecartees.filter((x) => x && x.famille === 'dotations' && x.montant !== 0).map((x) => ({ compte28: de(numeros.get(x.source)), raison: String(x.raison) })),
+    ...refusees.filter((x) => x && String(x.source).startsWith(debut)).map((x) => ({ compte28: de(numeros.get(x.source)), raison: String(x.raison) })),
+    ...t.anomalies.filter((/** @type {any} */ a) => !a || a.raison === 'achat-sans-ligne').map((/** @type {any} */ a) => ({ compte28: a ? de(a.compte) : null, raison: 'achat sans ligne au tableau' })),
+  ];
+}
