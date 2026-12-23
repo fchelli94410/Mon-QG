@@ -202,8 +202,8 @@ const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
 async function charger(vue = etat.vue, { garder = false } = {}) {
   if (!$('#contenu')) return; // page de connexion affichée (F-5)
   if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
-  etat.vue = vue; globalThis.QGAttente?.oublier(); // 49-1 : la lecture d'avant ne compte plus
-  DUREE_ANNULER = dureeAnnuler(); if (['jour', 'attends', 'projets', 'plus'].includes(vue)) etat.telDe = vue; // C123 (B2) : la page d'onglet d'où part une page ouverte par-dessus
+  etat.vue = vue;
+  DUREE_ANNULER = dureeAnnuler(); globalThis.QGAttente?.oublier(); /* 49-1 : la lecture d'avant ne compte plus */ if (['jour', 'attends', 'projets', 'plus'].includes(vue)) etat.telDe = vue; // C123 (B2) : la page d'onglet d'où part une page ouverte par-dessus
   if (await chargerPlanche(vue)) { if (etat.vue === vue) etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));

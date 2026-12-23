@@ -120,8 +120,8 @@
   }
   let tour = 0; // lot 49-1 : une réponse plus ancienne que la dernière demandée n'affiche rien ; bandeau « Réessayer » : attente-max.js
   function afficher() {
-    const moi = ++tour;
-    garder(); QGAttente.oublier();
+    garder();
+    const moi = ++tour; QGAttente.oublier();
     app.innerHTML = '<p class="charge">Chargement…</p>';
     const url = vue === 'sites' ? '/api/home?op=sites' : `/api/home?op=sites&vue=${vue}`;
     QGAttente.suivre(fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(lire), afficher).then((j) => { if (moi !== tour) return; if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : vue === 'agenda' ? htmlAgenda(j) : vue === 'passage' ? htmlPassage(j) : html(j); if (vue === 'sites') remettre(); })
