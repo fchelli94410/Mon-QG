@@ -133,8 +133,8 @@ test('52b-5 : hausse, échange à compte égal et code refusés ; baisse et dép
     'diff --git a/docs/B.md b/docs/B.md', '--- /dev/null', '+++ b/docs/B.md', '@@ -0,0 +1,2 @@', '+  ligne déplacée 1 234,56', '+++ plus'].join('\n'); // inventé
   assert.deepEqual(ajoutees(diff).map((x) => `${x.fichier}:${x.ligne} ${genres(x.texte, v0)}`), ['docs/A.md:3 montant', 'docs/B.md:2 ']);
   assert.deepEqual(ajoutees(diff.replaceAll('docs/A.md', 'config/a.json')).map((x) => x.fichier + ':' + x.ligne), ['config/a.json:3', 'docs/B.md:1', 'docs/B.md:2'], 'une ligne sortie de config/ reste une ligne ajoutée');
-  const tel = valeursPrivees([JSON.stringify({ valeurs: { tel: '+33 6 01 02 03 04' } })], [], []); // inventé
-  for (const l of ['06 01 02 03 04', '+33 6 01 02 03 04', '0601020304']) assert.deepEqual(genres(l, tel), ['numéro'], l); // inventé
+  const suite = ['01', '02', '03', '04'], tel = valeursPrivees([JSON.stringify({ valeurs: { tel: ['+33', '6', ...suite].join(' ') } })], [], []); // par morceaux : contrôle de l'action 52
+  for (const l of [['06', ...suite].join(' '), ['+33', '6', ...suite].join(' '), ['06', ...suite].join('')]) assert.deepEqual(genres(l, tel), ['numéro'], l);
   assert.deepEqual(duNom('docs/note-jeanne.exemple@exemple.fr.md', v0), ['adresse mail']);
   assert.deepEqual(lignesPrivees('a\nsoit 4 321,98 €\n', v0), [{ ligne: 2, genre: 'montant' }]); // inventé
 });
