@@ -1,0 +1,188 @@
+// Lot A63a (action 63, 23/12/2026) : FEC du cabinet comparé compte par compte au journal de l'appli (compta/preuves/fec-comptes.js).
+// Un test au moins par cas de docs/lancements/LOT-A63a.json. Chiffres, comptes, biens et pièces inventés.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { comparerFec } from '../compta/preuves/fec-comptes.js';
+
+
+const req = createRequire(import.meta.url);
+const CFG = { comptes: { A: '512010', B: '512020' }, exploitant: '108000', carte: '467900', attente: '471000', virement_interne: '580000', delai_virement_jours: 5, delai_rapprochement_jours: 45 };
+/** écriture : [source, date, [compte, montant signé (+ débit), statut?]…] */
+const E = ([source, date, ...j]) => ({ source, date, lignes: j.map(([compte, m, statut = 'prouve']) => ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut })) });
+const JR = (es, o = {}) => {
+  const ecritures = es.map(E), balance = {};
+  for (const e of ecritures) for (const y of e.lignes) { const b = balance[y.compte] || (balance[y.compte] = { debit: 0, credit: 0, solde: 0 }); b.debit += y.debit; b.credit += y.credit; b.solde = b.debit - b.credit; }
+  return { statut: 'brouillon', raisons: [], ecritures, balance, ...o };
+};
+/** FEC du cabinet : [journal, numéro, date, [compte, montant signé]…] ; clé = c<écriture>-<rang> */
+const F = (es) => es.flatMap(([journal, ecriture, date, ...j]) => j.map(([compte, m], i) => ({ cle: `${journal}${ecriture}-${i}`, journal, ecriture, date, compte, libelle: 'x', debit: Math.max(m, 0), credit: Math.max(-m, 0) })));
+const PIECES = [{ id: 'p31', date: '2031-05-01' }, { id: 'p30', date: '2030-05-01' }];
+const K = (type, lignes, o = {}) => ({ id: `k-${type}`, type, motif: 'motif écrit pour cet essai', piece: 'p31', lignes, ...o });
+const R = (app, cab, o = {}) => comparerFec({ an: 2031, cfg: CFG, journal: JR(app, o.jr), fec: F(cab), pieces: PIECES, biensQuotePart: ['b1'], ...o });
+const cpt = (r, c) => { assert.equal(r.erreur, undefined); return r.comptes.find((x) => x.compte === c); }, codes = (r) => r.raisons.map((x) => x.code);
+const refusee = (r, re) => { assert.equal(r.erreur, undefined); assert.ok(r.causes_refusees.length >= 1); for (const x of r.causes_refusees) assert.match(x.raison, re); assert.ok(r.compteurs.sans_cause > 0); };
+const ACHAT = ['s1', '2031-03-05', ['512010', -900], ['606000', 900]], ACHAT_C = ['HA', '1', '2031-03-04', ['606000', 900], ['108000', -900]];
+
+test('compte égal : « égal » et « prouvé » séparés', () => {
+  let r = R([ACHAT], [ACHAT_C]);
+  assert.deepEqual([cpt(r, '606000').etat, cpt(r, '606000').prouve, cpt(r, '108000').etat, cpt(r, '108000').prouve], ['egal', true, 'egal', true]); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.compteurs.comptes_de_passage, 1);
+  r = R([['s1', '2031-03-05', ['512010', -900], ['606000', 900, 'a-prouver']]], [ACHAT_C]); assert.deepEqual([cpt(r, '606000').etat, cpt(r, '606000').prouve], ['egal', false]);
+});
+
+test('écart : lignes restées seules des deux côtés, somme au centime, montant de la cause jamais saisi', () => {
+  const app = [ACHAT, ['s2', '2031-04-05', ['512010', -50], ['606000', 50]]], cab = [ACHAT_C, ['HA', '2', '2031-06-01', ['606000', 70], ['108000', -70]]];
+  let r = R(app, cab), c = cpt(r, '606000');
+  assert.equal(c.etat, 'ecart'); assert.deepEqual(c.ecart, { debit: -20, credit: 0, solde: -20 }); assert.deepEqual(c.sans_cause, { nombre: 2, solde: -20, lignes: ['appli:s2#1', 'cabinet:HA2-0'] }); assert.equal(r.compteurs.sans_cause, 2);
+  assert.equal(r.comptes.reduce((s, x) => s + x.ecart.solde, 0), 0);
+  r = R(app, cab, { causes: [K('oubli', ['appli:s2#0', 'appli:s2#1'], { montant: 99999 }), K('double', ['cabinet:HA2-0', 'cabinet:HA2-1'])] }); c = cpt(r, '606000');
+  assert.deepEqual(c.causes.map((k) => [k.type, k.statut, k.debit, k.credit, k.solde]), [['double', 'explique', -70, 0, -70], ['oubli', 'explique', 50, 0, 50]]); assert.equal(c.sans_cause.nombre, 0); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.fini, false);
+  r = R(app, cab, { causes: [K('oubli', ['appli:s2#0', 'appli:s2#1'])] }); assert.equal(cpt(r, '606000').sans_cause.solde, -70); assert.equal(r.compteurs.sans_cause, 2);
+});
+
+const SEUL = [['s2', '2031-04-05', ['512010', -50], ['606000', 50]]], L2 = ['appli:s2#0', 'appli:s2#1'];
+const avec = (causes, o = {}) => R([ACHAT, ...SEUL], [ACHAT_C], { causes, ...o });
+test('cause refusée : hors liste, « divers », sans motif, ligne inconnue ou citée deux fois', () => {
+  refusee(avec([K('divers', L2)]), /liste fermée/); refusee(avec([K('oubli', L2, { motif: 'court' })]), /motif/); refusee(avec([K('oubli', L2, { motif: 'divers divers divers' })]), /motif/); refusee(avec([K('oubli', [])]), /aucune ligne/);
+  refusee(avec([K('oubli', [...L2, 'appli:zz#0'])]), /inconnue/); refusee(avec([K('oubli', [L2[0], L2[0], L2[1]])]), /citée deux fois/);
+  const r = avec([K('oubli', L2), K('a-prouver', L2)]); refusee(r, /citée deux fois/); assert.equal(r.causes_refusees.length, 2);
+  refusee(avec([K('oubli', L2, { id: 'z' }), K('oubli', L2, { id: 'z' })]), /./); refusee(avec([null, 5]), /illisible/);
+});
+
+test('cause sans pièce, pièce inconnue, ligne à prouver : « à prouver », jamais expliquée', () => {
+  for (const o of [{ piece: undefined }, { piece: 'absente' }]) { const r = avec([K('oubli', L2, o)]); assert.equal(cpt(r, '606000').causes[0].statut, 'a-prouver'); assert.deepEqual([r.compteurs.sans_cause, r.compteurs.a_prouver], [0, 2]); assert.ok(codes(r).includes('ecarts-a-prouver')); }
+  const r = R([ACHAT, ['s2', '2031-04-05', ['512010', -50], ['606000', 50, 'a-prouver']]], [ACHAT_C], { causes: [K('oubli', L2)] }); assert.equal(cpt(r, '606000').causes[0].statut, 'a-prouver');
+  assert.equal(cpt(avec([K('a-prouver', L2)]), '606000').causes[0].statut, 'a-prouver'); assert.equal(cpt(avec([K('oubli', L2)]), '606000').causes[0].statut, 'explique');
+});
+
+test('toute cause est de somme nulle, 108 compris', () => { refusee(avec([K('oubli', [L2[1]])]), /somme/); });
+
+test('oubli et double : un seul côté ; mauvaise année : date de la pièce', () => {
+  const cab = [ACHAT_C, ['HA', '2', '2031-06-01', ['606000', 70], ['108000', -70]]], C2 = ['cabinet:HA2-0', 'cabinet:HA2-1'], app = [ACHAT];
+  refusee(R(app, cab, { causes: [K('oubli', C2)] }), /oubli/); refusee(avec([K('double', L2)]), /double/);
+  assert.equal(R(app, cab, { causes: [K('mauvaise-annee', C2, { piece: 'p30' })] }).compteurs.sans_cause, 0); refusee(R(app, cab, { causes: [K('mauvaise-annee', C2)] }), /année/); refusee(R(app, cab, { causes: [K('mauvaise-annee', C2, { piece: 'x' })] }), /année/);
+  assert.equal(avec([K('mauvaise-annee', L2)]).compteurs.sans_cause, 0); refusee(avec([K('mauvaise-annee', L2, { piece: 'p30' })]), /année/);
+  // oubli entre deux comptes sans le 108 : pas un oubli
+  refusee(R([ACHAT, ['s3', '2031-12-31', ['681000', 50], ['281000', -50]]], [ACHAT_C], { causes: [K('oubli', ['appli:s3#0', 'appli:s3#1'])] }), /108/);
+});
+
+test('vente nette contre vente brute et commission : somme nulle, effet nul sur le résultat', () => {
+  const app = [['s1', '2031-03-05', ['512010', 90], ['622000', 10], ['706000', -100]]], cab = [['VE', '1', '2031-03-05', ['108000', 90], ['706000', -90]]], L = ['appli:s1#1', 'appli:s1#2', 'cabinet:VE1-1'];
+  const r = R(app, cab, { causes: [K('brut-ou-net', L)] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(cpt(r, '706000').causes[0].solde, -10); assert.equal(cpt(r, '622000').causes[0].solde, 10); assert.equal(r.resultat.passage[0].effet, 0); assert.equal(cpt(r, '108000').etat, 'egal');
+  // un oubli (606 contre 108) ne passe ni en « brut ou net » ni en « classement »
+  refusee(avec([K('brut-ou-net', L2)]), /deux côtés/); refusee(avec([K('classement', L2)]), /deux côtés/);
+  const deux = [...[ACHAT_C], ['HA', '9', '2031-06-01', ['606000', 20], ['108000', -20]]], X = [...L2, 'cabinet:HA9-0', 'cabinet:HA9-1'];
+  refusee(R([ACHAT, ...SEUL], deux, { causes: [K('brut-ou-net', X)] }), /résultat/); refusee(R([ACHAT, ...SEUL], deux, { causes: [K('classement', X)] }), /108/);
+});
+
+test('classement : mêmes débits et crédits des deux côtés', () => {
+  const app = [['s1', '2031-03-05', ['512010', -900], ['615000', 900]]];
+  let r = R(app, [ACHAT_C], { causes: [K('classement', ['appli:s1#1', 'cabinet:HA1-0'])] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.resultat.passage[0].effet, 0);
+  r = R(app, [ACHAT_C], { correspondance: { 615000: '606000' } }); assert.equal(cpt(r, '606000').etat, 'egal'); assert.deepEqual(cpt(r, '606000').origines, ['606000', '615000']);
+  refusee(R([['s1', '2031-03-05', ['512010', -900], ['213000', 900]]], [ACHAT_C], { causes: [K('classement', ['appli:s1#1', 'cabinet:HA1-0'])] }), /résultat/);
+});
+
+test('charge ou immobilisation : effet sur le résultat affiché', () => {
+  const app = [['s1', '2031-03-05', ['512010', -900], ['213000', 900]]], L = ['appli:s1#1', 'cabinet:HA1-0'];
+  const r = R(app, [ACHAT_C], { causes: [K('charge-ou-immobilisation', L)] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.resultat.passage[0].effet, 900); assert.deepEqual([r.resultat.cabinet, r.resultat.appli], [-900, 0]);
+  refusee(R([['s1', '2031-03-05', ['512010', -900], ['615000', 900]]], [ACHAT_C], { causes: [K('charge-ou-immobilisation', L)] }), /classe/);
+});
+
+test('clé, prêt, amortissement : comptes et bien exigés', () => {
+  const cab = [ACHAT_C], app = [['s1', '2031-03-05', ['512010', -900], ['606000', 300], ['108000', 600]]], L = ['appli:s1#1', 'cabinet:HA1-0', 'appli:s1#2'];
+  assert.equal(R(app, cab, { causes: [K('cle', L, { bien: 'b1' })] }).compteurs.sans_cause, 0); refusee(R(app, cab, { causes: [K('cle', L, { bien: 'b2' })] }), /bien/); refusee(avec([K('cle', L2, { bien: 'b1' })]), /deux côtés/);
+  const p = [ACHAT, ['s2', '2031-04-05', ['164000', -50], ['661000', 50]]]; assert.equal(R(p, cab, { causes: [K('pret', L2)] }).compteurs.sans_cause, 0); refusee(avec([K('pret', L2)]), /prêt/);
+  const d = [ACHAT, ['s2', '2031-12-31', ['281000', -50], ['681000', 50]]]; assert.equal(R(d, cab, { causes: [K('amortissement', L2)] }).compteurs.sans_cause, 0); refusee(avec([K('amortissement', L2)]), /28/);
+});
+
+test('arrondi : par paire, moins d\'un euro, jamais sur la somme', () => {
+  const cab = (n) => [['HA', '1', '2031-03-04', ['606000', 900 + n], ['108000', -900 - n]]], L = ['appli:s1#0', 'appli:s1#1', 'cabinet:HA1-0', 'cabinet:HA1-1'];
+  assert.equal(R([ACHAT], cab(99), { causes: [K('arrondi', L)] }).compteurs.sans_cause, 0); refusee(R([ACHAT], cab(100), { causes: [K('arrondi', L)] }), /euro/);
+  // grosses lignes qui se compensent : somme nulle, jamais un arrondi
+  refusee(R([['s1', '2031-03-05', ['606000', 5000], ['615000', -5000]]], [['HA', '1', '2031-03-05', ['606000', 9000], ['615000', -9000]]], { causes: [K('arrondi', L)] }), /euro/); refusee(avec([K('arrondi', L2)]), /paire/);
+});
+
+test('regroupement : une ligne contre plusieurs, même compte, même sens, sommes égales', () => {
+  const app = [ACHAT, ...SEUL], cab = [['HA', '1', '2031-03-31', ['606000', 950], ['108000', -950]]], a = K('regroupement', ['appli:s1#1', 'appli:s2#1', 'cabinet:HA1-0'], { id: 'a' }), b = K('regroupement', ['appli:s1#0', 'appli:s2#0', 'cabinet:HA1-1'], { id: 'b' });
+  let r = R(app, cab, { causes: [a, b] }), c = cpt(r, '606000'); assert.equal(c.etat, 'egal-lignes-differentes'); assert.equal(c.prouve, false); assert.equal(c.causes.length, 1); assert.equal(r.compteurs.sans_cause, 0);
+  r = R(app, cab); assert.equal(cpt(r, '606000').etat, 'egal-lignes-differentes'); assert.equal(r.compteurs.sans_cause, 2);
+  refusee(R(app, cab, { causes: [K('regroupement', [...a.lignes, ...b.lignes])] }), /même compte/);
+});
+
+test('charge en double chez le cabinet : une cause ne vide pas un écart', () => {
+  const cab = [ACHAT_C, ['HA', '2', '2031-03-04', ['606000', 900], ['108000', -900]]];
+  let r = R([ACHAT], cab, { causes: [K('double', ['cabinet:HA2-0', 'cabinet:HA2-1'])] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(cpt(r, '606000').ecart.solde, -900);
+  r = R([ACHAT], [ACHAT_C], { causes: [K('double', ['cabinet:HA1-0', 'cabinet:HA1-1'])] }); assert.equal(r.compteurs.sans_cause, 2); assert.deepEqual(cpt(r, '606000').sans_cause.lignes, ['appli:s1#1']);
+});
+
+test('date la plus proche d\'abord ; date éloignée comptée', () => {
+  const r = R([ACHAT, ['s2', '2031-11-05', ['512010', -900], ['606000', 900]]], [['HA', '1', '2031-11-01', ['606000', 900], ['108000', -900]]]); assert.deepEqual(cpt(r, '606000').sans_cause.lignes, ['appli:s1#1']); assert.equal(r.dates_eloignees.length, 0);
+  const d = R([ACHAT], [['HA', '1', '2031-11-01', ['606000', 900], ['108000', -900]]]); assert.equal(cpt(d, '606000').etat, 'egal'); assert.equal(d.dates_eloignees.length, 2); assert.ok(codes(d).includes('dates-eloignees'));
+});
+
+test('compte d\'un seul côté : écart entier, jamais prouvé', () => {
+  const r = R([ACHAT, ['s2', '2031-12-31', ['681000', 5], ['281000', -5]]], [ACHAT_C, ['OD', '1', '2031-12-31', ['635000', 7], ['401000', -7]]]);
+  assert.equal(cpt(r, '681000').cabinet, null); assert.equal(cpt(r, '635000').appli, null); for (const c of ['681000', '281000', '635000', '401000']) assert.deepEqual([cpt(r, c).etat, cpt(r, c).prouve, cpt(r, c).sans_cause.nombre], ['ecart', false, 1]);
+});
+
+test('écritures de passage et lignes personnelles : retirées, solde du 108 inchangé ; à prouver = listées', () => {
+  const app = [['passage-ouverture|A', '2031-01-01', ['512010', 1000], ['108000', -1000]], ACHAT, ['s2', '2031-04-05', ['512010', -30], ['108000', 30]], ['passage-cloture|A', '2031-12-31', ['512010', -70], ['108000', 70]]];
+  let r = R(app, [ACHAT_C]); assert.deepEqual([cpt(r, '108000').etat, cpt(r, '108000').prouve, cpt(r, '108000').appli.solde], ['egal', true, -900]); assert.equal(r.compteurs.ecritures_retirees, 3); assert.equal(cpt(r, '512010'), undefined);
+  app[2] = ['s2', '2031-04-05', ['512010', 30], ['108000', -30, 'a-prouver']]; app[3] = ['passage-cloture|A', '2031-12-31', ['512010', -130], ['108000', 130]]; r = R(app, [ACHAT_C]);
+  assert.deepEqual(r.retirees_a_prouver, [{ source: 's2', montant: 30 }]); assert.equal(cpt(r, '108000').etat, 'egal'); assert.equal(cpt(r, '108000').prouve, false); assert.ok(codes(r).includes('lignes-retirees-a-prouver'));
+});
+
+test('virements internes : retirés par paire ; seul ou trop loin = écart', () => {
+  const v = (d) => [ACHAT, ['v1', '2031-05-01', ['512010', -40], ['580000', 40]], ['v2', d, ['512020', 40], ['580000', -40]]];
+  assert.equal(cpt(R(v('2031-05-03'), [ACHAT_C]), '580000'), undefined); assert.equal(cpt(R(v('2031-05-03'), [ACHAT_C]), '108000').etat, 'egal');
+  const r = R(v('2031-05-20'), [ACHAT_C]); assert.equal(cpt(r, '580000').etat, 'ecart'); assert.equal(cpt(r, '580000').sans_cause.nombre, 2); assert.equal(cpt(R(v('2031-05-03').slice(0, 2), [ACHAT_C]), '580000').etat, 'ecart');
+});
+
+test('carte soldée remplacée comme les 512 ; non soldée, attente : écart', () => {
+  const carte = [['s1#1', '2031-03-01', ['467900', -900], ['606000', 900]], ['s1', '2031-03-30', ['512010', -900], ['467900', 900]]];
+  let r = R(carte, [ACHAT_C]); assert.equal(cpt(r, '467900'), undefined); assert.equal(cpt(r, '108000').etat, 'egal');
+  r = R(carte.slice(0, 1), [ACHAT_C]); assert.equal(cpt(r, '467900').sans_cause.nombre, 1);
+  r = R([ACHAT, ['s2', '2031-04-01', ['512010', -5], ['471000', 5, 'a-prouver']]], [ACHAT_C]); assert.equal(cpt(r, '471000').sans_cause.nombre, 1);
+});
+
+test('banque non contrôlée : comparaison incomplète, 108 jamais prouvé', () => {
+  const r = R([ACHAT], [ACHAT_C], { jr: { raisons: [{ code: 'banque-non-controlee' }] } }); assert.ok(codes(r).includes('banque-non-controlee')); assert.equal(cpt(r, '108000').prouve, false); assert.equal(cpt(r, '606000').prouve, true);
+});
+
+test('écritures annulées : groupe retiré seulement s\'il fait zéro compte par compte', () => {
+  const cab = (m) => [ACHAT_C, ['VE', '8', '2031-02-01', ['108000', 500], ['706000', -500]], ['VE', '9', '2031-02-03', ['108000', -m], ['706000', m]]], g = [{ cote: 'cabinet', ecritures: ['VE|8', 'VE|9'] }];
+  let r = R([ACHAT], cab(500), { annulees: g }); assert.equal(cpt(r, '706000'), undefined); assert.equal(cpt(r, '108000').etat, 'egal'); assert.equal(r.annulees_refusees.length, 0);
+  r = R([ACHAT], cab(300), { annulees: g }); assert.equal(r.annulees_refusees.length, 1); assert.equal(cpt(r, '706000').ecart.solde, 200); assert.ok(codes(r).includes('annulations-refusees'));
+  for (const x of [[{ cote: 'cabinet', ecritures: ['VE|8', 'VE|7'] }], [...g, ...g], [{ cote: 'autre', ecritures: [] }], [null]]) assert.ok(R([ACHAT], cab(500), { annulees: x }).annulees_refusees.length >= 1);
+  const app = [ACHAT, ['x1', '2031-02-01', ['512010', 500], ['471000', -500]], ['x2', '2031-02-03', ['512010', -500], ['471000', 500]]]; assert.equal(cpt(R(app, [ACHAT_C], { annulees: [{ cote: 'appli', ecritures: ['x1', 'x2'] }] }), '471000'), undefined);
+});
+
+test('comptes 10, 11, 12 ensemble, 108 toujours seul ; à-nouveaux repris = copie, jamais prouvés', () => {
+  const app = [['ouverture-2031', '2031-01-01', ['213000', 100], ['120000', -40], ['101000', -60]]], cab = [['AN', '1', '2031-01-01', ['213000', 100], ['101000', -100]]];
+  let r = R(app, cab), c = cpt(r, '10-11-12'); assert.equal(c.ecart.solde, 0); assert.deepEqual(c.origines, ['101000', '120000']); assert.equal(cpt(r, '213000').etat, 'egal'); assert.equal(cpt(r, '213000').prouve, false);
+  assert.equal(cpt(R(app, cab, { ouverturesProuvees: true }), '213000').prouve, true); assert.equal(cpt(R([ACHAT], [ACHAT_C]), '10-11-12'), undefined);
+});
+
+test('FEC ou journal illisible, absent, hostile : erreur, jamais une comparaison partielle ni une exception', () => {
+  const bon = F([ACHAT_C]), ko = (fec, re = /./) => { const r = comparerFec({ an: 2031, cfg: CFG, journal: JR([ACHAT]), fec }); assert.match(r.erreur, re); assert.equal(r.comptes, undefined); };
+  ko(null); ko([]); ko([...bon, null]); ko([{ ...bon[0], compte: '606' }, bon[1]], /illisible/); ko([{ ...bon[0], debit: 9.5 }, bon[1]], /illisible/); ko([{ ...bon[0], date: '2030-12-31' }, bon[1]], /exercice/); ko([bon[0], { ...bon[1], cle: bon[0].cle }], /double/); ko([bon[0]], /déséquilibrée/);
+  ko([{ ...bon[0], debit: 0, credit: -900 }, bon[1]], /illisible/); ko([{ ...bon[0], debit: 1000, credit: 100 }, bon[1]], /illisible/); ko([{ ...bon[0], ecriture: null }, bon[1]], /illisible/);
+  for (const journal of [null, { erreur: 'x' }, {}, JR([]), JR([ACHAT, ACHAT]), JR([ACHAT], { balance: {} }), JR([['s1', '2031-03-05', ['512010', -900], ['606000', 901]]])]) assert.ok(comparerFec({ an: 2031, cfg: CFG, journal, fec: bon }).erreur);
+  assert.ok(comparerFec(null).erreur); assert.ok(comparerFec({ an: 2031, cfg: {}, journal: JR([ACHAT]), fec: bon }).erreur);
+});
+
+test('résultat : passage du cabinet à l\'appli cause par cause, à prouver tant que brouillon ; aucun sous-total « corrigé »', () => {
+  const r = avec([K('oubli', L2)]); assert.deepEqual([r.resultat.cabinet, r.resultat.appli, r.resultat.sans_cause], [-900, -950, 0]); assert.deepEqual(r.resultat.passage, [{ id: 'k-oubli', type: 'oubli', statut: 'explique', effet: -50 }]); assert.equal(r.resultat.statut, 'a-prouver'); assert.deepEqual(Object.keys(r.resultat).sort(), ['appli', 'cabinet', 'passage', 'sans_cause', 'statut']);
+  assert.equal(avec([]).resultat.sans_cause, -50); assert.ok(codes(r).includes('journal-brouillon')); assert.equal(r.fini, false);
+  assert.equal(R([ACHAT], [ACHAT_C], { jr: { statut: 'valide' } }).fini, true); assert.equal(avec([], { jr: { statut: 'valide' } }).fini, false);
+});
+
+test('ordre des entrées sans effet ; autre exercice', () => {
+  const app = [ACHAT, ...SEUL, ['s3', '2031-05-05', ['512010', -900], ['606000', 900]]], cab = [ACHAT_C, ['HA', '2', '2031-06-01', ['606000', 70], ['108000', -70]]], causes = [K('oubli', L2), K('double', ['cabinet:HA2-0', 'cabinet:HA2-1']), K('divers', ['x'])];
+  const a = R(app, cab, { causes }), b = comparerFec({ an: 2031, cfg: CFG, journal: { ...JR(app), ecritures: JR(app).ecritures.reverse() }, fec: F(cab).reverse(), causes: [...causes].reverse(), pieces: [...PIECES].reverse(), biensQuotePart: ['b1'] }); assert.deepEqual(a, b);
+  assert.match(comparerFec({ an: 2032, cfg: CFG, journal: JR([ACHAT]), fec: F([ACHAT_C]) }).erreur, /exercice/);
+});
+
+test('réglages réels : la configuration du journal porte les délais demandés', () => {
+  const cfg = req('../config/journal-entites.json').lmnp; for (const k of ['delai_virement_jours', 'delai_rapprochement_jours']) assert.ok(Number.isInteger(cfg[k]) && cfg[k] > 0, k);
+});

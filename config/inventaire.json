@@ -547,6 +547,7 @@
   "compta/preuves/interets-courus.js": "moteur",
   "compta/preuves/intermediaires.js": "moteur",
   "compta/preuves/journal-lmnp.js": "a-brancher",
+  "compta/preuves/fec-comptes.js": "a-brancher",
   "compta/preuves/intermediaires.mjs": "moteur",
   "compta/preuves/joindre.js": "moteur",
   "compta/preuves/juge-restaure.js": "moteur",
