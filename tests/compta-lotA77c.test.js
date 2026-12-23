@@ -10,9 +10,10 @@ import { dotationsJours } from '../compta/preuves/dotations-jours.js';
 import { interetsCourus } from '../compta/preuves/interets-courus.js';
 import { sejoursARecevoir } from '../compta/preuves/sejours-a-recevoir.js';
 const PLAN = createRequire(import.meta.url)('../config/plan-comptable-lmnp.json');
+const bienDu = (compte) => Object.values(PLAN.immobilisations).flatMap((c) => Object.entries(c)).find(([, x]) => x.compte === compte)?.[0] ?? 'b1';
 
 // dotations : lignes du module d'origine (dotations-jours.js)
-const D = (x = {}) => ({ numero: 'A1', compte: '213100', bien: 'b1', designation: 'Zorglub', dotation: 10000, statut: 'egal-cabinet', raisons: [], ...x });
+const D = (x = {}) => ({ numero: 'A1', compte: '213100', bien: bienDu(x.compte || '213100'), designation: 'Zorglub', dotation: 10000, statut: 'egal-cabinet', raisons: [], ...x });
 const somme = (l) => l.reduce((s, x) => (s === null || x.dotation === null ? null : s + x.dotation), 0);
 const dot = (lignes, x = {}) => { const de = (s) => somme(lignes.filter((l) => l.statut === s)); return { an: 2031, raisons: [], lignes, anomalies: [], sommes: { prouve: de('prouvee'), egal_cabinet: de('egal-cabinet'), a_prouver: de('a-prouver'), total: somme(lignes) }, ...x }; };
 // écritures reprises (regularisation.js)
@@ -82,7 +83,9 @@ test('terrain ou compte absent du plan : aucune dotation écrite, listée, monta
 
 test('bien à quote-part non prouvée : dotation à prouver, part privée à répartir ; liste non fournie ou bien non lu : aucune prouvée', () => {
   const p = (x, o) => F({ dotations: dot([D({ statut: 'prouvee', ...x })]), ...o }).od[0].lignes[0];
-  assert.deepEqual([p({ bien: 'Mixte' }).statut, p({ bien: 'Mixte' }).raison], ['a-prouver', 'part privée à répartir']);
+  assert.deepEqual([p({ bien: 'Mixte' }).statut, p({ bien: 'Mixte' }).raison], ['a-prouver', 'part privée à répartir ; bien de la ligne différent de celui de son compte']);
+  const b = bienDu('213100'); assert.equal(p({}, { biensQuotePart: [b.toUpperCase()] }).raison, 'part privée à répartir');
+  assert.match(p({ bien: 'autre' }, { biensQuotePart: [b] }).raison, /part privée/, 'quote-part vue par le compte de la ligne'); assert.match(p({ bien: 'autre' }, { biensQuotePart: [] }).raison, /différent/);
   assert.equal(p({}, { biensQuotePart: undefined }).statut, 'a-prouver'); assert.equal(p({ bien: null }).statut, 'a-prouver');
   assert.equal(p({}, { biensQuotePart: [] }).statut, 'prouve');
 });
@@ -192,6 +195,37 @@ test('passe telle quelle dans journalLmnp avec les vrais modules : aucun refus, 
   assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []); assert.equal(j.controles.equilibre, true); assert.equal(j.statut, 'brouillon');
   const mvt = (c) => j.ecritures.filter((e) => e.date === '2025-12-31').flatMap((e) => e.lignes).filter((l) => l.compte === c).reduce((s, l) => s + l.debit - l.credit, 0);
   assert.deepEqual(['281310', '418100', '164800', '681120'].map(mvt), [-10000, 24000, -2600, 10000]);
+});
+
+test('ce que le module d\'origine n\'a pas compté est repris avec sa cause, montant à part ; total incomplet : jamais prouvé', () => {
+  const p = oi('p1', 9, { lignes: [J('164800', 0, 9, { statut: 'prouve', raison: null }), J('661100', 9, 0, { statut: 'prouve', raison: null })] });
+  const st = (x, o = p) => F({ interetsCourus: int([o], { statut: 'prouve', ...x }) }).od[0].lignes[0].statut;
+  assert.deepEqual([st({}), st({ complet: false }), st({}, { ...p, statut: 'a-prouver' }), st({}, { ...p, lignes: p.lignes.map((l) => ({ ...l, raison: 'x' })) })], ['prouve', 'a-prouver', 'a-prouver', 'a-prouver']);
+  const r = F({ interetsCourus: int([oi('p1', 9)], { manquants: ['p7'] }), sejours: sej([os('s1', 9, 0)], { causes: [{ cause: 'versement non lu', montant: 5000, cle: 's9', incomplet: true }, { cause: 'à cheval', incomplet: false }] }) });
+  const i = fam(r, 'interets-courus'), s = fam(r, 'sejours-a-recevoir');
+  assert.deepEqual([i.etat, i.non_comptes.map((x) => x.cle)], ['incomplete', ['p7']]); assert.deepEqual([s.etat, s.ecarte, s.total, s.non_comptes[0].montant, s.non_comptes[0].raison, s.non_comptes.length], ['incomplete', 0, 9, 5000, 'versement non lu', 2]);
+  assert.equal(fam(F({ sejours: sej([], { causes: [{ cause: 'à cheval', incomplet: false }] }) }), 'sejours-a-recevoir').etat, 'complete');
+});
+
+test('anomalies comptées et nommées ; « acquisitions absentes » sur une ligne : famille incomplète même si l\'appelant dit lu', () => {
+  const r = F({ dotations: dot([D()], { anomalies: [{ raison: 'achat-sans-ligne', cle: 'f9' }, { raison: 'achat-sans-ligne', cle: 'f8' }, { raison: 'ligne-sans-achat', numero: 'A1' }] }) });
+  assert.match(fam(r, 'dotations').raisons.join(' | '), /terrain à part\) : 2 \(f8, f9\) \| .*sans achat au grand livre : 1 \(A1\)/);
+  const immos = { au: '2025-12-31', lignes: [{ numero: 'N1', compte: '213100', bien: bienDu('213100'), debut: '2025-07-01', valeur: 100, duree: 5, amortDebut: 0, dotation: 10 }] };
+  const y = ecrituresFinAnnee({ an: 2025, dotations: dotationsJours({ an: 2025, immos, acquisitions: null, misesEnService: [] }), biensQuotePart: [], acquisitionsLues: true });
+  assert.equal(fam(y, 'dotations').etat, 'incomplete'); assert.ok(fam(y, 'dotations').raisons.includes('achats de l\'exercice non comparés au tableau'));
+});
+
+test('gardes : sommes par statut, comptes obligatoires, total sans écriture, raisons illisibles, statut inconnu', () => {
+  const avec = (sommes, lignes = [D({ statut: 'prouvee' }), D({ numero: 'A2' }), D({ numero: 'A3', statut: 'a-prouver', raisons: ['duree-non-sourcee'] })]) => { const d = dot(lignes); Object.assign(d.sommes, sommes); return fam(F({ dotations: d }), 'dotations').etat; };
+  assert.deepEqual([avec({}), avec({ prouve: 1 }), avec({ egal_cabinet: 1 }), avec({ a_prouver: 1 }), avec({ a_prouver: null })], ['complete', 'refusee', 'refusee', 'refusee', 'refusee']);
+  const u = (lignes) => dits(F({ interetsCourus: int([O('regul-1648-x', lignes)], { total_lu: 40 }) }), 'interets-courus');
+  assert.match(u([J('164800', 0, 40)]), /compte manquant/); assert.match(u([J('164800', 40, 40), J('661100', 40, 40)]), /sens inversé/); assert.match(u([J('168800', 0, 40), J('661100', 40, 0)]), /compte hors de la liste/);
+  assert.equal(fam(F({ interetsCourus: int([], { total_lu: 40 }) }), 'interets-courus').etat, 'refusee');
+  assert.ok(fam(F({ chargesAvance: av([{ cle: 'k', avance: 5 }], { total: 6 }) }), 'charges-d-avance').raisons.includes('total différent'));
+  assert.ok(fam(F({ chargesAvance: av([], { periode_absente: { nb: 3, total: 9 } }) }), 'charges-d-avance').raisons.includes('pièces sans période lue : 3'));
+  const n = F({ dotations: dot([D({ numero: null })]) }); assert.equal(n.od.length, 0); assert.match(dits(n, 'dotations'), /numéro de ligne absent/);
+  for (const raisons of [undefined, 'texte']) { const r = F({ dotations: dot([D({ statut: 'prouvee', raisons })]) }); assert.equal(r.od[0].lignes[0].statut, 'a-prouver'); assert.equal(fam(F({ dotations: dot([D()], { raisons }) }), 'dotations').etat, 'absente'); }
+  assert.match(F({ dotations: dot([D({ statut: 'inconnu' })]) }).od[0].lignes[0].raison, /à prouver selon son calcul/);
 });
 
 test('ordre des entrées sans effet ; entrées jamais modifiées', () => {

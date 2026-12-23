@@ -6,6 +6,7 @@
 //  - ce que ce lot ne calcule pas est toujours dit (« non_calculees »).
 // Cas : docs/lancements/LOT-A77c.json. Comptes : config/fin-lmnp.json › regularisation et config/plan-comptable-lmnp.json. Fonction pure.
 import { createRequire } from 'node:module';
+import { memeBien } from '../../api/_meme_bien.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
@@ -16,8 +17,8 @@ const NON_CALCULEES = [
   'part privée des biens à usage mixte', 'dettes fournisseurs (401, 408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
   'extournes au 1er janvier', 'sorties de biens', 'partage des échéances de prêt (intérêts, assurance)'];
 const TOTAL = 'total différent', DOUBLE = 'source en double';
-/** compte d'immobilisation → compte de ses amortissements ; un terrain n'en a pas */
-const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.values(c)).filter((/** @type {any} */ x) => x && x.compte && x.amort).map((/** @type {any} */ x) => [x.compte, x.amort]));
+/** compte d'immobilisation → compte de ses amortissements et bien du plan ; un terrain n'en a pas */
+const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.entries(c)).filter(([, /** @type {any} */ x]) => x && x.compte && x.amort).map(([bien, /** @type {any} */ x]) => [x.compte, { amort: x.amort, bien }]));
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const texte = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
@@ -31,7 +32,7 @@ const somme = (/** @type {any[]} */ xs, /** @type {(x: any) => number} */ f) => 
  * famille à remplir : proposees = écritures valables, avant contrôle des sources en double ; recues = toutes les sources vues
  * @param {string} famille @returns {any}
  */
-const nouvelle = (famille) => ({ famille, etat: 'complete', raisons: [], total: null, zeros: 0, proposees: [], ecartees: [], recues: [] });
+const nouvelle = (famille) => ({ famille, etat: 'complete', raisons: [], total: null, zeros: 0, proposees: [], ecartees: [], recues: [], non_comptes: [] });
 /** @param {any} f @param {string} etat @param {string[]} raisons */
 const fermer = (f, etat, raisons) => { f.etat = etat; f.raisons.push(...raisons); return f; };
 const incomplet = (/** @type {any} */ f, /** @type {string} */ raison) => { f.etat = 'incomplete'; if (!f.raisons.includes(raison)) f.raisons.push(raison); };
@@ -59,9 +60,12 @@ function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues }) {
     && (s.a_prouver === null ? manque : s.a_prouver === de('a-prouver')) && (manque ? s.total === null : s.total === total);
   if (!juste) { for (const l of r.lignes) ecarter(f, source(l), l.dotation, TOTAL); return fermer(f, 'refusee', [TOTAL]); }
   f.total = s.total;
-  if (acquisitionsLues !== true) incomplet(f, 'achats de l\'exercice non comparés au tableau');
+  if (acquisitionsLues !== true || r.lignes.some((/** @type {any} */ l) => Array.isArray(l.raisons) && l.raisons.includes('acquisitions-absentes'))) incomplet(f, 'achats de l\'exercice non comparés au tableau');
   if (!Array.isArray(r.anomalies)) incomplet(f, 'anomalies du tableau non lues');
-  else for (const a of r.anomalies) incomplet(f, enClair([a && a.raison], mots)[0]);
+  else for (const c of [...new Set(r.anomalies.map((/** @type {any} */ a) => String(a && a.raison)))]) {
+    const xs = r.anomalies.filter((/** @type {any} */ a) => String(a && a.raison) === c);
+    incomplet(f, `${enClair([c], mots)[0]} : ${xs.length} (${xs.map((/** @type {any} */ a) => String((a && (a.numero ?? a.cle)) ?? '?')).sort(parTexte).join(', ')})`);
+  }
   const quotes = Array.isArray(biensQuotePart) ? new Set(biensQuotePart.map(net)) : null;
   for (const l of r.lignes) {
     const src = source(l), rs = enClair(l.raisons, mots), dit = rs.join(' ; ');
@@ -69,16 +73,20 @@ function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues }) {
     if (l.dotation === null) { ecarter(f, src, null, dit || 'dotation sans montant'); continue; }
     if (l.dotation === 0) { f.zeros += 1; if (dit) ecarter(f, src, 0, dit); continue; }
     if (src === '?') { ecarter(f, src, l.dotation, 'numéro de ligne absent'); continue; }
-    const amort = AMORT.get(l.compte);
-    if (!amort) { ecarter(f, src, l.dotation, 'compte sans amortissement au plan comptable'); continue; }
+    const plan = AMORT.get(l.compte);
+    if (!plan) { ecarter(f, src, l.dotation, 'compte sans amortissement au plan comptable'); continue; }
+    if (!Array.isArray(l.raisons)) rs.push('raisons de la dotation non lues');
     if (l.statut === 'egal-cabinet') rs.push('base reprise du cabinet, non prouvée par ses pièces');
     else if (l.statut !== 'prouvee' && !rs.length) rs.push('dotation à prouver selon son calcul');
     if (!quotes) rs.push('biens à quote-part non fournis');
     else if (!texte(l.bien)) rs.push('bien non lu : part privée possible');
-    else if (quotes.has(net(l.bien))) rs.push('part privée à répartir');
+    else {
+      if (quotes.has(net(l.bien)) || quotes.has(net(plan.bien))) rs.push('part privée à répartir');
+      if (!memeBien(l.bien, plan.bien)) rs.push('bien de la ligne différent de celui de son compte');
+    }
     const v = { statut: rs.length ? 'a-prouver' : 'prouve', raison: rs.join(' ; ') || null };
     f.proposees.push({ montant: l.dotation, od: { journal: REG.journal_od, date: `${an}-12-31`, piece: `Tableau des amortissements, ligne ${l.numero}`, source: src, lib: `Dotation aux amortissements, ligne ${l.numero}`, statut: v.statut,
-      lignes: [{ compte: PLAN.dotations.compte, debit: l.dotation, credit: 0, ...v }, { compte: amort, debit: 0, credit: l.dotation, ...v }] } });
+      lignes: [{ compte: PLAN.dotations.compte, debit: l.dotation, credit: 0, ...v }, { compte: plan.amort, debit: 0, credit: l.dotation, ...v }] } });
   }
   return f;
 }
@@ -119,12 +127,16 @@ function reprises(nom, c, r, an) {
     return fermer(f, 'refusee', [TOTAL]);
   }
   f.total = r.total_lu;
-  if (r.complet !== true || r.total_lu === null) incomplet(f, 'total incomplet selon le module d\'origine');
+  const entier = r.complet === true && r.total_lu !== null;
+  if (!entier) incomplet(f, 'total incomplet selon le module d\'origine');
+  // ce que le module d'origine n'a pas pu compter : dit ici, montant à part (jamais dans « ecarte » : il n'est pas dans le total)
+  for (const m of Array.isArray(r.manquants) ? r.manquants : []) { f.non_comptes.push({ cle: String(m), montant: null, raison: 'montant non calculé par le module d\'origine' }); incomplet(f, 'éléments sans montant'); }
+  for (const x of Array.isArray(r.causes) ? r.causes : []) if (objet(x)) { const mt = centimes(x.montant) ? x.montant : null; f.non_comptes.push({ cle: String(x.cle ?? x.code ?? x.pret ?? '?'), montant: mt, raison: texte(x.cause) ? x.cause : enClair([x.raison], REG.raisons)[0] }); if (x.incomplet === true) incomplet(f, 'éléments non comptés'); }
   for (const o of r.od) {
     const d = defaut(o, a, an);
     if (texte(o.source)) f.recues.push(o.source);
     if (d) { ecarter(f, o.source, montant(o), d); continue; }
-    const prouve = r.statut === 'prouve' && o.lignes.every((/** @type {any} */ l) => l.statut === 'prouve');
+    const prouve = entier && r.statut === 'prouve' && (o.statut === undefined || o.statut === 'prouve') && o.lignes.every((/** @type {any} */ l) => l.statut === 'prouve' && !l.raison);
     const rs = [...new Set(enClair(o.lignes.map((/** @type {any} */ l) => l.raison).filter(texte), REG.raisons))];
     const v = { statut: prouve ? 'prouve' : 'a-prouver', raison: prouve ? null : rs.join(' ; ') || 'montant à prouver selon le module d\'origine' };
     f.proposees.push({ montant: montant(o), od: { journal: o.journal, date: o.date, piece: texte(o.piece) ? o.piece : o.source, source: o.source, lib: texte(o.lib) ? o.lib : REG.comptes[c].nom, statut: v.statut,
@@ -141,6 +153,7 @@ function avances(r, an) {
   incomplet(f, 'compte de charge des pièces non lu : aucune écriture');
   f.total = centimes(r.total) ? r.total : null;
   if (f.total !== null && f.total !== somme(r.retenues, (x) => (centimes(x.avance) ? x.avance : 0))) incomplet(f, TOTAL);
+  if (objet(r.periode_absente) && r.periode_absente.nb) incomplet(f, `pièces sans période lue : ${r.periode_absente.nb}`);
   for (const x of r.retenues) ecarter(f, x.cle, x.avance, 'compte de charge de la pièce non lu');
   for (const x of r.a_part) ecarter(f, x.cle, null, (Array.isArray(x.raisons) ? x.raisons : []).map(String).join(' ; ') || 'pièce mise à part');
   return f;
@@ -161,7 +174,7 @@ function assembler(e) {
       else { od.push(o); ecrit += montant; }
     }
     if (f.etat === 'complete' && f.ecartees.length) incomplet(f, 'écritures écartées');
-    return { famille: f.famille, etat: f.etat, raisons: f.raisons.sort(parTexte), total: f.total, ecrit, ecarte: somme(f.ecartees, (x) => x.montant || 0), zeros: f.zeros };
+    return { famille: f.famille, etat: f.etat, raisons: f.raisons.sort(parTexte), total: f.total, ecrit, ecarte: somme(f.ecartees, (x) => x.montant || 0), zeros: f.zeros, non_comptes: f.non_comptes };
   });
   const cle = (/** @type {any} */ x) => JSON.stringify([x.famille, x.source, x.raison, x.montant]);
   return { version: VERSION_FIN_ANNEE, an, od: od.sort((a, b) => parTexte(a.source, b.source)), familles, ecartees: fs.flatMap((f) => f.ecartees).sort((a, b) => parTexte(cle(a), cle(b))), non_calculees: [...NON_CALCULEES] };
@@ -171,7 +184,7 @@ function assembler(e) {
  * Écritures de fin d'année à passer à journalLmnp({ od }), ou { erreur, od: [] } : jamais une exception.
  * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean }} e
  *   dotations, sejours, chargesAvance : base-liasse › fin_lmnp (dotations, sejours_a_recevoir, charges_avance) ; interetsCourus : base-liasse ›
- *   interets_courus ; biensQuotePart : comme journalLmnp ; acquisitionsLues : true seulement si les achats de l'exercice ont été comparés au tableau
+ *   interets_courus ; biensQuotePart : tous les biens à quote-part non prouvée (id, nom, nom court), avec ceux de quotesParts sans taux de config/classement.json ; acquisitionsLues : true seulement si les achats de l'exercice ont été comparés au tableau
  * @returns {any}
  */
 export function ecrituresFinAnnee(e) {
