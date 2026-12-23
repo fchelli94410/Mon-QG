@@ -2,7 +2,7 @@
 // compta/faits/od-fin.js › quotesPartsLues) ; aucune écriture sans affectation lue. Données inventées.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quotesPartsLues } from '../compta/faits/od-fin.js';
+import { quotesPartsLues, quotePartSci } from '../compta/faits/od-fin.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
@@ -17,6 +17,8 @@ test('C2-SCI-C-1 : sans PV d\'attribution prouvé (lot chelsy-qp-ag2) : aucune �
   assert.equal(r.od.length, 0);
   assert.deepEqual(r.statuts.map((s) => [s.sci, s.statut, s.comptes]), [['s1', 'a-prouver', ['455010', '761000']], ['s2', 'a-prouver', ['455020', '655000']]]);
   for (const s of r.statuts) assert.match(String(s.raison), /^aucune écriture \(sans PV d'attribution lu et prouvé\) : exercice de rattachement à prouver .* ; à fournir : PV d'attribution de l'AG 2029 sur les comptes 2028, statuts de la SCI$/);
+  // demi-centime éloigné de zéro, des deux côtés (montant de la quote-part, comparé au PV quand il est lu)
+  assert.equal(quotePartSci(lu(), 'resultat_n1').centimes, 500003); assert.equal(quotePartSci(lu({ resultat_n1: -1000005 }), 'resultat_n1').centimes, -500003);
   const nul = quotesPartsLues({ an: 2029, comptes: C, sci: [S[0]], jeu: { sci: [lu({ resultat_n1: 0 })], a_prouver: [] } });
   assert.equal(nul.od.length, 0); assert.deepEqual(nul.statuts[0].comptes, ['455010', '761000', '655000']);
 });

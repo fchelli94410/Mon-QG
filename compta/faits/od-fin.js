@@ -202,16 +202,19 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
       }
       echec = p.raison;
     }
-    statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an)}`, comptes: sens });
+    statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an, echec)}`, comptes: sens });
   }
   return { od, statuts };
 }
 
-/** Lot chelsy-qp-ag2 : pièces qui manquent vraiment pour prouver une quote-part (PV listé en config, statuts lus). @param {any} s @param {number} an */
-function aFournirSci(s, an) {
+/** Lot chelsy-qp-ag2 : pièces qui manquent vraiment pour prouver une quote-part (PV listé en config et rangé lu à deux, statuts lus,
+ * preuve d'une perte). @param {any} s @param {number} an @param {string} echec raison du contrôle en échec */
+function aFournirSci(s, an, echec) {
   const m = [];
   if (!(s.pv && Array.isArray(s.pv[String(an - 1)]) && s.pv[String(an - 1)].length)) m.push(`PV d'attribution de l'AG ${an} sur les comptes ${an - 1}`);
+  else if (/fait enregistré absent|fichier changé/.test(echec)) m.push('lecture à deux du PV listé (fait pv-sci rangé)');
   if (!(s.statuts && s.statuts.lus === true)) m.push('statuts de la SCI');
+  if (/^PV de l'AG de la SCI : perte/.test(echec)) m.push('décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)');
   return m.length ? `à fournir : ${m.join(', ')}` : 'pièces fournies : lever le contrôle nommé ci-dessus';
 }
 

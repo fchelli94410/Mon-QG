@@ -142,7 +142,9 @@ test('qp-ag-7 : « à fournir » ne nomme que ce qui manque vraiment : PV, statu
   assert.equal(fin({ sci: sciCfg({ pv: undefined, statuts: undefined }) }), 'à fournir : PV d\'attribution de l\'AG 2030 sur les comptes 2029, statuts de la SCI');
   assert.equal(fin({ sci: sciCfg({ pv: undefined }) }), 'à fournir : PV d\'attribution de l\'AG 2030 sur les comptes 2029');
   assert.equal(fin({ sci: sciCfg({ statuts: { ...STATUTS, lus: false } }) }), 'à fournir : statuts de la SCI');
-  assert.equal(fin({ pvSci: [] }), 'pièces fournies : lever le contrôle nommé ci-dessus');
+  assert.equal(fin({ pvSci: [] }), 'à fournir : lecture à deux du PV listé (fait pv-sci rangé)');
+  const perte = q({ lu: lu({ resultat_n1: -100000 }), pvSci: [fait({ valeurs: { ...fait().valeur.valeurs, resultat_net: -100000, quote_part: -25000 } })] });
+  assert.equal(String(perte.statuts[0].raison).split(' ; ').pop(), 'à fournir : décision mettant la perte à la charge des associés (aucune règle ne la prouve encore)');
   assert.equal(fin({ fec: [{ compte_fec: '761000', champs: { debit: 0, credit: 25000 } }] }), 'pièces fournies : lever le contrôle nommé ci-dessus');
   assert.doesNotMatch(String(q({ pvSci: [] }).statuts[0].raison), /statuts et décision d'affectation non lus/);
 });
@@ -161,7 +163,12 @@ test('qp-ag-8 : garde-fou d\'attribution : la phrase réelle des deux PV passe ;
     "L'attribution aux associés des sommes à porter au crédit sera décidée ultérieurement. Cette résolution est adoptée à l'unanimité.",
     "L'attribution aux associés des sommes à porter au crédit est reportée. Cette résolution est adoptée à l'unanimité.",
     "Les sommes attribuées aux associés seront rémunérées et portées au crédit des comptes courants. Cette résolution est adoptée à l'unanimité.",
-    "Les sommes sont attribuées aux associés. Cette résolution est adoptée à l'unanimité."]) assert.match(err(p), /attribution aux associés adoptée non affirmée/, p);
+    "Les sommes sont attribuées aux associés. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes portées au crédit est suspendue. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes portées au crédit est annulée. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes portées au crédit est renvoyée à la prochaine assemblée. Cette résolution est adoptée à l'unanimité.",
+    "Les associés renoncent à l'attribution et au versement des sommes portées au crédit. Cette résolution est adoptée à l'unanimité.",
+    "Les sommes attribuées aux associés sont portées au crédit d'un compte d'attente jusqu'à nouvelle décision. Cette résolution est adoptée à l'unanimité."]) assert.match(err(p), /attribution aux associés adoptée non affirmée/, p);
   // « différentes » n'est pas un refus à lui seul
   assert.equal(err("Les sommes attribuées aux associés seront portées au crédit des différentes comptes courants des associés. Cette résolution est adoptée à l'unanimité."), '');
 });

@@ -27,7 +27,7 @@ const ATTRIBUE = /\battribu[a-z]*\b.*\bassocies\b|\bassocies\b.*\battribu[a-z]*\
 const ADOPTEE = /\bresolution est adoptee\b/;
 const PAS_ATTRIBUE = /\bn est pas adoptee\b|\b(non|pas|ni) adopte|rejet|repouss|refus|projet|\bpropos|report a nouveau|\breserves?\b|\bsi\b|\?/;
 // lot chelsy-qp-ag2 (MOYEN 1 de la relecture chelsy-qp-ag) : toute négation, ajournement ou rémunération refusé ; « différentes » n'est pas un refus
-const NEGATION_ATTRIBUTION = /\b(ne|n|pas|plus|aucune?|jamais|nul(le)?)\b|ajourn|\bdiffere(e|es|s)?\b|sursis|ulterieure?(ment)?\b|\breport|remuner/;
+const NEGATION_ATTRIBUTION = /\b(ne|n|pas|plus|aucune?|jamais|nul(le)?)\b|ajourn|\bdiffere(e|es|s)?\b|sursis|ulterieure?(ment)?\b|\breport|remuner|suspend|annul|\brenvo|renonc|\battente\b|nouvelle decision/;
 // placement des sommes attribuées exigé (portées, inscrites, affectées, créditées, versées, distribuées)
 const PLACEMENT_ATTRIBUTION = /\b(port|inscri|affect|credit|vers|distribu)/;
 const EXERCICE = /\bexercice\b|\bclos\b|\barretes?\b|\bperiode\b|\bdu\b.*\bau\b/;
