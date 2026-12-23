@@ -547,6 +547,7 @@
   "compta/preuves/impots-taxes.js": "moteur",
   "compta/preuves/interets-courus.js": "moteur",
   "compta/preuves/intermediaires.js": "moteur",
+  "compta/preuves/journal-fin-annee.js": "a-brancher",
   "compta/preuves/journal-lmnp.js": "a-brancher",
   "compta/preuves/intermediaires.mjs": "moteur",
   "compta/preuves/joindre.js": "moteur",
