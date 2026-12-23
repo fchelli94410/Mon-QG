@@ -80,6 +80,10 @@ export function comparerCopies({ avant, apres, reglage, reglageAvant, aujourdhui
   if (degelees.length) return refuser(`exercice ${degelees.join(', ')} retiré de ${BLOC}.annees_gelees : un exercice gelé le reste`);
   const sans = reglage.sans_annee, sansAvant = reglageAvant && reglageAvant.sans_annee;
   if (sansAvant && sans && estAnnee(sans.annee) && sans.annee !== sansAvant.annee) return refuser(`${BLOC}.sans_annee.annee changée (${sansAvant.annee} vers ${sans.annee}) : les copies d'avant changeraient d'exercice`);
+  const cleRaison = (/** @type {any} */ x) => JSON.stringify(x ? [x.compteur, x.de, x.a, x.date] : x); // le texte retouché ne fait pas une raison nouvelle
+  const anciennes = reglageAvant && Array.isArray(reglageAvant.baisses) ? reglageAvant.baisses : [], gardees = new Set(reglage.baisses.map(cleRaison));
+  const retiree = anciennes.find((/** @type {any} */ x) => !gardees.has(cleRaison(x)));
+  if (retiree) return refuser(`raison (${retiree.compteur}, ${retiree.de} vers ${retiree.a}, ${retiree.date}) retirée de ${BLOC}.baisses : elle a servi, la garder`);
   if (apres === null) return refuser(`${COPIE} retirée du dépôt : le compteur ne serait plus gelé`);
   /** @type {ReturnType<typeof lireCompteurs>} */ let b, a;
   try { b = lireCompteurs(apres, sans); } catch (x) { return refuser(`${/** @type {Error} */ (x).message} (copie du lot)`); }
@@ -87,8 +91,7 @@ export function comparerCopies({ avant, apres, reglage, reglageAvant, aujourdhui
   try { a = lireCompteurs(avant, sans); } catch (x) { return refuser(`${/** @type {Error} */ (x).message} (copie du point de départ)`); }
   if (b.le < a.le) return refuser('copie plus ancienne que celle du point de départ : garder la plus récente');
   if (b.le === a.le) return b.textes === a.textes ? { etat: 'inchangee', refus: [] } : refuser('même mesure, nombres différents : copie retouchée à la main');
-  const cleRaison = (/** @type {any} */ x) => JSON.stringify(x ? [x.compteur, x.de, x.a, x.date] : x); // le texte retouché ne fait pas une raison nouvelle
-  const deja = new Set(((reglageAvant && reglageAvant.baisses) || []).map(cleRaison)), neuves = reglage.baisses.filter((/** @type {any} */ x) => !deja.has(cleRaison(x)) && raisonValable(x, aujourdhui));
+  const deja = new Set(anciennes.map(cleRaison)), neuves = reglage.baisses.filter((/** @type {any} */ x) => !deja.has(cleRaison(x)) && raisonValable(x, aujourdhui));
   /** @type {string[]} */ const refus = [];
   for (const [nom, v] of a.valeurs) {
     if (!g.includes(Number(nom.slice(-4)))) continue; // un exercice en cours bouge à chaque relevé : lu, pas gelé

@@ -53,6 +53,9 @@ test('baisse voulue : seulement avec une raison nouvelle, exacte, datée et écr
   // déjà présente au point de départ : ne sert pas une deuxième fois ; la même avec sa nouvelle date, si
   refuse(avec(bon, { baissesAvant: [bon] }), /A 2031, lignes reliées/); refuse(avec({ ...bon, raison: `${bon.raison} ` }, { baissesAvant: [bon] }), /A 2031, lignes reliées/);
   accepte(comparer(copie(), b, { baisses: [bon, { ...bon, date: '03/05/2031' }], baissesAvant: [bon] }));
+  // retirée puis remise, elle resservirait : le retrait est refusé, même copie inchangée
+  refuse(comparer(copie(), copie(), { baissesAvant: [bon] }), /A 2031, lignes reliées, 40 vers 35.*retirée/); accepte(comparer(copie(), copie(), { baisses: [bon, R('B 2031, cases', 360, 350)], baissesAvant: [bon] }));
+  for (const x of [{ de: '40' }, { a: 35.5 }, { de: null }]) refuse(avec({ ...bon, ...x }), /40 vers 35/);
   // une raison n'admet pas une autre baisse de la même copie
   refuse(comparer(copie(), copie(2, LIGNES.replace('40 reliées', '35 reliées'), CASES.replace('200 justes', '199 justes')), { baisses: [bon] }), /^B 2031, cases justes : 200 vers 199/m);
 });
@@ -123,6 +126,9 @@ test('exercices gelés : disparu ou dégelé = refusé ; un autre exercice est l
   for (const g of [[], undefined, 2031, ['2031'], [2031, 'x']]) refuse(comparer(copie(1), copie(1), { reglage: reglage({ annees_gelees: g }) }), /annees_gelees/);
   for (const x of [undefined, null, 'x', { annees_gelees: [2031] }]) refuse(comparer(copie(1), copie(1), { reglage: x }), /compteur absent ou mal formé/);
   refuse(comparer(copie(1), copie(1), { reglage: reglage({ annees_gelees: [2032] }) }), /exercice 2031 retiré/); // même si la copie n'a pas changé
+  // exercice ou entité nouveaux, sans liasse ni classement : acceptés, rien ne disparaît
+  accepte(comparer(copie(1), copie(2, `${LIGNES} ; A 2032 : classement absent ; C 2031 : classement absent`, `${CASES} ; A 2032 : liasse absente ; C 2031 : liasse absente`)));
+  for (const x of ['x', null]) accepte(comparer(copie(1), copie(2), { reglageAvant: reglage({ baisses: x }) }));
   accepte(comparer(copie(1), copie(2), { reglageAvant: undefined })); // point de départ d'avant ce lot
 });
 
@@ -181,11 +187,12 @@ test('dépôt : main introuvable = échec sur recette et main, « non faite » a
   const i = depot(t, 'pas du json'); i.ecrire(COPIE, copie()); i.commit('copie'); refuse(i.controle(), /illisible/);
 });
 
-test('vrai dépôt : la copie porte les deux compteurs de chaque entité et ne baisse pas', (t) => {
+test('vrai dépôt : chaque exercice gelé est mesuré et ne baisse pas', (t) => {
   const { compteur } = JSON.parse(fs.readFileSync(path.join(RACINE, CONFIG_TABLEAU), 'utf8'));
   assert.ok(compteur.annees_gelees.includes(2025), '2025 est gelé'); if (compteur.sans_annee) assert.equal(compteur.sans_annee.annee, 2025);
   const c = lireCompteurs(JSON.parse(fs.readFileSync(path.join(RACINE, COPIE), 'utf8')), compteur.sans_annee);
-  assert.ok(c.valeurs.size > 0); for (const [nom, v] of c.valeurs) { assert.ok(Number.isInteger(v['lignes reliées']), `${nom} : lignes reliées non mesurées`); assert.ok(Number.isInteger(v['cases justes']), `${nom} : cases justes non mesurées`); }
+  // exercices gelés seulement ; une entité ou une année nouvelle peut arriver sans liasse : c'est la comparaison qui refuse ce qui disparaît
+  for (const an of compteur.annees_gelees) for (const n of ['lignes reliées', 'cases justes']) assert.ok([...c.valeurs].some(([nom, v]) => nom.endsWith(` ${an}`) && Number.isInteger(v[n])), `${an} : ${n} mesurées pour aucune entité`);
   const r = controlerDepot({ dossier: RACINE, env: process.env });
   t.diagnostic(`compteur gelé : ${r.etat === 'comparee' ? 'comparé, aucune baisse sans raison' : r.etat === 'non-faite' ? 'comparaison non faite (origin/main introuvable)' : r.etat === 'deja-en-ligne' ? 'déjà en ligne, rien à comparer' : r.etat}`);
   assert.deepEqual(r.refus, [], r.refus.join('\n'));
