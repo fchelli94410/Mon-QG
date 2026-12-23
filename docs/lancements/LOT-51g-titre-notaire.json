@@ -1,0 +1,59 @@
+{
+ "lot": "51g-titre-notaire",
+ "demande": [
+  "Recette rouge depuis le passage 51279850839 : la ligne chelsy-notaire-provision du tableau des choix cite un titre d'essai renommé par le lot chelsy-notaire-1 ; la remettre en accord avec l'essai et le code"
+ ],
+ "existant": "tests/regles-choix.json (lot 51e) et tests/chelsy37e-notaire.test.js, essai 37e-3 renommé par le lot chelsy-notaire-1 : le journal écrit maintenant le compte de charge « à prouver », comme le choix le demande.",
+ "methode": "Comparées : reconnaître un essai par le début de son titre (moins strict : un essai changé de sens passerait) ; retenu : garder le titre exact et corriger la ligne. Le refus a bien signalé un essai dont le sens a changé.",
+ "preuve_de_fin": "tests/compta-lot51e.test.js rouge avant, vert après, et suite complète sans échec",
+ "cas_reels": [
+  {
+   "cas": "Titre exact du nouvel essai 37e-3",
+   "attendu": "essai trouvé, réussi sans la panne, en échec avec elle",
+   "piege": false
+  },
+  {
+   "cas": "Contradiction notée dans « non_couvert » (journal « prouvé ») réglée par le lot chelsy-notaire-1",
+   "attendu": "phrase corrigée : le journal dit « à prouver », mais la panne de cette ligne ne le prouve pas",
+   "piege": true
+  },
+  {
+   "cas": "Autre titre renommé par un lot fusionné depuis",
+   "attendu": "l'essai du tableau rejoue toutes les lignes : aucune autre en refus",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau mal formé : essai rouge qui nomme la ligne",
+  "service_sature": "sans objet : aucun réseau, essais locaux seulement",
+  "donnee_absente": "titre absent du fichier : « titre introuvable », comme ce matin"
+ },
+ "limites": "Deux lots relus en parallèle peuvent encore se gêner ainsi : la recette le voit à la fusion, pas avant.",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Verdict pro avant le code : seul ce titre manque, la panne reste unique, l'essai 37e-3 vérifie bien « à prouver ». Conseil suivi : écrire que ce point est vérifié par l'essai, non par la panne."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots 51e et chelsy-notaire-1 dans la recette"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json seul ; coordinateur prévenu que ce fil le corrige"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "aucun code de l'appli touché ; tableau rejoué en entier"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}
