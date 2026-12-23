@@ -1,21 +1,24 @@
 // Lot A77c (action 77, 23/12/2026) : écritures de fin d'année du journal de la location meublée, pour l'entrée « od » de
 // compta/preuves/journal-lmnp.js (même moteur commun). AUCUN montant n'est calculé ici : ils sont repris des modules qui les calculent
-// (dotations-jours.js, interets-courus.js, sejours-a-recevoir.js, charges-avance.js), recoupés à leur total, puis écrits ou listés.
+// (dotations-jours.js, interets-courus.js, sejours-a-recevoir.js, charges-avance.js, dettes-cloture.js), recoupés à leur total, puis écrits ou listés.
 //  - une écriture est entière ou absente ; ce qui n'est pas écrit est dans « ecartees » avec sa raison, montant compté dans « ecarte » ;
 //  - jamais plus prouvé que le résultat d'origine ; un résultat absent, en erreur ou d'un autre exercice n'est jamais lu comme zéro ;
+//  - dette fournisseur (401, lot A77g) : charge d'après la pièce (compte-piece.js), règle lmnp-dette-facture-cloture ; soldée par son paiement ;
+//  - « extournes » : écritures inverses au 1er janvier suivant des comptes « extourne » de la config, listées, jamais dans l'exercice ;
 //  - ce que ce lot ne calcule pas est toujours dit (« non_calculees »).
 // Cas : docs/lancements/LOT-A77c.json. Comptes : config/fin-lmnp.json › regularisation et config/plan-comptable-lmnp.json. Fonction pure.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
+import { compteDette, contextePieces } from './compte-piece.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-1';
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-2';
 
 const NON_CALCULEES = [
-  'part privée des biens à usage mixte', 'dettes fournisseurs (401, 408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
-  'extournes au 1er janvier', 'sorties de biens', 'partage des échéances de prêt (intérêts, assurance)'];
+  'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
+  'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'sorties de biens', 'partage des échéances de prêt (intérêts, assurance)'];
 const TOTAL = 'total différent', DOUBLE = 'source en double';
 /** compte d'immobilisation → compte de ses amortissements et bien du plan ; un terrain n'en a pas */
 const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.entries(c)).filter(([, /** @type {any} */ x]) => x && x.compte && x.amort).map(([bien, /** @type {any} */ x]) => [x.compte, { amort: x.amort, bien }]));
@@ -156,7 +159,7 @@ function reprises(nom, c, r, an) {
     const prouve = entier && r.statut === 'prouve' && (o.statut === undefined || o.statut === 'prouve') && o.lignes.every((/** @type {any} */ l) => l.statut === 'prouve' && !l.raison);
     const rs = [...new Set(enClair(o.lignes.map((/** @type {any} */ l) => l.raison).filter(texte), REG.raisons))];
     const v = { statut: prouve ? 'prouve' : 'a-prouver', raison: prouve ? null : rs.join(' ; ') || 'montant à prouver selon le module d\'origine' };
-    f.proposees.push({ montant: montant(o), od: { journal: o.journal, date: o.date, piece: texte(o.piece) ? o.piece : o.source, source: o.source, lib: texte(o.lib) ? o.lib : REG.comptes[c].nom, statut: v.statut,
+    f.proposees.push({ montant: montant(o), regul: c, od: { journal: o.journal, date: o.date, piece: texte(o.piece) ? o.piece : o.source, source: o.source, lib: texte(o.lib) ? o.lib : REG.comptes[c].nom, statut: v.statut,
       lignes: o.lignes.map((/** @type {any} */ l) => ({ compte: l.compte, debit: l.debit, credit: l.credit, ...v })) } });
   }
   return f;
@@ -176,32 +179,70 @@ function avances(r, an) {
   return f;
 }
 
+/** factures de l'exercice payées après la clôture (dettes-cloture.js) : charge de la pièce contre 401 @param {any} e */
+function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces, piecesReliees, biensQuotePart }) {
+  const f = nouvelle('dettes-fournisseurs'), compte = REG.comptes['401'].compte_od, fin = `${an}-12-31`;
+  if (fermee(f, r, an)) return f;
+  if (![r.dettes, r.comptes, r.a_part, r.annee_suivante].every((l) => Array.isArray(l) && l.every(objet)) || !objet(r.anterieures)) return fermer(f, 'refusee', ['dettes illisibles']);
+  const source = (/** @type {any} */ d) => (texte(d.cle) ? `dette-${an}-${d.cle}` : '?'), lignes401 = r.comptes.filter((/** @type {any} */ c) => c.compte === '401');
+  const calcul = lignes401.length === 1 ? lignes401[0].calcul : undefined, recu = somme(r.dettes.filter((/** @type {any} */ d) => d.compte === '401'), (d) => (centimes(d.montant) ? d.montant : 0));
+  for (const x of r.a_part) f.non_comptes.push({ cle: texte(x.cle) ? x.cle : '?', montant: centimes(x.montant) ? x.montant : null, raison: (Array.isArray(x.raisons) ? x.raisons : []).map(String).join(' ; ') || 'pièce mise à part', incomplet: true });
+  incomplet(f, 'total provisoire : d\'autres dettes peuvent manquer');
+  if (r.a_part.length) incomplet(f, `factures mises à part : ${r.a_part.length}`);
+  if (r.annee_suivante.length) incomplet(f, `factures de l'année suivante qui citent l'exercice : ${r.annee_suivante.length}`);
+  if (r.anterieures.nb) incomplet(f, `factures plus anciennes sans paiement relié : ${r.anterieures.nb}`);
+  if (calcul !== null && calcul !== recu) { for (const d of r.dettes) ecarter(f, source(d), d.montant, TOTAL); return fermer(f, 'refusee', [TOTAL]); }
+  f.total = calcul;
+  if (calcul === null) { incomplet(f, 'total non calculé : une source n\'est pas lue'); for (const d of r.dettes) ecarter(f, source(d), d.montant, 'total non calculé'); return f; }
+  const quotes = Array.isArray(biensQuotePart) ? new Set(biensQuotePart.map(net)) : null, reliees = Array.isArray(piecesReliees) ? new Set(piecesReliees.map(String)) : null;
+  const x = objet(comptesPieces) ? contextePieces({ an, cfg: comptesPieces, pieces, biensConnus, quotes, credits: [] }) : null;
+  for (const d of r.dettes) {
+    const src = source(d), paye = objet(d.paiement) ? String(d.paiement.date) : '';
+    if (src !== '?') f.recues.push(src);
+    const refus = src === '?' ? 'clé de la pièce absente' : d.compte !== '401' ? 'dette d\'un autre compte que le 401' : d.statut !== 'prouvee-par-le-paiement' ? 'dette non prouvée par son paiement'
+      : !String(d.date).startsWith(`${an}-`) ? 'facture d\'un autre exercice' : !/^\d{4}-\d{2}-\d{2}$/.test(paye) || paye <= fin ? 'paiement absent ou avant la clôture' : !centimes(d.montant) || !d.montant ? 'montant illisible ou nul'
+        : !reliees ? 'pièces reliées du classement non fournies' : reliees.has(String(d.cle)) ? 'pièce déjà reliée à un paiement de l\'exercice' : !x ? 'comptes des pièces non fournis' : null;
+    const j = refus || !x ? { raison: String(refus) } : compteDette(d.cle, d.montant, x);
+    if (j.compte === undefined) { ecarter(f, src, d.montant, String(j.raison)); continue; }
+    const v = { statut: 'a-prouver', raison: ['compte choisi sur la pièce', ...j.reserves].join(' ; ') };
+    f.proposees.push({ montant: d.montant, regul: '401', od: { journal: REG.journal_od, date: fin, piece: String(d.cle), source: src, lib: `Facture à payer : ${String(d.vendeur || '').slice(0, 100)}`, statut: v.statut,
+      lignes: [{ compte: j.compte, debit: d.montant, credit: 0, ...v }, { compte, debit: 0, credit: d.montant, ...v }] } });
+  }
+  return f;
+}
+
+/** écriture inverse au 1er janvier suivant : mêmes comptes, statut et raison de l'origine @param {any} o @param {number} an */
+const extourne = (o, an) => ({ ...o, date: `${an + 1}-01-01`, source: `extourne-${o.source}`, lib: `Extourne : ${o.lib}`, lignes: o.lignes.map((/** @type {any} */ l) => ({ ...l, debit: l.credit, credit: l.debit })) });
+
 /** @param {any} e */
 function assembler(e) {
   if (!e || !Number.isInteger(e.an)) throw new Error('exercice illisible');
   const { an } = e;
-  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an), avances(e.chargesAvance, an)];
+  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an), avances(e.chargesAvance, an), dettesFournisseurs(e)];
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const s of fs.flatMap((f) => f.recues)) vues.set(s, (vues.get(s) || 0) + 1);
-  /** @type {any[]} */ const od = [];
+  /** @type {any[]} */ const od = [], extournes = [];
   const familles = fs.map((f) => {
     let ecrit = 0;
-    for (const { montant, od: o } of f.proposees) {
+    for (const { montant, regul, od: o } of f.proposees) {
       if (/** @type {number} */ (vues.get(o.source)) > 1) ecarter(f, o.source, montant, DOUBLE);
-      else { od.push(o); ecrit += montant; }
+      else { od.push(o); ecrit += montant; if (regul && REG.comptes[regul].extourne === true) extournes.push(extourne(o, an)); }
     }
     if (f.etat === 'complete' && f.ecartees.length) incomplet(f, 'écritures écartées');
     return { famille: f.famille, etat: f.etat, raisons: f.raisons.sort(parTexte), total: f.total, ecrit, ecarte: somme(f.ecartees, (x) => x.montant || 0), zeros: f.zeros, non_comptes: f.non_comptes };
   });
   const cle = (/** @type {any} */ x) => JSON.stringify([x.famille, x.source, x.raison, x.montant]);
-  return { version: VERSION_FIN_ANNEE, an, od: od.sort((a, b) => parTexte(a.source, b.source)), familles, ecartees: fs.flatMap((f) => f.ecartees).sort((a, b) => parTexte(cle(a), cle(b))), non_calculees: [...NON_CALCULEES] };
+  return { version: VERSION_FIN_ANNEE, an, od: od.sort((a, b) => parTexte(a.source, b.source)), extournes: extournes.sort((a, b) => parTexte(a.source, b.source)), familles, ecartees: fs.flatMap((f) => f.ecartees).sort((a, b) => parTexte(cle(a), cle(b))), non_calculees: [...NON_CALCULEES] };
 }
 
 /**
  * Écritures de fin d'année à passer à journalLmnp({ od }), ou { erreur, od: [] } : jamais une exception.
- * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean }} e
+ * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean,
+ *   dettes?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null }} e
  *   dotations, sejours, chargesAvance : base-liasse › fin_lmnp (dotations, sejours_a_recevoir, charges_avance) ; interetsCourus : base-liasse ›
- *   interets_courus ; biensQuotePart : tous les biens à quote-part non prouvée (id, nom, nom court), avec ceux de quotesParts sans taux de config/classement.json ; acquisitionsLues : true seulement si les achats de l'exercice ont été comparés au tableau
+ *   interets_courus ; biensQuotePart : tous les biens à quote-part non prouvée (id, nom, nom court), avec ceux de quotesParts sans taux de config/classement.json ; acquisitionsLues : true seulement si les achats de l'exercice ont été comparés au tableau ;
+ *   dettes : fin_lmnp.dettes_cloture ; pieces : pièces des dettes (piecesDeLAnnee) ; biensConnus : config/lmnp.json ; comptesPieces : config
+ *   journal-entites › lmnp.comptes_pieces ; piecesReliees : clés des pièces déjà reliées à une ligne de banque de l'exercice (absentes = aucune dette écrite)
  * @returns {any}
  */
 export function ecrituresFinAnnee(e) {

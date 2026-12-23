@@ -179,3 +179,9 @@ test('comparaison au FEC du cabinet : la ligne quitte 471 ; somme des écarts à
   assert.equal(avec.erreur, undefined); const compte = (c, n) => c.comptes.find((x) => x.compte === n), somme = (c) => c.comptes.reduce((s, x) => s + x.ecart.solde, 0);
   assert.equal(somme(avec), 0); assert.equal(somme(sans), 0); assert.ok(compte(sans, ATTENTE)); assert.ok(!compte(avec, ATTENTE)); assert.ok(avec.compteurs.prouves <= sans.compteurs.prouves); assert.equal(compte(avec, '606300').prouve, false);
 });
+
+test('A77g : facture de conciergerie payée et reliée dans l\'exercice : 622620, à prouver ; caution, travaux : attente', () => {
+  choisi(un(P('f#1', { theme: 'conciergerie', remarque: 'conciergerie + ménage' })), '622620', /ménage, fournitures/); attend(un(P('f#1', { theme: 'conciergerie', remarque: 'caution' })), /conciergerie avec/);
+  const l = L(1, -1200), g = { ...CFGC, regles: [...CFGC.regles, { id: 'gerant', categorie: { type: 'intermediaire', source: 'g' } }] }, u = U(l, ['f#1'], { statut: 'classee', regle: 'gerant', type: 'intermediaire' });
+  assert.equal(jambe(J([l], [u], [P('f#1', { theme: 'conciergerie' })], { cfgClassement: g, cfg: { ...CFG, intermediaires: { g: '467010' } } }), l).compte, '467010');
+});

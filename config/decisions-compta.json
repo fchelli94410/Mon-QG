@@ -381,6 +381,19 @@
       "relecteur": "agent a21a182087011f3f8",
       "rapport": "docs/lots/LOT-A77f-regle.md",
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
+      "id": "lmnp-dette-facture-cloture",
+      "date": "2026-12-23",
+      "choix": "À la clôture, la facture d'un fournisseur datée de l'exercice et payée en banque après la clôture est une dette : charge au débit, fournisseurs (401) au crédit, au 31 décembre (les créances et dettes peuvent n'être enregistrées qu'à la clôture), pour son montant toutes taxes comprises, la TVA n'étant pas récupérée (règle lmnp-tva-franchise-en-base). Facture d'une conciergerie ou d'un gérant : rémunérations d'intermédiaires et honoraires (622) pour le tout, choix de présentation provisoire, avec la réserve « ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées à sortir » ; les autres natures suivent la règle lmnp-compte-sur-piece. L'écriture reste « à prouver ». La dette au 401 n'est pas extournée au 1er janvier : elle est soldée par son paiement, qui débite le 401 et jamais une charge. Les écritures de rattachement de fin d'année (produits à recevoir 418, factures non parvenues 408, intérêts courus 1648, charges constatées d'avance 486) sont reprises en sens inverse au 1er janvier suivant, moyen technique qui évite de compter deux fois la même charge ou le même produit ; aucun texte lu n'impose l'extourne. Les dotations ne sont jamais extournées. Facture douteuse, sans paiement trouvé, ou de nature hors liste : listée, jamais écrite.",
+      "source": "BOI-BIC-DECLA-30-20-20 § 110 et 420 (06/10/2014 ; le § 420 vise la comptabilité super-simplifiée) ; plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), intitulés lus : 401 « Fournisseurs », 408 « Fournisseurs - Factures non parvenues », 418 « Clients - Produits non encore facturés », 1648 « Intérêts courus sur emprunts auprès des établissements de crédit », 622 « Rémunérations d'intermédiaires et honoraires » ; articles de fonctionnement des comptes et intitulé du 486 non lus",
+      "date_texte": "2014-10-06",
+      "passage": "(§ 110) « peuvent n'enregistrer les créances et les dettes qu'à la clôture de l'exercice » ; (§ 420) « l'exploitant ne peut se limiter à tenir une comptabilité de trésorerie en faisant abstraction des créances et des dettes existant à la clôture de l'exercice »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a66e58e30a41b1325",
+      "rapport": "docs/lots/LOT-A77g-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     }
   ]
 }

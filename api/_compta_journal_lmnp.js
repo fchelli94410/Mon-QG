@@ -28,7 +28,7 @@ import { codesPublics } from '../compta/preuves/journal-message.js';
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-2';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-3';
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -71,15 +71,23 @@ async function aNouveaux(faits, an) {
   return ouvertures && ouvertures.length ? { jeu: jeu.cle, ouvertures, code: null } : { jeu: jeu.cle, ouvertures: null, code: 'fec-precedent-illisible' };
 }
 
+/** pièces déjà prises par une ligne de banque de l'exercice : lignes du classement (parts de carte comprises) et verdicts tranchés ; null si l'un manque
+ * @param {any} jeu @param {any} verdicts */
+function piecesReliees(jeu, verdicts) {
+  if (!jeu || !Array.isArray(jeu.lignes) || !verdicts.ok) return null;
+  const ls = [...jeu.lignes.filter((/** @type {any} */ x) => x && x.statut !== 'piece-attendue'), ...[...verdicts.parLigne.values()].flat().filter((v) => v.verdict !== 'a-prouver')];
+  return [...new Set(ls.flatMap((x) => (Array.isArray(x.pieces) ? x.pieces.map(String) : [])))].sort();
+}
+
 /** champs d'une pièce qui décident du compte, et eux seuls (leur empreinte est dans « sources ») */
 const pieceUtile = (/** @type {any} */ p) => Object.fromEntries(['cle', 'domaine', 'type', 'theme', 'bien', 'bien_du_dossier', 'vendeur', 'remarque', 'date', 'montant', 'montant_verifie', 'montant_ocr', 'devise', 'periode_du', 'periode_au'].map((k) => [k, p[k] ?? null]));
 
 /** écritures de fin d'année de la liasse rangée, seulement si elle est à jour ; sinon od = null (jamais une liste vide) */
-function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart, /** @type {any} */ calcul) {
+function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart, /** @type {any} */ calcul, /** @type {any} */ dePieces) {
   if (!fr.ok) return { od: null, resultat: null, codes: [{ code: fr.raison === 'absente' ? 'liasse-absente' : 'liasse-perimee' }] };
   const f = l.fin_lmnp;
   if (!f || f.erreur) return { od: null, resultat: null, codes: [{ code: 'fin-annee-en-erreur' }] };
-  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
+  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, dettes: f.dettes_cloture, ...dePieces, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
   if (r.erreur) return { od: null, resultat: r, codes: [{ code: 'fin-annee-en-erreur' }] };
   const n = r.familles.filter((/** @type {any} */ x) => x.etat !== 'complete').length;
   return { od: r.od, resultat: r, codes: n ? [{ code: 'fin-annee-incomplete', nombre: n }] : [] };
@@ -122,12 +130,14 @@ async function ranger(an, d) {
   const jeu = cl && cl.valeur, rel = rl ? relevesDuJournal(rl.valeur) : null, biens = biensAPart(cfgClassement.quotesParts), biensConnus = d.biensConnus || BIENS_LMNP;
   const arret = !lignes ? 'banque-illisible' : !lignes.length || !banqueMaj ? 'banque-absente' : !jeu || !Array.isArray(jeu.lignes) ? 'classement-absent'
     : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : null;
-  // pièces des lignes reliées (lot A77f), tous domaines : une clé présente deux fois doit se voir ; relues juste avant l'écriture
+  // pièces des lignes reliées (lot A77f) et des dettes de clôture (lot A77g), tous domaines : une clé présente deux fois doit se voir ; relues juste avant l'écriture
   const utiles = new Set((jeu && Array.isArray(jeu.lignes) ? jeu.lignes : []).filter((/** @type {any} */ x) => x && x.statut === 'piece-reliee' && Array.isArray(x.pieces)).flatMap((/** @type {any} */ x) => x.pieces.map(String)));
+  const dc = liasse.fr.ok && liasse.l && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.dettes_cloture : null;
+  for (const x of dc && Array.isArray(dc.dettes) ? dc.dettes : []) if (x && x.cle != null) utiles.add(String(x.cle));
   const lirePieces = async () => (utiles.size ? (await piecesDeLAnnee(avecFaits, an)).filter((/** @type {any} */ p) => utiles.has(String(p.cle))).map(pieceUtile) : []);
   const pieces = await lirePieces(), pieces_sha = sha(pieces);
-  const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee), prets = pretsPourLiasse(an, liasse.jr);
-  const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, pieces_sha, fin_sha: sha([fin.od, fin.codes]),
+  const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { pieces, biensConnus, comptesPieces: cfg.comptes_pieces, piecesReliees: piecesReliees(jeu, verdicts) }), prets = pretsPourLiasse(an, liasse.jr);
+  const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
     prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus]), versions: [VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES] };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
