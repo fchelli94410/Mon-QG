@@ -15,7 +15,8 @@ const R = (x) => x;
 
 /** la page écrit-elle la dépose d'un ancien équipement ET son élimination à côté ? @param {any} texte @returns {boolean} */
 export function deposeLue(texte) {
-  const t = `${net(typeof texte === 'string' ? texte : '')} `;
+  // « déposé » (modèle, marque) n'est pas « dépose » : retiré avant que net() n'enlève les accents
+  const t = `${net(typeof texte === 'string' ? texte.normalize('NFC').replace(/d[eé]pos[éÉ]e?s?/gi, ' ') : '')} `;
   const eliminations = [...t.matchAll(new RegExp(CFG.elimination, 'g'))].map((m) => m.index);
   return [...t.matchAll(new RegExp(CFG.depose, 'g'))].some((m) => {
     const fin = m.index + m[0].length, suite = t.slice(fin);

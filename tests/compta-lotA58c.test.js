@@ -28,7 +28,7 @@ test('A58c-1 : crédits ordinaires, « appartement » seul, libellé neutre : au
 
 test('A58c-2 : libellé de notaire ou de vente possible : compté, statut_vente à prouver', () => {
   for (const lib of ['SELARL ZORGLUB', 'SELAS ZORGLUB', 'SCP ZORGLUB', 'OFFICE NOTARIAL', 'ÉTUDE NOTAIRE', 'VIR CAISSE DES DEPOTS', 'CDC CONSIGNATION', 'INDEMNITE EXPROPRIATION', 'REVENTE', 'VENDS CANAPE', 'COMPROMIS',
-    'ACHAT APPARTEMENT', 'APPARTEMENT ZORGLUB ACHAT', 'PROMESSE STUDIO', 'ACQUISITION D UN PARKING'])
+    'ACHAT APPARTEMENT', 'APPARTEMENT ZORGLUB ACHAT', 'PROMESSE STUDIO', 'ACQUISITION D UN PARKING', 'VIR CAISSE  DES DEPOTS', 'ACHAT APPARTEMENTS', 'ACHAT\nAPPARTEMENT'])
     assert.deepEqual(vente(lib), ['libelle', 1, 1, 0, 'a-prouver'], lib);
 });
 
@@ -59,10 +59,11 @@ test('A58c-5 : statut général, sorties et anciens compteurs inchangés : les n
 
 test('A58c-6 : règle de dépose : texte net, exclusions avant, objet, suite, élimination proche', () => {
   for (const t of ['Dépose de radiateurs et mise en décharge', 'Dépose de la plaque et mise en déchetterie', 'La dépose du CE. Retraitement des déchets', 'Dépose du pare-douche en place, évacuation', 'depose ancien chauffe eau et evacuation',
-    'dépose et mise en décharge', 'Évacuation comprise. Dépose de l\'ancien ballon', 'DÉPOSE DES ANCIENS RADIATEURS\nRECYCLAGE', `depose de la plaque ${'x '.repeat(290)} evacuation`]) assert.equal(deposeLue(t), true, t.slice(0, 60));
+    'dépose et mise en décharge', 'DE\u0301POSE DE LA PLAQUE ET MISE EN DE\u0301CHETTERIE', 'La dépose du CE\nLa fourniture et la pose d\'un chauffe-eau. Retraitement des déchets', 'Évacuation comprise. Dépose de l\'ancien ballon', 'DÉPOSE DES ANCIENS RADIATEURS\nRECYCLAGE', `depose de la plaque ${'x '.repeat(290)} evacuation`]) assert.equal(deposeLue(t), true, t.slice(0, 60));
   for (const t of ['depose et repose du radiateur, evacuation', 'depose des dechets en dechetterie', 'dépose non comprise, évacuation', 'sans dépose de l\'ancien, évacuation', 'pas de dépose du ballon, évacuation', 'hors dépose de l\'ancien, déchets', 'ni dépose du ballon ni évacuation',
     'dépose de la plaque puis repose, évacuation', 'dépose de l\'évier et remise en place, déchets', 'dépose du ballon non incluse, évacuation', 'dépose du ballon pas comprise, évacuation', 'dépose du ballon en option, évacuation', 'dépose de l\'échafaudage, évacuation',
-    'dépose de la benne, déchets', 'dépose du ballon', `depose de la plaque ${'x '.repeat(310)} evacuation`, 'Vos déchets : reprise de l\'ancien appareil', 'déposé de suite, évacuation'.replace('déposé', 'déposez'), '', null, 12]) assert.equal(deposeLue(/** @type {any} */ (t)), false, String(t).slice(0, 60));
+    'dépose de la benne, déchets', 'dépose du ballon', `depose de la plaque ${'x '.repeat(310)} evacuation`, 'Vos déchets : reprise de l\'ancien appareil', 'Modèle déposé et breveté, recyclage', 'MARQUE DÉPOSÉE DE ZORGLUB, DÉCHETS', 'de\u0301pose\u0301 de suite, évacuation', 'Aucune dépose de l\'ancien appareil, évacuation des déchets', 'Nous n\'effectuons pas la dépose de l\'ancien. Déchets',
+    'La dépose de l\'ancien appareil est à la charge du client. Recyclage', 'Dépose de votre colis en point relais, recyclage', '', null, 12]) assert.equal(deposeLue(/** @type {any} */ (t)), false, String(t).slice(0, 60));
 });
 
 const T = 'Dépose de l\'ancien ballon et évacuation'; // inventé
