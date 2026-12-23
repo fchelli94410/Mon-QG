@@ -52,5 +52,6 @@
     "tests": "TZ=Europe/Paris npm test sur f581e818 : 7 763 tests, 7 623 réussis, 0 échec, 140 sautés, EXIT 0",
     "retour_arriere": "git revert du commit f581e818",
     "controle_en_ligne": "après le groupe de mise en ligne : /justes ne répond plus (page absente), /compta inchangé, tableau de nuit avec sa métrique 13"
-  }
+  },
+  "tests_retires": "tests/e48-justes.test.js et tests/e48-justes-ecran.test.js : retirés avec le code qu'ils testaient (page /justes et vue=justes retirées par ce lot, écran sans maquette validée) ; ils restent sur la branche claude/lot-e48-1797992097"
 }
