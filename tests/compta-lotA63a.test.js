@@ -11,9 +11,11 @@ const CFG = { comptes: { A: '512010', B: '512020' }, exploitant: '108000', carte
 /** écriture : [source, date, [compte, montant signé (+ débit), statut?]…] */
 const E = ([source, date, ...j]) => ({ source, date, lignes: j.map(([compte, m, statut = 'prouve']) => ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut })) });
 const JR = (es, o = {}) => {
-  const ecritures = es.map(E), balance = {};
+  // comme le vrai journal : chaque compte de banque est soldé par son virement de clôture, sauf ouvert: true
+  const { ouvert, ...reste } = o, ecritures = es.map(E), balance = {}, b5 = (c) => ecritures.flatMap((e) => e.lignes).filter((y) => y.compte === c).reduce((s, y) => s + y.debit - y.credit, 0);
+  if (!ouvert) for (const c of ['512010', '512020']) { const m = b5(c); if (m) ecritures.push(E([`passage-cloture|${c}`, `${ecritures[0].date.slice(0, 4)}-12-31`, [c, -m], ['108000', m]])); }
   for (const e of ecritures) for (const y of e.lignes) { const b = balance[y.compte] || (balance[y.compte] = { debit: 0, credit: 0, solde: 0 }); b.debit += y.debit; b.credit += y.credit; b.solde = b.debit - b.credit; }
-  return { statut: 'brouillon', raisons: [], ecritures, balance, ...o };
+  return { statut: 'brouillon', raisons: [], ecritures, balance, ...reste };
 };
 /** FEC du cabinet : [journal, numéro, date, [compte, montant signé]…] ; clé = c<écriture>-<rang> */
 const F = (es) => es.flatMap(([journal, ecriture, date, ...j]) => j.map(([compte, m], i) => ({ cle: `${journal}${ecriture}-${i}`, journal, ecriture, date, compte, libelle: 'x', debit: Math.max(m, 0), credit: Math.max(-m, 0) })));
@@ -72,13 +74,13 @@ test('vente nette contre vente brute et commission : somme nulle, effet nul sur 
   // un oubli (606 contre 108) ne passe ni en « brut ou net » ni en « classement »
   refusee(avec([K('brut-ou-net', L2)]), /deux côtés/); refusee(avec([K('classement', L2)]), /deux côtés/);
   const deux = [...[ACHAT_C], ['HA', '9', '2031-06-01', ['606000', 20], ['108000', -20]]], X = [...L2, 'cabinet:HA9-0', 'cabinet:HA9-1'];
-  refusee(R([ACHAT, ...SEUL], deux, { causes: [K('brut-ou-net', X)] }), /résultat/); refusee(R([ACHAT, ...SEUL], deux, { causes: [K('classement', X)] }), /108/);
+  refusee(R([ACHAT, ...SEUL], deux, { causes: [K('brut-ou-net', X)] }), /classe 7/); refusee(R([['s1', '2031-03-05', ['606000', 50], ['108000', -50]]], [['VE', '1', '2031-03-05', ['108000', 20], ['706000', -20]]], { causes: [K('brut-ou-net', ['appli:s1#0', 'appli:s1#1', 'cabinet:VE1-0', 'cabinet:VE1-1'])] }), /résultat/); refusee(R([ACHAT, ...SEUL], deux, { causes: [K('classement', X)] }), /108/);
 });
 
 test('classement : mêmes débits et crédits des deux côtés', () => {
   const app = [['s1', '2031-03-05', ['512010', -900], ['615000', 900]]];
   let r = R(app, [ACHAT_C], { causes: [K('classement', ['appli:s1#1', 'cabinet:HA1-0'])] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.resultat.passage[0].effet, 0);
-  r = R(app, [ACHAT_C], { correspondance: { 615000: '606000' } }); assert.equal(cpt(r, '606000').etat, 'egal'); assert.deepEqual(cpt(r, '606000').origines, ['606000', '615000']);
+  r = R([['s1', '2031-03-05', ['512010', -900], ['606300', 900]]], [ACHAT_C], { correspondance: { 606300: '606000' } }); assert.equal(cpt(r, '606000').etat, 'egal'); assert.deepEqual(cpt(r, '606000').origines, ['606000', '606300']);
   refusee(R([['s1', '2031-03-05', ['512010', -900], ['213000', 900]]], [ACHAT_C], { causes: [K('classement', ['appli:s1#1', 'cabinet:HA1-0'])] }), /résultat/);
 });
 
@@ -249,4 +251,80 @@ test('journal de l\'appli hors exercice, déséquilibré, à montant négatif ; 
 
 test('réglages réels : la configuration du journal porte les délais demandés', () => {
   const cfg = req('../config/journal-entites.json').lmnp; for (const k of ['delai_virement_jours', 'delai_rapprochement_jours']) assert.ok(Number.isInteger(cfg[k]) && cfg[k] > 0, k);
+});
+
+test('double : la jumelle ne doit être citée par aucune cause ; crédit, côté et montant exacts', () => {
+  const cab = [ACHAT_C, ['HA', '2', '2031-06-01', ['606000', 900], ['108000', -900]]], k = (n, id) => K('double', [`cabinet:HA${n}-0`, `cabinet:HA${n}-1`], { id });
+  let r = R([ACHAT], cab, { causes: [k(1, 'a'), k(2, 'b')], ...VALIDE }); refusee(r, /citée par aucune cause/); assert.equal(r.causes_refusees.length, 2); assert.equal(r.fini, false);
+  assert.equal(R([ACHAT], cab, { causes: [k(2, 'b')] }).causes_refusees.length, 0);
+  // jumelle seulement chez l'appli, ou au crédit : refusée
+  assert.match(R([ACHAT], [ACHAT_C], { causes: [k(1, 'a')] }).causes_refusees[0].raison, /aucune autre ligne/);
+  assert.match(R([ACHAT], [ACHAT_C, ['HA', '3', '2031-06-01', ['606000', -900], ['108000', 900]]], { causes: [k(1, 'a')] }).causes_refusees[0].raison, /aucune autre ligne/);
+  refusee(R([ACHAT], [['HA', '1', '2031-03-04', ['606000', 900], ['108000', -900], ['108000', 5], ['108000', -5]]], { causes: [K('double', ['cabinet:HA1-2', 'cabinet:HA1-3'])] }), /double/);
+});
+
+test('compte de banque non soldé, sans raison du journal : 108 jamais prouvé, jamais fini', () => {
+  const r = R([ACHAT], [ACHAT_C], { jr: { statut: 'valide', ouvert: true } }); assert.ok(codes(r).includes('banque-non-controlee')); assert.equal(cpt(r, '108000').prouve, false); assert.equal(r.fini, false);
+});
+
+test('toute raison du journal empêche « fini » ; statut inconnu jamais prouvé', () => {
+  for (const x of [{ code: 'lignes-non-classees' }, null, 'x']) { const r = R([ACHAT], [ACHAT_C], { jr: { statut: 'valide', raisons: [x] } }); assert.deepEqual(r.raisons, [{ code: 'raisons-du-journal', nombre: 1 }]); assert.equal(r.fini, false); }
+  for (const s of ['autre', undefined, 'a-prouver']) assert.equal(cpt(R([['s1', '2031-03-05', ['512010', -900], ['606000', 900, s ?? null]]], [ACHAT_C]), '606000').prouve, false);
+});
+
+test('correspondance : deux premiers chiffres égaux exigés', () => {
+  for (const c of [{ 164000: '101000' }, { 606000: '615000' }, { 60: '606000' }]) assert.match(R([ACHAT], [ACHAT_C], { correspondance: c }).erreur, /correspondance/);
+  assert.equal(R([ACHAT], [ACHAT_C], { correspondance: { 606000: '606000' } }).erreur, undefined);
+});
+
+test('à-nouveau copié, cité ou annulé : à prouver tant que l\'ouverture n\'est pas prouvée', () => {
+  const app = [ACHAT, ['ouverture-2031', '2031-01-01', ['213000', 50], ['108000', -50]]], causes = [K('oubli', ['appli:ouverture-2031#0', 'appli:ouverture-2031#1'])];
+  assert.equal(cpt(R(app, [ACHAT_C], { causes }), '213000').causes[0].statut, 'a-prouver'); assert.equal(cpt(R(app, [ACHAT_C], { causes, ouverturesProuvees: true }), '213000').causes[0].statut, 'explique');
+  const x = [...app, ['s9', '2031-02-01', ['213000', -50], ['108000', 50]]], annulees = [{ cote: 'appli', ecritures: ['ouverture-2031', 's9'] }];
+  assert.equal(R(x, [ACHAT_C], { annulees }).retirees_a_prouver.length, 1); assert.equal(R(x, [ACHAT_C], { annulees, ouverturesProuvees: true }).retirees_a_prouver.length, 0);
+});
+
+test('virement interne : deux comptes différents, délai à la limite', () => {
+  const v = (d, c) => [ACHAT, ['v1', '2031-05-01', ['512010', -40], ['580000', 40]], ['v2', d, [c, 40], ['580000', -40]]];
+  assert.equal(cpt(R(v('2031-05-02', '512010'), [ACHAT_C]), '580000').sans_cause.nombre, 2);
+  assert.equal(cpt(R(v('2031-05-06', '512020'), [ACHAT_C]), '580000'), undefined); assert.equal(cpt(R(v('2031-05-07', '512020'), [ACHAT_C]), '580000').sans_cause.nombre, 2);
+  // rapprochement : 45 jours permis, 46 comptés
+  const d = (x) => R([['s1', '2031-03-01', ['512010', -900], ['606000', 900]]], [['HA', '1', x, ['606000', 900], ['108000', -900]]]).dates_eloignees; assert.equal(d('2031-04-15').length, 0); assert.equal(d('2031-04-16').length, 2); assert.deepEqual([...new Set(d('2031-04-16').map((y) => y.jours))], [46]);
+});
+
+test('oubli : jamais le 108 seul, une seule écriture par cause', () => {
+  const app = [ACHAT, ['s2', '2031-04-05', ['108000', -20], ['108000', 20], ['606000', 5], ['401000', -5]], ['s3', '2031-05-05', ['512010', -7], ['615000', 7]]];
+  refusee(R(app, [ACHAT_C], { causes: [K('oubli', ['appli:s2#0', 'appli:s2#1'])] }), /108 seul/); refusee(R([...app, ...SEUL.map((e) => ['s4', ...e.slice(1)])], [ACHAT_C], { causes: [K('oubli', ['appli:s4#0', 'appli:s4#1', 'appli:s3#0', 'appli:s3#1'])] }), /une seule écriture/);
+});
+
+test('brut ou net : produit exigé, 467 permis ; prêt : 616 permis ; clé : même compte des deux côtés', () => {
+  const app = (...j) => [['s1', '2031-03-05', ...j]], cab = (...j) => [['HA', '1', '2031-03-05', ...j]], X = ['appli:s1#0', 'appli:s1#1', 'cabinet:HA1-0', 'cabinet:HA1-1'], ok = (r) => { assert.equal(r.erreur, undefined); assert.deepEqual(r.causes_refusees, []); };
+  refusee(R(app(['606000', 50], ['615000', -50]), cab(['606000', 70], ['615000', -70]), { causes: [K('brut-ou-net', X)] }), /classe 7/);
+  ok(R(app(['467100', 100], ['706000', -100]), cab(['108000', 100], ['706000', -100]), { causes: [K('brut-ou-net', ['appli:s1#0', 'cabinet:HA1-0', 'appli:s1#1', 'cabinet:HA1-1'])] }));
+  ok(R(app(['616000', 50], ['108000', -50]), cab(['616000', 70], ['108000', -70]), { causes: [K('pret', X)] }));
+  refusee(R(app(['606000', 50], ['108000', -50]), cab(['615000', 70], ['108000', -70]), { causes: [K('cle', X, { bien: 'b1' })] }), /même compte/);
+});
+
+test('charge ou immobilisation, dans les deux sens ; jamais des montants différents', () => {
+  const L = ['appli:s1#1', 'cabinet:HA1-0'], imm = [['HA', '1', '2031-03-04', ['213000', 900], ['108000', -900]]]; const r = R([ACHAT], imm, { causes: [K('charge-ou-immobilisation', L)] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.resultat.passage[0].effet, -900);
+  refusee(R([ACHAT], [['HA', '1', '2031-03-04', ['213000', 700], ['108000', -700]]], { causes: [K('charge-ou-immobilisation', ['appli:s1#0', ...L, 'cabinet:HA1-1'])] }), /classe/);
+});
+
+test('comptes 11 avec 10 et 12 ; regroupement d\'une ligne contre une refusé ; identifiant de cause en double ; motif', () => {
+  const r = R([['ouverture-2031', '2031-01-01', ['213000', 100], ['110000', -100]]], [['AN', '1', '2031-01-01', ['213000', 100], ['101000', -100]]]); assert.equal(cpt(r, '10-11-12').etat, 'egal');
+  assert.match(R([ACHAT], [ACHAT_C], { causes: [K('regroupement', ['appli:s1#1', 'cabinet:HA1-0'])] }).causes_refusees[0].raison, /une ligne contre plusieurs/);
+  const a = avec([K('oubli', L2, { id: 'z' }), K('a-prouver', ['appli:s1#1'], { id: 'z' })]); assert.equal(a.causes_refusees.length, 2); assert.match(a.causes_refusees[0].raison, /double/);
+  for (const [motif, bon] of [['un mot de 14 ca', true], ['un mot de 13 c', false], ['quatorze lettres', false], ['Divers achats de mai', false]]) assert.equal(avec([K('oubli', L2, { motif })]).causes_refusees.length, bon ? 0 : 1, motif);
+});
+
+test('groupe annulé déjà retiré ; lignes à zéro sans effet ; compteurs', () => {
+  const app = [ACHAT, ['p1', '2031-02-01', ['512010', 30], ['108000', -30]], ['p2', '2031-02-02', ['512010', -30], ['108000', 30]]], r = R(app, [ACHAT_C], { annulees: [{ cote: 'appli', ecritures: ['p1', 'p2'] }] }); assert.match(r.annulees_refusees[0].raison, /déjà retirée/);
+  const z = R([['s1', '2031-03-05', ['512010', -900], ['606000', 900], ['615000', 0]]], [ACHAT_C], VALIDE); assert.equal(cpt(z, '615000'), undefined); assert.equal(z.fini, true);
+  const c = R([ACHAT, ...SEUL, ['s5', '2031-12-31', ['681000', 5], ['281000', -5]]], [ACHAT_C], { causes: [K('oubli', L2), K('a-prouver', ['appli:s5#0', 'appli:s5#1'])] }).compteurs;
+  assert.deepEqual(c, { comptes: 4, egaux: 0, prouves: 0, ecarts: 4, sans_cause: 0, a_prouver: 2, comptes_de_passage: 1, carte_soldee: false, ecritures_retirees: 1 });
+});
+
+test('objet hostile : { erreur }, jamais une exception', () => {
+  const { proxy, revoke } = Proxy.revocable({}, {}); revoke(); const jette = Object.defineProperty({}, 'an', { get() { throw proxy; } });
+  for (const e of [proxy, jette, { an: 2031, cfg: CFG, journal: proxy, fec: [] }]) assert.equal(typeof comparerFec(e).erreur, 'string');
 });
