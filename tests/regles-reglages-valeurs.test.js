@@ -12,6 +12,7 @@ import { paiementsDuTexte } from '../compta/preuves/relier.js';
 import { cessionsLmnp } from '../compta/preuves/cessions.js';
 import { deposeLue } from '../compta/preuves/sorties-remplacement.js';
 import { dureeUsuelle } from '../compta/preuves/durees-usuelles.js';
+import { releveAttendu } from '../compta/preuves/annee-en-cours.js';
 import { limite39c } from '../compta/preuves/limite-39c.js';
 import { acquisitionsLmnp } from '../compta/preuves/acquisitions.js';
 import { jugerClassement } from '../compta/preuves/classement.js';
@@ -26,13 +27,15 @@ import { plusJours } from '../compta/preuves/prets-echeances.js';
 import { verifierListe } from '../compta/faits/liasse-cases.js';
 import { rapprocherDevise } from '../api/_facture_controle.js';
 import { jugerAvecTotaux } from './historiques-aide.js';
+import { POINTAGE } from '../api/_config.js';
+import { pointer } from '../robots/pointage.mjs';
 import { b2, lignes as LIGNES, par } from './aide-acquisitions.js';
 import { AN as OUVERTURE, APRES, CFG as CFG_J, CFGC, J, LCL, T, pret } from './aide-journal-prets.js';
 import { RACINE, lancer, parPaquets } from './aide-pannes.js';
 import { ecartsValeurs, morceau, nombresFiscaux, unSeulChange, voitLeNombre } from './aide-valeurs-fiscales.js';
 
 const req = createRequire(import.meta.url), reglage = (/** @type {string} */ n) => req(`../config/${n}.json`);
-const FIN = reglage('fin-lmnp'), CLASSEMENT = reglage('classement'), ENTITES = reglage('journal-entites'), INTER = reglage('intermediaires'), TVA = reglage('taxe-tva').tva;
+const FIN = reglage('fin-lmnp'), CLASSEMENT = reglage('classement'), ENTITES = reglage('journal-entites'), INTER = reglage('intermediaires'), TVA = reglage('taxe-tva').tva, FOURNISSEURS = POINTAGE.fournisseurs;
 
 // ---------- Cas aux bornes ----------
 test('intermédiaires : de la date de la pièce au dernier jour admis, jamais la veille ni le lendemain', () => {
@@ -195,13 +198,41 @@ test('liste des cases de la liasse : 259 cases admises, une de moins refusée', 
   assert.deepEqual([n(259), n(258)], [259, 'refusée']);
 });
 
+test('relevé de banque : attendu jusqu\'à quinze jours après son rythme, en retard le lendemain, compte par compte', () => {
+  const jours = { 'lcl-courant': '03-15', 'bred-courant': '03-15', 'ca-courant': '03-15', 'sg-courant': '03-15', 'n26-courant': '03-15', 'fci-ca-courant': '03-15', 'fci-ca-excedent': '06-15', 'fci-ca-titres': '08-15', 'chelsy-ca-courant': '03-15', 'chelsy-ca-excedent': '05-15', 'chelsy-ca-dat': '2032-02-15' };
+  const r = reglage('rythmes-releves');
+  assert.deepEqual(r.comptes.map((/** @type {any} */ c) => c.id), Object.keys(jours));
+  for (const [compte, j] of Object.entries(jours)) {
+    const dernier = '2031-01-31', limite = j.length === 5 ? `2031-${j}` : j; // dernier relevé inventé
+    const attendu = (/** @type {number} */ n) => releveAttendu({ compte, an: 2031, jour: plusJours(limite, n), dernier, base: dernier }, r).attente;
+    assert.deepEqual([attendu(0), attendu(1)], [true, false], compte);
+  }
+});
+
+test('papier d\'un fournisseur connu : proposé jusqu\'au dernier jour admis avant et après le débit, plus le lendemain', () => {
+  // [mot du libellé, mot du papier, jours] dans l'ordre du réglage ; le papier n'est que proposé, jamais une preuve (aucun montant lu)
+  const cas = /** @type {[string, string, number][]} */ ([['dgfip', 'taxe fonciere', 120], ['ladb', 'ladb', 45], ['c0381', 'etc gestion', 45], ['citya', 'citya', 45], ['edf', 'edf', 70], ['ohm energie', 'ohm', 70], ['canal abonnement', 'canal', 45], ['accm', 'accm', 200],
+    ['axa', 'axa', 200], ['fideliance', 'fideliance facture', 120], ['dkair', 'dkair', 45], ['orange', 'orange', 45], ['sfr', 'sfr', 45], ['freebox', 'free', 45], ['pacifica', 'pno', 365], ['cleerz', 'cleerz', 45]]);
+  assert.equal(FOURNISSEURS.length, cas.length);
+  cas.forEach(([libelle, mot, n], i) => {
+    assert.deepEqual(FOURNISSEURS.map((/** @type {any} */ f, /** @type {number} */ k) => (f[0].test(libelle) ? k : -1)).filter((/** @type {number} */ k) => k >= 0), [i], libelle);
+    const propose = (/** @type {string} */ date, /** @type {number} */ ecart) => {
+      const papier = `LMNP/Arles/${date} - ${mot} - Arles.pdf`, [o] = pointer([{ compte: 'bunq Arles', date: plusJours(date, ecart), montant: 43.21, libelle: `PRLV ${libelle}`, sens: 'debit' }], [papier]); // inventé
+      assert.equal(o.statut, 'à justifier', libelle);
+      return JSON.stringify(o).includes(papier);
+    };
+    assert.deepEqual([propose('2031-12-31', -n), propose('2031-12-31', -n - 1)], [true, false], libelle);
+    assert.deepEqual([propose('2031-12-31', n), propose('2031-12-31', n + 1)], [true, false], libelle);
+  });
+});
+
 // ---------- Le tableau : un nombre = une ligne = un essai qui le voit ----------
 const TABLEAU = JSON.parse(fs.readFileSync(path.join(RACINE, 'tests/regles-reglages-valeurs.json'), 'utf8')), OU = ' › ';
 /** fichiers dont chaque nombre est au tableau ; à droite, les clés écartées (config/fiscalite.json a son propre tableau, lot 51r) */
 const SUIVIS = /** @type {Record<string, RegExp | null>} */ ({
   'classement.json': null, 'fin-lmnp.json': null, 'journal-entites.json': null, 'journal-gerants.json': null, 'intermediaires.json': null, 'taxe-tva.json': null, 'paypal-versements.json': null,
   'factures.json': /^devises\.taux\./, // taux de change publiés, par année : des valeurs lues, pas des règles
-  'pointage.json': /^fournisseurs\./, // voir RESTE
+  'pointage.json': null, 'rythmes-releves.json': null,
   'liasse-cases.json': /^millesime$/ // année de l'imprimé
 });
 /** numéros de page d'un document : seuls nombres admis sans essai */
@@ -222,8 +253,7 @@ const HORS = /** @type {Record<string, string>} */ ({
 });
 /** encore à faire, dit et non caché : l'étape 51 n'est pas finie tant que cette liste n'est pas vide */
 const RESTE = /** @type {Record<string, string>} */ ({
-  'lmnp.json': 'part et nuits d\'un bien, délais des papiers (fichier tenu par l\'étape 72)', 'commun.json': 'arrondi de la liasse, seuils d\'écart avec l\'année d\'avant (étape 72)', 'fci.json': 'seuils et délais du greffe (étape 72)',
-  'rythmes-releves.json': 'délais d\'attente des relevés', 'pointage.json': 'fournisseurs : jours entre facture et débit'
+  'lmnp.json': 'part et nuits d\'un bien, délais des papiers (fichier tenu par l\'étape 72)', 'commun.json': 'arrondi de la liasse, seuils d\'écart avec l\'année d\'avant (étape 72)', 'fci.json': 'seuils et délais du greffe (étape 72)'
 });
 const textes = new Map(), texteDe = (/** @type {string} */ f) => { if (!textes.has(f)) textes.set(f, fs.readFileSync(path.join(RACINE, 'config', f), 'utf8')); return textes.get(f); };
 const NOMBRES = Object.entries(SUIVIS).flatMap(([f, hors]) => nombresFiscaux(texteDe(f)).filter((n) => !hors || !hors.test(n.cle)).map((n) => ({ ...n, fichier: f, dedans: n.cle, cle: `${f}${OU}${n.cle}` })));
@@ -239,7 +269,7 @@ test('51t : tout fichier de réglages qui porte un nombre est suivi, ou écarté
 test('51t : chaque nombre des réglages suivis a sa ligne, sans trou ni ligne de trop', () => {
   const e = ecartsValeurs(NOMBRES, TABLEAU, SANS_EFFET, 'regles-reglages-valeurs.json');
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(NOMBRES.length >= 62, 'aucun nombre perdu');
+  assert.ok(NOMBRES.length >= 90, 'aucun nombre perdu');
 });
 
 test('51t : chaque nombre changé, seul, en plus puis en moins, fait échouer l\'essai nommé, sur une comparaison', async () => {
