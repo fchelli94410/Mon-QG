@@ -4,6 +4,7 @@
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
 import { fetchEssais } from './_jsonsur.js';
+import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : une copie de sécurité n'est jamais un document
 import { LMNP, IDS_SOCIETES, PRENOM, PROFIL } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -171,8 +172,8 @@ async function trouverFichiers(at, requetes) {
   const { chercher } = await import('./_souvenirs.js');
   const net = (s) => String(s).replace(/['"]/g, ' ').trim();
   const lots = await Promise.allSettled([
-    ...requetes.map(async (q) => ((await graphJson(at, `/me/drive/root/search(q='${encodeURIComponent(net(q))}')?$top=25&$select=name,parentReference,file,webUrl,lastModifiedDateTime`)).value || [])
-      .filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: x.lastModifiedDateTime }))),
+    ...requetes.map(async (q) => ((await graphJson(at, `/me/drive/root/search(q='${encodeURIComponent(net(q))}')?$top=50&$select=name,parentReference,file,webUrl,lastModifiedDateTime`)).value || [])
+      .filter((x) => x.file && !estCopieArchive(x.name)).slice(0, 25).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: x.lastModifiedDateTime }))),
     ...requetes.map(async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map((x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: x.quand })))
   ]);
   const err = /** @type {PromiseRejectedResult | undefined} */ (lots.find((l) => l.status === 'rejected' && l.reason && l.reason.reconnect));

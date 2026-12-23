@@ -36,7 +36,7 @@ test('lot 9.1 : gardecompta réservée à compta-garde.yml de main ; le garde n�
 
 test('lot 9.1 : la table reprend sans changement les gardes déjà écrites des autres ops', () => {
   const trois = ['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits'];
-  const seul = { mailspieces: 'compta-classement.yml', mailpj: 'compta-classement.yml', basebanque: 'compta-classement.yml', piecesrobot: 'compta-classement.yml', liassejuge: 'compta-classement.yml', cacherobot: 'compta-classement.yml', scansrobot: 'compta-classement.yml', nuitsfaits: 'compta-intermediaires.yml', taxefaits: 'compta-classement.yml', journallmnp: 'compta-classement.yml', charger: 'compta-journal.yml', avisfaits: 'compta-journal.yml', documentsfaits: 'compta-journal.yml', documents: 'compta-journal.yml', piecesentite: 'compta-journal.yml', journalentite: 'compta-journal.yml', liasseentite: 'compta-journal.yml' }; // avisfaits : action 39 (21/12/2026) ; documents* : lot FCI-31b-1
+  const seul = { archive: 'compta-archive.yml', mailspieces: 'compta-classement.yml', mailpj: 'compta-classement.yml', basebanque: 'compta-classement.yml', piecesrobot: 'compta-classement.yml', liassejuge: 'compta-classement.yml', cacherobot: 'compta-classement.yml', scansrobot: 'compta-classement.yml', nuitsfaits: 'compta-intermediaires.yml', taxefaits: 'compta-classement.yml', journallmnp: 'compta-classement.yml', charger: 'compta-journal.yml', avisfaits: 'compta-journal.yml', documentsfaits: 'compta-journal.yml', documents: 'compta-journal.yml', piecesentite: 'compta-journal.yml', journalentite: 'compta-journal.yml', liasseentite: 'compta-journal.yml' }; // avisfaits : action 39 (21/12/2026) ; documents* : lot FCI-31b-1
   assert.deepEqual(Object.keys(ACCES_COMPTA).sort(), [...trois, ...Object.keys(seul), 'etat', 'journal', 'releves', 'pdf', 'gardecompta'].sort());
   for (const op of trois) for (const wf of ROBOTS) assert.equal(opAutorisee(op, REF(wf)), true, `${op} ← ${wf}`);
   for (const [op, wf] of Object.entries(seul)) for (const w of [...ROBOTS, ...AUTRES]) assert.equal(opAutorisee(op, REF(w)), w === wf, `${op} ← ${w}`);
@@ -46,7 +46,7 @@ test('lot 9.1 : la table reprend sans changement les gardes déjà écrites des 
 });
 
 test('lot 9.1 : aucun appelant cassé — chaque op appelée par un robot est permise à son workflow', () => {
-  const script = { 'compta/preuves/charger.mjs': 'compta-journal.yml', 'compta/preuves/classement.mjs': 'compta-classement.yml', 'compta/preuves/intermediaires.mjs': 'compta-intermediaires.yml', 'compta/garde/garde.mjs': 'compta-garde.yml' };
+  const script = { 'compta/preuves/charger.mjs': 'compta-journal.yml', 'compta/preuves/classement.mjs': 'compta-classement.yml', 'compta/preuves/intermediaires.mjs': 'compta-intermediaires.yml', 'compta/garde/garde.mjs': 'compta-garde.yml', 'compta/archive/archive.mjs': 'compta-archive.yml' };
   for (const [f, wf] of Object.entries(script)) {
     const s = lire(f);
     assert.ok(lire('.github/workflows/' + wf).includes(`node ${f}`), `${wf} lance ${f}`);

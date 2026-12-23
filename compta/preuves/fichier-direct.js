@@ -4,7 +4,7 @@
 // Journal PUBLIC : jamais le lien, l'hôte ni le nom du fichier ; messages fixes seulement ; jamais une exception.
 import crypto from 'node:crypto';
 
-const OPS = /^op=(pdf|piece|piecebien|fec)(?=&|$)/;
+const OPS = /^op=(pdf|piece|piecebien|fec|archive)(?=&|$)/;
 const HOTES = ['.sharepoint.com', '.1drv.com', '.microsoftpersonalcontent.com'];
 const BUDGET_MS = 50000; // sous les 60 s de l'appelant (compta/preuves/pieces-classement.mjs › D.part), demande du lien comprise
 const ESSAIS = 3;
@@ -45,7 +45,7 @@ export function bilanFichiers(c) {
 }
 
 /**
- * @param {string} q requête de l'appli (op pdf, piece, piecebien ou fec)
+ * @param {string} q requête de l'appli (op pdf, piece, piecebien, fec ou archive)
  * @param {{ demander: (q: string, signal?: AbortSignal) => Promise<any>, compte: ReturnType<typeof nouveauCompte>, comparer?: number,
  *   fetch?: typeof fetch, dormir?: (ms: number, signal: AbortSignal) => Promise<void>, budget?: number, masquer?: (lien: string) => void }} d
  * @returns {Promise<any>}

@@ -6,6 +6,7 @@
 // (n° de contrat, nom, montant) est trouvé par memoire / chercher_document depuis le fixe, l'iPhone ou Claude.
 // Rien n'est jamais supprimé : un lot lu est seulement renommé « fait - … ».
 import { dossierProfil } from './_config.js';
+import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : une copie de sécurité n'est jamais un document
 import { masquerAcces } from './_secret.js';
 
 export const DOSSIER_LOTS = `${dossierProfil('claude')}/Index documents/vers-qg`; // 07/12 (T13) : config/profil.json
@@ -115,7 +116,7 @@ const FICHIER_TECH = /\.(map|pyc|pyd|pyo|dll|so|o|class|exe|whl)$/i;
 export function fichierTechnique(f) {
   const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
   const d = decoder(dossier);
-  return DOSSIER_TECH.test(d) || DOSSIER_TECH_SOUS.test(d) || FICHIER_TECH.test(f.name || '') || (PAGE_WEB.test(d) && FICHIER_WEB.test(f.name || ''));
+  return estCopieArchive(f.name) || DOSSIER_TECH.test(d) || DOSSIER_TECH_SOUS.test(d) || FICHIER_TECH.test(f.name || '') || (PAGE_WEB.test(d) && FICHIER_WEB.test(f.name || ''));
 }
 
 const chem = (p) => p.split('/').map(encodeURIComponent).join('/');
