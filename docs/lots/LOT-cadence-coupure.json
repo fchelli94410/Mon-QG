@@ -1,0 +1,101 @@
+{
+  "lot": "cadence-coupure",
+  "objet": "Une publication par demi-heure au plus tant que Vercel coupe l'appli, retour automatique ensuite",
+  "auteur": "Claude Opus (fil Contrôler la sécurité des données)",
+  "relecteur": "agent indépendant a6949a5107befe776 (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "18cf6d452b7db01af8e9c4b54cf1adc4868cbc73",
+  "relu": "0d7b710850cf2b85da756bd0911bda5838eec9bf",
+  "rapport": "docs/lots/LOT-cadence-coupure-relecture.md",
+  "rapport_sha256": "c85ae341fb7f5b0fce11b478d623d3954c4fb7925866d007cb469986ebf85b11",
+  "fin": {
+    "points": [
+      {
+        "demande": "Pendant que Vercel est coupé (réponse 402), une publication toutes les 30 minutes au plus, jour et nuit, au lieu d'une par heure et une toutes les deux heures la nuit (rythme choisi au début de l'attente de chaque passage)",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… »"
+      },
+      {
+        "demande": "Dès que Vercel répond de nouveau, le rythme d'avant revient tout seul",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel en ligne, muet ou en panne… » ; et cas « Vercel revient » du test suivant"
+      },
+      {
+        "demande": "Rien ne coûte, aucun test ni aucune relecture n'est sauté",
+        "fait": true,
+        "preuve": "Dépôt public, aucune construction Render, étapes de recette.yml inchangées : mêmes tests avant chaque publication"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Vercel coupé (402), dernier envoi il y a 20 min, le jour",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… »"
+      },
+      {
+        "cas": "Vercel coupé (402), dernier envoi à 23 h 30, lot prêt à 23 h 45",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… »"
+      },
+      {
+        "cas": "Vercel coupé, dernier envoi il y a plus de 30 min",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… »"
+      },
+      {
+        "cas": "Vercel répond 200",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel en ligne, muet ou en panne… »"
+      },
+      {
+        "cas": "Vercel répond une autre erreur (500, 503, 403, 404 ou 429)",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel en ligne, muet ou en panne… »"
+      },
+      {
+        "cas": "Vercel coupé et dernière construction refusée, une fois ou plusieurs",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé : aucun départ anticipé sur refus… »"
+      },
+      {
+        "cas": "Vercel coupé, des lots plus récents arrivent pendant les 30 min",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé : aucun départ anticipé sur refus… »"
+      },
+      {
+        "cas": "Vercel coupé, documents seulement, ou ligne « Urgence »",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé : aucun départ anticipé sur refus… »"
+      },
+      {
+        "cas": "Vercel revient, ou se coupe, pendant l'attente d'un lot",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé : aucun départ anticipé sur refus… »"
+      },
+      {
+        "cas": "Vercel coupé, un envoi de documents il y a 5 min, le dernier envoi de code il y a 25 min",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… »"
+      },
+      {
+        "cas": "Passage déjà en attente quand ce lot arrive en ligne",
+        "fait": true,
+        "preuve": "scripts/cadence.mjs se lit dans la copie du passage : un passage déjà lancé garde la sienne (recette.yml, une seule copie du dépôt au début)"
+      },
+      {
+        "cas": "Journal d'un lot qui attend pendant la coupure",
+        "fait": true,
+        "preuve": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/cadence.test.js, test « Vercel en ligne, muet ou en panne… »",
+      "service_sature": "tests/cadence.test.js, test « Vercel en ligne, muet ou en panne… » (réponse muette)",
+      "donnee_absente": "tests/cadence.test.js, test « Vercel coupé (402) : 30 min au plus… » (liste illisible, date dans le futur)"
+    },
+    "tests": "npm test du 24/12 : première partie (760 fichiers, 25 min, arrêtée par la limite de temps locale) puis les 65 fichiers restants et les sept autres programmes, 0 échec partout ; tests/cadence.test.js 18 sur 18. La recette relance tout.",
+    "retour_arriere": "Automatique dès que Vercel répond ; sinon git revert du lot",
+    "controle_en_ligne": "Le journal d'un passage dit « Vercel est coupé » et l'heure de départ ; écart entre deux envois sur main"
+  }
+}
