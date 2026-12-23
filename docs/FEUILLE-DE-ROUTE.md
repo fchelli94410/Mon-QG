@@ -37,7 +37,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
 12. ✅ Conciergerie d'Arles : [montant] « perçu » non détaillé.
    - Fini quand : détail trouvé dans les documents rangés et égal au centime, sinon « à prouver ».
 ### A3. Factures (ce qui sort) — 256 rangées, 111 reliées, 145 restantes
-16. ⬜ (après 73) Règle de repli écrite (ordre de Franck 21/12) : dépense sans pièce ni règle = non déduite ; recette sans pièce = comptée. Faite en premier : les actions 13 à 15 l'utilisent. Prévu : 21/12.
+16. ✅ (après 73) Règle de repli écrite (ordre de Franck 21/12) : dépense sans pièce ni règle = non déduite ; recette sans pièce = comptée. Faite en premier : les actions 13 à 15 l'utilisent. Prévu : 21/12. Réel : 23/12.
    - Fini quand : code + test bloquant ; chaque ligne concernée listée « à prouver » avec la raison ; compteur des lignes en repli affiché.
 13. ✅ Relier les factures de gérants (Poulet, Baltard) aux lignes des comptes rendus (lot 35 relu « pro », en recette le 21/12) ; rejouée avec la règle 16 une fois en ligne. Prévu : 21/12. Réel : 22/12.
    - Fini quand : chaque pièce des biens gérés = reliée à une ligne de compte rendu au centime par une règle nommée, OU « à prouver » avec la raison (liste fermée) ; 0 pièce sans statut ; compteur avant/après.
@@ -68,7 +68,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : 12/12 = facture + paiement au centime, ou « à prouver » par achat ; chaque immobilisation a composant, durée et source ; terrain = valeur de l'acte × part lue dans l'acte, non amorti (test) ; égal au FEC ou écart avec cause.
 58. ⬜ Cessions et sorties d'actifs 2025 (après 23). Date à fixer : attend 23, et le lot mis de côté après un refus.
    - Fini quand : 0 crédit de notaire ou de vente non classé ; chaque sortie a son acte ; sinon « aucune cession » prouvé par la règle.
-24. ⬜ Clôture : fournisseurs (408), produits à recevoir (séjours finis non versés), charges constatées d'avance, intérêts courus. Prévu : 23/12.
+24. ✅ Clôture : fournisseurs (408), produits à recevoir (séjours finis non versés), charges constatées d'avance, intérêts courus. Prévu : 23/12. Réel : 23/12.
    - Fini quand : chaque compte de régularisation de l'appli = FEC cabinet au centime ou écart avec cause ; pièce trouvée ou « à prouver ».
 25. ✅ Saint-Maurice : part privée. Prévu : 23/12. Réel : 22/12.
    - Fini quand : « à prouver » tant que les nuits Booking 2025 manquent (aucune clé déduite de nuits incomplètes) ; 33 % du cabinet affiché en comparaison seulement.
@@ -78,7 +78,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.
 28. ✅ Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12). Prévu : 23/12. Réel : 22/12.
    - Fini quand : dotation de chaque immobilisation recalculée en jours depuis l'action 23 = tableau du cabinet ou écart avec cause.
-59. ⬜ Article 39 C : dotation déduite plafonnée, amortissements différés (après 28). Prévu : 23/12.
+59. ✅ Article 39 C : dotation déduite plafonnée, amortissements différés (après 28). Prévu : 23/12. Réel : 23/12.
    - Fini quand : dotation déduite ≤ loyers − autres charges, calculée par le programme ; ARD au 31/12/2025 = ARD 2024 lus + différé 2025 ; = 2033-B et tableau déposés, ou écart avec cause.
 60. ✅ Déficits BIC non professionnels (10 ans, CGI art. 156 I 1° ter). Prévu : 23/12. Réel : 22/12.
    - Fini quand : tableau par année d'origine lu sur la liasse ou l'avis 2024 ; imputation 2025 = cases déposées ; reste = report 2026 ; 0 ligne sans source.
@@ -187,7 +187,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : inventaire en config ; test qui échoue si un fichier ou un outil manque ou n'a pas de statut ; « abandonnée » = robot désactivé ou fichier retiré, vérifié par le programme.
 68. ✅ Tableau « travail pro » (14 métriques, demande de Franck 21/12 10 h 35) : docs/TABLEAU-PRO.md généré par scripts/tableau-pro.mjs. Prévu : 21/12. Réel : 21/12.
    - Fini quand : en ligne ; test bloquant « métrique rouge sans raison écrite » ; une action ✅ qui change fait échouer la recette.
-69. ⬜ Métriques du tableau lues dans la base (rapprochement par compte et par mois, débit = crédit, doublons, lignes avec pièce ou « à prouver », compteur non régressif, robots, sauvegarde). Prévu : 23/12.
+69. ✅ Métriques du tableau lues dans la base (rapprochement par compte et par mois, débit = crédit, doublons, lignes avec pièce ou « à prouver », compteur non régressif, robots, sauvegarde). Prévu : 23/12. Réel : 23/12.
    - Fini quand : les métriques 10 à 14 sont mesurées par programme (plus « non mesuré ») et mises à jour par le robot de nuit.
 70. ✅ Source de vérité unique : REFERENCE et feuille de route dans le dépôt, sans montants ; CLAUDE.md, lire_en_premier et les skills les citent. Prévu : 23/12. Réel : 23/12.
    - Fini quand : test bloquant qui vérifie ces renvois ; copie du dépôt (docs/FEUILLE-DE-ROUTE.md) = cette version sans montants, différence vide hors montants.
@@ -214,7 +214,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque pièce liée a son empreinte et une copie archivée ; le test relit l'empreinte, 0 écart.
 75. ✅ Calendrier des obligations 2027 dans Ma journée (2031, 2033, 2065, 2572, CA3, 2561, 2777, DAS2, AG et greffe, CFE, taxe de séjour, 2042, déclaration d'occupation « Gérer mes biens immobiliers », e-reporting FCI s'il s'applique), avant 65 et 45a. Prévu : 28/12. Réel : 22/12.
    - Fini quand : chaque déclaration produite par l'appli a une échéance sourcée ; test.
-53. ⬜ Mises à jour : nouvelle loi ou nouveau format de relevé = règle + test. Prévu : 05/01/2027.
+53. ✅ Mises à jour : nouvelle loi ou nouveau format de relevé = règle + test. Prévu : 05/01/2027. Réel : 23/12.
    - Fini quand : chaque taux ou seuil fiscal est en config avec article et date ; un test refuse une règle sans source ; un exemple de nouveau format de relevé passe le lecteur.
 54. ⬜ FINI L'APPLI. Jalon « 2025 vérifié » (A à D cochés) : prévu à la plus tardive des dates de 29, 34, 38 et 41 (les fils B, C, D donnent une date « Prévu » par action ; date provisoire 31/12 d'ici là). Jalon « 2026 produit » (E) : prévu le 30/04/2027. Fin : jalon 2026 + 30 passages du robot (≈ 30/05/2027).
    - Fini quand : A à F cochés, 30 passages du robot de nuit réussis de suite, tableau « travail pro » 14/14 vert.

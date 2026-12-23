@@ -1,0 +1,137 @@
+{
+  "lot": "A77d",
+  "objet": "Journal LMNP en partie double et comparaison au FEC du cabinet branchés sur la base, robot « Classement »",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents ae9f850b554323d86 et a2bd9e4326e458247",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f5713b49c95293411102343c21fab2725c1e87a3",
+  "relu": "28d03d199680fc5ac09a6cbff888182e6fbf08a4",
+  "rapport": "docs/lots/LOT-A77d-relecture.md",
+  "rapport_sha256": "0f508cf99e053e753a4151453c1177bb0668bd791cec8e6ce0c0a3d4bde3252a",
+  "regles_comptables": "aucune : le lot branche des calculs déjà relus et n'ajoute ni ne change aucune règle comptable",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : brancher le journal en partie double de la location meublée (journal-lmnp, journal-prets, journal-fin-annee) sur les vraies données de l'exercice, avec le moteur commun, jamais un deuxième",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « passage normal : journal et comparaison rangés ensemble, réponse en codes et en nombres » et « chaque entrée va au bon module, sous le bon nom » ; op journallmnp appelée par compta/preuves/classement.mjs"
+      },
+      {
+        "demande": "Action 63 : brancher la comparaison compte par compte avec le FEC du cabinet (fec-comptes) sur ce journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « FEC : numéro lu dans les champs ; absent = dit, non bloquant ; partiel, déséquilibré, hors exercice = bloquant » et « à-nouveau égal au compte du cabinet : égal, jamais prouvé »"
+      },
+      {
+        "demande": "Seule la coche attend les étapes d'avant : rien n'est coché, le journal reste « brouillon » et chaque écart reste à expliquer",
+        "fait": true,
+        "preuve": "statut « brouillon » conservé ; actions 77 et 63 non cochées dans docs/FEUILLE-DE-ROUTE.md"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Passage normal du robot « Classement » : base rangée, jeu « classement » actif, 5 comptes suivis, relevés complets",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « passage normal : journal et comparaison rangés ensemble, réponse en codes et en nombres »"
+      },
+      {
+        "cas": "Deuxième passage sans aucun changement des entrées",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « deuxième passage : même contenu, heure différente = rien d'écrit ; une entrée changée = réécrit » et « sources rangées : chacune change l'identifiant de calcul »"
+      },
+      {
+        "cas": "Relevé qui chevauche deux exercices (du 24 décembre au 22 janvier) et relevé entièrement en janvier de l'année suivante",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « relevé à cheval et de janvier : lignes de l'exercice seulement ; soldes du jeu »"
+      },
+      {
+        "cas": "Relevés du jeu « releves » : identifiant de compte et clé de document différents de ceux des lignes de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « relevés du jeu : banque et empreinte du document, jamais l'identifiant du compte ; solde null absent » et « clé de document illisible ou solde absent : banque non contrôlée, dit »"
+      },
+      {
+        "cas": "Jeu « classement » ou verdicts d'un autre passage (version, configuration ou verdicts différents)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « jeu « classement » d'un autre passage : refusé, rien de calculé, ancien chiffre effacé »"
+      },
+      {
+        "cas": "Liasse rangée périmée ou absente (dotations, intérêts courus, séjours, charges d'avance d'un ancien passage)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « liasse absente, périmée, en erreur : pas de fin d'année, jamais une liste vide ; à jour : famille incomplète comptée » et « chaque entrée va au bon module, sous le bon nom »"
+      },
+      {
+        "cas": "Achats de l'exercice comparés au tableau des immobilisations, mais leur preuve porte encore des raisons ouvertes (relevés ou comptes rendus incomplets)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « acquisitionsLues : vrai seulement sans aucune réserve » et « chaque entrée va au bon module, sous le bon nom »"
+      },
+      {
+        "cas": "À-nouveaux : FEC du cabinet de l'année d'avant rangé en faits",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « à-nouveaux : clôture du FEC de l'an dernier, jamais prouvés dans la comparaison ; absent, partiel, illisible = non fournis » et « à-nouveau égal au compte du cabinet : égal, jamais prouvé »"
+      },
+      {
+        "cas": "FEC de l'année d'avant absent, illisible, vide, ou nombre de faits différent de celui du jeu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « à-nouveaux : clôture du FEC de l'an dernier, jamais prouvés dans la comparaison ; absent, partiel, illisible = non fournis »"
+      },
+      {
+        "cas": "Dettes ou créances ouvertes au 1er janvier (comptes 4, intérêts courus)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « dette ouverte de l'an dernier : une charge de l'exercice reste à prouver »"
+      },
+      {
+        "cas": "Bien à usage mixte ou à quote-part non prouvée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « biens à quote-part : id, nom, nom court, et toute part écrite, prouvée ou non ; liste illisible = tous » et « chaque entrée va au bon module, sous le bon nom »"
+      },
+      {
+        "cas": "Numéro d'écriture du FEC rangé dans les champs du fait (ecriture_num)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « FEC : numéro lu dans les champs ; absent = dit, non bloquant ; partiel, déséquilibré, hors exercice = bloquant »"
+      },
+      {
+        "cas": "Écarts avec le FEC du cabinet sans aucune cause écrite dans ce lot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « passage normal : journal et comparaison rangés ensemble, réponse en codes et en nombres » et « FEC : numéro lu dans les champs ; absent = dit, non bloquant ; partiel, déséquilibré, hors exercice = bloquant »"
+      },
+      {
+        "cas": "Tableaux des prêts lus par le juge (base-juge-prets) absents ou d'une autre version",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « chaque entrée va au bon module, sous le bon nom »"
+      },
+      {
+        "cas": "Appel par un autre robot, par une autre branche ou sans jeton",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « accès : robot « Classement » de main seulement »"
+      },
+      {
+        "cas": "Exercice sans FEC du cabinet (2026), ou FEC présent mais illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « FEC : numéro lu dans les champs ; absent = dit, non bloquant ; partiel, déséquilibré, hors exercice = bloquant » et « moteur faux et comparaison en erreur : bloquants, chacun son code »"
+      },
+      {
+        "cas": "Raison ou erreur contenant un montant, un compte ou un nom, envoyée au journal public du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « robot : codes de la liste fermée et nombres ; texte, nom ou montant jamais repris » et « liste fermée : contient chaque code écrit dans les modules »"
+      },
+      {
+        "cas": "Pièce notée ou scan tranché pendant le calcul (liens et verdicts recalculés entre la lecture et l'écriture)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « panne : lecture ratée, sauvegarde trop vieille, entrées changées, écriture non relue = rien de juste annoncé » et « dates de la banque et des liens lues par clé, quel que soit l'ordre rendu par la base »"
+      },
+      {
+        "cas": "Tests notés par les relecteurs d'A77b et d'A63a pour le branchement (carte à zéro au détail illisible, règle visant un prêt absent, 661 et 27 séparés, causes à null)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « reports A77b : carte à zéro au détail illisible, règle visant un prêt absent » et « reports A63a : 661 et 27 comparés chacun à leur compte, causes à null »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77d.test.js, « entrée obligatoire absente ou illisible : arrêt en code, clés en erreur »",
+      "service_sature": "tests/compta-lotA77d.test.js, « panne : lecture ratée, sauvegarde trop vieille, entrées changées, écriture non relue = rien de juste annoncé »",
+      "donnee_absente": "tests/compta-lotA77d.test.js, « entrée obligatoire absente ou illisible : arrêt en code, clés en erreur » et « liasse absente, périmée, en erreur : pas de fin d'année, jamais une liste vide ; à jour : famille incomplète comptée » et « à-nouveaux : clôture du FEC de l'an dernier, jamais prouvés dans la comparaison ; absent, partiel, illisible = non fournis »"
+    },
+    "tests": "suite entière sur la fusion avec la recette : 7567 réussis, 0 échec, eslint et tsc à 0 (23/12/2026) ; la recette relance tout",
+    "retour_arriere": "git revert du lot : l'op et l'appel du robot disparaissent, les deux clés ne sont lues par rien d'autre",
+    "controle_en_ligne": "Après le premier passage du robot « Classement » : ses deux lignes (journal LMNP, FEC du cabinet), puis en base, lecture seule, base-journal-lmnp:2025 et base-fec-comptes:2025 : même identifiant de calcul, autant d'écritures de banque que de lignes non nulles, débit = crédit, somme des écarts à zéro, 5 comptes de banque contrôlés"
+  }
+}

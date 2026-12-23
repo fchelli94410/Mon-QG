@@ -1,0 +1,150 @@
+// Lot A77d (actions 77 et 63, 23/12/2026) : journal en partie double de la location meublée et sa comparaison au FEC du cabinet, sur les
+// données rangées de l'exercice. POST /api/compta?op=journallmnp&an=AAAA, robot « Classement » seulement, après basebanque et taxefaits.
+// Rien n'est calculé ici : ce module lit la base et passe ses entrées à compta/preuves/journal-fin-annee.js, journal-lmnp.js et
+// fec-comptes.js. Aucun document relu. Écrit deux clés, toujours écrasées (aucun historique : base près de sa limite) :
+//   base-journal-lmnp:<an>  { calcul, sources, erreur? , journal, fin_annee, ouverture }
+//   base-fec-comptes:<an>   { calcul, sources, erreur? , comparaison }
+// « calcul » = empreinte des sources et du résultat, la même sur les deux clés : un lecteur refuse une paire différente. Mêmes sources et
+// même résultat = rien d'écrit. Une entrée obligatoire absente ou périmée = les deux clés disent l'erreur, jamais un ancien chiffre ;
+// une lecture ratée = rien d'écrit. Toujours « brouillon ». Réponse en codes et en nombres (compta/preuves/journal-message.js).
+// Cas : docs/lancements/LOT-A77d.json.
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { creerFaits, stockageQgEtat } from './_faits.js';
+import { depotSupabase } from './_pieces.js';
+import { porteEcriture } from './_porte.js';
+import { lireGroupe, ecrireGroupe, lignesFec } from './_compta_base.js';
+import { liasseFraiche } from './_compta_fin_table.js';
+import { pretsPourLiasse } from './_compta_liasse_juge.js';
+import { empreinteConfig, VERSION_JEU_CLASSEMENT } from '../compta/faits/classement.js';
+import { verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
+import { aNouveauxDuFec } from '../compta/faits/journal.js';
+import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
+import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
+import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
+import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
+import { codesPublics } from '../compta/preuves/journal-message.js';
+
+const req = createRequire(import.meta.url);
+const CLASSEMENT = req('../config/classement.json');
+const JOURNAL = req('../config/journal-entites.json').lmnp;
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-1';
+export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
+
+const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
+const vide = (/** @type {any} */ l) => Array.isArray(l) && l.length === 0;
+
+/** noms (id, nom, nom court) des biens à quote-part non prouvée, plus tout bien d'une part écrite : sa part privée n'est écrite nulle part
+ * @param {any} parts config/classement.json › quotesParts @param {any[]} [biens] @param {any} [aProuver] @returns {string[]} */
+export function biensAPart(parts, biens = BIENS_LMNP, aProuver = QUOTE_PART_A_PROUVER) {
+  const ids = biensAQuotePart(biens, aProuver);
+  return [...new Set([...biens.filter((b) => ids.includes(b.id)).flatMap((b) => [b.id, b.nom, b.nomCourt]).filter(Boolean).map(String), ...Object.keys(parts || {})])];
+}
+
+/** jeu « releves » → entrées du journal : compte = banque (jamais l'identifiant du compte suivi), relevé = empreinte de son document ; un
+ * solde absent reste absent ; null si illisible @param {any} jeu */
+export function relevesDuJournal(jeu) {
+  const cs = jeu && Array.isArray(jeu.comptes) ? jeu.comptes : null;
+  if (!cs || !cs.length || !cs.every((/** @type {any} */ c) => c && typeof c.banque === 'string' && c.banque && Array.isArray(c.releves)) || new Set(cs.map((/** @type {any} */ c) => c.banque)).size !== cs.length) return null;
+  const soldes = (/** @type {string} */ k) => Object.fromEntries(cs.filter((/** @type {any} */ c) => Number.isSafeInteger(c[k])).map((/** @type {any} */ c) => [c.banque, c[k]]));
+  const releves = cs.flatMap((/** @type {any} */ c) => c.releves.map((/** @type {any} */ r) => {
+    const m = /^doc:([^:]+):[^:]+$/.exec(String(r && r.doc)); // autre forme : aucune ligne ne s'y rattache, relevé « non fourni »
+    return { compte: c.banque, releve: m ? m[1] : `illisible|${String(r && r.doc)}`, debut: r && r.du, fin: r && r.au, solde_debut: r && r.ancien, solde_fin: r && r.nouveau };
+  }));
+  return { releves, ouverture: soldes('solde_ouverture'), fin: soldes('solde_31_12') };
+}
+
+/** les achats de l'exercice ont été comparés au tableau, sans réserve @param {any} a base-liasse › fin_lmnp.acquisitions @param {number} an */
+export const acquisitionsLues = (a, an) => !!a && a.an === an && !a.erreur && vide(a.controle) && vide(a.raisons) && vide(a.gerants_sans_jeu)
+  && Array.isArray(a.acquisitions) && a.acquisitions.every((/** @type {any} */ x) => x && x.source !== 'banque');
+
+/** à-nouveaux = clôture du FEC de N-1, faits bruts et complets ; sinon null et la raison (une lecture ratée lève) @param {any} faits @param {number} an */
+async function aNouveaux(faits, an) {
+  const jeu = await faits.jeuActif('fec', an - 1);
+  if (!jeu || !jeu.valeur || !jeu.valeur.doc) return { jeu: null, ouvertures: null, code: 'fec-precedent-absent' };
+  const fs = await faits.faitsDuDoc('fec', jeu.valeur.doc, { max: 50000 });
+  /** @type {any[] | null} */ let ouvertures = null;
+  if (fs.length && fs.length === jeu.valeur.lignes && fs.every((/** @type {[string, any]} */ [, v]) => v && v.champs && Number.isSafeInteger(v.champs.debit) && Number.isSafeInteger(v.champs.credit))) {
+    try { ouvertures = aNouveauxDuFec(fs.map((/** @type {[string, any]} */ [, v]) => v)); } catch { ouvertures = null; }
+  }
+  return ouvertures && ouvertures.length ? { jeu: jeu.cle, ouvertures, code: null } : { jeu: jeu.cle, ouvertures: null, code: 'fec-precedent-illisible' };
+}
+
+/** écritures de fin d'année de la liasse rangée, seulement si elle est à jour ; sinon od = null (jamais une liste vide) */
+function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart, /** @type {any} */ calcul) {
+  if (!fr.ok) return { od: null, resultat: null, codes: [{ code: fr.raison === 'absente' ? 'liasse-absente' : 'liasse-perimee' }] };
+  const f = l.fin_lmnp;
+  if (!f || f.erreur) return { od: null, resultat: null, codes: [{ code: 'fin-annee-en-erreur' }] };
+  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
+  if (r.erreur) return { od: null, resultat: r, codes: [{ code: 'fin-annee-en-erreur' }] };
+  const n = r.familles.filter((/** @type {any} */ x) => x.etat !== 'complete').length;
+  return { od: r.od, resultat: r, codes: n ? [{ code: 'fin-annee-incomplete', nombre: n }] : [] };
+}
+
+/** erreur de la comparaison : FEC du cabinet en cause, ou non */
+const enErreur = (/** @type {string} */ e) => (/^FEC du cabinet/.test(String(e)) ? 'fec-en-erreur' : 'comparaison-en-erreur');
+/** nombre de comptes de banque dont le solde et chaque relevé sont justes @param {any} j journal @param {any} cfg */
+function comptesControles(j, cfg) {
+  const cb = j.controles_banque, faux = new Set([...cb.ruptures, ...cb.ecarts, ...cb.releves.filter((/** @type {any} */ r) => !['juste', 'à cheval', 'hors exercice'].includes(r.etat))].map((/** @type {any} */ x) => x.compte));
+  return Object.keys(cfg.comptes).filter((c) => !faux.has(c) && cb.releves.some((/** @type {any} */ r) => r.compte === c) && cb.soldes.some((/** @type {any} */ s) => s.compte === c && s.egal)).length;
+}
+
+/**
+ * Calcule et range ; réponse { ok, code?, deja?, ... } sans montant, compte ni nom ; jamais une exception.
+ * @param {number} an
+ * @param {{ depot?: any, faits?: any, banque?: (an: number) => Promise<any>, porte?: () => Promise<any>, maintenant?: () => string, cfgClassement?: any, cfg?: any,
+ *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any } }} [d] modules : remplacés par les tests seulement
+ * @returns {Promise<any>}
+ */
+export async function rangerJournalLmnp(an, d = {}) {
+  try { return await ranger(an, d); } catch { return { ok: false, code: 'lecture-ratee' }; }
+}
+
+/** @param {number} an @param {any} d */
+async function ranger(an, d) {
+  if (!Number.isInteger(an) || an < 2000 || an > 2100) return { ok: false, code: 'annee-illisible' };
+  const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat());
+  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, M = { ecrituresFinAnnee, journalLmnp, comparerFec, ...(d.modules || {}) };
+  const majs = async () => { const ks = [`base-banque:${an}`, `base-liens:${an}`], m = await lireGroupe(depot, ks); return ks.map((k) => { const v = m.get(k); return v ? v.maj ?? null : null; }); }; // par clé : la base rend les lignes sans ordre
+  const [banqueMaj, liensMaj] = await majs(); // lues en premier, relues avant l'écriture
+  const banque = d.banque || (async (/** @type {number} */ a) => (await import('./_compta_intermediaires.js')).lignesDuJournal(a));
+  const avecFaits = Object.assign(Object.create(depot), { faits });
+  /** @type {any} */ let fec = null;
+  let fecFaux = false;
+  const [jb, cl, rl, vs, liasse, ouv, jeuFec] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an),
+    lignesFec(avecFaits, an).then((/** @type {any} */ x) => { fec = x; }, (/** @type {any} */ e) => { if (!/^FEC : /.test(String(e && e.message))) throw e; fecFaux = true; })]);
+  if (jeuFec && (!fec || !Number.isInteger(jeuFec.valeur.lignes))) { fec = null; fecFaux = true; } // jeu sans document ou sans nombre de lignes : jamais « absent »
+  const verdicts = verdictsDuJeu(vs, banqueMaj, liensMaj), lignes = jb && jb.ok && Array.isArray(jb.lignes) ? jb.lignes : null;
+  const jeu = cl && cl.valeur, rel = rl ? relevesDuJournal(rl.valeur) : null, biens = biensAPart(cfgClassement.quotesParts);
+  const arret = !lignes ? 'banque-illisible' : !lignes.length || !banqueMaj ? 'banque-absente' : !jeu || !Array.isArray(jeu.lignes) ? 'classement-absent'
+    : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : null;
+  const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee), prets = pretsPourLiasse(an, liasse.jr);
+  const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, fin_sha: sha([fin.od, fin.codes]),
+    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, config_sha: sha([cfgClassement, cfg, prets.tableaux, biens]), versions: [VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES] };
+  if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
+
+  const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus });
+  if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
+  const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
+  const plus = [...fin.codes, ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
+  const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
+  const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
+  // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement
+  return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, fin_annee: fin.resultat && { ...fin.resultat, od: fin.od ? fin.od.length : null }, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, raisons: plus },
+    c.erreur ? { erreur: c.erreur === 'fec-absent' ? c.erreur : enErreur(c.erreur), detail: c.erreur } : { comparaison: c },
+    { ok: !code, ...(code ? { code } : {}), ecritures: j.ecritures.length, a_prouver: liste, raisons: codesPublics([...j.raisons, ...plus]),
+      banque: { lignes: j.compteurs.imprimees, ecritures: j.compteurs.ecritures_banque, comptes_controles: comptesControles(j, cfg), comptes: Object.keys(cfg.comptes).length },
+      fec: c.erreur ? null : { comptes: c.compteurs.comptes, egaux: c.compteurs.egaux, prouves: c.compteurs.prouves, sans_cause: c.compteurs.sans_cause, raisons: codesPublics(c.raisons) } });
+
+  /** range les deux clés sous le même identifiant de calcul, puis les relit */
+  async function finir(/** @type {any} */ a, /** @type {any} */ b, /** @type {any} */ reponse) {
+    const cles = CLES(an), calcul = sha([sources, a, b]), pareils = (/** @type {Map<string, any>} */ m) => cles.every((k) => { const v = m.get(k); return !!v && v.calcul === calcul; });
+    if (pareils(await lireGroupe(depot, cles))) return { ...reponse, deja: true };
+    try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
+    if (canon(await majs()) !== canon([banqueMaj, liensMaj])) return { ok: false, code: 'entrees-changees' };
+    const maj = (d.maintenant || (() => new Date().toISOString()))(), tete = { an, maj, calcul, sources };
+    try { await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
+    return { ...reponse, deja: false };
+  }
+}
