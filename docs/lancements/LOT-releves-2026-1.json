@@ -1,0 +1,164 @@
+{
+ "lot": "releves-2026-1",
+ "demande": [
+  "Étape 42 : les relevés 2026 des 5 comptes (LCL, BRED, CA, SG, N26) sont lus et jugés justes : les 3 vrais défauts parmi les 67 écarts du passage 51212863819 (23/12/2026) sont corrigés à la cause",
+  "LCL, relevé du 5 février 2026 : les intérêts débiteurs « au 31 12 25 », imprimés dans un relevé qui commence le 6 janvier, ne font plus refuser le relevé, sans jamais changer les lignes ni les soldes de 2025",
+  "N26 : le « Relevé préliminaire » du 26 octobre, repris en entier par le relevé définitif d'octobre, n'est plus compté deux fois (soldes non enchaînés, 3 opérations en double)"
+ ],
+ "existant": "Cherché dans compta/, api/ et tests/ le 23/12/2026 : lecteur et juge uniques compta/preuves/releves.js (lireReleve, jugerReleve : écart si la date est après la fin ou plus de 5 jours avant le début ; jugerChaine), robot compta/preuves/charger.mjs (couvertureAnnee, doublonsEntreReleves, copieDe pour les copies identiques), solde au 31/12 compta/preuves/comptes.js. Les lignes de banque sont prises partout par date_op (api/_compta_faits_releves.js, _compta_intermediaires.js, _compta_journal_entite.js) : une ligne datée du 31/12/2025 entrerait dans les comptes 2025. Modèle réutilisé : mention entre crochets en tête de libellé du lot A26e. Le serveur (listerReleves) et le robot prennent les fichiers d'un compte par le seul motif de config/comptes-suivis.json : l'écarter là l'écarte partout (journal, faits, « relevé non envoyé », chargement). Aucun lecteur ne reconnaît « préliminaire » ; aucune règle de config/classement.json ne parle d'intérêts débiteurs. Les deux relevés N26 d'octobre et le relevé LCL de février ont été lus en entier dans OneDrive. Mesure en base (lecture seule, 23/12) : aucune des lignes rangées ne porte « INTERETS DEB… » ; aucun relevé N26 après le 31/01/2026 : le préliminaire n'y est pas.",
+ "preuve_de_fin": "Tests sur des textes inventés à la même mise en page, rouges avant et verts après. Puis en ligne, passage 2026 du robot « Journal de banque » : plus aucun des 3 écarts ; restent seulement « absent de la base » (jusqu'au chargement) et la fin d'année non couverte. Passage 2025 : même résultat qu'avant, 0 écart nouveau.",
+ "cas_reels": [
+  {
+   "cas": "LCL : « INTERETS DEBITEURS AU 31 12 25 » daté 31.12, date de valeur 31.12.25 collée au libellé, relevé du 06.01.2026 au 05.02.2026 ; le relevé d'avant, arrêté au 05.01, ne les a pas",
+   "attendu": "l'argent est sorti dans la période du relevé (soldes enchaînés) : date de banque = premier jour du relevé (06/01/2026) ; mention en tête du libellé « [date imprimée : 31/12/2025] | » ; relevé jugé juste",
+   "piege": false
+  },
+  {
+   "cas": "Même ligne daté de l'année d'avant, à 5 jours ou moins du début (relevé qui commence du 1er au 5 janvier)",
+   "attendu": "même règle : premier jour du relevé + mention. La règle joue dès que la date imprimée est avant le début, sinon la ligne entrerait dans l'exercice clos ; aucune ligne déjà en base n'est concernée (0 mesuré)",
+   "piege": true
+  },
+  {
+   "cas": "Effet sur 2025 : lignes",
+   "attendu": "aucune ligne datée 2025 ajoutée, solde de banque au 31/12/2025 inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Effet sur 2025 : la lecture 2025 va jusqu'au 31/03/2026 (paiements d'après la clôture)",
+   "attendu": "le chargement des relevés 2026 n'est PAS dans ce lot ; avant lui, résultats du Classement 2025 notés, puis comparés après ; fil LMNP prévenu",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus : charge de 2025 payée en 2026",
+   "attendu": "point ouvert nommé et signalé au fil LMNP : dette au 31/12/2025, jamais une 2e charge en 2026 ; sans règle de classement, la ligne 2026 reste « à classer »",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts débiteurs dont la date imprimée est dans la période",
+   "attendu": "rien ne change : date imprimée gardée, aucune mention",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes d'intérêts dans le même relevé",
+   "attendu": "chacune jugée seule",
+   "piege": true
+  },
+  {
+   "cas": "Autre opération (virement, carte) datée avant le début",
+   "attendu": "comme avant : gardée jusqu'à 5 jours, refusée au-delà",
+   "piege": true
+  },
+  {
+   "cas": "Date du libellé (« AU 31 12 25 ») différente de la colonne date",
+   "attendu": "date imprimée avant le début et non prouvée par le libellé : relevé refusé, même à 5 jours ou moins (sinon la ligne entrerait dans l'exercice clos)",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts datés plus de 31 jours avant le début, ou après la fin",
+   "attendu": "relevé refusé",
+   "piege": true
+  },
+  {
+   "cas": "Libellé d'intérêts sans date lisible, ou jour impossible (31 02), date imprimée avant le début",
+   "attendu": "relevé refusé, même à 5 jours ou moins",
+   "piege": true
+  },
+  {
+   "cas": "Relevé d'une autre banque avec le même libellé",
+   "attendu": "rien ne change : règle LCL seulement, seule mise en page lue",
+   "piege": true
+  },
+  {
+   "cas": "Totaux et soldes imprimés faux sur ce relevé",
+   "attendu": "toujours refusé : seule la date est concernée, jamais les totaux",
+   "piege": true
+  },
+  {
+   "cas": "Relevés déjà en base (2025, janvier 2026)",
+   "attendu": "lecture identique : aucune ligne d'intérêts débiteurs en base ; version du lecteur gardée (releves-3), rien à relire",
+   "piege": true
+  },
+  {
+   "cas": "N26 : préliminaire « 2026-10-26 » (01.10 au 26.10) et définitif « 2026-10-31 » (01.10 au 31.10)",
+   "attendu": "le motif N26 ne prend que les fichiers datés du DERNIER jour d'un mois (les 23 relevés définitifs N26 de 2025 et 2026 le sont) : préliminaire écarté du serveur et du robot, sans « relevé non envoyé », jeu complet",
+   "piege": false
+  },
+  {
+   "cas": "Février : 28 et 29, année bissextile ou non",
+   "attendu": "acceptés tous les deux ; 30.02 refusé, 31.04 refusé",
+   "piege": true
+  },
+  {
+   "cas": "Préliminaire demandé le dernier jour du mois (nom de fin de mois)",
+   "attendu": "reconnu par son titre « Relevé préliminaire » : écart « relevé préliminaire : définitif attendu », jamais chargé ni envoyé aux faits, hors chaîne et couverture",
+   "piege": true
+  },
+  {
+   "cas": "Préliminaire au titre non reconnu (accent décomposé, titre collé à une autre colonne)",
+   "attendu": "accents et espaces normalisés ; et garde générale avant tout chargement : deux relevés N26 du même compte de même début = écart, aucun des deux chargé",
+   "piege": true
+  },
+  {
+   "cas": "Préliminaire non reconnu, déjà rangé en base un autre jour, puis le définitif arrive",
+   "attendu": "le serveur refuse : un relevé N26 de même début, d'une autre empreinte, est déjà en base ; rien n'est ajouté",
+   "piege": true
+  },
+  {
+   "cas": "N26 : fin de période lue différente de la date du nom du fichier",
+   "attendu": "écart, jamais chargé",
+   "piege": true
+  },
+  {
+   "cas": "Relevé définitif mal daté dans son nom (ex. 2026-10-30)",
+   "attendu": "pas pris : la chaîne des soldes et la période le voient (« relevé manquant »), jamais silencieux",
+   "piege": true
+  },
+  {
+   "cas": "Préliminaire de janvier de l'année suivante, lu pour couvrir la fin d'année",
+   "attendu": "écart affiché, sauté dans les deux boucles (lecture et couverture) : le relevé suivant est lu",
+   "piege": true
+  },
+  {
+   "cas": "Lecture « préliminaire » envoyée au serveur",
+   "attendu": "refusée par le serveur aussi (controlerLecture)",
+   "piege": true
+  },
+  {
+   "cas": "Un relevé ordinaire dont le texte contient « préliminaire » ailleurs que dans un titre",
+   "attendu": "reste ordinaire : seul « Relevé préliminaire » en début de ligne ou seul dans sa colonne compte",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte sans titre, sans période ou sans totaux : le juge refuse comme aujourd'hui ; un préliminaire illisible donne un écart, jamais un silence.",
+  "service_sature": "PDF injoignable ou appli coupée : « PDF injoignable » comme aujourd'hui, écart ; un définitif injoignable ne couvre pas le préliminaire, qui reste en écart.",
+  "donnee_absente": "Relevé définitif pas encore déposé : la fin de période n'est pas couverte, écart, rien n'est chargé. Date absente du libellé d'intérêts : relevé refusé si la ligne est datée avant le début."
+ },
+ "avis_avant_code": {
+  "relecteur": "ab35607f76d13588c",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (ab35ab9bbe02916c3 : 3 graves), fiche réécrite. Deuxième : « Avis : pro (aucun GRAVE ; écrire les 3 MOYENS dans la fiche avant de la commiter). » Les 3 moyens (garde du serveur contre un même début déjà en base, intérêts non prouvés refusés, préliminaire sauté dans les deux boucles) sont écrits dans les cas."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A26e (version releves-3 du lecteur) déjà dans la branche recette fa331fab, base de ce lot. Aucun autre préalable pour la lecture ; le chargement en base attend la mise en ligne."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Les 30 dernières branches comparées à main le 23/12/2026 à 1 h 25 UTC : releves.js changé seulement par le lot A26e, déjà dans la base de ce lot ; charger.mjs par personne."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Les trois relevés concernés lus dans OneDrive ; journal du passage 51212863819 lu ligne par ligne."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque principal : une ligne datée 2025 ajoutée à des comptes 2025 déjà jugés ; évité par la date de banque dans la période du relevé. Le chargement 2026 ajoute aussi des lignes de janvier à mars 2026 que les calculs 2025 lisent (paiements d'après le 31/12) : fil LMNP et fil robots prévenus avant tout chargement. Motif plus étroit : un relevé N26 mal nommé ne serait plus lu, vu par la chaîne des soldes."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : quatre fichiers (releves.js, charger.mjs, _compta_journal.js, comptes-suivis.json). Aucune donnée écrite par ce lot ; le chargement, à part, est un ajout seul."
+  }
+ }
+}
