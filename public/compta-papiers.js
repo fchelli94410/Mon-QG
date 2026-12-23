@@ -520,7 +520,8 @@
     const esc = ui.esc;
     const C = ui.COUL;
     let h = '';
-    const ligneMalLus = () => (racine.ComptaVues.malLus ? racine.ComptaVues.malLus(ent.id, anneeDe(d) || (d._photo && d._photo.an), ui) : ''); // public/compta-mal-lus.js
+    const ligneMalLus = () => (racine.ComptaVues.malLus ? racine.ComptaVues.malLus(ent.id, anneeDe(d) || (d._photo && d._photo.an), ui) : '') // public/compta-mal-lus.js
+      + (ent.id === 'lmnp' && racine.ComptaVues.sansJustificatif ? racine.ComptaVues.sansJustificatif(anneeDe(d) || (d._photo && d._photo.an), ui) : '');
 
     // Recherche : ouvre la page des pièces.
     const exemple = ent.id === 'lmnp' ? 'marchand, mois, bien…' : ent.id === 'perso' ? 'impôt, banque, année…' : 'fournisseur, mois…';

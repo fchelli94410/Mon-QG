@@ -1,0 +1,230 @@
+{
+  "lot": "SJ-3",
+  "demande": [
+    "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux écrans de maquette-sans-justificatif.png, avec des mots professionnels (« Valider sans justificatif », jamais « j'assume »)",
+    "Ce lot : l'écran « Justificatifs manquants » (images 1, 2 et 3) : une dépense à la fois, la recherche effectuée, valider sans justificatif, ne pas compter, plus tard ; liste « Sans justificatif » où tout se voit et s'annule",
+    "Hors de ce lot : l'image 4 « Valider malgré l'écart » (lot erreurs), relier une facture à la main, recalcul immédiat (SJ-2e), regrouper les paiements pareils (« 12 paiements pareils » de l'image 1 : une ligne chacun)"
+  ],
+  "existant": "Route GET et POST /api/home?op=sans-justificatif (SJ-2c, SJ-2d). Modèle d'écran validé et en ligne : public/papiers-a-valider.html/.js/.css (haut, barre, boutons, bandeau d'erreur, verrou de 0,6 s, veille de 20 s attente-max.js), public/compta-mal-lus.js (ligne d'entrée dans l'onglet Papiers), scène de test tests/papiers-a-valider.test.js, tests/ecrans-gardes.test.js. Dépôt d'un papier : bouton « + » de l'accueil, déjà ouvert par « Ajouter un papier » de la compta. Écarts avec la maquette, tous dits : pas de groupe de paiements pareils, banque non affichée, « Meuble » et « Autre » remplacés par une phrase, question « Année concernée » et groupes « Pas encore calculé » et « À revoir » en plus. Cherché dans public/, api/ et docs/INDEX-FICHIERS.md",
+  "methode": "1) FICHIERS : public/sans-justificatif.html (/sans-justificatif?an=AAAA, réécriture dans vercel.json), public/sans-justificatif.js (écran), public/sans-justificatif-regles.js (règles pures : textes, file, corps à envoyer), public/sans-justificatif.css (même charte et mêmes tailles que papiers-a-valider : 16, 17, 22, 30, 44). Ligne d'entrée dans l'onglet Papiers de la location meublée, sous « papiers mal lus », sans nombre (compter demanderait de lire toute la base à chaque ouverture de l'onglet), année affichée ; absente pour une société. La route ne change que par un champ : logement_id de chaque dépense = identifiant du logement de la ligne, reconnu par le serveur comme à l'enregistrement (net() sur id, nom et nom court ; « le-havre » = « lehavre ») ; null si la ligne n'en a pas ou s'il n'est pas reconnu, et bien reste rendu tel quel. Aucune règle comptable recopiée à l'écran : natures permises, logements, refus viennent de la réponse.\n2) DÉPENSE (image 1) : file = dépenses dont le code est null, dans l'ordre reçu. Compteur et barre : total = tranchées + passées + restantes de la visite ; Annuler le fait reculer. Carte : libellé de la banque, montant, date du paiement, logement s'il est connu (jamais deviné) ; la banque de l'image n'est pas rendue par la route : pas affichée, écart dit ; achat par carte : date d'achat. « Recherche effectuée » : Documents classés et Mails, avec la date de la recherche : « rien », « un document possible », « un mail au même montant », « pas finie », « pas tous lus », « pas encore faite » (date absente : rien à sa place). « Relevés de banque » de l'image : la date et le montant de la carte viennent déjà du relevé, ligne « Relevé de banque : paiement vu ». Titre « Justificatif disponible ? » et phrase du risque. Boutons : Ajouter le justificatif (ouvre l'accueil, où « + » dépose ; dit avant : la dépense reste ici jusqu'à la lecture du papier et au calcul suivant), Valider sans justificatif, Ne pas compter, Plus tard. « Valider » absent si refus_compter ou si les mails ou les documents sont à pas-faite ; la raison est dite en mots simples ; « Ne pas compter » reste.\n3) CHOIX (image 2) : « Logement concerné » (logements proposés ; celui de la ligne seul et déjà choisi si logement_id est proposé ; ligne avec un logement non reconnu ou non proposé : la raison logement-a-dire est normalement déjà dite sur l'écran 2) par refus_compter ; en secours « Logement non reconnu », Valider gris, Ne pas compter et Plus tard présents), « Nature de la dépense » (seulement celles permises pour cette dépense : 3 ou 5 des 7 des réglages ; « Meuble » et « Autre » de l'image n'ont pas de compte et ne sont pas proposés : phrase « Meuble, travaux importants ou autre : ne pas compter, la facture est nécessaire »), « Année concernée » (an, ou « une autre année » : la date du paiement ne la prouve pas). Rien de coché d'avance, sauf le logement connu. « Valider sans justificatif » actif quand les trois sont dits ; « une autre année » : le bouton reste gris et la phrase dit que seule l'année ouverte peut être validée ici. « Perso ou inconnu » = ne pas compter ; Plus tard. Sous le risque : « Une déclaration déjà déposée n'est pas modifiée. »\n4) ENVOI : corps { an, ligne, choix, bien, nature, annee_charge, vu } ; vu = la recherche AFFICHÉE, jamais une autre. Un envoi à la fois, boutons gelés pendant l'envoi ; l'écran avance seulement après ok (rien n'est dit enregistré avant). Bandeau noir « Sans justificatif » ou « Pas compté » avec « Annuler » pour la dernière. Annuler : { an, ligne, annuler: true }, sans choix. Après tout ok (choix, annulation, deja compris), les totaux affichés sont cachés aussitôt et la réponse est relue avant de montrer la liste ; une lecture partie avant le dernier envoi est ignorée. Refus 400 ou 409 : la liste est relue (les « Plus tard » de la visite sont gardés), « La liste a changé » pour a-regarder, a-recalculer, ligne-inconnue et les états du journal, sinon « Choix refusé » et la raison ; la dépense est remontrée avec sa recherche du jour ; second refus du même code pour la même dépense : elle passe en « Plus tard », la suivante s'affiche, c'est dit. 401 : « Reconnectez-vous ». 423, 500, 503 reçus du serveur : « Pas enregistré » et sa raison ; réseau coupé, réponse illisible ou 20 s sans réponse : « Enregistrement non confirmé ». Ce bandeau a deux boutons : Réessayer (même corps : deja si la première fois était passée) et Fermer (relit la liste, qui dit l'état réel) ; jamais de page gelée sans issue. Un envoi muet n'est pas coupé : Fermer dit « L'enregistrement peut encore aboutir » et, à sa réponse tardive, la liste est relue. « Plus tard » : passée pour cette visite, rien d'enregistré.\n5) LISTE (image 3) : trois chiffres seulement si a_jour : « Sans justificatif en AAAA, N paiements », « Prouvé », « Total avec les deux », avec « Totaux du dernier calcul », et « Autres charges encore à prouver » s'il n'est pas nul. Sinon aucun chiffre et une phrase par code : choix-a-calculer = « Totaux non affichés : vos choix seront pris en compte au prochain calcul » ; a-recalculer = « Les comptes ont changé, ils doivent être recalculés » ; pas-calcule = « Les comptes de cette année ne sont pas encore calculés » (jamais « demain ») ; totaux-non-surs = « Totaux non affichés : d'autres points des comptes sont à régler d'abord » ; journal-en-erreur = « Le calcul des comptes a échoué » ; reglages-absents, decisions-illisibles : leur phrase. Accès : lien « Sans justificatif » visible sur chaque dépense dès qu'un choix existe ; « Retour à la liste » revient à la même dépense. Groupes : Compté, sans justificatif (comptee) ; Pas encore calculé (pas-calculee, avec « compté » ou « pas compté » choisi) ; Pas compté ; À revoir (refusee, raison en mots simples : justificatif retrouvé, remboursement...). Chaque ligne : libellé, montant, logement et nature, date du choix, Annuler (une confirmation : le bouton devient « Confirmer », un appui ailleurs le remet). Mail trouvé depuis (recherche_du_jour montre un mail ou un document et la recherche de la décision ne l'avait pas) : mention « un justificatif possible a été trouvé depuis ». Phrase « Si le justificatif est retrouvé, il remplace la validation ». Réserves de la réponse : une phrase « Totaux incomplets : ... » par code connu, code inconnu = « à vérifier ».\n6) DÉPENSES PAS PROPOSABLES (code non nul) : pas dans la file ; lien « N dépenses à vérifier d'abord » à côté de l'autre et sur l'écran de fin, liste avec la raison en mots simples ; aucun bouton (la raison se règle ailleurs).\n7) AUTRES ÉTATS : liste absente (depenses null) : raison en mots simples par code (journal pas calculé, à recalculer, en erreur, réglages absents, choix illisibles), jamais « rien à valider » ; liste vide = « Aucun justificatif manquant » ; erreur, délai de 20 s (attente-max.js) : Réessayer. Ton sans tutoiement. Tout texte reçu passe par esc(). Aucun nom, montant ni année écrits dans le code ; année par défaut = année en cours à Paris. Clavier, focus visible, cibles de 44 px au moins, contraste comme l'écran modèle, téléphone et ordinateur.",
+  "preuve_de_fin": "Tests des règles pures, un par cas, écrits avant le code. Parcours complet dans Chromium sur 390×844, 360×640 et 1440×900, serveur de test qui répond avec la vraie route (opSansJustificatif sur le monde d'essai de tests/monde-sans-justificatif.js, vrai calcul du journal), pas des réponses écrites à la main : valider, ne pas compter, plus tard, annuler, panne, réponse perdue, liste, calcul de nuit joué puis totaux. Rien ne se recouvre ni ne déborde. Captures comparées à la maquette. En ligne, sans rien enregistrer : page ouverte sur 2025, nombre de dépenses = liste du journal ; aucun choix écrit par Claude",
+  "cas_reels": [
+    {
+      "cas": "Dépense sans facture, logement inconnu, recherche finie sans rien",
+      "attendu": "carte, « rien » aux deux recherches avec leur date, puis logement, nature, année, enregistrée",
+      "piege": false
+    },
+    {
+      "cas": "Ne pas compter depuis l'écran 1, ou « Perso ou inconnu » depuis l'écran 2",
+      "attendu": "enregistré sans logement ni nature ; groupe Pas compté",
+      "piege": false
+    },
+    {
+      "cas": "Plus tard sur toutes les dépenses",
+      "attendu": "rien d'enregistré ; écran de fin qui le dit, avec « Revoir »",
+      "piege": true
+    },
+    {
+      "cas": "Mail au même montant, ou document possible",
+      "attendu": "dit sur la carte avant tout choix ; vu = cette recherche ; accepté",
+      "piege": true
+    },
+    {
+      "cas": "Page restée ouverte la nuit : recherche refaite, ou banque relue",
+      "attendu": "« La liste a changé », relue, la dépense remontrée ; second refus du même code : passée en « Plus tard », dit, la suivante s'affiche",
+      "piege": true
+    },
+    {
+      "cas": "Recherche pas finie, ou pas tous les documents lus",
+      "attendu": "dit tel quel, jamais « rien » ; validation permise",
+      "piege": true
+    },
+    {
+      "cas": "Recherche jamais faite pour la ligne",
+      "attendu": "Valider absent, raison dite ; Ne pas compter présent",
+      "piege": true
+    },
+    {
+      "cas": "Impôt, prêt, logement à part privée, même montant déjà en charge",
+      "attendu": "Valider absent, raison en mots simples ; Ne pas compter présent",
+      "piege": true
+    },
+    {
+      "cas": "Montant au-dessus du plafond",
+      "attendu": "fournitures et réparation absentes ; meuble et autre jamais proposés, phrase dite",
+      "piege": true
+    },
+    {
+      "cas": "Logement de la ligne connu",
+      "attendu": "choisi d'avance, les autres absents",
+      "piege": true
+    },
+    {
+      "cas": "Un seul logement proposé, ou aucun",
+      "attendu": "un seul : pas coché d'avance ; aucun : Valider reste gris et la raison est dite",
+      "piege": true
+    },
+    {
+      "cas": "Paiement de janvier pour une charge de l'an dernier : « une autre année »",
+      "attendu": "validation impossible ici, dit ; Ne pas compter présent",
+      "piege": true
+    },
+    {
+      "cas": "Double appui sur Valider, ou touche Entrée répétée",
+      "attendu": "un seul envoi, une seule dépense avancée",
+      "piege": true
+    },
+    {
+      "cas": "Annuler la dernière depuis le bandeau ; annuler depuis la liste",
+      "attendu": "retirée au serveur, puis revient dans la file",
+      "piege": true
+    },
+    {
+      "cas": "Annuler par erreur dans la liste",
+      "attendu": "rien au premier appui : « Confirmer » ; un appui ailleurs remet « Annuler »",
+      "piege": true
+    },
+    {
+      "cas": "Choix enregistré, calcul de nuit pas encore passé",
+      "attendu": "groupe « Pas encore calculé », totaux cachés, jamais 0 €",
+      "piege": true
+    },
+    {
+      "cas": "Après le calcul de nuit",
+      "attendu": "trois chiffres : sans justificatif, prouvé, total ; encore à prouver à part",
+      "piege": true
+    },
+    {
+      "cas": "Charges avec un avoir : prouvé négatif ou total différent de la somme des deux",
+      "attendu": "« Total avec les deux » = prouvé + sans justificatif, calculé de ces deux chiffres reçus ; à prouver jamais ajouté",
+      "piege": true
+    },
+    {
+      "cas": "Justificatif retrouvé ou remboursement après la validation",
+      "attendu": "groupe À revoir avec la raison ; annulable",
+      "piege": true
+    },
+    {
+      "cas": "Mail trouvé après la validation, décision toujours comptée",
+      "attendu": "mention « un justificatif possible a été trouvé depuis » sur la ligne",
+      "piege": true
+    },
+    {
+      "cas": "Dépenses avec remboursement ou papier possible, achat de l'année d'avant",
+      "attendu": "hors de la file, comptées dans « à vérifier d'abord » avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "Année non jugée (2026 aujourd'hui) ou journal en erreur",
+      "attendu": "raison dite, jamais « rien à valider » ; décisions encore visibles et annulables",
+      "piege": true
+    },
+    {
+      "cas": "Aucune dépense à trancher",
+      "attendu": "« Aucun justificatif manquant », accès à la liste s'il y a des choix",
+      "piege": true
+    },
+    {
+      "cas": "Libellé long, avec < > & et guillemets, ou vide",
+      "attendu": "affiché tel quel sur deux lignes au plus, aucun HTML exécuté ; vide : « Paiement sans libellé »",
+      "piege": true
+    },
+    {
+      "cas": "Achat par carte (part d'un prélèvement)",
+      "attendu": "date d'achat affichée, pas seulement la date du prélèvement",
+      "piege": true
+    },
+    {
+      "cas": "Réglages d'une autre personne : autres logements, autres natures, autre année, société",
+      "attendu": "textes venus de la réponse ; ligne d'entrée absente pour une société",
+      "piege": true
+    },
+    {
+      "cas": "Raison, réserve ou état inconnu de l'écran (code nouveau)",
+      "attendu": "« à vérifier », jamais une page vide ni le code brut",
+      "piege": true
+    },
+    {
+      "cas": "Petit téléphone, cinq natures et sept logements",
+      "attendu": "la zone défile, les boutons du bas restent visibles et ne recouvrent rien",
+      "piege": true
+    },
+    {
+      "cas": "Quitter pendant un envoi",
+      "attendu": "l'envoi finit (keepalive) ; au retour la liste relue dit l'état réel",
+      "piege": true
+    },
+    {
+      "cas": "Logement écrit autrement dans la ligne (« le-havre » pour « lehavre »), ou nom long différent du nom court",
+      "attendu": "reconnu par le serveur, choisi d'avance, enregistré",
+      "piege": true
+    },
+    {
+      "cas": "Logement de la ligne parti des réglages",
+      "attendu": "« Logement non reconnu », Valider gris, Ne pas compter possible",
+      "piege": true
+    },
+    {
+      "cas": "Totaux à jour, puis un choix ou une annulation, puis la liste",
+      "attendu": "aucun ancien chiffre : cachés aussitôt, réponse relue ; lecture partie avant l'envoi ignorée",
+      "piege": true
+    },
+    {
+      "cas": "Relevé manquant ou liasse périmée (totaux-non-surs)",
+      "attendu": "« d'autres points des comptes sont à régler d'abord », jamais « au prochain calcul »",
+      "piege": true
+    },
+    {
+      "cas": "Sauvegarde pas à jour toute la journée (423)",
+      "attendu": "Fermer rend la main, retour possible, rien dit enregistré",
+      "piege": true
+    },
+    {
+      "cas": "Réponse perdue après l'écriture",
+      "attendu": "« Enregistrement non confirmé » ; Réessayer = enregistré une fois ; Fermer = la liste montre le choix",
+      "piege": true
+    },
+    {
+      "cas": "Corriger un choix au milieu de deux cents dépenses",
+      "attendu": "lien toujours visible, annulé, retour à la même dépense",
+      "piege": true
+    },
+    {
+      "cas": "Totaux non sûrs, puis un choix : la route dit choix-a-calculer",
+      "attendu": "« vos choix seront pris en compte au prochain calcul », sans promettre les totaux",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse vide, coupée, HTML ou d'une autre forme : à la lecture « La liste n'a pas pu être lue », Réessayer, jamais « rien à valider » ; à l'envoi « Enregistrement non confirmé », Réessayer ou Fermer (relit)",
+    "service_sature": "503, 500 ou 423 reçu : « Pas enregistré » et la raison du serveur ; réseau coupé ou muet 20 s : « Enregistrement non confirmé » ; toujours Réessayer et Fermer",
+    "donnee_absente": "liste, totaux, recherche ou natures absents : la raison est dite, le bouton concerné absent ou gris ; jamais 0 € ni une valeur devinée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a09cbf2e8a2e48c28 (non) et a983b9014a3b0f38f (avis final)",
+    "verdict": "pro",
+    "avis": "Premier avis : 5 moyens (logement écrit autrement, ancien total après un choix, promesse de calcul fausse, bandeau sans issue, liste hors d'atteinte), corrigés dans le texte. Avis final : 0 grave, 0 moyen ; ses 6 précisions sont intégrées ici (envoi muet jamais coupé, compteur défini, phrases par code, totaux du dernier calcul)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Écrans validés par Franck le 23/12/2026 (oui écrit) ; SJ-2a, 2b, 2c envoyés en recette ; SJ-2d relu « pro », part avec ou avant ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers nouveaux ; compta/preuves/sans-justificatif-liste.js (logement_id, fichier de ces lots) et ses tests ; une ligne dans public/compta-papiers.js, public/compta.html, vercel.json et les tests qui listent les pages ; branches des autres fils à regarder par git log avant la fusion"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Toutes les données viennent de la route ; un champ ajouté, logement_id, calculé de la même façon qu'à l'enregistrement ; aucun accès nouveau"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Dire enregistré à tort : avance seulement après ok. Total ancien : caché sans a_jour. Choix fait sans voir le mail trouvé : vu = recherche affichée. Données à l'écran seulement, rien gardé dans le navigateur"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : la page et son lien disparaissent, les choix rangés restent et sont comptés comme avant"
+    }
+  }
+}
