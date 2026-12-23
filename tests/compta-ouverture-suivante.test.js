@@ -23,7 +23,7 @@ function page(v) {
     `${' '.repeat(172)}Exercice N                  Exercice N-1`, ...CODES_PASSIF.map((c) => `${'Passif'.padEnd(150)}${c}${t(c).padStart(35)}${'7'.padStart(30)}`)].join('\n');
 }
 const F = (journal, compte, montant, date = `${AN}-03-04`, plus = {}) => ({ journal_fec: journal, date, compte_fec: compte, reference: null, libelle_imprime: 'ZORGLUB', champs: { ecriture_num: '1', piece_date: null, debit: Math.max(montant, 0), credit: Math.max(-montant, 0), ...plus } });
-// perte de 1 300,40 ; 108 débiteur ; 471 soldé ; deux comptes dans la case 028
+// montants inventés : une perte ; 108 débiteur ; 471 soldé ; deux comptes dans la case 028
 const FAITS = () => [F('AN', '213100', 500030, `${AN}-01-01`), F('AN', '218400', 100030, `${AN}-01-01`), F('AN', '164100', -400000, `${AN}-01-01`), F('AN', '101000', -200060, `${AN}-01-01`),
   F('OD', '281310', -130040), F('OD', '681100', 130040), F('BQ', '471000', 5000), F('BQ', '471000', -5000), F('BQ', '108000', 40000), F('BQ', '706000', -40000), F('HA', '614000', 40000), F('HA', '401000', -40000)];
 const PAGE = { '028': 6001, '030': 1300, 120: 1601, 136: -1300, 156: 4000, 166: 400 };
@@ -73,7 +73,7 @@ test('compte sans case, trésorerie, écart d\'un euro, arrondi par case', () =>
 
 test('signes : « (1 300) » et « -1 300 » négatifs ; signe détaché = case illisible, jamais un positif', () => {
   assert.equal(calc({ page: page({ ...PAGE, 136: '-1 300' }) }).statut, 'egal-depose'); assert.equal(calc({ page: page({ ...PAGE, 136: 1300 }) }).statut, 'ecart');
-  for (const t of ['- 1 300', '-   1 300', '−   1 300', '(   1 300)', '1 300)', '(1 300']) { const r = calc({ page: page({ ...PAGE, 136: t }) }); assert.equal(r.statut, 'a-prouver', t); assert.ok(r.raisons.includes('case-illisible')); assert.equal(r.cases.find((c) => c.case === '136').juge_euros, null); }
+  for (const t of ['- 1 300', '-   1 300', '−   1 300', '(   1 300)', '1 300)', '(1 300', '(   1 300  )']) { const r = calc({ page: page({ ...PAGE, 136: t }) }); assert.equal(r.statut, 'a-prouver', t); assert.ok(r.raisons.includes('case-illisible')); assert.equal(r.cases.find((c) => c.case === '136').juge_euros, null); }
   // même quand le montant perdu serait égal au bilan calculé
   const g = FAITS().map((f) => (f.compte_fec === '706000' ? F('BQ', '706000', -300080) : f.compte_fec === '108000' ? F('BQ', '108000', 300080) : f));
   assert.equal(calc({ faits: g, page: page({ ...PAGE, 120: -1000, 136: '-   1 300' }) }).statut, 'a-prouver');
@@ -171,6 +171,7 @@ test('base : contrôle strict avant d\'écrire et après relecture ; chaque docu
   await b.depot.etatEcrire(`base-juge-accuse:${AN}`, { fichier: 'b.pdf', sha256: 'a2', texte: accuseFictif(AN, '30/11/2032') }); assert.equal((await lancer(b)).statut, 'egal-depose'); const v2 = await lu(b); assert.notEqual(v2.calcul, v1.calcul); assert.notEqual(v2.sources.fec, v1.sources.fec);
   // même contenu, autre empreinte de document = rangé de nouveau
   await b.depot.etatEcrire(`base-juge-accuse:${AN}`, { fichier: 'b.pdf', sha256: 'a3', texte: accuseFictif(AN, '30/11/2032') }); assert.equal((await lancer(b)).deja, false); assert.match((await lu(b)).sources.config_sha, /^[0-9a-f]{64}$/);
+  await b.depot.etatEcrire(`base-juge-liasse:${AN}`, { ...(await b.depot.etatLire(`base-juge-liasse:${AN}`)), sha256: 'p3' }); assert.equal((await lancer(b)).deja, false); assert.equal((await lu(b)).sources.plaquette_sha, 'p3');
   // le FEC de l'année suivante n'est jamais demandé ; lecture d'une clé en échec = rien d'écrit
   b = await base(); /** @type {number[]} */ const ans = [], f = { ...b.faits, jeuActif: async (t, a) => { ans.push(a); return b.faits.jeuActif(t, a); } }; await lancer(b, OUI, { faits: f }); assert.deepEqual(ans, [AN]);
   const l = b.depot.etatLire.bind(b.depot); b.depot.etatLire = async (k) => { if (/accuse/.test(k)) throw new Error('base 503'); return l(k); }; assert.deepEqual(await lancer(b), { ok: false, code: 'lecture-ratee' });
