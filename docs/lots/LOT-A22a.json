@@ -1,0 +1,119 @@
+{
+  "lot": "A22a",
+  "objet": "Action 22 : une case de la liasse LMNP à 0 sur le seul FEC du cabinet est « lu-cabinet », plus « prouvée »",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro »",
+  "relecteur": "a01d65f4808a054e3",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "abfd5b0e6cee6be6643dfbf5ddce0056fd964dca",
+  "relu": "c7438877af15c21ff1a3c7e689c14882d7391ee3",
+  "rapport": "docs/lots/LOT-A22a-relecture.md",
+  "rapport_sha256": "134b88430278e24d6c577766ebe01cda909ede7b65e14e29851dbd7584596e6c",
+  "regles_comptables": [
+    "lmnp-zero-cabinet"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 22 (feuille de route, critère de fin) : une case de la liasse LMNP à 0 n'est « prouvée » que si une source dit 0 ; le 0 du cabinet seul ne suffit pas. Aujourd'hui les 126 cases « prouvée » de base-liasse:2025 valent toutes 0 et ne reposent que sur le FEC du cabinet (aucune écriture sur leurs comptes) ; exemple : la case 172 est « prouvée » à 0 alors que les relevés du gérant donnent une dette au 31/12.",
+        "fait": true,
+        "preuve": "tests/compta-lot34.test.js (zero() et garde « aucune case 2033-A/C/D prouvée ») ; base-liasse:2025 mesurée avant le lot : 126 « prouvee » toutes à 0 ; mesure après au prochain Classement LMNP 2025"
+      },
+      {
+        "demande": "2033-A, 2033-C, 2033-D (compta/preuves/liasse-entiere.js) : une case dont aucun compte n'a d'écriture ni d'à-nouveau dans le FEC passe de « prouvee » à « lu-cabinet », avec la cause « 0 lu au FEC du cabinet seulement : aucune source indépendante (relevés, pièces, papiers du gérant) ne dit 0 » ; la règle de calcul (sansEcriture, contrôles des rangées et du N-1) reste la même, seul le statut change.",
+        "fait": true,
+        "preuve": "compta/preuves/liasse-entiere.js (SANS_ECRITURE, statut lu-cabinet l. 132, 184, 201) ; tests/compta-lot34.test.js, tests/compta-lot29.test.js:117"
+      },
+      {
+        "demande": "2033-B (compta/preuves/liasse.js › liasse2033B) : une case sans aucun compte du FEC (pas de détail) ne vaut plus « prouvee » par défaut mais « lu-cabinet », avec la même cause ; un total (232, 264, 270, 310…) prend le pire statut de ses composantes, une composante absente comptant « lu-cabinet ». Une case dont les comptes ont des écritures garde son calcul actuel (rapprochements, pièces, sources de l'étape 3).",
+        "fait": true,
+        "preuve": "compta/preuves/liasse.js (ZERO_CABINET, défauts tot, s254, cases) ; tests/compta-lotA22a.test.js (209, 232/270/310/312/314, 318, compte soldé)"
+      },
+      {
+        "demande": "Aucune case ne devient « prouvée » dans ce lot ; le compteur « prouvée » de base-liasse:2025 doit tomber après le passage du robot Classement LMNP 2025 (mesure avant / après donnée au coordinateur). Version de la liasse montée (liasse-10), version du juge IS suivie (liasse.js importé, config/lecteurs.json). La baisse est admise par la règle de non-régression (api/_compta_liasse_suivi.js › nonRegression) : une entrée « baisses » de config/tableau-pro.json (version liasse-10, cases « * ») liée à un choix comptable nouveau « lmnp-zero-cabinet » de config/decisions-compta.json (source : PCG art. 112-2 et règles 4 et 5 du projet), verdict « pro » donné par le relecteur du lot.",
+        "fait": true,
+        "preuve": "VERSION_LIASSE liasse-10, VERSION_JUGE_IS juge-is-a3k, config/lecteurs.json ; config/tableau-pro.json › baisses (126 cases nommées) et config/decisions-compta.json › lmnp-zero-cabinet ; test de non-régression dans tests/compta-lotA22a.test.js"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Case 172 (dettes) à 0 au cabinet et au juge, aucune écriture au FEC, dette du gérant au 31/12 sur ses relevés",
+        "fait": true,
+        "preuve": "statut lu-cabinet de toute case 2033-A sans écriture (garde du lot 34) ; écart avec le gérant hors lot"
+      },
+      {
+        "cas": "Case 084 (disponibilités) à 0 : FEC LMNP sans compte de banque alors que les comptes bancaires ont des soldes",
+        "fait": true,
+        "preuve": "idem : 084 sans écriture = lu-cabinet"
+      },
+      {
+        "cas": "Case 2033-B sans aucun compte au FEC (ex. ventes de marchandises)",
+        "fait": true,
+        "preuve": "tests/compta-lotA22a.test.js (209)"
+      },
+      {
+        "cas": "Total 2033-B dont une composante n'a aucun compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA22a.test.js (totaux)"
+      },
+      {
+        "cas": "Case 2033-B dont tous les comptes sont rapprochés banque + pièce vérifiée",
+        "fait": true,
+        "preuve": "tests/compta-lotA22a.test.js (242, 244, 218 prouvées)"
+      },
+      {
+        "cas": "Case non vide, ou rangée lue avec un montant, ou N-1 non nul",
+        "fait": true,
+        "preuve": "tests/compta-lot34.test.js (D 600, C fin)"
+      },
+      {
+        "cas": "Case 136 (résultat)",
+        "fait": true,
+        "preuve": "tests/compta-lot34.test.js (rangées touchées, N-1, montant en bout de rangée)"
+      },
+      {
+        "cas": "Case 2033-D ou colonne fin de la 2033-C sans écriture (amortissements, provisions)",
+        "fait": true,
+        "preuve": "tests/compta-lot34.test.js (136 jamais sans écriture)"
+      },
+      {
+        "cas": "Colonne début de la 2033-C sans écriture, avec fin N-1 lue (lot AOUV)",
+        "fait": true,
+        "preuve": "tests/compta-lotAOUV.test.js (400 = ouverture-n-1 ou a-prouver)"
+      },
+      {
+        "cas": "Total 2033-B à montant non nul (232, 264, 270, 310, puis 312, 314, 318) dont une composante n'a aucun compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA22a.test.js (232 à 314)"
+      },
+      {
+        "cas": "Compte du FEC soldé à 0 dans l'exercice (écritures qui s'annulent), donc case sans détail",
+        "fait": true,
+        "preuve": "tests/compta-lotA22a.test.js (250 soldé)"
+      },
+      {
+        "cas": "Jeu « liasse » précédent avec 126 cases prouvées, nouveau jeu liasse-10",
+        "fait": true,
+        "preuve": "tests/compta-lotA22a.test.js (non-régression)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": {
+        "fait": true,
+        "preuve": "chemin inchangé : illisible gagne (pire statut), tests lot 28 et 34"
+      },
+      "service_sature": {
+        "fait": true,
+        "preuve": "fonction pure ; un seul passage du Classement LMNP 2025, groupé"
+      },
+      "donnee_absente": {
+        "fait": true,
+        "preuve": "preuveOk false inchangé ; tests lot 34 « relecture 2 »"
+      }
+    },
+    "tests": "npm test complet : voir controle_en_ligne ; tests ciblés liasse, chelsy, fci, lots compta : 0 échec",
+    "retour_arriere": "git revert du lot ; le Classement suivant recalcule la liasse",
+    "controle_en_ligne": "Après mise en ligne : robot Classement LMNP 2025 (groupé avec le lot A26e, après ses passages Journal de banque), puis base-liasse:2025 : version liasse-10, aucune case « prouvee » à 0 avec la cause du FEC seul, compte « prouvee » avant 126 / après mesuré, donné au coordinateur.",
+    "ecarts": "Case 172 : la dette du gérant au 31/12 n’est pas comparée dans ce lot (lot Poulet, comparaison du jeu du gérant)."
+  }
+}
