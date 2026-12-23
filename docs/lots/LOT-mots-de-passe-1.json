@@ -8,7 +8,7 @@
   "base": "d2a867d1d9b217c4a10f28a8abadb7756e571ecd",
   "relu": "aea7de41de29936643923407c4aa5dff4f7fe2e0",
   "rapport": "docs/lots/LOT-mots-de-passe-1-relecture.md",
-  "rapport_sha256": "5f9c5d85e7475da6610a57a01cf705f10ba6b3ebbb9fa342424dc8a92f8e852f",
+  "rapport_sha256": "48a47ff50bdbf6a246fe41b67764eef5f8bea56b3b6af3b3544d2b3f2758620c",
   "fin": {
     "points": [
       {
@@ -153,6 +153,14 @@
         "fait": true,
         "preuve": "tests/mots-de-passe.test.js : « site sans mot de passe », « vraies listes du dépôt »"
       }
-    ]
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/mots-de-passe.test.js : « journal illisible » (« historique non lu ») ; fenêtre lancée sans node le 23/12 : « Liste illisible », puis fermée",
+      "service_sature": "pc/mots-de-passe.ps1 : pas de coche et « Pas enregistré » si l'écriture ou la relecture échoue ; tests/mots-de-passe.test.js : « vrai coffre de Windows » (case refusée = faux)",
+      "donnee_absente": "tests/mots-de-passe.test.js : « session gardée » (« jamais essayé ») et « heures » (« date inconnue »)"
+    },
+    "tests": "7 215 tests lancés sur le PC : aucun échec de plus que la version de départ (105 échecs propres à Windows, sans rapport avec le lot) ; 3 fichiers de tests d'écran pas lancés sur le PC ; tests/mots-de-passe.test.js : 26 sur 26 ; la recette GitHub relance tout",
+    "retour_arriere": "retirer le commit du lot : le coffre et pc/ranger-mot-de-passe.bat restent en service ; les deux fichiers de dates (IndexDocs) sont ignorés par l'ancien robot",
+    "controle_en_ligne": "après la mise en ligne : node pc/depot-robots.mjs --etat à la version du lot, puis fenêtre ouverte depuis ce dossier, nombre de sites cochés égal à celui du 23/12 (39) ou expliqué"
   }
 }

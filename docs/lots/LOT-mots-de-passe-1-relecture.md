@@ -1,6 +1,6 @@
 Verdict : pro
 
-Lot mots-de-passe-1 (tableau local des mots de passe), relu de d2a867d1 à aea7de41de29936643923407c4aa5dff4f7fe2e0.
+Lot mots-de-passe-1 (tableau local des mots de passe), relu de d2a867d1d9b217c4a10f28a8abadb7756e571ecd à aea7de41de29936643923407c4aa5dff4f7fe2e0.
 Relecteur : agent indépendant (sonnet), en lecture seule, aucun mot de passe lu, aucun site ouvert. Quatre relectures :
 1. fb5aea38, « non » : 3 GRAVE (refus écrit par la recherche des pages ignoré ; nouvel essai promis mais bloqué ; ancien Word qui écrase la case tapée), 6 MOYEN, 5 FAIBLE.
 2. 5d6cb363, « non » : 2 GRAVE créés par les corrections (refus caché par une marge de temps ; refus du nouveau mot de passe effacé).
