@@ -4,13 +4,16 @@
 //    relevé des paiements et du rapport qui touche l'année a une taxe perçue ET versée par Abritel, rien par l'exploitant ; le relevé
 //    fiscal annuel ne montre ni plus de nuits ni plus de séjours (il compte à une autre date : c'est un plancher, pas une égalité) ;
 //    ligne « à prouver » du jeu Abritel (bien, dates ou montants douteux) = séjour en doute ; taxe hors du 706 seulement si elle dépasse
-//    les déductions (brut = payé + déductions, et la plateforme l'a versée à la commune : elle ne peut alors être dans le brut) ;
+//    les déductions (brut = payé + déductions, et la plateforme l'a versée à la commune : elle ne peut alors être dans le brut), ou si le
+//    rapport de paiement d'Abritel montre qu'elle s'ajoute aux revenus (lot A-55d, preuvePaiement) ;
 //  - Booking : chaque séjour « ok » du relevé des réservations a une seule ligne de versement (taxe retenue par Booking, Montant + taxe +
 //    commission + frais = net, au centime) ; un même ensemble de séjours donne les nuits ET le nombre du relevé fiscal annuel (seuls
 //    les séjours à cheval sur deux années peuvent en être absents) ; le Montant imprimé INCLUT la taxe : hors du 706 seulement si le
 //    net versé est, au centime, une ligne de banque de la plateforme ET si la facture du mois du départ porte des ventes égales à la
 //    somme (Montant + taxe négative) des séjours partis ce mois (lot A-55c) ; ligne de banque classée
-//    directement au 706 : admise seulement sans facture de la plateforme configurée ;
+//    directement au 706 : admise seulement sans facture de la plateforme configurée ; bien dont le loyer est le total perçu de la
+//    conciergerie (lot A-55d) : ce total, égal à Airbnb + Booking payés, est la somme des nets, déjà sans la taxe (loyerPercu) ;
+//  - aucun séjour de l'année : « sans-objet » seulement si une pièce lue le dit (config taxeSejour.sansObjet) et que rien ne le contredit ;
 //  - autres plateformes d'une conciergerie : l'export d'un autre profil Airbnb, complet si Σ Airbnb + Σ Booking payés dans l'année =
 //    total perçu imprimé sur la facture annuelle de la conciergerie, au centime ;
 //  - Airbnb (profil principal et autre profil) : un séjour à cheval sur le 31/12 est jugé aussi (lignesACheval), et l'export doit être
@@ -139,6 +142,40 @@ function reservations(pl, ctx) {
     out.push(...ici.filter((_s, i) => !vues.has(cles[i]))); for (const c of cles) vues.add(c);
   }
   return out;
+}
+
+/**
+ * Lot A-55d : le rapport de paiement d'Abritel montre-t-il que la taxe s'ajoute aux revenus ? Sur chaque ligne du n°, revenus − taxe − frais =
+ * montant à régler (taxe imprimée négative) ; en tout, taxe = rapport officiel, et revenus, commission + frais et paiement = export.
+ * @param {any} b @param {any} cfg @param {any} ctx @param {any} s séjour au rapport officiel @param {number} versee taxe officielle @param {any[]} exportees lignes d'export du même n°, toutes années
+ * @returns {string | null} raison ; null = prouvé
+ */
+function preuvePaiement(b, cfg, ctx, s, versee, exportees) {
+  const pieces = (ctx.pieces || []).filter((/** @type {any} */ p) => p.sorte === cfg.paiements), prop = ctx.lecture.proprietes || {}, devise = ctx.lecture.devise;
+  if (pieces.some((/** @type {any} */ p) => p.illisible && (!p.bien || memeBien(p.bien, b.id)))) return 'rapport de paiement illisible';
+  /** @type {Map<string, any>} */ const parOp = new Map(), dit = (/** @type {any} */ v) => JSON.stringify([v.devise, Object.entries(v.champs).sort()]);
+  for (const p of pieces) {
+    const ici = new Set();
+    for (const [, v] of p.faits) {
+      if (v.reference !== s.reference) continue;
+      const op = v.champs.operation;
+      if (!op || ici.has(op) || (parOp.has(op) && dit(parOp.get(op)) !== dit(v))) return 'lignes du rapport de paiement sans n° d\'opération, en double ou contradictoires';
+      ici.add(op); parOp.set(op, v);
+    }
+  }
+  const l = [...parOp.values()].map((v) => ({ devise: v.devise, ...v.champs }));
+  if (!l.length) return 'rapport de paiement absent, ou sans ce séjour';
+  if (l.some((x) => !(cfg.typesPayes || []).includes(x.type))) return 'rapport de paiement : ligne remboursée ou de type hors de la liste';
+  if (l.some((x) => !Object.hasOwn(prop, x.propriete) || !memeBien(prop[x.propriete], b.id) || x.arrivee !== s.arrivee || x.depart !== s.depart || x.devise !== devise)) return 'rapport de paiement : autre propriété, autres dates ou autre devise';
+  if (l.some((x) => x.inconnus || ['revenus', 'commission', 'frais', 'taxe', 'regler'].some((k) => !Number.isInteger(x[k])))) return 'rapport de paiement : montant vide ou inconnu';
+  if (l.some((x) => x.autre_taxe !== 0 || x.vous !== 0 || (x.tva !== null && x.tva !== 0))) return 'rapport de paiement : autre taxe, taxe à reverser ou TVA imprimée, ou non lue';
+  if (l.some((x) => x.taxe > 0 || x.commission > 0 || x.frais < 0 || x.revenus - x.taxe - x.frais !== x.regler)) return 'rapport de paiement : revenus + taxe − frais ≠ montant à régler';
+  const somme = (/** @type {any[]} */ t, /** @type {string} */ k) => t.reduce((n, x) => n + x[k], 0), taxe = somme(l, 'taxe'), commission = somme(l, 'commission');
+  if (-taxe !== versee) return 'rapport de paiement : taxe différente du rapport officiel de taxe';
+  if (!exportees.length) return null;
+  const e = exportees.map((v) => v.champs);
+  if (exportees.some((v) => v.devise !== devise) || e.some((c) => ['brut', 'deductions', 'paiement'].some((k) => !Number.isInteger(c[k])) || taxeDite(c).remise || taxeDite(c).retenus)) return 'export des paiements : montant ou devise non lus, ou taxe imprimée';
+  return somme(l, 'revenus') === somme(e, 'brut') && somme(l, 'frais') - commission === somme(e, 'deductions') && somme(l, 'regler') + taxe + commission === somme(e, 'paiement') ? null : 'rapport de paiement différent de l\'export des paiements';
 }
 
 /** @param {any} b @param {string} pl @param {any} cfg @param {any} ctx */
@@ -301,8 +338,11 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     if (raison) { vous += l.reduce((t, x) => t + x.vous_versee, 0); doutes.push(`${ref} (${raison})`); continue; }
     const versee = verseeDe(l), paye = paiements.get(ref);
     taxe += versee; juges.push(s);
-    if (!paye) douteux706(null, `${ref} : paiement non lu, présence de la taxe dans le produit de l'année non contrôlée`);
-    else if (paye.retenus || versee <= paye.frais) douteux706(paye.fait, paye.retenus ? 'colonne « Impôts retenus » non nulle ou illisible : présence de la taxe dans le montant brut non lue' : 'la taxe pourrait être comprise dans les déductions, donc dans le montant brut : non lu');
+    if (paye && paye.retenus) { douteux706(paye.fait, 'colonne « Impôts retenus » non nulle ou illisible : présence de la taxe dans le montant brut non lue'); continue; }
+    if (paye && versee > paye.frais) continue;
+    // lot A-55d : le rapport de paiement tranche, sauf pour un séjour déjà mis en doute
+    const refus = !cfg.paiements ? '' : doutes.some((d) => d.startsWith(`${ref} (`)) ? 'séjour déjà en doute' : preuvePaiement(b, cfg, ctx, s, versee, lus.filter((/** @type {any} */ v) => String(v.reference) === ref));
+    if (refus !== null) douteux706(paye ? paye.fait : null, `${paye ? 'la taxe pourrait être comprise dans les déductions, donc dans le montant brut : non lu' : `${ref} : paiement non lu, présence de la taxe dans le produit de l'année non contrôlée`}${refus ? ` (${refus})` : ''}`);
   }
   // séjour payé mais mis en doute : sa taxe n'est pas prouvée hors du montant brut
   const sains = new Set(juges.map((x) => x.reference));
@@ -347,6 +387,53 @@ function venteDuMois(bien, cfg, ctx, mois, lignes, retenue) {
   return ventes === brut ? `ventes de la facture de ${mois} égales aux Montants, taxe comprise : la taxe est dans la vente` : `ventes de la facture de ${mois} différentes de la somme des séjours sans la taxe`;
 }
 
+/**
+ * Lot A-55d : bien dont le loyer de l'appli est le « total perçu » de la conciergerie (autresProfils). Ce total est alors la somme des
+ * versements nets (Airbnb + Booking, entreeAutreProfil), déjà sans la taxe retenue ; une facture de la plateforme en plus = compté deux fois.
+ * @param {any} b @param {any} autre @param {any} cfg @param {any} ctx @returns {string | null} raison ; null = prouvé
+ */
+function loyerPercu(b, autre, cfg, ctx) {
+  const f = ctx.factures[autre.total.jeu], jeux = (cfg.jeux || []).map((/** @type {string} */ id) => ctx.factures[id]);
+  if (!f || f.revenu !== autre.total.etiquette) return 'le loyer de ce bien n\'est pas le total perçu de la conciergerie';
+  if ((f.a_prouver || []).some((/** @type {any} */ x) => x.doc)) return 'facture de la conciergerie à prouver';
+  const double = facturesDuBien(b, jeux);
+  if (double) return `${double} : vente peut-être comptée deux fois`;
+  const { entree, raison } = entreeAutreProfil(b, autre, ctx);
+  return entree ? null : String(raison);
+}
+
+/** factures de la plateforme qui concernent, ou pourraient concerner, ce bien @param {any} b @param {any[]} jeux @returns {string | null} */
+function facturesDuBien(b, jeux) {
+  if (jeux.some((j) => !j)) return 'factures de la plateforme pas encore rangées';
+  if (jeux.some((j) => j.lignes.some((/** @type {any} */ x) => !x.bien || memeBien(x.bien, b.id)))) return 'facture de la plateforme lue pour ce bien, ou sans bien';
+  return jeux.some((j) => (j.a_prouver || []).some((/** @type {any} */ x) => x.doc && (!x.bien || memeBien(x.bien, b.id)))) ? 'facture de la plateforme à prouver, bien non lu' : null;
+}
+
+/**
+ * Lot A-55d : aucun séjour de l'année sur cette plateforme. Déclaration écrite en configuration (pièce lue, source, année entière, chaque annonce
+ * de conciergerie du bien avec sa preuve) ; tout fait lu qui la contredit gagne.
+ * @param {any} b @param {string} pl @param {any} cfg @param {any} ctx @param {any[]} resas relevés des réservations de l'année
+ * @returns {{ declaration?: any, raison?: string }}
+ */
+function sansObjet(b, pl, cfg, ctx, resas) {
+  const an = ctx.an, dit = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '', etab = (b.nuits[pl] || []).map(String);
+  const d = (ctx.sansObjet || []).find((/** @type {any} */ x) => memeBien(x.bien, b.id) && x.plateforme === pl && x.annee === an);
+  if (!d) return {};
+  const couvre = (/** @type {string} */ a) => (Array.isArray(d.annonces) ? d.annonces : []).some((/** @type {any} */ x) => dit(x.re) && dit(x.preuve) && new RegExp(x.re).test(a));
+  if (!dit(d.piece) || !dit(d.source) || !jourReel(d.du) || !jourReel(d.au) || d.du > `${an}-01-01` || d.au < `${an}-12-31` || !(b.nuits.conciergerie || []).every(couvre)) return { raison: 'déclaration « sans objet » incomplète (pièce, source, année entière, chaque annonce)' };
+  if (resas.some((p) => !(String(p.modifie || '').slice(0, 10) > `${an}-12-31`))) return { raison: 'relevé des réservations enregistré avant la fin de l\'année, ou sans date' };
+  const vers = versementsDe(ctx, b.id);
+  if (vers.some((p) => p.illisible) || lignesVersements(vers).length) return { raison: 'versement de la plateforme lu, ou illisible, pour ce bien' };
+  const fact = facturesDuBien(b, (cfg.jeux || []).map((/** @type {string} */ id) => ctx.factures[id]));
+  if (fact) return { raison: fact };
+  if (!ctx.classement) return { raison: 'banque pas encore classée' };
+  if (ctx.classement.lignes.some((/** @type {any} */ l) => (cfg.reglesBanque || []).includes(l.regle) && (!l.bien || memeBien(l.bien, b.id)))) return { raison: 'virement de la plateforme sur ce bien, ou sans bien' };
+  const fiscal = uniques(ctx.nuits, (x) => x.sorte === 'annuel' && x.plateforme === pl);
+  if (!fiscal.length || fiscal.some((x) => x.illisible)) return { raison: 'relevé fiscal annuel absent ou illisible' };
+  if (fiscal.some((x) => x.faits.some((/** @type {[string, any]} */ [, v]) => etab.includes(String(v.reference)) && (v.champs.nuits !== 0 || v.champs.sejours !== 0)))) return { raison: 'séjours au relevé fiscal annuel pour ce bien' };
+  return { declaration: d };
+}
+
 /** @param {any} b @param {string} pl @param {any} cfg @param {any} ctx */
 export function depuisVersements(b, pl, cfg, ctx) {
   const an = ctx.an, r = /** @type {any} */ ({ bien: b.id, plateforme: pl, source: cfg.releve });
@@ -367,6 +454,11 @@ export function depuisVersements(b, pl, cfg, ctx) {
   const ok = lus.filter((s) => st[s.statut] === 'ok');
   Object.assign(r, { reservations: ok.length, annulees: lus.filter((s) => st[s.statut] === 'annulee').length });
   if (lus.some((s) => !Object.hasOwn(st, s.statut))) return ap(`relevé des réservations ${pl} : statut inconnu de la configuration`);
+  if (!ok.length) {
+    const { declaration: d, raison } = sansObjet(b, pl, cfg, ctx, resas);
+    if (d) return Object.assign(r, { statut: 'sans-objet', piece: d.piece, raison: `aucun séjour ${pl} de ce bien en ${an} : ${d.source} (${d.piece})` });
+    if (raison) return ap(`aucun séjour ${pl} lu pour ce bien, absence non prouvée : ${raison}`);
+  }
   if (!ok.length) return ap(`aucun séjour ${pl} lu pour ce bien : l'absence de séjour n'est pas prouvée (établissement absent des relevés, versements peut-être faits à une conciergerie : son rapport de chaque annonce est à fournir)`);
   const pieces = versementsDe(ctx, b.id);
   if (!pieces.length) return ap(`récapitulatifs des versements ${pl} ${an} absents pour ce bien`);
@@ -394,6 +486,8 @@ export function depuisVersements(b, pl, cfg, ctx) {
   const regles = cfg.reglesBanque || [], sure = (/** @type {any} */ l) => l.statut === 'classee' && l.journal_ok === true;
   const banque = ctx.classement ? ctx.classement.lignes.filter((/** @type {any} */ l) => (/^706/.test(String(l.pcg || '')) || l.type === 'intermediaire') && regles.includes(l.regle) && sure(l) && l.bien && memeBien(l.bien, b.id)) : [], pris = new Set();
   const retenue = (/** @type {any} */ x) => x.taxe < 0 && x.devise === ctx.lecture.devise && x.montant + x.taxe + x.commission + x.frais === x.net;
+  // bien dont le loyer est le total perçu de la conciergerie (lot A-55d) : null = prouvé ; undefined = un autre bien, règle du mois
+  const autre = (ctx.autresProfils || []).find((/** @type {any} */ x) => memeBien(x.bien, b.id)), percu = autre ? loyerPercu(b, autre, cfg, ctx) : undefined;
   for (const v of new Set(lignes.filter((l) => String(l.date).startsWith(`${an}-`)).map((l) => l.versement))) {
     const l = lignes.filter((x) => x.versement === v), net = l.reduce((t, x) => t + x.net, 0);
     if (!l.every(retenue)) { ctx.aProuver706(b.id, pl, l[0].cle, 'versement dont une ligne n\'a pas de taxe retenue (nulle, positive, autre devise ou net différent) : la taxe est peut-être dans le net versé'); continue; }
@@ -401,7 +495,7 @@ export function depuisVersements(b, pl, cfg, ctx) {
     if (!trouve) { ctx.aProuver706(b.id, pl, l[0].cle, 'taxe comprise dans le Montant imprimé ; net versé introuvable au centime sur une ligne de banque de la plateforme'); continue; }
     pris.add(trouve.id);
     const mois = [...new Set(l.map((x) => String(x.depart).slice(0, 7)))].sort(), direct = /^706/.test(String(trouve.pcg || ''));
-    const refus = direct ? ((cfg.jeux || []).length ? 'versement classé au 706 alors que le loyer vient des factures de la plateforme : vente peut-être comptée deux fois' : null) : mois.map((m) => venteDuMois(b.id, cfg, ctx, m, lignes, retenue)).find(Boolean);
+    const refus = direct ? ((cfg.jeux || []).length || autre ? 'versement classé au 706 alors que le loyer vient des factures de la plateforme ou de la conciergerie : vente peut-être comptée deux fois' : null) : percu === null ? null : mois.map((m) => venteDuMois(b.id, cfg, ctx, m, lignes, retenue)).find(Boolean) || percu;
     if (refus) ctx.aProuver706(b.id, pl, l[0].cle, refus);
   }
   // nuits de l'année versées une autre année : produit de l'année quand même (décision « lmnp-sejours-a-cheval »), sans ligne de banque de l'année
