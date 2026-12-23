@@ -21,6 +21,7 @@ export function erreursComptesPieces(b) {
   if (!(Number.isInteger(b.plafond_consommable) && b.plafond_consommable > 0)) err.push('comptes_pieces : plafond en centimes entiers attendu');
   if (!(Number.isInteger(b.delai_remboursement_jours) && b.delai_remboursement_jours > 0 && b.delai_remboursement_jours <= 366)) err.push('comptes_pieces : délai de remboursement en jours attendu');
   if (!listeDeMots(b.doutes) || !listeDeMots(b.natures_louees)) err.push('comptes_pieces : listes de mots attendues (doutes, natures_louees)');
+  if (!Array.isArray(b.regles_en_attente) || !b.regles_en_attente.every((/** @type {any} */ x) => typeof x === 'string' && x !== '')) err.push('comptes_pieces : liste regles_en_attente attendue');
   if (!Array.isArray(b.couples) || !b.couples.length) return [...err, 'comptes_pieces : liste des couples attendue'];
   const vus = new Set();
   for (const c of b.couples) {
@@ -68,8 +69,9 @@ function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contexteP
   if (p.devise && p.devise !== 'EUR') return { raison: 'pièce dans une autre devise' };
   if (c.plafond && p.montant > cfg.plafond_consommable) return { raison: 'dépense au-dessus du plafond : immobilisation possible' };
   const reserves = [c.reserve], du = p.periode_du, au = p.periode_au;
+  if ((dateOk(au) && au < `${an}-01-01`) || (dateOk(du) && du > `${an}-12-31`)) return { raison: 'période de la pièce hors de l\'exercice' };
   if (dateOk(du) && dateOk(au)) {
-    if (au < `${an}-01-01` || du > `${an}-12-31`) return { raison: 'période de la pièce hors de l\'exercice' };
+    if (du > au) return { raison: 'période de la pièce illisible' };
     if (du < `${an}-01-01` || au > `${an}-12-31`) reserves.push('période à répartir');
   } else if (c.periode) reserves.push('période non lue : charge d\'un autre exercice possible');
   if (!p.devise) reserves.push('devise non lue');
@@ -87,6 +89,7 @@ function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contexteP
 export function comptePiece(u, vs, date, x) {
   if (!(u.montant < 0)) return { raison: 'avoir ou remboursement relié : jamais une charge négative' };
   if (!x.parCle) return { raison: 'pièces non fournies' };
+  if (x.cfg.regles_en_attente.includes(u.regle)) return { raison: 'prêt ou assurance de prêt selon sa règle : pas l\'assurance du bien loué' };
   const cles = (Array.isArray(u.pieces) ? u.pieces : []).map(String), v = vs.length === 1 ? vs[0] : null;
   if (!cles.length || new Set(cles).size !== cles.length) return { raison: 'pièces de la ligne absentes ou en double' };
   if (!v || v.verdict !== 'reliee' || v.montant_ocr !== false || !Array.isArray(v.pieces) || [...v.pieces].map(String).sort().join('|') !== [...cles].sort().join('|')) return { raison: 'verdict de la ligne absent, en double ou différent du classement' };

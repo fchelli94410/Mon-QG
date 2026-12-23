@@ -5,12 +5,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
+import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { erreursComptesPieces } from '../compta/preuves/compte-piece.js';
 
 const req = createRequire(import.meta.url), CFG0 = req('../config/journal-entites.json').lmnp;
 const AN = 2031, ATTENTE = '471000';
 const CFG = { ...CFG0, comptes: { A: '512910', B: '512920' }, journaux: { A: { code: 'BA', lib: 'Banque A' }, B: { code: 'BB', lib: 'Banque B' } }, intermediaires: {} };
-const CFGC = { prets: [], quotesParts: {}, regles: [{ id: 'piece', sens: 'debit', categorie: { type: 'piece' } }, { id: 'loyer', sens: 'credit', categorie: { type: 'lmnp', compte: '706300', bien: 'b1' } }, { id: 'interne', categorie: { type: 'interne' } }, { id: 'perso', sens: 'debit', categorie: { type: 'perso' } }] };
+const CFGC = { prets: [], quotesParts: {}, regles: [{ id: 'piece', sens: 'debit', categorie: { type: 'piece' } }, { id: 'loyer', sens: 'credit', categorie: { type: 'lmnp', compte: '706300', bien: 'b1' } }, { id: 'interne', categorie: { type: 'interne' } }, { id: 'perso', categorie: { type: 'perso' } }, { id: 'charge', categorie: { type: 'lmnp', compte: '614000' } }] };
 const BIENS = [{ id: 'b1', nom: 'Bien Un (studio)', nomCourt: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', nomCourt: 'Bien Deux', type: 'bien' }, { id: 'commun', nom: 'Commun', type: 'commun' }];
 const AN_VIDE = [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }];
 const L = (rang, montant, o = {}) => ({ compte: 'A', releve: 'r1', rang, date: '2031-03-10', montant, libelle: `BANQUE ${rang}`, ...o });
@@ -39,8 +40,12 @@ test('appel de fonds : 614000 ; assurance du bien loué : 616120, trois types ; 
 });
 
 test('assurance emprunteur, automobile, santé : attente ; mots entiers seulement', () => {
-  for (const o of [{ remarque: 'assurance de prêt' }, { remarque: 'contrat emprunteur' }, { remarque: 'assurance AUTO' }, { vendeur: 'Mutuelle Zorglub' }, { remarque: 'santé' }, { remarque: 'véhicule' }]) attend(un(P('f#1', { ...ASSU, ...o })), /autre assurance/);
+  for (const o of [{ remarque: 'assurance de prêt' }, { remarque: 'contrat emprunteur' }, { remarque: 'assurance AUTO' }, { vendeur: 'Mutuelle Zorglub' }, { remarque: 'santé' }, { remarque: 'véhicule' }, { remarque: 'garantie décès invalidité' }, { remarque: 'crédit immobilier' }, { remarque: 'assurance des prêts' }, { remarque: 'moto' }]) attend(un(P('f#1', { ...ASSU, ...o })), /autre assurance/);
   choisi(un(P('f#1', { ...ASSU, remarque: 'reconduction automatique' })), '616120');
+  // règle de classement d'une assurance de prêt : attente, même si la pièce ne le dit pas ; ces règles existent
+  const regle = CFG0.comptes_pieces.regles_en_attente[0], l = L(1, -1200); attend(jambe(J([l], [U(l, ['f#1'], { regle })], [P('f#1', ASSU)]), l), /assurance de prêt/);
+  const connues = new Set(req('../config/classement.json').regles.map((r) => r.id)); for (const r of CFG0.comptes_pieces.regles_en_attente) assert.ok(connues.has(r), r);
+  for (const r of req('../config/classement.json').regles) if (/assur/.test(r.id) && /pret/.test(r.id) && r.categorie.type === 'piece') assert.ok(CFG0.comptes_pieces.regles_en_attente.includes(r.id), r.id);
 });
 
 test('fourniture consommable de 500 € au plus : 606300 ; au-dessus, jugé sur la pièce : attente', () => {
@@ -51,7 +56,7 @@ test('fourniture consommable de 500 € au plus : 606300 ; au-dessus, jugé sur 
 });
 
 test('« ménage » qui est une prestation ou un appareil : attente ; petit outillage non reconnu : attente', () => {
-  for (const o of [{ remarque: 'prestation de ménage' }, { remarque: '3 heures' }, { vendeur: 'Zorglub Services' }, { remarque: 'société de nettoyage' }, { remarque: 'aspirateur' }, { remarque: 'machine à laver' }, { remarque: 'appareil' }]) attend(un(P('f#1', o)), /prestation ou appareil/);
+  for (const o of [{ remarque: 'prestation de ménage' }, { remarque: '3 heures' }, { vendeur: 'Zorglub Services' }, { remarque: 'société de nettoyage' }, { remarque: 'aspirateur' }, { remarque: 'machine à laver' }, { remarque: 'appareil' }, { remarque: 'femme de ménage' }, { remarque: 'nettoyage fin de séjour' }, { remarque: 'forfait' }, { remarque: 'micro-ondes' }, { remarque: 'lave-linge' }]) attend(un(P('f#1', o)), /prestation ou appareil/);
   attend(un(P('f#1', { theme: 'outillage', remarque: 'perceuse du loueur' })), /hors liste/);
 });
 
@@ -84,7 +89,8 @@ test('pièce d\'un autre exercice ou sans date : attente ; période débordante 
   for (const date of ['2030-12-20', '2032-01-02', null, '2031-02-31']) attend(un(P('f#1', { date })), /autre exercice/);
   choisi(un(P('f#1', { ...ASSU, periode_du: '2031-03-01', periode_au: '2032-02-28' })), '616120', /période à répartir/);
   const plein = un(P('f#1', { ...ASSU, periode_du: '2031-01-01', periode_au: '2031-12-31' })); choisi(plein, '616120'); assert.doesNotMatch(plein.raison, /période (non lue|à répartir)/);
-  attend(un(P('f#1', { ...COPRO, periode_du: '2030-10-01', periode_au: '2030-12-31' })), /période.*hors de l'exercice/);
+  for (const [periode_du, periode_au] of [['2030-10-01', '2030-12-31'], [null, '2030-12-31'], ['2032-01-01', null]]) attend(un(P('f#1', { ...COPRO, periode_du, periode_au })), /période.*hors de l'exercice/);
+  attend(un(P('f#1', { ...COPRO, periode_du: '2031-06-30', periode_au: '2031-01-01' })), /période.*illisible/);
   choisi(un(P('f#1', { ...COPRO, periode_du: '2031-01-01', periode_au: null })), '614000', /période non lue/);
 });
 
@@ -107,6 +113,12 @@ test('remboursement possible de 0 à 90 jours, tout compte de banque : tous les 
   // le jour 91 pour le premier achat, encore le jour 89 pour le deuxième
   const [un91, deux89] = voir(L(9, 1200, { date: '2031-06-09' })); choisi(un91, '606300'); attend(deux89, /remboursement possible/);
   for (const [c, o] of [[L(9, 1200, { date: '2031-03-01' }), {}], [L(9, 1201, { date: '2031-04-01' }), {}], [L(9, 1200, { date: '2031-04-01' }), { statut: 'classee', regle: 'loyer', type: 'lmnp', pcg: '706300' }], [L(9, 1200, { date: '2031-04-01' }), { statut: 'classee', regle: 'interne', type: 'interne' }]]) voir(c, o).forEach((x) => choisi(x, '606300'));
+  // crédit classé en vie privée ou sur une charge : possible ; annulation déjà appariée : non
+  for (const o of [{ statut: 'classee', regle: 'perso', type: 'perso' }, { statut: 'classee', regle: 'charge', type: 'lmnp', pcg: '614000' }]) attend(voir(L(9, 1200, { date: '2031-04-01' }), o)[0], /remboursement possible/);
+  voir(L(9, 1200, { date: '2031-04-01' }), { statut: 'annulee' }).forEach((x) => choisi(x, '606300'));
+  // crédit dans un prélèvement de carte à zéro ; sa date est celle de l'achat (jour 88), pas celle du prélèvement (jour 97)
+  const z = L(8, 0, { date: '2031-06-15' }), part = (n, montant, date_achat) => ({ ...U({ ...z, montant }, null, { statut: 'piece-attendue', date_achat }, n) });
+  attend(jambe(J([a, z], [U(a, ['f#1']), part(1, 1200, '2031-06-06'), part(2, -1200, '2031-06-06')], ps), a), /remboursement possible/);
   // crédit sans classement : possible aussi
   const c = L(9, 1200, { date: '2031-04-01' }); attend(jambe(J([a, c], [U(a, ['f#1'])], ps), a), /remboursement possible/);
 });
@@ -156,7 +168,14 @@ test('total du journal : seule la contrepartie change ; comptage par compte et p
 
 test('configuration : absente ou fausse = journal en erreur, jamais un compte par défaut', () => {
   const B = CFG0.comptes_pieces, c0 = B.couples[0]; assert.deepEqual(erreursComptesPieces(B), []);
-  for (const x of [undefined, null, {}, { ...B, plafond_consommable: 12.5 }, { ...B, delai_remboursement_jours: 0 }, { ...B, couples: [] }, { ...B, couples: [{ ...c0, compte: '471000' }] }, { ...B, couples: [{ ...c0, compte: '6351' }] }, { ...B, couples: [c0, c0] }, { ...B, couples: [{ ...c0, types: [] }] }, { ...B, couples: [{ ...c0, reserve: '' }] }, { ...B, doutes: null }]) { // inventé
+  for (const x of [undefined, null, {}, { ...B, plafond_consommable: 12.5 }, { ...B, delai_remboursement_jours: 0 }, { ...B, couples: [] }, { ...B, couples: [{ ...c0, compte: '471000' }] }, { ...B, couples: [{ ...c0, compte: '6351' }] }, { ...B, couples: [c0, c0] }, { ...B, couples: [{ ...c0, types: [] }] }, { ...B, couples: [{ ...c0, reserve: '' }] }, { ...B, doutes: null }, { ...B, regles_en_attente: null }]) { // inventé
     assert.ok(erreursComptesPieces(x).length, JSON.stringify(x)); const l = L(1, -1200); assert.match(J([l], [U(l, ['f#1'])], [P('f#1')], { cfg: { ...CFG, comptes_pieces: x } }).erreur, /comptes_pieces/);
   }
+});
+
+test('comparaison au FEC du cabinet : la ligne quitte 471 ; somme des écarts à 0, aucun compte prouvé en plus', () => {
+  const l = L(1, -1200), us = [U(l, ['f#1'])], F = (compte, montant) => ({ cle: `HA1-${compte}`, journal: 'HA', ecriture: '1', date: l.date, compte, libelle: 'ZORGLUB', debit: Math.max(montant, 0), credit: Math.max(-montant, 0) });
+  const voir = (ps) => comparerFec({ an: AN, cfg: CFG, journal: J([l], us, ps), fec: [F('606300', 1200), F('108000', -1200)], causes: null, biensQuotePart: [] }), avec = voir([P('f#1')]), sans = voir([]);
+  assert.equal(avec.erreur, undefined); const compte = (c, n) => c.comptes.find((x) => x.compte === n), somme = (c) => c.comptes.reduce((s, x) => s + x.ecart.solde, 0);
+  assert.equal(somme(avec), 0); assert.equal(somme(sans), 0); assert.ok(compte(sans, ATTENTE)); assert.ok(!compte(avec, ATTENTE)); assert.ok(avec.compteurs.prouves <= sans.compteurs.prouves); assert.equal(compte(avec, '606300').prouve, false);
 });

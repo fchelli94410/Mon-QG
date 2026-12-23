@@ -14,16 +14,17 @@
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
     "comptes_pieces": {
-      "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
+      "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
       "plafond_consommable": 50000,
       "delai_remboursement_jours": 90,
       "doutes": ["à vérifier", "à confirmer", "illisible", "pas au bien", "ni au bien"],
       "natures_louees": ["equipement", "mobilier"],
+      "regles_en_attente": ["assur-pret-caae", "assur-pret-caci", "pret-lcl-autre"],
       "couples": [
         {"nature": "impots", "types": ["avis-impot"], "compte": "635120", "taxe_fonciere": true, "exclus": ["habitation", "revenu", "revenus", "CFE", "cotisation foncière", "entreprises", "prélèvements sociaux", "logements vacants"], "raison_exclus": "avis d'impôt : autre impôt que la taxe foncière", "reserve": "plusieurs lots possibles sur l'avis, majoration ou pénalité à sortir"},
         {"nature": "copro", "types": ["appel-fonds"], "compte": "614000", "periode": true, "reserve": "fonds de travaux, gros travaux, solde antérieur et part d'un autre lot à sortir"},
-        {"nature": "assurance", "types": ["facture", "appel-fonds", "assurance"], "compte": "616120", "periode": true, "exclus": ["prêt", "emprunteur", "auto", "automobile", "véhicule", "santé", "mutuelle"], "raison_exclus": "autre assurance que celle du bien loué possible", "reserve": "bien couvert et paiement dû à vérifier"},
-        {"nature": "menage", "types": ["facture", "ticket"], "compte": "606300", "plafond": true, "exclus": ["prestation", "prestations", "service", "services", "heure", "heures", "société de nettoyage", "aspirateur", "machine", "appareil"], "raison_exclus": "prestation ou appareil, pas une fourniture consommable", "reserve": "fourniture consommable à confirmer, ni prestation ni appareil"}
+        {"nature": "assurance", "types": ["facture", "appel-fonds", "assurance"], "compte": "616120", "periode": true, "exclus": ["prêt", "prêts", "emprunt", "emprunts", "emprunteur", "emprunteurs", "crédit immobilier", "décès", "invalidité", "assurance vie", "prévoyance", "auto", "automobile", "véhicule", "voiture", "moto", "scooter", "santé", "mutuelle"], "raison_exclus": "autre assurance que celle du bien loué possible", "reserve": "bien couvert et paiement dû à vérifier"},
+        {"nature": "menage", "types": ["facture", "ticket"], "compte": "606300", "plafond": true, "exclus": ["prestation", "prestations", "service", "services", "heure", "heures", "société de nettoyage", "nettoyage", "femme de ménage", "forfait", "blanchisserie", "pressing", "laverie", "aspirateur", "aspirateurs", "machine", "machines", "appareil", "appareils", "micro ondes", "lave linge", "sèche linge", "robot", "robots"], "raison_exclus": "prestation ou appareil, pas une fourniture consommable", "reserve": "fourniture consommable à confirmer, ni prestation ni appareil"}
       ]
     }
   },

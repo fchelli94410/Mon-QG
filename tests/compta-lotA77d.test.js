@@ -264,6 +264,10 @@ test('A77f : même identifiant dans deux domaines, ou pièce d\'une autre socié
   const c = await avecPiece('fci'); await lancer(c, { biensConnus: BIENS_INV }); assert.match(jambe((await lu(c))[0]).raison, /autre entité/);
 });
 
+test('A77f : pièce vide rangée en base = sautée, le journal n\'est jamais arrêté', async () => {
+  const b = await avecPiece(); await b.depot.etatEcrire(`base-pieces:lmnp:${AN}:f1`, { fichier: 'f1', nom: 'f1.pdf', pieces: [null, 3, PIECE] }); const r = await lancer(b, { biensConnus: BIENS_INV }); assert.equal(r.ok, true); assert.equal(jambe((await lu(b))[0]).compte, '606300');
+});
+
 test('A77f : pièce changée pendant le calcul, ou lecture ratée = rien d\'écrit', async () => {
   const b = await avecPiece(); assert.deepEqual(await lancer(b, { biensConnus: BIENS_INV, porte: async () => { await ranger1(b, 'lmnp', { ...PIECE, bien: 'b2' }); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(b), [null, null]);
   for (const k of ['etatPrefixe', 'etatLire']) { const c = await avecPiece(), vrai = c.depot[k]; if (!vrai) continue; c.depot[k] = async (x, ...y) => { if (String(x).startsWith('base-pieces')) throw new Error('coupure'); return vrai.call(c.depot, x, ...y); };

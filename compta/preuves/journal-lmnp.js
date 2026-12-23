@@ -226,8 +226,8 @@ function construire(/** @type {any} */ e) {
   const unites = new Map([...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : u.parts || [])).map((x) => [String(x.id), x]));
   const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l }) => l);
   const quotes = Array.isArray(biensQuotePart) ? new Set([...biensQuotePart, ...Object.keys(cfgClassement.quotesParts || {})].map(net)) : null;
-  // crédit qui peut rembourser un achat : tout sauf un loyer, un prêt ou un virement classé par sa règle, ou une annulation déjà appariée
-  const remboursable = (/** @type {any} */ y) => y.statut !== 'annulee' && !(y.type !== 'perso' && coherent(y, regles.get(y.regle)));
+  // crédit qui peut rembourser un achat : tout sauf un loyer (classe 7), un prêt ou un virement classé par sa règle, ou une annulation déjà appariée
+  const remboursable = (/** @type {any} */ y) => y.statut !== 'annulee' && !(coherent(y, regles.get(y.regle)) && (['interne', 'intermediaire', 'pret'].includes(y.type) || /^7/.test(String(y.pcg))));
   const credits = [...jugees, ...zeros].flatMap(({ l, u }) => (u.raison ? [l] : (u.entiere ? [u.entiere] : u.parts || []).filter(remboursable)).filter((/** @type {any} */ y) => y.montant > 0)
     .map((/** @type {any} */ y) => ({ date: dateOk(y.date_achat) && y.date_achat <= l.date ? y.date_achat : l.date, montant: y.montant })));
   /** @type {any[]} */ const comptage = [];
