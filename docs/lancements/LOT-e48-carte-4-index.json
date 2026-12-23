@@ -1,0 +1,60 @@
+{
+  "lot": "e48-carte-4-index",
+  "demande": [
+    "Suite du lot e48-carte-4 (2 relectures déjà faites, règle : au plus 2 par lot, sinon découper) : npm test refuse le nouveau fichier api/_compta_piece_doc.js tant qu'il n'est pas inscrit dans config/inventaire.json (action 67) et dans docs/INDEX-FICHIERS.md (carte des fichiers). Ajouter ces deux lignes, rien d'autre."
+  ],
+  "existant": "tests/inventaire.test.js (action 67) et tests/cartographie.test.js exigent une ligne par fichier ; api/_compta_cases_prouvees.js y est déjà inscrit avec la raison « ecran-compta » (config/inventaire.json) et une ligne dans docs/INDEX-FICHIERS.md.",
+  "preuve_de_fin": "tests/inventaire.test.js et tests/cartographie.test.js à 0 échec ; npm test complet 0 échec avec les lots e48-carte-3 et e48-carte-4.",
+  "cas_reels": [
+    {
+      "cas": "Fichier api/_compta_piece_doc.js absent de l'inventaire",
+      "attendu": "ligne \"api/_compta_piece_doc.js\": \"ecran-compta\" (même raison que la carte qu'il sert)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Clé de raison inconnue ou JSON cassé",
+      "attendu": "refusé par tests/inventaire.test.js ; JSON relu par node avant le commit",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Ligne d'index qui cite une valeur réelle (nom, montant, compte)",
+      "attendu": "aucune : description du rôle seulement",
+      "piege": true,
+      "probabilite": "faible"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun appel réseau ; JSON illisible = npm test en échec",
+    "service_sature": "sans objet : aucun service appelé",
+    "donnee_absente": "sans objet : aucune donnée lue"
+  },
+  "avis_avant_code": {
+    "relecteur": "ad58acb8ec8c8d62a (agent sonnet indépendant, lecture seule)",
+    "verdict": "pro",
+    "avis": "Les cas et pannes suffisent pour cet ajout de deux lignes, et la raison « ecran-compta » est juste, comme pour la carte « cases prouvées » servie. Respecter le format de la ligne d'index, puis lancer npm test complet avant de dire fini."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot e48-carte-4 relu « pro » (cb0cc239)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/inventaire.json et docs/INDEX-FICHIERS.md : ajout d'une ligne, fusion origin/recette faite juste avant"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucune donnée lue ni écrite : deux fichiers du dépôt seulement (config/inventaire.json, docs/INDEX-FICHIERS.md), accessibles en écriture sur la branche"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aucun comportement de l'appli changé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit"
+    }
+  }
+}

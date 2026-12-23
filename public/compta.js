@@ -116,6 +116,19 @@
     try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && j.erreur) || `Les cases prouvées n’ont pas pu être lues (erreur ${r.status}). Recharge la page dans une minute.` }; } catch { casesP[cle] = { an, erreur: 'Pas de réseau : les cases prouvées n’ont pas pu être lues. Recharge la page dans une minute.' }; }
     if (s === ent) montrer();
   }
+  /** lot e48-carte-3 : écritures d'une case (vue=cases-prouvees&case=&jeu=), rangées sous la liste lue (même société, année et jeu) */
+  async function lireCase(s, a, c, cc) {
+    const dt = c._detail; dt[cc] = { _enCours: true };
+    let r = null, j = null;
+    try { r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${a}&case=${encodeURIComponent(cc)}&jeu=${encodeURIComponent(c.jeu)}`, options()); j = await r.json().catch(() => null); } catch { r = null; }
+    dt[cc] = !r ? { erreur: 'Pas de réseau : les écritures n’ont pas pu être lues. Ferme puis rouvre la case.' }
+      : r.status === 401 ? { erreur: 'Connexion expirée : recharge la page.' }
+        : !r.ok || !j ? { erreur: (j && j.erreur) || `Les écritures n’ont pas pu être lues (erreur ${r.status}). Ferme puis rouvre la case.` }
+          : j.a_refaire || j.a_jour === false ? { erreur: 'Calcul à refaire : recharge la page.' }
+            : j.absente ? { erreur: 'Pas de liasse rangée : recharge la page.' }
+              : Array.isArray(j.ecritures) ? { ecritures: j.ecritures } : { erreur: 'Écritures illisibles. Ferme puis rouvre la case.' };
+    if (s === ent && casesP[`${s}|${a}`] === c) montrer();
+  }
   // Lot 49-2 : limite d'attente (public/attente-max.js). On suit ce qui manque à l'écran, pas chaque lecture : une copie affichée et relue
   // derrière ne donne aucun bandeau ; une partie encore vide depuis 20 s, ou en échec, donne « Réessayer ».
   const A = /** @type {any} */ (window).QGAttente;
@@ -270,7 +283,17 @@
     }
   }
   // lot e48-carte : case ouverte gardée d'un affichage à l'autre (l'écran est redessiné à chaque lecture)
-  app.addEventListener('toggle', (ev) => { const t = /** @type {HTMLDetailsElement} */ (ev.target), k = t && t.getAttribute && t.getAttribute('data-cp'); if (!k) return; if (t.open) casesOuvertes.add(k); else casesOuvertes.delete(k); }, true);
+  // lot e48-carte-3 : écritures d'une case lues à son premier dépliage ; une erreur reste affichée (aucune relecture au redessin,
+  // qui redéclenche « toggle ») et n'est relue qu'après fermeture puis réouverture
+  app.addEventListener('toggle', (ev) => {
+    const t = /** @type {HTMLDetailsElement} */ (ev.target), k = t && t.getAttribute && t.getAttribute('data-cp'); if (!k) return;
+    if (t.open) casesOuvertes.add(k); else casesOuvertes.delete(k);
+    const cc = t.getAttribute('data-cp-case'), c = casesP[`${ent}|${an}`];
+    if (!cc || !c || !c.jeu) return;
+    const dt = (c._detail = c._detail || {});
+    if (!t.open) { if (dt[cc] && dt[cc].erreur) delete dt[cc]; return; }
+    if (!dt[cc]) lireCase(ent, an, c, cc);
+  }, true);
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
     if (t.closest('[data-action="ajour"]')) { ajOuvert = !ajOuvert; montrer(); return; } // D100 : pastille « À jour au … »

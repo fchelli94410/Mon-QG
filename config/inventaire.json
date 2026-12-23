@@ -285,6 +285,7 @@
   "api/_compta_ouverture_lmnp.js": "moteur",
   "api/_compta_lecture_en_ligne.js": "partage",
   "api/_compta_cases_prouvees.js": "ecran-compta",
+  "api/_compta_piece_doc.js": "ecran-compta",
   "api/_compta_liasse_entite.js": "moteur",
   "api/_compta_liasse_juge.js": "moteur",
   "api/_compta_liasse_suivi.js": "moteur",
