@@ -10,6 +10,7 @@ import { applicabiliteRecalculee, donneesAgendaFEC, SEUIL_DAS2 } from '../api/_a
 import { echeances } from '../api/_calendrier.js';
 import { autresRevenusActivite, origineAutresRevenus, seuilsLMNP } from '../api/_controles_compta.js';
 import { CALENDRIER, LMNP } from '../api/_config.js';
+import { persoBrut } from './aide-reglages-prives.js';
 
 // ---------- L5 ----------
 test('L5 : date de mise en location lue dans cumulOuverture.parBien[].debutAmortissement, avec sa source, pour les 5 biens', async () => {
@@ -200,7 +201,7 @@ test('L13 (M8) : revenus de gérant calculés sur le FEC FCI CLOS, compte 644 se
 });
 
 test('2e relecture (M3) : la paie de gérant FCI n’est jamais comptée deux fois (libellé réel de config/perso.json)', async () => {
-  const perso = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const perso = persoBrut();
   const reel = JSON.stringify(perso).match(/Revenus de g[ée]rant \(case 1GB\)/);
   assert.ok(reel, 'libellé réel présent dans config/perso.json');
   const comptes = { 644000: { debit: 1200000, credit: 0 } };

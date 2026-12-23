@@ -243,9 +243,10 @@ async function graph(at, url, headers = {}) {
   if (!r.ok) throw Object.assign(new Error('Microsoft ' + r.status + ' ' + (await r.text()).slice(0, 160)), { status: r.status });
   return r.json();
 }
+export const DOSSIERS_CONNUS = ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']; // noms fixes d'Outlook
 async function dossiersMail(at) {
   const out = {};
-  for (const k of ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']) {
+  for (const k of DOSSIERS_CONNUS) {
     const f = await graph(at, `/me/mailFolders/${k}?$select=id,displayName`).catch(() => null);
     if (f) { out[f.id] = k; out['nom:' + f.id] = f.displayName; }
   }

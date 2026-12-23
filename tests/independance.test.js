@@ -124,6 +124,7 @@ function suiviParGit(p) {
 
 function parcourir(d) {
   if (SOUS_DOSSIERS_EXCLUS[d]) return [];
+  if (d === 'api/_prive_genere.json') return []; // étape 72 : réglages écrits par les essais, jamais suivis par git (essai 72a-7)
   if (!statSync(join(RACINE, d)).isDirectory()) return [d];
   return readdirSync(join(RACINE, d)).filter((n) => n !== '__pycache__').flatMap((n) => parcourir(`${d}/${n}`));
 }

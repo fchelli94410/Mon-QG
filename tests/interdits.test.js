@@ -315,7 +315,7 @@ const LECTURES = [
   { fichier: 'api/_tri.js', motif: /gget\(j\.at, '\/me\/mailFolders\/deleteditems\?\$select=id'\)/, n: 1, source: L },
   { fichier: 'api/home.js', motif: /const NOMS_FIXES = \['inbox', 'sentitems', 'drafts', 'deleteditems',/, n: 1, source: L },
   { fichier: 'api/_souvenirs.js', motif: /\.\.\.\(dossier === 'deleteditems' \? \{ supprime: true \} : \{\}\)/, n: 1, source: L },
-  { fichier: 'api/_souvenirs.js', motif: /for \(const k of \['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive'\]\)/, n: 1, source: L },
+  { fichier: 'api/_souvenirs.js', motif: /DOSSIERS_CONNUS = \['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive'\]/, n: 1, source: L },
 ];
 const LECTURES_ATTENDUES = ['api/_souvenirs.js × 1', 'api/_souvenirs.js × 1', 'api/_tri.js × 1', 'api/home.js × 1'];
 
