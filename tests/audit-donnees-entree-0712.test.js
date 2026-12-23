@@ -14,6 +14,7 @@ import { calculer2044, declarations2044 } from '../api/_foncier.js';
 import { caseDRI, etatDri3916 } from '../api/_dri3916.js';
 import { rapprocherTVA, sourceFEC } from '../api/_tva_declarations.js';
 import { donnee, testDonnees } from './donnees-lues.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 const testD = testDonnees('releves-fci-2026/');
 
 const AUJ = '2026-12-07';
@@ -90,7 +91,7 @@ test('P2 : ligne 211 absente = totaux et cases de la 2042 inconnus (null), contr
   assert.ok(caseExiste(calculer2044({ immeubles: [{ nom: 'P', lignes: { 211: 100 } }], deficitsAnterieurs: [] }).aCollecter.find((a) => a.ligne === '250').case));
 });
 
-test('P2 : ligne illisible = inconnu ; déficits d’avant non renseignés = 451 et 4BD inconnus (pas 0) ; 2025 inchangée', () => {
+testVraisPerso('P2 : ligne illisible = inconnu ; déficits d’avant non renseignés = 451 et 4BD inconnus (pas 0) ; 2025 inchangée', () => {
   const ill = calculer2044({ immeubles: [{ nom: 'F2', lignes: { 211: 1000, 224: 'x', 250: 0 } }], deficitsAnterieurs: [] });
   assert.deepEqual([ill.immeubles[0][240], ill.cases[420], ill.cases['4BA']], [null, null, null]);
   const sans = calculer2044({ immeubles: [{ nom: 'F2', lignes: { 211: 1000, 222: 20, 250: 0 } }] });
