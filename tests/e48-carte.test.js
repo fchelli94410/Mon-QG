@@ -227,7 +227,7 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   const hc = V.carteCases({ ...r, _detail: { [CJ]: { ecritures: dj.ecritures } } }, ui, new Set([K]));
   assert.match(hc, /Banque : ligne du 14\/03/);
   assert.match(hc, new RegExp(`Pièce : <a class="cp-p" href="/api/compta-etat\\?s=soc&amp;an=${AN}&amp;vue=piece-doc&amp;doc=${encodeURIComponent(DOC)}" target="_blank" rel="noopener">Releve mars\\.pdf</a>`), 'lot e48-carte-4 : pièce lue = lien vers le fichier, année de la liasse lue');
-  assert.match(h, /par calcul<\/span>/);
+  assert.match(h, /sans banque<\/span>/); assert.match(h, /sans banque par nature<\/span>/, 'lot e48-carte-5 : légende du groupe à part');
   const dc = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, { ...deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d, caseDemandee: CC, jeuDemande: r.jeu }));
   const KC = `soc|${AN}|${CC}`, hcc = V.carteCases({ ...r, _detail: { [CC]: { ecritures: dc.ecritures } } }, ui, new Set([KC]));
   assert.match(hcc, /Sans banque par nature/);
@@ -360,6 +360,6 @@ test('E48K-15 : carte : aucun lien pour une pièce sans fiche ; route branchée 
   assert.match(et, /isLoggedIn\(req\)\) return page\(403/, 'session robot en lecture seule : jamais de lien');
   assert.ok(et.indexOf("'piece-doc'") < et.indexOf('entité inconnue'), 'erreurs de la pièce en page HTML, avant les contrôles JSON');
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
-  assert.match(html, /compta-accueil\.js\?v=42/); assert.match(html, /compta\.css\?v=40/);
-  assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v316/);
+  assert.match(html, /compta-accueil\.js\?v=43/); assert.match(html, /compta\.css\?v=40/);
+  assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v317/);
 });
