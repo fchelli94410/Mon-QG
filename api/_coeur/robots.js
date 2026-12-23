@@ -161,8 +161,8 @@ export async function attenteDepuisEnvoi(m, x) {
 // REL8 (G38, spec § 4.5 rang 2) : mail envoyé dont l'IA ne sait pas s'il attend une réponse → une question Oui/Non, posée une
 // seule fois par mail (clé du mail). Oui = l'attente est créée (action creer_relance du cœur) ; Non = rien n'est suivi.
 // 13/12 (C113, règle 8, ECR10) : « Ton mail du JJ/MM à X, “objet” : tu attends sa réponse ? » (jour d'envoi en heure de Paris),
-// Oui = « je la suis et je te prépare une relance dans 5 jours ouvrés », Non = « je laisse tomber » (libellés du contexte, ctx.oui / ctx.non).
-export const OUI_ATTENTE_ENVOI = 'je la suis et je te prépare une relance dans 5 jours ouvrés';
+// Oui = « je la suis et je te la rappelle dans 5 jours ouvrés », Non = « je laisse tomber » (libellés du contexte, ctx.oui / ctx.non).
+export const OUI_ATTENTE_ENVOI = 'je la suis et je te la rappelle dans 5 jours ouvrés';
 export const NON_ATTENTE_ENVOI = 'je laisse tomber';
 /** @param {string} envoye sentDateTime @param {string} qui @param {string} objet */
 export function texteAttenteEnvoi(envoye, qui, objet) {

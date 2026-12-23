@@ -34,7 +34,7 @@ finis. Le micro ne coupe plus. Mails et rendez-vous s'ouvrent dans Outlook (iPho
 le brief, les réponses de Claude, la copie Notion, les copies dans tes brouillons et le vieux code.
 
 **Les relances.** Mon QG repère seul tes mails qui attendent une réponse. 5 jours ouvrés après, il vérifie que
-personne n'a répondu et prépare le brouillon ; tu l'envoies. Après 2 relances : « tu l'appelles ? ».
+personne n'a répondu et te la rappelle dans ta journée ; il prépare le brouillon quand tu le demandes, tu l'envoies. Après 2 relances : « tu l'appelles ? ».
 
 **Choix faits à ta place** (tu peux les changer) : Idées derrière un lien ; Métriques caché ; micro et Siri gardés ;
 une tâche avec date limite reste dans ta journée ; ton ordre passe avant le retard ; « terminé » et les dates.

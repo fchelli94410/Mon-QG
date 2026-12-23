@@ -384,13 +384,13 @@ revient jamais, sauf mention. « Pas claire » : la question est retirée, compt
 | Aucune tâche aujourd'hui | Accueil : « Rien de prévu aujourd'hui », la ligne 5 montre la semaine |
 | Plus de 3 retards | Les 3 plus anciens en tête ; les autres dans « Tout voir » |
 | Une relance due et une question de doute sur la même | La question et la carte de la relance ; jamais de brouillon seul (§ 4.3, C193) |
-| La même personne répond sur une autre adresse | Cherché à l'étape 2 du § 4.3 (même société) ; une adresse gmail, orange… n'est pas reconnue (F2) : la relance est préparée et Franck répond « Reçu » |
+| La même personne répond sur une autre adresse | Cherché à l'étape 2 du § 4.3 (même société) ; une adresse gmail, orange… n'est pas reconnue (F2) : la relance reste dans la journée et Franck répond « Reçu » |
 | La réponse est un document déposé sur un site (impots.gouv…) | Tâche « Lire / Vérifier sur X » (règle R4), attente repoussée de 5 jours ouvrés (REL11) |
 | Un mail annonce un document déposé sur un extranet (syndic, agence, banque) | Tâche « Récupérer le document déposé par X » dans 3 jours ouvrés, avec le lien du site, une seule fois par mail (règle R4b) |
 | Deux rendez-vous se chevauchent | Le second n'est pas posé seul : question (règle P2) |
 | Rendez-vous dans moins d'1 h | Le rappel Outlook sonne (AGE2) ; l'accueil le montre en ligne 5, avant la question (É1) |
-| Tri des mails en panne : un passage prévu (7 h 05, 10 h 05, 13 h 05, 16 h 05, 19 h 05 à Paris, `.github/workflows/tri-mails.yml`, heures d'hiver ; l'été, une heure plus tôt) n'a pas tourné 1 h après son heure | Ligne 5 : « Mails non lus depuis … » ; les relances dues sont quand même préparées, avec « Mails non vérifiés depuis … » sur la fiche (§ 4.3). La nuit, entre 19 h 05 et 7 h 05, aucun passage n'est prévu : pas d'alerte |
-| PC éteint (inventaire des documents de plus de 48 h) | Aucune fermeture sur « pas de document » ; relances préparées le jour dû avec « Documents non vérifiés depuis … » (§ 4.3, DON2) |
+| Tri des mails en panne : un passage prévu (7 h 05, 10 h 05, 13 h 05, 16 h 05, 19 h 05 à Paris, `.github/workflows/tri-mails.yml`, heures d'hiver ; l'été, une heure plus tôt) n'a pas tourné 1 h après son heure | Ligne 5 : « Mails non lus depuis … » ; les relances dues restent quand même dans la journée, avec « Mails non vérifiés depuis … » sur la fiche (§ 4.3). La nuit, entre 19 h 05 et 7 h 05, aucun passage n'est prévu : pas d'alerte |
+| PC éteint (inventaire des documents de plus de 48 h) | Aucune fermeture sur « pas de document » ; relances affichées le jour dû ; le brouillon demandé porte « Documents non vérifiés depuis … » (§ 4.3, DON2) |
 | 6e question du jour | Elle attend le lendemain (QUE5) |
 | Franck dicte une heure précise | Vrai rendez-vous Outlook (AGE1), rappel 1 h avant (AGE2) |
 

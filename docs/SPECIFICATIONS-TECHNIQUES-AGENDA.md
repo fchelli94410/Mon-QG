@@ -127,7 +127,7 @@ les créneaux et les rappels calculés à Paris (`_coeur/regles.js:172`, `_rappe
 - `tri-mails.yml` passe de `5 6-20/3 * * *` à `5 0-18/3 * * *` : 7 passages (0 h à 18 h UTC), soit 7 h, 10 h, 13 h …
   1 h en Thaïlande et 1 h, 4 h, 7 h … 19 h à Paris l'hiver ;
 - la recherche des réponses (`memoire.yml`, opération `attentes`) passe de `7 5-22/3` à `7 0-21/3` (8 passages au lieu
-  de 6) : le passage de 0 h UTC (7 h en Thaïlande) prépare les relances du jour, déjà le bon jour à Paris (1 h) ;
+  de 6) : le passage de 0 h UTC (7 h en Thaïlande) cherche les réponses aux relances du jour, déjà le bon jour à Paris (1 h) ;
 - seul écart : entre 0 h et 6 h en Thaïlande (18 h à minuit à Paris), Mon QG affiche encore « hier » ;
 - **heure dictée** (lot 1b) : l'écran et le micro envoient le fuseau de l'appareil avec la phrase ; « 15 h » est
   compris à l'heure de l'appareil (Siri envoie aussi le fuseau, `api/_coeur/siri.js`) et converti avant d'aller dans Outlook (le rendez-vous apparaît à la bonne heure

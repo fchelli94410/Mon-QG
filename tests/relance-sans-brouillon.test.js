@@ -48,6 +48,22 @@ test('BLOQUANT C193 : 10 jours de passages → 0 brouillon ; la relance due est 
   assert.deepEqual(outlook, []);
 });
 
+test('C193 : le passage pose bien la question d’adresse après REL1, pour les attentes vues ce jour-là ; 6 au plus par passage', async () => {
+  const f = lire('api/_fermeture.js');
+  assert.match(f, /\n    bilan\.adresses = await demanderAdresses\(k, \{ aujourdhui: jourJ, verifiees \}\)/);
+  assert.match(f, /const verifiees = new Set\(\(await k\.base\.lire\('qg_relances', \{ statut: 'ouverte' \}\)\)\.filter\(\(x\) => auj\.has\(/);
+  assert.ok(f.indexOf('await verifierAttentes({ ouvertes, chercher') < f.indexOf('bilan.adresses = await demanderAdresses('), 'après la recherche des réponses');
+  await sansReseau(async () => {
+    const ids = Array.from({ length: 8 }, (_, i) => 'x' + i), base = baseMemoire({ qg_relances: ids.map((id) => att(id, { contact: null, objet: `Papier inventé numéro ${id}` })) });
+    const k = coeur({ base, aujourdhui: () => J }), o = { aujourdhui: J, verifiees: new Set(ids) };
+    assert.equal((await demanderAdresses(k, o)).questions.length, 6);
+    assert.equal((await demanderAdresses(k, o)).questions.length, 2, 'les autres au passage suivant');
+    const panne = { ...k, poserQuestion: async () => { throw new Error('base saturée'); } };
+    const b2 = baseMemoire({ qg_relances: [att('y', { contact: null })] });
+    assert.deepEqual(await demanderAdresses({ ...panne, base: b2 }, { aujourdhui: J, verifiees: new Set(['y']) }), { questions: [], echecs: ['Devis inventé y'] }, 'échec dit, refait au passage suivant');
+  });
+});
+
 test('BLOQUANT C193 : « Non » à un doute (écran ou Claude) → « Noté », 0 brouillon, l’attente due reste ouverte', async () => {
   const outlook = await sansReseau(async () => {
     const base = baseMemoire({ qg_relances: [att('a')] }), k = coeur({ base, aujourdhui: () => J });
@@ -80,6 +96,7 @@ test('C193 : T5 compte ce qui manque vraiment des cartes : échéance, tâche et
   assert.deepEqual(t5({ relances: [att('a'), att('e', { genre: 'echeance' })], taches: [{ id: 't', titre: 'Payer la cantine', statut: 'ouverte', date: J, cree_le: '2026-12-01T08:00:00Z' }] }), { valeur: 0, ok: true, detail: { dues_absentes: 0 } });
   const src = lire('api/_mesures.js');
   assert.match(src, /const \[aujourdhui\] = colonnes\(/, 'comparé aux cartes de l’écran, pas à une autre liste');
+  assert.match(src, /const ids = new Set\(aujourdhui\.cartes\.map\(\(l\) => l\.id\)\);/, 'seulement les cartes');
   assert.match(src, /const absentes = duesAbsentes\(\{ taches: ouvertes, relances \}, ids, jour\);/);
   const claude = att('cl', { source: 'dossier', source_id: 'docs:D1:2026-12-01' });
   assert.equal(attenteDeClaude(claude), true, 'le jeu d’essai est bien une attente de Claude');
@@ -109,7 +126,9 @@ test('BLOQUANT C193 : liste fermée des créateurs de brouillons ; aucun robot n
   assert.deepEqual(qui(/\bcreateDraft\(/), ['api/_ms.js', 'api/_outils_notes.js', 'api/journal.js']);
   assert.deepEqual(qui(/\bcreerBrouillons\(/), ['api/_papiers_demandes.js']);
   assert.deepEqual(qui(/quoi=papiers\b/), [], 'les demandes de papiers (brouillons) ne sont appelées par aucun robot');
+  assert.deepEqual(qui(/brouillon_relance/), ['api/_coeur/api.js'], 'l’action du bouton n’est appelée que par l’écran');
   const api = lire('api/_coeur/api.js');
+  assert.equal((api.match(/brouillon_relance/g) || []).length, 1, 'dans api.js : le cas du bouton, rien d’autre');
   assert.equal((api.match(/\.preparerAvecMention\(|\bpreparerRelance\b/g) || []).length, 3, 'un seul appel dans api.js');
   assert.ok(api.indexOf('.preparerAvecMention(') > api.indexOf("case 'brouillon_relance'") && api.indexOf('.preparerAvecMention(') < api.indexOf("case 'brouillon_reponse'"), 'et c’est celui du bouton');
   assert.doesNotMatch(lire('api/_fermeture.js'), /brouillon_relance|preparer(Relance|Une|AvecMention)|jetonServeur\(\).*preparer/, 'le passage ne prépare rien');
