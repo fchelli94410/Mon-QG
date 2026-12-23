@@ -55,17 +55,39 @@ export async function mailParObjet(objet) {
   if (!m) return null;
   return { id: (m.infos || {}).mail_id || m.id, fil: (m.infos || {}).conv || null, envoye: m.source === 'mail_envoye', quand: m.quand ? m.quand.replace(' ', 'T') + ':00Z' : null, de: m.source === 'mail_envoye' ? 'toi' : String(m.personnes || '').split(',')[0] };
 }
-// le mail de cette personne le plus proche avant « autour » (36 h au plus), avec son fil Outlook
-export async function mailDeLaPersonne(personne, autour) {
+// Lot homonyme-1 (23/12/2026) : la recherche rend aussi les mails qui n'ont qu'un des mots du nom ; la personne est donc vérifiée ici.
+const CIVILITES = new Set(['m', 'mr', 'mme', 'mlle', 'monsieur', 'madame', 'mademoiselle', 'maitre', 'me', 'dr', 'docteur']);
+/** Mots d'un nom, sans civilité, accent, majuscule ni ordre : deux noms sont les mêmes si ce texte est le même. @param {any} s */
+const cleNom = (s) => [...new Set(String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !CIVILITES.has(w)))].sort().join(' ');
+/** « personnes » d'un mail, expéditeur d'abord : découpé sur <adresse>, car un nom peut contenir une virgule ; morceau coupé ignoré. @param {any} s */
+const participants = (s) => [...String(s || '').matchAll(/([^<>]*)<([^<>]*)>/g)].map((x) => {
+  const nom = x[1].replace(/^\s*,/, '').trim(), adresse = x[2].trim().toLowerCase(), affiche = nom && nom.toLowerCase() !== adresse;
+  return { adresse, cle: cleNom(affiche ? nom : adresse.split('@')[0]), colle: affiche && nom.includes(',') };
+});
+/**
+ * Le mail de cette personne le plus proche avant « autour » (36 h au plus), avec son fil Outlook. Adresse connue : elle décide. Sinon,
+ * exactement le même nom, et une seule adresse pour ce nom ; dans le doute, null : la question reste posée.
+ * @param {string} personne @param {any} autour @param {{ adresse?: string | null, complet?: string }} [plus] complet = autre écriture du même nom
+ */
+export async function mailDeLaPersonne(personne, autour, { adresse = null, complet = '' } = {}) {
   if (!memoireOk() || !personne || !autour) return null;
   const { chercher } = await mem();
-  const t = new Date(autour).getTime();
+  const { RE_MES_ADRESSES } = await import('../_config.js');
+  const t = new Date(autour).getTime(), voulue = String(adresse || '').trim().toLowerCase(), cles = new Set([cleNom(personne), cleNom(complet)].filter(Boolean));
+  if (!voulue && !cles.size) return null;
   const jour = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const l = await chercher(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 20 });
+  const l = (await chercher(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 50 }))
+    .map((m) => ({ m, gens: participants(m.personnes) }));
+  const autre = (p) => !RE_MES_ADRESSES.test(p.adresse);
+  const cest = (p) => autre(p) && (voulue ? p.adresse === voulue : cles.has(p.cle));
+  // expéditeur : l'adresse d'un morceau collé (« Untel, Suivant <a@b> ») ne vaut que si le nom est le bon
+  const expediteur = (p) => cest(p) && (!p.colle || cles.has(p.cle));
+  if (!voulue && new Set(l.flatMap((x) => x.gens.filter(cest).map((p) => p.adresse))).size > 1) return null; // deux adresses pour ce nom : laquelle ?
   const quand = (m) => m.quand ? new Date(m.quand.replace(' ', 'T') + ':00Z').getTime() : 0;
   // l'heure de la mémoire peut être celle de Paris : 2 h de marge après la question
-  const avant = l.filter((m) => (m.infos || {}).conv && quand(m) && quand(m) <= t + 2 * 3600000 && t - quand(m) < 36 * 3600000)
-    .sort((a, b) => quand(b) - quand(a));
+  const avant = l.filter(({ m, gens }) => (m.source === 'mail_envoye' ? gens.slice(1).some(cest) : gens.slice(0, 1).some(expediteur))
+    && (m.infos || {}).conv && quand(m) && quand(m) <= t + 2 * 3600000 && t - quand(m) < 36 * 3600000)
+    .map((x) => x.m).sort((a, b) => quand(b) - quand(a));
   const m = avant[0];
   return m ? { id: (m.infos || {}).mail_id || m.id, fil: m.infos.conv, quand: new Date(quand(m)).toISOString(), objet: m.titre } : null;
 }

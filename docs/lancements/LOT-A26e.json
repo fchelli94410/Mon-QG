@@ -1,0 +1,125 @@
+{
+  "lot": "A26e",
+  "demande": [
+    "Action 26 et action 16 (ordre du coordinateur du 23/12) : un virement du livret de l'utilisateur vers son compte BRED (montant A du 15/06/2025, réf. réf. 1 ; montant B du 12/06/2025, réf. réf. 2) est compté en recette par le repli, car le lecteur des relevés BRED s'arrête au « poste annexe » (compta/preuves/releves.js:66) et ne voit jamais le débit du livret imprimé sur le même relevé. Corriger la cause pour tous les relevés BRED qui ont un poste annexe.",
+    "Le lecteur des relevés BRED (compta/preuves/releves.js) lit aussi les opérations du poste annexe (mêmes colonnes Débit / Crédit, nom du livret imprimé au-dessus, en-têtes répétés et sauts de page compris). Une opération du poste principal dont la RÉFÉRENCE (nombre qui suit « Virement » au début du libellé, rien d'autre) et la date d'opération jj.mm sont celles d'UNE seule opération du poste annexe, au montant opposé au centime, et qui est elle-même la seule du poste principal à convenir, reçoit en TÊTE de libellé la mention « [poste annexe : <nom du livret>] | » (crochets : texte ajouté par le lecteur, pas imprimé à cet endroit ; en tête pour ne jamais être coupée par sansPied). Une règle dédiée « interne-poste-annexe » de config/classement.json, placée en PREMIER, ancrée sur « ^\\[poste annexe : », la classe interne avec la marque « jambe : poste-annexe ».",
+    "Même mention pour le sens inverse (débit du poste principal vers le livret, ex. réf. réf. 3).",
+    "Version du lecteur montée (releves-3). Comme toutes les lectures filtrent la version (journal, faits des relevés, intermédiaires, journaux des entités), le robot « Journal de banque » doit relire, dès la mise en ligne et AVANT tout passage du Classement, chaque année et chaque entité suivies (LMNP, FCI, Chelsy, perso ; 2024 à 2026) : la liste exacte des passages à lancer est écrite dans la fiche de fin et donnée au coordinateur. Les identifiants compte|empreinte|rang ne changent pas. Le juge des virements internes (compta/preuves/classement.js › jugerClassement) ne cherche pas l'autre jambe d'une ligne marquée « poste-annexe » (elle est imprimée sur le même relevé) ; aucune ligne du poste annexe n'entre dans le journal (le livret n'est pas un compte suivi)."
+  ],
+  "existant": "Cherché (branche claude/a26e = a26d abfd5b0e) : compta/preuves/releves.js operationsColonnes (coupure BRED à « poste annexe » ou « Total des mouvements »), soldesColonnes (annexeIgnoree), lireReleve, VERSION_LECTEUR releves-2 ; compta/preuves/classement.js classer (motifs de libellé) ; config/classement.json règles « interne » (l.836) et « carte-a-piece » (^Virement \\d+) ; api/_compta_journal.js (lignes rangées par version du lecteur) ; tests/soldes-releves.test.js (poste annexe). Mesure : relevé BRED n° 7 du 01/07/2025 (pdftotext -layout lu le 23/12) : poste annexe « nom du livret », 3 opérations (2 débits du livret, 1 crédit), mêmes références et dates d'opération que 3 virements du poste principal ; base-banque:2025 : montant A et montant B en règle carte-a-piece (type piece, verdict à prouver, comptés en recette par le repli), le −montant A vers SG et le montant A SG déjà « interne ». Effet : compteur du repli des recettes (A + B). Avis avant code 1 (a3d0d0b2aa64deef1, « non ») : règle carte-a-piece avant interne, sansPied, juge interne sans autre jambe, version globale ; corrigés dans la demande ci-dessus. Décisions comparées au libellé exact (api/_banque_entrees.js) : pour ces seules lignes la question peut revenir (classées interne, plus de question attendue).",
+  "preuve_de_fin": "Tests rouges puis verts (tests/compta-lotA26e.test.js, texte de relevé inventé reproduisant la mise en page, montants entiers en centimes) ; npm test sans autre échec que les 3 connus ; en ligne, après passage du Journal de banque puis du Classement LMNP 2025 : les deux lignes BRED du 12/06 et du 15/06 et le débit vers le livret en règle « interne », plus comptées par le repli ; les autres lignes BRED 2025 inchangées (même nombre, mêmes montants).",
+  "cas_reels": [
+    {
+      "cas": "Crédit du poste principal, même référence, même date, montant opposé à un débit du livret",
+      "attendu": "mention ajoutée, règle interne",
+      "piege": false
+    },
+    {
+      "cas": "Débit du poste principal vers le livret (crédit du livret)",
+      "attendu": "mention ajoutée, règle interne",
+      "piege": false
+    },
+    {
+      "cas": "Même référence mais montant différent",
+      "attendu": "aucune mention (classement inchangé)",
+      "piege": true
+    },
+    {
+      "cas": "Même référence et montant mais date d'opération différente",
+      "attendu": "aucune mention",
+      "piege": true
+    },
+    {
+      "cas": "Deux opérations du poste annexe pour une même référence et un même montant",
+      "attendu": "aucune mention (pas de choix)",
+      "piege": true
+    },
+    {
+      "cas": "Virement SEPA reçu d'un tiers dont le numéro coïncide avec une référence de l'annexe mais montant différent",
+      "attendu": "aucune mention",
+      "piege": true
+    },
+    {
+      "cas": "Relevé sans poste annexe",
+      "attendu": "lecture et libellés identiques à avant",
+      "piege": false
+    },
+    {
+      "cas": "Plusieurs livrets dans le poste annexe",
+      "attendu": "chaque opération porte le nom du livret imprimé au-dessus d'elle ; nom illisible = aucune mention",
+      "piege": true
+    },
+    {
+      "cas": "Lignes « Solde précédent », « Total des mouvements », « Nouveau solde », « Informations complémentaires », intérêts du livret",
+      "attendu": "jamais lues comme opérations",
+      "piege": true
+    },
+    {
+      "cas": "Totaux et soldes du poste principal",
+      "attendu": "inchangés (jugerReleve reste équilibré)",
+      "piege": false
+    },
+    {
+      "cas": "Relevés LCL, CA, SG, N26",
+      "attendu": "inchangés (aucune coupure de poste annexe dans leurs lecteurs)",
+      "piege": false
+    },
+    {
+      "cas": "Libellé du poste principal avec un autre nombre isolé (« impots 2025 », « erreur 120625 »)",
+      "attendu": "seule la référence après « Virement » en tête compte",
+      "piege": true
+    },
+    {
+      "cas": "Deux opérations du poste principal même référence, même date, même montant",
+      "attendu": "aucune mention (unicité des deux côtés)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne marquée « poste-annexe » au juge des virements internes",
+      "attendu": "pas d'écart « interne » (autre jambe sur le relevé), jamais appariée à un autre virement",
+      "piege": true
+    },
+    {
+      "cas": "Libellé avec pied de page « | Page n / m »",
+      "attendu": "mention en tête, jamais coupée ; règle dédiée trouvée",
+      "piege": true
+    },
+    {
+      "cas": "Libellé déjà long (limite de 500 caractères en base)",
+      "attendu": "mention gardée (en tête), la fin coupée comme avant",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "poste annexe mal lu (colonnes, nom du livret) : aucune mention, la ligne garde son classement d'avant (à prouver), jamais « interne » par défaut",
+    "service_sature": "sans objet pour la fonction pure ; le robot « Journal de banque » relit une fois chaque relevé (mesuré 2 min pour 68 relevés LMNP 2025), passages groupés",
+    "donnee_absente": "relevé sans annexe ou référence absente du libellé : aucune mention, classement inchangé"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "relevé BRED n° 7 lu (texte layout) et base-banque:2025 mesurée, écrits dans l'existant"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "releves.js : dernier lot sur ce lecteur ancien ; aucun autre fil connu dessus ce soir"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "relevés lus par le robot Journal de banque (OneDrive) ; base en lecture seule par clé exacte"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "version du lecteur montée : passages Journal de banque de toutes les entités et années avant le Classement (liste dans la fiche de fin) ; mesure avant/après : nombre et somme des lignes par compte identiques, seuls les libellés appariés changent"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; l'ancienne version du lecteur relit au passage suivant"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "a1c7a642ac915988d",
+    "verdict": "pro",
+    "avis": "2e relecture (1re a3d0d0b2aa64deef1 : non, 4 GRAVE). G1, G2 : mention en tête, règle dédiée en premier, réglé. G3 : juge sans autre jambe pour les lignes marquées, réglé. G4 : relecture planifiée avant le Classement, rangs et identifiants inchangés, réglé. MOYEN et FAIBLE couverts. Réserves : passages de nuit (Journal 5 h 40, Classement 6 h 40) à faire passer après la relecture (Journal charger=oui dès la mise en ligne) ; liste des passages tirée de config/comptes-suivis.json ; règle limitée aux comptes BRED."
+  }
+}
