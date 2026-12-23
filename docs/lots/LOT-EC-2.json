@@ -1,0 +1,168 @@
+{
+ "lot": "EC-2",
+ "objet": "Écran « Écarts constatés » : valider malgré l'écart, pas un écart, plus tard, choix annulables",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "ad27ac00b6118d25f, a1adc1c263a145c50, puis a6fdb24fa4a8d1273",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "fdba4cc49cddd3adeb570f39acbc1464cd132c3e",
+ "relu": "7f4ab64002744ebbf441c3608d93ecbc67546eea",
+ "rapport": "docs/lots/LOT-EC-2-relecture.md",
+ "rapport_sha256": "5455ba5a02f63940f37ac9fed98fef21e13698ed2bc57d58c52998dca7e6ea84",
+ "regles_comptables": "aucune : l'écran montre une liste et range un choix de l'utilisateur ; aucun calcul comptable ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 (vocal) : voir les erreurs relevées dans les comptes de 2024 et 2025 et pouvoir dire dans l'application « il y a erreur et on avance » ; oui écrit le même jour à l'image 4 de maquette-sans-justificatif.png, avec des mots professionnels (« Valider malgré l'écart », jamais « j'assume »)",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "demande": "Ce lot : l'écran « Écarts constatés » : un écart à la fois, valider malgré l'écart, pas un écart, plus tard ; liste des choix, tous annulables ; entrée depuis l'onglet Papiers",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin » ; « annuler par le bandeau : le choix est retiré et l’écart revient » ; « onglet Papiers : ligne « Écarts constatés » pour chaque entité, sans nombre ; mots de l’écran professionnels »"
+   },
+   {
+    "demande": "Hors de ce lot : compter à part les cases touchées (EC-3), modifier ou renvoyer une déclaration, refaire la liste des écarts",
+    "fait": false,
+    "raison": "Hors de ce lot, comme dit dans la fiche : EC-3 plus tard, aucune déclaration touchée"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Écart sûr avec montant, effet signé, impôt en texte",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Écart sans montant, sans effet calculé, sans logement",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « valeurs absentes : « Non chiffré » et « non calculé », jamais 0 € ; année « 2020-2023 » telle quelle » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Libellé de 250 signes, réserve et ce qui manque longs",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Année « 2020-2023 »",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « valeurs absentes : « Non chiffré » et « non calculé », jamais 0 € ; année « 2020-2023 » telle quelle » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Chaque risque, et un risque inconnu",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « chaque risque a sa phrase ; un risque inconnu se dit « à vérifier » ; titres et boutons selon le type »"
+   },
+   {
+    "cas": "Choix comptable ou erreur déjà corrigée",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « chaque risque a sa phrase ; un risque inconnu se dit « à vérifier » ; titres et boutons selon le type » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Valider, puis annuler par le bandeau",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « annuler par le bandeau : le choix est retiré et l’écart revient » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Annuler depuis la liste des choix",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Plus tard, puis fin",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Double appui, touche Entrée tenue",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « touche Entrée tenue : un seul écart validé » ; « annuler par le bandeau : le choix est retiré et l’écart revient » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Autre onglet : écart déjà choisi, ou liste changée pendant la visite",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « autre onglet ou liste changée pendant la visite : dit, état du serveur montré, rien d’écrasé »"
+   },
+   {
+    "cas": "Réponse perdue alors que le choix est enregistré",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « réponse perdue : la liste relue tranche, jamais envoyé deux fois » ; « envoi muet 21 s : « il peut encore aboutir » ; arrivé après coup : liste relue, message ancien retiré, écran du moment gardé »"
+   },
+   {
+    "cas": "Réponse perdue et choix absent de la liste relue",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « réponse perdue : la liste relue tranche, jamais envoyé deux fois » ; « envoi muet, puis connexion coupée : le doute reste dit après la relecture ; choix redevenu « à revoir » jamais dit enregistré »"
+   },
+   {
+    "cas": "Écart validé, changé, validé de nouveau, réponse perdue",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « après un envoi : « enregistré » seulement si la liste relue porte ce choix et cette empreinte ; annulation dans l’autre sens » ; « écart changé après le choix : revient dans la file avec la mention, sous « À revoir », et se valide de nouveau »"
+   },
+   {
+    "cas": "Annulation dont la réponse est perdue",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « réponse perdue : la liste relue tranche, jamais envoyé deux fois » ; « annulation perdue : choix encore là = « non confirmée » ; choix devenus illisibles = jamais « annulation enregistrée » » ; « annulation tardive depuis l’écran de fin : l’écart revient, « C’est terminé » ne reste pas »"
+   },
+   {
+    "cas": "Annulation envoyée, choix illisibles à la relecture",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « annulation perdue : choix encore là = « non confirmée » ; choix devenus illisibles = jamais « annulation enregistrée » » ; « après un envoi : « enregistré » seulement si la liste relue porte ce choix et cette empreinte ; annulation dans l’autre sens »"
+   },
+   {
+    "cas": "Enregistré, puis changé par un autre appareil avant la relecture",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « enregistré, puis changé ailleurs avant la relecture : « Le choix a changé depuis » »"
+   },
+   {
+    "cas": "Réponse arrivée après coup",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « envoi muet 21 s : « il peut encore aboutir » ; arrivé après coup : liste relue, message ancien retiré, écran du moment gardé » ; « réponse arrivée pendant la relecture : la liste est lue de nouveau avant de conclure, pour cet envoi ou pour un autre » ; « réponse tardive : un refus retire l’ancien message ; un choix annulé ailleurs n’est plus proposé à « Annuler » »"
+   },
+   {
+    "cas": "Écart choisi puis changé",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écart changé après le choix : revient dans la file avec la mention, sous « À revoir », et se valide de nouveau » ; « choix enregistrés : trois groupes ; changé, retiré, illisible, liste absente : à revoir avec la raison ; reste à faire rappelé »"
+   },
+   {
+    "cas": "Écart choisi puis retiré ou illisible",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écart retiré ou illisible après le choix : gardé sous « À revoir » et annulable ; lignes illisibles comptées » ; « choix enregistrés : trois groupes ; changé, retiré, illisible, liste absente : à revoir avec la raison ; reste à faire rappelé »"
+   },
+   {
+    "cas": "Reste à faire sur un écart validé",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « choix enregistrés : trois groupes ; changé, retiré, illisible, liste absente : à revoir avec la raison ; reste à faire rappelé » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Filtre par entité, entité inconnue dans l'adresse",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « entité de l’adresse : « zorg » trouve « ZORG » ; inconnue = aucun écart pour elle, jamais tout » ; « filtre par entité : adresse en minuscules, compteur de l’entité, fin qui dit ce qui reste ailleurs ; entité inconnue dite »"
+   },
+   {
+    "cas": "Tout est choisi, ou liste vide",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « fin : « C’est terminé » seulement si rien ne reste, nulle part ; jamais « aucun écart » avec une ligne illisible » ; « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Texte de la liste avec des balises",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin »"
+   },
+   {
+    "cas": "Session finie pendant la visite",
+    "fait": true,
+    "preuve": "tests/ecarts-constates-ecran.test.js : « session finie pendant la visite : « Reconnectez-vous », rien de dit enregistré »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/ecarts-constates-ecran.test.js : « lecture en panne, coupée, illisible ou muette : dit, « Réessayer » reprend, jamais « aucun écart » ; liste pas chargée dite » ; « réponse du serveur : une autre forme est refusée, jamais prise pour « aucun écart » » ; « annulation perdue : choix encore là = « non confirmée » ; choix devenus illisibles = jamais « annulation enregistrée » »",
+   "service_sature": "tests/ecarts-constates-ecran.test.js : « lecture en panne, coupée, illisible ou muette : dit, « Réessayer » reprend, jamais « aucun écart » ; liste pas chargée dite » ; « relecture en panne après un envoi : le choix est contrôlé dès que la liste est lue ; sauvegarde en retard : « Pas enregistré » » ; « envoi muet 21 s : « il peut encore aboutir » ; arrivé après coup : liste relue, message ancien retiré, écran du moment gardé »",
+   "donnee_absente": "tests/ecarts-constates-ecran.test.js : « lecture en panne, coupée, illisible ou muette : dit, « Réessayer » reprend, jamais « aucun écart » ; liste pas chargée dite » ; « valeurs absentes : « Non chiffré » et « non calculé », jamais 0 € ; année « 2020-2023 » telle quelle »"
+  },
+  "tests": "essais complets après fusion : 8 764 essais, 8 524 réussis, 0 échec, 240 sautés ; après la dernière correction, essais de l'écran : 29 réussis, 0 échec",
+  "retour_arriere": "git revert ; les choix restent dans ecarts-choix, lisibles par la route",
+  "controle_en_ligne": "sans rien enregistrer : page /ecarts-constates servie avec ses fichiers ; route sans connexion = 401 ; ecarts-choix toujours absente"
+ },
+ "maquettes": "public/ecarts-constates.html : maquette-sans-justificatif.png (image 4), oui écrit de Franck le 23/12/2026, avec des mots professionnels à la place de « j'assume »"
+}
