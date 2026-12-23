@@ -16,11 +16,11 @@ const attendre = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok
 /** Appel à Microsoft ; 429 et 5xx : redemandé après l'attente dite, dans la limite de `fin`. @param {string} at @param {string} url @param {any} [o] @param {number} [fin] */
 async function appel(at, url, o = {}, fin = Date.now() + 40000) {
   for (;;) {
-    const r = await fetch(url, { ...o, headers: { Authorization: 'Bearer ' + at, Prefer: FIXE, ...(o.headers || {}) } }).catch(() => null);
+    const r = await fetch(url, { ...o, signal: AbortSignal.timeout(Math.max(1000, fin - Date.now())), headers: { Authorization: 'Bearer ' + at, Prefer: FIXE, ...(o.headers || {}) } }).catch(() => null);
     if (r && r.ok) { const d = await r.json().catch(() => null); if (d) return d; }
     const code = r ? r.status : 0;
     if (r && code !== 429 && code < 500 && !r.ok) throw new Error('Outlook ' + code);
-    const pause = Math.min(30000, 1000 * (Number(r && r.headers && r.headers.get('retry-after')) || 3));
+    const pause = 1000 * (Number(r && r.headers && r.headers.get('retry-after')) || 3);
     if (Date.now() + pause > fin) throw new Error(code ? 'Outlook ' + code : 'Outlook muet');
     await attendre(pause);
   }
@@ -70,15 +70,19 @@ export async function pageMails(at, suite) {
 export async function verifierMails(at, ids) {
   if (!ids.length || ids.length > 20 || !ids.every(idFixeValable)) throw new Error('identifiants refusés');
   /** @type {(string | 0 | null)[]} */ const etats = ids.map(() => null);
-  let reste = ids.map((_, i) => i);
-  for (let n = 0; reste.length && n < 3; n++) {
-    if (n) await attendre(2000 * n);
-    const d = await appel(at, G + '/$batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: reste.map((i) => ({ id: String(i), method: 'GET', url: `/me/messages/${encodeURIComponent(ids[i])}?$select=id,parentFolderId`, headers: { Prefer: FIXE } })) }) });
+  let reste = ids.map((_, i) => i), pause = 0;
+  const fin = Date.now() + 45000;
+  // Outlook sert peu de demandes à la fois pour une boîte : les refusées repartent après l'attente dite, tant qu'il reste du temps
+  for (let n = 0; reste.length && n < 12 && Date.now() + pause < fin; n++) {
+    if (pause) await attendre(pause);
+    pause = 1000;
+    const d = await appel(at, G + '/$batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: reste.map((i) => ({ id: String(i), method: 'GET', url: `/me/messages/${encodeURIComponent(ids[i])}?$select=id,parentFolderId`, headers: { Prefer: FIXE } })) }) }, fin);
     for (const r of Array.isArray(d.responses) ? d.responses : []) {
       const i = Number(r.id), b = r.body || {};
       if (!reste.includes(i)) continue;
       if (r.status === 200 && b.id === ids[i] && b.parentFolderId) etats[i] = b.parentFolderId;
       else if (r.status === 404 && b.error && b.error.code === 'ErrorItemNotFound') etats[i] = 0;
+      else pause = Math.max(pause, 1000 * (Number((r.headers || {})['Retry-After']) || 0));
     }
     reste = reste.filter((i) => etats[i] === null);
   }

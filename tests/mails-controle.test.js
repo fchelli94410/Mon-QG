@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dossiersSurs, pageMails, verifierMails, idFixeValable } from '../api/_mails_controle.js';
-import { essai, listerOutlook, sql } from '../scripts/essai-allegement.mjs';
+import { comparer, essai, listerOutlook, memeTemoin, sommeJuste, sql, verifierIndex } from '../scripts/essai-allegement.mjs';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const lire = (/** @type {string} */ f) => readFileSync(join(RACINE, f), 'utf8');
@@ -53,7 +53,7 @@ test('page : identifiant fixe demandé à chaque page ; page illisible, identifi
 test('un par un : 404 = absent ; dossier rendu ; autre réponse = non vérifié, jamais absent', async () => {
   let n = 0;
   outlook((u, o) => { n++; return { responses: JSON.parse(o.body).requests.map((/** @type {any} */ r) => (r.id === '0' ? { id: '0', status: 404, body: { error: { code: 'ErrorItemNotFound' } } } : r.id === '1' ? { id: '1', status: 200, body: { id: ID(1), parentFolderId: 'recu' } } : r.id === '2' ? { id: '2', status: 429 } : { id: '3', status: 404, body: { error: { code: 'MailboxNotFound' } } })) }; });
-  assert.deepEqual((await verifierMails('jeton', [ID(0), ID(1), ID(2), ID(3)])).etats, [0, 'recu', null, null]); assert.equal(n, 3);
+  assert.deepEqual((await verifierMails('jeton', [ID(0), ID(1), ID(2), ID(3)])).etats, [0, 'recu', null, null]); assert.ok(n > 1 && n <= 12, 'redemandé, mais pas sans fin');
   await assert.rejects(verifierMails('jeton', []), /refusés/); await assert.rejects(verifierMails('jeton', ['../sendMail']), /refusés/);
   assert.ok(!idFixeValable('AAMk' + 'x'.repeat(100)) && idFixeValable(ID(1)));
 });
@@ -126,7 +126,10 @@ test('essai entier : classes justes, seuls les vieux mails présents perdent leu
   for (const n of [2, 3, 4, 5, 6, 11, 14]) assert.equal(texte(ID(n)), corps.trim(), String(n));
   assert.equal(texte('AAMk' + 'y'.repeat(100)), corps.trim());
   const j = dit.join('\n');
-  assert.match(j, /masqué dans la copie .*: 1\b/); assert.match(j, /corps entier\) : 5 mails/); assert.match(j, /200 premiers caractères gardés\) : 4 mails/);
+  assert.match(j, /masqué dans la copie .*: 1\b/); assert.match(j, /200 premiers caractères gardés : 4 mails/);
+  // total retiré = textes des mails 1, 7, 9, 12, 13, moins la ligne des pièces jointes du 7
+  const retire = [1, 7, 9, 12, 13].reduce((s, n) => s + LIGNES.find((l) => l.id === 'mail:' + ID(n))?.texte.length, 0) - 'Pièces jointes : a.pdf, b.pdf'.length;
+  assert.match(j, new RegExp(`retiré en entier : 5 mails, ${retire} caractères en tout`));
   assert.doesNotMatch(j, /Paul|exemple|AAkA|Objet|chantier/);
   await assert.rejects(essai(copie('c1b'), { demander, maintenant: MAINTENANT }), /contient déjà une mémoire/);
 });
@@ -140,9 +143,37 @@ test('ligne fautive : arrêt avant toute mesure, rien de son texte ni dans l’e
   assert.doesNotMatch(readFileSync(journal, 'utf8'), /Paul|cassé|exemple/);
 });
 
+test('Outlook saturé ou muet : attente dite respectée, sous-demandes refusées redemandées, jamais bloqué', async () => {
+  const vrai = globalThis.setTimeout, pauses = /** @type {number[]} */ ([]);
+  globalThis.setTimeout = /** @type {any} */ ((/** @type {any} */ f, /** @type {number} */ ms) => { pauses.push(ms); return vrai(f, 0); });
+  try {
+    let n = 0; outlook(() => (n++ ? { '@odata.count': 1, value: [{ id: ID(1), parentFolderId: 'recu' }] } : { status: 429, attente: '7' }));
+    assert.equal((await pageMails('jeton', '')).compte, 1); assert.deepEqual(pauses, [7000]);
+    n = 0; outlook(() => (n++ ? { '@odata.count': 1, value: [] } : { status: 503 })); assert.equal((await pageMails('jeton', '')).compte, 1);
+    outlook(() => ({ status: 429, attente: '60' })); await assert.rejects(pageMails('jeton', ''), /Outlook 429/);
+    // quatre réponses à la fois seulement : tous finissent vérifiés
+    const vus = outlook((u, o) => ({ responses: JSON.parse(o.body).requests.map((/** @type {any} */ r, /** @type {number} */ i) => (i < 4 ? { id: r.id, status: 200, body: { id: ID(r.id), parentFolderId: 'recu' } } : { id: r.id, status: 429, headers: { 'Retry-After': '2' } })) }));
+    pauses.length = 0; assert.deepEqual((await verifierMails('jeton', Array.from({ length: 20 }, (_, i) => ID(i)))).etats, Array(20).fill('recu')); assert.deepEqual(pauses, [2000, 2000, 2000, 2000]);
+    assert.ok(vus.every((v) => v.o.signal instanceof AbortSignal && JSON.parse(v.o.body).requests.every((/** @type {any} */ r) => r.headers.Prefer === 'IdType="ImmutableId"')));
+    outlook((u, o) => ({ responses: [{ id: '0', status: 200, body: { id: ID(99), parentFolderId: 'recu' } }] })); assert.deepEqual((await verifierMails('jeton', [ID(0)])).etats, [null], 'autre identifiant rendu');
+  } finally { globalThis.setTimeout = vrai; }
+});
+
+test('gardes de l’essai : retrouvé en corbeille = à part, compte de fin, lignes différentes, index manquant', async () => {
+  base('essai5');
+  const r = await essai(copie('c5'), { maintenant: MAINTENANT, dire: () => {}, demander: async (q) => (q.etape === 'verifier' ? { etats: q.ids.split(',').map((/** @type {string} */ i) => (i === ID(13) ? 'poub' : 'inconnu')) } : demander(q)) });
+  assert.deepEqual(r.classes, { total: 11, present: 6, a_part: 4, forme_inconnue: 1 }); assert.equal(sql('lu', `select texte from qg_memoire where id = 'mail:${ID(13)}'`), corps.trim());
+  assert.throws(() => comparer('x', 3, 2, 0, 0), /ÉCHEC/); assert.throws(() => comparer('x', 3, 3, 0, 1), /ÉCHEC/); assert.throws(() => comparer('x', 0, 0, 0, 0), /ÉCHEC/); comparer('x', 3, 3, 0, 0);
+  sql('retire', 'drop index qg_memoire_parent'); assert.throws(verifierIndex, /index différents/);
+  let p = 0; await assert.rejects(listerOutlook(async (q) => (q.etape === 'dossiers' ? { surs: ['recu'] } : { compte: p++ ? 5 : 1, mails: [[ID(1), 'recu']], suite: null }), () => {}), /incomplet/);
+  await assert.rejects(listerOutlook(async (q) => (q.etape === 'dossiers' ? { surs: ['recu'] } : { compte: 1, mails: [['x\n\\.', 'recu']], suite: null }), () => {}), /identifiant de mail illisible/);
+  assert.throws(() => sommeJuste({ present: 2, absent: 1 }, 4), /somme/); sommeJuste({ present: 2, absent: 1 }, 3);
+  assert.throws(() => memeTemoin('3 a', '3 b'), /devait être gardée/); memeTemoin('3 a', '3 a');
+});
+
 test('jamais sur la vraie base : hôte distant refusé, par le programme aussi', () => {
   const h = process.env.PGHOST; process.env.PGHOST = 'db.exemple.invalid';
-  try { assert.throws(() => sql('x', 'select 1'), /sur cette machine/); } finally { if (h) process.env.PGHOST = h; else delete process.env.PGHOST; }
+  try { assert.throws(() => sql('x', 'select 1'), /sur cette machine/); process.env.PGHOST = '/tmp/rien,db.exemple.invalid'; assert.throws(() => sql('x', 'select 1'), /sur cette machine/); } finally { if (h) process.env.PGHOST = h; else delete process.env.PGHOST; }
   const r = spawnSync('node', ['scripts/essai-allegement.mjs', tmp], { cwd: RACINE, env: { ...process.env, PGHOST: 'db.exemple.invalid' }, encoding: 'utf8' });
   assert.equal(r.status, 1); assert.match(r.stderr, /sur cette machine/);
 });

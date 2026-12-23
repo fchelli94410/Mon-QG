@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const JOURS = 90;
+const ID_FIXE = /^AAkA[A-Za-z0-9_=-]{20,}$/;
 const ICI = fileURLToPath(new URL('..', import.meta.url));
 const INDEX = ['qg_memoire_pkey', 'qg_memoire_quand', 'qg_memoire_source', 'qg_memoire_fiche', 'qg_memoire_parent', 'qg_memoire_tsv', 'qg_memoire_trgm'];
 const mo = (/** @type {any} */ n) => (Number(n) / 1e6).toFixed(1) + ' Mo';
@@ -19,7 +20,7 @@ const texteSql = (/** @type {string} */ s) => `'${s.replace(/'/g, "''")}'`;
 export function sql(etape, entree, env = process.env) {
   const e = { ...env };
   for (const k of ['PGHOSTADDR', 'PGSERVICE', 'PGSERVICEFILE', 'DATABASE_URL']) delete e[k];
-  if (!/^(localhost|127\.0\.0\.1|\/.+)$/.test(e.PGHOST || '')) throw new Error('refusé : la base d’essai doit être sur cette machine');
+  if (!/^(localhost|127\.0\.0\.1|\/[^,]+)$/.test(e.PGHOST || '')) throw new Error('refusé : la base d’essai doit être sur cette machine');
   try {
     // sans calcul en parallèle : la mémoire partagée du conteneur est petite
     return execFileSync('psql', ['-X', '-q', '-tA', '-F', ' ', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=sqlstate', '-v', 'SHOW_CONTEXT=never'],
@@ -29,6 +30,20 @@ export function sql(etape, entree, env = process.env) {
     throw new Error(`base d’essai : étape « ${etape} » ratée${code ? ' (' + code[1] + ')' : ''}`);
   }
 }
+
+// Gardes : le moindre écart arrête l'essai avant toute annonce
+/** @param {string} t @param {number} lues @param {number} base @param {number} inconnues @param {number} autres */
+export function comparer(t, lues, base, inconnues, autres) {
+  if (!(lues > 0) || lues !== base || inconnues || autres) throw new Error(`${t} : copie ${lues} lignes, base ${base}, colonnes inconnues ${inconnues}, lignes différentes ${autres} : ÉCHEC`);
+}
+export function verifierIndex() {
+  const la = sql('index relus', "select indexname from pg_indexes where tablename = 'qg_memoire' order by 1").split('\n');
+  if (la.length !== INDEX.length || !INDEX.every((i) => la.includes(i))) throw new Error('index différents de la vraie base');
+}
+/** @param {Record<string, number>} n @param {number} total */
+export function sommeJuste(n, total) { if (Object.values(n).reduce((a, b) => a + b, 0) !== total) throw new Error('la somme des classes ne fait pas le nombre de vieux mails'); }
+/** @param {string} avant @param {string} apres */
+export function memeTemoin(avant, apres) { if (avant !== apres) throw new Error('une ligne qui devait être gardée a changé'); }
 
 /** @param {string} dossier @param {(t: string) => void} dire */
 export function restaurer(dossier, dire) {
@@ -46,12 +61,11 @@ analyze ${t}; create index on s ((j->>'id')); analyze s;
 select (select count(*) from s), (select count(*) from ${t}),
   (select count(distinct k) from s, jsonb_object_keys(s.j) k where k <> all (string_to_array('${cols}', ','))),
   (select count(*) from s left join ${t} t on t.id = s.j->>'id' where t.id is null or to_jsonb(t) - 'tsv' is distinct from to_jsonb(jsonb_populate_record(null::${t}, s.j)) - 'tsv');`).split(' ').map(Number);
-    if (!(lues > 0) || lues !== base || inconnues || autres) throw new Error(`${t} : copie ${lues} lignes, base ${base}, colonnes inconnues ${inconnues}, lignes différentes ${autres} : ÉCHEC`);
+    comparer(t, lues, base, inconnues, autres);
     dire(`${t} : ${lues} lignes restaurées, identiques à la copie`);
   }
   sql('index', `\\i ${join(ICI, 'docs/index-memoire-vraie.sql')}`);
-  const la = sql('index relus', "select indexname from pg_indexes where tablename = 'qg_memoire' order by 1").split('\n');
-  if (la.length !== INDEX.length || !INDEX.every((i) => la.includes(i))) throw new Error('index différents de la vraie base');
+  verifierIndex();
 }
 
 /** Tailles après réécriture complète (table neuve, sans place perdue). @param {string} nom @param {(t: string) => void} dire */
@@ -64,11 +78,13 @@ export function mesurer(nom, dire) {
 }
 
 /** Demande à Mon QG (scripts/lire-qg.sh, avec ses reprises). @param {Record<string, string>} q @returns {Promise<any>} */
+let recus = 0; // octets reçus de Mon QG (Vercel), pas de Supabase
 const monQg = (q) => new Promise((ok, rate) => {
   const a = ['scripts/lire-qg.sh', '--delai', '60', '--budget', '420', '--exiger-ok', '--data-urlencode', 'op=garde', '--data-urlencode', 'quoi=mails-controle'];
   for (const [k, v] of Object.entries(q)) a.push('--data-urlencode', `${k}=${v}`);
   execFile('bash', a, { cwd: ICI, encoding: 'utf8', maxBuffer: 2 ** 26 }, (e, sortie, err) => {
     if (err) console.error(err.trim()); // phrases fixes de lire-qg.sh, faites pour le journal public
+    recus += Buffer.byteLength(sortie);
     if (e) return rate(new Error(`Mon QG : « ${q.etape} » sans réponse valable`));
     try { ok(JSON.parse(sortie)); } catch { rate(new Error(`Mon QG : « ${q.etape} » illisible`)); }
   });
@@ -82,7 +98,10 @@ export async function listerOutlook(demander, dire) {
   let suite = '', compte = 0, lus = 0, pages = 0;
   const noter = (/** @type {any} */ p) => {
     if (!Array.isArray(p.mails)) throw new Error('page illisible');
-    for (const [id, d] of p.mails) { lus++; vus.set(id, [...(vus.get(id) || []), d]); }
+    for (const [id, d] of p.mails) {
+      if (!ID_FIXE.test(id) || typeof d !== 'string') throw new Error('identifiant de mail illisible');
+      lus++; vus.set(id, [...(vus.get(id) || []), d]);
+    }
   };
   do {
     if (++pages > 500) throw new Error('Outlook : trop de pages');
@@ -111,17 +130,15 @@ export async function classer(o, limite, demander, dire) {
   dire(`vieux mails pas dans la liste d’Outlook : ${absents.length}, redemandés un par un`);
   /** @type {[string, string][]} */ const etats = [];
   const lots = Array.from({ length: Math.ceil(absents.length / 20) }, (_, i) => absents.slice(i * 20, i * 20 + 20));
-  await Promise.all([0, 1, 2].map(async () => {
-    for (let l = lots.shift(); l; l = lots.shift()) {
-      const r = await demander({ etape: 'verifier', ids: l.join(',') });
-      if (!Array.isArray(r.etats) || r.etats.length !== l.length) throw new Error('vérification illisible');
-      l.forEach((id, i) => etats.push([id, r.etats[i] === 0 ? 'absent' : r.etats[i] === null ? 'non verifie' : o.sur.has(r.etats[i]) ? 'present' : 'a part']));
-    }
-  }));
+  for (const l of lots) { // un seul lot à la fois : Outlook refuse trop de demandes ensemble
+    const r = await demander({ etape: 'verifier', ids: l.join(',') });
+    if (!Array.isArray(r.etats) || r.etats.length !== l.length) throw new Error('vérification illisible');
+    l.forEach((id, i) => etats.push([id, r.etats[i] === 0 ? 'absent' : r.etats[i] === null ? 'non verifie' : o.sur.has(r.etats[i]) ? 'present' : 'a part']));
+  }
   if (etats.length) sql('vérifiés', `create temp table v (id text, etat text);\ncopy v from stdin with (delimiter '|');\n${etats.map((x) => x.join('|')).join('\n')}\n\\.\nupdate vieux set etat = v.etat from v where vieux.id = 'mail:' || v.id;`);
   const total = Number(sql('total', `select count(*) from qg_memoire where source in ('mail_recu', 'mail_envoye') and quand < ${texteSql(limite)}::timestamptz`));
   const n = Object.fromEntries(sql('classes', "select replace(etat, ' ', '_'), count(*) from vieux group by 1").split('\n').filter(Boolean).map((l) => { const [k, v] = l.split(' '); return [k, Number(v)]; }));
-  if (Object.values(n).reduce((a, b) => a + b, 0) !== total) throw new Error('la somme des classes ne fait pas le nombre de vieux mails');
+  sommeJuste(n, total);
   dire(`vieux mails : ${total} ; présents dans Outlook ${n.present || 0} ; corbeille, indésirables ou à part ${n.a_part || 0} ; absents d’Outlook ${n.absent || 0} ; non vérifiés ${n.non_verifie || 0} ; forme inconnue ${n.forme_inconnue || 0}`);
   return { total, ...n };
 }
@@ -129,12 +146,11 @@ export async function classer(o, limite, demander, dire) {
 // première ligne gardée quand c'est la liste des pièces jointes écrite par l'appli ; ensuite, `debut` caractères du corps
 const garde = (/** @type {number} */ debut) => `(case when m.meta ? 'pieces_jointes' and m.texte like 'Pièces jointes : %' then split_part(m.texte, e'\\n', 1)
   || case when ${debut} > 0 and position(e'\\n' in m.texte) > 0 then e'\\n' || left(substr(m.texte, position(e'\\n' in m.texte) + 1), ${debut}) else '' end else left(m.texte, ${debut}) end)`;
-/** Retire, dans la base d'essai, le texte des vieux mails présents. @param {number} debut caractères du corps gardés @param {(t: string) => void} dire */
-export function retirer(debut, dire) {
+/** Retire, dans la base d'essai, le texte des vieux mails présents. @param {number} debut caractères du corps gardés */
+export function retirer(debut) {
   const [n, avant, apres] = sql('retrait', `create temp table r as select m.id, ${garde(debut)} as t, length(m.texte) as l from qg_memoire m join vieux v on v.id = m.id and v.etat = 'present' where ${garde(debut)} <> m.texte;
 update qg_memoire m set texte = r.t from r where r.id = m.id; select count(*), coalesce(sum(l), 0), coalesce(sum(length(t)), 0) from r;`).split(' ').map(Number);
-  dire(`texte retiré (${debut ? `${debut} premiers caractères gardés` : 'corps entier'}) : ${n} mails, ${avant - apres} caractères`);
-  return n;
+  return { n, caracteres: avant - apres };
 }
 
 /** @param {string} dossier */
@@ -147,11 +163,13 @@ export async function essai(dossier, { demander = monQg, dire = (/** @type {stri
   // témoin : tout ce qui n'est pas un vieux mail présent doit rester identique
   const temoin = () => sql('témoin', "select count(*), md5(string_agg(md5(m::text), '' order by m.id)) from qg_memoire m where not exists (select 1 from vieux v where v.id = m.id and v.etat = 'present')");
   const t0 = temoin(), avant = mesurer('avant retrait', dire);
-  retirer(200, dire); const debut = mesurer('avec 200 caractères gardés', dire);
-  retirer(0, dire); const rien = mesurer('sans le texte', dire);
-  if (temoin() !== t0) throw new Error('une ligne qui devait être gardée a changé');
+  const aRetirer = sql('à retirer', `select count(*) from qg_memoire m join vieux v on v.id = m.id and v.etat = 'present' where ${garde(0)} <> m.texte`);
+  const r200 = retirer(200); dire(`texte retiré, 200 premiers caractères gardés : ${r200.n} mails, ${r200.caracteres} caractères`); const debut = mesurer('avec 200 caractères gardés', dire);
+  const r0 = retirer(0); dire(`texte retiré en entier : ${aRetirer} mails, ${r200.caracteres + r0.caracteres} caractères en tout`); const rien = mesurer('sans le texte', dire);
+  memeTemoin(t0, temoin());
   dire('lignes à garder (récents, absents, corbeille, documents…) : identiques après le retrait');
   dire(`gain : ${mo(avant.total - debut.total)} avec 200 caractères gardés, ${mo(avant.total - rien.total)} sans le texte. Dans la vraie base, place rendue seulement après réécriture de la table.`);
+  if (recus) dire(`octets reçus de Mon QG pour le contrôle (par Vercel, aucun de Supabase) : ${mo(recus)}`);
   return { classes: c, avant, debut, rien };
 }
 
