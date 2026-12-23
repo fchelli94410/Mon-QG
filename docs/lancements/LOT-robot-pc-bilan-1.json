@@ -1,0 +1,157 @@
+{
+  "lot": "robot-pc-bilan-1",
+  "demande": [
+    "Audit PC-2 (moyen) : le robot du PC prend les factures Free, et le code de fin de Windows dit la vérité quand une étape ou un site est en panne"
+  ],
+  "existant": "pc/telecharger.mjs : le lien est cliqué puis 25 s d'attente ; la relecture par adresse n'existe que pour une adresse finissant par .pdf. Free sert ses factures par facture_pdf.pl (session dans l'adresse) : passage du 22/12, 9 liens, 0 PDF. Preuve que la lecture par adresse avec les cookies du robot marche : 12 factures 2026 prises ainsi le 08/12 (fichiers « free - facture 2026-MM.pdf ») par un code jamais fusionné. Source de l'adresse : page réelle de l'espace Free lue le 08/12/2026 à 20 h 35 (journal de la discussion de ce jour-là), liens « facture_pdf.pl?id=…&idt=…&mois=AAAAMM&no_facture=<numéro> » ; ce numéro est bien celui de la facture de novembre rangée dans OneDrive. Au journal, sansRequete n'efface que la fin des adresses complètes : la session Free (id, idt) des adresses relatives y est écrite, et la fin du journal est copiée dans OneDrive. pc/lancer-ranger.bat : le code des six étapes est perdu, Windows affiche toujours 0. pc/factures.mjs : code 1 seulement si Chrome ne part pas.",
+  "preuve_de_fin": "Tests bloquants : fausse page Free (clic sans PDF, adresse lue, PDF gardé, jamais repris), journal sans session, fichier .bat réellement lancé sur Windows avec de fausses étapes (0, une panne, plusieurs pannes). Après la mise en ligne : tour suivant lu dans le journal, au moins une facture Free prise ou site pas ouvert car tous les mois sont là, code de la tâche Windows comparé au journal.",
+  "cas_reels": [
+    {
+      "cas": "Free : lien « Télécharger » vers facture_pdf.pl, session dans l'adresse",
+      "attendu": "lien gardé seulement s'il passe lienPermis ; adresse complétée depuis la page, lue avec les cookies du robot, sans clic ni repli par clic, PDF gardé",
+      "piege": false
+    },
+    {
+      "cas": "Free : la même facture au passage suivant, avec une autre session dans l'adresse",
+      "attendu": "déjà prise : la clé est le numéro de facture lu dans l'adresse par le motif de la fiche (no_facture), jamais la session",
+      "piege": true
+    },
+    {
+      "cas": "Free : lien permis dont l'adresse n'a pas de numéro de facture",
+      "attendu": "pas pris, ligne au journal : jamais de clé inventée",
+      "piege": true
+    },
+    {
+      "cas": "Free : deux contrats ou un avoir le même mois et du même montant",
+      "attendu": "deux numéros, deux documents gardés",
+      "piege": true
+    },
+    {
+      "cas": "Free : factures du 08/12 absentes de la mémoire du robot, reprises une fois",
+      "attendu": "le rangement les reconnaît déjà rangées, aucun double dans OneDrive ; ensuite clé connue",
+      "piege": true
+    },
+    {
+      "cas": "Free : une facture ratée à côté d'une facture prise",
+      "attendu": "ligne au journal ; le mois manquant rouvre le site au bout de 14 jours (règle de fouille, inchangée)",
+      "piege": true
+    },
+    {
+      "cas": "Free : l'adresse répond une page de connexion ou une erreur au lieu d'un PDF",
+      "attendu": "rien gardé, ligne au journal, site en erreur « aucun document trouvé »",
+      "piege": true
+    },
+    {
+      "cas": "Free : lien de facture qui pointe vers un autre domaine que free.fr",
+      "attendu": "adresse jamais lue",
+      "piege": true
+    },
+    {
+      "cas": "Free : l'adresse renvoie vers une autre adresse (redirection)",
+      "attendu": "pas suivie : rien gardé, ligne au journal",
+      "piege": true
+    },
+    {
+      "cas": "Free : tous les mois finis de l'année déjà rangés dans OneDrive",
+      "attendu": "site pas ouvert (fouille, champ « attendu ») ; Free Mobile ne compte jamais pour la box, testé sur les vrais noms rangés",
+      "piege": true
+    },
+    {
+      "cas": "Autres sites (Orange, OpenAI, Airbnb, Cleerz) : même façon de prendre qu'avant",
+      "attendu": "aucun changement : la lecture par adresse n'est activée que par la fiche du site",
+      "piege": true
+    },
+    {
+      "cas": "Fiche d'un site avec un motif d'adresse illisible ou contenant un mot interdit (payer, résilier)",
+      "attendu": "fiche refusée au démarrage",
+      "piege": true
+    },
+    {
+      "cas": "Adresse relative avec une session au journal (« ./home.pl?id=…&idt=… », « suivi.pl?id=… »)",
+      "attendu": "tout ce qui suit « ? », « ; » ou « # » est effacé, le nom de la page reste",
+      "piege": true
+    },
+    {
+      "cas": "Adresse réduite à sa requête (« ?id=…&idt=… ») au journal",
+      "attendu": "effacée entièrement",
+      "piege": true
+    },
+    {
+      "cas": "Texte normal au journal avec un point d'interrogation (« mot de passe refusé ? (le ranger…) »)",
+      "attendu": "texte gardé entier",
+      "piege": true
+    },
+    {
+      "cas": "Nuit normale : toutes les étapes finissent bien, sites en pause, sans mot de passe ou à faire par Franck",
+      "attendu": "code 0 : ce ne sont pas des pannes (mot de passe absent ou refusé, code demandé, reconnexion, « pas encore fait par le robot », « la suite au prochain passage »)",
+      "piege": true
+    },
+    {
+      "cas": "Un site du tour ou du passage en panne : erreur, lien ou liste introuvable, page à régler",
+      "attendu": "pc/factures.mjs finit en 1, la suite de la nuit continue, code final 1",
+      "piege": true
+    },
+    {
+      "cas": "Une étape plante (lecture d'Outlook, rangement, import)",
+      "attendu": "les étapes suivantes tournent quand même, code final 1, nom de l'étape écrit au journal",
+      "piege": true
+    },
+    {
+      "cas": "Import des mots de passe raté, ou Outlook qui ne répond pas",
+      "attendu": "code 1 de l'étape (perdu aujourd'hui dans coffre.mjs et pj-outlook.ps1)",
+      "piege": true
+    },
+    {
+      "cas": "Outlook ouvert sans aucun mail récent avec pièce jointe",
+      "attendu": "code 0",
+      "piege": true
+    },
+    {
+      "cas": "Installation de Playwright faite ou ratée la première nuit",
+      "attendu": "une panne d'installation compte comme une étape en panne",
+      "piege": true
+    },
+    {
+      "cas": "Veilleur : tour lancé par un ordre, une étape en 1",
+      "attendu": "comportement inchangé : code écrit dans veilleur-etat.txt, la suite continue ; l'ordre de connexion garde son propre code",
+      "piege": true
+    },
+    {
+      "cas": "Crédit Agricole perso et Chelsy : espace suivant pas ouvert (« Autres comptes »)",
+      "attendu": "hors de ce lot : la page doit être relue à la prochaine connexion permise (24/12) ; l'échec compte déjà « page à régler », jamais deviné",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse qui n'est pas un PDF : jamais gardée, ligne au journal",
+    "service_sature": "adresse sans réponse : site en erreur, les autres sites continuent",
+    "donnee_absente": "aucun site à ouvrir : code 0, comme avant ; bilan.json écrit"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), avis avant code",
+    "verdict": "pro",
+    "avis": "Trois avis avant code. 1 : non (codes de fin perdus dans deux étapes, clé « mois et montant » trop faible, redirections). 2 : non (source de l'adresse de Free pas écrite). 3 : pro, source vérifiée par le relecteur."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot robots-sans-document-1 fini, relu « pro » et envoyé (051e4855) avant le premier code de ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "À contrôler juste avant le code : branches qui touchent pc/telecharger.mjs, pc/sites.mjs, pc/factures.mjs, pc/sites-factures.json, pc/lancer-ranger.bat"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucun site ouvert pour les tests ; fiche de Free et journal du 22/12 lus sur le PC"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Code 1 plusieurs nuits de suite si un site reste en panne : voulu, le journal dit lequel ; Windows ne relance pas la tâche sur un code 1 (réglage lu : aucun nouvel essai) ; le tour n'a lieu qu'une nuit sur sept : un site cassé donne 1 cette nuit-là, et la preuve après la mise en ligne peut prendre une semaine ; les journaux déjà copiés gardent d'anciennes sessions Free, périmées"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le commit : l'ancienne prise et l'ancien code de fin reviennent, aucune donnée changée"
+    }
+  }
+}
