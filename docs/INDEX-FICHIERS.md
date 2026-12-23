@@ -515,6 +515,8 @@
 |---|---|
 | `robots/commun.mjs` | Outils communs : jeton GitHub → Mon QG, fichiers déjà rangés, dépôt d'une facture, traces |
 | `robots/ecran.mjs` | Robot d'écran en lecture seule : ouvre l'appli en ligne, rapporte erreurs et débordements |
+| `robots/ecrans.mjs` | Robot d'écran (23/12/2026, C196) : ouvre une fois chaque écran gardé avec les vraies données ; cassé deux fois de suite = passage rouge = alerte ; détail chiffré |
+| `robots/ecrans-gardes.mjs` | Ce que ce robot exige de chaque écran gardé : adresse, lectures attendues avec leur code, repère de contenu |
 | `robots/agenda-du-jour.mjs` | Robots du jour d'après l'agenda de collecte (COL13) : sites et OHM à lancer aujourd'hui, lu par les workflows `robots-sites` et `robot-ohm` ; agenda en panne = repli sur le 8 du mois et panne dite (tâche « alerte »), jamais d'arrêt du script |
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
@@ -694,7 +696,7 @@
 ## .github/workflows/ — robots planifiés
 | Fichier | Rôle |
 |---|---|
-| `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
+| `.github/workflows/ecran.yml` | Robot d'écran, à la demande : tous les écrans gardés (C196), « casse » pour essayer l'alerte, « pages » pour l'ancien parcours de /lmnp |
 | `.github/workflows/compta-journal.yml` | 18/12 (plan de reconstruction, étape 2B) : robot « Journal de banque », sans IA : juge rejouable de l'année passée chaque nuit (lecture seule) ; à la demande, ajoute en base les relevés jugés justes (compta/preuves/charger.mjs) |
 | `.github/workflows/compta-classement.yml` | 20/12 (plan de reconstruction, étape 4) : robot « Classement », sans IA, chaque nuit, lecture seule : chaque ligne du journal de banque classée par une règle écrite (cartes à débit différé ventilées par le détail du relevé), chaque compte du FEC et chaque prêt comparés au centime, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/classement.mjs) |
 | `.github/workflows/compta-intermediaires.yml` | 20/12 (plan de reconstruction, étape 3) : robot « Comptes intermédiaires », sans IA, chaque nuit, lecture seule : pièces des intermédiaires ↔ journal de banque au centime, totaux = FEC, écarts inscrits dans compta/ecarts-acceptes.json (compta/preuves/intermediaires.mjs) |
@@ -788,6 +790,7 @@
 | `tests/relance-sans-brouillon.test.js` | 23/12 (C193, bloquant) : 10 jours de passages et « Non » à un doute → 0 brouillon, 0 appel Outlook ; la relance due est chaque jour une carte de la journée ; T5 ; liste fermée des créateurs de brouillons |
 | `tests/police-brouillon.test.js` | C79 (09/12, IND1) : police des brouillons Outlook lue dans config/organisation.json › police ; même HTML qu’avant avec le réglage « Nom 12 » (api/_ms.js ; enHtml de api/_direct.js retiré par RET2), aucune police sans réglage, description de l’outil brouillon_mail |
 | `tests/session-ecran.test.js` | C195 : qui obtient la session du robot d'écran (12 jetons refusés), ce qu'elle lit et tout ce qu'elle ne lit pas, autres sessions inchangées |
+| `tests/robot-ecran.test.js` | C196 : table des écrans gardés complète ; vraies pages dans Chromium : tout bon = vert ; 500, réponse coupée, serveur muet, script absent, champ d'erreur = cassé ; essai « casse » vu |
 | `tests/ecrans-lot8.mjs` | Lot 8 au navigateur (hors npm test) : l’ordinateur (ECR19, C75) ; toutes les pages v4 à 1 440 × 900, 1 000 × 800 et 999 × 800, sans et avec fiche ouverte (tâche, attente, dossier, question), clair et sombre à 200 % : deux colonnes dès 1 000 px, rien ne se superpose, pas de défilement horizontal, une seule fiche à la fois, Échap et les deux « Retour » ferment la fiche ; captures dans %TEMP%ecrans-lot8 |
 | `tests/contraste.mjs` | Mesure du contraste de chaque texte visible (C171, C173), partagée par ecrans-tel-jours.mjs et ecrans-8jours.mjs |
 | `tests/ecrans-8jours.mjs` | DC09 au navigateur (hors npm test, ?pc8=1) : 8 colonnes à 1 903 et 1 269 px, cocher sans effacer, glisser vers un autre jour, + Ajouter une carte, fiche avec « Sources », archiver, Résumé |

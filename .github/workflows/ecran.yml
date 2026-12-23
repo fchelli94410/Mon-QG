@@ -1,22 +1,33 @@
-# 04/12 (accord de Franck) : robot d'écran en lecture seule. Ouvre l'outil LMNP en ligne avec les vraies données (téléphone, PC,
-# mode sombre), parcourt chaque écran et onglet sans rien modifier, et liste les défauts (erreurs, textes techniques,
-# chargements sans fin, débordements). À la demande. D104 (13/12/2026) : dépôt public : le journal ne dit que le nombre de
-# défauts ; captures, textes d'écran et chiffres partent CHIFFRÉS en pièce jointe (scripts/verrouiller.sh) ; échec = rien n'est envoyé.
+# 23/12/2026 (étape 49, É-E8, C196) : ouvre une fois chaque écran gardé de l'appli en ligne avec les vraies données, en lecture seule
+# (robots/ecrans.mjs, session C195). Un écran cassé = passage rouge = alerte (surveillance.yml) ; le passage vert suivant la ferme.
+# « casse » : le navigateur du robot casse lui-même un écran, pour voir l'alerte partir ; l'appli n'est pas touchée.
+# « pages » : ancien parcours de /lmnp en trois tailles (04/12, robots/ecran.mjs), sous un autre nom : il ne ferme pas l'alerte du passage complet.
+# D104 (13/12/2026) : dépôt public : le journal ne dit que des phrases fixes et des nombres ; captures, textes d'écran et causes
+# partent CHIFFRÉS en pièce jointe (scripts/verrouiller.sh) ; échec du chiffrement = rien n'est envoyé.
 name: Robot d'écran (lecture seule)
+run-name: "Robot d'écran (lecture seule)${{ inputs.pages && ' · pages' || '' }}"
 on:
   workflow_dispatch:
     inputs:
       pages:
-        description: 'Pages à parcourir (vide = toutes)'
+        description: 'Ancien parcours, pages à voir (ex. /lmnp) ; vide = tous les écrans gardés'
         required: false
         default: ''
+      casse:
+        description: 'Essai : casser exprès un écran dans le navigateur du robot (ouvre une vraie alerte)'
+        type: choice
+        options: ['non', 'oui']
+        default: 'non'
 permissions:
   contents: read
   id-token: write
+concurrency:
+  group: robot-ecran
+  cancel-in-progress: false
 jobs:
   ecran:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: robots
@@ -26,14 +37,23 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Parcourir les écrans
+      - name: Ouvrir les écrans
+        timeout-minutes: 20
         env:
           PAGES: ${{ inputs.pages }}
-        # D104 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré ; seule la ligne fixe « Robot d'écran : … » est recopiée
+          CASSE: ${{ inputs.casse }}
+        # D104 : toute la sortie (y compris une erreur imprévue) va dans le fichier chiffré ; seules les phrases fixes sont recopiées
         run: |
           mkdir -p captures
-          s=0; node ecran.mjs > captures/sortie.txt 2>&1 || s=$?
-          grep -E "^Robot d'écran : [0-9]+ défaut\(s\) ; détail dans l'artefact chiffré « captures-ecran »\.$" captures/sortie.txt || true
+          if [ -n "$PAGES" ] && [ "$CASSE" = oui ]; then echo "::error::« casse » et « pages » ne vont pas ensemble"; echo refus > captures/sortie.txt; exit 1; fi
+          s=0
+          if [ -n "$PAGES" ]; then
+            node ecran.mjs > captures/sortie.txt 2>&1 || s=$?
+            grep -E "^Robot d'écran : [0-9]+ défaut\(s\) ; détail dans l'artefact chiffré « captures-ecran »\.$" captures/sortie.txt || true
+          else
+            node ecrans.mjs > captures/passage.txt 2>&1 || s=$?
+            grep -E "^Robot d'écran : ([0-9]+ écrans ouverts sur [0-9]+, [0-9]+ cassés ; détail dans l'artefact chiffré « captures-ecran »|l'écran cassé exprès n'a pas été vu)\.$" captures/passage.txt || true
+          fi
           exit $s
       - name: Chiffrer les captures avant l'envoi (D104)
         id: verrou

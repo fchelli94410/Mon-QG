@@ -780,6 +780,8 @@
   "robots/commun.mjs": "organisation",
   "robots/depenses.mjs": "ancien-robot",
   "robots/ecran.mjs": "robot-main",
+  "robots/ecrans-gardes.mjs": "robot-main",
+  "robots/ecrans.mjs": "robot-main",
   "robots/ohm.mjs": "collecte",
   "robots/pieces-lent.mjs": "collecte",
   "robots/pointage-run.mjs": "ancien-robot",
