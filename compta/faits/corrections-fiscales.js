@@ -54,7 +54,9 @@ export function correctionsFiscales({ an, cfg, journal, sci, sciCle }) {
     const od = (journal.ecritures || []).filter((/** @type {any} */ x) => x.source === `qp-${s.id}`);
     if (od.length === 1) {
       const l = od[0].lignes, p = l.find((/** @type {any} */ x) => x.compte === S.produit), c = l.find((/** @type {any} */ x) => x.compte === S.charge);
-      const r = `${(l.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de quote-part'} ; ${RAISON_N1} ; ${raisonPv(an)}`;
+      // lot chelsy-qp-ag : PV de l'AG lu (ligne de produit ou de charge « prouve ») : plus « PV non lu », sa raison est reprise
+      const lue = l.find((/** @type {any} */ x) => (x.compte === S.produit || x.compte === S.charge) && x.statut === 'prouve');
+      const r = lue ? `${lue.raison || 'PV de l\'AG lu'} ; ${RAISON_N1}` : `${(l.find((/** @type {any} */ x) => x.raison) || {}).raison || 'écriture de quote-part'} ; ${RAISON_N1} ; ${raisonPv(an)}`;
       if (p && !c) lignes.push({ sci: s.id, motif: 'sci-n1', case: '350', centimes: p.credit - p.debit, raison: r });
       else if (c && !p) lignes.push({ sci: s.id, motif: 'sci-n1', case: '330', centimes: c.debit - c.credit, raison: r });
       else pas('écriture de quote-part sans compte de produit ou de charge unique');

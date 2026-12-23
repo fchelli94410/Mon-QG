@@ -37,7 +37,8 @@ const moinsMois = (/** @type {string} */ d, /** @type {number} */ n) => { const 
  *   assureurs?: Record<string, string> | null,
  *   ecrituresGl?: { compte: string, journal: string | null, date: string | null, debit: number, credit: number }[] | null,
  *   gl: { totaux: Record<string, { debit: number, credit: number, solde: number }>, a_prouver: string[] } | null,
- *   inventaire?: { version_code: string, pieces: any[] } | null }} e
+ *   inventaire?: { version_code: string, pieces: any[] } | null,
+ *   pvSci?: { cle: string, valeur: any }[], entite?: string, maintenant?: Date }} e lot chelsy-qp-ag : faits « pv-sci » lus par clé exacte, entité, date de calcul
  */
 const FICHE_IA = 'fiche de la pièce remplie par IA (montant, date, exercice) : non relue par un lecteur par programme';
 
@@ -234,9 +235,11 @@ export function journalEntite(e) {
   }
   // quotes-parts des SCI (lot C2-SCI-C) : comptes annuels des SCI lus par programme (jeu « sci-<e> »), sinon « à prouver » par SCI
   if (C.sci) {
-    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant })), jeu: e.sci || null });
+    // lot chelsy-qp-ag : option rattachement « decision-ag » (PV de l'AG de la SCI lu, fait « pv-sci ») ; statut d'une SCI = comptes de son sens
+    const r = quotesPartsLues({ an, comptes: { produit: C.sci.produit, charge: C.sci.charge }, sci: C.sci.liste.map((/** @type {any} */ s) => ({ id: s.id, compte_courant: s.compte_courant, siren: s.siren, statuts: s.statuts, pv: s.pv })), jeu: e.sci || null,
+      rattachement: C.sci.rattachement || null, pvSci: e.pvSci || [], entite: String(e.entite || ''), fecN1: e.fec || null, alternatives: cfg.alternatives || {}, raisonCompte: cfg.comptes_a_prouver || {}, maintenant: e.maintenant || new Date() });
     od.push(...r.od);
-    for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: [C.sci.liste.find((/** @type {any} */ x) => x.id === s.sci).compte_courant, C.sci.produit, C.sci.charge] });
+    for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes });
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
   if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts);

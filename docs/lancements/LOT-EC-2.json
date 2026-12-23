@@ -1,0 +1,170 @@
+{
+  "lot": "EC-2",
+  "demande": [
+    "Franck, 23/12/2026 (vocal) : voir les erreurs relevées dans les comptes de 2024 et 2025 et pouvoir dire dans l'application « il y a erreur et on avance » ; oui écrit le même jour à l'image 4 de maquette-sans-justificatif.png, avec des mots professionnels (« Valider malgré l'écart », jamais « j'assume »)",
+    "Ce lot : l'écran « Écarts constatés » : un écart à la fois, valider malgré l'écart, pas un écart, plus tard ; liste des choix, tous annulables ; entrée depuis l'onglet Papiers",
+    "Hors de ce lot : compter à part les cases touchées (EC-3), modifier ou renvoyer une déclaration, refaire la liste des écarts"
+  ],
+  "existant": "Route op=ecarts-constates (lot EC-1). Modèle en ligne : public/sans-justificatif.html/.js/.css et ses règles (lot SJ-3) : haut, barre, carte, boutons, bandeau « Annuler », verrou de 0,6 s ; feuille de style et formats (montants, dates) réutilisés, avec une petite feuille à part pour montrer les libellés entiers (la feuille du modèle les coupe dans la carte et dans la liste des choix). public/compta-mal-lus.js et compta-papiers.js (entrée dans l'onglet Papiers). Essais : scène de tests/sans-justificatif-ecran.test.js, tests/ecrans-gardes.test.js, robots/ecrans-gardes.mjs",
+  "methode": "1) public/ecarts-constates-regles.js, règles pures ; public/ecarts-constates.html et .js ; adresse /ecarts-constates, ?e=<entité> facultatif, comparé sans majuscules à l'entité de la liste (l'application écrit « lmnp », la liste « LMNP ») ; aucune ligne pour elle = « Aucun écart pour cette entité » et les autres entités proposées, jamais tout montré sans le dire. Toutes années ensemble : la carte dit l'année.\n2) CARTE : libellé entier (jamais coupé), « Montant concerné » ou « Non chiffré », puis entité, logement, « comptes <année> ». Lignes : « Effet sur le résultat, si c'était corrigé » (signé, sinon « non calculé »), « Effet sur l'impôt, en euros » (texte de la liste tel quel ; sinon « non calculé »). « Déclaré » et « Après correction » seulement si la liste les porte. « À savoir » : réserve, ce qui manque, conséquence, reste à faire, « Délai de contrôle ou de réclamation » (« Délai » pour le type choix), chacun s'il existe.\n3) TITRE : sûre « Un écart a été constaté » ; à vérifier « Un écart est possible » ; type choix « Un choix à connaître » ; type corrige « Déjà corrigé ». PHRASE unique : type corrige « Une déclaration corrigée a déjà été envoyée. Votre choix n'y change rien. » ; sinon « La déclaration n'est pas modifiée. » suivie, selon le risque, de : rappel « En cas de contrôle, l'administration fiscale peut réclamer la différence, avec des intérêts de retard et parfois une majoration : 10 % pour l'impôt sur le revenu, ou 40 % et plus si elle la juge volontaire. » ; amende « En cas de contrôle, une amende est possible. » ; cotisations « Des cotisations sociales peuvent être réclamées. » ; report « En cas de contrôle, le déficit ou l'amortissement gardé pour plus tard peut être réduit. » ; aucun : rien. Risque inconnu de l'écran : « Le risque est à vérifier. », jamais rien. (10 % : CGI 1758 A ; 40 % et 80 % : CGI 1729 ; relus le 23/12 sur BOFiP, BOI-ANNX-000277.)\n4) BOUTONS : « Valider malgré l'écart » (« Valider » pour les types choix et corrige), « Pas un écart » seulement si le serveur le permet, « Plus tard » (rien d'enregistré, gardé le temps de la visite).\n5) FILE : ordre du serveur (sûres d'abord) ; écarts sans choix, ou au choix à revoir (dit en tête : « Cet écart a changé depuis votre choix »), sans ceux remis à plus tard, filtrés par entité ; filtre visible seulement s'il y a plusieurs entités. Compteur : rang parmi les écarts de l'entité choisie. Lignes illisibles comptées et dites, dans la file et à la fin.\n6) ENVOI : un seul à la fois, boutons bloqués ; le corps porte l'empreinte affichée et le choix affiché (vu). Après CHAQUE réponse, quelle qu'elle soit (enregistré, refusé, panne, 21 s sans réponse), la liste est relue avant de montrer quoi que ce soit : l'écran montre toujours l'état du serveur. Pour un choix envoyé : « enregistré » (bandeau avec « Annuler ») seulement si la liste relue porte, pour cet écart, le même choix ET l'empreinte envoyée. Pour une annulation : « Annulation enregistrée » seulement si aucun choix n'est relu pour cet écart, ni parmi les lignes ni parmi les choix sans ligne, et si les choix ont pu être lus (réponse « choix-illisibles » = jamais une conclusion). Réponse « ok » reçue mais liste relue différente (un autre appareil est passé) : « Le choix a changé depuis », état du serveur montré. Sinon : refus reçu = raison en mots simples ; réponse perdue ou panne = « Enregistrement non confirmé » ou « Annulation non confirmée », avec « il peut encore aboutir » tant qu'aucune réponse n'est venue ; l'écart est remontré. Réponse arrivée après coup : la liste est relue, l'écran du moment reste, le message ancien disparaît. Un envoi tardif ne remplace pas un choix plus récent (le serveur compare le choix vu, EC-1) ; seul cas restant : ce choix annulé entre-temps, montré par la relecture. Liste impossible à relire : « La liste n'a pas pu être lue », Réessayer et « Retour aux papiers », et le message de l'envoi reste dit ensuite. Liste ou choix illisibles côté serveur : la raison, « Retour aux papiers », et les choix rendus par le serveur restent annulables.\n7) LISTE DES CHOIX : trois groupes, « Validés », « Pas un écart », « À revoir » (écart changé, retiré de la liste, ligne illisible, liste illisible ou pas chargée, chacun avec sa raison) ; reste à faire rappelé ; annuler en deux appuis ; le choix annulé revient dans la file. Comptes de lignes seulement, avec « Les écarts peuvent se recouvrir : pas de total en euros. »\n8) FIN : « C'est terminé » seulement si rien ne reste : ni remis à plus tard, ni illisible, ni à revoir, ni écart d'une autre entité ; sinon « Rien d'autre à choisir » ou « Terminé pour <entité> », avec ce qui reste ailleurs et le filtre. « Aucun écart dans la liste » seulement si aucune ligne, illisibles compris. Nombre de choix enregistrés, remis à plus tard, illisibles, à revoir ; « Aucun chiffre n'est modifié : les cases concernées restent à prouver. »\n9) ENTRÉE : ligne « Écarts constatés » dans l'onglet Papiers de chaque entité, avec ?e= ; sans nombre. « Retour aux papiers » mène à l'onglet Papiers de l'entité de l'adresse, sinon à /compta.\n10) Aucun texte tutoyé, aucun code technique affiché ; tout texte de la liste échappé.\n11) ÉCARTS AVEC LA MAQUETTE, à dire à Franck : « Constaté sur » et « Les deux montants et l'écart restent enregistrés » n'y sont plus ; la phrase dit aussi 10 % ; « Déclaré » et « Après correction » n'apparaissent pas tant que la liste ne les porte pas ; « Valider » seul pour un simple choix ou une erreur déjà corrigée ; carte plus longue (« À savoir », délai).",
+  "preuve_de_fin": "Règles pures : un essai par cas, écrit avant le code. Parcours dans Chromium sur 390×844, 360×640 et 1440×900 avec la vraie route et une liste inventée : valider, pas un écart, plus tard, annuler, changer de liste pendant la visite, panne, réponse perdue ; rien ne se recouvre ni ne déborde, libellé de 250 signes compris. Captures comparées à la maquette. En ligne, sans rien enregistrer : page servie, route fermée sans connexion",
+  "cas_reels": [
+    {
+      "cas": "Écart sûr avec montant, effet signé, impôt en texte",
+      "attendu": "carte complète, trois boutons si réserve, deux sinon",
+      "piege": false
+    },
+    {
+      "cas": "Écart sans montant, sans effet calculé, sans logement",
+      "attendu": "« Non chiffré », « non calculé » ; jamais 0 € ni « null »",
+      "piege": true
+    },
+    {
+      "cas": "Libellé de 250 signes, réserve et ce qui manque longs",
+      "attendu": "lus en entier sur petit téléphone, boutons toujours visibles",
+      "piege": true
+    },
+    {
+      "cas": "Année « 2020-2023 »",
+      "attendu": "« comptes 2020-2023 »",
+      "piege": true
+    },
+    {
+      "cas": "Chaque risque, et un risque inconnu",
+      "attendu": "sa phrase ; inconnu = « Le risque est à vérifier. »",
+      "piege": true
+    },
+    {
+      "cas": "Choix comptable ou erreur déjà corrigée",
+      "attendu": "titre et phrase propres, bouton « Valider », jamais « Pas un écart »",
+      "piege": true
+    },
+    {
+      "cas": "Valider, puis annuler par le bandeau",
+      "attendu": "choix enregistré puis retiré, l'écart revient",
+      "piege": false
+    },
+    {
+      "cas": "Annuler depuis la liste des choix",
+      "attendu": "deux appuis ; un appui ailleurs désarme",
+      "piege": true
+    },
+    {
+      "cas": "Plus tard, puis fin",
+      "attendu": "rien d'enregistré, « Revoir » les remontre",
+      "piege": true
+    },
+    {
+      "cas": "Double appui, touche Entrée tenue",
+      "attendu": "un seul envoi",
+      "piege": true
+    },
+    {
+      "cas": "Autre onglet : écart déjà choisi, ou liste changée pendant la visite",
+      "attendu": "message clair, état du serveur montré, rien d'écrasé",
+      "piege": true
+    },
+    {
+      "cas": "Réponse perdue alors que le choix est enregistré",
+      "attendu": "dit enregistré après relecture, jamais envoyé deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Réponse perdue et choix absent de la liste relue",
+      "attendu": "« Enregistrement non confirmé », l'écart reste à choisir",
+      "piege": true
+    },
+    {
+      "cas": "Écart validé, changé, validé de nouveau, réponse perdue",
+      "attendu": "l'ancien choix encore rangé n'est pas pris pour le nouveau : « non confirmé »",
+      "piege": true
+    },
+    {
+      "cas": "Annulation dont la réponse est perdue",
+      "attendu": "choix absent de la liste relue = « Annulation enregistrée » ; encore là = « Annulation non confirmée »",
+      "piege": true
+    },
+    {
+      "cas": "Annulation envoyée, choix illisibles à la relecture",
+      "attendu": "jamais « Annulation enregistrée » : la raison est dite",
+      "piege": true
+    },
+    {
+      "cas": "Enregistré, puis changé par un autre appareil avant la relecture",
+      "attendu": "« Le choix a changé depuis », état du serveur montré",
+      "piege": true
+    },
+    {
+      "cas": "Réponse arrivée après coup",
+      "attendu": "liste relue, écran du moment gardé, message ancien retiré",
+      "piege": true
+    },
+    {
+      "cas": "Écart choisi puis changé",
+      "attendu": "revient dans la file avec la mention, et sous « À revoir »",
+      "piege": true
+    },
+    {
+      "cas": "Écart choisi puis retiré ou illisible",
+      "attendu": "sous « À revoir » avec la raison, annulable",
+      "piege": true
+    },
+    {
+      "cas": "Reste à faire sur un écart validé",
+      "attendu": "rappelé dans la liste des choix",
+      "piege": true
+    },
+    {
+      "cas": "Filtre par entité, entité inconnue dans l'adresse",
+      "attendu": "lmnp trouve LMNP ; file et compteur de l'entité ; inconnue = dit, les autres proposées",
+      "piege": true
+    },
+    {
+      "cas": "Tout est choisi, ou liste vide",
+      "attendu": "« C'est terminé » ; « Aucun écart dans la liste » ; jamais s'il reste des lignes illisibles, à plus tard, à revoir ou d'une autre entité",
+      "piege": true
+    },
+    {
+      "cas": "Texte de la liste avec des balises",
+      "attendu": "montré tel quel, jamais exécuté",
+      "piege": true
+    },
+    {
+      "cas": "Session finie pendant la visite",
+      "attendu": "« Reconnectez-vous », rien de dit enregistré",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "lecture : réponse vide, coupée ou d'une autre forme = « La liste n'a pas pu être lue », Réessayer, jamais « aucun écart » ; liste ou choix illisibles côté serveur : la raison, choix encore annulables quand le serveur les rend ; envoi : la liste relue tranche",
+    "service_sature": "lecture 503 ou muette 21 s : raison et Réessayer ; envoi refusé ou perdu : liste relue, « Pas enregistré » ou « non confirmé », l'écart reste",
+    "donnee_absente": "liste jamais chargée : « La liste des écarts n'est pas encore chargée » ; champ absent : « non calculé », « Non chiffré », ou ligne absente ; jamais une valeur devinée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a8e5970f246fb3827 (non) et a6a94d00094f910bf (avis final)",
+    "verdict": "pro",
+    "avis": "Premier avis : 2 graves (faux « enregistré » après une revalidation perdue, annulation perdue dite à l'envers) et 6 moyens, corrigés. Avis final : 1 grave (choix illisibles pris pour une annulation) et 2 moyens, « pro » une fois corrigés dans le texte, ce qui est fait ici, avec ses deux faibles."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Écran validé par Franck le 23/12/2026 (oui écrit, image 4) ; route EC-1 relue « pro », envoyée en recette, même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers nouveaux ; compta-mal-lus.js, compta-papiers.js, compta.html (entrée), vercel.json, listes d'écrans gardés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "liste inventée dans les essais ; aucun choix écrit en base par Claude"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "choix perdu ou faux « enregistré » : liste relue après chaque envoi ; faux chiffre : aucun calcul ; texte trop rassurant : phrases relues, risque inconnu dit"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; les choix restent en base, lisibles par la route"
+    }
+  }
+}

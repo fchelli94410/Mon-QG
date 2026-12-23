@@ -1,0 +1,101 @@
+{
+  "lot": "51n-taxe-tva",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant a87572ca04345a429",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier les deux choix taxe de séjour par plateforme et TVA, franchise en base",
+        "fait": true,
+        "preuve": "26 pannes vues sur 26 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Airbnb : une réservation sur deux imprime une taxe",
+        "fait": true,
+        "preuve": "tests/compta-taxe-tva.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Abritel : séjour payé absent du rapport, taxe nulle, ou taxe à reverser par le loueur",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Booking : séjour sans taxe retenue",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Réservation annulée, taxe vide, nulle, ou au contraire imprimée",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Taxe dans le montant brut du loyer, ou reversement classé au 706",
+        "fait": true,
+        "preuve": "tests/compta-taxe-tva.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Séjour payé en direct",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Commune au forfait",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Franchise : pièce d'une autre année, ou chiffre lu seulement au cabinet",
+        "fait": true,
+        "preuve": "tests/compta-taxe-tva.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Franchise : source sans l'article 293 B",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Airbnb : revenus moins frais différents du montant ; taxe à reverser différente de la banque",
+        "fait": true,
+        "preuve": "tests/compta-taxe-tva.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Ligne au 4456 ou au 4457 d'un bien en franchise ou exonéré",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Commission étrangère : un centime d'écart, facture absente, facture utilisée deux fois, mauvais compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Seuils et total des recettes",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Chaque réservation taxée et reversée par la plateforme",
+        "fait": true,
+        "preuve": "tests/compta-taxe-tva.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "essai 51e 10 sur 10 ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus sans test"
+  },
+  "base": "88c678fa45c18604a67ee11ba4060beac52db566",
+  "relu": "54b74fca45f59b9cfbf661e6b4b8b88aa27b3a29",
+  "rapport": "docs/lots/LOT-51n-taxe-tva-relecture.md",
+  "rapport_sha256": "66c99b3281ac00af87e5050beffff99ee435ae12d313a4df7456e5e20012855b"
+}

@@ -1,0 +1,149 @@
+{
+  "lot": "chelsy-qp-ag",
+  "demande": [
+    "Coordinateur 23/12 15 h 46 UTC : règle (A) comptable seule : la quote-part 2024 décidée par l'AG de 2025 s'enregistre en 2025, pour le montant du PV ; l'impôt reste affiché « à prouver ».",
+    "Coordinateur 23/12 15 h 48 UTC : coder le lot maintenant (compte 761, Trident et Les 3M), l'écart de date de la feuille de présence restant affiché dans la raison.",
+    "Coordinateur 23/12 15 h 48 UTC : lire aussi la ligne FCI dans les PV de Trident et Freeriders pour que FCI s'en serve ensuite ; Freeriders attend ses statuts."
+  ],
+  "existant": "Cherché par grep et lecture : compta/faits/od-fin.js › quotesPartsLues (OD qp au 31/12/N, montant = comptes de la SCI lus par comptes-sci.js, toujours « a-prouver ») ; compta/faits/journal-entite.js l.235-240 (appel, statuts par SCI) ; api/_compta_journal_entite.js (chargement des jeux, faits.lire par clé exacte) ; compta/faits/fait-enregistre.js + fait-lu.js + api/_compta_fait_lu.js (outil noter_fait_lu : fait lu par deux agents, phrases citées contrôlées contre le texte du PDF rangé, sortes plaquette / pv-approbation / recu-don, aucun calcul ne les lit encore) ; config/journal-entites.json › CHELSY.od.sci (liste id + compte_courant, produit 761000, charge 655000), comptes_a_prouver 455000-455002 (choix chelsy-sci-compte « pro » : compte courant à prouver, montant indépendant) ; config/decisions-compta.json › chelsy-quotes-parts-sci (sans verdict). Réutilisé : noter_fait_lu avec une sorte nouvelle « pv-sci » ; clé exacte enregistre:<e>:<an-1>:pv-sci:<empreinte> (empreinte du PV en config, comme signes_pv) ; FEC N-1 déjà chargé (anti-doublon). Fiche refaire-zero/chelsy/fiche-chelsy-pv-sci-v2.json (lecteur par programme du texte) écartée : le fait lu par deux agents, phrases contrôlées contre le texte, suffit et évite un analyseur de mise en page. v2 après avis avant code « non » (agent a04a0268c998a2e04) : signature exigée (config par empreinte, vue à l'image, comme jur.signes_pv), anti-doublon élargi, adoption liée à l'affectation dans la même phrase, SIREN du fait comparé à la config, réserve obligatoire en config, raison 350 corrigée (corrections-fiscales.js), ligne du compte courant à prouver, fait revalidé à la lecture, parts recoupées.",
+  "preuve_de_fin": "Tests (valeurs inventées) verts et npm test à 0 échec ; en ligne : faits pv-sci de Trident et Les 3M rangés par noter_fait_lu pour CHELSY (texte_verifie vrai), ligne FCI de Trident (et de Freeriders, fait rangé mais jamais une preuve : perte) rangée pour FCI ; après un passage du robot Journal CHELSY 2025, lu en base par clé exacte : écritures QP de Trident et Les 3M datées du jour de l'AG (2025) ; leur ligne de produit 761 « prouve », leur ligne de compte courant « a-prouver » (nature du compte, chelsy-sci-compte) ; raison citant le PV lu, et la réserve de date pour Les 3M ; Freeriders inchangée « a-prouver » au 31/12 ; 761000 « prouve » à la balance si aucune autre ligne à prouver ne le touche (sinon dit avec la cause) ; cases fiscales 330/350 toujours « à prouver » avec une raison juste (plus « PV non lu » quand il est lu). Limite à lire en relecture : mouvements des comptes de quote-part du FEC N-1 (une estimation du cabinet passée en N-1 pour un autre montant n'est pas vue par l'anti-doublon).",
+  "cas_reels": [
+    {
+      "cas": "Trident : PV signé Docusign (signatures vues à l'image) de l'AG du 30/06/2025, comptes 2024 approuvés (1re résolution), 2e résolution « Attribué en totalité aux associés au prorata… » avec la ligne de l'entité (« Société … titulaire de N parts sociales, soit … euros », coupée sur deux lignes du PDF), « Les sommes ainsi attribuées aux associés seront portées au crédit des comptes courants … Cette résolution est adoptée à l'unanimité. » ; statuts 2017 lus, art. 20 sans attribution automatique",
+      "attendu": "écriture QP datée du jour de l'AG (2025) ; ligne de produit « prouve », ligne de compte courant « a-prouver » (nature du compte) ; montant = quote-part du PV, égal au centime à la quote-part calculée sur les comptes de la SCI lus, parts imprimées = parts lues ; raison : PV lu (fait enregistré, deux lectures), signature vue, statuts lus",
+      "piege": false
+    },
+    {
+      "cas": "Les 3M : même forme, PV daté du 30/06/2025, signatures vues à l'image, mais feuille de présence jointe datée du 11/06/2025 ; aucun certificat de signature trouvé ; statuts 2011 lus, art. 20 sans attribution automatique",
+      "attendu": "écriture au 30/06/2025 (date du PV, avis d'expert du 23/12), ligne de produit « prouve » ; la raison affiche la réserve écrite en config pour cette empreinte (feuille de présence datée autrement, date réelle à confirmer par la gérance, certificat de signature non trouvé) ; réserve absente de la config alors que le cas l'exige : non détectable par programme, contrôlée en relecture",
+      "piege": true
+    },
+    {
+      "cas": "Freeriders : PV d'une PERTE affectée « Aux comptes courants des associés », avec « portées au crédit » (sens contradictoire), statuts introuvables",
+      "attendu": "aucune preuve : perte jamais prouvée dans ce lot, même option active et fait rangé (mise à la charge définitive non lue) ; écriture inchangée au 31/12, « a-prouver » ; le fait FCI de ce PV peut être rangé, il ne prouve rien",
+      "piege": true
+    },
+    {
+      "cas": "Option absente en config (autre entité, FCI aujourd'hui)",
+      "attendu": "comportement d'avant inchangé : OD au 31/12/N « a-prouver » avec l'ancienne raison ; avec l'option, toutes les conditions d'avant restent obligatoires (régime IR, comptes de N lus, affectation lue dans les capitaux propres, parts sans mouvement)",
+      "piege": true
+    },
+    {
+      "cas": "Fait pv-sci absent, empreinte du PV absente en config, fait illisible, accord absent, texte non vérifié (scan), ou fichier remplacé (autre empreinte)",
+      "attendu": "« a-prouver » avec la raison nommée ; jamais une preuve",
+      "piege": true
+    },
+    {
+      "cas": "Fait d'un autre exercice (PV sur comptes 2025 lu pour le journal 2025), date de l'AG hors de l'exercice N, ou exercice approuvé ≠ N-1",
+      "attendu": "« a-prouver » : un PV sur comptes N ne prouve jamais une ligne de N",
+      "piege": true
+    },
+    {
+      "cas": "Résultat du PV ≠ résultat N-1 lu dans les comptes de la SCI, ou quote-part du PV ≠ quote-part calculée (parts × résultat / total) au centime",
+      "attendu": "« a-prouver » avec les deux montants nommés par leur source (aucun montant dans le dépôt) ; jamais le PV seul ni les comptes seuls",
+      "piege": true
+    },
+    {
+      "cas": "Bénéfice mis en réserve ou en report à nouveau, attribution partielle, affectation rejetée alors que l'approbation des comptes est adoptée, comptes non approuvés",
+      "attendu": "refus à la lecture si la citation d'attribution (phrases contiguës de 400 caractères au plus, aux associés + « résolution est adoptée ») porte un mot de rejet, de projet ou de proposition ; une attribution partielle n'est pas refusée à la lecture mais par l'écart au centime entre la quote-part du PV et celle des comptes lus ; sans fait : comportement d'avant (OD « a-prouver » au 31/12), jamais « prouve »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne citée qui n'est pas celle de l'entité (ligne FCI ou d'un autre associé dans le même PV)",
+      "attendu": "refus : la phrase de la quote-part doit contenir le nom de l'entité du fait ; le fait FCI est rangé sous l'entité FCI",
+      "piege": true
+    },
+    {
+      "cas": "Quote-part déjà passée en N-1 dans le FEC N-1 : au compte courant de la SCI ou à ses comptes alternatifs, ou à un compte de produit ou de charge de quote-part (761, 755, 655, 661 et sous-comptes), même montant ou arrondi à l'euro près",
+      "attendu": "« a-prouver » (doublon possible) ; FEC N-1 absent = « a-prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Statuts : clause d'attribution à la clôture, statuts absents, non déclarés lus en config pour la SCI, ou sans date",
+      "attendu": "« a-prouver » ; seule l'option statuts lus sans clause (source citée en config) permet la preuve",
+      "piege": true
+    },
+    {
+      "cas": "Signature non vue (empreinte sans signature vue en config), ou PDF sans signature (projet)",
+      "attendu": "« a-prouver » : signature du PV non vue",
+      "piege": true
+    },
+    {
+      "cas": "PV d'une autre SCI placé par erreur sous l'empreinte d'une SCI (SIREN du fait ≠ SIREN de la SCI en config)",
+      "attendu": "« a-prouver » : SIREN du PV différent",
+      "piege": true
+    },
+    {
+      "cas": "Parts imprimées sur la ligne de l'entité ≠ parts lues dans les comptes de la SCI",
+      "attendu": "« a-prouver » avec la cause",
+      "piege": true
+    },
+    {
+      "cas": "Fait rangé mais refait faux ou incomplet (accord absent, un seul agent, date de lecture future, texte non vérifié parce qu'une annexe scannée ajoute de l'OCR)",
+      "attendu": "le journal revalide le fait à la lecture : « a-prouver » ; un fait faux n'est jamais remplacé : on retire son empreinte de la config (retour à « a-prouver ») ; limite écrite : le journal ne relit pas l'empreinte actuelle du fichier, un PV remplacé dans OneDrive n'est vu qu'en changeant la config",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de quote-part coupée par un en-tête de page ou de signature électronique",
+      "attendu": "phrase introuvable dans le texte : refus à la lecture, rien rangé",
+      "piege": true
+    },
+    {
+      "cas": "Deux empreintes listées en config pour la même SCI et le même exercice (PV rectificatif)",
+      "attendu": "« a-prouver » : lequel fait foi n'est pas sourcé ; limite écrite : un PV rectificatif non listé en config n'est pas vu par programme",
+      "piege": true
+    },
+    {
+      "cas": "Raison de la case 350 (corrections fiscales N-1) quand le PV est lu",
+      "attendu": "case toujours « à prouver » (imposition N-1 non contrôlée), raison sans « PV non lu »",
+      "piege": true
+    },
+    {
+      "cas": "Produit 761 de l'appli différent du grand livre du cabinet après preuve",
+      "attendu": "écart nommé à la comparaison (compte par compte), le document gagne et Franck est averti (consigne 17) ; jamais masqué",
+      "piege": true
+    },
+    {
+      "cas": "Quote-part de perte : ligne d'associé « soit - … euros » (signe imprimé) ou sans signe",
+      "attendu": "quote_part signée comme imprimée, de même signe que resultat_net (sinon refus) ; perte jamais prouvée dans ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Statut de la SCI après preuve, et SCI en perte à prouver",
+      "attendu": "SCI prouvée : statut « prouve » ; SCI à prouver : statut qui ne cite que les comptes de son sens (compte courant + charge pour une perte, compte courant + produit pour un bénéfice, les trois sans écriture), pour ne pas remettre 761 à prouver à tort",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fait lu mais illisible ou incomplet (valeurs manquantes, montant non entier, accord absent, un agent, texte non vérifié) : revalidé à la lecture, « a-prouver » avec la raison, l'écriture garde son ancienne forme ; jamais présenté comme complet",
+    "service_sature": "Base muette ou en erreur au chargement du fait : l'erreur remonte comme pour les autres jeux (passage du robot en échec, journal précédent gardé), jamais un journal à moitié rangé",
+    "donnee_absente": "PV non enregistré, empreinte absente en config, statuts non lus, comptes de la SCI non lus, FEC N-1 absent : « a-prouver » avec la raison nommée, aucune écriture prouvée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ad3a586a1e04cbe91 (Sonnet, relecteur indépendant, 2e avis après « non » de l'agent a04a0268c998a2e04 sur la v1)",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE : une ligne n'est prouvée que si le montant du PV égale au centime celui calculé sur les comptes lus, avec signature, statuts, SIREN et anti-doublon. MOYEN corrigés avant le commit : statut de la SCI prouvée, deux empreintes, fichier remplacé (limite), statuts des 3M cités, écart avec le grand livre du cabinet, limite de l'anti-doublon, attendu de l'attribution partielle, signe de la quote-part. FAIBLE à traiter au code : sorte dans SORTES_FAIT et lireCle, quote_part montant, associe nom, denomination sans entité, gardes de la signature comme jur.signes_pv, conditions d'avant obligatoires, raison de la case 350 et version de la liasse."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Règle (A) jugée « pro » le 23/12 par un expert-comptable neuf (agent a82835f925af9785d), écart de date des 3M jugé non bloquant (agent a2880256caf526b9a) ; PV rangés et lus (lire_piece_jointe, texte PDF) ; comptes des SCI lus (jeu sci-chelsy en production)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git log --all (6 h) : aucun commit d'un autre fil sur od-fin.js, journal-entite.js, fait-lu.js, fait-enregistre.js, _compta_journal_entite.js ; config CHELSY = ce fil ; config FCI non touchée"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Empreintes des PV Trident et Les 3M lues par lire_piece_jointe le 23/12 (texte PDF complet) ; outil noter_fait_lu en ligne ; robot Journal de banque CHELSY disponible"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une preuve à tort : évitée par recoupement au centime PV ↔ comptes lus, texte vérifié, deux lectures, option par entité ; perte jamais prouvée ; impôt et comptes courants restent à prouver ; tests de chaque piège"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer l'option rattachement de config CHELSY rend l'ancien comportement ; sinon git revert du lot (fiche propre)"
+    }
+  }
+}
