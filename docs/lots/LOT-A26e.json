@@ -1,0 +1,128 @@
+{
+  "lot": "A26e",
+  "objet": "Poste annexe BRED lu : virement entre le compte et le livret du même relevé classé interne (plus compté en recette)",
+  "auteur": "claude-fil-refaire-zero",
+  "relecteur": "adf01154f907948a2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "abfd5b0e6cee6be6643dfbf5ddce0056fd964dca",
+  "relu": "55a96003cb16f6403dd8b4df51924eb81a0b3e6b",
+  "rapport": "docs/lots/LOT-A26e-relecture.md",
+  "rapport_sha256": "8e06add5caebb9bf0f64c9453e85d9459391c7c8b8e8596e1eed4513af901307",
+  "regles_comptables": "aucune : un virement entre deux comptes du même exploitant n'est ni une charge ni un produit (règle « interne » existante) ; seule la lecture du relevé change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 26 et action 16 (ordre du coordinateur du 23/12) : un virement du livret de l'utilisateur vers son compte BRED (montant A du 15/06/2025, réf. réf. 1 ; montant B du 12/06/2025, réf. réf. 2) est compté en recette par le repli, car le lecteur des relevés BRED s'arrête au « poste annexe » (compta/preuves/releves.js:66) et ne voit jamais le débit du livret imprimé sur le même relevé. Corriger la cause pour tous les relevés BRED qui ont un poste annexe.",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js ; vrai relevé BRED n° 7 : montant A et montant B marqués « poste annexe », donc classés interne"
+      },
+      {
+        "demande": "Le lecteur des relevés BRED (compta/preuves/releves.js) lit aussi les opérations du poste annexe (mêmes colonnes Débit / Crédit, nom du livret imprimé au-dessus, en-têtes répétés et sauts de page compris). Une opération du poste principal dont la RÉFÉRENCE (nombre qui suit « Virement » au début du libellé, rien d'autre) et la date d'opération jj.mm sont celles d'UNE seule opération du poste annexe, au montant opposé au centime, et qui est elle-même la seule du poste principal à convenir, reçoit en TÊTE de libellé la mention « [poste annexe : <nom du livret>] | » (crochets : texte ajouté par le lecteur, pas imprimé à cet endroit ; en tête pour ne jamais être coupée par sansPied). Une règle dédiée « interne-poste-annexe » de config/classement.json, placée en PREMIER, ancrée sur « ^\\[poste annexe : », la classe interne avec la marque « jambe : poste-annexe ».",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js (tests 2 à 5, 8) ; compta/preuves/releves.js marquerPosteAnnexe, règle interne-poste-annexe en premier"
+      },
+      {
+        "demande": "Même mention pour le sens inverse (débit du poste principal vers le livret, ex. réf. réf. 3).",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js test 2 (débit vers le livret) ; vrai relevé : débit vers le livret du 12/06 marqué"
+      },
+      {
+        "demande": "Version du lecteur montée (releves-3). Comme toutes les lectures filtrent la version (journal, faits des relevés, intermédiaires, journaux des entités), le robot « Journal de banque » doit relire, dès la mise en ligne et AVANT tout passage du Classement, chaque année et chaque entité suivies (LMNP, FCI, Chelsy, perso ; 2024 à 2026) : la liste exacte des passages à lancer est écrite dans la fiche de fin et donnée au coordinateur. Les identifiants compte|empreinte|rang ne changent pas. Le juge des virements internes (compta/preuves/classement.js › jugerClassement) ne cherche pas l'autre jambe d'une ligne marquée « poste-annexe » (elle est imprimée sur le même relevé) ; aucune ligne du poste annexe n'entre dans le journal (le livret n'est pas un compte suivi).",
+        "fait": true,
+        "preuve": "VERSION_LECTEUR releves-3 ; passages Journal de banque à lancer après la mise en ligne et avant le Classement : compta-journal charger=oui, an=2025 puis an=2026, entités LMNP (vide), FCI, CHELSY (config/comptes-suivis.json : comptes depuis le 01/01/2025 ; perso partage les comptes LMNP) ; juge interne : test 7"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Crédit du poste principal, même référence, même date, montant opposé à un débit du livret",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 2 ; vrai relevé"
+      },
+      {
+        "cas": "Débit du poste principal vers le livret (crédit du livret)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 2 ; vrai relevé (débit vers le livret)"
+      },
+      {
+        "cas": "Même référence mais montant différent",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 3"
+      },
+      {
+        "cas": "Même référence et montant mais date d'opération différente",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 3"
+      },
+      {
+        "cas": "Deux opérations du poste annexe pour une même référence et un même montant",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 3"
+      },
+      {
+        "cas": "Virement SEPA reçu d'un tiers dont le numéro coïncide avec une référence de l'annexe mais montant différent",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 2 (SEPA reçu inchangé) et test 3"
+      },
+      {
+        "cas": "Relevé sans poste annexe",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 4"
+      },
+      {
+        "cas": "Plusieurs livrets dans le poste annexe",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 8 (2e livret sans nom = aucune mention)"
+      },
+      {
+        "cas": "Lignes « Solde précédent », « Total des mouvements », « Nouveau solde », « Informations complémentaires », intérêts du livret",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 4 (totaux identiques, jugerReleve égal) ; vrai relevé : intérêts et Informations complémentaires non lus"
+      },
+      {
+        "cas": "Totaux et soldes du poste principal",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 4"
+      },
+      {
+        "cas": "Relevés LCL, CA, SG, N26",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : relecture : seule la branche annexe change ; suite complète verte"
+      },
+      {
+        "cas": "Libellé du poste principal avec un autre nombre isolé (« impots 2025 », « erreur 120625 »)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 3 (référence lue seulement après « Virement » en tête)"
+      },
+      {
+        "cas": "Deux opérations du poste principal même référence, même date, même montant",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 3"
+      },
+      {
+        "cas": "Ligne marquée « poste-annexe » au juge des virements internes",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 7"
+      },
+      {
+        "cas": "Libellé avec pied de page « | Page n / m »",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : test 6"
+      },
+      {
+        "cas": "Libellé déjà long (limite de 500 caractères en base)",
+        "fait": true,
+        "preuve": "tests/compta-lotA26e.test.js : mention en tête : la coupe à 500 caractères (api/_compta_base.js) ne touche que la fin ; pas de test dédié"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA26e.test.js test 5 et 8 : nom du livret illisible ou absent = aucune mention, classement d'avant",
+      "service_sature": "fonction pure ; le robot Journal de banque relit chaque relevé une fois (version montée), passages groupés",
+      "donnee_absente": "tests/compta-lotA26e.test.js test 4 : relevé sans annexe = lecture identique"
+    },
+    "tests": "tests/compta-lotA26e.test.js (8) ; suite node --test : seuls 3 tests connus de compta-a-valider échouent (pdfjs-dist absent en local) ; eslint, tsc, mjs : 0",
+    "retour_arriere": "git revert ; releves-2 revient, le Journal de banque relit encore une fois",
+    "controle_en_ligne": "après les passages Journal de banque (2025, 2026 ; LMNP, FCI, CHELSY) puis Classement LMNP 2025 : base-banque:2025 : lignes BRED du 12/06 (montant B, débit vers le livret) et du 15/06 (montant A) en règle interne-poste-annexe ; même nombre de lignes et même somme par compte qu'avant ; repli des recettes (A + B)",
+    "ecarts": "MOYEN restant : en-tête d'annexe répété après un saut de page sans nom réimprimé = mention perdue (prudent : classement d'avant). FAIBLE : règle sans « comptes » (la mention n'est produite que par le lecteur BRED) ; pas de test de coupe à 500 caractères ; config/classement.json au-delà de 700 lignes (configuration)."
+  }
+}

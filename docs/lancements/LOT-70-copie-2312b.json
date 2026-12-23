@@ -1,0 +1,80 @@
+{
+  "lot": "70-copie-2312b",
+  "demande": [
+    "Copie de la feuille de route refaite : « copie du dépôt (docs/FEUILLE-DE-ROUTE.md) = cette version sans montants, différence vide hors montants » (critère de l'action 70)",
+    "Demande du coordinateur du 23/12 : retirer la date « Réel » de l'action 16 rouverte, mettre la date réelle de l'action 67"
+  ],
+  "existant": "scripts/feuille-de-route.mjs fait la copie sans montants et la contrôle (--verifier) ; il annonce aujourd'hui 3 lignes différentes : action 16 (ouverte) sans date réelle, action 27 cochée le 23/12 par le fil LMNP, action 67 (cochée) avec sa date réelle. scripts/tableau-pro.mjs › rouvertes refuse une action cochée dont le texte change, sauf une ligne dans config/tableau-pro.json › reprises (numéro, date, raison d'au moins 20 caractères), une ligne par changement. 67 n'a aucune ligne ; 16 est ouverte, donc pas gelée ; 27 passe d'ouverte à cochée.",
+  "methode": "Trois façons comparées. 1) Changer la copie à la main : interdit. 2) Attendre la prochaine action cochée : la copie resterait différente et l'action 70 ne pourrait pas être contrôlée. 3) Choix : relancer le programme de copie tel quel, et ajouter une seule ligne de reprise pour 67 : « date réelle manquante ajoutée (23/12) ; intitulé, état et critère inchangés ».",
+  "preuve_de_fin": "tests/tableau-pro.test.js rouge une fois la copie commitée sans la ligne de reprise de 67, vert avec elle ; tests/reference-70.test.js vert ; --verifier : 0 ligne différente",
+  "cas_reels": [
+    {
+      "cas": "Action 67 cochée, date réelle ajoutée, raison écrite",
+      "attendu": "acceptée",
+      "piege": false
+    },
+    {
+      "cas": "La copie sans la ligne de reprise",
+      "attendu": "refusée par le test : vu avant de l'écrire",
+      "piege": true
+    },
+    {
+      "cas": "Action 67 changée une seconde fois sans nouvelle ligne",
+      "attendu": "refusée : une ligne = un seul changement",
+      "piege": true
+    },
+    {
+      "cas": "Action 16, ouverte, qui perd sa date réelle",
+      "attendu": "acceptée sans nouvelle raison : une action ouverte n'est pas gelée",
+      "piege": true
+    },
+    {
+      "cas": "Action 27 qui devient cochée",
+      "attendu": "acceptée ; gelée ensuite",
+      "piege": true
+    },
+    {
+      "cas": "Compte rendu ou montant écrit sous une action de la version de travail",
+      "attendu": "jamais dans la copie publique : le programme garde le titre et le critère seulement, le diff est relu ligne à ligne",
+      "piege": true
+    },
+    {
+      "cas": "La feuille de travail change pendant le lot (autres fils)",
+      "attendu": "copie refaite et contrôlée juste avant l'envoi ; une différence arrivée ensuite va au lot suivant",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "action disparue, moins de 50 actions ou action non cochée sans critère : refus, rien n'est écrit ; une coupure au milieu du dernier critère n'est pas détectée, elle est vue à la relecture du diff",
+    "service_sature": "sans objet : aucun service extérieur appelé",
+    "donnee_absente": "dossier de travail absent : le programme s'arrête avec un message, la copie reste comme avant"
+  },
+  "limites": "Que l'action 27 soit vraiment finie est jugé par le fil qui l'a cochée, avec sa preuve dans la version de travail ; ce lot recopie son état.",
+  "avis_avant_code": {
+    "relecteur": "agents aa25f58601a28a7bd, a56928c9967f2c9da puis a320f8d1fd4724233",
+    "verdict": "pro",
+    "avis": "Deux premiers avis « non » pour des phrases inexactes de la fiche (coupure du fichier, preuve de fin, retour arrière) ; méthode jugée saine à chaque fois, simulation faite : 67 refusée sans la ligne, acceptée avec. Phrases réécrites mot pour mot ; troisième avis : pro, aucune correction."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots 70-copie-2312 et 70-reprise-16 dans la recette"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "docs/FEUILLE-DE-ROUTE.md et config/tableau-pro.json identiques à la recette du 23/12 à 1 h 45 (Paris) ; à revoir avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "version de travail lue ; diff affiché : 3 lignes"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : publier un montant ou un détail privé ; évité par le programme, tests/reference-70.test.js et la relecture du diff"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert en gardant la ligne 67, plus une nouvelle ligne pour 67 et une pour 27 ; aucune donnée"
+    }
+  }
+}
