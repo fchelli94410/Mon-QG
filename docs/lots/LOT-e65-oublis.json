@@ -1,0 +1,90 @@
+{
+ "lot": "e65-oublis",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent aab03c962bf98bc9a",
+ "verdict": "pro",
+ "graves": 0,
+ "regles_comptables": "aucune : obligations inscrites « à confirmer », aucun choix ni calcul changé",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 65 : juger par un relecteur neuf, coche seulement s'il dit « pro » ; corriger dans config/mesures-2026.json ce que ce relecteur a trouvé oublié : CA3 et DAS2 de la LMNP, annexes de la 2042 sans liste, textes « hors lot » périmés",
+    "fait": true,
+    "preuve": "config/mesures-2026.json ; tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » ; tests/mesures-2026.test.js, essai « e65-oublis : liste de cases partielle ou absente… » ; docs/lots/LOT-e65-oublis-relecture.md"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "LMNP en franchise de TVA, commissions d'une plateforme étrangère facturées sans TVA",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… »"
+   },
+   {
+    "cas": "LMNP qui paie des conciergeries et des gérants : DAS2",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… »"
+   },
+   {
+    "cas": "Ligne du calendrier ajoutée plus tard pour la CA3 ou la DAS2 de la LMNP (étape 82)",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » (ligne fictive refusée)"
+   },
+   {
+    "cas": "Autre déclaration rangée sans échéance ni ligne du calendrier",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » (Chelsy refusée)"
+   },
+   {
+    "cas": "2777 de décembre 2026, due en janvier 2027",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : liste de cases partielle ou absente… »"
+   },
+   {
+    "cas": "2044, DRI, 3916 : annexes sans liste de cases",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : liste de cases partielle ou absente… »"
+   },
+   {
+    "cas": "Contrôle de format : fait pour la liasse IS, pas pour les autres",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : liste de cases partielle ou absente… »"
+   },
+   {
+    "cas": "Commissions de 2026 sans TVA : CA3 de 2026, au mois ou au trimestre, déjà échues (CGI art. 287)",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » (periode2026)"
+   },
+   {
+    "cas": "Ligne LMNP ajoutée aux échéances du calendrier sans être inscrite dans sa liste de déclarations",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » (recherche dans toutes les échéances)"
+   },
+   {
+    "cas": "2065 réduite au cadre C, 2033-F et G, 2065-bis, 2086, 3916-bis",
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : liste de cases partielle ou absente… »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": {
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » : message qui nomme la déclaration"
+   },
+   "service_sature": {
+    "fait": true,
+    "preuve": "sans objet : aucun appel réseau dans config/mesures-2026.json ni son test"
+   },
+   "donnee_absente": {
+    "fait": true,
+    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » : « à confirmer » exigé"
+   }
+  },
+  "tests": "suite complète sur le contenu du commit relu (fusion ebfe64b8, fichiers identiques) : premier passage lancé avant « bash tests/syntaxe.sh » (réglages d'essai pas écrits), 153 échecs pour cette seule cause ; les 97 fichiers concernés relancés après : 1046 réussis, 0 échec, 164 sautés ; tous les autres étaient réussis ; eslint, tsc et contrôles d'écran à 0",
+  "retour_arriere": "git revert ; rien en base",
+  "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus « sans test »"
+ },
+ "base": "bee058b7edd97f1467701f5754ce5c49a0018979",
+ "relu": "303d0f231070ea4da820ea531d40226be16177d6",
+ "rapport": "docs/lots/LOT-e65-oublis-relecture.md",
+ "rapport_sha256": "6069fa4190de0f3438a68058e70cfdcb785d99f55a6547f1c7d2598f08e42daa"
+}
