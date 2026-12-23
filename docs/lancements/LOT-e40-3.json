@@ -1,0 +1,73 @@
+{
+  "lot": "e40-3",
+  "demande": [
+    "Signalé par le fil « Préparer les prochains calculs LMNP 2025 » : la case 5NZ, attendue par l'étape 40, n'existe sur aucun des quatre imprimés 2042 des revenus 2025 ; le déficit de location meublée y serait en 5NY. Vérifie-le toi-même sur les PDF officiels (2042 C PRO et sa notice), sur la déclaration 2025 déposée et sa rectificative du 30/11. Si c'est confirmé, corrige le code et le test en petit lot relu, et dis-moi si un montant affiché change. Aucune déclaration n'est à refaire.",
+    "Ce lot : retirer 5NZ de la liste fermée de l'action 40 (config/perso.json papiersFiscaux.declaration.actions.40), de la liste « en attente de l'étape 29 » du jeu « cases40 » (compta/faits/cases40.js, version cases40-v3), des textes du jeu et des tests (tests/e40-cases.test.js ; exception 5NZ de IMP-5 dans tests/imprimes-2026.test.js retirée)"
+  ],
+  "existant": "Vérifié le 23/12 dans ce fil, sans écrire de montant : (1) imprimés officiels rangés (refaire-zero/imprimes-2026, téléchargés sur le site public le 23/12) : 2042, 2042 C, 2042 C PRO et 2042 RICI des revenus 2025 lus en texte, aucun « 5NZ » ; 2042 C PRO, location meublée non professionnelle régime réel : « Revenus imposables cas général » 5NA/5OA/5PA, « Déficits cas général » 5NY/5OY/5PY ; notice 2041-NOT 2026 : « Indiquez les déficits de 2025 cases 5NY à 5PY ». (2) déclaration 2025 déposée, faits « declaration » en base : seule 5NA est imprimée parmi les 5N*. (3) rectificative du 30/11 : aucun PDF rangé (dépôt prouvé par le mail DGFiP, contenu vu à l'écran seulement) : non vérifiée. Le lot e65-imprimes avait déjà noté 5NZ absente (exception dans IMP-5). 5NZ venait d'anciens imprimés (déficit sans centre de gestion agréé, d'après une note de recherche du dépôt ; non vérifié sur un imprimé ancien). compta/faits/statut-bic.js cite aussi 5NZ (fichier du lot A-5c, fil LMNP) : non modifié, sans effet tant que 5NZ n'est jamais imprimée.",
+  "preuve_de_fin": "tests/e40-cases.test.js : liste de l'action 40 sans 5NZ ; 5NA et 5NY à prouver « en attente de l'étape 29 », même imprimées ; ATTENTE_29 = 5NA, 5NY ; « pas_finie » ne cite plus 5NZ ; tests/imprimes-2026.test.js IMP-5 passe sans exception 5NZ (il échouerait si 5NZ revenait dans config/perso.json) ; npm test 0 échec ; après mise en ligne et passage du robot par le fil sécurité : jeu « cases40 » 2025 lu en lecture seule, une case de moins, aucun montant changé.",
+  "cas_reels": [
+    {
+      "cas": "Déclaration 2025 déposée réelle : 5NA imprimée, ni 5NY ni 5NZ imprimées",
+      "attendu": "5NA et 5NY « en attente de l'étape 29 » ; plus de ligne 5NZ ; le jeu « cases40 » 2025 passe de 21 à 20 cases, attente29 de 3 à 2 et « à prouver » baisse de 1 ; aucun montant affiché ne change (5NZ n'a jamais eu de valeur)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Exercice en déficit de location meublée non professionnelle : 5NY imprimée (déficit de l'exercice ; les déficits reportés sont en 5GA à 5GJ)",
+      "attendu": "5NY à prouver « en attente de l'étape 29 », comme avant",
+      "piege": false,
+      "probabilite": "possible, seulement si l'exercice est en déficit"
+    },
+    {
+      "cas": "Ancienne déclaration (imprimé d'avant la suppression du centre de gestion agréé) qui imprime 5NZ",
+      "attendu": "le jeu « declaration » la met à prouver « imprimée mais dans aucune action (40 ou 41) : à classer » ; jamais comptée juste ni ignorée",
+      "piege": true,
+      "probabilite": "faible (l'appli juge 2025 et après)"
+    },
+    {
+      "cas": "Rectificative du 30/11 pas rangée en PDF",
+      "attendu": "rien de changé : le jeu lit la déclaration déposée rangée ; la rectificative reste « non vérifiée » dans le compte rendu",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Quelqu'un remet 5NZ dans config/perso.json",
+      "attendu": "IMP-5 échoue : 5NZ n'est sur aucun imprimé des revenus 2025",
+      "piege": true,
+      "probabilite": "faible"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucune lecture nouvelle ; une déclaration illisible reste traitée comme avant (case illisible = à prouver)",
+    "service_sature": "sans objet : aucun appel nouveau ; le jeu se recalcule au prochain passage du robot, l'ancien jeu reste si la base est en panne",
+    "donnee_absente": "sans objet : liste fermée seulement ; déclaration absente = « rien à juger » comme avant"
+  },
+  "avis_avant_code": {
+    "relecteur": "a4f53606679fd7790 (agent sonnet indépendant, lecture seule)",
+    "verdict": "pro",
+    "avis": "Absence de 5NZ confirmée sur les imprimés 2042 et la notice des revenus 2025 ; le déficit de location meublée non professionnelle est en 5NY/5OY/5PY. Les cas et les pannes couvrent le lot ; une case imprimée hors liste reste signalée « à classer ». Réserves faibles : 5NY porte le déficit de l'exercice et non les reports, et le compteur « à prouver » baisse aussi de 1 (repris ci-dessus). La déclaration en base et la rectificative n'ont pas été vérifiées par le relecteur."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots e40-1 et e40-2 en ligne (main contient dad5fd87) ; imprimés officiels 2026 rangés et lus le 23/12"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "cases40.js, tests/e40-cases.test.js et tests/imprimes-2026.test.js : fichiers de ce fil ; config/perso.json : une seule valeur de la liste de l'action 40, tenue par ce fil ; statut-bic.js non touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "imprimés officiels lus dans les fichiers du projet ; faits « declaration » lus en base par une requête filtrée par préfixe"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "une case de moins dans une liste fermée : aucune règle de calcul ni montant ne change ; la liste de l'action 41 et l'imputation de l'étape 29 ne sont pas touchées"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; jeux en ajout seul"
+    }
+  }
+}
