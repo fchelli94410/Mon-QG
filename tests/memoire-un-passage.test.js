@@ -23,6 +23,7 @@ function lancer(nom, reponses) {
   reponses.forEach((r, i) => fs.writeFileSync(path.join(d, `r${i + 1}`), r === null ? '' : JSON.stringify(r)));
   fs.writeFileSync(path.join(d, 'scripts/lire-qg.sh'), `n=$(($(cat ${d}/n 2>/dev/null || echo 0) + 1)); echo $n > ${d}/n; f=${d}/r$n; [ -f "$f" ] || f=${d}/r${reponses.length}; [ -s "$f" ] || exit 1; cat "$f"\n`);
   fs.writeFileSync(path.join(d, 'bin/sleep'), '#!/bin/sh\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(d, 'bin/date'), '#!/bin/sh\necho 19\n', { mode: 0o755 }); // l'heure du départ : aucune étape ne se saute à cette heure
   const r = spawnSync('bash', ['-e', '-c', etape(nom)], { cwd: d, encoding: 'utf8', env: { ...process.env, PATH: path.join(d, 'bin') + ':' + process.env.PATH } });
   const appels = Number(fs.existsSync(path.join(d, 'n')) ? fs.readFileSync(path.join(d, 'n'), 'utf8') : 0); fs.rmSync(d, { recursive: true, force: true });
   return { appels, code: r.status, sortie: r.stdout + r.stderr };
@@ -63,6 +64,11 @@ test('C197 : toutes les attentes ouvertes sont vues le même soir, par paquets',
   assert.equal(bloque.appels, 2); assert.match(bloque.sortie, /::warning::attentes : 18 pas vues/);
   const panne = lancer(ATT, [{ vues: 12, ouvertes: 30 }, null]);
   assert.deepEqual([panne.appels, panne.code], [2, 0]); assert.match(panne.sortie, /pas de réponse valable[\s\S]*18 pas vues/);
+});
+
+test('C197 : à 19 h UTC, les compteurs du jour sont bien demandés', () => {
+  const r = lancer('Compteurs de la nuit et tirage du mois', [{ ok: true, jour: '2030-01-02', place: { ok: true } }]);
+  assert.deepEqual([r.appels, r.code], [1, 0]); assert.match(r.sortie, /mesures : .*2030-01-02/);
 });
 
 test('C197 : le serveur dit combien d’attentes sont ouvertes ; le délai du job couvre le pire cas', () => {

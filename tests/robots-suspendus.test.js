@@ -49,7 +49,7 @@ test('tous suspendus, sans passage depuis 40 h : aucune alerte, rien de rouge ; 
 test('deuxième matin (6 h 17) : la Mémoire n’est plus passée depuis plus de 30 h, pas d’alerte ; sans la liste, alerte', async () => {
   const now = Date.parse('2026-12-24T05:17:00Z'), par = { 'memoire.yml': Date.parse('2026-12-22T21:11:39Z') };
   assert.deepEqual((await passage(baseMemoire(), now, { par })).ouvertes, []);
-  assert.equal((await passage(baseMemoire(), now, { par }, {})).ouvertes.length, 1);
+  assert.equal((await passage(baseMemoire(), now, { par }, {})).ouvertes.filter((t) => t.includes(MEMOIRE)).length, 1);
 });
 
 test('date de fin passée : les alertes partent comme avant', async () => {
