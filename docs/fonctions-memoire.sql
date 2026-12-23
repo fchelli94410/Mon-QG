@@ -1,6 +1,6 @@
 -- Texte complet de toutes les fonctions qg_* de la base (Supabase / Postgres), copié de la vraie base le 04/12/2026 (qg_chercher : refait le 22/12/2026, C184 et C186).
 -- Chaque nuit, le robot de sauvegarde compare ce fichier au texte renvoyé par la base (fonction qg_definitions,
--- scripts/comparer-fonctions.mjs) : la moindre différence = tâche « Robot en panne », avec le texte de la base à recopier ici.
+-- scripts/comparer-fonctions.mjs) : la moindre différence = tâche « Robot en panne » ; le texte à recopier ici se lit dans la base (journal public : noms seulement, 22/12).
 -- tests/schema.test.js vérifie aussi que les signatures restent celles de api/_schema.js. Pour recréer les fonctions : exécuter ce fichier
 -- dans Supabase › SQL Editor (create or replace : rien n'est effacé). Après une modification dans Supabase, recopier ici.
 

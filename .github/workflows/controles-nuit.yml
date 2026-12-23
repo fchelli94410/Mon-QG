@@ -64,8 +64,8 @@ jobs:
           # échec de l'appel ou réponse illisible = robot rouge ; tirage pas « ok » = une tâche du mois pour Franck (côté serveur)
           # 07/12 : la réponse d'erreur est montrée (avant : HTTP 500 sans la raison)
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 180 --chemin '/api/home?op=garde&quoi=controle-du-controle') || { echo "contrôle du contrôle en échec : $R"; exit 1; }
-          echo "$R" | jq -c '{deja, mois, population, ecarts, non_reverifiables, ok, problemes}'
-          echo "$R" | jq -e 'has("mois") and has("ok")' > /dev/null
+          echo "contrôle du contrôle : $(echo "$R" | bash scripts/public.sh '{deja, mois, population, ecarts, non_reverifiables, ok, problemes} | map_values(sur)')"
+          echo "$R" | jq -e 'has("mois") and has("ok")' > /dev/null 2>&1 || { echo "::error::contrôle du contrôle : réponse illisible"; exit 1; }
       - name: Contrôle de bout en bout (écrans, calculs, ce qui manque)
         if: ${{ !cancelled() }} # 06/12 (V8) : jamais sauté si l'étape d'avant échoue (le robot reste rouge quand même)
         run: |
@@ -76,10 +76,8 @@ jobs:
           # la compta est refaite depuis la banque, ses contrôles seront ceux des étapes du plan. Reste la partie 1 (écrans, base).
           for P in 1; do
             R=$(bash scripts/lire-qg.sh --raison --budget 180 --chemin "/api/home?op=garde&quoi=controle&partie=$P" || true)
-            echo "$R" | jq -e '.controles' >/dev/null 2>&1 || R='{"ok":false,"rates":["partie '"$P"' : réponse illisible ou coupée : '"$(echo "$R" | head -c 260 | tr -d '"\\\n')"'"]}'
-            echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok " + (.erreur // "") else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
-            echo "$R" | jq -r '.lents[]? | "::warning::\(.)"'
-            [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "::error::contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"; OK=0; }
+            echo "$(echo "$R" | bash scripts/public.sh 'controles, lentes')"
+            [ "$(echo "$R" | jq -r 'type == "object" and .ok == true and (.controles | type == "array" and length > 0)' 2>/dev/null)" = "true" ] || { echo "::error::contrôle raté, partie $P : $(echo "$R" | bash scripts/public.sh ratees)"; OK=0; }
           done
           [ "$OK" = 1 ]
       # 18/12 (étape 0, docs/PLAN-RECONSTRUCTION.md) : étape « Papiers attendus jamais demandés » (appel « papiers » de la garde) coupée :
@@ -92,13 +90,13 @@ jobs:
         run: |
           OK=1
           # sociétés à question lues dans config/gestion.json (« questionBoite ») ; liste illisible = rouge
-          L=$(bash scripts/lire-qg.sh --delai 30 --budget 120 --chemin '/api/home?op=garde&quoi=boite' | jq -r '.societes[]?' 2>/dev/null || true)
+          L=$(bash scripts/lire-qg.sh --delai 30 --budget 120 --chemin '/api/home?op=garde&quoi=boite' | jq -r '.societes[]? | strings | select(test("\\A[a-z0-9_-]+\\z"))' 2>/dev/null || true) # écrits au journal : identifiants seulement
           [ -n "$L" ] || { echo "::error::boîte : liste des sociétés illisible"; exit 1; }
           for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
             for S in $L; do
               R=$(bash scripts/lire-qg.sh --une-fois --raison --budget 100 --chemin "/api/home?op=garde&quoi=boite&societe=$S&an=$A" || true)
-              echo "$R" | jq -c '{societe, an, ok, posees, completees, suivi, annee_validee, erreur, ms}' 2>/dev/null || echo "boîte $S $A : réponse illisible : $(echo "$R" | head -c 200)"
-              [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::boîte $S $A : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; OK=0; }
+              echo "boîte $S $A : $(echo "$R" | bash scripts/public.sh '({ok, posees, completees, annee_validee, ms} | map_values(sur)) + {suivi: (.suivi | compteurs(["a_classer", "recents", "fiche_attendue", "deja_en_question", "questions", "au_prochain_passage"])), retenues: (.suivi.retenues_plafond? | compteurs(["ouvertes_autres", "gardees", "pas_claires"])), pas_posees: (.suivi.pas_posee? | if type == "object" then ([.[] | numbers] | add // 0) else sur end)}')"
+              [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::boîte $S $A : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; OK=0; }
             done
           done
           [ "$OK" = 1 ]
@@ -106,36 +104,34 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 180 --chemin '/api/home?op=garde&quoi=rib' || true)
-          echo "$R" | jq -c '{ok, rib, creees, fermees, majs, ms, erreurs}' 2>/dev/null || echo "rib : réponse illisible : $(echo "$R" | head -c 200)"
-          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::RIB : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+          echo "rib : $(echo "$R" | bash scripts/public.sh '{ok, rib, creees, fermees, majs, ms, erreurs} | map_values(sur)')"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::RIB : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
       - name: Séance des codes SMS → tâche datée une semaine avant (COL7, point 4)
         if: ${{ !cancelled() }}
         run: |
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 180 --chemin '/api/home?op=garde&quoi=seance' || true)
-          echo "$R" | jq -c '{ok, seances, retirees, inactif}' 2>/dev/null || echo "seance : réponse illisible : $(echo "$R" | head -c 200)"
-          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Séance codes : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+          echo "séance : $(echo "$R" | bash scripts/public.sh '{ok, seances, retirees, inactif} | map_values(sur)')"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Séance codes : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
       - name: Boîtes lues en IMAP, lecture seule → pièces jointes rangées dans OneDrive (point 9, cf@fci-consulting.fr)
         if: ${{ !cancelled() }}
         run: |
           R=$(bash scripts/lire-qg.sh --une-fois --raison --budget 100 --chemin '/api/home?op=garde&quoi=imap' || true)
-          echo "$R" | jq -c '.boites[]? | {boite, ok, attente, mails, ranges: (.ranges // [] | length), deja, reste, laisses, erreurs, message}' 2>/dev/null || echo "imap : réponse illisible : $(echo "$R" | head -c 200)"
-          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::IMAP : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+          echo "imap, une ligne par boîte : $(echo "$R" | bash scripts/public.sh '.boites // [] | .[] | {ok, attente, mails, ranges, deja, reste, laisses, erreurs, message: (.message != null)} | map_values(sur)')"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::IMAP : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
       - name: Factures cherchées depuis chaque paiement à justifier (recherche ciblée dans Outlook, 08/12)
         if: ${{ !cancelled() }}
         run: |
           R=$(bash scripts/lire-qg.sh --une-fois --raison --budget 100 --chemin '/api/home?op=garde&quoi=cibler' || true)
-          echo "$R" | jq -c '{an, cherches, ranges: (.ranges // [] | length), pistes: (.pistes // [] | length), rien, reportes, reste, message}' 2>/dev/null || echo "cibler : réponse illisible : $(echo "$R" | head -c 200)"
-          echo "$R" | jq -r '.ranges[]? | "RANGÉ | \(.debit) | \(.dossier)/\(.nom)"' 2>/dev/null || true
-          echo "$R" | jq -r '.pistes[]? | "PISTE | \(.debit) | \(.pourquoi) | \(.mails | length) mail(s)"' 2>/dev/null || true
-          echo "$R" | jq -r '.erreurs[]? | "ERREUR | \(.)"' 2>/dev/null || true
-          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Factures ciblées : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
+          # des nombres seulement : le détail (paiement, fichier) reste dans l'état gardé en base par la recherche (cibler:<année>)
+          echo "cibler : $(echo "$R" | bash scripts/public.sh '{an, cherches, ranges, pistes, rien, reportes, reste, erreurs, message: (.message != null)} | map_values(sur)')"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Factures ciblées : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
       - name: Robots du PC à la version en ligne (D479), alerte sinon
         if: ${{ !cancelled() }}
         run: |
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 100 --chemin '/api/home?op=garde&quoi=robots-pc' || true)
-          echo "$R" | jq -c '{ok, robots}' 2>/dev/null || echo "robots-pc : réponse illisible : $(echo "$R" | head -c 200)"
-          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Robots du PC : $(echo "$R" | jq -r '.erreur // .message // "réponse illisible"' 2>/dev/null || echo 'réponse illisible')"; exit 1; }
-          [ "$(echo "$R" | jq -r .robots.ok)" = "true" ] || echo "::warning::Robots du PC : $(echo "$R" | jq -r .robots.detail)"
+          echo "robots-pc : $(echo "$R" | bash scripts/public.sh '{ok: (.ok | sur), robots: (.robots | compteurs(["ok", "enService"]))}')"
+          [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { echo "::error::Robots du PC : $(echo "$R" | bash scripts/public.sh '.erreur // .message | raison')"; exit 1; }
+          [ "$(echo "$R" | jq -r .robots.ok 2>/dev/null)" = "true" ] || echo "::warning::Robots du PC : pas à la version en ligne, ou pas passés (détail dans l'alerte de l'appli)"
       - name: Texte des fonctions de la base = docs/fonctions-memoire.sql
         if: ${{ !cancelled() }}
         run: |
@@ -171,6 +167,6 @@ jobs:
           echo "écran : $Q"
           A=(--data-urlencode "op=garde" --data-urlencode "quoi=$Q" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN")
           # reprise partagée ; copie du dépôt ratée = appel direct, l'alerte part quand même
-          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}"
+          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}" > /dev/null
           else JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
+            curl -sS --fail -o /dev/null --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi

@@ -121,10 +121,10 @@ test('POST : même corps au second essai, jamais dans l’adresse ; autre chemin
   assert.deepEqual([s.code, s.vus.jeton.length, s.vus.qg[0].auth], [0, 0, undefined]);
 });
 
-test('--raison : code et message du serveur, coupé à 200 signes ; jamais le jeton', async () => {
+test('--raison : code et phrase fixe, jamais le message du serveur (journaux publics, 22/12) ni le jeton', async () => {
   const r = await lancer({ options: ['--raison', '--essais', '1'], qg: [[500, JSON.stringify({ ok: false, message: 'papiers trop lents ' + 'x'.repeat(400) })]] });
   const d = JSON.parse(r.sortie);
-  assert.equal(r.code, 1); assert.equal(d.ok, false); assert.match(d.erreur, /HTTP 500.*papiers trop lents/); assert.ok(d.erreur.length < 290);
+  assert.equal(r.code, 1); assert.equal(d.ok, false); assert.match(d.erreur, /HTTP 500\) : trop lent$/); assert.doesNotMatch(r.sortie + r.erreur, /papiers|xxx/);
   assert.ok(!(r.sortie + r.erreur).includes('jeton-valable'));
 });
 
