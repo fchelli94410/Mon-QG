@@ -69,7 +69,7 @@ test('G2 : la projection applique la règle des 10 ans comme le moteur principal
 });
 
 test('M3 : date d\'une ligne RÉGLÉ jamais future, jamais impossible', () => {
-  const fiches = [{ titre: 'Outils LMNP', fiche: { ou: 'RÉGLÉ 26/12 : écart 1 243,56 € corrigé', histo: ['RÉGLÉ : provision 12/2025 de 2 345,67 € annulée'] } }];
+  const fiches = [{ titre: 'Outils LMNP', fiche: { ou: 'RÉGLÉ 26/12 : écart 1 243,56 € corrigé', histo: ['RÉGLÉ : provision 12/2025 de 2 345,67 € annulée'] } }]; // inventé
   const e = entreesDepuisFiches(fiches, { annee: 2026, aujourdhui: '2026-12-04' });
   assert.deepEqual(e.map((x) => x.date), ['2025-12-26']);
   assert.equal(dateReglee('RÉGLÉ 03/12 : 2 500 €', 2026, '2026-12-04'), '2026-12-03');

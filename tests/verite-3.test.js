@@ -133,11 +133,11 @@ test('3e relecture 5 : traiteParNote compare aussi la clé ou le libellé (une n
   assert.deepEqual(chiffresARelire({ annee2025: [rfr] }, { annee2025: { avis: { avance: 2837 } } }).map((c) => [c.cle, c.libelle]), [['avis.avance', 'Montant de votre avance']], '6e relecture : clé ET libellé réel');
 });
 
-test('3e relecture 6 : le lecteur de montants ne colle pas deux nombres et lit « 2,837.00 »', () => {
+test('3e relecture 6 : le lecteur de montants ne colle pas deux nombres et lit « 2,837.00 »', () => { // inventé
   assert.deepEqual(montantsDuTexte('abattement 2 500 100 %'), [250000]);
   assert.deepEqual(montantsDuTexte('Nombre de parts 2 837 €'), [83700]);
-  assert.deepEqual(montantsDuTexte('Total 2,837.00'), [283700]);
-  assert.deepEqual(montantsDuTexte('Avance 2 837 € ; 2837,00 ; 2.837 ; 24 784 ; -163 ; 12,5'), [1250, 16300, 283700, 2478400]);
+  assert.deepEqual(montantsDuTexte('Total 2,837.00'), [283700]); // inventé
+  assert.deepEqual(montantsDuTexte('Avance 2 837 € ; 2837,00 ; 2.837 ; 24 784 ; -163 ; 12,5'), [1250, 16300, 283700, 2478400]); // inventé
   assert.deepEqual(montantsDuTexte('revenus 2025 ; 94410 Saint-Maurice ; 2025 € ; 2030,00'), [202500, 203000]);
 });
 

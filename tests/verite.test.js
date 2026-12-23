@@ -91,15 +91,15 @@ test('V1 : noter_chiffre sans source est refusé, rien n’est écrit', async ()
 });
 
 test('2e relecture 1 (GRAVE) : le montant doit figurer dans le texte de la pièce ; deux fois le même faux nombre ne passe pas', async () => {
-  assert.deepEqual(montantsDuTexte('Avance 2 837 € ; 2837,00 ; 2.837 ; 24 784 ; -163 ; 12,5'), [1250, 16300, 283700, 2478400]);
+  assert.deepEqual(montantsDuTexte('Avance 2 837 € ; 2837,00 ; 2.837 ; 24 784 ; -163 ; 12,5'), [1250, 16300, 283700, 2478400]); // inventé
   const d = depot();
   // l'avis dit 2 837 ; Claude tape 2873 deux fois : refusé, rien n'est écrit, la case ne passe pas au vert
   const faux = await noter(d, { montant: 2873, montant_relu: 2873, empreinte: SHA });
   assert.match(faux.erreur, /montant 2873 absent du texte de la pièce/);
   assert.equal(d.etat.has('chiffres_connus'), false);
   assert.notEqual(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
-  // le bon montant (écrit 2837 ou « 2 837,00 ») : prouvé
-  const bon = await noter(d, { montant: '2 837,00', montant_relu: 2837, empreinte: SHA });
+  // le bon montant (écrit 2837 ou « 2 837,00 ») : prouvé // inventé
+  const bon = await noter(d, { montant: '2 837,00', montant_relu: 2837, empreinte: SHA }); // inventé
   assert.equal(bon.prouve, true);
   assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
 });
@@ -167,7 +167,7 @@ test('D45 : un caractère nul dans le texte d’un PDF n’empêche plus de gard
 });
 
 test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) ; une lecture en échec n’a pas d’empreinte', async () => {
-  const buf = pdfTexte('Impot sur le revenu 2026 : Avance de janvier : 2 837,00 EUR et revenu fiscal 24 784 EUR');
+  const buf = pdfTexte('Impot sur le revenu 2026 : Avance de janvier : 2 837,00 EUR et revenu fiscal 24 784 EUR'); // inventé
   const d = depot();
   const r = await avecOneDrive('Avis IR 2026.pdf', 'application/pdf', buf, () => lirePieceJointe('T', { fichier: '31 - Impots/Avis IR 2026.pdf' }, d.m));
   const sha = createHash('sha256').update(buf).digest('hex');

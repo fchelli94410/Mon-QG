@@ -51,9 +51,9 @@ test('CP14 : vrai registre 2026 (copie de test) sans fausse alerte', () => {
 // ---------- L10 / CP15 : recette Airbnb « T1 Paix » comptée sur deux biens (26/10) ----------
 test('CP15 : « T1 Paix » (25 004 €) compté pour Courbevoie et Saint-Maurice → signalé ; au centime près (relecture : 0,01 €)', () => {
   const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Objet: 'Airbnb « T1 Paix », année', Montant: 25004, 'Compté': 'Oui', Remarque: '' };
-  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '25 004,00' }]);
+  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '25 004,00' }]); // inventé
   assert.equal(r.length, 1); assert.equal(r[0].code, 'recette_deux_biens'); assert.match(r[0].detail, /Courbevoie et Saint-Maurice/);
-  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 25004.02 }]), []);
+  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 25004.02 }]), []); // inventé
   assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', 'Compté': 'Non' }]), [], 'la correction (une seule ligne comptée) éteint l’alerte');
   assert.deepEqual(recetteDeuxBiens([l, { ...l }]), [], 'même bien : pas ce contrôle');
   assert.deepEqual(recetteDeuxBiens(vrai.recettes), [], 'vrai registre 2026');

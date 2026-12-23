@@ -18,7 +18,7 @@ test('BLOQUANT D349 : 5 parts d’une facture (5 biens, même fournisseur, même
 
 test('BLOQUANT D349 : somme fausse, débit qui ne nomme pas le fournisseur, débit hors fenêtre, une seule ligne ou un seul bien → jamais', () => {
   const L = BIENS.map((b) => part(b));
-  assert.notEqual(relierPaiements({ lignes: L, debits: [deb('2031-04-20', 1127.99)], an: 2031 }).get('A').comment, 'somme', 'somme fausse');
+  assert.notEqual(relierPaiements({ lignes: L, debits: [deb('2031-04-20', 1127.99)], an: 2031 }).get('A').comment, 'somme', 'somme fausse'); // inventé
   assert.notEqual(relierPaiements({ lignes: L, debits: [deb('2031-04-20', 1128, 'Prlv autre')], an: 2031 }).get('A').comment, 'somme', 'nom absent');
   assert.notEqual(relierPaiements({ lignes: L, debits: [deb('2031-09-20', 1128)], an: 2031 }).get('A').comment, 'somme', 'hors fenêtre');
   const memeBien = [{ ...part('A'), id: 'a1' }, { ...part('A'), id: 'a2' }];

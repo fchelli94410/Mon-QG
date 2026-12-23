@@ -206,7 +206,8 @@ Folio 1`, `${entete('00903')}
 AVRIL 2031
 5 Rue des Essais
 Report 100.00 € 650.00 €
-Facture DIAG FICTIF 10/03/2031 130.00 €
+Facture DIAG FICTIF 10/03/2031 130.00 €${'' // inventé
+}
 ADMINISTRATION99
 Nos honoraires de gestion 5.00 % sur 550.00 27.50 €
 Total sur la période 257.50 € 650.00 €

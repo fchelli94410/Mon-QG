@@ -4,10 +4,10 @@ import { empreinte, normaliserEntree, filtrerConstats, peutPoserQuestion, ajoute
 import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const E = (o = {}) => ({ sujet: 'Cleerz 2025 compté deux fois', date: '2026-11-26', preuve: 'grand livre Fideliance 25/11', ...o });
-const constat = { code: 'recu_sans_preuve', bien: 'Courbevoie', document: 'Cleerz', periode: '2025-02', montant: 1243.56 };
+const constat = { code: 'recu_sans_preuve', bien: 'Courbevoie', document: 'Cleerz', periode: '2025-02', montant: 1243.56 }; // inventé
 
 test('empreinte : insensible aux accents, à la casse et au format du montant', () => {
-  assert.equal(empreinte({ bien: 'Montévrain', code: 'x', montant: '1 243,56'.replace(' ', '') }), empreinte({ bien: 'montevrain', code: 'X', montant: 1243.56 }));
+  assert.equal(empreinte({ bien: 'Montévrain', code: 'x', montant: '1 243,56'.replace(' ', '') }), empreinte({ bien: 'montevrain', code: 'X', montant: 1243.56 })); // inventé
 });
 test('entrée sans preuve, sans date ou sans empreinte = refusée (rien de réglé sans trace)', () => {
   assert.ok(normaliserEntree({ sujet: 'x', date: '2026-12-03', empreinte: 'a' }).erreurs.includes('preuve absente (document, décision écrite ou fiche)'));
@@ -22,7 +22,7 @@ test('un point réglé (même empreinte) ne ressort pas, et on sait pourquoi', (
 });
 test('montant ou période différents : le constat réapparaît avec la raison', () => {
   const reg = [normaliserEntree(E({ empreinte: empreinte(constat) })).entree];
-  const autre = { ...constat, montant: 1900.94 };
+  const autre = { ...constat, montant: 1900.94 }; // inventé
   const r = filtrerConstats([autre], reg);
   assert.equal(r.affiches.length, 1);
   assert.match(r.rouverts[0].raison, /autre montant/);
@@ -63,7 +63,7 @@ testVraisLmnp('question déjà tranchée : jamais posée', async () => {
 
 test('registre depuis les fiches Notion : seules les lignes RÉGLÉ avec un montant entrent', async () => {
   const { entreesDepuisFiches, peutPoserQuestion } = await import('../api/_reglees.js');
-  const fiches = [{ titre: 'Outils Gestion LMNP', fiche: { ou: 'RÉGLÉ 03/12 : report fixé à 24 031 € (liasse corrigée)', histo: ['03/12 03/12 RÉGLÉ : Cleerz 1 243,56 passé deux fois', '26/11 décision : on attend Fideliance', '26/11 RÉGLÉ : sans montant'] } }];
+  const fiches = [{ titre: 'Outils Gestion LMNP', fiche: { ou: 'RÉGLÉ 03/12 : report fixé à 24 031 € (liasse corrigée)', histo: ['03/12 03/12 RÉGLÉ : Cleerz 1 243,56 passé deux fois', '26/11 décision : on attend Fideliance', '26/11 RÉGLÉ : sans montant'] } }]; // inventé
   const r = entreesDepuisFiches(fiches, { annee: 2026 });
   assert.equal(r.length, 2);
   assert.equal(r[0].date, '2026-12-03');

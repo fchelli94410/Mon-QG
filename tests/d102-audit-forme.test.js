@@ -35,7 +35,7 @@ test('Résultats : total en haut (même composant que l’Accueil, D106 R1), moi
   const h = V.bilan({ id: 'lmnp' }, { annee: 2040, _photo: p }, ui), t = txt(h);
   assert.match(h, /cf-duo/); assert.doesNotMatch(t, /Total de la location meublée|· registre/);
   assert.match(t, /2 mois, dont 1 incomplet/); assert.doesNotMatch(t, /en vert, \d+ en rouge/);
-  assert.match(t, /la liasse corrigée du cabinet retient −9 873,00 € \(écart de 74,31 €, registre plus bas/); assert.match(t, /La liasse déposée fait foi/);
+  assert.match(t, /la liasse corrigée du cabinet retient −9 873,00 € \(écart de 74,31 €, registre plus bas/); assert.match(t, /La liasse déposée fait foi/); // inventé
   assert.doesNotMatch(t, /déjà rapproché/); // relecture G4 : rien d'affirmé sans le lire
   assert.doesNotMatch(t, /[Tt]ouche /);
 });
@@ -66,7 +66,7 @@ test('Bilan comptable : aucun texte technique (chemin, outil, moteur, prénom) ;
   assert.doesNotMatch(h, /<th>Cumul déduit<\/th>/); assert.match(txt(h), /Cumul déduit par appartement : pas encore disponible/); // D106 (B7)
   // liasse du cabinet lue : note sous le tableau
   const b2 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2403100, ecart: 7431 } } };
-  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet : 24 031,00 € reportés.*le registre en compte 74,31 € de plus.*la liasse déposée fait foi/);
+  assert.match(txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b2 }, ui)), /Liasse du cabinet : 24 031,00 € reportés.*le registre en compte 74,31 € de plus.*la liasse déposée fait foi/); // inventé
   // relecture G3 : écart inconnu = « à vérifier », jamais « égal au registre »
   const b3 = { ...b, amortissements: { ...b.amortissements, cabinet: { reportFin: 2403100, ecart: null } } };
   const t3 = txt(V.comptable({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, _bilan: b3 }, ui));

@@ -253,8 +253,8 @@ test('G1 : ligne de liasse en centimes affichée en euros (−9 804 € / −9 8
     d2042: { resume: { egaux: 2, expliques: 0, aExpliquer: 1 }, lignes: [{ case: '5GF', nous: 8377, declare: 8254, ecart: 123, etat: 'a_expliquer' }] } } };
   const h = vue.pieces({ texte: 'définitives', liens: [{ id: 'fec', titre: 'FEC', format: 'x', lien: '/x' }] }, c, ui);
   const ligne = (/** @type {string} */ cle) => (h.split('<tr>').find((x) => x.includes(`<td>${cle}`)) || '');
-  assert.match(ligne('b.310'), /<td>-9 804,00 €<\/td><td>-9 873,00 €<\/td><td class="bc-rouge">69,00 €<\/td>/);
-  assert.match(ligne('5GF'), /<td>8 377,00 €<\/td><td>8 254,00 €<\/td><td class="bc-rouge">123,00 €<\/td>/, '2042 en euros, pas divisée par 100');
+  assert.match(ligne('b.310'), /<td>-9 804,00 €<\/td><td>-9 873,00 €<\/td><td class="bc-rouge">69,00 €<\/td>/); // inventé
+  assert.match(ligne('5GF'), /<td>8 377,00 €<\/td><td>8 254,00 €<\/td><td class="bc-rouge">123,00 €<\/td>/, '2042 en euros, pas divisée par 100'); // inventé
   assert.match(ligne('164100'), /5 000,00 €/); assert.match(ligne('164100'), /non comparé/); assert.doesNotMatch(ligne('164100'), /bc-rouge|à expliquer/);
   assert.match(h, /<li>FEC : 50 égaux, 1 expliqués, 2 non comparés<\/li>/);
   assert.match(h, /<li>Grand livre : 1 à expliquer<details/, 'trop long : le reste replié');
@@ -305,7 +305,7 @@ test('D106 : statut LMP dit en mots simples, 2042 sans numéros de case quand bl
   assert.match(h, /Fichier des écritures pour l’administration \(FEC\)<\/div><div class="s"><\/div>/); assert.match(h, /Grand livre<\/div><div class="s">Écritures classées par compte · tableur/); assert.doesNotMatch(h, /CSV|texte tabulé/);
   const r = vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN, fiscal: { imposable: 0, ardFin: 2382938, deficitsFin: 2166200 } }, _bilan: b }, ui);
   assert.equal((r.match(/Résultat imposable/g) || []).length, 1, 'B12 : le titre seul, plus d’étiquette répétée');
-  assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 662,00 €/);
+  assert.match(r, /class="cf-2 bc-reports"><div><div class="s">Amortissements reportés sur les années suivantes<\/div><div class="bc-petit">23 829,38 €<\/div><\/div><div><div class="s">Déficits reportés<\/div><div class="bc-petit">21 662,00 €/); // inventé
 });
 
 // D108 (6e passage de forme, L6 à L8) : étapes 4 et 5 en mots simples (sigle entre parenthèses) ; comparaison avec le cabinet :

@@ -94,7 +94,7 @@ test('FC3 : même numéro sur deux formulaires = il faut écrire le formulaire (
 });
 
 test('FC3 : cases lues dans le texte du PDF de la déclaration (lecture mécanique), absentes rendues à part', () => {
-  const t = 'Rémunérations 1GB 28 765\nDéficits 2020 5GF : 8 377,00 €\nCSG 6DE 163';
+  const t = 'Rémunérations 1GB 28 765\nDéficits 2020 5GF : 8 377,00 €\nCSG 6DE 163'; // inventé
   const r = casesDuTexte(t, ['1GB', '5GF', '6DE', '7JW']);
   assert.deepEqual(r.cases, { '1GB': 28765, '5GF': 8377, '6DE': 163 });
   assert.deepEqual(r.nonTrouvees, ['7JW']);

@@ -34,7 +34,7 @@ testD('D197 : un chiffre mal lu par l\'OCR fait refuser le relevé (jamais un mo
 });
 
 test('D197 : la mise en forme de l\'OCR ne touche pas un texte de PDF normal', () => {
-  assert.equal(normaliserOCR('Ancien solde créditeur au 31.12.2024 16 579,59'), 'Ancien solde créditeur au 31.12.2024 16 579,59');
+  assert.equal(normaliserOCR('Ancien solde créditeur au 31.12.2024 16 579,59'), 'Ancien solde créditeur au 31.12.2024 16 579,59'); // inventé
   assert.equal(normaliserOCR('=== OCR ===\n| || Ancien solde créditeur au 31.05.2025 1) 33 619,75 |').split('\n')[1], 'Ancien solde créditeur au 31.05.2025 33 619,75');
   assert.equal(normaliserOCR('=== OCR ===\nLL | Total des opérations 10000,00| |').split('\n')[1], 'Total des opérations 10 000,00');
   assert.equal(normaliserOCR('=== OCR ===\n[11.12 | 11.12 [Intérêts Dat Prof Revenu 5 | | 109,12| O|').split('\n')[1], '11.12 11.12 Intérêts Dat Prof Revenu 5 109,12 ¨');

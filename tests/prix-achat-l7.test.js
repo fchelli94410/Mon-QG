@@ -59,7 +59,7 @@ testD('D95 : un prix faux de 2 € (au-delà de la marge d’1 €) fait passer 
 
 // ---------- Écran Bilan comptable : 2 blocs lus, jamais recalculés ----------
 test('D95 : blocStatut reprend le contrôle LMNP/LMP de l’année tel quel (aucun calcul)', () => {
-  const seuils = [{ code: 'lmp', nom: 'Passage en LMP : recettes 66 398,85 € > 23 000 € et > autres revenus 28 765,00 €', ok: false, bloquant: true }, { code: 'cfe_due', nom: 'CFE due', ok: false, bloquant: false }];
+  const seuils = [{ code: 'lmp', nom: 'Passage en LMP : recettes 66 398,85 € > 23 000 € et > autres revenus 28 765,00 €', ok: false, bloquant: true }, { code: 'cfe_due', nom: 'CFE due', ok: false, bloquant: false }]; // inventé
   const b = blocStatut({ controles: { seuils } });
   assert.equal(b.statut, 'LMP');
   assert.equal(b.ok, false);
@@ -96,7 +96,7 @@ test('D95 : onglet Bilan comptable affiche le statut et le tableau des prix hors
   require('../public/compta-comptable.js');
   const ui = /** @type {any} */ (globalThis).ComptaUI, parcours = /** @type {any} */ (globalThis).ComptaVues.comptable.parcours;
   const base = { an: 2025, etapes: [], documents: { docs: [] } };
-  const h = parcours({ ...base, statut: { statut: 'LMP', ok: false, texte: 'Passage en LMP : 66 398,85 €', aConfirmer: 'À confirmer par le cabinet', regle: 'CGI art. 155, IV' }, composants: [{ bien: 'Arles', ok: true, etat: 'explique', composants: 8544166, prix: 8189000, ecart: 355166, texte: 'x', raison: 'meubles <b>', source: 'acte.pdf', nature: 'acte' }, { bien: 'Saint-Maurice', ok: true, etat: 'ok', composants: 1, prix: 1, texte: 'y', source: 'FEC', nature: 'valeur d’entrée', aConfirmer: 'même écriture' }] }, ui);
+  const h = parcours({ ...base, statut: { statut: 'LMP', ok: false, texte: 'Passage en LMP : 66 398,85 €', aConfirmer: 'À confirmer par le cabinet', regle: 'CGI art. 155, IV' }, composants: [{ bien: 'Arles', ok: true, etat: 'explique', composants: 8544166, prix: 8189000, ecart: 355166, texte: 'x', raison: 'meubles <b>', source: 'acte.pdf', nature: 'acte' }, { bien: 'Saint-Maurice', ok: true, etat: 'ok', composants: 1, prix: 1, texte: 'y', source: 'FEC', nature: 'valeur d’entrée', aConfirmer: 'même écriture' }] }, ui); // inventé
   assert.match(h, /Loueur professionnel ou non \?/); // D107 (K2)
   assert.match(h, /tagr">LMP/);
   assert.match(h, /66 398,85/);

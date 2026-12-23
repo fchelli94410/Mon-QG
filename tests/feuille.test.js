@@ -53,7 +53,7 @@ test('FCR1 : une case sans pièce source → la feuille n’existe pas et dit le
 });
 
 test('FCR2 : un contrôle bloquant rouge empêche la signature, raison donnée', () => {
-  const l = liasse(); l.controles.push({ libelle: '2042 C PRO 0,00 € ≠ 2031 ligne 7 13 285,00 €', ok: false });
+  const l = liasse(); l.controles.push({ libelle: '2042 C PRO 0,00 € ≠ 2031 ligne 7 13 285,00 €', ok: false }); // inventé
   const f = feuille(l);
   assert.equal(f.signable, false);
   assert.match(f.raisons.join(' '), /2042 C PRO/);

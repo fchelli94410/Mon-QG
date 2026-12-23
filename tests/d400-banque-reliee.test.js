@@ -35,7 +35,7 @@ test('BLOQUANT (cas réel du 17/12) : virements à la conciergerie reliés à le
   assert.deepEqual(r.banqueNonReliee.lignes.map((x) => [x.date, x.montant, x.bien]), [['2031-01-19', 68230, 'Beauval'], ['2031-02-17', 84215, 'Beauval']]);
   const al = r.alertes.find((a) => /Beauval : 2 mouvements de banque hors de la trésorerie/.test(a.texte));
   assert.ok(al, 'alerte dite');
-  assert.match(al.detail, /1524,45 €/);
+  assert.match(al.detail, /1524,45 €/); // inventé
   assert.match(al.detail, /19\/01\/2031 CPT/);
   assert.equal(r.mois[0].complet, false, 'janvier incomplet');
   assert.equal(r.mois[1].complet, false, 'février incomplet');

@@ -126,7 +126,7 @@ Total compte 606100 2 977,32 0,00
 Compte 706100 LOYERS ARLES
 Total compte 706100 0,00 4 802,35
 Compte 408100 FACTURES NON PARVENUES
-Total compte 408100 0,00 1 128,00`;
+Total compte 408100 0,00 1 128,00`; // inventé
 
 test('L14 : soldes du grand livre lus compte par compte (débit, crédit)', () => {
   const s = soldesGrandLivre(GL);
@@ -154,9 +154,9 @@ test('L14 : le sens du solde compte : solde inversé = rouge ; solde sans sens �
   const inverse = comparerGrandLivreFEC(soldesGrandLivre('Compte 706100 LOYERS ARLES\nTotal compte 706100 4 802,35 0,00'), fec({ 706100: [0, 480235] }), {});
   assert.deepEqual(inverse.map((x) => [x.etat, x.ok, x.ecart]), [['ecart', false, 960470]], 'débit au grand livre, crédit au FEC');
   const un = (t) => comparerGrandLivreFEC(soldesGrandLivre(`Compte 408100 FNP\nTotal compte 408100 ${t}\nCompte 706100 LOYERS\nTotal compte 706100 0,00 4 802,35`), f, {}).find((x) => x.compte === '408100');
-  assert.deepEqual([un('1 128,00 C').etat, un('1 128,00 Créditeur').etat, un('-1 128,00').etat], ['ok', 'ok', 'ok']);
-  assert.deepEqual([un('1 128,00 D').etat, un('1 128,00 D').ok, un('1 128,00 Débiteur').ecart], ['ecart', false, 225600], 'solde inversé : rouge');
-  assert.deepEqual([un('1 128,00').etat, un('1 128,00').ok, un('1 128,00').bloquant], ['inconnu', false, true], 'sens non écrit : jamais vert');
+  assert.deepEqual([un('1 128,00 C').etat, un('1 128,00 Créditeur').etat, un('-1 128,00').etat], ['ok', 'ok', 'ok']); // inventé
+  assert.deepEqual([un('1 128,00 D').etat, un('1 128,00 D').ok, un('1 128,00 Débiteur').ecart], ['ecart', false, 225600], 'solde inversé : rouge'); // inventé
+  assert.deepEqual([un('1 128,00').etat, un('1 128,00').ok, un('1 128,00').bloquant], ['inconnu', false, true], 'sens non écrit : jamais vert'); // inventé
   assert.equal(un('1 000,00').etat, 'ecart', 'montant différent : rouge même sans sens');
 });
 

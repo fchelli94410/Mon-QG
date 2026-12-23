@@ -15,7 +15,7 @@ function pdf(texte) {
   s += `xref\n0 6\n0000000000 65535 f \n${off.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
   return Buffer.from(s);
 }
-const TEXTE = 'Tableau d amortissement du pret immobilier : echeance du 07/12/2026, interets 316,54, capital restant du 282 712,33, assurance 88,33, montant echeance 1 317,27';
+const TEXTE = 'Tableau d amortissement du pret immobilier : echeance du 07/12/2026, interets 316,54, capital restant du 282 712,33, assurance 88,33, montant echeance 1 317,27'; // inventé
 
 test('PDF avec texte : lu sans service payant, type reconnu', async () => {
   process.env.GEMINI_API_KEY = ''; process.env.ANTHROPIC_API_KEY = '';

@@ -57,7 +57,7 @@ test('débit et crédit sur une même ligne signalés', () => {
 });
 
 test('comparerAvecOutil : zéro écart exigé, un centime suffit', () => {
-  const r = parseFEC(fec([ligne('OD', 3, '681120', 'D', '31574,87', '0'), ligne('OD', 3, '281300', 'A', '0', '31574,87')]));
+  const r = parseFEC(fec([ligne('OD', 3, '681120', 'D', '31574,87', '0'), ligne('OD', 3, '281300', 'A', '0', '31574,87')])); // inventé
   assert.deepEqual(comparerAvecOutil(r, { amort: 3157487 }), []);
   assert.equal(comparerAvecOutil(r, { amort: 3157500 }).length, 1);
 });
@@ -82,7 +82,7 @@ test('propriété : FEC aléatoire équilibré, toute année, toujours ok et som
 import { provisionsDepuisFEC } from '../api/_fec.js';
 test('provisionsDepuisFEC : lit les 408 au crédit, ignore soldes nuls et autres comptes, aucun montant en dur', () => {
   const r = parseFEC(fec([
-    ligne('AC', 1, '606300', 'x', '1128,00', '0'), ligne('AC', 1, '408100', 'FNP CAPEX BILAN 2025', '0', '1128,00'),
+    ligne('AC', 1, '606300', 'x', '1128,00', '0'), ligne('AC', 1, '408100', 'FNP CAPEX BILAN 2025', '0', '1128,00'), // inventé
     ligne('AC', 2, '606300', 'x', '50,00', '0'), ligne('AC', 2, '408200', 'FNP Autre', '0', '50,00'),
     ligne('OD', 3, '408200', 'FNP Autre', '50,00', '0'), ligne('OD', 3, '512000', 'B', '0', '50,00')
   ]));

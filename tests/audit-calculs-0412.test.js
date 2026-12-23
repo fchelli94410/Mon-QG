@@ -189,7 +189,7 @@ test('B7 : versCentimes arrondit pareil un nombre et son texte', () => {
 // ---------- B8 : séparateur des milliers dans la base commune ----------
 test('B8 : « 6.392,00 » lu 6 392 € ; « 6.392 » ambigu refusé et signalé', async () => {
   assert.deepEqual(lireMontantFr('6.392,00'), { n: 6392 });
-  assert.deepEqual(lireMontantFr('3 912,60'), { n: 3912.60 });
+  assert.deepEqual(lireMontantFr('3 912,60'), { n: 3912.60 }); // inventé
   assert.deepEqual(lireMontantFr('1.234.567'), { n: 1234567 });
   assert.match(lireMontantFr('6.392').erreur, /ambigu/);
   const ignorees = [];
