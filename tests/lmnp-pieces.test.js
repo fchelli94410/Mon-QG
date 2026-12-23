@@ -37,7 +37,9 @@ testD('écritures 2026 (toute l’année) : partie double équilibrée, mêmes t
   assert.deepEqual([...new Set(e.ecritures.map((x) => x.journal))].sort(), ['AC', 'AN', 'OD', 'VT']);
   // tout compte utilisé vient du plan comptable ou du FEC de l'an dernier (à-nouveaux)
   const connus = new Set([PLAN.exploitant.compte, PLAN.dotations.compte, ...Object.values(PLAN.recettes).map((x) => x.compte), ...PLAN.charges.regles.map((x) => x.compte),
-    ...Object.values(PLAN.immobilisations).flatMap((c) => Object.values(c).flatMap((x) => [x.compte, x.amort])), ...Object.keys(FEC25.comptes)]);
+    ...Object.values(PLAN.immobilisations).flatMap((c) => Object.values(c).flatMap((x) => [x.compte, x.amort])), ...Object.keys(FEC25.comptes),
+    // résultat N-1 repris en à-nouveau avant affectation (lot A51m), soldé par l'écriture AFF
+    '120000', '129000']);
   for (const x of e.ecritures) for (const l of x.lignes) assert.ok(connus.has(l.compte), l.compte);
   // achat à amortir de Courbevoie (chauffe-eau…) : agencements Courbevoie
   assert.ok(e.ecritures.some((x) => x.journal === 'AC' && x.lignes.some((l) => l.compte === '218120' && l.debit === 339955)));
@@ -50,10 +52,16 @@ testD('à-nouveaux 2026 = soldes de clôture du FEC 2025 du cabinet, résultat 2
   const e = ecrituresLMNP({ ch: chiffres2026(), amortissements: AMORT, an: 2026, ouverture: FEC25, reglesLigne: REGLES });
   const an = e.ecritures.find((x) => x.journal === 'AN');
   assert.equal(an.date, '2026-01-01');
-  const s = (/** @type {string} */ c) => an.lignes.filter((l) => l.compte === c).reduce((t, l) => t + l.debit - l.credit, 0);
+  // lot A51m : à-nouveau avant répartition (résultat en 120 / 129), puis écriture d'affectation OD AFF2025 du 01/01 : le 108 est lu sur les deux
+  const aff = e.ecritures.find((x) => x.piece === 'AFF2025');
+  assert.ok(aff && aff.journal === 'OD' && aff.date === '2026-01-01', 'écriture d’affectation du résultat 2025 au 01/01/2026');
+  const sur = (/** @type {any[]} */ E, /** @type {string} */ c) => E.flatMap((x) => x.lignes).filter((l) => l.compte === c).reduce((t, l) => t + l.debit - l.credit, 0);
+  const s = (/** @type {string} */ c) => sur([an, aff], c);
   assert.equal(s('213000'), 7413000); assert.equal(s('281300'), -1535727);
   const c = FEC25.comptes['108000'];
   assert.equal(s('108000'), c.debit - c.credit + (FEC25.resultatComptable > 0 ? -1 : 1) * Math.abs(FEC25.resultatComptable), 'perte 2025 au débit du compte de l’exploitant');
+  assert.equal(sur([an], '108000'), c.debit - c.credit, 'à-nouveau : 108 tel qu’à la clôture, avant affectation');
+  assert.equal(s('120000') + s('129000'), 0, 'résultat 2025 soldé par l’affectation');
   assert.equal(an.lignes.some((l) => /^[67]/.test(l.compte)), false);
   assert.match(ecrituresLMNP({ ch: chiffres2026(), amortissements: AMORT, an: 2026, reglesLigne: REGLES }).points.join(' '), /À-nouveaux non passés : FEC 2025/);
 });
