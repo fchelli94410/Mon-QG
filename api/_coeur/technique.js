@@ -60,22 +60,36 @@ export const ouvertesTechniques = async (base) => (await lignesTechniques(base))
 export const pannesPourClaude = async (base) => (await ouvertesTechniques(base)).filter((l) => /^alerte:/.test(String(l.source_id || ''))).map((l) => ({ panne: l.titre, detail: l.detail, depuis: l.cree_le ? String(l.cree_le).slice(0, 10) : l.date }));
 /** D398 (17/12, ordre écrit de l'utilisateur : « si un robot de contrôle tombe, affiche une alerte rouge visible sur l'écran, sans
  *  passer par Claude ») : les pannes encore ouvertes, une par robot (la plus ancienne date), pour le bandeau rouge de l'accueil.
- *  Ce n'est pas une tâche (C146 tient) : un bandeau qui part tout seul quand le robot repasse au vert. @param {any} base
- *  @returns {Promise<{ robot: string, depuis: string | null }[]>} */
-export const pannesEcran = async (base) => {
-  /** @type {Map<string, string | null>} */
+ *  Ce n'est pas une tâche (C146 tient) : un bandeau qui part tout seul quand le robot repasse au vert.
+ *  23/12 (lot alertes-justes) : `genre` dit la vraie situation, sans retirer une ligne : « regler » = état qui dure (place de la base),
+ *  pas un robot ; « arrete » = robot arrêté exprès (api/_departs_robots.js › arreteExpres), raté avant l'arrêt ; sinon « panne ».
+ *  @param {any} base @param {{ maintenant?: number, suspendus?: import('../_departs_robots.js').Suspension }} [o]
+ *  @returns {Promise<{ robot: string, depuis: string | null, genre: 'panne' | 'regler' | 'arrete' }[]>} */
+export const pannesEcran = async (base, { maintenant = Date.now(), suspendus } = {}) => {
+  /** @type {Map<string, { depuis: string | null, genre: 'panne' | 'regler' | 'arrete' }>} */
   const par = new Map();
+  const { arreteExpres } = await import('../_departs_robots.js');
   // lecture sans filet (lignesTechniques rend [] si la base ne répond pas) : illisible = erreur, dite à l'écran, jamais « aucune panne »
   const v = (await base.etats(CLE_JOURNAL_TECHNIQUE))[''];
+  /** @type {string[] | null | undefined} */
+  let repris; // robots repassés depuis l'arrêt (robots:etat) : lus une fois, seulement si un arrêt est en cause ; null = illisible
   for (const l of Array.isArray(v && v.lignes) ? v.lignes.filter((/** @type {any} */ x) => x && x.statut === 'ouverte') : []) {
     if (!/^alerte:/.test(String(l.source_id || ''))) continue;
     const robot = (/« (.+?) »/.exec(String(l.titre || '')) || [])[1] || String(l.titre || 'robot').slice(0, 60);
     const depuis = l.date ? String(l.date).slice(0, 10) : l.cree_le ? String(l.cree_le).slice(0, 10) : null; // date de l'alerte (jour de Paris)
+    /** @type {'panne' | 'regler' | 'arrete'} */
+    let genre = /:en cours$/.test(String(l.source_id)) ? 'regler' : 'panne';
+    const fichier = genre === 'panne' ? arreteExpres(robot, Date.parse(String(l.maj_le || l.cree_le)), maintenant, suspendus) : null;
+    if (fichier) {
+      if (repris === undefined) repris = await base.etats('robots:').then((/** @type {any} */ e) => ((e.etat && e.etat.repris) || {}).robots || [], () => null);
+      if (repris && !repris.includes(fichier)) genre = 'arrete';
+    }
     const avant = par.get(robot);
-    if (!par.has(robot) || (depuis && (!avant || depuis < avant))) par.set(robot, depuis);
+    par.set(robot, { depuis: avant && (!depuis || (avant.depuis && avant.depuis <= depuis)) ? avant.depuis : depuis, genre: avant && GRAVITE.indexOf(avant.genre) < GRAVITE.indexOf(genre) ? avant.genre : genre });
   }
-  return [...par].map(([robot, depuis]) => ({ robot, depuis })).sort((a, b) => String(a.depuis || '').localeCompare(String(b.depuis || '')) || a.robot.localeCompare(b.robot));
+  return [...par].map(([robot, x]) => ({ robot, ...x })).sort((a, b) => String(a.depuis || '').localeCompare(String(b.depuis || '')) || a.robot.localeCompare(b.robot));
 };
+const GRAVITE = ['panne', 'regler', 'arrete'];
 
 /** @param {any[]} lignes */
 function garder(lignes) {
@@ -87,12 +101,12 @@ function garder(lignes) {
 async function ecrire(base, lignes) { await base.etatEcrire(CLE_JOURNAL_TECHNIQUE, { lignes: garder(lignes) }); }
 
 // Rend la même forme que creerTache ({ action, tache }) avec technique: true, pour que l'appelant ne la copie nulle part.
-/** @param {any} base @param {{ titre: string, detail?: string | null, date?: string | null, source_id?: string | null, par?: string }} d */
+/** @param {any} base @param {{ titre: string, detail?: string | null, date?: string | null, source_id?: string | null, par?: string, cible?: string | null }} d cible : ce que l'alerte vise (api/_cible_alerte.js) */
 export const noterTechnique = (base, d, maintenant = new Date().toISOString()) => sousVerrou(base, async () => {
   const lignes = await lignesTechniques(base);
   const cle = String(d.source_id || d.titre);
   const i = lignes.findIndex((l) => l.cle === cle);
-  const champs = { titre: String(d.titre || '').slice(0, 160), detail: d.detail ? String(d.detail).slice(0, 400) : null, date: d.date || maintenant.slice(0, 10), statut: 'ouverte', maj_le: maintenant };
+  const champs = { titre: String(d.titre || '').slice(0, 160), detail: d.detail ? String(d.detail).slice(0, 400) : null, date: d.date || maintenant.slice(0, 10), statut: 'ouverte', maj_le: maintenant, ...(d.cible ? { cible: d.cible } : {}) };
   if (i > -1) {
     lignes[i] = { ...lignes[i], ...champs, fois: (lignes[i].fois || 1) + 1 };
     await ecrire(base, lignes);

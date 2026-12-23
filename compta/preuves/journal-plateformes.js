@@ -15,7 +15,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
 export const VERSION_PLATEFORMES = 'journal-plateformes-1';
-export const NON_CALCULEES = ['factures de conciergerie (le montant « encaissé » imprimé n\'est jamais un loyer)', 'comptes rendus des gérants', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
+export const NON_CALCULEES = ['conciergerie sans facture mensuelle (facture annuelle, loyers reversés)', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
@@ -25,7 +25,7 @@ export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
-const finDeMois = (/** @type {any} */ p) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p)) ? new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5)), 0)).toISOString().slice(0, 10) : null);
+export const finDeMois = (/** @type {any} */ p) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p)) ? new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5)), 0)).toISOString().slice(0, 10) : null);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** les trois plateformes : plateforme du jeu « nuits », version du lecteur, lignes ramenées à une même forme */
@@ -47,13 +47,14 @@ function sejoursConnus(v) {
 }
 
 /** compte de loyer du bien : un seul bien connu, un seul compte @param {any} bien @param {any[]} biens */
-function compteLoyer(bien, biens) {
-  const b = biens.filter((x) => x && memeBien(x.id, bien)), c = b.length === 1 && Object.hasOwn(PLAN.recettes, String(b[0].nom)) ? PLAN.recettes[b[0].nom] : null;
-  return c ? String(c.compte) : null;
+export function compteLoyer(bien, biens) {
+  const b = biens.filter((x) => x && memeBien(x.id, bien)); // nom court d'abord : c'est lui que le plan comptable porte
+  const comptes = b.length === 1 ? [...new Set([b[0].nomCourt, b[0].nom].filter((x) => x && Object.hasOwn(PLAN.recettes, String(x))).map((x) => String(PLAN.recettes[x].compte)))] : [];
+  return comptes.length === 1 ? comptes[0] : null;
 }
 
 /** motif du libellé de banque de la plateforme : rapprochement et règles de classement (config) @param {string} id */
-const motifDe = (id) => { const s = SOURCES.find((/** @type {any} */ x) => x.id === id); return new RegExp([s.banque.libelle, ...reglesDe(id).map((/** @type {any} */ r) => r.libelle)].join('|'), 'i'); };
+export const motifDe = (id) => { const s = SOURCES.find((/** @type {any} */ x) => x.id === id); return new RegExp([s.banque.libelle, ...reglesDe(id).map((/** @type {any} */ r) => r.libelle)].join('|'), 'i'); };
 
 /** pourquoi la famille entière ne peut pas être écrite sans risque de double compte, ou null @param {any} p @param {any} e @param {any} jeu */
 function refusFamille(p, e, jeu) {
@@ -176,6 +177,8 @@ const CAUSES = ['versement reçu sur un compte de banque non suivi', 'bien sans 
 export function restesIntermediaires(comptes, balance, familles) {
   return Object.entries(comptes || {}).map(([famille, compte]) => {
     const solde = Object.hasOwn(balance || {}, compte) ? balance[compte].solde : 0, f = familles.find((x) => x.famille === famille), biens = f ? f.biens.length : null;
+    // gérant (lot A77j) ou conciergerie (lot A77L) : à côté du solde du 467, celui que le gérant imprime et celui qu'on attend, ou null s'il n'est pas calculable
+    if (f && (f.gerant || f.conciergerie)) return { famille, compte, solde, biens, causes: solde || (f.attendu !== null && f.attendu !== solde) ? f.causes : [], attendu: f.attendu, egal: f.attendu === null ? null : f.attendu === solde, imprime: f.soldes ? f.soldes.fin : null };
     const causes = !solde ? [] : !f ? ['relevés de cet intermédiaire pas encore écrits dans le journal'] : f.etat === 'refusee' || f.etat === 'absente' ? ['loyers et commissions de la plateforme non écrits'] : [...CAUSES, ...(biens && biens > 1 ? [`un même compte sert à ${biens} biens`] : [])];
     return { famille, compte, solde, biens, causes };
   });

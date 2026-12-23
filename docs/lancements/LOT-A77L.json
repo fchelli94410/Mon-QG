@@ -1,0 +1,162 @@
+{
+ "lot": "A77L",
+ "demande": [
+  "Action 77 : écrire dans le journal LMNP les factures de la conciergerie mensuelle, lues dans les faits rangés, contre leur compte intermédiaire"
+ ],
+ "existant": "Le journal porte les paiements à la conciergerie au compte 467 (config/journal-entites.json › intermediaires), sans contrepartie. Jeu de faits lu, jamais recalculé : compta/faits/factures.js (lignes[] : doc avec empreinte sha256 du PDF, date de la facture, periode, montants.ttc ; docs[].id ; a_prouver). Une ligne de banque classée « intermédiaire » n'a jamais ni pièce ni verdict (TYPES_JUGES) : le paiement se reconnaît par sa règle de classement. Lot A77g : une facture datée de l'exercice et payée après est déjà au 401 (source dette-<an>-<pièce>) ; compteDette (compta/preuves/compte-piece.js) juge une pièce (nature, mots exclus, montant, exercice, part privée) : réutilisé tel quel. Lots A77h et A77j : même forme de résultat, même branchement, même lecture de la banque (banqueDe, motifDe). Règle nouvelle à écrire dans config/decisions-compta.json : lmnp-facture-conciergerie-mensuelle, texte : Facture mensuelle d'une conciergerie qui ne reverse aucun loyer (le propriétaire encaisse ses loyers lui-même et paie la facture) : charge en rémunérations d'intermédiaires et honoraires (622) pour son montant toutes taxes comprises, la TVA n'étant pas récupérée (lmnp-tva-franchise-en-base), contre le compte 467 de la conciergerie, soldé par ses paiements en banque. Tout au 622 est provisoire : ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées restent à sortir après lecture du détail. Facture dont le contenu n'a été noté sur aucune pièce : écrite d'après le total et la date lus sur le PDF, avec la réserve « contenu de la facture non lu » (avoir, caution ou achat à immobiliser possibles). Date d'enregistrement : dernier jour du mois facturé (mois lu dans le nom du fichier rangé, à confirmer sur la facture) ; choix de tenue, la charge appartenant à l'exercice du mois où la prestation est rendue, quelle que soit la date de paiement. Le chiffre « encaissé » imprimé sur la facture est une information : jamais un loyer, jamais une écriture. Une facture datée de l'exercice et déjà écrite au 401 (lmnp-dette-facture-cloture) n'est pas écrite une deuxième fois ici. Si cette écriture n'a pas été faite, la facture d'un mois de l'exercice, même sans paiement trouvé, est écrite ici contre le 467 : la charge est engagée ; réserve « dette fournisseur (401) à établir, non prouvée par un paiement ». Pour cette seule famille, cette règle l'emporte sur « sans paiement trouvé : jamais écrite ». Une facture datée après la clôture pour un mois de l'exercice est une facture non parvenue (408) : listée, hors de cette règle. Un paiement sans facture écrite reste au 467 avec ses causes possibles ; le reste du 467 n'est jamais passé en charge ni en produit, jamais compensé avec un autre. Au bilan, une facture non payée se présente en dettes fournisseurs (401) ; un autre reste créditeur du 467 se présente en 468. Si le contenu de la facture est noté avoir, caution, travaux ou achat à immobiliser, ou si l'absence de double compte ne peut pas être vérifiée, rien n'est écrit et la facture est listée. Tout reste « à prouver ». Fichiers : nouveau compta/preuves/journal-conciergerie.js ; api/_compta_journal_lmnp.js (lecture du jeu et de toutes les pièces de ses documents, par identifiant de fichier, par empreinte ou au nom de la conciergerie ; sources ; relecture avant écriture) ; pieceUtile garde aussi empreinte_fichier ; pièce sans empreinte = rapprochée par identifiant seul, sinon traitée comme pièce non rattachée ; restesIntermediaires et NON_CALCULEES dans journal-plateformes.js ; compta/preuves/journal-message.js (codes conciergerie-en-erreur, conciergerie-refusees, conciergerie-incompletes, conciergerie-solde-inattendu) ; reste inattendu compté par famille, jamais sous le code des gérants. Source des écritures : conciergerie|<an>|<doc>, unique. Causes du reste : facture de l'exercice précédent payée dans l'exercice ; facture listée non écrite ; facture écrite non payée au 31/12. Famille concernée : source de config/intermediaires.json lue par le lecteur cleerz, avec un compte 467. Hors lot : facture annuelle d'une autre conciergerie sans compte 467, 408, partage du contenu des factures.",
+ "preuve_de_fin": "Tests sur jeux inventés, un par cas ; en ligne après le Classement suivant : factures du jeu = écrites + listées, en nombre et en centimes (attendu : 12 = 11 écrites + 1 déjà au 401) ; 0 écriture refusée par le journal ; débit = crédit ; reste du 467 affiché = attendu, soit le seul paiement de la facture de décembre précédent ; somme des écarts du FEC à 0 ; aucun compte prouvé en plus",
+ "cas_reels": [
+  {
+   "cas": "Facture mensuelle datée du mois suivant, ou du dernier jour du mois ; total TTC, prestations, chiffre « encaissé » ; une pièce notée, jugée au 622620",
+   "attendu": "dernier jour du mois facturé (lignes[].periode) : 622620 au débit, 467 au crédit pour le TTC, « à prouver », réserves du jugement et « mois lu dans le nom du fichier » ; si la pièce porte periode_du et periode_au lisibles sans aucun jour dans ce mois : non écrite, listée ; « encaissé » jamais écrit",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'un mois de l'exercice datée après le 31/12 (lignes[].date)",
+   "attendu": "non écrite, listée « facture non parvenue à la clôture (408) : hors de ce lot », famille incomplète",
+   "piege": true
+  },
+  {
+   "cas": "Date de facture absente ou illisible, ou antérieure au premier jour du mois facturé",
+   "attendu": "non écrite, listée"
+  },
+  {
+   "cas": "Même PDF en deux copies : la dette au 401, la pièce reliée ou la pièce notée porte l'autre identifiant",
+   "attendu": "rapproché par identifiant de fichier OU empreinte sha256 : dans les trois contrôles, la facture n'est pas écrite en double",
+   "piege": true
+  },
+  {
+   "cas": "Pièce au nom de la conciergerie, même montant, rattachée à aucun document du jeu, reliée à une ligne de banque ou portée au 401",
+   "attendu": "facture du même montant non écrite, listée « double compte non exclu »",
+   "piege": true
+  },
+  {
+   "cas": "Facture déjà écrite au 401 dans la fin d'année (écriture présente)",
+   "attendu": "non écrite, listée « déjà au 401 » ; pas un manque : la famille reste complète",
+   "piege": true
+  },
+  {
+   "cas": "Dette 401 calculée mais écartée de la fin d'année, donc sans écriture",
+   "attendu": "jugée comme les autres : écrite une fois si rien ne l'empêche, réserve « dette fournisseur (401) à établir », famille incomplète ; jamais deux charges",
+   "piege": true
+  },
+  {
+   "cas": "Pièce de la facture présente dans les pièces reliées à une ligne de banque (piecesReliees : classement et verdicts tranchés, jamais base-liens)",
+   "attendu": "non écrite, listée : un paiement au 467 n'a jamais de pièce reliée, donc la charge est ailleurs",
+   "piege": true
+  },
+  {
+   "cas": "Pièces reliées, classement, banque ou pièces des documents non lus ; liasse périmée ou écritures de fin d'année absentes",
+   "attendu": "famille refusée avec la raison : double compte possible"
+  },
+  {
+   "cas": "Débit de banque au nom de la conciergerie classé hors du 467 (compte de charge, attente, ou autre règle)",
+   "attendu": "compte de classe 6 : famille refusée ; attente ou autre : famille incomplète avec le nombre, facture du même montant non écrite",
+   "piege": true
+  },
+  {
+   "cas": "Facture sans aucune pièce notée après lecture de toutes les pièces de l'exercice",
+   "attendu": "écrite au 622620, réserve « contenu de la facture non lu », famille incomplète ; même exigence de montant et de date lus dans le jeu"
+  },
+  {
+   "cas": "Pièce portant avoir, caution, travaux, remboursement ou achat à immobiliser ; montant différent du jeu ; autre nature, autre bien ou autre compte que 622620 ; deux pièces distinctes pour le document",
+   "attendu": "non écrite, listée avec la raison du jugement",
+   "piege": true
+  },
+  {
+   "cas": "Deux copies du même PDF, chacune avec sa pièce notée identique",
+   "attendu": "une seule pièce au sens de l'empreinte : jugée une fois ; si les deux notes se contredisent (montant, date, nature ou remarque), non écrite",
+   "piege": true
+  },
+  {
+   "cas": "Mois en double : deux factures de documents différents pour la même période (la 2e est dans a_prouver, avec son document), ou même document deux fois dans lignes[] ; deux entrées de docs[] de même empreinte sont deux copies, pas un doublon",
+   "attendu": "aucune facture de ce mois écrite, toutes listées",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre précédent payée en janvier",
+   "attendu": "absente du jeu : rien d'écrit ; son paiement reste au 467, listé « paiement sans facture écrite »",
+   "piege": true
+  },
+  {
+   "cas": "La conciergerie verse de l'argent (crédit de banque à son nom dans l'exercice)",
+   "attendu": "factures écrites, famille incomplète : « somme reçue de la conciergerie : loyers reversés ou remboursement, à trancher »",
+   "piege": true
+  },
+  {
+   "cas": "Total absent, non entier, nul ou négatif ; période illisible ou hors de l'exercice",
+   "attendu": "non écrite, listée ; un avoir n'est jamais une charge négative ici"
+  },
+  {
+   "cas": "Mois manquant ou autre ligne à prouver dans le jeu",
+   "attendu": "factures lues écrites, famille incomplète avec le nombre"
+  },
+  {
+   "cas": "Reste du 467 au 31/12",
+   "attendu": "attendu = paiements sans facture écrite − factures écrites sans paiement ; paiement rapproché = même montant au centime, dans les 60 jours après la date de la facture (config/intermediaires.json › apresJours), unique dans les deux sens ; égal ou non au solde du journal, affiché avec les listes ; l'égalité prouve seulement qu'aucune écriture ne manque ou n'est en double",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures du même montant dans la même fenêtre",
+   "attendu": "aucun des paiements en cause rapproché, factures écrites, famille incomplète ; le reste attendu est inchangé (paiements − factures écrites)"
+  },
+  {
+   "cas": "À-nouveaux absents, ou 401, 408 ou 467 ouvert",
+   "attendu": "dit, famille incomplète ; ouverture au 467 de la conciergerie : attendu non calculé"
+  },
+  {
+   "cas": "Jeu absent ; jeu d'une autre version que le lecteur ; jeu illisible",
+   "attendu": "famille absente ou refusée ; plateformes, gérants et journal restent ; la famille porte toujours « biens »"
+  },
+  {
+   "cas": "Bien à part privée",
+   "attendu": "facture entière écrite, réserve « part privée à retirer au 31/12 »",
+   "piege": true
+  },
+  {
+   "cas": "Jeu ou pièce changé pendant le passage ; puis mêmes sources",
+   "attendu": "rien d'écrit, recommencer ; puis rien n'est réécrit"
+  },
+  {
+   "cas": "Comparaison au FEC du cabinet",
+   "attendu": "écarts affichés sans cause, somme à 0, aucun compte prouvé en plus"
+  },
+  {
+   "cas": "Réponse publique du robot",
+   "attendu": "codes et nombres seuls : ni montant, ni nom",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "jeu mal formé : famille refusée, aucune ligne écrite, les autres restent",
+  "service_sature": "lecture d'un jeu ratée : rien d'écrit, journal précédent gardé (code lecture-ratee)",
+  "donnee_absente": "jeu absent : famille absente et dite, jamais une charge à zéro"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent af29a7f57d3bc80c6",
+  "verdict": "pro",
+  "avis": "Règle et fiche jugées avant tout code, 0 point grave ; les dix reproches des deux refus précédents (lot A77i) sont réglés. Corrections demandées et reportées : priorité sur la règle de la dette au 401, facture sans pièce notée, mois lu dans le nom du fichier, deux copies d'un même PDF, codes publics, empreinte transmise, liste des pièces reliées, état de la famille."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A77j en ligne (d28e8fcd) et A77k relu « pro », en recette (db287778) ; jeu des factures, pièces notées et dettes au 401 lus en base le 23/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "nouveau module et api/_compta_journal_lmnp.js : à ce fil ; jeux de faits, dettes-cloture.js, gerants.js : lus seulement ; le fil LMNP a été prévenu le 23/12/2026 des fichiers modifiés ici"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "lus en base le 23/12/2026, sans montant ici : 12 factures, une par mois, toutes datées dans l'exercice (la dernière fin décembre), 12 documents, 12 pièces notées (une chacune, facture, conciergerie, bon bien, montant vérifié, sans mot exclu) ; 12 débits classés au 467 : le premier règle la facture de décembre précédent, les 11 autres sont égaux au centime aux factures de janvier à novembre ; une dette au 401, celle de décembre"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "1) double compte avec le 401 ou une charge de banque : identifiant, empreinte et montant, fin d'année exigée ; 2) charge du mauvais exercice : date et période contrôlées ; 3) contenu mêlé (ménage, achats) : réserve, jamais prouvé ; 4) attendu égal presque par construction : dit, listes affichées ; 5) aucun écran ne change"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : les lignes disparaissent du journal au Classement suivant"
+  }
+ }
+}

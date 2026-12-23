@@ -78,6 +78,17 @@ export function decisionsCompta(j = lireConfig('decisions-compta.json'), lire = 
   const choix = j.choix || [];
   return { choix, sansSource: choix.filter((c) => !sourceOfficielle(c.source)).map((c) => c.id), sansVerdict: choix.filter((c) => c.verdict !== 'pro' || !String(c.relecteur || '').trim() || !String(c.auteur || '').trim() || c.relecteur === c.auteur || !rapportPro(c, lire)).map((c) => c.id) };
 }
+/** métrique 8 (lot 51e) : règles de classement testées (tests/regles-classement.json, tests/regles-choix.json › entites) et choix comptables testés, en partie
+ * (sauf « entiere » : true sans manque connu) ou sans test ; les deux tableaux sont tenus à jour par leurs tests bloquants ; ligne absente ou mal écrite = sans test
+ * @param {any} [journal] @param {any} [tableau] @param {any} [classement] */
+export function reglesTestees(journal = lireConfig('decisions-compta.json'), tableau = lireTableau('regles-choix.json'), classement = lireTableau('regles-classement.json')) {
+  const liste = (/** @type {any} */ x) => (Array.isArray(x) ? x : []), lignes = liste(tableau && tableau.choix), choix = liste(journal && journal.choix), nb = liste(classement && classement.regles).length + liste(tableau && tableau.entites).length;
+  const ligne = (/** @type {any} */ c) => lignes.find((/** @type {any} */ l) => l && l.id === c.id && l.titre && Array.isArray(l.non_couvert));
+  const sans = choix.filter((c) => !ligne(c)).map((c) => c.id), partie = choix.filter((c) => ligne(c) && !(ligne(c).entiere === true && !ligne(c).non_couvert.length)).length;
+  return { id: '8', nom: 'Tests 0 échec et chaque règle compta testée', vert: choix.length > 0 && nb > 0 && !sans.length && !partie, valeur: `${nb} règles de classement testées ; choix comptables : ${choix.length - sans.length - partie} testés, ${partie} en partie, ${sans.length} sans test${sans.length ? ` (${sans.join(', ')})` : ''} ; hors config/decisions-ecarts.json`, source: 'recette + tests/regles-classement.json et tests/regles-choix.json' };
+}
+/** tableau règle ↔ test ; null si absent ou illisible @param {string} f */
+function lireTableau(f) { try { return JSON.parse(fs.readFileSync(path.join(RACINE, 'tests', f), 'utf8')); } catch { return null; } }
 /** questions comptables posées à l’utilisateur depuis la date du journal */
 export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json')) {
   // journal abîmé (date ou liste absente) : compté comme une question, jamais vert par défaut
@@ -86,13 +97,13 @@ export function questionsUtilisateur(j = lireConfig('questions-utilisateur.json'
   return { depuis: j.depuis, comptables: j.questions.filter((q) => q.comptable !== false && (!/^\d{4}-\d\d-\d\d$/.test(q.date || '') || q.date >= j.depuis)).map((q) => `${q.date} ${q.sujet}`) };
 }
 /**
- * Métrique 17 (lot « robot incrémental », 21/12/2026) : durée du dernier passage réussi de chaque robot ≤ son plafond écrit dans
+ * Métrique 17 (lot « robot incrémental », 21/12/2026) : plus long passage réussi des 24 h avant le dernier, pour chaque robot, ≤ son plafond écrit dans
  * config/tableau-pro.json › plafondsRobots. Un robot non mesuré (pas de jeton, API en erreur, aucun passage réussi) rend la
  * métrique rouge avec sa raison : jamais un faux vert.
  * @param {{ workflow: string, nom: string, minutes: number }[]} plafonds @param {Map<string, { minutes: number, run: number } | { erreur: string }> | null} durees
  */
 export function metrique17(plafonds, durees) {
-  const base = { id: '17', nom: 'Durée du dernier passage réussi de chaque robot ≤ son plafond', source: 'API GitHub actions/runs + config/tableau-pro.json › plafondsRobots' };
+  const base = { id: '17', nom: 'Plus long passage réussi de chaque robot, 24 h avant le dernier, ≤ son plafond', source: 'API GitHub actions/runs + config/tableau-pro.json › plafondsRobots' };
   if (!Array.isArray(plafonds) || !plafonds.length) return { ...base, vert: false, valeur: 'non mesurée (aucun plafond écrit)' };
   if (!durees) return { ...base, vert: false, valeur: `non mesurée (GH_TOKEN absent) ; plafonds : ${plafonds.map((p) => `${p.nom} ≤ ${p.minutes} min`).join(', ')}` };
   const parts = plafonds.map((p) => {
@@ -102,22 +113,58 @@ export function metrique17(plafonds, durees) {
   });
   return { ...base, vert: parts.every((x) => x.ok), valeur: parts.map((x) => x.t).join(' ; ') };
 }
+const JOUR = 86400000;
+/** durée (minutes, arrondie au-dessus) des tâches exécutées, du début de la première à la fin de la dernière ; null = vraie tâche sautée
+ * @param {any} j réponse « jobs » de l'API @param {string} tache @param {number} run */
+function minutesDesTaches(j, tache, run) {
+  const non = new Error(`durée non lue (run ${run})`), l = j && j.jobs;
+  if (!Array.isArray(l) || !l.length || l.length !== j.total_count) throw non;
+  const vraie = l.find((x) => x.name === tache);
+  if (!vraie) throw new Error(`tâche « ${tache} » absente (run ${run})`);
+  if (vraie.conclusion === 'skipped') return null;
+  const heures = l.filter((x) => x.conclusion !== 'skipped').map((x) => [Date.parse(x.started_at), Date.parse(x.completed_at)]);
+  if (heures.some(([d, f]) => !(f >= d))) throw non;
+  return Math.ceil((Math.max(...heures.map((h) => h[1])) - Math.min(...heures.map((h) => h[0]))) / 60000);
+}
 /**
- * Durée (minutes, arrondie au-dessus) du dernier passage terminé (annulés écartés ; échoué = erreur) de chaque workflow sur main, lue par l'API GitHub.
- * @param {{ workflow: string }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
+ * Durée de chaque robot sur main, lue par l'API GitHub : le plus LONG des passages réussis des 24 h avant le dernier (lot 50c : un
+ * passage court du matin ne cache plus une nuit longue). Dernier passage échoué, ou une seule lecture manquante = erreur dite.
+ * La durée vient des tâches : `updated_at` change après coup, et l'attente en file n'est pas du travail du robot.
+ * @param {{ workflow: string, tache: string }[]} plafonds @param {{ token: string, depot: string, fetch?: typeof fetch }} o
  */
 export async function dureesRobots(plafonds, { token, depot, fetch: f = fetch }) {
   /** @type {Map<string, { minutes: number, run: number } | { erreur: string }>} */ const out = new Map();
+  const lire = async (/** @type {string} */ chemin) => {
+    let r; try { r = await f(`https://api.github.com/repos/${depot}/actions/${chemin}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' } }); } catch { throw new Error('API GitHub injoignable'); }
+    if (!r.ok) throw new Error(`API GitHub ${r.status}`);
+    try { return await r.json(); } catch { throw new Error('API GitHub illisible'); }
+  };
   for (const p of plafonds) {
     try {
-      // relecture 2 (MOYEN) : dernier passage TERMINÉ (annulés écartés) ; échoué ou coupé = rouge, jamais un ancien passage court
-      const r = await f(`https://api.github.com/repos/${depot}/actions/workflows/${encodeURIComponent(p.workflow)}/runs?status=completed&branch=main&per_page=10`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'tableau-pro' } });
-      if (!r.ok) { out.set(p.workflow, { erreur: `API GitHub ${r.status}` }); continue; }
-      const run = ((await r.json()).workflow_runs || []).find((/** @type {any} */ x) => !['cancelled', 'skipped'].includes(x.conclusion));
-      if (run && run.conclusion !== 'success') { out.set(p.workflow, { erreur: `dernier passage terminé en « ${String(run.conclusion).replace(/[^a-z_]/g, '')} » (run ${Number(run.id)})` }); continue; }
-      const debut = Date.parse(run && (run.run_started_at || run.created_at)), fin = Date.parse(run && run.updated_at);
-      out.set(p.workflow, run && Number.isFinite(debut) && Number.isFinite(fin) && fin >= debut ? { minutes: Math.ceil((fin - debut) / 60000), run: Number(run.id) } : { erreur: 'aucun passage réussi' });
-    } catch { out.set(p.workflow, { erreur: 'API GitHub injoignable' }); }
+      const liste = `workflows/${encodeURIComponent(p.workflow)}/runs?status=completed&branch=main&per_page=100`;
+      const dernier = ((await lire(liste)).workflow_runs || []).find((/** @type {any} */ x) => !['cancelled', 'skipped'].includes(x.conclusion));
+      if (!dernier) throw new Error('aucun passage réussi');
+      if (dernier.conclusion !== 'success') throw new Error(`dernier passage terminé en « ${String(dernier.conclusion).replace(/[^a-z_]/g, '')} » (run ${Number(dernier.id)})`);
+      const fin = Date.parse(dernier.created_at), iso = (/** @type {number} */ t) => new Date(t).toISOString().replace('.000Z', 'Z');
+      if (!Number.isFinite(fin)) throw new Error(`durée non lue (run ${Number(dernier.id)})`);
+      /** @type {Map<number, any>} */ const vus = new Map();
+      for (let page = 1, total = 1; vus.size < total; page++) {
+        const x = await lire(`${liste}&created=${iso(fin - JOUR)}..${iso(fin)}&page=${page}`);
+        const avant = vus.size;
+        for (const w of Array.isArray(x.workflow_runs) ? x.workflow_runs : []) vus.set(Number(w.id), w);
+        // page qui n'apporte aucun passage nouveau, ou total absent : la fenêtre n'est pas lue en entier
+        if (vus.size === avant || !(x.total_count > 0)) throw new Error('liste des passages incomplète');
+        total = x.total_count;
+      }
+      const reussis = [...vus.values()].filter((x) => x.conclusion === 'success').map((x) => Number(x.id));
+      /** @type {{ minutes: number, run: number } | null} */ let long = null;
+      for (let i = 0; i < reussis.length; i += 10) {
+        const lot = await Promise.all(reussis.slice(i, i + 10).map(async (run) => ({ run, minutes: minutesDesTaches(await lire(`runs/${run}/jobs?per_page=100`), p.tache, run) })));
+        for (const { run, minutes } of lot) if (minutes !== null && (!long || minutes > long.minutes)) long = { minutes, run };
+      }
+      if (!long) throw new Error(`aucun passage avec sa tâche « ${p.tache} » en 24 h`);
+      out.set(p.workflow, long);
+    } catch (e) { out.set(p.workflow, { erreur: /** @type {Error} */ (e).message }); }
   }
   return out;
 }
@@ -174,7 +221,7 @@ export function metriques({ durees = null, nuit = lireCopieNuit() } = {}) {
     nm('5', 'Avance sur les échéances fiscales', 'échéances par action (à créer)'),
     nm('6', '0 question hors liste, 0 changement sans ordre écrit', 'journal du coordinateur'),
     nm('7', '0 chiffre sans lien vers sa preuve', 'rapports de relecture'),
-    nm('8', 'Tests 0 échec et chaque règle compta testée', 'recette + tableau règle ↔ test (à créer)'),
+    reglesTestees(),
     { id: '9', nom: 'Aucune mise en ligne sans « pro »', vert: f.n > 0 && !f.mauvaises.length, valeur: `${f.n} fiches de lot, ${f.mauvaises.length} sans « pro »`, source: 'docs/lots/*.json + scripts/controle-lot.mjs (recette)' },
     ...metriquesNuit(nuit),
     { id: '15', nom: 'Chaque choix comptable : règle, source officielle et verdict « pro » d’un expert-comptable indépendant', vert: dc.choix.length > 0 && !dc.sansSource.length && !dc.sansVerdict.length, valeur: `${dc.choix.length} choix ; sans source : ${dc.sansSource.length}${dc.sansSource.length ? ` (${dc.sansSource.join(', ')})` : ''} ; sans verdict « pro » : ${dc.sansVerdict.length}`, source: 'config/decisions-compta.json' },

@@ -97,7 +97,7 @@ const req = createRequire(import.meta.url);
 const CFG = req('../../config/fin-lmnp.json').acquisitions;
 //  - lot A23b (acquisitions-19) : paiement de chaque achat dit à part (verdict_paiement, acquisitions-paiement.js) ; aucun achat ne devient prouvé.
 //  - lot A23d (acquisitions-20) : facture du même jour reconnue sur un mot distinctif, bien du dossier de rangement, montant OCR confirmé par le paiement, ligne de gérant datée par son mois. Lot A23e (acquisitions-21) : plan.duree_usuelle, indicative (durees-usuelles.js).
-export const VERSION_ACQUISITIONS = 'acquisitions-21';
+export const VERSION_ACQUISITIONS = 'acquisitions-22';
 export { ouverturePrise };
 /** texte net de joindre.js, « œ »/« æ » lus « oe »/« ae » avant la découpe des mots (lot A-5a-2a2c, FAIBLE ; joindre.js inchangé) @param {any} x */
 const net = (x) => netJoindre(typeof x === 'string' ? x.replace(/[œŒ]/g, 'oe').replace(/[æÆ]/g, 'ae') : x);
@@ -529,7 +529,7 @@ export function acquisitionsLmnp(e) {
     const retenue = !terrain && fs.length === 1 && usages(fs[0].cle) === 1 ? fs[0] : null;
     const bien = bienDe(l, retenue, BF, B);
     const { raisons, dbl } = raisonsInventaire(l, bien, F, qp, B, cfg, retenue);
-    const a = { cle: l.cle, source: 'fec', compte: l.compte, date: l.date, montant: v, libelle: l.libelle ?? null, bien, terrain, plan: { ...planDe(l, cfg), ...(terrain ? {} : { duree_usuelle: dureeUsuelle(net(l.libelle), cfg.durees_usuelles) }) },
+    const a = { cle: l.cle, source: 'fec', compte: l.compte, date: l.date, montant: v, libelle: l.libelle ?? null, bien, terrain, plan: { ...planDe(l, cfg), ...(terrain ? {} : { duree_usuelle: dureeUsuelle(net(l.libelle), cfg.durees_usuelles, v) }) },
       piece: /** @type {string | null} */ (null), paiement: /** @type {any} */ (null), statut: 'a-prouver', raisons };
     if (retenue && bien && !BF(l) && !bienPiece(retenue)) /** @type {any} */ (a).bien_source = 'dossier';
     if (dbl.length) /** @type {any} */ (a).double_passage = dbl.length === 1 ? dbl[0].cle : null;
