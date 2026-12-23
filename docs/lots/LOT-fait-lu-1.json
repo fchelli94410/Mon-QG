@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "08c08e7fa56c41e3cada34b32b68a2fe53571b9e",
-  "relu": "526d817a9af1f0dea4cdb7b48223b835df76e925",
+  "relu": "384a77dc34ec4538683e81ae2d7a9dfba06266a8",
   "rapport": "docs/lots/LOT-fait-lu-1-relecture.md",
-  "rapport_sha256": "1b52b61f6a59f7c5525c9376e7283a28f6a70fc6b04e67992befa47141fa36ea",
+  "rapport_sha256": "3bff4bd46f05b68e62a518de1a0aa461bbc1e3b96e4da123a0a47443fabe7bcc",
   "regles_comptables": "aucune : l'outil range ce qui est lu, aucun calcul ni montant de la compta ne lit ces faits",
   "fin": {
     "points": [
