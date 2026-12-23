@@ -1,0 +1,182 @@
+{
+  "lot": "fait-lu-1",
+  "objet": "Outil noter_fait_lu : ranger un fait lu par deux agents séparés",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agents indépendants a3a5207972acf121b, a374a078505efad3c, ac1d4bf209c8e5a97",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "08c08e7fa56c41e3cada34b32b68a2fe53571b9e",
+  "relu": "a06f406861eaf6a633dc224fc100ccd4f74c034d",
+  "rapport": "docs/lots/LOT-fait-lu-1-relecture.md",
+  "rapport_sha256": "1d5011ca1ac556e94202c70f7d82425691be6c0a07b6e8ea772e5885c1f828ac",
+  "regles_comptables": "aucune : l'outil range ce qui est lu, aucun calcul ni montant de la compta ne lit ces faits",
+  "fin": {
+    "points": [
+      {
+        "demande": "Un outil range en base un fait lu sur une pièce par deux agents séparés, après contrôle ; il n'invente et ne calcule aucune valeur",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « bilan, procès-verbal et reçu lus à deux : rangés, relus »"
+      },
+      {
+        "demande": "La valeur est contrôlée sur la phrase recopiée, pas sur la mise en page du document : montants, signe de « bénéfice ou perte », dates en chiffres ou en lettres",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « valeur imprimée : nombre entier de la phrase » ; tests/fait-lu.test.js : « résultat : perte, signe et parenthèses » ; tests/fait-lu.test.js : « dates imprimées »"
+      },
+      {
+        "demande": "L'entité, l'exercice et l'égalité du total actif net et du total passif sont vérifiés avant de ranger",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « exercice, équilibre du bilan, nom de la société » ; tests/fait-lu.test.js : « empreinte jamais lue »"
+      },
+      {
+        "demande": "La sorte « recu-don » est acceptée, avec ses champs « reste à prouver » et « limite »",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « bilan, procès-verbal et reçu lus à deux » (reste et limite gardés)"
+      },
+      {
+        "demande": "Corriger deux défauts : une sorte nommée comme une propriété du langage ne plante plus ; un numéro SIREN avec ou sans espaces est le même",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « empreinte jamais lue » (sorte piégée) ; tests/fait-lu.test.js : « SIREN »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bilan précédent lu par deux agents, mêmes valeurs, phrases recopiées",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « bilan, procès-verbal et reçu lus à deux »"
+      },
+      {
+        "cas": "Procès-verbal d'approbation avec date en lettres (« le premier juin », « 23 juin »)",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « date du procès-verbal en toutes lettres » ; tests/fait-lu.test.js : « dates imprimées »"
+      },
+      {
+        "cas": "Reçu de don scanné, sans texte rangé",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « bilan, procès-verbal et reçu lus à deux »"
+      },
+      {
+        "cas": "Même fait envoyé une deuxième fois",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « même fait renvoyé : déjà rangé »"
+      },
+      {
+        "cas": "Même fichier, valeurs différentes d'un fait déjà rangé",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « même fait renvoyé : déjà rangé »"
+      },
+      {
+        "cas": "Phrase recopiée absente du texte rangé du fichier",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « phrase contre le texte rangé »"
+      },
+      {
+        "cas": "Phrase avec deux montants (exercice et exercice précédent)",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « phrase à deux colonnes » ; tests/fait-lu.test.js : « 2e relecture (GRAVE) »"
+      },
+      {
+        "cas": "Phrase « bénéfice ou perte » avec un montant sans signe",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « résultat : perte, signe et parenthèses »"
+      },
+      {
+        "cas": "Phrase « perte de » ou montant entre parenthèses ou précédé du signe moins",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « résultat : perte, signe et parenthèses »"
+      },
+      {
+        "cas": "Montant imprimé en euros entiers, déclaré en centimes",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « montants imprimés » ; tests/fait-lu.test.js : « valeur imprimée : nombre entier de la phrase »"
+      },
+      {
+        "cas": "Date écrite dans un ordre ou un format non prévu (mois avant jour, année sur deux chiffres)",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « dates imprimées »"
+      },
+      {
+        "cas": "Décision imprimée « n'approuve pas » ou « rejette »",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « décision : seule une phrase affirmative vaut approbation »"
+      },
+      {
+        "cas": "Exercice de la clé différent de l'année des dates lues",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « exercice, équilibre du bilan, nom de la société, champ non prévu »"
+      },
+      {
+        "cas": "Entité absente de la configuration des sociétés",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « empreinte jamais lue, lue pour un autre fichier »"
+      },
+      {
+        "cas": "Total actif net différent du total passif",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « exercice, équilibre du bilan, nom de la société, champ non prévu »"
+      },
+      {
+        "cas": "Empreinte jamais rendue par une lecture de ce fichier, ou rendue pour un autre fichier",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « empreinte jamais lue, lue pour un autre fichier »"
+      },
+      {
+        "cas": "Deux lectures signées du même agent, ou valeurs différentes",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « empreinte jamais lue, lue pour un autre fichier »"
+      },
+      {
+        "cas": "Sorte « constructor » ou « __proto__ »",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « empreinte jamais lue, lue pour un autre fichier »"
+      },
+      {
+        "cas": "SIREN écrit avec espaces par un lecteur et sans espaces par l'autre",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « SIREN »"
+      },
+      {
+        "cas": "Valeur recopiée qui est la fin d'un nombre plus grand, ou dont le signe est resté hors de la copie",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « valeur imprimée : nombre entier de la phrase » ; tests/fait-lu.test.js : « phrase contre le texte rangé »"
+      },
+      {
+        "cas": "« ordre du jour : approbation des comptes », « projet », « n'a pas approuvé »",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « décision : seule une phrase affirmative vaut approbation »"
+      },
+      {
+        "cas": "Pièce d'une autre société rangée sous l'entité",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « exercice, équilibre du bilan, nom de la société, champ non prévu »"
+      },
+      {
+        "cas": "Champ non prévu pour la sorte, même avec sa phrase",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « exercice, équilibre du bilan, nom de la société, champ non prévu »"
+      },
+      {
+        "cas": "Phrase d'une autre ligne : chiffre d'affaires ou résultat d'exploitation cité pour le résultat net, date de convocation citée pour la décision",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « exercice, équilibre du bilan, nom de la société, champ non prévu »"
+      },
+      {
+        "cas": "« 12,5 k€ », « en milliers », « 12.345 »",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « montants imprimés » ; tests/fait-lu.test.js : « valeur imprimée : nombre entier de la phrase »"
+      },
+      {
+        "cas": "Deux envois simultanés du même fait",
+        "fait": true,
+        "preuve": "tests/fait-lu.test.js : « deux envois en même temps »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fait-lu.test.js : « lecture illisible : refus nommant la lecture et le champ »",
+      "service_sature": "tests/fait-lu.test.js : « base muette, écriture non relue ou relue différente »",
+      "donnee_absente": "tests/fait-lu.test.js : « bilan, procès-verbal et reçu lus à deux » (texte non vérifié) ; tests/fait-lu.test.js : « empreinte jamais lue, lue pour un autre fichier »"
+    },
+    "tests": "Suite complète avant l'envoi en recette, puis par la recette",
+    "retour_arriere": "git revert : l'outil disparaît ; les faits rangés ne sont lus par aucun calcul",
+    "controle_en_ligne": "À faire après mise en ligne : ranger le reçu de don et le bilan précédent, les relire à l'identique"
+  }
+}
