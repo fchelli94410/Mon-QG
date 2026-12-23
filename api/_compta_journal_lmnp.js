@@ -33,7 +33,7 @@ import { codesPublics } from '../compta/preuves/journal-message.js';
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-9';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-10';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
@@ -183,7 +183,7 @@ async function ranger(an, d) {
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('gerants', ger), ...codesDe('conciergerie', con)];
-  const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, decisions_sha: sha(tete0.choix), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
+  const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, decisions_sha: sha(tete0.choix), lignes_sha: sha(libelles), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
     prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_GERANTS, CONFIG_CONCIERGERIE]), versions: [VERSION_PLATEFORMES, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES] };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 

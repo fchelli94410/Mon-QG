@@ -14,11 +14,11 @@ import { createRequire } from 'node:module';
 import { construireJournal, controlerConfigJournal } from '../faits/journal.js';
 import { partagePrets, SOURCES_PRETS } from './journal-prets.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
-import { erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
+import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-6';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-7';
 
 const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -286,6 +286,8 @@ function construire(/** @type {any} */ e) {
   refusees.push(...fin.controles.refusees);
   const solde = (/** @type {string} */ c) => (fin.balance[c] ? fin.balance[c].solde : 0), lb = fin.controles.lignes_banque, aProuver = fin.controles.a_prouver.length;
   const sans = x.decisions.bilan(), choisies = sans.comptees.length + sans.non_comptees.length;
+  // lot SJ-2a : ce que l'écran montre, calculé ici une seule fois
+  const attente = attenteParCause({ ecritures: fin.ecritures, balance: fin.balance, compte: cfg.attente, examinees: sans.examinees }), charges = chargesParStatut({ ecritures: fin.ecritures, balance: fin.balance, comptees: sans.comptees, total: sans.total });
   /** @type {{ code: string, nombre?: number }[]} */ const raisons = [];
   const si = (/** @type {any} */ oui, /** @type {string} */ code, /** @type {number} */ nombre = 0) => { if (oui) raisons.push(nombre ? { code, nombre } : { code }); };
   si(!lignes.length, 'aucune-ligne-de-banque');
@@ -307,6 +309,8 @@ function construire(/** @type {any} */ e) {
   si(aProuver - choisies, 'lignes-a-prouver', aProuver - choisies);
   si(choisies, 'sans-justificatif', choisies);
   si(sans.refusees.length, 'decisions-refusees', sans.refusees.length);
+  si(!attente, 'attente-incoherente');
+  si(!charges, 'charges-incoherentes');
   const memes = (/** @type {any} */ p) => prets.prets.filter((y) => y.compte === p.compte), partage = (/** @type {any} */ p) => declares.filter((/** @type {any} */ y) => (y.comptes || []).includes(p.compte)).length > memes(p).length;
   // deux prêts sur le même compte : comparés ensemble, seulement si tous sont complets
   const restes = prets.prets.map((p) => (p.complet && ouvertures && !partage(p) && memes(p).every((y) => y.complet) ? { ...p, ecart_restant_du: -solde(p.compte) - memes(p).reduce((t, y) => t + y.restant_du, 0) } : { ...p, comparaison: 'restant dû non comparé : prêt incomplet, à-nouveaux absents ou autre prêt du même compte non calculé' })), incomplets = restes.filter((p) => !p.complet).length;
@@ -320,7 +324,7 @@ function construire(/** @type {any} */ e) {
   si(true, 'validation-dans-un-autre-lot');
   return {
     version: VERSION_JOURNAL_LMNP, moteur: fin.version, an, statut: 'brouillon', raisons, ecritures: fin.ecritures, balance: fin.balance, controles: fin.controles,
-    controles_banque: { ...chaine, soldes: sb }, prets: restes, sans_justificatif: sans, empreinte: createHash('sha256').update(canon(fin.ecritures)).digest('hex'),
+    controles_banque: { ...chaine, soldes: sb }, prets: restes, sans_justificatif: { ...sans, attente, charges }, empreinte: createHash('sha256').update(canon(fin.ecritures)).digest('hex'),
     listes: { zeros: tri.zeros.map(cleDe), details_illisibles: zerosFaux, doubles: tri.doubles, illisibles: tri.illisibles, classement_en_trop: enTrop, dettes_ouvertes: dettes, refusees },
     compteurs: { imprimees: tri.imprimees, ecritures_banque: lb.ecritures, achats_carte: achats, pieces_reliees: compterPieces(comptage), a_prouver: aProuver, sans_justificatif: choisies, cloture: banqueJuste }
   };
