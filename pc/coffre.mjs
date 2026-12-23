@@ -164,7 +164,8 @@ if ($ranges.Count) {
   $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
   $ok = @(); foreach ($l in $ranges) { if ($faux -notcontains $l[0]) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] } }
   $ranges = $null; $L = $null; Clear-Host
-  Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', ')); exit 0
+  Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', '))
+  Write-Host ('Deja au coffre, gardes (pour changer : pc/mots-de-passe.bat) : ' + ($gardes -join ', ')); if ($pasLus.Count) { Write-Host ('Cases pas lues, rien ecrit : ' + ($pasLus -join ', ')); exit 3 }; exit 0
 }
 Write-Output ('Chemins essayes : ' + $d.chemins.Count + ' ; OneDriveCommercial=' + $env:OneDriveCommercial)
 Write-Output 'aucun tableau lisible avec des mots de passe'; exit 1`;

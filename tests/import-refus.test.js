@@ -33,30 +33,32 @@ test('import : aucune ligne du code n’efface un refus ou un essai', () => {
 });
 
 test('import sur un vrai coffre : remplit l’absente et la vide, garde la remplie, refus et essais intacts', { skip: process.platform !== 'win32' && 'coffre de Windows : seulement sur un PC' }, () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'qg-import-')), sites = path.join(d, 'Factures sites'); fs.mkdirSync(sites);
+  for (const n of ['n97', 'n98', 'n99']) assert.equal(lireCoffre(n), null, `case ${n} déjà prise sur ce PC`); // avant le try : une vraie case ne serait jamais retirée
+  // tout le dossier de l'utilisateur est changé : le défaut d'avant écrivait dans <utilisateur>/IndexDocs, il serait vu ici (et ne toucherait pas aux vrais fichiers)
+  const vrai = process.env.USERPROFILE, faux = fs.mkdtempSync(path.join(os.tmpdir(), 'qg-import-')); process.env.USERPROFILE = faux; assert.equal(os.homedir(), faux);
+  const d = path.join(faux, 'IndexDocs'); fs.mkdirSync(d); const sites = path.join(d, 'Factures sites'); fs.mkdirSync(sites);
   const refus = '{ "essai": { "raison": "refuse" } }', essais = '{ "essai": ["2026-01-01"] }';
   fs.writeFileSync(path.join(sites, 'demandes-franck.json'), refus); fs.writeFileSync(path.join(sites, 'essais-connexion.json'), essais);
   const t = path.join(d, 'tableau.xlsx');
   fs.writeFileSync(t, classeur([['N°', 'Site', 'Identifiant', 'MDP'], ['97', 'Essai A', 'a@exemple.test', 'NeufA-97'], ['98', 'Essai B', 'b@exemple.test', 'NeufB-98'], ['99', 'Essai C', 'c@exemple.test', 'NeufC-99']]));
   try {
-    for (const n of ['n97', 'n98', 'n99']) assert.equal(lireCoffre(n), null, `case ${n} déjà prise sur ce PC`);
     ecrireCoffre('n97', 'a@exemple.test', 'AncienA-97');
     assert.equal(ps('[CoffreQG]::Ecrire("MonQG:n98", "b@exemple.test", "")').status, 0);
-    const r = importer(true, { chemins: [t], dossier: d, sortie: true });
+    const r = importer(true, { chemins: [t], sortie: true });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Ranges dans le coffre : 98, 99/); assert.match(r.stdout, /Deja au coffre, gardes[^\n]* : 97/);
     assert.doesNotMatch(r.stdout + r.stderr, /Neuf|Ancien|exemple\.test/);
     assert.equal(lireCoffre('n97').motDePasse, 'AncienA-97'); assert.equal(lireCoffre('n98').motDePasse, 'NeufB-98'); assert.equal(lireCoffre('n99').motDePasse, 'NeufC-99');
     // rejoué : rien à écrire, réussi quand même
-    const r2 = importer(true, { chemins: [t], dossier: d, sortie: true, encore: true });
+    const r2 = importer(true, { chemins: [t], sortie: true, encore: true });
     assert.equal(r2.status, 0); assert.match(r2.stdout, /Deja au coffre, gardes[^\n]* : 97, 98, 99/); assert.doesNotMatch(r2.stdout, /Ranges dans le coffre : \d/);
     // aucun tableau lisible : erreur gardée
     fs.rmSync(path.join(d, 'import-tableau-fait.txt'));
-    assert.equal(importer(true, { chemins: [path.join(d, 'absent.xlsx')], dossier: d, sortie: true }).status, 1);
+    assert.equal(importer(true, { chemins: [path.join(d, 'absent.xlsx')], sortie: true }).status, 1);
     assert.equal(fs.existsSync(path.join(d, 'import-tableau-fait.txt')), false);
     assert.equal(fs.readFileSync(path.join(sites, 'demandes-franck.json'), 'utf8'), refus);
     assert.equal(fs.readFileSync(path.join(sites, 'essais-connexion.json'), 'utf8'), essais);
-  } finally { for (const n of ['n97', 'n98', 'n99']) spawnSync('cmdkey', [`/delete:MonQG:${n}`]); fs.rmSync(d, { recursive: true }); }
+  } finally { process.env.USERPROFILE = vrai; for (const n of ['n97', 'n98', 'n99']) spawnSync('cmdkey', [`/delete:MonQG:${n}`]); fs.rmSync(faux, { recursive: true }); }
 });
 
 test('case pas lisible : ni écrite ni dite absente, import pas marqué « fait »', () => {
@@ -64,4 +66,11 @@ test('case pas lisible : ni écrite ni dite absente, import pas marqué « fait 
   const script = Buffer.from(commandeCoffre('importer', 'MonQG:import').args.at(-1), 'base64').toString('utf16le');
   assert.match(script, /if \(\$e -eq 0\) \{ \$aRemplir/); assert.match(script, /elseif \(\$e -eq 1\) \{ \$gardes/); assert.match(script, /else \{ \$pasLus/);
   assert.match(script, /if \(\$pasLus\.Count\) \{ exit 3 \}/);
+});
+
+test('fichiers à double-cliquer : la copie des robots passe avant le dossier de travail (D481)', () => {
+  for (const f of ['tester-sites.bat', 'ranger-maintenant.bat', 'apprendre-sites.bat', 'importer-tableau.bat']) {
+    const b = fs.readFileSync(new URL(`../pc/${f}`, import.meta.url), 'utf8'), robots = b.indexOf('IndexDocs\\robots-mon-qg\\pc\\coffre.mjs'), suite = b.search(/OneDriveCommercial%\\05|Get-ScheduledTask/);
+    assert.ok(robots > 0 && suite > robots, f);
+  }
 });
