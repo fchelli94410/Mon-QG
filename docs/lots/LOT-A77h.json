@@ -1,0 +1,204 @@
+{
+  "lot": "A77h",
+  "objet": "Journal LMNP : loyers bruts et commissions Airbnb, Abritel et Booking contre leur compte intermédiaire",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a4c4f25ad1e4dec07, a138956d92c5df1b7 et aa2e0707904848380",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e68599591c2a7d7a034eb1209fbe798280df7997",
+  "relu": "37485a7b38e096795df0d8ccd5cbf7dc21320806",
+  "rapport": "docs/lots/LOT-A77h-relecture.md",
+  "rapport_sha256": "eb9aba70b3e4c2be50d4502a31b7885e8e17d213a9d658c9a8614aa61e2a5bb2",
+  "regles_comptables": [
+    "lmnp-loyers-bruts-commissions"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : écrire dans le journal LMNP les loyers bruts et les commissions des plateformes, lus dans les faits rangés, contre leur compte intermédiaire",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « réservation Airbnb : 467 net, 622620 commission, loyer brut du bien, à la fin du séjour, à prouver », tests/compta-lotA77h.test.js, « Abritel : date de paiement ; brut moins frais différent du paiement : écartée », tests/compta-lotA77h.test.js, « Booking : dernier jour du mois de la période, facture de décembre datée de janvier en décembre, réserves, jamais complète » et tests/compta-lotA77d.test.js, « A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 dits ; réponse sans montant ni réservation ; mêmes sources = rien réécrit » ; règle docs/lots/LOT-A77h-regle.md"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Réservation Airbnb : brut et frais lus",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « réservation Airbnb : 467 net, 622620 commission, loyer brut du bien, à la fin du séjour, à prouver »"
+      },
+      {
+        "cas": "Régularisation négative sans frais (résolution)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « signes : régularisation négative, brut négatif avec frais, frais négatifs, frais supérieurs au brut, brut nul ; tout à zéro : rien »"
+      },
+      {
+        "cas": "Signes : brut négatif avec frais, frais négatifs, frais supérieurs au brut, brut nul avec frais",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « signes : régularisation négative, brut négatif avec frais, frais négatifs, frais supérieurs au brut, brut nul ; tout à zéro : rien »"
+      },
+      {
+        "cas": "Frais imprimés à zéro, ou absents sur une réservation",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « frais à zéro : pas de commission ; frais absents sur une réservation : écartée »"
+      },
+      {
+        "cas": "Ligne Abritel : brut, frais, paiement",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « Abritel : date de paiement ; brut moins frais différent du paiement : écartée »"
+      },
+      {
+        "cas": "Facture Booking mensuelle : ventes et commission",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « Booking : dernier jour du mois de la période, facture de décembre datée de janvier en décembre, réserves, jamais complète »"
+      },
+      {
+        "cas": "Facture Booking reliée à une ligne de banque (commission payée à part), ou sans identifiant de document unique",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « Booking : facture reliée à un débit écartée ; pièce Booking reliée ailleurs, pièces non lues : famille refusée ; document non unique : écartée »"
+      },
+      {
+        "cas": "Séjour déjà écrit au 418",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « 418 : le même séjour jamais écrit deux fois ; autre fait de réservation écarté ; régularisation écrite ; 418 non écrit : dit »"
+      },
+      {
+        "cas": "Régularisation d'une réservation dont le séjour est au 418",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « 418 : le même séjour jamais écrit deux fois ; autre fait de réservation écarté ; régularisation écrite ; 418 non écrit : dit »"
+      },
+      {
+        "cas": "Séjour au 418 dont l'écriture a été écartée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « 418 : le même séjour jamais écrit deux fois ; autre fait de réservation écarté ; régularisation écrite ; 418 non écrit : dit »"
+      },
+      {
+        "cas": "Nouvel export Airbnb ou Abritel, liasse ou jeu « nuits » calculés sur l'ancien",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « origine : jeu « nuits » d'un autre export, liasse périmée, séjours à recevoir absents : Airbnb et Abritel refusés, Booking écrit »"
+      },
+      {
+        "cas": "Séjours à recevoir absents ou en erreur, liasse périmée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « origine : jeu « nuits » d'un autre export, liasse périmée, séjours à recevoir absents : Airbnb et Abritel refusés, Booking écrit » et tests/compta-lotA77d.test.js, « A77h : liasse absente : plateformes refusées, raison de fin d'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d'écrit »"
+      },
+      {
+        "cas": "Séjour Airbnb versé avant la clôture et fini l'année suivante",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjours à cheval : versé avant et fini après = produit manquant ; début ou fin hors exercice = réserve ; inconnu du jeu nuits = réserve »"
+      },
+      {
+        "cas": "Séjour commencé l'exercice précédent, ou Abritel payé avant la clôture et fini après",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjours à cheval : versé avant et fini après = produit manquant ; début ou fin hors exercice = réserve ; inconnu du jeu nuits = réserve »"
+      },
+      {
+        "cas": "Séjour absent du jeu « nuits » : dates non lues",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjours à cheval : versé avant et fini après = produit manquant ; début ou fin hors exercice = réserve ; inconnu du jeu nuits = réserve » et tests/compta-lotA77h.test.js, « séjour absent du jeu nuits : dates du fait lues ; exercice suivant : écarté ; à cheval : réserve et brut à cheval »"
+      },
+      {
+        "cas": "Séjours Booking à cheval aux deux bouts de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « Booking à cheval : réserve sur la facture du mois de départ ; séjour sans facture : produit manquant » et tests/compta-lotA77h.test.js, « Booking : à cheval sur la clôture = produit manquant ; le séjour d'un autre bien ne touche pas la facture »"
+      },
+      {
+        "cas": "Jeu avec des lignes à prouver ou complétude non prouvée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjour entièrement de l'exercice précédent : écarté ; ligne à prouver du jeu : famille incomplète ; à-nouveaux absents ou créance ouverte : dits »"
+      },
+      {
+        "cas": "Jeu absent, d'une autre version que le lecteur actuel, illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « jeu absent, d'une autre version, illisible : famille absente ou refusée, les autres restent ; jamais une exception »"
+      },
+      {
+        "cas": "Bien inconnu ou sans compte de loyer unique, montant non entier, date hors de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « bien inconnu, montant non entier, date hors exercice, fait en double : écartés ; deux faits différents : deux écritures » et tests/compta-lotA77h.test.js, « bornes : départ le 1er janvier suivant = séjour de l'exercice sans réserve ; séjours d'une autre année jamais listés ; bien en double dans la configuration : écarté »"
+      },
+      {
+        "cas": "Même fait en double ; deux faits différents de même réservation et même montant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « bien inconnu, montant non entier, date hors exercice, fait en double : écartés ; deux faits différents : deux écritures »"
+      },
+      {
+        "cas": "Bien à part privée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « bien à part privée : loyer entier et commission entière »"
+      },
+      {
+        "cas": "Crédit de plateforme classé directement en recette (706) par une règle de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « crédit de plateforme déjà classé en recette 706 : famille refusée » et tests/compta-lotA77h.test.js, « crédit reconnu par la règle de classement seule (autre nom de la plateforme) et classé en 706 : famille refusée »"
+      },
+      {
+        "cas": "Versement reçu sur un compte non suivi, plateforme sans jeu pour un bien, règlement de l'exercice précédent",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « restes des comptes 467 : solde, causes possibles, un compte pour deux biens dit, jamais compensés » et tests/compta-lotA77d.test.js, « A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 dits ; réponse sans montant ni réservation ; mêmes sources = rien réécrit »"
+      },
+      {
+        "cas": "Facture de conciergerie et son chiffre « encaissé »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits »"
+      },
+      {
+        "cas": "Jeu ou liasse changé pendant le passage",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77h : liasse absente : plateformes refusées, raison de fin d'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d'écrit » et tests/compta-lotA77d.test.js, « A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 dits ; réponse sans montant ni réservation ; mêmes sources = rien réécrit »"
+      },
+      {
+        "cas": "Comparaison au FEC du cabinet (loyers au net, regroupés)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « journal et FEC : écriture ajoutée à part des écritures de fin d'année, équilibre, reste du 467, écarts à 0, aucun compte prouvé en plus »"
+      },
+      {
+        "cas": "Réponse publique du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 dits ; réponse sans montant ni réservation ; mêmes sources = rien réécrit »"
+      },
+      {
+        "cas": "Pièce au nom de Booking reliée à un débit de l'exercice sans être une facture précise du jeu, ou pièces reliées non lues",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « Booking : facture reliée à un débit écartée ; pièce Booking reliée ailleurs, pièces non lues : famille refusée ; document non unique : écartée » et tests/compta-lotA77d.test.js, « A77h : pièce Booking reliée à un débit : lue en base et passée au module ; module en erreur : journal gardé, dit »"
+      },
+      {
+        "cas": "Airbnb : montant de la ligne imprimé différent de brut moins frais ; montant absent (ancien export) ; fait introuvable",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « Airbnb : montant de la ligne différent ou fait introuvable : écartée ; montant non imprimé : réserve »"
+      },
+      {
+        "cas": "Taxe de séjour ou impôt retenu non nul ou illisible dans le fait",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « taxe de séjour non nulle ou illisible : réserve, famille incomplète ; versement de résolution : nature non lue » et tests/compta-lotA77h.test.js, « Booking : dernier jour du mois de la période, facture de décembre datée de janvier en décembre, réserves, jamais complète »"
+      },
+      {
+        "cas": "« Versement de résolution » Airbnb",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « taxe de séjour non nulle ou illisible : réserve, famille incomplète ; versement de résolution : nature non lue »"
+      },
+      {
+        "cas": "Séjour dont toutes les nuits sont de l'exercice précédent",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjour entièrement de l'exercice précédent : écarté ; ligne à prouver du jeu : famille incomplète ; à-nouveaux absents ou créance ouverte : dits »"
+      },
+      {
+        "cas": "À-nouveaux absents, ou solde d'une créance de plateforme (411, 418, 467) dans les à-nouveaux",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjour entièrement de l'exercice précédent : écarté ; ligne à prouver du jeu : famille incomplète ; à-nouveaux absents ou créance ouverte : dits »"
+      },
+      {
+        "cas": "Séjour connu ayant des nuits dans l'exercice, ni au 418 ni parmi les lignes écrites (à cheval, long, versé en plusieurs fois)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js, « séjours à cheval : versé avant et fini après = produit manquant ; début ou fin hors exercice = réserve ; inconnu du jeu nuits = réserve », tests/compta-lotA77h.test.js, « Booking à cheval : réserve sur la facture du mois de départ ; séjour sans facture : produit manquant » et tests/compta-lotA77h.test.js, « séjour versé en plusieurs fois, dont après la clôture (cause du 418) : famille incomplète, dite »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77h.test.js, « jeu absent, d'une autre version, illisible : famille absente ou refusée, les autres restent ; jamais une exception »",
+      "service_sature": "tests/compta-lotA77d.test.js, « A77h : liasse absente : plateformes refusées, raison de fin d'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d'écrit »",
+      "donnee_absente": "tests/compta-lotA77h.test.js, « jeu absent, d'une autre version, illisible : famille absente ou refusée, les autres restent ; jamais une exception »"
+    },
+    "tests": "suite entière lancée sur d4cad905 (le dernier tiers a fini pendant la dernière reprise) : 7 824 réussis, 0 échec, 140 sautés ; sur 37485a7b : 2 241 tests compta et garde-fous, 0 échec, tsc à 0 (23/12/2026) ; la recette relance tout",
+    "retour_arriere": "git revert du lot : les loyers et commissions disparaissent du journal au Classement suivant",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › plateformes.familles (état, lignes = écrites + écartées en nombre et en centimes, raisons), plateformes.restes (compte Abritel attendu à 0 avant exclusions), débit = crédit, soldes de banque inchangés ; base-fec-comptes:2025 : somme des écarts à 0"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "lot": "49-3",
+  "objet": "Écran /compta : papiers de la même lecture sur l’Accueil et le Bilan comptable, introuvables dits",
+  "auteur": "fil « Prouver les comptes 2026 par papiers »",
+  "relecteur": "agent indépendant a0ac12955a462777f (Claude Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "cdd06aa980deaf8d1cdc84ec5a2c9fc3f11ff125",
+  "relu": "ce80592a548207b62c559ed874aa11ca0a753465",
+  "rapport": "docs/lots/LOT-49-3-relecture.md",
+  "rapport_sha256": "48c070e507b6151e42af9fe53a7bfbe23bc3c05a6acea72c8bd4cdd36bc23ccc",
+  "regles_comptables": "aucune : compte de papiers affiché seulement, aucun montant ni règle comptable changés",
+  "fin": {
+    "points": [
+      {
+        "demande": "Une seule source pour les papiers sur les deux onglets de /compta (Accueil et Bilan comptable), sans changer l'aspect validé par Franck (coordinateur, 23/12)",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-3 : copie du bilan périmée, Accueil à jour » ; aucun style changé (relecture)"
+      },
+      {
+        "demande": "Trancher pourquoi le bilan ne dit rien des papiers introuvables (coordinateur, 23/12)",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape » : décisions déjà prises, plus redemandées ; dites sans bloquer l’étape"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bilan ouvert : copie du bilan périmée (35 dépenses), état de l'Accueil déjà lu en direct (2 dépenses)",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-3 : copie du bilan périmée, Accueil à jour »"
+      },
+      {
+        "cas": "Tout est à jour des deux côtés",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : le bilan affiche l’étape papiers de l’état de la page »"
+      },
+      {
+        "cas": "Bilan ouvert pendant que l'état de l'Accueil est encore une copie, puis la lecture directe de l'état arrive",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-3 : bilan lu en direct avant l’état : papiers de la copie de l’Accueil, puis les neufs seuls »"
+      },
+      {
+        "cas": "La lecture directe du bilan arrive avant celle de l'état",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-3 : bilan lu en direct avant l’état : papiers de la copie de l’Accueil, puis les neufs seuls »"
+      },
+      {
+        "cas": "Copie gardée d'avant ce lot, sans etape_papiers",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : le bilan affiche l’étape papiers de l’état de la page »"
+      },
+      {
+        "cas": "Papiers introuvables déjà tranchés et rien d'autre à faire",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape »"
+      },
+      {
+        "cas": "Aucun introuvable, ou nombre absent de la réponse",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape »"
+      },
+      {
+        "cas": "Un seul introuvable",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape »"
+      },
+      {
+        "cas": "Année close mais pas définitive",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape »"
+      },
+      {
+        "cas": "Année définitive (liasse corrigée déposée)",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : le bilan affiche l’étape papiers de l’état de la page »"
+      },
+      {
+        "cas": "Lecture de l'état incomplète (source non lue)",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape »"
+      },
+      {
+        "cas": "Autre année choisie dans l'adresse",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : le bilan affiche l’étape papiers de l’état de la page »"
+      },
+      {
+        "cas": "Société, Chelsy ou perso",
+        "fait": true,
+        "preuve": "tests/compta-bilan-comptable.test.js « 49-3 : /api/compta-etat?s=lmnp porte l’étape de son propre état » (société) ; perso : même condition, relue"
+      },
+      {
+        "cas": "Relecture de l'état en échec derrière une copie",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-3 : relecture de l’état en échec »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/ecrans-gardes.test.js « 49-3 : relecture de l’état en échec » ; étape mal formée : tests/compta-bilan-comptable.test.js « 49-3 : le bilan affiche l’étape papiers de l’état de la page »",
+      "service_sature": "tests/ecrans-gardes.test.js « 49-3 : bilan lu en direct avant l’état : papiers de la copie de l’Accueil, puis les neufs seuls » ; aucune lecture ajoutée",
+      "donnee_absente": "tests/compta-bilan-comptable.test.js « 49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape » ; tests/compta-bilan-comptable.test.js « 49-3 : le bilan affiche l’étape papiers de l’état de la page »"
+    },
+    "tests": "npm test : 7816 réussis, 0 échec, 140 sautés ici faute de la clé des vraies données, sur ce80592a ; 6 tests 49-3 rouges avant le code ; la recette relance tout",
+    "retour_arriere": "git revert du lot ; aucune donnée à remettre",
+    "controle_en_ligne": "/compta : ouvrir l’Accueil puis tout de suite le Bilan comptable ; mêmes dépenses, doublons et introuvables sur les deux, sans rien modifier"
+  }
+}
