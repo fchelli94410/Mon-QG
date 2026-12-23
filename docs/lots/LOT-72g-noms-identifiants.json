@@ -1,0 +1,192 @@
+{
+  "lot": "72g-noms-identifiants",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "deux agents indépendants (afc6ca4581278858f, a6378557d1fdc2c1c pour le verdict)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : même document de liasse et mêmes motifs, lus ailleurs ; aucun calcul changé",
+  "tests_retires": "aucun retiré. tests/reglages-prives-72g.test.js, nouveau : l essai 72g-3 cherche les vraies valeurs, il est sauté sans la clé et lancé en recette. Dans tests/chelsy-c1.test.js le numéro de compte est lu dans le motif privé ; dans tests/tableau-sites-excel.test.js et tests/boites-lues.test.js, la valeur attendue suit le jeu employé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui écrit sur la carte du 23/12 : ranger les montants et noms dans la base, puis les retirer du code. Cette partie : les noms des autres personnes et les identifiants de connexion aux sites (banques comprises) écrits dans config/ ; l'appli et les robots font exactement pareil",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-2 et 72g-3, tests/reglages-prives.test.js, essai 72c-1 et 72c-6. Restent, dits dans les limites : adresses mail et téléphone de l'utilisateur, un artisan dans classement.json, un numéro de compte de fci.json"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Liste des sites en base vide (nouvelle installation) : liste de départ chargée",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-4 et égalité champ par champ avec l'ancien fichier (vrai jeu, hors note d'en-tête)"
+      },
+      {
+        "cas": "Action « completer » sur la liste déjà en base",
+        "fait": true,
+        "preuve": "tests/tableau-sites.test.js, essais « completer »"
+      },
+      {
+        "cas": "api/_sites_depart.js appelé hors de l'appli, sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-4"
+      },
+      {
+        "cas": "72c-6 compare aujourd'hui la liste de départ avec et sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6"
+      },
+      {
+        "cas": "Robot du PC (pc/coffre.mjs) : l'import est relancé chaque nuit (--encore) et prend l'identifiant dans config/sites-depart.json quand le tableau de l'utilisateur n'a pas la colonne",
+        "fait": false,
+        "raison": "Windows absent ici : le texte du script est contrôlé (72g-8), le passage réel reste à voir dans le journal du PC"
+      },
+      {
+        "cas": "identifiantsConnus rend une liste vide en silence",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-8"
+      },
+      {
+        "cas": "acces() : « sites.n=1 » alors que n est un nombre dans le fichier",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-1 et tests/reglages-prives.test.js, essai 72e-1"
+      },
+      {
+        "cas": "Le fichier de config partagé en mémoire (req) est gardé sur place",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-4"
+      },
+      {
+        "cas": "api/_lmnp_mails.js recopie chaque règle au chargement ({ ...r }) : la copie lit les champs gardés",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-5"
+      },
+      {
+        "cas": "Un mail de la personne nommée dans la règle",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-5 ; motif égal à l'ancien"
+      },
+      {
+        "cas": "Relevés du compte bancaire de Chelsy cherchés par leur motif",
+        "fait": true,
+        "preuve": "tests/chelsy-c1.test.js et tests/reglages-prives.test.js, essai 72d-3"
+      },
+      {
+        "cas": "scripts/tableau-sites-excel.py appelle preuves-sites.mjs sur un poste sans la base",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-7"
+      },
+      {
+        "cas": "Écran des robots LMNP : la case du syndic est préremplie avec l'identifiant",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-9 et tests/reglages-prives.test.js, essai 72c-6"
+      },
+      {
+        "cas": "Excel fait avec --premier : la description est lue dans le fichier brut",
+        "fait": true,
+        "preuve": "tests/tableau-sites-excel.test.js et tests/reglages-prives-72g.test.js, essai 72g-7"
+      },
+      {
+        "cas": "« github » comme identifiant d'un site",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-2"
+      },
+      {
+        "cas": "scripts/preuves-sites.mjs lit le fichier directement",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-7"
+      },
+      {
+        "cas": "Site sans identifiant connu (texte vide) ou « github »",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-2 et 72g-8"
+      },
+      {
+        "cas": "Un site ajouté, retiré ou déplacé dans la liste",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-1 et tests/reglages-prives.test.js, essai 72a-8, 72c-5"
+      },
+      {
+        "cas": "Preuve « mail reçu » : la valeur doit être l'adresse destinataire du mail",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-4 et tests/tableau-sites.test.js"
+      },
+      {
+        "cas": "Phrase « methode » d'une preuve de mail",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-2"
+      },
+      {
+        "cas": "Robot « Classement » (GitHub, sans jeu) lit liasses-deposees.json pour les prêts",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-9 (ne lit que les prêts) et tests/reglages-prives-72g.test.js, essai 72g-6"
+      },
+      {
+        "cas": "L'appli cherche la liasse déposée dans OneDrive par son nom",
+        "fait": false,
+        "raison": "nom du document égal à l'ancien (72g-6) ; « déjà rangée, rien relu » se voit en ligne, au Classement qui suit"
+      },
+      {
+        "cas": "reglagesAvis coupe le chemin du document en dossier et nom",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-6"
+      },
+      {
+        "cas": "Règle de mails de lmnp.json : le texte est compilé en expression au chargement",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-5"
+      },
+      {
+        "cas": "lmnp.json gagne cinq chemins : nouvelle copie complète et nouvelle empreinte",
+        "fait": true,
+        "preuve": "comparaison de l'ancien et du nouveau réglage : identiques hors les deux identifiants et « ou » ; ajout en base seulement"
+      },
+      {
+        "cas": "Document « mandat » d'Arles, à fournir par l'utilisateur",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-9 ; tests/config.test.js"
+      },
+      {
+        "cas": "Mail du syndic du Havre (domaine du syndic, adresse personnelle ou enseigne)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-5 (motif égal à l'ancien) ; tests/boites-lues.test.js"
+      },
+      {
+        "cas": "Phrase de gestion.json sans le nom de l'interlocutrice",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72g.test.js, essai 72g-9"
+      },
+      {
+        "cas": "Exemple inventé qui trahirait un vrai identifiant ou une vraie adresse",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7"
+      },
+      {
+        "cas": "Essais qui attendent les vraies valeurs (tableau-sites, excel, relecture3, cle-pc, controle-du-controle, fausses-donnees, fiche-passage, compta-lot28 à lot30, A4c, A5c, chelsy-c1, gestion.mjs, reglages-prives liste des fichiers, reference-avant-config, donnees-publiques.connues)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et sans la clé : 0 échec du lot"
+      },
+      {
+        "cas": "Un autre fil change un de ces fichiers pendant le lot",
+        "fait": true,
+        "preuve": "après la dernière fusion : réglages posés comparés à l'ancien texte"
+      },
+      {
+        "cas": "Retour arrière du lot (git revert)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 (config/ rempli gagne)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, 72a-6 et 72c-5",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72d-3 et 72c-5, tests/reglages-prives-72g.test.js, essai 72g-4 à 72g-7"
+    },
+    "tests": "Au commit relu, vrai jeu : 8 548 réussis, 0 échec, 140 sautés. Sans la clé, sur une copie : 8 447 réussis, 240 sautés, 1 échec dû à la copie (tableau-pro lit l'historique d'origin, vert dans le dépôt). Écrans : 157 réussis, 0 sauté, au commit 4f006dfa ; seuls des essais ont changé ensuite.",
+    "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
+    "controle_en_ligne": "journal Vercel : « réglages privés : lus » avec dix fichiers ; aucune erreur « réglage privé non lu » ; liasse déposée lue comme avant au Classement suivant ; journal du PC : « Identifiants repris du coffre »"
+  },
+  "base": "20f3309c55942bbdc8f7de7d0389b1de1c9bdcef",
+  "relu": "16a830412bc3b2d858be1c66dec4fd2ec65320cc",
+  "rapport": "docs/lots/LOT-72g-noms-identifiants-relecture.md",
+  "rapport_sha256": "13c63e505306c7071ef31ec8569a4b132305c3841e6b9931cf76f20847c3d365"
+}

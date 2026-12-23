@@ -88,3 +88,14 @@ test('OD-6 : les OD passent dans le moteur commun sans refus', () => {
   assert.equal(j.controles.refusees.length, 0);
   assert.equal(j.auxiliaires['401000'].FX.solde, -1200);
 });
+
+test('OD-7 : facture de l\'année suivante pour une autre année, reçu de don d\'une autre année : aucune charge de l\'exercice, « à prouver »', () => {
+  for (const exercice of [2031, 2028]) {
+    const r = regles408({ an: 2030, factures: [{ id: 'f', fournisseur: 'FX', date: '2031-03-01', exercice, montant: 800 }], ouverture: [], comptes: C }); // inventé
+    assert.deepEqual([r.od.length, r.statuts.map((s) => s.statut)], [0, ['a-prouver']], String(exercice));
+  }
+  for (const date of ['2029-12-31', '2031-01-02']) {
+    const r = don({ an: 2030, recu: { id: 'R', date, montant: 50000 }, comptes: { charge: '623800', dette: '401000' }, debite: '2031-01-10' }); // inventé
+    assert.deepEqual([r.od.length, r.statut], [0, 'a-prouver'], date);
+  }
+});

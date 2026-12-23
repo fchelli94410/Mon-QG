@@ -5,9 +5,10 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { depotSupabase } from './_pieces.js';
 import { LECTEURS_ATTESTATION } from '../compta/preuves/prets-interets.js';
+import { LIASSES_BRUT } from './_brut.js';
 
 const req = createRequire(import.meta.url);
-export const LIASSES_DEPOSEES = req('../config/liasses-deposees.json').lmnp || {};
+export const LIASSES_DEPOSEES = LIASSES_BRUT.lmnp || {};
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
 const chemin = (/** @type {string} */ p) => p.split('/').map(encodeURIComponent).join('/');
 

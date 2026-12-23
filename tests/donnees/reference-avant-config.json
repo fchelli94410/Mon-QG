@@ -1797,7 +1797,7 @@
         "f": "i"
        },
        "collecte": "toi",
-       "ou": "Immo Baltard (à demander à Karine Lerman)"
+       "ou": "Immo Baltard (à demander à la gérance)"
       },
       {
        "id": "tfmontevrain",
@@ -2935,7 +2935,7 @@
       "f": "i"
      },
      "collecte": "toi",
-     "ou": "Céline"
+     "ou": "la conciergerie"
     },
     {
      "id": "tourisme",

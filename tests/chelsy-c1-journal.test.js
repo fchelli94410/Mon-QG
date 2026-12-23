@@ -100,6 +100,32 @@ test('C1-J-1 : journal Chelsy sur données inventées : N/N, équilibre, soldes,
   assert.equal(r.comparaison.absent, true);
 });
 
+test('C1-J-1 bis : comptes et dates au 31/12, facture reçue après en 408 ; intérêts courus : au 31/12 en produit à recevoir, annulés le 1er janvier ; courus d\'une autre date ou intérêts d\'une autre année jamais repris', () => {
+  const args = { an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null };
+  const vu = (r, s) => r.journal.ecritures.filter((e) => String(e.source).startsWith(s)).map((e) => [e.date, ...e.lignes.map((l) => [l.compte, l.debit, l.credit])]);
+  const r = journalEntite(args);
+  assert.deepEqual(vu(r, 'courus-dat'), [['2029-12-31', ['518800', 700, 0], ['768000', 0, 700]]]); // inventé
+  assert.deepEqual(vu(r, 'courus-n1-'), [['2029-12-31', ['518800', 6100, 0], ['768000', 0, 6100]]]); // inventé
+  assert.deepEqual(vu(r, 'extourne-'), [['2029-01-01', ['768000', 500, 0], ['518800', 0, 500]]]); // inventé
+  assert.deepEqual(vu(r, 'fnp-'), [['2029-12-31', ['622600', 9000, 0], ['408100', 0, 9000]]]); // inventé
+  const autre = journalEntite({ ...args, dat: { courus: { ...DATJ.courus, au: '2029-11-30' } } });
+  assert.deepEqual(vu(autre, 'courus-dat'), []);
+  assert.ok(autre.statuts.some((s) => s.quoi === 'intérêts courus du DAT' && s.statut === 'a-prouver'));
+  // un trimestre payé pendant l'exercice, glissé dans les lignes suivantes : jamais pris pour celui d'après la clôture
+  const avant = { ...SUIV[1], id: 's0', date: '2029-02-05', montant: 4600 }; // inventé
+  assert.deepEqual(vu(journalEntite({ ...args, suivants: [avant, ...SUIV] }), 'courus-n1-'), vu(r, 'courus-n1-'));
+});
+
+test('C1-J-1 ter : don débité après la clôture : charge et dette à la date du reçu, aucune sortie de banque', () => {
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const dons = r.journal.ecritures.filter((e) => String(e.source).startsWith('don-'));
+  assert.deepEqual(dons.map((e) => [e.date, ...e.lignes.map((l) => [l.compte, l.debit, l.credit])]), [['2029-12-20', ['623800', 40000, 0], ['401000', 0, 40000]]]); // inventé
+  // chèque débité dans l'exercice : la ligne de banque suffit, le don n'est pas compté deux fois
+  const paye = { ...CL, compteurs: { lignes: 6 }, lignes: [...CL.lignes, ligneCl('a6', 'chelsy-ca-courant', '2029-12-28', -40000, '28.12 Chèque 1', null)] }; // inventé
+  const p = journalEntite({ an: 2029, cfg: CFG, classement: paye, fec: FEC1, releves: RL, suivants: [], fiches: FICHES, dat: DATJ, gl: null });
+  assert.deepEqual(p.journal.ecritures.filter((e) => String(e.source).startsWith('don-')), []);
+});
+
 test('C1-J-2 : comparaison au grand livre : égal, explique (OD prouvées citées, montant exact seulement), à prouver, sans cause', () => {
   // cause « explique » sur une OD prouvée (courus imprimés du DAT) ; aucune ligne de N+1 (pas d'OD déduite)
   const cfg = { ...CFG, causes: { ...CFG.causes, 518000: { cause: 'explique', od: 'courus-dat', article: 'règle de test' } } };

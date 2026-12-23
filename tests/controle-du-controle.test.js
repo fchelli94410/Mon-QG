@@ -2,6 +2,7 @@
 // un tirage mensuel est tracé. Données FAUSSES uniquement (aucun identifiant réel). Aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { readFileSync } from 'node:fs';
 import { controlerFormat, refuserHorsFormat, identifiantHorsFormat, montantEnNombre } from '../api/_formats.js';
 import {
@@ -73,7 +74,7 @@ test('V8 formats branchés aux vrais points de saisie ; identifiants en NFC', as
   for (const ok of ['faux@exemple.invalid', 'prénom@orange.fr', '@pseudo', '90825948 (faux@exemple.invalid)', 'fbx13493905', '']) assert.ok('valeurs' in controlerSaisie({ ...base, identifiant: ok }), `« ${ok} » doit passer`);
   assert.equal(/** @type {any} */ (controlerSaisie({ ...base, identifiant: 'prénom@orange.fr' })).valeurs.identifiant, 'prénom@orange.fr', 'gardé en NFC');
   assert.equal(identifiantHorsFormat('@pseudo'), null); assert.equal(identifiantHorsFormat('prénom@orange.fr'), null);
-  for (const x of JSON.parse(lire('config/sites-depart.json')).sites) assert.ok('valeurs' in controlerSaisie(x.fiche), `${x.fiche.site} refusé`);
+  for (const x of configLue('sites-depart.json').sites) assert.ok('valeurs' in controlerSaisie(x.fiche), `${x.fiche.site} refusé`);
   assert.match(lire('docs/MATRICE-EXIGENCES.md').split('\n').find((l) => l.startsWith('| V8 |')) || '', /reste :.*contrôle impossible.*SIRET.*IBAN/);
 });
 

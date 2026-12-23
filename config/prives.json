@@ -27,18 +27,20 @@
       ]
     },
     "chelsy.json": {
-      "empreinte": "1629449913ef6b522c8888b22540d6e8f280c85c43db3fd471628c334bccfadf",
+      "empreinte": "e0fcb007a895294894f52cc9fda10105c39d5c9182b2a0a3a948fd77a17f3fd5",
       "chemins": [
         "annee2025",
         "estimation",
         "liasse",
         "societe",
         "approbation.decisionsLues",
-        "releves.regles.3.raison"
+        "releves.regles.3.raison",
+        "releves.comptes.0.motif",
+        "releves.comptes.1.motif"
       ]
     },
     "lmnp.json": {
-      "empreinte": "57c6c16ad59e9441662107a9af015e5c3397578c7960d8fb6b0a776ff667c69c",
+      "empreinte": "b72dabea2d32124265064b6a84046ac955f54d12e74b493a8c5da18303c7c5f1",
       "chemins": [
         "plaquettes",
         "plaquettesCorrigees",
@@ -68,7 +70,12 @@
         "comptesPointes.compte=bunq Arles.preuveOuverture",
         "comptesPointes.compte=bunq Courbevoie.preuveOuverture",
         "comptesPointes.compte=bunq LeHavre.preuveOuverture",
-        "comptesPointes.compte=bunq Montevrain.preuveOuverture"
+        "comptesPointes.compte=bunq Montevrain.preuveOuverture",
+        "collecteMails.regles.id=syndic-havre.de",
+        "collecteMails.regles.id=conciergerie-arles.de",
+        "collecteMails.regles.id=conciergerie-arles.type",
+        "robots.ecran.id=etcgestion.lignes.0.defaut",
+        "robots.ecran.id=etcgestion.lignes.0.aide"
       ]
     },
     "commun.json": {
@@ -94,6 +101,90 @@
       "empreinte": "7f05a00fb7e3eeeb9ec9ae2f981fcc1705a2ab41932e992f0fbace902e430b15",
       "chemins": [
         "regles"
+      ]
+    },
+    "sites-depart.json": {
+      "empreinte": "756eda34c907264274d5c41141663f3adeae64612ad41a517415b41f20448b6f",
+      "chemins": [
+        "sites.n=1.fiche.identifiant",
+        "sites.n=1.mail_vide",
+        "sites.n=2.fiche.identifiant",
+        "sites.n=2.mail_vide",
+        "sites.n=5.fiche.identifiant",
+        "sites.n=6.fiche.identifiant",
+        "sites.n=6.mail.valeur",
+        "sites.n=6.mail.source.a",
+        "sites.n=7.fiche.identifiant",
+        "sites.n=7.mail.valeur",
+        "sites.n=7.mail.source.a",
+        "sites.n=8.fiche.identifiant",
+        "sites.n=8.mail.valeur",
+        "sites.n=8.mail.source.a",
+        "sites.n=9.fiche.identifiant",
+        "sites.n=10.fiche.identifiant",
+        "sites.n=10.mail.valeur",
+        "sites.n=10.mail.source.a",
+        "sites.n=10.description",
+        "sites.n=11.fiche.identifiant",
+        "sites.n=12.fiche.identifiant",
+        "sites.n=13.fiche.identifiant",
+        "sites.n=13.mail_vide",
+        "sites.n=15.fiche.identifiant",
+        "sites.n=15.mail_vide",
+        "sites.n=16.fiche.identifiant",
+        "sites.n=16.mail_vide",
+        "sites.n=17.fiche.identifiant",
+        "sites.n=17.mail_vide",
+        "sites.n=18.fiche.identifiant",
+        "sites.n=19.fiche.identifiant",
+        "sites.n=20.fiche.identifiant",
+        "sites.n=21.fiche.identifiant",
+        "sites.n=21.mail.valeur",
+        "sites.n=21.mail.source.a",
+        "sites.n=22.fiche.identifiant",
+        "sites.n=23.fiche.identifiant",
+        "sites.n=24.fiche.identifiant",
+        "sites.n=24.mail.valeur",
+        "sites.n=24.mail.source.a",
+        "sites.n=25.fiche.identifiant",
+        "sites.n=26.fiche.identifiant",
+        "sites.n=27.fiche.identifiant",
+        "sites.n=28.fiche.identifiant",
+        "sites.n=29.fiche.identifiant",
+        "sites.n=30.fiche.identifiant",
+        "sites.n=30.mail_vide",
+        "sites.n=32.fiche.identifiant",
+        "sites.n=33.fiche.identifiant",
+        "sites.n=33.mail.valeur",
+        "sites.n=33.mail.source.a",
+        "sites.n=34.fiche.identifiant",
+        "sites.n=35.fiche.identifiant",
+        "sites.n=35.mail.valeur",
+        "sites.n=35.mail.source.a",
+        "sites.n=36.fiche.identifiant",
+        "sites.n=37.fiche.identifiant",
+        "sites.n=38.fiche.identifiant",
+        "sites.n=39.fiche.identifiant",
+        "sites.n=40.fiche.identifiant",
+        "sites.n=42.fiche.identifiant",
+        "sites.n=43.fiche.identifiant",
+        "sites.n=44.fiche.identifiant",
+        "sites.n=45.fiche.identifiant",
+        "sites.n=45.mail.valeur",
+        "sites.n=45.mail.source.a",
+        "sites.n=46.fiche.identifiant",
+        "sites.n=46.mail.valeur",
+        "sites.n=46.mail.source.a",
+        "sites.n=48.fiche.identifiant",
+        "sites.n=48.fiche.mode",
+        "sites.n=50.fiche.identifiant",
+        "sites.n=50.fiche.mode"
+      ]
+    },
+    "liasses-deposees.json": {
+      "empreinte": "9b387e18bad848871469b590de14f573604a7a5db2c6a1271b193e6c42e6e9be",
+      "chemins": [
+        "lmnp.2025.fichier"
       ]
     }
   }

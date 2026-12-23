@@ -1033,7 +1033,7 @@
       "re": "mandat|contrat de (gestion|conciergerie)"
      },
      "collecte": "toi",
-     "ou": "Céline"
+     "ou": "la conciergerie"
     },
     {
      "id": "tourisme",
@@ -1900,9 +1900,8 @@
     }
    },
    {
-    "de": {
-     "re": "ys-immobilier|hdelwal|orpi\\.com"
-    },
+    "id": "syndic-havre",
+    "de": null,
     "type": "Copropriété YS",
     "bien": "Le Havre"
    },
@@ -1942,10 +1941,9 @@
     "bien": "Arles"
    },
    {
-    "de": {
-     "re": "c[ée]line\\s+chelli"
-    },
-    "type": "Céline (conciergerie)",
+    "id": "conciergerie-arles",
+    "de": null,
+    "type": null,
     "bien": "Arles"
    },
    {
@@ -2361,8 +2359,8 @@
      {
       "bien": "Saint-Maurice",
       "libelle": "Saint-Maurice",
-      "aide": "identifiant (ETCPUCSF)",
-      "defaut": "ETCPUCSF"
+      "aide": null,
+      "defaut": null
      }
     ]
    },
