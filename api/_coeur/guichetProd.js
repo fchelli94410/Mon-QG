@@ -50,7 +50,7 @@ export async function mailParObjet(objet) {
   const o = String(objet || '').replace(/…$/, '').trim();
   if (o.length < 6 || !memoireOk()) return null;
   const { chercherAvecEtat } = await mem();
-  const r = await chercherAvecEtat(o, { sources: ['mail_recu', 'mail_envoye'], limite: 50, elargir: false }), l = r.resultats;
+  const r = await chercherAvecEtat(o, { sources: ['mail_recu', 'mail_envoye'], limite: 100, elargir: false, pieces: false }), l = r.resultats;
   const n = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ');
   const m = l.find((x) => n(x.titre).startsWith(n(o).slice(0, 40)));
   if (!m && !r.complet) throw nonVerifie(r); // liste coupée ou Outlook en panne : jamais « aucun mail »
@@ -63,8 +63,8 @@ export async function mailDeLaPersonne(personne, autour) {
   const { chercherAvecEtat } = await mem();
   const t = new Date(autour).getTime();
   const jour = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const r = await chercherAvecEtat(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 50 });
-  // recherche élargie à un mot : gardé seulement si la personne demandée (tous ses mots) est bien dans les personnes du mail (homonymes)
+  const r = await chercherAvecEtat(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 100, pieces: false });
+  // recherche faite avec moins de mots : gardé seulement si la personne demandée (tous ses mots) est bien dans les personnes du mail (homonymes)
   const mots = (/** @type {any} */ s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   const l = r.elargi ? r.resultats.filter((/** @type {any} */ m) => { const p = new Set(mots(m.personnes)); return mots(personne).every((w) => p.has(w)); }) : r.resultats;
   const quand = (m) => m.quand ? new Date(m.quand.replace(' ', 'T') + ':00Z').getTime() : 0;

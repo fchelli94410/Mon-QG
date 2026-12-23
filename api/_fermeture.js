@@ -315,21 +315,21 @@ export async function preuvesDe(r, chercher, { budget = 12, echeance = Infinity 
   const { qui, elements } = elementsDe(r.dossier);
   const ctx = contexteAttente(r, qui);
   const depuis = debutAttente(r) ? decaler(debutAttente(r), -1) : undefined;
-  let reste = budget, incomplet = false;
+  const reste = { mails: budget, documents: budget }; let incomplet = false; // deux comptes : des documents nombreux ne privent pas les mails
   const lire = async (q, sources, d = depuis, limite = 20) => {
     const mails = sources[0] !== 'document';
     if (!q) return [];
-    if (reste-- <= 0) { if (mails) incomplet = true; return []; }
+    if (reste[mails ? 'mails' : 'documents']-- <= 0) { if (mails) incomplet = true; return []; }
     const x = await chercher(q, { sources, depuis: d, limite, echeance, elargir: false }).catch(() => null);
     if (mails && (!x || (!Array.isArray(x) && !x.complet))) incomplet = true;
     return (x ? (Array.isArray(x) ? x : x.resultats) : []).map((e) => ({ ...depuisMemoire(e), source: e.source }));
   };
   const nom = ctx.motsContact.filter((w) => w.length >= 5).sort((a, b) => b.length - a.length)[0] || '';
   // toutes les recherches en même temps (le tri a un temps compté) ; les mails du contact, reçus et envoyés, en une seule recherche
-  const pNom = lire(nom, ['mail_recu', 'mail_envoye'], depuis ? decaler(depuis, -2) : undefined, 50);
+  const pNom = lire(nom, ['mail_recu', 'mail_envoye'], depuis ? decaler(depuis, -2) : undefined, 100);
   const lots = await Promise.all([
     lire(nom, ['document']), pNom.then((l) => l.filter((x) => x.source !== 'mail_envoye' && (!depuis || !jour(x.quand) || jour(x.quand) >= depuis))),
-    ...elements.flatMap((el) => [el.type === 'document' ? lire(el.mots.join(' '), ['document']) : Promise.resolve([]), lire(el.mots.slice(0, 3).join(' '), ['mail_recu'], depuis, 50)])
+    ...elements.flatMap((el) => [el.type === 'document' ? lire(el.mots.join(' '), ['document']) : Promise.resolve([]), lire(el.mots.slice(0, 3).join(' '), ['mail_recu'], depuis, 100)])
   ]);
   const envois = (await pNom).filter((x) => x.source === 'mail_envoye');
   const tous = lots.flat();

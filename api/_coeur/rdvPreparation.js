@@ -327,7 +327,7 @@ export async function passagePreparation({ base, jeton, lire = fetch, maintenant
 export async function chercherMemoire(q) {
   const { chercherAvecEtat } = await import('../_souvenirs.js');
   const r = await chercherAvecEtat(q, { limite: 8 });
-  return Object.assign(r.resultats.map((/** @type {any} */ x) => ({ genre: String(x.source || ''), titre: String(x.titre || ''), quand: x.quand ? String(x.quand).replace(' ', 'T') + ':00Z' : null, texte: [x.titre, x.extrait].filter(Boolean).join(' — '), personnes: String(x.personnes || '') })), { panne: r.panne }); // panne = une lecture ratée ; une liste seulement coupée à 8 n'en est pas une
+  return Object.assign(r.resultats.map((/** @type {any} */ x) => ({ genre: String(x.source || ''), titre: String(x.titre || ''), quand: x.quand ? String(x.quand).replace(' ', 'T') + ':00Z' : null, texte: [x.titre, x.extrait].filter(Boolean).join(' — '), personnes: String(x.personnes || '') })), { panne: r.panne || (!r.complet && !r.resultats.some((/** @type {any} */ x) => /^mail_/.test(x.source))) }); // liste seulement coupée, avec des mails : pas une panne
 }
 
 /**

@@ -74,7 +74,7 @@ async function base(url, o) {
 beforeEach(async () => {
   W = { mails: [], copie: [], graph: [], base: [], dossiers: DOSSIERS, fixes: {}, invisibles: new Set(), lenteur: 0, front: 0, maxFront: 0 };
   delete process.env.QG_MAILS_DIRECT;
-  installer(creerMonde()); T.oublierJetons(); D.oublierDossiers(); await T.garderConnexion('rt-test');
+  installer(creerMonde()); T.oublierJetons(); D.oublierDossiers(); D.oublierPieces(); await T.garderConnexion('rt-test');
   const notion = global.fetch;
   global.fetch = async (url, o = {}) => (String(url).startsWith('https://graph.microsoft.com/') ? outlook(String(url), o) : String(url).startsWith('https://base.test/') ? base(String(url), o) : notion(url, o));
 });
@@ -237,7 +237,7 @@ test('saturé : un seul nouvel essai après l’attente demandée ; jamais plus 
   await Promise.all(['bravo', 'alpha', 'paul', 'sujet'].map((q) => S.chercherAvecEtat(q, { sources: MAILS })));
   assert.equal(W.maxFront, 2);
   const r = await S.chercherAvecEtat('bravo', { sources: MAILS, echeance: Date.now() - 1 });
-  assert.equal(r.complet, false);
+  assert.equal(r.complet, false); assert.match(r.avertissement, /délai dépassé/);
 });
 
 test('pièces jointes non lues = incomplet ; dossiers absents de la base : relus dans Outlook, sinon dit', async () => {
@@ -246,7 +246,7 @@ test('pièces jointes non lues = incomplet ; dossiers absents de la base : relus
   const r = await S.chercherAvecEtat('bravo', { sources: MAILS });
   assert.deepEqual([objets(r), r.complet], [['Bravo'], false]); assert.match(r.avertissement, /pièces jointes non lues pour 1 mail/);
   W.dossiers = null; D.oublierDossiers(); W.panne = ({ chemin }) => (/^\/me\/mailFolders(\/[^/]+)?$/.test(chemin) ? rep({}, 500) : null);
-  assert.match((await S.chercherAvecEtat('bravo', { sources: MAILS })).avertissement, /dossiers non lus/);
+  const nl = await S.chercherAvecEtat('bravo', { sources: MAILS }); assert.match(nl.avertissement, /dossiers non lus/); assert.equal(nl.complet, false);
   D.oublierDossiers(); W.panne = ({ chemin }) => (/^\/me\/mailFolders\/inbox$/.test(chemin) ? rep({ id: 'recus', displayName: 'Boîte relue' }) : /^\/me\/mailFolders(\/[^/]+)?$/.test(chemin) ? rep({ value: [] }) : null);
   assert.equal((await S.chercherAvecEtat('bravo', { sources: MAILS })).resultats[0].infos.dossier, 'Boîte relue');
 });
@@ -263,6 +263,9 @@ test('lire un mail entier : Outlook d’abord ; absent, déplacé, injoignable e
   copier({ ...m, id: 'AAMk-ancien-perdu-0001', subject: 'Autre objet' });
   assert.match((await S.elementComplet('mail:AAMk-ancien-perdu-0001')).avertissement, /peut-être déplacé/);
   W.fixes['AAMk-ancien-connu-0001'] = m.id; assert.equal((await S.elementComplet('mail:AAMk-ancien-connu-0001')).titre, 'Bravo entier');
+  copier({ ...m, id: 'AQMk-ancien-perdu-0002', subject: 'Encore un autre' }); // autre forme d'ancien identifiant
+  assert.match((await S.elementComplet('mail:AQMk-ancien-perdu-0002')).avertissement, /peut-être déplacé/);
+  assert.equal((await S.elementComplet('mail:AQMk-ancien-sans-copie')).non_verifie, true);
   for (const s of [503, 429, 401]) {
     W.panne = ({ chemin }) => (/messages/.test(chemin) ? rep('', s, { 'retry-after': '60' }) : null);
     assert.match((await S.elementComplet('mail:AAkA-fixe-parti-0001')).avertissement, /Outlook n’a pas répondu/);
@@ -283,7 +286,7 @@ test('lien mail ↔ dossier : ligne créée si elle manque, identifiant fixe ; a
   assert.deepEqual(await G.lierFiche('AAMk-neuf-00000000001', 'fiche-9'), { relie: true });
   assert.deepEqual(W.copie.map((x) => [x.id, x.fiche_id]), [['mail:' + m.id, 'fiche-9']]);
   assert.deepEqual(await G.lierFiche(m.id, 'fiche-10'), { relie: true }); assert.equal(W.copie.length, 1); assert.equal(W.copie[0].fiche_id, 'fiche-10');
-  await assert.rejects(G.lierFiche('AAMk-sans-fixe-000001', 'f'), /non relié/); await assert.rejects(G.lierFiche('AAkA-inconnu-00000001', 'f'), /404/);
+  await assert.rejects(G.lierFiche('AAMk-sans-fixe-000001', 'f'), /non relié/); await assert.rejects(G.lierFiche('AAkA-inconnu-00000001', 'f'), /non relié.*404/);
   W.refus = true; await assert.rejects(G.lierFiche(mail({ objet: 'Refusé' }).id, 'f'), /non relié/);
 });
 
@@ -310,7 +313,7 @@ test('fermeture : reçus en panne ou liste coupée → envoyes nul, aucune tâch
   // une seule recherche en erreur (reçus par élément), les envoyés lus
   r = await passe(async (q, { sources }) => { if (sources.length === 1 && sources[0] === 'mail_recu') throw new Error('panne'); return { resultats: [], complet: true }; });
   assert.deepEqual([r.faits, F.verifieesDans(r.vues).length], [[], 0]);
-  assert.equal((await F.preuvesDe(att, etat(true), { budget: 2 })).envoyes, null, 'recherche non lancée faute de budget');
+  assert.equal((await F.preuvesDe(att, etat(true), { budget: 1 })).envoyes, null, 'recherche non lancée faute de budget');
   assert.equal(F.verifieesDans((await passe(etat(true), r.vues)).vues).length, 1, 'relue en entier : de nouveau vérifiée');
   // vrai branchement : 100 reçus récents et un envoyé plus ancien
   mail({ objet: 'Demande attestation', de: MOI, a: ['luc@bravoure.fr'], dossier: 'envoyes', quand: il(11), texte: 'attestation Bravo' });
@@ -345,4 +348,35 @@ test('préparation des rendez-vous : mails non lus notés dans le bloc, et sourc
   mail({ objet: 'Dentiste Bravo' }); assert.equal((await R.chercherMemoire('dentiste')).panne, false);
   W.panne = ({ chemin }) => (/deleteditems/.test(chemin) ? rep({}, 500) : null);
   const l = await R.chercherMemoire('dentiste'); assert.equal(l.panne, true); assert.equal(l.length, 1);
+});
+
+test('copie de la base coupée (57014) : jamais moins de mots sans le dire ; l’homonyme de la copie est écarté', async () => {
+  const G = await import('../api/_coeur/guichetProd.js');
+  copier(mail({ objet: 'Coucou', de: 'marc@soubrier.fr', nom: 'Marc Soubrier', quand: il(1) })); W.mails.length = 0;
+  const f = global.fetch; global.fetch = async (u, o) => (/rpc\/qg_chercher/.test(String(u)) && JSON.parse(o.body).q.split(' ').length > 1 ? rep('{"code":"57014"}', 500) : f(u, o));
+  await assert.rejects(G.mailDeLaPersonne('Vanessa Soubrier', il(1, '12:00:00Z')), /mails non vérifiés/);
+  await assert.rejects(S.chercherAvecEtat('vanessa soubrier', { sources: ['document'], elargir: false }), /57014/);
+  assert.equal((await S.chercherAvecEtat('vanessa soubrier', { sources: ['document'] })).elargi, true);
+  W.panne = () => rep({}, 500); // Outlook en panne : copie, élargie, dite élargie
+  const r = await S.chercherAvecEtat('Vanessa Soubrier', { sources: MAILS });
+  assert.deepEqual([objets(r), r.elargi, r.complet], [['Coucou'], true, false]);
+  await assert.rejects(G.mailDeLaPersonne('Vanessa Soubrier', il(1, '12:00:00Z')), /mails non vérifiés/);
+});
+
+test('rendez-vous : aucun mail rendu et liste coupée = mails non vérifiés, même sans panne', async () => {
+  const R = await import('../api/_coeur/rdvPreparation.js');
+  for (let i = 0; i < 120; i++) mail({ objet: 'Dentiste promo ' + i, dossier: 'pub', quand: il(1) });
+  mail({ objet: 'Dentiste vrai', quand: il(90) });
+  const l = await R.chercherMemoire('dentiste'); assert.deepEqual([l.length, l.panne], [0, true]);
+});
+
+test('pièces jointes lues une seule fois par mail, jamais pour le guichet ; attente à 60 mails ou 7 documents : lue en entier', async () => {
+  const F = await import('../api/_fermeture.js'), G = await import('../api/_coeur/guichetProd.js');
+  for (let i = 0; i < 60; i++) mail({ objet: 'Attestation Bravo ' + i, de: 'luc@bravoure.fr', nom: 'Luc Bravoure', quand: il(1 + i % 5), pieces: ['a.pdf'] });
+  await G.mailParObjet('Attestation Bravo'); assert.equal(W.graph.filter((x) => /messages\/./.test(x.chemin)).length, 0);
+  const att = { id: 'a', contact: 'Luc Bravoure <luc@bravoure.fr>', notes: '', envoye_le: il(8).slice(0, 10) };
+  const p = await F.preuvesDe({ ...att, dossier: 'Attestation Bravo' }, S.chercherAvecEtat);
+  assert.equal(p.incomplet, false); assert.equal(W.graph.filter((x) => /messages\/./.test(x.chemin)).length, 60);
+  const sept = ['Attestation', 'Facture', 'Contrat', 'Devis', 'Avenant', 'Relevé', 'Quittance'].map((x) => x + ' Bravo').join(', ');
+  assert.equal((await F.preuvesDe({ ...att, dossier: 'Luc : ' + sept }, async () => ({ resultats: [], complet: true }))).incomplet, false);
 });

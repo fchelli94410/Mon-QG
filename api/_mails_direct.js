@@ -76,12 +76,14 @@ function bornes(depuis, jusqua) {
 // ---------- Dossiers d'Outlook ----------
 /** @type {{ v: any, exp: number } | null} */ let DOSSIERS = null;
 export const oublierDossiers = () => { DOSSIERS = null; };
-/** @param {string} at @param {number} finA */
+const FIXES = ['inbox', 'sentitems', 'junkemail', 'drafts'];
+const entiers = (/** @type {any} */ v) => !!v && FIXES.every((k) => Object.values(v).includes(k));
+/** Une liste lue à moitié sert une fois, jamais gardée (entiers le dit à l'appelant). @param {string} at @param {number} finA */
 async function dossiers(at, finA) {
   if (DOSSIERS && DOSSIERS.exp > Date.now()) return DOSSIERS.v;
   let v = await avant(etatLire('mails'), finA).then((e) => e.dossiers, () => null);
-  if (!v || !Object.keys(v).length) v = await avant(dossiersMail(at), finA).catch(() => null);
-  if (v && Object.keys(v).length) DOSSIERS = { v, exp: Date.now() + 10 * 60000 };
+  if (!entiers(v)) v = { ...(v || {}), ...(await avant(dossiersMail(at), finA).catch(() => null)) };
+  if (entiers(v)) DOSSIERS = { v, exp: Date.now() + 10 * 60000 };
   return v || {};
 }
 /** Mail d'Outlook → même forme que la copie, avec plus de texte. @param {any} m @param {any} d */
@@ -142,6 +144,18 @@ async function essai(at, d, mots, sources, b, finA) {
   const coupee = lus.some((x) => x.status === 'fulfilled' && x.value.suite);
   return { lignes, notes, coupee };
 }
+// Noms des pièces jointes déjà lus (un mail reçu ne change plus) : la même attente retrouve souvent les mêmes mails.
+const LUES = /** @type {Map<string, Promise<any[]>>} */ (new Map());
+export const oublierPieces = () => LUES.clear();
+/** @param {string} at @param {string} id @param {number} finA @returns {Promise<any[]>} */
+function piecesDe(at, id, finA) {
+  const deja = LUES.get(id);
+  if (deja) return avant(deja, finA);
+  const p = lire(at, `/me/messages/${encodeURIComponent(id)}?$select=id${PIECES}`, finA).then((m) => { if (!Array.isArray(m.attachments)) throw erreur('pièces illisibles'); return m.attachments; });
+  if (LUES.size >= 1000) LUES.clear();
+  LUES.set(id, p); p.catch(() => LUES.delete(id));
+  return p;
+}
 /** Même mail : même identifiant fixe, ou mêmes objet et minute. @param {any} a @param {any} b */
 const memeMail = (a, b) => a.id === b.id || (objetNu(a.titre) === objetNu(b.titre) && String(a.quand).slice(0, 16) === String(b.quand).slice(0, 16));
 /** Dossiers liés dans la base, par identifiants exacts. @param {string[]} ids @returns {Promise<Map<string, string>>} */
@@ -158,19 +172,19 @@ export async function liensDe(ids) {
  * Mails trouvés dans Outlook, à la forme des lignes de la base. Lève si Outlook n'a rien pu lire : l'appelant passe à la copie.
  * copie = lecture de la copie pour les 2 derniers jours (mail tout juste arrivé, pas encore visible dans la recherche d'Outlook).
  * @param {string} at @param {string} question
- * @param {{ sources: string[], depuis?: any, jusqua?: any, limite: number, finA: number, elargir?: boolean, copie?: (depuis: string) => Promise<any[]> }} o
+ * @param {{ sources: string[], depuis?: any, jusqua?: any, limite: number, finA: number, elargir?: boolean, pieces?: boolean, copie?: (depuis: string) => Promise<any[]> }} o
  */
-export async function mailsOutlook(at, question, { sources, depuis, jusqua, limite, finA, elargir = true, copie }) {
+export async function mailsOutlook(at, question, { sources, depuis, jusqua, limite, finA, elargir = true, pieces = true, copie }) {
   const mots = motsDe(question);
   if (String(question || '').trim() && !mots.length) return { lignes: [], total: 0, complet: true, panne: false, notes: [], elargi: false };
   const d = await dossiers(at, finA), b = bornes(depuis, jusqua);
-  const notes = Object.keys(d).length ? [] : ['dossiers non lus : publicités non reconnues'];
+  const notes = /** @type {string[]} */ ([]);
   const recents = copie && (b.a === null || b.a > Date.now() - 2 * JOUR) ? copie(jour(Math.max(b.de || 0, Date.now() - 2 * JOUR))).then((l) => ({ l, ratee: false }), () => ({ l: [], ratee: true })) : null;
   const listes = [mots, ...(elargir && mots.length > 1 ? motsForts(question).map(motsDe) : [])];
   const essais = [...new Map(listes.filter((l) => l.length).map((l) => [[...l].sort().join(' '), l])).values()].slice(0, ESSAIS_MAX);
   if (!essais.length) essais.push([]);
   /** @type {{ lignes: any[], notes: string[], coupee: boolean }} */ let r = { lignes: [], notes: [], coupee: false };
-  let cherches = mots, coupee = false; const rates = new Set();
+  let cherches = mots, coupee = false; const rates = new Set(entiers(d) ? [] : ['dossiers non lus : publicités et brouillons peut-être mal reconnus']);
   for (const [i, l] of essais.entries()) {
     try { r = await essai(at, d, l, sources, b, finA); } catch (e) { if (!i) throw e; rates.add(`recherche élargie non faite (${/** @type {any} */ (e).message})`); break; }
     for (const n of r.notes) rates.add(n);
@@ -178,7 +192,7 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
     if (r.lignes.length) break;
   }
   let lignes = r.lignes;
-  const elargi = !!lignes.length && cherches.length === 1 && mots.length > 1;
+  const elargi = !!lignes.length && cherches.length < mots.length;
   if (recents) {
     const c = await avant(recents, finA).catch(() => ({ l: /** @type {any[]} */ ([]), ratee: true }));
     if (c.ratee) rates.add('mails des 2 derniers jours non recoupés');
@@ -191,13 +205,13 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
   const gardes = tries.slice(0, limite);
   // noms des pièces jointes, lus par identifiant (la liste ne les donne pas)
   let sansPieces = 0;
-  await Promise.all(gardes.filter((l) => l.brut && l.brut.hasAttachments).map(async (l) => {
-    try { const m = await lire(at, `/me/messages/${encodeURIComponent(l.brut.id)}?$select=id${PIECES}`, finA); if (!Array.isArray(m.attachments)) throw erreur('pièces illisibles'); Object.assign(l, ligneDe({ ...l.brut, attachments: m.attachments }, d)); } catch { sansPieces++; }
+  await Promise.all(gardes.filter((l) => pieces && l.brut && l.brut.hasAttachments).map(async (l) => {
+    try { Object.assign(l, ligneDe({ ...l.brut, attachments: await piecesDe(at, l.brut.id, finA) }, d)); } catch { sansPieces++; }
   }));
   if (sansPieces) rates.add(`pièces jointes non lues pour ${sansPieces} mail(s)`);
   const liens = await avant(liensDe(gardes.map((l) => l.id)), Math.max(finA, Date.now() + 1000)).catch(() => null);
   if (!liens) notes.push('liens avec les dossiers non lus');
-  if (elargi) notes.push(`recherche élargie au mot « ${cherches[0]} »`);
+  if (elargi && cherches.length === 1) notes.push(`recherche élargie au mot « ${cherches[0]} »`);
   if (coupee || tries.length > gardes.length) notes.push('liste coupée : préciser la question');
   return {
     lignes: gardes.map(({ brut, ...l }) => ({ ...l, extrait: brut ? extraitAutour(l.texte, cherches) : l.extrait, meta: { ...l.meta, ...(liens && liens.get(l.id) ? { fiche_id: liens.get(l.id) } : {}) } })),
@@ -206,6 +220,8 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
 }
 
 // ---------- Un mail entier ----------
+/** Identifiant qui ne change pas quand le mail est déplacé ; tout autre début (AAMk, AQMk…) = ancien. @param {string} id */
+const estFixe = (id) => /^AAkA/.test(id);
 const COMPLET_MAX = 12000;
 /** @param {any} at @param {any} m @param {any} d */
 const entier = (at, m, d) => { const l = ligneDe(m, d), pj = l.meta.pieces_jointes || []; return { ...l, texte: coupe((pj.length ? 'Pièces jointes : ' + pj.join(', ') + '\n' : '') + ((m.body && m.body.content) || m.bodyPreview || ''), COMPLET_MAX) }; };
@@ -233,7 +249,7 @@ export async function mailEntier(id, copie, { finA = Date.now() + DUREE_MS } = {
     if (/** @type {any} */ (e).status !== 404) return secours(`copie de l’appli : Outlook n’a pas répondu (${/** @type {any} */ (e).message})`, 'mail non vérifié, Outlook injoignable');
   }
   const c = await copie();
-  if (!/^AAMk/.test(fixe)) return c ? { ...c, avertissement: 'absent d’Outlook : copie de l’appli' } : null;
+  if (estFixe(fixe)) return c ? { ...c, avertissement: 'absent d’Outlook : copie de l’appli' } : null;
   const retrouve = c && await parObjetEtMinute(at, c, finA).catch(() => null);
   if (retrouve) return retrouve;
   return c ? { ...c, avertissement: 'non retrouvé dans Outlook, peut-être déplacé : copie de l’appli' } : { id, non_verifie: true, avertissement: 'mail non retrouvé avec cet ancien identifiant, peut-être déplacé' };
@@ -257,10 +273,10 @@ export async function lierMail(mailId, ficheId) {
   const at = await acces(finA);
   if (!at) throw erreur('non relié : Outlook à reconnecter');
   const fixe = await avant(idFixe(at, mailId), finA);
-  if (/^AAMk/.test(fixe)) throw erreur('non relié : identifiant fixe du mail non obtenu'); // une ligne sous l'ancien identifiant ferait un doublon
   if (fixe !== mailId && await poser(fixe)) return { relie: true };
-  const m = await lire(at, `/me/messages/${encodeURIComponent(fixe)}?$select=${CHAMPS}${PIECES}`, finA);
-  if (!m || !m.id || m.isDraft) throw erreur('non relié : mail illisible dans Outlook');
+  const m = await lire(at, `/me/messages/${encodeURIComponent(fixe)}?$select=${CHAMPS}${PIECES}`, finA).catch((e) => { throw erreur('non relié : ' + e.message, e.status); });
+  if (!m || !estFixe(m.id || '') || m.isDraft) throw erreur('non relié : mail ou identifiant fixe non lu dans Outlook'); // sous un ancien identifiant, la ligne ferait un doublon
+  if (m.id !== fixe && await poser(m.id)) return { relie: true };
   const l = { ...ligneMail(m, await dossiers(at, finA)), fiche_id: ficheId, lien_score: 1, maj: new Date().toISOString() };
   const r = await lireMemoire('qg_memoire?on_conflict=id&select=id', { method: 'POST', body: [l], prefer: 'resolution=merge-duplicates,return=representation' });
   if (!Array.isArray(r) || !r.length) throw erreur('non relié : ligne non écrite');
