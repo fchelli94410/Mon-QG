@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import * as S from '../api/_societes_suivi.js';
 import { balanceVersComptes, liasseSociete } from '../api/_liasse_is.js';
 import { FCI, CHELSY } from '../api/_config.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 
 const balance = (cfg, an = 2025) => balanceVersComptes(cfg.liasse.annees[String(an)].balance).comptes;
 const solde445 = (cfg) => Math.round(cfg.liasse.annees['2025'].balance.filter((x) => x.num.startsWith('445')).reduce((s, x) => s + x.solde, 0) * 100);
@@ -43,7 +44,7 @@ test('S7 : Chelsy non assujettie : aucun compte 445 ; un compte 445 mouvementé 
   assert.match(avec.points[0].titre, /445660 mouvementé/);
 });
 
-test('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2024 ; somme = 231 038 € ; écarts des liasses signalés', () => {
+testVraisSocietes('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2024 ; somme = 231 038 € ; écarts des liasses signalés', () => {
   const l = liasseSociete(FCI, 2025, null);
   const tous = { 2020: 'present', 2021: 'present', 2022: 'present', 2024: 'present', 2025: 'present' };
   const d = S.deficitsSuivi(FCI, tous);
@@ -82,7 +83,7 @@ test('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2
   assert.ok(FCI.deficits.origines.filter((o) => o.an < 2025).every((o) => /534399787FEC\d{4}1231\.txt$/.test(o.fecConnu)));
 });
 
-test('S3 : FEC d’une année d’origine absent = signalé (jamais vert) ; OneDrive pas lu ≠ absent', () => {
+testVraisSocietes('S3 : FEC d’une année d’origine absent = signalé (jamais vert) ; OneDrive pas lu ≠ absent', () => {
   const manque = S.deficitsSuivi(FCI, { 2020: 'present', 2021: 'present', 2022: 'present', 2025: 'present' });
   const p = manque.points.find((x) => /FEC 2024 manquant/.test(x.titre));
   assert.ok(p, 'FEC 2024 absent signalé');

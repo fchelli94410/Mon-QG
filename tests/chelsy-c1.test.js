@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { donnee, testDonnees } from './donnees-lues.js';
+import { configLue, testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('releves-chelsy-2026/');
 
 testD('C1 (4) : même relevé déposé deux fois (même période, mêmes soldes, mêmes totaux) = compté une fois, doublon signalé', async () => {
@@ -26,7 +27,7 @@ testD('C1 (4) : même relevé déposé deux fois (même période, mêmes soldes,
 });
 
 test('C1 (1) : compte excédent Chelsy : le motif reconnaît les deux façons de nommer le relevé (« compte excédent » et « CPTEXCPRO2 »)', async () => {
-  const cfg = JSON.parse(readFileSync(new URL('../config/chelsy.json', import.meta.url), 'utf8'));
+  const cfg = configLue('chelsy.json');
   const c = cfg.releves.comptes.find((x) => x.compte === '512100');
   const plat = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   for (const nom of ['2026-08-31 - Relevé 003 compte excédent 65104199288 - Chelsy Invest.pdf', '2026-11-30 - Relevé 004 compte CPTEXCPRO2 65104199288 - Chelsy Invest.pdf']) assert.ok(plat(nom).includes(plat(c.motif)), nom);
@@ -34,9 +35,9 @@ test('C1 (1) : compte excédent Chelsy : le motif reconnaît les deux façons de
   assert.ok(!plat('2026-11-30 - Relevé 011 compte courant 60305135245 - Chelsy Invest.pdf').includes(plat(c.motif)));
 });
 
-test('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100 1 585,20 €) reprise au 01/01/2026 vers 622600', async () => {
+testVraisSocietes('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100 1 585,20 €) reprise au 01/01/2026 vers 622600', async () => {
   const { extournesCoupure } = await import('../api/_ecritures.js');
-  const cfg = JSON.parse(readFileSync(new URL('../config/chelsy.json', import.meta.url), 'utf8'));
+  const cfg = configLue('chelsy.json');
   const pcg = JSON.parse(readFileSync(new URL('../config/plan-comptable-societe.json', import.meta.url), 'utf8'));
   const p = cfg.liasse.annees['2025'];
   assert.match(p.coupure.source, /22\.Chelsy Invest\/223 - Bilans et impôts\/2025 - Grand livre - Chelsy Invest\.pdf/);
@@ -57,7 +58,7 @@ test('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100 1 585,
 
 test('C1 (3) : virements des SCI Les Trois M et Le Trident rangés en compte courant (grand livre 2025), le chèque du don (D374) en 401', async () => {
   const { classerOperations } = await import('../api/_releves.js');
-  const cfg = JSON.parse(readFileSync(new URL('../config/chelsy.json', import.meta.url), 'utf8'));
+  const cfg = configLue('chelsy.json');
   // libellés lus sur les relevés 2026 du compte courant (prod, 14/12/2026)
   const ops = [
     ['Virement SCI Les Trois M / Remccasso', 3000, '455000'],
@@ -76,10 +77,10 @@ test('C1 (3) : virements des SCI Les Trois M et Le Trident rangés en compte cou
   assert.equal(v.aClasser.length, 1);
 });
 
-test('C1 (5) : 2025 de Chelsy close = PV d’AG signé lu (bénéfice 4 348,76 € = grand livre), affectation reprise au 01/01/2026', async () => {
+testVraisSocietes('C1 (5) : 2025 de Chelsy close = PV d’AG signé lu (bénéfice 4 348,76 € = grand livre), affectation reprise au 01/01/2026', async () => {
   const { anneesClosesSociete } = await import('../api/_compta_tresorerie_societe.js');
   const { aNouveaux, resultatDe } = await import('../api/_ecritures.js');
-  const cfg = JSON.parse(readFileSync(new URL('../config/chelsy.json', import.meta.url), 'utf8'));
+  const cfg = configLue('chelsy.json');
   assert.equal(anneesClosesSociete(cfg)['2025'], true);
   const d = cfg.approbation.decisionsLues['2025'];
   assert.match(d.source, /2026-06-01 - PV AG approbation comptes 2025 - Chelsy Invest\.pdf/);

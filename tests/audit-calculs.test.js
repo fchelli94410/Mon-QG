@@ -1,7 +1,7 @@
 // 20/11 : audit des calculs — chaque défaut trouvé est bloqué par un test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { testVraisPerso } from './aide-reglages-prives.js';
+import { testVraisSocietes, testVraisPerso } from './aide-reglages-prives.js';
 const { BASE, fusion, valeur } = await import('../api/_commun.js');
 const { etatPerso, estimerAnnee: perso26 } = await import('../api/_perso.js');
 const { estimerAnnee: chelsy26, etatChelsy } = await import('../api/_chelsy.js');
@@ -35,7 +35,7 @@ test('perso : prélèvements sociaux de 17,2 % sur les loyers fonciers', () => {
 test('Chelsy : la réduction mécénat reportée efface l’impôt 2026', () => {
   assert.equal(chelsy26(BASE, { loyerToutLAnnee: false }).impot, 0);
 });
-test('Chelsy et FCI : un chiffre de la base commune modifié fait passer le point en rouge', () => {
+testVraisSocietes('Chelsy et FCI : un chiffre de la base commune modifié fait passer le point en rouge', () => {
   assert.equal(etatChelsy(fusion(BASE, { 'flux.loyer_bureau_sm_chelsy.annees.2025': 3000 })).anClos.points.at(-1).ok, false);
   const f = etatFci(fusion(BASE, { 'flux.loyer_bureau_sm_fci.annees.2025': 9000 })).anClos;
   assert.equal(f.points.at(-1).ok, false);

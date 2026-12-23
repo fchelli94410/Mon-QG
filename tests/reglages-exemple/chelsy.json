@@ -1,0 +1,436 @@
+{
+ "annee2025": {
+  "source": "exemple inventé",
+  "charges": [
+   {
+    "libelle": "Charge exemple 1",
+    "montant": 799,
+    "commun": "loyer_bureau_sm_chelsy"
+   },
+   {
+    "libelle": "Charge exemple 2",
+    "montant": 806
+   },
+   {
+    "libelle": "Charge exemple 3",
+    "montant": 813
+   },
+   {
+    "libelle": "Charge exemple 4",
+    "montant": 820
+   },
+   {
+    "libelle": "Charge exemple 5",
+    "montant": 827
+   },
+   {
+    "libelle": "Charge exemple 6",
+    "montant": 859
+   }
+  ],
+  "produits": [
+   {
+    "libelle": "Produit exemple 1",
+    "montant": 883
+   },
+   {
+    "libelle": "Produit exemple 2",
+    "montant": 898
+   }
+  ],
+  "resultat": -3143,
+  "fiscal": {
+   "reintegre": 918,
+   "deduit": 373,
+   "resultat": -2598,
+   "impot": 0,
+   "mecenat": 387
+  },
+  "sci": {
+   "les3m": {
+    "resultat": 845,
+    "parts": 10,
+    "totalParts": 110,
+    "source": "exemple inventé"
+   },
+   "freeriders": {
+    "resultat": 788,
+    "parts": 10,
+    "totalParts": 110,
+    "source": "exemple inventé"
+   },
+   "trident": {
+    "resultat": 122,
+    "parts": 10,
+    "totalParts": 110,
+    "source": "exemple inventé"
+   }
+  },
+  "points": [
+   {
+    "titre": "Point exemple 1",
+    "detail": "Texte inventé.",
+    "ok": true
+   },
+   {
+    "titre": "Point exemple 2",
+    "detail": "Texte inventé.",
+    "action": "Action inventée."
+   }
+  ],
+  "bilan": {
+   "dat": 2711,
+   "caCourant": 3158,
+   "caExcedent": 8075,
+   "ccTrident": 1177,
+   "ccFreeriders": 1347,
+   "detteLes3M": 3398,
+   "capitauxPropres": 778
+  }
+ },
+ "estimation": {
+  "moisLoyerConnus": 8,
+  "charges": [
+   {
+    "calcul": "loyer",
+    "libelle": "Charge exemple 1",
+    "commun": "loyer_bureau_sm_chelsy",
+    "compte": "613000"
+   },
+   {
+    "libelle": "Charge exemple 2",
+    "montant": 2767,
+    "compte": "622600"
+   },
+   {
+    "libelle": "Charge exemple 3",
+    "montant": 983,
+    "compte": "627500"
+   }
+  ],
+  "produits": [
+   {
+    "calcul": "partsSCI",
+    "fiscal": "330"
+   },
+   {
+    "libelle": "Produit exemple 2",
+    "montant": 2436,
+    "compte": "768000",
+    "contrepartie": "512100"
+   }
+  ],
+  "ecritures": {
+   "banque": "512000",
+   "note": "Exemple inventé."
+  }
+ },
+ "liasse": {
+  "note": "Exemple inventé.",
+  "annees": {
+   "2025": {
+    "source": "exemple inventé",
+    "balance": [
+     {
+      "num": "101300",
+      "lib": "Compte 101300",
+      "ouverture": -22914,
+      "solde": -30548
+     },
+     {
+      "num": "106800",
+      "lib": "Compte 106800",
+      "ouverture": -4033,
+      "solde": -611
+     },
+     {
+      "num": "119000",
+      "lib": "Compte 119000",
+      "ouverture": 3431,
+      "solde": 0
+     },
+     {
+      "num": "120000",
+      "lib": "Compte 120000",
+      "ouverture": -7064,
+      "solde": 0
+     },
+     {
+      "num": "261000",
+      "lib": "Compte 261000",
+      "ouverture": 3788,
+      "solde": 7016
+     },
+     {
+      "num": "261001",
+      "lib": "Compte 261001",
+      "ouverture": 8817,
+      "solde": 6108
+     },
+     {
+      "num": "261002",
+      "lib": "Compte 261002",
+      "ouverture": 4292,
+      "solde": 3372
+     },
+     {
+      "num": "401",
+      "lib": "Compte 401",
+      "ouverture": -8647,
+      "solde": -5281
+     },
+     {
+      "num": "408100",
+      "lib": "Compte 408100",
+      "ouverture": -3499,
+      "solde": -3766
+     },
+     {
+      "num": "444000",
+      "lib": "Compte 444000",
+      "ouverture": -1398,
+      "solde": 3301
+     },
+     {
+      "num": "455000",
+      "lib": "Compte 455000",
+      "ouverture": -5575,
+      "solde": -2149
+     },
+     {
+      "num": "455001",
+      "lib": "Compte 455001",
+      "ouverture": 7786,
+      "solde": 3255
+     },
+     {
+      "num": "455002",
+      "lib": "Compte 455002",
+      "ouverture": 1454,
+      "solde": 6120
+     },
+     {
+      "num": "467000",
+      "lib": "Compte 467000",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "503000",
+      "lib": "Compte 503000",
+      "ouverture": 4220,
+      "solde": 1562
+     },
+     {
+      "num": "512000",
+      "lib": "Compte 512000",
+      "ouverture": 3243,
+      "solde": 3205
+     },
+     {
+      "num": "512100",
+      "lib": "Compte 512100",
+      "ouverture": 7289,
+      "solde": 2316,
+      "nom": "Banque exemple 512100"
+     },
+     {
+      "num": "518000",
+      "lib": "Compte 518000",
+      "ouverture": 8810,
+      "solde": 2957
+     },
+     {
+      "num": "580000",
+      "lib": "Compte 580000",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "613000",
+      "lib": "Compte 613000",
+      "ouverture": 0,
+      "solde": 1130
+     },
+     {
+      "num": "622600",
+      "lib": "Compte 622600",
+      "ouverture": 0,
+      "solde": 903
+     },
+     {
+      "num": "623800",
+      "lib": "Compte 623800",
+      "ouverture": 0,
+      "solde": 1253
+     },
+     {
+      "num": "627500",
+      "lib": "Compte 627500",
+      "ouverture": 0,
+      "solde": 1365
+     },
+     {
+      "num": "635400",
+      "lib": "Compte 635400",
+      "ouverture": 0,
+      "solde": 1139
+     },
+     {
+      "num": "661000",
+      "lib": "Compte 661000",
+      "ouverture": 0,
+      "solde": 460
+     },
+     {
+      "num": "699500",
+      "lib": "Compte 699500",
+      "ouverture": 0,
+      "solde": -1326
+     },
+     {
+      "num": "761000",
+      "lib": "Compte 761000",
+      "ouverture": 0,
+      "solde": -1025
+     },
+     {
+      "num": "768000",
+      "lib": "Compte 768000",
+      "ouverture": 0,
+      "solde": -756
+     }
+    ],
+    "coupure": {
+     "note": "exemple inventé",
+     "source": "exemple inventé",
+     "ecritures": [
+      {
+       "piece": "EXEMPLE-1",
+       "date": "2025-12-31",
+       "libelle": "Factures non parvenues (exemple)",
+       "pages": "1",
+       "lignes": [
+        {
+         "compte": "622600",
+         "lib": "Compte 622600",
+         "debit": 730
+        },
+        {
+         "compte": "408100",
+         "lib": "Compte 408100",
+         "credit": 730
+        }
+       ]
+      }
+     ]
+    },
+    "fiscal": {
+     "reintegrations": [
+      {
+       "case": "330",
+       "libelle": "Correction exemple 1",
+       "montant": 107
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 2",
+       "montant": 324
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 3",
+       "montant": 232
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 4",
+       "montant": 152
+      },
+      {
+       "case": "330",
+       "libelle": "Correction exemple 5",
+       "montant": 103
+      }
+     ],
+     "deductions": [
+      {
+       "case": "350",
+       "libelle": "Correction exemple 1",
+       "montant": 217
+      },
+      {
+       "case": "350",
+       "libelle": "Correction exemple 2",
+       "montant": 156
+      }
+     ],
+     "deficitsAvant": 0,
+     "reductions": [
+      {
+       "libelle": "Correction exemple 1",
+       "montant": 387
+      }
+     ],
+     "acomptes": 0,
+     "noteAcomptes": "Exemple inventé.",
+     "distributions": 0
+    }
+   }
+  }
+ },
+ "societe": {
+  "capital": {
+   "totalParts": 500,
+   "associes": [
+    {
+     "type": "personne physique",
+     "nom": "Associé exemple 1",
+     "parts": 490,
+     "pourcentage": 98,
+     "gerant": true
+    },
+    {
+     "type": "personne morale",
+     "nom": "Associé exemple 2",
+     "parts": 10,
+     "pourcentage": 2
+    }
+   ],
+   "note": "exemple inventé"
+  },
+  "filiales": [
+   {
+    "forme": "SCI",
+    "nom": "Filiale exemple 1",
+    "siren": "100000000",
+    "pourcentage": 30
+   },
+   {
+    "forme": "SCI",
+    "nom": "Filiale exemple 2",
+    "siren": "111111111",
+    "pourcentage": 20
+   },
+   {
+    "forme": "SCI",
+    "nom": "Filiale exemple 3",
+    "siren": "122222222",
+    "pourcentage": 15
+   }
+  ],
+  "source": "exemple inventé",
+  "note": "exemple inventé"
+ },
+ "approbation.decisionsLues": {
+  "2025": {
+   "resultat": -3143,
+   "reserveLegale": 0,
+   "reste": "106800",
+   "date": "2026-06-01",
+   "source": "exemple inventé"
+  },
+  "_note": "Exemple inventé."
+ },
+ "releves.regles.3.raison": "raison inventée (exemple)"
+}
