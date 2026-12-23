@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { depotMemoire } from '../api/_pieces.js';
 import { estCopieArchive, nomArchive } from '../api/_archive_nom.js';
+import { creerFaits, stockageMemoire, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
 import { repondreArchive, lienArchive, cleArchive } from '../api/_compta_archive.js';
 import { archiver } from '../compta/archive/archive.mjs';
 import { quickXorHash, prendreFichier, nouveauCompte } from '../compta/preuves/fichier-direct.js';
@@ -67,8 +68,24 @@ async function base(pieces, { liens } = {}) {
   }
   const l = liens || pieces.flatMap((p) => (p.rangs || [1]).map((r) => ({ piece: `${p.id}#${r}`, ligne: p.gerant || p.liee === false ? null : 'l1', gerant: p.gerant ? { source: 'g' } : null })));
   await depot.etatEcrire(`base-liens:${AN}`, { maj: 'x', liens: l });
+  await jeux(depot, {});
   return depot;
 }
+// Lot 74b : jeux et fiches doc: d'un exercice. Une société de config/classement-entites.json a toujours un classement (vide par défaut).
+const SOCIETES = Object.keys(JSON.parse(lire('config/classement-entites.json')).entites).map((e) => e.toLowerCase());
+const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face', 'preuve'];
+/** ligne de société { releve, rang, famille, statut, preuve } au format des colonnes */
+const ligne = ({ releve = sha('releve'), rang = 1, famille = 2, statut = 'reliee', preuve = null }) => COL.map((c) => ({ id: `cpt|${releve}|${rang}`, compte: 'cpt', famille, statut, preuve })[c] ?? null);
+const LE = (n) => new Date(Date.UTC(AN, 5, n));
+/** @param {any} depot @param {{ docs?: { texte: string, id: string, nom?: string }[], jeux?: [string, any, number?][], lignes?: Record<string, any[]> }} o */
+async function jeux(depot, { docs = [], jeux: autres = [], lignes = {} }) {
+  if (!depot.faits) { depot.stock = stockageMemoire(); depot.faits = creerFaits(depot.stock); }
+  const paires = docs.map((d) => [cleDoc(sha(d.texte), 'l-v1'), { nom: d.nom || d.id + '.pdf', sources: [d.id], modifie: null, pages: null, origine: 'texte', version_code: 'l-v1', texte_sha: sha('t' + d.texte) }]);
+  const tous = [...SOCIETES.map((e) => [`classement-${e}`, { colonnes: COL, lignes: (lignes[e] || []).map(ligne) }, lignes[e] ? 2 : 1]), ...autres];
+  for (const [robot, v, jour = 1] of tous) { const k = cleJeu(robot, AN, v); paires.push([k, v], [cleFin(robot, AN, LE(jour)), { jeu: k, version_code: 'r-v1', compteurs: {} }]); }
+  await depot.stock.inserer(paires);
+}
+const cite = (texte) => cleDoc(sha(texte), 'l-v1');
 /** passage complet : vrai robot, vraie appli, faux OneDrive */
 async function passage(depot, { avant = async () => {}, surcharge = () => undefined } = {}) {
   const lignes = [], compte = nouveauCompte();
@@ -85,7 +102,7 @@ test('74a-1 : pièces jamais archivées → copies relues justes, notées, passa
   const r = await passage(depot);
   assert.equal(r.code, 0, r.journal);
   assert.deepEqual(od.copies().map((x) => x.nom).sort(), [nomArchive(sha('facture A'), 'a.pdf'), nomArchive(sha('facture B'), 'b.pdf')].sort());
-  assert.match(r.journal, /pièces 3, liées 3, empreintes 2/);
+  assert.match(r.journal, /pièces 3, liées 3, documents 0, lignes de société reliées 0, empreintes 2/);
   assert.match(r.journal, /copies relues justes 2 sur 2, 0 écart/);
   const reg = await depot.etatLire(cleArchive(AN));
   assert.equal(Object.keys(reg.copies).length, 2);
@@ -254,4 +271,91 @@ test('74a-16 : op réservée au robot « Archive des pièces » de main ; aucun 
 test('74a-17 : la recherche garde 25 vrais résultats même si les copies prennent des places', async () => {
   const s = lire('api/_chercher.js') + lire('api/_compta.js');
   assert.equal(s.match(/\/search\(q=[^`]*\$top=50/g)?.length, 3);
+});
+
+// ---------- lot 74b-archive-societes : documents cités par le dernier jeu de chaque robot (docs/lancements/LOT-74b-archive-societes.json) ----------
+const S1 = SOCIETES[0];
+test('74b-1 : document d\'une société et relevé de banque cités par les jeux → copiés, relus justes, vert ; virement interne sans document admis', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'facture lmnp'); od.ajouter('B0000000001', 'facture societe'); od.ajouter('C0000000001', 'releve');
+  const depot = await base([{ id: 'A0000000001', texte: 'facture lmnp' }]);
+  await jeux(depot, { docs: [{ texte: 'facture societe', id: 'B0000000001' }, { texte: 'releve', id: 'C0000000001' }], lignes: { [S1]: [{ preuve: `fait:fac:${sha('facture societe')}:o1:l-v1 ${cite('facture societe')}` }, { rang: 2, famille: 8 }, { rang: 3, statut: 'a-prouver' }] } });
+  const r = await passage(depot);
+  assert.equal(r.code, 0, r.journal);
+  assert.match(r.journal, /pièces 1, liées 1, documents 2, lignes de société reliées 2, empreintes 3/);
+  assert.match(r.journal, /copies relues justes 3 sur 3, 0 écart/);
+  assert.equal(od.copies().length, 3);
+  const deux = await passage(depot); assert.equal(deux.code, 0); assert.equal(od.copies().length, 3, 'aucune copie de plus');
+});
+test('74b-2 : même document dans les pièces et dans plusieurs jeux → une copie ; seul le dernier jeu de chaque robot compte', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'commun'); od.ajouter('B0000000001', 'neuf');
+  const depot = await base([{ id: 'A0000000001', texte: 'commun' }]);
+  await jeux(depot, { docs: [{ texte: 'commun', id: 'A0000000001' }, { texte: 'neuf', id: 'B0000000001' }, { texte: 'vieux', id: 'V0000000001' }],
+    jeux: [['r1', { docs: [{ doc: cite('vieux'), id: 'V0000000001' }] }, 1], ['r1', { docs: [{ doc: cite('commun') }] }, 3], ['r2', { a: sha('commun'), b: cite('neuf') }, 1]] });
+  const r = await passage(depot);
+  assert.equal(r.code, 0, r.journal); assert.match(r.journal, /documents 2,.*empreintes 2/); assert.equal(od.copies().length, 2);
+});
+test('74b-3 : empreinte de texte ou de réglages ignorée ; document ou relevé cité sans fiche → rouge', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x'); const p = [{ id: 'A0000000001', texte: 'x' }];
+  let depot = await base(p); await jeux(depot, { jeux: [['r1', { texte_sha: sha('texte'), config_sha: sha('cfg') }]] });
+  assert.equal((await passage(depot)).code, 0);
+  depot = await base(p); await jeux(depot, { jeux: [['r1', { docs: [cite('jamais lu')] }]] });
+  let r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /document sans fiche 1/);
+  depot = await base(p); await jeux(depot, { lignes: { [S1]: [{ statut: 'a-prouver' }] } });
+  r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /document sans fiche 1/);
+});
+test('74b-4 : ligne de société reliée sans document archivé → rouge, sauf virement interne', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x'); od.ajouter('C0000000001', 'releve');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  await jeux(depot, { docs: [{ texte: 'releve', id: 'C0000000001' }], lignes: { [S1]: [{ famille: 2 }, { rang: 2, famille: 5, preuve: 'autre chose' }, { rang: 3, famille: 8 }] } });
+  const r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /ligne reliée sans document 2/);
+});
+test('74b-5 : fichier Office copié avec l\'extension .bin, écarté des recherches ; csv gardé tel quel', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x'); od.ajouter('X0000000001', 'classeur', 'n.xlsm'); od.ajouter('D0000000001', 'a;b', 'e.CSV');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  await jeux(depot, { docs: [{ texte: 'classeur', id: 'X0000000001', nom: 'n.xlsm' }, { texte: 'a;b', id: 'D0000000001', nom: 'e.CSV' }], jeux: [['r1', { docs: [cite('classeur'), cite('a;b')] }]] });
+  const r = await passage(depot); assert.equal(r.code, 0, r.journal);
+  assert.deepEqual(od.copies().map((c) => c.nom.split('.').pop()).sort(), ['bin', 'csv', 'pdf']);
+  for (const e of ['doc', 'docx', 'docm', 'xls', 'xlsx', 'xlsm', 'xlsb', 'ppt', 'pptx', 'pptm']) assert.ok(nomArchive(sha('a'), 'f.' + e.toUpperCase()).endsWith('.bin'), e);
+  assert.ok(estCopieArchive(nomArchive(sha('a'), 'f.xlsx')));
+});
+test('74b-6 : original redéposé : l\'identifiant du jeu sert de source, avec le nom de la fiche ; un identifiant qui n\'est pas un fichier est écarté', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x'); od.ajouter('Z0000000002', 'redepose');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  await jeux(depot, { docs: [{ texte: 'redepose', id: 'B0000000001', nom: 'f.pdf' }], jeux: [['r1', { docs: [{ doc: cite('redepose'), id: 'Z0000000002' }] }], ['r2', { sci: { x: [{ id: 'sci-1', doc: cite('redepose') }] } }]] });
+  const r = await passage(depot); assert.equal(r.code, 0, r.journal);
+  assert.equal(od.copies().length, 2); assert.ok(od.copies().every((c) => c.nom.endsWith('.pdf')));
+  assert.ok(!od.appels.some((a) => a.includes('sci-1')));
+});
+test('74b-7 : aucun jeu, jeu absent, société sans classement, fiche sans identifiant → rouge avec sa raison, rien n\'est copié sans preuve', async () => {
+  const p = [{ id: 'A0000000001', texte: 'x' }];
+  const essai = async (prep) => { const od = fauxOneDrive(); od.ajouter('A0000000001', 'x'); const depot = await base(p); await prep(depot); const r = await passage(depot); return { ...r, copies: od.copies().length }; };
+  let r = await essai(async (d) => { d.stock = stockageMemoire(); d.faits = creerFaits(d.stock); });
+  assert.equal(r.code, 1); assert.equal(r.copies, 0); assert.match(r.journal, /code aucun-jeu/);
+  r = await essai((d) => d.stock.inserer([[cleFin('r1', AN, LE(9)), { jeu: `jeu:r1:${AN}:${sha('nul')}` }]]));
+  assert.equal(r.code, 1); assert.equal(r.copies, 0); assert.match(r.journal, /code jeu-absent/);
+  r = await essai(async (d) => { d.stock = stockageMemoire(); d.faits = creerFaits(d.stock); const v = { colonnes: COL, lignes: [] }, k = cleJeu('r1', AN, v); await d.stock.inserer([[k, v], [cleFin('r1', AN, LE(1)), { jeu: k }]]); });
+  assert.equal(r.code, 1); assert.match(r.journal, new RegExp(`société sans classement ${SOCIETES.length}`));
+  r = await essai((d) => d.stock.inserer([[cite('s'), { nom: 's.pdf', sources: [] }], [`jeu:r1:${AN}:${sha('j')}`, { d: cite('s') }], [cleFin('r1', AN, LE(1)), { jeu: `jeu:r1:${AN}:${sha('j')}` }]]));
+  assert.equal(r.code, 1); assert.match(r.journal, /fichier sans empreinte 1/);
+});
+test('74b-8 : jeux d\'un autre exercice ignorés ; base refusée = rouge, jamais une liste partielle ni gardée', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  const v = { d: cite('autre an') }, k = cleJeu('r1', AN + 1, v);
+  await depot.stock.inserer([[k, v], [cleFin('r1', AN + 1, LE(1)), { jeu: k }]]);
+  assert.equal((await passage(depot)).code, 0);
+  const vrai = depot.stock.tranche; depot.stock.tranche = async () => { throw new Error('base 503'); };
+  const r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /code injoignable/);
+  depot.stock.tranche = vrai; assert.equal((await passage(depot)).code, 0);
+});
+test('74b-9 : la liste du dossier est gardée pour relire les copies, oubliée à chaque état ; copie supprimée entre-temps → rouge', async () => {
+  const od = fauxOneDrive(); for (let i = 0; i < 6; i++) od.ajouter(`A000000000${i}`, 't' + i);
+  const depot = await base([0, 1, 2, 3, 4, 5].map((i) => ({ id: `A000000000${i}`, texte: 't' + i })));
+  assert.equal((await passage(depot)).code, 0);
+  od.appels.length = 0; assert.equal((await passage(depot)).code, 0);
+  assert.ok(od.appels.filter((a) => /\/children/.test(a)).length <= 3, 'une liste par état, une pour les relectures, une pour les notes');
+  await repondreArchive({ mode: 'etat' }, AN, { depot, at: 'j' }); const s = sha('t0');
+  assert.ok((await lienArchive('copie', s, AN, { at: 'j', depot })).ok);
+  const c = od.copies().find((x) => x.nom.includes(s)); od.f.delete(c.id);
+  assert.deepEqual(await lienArchive('copie', s, AN, { at: 'j', depot }), { ok: false, erreur: 'introuvable' });
 });

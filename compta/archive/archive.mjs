@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Robot « Archive des pièces » (lot 74a-archive, étape 74) : node compta/archive/archive.mjs --an=2025
-// 1) demande à l'appli les pièces notées de l'exercice et les copies présentes ; 2) relit chaque original sans copie (SHA-256), puis
+// 1) demande à l'appli les pièces notées de l'exercice, les documents cités par les jeux des robots (lot 74b) et les copies présentes ; 2) relit chaque original sans copie (SHA-256), puis
 // demande à OneDrive de le copier ; 3) relit CHAQUE copie en entier et compare son SHA-256 à celui de la pièce en base ; 4) note les
 // copies justes. Vert seulement si toutes les copies sont relues justes et si rien ne manque (docs/lancements/LOT-74a-archive.json).
 // Journal PUBLIC : nombres et codes fixes seulement ; jamais une empreinte, un nom, un identifiant ni un lien. Rien n'est supprimé.
@@ -9,7 +9,7 @@ import { appli } from '../preuves/charger.mjs';
 import { quickXorHash } from '../preuves/fichier-direct.js';
 
 const EN_MEME_TEMPS = 4, ESSAIS_COPIE = 6, LOT_NOTES = 50;
-const CODES = ['aucune-piece', 'liens-absents', 'dossier-partage', 'liste-incomplete', 'dossier-non-cree', 'acces-refuse', 'injoignable', 'demande-illisible', 'empreinte-inconnue', 'stockage-plein', 'copie-non-conforme', 'note-non-relue'];
+const CODES = ['aucune-piece', 'aucun-jeu', 'jeu-absent', 'liens-absents', 'dossier-partage', 'liste-incomplete', 'dossier-non-cree', 'acces-refuse', 'injoignable', 'demande-illisible', 'empreinte-inconnue', 'stockage-plein', 'copie-non-conforme', 'note-non-relue'];
 const code = (/** @type {any} */ r) => { const c = r && (r.code || r.erreur); return CODES.includes(c) ? c : 'autre'; };
 const ARRETS = ['stockage-plein', 'acces-refuse', 'dossier-partage', 'dossier-non-cree', 'liste-incomplete'];
 
@@ -27,7 +27,7 @@ export async function archiver(an, { appel = appli, log = console.log, dormir = 
   const e = await appel(q, { mode: 'etat' });
   if (!e || !e.ok || !Array.isArray(e.fichiers) || !e.fichiers.length) { log(`archive ${an} : arrêt, code ${code(e)} ; rien n'est prouvé`); return 1; }
   /** @type {{ sha: string, copie: boolean, notee: boolean }[]} */ const fichiers = e.fichiers;
-  log(`archive ${an} : pièces ${e.pieces}, liées ${e.liees}, empreintes ${fichiers.length}`);
+  log(`archive ${an} : pièces ${e.pieces}, liées ${e.liees}, documents ${e.documents}, lignes de société reliées ${e.reliees}, empreintes ${fichiers.length}`);
   n.disparue = fichiers.filter((f) => !f.copie && f.notee).length;
 
   /** @type {Set<string>} */ const demandees = new Set(), presentes = new Set(fichiers.filter((f) => f.copie).map((f) => f.sha));
@@ -77,7 +77,8 @@ export async function archiver(an, { appel = appli, log = console.log, dormir = 
   }
 
   const raisons = Object.entries({ 'original changé': n.change, 'original introuvable': n.introuvable, 'à prouver': n.aProuver, injoignable: n.injoignable, 'copie en attente': n.attente, 'copie différente': n.differente, 'copie disparue': n.disparue,
-    'non notée': n.nonNotee, 'fichier sans empreinte': e.sansEmpreinte, 'liée sans pièce': e.lieesSansPiece }).filter(([, v]) => v);
+    'non notée': n.nonNotee, 'fichier sans empreinte': e.sansEmpreinte, 'liée sans pièce': e.lieesSansPiece,
+    'document sans fiche': e.docSansFiche, 'ligne reliée sans document': e.relieesSansDoc, 'société sans classement': e.sansClassement }).filter(([, v]) => v);
   // jamais « 0 écart » si le compte n'y est pas, même sans raison nommée
   const manque = fichiers.length - justes.length, ecarts = raisons.reduce((s, [, v]) => s + Number(v), 0) || manque;
   log(`archive ${an} : copies relues justes ${justes.length} sur ${fichiers.length}, ${ecarts} écart(s)${raisons.length ? ` : ${raisons.map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`);
