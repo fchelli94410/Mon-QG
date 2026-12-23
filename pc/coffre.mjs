@@ -207,7 +207,9 @@ const INDEX = () => path.join(os.homedir(), 'IndexDocs');
 const lireOuVide = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
 export const dateTapee = (id, dossier = INDEX()) => (lireOuVide(path.join(dossier, 'mots-de-passe-historique.json'))[id] || []).at(-1) || '';
 export const dateEssayee = (dossier = INDEX()) => lireOuVide(path.join(dossier, 'mots-de-passe-essayes.json'));
-export const motDePasseNouveau = (id, dossier = INDEX()) => { const d = dateTapee(id, dossier); return !!d && dateEssayee(dossier)[id] !== d; };
+export const motDePasseNouveau = (id, dossier = INDEX()) => { const d = dateTapee(id, dossier); return !!d && !essayesAbime(dossier) && dateEssayee(dossier)[id] !== d; };
+// fichier présent mais illisible : rien n'est « nouveau », sinon chaque mot de passe refusé repartirait
+const essayesAbime = (dossier) => { const f = path.join(dossier, 'mots-de-passe-essayes.json'); if (!fs.existsSync(f)) return false; try { JSON.parse(fs.readFileSync(f, 'utf8')); return false; } catch { return true; } };
 export function noterEssaye(id, date, dossier = INDEX()) {
   if (!date) return;
   const f = path.join(dossier, 'mots-de-passe-essayes.json');

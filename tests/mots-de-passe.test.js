@@ -184,12 +184,14 @@ test('nouveau mot de passe : un essai de nouveau permis, un seul ; un refus du n
   assert.equal(motDePasseNouveau('essai', d), true);
   noterEssaye('autre', '', d); // site jamais tapé : rien d'écrit
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'mots-de-passe-essayes.json'), 'utf8')), { essai: A });
+  fs.writeFileSync(path.join(d, 'mots-de-passe-essayes.json'), '{abîmé'); // illisible : aucun essai rendu
+  assert.equal(motDePasseNouveau('essai', d), false);
   fs.rmSync(d, { recursive: true });
   // une saisie nouvelle rouvre aussi le délai de D286 (empreinte de la fiche) ; les autres sites gardent la leur
   assert.match(lire('fouille.mjs'), /\[utile, !!coffre\(s\.id\), \.\.\.\[tapee\(s\.id\)\]\.filter\(Boolean\)\]/); assert.match(lire('factures.mjs'), /tapee: dateTapee/);
   // le robot : date lue avant le secret, vieux refus et essai du jour écartés avant leur contrôle, date notée avant la connexion
   const r = lire('factures.mjs'), f = r.slice(r.indexOf('async function connecterSeul'));
-  const ordreVoulu = ['const tapee = dateTapee(s.id)', 'delete demandes[s.id]; delete essais[s.id];', 'if (demandes[s.id]', 'let acces = bon(', 'essaiDuJour(essais', 'noterEssaye(s.id, tapee)', 'try {'].map((x) => f.indexOf(x));
+  const ordreVoulu = ['const tapee = dateTapee(s.id)', 'delete demandes[s.id]; delete essais[s.id];', 'fs.writeFileSync(DEMANDES_F', 'if (demandes[s.id]', 'let acces = bon(', 'essaiDuJour(essais', 'noterEssaye(s.id, tapee)', 'try {'].map((x) => f.indexOf(x));
   assert.ok(ordreVoulu.every((x, i) => x > 0 && (!i || x > ordreVoulu[i - 1])), ordreVoulu.join());
 });
 

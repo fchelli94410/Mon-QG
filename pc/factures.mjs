@@ -323,7 +323,7 @@ async function codeParMailPc(page, s, fin, envoi, mode) {
 // Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
-  const tapee = dateTapee(s.id); if (motDePasseNouveau(s.id)) { delete demandes[s.id]; delete essais[s.id]; } // D480 : mot de passe tapé depuis dans le tableau : un essai de nouveau permis, un seul
+  const tapee = dateTapee(s.id); if (motDePasseNouveau(s.id)) { delete demandes[s.id]; delete essais[s.id]; const f = lireJson(DEMANDES_F); delete f[s.id]; fs.writeFileSync(DEMANDES_F, JSON.stringify(f, null, 1)); } // D480 : mot de passe tapé depuis dans le tableau : un essai de nouveau permis, un seul
   // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
   if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   const bon = (a) => (a && (!s.identifiantMotif || new RegExp(s.identifiantMotif, 'i').test(a.identifiant || '')) ? a : null); // D198 : Free veut l'identifiant « fbx… », pas l'adresse mail
