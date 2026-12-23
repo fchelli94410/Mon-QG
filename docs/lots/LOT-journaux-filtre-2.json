@@ -1,0 +1,221 @@
+{
+  "lot": "journaux-filtre-2",
+  "objet": "Contrôles de nuit, Surveillance, Bilan de nuit et tri des mails : plus de texte privé dans les journaux publics de GitHub",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agent indépendant ae376d5232ce93c92",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "df49d4c9dee5c8b003526e8b327efa4391757f7f",
+  "relu": "792b30d3aeb9b727ae16450d6d2d9d2fe1193ea8",
+  "rapport": "docs/lots/LOT-journaux-filtre-2-relecture.md",
+  "rapport_sha256": "5438585ed76c27918fe29b2b3176ba08b6b092133d17c938cd0920fd23935712",
+  "fin": {
+    "points": [
+      {
+        "demande": "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : reprise partagée, Contrôles de nuit, Surveillance, Bilan de nuit, alertes du tri des mails",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » ; aucun robot rallumé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Appel raté (500), message de la base avec une valeur (« duplicate key value … (cle)=(…) »)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "Message de panne qui contient un mot connu (« timeout », « quota », « read-only », « indisponible ») et une valeur privée",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « raison : phrase fixe, ordre fixe »"
+      },
+      {
+        "cas": "Message qui contient plusieurs mots connus à la fois",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « raison : phrase fixe, ordre fixe »"
+      },
+      {
+        "cas": "Premier essai raté avec un message, second essai coupé sans réponse",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » (cas « 500 puis coupé »)"
+      },
+      {
+        "cas": "Même phrase filtrée deux fois : lire-qg.sh dit déjà « HTTP 500 … la base refuse d'écrire », le robot la repasse par raison",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « raison appliquée deux fois »"
+      },
+      {
+        "cas": "Jeton GitHub refusé (HTTP 401), ou « cause non affichée ici » repassée une seconde fois",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « raison appliquée deux fois »"
+      },
+      {
+        "cas": "Connexion refusée, ou réponse 503 coupée en route",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « raison appliquée deux fois »"
+      },
+      {
+        "cas": "Réponse 200 « ok: false » avec textes privés dans erreur, message, erreurs, rates, problemes",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « rouge ou vert de chaque étape sur « ok: false », 500 et liste » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "L'appel échoue (500 ou coupé) au bilan de nuit, au contrôle du contrôle, à la comparaison des fonctions, au tri",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « rouge ou vert de chaque étape sur « ok: false », 500 et liste » ; ancien et nouveau comparés par le relecteur, tri compris"
+      },
+      {
+        "cas": "Factures cherchées depuis un paiement (RANGÉ, PISTE, ERREUR : débit, dossier, nom du fichier)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "Contrôle de bout en bout : un écran raté ou lent",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « noms d’étapes : liste fermée »"
+      },
+      {
+        "cas": "Une étape a répondu ok en plus de 45 s (ratée côté serveur)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « noms d’étapes : liste fermée »"
+      },
+      {
+        "cas": "Contrôle de bout en bout : 200 « ok: true » avec « controles » absent, qui n'est pas une liste, ou vide",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « contrôle : « ok: true » avec contrôles absents »"
+      },
+      {
+        "cas": "Contrôle de bout en bout : étape « calculs <société> » ou nom inconnu, ratée",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « contrôle : « ok: true » avec contrôles absents »"
+      },
+      {
+        "cas": "Contrôle de bout en bout : l'appel échoue, donc pas de liste d'étapes ratées",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « contrôle : « ok: true » avec contrôles absents »"
+      },
+      {
+        "cas": "Boîte d'arrivée : retenues_plafond est un objet de 5 clés et pas_posee un objet compteur par motif",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Boîtes lues en IMAP : la réponse porte l'adresse de la boîte et des noms de pièces",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "Réponse illisible ou coupée (page HTML avec du texte privé)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « rouge ou vert de chaque étape sur « ok: false », 500 et liste » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "Champ d'un type inattendu (texte à la place d'une liste ou d'un objet, réponse qui est un tableau) avec un texte privé",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "Une date suivie d'un texte privé (« 2026-12-22 … »)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « sur : nombre, oui/non, vide et date seulement »"
+      },
+      {
+        "cas": "Comparaison des fonctions de la base : réponse 200 « ok: false » avec un message, ou fonction inconnue du dépôt",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « comparaison des fonctions de la base »"
+      },
+      {
+        "cas": "Bilan de nuit : le compteur porte la dernière cause (noms de fournisseurs)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Bilan de nuit : aucun téléphone abonné (message fixe du serveur)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Message envoyé à l'appli qui contient lui-même « op=… » ou « quoi=… » suivi d'un mot privé",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « nom d’appel dit par lire-qg.sh »"
+      },
+      {
+        "cas": "Alerte ouverte ou fermée par un robot : la réponse de Mon QG n'est plus imprimée",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « alertes sans le dossier scripts/ »"
+      },
+      {
+        "cas": "scripts/public.jq absent ou cassé pendant un passage de la mémoire",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « public.jq absent ou cassé »"
+      },
+      {
+        "cas": "Passage normal : nombres, dates, oui/non",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Champ texte nouveau ajouté un jour par le serveur, ou nom de clé privé dans un objet",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « compteurs et place : clés nommées seulement » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+      },
+      {
+        "cas": "Réponse 200 « ok: false » « indisponible » (OneDrive)",
+        "fait": true,
+        "preuve": "tests/lire-qg.test.js et tests/reprise-robots.test.js, inchangés sur ce point"
+      },
+      {
+        "cas": "Une réponse demandée à l'appli par Franck ou Claude (écran, outil)",
+        "fait": true,
+        "preuve": "git diff : aucun fichier de api/ modifié"
+      },
+      {
+        "cas": "Boîte : la liste des sociétés contient un texte qui n'est pas un identifiant, ou n'a aucun identifiant",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « boîte : un nom de société »"
+      },
+      {
+        "cas": "Dossier scripts/ non copié : alerte ou rétabli par appel direct (curl)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « alertes sans le dossier scripts/ »"
+      },
+      {
+        "cas": "Contrôle du contrôle : mois « AAAA-MM », population, ecarts, non_reverifiables, et problemes (liste de textes)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Robots du PC : robots.ok false avec une phrase de détail",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Factures ciblées ou IMAP : « ok: true » avec un message du serveur (pas de pointage de l'année, boîte pas réglée)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "IMAP : laisses est une liste d'objets dont la raison cite un nom de fichier",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Boîte : pas_claires vide (null), ou suivi vide (année validée)",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « passage normal : les nombres restent lisibles et vrais »"
+      },
+      {
+        "cas": "Comparaison des fonctions : fonction connue du dépôt au texte différent dans la base, avec un mot privé dans ce texte",
+        "fait": true,
+        "preuve": "tests/journaux-publics-robots.test.js « comparaison des fonctions de la base »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/journaux-publics-robots.test.js « rouge ou vert de chaque étape sur « ok: false », 500 et liste »",
+      "service_sature": "tests/lire-qg.test.js : mêmes reprises, code HTTP et phrase fixe",
+      "donnee_absente": "tests/journaux-publics-robots.test.js « public.jq absent ou cassé » et tests/journaux-publics-robots.test.js « contrôle : « ok: true » avec contrôles absents »"
+    },
+    "tests": "Suite complète le 22/12/2026 vers 23 h 45 UTC sur le commit relu : 7102 tests réussis, 0 échec ; eslint et tsc à 0 erreur ; la recette relance tout",
+    "retour_arriere": "git revert du lot",
+    "controle_en_ligne": "Robots coupés : au rallumage, sur feu vert du fil sécurité, premier journal public de chacun lu en entier. Surveillance tourne déjà : premier journal après la mise en ligne à lire"
+  }
+}
