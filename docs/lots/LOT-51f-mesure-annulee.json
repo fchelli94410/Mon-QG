@@ -96,7 +96,7 @@
       }
     ],
     "pannes": {
-      "reponse_illisible": "tests/tableau-nuit.test.js, essais « classement illisible » déjà en place ; montant illisible : aucune égalité possible, ligne comptée",
+      "reponse_illisible": "tests/tableau-nuit.test.js, essai « jeu absent ou de forme inconnue » déjà en place (essayé sur la LMNP ; le même refus pour une société est lu dans le code, pas essayé) ; montant illisible : lu dans le code, aucune égalité possible, ligne comptée",
       "service_sature": "sans objet : fonction pure, aucun appel réseau",
       "donnee_absente": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée » (« aucune annulation sur le relevé », « entité sans règles »)"
     },
