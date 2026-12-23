@@ -18,7 +18,7 @@ const DEFICITS = ['5GA', '5GB', '5GC', '5GD', '5GE', '5GF', '5GG', '5GH', '5GI',
 const RAISONS = {
   '1GB': 'net imposable de chaque société versante non lu (bulletin, attestation de la société ou DSN) ; le net versé en banque n\'est pas le net imposable ; CSG non déductible à ajouter, non prouvée',
   DSEC: 'rémunération brute de cotisations : cotisations personnelles de l\'exercice non prouvées (aucune pièce de l\'organisme) ; CSG non déductible comprise, non prouvée',
-  DSAA: 'part des dividendes au-delà de 10 % du capital, des primes et des comptes courants (CSS art. L131-6) non calculée ; dividendes versés jugés en 2DC (action 41)'
+  DSAA: 'part des dividendes soumise à cotisations (seuil du capital, des primes et des comptes courants, CSS art. L131-6) non calculée ; dividendes versés jugés en 2DC (action 41)'
 };
 const ECO = 'relevé annuel de la plateforme (DAC7) : montants pas encore lus ; versements en banque jugés à l\'étape 29';
 

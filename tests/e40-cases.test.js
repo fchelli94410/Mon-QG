@@ -69,7 +69,7 @@ test('E40-6 : 1GB, DSEC, DSAA à prouver avec la pièce manquante, jamais le net
   const r = statutsCases40(AN, { decl: decl(IMPRIMEES), statutbic: sb('oui'), connues: LISTE });
   assert.match(de(r, '1GB').raison, /net imposable .* non lu.*net versé en banque n'est pas le net imposable.*CSG non déductible/);
   assert.match(de(r, 'DSEC').raison, /cotisations personnelles .* non prouvées/);
-  assert.match(de(r, 'DSAA').raison, /10 % du capital.*L131-6/);
+  assert.match(de(r, 'DSAA').raison, /soumise à cotisations.*L131-6/);
 });
 
 test('E40-7 : blocs d\'économie collaborative dans l\'ordre, homonymes à part, dits par leur rang ; rubrique ou valeur illisible signalée', () => {
