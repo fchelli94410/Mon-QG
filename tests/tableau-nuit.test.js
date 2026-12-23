@@ -11,6 +11,7 @@ import { mesurer, indexer, moisRapproches, metrique14, dernierPrevu, sortieSure,
 import { lireGithub, lireProduction, horairesDe } from '../scripts/tableau-nuit.mjs';
 import { metriquesNuit, metriques, lireNuitGithub } from '../scripts/tableau-pro.mjs';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
+import { MASQUE } from '../api/_secret.js';
 import { contenuLiasse } from '../api/_compta_liasse_suivi.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
@@ -119,8 +120,51 @@ test('12 : ligne de banque hors du classement, sans verdict ou sans type = rouge
 });
 test('12 : ligne sans règle « à prouver » comptée une fois ; achat de carte éclaté = une seule ligne de banque', () => {
   const b = base(); b.etat.get(cle('classement-soc', 'cs')).lignes[0][2] = null;
-  const m = mes(b)['12']; assert.equal(m.vert, true, m.valeur); assert.match(m.valeur, /SOC 2025 : 24 lignes, 23 reliées, 0 annulées, 1 à prouver \(1 sans règle\)/);
+  const m = mes(b)['12']; assert.equal(m.vert, true, m.valeur); assert.match(m.valeur, /SOC 2025 : 24 lignes, 23 reliées, 0 annulées, 1 à prouver, 1 sans règle/);
   assert.match(m.valeur, /LMNP 2025 : 24 lignes/);
+});
+// lot 51f : une ligne annulée sans règle n'est exclue du compte que si son annulation est rejugée sur les lignes du relevé
+const ANNULATION = { regles: [{ id: 'annulation', sens: 'credit', libelle: '^(?:\\d\\d\\.\\d\\d )?annul\\b', famille: 9, categorie: { type: 'interne' } }] };
+/** lignes [date, montant, libellé, statut, règle, compte] ajoutées au relevé de la société @returns {string} « N sans règle », ou « 0 » */
+function sansRegleAvec(/** @type {any[][]} */ ajout, /** @type {(b: any) => void} */ changer = () => {}, regles = /** @type {any} */ (() => ANNULATION)) {
+  const b = base(), modele = b.lignes.find((/** @type {any} */ l) => l.compte === 'soc-b' && l.date_op.startsWith('2025-07')), c = b.etat.get(cle('classement-soc', 'cs'));
+  ajout.forEach(([date_op, montant, libelle, statut = 'annulee', regle = null, compteL = 'soc-b'], i) => {
+    b.lignes.push({ ...modele, compte: compteL, rang: 50 + i, date_op, montant, libelle });
+    if (date_op.startsWith('2025')) c.lignes.push([`${compteL}|${modele.releve}|${50 + i}`, compteL, regle, statut]);
+  });
+  changer(b);
+  const comptes = [...COMPTES, { id: 'soc-c', debut: '2025-01-01', fin: null, entites: ['SOC'] }];
+  const v = /SOC 2025 : (.*)/.exec(mes(b, { regles, comptes })['12'].valeur); assert.ok(v);
+  assert.match(v[1], new RegExp(`, ${ajout.filter((x) => (x[3] || 'annulee') === 'annulee' && x[0].startsWith('2025')).length} annulées,`), 'toujours comptées « annulées »');
+  return (/(\d+) sans règle/.exec(v[1]) || ['', '0'])[1];
+}
+const V = '18.07 Virement Vir Inst vers Dupont Exemple', A = '18.07 Annul. Vir Inst vers Dupont Exemple | ¨', J = '2025-07-18';
+const rejet = [J, -700, V], annul = [J, 700, A, 'annulee', 'annulation']; // inventé
+test('51f : annulation retrouvée sur le relevé = la ligne annulée n’est plus « sans règle », et reste « annulée »', () => {
+  assert.equal(sansRegleAvec([rejet, annul]), '0');
+  assert.equal(sansRegleAvec([rejet, rejet, annul, annul]), '0', 'deux virements identiques, deux annulations');
+  assert.equal(sansRegleAvec([['2025-12-30', -700, V], ['2026-01-02', 700, A]]), '0', 'annulation en janvier suivant');
+});
+test('51f : annulation non retrouvée = la ligne reste comptée « sans règle »', () => {
+  assert.equal(sansRegleAvec([rejet]), '1', 'aucune annulation sur le relevé');
+  assert.equal(sansRegleAvec([rejet, [J, 701, A, 'a-prouver', 'annulation']]), '1', 'montant différent d’un centime');
+  assert.equal(sansRegleAvec([rejet, [J, 700, A.replace('Dupont', 'Martin'), 'a-prouver', 'annulation']]), '1', 'autre objet imprimé');
+  assert.equal(sansRegleAvec([rejet, [J, 700, 'VIREMENT RECU', 'reliee', 'r']]), '1', 'crédit de même montant qui ne dit pas « annulation »');
+  assert.equal(sansRegleAvec([rejet, [...annul, 'soc-c']]), '1', 'autre compte');
+  assert.equal(sansRegleAvec([rejet, ['2025-07-24', 700, A, 'a-prouver', 'annulation']]), '1', 'plus de 5 jours');
+  assert.equal(sansRegleAvec([rejet, rejet, annul]), '2', 'deux virements pour une seule annulation, ou virement refait');
+  assert.equal(sansRegleAvec([rejet, annul], undefined, () => null), '1', 'entité sans règles');
+});
+test('51f : statut du jeu et relevé doivent dire « annulée » tous les deux', () => {
+  assert.equal(sansRegleAvec([[J, -700, V, 'a-prouver'], annul]), '1');
+  assert.equal(sansRegleAvec([[J, -700, V, 'reliee'], annul]), '1');
+});
+test('51f : libellé masqué dans la copie, ou relevé en double = rien n’est exclu', () => {
+  assert.equal(sansRegleAvec([[J, -700, `${V} ref ${MASQUE}`], [J, 700, `${A.replace(' | ¨', '')} ref ${MASQUE}`, 'annulee', 'annulation']]), '1');
+  assert.equal(sansRegleAvec([rejet, annul], (b) => {
+    const r = b.releves.find((/** @type {any} */ x) => x.compte === 'soc-b' && x.du.startsWith('2025-07')), autre = hex('releve-en-double');
+    b.releves.push({ ...r, empreinte: autre }); b.lignes.push(...b.lignes.filter((/** @type {any} */ l) => l.releve === r.empreinte).map((/** @type {any} */ l) => ({ ...l, releve: autre })));
+  }), '1');
 });
 test('12 : verdicts d’avant la dernière banque = périmé', () => {
   const b = base(); b.etat.get('base-verdicts:2025').banque_maj = 'M0'; rouge(b, '12', /périmé/);
