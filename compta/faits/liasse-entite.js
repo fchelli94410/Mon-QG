@@ -15,7 +15,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-20'; // 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-21'; // 21 : cause écrite d'une case de solde en écart (chelsy-cause-case) ; 20 : raison des cases sci-n1 quand le PV de l'AG de la SCI est lu (chelsy-qp-ag) ; 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -347,6 +347,13 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
   // n'en dépend. Comptes classés dans la case (soldes non nuls), comptes mouvementés à solde nul que les règles peuvent y classer,
   // comptes des lignes d'immobilisation, de provision et de valeur ajoutée, préfixes et composantes des totaux.
   for (const [id, l] of comptesDesCases(balance, c, regles)) if (cases[id]) cases[id] = { ...cases[id], comptes: l };
+  // lot chelsy-cause-case : cause écrite d'une case en écart, seulement si chaque condition fermée est prouvée (causeEcartCase)
+  const rfIds = new Set(RF.map(([k]) => k));
+  for (const [id, x] of Object.entries(cases)) {
+    if (x.statut !== 'ecart' || x.cause || id in TOTAUX || id in CORR || rfIds.has(id)) continue;
+    const k = causeEcartCase({ id, imprime: x.imprime, journal, cfg, regles, c });
+    if (k) cases[id] = { ...x, cause: k.cause, raison: k.raison };
+  }
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
   if (repris !== null) Object.assign(compteur, { repris_depose: repris });
@@ -428,4 +435,81 @@ export function statutImpot(cases, cfg, journal, pme = null, borne = null) {
     return { centimes: 0, statut: 'etabli', texte, raison: `borne haute du résultat fiscal ${borne.borne} € ≤ 0 : résultat avant IS du journal − quotes-parts comptables des SCI + part fiscale imprimée aux 2072 + don réintégré (CGI art. 219 I, 238 bis K-I, 238 bis) ; réduction mécénat non imputée (report : CGI art. 220 E)`, borne_rf: borne.borne, detail: borne.detail, compte_444: compte444, pme };
   }
   return { centimes: null, statut: 'a-prouver', ...(borne && borne.raison ? { borne_raison: borne.raison } : {}), raison: `${juste('2033-B|352') && juste('2033-B|354') ? 'calcul de l\'IS : lot C2-3b' : 'résultat fiscal à prouver (2033-B 352 / 354) : aucun IS calculé, aucune écriture 695 / 444 (plan C2-3)'} ; conditions PME : ${pme ? `${pme.statut} (${Object.entries(pme.conditions).filter(([, x]) => x.statut !== 'lue').map(([k, x]) => `${k} : ${x.raison}`).join(' ; ')})` : 'a-prouver (non jugées)'}`, compte_444: compte444, pme };
+}
+
+const entier = (/** @type {any} */ v) => Number.isInteger(v);
+/**
+ * Lot chelsy-cause-case (fiche docs/lancements/LOT-chelsy-cause-case.json) : cause d'une case de solde (2033-A, 2033-B cadre A, règle
+ * bilan ou resultat de config/liasse_is.json, hors « dont ») en écart avec la plaquette. Rend { cause: 'ecarts-des-comptes', raison }
+ * seulement si TOUT est prouvé, sinon null (la case garde « écart sans cause écrite ») :
+ * - grand livre reconstruit des lignes de comparaison à compte numérique (entiers, gl_solde = gl_debit − gl_credit, équilibré, aucun
+ *   compte non classé ni hors classes 1 à 7 à solde non nul) ; case grand livre par centimesIS (même fonction), arrondie = plaquette ;
+ * - lignes de la case = lignes dont un compte à solde non nul (appli ou grand livre) y est classé ; chacun de leurs comptes à solde non
+ *   nul classé dans cette case seule (aucun compte mêlé, « dont » compris) ; chaque compte de la balance classé dans la case a sa ligne ;
+ * - lignes à jour (appli_solde = Σ des soldes de la balance) et toutes « prouve » ; écart de case (centimes, appli − grand livre) non nul
+ *   = Σ des écarts signés des lignes ; chaque ligne à écart non nul : cause rangée « explique » ET revérifiée sur la config du jour
+ *   (cause « explique », od et article non vides) et sur les écritures du journal (OD de la source od présentes, lignes « prouve »,
+ *   montants entiers, Σ des OD sur les comptes appli de la ligne = appli_solde − gl_solde, non nul).
+ * Fonction pure, jamais d'exception sur une donnée illisible.
+ * @param {{ id: string, imprime: number | null | undefined, journal: any, cfg: any, regles: any, c: any }} e
+ * @returns {{ cause: 'ecarts-des-comptes', raison: string } | null}
+ */
+export function causeEcartCase({ id, imprime, journal, cfg, regles, c }) {
+  try {
+    const [form, k] = String(id).split('|');
+    const groupe = form === '2033-A' ? 'bilan' : form === '2033-B' ? 'resultat' : null;
+    if (!groupe || !entier(imprime) || !c || !c.details) return null;
+    if (!(regles[groupe] || []).some((/** @type {any} */ r) => r.case === k)) return null;
+    if ([...(regles.dont || []), ...(regles.dontResultat || [])].some((/** @type {any} */ r) => r.case === k)) return null;
+    const cmp = journal && journal.comparaison, ecr = journal && journal.ecritures, bal = journal && journal.balance;
+    if (!cmp || cmp.absent || !Array.isArray(cmp.lignes) || !Array.isArray(ecr) || !bal || typeof bal !== 'object') return null;
+    const causes = cfg && cfg.causes, corr = cfg && cfg.correspondance;
+    if (!causes || typeof causes !== 'object' || !corr || typeof corr !== 'object') return null;
+    for (const l of cmp.lignes) {
+      if (!l || !Array.isArray(l.appli) || typeof l.gl !== 'string' || ![l.gl_debit, l.gl_credit, l.gl_solde, l.appli_solde, l.appli_debit, l.appli_credit].every(entier)) return null;
+      if (l.gl_solde !== l.gl_debit - l.gl_credit) return null;
+    }
+    for (const x of Object.values(bal)) if (!x || ![/** @type {any} */ (x).debit, /** @type {any} */ (x).credit, /** @type {any} */ (x).solde].every(entier)) return null;
+    // grand livre reconstruit (comptes numériques ; les auxiliaires non numériques sont déjà dans leur collectif)
+    const num = cmp.lignes.filter((/** @type {any} */ l) => /^\d+$/.test(l.gl));
+    if (num.reduce((t, /** @type {any} */ l) => t + l.gl_debit, 0) !== num.reduce((t, /** @type {any} */ l) => t + l.gl_credit, 0)) return null;
+    if (num.some((/** @type {any} */ l) => l.gl_solde !== 0 && !/^[1-7]/.test(l.gl))) return null;
+    const cG = centimesIS(Object.fromEntries(num.map((/** @type {any} */ l) => [l.gl, { lib: '', debit: l.gl_debit, credit: l.gl_credit }])), regles);
+    if (cG.nonClasses.bilan.length || cG.nonClasses.resultat.length) return null;
+    const caseG = (cG[form === '2033-A' ? 'A' : 'B'][k]) || 0, caseA = (c[form === '2033-A' ? 'A' : 'B'][k]) || 0;
+    if (arrondiEuro(caseG) !== imprime || caseA === caseG) return null;
+    // cases où chaque compte (à solde non nul) est classé, des deux côtés
+    /** @param {any} cc */ const ou = (cc) => { /** @type {Map<string, Set<string>>} */ const m = new Map(); for (const g of ['bilan', 'resultat', 'dont', 'dontResultat']) for (const [kk, xs] of Object.entries(cc.details[g] || {})) for (const x of /** @type {any[]} */ (xs)) { const s = m.get(x.num) || new Set(); s.add(`${g === 'bilan' || g === 'dont' ? 'A' : 'B'}|${kk}`); m.set(x.num, s); } return m; };
+    const ouA = ou(c), ouG = ou(cG), cible = `${form === '2033-A' ? 'A' : 'B'}|${k}`;
+    const montant = (/** @type {any} */ cc, /** @type {string} */ n) => ((cc.details[groupe] || {})[k] || []).filter((/** @type {any} */ x) => x.num === n).reduce((t, /** @type {any} */ x) => t + x.montant, 0);
+    const lignes = cmp.lignes.filter((/** @type {any} */ l) => l.appli.some((/** @type {string} */ a) => (ouA.get(a) || new Set()).has(cible)) || (ouG.get(l.gl) || new Set()).has(cible));
+    if (!lignes.length) return null;
+    // chaque compte de la balance classé dans la case a sa ligne ; chaque compte grand livre classé dans la case aussi (par construction)
+    for (const [n, s] of ouA) if (s.has(cible) && !lignes.some((/** @type {any} */ l) => l.appli.includes(n))) return null;
+    let somme = 0; /** @type {string[]} */ const dit = [];
+    for (const l of lignes) {
+      if (l.statut !== 'prouve') return null;
+      for (const a of l.appli) { const s = ouA.get(a); if (s && (s.size !== 1 || !s.has(cible))) return null; }
+      { const s = ouG.get(l.gl); if (s && (s.size !== 1 || !s.has(cible))) return null; }
+      if (l.appli.reduce((t, /** @type {string} */ a) => { const b = bal[a.split('/')[0]]; return b && !a.includes('/') ? t + b.solde : NaN; }, 0) !== l.appli_solde) return null;
+      const e = l.appli.reduce((t, /** @type {string} */ a) => t + montant(c, a), 0) - montant(cG, l.gl);
+      if (l.appli_solde === l.gl_solde) { if (e !== 0) return null; continue; }
+      // ligne à écart : cause « explique » rangée et revérifiée
+      const kk = causes[l.gl];
+      if (l.cause !== 'explique' || !kk || kk.cause !== 'explique' || typeof kk.od !== 'string' || !kk.od.trim() || typeof kk.article !== 'string' || !kk.article.trim()) return null;
+      const ods = ecr.filter((/** @type {any} */ x) => x && String(x.source).startsWith(kk.od));
+      if (!ods.length) return null;
+      let od = 0;
+      for (const x of ods) for (const y of (x.lignes || [])) {
+        if (!y || y.statut !== 'prouve' || !entier(y.debit) || !entier(y.credit)) return null;
+        if (l.appli.includes(y.compte)) od += y.debit - y.credit;
+      }
+      if (od === 0 || od !== l.appli_solde - l.gl_solde) return null;
+      somme += e;
+      const lie = /^même cause que (\d+)/.exec(kk.article), art = lie && causes[lie[1]] && causes[lie[1]].article ? `${kk.article} : ${causes[lie[1]].article}` : kk.article;
+      dit.push(`compte ${l.gl} : écart expliqué par les écritures ${kk.od}* (prouvées, somme égale à l'écart) ; ${art}`);
+    }
+    if (!dit.length || somme !== caseA - caseG) return null;
+    return { cause: 'ecarts-des-comptes', raison: `appli ${arrondiEuro(caseA)} €, plaquette ${imprime} € (= grand livre du cabinet recalculé, arrondi à l'euro) : écart de la case égal, au centime, à la somme des écarts de ses comptes, chacun expliqué ; ${dit.join(' ; ')}` };
+  } catch { return null; }
 }

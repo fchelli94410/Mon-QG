@@ -234,34 +234,32 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [],
     hors_regle: []
   },
-  'chelsy-quotes-parts-sci': {
+  'chelsy-qp-sci-sans-pv': {
     essais: [
       'SCI sans déclaration 2072 imprimée : aucune écriture',
       'montant = résultat de l\'année précédente de la SCI, pas celui de l\'année',
       'résultat de l\'année précédente lu dans sa colonne, pas dans celle de l\'année',
       'comptes d\'un autre exercice de la SCI : aucune écriture',
       'part = parts de la société sur parts totales',
-      'écriture datée du 31/12 de l\'exercice',
-      'écriture et compte rendu « à prouver » : année de rattachement non prouvée',
+      'sans PV d\'attribution prouvé : aucune écriture',
+      'pièces à fournir : seulement celles qui manquent',
+      'perte avec PV lu : jamais écrite',
       'compte 655 de la perte : « à prouver »',
       'résultat de l\'année précédente gardé en réserve ou en report, ou non lu : aucune écriture',
       'report à nouveau ou réserve dans les capitaux propres : affectation non lue',
       'capitaux propres différents du capital plus le résultat : affectation non lue',
       'nombre total de parts changé dans l\'année : non lu',
       'parts de la société entrées, sorties ou cédées dans l\'année : non lues',
-      'bénéfice : compte courant au débit, produit au crédit',
+      'bénéfice prouvé : compte courant au débit, produit au crédit',
       'compte 761 des réglages pour un bénéfice',
-      'perte : charge au débit, compte courant au crédit',
+      'perte : statut sur le compte courant et la charge',
       'compte 655 des réglages pour une perte',
       'sans comptes de la SCI : jamais « prouvé »',
       'compte 455 du compte courant : « à prouver »'
     ],
-    sans_code: [
-      'produit ou charge de l\'exercice de la décision d\'affectation qui attribue le résultat aux associés, les statuts lus (Le Trident 2017, Les 3 M 2011) n\'ayant pas de clause d\'attribution automatique ;'
-    ],
+    sans_code: [],
     hors_regle: [
-      'choix retenu, à prouver (fiche plan-rattachement-sci.md relue « pro » le 22/12/2026) :',
-      'PV de cette décision non rangé ;'
+      'la part fiscale (corrections extra-comptables) reste hors de cette règle, sans montant.'
     ]
   },
   'usage-prive-partiel': {
@@ -793,6 +791,171 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     hors_regle: [
       'Aucun texte lu ne donne un droit à déduire sans pièce : l\'administration peut réintégrer la dépense ; seule tolérance lue : les menues acquisitions de produits consommables.'
     ]
+  },
+  'lmnp-gerant-brut': {
+    essais: [
+      'les provisions refacturées sont écrites au 706 avec le loyer',
+      'gérant qui détaille le loyer « pour mémoire » : la révision en fait partie',
+      'un loyer rendu est écrit en sens inverse',
+      'les honoraires du gérant sont écrits en charge, jamais déduits du loyer',
+      'l\'assurance des loyers impayés va au 616120',
+      'un appel de fonds courant va au 614000',
+      'la TVA imprimée après des honoraires est écrite avec eux, au même compte',
+      'une TVA qui suit une assurance n\'est pas prise pour celle d\'honoraires',
+      'le loyer est écrit contre le 467 du gérant',
+      'un détail de libellé hors liste n\'est pas écrit en loyer',
+      'détails dont la somme n\'est pas le total imprimé : aucun écart perdu',
+      'encaissement d\'un autre mois que le compte rendu : rien d\'écrit',
+      'réparation, achat ou libellé inconnu : pas écrit',
+      'une ligne non écrite est listée avec sa raison',
+      'appel de fonds avec un mot de plus : pas écrit comme un appel courant',
+      'des honoraires de location marqués travaux (« ravalemt ») : pas écrits',
+      'honoraires de location et travaux : listés avec la raison « travaux »',
+      'gérant « pour mémoire » : un dépôt de garantie dans les lignes du mois, aucun loyer écrit',
+      'taxe portée au débit et au crédit : reconnue comme compensée, rien d\'écrit',
+      'débits différents du crédit : aucun écart perdu',
+      'taxe de l\'exercice dont le paiement n\'est pas vu en banque : « à retrouver » est dit',
+      'taxe d\'une autre année : dit',
+      'écriture au dernier jour du mois du compte rendu',
+      'impayés et avances au 31 décembre : leurs comptes sont cités dans la raison',
+      'un virement imprimé par le gérant et absent de la banque est compté comme absent',
+      'solde attendu : les lignes listées en sont retirées',
+      'solde attendu : le solde de début en est retiré quand il n\'est pas dans les à-nouveaux',
+      'solde de début déjà dans les à-nouveaux : pas retiré deux fois',
+      'un même débit de banque ne sert pas à deux acomptes du propriétaire',
+      'part des lots hors location meublée : sortie au 108',
+      'virement sans récapitulatif à un centime près : listé « aucun virement égal »',
+      'un solde imprimé faux : solde attendu non calculé',
+      'le solde imprimé par le gérant est rendu, à côté du solde attendu',
+      'un solde différent de l\'attendu est dit différent',
+      'le reste d\'un compte 467 n\'est jamais compensé avec un autre',
+      'la part des autres lots sortie du 467 est au compte de l\'exploitant (108)',
+      'charge du même montant en banque : pas écrite une deuxième fois',
+      'charge du même montant dans les écritures de fin d\'année : pas écrite',
+      'virement du gérant déjà classé en recette : famille refusée',
+      'pièces reliées non lues : famille refusée',
+      'ligne présente deux fois : aucune des deux n\'est écrite',
+      'ligne non contrôlée par les soldes imprimés : pas écrite',
+      'l\'en-tête d\'une écriture de compte rendu du gérant n\'est jamais « prouvé » (le statut de ses jambes n\'est comparé par aucun essai cité)'
+    ],
+    sans_code: [
+      'Bien loué meublé par un gérant qui encaisse les loyers pour le compte du propriétaire (mandat ; ne vaut pas pour un exploitant qui prend le bien à bail) :',
+      'les honoraires, assurances, appels de copropriété et réparations que le gérant retient ou paie sont des charges ou des immobilisations du propriétaire, jamais déduits du loyer ;',
+      'tout autre libellé, tous travaux et les honoraires qui s\'y rattachent ne sont pas écrits et sont listés jusqu\'à la lecture de la pièce.',
+      'Un dépôt de garantie n\'est pas un produit tant qu\'il est à rendre (dette, 165, s\'il a été remis au propriétaire) ;',
+      'la part définitivement gardée au départ du locataire en est un, sur pièce seulement, sauf si elle règle une somme déjà constatée en créance (411) : elle solde alors cette créance.',
+      'les loyers échus impayés et les loyers reçus d\'avance au 31 décembre, et les régularisations de charges à rendre ou à réclamer au locataire, restent à constater ; de même les charges payées par le gérant pour une autre période (408, 486) et les factures non encore payées par lui.',
+      'Sinon ce solde ne prouve ni une créance ni une dette : il est affiché avec ses causes, à côté du solde imprimé par le gérant, et n\'est jamais repris tel quel au bilan ; la créance ou la dette réelle reste à établir et le bilan reste « à prouver » jusque-là.',
+      'Sinon ce solde ne prouve ni une créance ni une dette : il est affiché avec ses causes, à côté du solde imprimé par le gérant, et n\'est jamais repris tel quel au bilan ; la créance ou la dette réelle reste à établir et le bilan reste « à prouver » jusque-là.',
+      'Quand il est juste : jamais passé en charge ni en produit, jamais compensé avec un autre, jamais ajouté une deuxième fois au 401, 408 ou 108 ;',
+      'un reste créditeur se présente en 468 au bilan.',
+      'Si l\'absence de double compte ne peut pas être vérifiée, rien n\'est écrit et la ligne est listée.',
+      'Tout reste « à prouver » tant que le virement n\'est pas rapproché au centime et la pièce de la dépense lue.'
+    ],
+    hors_regle: []
+  },
+  'lmnp-facture-conciergerie-mensuelle': {
+    essais: [
+      'somme reçue de la conciergerie : dite, loyers reversés possibles',
+      'la charge va au compte d\'honoraires des conciergeries (622620)',
+      'la contrepartie est le 467 de la conciergerie',
+      'un paiement ne solde jamais deux factures du même montant',
+      'un paiement fait avant la facture n\'est pas le sien',
+      'la réserve nomme le ménage et les fournitures',
+      'facture notée sur aucune pièce : porte la réserve « contenu de la facture non lu »',
+      'écriture au dernier jour du mois facturé, pas à la date de la facture',
+      'la raison dit que le mois est lu dans le nom du fichier',
+      'facture d\'un mois de l\'exercice précédent : pas écrite',
+      'la charge est le total de la facture, jamais le chiffre « encaissé » imprimé à côté',
+      'facture déjà au 401 : pas écrite une deuxième fois',
+      'copie du même PDF au 401, reconnue par son empreinte : la raison dit « déjà au 401 »',
+      'facture sans paiement trouvé ni écriture au 401 : écrite quand même',
+      'elle porte la réserve « dette fournisseur (401) à établir »',
+      'facture datée après la clôture : listée 408, pas écrite',
+      'le reste attendu au 467 compte le paiement sans facture',
+      'ce reste est montré avec la cause « facture de l\'exercice précédent »',
+      'un paiement sans facture n\'ajoute aucune écriture : le reste n\'est pas passé en charge',
+      'le reste de chaque compte 467 reste le sien, jamais compensé avec un autre (essai des plateformes, même fonction)',
+      'contenu noté « avoir » : pas écrite',
+      'pièce de conciergerie notée « caution » : pas au 622 (jugement de la pièce, le même que pour les factures)',
+      'écritures de fin d\'année non lues : double compte non vérifiable, famille refusée',
+      'pièce de conciergerie notée « travaux » : dette au 401 non comptée (jugement de la pièce, le même que pour les factures)',
+      'pièce de conciergerie notée « mobilier » (achat à immobiliser) : dette au 401 non comptée (même jugement de la pièce)',
+      'pièce d\'une autre nature que la conciergerie : pas écrite',
+      'pièce de la facture déjà reliée à une ligne de banque : pas écrite',
+      'autre pièce de la conciergerie du même montant déjà en charge : pas écrite',
+      'autre pièce déjà en charge au montant non lu : aucune facture écrite',
+      'débit du même montant hors du compte de la conciergerie : pas écrite',
+      'paiement de la conciergerie déjà classé en charge : famille refusée',
+      'deux factures pour le même mois : aucune écrite',
+      'deux copies du même document notées différemment : la raison dit « notées différemment »',
+      'une écriture de facture n\'est jamais « prouvée »'
+    ],
+    sans_code: [
+      'Tout au 622 est provisoire : ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées restent à sortir après lecture du détail.',
+      'Au bilan, une facture non payée se présente en dettes fournisseurs (401) ; un autre reste créditeur du 467 se présente en 468.',
+      'Si le contenu de la facture est noté avoir, caution, travaux ou achat à immobiliser, ou si l\'absence de double compte ne peut pas être vérifiée, rien n\'est écrit et la facture est listée.'
+    ],
+    hors_regle: [
+      'Pour cette seule famille, cette règle l\'emporte sur « sans paiement trouvé : jamais écrite ».'
+    ]
+  },
+  'lmnp-echeance-pret': {
+    essais: [
+      'un prêt sans compte au bilan n\'est jamais partagé, avec le même débit et le même tableau',
+      'tout ce qui n\'est pas du capital sort du 164 : l\'emprunt ne baisse que du capital',
+      'les intérêts vont au compte de charge financière',
+      'l\'assurance va au compte d\'assurance',
+      'l\'écriture porte la date imprimée de l\'échéance',
+      'l\'assurance écrite est marquée « à prouver », avec l\'offre de prêt pour raison',
+      'les intérêts reportés sont une charge du mois reporté, pas du paiement',
+      'l\'emprunt monte du montant des intérêts reportés',
+      'le mois qui rembourse les intérêts reportés ne les recharge pas',
+      'la charge d\'un mois reporté est marquée « à prouver », avec les frais pour raison',
+      'un bien à usage mixte sans fraction déclarée n\'est jamais traité comme un prêt entier',
+      'une part écrite en taux, et non en fraction exacte, arrête le partage',
+      'la fraction s\'applique au capital, aux intérêts et à l\'assurance',
+      'la part du bien privé va au compte de l\'exploitant',
+      'le capital du bien privé y va aussi : il ne diminue pas l\'emprunt',
+      'les intérêts imprimés hors du restant dû sont en charge le mois reporté, pas au paiement',
+      'l\'écriture du mois reporté porte la date de ce mois',
+      'les intérêts reportés vont au sous-compte du prêt',
+      'un sous-compte qui ne commence pas par 1648 est refusé',
+      'un sous-compte déclaré pour deux prêts est refusé',
+      'un sous-compte égal au compte d\'un emprunt est refusé',
+      'un sous-compte égal à celui des intérêts courus de fin d\'année est refusé',
+      'au paiement, le 1648 est débité des intérêts reportés et revient à zéro',
+      'au paiement, l\'emprunt ne baisse que du capital',
+      'aucune écriture ne solde le 1648 au 31 décembre',
+      'des intérêts reportés dus à l\'ouverture ne sont pas rechargés au paiement',
+      'un à-nouveau d\'un autre montant refuse le prêt',
+      'le refus du prêt donne pour raison les intérêts ajoutés au capital (sans cette raison, un autre contrôle le refuse aussi)',
+      'un centime d\'écart, en plus ou en moins, empêche le partage',
+      'la somme de plusieurs débits doit égaler l\'échéance au centime',
+      'sans délai déclaré pour le prêt, plusieurs débits ne sont jamais réunis',
+      'un débit arrivé un jour après le délai n\'est pas pris',
+      'l\'écriture porte la date imprimée, pas celle du dernier débit',
+      'une échéance dont le débit diffère n\'a aucune écriture de partage (prêt sans intérêts gardés hors du restant dû)',
+      'le débit et le crédit qui le rend sont reliés l\'un à l\'autre au 164',
+      'un débit rendu n\'est jamais partagé, même égal à l\'assurance imprimée ce jour-là',
+      'du capital seul imprimé ce jour-là refuse le prêt',
+      'des intérêts seuls imprimés ce jour-là refusent le prêt',
+      'un débit rendu un jour sans tableau en vigueur refuse le prêt',
+      'un crédit d\'un centime de moins refuse le prêt',
+      'une date au libellé autre que celle du débit refuse le prêt',
+      'un crédit du même jour que le débit refuse le prêt',
+      'une seule des deux lignes écrite au compte du prêt refuse le prêt',
+      'un crédit sans son débit refuse tout le prêt, avec la raison',
+      'le journal dit que les écritures de fin d\'année manquent'
+    ],
+    sans_code: [
+      'L\'assurance n\'est déductible chaque année que si le prêteur l\'a imposée',
+      'prouvée par une pièce'
+    ],
+    hors_regle: [
+      '(CGI art. 39-1 ; BOI-BIC-CHG-50-20-20 § 1)',
+      'Intérêts courus au 31/12 et leur extourne : écritures de fin d\'année, hors de cette règle'
+    ]
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -809,7 +972,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 464, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 583, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
