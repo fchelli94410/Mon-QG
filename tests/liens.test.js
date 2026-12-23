@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { references, noms, profilFiche, scoreLien, meilleureFiche, tacheRegleeParEnvoi, SEUIL_AUTO, SEUIL_COACH } from '../api/_liens.js';
 import { relier } from '../api/_souvenirs.js';
 
-const cleerz = profilFiche({ id: 'F-CLEERZ', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', refs: 'Réservation Booking 5037839052 (Sarah Faleu), établissement 16012647\nAXA 20958680504',
+const cleerz = profilFiche({ id: 'F-CLEERZ', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', refs: 'Réservation Booking 5012345678 (Salomé Farel), établissement 16123456\nAXA 20123456789',
   dossier: { contact: 'Firmin Avey <firmin@cleerz.example>', fiche: { ou: 'Facture F-1480 réglée', attend: 'Réponse de Firmin' } } });
 const suffren = profilFiche({ id: 'F-SUFFREN', titre: 'Suffren 27 : vente, box, clés, diagnostics', refs: 'Orange Pro : n° client 037 005 2920 ; réf. 66L11000000000016897',
   dossier: { contact: 'Sulpice Montrel <sulpice@panda.example>', fiche: {} } });
 const fiches = [cleerz, suffren];
 
 test('références : numéros longs (espaces retirés), codes facture, pas les années ni les montants', () => {
-  const r = references('Résa 5037839052, client 037 005 2920, facture F-1084892, en 2026, 1 084,64 €');
-  assert.ok(r.has('5037839052'));
+  const r = references('Résa 5012345678, client 037 005 2920, facture F-1084892, en 2026, 1 084,64 €');
+  assert.ok(r.has('5012345678'));
   assert.ok(r.has('0370052920'));
   assert.ok(r.has('f1084892'));
   assert.ok(!r.has('2026'));
@@ -21,7 +21,7 @@ test('références : numéros longs (espaces retirés), codes facture, pas les a
 
 test('noms du contact lus dans le champ Contact', () => {
   assert.deepEqual(noms('Firmin Avey <firmin@cleerz.example>'), [['firmin', 'avey']]);
-  assert.deepEqual(noms('Karine Lerman (Immo Baltard)'), [['karine', 'lerman']]);
+  assert.deepEqual(noms('Katell Lervan (Immo Baltard)'), [['katell', 'lervan']]);
 });
 
 test('mail venant de l’adresse du contact : 100 %, lien automatique', () => {
@@ -32,7 +32,7 @@ test('mail venant de l’adresse du contact : 100 %, lien automatique', () => {
 });
 
 test('référence commune (n° de réservation) : 90 %, automatique', () => {
-  const m = meilleureFiche({ titre: 'Booking : réservation 5037839052', personnes: 'noreply@booking.example', texte: '' }, fiches);
+  const m = meilleureFiche({ titre: 'Booking : réservation 5012345678', personnes: 'noreply@booking.example', texte: '' }, fiches);
   assert.equal(m.fiche_id, 'F-CLEERZ');
   assert.equal(m.score, 0.9);
   assert.equal(m.mode, 'auto');
@@ -58,7 +58,7 @@ test('deux fiches à égalité au-dessus de 80 % : doute, question du Coach', ()
 test('tâche avec « Projet parent » : reliée à sa fiche sans calcul ; tâche sans parent reliée par le nom du contact', () => {
   const lignes = [
     { id: 'notion:t1', source: 'tache', titre: 'Appeler le notaire', texte: '', personnes: '', meta: { parent: 'F-SUFFREN' } },
-    { id: 'notion:t2', source: 'tache', titre: 'Mail Firmin Avey, résa 5037839052 / établissement 16012647', texte: '', personnes: '', meta: {} },
+    { id: 'notion:t2', source: 'tache', titre: 'Mail Firmin Avey, résa 5012345678 / établissement 16123456', texte: '', personnes: '', meta: {} },
     { id: 'notion:t3', source: 'tache', titre: 'Acheter du pain', texte: '', personnes: '', meta: {} }
   ];
   const doutes = relier(lignes, fiches);
@@ -88,11 +88,11 @@ test('relance reliée par son champ Projet', () => {
 });
 
 // ---------- Mail envoyé par Franck -> tâche cochée ----------
-const envoiFirmin = { subject: 'RE: Réservation 5037839052', texte: 'Bonjour Firmin, voici mes réponses.', conversationId: 'CONV-X', sentDateTime: '2026-11-17T09:00:00Z',
+const envoiFirmin = { subject: 'RE: Réservation 5012345678', texte: 'Bonjour Firmin, voici mes réponses.', conversationId: 'CONV-X', sentDateTime: '2026-11-17T09:00:00Z',
   toRecipients: [{ emailAddress: { name: 'Firmin Avey', address: 'firmin@cleerz.example' } }] };
 
 test('cas Firmin Avey : mail envoyé -> la tâche « Mail Firmin Avey, résa … » est réglée (90 %)', () => {
-  const r = tacheRegleeParEnvoi({ titre: 'Mail Firmin Avey, résa 5037839052 / établissement 16012647', cree: '2026-11-12T08:00:00Z' }, envoiFirmin);
+  const r = tacheRegleeParEnvoi({ titre: 'Mail Firmin Avey, résa 5012345678 / établissement 16123456', cree: '2026-11-12T08:00:00Z' }, envoiFirmin);
   assert.ok(r.score >= SEUIL_AUTO, JSON.stringify(r));
   assert.equal(r.score, 0.9);
 });
@@ -107,12 +107,12 @@ test('tâche qui n’est pas un mail, ou créée après l’envoi : jamais coch�
 });
 
 test('seulement une référence commune : question du Coach, pas cochée seule', () => {
-  const r = tacheRegleeParEnvoi({ titre: 'Répondre sur la résa 5037839052', cree: '2026-11-10T00:00:00Z' }, { ...envoiFirmin, toRecipients: [{ emailAddress: { name: 'Service Booking', address: 'x@booking.example' } }] });
+  const r = tacheRegleeParEnvoi({ titre: 'Répondre sur la résa 5012345678', cree: '2026-11-10T00:00:00Z' }, { ...envoiFirmin, toRecipients: [{ emailAddress: { name: 'Service Booking', address: 'x@booking.example' } }] });
   assert.ok(r.score >= SEUIL_COACH && r.score < SEUIL_AUTO);
 });
 
 test('autre destinataire, aucune référence : rien', () => {
-  assert.equal(tacheRegleeParEnvoi({ titre: 'Mail Firmin Avey', cree: '2026-11-10T00:00:00Z' }, { ...envoiFirmin, subject: 'Bonjour', texte: '', conversationId: 'Y', toRecipients: [{ emailAddress: { name: 'Karine Lerman', address: 'k@baltard.example' } }] }).score, 0);
+  assert.equal(tacheRegleeParEnvoi({ titre: 'Mail Firmin Avey', cree: '2026-11-10T00:00:00Z' }, { ...envoiFirmin, subject: 'Bonjour', texte: '', conversationId: 'Y', toRecipients: [{ emailAddress: { name: 'Katell Lervan', address: 'k@baltard.example' } }] }).score, 0);
 });
 
 test('score d’un mail par mots du titre plafonné à 75 % (jamais automatique sur les seuls mots)', () => {

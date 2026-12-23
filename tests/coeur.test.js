@@ -790,7 +790,7 @@ test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’
 });
 
 test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différent » = deux tâches', async () => {
-  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute', certitude: 60 };
+  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Walid/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute', certitude: 60 };
   const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
   await c.creerTache({ titre: 'Vider le compte Binance avant le 29/11', date: JOUR });
   const r = await c.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
@@ -1181,10 +1181,10 @@ test('Réponse en brouillon : dans le fil du mail reçu, ce que Franck a dit, st
     const ok = (j) => ({ ok: true, json: async () => j });
     if (/createReply$/.test(u)) return ok({ id: 'R1', body: { content: '<html><body><p>mail reçu</p></body></html>' } });
     if (o.method === 'PATCH') return ok({ webLink: 'https://outlook/?ItemID=R1' });
-    return ok({ id: 'M1', subject: 'RDV', from: { emailAddress: { name: 'Lydie', address: 'l@x.fr' } }, uniqueBody: { content: 'Le 12 vous convient ?' } });
+    return ok({ id: 'M1', subject: 'RDV', from: { emailAddress: { name: 'Ludmila', address: 'l@x.fr' } }, uniqueBody: { content: 'Le 12 vous convient ?' } });
   };
-  const t = { id: 'T1', titre: 'Répondre à Lydie', source_id: 'mail:AAMk1234567890abcdefghij' };
-  let b = await preparerReponse('AT', t, 'ok pour le 12 à 10 h', { f, ia: async () => ({ texte: 'Bonjour Lydie,\n\nC’est bon pour le 12 à 10 h.\n\nSincères Salutations.\nFranck' }) });
+  const t = { id: 'T1', titre: 'Répondre à Ludmila', source_id: 'mail:AAMk1234567890abcdefghij' };
+  let b = await preparerReponse('AT', t, 'ok pour le 12 à 10 h', { f, ia: async () => ({ texte: 'Bonjour Ludmila,\n\nC’est bon pour le 12 à 10 h.\n\nSincères Salutations.\nFranck' }) });
   assert.ok(b.ok && b.repondreA === 'M1');
   assert.match(appels.find((x) => x.m === 'PATCH').b.body.content, /Century Gothic[\s\S]*le 12 à 10 h[\s\S]*mail reçu/);
   b = await preparerReponse('AT', t, 'ok pour le 12', { f, ia: async () => null });

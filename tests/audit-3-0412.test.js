@@ -65,8 +65,8 @@ const SIGNATURE = '\n\nBien cordialement,\nFranck Chelli\nPrésident — FCI SAS
 test('A2 : demandes réelles qui DOIVENT compter (vœux, échéance, relance, signature, historique cité)', () => {
   const bilan = dg('fci', 'comptes', 'bilan'), fec = dg('fci', 'comptes', 'fec'), rel = dg('fci', 'banque', 'releve'), avis = dg('perso', 'declaration', 'avis');
   const doivent = [
-    ['vœux', bilan, '2025', mail('Bilan FCI', 'Bonjour Christophe,\nPouvez-vous m’envoyer le bilan et la liasse de FCI ?\nBonne année 2026 !\nFranck', '2026-01-08T09:00:00Z')],
-    ['meilleurs vœux pour 2026', bilan, '2025', mail('Comptes FCI', 'Bonjour Christophe,\nTout d’abord, meilleurs vœux pour 2026 !\nPourriez-vous m’envoyer le bilan et la liasse fiscale de FCI dès qu’ils sont prêts ?' + SIGNATURE, '2026-01-12T09:00:00Z')],
+    ['vœux', bilan, '2025', mail('Bilan FCI', 'Bonjour Casimir,\nPouvez-vous m’envoyer le bilan et la liasse de FCI ?\nBonne année 2026 !\nFranck', '2026-01-08T09:00:00Z')],
+    ['meilleurs vœux pour 2026', bilan, '2025', mail('Comptes FCI', 'Bonjour Casimir,\nTout d’abord, meilleurs vœux pour 2026 !\nPourriez-vous m’envoyer le bilan et la liasse fiscale de FCI dès qu’ils sont prêts ?' + SIGNATURE, '2026-01-12T09:00:00Z')],
     ['échéance en mots', fec, '2025', mail('FCI - FEC', 'Bonjour,\nMerci de m’envoyer le FEC de FCI avant le 15 mai 2026 pour ma déclaration.\nFranck', '2026-04-02T09:00:00Z')],
     ['FEC 2025 + échéance', fec, '2025', mail('FEC FCI', 'Bonjour Viviane,\nMerci de me transmettre le FEC 2025 de FCI avant le 30 avril 2026, date limite de ma déclaration.' + SIGNATURE, '2026-03-20T09:00:00Z')],
     ['relance datée en mots', fec, '2025', mail('Relance FEC FCI', 'Bonjour,\nSuite à ma demande du 4 novembre 2026, pouvez-vous m’envoyer le FEC de FCI ?\nFranck', '2026-11-20T09:00:00Z')],

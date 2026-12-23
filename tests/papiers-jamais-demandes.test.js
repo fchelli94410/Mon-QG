@@ -53,14 +53,14 @@ test('demande vue même avec les mots sur 2 lignes, pour la bonne participation,
   // pour un papier en collecte « comptable » (dernier recours) : on la vérifie sur ce même papier passé en « comptable »
   const fec = { ...SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'fec'), collecte: 'comptable' };
   assert.equal(malAdresse(fec, { a: 'Viviane <v.sombrail@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), null);
-  assert.match(malAdresse(fec, { a: 'Christophe <cs@krisscorp.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
+  assert.match(malAdresse(fec, { a: 'Casimir <c@societe-inventee.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
   // 07/12 (S6) : le certificat de dépôt se télécharge sur infogreffe.fr : le demander à Fideliance est mal adressé
   const greffe = SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'greffe');
   assert.match(malAdresse(greffe, { a: 'Viviane <v.sombrail@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), /infogreffe\.fr/);
   // participations : un mail sur Trident ne vaut pas demande pour Boost Invest
   const P = SOCIETES.participations, boost = P.groupes.find((g) => g.id === 'boostinvest');
   const cc = boost.docs.find((x) => x.id === 'cc');
-  const e2 = [{ titre: 'Trident – solde compte courant', texte: 'Peux-tu m’envoyer le solde du compte courant ?', personnes: 'Franck, Christophe', quand: '2026-10-27' }];
+  const e2 = [{ titre: 'Trident – solde compte courant', texte: 'Peux-tu m’envoyer le solde du compte courant ?', personnes: 'Franck, Casimir', quand: '2026-10-27' }];
   assert.equal(demandeDe(cc, { etat: 'manque', periode: '2025' }, e2, boost.attendu), null);
 });
 

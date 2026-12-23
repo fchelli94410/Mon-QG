@@ -31,10 +31,11 @@ const ser = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
 }));
 const sansMaj = (o) => JSON.parse(JSON.stringify(o, (k, x) => (k === 'maj' ? undefined : x)));
 
-/** Prénom reconnu avec ou sans tréma par la règle d'un bien, lu dans le réglage privé (jamais écrit ici) : règle disparue = échec. */
+/** Prénom à tréma reconnu par la règle d'un bien, lu dans le réglage privé (jamais écrit ici) : règle disparue = échec. */
 const prenomAccentue = () => {
   const mots = L.BIENS.filter((b) => b.reconnaitre).flatMap((b) => [...b.reconnaitre.source.matchAll(/(?<!\p{L})(\p{L}{2,})\[iï\](\p{L}+)/gu)].map((m) => `${m[1]}ï${m[2]}`));
   assert.equal(mots.length, 1, 'une seule règle de bien avec un prénom à tréma');
+  assert.equal(L.bienDe(mots[0].replace('ï', 'i')), L.bienDe(mots[0]), 'même bien sans le tréma');
   return mots[0];
 };
 

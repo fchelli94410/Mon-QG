@@ -41,7 +41,7 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
   globalThis.fetch = /** @type {any} */ (async (url, o = {}) => {
     appels.push([String(url), o.method || 'GET', o.body || null]);
     if (String(url).includes(':/children')) return new Response(JSON.stringify({ value: [{ id: 'L1', name: 'lot-20261205-020000-001.json', file: {} }, { id: 'L0', name: 'fait - lot-ancien.json', file: {} }] }));
-    if (String(url).endsWith('/items/L1/content')) return new Response(JSON.stringify({ version: 1, elements: [{ chemin: 'A/b.pdf', texte: 'Contrat n° 5037839052 signé' }, { chemin: 'A/inconnu.pdf', texte: 'texte suffisamment long ici' }] }));
+    if (String(url).endsWith('/items/L1/content')) return new Response(JSON.stringify({ version: 1, elements: [{ chemin: 'A/b.pdf', texte: 'Contrat n° 5012345678 signé' }, { chemin: 'A/inconnu.pdf', texte: 'texte suffisamment long ici' }] }));
     if (o.method === 'PATCH' || o.method === 'PUT') return new Response('{}');
     return new Response('', { status: 500 });
   });
@@ -56,7 +56,7 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
   assert.match(decodeURIComponent(lus[0]), /titre=in\.\("b\.pdf","inconnu\.pdf"\)&/);
   assert.match(lus[0], /id=gte\.fichier:/);
   assert.equal(ecrits[0].id, 'fichier:B');
-  assert.match(ecrits[0].texte, /5037839052/);
+  assert.match(ecrits[0].texte, /5012345678/);
   const patch = appels.find((a) => a[1] === 'PATCH');
   assert.ok(patch && patch[0].endsWith('/items/L1'));
   assert.deepEqual(JSON.parse(patch[2]), { name: 'fait - lot-20261205-020000-001.json' });

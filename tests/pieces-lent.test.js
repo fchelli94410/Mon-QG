@@ -64,7 +64,7 @@ function depotAvec(fichiers, fiches) {
   d.listeEcrire = async () => {};
   return d;
 }
-const LOC = F('LOC', '2019 - ARL Bail meuble Condrache.pdf', { dossier: '01 - Immobilier/11.LMNP/115-Arles - André Benoît/2 - Locataires' });
+const LOC = F('LOC', '2019 - ARL Bail meuble Cordelier.pdf', { dossier: '01 - Immobilier/11.LMNP/115-Arles - André Benoît/2 - Locataires' });
 const enQuarantaine = (f) => ({ id: f.id, nom: f.nom, dossier: f.dossier, modifie: MOD, erreur: 'quarantaine : trop long à lire', lu_le: '2026-12-07T02:40:00Z' });
 
 test('point 1 : pile lente sans papier de locataire ; lien refusé hors de la pile ; lien OneDrive de courte durée rendu', async () => {
