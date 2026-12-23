@@ -194,7 +194,7 @@
     "compte": "512300",
     "nom": "Crédit Agricole · compte-titres",
     "motif": "Releve CA Especes titres",
-    "virements": "65074717688",
+    "virements": null,
     "noteVirements": "COL20 : relevé émis seulement s'il y a des mouvements (titres-2026-01 reprend l'ancien solde du 31.07.2025) ; mois sans relevé = présumé sans mouvement si aucun virement citant le numéro du compte-titres n'apparaît ce mois sur le compte courant",
     "regles": [
      {
