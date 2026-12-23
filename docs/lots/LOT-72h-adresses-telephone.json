@@ -4,7 +4,7 @@
   "relecteur": "agent indépendant (a77da17c47fd128b3)",
   "verdict": "pro",
   "graves": 0,
-  "regles_comptables": "une règle de classement reconnue autrement, sans changer le compte : « diag-2 » (diagnostics immobiliers, 615200), prise par la forme du libellé au lieu du nom ; aucun calcul changé",
+  "regles_comptables": "aucune : une règle de classement reconnue autrement, même compte : « diag-2 » (diagnostics immobiliers, 615200), prise par la forme du libellé au lieu du nom ; aucun calcul changé",
   "tests_retires": "aucun retiré. tests/reglages-prives-72h.test.js, nouveau : l essai 72h-2 cherche les vraies valeurs, sa comparaison est sautée sans la clé et lancée en recette. Les essais qui écrivaient les adresses en dur les lisent dans le réglage posé (tests/aide-adresses.js) : mêmes contrôles, avec le vrai jeu ou l exemple",
   "fin": {
     "points": [
