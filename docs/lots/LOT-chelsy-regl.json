@@ -29,57 +29,57 @@
       {
         "cas": "Paiement d'un fournisseur égal au centime à son à-nouveau créditeur (même compte, même auxiliaire non vide), seul crédit de ce montant",
         "fait": true,
-        "preuve": "REGL-1, REGL-9"
+        "preuve": "test REGL-1 (relierReglements) et REGL-9 (journalEntite, config réelle) : ligne reliée, lettrage AN-<compte>-<aux>"
       },
       {
         "cas": "Paiement égal au centime au crédit 401 d'une OD de factures lues par programme (statut « prouve »), daté au plus tard le jour du paiement",
         "fait": true,
-        "preuve": "REGL-2"
+        "preuve": "test REGL-2 : crédit d'OD prouvée daté avant le paiement, lettrage de l'OD recopié sur la jambe de banque"
       },
       {
         "cas": "Prélèvement d'impôt égal au centime à l'à-nouveau créditeur du compte d'État (444, sans auxiliaire)",
         "fait": true,
-        "preuve": "REGL-3"
+        "preuve": "test REGL-3 : prélèvement relié à l'à-nouveau du compte d'État, lettrage AN-444000"
       },
       {
         "cas": "Deux crédits candidats du même montant, ou un autre débit du même compte et auxiliaire et du même montant dans l'exercice (ligne déjà reliée, avoir, OD)",
         "fait": true,
-        "preuve": "REGL-4"
+        "preuve": "test REGL-4 : deux crédits ou deux débits du même montant, ligne à prouver avec la raison écrite"
       },
       {
         "cas": "Montant différent d'un centime, paiement partiel d'un à-nouveau (solde net), ou somme de plusieurs factures payée en un virement sans OD qui les regroupe",
         "fait": true,
-        "preuve": "REGL-5"
+        "preuve": "test REGL-5 : un centime d'écart et somme de deux à-nouveaux, ligne à prouver (jamais d'addition)"
       },
       {
         "cas": "Compte 401 sans auxiliaire lu sur la ligne de banque ou sur le crédit",
         "fait": true,
-        "preuve": "REGL-6"
+        "preuve": "test REGL-6 : fournisseur sans auxiliaire, ligne à prouver même au montant exact"
       },
       {
         "cas": "Crédit d'OD « à prouver » (fiche IA, don), à-nouveau marqué « à prouver » par config, crédit daté après le paiement, ligne ou OD hors exercice",
         "fait": true,
-        "preuve": "REGL-2 (date), REGL-7"
+        "preuve": "tests REGL-2 (crédit daté après) et REGL-7 (OD de fiche IA, à-nouveau à prouver) : pas candidat"
       },
       {
         "cas": "Ligne « à prouver » pour une autre raison posée par le journal (tiers absent, plusieurs tiers, plan de comptes, compte d'attente)",
         "fait": true,
-        "preuve": "REGL-8"
+        "preuve": "test REGL-8 : raison posée par le journal (plan de comptes) gardée, ligne non reliée"
       },
       {
         "cas": "Ligne déjà « reliee » ou « annulee », encaissement (crédit de banque), compte hors liste de config",
         "fait": true,
-        "preuve": "REGL-8"
+        "preuve": "test REGL-8 : encaissement et compte hors liste inchangés ; ligne reliee ignorée par le filtre de statut"
       },
       {
         "cas": "Entité sans config reglements (FCI, LMNP)",
         "fait": true,
-        "preuve": "REGL-10"
+        "preuve": "test REGL-10 : config FCI sans reglements, et Chelsy sans l'option : ligne toujours à prouver"
       },
       {
         "cas": "FEC de N-1 absent",
         "fait": true,
-        "preuve": "REGL-9"
+        "preuve": "test REGL-9 : journalEntite avec FEC vide, ligne de paiement toujours à prouver"
       }
     ],
     "pannes": {

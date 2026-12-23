@@ -22,49 +22,49 @@
       {
         "demande": "Ce lot : relevé annuel du dépôt à terme de Chelsy (scan, lu par OCR par le robot) → intérêts du DAT reliés par le total annuel imprimé. Reçu du don : aucun lecteur par programme de l'écriture manuscrite (fil scans, 23/12 0 h 57) : reste « à prouver ».",
         "fait": true,
-        "preuve": "entrée dat : test DAT-1 ; liens par total : DAT-2"
+        "preuve": "entrée dat : test DAT-1 ; liens par total : DAT-2 ; fiche de lancement et tests du lot"
       }
     ],
     "cas": [
       {
         "cas": "4 lignes « Intérêts Dat … » de l'exercice sur le compte courant, désignation imprimée dans le libellé, Σ = intérêts nets versés imprimés du relevé annuel (scan, OCR)",
         "fait": true,
-        "preuve": "DAT-2 ; Σ réelle des 4 lignes égale aux nets imprimés (base et relevé, vérifié hors dépôt)"
+        "preuve": "test DAT-2 ; Σ réelle des 4 lignes égale aux intérêts nets imprimés (lu en base et sur le relevé, hors dépôt)"
       },
       {
         "cas": "Deux relevés rangés sous le même motif (relevé de l'exercice précédent, texte, et relevé de l'exercice, scan)",
         "fait": true,
-        "preuve": "année par le « au » imprimé : api/_compta_faits_documents.js (fci31b2-annuels FCI31b2-5)"
+        "preuve": "année prise au « au » imprimé (api/_compta_faits_documents.js), testé par fci31b2-annuels FCI31b2-5"
       },
       {
         "cas": "Deux PDF différents dont le « au » imprimé tombe dans la même année (ex. scan et copie texte du même relevé sous le motif)",
         "fait": true,
-        "preuve": "DAT-1 (copie hors motif)"
+        "preuve": "test DAT-1 : la copie « CA DAT … - Releve au … » ne suit pas le motif de l'entrée"
       },
       {
         "cas": "Autre fichier DAT du même dossier dont le nom ne suit pas le motif (« CA DAT … - Releve au … »)",
         "fait": true,
-        "preuve": "en double : fci31b2-annuels FCI31b2-5"
+        "preuve": "cas « en double » du code commun testé par fci31b2-annuels FCI31b2-5 : aucun des deux ne prouve"
       },
       {
         "cas": "Σ des lignes différente d'un centime du total imprimé (OCR mal lu), ou désignation absente du libellé",
         "fait": true,
-        "preuve": "DAT-3"
+        "preuve": "test DAT-3 : un centime d'écart, lignes à prouver « somme des lignes différente »"
       },
       {
         "cas": "Ligne « Intérêts Dat » datée d'un autre jour que le jour de souscription imprimé (ou jour de souscription mal lu par l'OCR)",
         "fait": true,
-        "preuve": "DAT-3 (autre jour)"
+        "preuve": "test DAT-3 : ligne d'un autre jour, tout le groupe à prouver « répartition par contrat »"
       },
       {
         "cas": "N° du contrat mal lu par l'OCR dans la phrase de la page 1",
         "fait": true,
-        "preuve": "releve-dat.js ne garde jamais le n° (fci31b2-annuels FCI31b2-1)"
+        "preuve": "releve-dat.js ne garde jamais le n° imprimé, testé par fci31b2-annuels FCI31b2-1"
       },
       {
         "cas": "Entrée FCI « dat » et autres entrées Chelsy (factures, épargne, loyer)",
         "fait": true,
-        "preuve": "DAT-1 et test chelsy-c2-2c5 mis à jour"
+        "preuve": "test DAT-1 (FCI inchangé) et test chelsy-c2-2c5 mis à jour pour la seule entrée ajoutée"
       }
     ],
     "pannes": {
