@@ -203,11 +203,23 @@ test('ce que le module d\'origine n\'a pas compté est repris avec sa cause, mon
   const st = (x, o = p) => F({ interetsCourus: int([o], { statut: 'prouve', ...x }) }).od[0].lignes[0].statut;
   assert.deepEqual([st({}), st({ complet: false }), st({}, { ...p, statut: 'a-prouver' }), st({}, { ...p, lignes: p.lignes.map((l) => ({ ...l, raison: 'x' })) })], ['prouve', 'a-prouver', 'a-prouver', 'a-prouver']);
   const r = F({ interetsCourus: int([oi('p1', 9)], { manquants: ['p7', 'p8'], prets: [{ pret: 'p1', montant: 9, cause: 'réserve' }, { pret: 'p8', montant: null, cause: 'tableau absent' }], causes: [{ raison: 'prorata-source-non-lue', cle: 'p1', montant: 9 }] }) });
-  const i = fam(r, 'interets-courus'); assert.deepEqual([i.etat, i.non_comptes.map((x) => [x.cle, x.montant, x.raison])], ['incomplete', [['p8', null, 'tableau absent'], ['p7', null, 'montant non calculé']]]);
+  const i = fam(r, 'interets-courus'); assert.deepEqual([i.etat, i.non_comptes.map((x) => [x.cle, x.montant, x.raison])], ['incomplete', [['p7', null, 'montant non calculé'], ['p8', null, 'tableau absent']]]);
   const t = { plateforme: 'airbnb', codes: ['H3'], montant: 700 }, q = { plateforme: 'airbnb', bien: 'bx', codes: ['H2'] };
   const s = fam(F({ sejours: sej([os('s1', 9, 0)], { sejours: [{}], en_transit: [t], causes: [{ cause: 'mensualités', ...q, montant: 5000, incomplet: true }, { cause: 'hors du total', ...t, incomplet: false }, { cause: 'à cheval', ...q, montant: 3, incomplet: false }] }) }), 'sejours-a-recevoir');
-  assert.deepEqual([s.etat, s.ecarte, s.total, s.non_comptes.map((x) => [x.cle, x.montant])], ['incomplete', 0, 9, [['airbnb bx H2', 5000], ['airbnb bx H2', null], ['airbnb H3', 700]]]);
+  assert.deepEqual([s.etat, s.ecarte, s.total, s.non_comptes.map((x) => [x.cle, x.montant])], ['incomplete', 0, 9, [['airbnb H3', 700], ['airbnb bx H2', 5000], ['airbnb bx H2', 3]]]);
   assert.equal(fam(F({ sejours: sej([], { sejours: [], causes: [{ cause: 'à cheval', incomplet: false }] }) }), 'sejours-a-recevoir').etat, 'complete');
+});
+
+test('intérêts différés encore dus et versements en transit : nommés avec leur montant, même deux du même nom, ordre sans effet', () => {
+  const pr = [{ pret: 'z', montant: 0, differes_dus_pret_entier: 5000 }, { pret: 'b', montant: null, cause: 'sans tableau' }, { pret: 'a', montant: null, cause: 'sans tableau' }]; // inventé
+  const i = (prets) => fam(F({ interetsCourus: int([], { complet: false, prets }) }), 'interets-courus').non_comptes;
+  assert.deepEqual(i(pr).map((x) => [x.cle, x.montant]), [['a', null], ['b', null], ['z', 5000]]); assert.deepEqual(i(pr), i([...pr].reverse()));
+  const SHA = 'b'.repeat(64), v = (n, champs, x = {}) => [`fait:airbnb:${SHA}:o${n}:airbnb-v2`, { date: '2025-12-30', devise: 'EUR', reference: null, champs, ...x }];
+  const paire = (n, devise, verse) => [v(n, { type: 'Payout', verse }, { devise }), v(n + 1, { type: 'Réservation', debut: '2025-12-20', fin: '2025-12-22', revenus_bruts: verse, frais_service: 0, montant_ligne: verse }, { devise, reference: 'H1' })];
+  const nuits = { biens: [{ bien: 'bx', plateformes: ['airbnb'], nuits_a_prouver: 0, preuves_annuelles: [{ plateforme: 'airbnb', prouvee: true }], mois: [{ reservations: [] }] }], a_prouver: [], couverture: { airbnb: { export_le: '2026-12-08', marge: 6 } } };
+  const s = sejoursARecevoir({ an: 2025, fec: [], journauxOuverture: ['AN'], nuits, faits: { airbnb: [[...paire(1, 'EUR', 24000), ...paire(3, 'USD', 900)]], abritel: [] }, lignes: [], banqueComplete: true });
+  assert.equal(s.en_transit.length, 1); const f = fam(ecrituresFinAnnee({ an: 2025, sejours: s }), 'sejours-a-recevoir');
+  assert.deepEqual(f.non_comptes.map((x) => [x.cle, x.montant]).sort(), [['airbnb H1', 24000], ['airbnb H1', 900]]);
 });
 
 test('anomalies comptées et nommées ; « acquisitions absentes » sur une ligne : famille incomplète même si l\'appelant dit lu', () => {

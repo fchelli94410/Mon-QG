@@ -115,18 +115,20 @@ function defaut(o, a, an) {
 }
 
 /**
- * éléments hors du total du module : prêts sans montant ; causes d'incomplétude des séjours et versements en transit. Un montant n'est repris
- * que là où le module le laisse hors du total (cause « incomplet », versement en transit) ; les réserves d'éléments déjà écrits (« causes » des intérêts) ne le sont jamais
+ * éléments hors du total du module : prêts sans montant, intérêts différés encore dus, causes des séjours (toutes hors du total, versements en
+ * transit compris). Les « causes » des intérêts sont des réserves sur des montants déjà écrits : jamais reprises ici
  * @param {any} r
  */
 function oublis(r) {
-  const l = (/** @type {any} */ x) => (Array.isArray(x) ? x.filter(objet) : []), nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?';
-  const prets = l(r.prets), connus = new Set(prets.map((x) => x.pret)), transit = new Set(l(r.en_transit).map(nom));
+  const l = (/** @type {any} */ x) => (Array.isArray(x) ? x.filter(objet) : []), entier = (/** @type {any} */ m) => (Number.isSafeInteger(m) ? m : null);
+  const nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?', prets = l(r.prets), connus = new Set(prets.map((x) => x.pret));
+  const cle = (/** @type {any} */ x) => JSON.stringify([x.cle, x.raison, x.montant]);
   return [
     ...prets.filter((x) => x.montant === null).map((x) => ({ cle: String(x.pret), montant: null, raison: texte(x.cause) ? x.cause : 'montant non calculé', incomplet: true })),
+    ...prets.filter((x) => x.differes_dus_pret_entier).map((x) => ({ cle: String(x.pret), montant: entier(x.differes_dus_pret_entier), raison: 'intérêts différés encore dus (prêt entier), à ajouter à la dette', incomplet: true })),
     ...(Array.isArray(r.manquants) ? r.manquants : []).filter((/** @type {any} */ m) => !connus.has(m)).map((/** @type {any} */ m) => ({ cle: String(m), montant: null, raison: 'montant non calculé', incomplet: true })),
-    ...(Array.isArray(r.sejours) ? l(r.causes) : []).filter((x) => !transit.has(nom(x)) || x.incomplet !== false).map((x) => ({ cle: nom(x), montant: x.incomplet === true && centimes(x.montant) ? x.montant : null, raison: texte(x.cause) ? x.cause : 'cause non dite', incomplet: x.incomplet !== false })),
-    ...l(r.en_transit).map((x) => ({ cle: nom(x), montant: centimes(x.montant) ? x.montant : null, raison: 'versement en transit, hors du total', incomplet: false }))];
+    ...(Array.isArray(r.sejours) ? l(r.causes) : []).map((x) => ({ cle: nom(x), montant: entier(x.montant), raison: texte(x.cause) ? x.cause : 'cause non dite', incomplet: x.incomplet !== false }))]
+    .sort((a, b) => parTexte(cle(a), cle(b)));
 }
 
 /** écritures déjà faites par regularisation.js (intérêts courus, séjours) @param {string} nom @param {string} c @param {any} r @param {number} an */
