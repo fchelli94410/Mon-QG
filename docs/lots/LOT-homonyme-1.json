@@ -137,6 +137,6 @@
   },
   "tests": "suite complète du 23/12/2026 sur 382e0fe8 : 7134 réussis, 0 échec ; relancée sur la version fusionnée avant l'envoi en recette",
   "retour_arriere": "git revert du lot ; aucune donnée ni table changée",
-  "controle_en_ligne": "à faire juste après la mise en ligne, en lecture seule : questions fermées pour « le fil a avancé » et personne du mail retenu"
+  "controle_en_ligne": "23/12/2026 à 3 h 50, lecture seule de qg_questions : aucune question fermée depuis la mise en ligne (2 h 32), donc aucun cas réel observé ; à relire au premier cas"
  }
 }
