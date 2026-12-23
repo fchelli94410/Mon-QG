@@ -436,6 +436,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
   if (op === 'pieces-recherche' || op === 'pieces-ouvrir') return (await import('./_compta_pieces.js')).opPieces(op, req, res, { send, guard, jetonServeur }); // 08/12 (étude indexation, « go » de Franck) : écran /pieces, lecture seule
   if (op === 'papiers-a-valider' || op === 'papier-image') return (await import('./_compta_a_valider.js')).opPapiers(op, req, res, { send, guard, isLoggedIn, jetonServeur }); // 22/12 (action 14) : papiers mal lus, validés par l'utilisateur
   if (op === 'sans-justificatif') return (await import('./_compta_sans_justificatif.js')).opSansJustificatif(req, res, { send, guard, isLoggedIn }); // 23/12 (lots SJ-2c, SJ-2d) : dépenses sans justificatif à trancher ; choix de l'utilisateur connecté
+  if (op === 'ecarts-constates') return (await import('./_compta_ecarts.js')).opEcarts(req, res, { send, guard, isLoggedIn }); // 23/12 (lot EC-1) : écarts des comptes déclarés ; choix de l'utilisateur connecté
   if (op === 'trancher') return (await import('./_trancher.js')).opTrancher(req, res, { send, guard, isLoggedIn }); // 8e relecture V1 : conflit levé par le seul clic de Franck (session connectée)
   if (op === 'gestion' || op === 'gestion-decision') {
     if (!guard(req, res)) return;
