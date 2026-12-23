@@ -26,11 +26,11 @@ test('rf-formules-1 : bénéfice → 352, déficit → 354, l\'autre à 0 ; somm
   assert.deepEqual(SORTIES.map((id) => r[id].appli), [100, 0, 0, 0, 0, 0]);
 });
 
-test('rf-formules-2 : toutes les réintégrations et déductions de l\'imprimé comptent (251, 998, 999, 342, 346, 990, 655-649)', () => {
-  const plus = ['316', '318', '322', '324', '330', '251', '998', '999'], moins = ['997', '342', '346', '655', '641', '643', '645', '647', '648', '649', '990', '350'];
+test('rf-formules-2 : réintégrations et déductions de l\'imprimé comptées une fois (251, 998, 999, 997, 342) ; « dont » de 330, 251, 342 et 350 jamais', () => {
+  const plus = ['316', '318', '322', '324', '330', '251', '998', '999'], moins = ['997', '342', '350'];
   for (const k of plus) assert.equal(resultatFiscal(jeu({ [`2033-B|${k}`]: { appli: 7 } }), [])['2033-B|352'].appli, 7, k);
   for (const k of moins) assert.equal(resultatFiscal(jeu({ [`2033-B|${k}`]: { appli: 7 } }), [])['2033-B|354'].appli, 7, k);
-  for (const k of ['249', '247', '248', '986', '138']) assert.ok(!ENTREES.includes(`2033-B|${k}`), `${k} = détail, non compté`);
+  for (const k of ['249', '247', '248', '986', '138', '346', '655', '641', '643', '645', '647', '648', '649', '990']) assert.ok(!ENTREES.includes(`2033-B|${k}`), `${k} = détail, non compté`);
 });
 
 test('rf-formules-3 : entrée à prouver chiffrée → montant calculé, statut à prouver, raison qui la nomme', () => {
@@ -50,9 +50,9 @@ test('rf-formules-4 : entrée null (non calculée) → case null, jamais 0 ; 360
 });
 
 test('rf-formules-5 : entrée absente de la liste → case null à prouver', () => {
-  const c = jeu(); delete c['2033-B|346'];
+  const c = jeu(); delete c['2033-B|342'];
   const r = resultatFiscal(c, []);
-  assert.equal(r['2033-B|352'].appli, null); assert.match(r['2033-B|352'].raison, /2033-B\|346 absente/);
+  assert.equal(r['2033-B|352'].appli, null); assert.match(r['2033-B|352'].raison, /2033-B\|342 absente/);
 });
 
 test('rf-formules-6 : tout juste → comparé à la plaquette : juste, écart, illisible ; cause globale → à prouver', () => {
