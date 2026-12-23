@@ -117,7 +117,8 @@ test('mode « On en est où ? » ouvert depuis un seul écran : lecture en erreu
   J.ouvrir({ donnees: societe(['ok', 'a_verifier']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /1 document à vérifier/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/);
   tout(societe(['ok', 'a_verifier'])); assert.match(ov.innerHTML, /1 document à vérifier/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/);
   tout(societe(['ok', 'introuvable'])); assert.match(ov.innerHTML, /1 document introuvable/); assert.doesNotMatch(ov.innerHTML, /sont là/);
-  ctx.localStorage.getItem = () => JSON.stringify({ [J.cartes(societe(['manque']), 'fci|')[0].cle]: '2099-01-01' });
+  const cle = J.cartes(societe(['manque']), 'fci|')[0].cle;
+  ctx.localStorage.getItem = () => JSON.stringify({ [cle]: '2099-01-01' });
   for (const f of [() => J.ouvrir({ donnees: societe(['ok', 'manque']), an: 2031, nom: 'FCI', pref: 'fci|' }), () => tout(societe(['ok', 'manque']))]) { f(); assert.match(ov.innerHTML, /1 carte déjà remise à plus tard/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/); }
   ctx.localStorage.getItem = () => null;
   tout(societe(['ok'])); assert.match(ov.innerHTML, /Tu es à jour/);
