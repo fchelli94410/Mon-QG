@@ -92,6 +92,10 @@
       "destination": "/compta.html"
     },
     {
+      "source": "/justes",
+      "destination": "/justes.html"
+    },
+    {
       "source": "/reglages-compta",
       "destination": "/compta-reglages.html"
     },

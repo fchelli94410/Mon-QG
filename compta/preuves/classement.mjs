@@ -19,6 +19,7 @@ import { VERSION_CLASSEMENT, controlerConfig, ecartsClassement, jugerClassement,
 import { messageJeu, ligneEnBase, ecartsBase } from '../faits/classement.js';
 import { messageTaxeTva } from '../faits/taxe-tva.js';
 import { messageJournalLmnp } from './journal-message.js';
+import { messageOuverture } from './ouverture-suivante.js';
 import { lirePieceJointe } from './pj.js';
 import { etapeScans } from './scans.mjs';
 import { lireDoc, lireMsg, lirePdf, lirePdfJoint, lireXls, ocrImage, reemploiLecture, versionFouille, versionLecture, versionTexte } from './lecture.mjs';
@@ -104,6 +105,7 @@ async function main() {
   const REPERES = /** @type {Record<string, RegExp[]>} */ ({ '2033-A': [/2033-A-SD/], '2033-B': [/2033-B-SD/], '2033-C': [/DGFiP N° 2033-C/], '2033-D': [/DGFiP N° 2033-D/],
     '39C': [/39 C/, /suivi/i], reintegrer: [/Divers à réintégrer/, /Totalisation/], deduire: [/Divers à déduire/, /Totalisation/] });
   const pageDe = (/** @type {string[]} */ pp, /** @type {string} */ k) => pp.find((p) => REPERES[k].every((re) => re.test(p))) || null;
+  /** documents confirmés dans ce passage (étape 66 : jamais une ancienne page prise pour la dernière) @type {Record<string, boolean>} */ const confirmes = {};
   for (const doc of ['plaquette', 'precedente', 'accuse']) {
     try {
       let lj = await appli(`op=liassejuge&an=${AN}&doc=${doc}`, {});
@@ -123,6 +125,7 @@ async function main() {
           lj = corps ? await appli(`op=liassejuge&an=${AN}&doc=${doc}`, corps) : { ok: false, erreur: 'page attendue absente du document' };
         }
       }
+      confirmes[doc] = lj.ok === true && !lj.absent;
       console.log(lj.ok ? `liasse déposée (${doc}) : ${lj.absent ? 'aucune déclarée ou introuvable' : lj.deja ? 'déjà rangée, rien relu' : `rangée${lj.pages ? ` (${lj.pages} pages)` : ''}`}` : `liasse déposée (${doc}) : non rangée (${sansChiffre(lj.erreur)})`);
     } catch (e) { console.log(`liasse déposée (${doc}) : non rangée (${sansChiffre(/** @type {any} */ (e).message)})`); }
   }
@@ -162,6 +165,10 @@ async function main() {
   const mjl = messageJournalLmnp(bb.ok && !bb.erreur_jeu ? await appli(`op=journallmnp&an=${AN}`, {}).catch(() => ({ ok: false, code: 'lecture-ratee' })) : null);
   if (mjl.ecart) bloquants++;
   for (const t of mjl.textes) console.log(t);
+  // étape 66 : ouverture de l'année suivante = bilan déposé de l'exercice, sans retouche
+  const mo = messageOuverture(await appli(`op=ouverturelmnp&an=${AN}`, { plaquette: confirmes.plaquette === true, accuse: confirmes.accuse === true }).catch(() => ({ ok: false, code: 'lecture-ratee' })));
+  if (mo.ecart) bloquants++;
+  for (const t of mo.textes) console.log(t);
   bilan('base', t0, {});
   // étape 5 (relevé, pas encore bloquant) : chaque ligne « pièce attendue » cherchée dans les pièces rangées des biens
   const attendues = j.classees.filter((/** @type {any} */ u) => u.categorie?.type === 'piece').map((/** @type {any} */ u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, libelle: sansPied(u.libelle), regle: u.regle }));

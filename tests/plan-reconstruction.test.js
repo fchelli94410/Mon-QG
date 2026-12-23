@@ -40,7 +40,7 @@ test('PLAN-RECONSTRUCTION règle 13 : les outils de lecture compta disent « non
 
 test('PLAN-RECONSTRUCTION règle 13 : bandeau « non prouvés » sur chaque page, sauf liste d’exceptions avec leur raison', () => {
   // écrans sans aucun ancien chiffre compta ; un nouvel écran doit porter le bandeau ou être ajouté ici avec sa raison
-  const sans = { 'a-toi': 'liste de gestes', 'compta-reglages': 'réglages', index: 'journée', 'lmnp-pieces-recherche': 'papiers', notifications: 'messages', 'papiers-a-valider': 'papiers', siri: 'voix', sites: 'connexions', suivi: 'compteurs' };
+  const sans = { 'a-toi': 'liste de gestes', 'compta-reglages': 'réglages', index: 'journée', 'lmnp-pieces-recherche': 'papiers', notifications: 'messages', 'papiers-a-valider': 'papiers', siri: 'voix', sites: 'connexions', suivi: 'compteurs', justes: 'statuts et montants des jeux de la reconstruction (montants à prouver dits comme tels), jamais l’ancien registre (lot e48-1b)' };
   const pages = readdirSync(new URL('../public/', import.meta.url)).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)), avec = pages.filter((f) => !(f in sans));
   for (const f of ['compta', 'lmnp', 'gestion', 'perso', 'comptes', 'societe']) assert.ok(avec.includes(f), f);
   for (const f of avec) {

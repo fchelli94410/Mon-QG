@@ -1,0 +1,136 @@
+{
+ "lot": "causes-chiffrees-1",
+ "objet": "Ce que Mon QG répond aux robots de GitHub est gardé, chiffré, en pièce jointe du passage : la vraie cause d'une panne se retrouve sans rien montrer au public",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a4e747139869246e7",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d1a8665729a16c5590cf3382cf52e6e08551b04d",
+ "relu": "2744ced22a5bc56ae8a866bdfd2c3675952d7d75",
+ "rapport": "docs/lots/LOT-causes-chiffrees-1-relecture.md",
+ "rapport_sha256": "caaec466cb4410386f13cfdd9830dc1604d1b7e021f8e46c95ed42504ff22290",
+ "fin": {
+  "points": [
+   {
+    "demande": "Garder en privé la vraie cause quand un appel de robot échoue, puisque les journaux publics de GitHub ne montrent plus que des phrases fixes",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « une étape de robot : un essai raté puis réussi, les deux sont gardés », tests/causes-chiffrees.test.js « la vraie action, clé d’essai : archive rouverte », tests/causes-chiffrees.test.js « tout job qui appelle la reprise partagée » ; aucun robot rallumé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "base 503 avec un message contenant une ligne de table",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « une étape de robot : un essai raté puis réussi, les deux sont gardés »"
+   },
+   {
+    "cas": "six essais : cinq ratés puis réussi",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « une étape de robot : un essai raté puis réussi, les deux sont gardés »"
+   },
+   {
+    "cas": "réponse 200 avec seulement erreur (pieces-lent-url), avec mails_erreur sous ok: true, scans.erreur, erreurs[], refuses[], statut « Raté »",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « échec dit de n’importe quelle façon sous un 200 »"
+   },
+   {
+    "cas": "passage sans aucun échec, ou délai dépassé normal (tri des mails)",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « échec dit de n’importe quelle façon sous un 200 » ; tests/causes-chiffrees.test.js « tout job qui appelle la reprise partagée »"
+   },
+   {
+    "cas": "tri de secours : la réponse contient le texte des mails",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « échec dit de n’importe quelle façon sous un 200 » ; tests/causes-chiffrees.test.js « la vraie action, clé d’essai : archive rouverte »"
+   },
+   {
+    "cas": "appel resté en route qui écrit pendant le chiffrement",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « la vraie action, clé d’essai : archive rouverte » et tests/causes-chiffrees.test.js « l’action n’envoie que les fichiers chiffrés »"
+   },
+   {
+    "cas": "lien de téléchargement temporaire dans la réponse",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « jamais gardés : jeton, réponse du service de jetons, arguments, corps envoyé, lien »"
+   },
+   {
+    "cas": "voie lente des pièces : appels faits depuis Node",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « tout job qui appelle la reprise partagée » (pieces-lent.mjs, par robots/qg.mjs)"
+   },
+   {
+    "cas": "tests qui démarrent lire-qg.sh sur GitHub (recette, maintenance)",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « sans QG_CAUSES (tests, PC) ou sans RUNNER_TEMP »"
+   },
+   {
+    "cas": "page HTML d'erreur, réponse vide, réponse coupée au milieu, délai dépassé",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « page d’erreur, réponse vide, coupée ou délai dépassé »"
+   },
+   {
+    "cas": "service de jetons GitHub refusé, ou 200 avec un corps bizarre",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « jamais gardés : jeton, réponse du service de jetons, arguments, corps envoyé, lien »"
+   },
+   {
+    "cas": "corps envoyé (--poste) ou argument contenant du privé",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « jamais gardés : jeton, réponse du service de jetons, arguments, corps envoyé, lien »"
+   },
+   {
+    "cas": "réponse de plusieurs Mo ; boucle de plusieurs centaines d'appels",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « réponse énorme : début et fin gardés »"
+   },
+   {
+    "cas": "deux appels en même temps dans la même étape",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « appels en même temps : un fichier chacun »"
+   },
+   {
+    "cas": "chiffrement raté : clé absente, openssl absent",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « la vraie action, clé d’essai : archive rouverte » ; tests/causes-chiffrees.test.js « tout job qui appelle la reprise partagée » (continue-on-error)"
+   },
+   {
+    "cas": "copie du dépôt ratée (jobs d'alerte, continue-on-error)",
+    "fait": false,
+    "raison": "Pas jouable hors de GitHub : l'étape est la dernière et en continue-on-error, contrôlé par le test ; à lire au premier passage"
+   },
+   {
+    "cas": "job en matrice (pièces) et passage relancé",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « l’action n’envoie que les fichiers chiffrés » et tests/causes-chiffrees.test.js « tout job qui appelle la reprise partagée »"
+   },
+   {
+    "cas": "passage coupé par sa durée ou annulé",
+    "fait": false,
+    "raison": "Pas jouable hors de GitHub : if: always() contrôlé par le test ; à lire au premier passage coupé"
+   },
+   {
+    "cas": "tri-claude : l'agent lit des mails dans le même job",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « tout job qui appelle la reprise partagée »"
+   },
+   {
+    "cas": "lire-qg.sh lancé sur un PC ou dans les tests, sans QG_CAUSES",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « sans QG_CAUSES (tests, PC) ou sans RUNNER_TEMP »"
+   },
+   {
+    "cas": "dossier RUNNER_TEMP en lecture seule ou disque plein",
+    "fait": true,
+    "preuve": "tests/causes-chiffrees.test.js « sans QG_CAUSES (tests, PC) ou sans RUNNER_TEMP » ; disque plein joué par le relecteur"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/causes-chiffrees.test.js « page d’erreur, réponse vide, coupée ou délai dépassé »",
+   "service_sature": "tests/causes-chiffrees.test.js « une étape de robot : un essai raté puis réussi, les deux sont gardés » et tests/causes-chiffrees.test.js « page d’erreur, réponse vide, coupée ou délai dépassé »",
+   "donnee_absente": "tests/causes-chiffrees.test.js « la vraie action, clé d’essai : archive rouverte » (aucun appel, clé absente) et tests/causes-chiffrees.test.js « sans QG_CAUSES (tests, PC) ou sans RUNNER_TEMP »"
+  },
+  "tests": "Suite complète le 23/12/2026 sur 3ee4e288 : 7220 réussis, 2 échecs (garde, interdits), 140 sautés comme avant ; eslint et tsc à 0 erreur. Les deux corrigés et relancés avec tous les fichiers touchés sur 2744ced2 : 191 réussis, 0 échec ; la recette relance tout",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Robots coupés : au rallumage de Mémoire totale, sur feu vert du fil sécurité, lire le journal public, puis ouvrir sur le PC la pièce jointe chiffrée du passage"
+ }
+}

@@ -69,6 +69,11 @@ export async function opComptaEtat(req, res, { send, guard }) {
   if (s === 'reglages') return send(res, 200, await (await import('./_compta_reglages.js')).etatReglages(q.get('r'))); // D135 (REG1-REG5) : écran Réglages, lecture seule
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
+  if (q.get('vue') === 'justes') { // lot e48-1 : « X justes sur Y » de la liasse (page /justes), lecture seule
+    if (q.get('an') == null) return send(res, 400, { erreur: 'année manquante' });
+    const { creerFaits, stockageQgEtat } = await import('./_faits.js'), { depotSupabase } = await import('./_pieces.js');
+    return send(res, 200, await (await import('./_compta_justes.js')).etatJustes(s, Number(q.get('an')), { faits: process.env.SUPABASE_URL ? creerFaits(stockageQgEtat()) : null, depot: depotSupabase() }));
+  }
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'piece') return (await import('./_lmnp_pieces.js')).opPiece(s, q, res, send); // D66 : pièces comptables produites par l'appli (téléchargement)
   if (q.get('vue') === 'fraicheur') { // D100 : « À jour au … » : toujours l'état d'aujourd'hui, quelle que soit l'année affichée
