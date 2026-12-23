@@ -138,6 +138,7 @@
 | `api/_compta_tva_pieces.js` | G4/G5 (15/12) : lecture OneDrive des factures d'achat (fiche + texte, HT + TVA = TTC = relevé) et des factures émises (réglages ventes › dossiers), en mémoire 15 min, échéance 25 s |
 | `api/_mails_envoyes.js` | Mails envoyés de l'année lus une fois (pages de 1 000, 15 s par page), gardés 10 min et partagés par les 4 sociétés pour savoir quel papier a déjà été demandé (06/12, lenteur de nuit) |
 | `api/_lectures_dossiers.js` | 07/12 : dossiers OneDrive suivis rangés l'un dans l'autre lus une seule fois par le parent (lecturesDossiers), résultat de chacun sur 5 niveaux comme une lecture à part (restreindreLecture) ; utilisé par etatGestion (participations : 14 lectures → 7) |
+| `api/_fiscalite.js` | Action 53 (23/12) : lecture d’un taux ou d’un seuil de config/fiscalite.json, en nombre ou en texte (« 23 000 € », « 55 % ») ; valeur absente = erreur qui nomme la règle, au moment du calcul ; aucun taux ni seuil fiscal dans le code (tests/regles-fiscales.test.js, bloquant) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
 | `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents ; déficits LMNP 5GA à 5GJ comparés par année d'origine (06/12) |

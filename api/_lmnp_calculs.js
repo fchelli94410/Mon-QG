@@ -2,6 +2,7 @@
 // Montants en centimes entiers, dates du registre, durée et dotation des achats, listes fermées (traitement, compté),
 // fiscalité au réel (art. 39 C, déficits 10 ans). Aucun réseau (tests/calcul-reference.test.js, tests/audit-lmnp-0412.test.js).
 import { dateDuNom } from './_lmnp_dates.js';
+import { ansReportLmnp } from './_fiscalite.js';
 import { memePret } from './_pret_papier.js'; // D270 : même numéro de prêt
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -196,7 +197,7 @@ export function fiscalite(avant, A, deficits, ard, an = null) {
   const ardFin = ard - ardUtilise + (A - amortDeduit);
   // 04/12 (audit 2, M4) : un déficit de N-10 (ou plus ancien) encore là en fin d'année ne passe pas en N+1 : il est perdu,
   // hors du « restant à reporter » (2033-D ligne 870), montré à part (perdus)
-  const expire = (x) => an != null && x.an != null && x.an <= an - 10;
+  const expire = (x) => an != null && x.an != null && x.an <= an - ansReportLmnp();
   const perdus = restants.filter((x) => x.montant > 0 && expire(x)).reduce((s, x) => s + x.montant, 0);
   const deficitsFin = totalDef - defUtilise + nouveauDeficit - perdus;
   const parAnFin = [...restants.filter((x) => x.montant > 0 && !expire(x)), ...(nouveauDeficit ? [{ an, montant: nouveauDeficit }] : [])];
