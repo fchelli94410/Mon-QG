@@ -39,9 +39,9 @@ export function avecReduction(impotNet, reduction) {
 export const donneesClose = () => CONFIG_PERSO[`annee${ANNEE_CLOSE}`]; // config/perso.json (déclaration et avis lus dans les documents)
 
 // ---------- 2026 : revenus connus au 20/11/2026 ----------
-// Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
+// Loyers nets de la location nue (config/perso.json › foncier ; ex. Montévrain F2 + parking) d'une année : ceux de 2025 (déclaration), corrigés de l'écart des frais du prêt LCL.
 // Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
-// 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
+// 2025 : seule la part du F2 a été déduite (intérêts et assurance) ; la part du parking ne l'a pas été.
 const GC = /** @type {any} */ (CONFIG_PERSO).gerantCommun || {}, SG = SOCIETE_GERANT ? SOCIETE_GERANT.court : 'la société'; // 07/12 (T13) : lignes de la base (config/perso.json) et société du gérant (config/gestion.json)
 const FONCIER = /** @type {any} */ (CONFIG_PERSO).foncier || {}; // 07/12 (T13) : config/perso.json (libellé, lignes du prêt, lots)
 const fraisPret = (base, a, lots, ids = [FONCIER.pretInterets, FONCIER.pretAssurance].filter(Boolean)) =>
@@ -71,7 +71,7 @@ export function anneeEstimee(base = BASE_COMMUNE) {
       { ...P26.allocation },
       { libelle: `${FONCIER.libelle} (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersFonciers(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsFonciers(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsFonciersClos) || 0 }
     ],
-    // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
+    // 20/11 : en 2025, FCI a versé un petit salaire et bien plus de cotisations, comptées aussi dans le revenu de gérant
     noteGerant: `Les cotisations payées par ${SG} (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, GC.salaire, ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, GC.cotisations, ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par ${SG}, pour ${String(P26.revenuGerantDeclareClos).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, GC.salaire, ANNEE_CLOSE) + valeur(base, GC.cotisations, ANNEE_CLOSE) - P26.revenuGerantDeclareClos).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
     revenuGerantSansSalaire: P26.revenuGerantSansSalaire, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin (APRÈS PER)
     per,

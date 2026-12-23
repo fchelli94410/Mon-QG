@@ -227,7 +227,7 @@ export function dossierOneDrive(env = {}, existe = () => false) {
   return null;
 }
 
-// D196 (15/12) : clé d'un rapport choisi dans une liste de boutons (« janvier 2026 2 160,13 € » ou titre « janvier 2026 ») :
+// D196 (15/12) : clé d'un rapport choisi dans une liste de boutons (« janvier 2026 [montant] » ou titre « janvier 2026 ») :
 // le mois et l'année seulement (le montant peut changer) ; montant nul = rien à prendre ; sans mois lisible = null
 const MOIS_FR = 'janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre';
 export function moisDuBouton(texte) {

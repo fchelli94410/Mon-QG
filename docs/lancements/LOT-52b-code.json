@@ -1,0 +1,166 @@
+{
+  "lot": "52b-code",
+  "demande": [
+    "Coordinateur, 23/12, 19 h 49 : un lot pour les restes cités : tableau-sites-excel, commentaires, empreintes sans sel",
+    "Coordinateur, 23/12, 19 h 52 : « puis 52a avec l'essai bloquant » : code, robots, scripts et PC, avec un essai qui bloque le retour d'une valeur privée (nommé ici 52b-code)",
+    "Même message : n'affaiblis aucun essai qui utilise un vrai montant"
+  ],
+  "existant": "Hors config/, tests/ et docs/ : 27 lignes avec une adresse mail à l'utilisateur (22 dans la table C de scripts/tableau-sites-excel.py, dont la deuxième et la troisième valeur ne sont plus lues depuis le 07/12 ; 5 commentaires), 13 commentaires d'api/ avec un nom d'autre personne, une vingtaine de commentaires avec un montant réel nommé par bien, société ou année, une vingtaine de montants dans l'onglet Documents et la colonne État du même script, morceaux d'IBAN dans la table C. config/organisation.json › empreintes : 23 empreintes sha256 coupées à 16 signes, sans sel (un prénom courant se retrouve par essais), lues seulement par tests/independance.test.js et tests/config-sans-montant.test.js. Déjà bloquant : controle-lot refuse un nouveau montant décimal en clair ; 72i pour config/ ; rien pour adresses, noms et numéros ailleurs.",
+  "methode": "Essai bloquant, comparé : A) motifs généraux (toute adresse, tout montant) : trop de faux refus, écarté ; B) liste publique des valeurs interdites, même hachée : on la retrouve par essais, écarté ; C) retenu : l'essai lit les vraies valeurs dans les quinze réglages privés chiffrés et cherche chacune dans tous les fichiers suivis hors config/, .enc et package-lock.json. Genres : adresse mail, numéro d'au moins 9 chiffres (espaces et points retirés ; un SIREN valide, public, à part), adresse postale, montant à centimes d'au moins 100 € écrit à la française, à l'anglaise ou en centimes entiers, nom d'autre personne par son empreinte. Message : fichier, ligne, genre ; jamais la valeur : aucune valeur n'est passée à assert, une erreur de lecture d'un réglage est remplacée par un message fixe. tests/ et docs/ gardent leurs restes dans tests/valeurs-privees-restantes.json (nombre de lignes par fichier et par genre, sans valeur) : dépasser le nombre bloque ; en plus, aucune ligne ajoutée depuis le point commun avec origin/main ne peut porter une valeur privée, même à compte égal, sauf ligne motivée (historique git absent en recette = échec, sur un poste = dit) ; l'abaisser se fait dans les lots 52c et 52d ; code, robots, scripts, PC : zéro. Un faux positif s'écrit dans ce fichier avec sa raison. Empreintes : déplacées telles quelles dans tests/donnees/empreintes-noms.json, chiffré par le workflow ; les deux essais les lisent par tests/donnees-lues.js ; sans la clé, la recherche par empreinte est sautée et dite, celles par prénom courant, civilité et mots de config/ restent. Commentaires : le nom devient un rôle (« Prénom Nom », « le cabinet »), le montant devient « [montant] » ; aucune ligne de code changée. tableau-sites-excel.py : table C réduite aux deux valeurs lues (arrivée, état) ; montants des textes remplacés par « [montant] » ; une case de l'ancien fichier Excel égale au texte du script aux montants près est recopiée telle quelle dans le nouveau fichier (montants d'origine ou corrigés à la main gardés), jamais remplacée par « [montant] » ; toute autre différence reste refusée. Les morceaux d'IBAN de la table C sont dans la troisième valeur, retirée.",
+  "preuve_de_fin": "essai rouge avant le nettoyage avec la liste des lignes connues, vert après ; 0 ligne hors tests/ et docs/ ; panne posée pour chaque genre dans un fichier inventé, vue ; commentaires seulement changés dans api/, compta/, robots/ et pc/ : code sans commentaires identique avant et après, contrôlé par programme ; vrai jeu : mêmes essais réussis qu'avant ; suite complète à 0 échec dans les deux jeux.",
+  "cas_reels": [
+    {
+      "cas": "Recette avec la clé",
+      "attendu": "les vraies valeurs sont lues et cherchées partout ; planchers : au moins 15 adresses, 20 numéros, 300 montants, 16 empreintes, sinon échec",
+      "piege": false
+    },
+    {
+      "cas": "Poste d'un autre fil, sans la clé",
+      "attendu": "recherche sautée avec la raison ; les essais de forme, sur valeurs inventées, tournent",
+      "piege": false
+    },
+    {
+      "cas": "Un autre fil ajoute une ligne avec un vrai montant dans un essai ou un document",
+      "attendu": "refusé en recette, avec fichier, ligne et genre",
+      "piege": true
+    },
+    {
+      "cas": "Un autre fil retire ou déplace une ligne déjà comptée",
+      "attendu": "accepté : le compte est par fichier et ne bloque que s'il monte ; fichier renommé : le message dit de déplacer la ligne du compte",
+      "piege": true
+    },
+    {
+      "cas": "Montant public égal par hasard à un montant privé (taux, seuil de la loi)",
+      "attendu": "ligne à écrire dans tests/valeurs-privees-restantes.json avec la raison ; montants ronds et sous 100 € non cherchés",
+      "piege": true
+    },
+    {
+      "cas": "Même montant écrit à la française, à l'anglaise, avec un point ou une espace fine pour les milliers, ou en centimes entiers",
+      "attendu": "vu dans chaque forme",
+      "piege": true
+    },
+    {
+      "cas": "Numéro écrit par groupes de quatre, ou en morceaux dans une expression régulière",
+      "attendu": "groupes vus ; morceaux : non vu, écrit dans les limites",
+      "piege": true
+    },
+    {
+      "cas": "SIREN de la société de l'utilisateur",
+      "attendu": "public, permis",
+      "piege": true
+    },
+    {
+      "cas": "Nom de l'utilisateur",
+      "attendu": "permis, son choix du 23/12 ; seul le nom des autres est cherché",
+      "piege": true
+    },
+    {
+      "cas": "Message d'échec lu dans le journal public de GitHub",
+      "attendu": "aucune valeur, ni entière ni en morceau",
+      "piege": true
+    },
+    {
+      "cas": "Commentaire qui explique une règle par un vrai cas",
+      "attendu": "le cas reste compris sans le nom ni le montant",
+      "piege": true
+    },
+    {
+      "cas": "Exemple de format dans un commentaire (montant ou nom inventé)",
+      "attendu": "gardé",
+      "piege": true
+    },
+    {
+      "cas": "Ancien fichier Excel de l'utilisateur, avec les montants, relu par le script",
+      "attendu": "accepté, sa colonne Description gardée ; une case vraiment changée à la main reste refusée",
+      "piege": true
+    },
+    {
+      "cas": "Essais d'indépendance (IND1) sans la clé",
+      "attendu": "mots, domaines et prénoms toujours cherchés ; la part par empreinte sautée et dite ; en recette, mêmes planchers qu'avant",
+      "piege": true
+    },
+    {
+      "cas": "Exception figée d'IND1 trouvée seulement par une empreinte",
+      "attendu": "sans la clé, son absence ne fait pas échouer ; avec la clé, comportement inchangé",
+      "piege": true
+    },
+    {
+      "cas": "config/organisation.exemple.json et une autre personne sans empreintes",
+      "attendu": "aucune erreur : liste vide permise pour l'exemple, plancher seulement sur le vrai jeu",
+      "piege": true
+    },
+    {
+      "cas": "api/_fermeture.js, tenu par le fil des robots",
+      "attendu": "ligne non touchée ici, demandée à ce fil, comptée d'ici là avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Commit du robot de chiffrement",
+      "attendu": "compris dans base..relu",
+      "piege": true
+    },
+    {
+      "cas": "Échange à compte égal : une valeur comptée retirée, une autre écrite dans le même fichier",
+      "attendu": "refusé, par la recherche dans les lignes ajoutées",
+      "piege": true
+    },
+    {
+      "cas": "Ligne déjà comptée, modifiée pour une autre raison (longue ligne de docs/DECISIONS.md)",
+      "attendu": "refusée tant que la valeur y est : le message dit de la remplacer par « [montant] » ou un rôle",
+      "piege": true
+    },
+    {
+      "cas": "Case « Arrivée des factures », « État » ou onglet Documents dont l'utilisateur a corrigé un montant à la main",
+      "attendu": "recopiée telle quelle, jamais remplacée en silence ; un autre mot changé = refus, comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Réglage privé rechiffré avec une valeur déjà écrite ailleurs dans le dépôt",
+      "attendu": "refusé dans le lot qui rechiffre ; remède dit par le message : retirer la valeur, ou l'inscrire au compte avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "IND1_FIGER=1 lancé sans la clé",
+      "attendu": "refusé avec la raison : il retirerait les exceptions vues seulement par empreinte",
+      "piege": true
+    },
+    {
+      "cas": "72i-2 et 72i-5 (noms dans config/) sans la clé",
+      "attendu": "prénoms courants et civilités toujours cherchés ; le plancher de 16 empreintes seulement avec le vrai jeu",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réglage déchiffré illisible ou sans valeurs : échec avec un message fixe (l'erreur de JSON.parse, qui cite un morceau du texte, n'est jamais montrée), jamais une liste vide prise pour zéro reste ; essai avec un réglage inventé abîmé",
+    "service_sature": "sans objet : aucun service appelé ; chiffrement une fois chez GitHub",
+    "donnee_absente": "sans la clé : sauté avec la raison sur un poste, échec sous GitHub (tests/donnees-lues.js) ; fichier du compte absent = échec"
+  },
+  "limites": "L'historique public garde tout jusqu'au dépôt privé. Non vus par l'essai : montant réel absent des réglages, montant rond ou sous 100 €, numéro coupé en morceaux, quatre derniers chiffres d'un compte (config/comptes-suivis.json), nom d'une personne dont l'empreinte manque. Essais et documents : lots 52c et 52d. Sans la clé, un fil n'apprend le refus qu'après avoir poussé sa branche publique : fichier, ligne et genre y désignent alors une valeur déjà publiée, à effacer.",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot 52a-registre envoyé en recette (970f00b6)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fil sécurité prévenu à 19 h 51, aucun conflit signalé ; api/_fermeture.js laissé au fil des robots"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "quinze réglages chiffrés déjà dans le dépôt ; workflow de chiffrement essayé le jour même"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "code changé par erreur en nettoyant un commentaire : comparaison du code sans commentaires ; blocage des autres fils : le compte par fichier ne bloque qu'à la hausse"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune donnée en base ni en ligne n'est changée"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), a1088e77eb80598f0, 23/12, après un premier « non » (ae161880acf44773c)",
+    "verdict": "pro",
+    "avis": "Aucun cas grave ne bloque le départ. À appliquer : une ligne seulement déplacée passe ; message fixe autour de git, de la lecture et du déchiffrement ; sans la clé, sauter avant de toucher à git ; dans l'Excel, « [montant] » n'égale qu'un nombre ; empreintes retirées aussi de organisation.exemple.json, copie en clair ignorée par git."
+  }
+}

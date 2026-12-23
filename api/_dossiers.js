@@ -262,7 +262,7 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
 // Oui : étape franchie, notée dans l'historique ; la prochaine étape et la nouvelle question sont à définir (Claude, dès le lendemain).
 // Non : on reprogramme selon le rythme d'attente ; à partir de la 3e fois, le Coach propose d'appeler.
 //       17/11 (Franck) : plus AUCUN brouillon créé tout seul. Le robot ne sait pas qui doit agir (Franck ou l'autre) ni ce qui a été
-//       décidé (ex. « j'attends la réponse de Vanessa avant d'envoyer ») : une relance se prépare avec Claude, qui lit la fiche, sur demande.
+//       décidé (ex. « j'attends la réponse du cabinet avant d'envoyer ») : une relance se prépare avec Claude, qui lit la fiche, sur demande.
 // Autre chose : Franck en parle à Claude ; la fiche revient demain si rien n'a changé.
 export function texteRelance(d) {
   const quoi = d.fiche.attend || d.titre;

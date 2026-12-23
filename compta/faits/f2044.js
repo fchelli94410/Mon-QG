@@ -4,7 +4,7 @@
 //   - chaque annexe « 210 Recettes - Immeubles donnés en location » : lignes 211 à 263 (montant de la colonne de l'immeuble) et,
 //     quand elle est imprimée, la colonne des totaux (lettre E, F, G, H, I puis le total) ;
 //   - les lignes 111 à 114 (parts de sociétés, lettres A à D) et la ligne 420 (résultat « case D + case I », reportée en 4BA).
-// Découpage d'une ligne : blocs séparés par 3 blancs ou plus. 1er bloc = libellé ; ensuite un nombre entier (« 8452 », « -850 »),
+// Découpage d'une ligne : blocs séparés par 3 blancs ou plus. 1er bloc = libellé ; ensuite un nombre entier (« 1234 », « -123 »),
 // une lettre de colonne (A-I, K) suivie de son total, ou un texte SANS nombre isolé (« report en case 4BA * »). Tout autre bloc,
 // ou deux montants pour une même ligne, rend la ligne illisible (fait sans montant) : à prouver, jamais un nombre deviné.
 // Fonctions pures. Aucun montant ni nom dans ce fichier.

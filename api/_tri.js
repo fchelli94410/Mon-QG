@@ -1,6 +1,6 @@
 import { collecterPiecesJointes } from './_tri_pieces.js'; // 06/12 : étape « pièces jointes » (collecte, Indésirables, passage des boîtes)
 import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.js';
-// Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
+// Tri automatique des mails, sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
 // 2. Mails LUS sans drapeau → Immobilier, Sociétés, Pro et projets ou Perso, au plus toutes les 2 h, jamais en direct.

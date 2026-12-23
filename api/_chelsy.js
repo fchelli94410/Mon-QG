@@ -32,7 +32,7 @@ export function estimerAnnee(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {
   const totC = charges.reduce((s, x) => s + x.montant, 0), totP = produits.reduce((s, x) => s + x.montant, 0);
   const resultat = totP - totC;
   const fiscal = resultat; // parts SCI 2026 supposées égales à celles de 2025
-  // 04/12 (audit B1) : la perte fiscale de l'année clôturée (−226 € en 2025) se reporte, comme chez FCI
+  // 04/12 (audit B1) : la perte fiscale de l'année clôturée se reporte, comme chez FCI
   const f = /** @type {any} */ (DONNEES_CLOSE.fiscal);
   const deficitsReportes = reporterDeficits(f.deficitsAvant || 0, f.resultat).fin;
   const rep = reporterDeficits(deficitsReportes, fiscal);

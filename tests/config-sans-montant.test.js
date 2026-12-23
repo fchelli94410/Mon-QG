@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { empreintesNoms, empreintesVraies } from './aide-empreintes.js';
 
 const DOSSIER = new URL('../config/', import.meta.url);
 const reglage = (/** @type {string} */ n) => JSON.parse(readFileSync(new URL(n, DOSSIER), 'utf8'));
@@ -148,7 +149,7 @@ export function controler(n, c, permis = PERMIS[n] || {}) {
 
 // ——— Noms de personnes.
 const plat = (/** @type {string} */ s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const ORGA = reglage('organisation.json'), LUI = [ORGA.prenom, ORGA.nom].map(plat), CONNUS = new Set(ORGA.empreintes.personnes);
+const ORGA = reglage('organisation.json'), LUI = [ORGA.prenom, ORGA.nom].map(plat), CONNUS = new Set(empreintesNoms.personnes);
 const empreinte = (/** @type {string} */ s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 // Prénoms courants. Absents, car ils nomment autre chose ici : « claude » (le logiciel), « maurice » hors de « Saint-Maurice » est cherché à part.
 const PRENOMS = new Set(`adam adele adrien agathe agnes aicha alain albert alexandra alexandre alexis alice aline amandine amelie anais andre andrea angela angelique anne annick annie
@@ -201,9 +202,10 @@ test('72i-1 : aucun montant dans config/ hors des chemins et des valeurs nommés
   assert.deepEqual([...r.flatMap((x) => x.inutiles), ...Object.keys(PERMIS).filter((n) => !CONFIGS.includes(n))], []);
 });
 
-test('72i-2 : aucun nom d’une autre personne dans config/ : prénom courant, civilité suivie d’un nom, nom connu par son empreinte', () => {
+test('72i-2 : aucun nom d’une autre personne dans config/ : prénom courant, civilité suivie d’un nom, nom connu par son empreinte', (t) => {
   const r = CONFIGS.map((n) => controlerNoms(n, reglage(n)));
-  assert.ok(CONNUS.size >= 16, 'les empreintes des noms connus sont lues');
+  if (empreintesVraies) assert.ok(CONNUS.size >= 16, 'les empreintes des noms connus sont lues');
+  else t.diagnostic('noms connus par leur empreinte non cherchés : clé absente sur ce poste (cherchés en recette)');
   assert.deepEqual(r.flatMap((x) => x.fautes), []);
   assert.deepEqual([...r.flatMap((x) => x.inutiles), ...Object.keys(PRENOMS_PERMIS).filter((n) => !CONFIGS.includes(n))], []);
 });

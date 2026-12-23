@@ -1,6 +1,6 @@
 // Lecteur PUR du relevé de versements Booking (CSV « Booking - Relevé de versements AAAA (export …).csv »).
 // But : prouver chaque loyer du registre LMNP par la pièce de la plateforme (puis par le crédit bancaire du versement).
-// Règle (vérifiée par Franck sur son registre, ex. Arles janvier 2026 : 549,87 − 28,87 = 521,00) :
+// Règle (vérifiée par Franck sur son registre, ex. brut − commission = versé) :
 //   loyer du registre = Montant brut + Taxe de séjour (la taxe est négative dans le relevé) ;
 //   retenues = −(Commission + Frais de service de paiement), en positif ;
 //   loyer − retenues = Montant payable de la ligne ; Σ Montant payable d'un versement = Montant du versement.

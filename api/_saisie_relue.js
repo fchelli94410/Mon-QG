@@ -13,7 +13,7 @@ const court = (k) => cle(k).replace(/^2042CPRO/, ''); // « 2042 C PRO 5GF » et
 const err = (status, message) => Object.assign(new Error(message), { status });
 const simple = (o) => o != null && typeof o === 'object' && !Array.isArray(o) && Object.getPrototypeOf(o) === Object.prototype;
 
-/** Objet simple de nombres (ou de montants écrits « 7 841 », « 7841,00 ») ; vides retirés. Erreur 400 sinon. */
+/** Objet simple de nombres (ou de montants écrits avec un espace de milliers ou des décimales) ; vides retirés. Erreur 400 sinon. */
 function nombres(o, nom) {
   if (o == null) return {};
   if (!simple(o)) throw err(400, `${nom} : objet simple attendu`);

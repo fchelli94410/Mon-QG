@@ -31,7 +31,7 @@ export function estimerAnnee(base = BASE_COMMUNE, { loyerToutLAnnee = false, mis
   const totC = charges.reduce((s, x) => s + x.montant, 0), totP = produits.reduce((s, x) => s + x.montant, 0);
   const resultat = totP - totC;
   // 04/12 (audit B2) : pertes à reporter à la fin de l'année clôturée = stock d'avant, plus la perte (ou moins ce qu'un
-  // bénéfice a effacé, plafonné à 1 M€ + 50 %) ; jamais négatif. 2025 : 231 038 + 31 825 = 262 863 €.
+  // bénéfice a effacé, plafonné à 1 M€ + 50 %) ; jamais négatif.
   const deficits = reporterDeficits(DONNEES_CLOSE.fiscal.deficitsAvant, DONNEES_CLOSE.fiscal.resultat).fin;
   const rep = reporterDeficits(deficits, resultat);
   return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, deficitsReportes: deficits, deficitsImputes: rep.imputes, resultatImposable: rep.imposable,

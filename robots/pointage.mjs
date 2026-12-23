@@ -152,7 +152,7 @@ const SANS_FACTURE = CONFIG_POINTAGE.sansFacture;
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Fournisseur reconnu dans le libellé bancaire → mots du justificatif rangé (même fournisseur, date proche)
-// 4e valeur « mensualisé » (16/11) : le prélèvement est une mensualité, la facture a un AUTRE montant (EDF 190 € prélevés, facture 227,41 €)
+// 4e valeur « mensualisé » (16/11) : le prélèvement est une mensualité, la facture a un AUTRE montant
 // V5 fin (07/12) : la facture d'un autre montant n'est plus jamais un justificatif de la mensualité (ce n'était qu'« approx ») :
 // seul un échéancier ou un contrat LU (option echeanciers : échéances lues dans son texte) justifie chaque prélèvement, au centime ;
 // sans échéancier lu, le débit est une question avec la facture en candidat ; la facture de régularisation justifie son propre débit.
@@ -546,7 +546,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
   // point 3 (07/12) : achat en ligne (réglage achatsEnLigne) : des dizaines de petites commandes tombent au centime sur une facture
   // par hasard (essai sur le vrai pointage) : jamais justifié par une somme, il reste à rattacher
   const fin = unPapierPlusieursDebits(resultat, justifs, { echeanciers, groupeOk: (ls) => !ls.some((l) => ACHATS_EN_LIGNE.test(l.libelle || '')), accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
-  // D353 (16/12/2026) : débit décidé vers le LMNP (cause des « payées sans pièce » : facture Fideliance 1 032 € rangée dans Commun,
+  // D353 (16/12/2026) : débit décidé vers le LMNP (cause des « payées sans pièce » : facture du cabinet rangée dans Commun,
   // jamais cherchée parce que la décision arrêtait tout). Relecture D353 : passe APRÈS toutes les règles des débits non décidés (ils
   // gardent leurs papiers) ; papier trouvé par la règle ordinaire (montant au centime, daté dans sa fenêtre, fournisseur cité, aucun
   // doute, jamais PayPal sans marchand), libre (ni pièce ni candidat d'une autre ligne, ni réservé par sa référence), rangé dans le

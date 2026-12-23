@@ -34,7 +34,7 @@
     return j;
   }
   async function charger() {
-    // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire » (environ 1 500 €), pas la cible pour tout utiliser le Pinel
+    // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire », pas la cible pour tout utiliser le Pinel
     try { d = await api('/api/perso'); gerant = d.anEstime.sansSalaire.revenuGerant || 0; estimation = null; }
     catch (e) { if (e.message === 'connexion') return; d = { erreur: window.QG_lisible(e.message) }; }
     rendu();
