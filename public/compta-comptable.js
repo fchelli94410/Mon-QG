@@ -10,6 +10,15 @@
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
   const essais = /** @type {Record<string, number>} */ ({}), affiches = /** @type {Record<string, number>} */ ({}), echecs = /** @type {Record<string, string>} */ ({}), lancer = /** @type {Record<string, (force: boolean) => any>} */ ({}); // lot 49-2 : dernier essai parti, essai affiché, échec du dernier essai, lecture à refaire
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
+  /** Lot 49-3 : état de la page (celui de l'Accueil) par parcours, rangé à chaque dessin de la vue. @type {Record<string, any>} */
+  const etatsPage = {};
+  /** Lot 49-3 : une seule source pour les papiers : l'étape « papiers » vient de l'état de la page (même lecture que l'Accueil), pas de
+   * la copie du parcours, qui a sa propre date. Autre année, année définitive ou étape absente : celle du serveur. */
+  function avecPapiers(b, cle) {
+    const d = etatsPage[cle], e = d && d.etape_papiers;
+    if (!b || !Array.isArray(b.etapes) || b.definitif || !e || e.id !== 'papiers' || !e.etat || !e.detail || Number(d.annee) !== Number(b.an)) return b;
+    return { ...b, etapes: b.etapes.map((x) => (x.id === 'papiers' ? e : x)) };
+  }
   const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard', 'attendu': 'tagv bc-tard' }; // D124 (relecture) : « attendu » gris // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
 
@@ -354,7 +363,7 @@
     const moi = essais[cle] = (essais[cle] || 0) + 1, options = /** @type {RequestInit} */ ({ credentials: 'same-origin', ...(force ? { cache: 'no-store' } : {}) });
     const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=comptable${an ? '&an=' + encodeURIComponent(an) : ''}`;
     etats[cle] = { _enCours: true }; delete echecs[cle];
-    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = rendre(etats[cle], ui, an); if (racine.ComptaGuetter) racine.ComptaGuetter(); };
+    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = rendre(avecPapiers(etats[cle], cle), ui, an); if (racine.ComptaGuetter) racine.ComptaGuetter(); };
     const copie = async () => {
       const rc = await fetch(base + '&copie=1', options);
       const jc = rc.ok ? await rc.json().catch(() => null) : null;
@@ -382,7 +391,7 @@
   const parcoursAttente = {
     manques: () => aLEcran().map((c) => [`parcours|${c}`, !!echecs[c]]),
     relancer: () => { for (const c of aLEcran()) lancer[c](true); },
-    oublier: () => { for (const x of [etats, affiches, echecs]) for (const c of Object.keys(x)) delete x[c]; } // reconnexion : tout est relu
+    oublier: () => { for (const x of [etats, affiches, echecs, etatsPage]) for (const c of Object.keys(x)) delete x[c]; } // reconnexion : tout est relu
   };
 
   /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). D107 (K1) : mots simples. */
@@ -609,8 +618,9 @@
     }
     if (ent.id === 'lmnp') {
       const cle = `${ent.id}|${an}`;
+      etatsPage[cle] = d;
       if (!d._bilan) charger(cle, ent.id, an, ui);
-      h += `<div data-bilan="${ui.esc(cle)}">${parcours(bil, ui, an)}</div>`;
+      h += `<div data-bilan="${ui.esc(cle)}">${parcours(avecPapiers(bil, cle), ui, an)}</div>`;
     }
     const V = racine.ComptaVues;
     // D127 (P5, B) : perso : « Papiers d'impôts à relire » et « Années passées » retirés du bas (le parcours et Papiers les montrent déjà)
