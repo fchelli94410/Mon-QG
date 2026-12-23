@@ -429,7 +429,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'le changement de compte commence à l\'exercice 2025',
       'montant toujours « à prouver », jamais prouvé',
       'le prélèvement pas encore contrôlé en banque est dit dans la cause',
-      'intérêts courus à l\'ouverture : signalés par une cause, un compte égal sans eux n\'est plus dit égal'
+      'intérêts courus à l\'ouverture : signalés par une cause, un compte égal sans eux n\'est plus dit égal (contrôle des régularisations)'
     ],
     sans_code: [
       'L\'ouverture (31/12 précédent) est un écart de l\'exercice précédent, jamais mélangé'
@@ -453,6 +453,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'le compte 708 est un loyer, nature à confirmer',
       'un autre produit (758) n\'entre pas dans la limite',
       'impôt sur les bénéfices en charge (compte 695) : calcul refusé',
+      'un compte voisin ou jamais vu est retranché',
       'frais de comptabilité déclarés : sortis des charges',
       'compte dont le nombre de lignes a changé : déclaration refusée',
       'déclaration faite pour un autre FEC : refusée',
@@ -520,7 +521,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 284, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 285, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
