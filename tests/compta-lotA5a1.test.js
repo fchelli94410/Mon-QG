@@ -406,7 +406,7 @@ test('calcul depuis la base : FEC de l\'an dernier, jeu « nuits » et pages du 
 test('57/58/25 (relecture 2) : raisons de la config = raisons du code, dans les deux sens', async () => {
   const { readFileSync } = await import('node:fs');
   // valeurs de statut ou de source, qui ne sont pas des raisons (tout autre littéral à tirets du code doit être une raison de la config)
-  const AUTRES = { ouverture: ['a-prouver', 'egal-centime', 'egal-euro', 'juge-par-case', 'fec-precedent', 'liasse-precedente'], cessions: ['a-prouver', 'aucune-cession', 'non-classe'],
+  const AUTRES = { ouverture: ['a-prouver', 'egal-centime', 'egal-euro', 'juge-par-case', 'fec-precedent', 'liasse-precedente'], cessions: ['a-prouver', 'aucune-cession', 'non-classe', 'aucun-credit-de-vente'],
     part_privee: ['a-prouver', 'lu-cabinet'] };
   for (const [cle, f] of [['ouverture', 'a-nouveaux'], ['cessions', 'cessions'], ['part_privee', 'part-privee']]) {
     // lots A-5a-1c2/c3 : un module qui lit le FEC par la lecture commune produit aussi ses raisons (compta/preuves/ligne-fec.js)
