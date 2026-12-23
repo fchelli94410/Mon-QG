@@ -6,9 +6,9 @@
  "verdict": "pro",
  "graves": 0,
  "base": "f941d4c5ff2f343f0d2cc9c5ec4e3f9498880243",
- "relu": "d9c48b9de48422cfc56ddc71dc65e27d62a37f02",
+ "relu": "fe8b11d5398075cff10708b52628f3eec1e26951",
  "rapport": "docs/lots/LOT-chelsy-qp-ag-relecture.md",
- "rapport_sha256": "989b272397c94a7e35998c775185f6883d743712cc67f126223a7e77447c6950",
+ "rapport_sha256": "1dbd105eb72bca32720c54a6a3db25eafb1df8a8c8507fa299bfbbe070348310",
  "fin": {
   "points": [
    {
@@ -139,7 +139,9 @@
    "service_sature": "non testé dans ce lot : la lecture des faits passe par faits.lire, dont l'erreur remonte comme pour les autres jeux (api/_compta_journal_entite.js) ; MOYEN 2 de la relecture",
    "donnee_absente": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (aucun PV, fait absent, statuts absents, FEC N-1 absent)"
   },
-  "tests": "npm test : voir le passage de recette"
+  "tests": "npm test : voir le passage de recette",
+  "controle_en_ligne": "après la mise en ligne : faits pv-sci de Trident et des 3M rangés par deux lectures, robot Journal CHELSY 2025, puis lecture en base par clé exacte : OD QP datées 2025-06-30, ligne 761 « prouve », ligne 455 et écriture « a-prouver », raison 350 sans « PV non lu » ; rien modifié ni envoyé",
+  "retour_arriere": "git revert des commits du lot (code d9c48b9d et suivant) poussé par la recette ; ou retirer « rattachement » de CHELSY od.sci dans config/journal-entites.json : l'écriture revient au 31/12 « à prouver » ; aucune donnée en base n'est modifiée (faits pv-sci gardés, jamais remplacés)"
  },
  "regles_comptables": [
   "chelsy-qp-sci-decision-ag"
@@ -149,6 +151,5 @@
    "id": "chelsy-quotes-parts-sci",
    "raison": "cas sans PV lu (écriture au 31/12 « à prouver ») : l'expert-comptable Sonnet E24 demande aucune écriture et une alerte « PV à fournir » ; lot à part"
   }
- ],
- "controle_en_ligne": "après la mise en ligne : faits pv-sci de Trident et des 3M rangés par deux lectures, robot Journal CHELSY 2025, puis lecture en base par clé exacte : OD QP datées 2025-06-30, ligne 761 « prouve », ligne 455 et écriture « a-prouver », raison 350 sans « PV non lu » ; rien modifié ni envoyé"
+ ]
 }
