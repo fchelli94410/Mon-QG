@@ -35,9 +35,11 @@ testVraisSocietes('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) 
   const r = aNouveaux(bal(FCI), { an: 2026 });
   assert.deepEqual(r.erreurs, []);
   assert.equal(Math.round(r.affectation.resultat), FCI.annee2025.resultat);
-  const ran = r.ecriture.lignes.find((l) => l.compte === '119000');
+  // lot A51m : la perte est rouverte au 129 (avant répartition) puis affectée au 119 par l'écriture OD AFF2025 du 01/01
+  const ran = r.affectationEcriture.lignes.find((l) => l.compte === '119000');
   assert.equal(Math.round(ran.debit / 100), -FCI.annee2025.resultat);
-  assert.ok(!r.ecriture.lignes.some((l) => /^[67]|^12/.test(l.compte)));
+  assert.equal(Math.round(r.ecriture.lignes.find((l) => l.compte === '129000').debit / 100), -FCI.annee2025.resultat);
+  assert.ok(!r.ecriture.lignes.some((l) => /^[67]|^12[^9]/.test(l.compte)));
   // trésorerie reprise au centime
   assert.equal(r.ecriture.lignes.find((l) => l.compte === '503200').debit, 10000000);
 });

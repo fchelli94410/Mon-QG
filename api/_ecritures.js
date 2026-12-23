@@ -1,5 +1,5 @@
 // Faille A01 (FCI) et A03 (Chelsy) : l'outil passe lui-même les écritures en partie double, sans cabinet.
-// Chaîne : bilan de clôture de l'an dernier → résultat affecté (décision d'AG) → à-nouveaux → écritures de l'année
+// Chaîne : bilan de clôture de l'an dernier → à-nouveaux avant répartition → affectation (décision d'AG, écriture OD du 01/01, lot A51m) → écritures de l'année
 // → FEC conforme (genererFEC) → relu par parseFEC → liasse (liasseIS). Tout en centimes entiers.
 // Jamais de valeur inventée : un compte illisible, un montant illisible ou une écriture déséquilibrée = erreur signalée.
 import { genererFEC, parseFEC } from './_fec.js';
@@ -94,18 +94,48 @@ export function affecter(balance, decision = {}) {
 }
 
 /**
- * Écriture d'à-nouveaux au 1er janvier : soldes des classes 1 à 5 après affectation. Équilibrée si la balance l'est.
+ * Lot A51m (choix « a-nouveaux-bilan-cloture », PCG art. 112-2 et 1211-12) : écriture d'à-nouveaux au 1er janvier = bilan de
+ * clôture de l'an dernier AVANT répartition : classes 1 à 5 telles quelles (un compte 12 déjà là gardé tel quel), le résultat des
+ * classes 6 et 7 en 120000 (bénéfice) ou 129000 (perte). Puis affectationEcriture : écriture distincte du 1er janvier (journal OD,
+ * pièce AFF<an-1>) = soldes après affectation (affecter) moins soldes avant, par compte ; null si le résultat est nul, si
+ * l'affectation ou l'à-nouveau rend une erreur, ou si le compte de destination du reste du bénéfice manque dans la décision
+ * (erreur dite : plus de 106800 supposé sur ce chemin). Soldes finaux (AN + AFF) = ceux de l'ancienne écriture unique.
  * @param {{ num: string, lib?: string, solde: number }[]} balance clôture de l'an dernier
  * @param {{ an: number, decision?: any }} opts
  */
 export function aNouveaux(balance, { an, decision = {} }) {
   const aff = affecter(balance, decision);
-  const lignes = aff.soldes.map((x) => { const c = Math.round(x.solde * 100); return { compte: x.num, compteLib: x.lib, debit: c > 0 ? c : 0, credit: c < 0 ? -c : 0 }; });
-  const ecriture = { journal: 'AN', journalLib: 'A-nouveaux', num: 'AN1', date: `${an}-01-01`, piece: `AN${an}`, lib: `A-nouveaux ${an} (résultat ${an - 1} affecté)`, lignes };
-  const d = lignes.reduce((s, l) => s + l.debit, 0), k = lignes.reduce((s, l) => s + l.credit, 0);
   const erreurs = [...aff.erreurs];
+  /** @type {Map<string, { num: string, lib: string, c: number }>} */ const avant = new Map();
+  const ajoute = (/** @type {string} */ n, /** @type {string} */ lib, /** @type {number} */ c) => { const o = avant.get(n) || { num: n, lib, c: 0 }; o.c += c; avant.set(n, o); };
+  let r67 = 0; // centimes, négatif = bénéfice (même lecture que resultatDe)
+  for (const x of balance || []) {
+    const n = String(x.num), c = cts(x.solde);
+    if (/^[67]/.test(n)) { r67 += c || 0; continue; }
+    if (!/^[1-5]/.test(n)) continue;
+    if (c === null) { if (n.startsWith('12')) erreurs.push(`compte ${n} : solde illisible`); continue; } // les autres : erreur déjà dite par affecter
+    ajoute(n, x.lib || '', c);
+  }
+  if (r67 < 0) ajoute('120000', 'Résultat de l’exercice (bénéfice)', r67);
+  if (r67 > 0) ajoute('129000', 'Résultat de l’exercice (perte)', r67);
+  const ligne = (/** @type {{ num: string, lib: string, c: number }} */ x) => ({ compte: x.num, compteLib: x.lib, debit: x.c > 0 ? x.c : 0, credit: x.c < 0 ? -x.c : 0 });
+  const lignes = [...avant.values()].filter((x) => x.c !== 0).map(ligne);
+  const ecriture = { journal: 'AN', journalLib: 'A-nouveaux', num: 'AN1', date: `${an}-01-01`, piece: `AN${an}`, lib: `A-nouveaux ${an} (bilan de clôture ${an - 1} avant affectation du résultat)`, lignes };
+  const d = lignes.reduce((s, l) => s + l.debit, 0), k = lignes.reduce((s, l) => s + l.credit, 0);
   if (d !== k) erreurs.push(`à-nouveaux ${an} déséquilibrés : ${eur(d)} € au débit, ${eur(k)} € au crédit (balance de clôture fausse ?)`);
-  return { ecriture, affectation: aff, erreurs, points: aff.points };
+  // bénéfice dont le reste irait au compte par défaut d'affecter, sans compte choisi dans la décision : rien n'est supposé
+  const sansDestination = aff.resultat > 0 && !(decision && decision.reste) && aff.lignes.some((l) => l.vers === '106800');
+  if (sansDestination) erreurs.push(`affectation du résultat ${an - 1} : compte de destination du reste du bénéfice absent de la décision (reste) : écriture d'affectation non passée, résultat laissé en 120000`);
+  let affectationEcriture = null;
+  if (!erreurs.length) {
+    const apres = new Map(aff.soldes.map((x) => [x.num, { num: x.num, lib: x.lib || '', c: Math.round(x.solde * 100) }]));
+    const nums = [...new Set([...avant.keys(), ...apres.keys()])];
+    const L = nums.map((n) => ({ num: n, lib: (avant.get(n) || apres.get(n) || { lib: '' }).lib, c: (apres.get(n)?.c || 0) - (avant.get(n)?.c || 0) })).filter((x) => x.c !== 0).map(ligne);
+    const da = L.reduce((s, l) => s + l.debit, 0), ka = L.reduce((s, l) => s + l.credit, 0);
+    if (da !== ka) erreurs.push(`affectation du résultat ${an - 1} déséquilibrée : ${eur(da)} € au débit, ${eur(ka)} € au crédit`);
+    else if (L.length) affectationEcriture = { journal: 'OD', journalLib: 'Opérations diverses', num: 'OD1', date: `${an}-01-01`, piece: `AFF${an - 1}`, lib: `Affectation du résultat ${an - 1}`, lignes: L };
+  }
+  return { ecriture, affectationEcriture, affectation: aff, erreurs, points: aff.points };
 }
 
 /**
@@ -222,7 +252,8 @@ export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = 
   // donné pour ce compte (règle de classement, plan comptable) ; jamais le libellé d'une opération à la place de celui du compte
   for (const e of ops.ecritures) for (const l of e.lignes) if (!libs.get(l.compte) && l.compteLib) libs.set(l.compte, l.compteLib);
   for (const e of ops.ecritures) for (const l of e.lignes) if (libs.get(l.compte)) l.compteLib = libs.get(l.compte);
-  const fec = genererFEC(numeroter([ouv.ecriture, ...ops.ecritures]), { an });
+  // lot A51m : l'affectation du résultat de l'an dernier, au 01/01 juste après l'à-nouveau (premier numéro OD de l'année)
+  const fec = genererFEC(numeroter([ouv.ecriture, ...(ouv.affectationEcriture ? [ouv.affectationEcriture] : []), ...ops.ecritures]), { an });
   const lu = parseFEC(fec.texte);
   const erreurs = [...ouv.erreurs, ...ops.erreurs, ...fec.erreurs, ...(lu.erreurs || [])];
   return { an, texte: fec.texte, fec: { ...lu, nom: `FEC ${an} tenu par Mon QG`, annee: an }, affectation: ouv.affectation, points: ouv.points, erreurs };

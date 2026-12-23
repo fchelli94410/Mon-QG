@@ -99,12 +99,13 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
     const [d, c] = m > 0 ? [deb, cre] : [cre, deb], v = Math.abs(m);
     brutes.push({ journal, journalLib: jl(journal), date, piece, lib, lignes: [{ compte: d.compte, compteLib: d.lib, debit: v, credit: 0 }, { compte: c.compte, compteLib: c.lib, debit: 0, credit: v }] });
   };
-  // À-nouveaux : soldes de clôture de l'an dernier (FEC N-1), résultat affecté au compte de l'exploitant
+  // À-nouveaux : soldes de clôture de l'an dernier (FEC N-1) avant répartition, puis affectation du résultat au compte de l'exploitant (OD AFF<N-1>, lot A51m)
   if (ouverture && ouverture.comptes) {
     const bal = Object.entries(ouverture.comptes).map(([num, v]) => ({ num, lib: /** @type {any} */ (v).lib, solde: (/** @type {any} */ (v).debit - /** @type {any} */ (v).credit) / 100 }));
     const o = aNouveaux(bal, { an, decision: { reste: EX.compte } });
     erreurs.push(...o.erreurs);
-    if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes du FEC ${an - 1}, résultat ${an - 1} au compte de l'exploitant)` });
+    if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes du FEC ${an - 1}, avant affectation du résultat ${an - 1})` });
+    if (o.affectationEcriture) brutes.push({ ...o.affectationEcriture, journalLib: jl('OD'), lib: `Affectation du résultat ${an - 1} au compte de l'exploitant` }); // lot A51m
   } else if (ouvertureAN && ouvertureAN.comptes && Object.values(ouvertureAN.comptes).some((/** @type {any} */ v) => v.ouverture && (v.ouverture.debit || v.ouverture.credit))) {
     // D74 : FEC N-1 absent : soldes d'ouverture LUS dans le journal d'à-nouveaux (AN) du FEC de l'année tenu par le cabinet
     const bal = Object.entries(ouvertureAN.comptes).filter(([, v]) => /** @type {any} */ (v).ouverture && (/** @type {any} */ (v).ouverture.debit || /** @type {any} */ (v).ouverture.credit))
@@ -112,6 +113,7 @@ export function ecrituresLMNP({ ch, amortissements = [], an, plan = PLAN, ouvert
     const o = aNouveaux(bal, { an, decision: { reste: EX.compte } });
     erreurs.push(...o.erreurs);
     if (o.ecriture.lignes.length) brutes.push({ ...o.ecriture, journal: 'AN', journalLib: jl('AN'), piece: `AN${an}`, lib: `A-nouveaux ${an} (soldes d'ouverture lus dans le journal AN du FEC ${an} du cabinet)` });
+    if (o.affectationEcriture) brutes.push({ ...o.affectationEcriture, journalLib: jl('OD'), lib: `Affectation du résultat ${an - 1} au compte de l'exploitant` }); // lot A51m : AN du cabinet pas encore affecté
   } else points.push(`À-nouveaux non passés : FEC ${an - 1} du cabinet introuvable (comptes de bilan sans solde d'ouverture).`);
   let nR = 0, nC = 0, nI = 0, nCl = 0; const JCLO = String((plan.cloture && plan.cloture.journal) || 'OD'); // D260 : écritures de fin d'année, numéros à part
   for (const b of (ch && ch.biens) || []) {
@@ -304,13 +306,18 @@ export function comparerFEC({ comptes: nous = {} } = {}, cabinet, { an, plan = P
     totaux: { produits: { nous: produitDe(nous), cabinet: cabinet.produits }, resultat: { nous: produitDe(nous) - chargesDe(nous), cabinet: cabinet.resultatComptable } } };
 }
 
-/** D74 : lignes d'un compte, hors à-nouveaux, montant signé (débit − crédit) ; les paires de même montant sont retirées.
+/** D74 : lignes d'un compte, hors à-nouveaux (et hors affectation AFF sans pendant au cabinet, lot A51m), montant signé (débit − crédit) ; les paires de même montant sont retirées.
  * @param {string} compte @param {any[]} ecritures écritures produites @param {any[]} detail lignes du FEC du cabinet (parseFEC details) */
-function rapprocher(compte, ecritures, detail) {
-  const nous = ecritures.filter((e) => e.journal !== 'AN').flatMap((e) => (e.lignes || []).filter((x) => x.compte === compte).map((x) => ({ lib: String(x.lib || e.lib || ''), montant: x.debit - x.credit })));
+export function rapprocher(compte, ecritures, detail) {
+  // lot A51m : l'écriture d'affectation du résultat N-1 (OD du 01/01, pièce AFF<N-1>) reclasse des soldes d'ouverture : appariée à une
+  // ligne du cabinet de même montant s'il en a une (son affectation hors journal AN), sinon écartée comme l'à-nouveau (le 108 reste juste)
+  const estAff = (/** @type {any} */ e) => e.journal === 'OD' && /^AFF\d{4}$/.test(String(e.piece || ''));
+  const lignesDe = (/** @type {any[]} */ E) => E.flatMap((e) => (e.lignes || []).filter((/** @type {any} */ x) => x.compte === compte).map((/** @type {any} */ x) => ({ lib: String(x.lib || e.lib || ''), montant: x.debit - x.credit })));
+  const nous = lignesDe(ecritures.filter((e) => e.journal !== 'AN' && !estAff(e))), aff = lignesDe(ecritures.filter(estAff));
   const cab = detail.filter((x) => x.compte === compte && !/^(AN|RAN|ANO|ANX)$/i.test(x.journal)).map((x) => ({ lib: x.lib, montant: x.debit - x.credit }));
   const reste = [...cab];
   const seuls = [];
+  for (const n of aff) { const i = reste.findIndex((c) => c.montant === n.montant); if (i >= 0) reste.splice(i, 1); }
   for (const n of nous) { const i = reste.findIndex((c) => c.montant === n.montant); if (i >= 0) reste.splice(i, 1); else seuls.push(n); }
   return { nous: seuls, cabinet: reste };
 }
