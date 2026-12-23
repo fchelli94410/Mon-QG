@@ -17,7 +17,7 @@ import { CONFIG_GERANTS } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_PLATEFORMES } from '../compta/preuves/journal-plateformes.js';
 import { cleLigne } from '../compta/preuves/recherche-papier.js';
 import { VERSION_DECISIONS } from '../compta/preuves/sans-justificatif.js';
-import { LIMITES, TOTAUX_NON_SURS, biensProposes, depensesATrancher, etatDuJournal, recherche } from '../compta/preuves/sans-justificatif-liste.js';
+import { LIMITES, TOTAUX_NON_SURS, biensProposes, decisionsVues, depensesATrancher, etatDuJournal, recherche, refusEncoreValables } from '../compta/preuves/sans-justificatif-liste.js';
 import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { CFG0, JUGE, AN, MAJ, LE, S1, PLAFOND, IMPOT, CFG, CFGC, BIENS, TOUTES, SANS_PLAFOND, idDe, P, monde, D, decider, fouille } from './monde-sans-justificatif.js';
 
@@ -27,7 +27,7 @@ const refuse = (/** @type {any} */ v, /** @type {string} */ code) => { assert.eq
 test('tout est à jour : une dépense sans facture, recherche finie, natures permises, totaux et limites', async () => {
   const m = await monde(), v = await m.vue();
   assert.deepEqual([v.an, v.a_jour, v.code], [AN, true, null]); assert.deepEqual(v.limites, [...LIMITES]);
-  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' } }]);
+  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' } }]);
   assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }); assert.equal(v.attente.examinee.total, 3490); assert.deepEqual(v.decisions, []);
   assert.deepEqual(v.biens, [{ id: 'b1', nom: 'Bien Un' }, { id: 'b2', nom: 'Bien Deux' }]); assert.deepEqual(v.natures, CFG0.sans_justificatif.natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })));
   const j = await m.depot.etatLire(CLES(AN)[0]); assert.match(j.sources.reglages_sha, /^[0-9a-f]{64}$/); assert.ok(v.reserves.every((/** @type {any} */ x) => RAISONS.includes(x.code) && !TOTAUX_NON_SURS.includes(x.code)));
@@ -179,4 +179,12 @@ test('lecture ratée, jeu « classement » compris : 503 en mots fixes ; autre e
   for (const x of [{ depot: { etatLire: panne } }, { depot: { etatPlusieurs: panne } }, { faits: { jeuActif: panne } }]) { const r = await m.appel({}, x); assert.equal(r.s, 503); assert.deepEqual(r.c, { error: 'base', message: 'La base ne répond pas, réessayez.' }); assert.doesNotMatch(r.dit, /secret/); }
   const r = await m.appel({}, { biensConnus: 5 }); assert.equal(r.s, 500); assert.deepEqual(Object.keys(r.c), ['error', 'message']);
   const ecrits = /** @type {string[]} */ ([]); for (const k of ['etatEcrire', 'etatEcrirePlusieurs', 'listeEcrire']) if (m.depot[k]) m.depot[k] = async () => { ecrits.push(k); }; const ok = await m.appel(); assert.equal(ok.s, 200); assert.deepEqual(ecrits, []); assert.equal(ok.dit, `sans-justificatif ${AN} a-jour 1 0`);
+});
+
+test('un autre choix attend le calcul : un refus reste dit si son choix n’a pas changé depuis, jamais sinon', () => {
+  const s = { comptees: [{ source: 'a' }], non_comptees: [], refusees: [{ ligne: 'b', code: 'ligne-changee' }, { ligne: 'c', code: 'ligne-changee' }, { ligne: 'd', code: 'x' }, { ligne: 'e', code: 'x' }] };
+  const d = (/** @type {any} */ le) => ({ choix: 'compter', le }), decisions = { a: d('2031-01-01T00:00:00Z'), b: d('2031-01-01T00:00:00Z'), c: d('2031-01-03T00:00:00Z'), e: d(null) };
+  const r = refusEncoreValables(s, decisions, '2031-01-02T00:00:00Z'); assert.deepEqual(r.refusees, [{ ligne: 'b', code: 'ligne-changee' }]);
+  assert.deepEqual(decisionsVues(decisions, r, () => null).map((x) => [x.id, x.etat]), [['a', 'pas-calculee'], ['b', 'refusee'], ['c', 'pas-calculee'], ['e', 'pas-calculee']], 'compté ou non : pas dit avant le calcul');
+  assert.deepEqual(refusEncoreValables(s, decisions, undefined).refusees, []);
 });

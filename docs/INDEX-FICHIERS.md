@@ -460,6 +460,10 @@
 | `public/papiers-a-valider.css` | 22/12 (lot scans-2b) : style de l'écran « Papiers à valider » (maquette validée : téléphone, petit téléphone, ordinateur) |
 | `public/papiers-a-valider.js` | 22/12 (lot scans-2b) : écran « Papiers à valider » : un papier, une question, un clic ; photo cadrée sur la ligne lue, « Voir en grand », annulation, réponses envoyées une par une, « Pas enregistré » + « Réessayer » |
 | `public/papiers-regles.js` | 22/12 (lot scans-2b) : règles pures de cet écran : ce que dit la banque, avertissements, saisie au pavé, cadrage de la photo |
+| `public/sans-justificatif.html` | 23/12 (lot SJ-3) : page `/sans-justificatif?an=` : charge les règles, l'écran et sa feuille de style |
+| `public/sans-justificatif.css` | 23/12 (lot SJ-3) : style de l'écran « Justificatifs manquants » (maquette validée, même charte que « Papiers à valider ») |
+| `public/sans-justificatif.js` | 23/12 (lot SJ-3) : écran « Justificatifs manquants » : une dépense à la fois, valider sans justificatif, ne pas compter ou plus tard ; liste des choix, annulables ; envoi non confirmé dit |
+| `public/sans-justificatif-regles.js` | 23/12 (lot SJ-3) : règles pures de cet écran : file, questions, corps envoyé, totaux, groupes, raisons en mots simples |
 | `public/compta-revue.js` | Revue unique de l'onglet Papiers (D205, D39) : lignes sans papier groupées par payeur ou fournisseur, une réponse par groupe. |
 | `tests/compta-revue.test.js` | Tests de la revue unique (D205), données fictives. |
 | `public/compta-registre.js` | Carte « Registre de la location meublée » de l'onglet Papiers (D320, point 45) : recette oubliée, ligne corrigée, par op=registre-ligne. |
@@ -830,6 +834,7 @@
 | `tests/gar9-tri-rythme.test.js` | GAR9 (C90, 09/12) : tri des mails 7 fois par jour (cron du robot = réglages, heures de Paris et de Thaïlande) ; alerte à l’arrivée d’un mail (abonnement Outlook vers /api/notif, faux Graph ; tri en direct signé, 15 s au plus) |
 | `tests/compta-accueil.test.js` | Page /compta, onglet accueil : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
 | `tests/compta-papiers.test.js` | Page /compta, onglet papiers : chaque chiffre égal à sa liste, actions et décisions, « à vérifier » si champ absent, détails repliés (tests de l'ex-onglet Comptes repris), texte échappé |
+| `tests/sans-justificatif-ecran.test.js` | 23/12 (lot SJ-3) : règles de l'écran « Justificatifs manquants », puis parcours dans Chromium sur trois tailles avec la vraie route et un monde inventé |
 | `tests/papiers-a-valider.test.js` | 22/12 (lot scans-2b) : règles de l'écran « Papiers à valider », puis parcours complet dans Chromium sur trois tailles (rien ne se recouvre, cadre visible, double appui, panne, annulation, réponses envoyées) ; papiers inventés |
 | `tests/t6-ecran.test.js` | MES2 T6 (C93) : comptage pur, cadre overflow:hidden / calque / clip-path = cachée (pur, et au navigateur dans un processus à part si Playwright est là), `t6DuRobot` jamais un faux vert, `noterT6` (jour du robot, jamais réécrit en « non mesuré »), vue jour en lecture pure (aucune question touchée), ops robots, job ecran-t6 |
 | `tests/compta-agenda.test.js` | Page /compta, onglet agenda : rendu sur de petites données inventées pour le test, état vide sans plantage, texte échappé |
