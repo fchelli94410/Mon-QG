@@ -1,0 +1,156 @@
+{
+  "lot": "A51d",
+  "demande": [
+    "Action 51, troisième partie : 2025 refait = compteur gelé, tests bloquants ; la recette refuse toute baisse du compteur",
+    "Oui pour la copie en nombres, mais seulement des compteurs de cases et de lignes : aucun montant, nom ni compte, le dépôt est public ; la recette doit pouvoir refuser une baisse ; une baisse voulue passe avec une raison écrite et datée"
+  ],
+  "existant": "La mesure de nuit (compta/preuves/tableau-nuit.js, base restaurée) compte déjà par entité les cases justes et les lignes reliées ; sa copie, des nombres seulement, est dans le dépôt (docs/tableau-nuit.json, relue par scripts/tableau-pro.mjs, forme contrôlée par sortieSure). La nuit compare la liasse case par case (nonRegression), mais aucun test de la recette ne compare la copie à la précédente : une copie en baisse entre aujourd'hui sans être refusée. Aucun deuxième compteur n'est créé. Première version (lot A51c, jamais envoyée) refusée trois fois en relecture, toujours pour la même cause : une copie sans année obligeait à deviner l'année dans l'historique git. Cause supprimée ici : la mesure de nuit écrit toujours l'année, plus aucune déduction",
+  "preuve_de_fin": "Test en recette : copie de travail comparée à celle du point de départ commun avec origin/main ; toute baisse portée par la copie est refusée avec le nom du compteur et les deux nombres ; la même baisse avec sa raison nouvelle et datée passe ; copie réelle inchangée ou en hausse : acceptée",
+  "cas_reels": [
+    {
+      "cas": "Copie inchangée, ou compteurs en hausse",
+      "attendu": "acceptée ; une hausse n'est jamais dite un progrès"
+    },
+    {
+      "cas": "Cases justes d'une entité en baisse",
+      "attendu": "refusée : « entité, cases justes : de vers à », même si une autre entité monte",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de banque reliées en baisse, y compris devenues annulées ou perso",
+      "attendu": "refusée : raison à écrire si c'est voulu",
+      "piege": true
+    },
+    {
+      "cas": "Total des cases ou des lignes en baisse ; en hausse : sans règle, sans statut, lignes de banque hors du classement, lignes du classement hors de la banque, cases perdues",
+      "attendu": "refusée, chaque compteur nommé",
+      "piege": true
+    },
+    {
+      "cas": "Lignes « à prouver » en hausse avec reliées stables, ou « à prouver » devenues perso",
+      "attendu": "acceptée, jamais dite un progrès"
+    },
+    {
+      "cas": "Changement défavorable voulu, pour tout compteur mesuré (relevé ajouté, règle retirée, case remise à zéro)",
+      "attendu": "acceptée seulement par une ligne de config/tableau-pro.json › compteur.baisses : compteur, les deux nombres exacts, date réelle jj/mm/aaaa non future, raison d'au moins 20 caractères (son contenu est jugé par le relecteur) ; la liste « baisses » de la liasse n'admet rien ici"
+    },
+    {
+      "cas": "Raison déjà présente au point de départ, reprise pour une nouvelle baisse aux mêmes nombres",
+      "attendu": "refusée : une raison ne sert qu'une fois, même si son texte est retouché ; pour la reprendre, une ligne nouvelle avec sa date",
+      "piege": true
+    },
+    {
+      "cas": "Deux lots empilés : 122 vers 110 puis 110 vers 100, chacun sa raison",
+      "attendu": "chaîne continue de raisons nouvelles, de l'ancien nombre au nouveau : acceptée ; un maillon manquant : refusée",
+      "piege": true
+    },
+    {
+      "cas": "Compteur mesuré qui devient absent, illisible, « non lue » ou sans nombre",
+      "attendu": "toujours refusé, aucune raison ne l'admet : garder la copie d'avant. Ainsi 202 vers illisible vers 50 est refusé dès la première étape",
+      "piege": true
+    },
+    {
+      "cas": "« périmé (…) » avec des nombres",
+      "attendu": "nombres comparés quand même ; « rien à comparer » après une comparaison : refusé, l'historique est perdu",
+      "piege": true
+    },
+    {
+      "cas": "Compteur à zéro non écrit (sans règle, sans statut, hors…)",
+      "attendu": "vaut 0 seulement si toute la phrase est reconnue ; un morceau inconnu : échec qui le nomme",
+      "piege": true
+    },
+    {
+      "cas": "La mesure de nuit ne juge qu'une année",
+      "attendu": "elle écrit quand même l'année : « LMNP 2025 : … », métriques 11, 12 et 13 (même fonction) ; la 10 ne change pas"
+    },
+    {
+      "cas": "Copie sans année, mesurée avant une date écrite dans la config",
+      "attendu": "vaut 2025, au départ comme à l'arrivée (compteur.sans_annee : année, borne et source ; config/annees-jugees.json ne portait que 2025) ; deux copies sans année, 23/12 puis 24/12 : comparées en 2025",
+      "piege": true
+    },
+    {
+      "cas": "Copie sans année mesurée après cette date, ou valeur absente ou mal formée",
+      "attendu": "échec qui nomme la valeur à corriger ; jamais une année par défaut (cas d'une annulation du lot suivie d'un changement d'année)",
+      "piege": true
+    },
+    {
+      "cas": "[2025] devient [2026], ou l'année close est retirée de la mesure",
+      "attendu": "« LMNP 2025 » manque dans la copie nouvelle : refusé, 2025 reste gelé ; un nouveau lot décide",
+      "piege": true
+    },
+    {
+      "cas": "[2025] devient [2025, 2026] ou [2024, 2025]",
+      "attendu": "2025 comparé à 2025 ; seuls les exercices écrits dans compteur.annees_gelees (2025) sont gelés : une année en cours bouge à chaque relevé, elle est lue et contrôlée en forme seulement",
+      "piege": true
+    },
+    {
+      "cas": "2025 retiré de compteur.annees_gelees",
+      "attendu": "refusé : le gel ne s'enlève pas dans le même geste qu'une baisse ; un nouveau lot le décide en changeant ce test",
+      "piege": true
+    },
+    {
+      "cas": "Passage de la copie sans année à la première avec année",
+      "attendu": "mêmes nombres : acceptée ; une baisse : refusée ; chaîne de raisons à cheval : acceptée, car le nom du compteur est toujours complet, « LMNP 2025, lignes reliées »",
+      "piege": true
+    },
+    {
+      "cas": "relu_le réécrit seul, fusion avec conflit, dates de commit dans le désordre",
+      "attendu": "sans effet : seules comptent la copie de travail et celle du point de départ commun",
+      "piege": true
+    },
+    {
+      "cas": "Branche en retard sur main",
+      "attendu": "comparée à son point de départ commun : acceptée ; après fusion, comparée à main",
+      "piege": true
+    },
+    {
+      "cas": "Même date de mesure et nombre différent, même en hausse ; copie plus ancienne ; copie retirée",
+      "attendu": "refusée : copie retouchée, vieille ou perdue ; seul relu_le changé : acceptée",
+      "piege": true
+    },
+    {
+      "cas": "HEAD est origin/main et copie de travail inchangée",
+      "attendu": "dit « déjà en ligne, rien à comparer », jamais « stable » ; copie modifiée non commitée : comparée"
+    },
+    {
+      "cas": "Compteur nouveau, jamais mesuré avant",
+      "attendu": "accepté, gelé à partir de là ; métrique ajoutée à la mesure : sans effet, seules les métriques 12 et 13 sont lues"
+    },
+    {
+      "cas": "Lot sans rapport arrêté parce qu'il a relu une copie en baisse",
+      "attendu": "le message donne la commande qui remet la copie du point de départ et le tableau ensemble, et celle qui régénère le tableau sans relire la nuit ; les deux essayées"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "copie ou texte des métriques 12 et 13 illisible, au départ comme à l'arrivée : échec qui nomme l'entité ou le morceau, jamais 0 ni « premier passage »",
+    "service_sature": "aucun réseau : tout est lu dans git et sur le disque",
+    "donnee_absente": "origin/main ou historique introuvable : échec quand GITHUB_REF_NAME est recette ou main, sauf si le commit testé est celui de main ; ailleurs « comparaison non faite », écrit au journal. Copie absente au départ, prouvée par git ls-tree : premier passage"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a9990877c24a044c2 (relecteur indépendant, lecture seule, 23/12/2026)",
+    "verdict": "pro",
+    "avis": "0 GRAVE ; cause supprimée à la source. Cinq MOYEN repris avant le code : borne de date pour les copies sans année, seules les années écrites sont gelées, même règle de raison pour tous les compteurs, nom toujours complet, cas de transition"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot 69-tableau-base en ligne ; lot A51c abandonné, rien envoyé ; accord du coordinateur sur la copie en nombres, le 23/12/2026"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Deux fichiers nouveaux dans tests/ ; compta/preuves/tableau-nuit.js : une ligne (l'année toujours écrite) et ses attendus dans tests/tableau-nuit.test.js ; config/tableau-pro.json : un bloc « compteur » (années gelées, année des copies d'avant, liste vide de raisons). La copie docs/tableau-nuit.json n'est pas modifiée"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Copie lue dans le dépôt : deux métriques, 12 (lignes) et 13 (cases), trois entités"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Limites dites : 1) la recette n'a pas les vraies données, la baisse est refusée quand la copie qui la porte entre au dépôt, pas avant la mise en ligne du code qui la cause ; 2) entre les deux, la nuit montre seulement les cases perdues, pas les lignes reliées en moins ; 3) rien n'oblige à relire la copie, son âge est jugé à la relecture ; 4) le test est celui du lot : l'affaiblir est vu par le relecteur seulement ; 5) LMNP et FCI ont 0 case juste aujourd'hui, le gel des cases n'y protège encore rien. Profondeur git : recette 0 ; écrans, le test n'ouvre pas de navigateur donc n'y passe pas ; maintenance 50 et tests.yml 1, sur main. 6) une ligne reliée perdue et une autre gagnée se compensent : non vu ; 7) un historique de calculs plus court, sans être vide, n'est pas refusé. 8) une nuit « non lue » reprise par scripts/tableau-pro.mjs écrase la bonne copie : refusée ici, réparable par la commande ; 9) compteur.sans_annee ne sert plus dès que main porte une copie avec année : à retirer alors"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : la mesure de nuit n'écrit plus l'année quand elle est seule, la recette ne compare plus ; aucun chiffre comptable touché"
+    }
+  }
+}
