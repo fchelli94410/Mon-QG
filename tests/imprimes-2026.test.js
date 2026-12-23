@@ -91,8 +91,8 @@ test('IMP-4 : famille 2042, nombre par page, codes de forme connue, répétés s
 });
 
 test('IMP-5 : chaque case de la 2042 utilisée par l\'appli est sur un imprimé, sauf exceptions dites', () => {
-  // 0VA : case de la déclaration en ligne, pas imprimée. 5NZ : citée par l'action 40, absente des imprimés des revenus 2025 (déficit en 5NY).
-  const absentes = ['0VA', '5NZ'];
+  // 0VA : case de la déclaration en ligne, pas imprimée. (5NZ retirée de l'action 40 par le lot e40-3 : absente des imprimés des revenus 2025.)
+  const absentes = ['0VA'];
   const net = (/** @type {string} */ c) => c.replace('Ø', '0');
   /** @type {Record<string, Set<string>>} */ const par = {};
   for (const [n, i] of Object.entries(P.imprimes)) par[n] = new Set(/** @type {string[]} */ (Object.values(i.pages).flat()).map(net));
