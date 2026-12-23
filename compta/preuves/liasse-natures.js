@@ -243,3 +243,6 @@ export function completerRaisons(cases, { fin, limite, fec, an, journauxOuvertur
   });
   return out;
 }
+
+/** la liasse assemblée, avec ses calculs déjà faits (fin_lmnp, limite_39c), avant son rangement en base @param {any} l @param {{ fec: any[], an: number, journauxOuverture: string[], regles: any }} e */
+export const completerLiasse = (l, e) => Object.assign(l, { cases: completerRaisons(l.cases, { ...e, fin: l.fin_lmnp, limite: l.limite_39c }) });

@@ -172,5 +172,5 @@ test('A22d-16 : montants, statuts, ordre et nombre identiques ; aucune année, a
   assert.deepEqual(chiffres(cases), chiffres(avant)); assert.deepEqual(chiffres(plus()), chiffres(base2()));
   for (const x of plus()) if (x.statut !== 'prouvee') assert.ok(x.causes.length && x.causes.every((/** @type {any} */ c) => c.cause && !/undefined|NaN|null/.test(c.cause)), x.case);
   assert.doesNotMatch(readFileSync(new URL('../compta/preuves/liasse-natures.js', import.meta.url), 'utf8'), /\b202\d\b/);
-  assert.match(readFileSync(new URL('../api/_compta_base.js', import.meta.url), 'utf8'), /l\.fin_lmnp = await[^\n]*\n\s*l\.cases = completerRaisons\(l\.cases/, 'branché après le calcul des actions 57, 58, 25');
+  assert.match(readFileSync(new URL('../api/_compta_base.js', import.meta.url), 'utf8'), /l\.fin_lmnp = await[^\n]*\n\s*completerLiasse\(l, \{ fec: fec\.lignes, an,.*await depot\.etatEcrire\(/, 'branché après le calcul des actions 57, 58, 25');
 });
