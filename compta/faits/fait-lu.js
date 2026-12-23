@@ -26,6 +26,10 @@ const PAS_APPROUVE = /\bn approuve|\b(pas|non|jamais) (ete )?approuve|\b(non|pas
 const ATTRIBUE = /\battribu[a-z]*\b.*\bassocies\b|\bassocies\b.*\battribu[a-z]*\b|\bcomptes courants des associes\b/;
 const ADOPTEE = /\bresolution est adoptee\b/;
 const PAS_ATTRIBUE = /\bn est pas adoptee\b|\b(non|pas|ni) adopte|rejet|repouss|refus|projet|\bpropos|report a nouveau|\breserves?\b|\bsi\b|\?/;
+// lot chelsy-qp-ag2 (MOYEN 1 de la relecture chelsy-qp-ag) : toute négation, ajournement ou rémunération refusé ; « différentes » n'est pas un refus
+const NEGATION_ATTRIBUTION = /\b(ne|n|pas|plus|aucune?|jamais|nul(le)?)\b|ajourn|\bdiffere(e|es|s)?\b|sursis|ulterieure?(ment)?\b|\breport|remuner/;
+// placement des sommes attribuées exigé (portées, inscrites, affectées, créditées, versées, distribuées)
+const PLACEMENT_ATTRIBUTION = /\b(port|inscri|affect|credit|vers|distribu)/;
 const EXERCICE = /\bexercice\b|\bclos\b|\barretes?\b|\bperiode\b|\bdu\b.*\bau\b/;
 /** champs permis par sorte ; mot = mot attendu dans la phrase, sauf = mot qui désigne une autre ligne (texte normalisé) @type {Map<string, Record<string, Regle>>} */
 export const CHAMPS_PERMIS = new Map(Object.entries(/** @type {Record<string, Record<string, Regle>>} */ ({
@@ -139,7 +143,7 @@ function erreurCitation(r, v, c, entite) {
     if (b) return b;
     return !/^\d{1,9}$/.test(imprime) ? 'nombre imprimé illisible' : Number(imprime) === v ? null : 'valeur déclarée ≠ valeur imprimée';
   }
-  if (r.genre === 'attribution') return v === 'associes' && ATTRIBUE.test(p) && ADOPTEE.test(p) && !PAS_ATTRIBUE.test(p) && !c.phrase.includes('?') ? null : 'attribution aux associés adoptée non affirmée par la phrase citée (attribution et « résolution est adoptée » dans la même citation, sans rejet ni projet)';
+  if (r.genre === 'attribution') return v === 'associes' && ATTRIBUE.test(p) && ADOPTEE.test(p) && PLACEMENT_ATTRIBUTION.test(p) && !PAS_ATTRIBUE.test(p) && !NEGATION_ATTRIBUTION.test(p) && !c.phrase.includes('?') ? null : 'attribution aux associés adoptée non affirmée par la phrase citée (attribution, placement des sommes et « résolution est adoptée » dans la même citation, sans négation, rejet, ajournement ni projet)';
   if (r.genre === 'mode') {
     const lus = Object.keys(MODES).filter((k) => MODES[k].test(p)); // plusieurs modes imprimés (cases à cocher) : lequel est coché ne se lit pas dans le texte
     return lus.length === 1 && lus[0] === v ? null : 'mode de versement non lu, ou plusieurs modes, dans la phrase citée';

@@ -9,6 +9,9 @@ import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
 import { noterFaitLu } from '../api/_compta_fait_lu.js';
 import { clePiece } from '../api/_verite.js';
 import { CLE_TEXTE } from '../api/_compta_base.js';
+import { casesEntite } from '../compta/faits/liasse-entite.js';
+import { journalDe } from '../compta/faits/journal.js';
+import { LIASSE_IS } from '../api/_config.js';
 
 const SHA = 'b'.repeat(64), MAINTENANT = new Date('2031-06-01T12:00:00Z');
 // texte d'un PV inventé, ligne de l'entité coupée sur deux lignes comme dans un PDF
@@ -83,6 +86,7 @@ const q = (/** @type {any} */ o = {}) => quotesPartsLues({ an: 2030, comptes: C,
 
 test('qp-ag-3 : tout lu → OD datée du jour de l\'AG, produit « prouve », compte courant et écriture « a-prouver », statut prouvé sur le produit seul, réserve et limite affichées', () => {
   const r = q({ sci: sciCfg({ pv: { 2029: [{ ...PV[2029][0], reserve: 'feuille de présence datée autrement (inventé)' }] } }), pvSci: [fait({ limite: 'date de signature non imprimée' })] });
+  assert.equal(r.od.length, 1);
   const [o] = r.od;
   assert.equal(o.date, '2030-05-15'); assert.equal(o.statut, 'a-prouver'); assert.match(o.raison, /^nature du compte courant/);
   assert.deepEqual(o.lignes.map((/** @type {any} */ l) => [l.compte, l.debit, l.credit, l.statut]), [['455010', 25000, 0, 'a-prouver'], ['761000', 0, 25000, 'prouve']]);
@@ -91,11 +95,12 @@ test('qp-ag-3 : tout lu → OD datée du jour de l\'AG, produit « prouve », co
   assert.deepEqual(r.statuts, [{ sci: 's1', statut: 'prouve', raison: o.lignes[1].raison, comptes: ['761000'] }]);
 });
 
-test('qp-ag-4 : chaque condition manquante → comportement d\'avant (31/12, « a-prouver ») avec la raison nommée', () => {
+test('qp-ag-4 : chaque condition manquante → aucune écriture (lot chelsy-qp-ag2), « a-prouver » avec la raison nommée', () => {
   const pas = (/** @type {any} */ o, /** @type {RegExp} */ re) => {
     const r = q(o);
-    assert.equal(r.od.length, 1); assert.equal(r.od[0].date, '2030-12-31'); assert.equal(r.od[0].statut, 'a-prouver');
-    assert.match(r.od[0].raison, re); assert.equal(r.statuts[0].statut, 'a-prouver');
+    assert.equal(r.od.length, 0); assert.equal(r.statuts[0].statut, 'a-prouver');
+    assert.match(String(r.statuts[0].raison), /^aucune écriture \(sans PV d'attribution lu et prouvé\) : PV de l'AG de la SCI : /);
+    assert.match(String(r.statuts[0].raison), re); assert.deepEqual(r.statuts[0].comptes, ['455010', '761000']);
   };
   pas({ sci: sciCfg({ pv: undefined }) }, /aucun PV sur les comptes 2029/);
   pas({ sci: sciCfg({ pv: { 2029: [PV[2029][0], { ...PV[2029][0], sha256: 'c'.repeat(64) }] } }) }, /plusieurs PV/);
@@ -121,15 +126,44 @@ test('qp-ag-4 : chaque condition manquante → comportement d\'avant (31/12, « 
   pas({ fec: [{ compte_fec: '267010', champs: { debit: 24950, credit: 0 } }] }, /doublon/); // compte alternatif (inventé)
 });
 
-test('qp-ag-5 : perte jamais prouvée ; option absente = comportement d\'avant ; statut à prouver limité aux comptes de son sens', () => {
+test('qp-ag-5 : perte jamais prouvée ni écrite ; option absente : aucune écriture ; statut à prouver limité aux comptes de son sens', () => {
   const perte = q({ lu: lu({ resultat_n1: -100000 }), pvSci: [fait({ valeurs: { ...fait().valeur.valeurs, resultat_net: -100000, quote_part: -25000 } })] });
-  assert.equal(perte.od[0].statut, 'a-prouver'); assert.match(perte.od[0].raison, /perte : mise à la charge définitive/);
+  assert.equal(perte.od.length, 0); assert.match(String(perte.statuts[0].raison), /perte : mise à la charge définitive/);
   assert.deepEqual(perte.statuts[0].comptes, ['455010', '655000']);
   const sans = q({ rattachement: null });
-  assert.equal(sans.od[0].date, '2030-12-31'); assert.equal(sans.od[0].statut, 'a-prouver');
-  assert.equal(sans.od[0].raison, 'montant lu dans les comptes de la SCI ; exercice de rattachement (N ou N-1) à prouver : statuts et décision d\'affectation non lus');
+  assert.equal(sans.od.length, 0); assert.equal(sans.statuts[0].statut, 'a-prouver');
+  assert.match(String(sans.statuts[0].raison), /^aucune écriture .* : exercice de rattachement à prouver : décision d'attribution non lue \(option de rattachement par PV absente en config\) ; pièces fournies/);
   assert.deepEqual(sans.statuts[0].comptes, ['455010', '761000']);
   assert.deepEqual(quotesPartsLues({ an: 2030, comptes: C, sci: [sciCfg()], jeu: null }).statuts[0].comptes, ['455010', '761000', '655000']);
+});
+
+test('qp-ag-7 : « à fournir » ne nomme que ce qui manque vraiment : PV, statuts, les deux, ou rien (contrôle à lever)', () => {
+  const fin = (/** @type {any} */ o) => String(q(o).statuts[0].raison).split(' ; ').pop();
+  assert.equal(fin({ sci: sciCfg({ pv: undefined, statuts: undefined }) }), 'à fournir : PV d\'attribution de l\'AG 2030 sur les comptes 2029, statuts de la SCI');
+  assert.equal(fin({ sci: sciCfg({ pv: undefined }) }), 'à fournir : PV d\'attribution de l\'AG 2030 sur les comptes 2029');
+  assert.equal(fin({ sci: sciCfg({ statuts: { ...STATUTS, lus: false } }) }), 'à fournir : statuts de la SCI');
+  assert.equal(fin({ pvSci: [] }), 'pièces fournies : lever le contrôle nommé ci-dessus');
+  assert.equal(fin({ fec: [{ compte_fec: '761000', champs: { debit: 0, credit: 25000 } }] }), 'pièces fournies : lever le contrôle nommé ci-dessus');
+  assert.doesNotMatch(String(q({ pvSci: [] }).statuts[0].raison), /statuts et décision d'affectation non lus/);
+});
+
+test('qp-ag-8 : garde-fou d\'attribution : la phrase réelle des deux PV passe ; négation, ajournement, report, rémunération, sans placement : refusés', () => {
+  const err = (/** @type {string} */ phrase) => controlerLectureCitee(lec('un', remplace('attribution', 'associes', phrase)), `${TEXTE}\n${phrase}`).join(' ; ');
+  assert.equal(err(ATTRIB), '');
+  for (const p of ["Les sommes attribuées aux associés ne sont pas portées au crédit des comptes courants. Cette résolution est adoptée à l'unanimité.",
+    "Aucune somme n'est attribuée aux associés ni portée au crédit des comptes courants. Cette résolution est adoptée à l'unanimité.",
+    "L'Assemblée décide de ne pas attribuer aux associés les sommes portées au crédit. Cette résolution est adoptée à l'unanimité.",
+    "Les sommes attribuées aux associés ne seront plus portées au crédit des comptes courants. Cette résolution est adoptée à l'unanimité.",
+    "Les sommes jamais attribuées aux associés seront portées au crédit des comptes courants. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes portées au crédit est ajournée. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes portées au crédit est différée. Cette résolution est adoptée à l'unanimité.",
+    "Il est sursis à l'attribution aux associés des sommes portées au crédit. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes à porter au crédit sera décidée ultérieurement. Cette résolution est adoptée à l'unanimité.",
+    "L'attribution aux associés des sommes à porter au crédit est reportée. Cette résolution est adoptée à l'unanimité.",
+    "Les sommes attribuées aux associés seront rémunérées et portées au crédit des comptes courants. Cette résolution est adoptée à l'unanimité.",
+    "Les sommes sont attribuées aux associés. Cette résolution est adoptée à l'unanimité."]) assert.match(err(p), /attribution aux associés adoptée non affirmée/, p);
+  // « différentes » n'est pas un refus à lui seul
+  assert.equal(err("Les sommes attribuées aux associés seront portées au crédit des différentes comptes courants des associés. Cette résolution est adoptée à l'unanimité."), '');
 });
 
 test('qp-ag-6 : faitEnregistre revalide un fait faux rangé (champ manquant) ; correction fiscale N-1 sans « PV non lu » quand le PV est lu', () => {
@@ -140,6 +174,26 @@ test('qp-ag-6 : faitEnregistre revalide un fait faux rangé (champ manquant) ; c
   const journal = (/** @type {any} */ od) => ({ sources: { sci: 'jeu:sci' }, ecritures: od.map((/** @type {any} */ x) => ({ source: x.source, lignes: x.lignes.map((/** @type {any} */ y) => ({ ...y, statut: y.statut || x.statut, raison: y.raison || x.raison })) })) });
   const n1 = correctionsFiscales({ an: 2030, cfg, journal: journal(ok.od), sci: jeu, sciCle: 'jeu:sci' }).lignes.find((l) => l.motif === 'sci-n1');
   assert.equal(n1?.case, '350'); assert.doesNotMatch(String(n1?.raison), /de la SCI non lu/); assert.match(String(n1?.raison), /^PV de l'AG du 2030-05-15 lu .*prouvés .* ; imposition en N-1 non contrôlée/);
-  const avant = correctionsFiscales({ an: 2030, cfg, journal: journal(q({ rattachement: null }).od), sci: jeu, sciCle: 'jeu:sci' }).lignes.find((l) => l.motif === 'sci-n1');
-  assert.match(String(avant?.raison), /PV de l'AG 2030 sur les comptes 2029 de la SCI non lu/);
+  // lot chelsy-qp-ag2 : sans PV prouvé, aucune écriture : la ligne sci-n1 reprend la raison du statut, sans montant
+  const sans = q({ rattachement: null });
+  const avant = correctionsFiscales({ an: 2030, cfg, journal: { ...journal(sans.od), statuts: sans.statuts.map((x) => ({ quoi: `quote-part SCI ${x.sci}`, statut: x.statut, raison: x.raison, comptes: x.comptes })) }, sci: jeu, sciCle: 'jeu:sci' }).lignes.find((l) => l.motif === 'sci-n1');
+  assert.match(String(avant?.raison), /^aucune écriture \(sans PV d'attribution lu et prouvé\)/); assert.equal(avant?.centimes, null);
+});
+
+test('qp-ag-9 : liasse sans l\'écriture de perte (lot chelsy-qp-ag2) : cases de la perte, du compte courant, 330, 350 et résultat « à prouver », jamais « juste » ni « écart »', () => {
+  const AN = 2029, CFG = journalDe('CHELSY'), s = CFG.od.sci.liste[2];
+  const b = (/** @type {number} */ d, /** @type {number} */ c) => ({ debit: d, credit: c, solde: d - c, statut: 'prouve' });
+  /** @type {Record<string, any>} */ const bal = { 101300: b(0, 100000) }; const soldes = /** @type {any[]} */ ([]); // inventé
+  Object.entries(CFG.comptes || {}).forEach(([id, num], i) => { bal[String(num)] = b(i === 0 ? 100000 : 0, 0); soldes.push({ compte: id, num, date: `${AN}-12-31`, egal: true }); }); // inventé
+  const statuts = [{ quoi: `quote-part SCI ${s.id}`, statut: 'a-prouver', raison: 'aucune écriture (sans PV d\'attribution lu et prouvé) : essai', comptes: [s.compte_courant, CFG.od.sci.charge] }];
+  const J = { balance: bal, statuts, ecritures: [], sources: { sci: 'k' }, controles: { ok: true, a_prouver: [], soldes_banque: soldes } };
+  const sci = { sci: [{ id: s.id, exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 5, resultat_n: -100, resultat_n1: -5000, affectation_lue: true, rf_associe: -1, raison_rf: null }], a_prouver: [] }; // inventé
+  const corr = correctionsFiscales({ an: AN, cfg: CFG, journal: J, sci, sciCle: 'k' });
+  const n1 = corr.lignes.find((l) => l.sci === s.id && l.motif === 'sci-n1');
+  assert.equal(n1?.centimes, null); assert.match(String(n1?.raison), /^aucune écriture/);
+  const r = casesEntite({ an: AN, cfg: CFG, journal: J, liasse: null, regles: LIASSE_IS, corrections: corr });
+  for (const id of ['2033-B|262', '2033-B|294', '2033-B|330', '2033-B|350', '2033-B|310', '2033-A|136', '2033-A|072', '2033-A|173']) assert.equal(r.cases[id].statut, 'a-prouver', id);
+  for (const id of ['2033-B|330', '2033-B|350']) assert.equal(r.cases[id].appli, null, id);
+  assert.match(r.cases['2033-B|262'].raison, /quote-part SCI .* : aucune écriture/);
+  assert.equal(Object.values(r.cases).filter((/** @type {any} */ x) => x.statut === 'juste' || x.statut === 'ecart').length, 0);
 });

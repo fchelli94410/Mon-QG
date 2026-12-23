@@ -155,8 +155,9 @@ export function quotePartSci(x, champ) {
  * compta/faits/comptes-sci.js). Résultat de N-1 de la SCI × parts de l'entité / parts totales, passé dans l'exercice N où il est
  * attribué ; écriture seulement si les comptes de N sont lus (exercice clos le 31/12/N), régime IR (2072), parts sans mouvement
  * dans N, et affectation du résultat N-1 lue dans les capitaux propres de N (aucun report ni réserve) ; sinon aucune écriture et
- * « à prouver » avec la raison. Date : 31/12/N ; écriture « à prouver » (exercice de rattachement non prouvé).
- * Bénéfice : compte courant au débit / produit ; perte : charge / compte courant au crédit.
+ * « à prouver » avec la raison. Lot chelsy-qp-ag2 (règle chelsy-qp-sci-sans-pv) : plus d'écriture au 31/12/N ; écriture seulement par
+ * le PV d'attribution lu et prouvé (ci-dessous), sinon statut « a-prouver » sur les comptes du sens (bénéfice : compte courant et
+ * produit ; perte : compte courant et charge) avec la raison et les pièces à fournir.
  * Lot chelsy-qp-ag (23/12/2026, docs/lancements/LOT-chelsy-qp-ag.json) : option rattachement
  * « decision-ag » : la quote-part N-1 est un produit de l'exercice où l'AG de la SCI l'attribue aux associés, à la date de l'AG, pour
  * le montant du PV (Cass. com. 13/09/2017 n° 16-13.674 ; PCG art. 621-3 et 621-4 par analogie). Preuve seulement si TOUT est lu :
@@ -164,7 +165,7 @@ export function quotePartSci(x, champ) {
  * « pv-sci » revalidé (deux lectures, texte du PDF vérifié), SIREN, exercice N-1, AG dans N, comptes approuvés, attribution adoptée,
  * résultat, parts et quote-part égaux au centime aux comptes lus, bénéfice (une perte n'est jamais prouvée ici), et aucune
  * quote-part du même montant (± 1 €) au FEC N-1. Alors : OD datée du jour de l'AG, ligne de produit « prouve », ligne du compte
- * courant « a-prouver » (nature du compte : raison de comptes_a_prouver). Sinon : comportement d'avant, raison complétée.
+ * courant « a-prouver » (nature du compte : raison de comptes_a_prouver). Sinon : aucune écriture (lot chelsy-qp-ag2).
  * LIMITES ÉCRITES : l'empreinte actuelle du PV n'est pas relue (fichier remplacé = changer la config) ; un PV rectificatif non listé
  * n'est pas vu ; une quote-part passée en N-1 pour un autre montant (estimation) n'est pas vue par l'anti-doublon.
  * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any }[],
@@ -183,9 +184,12 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
     if (q.centimes === undefined) { pas(/** @type {string} */ (q.raison)); continue; }
     if (x.affectation_lue !== true) { pas(`affectation du résultat N-1 non lue : ${x.raison_affectation || 'raison absente'}`); continue; }
     const qp = q.centimes;
-    let raison = 'montant lu dans les comptes de la SCI ; exercice de rattachement (N ou N-1) à prouver : statuts et décision d\'affectation non lus';
+    const raison = 'montant lu dans les comptes de la SCI ; exercice de rattachement (N ou N-1) à prouver : statuts et décision d\'affectation non lus';
     if (!qp) { statuts.push({ sci: s.id, statut: 'a-prouver', raison, comptes: tous }); continue; }
     const sens = qp > 0 ? [s.compte_courant, comptes.produit] : [s.compte_courant, comptes.charge];
+    // lot chelsy-qp-ag2 (règle chelsy-qp-sci-sans-pv, GRAVE de l'expert du lot chelsy-qp-ag) : écriture SEULEMENT si le PV d'attribution
+    // est lu et prouvé ; sinon aucune écriture (perte comprise : jamais tenue pour nulle), « a-prouver » avec la vraie raison et ce qui manque
+    let echec = 'exercice de rattachement à prouver : décision d\'attribution non lue (option de rattachement par PV absente en config)';
     if (rattachement === 'decision-ag') {
       const p = preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant });
       if (p.ok) {
@@ -196,13 +200,19 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
         statuts.push({ sci: s.id, statut: 'prouve', raison: p.raison, comptes: [comptes.produit] });
         continue;
       }
-      raison = `${raison} ; ${p.raison}`;
+      echec = p.raison;
     }
-    od.push({ journal: 'OD', date: `${an}-12-31`, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (comptes lus)', source: `qp-${s.id}`, statut: 'a-prouver', raison,
-      lignes: qp > 0 ? [{ compte: s.compte_courant, debit: qp, credit: 0, preuve: x.fait || null }, { compte: comptes.produit, debit: 0, credit: qp }] : [{ compte: comptes.charge, debit: -qp, credit: 0 }, { compte: s.compte_courant, debit: 0, credit: -qp, preuve: x.fait || null }] });
-    statuts.push({ sci: s.id, statut: 'a-prouver', raison, comptes: sens });
+    statuts.push({ sci: s.id, statut: 'a-prouver', raison: `aucune écriture (sans PV d'attribution lu et prouvé) : ${echec} ; ${aFournirSci(s, an)}`, comptes: sens });
   }
   return { od, statuts };
+}
+
+/** Lot chelsy-qp-ag2 : pièces qui manquent vraiment pour prouver une quote-part (PV listé en config, statuts lus). @param {any} s @param {number} an */
+function aFournirSci(s, an) {
+  const m = [];
+  if (!(s.pv && Array.isArray(s.pv[String(an - 1)]) && s.pv[String(an - 1)].length)) m.push(`PV d'attribution de l'AG ${an} sur les comptes ${an - 1}`);
+  if (!(s.statuts && s.statuts.lus === true)) m.push('statuts de la SCI');
+  return m.length ? `à fournir : ${m.join(', ')}` : 'pièces fournies : lever le contrôle nommé ci-dessus';
 }
 
 const ISO_J = /^\d{4}-\d\d-\d\d$/;

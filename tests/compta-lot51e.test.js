@@ -234,34 +234,32 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [],
     hors_regle: []
   },
-  'chelsy-quotes-parts-sci': {
+  'chelsy-qp-sci-sans-pv': {
     essais: [
       'SCI sans déclaration 2072 imprimée : aucune écriture',
       'montant = résultat de l\'année précédente de la SCI, pas celui de l\'année',
       'résultat de l\'année précédente lu dans sa colonne, pas dans celle de l\'année',
       'comptes d\'un autre exercice de la SCI : aucune écriture',
       'part = parts de la société sur parts totales',
-      'écriture datée du 31/12 de l\'exercice',
-      'écriture et compte rendu « à prouver » : année de rattachement non prouvée',
+      'sans PV d\'attribution prouvé : aucune écriture',
+      'pièces à fournir : seulement celles qui manquent',
+      'perte avec PV lu : jamais écrite',
       'compte 655 de la perte : « à prouver »',
       'résultat de l\'année précédente gardé en réserve ou en report, ou non lu : aucune écriture',
       'report à nouveau ou réserve dans les capitaux propres : affectation non lue',
       'capitaux propres différents du capital plus le résultat : affectation non lue',
       'nombre total de parts changé dans l\'année : non lu',
       'parts de la société entrées, sorties ou cédées dans l\'année : non lues',
-      'bénéfice : compte courant au débit, produit au crédit',
+      'bénéfice prouvé : compte courant au débit, produit au crédit',
       'compte 761 des réglages pour un bénéfice',
-      'perte : charge au débit, compte courant au crédit',
+      'perte : statut sur le compte courant et la charge',
       'compte 655 des réglages pour une perte',
       'sans comptes de la SCI : jamais « prouvé »',
       'compte 455 du compte courant : « à prouver »'
     ],
-    sans_code: [
-      'produit ou charge de l\'exercice de la décision d\'affectation qui attribue le résultat aux associés, les statuts lus (Le Trident 2017, Les 3 M 2011) n\'ayant pas de clause d\'attribution automatique ;'
-    ],
+    sans_code: [],
     hors_regle: [
-      'choix retenu, à prouver (fiche plan-rattachement-sci.md relue « pro » le 22/12/2026) :',
-      'PV de cette décision non rangé ;'
+      'la part fiscale (corrections extra-comptables) reste hors de cette règle, sans montant.'
     ]
   },
   'usage-prive-partiel': {
