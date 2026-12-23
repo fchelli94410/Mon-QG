@@ -1,0 +1,120 @@
+{
+ "lot": "74b-archive-societes",
+ "demande": [
+  "Chaque pièce liée a son empreinte et une copie archivée",
+  "Le test relit l'empreinte, 0 écart"
+ ],
+ "existant": "Lot 74a-archive (même robot, même op, même dossier, même note en base) : pièces notées dans base-pieces. Pour les sociétés et les relevés, chaque document lu a déjà une fiche doc:<empreinte SHA-256 des octets>:<lecteur> avec l'identifiant OneDrive de sa source (api/_faits.js), et chaque robot range un jeu par exercice, désigné par sa dernière « fin ». Réutilisé tel quel : creerFaits().tranche et lire, repondreArchive, lienArchive, archiver. Aucun nouveau robot, écran, op ni table.",
+ "methode": "Trois façons comparées. A) Un lecteur par société (documents-fci-*, fac-chelsy, jur-*…) : une liste à tenir à la main, oublie le prochain robot. B) Toutes les fiches doc: de la base : mélange les années et les documents retirés. C) Choix : pour l'exercice, le dernier jeu de CHAQUE robot (dernière fin:<robot>:<an>:…) ; tout document cité dans un de ces jeux et qui a une fiche doc: est une pièce de l'exercice, relevés de banque compris. Ces documents s'ajoutent aux pièces notées du lot 74a ; une empreinte commune = une seule copie. Aucune liste de robots dans le code. Les copies de fichiers Office (doc, docx, xls, xlsx, xlsm, ppt, pptx…) prennent l'extension « .bin » : SharePoint peut réécrire les propriétés d'un fichier Office copié, ce qui changerait son empreinte, et rien ne supprime une copie ; le vrai nom reste dans la fiche doc:. La liste du dossier d'archive est gardée 5 minutes en mémoire pour la relecture des copies seulement (jamais avant une demande de copie), sinon elle serait relue 535 fois ; elle est oubliée à chaque « etat ». Les jeux (2,5 Mo) et les fiches sont lus une fois par « etat », puis gardés 5 minutes comme les pièces (une fonction qui se réveille les relit une fois) ; un passage par mois.",
+ "preuve_de_fin": "Pour 2025 le robot imprime, en nombres seulement : pièces notées, documents des jeux, lignes de société reliées, empreintes, copies relues justes, écarts. Vert seulement avec les conditions du lot 74a ET : au moins un jeu lu, un classement pour chaque société de config/classement-entites.json, 0 document cité « doc: » sans fiche, 0 ligne reliée de société sans document (sauf virement entre deux comptes de la même société, prouvé par les relevés, eux-mêmes archivés). Attendu 2025, recompté en SQL : 535 empreintes. Deuxième passage : aucune copie de plus.",
+ "cas_reels": [
+  {
+   "cas": "Une facture d'une société, citée par le classement de la société, jamais archivée",
+   "attendu": "relue, copiée par OneDrive, copie relue juste, notée",
+   "piege": false
+  },
+  {
+   "cas": "Un relevé de banque cité par le journal de banque",
+   "attendu": "archivé comme une pièce",
+   "piege": false
+  },
+  {
+   "cas": "Le même document dans base-pieces et dans un jeu (20 en 2025), ou cité par plusieurs jeux",
+   "attendu": "une seule copie ; ses deux endroits d'origine servent de source",
+   "piege": true
+  },
+  {
+   "cas": "Un ancien jeu cite un document que le dernier jeu ne cite plus",
+   "attendu": "seul le dernier jeu de chaque robot compte ; une copie déjà faite est gardée, non relue, et ne rend pas le passage rouge",
+   "piege": true
+  },
+  {
+   "cas": "Un original supprimé puis redéposé à l'identique : la fiche doc:, jamais réécrite, garde l'ancien identifiant OneDrive",
+   "attendu": "l'identifiant écrit à côté du document dans le jeu (objets { doc, id }) sert aussi de source ; un identifiant qui n'est pas un fichier est dit introuvable et le suivant est essayé ; la copie n'est demandée que si taille et empreinte sont justes",
+   "piege": true
+  },
+  {
+   "cas": "Le jeu cite d'autres empreintes (texte lu, réglages, autre jeu)",
+   "attendu": "une empreinte est un document si elle a une fiche doc:, si elle suit « doc: » ou si elle est le relevé d'une ligne (« compte|<empreinte>|rang ») ; dans ces deux derniers cas, sans fiche = comptée, rouge ; les autres sont ignorées",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne reliée de société sans aucun document (14 virements internes en 2025)",
+   "attendu": "virement entre comptes de la société (famille 8 de config/classement-entites.json, prouvé par les deux relevés archivés) : normal ; toute autre ligne reliée sans document archivé est comptée, rouge",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier Excel ou Word (19 en 2025)",
+   "attendu": "copié avec l'extension .bin, empreinte relue identique ; une copie .bin est écartée des recherches comme les autres",
+   "piege": true
+  },
+  {
+   "cas": "Un export csv ou txt",
+   "attendu": "copié avec son extension",
+   "piege": false
+  },
+  {
+   "cas": "Une société n'a pas encore de classement pour l'exercice (2026 en cours)",
+   "attendu": "rouge avec le nombre de sociétés sans classement, jamais « 0 écart »",
+   "piege": true
+  },
+  {
+   "cas": "Le document cité est d'une autre année (contrat, tableau de prêt, statuts)",
+   "attendu": "archivé avec l'exercice qui le cite : c'est sa pièce",
+   "piege": true
+  },
+  {
+   "cas": "Un fichier original a été modifié : nouvelle empreinte lue, ancienne copie présente",
+   "attendu": "nouvelle copie ; l'ancienne gardée",
+   "piege": true
+  },
+  {
+   "cas": "Une copie du dossier n'est plus citée par rien",
+   "attendu": "ni relue ni comptée comme écart ; jamais supprimée",
+   "piege": true
+  },
+  {
+   "cas": "Copie supprimée pendant que sa liste est gardée en mémoire",
+   "attendu": "lien « introuvable », passage rouge ; jamais juste sans relecture",
+   "piege": true
+  },
+  {
+   "cas": "Le journal du robot est public",
+   "attendu": "nombres et codes fixes ; jamais un nom de robot, de société, une empreinte ni un identifiant",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Dernière fin qui désigne un jeu absent, ou jeu illisible : arrêt, code « jeu-absent », rien n'est copié. Copie différée et liste incomplète : comme au lot 74a. Les codes « jeu-absent » et « aucun-jeu » sont ajoutés aux deux listes fixes (appli et robot).",
+  "service_sature": "Lecture de la base refusée ou plafond atteint : erreur, passage rouge, jamais une liste partielle ; elle n'est pas gardée en mémoire. OneDrive 429 ou 503 : comme au lot 74a.",
+  "donnee_absente": "Aucun jeu pour l'exercice : code « aucun-jeu », rouge. Fiche doc: sans identifiant de fichier : comptée « fichier sans empreinte ou sans source », rouge."
+ },
+ "limites": "Mêmes limites que 74a : même OneDrive, pas un archivage légal. Une pièce jamais lue par un robot n'est pas citée, donc pas archivée ; les lignes « à prouver » n'ont pas de pièce. Les papiers qui servent seulement de comparaison (juge de liasse, base-juge-*) ne sont cités par aucun jeu : pas archivés ici. L'étape 74 n'est cochée qu'après les deux passages réels de 2025.",
+ "avis_avant_code": {
+  "relecteur": "deux agents indépendants à la suite (23/12/2026)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : copie plus citée dite à tort relue ; identifiant de fichier périmé dans la fiche doc: quand l'original est redéposé. Corrigés. 2e avis « pro », remarques légères reprises : relevé cité sans fiche compté, nom pris dans la fiche, identifiant qui n'est pas un fichier écarté."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "étape 73 (sauvegarde) cochée le 23/12 ; aucune autre nécessaire"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fichiers du lot 74a seulement, écrits par ce fil ; aucune écriture de jeu ni de fiche"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "mesuré le 23/12 en base, exercice 2025 : 58 robots avec un jeu, 2,5 Mo ; 336 documents cités, tous avec une fiche doc: et un identifiant de fichier (281 PDF lus en texte, 14 PDF lus par OCR, 22 csv ou txt, 19 Office) ; 20 déjà dans les 219 fichiers du lot 74a, donc 535 empreintes attendues ; 154 lignes de société reliées, dont 14 virements internes sans document et 0 autre"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "316 fichiers nouveaux dans le dossier d'archive, aucun fichier existant modifié ni supprimé ; lecture seule des jeux et des fiches"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; les copies peuvent rester, mais elles redeviendraient visibles dans la recherche : garder alors la règle du nom"
+  }
+ }
+}

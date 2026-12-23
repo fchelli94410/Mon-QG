@@ -28,6 +28,7 @@ export const ACCES_COMPTA = Object.freeze({
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
   journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
   ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp
+  formefec: JOURNAL, // étape 71 : forme du FEC d'une société, après journalentite
   charger: JOURNAL,
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
   gardecompta: GARDE,

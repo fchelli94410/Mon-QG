@@ -453,7 +453,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
 }
 
 /** lot 22 : faits de la base (dépôt en mémoire des tests sans faits : jamais la vraie base) @param {any} depot */
-const faitsDe = (depot) => depot.faits || (!(depot.etat instanceof Map) && process.env.SUPABASE_URL ? creerFaits(stockageQgEtat()) : null);
+export const faitsDe = (depot) => depot.faits || (!(depot.etat instanceof Map) && process.env.SUPABASE_URL ? creerFaits(stockageQgEtat()) : null);
 /** lot 26 : lignes des comptes rendus de gérant (sources de config/intermediaires.json avec faits.bien), jeu actif ; aucune
  * base de faits : [] @param {any} depot @param {number} an */
 async function gerantsDe(depot, an) {
