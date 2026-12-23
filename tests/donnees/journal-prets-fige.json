@@ -1,0 +1,1471 @@
+{
+ "lcl-une": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 12000,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 3000,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 15000,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 12000,
+    "assurance": 3000,
+    "capital": 85000,
+    "part_privee": 0,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 15000,
+    "attestation": null,
+    "ecart_restant_du": 0
+   }
+  ]
+ },
+ "lcl-douze-mois-tiers": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 167,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1067,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1268,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-02-05",
+    "piece": "echeance|A|r1|2",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|2",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 164,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 33,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1064,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1261,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000002"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-03-05",
+    "piece": "echeance|A|r1|3",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|3",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 162,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1059,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1255,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000003"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-04-05",
+    "piece": "echeance|A|r1|4",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|4",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 160,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1055,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1249,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000004"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-05-05",
+    "piece": "echeance|A|r1|5",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|5",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 157,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 33,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1052,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1242,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000005"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-06-05",
+    "piece": "echeance|A|r1|6",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|6",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 155,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1047,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1236,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000006"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-07-05",
+    "piece": "echeance|A|r1|7",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|7",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 153,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1043,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1230,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000007"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-08-05",
+    "piece": "echeance|A|r1|8",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|8",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 150,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 33,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1040,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1223,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000008"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-09-05",
+    "piece": "echeance|A|r1|9",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|9",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 148,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1035,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1217,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000009"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-10-05",
+    "piece": "echeance|A|r1|10",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|10",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 146,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1031,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1211,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000010"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-11-05",
+    "piece": "echeance|A|r1|11",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|11",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 143,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 33,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1028,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1204,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000011"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-12-05",
+    "piece": "echeance|A|r1|12",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|12",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 141,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "616900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 34,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "assurance imposée par le prêteur à lire sur l'offre de prêt",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 1023,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 1198,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000012"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 1846,
+    "assurance": 404,
+    "capital": 4022,
+    "part_privee": 12544,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 29311,
+    "attestation": null,
+    "ecart_restant_du": 66667
+   }
+  ]
+ },
+ "ca-pause": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 100,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 100,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-02-05",
+    "piece": "echeance-differee|p1|2031-02-05",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance-differee|p1|2031-02-05",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 90,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "des frais peuvent être compris dans les intérêts différés",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 90,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000002"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-03-05",
+    "piece": "echeance-differee|p1|2031-03-05",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance-differee|p1|2031-03-05",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 90,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "des frais peuvent être compris dans les intérêts différés",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 90,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000003"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 280,
+    "assurance": 0,
+    "capital": 20000,
+    "part_privee": 0,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 80000,
+    "attestation": null,
+    "ecart_restant_du": 0
+   }
+  ]
+ },
+ "ca-pause-tiers": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 33,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 6734,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 6767,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-02-05",
+    "piece": "echeance-differee|p1|2031-02-05",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance-differee|p1|2031-02-05",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 30,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "des frais peuvent être compris dans les intérêts différés",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 30,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000002"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-03-05",
+    "piece": "echeance-differee|p1|2031-03-05",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance-differee|p1|2031-03-05",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 30,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "des frais peuvent être compris dans les intérêts différés",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 30,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000003"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-04-05",
+    "piece": "echeance|A|r1|2",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|2",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 6786,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 6786,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000004"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 93,
+    "assurance": 0,
+    "capital": 6667,
+    "part_privee": 13520,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 26667,
+    "attestation": null,
+    "ecart_restant_du": 66666
+   }
+  ]
+ },
+ "lcl-successifs-tiers": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 33,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 734,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 767,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-02-05",
+    "piece": "echeance|A|r1|2",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|2",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 27,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 719,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 746,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000002"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-03-05",
+    "piece": "echeance|A|r1|3",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|3",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 26,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "108000",
+      "aux": null,
+      "auxLib": null,
+      "debit": 720,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 746,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000003"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 86,
+    "assurance": 0,
+    "capital": 1000,
+    "part_privee": 2173,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 32333,
+    "attestation": null,
+    "ecart_restant_du": 66667
+   }
+  ]
+ },
+ "ca-successifs": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 100,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 100,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-02-05",
+    "piece": "echeance-differee|p1|2031-02-05",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance-differee|p1|2031-02-05",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 90,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "des frais peuvent être compris dans les intérêts différés",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 90,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000002"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-03-05",
+    "piece": "echeance|A|r1|2",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|2",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 90,
+      "credit": 0,
+      "statut": "a-prouver",
+      "raison": "des frais peuvent être compris dans les intérêts différés",
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 90,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000003"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 280,
+    "assurance": 0,
+    "capital": 20000,
+    "part_privee": 0,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 80000,
+    "attestation": null,
+    "ecart_restant_du": 0
+   }
+  ]
+ },
+ "deux-prets-meme-jour": {
+  "ecritures": [
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|1",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|1",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 300,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164910",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 300,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000001"
+   },
+   {
+    "journal": "EP",
+    "journalLib": "Prêts",
+    "date": "2031-01-05",
+    "piece": "echeance|A|r1|2",
+    "pieceDate": null,
+    "lib": "Partage de l'échéance de prêt",
+    "source": "echeance|A|r1|2",
+    "origine": "od",
+    "lignes": [
+     {
+      "compte": "661900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 100,
+      "credit": 0,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     },
+     {
+      "compte": "164900",
+      "aux": null,
+      "auxLib": null,
+      "debit": 0,
+      "credit": 100,
+      "statut": "reliee",
+      "raison": null,
+      "preuve": null,
+      "lettrage": null
+     }
+    ],
+    "num": "EP-000002"
+   }
+  ],
+  "prets": [
+   {
+    "pret": "p1",
+    "compte": "164900",
+    "etat": "partage",
+    "complet": true,
+    "interets": 100,
+    "assurance": 0,
+    "capital": 900,
+    "part_privee": 0,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 99100,
+    "attestation": null,
+    "ecart_restant_du": 0
+   },
+   {
+    "pret": "p2",
+    "compte": "164910",
+    "etat": "partage",
+    "complet": true,
+    "interets": 300,
+    "assurance": 0,
+    "capital": 700,
+    "part_privee": 0,
+    "echeances_non_debitees": 0,
+    "echeances_peut_etre_rendues": 0,
+    "debits_autre_jour": 0,
+    "restant_du": 49300,
+    "attestation": null,
+    "ecart_restant_du": -50000
+   }
+  ]
+ }
+}
