@@ -1,0 +1,92 @@
+{
+  "lot": "retenue-plateforme-1",
+  "demande": [
+    "La question « je ne trouve pas son paiement » ne se pose plus quand la facture dit « déduit du paiement » ET que l'export montre la retenue au même montant (coordinateur, 23/12/2026)"
+  ],
+  "existant": "api/_rien_en_trop.js (COL18) cherche un débit, une dépense PayPal ou une note de frais ; une commission Booking n'est jamais débitée : elle est retenue sur un versement. L'export « Relevé de versements » est déjà lu et gardé (api/_compta_releves.js relevesMemo) ; le texte d'un PDF est déjà lu sans IA (api/_pj.js textePDFBrut). Mesuré le 23/12 sur les vrais fichiers 2026 : 22 factures de commission lues, phrase, établissement, numéro, période et total trouvés sur les 22 ; 20 ont leur retenue au centime dans l'export (19 par la somme des séjours du mois de départ, 1 en ajoutant l'ajustement de commission qui porte le numéro de la facture) ; 2 (Courbevoie, versées à la conciergerie) ne l'ont pas.",
+  "preuve_de_fin": "Tests écrits avant le code sur des textes et exports fictifs, puis essai local en lecture seule sur les vrais PDF et le vrai export 2026 : les factures de janvier et de février d'Arles sont « déduite du versement », les 2 de Courbevoie et l'indemnisation du 08/12 ne le sont pas",
+  "cas_reels": [
+    {
+      "cas": "Commission d'un mois, phrase imprimée, somme des retenues des séjours partis ce mois-là égale au total au centime",
+      "attendu": "statut « déduite du versement », preuve = fichier d'export, mois et versements ; aucune question",
+      "piege": false
+    },
+    {
+      "cas": "Total égal aux séjours du mois plus un ajustement de commission retenu sur un versement plus tard (janvier, Saint-Maurice)",
+      "attendu": "déduite, seulement parce que la ligne d'ajustement porte le numéro imprimé de cette facture",
+      "piege": true
+    },
+    {
+      "cas": "Ajustement du même établissement sans le numéro de cette facture",
+      "attendu": "jamais ajouté ni utilisé pour tomber juste : la question reste ; et le mois où il est retenu n'est pas faussé par lui",
+      "piege": true
+    },
+    {
+      "cas": "La facture dit « déduit du paiement » mais l'export ne montre pas la retenue (indemnisation du 08/12, Courbevoie)",
+      "attendu": "la question se pose comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Retenue au même montant dans l'export mais phrase absente de la facture",
+      "attendu": "la question se pose comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Même montant pour un autre établissement ou un autre mois",
+      "attendu": "jamais rapproché : établissement et mois sont lus sur la facture",
+      "piege": true
+    },
+    {
+      "cas": "Deux fichiers de la même facture (même établissement, même mois)",
+      "attendu": "une retenue ne règle qu'une facture : le 2e garde sa question (doublon)",
+      "piege": true
+    },
+    {
+      "cas": "Montant de la fiche différent du total imprimé, ou période qui n'est pas un mois entier",
+      "attendu": "rien d'affirmé : la question reste",
+      "piege": true
+    },
+    {
+      "cas": "Question déjà ouverte ou décision déjà donnée par Franck",
+      "attendu": "rien fermé, rien réécrit : la décision gardée passe avant, les questions ouvertes restent à Franck",
+      "piege": true
+    },
+    {
+      "cas": "Aucune facture sans paiement au nom d'une plateforme suivie",
+      "attendu": "ni l'export ni aucun PDF n'est lu : la nuit n'est pas ralentie",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "PDF sans texte ou champ absent : la question reste, comme avant",
+    "service_sature": "OneDrive ou export en panne : question reportée à la nuit suivante, panne dite dans les erreurs, facture toujours montrée « aucun paiement trouvé »",
+    "donnee_absente": "pas d'export : aucune retenue montrée, la question se pose comme avant"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), avis avant code",
+    "verdict": "pro",
+    "avis": "Avis du 23/12 : pro. Trois MOYEN pris : l'établissement est gardé sur chaque ligne et jamais la somme par bien ; l'ajustement est marqué, exclu des sommes du mois et ajouté seulement par numéro exact ; la mesure de janvier (Saint-Maurice) est refaite sur la sortie normalisée. FAIBLE pris : lignes du payeur Booking seulement, devise ou montant nul jamais rapproché, retenue unique calculée sur toutes les copies du passage, statut posé avant les questions et le bilan, version du lecteur dans la mémoire des PDF."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot outlook-pc-1 fini, relu « pro » et envoyé (6e87bebd) avant ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "api/_rien_en_trop.js, api/_compta_releves.js (un champ de plus sur les lignes d'ajustement, aucun total changé) et un nouveau fichier api/_retenue_plateforme.js : pas modifiés par les branches récentes"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "OneDrive déjà lu par la garde de nuit, lecture seule ; aucun site ouvert, aucune IA ; mémoire : une clé qg_etat de plus (facture déjà lue pas relue)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Une question en moins seulement avec deux preuves concordantes ; aucune écriture comptable, aucun montant du registre touché ; aucun texte d'écran nouveau (la facture est comptée « réglée »)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le commit : la question se pose de nouveau, aucune donnée changée"
+    }
+  }
+}
