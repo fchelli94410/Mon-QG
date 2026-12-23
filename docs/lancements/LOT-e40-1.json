@@ -1,0 +1,115 @@
+{
+  "lot": "e40-1",
+  "demande": [
+    "En attendant, commence l'étape 40 pour les cases qui ne dépendent pas des liasses finies : économie collaborative (brut, commissions, nombre de transactions : faits des plateformes déjà en base), dividendes, CSG non déductible, rémunération FCI et Chelsy. Le critère est un statut par case, 0 sans statut, donc « à prouver » avec sa raison est permis ; 5NA, 5NY et 5NZ restent en attente de l'étape 29, écris-le. Ne coche pas 40 tant que ces trois-là n'ont pas leur source finale.",
+    "Ce lot : jeu « cases40 » de l'exercice (compta/faits/cases40.js, sorte cases40 de op=avisfaits, étape du robot « Journal de banque » après le jeu « statutbic ») : un statut juste / écart / à prouver pour chaque case de la liste fermée de l'action 40 (config/perso.json papiersFiscaux.declaration.actions.40 : 1GB, 5NA, 5NY, 5NZ, 5GA à 5GJ, DSAE, DSEC, DSAA) et pour chaque bloc de plateforme de l'économie collaborative imprimé ; 0 sans statut ; compteur « N sur M »"
+  ],
+  "existant": "Lu dans la base (clés exactes, libellés seulement) : jeu « declaration » 2025 actif (jeu:declaration:2025:a84c2a08…) : champs lus 1GB, 5NA, 5GF (« Déficit de 2020 »), DSAA (« Dividendes »), DSAE (affiliation au régime des indépendants, coche), DSEC (« Rémunération des associés et gérants article 62 brute de cotisations ») et 4 blocs « économie collaborative » (VRBO deux fois, BOOKING COM B V, AIRBNB : revenu brut, commissions, nombre de transactions ; lectureDeclaration › eco). Code : compta/faits/cases41.js (modèle : statuts juste / écart / à prouver, jeu, compteurs), api/_compta_faits_cases41.js, compta/preuves/avis.mjs (robot), compta/faits/statut-bic.js (jeu « statutbic » : affiliation aux indépendants CSS art. L611-1 6°, réponse oui / non / à prouver et case_cochee ; déficits par année d'origine), compta/faits/releves-nuits.js (relevés DAC7 : nuits et séjours seulement, montants non lus), compta/faits/airbnb.js, abritel.js (versements par réservation : dates, brut, frais, pas la définition DAC7). Mémoire du projet : 1GB = net versé par Altedis en banque, net imposable Altedis 2025 introuvable ; aucun salaire FCI 2025 ; Chelsy sans salarié ; Urssaf mise de côté (aucune pièce).",
+  "preuve_de_fin": "tests/e40-cases.test.js (données inventées) : chaque code de la liste de l'action 40 et chaque bloc de plateforme imprimé a un statut, 0 sans statut ; 5NA, 5NY, 5NZ : à prouver « en attente de l'étape 29 » ; 5GA à 5GJ : à prouver « avec l'étape 29 (imputation) » ; DSAE : juste si « oui » (statutbic) et cochée, écart si « oui » sans coche, à prouver sinon ; 1GB, DSEC, DSAA : à prouver avec la pièce manquante ; blocs de plateformes : à prouver avec la raison (montants DAC7 non lus, versements jugés à l'étape 29) ; jeu identique = rien écrit ; robot : ligne « Cases de l'action 40 » sans montant ; npm test 0 échec. Action 40 NON cochée (5NA, 5NY, 5NZ en attente de l'étape 29).",
+  "cas_reels": [
+    {
+      "cas": "Déclaration 2025 déposée : 1GB, 5NA, 5GF, DSAA, DSAE, DSEC imprimées, 5NY, 5NZ et les autres 5G non imprimées",
+      "attendu": "chaque code de la liste a un statut, imprimé ou non (« non imprimée » dit dans la raison) ; aucun montant dans le journal du robot",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "5NA, 5NY, 5NZ (recettes et résultat de la location meublée)",
+      "attendu": "à prouver « en attente de l'étape 29 (résultat LMNP 2025 de l'appli) », même imprimée ; action 40 jamais cochée par ce lot",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "5GF imprimée « Déficit de 2020 » (case 5GA = déficit de N-10 … 5GJ = N-1)",
+      "attendu": "à prouver « déficit antérieur : jugé avec l'imputation de l'étape 29 », avec l'année d'origine du code (5GA = N-10 … 5GJ = N-1 : 5GF de 2025 = 2020, brochure 2042-C-PRO 2026) ; l'année imprimée n'est pas relue dans ce lot (elle n'est que dans les faits, pas dans la lecture)",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "DSAE cochée ; jeu « statutbic » : affiliation comme loueur (CSS art. L611-1 6°) « oui », « non » ou « à prouver » ; le gérant majoritaire est aussi affilié aux indépendants (voie non jugée par statutbic)",
+      "attendu": "« oui » et coche imprimée (lecture de la déclaration active) = juste ; « oui » sans coche = écart ; « non », « à prouver » ou jeu absent = à prouver (l'affiliation comme gérant n'est pas jugée : jamais un faux écart ni un faux juste)",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "1GB (revenus de gérant) : seul le net versé par Altedis est lu en banque, net imposable introuvable ; FCI et Chelsy sans rémunération lue",
+      "attendu": "à prouver « net imposable de chaque société non lu (bulletin, attestation de la société ou DSN) » ; jamais le net versé pris pour le net imposable ; jamais « 0 » deviné pour FCI ou Chelsy",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "DSEC (rémunération brute de cotisations, déclaration des indépendants) et la CSG non déductible",
+      "attendu": "à prouver « cotisations personnelles 2025 non prouvées (Urssaf sans pièce) » ; la CSG non déductible n'a pas de case propre dans la liste : dite dans la raison de 1GB/DSEC",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "DSAA (dividendes soumis à cotisations)",
+      "attendu": "à prouver « part au-delà de 10 % du capital et des comptes courants (CSS art. L131-6) non calculée ; dividendes versés : case 2DC, action 41 »",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "4 blocs d'économie collaborative, dont deux de la même raison sociale (VRBO)",
+      "attendu": "un statut par bloc, dans l'ordre imprimé, deux blocs de même nom gardés à part ; à prouver « relevé DAC7 de la plateforme : montants pas encore lus ; versements en banque jugés à l'étape 29 » ; jamais rapproché par un nom deviné",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case imprimée deux fois ou illisible",
+      "attendu": "à prouver « imprimée deux fois » / « illisible », jamais juste",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Bloc de plateforme avec une valeur illisible (rangée en « illisible » par la lecture)",
+      "attendu": "tous les blocs à prouver avec « valeur de bloc illisible » en plus ; jamais un bloc fusionné ou perdu présenté comme complet",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Déclaration non rangée (jeu absent) ou réglages de la liste absents",
+      "attendu": "aucun statut inventé : raison « déclaration déposée pas encore rangée », compteur 0 sur 0 ; liste absente = erreur",
+      "piege": false,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "aucun montant, nom, SIRET ni plateforme réelle dans le code, les tests et le journal du robot (blocs dits par leur rang)",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de forme inconnue (lecture absente) : rien à juger, raison écrite ; case illisible : à prouver",
+    "service_sature": "lecture de trois jeux actifs seulement (declaration, statutbic, cases40) ; jeu identique = rien écrit ; le robot dit le refus sans bloquer les autres papiers",
+    "donnee_absente": "déclaration absente : 0 sur 0 avec la raison ; statutbic absent : DSAE à prouver ; liste de l'action 40 absente de la config : erreur dite par le robot"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "actions 39 et 41 finies (jeux declaration, avis, ifu, cases41 en ligne) ; lot A-5c (statutbic) en ligne ; ordre du coordinateur du 23/12 4 h 09 UTC"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/faits/cases40.js, api/_compta_faits_cases40.js, tests/e40-cases.test.js nouveaux ; api/_compta_faits_avis.js et compta/preuves/avis.mjs : fichiers de ce fil (actions 39, 41) ; statut-bic.js lu seulement"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeux déjà rangés seulement (aucun document lu, aucun site) ; robot lancé par le fil sécurité seulement"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un « juste » seulement pour DSAE, sur une règle écrite (CSS L611-1 6°) et un jeu déjà relu ; tout le reste à prouver avec sa raison"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; jeux en ajout seul"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "a292e759a82e58da6 (agent sonnet indépendant, 2e avis après correction de la règle DSAE demandée par a6cf9b7ab137be0bb)",
+    "verdict": "pro",
+    "avis": "La règle DSAE corrigée ne donne « juste » que si la réponse « oui » et la coche lue concordent, et les autres cases restent « à prouver » avec leur raison. Les cas réels et les pannes suffisent pour coder, en faisant passer l'illisibilité avant tout statut « juste » ou « écart »."
+  }
+}
