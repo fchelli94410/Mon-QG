@@ -1,0 +1,68 @@
+{
+ "lot": "A51n",
+ "demande": [
+  "Écart signalé par le fil du lot 51i-courts (étape 51, 23/12, accord du fil « Préparer » pour ce fichier) : compta/preuves/dotations-jours.js, si le tableau d'amortissement porte une entrée l'année d'avant et que la mise en service déclarée tombe dans l'exercice, le code ignore cette mise en service et rend l'annuité entière, avec « egal-cabinet ». Le choix « lmnp-prorata-jours » dit : départ à la mise en service. Aligner le code sur le choix, avec un test (consigne 7 : en expert-comptable, avec le texte).",
+  "Décision (avis d'expert-comptable « pro » avant le code, BOI-BIC-AMT-20-10 § 120, 140, 240) : pour une ligne entrée avant l'exercice avec UNE déclaration de mise en service de l'exercice, sourcée, à date valide : statut « a-prouver », raison nouvelle « mise-en-service-contredit-tableau », dotation null (aucune écriture proposée), montant du cabinet gardé à côté. Déclaration sans source, en double ou à date illisible pour cette ligne : « a-prouver », raison « mise-en-service-a-prouver », dotation gardée. Jamais « egal-cabinet » dans ces deux cas. Sans déclaration : inchangé."
+ ],
+ "existant": "Lu : compta/preuves/dotations-jours.js (dotationsJours : ancien = début avant l'exercice → miseEnService ignorée, statut egal-cabinet si égal au cabinet ; miseEnService exige une déclaration unique, sourcée, date ≥ début) ; config/fin-lmnp.json › mises_en_service (vide aujourd'hui : aucun chiffre en ligne ne change) et › dotations.raisons (liste fermée) ; compta/preuves/journal-fin-annee.js › dotations (dotation null = aucune écriture) ; tests/compta-lotA28a.test.js ; config/decisions-compta.json › lmnp-prorata-jours (texte inchangé) ; tests/regles-choix.json (essais de ce choix, à garder justes).",
+ "preuve_de_fin": "Tests du lot verts (cas réels ci-dessous, dont pièges), mutation : l'ancien comportement (déclaration ignorée) fait échouer le test principal ; suite complète à 0 échec hors échecs d'environnement connus ; VERSION_DOTATIONS passée à dotations-4 ; aucun chiffre en ligne changé (mises_en_service vide).",
+ "cas_reels": [
+  {
+   "cas": "Bien au tableau avec une entrée l'année d'avant, et une mise en service déclarée et sourcée dans l'exercice.",
+   "attendu": "a-prouver, raison mise-en-service-contredit-tableau, dotation null, montant du cabinet gardé à côté, jamais egal-cabinet.",
+   "piege": false
+  },
+  {
+   "cas": "Même cas, mais déclaration sans source, ou deux déclarations pour le même numéro, ou date illisible.",
+   "attendu": "a-prouver, raison mise-en-service-a-prouver, dotation gardée ; jamais egal-cabinet.",
+   "piege": true
+  },
+  {
+   "cas": "Bien ancien sans aucune déclaration de mise en service.",
+   "attendu": "Inchangé : egal-cabinet si égal au centime (test A28a existant).",
+   "piege": false
+  },
+  {
+   "cas": "Mise en service déclarée l'exercice suivant pour un bien déjà au tableau.",
+   "attendu": "a-prouver, dotation null (contredit le tableau).",
+   "piege": true
+  },
+  {
+   "cas": "Déclaration datée de l'exercice précédent pour un bien ancien.",
+   "attendu": "Inchangé : cumul gardé, egal-cabinet si égal.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Date de mise en service illisible ou inexistante : a-prouver, raison mise-en-service-a-prouver, jamais egal-cabinet.",
+  "service_sature": "Sans objet : calcul en mémoire, aucune lecture ni appel nouveau.",
+  "donnee_absente": "Liste des mises en service absente ou pas un tableau : comme sans déclaration (inchangé). Numéro déclaré sans ligne au tableau : ignoré comme aujourd'hui (anomalie à lister dans un lot suivant)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a592e52bae4932fb3 (expert-comptable et développeur)",
+  "verdict": "pro",
+  "avis": "Pro pour changer le code, pas le texte du choix : BOI-BIC-AMT-20-10 § 120 fait partir l'amortissement de la mise en service effective, § 140 n'avance le départ que si une dépréciation antérieure est prouvée, § 240 compte en jours. La date du tableau prouve ce que le cabinet a retenu, pas la mise en service ; une déclaration sourcée qui la contredit interdit egal-cabinet, mais le choix garde les cumuls déposés : ni prorata d'office ni egal-cabinet, donc a-prouver avec dotation null (journal-fin-annee ne propose alors aucune écriture). Déclaration douteuse : a-prouver, dotation gardée. Cas et pannes ci-dessus complets ; aucun chiffre en ligne ne change aujourd'hui (mises_en_service vide)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Choix lmnp-prorata-jours en ligne (lot A28a) ; écart relevé par le fil 51i ; avis d'expert avant le code."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fil « Préparer » (lots 51k, 51l) : ne touche ni dotations-jours.js ni ce choix (message du 23/12 16 h 19 UTC) ; partir d'origin/recette, ne changer dans tests/regles-choix.json que la ligne de ce choix si besoin."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dotation null : vérifié que journal-fin-annee.js n'écrit rien pour null ; liste fermée des raisons mise à jour dans config."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; aucun chiffre en ligne ne change."
+  }
+ }
+}
