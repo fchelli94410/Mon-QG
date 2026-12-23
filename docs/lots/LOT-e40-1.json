@@ -1,0 +1,113 @@
+{
+  "lot": "e40-1",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 »",
+  "relecteur": "a2d307f4d9c899979 (agent sonnet indépendant)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "eacaf6ce0a8b4993d1756630dcc4b30abe1b02b1",
+  "relu": "d6771255852fc6c09739d43418bf0dc576be2836",
+  "rapport": "docs/lots/LOT-e40-1-relecture.md",
+  "rapport_sha256": "4011ff4ba4d07c7827739a08383f13ac88bf63f90db977a66b035661e3a69ec2",
+  "regles_comptables": [
+    "DSAE : coche d'affiliation aux indépendants jugée contre l'affiliation des loueurs (CSS art. L611-1, 6°, jeu « statutbic ») ; « juste » seulement si « oui » et cochée",
+    "5GA … 5GJ : déficit de l'exercice - 10 … - 1 (brochure 2042-C-PRO 2026)",
+    "1GB, DSEC, DSAA, 5NA, 5NY, 5NZ, économie collaborative : à prouver avec la pièce manquante"
+  ],
+  "fin": {
+    "points": [
+      {
+        "point": "En attendant, commence l'étape 40 pour les cases qui ne dépendent pas des liasses finies : économie collaborative (brut, commissions, nombre de transactions : faits des plateformes déjà en base), dividendes, CSG non déductible, rémunération FCI et Chelsy. Le critère est un statut par case, 0 sans statut, donc « à prouver » avec sa raison est permis ; 5NA, 5NY et 5NZ restent en attente de l'étape 29, écris-le. Ne coche pas 40 tant que ces trois-là n'ont pas leur source finale.",
+        "fait": false,
+        "raison": "partiel par ordre du coordinateur : chaque case a un statut (0 sans statut), mais 5NA, 5NY et 5NZ restent en attente de l'étape 29 ; action 40 non cochée",
+        "preuve": "tests/e40-cases.test.js E40-1, E40-2"
+      },
+      {
+        "point": "Ce lot : jeu « cases40 » de l'exercice (compta/faits/cases40.js, sorte cases40 de op=avisfaits, étape du robot « Journal de banque » après le jeu « statutbic ») : un statut juste / écart / à prouver pour chaque case de la liste fermée de l'action 40 (config/perso.json papiersFiscaux.declaration.actions.40 : 1GB, 5NA, 5NY, 5NZ, 5GA à 5GJ, DSAE, DSEC, DSAA) et pour chaque bloc de plateforme de l'économie collaborative imprimé ; 0 sans statut ; compteur « N sur M »",
+        "fait": true,
+        "preuve": "compta/faits/cases40.js, api/_compta_faits_cases40.js, sorte cases40 (api/_compta_faits_avis.js), étape jugerCases40 après jugerStatut (compta/preuves/avis.mjs) ; tests E40-1 à E40-9"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Déclaration 2025 déposée : 1GB, 5NA, 5GF, DSAA, DSAE, DSEC imprimées, 5NY, 5NZ et les autres 5G non imprimées",
+        "fait": true,
+        "preuve": "E40-1"
+      },
+      {
+        "cas": "5NA, 5NY, 5NZ (recettes et résultat de la location meublée)",
+        "fait": true,
+        "preuve": "E40-2"
+      },
+      {
+        "cas": "5GF imprimée « Déficit de 2020 » (case 5GA = déficit de N-10 … 5GJ = N-1)",
+        "fait": true,
+        "preuve": "E40-3"
+      },
+      {
+        "cas": "DSAE cochée ; jeu « statutbic » : affiliation comme loueur (CSS art. L611-1 6°) « oui », « non » ou « à prouver » ; le gérant majoritaire est aussi affilié aux indépendants (voie non jugée par statutbic)",
+        "fait": true,
+        "preuve": "E40-4"
+      },
+      {
+        "cas": "1GB (revenus de gérant) : seul le net versé par Altedis est lu en banque, net imposable introuvable ; FCI et Chelsy sans rémunération lue",
+        "fait": true,
+        "preuve": "E40-6"
+      },
+      {
+        "cas": "DSEC (rémunération brute de cotisations, déclaration des indépendants) et la CSG non déductible",
+        "fait": true,
+        "preuve": "E40-6"
+      },
+      {
+        "cas": "DSAA (dividendes soumis à cotisations)",
+        "fait": true,
+        "preuve": "E40-6"
+      },
+      {
+        "cas": "4 blocs d'économie collaborative, dont deux de la même raison sociale (VRBO)",
+        "fait": true,
+        "preuve": "E40-7"
+      },
+      {
+        "cas": "Case imprimée deux fois ou illisible",
+        "fait": true,
+        "preuve": "E40-5"
+      },
+      {
+        "cas": "Bloc de plateforme avec une valeur illisible (rangée en « illisible » par la lecture)",
+        "fait": true,
+        "preuve": "E40-7"
+      },
+      {
+        "cas": "Déclaration non rangée (jeu absent) ou réglages de la liste absents",
+        "fait": true,
+        "preuve": "E40-8"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "E40-7, E40-9 (ligne du robot sans montant ni nom)"
+      }
+    ],
+    "pannes": [
+      {
+        "panne": "reponse_illisible",
+        "fait": true,
+        "preuve": "E40-5, E40-7"
+      },
+      {
+        "panne": "service_sature",
+        "fait": true,
+        "preuve": "E40-9 : 2e passage rien écrit ; trois jeux lus"
+      },
+      {
+        "panne": "donnee_absente",
+        "fait": true,
+        "preuve": "E40-4 (statutbic absent), E40-8 (déclaration absente, liste absente)"
+      }
+    ],
+    "tests": "tests/e40-cases.test.js 9/9 ; npm test complet 0 échec",
+    "retour_arriere": "git revert d6771255852fc6c09739d43418bf0dc576be2836 ; jeux en ajout seul",
+    "controle_en_ligne": "après le passage du robot « Journal de banque » 2025 lancé par le fil sécurité : lire la ligne « Cases de l'action 40 2025 » (0 sans statut, 3 en attente de l'étape 29) et le jeu cle like 'jeu:cases40:2025:%' (compteurs seulement), sans rien modifier"
+  }
+}
