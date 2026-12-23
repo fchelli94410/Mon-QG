@@ -1,0 +1,133 @@
+{
+  "lot": "e48-carte-4",
+  "demande": [
+    "Coordinateur, recontrôle de l'étape 48 (23/12 22 h 45), critère « un clic sur un chiffre = ligne de banque + pièce » : « a) la pièce doit s'ouvrir : lien vers le document, pas seulement son nom »",
+    "« Même dessin que la maquette validée par Franck ; si tu dois le changer vraiment, montre-moi une image d'abord. » Le nom de la pièce, déjà affiché dans les écritures d'une case, devient un lien ; rien d'autre ne change."
+  ],
+  "existant": "Cherché le 23/12 dans le dépôt (branche du lot e48-carte-3) : fiches « doc:<empreinte>:<lecteur> » en base, champs nom (nom du fichier) et sources (identifiant OneDrive du fichier lu, sources[0]) écrits par chaque lecteur (compta/faits/*.js, ex. facture-emise.js, avis.js) ; écritures d'une case : api/_compta_cases_prouvees.js (pieces : doc et nom lu) ; carte : public/compta-accueil.js › carteCases › ligneE (« Pièce : <nom> ») ; ouverture d'un fichier OneDrive déjà faite pour l'écran /pieces : api/_compta_pieces.js › lienPiece (lien webUrl lu par Microsoft Graph, redirection 302, refus des papiers de locataire par api/_locataires.js › estLocataire, jeton jetonServeur('Files.Read.All offline_access')) ; mais elle exige une ligne dans qg_pieces, que les fiches doc: n'ont pas toutes. Route de la carte : api/_compta_etat.js (vue=cases-prouvees, sous guard : session connectée). Les fiches doc: ne sont jamais réécrites (même contenu, ajout seul) : sources[0] garde le premier identifiant lu. Les lecteurs vus écrivent l'identifiant du fichier lu (f.id ou p.id).",
+  "preuve_de_fin": "Tests sur données inventées : vue=piece-doc&doc=<clé>&an= d'une société rend 302 vers le lien OneDrive lu (https seulement) si et seulement si le document est cité par une écriture du journal actif de cette société et de cette année, que sa fiche existe et que son nom n'est pas celui d'un papier de locataire ; clé mal formée = 400 ; document non cité ou fiche absente = 404 ; OneDrive muet, refus ou lien absent = 503 ou 404 avec phrase française, jamais de lien inventé ; carte : le nom de la pièce est un lien (nouvel onglet) vers cette route, nom non lu = lien « ouvrir le document » ; aucun lien pour une pièce sans fiche. npm test et tests d'écran 0 échec. Après mise en ligne : un clic sur une pièce de CHELSY 2025 par le fil Sites avec le compte de Franck (lecture seule).",
+  "cas_reels": [
+    {
+      "cas": "Chelsy ou FCI 2025 : pièce citée par une écriture d'une case, fiche présente avec sources[0] = identifiant OneDrive",
+      "attendu": "le nom de la pièce est un lien ; le clic ouvre le fichier dans OneDrive (redirection vers son lien webUrl)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Fiche sans nom lu (nom vide)",
+      "attendu": "lien « ouvrir le document » à la place du nom, même route",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Document cité mais absent de la base (aucune fiche)",
+      "attendu": "aucun lien ; texte actuel « nom non lu » et raison « document du lecteur … absent de la base »",
+      "piege": true,
+      "probabilite": "certain (FCI)"
+    },
+    {
+      "cas": "Fichier déplacé ou supprimé dans OneDrive depuis sa lecture",
+      "attendu": "404 « Le document n'est plus dans OneDrive (déplacé ou supprimé). »",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Clé de document modifiée à la main dans l'adresse, document d'une autre société ou d'une autre année, ou papier de locataire",
+      "attendu": "404 « Document non cité par les comptes de cette société » ; papier de locataire : 403 « Document protégé » ; jamais de lien",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Plusieurs pièces pour une écriture",
+      "attendu": "un lien par pièce, séparés comme aujourd'hui",
+      "piege": false,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Identifiant OneDrive de forme inattendue dans sources[0] (vide, chemin, plusieurs)",
+      "attendu": "seul un identifiant de forme connue est envoyé à Microsoft ; sinon 404 « lien du document non lu »",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Session expirée au clic",
+      "attendu": "guard actuel de la route (connexion demandée), aucun lien ouvert",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Ancien écran en cache",
+      "attendu": "évité : compta.html (?v=) et sw.js (VERSION) montés",
+      "piege": true,
+      "probabilite": "certain sans montée"
+    },
+    {
+      "cas": "Papier de locataire au nom banal rangé dans un dossier de locataire",
+      "attendu": "le dossier réel est lu dans le même appel Graph (name, parentReference) et estLocataire juge nom + dossier avant toute redirection : 403 « Document protégé »",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Carte montrant la liasse de l'année d'avant (an_liasse ≠ année affichée)",
+      "attendu": "le lien porte an_liasse ; le contrôle « cité par le journal » se fait sur le journal de cette année-là",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Fichier redéposé (nouvel identifiant OneDrive) ou doublon supprimé : la fiche doc: garde le premier identifiant (jamais réécrite)",
+      "attendu": "404 « Le document n'est plus à cet endroit dans OneDrive (déplacé, redéposé ou supprimé). » ; aucune recherche d'une autre copie dans ce lot",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Graph répond 401, 403, 429 ou 5xx, jeton à reconnecter, ou pas de réponse en 10 s",
+      "attendu": "404 Graph = « n'est plus dans OneDrive » ; 401/403 ou jeton à reconnecter = 503 « OneDrive à reconnecter » ; 429, 5xx ou délai = 503 « OneDrive ne répond pas : réessaie dans une minute »",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Erreur au clic dans le nouvel onglet (lien ouvert hors de l'appli)",
+      "attendu": "page d'erreur courte en HTML avec la phrase française, jamais du JSON brut ; session expirée : comportement du guard",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "s=lmnp, s=perso ou société inconnue ; clé de document de forme invalide",
+      "attendu": "400 sans appel à la base ni à Graph ; clé validée par la forme des fiches doc: (api/_faits.js FORME doc)",
+      "piege": true,
+      "probabilite": "faible"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse de Microsoft Graph sans webUrl https ou illisible : 404 « lien du document non lu », jamais de redirection ; fiche doc: sans sources : 404",
+    "service_sature": "OneDrive : 401/403 ou jeton à reconnecter = 503 « OneDrive à reconnecter » ; 429, 5xx ou délai de 10 s = 503 « OneDrive ne répond pas : réessaie dans une minute » ; base lente : 503 phrase française (coupure 15 s) ; erreurs rendues en page HTML courte (lien ouvert dans un nouvel onglet)",
+    "donnee_absente": "fiche absente : aucun lien sur la carte, 404 si l'adresse est appelée ; document non cité par le journal actif : 404"
+  },
+  "avis_avant_code": {
+    "relecteur": "af89e5dbd4bd5fd60 (agent sonnet indépendant, lecture seule ; 2e avis, le 1er aa4bdbcd28996b180 disait « non » : dossier du locataire, année de la liasse, identifiant figé, erreurs Graph distinctes ; manques ajoutés)",
+    "verdict": "pro",
+    "avis": "La fiche couvre les cas réalistes : accès limité aux pièces citées par le journal, papiers de locataire jugés sur nom et dossier, erreurs OneDrive distinguées, aucun lien inventé. Au code, décoder le dossier lu par Graph avant le contrôle locataire et refuser s'il n'est pas lisible ; session expirée = réponse actuelle du guard (JSON), hors de la règle des erreurs en HTML."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot e48-carte-3 relu « pro » (écritures d'une case avec pieces doc et nom), même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "40 dernières branches de origin comparées le 23/12 : aucune autre ne touche api/_compta_cases_prouvees.js, api/_compta_etat.js, public/compta-accueil.js, tests/e48-carte.test.js ; api/_compta_pieces.js réutilisé sans changement"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "fiches doc: en base avec sources (identifiant OneDrive) ; jeton OneDrive serveur déjà utilisé par /pieces ; tests sur données inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "lecture seule ; aucun envoi ni écriture ; lien limité aux documents cités par le journal de la société et de l'année, papiers de locataire refusés ; un appel Graph par clic"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert des commits de code ; aucune donnée écrite"
+    }
+  }
+}
