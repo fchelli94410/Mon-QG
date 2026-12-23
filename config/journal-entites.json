@@ -15,6 +15,20 @@
     "interets": "661100", "assurance_pret": "616110",
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "sans_justificatif": {
+      "_source": "Lot SJ-1 (23/12/2026), règle config/decisions-compta.json › lmnp-sans-justificatif : natures que l'utilisateur peut donner à une dépense sans justificatif qu'il valide → compte de charge ; compte null = jamais comptée ; plafond : comptes_pieces.plafond_consommable ; periode : réserve de période ; regles_refusees : règles de classement d'un impôt (s'ajoutent à comptes_pieces.regles_en_attente) ; mots_refuses : mots entiers du libellé d'un impôt ou d'une amende. Aucune donnée réelle ici.",
+      "regles_refusees": ["tf", "th"],
+      "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "antai", "urssaf"],
+      "natures": [
+        { "id": "fournitures", "lib": "Petites fournitures", "compte": "606300", "plafond": true },
+        { "id": "reparation", "lib": "Réparation du logement", "compte": "615200", "plafond": true },
+        { "id": "energie-eau", "lib": "Eau, électricité, gaz", "compte": "606100", "periode": true },
+        { "id": "internet", "lib": "Internet, téléphone", "compte": "626200", "periode": true },
+        { "id": "assurance-logement", "lib": "Assurance du logement", "compte": "616120", "periode": true },
+        { "id": "meuble", "lib": "Meuble ou appareil", "compte": null },
+        { "id": "autre", "lib": "Autre", "compte": null }
+      ]
+    },
     "comptes_pieces": {
       "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
       "plafond_consommable": 50000,

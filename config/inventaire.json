@@ -587,6 +587,7 @@
   "compta/preuves/fec-causes.js": "moteur",
   "compta/preuves/fec-comptes.js": "moteur",
   "compta/preuves/compte-piece.js": "moteur",
+  "compta/preuves/sans-justificatif.js": "moteur",
   "compta/preuves/journal-prets.js": "moteur",
   "compta/preuves/intermediaires.mjs": "moteur",
   "compta/preuves/joindre.js": "moteur",
