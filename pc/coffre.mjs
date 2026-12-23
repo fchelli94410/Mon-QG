@@ -18,9 +18,15 @@ export const cible = (idSite, totp = false) => `MonQG:${idSite}${totp ? ':totp' 
 const CIBLE_OK = /^MonQG:[a-z0-9]+(:totp)?$/;
 // « MonQG:import » : nom fixe de l'action d'import (aucune case de ce nom n'est écrite)
 
+/**
+ * Case au numéro d'un site (« n22 », import du tableau). Le site « n26 » (banque) a pour nom de case le numéro 26 d'un autre site :
+ * cette case est à la banque seule, jamais lue pour l'autre (sinon le code de la banque serait tapé ailleurs).
+ */
+export const caseNumero = (s, ids) => (s.n && !ids.includes(`n${s.n}`) ? `n${s.n}` : '');
+
 // Appel des fonctions de Windows (C#, compilé par PowerShell au lancement). Type 1 = identifiant générique ;
 // Persist 2 = gardé sur ce PC pour cet utilisateur Windows.
-const TYPE_CS = `Add-Type -TypeDefinition @'
+export const TYPE_CS = `Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;
 public static class CoffreQG {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -184,6 +190,16 @@ export function ecrireCoffre(idSite, identifiant, motDePasse, totp = false) {
   if (r.status !== 0) throw new Error(`coffre de Windows : écriture refusée pour ${idSite}`);
 }
 
+/** Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site : demande en cours, essai du jour et délai (D286) effacés. */
+export function effacerEssais(id, dossier = path.join(os.homedir(), 'IndexDocs')) {
+  const f = path.join(dossier, 'fouilles-nuit.json');
+  if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k of Object.keys(d)) if (k.endsWith(`|${id}`)) delete d[k]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
+  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
+    const g = path.join(dossier, 'Factures sites', nom);
+    if (fs.existsSync(g)) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); delete d[id]; fs.writeFileSync(g, JSON.stringify(d, null, 1)); }
+  }
+}
+
 // --- Rangement par Franck (pc/ranger-mot-de-passe.bat) : choix du site dans la liste, puis PowerShell demande
 // l'identifiant et le mot de passe (masqué) et les écrit lui-même dans le coffre : le mot de passe ne passe jamais par Node.
 async function ranger() {
@@ -200,12 +216,7 @@ async function ranger() {
   const cmd = commandeCoffre('ranger', cible(s.id));
   const r = spawnSync(cmd.exe, cmd.args, { stdio: 'inherit' });
   if (r.status !== 0) process.exit(1);
-  // Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site : demande en cours et essai du jour effacés.
-  { const f = path.join(os.homedir(), 'IndexDocs', 'fouilles-nuit.json'); if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k of Object.keys(d)) if (k.endsWith(`|${s.id}`)) delete d[k]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); } } // D286 : délai avant nouvel essai effacé
-  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
-    const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
-    if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); delete d[s.id]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
-  }
+  effacerEssais(s.id);
 }
 
 // --- Import du tableau de Franck (pc/importer-tableau.bat) : PowerShell lit son Word « sites et sources » sur le PC

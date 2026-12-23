@@ -387,7 +387,7 @@ test('D198 : Free veut l’identifiant « fbx… » : le robot écarte une fiche
   assert.ok(motif.test('fbx12345678') && !motif.test('nom@exemple.invalid'), 'adresse mail refusée, fbx accepté');
   for (const s of CONF.sites) if (s.identifiantMotif) assert.doesNotThrow(() => new RegExp(s.identifiantMotif), s.id);
   const src = lire('pc/factures.mjs');
-  assert.match(src, /let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(s\.n \? bon\(lireCoffre\(`n\$\{s\.n\}`\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
+  assert.match(src, /const numero = caseNumero\(s, Object\.keys\(SITES\)\);[^\n]*\n\s*let acces = bon\(lireCoffre\(s\.id\)\) \|\| \(numero \? bon\(lireCoffre\(numero\)\) : null\)/, 'les deux fiches du coffre passent par le même contrôle');
   assert.match(src, /mds-button/, 'Crédit Agricole : bouton <mds-button> cherché par son texte');
 });
 
