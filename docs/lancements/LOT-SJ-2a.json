@@ -1,0 +1,135 @@
+{
+ "lot": "SJ-2a",
+ "demande": [
+  "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans",
+  "Coordinateur, 23/12/2026 : la dépense compte dans les totaux, à part, jamais « prouvé »",
+  "Ce lot : le journal range la liste des dépenses à trancher et les trois chiffres de l'écran ; aucune route, aucun écran, aucun chiffre existant changé"
+ ],
+ "existant": "Lot SJ-1 : jugeDecisions (compta/preuves/sans-justificatif.js) juge une décision ; journal-lmnp.js écrit chaque ligne, sort sans_justificatif { comptees, total, non_comptees, refusees } ; _compta_journal_lmnp.js range base-journal-lmnp:<an>. Statuts des jambes : compta/faits/journal.js (« prouve », « reliee », « a-prouver »). Le lot SJ-2 entier (route comprise) a eu deux avis « non » avant le code : redécoupé, ce morceau ne porte que le calcul",
+ "methode": "1) sans-justificatif.js : les contrôles de commun() et aCompter() qui ne dépendent que de la ligne deviennent des fonctions appelées par le juge ET par l'examen (jamais recopiées) ; l'ordre et les codes des refus du juge ne changent pas. examen(u, datePayee), pour chaque débit « pièce attendue » que le journal traite (lignes entières et parts de carte) : { ligne, code, refus_compter, plafond, tranchee }. code = premier refus commun aux deux choix, plus « libelle-absent » (libellé non fourni ; le juge, lui, dit « ligne-changee ») ; null si l'utilisateur peut trancher. refus_compter = refus de « compter » que la ligne impose quelle que soit la réponse, dans l'ordre du juge : logement-a-dire (liste des biens absente, ou bien de la ligne inconnu de cette liste, « commun » compris), part-privee (bien de la ligne à quote-part, ou liste des quotes-parts absente), nature-contraire, deja-en-charge-possible ; sinon null. plafond = vrai si le montant interdit les natures à plafond. tranchee = une décision existe.\n2) Sortie sans_justificatif.examinees : ces lignes, une fois chacune, sans montant ni libellé ajoutés.\n3) Sortie sans_justificatif.attente : toutes les jambes au DÉBIT du 471, quelle que soit l'origine de l'écriture (banque, ou achat de carte écrit en « od »), nombre et total par cause : « examinee » (unité de la liste ; la source d'une ligne entière et son unité #0 sont la même), « annulee » (achat annulé, soldé par son crédit), sinon « autre » avec la raison écrite sur la jambe, ou « sans-raison ». Contrôle : somme = balance du 471 au débit ; sinon attente = null et code « attente-incoherente ».\n4) Sortie sans_justificatif.charges, centimes, débit moins crédit des jambes de classe 6 : prouve = « prouve » et « reliee » ; sans_justificatif = jambes dont la source est dans comptees (la source d'une ligne entière et son unité #0 sont la même), additionnées à part, par une fonction pure exportée et testée seule ; a_prouver = les autres « a-prouver ». Contrôles indépendants : sans_justificatif = total déjà calculé par le juge ; somme des trois = classe 6 de la balance ; aucun statut inconnu. Un seul faux : charges = null et code « charges-incoherentes ». Un chiffre peut être négatif (avoirs, charges d'avance) ; « à prouver » comprend dotations, intérêts, gérants et plateformes : ce n'est pas « sans papier ».\n5) Fraîcheur : sources reçoit lignes_sha = empreinte des identifiants et libellés de base-banque lus pour ce calcul (verdicts_sha, decisions_sha, clé du jeu classement et versions y sont déjà) ; aucune date « maj » dans sources, pour garder « mêmes sources = rien d'écrit ».\n6) Bloc de réglages absent : examinees = null et sans_justificatif.code = « reglages-absents », les lignes « pièce attendue » restent dans attente (« autre », leur raison) ; charges calculées. Seules VERSION_JOURNAL_LMNP et VERSION_BRANCHEMENT montent ; VERSION_DECISIONS ne change pas (des décisions rangées deviendraient illisibles). Taille : environ 50 Ko au plus par an.\nHors lot : trace des mails (SJ-2b), route (SJ-2c), écran (SJ-3), « Ce n'est pas celui-là » pour un document possible (la ligne garde papier-possible).\nLes codes attente-incoherente et charges-incoherentes entrent dans raisons et dans la liste fermée de journal-message.js.",
+ "preuve_de_fin": "Un test au moins par cas, écrit avant le code. Journal rejoué sans décision et avec décisions, code d'avant contre code d'après : écritures, balance, comptees, non_comptees, refusees et raisons identiques. Pour chaque ligne examinée avec code et refus_compter null, une décision bien remplie est acceptée par le juge ; avec un code, refusée du même code (sauf libelle-absent, refusé ligne-changee). Après la mise en ligne, sans rien écrire : pour 2025, la somme des causes de attente = débit du 471 de la balance, et les trois chiffres font la classe 6 de la balance",
+ "cas_reels": [
+  {
+   "cas": "Dépense sans facture, règle connue, logement inconnu",
+   "attendu": "code null, refus_compter null, plafond faux",
+   "piege": false
+  },
+  {
+   "cas": "Part d'un paiement de carte détaillé, achat dans l'année",
+   "attendu": "examinée sous son identifiant de part, code null",
+   "piege": false
+  },
+  {
+   "cas": "Achat de carte de l'année d'avant (écrit au compte de l'exploitant, pas au 471)",
+   "attendu": "code autre-annee ; dans examinees, dans aucune cause de attente",
+   "piege": true
+  },
+  {
+   "cas": "Dépense déjà tranchée : comptée, pas comptée ou refusée",
+   "attendu": "toujours dans examinees, tranchee vrai, même code qu'avant la décision",
+   "piege": true
+  },
+  {
+   "cas": "Montant au-dessus du plafond des petites fournitures",
+   "attendu": "plafond vrai : fournitures et réparation interdites, les autres natures restent ; pas de refus_compter",
+   "piege": true
+  },
+  {
+   "cas": "Impôt, prêt, logement connu à part privée, même montant déjà en charge",
+   "attendu": "code null, refus_compter dit la raison ; « ne pas compter » reste permis",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement dans les 90 jours, papier possible, verdict absent ou double",
+   "attendu": "code du refus",
+   "piege": true
+  },
+  {
+   "cas": "Libellé absent de la banque rangée",
+   "attendu": "code libelle-absent ; une décision sur cette ligne reste refusée ligne-changee",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque présente deux fois à l'identique",
+   "attendu": "code ligne-inconnue, une seule fois dans examinees",
+   "piege": true
+  },
+  {
+   "cas": "Compte d'attente avec d'autres lignes : règle incohérente, prêt inconnu, pièce reliée sans compte, détail de carte illisible",
+   "attendu": "comptées « autre » avec leur raison ; somme des causes = débit du 471 de la balance",
+   "piege": true
+  },
+  {
+   "cas": "Charge reliée à sa facture, charge prouvée par règle, charge à prouver, dépense validée, avoir au crédit",
+   "attendu": "prouvé = prouve et reliee, moins l'avoir de même statut ; sans justificatif à part ; à prouver sans la dépense validée ; somme = classe 6 de la balance",
+   "piege": true
+  },
+  {
+   "cas": "Aucune dépense « pièce attendue »",
+   "attendu": "examinees vide (liste), charges calculées",
+   "piege": true
+  },
+  {
+   "cas": "Réglages d'une autre personne sans bloc sans_justificatif",
+   "attendu": "examinees null, code reglages-absents ; lignes toujours dans attente ; charges calculées ; écritures inchangées",
+   "piege": true
+  },
+  {
+   "cas": "Achat annulé puis crédité (débit au 471, statut « reliee », sans raison)",
+   "attendu": "cause « annulee », à part, jamais dans examinees",
+   "piege": true
+  },
+  {
+   "cas": "Bien de la ligne « commun » ou inconnu des réglages, ou liste des biens absente",
+   "attendu": "refus_compter logement-a-dire",
+   "piege": true
+  },
+  {
+   "cas": "Décision dont la facture est reliée depuis",
+   "attendu": "ligne absente de examinees, décision dans refusees « papier-retrouve »",
+   "piege": true
+  },
+  {
+   "cas": "Même contenu de la banque, rangé de nouveau avec une nouvelle date, liens et verdicts refaits",
+   "attendu": "rien d'écrit, « déjà rangé »",
+   "piege": true
+  },
+  {
+   "cas": "Total du juge faussé (test : jambe comptée retirée)",
+   "attendu": "charges null, code charges-incoherentes",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "décisions illisibles : arrêt « decisions-illisibles » comme en SJ-1 ; statut de jambe inconnu ou somme fausse : charges null et code, jamais un chiffre",
+  "service_sature": "lecture en échec : « lecture-ratee » comme aujourd'hui, rien d'écrit, le journal d'avant reste",
+  "donnee_absente": "libellé, verdict, quotes-parts ou réglages absents : code dit sur la ligne, jamais « peut être tranchée »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents a200affd8eec08f02 (premier avis « non », aucun grave, 5 moyens corrigés) et a8d0fc4369ed27da6 (avis final)",
+  "verdict": "pro",
+  "avis": "Les cinq points moyens du premier avis sont réglés : aucune date dans les sources, contrôles des charges indépendants, débit annulé et achats de carte couverts, refus du logement dans l'ordre du juge. Aucun grave. Cas et pannes suffisants. Corrections demandées et faites dans cette fiche : versions à monter nommées, codes ajoutés à la liste fermée, équivalence ligne entière et unité #0 écrite, fonction des charges testée seule, cas de la nouvelle date avec liens et verdicts refaits."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot SJ-1 (juge des décisions) codé, relu pro deux fois, commité avant celui-ci sur la même branche ; oui écrit de Franck aux 4 écrans ; le lot SJ-2 entier refusé deux fois avant le code a été redécoupé"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil auteur de journal-lmnp.js et _compta_journal_lmnp.js a répondu le 23/12 : aucun lot en cours dessus ; branches distantes regardées de nouveau avant l'envoi en recette"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée nouvelle ni lecture de plus en base : le journal lit déjà banque, verdicts et décisions ; tests sur des lignes inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Changer un chiffre existant : code d'avant contre code d'après sur des journaux inventés au hasard ; afficher un faux total : contrôles indépendants, sinon null et code ; base pleine : 50 Ko au plus par an"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le robot de nuit réécrit le journal sans les champs nouveaux ; aucune décision n'est écrite par ce lot"
+  }
+ }
+}

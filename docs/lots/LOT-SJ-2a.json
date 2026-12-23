@@ -1,0 +1,134 @@
+{
+ "lot": "SJ-2a",
+ "objet": "Le journal LMNP range les dépenses à trancher, les causes du compte d'attente et les trois chiffres des charges",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "a124b70b438c16df7, puis af263f2c318ef3af7",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "e82a205f728f76ce5729c9a5886d389d05e68264",
+ "relu": "ddd12f66a7a379a56fae7fcad87bfa18981fa63a",
+ "rapport": "docs/lots/LOT-SJ-2a-relecture.md",
+ "rapport_sha256": "25c7c51fda0da6fe61255ed065aaab0d6762a60ea783d692ce2b5aa72c7be31d",
+ "regles_comptables": [
+  "lmnp-sans-justificatif"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans",
+    "fait": false,
+    "raison": "Pas encore : l'utilisateur ne peut rien valider tant que l'enregistrement (SJ-2d) et l'écran (SJ-3) ne sont pas en ligne"
+   },
+   {
+    "demande": "Coordinateur, 23/12/2026 : la dépense compte dans les totaux, à part, jamais « prouvé »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « trois chiffres : prouvé (preuve ou facture reliée), sans justificatif et à prouver font la classe 6 ; avoir déduit » ; « exploitant : une dépense écartée quitte l'attente sans entrer dans les charges »"
+   },
+   {
+    "demande": "Ce lot : le journal range la liste des dépenses à trancher et les trois chiffres de l'écran ; aucune route, aucun écran, aucun chiffre existant changé",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « dépense sans facture, logement inconnu : peut être tranchée ; aucun montant ni libellé dans la liste » ; « trois chiffres : prouvé (preuve ou facture reliée), sans justificatif et à prouver font la classe 6 ; avoir déduit » ; « réglages sans bloc sans_justificatif : liste absente et dite, écritures et chiffres inchangés »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Dépense sans facture, règle connue, logement inconnu",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « dépense sans facture, logement inconnu : peut être tranchée ; aucun montant ni libellé dans la liste »"
+   },
+   {
+    "cas": "Part d'un paiement de carte détaillé, achat dans l'année",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « parts de carte : achat de l'année tranchable ; achat de l'année d'avant examiné mais hors du compte d'attente ; date illisible »"
+   },
+   {
+    "cas": "Achat de carte de l'année d'avant (écrit au compte de l'exploitant, pas au 471)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « parts de carte : achat de l'année tranchable ; achat de l'année d'avant examiné mais hors du compte d'attente ; date illisible »"
+   },
+   {
+    "cas": "Dépense déjà tranchée : comptée, pas comptée ou refusée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « dépense déjà tranchée : comptée, écartée ou refusée, elle reste dans la liste avec le même code »"
+   },
+   {
+    "cas": "Montant au-dessus du plafond des petites fournitures",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « plafond des petites fournitures : seules les natures à plafond sont interdites »"
+   },
+   {
+    "cas": "Impôt, prêt, logement connu à part privée, même montant déjà en charge",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « « compter » impossible d'avance : raison dite, « ne pas compter » reste permis »"
+   },
+   {
+    "cas": "Remboursement dans les 90 jours, papier possible, verdict absent ou double",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « choix impossible : remboursement, papier possible, recherche absente ou en double, libellé absent »"
+   },
+   {
+    "cas": "Libellé absent de la banque rangée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « choix impossible : remboursement, papier possible, recherche absente ou en double, libellé absent »"
+   },
+   {
+    "cas": "Ligne de banque présente deux fois à l'identique",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « ligne présente deux fois à l'identique : une seule fois dans la liste, jamais tranchable »"
+   },
+   {
+    "cas": "Compte d'attente avec d'autres lignes : règle incohérente, prêt inconnu, pièce reliée sans compte, détail de carte illisible",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « compte d'attente : autres causes comptées avec leur raison ; achat annulé à part »"
+   },
+   {
+    "cas": "Charge reliée à sa facture, charge prouvée par règle, charge à prouver, dépense validée, avoir au crédit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « trois chiffres : prouvé (preuve ou facture reliée), sans justificatif et à prouver font la classe 6 ; avoir déduit »"
+   },
+   {
+    "cas": "Aucune dépense « pièce attendue »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « aucune dépense « pièce attendue » : liste vide, chiffres calculés ; avoir seul : chiffre négatif »"
+   },
+   {
+    "cas": "Réglages d'une autre personne sans bloc sans_justificatif",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « réglages sans bloc sans_justificatif : liste absente et dite, écritures et chiffres inchangés »"
+   },
+   {
+    "cas": "Achat annulé puis crédité (débit au 471, statut « reliee », sans raison)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « compte d'attente : autres causes comptées avec leur raison ; achat annulé à part »"
+   },
+   {
+    "cas": "Bien de la ligne « commun » ou inconnu des réglages, ou liste des biens absente",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « « compter » impossible d'avance : raison dite, « ne pas compter » reste permis »"
+   },
+   {
+    "cas": "Décision dont la facture est reliée depuis",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « facture reliée depuis la décision : hors de la liste, décision refusée « papier-retrouve » »"
+   },
+   {
+    "cas": "Même contenu de la banque, rangé de nouveau avec une nouvelle date, liens et verdicts refaits",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « base : liste et chiffres rangés avec le journal ; même contenu à une nouvelle date = rien d'écrit ; libellé changé = recalculé »"
+   },
+   {
+    "cas": "Total du juge faussé (test : jambe comptée retirée)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-2.test.js : « chiffres faux ou statut inconnu : aucun chiffre rendu, code dit »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-2.test.js : « base : lecture ratée = rien d'écrit ; décisions illisibles = arrêt dit, aucun chiffre » ; « chiffres faux ou statut inconnu : aucun chiffre rendu, code dit »",
+   "service_sature": "tests/sans-justificatif-2.test.js : « base : lecture ratée = rien d'écrit ; décisions illisibles = arrêt dit, aucun chiffre »",
+   "donnee_absente": "tests/sans-justificatif-2.test.js : « choix impossible : remboursement, papier possible, recherche absente ou en double, libellé absent » ; « réglages sans bloc sans_justificatif : liste absente et dite, écritures et chiffres inchangés »"
+  },
+  "tests": "npm test sur ff657a0 (fusion avec la recette) : 8 522 tests, 8 321 réussis, 0 échec, 201 sautés comme avant ; syntaxe, tsc et eslint propres",
+  "retour_arriere": "git revert ; le journal se recalcule au passage suivant, aucune autre clé touchée",
+  "controle_en_ligne": "après le passage de nuit du robot « Classement », sans rien écrire : pour 2025, somme des causes = débit du 471 de la balance ; les trois chiffres font la classe 6"
+ }
+}
