@@ -127,52 +127,67 @@
     {
       "id": "chelsy-dat-classement",
       "date": "2026-12-21",
-      "choix": "Dépôt à terme : classement en disponibilités ou en valeurs mobilières de placement selon sa convention (à prouver tant que la convention n'est pas rangée)",
-      "source": "",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+      "choix": "Dépôt à terme : classement non arrêté tant que la convention (durée, retrait anticipé) n'est pas lue : disponibilités (subdivision du compte 512), valeurs mobilières de placement ou créances assimilées (compte 508), ou immobilisation financière ; le classement et les intérêts courus du cabinet restent « à prouver » et ne sont pas modifiés",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025) art. 1215-51 (compte 512) et liste des comptes (compte 508)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E6",
+      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Pour chaque compte bancaire dont elle est titulaire, l'entité utilise une subdivision distincte du compte 512 « Banques ».",
+      "premiere_annee": "2025"
     },
     {
       "id": "chelsy-sci-compte",
       "date": "2026-12-21",
-      "choix": "Avance de la société à une SCI dont elle est associée : créance rattachée à une participation (267) ou compte 451, pas 455 (comptes des associés de la société elle-même) ; le compte du cabinet reste « à prouver »",
-      "source": "",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+      "choix": "Créance de la société sur une SCI dont elle est associée (quotes-parts de résultat attribuées non versées, avances) : jamais en 455, qui enregistre les fonds mis à la disposition de la société par ses propres associés ; en 267 seulement si un prêt octroyé est prouvé (convention) ou si la somme est un versement obligatoire de fonds supplémentaires non inscrit au capital (statuts ou appel de fonds lus) ; sinon en compte de tiers (451 ou 467, à prouver) ; tant que la nature n'est pas prouvée, le compte du cabinet reste « à prouver » et le montant n'en dépend pas",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025) art. 1214-45 (comptes 451 et 455) et art. 1212-26 (compte 267)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E6",
+      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Le compte 455 « Associés - Comptes courants » enregistre à son crédit le montant des fonds mis ou laissés temporairement à la disposition de l'entité par les associés.",
+      "premiere_annee": "2025"
     },
     {
       "id": "chelsy-notaire-provision",
       "date": "2026-12-21",
-      "choix": "Provision sur frais versée au notaire pour un achat non réalisé et consommée (somme gardée = provision imprimée, rien restitué, dernier relevé de l'exercice sans solde créditeur) : charge de l'exercice au compte de config od.notaire.charge (6354, comme le cabinet), contrepartie 467 ; sinon « à prouver »",
-      "source": "PCG (règlement ANC 2014-03) art. 213-8 : les frais d'acquisition ne s'ajoutent qu'au coût d'une immobilisation acquise ; achat non réalisé = aucune immobilisation, frais en charge",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+      "choix": "Provision sur frais versée au notaire pour un achat non réalisé et consommée (conditions : achat non réalisé établi, provision imprimée, rien restitué, dernier relevé de l'exercice sans solde créditeur) : charge de l'exercice, contrepartie 467 ; le compte de config od.notaire.charge (6354, comme le cabinet) reste « à prouver » tant que le décompte du notaire n'établit pas la nature des frais (droits et timbre, ou honoraires et frais d'actes) ; hors ces conditions, « à prouver »",
+      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025) art. 511-1 (dépenses à comptabiliser en charges) et art. 213-8 (frais d'actes rattachés au seul coût d'une acquisition)",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E6",
+      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Les dépenses qui ne répondent pas aux conditions cumulées de définition et de comptabilisation des actifs et qui ne sont pas attribuables au coût d’acquisition ou de production tels que définis aux articles 211-1 à 211-8 et 212-1 suivants, doivent être comptabilisées en charges sous réserve des dispositions prévues aux articles 212-9 à 212-11.",
+      "premiere_annee": "2025"
     },
     {
       "id": "chelsy-don-reintegre",
       "date": "2026-12-22",
       "choix": "Don à un organisme (charge du compte de don de config od.don, montant de l'OD du journal reliée au reçu) réintégré en 330 (2033-B) ; réduction mécénat : rien à déduire en 350 tant qu'aucune réduction n'est trouvée en 695 / 699 au journal (ligne 350 à 0 lue sur la balance, lot C2-3a1) ; imputation ou report à déterminer quand le résultat fiscal sera prouvé ; organisme éligible et parrainage à vérifier sur le reçu lu par programme",
-      "source": "CGI art. 238 bis, 8 : les versements effectués au titre de cet article ne sont pas déductibles pour la détermination du bénéfice imposable",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+      "source": "CGI art. 238 bis, 8 (Légifrance, LEGIARTI000051217200) ; BOI-BIC-RICI-20-30-10-20-20210203 § 100",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E6",
+      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2026-07-10",
+      "passage": "Les versements effectués au titre du présent article ne sont pas déductibles pour la détermination du bénéfice imposable.",
+      "premiere_annee": "2025"
     },
     {
       "id": "chelsy-corrections-qp-sci",
       "date": "2026-12-22",
       "choix": "Corrections fiscales des quotes-parts de SCI à l'IR (2033-B) : quote-part du résultat de l'exercice de la SCI clos en N réintégrée en 330 (bénéfice) ou déduite en 350 (perte) ; quote-part de N-1 passée au journal en N déduite en 350 (produit) ou réintégrée en 330 (charge) ; montant N = ligne 28 de la 2072 de la SCI (résultat fiscal de l'associé, lot chelsyC2-rf28), jamais le résultat comptable ; montant N-1 = OD du journal ; lignes et cases « à prouver » tant que l'imposition en N-1 (2033-B N-1) et le PV d'affectation de l'AG de N sur les comptes N-1 ne sont pas lus",
-      "source": "CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20 § 260-270 (part imposable au titre de l'exercice de clôture de la société de personnes)",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »"
+      "source": "CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20-20120912 § 260 et 270 ; BOI-BIC-BASE-10-20-10-20210512 § 110 et 130",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E6",
+      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2012-09-12",
+      "passage": "Dans les sociétés de personnes et assimilées relevant de l'impôt sur le revenu, la part des bénéfices sociaux qui revient à chaque associé doit être regardée comme étant acquise dès la clôture de chaque exercice.",
+      "premiere_annee": "2025"
     },
     {
       "id": "chelsy-quotes-parts-sci",
@@ -262,6 +277,19 @@
       "relecteur": "agent a02de06b622933a6a",
       "rapport": "docs/lots/LOT-A27c-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-zero-cabinet",
+      "date": "2026-12-23",
+      "choix": "Une case de la liasse à 0 dont les comptes n'ont aucune écriture ni à-nouveau au FEC, ou aucun compte, n'est connue à 0 que par la comptabilité du cabinet : c'est un élément d'origine interne, qui ne prouve pas seul la clôture. Statut « lu-cabinet », jamais « prouvée », tant qu'une source indépendante (relevés, pièces, papiers du gérant) ne dit pas 0. Le bilan d'ouverture repris de l'an dernier prouve l'ouverture, pas la clôture.",
+      "source": "NEP 500 § 6 (arrêté du 19 juillet 2006) ; PCG art. 112-2",
+      "date_texte": "2006-07-19",
+      "passage": "« les éléments collectés d'origine externe sont plus fiables que ceux d'origine interne »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a01d65f4808a054e3",
+      "rapport": "docs/lots/LOT-A22a-relecture.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }

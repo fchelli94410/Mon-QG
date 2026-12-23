@@ -37,7 +37,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
 12. ✅ Conciergerie d'Arles : [montant] « perçu » non détaillé.
    - Fini quand : détail trouvé dans les documents rangés et égal au centime, sinon « à prouver ».
 ### A3. Factures (ce qui sort) — 256 rangées, 111 reliées, 145 restantes
-16. ✅ (après 73) Règle de repli écrite (ordre de Franck 21/12) : dépense sans pièce ni règle = non déduite ; recette sans pièce = comptée. Faite en premier : les actions 13 à 15 l'utilisent. Prévu : 21/12. Réel : 21/12.
+16. ⬜ (après 73) Règle de repli écrite (ordre de Franck 21/12) : dépense sans pièce ni règle = non déduite ; recette sans pièce = comptée. Faite en premier : les actions 13 à 15 l'utilisent. Prévu : 21/12. Réel : 21/12.
    - Fini quand : code + test bloquant ; chaque ligne concernée listée « à prouver » avec la raison ; compteur des lignes en repli affiché.
 13. ✅ Relier les factures de gérants (Poulet, Baltard) aux lignes des comptes rendus (lot 35 relu « pro », en recette le 21/12) ; rejouée avec la règle 16 une fois en ligne. Prévu : 21/12. Réel : 22/12.
    - Fini quand : chaque pièce des biens gérés = reliée à une ligne de compte rendu au centime par une règle nommée, OU « à prouver » avec la raison (liste fermée) ; 0 pièce sans statut ; compteur avant/après.
@@ -82,7 +82,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : dotation déduite ≤ loyers − autres charges, calculée par le programme ; ARD au 31/12/2025 = ARD 2024 lus + différé 2025 ; = 2033-B et tableau déposés, ou écart avec cause.
 60. ✅ Déficits BIC non professionnels (10 ans, CGI art. 156 I 1° ter). Prévu : 23/12. Réel : 22/12.
    - Fini quand : tableau par année d'origine lu sur la liasse ou l'avis 2024 ; imputation 2025 = cases déposées ; reste = report 2026 ; 0 ligne sans source.
-61. ⬜ Statut LMNP ou LMP (CGI art. 155 IV) et affiliation SSI (CSS L613-1). Prévu : 23/12.
+61. ✅ Statut LMNP ou LMP (CGI art. 155 IV) et affiliation SSI (CSS L611-1, 6°). Prévu : 23/12. Réel : 23/12.
    - Fini quand : après 39 ; le programme calcule les deux tests depuis les recettes de A2 et les revenus d'activité du foyer 2025 lus sur la déclaration déposée et l'avis (action 39) ; écrit « LMNP/LMP » et « SSI oui/non » avec l'article ; valeur absente = « à prouver » ; test « 0 statut vide ».
 62. ✅ Formulaire 2031 (identification, régime, résultat fiscal, déficits). Prévu : 23/12. Réel : 22/12.
    - Fini quand : chaque case imprimée de la 2031 déposée est dans la liste N, avec un statut.
@@ -183,13 +183,13 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : modèle du bloc D, cases N/N ; format de dépôt (saisie ou EDI) écrit avec sa source.
 ---------------------------------------------------------------
 ## F. OUTIL FINI (écrans, robots, sécurité, mises à jour)
-67. 🔶 Action 0 du bloc F : inventaire de l'existant (fichiers api, écrans, robots, outils du connecteur) avec « gardée / refaite / abandonnée » et la raison. Prévu : 22/12 (en parallèle).
+67. ✅ Action 0 du bloc F : inventaire de l'existant (fichiers api, écrans, robots, outils du connecteur) avec « gardée / refaite / abandonnée » et la raison. Prévu : 22/12 (en parallèle).
    - Fini quand : inventaire en config ; test qui échoue si un fichier ou un outil manque ou n'a pas de statut ; « abandonnée » = robot désactivé ou fichier retiré, vérifié par le programme.
 68. ✅ Tableau « travail pro » (14 métriques, demande de Franck 21/12 10 h 35) : docs/TABLEAU-PRO.md généré par scripts/tableau-pro.mjs. Prévu : 21/12. Réel : 21/12.
    - Fini quand : en ligne ; test bloquant « métrique rouge sans raison écrite » ; une action ✅ qui change fait échouer la recette.
 69. ⬜ Métriques du tableau lues dans la base (rapprochement par compte et par mois, débit = crédit, doublons, lignes avec pièce ou « à prouver », compteur non régressif, robots, sauvegarde). Prévu : 23/12.
    - Fini quand : les métriques 10 à 14 sont mesurées par programme (plus « non mesuré ») et mises à jour par le robot de nuit.
-70. ⬜ Source de vérité unique : REFERENCE et feuille de route dans le dépôt, sans montants ; CLAUDE.md, lire_en_premier et les skills les citent. Prévu : 23/12.
+70. ✅ Source de vérité unique : REFERENCE et feuille de route dans le dépôt, sans montants ; CLAUDE.md, lire_en_premier et les skills les citent. Prévu : 23/12. Réel : 23/12.
    - Fini quand : test bloquant qui vérifie ces renvois ; copie du dépôt (docs/FEUILLE-DE-ROUTE.md) = cette version sans montants, différence vide hors montants.
 48. ⬜ Écran « X justes sur Y » par entité et année ; un clic sur un chiffre = ligne de banque + pièce. Prévu : 05/01/2027.
    - Fini quand : chaque case de chaque liasse s'ouvre sur sa preuve en moins de 5 s (test d'écran).

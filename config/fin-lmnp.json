@@ -847,6 +847,20 @@
       "aucun-avis": "aucun avis d'impôt rangé pour l'exercice"
     }
   },
+  "charges_avance": {
+    "regle": "Lot A24d (action 24, 23/12/2026) : charges payées d'avance (486), compta/preuves/charges-avance.js. Une mention trouvée sur la page de la pièce la met « à part » : le montant ne correspond pas à la seule période imprimée. types : types de pièces visés (absent = tous) ; les conditions générales d'assurance citent « travaux », d'où la limite aux appels de fonds.",
+    "mentions": [
+      { "motif": "kwh|m³|(?<![a-z0-9])m3(?![a-z0-9])", "raison": "abonnement et consommation mêlés" },
+      { "motif": "travaux|(?<![a-z])alur(?![a-z])|ancien solde|(?:solde|montant|total|reste) impay[ée]|impay[ée]s? (?:ant[ée]rieur|pr[ée]c[ée]dent)|solde ant[ée]rieur|solde pr[ée]c[ée]dent|report|arri[ée]r[ée]|trop[- ]per[çc]u|(?<![a-z])avoir(?![a-z])|r[ée]gularisation|cr[ée]diteur|en votre faveur", "types": ["appel-fonds"], "raison": "montant de la période non isolé (fonds, travaux, solde antérieur, avoir ou régularisation)" },
+      { "motif": "(?<![a-z])alur(?![a-z])|fonds (?:de )?travaux|ancien solde|(?:solde|montant|total|reste) impay[ée]|impay[ée]s? (?:ant[ée]rieur|pr[ée]c[ée]dent)|solde ant[ée]rieur|solde pr[ée]c[ée]dent|report de solde|arri[ée]r[ée]s?(?![a-zé])|trop[- ]per[çc]u|montant de l['’]avoir|avoir n[°o]|r[ée]gularisation de charges", "types": ["facture", "ticket", "avis-impot", "assurance"], "raison": "montant de la période non isolé (solde antérieur, arriéré, avoir ou régularisation)" },
+      { "motif": "garantie[^\\n]{0,25}\\d{1,2}[/.-]\\d{1,2}[/.-]\\d", "types": ["facture", "ticket"], "raison": "période d'une garantie, pas d'un service" },
+      { "motif": "studio\\s*(?:et|\\+|&)|lots?\\s*(?:n[°o]s?\\s*)?\\d+\\s*(?:et|\\+|,|&)\\s*(?:lots?\\s*)?(?:n[°o]\\s*)?\\d+", "raison": "part à prouver : plusieurs lots sur la page" }
+    ],
+    "cause_non_passee": "charge payée d'avance non passée par le cabinet, à prouver",
+    "cause_differente": "charges payées d'avance du FEC différentes du calcul sur les pièces, à prouver",
+    "cause_ouverture": "effet d'ouverture de l'exercice précédent non chiffré : écart à ne pas porter au résultat en l'état",
+    "cause_dettes": "à prouver : dettes de fin d'année non calculées par l'appli ; solde du FEC non vérifié, des dettes connues peuvent y manquer"
+  },
   "dotations": {
     "version": "dotations-1",
     "regle": "Lot A28a (action 28) : dotation de chaque immobilisation du tableau du cabinet recalculée en jours réels (choix lmnp-prorata-jours, config/decisions-compta.json), comparée à la dotation du cabinet (360 jours). Trois sommes jamais mélangées : prouvé (achat prouvé, mise en service déclarée avec sa source, durée sourcée), égal au cabinet (bien entré avant l'exercice, base à prouver), à prouver. Une ligne sans montant rend « à prouver » et le total absents.",
