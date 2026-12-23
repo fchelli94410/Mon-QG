@@ -1,0 +1,126 @@
+{
+ "lot": "journaux-pieces-2",
+ "objet": "Fiches des pièces, lecture et voie lente : plus de texte privé dans les journaux publics de GitHub",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a39ca3c62d7cb3439",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "4b9bae95f2cf5c4cc70e45ca3dacacfa9891e20f",
+ "relu": "9acef5b5d914321437efb8d310f673b8d7b6ab0e",
+ "rapport": "docs/lots/LOT-journaux-pieces-2-relecture.md",
+ "rapport_sha256": "318f65da5a1d802ebda2e479f71658a775a51aebe481a6ca090411c21541517c",
+ "fin": {
+  "points": [
+   {
+    "demande": "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : Fiches des pièces, second morceau (la lecture)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout », tests/journaux-publics-robots.test.js « lecture des fichiers : nombres vrais » et tests/journaux-publics-robots.test.js « voie lente lancée en entier » ; aucun robot rallumé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Refus « ia indisponible (gemini-2.5-flash 429, gemma-3-27b-it 503, claude 400 credit balance is too low) »",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « refus de l’IA : modèles et codes connus seulement »"
+   },
+   {
+    "cas": "Refus gemma-4-26b-a4b-it délai, gemma-3n-e4b-it 503, gemini en pause, claude sans clé, claude réponse sans JSON, aucune réponse",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « refus de l’IA : modèles et codes connus seulement »"
+   },
+   {
+    "cas": "Refus de la voie lente : « ia indisponible (lecture lente : claude 429) », ou sans raison",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « refus de l’IA : modèles et codes connus seulement »"
+   },
+   {
+    "cas": "Refus avec une phrase libre privée, des virgules, un nom de modèle inconnu, une fin coupée",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « refus de l’IA : modèles et codes connus seulement »"
+   },
+   {
+    "cas": "Erreurs illisible, quarantaine : trop gros, trop long 1, en cours 1, lecture : message brut privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « lecture des fichiers : nombres vrais »"
+   },
+   {
+    "cas": "Texte privé qui commence par un motif ou contient 429",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « lecture des fichiers : nombres vrais »"
+   },
+   {
+    "cas": "Lot où l'IA refuse la moitié, 3 lots de suite, 40 refus, pile finie avec pièces à reprendre",
+    "fait": true,
+    "preuve": "tests/pieces-reprise.test.js et tests/pieces-lent.test.js « D399 » ; 800 suites comparées par le relecteur"
+   },
+   {
+    "cas": "3 passages de suite sans fiche nouvelle",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « « lues » ou « aReprendre » qui n’est pas un entier » et 800 suites comparées par le relecteur"
+   },
+   {
+    "cas": "lues ou aReprendre reçu en texte, en décimal ou absent",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « « lues » ou « aReprendre » qui n’est pas un entier »"
+   },
+   {
+    "cas": "Voie lente : liste refusée avec un message privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente lancée en entier »"
+   },
+   {
+    "cas": "Voie lente : OneDrive a répondu 400, pas de lien, trop gros, hors de la pile",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente : ligne du journal »"
+   },
+   {
+    "cas": "Voie lente : téléchargement coupé, code Node connu ou inconnu",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente : ligne du journal » et tests/pieces-lent.test.js"
+   },
+   {
+    "cas": "Voie lente : erreur de fiche avec un nom de fichier, ou Mon QG en 500 avec un message privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente : ligne du journal » et tests/journaux-publics-robots.test.js « voie lente lancée en entier »"
+   },
+   {
+    "cas": "Voie lente : 2 refus de l'IA de suite",
+    "fait": true,
+    "preuve": "tests/pieces-lent.test.js « arrêt après 2 refus de suite »"
+   },
+   {
+    "cas": "Voie lente : plantage hors des essais protégés (dossier temporaire impossible, promesse rejetée)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente lancée en entier » (trois plantages)"
+   },
+   {
+    "cas": "Voie lente : scripts/public.sh absent ou cassé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente : ligne du journal » ; étape sans public.sh jouée à la main par le relecteur"
+   },
+   {
+    "cas": "Nom d'outil tapé à la main avec un texte privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « voie lente lancée en entier » (outil tapé à la main)"
+   },
+   {
+    "cas": "Passage normal : suivis, à jour, lues, restants, pile, fiches",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « lecture des fichiers : nombres vrais » et tests/journaux-publics-robots.test.js « voie lente : ligne du journal »"
+   },
+   {
+    "cas": "Réponse illisible, HTML, 500, coupée, types inattendus",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « voie lente lancée en entier »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « voie lente lancée en entier »",
+   "service_sature": "tests/pieces-reprise.test.js et tests/journaux-publics-robots.test.js « refus de l’IA : modèles et codes connus seulement »",
+   "donnee_absente": "tests/journaux-publics-robots.test.js « lecture des fichiers : nombres vrais » (champ absent) et tests/journaux-publics-robots.test.js « « lues » ou « aReprendre » qui n’est pas un entier »"
+  },
+  "tests": "Suite complète le 23/12/2026 sur 9acef5b5 : 7207 tests réussis, 0 échec, 140 sautés comme avant ; eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Robot coupé : au rallumage, sur feu vert du fil sécurité, premier journal public lu en entier"
+ }
+}
