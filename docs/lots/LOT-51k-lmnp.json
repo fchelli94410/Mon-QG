@@ -1,0 +1,121 @@
+{
+  "lot": "51k-lmnp",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agents indépendants a742074bf91c13dae et a5aa80bc481a0e4be",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier neuf choix LMNP : usage privé partiel, clé de part privée, part d'un prêt selon le prix de l'acte, dettes à plus d'un an, prêt hors bilan, part de taxe foncière d'un lot, facture due à la clôture, limite 39 C, affiliation sociale du loueur",
+        "fait": false,
+        "raison": "sept choix sur neuf découpés (80 essais, tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle ») ; limite 39 C et part de taxe foncière mises de côté après deux refus en relecture chacune, intérêts courus retirés avant le code ; repris au lot 51l-repris"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture d'un gérant",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Facture payée le 31 décembre même",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix facture due)"
+      },
+      {
+        "cas": "Rabais accordé (709 au débit)",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, essai A59-6 bis (sans ligne au tableau : choix 39 C mis de côté)"
+      },
+      {
+        "cas": "Dépense du propriétaire refacturée au locataire",
+        "fait": false,
+        "raison": "choix de la limite 39 C mis de côté après deux refus en relecture, repris au lot 51l-repris"
+      },
+      {
+        "cas": "Franchise dont les intérêts sont ajoutés au capital en janvier, après la clôture",
+        "fait": true,
+        "preuve": "tests/compta-lotA27.test.js, essai 27 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Intérêts différés encore dus à la fin de l'exercice suivant",
+        "fait": true,
+        "preuve": "tests/compta-lotA27.test.js, essai 27 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Comptes 704, 705, 707 et 709, et comptes voisins 703, 740, 751 et 791",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, essai A59-6 bis (sans ligne au tableau : choix 39 C mis de côté)"
+      },
+      {
+        "cas": "Case déposée différente de la méthode",
+        "fait": true,
+        "preuve": "tests/compta-lotA59.test.js, essai A59-12 (sans ligne au tableau : choix 39 C mis de côté)"
+      },
+      {
+        "cas": "Exercice dont la règle du statut n'est pas relue",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js, essai A5c3 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Part de prêt ou de taxe foncière absente, non réduite ou plus grande que 1",
+        "fait": false,
+        "raison": "part de prêt faite (pannes vues) ; part de taxe foncière mise de côté après deux refus en relecture, reprise au lot 51l-repris"
+      },
+      {
+        "cas": "Un seul des deux avis de l'année a une part",
+        "fait": false,
+        "raison": "choix de la part de taxe foncière mis de côté après deux refus en relecture, repris au lot 51l-repris"
+      },
+      {
+        "cas": "Prêt hors bilan : FEC incomplet, compte de dette inconnu, case 156 différente, autre exercice",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix prêt hors bilan)"
+      },
+      {
+        "cas": "Facture due : autre exercice, déjà payée, déjà reliée, montant ou paiement pas sûr, nature hors liste",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix facture due)"
+      },
+      {
+        "cas": "Dotation, dette fournisseur, intérêts courus et produits à recevoir au 1er janvier",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix facture due, 6 pannes)"
+      },
+      {
+        "cas": "Limite nulle, négative, ou report plus grand que ce qui reste",
+        "fait": false,
+        "raison": "choix de la limite 39 C mis de côté après deux refus en relecture ; les essais A59-8 et suivants existent, sans ligne au tableau"
+      },
+      {
+        "cas": "Recettes de passage inconnues, statut non tranché, recettes égales au seuil",
+        "fait": true,
+        "preuve": "tests/compta-lotA5c3.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix affiliation)"
+      },
+      {
+        "cas": "Prêt mensuel remboursé normalement",
+        "fait": true,
+        "preuve": "tests/compta-lotA27.test.js, essai 27 : prêt mensuel ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Clé de part privée calculée mais appliquée à aucune charge",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "8 492 essais, 0 échec ; syntaxe, eslint, tsc et essais hors suite : 0 échec",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : un choix de plus découpé sans trou (affiliation), aucun de plus sans test"
+  },
+  "base": "ffe7c5858b0dfd600eec8969d6427d146d8d8089",
+  "relu": "8ae5cf8a177be87dfe55fc4d7fee7cfc8c96da01",
+  "rapport": "docs/lots/LOT-51k-lmnp-relecture.md",
+  "rapport_sha256": "ecf5c38cf49080b3c6a7992c13f12fec7b17fea9381393d976c196fdbb0da727"
+}
