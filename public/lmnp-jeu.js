@@ -78,9 +78,16 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
   // Phrase affichée quand la liste des manquants est vide : ce qui est lu, rien de plus.
   function phraseVide(d) {
     if (incomplet(d)) return 'Lecture incomplète : impossible de dire s’il manque un document.';
-    const v = nombre(d, 'a_verifier'), i = nombre(d, 'introuvable');
-    const reste = [v ? docs(v, 'à vérifier') : '', i ? docs(i, `introuvable${i > 1 ? 's' : ''}`) : ''].filter(Boolean).join(', ');
+    const v = nombre(d, 'a_verifier'), i = nombre(d, 'introuvable'), a = d.close ? 0 : (d.attendus || []).length, l = (d.impotsNonLus || []).length;
+    const reste = [v ? docs(v, 'à vérifier') : '', i ? docs(i, `introuvable${i > 1 ? 's' : ''}`) : '', a ? docs(a, `attendu${a > 1 ? 's' : ''} par Mon QG`) : '',
+      l ? docs(l, `rangé${l > 1 ? 's' : ''} mais pas encore lu${l > 1 ? 's' : ''}`) : '', d.chiffresNonLus ? 'chiffres déjà notés illisibles' : ''].filter(Boolean).join(', ');
     return reste ? `Rien à récupérer pour le moment, mais ${reste}.` : 'Tout est là. Rien à récupérer pour le moment.';
+  }
+
+  // Ce que les cartes ne montrent pas : cartes remises à plus tard, documents à vérifier, introuvables. lus : [{ donnees, pref }]
+  function horsCartes(lus) {
+    const somme = (f) => lus.reduce((s, x) => s + f(x), 0);
+    return { remis: somme((x) => cartes(x.donnees, '~').length - cartes(x.donnees, x.pref).length), averif: somme((x) => nombre(x.donnees, 'a_verifier')), introuvables: somme((x) => nombre(x.donnees, 'introuvable')) };
   }
 
   let etat = null;
@@ -88,9 +95,9 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
   // (par défaut l'outil LMNP) ; nom = ce qui est à jour dans l'écran de fin (« ton LMNP »).
   // 20/11 (audit) : pref = préfixe des clés « plus tard » propre à la page (ex. 'fci|') : « plus tard » sur FCI ne masque pas Chelsy ;
   // erreurs = noms des outils qui n'ont pas pu être lus : jamais de « Tu es à jour » dans ce cas
-  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret, pref = '', erreurs = pret || !incomplet(donnees) ? [] : [nom] }) {
+  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret, pref = '', lus = donnees ? [{ donnees, pref }] : [], erreurs = pret || !incomplet(donnees) ? [] : [nom] }) {
     const file = pret || cartes(donnees, pref);
-    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom, introuvables: pret ? 0 : nombre(donnees, 'introuvable'), erreurs: (erreurs || []).filter(Boolean),
+    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom, ...horsCartes(lus), erreurs: (erreurs || []).filter(Boolean),
       decider: decider || ((cle, decision) => envoyer('/api/lmnp-decision', { an, cle, decision })) };
     let ov = document.getElementById('jeu');
     if (!ov) { ov = document.createElement('div'); ov.id = 'jeu'; document.body.appendChild(ov); }
@@ -180,14 +187,16 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
   function victoire(rienAFaire) {
     const ov = document.getElementById('jeu');
     const manquants = etat.erreurs || [];
-    const complet = (rienAFaire || etat.tard === 0) && !manquants.length;
+    const reste = [etat.remis ? `${etat.remis} carte${etat.remis > 1 ? 's' : ''} déjà remise${etat.remis > 1 ? 's' : ''} à plus tard` : '', etat.averif ? docs(etat.averif, 'à vérifier') : ''].filter(Boolean).join(', ');
+    const complet = (rienAFaire || etat.tard === 0) && !manquants.length && !reste;
     const pasLu = manquants.length ? `Je n'ai pas pu lire : ${manquants.join(', ')}. ${manquants.length > 1 ? 'Leurs' : 'Ses'} documents ne sont pas vérifiés, réessaie dans un moment.` : '';
-    const titre = complet ? 'Tu es à jour !' : manquants.length ? (rienAFaire || etat.tard === 0 ? 'Pas tout vérifié' : 'Bravo !') : 'Bravo !';
+    const titre = complet ? 'Tu es à jour !' : manquants.length ? (rienAFaire || etat.tard === 0 ? 'Pas tout vérifié' : 'Bravo !') : rienAFaire ? 'Rien de nouveau' : 'Bravo !';
     const phrase = manquants.length ? (rienAFaire ? pasLu : `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}${etat.tard ? `, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard` : ''}. ${pasLu}`)
+      : rienAFaire && reste ? `Pas de nouvelle carte, mais il reste : ${reste}.`
       : rienAFaire && etat.introuvables ? `Rien à te demander : ${docs(etat.introuvables, `introuvable${etat.introuvables > 1 ? 's' : ''}`)}, le reste est là.`
       : rienAFaire ? `Rien ne manque : tous tes documents ${etat.nom} sont là.`
       : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. ${etat.nom === 'de tes comptes' ? 'Tes comptes sont à jour.' : 'Ton ' + etat.nom + ' est à jour.'}`
-        : `${etat.faits} réglée${etat.faits > 1 ? 's' : ''}, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard. Je te les redemande dans 2 jours.`;
+        : `${etat.faits} réglée${etat.faits > 1 ? 's' : ''}${etat.tard ? `, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard` : ''}.${etat.tard ? ' Je te les redemande dans 2 jours.' : ''}${reste ? ` Il reste aussi : ${reste}.` : ''}`;
     ov.innerHTML = `<div class="jeu-haut"><button class="jeu-x" data-j="fermer" aria-label="Fermer">✕</button><div class="jeu-barre"><i style="width:100%"></i></div></div>
       <div class="jeu-scene"><div class="jeu-fin"><div class="jeu-trophee ${calme() ? '' : 'saute'}">${complet ? '🏆' : '💪'}</div><h2>${titre}</h2><p>${esc(phrase)}</p>
       <button class="jeu-b oui" data-j="fermer">Retour</button></div></div><canvas class="jeu-confettis"></canvas>`;
@@ -220,7 +229,7 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     for (const c of file) { const k = site(c); ordre.set(k, (ordre.get(k) || 0) + 1); }
     const rang = (c) => (c.type === 'doc' ? 0 : 1);
     file.sort((x, y) => rang(x) - rang(y) || (ordre.get(site(y)) - ordre.get(site(x))) || site(x).localeCompare(site(y)));
-    return ouvrir({ file, an, recharger, nom: 'de tes comptes', erreurs });
+    return ouvrir({ file, an, recharger, nom: 'de tes comptes', erreurs, lus: sources.map((s) => ({ donnees: s.donnees, pref: s.ent + '|' })) });
   }
 
   // Nombre de documents à récupérer, compté comme les cartes du jeu (un par document, hors déposés et hors « plus tard » ignoré)

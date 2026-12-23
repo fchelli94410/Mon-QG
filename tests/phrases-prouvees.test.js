@@ -34,7 +34,7 @@ function reponse({ lu, mois = 12, connus = BIEN.length, plus = {}, change = (r) 
   return change({ an: 2031, registre: 'x', actuel: ch.fiscal, ...projeter(ch, { plus }) });
 }
 const LMNP = ['reglages.js', 'lmnp-jeu.js', 'lmnp-afaire.js', 'lmnp.js'];
-const impot = async (/** @type {any} */ o) => (await page(LMNP, '?o=impot', (u) => (u.includes('vue=impot') ? reponse(o) : { an: 2031, biens: [], total: {} }))).t;
+const impot = async (/** @type {any} */ o, html = false) => (await page(LMNP, '?o=impot', (u) => (u.includes('vue=impot') ? reponse(o) : { an: 2031, biens: [], total: {} })))[html ? 'html' : 't'];
 
 test('statut LMNP : recettes lues au-dessus du seuil = dit, avec leur montant', async () => {
   const t = await impot({ lu: 30000 });
@@ -58,6 +58,8 @@ test('bien sans mois connu ni recette saisie : ni statut sûr, ni « aucun impô
     assert.match(t, /Statut LMNP à prouver/); assert.doesNotMatch(t, /aucun impôt|Tu peux encore faire/);
     assert.match(t, new RegExp('À prouver : aucun mois connu pour ' + manque.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
+  // case vide (« ? ») pour ce bien : écrire 0 est bien envoyé (une case déjà à 0 ne l'était pas)
+  assert.equal(((await impot({ lu: 10000, connus: BIEN.length - 1 }, true)).match(/data-k="recettes" value="" placeholder="\?"/g) || []).length, 1);
   const saisi = await impot({ lu: 10000, connus: BIEN.length - 1, plus: { [manque]: { recettes: 0 } } });
   assert.match(saisi, /tu ne paieras aucun impôt/); assert.doesNotMatch(saisi, /à prouver/i);
 });
@@ -81,6 +83,9 @@ for (const [nom, ouvrir] of ECRANS) {
     const i = await ouvrir(societe(['ok', 'introuvable'])); assert.match(i, /1 document introuvable/); assert.doesNotMatch(i, /Tout est là/);
     const v = await ouvrir(societe(['ok', 'a_verifier'])); assert.match(v, nom === 'gestion' ? /À vérifier : x/ : /1 document à vérifier/); assert.doesNotMatch(v, /Tout est là/);
     assert.match(await ouvrir(societe(['ok'])), /Tout est là/);
+    if (nom !== 'gestion') for (const [plus, dit] of /** @type {[any, RegExp][]} */ ([[{ attendus: [{ titre: 'x' }] }, /1 document attendu/], [{ impotsNonLus: [{ nom: 'x' }] }, /1 document rangé mais pas encore lu/], [{ chiffresNonLus: 'panne' }, /chiffres déjà notés illisibles/]])) {
+      const r = await ouvrir(societe(['ok'], plus)); assert.match(r, dit); assert.doesNotMatch(r, /Tout est là/);
+    }
   });
 }
 
@@ -107,6 +112,15 @@ test('mode « On en est où ? » ouvert depuis un seul écran : lecture en erreu
   const ctx = /** @type {any} */ ({ window: { matchMedia: () => ({ matches: true }) }, setTimeout, localStorage: { getItem: () => null, setItem() {} }, document: { body: { style: {}, appendChild() {} }, getElementById: () => ov, createElement: () => ov, querySelector: () => null, querySelectorAll: () => [] } });
   vm.createContext(ctx); vm.runInContext(lire('lmnp-jeu.js'), ctx);
   for (const p of PANNES) { ctx.window.LMNPJeu.ouvrir({ donnees: societe(['ok'], p), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /Pas tout vérifié/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/); }
+  // une carte déjà remise à plus tard ou un document à vérifier : jamais « Tu es à jour », pour un écran comme pour « Mes comptes »
+  const J = ctx.window.LMNPJeu, tout = (/** @type {any} */ d) => J.ouvrirTout({ sources: [{ donnees: d, ent: 'fci', nom: 'FCI' }], an: 2031 });
+  J.ouvrir({ donnees: societe(['ok', 'a_verifier']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /1 document à vérifier/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/);
+  tout(societe(['ok', 'a_verifier'])); assert.match(ov.innerHTML, /1 document à vérifier/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/);
+  tout(societe(['ok', 'introuvable'])); assert.match(ov.innerHTML, /1 document introuvable/); assert.doesNotMatch(ov.innerHTML, /sont là/);
+  ctx.localStorage.getItem = () => JSON.stringify({ [J.cartes(societe(['manque']), 'fci|')[0].cle]: '2099-01-01' });
+  for (const f of [() => J.ouvrir({ donnees: societe(['ok', 'manque']), an: 2031, nom: 'FCI', pref: 'fci|' }), () => tout(societe(['ok', 'manque']))]) { f(); assert.match(ov.innerHTML, /1 carte déjà remise à plus tard/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/); }
+  ctx.localStorage.getItem = () => null;
+  tout(societe(['ok'])); assert.match(ov.innerHTML, /Tu es à jour/);
   ctx.window.LMNPJeu.ouvrir({ donnees: societe(['ok']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /Tu es à jour/);
   ctx.window.LMNPJeu.ouvrir({ donnees: societe(['ok', 'introuvable']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /1 document introuvable/); assert.doesNotMatch(ov.innerHTML, /sont là/);
 });
@@ -120,9 +134,10 @@ const phare = (/** @type {any} */ p, biens = []) => texte(G.ComptaVues.phare(G.C
 test('trésorerie : « Tout est prouvé par la banque » seulement si rien ne reste à relier ni à lire', () => {
   assert.match(phare(JUSTE), /Tout est prouvé par la banque/);
   const cas = /** @type {[any, RegExp][]} */ ([[{ depensesAVerifier: 2 }, /2 dépenses pas encore reliées/], [{ soldes: { justes: 1, ecarts: 1, nonLus: 0 } }, /Non arrêté/], [{ soldes: { justes: 1, ecarts: 0, nonLus: 2 } }, /soldes non lus sur 2 relevés/],
-    [{ loyersRelies: undefined, loyersARapprocher: undefined, loyersRapproches: false }, /loyers pas encore rapprochés/], [{ virementsSansArrivee: 1 }, /1 virement entre tes comptes sans arrivée lue/], [{ depensesProuvees: 0, loyersRelies: 0 }, /aucune ligne reliée à la banque/]]);
+    [{ loyersRelies: undefined, loyersARapprocher: undefined, loyersRapproches: false }, /loyers pas encore rapprochés/], [{ soldes: undefined }, /soldes de la banque pas lus/], [{ virementsSansArrivee: 1 }, /1 virement entre tes comptes sans arrivée lue/], [{ depensesProuvees: 0, loyersRelies: 0 }, /aucune ligne reliée à la banque/]]);
   for (const [p, raison] of cas) { const t = phare({ ...JUSTE, ...p }); assert.doesNotMatch(t, /Tout est prouvé/, JSON.stringify(p)); assert.match(t.split('Sur quoi le chiffre')[0], raison, JSON.stringify(p)); }
   const t = phare(JUSTE, /** @type {any} */ ([{ nom: 'A', pretAVerifier: true }])); assert.doesNotMatch(t, /Tout est prouvé/); assert.match(t, /mensualités de prêt pas lues/);
+  assert.doesNotMatch(phare(JUSTE, /** @type {any} */ ([{ nom: 'A', preuve: { ...JUSTE, soldes: undefined } }])), /Tout est prouvé/);
 });
 
 // --- Impôts perso

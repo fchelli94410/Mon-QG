@@ -56,15 +56,15 @@
     return t ? ` · soldes de la banque : ${t}` : '';
   }
   /** D224 : sur quoi le chiffre est arrêté (dépenses reliées à leur débit, montant à prouver, loyers pas encore rapprochés). */
-  function preuveDe(ui, x, pretNonLu) {
+  function preuveDe(ui, x, biens) {
     if (!x || typeof x.depensesProuvees !== 'number') return '';
     const e = (c) => signe(ui, c).replace(/^[+−-]\s*/, '');
     // D375 (Franck 16/12 22 h 09 : « c'est quoi ce gros bla-bla ») : une ou deux lignes simples ; le détail replié, au clic
     const n = (x.lignesAProuver || 0) + (x.loyersARapprocher || 0) + (x.sansPiece || 0) + (x.blocs || 0);
     const m = Math.abs(x.aProuver || 0) + Math.abs(x.montantARapprocher || 0) + Math.abs(x.aProuverPiece || 0) + Math.abs(x.enBloc || 0);
     // 23/12/2026 (lot ecrans-phrases-prouvees) : vert seulement si rien ne reste à lire ni à relier ; sinon la raison
-    const sn = (x.soldes && x.soldes.nonLus) || 0;
-    const pasTout = [pretNonLu ? 'mensualités de prêt pas lues' : '', sn ? `soldes non lus sur ${sn} relevé${sn > 1 ? 's' : ''}` : '', x.loyersARapprocher == null && !x.loyersRapproches ? 'loyers pas encore rapprochés des versements' : '',
+    const sn = (x.soldes && x.soldes.nonLus) || 0, sansSoldes = (/** @type {any} */ p) => !p.soldes || !(p.soldes.justes || p.soldes.ecarts || p.soldes.nonLus);
+    const pasTout = [biens.some((b) => b.pretAVerifier) ? 'mensualités de prêt pas lues' : '', sansSoldes(x) || biens.some((b) => b.preuve && sansSoldes(b.preuve)) ? 'soldes de la banque pas lus' : '', sn ? `soldes non lus sur ${sn} relevé${sn > 1 ? 's' : ''}` : '', x.loyersARapprocher == null && !x.loyersRapproches ? 'loyers pas encore rapprochés des versements' : '',
       !x.depensesProuvees && !x.loyersRelies ? 'aucune ligne reliée à la banque' : ''].filter(Boolean);
     const l1 = n ? `<div class="s cf-st" style="color:#92400E"><b>${n} ligne${n > 1 ? 's' : ''} à prouver : ${e(m)}</b> (hors trésorerie)</div>`
       : pasTout.length ? `<div class="s cf-st" style="color:#92400E">À vérifier : ${pasTout.join(', ')}</div>`
@@ -82,7 +82,7 @@
     const periode = M === 12 ? `année ${ui.esc(an)} entière` : `de janvier à fin ${MOIS_LONG[M - 1]} ${ui.esc(an)}`;
     const gros = T.complet ? `<div class="cf-gros" style="color:${couleur(T.reste)}">${BC(ui, opt.cle + '.reste', {}, signe(ui, T.reste))}</div><div class="s">${T.reste >= 0 ? opt.gagne : opt.perd} · ${periode}</div>`
       : `<div class="cf-gros" style="color:${couleur(T.reste)}">${BC(ui, opt.cle + '.reste', {}, signe(ui, T.reste))}${ui.provisoire()}</div><div class="s">${periode}</div>${ilManque(ui, cf)}`;
-    return `<div class="card pad cf-phare">${opt.titre}${gros}${preuveDe(ui, T.preuve, liste(cf.biens).some((b) => b.pretAVerifier))}${doutes(ui, cf, close)}<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${opt.calc(ui, T)}</div>${opt.apres(ui, T, cf)}<div class="s" style="margin-top:6px">${opt.formule}</div></details></div>`; // D103 : gros chiffre + phrase, le calcul replié
+    return `<div class="card pad cf-phare">${opt.titre}${gros}${preuveDe(ui, T.preuve, liste(cf.biens))}${doutes(ui, cf, close)}<details class="cf-pli"><summary>${CALC}</summary><div style="margin-top:6px">${opt.calc(ui, T)}</div>${opt.apres(ui, T, cf)}<div class="s" style="margin-top:6px">${opt.formule}</div></details></div>`; // D103 : gros chiffre + phrase, le calcul replié
   }
 
   /** Achats à amortir comptés en sortie : leur paiement (compte ou déblocage du prêt) n'est pas lu, dit à part (relecture du 09/12, M10). */
@@ -120,7 +120,7 @@
       // Lot D66 (C2) : la raison de « incomplet » est dite une seule fois, en haut (Il manque) ; la ligne ne la répète pas
       return `<details class="cf-li" name="cf-bien"><summary><span class="t">${ui.esc(b.nom)}</span>${cell(b.reste, 'bien.reste', b.nom)}${cell(comptableDe(p, b.nom), 'comptable.bien', b.nom)}<span class="cf-chev" aria-hidden="true">›</span></summary><div class="cf-li-corps">`
         // D216 (Franck 15/12 : « je ne comprends pas le calcul ») : chaque chiffre de la ligne a son calcul, sous son titre
-        + `<div class="s cf-st">Trésorerie nette : ${nombre(b.reste) ? signe(ui, b.reste) : 'à vérifier'} = argent entré − argent sorti du compte</div>${preuveDe(ui, b.preuve, b.pretAVerifier)}`
+        + `<div class="s cf-st">Trésorerie nette : ${nombre(b.reste) ? signe(ui, b.reste) : 'à vérifier'} = argent entré − argent sorti du compte</div>${preuveDe(ui, b.preuve, [b])}`
         + ligne('Loyers encaissés', BC(ui, 'bien.loyers', { bien: b.nom }, signe(ui, b.loyers)), VERT) + ligne('Dépenses payées', BC(ui, 'bien.depenses', { bien: b.nom }, sortie(ui, b.depenses)))
         + ligne(`Mensualités du prêt (capital, intérêts${parts.length ? `, ${parts.join(', ')}` : ''})`, pret) + ligne('Impôts (taxe foncière, CFE)', BC(ui, 'bien.impots', { bien: b.nom }, sortie(ui, b.impots)))
         + achatsNote(ui, b.achats)

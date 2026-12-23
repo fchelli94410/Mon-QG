@@ -445,13 +445,12 @@
     if (!c || c.charge) return '<p class="charge">Calcul en cours…</p>';
     if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
     if (c.absent) return `<div class="bloc"><p>Pas encore de registre pour ${c.an}.</p></div>`;
-    const f = c.fiscal, fin = c.fin;
+    const f = c.fiscal, fin = c.fin, inconnus = window.LMNPAFaire.sansMois(c);
     const tuile = (nb, nom, coul) => `<div class="tuile" style="--c:var(${coul})"><div class="nb">${eur(nb)}</div><div class="nom">${nom}</div></div>`;
     const val = (x) => String(Math.round(x / 100));
     const lignes = c.biens.map((b) => `<tr><td class="doc">${esc(b.nom)}<small>connu jusqu'à fin ${b.moisCouverts ? MOIS[b.moisCouverts - 1] : '—'}</small></td>
-      <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="recettes" value="${val(b.recettes)}"> €</td>
+      <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="recettes" ${inconnus.includes(b.nom) ? 'value="" placeholder="?"' : `value="${val(b.recettes)}"`}> €</td>
       <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="charges" value="${val(b.charges)}"> €</td></tr>`).join('');
-    const inconnus = window.LMNPAFaire.sansMois(c);
     const illisibles = (c.saisiesIllisibles || []).length ? `<p class="erreur">Montant(s) non lu(s), non pris en compte : ${esc(c.saisiesIllisibles.join(' ; '))}</p>` : '';
     const ko = bloquant(c), doute = ko || nonFiable(c) || c.fiable === false, vert = (x) => x || doute ? '--manque' : '--ok'; // audit 7 : rouge = erreurs, orange = écart base commune
     return `${bandeauNePasDeclarer(c)}${alerteSources(c)}${alerteCommun(c.coherence, c.autocontrole)}${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
@@ -465,7 +464,7 @@
         : doute
         ? `<b>À vérifier : ${sourcesNonLues(c).length ? 'une source n’a pas pu être lue ou une correction a été ignorée' : 'le registre ne compte pas les mêmes montants que la base commune'} (liste en haut).</b> Impôt prévu ${eur(c.impot.total)} sous réserve : vérifier avant de déclarer.`
         : inconnus.length
-        ? `<b>À prouver : aucun mois connu pour ${esc(inconnus.join(', '))}.</b> La prévision compte zéro pour ${inconnus.length > 1 ? 'ces biens' : 'ce bien'} : impôt prévu ${eur(c.impot.total)} sous réserve. Saisis les recettes attendues ci-dessous, puis recalcule.`
+        ? `<b>À prouver : aucun mois connu pour ${esc(inconnus.join(', '))}.</b> La prévision n’y ajoute aucune recette : impôt prévu ${eur(c.impot.total)} sous réserve.${c.an < new Date().getFullYear() ? '' : ' Écris les recettes attendues ci-dessous (0 si le bien n’est pas loué), puis recalcule.'}`
         : f.imposable
         ? `Au rythme actuel, ton LMNP serait imposable sur <b>${eur(f.imposable)}</b>, soit environ <b>${eur(c.impot.total)}</b> d'impôt. Chaque euro de bénéfice en plus coûte ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`
         : `Au rythme actuel, tu ne paieras <b>aucun impôt</b> sur ton LMNP en ${c.an}. Tu peux encore faire <b>${eur(f.marge)}</b> de bénéfice (recettes moins charges) avant de payer quoi que ce soit ; au-delà, chaque euro coûterait ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`}</p></section>
