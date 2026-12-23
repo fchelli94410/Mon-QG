@@ -1,0 +1,169 @@
+{
+  "lot": "A77g",
+  "objet": "Journal LMNP : dette fournisseur de clôture (401) écrite au 31/12, extournes du 1er janvier listées",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a0205ae8409da1102 et a53888c24d6fd103d",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8c692aa0c672bc79037e868a67cf1ed4042d5a85",
+  "relu": "32b01211736b4efd90b61f75a6875a1dbcab6fff",
+  "rapport": "docs/lots/LOT-A77g-relecture.md",
+  "rapport_sha256": "5b175e345e1db46bf1b56bf3144aa5fdbe1172664cb2f969cc1724e4bcd97af8",
+  "regles_comptables": [
+    "lmnp-dette-facture-cloture"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : écrire la dette fournisseur de clôture (401) dans le journal LMNP, depuis le calcul déjà rangé avec la liasse",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « facture de conciergerie payée en janvier : 622620 contre 401000 au 31/12, à prouver, réserves dites » et tests/compta-lotA77d.test.js, « A77g : dette 401 écrite, pièce lue et relue avant l'écriture ; extournes rangées ; mêmes sources = rien réécrit ; réponse sans nom ni montant » ; règle docs/lots/LOT-A77g-regle.md"
+      },
+      {
+        "demande": "Action 77 : préparer les extournes au 1er janvier suivant des écritures de fin d'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « extournes : intérêts et séjours en sens inverse au 1er janvier, statut gardé ; jamais le 401 ni une écriture écartée »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture de conciergerie de décembre, payée par virement en janvier (dette prouvée par le paiement)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « facture de conciergerie payée en janvier : 622620 contre 401000 au 31/12, à prouver, réserves dites »"
+      },
+      {
+        "cas": "La pièce de la dette n'est reliée à aucune ligne : elle n'était pas lue par le branchement",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77g : dette 401 écrite, pièce lue et relue avant l'écriture ; extournes rangées ; mêmes sources = rien réécrit ; réponse sans nom ni montant »"
+      },
+      {
+        "cas": "Facture de conciergerie payée et reliée dans l'exercice, sans règle d'intermédiaire",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « A77g : facture de conciergerie payée et reliée dans l'exercice : 622620, à prouver ; caution, travaux : attente »"
+      },
+      {
+        "cas": "Pièce notée conciergerie qui est un avoir, un dépôt de garantie, des travaux, du mobilier",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièce introuvable, en double, d'une autre société, mal formée, hors liste, avoir ou travaux : non écrite, listée »"
+      },
+      {
+        "cas": "Facture dont la nature est admise par la règle de la pièce (consommables, assurance)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « autre nature admise : compte de la règle de la pièce ; bien à part privée : montant entier, réserve »"
+      },
+      {
+        "cas": "Pièce de la dette introuvable, en double, d'une autre société, mal formée, ou de nature hors liste",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièce introuvable, en double, d'une autre société, mal formée, hors liste, avoir ou travaux : non écrite, listée »"
+      },
+      {
+        "cas": "Montant de la dette différent de celui de la pièce",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « montant différent de la pièce, autre compte, autre statut, autre exercice, paiement avant la clôture : non écrite »"
+      },
+      {
+        "cas": "Dette sans paiement trouvé, ou pièce « à part » (montant non vérifié, récurrente, part à prouver)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièces à part, factures de l'année suivante ou plus anciennes : dites, jamais écrites, jamais « aucune dette » »"
+      },
+      {
+        "cas": "Facture de l'année suivante qui imprime l'exercice (408 possible, par exemple facture annuelle de conciergerie émise en janvier)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièces à part, factures de l'année suivante ou plus anciennes : dites, jamais écrites, jamais « aucune dette » »"
+      },
+      {
+        "cas": "Total du 401 différent de la somme des dettes reçues, ligne du 401 absente ou en double",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « total : ligne 401 absente, en double ou différente = refusée ; non calculé = incomplète ; jamais comparé au FEC »"
+      },
+      {
+        "cas": "Aucune dette prouvée, total 0, factures plus anciennes de l'exercice sans paiement relié",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièces à part, factures de l'année suivante ou plus anciennes : dites, jamais écrites, jamais « aucune dette » »"
+      },
+      {
+        "cas": "Total non calculé (banque ou relevés suivants non lus)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « total : ligne 401 absente, en double ou différente = refusée ; non calculé = incomplète ; jamais comparé au FEC »"
+      },
+      {
+        "cas": "Résultat absent, en erreur, d'un autre exercice ou illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « résultat absent, en erreur, d'un autre exercice ou illisible : famille fermée, les autres familles restent »"
+      },
+      {
+        "cas": "Dette au 408 dans la liste, ou statut autre que « prouvee-par-le-paiement »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « montant différent de la pièce, autre compte, autre statut, autre exercice, paiement avant la clôture : non écrite »"
+      },
+      {
+        "cas": "Deux dettes de la même pièce",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièce déjà reliée à une ligne de banque, ou liste non fournie : jamais écrite une deuxième fois ; pièce en double : aucune »"
+      },
+      {
+        "cas": "Dette datée hors de l'exercice, ou paiement avant la clôture",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « montant différent de la pièce, autre compte, autre statut, autre exercice, paiement avant la clôture : non écrite »"
+      },
+      {
+        "cas": "Facture d'un bien à part privée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « autre nature admise : compte de la règle de la pièce ; bien à part privée : montant entier, réserve »"
+      },
+      {
+        "cas": "Facture déjà payée et reliée dans l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « pièce déjà reliée à une ligne de banque, ou liste non fournie : jamais écrite une deuxième fois ; pièce en double : aucune » et tests/compta-lotA77d.test.js, « A77g : dette 401 écrite, pièce lue et relue avant l'écriture ; extournes rangées ; mêmes sources = rien réécrit ; réponse sans nom ni montant »"
+      },
+      {
+        "cas": "Paiement de la facture en janvier de l'année suivante",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « facture de conciergerie payée en janvier : 622620 contre 401000 au 31/12, à prouver, réserves dites » (seule l'écriture du 31/12 est produite)"
+      },
+      {
+        "cas": "Extourne au 1er janvier suivant : intérêts courus, séjours à recevoir",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « extournes : intérêts et séjours en sens inverse au 1er janvier, statut gardé ; jamais le 401 ni une écriture écartée »"
+      },
+      {
+        "cas": "Extourne de la dette 401, des dotations, des charges d'avance",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « extournes : intérêts et séjours en sens inverse au 1er janvier, statut gardé ; jamais le 401 ni une écriture écartée »"
+      },
+      {
+        "cas": "Extourne d'une écriture non écrite (écartée, source en double)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « extournes : intérêts et séjours en sens inverse au 1er janvier, statut gardé ; jamais le 401 ni une écriture écartée »"
+      },
+      {
+        "cas": "Exercice suivant : reprise des extournes dans son journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « extournes : intérêts et séjours en sens inverse au 1er janvier, statut gardé ; jamais le 401 ni une écriture écartée » (dit dans « non_calculees »)"
+      },
+      {
+        "cas": "Comparaison au FEC du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « journal et FEC : une écriture de plus, équilibrée, banque inchangée ; somme des écarts à 0, aucun compte prouvé en plus »"
+      },
+      {
+        "cas": "Total du journal, deuxième passage avec les mêmes sources",
+        "fait": true,
+        "preuve": "tests/compta-lotA77g.test.js, « journal et FEC : une écriture de plus, équilibrée, banque inchangée ; somme des écarts à 0, aucun compte prouvé en plus » et tests/compta-lotA77d.test.js, « A77g : dette 401 écrite, pièce lue et relue avant l'écriture ; extournes rangées ; mêmes sources = rien réécrit ; réponse sans nom ni montant »"
+      },
+      {
+        "cas": "Réponse publique du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77g : dette 401 écrite, pièce lue et relue avant l'écriture ; extournes rangées ; mêmes sources = rien réécrit ; réponse sans nom ni montant »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77g.test.js, « résultat absent, en erreur, d'un autre exercice ou illisible : famille fermée, les autres familles restent » et tests/compta-lotA77g.test.js, « pièce introuvable, en double, d'une autre société, mal formée, hors liste, avoir ou travaux : non écrite, listée »",
+      "service_sature": "tests/compta-lotA77d.test.js, « A77f : pièce changée pendant le calcul, ou lecture ratée = rien d'écrit »",
+      "donnee_absente": "tests/compta-lotA77g.test.js, « pièce introuvable, en double, d'une autre société, mal formée, hors liste, avoir ou travaux : non écrite, listée » et tests/compta-lotA77g.test.js, « résultat absent, en erreur, d'un autre exercice ou illisible : famille fermée, les autres familles restent »"
+    },
+    "tests": "suite entière sur 0e1b9146 : 7776 réussis, 0 échec, 140 sautés ; après la reprise, les 157 tests A77a à A77g : 0 échec, tsc à 0 (23/12/2026) ; la recette relance tout",
+    "retour_arriere": "git revert du lot : la dette et la liste des extournes disparaissent au Classement suivant",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › fin_annee.familles (dettes-fournisseurs : écrit, raisons), une écriture au 401000 de plus par dette écrite, débit = crédit, soldes de banque inchangés, extournes listées au 01/01/2026 sans 401 ni dotation ; base-fec-comptes:2025 : somme des écarts à 0"
+  }
+}

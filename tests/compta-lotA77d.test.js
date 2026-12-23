@@ -42,9 +42,9 @@ const PIECES = [{ ligne: `BA|${S1}|2#0`, verdict: 'reliee', montant_ocr: false, 
 /** base en mémoire complète ; o retire ou remplace une entrée */
 async function base(o = {}) {
   const depot = depotMemoire([]), faits = creerFaits(stockageMemoire()); depot.faits = faits;
-  const vs = { maj: MAJ, banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: PIECES };
+  const vs = { maj: MAJ, banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: o.verdicts || PIECES };
   await depot.etatEcrire(`base-banque:${AN}`, { maj: MAJ, lignes: [] }); await depot.etatEcrire(`base-liens:${AN}`, { maj: MAJ, liens: [] }); await depot.etatEcrire(`base-verdicts:${AN}`, vs);
-  const cl = { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: empreinteVerdicts(PIECES), lignes: [C(BANQUE[0], 'perso'), C(BANQUE[1], 'charge'), C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')], ...(o.cl || {}) };
+  const cl = { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: empreinteVerdicts(o.verdicts || PIECES), lignes: [C(BANQUE[0], 'perso'), C(BANQUE[1], 'charge'), C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')], ...(o.cl || {}) };
   if (o.cl !== null) await jeu(faits, 'classement', AN, cl);
   if (o.comptes !== null) await jeu(faits, 'releves', AN, { complet: true, comptes: o.comptes || COMPTES() });
   if (o.prec !== null) await fec(faits, AN - 1, o.prec || PREC, 'd'.repeat(64), o.nPrec);
@@ -273,4 +273,19 @@ test('A77f : pièce changée pendant le calcul, ou lecture ratée = rien d\'écr
   for (const k of ['etatPrefixe', 'etatLire']) { const c = await avecPiece(), vrai = c.depot[k]; if (!vrai) continue; c.depot[k] = async (x, ...y) => { if (String(x).startsWith('base-pieces')) throw new Error('coupure'); return vrai.call(c.depot, x, ...y); };
     const r = await lancer(c, { biensConnus: BIENS_INV }); if (r.ok) continue; assert.equal(r.code, 'lecture-ratee'); c.depot[k] = vrai; assert.deepEqual(await lu(c), [null, null]); return; }
   assert.fail('aucune lecture de pièce interceptée');
+});
+
+// Lot A77g : dette de clôture écrite depuis la liasse, sa pièce lue en base alors qu'aucune ligne de banque ne la porte
+test('A77g : dette 401 écrite, pièce lue et relue avant l\'écriture ; extournes rangées ; mêmes sources = rien réécrit ; réponse sans nom ni montant', async () => {
+  const dette = { cle: 'f1#1', vendeur: 'ZORGLUB', type: 'facture', date: '2031-12-30', bien: 'b1', montant: 700, compte: '401', statut: 'prouvee-par-le-paiement', paiement: { ligne: 'x', compte: 'c', date: '2032-01-19' } };
+  const dettes_cloture = { an: AN, statut: 'a-prouver', dettes: [dette], a_part: [], annee_suivante: [], anterieures: { nb: 0, total: 0 }, comptes: [{ compte: '401', calcul: 700, fec: 0 }] }, piece = { ...PIECE, theme: 'conciergerie', date: '2031-12-30' };
+  const neuve = async (o = {}) => { const b = await base({ liasse: true, ...o }), l = await b.depot.etatLire(`base-liasse:${AN}`); await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, fin_lmnp: { ...l.fin_lmnp, dettes_cloture } }); await ranger1(b, 'lmnp', piece); return b; };
+  const b = await neuve(), r = await lancer(b, { biensConnus: BIENS_INV }), [j] = await lu(b); assert.equal(r.ok, true); assert.equal(j.journal.balance['401000'].solde, -700); assert.equal(j.journal.balance['622620'].solde, 700); assert.equal(j.journal.controles.equilibre, true); assert.deepEqual(j.fin_annee.extournes, []);
+  assert.doesNotMatch(JSON.stringify(r), /ZORGLUB|622620|401000|700|f1/); assert.equal((await lancer(b, { biensConnus: BIENS_INV })).deja, true);
+  const c = await neuve(); assert.equal((await lancer(c, { biensConnus: BIENS_INV, porte: async () => { await ranger1(c, 'lmnp', { ...piece, montant: 701 }); } })).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null]);
+  // la même pièce reliée à une ligne de banque de l'exercice : jamais une deuxième charge
+  const e = await neuve({ verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] });
+  await lancer(e, { biensConnus: BIENS_INV }); const [k] = await lu(e); if (k.erreur) assert.fail(k.erreur); assert.equal(k.journal.balance['401000'], undefined); assert.match(k.fin_annee.ecartees.map((x) => x.raison).join(), /déjà reliée/);
+  // reliée seulement par une ligne du classement (part de carte) : même refus
+  const h = await neuve({ cl: { lignes: [C(BANQUE[0], 'perso'), { ...C(BANQUE[1], 'charge'), pieces: ['f1#1'] }, C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')] } }); await lancer(h, { biensConnus: BIENS_INV }); assert.match((await lu(h))[0].fin_annee.ecartees.map((x) => x.raison).join(), /déjà reliée/);
 });

@@ -81,6 +81,21 @@ function jugerPiece(/** @type {any} */ p, /** @type {ReturnType<typeof contexteP
 }
 
 /**
+ * Compte de charge d'une facture encore due à la clôture (lot A77g) : même jugement de la pièce, sans ligne de banque ni verdict.
+ * @param {any} cle clé de la pièce @param {any} montant montant de la dette @param {ReturnType<typeof contextePieces>} x
+ * @returns {{ compte: string, reserves: string[], raison?: undefined } | { raison: string, compte?: undefined, reserves?: undefined }}
+ */
+export function compteDette(cle, montant, x) {
+  if (!x.parCle) return { raison: 'pièces non fournies' };
+  const ps = x.parCle.get(String(cle)) || [];
+  if (ps.length !== 1) return { raison: ps.length ? 'même identifiant de pièce en double' : 'pièce introuvable' };
+  const j = jugerPiece(ps[0], x);
+  if (j.raison !== undefined) return { raison: j.raison };
+  if (ps[0].montant !== montant) return { raison: 'montant de la dette différent de celui de la pièce' };
+  return { compte: String(j.compte), reserves: [.../** @type {string[]} */ (j.reserves), 'avoir ou remboursement après la clôture non vérifié'] };
+}
+
+/**
  * Compte de charge d'une dépense reliée : { compte, reserves } ou { raison } (compte d'attente pour la ligne entière).
  * @param {any} u unité classée « piece-reliee » (montant signé, pieces : clés) @param {any[]} vs verdicts de la ligne @param {string} date
  *   date de la dépense (achat pour la carte) @param {ReturnType<typeof contextePieces>} x
