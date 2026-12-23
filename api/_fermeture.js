@@ -450,6 +450,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   }
   const finA = Date.now() + budgetMs;
   const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA, documents }));
+  bilan.ouvertes = ouvertes.length; // C197 : le robot rappelle jusqu'à les avoir toutes vues
   if (panneD2) bilan.manque = [panneD2];
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   // C193 : aucun brouillon préparé seul (la relance due est dans la journée, avec son bouton) ; C119 : question d'adresse seulement

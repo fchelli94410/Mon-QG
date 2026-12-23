@@ -14,16 +14,12 @@ const entete = (y) => y.split('\n').filter((l) => l.startsWith('#')).join(' ');
 test('MAI3 : chaque robot prévu passe exactement aux heures de config/organisation.json', () => {
   const noms = Object.keys(ROBOTS).filter((k) => !k.startsWith('_'));
   assert.deepEqual(noms.sort(), ['memoire.yml', 'tri-mails.yml']);
-  // C93 (MES2 T6) : memoire.yml a une 2e ligne, qui ne lance que le job ecran-t6 (la mémoire ne repasse pas : synchro sautée)
-  const enPlus = (n) => (n === 'memoire.yml' && ROBOTS._memoire_t6 ? [ROBOTS._memoire_t6] : []);
-  for (const n of noms) assert.deepEqual(crons(lire('.github/workflows/' + n)), [ROBOTS[n], ...enPlus(n)], n);
+  for (const n of noms) assert.deepEqual(crons(lire('.github/workflows/' + n)), [ROBOTS[n]], n);
 });
 
 test('MAI3 : le tri couvre le matin en Thaïlande (passage à 0 h UTC = 7 h à Bangkok), le jour reste celui de Paris (G58)', () => {
-  for (const n of ['tri-mails.yml', 'memoire.yml']) {
-    const heures = ROBOTS[n].split(' ')[1];
-    assert.match(heures, /^0-\d+\/3$/, n + ' : premier passage à 0 h UTC, puis toutes les 3 h');
-  }
+  // C197 : la mémoire passe une fois par jour, le soir (tests/memoire-un-passage.test.js)
+  assert.match(ROBOTS['tri-mails.yml'].split(' ')[1], /^0-\d+\/3$/, 'premier passage à 0 h UTC, puis toutes les 3 h');
 });
 
 test('MAI2 : l’en-tête de tri-mails.yml dit les mêmes heures que sa ligne cron', () => {
@@ -106,9 +102,7 @@ test('C93 : un run « T6 seul » réussi après une mémoire en échec ne rend j
   assert.equal(r.find((x) => x.id === 'memoire').etat, 'rouge');
   const seul = await lireRobots({ gh: async (url) => (url.includes('memoire.yml') ? { workflow_runs: [{ ...run('success', 7, 0.5), display_title: RUN_T6 }] } : faux()(url)), nuit: nuitOk, maintenant: T0 });
   assert.equal(seul.find((x) => x.id === 'memoire').etat, 'inconnu', 'seulement des runs T6 : état de la mémoire inconnu, jamais vert');
-  const y = lire('.github/workflows/memoire.yml');
-  assert.ok(y.includes(`'7 21 * * *' && '${RUN_T6}' || github.workflow }}`), 'le run-name du fichier est celui que le serveur écarte');
-  assert.ok(y.includes("group: memoire-${{ github.event.schedule == '7 21 * * *' && 't6' || 'm' }}"), 'groupe à part : les deux runs de 21 h 07 ne s’annulent pas');
+  assert.doesNotMatch(lire('.github/workflows/memoire.yml'), /^run-name:/m, 'C197 : plus de run T6 à part ; seuls les anciens sont écartés');
 });
 
 test('MES4 : à chaque passage du tri, l’état est gardé (rouges du jour pour T7) ; le rangement de nuit rouge devient une alerte le jour même', async () => {
@@ -207,9 +201,9 @@ test('MES4 : un passage robot du tri terminé « OK » (même lent) ferme l’al
   assert.match(lire('.github/workflows/tri-mails.yml'), /if: success\(\) && steps\.tri\.outputs\.reussi == '1'[\s\S]*quoi=retabli/);
 });
 
-test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus de 8 h, copie depuis plus de 30 h) est rouge, prévenu ici une fois, fermé quand il repasse', async () => {
+test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus de 30 h (C197), copie depuis plus de 30 h) est rouge, prévenu ici une fois, fermé quand il repasse', async () => {
   const { lectureRobots } = await import('../api/_orga_robots.js');
-  let memH = 9, copieH = 8;
+  let memH = 29, copieH = 8;
   const gh = async (url) => {
     if (url.includes('memoire.yml')) return { workflow_runs: [run('success', 2, memH)] };
     if (url.includes('sauvegarde.yml')) return { workflow_runs: [run('success', 3, copieH)] };
@@ -220,9 +214,11 @@ test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus d
   base.kv.set('tri:nuit', nuitOk);
   const alertes = [], retablis = [];
   const o = (i) => ({ base, gh, alerter: async (x) => { alertes.push(x.robot); return { ok: true }; }, retablir: async (x) => { retablis.push(x.robot); }, maintenant: T0 + i * 60e3 });
+  assert.equal((await surveillerRobots(o(-1))).robots.find((r) => r.id === 'memoire').etat, 'ok', '29 h : un passage par jour, en retard, pas d’alerte');
+  memH = 31;
   const e = await surveillerRobots(o(0));
   const mem = e.robots.find((r) => r.id === 'memoire');
-  assert.equal(mem.etat, 'rouge'); assert.match(mem.detail, /^pas passé depuis le 10\/12 à 2 h 00$/);
+  assert.equal(mem.etat, 'rouge'); assert.match(mem.detail, /^pas passé depuis le 09\/12 à 4 h 00$/);
   assert.deepEqual(alertes, ['Mémoire et robots de nuit'], 'le robot arrêté ne peut pas prévenir lui-même : alerte ici');
   assert.deepEqual(e.rouges_du_jour, ['Mémoire et robots de nuit'], 'T7');
   assert.deepEqual(lectureRobots(e, T0).alertes.map((a) => a.robot), ['Mémoire et robots de nuit'], 'à l’écran le jour même (À savoir)');
@@ -242,7 +238,7 @@ test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus d
   await surveillerRobots({ base: b2, gh: faux({ memoire: 'failure' }), alerter: async (x) => { a2.push(x.robot); }, retablir: async () => {}, maintenant: T0 });
   assert.deepEqual(a2, []);
   // alerte pas donnée : « inconnu », retentée au passage suivant
-  const b3 = baseMemoire(); b3.kv.set('tri:nuit', nuitOk); memH = 9;
+  const b3 = baseMemoire(); b3.kv.set('tri:nuit', nuitOk); memH = 31;
   let n = 0;
   const e3 = await surveillerRobots({ base: b3, gh, alerter: async () => { n++; throw new Error('journal injoignable'); }, retablir: async () => {}, maintenant: T0 });
   assert.equal(e3.robots.find((r) => r.id === 'memoire').etat, 'inconnu');
@@ -251,7 +247,7 @@ test('MES4 (C86) : un robot GitHub arrêté (mémoire sans passage depuis plus d
 });
 
 test('MES4 (relecture C86, M1) : base injoignable au moment du « rétabli » : la marque reste, l’alerte se ferme au passage suivant', async () => {
-  let memH = 9;
+  let memH = 31;
   const gh = async (url) => {
     if (url.includes('memoire.yml')) return { workflow_runs: [run('success', 2, memH)] };
     return faux()(url);

@@ -132,7 +132,7 @@
       "workflow": "memoire.yml",
       "tache": "synchro",
       "nom": "Mémoire",
-      "minutes": 5
+      "minutes": 10
     },
     {
       "workflow": "sauvegarde.yml",

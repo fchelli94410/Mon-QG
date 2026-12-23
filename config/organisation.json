@@ -23,8 +23,7 @@
  "robots": {
   "_note": "MAI3 (G58, spec technique § 3) : heures prévues des robots de l'organisation, en UTC, au format cron de GitHub ; le fichier du robot doit dire la même chose (tests/orga-robots.test.js).",
   "tri-mails.yml": "5 0-18/3 * * *",
-  "memoire.yml": "7 0-21/3 * * *",
-  "_memoire_t6": "7 21 * * *"
+  "memoire.yml": "7 19 * * *"
  },
  "departs": {
   "_note": "22/12/2026 : robots programmés suivis (api/_departs_robots.js) : plus aucun départ programmé depuis 30 h = alerte « ne part plus ». Nouveau robot : mettre « depuis » (AAAA-MM-JJ), pas d'alerte avant 48 h. Le tri des mails en tête : trois alertes par passage au plus, dans cet ordre, et c'est lui qui lance ce suivi. Un robot programmé absent d'ici et de departs_exclus bloque la mise en ligne (tests/departs-robots.test.js).",
@@ -41,7 +40,7 @@
  },
  "departs_exclus": {
   "compta-archive.yml": "une fois par mois ; un passage rouge ouvre une alerte (surveillance.yml)",
-  "memoire.yml": "déjà surveillée : plus de 8 h sans passage (api/_orga_robots.js)",
+  "memoire.yml": "déjà surveillée : plus de 30 h sans passage (api/_orga_robots.js)",
   "sauvegarde.yml": "déjà surveillée : plus de 30 h sans copie (api/_orga_robots.js)",
   "taux-bce.yml": "programmé en janvier seulement"
  },

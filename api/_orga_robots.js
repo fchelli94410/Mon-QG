@@ -28,9 +28,9 @@ export const ETAT_PERIME_SUSPENDU_MS = 26 * H; // tri GitHub suspendu exprès : 
 export const NUIT_MAX_MS = 26 * H; // rangement de nuit : une fois par nuit (cron Vercel)
 export const COPIE_MAX_MS = 30 * H; // sauvegarde : une fois par nuit
 export const RETARD_GITHUB_MS = 60 * MIN; // GitHub lance souvent ses robots en retard : 1 h de tolérance
-/** C86 (MES4) : la mémoire passe toutes les 3 h (MAI3) ; plus de 8 h sans passage = robot arrêté (GitHub coupe parfois les robots
+/** C86 (MES4) : la mémoire passe une fois par jour, le soir (C197) ; plus de 30 h sans passage = robot arrêté (GitHub coupe parfois les robots
  *  programmés), rouge et prévenu ici : un robot qui ne tourne plus ne peut pas prévenir lui-même. */
-export const MEMOIRE_MAX_MS = 8 * H;
+export const MEMOIRE_MAX_MS = 30 * H;
 /** Durée permise de la fonction du tri (vercel.json › api/home.js › maxDuration, 300 s), moins 20 s pour finir proprement. */
 export const DUREE_TRI_MS = 280e3;
 
@@ -77,7 +77,7 @@ export function manqueMails(dernier, maintenant = Date.now(), cron = HEURES['tri
 
 // ---------- D6 et MES4 : état des robots ----------
 const ROUGE = new Set(['failure', 'timed_out', 'startup_failure']);
-/** C93 : nom des runs « T6 seul » de memoire.yml (run-name) ; ils ne lancent pas la mémoire, donc ne disent rien de son état. */
+/** C93 : nom des anciens runs « T6 seul » de memoire.yml (avant C197), encore dans la liste de GitHub ; ils ne lancent pas la mémoire, donc ne disent rien de son état. */
 export const RUN_T6 = 'T6 seul (écran de nuit)';
 const runT6 = (x) => !!x && String(x.display_title || '') === RUN_T6;
 /** État d'un robot GitHub d'après ses derniers passages terminés (du plus récent au plus ancien). @param {any[]} runs */

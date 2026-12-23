@@ -569,7 +569,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
       return send(res, 500, { error: 'serveur', message: e.message });
     }
   }
-  // 17/11 : mémoire totale (mails, Notion, OneDrive -> base cherchable), appelée toutes les 10 min par GitHub Actions
+  // 17/11 : mémoire totale (mails, Notion, OneDrive -> base cherchable), appelée chaque soir par GitHub Actions
   // 27/11 refonte : écran « Ma journée » branché sur le cœur (lecture et écriture par le point d'écriture unique)
   if (op === 'coeur') {
     if (!guard(req, res)) return;
@@ -604,7 +604,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     try { return send(res, 200, await synchroniser({ budgetMs: 38000 }) /* 26/11 : 50 s + dernier paquet de mails dépassait les 60 s de Vercel */); }
     catch (e) { console.warn('mémoire', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
-  // 04/12 : fermeture automatique des attentes (api/_fermeture.js), juste après chaque mise à jour de la mémoire (robot GitHub, toutes les heures)
+  // 04/12 : fermeture automatique des attentes (api/_fermeture.js), juste après chaque mise à jour de la mémoire (robot GitHub, chaque soir)
   if (op === 'attentes') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
     try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000, revue: new URL(req.url, 'http://x').searchParams.get('mode') === 'revue' /* REL4 */ })); }
