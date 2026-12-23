@@ -63,6 +63,8 @@ import { VERSION_FEC_COMPLET } from './fec-complet.js';
 import { entreesDesPreuves } from './acquisitions-preuves.js';
 import { lignesGerant } from '../../api/_compta_faits_gerants.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER } from './config-lmnp.js';
+import { LMNP_BRUT as LMNP } from '../../api/_brut.js';
+import { siLu } from '../../api/_prive.js';
 import { lireLignesCodes, lireRenvois, RANGEES_2033C, CODES_RENVOIS } from './liasse-pages.js';
 
 const req = createRequire(import.meta.url);
@@ -84,9 +86,9 @@ export function texteErreur(x, defaut) {
 }
 const JEU_RELEVES = 'releves'; // = api/_compta_faits_releves.js › nomJeu('LMNP') (test tests/compta-lotA5a1e.test.js)
 const JEU_STATUT = 'statutbic'; // jeu du statut du loueur (compta/faits/statut-bic.js)
-const INTER = req('../../config/intermediaires.json'), LMNP = req('../../config/lmnp.json');
+const INTER = req('../../config/intermediaires.json');
 const REGLES_LIASSE = req('../../config/liasse_is.json'); // règles des cases (fec-complet.js)
-const EMPREINTE_CFG = empreinteCanonique([CFG, REGLES_LIASSE, INTER, LMNP, req('../../config/comptes-suivis.json')]);
+const EMPREINTE_CFG = siLu(() => empreinteCanonique([CFG, REGLES_LIASSE, INTER, LMNP, req('../../config/comptes-suivis.json')]));
 // lot A-5a-3 : mêmes sources de gérants que les liens (api/_compta_base.js › gerantsDe) ; biens et quote-part à prouver de la config
 const SOURCES_G = /** @type {any[]} */ ((INTER.sources || []).filter((/** @type {any} */ s) => s.faits && s.faits.bien));
 const GERANTS = /** @type {string[]} */ (SOURCES_G.map((/** @type {any} */ s) => s.id));

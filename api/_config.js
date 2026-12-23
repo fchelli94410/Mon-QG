@@ -137,7 +137,7 @@ function charger(fichier, verifier) {
   const c = compiler(lire(fichier), fichier);
   const e = verifier ? verifier(c) : [];
   if (e.length) throw new Error('Configuration invalide : ' + e.join(' ; '));
-  return c;
+  return garder(fichier, c);
 }
 /** T13 (07/12/2026) : qui est l'utilisateur (prénom, présentation, cabinet) : config/profil.json, jamais écrit dans le code. */
 export function verifierProfil(c) {

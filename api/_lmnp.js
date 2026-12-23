@@ -17,7 +17,7 @@ import { jugerBanque, statutJuge, couverturePointage, resumeDuPointage, familleB
 import { disponibilitesLMNP } from './_compta_cashflow.js'; import { garderReleveAnSuivant } from '../robots/releves_lecture.mjs'; // 07/12 (M4) : règle pure du robot de lecture
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
-import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
+import { siLu } from './_prive.js'; import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites, fondsTravauxEnCharge } from './_controles.js'; import { seuilsLMNP } from './_controles_compta.js'; // 06/12 (L13)
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js'; import { ansReportLmnp, valeurFiscale } from './_fiscalite.js';
 import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, POINTAGE, CABINET, SOCIETE_GERANT, chiffresSociete, PRENOM, DEPOT } from './_config.js';
@@ -260,7 +260,7 @@ export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/
 // Provisions (comptes 408 : factures non parvenues) au 31/12 de l'année N-1, lues dans le grand livre : [{ fournisseur, montant, compte }]
 export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
 // Provisions connues au 31/12 de N-1 (compte 408100 du grand livre Fideliance). Le fichier « Provisions N-1.json » s'y ajoute.
-export const PROVISIONS_INITIALES = CONFIG_LMNP.provisionsInitiales || {}; // config/lmnp.json
+export const PROVISIONS_INITIALES = siLu(() => CONFIG_LMNP.provisionsInitiales || {}); // config/lmnp.json
 export const contenuJson = (at, chemin) => g(at, cheminApi(chemin) + ':/content'); // 404 = null ; 05/12 (audit 9) : une panne lève (avant : null = « absent »)
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 // debut : début de la requête (budget de lecture des échéanciers, api/_echeanciers.js › budgetLecture, limite de 60 s)

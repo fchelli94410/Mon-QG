@@ -2,10 +2,14 @@
 // (ignoré par git), que api/_prive.js pose sur les réglages. Lancé par Vercel avant l'emballage des fonctions (vercel.json, buildCommand).
 // Lot 72c : si un repère listé est vide dans config/ et que son jeu n'est pas lu, la construction s'arrête (code 1) : l'ancienne version
 // reste en ligne. `--essais` (tests/syntaxe.sh, scripts/tests-ecran.mjs) : même fichier écrit pour les essais, sans la base.
+// Changer ou ajouter une valeur privée (nouvelle année, correction) : 1) preparer() sur le réglage complet (config/ posé avec le jeu actuel) et
+// TOUS ses chemins ; 2) ranger le texte en base sous sa clé, par ajout, avant l'envoi en recette ; 3) nouvelle empreinte dans config/prives.json ;
+// 4) refaire tests/donnees/reglages-<fichier>.enc et l'exemple. Sans la ligne en base, la construction est refusée. Jamais une valeur dans config/.
 // Le journal ne porte que le nom du fichier et 12 signes d'empreinte.
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { acces } from '../api/_prive.js';
 
 /** @typedef {import('../api/_prive.js').Prives} Prives */
 const RACINE = new URL('..', import.meta.url);
@@ -14,10 +18,11 @@ const sha = (/** @type {string} */ t) => createHash('sha256').update(t).digest('
 /** Texte à ranger en base. L'aléa empêche de vérifier une valeur devinée avec l'empreinte publique.
  * @param {string} nom @param {any} config @param {string[]} chemins */
 export function preparer(nom, config, chemins) {
-  const valeurs = Object.fromEntries(chemins.map((c) => [c, c.split('.').reduce((v, k) => {
-    if (!v || !Object.hasOwn(v, k)) throw new Error(`${nom} : ${c} absent de config/`);
-    return v[k];
-  }, config)]));
+  const valeurs = Object.fromEntries(chemins.map((c) => {
+    const a = acces(config, c);
+    if (!a) throw new Error(`${nom} : ${c} absent de config/`);
+    return [c, a.parent[a.cle]];
+  }));
   const texte = JSON.stringify({ alea: randomBytes(32).toString('hex'), valeurs }), empreinte = sha(texte);
   return { texte, empreinte, cle: `reglages:${nom}:${empreinte}` };
 }
@@ -59,9 +64,9 @@ export async function construire({ prives, env, ouvrir, sortie, dire, dormir }) 
   return true;
 }
 
-/** Fichiers listés dont un repère est vide dans config/ : sans leur jeu, l'appli ne doit pas être mise en ligne.
+/** Fichiers listés dont un repère est vide ou introuvable dans config/ : sans leur jeu, l'appli ne doit pas être mise en ligne.
  * @param {Prives} prives @param {(nom: string) => any} config */
-export const aRemplir = (prives, config) => Object.keys(prives).filter((nom) => prives[nom].chemins.some((c) => c.split('.').reduce((v, k) => (v === null || v === undefined ? undefined : v[k]), config(nom)) === null));
+export const aRemplir = (prives, config) => Object.keys(prives).filter((nom) => prives[nom].chemins.some((c) => { const a = acces(config(nom), c); return !a || a.parent[a.cle] === null; }));
 
 /** Fichier des essais : vrai jeu (texte de la base, vérifié par l'empreinte) s'il est lisible, sinon jeu inventé marqué « exemple ».
  * @param {{ prives: Prives, vrai: (nom: string) => string | null, exemple: (nom: string) => Record<string, any>, sortie: string | URL, dire: (t: string) => void, env: Record<string, string | undefined> }} o */

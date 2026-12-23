@@ -11,6 +11,20 @@ const req = createRequire(import.meta.url);
 /** @typedef {Record<string, { empreinte: string, chemins: string[] }>} Prives */
 /** @typedef {Record<string, { empreinte: string, valeurs: Record<string, any>, exemple?: boolean }> | null} Genere */
 
+/** Arrêt « réglage privé non lu », seul reconnu par siLu(). */
+export class PriveNonLu extends Error {}
+
+/** Bloc lu dès le chargement d'un module. Avec le jeu : la valeur, sans changement. Sans jeu (robots, PC) : un objet qui s'arrête au premier
+ * usage (lecture, parcours, longueur, copie, JSON), pour que le module se charge quand même. Seuls typeof, ===, || et ?? ne l'arrêtent pas ;
+ * sans effet en ligne, où un jeu absent arrête la construction. @template T @param {() => T} lire @returns {T} */
+export function siLu(lire) {
+  try { return lire(); } catch (e) {
+    if (!(e instanceof PriveNonLu)) throw e;
+    const arret = () => { throw e; };
+    return /** @type {any} */ (new Proxy([], Object.fromEntries(['get', 'has', 'ownKeys', 'set', 'getOwnPropertyDescriptor', 'getPrototypeOf', 'defineProperty', 'deleteProperty'].map((k) => [k, arret]))));
+  }
+}
+
 export const PRIVES = /** @type {Prives} */ (req('../config/prives.json').fichiers);
 const GENERE = /** @type {Genere} */ ((() => { try { return req('./_prive_genere.json'); } catch { return null; } })());
 
@@ -22,6 +36,22 @@ const jeuDe = (nom, prives, genere, essais = SOUS_ESSAIS) => {
   return p && g && g.empreinte === p.empreinte && (!g.exemple || essais) ? { chemins: p.chemins, valeurs: g.valeurs } : null;
 };
 
+/** Où mène un chemin de config/prives.json : `cle.sousCle`, un rang de liste, ou `cle=valeur` pour la seule entrée d'une liste qui la porte
+ * (l'entrée peut changer de rang). null si le chemin n'existe pas ou si l'identifiant est en double.
+ * @param {any} objet @param {string} chemin @returns {{ parent: any, cle: string, rang: string } | null} */
+export function acces(objet, chemin) {
+  const pas = chemin.split('.'), rang = [];
+  let parent = null, v = objet;
+  for (const p of pas) {
+    const [cle, ...reste] = p.split('='), vises = reste.length && Array.isArray(v) ? v.flatMap((x, i) => (x && x[cle] === reste.join('=') ? [String(i)] : [])) : [];
+    const k = reste.length ? (vises.length === 1 ? vises[0] : null) : p;
+    if (k === null || !v || typeof v !== 'object' || !Object.hasOwn(v, k)) return null;
+    parent = v; rang.push(k);
+    if (rang.length < pas.length) v = v[k]; // le bout du chemin n'est pas lu : il peut être gardé
+  }
+  return { parent, cle: rang[rang.length - 1], rang: rang.join('.') };
+}
+
 /** Pose les valeurs privées sur leurs repères ; rend une copie, ou le réglage tel quel s'il n'y a rien à poser.
  * @template T @param {string} nom nom du fichier de config/ @param {T} brut @param {Prives} [prives] @param {Genere} [genere] @param {boolean} [essais] @returns {T} */
 export function poser(nom, brut, prives = PRIVES, genere = GENERE, essais = SOUS_ESSAIS) {
@@ -29,9 +59,8 @@ export function poser(nom, brut, prives = PRIVES, genere = GENERE, essais = SOUS
   if (!jeu) return brut;
   const sortie = structuredClone(brut);
   for (const chemin of jeu.chemins) {
-    const cles = chemin.split('.'), derniere = /** @type {string} */ (cles.pop());
-    const parent = cles.reduce((/** @type {any} */ v, k) => (v && Object.hasOwn(v, k) ? v[k] : null), sortie);
-    if (parent && Object.hasOwn(parent, derniere) && parent[derniere] === null) parent[derniere] = structuredClone(jeu.valeurs[chemin]);
+    const a = acces(sortie, chemin);
+    if (a && a.parent[a.cle] === null) a.parent[a.cle] = structuredClone(jeu.valeurs[chemin]);
   }
   return sortie;
 }
@@ -40,10 +69,9 @@ export function poser(nom, brut, prives = PRIVES, genere = GENERE, essais = SOUS
  * après la pose et la compilation. @template T @param {string} nom @param {T} reglage modifié sur place @param {Prives} [prives] @returns {T} */
 export function garder(nom, reglage, prives = PRIVES) {
   for (const chemin of Object.hasOwn(prives, nom) ? prives[nom].chemins : []) {
-    const cles = chemin.split('.'), derniere = /** @type {string} */ (cles.pop());
-    const parent = cles.reduce((/** @type {any} */ v, k) => (v && Object.hasOwn(v, k) ? v[k] : null), /** @type {any} */ (reglage));
-    if (parent && Object.hasOwn(parent, derniere) && parent[derniere] === null) {
-      Object.defineProperty(parent, derniere, { enumerable: true, configurable: true, get() { throw new Error(`réglage privé non lu : ${nom} › ${chemin} (essais : bash tests/syntaxe.sh ; sinon, avec les clés de la base : node scripts/reglages-prives.mjs)`); } });
+    const a = acces(reglage, chemin);
+    if (a && a.parent[a.cle] === null) {
+      Object.defineProperty(a.parent, a.cle, { enumerable: true, configurable: true, get() { throw new PriveNonLu(`réglage privé non lu : ${nom} › ${chemin} (essais : bash tests/syntaxe.sh ; sinon, avec les clés de la base : node scripts/reglages-prives.mjs)`); } });
     }
   }
   return reglage;

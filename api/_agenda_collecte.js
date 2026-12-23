@@ -31,9 +31,10 @@ import { createRequire } from 'node:module';
 import { casesGestion } from './_gestion.js';
 import { BIENS, cases } from './_lmnp.js';
 import { docDeLAnnee } from './_doc_annee.js';
+import { LMNP_BRUT } from './_brut.js';
 
 const req = createRequire(import.meta.url);
-const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
+const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: LMNP_BRUT });
 
 const p2 = (n) => String(n).padStart(2, '0');
 const iso = (an, mois, jour) => { const d = new Date(Date.UTC(an, mois - 1, jour)); return d.toISOString().slice(0, 10); };
