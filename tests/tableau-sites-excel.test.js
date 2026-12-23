@@ -239,3 +239,29 @@ test('Excel (5e relecture, F-7) : payeur vide = « À relever », jamais vert, c
   }
   assert.ok(vides > 0, 'la liste de départ a des payeurs vides');
 });
+
+test('Excel (lot 52b) : « [montant] » du script : la case du fichier de Franck, avec son montant d’origine ou corrigé, est recopiée telle quelle ; un mot changé = rien écrit', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  const TOUT = `import sys, json
+from openpyxl import load_workbook
+w = load_workbook(sys.argv[1]); s = w['Sites']; t = [c.value for c in s[3]]
+print(json.dumps({'etat': {str(l[0].value): l[t.index('État au 06/12/2026')].value for l in s.iter_rows(min_row=4)}, 'docs': [[c.value for c in l] for l in w['Documents'].iter_rows()]}, ensure_ascii=False))`;
+  const remplir = (/** @type {string} */ autre) => `d = w['Documents']; k = 0
+for c in [l[t.index('État au 06/12/2026')] for l in s.iter_rows(min_row=4)] + [c for l in d.iter_rows(min_row=2) for c in l]:
+  while isinstance(c.value, str) and '[montant]' in c.value:
+    k += 1; c.value = c.value.replace('[montant]', ['1 234,56', '12,34', '2345', '-7,5'][k % 4], 1)
+assert k > 15${autre}`; // inventé
+  const d = dossier(), f = join(d, 'tableau.xlsx');
+  assert.equal(lancer(f, '--premier').status, 0);
+  ecrire(f, remplir(''));
+  const avant = JSON.parse(py(TOUT, f));
+  for (let i = 0; i < 2; i++) { const r = lancer(f); assert.equal(r.status, 0, r.stdout); assert.deepEqual(JSON.parse(py(TOUT, f)), avant, 'cases recopiées'); }
+  assert.ok(!JSON.stringify(avant).includes('[montant]'));
+  for (const [nom, code] of [['mot ajouté dans État', `\nc = ligne(2)[t.index('État au 06/12/2026')]; c.value = c.value + ' réglé'`], ['texte à la place d’un montant', `\nc = next(c for l in d.iter_rows(min_row=2) for c in l if '1 234,56' in str(c.value)); c.value = c.value.replace('1 234,56', 'à vérifier')`]]) { // inventé
+    const g = join(d, 'autre.xlsx');
+    assert.equal(lancer(g, '--premier').status, 0, nom);
+    ecrire(g, remplir(code));
+    const r = lancer(g);
+    assert.notEqual(r.status, 0, nom); assert.match(r.stdout, /rien n’est écrit/, nom);
+    rmSync(g);
+  }
+});

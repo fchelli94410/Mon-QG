@@ -10,7 +10,7 @@ export function estOperationsEnLigne(nom) {
   return m && iso(m[1]) && iso(m[2]) && m[1] <= m[2] ? { du: m[1], au: m[2] } : null;
 }
 
-/** Texte de pdftotext -layout : « JJ/MM/AAAA » seul sur sa ligne, libellé sur la ligne suivante, montant signé « -1 758,22 € » sur la
+/** Texte de pdftotext -layout : « JJ/MM/AAAA » seul sur sa ligne, libellé sur la ligne suivante, montant signé « -[montant] € » sur la
  * troisième (lignes vides ignorées). Sens lu sur la page : débit écrit « - », crédit sans signe. Toute autre forme est comptée dans
  * rejetees (la page est alors jugée non lue, jamais devinée). @param {string} texte */
 export function lireOperationsEnLigne(texte) {

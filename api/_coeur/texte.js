@@ -82,7 +82,7 @@ export function similarite(a, b) {
     total += p;
     if (A.has(m) && B.has(m)) commun += p;
   }
-  // un titre entièrement contenu dans l'autre (« Appeler Fabien » / « Appeler Fabien pour le volet ») compte fort
+  // un titre entièrement contenu dans l'autre (« Appeler le plombier » / « Appeler le plombier pour le volet ») compte fort
   const petit = A.size <= B.size ? A : B;
   const grand = petit === A ? B : A;
   const inclus = [...petit].every((m) => grand.has(m)) && petit.size >= 2;
@@ -182,7 +182,7 @@ export function comparer(texte, existants, lireTexte = (x) => x.titre) {
   return { verdict: 'nouveau', element: null, score };
 }
 
-// Nom court d'un contact pour les clés (« Vanessa Soubrier (Fideliance) » → « vanessa soubrier fideliance »).
+// Nom court d'un contact pour les clés (« Prénom Nom (Fideliance) » → « prenom nom fideliance »).
 export function contactCle(c) {
   const adr = String(c || '').match(/[\w.+-]+@[\w.-]+/);
   if (adr) return adr[0].toLowerCase();

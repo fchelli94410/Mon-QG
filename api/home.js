@@ -721,7 +721,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     res.setHeader('Allow', 'GET');
     return send(res, 405, { error: 'method' });
   }
-  // 05/11 (bug « 0 alors que le mail de Cesare attendait ») : Outlook est lu dès le début, en même temps que Notion,
+  // 05/11 (bug « 0 alors que le mail d’un contact attendait ») : Outlook est lu dès le début, en même temps que Notion,
   // avec 9 s au lieu de 4 s ; si Outlook ne répond pas, enCours = null et l'appli le dit (jamais « tout est réglé »)
   const delai = (p, ms, v) => Promise.race([p, new Promise((r) => setTimeout(() => r(v), ms))]);
   const t0 = Date.now();

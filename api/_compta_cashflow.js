@@ -84,7 +84,7 @@ export function debitsPourPaiements(lignes, libPrets) {
   return (lignes || []).filter((l) => l && !(libPrets || []).some((r) => r.test(String(l.libelle || ''))) && (!/^perso\b/i.test(String(l.raison || '')) || defaut(l)))
     .map((l) => (defaut(l) ? { ...l, defaut: true } : l));
 }
-/** D379 (16/12/2026, alerte Accueil « Le Havre : 86 € payés par l'agence, refacturés au locataire ») : le remboursement est lu quand
+/** D379 (16/12/2026, alerte Accueil « [montant] payés par l'agence, refacturés au locataire ») : le remboursement est lu quand
  * un relevé du même gérant, même bien, dans le mois ou les 2 suivants, porte une recette de lot (hors loyer et provisions) au même montant au
  * centime, et une seule. Ex. : relevé Poulet février, lot 2 « Entretien divers 86,00 ».
  * @param {any} d dépense payée par l'agence (debitsMandant) @param {any[]|undefined} recettesLot recettes de lot lues @param {any[]} [debits] toutes les dépenses de l'agence @returns {boolean} */
@@ -156,7 +156,7 @@ const enCentimes = (v) => { const n = Number(v); return Number.isFinite(n) ? Mat
 export const empreintePoint = (/** @type {string} */ bien, /** @type {string} */ code, /** @type {string|number} */ periode) => empreinte({ bien, document: 'tresorerie', periode, code });
 export const SANS_ARGENT = /\bextourne|\bcharges? (?:à|a) payer\b|\bFNP\b|factures? non parvenues?|\b(?:charges?|produits?) constat[ée]+s? d.avance|\bCCA\b|\bPCA\b|\bécriture d.OD\b|\bOD\b|\bdotations? aux\b|\bavoir non remboursable \(bon d.achat\)/i; // D360 : avoir non remboursable (bon d'achat) = aucun mouvement bancaire
 // D359 (Franck 16/12/2026 : « relevé Abritel manquant » dit alors que le relevé était lu) : cause lue d'un loyer hors trésorerie =
-// l'erreur d'un relevé de versement lu qui cite son montant au centime (« 638,21 € ») ; sinon null (aucun relevé lu ne le cite).
+// l'erreur d'un relevé de versement lu qui cite son montant au centime ; sinon null (aucun relevé lu ne le cite).
 /** n° d'annonce des relevés de versement du bien (config/lmnp.json › nuits.versements.<clé>.biens.<id>). @param {any} b */
 export const refsAnnonces = (b) => { const nom = String((b && b.nom) || ''), x = (LMNP.biens || []).find((y) => y.id === (b && b.id) || y.nom === nom || String(y.nom).startsWith(`${nom} `)); const V = (LMNP.nuits && LMNP.nuits.versements) || {}; return x ? Object.values(V).flatMap((v) => (v && v.biens && Array.isArray(v.biens[x.id]) ? v.biens[x.id].map(String) : [])) : []; };
 // relecture D359 : erreur « bien N » d'un relevé : seulement si N est un n° d'annonce du bien (refs) ; jamais une dépense de l'agence.
@@ -347,7 +347,7 @@ export function cashflowLMNP({ an, aujourdhui, biens, acquisitions = [], pointag
   const libPrets = (config || []).flatMap((c) => (c && Array.isArray(c.prets) ? c.prets : [])).map((p) => p && p.libelle).filter((r) => r instanceof RegExp);
   const reAssurP = ((config || []).find((c) => c && c._assurancePret instanceof RegExp) || {})._assurancePret || null;
   // D380 : l'assurance d'un prêt n'est retirée du lien charge → débit que si la mensualité lue la contient (assuranceIncluse) ;
-  // sinon elle a son propre débit (ex. CAAE Courbevoie 50,82 €/mois sur le relevé CA) : reliée comme une autre charge
+  // sinon elle a son propre débit (ex. assurance de prêt prélevée chaque mois) : reliée comme une autre charge
   const assurDansMensualite = (/** @type {string} */ nom) => { const cf = (config || []).find((c) => c && (c.nomCourt === nom || c.nom === nom)); return !!(cf && Array.isArray(cf.prets) && cf.prets.some((/** @type {any} */ p) => p && p.assuranceIncluse === true)); };
   const debitsLus = debitsPourPaiements(lignesBanque || [], libPrets)
     .map((l) => { const pour = bienDuDebit(l, (biens || []).map((b) => b.nom)); return pour ? { ...l, pour } : l; }); // D346

@@ -8,6 +8,7 @@ tests/capture-*.png
 tests/donnees/lmnp-fec-2025.txt
 tests/donnees/reglages-*.json
 tests/donnees/registre-2026.json
+tests/donnees/empreintes-noms.json
 tests/donnees/lmnp-grand-livre-2025.txt
 tests/donnees/nuits/*.csv
 tests/donnees/nuits/*.txt

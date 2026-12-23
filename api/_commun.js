@@ -16,7 +16,7 @@ export const BASE = siLu(() => CONFIG_COMMUN.base);
 const arrondi = (x) => Math.round(x * 100) / 100;
 
 // 04/12 (audit B8) : montant écrit à la française. Accepte « 6 392,50 », « 6.392,00 » (point des milliers + virgule),
-// « 3688.30 » (point décimal), « 1.234.567 » (plusieurs points = milliers). Refuse « 6.392 » (un point suivi de 3 chiffres :
+// un nombre à point décimal, « 1.234.567 » (plusieurs points = milliers). Refuse « 6.392 » (un point suivi de 3 chiffres :
 // 6 392 € ou 6,392 € ?) et tout texte illisible. Rend { n } ou { erreur } (jamais 0 en silence).
 const BLANCS = /[\s\u00a0\u202f€]/g;
 export function lireMontantFr(v) {
@@ -28,7 +28,7 @@ export function lireMontantFr(v) {
   else if (/^-?\d+,\d+$/.test(s)) t = s.replace(',', '.');                                     // 35000,50
   else if (/^-?\d{1,3}\.\d{3}$/.test(s)) return { erreur: `Montant ambigu « ${v} » (un point suivi de 3 chiffres) : écris les milliers avec une espace (6 392) et les décimales avec une virgule (6,392).` };
   else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) t = s.replace(/\./g, '');                     // 1.234.567
-  else if (/^-?\d+(\.\d+)?$/.test(s)) t = s;                                                 // 3688.30, 35000
+  else if (/^-?\d+(\.\d+)?$/.test(s)) t = s;                                                 // point décimal ou entier
   else return { erreur: `Montant illisible « ${v} ».` };
   return { n: Number(t) };
 }

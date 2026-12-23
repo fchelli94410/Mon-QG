@@ -1,9 +1,8 @@
 // IND1 (cahier des charges agenda § 4.15, DC01 ; spec technique § 14 ; plan de tests RA-3) : aucune donnée de l'utilisateur
 // dans le code de l'organisation. Ce test est écrit au lot 1a, avant tout code.
 //  - Les valeurs cherchées sont LUES dans les réglages (config/organisation.json + réglages existants, lecture seule) ;
-//    aucune valeur de l'utilisateur n'est écrite ici. Les noms qui ne sont que dans le code sont rangés en empreintes
-//    (SHA-256 du mot normalisé, sans sel) : elles évitent seulement d'écrire ces noms en clair, ce n'est pas un secret
-//    (dépôt privé).
+//    aucune valeur de l'utilisateur n'est écrite ici. Les noms d'autres personnes sont cherchés par leur empreinte, dans un
+//    fichier d'essai chiffré (tests/aide-empreintes.js, lot 52b) : sans la clé, cette part est sautée et dite.
 //  - Familles : 1 prénom et noms ; 2 sociétés, lieux, fournisseurs ; 3 années fixes (année du jour − 10 à + 3, pas de liste
 //    de valeurs) ; 4 adresses mail. Recherche sans accents des deux côtés et sans la casse, sauf les mots ambigus (certains
 //    noms de fournisseurs sont aussi des mots courants : liste lue dans config/organisation.json › motsAmbigus, casse
@@ -30,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { lignesDeCode } from './aide-code.js';
+import { empreintesNoms, empreintesVraies } from './aide-empreintes.js';
 
 const RACINE = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const lire = (p) => readFileSync(join(RACINE, p), 'utf8');
@@ -143,15 +143,14 @@ export function valeursUtilisateur(org = json('config/organisation.json')) {
   const contacts = Object.values(demandes.contacts || {}).map((c) => c.nom);
   const sci = (demandes.sci2072 || []).map((s) => s.nom);
   const net = (l) => [...new Set(l.map((x) => String(x || '').trim()).filter((x) => x.length >= 3))];
-  const emp = org.empreintes || {};
   const ambigus = net(org.motsAmbigus || []);
   // C79 (09/12/2026) : la police des brouillons (« Nom 12 » → « Nom ») est aussi une valeur de l'utilisateur ; elle n'était
   // pas cherchée (aucune famille ne lisait organisation.json › police), d'où les « … 12 » écrits en dur restés invisibles.
   const police = String(org.police || '').replace(/\s+\d+(?:[.,]\d+)?\s*$/, '').trim();
   const tous2 = net([...(org.societes || []), ...(org.lieux || []), ...(org.fournisseurs || []), ...biens, ...societes, ...contacts, ...sci, police]);
   return {
-    1: { mots: net([org.prenom, org.nom, ...(org.personnes || [])]), empreintes: emp.personnes || [] },
-    2: { mots: tous2.filter((m) => !ambigus.includes(m)), ambigus, empreintes: emp.societesLieux || [] },
+    1: { mots: net([org.prenom, org.nom, ...(org.personnes || [])]), empreintes: empreintesNoms.personnes },
+    2: { mots: tous2.filter((m) => !ambigus.includes(m)), ambigus, empreintes: empreintesNoms.societesLieux },
     4: { domaines: net((org.adresses || {}).domaines || []), identifiants: net((org.adresses || {}).identifiants || []) },
   };
 }
@@ -285,12 +284,13 @@ test('IND1 : périmètre classé depuis la racine, exclusions compta vérifiées
   }
 });
 
-test('IND1 : les valeurs de l’utilisateur sont lues dans les réglages (planchers, garde contre un test vide)', () => {
+test('IND1 : les valeurs de l’utilisateur sont lues dans les réglages (planchers, garde contre un test vide)', (t) => {
   const v = valeursUtilisateur();
   assert.ok(v[1].mots.length >= PLANCHERS.mots[1], `famille 1 : ${v[1].mots.length} mots lus, plancher ${PLANCHERS.mots[1]} (réglages vides = test refusé)`);
   assert.ok(v[2].mots.length + v[2].ambigus.length >= PLANCHERS.mots[2], `famille 2 : ${v[2].mots.length + v[2].ambigus.length} mots lus, plancher ${PLANCHERS.mots[2]}`);
-  assert.ok(v[1].empreintes.length >= PLANCHERS.empreintes[1], `famille 1 : ${v[1].empreintes.length} empreintes, plancher ${PLANCHERS.empreintes[1]}`);
-  assert.ok(v[2].empreintes.length >= PLANCHERS.empreintes[2], `famille 2 : ${v[2].empreintes.length} empreintes, plancher ${PLANCHERS.empreintes[2]}`);
+  if (!empreintesVraies) t.diagnostic('recherche des noms par empreinte sautée : clé QG_CLE_DONNEES_TEST absente sur ce poste (faite en recette)');
+  if (empreintesVraies) assert.ok(v[1].empreintes.length >= PLANCHERS.empreintes[1], `famille 1 : ${v[1].empreintes.length} empreintes, plancher ${PLANCHERS.empreintes[1]}`);
+  if (empreintesVraies) assert.ok(v[2].empreintes.length >= PLANCHERS.empreintes[2], `famille 2 : ${v[2].empreintes.length} empreintes, plancher ${PLANCHERS.empreintes[2]}`);
   assert.ok([...v[1].empreintes, ...v[2].empreintes].every((h) => /^[0-9a-f]{16}$/.test(h)), 'empreintes de 16 signes hexadécimaux');
   assert.ok(v[4].domaines.length + v[4].identifiants.length >= 1, 'adresses lues dans config/organisation.json');
   const exemple = json('config/organisation.exemple.json');
@@ -307,6 +307,7 @@ test('IND1 : aucune nouvelle valeur de l’utilisateur dans le code de l’organ
   // la liste des fichiers scannés ne rétrécit pas (un fichier encore présent dans le dépôt reste scanné)
   const sortis = existe ? (json(FICHIER_EXCEPTION).scannes || []).filter((f) => !scannes.includes(f) && existsSync(join(RACINE, f)) && !(SORTIS_VERS_COMPTA[f] && estCompta(f))) : [];
   if (process.env.IND1_FIGER === '1') {
+    assert.ok(empreintesVraies, 'IND1_FIGER refuse sans la clé des données d’essai : il retirerait les lignes vues seulement par une empreinte de nom');
     let fichiers = r;
     let perimetre = empreintePerimetre();
     if (existe) {

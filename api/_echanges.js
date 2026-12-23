@@ -1,6 +1,6 @@
 // 04/12 : garde-fou des brouillons. Avant de proposer un mail, Claude voit les derniers échanges avec le destinataire
 // (ce qui a déjà été demandé, envoyé ou réglé, et qui a posé la question). Né d'une erreur : demander à Fideliance
-// un justificatif de 240 € alors que c'était Fideliance qui avait posé la question le 16/04/2026.
+// un justificatif alors que c'était Fideliance qui avait posé la question le 16/04/2026.
 
 import { PRENOM } from './_config.js';
 const jourParis = (/** @type {any} */ iso) => { const d = new Date(String(iso || '')); return iso && !isNaN(d.getTime()) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d) : ''; };

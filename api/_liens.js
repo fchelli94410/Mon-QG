@@ -15,8 +15,8 @@ const STOP = new Set([...MOTS_UTILISATEUR_PLIES, ...('avec pour dans sans sous c
 export function mots(s) {
   return new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)));
 }
-// 26/11 : les adresses de Franck lui-même (fchelli@altedis.com, ses alias +ranger/+justif, chellifranck@gmail.com,
-// @fci-consulting.fr) ne relient jamais rien : elles sont dans TOUS ses mails. Une fiche qui les citait dans ses
+// 26/11 : les adresses de Franck lui-même (config/boites.json : la principale et ses alias +ranger/+justif, la personnelle,
+// celle de la société) ne relient jamais rien : elles sont dans TOUS ses mails. Une fiche qui les citait dans ses
 // références (Product Builder) attrapait toutes les pubs et posait des dizaines de questions au Coach.
 export const A_MOI = RE_MES_ADRESSES; // 07/12 (T13) : lues dans config/profil.json › adresses
 export function adresses(s) {
@@ -35,7 +35,7 @@ export function references(s) {
   }
   return out;
 }
-// Personnes nommées dans un champ Contact : « Fabien Ayet <f.ayet@…> », « Sylvain Mirault » -> [['fabien','ayet']]
+// Personnes nommées dans un champ Contact : « Prénom Nom <p.nom@…> », « Autre Personne » -> [['prenom','nom']]
 export function noms(s) {
   const out = [];
   for (const bout of String(s || '').replace(/<[^>]*>/g, ',').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ',').split(/[,;/()\n]| et | ou /)) {

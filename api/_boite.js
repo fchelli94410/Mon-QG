@@ -1,6 +1,6 @@
 // Adresse de rangement (26/11/2026, demande de Franck) : config/boites.json › rangement.adresse (ou +justif, +docs).
 // Franck s'envoie une photo, un scan ou un PDF (facture, ticket, lettre de la banque, avis d'impôt…), avec un mot dans le mail
-// (« LMNP Saint-Maurice », « Repas S. Mirault - Panda Services », « lettre BRED perso »). À chaque passage du tri :
+// (« LMNP Saint-Maurice », « Repas P. Nom - Panda Services », « lettre BRED perso »). À chaque passage du tri :
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.

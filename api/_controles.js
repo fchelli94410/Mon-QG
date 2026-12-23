@@ -89,7 +89,7 @@ export function provisionsRededuites(provisions = [], charges = []) {
     // 04/12 (audit B6) : plus de « somme des lignes > provision » (12 factures mensuelles dépassent toujours une provision :
     // fausse alerte). Retenu : (1) une ligne du montant exact de la provision, datée de janvier, ou seule ligne à ce montant
     // dans l'année (pas une facture mensuelle qui revient) ; (2) plusieurs lignes du fournisseur dont la somme est exactement
-    // la provision (cas Fideliance 5 × 206,40 = 1 032 €). Provision au libellé générique (« Factures non parvenues »,
+    // la provision (cas Fideliance cinq fois le même montant). Provision au libellé générique (« Factures non parvenues »,
     // aucun fournisseur reconnu) : comparée par montant exact et date de janvier, sur toutes les charges.
     const generique = !memes.length && LIBELLE_GENERIQUE.test(f);
     const lignes = generique ? charges.filter(estCharge) : memes;
@@ -128,7 +128,7 @@ export function quotePartLignes(lignesCentimes, tauxCentiemes) {
   return { details, somme, global, ecartArrondi: somme - global };
 }
 
-// Recette comptée sur deux biens : même source + même mois + même montant, lignes « Compté = Oui » sur des biens différents (cas T1 Paix, 23 787 €).
+// Recette comptée sur deux biens : même source + même mois + même montant, lignes « Compté = Oui » sur des biens différents.
 export function recetteDeuxBiens(recettes = []) {
   const lignes = recettes.map((r, i) => ({ i, bien: norm(r.Bien), s: norm(r.Source), p: dateIso(r.Date).slice(0, 7), m: versCentimes(r.Montant), r }))
     .filter((x) => x.m && x.s && String(x.r['Compté'] || '').trim().toLowerCase() === 'oui');
