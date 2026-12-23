@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { FIN_LMNP_BRUT } from '../api/_brut.js';
 import { impotsTaxes, VERSION_IMPOTS } from '../compta/preuves/impots-taxes.js';
 
-const CFG = JSON.parse(readFileSync(new URL('../config/fin-lmnp.json', import.meta.url), 'utf8')).impots_taxes;
+const CFG = FIN_LMNP_BRUT.impots_taxes; // avec les parts posées par le jeu privé (lot 72i)
 const AN = 2031;
 const cfg = { ...CFG, biens_a_part: { lots: { raison: 'plusieurs lots', parts: null } } };
 const biens = [{ id: 'bx', nom: 'Bien X' }, { id: 'by', nom: 'Bien Y' }];

@@ -1,5 +1,5 @@
 // Étape 72 : config/lmnp.json tel qu'il est écrit (motifs en texte, sans la compilation de api/_config.js), jeu privé posé et repères vides gardés.
-// Seule lecture directe de ce fichier, de config/decisions-ecarts.json et du nom des liasses déposées : les robots et compta/preuves passent par ici. Copie propre : le fichier partagé n'est jamais modifié.
+// Seule lecture directe de ce fichier, de config/decisions-ecarts.json, du nom des liasses déposées et des parts de config/fin-lmnp.json : les robots et compta/preuves passent par ici. Copie propre : le fichier partagé n'est jamais modifié.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { garder, poser, siLu } from './_prive.js';
@@ -15,3 +15,5 @@ export const EMPREINTE_IMMOS = siLu(() => createHash('sha256').update(JSON.strin
 export const DECISIONS_ECARTS = siLu(() => garder('decisions-ecarts.json', poser('decisions-ecarts.json', req('../config/decisions-ecarts.json'))).decisions);
 /** Sociétés, texte brut (cases de collecte, écran des sites) : seul le lien personnel de l'écran est gardé (lot 72h). */
 export const GESTION_BRUT = garder('gestion.json', structuredClone(poser('gestion.json', req('../config/gestion.json'))));
+/** Parts d'un avis de taxe foncière commun (valeurs lues sur les avis, lot 72i). Seule lecture de « biens_a_part » ; les autres blocs, publics, se lisent dans le fichier. */
+export const FIN_LMNP_BRUT = garder('fin-lmnp.json', structuredClone(poser('fin-lmnp.json', req('../config/fin-lmnp.json'))));

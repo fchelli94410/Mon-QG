@@ -861,8 +861,8 @@
         "raison": "un seul avis pour plusieurs lots dont un seul est en location meublée : part du lot = sa valeur locative / total de l'avis, écrite année par année (« parts ») avec ses pièces ; année absente = à prouver",
         "parts": {
           "2025": {
-            "num": 587,
-            "den": 1718,
+            "num": null,
+            "den": null,
             "source": "règle lmnp-part-fonciere-lot, pièces de 2025 : valeur locative brute du local sur l'avis de taxe d'habitation / 2 × les bases des deux lignes de l'avis de taxe foncière ; lien entre le local et le lot 76 écrit sur la fiche du bien (impots.gouv). Contrôlé à la lecture : même rapport cotisations / base sur les deux lignes, à l'arrondi à l'euro près ; un seul local sur l'avis d'habitation ; les autres lots de l'avis foncier ne sont pas en location meublée ; loué les douze mois. Exacte à moins d'un euro près (bases arrondies)",
             "lu_le": "2026-12-23"
           }

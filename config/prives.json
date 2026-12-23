@@ -42,7 +42,7 @@
       ]
     },
     "lmnp.json": {
-      "empreinte": "b72dabea2d32124265064b6a84046ac955f54d12e74b493a8c5da18303c7c5f1",
+      "empreinte": "852d0680b946ccf4edc24c1b9dda21516f0262c78f7bb4e6097764c159d23ca7",
       "chemins": [
         "plaquettes",
         "plaquettesCorrigees",
@@ -77,7 +77,8 @@
         "collecteMails.regles.id=conciergerie-arles.de",
         "collecteMails.regles.id=conciergerie-arles.type",
         "robots.ecran.id=etcgestion.lignes.0.defaut",
-        "robots.ecran.id=etcgestion.lignes.0.aide"
+        "robots.ecran.id=etcgestion.lignes.0.aide",
+        "biens.id=arles.reconnaitre"
       ]
     },
     "commun.json": {
@@ -221,6 +222,13 @@
       "empreinte": "4e88bc2f51f73b44fc4681d3c83c69d3ea1410f09a653e125a37216309e30f20",
       "chemins": [
         "societes.fci.ecran.lienFraisKm"
+      ]
+    },
+    "fin-lmnp.json": {
+      "empreinte": "622d8ef367b4f822e4f1d18c0e4a2709bd4fb4f79e3cab760cbbb7dd4f772537",
+      "chemins": [
+        "impots_taxes.biens_a_part.montevrain.parts.2025.num",
+        "impots_taxes.biens_a_part.montevrain.parts.2025.den"
       ]
     }
   }
