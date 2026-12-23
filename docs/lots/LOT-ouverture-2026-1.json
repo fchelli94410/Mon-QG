@@ -2,13 +2,13 @@
  "lot": "ouverture-2026-1",
  "objet": "Étape 66 : ouverture LMNP 2026 = bilan 2025 déposé, sans retouche",
  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
- "relecteur": "a7635b78b47873e25",
+ "relecteur": "a7635b78b47873e25 (code), a3c5bddbeb3ef3291 (derniers tests)",
  "verdict": "pro",
  "graves": 0,
  "base": "666635258639f894fc67dd0d75923c0a77599f26",
- "relu": "1f60381de43c3ae00c5560265b84164e4304ae03",
+ "relu": "e720f60a76b80d2634e539b1c3dcff9aa30021ee",
  "rapport": "docs/lots/LOT-ouverture-2026-1-relecture.md",
- "rapport_sha256": "7ff07d8afee8f49a59f466842ff9d3b87baa2712ccbb642ae029796fd53e9560",
+ "rapport_sha256": "a77b9f27d93e2e839712a300345b0c18917b7dca0c314644600411ce4b5050d3",
  "regles_comptables": "aucune : la règle d'ouverture (PCG art. 112-2 ; CGI art. 38-4 bis) est déjà dans config/fin-lmnp.json et dans le moteur commun ; le lot l'applique à l'année suivante sans la changer",
  "fin": {
   "points": [
@@ -145,7 +145,7 @@
    "service_sature": "tests/compta-ouverture-suivante.test.js : test « source illisible » (503), « porte refusée, écriture ratée » et « contrôle strict » (accusé injoignable) : rien d'écrit",
    "donnee_absente": "tests/compta-ouverture-suivante.test.js : test « documents absents, autre année »"
   },
-  "tests": "suite complète sur 1f60381d fusionné avec la recette (cea52360) : 7 783 tests, 0 échec, 4 parties en parallèle ; tsc et eslint sans erreur",
+  "tests": "suite complète après fusion de la recette (66ba14ff) : 7 787 tests, 0 échec, 4 parties en parallèle ; tsc et eslint sans erreur ; après le dernier commit (un cas de test), les 14 tests du lot, 0 échec",
   "retour_arriere": "git revert des deux commits de code ; la clé base-ouverture:2026 n'est lue par aucun autre calcul",
   "controle_en_ligne": "passage 2025 du robot « Classement » : ligne « ouverture LMNP suivante » en « egal-depose », clé base-ouverture:2026 relue en base, puis 2e passage « déjà rangée » ; liasse 2025 inchangée"
  }
