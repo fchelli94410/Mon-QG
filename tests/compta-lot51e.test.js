@@ -899,6 +899,63 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     hors_regle: [
       'Pour cette seule famille, cette règle l\'emporte sur « sans paiement trouvé : jamais écrite ».'
     ]
+  },
+  'lmnp-echeance-pret': {
+    essais: [
+      'un prêt sans compte au bilan n\'est jamais partagé, avec le même débit et le même tableau',
+      'tout ce qui n\'est pas du capital sort du 164 : l\'emprunt ne baisse que du capital',
+      'les intérêts vont au compte de charge financière',
+      'l\'assurance va au compte d\'assurance',
+      'l\'écriture porte la date imprimée de l\'échéance',
+      'l\'assurance écrite est marquée « à prouver », avec l\'offre de prêt pour raison',
+      'les intérêts reportés sont une charge du mois reporté, pas du paiement',
+      'l\'emprunt monte du montant des intérêts reportés',
+      'le mois qui rembourse les intérêts reportés ne les recharge pas',
+      'la charge d\'un mois reporté est marquée « à prouver », avec les frais pour raison',
+      'un bien à usage mixte sans fraction déclarée n\'est jamais traité comme un prêt entier',
+      'une part écrite en taux, et non en fraction exacte, arrête le partage',
+      'la fraction s\'applique au capital, aux intérêts et à l\'assurance',
+      'la part du bien privé va au compte de l\'exploitant',
+      'le capital du bien privé y va aussi : il ne diminue pas l\'emprunt',
+      'les intérêts imprimés hors du restant dû sont en charge le mois reporté, pas au paiement',
+      'l\'écriture du mois reporté porte la date de ce mois',
+      'les intérêts reportés vont au sous-compte du prêt',
+      'un sous-compte qui ne commence pas par 1648 est refusé',
+      'un sous-compte déclaré pour deux prêts est refusé',
+      'un sous-compte égal au compte d\'un emprunt est refusé',
+      'un sous-compte égal à celui des intérêts courus de fin d\'année est refusé',
+      'au paiement, le 1648 est débité des intérêts reportés et revient à zéro',
+      'au paiement, l\'emprunt ne baisse que du capital',
+      'aucune écriture ne solde le 1648 au 31 décembre',
+      'des intérêts reportés dus à l\'ouverture ne sont pas rechargés au paiement',
+      'un à-nouveau d\'un autre montant refuse le prêt',
+      'le refus du prêt donne pour raison les intérêts ajoutés au capital (sans cette raison, un autre contrôle le refuse aussi)',
+      'un centime d\'écart, en plus ou en moins, empêche le partage',
+      'la somme de plusieurs débits doit égaler l\'échéance au centime',
+      'sans délai déclaré pour le prêt, plusieurs débits ne sont jamais réunis',
+      'un débit arrivé un jour après le délai n\'est pas pris',
+      'l\'écriture porte la date imprimée, pas celle du dernier débit',
+      'une échéance dont le débit diffère n\'a aucune écriture de partage (prêt sans intérêts gardés hors du restant dû)',
+      'le débit et le crédit qui le rend sont reliés l\'un à l\'autre au 164',
+      'un débit rendu n\'est jamais partagé, même égal à l\'assurance imprimée ce jour-là',
+      'du capital seul imprimé ce jour-là refuse le prêt',
+      'des intérêts seuls imprimés ce jour-là refusent le prêt',
+      'un débit rendu un jour sans tableau en vigueur refuse le prêt',
+      'un crédit d\'un centime de moins refuse le prêt',
+      'une date au libellé autre que celle du débit refuse le prêt',
+      'un crédit du même jour que le débit refuse le prêt',
+      'une seule des deux lignes écrite au compte du prêt refuse le prêt',
+      'un crédit sans son débit refuse tout le prêt, avec la raison',
+      'le journal dit que les écritures de fin d\'année manquent'
+    ],
+    sans_code: [
+      'L\'assurance n\'est déductible chaque année que si le prêteur l\'a imposée',
+      'prouvée par une pièce'
+    ],
+    hors_regle: [
+      '(CGI art. 39-1 ; BOI-BIC-CHG-50-20-20 § 1)',
+      'Intérêts courus au 31/12 et leur extourne : écritures de fin d\'année, hors de cette règle'
+    ]
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -915,7 +972,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 539, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 583, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
