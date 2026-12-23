@@ -2,13 +2,13 @@
   "lot": "A-26-part",
   "objet": "Part d'un lot loué meublé dans un avis de taxe foncière commun à plusieurs lots, prouvée année par année (action 26, case 244)",
   "auteur": "fil « Prouver les impôts LMNP 2025 »",
-  "relecteur": "agents aafce704559d352a5 et a6cfc40b47aea28f9, indépendants",
+  "relecteur": "agents aafce704559d352a5, a6cfc40b47aea28f9 et a943ca363b96a00c5, indépendants",
   "verdict": "pro",
   "graves": 0,
   "base": "d735e5fe65e21d261fc81c2943efc94ed9e212c1",
-  "relu": "5cfc128105148c41d5e963c6061952cb96744189",
+  "relu": "3b159839f2224720239633630995bf14f69906c3",
   "rapport": "docs/lots/LOT-A-26-part-relecture.md",
-  "rapport_sha256": "afe3af7a078c24469143ea2c54797cc5c66d033284e252076e00f29cf82a4583",
+  "rapport_sha256": "4cdfdd6b3195b261346a0f624c73783957c5f5051ea8013040a2042a3f26c1a0",
   "regles_comptables": [
     "lmnp-part-fonciere-lot"
   ],
@@ -102,7 +102,7 @@
       "service_sature": "sans objet : calcul local, aucun appel réseau dans ce lot",
       "donnee_absente": "tests/compta-lotA26-impots.test.js, test « parts absentes ou mal formées »"
     },
-    "tests": "suite complète en 3 parts sur 5cfc1281 : 7403 réussis, 0 échec, 140 sautés ; syntaxe, eslint, tsc et les 7 autres contrôles à 0",
+    "tests": "suite complète en 3 parts sur 5cfc1281 : 7403 réussis, 0 échec, 140 sautés ; syntaxe, eslint, tsc et les 7 autres contrôles à 0 ; après ce passage un seul test a changé (3b159839), relancé : 25 réussis, 0 échec",
     "retour_arriere": "git revert du lot : la part redevient à prouver, rien d'écrit en base par ce lot",
     "controle_en_ligne": "fin_lmnp.impots de 2025 après le passage du robot Classement : ligne du bien à part prouvée, total égal à l'attendu hors dépôt, bien à usage mixte et taxe d'habitation toujours à prouver"
   }

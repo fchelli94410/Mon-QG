@@ -2,9 +2,9 @@ Verdict : pro
 
 Lot A-26-part (action 26, case 244) : part d'un lot dans un avis foncier commun à plusieurs lots, prouvée année par année.
 Base : d735e5fe65e21d261fc81c2943efc94ed9e212c1
-Relu : 5cfc128105148c41d5e963c6061952cb96744189
+Relu : 3b159839f2224720239633630995bf14f69906c3
 
-Deux relectures indépendantes, en lecture seule, chacune par un agent neuf qui n'a rien écrit du lot.
+Trois relectures indépendantes, en lecture seule, chacune par un agent neuf qui n'a rien écrit du lot.
 
 ## 1re relecture (agent aafce704559d352a5, jusqu'à ff1f112cd297c1b7cd2f501d5ca8404a8a225593) : « pro », 0 GRAVE, 0 MOYEN, 5 FAIBLE
 - Ancien et nouveau code comparés sur 60 000 entrées aléatoires sans bien à part : résultat identique. Avec bien à part, 60 000 autres : jamais deux parts la même année, montant toujours égal à l'avis × part, aucune ligne disparue.
@@ -20,6 +20,9 @@ Deux relectures indépendantes, en lecture seule, chacune par un agent neuf qui 
 4. Une phrase de PLAN-RECONSTRUCTION.md, complétée ensuite.
 5. Aucun test ne fige la fraction ; seul le rejeu hors dépôt la contrôle.
 Gardé de la 1re relecture : un second avis foncier du même bien rangé dans un autre domaine n'est pas vu ici.
+
+## 3e relecture (agent a943ca363b96a00c5, commit 3b159839f2224720239633630995bf14f69906c3) : « pro », 0 GRAVE, 0 MOYEN, 1 FAIBLE sans effet
+- Un seul test change (avis payé en deux débits). L'ancien ne distinguait pas « part sur l'avis entier » de « part débit par débit » ; le nouveau échoue si le calcul se fait débit par débit (mutation essayée). 25 tests sur 25.
 
 ## Pas vérifié
 Résultat en ligne (fin_lmnp.impots) : à lire après le prochain passage du robot Classement.
