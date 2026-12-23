@@ -1,5 +1,5 @@
 // D66 (09/12/2026) : pièces comptables de la location meublée produites par l'appli à partir du registre, puis comparées aux
-// documents du cabinet. Vraies données : registre 2026 (tests/registre-2026.json), FEC 2025 du cabinet (tests/donnees/lmnp-fec-2025.txt).
+// documents du cabinet. Vraies données : registre 2026 (tests/aide-registre.js), FEC 2025 du cabinet (tests/donnees/lmnp-fec-2025.txt).
 import test from 'node:test';
 import { donnee, testDonnees } from './donnees-lues.js';
 const testD = testDonnees('lmnp-fec-2025.txt');
@@ -13,8 +13,9 @@ import { ecrituresLMNP, fecLMNP, grandLivre, balance, csvBalance, csvGrandLivre,
   plaquettesDefinitives, comparerGrandLivre, points2042, texte2042, resumeComparaison, expliquerLiasseParFEC, expliquerGLParFEC } from '../api/_lmnp_pieces.js';
 import { pdfDepuisLignes, verifierPDF } from '../api/_export_pdf.js';
 import { testVraisLmnp, testVraisPerso } from './aide-reglages-prives.js';
+import { registreEssai } from './aide-registre.js';
 
-const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const REG = registreEssai();
 const obj = (/** @type {any[][]} */ v) => { const [h, ...l] = v; return l.map((x) => Object.fromEntries(h.map((c, k) => [c, x[k]]))); };
 const FEC25 = parseFEC(donnee('lmnp-fec-2025.txt'));
 const REGLES = reglesFEC(LMNP.biens, LMNP.fecComptes).charges;

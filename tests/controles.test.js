@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { versCentimes, deuxiemeMoteur, doublonsCharges, provisionsRededuites, retenirMontant, quotePart, quotePartLignes } from '../api/_controles.js';
 import { testVraisLmnp } from './aide-reglages-prives.js';
+import { registreEssai } from './aide-registre.js';
 const { calculerChiffres } = await import('../api/_lmnp.js');
-const reg = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url)));
+const reg = registreEssai();
 const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
 const entree = () => ({ charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortissements: obj(reg.Amortissements), reports: obj(reg.Reports), an: 2026 });
 

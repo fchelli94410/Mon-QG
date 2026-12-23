@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { registreEssai } from './aide-registre.js';
 const L = await import('../api/_lmnp.js');
 const { calculerChiffres, liasseLMNP, ligneLiasse, dateRegistre, isoRegistre, dotationAchat } = L;
 const { provisionsRededuites, doublonsCharges, deuxiemeMoteur, doubleAmortissement, recetteDeuxBiens } = await import('../api/_controles.js');
@@ -22,7 +23,7 @@ test('G1 : « À amortir (5 ans) » donne 5 ans même quand la remarque est remp
 });
 
 // fetch factice : registre de test, onglets « en panne » (503 / exception / 404) selon le cas
-const REG = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const REG = registreEssai();
 function fauxFetch(panne) {
   const appels = { n: 0 };
   globalThis.fetch = async (url) => {

@@ -634,7 +634,7 @@ export async function opPiece(s, q, res, send, deps = {}) {
   if (!at) return send(res, 503, { erreur: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
   try {
     // D75 : année CLOSE seulement : onglets bruts du registre (lecture seule), copiés une fois dans tests/donnees pour le test
-    // bloquant « comparaison 2025 verte » (registre figé après clôture ; même format que tests/registre-2026.json)
+    // bloquant « comparaison 2025 verte » (registre figé après clôture ; même format que tests/donnees/registre-2026.json)
     if (doc === 'registre') {
       if (!(cfg.LMNP.anneesCloses || {})[an]) return send(res, 409, { erreur: `registre brut servi pour une année close seulement (${an} ouverte)` });
       const onglets = ['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'];

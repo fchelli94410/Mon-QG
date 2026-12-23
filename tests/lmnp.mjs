@@ -6,10 +6,11 @@ import { recouperPlaquette, controleQuotesParts, recoupementsLMNP } from '../api
 import { LMNP as CONFIG_LMNP } from '../api/_config.js';
 import { jeuEmploye } from '../api/_prive.js';
 import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle, decisionsCorrigees, decisionValide, nonReconnus } from '../api/_lmnp.js';
+import { registreEssai, registreVrai } from './aide-registre.js';
 
-if (['lmnp.json', 'commun.json'].some((n) => jeuEmploye(n) !== 'vrai')) {
+if (!registreVrai || ['lmnp.json', 'commun.json'].some((n) => jeuEmploye(n) !== 'vrai')) {
   if (process.env.CI && process.env.QG_CLE_DONNEES_TEST) throw new Error('clé des données de test donnée, mais jeu inventé employé');
-  console.log('tests/lmnp.mjs : sautés, vrais montants LMNP absents sur ce poste (lancés en recette)');
+  console.log('tests/lmnp.mjs : sautés, vrais montants LMNP ou vrai registre absents sur ce poste (lancés en recette)');
   process.exit(0);
 }
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
@@ -69,7 +70,7 @@ assert.equal(centimes('-13,13'), -1313);
 assert.equal(centimes('abc'), null);
 
 // Registre 2026 (copie refaite le 05/12 depuis le vrai registre, faille A13 ; empreinte dans config/lmnp.json › copieTest)
-const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url)));
+const j = registreEssai();
 const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
 const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports) });
 const parNom = Object.fromEntries(ch.biens.map((b) => [b.nom, b]));

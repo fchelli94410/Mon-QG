@@ -3,7 +3,7 @@
 // (api/_banque_entrees.js) : reconnue comme recette du registre LMNP (onglet Recettes, même montant à ±3 jours) = classée ;
 // sinon question « c'est quoi ? » ; réponse par decider_lmnp, clé banque|compte|date|montant|c, libellé gardé (libelle|…).
 // Les entrées des plateformes (Airbnb, Booking, Abritel) sont rapprochées de leurs versements (ligne de versements du
-// registre, total du mois, ou relevé de versement rangé). Onglet Recettes = le vrai registre 2026 (tests/registre-2026.json) ;
+// registre, total du mois, ou relevé de versement rangé). Onglet Recettes = le vrai registre 2026 (tests/aide-registre.js) ;
 // aucun relevé LMNP réel dans tests/donnees : les entrées sont écrites ici.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +12,9 @@ import vm from 'node:vm';
 import { entreesDuPointage, deciderEntreeLMNP, deciderEmetteurLMNP, emetteurEntree } from '../api/_lmnp_entrees.js';
 import { fusionnerReglesAnterieures } from '../api/_marchands.js';
 import { jugerAvecTotaux as jugerEntreesLMNP } from './historiques-aide.js'; // 5e relecture : historiques texte avec leur total
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
-const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const j = registreEssai();
 const [tete, ...rangs] = j.Recettes;
 const recettes = rangs.map((r) => Object.fromEntries(tete.map((c, i) => [c, r[i]])));
 const [teteC, ...rangsC] = j.Charges;
@@ -21,7 +22,7 @@ const charges = rangsC.map((r) => Object.fromEntries(teteC.map((c, i) => [c, r[i
 const e = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'credit' });
 const ligne = (r, date, montant) => r.lignes.find((l) => l.date === date && l.montant === montant);
 
-test('loyer viré en direct reconnu dans le registre (même montant, même mois à ±3 jours) = classé ; une recette ne sert qu’une fois', () => {
+essaiVraiRegistre()('loyer viré en direct reconnu dans le registre (même montant, même mois à ±3 jours) = classé ; une recette ne sert qu’une fois', () => {
   const r = jugerEntreesLMNP({ entrees: [e('bunq Montevrain', '2026-02-03', 691.47, 'VIR IMMO BALTARD CRG'), e('bunq Montevrain', '2026-02-10', 691.47, 'VIR IMMO BALTARD CRG')], recettes });
   assert.equal(ligne(r, '2026-02-03', 691.47).statut, 'classée');
   assert.match(ligne(r, '2026-02-03', 691.47).lib, /Immo Baltard, Loyer studio, février/);
@@ -29,7 +30,7 @@ test('loyer viré en direct reconnu dans le registre (même montant, même mois 
   assert.equal(r.questions[0].cle, 'banque|bunq Montevrain|2026-02-10|691.47|c');
 });
 
-test('recette « Compté : Non » : même montant à ±3 jours ne prouve pas que c’est elle : question obligatoire qui cite la ligne, jamais classée d’office', () => {
+essaiVraiRegistre()('recette « Compté : Non » : même montant à ±3 jours ne prouve pas que c’est elle : question obligatoire qui cite la ligne, jamais classée d’office', () => {
   const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-10', 3700, 'VIR SEPA GERVAIS LOCATION')], recettes });
   assert.equal(r.lignes[0].statut, 'question');
   assert.equal(r.questions[0].cle, 'banque|BRED|2026-03-10|3700.00|c');
@@ -54,14 +55,14 @@ test('relecture du 06/12 : un loyer du même montant qu’une ligne « Compté :
   assert.deepEqual(r2.questions.map((q) => !!q.nonComptee), [true, false]);
 });
 
-test('« 7 x 799 » au registre : 7 loyers de 799 € classés, le 8e (hors période) est une question', () => {
+essaiVraiRegistre()('« 7 x 799 » au registre : 7 loyers de 799 € classés, le 8e (hors période) est une question', () => {
   const loyers = ['01', '02', '03', '04', '05', '06', '07', '08'].map((m) => e('BRED', `2026-${m}-05`, 799, 'VIR FCI LOYER BUREAU'));
   const r = jugerEntreesLMNP({ entrees: loyers, recettes });
   assert.equal(r.lignes.filter((l) => l.statut === 'classée').length, 7);
   assert.equal(ligne(r, '2026-08-05', 799).statut, 'question');
 });
 
-test('plateformes : rapprochées de leurs versements (ligne du registre, total du mois, relevé de versement), jamais d’une recette directe ; sinon pièce attendue nommée, puis question après le 15 du mois M+2', () => {
+essaiVraiRegistre()('plateformes : rapprochées de leurs versements (ligne du registre, total du mois, relevé de versement), jamais d’une recette directe ; sinon pièce attendue nommée, puis question après le 15 du mois M+2', () => {
   const entrees = [
     e('Crédit Agricole', '2026-02-06', 500, 'VIR AIRBNB PAYMENTS'), e('Crédit Agricole', '2026-02-20', 412.6, 'VIR AIRBNB PAYMENTS'), // février : 912,60 au registre (Arles)
     e('Crédit Agricole', '2026-03-17', 726.69, 'VIR AIRBNB PAYMENTS'), // mars : 726,69
@@ -148,7 +149,7 @@ test('limite de la pièce : 15 du mois M+2, passage d’année compris', async (
   assert.equal(limitePiece('2026-12-01'), '2027-02-15');
 });
 
-test('plateformes : brut du mois moins commission du mois (Airbnb, Abritel) ; brut de l’année moins commissions par bien (Booking, Cleerz)', () => {
+essaiVraiRegistre()('plateformes : brut du mois moins commission du mois (Airbnb, Abritel) ; brut de l’année moins commissions par bien (Booking, Cleerz)', () => {
   const entrees = [
     e('BRED', '2026-01-20', 359.98, 'AIRBNB PAYMENTS'), // 439 − 79,02 de frais de service de janvier
     e('BRED', '2026-04-15', 1049.53, 'VIR ABRITEL HOMEAWAY'), // 1 166 − 116,47

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { POINTAGE } from '../api/_config.js';
 import { jugerEntreesLMNP } from '../api/_lmnp_entrees.js';
-import { testVraisPointage } from './aide-reglages-prives.js';
+import { configLue, testVraisPointage } from './aide-reglages-prives.js';
 import { pointer, ACHAT_ANNULE } from '../robots/pointage.mjs';
 
 const credit = (libelle, montant, compte, date) => ({ cle: `banque|${compte}|${date}|${montant.toFixed(2)}|c`, compte, date, montant, libelle, sens: 'credit' });
@@ -59,8 +59,10 @@ test('D316 : remboursement d’une commande = même n°, même compte, même mon
 });
 
 testVraisPointage('D315 : rachat d’assurance-vie prouvé par l’avis d’opération rangé : pas une recette LMNP', () => {
-  const a = credit('VIR RECU 0885200216S / DE: SOGECAP / MOTIF: 00569522440700252515300985SOGEC / REF: 00569522440700252515300985SOGEC', 24982.98, 'Société Générale', '2026-07-08');
-  const b = credit('VIR RECU 1111 / DE: SOGECAP / MOTIF: 99999999999900252515300985SOGEC', 500, 'Société Générale', '2026-07-09');
+  // référence du contrat : lue dans la règle privée (lot 52a)
+  const contrat = configLue('pointage.json').entrees.horsLmnp.map((x) => /motif: (\d{26})sogec/.exec(x[0].re)).find(Boolean)[1];
+  const a = credit(`VIR RECU 0000000000S / DE: SOGECAP / MOTIF: ${contrat}SOGEC / REF: ${contrat}SOGEC`, 24982.98, 'Société Générale', '2026-07-08');
+  const b = credit('VIR RECU 1111 / DE: SOGECAP / MOTIF: 99999999999999999999999999SOGEC', 500, 'Société Générale', '2026-07-09');
   const r = jugerEntreesLMNP({ entrees: [a, b], recettes: [], decisions: {} });
   const l = (x) => r.lignes.find((y) => y.cle === x.cle);
   assert.equal(l(a).statut, 'classée');

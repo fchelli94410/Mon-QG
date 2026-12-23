@@ -10,8 +10,9 @@ import { registreDe, cumulAmortissements, cumulDuRegistre } from '../api/_regist
 import { etat39C } from '../api/_lmnp_calculs.js';
 import { PERSO, LMNP } from '../api/_config.js';
 import { testVraisPerso } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
-const reg = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+const reg = registreEssai();
 const obj = ([h, ...l]) => l.map((x) => Object.fromEntries(h.map((k, i) => [k, x[i]])));
 const vrai = { charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortissements: obj(reg.Amortissements) };
 
@@ -133,7 +134,7 @@ testVraisPerso('L13 : nuits lues dans les recettes comptées ; autres revenus lu
 });
 
 // ---------- L12 : fonds de travaux jamais en charge ----------
-test('L12 : fonds de travaux passé en charge → à vérifier ; « retiré » dans la remarque → non', () => {
+essaiVraiRegistre()('L12 : fonds de travaux passé en charge → à vérifier ; « retiré » dans la remarque → non', () => {
   const l = { Date: '2026-10-05', Bien: 'Courbevoie', Fournisseur: 'L’ADB', Objet: 'Cotisation fonds de travaux (loi ALUR)', 'Montant TTC': 31.4, 'Déductible': 31.4, Traitement: 'Charge', Remarque: '' };
   const r = fondsTravauxEnCharge([l]);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'fonds_travaux_en_charge'); assert.equal(r[0].montant, 31.4);

@@ -10,6 +10,7 @@ import { construireFeuille } from '../api/_feuille.js';
 import { feuillePerso } from '../api/_signature.js';
 import { EFI, PERSO } from '../api/_config.js';
 import { testVraisPerso } from './aide-reglages-prives.js';
+import { registreEssai, essaiVraiRegistre } from './aide-registre.js';
 
 const REG = [{ an: 2019, montant: 14219 }, { an: 2020, montant: 7718 }];
 
@@ -45,8 +46,8 @@ test('P7 : déficit sans année, déficit de plus de dix ans et case BIC hors me
   assert.ok(r.points.some((p) => /5RO.*écrit deux fois/.test(p)));
 });
 
-testVraisPerso('P7 sur les vraies données : déclaration des revenus 2024 (5GF, 5GG) = registre ; doublon 5RO / 5RP signalé', () => {
-  const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
+essaiVraiRegistre(testVraisPerso)('P7 sur les vraies données : déclaration des revenus 2024 (5GF, 5GG) = registre ; doublon 5RO / 5RP signalé', () => {
+  const j = registreEssai();
   const obj = (v) => { const [h, ...l] = v; return l.map((x) => Object.fromEntries(h.map((c, k) => [c, x[k]]))); };
   const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an: 2026 });
   const registre = ch.fiscal.deficitsParAn.debut.map((x) => ({ an: x.an, montant: Math.round(x.montant / 100) }));
