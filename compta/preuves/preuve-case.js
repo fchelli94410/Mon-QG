@@ -5,7 +5,7 @@
 //    (jeton doc:<sha>:<lecteur> présent dans la base). Exclusions d'abord : preuve « total-annuel … », historique des titres,
 //    relevé des cessions (à prouver même avec un jeton doc:) ; virement entre deux comptes de l'entité : à prouver (jumeau pas montré).
 //  - « calcul » : écriture sans banque par nature, liste fermée par la source (intérêts courus, extourne, inventaire aux valeurs
-//    imprimées), toutes ses lignes prouvées ; vente encaissée : la preuve cite le document de la facture émise = banque + pièce ;
+//    imprimées), toutes ses lignes prouvées (vente encaissée : sa preuve cite le document de la facture émise = « banque ») ;
 //  - tout le reste : « a-prouver », avec la raison.
 // Case : « juste » si toutes ses écritures sont « banque » ; « calcul » si toutes sont « banque » ou « calcul » avec au moins un
 // calcul ; « zero » (à 0 sans écriture, compté à part, jamais juste) si aucune écriture et montant 0 ; sinon « a-prouver ».
@@ -54,19 +54,26 @@ export function classerEcriture(e, o) {
 
 /**
  * Classe les cases d'une liasse de société d'après les écritures du journal.
- * @param {{ ecritures: any[] }} journal @param {Record<string, { comptes?: string[] }>} casesJeu cases du jeu de la liasse
+ * @param {{ ecritures: any[], preuves_lignes?: boolean }} journal @param {Record<string, { comptes?: string[], statut?: string }>} casesJeu cases du jeu de la liasse
+ *   (seule une case « juste » au calcul peut être classée)
  * @param {{ docs: Set<string>, virement: string | null }} o
  * @param {Map<string, number | null>} montants montant de chaque case (euros, null = sans valeur)
  * @returns {{ cases: Map<string, { etat: 'juste' | 'calcul' | 'zero' | 'a-prouver', raison: string | null, ecritures: number[] }>, classes: ReturnType<typeof classerEcriture>[] }}
  *   ecritures = index dans journal.ecritures
  */
 export function classerCases(journal, casesJeu, o, montants) {
-  const ecr = journal.ecritures || [];
+  const ecr = Array.isArray(journal && journal.ecritures) ? journal.ecritures : [];
+  // ancien rangement : liasse sans comptes par case, ou journal sans preuve des lignes = aucune case juste (raison dite)
+  const sansComptes = !Object.values(casesJeu).some((c) => Array.isArray(c && c.comptes));
+  const sansPreuves = !(journal && journal.preuves_lignes === true);
   const classes = ecr.map((e) => classerEcriture(e, o));
   /** @type {Map<string, number[]>} */ const parCompte = new Map();
   ecr.forEach((e, i) => { for (const l of e.lignes || []) { const k = String(l.compte); const t = parCompte.get(k) || []; if (!t.includes(i)) t.push(i); parCompte.set(k, t); } });
   /** @type {Map<string, { etat: 'juste' | 'calcul' | 'zero' | 'a-prouver', raison: string | null, ecritures: number[] }>} */ const out = new Map();
   for (const [id, c] of Object.entries(casesJeu)) {
+    if (!c || c.statut !== 'juste') { out.set(id, { etat: 'a-prouver', raison: `case à prouver au calcul${c && c.statut ? ` (statut « ${c.statut} »)` : ''}`, ecritures: [] }); continue; }
+    if (sansComptes) { out.set(id, { etat: 'a-prouver', raison: 'comptes par case non rangés (calcul d\'une ancienne version) : passage du robot « Journal de banque » à faire', ecritures: [] }); continue; }
+    if (sansPreuves) { out.set(id, { etat: 'a-prouver', raison: 'preuves non rangées dans le journal : passage du robot « Journal de banque » à faire', ecritures: [] }); continue; }
     const idx = [...new Set((c.comptes || []).flatMap((n) => parCompte.get(String(n)) || []))].sort((a, b) => a - b);
     if (!idx.length) {
       out.set(id, montants.get(id) === 0 ? { etat: 'zero', raison: 'à 0 sans écriture (ni banque ni pièce : compté à part)', ecritures: [] }

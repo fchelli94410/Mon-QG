@@ -43,10 +43,9 @@ test('E48C-1 : version de la liasse montée ; chaque case porte ses comptes, sta
   assert.ok(tot && tot.comptes.includes('627000') && tot.comptes.includes('606000'));
 });
 
-test('E48C-2 : comptesDesCases ne change ni statut ni montant (la seule clé ajoutée est comptes)', () => {
+test('E48C-2 : les comptes rangés sont exactement ceux de comptesDesCases (statuts et montants : suite Chelsy C2 inchangée)', () => {
   const j = journal([OUV, OD([L('627000', 1240, 0), L('512000', 0, 1240)])]);
-  const a = run(j), b = run(j);
-  for (const id of Object.keys(a)) { const { comptes, ...x } = a[id]; void comptes; const { comptes: c2, ...y } = b[id]; void c2; assert.deepEqual(x, y); }
+  const a = run(j);
   const m = comptesDesCases(j.balance, centimesIS(Object.fromEntries(Object.entries(j.balance).map(([n, x]) => [n, { lib: '', debit: x.debit, credit: x.credit }])), LIASSE_IS), LIASSE_IS);
   for (const [id, l] of m) if (a[id]) assert.deepEqual(a[id].comptes, l);
 });
@@ -91,8 +90,9 @@ test('E48C-6 : cases : juste, par calcul (même mêlée), à 0 sans écriture, �
   const ok = B({ statut: 'reliee', preuve: DOC });
   const calc = { origine: 'od', source: 'courus-dat', lignes: [L('168800', 0, 5), L('661100', 5, 0)] };
   const non = { origine: 'ouverture', source: 'ouverture', lignes: [L('101300', 0, 9)] };
-  const j = { ecritures: [ok, calc, non] };
-  const cases = { A: { comptes: ['627000'] }, Bm: { comptes: ['627000', '661100'] }, C: {}, D: { comptes: ['101300'] }, E: {}, F: { comptes: ['627000'] } };
+  const j = { ecritures: [ok, calc, non], preuves_lignes: true };
+  const J = (/** @type {any} */ x) => ({ statut: 'juste', ...x });
+  const cases = { A: J({ comptes: ['627000'] }), Bm: J({ comptes: ['627000', '661100'] }), C: J({}), D: J({ comptes: ['101300'] }), E: J({}), F: J({ comptes: ['627000'] }), G: { statut: 'ecart', comptes: ['627000'] } };
   const r = classerCases(j, cases, O, new Map([['C', 0], ['E', 12]]));
   assert.equal(r.cases.get('A').etat, 'juste');
   assert.equal(r.cases.get('F').etat, 'juste', 'même compte dans deux cases : les deux voient l\'écriture');
@@ -103,4 +103,15 @@ test('E48C-6 : cases : juste, par calcul (même mêlée), à 0 sans écriture, �
   assert.match(r.cases.get('D').raison, /à-nouveau/);
   assert.deepEqual(r.cases.get('A').ecritures, [0]);
   assert.equal(r.classes.length, 3);
+  assert.equal(r.cases.get('G').etat, 'a-prouver', 'case non juste au calcul : jamais classée juste');
+  assert.match(r.cases.get('G').raison, /à prouver au calcul \(statut « ecart »\)/);
+});
+
+test('E48C-7 : ancien rangement : liasse sans comptes par case ou journal sans preuves = aucune case juste, ni à 0', () => {
+  const ok = B({ statut: 'reliee', preuve: DOC });
+  const sans = classerCases({ ecritures: [ok], preuves_lignes: true }, { A: { statut: 'juste' }, C: { statut: 'juste' } }, O, new Map([['C', 0]]));
+  for (const id of ['A', 'C']) { assert.equal(sans.cases.get(id).etat, 'a-prouver'); assert.match(sans.cases.get(id).raison, /comptes par case non rangés/); }
+  const vieux = classerCases({ ecritures: [ok] }, { A: { statut: 'juste', comptes: ['627000'] } }, O, new Map());
+  assert.equal(vieux.cases.get('A').etat, 'a-prouver'); assert.match(vieux.cases.get('A').raison, /preuves non rangées/);
+  assert.equal(classerCases(/** @type {any} */ ({}), { A: { statut: 'juste', comptes: ['627000'] } }, O, new Map()).cases.get('A').etat, 'a-prouver', 'journal illisible');
 });
