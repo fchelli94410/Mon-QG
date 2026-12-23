@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-Object.assign(process.env, { APP_PASSWORD: 'mot-de-passe-de-test', NOTION_TOKEN: 'jeton-de-test', ROBOT_LECTURE: 'x'.repeat(40) });
+const REGLAGES = ['NOTION_TOKEN', 'APP_PASSWORD'], SECRETS = ['inventé-un', 'inventé-deux'];
+REGLAGES.forEach((n, i) => { process.env[n] = SECRETS[i]; });
+process.env.ROBOT_LECTURE = 'x'.repeat(40);
 const { DEPOT, IDS_SOCIETES } = await import('../api/_config.js');
 const { guard, isLoggedIn, lectureSeule } = await import('../api/_lib.js');
 const { cookieEcran, sessionEcran, lecturePermise, COOKIE_ECRAN, DUREE_S } = await import('../api/_session_ecran.js');
 const { default: login } = await import('../api/login.js');
 const { vientDeGithub } = await import('../api/_direct.js');
 
-const SECRETS = { token: 'jeton-de-test', password: 'mot-de-passe-de-test' };
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const autre = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const b64 = (/** @type {any} */ x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
@@ -72,17 +73,18 @@ test('l’entrée du robot ne touche pas au compteur d’essais (adresse bloqué
 });
 
 test('sans mot de passe ou sans second secret : ni cookie ni session', async () => {
-  for (const nom of ['APP_PASSWORD', 'NOTION_TOKEN']) {
+  for (const nom of REGLAGES) {
     const avant = process.env[nom], c = cookie(); process.env[nom] = '';
     try { const r = await entrer(jeton()); assert.ok(r.statusCode >= 400, nom); assert.equal(r.entetes['Set-Cookie'], undefined); assert.equal(garder('/api/home?op=a-toi', { c }).passe, false); } finally { process.env[nom] = avant; }
   }
-  assert.equal(sessionEcran('1.a', { token: '', password: '' }), false);
+  const v = cookie(Date.now(), ['', '']).split('=')[1];
+  assert.equal(sessionEcran(v, ['', '']), false, 'bien signé, mais sans secret'); assert.equal(sessionEcran(v, []), false);
 });
 
 test('cookie périmé, prolongé, modifié, signé avec un autre secret, mal formé : 401, jamais une exception', () => {
   const v = cookie().split('=')[1], [fin, sig] = v.split('.');
   for (const [nom, c] of [['périmé', cookie(Date.now() - 1801e3)], ['prolongé', `${COOKIE_ECRAN}=${Number(fin) + 60}.${sig}`], ['modifié', `${COOKIE_ECRAN}=${fin}.${sig.slice(0, -1)}${sig.endsWith('0') ? 1 : 0}`],
-    ['autre mot de passe', cookie(Date.now(), { ...SECRETS, password: 'z' })], ['autre jeton', cookie(Date.now(), { ...SECRETS, token: 'z' })],
+    ['autre mot de passe', cookie(Date.now(), [SECRETS[0], 'z'])], ['autre jeton', cookie(Date.now(), ['z', SECRETS[1]])],
     ['%', `${COOKIE_ECRAN}=%`], ['vide', `${COOKIE_ECRAN}=`], ['sans point', `${COOKIE_ECRAN}=${sig}`], ['trop loin', cookie(Date.now() + 3600e3)], ['espace', `${COOKIE_ECRAN}=${fin}.${sig}.x`]]) {
     assert.deepEqual(garder('/api/home?op=a-toi', { c }), { passe: false, code: 401 }, nom);
   }
@@ -110,7 +112,7 @@ test('tout le reste : 403', () => {
 });
 
 test('les autres sessions ne changent pas : utilisateur, robot « lecture seule », personne', () => {
-  const session = 'qg_session=' + crypto.createHmac('sha256', 'mot-de-passe-de-test').update('mon-qg-session-v1').digest('hex');
+  const session = 'qg_session=' + crypto.createHmac('sha256', SECRETS[1]).update('mon-qg-session-v1').digest('hex');
   assert.equal(garder('/api/home?op=sites', { c: session + '; ' + cookie() }).passe, true, 'utilisateur connecté, même avec le cookie du robot');
   assert.equal(garder('/api/home?op=coeur', { c: session, method: 'POST' }).passe, true);
   const lecture = 'qg_lecture=' + crypto.createHmac('sha256', 'x'.repeat(40)).update('mon-qg-lecture-v1').digest('hex');

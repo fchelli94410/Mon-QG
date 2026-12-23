@@ -18,18 +18,18 @@ const LECTURES = /** @type {Record<string, Record<string, (string | undefined)[]
 const REECRITES = new Map([['/api/compta-etat', 'compta-etat']]);
 
 // la clé mêle deux secrets du serveur : un cookie volé ne permet pas de deviner le mot de passe hors ligne
-const signer = (/** @type {{ token: string, password: string }} */ { token, password }, /** @type {string} */ fin) => crypto.createHmac('sha256', crypto.createHmac('sha256', token).update('mon-qg-ecran-v1|' + password).digest()).update(fin).digest('hex');
+const signer = (/** @type {string[]} */ [un, deux], /** @type {string} */ fin) => crypto.createHmac('sha256', crypto.createHmac('sha256', un).update('mon-qg-ecran-v1|' + deux).digest()).update(fin).digest('hex');
 
-/** En-tête Set-Cookie d'une session neuve. @param {{ token: string, password: string }} secrets @param {number} [maintenant] ms */
+/** En-tête Set-Cookie d'une session neuve. @param {string[]} secrets les deux secrets du serveur @param {number} [maintenant] ms */
 export function cookieEcran(secrets, maintenant = Date.now()) {
   const fin = String(Math.floor(maintenant / 1000) + DUREE_S);
   return `${COOKIE_ECRAN}=${fin}.${signer(secrets, fin)}; Path=/; Max-Age=${DUREE_S}; HttpOnly; Secure; SameSite=Strict`;
 }
 
-/** Ce cookie ouvre-t-il encore une session ? @param {string} valeur @param {{ token: string, password: string }} secrets @param {number} [maintenant] ms */
+/** Ce cookie ouvre-t-il encore une session ? @param {string} valeur @param {string[]} secrets les deux secrets du serveur @param {number} [maintenant] ms */
 export function sessionEcran(valeur, secrets, maintenant = Date.now()) {
   const m = /^(\d{10})\.([0-9a-f]{64})$/.exec(valeur);
-  if (!m || !secrets.token || !secrets.password) return false;
+  if (!m || secrets.length !== 2 || secrets.some((x) => !x)) return false;
   const reste = Number(m[1]) - maintenant / 1000;
   return reste > 0 && reste <= DUREE_S && crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(signer(secrets, m[1])));
 }

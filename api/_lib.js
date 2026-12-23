@@ -131,7 +131,7 @@ export function guard(req, res) {
       send(res, 403, { error: 'lecture_seule', message: 'Session robot en lecture seule : aucune modification.' });
       return false;
     }
-    if (sessionEcran(cookieBrut(req, COOKIE_ECRAN), { token, password })) { // 23/12 : robot d'écran, liste fermée (api/_session_ecran.js)
+    if (sessionEcran(cookieBrut(req, COOKIE_ECRAN), [token, password])) { // 23/12 : robot d'écran, liste fermée (api/_session_ecran.js)
       if (lecturePermise(req)) return true;
       send(res, 403, { error: 'lecture_seule', message: 'Session du robot d’écran : lecture non permise.' });
       return false;
