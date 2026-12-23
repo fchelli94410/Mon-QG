@@ -29,7 +29,7 @@ const PROD = {
   // mail retrouvé par son objet (questions anciennes) : { id, fil, envoye (par Franck), quand, de } | null
   mailParObjet: async (objet) => (await import('./guichetProd.js')).mailParObjet(objet),
   // question ancienne sans mail noté : le mail de cette personne le plus proche avant « autour » : { id, fil, quand } | null
-  mailDeLaPersonne: async (personne, autour, adresse) => (await import('./guichetProd.js')).mailDeLaPersonne(personne, autour, adresse),
+  mailDeLaPersonne: async (personne, autour, plus) => (await import('./guichetProd.js')).mailDeLaPersonne(personne, autour, plus),
   // une ligne au journal (Type Activité ou Décision)
   noterJournal: async (ligne) => (await import('./guichetProd.js')).noterJournal(ligne),
   // fiche du sujet : « RÉGLÉ jj/mm : … », étape retirée, ligne d'historique
@@ -62,17 +62,17 @@ const nomSeul = (c) => String(c || '').replace(/<[^>]*>/g, '').replace(/\s*[(;�
 const ADRESSE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 /**
  * Qui chercher dans les mails : nom entier (« Dupont, Jean » reste entier) et adresse si elle est sûre : celle du contact, sinon
- * l'unique destinataire qui n'est pas l'utilisateur. Nom noté différent du contact : le nom seul, sans adresse.
+ * l'unique destinataire qui n'est pas l'utilisateur. complet = le contact tel qu'écrit, accepté aussi. Nom noté différent du contact : le nom seul, sans adresse.
  * @param {any} note @param {any} don
  */
 export function personneCherchee(note, don = {}) {
   const contact = String(don.contact || ''), seul = nomSeul(contact);
-  if (note && nomSeul(note) !== seul) return { qui: nomSeul(note), adresse: null };
+  if (note && nomSeul(note) !== seul) return { qui: nomSeul(note), adresse: null, complet: '' };
   const entier = contact.replace(/<[^>]*>/g, '').replace(/\s*[(;–].*$/, '').replace(/["«»]/g, '').trim();
   const autres = [...new Set((don.destinataires || []).map((/** @type {any} */ x) => String(x).trim().toLowerCase()))].filter((x) => ADRESSE.test(x) && !RE_MES_ADRESSES.test(x));
   const ecrite = (ADRESSE.exec(contact) || [''])[0].toLowerCase();
   // « Paul Alpha, Agence Bravo » : ce qui suit la virgule n'est pas le nom si l'on a déjà deux mots avant
-  return { qui: seul.split(/\s+/).length > 1 ? seul : entier || ecrite, adresse: (ecrite && !RE_MES_ADRESSES.test(ecrite) ? ecrite : '') || (autres.length === 1 ? autres[0] : null) };
+  return { qui: seul.split(/\s+/).length > 1 ? seul : entier || ecrite, adresse: (ecrite && !RE_MES_ADRESSES.test(ecrite) ? ecrite : '') || (autres.length === 1 ? autres[0] : null), complet: contact.replace(/<[^>]*>/g, '').trim() };
 }
 const norm = (s) => sansAccents(String(s || '')).toLowerCase();
 export const jjmm = (d) => `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}`;
@@ -373,8 +373,8 @@ export function guichet(k) {
       // question ancienne sans mail ni fil noté : le mail de la personne qui l'a fait naître est retrouvé dans la mémoire
       if (!l.fils.length && !l.mails.length && ['meme_relance', 'creer_relance'].includes(type) && q.cree_le) {
         const don = (q.action || {}).donnees || {};
-        const { qui, adresse } = personneCherchee(ctx.qui, don);
-        const m = qui.length >= 4 ? await B.mailDeLaPersonne(qui, q.cree_le, adresse).catch(() => null) : null;
+        const { qui, ...plus } = personneCherchee(ctx.qui, don);
+        const m = qui.length >= 4 ? await B.mailDeLaPersonne(qui, q.cree_le, plus).catch(() => null) : null;
         if (m && m.fil) {
           const av = await B.filAvance(m.fil, m.quand || q.cree_le, m.id).catch(() => null);
           if (av) return { raison: 'mail déjà répondu (le fil a avancé)', preuve: court(m.objet || q.texte, 70) };

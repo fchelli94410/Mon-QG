@@ -67,24 +67,25 @@ const participants = (s) => [...String(s || '').matchAll(/([^<>]*)<([^<>]*)>/g)]
 /**
  * Le mail de cette personne le plus proche avant « autour » (36 h au plus), avec son fil Outlook. Adresse connue : elle décide. Sinon,
  * exactement le même nom, et une seule adresse pour ce nom ; dans le doute, null : la question reste posée.
- * @param {string} personne @param {any} autour @param {string | null} [adresse]
+ * @param {string} personne @param {any} autour @param {{ adresse?: string | null, complet?: string }} [plus] complet = autre écriture du même nom
  */
-export async function mailDeLaPersonne(personne, autour, adresse = null) {
+export async function mailDeLaPersonne(personne, autour, { adresse = null, complet = '' } = {}) {
   if (!memoireOk() || !personne || !autour) return null;
   const { chercher } = await mem();
   const { RE_MES_ADRESSES } = await import('../_config.js');
-  const t = new Date(autour).getTime(), voulue = String(adresse || '').trim().toLowerCase(), cle = cleNom(personne);
-  if (!voulue && !cle) return null;
+  const t = new Date(autour).getTime(), voulue = String(adresse || '').trim().toLowerCase(), cles = new Set([cleNom(personne), cleNom(complet)].filter(Boolean));
+  if (!voulue && !cles.size) return null;
   const jour = (ms) => new Date(ms).toISOString().slice(0, 10);
   const l = (await chercher(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 50 }))
     .map((m) => ({ m, gens: participants(m.personnes) }));
   const autre = (p) => !RE_MES_ADRESSES.test(p.adresse);
-  // l'adresse d'un morceau collé (« Untel, Suivant <a@b> ») ne vaut que si le nom est le bon
-  const cest = (p) => autre(p) && (voulue ? p.adresse === voulue && (!p.colle || p.cle === cle) : p.cle === cle);
+  const cest = (p) => autre(p) && (voulue ? p.adresse === voulue : cles.has(p.cle));
+  // expéditeur : l'adresse d'un morceau collé (« Untel, Suivant <a@b> ») ne vaut que si le nom est le bon
+  const expediteur = (p) => cest(p) && (!p.colle || cles.has(p.cle));
   if (!voulue && new Set(l.flatMap((x) => x.gens.filter(cest).map((p) => p.adresse))).size > 1) return null; // deux adresses pour ce nom : laquelle ?
   const quand = (m) => m.quand ? new Date(m.quand.replace(' ', 'T') + ':00Z').getTime() : 0;
   // l'heure de la mémoire peut être celle de Paris : 2 h de marge après la question
-  const avant = l.filter(({ m, gens }) => (m.source === 'mail_envoye' ? gens.slice(1) : gens.slice(0, 1)).some(cest)
+  const avant = l.filter(({ m, gens }) => (m.source === 'mail_envoye' ? gens.slice(1).some(cest) : gens.slice(0, 1).some(expediteur))
     && (m.infos || {}).conv && quand(m) && quand(m) <= t + 2 * 3600000 && t - quand(m) < 36 * 3600000)
     .map((x) => x.m).sort((a, b) => quand(b) - quand(a));
   const m = avant[0];

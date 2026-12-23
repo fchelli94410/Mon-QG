@@ -27,7 +27,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(mails.filter((m) => c.sources.includes(m.source) && mots.some((w) => pli(m.personnes + ' ' + m.titre).includes(w))).slice(0, c.limite)));
   };
 });
-const fil = async (qui, adresse) => ((await mailDeLaPersonne(qui, T, adresse)) || {}).fil || null;
+const fil = async (qui, adresse, complet) => ((await mailDeLaPersonne(qui, T, { adresse, complet })) || {}).fil || null;
 const AUTRE = 'Marc Delorme <marc@delorme.test>';
 
 test('homonyme : le mail d’une autre personne au même nom n’est jamais retenu, même s’il est plus récent', async () => {
@@ -39,10 +39,10 @@ test('homonyme : le mail d’une autre personne au même nom n’est jamais rete
 });
 
 test('même personne écrite autrement : majuscules, accents, ordre, trait d’union, virgule, civilité', async () => {
-  for (const [demande, affiche] of [['Vanessa SOUBRIÈRE', 'soubriere vanessa'], ['Jean-Paul Lefèvre', 'LEFEVRE Jean Paul'], ['Dupont, Jean', '"Jean DUPONT"'], ['Jean Dupont', 'Dupont, Jean'], ['Mme Alice Delorme', 'Alice Delorme'], ['Alice Delorme', 'Maître Alice Delorme']]) {
+  for (const [demande, affiche] of [['Zoé VERDIÈRE', 'verdiere zoe'], ['Jean-Paul Lefèvre', 'LEFEVRE Jean Paul'], ['Dupont, Jean', '"Jean DUPONT"'], ['Jean Dupont', 'Dupont, Jean'], ['Mme Alice Delorme', 'Alice Delorme'], ['Alice Delorme', 'Maître Alice Delorme']]) {
     mails = []; const f = recu(`${affiche} <x@bravo.test>, Moi <${MOI}>`); assert.equal(await fil(demande), f, demande);
   }
-  recu('M. <x@bravo.test>'); assert.equal(await fil('Mme'), null, 'civilité seule');
+  recu('Mme <x@bravo.test>'); assert.equal(await fil('Mme'), null, 'civilité seule');
 });
 
 test('pas la même personne : prénom composé, mot contenu dans un autre, mots répartis sur deux personnes, nom d’un seul mot', async () => {
@@ -95,7 +95,7 @@ test('base coupée puis recherche avec moins de mots : l’homonyme est refusé 
 });
 
 test('guichet : nom entier et adresse lus dans la question', () => {
-  const de = (note, contact, destinataires) => Object.values(personneCherchee(note, { contact, destinataires }));
+  const de = (note, contact, destinataires) => { const p = personneCherchee(note, { contact, destinataires }); return [p.qui, p.adresse]; };
   assert.deepEqual(de(null, 'Dupont, Jean <Jean@Bravo.test>'), ['Dupont, Jean', 'jean@bravo.test']);
   assert.deepEqual(de('Dupont', 'Dupont, Jean <jean@bravo.test>'), ['Dupont, Jean', 'jean@bravo.test']);
   assert.deepEqual(de(null, 'Paul Alpha, Agence Bravo'), ['Paul Alpha', null]);
@@ -121,4 +121,17 @@ test('guichet entier : question fermée par le fil de la bonne personne, laissé
   assert.equal(await passe(), 'ouverte');
   recu('Alice Delorme <alice@bravo.test>', 4);
   assert.equal(await passe(), 'repondue');
+});
+
+test('virgule ou précision dans le nom : le même contact est reconnu, avec ou sans adresse', async () => {
+  for (const nom of ['De La Tour, Jean', 'Paul Alpha, Agence Bravo', 'DUPONT, Jean (Agence)', 'Le Goff, Anne']) for (const connue of [true, false]) {
+    mails = []; const f = recu(`${nom} <j@bravo.test>, Moi <${MOI}>`), p = personneCherchee(null, { contact: nom + (connue ? ' <j@bravo.test>' : '') });
+    assert.equal(((await mailDeLaPersonne(p.qui, T, p)) || {}).fil, f, `${nom} ${connue}`);
+  }
+  mails = []; const f = envoye('Marc Delta, Alice Delorme <alice@bravo.test>'); assert.equal(await fil('Alice Delorme', 'alice@bravo.test'), f, 'mail envoyé : l’adresse suffit');
+});
+
+test('heure : jusqu’à 2 h après la question, pas plus ; mail sans fil Outlook ignoré', async () => {
+  const f = recu('Alice Delorme <a@bravo.test>', -1.5); recu('Alice Delorme <a@bravo.test>', -3); recu('Alice Delorme <a@bravo.test>', -1.8, { meta: {} });
+  assert.equal(await fil('Alice Delorme'), f);
 });
