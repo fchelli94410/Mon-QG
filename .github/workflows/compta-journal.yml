@@ -57,18 +57,21 @@ jobs:
           ENTITE: ${{ inputs.entite }}
           VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
           COMPARER_FICHIERS: ${{ inputs.comparer }}
-        run: node compta/preuves/charger.mjs --an="$AN" ${ENTITE:+--entite="$ENTITE"} $CHARGER
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/charger.mjs --an="$AN" --date="$DATE" ${ENTITE:+--entite="$ENTITE"} $CHARGER
       - name: Pièces et journal en partie double d'une entité (lot C1)
         if: always() && steps.annee.outputs.an != '' && inputs.entite != '' && inputs.entite != 'LMNP'
         env:
           AN: ${{ steps.annee.outputs.an }}
           ENTITE: ${{ inputs.entite }}
-        run: node compta/preuves/pieces-entite.mjs --an="$AN" --entite="$ENTITE"
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/pieces-entite.mjs --an="$AN" --date="$DATE" --entite="$ENTITE"
       - name: Avis d'impôt, déclaration déposée, IFU des banques et cases de l'action 41 en faits (actions 39, 41a, 41b et 41c)
         if: always() && steps.annee.outputs.an != ''
         env:
           AN: ${{ steps.annee.outputs.an }}
-        run: node compta/preuves/avis.mjs --an="$AN"
+          DATE: ${{ inputs.date }}
+        run: node compta/preuves/avis.mjs --an="$AN" --date="$DATE"
       - name: Exercice clos toujours pas jugé après son jour limite = rouge (lot C3-1)
         if: always()
         env:

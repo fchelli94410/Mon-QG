@@ -652,6 +652,8 @@
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
 | `config/annees-jugees.json` | 22/12 (lot C3-1) : exercice jugé chaque nuit par les trois robots compta (jamais tiré de la date du jour) et jour limite pour juger l'exercice suivant |
 | `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
+| `compta/preuves/annee-en-cours.js` | 23/12 (lot annee-en-cours-1) : exercice pas encore à juger = relevé pas encore attendu, FEC d'avant jamais rangé, papier fiscal pas encore sorti ; toute autre absence reste un échec |
+| `config/rythmes-releves.json` | 23/12 (lot annee-en-cours-1) : plus long intervalle entre deux relevés de chaque compte suivi, délai d'arrivée, date limite des papiers fiscaux |
 | `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
 | `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |

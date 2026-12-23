@@ -5,12 +5,15 @@
 // --date : essai seulement (jour simulé). Sortie d'erreur = journal public du robot : années et dates seulement.
 import { readFileSync } from 'node:fs';
 import { anneeAJuger, exercicesNonJuges } from './annees.js';
+import { jourDuPassage } from './annee-en-cours.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
-const jour = args.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 try {
+  const jour = jourDuPassage(args.date === true ? '' : args.date);
   const cfg = JSON.parse(readFileSync(new URL('../../config/annees-jugees.json', import.meta.url), 'utf8'));
   const an = anneeAJuger(cfg, args.an), non = exercicesNonJuges(cfg, jour);
+  // lot annee-en-cours-1 : une année pas commencée n'est pas une année en cours
+  if (an > Number(jour.slice(0, 4))) throw new Error('année pas encore commencée');
   for (const x of non) console.error(`::${args.limite && x.depassee ? 'error' : 'warning'}::${x.an} non jugé (à juger au plus tard le ${x.limite})`);
   if (args.limite) process.exitCode = non.some((x) => x.depassee) ? 1 : 0;
   else process.stdout.write(`an=${an}\n`);
