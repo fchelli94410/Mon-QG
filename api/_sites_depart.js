@@ -4,12 +4,16 @@ import { createRequire } from 'node:module';
 import { controlerEnregistrement } from './_verite.js';
 import { controlerMail, mailDeDepart } from './_sites_preuves.js';
 import { ajouterSite, CHAMPS_OUTIL, plat, historique } from './_sites.js';
+import { garder, poser } from './_prive.js';
 
 const req = createRequire(import.meta.url);
 
+/** Étape 72 : seule lecture des fiches de config/sites-depart.json (identifiants et adresses posés depuis la base). Copie propre à chaque appel. */
+export const departLu = () => garder('sites-depart.json', structuredClone(poser('sites-depart.json', req('../config/sites-depart.json'))));
+
 /** Liste de départ (config/sites-depart.json : tableau de Franck du 06/12/2026, sans mot de passe), mise dans l'outil
  * par la même fonction que l'ajout à la main ; une fiche refusée par les contrôles est laissée de côté. */
-export function listeDeDepart(depart = req('../config/sites-depart.json')) {
+export function listeDeDepart(depart = departLu()) {
   let liste = []; const descriptions = {};
   for (const x of depart.sites || []) {
     const r = ajouterSite(liste, x.fiche, depart.ajouteLe || new Date().toISOString()); // 07/12 (T13) : date lue dans config/sites-depart.json
