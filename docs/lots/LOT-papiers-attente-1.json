@@ -1,0 +1,67 @@
+{
+  "lot": "papiers-attente-1",
+  "objet": "La liste des papiers n'attend plus sans fin : message et « Réessayer » après 20 s",
+  "auteur": "Claude Opus (fil Trouver une lecture fiable des scans)",
+  "relecteur": "Agents indépendants aeabfb9b2157636d6 et aeb0e4950d0c74d86",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "501d0458cb219578926588444e47489424a36193",
+  "relu": "17b88de922fc4a9818ed3c383114da4be45479c9",
+  "rapport": "docs/lots/LOT-papiers-attente-1-relecture.md",
+  "rapport_sha256": "778007fff28b19188dd253f2c2f02b74d004aeac7fc997d9f5f449a83c8d83e2",
+  "regles_comptables": "aucune : affichage seulement, aucun montant ni calcul touché",
+  "fin": {
+    "points": [
+      {
+        "demande": "public/papiers-a-valider.js : charger() n'attend plus sans limite ; arrêt après environ 20 s, message clair et bouton « Réessayer »",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas », capture regardée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Le serveur répond vite",
+        "fait": true,
+        "preuve": "Suite des tests d'écran déjà là : parcours complet inchangé"
+      },
+      {
+        "cas": "Le serveur ne répond jamais (base saturée)",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » (rien)"
+      },
+      {
+        "cas": "Le début de la réponse arrive, puis plus rien",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » (coupe)"
+      },
+      {
+        "cas": "« Réessayer » touché, le serveur répond",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » : liste affichée, « 1 / 4 »"
+      },
+      {
+        "cas": "« Réessayer » touché deux fois de suite",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » : double appui, un seul nouvel appel"
+      },
+      {
+        "cas": "Attente dépassée en rouvrant un papier déjà validé, après des réponses envoyées",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » : papier rouvert, réponse gardée"
+      },
+      {
+        "cas": "Session finie (401)",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » (401), aucun bouton"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » (autre)",
+      "service_sature": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » (500), aucun essai automatique",
+      "donnee_absente": "tests/papiers-a-valider.test.js : « écran : liste qui n’arrive pas » : ni « Aucun papier » ni « terminé » après l’attente"
+    },
+    "tests": "npm test complet avant l'envoi en recette, puis par la recette",
+    "retour_arriere": "git revert du lot, aucune donnée écrite",
+    "controle_en_ligne": "À faire après mise en ligne : fichier servi en version 7, liste affichée"
+  }
+}

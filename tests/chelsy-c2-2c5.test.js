@@ -26,14 +26,14 @@ test('2c5-1 : lecteur v2 : produit suivi d\'un chiffre = un seul compte ; deux n
   assert.ok(lireReleveEpargne(TXT('COMPTE EXCEDENT PROFESSIONNEL 2', ['00000000001', '00000000002'])).aProuver.includes('plusieurs comptes imprimés, ou compte introuvable'));
 });
 
-test('2c5-2 : config : entrée « factures » inchangée (même jeu), entrée « epargne » annuelle sans famille, reliée au journal', () => {
+test('2c5-2 : config : entrée « factures » inchangée (même jeu), entrée « epargne » annuelle, famille 13 (lot chelsy-i13), reliée au journal', () => {
   const es = entreesDe('CHELSY');
   assert.deepEqual(es.map((x) => x.id), ['factures', 'epargne', 'loyer']); // lot C2-2c7 : entrée « loyer »
   const f = es[0];
   assert.deepEqual([f.lecteur, f.couverture, f.familles, f.compte], ['releve-factures-ca', 'mensuelle', [2], 'chelsy-ca-courant']);
   assert.equal(nomJeuDocuments('CHELSY', 'factures'), 'documents-chelsy');
   const e = es[1];
-  assert.deepEqual([e.lecteur, e.couverture, e.familles], ['releve-epargne-pro-ca', 'annuelle', []]);
+  assert.deepEqual([e.lecteur, e.couverture, e.familles], ['releve-epargne-pro-ca', 'annuelle', [13]]);
   assert.ok(new RegExp(e.motif).test('2030 - Relevé annuel épargne professionnelle - Chelsy Invest.pdf'));
   assert.equal(journalDe('CHELSY').od.interets_suivants.annuel, 'epargne');
   assert.equal(journalDe('CHELSY').od.interets_suivants.compte, e.compte);

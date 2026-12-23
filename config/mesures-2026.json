@@ -131,7 +131,16 @@
         "liasse-lmnp-2026"
       ],
       "cases": {
-        "aEcrire": "aucune liste de cases 2026 en config : config/liasse-2031.json est un modèle d'imprimé du millésime 2025"
+        "fichier": "config/liasse-2031.json",
+        "modele": "2025",
+        "formulaires": [
+          "2031",
+          "2031-BIS",
+          "2031-BIS-SUITE"
+        ],
+        "nombre": 96,
+        "empreinte": "monoggjgmlikfpdnaidefacnieojnlgbbpakigejgggnmeojcdknhmdifkdmcgbp",
+        "statut": "tableau « cases » du modèle de l'imprimé de l'exercice 2025 (identification et coches comprises, chaque colonne une case, liste que sort f2031.js) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; cadre E et section 8 (sociétés de personnes) imprimés mais sans objet pour un loueur individuel"
       }
     },
     {
@@ -145,7 +154,17 @@
         "liasse-lmnp-2026"
       ],
       "cases": {
-        "aEcrire": "la liste config/liasse-cases.json est celle de la liasse IS ; la 2033 du LMNP n'a pas encore sa liste de cases"
+        "fichier": "config/liasse-cases.json",
+        "formulaires": [
+          "2033-A",
+          "2033-B",
+          "2033-C",
+          "2033-D",
+          "2033-E"
+        ],
+        "nombre": 337,
+        "version": "liasse-cases-2026-v4",
+        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste comme pour l'IS"
       }
     },
     {

@@ -1,0 +1,62 @@
+{
+  "lot": "70-copie-2312",
+  "demande": [
+    "Action 70 : la copie du dépôt (docs/FEUILLE-DE-ROUTE.md) = la version de travail sans montants, différence vide hors montants"
+  ],
+  "existant": "Le programme scripts/feuille-de-route.mjs (lot 70-reference, en ligne) fait la copie et la compare ; rien à coder. La copie en ligne diffère de quatre lignes : actions 16, 61, 67 et 70, changées depuis dans la version de travail.",
+  "preuve_de_fin": "node scripts/feuille-de-route.mjs avec --verifier répond « 0 différence » ; seul docs/FEUILLE-DE-ROUTE.md change ; tests/reference-70.test.js vert",
+  "cas_reels": [
+    {
+      "cas": "Action dont l'état ou l'intitulé a changé dans la version de travail (16, 61, 67, 70)",
+      "attendu": "même état dans la copie",
+      "piege": false
+    },
+    {
+      "cas": "Compte rendu avec des chiffres réels sous une action",
+      "attendu": "jamais copié ; aucun montant dans la copie, le programme refuse d'écrire sinon",
+      "piege": true
+    },
+    {
+      "cas": "Un autre fil change la version de travail après la copie",
+      "attendu": "la différence est dite par --verifier ; la copie est refaite au lot suivant, ce lot ne prétend pas l'éviter",
+      "piege": true
+    },
+    {
+      "cas": "Note écrite en minuscules sur la ligne d'une action (« décochée le 23/12 : … »), que le programme ne voit pas",
+      "attendu": "déplacée avant la copie dans une sous-ligne « Compte rendu », jamais copiée ; les quatre lignes ajoutées sont relues une à une",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : fichiers locaux, aucun service appelé",
+    "service_sature": "sans objet : aucun service extérieur appelé",
+    "donnee_absente": "version de travail absente ou sans action : le programme n'écrit aucune des deux copies (testé par le lot 70-reference)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a2590280993840ec9 puis a31a74a2caf947d49",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : quatre lignes différentes et non deux, note en minuscules sur la ligne 16 qui serait copiée. Fiche corrigée, note déplacée. Second avis « pro » : les quatre lignes n'ont ni montant, ni compte, ni nom ; signalé : la 16 garde sa date réelle, la 67 n'en a pas (états tenus par d'autres fils, copiés tels quels)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot 70-reference en ligne le 23/12 à 0 h 57"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune branche récente ne change docs/FEUILLE-DE-ROUTE.md"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "version de travail lisible dans le dossier du projet"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : un montant réel copié ; évité par le masquage et le refus du programme, relu ligne par ligne"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : un seul document, aucune donnée"
+    }
+  }
+}
