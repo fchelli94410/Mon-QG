@@ -1,0 +1,126 @@
+{
+  "lot": "72c-retrait-perso",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a7df622a4d21cabeb, a9dfd85939a8db873 et a1f50bcbe9cd39098",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mêmes montants, lus ailleurs ; aucun calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : retirer de config/perso.json les six années d'impôts perso (2021 à 2026) et le numéro de compte écrit dans une note ; l'appli affiche exactement la même chose",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 : six années vides et aucun numéro de compte dans config/perso.json"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Écran des impôts perso en ligne, jeu lu à la construction",
+        "fait": true,
+        "preuve": "comparaison avec le fichier d'avant : identique, sauf le numéro de compte retiré ; tests/reglages-prives.test.js, essai 72c-1"
+      },
+      {
+        "cas": "Base muette ou clé absente pendant la construction",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-5 et 72a-10"
+      },
+      {
+        "cas": "Un lot d'un autre fil est construit pendant que la base est bloquée (forfait gratuit dépassé)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-5 ; à dire aux fils après l'envoi"
+      },
+      {
+        "cas": "Jeu inventé arrivé en ligne par erreur",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-3 et 72c-4"
+      },
+      {
+        "cas": "Fichier généré d'une ancienne empreinte sur un poste",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 et 72c-2"
+      },
+      {
+        "cas": "Essai lancé seul (node --test un-fichier) sans fichier généré",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-2"
+      },
+      {
+        "cas": "Robots GitHub, programmes du PC et scripts qui importent api/ sans fichier généré (sites, agenda du jour, preuves des sites, relevé Word, pointage, dépenses)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6 (chargement et cases du jour égaux avec et sans jeu)"
+      },
+      {
+        "cas": "Un programme sans jeu demande quand même une année",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-2"
+      },
+      {
+        "cas": "Maintenance de nuit (CI, essais sans clé, QG_SANS_DONNEES_REELLES=1)",
+        "fait": true,
+        "preuve": "tests/syntaxe.sh et tests/aide-reglages-prives.js ; suite lancée sans vrai jeu : 0 échec après rattachement"
+      },
+      {
+        "cas": "Essais qui lisent config/perso.json en direct (5 fichiers)",
+        "fait": true,
+        "preuve": "persoBrut() de tests/aide-reglages-prives.js"
+      },
+      {
+        "cas": "Première construction Render avant que les clés soient collées",
+        "fait": true,
+        "preuve": "commentaire de render.yaml"
+      },
+      {
+        "cas": "Secours Render construit sans le script",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-5 (render.yaml)"
+      },
+      {
+        "cas": "Un autre lot a changé une année de config/perso.json depuis la copie",
+        "fait": true,
+        "preuve": "copie comparée à config/perso.json juste avant de vider : six années égales ; tests/reglages-prives.test.js, essai 72a-5"
+      },
+      {
+        "cas": "Deux mises en ligne lancent npm test puis les écrans dans le même dossier (cadence)",
+        "fait": true,
+        "preuve": "scripts/tests-ecran.mjs demande l'exemple ; tests/syntaxe.sh réécrit le jeu"
+      },
+      {
+        "cas": "Essai d'écran qui attend un vrai montant",
+        "fait": true,
+        "preuve": "essais d'écran lancés avec l'exemple : 0 échec"
+      },
+      {
+        "cas": "Valeur vide normale ailleurs dans perso.json",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-2"
+      },
+      {
+        "cas": "Exemple inventé qui trahirait un vrai montant",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7 (à partir de 100 €)"
+      },
+      {
+        "cas": "Chiffrement du jeu de test",
+        "fait": true,
+        "preuve": "passage 51294660216 du workflow : chiffré, relu, copie claire retirée"
+      },
+      {
+        "cas": "Retour arrière après la mise en ligne",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 (config/ rempli gagne)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, 72a-6 et 72c-5",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72c-2 et 72c-5"
+    },
+    "tests": "suite complète avec le vrai jeu, après fusion de la recette : 8179 réussis, 0 échec, 140 sautés (autres données chiffrées, clé à la recette) ; suite complète avec l'exemple : 4 échecs restants, rattachés au vrai jeu puis relancés, 0 échec",
+    "retour_arriere": "git revert : config/ rempli gagne, la ligne en base reste",
+    "controle_en_ligne": "journal Vercel : construction « rangés pour la mise en ligne », puis « réglages privés : lus (perso.json 69c6973f4943) », aucune erreur « réglage privé non lu »"
+  },
+  "base": "daff4984ff40c6021678d103d0503a941755a996",
+  "relu": "50f3a9c36da0e0711e78ed50850243fb93fb8a34",
+  "rapport": "docs/lots/LOT-72c-retrait-perso-relecture.md",
+  "rapport_sha256": "ac105037738389a6d9a18f7feba1c9384440c67f0a19fe3a2319091f2e326445"
+}
