@@ -69,6 +69,21 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     return 'Télécharge-le (ou prends-le en photo) et mets-le dans le dossier A TRAITER du Bureau : il sera rangé ce soir.';
   };
 
+  // 23/12/2026 (lot ecrans-phrases-prouvees) : une lecture en erreur ou incomplète ne vaut jamais « tout est là ». Même règle que public/comptes.js › doute.
+  function incomplet(d) {
+    return !d || !!d.erreur || !Array.isArray(d.biens || d.groupes) || (d.erreursLecture || []).length > 0 || !!(d.verifPartout && d.verifPartout.erreur) || (d.sourcesNonLues || []).length > 0 || d.fiable === false;
+  }
+  const nombre = (d, e) => ((d && (d.biens || d.groupes)) || []).reduce((s, b) => s + (b.docs || []).reduce((t, doc) => t + (doc.cases || []).filter((c) => c.etat === e).length, 0), 0);
+  const docs = (n, quoi) => `${n} document${n > 1 ? 's' : ''} ${quoi}`;
+  // Phrase affichée quand la liste des manquants est vide : ce qui est lu, rien de plus.
+  function phraseVide(d) {
+    if (incomplet(d)) return 'Lecture incomplète : impossible de dire s’il manque un document.';
+    const v = nombre(d, 'a_verifier'), i = nombre(d, 'introuvable'), a = d.close ? 0 : (d.attendus || []).length, l = (d.impotsNonLus || []).length;
+    const reste = [v ? docs(v, 'à vérifier') : '', i ? docs(i, `introuvable${i > 1 ? 's' : ''}`) : '', a ? docs(a, `attendu${a > 1 ? 's' : ''} par Mon QG`) : '',
+      l ? docs(l, `rangé${l > 1 ? 's' : ''} mais pas encore lu${l > 1 ? 's' : ''}`) : '', d.chiffresNonLus ? 'chiffres déjà notés illisibles' : ''].filter(Boolean).join(', ');
+    return reste ? `Rien à récupérer pour le moment, mais ${reste}.` : 'Tout est là. Rien à récupérer pour le moment.';
+  }
+
   let etat = null;
   // 20/11 : aussi pour « Mes comptes perso » et Chelsy Invest : decider(cle, decision) enregistre la réponse
   // (par défaut l'outil LMNP) ; nom = ce qui est à jour dans l'écran de fin (« ton LMNP »).
@@ -229,5 +244,5 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     return out.join(' ');
   }
 
-  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter, alerte };
+  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter, alerte, incomplet, phraseVide };
 })();

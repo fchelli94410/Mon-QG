@@ -1,0 +1,151 @@
+{
+  "lot": "ecrans-phrases-prouvees",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a53e3a8e15ac67f61, a5008ddaac8a56e43, a5e04c63397c7879a",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : aucun calcul ni choix comptable changé ; projeter renvoie en plus le total des recettes déjà lu ; seuil et règle du statut déjà dans config/fiscalite.json",
+  "fin": {
+    "points": [
+      {
+        "demande": "La phrase « Tes recettes prévues dépassent 23 000 € » ne s'affiche que si le total lu les dépasse vraiment, sinon « à prouver » ou rien",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « statut LMNP » : lu, prévu, égal, sous le seuil, en doute"
+      },
+      {
+        "demande": "Vérifier si d'autres phrases d'écran affirment quelque chose sans condition",
+        "fait": false,
+        "raison": "neuf endroits trouvés, huit corrigés ; reste « Tu es à jour » du mode « On en est où ? », mis de côté après deux refus"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Statut LMNP : recettes déjà lues au-dessus du seuil, calcul sûr",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « statut », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Statut LMNP : recettes lues sous le seuil, prévision de l'année au-dessus",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « statut », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Statut LMNP : prévision sous le seuil ou juste égale au seuil (la loi dit « excèdent »)",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « statut », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Statut LMNP : registre en erreur, source non lue, écart avec la base, seuil ou recettes lues absents de la réponse (ancienne copie)",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « statut », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Statut LMNP : prévision sous le seuil alors qu'un bien n'a aucun mois connu et aucune recette saisie (des charges saisies seules ne suffisent pas)",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « statut », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Écran d'une société ou perso : aucune ligne à récupérer mais un dossier n'a pas pu être lu",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « gestion, société, perso », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Écran d'une société : tout lu, rien ne manque",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « gestion, société, perso », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "LMNP, À faire : aucun document manquant mais une lecture en erreur",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « LMNP à faire », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Trésorerie : aucune ligne à prouver, mais des dépenses pas reliées, des soldes faux ou non lus, des loyers pas rapprochés, ou un virement sans arrivée",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « trésorerie », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Trésorerie : aucune dépense prouvée ni aucun loyer relié (rien à prouver parce que rien n'est lu)",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « trésorerie », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Trésorerie : tout relié, soldes justes",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « trésorerie », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Trésorerie : mensualités d'un prêt pas lues",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « trésorerie », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Onglet Impôt LMNP : prévision sans impôt alors qu'un bien n'a aucun mois connu ni recette saisie",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « bien sans mois connu », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "LMNP, À faire : aucun document manquant mais des paiements sans justificatif",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « LMNP à faire », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "LMNP, À faire : lecture incomplète, avec ou sans document manquant",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « LMNP à faire », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "LMNP, À faire : documents manquants ou à vérifier, et paiements sans justificatif",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « LMNP à faire », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Écrans société, perso, gestion : rien ne manque mais des cases sont à vérifier ou introuvables",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « gestion, société, perso », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Mode « On en est où ? » ouvert depuis un seul écran, aucune carte mais une lecture en erreur",
+        "fait": false,
+        "raison": "refusé deux fois en relecture (documents déclarés déposés, documents attendus) : mis de côté, code remis comme avant, repris dans un lot à part"
+      },
+      {
+        "cas": "Année close avec des documents introuvables",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « année close », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Année close et lecture en erreur",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « année close », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Année close, tout lu, aucun introuvable",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « année close », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Impôts perso : « les cotisations dépasseraient sans doute le gain », jamais calculé",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « impôts perso », vraie page ouverte avec des données inventées"
+      },
+      {
+        "cas": "Impôts perso : aucune perte de Pinel sans salaire de gérant",
+        "fait": true,
+        "preuve": "tests/phrases-prouvees.test.js, essais « impôts perso », vraie page ouverte avec des données inventées"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/phrases-prouvees.test.js : champs absents, ancienne copie = « à prouver »",
+      "service_sature": "tests/phrases-prouvees.test.js : erreursLecture et index en erreur = « Lecture incomplète »",
+      "donnee_absente": "tests/phrases-prouvees.test.js : seuil, recettes lues, soldes ou loyers absents = aucune phrase sûre"
+    },
+    "tests": "suite complète 7 756 réussis, 0 échec, 140 sautés ; 73 essais d'écran dans Chromium réussis avant la 1re relecture",
+    "retour_arriere": "git revert du lot ; rien en base",
+    "controle_en_ligne": "regarder, sans rien modifier, les réponses réelles de l'onglet Impôt et des papiers : phrase affichée cohérente avec les recettes lues"
+  },
+  "base": "7c59db04ffe566fd33918db99ee9388894d1673a",
+  "relu": "9a8024331c29e5aa19763ff33ba1c1c8bfa2087a",
+  "rapport": "docs/lots/LOT-ecrans-phrases-prouvees-relecture.md",
+  "rapport_sha256": "d319a96a0208d4c11e21ed5abc5eead8a7346565b7075211a0d09c787e814add"
+}

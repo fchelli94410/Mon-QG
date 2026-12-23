@@ -1,0 +1,121 @@
+{
+  "lot": "49-1",
+  "objet": "Étape 49 : limite d'attente de 20 s et test d'écran sur les 8 écrans gardés",
+  "auteur": "fil « Prouver les comptes 2026 par papiers »",
+  "relecteur": "agents indépendants a600432582a813267, a4072c12e50028c9a, aa2d7028123024993 et af025c49b028b119c (Claude Sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8cb128cfc25ea2d8fddee71bb6adada9b47a549c",
+  "relu": "9fed769c4ed3918fbe3214219971e527b4539357",
+  "rapport": "docs/lots/LOT-49-1-relecture.md",
+  "rapport_sha256": "d3172737be7e97628d397a1e2fdc0415f4973f4ba43598ed5227928f14cc7156",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 49, É-E5 : limite d'attente sur chaque écran gardé : serveur muet = au plus 20 s, puis un message et un bouton « Réessayer », test d'écran sur chaque écran gardé, N/N",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « chaque écran « gardée » de l’inventaire a son cas ici, N/N » et « … s’ouvre, puis serveur muet = message et « Réessayer » à 20 s » : 8 écrans sur 8, en 390 et 1440 px ; 27 échecs sur l'ancien code"
+      },
+      {
+        "demande": "Étape 49 : test d'écran vert pour chaque écran marqué « gardée » dans config/inventaire.json, N/N",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « chaque écran « gardée » de l’inventaire a son cas ici, N/N » : 8 sur 8"
+      },
+      {
+        "demande": "Corriger ce qui n'est pas juste sans changer l'aspect validé par Franck",
+        "fait": true,
+        "preuve": "attente sans fin corrigée sur les écrans gardés ; aucun style ni mise en page changé (relecture) ; seul le bandeau s'ajoute, vu sur captures en 390 et 1440 px"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Serveur qui répond vite",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « s’ouvre, puis serveur muet »"
+      },
+      {
+        "cas": "Serveur muet à l'ouverture de chaque écran gardé",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « s’ouvre, puis serveur muet »"
+      },
+      {
+        "cas": "Réponse lente mais bonne (30 s, base chargée), sur tous les écrans, accueil compris",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « réponse tardive (corps compris) affichée seule, le bandeau part »"
+      },
+      {
+        "cas": "« Réessayer » touché, puis l'ancienne réponse arrive après la nouvelle",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « « Réessayer », puis l’ancienne réponse arrive après la nouvelle »"
+      },
+      {
+        "cas": "Onglet de /sites changé pendant une lecture",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « /sites : onglet changé pendant une lecture muette »"
+      },
+      {
+        "cas": "Accueil déjà affiché (journée gardée) et relecture muette",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « accueil déjà affiché, relecture muette : l’accueil reste »"
+      },
+      {
+        "cas": "Geste (cocher, créer, dicter) avec un serveur lent de plus de 20 s",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « un geste avec un serveur lent n’est jamais limité ni envoyé deux fois »"
+      },
+      {
+        "cas": "Entête reçue mais corps qui n'arrive jamais",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « réponse tardive (corps compris) affichée seule »"
+      },
+      {
+        "cas": "Session finie (401)",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « session finie (401) : message de connexion »"
+      },
+      {
+        "cas": "Page des notifications : sw.js muet, ou téléphone sans notifications",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « téléphone sans notifications » ; muet : « public/notifications.html … serveur muet » ; limite : si sw.js reste muet, le navigateur garde sa première demande, « Réessayer » ne peut pas en lancer une seconde"
+      },
+      {
+        "cas": "Nouvel écran marqué « gardée » dans l'inventaire sans cas dans le test",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « chaque écran « gardée » de l’inventaire a son cas ici, N/N »"
+      },
+      {
+        "cas": "Geste gardé hors ligne, envoyé au démarrage vers un serveur muet",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « geste gardé hors ligne, serveur muet au démarrage »"
+      },
+      {
+        "cas": "Carte ouverte ou saisie en cours plus de 20 s alors que la réponse est arrivée",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « carte ouverte plus de 20 s, réponse déjà arrivée »"
+      },
+      {
+        "cas": "Vue quittée pendant une lecture muette, autre vue lue normalement",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « vue quittée pendant une lecture muette » (même test)"
+      },
+      {
+        "cas": "Image d'un papier muette, puis « Rouvrir le papier »",
+        "fait": true,
+        "preuve": "tests/papiers-a-valider.test.js « image d’un papier muette : bandeau à 20 s »"
+      },
+      {
+        "cas": "Réglages : rubrique touchée pendant que le bandeau est là",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « réglages : rubrique touchée pendant le bandeau »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/ecrans-gardes.test.js « réponse 200 illisible : jamais un écran vide présenté comme complet »",
+      "service_sature": "tests/ecrans-gardes.test.js « serveur muet = message et « Réessayer » à 20 s » ; aucune relance automatique : même fichier « réponse tardive »",
+      "donnee_absente": "inchangé : phrases de chaque page, tests existants verts"
+    },
+    "tests": "npm test (dépôt avec main fusionné) : 7 655 réussis, 2 échecs corrigés (deux lignes déplacées) puis relancés seuls : 0 échec ; suites relances, nuit, lmnp, gestion, perso, zip, pointage : 0 échec ; la recette relance tout",
+    "retour_arriere": "git revert du lot ; aucune donnée écrite",
+    "controle_en_ligne": "ouvrir une fois chaque écran gardé en ligne (8), sans rien modifier : il s'affiche, sans bandeau ; attente-max.js et jour.js v=94 servis"
+  }
+}

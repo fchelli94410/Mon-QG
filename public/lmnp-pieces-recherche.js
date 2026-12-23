@@ -1,3 +1,4 @@
+/* global QGAttente */
 // Écran « Pièces » (08/12/2026, « go » de Franck) : chercher et compter les pièces déjà lues (marchand, bien, mois), pour chaque
 // outil (LMNP, sociétés, perso), tel que le serveur les rend (/api/home?op=pieces-recherche). L'écran ne compte rien lui-même :
 // il montre les nombres reçus. Montants = ceux lus sur la pièce ; « à vérifier » = lecture peu sûre ; sans fiche = compté à part.
@@ -46,12 +47,21 @@
   racine.QGPieces = { html };
   if (typeof document === 'undefined') return;
   const app = document.getElementById('app');
-  fetch('/api/home?op=pieces-recherche&' + new URLSearchParams(location.search).toString(), { credentials: 'same-origin' })
+  let tour = 0; // lot 49-1 : seule la dernière lecture demandée s'affiche ; bandeau « Réessayer » : attente-max.js
+  const lire = () => fetch('/api/home?op=pieces-recherche&' + new URLSearchParams(location.search).toString(), { credentials: 'same-origin', cache: 'no-store' })
     .then(async (r) => {
-      if (r.status === 401) { app.innerHTML = '<p>Connecte-toi d’abord sur <a href="/comptes">Mes comptes</a>, puis reviens ici.</p>'; return; }
+      if (r.status === 401) throw Object.assign(new Error('connexion'), { status: 401 });
       const j = await r.json();
       if (!r.ok) throw new Error(j.message || j.erreur || j.error || `Erreur ${r.status}`);
-      app.innerHTML = html(j);
-    })
-    .catch((e) => { app.innerHTML = `<p class="erreur">Écran indisponible : ${esc(e.message)}</p>`; });
+      return j;
+    });
+  function charger() {
+    const moi = ++tour;
+    QGAttente.suivre(lire(), charger).then((j) => { if (moi === tour) app.innerHTML = html(j); }).catch((e) => {
+      if (moi !== tour) return;
+      if (e.status === 401) { app.innerHTML = '<p>Connecte-toi d’abord sur <a href="/comptes">Mes comptes</a>, puis reviens ici.</p>'; return; }
+      app.innerHTML = `<p class="erreur">Écran indisponible : ${esc(e.message)}</p>`;
+    });
+  }
+  charger();
 })(typeof window !== 'undefined' ? window : globalThis);

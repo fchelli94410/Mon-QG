@@ -1,4 +1,6 @@
 {
+  "_journaux_communs": "Lot fec-forme-1 (étape 71, 23/12/2026) : libellé (JournalLib du FEC, LPF art. A47 A-1) des journaux qui ne sont pas ceux d'une banque suivie. Noms communs, aucune donnée réelle.",
+  "journaux_communs": { "OD": "Opérations diverses", "AC": "Achats", "VE": "Ventes", "BR": "Banque reprise du grand livre du cabinet" },
   "_source": "Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : configuration du moteur commun du journal (compta/faits/journal.js) par entité. journaux : code et libellé du journal de chaque compte bancaire suivi ; comptes : numéro du compte de chaque compte suivi ; contreparties : compte de chaque règle de classement (config/classement-entites.json), null = pas de compte unique → compte d'attente ; attente : 471 (PCG art. 944-47, imputation incertaine, seulement pour une ligne sans règle) ; virement_interne : 580 ; ouverture : journal des à-nouveaux. Aucune donnée réelle (montant, numéro de compte bancaire, nom) ici.",
   "lmnp": {
     "_source": "Lot A77a (action 77, 23/12/2026) : journal de la location meublée d'une personne physique, à part de « entites » pour que les robots des sociétés ne le rangent jamais. Comptes 512 « de passage », 108, 467, 471, 580 : règle config/decisions-compta.json › lmnp-journal-passage. comptes et journaux : comptes suivis de config/classement.json ; intermediaires : source de la règle → son compte 467 ; carte : compte soldé de la carte à débit différé ; delai_virement_jours : écart au plus entre les deux côtés d'un virement interne. Aucune donnée réelle ici.",
@@ -12,7 +14,22 @@
     "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" }, "journal_prets": { "code": "EP", "lib": "Échéances de prêt" },
     "interets": "661100", "assurance_pret": "616110",
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
-    "delai_virement_jours": 5, "delai_rapprochement_jours": 45
+    "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "comptes_pieces": {
+      "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
+      "plafond_consommable": 50000,
+      "delai_remboursement_jours": 90,
+      "doutes": ["à vérifier", "à confirmer", "illisible", "pas au bien", "ni au bien"],
+      "natures_louees": ["equipement", "mobilier"],
+      "regles_en_attente": ["assur-pret-caae", "assur-pret-caci", "pret-lcl-autre"],
+      "couples": [
+        {"nature": "conciergerie", "types": ["facture"], "compte": "622620", "periode": true, "exclus": ["avoir", "avoirs", "dépôt de garantie", "dépôts de garantie", "caution", "cautions", "travaux", "rénovation", "rénovations", "mobilier", "meuble", "meubles", "électroménager", "lave-linge", "remboursement", "remboursements"], "raison_exclus": "facture de conciergerie avec avoir, caution, travaux ou achat à immobiliser", "reserve": "ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées à sortir"},
+        {"nature": "impots", "types": ["avis-impot"], "compte": "635120", "taxe_fonciere": true, "exclus": ["habitation", "revenu", "revenus", "CFE", "cotisation foncière", "entreprises", "prélèvements sociaux", "logements vacants"], "raison_exclus": "avis d'impôt : autre impôt que la taxe foncière", "reserve": "plusieurs lots possibles sur l'avis, majoration ou pénalité à sortir"},
+        {"nature": "copro", "types": ["appel-fonds"], "compte": "614000", "periode": true, "reserve": "fonds de travaux, gros travaux, solde antérieur et part d'un autre lot à sortir"},
+        {"nature": "assurance", "types": ["facture", "appel-fonds", "assurance"], "compte": "616120", "periode": true, "exclus": ["prêt", "prêts", "emprunt", "emprunts", "emprunteur", "emprunteurs", "crédit immobilier", "décès", "invalidité", "assurance vie", "prévoyance", "auto", "automobile", "véhicule", "voiture", "moto", "scooter", "santé", "mutuelle"], "raison_exclus": "autre assurance que celle du bien loué possible", "reserve": "bien couvert et paiement dû à vérifier"},
+        {"nature": "menage", "types": ["facture", "ticket"], "compte": "606300", "plafond": true, "exclus": ["prestation", "prestations", "service", "services", "heure", "heures", "société de nettoyage", "nettoyage", "femme de ménage", "forfait", "blanchisserie", "pressing", "laverie", "aspirateur", "aspirateurs", "machine", "machines", "appareil", "appareils", "micro ondes", "lave linge", "sèche linge", "robot", "robots"], "raison_exclus": "prestation ou appareil, pas une fourniture consommable", "reserve": "fourniture consommable à confirmer, ni prestation ni appareil"}
+      ]
+    }
   },
   "entites": {
     "CHELSY": {

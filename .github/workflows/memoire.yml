@@ -50,7 +50,7 @@ jobs:
           if [ "$(echo "$R" | jq -r '.ok' 2>/dev/null || true)" = true ]; then echo "écriture : oui"; else echo "::warning::écriture dans la base : pas de réponse sûre, la mémoire continue"; fi
       - name: Mettre la mémoire à jour
         run: |
-          COMPTEURS='({ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees} | map_values(sur)) + {scans: (.scans | compteurs(["lots", "textes", "sans_fichier", "en_attente", "suite"])), erreur_scans: (.scans | type == "object" and .erreur != null), erreurs: ([to_entries[] | select(.key | test("erreur"))] | length), dans: [keys[] | select(IN("notion_erreur", "mails_erreur", "onedrive_erreur", "documents_erreur", "scans_erreur", "relier_erreur"))]}'
+          COMPTEURS='({ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees} | map_values(sur)) + {scans: (.scans | compteurs(["lots", "textes", "sans_fichier", "pas_cherches", "en_attente", "suite"])), erreur_scans: (.scans | type == "object" and .erreur != null), erreurs: ([to_entries[] | select(.key | test("erreur"))] | length), dans: [keys[] | select(IN("notion_erreur", "mails_erreur", "onedrive_erreur", "documents_erreur", "scans_erreur", "relier_erreur"))]}'
           # 22/12 : un tour planté laisse son verrou, et « deja_en_cours » ensuite ne prouve rien : un tour raté sans vraie
           # synchro après lui = robot rouge et alerte (avant : une réponse illisible comptait comme « fini », en vert)
           RATE=0
