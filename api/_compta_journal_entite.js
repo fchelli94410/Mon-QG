@@ -53,7 +53,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
     version_code: VERSION_JOURNAL, entite: E,
     sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: inv ? inv.cle : null, jur: jur ? jur.cle : null, fiches: fiches.length, suivants: suivants.length },
-    ecritures: j.ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null })) })),
+    ecritures: j.ecritures.map((x) => ({ journal: x.journal, num: x.num, date: x.date, piece: x.piece, lib: x.lib, source: x.source, origine: x.origine, lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null, preuve: y.preuve || null })) })),
+    preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
   };
   const mot = `journal-${e}`;

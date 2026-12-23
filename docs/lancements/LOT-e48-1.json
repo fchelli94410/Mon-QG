@@ -1,0 +1,117 @@
+{
+  "lot": "e48-1",
+  "demande": [
+    "prends en attendant l'étape 48 : écran « X justes sur Y » par entité et par année, un clic sur un chiffre montre la ligne de banque et la pièce.",
+    "D'abord l'existant : écran /compta validé par Franck (n'en change pas l'aspect), métriques de l'étape 69 en base, formats de l'étape 65.",
+    "N'affiche « juste » que si document et banque le prouvent ; le reste « à prouver ».",
+    "Ce lot (1er de l'étape 48) : lecture « justes » par entité et par année (vue=justes de /api/compta-etat) et nouvelle page /justes en lecture seule : en tête « X justes sur Y », une ligne par case de la liasse avec son statut, un clic ouvre la case (statut, raison, montant de l'appli, montant du cabinet à comparer seulement) ; la ligne de banque et la pièce de chaque case viennent au lot e48-2 (comptes de chaque case rangés dans le jeu de la liasse, puis écritures du journal reliées à la banque et à la pièce)"
+  ],
+  "existant": "Cherché par grep et codegraph : (1) écran /compta (public/compta.html, compta.js, compta-*.js, compta.css, maquettes validées D47) : aucune vue « justes » ; pas touché, ni son aspect ni ses fichiers ; la nouvelle page reprend les classes de compta.css. (2) Métrique 13 de l'étape 69 (compta/preuves/tableau-nuit.js, fonction justes() et regression()) : « N justes sur M » par entité, lu dans le jeu « liasse » (location meublée) ou « liasse-appli-<e> » (sociétés) : même règle réutilisée, exportée, jamais recopiée. (3) api/_compta_liasse_entite.js chercherLiasseEntite : lignes d'une liasse de société, une par case de la liste commune, avec statut, raison, appli, cabinet, a_jour (format de l'étape 65 : chaque case de la liste du millésime avec un statut) : réutilisée telle quelle. (4) Location meublée : base-liasse:<an> (cases avec statut prouvee, a-prouver, lu-cabinet, ouverture-n-1, controle-different) et jeu actif « liasse » (api/_compta_liasse_suivi.js contenuLiasse). (5) Liste des entités et années : /api/compta-etat?s=liste. (6) Perso : pas de liasse (déclaration 2042, jeux cases41 et declaration), hors de ce lot.",
+  "preuve_de_fin": "En ligne : GET /api/compta-etat?s=<entité>&an=<année>&vue=justes rend { entite, an, justes, total, jeu, a_jour, cases[] } ; justes = nombre de cases au statut « juste » (sociétés) ou « prouvee » (location meublée), le même que la métrique 13 du tableau de nuit pour le même jeu (test qui compare les deux sur les mêmes données) ; une case n'est « juste » que si son statut rangé l'est (statut posé par le calcul quand chaque compte de la case est prouvé par la banque et la pièce dans le journal) ; tout autre statut est montré « à prouver » avec sa raison. Perso : « pas de liasse » écrit, aucun chiffre. Page /justes : choix de l'entité et de l'année, en tête « X justes sur Y », une ligne par case, clic = détail de la case ouvert en moins de 5 s, mesuré par un test d'écran Chromium sur données inventées. Tests : npm test à 0 échec, tests d'écran verts. Fraîcheur, la plus stricte des règles existantes : sociétés = a_jour de chercherLiasseEntite ET chaque jeu source (sources des sources comprises) encore actif chez son robot (même règle que perime() de la métrique 13) ; location meublée = liasseFraiche/liasseAJour (api/_compta_fin_table.js : banque, liens, FEC, liasse déposée, prêts, fin d'année, 2031) ET accord du jeu « liasse » avec base-liasse ; calcul périmé = 0 case montrée juste. Montants : sociétés = appli et cabinet du jeu ; location meublée = montant de l'appli seulement pour une case « prouvee ». Contrôle en ligne : sur les vraies données, quand le calcul est à jour, la page montre pour FCI 2025 et CHELSY 2025 le même « X justes sur Y » que la ligne « liasse appli <E> 2025 » du dernier passage du robot « Journal de banque », et pour la location meublée 2025 le même que la métrique 13 ; sinon « périmé » et la raison. Fiche de fin : champ « maquettes » pour public/justes.html (raison : page de contrôle en lecture, classes de l'écran validé compta.css ; maquettes non applicables à la compta selon CLAUDE.md, D72 remplacé par le plan).",
+  "cas_reels": [
+    {
+      "cas": "CHELSY 2025 : jeu liasse-appli-chelsy rangé par le robot (202 justes sur 360 au passage du 23/12 2 h 43)",
+      "attendu": "en tête « 202 justes sur 360 » (lu dans le jeu, recompté à l'ouverture) ; chaque case juste ouverte montre son statut et son montant ; les autres « à prouver » avec leur raison",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "FCI 2025 : 0 justes sur 360 (360 à prouver, 3 causes globales)",
+      "attendu": "« 0 justes sur 360 », aucune case verte ; la raison de chaque case et les causes globales affichées",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Location meublée 2025 : base-liasse sans aucune case « prouvee » (lu-cabinet, a-prouver, ouverture-n-1, controle-different)",
+      "attendu": "« 0 justes sur 330 » ; « lu-cabinet » (lu au FEC du cabinet seulement) n'est jamais montré juste : à prouver avec sa cause",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case juste à 0 € sans aucune écriture sur ses comptes (statut juste posé par le calcul : aucun compte contributeur)",
+      "attendu": "montrée juste comme les autres (statut lu dans le jeu) ; aucune mention « sans écriture » déduite du montant : le détail de sa preuve (comptes de la case, écritures ou leur absence) vient au lot e48-2, qui range les comptes de chaque case",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "En tête : parmi les justes, des cases à 0 €",
+      "attendu": "« X justes sur Y, dont Z à 0 € » (Z lu sur le montant de l'appli rangé, 0 exactement) ; X reste le même nombre que la métrique 13",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Société : jeu calculé sur un journal ou une plaquette antérieurs (a_jour faux), par une autre version, ou journal bâti sur un jeu source (relevés, classement) qui n'est plus l'actif de son robot",
+      "attendu": "bandeau « calcul périmé : relancer le robot » ; les cases ne sont plus montrées justes (toutes à prouver) tant que le robot n'a pas refait le calcul",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Location meublée : base-liasse calculée avant les dernières sources (banque, liens, FEC, liasse déposée, prêts, fin d'année, 2031) ou jeu « liasse » actif en désaccord avec base-liasse",
+      "attendu": "« périmé » et la raison de liasseAJour (ou « liasse ») ; 0 case montrée juste",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Année sans liasse rangée (2026 en cours, 2024 avant l'appli) ou entité sans passage du robot",
+      "attendu": "« pas de liasse rangée pour cette année » et la raison lue (note du jeu absent), jamais « 0 justes sur 0 » présenté comme une réponse",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Perso : pas de liasse",
+      "attendu": "« pas de liasse : déclaration de revenus, autre écran » ; aucun nombre",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case de la liste commune absente du jeu (liste changée depuis le calcul) ou statut inconnu",
+      "attendu": "case montrée « à prouver » avec la raison lue ; comptée dans Y, jamais dans X",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Appel sans être connecté, ou entité ou année illisible",
+      "attendu": "refus comme les autres vues de /api/compta-etat (connexion demandée, 400 « entité inconnue » ou « année illisible ») ; vue=justes sans année : 400 « année manquante »",
+      "piege": true,
+      "probabilite": "moyen"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "aucun montant, nom ni compte dans le code ou les tests (données inventées) ; les montants ne passent que par la réponse de l'appli connectée",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu de liasse de forme inconnue (ni cases par identifiant, ni listes de la location meublée) : réponse « liasse illisible », aucune case montrée juste, aucun nombre X ; côté page : réponse vide ou JSON illisible = « Écran indisponible : … », jamais une liste partielle présentée comme complète",
+    "service_sature": "base muette ou lente : la page attend au plus 20 s puis affiche « serveur muet » et un bouton « Réessayer » ; le serveur ne fait qu'une lecture par jeu (pas de boucle)",
+    "donnee_absente": "jeu absent, base-liasse absente ou entité sans réglage : « pas de liasse rangée » avec la raison ; perso : « pas de liasse » ; jamais un 0 inventé"
+  },
+  "avis_avant_code": {
+    "relecteur": "a863ac0baacb1ef06 (agent sonnet indépendant, 2e avis ; 1er a5fbbc0eee244c044 : non, deux GRAVE corrigés)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants pour coder : les deux GRAVE du premier avis sont couverts, fraîcheur la plus stricte comprise. Tant que e48-2 n'a pas relié les cases à la banque et à la pièce, la page présente « juste » comme le statut du dernier calcul, sans affirmer elle-même cette preuve, avec les justes à 0 € distinguées. Les règles de fraîcheur sont réutilisées, jamais recopiées. MOYEN : des OD « prouve » sans ligne de banque (factures, intérêts courus) peuvent rendre une case de société juste. FAIBLE : réutiliser perime() et indexer() exportés ; « absente » de liasseAJour = « à recalculer » ; « périmé » toujours à côté du nombre en tête."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Étape 65 cochée (format ok FCI et CHELSY lu au robot le 23/12), étape 69 en ligne (métrique 13 mesurée chaque nuit)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouvelles : api/_compta_justes.js, public/justes.html, public/justes.js, tests. Modifiés : une ligne dans api/_compta_etat.js, une route dans vercel.json, export de justes() dans compta/preuves/tableau-nuit.js : aucune branche distante ouverte ne les touche (git diff origin/main...branche, 25 dernières branches, 23/12 3 h 30)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux liasse-appli-fci, liasse-appli-chelsy, liasse et base-liasse:2025 présents en base (lus par clé exacte le 23/12)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Lecture seule ; écran /compta inchangé ; la règle « juste » n'est pas recalculée mais lue (une seule source avec la métrique 13)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; aucune donnée écrite"
+    }
+  }
+}

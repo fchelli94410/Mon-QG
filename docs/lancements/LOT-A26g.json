@@ -1,0 +1,63 @@
+{
+  "lot": "A26g",
+  "demande": [
+    "Le passage du robot « Comptes intermédiaires » 2025 du 23/12 (run 51232550309) échoue sur « 2 ÉCART(S) non inscrit(s) » : booking-saint-maurice › ventes (empreinte 68b3ad2957458241) et › commission (empreinte 1ea45dca2006b596), « total des pièces ≠ FEC ». Cause à prouver au centime avant d'inscrire : la facture de commission Booking de décembre de l'exercice, rangée le 23/12 sous le nom habituel, absente du FEC du cabinet. Inscrire ces deux écarts dans compta/ecarts-acceptes.json (statut « accepte », la pièce gagne), sans toucher aux autres écarts.",
+    "Corriger aussi le texte de l'entrée « sans-piece » de la même source (empreinte et statut inchangés) : « Totaux des factures = FEC » et « décembre absent des factures lues » sont devenus faux."
+  ],
+  "existant": "compta/ecarts-acceptes.json (registre, précédents : lots A26f et commit 7dfd5821) ; journal des runs 51164128580 (22/12 : 6 pièces, totaux = FEC 2/2) et 51232550309 (23/12 : 7 pièces, totaux = FEC 0/2). Mesure en base par SELECT (montants non recopiés ici) : jeu booking-saint-maurice 2025 à 7 documents ; le seul nouveau document (copie du 23/12) a la période imprimée du mois de décembre ; somme des 7 pièces − somme des lignes du FEC actif 2025 libellées « booking » = exactement les « Réservations » et le « Montant total dû » de cette facture, pour les ventes (706300) et pour la commission (622620), au centime ; le FEC n'a que 6 lignes sur chacun de ces comptes.",
+  "preuve_de_fin": "Recette verte ; passage suivant du robot « Comptes intermédiaires » 2025 sans « ÉCART(S) non inscrit(s) » ; les deux écarts affichés « écart inscrit (accepte) ».",
+  "cas_reels": [
+    {
+      "cas": "Écarts ventes et commission de la source Booking 2025 dus à la facture de décembre absente du FEC du cabinet",
+      "attendu": "inscrits « accepte », le robot passe",
+      "piege": false
+    },
+    {
+      "cas": "Écart « sans-piece » de la même source, déjà inscrit",
+      "attendu": "inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Une autre facture ajoutée ou un FEC refait plus tard",
+      "attendu": "empreinte différente : le robot échoue de nouveau, jamais d'empreinte joker",
+      "piege": true
+    },
+    {
+      "cas": "Original de la facture gardé sous son ancien nom dans le même dossier",
+      "attendu": "refusé par le motif de nom : jamais compté deux fois (7 fichiers, 7 pièces au journal)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : fichier de configuration lu tel quel par le robot ; JSON invalide = tests rouges",
+    "service_sature": "sans objet : un seul passage du robot groupé après la mise en ligne",
+    "donnee_absente": "écart absent du registre = le robot échoue (voulu, inchangé)"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a7cc3375bf1cce880 (expert-comptable et développeur)",
+    "verdict": "pro",
+    "avis": "Pro, aucun GRAVE : mesure refaite en base, les deux écarts égalent au centime la seule facture de décembre, absente du FEC ; « accepte » juste (produit rattaché aux départs, BOI-BIC-BASE-20-10 ; commission en charge, PCG art. 512-1). MOYEN intégrés : corriger2025 « à décider » avec avertissement à l'utilisateur (déjà fait), texte de l'entrée sans-piece corrigé dans ce lot. FAIBLE : chaque entrée complète, regles_comptables rempli dans la fiche de fin, empreintes recopiées du run 51232550309."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "journaux des runs 51164128580 et 51232550309 lus ; base lue par clé (SELECT seulement)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/ecarts-acceptes.json : dernier changement lot A26f (en ligne), aucun autre fil annoncé dessus"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "journal GitHub et base par clé exacte"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : accepter un écart d'une autre cause ; évité : différence mesurée au centime égale à la seule facture nouvelle, empreinte HMAC liée à la valeur"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; le passage suivant du robot reprend l’ancienne empreinte (et échoue de nouveau sur l’écart)"
+    }
+  }
+}

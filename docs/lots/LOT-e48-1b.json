@@ -1,0 +1,57 @@
+{
+  "lot": "e48-1b",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent indépendant a778bc017c89ed854 (pro sur 62a5075)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a60dffb4a8b6debb9e15c2794cfd2a05e90cbf98",
+  "relu": "62a50750ffd5eff3977e066b25e762903957716c",
+  "rapport": "docs/lots/LOT-e48-1b-relecture.md",
+  "rapport_sha256": "58f909cb2a1d4c725020ca9baf2f023ffc06c08fbdd9dc17b4b002b75099e9a9",
+  "regles_comptables": "aucune : styles de la page et liste d'exceptions d'un test, aucun calcul",
+  "maquettes": "public/justes.html : pas de maquette ; page de contrôle en lecture seule (lot e48-1), règles de style recopiées de l'écran validé compta.css ; maquettes non applicables à la compta selon CLAUDE.md (D72 remplacé par le plan)",
+  "fin": {
+    "points": [
+      {
+        "demande": "prends en attendant l'étape 48 : écran « X justes sur Y » par entité et par année, un clic sur un chiffre montre la ligne de banque et la pièce.",
+        "fait": false,
+        "raison": "ce lot ne fait que lever deux refus de tests sur la page /justes du lot e48-1 ; ligne de banque et pièce : lot e48-2"
+      },
+      {
+        "demande": "Ce lot (suite du lot e48-1, relu « pro » deux fois, deux relectures au plus par lot donc lot à part) : faire passer les deux tests bloquants que la suite complète a refusés sur la page /justes : (1) inventaire de l'action 67, la page gardée chargeait public/compta.css, marqué « refaite » ; (2) règle 13 du plan, la page n'a ni le bandeau « Anciens chiffres, non prouvés » ni sa place dans la liste des exceptions",
+        "fait": true,
+        "preuve": "tests/inventaire.test.js et tests/plan-reconstruction.test.js verts (relecture et npm test)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Page /justes ouverte après le changement : mêmes cartes, lignes et messages",
+        "fait": true,
+        "preuve": "test d'écran E48-E1 vert, 390 et 1440 px"
+      },
+      {
+        "cas": "compta.css refaite plus tard (action 67) : la page /justes ne doit pas en dépendre",
+        "fait": true,
+        "preuve": "public/justes.html sans lien vers compta.css ; tests/inventaire.test.js vert"
+      },
+      {
+        "cas": "Bandeau « Anciens chiffres, non prouvés » sur /justes",
+        "fait": true,
+        "preuve": "exception « justes » avec sa raison dans tests/plan-reconstruction.test.js ; test vert"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "diff : styles et texte seulement (relecture)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : aucune lecture changée",
+      "service_sature": "sans objet : aucun appel ajouté",
+      "donnee_absente": "sans objet : aucune feuille externe"
+    },
+    "tests": "TZ=Europe/Paris npm test sur 62a5075 (e48-1 et e48-1b ensemble) : 7 692 tests, 7 552 réussis, 0 échec, 140 sautés (déjà sautés sur main), EXIT 0 ; un 1er passage sur 94906e9 avait 2 échecs (inventaire, bandeau) réglés par le lot e48-1b ; test d'écran e48-justes-ecran (Chromium) vert",
+    "retour_arriere": "git revert du commit 62a5075",
+    "controle_en_ligne": "avec le lot e48-1 : ouvrir /justes en ligne, page lisible sans compta.css, lecture seule"
+  }
+}

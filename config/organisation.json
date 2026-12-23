@@ -40,6 +40,7 @@
   "robots-sites.yml": { "nom": "Robots des sites LMNP" }
  },
  "departs_exclus": {
+  "compta-archive.yml": "une fois par mois ; un passage rouge ouvre une alerte (surveillance.yml)",
   "memoire.yml": "déjà surveillée : plus de 8 h sans passage (api/_orga_robots.js)",
   "sauvegarde.yml": "déjà surveillée : plus de 30 h sans copie (api/_orga_robots.js)",
   "taux-bce.yml": "programmé en janvier seulement"

@@ -1,0 +1,72 @@
+{
+  "lot": "A77e",
+  "demande": [
+    "Défaut vu au robot « Classement » 2025 du 23/12 (passage 51231612413) : « ÉCART journal LMNP : fec-en-erreur » (api/_compta_journal_lmnp.js:86), donc la comparaison du journal de l'appli au FEC du cabinet ne se fait pas. Cause lue en base (jeu fec 2025 actif, 751 faits) : deux lignes du FEC du cabinet portent un compte à 3 chiffres (fournisseurs, compte collectif) ; compta/preuves/fec-comptes.js › lignesCabinet (l. 53) exige 4 chiffres au moins alors que le lecteur commun compta/preuves/ligne-fec.js accepte 3 chiffres (PCG art. 933-1 : liste des comptes à 3 chiffres au moins). Corriger : un compte du FEC du cabinet à 3 chiffres ou plus est lisible ; rien d'autre ne change. Côté appli (l. 39), même minimum de 3 chiffres : les à-nouveaux de l'appli sont repris tels quels du FEC N-1 du cabinet (compta/faits/journal.js), donc un compte à 3 chiffres non soldé bloquerait l'exercice suivant."
+  ],
+  "existant": "compta/preuves/fec-comptes.js (lot A63a) et son test tests/compta-lotA63a.test.js ; lecteur commun compta/preuves/ligne-fec.js › lireLigneFec (compte : 3 chiffres ASCII au moins, classe 1 à 7). Cherché par grep des motifs « \\d{4,} » dans fec-comptes.js (l. 39 côté appli, l. 53 côté cabinet, l. 163 correspondances).",
+  "preuve_de_fin": "Test rouge puis vert ; tests/compta-lotA63a.test.js:169 (qui exigeait « 606 » illisible) changé pour un compte à 2 chiffres, changement déclaré (tests/compta-lotA63a.test.js ou nouveau test, données inventées) : FEC du cabinet avec une ligne au compte « 401 » → comparaison rendue (pas d'erreur), la ligne comptée sur le compte 401 tel quel ; compte à 2 chiffres → toujours illisible ; compte avec lettre → toujours illisible. npm test sans autre échec que les 3 connus ; controle-lot 0 erreur ; --montants 0. En ligne après le Classement suivant : base-fec-comptes:2025 sans erreur « fec-en-erreur ».",
+  "cas_reels": [
+    {
+      "cas": "Deux lignes du FEC 2025 du cabinet au compte fournisseur collectif à 3 chiffres (une en journal d'achats, une en OD), les autres comptes à 6 chiffres",
+      "attendu": "lisibles ; comparés compte par compte, compte exact : le compte à 3 chiffres du cabinet et le compte à 6 chiffres de l'appli restent deux comptes, l'écart est montré (jamais rapproché ni masqué) ; testé",
+      "piege": false
+    },
+    {
+      "cas": "Compte à 2 chiffres ou vide",
+      "attendu": "toujours illisible : erreur fec-en-erreur",
+      "piege": true
+    },
+    {
+      "cas": "Compte avec lettres (auxiliaire mis à la place du compte)",
+      "attendu": "toujours illisible",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveau de l'appli repris du FEC N-1 avec un compte à 3 chiffres ; correspondances (l. 163)",
+      "attendu": "l'à-nouveau est lisible (l. 39 à 3 chiffres) ; une correspondance reste refusée sous 4 chiffres, inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Compte de classe 0, 8 ou 9 à 3 chiffres",
+      "attendu": "toujours illisible (lecteur commun, classes 1 à 7)",
+      "piege": true
+    },
+    {
+      "cas": "Compte de l'exploitant à 3 chiffres côté cabinet",
+      "attendu": "comparé à part du compte à 6 chiffres de l'appli, écart montré",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "une ligne du FEC illisible pour une autre raison (journal, date, montant) : erreur gardée, comparaison non faite, ÉCART du robot, comme avant",
+    "service_sature": "sans objet : fonction pure, aucun réseau ; le robot rejoue l'op sans dommage",
+    "donnee_absente": "FEC du cabinet absent : « fec-absent » comme avant, jamais une comparaison vide"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant aff3759e77dc1f41d (expert-comptable et développeur)",
+    "verdict": "pro",
+    "avis": "Pro : passer à 3 chiffres suffit, une ligne mal lue reste refusée par compteLu (classe 1 à 7). Trois MOYEN intégrés ci-dessus : test A63a l. 169 à changer et déclarer ; compte à 3 chiffres du cabinet et compte à 6 chiffres de l'appli jamais rapprochés, écart montré et testé ; à-nouveaux de l'appli à 3 chiffres (l. 39) traités dans ce lot. FAIBLE intégrés : classes 0, 8, 9 et compte de l'exploitant à 3 chiffres."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot A77d en ligne (main 8cb128cf) ; le robot a rangé base-fec-comptes:2025 avec l'erreur lue"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/fec-comptes.js : dernier changement lot A77d, aucune branche ouverte d'un autre fil dessus (git log origin/main)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "lecture seule de la base (SELECT par clé) faite ; tests sur données inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : accepter une ligne mal lue ; évité : le lecteur commun reste seul juge (classe 1 à 7, chiffres ASCII), seule la longueur minimale passe de 4 à 3 côté cabinet, tests pièges 2 chiffres et lettres"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du seul commit de code, avec sa fiche"
+    }
+  }
+}

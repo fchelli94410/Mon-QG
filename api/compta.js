@@ -22,6 +22,7 @@
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
 //   POST ?op=taxefaits&an=AAAA  lot A-3a : jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA, 706 et 445) : comptes seulement
 //   POST ?op=journallmnp&an=AAAA  lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet, rangés en base : codes et nombres seulement
+//   POST ?op=ouverturelmnp&an=AAAA  étape 66 : ouverture LMNP de l'année suivante = bilan déposé de AAAA, sans retouche, rangée en base : codes et nombres seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
 //   POST ?op=facturefaits&source=ID&an=AAAA  factures d'un intermédiaire en faits (lot base 3g) : même échange que gerantfaits
@@ -41,6 +42,7 @@
 //   POST ?op=scansrobot                action 14 : scans lus par deux lecteurs (api/_compta_scans.js) ; comptes et empreintes seulement
 //   POST ?op=cacherobot                lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js, schéma fermé) :
 //                                      { mode: 'lire', genre, cles } → valeurs rangées ; { mode: 'ecrire', genre, entrees } → comptes seulement
+//   GET, POST ?op=archive              lot 74a-archive : copies de sécurité des pièces notées de l'exercice (api/_compta_archive.js)
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -114,6 +116,13 @@ export default async function handler(req, res) {
       return send(res, 200, await repondreCacheRobot(await corps(req)));
     }
     const { jetonServeur } = await import('./_tri.js');
+    if (op === 'archive') {
+      // lot 74a-archive : copies de sécurité des pièces notées (robot vérifié par opAutorisee) ; codes et nombres, ou un lien temporaire
+      const aw = await jetonServeur('Files.ReadWrite offline_access').catch(() => null), an = Number(u.get('an'));
+      if (!aw) return send(res, 503, { ok: false, erreur: 'connexion OneDrive indisponible', code: 'acces-refuse' });
+      const { repondreArchive, lienArchive } = await import('./_compta_archive.js');
+      return send(res, 200, req.method === 'POST' ? await repondreArchive(await corps(req), an, { at: aw }) : await lienArchive(u.get('quoi'), u.get('sha'), an, { at: aw, rang: Number(u.get('rang') || 0) }));
+    }
     if ((op === 'mailspieces' && req.method === 'POST') || op === 'mailpj') {
       // lecture seule des mails ; le jeton Outlook du serveur est celui du tri (même droit, rien n'est écrit)
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
@@ -168,6 +177,8 @@ export default async function handler(req, res) {
     if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
     // lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet (robot « Classement », api/_compta_acces.js) ; codes et nombres seulement
     if (op === 'journallmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_lmnp.js')).rangerJournalLmnp(Number(u.get('an'))));
+    // étape 66 : ouverture LMNP de l'année suivante = bilan déposé (robot « Classement », api/_compta_acces.js)
+    if (op === 'ouverturelmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_lmnp.js')).rangerOuvertureLmnp(Number(u.get('an')), await corps(req)));
     if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     // lot C1 : pièces d'une entité (grand livre du cabinet, relevé annuel de DAT) en faits ; comptes seulement
     if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req), { precedente: u.get('precedente') === '1' }));

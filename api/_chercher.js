@@ -6,6 +6,7 @@ import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { chercher } from './_souvenirs.js';
 import { lienPC } from './_outlookpc.js';
+import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : une copie de sécurité n'est jamais un document
 import { dossierProfil, PRENOM } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -19,8 +20,8 @@ async function graph(at, url, headers = {}) {
 }
 
 async function oneDrive(at, q) {
-  const d = await graph(at, `/me/drive/root/search(q='${encodeURIComponent(net(q))}')?$top=25&$select=name,webUrl,parentReference,file,lastModifiedDateTime`);
-  return (d.value || []).filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: (x.lastModifiedDateTime || '').slice(0, 10) }));
+  const d = await graph(at, `/me/drive/root/search(q='${encodeURIComponent(net(q))}')?$top=50&$select=name,webUrl,parentReference,file,lastModifiedDateTime`);
+  return (d.value || []).filter((x) => x.file && !estCopieArchive(x.name)).slice(0, 25).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: (x.lastModifiedDateTime || '').slice(0, 10) }));
 }
 
 async function outlook(at, q) {
@@ -98,8 +99,8 @@ async function lireCarte(at) {
 
 async function dansDossier(at, dossier, q) {
   const chemin = dossier.split('/').map(encodeURIComponent).join('/');
-  const d = await graph(at, `/me/drive/root:/${chemin}:/search(q='${encodeURIComponent(net(q))}')?$top=25&$select=name,webUrl,parentReference,file,lastModifiedDateTime`);
-  return (d.value || []).filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: (x.lastModifiedDateTime || '').slice(0, 10) }));
+  const d = await graph(at, `/me/drive/root:/${chemin}:/search(q='${encodeURIComponent(net(q))}')?$top=50&$select=name,webUrl,parentReference,file,lastModifiedDateTime`);
+  return (d.value || []).filter((x) => x.file && !estCopieArchive(x.name)).slice(0, 25).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: (x.lastModifiedDateTime || '').slice(0, 10) }));
 }
 
 export const MAX_RESULTATS = 20;

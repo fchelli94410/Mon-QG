@@ -1,0 +1,57 @@
+{
+  "lot": "A26g",
+  "objet": "Écarts Booking 2025 ventes et commission inscrits (facture de décembre absente du FEC du cabinet)",
+  "auteur": "fil Claude « Refaire l'appli compta de zéro »",
+  "relecteur": "a17d805c28124bb52",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4b4fbb8c67f00c8cc4f8649cd32088fa1fd48622",
+  "relu": "19050c94f3954a9fe253fd36d0d24352386d6ffc",
+  "rapport": "docs/lots/LOT-A26g-relecture.md",
+  "rapport_sha256": "dca2ac2bdd2c73cd36117be78ea26664c6bb7ab7a043aa011553c0b20373078c",
+  "regles_comptables": "aucune : deux écarts inscrits au registre avec leur source ; aucune règle de calcul changée. La référence PCG de l'entrée commission (art. 512-1, reprise des entrées existantes) est à vérifier (MOYEN de la relecture), sans effet sur un calcul",
+  "fin": {
+    "points": [
+      {
+        "demande": "Le passage du robot « Comptes intermédiaires » 2025 du 23/12 (run 51232550309) échoue sur « 2 ÉCART(S) non inscrit(s) » : booking-saint-maurice › ventes (empreinte 68b3ad2957458241) et › commission (empreinte 1ea45dca2006b596), « total des pièces ≠ FEC ». Cause à prouver au centime avant d'inscrire : la facture de commission Booking de décembre de l'exercice, rangée le 23/12 sous le nom habituel, absente du FEC du cabinet. Inscrire ces deux écarts dans compta/ecarts-acceptes.json (statut « accepte », la pièce gagne), sans toucher aux autres écarts.",
+        "fait": true,
+        "preuve": "compta/ecarts-acceptes.json, entrées ventes et commission ; mesure au centime (fiche, existant)"
+      },
+      {
+        "demande": "Corriger aussi le texte de l'entrée « sans-piece » de la même source (empreinte et statut inchangés) : « Totaux des factures = FEC » et « décembre absent des factures lues » sont devenus faux.",
+        "fait": true,
+        "preuve": "compta/ecarts-acceptes.json, entrée sans-piece (raison, corriger2025)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Écarts ventes et commission de la source Booking 2025 dus à la facture de décembre absente du FEC du cabinet",
+        "fait": true,
+        "preuve": "compta/ecarts-acceptes.json : deux entrées « accepte » (empreintes recopiées du journal du run 51232550309) ; mesure au centime en base refaite par le relecteur avant code (a7cc3375bf1cce880)"
+      },
+      {
+        "cas": "Écart « sans-piece » de la même source, déjà inscrit",
+        "fait": true,
+        "preuve": "entrée sans-piece : empreinte et statut inchangés, texte corrigé (diff relu par a17d805c28124bb52)"
+      },
+      {
+        "cas": "Une autre facture ajoutée ou un FEC refait plus tard",
+        "fait": true,
+        "preuve": "empreinte HMAC exacte, aucun joker : toute autre valeur redonne un écart non inscrit (comportement du robot, tests/compta-intermediaires.test.js)"
+      },
+      {
+        "cas": "Original de la facture gardé sous son ancien nom dans le même dossier",
+        "fait": true,
+        "preuve": "journal du run 51232550309 : « 7 fichier(s), 7 pièce(s) 2025 » avec l'original gardé sous son ancien nom"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "inchangé : sans objet : fichier de configuration lu tel quel par le robot ; JSON invalide = tests rouges",
+      "service_sature": "inchangé : sans objet : un seul passage du robot groupé après la mise en ligne",
+      "donnee_absente": "inchangé : écart absent du registre = le robot échoue (voulu, inchangé)"
+    },
+    "tests": "tests/compta-intermediaires.test.js, compta-annees.test.js, controle-lot-criteres.test.js : 58 réussis, 0 échec ; aucun code exécutable changé, seulement le registre JSON",
+    "retour_arriere": "git revert du commit 19050c94 avec sa fiche : les deux écarts redeviennent bloquants",
+    "controle_en_ligne": "après le prochain passage du robot « Comptes intermédiaires » 2025 : lire son journal ; attendu « ventes : écart inscrit (accepte) », « commission : écart inscrit (accepte) » et aucune ligne « ÉCART(S) non inscrit(s) ». Rien modifié ni envoyé"
+  }
+}

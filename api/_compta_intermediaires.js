@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { enfants, rest, SUIVIS, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { lienFichier, urlFiche } from './_onedrive_lien.js';
+import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : une copie de sécurité n'est jamais un document
 
 const req = createRequire(import.meta.url);
 /** @type {{ racine: string, fec: { dossier: string, motif: string, archives?: { dossier: string, motif: string, source: string }[] }, sources: { id: string, dossier?: string, motif?: string, export?: boolean }[] }} */
@@ -105,6 +106,7 @@ async function parcourir(/** @type {string} */ at, /** @type {string} */ dossier
     if (!r.ok) throw new Error(`OneDrive ${r.status} (liste des pièces d'un bien)`);
     const j = await r.json();
     for (const x of j.value || []) {
+      if (x.file && estCopieArchive(x.name)) continue; // lot 74a-archive
       if (x.file) f({ nom: x.name, id: x.id, ...(x.lastModifiedDateTime ? { modifie: String(x.lastModifiedDateTime) } : {}) });
       else if (x.folder && prof > 1) await parcourir(at, `${dossier}/${x.name}`, prof - 1, f, saute, false);
       else saute();

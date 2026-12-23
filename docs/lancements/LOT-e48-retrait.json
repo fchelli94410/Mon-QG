@@ -1,0 +1,72 @@
+{
+  "lot": "e48-retrait",
+  "demande": [
+    "À faire tout de suite, avant 5 h : retire de la recette la page /justes et sa route (lots e48-1 et e48-1b) par un lot de retrait, git revert, sans écrasement. Raison : c'est un nouvel écran, et Franck n'a validé que l'interface de /compta, pas de maquette de /justes. Garde ton travail sur ta branche."
+  ],
+  "existant": "Commits de code des lots e48-1 et e48-1b sur la branche recette, pas encore sur main (git merge-base --is-ancestor : non) : 43d856302fa7229ef5673d44fefa4b3b54d6d9df (vue=justes, page /justes, route vercel.json, tests), 94906e9187ed9bd8f4d68ad701343fef055f2e94 (règles de la métrique 13 déplacées de compta/preuves/tableau-nuit.js vers compta/preuves/justes-liasse.js), 62a50750ffd5eff3977e066b25e762903957716c (page sans compta.css, exception au bandeau). Fiches de lot (docs seulement) gardées.",
+  "preuve_de_fin": "git revert des trois commits, du plus récent au plus ancien ; un seul conflit, dans docs/INDEX-FICHIERS.md (document .md), résolu en retirant la ligne e48 et en gardant la ligne du lot A77d voisine ; le code revient à son état d'avant le lot e48-1 (tableau-nuit.js, _compta_etat.js, plan-reconstruction.test.js identiques ; vercel.json, inventaire.json : seules les lignes e48 retirées) ; plus de route /justes, de page, de vue=justes ni de test e48 ; npm test complet à 0 échec ; controle-lot à 0 erreur.",
+  "cas_reels": [
+    {
+      "cas": "Recette au prochain groupe : la page /justes ne doit pas partir en ligne",
+      "attendu": "aucun fichier public/justes.*, aucune réécriture /justes dans vercel.json, aucun lien depuis /compta (il n'y en avait pas)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Métrique 13 du tableau de nuit (tableau-nuit.js) après le retrait",
+      "attendu": "mêmes fonctions justes, perime, sourcesDe, meme qu'avant e48-1 (revert du déplacement) ; tests du tableau de nuit verts",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Autres lots arrivés sur recette après e48-1 (A77e, 6e groupe) touchant les mêmes fichiers",
+      "attendu": "conflit seulement dans un document .md (docs/INDEX-FICHIERS.md) : lignes e48 retirées, lignes des autres lots gardées ; tout conflit dans un fichier de code = arrêt et compte rendu, jamais de retouche",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Inventaire et index (config/inventaire.json, docs/INDEX-FICHIERS.md) citant les fichiers retirés",
+      "attendu": "lignes retirées par le revert ; tests inventaire et index verts",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "retrait seulement ; aucun montant, nom ni compte ajouté",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun code ajouté, la vue=justes disparaît ; l'écran /compta n'est pas touché",
+    "service_sature": "sans objet : aucun appel ajouté",
+    "donnee_absente": "sans objet : aucune donnée lue"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots e48-1 et e48-1b sur recette, pas sur main (vérifié 23/12 3 h 22 UTC) ; ordre du coordinateur du 23/12 3 h 21 UTC"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers créés par ce fil (public/justes.*, api/_compta_justes.js, compta/preuves/justes-liasse.js, tests e48) ; tableau-nuit.js, _compta_etat.js, vercel.json, inventaire : revert exact des lignes de ce fil, sans conflit (git revert --no-commit) ; docs/INDEX-FICHIERS.md : un conflit de document résolu en gardant la ligne du lot A77d"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "sans objet : retrait de code, aucune donnée lue ni écrite"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "tableau de nuit (métrique 13) : revient à son code d'origine, tests verts exigés ; groupe de mise en ligne : retrait poussé avant le 7e groupe"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de retrait (le code e48 reste sur la branche claude/lot-e48-1797992097)"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "a32e0eaef10304bce (agent sonnet indépendant)",
+    "verdict": "pro",
+    "avis": "Le retrait enlève tout le code des trois commits e48 et rien d'autre ; la métrique 13 retrouve son code d'origine. Les cas et pannes suffisent, à condition de mentionner le conflit d'index résolu en gardant la ligne de l'autre lot (fait)."
+  }
+}

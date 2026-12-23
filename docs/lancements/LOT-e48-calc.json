@@ -1,0 +1,133 @@
+{
+  "lot": "e48-calc",
+  "demande": [
+    "Pour e48-2, garde le calcul (pièce + banque par case) sans écran, et prépare une maquette simple, image au format téléphone, soit de /justes, soit mieux : la même information dans l'écran /compta déjà validé. Je la montrerai à Franck à son réveil.",
+    "Ce lot : le calcul seulement, sans route ni écran (maquette livrée à part, /mnt/project-files/etape-48/) : (1) comptes de chaque case rangés dans le jeu liasse-appli-<e> (compta/faits/liasse-entite.js, nouvelle version liasse-entite-17, aucun statut ni montant changé, accord du fil Chelsy) ; (2) preuve de chaque ligne gardée dans le jeu journal-<e> (api/_compta_journal_entite.js, champ preuves_lignes, accord du fil Chelsy) ; (3) module pur compta/preuves/preuve-case.js : classement de chaque écriture (banque + pièce, calcul, à prouver) et de chaque case (juste, par calcul, à 0 sans écriture, à prouver), avec la raison"
+  ],
+  "existant": "Cherché par grep, codegraph et lecture de la base (clés exactes) : compta/faits/liasse-entite.js casesEntite (c.details[groupe][case] = comptes classés avec num ; casesAnnexes(num) pour 2033-C/D ; valeur-ajoutee.js pour 2033-E ; TOTAUX de config/liasse-dependances.json pour les totaux ; contributeurs comptés mais pas rangés) ; compta/faits/journal.js (écriture de banque : source = id de la ligne, 1re ligne compte de banque « prouve », 2e ligne contrepartie avec statut reliee ou a-prouver, raison, preuve) ; api/_compta_journal_entite.js (range les écritures sans le champ preuve des lignes) ; compta/faits/banque-entite.js (preuve d'une ligne reliée = jetons « fait:… doc:<sha>:<lecteur> », ou total annuel, ou virement entre deux comptes de l'entité) ; documents lus en base sous la clé doc:<sha>:<lecteur> avec nom et modifie ; page /justes et vue=justes du lot e48-1 (en recette) ; consigne du coordinateur du 23/12 3 h 12.",
+  "preuve_de_fin": "Tests bloquants (tests/e48-calc.test.js, données inventées) : comptes par case (soldes non nuls, comptes mouvementés soldés à 0 que les règles peuvent classer, immobilisations et valeur ajoutée, totaux = union) ; statuts et montants de casesEntite inchangés (suite Chelsy C2 entière verte, seule la version change) ; journal rangé avec preuve et preuves_lignes ; classerEcriture : banque reliée + doc présent = banque, doc absent / non reliée / virement interne / total annuel / titres / forme inconnue = à prouver, courus-/extourne-/inv- prouvés = calcul, à-nouveau et facture = à prouver ; classerCases : juste, calcul, zéro, à prouver, compte partagé par deux cases. npm test 0 échec ; taille du jeu journal-fci mesurée (lecture SQL de longueur, clé exacte) avant de pousser.",
+  "cas_reels": [
+    {
+      "cas": "CHELSY 2025 : case de frais bancaires juste au calcul, écritures de banque reliées à un relevé de factures du CA (preuve « fait:… doc:… »)",
+      "attendu": "« juste » ; détail : chaque prélèvement avec sa date, son libellé, son montant et le nom du relevé de factures",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case juste au calcul nourrie par des intérêts courus, une écriture d'inventaire ou une extourne (aucune ligne de banque)",
+      "attendu": "« juste par calcul », comptée à part, seulement pour les sources de la liste fermée (courus-, extourne-, inv-) ; détail : l'écriture, « aucune ligne de banque (écriture de calcul) » et sa pièce si elle en cite une",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Case juste à 0 sans aucune écriture sur ses comptes (zéro prouvé par l'absence de compte)",
+      "attendu": "« à 0 sans écriture », comptée à part ; jamais « juste » ni « par calcul » (aucune banque ni pièce)",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Extourne en début d'exercice dont le montant vient d'un à-nouveau encore « à prouver »",
+      "attendu": "« par calcul » seulement si toutes les lignes de l'extourne sont prouvées dans le journal ; sinon à prouver « écriture de calcul non prouvée » ; la case garde aussi l'écriture d'à-nouveau, à prouver, donc la case n'est ni juste ni par calcul",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Case qui mêle écritures de banque prouvées et écritures de calcul",
+      "attendu": "« juste par calcul », jamais « juste » ; une case sans aucune écriture et à montant non nul : à prouver « aucune écriture » (jamais juste par une liste vide)",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Total (ex. total du bilan, résultat) juste au calcul",
+      "attendu": "comptes = union des comptes de ses composantes ; classé comme une case simple sur toutes ces écritures",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Écriture de banque dont la contrepartie est « à prouver » ou reliée sans document, sur une case juste au calcul",
+      "attendu": "case « à prouver » avec « écriture de banque sans pièce » (contrepartie non reliée, ou preuve sans document) ; virement entre deux comptes de l'entité : « à prouver, virement interne : l'autre ligne de banque pas encore montrée » (jamais juste dans ce lot) ; case du compte de banque (512) : ses écritures de banque sont vues comme les autres",
+      "piege": true,
+      "probabilite": "moyen"
+    },
+    {
+      "cas": "Facture d'achat de l'exercice payée en banque : écriture de facture (pièce) et écriture de paiement (banque) sur des comptes différents",
+      "attendu": "la case de charge ne voit que l'écriture de facture : « à prouver » avec « facture sans ligne de banque sur ce compte (paiement sur le compte fournisseur, rapprochement pas encore montré) » ; aucun rapprochement deviné",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Compte soldé à 0 dans l'exercice (fournisseur payé, 444 soldé) mais mouvementé, rattaché à une case",
+      "attendu": "ses écritures sont dans le détail de la case (comptes mouvementés à solde nul que les règles peuvent classer) : jamais « aucune écriture » par oubli",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Preuve d'une autre forme que « fait:… doc:… » : vente encaissée (preuve = doc:<sha>:<lecteur> de la facture émise seul) ; notaire ; règlements « num pièce » ; total annuel ; titres (fait:historique-titres:… doc:…)",
+      "attendu": "vente encaissée : écriture de banque reliée dont la preuve cite le document de la facture émise présent en base = banque + pièce (la facture est la pièce) ; total annuel et titres (préfixe fait:historique-titres: ou lecteur historique-titres / releve-cessions) : à prouver « forme de preuve pas encore lue », exclusions testées avant le jeton doc: ; notaire, règlements, toute forme sans jeton doc: : à prouver avec le texte de la preuve ; jamais juste",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Jeu journal-<e> rangé par l'ancienne version (lignes sans preuve)",
+      "attendu": "aucune case « juste » : « preuves non rangées : passage du robot « Journal de banque » à faire »",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "À-nouveaux de l'exercice (ouverture) sur un compte de bilan",
+      "attendu": "« à prouver » avec « à-nouveau : preuve = bilan de l'an dernier, pas encore reliée » ; jamais « juste »",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Jeu liasse-appli rangé par l'ancienne version (sans comptes par case), avant le passage du robot",
+      "attendu": "aucune case « juste » ni « par calcul » : « comptes de la case non rangés : passage du robot « Journal de banque » à faire » ; le nombre au calcul reste affiché à part",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Document cité par une preuve absent de la base (clé doc: introuvable)",
+      "attendu": "pièce « document cité mais absent de la base » ; l'écriture n'est pas « banque + pièce » : case « à prouver »",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "aucun montant, libellé, nom ni compte réel dans le code ou les tests (données inventées) ; libellés et noms de pièces seulement dans la réponse de l'appli connectée",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "écriture sans lignes ou contrepartie absente : « à prouver » avec la raison, jamais classée juste",
+    "service_sature": "sans objet dans ce lot : aucune lecture ajoutée (module pur) ; le robot range un journal un peu plus gros, taille mesurée avant de pousser",
+    "donnee_absente": "jeu sans comptes par case (ancienne liasse) : aucune case ne peut être juste ; journal sans preuves_lignes : aucune écriture de banque juste ; document absent de la base : écriture à prouver « document absent de la base »"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot e48-retrait poussé sur recette (d68b4319) ; ordre du coordinateur du 23/12 3 h 21 UTC (calcul sans écran)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/faits/liasse-entite.js, api/_compta_liasse_entite.js et api/_compta_journal_entite.js : fil Chelsy, aucun lot en cours, accords écrits le 23/12 à 3 h 31 et 3 h 13 (UTC 02:31, 03:13) ; taille du jeu journal-fci à mesurer avant de pousser (demande du fil Chelsy) ; le fil des écrans (étape 49) a reçu la liste de mes fichiers et ne les touche pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucune lecture nouvelle : module pur ; jeux liasse-appli et journal rangés par les robots existants (fil sécurité)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "nouvelle version du calcul : le robot recalcule au prochain passage (lancé par le fil sécurité seulement) ; test bloquant : statuts et montants identiques entre versions ; le module ne classe « juste » que pièce + banque ; aucun écran dans ce lot"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; anciens jeux gardés (ajout seul)"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "af2d770a550d6939d (agent sonnet indépendant)",
+    "verdict": "pro",
+    "avis": "Les cas et pannes sont réalistes et suffisent pour un module pur et deux champs rangés en plus. Avant le code : traiter la preuve doc: des ventes, classer « par calcul » toute case mêlée et ne jamais juger juste une case sans écriture (fait dans les cas réels avant le commit de la fiche ; titres exclus aussi par le préfixe fait:historique-titres:)."
+  }
+}

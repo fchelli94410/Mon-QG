@@ -1,0 +1,107 @@
+{
+  "lot": "e48-1",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agents indépendants aa7277f8b2ea5fcfa (pro sur 43d8563) et a3aa5bee8d889532c (pro sur 94906e9)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "491ef83b010a54746f356e0872c4d43d2a48fef2",
+  "relu": "94906e9187ed9bd8f4d68ad701343fef055f2e94",
+  "rapport": "docs/lots/LOT-e48-1-relecture.md",
+  "rapport_sha256": "dd585ddfa15030e6a899a9edea893fbecc7738eacde51e482eb547f9add08630",
+  "regles_comptables": "aucune : lecture des statuts déjà rangés par les calculs existants, aucun calcul comptable ni règle nouvelle",
+  "maquettes": "public/justes.html : pas de maquette ; page de contrôle en lecture seule, classes de l'écran validé (compta.css), écran /compta non touché ; maquettes non applicables à la compta selon CLAUDE.md (D72 remplacé par le plan)",
+  "fin": {
+    "points": [
+      {
+        "demande": "prends en attendant l'étape 48 : écran « X justes sur Y » par entité et par année, un clic sur un chiffre montre la ligne de banque et la pièce.",
+        "fait": false,
+        "raison": "page /justes et clic sur une case faits ici ; la ligne de banque et la pièce de chaque case ne sont pas encore reliées : lot e48-2 (comptes de chaque case rangés dans le jeu de la liasse, puis écritures du journal)"
+      },
+      {
+        "demande": "D'abord l'existant : écran /compta validé par Franck (n'en change pas l'aspect), métriques de l'étape 69 en base, formats de l'étape 65.",
+        "fait": true,
+        "preuve": "existant relu avant le code : /compta non touché (aucun de ses fichiers dans le diff) ; métrique 13 réutilisée (justes(), perime() partagés via compta/preuves/justes-liasse.js) ; format 65 = lignes de chercherLiasseEntite, une par case de la liste du millésime"
+      },
+      {
+        "demande": "N'affiche « juste » que si document et banque le prouvent ; le reste « à prouver ».",
+        "fait": true,
+        "preuve": "« juste » seulement si le statut rangé l'est (juste ou prouvee) et le calcul à jour (a_jour, perime() récursif, liasseFraiche, accord jeu/base-liasse), sinon « à prouver » avec la raison : tests E48-1 à E48-6"
+      },
+      {
+        "demande": "Ce lot (1er de l'étape 48) : lecture « justes » par entité et par année (vue=justes de /api/compta-etat) et nouvelle page /justes en lecture seule : en tête « X justes sur Y », une ligne par case de la liasse avec son statut, un clic ouvre la case (statut, raison, montant de l'appli, montant du cabinet à comparer seulement) ; la ligne de banque et la pièce de chaque case viennent au lot e48-2 (comptes de chaque case rangés dans le jeu de la liasse, puis écritures du journal reliées à la banque et à la pièce)",
+        "fait": true,
+        "preuve": "api/_compta_justes.js (vue=justes), public/justes.html et justes.js ; tests E48-1 à E48-9 et test d'écran E48-E1 (case ouverte en moins de 5 s, 390 et 1440 px) ; banque et pièce laissées au lot e48-2 comme prévu"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "CHELSY 2025 : jeu liasse-appli-chelsy rangé par le robot (202 justes sur 360 au passage du 23/12 2 h 43)",
+        "fait": true,
+        "preuve": "tests E48-1 (3 justes sur toutes les cases, dont 1 à 0 €, = justes() de la métrique 13) ; vraies données : contrôle en ligne après la mise en ligne"
+      },
+      {
+        "cas": "FCI 2025 : 0 justes sur 360 (360 à prouver, 3 causes globales)",
+        "fait": true,
+        "preuve": "test E48-1 (0 juste possible, causes globales rendues) ; vraies données : contrôle en ligne"
+      },
+      {
+        "cas": "Location meublée 2025 : base-liasse sans aucune case « prouvee » (lu-cabinet, a-prouver, ouverture-n-1, controle-different)",
+        "fait": true,
+        "preuve": "test E48-5 : seul « prouvee » est juste, lu-cabinet à prouver avec sa cause"
+      },
+      {
+        "cas": "Case juste à 0 € sans aucune écriture sur ses comptes (statut juste posé par le calcul : aucun compte contributeur)",
+        "fait": true,
+        "preuve": "montrée juste comme les autres, aucune mention déduite du montant (test E48-9 : rendu sans mention) ; détail au lot e48-2"
+      },
+      {
+        "cas": "En tête : parmi les justes, des cases à 0 €",
+        "fait": true,
+        "preuve": "« dont Z à 0 € » (tests E48-1, E48-5, E48-9) ; X = justes() de la métrique 13"
+      },
+      {
+        "cas": "Société : jeu calculé sur un journal ou une plaquette antérieurs (a_jour faux), par une autre version, ou journal bâti sur un jeu source (relevés, classement) qui n'est plus l'actif de son robot",
+        "fait": true,
+        "preuve": "tests E48-2 (relevés rangés à nouveau, source d'une source) et E48-3 (journal rangé à nouveau) : 0 juste, raison écrite"
+      },
+      {
+        "cas": "Location meublée : base-liasse calculée avant les dernières sources (banque, liens, FEC, liasse déposée, prêts, fin d'année, 2031) ou jeu « liasse » actif en désaccord avec base-liasse",
+        "fait": true,
+        "preuve": "test E48-6 : liasseAJour périmée ou « absente » (à recalculer), et désaccord jeu « liasse » / base-liasse : 0 juste"
+      },
+      {
+        "cas": "Année sans liasse rangée (2026 en cours, 2024 avant l'appli) ou entité sans passage du robot",
+        "fait": true,
+        "preuve": "test E48-4 (jeu absent) et E48-5 (base-liasse absente) : « pas de liasse rangée », aucun nombre"
+      },
+      {
+        "cas": "Perso : pas de liasse",
+        "fait": true,
+        "preuve": "test E48-4 : perso = « pas de liasse », aucun nombre"
+      },
+      {
+        "cas": "Case de la liste commune absente du jeu (liste changée depuis le calcul) ou statut inconnu",
+        "fait": true,
+        "preuve": "chercherLiasseEntite rend la case absente avec sa raison (à prouver, comptée dans Y) ; non testé ici (FAIBLE des relecteurs, peu probable)"
+      },
+      {
+        "cas": "Appel sans être connecté, ou entité ou année illisible",
+        "fait": true,
+        "preuve": "test E48-8 : sans année 400, entité inconnue 400 ; guard de opComptaEtat avant la vue (connexion)"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "données inventées dans les tests ; relecteurs : aucune donnée réelle"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "jeu de forme inconnue = « liasse illisible », aucune case juste (E48-4) ; page : réponse illisible = « Écran indisponible » et Réessayer (E48-9)",
+      "service_sature": "page : attente 20 s (AbortController) puis « Serveur muet » et Réessayer (rendu testé E48-9) ; serveur : une lecture par jeu",
+      "donnee_absente": "jeu ou base-liasse absents = « pas de liasse rangée » (E48-4, E48-5) ; perso = « pas de liasse »"
+    },
+    "tests": "TZ=Europe/Paris npm test sur 62a5075 (e48-1 et e48-1b ensemble) : 7 692 tests, 7 552 réussis, 0 échec, 140 sautés (déjà sautés sur main), EXIT 0 ; un 1er passage sur 94906e9 avait 2 échecs (inventaire, bandeau) réglés par le lot e48-1b ; test d'écran e48-justes-ecran (Chromium) vert",
+    "retour_arriere": "git revert des commits 43d8563 et 94906e9 (aucune donnée écrite)",
+    "controle_en_ligne": "après mise en ligne : ouvrir /justes sur les vraies données (FCI 2025, CHELSY 2025, location meublée 2025), comparer « X justes sur Y » à la ligne « liasse appli <E> 2025 » du dernier passage du robot et à la métrique 13 ; lecture seule"
+  }
+}
