@@ -1,0 +1,124 @@
+{
+  "lot": "52d-reference",
+  "demande": [
+    "Coordinateur, 23/12, 21 h 38 : « D'abord l'ancien jeu de réglages en clair (57 lignes) : chiffre-le, sans affaiblir l'essai. Le reste des essais et des documents attend. »"
+  ],
+  "existant": "tests/donnees/reference-avant-config.json (jeu figé du 04/12) n'est lu que par tests/config.test.js, par un seul essai : « mêmes résultats qu'avant le passage en configuration ». Cet essai tourne déjà seulement avec les vrais réglages (testVraisTous), donc à la recette et sur un poste qui les a. tests/donnees-lues.js lit déjà d'autres jeux chiffrés de la même façon. Le robot « Chiffrer les données de test » chiffre un fichier de la branche, relit le résultat, puis retire la copie en clair.",
+  "methode": "Comparé : A) mettre des montants inventés dans le jeu : l'essai compare aux vrais résultats, il ne prouverait plus rien, écarté ; B) remplacer le jeu par une empreinte : un écart ne dirait plus où il est, écarté ; C) retenu : le même fichier, à l'octet près, chiffré par le robot existant, lu par donnee() de tests/donnees-lues.js. Le fichier part de ce qui est déjà sur la branche : aucune copie en clair n'est ajoutée. La comparaison devient un parcours qui rend le chemin du premier écart, sans valeur ; sa sévérité est prouvée contre isDeepStrictEqual.",
+  "preuve_de_fin": "fichier déchiffré identique à l'octet près (étape « vérifier » du robot) ; l'essai réussit avec le vrai jeu, sauté avec sa raison sans la clé ; à la recette, réussi et non sauté ; une valeur changée dans la référence, puis une clé retirée des résultats, le font échouer, sans qu'aucune valeur n'apparaisse dans le message ; le compte des lignes privées de tests/ baisse de 59 ; plus de copie en clair suivie par git.",
+  "cas_reels": [
+    {
+      "cas": "Recette, avec la clé",
+      "attendu": "essai lu depuis le fichier chiffré, réussi, jamais sauté",
+      "piege": false
+    },
+    {
+      "cas": "Poste sans la clé ni copie en clair",
+      "attendu": "essai sauté avec la raison, comme avant ; les autres essais du fichier tournent",
+      "piege": true
+    },
+    {
+      "cas": "Poste avec les vrais réglages mais sans la référence (copie retirée par la fusion)",
+      "attendu": "sauté avec la raison, pas une erreur incompréhensible",
+      "piege": true
+    },
+    {
+      "cas": "GitHub sans la clé (secret absent)",
+      "attendu": "cet essai est sauté avec sa raison (règle de testVraisTous, inchangée) ; la recette échoue alors par les autres essais chiffrés (testDonnees)",
+      "piege": true
+    },
+    {
+      "cas": "Maintenance de nuit sans données réelles (QG_SANS_DONNEES_REELLES=1)",
+      "attendu": "sauté avec la raison",
+      "piege": true
+    },
+    {
+      "cas": "Référence vide ou sans clé de premier niveau : la boucle ne comparerait rien",
+      "attendu": "échec : le nombre de clés comparées est contrôlé, seul contrôle ajouté",
+      "piege": true
+    },
+    {
+      "cas": "Clé présente dans les résultats mais absente de la référence",
+      "attendu": "l'essai compare aussi la liste des clés",
+      "piege": true
+    },
+    {
+      "cas": "Copie en clair remise par erreur sur un poste",
+      "attendu": "ignorée par git (.gitignore)",
+      "piege": true
+    },
+    {
+      "cas": "Changement voulu d'un résultat plus tard",
+      "attendu": "docs/CONFIGURATION.md : la nouvelle copie est chiffrée sur le poste qui a la clé (PC de l'utilisateur, scripts/donnees-test.mjs) avant tout envoi ; jamais une copie en clair poussée, que 52b-2 et controle-lot refusent",
+      "piege": true
+    },
+    {
+      "cas": "Autre fil qui a l'ancien fichier sur sa branche",
+      "attendu": "git le retire à la fusion ; s'il l'a modifié, conflit visible",
+      "piege": true
+    },
+    {
+      "cas": "Chemin du fichier cité dans des documents",
+      "attendu": "CONFIGURATION et BONNES-PRATIQUES corrigés",
+      "piege": true
+    },
+    {
+      "cas": "Compte des restes (tests/valeurs-privees-restantes.json)",
+      "attendu": "entrée du fichier retirée à la main ; preuve : recherche du nom dans le compte = 0, et recompte par programme des lignes de tests/ (aucun essai ne refuse une entrée orpheline)",
+      "piege": true
+    },
+    {
+      "cas": "Écart trouvé à la recette : le journal est public",
+      "attendu": "le message donne seulement le chemin de la valeur (ex. BASE.x.y), jamais la valeur attendue ni trouvée ; les pannes posées aussi",
+      "piege": true
+    },
+    {
+      "cas": "Lecture au chargement du fichier d'essai avec une référence absente",
+      "attendu": "référence lue dans l'essai seulement ; le saut des vrais réglages et celui de la référence se cumulent",
+      "piege": true
+    },
+    {
+      "cas": "Vieille copie en clair restée sur un poste, lue avant le fichier chiffré",
+      "attendu": "le message d'écart dit de supprimer la copie locale ; la recette n'en a pas",
+      "piege": true
+    },
+    {
+      "cas": "Valeur de type différent, liste plus courte, clé en plus dans un sous-bloc",
+      "attendu": "même sévérité que deepEqual strict : tout est un écart",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "fichier abîmé ou autre clé : message fixe de tests/donnees-lues.js ; texte déchiffré qui n'est pas du JSON : message fixe aussi, jamais un extrait",
+    "service_sature": "robot de chiffrement indisponible : rien n'est poussé, le lot attend",
+    "donnee_absente": "sauté avec sa raison ; sur GitHub sans clé, la recette échoue par les autres essais chiffrés"
+  },
+  "limites": "Les autres montants des essais et les documents attendent, sur décision du coordinateur. L'étape 52 reste ouverte jusqu'au passage en dépôt privé.",
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "52a en ligne ; 52b-code et 52c-noms relus « pro » et envoyés ; ce lot part de 52c-noms"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "tests/config.test.js, .gitignore, un fichier de données, deux documents : aucun autre fil annoncé dessus"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "fichier déjà sur la branche ; le robot de chiffrement a servi pour les quinze réglages le 23/12"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "essai affaibli : même fichier à l'octet près, deux pannes posées, relecture indépendante"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune donnée en base ni en ligne n'est changée"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (Sonnet), a5bc416d72197d7d6, 23/12, après deux « non » (ab8b8c0d032045037, ae74a1507a46de170)",
+    "verdict": "pro",
+    "avis": "Fiche juste au vu du code, sans cas grave manquant. Appliqué : aucune valeur dans un message d'échec, référence lue dans l'essai et non au chargement, chiffrement avant tout envoi pour un changement futur, message fixe si le texte est illisible."
+  }
+}
