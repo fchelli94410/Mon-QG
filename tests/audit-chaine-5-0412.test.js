@@ -122,7 +122,7 @@ test('m1 : pas de faux positif (impératif cité, signature, simple accusé de r
     'Merci, bien reçu le bilan 2025 de FCI.\nLe ven. 10 avr. 2026 à 09:00, Fideliance <x@f.fr> a écrit :\nTransmettez-moi le bilan 2025 de FCI.',
     'Bien reçu le bilan 2025 de FCI, merci.\nCordialement\nFranck\nEnvoyez vos factures à compta@fci.fr',
     'Bien reçu le bilan 2025 de FCI.\nDe : Fideliance\nAdressez-nous vos remarques.',
-    'Bilan 2025 de FCI : l’adresse e-mail de Vanessa a changé.'
+    'Bilan 2025 de FCI : l’adresse e-mail de Viviane a changé.'
   ];
   for (const t of faux) assert.equal(demandeDe(fciBilan, caseAn, [mail(t, 'RE: Bilan FCI')], SOCIETES.fci.attendu), null, t);
 });

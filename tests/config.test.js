@@ -31,12 +31,19 @@ const ser = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
 }));
 const sansMaj = (o) => JSON.parse(JSON.stringify(o, (k, x) => (k === 'maj' ? undefined : x)));
 
+/** Prénom reconnu avec ou sans accent par la règle d'un bien, lu dans le réglage privé (jamais écrit ici) : règle disparue = échec. */
+const prenomAccentue = () => {
+  const mots = L.BIENS.flatMap((b) => [...b.reconnaitre.source.matchAll(/(?<![\p{L}])(\p{L}{2,})\[(\p{L})(\p{L})\](\p{L}+)/gu)].map((m) => m[1] + m[3] + m[4]));
+  assert.equal(mots.length, 1, 'une seule règle de bien avec un prénom accentué');
+  return mots[0];
+};
+
 function instantane() {
   const ATT = ['Chelsy', 'CI : loyer', 'pas ci', 'trident', 'Ci-joint', 'x CI)'];
   const out = {
     SOCIETES: ser(Gm.SOCIETES), attendus: Object.fromEntries(Object.entries(Gm.SOCIETES).map(([k, s]) => [k, s.attendu ? ATT.map((t) => s.attendu.test(t)) : null])),
     BIENS: ser(L.BIENS), INTROUVABLES: L.INTROUVABLES, PROVISIONS_INITIALES: L.PROVISIONS_INITIALES,
-    bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', 'anaïs', 'rien'].map(L.bienDe),
+    bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', prenomAccentue(), 'rien'].map(L.bienDe),
     BASE: ser(C.BASE), etatFci: sansMaj(F.etatFci()), etatChelsy: sansMaj(H.etatChelsy()), etatPerso: sansMaj(P.etatPerso()),
     perso: [0, 10000, 30000, 80000].map((g) => P.estimerAnnee(g)), bareme: ser(P.BAREME),
     IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimerAnnee(undefined, { missions: 5000 })

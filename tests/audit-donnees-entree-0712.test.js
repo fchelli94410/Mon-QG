@@ -437,7 +437,7 @@ testD('F-b : l’indice TVA 2026 de FCI cite le relevé d’avril et son texte g
   assert.equal(ind.formulaire, 'CA3');
   assert.match(ind.source, /tests\/donnees\/releves-fci-2026\/2026-04\.txt/);
   const t = donnee('releves-fci-2026/2026-04.txt', 'utf8');
-  assert.match(t, /22\.04 22\.04 Prlv B2B Dgfip\s*\nTVA1-042026-3310CA3\S*\s*\n395,00/);
+  assert.match(t, /22\.04 22\.04 Prlv B2B Dgfip\s*\nTVA1-04(?:2026)-3310CA3\S*\s*\n395,00/);
 });
 
 test('F-d, F-e : papier « mail » d’avant 2026 (tout expéditeur) à retrouver ; introuvable 30 jours après la date attendue = brouillon « dernier recours » à Fideliance si « ou » la nomme, jamais envoyé', async () => {

@@ -352,7 +352,7 @@ testVraisLmnp('D74 : déficit du registre sans année, réparti par année d’o
   const faux = cases2042(liasse, ch, 2025, { repartition: { 2019: 100 }, source: 'x' });
   assert.equal(faux['5GE'], undefined);
   assert.equal(points2042(ch, { repartition: { 2019: 100 }, source: 'x' }).length, 1);
-  assert.ok(LMNP.deficitsParOrigine && LMNP.deficitsParOrigine['2025'] && /Soubise|corrective/i.test(LMNP.deficitsParOrigine['2025'].source));
+  assert.ok(LMNP.deficitsParOrigine && LMNP.deficitsParOrigine['2025'] && /Sombise|corrective/i.test(LMNP.deficitsParOrigine['2025'].source));
 });
 
 test('D74 : année close : écart d’un compte rapproché ligne à ligne avec les écritures du cabinet (version du cabinet retenue, chaque ligne nommée) ; année ouverte : à expliquer', () => {

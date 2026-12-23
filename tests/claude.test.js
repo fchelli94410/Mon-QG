@@ -8,7 +8,7 @@ const neuve = () => { const b = baseMemoire(); QG.brancherBase(b); return b; };
 
 test('Claude : une tâche naît dans le cœur, rattachée à son dossier, avec l’heure dans le détail', async () => {
   const b = neuve();
-  const n = await QG.creerTache({ titre: 'Appeler Fabien pour le devis', detail: 'Devis toiture Arles', date: '2026-12-05', heure: '14:30', dossier_id: 'P-ARLES' });
+  const n = await QG.creerTache({ titre: 'Appeler Firmin pour le devis', detail: 'Devis toiture Arles', date: '2026-12-05', heure: '14:30', dossier_id: 'P-ARLES' });
   assert.equal(n.cree, true);
   const t = b.tables.qg_taches[0];
   assert.equal(t.dossier_id, 'P-ARLES');
@@ -16,7 +16,7 @@ test('Claude : une tâche naît dans le cœur, rattachée à son dossier, avec l
   assert.match(t.detail, /Prévu à 14 h 30/);
   assert.equal(t.source, 'claude');
   // même titre au même instant : retrouvée, pas recréée
-  const m = await QG.creerTache({ titre: 'Appeler Fabien pour le devis', date: '2026-12-05' });
+  const m = await QG.creerTache({ titre: 'Appeler Firmin pour le devis', date: '2026-12-05' });
   assert.equal(m.cree, false);
   assert.equal(b.tables.qg_taches.length, 1);
 });
@@ -91,7 +91,7 @@ test('Mail → tâche : naît dans le cœur, un seul exemplaire par mail ; les m
   globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }); // Notion injoignable : la copie échoue, la tâche reste
   try {
     const { tacheDuMail } = await import('../api/_mailtache.js');
-    const m = { id: 'AAMkMAIL0000000000001', subject: 'Devis toiture', from: { emailAddress: { name: 'Fabien Roux', address: 'fabien@roux.fr' } }, webLink: 'https://outlook/1' };
+    const m = { id: 'AAMkMAIL0000000000001', subject: 'Devis toiture', from: { emailAddress: { name: 'Firmin Roux', address: 'firmin@roux.fr' } }, webLink: 'https://outlook/1' };
     const r1 = await tacheDuMail(m, 'Répondre au devis');
     const r2 = await tacheDuMail(m, 'Répondre au devis');
     assert.equal(r2.deja, true);

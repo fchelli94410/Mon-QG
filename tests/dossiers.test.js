@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { prochainPoint, lireFiche, ecrireFiche, effetReponse, mailsPourDossiers, envoisPourDossiers, ligneSommaire, propsMiseAJour } from '../api/_dossiers.js';
 
 const A = '2026-11-11';
-const D = (o = {}) => ({ id: 'aaaa-1', titre: 'AG2R', etat: 'En attente', fiche: { ou: 'Versements PER validés', attend: 'documents à signer (Mme Gaspard)', etape: 'Signer et renvoyer', histo: [] },
-  contact: 'Elisabeth Gaspard <Elisabeth.GASPARD@ag2rlamondiale.fr>', echeance: null, prochain: A, dernierFait: '2026-11-07', question: 'Documents reçus ?', relances: 0, ...o });
+const D = (o = {}) => ({ id: 'aaaa-1', titre: 'AG2R', etat: 'En attente', fiche: { ou: 'Versements PER validés', attend: 'documents à signer (Mme Guimard)', etape: 'Signer et renvoyer', histo: [] },
+  contact: 'Ernestine Guimard <Ernestine.GUIMARD@ag2rlamondiale.fr>', echeance: null, prochain: A, dernierFait: '2026-11-07', question: 'Documents reçus ?', relances: 0, ...o });
 
 test('rythme : plus l’échéance est proche, plus le Coach revient vite', () => {
   assert.equal(prochainPoint({ aujourdhui: A, echeance: '2026-11-13' }), '2026-11-12');
@@ -52,7 +52,7 @@ test('réponse Non : reprogrammée, AUCUN brouillon créé tout seul (17/11) ; 3
   const r3 = effetReponse(D({ relances: 2 }), 'Non', A);
   assert.equal(r3.brouillon, null);
   assert.match(r3.props['Détail'].rich_text[0].text.content, /proposer d’appeler/);
-  assert.equal(effetReponse(D({ contact: 'Mme Gaspard' }), 'Non', A).brouillon, null, 'sans adresse : pas de brouillon');
+  assert.equal(effetReponse(D({ contact: 'Mme Guimard' }), 'Non', A).brouillon, null, 'sans adresse : pas de brouillon');
 });
 
 test('réponse Autre chose : rien ne change sauf un retour demain', () => {
@@ -62,8 +62,8 @@ test('réponse Autre chose : rien ne change sauf un retour demain', () => {
 });
 
 test('mails reçus : seulement de l’adresse du contact, après le dernier fait', () => {
-  const m = (a, d, s = 'Documents') => ({ from: { emailAddress: { address: a, name: 'Gaspard' } }, receivedDateTime: d, subject: s });
-  const recus = [m('elisabeth.gaspard@ag2rlamondiale.fr', '2026-11-06T10:00:00Z'), m('autre@x.fr', '2026-11-10T10:00:00Z'), m('Elisabeth.GASPARD@ag2rlamondiale.fr', '2026-11-10T09:00:00Z', 'Vos documents')];
+  const m = (a, d, s = 'Documents') => ({ from: { emailAddress: { address: a, name: 'Guimard' } }, receivedDateTime: d, subject: s });
+  const recus = [m('ernestine.guimard@ag2rlamondiale.fr', '2026-11-06T10:00:00Z'), m('autre@x.fr', '2026-11-10T10:00:00Z'), m('Ernestine.GUIMARD@ag2rlamondiale.fr', '2026-11-10T09:00:00Z', 'Vos documents')];
   const r = mailsPourDossiers([D(), D({ id: '2', contact: 'sans adresse' })], recus);
   assert.equal(r.length, 1);
   assert.equal(r[0][1].subject, 'Vos documents');
@@ -94,8 +94,8 @@ test('simple ajout (note ou références) : le prochain point ne bouge pas', () 
 // 16/11 23 h 45 : un mail ENVOYÉ par Franck à un contact de la fiche, après le dernier fait = fait nouveau
 test('envois : mail envoyé à un contact suivi après le dernier fait (casse ignorée), sinon rien', () => {
   const env = [
-    { subject: 'Avenant signé', sentDateTime: '2026-11-12T10:48:00Z', toRecipients: [{ emailAddress: { address: 'elisabeth.gaspard@AG2RLAMONDIALE.fr' } }] },
-    { subject: 'Ancien', sentDateTime: '2026-11-01T10:00:00Z', toRecipients: [{ emailAddress: { address: 'Elisabeth.GASPARD@ag2rlamondiale.fr' } }] },
+    { subject: 'Avenant signé', sentDateTime: '2026-11-12T10:48:00Z', toRecipients: [{ emailAddress: { address: 'ernestine.guimard@AG2RLAMONDIALE.fr' } }] },
+    { subject: 'Ancien', sentDateTime: '2026-11-01T10:00:00Z', toRecipients: [{ emailAddress: { address: 'Ernestine.GUIMARD@ag2rlamondiale.fr' } }] },
     { subject: 'Autre', sentDateTime: '2026-11-12T11:00:00Z', toRecipients: [{ emailAddress: { address: 'x@y.fr' } }] }
   ];
   const r = envoisPourDossiers([D(), D({ id: '2', contact: 'sans adresse' })], env);

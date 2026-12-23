@@ -278,8 +278,8 @@ test('C85 : juge réel en panne à la création (« doute » sans certitude, jug
   const vrai = (a, b, o) => jugerDoublon(a, b, { ...o, ia: async () => { throw new Error('IA injoignable'); } });
   assert.deepEqual(await vrai({ titre: 'x' }, { titre: 'y' }, { genre: 'tache' }), { verdict: 'doute', raison: 'pas de réponse sûre' }, 'le retour réel, sans erreur levée');
   const c = neuf(vrai);
-  await c.creerTache({ titre: 'Appeler Inès pour le bail', date: JOUR });
-  const r = await c.creerTache({ titre: 'Envoyer le bail à Inès', date: JOUR });
+  await c.creerTache({ titre: 'Appeler Irma pour le bail', date: JOUR });
+  const r = await c.creerTache({ titre: 'Envoyer le bail à Irma', date: JOUR });
   assert.equal(r.action, 'cree');
   assert.equal(c.base.tables.qg_questions.length, 0);
   assert.equal(ouvertes(c).length, 2);

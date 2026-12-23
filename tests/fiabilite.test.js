@@ -24,7 +24,7 @@ test('Coach : une seule question par conversation (RE:, TR: et même mail en dou
 test('Retours Amazon : une seule tâche pour les mails d’une adresse automatique', () => {
   assert.ok(adresseAuto('retour@amazon.fr'));
   assert.ok(adresseAuto('no-reply@sncf.fr'));
-  assert.ok(!adresseAuto('fabien@cleerz.fr'));
+  assert.ok(!adresseAuto('firmin@cleerz.fr'));
   assert.equal(titreGroupe(3, { address: 'retour@amazon.fr', name: 'Amazon.fr' }, ['« Votre retour de piles »']), 'Déposer les 3 retours Amazon');
   assert.equal(titreGroupe(2, { address: 'no-reply@sncf-connect.com' }, ['« Billet »']), 'Traiter les 2 mails de Sncf-connect');
   assert.deepEqual(idsOutlook('AAkALgAAAAAAHYQDEapmEc2by1\nAAkALgAAAAAAHYQDEapmEc2by2'), ['AAkALgAAAAAAHYQDEapmEc2by1', 'AAkALgAAAAAAHYQDEapmEc2by2']);

@@ -262,11 +262,11 @@ test('V8 robots de nuit : restauration en pipefail, bout en bout et V8 jamais sa
 // ---------- 4e relecture ----------
 test('V8 4e relecture point 1 : règle de comparaison unique (NFC, accents retirés, minuscules)', () => {
   let m = { liste: /** @type {any[]} */ ([]), releves: {} };
-  const r = /** @type {any} */ (ajouterSite(m.liste, { site: 'Site Accent', connexion: 'https://accent.invalid/connexion', identifiant: 'frédéric@orange.fr', mode: 'code SMS', module: 'fci' }, '2026-11-01T09:00:00.000Z'));
+  const r = /** @type {any} */ (ajouterSite(m.liste, { site: 'Site Accent', connexion: 'https://accent.invalid/connexion', identifiant: 'théodule@orange.fr', mode: 'code SMS', module: 'fci' }, '2026-11-01T09:00:00.000Z'));
   m.liste = r.liste;
-  m = passage(m, r.site.id, { identifiant: 'frederic@orange.fr', mode: 'Code SMS' }, J1);
+  m = passage(m, r.site.id, { identifiant: 'theodule@orange.fr', mode: 'Code SMS' }, J1);
   assert.equal(statutSite(m.liste[0], '2026-12-06'), 'vérifié', 'noterPassage : même valeur');
-  m = passage(m, r.site.id, { identifiant: 'FREDERIC@orange.fr', mode: 'code sms' }, J2);
+  m = passage(m, r.site.id, { identifiant: 'THEODULE@orange.fr', mode: 'code sms' }, J2);
   const info = informationsVerifiees(m.liste, '2026-12-06').find((i) => i.champ === 'identifiant');
   assert.equal(secondMoyen(info, { releves: m.releves }).resultat, 'confirmé');
   const t = tirageMensuel({ sites: m.liste, auj: '2026-12-06', quand: 'q', graine: 1, restauration: RESTAURE, releves: m.releves, n: 2 });

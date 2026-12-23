@@ -51,8 +51,8 @@ test('G2 : attestation « cotisations 2025 » reçue en mai 2026 = revenus 2025,
 
 test('G3 : un mail qui cite une autre année que celle de la période n’est pas la demande', () => {
   const ch = SOCIETES.chelsy, fci = SOCIETES.fci;
-  const P = 'Franck Chelli <franck@x.fr>, Vanessa <v.soubrier@crowe-fideliance.fr>';
-  const m1 = [{ titre: 'Chelsy Invest - liasse 2024', texte: 'Bonjour Vanessa, peux-tu m’envoyer la liasse fiscale 2024 de Chelsy ? Je ne l’ai jamais reçue.', personnes: P, quand: '2026-06-20T08:00:00Z' }];
+  const P = 'Franck Chelli <franck@x.fr>, Viviane <v.sombrail@crowe-fideliance.fr>';
+  const m1 = [{ titre: 'Chelsy Invest - liasse 2024', texte: 'Bonjour Viviane, peux-tu m’envoyer la liasse fiscale 2024 de Chelsy ? Je ne l’ai jamais reçue.', personnes: P, quand: '2026-06-20T08:00:00Z' }];
   const attCh = ch.groupes.find((g) => g.id === 'comptes').attendu;
   assert.equal(demandeDe(docDe(ch, 'comptes', 'bilan'), { etat: 'manque', periode: '2025' }, m1, attCh), null);
   const e = etatDepuisFichiers(ch, new Map(), 2025, '2026-07-10', {}, [], m1, {});
@@ -61,7 +61,7 @@ test('G3 : un mail qui cite une autre année que celle de la période n’est pa
   assert.match(caseDe(e, 'comptes', 'bilan').aRetrouver || '', /mails reçus, puis OneDrive/);
   assert.ok(papiersJamaisDemandes([e], '2026-07-10').some((x) => /Chelsy Invest · Bilan.* : à retrouver \(/i.test(x)));
   // la même demande pour la liasse 2025 compte
-  const m1b = [{ ...m1[0], titre: 'Chelsy Invest - liasse 2025', texte: 'Bonjour Vanessa, peux-tu m’envoyer la liasse fiscale 2025 de Chelsy ?' }];
+  const m1b = [{ ...m1[0], titre: 'Chelsy Invest - liasse 2025', texte: 'Bonjour Viviane, peux-tu m’envoyer la liasse fiscale 2025 de Chelsy ?' }];
   assert.ok(demandeDe(docDe(ch, 'comptes', 'bilan'), { etat: 'manque', periode: '2025' }, m1b, attCh));
   // papier du mois : « relevé de janvier » envoyé en février 2026 = janvier 2026, pas janvier 2025
   const rel = docDe(fci, 'banque', 'releve');
@@ -88,7 +88,7 @@ test('M1 : écran — un seul mois demandé n’efface pas « Pas encore demand�
 
 test('M2 : revenu de gérant (1GB/6DE) demandé à Fideliance en citant FCI = demandé (07/12 : et signalé « mal adressé »)', () => {
   const perso = SOCIETES.perso;
-  const envois = [{ titre: 'Rémunération du gérant 2025', texte: 'Bonjour Vanessa, peux-tu m’envoyer le montant de la rémunération du gérant de FCI pour 2025 (case 1GB) et la CSG déductible ?', personnes: 'Franck Chelli <f@x.fr>, Vanessa <v.soubrier@crowe-fideliance.fr>', quand: '2026-11-25T09:00:00Z' }];
+  const envois = [{ titre: 'Rémunération du gérant 2025', texte: 'Bonjour Viviane, peux-tu m’envoyer le montant de la rémunération du gérant de FCI pour 2025 (case 1GB) et la CSG déductible ?', personnes: 'Franck Chelli <f@x.fr>, Viviane <v.sombrail@crowe-fideliance.fr>', quand: '2026-11-25T09:00:00Z' }];
   const e = etatDepuisFichiers(perso, new Map(), 2025, AUJ, {}, [], envois, {});
   const c = caseDe(e, 'justificatifs', 'gerant');
   assert.equal(c.demande && c.demande.date, '2026-11-25');
@@ -96,7 +96,7 @@ test('M2 : revenu de gérant (1GB/6DE) demandé à Fideliance en citant FCI = de
   // 07/12 (P4) : le montant est sur la déclaration déposée (2025) : une demande à Fideliance est signalée, jamais « jamais demandé »
   const l = papiersJamaisDemandes([e], AUJ).filter((x) => /gérant/i.test(x));
   assert.equal(l.length, 1);
-  assert.match(l[0], /demandé à Vanessa .* mais ce papier se récupère toi-même : ta déclaration de revenus déposée/);
+  assert.match(l[0], /demandé à Viviane .* mais ce papier se récupère toi-même : ta déclaration de revenus déposée/);
   assert.doesNotMatch(c.malAdresse || '', /Fideliance/);
 });
 

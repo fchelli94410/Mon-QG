@@ -15,8 +15,8 @@ test('« LMNP Saint-Maurice » : ticket IKEA → LMNP26/Saint-Maurice', () => {
   assert.equal(d.entite, 'Saint-Maurice');
   assert.match(d.dossier, /LMNP26\/Saint-Maurice$/);
 });
-test('« Repas S. Mirault - Panda Services FCI » → frais FCI du mois (FRAIS 2026/1126)', () => {
-  const d = destination('Repas S. Mirault - Panda Services FCI', 'Le Set Gourmand addition', J);
+test('« Repas S. Montrel - Panda Services FCI » → frais FCI du mois (FRAIS 2026/1126)', () => {
+  const d = destination('Repas S. Montrel - Panda Services FCI', 'Le Set Gourmand addition', J);
   assert.equal(d.entite, 'FCI');
   assert.match(d.dossier, /FRAIS 2026\/1126$/);
 });

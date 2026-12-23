@@ -75,8 +75,8 @@ test('apprentissage : un drapeau sur un mail « À lire » note l’expéditeur 
 // 16/11 (flux Mails, étape 1) : journal de bord, une ligne par mail traité (reçu, rangé, reste à faire)
 test('journal : ligne « Mail traité » courte, sans « RE : », avec la date de réception', async () => {
   const { ligneMailTraite } = await import('../api/home.js');
-  const l = ligneMailTraite({ de: 'GASPARD Elisabeth', sujet: 'RE: TR: Prévoyance - baisse', recu: '2026-11-16T10:48:00Z' });
-  assert.equal(l.titre, 'Mail traité : GASPARD Elisabeth · Prévoyance - baisse');
+  const l = ligneMailTraite({ de: 'GUIMARD Ernestine', sujet: 'RE: TR: Prévoyance - baisse', recu: '2026-11-16T10:48:00Z' });
+  assert.equal(l.titre, 'Mail traité : GUIMARD Ernestine · Prévoyance - baisse');
   assert.match(l.resume, /^Reçu le 16\/11 à 11:48\. /);
   assert.match(l.resume, /Reste à faire : rien\.$/);
   assert.equal(ligneMailTraite({}).titre, 'Mail traité : Mail');
@@ -85,8 +85,8 @@ test('journal : ligne « Mail traité » courte, sans « RE : », avec la date d
 // 16/11 23 h (décision de Franck) : le mail à traiter devient une tâche ; titre = l'action, avec qui si elle ne le dit pas
 test('tâche du mail : titre court = action + qui', async () => {
   const { titreTacheMail } = await import('../api/_mailtache.js');
-  assert.equal(titreTacheMail('Signe l’avenant prévoyance.', 'GASPARD Elisabeth', 'RE: Prévoyance'), 'Signe l’avenant prévoyance (GASPARD Elisabeth)');
-  assert.equal(titreTacheMail('Réponds à Cesare pour le technicien', 'Cesare Buscaiolo', 'x'), 'Réponds à Cesare pour le technicien');
+  assert.equal(titreTacheMail('Signe l’avenant prévoyance.', 'GUIMARD Ernestine', 'RE: Prévoyance'), 'Signe l’avenant prévoyance (GUIMARD Ernestine)');
+  assert.equal(titreTacheMail('Réponds à Cosimo pour le technicien', 'Cosimo Barbacelli', 'x'), 'Réponds à Cosimo pour le technicien');
   assert.equal(titreTacheMail('', 'Banque', 'TR: Relevé'), 'Traiter le mail « Relevé » (Banque)');
   // C150 : 120 au plus, jamais coupé en plein mot, guillemet refermé, nom gardé
   assert.equal(titreTacheMail('', 'compta@exemple.fr', 'CABINET EXEMPLE - Facture n°001 à la date du 10/12/2026 pour SOCIETE'), 'Traiter le mail « CABINET EXEMPLE - Facture n°001 à la date du 10/12/2026 pour SOCIETE » (compta@exemple.fr)');

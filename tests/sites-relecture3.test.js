@@ -5,10 +5,11 @@ import { configLue } from './aide-reglages-prives.js'; // identifiants posés de
 import { readFileSync } from 'node:fs';
 import { ajouterSite, tableauSites, extractionWord, controlerMail, masquerLibelle, expediteurDuSite, listeDeDepart } from '../api/_sites.js';
 import { controlerEnregistrement, DOUTE } from '../api/_verite.js';
+import { MOI } from './aide-adresses.js';
 
 const LE = '2026-12-07T08:00:00.000Z';
-const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: 'fchelli@altedis.com', recu_le: '2026-11-23', objet: 'Votre facture de novembre', nature: 'facture' };
-const bon = { valeur: 'fchelli@altedis.com', source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
+const src = { type: 'mail', id: 'AAFAUX123', de: 'facture@banque-fausse.invalid', a: MOI, recu_le: '2026-11-23', objet: 'Votre facture de novembre', nature: 'facture' };
+const bon = { valeur: MOI, source: src, date: '2026-12-07', methode: 'destinataire du mail reçu' };
 const err = (r) => /** @type {any} */ (r).erreur || '';
 
 test('M1 : objet du mail = nature déclarée ; RE/TR/FW/Fwd n’importe où refusés ; envois en masse et domaines de Franck refusés', () => {
@@ -26,7 +27,7 @@ test('M1 : objet du mail = nature déclarée ; RE/TR/FW/Fwd n’importe où refu
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } })), /publicité ou envoi en masse/, de);
   }
   // domaines de Franck : ne prouvent rien sur le service
-  for (const de of ['fc@saintam.fr', 'fchelli@altedis.com', 'cf@fci-consulting.fr']) {
+  for (const de of ['x@saintam.fr', MOI, 'x@fci-consulting.fr']) {
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } })), /domaine de Franck/, de);
   }
 });

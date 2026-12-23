@@ -18,7 +18,7 @@ const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
 export const INCIDENTS = [
   { incident: 'Tri des mails coupé à 60 s (fiches des documents sans budget, 04/12 10 h 16)', fichier: 'tests/tri-budget.test.js', nom: 'aucune étape de fin sans budget' },
   { incident: 'Attente restée ouverte alors que tout était reçu (autre fil) / question déjà réglée montrée', fichier: 'tests/fermeture-auto.test.js', nom: 'cas Fideliance' },
-  { incident: 'Questions déjà réglées qui revenaient (Binance, Pinel, Soubrier, mails sans rapport)', fichier: 'tests/reglees.test.js', nom: '' },
+  { incident: 'Questions déjà réglées qui revenaient (Binance, Pinel, Sombrail, mails sans rapport)', fichier: 'tests/reglees.test.js', nom: '' },
   { incident: '9 cases « reçu » sans preuve', fichier: 'tests/autocontrole.test.js', nom: 'recu_sans_preuve' },
   { incident: 'Fideliance 1 032 € déduits deux fois (provision 408100)', fichier: 'tests/controles.test.js', nom: 'provisionsRededuites' },
   { incident: 'Cleerz 1 084,64 € possible doublon', fichier: 'tests/controles.test.js', nom: 'doublon possible détecté' },

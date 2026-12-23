@@ -59,7 +59,7 @@ testD('N° 6 : dotations 2025 par bien de la config (deduitsHistorique) = mouvem
 
 test('documentsCompta : deux grands livres de la même année = le plus récent d’abord (date en tête du nom)', () => {
   const d = (nom) => ({ nom, dossier: '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables' });
-  const l = documentsCompta([d('2026-11-18 - Fideliance - Grand livre LMNP 2025 (gd livre) - Compta LMNP.pdf'), d('2026-11-25 - Grand livre comptable - LMNP - Vanessa SOUBRIER (GD LIVRE 2025 chelli après modifs).pdf')], { annee: 2025, entite: 'LMNP' });
+  const l = documentsCompta([d('2026-11-18 - Fideliance - Grand livre LMNP 2025 (gd livre) - Compta LMNP.pdf'), d('2026-11-25 - Grand livre comptable - LMNP - Viviane SOMBRAIL (GD LIVRE 2025 chelli après modifs).pdf')], { annee: 2025, entite: 'LMNP' });
   assert.equal(l.length, 2);
   assert.match(l[0].nom, /après modifs/);
 });
