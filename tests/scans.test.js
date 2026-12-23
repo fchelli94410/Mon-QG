@@ -226,7 +226,8 @@ test('scans-garder-1 : un « reste » coupé par le temps après un échec garde
 });
 
 test('scans-garder-1 : le journal du robot Mémoire montre les textes en attente', () => {
-  assert.match(readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /\.scans\|\{lots, textes, sans_fichier, en_attente, suite/);
+  // 22/12, journaux-filtre-3 : mêmes compteurs, passés par `compteurs` de scripts/public.jq (nombres et oui/non seulement)
+  assert.match(readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /\.scans \| compteurs\(\["lots", "textes", "sans_fichier", "en_attente", "suite"\]\)/);
 });
 
 test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rappels, 11 min au plus) ; OneDrive au plus 1/3 du temps', () => {
