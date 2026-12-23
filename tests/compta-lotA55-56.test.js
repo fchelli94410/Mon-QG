@@ -222,7 +222,7 @@ test('Booking : la taxe est dans le Montant ; hors du 706 seulement si le net ve
 // ---------- Airbnb : annulée, autre profil ----------
 const TETE_AI = 'Date,Arrivée au plus tard le,Type,Code de confirmation,Statut de la réservation,Date de réservation,Date de début,Date de fin,Nuits,Voyageur,Numéro à contacter,Adultes,Enfants,Bébés,Logement,Détails,Code de référence,Devise,Montant,Versé,Frais de service,Frais de Versement Express,Frais de ménage,Frais pour animal,Revenus bruts,Taxes reversées par Airbnb,Année de revenus';
 /** brut 100, frais 3, montant 97 (inventé) */
-const lai = (/** @type {string} */ code, o = /** @type {any} */ ({})) => `${o.le || '06/01/2025'},,Réservation,${code},${o.statut || 'Ancien voyageur'},05/01/2025,05/28/2025,${o.fin || '05/30/2025'},2,Prénomfictif,,2,0,0,${o.annonce || 'Annonce Deux'},,,EUR,97.00,,3.00,,,,100.00,${o.taxe ?? '4.40'},2025`;
+const lai = (/** @type {string} */ code, o = /** @type {any} */ ({})) => `${o.le || '06/01/2025'},,Réservation,${code},${o.statut || 'Ancien voyageur'},05/01/2025,05/28/2025,${o.fin || '05/30/2025'},2,Prénomfictif,,2,0,0,${o.annonce || 'Annonce Deux'},,,EUR,97.00,,3.00,,,,100.00,${o.taxe ?? '4.40'},2025`; // inventé
 const exp = (/** @type {string[]} */ l) => faitsAirbnb(F([TETE_AI, ...l].join('\r\n') + '\r\n', 'A1'));
 const entreeAi = (/** @type {string[]} */ l) => { const { faits } = exp(l); return { jeu: 'jeu:airbnb', lignes: faits.map(([cle, v]) => ({ fait: cle, bien: 'b1', brut: v.champs.revenus_bruts, frais: v.champs.frais_service, reservation: v.reference })), faits: Object.fromEntries(faits) }; };
 
