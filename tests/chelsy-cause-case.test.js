@@ -121,7 +121,9 @@ test('cause-case-10 : balance changée après la comparaison (périmée), config
   const c2 = centimesIS(Object.fromEntries(Object.entries(p2.balance).map(([n, x]) => [n, { lib: '', debit: x.debit, credit: x.credit }])), LIASSE_IS);
   assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: p2, cfg: CFG(), regles: LIASSE_IS, c: c2 }), null);
   sans(run(journal(), CFG({ causes: { ...CAUSES, '768000': { ...CAUSES['768000'], cause: 'a-prouver' } } })));
-  const l = journal(); l.comparaison = { ...l.comparaison, lignes: l.comparaison.lignes.map((/** @type {any} */ x) => x.gl === '101300' ? { ...x, gl_credit: 100000.5 } : x) }; sans(run(l));
+  const l = journal(); l.comparaison = { ...l.comparaison, lignes: l.comparaison.lignes.map((/** @type {any} */ x) => x.gl === '101300' ? { ...x, gl_credit: 100000.5 } : x) }; sans(run(l)); // inventé
+  const l2 = journal(); l2.comparaison = { ...l2.comparaison, lignes: l2.comparaison.lignes.map((/** @type {any} */ x) => x.gl === '101300' ? { ...x, appli_debit: 0.5 } : x) }; sans(run(l2)); // inventé
+  for (const k of ['credit', 'solde']) { const bk = journal(); const ck = centimesIS(Object.fromEntries(Object.entries(bk.balance).map(([n, x]) => [n, { lib: '', debit: x.debit, credit: x.credit }])), LIASSE_IS); bk.balance = { ...bk.balance, '706000': { ...bk.balance['706000'], [k]: bk.balance['706000'][k] + 0.5 } }; assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: bk, cfg: CFG(), regles: LIASSE_IS, c: ck }), null, k); } // inventé
   const bl = journal(); const c = centimesIS(Object.fromEntries(Object.entries(bl.balance).map(([n, x]) => [n, { lib: '', debit: x.debit, credit: x.credit }])), LIASSE_IS);
   assert.equal(causeEcartCase({ id: '2033-B|280', imprime: 530, journal: bl, cfg: CFG(), regles: LIASSE_IS, c })?.cause, 'ecarts-des-comptes');
   bl.balance = { ...bl.balance, '706000': { ...bl.balance['706000'], debit: 0.5 } }; // inventé
@@ -132,6 +134,9 @@ test('cause-case-11 : lignes d\'auxiliaires non numériques (collectif et tiers)
   const aux = journal({ balance: { '401000': b(100, 100) } });
   aux.comparaison = { ...aux.comparaison, lignes: [...aux.comparaison.lignes, { gl: 'FTIERS', appli: ['401000/FTIERS'], gl_debit: 100, gl_credit: 100, gl_solde: 0, appli_debit: 100, appli_credit: 100, appli_solde: 0, egal: true, cause: null, statut: 'a-prouver' }] };
   assert.equal(run(aux).cases['2033-B|280'].cause, 'ecarts-des-comptes');
+  // ligne d'auxiliaire du grand livre seule, non soldée (hors du collectif reconstruit) : la cause reste écrite
+  const aux2 = journal(); aux2.comparaison = { ...aux2.comparaison, lignes: [...aux2.comparaison.lignes, { gl: 'FTIERS', appli: [], gl_debit: 100, gl_credit: 0, gl_solde: 100, appli_debit: 0, appli_credit: 0, appli_solde: 0, egal: false, cause: null, statut: 'prouve' }] }; // inventé
+  assert.equal(run(aux2).cases['2033-B|280'].cause, 'ecarts-des-comptes');
   for (const cause of ['a-prouver', 'repris-cabinet', 'solde-egal', 'an-solde-nul', 'renvoye-c2', null]) {
     const j = journal(); j.comparaison = { ...j.comparaison, lignes: j.comparaison.lignes.map((/** @type {any} */ x) => x.gl === '768000' ? { ...x, cause } : x) };
     sans(run(j));
