@@ -84,7 +84,7 @@ const reponse = (ok, change = (v) => v) => JSON.stringify(Object.fromEntries(Obj
   ranges: [{ debit: T, dossier: T, nom: T }], pistes: [{ debit: T, pourquoi: T, mails: [T] }], cherches: 0, reportes: 0, reste: T, robots: { ok: false, detail: T, [T]: 1 }, scans: { erreur: T, lots: T, [T]: 1 }, notion: T, documents: T,
   fermees: [T], cochees: [T], taches: [T], questions: [T], manque: [T], brouillons: { erreur: T }, immediates: T, groupee: T, relances: T, tirage: T, 'ratés': ['T1', T], place: { ok: false, erreur: T, disque: [{ point: T, libre_mo: 1, total_mo: 2 }] },
   raison: T, T6: T, valeur: T, garde: T, refus: T, compteur: { n: 3, derniere: '2026-12-20', derniereCause: T }, bloquantes: [T], mineures: [T], notification: { ok: false, erreurs: [T] }, detail: T, ecarts: [T], drapeau: { le: T }, fini: true, resume: T, tache: T, [T]: T,
-  taux: T, lisibles: T, avec_fiche: [T], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }], raisons: [T, `1 pièce(s) altérée(s) ${T}`], alterations: [{ nom: T }], retires: [{ id: T, nom: T }], refuses: [{ id: T, raison: `erreur : ${T}` }, T], dossier: T, fichiers: [T], manques: [T], suivis: T, alertes: T, aJour: T, restants: T, aReprendre: T, fin: T
+  texte: T, taux: T, lisibles: T, avec_fiche: [T], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }], raisons: [T, `1 pièce(s) altérée(s) ${T}`], alterations: [{ nom: T }], retires: [{ id: T, nom: T }], refuses: [{ id: T, raison: `erreur : ${T}` }, T], dossier: T, fichiers: [T], manques: [T], suivis: T, alertes: T, aJour: T, restants: T, aReprendre: T, fin: T
 }).map(([k, v]) => [k, change(v)])));
 
 /** Le fichier de l'action officielle de Claude, lu par l'étape de dépôt de tri-claude. @param {any} v */
@@ -275,7 +275,7 @@ test('tri de secours : la lecture de Claude part exacte et ne sort nulle part ; 
 
 test('tri de secours : nombre de mails entier ou rouge ; absent = 0', () => {
   const de = (/** @type {string} */ corps) => jouer('tri-claude', 'Récupérer la consigne', { reponses: [[200, 0, corps]] });
-  for (const [corps, n] of [['{"mails":12,"texte":"x"}', '12'], ['{"mails":0}', '0'], ['{}', '0'], ['{"mails":null}', '0']]) { const r = de(corps); assert.deepEqual([r.code, r.sortie], [0, `nombre=${n}`], corps); assert.match(r.texte, new RegExp(`${n} mail\\(s\\) à lire`)); }
+  for (const [corps, n] of [[`{"mails":12,"texte":"${T}"}`, '12'], ['{"mails":0}', '0'], ['{}', '0'], ['{"mails":null}', '0']]) { const r = de(corps); assert.deepEqual([r.code, r.sortie], [0, `nombre=${n}`], corps); assert.equal(r.texte.trim(), `${n} mail(s) à lire`, 'une seule ligne : jamais le texte des mails'); }
   for (const corps of [`{"mails":"${T}"}`, '{"mails":-1}', '{"mails":1.5}', `{"mails":["${T}"]}`, `["${T}"]`]) { const r = de(corps); assert.deepEqual([r.code, r.sortie], [1, ''], corps); assert.match(r.texte, /::error::nombre de mails illisible/); assert.doesNotMatch(r.texte, /TEMOINPRIVE|jq: /); }
 });
 
@@ -287,6 +287,9 @@ test('maintenance : bilan de Claude au Journal seulement, jamais au journal publ
   const sans = jouer('maintenance', B, { env: { ETAT: '', TESTS_OK: 'true', MODE: 'eclair' }, garderCorps: copie }); assert.equal(sans.code, 0, sans.texte); assert.deepEqual(JSON.parse(readFileSync(copie, 'utf8')), { titre: 'contrôle de nuit fait', resume: "Claude n'a pas laissé de bilan." });
   const non = jouer('maintenance', B, { env: { ETAT: '', TESTS_OK: 'true' }, reponses: [[500, 0, `{"message":"${T}"}`]] }); assert.equal(non.code, 1); assert.ok(!non.texte.includes(T));
   const commit = yml('maintenance').split('\n').filter((l) => /git commit/.test(l)); assert.equal(commit.length, 1); assert.match(commit[0], /^ +git commit -q -m "[^"$`]*"$/, 'phrase fixe');
+  const lignes = yml('maintenance').split('\n').filter((l) => !/^\s*#/.test(l) && /bilan\.txt|erreurs\.json/.test(l)).map((l) => l.trim().replace(/ .*/, ''));
+  assert.deepEqual(lignes, ['if', 'else', 'Les', 'rm', 'git', 'R=$({'], 'bilan et erreurs : lus nulle part ailleurs (étape « Vérifier puis publier » comprise)');
+  assert.match(yml('maintenance'), /git add -A [^\n]* 2>\/dev\/null\n/, 'git add nomme parfois un dossier dans ses avertissements');
 });
 
 test('chiffres préparés : états connus et nombres vrais ; panne, coupure ou entrée illisible = rouge ; les autres entités passent quand même', () => {
