@@ -13,7 +13,7 @@ let n = 0;
 /** une ligne : montant positif = débit, négatif = crédit (centimes) */
 const E = (/** @type {string} */ compte, /** @type {number} */ m, /** @type {any} */ x = {}) => ({ cle: `f${++n}`, journal: 'OD', date: '2025-06-15', compte, libelle: 'Zorglub', debit: m > 0 ? m : 0, credit: m < 0 ? -m : 0, ...x });
 const DECL = { 2025: [{ compte: '622600', fec_jeu: JEU, lignes: 3, source: 'lu ligne par ligne' }] };
-/** loyers 1000,00 ; gestion 200,00 ; comptabilité 100,00 en trois lignes ; CFE 30,00 ; arrondi 0,08 en produit ; dotation variable */
+/** loyers 1000,00 ; gestion 200,00 ; comptabilité 100,00 en trois lignes ; CFE 30,00 ; arrondi 0,08 en produit ; dotation variable */ // inventé
 const base = (/** @type {number} */ dot = 80000) => [E('706100', -100000), E('622620', 20000), E('622600', -9000), E('622600', 9000), E('622600', 10000), E('635100', 3000), E('758000', -8), ...(dot ? [E('681120', dot)] : [])];
 // dépôt : 100000 + 8 − 33000 = 67008 ; texte : 100000 − 23000 = 77000
 const cases = (/** @type {Record<string, any>} */ j = {}, /** @type {any} */ report = 500) => ['318', '350'].map((k) => ({ formulaire: '2033-B', case: k, cabinet: 0, juge: j[k] ?? null }))
