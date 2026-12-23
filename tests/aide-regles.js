@@ -77,6 +77,10 @@ export function ligneTableau(r, cfg) {
   const k = r.categorie || {};
   const autres = [...Object.keys(r).filter((c) => !CLES_REGLE.includes(c)), ...Object.keys(k).filter((c) => c !== 'raison' && !CLES_EFFET.includes(c))];
   if (autres.length) throw new Error(`clé inconnue du tableau : ${autres.join(', ')}`);
+  if ('sens' in r && !['debit', 'credit'].includes(r.sens)) throw new Error('sens écrit autrement que debit ou credit');
+  if ('comptes' in r && !(Array.isArray(r.comptes) && r.comptes.length && r.comptes.every((/** @type {any} */ c) => typeof c === 'string' && c))) throw new Error('banques écrites autrement qu\'en liste');
+  // l'erreur d'origine recopie le motif : seul l'identifiant de la règle est dit
+  try { new RegExp(r.libelle, 'i'); } catch { throw new Error('motif illisible'); }
   return { id: r.id, sens: r.sens || 'les deux', comptes: r.comptes || 'toutes', effet: Object.fromEntries(CLES_EFFET.filter((c) => c in k).map((c) => [c, k[c]])),
     ...(r.contrat ? { contrat: r.contrat } : {}), ...(k.quotePart ? { quotePartProuvee: Boolean(partValide((cfg.quotesParts || {})[k.quotePart])) } : {}),
     exemples: exemples(r.libelle).length, motif: createHash('sha256').update(r.libelle).digest('hex').slice(0, 16) };
@@ -88,18 +92,25 @@ export function exemplesDe(r, tableau) {
   return exemples(r.libelle).map((e, rang) => e + (ctx.get(rang) || ''));
 }
 
-const SENS = /** @type {const} */ ([['debit', -100], ['credit', 100]]);
+const SENS = /** @type {const} */ ([['debit', -100], ['debit', -1], ['debit', -98765432], ['credit', 100], ['credit', 1], ['credit', 98765432]]); // centimes inventés : petit, moyen, grand
+
+/** effet attendu d'une ligne du tableau, tel que classer() le rend : quote-part non prouvée = pièce attendue qui garde la règle @param {any} x */
+export const effetRendu = (x) => (x.quotePartProuvee === false ? { type: 'piece', lmnp: x.effet } : x.effet);
+const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+/** catégorie sans sa raison (texte libre) @param {any} k */
+const sansRaison = (k) => { if (!k) return k; const { raison: _r, ...reste } = k; return reste.lmnp ? { ...reste, lmnp: sansRaison(reste.lmnp) } : reste; };
 /**
  * Règle rendue par classer() pour chaque exemple, dans chaque sens et sur chaque banque.
  * @param {any} cfg @param {any} tableau @param {string[]} banques
  */
 export function essais(cfg, tableau, banques) {
-  /** @type {{ regle: string, rang: number, sens: string, banque: string, permis: boolean, rendue: string | null }[]} */ const out = [];
+  /** @type {{ regle: string, rang: number, sens: string, banque: string, permis: boolean, rendue: string | null, effet: string }[]} */ const out = [];
   for (const r of cfg.regles) {
     exemplesDe(r, tableau).forEach((libelle, rang) => {
       for (const [sens, montant] of SENS) for (const banque of banques) {
         const permis = (!r.sens || r.sens === sens) && (!r.comptes || r.comptes.includes(banque));
-        out.push({ regle: r.id, rang, sens, banque, permis, rendue: classer({ compte: banque, montant, libelle }, cfg).regle });
+        const c = classer({ compte: banque, montant, libelle }, cfg);
+        out.push({ regle: r.id, rang, sens, banque, permis, rendue: c.regle, effet: canon(sansRaison(c.categorie)) });
       }
     });
   }
@@ -130,10 +141,13 @@ export function ecarts(cfg, tableau, banques) {
   if (e.length) return e; // les exemples n'ont de sens que sur des règles connues
   for (const r of cfg.regles) exemplesDe(r, tableau).forEach((x, rang) => { if (!new RegExp(r.libelle, 'i').test(x)) e.push(`règle ${r.id} : l'exemple n° ${rang} ne convient pas à son motif (contexte à écrire dans « contextes »)`); });
   /** @type {Map<string, string[]>} */ const prises = new Map();
+  const effets = new Map(tableau.regles.map((/** @type {any} */ x) => [x.id, canon(effetRendu(x))])), faux = new Set();
   for (const x of essais(cfg, tableau, banques)) {
-    if (x.permis && x.rendue !== x.regle) { const c = cle({ ...x, par: x.rendue }); prises.set(c, [...(prises.get(c) || []), x.banque]); }
+    if (x.permis && x.rendue !== x.regle) { const c = cle({ ...x, par: x.rendue }); prises.set(c, [...new Set([...(prises.get(c) || []), x.banque])]); }
+    if (x.rendue !== null && x.effet !== effets.get(x.rendue)) faux.add(`règle ${x.rendue} : effet rendu différent du tableau (${x.sens}, banque ${x.banque})`);
     if (!x.permis && x.rendue === x.regle) e.push(`règle ${x.regle} rendue hors de son sens ou de ses banques`);
   }
+  e.push(...faux);
   const connues = new Map(tableau.cachees.map((/** @type {any} */ x) => [cle(x), (x.banques === 'toutes' ? banques : x.banques).join()]));
   for (const [c, b] of prises) if (connues.get(c) !== b.join()) e.push(`exemple caché par une règle placée avant : ${c}, banques ${b.join(', ')}`);
   for (const c of connues.keys()) if (!prises.has(c)) e.push(`exemple caché qui ne l'est plus : ${c}`);

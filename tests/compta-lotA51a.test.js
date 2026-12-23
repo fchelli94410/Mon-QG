@@ -6,12 +6,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { classer } from '../compta/preuves/classement.js';
 import { jeuClassement } from '../compta/faits/classement.js';
-import { exemples, exemplesDe, ecarts } from './aide-regles.js';
+import { exemples, exemplesDe, ecarts, effetRendu } from './aide-regles.js';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const CFG = JSON.parse(lire('config/classement.json')), TABLEAU = JSON.parse(lire('tests/regles-classement.json')), SOURCES = JSON.parse(lire('config/intermediaires.json')).sources;
 const BANQUES = [...new Set(CFG.regles.flatMap((/** @type {any} */ r) => r.comptes || []))].sort().concat('AUTRE');
 const copie = (/** @type {any} */ x) => structuredClone(x);
+// un motif illisible est dit par son identifiant seul (premier test) ; les suivants s'arrêtent ici, sans recopier le motif
+const illisibles = CFG.regles.filter((/** @type {any} */ r) => { try { new RegExp(r.libelle, 'i'); exemples(r.libelle); return false; } catch { return true; } }).map((/** @type {any} */ r) => r.id);
+if (illisibles.length) throw new Error(`config/classement.json : motif illisible, ou inconnu du constructeur d'exemples : ${illisibles.join(', ')}`);
 const regle = (/** @type {string} */ id, cfg = CFG) => cfg.regles.find((/** @type {any} */ r) => r.id === id);
 const rendue = (/** @type {string} */ libelle, sens = 'debit', compte = 'CA', cfg = CFG) => classer({ compte, montant: sens === 'debit' ? -100 : 100, libelle }, cfg);
 /** exemple d'une règle construit à l'exécution : jamais un nom ni un numéro de contrat écrit ici */
@@ -41,6 +44,10 @@ test('A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (re
     ['banque retirée', change('sfr-box', (r) => { delete r.comptes; }), /^règle sfr-box changée \(comptes\)/],
     ['contrat du loyer', change('loyer-chelsy', (r) => { delete r.contrat; }), /^règle loyer-chelsy changée \(contrat\)/],
     ['clé inconnue', change('cfe', (r) => { r.categorie.taux = 1; }), /^règle cfe : clé inconnue du tableau : taux/],
+    ['banques en un mot', change('interne', (r) => { r.comptes = 'toutes'; }), /^règle interne : banques écrites autrement qu'en liste$/],
+    ['liste de banques vide', change('interne', (r) => { r.comptes = []; }), /^règle interne : banques écrites autrement qu'en liste$/],
+    ['sens inconnu', change('interne', (r) => { r.sens = 'les deux'; }), /^règle interne : sens écrit autrement/],
+    ['motif illisible', change('interne', (r) => { r.libelle += '|('; }), /^règle interne : motif illisible$/],
     ['enseigne remplacée', motif('bricolage', 'ikea', 'alinea'), /^règle bricolage changée \(motif\)/],
     ['numéro de contrat', motif('axa-arles', '7', '8'), /^règle axa-arles changée \(motif\)/],
     ['limite de mot retirée', motif('bricolage', '\\baction\\b', 'action'), /^règle bricolage changée \(motif\)/],
@@ -58,6 +65,18 @@ test('A51a : toute règle ajoutée, retirée, changée ou déplacée est vue (re
     const c = copie(CFG); panne(c);
     const e = ecarts(c, TABLEAU, BANQUES);
     assert.ok(e.some((x) => attendu.test(x)), `${nom} : pas vu (${e.length} écart(s))`);
+  }
+  // effet rendu par classer() comparé au tableau dans chaque sens et sur chaque banque
+  for (const [id, champ] of [['pret-arles', 'pret'], ['booking', 'source'], ['interne-poste-annexe', 'jambe'], ['cfe', 'compte'], ['edf-bred', 'compte']]) {
+    const t = copie(TABLEAU), c = copie(CFG);
+    t.regles.find((/** @type {any} */ x) => x.id === id).effet[champ] = 'zorglub';
+    regle(id, c).categorie[champ] = 'zorglub'; // tableau et configuration d'accord : aucun écart
+    assert.deepEqual(ecarts(c, t, BANQUES), [], id);
+    let lectures = 0;
+    const k = regle(id, c).categorie, juste = k[champ];
+    // classement qui se trompe d'effet : valeur juste quand le tableau est comparé, fausse ensuite
+    Object.defineProperty(k, champ, { enumerable: true, get: () => (lectures++ < 1 ? juste : 'autre') });
+    assert.ok(ecarts(c, t, BANQUES).some((x) => x.startsWith(`règle ${id} : effet rendu différent du tableau`)), `${id} : effet faux pas vu`);
   }
   // liste des exemples cachés fermée dans les deux sens, contexte manquant dit
   const moins = copie(TABLEAU); const [ote] = moins.cachees.splice(0, 1);
@@ -130,7 +149,7 @@ test('A51a : 0 ligne de banque classée hors du tableau : jeu « classement » c
   const attendues = new Map(TABLEAU.regles.map((/** @type {any} */ x) => [x.id, x]));
   const cachees = new Map(TABLEAU.cachees.filter((/** @type {any} */ x) => x.sens === 'debit' || attendues.get(x.regle).sens === 'credit').map((/** @type {any} */ x) => [`${x.regle}|${x.rang}`, x.par]));
   // effet lu au tableau : une quote-part non prouvée attend sa pièce, sans compte ni bien
-  const effet = (/** @type {any} */ t) => (t.quotePartProuvee === false ? ['piece', null, null] : [t.effet.type, t.effet.compte || null, t.effet.bien || null]);
+  const effet = (/** @type {any} */ t) => { const x = effetRendu(t); return [x.type, x.compte || null, x.bien || null]; };
   /** @type {any[]} */ const journal = [];
   /** @type {any[]} */ const but = [];
   for (const r of CFG.regles) exemplesDe(r, TABLEAU).forEach((libelle, rang) => {
