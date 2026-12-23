@@ -1,13 +1,15 @@
 // Lot mails-vieux-1 (23/12/2026) : les vieilles copies de mails sans dossier ne reviennent pas ; porte et robot de leur effacement.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { copieInutile } from '../api/_mails_texte.js';
-import { conversations } from '../api/_mails_effacement.js';
+import { ARRETS, conversations } from '../api/_mails_effacement.js';
 import { mailsRetrait } from '../api/_mails_retrait.js';
 import { REFUS, ecrire, ligneMail } from '../api/_souvenirs.js';
 import { lierFiche } from '../api/_coeur/guichetProd.js';
-import { effacement, lireCitations } from '../scripts/effacer-mails.mjs';
+import { ARRETS as ARRETS_ROBOT, effacement, lireCitations, raisonArret } from '../scripts/effacer-mails.mjs';
 
 const lire = (/** @type {string} */ f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const ID = (/** @type {any} */ n) => 'AAkA' + 'x'.repeat(60) + String(n).padStart(6, '0'), VIEIL = (/** @type {any} */ n) => 'AAMk' + 'x'.repeat(60) + String(n).padStart(6, '0'), CONV = (/** @type {any} */ n) => 'AAQk' + 'c'.repeat(60) + n + '=';
@@ -47,13 +49,23 @@ test('conversations : trouvé, introuvable (404 ou identifiant coupé), numéro 
     return id === '0' ? { status: 200, body: { id: ID(0), conversationId: CONV(0) } } : id === '1' ? { status: 404 } : id === '2' ? { status: 400 } : id === '3' ? { status: 200, body: { value: [{ id: ID(3), conversationId: CONV(3) }, { id: ID(4), conversationId: CONV(4) }] } } : { status: 200, body: { value: [] } }; }),
   () => conversations('j', [{ id: VIEIL(0) }, { id: VIEIL(1) }, { id: VIEIL(2) }, { numero: "a'b@x.invalid" }, { numero: 'c@x.invalid' }]));
   assert.deepEqual(r, [[ID(0), CONV(0)], null, null, [ID(3), CONV(3), ID(4), CONV(4)], null]); assert.ok(urls.some((u) => u.includes("internetMessageId eq '<a''b@x.invalid>'")));
-  await assert.rejects(avec(paquet(() => ({ status: 503 })), () => conversations('j', [{ id: VIEIL(0) }], Date.now() + 300)), /citations non lues/);
-  await assert.rejects(avec(paquet(() => ({ status: 400 })), () => conversations('j', [{ numero: 'c@x.invalid' }], Date.now() + 300)), /citations non lues/);
+  await assert.rejects(avec(paquet(() => ({ status: 503 })), () => conversations('j', [{ id: VIEIL(0) }], Date.now() + 300)), /citations non lues \(503\)/);
+  await assert.rejects(avec(paquet(() => ({ status: 429, headers: { 'Retry-After': '90' } })), () => conversations('j', [{ id: VIEIL(0) }])), /citations non lues \(429\)/);
+  // refus définitif : dit tout de suite avec son code, jamais pris pour « pas trouvé »
+  for (const [status, x] of /** @type {[number, any][]} */ ([[400, { numero: 'c@x.invalid' }], [401, { id: VIEIL(0) }], [403, { id: VIEIL(0) }]])) { let n = 0; await assert.rejects(avec(paquet(() => { n++; return { status }; }), () => conversations('j', [x])), new RegExp(`Outlook ${status}$`)); assert.equal(n, 1); }
   await assert.rejects(avec(paquet(() => ({ status: 200, body: {} })), () => conversations('j', [{ id: VIEIL(0) }])), /illisible/);
+  for (const body of [{ value: {} }, { value: [{}] }, { value: [null] }, null]) await assert.rejects(avec(paquet(() => ({ status: 200, body })), () => conversations('j', [{ numero: 'c@x.invalid' }])), /illisible/);
   assert.deepEqual(await conversations('j', []), []);
   // un refus au milieu du lot : l'attente demandée est respectée même si les autres ont répondu
   const quand = /** @type {number[]} */ ([]); let n = 0;
   await avec((u, o) => { quand.push(Date.now()); n++; return paquet((id) => (id === '0' && n === 1 ? { status: 429, headers: { 'Retry-After': '0.3' } } : { status: 404 }))(u, o); }, () => conversations('j', [{ id: VIEIL(0) }, { id: VIEIL(1) }])); assert.equal(quand.length, 2); assert.ok(quand[1] - quand[0] >= 290);
+});
+
+test('conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu', async () => {
+  const lots = /** @type {number[]} */ ([]);
+  const r = await avec((u, o) => { lots.push(JSON.parse(o.body).requests.length); return paquet((id) => ({ status: 200, body: [{ id: ID(0) }, { id: ID(1), conversationId: '' }, { id: VIEIL(2), conversationId: CONV(2) }, { id: 'AAkAcourt', conversationId: 'autre forme' }, { value: [{ id: ID(4), conversationId: CONV(4) }, { id: ID(5), conversationId: null }] }][Number(id)] }))(u, o); },
+    () => conversations('j', [{ id: VIEIL(0) }, { id: VIEIL(1) }, { id: VIEIL(2) }, { id: VIEIL(3) }, { numero: 'c@x.invalid' }]));
+  assert.deepEqual(lots, [4, 1]); assert.deepEqual(r, [[ID(0), null], [ID(1), null], [null, CONV(2)], [null, null], [ID(4), CONV(4), ID(5), null]]);
 });
 
 const BON = { repository: 'a/b', job_workflow_ref: 'a/b/.github/workflows/sauvegarde.yml@refs/heads/main', event_name: 'workflow_dispatch' };
@@ -67,8 +79,14 @@ test('citations par la porte : identifiants, conversations et titres des non ré
   assert.deepEqual(demandes, [['rpc/qg_mails_cites', { morceau: 3 }]]);
   assert.deepEqual({ ...r, jetons: r.jetons.sort() }, { ok: true, lignes: 6, jetons: [VIEIL(1), VIEIL(2), CONV(5), ID(7), ID(2), CONV(2)].sort(), titres: ['votre devis de toiture', 'numéro d’un autre mail', 'identifiant abîmé'], non_resolus: 5, sans_titre: 2, sans_titre_suivi: 1 });
   for (const morceau of [undefined, -1, 13, 1.5]) await assert.rejects(porte('citations', { morceau }, async () => []), /morceau refusé/);
-  for (const x of [null, [{ t: 'a' }], [{ t: 'a', jetons: [1], numeros: [], titres: [] }]]) await assert.rejects(porte('citations', { morceau: 0 }, async () => x), /illisibles/);
-  await assert.rejects(porte('citations', { morceau: 0 }, async () => { throw new Error('mémoire 404 Paul Faux'); }), (e) => /base : 404/.test(String(e)) && !/Paul/.test(String(e)));
+  for (const x of [null, [{ t: 'a' }], [{ t: 'a', jetons: [1], numeros: [], titres: [] }]]) assert.deepEqual(await porte('citations', { morceau: 0 }, async () => x), { ok: false, arret: 'base : citations illisibles' });
+  // mail lu à moitié : ses parties lisibles sont gardées, et la ligne aussi par son titre
+  const moitie = await avec(paquet(() => ({ status: 200, body: { id: ID(8), conversationId: null } })), () => porte('citations', { morceau: 0 }, async () => [{ t: 'taches', jetons: [VIEIL(8)], numeros: [], titres: ['Bail de la rue Fausse'] }]));
+  assert.deepEqual(moitie, { ok: true, lignes: 1, jetons: [VIEIL(8), ID(8)], titres: ['bail de la rue fausse'], non_resolus: 1, sans_titre: 0, sans_titre_suivi: 0 });
+  // arrêt attendu : dit au robot par une phrase fixe ; toute autre erreur reste une erreur
+  assert.deepEqual(await porte('citations', { morceau: 0 }, async () => { throw new Error('mémoire 404 Paul Faux'); }), { ok: false, arret: 'base : 404' });
+  assert.deepEqual(await avec(paquet(() => ({ status: 403 })), () => porte('citations', { morceau: 0 }, async () => lignes)), { ok: false, arret: 'Outlook 403' });
+  await assert.rejects(mailsRetrait(new URLSearchParams({ etape: 'citations' }), { ...jeton(BON), body: { debut: new Date().toISOString(), morceau: 0 } }, { jeton: async () => { throw new Error('Paul Faux'); }, base: /** @type {any} */ (async () => []) }), /Paul/);
   for (const e of ['citations', 'compter-copies', 'effacer']) await assert.rejects(porte(e, {}, async () => [], jeton({ ...BON, event_name: 'schedule' })), /réservé/);
 });
 
@@ -97,6 +115,35 @@ test('robot : citations lues morceau par morceau ; aucune, trop sans titre ou r�
   await assert.rejects(lireCitations('d', async () => ({ lignes: 0, jetons: [], titres: [], non_resolus: 0, sans_titre: 0, sans_titre_suivi: 0 }), () => {}), /aucune citation/);
 });
 
+test('robot : la raison d’un arrêt est montrée seulement si elle est dans la liste fermée ; redemandé deux fois, puis arrêt', async () => {
+  assert.equal(String(ARRETS_ROBOT), String(ARRETS));
+  for (const t of ['Outlook : citations non lues (429, 503)', 'Outlook : citations non lues', 'Outlook : citation illisible', 'Outlook 400', 'Outlook muet', 'base : 57014', 'base : muette', 'base : citations illisibles', 'connexion Outlook à refaire']) assert.equal(raisonArret(JSON.stringify({ ok: false, arret: t })), t);
+  for (const t of ['Outlook 400 Paul Faux', 'x Outlook muet', 'base : Paul', 'Outlook 400\nPaul', 'Outlook : citations non lues (Paul)', 12, null, undefined]) assert.equal(raisonArret(JSON.stringify({ ok: false, arret: t })), null, String(t));
+  for (const t of ['', 'Paul', 'null', '[]', '{"ok":true,"arret":"Outlook muet"}']) assert.equal(raisonArret(t), null);
+  const bon = { lignes: 1, jetons: [CONV(1)], titres: [], non_resolus: 0, sans_titre: 0, sans_titre_suivi: 0 };
+  const lancer = async (/** @type {number} */ rates, /** @type {string | null} */ arret) => { let n = 0; const r = await lireCitations('d', async (_, c) => { if (c.morceau === 1 && n++ < rates) throw Object.assign(new Error('Mon QG : ' + arret), { arret }); return bon; }, () => {}, 0).catch(String); return { r, n }; };
+  const x = await lancer(2, 'Outlook muet'); assert.deepEqual([/** @type {any} */ (x.r).cites, x.n], [[CONV(1)], 3]);
+  const y = await lancer(3, 'Outlook muet'); assert.match(String(y.r), /partie 2 sur 13.*Outlook muet/); assert.equal(y.n, 3);
+  const z = await lancer(1, null); assert.match(String(z.r), /partie 2 sur 13/); assert.equal(z.n, 1); // déjà redemandé par lire-qg.sh
+});
+
+test('robot, vrai script : les 13 parties lues ; un arrêt dit sa raison dans le journal, jamais un mot privé', async () => {
+  let rend = (/** @type {any} */ _c) => /** @type {any} */ ({}), appels = 0;
+  const s = createServer((q, r) => { let t = ''; q.on('data', (x) => { t += x; }); q.on('end', () => { r.setHeader('Content-Type', 'application/json');
+    if (q.method === 'GET') return r.end('{"value":"jeton"}'); appels++; assert.match(String(q.url), /quoi=mails-retrait&etape=citations$/); r.end(JSON.stringify(rend(JSON.parse(t)))); }); });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(null)));
+  const site = `http://127.0.0.1:${/** @type {any} */ (s.address()).port}`;
+  const lancer = () => new Promise((ok) => { appels = 0; execFile('node', ['scripts/retrait-mails.mjs', '--citations'], { cwd: new URL('..', import.meta.url), env: { ...process.env, no_proxy: '*', QG_SITE: site, ACTIONS_ID_TOKEN_REQUEST_URL: site + '/?x=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x', LIRE_PAUSE: '0', ENVOI: '' } }, (e, a, b) => ok({ code: e ? e.code : 0, texte: a + b, appels })); });
+  try {
+    rend = (c) => ({ ok: true, lignes: 1, jetons: [CONV(c.morceau)], titres: ['bail de paul faux'], non_resolus: 1, sans_titre: 0, sans_titre_suivi: 0 });
+    const bon = await lancer(); assert.deepEqual([bon.code, bon.appels], [0, 13], bon.texte); assert.match(bon.texte, /avant la copie, citations : 13 lignes/); assert.doesNotMatch(bon.texte, /paul|AAQk/i);
+    rend = (c) => (c.morceau ? { ok: false, arret: 'Outlook : citations non lues (429)', detail: 'Paul Faux' } : { ok: true, lignes: 1, jetons: [CONV(1)], titres: [], non_resolus: 0, sans_titre: 0, sans_titre_suivi: 0 });
+    const occupe = await lancer(); assert.deepEqual([occupe.code, occupe.appels], [1, 4]); assert.match(occupe.texte, /RETRAIT ARRÊTÉ : partie 2 sur 13 : Mon QG : « citations » arrêtée, Outlook : citations non lues \(429\)/); assert.doesNotMatch(occupe.texte, /Paul/);
+    rend = () => ({ ok: false, arret: 'Paul Faux' });
+    const autre = await lancer(); assert.deepEqual([autre.code, autre.appels], [1, 1]); assert.match(autre.texte, /partie 1 sur 13 : Mon QG : « citations » sans réponse valable/); assert.doesNotMatch(autre.texte, /Paul/);
+  } finally { s.close(); }
+});
+
 test('robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d’effacé ; pages suivies, citations relues, plus que prévu = arrêt', async () => {
   const fait = { ...ZERO, trouves: 3000, lies: 300, cites: 100, effaces: 2600 }, presents = Array.from({ length: 3000 }, (_, i) => ID(i));
   const lancer = async (/** @type {any} */ ecart, { pages = 2, parPage = 1300, reste = 0, efface = /** @type {any} */ ({ fait }) } = {}) => {
@@ -121,5 +168,9 @@ test('robot de sauvegarde : effacement seulement sur le choix, jamais seul, apr�
   const y = lire('.github/workflows/sauvegarde.yml'), s = lire('scripts/retrait-mails.mjs');
   assert.match(y, /effacement:\n\s+description: .*\n\s+type: boolean\n\s+default: false/); assert.match(y, /EFFACEMENT_SEUL: \$\{\{ inputs\.effacement && !\(inputs\.allegement && inputs\.retrait\) \}\}/);
   assert.match(y, /\[ "\$\{EFFACEMENT_SEUL:-\}" != true \] \|\| \{ echo '::error::[^\n]*exit 1; \}/); assert.equal((y.match(/EFFACER: \$\{\{ inputs\.effacement \}\}/g) || []).length, 1);
-  assert.ok(s.indexOf('await lireCitations(') < s.indexOf('await essai(') && s.indexOf('await essai(') < s.indexOf('await retrait(e, t)') && s.indexOf('await retrait(e, t)') < s.indexOf('if (citations) await effacement('));
+  // lecture des mails cités essayée avant la copie, seulement avec ce choix ; elle ne sert à rien d'autre
+  assert.match(y, /- name: Mails cités lisibles[^\n]*\n\s+if: inputs\.effacement\n\s+run: node scripts\/retrait-mails\.mjs --citations\n/);
+  assert.ok(y.indexOf('id: jour') < y.indexOf('retrait-mails.mjs --citations') && y.indexOf('retrait-mails.mjs --citations') < y.indexOf('- name: Copier les tables'));
+  assert.ok(s.indexOf("'--citations'") < s.indexOf("ENVOI !== 'success'")); assert.match(s, /raisonArret\(sortie\)/);
+  assert.ok(s.indexOf('const citations = ') < s.indexOf('await essai(') && s.indexOf('await lireCitations(') < s.indexOf('await essai(') && s.indexOf('await essai(') < s.indexOf('await retrait(e, t)') && s.indexOf('await retrait(e, t)') < s.indexOf('if (citations) await effacement('));
 });

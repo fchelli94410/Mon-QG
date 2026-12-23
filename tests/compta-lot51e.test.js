@@ -40,6 +40,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un prélèvement de carte passe par le compte de la carte',
       'chaque achat sort du compte de la carte, qui se solde',
       'un achat par carte est à sa date d\'achat',
+      'la date de la facture reliée ne date jamais l\'achat de carte',
       'achat de l\'exercice précédent : écrit au 1er janvier',
       'achat de l\'exercice précédent : contre le 108, jamais une charge',
       'l\'achat sans date lisible est écrit à la date du prélèvement',
@@ -52,14 +53,215 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [
       'Comptes soldés avant validation :',
       'une dette de carte restant au 31/12 relèverait du 468).',
-      'la date d\'achat remplace celle de la facture quand celle-ci n\'est pas lue.',
+      'C\'est une date d\'attente, pas la règle : la charge suit la livraison du bien ou l\'exécution du service (PCG art. 322-7), ni le paiement ni la facture.',
+      'même s\'il a été livré dans l\'exercice (à reprendre alors à la main)',
+      'Avant validation, vérifier sur la pièce les achats proches du 31/12 (livraison) et les services à période (assurance, abonnement, séjour).',
       'Vaut tant qu\'aucun compte bancaire n\'est inscrit au bilan'
     ],
     hors_regle: [
       'Location meublée d\'une personne physique dont les opérations passent par ses comptes personnels, comptes absents du bilan déposé.',
       'Moyen de contrôle interne : aucun texte lu ne parle de comptes « de passage ».',
       'La date retenue pour un achat par carte peut, elle, changer l\'exercice de la charge.',
+      'Pour un bien, le BOI-BIC-CHG-10-30-10 § 20 retient l\'achat ferme, quelle que soit la livraison : écart avec le PCG non tranché ici.',
       'le rattachement à l\'année (dettes, créances, stocks, avances) vient des écritures de fin d\'année, hors de cette règle.'
+    ]
+  },
+  'a-nouveaux-bilan-cloture': {
+    essais: [
+      'chaque compte de bilan est rouvert pour son solde de clôture, débits moins crédits',
+      'un solde créditeur est rouvert au crédit',
+      'un compte de charge ou de produit n\'est jamais rouvert',
+      'un bénéfice est rouvert au 120, pas en report à nouveau',
+      'une perte est rouverte au 129, pas en report à nouveau'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'repli-prudent': {
+    essais: [
+      'une dépense dont la pièce manque sort « non déduite »',
+      'une dépense qu\'aucune règle ne classe sort « non déduite »',
+      'une recette dont la pièce manque est comptée',
+      'une recette qu\'aucune règle ne classe est comptée'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-prorata-jours': {
+    essais: [
+      'annuité réduite aux jours amortis dans l\'année',
+      'les jours vont jusqu\'au 31 décembre',
+      'un seul arrondi au centime',
+      'départ à la mise en service déclarée, pas à l\'achat (bien entré au tableau dans l\'exercice)',
+      'jour de mise en service compris',
+      'diviseur 365 ou 366, pas 360',
+      'diviseur 366 une année bissextile',
+      'dernière dotation = reste à amortir',
+      'le montant en 360 jours n\'est jamais la dotation retenue',
+      'le reste à amortir part du cumul déposé',
+      'année qui suit l\'entrée : cumul déposé gardé, pas recalculé en jours',
+      'la dotation déposée est rendue à côté, jamais remplacée'
+    ],
+    sans_code: [
+      'Biens entrés dès 2025 ;'
+    ],
+    hors_regle: [
+      'Cession en cours d\'année : hors de cette règle.'
+    ]
+  },
+  'lmnp-zero-cabinet': {
+    essais: [
+      'un compte qui n\'a que des à-nouveaux touche la case',
+      '2033-B : la cause dit que seul le cabinet donne ce 0',
+      'case de la 2033-A sans écriture : jamais « prouvée »',
+      'case de la 2033-B sans aucun compte : « lu-cabinet »',
+      'case de la 2033-C sans écriture : jamais « prouvée »',
+      'case de la 2033-D sans écriture : jamais « prouvée »',
+      'total dont une composante n\'a aucun compte : jamais « prouvé »',
+      'ouverture égale à l\'an dernier : prouve l\'ouverture seulement (« ouverture-n-1 »)',
+      'la colonne fin à 0 ne prend pas le statut de l\'ouverture'
+    ],
+    sans_code: [
+      'tant qu\'une source indépendante (relevés, pièces, papiers du gérant) ne dit pas 0.'
+    ],
+    hors_regle: [
+      'c\'est un élément d\'origine interne, qui ne prouve pas seul la clôture.'
+    ]
+  },
+  'tva-exigibilite-services': {
+    essais: [
+      'case de TVA : une facture non encaissée n\'y entre pas',
+      'case de TVA : une facture encaissée en entier est due dans le trimestre de l\'encaissement',
+      'case de TVA : une facture encaissée en partie n\'est pas due en entier : « à prouver »',
+      'case de TVA : une facture encaissée sur deux trimestres n\'est pas comptée dans chacun : « à prouver »',
+      'journal des ventes : la TVA d\'une facture attend son encaissement, hors du compte de TVA collectée',
+      'journal des ventes : la TVA devient due à la date de l\'encaissement',
+      'journal des ventes : société aux débits, TVA due dès la facture',
+      'case de TVA : société aux débits, jamais calculée à l\'encaissement : « à prouver »',
+      'case de TVA : exigibilité sans source écrite : « à prouver »',
+      'case de TVA : jamais « prouvée » tant que l\'option n\'est pas lue sur les factures'
+    ],
+    sans_code: [
+      'sauf option pour les débits'
+    ],
+    hors_regle: []
+  },
+  'chelsy-courus-imprimes': {
+    essais: [
+      'les intérêts courus imprimés par la banque au 31/12 sont écrits',
+      'des intérêts courus arrêtés à une autre date que le 31/12 ne sont pas repris : « à prouver »',
+      'écriture datée du 31/12 de l\'exercice',
+      'le produit est crédité au compte d\'intérêts, face au compte de produit à recevoir',
+      'les courus de l\'exercice précédent sont annulés à l\'ouverture',
+      'annulation datée du 1er janvier'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'chelsy-courus-prorata': {
+    essais: [
+      'seuls des intérêts payés dans l\'année suivante donnent une part de l\'exercice',
+      'la part va au compte de produit à recevoir et au compte d\'intérêts, au 31/12',
+      'seuls les jours de l\'exercice sont retenus',
+      'premier et dernier jour comptés dans la durée de la période',
+      'dernier jour de l\'exercice compté dans la part',
+      'période sans date de début ou de fin : aucun montant',
+      'période déduite et non imprimée : écriture « à prouver »'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'chelsy-fnp-408': {
+    essais: [
+      'une facture de l\'année suivante pour une autre année n\'est pas une charge de l\'exercice',
+      'la charge est écrite au 31/12, pas à la date de la facture',
+      'la charge à payer est au compte des factures non parvenues, pas au fournisseur',
+      'compte 408 des réglages',
+      'facture lue par programme : reçue l\'année suivante, rattachée à la clôture de l\'exercice',
+      'à la réception, la charge à payer est soldée',
+      'à la réception, seul l\'écart avec la charge à payer passe en charge',
+      'une charge à payer sans facture reçue reste ouverte : « à prouver »'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'chelsy-don-charge': {
+    essais: [
+      'un don débité dans l\'exercice n\'a pas d\'écriture de dette',
+      'au journal, un don débité dans l\'exercice n\'est pas compté deux fois',
+      'un reçu daté d\'une autre année n\'est pas une charge de l\'exercice',
+      'charge à la date du reçu, pas au débit du chèque',
+      'sans reçu lu, aucune charge : « à prouver »',
+      'le don non débité est une dette en compte de tiers, pas une sortie de banque'
+    ],
+    sans_code: [],
+    hors_regle: [
+      'car le compte de banque suit le relevé'
+    ]
+  },
+  'chelsy-don-reintegre': {
+    essais: [
+      'montant réintégré = débit du compte de don dans l\'écriture reliée au reçu',
+      'seul le compte de don des réglages est lu',
+      'plusieurs reçus de l\'exercice : aucun montant',
+      'plusieurs écritures de don : aucun montant',
+      'le don est réintégré en 330, pas en 350',
+      'sans réduction au journal : 0 lu en 350',
+      'balance du journal absente : aucun montant, jamais 0',
+      'balance du journal vide : aucun montant, jamais 0',
+      'réduction trouvée au journal : aucun montant en 350, nature à lire',
+      'mouvement de réduction soldé : aucun montant, jamais 0'
+    ],
+    sans_code: [
+      'imputation ou report à déterminer quand le résultat fiscal sera prouvé ;',
+      'organisme éligible et parrainage à vérifier sur le reçu lu par programme'
+    ],
+    hors_regle: []
+  },
+  'chelsy-corrections-qp-sci': {
+    essais: [
+      'SCI sans déclaration 2072 imprimée : aucun montant',
+      'comptes d\'un autre exercice de la SCI : aucun montant',
+      'résultat de l\'exercice : bénéfice en 330, perte en 350',
+      'résultat d\'avant passé en produit : déduit en 350',
+      'résultat d\'avant passé en charge : réintégré en 330',
+      'montant de l\'exercice = ligne 28 de la 2072, pas le résultat comptable',
+      'ligne 28 non lue : aucun montant, aucun repli sur le résultat comptable',
+      'montant d\'avant = écriture du journal',
+      'la ligne d\'avant dit que l\'imposition de l\'année précédente et le procès-verbal ne sont pas lus',
+      'cases 330 et 350 toujours « à prouver »'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'chelsy-quotes-parts-sci': {
+    essais: [
+      'SCI sans déclaration 2072 imprimée : aucune écriture',
+      'montant = résultat de l\'année précédente de la SCI, pas celui de l\'année',
+      'résultat de l\'année précédente lu dans sa colonne, pas dans celle de l\'année',
+      'comptes d\'un autre exercice de la SCI : aucune écriture',
+      'part = parts de la société sur parts totales',
+      'écriture datée du 31/12 de l\'exercice',
+      'écriture et compte rendu « à prouver » : année de rattachement non prouvée',
+      'compte 655 de la perte : « à prouver »',
+      'résultat de l\'année précédente gardé en réserve ou en report, ou non lu : aucune écriture',
+      'report à nouveau ou réserve dans les capitaux propres : affectation non lue',
+      'capitaux propres différents du capital plus le résultat : affectation non lue',
+      'nombre total de parts changé dans l\'année : non lu',
+      'parts de la société entrées, sorties ou cédées dans l\'année : non lues',
+      'bénéfice : compte courant au débit, produit au crédit',
+      'compte 761 des réglages pour un bénéfice',
+      'perte : charge au débit, compte courant au crédit',
+      'compte 655 des réglages pour une perte',
+      'sans comptes de la SCI : jamais « prouvé »',
+      'compte 455 du compte courant : « à prouver »'
+    ],
+    sans_code: [
+      'produit ou charge de l\'exercice de la décision d\'affectation qui attribue le résultat aux associés, les statuts lus (Le Trident 2017, Les 3 M 2011) n\'ayant pas de clause d\'attribution automatique ;'
+    ],
+    hors_regle: [
+      'choix retenu, à prouver (fiche plan-rattachement-sci.md relue « pro » le 22/12/2026) :',
+      'PV de cette décision non rangé ;'
     ]
   }
 });
@@ -77,7 +279,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 63, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 157, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
@@ -87,7 +289,7 @@ test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exempl
 });
 
 test('51e : choix ajouté, retiré, changé, double, sans « non_couvert » ou « sans test » hors liste : vu', () => {
-  const ligne = (/** @type {string} */ id) => T.choix.find((/** @type {any} */ l) => l.id === id), C = 'lmnp-prorata-jours', S = SANS_TEST[0];
+  const ligne = (/** @type {string} */ id) => T.choix.find((/** @type {any} */ l) => l.id === id), C = T.choix.find((/** @type {any} */ l) => l.panne && l.non_couvert).id, S = SANS_TEST[0];
   const avec = (/** @type {(c: any[], l: any[]) => void} */ f, code = '') => { const c = structuredClone(CHOIX), l = structuredClone(T.choix); f(c, l); return ecartsChoix(c, l, SANS_TEST, code, PARTIES); };
   const trouve = (/** @type {any[]} */ xs, /** @type {string} */ id) => xs.find((x) => x.id === id);
   assert.deepEqual(avec(() => {}), []);
@@ -178,7 +380,7 @@ test('51e : la panne est posée quelle que soit la façon de lire le fichier (im
 });
 
 test('51e : test inutile, absent, double, sauté ou panne qui casse le programme : refusé avec sa raison', async () => {
-  const bon = T.choix.find((/** @type {any} */ l) => l.id === 'lmnp-prorata-jours'), p = bon.panne;
+  const bon = aLancer(T.choix).find((/** @type {any} */ l) => l.id === 'lmnp-prorata-jours' && l.prouve === 'diviseur 365 ou 366, pas 360'), p = bon.panne;
   const dit = async (/** @type {any} */ x, /** @type {RegExp} */ attendu) => assert.match(String(await voitLaPanne({ ...bon, ...x })), attendu);
   await Promise.all([
     dit({ panne: { ...p, de: '/** Part de l\'année', par: '/** Portion de l\'année' } }, /panne non vue/),

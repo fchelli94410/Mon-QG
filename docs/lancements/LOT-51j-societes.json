@@ -1,0 +1,119 @@
+{
+ "lot": "51j-societes",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier huit choix de sociétés : TVA à l'encaissement, intérêts courus imprimés et au prorata, facture reçue après la clôture, don en charge et réintégré, quotes-parts de SCI au journal et corrections fiscales"
+ ],
+ "existant": "Lots 51h-journal et 51i-courts (en recette) : forme « parties », couverture mot pour mot, listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Les huit choix ont aujourd'hui une panne chacun et un « non_couvert ». Mesure avant ce lot sur 10 fichiers d'essais : 56 premières règles contraires posées en mémoire, 49 vues sur une comparaison, 7 vues par aucun essai (société aux débits, exigibilité sans source, intérêts courus d'une autre date, annulation au 1er janvier, intérêts d'une autre année, facture reçue après pour une autre année, reçu de don d'une autre année).",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire tous les essais (doublons : 49 pannes sur 56 déjà vues) ; C) retenue : « parties » du lot 51h, essais existants cités, cinq essais neufs (FCI32-1-9 bis, OD-7, C1-J-1 bis, C1-J-1 ter, C2-2b3a-3 bis) et un renforcé (C2-SCI-C-3), brouillonnés pour la mesure : 75 pannes vues sur 75 en 6 secondes. Aucun code de calcul changé.",
+ "preuve_de_fin": "tests/regles-choix.json : TVA 10 essais, 1 sans code ; courus imprimés 6 ; prorata 7 ; facture après clôture 8 ; don en charge 5, 1 hors règle ; don réintégré 10, 2 sans code ; corrections SCI 10 ; quotes-parts SCI 19, 1 sans code, 2 hors règle ; soit 75 essais. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte. Métrique 8 : cinq choix de plus testés (7 en tout), trois restent « en partie ». Durée de l'essai 51e moins de 60 secondes.",
+ "cas_reels": [
+  {
+   "cas": "Société aux débits, avec sa source écrite",
+   "attendu": "essai neuf : case de TVA « à prouver », sans montant ; l'essai existant n'avait pas de source et ne voyait rien",
+   "piege": true
+  },
+  {
+   "cas": "Facture encaissée en partie, sur deux trimestres, ou pas encaissée",
+   "attendu": "trois pannes séparées",
+   "piege": true
+  },
+  {
+   "cas": "Deux chemins de TVA : case par trimestre des exercices passés, journal des ventes des exercices tenus par l'appli",
+   "attendu": "les deux ont leurs pannes",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus imprimés au 30 novembre, pas au 31 décembre",
+   "attendu": "essai neuf : aucune écriture, « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus de l'an dernier",
+   "attendu": "essai neuf : annulés au 1er janvier, pas au 31 décembre",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'intérêts de l'exercice glissée parmi les lignes d'après la clôture",
+   "attendu": "essai neuf : jamais prise pour celle de l'année suivante",
+   "piege": true
+  },
+  {
+   "cas": "Facture reçue l'année suivante pour l'année suivante",
+   "attendu": "essai neuf : aucune charge de l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Reçu de don daté de l'an dernier ou de l'année suivante",
+   "attendu": "essai neuf : aucune charge de l'exercice, « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Don débité dans l'exercice",
+   "attendu": "panne vue : aucune dette au 31/12",
+   "piege": false
+  },
+  {
+   "cas": "Réduction trouvée au journal, ou trouvée puis soldée",
+   "attendu": "deux pannes : aucun montant, jamais 0",
+   "piege": true
+  },
+  {
+   "cas": "Ligne 28 de la 2072 non lue",
+   "attendu": "panne vue : aucun repli sur le résultat comptable",
+   "piege": true
+  },
+  {
+   "cas": "Compte 761, 655 ou 408 changé par erreur dans les réglages",
+   "attendu": "trois pannes : comptes écrits en toutes lettres dans les essais ; aucun essai ne voyait le 761 ni le 655",
+   "piege": true
+  },
+  {
+   "cas": "Balance du journal absente ou vide",
+   "attendu": "deux pannes : aucun montant de réduction, jamais 0",
+   "piege": true
+  },
+  {
+   "cas": "SCI avec réserve, report à nouveau, ou parts qui ont bougé",
+   "attendu": "quatre pannes dans le lecteur des comptes de SCI",
+   "piege": true
+  },
+  {
+   "cas": "Phrases sans programme : calcul aux débits, imputation de la réduction, lecture du reçu, décision d'affectation",
+   "attendu": "dites en « sans_code » avec l'étape",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix (contrôles du lot 51h)",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». Facture « reçue après la clôture » : le code lit la date de la facture, pas celle de sa réception. Intérêts au prorata : la période n'est jamais imprimée dans le cas lu, elle est déduite, donc « à prouver » ; quand le relevé annuel imprime les courus, le montant imprimé gagne (le choix n'en parle pas). TVA : la loi la rend due aussi sur un acompte ou un encaissement partiel ; la case dit « à prouver » sans calculer la part, le journal des ventes ne relie pas et laisse la TVA en attente ; facture d'une année d'avant encaissée : « à prouver », aucun virement en TVA due. Compte 267 : dit par un essai, sans panne propre. Écriture de don et de facture lue par fiche : « à prouver » par le journal, hors de ces choix. Quote-part de SCI : l'écriture reste « à prouver » par manque de décision d'affectation lue. Vingt-cinq choix restent à découper ou en partie sans code, puis règles fiscales et réglages ; l'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent Sonnet a0e2d5adb473c0e64 (indépendant ; 1er avis « non » par a8ba1a7506dd756cf)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : comptes 761 et 655 des réglages prouvés par aucun essai (grave) ; balance absente ou vide, factures lues par programme, plusieurs reçus, dernier jour de l'exercice, colonne de l'année précédente sans panne ; limites de TVA à écrire. Tout repris. 2e avis « pro », 0 grave, 0 moyen, 75 pannes vues sur 75 ; sur les cas réels, pièges compris, et sur les pannes. Le compte 267 reste sans panne propre, dit en limites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51i-courts relu « pro » et dans origin/recette (5d611fa4), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/chelsy-c2-sci-c.test.js, tests/regles-choix.json, tests/compta-lot51e.test.js, tests/fci32-1-ca3.test.js, tests/od-fin.test.js, tests/chelsy-c1-journal.test.js, tests/chelsy-c2-2b3a.test.js ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

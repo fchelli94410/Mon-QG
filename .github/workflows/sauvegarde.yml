@@ -82,6 +82,10 @@ jobs:
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
           [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
           [ "${EFFACEMENT_SEUL:-}" != true ] || { echo '::error::« effacement » demande aussi « allegement » et « retrait » : rien n’est fait'; exit 1; }
+      # Lot mails-citations-1 (23/12/2026) : le 23/12, l'effacement s'est arrêté là après 25 minutes de copie ; essayé d'abord
+      - name: Mails cités lisibles (avant la copie, seulement pour l'effacement)
+        if: inputs.effacement
+        run: node scripts/retrait-mails.mjs --citations
       - name: Copier les tables
         id: copie
         env:

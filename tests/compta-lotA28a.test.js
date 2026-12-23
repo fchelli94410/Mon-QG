@@ -151,3 +151,16 @@ test('A28a-16 : rangé dans fin_lmnp, version suivie par l’empreinte des sourc
   const p = await finLmnpBase({ ...e, dotationsDe: () => ({ erreur: 'dotations en panne : boum' }) });
   assert.ok(p.erreurs.includes('dotations en panne : boum')); assert.ok(p.ouverture);
 });
+
+test('A28a-17 : l’année qui suit l’entrée, le reste part du cumul déposé (360 jours), jamais d’un cumul refait en jours (lot 51i)', () => {
+  // valeur 100,03 sur 1 an, entrée le 24/07/2024 : 43,62 en 360 jours (déposé), 44,00 en jours réels
+  const l = N({ debut: '2024-07-24', duree: 1, amortDebut: 43.62, dotation: 56.41 }), r = d(I(l));
+  assert.notEqual(dotationTheorique(l, 2024, { joursReels: true }), 4362, 'exemple utile : les deux cumuls diffèrent');
+  assert.equal(un(r).dotation, 10003 - 4362);
+});
+
+test('A28a-18 : la dotation déposée reste rendue telle quelle à côté de celle en jours, avec leur écart (lot 51i)', () => {
+  const r = d(I(N({})));
+  assert.deepEqual([un(r).dotation, un(r).cabinet, un(r).ecart], [882, 873, 9]);
+  assert.equal(r.cabinet, 873, 'total déposé');
+});

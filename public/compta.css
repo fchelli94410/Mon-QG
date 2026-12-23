@@ -313,3 +313,19 @@ button.bc-nt{font:inherit;font-size:13px;font-weight:600;cursor:pointer}button.b
 .reg-ok{margin-top:12px;font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:12px;background:#1A1C21;color:#fff;cursor:pointer;min-height:44px}
 .reg-err{margin-top:8px}
 .reg-f[hidden],.reg-zone[hidden]{display:none}
+/* lot e48-carte : carte « Liasse · cases prouvées » de l'Accueil (maquette validée le 23/12) : justes vert, par calcul bleu, à 0 gris, à prouver ambre */
+.cp{margin-bottom:14px}
+.cp-t{font-size:16px;font-weight:600;color:#1B1D21}
+.cp-x{margin:6px 0 2px;color:#5B616B;font-size:18px}.cp-x b{font-size:40px;font-weight:700;color:#1B1D21;margin-right:6px}
+.cp-err{color:#B3442B;margin-top:6px}
+.cp-bar{display:flex;gap:3px;height:10px;margin:12px 0 8px}.cp-bar i{border-radius:6px;min-width:6px}
+.cp-leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:#3B3F47}.cp-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cp-juste{background:#1E7A4C}.cp-calcul{background:#2463CF}.cp-zero{background:#C9CDD4}.cp-aprouver{background:#E5A23A}
+.cp-r{border-top:1px solid #EEF0F3;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+details.cp-r{display:block}details.cp-r>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}details.cp-r>summary::-webkit-details-marker{display:none}
+.cp-c{display:flex;flex-direction:column;min-width:0}.cp-n{font-weight:600;color:#1B1D21}
+.cp .tagv{color:#1F4FA8;background:#E8EFFC}
+.cp-es{background:#F5F6F8;border-radius:12px;padding:10px 12px;margin-top:10px}.cp-e{padding:6px 0;font-size:14px}.cp-e+.cp-e{border-top:1px solid #E6E8EC}
+/* dépliants de la carte dans le style commun (D108) : case = ligne de liste qui s'ouvre (.cf-li), « Voir les cases à prouver » = dépliant bleu (.pap-plus) */
+.cp .cf-li>summary{display:flex;grid-template-columns:none;padding:0}.cp .cf-li[open]{margin:0;padding:12px 16px}
+.cp-plus{border-top:1px solid #EEF0F3;padding:12px 16px}.cp-plus>.cp-r{padding-left:0;padding-right:0}

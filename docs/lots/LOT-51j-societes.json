@@ -1,0 +1,106 @@
+{
+  "lot": "51j-societes",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agents indépendants ab8d69ea0c48b8c5a et af936fdd8fd7324bf",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier huit choix de sociétés : TVA à l'encaissement, intérêts courus imprimés et au prorata, facture reçue après la clôture, don en charge et réintégré, quotes-parts de SCI au journal et corrections fiscales",
+        "fait": true,
+        "preuve": "76 pannes vues sur 76 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Société aux débits, avec sa source écrite",
+        "fait": true,
+        "preuve": "tests/fci32-1-ca3.test.js, essai FCI32-1-9 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Facture encaissée en partie, sur deux trimestres, ou pas encaissée",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix TVA, 3 pannes)"
+      },
+      {
+        "cas": "Deux chemins de TVA : case par trimestre des exercices passés, journal des ventes des exercices tenus par l'appli",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix TVA, 7 pannes et 3 pannes)"
+      },
+      {
+        "cas": "Intérêts courus imprimés au 30 novembre, pas au 31 décembre",
+        "fait": true,
+        "preuve": "tests/chelsy-c1-journal.test.js, essai C1-J-1 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Intérêts courus de l'an dernier",
+        "fait": true,
+        "preuve": "tests/chelsy-c1-journal.test.js, essai C1-J-1 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Ligne d'intérêts de l'exercice glissée parmi les lignes d'après la clôture",
+        "fait": true,
+        "preuve": "tests/chelsy-c1-journal.test.js, essai C1-J-1 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Facture reçue l'année suivante pour l'année suivante",
+        "fait": true,
+        "preuve": "tests/od-fin.test.js, essai OD-7 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Reçu de don daté de l'an dernier ou de l'année suivante",
+        "fait": true,
+        "preuve": "tests/od-fin.test.js, essai OD-7 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Don débité dans l'exercice",
+        "fait": true,
+        "preuve": "tests/chelsy-c1-journal.test.js, essai C1-J-1 ter ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (2 pannes)"
+      },
+      {
+        "cas": "Réduction trouvée au journal, ou trouvée puis soldée",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix don réintégré)"
+      },
+      {
+        "cas": "Ligne 28 de la 2072 non lue",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix corrections fiscales)"
+      },
+      {
+        "cas": "Compte 761, 655 ou 408 changé par erreur dans les réglages",
+        "fait": true,
+        "preuve": "tests/chelsy-c2-sci-c.test.js, essai C2-SCI-C-3, et C1-J-1 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Balance du journal absente ou vide",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix don réintégré)"
+      },
+      {
+        "cas": "SCI avec réserve, report à nouveau, ou parts qui ont bougé",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix quotes-parts)"
+      },
+      {
+        "cas": "Phrases sans programme : calcul aux débits, imputation de la réduction, lecture du reçu, décision d'affectation",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "npm test en 3 parts : 8 688 essais, 8 449 réussis, 0 échec, 239 sautés ; après la dernière correction : 24 sur 24 sur les 2 fichiers changés ; syntaxe, eslint, tsc 0",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : 7 choix testés, 28 en partie, aucun de plus sans test"
+  },
+  "base": "5d611fa49530c60e3566d36f8dfb273816a9ca8a",
+  "relu": "20616110d6eff017a71f5fdb5b2260f0014ee66c",
+  "rapport": "docs/lots/LOT-51j-societes-relecture.md",
+  "rapport_sha256": "25ca681edee1b3af9d2a870fb1f9672ce406638b690a80aa6cb913e9e18fb1d0"
+}
