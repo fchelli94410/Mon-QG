@@ -2,13 +2,13 @@
  "lot": "A26h",
  "objet": "Loyers du bureau payés par FCI prouvés par l'attestation annuelle signée, chaque crédit relié à un débit attesté",
  "auteur": "claude-fil-refaire-zero",
- "relecteur": "a399b06e585de8f70",
+ "relecteur": "a399b06e585de8f70 (entier) ; abe54f5d34ccc0682 (delta)",
  "verdict": "pro",
  "graves": 0,
  "base": "f954aa717c551150d46650a918d708db73613c30",
- "relu": "4012dbec7e1829d6372e649ee96bbb7d6de07118",
+ "relu": "0d1a4bec21213f43a9b3f3a830985b0ebb8bfc84",
  "rapport": "docs/lots/LOT-A26h-relecture.md",
- "rapport_sha256": "f9eda17f22fa6f6c6e2c9d2d109bd5cb046144565d01f9a554486c4831d88dde",
+ "rapport_sha256": "5f3a2fa08933b74e4fc3dfba24450771085ae7d0e9b7f2665b8cf38b0072e530",
  "regles_comptables": "aucune : aucune règle de comptabilisation ni de case ne change ; la règle 4 (document ET banque) est appliquée à un loyer encaissé avec une attestation comme document (consigne n° 11 : « le document peut être une facture, une attestation, un contrat… ») ; fenêtre de crédit d'un virement : CMF art. L133-13",
  "fin": {
   "points": [
