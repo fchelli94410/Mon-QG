@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dossiersSurs, pageMails, verifierMails, idFixeValable } from '../api/_mails_controle.js';
 import { comparer, essai, listerOutlook, memeTemoin, sommeJuste, sql, verifierIndex } from '../scripts/essai-allegement.mjs';
+import { ecartsFonctions } from '../api/_schema.js';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const lire = (/** @type {string} */ f) => readFileSync(join(RACINE, f), 'utf8');
@@ -76,7 +77,7 @@ test('liste : doublons dans deux dossiers = corbeille ; moins de 99 % = arrêt ;
 test('robot : seulement sur le choix ; sans lui, copie en clair effacée comme avant ; jamais envoyée', () => {
   const y = lire('.github/workflows/sauvegarde.yml');
   assert.match(y, /allegement:\n\s+description: .*\n\s+type: boolean\n\s+default: false/);
-  assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && steps\.export\.outcome == 'success' \}\}\n\s+env:\n\s+PGHOST: localhost[\s\S]*?run: node scripts\/essai-allegement\.mjs export-brut/);
+  assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && !inputs\.retrait && steps\.export\.outcome == 'success' \}\}\n\s+env:\n\s+PGHOST: localhost[\s\S]*?run: node scripts\/essai-allegement\.mjs export-brut/);
   assert.match(y, /if: \$\{\{ always\(\) && inputs\.allegement \}\}\n\s+run: rm -rf export-brut/);
   assert.match(y, /ALLEGEMENT: \$\{\{ inputs\.allegement \}\}[\s\S]*\[ "\$\{ALLEGEMENT:-\}" = true \] \|\| rm -rf export-brut/);
   assert.doesNotMatch(y, /path: export-brut/);
@@ -99,12 +100,12 @@ const base = (/** @type {string} */ nom) => {
 };
 after(() => { try { if (lancee) pg('pg_ctl', ['-D', donnees, '-m', 'immediate', 'stop']); } catch { /* arrêtée */ } rmSync(tmp, { recursive: true, force: true }); });
 
-const MAINTENANT = Date.parse('2026-12-23T12:00:00Z'), VIEUX = '2026-01-05T08:00:00+00:00', RECENT = '2026-12-20T08:00:00+00:00', PILE = '2026-09-24T12:00:00+00:00';
+const MAINTENANT = Date.parse('2026-12-23T08:00:00Z'), VIEUX = '2026-01-05T08:00:00+00:00', RECENT = '2026-12-20T08:00:00+00:00', PILE = '2026-09-24T08:00:00+00:00';
 const corps = 'Bonjour, voici le détail du chantier fictif. '.repeat(20);
 const mail = (/** @type {string} */ id, /** @type {string | null} */ quand, plus = {}) => ({ id: 'mail:' + id, source: 'mail_recu', titre: 'Objet é ' + id.slice(-3), personnes: 'Paul Faux <paul@exemple.invalid>', texte: corps, quand, lien: null, meta: { mail_id: id }, refs: '', fiche_id: null, lien_score: 0.5, maj: VIEUX, ...plus });
 const LIGNES = [
   mail(ID(1), VIEUX), mail(ID(2), VIEUX), mail(ID(3), VIEUX), mail(ID(4), RECENT), mail(ID(5), PILE), mail(ID(6), null), mail('AAMk' + 'y'.repeat(100), VIEUX),
-  mail(ID(7), VIEUX, { source: 'mail_envoye', texte: 'Pièces jointes : a.pdf, b.pdf\n' + corps, meta: { pieces_jointes: ['a.pdf'] } }),
+  mail(ID(15), VIEUX, { source: 'mail_envoye' }), mail(ID(7), '2024-06-03T08:00:00+00:00', { source: 'mail_envoye', texte: 'Pièces jointes : a.pdf, b.pdf\n' + corps, meta: { pieces_jointes: ['a.pdf'] } }),
   mail(ID(8), VIEUX, { texte: 'Pièces jointes : a.pdf', meta: { pieces_jointes: ['a.pdf'] } }), mail(ID(9), VIEUX, { texte: 'Pièces jointes : dit dans le corps\nsuite' }), mail(ID(10), VIEUX, { texte: '' }),
   mail(ID(11), VIEUX, { source: 'mail_pub' }), mail(ID(12), VIEUX, { texte: 'code •••• ' + corps }), mail(ID(13), VIEUX), mail(ID(14), VIEUX),
   { ...mail('z', VIEUX), id: 'fichier:1', source: 'document' }];
@@ -113,23 +114,25 @@ const copie = (/** @type {string} */ nom, lignes = LIGNES) => { const d = join(t
 const demander = async (/** @type {any} */ q) => {
   if (q.etape === 'dossiers') return { surs: ['recu'] };
   if (q.etape === 'verifier') return { etats: q.ids.split(',').map((/** @type {string} */ i) => (i === ID(2) ? 0 : i === ID(13) ? 'recu' : null)) };
-  return { compte: 10, mails: [1, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => [ID(n), 'recu']).concat([[ID(3), 'poub']]), suite: null };
+  return { compte: 11, mails: [1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15].map((n) => [ID(n), 'recu']).concat([[ID(3), 'poub']]), suite: null };
 };
 
 test('essai entier : classes justes, seuls les vieux mails présents perdent leur texte, tout le reste identique', async () => {
   base('essai1'); const dit = /** @type {string[]} */ ([]);
   const r = await essai(copie('c1'), { demander, dire: (t) => dit.push(t), maintenant: MAINTENANT });
-  assert.deepEqual(r.classes, { total: 11, present: 7, a_part: 1, absent: 1, non_verifie: 1, forme_inconnue: 1 });
+  assert.deepEqual(r.classes, { total: 12, present: 8, a_part: 1, absent: 1, non_verifie: 1, forme_inconnue: 1 });
   const texte = (/** @type {string} */ id) => sql('lu', `select texte from qg_memoire where id = 'mail:${id}'`);
   for (const n of [1, 9, 10, 12, 13]) assert.equal(texte(ID(n)), '', String(n));
   assert.equal(texte(ID(7)), 'Pièces jointes : a.pdf, b.pdf'); assert.equal(texte(ID(8)), 'Pièces jointes : a.pdf');
-  for (const n of [2, 3, 4, 5, 6, 11, 14]) assert.equal(texte(ID(n)), corps.trim(), String(n));
+  for (const n of [2, 3, 4, 5, 6, 11, 14, 15]) assert.equal(texte(ID(n)), corps.trim(), String(n));
   assert.equal(texte('AAMk' + 'y'.repeat(100)), corps.trim());
   const j = dit.join('\n');
-  assert.match(j, /masqué dans la copie .*: 1\b/); assert.match(j, /200 premiers caractères gardés : 4 mails/);
+  assert.match(j, /masqué dans la copie .*: 1\b/);
+  assert.deepEqual(r.fait, { trouves: 8, gardes: 1, retires: 5, caracteres: r.fait.caracteres }); assert.equal(r.presents.length, 8);
+  assert.equal(sql('marques', "select string_agg(right(id, 2), ',' order by id) from qg_memoire where meta->>'texte_retire' = 'true'"), '01,07,09,12,13');
   // total retiré = textes des mails 1, 7, 9, 12, 13, moins la ligne des pièces jointes du 7
   const retire = [1, 7, 9, 12, 13].reduce((s, n) => s + LIGNES.find((l) => l.id === 'mail:' + ID(n))?.texte.length, 0) - 'Pièces jointes : a.pdf, b.pdf'.length;
-  assert.match(j, new RegExp(`retiré en entier : 5 mails, ${retire} caractères en tout`));
+  assert.match(j, new RegExp(`texte retiré : 5 mails, ${retire} caractères ; déjà sans texte : 2 ; mails envoyés gardés entiers : 1`));
   assert.doesNotMatch(j, /Paul|exemple|AAkA|Objet|chantier/);
   await assert.rejects(essai(copie('c1b'), { demander, maintenant: MAINTENANT }), /contient déjà une mémoire/);
 });
@@ -162,13 +165,33 @@ test('Outlook saturé ou muet : attente dite respectée, sous-demandes refusées
 test('gardes de l’essai : retrouvé en corbeille = à part, compte de fin, lignes différentes, index manquant', async () => {
   base('essai5');
   const r = await essai(copie('c5'), { maintenant: MAINTENANT, dire: () => {}, demander: async (q) => (q.etape === 'verifier' ? { etats: q.ids.split(',').map((/** @type {string} */ i) => (i === ID(13) ? 'poub' : 'inconnu')) } : demander(q)) });
-  assert.deepEqual(r.classes, { total: 11, present: 6, a_part: 4, forme_inconnue: 1 }); assert.equal(sql('lu', `select texte from qg_memoire where id = 'mail:${ID(13)}'`), corps.trim());
+  assert.deepEqual(r.classes, { total: 12, present: 7, a_part: 4, forme_inconnue: 1 }); assert.equal(sql('lu', `select texte from qg_memoire where id = 'mail:${ID(13)}'`), corps.trim());
   assert.throws(() => comparer('x', 3, 2, 0, 0), /ÉCHEC/); assert.throws(() => comparer('x', 3, 3, 0, 1), /ÉCHEC/); assert.throws(() => comparer('x', 0, 0, 0, 0), /ÉCHEC/); comparer('x', 3, 3, 0, 0);
   sql('retire', 'drop index qg_memoire_parent'); assert.throws(verifierIndex, /index différents/);
   let p = 0; await assert.rejects(listerOutlook(async (q) => (q.etape === 'dossiers' ? { surs: ['recu'] } : { compte: p++ ? 5 : 1, mails: [[ID(1), 'recu']], suite: null }), () => {}), /incomplet/);
   await assert.rejects(listerOutlook(async (q) => (q.etape === 'dossiers' ? { surs: ['recu'] } : { compte: 1, mails: [['x\n\\.', 'recu']], suite: null }), () => {}), /identifiant de mail illisible/);
   assert.throws(() => sommeJuste({ present: 2, absent: 1 }, 4), /somme/); sommeJuste({ present: 2, absent: 1 }, 3);
   assert.throws(() => memeTemoin('3 a', '3 b'), /devait être gardée/); memeTemoin('3 a', '3 a');
+});
+
+test('fonction de la base : dates trop larges refusées, à blanc rien écrit, rejouée sans effet, appelable par le serveur seulement', () => {
+  base('essai6'); sql('tables', readFileSync(join(RACINE, 'docs/schema-memoire-vraie.sql'), 'utf8'));
+  const f = lire('docs/fonctions-memoire.sql'), i = f.indexOf('CREATE OR REPLACE FUNCTION public.qg_alleger_mails');
+  sql('rôles et fonction', 'create role anon; create role authenticated; create role service_role; alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;\n' + f.slice(i));
+  for (const [r, bon] of [['anon', 'f'], ['authenticated', 'f'], ['service_role', 't']]) assert.equal(sql('droits', `select has_function_privilege('${r}', oid, 'execute') from pg_proc where proname = 'qg_alleger_mails'`), bon, r);
+  // même texte que celui rendu par la base (contrôle de nuit)
+  assert.deepEqual(ecartsFonctions({ qg_alleger_mails: sql('texte', "select pg_get_functiondef(oid) from pg_proc where proname = 'qg_alleger_mails'") }, f.slice(i)), []);
+  const t = (/** @type {string} */ x) => `'${x}'::timestamptz`, vieux = "now() - interval '91 days'", garde = "'2020-01-01'::timestamptz";
+  const appel = (/** @type {string} */ l, /** @type {string} */ g, /** @type {boolean} */ e, ids = `array['${ID(1)}', '${ID(2)}', '${ID(3)}', '${ID(4)}', '${ID(5)}']`) => JSON.parse(sql('appel', `select public.qg_alleger_mails(${ids}, ${l}, ${g}, ${e})`));
+  sql('lignes', `insert into qg_memoire (id, source, titre, texte, quand, meta) values ('mail:${ID(1)}', 'mail_recu', 't', 'corps', ${t('2024-01-01')}, '{"garder_texte": true, "a": 1}'), ('mail:${ID(2)}', 'mail_envoye', 't', 'corps', ${t('2024-01-01')}, '{}'),
+    ('mail:${ID(3)}', 'mail_recu', 't', 'corps', now() - interval '89 days', '{}'), ('mail:${ID(4)}', 'mail_pub', 't', 'corps', ${t('2024-01-01')}, '{}'), ('mail:${ID(6)}', 'mail_recu', 't', 'corps', ${t('2024-01-01')}, '{}')`);
+  for (const [l, g] of [["now() - interval '89 days'", garde], ['null', garde], [vieux, 'null'], [vieux, "now() - interval '1 month'"], [vieux, "(date_trunc('year', now() at time zone 'Europe/Paris') - interval '11 months') at time zone 'Europe/Paris'"]]) assert.throws(() => appel(l, g, true), /22023/);
+  assert.throws(() => appel(vieux, garde, true, "array(select 'x' || g from generate_series(1, 1001) g)"), /22023/);
+  const { base: taille, ...n } = appel(vieux, garde, false); assert.ok(taille > 1e6); assert.deepEqual(n, { trouves: 2, gardes: 1, retires: 1, caracteres: 5 });
+  assert.equal(sql('rien écrit', "select count(*) from qg_memoire where texte = 'corps'"), '5');
+  assert.equal(appel(vieux, garde, true).retires, 1); assert.equal(appel(vieux, garde, true).retires, 0);
+  assert.equal(sql('lu', "select string_agg(right(id, 1), '' order by id) from qg_memoire where texte = 'corps'"), '2346');
+  assert.equal(sql('lu', `select meta::text from qg_memoire where id = 'mail:${ID(1)}'`), '{"a": 1, "texte_retire": true}');
 });
 
 test('jamais sur la vraie base : hôte distant refusé, par le programme aussi', () => {
