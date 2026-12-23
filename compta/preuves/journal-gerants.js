@@ -15,7 +15,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-2';
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-3';
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -72,11 +72,16 @@ function banqueDe(id, e) {
   return { debits, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), douteux: us.filter((/** @type {any} */ u) => u.statut !== 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
 }
 
+/** écritures de fin d'année lues en entier : sans elles, une charge déjà en dette serait écrite deux fois (lot GER-1 ; même arrêt que journal-conciergerie.js)
+ * @param {any} od */
+const finLue = (od) => Array.isArray(od) && od.every((o) => objet(o) && Array.isArray(o.lignes) && o.lignes.every((/** @type {any} */ y) => objet(y) && !!y.compte && entier(y.debit) && entier(y.credit)));
+
 /** pourquoi la famille entière ne peut pas être écrite, ou null @param {string} id @param {any} e */
 function refus(id, e) {
   if (!Object.hasOwn(e.comptes || {}, id)) return 'compte intermédiaire absent de la configuration';
   if (!Array.isArray(e.classement) || !Array.isArray(e.banque)) return 'classement de la banque non fourni';
   if (!Array.isArray(e.lignesAvecPiece)) return 'pièces reliées non lues : dépense peut-être déjà en charge';
+  if (!finLue(e.od)) return 'écritures de fin d\'année non lues (liasse absente, périmée ou en erreur) : double compte possible';
   const motif = motifDe(id), libelles = new Map(e.banque.map((/** @type {any} */ l) => [`${l.compte}|${l.releve}|${l.rang}`, String(l.libelle || '')]));
   return e.classement.some((/** @type {any} */ u) => u && /^70/.test(String(u.pcg)) && motif.test(libelles.get(String(u.id).replace(/#\d+$/, '')) || '')) ? 'virement du gérant déjà classé en recette : loyer compté deux fois' : null;
 }
@@ -133,7 +138,7 @@ function famille(id, e) {
   f.biens = [String((biens.find((/** @type {any} */ b) => b && memeBien(b.id, bien)) || { id: bien }).id)];
   for (const l of v.lignes) vus.set(l.fait, (vus.get(l.fait) || 0) + 1);
   const memeOuNonLu = (/** @type {any} */ b) => !b || memeBien(b, bien);
-  const fins = (Array.isArray(e.od) ? e.od : []).flatMap((/** @type {any} */ o) => (o && Array.isArray(o.lignes) ? o.lignes : [])).filter((/** @type {any} */ y) => y && /^6[0-5]/.test(String(y.compte)) && y.debit > 0).map((/** @type {any} */ y) => y.debit);
+  const fins = /** @type {any[]} */ (e.od).flatMap((o) => o.lignes).filter((/** @type {any} */ y) => /^6[0-5]/.test(String(y.compte)) && y.debit > 0).map((/** @type {any} */ y) => y.debit);
   const copro = bq.debits.some((/** @type {any} */ u) => /^614/.test(u.compte) && memeOuNonLu(u.bien));
   const partPrivee = !(source && source.lotCopro) && (!Array.isArray(e.biensQuotePart) || e.biensQuotePart.some((/** @type {any} */ b) => memeBien(b, bien)));
   const cle = (/** @type {any} */ l) => (typeof l.fait === 'string' && l.fait && vus.get(l.fait) === 1);
@@ -258,7 +263,7 @@ function famille(id, e) {
  * Écritures des comptes rendus des gérants ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null, classement: any[], banque: any[],
  *   lignesAvecPiece: string[] | null, ouvertures: any[] | null, exploitant?: string }} e
- *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : son compte 108 ; od : écritures de fin d'année gardées (null = aucune n'est écrite) ; lignesAvecPiece : lignes de banque reliées à une pièce (null = non lues)
+ *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : son compte 108 ; od : écritures de fin d'année gardées (null = non lues : gérants refusés, lot GER-1) ; lignesAvecPiece : lignes de banque reliées à une pièce (null = non lues)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */
 export function ecrituresGerants(e) {

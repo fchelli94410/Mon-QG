@@ -158,7 +158,7 @@ test('même montant en banque (charge, ou ligne reliée à une pièce) ou en fin
   for (const u of [b(), b({ bien: null }), b({ pcg: '615200' })]) listee(l(), /double compte/, { classement: [u] });
   const p = b({ pcg: null, type: 'piece' }); listee(l(), /double compte/, { classement: [p], lignesAvecPiece: [p.id] }); assert.equal(une(l(), { classement: [p] }).od.length, 1);
   for (const u of [b({ bien: 'arles' }), b({ date: '2031-06-20' }), b({ montant: 23450 })]) assert.equal(une(l(), { classement: [u] }).od.length, 1); // inventé
-  listee(l(), /double compte/, { od: [{ lignes: [{ compte: '614000', debit: 23450, credit: 0 }] }] }); assert.equal(une(l(), { od: [{ lignes: [{ compte: '681120', debit: 23450, credit: 0 }] }] }).od.length, 1); assert.equal(une(l(), { od: null }).od.length, 1); // inventé
+  listee(l(), /double compte/, { od: [{ lignes: [{ compte: '614000', debit: 23450, credit: 0 }] }] }); assert.equal(une(l(), { od: [{ lignes: [{ compte: '681120', debit: 23450, credit: 0 }] }] }).od.length, 1); // inventé
   // ligne sans date : dernier jour du mois
   listee(dep(23450, 'Appel de fonds'), /double compte/, { classement: [b({ date: '2031-05-10' })] }); // inventé
   const r = une(l(), { classement: [b({ montant: -99 })] }); assert.match(r.od[0].lignes[0].raison, /payés aussi en banque/); assert.ok(F(r).raisons.some((x) => /copropriété/.test(x)));
@@ -223,4 +223,17 @@ test('encaissement du mois qui dit autre chose qu\'un nom : listé ; TVA plus gr
   const r = R({ 3: [dep(800, 'Honoraires de gestion Mars 2031'), dep(800, 'TVA sur Honoraires de gestion Mars 2031')] }); complet(r); assert.equal(r.od.length, 1); assert.match(raisons(r), /TVA/);
   assert.equal(complet(R({ 1: [dep(900, 'Taxe foncière 2031 payée par vos soins'), rec(900, 'Taxe foncière 2030 payée par vos soins')] })).ecartees, 2);
   assert.equal(F(ecrituresGerants(E({ ...an12(), lignes: [] }))).soldes.controle, 'non-controle');
+});
+
+// Lot GER-1 (23/12/2026) : écritures de fin d'année non lues = double compte possible, rien d'écrit (comme la conciergerie)
+test('fin d\'année non lue (null, absente, illisible) : gérant refusé avec sa raison, rien d\'écrit ni listé ; liste vide : écrit comme avant', () => {
+  const jeu = an12({ 3: [dep(2130, 'Assurance loyers impayés'), dep(98765, 'ZORGLUB - Chauffe eau')] }), j = () => jeu, bon = { compte: '614000', debit: 100, credit: 0 }; // inventé
+  const avant = ecrituresGerants(E(j())); assert.equal(avant.od.length, 1); assert.equal(avant.ecartees.length, 1);
+  assert.deepEqual(ecrituresGerants(E(j(), { od: [{ lignes: [bon] }] })).od, avant.od);
+  const sans = E(j()); delete sans.od;
+  for (const e of [sans, ...[null, undefined, {}, 'x', [null], [{}], [{ lignes: null }], [{ lignes: [bon] }, { lignes: [null] }], [{ lignes: [{ ...bon, compte: null }] }], [{ lignes: [{ ...bon, debit: '100' }] }], [{ lignes: [{ ...bon, debit: null }] }]].map((od) => E(j(), { od }))]) {
+    const r = ecrituresGerants(e), f = F(r); assert.deepEqual([r.erreur, r.od, r.ecartees, f.etat, f.attendu], [undefined, [], [], 'refusee', null], JSON.stringify(e.od));
+    assert.match(f.raisons.join(), /fin d'année non lues.*double compte possible/); assert.ok(f.causes.includes('comptes rendus du gérant non écrits'));
+  }
+  assert.deepEqual([F(ecrituresGerants(E(null, { od: null }))).etat, F(ecrituresGerants(E(null, { od: null }))).raisons], ['absente', ['jeu de faits absent']]);
 });

@@ -342,11 +342,20 @@ test('A77h : pièce Booking reliée à un débit : lue en base et passée au mod
 
 // Lot A77j : comptes rendus des gérants, lus dans les jeux actifs
 const GERANT = 'poulet-le-havre', CFGG = { ...CFGP, intermediaires: { ...CFGP.intermediaires, [GERANT]: '467030' } }, lancerG = (b, o = {}) => lancer(b, { cfg: CFGG, biensConnus: [{ id: 'lehavre', nom: 'Le Havre', type: 'bien' }], ...o });
-async function gerant(b, montant = 2130, le = '2026-01-02') { // montants inventés
+async function gerant(b, montant = 2130, le = '2026-01-02', aJour = true) { // montants inventés
   const valeur = { version_code: VERSION_GERANT, a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: [{ fait: 'g1', bien: 'le-havre', periode: '2031-03', date: null, classe: 'depense', sens: 'debit', libelle: 'Assurance loyers impayés ', montant, controlee: true },
     { fait: 'g2', bien: 'le-havre', periode: '2031-03', date: null, classe: 'depense', sens: 'debit', libelle: 'ZORGLUB - Chauffe eau', montant: 98765, controlee: true }] }; // inventé
-  const k = cleJeu(GERANT, AN, valeur); await b.faits.ajouter([[k, valeur], [cleFin(GERANT, AN, new Date(`${le}T01:00:00.000Z`)), { jeu: k, version_code: 'x' }]]); return k;
+  const k = cleJeu(GERANT, AN, valeur); await b.faits.ajouter([[k, valeur], [cleFin(GERANT, AN, new Date(`${le}T01:00:00.000Z`)), { jeu: k, version_code: 'x' }]]);
+  const c = `base-liasse:${AN}`, l = await b.depot.etatLire(c); if (l && aJour) await b.depot.etatEcrire(c, { ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: await signatureFinLmnp({ fx: b.faits, an: AN, precA: null }) } }); // liasse recalculée après le jeu, comme le robot
+  return k;
 }
+test('GER-1 : jeu du gérant plus récent que la liasse, ou liasse absente : gérant refusé, rien d\'écrit, dit en code ; liasse refaite : écrit', async () => {
+  const b = await base({ liasse: true }); await gerant(b, 2130, '2026-01-02', false); // inventé
+  for (const x of [b, await (async () => { const c = await base(); await gerant(c); return c; })()]) {
+    const r = await lancerG(x), g = (await lu(x))[0].gerants; assert.equal(r.ok, true); assert.equal(g.od, 0); assert.ok(codes(r).includes('gerants-refusees') && !codes(r).includes('gerants-en-erreur')); assert.match(g.familles.find((f) => f.famille === GERANT).raisons[0], /fin d'année non lues/);
+  }
+  await gerant(b, 2130, '2026-01-02'); const r = await lancerG(b); assert.equal((await lu(b))[0].gerants.od, 1); assert.ok(!codes(r).includes('gerants-refusees')); // inventé
+});
 test('A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; réponse sans montant ni nom ; mêmes sources = rien réécrit ; nouveau jeu = refait', async () => {
   const b = await base({ liasse: true }), k = await gerant(b), r = await lancerG(b), [j] = await lu(b), g = j.gerants; assert.equal(r.ok, true); assert.equal(g.od, 1); assert.deepEqual(g.familles.map((f) => f.etat).sort(), ['absente', 'incomplete']); assert.match(g.ecartees[0].raison, /nature à lire/);
   assert.equal(j.journal.controles.equilibre, true); assert.equal(j.journal.balance['616120'].solde, 2130); assert.equal(j.journal.balance['467030'].solde, -2130); assert.ok(j.sources.gerants.includes(k)); assert.match(j.sources.gerants_sha, /^[0-9a-f]{64}$/); // inventé
