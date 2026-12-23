@@ -67,17 +67,22 @@ export async function opComptaEtat(req, res, { send, guard }) {
       ...ST.map((x) => ({ id: x.id, nom: x.nom, type: x.typeCompta || null, annees: annees(CG, anneesClosesSociete(chiffresSociete(x.id))), choix })), { id: 'perso', nom: 'Perso', type: (CP && CP.typeCompta) || null, annees: anneesPerso(CP, Number(aujourdhuiParis().slice(0, 4))), choix }] });
   }
   if (s === 'reglages') return send(res, 200, await (await import('./_compta_reglages.js')).etatReglages(q.get('r'))); // D135 (REG1-REG5) : écran Réglages, lecture seule
-  if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
-  if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
   if (q.get('vue') === 'piece-doc') { // lot e48-carte-4 : pièce d'une écriture de la carte « cases prouvées » ouverte dans OneDrive (lecture seule)
-    if (req.method !== 'GET') return send(res, 405, { erreur: 'GET seulement' });
-    const P = await import('./_compta_piece_doc.js'), F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
+    const P = await import('./_compta_piece_doc.js');
+    /** @param {number} code @param {string} phrase */
+    const page = (code, phrase) => { res.statusCode = code; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); return res.end(P.pageErreur(phrase)); };
+    if (req.method !== 'GET') return page(405, 'Ouverture du document : lecture seulement.');
+    if (!(await import('./_lib.js')).isLoggedIn(req)) return page(403, 'Connexion à l\'appli demandée pour ouvrir un document.'); // jamais pour la session robot en lecture seule
+    if (!anValide(q.get('an'))) return page(...P.PHRASES_PIECE.cle);
+    const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
     const r = await P.lienPieceDoc({ s, an: Number(q.get('an')), doc: String(q.get('doc') || '') }, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
       estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS'), jeton: async () => (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access') });
     if ('url' in r) { res.statusCode = 302; res.setHeader('Location', r.url); res.setHeader('Cache-Control', 'no-store'); return res.end(); }
     if (r.detail) console.warn('piece-doc', r.code, r.detail);
-    res.statusCode = r.statut; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); return res.end(P.pageErreur(r.phrase));
+    return page(r.statut, r.phrase);
   }
+  if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
+  if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
   if (q.get('vue') === 'cases-prouvees') { // lot e48-carte : carte « X justes sur Y » de l'Accueil d'une société (api/_compta_cases_prouvees.js), lecture seule
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;

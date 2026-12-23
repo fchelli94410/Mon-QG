@@ -289,7 +289,7 @@ function dp(o = {}) {
     estSociete: (/** @type {string} */ s) => s === 'soc',
     faits: o.faits === undefined ? { jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => { if (o.baseErr) throw new Error('base 503'); return r === 'journal-soc' && a === AN ? { cle: 'jeu:journal-soc:J', valeur: { ecritures: ECR } } : null; } } : o.faits,
     lireCles: async (/** @type {string[]} */ c) => new Map(fiche ? c.map((k) => [k, fiche]) : []),
-    jeton: o.jeton || (async () => 'jeton-x'),
+    jeton: o.jeton || (async () => 'jeton-x'), delaiMs: o.delai, delaiBaseMs: o.delai,
     fetch: /** @type {any} */ (async (/** @type {string} */ u) => { urls.push(u); if (o.lent) throw new Error('The operation was aborted due to timeout'); const st = o.status ?? 200;
       return { status: st, ok: st < 300, json: async () => (o.json !== undefined ? o.json : { webUrl: 'https://onedrive.example/x', name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/21.Soc/Banque%20et%20releves' } }) }; })
   } };
@@ -321,6 +321,7 @@ test('E48K-13 : refus sans appel à Microsoft : société, clé, année, documen
   await refuse({}, { fiche: { nom: 'x.pdf', sources: [''] } }, 'sans_id');
   await refuse({}, { faits: null }, 'base');
   await refuse({}, { baseErr: true }, 'base');
+  await refuse({}, { faits: { jeuActif: () => new Promise(() => {}) }, delai: 20 }, 'base');
   await refuse({}, { fiche: { nom: 'Bail locataire.pdf', sources: [ID] } }, 'protege');
 });
 
@@ -333,17 +334,18 @@ test('E48K-14 : réponses de Microsoft : 404 = plus dans OneDrive ; 401/403/jeto
   await r({ status: 429 }, 'onedrive');
   await r({ status: 503 }, 'onedrive');
   await r({ lent: true }, 'onedrive');
-  await r({ jeton: async () => null }, 'reconnecter');
+  await r({ jeton: async () => null }, 'onedrive');
+  await r({ jeton: () => new Promise(() => {}), delai: 20 }, 'onedrive');
   await r({ jeton: async () => { throw Object.assign(new Error('x'), { reconnect: true }); } }, 'reconnecter');
   await r({ jeton: async () => { throw new Error('réseau'); } }, 'onedrive');
   await r({ json: { name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/a' } } }, 'sans_id');
   await r({ json: { webUrl: 'http://x', name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/a' } } }, 'sans_id');
   await r({ json: { webUrl: 'javascript:alert(1)', name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/a' } } }, 'sans_id');
-  await r({ json: null }, 'protege');
+  await r({ json: null }, 'sans_id');
   // papier de locataire : dossier réel lu par Microsoft (chemin encodé, espaces compris), nom banal
   await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: { path: '/drive/root:/11.LMNP/Locataires/Dossier%20locataire' } } }, 'protege');
-  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: {} } }, 'protege');
-  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: { path: '/drive/root:/%E0%A4%A' } } }, 'protege');
+  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: {} } }, 'sans_id');
+  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: { path: '/drive/root:/%E0%A4%A' } } }, 'sans_id');
   for (const k of Object.keys(PHRASES_PIECE)) assert.doesNotMatch(PHRASES_PIECE[k][1], /Graph|jeton|token|[0-9a-f]{16}/i);
   assert.equal(pageErreur('<b>x</b>').includes('<b>x</b>'), false);
 });
@@ -355,6 +357,8 @@ test('E48K-15 : carte : aucun lien pour une pièce sans fiche ; route branchée 
   assert.match(h, /nom non lu \(z-v1\)/); assert.doesNotMatch(h, new RegExp(encodeURIComponent(ABS)));
   const et = readFileSync(new URL('../api/_compta_etat.js', import.meta.url), 'utf8');
   assert.match(et, /vue'\) === 'piece-doc'/); assert.match(et, /req\.method !== 'GET'/); assert.match(et, /Location', r\.url/);
+  assert.match(et, /isLoggedIn\(req\)\) return page\(403/, 'session robot en lecture seule : jamais de lien');
+  assert.ok(et.indexOf("'piece-doc'") < et.indexOf('entité inconnue'), 'erreurs de la pièce en page HTML, avant les contrôles JSON');
   const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
   assert.match(html, /compta-accueil\.js\?v=42/); assert.match(html, /compta\.css\?v=40/);
   assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v316/);
