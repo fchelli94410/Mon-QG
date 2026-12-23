@@ -1,7 +1,7 @@
 // Failles A01 (FCI) et A03 (Chelsy) : l'outil passe lui-même les écritures (affectation, à-nouveaux, opérations, FEC, liasse).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe } from '../api/_ecritures.js';
+import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe, decisionOuverture } from '../api/_ecritures.js';
 import { liasseIS } from '../api/_liasse_is.js';
 import { donnee, testDonnees } from './donnees-lues.js';
 import { FCI, CHELSY } from '../api/_config.js';
@@ -65,7 +65,8 @@ test('Chelsy 2026 tenu par l’outil : parts de SCI en réintégration, résulta
   const ops = operationsEstimees(est, CHELSY.estimation, { an: 2026, banque: CHELSY.estimation.ecritures.banque });
   assert.deepEqual(ops.erreurs, []);
   assert.equal(ops.reintegrations.length, 1);
-  const t = tenirAnnee({ an: 2026, balancePrecedente: bal(CHELSY), operations: ops.operations });
+  // lot A51m : la décision d'affectation 2025 lue (comme comptaTenue) ; sans elle, un bénéfice 2025 n'a pas de compte de destination (erreur dite)
+  const t = tenirAnnee({ an: 2026, balancePrecedente: bal(CHELSY), decision: decisionOuverture(CHELSY, 2026), operations: ops.operations });
   assert.deepEqual(t.erreurs, []);
   const parts = ops.reintegrations[0].montant;
   const stock = reporterDeficits(CHELSY.annee2025.fiscal.deficitsAvant || 0, CHELSY.annee2025.fiscal.resultat).fin;
