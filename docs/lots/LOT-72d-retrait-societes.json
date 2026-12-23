@@ -1,0 +1,132 @@
+{
+  "lot": "72d-retrait-societes",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a9d5338acc42b3d27 et a861f4a128a5443cb",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mêmes montants, lus ailleurs ; aucun calcul changé",
+  "tests_retires": "aucun retiré. 38 essais sur les vrais montants des sociétés, dans 21 fichiers, passés à testVraisSocietes ou testVraisTous (tests/aide-reglages-prives.js) : sautés avec la raison sur un poste sans la clé, toujours lancés en recette, qui refuse le jeu inventé : tests/audit-calculs-0412.test.js tests/audit-calculs.test.js tests/audit-donnees-entree-0712.test.js tests/chelsy-c1.test.js tests/chelsy.test.js tests/comparaison-2025.test.js tests/compta-bilan-societe.test.js tests/compta-forme-chelsy-c3.test.js tests/compta-tresorerie-societe.test.js tests/config.test.js tests/coupure-extournes.test.js tests/d72-2025-bloquant.test.js tests/dri3916.test.js tests/ecart-n1.test.js tests/ecritures.test.js tests/fci.test.js tests/feuille-societes.test.js tests/liasse-is.test.js tests/participations.test.js tests/societes-annuel.test.js tests/societes-suivi.test.js ",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : sociétés FCI et Chelsy : comptes 2025, estimation 2026, liasse, associés et filiales, pertes reportées, décisions signées ; l'appli affiche exactement la même chose",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 : tous les blocs listés vides dans config/fci.json et config/chelsy.json"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Écrans FCI et Chelsy, année close 2025 et estimation",
+        "fait": true,
+        "preuve": "comparaison avec les fichiers d'avant : texte identique ; tests/reglages-prives.test.js, essai 72c-1"
+      },
+      {
+        "cas": "api/_fci.js et api/_chelsy.js lisent l'année close dès leur chargement",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6 (robots, PC, scripts et compta/ se chargent sans jeu)"
+      },
+      {
+        "cas": "Robots GitHub qui importent api/ (classement, journal, agenda du jour, sauvegarde) sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6"
+      },
+      {
+        "cas": "Un robot demande quand même un bloc retiré",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72d-3 et 72c-2"
+      },
+      {
+        "cas": "L'année close est trouvée par le nom de clé annee2025",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 (clé gardée, valeur vide, même ordre)"
+      },
+      {
+        "cas": "Chemin dans une liste (releves.regles.3.raison)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72d-1"
+      },
+      {
+        "cas": "Réglage compilé (expressions des relevés) avant la garde",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72d-3 et comparaison avec les fichiers d'avant"
+      },
+      {
+        "cas": "Un appel attrape l'erreur de la garde et rend une case vide (try/catch de l'appli)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-5"
+      },
+      {
+        "cas": "Un des trois jeux illisible, les autres lus",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-5 et 72a-6"
+      },
+      {
+        "cas": "Un autre lot change fci.json ou chelsy.json pendant ce lot",
+        "fait": true,
+        "preuve": "copie comparée à config/ juste avant de vider, après fusion de recette : égales"
+      },
+      {
+        "cas": "Lot d'un autre fil qui remet une valeur dans un bloc vidé",
+        "fait": true,
+        "preuve": "message aux fils FCI et Chelsy par le coordinateur ; tests/reglages-prives.test.js, essai 72c-1 (bloc rempli = rouge)"
+      },
+      {
+        "cas": "Une nouvelle année close (2026) ou une décision signée 2026",
+        "fait": true,
+        "preuve": "méthode écrite dans la mémoire du projet ; tests/reglages-prives.test.js, essai 72c-1 (jeu et liste identiques)"
+      },
+      {
+        "cas": "Exemple inventé qui trahirait un vrai montant",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7"
+      },
+      {
+        "cas": "Exemple inventé faux pour la comptabilité",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72d-4"
+      },
+      {
+        "cas": "Maintenance de nuit sans clé",
+        "fait": true,
+        "preuve": "suite lancée avec l'exemple : 0 échec ; tests/reglages-prives.test.js, essai 72d-2"
+      },
+      {
+        "cas": "Exposition pendant le chiffrement",
+        "fait": true,
+        "preuve": "passage 51313618322 du workflow : chiffré, relu, copies claires retirées ; valeurs déjà publiques dans config/"
+      },
+      {
+        "cas": "Essais FCI et Chelsy rattachés au mauvais jeu (l'aide actuelle ne regarde que perso.json)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72d-2"
+      },
+      {
+        "cas": "Exemple de fci.json ou chelsy.json qui trahirait un nom ou une source",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7 (nombres, textes et phrases)"
+      },
+      {
+        "cas": "Un essai de vrais montants échoue en recette et affiche une valeur au journal public",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 et 72c-7 : aucun détail écrit au message"
+      },
+      {
+        "cas": "Retour arrière après la mise en ligne",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 (config/ rempli gagne)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, 72a-6 et 72c-5",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72d-3 et 72c-5"
+    },
+    "tests": "23/12/2026, au commit relu : suite complète avec le vrai jeu, 8 267 réussis, 0 échec, 140 sautés ; essais d'écran avec l'exemple, 115 réussis, 0 sauté. Avec l'exemple, suite complète avant les corrections de relecture : 8 173 réussis, 0 échec ; après, les fichiers touchés relancés : 0 échec",
+    "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
+    "controle_en_ligne": "journal Vercel : « réglages privés : lus (perso.json 69c6973f4943, fci.json d8d529a59cf6, chelsy.json 1629449913ef) », aucune erreur « réglage privé non lu »"
+  },
+  "base": "e7838e7f0345808f94fbd06c88b13a37a5b82740",
+  "relu": "da4c6b2aaa953d26f012602dccb03d18c31da381",
+  "rapport": "docs/lots/LOT-72d-retrait-societes-relecture.md",
+  "rapport_sha256": "0afd840a27ea860a2eda0ef08f8613c97e5c6bfa8a57603418b1edf346c3aa9a"
+}
