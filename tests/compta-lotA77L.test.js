@@ -64,11 +64,12 @@ test('pièce de la conciergerie hors du jeu, même montant, reliée ou au 401 : 
   const autre = piece(9, L2, { cle: 'z#1' }), pieces = [piece(1, L1), piece(2, L2), piece(3, L12), autre];
   assert.match(faire({ e: { pieces, piecesReliees: ['z#1'] } }).raison(2), /double compte non exclu/); assert.match(faire({ e: { pieces, od: [{ source: `dette-${AN}-f3#1` }, { source: `dette-${AN}-z#1` }] } }).raison(2), /double compte non exclu/);
   assert.match(faire({ e: { pieces: pieces.map((p) => (p === autre ? { ...p, empreinte_fichier: null, vendeur: null, nom: 'Cleerz mars.pdf' } : p)), piecesReliees: ['z#1'] } }).raison(2), /double compte non exclu/);
+  const nul = faire({ e: { pieces: pieces.map((p) => (p === autre ? { ...p, montant: null } : p)), piecesReliees: ['z#1'] } }); assert.equal(nul.f.ecrites, 0); assert.ok(nul.f.raisons.some((x) => /montant non lu/.test(x)));
   assert.equal(faire({ e: { pieces } }).f.ecrites, 2); assert.equal(faire({ e: { pieces: pieces.map((p) => (p === autre ? { ...p, vendeur: 'DUPIN' } : p)), piecesReliees: ['z#1'] } }).f.ecrites, 2);
 });
 
 test('entrée non lue : famille refusée, rien d\'écrit, « biens » gardé', () => {
-  for (const [e, re] of [[{ piecesReliees: null }, /reliées/], [{ pieces: null }, /non lues/], [{ od: null }, /liasse/], [{ classement: null }, /classement/], [{ banque: null }, /classement/], [{ comptes: {} }, /configuration/]]) {
+  for (const [e, re] of [[{ piecesReliees: null }, /reliées/], [{ pieces: null }, /non lues/], [{ od: null }, /liasse/], [{ classement: null }, /classement/], [{ banque: null }, /classement/], [{ comptes: {} }, /configuration/], [{ comptesPieces: { ...CP, couples: CP.couples.filter((c) => c.nature !== 'conciergerie') } }, /honoraires/]]) {
     const { r, f } = faire({ e }); assert.equal(f.etat, 'refusee'); assert.match(f.raisons[0], re); assert.deepEqual(r.od, []); assert.equal(f.biens.length, 1); assert.equal(f.attendu, null);
   }
   for (const jeu of [{ version_code: 'autre' }, { docs: null }, { a_prouver: null }, { lignes: [null] }, { lignes: [{ doc: doc(1) }] }, { lignes: null }]) assert.equal(faire({ jeu }).f.etat, 'refusee');
@@ -82,7 +83,7 @@ test('débit de la conciergerie hors du 467 : charge = famille refusée ; attent
 });
 
 test('facture sans pièce notée : écrite avec réserve, famille incomplète ; part privée dite', () => {
-  const { r, f } = faire({ e: { pieces: [piece(1, L1), piece(3, L12)], biensQuotePart: ['courbevoie'] } }), x = r.od.find((o) => o.source.endsWith(doc(2))); assert.match(x.lignes[0].raison, /contenu de la facture non lu.*part privée/); assert.ok(f.raisons.some((y) => /aucune pièce notée/.test(y)));
+  const { r, f } = faire({ e: { pieces: [piece(1, L1), piece(3, L12)], biensQuotePart: ['courbevoie'] } }), x = r.od.find((o) => o.source.endsWith(doc(2))); assert.match(x.lignes[0].raison, /contenu de la facture non lu : avoir, caution.*part privée/); assert.ok(f.raisons.some((y) => /aucune pièce notée/.test(y)));
   assert.match(r.od.find((o) => o.source.endsWith(doc(1))).lignes[0].raison, /part privée/); assert.match(faire({ e: { pieces: [], biensQuotePart: null } }).r.od[0].lignes[0].raison, /quote-part non fournis/);
 });
 
@@ -92,6 +93,7 @@ test('jugement de la pièce : contenu, montant, nature, bien, période, plusieur
     const { raison, f } = faire({ e: { biensConnus: [{ id: 'courbevoie', nom: 'Courbevoie', type: 'bien' }, { id: 'nogent', nom: 'Nogent', type: 'bien' }], pieces: [piece(1, L1), piece(2, L2, x), piece(3, L12)] } }); assert.match(raison(2), re); assert.equal(f.ecrites, 1); assert.ok(f.causes.some((y) => /listée/.test(y))); assert.equal(f.attendu, 900 + 2200); // inventé
   }
   assert.equal(faire({ e: { pieces: [piece(1, L1), piece(2, L2, { periode_du: `${AN}-02-01`, periode_au: `${AN}-02-28` }), piece(3, L12)] } }).f.ecrites, 2);
+  assert.match(faire({ e: { pieces: [piece(1, L1), piece(2, L2, { date: `${AN}-06-01` }), piece(3, L12)] } }).r.od.find((o) => o.source.endsWith(doc(2))).lignes[0].raison, /date de la pièce différente/);
   assert.match(faire({ e: { pieces: [piece(1, L1), piece(2, L2), piece(2, L2, { cle: 'f2#2' }), piece(3, L12)] } }).raison(2), /plusieurs pièces/);
 });
 
@@ -103,6 +105,7 @@ test('mois en double : 2e facture dans a_prouver, ou lignes en double : aucune d
 test('total ou période illisible, document sans empreinte, autre bien : listée', () => {
   for (const [x, re] of [[{ montants: { ttc: 0 } }, /total/], [{ montants: { ttc: -5 } }, /total/], [{ montants: { ttc: 1.5 } }, /total/], [{ montants: {} }, /total/], [{ periode: '2030-12' }, /mois facturé/], [{ periode: null }, /mois facturé/], [{ bien: 'arles' }, /bien de la facture/]]) assert.match(faire({ lignes: [L1, { ...L2, ...x }, L12] }).raison(2), re); // inventé
   assert.match(faire({ jeu: { docs: [{ id: 'f1', doc: doc(1) }] } }).raison(2), /document de la facture absent/);
+  const sans = faire({ lignes: [{ ...L1, doc: 'doc:x' }] }); assert.equal(sans.f.ecrites, 0); assert.match(sans.r.ecartees[0].raison, /document de la facture absent/);
 });
 
 test('argent reçu de la conciergerie : factures écrites, famille incomplète', () => {
@@ -111,12 +114,16 @@ test('argent reçu de la conciergerie : factures écrites, famille incomplète',
 
 test('rapprochement : avant la facture, au-delà du délai, ou deux factures du même montant = non rapproché, reste attendu juste', () => {
   for (const d of [`${AN}-02-27`, `${AN}-05-30`]) { const { f } = faire({ banque: [paie(2, `${AN}-02-05`, -1100), paie(3, d, -2200)] }); assert.equal(f.factures_sans_paiement.length, 1); assert.equal(f.paiements_sans_facture.length, 1); assert.equal(f.attendu, 0); assert.equal(f.etat, 'incomplete'); } // inventé
-  const M = facture(2, '02', 1100), { f } = faire({ lignes: [L1, M, L12], banque: [paie(2, `${AN}-03-01`, -1100), paie(3, `${AN}-03-05`, -1100)] }); assert.equal(f.ecrites, 2); assert.equal(f.attendu, 0); assert.ok(f.factures_sans_paiement.length >= 1); // inventé
+  const M = facture(2, '02', 1100), { f } = faire({ lignes: [L1, M, L12], banque: [paie(2, `${AN}-03-01`, -1100), paie(3, `${AN}-03-05`, -1100)] }); assert.equal(f.ecrites, 2); assert.equal(f.attendu, 0); assert.equal(f.factures_sans_paiement.length, 2); // inventé
+  const g = faire({ lignes: [L1, M, L12], banque: [paie(2, `${AN}-03-01`, -1100)] }).f; assert.equal(g.factures_sans_paiement.length, 2); assert.equal(g.attendu, 1100 - 2200); // un paiement ne solde jamais deux factures ; inventé
+  const h = faire({ banque: [paie(2, `${AN}-02-05`, -1100), paie(3, `${AN}-03-05`, -2200), paie(4, `${AN}-03-06`, -2200)] }).f; assert.equal(h.factures_sans_paiement.length, 1); assert.equal(h.paiements_sans_facture.length, 2); assert.equal(h.attendu, 2200); // inventé
+  const k = faire({ banque: [paie(2, `${AN}-02-05`, -1100), paie(3, `${AN}-03-05`, -2200, { statut: 'a-prouver' }), paie(4, `${AN + 1}-01-05`, -700)] }).f; assert.equal(k.paiements, 1); // inventé
 });
 
 test('à-nouveaux : absents ou ouverts = dit ; 467 de la conciergerie ouvert = attendu non calculé', () => {
   let f = faire({ e: { ouvertures: null } }).f; assert.equal(f.attendu, null); assert.ok(f.raisons.some((x) => /à-nouveaux absents/.test(x)));
   f = faire({ e: { ouvertures: [{ compte: '401000', debit: 0, credit: 5 }] } }).f; assert.equal(f.etat, 'incomplete'); assert.equal(f.attendu, 900); // inventé
+  assert.equal(faire({ e: { ouvertures: [{ compte: '408100', debit: 0, credit: 5 }] } }).f.etat, 'incomplete'); // inventé
   assert.equal(faire({ e: { ouvertures: [{ compte: C467, debit: 0, credit: 5 }] } }).f.attendu, null); assert.equal(faire({ e: { ouvertures: [{ compte: '401000', debit: 5, credit: 5 }] } }).f.etat, 'complete'); // inventé
 });
 
