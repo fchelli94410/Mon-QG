@@ -69,7 +69,7 @@ function jouer(reponses) {
   const bloc = y.slice(y.indexOf('- name: Lire les fichiers sans fiche')), debut = bloc.indexOf('run: |\n') + 7;
   const script = bloc.slice(debut, bloc.indexOf('\n  # 07/12 (point 1) : voie lente')).split('\n').map((l) => l.slice(10)).join('\n');
   const d = mkdtempSync(join(tmpdir(), 'pieces-'));
-  mkdirSync(join(d, 'scripts')); cpSync(new URL('../scripts/lire-qg.sh', import.meta.url).pathname, join(d, 'scripts/lire-qg.sh'));
+  mkdirSync(join(d, 'scripts')); for (const f of ['lire-qg.sh', 'public.sh', 'public.jq']) cpSync(new URL('../scripts/' + f, import.meta.url).pathname, join(d, 'scripts', f));
   reponses.forEach((r, i) => writeFileSync(join(d, `r${i + 1}`), typeof r === 'string' ? r : JSON.stringify(r)));
   const outil = (/** @type {string} */ nom, /** @type {string} */ corps) => { writeFileSync(join(d, nom), '#!/usr/bin/env bash\n' + corps); chmodSync(join(d, nom), 0o755); };
   // lire-qg.sh : la réponse va dans le fichier « -o », la sortie est le code HTTP ; « délai » = curl coupé à 70 s (28)

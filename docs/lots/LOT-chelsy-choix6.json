@@ -1,0 +1,76 @@
+{
+  "lot": "chelsy-choix6",
+  "objet": "6 choix comptables Chelsy tranchés par un expert-comptable indépendant (5 pro, 1 en attente)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "relecteur Sonnet C6",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2666bf1dff064c6cd1108b325b5c40bc171b374a",
+  "relu": "6fa6cb2d4c10f93069d629bd11a105a294fadadb",
+  "rapport": "docs/lots/LOT-chelsy-choix6-relecture.md",
+  "rapport_sha256": "1026e3ae106e41638ced9d96b051e00e5e961d6a8332f71fb369bd0f98ac4e36",
+  "regles_comptables": [
+    "chelsy-dat-classement",
+    "chelsy-sci-compte",
+    "chelsy-notaire-provision",
+    "chelsy-don-reintegre",
+    "chelsy-corrections-qp-sci"
+  ],
+  "regles_en_attente": [
+    {
+      "id": "chelsy-quotes-parts-sci",
+      "raison": "expert-comptable Sonnet E6 : « non » ; aucun texte lu ne prouve le rattachement à l’exercice de la décision d’affectation (PCG 655/755 = opérations faites en commun, compte 458 ; BOFiP § 260 est fiscal ; arrêt, statuts et PV non lus) ; écritures restent « à prouver »"
+    }
+  ],
+  "sans_test": "journal des choix seulement : aucun calcul ne lit ces textes ; le contrôle C1-C3 de scripts/controle-lot.mjs (testé par tests/controle-lot-criteres.test.js) vérifie source, passage, première année, verdict et rapport",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 0 h 25 : les 6 choix sans verdict : tranche-les maintenant comme un expert-comptable, avec le texte officiel, et fais-les juger par un relecteur indépendant en une seule passe. Aucun ne va à Franck (consigne 7).",
+        "fait": true,
+        "preuve": "docs/lots/LOT-chelsy-choix6-expert.md : 5 « pro », 1 « non » (une seule passe) ; aucun choix envoyé à Franck"
+      },
+      {
+        "demande": "Choix concernés (config/decisions-compta.json) : chelsy-dat-classement, chelsy-sci-compte, chelsy-notaire-provision, chelsy-don-reintegre, chelsy-corrections-qp-sci, chelsy-quotes-parts-sci.",
+        "fait": true,
+        "preuve": "config/decisions-compta.json : 5 choix avec verdict, chelsy-quotes-parts-sci en regles_en_attente"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Choix jugé « pro » par l'expert-comptable",
+        "fait": true,
+        "preuve": "5 choix : verdict, relecteur, rapport, date_texte, passage, premiere_annee (controle-lot sans erreur)"
+      },
+      {
+        "cas": "Choix jugé « non » par l'expert-comptable",
+        "fait": true,
+        "preuve": "chelsy-quotes-parts-sci : verdict vide, regles_en_attente avec la raison de l’expert"
+      },
+      {
+        "cas": "Texte officiel cité dont la numérotation a changé (PCG 2025 : art. 947-65 devenu 1221-65)",
+        "fait": true,
+        "preuve": "source corrigée par l’expert sur la version 2025 du PCG (art. 1214-45, 1212-26, 1215-51, 511-1)"
+      },
+      {
+        "cas": "Choix qui changerait un montant ou un statut calculé",
+        "fait": true,
+        "preuve": "relecture du code : aucun code ne lit le texte des choix ; chiffres et statuts inchangés"
+      },
+      {
+        "cas": "Expert-comptable, auteur et relecteur du code",
+        "fait": true,
+        "preuve": "expert-comptable Sonnet E6, relecteur Sonnet C6, auteur Claude Opus : contrôlé par controle-lot"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "version 2025 du CGI art. 238 bis non ouverte par l'expert : version du 10/07/2026 lue et dite (date_texte), même règle au BOFiP de 2021 ; aucun texte deviné",
+      "service_sature": "sans objet : fichier de config seulement, aucun appel en ligne",
+      "donnee_absente": "pièces manquantes (convention du dépôt à terme, décompte du notaire, PV d'AG des SCI) : choix rédigés « à prouver » ; chelsy-quotes-parts-sci en attente"
+    },
+    "remarques": "MOYEN reporté : compte de charge du notaire « prouve » au journal (journal-entite.js:448-450) alors que le choix le dit à prouver sans décompte : lot suivant. Version d’un texte postérieure à 2025 dite (don).",
+    "tests": "npm test (23/12/2026, HEAD 6fa6cb2d) : 7 222 tests, 7 081 réussis, 1 échec hors lot (tests/inventaire.test.js : 3 fichiers d'autres lots, corrigé sur recette par cef9b043) ; après fusion d'origin/recette : inventaire, tableau-pro, controle-lot-criteres 47/47",
+    "retour_arriere": "git revert du commit 6fa6cb2d : les 5 choix reviennent sans verdict ; aucun chiffre ni statut à refaire",
+    "controle_en_ligne": "Après mise en ligne, sans rien modifier : docs/TABLEAU-PRO.md régénéré par le passage suivant, métrique 15 : 5 choix Chelsy de plus avec source et verdict ; chelsy-quotes-parts-sci toujours sans verdict ; jeux journal-chelsy et liasse-appli-chelsy 2025 inchangés (même nombre de lignes à prouver)"
+  }
+}

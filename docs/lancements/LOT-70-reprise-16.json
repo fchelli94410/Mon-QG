@@ -1,0 +1,73 @@
+{
+  "lot": "70-reprise-16",
+  "demande": [
+    "Erreur trouvée par la recette le 23/12 : l'action 16, cochée, a été rouverte dans la copie de la feuille de route sans raison écrite dans config/tableau-pro.json"
+  ],
+  "existant": "scripts/tableau-pro.mjs › rouvertes refuse toute action cochée dont le texte change, sauf un changement écrit dans config/tableau-pro.json › reprises (numéro, date, raison), un seul changement par ligne. L'action 16 y a déjà une ligne du 22/12, déjà utilisée. Précédent : action 22, décochée le 22/12 après l'audit. La raison de la réouverture est écrite dans la version de travail, sous l'action 16 (« décochée le 23/12 », correction prévue par le lot A26e). Texte exact prévu de la raison : « décochée après un défaut prouvé : des virements personnels étaient comptés en recette ; correction prévue par le lot A26e ».",
+  "preuve_de_fin": "tests/tableau-pro.test.js rouge avant (deux échecs), vert après ; un second changement de l'action 16 une fois recochée resterait refusé ; seul config/tableau-pro.json change",
+  "cas_reels": [
+    {
+      "cas": "Action 16 rouverte une fois, raison écrite",
+      "attendu": "acceptée, métrique 3 verte",
+      "piege": false
+    },
+    {
+      "cas": "Action 16 modifiée une troisième fois après avoir été recochée, sans nouvelle ligne",
+      "attendu": "refusée : une ligne = un seul changement",
+      "piege": true
+    },
+    {
+      "cas": "Raison qui porterait un montant, un nom ou une banque de l'utilisateur (dépôt public)",
+      "attendu": "raison écrite sans montant, sans nom, sans banque",
+      "piege": true
+    },
+    {
+      "cas": "Autre action cochée modifiée sans raison",
+      "attendu": "toujours refusée, le test ne change pas",
+      "piege": true
+    },
+    {
+      "cas": "Entre la réouverture et le recochage, l'action 16 change de texte",
+      "attendu": "accepté : une action ouverte n'est pas gelée ; elle l'est de nouveau quand elle est recochée",
+      "piege": true
+    },
+    {
+      "cas": "Une autre branche ramène l'ancienne copie (16 cochée) par une fusion",
+      "attendu": "test relancé sur l'historique après fusion de la recette ; un nouveau refus demanderait une nouvelle raison écrite, jamais un test adouci",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "config abîmée : le test échoue à la lecture",
+    "service_sature": "sans objet : aucun service extérieur appelé",
+    "donnee_absente": "raison absente ou de moins de 20 caractères : le programme ignore la ligne et refuse la réouverture (lu dans le code, sans test dédié) ; historique git absent ou illisible : « non mesuré », refusé en recette (déjà testé), jamais « 0 »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents aa3b54681198a4597 puis a0e68c5ec7fd5f5e7",
+    "verdict": "pro",
+    "avis": "Premier avis « non » à cause de la fiche (avis recopié d'un autre lot, deux cas et une panne manquants) ; méthode jugée bonne, pas un contournement. Second avis : une preuve « déjà testé » était fausse ; « avec cette seule correction, mon avis est pro » ; correction faite telle quelle."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot 70-copie-2312 en recette, bloqué par ce seul défaut"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/tableau-pro.json : pas changé par la recette depuis le lot 70-reference ; à revoir avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "raison lue dans la version de travail, sous l'action 16"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : excuser une réouverture non justifiée ; évité, la raison vient du fil qui a trouvé le défaut et le lot de correction est nommé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : une ligne de config, aucune donnée"
+    }
+  },
+  "methode": "Trois façons comparées. 1) Remettre 16 cochée dans la copie : faux, la règle de repli a un défaut prouvé, et la copie ne serait plus égale à la version de travail. 2) Adoucir le test : interdit. 3) Choix : écrire la raison dans reprises, comme prévu par le programme et comme l'action 22."
+}
