@@ -1,0 +1,104 @@
+{
+  "lot": "scans-recherche-1",
+  "demande": [
+    "Recherche des scans en base : mesurer d'abord les 15 s, puis corriger par le code (requête plus étroite, par clé ou par petits paquets)",
+    "Aucun index, aucun changement de structure de la base"
+  ],
+  "existant": "api/_scans.js › lirePaquet (seule recherche concernée), paquetDe, importerScans, garderReste ; index déjà en base : qg_memoire_tsv (mots du titre, des personnes et du texte), qg_memoire_source, qg_memoire_pkey ; api/_fichiers_annees.js › liste gardée : seulement les fichiers qui citent une année, donc pas utilisable ici. Mesuré le 23/12/2026 en lecture seule : la requête actuelle lit les 73 180 lignes de documents une à une (6,5 s tout en mémoire vive, 14,9 s au passage de 4 h 25), quel que soit le nombre de noms ; la limite est 8 s",
+  "preuve_de_fin": "Après un passage du robot Mémoire en ligne : lots de textes en attente relus sans « recherche ratée » ; explain de la requête exacte sur 50 noms : index qg_memoire_tsv utilisé, moins de 2 s, aussi sur des noms banals (« scan.pdf ») ; mêmes lignes trouvées que l'ancienne requête sur les mêmes noms",
+  "cas_reels": [
+    {
+      "cas": "Paquet de 50 noms ordinaires",
+      "attendu": "une requête : condition de mots sur tsv (index existant) ET titre exact ET source ET tranche d'id ; mêmes lignes que l'ancienne requête"
+    },
+    {
+      "cas": "Nom avec accents, écrit d'une autre façon en base (NFC ou NFD), ou avec un espace double",
+      "attendu": "condition de mots : NFD, seulement [\\u0300-\\u0362] retirés, seulement [ tab insécable]+ réduits (comme variantes()) ; le titre exact et ses variantes jugent toujours"
+    },
+    {
+      "cas": "Nom qui garde un caractère hors ASCII après cela (« – », « œ », « € », « 1️⃣.pdf », U+FEFF, lettres mal décodées)",
+      "attendu": "filtre plus large : plfts sur ses seuls mots (séparés par des espaces) entièrement ASCII ; mesuré sur la vraie base : 849 lignes de ce genre, 844 retrouvées, 0 ratée, les 5 autres n'ont aucun mot utilisable",
+      "piege": true
+    },
+    {
+      "cas": "Nom sans aucun mot cherchable : ni chiffre, ni lettre.lettre, ni 4 lettres de suite hors des petits mots ignorés par la base (« Le. », « Et des », « Pour vous », « Avec vous », « – »)",
+      "attendu": "écarté avant la requête, jamais dit absent : compté à part (pas_cherches, recalculé depuis le nom, hors sans_fichier), texte gardé dans le « reste » ; les autres avancent, « suite » n'est pas mis à vrai",
+      "piege": true
+    },
+    {
+      "cas": "Paquet ou lot fait seulement de noms sans mot cherchable",
+      "attendu": "aucune requête envoyée (jamais or=() vide), tous gardés",
+      "piege": true
+    },
+    {
+      "cas": "Nom hors ASCII réduit à un mot courant (« Facture €.pdf »)",
+      "attendu": "filtre large, titre exact juge ; mesuré : 0,66 s pour 9 379 lignes portant ce mot",
+      "piege": true
+    },
+    {
+      "cas": "Même nom de fichier dans plusieurs dossiers (jusqu'à 101 fois en base)",
+      "attendu": "le dossier départage, comme avant"
+    },
+    {
+      "cas": "Réponse de 1 000 lignes ou plus (plafond) : des lignes peuvent manquer",
+      "attendu": "contrôlé sur le nombre de lignes reçues avant tout rapprochement : jamais lue comme complète, le paquet est refait nom par nom (chemin existant) ; à un seul nom, erreur dite et texte gardé",
+      "piege": true
+    },
+    {
+      "cas": "Nom avec guillemet, virgule, parenthèse, apostrophe ou barre oblique inverse",
+      "attendu": "échappé dans les deux conditions, requête valide",
+      "piege": true
+    },
+    {
+      "cas": "Texte sans ligne pour ce nom ET ce dossier (le même nom existe ailleurs)",
+      "attendu": "rendu absent, jamais rangé dans un autre dossier",
+      "piege": true
+    },
+    {
+      "cas": "Fichier vraiment absent de la base, nom simple",
+      "attendu": "rendu absent par la requête rapide seule, texte gardé dans le « reste »"
+    },
+    {
+      "cas": "Lot « reste » de textes en attente",
+      "attendu": "relu une fois par jour, comme avant ; aucun texte supprimé"
+    },
+    {
+      "cas": "Adresse de requête trop longue (les noms y sont deux fois)",
+      "attendu": "la longueur compte les deux conditions, échappées et encodées ; paquet plus petit, au moins un texte",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse non lisible ou refusée par la base : erreur levée par lire, traitée comme avant (nom par nom, échec compté, texte gardé)",
+    "service_sature": "coupure à 8 s : même chemin  ; aucune requête lente de secours, donc le temps d'un appel ne grandit pas",
+    "donnee_absente": "aucune ligne trouvée = texte mis de côté dans le lot « reste », jamais perdu"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (2e avis, 23/12/2026, sans lien avec l'auteur ; le 1er avis, d'un autre agent, était « non »)",
+    "verdict": "pro",
+    "avis": "Aucun grave : le titre et le dossier exacts jugent toujours, texte gardé dans toutes les pannes, plus de requête lente de secours. Remarques reprises dans la fiche : petits mots de 4 lettres et plus exclus, noms sans mot cherchable écartés avant la requête et comptés à part, paquet vide jamais envoyé, durée mesurée sur un mot courant, plafond de 1 000 lignes contrôlé avant le rapprochement, les 9 titres différents mesurés tous couverts par la recherche sur mots ASCII"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "mesure faite le 23/12/2026 (explain analyze) : 6,5 s avant ; 27 ms pour 2 noms et 1,06 s pour 50 noms avec la condition de mots, 484 lignes trouvées"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "api/_scans.js et tests/scans.test.js seulement ; aucune autre fiche ouverte ne les cite"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "essai de l'égalité des mots en lecture seule sur les 55 171 titres : 9 différents, 0 vide ; 400 lignes sur 400 retrouvées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aucune écriture nouvelle, aucune structure changée ; syntaxe lue par le relecteur dans le code officiel de PostgREST ; si elle était refusée en ligne, erreur dite et textes gardés dans le « reste », aucun perdu ; contrôle en ligne dès le premier passage, retour en arrière sinon"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; aucune donnée à refaire"
+    }
+  },
+  "methode": "Trois façons comparées. 1) Lire toute la liste des fichiers par la clé, une fois par passage : 73 180 lignes, trop long pour le tiers de temps du robot. 2) Index sur le titre : exclu cette nuit (base trop pleine). 3) Retenue : ajouter à la requête actuelle or=(tsv.phfts(french).\"nom sans accents\",…), que l'index existant sait lire. C'est un filtre large : le titre exact juge toujours. Nom gardant un caractère hors ASCII : plfts sur ses mots ASCII. Aucune ancienne requête en secours (1er avis : elle dépassait 8 s et pouvait bloquer le lot) : un nom sans mot cherchable est gardé et dit."
+}
