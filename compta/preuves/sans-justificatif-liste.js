@@ -8,9 +8,10 @@ import { cleLigne, controlerRecherche } from './recherche-papier.js';
 /** raisons du journal qui rendent un total faux ou incomplet : charges et attente alors tues ; toute autre raison est rendue à côté */
 export const TOTAUX_NON_SURS = Object.freeze(['aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double',
   'classement-en-trop', 'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'a-nouveaux-non-fournis', 'ecritures-de-fin-d-annee-non-fournies', 'fin-annee-en-erreur', 'liasse-absente', 'liasse-perimee',
-  ...['plateformes', 'gerants', 'conciergerie'].flatMap((x) => [`${x}-en-erreur`, `${x}-refusees`]), 'attente-incoherente', 'charges-incoherentes']);
+  ...['plateformes', 'gerants', 'conciergerie'].flatMap((x) => [`${x}-en-erreur`, `${x}-refusees`]), 'autre-profil-en-erreur', 'attente-incoherente', 'charges-incoherentes']);
+// « autre-profil-refusees » (année sans facture annuelle de conciergerie) reste une réserve : sinon une telle année ne montrerait jamais ses totaux ; loyers absents dits à côté
 /** entrées du journal que « à jour » ne compare pas : rattrapées par le calcul de nuit */
-export const LIMITES = Object.freeze(['liasse', 'fec', 'gerants', 'plateformes', 'conciergerie', 'releves', 'journal-de-banque', 'tableaux-de-pret', 'pieces']);
+export const LIMITES = Object.freeze(['liasse', 'fec', 'gerants', 'plateformes', 'autre-profil', 'conciergerie', 'releves', 'journal-de-banque', 'tableaux-de-pret', 'pieces']);
 /** codes qui laissent la liste des dépenses lisible */
 const LISIBLES = [null, 'choix-a-calculer', 'totaux-non-surs'];
 /** mots du juge des pièces qui disent qu'un document au même montant existe (les règles de lien s'y ajoutent) */

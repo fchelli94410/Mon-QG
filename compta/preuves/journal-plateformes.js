@@ -14,8 +14,8 @@ import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-1';
-export const NON_CALCULEES = ['conciergerie sans facture mensuelle (facture annuelle, loyers reversés)', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
+export const VERSION_PLATEFORMES = 'journal-plateformes-2';
+export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
@@ -138,7 +138,7 @@ function famille(p, e, connus) {
 
   // séjours connus ayant des nuits dans l'exercice et portés par aucune écriture
   for (const s of connus) {
-    if (s.plateforme !== p.pf || (!s.douteux && (s.arrivee > fin || s.depart <= debut))) continue;
+    if (s.plateforme !== p.pf || (e.ecritsAilleurs || []).includes(`${s.plateforme}|${s.code}`) || (!s.douteux && (s.arrivee > fin || s.depart <= debut))) continue;
     if (p.facture ? ecrits.some((l) => l.periode === s.depart.slice(0, 7) && memeBien(l.bien, s.bien)) : ecrits.some((l) => l.code === s.code) || au418(s.code)) continue;
     f.produit_manquant.push(s);
   }
@@ -157,9 +157,10 @@ function famille(p, e, connus) {
 /**
  * Écritures de loyers et commissions des plateformes ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, nuits: { cle: string, valeur: any } | null, faits: Map<string, any>,
- *   liasseFraiche: boolean, sejoursARecevoir: any, od: any[] | null, classement: any[], banque: any[], piecesDebits: { cle: string, vendeur: any }[] | null, ouvertures: any[] | null }} e
+ *   liasseFraiche: boolean, sejoursARecevoir: any, od: any[] | null, classement: any[], banque: any[], piecesDebits: { cle: string, vendeur: any }[] | null, ouvertures: any[] | null, ecritsAilleurs?: string[] }} e
  *   comptes : config/journal-entites.json › lmnp.intermediaires ; faits : clé → fait des lignes airbnb et abritel ; sejoursARecevoir : fin_lmnp.sejours_a_recevoir ; od : écritures de
- *   fin d'année gardées ; classement, banque : jeu « classement » et lignes de banque ; piecesDebits : pièces reliées à un débit de l'exercice (null = non lues) ; ouvertures : à-nouveaux
+ *   fin d'année gardées ; classement, banque : jeu « classement » et lignes de banque ; piecesDebits : pièces reliées à un débit de l'exercice (null = non lues) ; ouvertures : à-nouveaux ;
+ *   ecritsAilleurs : séjours « plateforme|numéro » écrits par journal-autre-profil.js
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], non_calculees: string[], erreur?: string }}
  */
 export function ecrituresPlateformes(e) {

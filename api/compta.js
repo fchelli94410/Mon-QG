@@ -20,6 +20,7 @@
 //                                      lot 30 : &doc=pret&pret=ID (tableau d'amortissement d'un prêt, texte rangé dans base-juge-prets)
 //   POST ?op=fecfaits&an=AAAA[&entite=E] FEC de l'année (d'une entité : jeu « fec-<e> ») rangé en faits (api/_faits.js, ajout seul ; rien si déjà rangé) : comptes seulement
 //   POST ?op=plateformefaits&source=ID&an=AAAA  exports d'une plateforme (source de config/intermediaires.json) rangés en faits, jeu comparé aux faits du FEC : comptes seulement
+//   POST ?op=paypalfaits&an=AAAA  lot PP1 : versements Airbnb reçus sur PayPal, reliés à ceux de l'export Airbnb (jeu « paypal ») : comptes seulement, rien des dépenses
 //   POST ?op=taxefaits&an=AAAA  lot A-3a : jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA, 706 et 445) : comptes seulement
 //   POST ?op=journallmnp&an=AAAA  lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet, rangés en base : codes et nombres seulement
 //   POST ?op=formefec&an=AAAA&entite=E  étape 71 : forme du FEC (18 colonnes) tiré du journal rangé d'une société : codes et nombres seulement
@@ -197,6 +198,7 @@ export default async function handler(req, res) {
     if (op === 'fecfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_fec.js')).rangerFec(at, Number(u.get('an')), u.get('entite') ? { entite: String(u.get('entite')) } : {}));
     // lot base 3 : exports d'une plateforme de l'exercice rangés en faits, jeu comparé au FEC ; comptes seulement
     if (op === 'plateformefaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_plateformes.js')).rangerPlateforme(at, Number(u.get('an')), String(u.get('source') || '')));
+    if (op === 'paypalfaits' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_paypal.js')).rangerPaypal(at, Number(u.get('an'))));
     // lot 31 : nuits par bien et par mois depuis les jeux « abritel » et « airbnb » (faits), après eux ; réservé au robot « Comptes intermédiaires » ; comptes seulement
     if (op === 'nuitsfaits' && req.method === 'POST') return /\/\.github\/workflows\/compta-intermediaires\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || '')) ? send(res, 200, await (await import('./_compta_faits_nuits.js')).rangerNuits(Number(u.get('an')), { at })) : send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     // lot A-3a : taxe de séjour et TVA depuis les jeux déjà rangés (faits), après basebanque ; réservé au robot « Classement » ; comptes seulement

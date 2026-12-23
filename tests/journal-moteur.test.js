@@ -126,3 +126,9 @@ test('JRN-9 : à-nouveaux depuis le FEC de N-1 : bilan par compte et auxiliaire,
   assert.equal(o.reduce((s, x) => s + x.debit - x.credit, 0), 0);
   assert.throws(() => aNouveauxDuFec([f('801000', 1, 0)]), /hors classes/);
 });
+
+test('JRN-9 bis : un bénéfice de l\'an dernier est rouvert au 120, au crédit, avant répartition (lot 51i)', () => {
+  const f = (compte, debit, credit) => ({ compte_fec: compte, champs: { debit, credit, aux_num: null, aux_lib: null } });
+  const o = aNouveauxDuFec([f('512000', 700, 0), f('706000', 0, 1000), f('622600', 300, 0)]);
+  assert.deepEqual(o.map((x) => [x.compte, x.debit, x.credit]), [['120000', 0, 700], ['512000', 700, 0]]);
+});
