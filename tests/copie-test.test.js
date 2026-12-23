@@ -5,21 +5,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { empreinteRegistre, ecartsCopieTest } from '../api/_copie_test.js';
 import { LMNP } from '../api/_config.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const ONGLETS = ['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'];
 const onglets = (r) => Object.fromEntries(ONGLETS.map((o) => [o, r[o]]));
 
-test('l’empreinte écrite dans config/lmnp.json est celle de la copie (copie changée = empreinte et date à refaire)', () => {
+testVraisLmnp('l’empreinte écrite dans config/lmnp.json est celle de la copie (copie changée = empreinte et date à refaire)', () => {
   assert.deepEqual(empreinteRegistre(onglets(REG)), LMNP.copieTest.empreinte);
   assert.match(LMNP.copieTest.extraiteLe, /^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('copie à jour : aucun écart', () => {
+testVraisLmnp('copie à jour : aucun écart', () => {
   assert.deepEqual(ecartsCopieTest(empreinteRegistre(onglets(REG)), LMNP.copieTest), []);
 });
 
-test('vrai registre avec une ligne de plus ou un montant changé : copie signalée périmée', () => {
+testVraisLmnp('vrai registre avec une ligne de plus ou un montant changé : copie signalée périmée', () => {
   const r = structuredClone(REG);
   r.Charges.push(['2026-12-01', 'Arles', 'Énergie', 'EDF', 'x', 10, 10, 'Charge', '', '']);
   r.Reports[3][1] = 13292;
@@ -38,7 +39,7 @@ test('la copie ne garde aucun report « PROVISOIRE » (liasse 2025 corrigée re�
   for (const l of REG.Reports.slice(1)) assert.doesNotMatch(String(l[2]), /PROVISOIRE/);
 });
 
-test('outil : vrai registre différent de la copie → autocontrole.entretien « copie_test_perimee », chiffres et fiabilité inchangés', async () => {
+testVraisLmnp('outil : vrai registre différent de la copie → autocontrole.entretien « copie_test_perimee », chiffres et fiabilité inchangés', async () => {
   const L = await import('../api/_lmnp.js');
   const REG2 = structuredClone(REG);
   REG2.Reports[3][1] = 13292;

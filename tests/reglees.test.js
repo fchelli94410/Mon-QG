@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { empreinte, normaliserEntree, filtrerConstats, peutPoserQuestion, ajouterEntree, correspond } from '../api/_reglees.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const E = (o = {}) => ({ sujet: 'Cleerz 2025 compté deux fois', date: '2026-11-26', preuve: 'grand livre Fideliance 25/11', ...o });
 const constat = { code: 'recu_sans_preuve', bien: 'Courbevoie', document: 'Cleerz', periode: '2025-02', montant: 1182.84 };
@@ -53,7 +54,7 @@ test('ajout sans doublon, rien n\'est jamais supprimé', () => {
   assert.ok(r.erreurs); assert.equal(r.registre.length, 1);
 });
 
-test('question déjà tranchée : jamais posée', async () => {
+testVraisLmnp('question déjà tranchée : jamais posée', async () => {
   const { peutPoserQuestion, REGLES_INITIALES } = await import('../api/_reglees.js');
   const r = peutPoserQuestion({ texte: 'Report 2026 des amortissements : 23 361 € ?' }, REGLES_INITIALES);
   assert.equal(r.poser, false);

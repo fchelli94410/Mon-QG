@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resumeEtatLMNP } from '../api/_lmnp.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 test('resumeEtatLMNP liste exactement les cases manquantes, à vérifier et à classer', () => {
   const d = { an: 2026, maj: '2026-12-03T11:00:00Z', total: { ok: 1, manque: 1, a_verifier: 1 }, biens: [
@@ -16,7 +17,7 @@ test('resumeEtatLMNP liste exactement les cases manquantes, à vérifier et à c
 
 // 04/12 : Franck a dit pendant 1 mois « pas de contrat Cleerz, je l'assume » et Claude le redemandait à chaque discussion,
 // car etat_lmnp (ce que Claude lit) listait les cases « introuvable » comme manquantes. Ce test casse si ça revient.
-test('etat_lmnp ne redemande jamais un document tranché par Franck (contrat Cleerz)', () => {
+testVraisLmnp('etat_lmnp ne redemande jamais un document tranché par Franck (contrat Cleerz)', () => {
   const doc = (etat) => ({ nom: 'Contrat de gestion Cleerz', ou: 'Cleerz', cases: [{ periode: 'unique', libelle: 'unique', etat }] });
   for (const etat of ['introuvable', 'manque']) {
     const r = resumeEtatLMNP({ an: 2025, biens: [{ nom: 'Courbevoie', docs: [doc(etat)] }] });

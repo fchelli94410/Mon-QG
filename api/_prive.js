@@ -88,4 +88,4 @@ export function dire(prives, genere) {
   return lus.length === noms.length ? `réglages privés : lus (${lus.map((n) => `${n} ${prives[n].empreinte.slice(0, 12)}`).join(', ')})`
     : `réglages privés : non lus (${noms.filter((n) => !lus.includes(n)).join(', ')})`;
 }
-if (process.env.VERCEL) console.log(dire(PRIVES, GENERE));
+if (process.env.VERCEL && !/reglages-prives\.mjs$/.test(process.argv[1] || '')) console.log(dire(PRIVES, GENERE)); // le script de construction, lui, dit ce qu'il range

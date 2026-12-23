@@ -21,7 +21,8 @@ const TROUE = { version: 1, an1: null, societe: { nom: 'Exemple', capital: null 
 const CHEMINS = ['an1', 'societe.capital'];
 /** Mots de structure lus par le code, les mêmes dans tout jeu : ni nom, ni phrase, ni source. */
 const TEXTES_DE_STRUCTURE = new Set(['Salaires', 'Revenus de gérant (case 1GB)', 'Déduction de 10 %', 'Revenus fonciers nets', 'CSG déductible', 'pinel', 'per', 'deficits', 'loyer', 'missions', 'partsSCI',
-  'loyer_bureau_sm_fci', 'loyer_bureau_sm_chelsy', 'gerant_fci_salaire', 'gerant_fci_cotisations', 'per_ag2r', 'personne physique', 'personne morale', 'SARL', 'SCI', 'SAS']);
+  'loyer_bureau_sm_fci', 'loyer_bureau_sm_chelsy', 'gerant_fci_salaire', 'gerant_fci_cotisations', 'per_ag2r', 'personne physique', 'personne morale', 'SARL', 'SCI', 'SAS',
+  'arles', 'lehavre', 'courbevoie', 'montevrain', 'saintmaurice', 'construction', 'agencements', 'mobilier', 'réglé', 'assumé', 'lmnp', 'perso', 'fci', 'chelsy', 'montevrain_pret', 'montevrain_copro_generales', 'montevrain_copro_batiment', 'montevrain_copro_parking']);
 const jeu = () => preparer('x.json', CLAIR, CHEMINS);
 const rangee = (/** @type {any} */ j) => ({ 'x.json': { empreinte: j.empreinte, chemins: CHEMINS } });
 const genere = (/** @type {any} */ j) => ({ 'x.json': { empreinte: j.empreinte, valeurs: JSON.parse(j.texte).valeurs } });
@@ -200,7 +201,7 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
   assert.deepEqual(aRemplir(p, () => CLAIR), []);
   const d = mkdtempSync(join(tmpdir(), 'prives-')); // copie du dépôt réduite : le vrai fichier généré n'est pas touché
   try {
-    for (const f of ['scripts/reglages-prives.mjs', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
+    for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
     const r = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json vide sans son jeu : mise en ligne arrêtée/);
@@ -219,8 +220,8 @@ test('72c-6 : hors de l’appli en ligne, sans jeu : tout ce que lancent les rob
     if (process.env.SANS_JEU) registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
     const rates = [];
     for (const f of ${JSON.stringify([...entrees].sort())}) await import('./' + f).catch((e) => rates.push(f + ' : ' + e.message));
-    const { jeuEmploye } = await import('./api/_prive.js'), A = await import('./api/_agenda_collecte.js'), jours = ['2026-12-08', '2027-01-15'];
-    console.log(JSON.stringify({ jeu: jeuEmploye('perso.json'), reste: { rates, agenda: jours.map((auj) => A.agendaCollecte({ auj })), robots: jours.map((auj) => A.robotsDuJour({ auj })) } }));`;
+    const { jeuEmploye } = await import('./api/_prive.js'), A = await import('./api/_agenda_collecte.js'), S = await import('./api/_sites_depart.js'), J = await import('./api/_banque_juge.js'), jours = ['2026-12-08', '2027-01-15'];
+    console.log(JSON.stringify({ jeu: jeuEmploye('perso.json'), reste: { rates, agenda: jours.map((auj) => A.agendaCollecte({ auj })), robots: jours.map((auj) => A.robotsDuJour({ auj })), sites: S.listeDeDepart(), attendus: J.comptesAttendus((await import('./api/_config.js')).LMNP.comptesPointes).map((x) => [x.dossier, x.compte]) } }));`;
   const lancer = (/** @type {Record<string, string>} */ env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: racine, encoding: 'utf8', env: { PATH: process.env.PATH, TZ: 'Europe/Paris', NODE_TEST_CONTEXT: 'child-v8', ...env }, maxBuffer: 1 << 28 }).trim().split('\n').pop() || '');
   const sans = lancer({ SANS_JEU: '1' }), avec = lancer({});
   assert.equal(sans.jeu, null);
@@ -331,23 +332,36 @@ test('72e-3 : api/_brut.js : sa propre copie, au contenu exact des réglages LMN
 });
 
 // Nombres qui peuvent rester dans config/lmnp.json et config/commun.json, chacun avec sa raison.
-const NOMBRES_PUBLICS = {
-  'lmnp.json › biens.0.dossiers.0': 'numéro d’un dossier OneDrive', 'lmnp.json › biens.2.nuitsMax': '120 nuits par an : la loi', 'lmnp.json › biens.2.nuitsMaxNote': '120 nuits par an : la loi',
-  'lmnp.json › //typeCompta': 'numéro d’une décision', 'lmnp.json › cloture._note': 'articles de loi et comptes',
-};
+const NOMBRES_PUBLICS = { 'lmnp.json › biens.2.nuitsMax': '120 nuits par an : la loi', 'commun.json › seuilsEcartN1.verifier.euros': 'seuil d’alerte rond' };
 test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json : ni nombre du jeu privé, ni centimes, ni chiffre suivi de € ou EUR', () => {
   const nombres = (/** @type {any} */ t) => [...String(t).matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.')));
   const feuilles = (/** @type {any} */ v, ou = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => /** @type {[string, any][]} */ (feuilles(x, ou ? `${ou}.${k}` : k))) : /** @type {[string, any][]} */ ([[ou, v]]));
-  const annee = (/** @type {number} */ x) => Number.isInteger(x) && x >= 1990 && x < 2100, genere = lireJson('api/_prive_genere.json');
-  const prives = new Set(['lmnp.json', 'commun.json'].flatMap((n) => feuilles(genere[n].valeurs)).filter(([ou]) => !/compte|page|dureeAnnees|\.duree$/i.test(ou)).flatMap(([, v]) => nombres(v)).filter((x) => x >= 100 && !annee(x)));
+  const annee = (/** @type {number} */ x) => Number.isInteger(x) && x >= 1990 && x < 2100, genere = lireJson('api/_prive_genere.json'), vrai = ['lmnp.json', 'commun.json'].every((n) => jeuEmploye(n) === 'vrai');
+  const ecrits = (/** @type {string} */ t) => [...t.matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d\d)?(?!\d)|\d+,\d\d(?!\d)|\d+(?=\s*(?:€|EUR\b))|(?<![\w.,/])\d{4,8}(?![\w.,/])/g)].flatMap((m) => nombres(m[0])); // dans une phrase : seulement ce qui est écrit comme un montant
+  const prives = new Set((vrai ? ['lmnp.json', 'commun.json'] : []).flatMap((n) => feuilles(genere[n].valeurs)).flatMap(([, v]) => (typeof v === 'number' ? [Math.abs(v)] : typeof v === 'string' ? ecrits(v) : [])).filter((x) => x >= 100 && !annee(x)));
   const vus = [], permis = new Set();
   for (const n of ['lmnp.json', 'commun.json']) for (const [ou, v] of feuilles(lireJson('config/' + n))) {
-    if (v === null || /\.re$/.test(ou)) continue; // motif de lecture : ses chiffres sont une syntaxe
+    if (v === null || /\.re$|^motifs\./.test(ou)) continue; // motif de lecture : ses chiffres sont une syntaxe
     const euros = typeof v === 'string' && /\d\s*(?:€|EUR\b|euros?\b)/i.test(v), centimes = typeof v === 'string' && /\d[.,]\d\d(?![\d%]| ?%)(?!\.\d)/.test(v);
-    const dujeu = nombres(v).some((x) => prives.has(x));
+    const dujeu = (typeof v === 'number' ? [Math.abs(v)] : ecrits(String(v))).some((x) => prives.has(x));
     if (!euros && !centimes && !dujeu) continue;
     if (Object.hasOwn(NOMBRES_PUBLICS, `${n} › ${ou}`) && !euros && !centimes) permis.add(`${n} › ${ou}`); else vus.push(`${n} › ${ou} (${euros ? 'euros' : centimes ? 'centimes' : 'nombre du jeu privé'})`);
   }
   assert.deepEqual(vus, []);
-  if (['lmnp.json', 'commun.json'].every((n) => jeuEmploye(n) === 'vrai')) assert.deepEqual([...permis].sort(), Object.keys(NOMBRES_PUBLICS).sort(), 'une exception devenue inutile se retire');
+  if (vrai) assert.deepEqual([...permis].sort(), Object.keys(NOMBRES_PUBLICS).sort(), 'une exception devenue inutile se retire');
+});
+
+test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cumuls par bien, chaîne des amortissements différés', () => {
+  const e = lireJson('tests/reglages-exemple/lmnp.json'), i = e.immobilisations, c2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
+  const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => c2(l.reduce((s, x) => s + x[k], 0));
+  for (const x of i.lignes) assert.equal(c2(x.amortFin - x.amortDebut), x.dotation, x.numero);
+  for (const [compte, t] of Object.entries(i.sousTotaux)) for (const k of Object.keys(t)) assert.equal(somme(i.lignes.filter((/** @type {any} */ x) => x.compte === compte), k), t[k], `${compte} ${k}`);
+  assert.equal(c2(somme(i.lignes, 'valeur') + somme(i.terrains, 'valeur')), i.total.valeur);
+  assert.equal(somme(i.lignes, 'amortFin'), i.total.amortFin);
+  assert.equal(somme(Object.values(e.cumulOuverture.parBien), 'comptabilise'), i.total.amortFin);
+  const annees = Object.entries(e.deduitsHistorique.liasse).map(([, l]) => /** @type {any} */ (l));
+  annees.forEach((l, n) => { assert.equal(l.B + l.C - l.G, l.H); if (n) assert.equal(l.B, annees[n - 1].H); });
+  assert.equal(annees[annees.length - 1].cumulFin, i.total.amortFin);
+  assert.equal(e.cumulOuverture.total.differes39C, annees[annees.length - 1].H);
+  assert.equal(c2(Object.values(e.deduitsHistorique.repartitionDecidee.differeFin2025).reduce((s, x) => s + /** @type {number} */ (x), 0)), annees[annees.length - 1].H);
 });

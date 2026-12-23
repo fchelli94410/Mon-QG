@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { anneeDe, suiviDeduits, suiviAvecConfig, preuveValide, motifRefus, montantEuros, rapprocheur } from '../api/_suivi_deduits.js';
 import { cumulAvecAnnee } from '../api/_registre39c.js';
 import { NON_MASQUABLES, filtrerConstats, empreinte } from '../api/_reglees.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const AUJ = '2030-01-01', O = { auj: AUJ }; // date du jour figée : les dépôts de 2027-2028 des exemples sont passés
 const ligne = (o) => ({ nom: 'Arles', B: 0, C: 0, G: 0, H: 0, dotations: 300000, ...o });
@@ -66,7 +67,7 @@ test('L6 règle 7 : plus-value (art. 150 VB III) = cumul déduit, chiffré seule
   assert.equal(suivi({ an: 2027, registres: regs, preuves, debuts: { Arles: '2026-01-01' }, exclus: ['Arles'] }).parBien.Arles.plusValue.minoration, 0);
 });
 
-test('L6 règle 8 : vraies données (config) : aucun bien « vérifié » tant que Fideliance n\'a pas ventilé le déduit par bien', async () => {
+testVraisLmnp('L6 règle 8 : vraies données (config) : aucun bien « vérifié » tant que Fideliance n\'a pas ventilé le déduit par bien', async () => {
   const s = await suiviAvecConfig(2026, []);
   assert.deepEqual(Object.keys(s.parBien).sort(), ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice']);
   for (const b of Object.values(s.parBien)) { assert.notEqual(b.statut, 'verifie'); assert.equal(b.plusValue.minoration, null); assert.equal(b.cumulDeduit, null); }

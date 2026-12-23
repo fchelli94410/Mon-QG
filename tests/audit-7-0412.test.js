@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 const { calculerChiffres, projeter } = await import('../api/_lmnp.js');
 const { autocontroleChiffres } = await import('../api/_autocontrole.js');
 const { controleCommun, fusion, BASE } = await import('../api/_commun.js');
@@ -57,7 +58,7 @@ test('M2 : écran — écart de cohérence = bandeau orange « vérifier avant d
   assert.match(corps('vueDeclaration'), /écart avec la base commune : vérifier/);
 });
 
-test('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, aucun rouge, aucun orange', () => {
+testVraisLmnp('M2 : cas réel 2025 (année close) — écarts expliqués = note grise, aucun rouge, aucun orange', () => {
   const L = (o, cat, m, f = 'LCL') => ({ Date: '2025-06-05', Bien: 'Montévrain', 'Catégorie': cat, Fournisseur: f, Objet: o, 'Montant TTC': m, 'Déductible': m, Traitement: 'Charge', Remarque: '' });
   const ch = calculerChiffres({ an: 2025, amortissements: [], reports: [],
     charges: [L('Intérêts prêt LCL', 'Intérêts d\'emprunt', 1103.56), L('Assurance prêt LCL', 'Assurance emprunteur', 359.28), L('Charges copropriété', 'Copropriété', 1088.14, 'Syndic')],

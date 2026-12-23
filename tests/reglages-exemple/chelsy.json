@@ -25,7 +25,7 @@
    },
    {
     "libelle": "Charge exemple 6",
-    "montant": 1246
+    "montant": 1248
    }
   ],
   "produits": [
@@ -38,11 +38,11 @@
     "montant": 898
    }
   ],
-  "resultat": -3143,
+  "resultat": -3145,
   "fiscal": {
    "reintegre": 918,
    "deduit": 373,
-   "resultat": -2598,
+   "resultat": -2600,
    "impot": 0,
    "mecenat": 387
   },
@@ -50,19 +50,19 @@
    "les3m": {
     "resultat": 845,
     "parts": 10,
-    "totalParts": 110,
+    "totalParts": 130,
     "source": "exemple inventé"
    },
    "freeriders": {
     "resultat": 788,
     "parts": 10,
-    "totalParts": 110,
+    "totalParts": 130,
     "source": "exemple inventé"
    },
    "trident": {
     "resultat": 122,
     "parts": 10,
-    "totalParts": 110,
+    "totalParts": 130,
     "source": "exemple inventé"
    }
   },
@@ -268,13 +268,13 @@
       "num": "627500",
       "lib": "Compte 627500",
       "ouverture": 0,
-      "solde": 1365
+      "solde": 1367
      },
      {
       "num": "635400",
       "lib": "Compte 635400",
       "ouverture": 0,
-      "solde": 1139
+      "solde": 1137
      },
      {
       "num": "661000",
@@ -424,7 +424,7 @@
  },
  "approbation.decisionsLues": {
   "2025": {
-   "resultat": -3143,
+   "resultat": -3145,
    "reserveLegale": 0,
    "reste": "106800",
    "date": "2026-06-01",
