@@ -452,7 +452,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA, documents }));
   bilan.ouvertes = ouvertes.length; // C197 : le robot rappelle jusqu'à les avoir toutes vues
   if (panneD2) bilan.manque = [panneD2];
-  if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
+  if (k) await k.base.etatEcrire('fermeture:vues', vues).catch((e) => { console.error('fermeture : vues non gardées', e.message); bilan.vues = 0; }); // C197 : 0 = le robot s'arrête et le dit (les mêmes reviendraient)
   // C193 : aucun brouillon préparé seul (la relance due est dans la journée, avec son bouton) ; C119 : question d'adresse seulement
   if (k) {
     const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));

@@ -62,6 +62,7 @@ jobs:
           [ "$RATE" = 0 ] || { echo "::error::mémoire : un tour raté, aucune vraie mise à jour après lui"; exit 1; }
       # 04/12 : la mémoire est à jour → les attentes déjà réglées (fichier rangé, réponse dans un autre fil) se ferment seules
       - name: Fermer les attentes réglées
+        if: ${{ !cancelled() }} # C197 : même si la mémoire a échoué, sinon rien avant le lendemain
         run: |
           # C197 : un paquet de 12 par appel, jusqu'à les avoir toutes vues ; le nombre est celui du premier appel (des attentes se ferment en route)
           A_VOIR=''; VUES=0
@@ -76,6 +77,7 @@ jobs:
           if [ "$VUES" -lt "${A_VOIR:-0}" ]; then echo "::warning::attentes : $((A_VOIR - VUES)) pas vues ce soir, les premières demain"; fi
       # D225 (15/12) : « À toi de faire » : alerte groupée du jour (le soir, C197) et relance unique du lendemain
       - name: Alertes « À toi de faire »
+        if: ${{ !cancelled() }} # C197 : même raison
         continue-on-error: true
         run: |
           # une fois : la liste est notée avant l'envoi, un second appel dirait « ok » sans rien envoyer

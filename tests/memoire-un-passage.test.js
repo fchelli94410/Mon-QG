@@ -71,8 +71,16 @@ test('C197 : à 19 h UTC, les compteurs du jour sont bien demandés', () => {
   assert.deepEqual([r.appels, r.code], [1, 0]); assert.match(r.sortie, /mesures : .*2030-01-02/);
 });
 
+test('C197 : mémoire en échec : attentes, alertes et compteurs passent quand même, à chaque départ', () => {
+  for (const nom of [ATT, 'Alertes « À toi de faire »', 'Compteurs de la nuit et tirage du mois']) {
+    const tete = Y.slice(Y.indexOf(`- name: ${nom}`)).split('run: |')[0];
+    assert.deepEqual([...tete.matchAll(/^\s*if: (.*?)(?: #.*)?$/gm)].map((m) => m[1]), ['${{ !cancelled() }}'], nom);
+  }
+});
+
 test('C197 : le serveur dit combien d’attentes sont ouvertes ; le délai du job couvre le pire cas', () => {
   assert.match(lire('api/_fermeture.js'), /bilan\.ouvertes = ouvertes\.length/);
+  assert.match(lire('api/_fermeture.js'), /etatEcrire\('fermeture:vues', vues\)\.catch\([^\n]*bilan\.vues = 0/, 'vues non gardées : jamais comptées comme vues');
   const n = (/** @type {RegExp} */ r, s = synchro) => Number(/** @type {any} */ (s.match(r))[1]);
   const mem = n(/for i in \$\(seq 1 (\d+)\)/), att = n(/for n in \$\(seq 1 (\d+)\)/);
   const pire = 40 + mem * 85 + (mem - 1) * 5 + att * 85 + 45 + 85 + 85 + n(/Garder les causes[\s\S]*?timeout-minutes: (\d+)/) * 60;
