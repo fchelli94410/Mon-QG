@@ -1,0 +1,147 @@
+{
+ "lot": "A58c",
+ "objet": "Crédits de vente comptés à part, équipements remplacés lus sur leur facture, literie minime en charge proposée",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a512bc0c13782b50d",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d28e8fcd9abac32b508edc47fa12287c12bf5086",
+ "relu": "c8d2cffe1a41c5c1834f85b81df7da8803004f8e",
+ "rapport": "docs/lots/LOT-A58c-relecture.md",
+ "rapport_sha256": "ea99cd4a3bc9bddd121d4594670a09651062727d125bc63793efc2a6cc72e0ae",
+ "regles_comptables": "aucune règle appliquée ne change : la charge de la literie (PCG art. 212-6) et la sortie d'un bien remplacé (art. 511-2) sont proposées à côté ; ni dotation, ni somme, ni case ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 58 : « 0 crédit de notaire ou de vente non classé » : compter à part les crédits dont le libellé parle de notaire ou de vente ; aujourd'hui le compteur mélange tous les crédits de l'année",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-1 » ; tests/compta-lotA58c.test.js, test « A58c-2 » ; tests/compta-lotA58c.test.js, test « A58c-3 » ; tests/compta-lotA58c.test.js, test « A58c-4 »"
+   },
+   {
+    "demande": "Action 58 : « chaque sortie a son acte » : lister les équipements remplacés sans prix, prouvés par la facture qui écrit leur dépose, et dire que leur ancienne valeur reste à prouver",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-6 » ; tests/compta-lotA58c.test.js, test « A58c-7 » ; tests/compta-lotA58c.test.js, test « A58c-8 »"
+   },
+   {
+    "demande": "Action 23 : la literie d'un montant minime est une charge (PCG art. 212-6), elle n'a donc pas de durée à trouver",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-10 » ; tests/compta-lotA58c.test.js, test « A58c-11 » ; tests/compta-lotA58c.test.js, test « A58c-12 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vrais crédits de l'exercice, relevés complets : plateformes, gérants dont le nom contient « IMMO », loyers, virements entre ses comptes, vente d'objets par une plateforme d'occasion",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-1 » ; tests/compta-lotA58c.test.js, test « A58c-5 »"
+   },
+   {
+    "cas": "Virement interne « apport travaux DPE appartement … » : le mot appartement seul",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-1 »"
+   },
+   {
+    "cas": "Libellés possibles, absents de l'exercice. Motifs AJOUTÉS à cessions.motifs_credit : \\bselarls?\\b, \\bselas\\b, \\bcdc\\b, \\bcaisse des depots\\b, \\bexpropriations?\\b, \\breventes?\\b, \\bvends\\b, \\bcompromis\\b, et, n'importe où dans le libellé, A puis B ou B puis A avec A = achat, acquisition, promesse et B = appartement, appart, studio, maison, immeuble, logement, local, terrain, parking, garage, cave (mots entiers). Exemples : « SELARL », « SELAS », « SCP », « OFFICE NOTARIAL », « CAISSE DES DEPOTS », « CDC », « EXPROPRIATION », « REVENTE », « VENDS », « ACHAT APPARTEMENT », « COMPROMIS »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-2 »"
+   },
+   {
+    "cas": "Prix de vente sous un libellé neutre (« VIR M X »)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-1 »"
+   },
+   {
+    "cas": "Banque absente, banque-non-complete, banque-ligne-illisible, banque-ligne-non-datee, ou montant illisible DE LA BANQUE (drapeau à part : le FEC lève le même code)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-4 » ; tests/compta-lotA58c.test.js, test « A58c-3 »"
+   },
+   {
+    "cas": "Statut général, liste des crédits, sorties du FEC, anciens compteurs",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-5 »"
+   },
+   {
+    "cas": "Quatre factures réelles d'équipement posé : « Dépose de radiateurs et mise en décharge », « Dépose de la plaque et mise en déchetterie », « La dépose du CE » avec retraitement des déchets, « Dépose du pare-douche en place, évacuation »",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-6 » ; tests/compta-lotA58c.test.js, test « A58c-7 »"
+   },
+   {
+    "cas": "RÈGLE de dépose, sur le texte net (minuscules sans accents, ponctuation = espace) de la page de la facture. D = « depose » suivi de de, du, des, d, « l ancien », ancien/ancienne(s), ou « et » (sauf « et repose »). D ne compte pas si le mot juste avant est sans, hors, ni, ou « pas de » ; si l'objet qui suit (article sauté) est dechets, gravats, encombrants, echafaudage ou benne ; si « repose », « remise en place », « non compris(e)(s) », « non inclus(e)(s) », « pas compris(e)(s) », « pas inclus(e)(s) » ou « en option » suit à 60 caractères au plus. E = mot entier decharge, dechetterie, dechets, evacuation, recyclage ou rebut à 600 caractères au plus, avant ou après D (le plus long des quatre vrais cas : environ 270)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-6 »"
+   },
+   {
+    "cas": "Factures réelles d'aspirateur, de cafetière et de literie : aucune dépose (l'une parle de déchets et de reprise dans ses conditions générales)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-7 » ; tests/compta-lotA58c.test.js, test « A58c-6 »"
+   },
+   {
+    "cas": "Population : acquisitions de montant positif venues du FEC (source fec), terrain compris ; les lignes de banque et les crédits sont hors du compte. Achat sans facture reliée (a.piece absent) ou pièce introuvable dans la liste",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-8 »"
+   },
+   {
+    "cas": "Texte de la facture absent, incomplet, ou page inconnue dans un fichier à plusieurs pièces",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-8 »"
+   },
+   {
+    "cas": "Ancien équipement absent du tableau d'amortissement, ou compris dans des travaux plus larges",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-7 »"
+   },
+   {
+    "cas": "Conclusion affichée",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-7 »"
+   },
+   {
+    "cas": "Literie (couette, protège-matelas), montant minime",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-10 » ; tests/compta-lotA58c.test.js, test « A58c-12 »"
+   },
+   {
+    "cas": "Même nature au-dessus du plafond de config, montant illisible ou négatif, ou config du traitement incomplète",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-10 »"
+   },
+   {
+    "cas": "Plafond : 500 €. Choix de prudence écrit comme tel dans la config, par analogie avec BOI-BIC-CHG-20-30-10, qui ne s'applique pas directement (le meuble loué est l'objet de l'activité) ; le PCG ne donne aucun chiffre",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-10 »"
+   },
+   {
+    "cas": "Autres natures (aspirateur, cafetière sous 500 €)",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-10 »"
+   },
+   {
+    "cas": "Sommes de dotations, dotation retenue, plan de l'achat, statut de l'achat, cases de la liasse",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-12 » ; tests/compta-lotA58c.test.js, test « A58c-11 »"
+   },
+   {
+    "cas": "Articles du PCG cités pour une sortie d'actif : 214-19 et 221-1 sont faux",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-5 »"
+   },
+   {
+    "cas": "Versions rangées dans l'empreinte des sources",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-13 »"
+   },
+   {
+    "cas": "Autre exercice, autre propriétaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA58c.test.js, test « A58c-9 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA58c.test.js, test « A58c-8 »",
+   "service_sature": "tests/compta-lotA58c.test.js, test « A58c-9 »",
+   "donnee_absente": "tests/compta-lotA58c.test.js, test « A58c-9 » ; tests/compta-lotA58c.test.js, test « A58c-4 »"
+  },
+  "tests": "suite complète avant les corrections de relecture : 0 échec ; après : 1 205 tests comptables, 0 échec ; types et style : 0 erreur ; suite complète relancée après la fusion et par la recette",
+  "retour_arriere": "git revert du lot ; tout est recalculé à chaque passage de Classement",
+  "controle_en_ligne": "Après « Classement » : crédits de notaire ou de vente 0, non classés 0, autres crédits sans origine comptés à part ; 4 équipements remplacés avec leur facture ; literie en charge ; statut général des cessions et toutes les sommes de dotations inchangés"
+ }
+}
