@@ -15,7 +15,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-16'; // 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-17'; // 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
@@ -43,6 +43,39 @@ function casesPossibles(/** @type {string} */ num, /** @type {any} */ regles) {
   // lot C2-2d1 : lignes de règle ET de nature à prouver du cadre « Valeur ajoutée » (2033-E)
   for (const k of casesValeurAjoutee(num, regles.valeur_ajoutee)) ids.add(idCase('2033-E', k));
   return ids;
+}
+
+/**
+ * Lot e48-calc : comptes de chaque case (numéros triés, uniques) ; une case sans compte n'a pas d'entrée.
+ * @param {Record<string, { debit: number, credit: number }>} balance @param {any} c centimesIS @param {any} regles
+ * @returns {Map<string, string[]>}
+ */
+export function comptesDesCases(balance, c, regles) {
+  /** @type {Map<string, Set<string>>} */ const m = new Map();
+  const mettre = (/** @type {string} */ id, /** @type {string} */ n) => { const s = m.get(id) || new Set(); s.add(String(n)); m.set(id, s); };
+  for (const [groupe, form] of /** @type {const} */ ([['bilan', '2033-A'], ['dont', '2033-A'], ['resultat', '2033-B'], ['dontResultat', '2033-B']])) {
+    for (const [k, l] of Object.entries((c.details || {})[groupe] || {})) for (const x of /** @type {any[]} */ (l)) mettre(idCase(form, k), x.num);
+  }
+  for (const [n, x] of Object.entries(balance)) {
+    if (x.debit - x.credit === 0) for (const id of casesPossibles(n, regles)) mettre(id, n);
+    for (const id of casesAnnexes(n, regles)) mettre(id, n);
+    for (const k of casesValeurAjoutee(n, regles.valeur_ajoutee)) mettre(idCase('2033-E', k), n);
+  }
+  /** @type {Map<string, Set<string>>} */ const fini = new Map();
+  const de = (/** @type {string} */ id, vus = new Set()) => {
+    if (fini.has(id)) return /** @type {Set<string>} */ (fini.get(id));
+    const s = new Set(m.get(id) || []);
+    const d = TOTAUX[id];
+    if (d && !vus.has(id)) {
+      vus.add(id);
+      for (const x of [...(d.plus || []), ...(d.moins || [])]) for (const n of de(x, vus)) s.add(n);
+      for (const p of d.comptes || []) for (const n of Object.keys(balance)) if (n.startsWith(p)) s.add(n);
+    }
+    fini.set(id, s); return s;
+  };
+  /** @type {Map<string, string[]>} */ const out = new Map();
+  for (const id of new Set([...m.keys(), ...Object.keys(TOTAUX)])) { const s = de(id); if (s.size) out.set(id, [...s].sort()); }
+  return out;
 }
 
 /** cases 2033-C / 2033-D (I-A) de la ligne d'un compte @param {string} num @param {any} regles */
@@ -285,6 +318,10 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
       cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }
   }
+  // lot e48-calc : comptes de chaque case, pour relier ses écritures à leur ligne de banque et à leur pièce (compta/preuves/preuve-case.js) ; aucun statut ni montant
+  // n'en dépend. Comptes classés dans la case (soldes non nuls), comptes mouvementés à solde nul que les règles peuvent y classer,
+  // comptes des lignes d'immobilisation, de provision et de valeur ajoutée, préfixes et composantes des totaux.
+  for (const [id, l] of comptesDesCases(balance, c, regles)) if (cases[id]) cases[id] = { ...cases[id], comptes: l };
   const compte = Object.fromEntries(STATUTS_R1.map((s) => [s, Object.values(cases).filter((x) => x.statut === s).length]));
   const compteur = { ...compterCases(Object.fromEntries(Object.entries(cases).map(([id, x]) => [id, { statut: x.statut, raison: x.raison || undefined }]))), par_statut: compte, sans_cause: Object.values(cases).filter((x) => x.statut === 'ecart' && !x.cause).length };
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);

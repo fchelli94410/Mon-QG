@@ -38,4 +38,4 @@ test('rf28-4 : N-1 garde le montant de l\'OD (jamais la ligne 28) et porte le mo
   assert.match(l[0].raison, new RegExp(`PV de l'AG ${AN} sur les comptes ${AN - 1} de la SCI non lu`));
 });
 
-test('rf28-5 : version de la liasse montée', () => { assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-16'); });
+test('rf28-5 : version de la liasse montée', () => { assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-17'); });
