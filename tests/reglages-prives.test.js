@@ -208,7 +208,7 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
   assert.deepEqual(aRemplir(p, () => CLAIR), []);
   const d = mkdtempSync(join(tmpdir(), 'prives-')); // copie du dépôt réduite : le vrai fichier généré n'est pas touché
   try {
-    for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
+    for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'api/_reglages_copie.js', 'api/_secret.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
     const r = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json, decisions-ecarts\.json, pointage\.json, tri\.json, sites-depart\.json, liasses-deposees\.json, profil\.json, boites\.json, demandes\.json, gestion\.json, fin-lmnp\.json vide sans son jeu : mise en ligne arrêtée/);

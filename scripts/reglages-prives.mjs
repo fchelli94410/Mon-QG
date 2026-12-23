@@ -4,9 +4,12 @@
 // reste en ligne. `--essais` (tests/syntaxe.sh, scripts/tests-ecran.mjs) : même fichier écrit pour les essais, sans la base.
 // Changer ou ajouter une valeur privée (nouvelle année, correction) : 1) preparer() sur le réglage complet (config/ posé avec le jeu actuel) et
 // TOUS ses chemins ; 2) ranger le texte en base sous sa clé, par ajout, avant l'envoi en recette ; 3) nouvelle empreinte dans config/prives.json ;
+// (et « phrases » si preparer() en rend : une phrase qui parle d'un mot de passe sans le donner, relue, son chemin donné dans « relues » ;
+// ATTENTION : le contrôle ne voit pas tous les mots de passe dans une phrase, cette relecture est la vraie protection) ;
 // 4) refaire tests/donnees/reglages-<fichier>.enc et l'exemple. Sans la ligne en base, la construction est refusée. Jamais une valeur dans config/.
 // Le journal ne porte que le nom du fichier et 12 signes d'empreinte.
 import { createHash, randomBytes } from 'node:crypto';
+import { empreintePhrase, reglageExact } from '../api/_reglages_copie.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { acces } from '../api/_prive.js';
@@ -16,15 +19,32 @@ const RACINE = new URL('..', import.meta.url);
 const sha = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 
 /** Texte à ranger en base. L'aléa empêche de vérifier une valeur devinée avec l'empreinte publique.
- * @param {string} nom @param {any} config @param {string[]} chemins */
-export function preparer(nom, config, chemins) {
+ * @param {string} nom @param {any} config @param {string[]} chemins
+ * @param {{ relues?: string[], tirer?: () => string }} [o] relues : chemins dont la phrase parle d'un mot de passe sans le donner, relue ;
+ *   leurs empreintes (phrases) vont dans config/prives.json ; tirer : aléa (essais) */
+export function preparer(nom, config, chemins, { relues = [], tirer = () => randomBytes(32).toString('hex') } = {}) {
   const valeurs = Object.fromEntries(chemins.map((c) => {
     const a = acces(config, c);
     if (!a) throw new Error(`${nom} : ${c} absent de config/`);
     return [c, a.parent[a.cle]];
   }));
-  const texte = JSON.stringify({ alea: randomBytes(32).toString('hex'), valeurs }), empreinte = sha(texte);
-  return { texte, empreinte, cle: `reglages:${nom}:${empreinte}` };
+  for (const c of relues) if (typeof valeurs[c] !== 'string') throw new Error(`${nom} : ${c} n'est pas une phrase à relire`);
+  const jeu = (/** @type {string} */ alea, vals = valeurs) => {
+    const texte = JSON.stringify({ alea, valeurs: vals }), empreinte = sha(texte), cle = `reglages:${nom}:${empreinte}`;
+    const phrases = relues.map((c) => empreintePhrase(alea, valeurs[c]));
+    return { texte, empreinte, cle, ...(phrases.length ? { phrases } : {}), copiable: reglageExact({ cle, valeur: { texte } }, { [nom]: { empreinte, phrases } }) === nom };
+  };
+  // Lot 72j : même juge que la sauvegarde de nuit, qui refuserait ce réglage. D'abord les valeurs (aléa neutre), puis l'aléa : il
+  // ressemble parfois à un numéro de carte (environ un tirage sur dix mille)
+  if (!jeu('0').copiable) {
+    const douteux = chemins.filter((c) => !jeu('0', { [c]: valeurs[c] }).copiable); // le chemin est public, jamais la valeur
+    throw new Error(`${nom} : une valeur ressemble à un secret (${douteux.join(', ') || 'chemin non isolé'}), la sauvegarde de nuit la refuserait : à relire, rien à ranger`);
+  }
+  for (let i = 0; i < 10; i++) {
+    const { copiable, ...j } = jeu(tirer());
+    if (copiable) return j;
+  }
+  throw new Error(`${nom} : dix aléas refusés de suite`);
 }
 
 /** Valeurs d'une réponse de la base, ou null si ce n'est pas exactement le jeu attendu.
