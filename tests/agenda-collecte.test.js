@@ -254,7 +254,11 @@ test('relecture : agenda en panne = repli sur le 8 (robots comme avant) et panne
   const casse = async () => { throw new Error('config illisible'); };
   const r8 = await sortieDuJour('2026-12-08', casse);
   assert.deepEqual([r8.sites, r8.ohm], ['tous', true]);
-  assert.match(r8.panne, /agenda de collecte en panne \(config illisible\)/);
+  assert.match(r8.panne, /agenda de collecte en panne \(Error\)/);
+  for (const [jeter, type] of /** @type {[() => any, string][]} */ ([[() => JSON.parse('{"TEMOINPRIVE": x}'), 'SyntaxError'], [() => { throw 'TEMOINPRIVE'; }, 'erreur'], [() => { throw null; }, 'erreur'], [() => { throw Object.assign(new Error('TEMOINPRIVE'), { name: 'TEMOINPRIVE' }); }, 'erreur'], [() => { throw { name: 'TypeError', message: 'TEMOINPRIVE' }; }, 'erreur']])) {
+    const r = await sortieDuJour('2026-12-08', async () => jeter()); assert.deepEqual([r.sites, r.ohm], ['tous', true]);
+    assert.ok(r.panne.startsWith(`agenda de collecte en panne (${type}) : repli`), r.panne); assert.doesNotMatch(JSON.stringify(r), /TEMOINPRIVE/, 'journal public : jamais le message');
+  }
   assert.match(r8.lignes[0], /^::error::/);
   const r9 = await sortieDuJour('2026-12-09', casse);
   assert.deepEqual([r9.sites, r9.ohm], ['', false]);

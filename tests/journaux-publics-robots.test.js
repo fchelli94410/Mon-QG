@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jouer, yml } from './aide-robots.js';
@@ -13,7 +13,14 @@ import { ligneJournal } from '../robots/pieces-lent.mjs';
 import { journalT6, mesurerT6 } from '../robots/t6.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname, T = 'TEMOINPRIVE';
-const FAITS = ['bilan-nuit', 'controles-nuit', 'memoire', 'pieces', 'surveillance', 'tri-mails'];
+const FAITS = ['bilan-nuit', 'chiffres-prets', 'controles-nuit', 'maintenance', 'memoire', 'pieces', 'surveillance', 'tri-claude', 'tri-mails'];
+// Les autres fichiers de .github/workflows, chacun avec la raison : un robot nouveau est refusé tant qu'il n'est pas classé ici ou dans FAITS.
+const AUTRES = /** @type {Record<string, string>} */ ({
+  'chiffrer-donnees-test': 'n’écrit que des fichiers chiffrés', recette: 'tests, sans réponse de Mon QG', tests: 'tests, sans réponse de Mon QG', 'taux-bce': 'taux publics de la BCE',
+  'robot-ohm': 'sortie du robot dans un fichier chiffré (D104)', 'robots-sites': 'sortie du robot dans un fichier chiffré (D104)', 'lmnp-pointage': 'sortie du robot dans un fichier chiffré (D104)',
+  'compta-classement': 'compteurs, pas encore passé par public.sh', 'compta-garde': 'compteurs, pas encore passé par public.sh', 'compta-intermediaires': 'compteurs, pas encore passé par public.sh', 'compta-journal': 'compteurs, pas encore passé par public.sh',
+  ecran: 'pas encore passé par public.sh', sauvegarde: 'tenu par le fil sécurité, pas encore passé par public.sh'
+});
 /** @param {string} filtre @param {any} entree */
 const publier = (filtre, entree) => {
   const r = spawnSync('bash', ['scripts/public.sh', filtre], { cwd: RACINE, encoding: 'utf8', input: typeof entree === 'string' ? entree : JSON.stringify(entree) });
@@ -77,8 +84,12 @@ const reponse = (ok, change = (v) => v) => JSON.stringify(Object.fromEntries(Obj
   ranges: [{ debit: T, dossier: T, nom: T }], pistes: [{ debit: T, pourquoi: T, mails: [T] }], cherches: 0, reportes: 0, reste: T, robots: { ok: false, detail: T, [T]: 1 }, scans: { erreur: T, lots: T, [T]: 1 }, notion: T, documents: T,
   fermees: [T], cochees: [T], taches: [T], questions: [T], manque: [T], brouillons: { erreur: T }, immediates: T, groupee: T, relances: T, tirage: T, 'ratés': ['T1', T], place: { ok: false, erreur: T, disque: [{ point: T, libre_mo: 1, total_mo: 2 }] },
   raison: T, T6: T, valeur: T, garde: T, refus: T, compteur: { n: 3, derniere: '2026-12-20', derniereCause: T }, bloquantes: [T], mineures: [T], notification: { ok: false, erreurs: [T] }, detail: T, ecarts: [T], drapeau: { le: T }, fini: true, resume: T, tache: T, [T]: T,
-  taux: T, lisibles: T, avec_fiche: [T], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }], raisons: [T, `1 pièce(s) altérée(s) ${T}`], alterations: [{ nom: T }], retires: [{ id: T, nom: T }], refuses: [{ id: T, raison: `erreur : ${T}` }, T], dossier: T, fichiers: [T], manques: [T], suivis: T, alertes: T, aJour: T, restants: T, aReprendre: T, fin: T
+  texte: T, taux: T, lisibles: T, avec_fiche: [T], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }], raisons: [T, `1 pièce(s) altérée(s) ${T}`], alterations: [{ nom: T }], retires: [{ id: T, nom: T }], refuses: [{ id: T, raison: `erreur : ${T}` }, T], dossier: T, fichiers: [T], manques: [T], suivis: T, alertes: T, aJour: T, restants: T, aReprendre: T, fin: T
 }).map(([k, v]) => [k, change(v)])));
+
+/** Le fichier de l'action officielle de Claude, lu par l'étape de dépôt de tri-claude. @param {any} v */
+const fichierAction = (v) => { const f = join(mkdtempSync(join(tmpdir(), 'act-')), 'x.json'); writeFileSync(f, typeof v === 'string' ? v : JSON.stringify(v)); return f; };
+const ACTION = fichierAction([{ type: 'result', structured_output: { resultats: [{ id: T }] } }]);
 
 test('chaque étape de ces robots, jouée avec un mot témoin partout : il ne sort nulle part, et le robot reste rouge ou vert comme il faut', () => {
   const cas = /** @type {[string, [number, number, string][]][]} */ ([
@@ -88,7 +99,7 @@ test('chaque étape de ces robots, jouée avec un mot témoin partout : il ne so
   ]);
   let n = 0;
   for (const f of FAITS) for (const nom of etapes(f)) for (const [quoi, reponses] of cas) {
-    const env = { RESULTATS: 'failure', CONTROLES: 'failure', MODE: 'essai', NOM: 'Robot', TITRE: '', DEPOT: 'x/mon-qg', DOMAINE: 'fci', AN: '2026' };
+    const env = { FICHIER: ACTION, RESULTATS: 'failure', CONTROLES: 'failure', MODE: 'essai', NOM: 'Robot', TITRE: '', DEPOT: 'x/mon-qg', DOMAINE: 'fci', AN: '2026' };
     const r = jouer(f, nom, { reponses, env, outils: { gh: 'echo success', node: ':' }, evenement: { inputs: { retirer: 'A1' } } }); n++;
     assert.ok(!(r.texte + r.sortie).includes(T), `${f} › ${nom} › ${quoi} : ${r.texte}`);
     assert.doesNotMatch(r.texte, /jq: |parse error/, `${f} › ${nom} › ${quoi} : message de jq`);
@@ -226,10 +237,68 @@ test('dans ces robots, aucun texte d’une réponse n’est écrit hors de scrip
     assert.doesNotMatch(l, /head -c|del\(/, `${f} : ${l.trim()}`);
     // jq seulement pour décider (comparaison, compte, variable) ou lire le jeton : ce qui reste écrirait au journal
     const reste = l.replace(/\[ "\$\(echo "\$R" \| jq (-r )?('[^']*'|\.[\w.]+) 2>\/dev\/null( \|\| true)?\)"/g, '').replace(/\b[A-Z_]+=\$\([^\n]*?\| jq -r [^\n]*?( 2>\/dev\/null[^)]*)?\)/g, '').replace(/\b[A-Z]+=\$\(jq -r '[^']*' "\$GITHUB_EVENT_PATH" 2>\/dev\/null \|\| true\)/g, '').replace(/\+ \$\(echo "\$R" \| jq '[^']*' 2>\/dev\/null\)/g, '')
-      .replace(/jq -e '[^']*'( "\$RUNNER_TEMP\/bilan\.json")? >\s?\/dev\/null/g, '');
+      .replace(/jq -e '[^']*'( "\$RUNNER_TEMP\/bilan\.json"| erreurs\.json)? >\s?\/dev\/null/g, '')
+      // lot journaux-tri-maintenance : variable lue dans un fichier, texte rangé dans un fichier, corps envoyé à lire-qg.sh, liste lue ligne par ligne
+      .replace(/\b[A-Z]+=\$\(jq -(r|e|cs) '[^']*' (secours\.json|erreurs\.json|"\$FICHIER") 2>\/dev\/null( \|\| true)?\)/g, '').replace(/jq -r '[^']*' secours\.json > a-lire\.txt 2>\/dev\/null/g, '')
+      .replace(/\| jq -Rs --arg t "\$T" '[^']*' \| bash scripts\/lire-qg\.sh/g, '').replace(/done < <\(echo "\$L" \| jq -r '[^']*' 2>\/dev\/null\)/g, '');
     assert.doesNotMatch(reste, /(?<!-)\bjq\b/, `${f} : ${l.trim()}`);
     if (/"\$\{A\[@\]\}"|quoi=retabli"/.test(l) && /lire-qg\.sh|curl/.test(l)) assert.match(l, /\/dev\/null/, `${f} : ${l.trim()}`);
   }
+});
+
+test('tout robot de GitHub est classé ; la lecture de Claude ne passe jamais par une sortie d’étape (GitHub la recopierait) ; débogage refusé', () => {
+  const tous = readdirSync(RACINE + '.github/workflows').filter((f) => /\.ya?ml$/.test(f)).map((f) => f.replace(/\.ya?ml$/, '')).sort();
+  assert.deepEqual(tous, [...FAITS, ...Object.keys(AUTRES)].sort(), 'robot nouveau : le passer par public.sh (FAITS) ou écrire la raison (AUTRES)');
+  for (const f of tous) for (const l of yml(f).split('\n').filter((x) => !/^\s*#/.test(x))) assert.doesNotMatch(l, /outputs(\.|\[')structured_output|toJSON\(\s*steps/i, `${f} : ${l.trim()}`);
+  for (const f of ['tri-claude', 'maintenance']) {
+    const y = yml(f); assert.match(y, /show_full_output: false/); assert.match(y, /if: runner\.debug == '1'/);
+    const d = y.indexOf('- name: Refuser un passage avec le débogage'); assert.ok(d > 0 && d < y.indexOf('scripts/lire-qg.sh --budget'), 'avant toute lecture'); assert.equal(jouer(f, 'Refuser un passage avec le débogage').code, 1);
+  }
+});
+
+test('tri de secours : la lecture de Claude part exacte et ne sort nulle part ; fichier illisible = rouge, rien envoyé', () => {
+  const D = 'Donner la lecture', question = `${T} « é » "x" l'a $(echo casse) \\n\nfin`, bon = { resultats: [{ id: 'a', type: 'action', question, limite: null, rdv: null }] };
+  const res = { type: 'result', structured_output: bon }, vieux = { type: 'result', structured_output: { resultats: [] } };
+  for (const f of [fichierAction([{ type: 'system' }, vieux, res]), fichierAction([{ type: 'system' }, vieux, res].map((x) => JSON.stringify(x)).join('\n'))]) {
+    const copie = join(mkdtempSync(join(tmpdir(), 'corps-')), 'c'), r = jouer('tri-claude', D, { env: { FICHIER: f }, reponses: [[200, 0, '{"ok":true,"gardes":1,"attendus":1}']], garderCorps: copie });
+    assert.equal(r.code, 0, r.texte); assert.match(r.texte, /dépôt : \{"ok":true,"gardes":1,"attendus":1\}/); assert.ok(!r.texte.includes(T)); assert.deepEqual(JSON.parse(readFileSync(copie, 'utf8')), bon);
+  }
+  for (const v of ['', '[', [], [{ type: 'assistant' }], [{ type: 'result' }], [{ type: 'result', structured_output: T }], [{ type: 'result', structured_output: { resultats: T } }], [res, { type: 'result', structured_output: null }], [T, 1, null]]) {
+    const r = jouer('tri-claude', D, { env: { FICHIER: fichierAction(v) } }); assert.deepEqual([r.code, r.vus.length], [1, 0], JSON.stringify(v)); assert.match(r.texte, /lecture de Claude illisible/); assert.doesNotMatch(r.texte, /TEMOINPRIVE|jq: /);
+  }
+  for (const FICHIER of ['', '/nulle/part']) assert.deepEqual(((r) => [r.code, r.vus.length])(jouer('tri-claude', D, { env: { FICHIER } })), [1, 0]);
+  for (const [rep, code] of /** @type {[[number, number, string], number][]} */ ([[[200, 0, `{"ok":false,"message":"${T}"}`], 0], [[500, 0, `{"message":"${T}"}`], 1], [[200, 0, `["${T}"]`], 1], [[200, 0, `<p>${T}`], 1]])) {
+    const r = jouer('tri-claude', D, { env: { FICHIER: ACTION }, reponses: [rep] }); assert.equal(r.code, code, rep[2]); assert.equal(r.vus.length, 1, 'une seule fois'); assert.ok(!r.texte.includes(T));
+  }
+  assert.match(yml('tri-claude'), /if: always\(\)\n {8}run: rm -f a-lire\.txt secours\.json "\$RUNNER_TEMP\/claude-execution-output\.json"/);
+});
+
+test('tri de secours : nombre de mails entier ou rouge ; absent = 0', () => {
+  const de = (/** @type {string} */ corps) => jouer('tri-claude', 'Récupérer la consigne', { reponses: [[200, 0, corps]] });
+  for (const [corps, n] of [[`{"mails":12,"texte":"${T}"}`, '12'], ['{"mails":0}', '0'], ['{}', '0'], ['{"mails":null}', '0']]) { const r = de(corps); assert.deepEqual([r.code, r.sortie], [0, `nombre=${n}`], corps); assert.equal(r.texte.trim(), `${n} mail(s) à lire`, 'une seule ligne : jamais le texte des mails'); }
+  for (const corps of [`{"mails":"${T}"}`, '{"mails":-1}', '{"mails":1.5}', `{"mails":["${T}"]}`, `["${T}"]`]) { const r = de(corps); assert.deepEqual([r.code, r.sortie], [1, ''], corps); assert.match(r.texte, /::error::nombre de mails illisible/); assert.doesNotMatch(r.texte, /TEMOINPRIVE|jq: /); }
+});
+
+test('maintenance : bilan de Claude au Journal seulement, jamais au journal public ni dans le message de commit ; refus = rouge', () => {
+  const B = 'Bilan au Journal', copie = join(mkdtempSync(join(tmpdir(), 'corps-')), 'c');
+  const r = jouer('maintenance', B, { env: { ETAT: 'publie', TESTS_OK: 'true', MODE: 'eclair' }, fichiers: { 'bilan.txt': `${T} "é" l'écran\n${'x'.repeat(900)}` }, garderCorps: copie, reponses: [[200, 0, `{"ok":true,"titre":"${T}"}`]] });
+  assert.equal(r.code, 0, r.texte); assert.match(r.texte, /Journal : \{"ok":true\}/); assert.ok(!r.texte.includes(T));
+  const c = JSON.parse(readFileSync(copie, 'utf8')); assert.equal(c.titre, 'correction publiée'); assert.equal(c.resume.length, 600); assert.ok(c.resume.startsWith(`${T} "é" l'écran\nxxx`));
+  const sans = jouer('maintenance', B, { env: { ETAT: '', TESTS_OK: 'true', MODE: 'eclair' }, garderCorps: copie }); assert.equal(sans.code, 0, sans.texte); assert.deepEqual(JSON.parse(readFileSync(copie, 'utf8')), { titre: 'contrôle de nuit fait', resume: "Claude n'a pas laissé de bilan." });
+  const non = jouer('maintenance', B, { env: { ETAT: '', TESTS_OK: 'true' }, reponses: [[500, 0, `{"message":"${T}"}`]] }); assert.equal(non.code, 1); assert.ok(!non.texte.includes(T));
+  const commit = yml('maintenance').split('\n').filter((l) => /git commit/.test(l)); assert.equal(commit.length, 1); assert.match(commit[0], /^ +git commit -q -m "[^"$`]*"$/, 'phrase fixe');
+  const lignes = yml('maintenance').split('\n').filter((l) => !/^\s*#/.test(l) && /bilan\.txt|erreurs\.json/.test(l)).map((l) => l.trim().replace(/ .*/, ''));
+  assert.deepEqual(lignes, ['if', 'else', 'Les', 'rm', 'git', 'R=$({'], 'bilan et erreurs : lus nulle part ailleurs (étape « Vérifier puis publier » comprise)');
+  assert.match(yml('maintenance'), /git add -A [^\n]* 2>\/dev\/null\n/, 'git add nomme parfois un dossier dans ses avertissements');
+});
+
+test('chiffres préparés : états connus et nombres vrais ; panne, coupure ou entrée illisible = rouge ; les autres entités passent quand même', () => {
+  const P = 'Préparer chaque entité', l = (/** @type {any[]} */ ...liste) => /** @type {[number, number, string]} */ ([200, 0, JSON.stringify({ liste })]), e = (/** @type {any} */ v) => /** @type {[number, number, string]} */ ([200, 0, JSON.stringify(v)]);
+  const ok = jouer('chiffres-prets', P, { reponses: [l({ s: 'lmnp', an: 2026 }, { s: 'fci', an: '2025' }), e({ etat: 'incomplet', raisons: [T, T], ms: 900, s: T, an: T }), e({ etat: 'sûr', ms: 12 })] });
+  assert.equal(ok.code, 0, ok.texte); assert.match(ok.texte, /lmnp 2026 : incomplet, 2 raison\(s\) \(900 ms\)\nfci 2025 : sûr, 0 raison\(s\) \(12 ms\)/); assert.ok(!ok.texte.includes(T)); assert.match(ok.vus[2], /quoi=chiffres-prets.*s=fci.*an=2025/);
+  const mal = jouer('chiffres-prets', P, { reponses: [l({ s: T, an: 2026 }, { s: 'fci', an: T }, T, { s: 'fci', an: 2026 }, { s: 'perso', an: 2026 }, { s: 'lmnp', an: 2026 }), [500, 0, `{"message":"${T}"}`], e({ etat: 'panne', raisons: [T] }), e({ etat: T, raisons: T, ms: T })] });
+  assert.equal(mal.code, 1); assert.equal(mal.vus.length, 4, 'un seul essai par calcul, entrée illisible jamais appelée'); assert.equal(mal.texte.match(/une entrée de la liste est illisible/g)?.length, 3); assert.match(mal.texte, /fci 2026 : réponse illisible ou coupée/); assert.match(mal.texte, /::error::perso 2026 en panne/); assert.match(mal.texte, /lmnp 2026 : état inconnu, texte privé raison\(s\)/); assert.doesNotMatch(mal.texte + mal.vus.join(), /TEMOINPRIVE|jq: /);
+  for (const [r, dit] of /** @type {[[number, number, string], RegExp][]} */ ([[l(), /liste vide/], [e({ liste: T }), /liste vide/], [e([T]), /liste vide/], [[403, 0, T], /::error::liste illisible/]])) { const x = jouer('chiffres-prets', P, { reponses: [r] }); assert.equal(x.code, 1); assert.match(x.texte, dit); assert.doesNotMatch(x.texte, /TEMOINPRIVE|jq: /); }
 });
 
 test('pièces, passage normal : nombres vrais, ligne utile, aucun texte privé', () => {

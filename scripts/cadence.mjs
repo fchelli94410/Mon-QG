@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
 // Documents que l'appli lit en ligne (api/_suivi_lire.js) : ils se construisent comme du code. Tenu par tests/cadence.test.js.
 export const LUS_EN_LIGNE = ['docs/MATRICE-EXIGENCES.md', 'docs/PROMPT-CADRAGE-COMPTA.md', 'docs/DECISIONS.md'];
 const SANS_EFFET = /^(?:(?:docs|tests|scripts|\.github|\.claude)\/|(?:CLAUDE|README)\.md$)/;
+// étape 72 : ce script tourne pendant la construction de Vercel, un correctif doit donc se construire
+const A_LA_CONSTRUCTION = ['scripts/reglages-prives.mjs'];
 /** @param {string} f */
-export const sansEffet = (f) => SANS_EFFET.test(f) && !LUS_EN_LIGNE.includes(f);
+export const sansEffet = (f) => SANS_EFFET.test(f) && !LUS_EN_LIGNE.includes(f) && !A_LA_CONSTRUCTION.includes(f);
 
 const MINUTE = 60e3, INTERVALLE = 60 * MINUTE, AVANCE = 13 * MINUTE, PAUSE = MINUTE;
 const URGENCE = /^Urgence[ \t]*:[ \t]*(\S.{9,})$/m; // une raison sur la même ligne, pas un mot

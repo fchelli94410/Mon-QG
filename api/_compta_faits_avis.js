@@ -11,6 +11,7 @@
 // Réponses en comptes seulement (journal public du robot) : aucun montant, aucun nom de fichier.
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import { poser } from './_prive.js';
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
 import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
@@ -37,7 +38,7 @@ const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, an
 });
 
 /** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */
-export function reglagesAvis(an, perso = req('../config/perso.json'), sorte = 'avis', liasses = req('../config/liasses-deposees.json')) {
+export function reglagesAvis(an, perso = poser('perso.json', req('../config/perso.json')), sorte = 'avis', liasses = req('../config/liasses-deposees.json')) {
   const p = perso.papiersFiscaux && perso.papiersFiscaux[sorte];
   if (!p || !perso.papiersFiscaux.racine || !Object.hasOwn(SORTES, sorte)) return null;
   if (p.liasse_deposee) {
