@@ -1,0 +1,98 @@
+{
+ "lot": "session-ecran-1",
+ "demande": [
+  "Étape 49, É-E8, première moitié : le robot d'écran peut entrer dans l'appli en lecture seule, sans secret à créer et sans rien ouvrir de plus que les écrans gardés"
+ ],
+ "existant": "Session « lecture seule » du serveur (api/_lib.js, guard, cookie qg_lecture) : demande un secret ROBOT_LECTURE jamais transmis par ecran.yml, et refuse par liste d'interdits (une opération nouvelle passe). Jeton signé de GitHub : vientDeGithub (api/_direct.js), déjà employé par tous les robots, sans regarder quel robot appelle. robots/ecran.mjs n'entre aujourd'hui que dans /api/lmnp.",
+ "methode": "Lot découpé : deux avis « non » sur le robot d'écran entier portaient sur la façon de juger un écran ; cette moitié-ci (l'entrée) n'avait plus de constat au 2e avis. Le robot lui-même = lot suivant, avec sa fiche. Trois façons : a) un secret partagé GitHub et Vercel : il faut que Franck le crée ; b) ajouter le jeton GitHub à chaque appel : toutes les portes du serveur à changer ; c) RETENU : échange. POST /api/login { ecran: true } avec le jeton GitHub ; le serveur vérifie vientDeGithub ET workflow_ref = <dépôt>/.github/workflows/ecran.yml@refs/heads/main (chemin du robot signé par GitHub ; job_workflow_ref, déjà lu en vrai par api/_compta_acces.js, est contrôlé pareil : au moins un des deux présent, aucun différent), puis pose un cookie qg_ecran = fin.signature, valable 30 minutes, HttpOnly, Secure, SameSite=Strict ; signature HMAC dont la clé mêle le mot de passe de l'appli ET un second secret déjà sur le serveur (NOTION_TOKEN), avec une étiquette à part : un cookie volé ne permet pas de deviner le mot de passe hors ligne ; aucun secret nouveau, rien écrit. Un refus répond 401 et ne compte pas comme essai de mot de passe. Dans guard : ce cookie ne permet que GET, seulement sur /api/home ou une adresse que vercel.json réécrit vers lui (jamais /api/journal ni /api/auth, qui lisent guard sans op), et une LISTE FERMÉE : coeur avec vue=huit ou vue=fiche8 (vue=jour écrit : interdite), a-toi, compta-etat, papiers-a-valider, pieces-recherche. L'opération est lue comme home.js la lit (req.query.op) ; répétée, en tableau, ou différente de celle de l'adresse = 403 ; vue de coeur comparée à la lettre (une seule, huit ou fiche8), sinon 403, car home.js prend « jour » pour toute vue vide. Tout le reste 403 : sites, siri-cle, papier-image, push, lmnp-coffre et toute opération future. Accepté par écrit : compta-etat garde ses copies d'écran comme quand l'utilisateur ouvre la page (aucune donnée de compta changée). La session qg_lecture existante ne change pas. La demande { ecran: true } est traitée avant le compteur d'essais de mot de passe (une adresse bloquée ne gêne pas le robot, un refus n'y ajoute rien). La liste fermée est dans un module pur, api/_session_ecran.js, avec la signature du cookie. Au passage : une réponse d'erreur de GitHub sans liste de clés n'est plus gardée en mémoire (api/_direct.js), sinon tous les robots seraient refusés jusqu'au redémarrage. Aucun appelant avant le lot suivant : rien ne change en vrai pour personne. 0 €.",
+ "preuve_de_fin": "Essais rouges puis verts sur guard et login, avec un vrai jeton signé par une clé inventée. En vrai, au premier passage du robot (lot suivant, au feu vert du fil sécurité) : 200 sur les lectures permises, 403 sur op=sites et sur une écriture ; notés dans la fiche du lot suivant.",
+ "cas_reels": [
+  {
+   "cas": "le robot d'écran sur main demande l'entrée, puis lit coeur&vue=huit",
+   "attendu": "cookie de 30 minutes, puis 200",
+   "piege": false
+  },
+  {
+   "cas": "jeton GitHub d'un autre robot du dépôt, d'une autre branche, d'un autre dépôt ou périmé",
+   "attendu": "401, aucun cookie",
+   "piege": true
+  },
+  {
+   "cas": "cookie du robot périmé, modifié, ou signé avec un autre mot de passe",
+   "attendu": "401",
+   "piege": true
+  },
+  {
+   "cas": "cookie du robot sur une écriture, op=sites, op=siri-cle, op=memoire ou une opération inconnue",
+   "attendu": "403",
+   "piege": true
+  },
+  {
+   "cas": "op répétée ou écrite deux fois dans l'adresse (?op=coeur&op=sites), adresse réécrite par vercel.json",
+   "attendu": "seule l'opération réellement servie compte ; doute = 403",
+   "piege": true
+  },
+  {
+   "cas": "utilisateur connecté normalement",
+   "attendu": "rien ne change pour lui",
+   "piege": true
+  },
+  {
+   "cas": "cookie du robot sur /api/journal?op=coeur&id=… ou /api/auth/login?op=coeur",
+   "attendu": "403",
+   "piege": true
+  },
+  {
+   "cas": "cookie du robot sur op=coeur&vue=jour, sans vue, ou deux fois vue",
+   "attendu": "403, rien écrit",
+   "piege": true
+  },
+  {
+   "cas": "sur Vercel, /api/compta-etat réécrit vers /api/home?op=compta-etat",
+   "attendu": "accepté, que l'adresse vue par le serveur porte op ou non",
+   "piege": true
+  },
+  {
+   "cas": "adresse bloquée après 10 mots de passe faux",
+   "attendu": "le robot entre quand même ; le mot de passe reste bloqué",
+   "piege": true
+  },
+  {
+   "cas": "le robot demande une fermeture ou un envoi (POST, PATCH, DELETE, HEAD)",
+   "attendu": "403",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "jeton ou cookie mal formé, coupé ou illisible (dont « % » seul) : 401, jamais une exception",
+  "service_sature": "clés publiques de GitHub injoignables ou réponse d'erreur : 401, et l'essai suivant les relit",
+  "donnee_absente": "mot de passe ou second secret absent, les deux chemins de robot absents, op absente : refus"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a7aee691e1aa75eef (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. MOYEN pris : la clé du cookie mêle un second secret. FAIBLE pris : workflow_ref au lieu de job_workflow_ref, cookie « % » sans exception, clés de GitHub jamais gardées si la réponse est une erreur, vue comparée à la lettre. Vérifié par lui : les routes de l'utilisateur (isLoggedIn) ignorent ce cookie, journal et auth couverts par le contrôle d'adresse, aucune écriture dans les lectures permises sauf les copies d'écran."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "alertes-justes en ligne (d28e8fcd) ; demande donnée par le fil Contrôler les écrans existants, avec l'accord du coordinateur"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_bilan_nuit.js, api/_controle_quotidien.js, bilan-nuit.yml (étape 50) et sauvegarde.yml : pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table ; jeton GitHub déjà permis dans ecran.yml (id-token) ; session de lecture du robot d'écran acceptée par l'utilisateur le 04/12"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "ouvrir trop : liste fermée, GET seulement, 30 minutes, un seul fichier de robot sur main ; la session qg_lecture et celle de l'utilisateur gardent leurs essais actuels"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; le cookie meurt en 30 minutes ; aucun appelant"
+  }
+ }
+}

@@ -1,0 +1,126 @@
+{
+ "lot": "robot-ecran-2",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant ab6176e137cfcf06c",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ce0d071e3a8715f04f48e7916cdea58034e82ab0",
+ "relu": "742b1180d8eef14e091776e305694d2a22650b57",
+ "rapport": "docs/lots/LOT-robot-ecran-2-relecture.md",
+ "rapport_sha256": "46dd6b338b64e87c9830a6df17160c3917032ea78eeea8adfad632d575f50350",
+ "regles_comptables": "aucune : robot de lecture ; aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 49, É-E8, deuxième moitié : le robot ouvre chaque écran gardé avec les vraies données, en lecture seule, un seul passage par écran",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « les 9 écrans, listes vides comprises… » ; en vrai : premier passage après la lecture du compteur Vercel du 24/12"
+   },
+   {
+    "demande": "Un écran cassé exprès déclenche l'alerte ; l'écran réparé la ferme",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « essai « casse »… » ; surveillance.yml écoute ce robot ; alerte ouverte puis fermée en vrai : au premier passage"
+   },
+   {
+    "demande": "Aucun texte d'écran, nom ni montant dans le journal public",
+    "fait": true,
+    "preuve": "tests/journaux-publics.test.js « C196… » : deux phrases fixes et des nombres"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "les 9 écrans gardés répondent comme attendu",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « les 9 écrans, listes vides comprises… »"
+   },
+   {
+    "cas": "essai « casse » : tous les appels de « À toi de faire » en 500, aux deux ouvertures",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « essai « casse » : seul l’écran choisi est cassé… »"
+   },
+   {
+    "cas": "un appel rend 500 une fois puis répond (serveur froid)",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « serveur froid… »"
+   },
+   {
+    "cas": "accueil : réponse 200 coupée ou illisible",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « juger une réponse… »"
+   },
+   {
+    "cas": "réponse 200 avec erreur, photoErreur ou biensErreur dedans",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « juger une réponse… »"
+   },
+   {
+    "cas": "un script de la page est absent ou plante",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « script absent, texte technique » et « chaque protection compte… »"
+   },
+   {
+    "cas": "la page s'affiche mais l'appel attendu ne part jamais (données de l'appareil)",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « script absent, texte technique, page sans son appel… »"
+   },
+   {
+    "cas": "compta : copie affichée, lecture directe en 60 s",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « compta : copie à l’écran… »"
+   },
+   {
+    "cas": "Sites, Siri, Réglages de la compta : 403 voulu",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « écran refusé exprès » et « chaque protection compte… »"
+   },
+   {
+    "cas": "liste vide réelle (rien à valider, rien à faire)",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « les 9 écrans, listes vides comprises… »"
+   },
+   {
+    "cas": "après un passage « casse », l'accueil montre le bandeau rouge du robot d'écran",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « le bandeau rouge des pannes de robots… »"
+   },
+   {
+    "cas": "passage à la main sur une seule page réussi",
+    "fait": true,
+    "preuve": "tests/journaux-publics.test.js « C196… » : nom du passage « · pages » différent ; surveillance.yml ferme par nom de passage"
+   },
+   {
+    "cas": "Notifications : navigateur du robot sans service de notifications",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « les 9 écrans » et « chaque protection compte… »"
+   },
+   {
+    "cas": "session de 30 minutes finie pendant le passage (écrans très lents)",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « temps du passage fini… »"
+   },
+   {
+    "cas": "un écran gardé de plus demain, absent de la table",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « table : exactement les écrans… »"
+   },
+   {
+    "cas": "« casse » et « pages » remplis ensemble",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « « casse » et « pages » ensemble… »"
+   },
+   {
+    "cas": "compta : seule la copie répond, la lecture directe ne part jamais",
+    "fait": true,
+    "preuve": "tests/robot-ecran.test.js « compta : copie à l’écran… »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/robot-ecran.test.js « juger une réponse… »",
+   "service_sature": "tests/robot-ecran.test.js « serveur froid… » et « temps du passage fini… »",
+   "donnee_absente": "tests/robot-ecran.test.js « entrée refusée ou jeton absent… »"
+  },
+  "tests": "Suite entière le 23/12/2026 sur b34682ca : 8135 réussis, 140 sautés, 1 échec sans lien (gemini-partage, sensible au temps), repassé seul 3 fois : 15 réussis, 0 échec ; après corrections, essais touchés : 53 réussis, 0 échec ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; ecran.yml désactivable seul",
+  "controle_en_ligne": "Pas encore fait : aucun passage réel avant la lecture du compteur Vercel du 24/12 ; alors un passage normal, un passage « casse », puis un normal"
+ }
+}
