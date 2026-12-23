@@ -171,28 +171,6 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     const rivale = ls.length === 1 && libres.some((x) => x.cle !== k && !res.has(x.cle) && x.montant === ls[0].montant && !(periodes && periodes.get(x.cle)) && /** @type {any[]} */ (cands.get(x.cle)).includes(ls[0]));
     if (ls.length === 1 && prisPeriode.get(ls[0].fait) === 1 && !rivale) poser(p, ls, 'gerant-1:periode');
   }
-  // lot A23d (règle 4) : « acompte facture … » et « solde facture … » d'un même gérant et d'un même bien, au même objet, sans nom de vendeur :
-  // la somme = la pièce au centime, un mot de l'objet écrit dans la remarque de la pièce ; une seule paire et une seule pièce possibles ;
-  // relecture : mots vides, nombres et mois jamais un objet ; toute 3e ligne du même objet (hors fenêtre ou déjà prise) ou une ligne au nom du vendeur au montant entier = aucun lien
-  const EXCLUS = new Set(['facture', 'factures', 'acompte', 'accompte', 'solde', ...MOTS_VIDES, ...MOTS_LIAISON, ...MOIS_LONGS.keys()]);
-  const objet = (/** @type {string} */ m) => /^[a-z]+$/.test(m) && !EXCLUS.has(m) && motDistinctif(m, nomsBiens);
-  const objetDe = (/** @type {any} */ l) => { const m = /^ (ac?compte|solde) (.*\bfacture\b.*) $/.exec(l.lib); return m ? { solde: m[1] === 'solde', objet: m[2].trim() } : null; };
-  const versements = lignes.map((l) => ({ l, o: objetDe(l) })).filter((x) => x.o);
-  // relecture : toute paire à la somme de la pièce compte pour l'unicité, quel que soit son objet ; seule celle dont l'objet est écrit sur la pièce est reliée
-  /** @type {{ p: any, ls: any[], dit: boolean }[]} */ const paires = [];
-  for (const p of libres) {
-    if (res.has(p.cle) || /** @type {any[]} */ (cands.get(p.cle)).some((l) => l.montant === p.montant)) continue;
-    const b = cle(p.bien || p.bien_du_dossier), mots = new Set(net(p.remarque || '').split(' '));
-    const vs = versements.filter((x) => x.l.b === b);
-    for (const v of vs) {
-      const memes = vs.filter((x) => x.l.source === v.l.source && /** @type {any} */ (x.o).objet === /** @type {any} */ (v.o).objet);
-      if (/** @type {any} */ (v.o).solde || memes.length !== 2) continue;
-      const s = memes.find((x) => /** @type {any} */ (x.o).solde);
-      if (s && [v, s].every((x) => dansFenetre(x.l, p) && !utilisee(x.l)) && v.l.montant + s.l.montant === p.montant) paires.push({ p, ls: [v.l, s.l], dit: /** @type {any} */ (v.o).objet.split(' ').some((/** @type {string} */ m) => mots.has(m) && objet(m)) });
-    }
-  }
-  const autrePiece = (/** @type {any} */ l, /** @type {any} */ p) => libres.some((q) => q !== p && /** @type {any[]} */ (cands.get(q.cle)).includes(l));
-  for (const x of paires) if (x.dit && !x.ls.some((l) => autrePiece(l, x.p)) && paires.filter((y) => y.p === x.p || y.ls.some((l) => x.ls.includes(l))).length === 1) poser(x.p, x.ls, 'gerant-1:acompte-solde');
   // lot 27 : pièces d'un même fichier (2 au moins, même vendeur, même bien, aucune encore reliée) payées par une seule ligne à leur somme
   /** @type {Map<string, any[]>} */ const parFichier = new Map();
   for (const p of libres) if (p.fichier && !res.has(p.cle)) parFichier.set(p.fichier, [...(parFichier.get(p.fichier) || []), p]);
@@ -224,5 +202,28 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     const ls = parLot.get(p.cle);
     if (ls && ls.length === 1 && prisLot.get(ls[0].fait) === 1) poser(p, ls, 'gerant-1:lot', /** @type {any} */ (parts.get(p.cle)).montant);
   }
+  // lot A23d (règle 4), en dernier : elle ne prend que ce que les autres règles laissent et ne change aucun de leurs liens.
+  // « acompte facture … » et « solde facture … » d'un même gérant et d'un même bien, au même objet, sans nom de vendeur :
+  // la somme = la pièce au centime, un mot de l'objet écrit dans la remarque de la pièce ; une seule paire et une seule pièce possibles ;
+  // relecture : mots vides, nombres et mois jamais un objet ; toute 3e ligne du même objet (hors fenêtre ou déjà prise) ou une ligne au nom du vendeur au montant entier = aucun lien
+  const EXCLUS = new Set(['facture', 'factures', 'acompte', 'accompte', 'solde', ...MOTS_VIDES, ...MOTS_LIAISON, ...MOIS_LONGS.keys()]);
+  const objet = (/** @type {string} */ m) => /^[a-z]+$/.test(m) && !EXCLUS.has(m) && motDistinctif(m, nomsBiens);
+  const objetDe = (/** @type {any} */ l) => { const m = /^ (ac?compte|solde) (.*\bfacture\b.*) $/.exec(l.lib); return m ? { solde: m[1] === 'solde', objet: m[2].trim() } : null; };
+  const versements = lignes.map((l) => ({ l, o: objetDe(l) })).filter((x) => x.o);
+  // relecture : toute paire à la somme de la pièce compte pour l'unicité, quel que soit son objet ; seule celle dont l'objet est écrit sur la pièce est reliée
+  /** @type {{ p: any, ls: any[], dit: boolean }[]} */ const paires = [];
+  for (const p of libres) {
+    if (res.has(p.cle) || /** @type {any[]} */ (cands.get(p.cle)).some((l) => l.montant === p.montant)) continue;
+    const b = cle(p.bien || p.bien_du_dossier), mots = new Set(net(p.remarque || '').split(' '));
+    const vs = versements.filter((x) => x.l.b === b);
+    for (const v of vs) {
+      const memes = vs.filter((x) => x.l.source === v.l.source && /** @type {any} */ (x.o).objet === /** @type {any} */ (v.o).objet);
+      if (/** @type {any} */ (v.o).solde || memes.length !== 2) continue;
+      const s = memes.find((x) => /** @type {any} */ (x.o).solde);
+      if (s && [v, s].every((x) => dansFenetre(x.l, p) && !utilisee(x.l)) && v.l.montant + s.l.montant === p.montant) paires.push({ p, ls: [v.l, s.l], dit: /** @type {any} */ (v.o).objet.split(' ').some((/** @type {string} */ m) => mots.has(m) && objet(m)) });
+    }
+  }
+  const autrePiece = (/** @type {any} */ l, /** @type {any} */ p) => libres.some((q) => q !== p && /** @type {any[]} */ (cands.get(q.cle)).includes(l));
+  for (const x of paires) if (x.dit && !x.ls.some((l) => autrePiece(l, x.p)) && paires.filter((y) => y.p === x.p || y.ls.some((l) => x.ls.includes(l))).length === 1) poser(x.p, x.ls, 'gerant-1:acompte-solde');
   return (liens || []).map((x) => (res.has(x.piece) ? { ...x, ...res.get(x.piece) } : x));
 }

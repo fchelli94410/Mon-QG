@@ -130,6 +130,12 @@ test('A23d règle 4 : ligne déjà prise ou pouvant revenir à une autre pièce 
   assert.ok(r2.every((/** @type {any} */ x) => !x.gerant), 'vendeur de l\'autre pièce nommé dans la ligne');
 });
 
+test('A23d règle 4 : passe en dernier : les liens des autres règles gagnent toujours', () => {
+  const p = P({ fichier: 'F' }), q = P({ cle: 'q2', montant: 1000, fichier: 'F' }), l = G('z', 'TOTOR intervention', 6000); // inventé
+  const r = relie([...AS, l], [p, q]);
+  assert.deepEqual(r.map((/** @type {any} */ x) => [x.regle, x.gerant.faits]), [['gerant-1:fichier', ['z']], ['gerant-1:fichier', ['z']]]);
+});
+
 test('A23d de bout en bout : plaque payée en acompte et solde par le gérant, montant OCR, bien du dossier = payée par le gérant', () => {
   const p = P({ cle: 'p1', montant: 123456, montant_verifie: false, montant_ocr: true, bien: null, bien_du_dossier: 'by', date: '2025-03-05', vendeur: 'ZORGLUB PEINTURE & RENOVATION' }); // inventé
   const ls = [G('a', 'Accompte Facture plaque', 23456), G('s', 'Solde facture plaque', 100000)]; // inventé
