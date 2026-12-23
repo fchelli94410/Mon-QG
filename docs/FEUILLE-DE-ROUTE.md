@@ -78,7 +78,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : = capital restant dû à plus d'un an des tableaux de prêt au centime ; écart avec le cabinet listé.
 28. ✅ Dotations (case 254) : 93 lignes du tableau du cabinet recalculées = total du cabinet (fait le 13/12). Prévu : 23/12. Réel : 22/12.
    - Fini quand : dotation de chaque immobilisation recalculée en jours depuis l'action 23 = tableau du cabinet ou écart avec cause.
-59. ⬜ Article 39 C : dotation déduite plafonnée, amortissements différés (après 28). Prévu : 23/12.
+59. ✅ Article 39 C : dotation déduite plafonnée, amortissements différés (après 28). Prévu : 23/12. Réel : 23/12.
    - Fini quand : dotation déduite ≤ loyers − autres charges, calculée par le programme ; ARD au 31/12/2025 = ARD 2024 lus + différé 2025 ; = 2033-B et tableau déposés, ou écart avec cause.
 60. ✅ Déficits BIC non professionnels (10 ans, CGI art. 156 I 1° ter). Prévu : 23/12. Réel : 22/12.
    - Fini quand : tableau par année d'origine lu sur la liasse ou l'avis 2024 ; imputation 2025 = cases déposées ; reste = report 2026 ; 0 ligne sans source.
@@ -214,7 +214,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque pièce liée a son empreinte et une copie archivée ; le test relit l'empreinte, 0 écart.
 75. ✅ Calendrier des obligations 2027 dans Ma journée (2031, 2033, 2065, 2572, CA3, 2561, 2777, DAS2, AG et greffe, CFE, taxe de séjour, 2042, déclaration d'occupation « Gérer mes biens immobiliers », e-reporting FCI s'il s'applique), avant 65 et 45a. Prévu : 28/12. Réel : 22/12.
    - Fini quand : chaque déclaration produite par l'appli a une échéance sourcée ; test.
-53. ⬜ Mises à jour : nouvelle loi ou nouveau format de relevé = règle + test. Prévu : 05/01/2027.
+53. ✅ Mises à jour : nouvelle loi ou nouveau format de relevé = règle + test. Prévu : 05/01/2027. Réel : 23/12.
    - Fini quand : chaque taux ou seuil fiscal est en config avec article et date ; un test refuse une règle sans source ; un exemple de nouveau format de relevé passe le lecteur.
 54. ⬜ FINI L'APPLI. Jalon « 2025 vérifié » (A à D cochés) : prévu à la plus tardive des dates de 29, 34, 38 et 41 (les fils B, C, D donnent une date « Prévu » par action ; date provisoire 31/12 d'ici là). Jalon « 2026 produit » (E) : prévu le 30/04/2027. Fin : jalon 2026 + 30 passages du robot (≈ 30/05/2027).
    - Fini quand : A à F cochés, 30 passages du robot de nuit réussis de suite, tableau « travail pro » 14/14 vert.
