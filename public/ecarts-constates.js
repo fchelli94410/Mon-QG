@@ -96,11 +96,11 @@
   }
   function filtrer(/** @type {string} */ e) { effacer(); S.entite = e; S.tous = false; accueil(); }
 
-  // ——— envoi : un seul à la fois, d'un écart ou d'un groupe ; x : { corps, libelle, but, groupe, recu }
+  // ——— envoi : un seul à la fois, d'un écart ou d'un groupe ; x : { corps, libelle, but, groupe, noms (titres au moment de l'envoi), recu }
   async function envoyer(/** @type {any} */ corps, /** @type {string} */ libelle) {
     if (envoi) return;
     lecture++; lisant = false; effacer(); // une lecture partie avant l'envoi est ignorée
-    const x = envoi = { corps, libelle, but: S.ecran, groupe: S.groupe, recu: /** @type {any} */ (null) };
+    const x = envoi = { corps, libelle, but: S.ecran, groupe: S.groupe, noms: Object.fromEntries((S.vue.lignes || []).map((/** @type {any} */ y) => [y.ligne.id, y.titre])), recu: /** @type {any} */ (null) };
     dessiner();
     let fini = () => {};
     const attente = new Promise((ok) => { fini = () => ok(null); }), minuteur = setTimeout(fini, ATTENTE_MAX);
@@ -138,8 +138,7 @@
     envoi = null;
     if (b.fait && !non && faites.length) S.dernier = { ids: faites, le: R.choixDe(S.vue, faites[0]).le, titre: l[0].choix !== 'valide' ? 'Pas un écart' : faites.length > 1 ? `${faites.length} écarts validés` : 'Validé', libelle: x.libelle, groupe: x.groupe };
     else {
-      const visee = x.recu && x.recu.id && (S.vue.lignes || []).find((/** @type {any} */ y) => y.ligne.id === x.recu.id);
-      S.message = { titre: b.titre, texte: b.texte, libelle: visee ? visee.titre : x.libelle, de: x.recu ? null : x };
+      S.message = { titre: b.titre, texte: b.texte, libelle: (x.recu && x.noms[x.recu.id]) || x.libelle, de: x.recu ? null : x };
     }
     if (non) return x.but === 'liste' ? aller('liste') : montrerGroupe(x.groupe);
     return b.fait ? montrerGroupe(x.groupe, x.but === 'groupe') : rester();

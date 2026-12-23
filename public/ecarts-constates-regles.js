@@ -125,7 +125,7 @@
   function bilan(vue, corps, recu) {
     const non = !!demandes(corps)[0].annuler, nom = non ? 'Annulation' : 'Enregistrement', e = non ? 'e' : '', groupe = corps.lot ? ' Rien n’est enregistré pour ce groupe.' : '';
     if (porte(vue, corps)) return { fait: true, titre: non ? 'Annulation enregistrée' : 'Choix enregistré', texte: '' };
-    if (vue.code !== 'choix-illisibles' && recu && recu.statut === 200) return { fait: false, titre: 'Le choix a changé depuis', texte: 'Il a été modifié ailleurs : voici l’état actuel.' };
+    if (!vue.code && recu && recu.statut === 200) return { fait: false, titre: 'Le choix a changé depuis', texte: 'Il a été modifié ailleurs : voici l’état actuel.' };
     if (recu && recu.statut !== 200 && Object.hasOwn(REFUS, recu.code)) return { fait: false, titre: REFUS[recu.code][0], texte: REFUS[recu.code][1] + groupe };
     return { fait: false, titre: `${nom} non confirmé${e}`, texte: `${recu ? '' : `${non ? 'Elle' : 'Il'} peut encore aboutir. `}${vue.code ? etat(vue.code) : 'Voici l’état actuel.'}` };
   }
