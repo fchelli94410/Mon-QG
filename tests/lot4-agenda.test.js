@@ -159,6 +159,6 @@ test('AG-X plafonds de lignes du lot 4 (700 ; index.js 820) et api/home.js incha
   assert.ok(lignes('api/_coeur/index.js') <= 820);
   const git = (...a) => execFileSync('git', a, { cwd: new URL('.', RACINE), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   let avant;
-  try { avant = git('rev-parse', '085d21ea:api/home.js'); } catch { tt.skip('git ou le commit de départ absent'); return; } // 23/12 : seuil de recouvrement (action 53) ; 22/12 : D7 op=tri ; 22/12 : D479 op garde quoi=robots-pc ; 22/12 : op=papiers-a-valider et op=papier-image (action 14) ; 17/12 : D420 op garde quoi=chiffres-prets ; 15/12 : D241 op=registre-ligne ; D225 op=a-toi ; D216 routes des boutons des points ; D208 entrées de la revue unique ; 09/12 : home.js changé hors lot (copie datée des écrans, D43 ; aiguillage /compta, D47)
+  try { avant = git('rev-parse', '966d2cac:api/home.js'); } catch { tt.skip('git ou le commit de départ absent'); return; } // 23/12 : seuil de recouvrement (action 53) ; 22/12 : D7 op=tri ; 22/12 : D479 op garde quoi=robots-pc ; 22/12 : op=papiers-a-valider et op=papier-image (action 14) ; 17/12 : D420 op garde quoi=chiffres-prets ; 15/12 : D241 op=registre-ligne ; D225 op=a-toi ; D216 routes des boutons des points ; D208 entrées de la revue unique ; 09/12 : home.js changé hors lot (copie datée des écrans, D43 ; aiguillage /compta, D47)
   assert.equal(git('hash-object', 'api/home.js'), avant);
 });

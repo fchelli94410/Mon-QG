@@ -14,6 +14,7 @@ import { calculerChiffres, projeter } from '../api/_lmnp.js';
 import { verifierDeficitsPreremplis } from '../api/_declaration_controles.js';
 import { comparerCases } from '../api/_comparer_cases.js';
 import { liasseSociete } from '../api/_liasse_is.js';
+import { caseDRI } from '../api/_dri3916.js';
 import { blocStatut } from '../api/_compta_bilan.js';
 import { NOMS_REGLES, reglesAVerifier } from '../api/_veille.js';
 import { defautsConfig, reglesDe, seuilsDansCode, valeursDe } from './aide-regles-fiscales.js';
@@ -47,7 +48,6 @@ const EXCEPTIONS = [
   ['api/_bilan_nuit.js', 'delaiArchivesMs = 20000', TECHNIQUE],
   ['api/_compta_garde.js', 'PLAFOND_MESURE = 200000', TECHNIQUE],
   ['api/_controle_quotidien.js', '2000-03-02 Leroy Merlin 12,50 €', 'ticket témoin inventé du contrôle quotidien'], // inventé
-  ['api/_dri3916.js', 'dividendes au-delà de 10 % du capital', 'cotisations sociales des dividendes : texte officiel pas encore lu, à passer en config avec son article'],
   ['api/_ecritures.js', '5 % du bénéfice tant que la réserve légale', SOCIETES],
   ['api/_ecritures.js', 'la réserve légale est sous 10 % du capital', SOCIETES],
   ['api/_faits.js', 'PLAFOND = 50000', TECHNIQUE],
@@ -141,6 +141,7 @@ test('déficits de location meublée : dix ans, chaque calcul garde son sens (N-
 });
 
 test('textes : écrits depuis la config, mot pour mot comme avant', () => {
+  assert.match(caseDRI(undefined, {}).points.map((/** @type {any} */ x) => x.detail).join(), /DSAA = dividendes au-delà de 10 % du capital \(/);
   const noms = controlesSeuils({ recettesMeublees: 2300001 }).map((x) => x.nom).join('\n');
   assert.match(noms, /> 23 000 € : LMP impossible à exclure/); assert.match(noms, /abaissé la limite à 90 nuits \(loi du 19\/11\/2024\)/); assert.match(noms, /au-dessus du seuil de 5 000 € ;/);
   assert.deepEqual([NOMS_REGLES.deduction10, NOMS_REGLES.seuilRecouvrementIR, NOMS_REGLES.seuilRecouvrementPS], ['déduction de 10 %', 'seuil de 61 € (impôt)', 'seuil de 61 € (prélèvements sociaux)']);

@@ -10,7 +10,7 @@ const JOUR = 86400000;
 // dans la règle elle-même, au moment d'afficher (action 53, 23/12)
 export const NOMS_REGLES = {
   baremeIR: 'barème de l’impôt', get deduction10() { return `déduction de ${tauxFiscal('deduction10', 'taux')}`; }, revenusFonciers2044: 'déclaration 2044', formulairesRSI: 'formulaires 2033',
-  impotSocietes: 'taux de l’IS', reportDeficitsIS: 'report des déficits IS', get seuilRecouvrementIR() { return `seuil de ${eurosFiscaux('seuilRecouvrementIR', 'montant')} (impôt)`; }, pfu: 'flat tax (PFU)',
+  impotSocietes: 'taux de l’IS', reportDeficitsIS: 'report des déficits IS', cotisationsDividendes: 'dividendes du gérant soumis à cotisations', get seuilRecouvrementIR() { return `seuil de ${eurosFiscaux('seuilRecouvrementIR', 'montant')} (impôt)`; }, pfu: 'flat tax (PFU)',
   prelevementsFonciers: 'prélèvements sociaux fonciers', get seuilRecouvrementPS() { return `seuil de ${eurosFiscaux('seuilRecouvrementPS', 'montant')} (prélèvements sociaux)`; }, deficitFoncier: 'déficit foncier',
   amendesComptesEtranger: 'amendes comptes à l’étranger', casesDeficitsLMNP: 'cases des déficits LMNP (5GA à 5GJ)',
   acomptesIS: 'acomptes de l’impôt sur les sociétés', regimeSimplifie: 'plafonds du réel simplifié', prelevementsSociauxLMNP: 'prélèvements sociaux de la location meublée',
