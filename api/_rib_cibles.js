@@ -10,9 +10,11 @@
 import { createRequire } from 'node:module';
 import { LMNP, IDS_SOCIETES, RE_ID_SOCIETE } from './_config.js';
 import { cleMarchand } from './_marchands.js';
-import { reDuBien } from './_rapprochement.js';
+import { PriveNonLu } from './_prive.js';
 
 const req = createRequire(import.meta.url);
+/** Expression d'un bien ; PC sans jeu privé (lot 72i) : null, le nom du bien compte seul. @param {any} b */
+const reLue = (b) => { try { return b.reconnaitre; } catch (e) { if (e instanceof PriveNonLu) return null; throw e; } };
 const plat = (/** @type {any} */ s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Réglages lus et compilés : comptes avec cibleRib, règles, biens. @param {any} [brut] config/comptes.json (tests) */
@@ -42,7 +44,7 @@ export function entiteDecision(raison, biens) {
     const mots = plat(m[1]).split(/[^a-z0-9]+/).filter(Boolean), texte = ` ${mots.join(' ')} `;
     const contient = (/** @type {string} */ x) => { const p = plat(x).split(/[^a-z0-9]+/).filter(Boolean).join(' '); return !!p && texte.includes(` ${p} `); };
     const motEntier = (/** @type {RegExp} */ re) => new RegExp(`(?:^|[^a-z0-9])(?:${re.source})(?![a-z0-9])`, 'i').test(texte);
-    const trouves = biens.filter((b) => contient(b.nomCourt) || contient(b.id) || ((re) => re && motEntier(re))(reDuBien(b))); // PC sans jeu privé (lot 72i) : nom du bien seul ; rien de reconnu = pas de cible, donc refus
+    const trouves = biens.filter((b) => contient(b.nomCourt) || contient(b.id) || ((re) => re && motEntier(re))(reLue(b))); // rien de reconnu = pas de cible, donc refus
     return { entite: 'lmnp', bien: trouves.length === 1 ? trouves[0].id : '' };
   }
   const m2 = RE_ID_SOCIETE.exec(t);
