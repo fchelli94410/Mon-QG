@@ -14,6 +14,7 @@ import { acces, siLu, poser, garder, jeuEmploye, dire, PRIVES } from '../api/_pr
 import { configLue } from './aide-reglages-prives.js';
 import { preparer, relire, construire, aRemplir, introuvables, pourEssais } from '../scripts/reglages-prives.mjs';
 import { sansEffet } from '../scripts/cadence.mjs';
+import { ecartsFec } from '../compta/preuves/ecarts.js';
 
 const lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
 const CLAIR = { version: 1, an1: { revenu: 11, detail: [1, null] }, societe: { nom: 'Exemple', capital: 22 }, bareme: [[null, 3]] };
@@ -379,4 +380,9 @@ test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cum
   assert.equal(annees[annees.length - 1].cumulFin, i.total.amortFin);
   assert.equal(e.cumulOuverture.total.differes39C, annees[annees.length - 1].H);
   assert.equal(c2(Object.values(e.deduitsHistorique.repartitionDecidee.differeFin2025).reduce((s, x) => s + /** @type {number} */ (x), 0)), annees[annees.length - 1].H);
+});
+
+test('72f-3 : décisions sur les écarts non lues : arrêt, jamais « aucune décision »', () => {
+  const p = { 'd.json': { empreinte: 'a'.repeat(64), chemins: ['decisions'] } }, decisions = siLu(() => garder('d.json', { decisions: null }, p).decisions);
+  assert.throws(() => ecartsFec({ fec: [], lignes: [], pieces: [], liens: [], cfg: {}, an: 2025, decisions }), /réglage privé non lu : d\.json › decisions/);
 });
