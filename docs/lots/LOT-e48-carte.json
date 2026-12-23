@@ -5,9 +5,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "44272c493f6c1119f9b97f5334067102337377b6",
-  "relu": "f70b4d4a345d58e9f9f433d648abcc04eb71dfa4",
+  "relu": "d3ac355f0f53627956801a9097afbfced420e0a9",
   "rapport": "docs/lots/LOT-e48-carte-relecture.md",
-  "rapport_sha256": "531a44f60bd5517fb0ce1ef5c70db0539a068cedd475e09d0cc51dc57ac3e6e6",
+  "rapport_sha256": "33e33c593b7c7c141c2ecd1c5e1fd17c55e87c3e9cb838a8db6d7e2da119fdb4",
   "regles_comptables": "aucune : affichage en lecture seule du classement existant (compta/preuves/preuve-case.js, lot e48-calc) ; seul déclassement prudent ajouté (part sans compte jamais juste, case non juste au calcul à prouver), aucune règle comptable ni montant changé",
   "maquettes": "aucune page public/*.html nouvelle : carte dans l'Accueil de /compta, maquette /mnt/project-files/etape-48/maquette-compta-cases-prouvees.png validée par Franck le 23/12",
   "fin": {
@@ -111,7 +111,7 @@
       "donnee_absente": "E48K-4 : aucune liasse = « pas de liasse rangée » ; E48K-1 : document absent = à prouver ; E48K-6 : case absente du jeu = à prouver"
     },
     "controle_en_ligne": "Après la mise en ligne : GET /api/compta-etat?s=CHELSY&an=2025&vue=cases-prouvees et s=FCI, lecture seule : compteurs (somme = 360), a_jour, taille de la réponse ; rien modifié ni envoyé.",
-    "tests": "tests/e48-carte.test.js (9 tests, données inventées) ; npm test complet avant l'envoi en recette",
-    "retour_arriere": "git revert des commits 01693b56 et f70b4d4a (fiche à part) ; aucune donnée écrite en base"
+    "tests": "tests/e48-carte.test.js (9 tests, données inventées) ; npm test complet : 1 échec (D108, style des dépliants) corrigé au commit d3ac355f, test relancé seul vert ; tests d'écran lancés avant l'envoi",
+    "retour_arriere": "git revert des commits 01693b56, f70b4d4a et d3ac355f (fiche à part) ; aucune donnée écrite en base"
   }
 }
