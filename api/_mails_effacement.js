@@ -1,6 +1,6 @@
 // Effacement des vieilles copies de mails sans dossier (lot mails-vieux-1, 23/12/2026, Franck : « virer un maximum de mails »), demandé par le
 // robot « Sauvegarde de la base » seulement (api/_mails_retrait.js garde la porte), après copie complète et essai réussis. Outlook est lu, jamais modifié.
-//  - etape=citations&morceau=0..9 : ce qui cite un mail (tâches, relances, questions, fiches, réglages…), complété par Outlook quand l'identifiant
+//  - etape=citations&morceau=0..12 : ce qui cite un mail (tâches, relances, questions, fiches, réglages…), complété par Outlook quand l'identifiant
 //    est ancien (il change quand le mail change de dossier) ou que seul le numéro du message est connu ; non résolu = gardé par son titre ;
 //  - etape=compter-copies : combien seraient effacées parmi les identifiants reçus (rien n'est écrit) ;
 //  - etape=effacer : une page d'Outlook relue à l'instant ; seuls les mails vus dans un dossier ordinaire sont donnés à la base.
@@ -10,7 +10,7 @@ import { surs } from './_mails_retrait.js';
 import { REGLAGE } from './_mails_texte.js';
 
 export const ETAPES = ['citations', 'compter-copies', 'effacer'];
-export const MORCEAUX = 10;
+export const MORCEAUX = 13;
 const PAQUET = 100, PAGE = 300;
 export const COMPTES = ['trouves', 'lies', 'envoyes', 'sans_marque', 'attente', 'cites', 'jumelles', 'effaces', 'base'];
 const JETON = /^A[AQ](Mk|kA|Qk)[\w=-]{40,}$/;
@@ -23,7 +23,7 @@ async function rpc(base, f, body) {
   try { return await un(); } catch { return un().catch((/** @type {any} */ e) => { throw new Error('base : ' + ((/mémoire (\d+)/.exec(String(e && e.message)) || [])[1] || 'muette')); }); }
 }
 /**
- * Conversations d'Outlook pour d'anciens identifiants ou des numéros de message ; null = pas trouvé (peut-être déplacé), jamais « effacé ».
+ * Identifiants fixes et conversations d'Outlook pour d'anciens identifiants ou des numéros de message ; null = pas trouvé (peut-être déplacé), jamais « effacé ».
  * Outlook sans réponse pour un seul d'entre eux = arrêt. @param {string} at @param {{ id?: string, numero?: string }[]} l @returns {Promise<(string[] | null)[]>}
  */
 export async function conversations(at, l, fin = Date.now() + 40000) {
@@ -34,18 +34,19 @@ export async function conversations(at, l, fin = Date.now() + 40000) {
   for (let reste = l.map((_, i) => i); reste.length; reste = reste.filter((i) => out[i] === undefined)) {
     if (Date.now() + pause > fin) throw new Error('Outlook : citations non lues');
     if (pause) await attendre(pause);
-    pause = 1000;
+    let attente = 0, vus = 0;
     const d = await appel(at, G + '/$batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: reste.slice(0, 20).map((i) => ({ id: String(i), method: 'GET', url: adresse(l[i]), headers: { Prefer: FIXE } })) }) }, fin);
     for (const r of Array.isArray(d.responses) ? d.responses : []) {
       const i = Number(r.id), b = r.body || {}, x = l[i];
       if (!x || out[i] !== undefined) continue;
       if (r.status === 200) {
         const m = x.id ? [b] : b.value;
-        if (!Array.isArray(m) || !m.every((y) => y && typeof y.conversationId === 'string')) throw new Error('Outlook : citation illisible');
-        out[i] = m.length ? m.map((y) => y.conversationId) : null; pause = 0;
-      } else if (r.status === 404 || (r.status === 400 && x.id)) { out[i] = null; pause = 0; } // 400 : identifiant coupé ou d'une autre boîte
-      else pause = Math.max(pause, 1000 * (Number((r.headers || {})['Retry-After']) || 1));
+        if (!Array.isArray(m) || !m.every((y) => y && typeof y.conversationId === 'string' && idFixeValable(y.id))) throw new Error('Outlook : citation illisible');
+        out[i] = m.length ? m.flatMap((y) => [y.id, y.conversationId]) : null; vus++;
+      } else if (r.status === 404 || (r.status === 400 && x.id)) { out[i] = null; vus++; } // 400 : identifiant coupé ou d'une autre boîte
+      else attente = Math.max(attente, 1000 * (Number((r.headers || {})['Retry-After']) || 1));
     }
+    pause = attente || (vus ? 0 : 1000); // un seul refus dans le lot : l'attente demandée est respectée
   }
   return /** @type {(string[] | null)[]} */ (out);
 }
@@ -55,15 +56,15 @@ async function citations(base, at, morceau) {
   const l = await rpc(base, 'qg_mails_cites', { morceau }), textes = (/** @type {any} */ t) => Array.isArray(t) && t.every((x) => typeof x === 'string');
   if (!Array.isArray(l) || !l.every((x) => x && typeof x.t === 'string' && textes(x.jetons) && textes(x.numeros) && textes(x.titres))) throw new Error('base : citations illisibles');
   const jetons = new Set(l.flatMap((x) => x.jetons.filter((/** @type {string} */ j) => JETON.test(j))));
-  // à chercher dans Outlook : anciens identifiants ; numéros de message, sauf si la même ligne donne la conversation
+  // à chercher dans Outlook : anciens identifiants et numéros de message ; identifiant abîmé = non résolu, gardé par son titre
   const cherches = new Map(), lignes = l.map((x) => ({ x, cles: [
-    ...x.jetons.filter((/** @type {string} */ j) => /^A[AQ]Mk/.test(j)).map((/** @type {string} */ id) => ({ id })),
-    ...(x.jetons.some((/** @type {string} */ j) => /^A[AQ]Qk/.test(j)) ? [] : x.numeros.map((/** @type {string} */ numero) => ({ numero })))].map((c) => { const k = JSON.stringify(c); cherches.set(k, c); return k; }) }));
+    ...x.jetons.filter((/** @type {string} */ j) => /^A[AQ]Mk/.test(j) && JETON.test(j)).map((/** @type {string} */ id) => ({ id })),
+    ...x.numeros.map((/** @type {string} */ numero) => ({ numero }))].map((c) => { const k = JSON.stringify(c); cherches.set(k, c); return k; }) }));
   const cles = [...cherches.keys()], rendus = await conversations(at, cles.map((k) => cherches.get(k))), par = new Map(cles.map((k, i) => [k, rendus[i]]));
   for (const c of rendus) for (const j of c || []) jetons.add(j);
   const titres = new Set(), n = { non_resolus: 0, sans_titre: 0, sans_titre_suivi: 0 };
   for (const { x, cles: k } of lignes) {
-    if (!k.some((c) => par.get(c) === null)) continue;
+    if (!k.some((c) => par.get(c) === null) && x.jetons.every((/** @type {string} */ j) => JETON.test(j))) continue;
     n.non_resolus++;
     const t = x.titres.map(sujet).filter((/** @type {string} */ s) => s.length >= 10);
     for (const s of t) titres.add(s.slice(0, 500));

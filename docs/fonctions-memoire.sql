@@ -215,24 +215,27 @@ AS $function$
 declare
   r jsonb;
 begin
-  if morceau is null or morceau not between 0 and 9 then raise exception 'morceau refusé' using errcode = '22023'; end if;
+  if morceau is null or morceau not between 0 and 12 then raise exception 'morceau refusé' using errcode = '22023'; end if;
   with l as (
-    select 'taches' as t, to_jsonb(x) as j from public.qg_taches x where morceau = 0
-    union all select 'relances', to_jsonb(x) from public.qg_relances x where morceau = 0
-    union all select 'questions', to_jsonb(x) from public.qg_questions x where morceau = 0
-    union all select 'historique', to_jsonb(x) from public.qg_historique x where morceau = 0
-    union all select 'suivis', to_jsonb(x) from public.qg_mails_suivis x where morceau = 0
-    union all select 'dossiers', to_jsonb(x) from public.qg_dossiers x where morceau = 0
-    union all select 'pieces', to_jsonb(x) from public.qg_pieces x where morceau = 0
-    union all select 'discussions', to_jsonb(x) from public.qg_discussions x where morceau = 0
-    union all select 'memoire', to_jsonb(x) - 'tsv' from public.qg_memoire x where morceau = 1 and x.source in ('fiche', 'tache', 'journal', 'relance', 'discussion')
-    union all select 'etat', to_jsonb(x) from public.qg_etat x where morceau > 1 and (hashtext(x.cle) & 7) = morceau - 2 and x.cle not like 'cache-robot:%' and x.cle not like 'listefichiers%'
-  ), v as materialized (select l.t, l.j, l.j::text as x from l
+    select 'taches' as t, to_jsonb(x) as j from public.qg_taches x where morceau < 4
+    union all select 'relances', to_jsonb(x) from public.qg_relances x where morceau < 4
+    union all select 'questions', to_jsonb(x) from public.qg_questions x where morceau < 4
+    union all select 'historique', to_jsonb(x) from public.qg_historique x where morceau < 4
+    union all select 'suivis', to_jsonb(x) from public.qg_mails_suivis x where morceau < 4
+    union all select 'dossiers', to_jsonb(x) from public.qg_dossiers x where morceau < 4
+    union all select 'pieces', to_jsonb(x) from public.qg_pieces x where morceau < 4
+    union all select 'discussions', to_jsonb(x) from public.qg_discussions x where morceau < 4
+    union all select 'memoire', to_jsonb(x) - 'tsv' from public.qg_memoire x where morceau = 4 and x.source in ('fiche', 'tache', 'journal', 'relance', 'discussion')
+    union all select 'etat', to_jsonb(x) from public.qg_etat x where morceau > 4 and (hashtext(x.cle) & 7) = morceau - 5 and x.cle not like 'cache-robot:%' and x.cle not like 'listefichiers%'
+  ), v as materialized (select l.t, l.j, l.j::text as x from l where morceau > 3 or (hashtext(l.j::text) & 3) = morceau -- petites tables en 4 parts : Outlook a le temps de répondre
   ), c as (
     select v.t, v.j,
-      array(select distinct replace(replace(replace(g[1], '%3D', '='), '%2B', '_'), '%2F', '-') from regexp_matches(v.x, 'A[AQ](?:Mk|kA|Qk)[A-Za-z0-9_=%+/-]{40,}', 'g') g) as jetons,
-      array(select distinct coalesce(g[1], g[2]) from regexp_matches(v.x, '(?<![\w-])(?:envoi|mail|outlook|echeance|attente):<?([^<>"\s:\\]+@[^<>"\s:\\]+)|"(?:mail_internet_id|internet_id|internetMessageId|imid)": "<?([^<>"\s\\]+@[^<>"\s\\]+)', 'g') g) as numeros
-    from v where v.x ~ 'A[AQ](Mk|kA|Qk)[A-Za-z0-9_=%+/-]{40}|(envoi|mail|outlook|echeance|attente):<?[^<>"\s:]+@|"(mail_internet_id|internet_id|internetMessageId|imid)": "[^"]+@'
+      -- identifiant décodé comme Outlook l'écrit : « / » devient « - », « + » devient « _ » ; la suite d'une adresse est ôtée
+      array(select distinct translate(regexp_replace(regexp_replace(regexp_replace(regexp_replace(g[1], '(/(attachments|messages|\$value)|%26|%3F).*$', '', 'i'), '%3D', '=', 'gi'), '%2B', '_', 'gi'), '%2F', '-', 'gi'), '/+', '-_')
+        from regexp_matches(v.x, 'A[AQ](?:Mk|kA|Qk)[A-Za-z0-9_=%+/$-]{40,}', 'g') g) as jetons,
+      -- numéro de message : entre chevrons juste après « : » ou un guillemet, ou nu après un préfixe ou une clé connus (jamais « Paul <adresse> »)
+      array(select distinct coalesce(g[1], g[2], g[3]) from regexp_matches(v.x, '[:"]<([^<>"\s\\]+@[^<>"\s\\]+)>|(?<![\w-])(?:envoi|mail|outlook|echeance|attente|rdv|lire|envoi-tache|envoi-attente):([^<>"\s:\\]+@[^<>"\s:\\]+)|"(?:mail_internet_id|internet_id|internetMessageId|imid|message|mail_id|ferme_par)": "([^<>"\s\\]+@[^<>"\s\\]+)', 'g') g) as numeros
+    from v where v.x ~ 'A[AQ](Mk|kA|Qk)[A-Za-z0-9_=%+/-]{40}' or v.x like '%@%'
   )
   select coalesce(jsonb_agg(jsonb_build_object('t', c.t, 'jetons', c.jetons, 'numeros', c.numeros,
     'titres', array(select distinct q #>> '{}' from (select jsonb_path_query(c.j, '$.**.titre') union all select jsonb_path_query(c.j, '$.**.objet')) z(q) where jsonb_typeof(q) = 'string'))), '[]'::jsonb)
@@ -259,8 +262,8 @@ begin
   end if;
   if coalesce(cardinality(ids), 0) > 1000 then raise exception 'trop de mails' using errcode = '22023'; end if;
   if cites is null or titres is null then raise exception 'citations absentes' using errcode = '22023'; end if;
-  select least(limite, min(r.envoye_le)::timestamptz - interval '3 days') into borne from public.qg_relances r where r.statut = 'ouverte';
-  select replace(replace(replace(coalesce(string_agg(x, ' '), ''), '%3D', '='), '%2B', '_'), '%2F', '-') into vives from (
+  select least(limite, min(r.envoye_le)::timestamptz - interval '3 days', min(r.cree_le) - interval '3 days') into borne from public.qg_relances r where r.statut = 'ouverte';
+  select regexp_replace(regexp_replace(regexp_replace(coalesce(string_agg(x, ' '), ''), '%3D', '=', 'gi'), '%2B', '_', 'gi'), '%2F', '-', 'gi') into vives from (
     select to_jsonb(a)::text as x from public.qg_taches a union all select to_jsonb(b)::text from public.qg_relances b union all select to_jsonb(c)::text from public.qg_questions c) z;
   select array(select distinct s from (select regexp_replace(lower(trim(u)), '^((re|tr|fw|fwd)\s*:\s*)+', '') as s from unnest(titres) u) y where length(s) >= 10) into sujets;
   with choix as (
@@ -270,7 +273,7 @@ begin
       or exists (select 1 from unnest(sujets) s where v.sujet = s or strpos(v.sujet, s) > 0 or (length(v.sujet) >= 10 and strpos(s, v.sujet) > 0)) then 'cites'
     when exists (select 1 from public.qg_memoire j where j.quand = v.quand and j.id <> v.id and j.fiche_id is not null and coalesce(j.meta->>'conv', '') = v.conv) then 'jumelles' end as raison
   from (select m.*, coalesce(m.meta->>'conv', '') as conv, regexp_replace(lower(trim(coalesce(m.titre, ''))), '^((re|tr|fw|fwd)\s*:\s*)+', '') as sujet
-    from public.qg_memoire m where m.id = any(array(select 'mail:' || x from unnest(ids) x)) and m.source in ('mail_recu', 'mail_envoye') and m.quand < limite) v
+    from public.qg_memoire m where m.id = any(array(select 'mail:' || x from unnest(ids) x)) and m.source in ('mail_recu', 'mail_envoye') and m.quand < limite offset 0) v -- offset 0 : titre préparé une seule fois par ligne
   ), efface as (
     -- conditions répétées sur la ligne elle-même : un dossier lié au même instant est revu après l'attente du verrou
     delete from public.qg_memoire m using choix c where ecrire and c.id = m.id and c.raison is null and m.fiche_id is null and m.meta->>'texte_retire' = 'true'

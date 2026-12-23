@@ -2,7 +2,7 @@
 // Appelé par scripts/retrait-mails.mjs, choix « effacement » du robot de sauvegarde : liste des citations → essai sur la base jetable → retrait du
 // texte → compte à blanc dans la vraie base, comparé à l'essai sorte par sorte → effacement, page par page, chaque mail relu dans Outlook → nouveau
 // compte. Le moindre doute arrête ; un arrêt en route laisse une base juste. Journal public : des nombres seulement.
-const MORCEAUX = 10, SORTES = ['lies', 'envoyes', 'sans_marque', 'attente', 'cites', 'jumelles'], COMPTES = ['trouves', ...SORTES, 'effaces', 'base'];
+const MORCEAUX = 13, SORTES = ['lies', 'envoyes', 'sans_marque', 'attente', 'cites', 'jumelles'], COMPTES = ['trouves', ...SORTES, 'effaces', 'base'];
 const mo = (/** @type {number} */ n) => (n / 1e6).toFixed(1) + ' Mo';
 const nombres = (/** @type {any} */ r, /** @type {string[]} */ champs) => { if (!r || !champs.every((k) => Number.isInteger(r[k]))) throw new Error('réponse sans nombres'); return r; };
 const textes = (/** @type {any} */ l) => { if (!Array.isArray(l) || !l.every((x) => typeof x === 'string')) throw new Error('citations illisibles'); return l; };
@@ -43,7 +43,7 @@ export async function effacement(e, debut, citations, { demander, dire = (/** @t
   try {
     do {
       if (n.pages >= 2000) throw new Error('Outlook : trop de pages');
-      if (n.pages && n.pages % 20 === 0) { // ce qui a été cité depuis le début ; jamais moins que la première liste
+      if (n.pages % 20 === 0) { // avant la première page aussi : ce qui a été cité depuis le début ; jamais moins que la première liste
         const neuf = await lireCitations(debut, demander, () => {});
         c = { cites: [...new Set([...c.cites, ...neuf.cites])], titres: [...new Set([...c.titres, ...neuf.titres])] };
       }

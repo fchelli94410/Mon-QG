@@ -44,13 +44,16 @@ const paquet = (/** @type {(id: string, url: string) => any} */ f) => (/** @type
 test('conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt', async () => {
   let tour = 0; const urls = /** @type {string[]} */ ([]);
   const r = await avec(paquet((id, url) => { urls.push(url); if (id === '0' && !tour++) return { status: 429, headers: { 'Retry-After': '0.01' } };
-    return id === '0' ? { status: 200, body: { conversationId: CONV(0) } } : id === '1' ? { status: 404 } : id === '2' ? { status: 400 } : id === '3' ? { status: 200, body: { value: [{ conversationId: CONV(3) }, { conversationId: CONV(4) }] } } : { status: 200, body: { value: [] } }; }),
+    return id === '0' ? { status: 200, body: { id: ID(0), conversationId: CONV(0) } } : id === '1' ? { status: 404 } : id === '2' ? { status: 400 } : id === '3' ? { status: 200, body: { value: [{ id: ID(3), conversationId: CONV(3) }, { id: ID(4), conversationId: CONV(4) }] } } : { status: 200, body: { value: [] } }; }),
   () => conversations('j', [{ id: VIEIL(0) }, { id: VIEIL(1) }, { id: VIEIL(2) }, { numero: "a'b@x.invalid" }, { numero: 'c@x.invalid' }]));
-  assert.deepEqual(r, [[CONV(0)], null, null, [CONV(3), CONV(4)], null]); assert.ok(urls.some((u) => u.includes("internetMessageId eq '<a''b@x.invalid>'")));
+  assert.deepEqual(r, [[ID(0), CONV(0)], null, null, [ID(3), CONV(3), ID(4), CONV(4)], null]); assert.ok(urls.some((u) => u.includes("internetMessageId eq '<a''b@x.invalid>'")));
   await assert.rejects(avec(paquet(() => ({ status: 503 })), () => conversations('j', [{ id: VIEIL(0) }], Date.now() + 300)), /citations non lues/);
   await assert.rejects(avec(paquet(() => ({ status: 400 })), () => conversations('j', [{ numero: 'c@x.invalid' }], Date.now() + 300)), /citations non lues/);
   await assert.rejects(avec(paquet(() => ({ status: 200, body: {} })), () => conversations('j', [{ id: VIEIL(0) }])), /illisible/);
   assert.deepEqual(await conversations('j', []), []);
+  // un refus au milieu du lot : l'attente demandée est respectée même si les autres ont répondu
+  const quand = /** @type {number[]} */ ([]); let n = 0;
+  await avec((u, o) => { quand.push(Date.now()); n++; return paquet((id) => (id === '0' && n === 1 ? { status: 429, headers: { 'Retry-After': '0.3' } } : { status: 404 }))(u, o); }, () => conversations('j', [{ id: VIEIL(0) }, { id: VIEIL(1) }])); assert.equal(quand.length, 2); assert.ok(quand[1] - quand[0] >= 290);
 });
 
 const BON = { repository: 'a/b', job_workflow_ref: 'a/b/.github/workflows/sauvegarde.yml@refs/heads/main', event_name: 'workflow_dispatch' };
@@ -58,12 +61,12 @@ const jeton = (/** @type {any} */ p) => ({ method: 'POST', headers: { authorizat
 const porte = (/** @type {string} */ etape, /** @type {any} */ body, /** @type {any} */ base, req = jeton(BON)) => mailsRetrait(new URLSearchParams({ etape }), { ...req, body: { debut: new Date().toISOString(), ...body } }, { jeton: async () => 'j', base });
 test('citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement', async () => {
   const lignes = [{ t: 'taches', jetons: [VIEIL(1)], numeros: [], titres: ['RE: Votre devis de toiture', 'court'] }, { t: 'questions', jetons: [VIEIL(1)], numeros: [], titres: ['court'] }, { t: 'etat', jetons: [VIEIL(1)], numeros: [], titres: [] },
-    { t: 'relances', jetons: [CONV(5)], numeros: ['n@x.invalid'], titres: ['Pas à chercher'] }, { t: 'etat', jetons: [ID(7), VIEIL(2), 'AAkAcourt'], numeros: [], titres: ['Mail retrouvé ailleurs'] }];
+    { t: 'relances', jetons: [CONV(5)], numeros: ['n@x.invalid'], titres: ['Numéro d’un autre mail'] }, { t: 'etat', jetons: [ID(7), VIEIL(2)], numeros: [], titres: ['Mail retrouvé ailleurs'] }, { t: 'etat', jetons: ['AAkA%abimé'], numeros: [], titres: ['Identifiant abîmé'] }];
   const demandes = /** @type {any[]} */ ([]);
-  const r = await avec(paquet((_, url) => (url.includes(VIEIL(2)) ? { status: 200, body: { conversationId: CONV(2) } } : { status: 404 })), () => porte('citations', { morceau: 3 }, async (/** @type {string} */ ch, /** @type {any} */ o) => { demandes.push([ch, o.body]); return lignes; }));
+  const r = await avec(paquet((_, url) => (url.includes(VIEIL(2)) ? { status: 200, body: { id: ID(2), conversationId: CONV(2) } } : { status: 404 })), () => porte('citations', { morceau: 3 }, async (/** @type {string} */ ch, /** @type {any} */ o) => { demandes.push([ch, o.body]); return lignes; }));
   assert.deepEqual(demandes, [['rpc/qg_mails_cites', { morceau: 3 }]]);
-  assert.deepEqual({ ...r, jetons: r.jetons.sort() }, { ok: true, lignes: 5, jetons: [VIEIL(1), VIEIL(2), CONV(5), ID(7), CONV(2)].sort(), titres: ['votre devis de toiture'], non_resolus: 3, sans_titre: 2, sans_titre_suivi: 1 });
-  for (const morceau of [undefined, -1, 10, 1.5]) await assert.rejects(porte('citations', { morceau }, async () => []), /morceau refusé/);
+  assert.deepEqual({ ...r, jetons: r.jetons.sort() }, { ok: true, lignes: 6, jetons: [VIEIL(1), VIEIL(2), CONV(5), ID(7), ID(2), CONV(2)].sort(), titres: ['votre devis de toiture', 'numéro d’un autre mail', 'identifiant abîmé'], non_resolus: 5, sans_titre: 2, sans_titre_suivi: 1 });
+  for (const morceau of [undefined, -1, 13, 1.5]) await assert.rejects(porte('citations', { morceau }, async () => []), /morceau refusé/);
   for (const x of [null, [{ t: 'a' }], [{ t: 'a', jetons: [1], numeros: [], titres: [] }]]) await assert.rejects(porte('citations', { morceau: 0 }, async () => x), /illisibles/);
   await assert.rejects(porte('citations', { morceau: 0 }, async () => { throw new Error('mémoire 404 Paul Faux'); }), (e) => /base : 404/.test(String(e)) && !/Paul/.test(String(e)));
   for (const e of ['citations', 'compter-copies', 'effacer']) await assert.rejects(porte(e, {}, async () => [], jeton({ ...BON, event_name: 'schedule' })), /réservé/);
@@ -89,7 +92,7 @@ test('effacer par la porte : seuls les mails vus dans un dossier ordinaire parte
 const ZERO = { lies: 0, envoyes: 0, sans_marque: 0, attente: 0, cites: 0, jumelles: 0 };
 test('robot : citations lues morceau par morceau ; aucune, trop sans titre ou réponse sans nombres = rien d’effacé', async () => {
   const dit = /** @type {string[]} */ ([]), lireM = (/** @type {any} */ plus) => lireCitations('d', async (e, c) => { assert.equal(e, 'citations'); return { lignes: 2, jetons: [CONV(c.morceau), CONV(0)], titres: ['titre assez long'], non_resolus: 1, sans_titre: 0, sans_titre_suivi: 0, ...(c.morceau === 4 ? plus : {}) }; }, (t) => dit.push(t));
-  const r = await lireM({}); assert.equal(r.cites.length, 10); assert.deepEqual(r.titres, ['titre assez long']); assert.match(dit.join(), /20 lignes citent un mail, 10 identifiants.*10 pas retrouvées/); assert.doesNotMatch(dit.join(), /AAQk|assez long/);
+  const r = await lireM({}); assert.equal(r.cites.length, 13); assert.deepEqual(r.titres, ['titre assez long']); assert.match(dit.join(), /26 lignes citent un mail, 13 identifiants.*13 pas retrouvées/); assert.doesNotMatch(dit.join(), /AAQk|assez long/);
   await lireM({ sans_titre_suivi: 5 }); await assert.rejects(lireM({ sans_titre_suivi: 6 }), /sans titre : rien n’est effacé/); await assert.rejects(lireM({ non_resolus: 'x' }), /sans nombres/); await assert.rejects(lireM({ jetons: null }), /illisibles/);
   await assert.rejects(lireCitations('d', async () => ({ lignes: 0, jetons: [], titres: [], non_resolus: 0, sans_titre: 0, sans_titre_suivi: 0 }), () => {}), /aucune citation/);
 });
@@ -106,11 +109,11 @@ test('robot : compte à blanc égal à l’essai, sorte par sorte, sinon rien d�
     } }).catch((x) => String(x));
     return { r, vus, envoyes, dit: dit.join('\n') };
   };
-  const bon = await lancer({ lies: 320 }); assert.deepEqual(bon.vus, ['compter-copies', 'compter-copies', 'compter-copies', 'effacer', 'effacer', 'compter-copies', 'compter-copies', 'compter-copies']);
+  const bon = await lancer({ lies: 320 }); assert.deepEqual(bon.vus, ['compter-copies', 'compter-copies', 'compter-copies', ...Array(13).fill('citations'), 'effacer', 'effacer', 'compter-copies', 'compter-copies', 'compter-copies']);
   assert.match(bon.dit, /3000 vieilles copies, 2600 à effacer \(essai : 2600\)/); assert.match(bon.dit, /effacement dans la vraie base : 2600 copies ; 600 mails lus/); assert.match(bon.dit, /nouveau compte : 400 vieilles copies, 0 encore/); assert.doesNotMatch(bon.dit, /AA[kQ]/);
   for (const e of [{ effaces: 2631 }, { trouves: 2969 }, { lies: 321 }, { cites: 79 }, { envoyes: 21 }, { sans_marque: 21 }, { attente: 21 }, { jumelles: 21 }]) { const x = await lancer(e); assert.match(String(x.r), /diffère de l’essai/, JSON.stringify(e)); assert.ok(!x.vus.includes('effacer')); }
   for (const efface of [null, { fait: { ...fait, trouves: 0 } }]) { const x = await lancer({}, { efface }); assert.match(String(x.r), /essai de l’effacement absent/); assert.equal(x.vus.length, 0); }
-  const long = await lancer({}, { pages: 41, parPage: 63 }); assert.equal(long.vus.filter((x) => x === 'citations').length, 20); assert.deepEqual([long.envoyes[19], long.envoyes[20], long.envoyes[40]], [1, 11, 11]); // jamais moins que la première liste
+  const long = await lancer({}, { pages: 41, parPage: 63 }); assert.equal(long.vus.filter((x) => x === 'citations').length, 39); assert.deepEqual([long.envoyes[0], long.envoyes[20], long.envoyes[40]], [14, 14, 14]); // jamais moins que la première liste
   assert.match(String((await lancer({}, { pages: 5 })).r), /plus de copies effacées que prévu/); assert.match(String((await lancer({}, { reste: 100 })).r), /incomplet/);
 });
 
