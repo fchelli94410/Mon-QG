@@ -28,7 +28,7 @@ function plaquette() {
 const run = (/** @type {any} */ j) => casesEntite({ an: AN, cfg: CFG, journal: j, liasse: plaquette(), regles: LIASSE_IS }).cases;
 
 test('E48C-1 : version de la liasse montée ; chaque case porte ses comptes, statuts et montants sans les comptes', () => {
-  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-19');
+  assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-20');
   const j = journal([OUV, OD([L('627000', 1240, 0), L('512000', 0, 1240)]), OD([L('401000', 5000, 0), L('512000', 0, 5000)]), OD([L('606000', 5000, 0), L('401000', 0, 5000)])]);
   const c = run(j);
   const avec = Object.entries(c).filter(([, x]) => Array.isArray(x.comptes));

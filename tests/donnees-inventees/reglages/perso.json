@@ -353,5 +353,8 @@
     "aDeclarer": false
    }
   ]
+ },
+ "releves.paypal.titulaire": {
+  "re": "franck\\s+chelli|chellifranck\\.exemple@exemple\\.org"
  }
 }

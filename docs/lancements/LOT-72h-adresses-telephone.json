@@ -1,0 +1,199 @@
+{
+ "lot": "72h-adresses-telephone",
+ "demande": [
+  "Oui de Franck sur les cartes du 23/12 (9 h 33 et 15 h 58) : « Je retire les noms des autres, tes identifiants de sites, tes adresses mail et ton téléphone. Seul ton nom reste. » Cette partie : ses adresses mail, son téléphone, un numéro de compte et le nom d'un artisan écrits dans config/ ; l'appli et les robots font exactement pareil"
+ ],
+ "existant": "Méthode en ligne et contrôlée (lots 72a à 72f), réutilisée sans changement : config/prives.json, api/_prive.js (poser, garder, siLu), scripts/reglages-prives.mjs, jeu chiffré, jeu inventé. Inventaire du 23/12 à 17 h 15 sur tout config/ : profil.json (téléphone de la signature, boîte du tri, quatre adresses, un repère qui est un morceau d'adresse), boites.json (adresse de rangement et son motif, trois adresses de boîtes, utilisateur IMAP, deux consignes qui citent une adresse), demandes.json (son adresse), perso.json (motif du titulaire PayPal), gestion.json (lien SharePoint qui porte son adresse ; recopié dans public/reglages.js, fichier servi sans connexion), fci.json (numéro d'un compte-titres dans un motif), classement.json (nom d'un artisan : id, libellé et source d'une règle ; repris dans tests/regles-classement.json). api/_config.js en tire huit valeurs au chargement ; api/_tri.js deux motifs au chargement ; api/_boite.js une adresse et un motif au chargement ; api/_sites_preuves.js lit boites.json directement.",
+ "methode": "Comparé : A) remplacer les adresses par des empreintes : les alias « +mot » et les recherches ne marcheraient plus, écarté ; B) variables Vercel : une deuxième mécanique, écarté ; C) retenu, 0 € : les champs en base par la mécanique existante. Fichiers nouveaux : profil (signature.1, adresses.boite, adresses.moi, adresses.reperes.2), boites (rangement.adresse, rangement.adresseMotif, boites.id=… .adresse, .imap.utilisateur, .consigne), demandes (franck.mail), gestion (societes.fci.ecran.lienFraisKm) ; copies complètes nouvelles : perso (+ releves.paypal.titulaire), fci (+ le motif du compte-titres). Les valeurs tirées au chargement passent par siLu : inchangées avec le jeu, arrêt au premier usage sans jeu. verifierBoites accepte un repère vide (null), refuse toujours une adresse absente ou un texte vide. boiteLue lit BOITES de api/_config.js. Le lien SharePoint sort de public/reglages.js : la réponse de la vue « depenses » (après connexion) le donne à l'écran. Artisan : le Classement tourne sans le jeu, donc rien en base ; l'id devient « diag-2 », le motif garde la forme du libellé sans le nom (première lettre et longueur de chaque mot : « \\bd\\w{4} g\\w{6} diag\\b »), la source dit « facture du diagnostiqueur » ; tests/regles-classement.json suit. Il est rapproché par la forme : un autre libellé de même forme serait pris aussi ; aucun n'existe si le Classement rend le même nombre de lignes par compte. scripts/reglages-client.mjs choisit les clés de l'écran avant de les lire et écarte le lien.",
+ "preuve_de_fin": "Essai : réglages vidés plus vrai jeu = fichiers d'avant à l'identique (profil, boites, demandes, perso, gestion, fci) ; huit valeurs de api/_config.js identiques à celles d'avant (source des motifs) ; essai de forme : dans config/ et public/reglages.js, aucune adresse mail hors une liste fermée d'adresses d'envoi de services et d'exemple, aucun numéro de téléphone, aucun lien SharePoint ; aucune valeur du jeu privé de ces fichiers ne se lit ailleurs dans config/ ; suite complète avec le vrai jeu et avec l'exemple, écrans ; en ligne : quatorze fichiers lus au journal, aucun « réglage privé non lu », tri des mails et boîte IMAP lus comme avant, Classement suivant : même nombre de lignes au compte 615200.",
+ "cas_reels": [
+  {
+   "cas": "Mail envoyé par une de ses adresses (alias +mot compris, domaine à lui compris)",
+   "attendu": "reconnu comme venant de lui : jamais à traiter ni à relier, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Mail d'un homonyme ou d'une adresse qui commence comme la sienne",
+   "attendu": "pas reconnu comme lui, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Relance vers sa propre adresse (repère d'adresse)",
+   "attendu": "refusée, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Brouillon de relance d'un dossier : signature",
+   "attendu": "nom puis téléphone, texte identique",
+   "piege": false
+  },
+  {
+   "cas": "Tri des mails : boîte lue, mails de lui à lui-même (deux motifs faits au chargement de api/_tri.js)",
+   "attendu": "mêmes motifs ; sans jeu, le module se charge et s'arrête au premier usage",
+   "piege": true
+  },
+  {
+   "cas": "Boîte IMAP de FCI : connexion avec imap.utilisateur",
+   "attendu": "même utilisateur envoyé au serveur ; mot de passe toujours dans Vercel",
+   "piege": false
+  },
+  {
+   "cas": "Écran des boîtes et réglages : adresse et consigne affichées",
+   "attendu": "textes identiques",
+   "piege": false
+  },
+  {
+   "cas": "Mail transféré à l'adresse de rangement (ou +justif, +docs)",
+   "attendu": "rangé comme avant ; dépôt compté dans les réglages",
+   "piege": false
+  },
+  {
+   "cas": "boiteLue : adresse trouvée lue directement dans boites.json",
+   "attendu": "lit le réglage posé ; sans jeu, arrêt et jamais « boîte non lue »",
+   "piege": true
+  },
+  {
+   "cas": "verifierBoites avec un repère vide, sur un robot sans jeu",
+   "attendu": "pas d'erreur au chargement (sinon tous les robots qui lisent api/_config.js s'arrêtent)",
+   "piege": true
+  },
+  {
+   "cas": "verifierBoites avec une adresse oubliée ou un texte vide",
+   "attendu": "erreur, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Papier à demander à lui-même (demandes.json › franck.mail)",
+   "attendu": "brouillon à son adresse ; sans jeu, arrêt, jamais un brouillon sans destinataire",
+   "piege": true
+  },
+  {
+   "cas": "Relevé PayPal au nom ou à l'adresse du titulaire",
+   "attendu": "lu comme avant ; motif identique",
+   "piege": false
+  },
+  {
+   "cas": "Mois sans relevé du compte-titres de FCI, avec un virement cité",
+   "attendu": "« à vérifier », comme avant ; motif identique",
+   "piege": false
+  },
+  {
+   "cas": "Écran Dépenses de FCI : bouton « Mon outil frais km »",
+   "attendu": "présent après connexion, même lien, donné par la réponse de la vue",
+   "piege": false
+  },
+  {
+   "cas": "Écran Dépenses de Chelsy, sans lien",
+   "attendu": "pas de bouton, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "public/reglages.js ouvert sans connexion",
+   "attendu": "ne porte plus ni adresse ni lien SharePoint",
+   "piege": true
+  },
+  {
+   "cas": "Construction : scripts/reglages-client.mjs et son essai « à jour »",
+   "attendu": "même fichier avec ou sans le vrai jeu",
+   "piege": true
+  },
+  {
+   "cas": "gestion.json et boites.json lus directement par api/_sites.js, _agenda_collecte.js et les robots",
+   "attendu": "aucun ne lit les champs vidés ; essai 72c-6 sans jeu",
+   "piege": false
+  },
+  {
+   "cas": "Ligne de banque du diagnostiqueur (libellé réel, majuscules ou minuscules)",
+   "attendu": "règle « diag-2 », compte 615200, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Libellé voisin : « diagnostic … », autre prénom, « diag bs »",
+   "attendu": "pas pris par « diag-2 » ; « diag-bs » garde sa règle",
+   "piege": true
+  },
+  {
+   "cas": "Un classement déjà rangé cite l'ancien id de règle",
+   "attendu": "le Classement refait remplace le jeu entier ; l'empreinte de classement.json change, donc « classement périmé » jusqu'au passage suivant (normal, déjà vu)",
+   "piege": true
+  },
+  {
+   "cas": "Robots GitHub (Classement, pointage, ohm, dépenses) et robot du PC sans jeu",
+   "attendu": "chargent et rendent la même chose qu'avec le jeu (72c-6)",
+   "piege": false
+  },
+  {
+   "cas": "Essais « autre personne » : config/ remplacée par celle d'un autre",
+   "attendu": "ses adresses remplies gagnent, les chemins privés absents sont ignorés",
+   "piege": true
+  },
+  {
+   "cas": "Essais qui lisent la vraie adresse dans profil.json ou l'écrivent en dur",
+   "attendu": "suivent le jeu employé ; sans la clé, l'exemple inventé, 0 échec",
+   "piege": true
+  },
+  {
+   "cas": "Exemple inventé",
+   "attendu": "adresses en exemple.fr, téléphone fictif réservé, aucun vrai texte (72c-7)",
+   "piege": false
+  },
+  {
+   "cas": "Copie complète nouvelle de perso et fci",
+   "attendu": "anciennes valeurs identiques plus un chemin ; anciennes lignes gardées en base",
+   "piege": false
+  },
+  {
+   "cas": "Un autre fil change un de ces fichiers pendant le lot",
+   "attendu": "comparaison refaite après la dernière fusion",
+   "piege": true
+  },
+  {
+   "cas": "Retour arrière (git revert)",
+   "attendu": "config/ rempli gagne sur le jeu",
+   "piege": false
+  },
+  {
+   "cas": "scripts/preuves-sites.mjs lancé sans jeu (il appelle boiteLue)",
+   "attendu": "s'arrête, comme depuis le lot 72g, jamais « boîte non lue »",
+   "piege": true
+  },
+  {
+   "cas": "Essai de forme : adresse écrite en motif (« \\. »), adresse de service, adresse d'un syndic (société), exemple inventé d'un écran",
+   "attendu": "l'adresse en motif est vue ; seules les adresses de la liste fermée passent",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse coupée ou autre empreinte : 3 essais, puis construction arrêtée, ancienne version gardée",
+  "service_sature": "3 essais de 10 secondes par fichier (quatorze fichiers), puis construction arrêtée, ancienne version gardée",
+  "donnee_absente": "ligne absente : construction arrêtée ; hors de l'appli, repère vide lu : arrêt avec un message sans valeur"
+ },
+ "limites": "L'historique public garde les anciennes valeurs (dit sur la carte). Restent dans config/, volontairement : son prénom, son nom et ses formes collées (compte GitHub, repères sans @), les domaines de ses sociétés, les noms de sociétés et de commerçants imprimés sur les relevés de carte, le nom de la rue d'Arles, les SIREN (publics). Numéros de prêt, de contrat et d'annonce de lmnp : ni montant ni nom, hors du « fini quand » de l'étape 72, signalés au fil sécurité. Hors config/ : adresses écrites dans api/_tri.js, _liens.js, _compta_imap.js (commentaires), scripts/tableau-sites-excel.py, controles-nuit.yml, docs/ et essais : signalés au même fil. L'essai final « 0 montant et 0 nom » est le lot suivant. L'initiale et la longueur des mots de l'artisan restent un indice, sans le nom. Deux commentaires de api/ portent le nom d'une autre personne : signalés au fil sécurité. Les prénoms de la liste des commerçants (classement.json, dépenses privées) sont des libellés de paiement par carte.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "72f en ligne et contrôlée le 23/12 à 17 h (huit fichiers, aucune erreur) ; 72g relue « pro », envoyée en recette à 17 h, à voir en ligne avant d'envoyer ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "à revoir après la dernière fusion ; ce lot part de la tête de recette 460a6b57"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "ajout en base permis par le oui de la carte ; clé de test donnée à la recette ; chiffrement déjà utilisé cinq fois"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "mail à lui pris pour un mail à traiter, ou robot arrêté au chargement : égalité des motifs, essai 72c-6 sans jeu, construction refusée si le jeu manque"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : config/ rempli gagne, les lignes en base restent"
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant (Sonnet), a95a269cb73e75971, 23/12",
+  "verdict": "pro",
+  "avis": "Aucun point bloquant. Remarques prises : écran filtré par clé, siLu sur chaque valeur faite au chargement, preuves-sites sans jeu, adresses écrites en motif, comparaison de la règle ligne par ligne, indices restants dits dans les limites."
+ }
+}

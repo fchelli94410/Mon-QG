@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, installer, JOURNAL, LISTE, RELANCES } from './faux.js';
+import { MOI } from './aide-adresses.js';
 
 process.env.NOTION_TOKEN = 'faux'; process.env.APP_PASSWORD = 'mdp';
 process.env.NOTION_DATA_SOURCE_ID = LISTE; process.env.NOTION_RELANCES_ID = RELANCES; process.env.NOTION_JOURNAL_ID = JOURNAL;
@@ -65,7 +66,7 @@ test('apprentissage : un drapeau sur un mail « À lire » note l’expéditeur 
   await apprendreImportant('Dr.Martin@Clinique.fr', 'Résultats');
   await apprendreImportant('dr.martin@clinique.fr', 'Autre');
   assert.deepEqual(await importantsAppris(), ['dr.martin@clinique.fr']);
-  const r = await apprendreImportant('fchelli@altedis.com', 'moi');
+  const r = await apprendreImportant(MOI, 'moi');
   assert.equal(r.ok, false);
   const regles = [...M.pages.values()].filter((p) => p.parent.data_source_id === JOURNAL && p.properties.Type.select.name === 'Règle');
   assert.equal(regles.length, 1);

@@ -11,6 +11,7 @@ import { debitsSociete, SOCIETES } from '../api/_gestion.js';
 import { feuillePerso } from '../api/_signature.js';
 import { PERSO, LMNP } from '../api/_config.js';
 import { testVraisPerso } from './aide-reglages-prives.js';
+import { PERSO as ADRESSE_PERSO } from './aide-adresses.js';
 
 const MAINTENANT = Date.parse('2026-12-05T12:00:00Z');
 const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
@@ -86,7 +87,7 @@ test('PayPal : le relevé doit être celui de Franck (son nom ou son adresse), j
   const fci = await etatPaypal(2026, { lister: lister1, lire: async () => DOUZE.replace('Franck Chelli', 'Franck Chelli — FCI SAS'), aujourdhui: APRES });
   assert.notEqual(fci.etat, 'lu');
   assert.match(fci.erreur, /société/);
-  const mail = await etatPaypal(2026, { lister: lister1, lire: async () => DOUZE.replace('Franck Chelli', 'chellifranck@gmail.com'), aujourdhui: APRES });
+  const mail = await etatPaypal(2026, { lister: lister1, lire: async () => DOUZE.replace('Franck Chelli', ADRESSE_PERSO), aujourdhui: APRES });
   assert.equal(mail.etat, 'lu');
 });
 

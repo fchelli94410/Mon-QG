@@ -51,7 +51,10 @@ function copie(transformer) {
   }
   // étape 72 : les réglages privés, posés sur config/ par api/_prive.js, sont aussi des réglages : une autre personne a les siens
   const prive = path.join(d, 'api', PRIVE);
-  writeFileSync(prive, JSON.stringify(transformer(JSON.parse(readFileSync(prive, 'utf8')), PRIVE)));
+  const jeu = transformer(JSON.parse(readFileSync(prive, 'utf8')), PRIVE);
+  // lot 72h : un chemin peut nommer une entrée (« boites.id=… ») : il est réécrit comme dans config/prives.json, sinon sa valeur ne serait pas posée
+  for (const x of Object.values(jeu)) x.valeurs = Object.fromEntries(Object.entries(x.valeurs).map(([k, v]) => [transformer(k, PRIVE), v]));
+  writeFileSync(prive, JSON.stringify(jeu));
   return d;
 }
 

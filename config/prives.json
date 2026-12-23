@@ -2,18 +2,19 @@
   "_note": "Étape 72 : réglages privés, hors du dépôt public. Par fichier de config/ : « empreinte » (SHA-256 du texte rangé en base, clé reglages:<fichier>:<empreinte>) et « chemins » (valeurs privées ; valeur null dans le fichier = repère à remplir). Lu par api/_prive.js et scripts/reglages-prives.mjs. Une nouvelle version d'un jeu réunit tous les chemins du fichier, anciens et nouveaux.",
   "fichiers": {
     "perso.json": {
-      "empreinte": "69c6973f4943adbfb24b184d2905459a50ce60bbd033832d09db9ea9b4848cd4",
+      "empreinte": "ffb6b45cda38779bdc523a35acab348f1a19afe810bbfb535499a0b4f42a705e",
       "chemins": [
         "annee2021",
         "annee2022",
         "annee2023",
         "annee2024",
         "annee2025",
-        "annee2026"
+        "annee2026",
+        "releves.paypal.titulaire"
       ]
     },
     "fci.json": {
-      "empreinte": "d8d529a59cf6ae4276024e6e258ba2466593054c0e7cb8b98adfeaaebdaa02ea",
+      "empreinte": "3b959c635c473102ee0163225d1800e431d61d59275dd38047ddce344e23f57e",
       "chemins": [
         "annee2025",
         "estimation",
@@ -23,7 +24,8 @@
         "approbation.organeSource",
         "approbation.decisionsLues",
         "tva.periodiciteLue.2024.source",
-        "tva.indices.2026.source"
+        "tva.indices.2026.source",
+        "releves.comptes.2.virements"
       ]
     },
     "chelsy.json": {
@@ -185,6 +187,40 @@
       "empreinte": "9b387e18bad848871469b590de14f573604a7a5db2c6a1271b193e6c42e6e9be",
       "chemins": [
         "lmnp.2025.fichier"
+      ]
+    },
+    "profil.json": {
+      "empreinte": "3ad362f17fae598466c255aedc04babcff0f1b3fed325a8497f686e2609a5ded",
+      "chemins": [
+        "signature.1",
+        "adresses.boite",
+        "adresses.moi",
+        "adresses.reperes.2"
+      ]
+    },
+    "boites.json": {
+      "empreinte": "07c96d454fb6833c3d51244e478831fd39812c2af1ddb1d70b90afcfa758d80f",
+      "chemins": [
+        "rangement.adresse",
+        "rangement.adresseMotif",
+        "boites.id=altedis.adresse",
+        "boites.id=fci.adresse",
+        "boites.id=fci.imap.utilisateur",
+        "boites.id=fci.consigne",
+        "boites.id=gmail.adresse",
+        "boites.id=gmail.consigne"
+      ]
+    },
+    "demandes.json": {
+      "empreinte": "d2298bc977b935c59783f21194de76c0800a156fd590c639363df20669cad82e",
+      "chemins": [
+        "franck.mail"
+      ]
+    },
+    "gestion.json": {
+      "empreinte": "4e88bc2f51f73b44fc4681d3c83c69d3ea1410f09a653e125a37216309e30f20",
+      "chemins": [
+        "societes.fci.ecran.lienFraisKm"
       ]
     }
   }

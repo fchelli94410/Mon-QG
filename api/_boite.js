@@ -4,13 +4,13 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET, RE_MES_ADRESSES } from './_config.js'; import { nomRange } from './_nom_range.js'; import { mentionsPiece } from './_compta_cibler.js'; // 06/12 (COL19)
+import { siLu, LMNP as CONFIG_LMNP, COMMUN, BOITES, SOCIETES_TENUES, NOM_COMPLET, RE_MES_ADRESSES } from './_config.js'; import { nomRange } from './_nom_range.js'; import { mentionsPiece } from './_compta_cibler.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 07/12 (T13) : adresse et arborescence lues dans config/boites.json › rangement (jamais écrites ici)
 const R = BOITES.rangement || {};
-export const ADRESSE = R.adresse || '';
-export const ADRESSE_RE = R.adresseMotif ? new RegExp(R.adresseMotif, 'i') : /(?!)/;
+export const ADRESSE = siLu(() => R.adresse || ''); // lot 72h : privée, comme son motif
+export const ADRESSE_RE = siLu(() => (R.adresseMotif ? new RegExp(R.adresseMotif, 'i') : /(?!)/));
 const ENTITES = (R.entites || []).map((e) => ({ ...e, re: new RegExp(e.motif, 'i') }));
 const PERSO_R = R.perso ? { ...R.perso, re: new RegExp(R.perso.motif, 'i') } : null;
 const gabarit = (t, v) => String(t || '').replace(/<(an|aa|mm|bien|dossier)>/g, (m, k) => (v[k] == null ? '' : String(v[k])));

@@ -183,7 +183,7 @@ test('Relance : une newsletter de la même société ne ferme rien ; un ancien m
   const r = { statut: 'ouverte', destinataires: ['fabien@cleerz.fr'], mail_internet_id: '<a@b>', conversation_id: 'C', envoye_a_instant: '2026-11-09T10:00:00Z' };
   assert.equal(reponseFerme(r, { de: 'news@cleerz.fr', conversation_id: 'X', recu: '2026-11-10T00:00:00Z' }), 'non');
   assert.equal(reponseFerme(r, { de: 'fabien@cleerz.fr', in_reply_to: '<a@b>', recu: '2026-11-01T00:00:00Z' }), 'non');
-  assert.equal(reponseFerme(r, { de: 'fchelli@altedis.com', in_reply_to: '<a@b>', recu: '2026-11-12T00:00:00Z' }), 'non', 'mon propre mail n’est pas une réponse');
+  assert.equal(reponseFerme(r, { de: MOI, in_reply_to: '<a@b>', recu: '2026-11-12T00:00:00Z' }), 'non', 'mon propre mail n’est pas une réponse');
   assert.equal(reponseFerme(r, { de: 'fabien@cleerz.fr', conversation_id: 'C', recu: '2026-11-12T00:00:00Z' }), 'certain');
 });
 
@@ -325,6 +325,7 @@ test('Ordre : Franck réordonne les cartes à la main, l’ordre est gardé (T11
 
 // ---------- Transfert depuis Notion (G1) ----------
 import { planifierTaches, planifierRelances, transferer } from '../api/_coeur/transfert.js';
+import { MOI } from './aide-adresses.js';
 
 test('Transfert : seules les tâches ouvertes passent ; rendez-vous et habitudes à part ; « Plus tard » devient la date', () => {
   const p = planifierTaches([
@@ -1124,7 +1125,7 @@ test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon no
   const f = async (u, o = {}) => {
     appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
     const ok = (j) => ({ ok: true, json: async () => j });
-    if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: 'fchelli@altedis.com' } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: 'fchelli@altedis.com' } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
+    if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: MOI } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: MOI } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
     if (/\/me\/messages\?\$search=/.test(u)) return ok({ value: [] }); // 18/12 : aucun fil déjà échangé avec Martin
     if (/createReplyAll$/.test(u)) return ok({ id: 'B1', body: { content: '<html><body><p>historique</p></body></html>' } });
     if (o.method === 'PATCH') return ok({ id: 'B1', webLink: 'https://outlook/?ItemID=B1' });

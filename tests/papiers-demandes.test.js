@@ -9,6 +9,7 @@ import {
   brouillonsDuPassage, demandesSeules, veilleMails, veilleBanque, questionRegime, alerte2072, historiqueAdresses, memoriserVeille
 } from '../api/_papiers_demandes.js';
 import { DEMANDES, GESTION } from '../api/_config.js';
+import { MOI } from './aide-adresses.js';
 
 const AUJ = '2026-12-06';
 const etat = (groupes, societe = 'fci', nom = 'FCI') => ({ societe, nom, groupes });
@@ -142,11 +143,11 @@ test('COL8 : fournisseur fictif jamais vu en banque → « nouveau papier à sui
 
 test('COL8 : nouvel expéditeur avec pièce jointe → question ; sans pièce jointe, connu ou Franck → rien', () => {
   const mail = (address, hasAttachments, subject = 'Facture') => ({ from: { emailAddress: { name: 'X', address } }, hasAttachments, subject });
-  const inbox = [mail('factures@nouveau.fr', true), mail('factures@nouveau.fr', true), mail('info@sanspj.fr', false), mail('Connu@Ancien.fr', true), mail('fchelli@altedis.com', true)];
+  const inbox = [mail('factures@nouveau.fr', true), mail('factures@nouveau.fr', true), mail('info@sanspj.fr', false), mail('Connu@Ancien.fr', true), mail(MOI, true)];
   const l = nouveauxExpediteurs(inbox, { connus: ['connu@ancien.fr'] });
   assert.deepEqual(l.map((x) => x.cle), ['veille:mail:factures@nouveau.fr']);
   assert.match(l[0].texte, /Nouveau papier à suivre \?$/);
-  assert.deepEqual(adressesDe(inbox), ['factures@nouveau.fr', 'info@sanspj.fr', 'connu@ancien.fr', 'fchelli@altedis.com']);
+  assert.deepEqual(adressesDe(inbox), ['factures@nouveau.fr', 'info@sanspj.fr', 'connu@ancien.fr', MOI]);
 });
 
 test('D171 : CV, candidature ou mail sans mot de compta → pas de question « nouvel expéditeur »', () => {
@@ -222,7 +223,7 @@ test('relecture 3 : papier « comptable » d’une société sans comptable déc
   const l = papiersEnRetard(etatsVrais('2025', '2026-07-31'), '2026-08-15', cfg);
   const othenys = l.find((p) => p.commun === 'participations|othenys|bilan|2025');
   const b = brouillonDemande(othenys);
-  assert.equal(b.a, 'fchelli@altedis.com');
+  assert.equal(b.a, MOI);
   assert.match(b.objet, /^Demande : Bilan et liasse de l’exercice exercice 2025 – Othenys \(SAS\) \(à envoyer à l’expert-comptable de la société\)$/);
   assert.match(b.corps, /^À envoyer à l’expert-comptable de la société \(Othenys \(SAS\)\)/);
   // 07/12 (S5) : bilans 2025 de FCI et Chelsy : déjà envoyés par mail (27/04/2026) et sur impots.gouv : aucun brouillon à Fideliance

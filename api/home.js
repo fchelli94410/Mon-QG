@@ -19,7 +19,7 @@ import { etatPerso, estimerAnnee, anneeEstimee, SEUIL_RECOUVREMENT_PS } from './
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatSociete } from './_societes_modules.js';
 import { ouvrirMail } from './_outlookpc.js';
-import { SOCIETES_TENUES } from './_config.js';
+import { SOCIETES_TENUES, GESTION } from './_config.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -398,7 +398,8 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
       const an = anValide(new URL(req.url, 'http://x').searchParams.get('an')) || new Date().getFullYear();
-      return send(res, 200, await lireDepenses(at, an, societeOutil.court));
+      const lienFraisKm = ((GESTION.societes[societeOutil.id] || {}).ecran || {}).lienFraisKm || null; // lot 72h : lien privé, donné après connexion
+      return send(res, 200, { ...await lireDepenses(at, an, societeOutil.court), lienFraisKm });
     } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); }
   }
   if (societeOutil && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case

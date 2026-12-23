@@ -1,0 +1,187 @@
+{
+  "lot": "72h-adresses-telephone",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant (a77da17c47fd128b3)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : une règle de classement reconnue autrement, même compte : « diag-2 » (diagnostics immobiliers, 615200), prise par la forme du libellé au lieu du nom ; aucun calcul changé",
+  "tests_retires": "aucun retiré. tests/reglages-prives-72h.test.js, nouveau : l essai 72h-2 cherche les vraies valeurs, sa comparaison est sautée sans la clé et lancée en recette. Les essais qui écrivaient les adresses en dur les lisent dans le réglage posé (tests/aide-adresses.js) : mêmes contrôles, avec le vrai jeu ou l exemple",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui de Franck sur les cartes du 23/12 (9 h 33 et 15 h 58) : « Je retire les noms des autres, tes identifiants de sites, tes adresses mail et ton téléphone. Seul ton nom reste. » Cette partie : ses adresses mail, son téléphone, un numéro de compte et le nom d'un artisan écrits dans config/ ; l'appli et les robots font exactement pareil",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-1 à 72h-7, tests/reglages-prives.test.js, essai 72c-1 et 72c-6. Restent hors de config/, signalés au fil sécurité : commentaires de api/, docs/, un script Excel, un contrôle de nuit"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Mail envoyé par une de ses adresses (alias +mot compris, domaine à lui compris)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-3 ; tests/homonyme.test.js ; motifs et valeurs de api/_config.js, _tri.js et _boite.js égaux à ceux d'avant (vrai jeu)"
+      },
+      {
+        "cas": "Mail d'un homonyme ou d'une adresse qui commence comme la sienne",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-3 et tests/homonyme.test.js"
+      },
+      {
+        "cas": "Relance vers sa propre adresse (repère d'adresse)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-3 ; tests/relances-recherche.test.js"
+      },
+      {
+        "cas": "Brouillon de relance d'un dossier : signature",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-3 ; signature égale à l'ancienne (vrai jeu)"
+      },
+      {
+        "cas": "Tri des mails : boîte lue, mails de lui à lui-même (deux motifs faits au chargement de api/_tri.js)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-3 et 72h-4 ; motifs et valeurs de api/_config.js, _tri.js et _boite.js égaux à ceux d'avant (vrai jeu)"
+      },
+      {
+        "cas": "Boîte IMAP de FCI : connexion avec imap.utilisateur",
+        "fait": true,
+        "preuve": "tests/imap.test.js et tests/boites-lues.test.js"
+      },
+      {
+        "cas": "Écran des boîtes et réglages : adresse et consigne affichées",
+        "fait": true,
+        "preuve": "tests/boites-lues.test.js ; réglage égal à l'ancien, champ par champ"
+      },
+      {
+        "cas": "Mail transféré à l'adresse de rangement (ou +justif, +docs)",
+        "fait": true,
+        "preuve": "tests/boite.test.js"
+      },
+      {
+        "cas": "boiteLue : adresse trouvée lue directement dans boites.json",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-5 et 72h-4"
+      },
+      {
+        "cas": "verifierBoites avec un repère vide, sur un robot sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-5"
+      },
+      {
+        "cas": "verifierBoites avec une adresse oubliée ou un texte vide",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-5"
+      },
+      {
+        "cas": "Papier à demander à lui-même (demandes.json › franck.mail)",
+        "fait": true,
+        "preuve": "tests/papiers-demandes.test.js ; tests/reglages-prives-72h.test.js, essai 72h-4"
+      },
+      {
+        "cas": "Relevé PayPal au nom ou à l'adresse du titulaire",
+        "fait": true,
+        "preuve": "tests/banque-perso.test.js ; réglage égal à l'ancien"
+      },
+      {
+        "cas": "Mois sans relevé du compte-titres de FCI, avec un virement cité",
+        "fait": true,
+        "preuve": "réglage de fci.json égal à l'ancien ; suite complète avec le vrai jeu"
+      },
+      {
+        "cas": "Écran Dépenses de FCI : bouton « Mon outil frais km »",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-6"
+      },
+      {
+        "cas": "Écran Dépenses de Chelsy, sans lien",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-6"
+      },
+      {
+        "cas": "public/reglages.js ouvert sans connexion",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-1 et 72h-2"
+      },
+      {
+        "cas": "Construction : scripts/reglages-client.mjs et son essai « à jour »",
+        "fait": true,
+        "preuve": "essai « à jour » de public/reglages.js, vert avec le vrai jeu et avec l'exemple"
+      },
+      {
+        "cas": "gestion.json et boites.json lus directement par api/_sites.js, _agenda_collecte.js et les robots",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-9 et 72c-6"
+      },
+      {
+        "cas": "Ligne de banque du diagnostiqueur (libellé réel, majuscules ou minuscules)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-7 ; lecture en base du journal 2025 : une écriture, prise par la nouvelle forme"
+      },
+      {
+        "cas": "Libellé voisin : « diagnostic … », autre prénom, « diag bs »",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-7"
+      },
+      {
+        "cas": "Un classement déjà rangé cite l'ancien id de règle",
+        "fait": false,
+        "raison": "se voit en ligne, au Classement qui suit"
+      },
+      {
+        "cas": "Robots GitHub (Classement, pointage, ohm, dépenses) et robot du PC sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6"
+      },
+      {
+        "cas": "Essais « autre personne » : config/ remplacée par celle d'un autre",
+        "fait": true,
+        "preuve": "tests/autre-personne.test.js"
+      },
+      {
+        "cas": "Essais qui lisent la vraie adresse dans profil.json ou l'écrivent en dur",
+        "fait": true,
+        "preuve": "tests/aide-adresses.js ; suite complète avec les deux jeux : 0 échec"
+      },
+      {
+        "cas": "Exemple inventé",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7 ; tests/donnees-publiques.test.js"
+      },
+      {
+        "cas": "Copie complète nouvelle de perso et fci",
+        "fait": true,
+        "preuve": "comparaison des anciens et nouveaux réglages : identiques ; ajout seulement en base, lignes relues"
+      },
+      {
+        "cas": "Un autre fil change un de ces fichiers pendant le lot",
+        "fait": true,
+        "preuve": "tête de recette inchangée depuis la base du lot : rien à fusionner ; comparaison refaite au commit relu"
+      },
+      {
+        "cas": "Retour arrière (git revert)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 (config/ rempli gagne)"
+      },
+      {
+        "cas": "scripts/preuves-sites.mjs lancé sans jeu (il appelle boiteLue)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-4 et 72h-5"
+      },
+      {
+        "cas": "Essai de forme : adresse écrite en motif (« \\. »), adresse de service, adresse d'un syndic (société), exemple inventé d'un écran",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72h.test.js, essai 72h-1"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, 72a-6 et 72c-5",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72c-5, tests/reglages-prives-72h.test.js, essai 72h-4"
+    },
+    "tests": "Au commit relu, vrai jeu : 8 595 réussis, 0 échec, 140 sautés. Exemple, sans la clé : 8 494 réussis, 0 échec, 241 sautés. Écrans : 157 réussis, 0 sauté, au commit relu.",
+    "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
+    "controle_en_ligne": "journal Vercel : « réglages privés : lus » avec quatorze fichiers ; aucune erreur « réglage privé non lu » ; tri des mails et boîte IMAP lus ; Classement suivant : même nombre de lignes au 615200"
+  },
+  "base": "460a6b57d2f104f632d0d82496c986a86f4dc491",
+  "relu": "adbab50598bb4db2ed08945facf040ca4f3d85cd",
+  "rapport": "docs/lots/LOT-72h-adresses-telephone-relecture.md",
+  "rapport_sha256": "51ff64ec24452836c8bd25f9ca68297250447ecabe88c98737c8806b2761bc24"
+}

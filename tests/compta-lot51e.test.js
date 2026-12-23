@@ -505,6 +505,125 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     hors_regle: [
       'Clé déduite du mode de calcul de l\'impôt, aucun texte lu ne traitant ce partage ; les bases étant arrondies à l\'euro, la part est exacte à moins de 1 € près et le centime est une convention.'
     ]
+  },
+  'chelsy-dat-classement': {
+    essais: [
+      'le compte 512 du dépôt à terme reste « à prouver »',
+      'intérêts courus que le relevé n\'imprime pas : dits « à prouver »'
+    ],
+    sans_code: [
+      'disponibilités (subdivision du compte 512), valeurs mobilières de placement ou créances assimilées (compte 508), ou immobilisation financière ;',
+      'le classement et les intérêts courus du cabinet restent « à prouver » et ne sont pas modifiés',
+      'le classement et les intérêts courus du cabinet restent « à prouver » et ne sont pas modifiés'
+    ],
+    hors_regle: []
+  },
+  'chelsy-sci-compte': {
+    essais: [
+      'le réglage inscrit le 455000 (compte courant d\'une SCI) aux comptes à prouver',
+      'le réglage y inscrit aussi le 455001 (avance à une SCI)',
+      'le réglage y inscrit aussi le 455002'
+    ],
+    sans_code: [
+      'Créance de la société sur une SCI dont elle est associée (quotes-parts de résultat attribuées non versées, avances) : jamais en 455, qui enregistre les fonds mis à la disposition de la société par ses propres associés ;',
+      'en 267 seulement si un prêt octroyé est prouvé (convention) ou si la somme est un versement obligatoire de fonds supplémentaires non inscrit au capital (statuts ou appel de fonds lus) ;',
+      'sinon en compte de tiers (451 ou 467, à prouver) ;'
+    ],
+    hors_regle: [
+      'et le montant n\'en dépend pas'
+    ]
+  },
+  'chelsy-notaire-provision': {
+    essais: [
+      'somme gardée sans provision sur frais imprimée : aucune charge',
+      'débit imprimé qui vise la provision (restitution possible) : aucune charge',
+      'restitution imprimée sans ligne de banque : dite dans la raison',
+      'solde créditeur au dernier relevé : provision non consommée, aucune charge',
+      'relevé daté d\'un autre exercice : la raison « hors de l\'exercice » est dite',
+      'relevé refusé à la lecture : la raison « refusé » est dite',
+      'la provision consommée est écrite au compte de charge du réglage',
+      'contrepartie au compte 467 du réglage, qui finit soldé',
+      'le compte de charge est écrit « à prouver »',
+      'versement en banque sans ligne au relevé du notaire : « à prouver », aucune charge'
+    ],
+    sans_code: [
+      'Provision sur frais versée au notaire pour un achat non réalisé et consommée (conditions : achat non réalisé établi,',
+      'le compte de config od.notaire.charge (6354, comme le cabinet) reste « à prouver » tant que le décompte du notaire n\'établit pas la nature des frais (droits et timbre, ou honoraires et frais d\'actes) ;'
+    ],
+    hors_regle: []
+  },
+  'lmnp-sejours-a-cheval': {
+    essais: [
+      'seule la part des nuits passées au 31/12 est retenue, pas le séjour entier',
+      'la créance est écrite au compte 418',
+      'la créance part du net versé par la plateforme, pas du brut (arrondi de la créance non prouvé)',
+      'le jour du départ n\'est pas une nuit',
+      'la nuit du 31/12 est comptée dans l\'exercice',
+      'le produit est arrondi une seule fois, à la fin',
+      'le produit suit la même part de nuits que la créance',
+      'la commission est la différence entre le produit et la créance, pas la commission du séjour entier',
+      'séjour déjà versé avec des nuits après le 31/12 : signalé par une cause',
+      'départ le 1er janvier : rien à signaler',
+      'la cause dit que le versement n\'est pas encore contrôlé en banque',
+      'le total est écrit « à prouver »'
+    ],
+    sans_code: [
+      'Loyer d\'un séjour de location meublée : produit acquis au fur et à mesure des nuits passées, quelle que soit la date de versement par la plateforme.',
+      'tant qu\'il n\'est pas retiré, le produit de l\'exercice peut être surévalué.',
+      'l\'ouverture (31/12 précédent) n\'est pas traitée : des nuits de l\'année précédente encaissées dans l\'exercice peuvent rester comptées dans son produit'
+    ],
+    hors_regle: [
+      'Le partage par nuits est un choix de méthode : aucun texte lu n\'impose la nuit comme unité.',
+      'Le passage cité ne vise que les produits : partager la commission au même prorata est aussi un choix de méthode.'
+    ]
+  },
+  'lmnp-taxe-sejour-par-plateforme': {
+    essais: [
+      'une ligne de banque de reversement de la taxe classée au 706 est un écart',
+      'une règle de classement qui met un libellé de taxe de séjour au 706 est trouvée',
+      'une règle de reversement qui écrit au 706 est trouvée',
+      'taxe à reverser par le loueur comprise dans le montant brut : écart « taxe dans le 706 »',
+      'Airbnb : une taxe sur chaque réservation, pas sur une partie',
+      'Abritel : un séjour payé mais absent du rapport de taxe est dit',
+      'Booking : aucune taxe retenue par la plateforme sur un séjour : « à prouver »',
+      'Abritel : taxe à reverser par le loueur au rapport : « à prouver »',
+      'Abritel : taxe versée par la plateforme nulle : « à prouver »',
+      'revenus moins frais différents du montant imprimé : rôle de la plateforme non vérifié, « à prouver »',
+      'taxe à reverser et reversement en banque différents : « à prouver »',
+      'Airbnb : réservation annulée à taxe nulle ou vide : pas comptée comme un séjour',
+      'Airbnb : réservation annulée avec une taxe imprimée : comptée comme les autres',
+      'séjour déclaré payé en direct : « à prouver »'
+    ],
+    sans_code: [
+      'Taxe de séjour d\'un meublé de tourisme, régime au réel (régime de la commune à vérifier ; au forfait, elle est due par le loueur et sort de cette règle) :',
+      'l\'indemnité reçue reste une recette.'
+    ],
+    hors_regle: [
+      'due par le voyageur non domicilié dans la commune, sauf exonération, par nuitée passée, collectée pour la collectivité ;'
+    ]
+  },
+  'lmnp-tva-franchise-en-base': {
+    essais: [
+      '« franchise » n\'est pas écrit quand la pièce de l\'année précédente manque',
+      '« franchise » exige l\'article 293 B dans sa source',
+      'pièces d\'une autre année : « à prouver »',
+      'une raison écrite, sans pièce, ne remplit pas la condition',
+      'en franchise, ligne au 4456 ou au 4457 : écart',
+      'en exonération, ligne au 4456 : écart',
+      'admise seulement au compte réservé',
+      'admise seulement avec la facture rangée',
+      'taux × commission hors taxe, au centime',
+      'une facture ne justifie qu\'une ligne',
+      'bureaux : statut écrit à part',
+      'aucune règle d\'autoliquidation dans le réglage : rien n\'est comptabilisé'
+    ],
+    sans_code: [
+      'recettes de l\'année précédente au plus égales à 85 000 € et de l\'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ;',
+      'Un chiffre lu seulement dans les comptes du cabinet ne prouve rien.',
+      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).',
+      'non déductible, elle s\'ajoute à la charge.'
+    ],
+    hors_regle: []
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -521,7 +640,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 285, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 332, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

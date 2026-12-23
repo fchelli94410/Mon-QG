@@ -1,0 +1,91 @@
+{
+  "lot": "51m-quatre",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant aa7193e0caa0f0c0f",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier quatre choix : dépôt à terme, compte des SCI, provision du notaire, séjours à cheval sur le 31/12",
+        "fait": true,
+        "preuve": "27 pannes vues sur 27 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Séjour du 30/12 au 02/01, versé après la clôture",
+        "fait": true,
+        "preuve": "essai « A24b : à cheval » ; tests/compta-lotA24b.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Séjour fini le 01/01 et versé après",
+        "fait": true,
+        "preuve": "essai « A24b : fini le 01/01 » ; tests/compta-lotA24b.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Séjour versé avant la clôture avec des nuits après",
+        "fait": true,
+        "preuve": "essai « A24b : versé avant, nuits après » ; tests/compta-lotA24b.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Départ le 1er janvier d'un séjour déjà versé",
+        "fait": true,
+        "preuve": "essai « A24b : versé avant, nuits après » ; tests/compta-lotA24b.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Nuits de l'an dernier encaissées cette année",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Notaire : somme gardée sans provision imprimée",
+        "fait": true,
+        "preuve": "tests/chelsy37e-notaire.test.js, essai 37e-6 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Notaire : provision rendue sous un autre mot, ou restitution sans ligne de banque",
+        "fait": true,
+        "preuve": "tests/chelsy37e-notaire.test.js, essai 37e-7 et 37e-8 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Notaire : relevé d'un autre exercice, refusé, ou avec un solde créditeur",
+        "fait": true,
+        "preuve": "tests/chelsy37e-notaire.test.js, essai 37e-4, 37e-7, 37e-9 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Notaire : achat non réalisé, décompte des frais",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Dépôt à terme : intérêts imprimés au relevé, écrits « prouvés » par le programme",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "SCI : le choix refuse le 455, l'appli y écrit elle-même les quotes-parts",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Dépôt à terme : à-nouveau du cabinet au 503 repris au 512, alors que le choix dit « pas modifiés »",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "tests/compta-lot51e.test.js 10 sur 10 ; seuls ce fichier et tests/regles-choix.json changent depuis la suite complète (8 492 essais, 0 échec) ; la recette la relance",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus sans test"
+  },
+  "base": "089136dee280180f153a9fbd863989ed7bcb471c",
+  "relu": "7491b8d7acf898fa832046ddd8502cbaf380618b",
+  "rapport": "docs/lots/LOT-51m-quatre-relecture.md",
+  "rapport_sha256": "5b4c2061cdd3121de29793ff6d9695faa7d8250ab56b1fc995aa462d5165b9bf"
+}

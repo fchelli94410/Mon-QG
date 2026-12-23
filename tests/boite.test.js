@@ -2,12 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { destination, nomDoc, objetDe, dateDoc, commentaireDe, ADRESSE_RE } from '../api/_boite.js';
+import { MOI, RANGER, alias } from './aide-adresses.js';
 
 const J = '2026-11-23';
 test('adresses reconnues', () => {
-  assert.ok(ADRESSE_RE.test('fchelli+ranger@altedis.com'));
-  assert.ok(ADRESSE_RE.test('FCHELLI+justif@altedis.com'));
-  assert.ok(!ADRESSE_RE.test('fchelli@altedis.com'));
+  assert.ok(ADRESSE_RE.test(RANGER));
+  assert.ok(ADRESSE_RE.test(alias('justif').toUpperCase().replace('+JUSTIF', '+justif')));
+  assert.ok(!ADRESSE_RE.test(MOI));
 });
 test('« LMNP Saint-Maurice » : ticket IKEA → LMNP26/Saint-Maurice', () => {
   const d = destination('LMNP Saint-Maurice', 'IKEA ticket de caisse', J);

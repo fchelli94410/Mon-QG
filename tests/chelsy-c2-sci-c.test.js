@@ -48,7 +48,8 @@ test('C2-SCI-C-3 : journal de l\'entité : OD de quote-part depuis le jeu sci, �
   assert.deepEqual(qp.map((e) => e.lignes.filter((/** @type {any} */ l) => !l.compte.startsWith('455')).map((/** @type {any} */ l) => [l.compte, l.debit > 0])), [[['761000', false]], [['655000', true]], [['761000', false]]]);
   const st = r.statuts.filter((s) => s.quoi.startsWith('quote-part'));
   assert.ok(st.length === 3 && st.every((s) => s.statut === 'a-prouver' && /rattachement/.test(String(s.raison))));
-  for (const s of st) { const x = CFG.od.sci.liste.find((/** @type {any} */ y) => s.quoi.endsWith(y.id)); assert.deepEqual(s.comptes, [x.compte_courant, CFG.od.sci.produit, CFG.od.sci.charge]); }
+  // lot chelsy-qp-ag : le statut ne marque que les comptes du sens de l'écriture (bénéfice : produit ; perte : charge)
+  for (const s of st) { const i = CFG.od.sci.liste.findIndex((/** @type {any} */ y) => s.quoi.endsWith(y.id)), x = CFG.od.sci.liste[i]; assert.deepEqual(s.comptes, [x.compte_courant, i === 1 ? CFG.od.sci.charge : CFG.od.sci.produit]); }
   assert.ok(qp.every((e) => e.lignes.every((/** @type {any} */ l) => l.statut === 'a-prouver')));
   assert.ok(CFG.comptes_a_prouver[CFG.od.sci.charge]); assert.ok(CFG.alternatives[CFG.od.sci.charge].includes('661000'));
   // un compte courant par SCI, les mêmes que la table des noms de tiers (lot SCI-B)
