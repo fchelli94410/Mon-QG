@@ -1,0 +1,97 @@
+{
+ "lot": "A22b",
+ "objet": "Raison écrite de chaque case non prouvée ; case à montant prouvée ou à prouver",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a5d02d662eed1b728",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7e751de87a9871e03425ee5d83587e2e9dfe8183",
+ "relu": "82b77c33aee1e038c74e84844779de26ea1ddd45",
+ "rapport": "docs/lots/LOT-A22b-relecture.md",
+ "rapport_sha256": "2e1784e0d1b1d4485b00679f4b46b220479488b8107902287e475cfdfd3aca06",
+ "regles_comptables": "aucune : seuls la raison écrite et le nom du statut des cases non prouvées changent ; aucun montant ni calcul",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 22 : « chaque case à montant juste et prouvée (pièce + banque) ou « à prouver » avec sa raison » : douze cases de la 2033-B sont « à prouver » sans aucune raison écrite ; écrire la raison de chacune",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-1 » ; tests/compta-lotA22b.test.js, test « A22b-2 » ; tests/compta-lotA22b.test.js, test « A22b-3 » ; tests/compta-lotA22b.test.js, test « A22b-4 » ; tests/compta-lotA22b.test.js, test « A22b-6 »"
+   },
+   {
+    "demande": "Action 22, même critère : 30 cases à montant de la liasse portent un autre statut que « à prouver » (« lu-cabinet », « ouverture-n-1 », « controle-different ») alors qu'elles ne sont pas prouvées ; les dire « à prouver », en gardant l'ancien statut à côté",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-5 » ; tests/compta-lotA22b.test.js, test « A22b-7 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "232, 264, 270, 310 : totaux du compte de résultat, montants réels, « à prouver », causes vides",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-1 » ; tests/compta-lotA22b.test.js, test « A22b-8 »"
+   },
+   {
+    "cas": "312, 314 (copies de 310), 318 (310 et 254), 350 (310, 254, et 342 qui porte le statut de l'annexe « Divers à déduire »)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-2 »"
+   },
+   {
+    "cas": "352, 354, 370, 372 : résultat fiscal, montant 0 mais « à prouver »",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-3 » ; tests/compta-lotA22b.test.js, test « A22b-8 »"
+   },
+   {
+    "cas": "Défaut propre du total : case illisible sur la liasse déposée (juge null), montant du juge différent du calcul, dépôt non prouvé (« juge-a-verifier »), compte du FEC non classé (« correspondance-a-verifier » à montants égaux) ; plaquette non lue",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-4 »"
+   },
+   {
+    "cas": "Case chiffrée (cabinet ou juge = nombre non nul, tous formulaires, 2031, pourcentage et nombre d'associés compris) au statut « lu-cabinet », « ouverture-n-1 », « controle-different », « a-corriger » ou « explique » : 18 et 9 de la 2033-C, 195, 39C-A et 39C-B",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-5 »"
+   },
+   {
+    "cas": "Case à 0 « lu-cabinet » ou « ouverture-n-1 » ; champs de texte de la 2031 (nom, dates, signature)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-5 »"
+   },
+   {
+    "cas": "Case qui a déjà une raison (242, 294, 318 avec stock non lu, 350 avec imputation)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-5 » ; tests/compta-lotA22b.test.js, test « A22b-7 »"
+   },
+   {
+    "cas": "Case « prouvée » sans cause",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-6 »"
+   },
+   {
+    "cas": "Case d'un autre formulaire ou inconnue de la table, sans cause et non prouvée",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-6 »"
+   },
+   {
+    "cas": "Montants (cabinet, juge, centimes), ordre et nombre des cases, nombre de « prouvée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-7 » ; tests/compta-lotA22b.test.js, test « A22b-5 »"
+   },
+   {
+    "cas": "Sociétés à l'IS (autre chemin, api/_compta_liasse_entite.js)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-8 »"
+   },
+   {
+    "cas": "Autre exercice ou autre propriétaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA22b.test.js, test « A22b-8 » ; tests/compta-lotA22b.test.js, test « A22b-7 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA22b.test.js, test « A22b-4 » ; tests/compta-lotA22b.test.js, test « A22b-6 »",
+   "service_sature": "aucune lecture nouvelle : tests/compta-lotA22b.test.js, test « A22b-7 »",
+   "donnee_absente": "tests/compta-lotA22b.test.js, test « A22b-6 »"
+  },
+  "tests": "tests comptables : 1 411 réussis, 0 échec ; types et style : 0 erreur ; suite complète relancée avant l'envoi et par la recette",
+  "retour_arriere": "git revert du lot ; tout est recalculé à chaque passage de Classement",
+  "controle_en_ligne": "Après « Classement » : 0 case non prouvée sans raison ; toute case chiffrée non nulle « prouvée » ou « à prouver » ; montants identiques"
+ }
+}

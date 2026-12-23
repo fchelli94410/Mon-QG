@@ -13,6 +13,7 @@
 //  - juge : « illisible » si non lu, « juge-a-verifier » sans accusé de dépôt lu, sinon « correspondance-a-verifier » si différent.
 import { liasseIS } from '../../api/_liasse_is.js';
 import { ORDRE_STATUTS } from './liasse.js';
+import { raisonsDesCases, compterStatuts } from './liasse-raisons.js'; // lot A22b
 import { controlePrets } from './prets-bilan.js';
 import { dettesPlusUnAn } from './prets-plus-un-an.js';
 import { jugerOuvertureN1, finsN1, RANGEES_DES_TOTAUX } from './ouverture-n-1.js';
@@ -245,10 +246,11 @@ export function lectureDuJuge({ an, jg, jp, ja }) {
   return { acc, pages, fiscalLu };
 }
 
-/** 2033-B (liasse2033B) + reste de la liasse (liasseEntiere) + accusé, dans l'objet de la 2033-B @param {any} l @param {any} ent @param {any} acc */
+/** lot A22b (action 22) : chaque case non prouvée dit sa raison, chaque case chiffrée non nulle est prouvée ou à prouver ; compteurs refaits.
+ * 2033-B (liasse2033B) + reste de la liasse (liasseEntiere) + accusé, dans l'objet de la 2033-B @param {any} l @param {any} ent @param {any} acc */
 export function fusionnerLiasse(l, ent, acc) {
-  const compte = Object.fromEntries(ORDRE_STATUTS.map((s) => [s, (l.compte[s] || 0) + ((ent.compte || {})[s] || 0)]));
-  return Object.assign(l, { cases: [...l.cases, ...ent.cases], compte, compte_2033b: l.compte, pages_illisibles: ent.lus || null, ...(ent.erreurs ? { erreurs_liasse: ent.erreurs } : {}),
+  const cases = raisonsDesCases([...l.cases, ...ent.cases], l.etat39c), compte = compterStatuts(cases), compte_2033b = compterStatuts(cases.slice(0, l.cases.length));
+  return Object.assign(l, { cases, compte, compte_2033b, pages_illisibles: ent.lus || null, ...(ent.erreurs ? { erreurs_liasse: ent.erreurs } : {}),
     accuse: { ok: acc.ok, ...(acc.ok ? { depot: acc.depot, regime: acc.regime, anomalies: acc.anomalies } : {}), causes: acc.causes || [], fichier: acc.fichier || null } });
 }
 

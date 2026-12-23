@@ -106,8 +106,11 @@ test('AOUV-4 : liasse : cases début égales à la fin N-1 et au FEC = ouverture
   }
   assert.equal(cas(avant, '430').statut, 'a-prouver'); assert.match(txt(cas(avant, '430')), /plaquette de l’an dernier non rangée/);
   assert.equal(Object.values(r.compte).reduce((a, b) => a + b, 0), r.cases.length); assert.equal(r.compte['ouverture-n-1'], 19); // lot A22a : 4 + 15 cases début sans écriture (0 du cabinet seul) égales à la fin N-1 lue (0)
-  const f = fusionnerLiasse({ cases: [], compte: { prouvee: 1 } }, r, { ok: false });
-  assert.equal(f.compte['ouverture-n-1'], 19); assert.equal(f.compte.prouvee, 1 + r.compte.prouvee);
+  // lot A22b : à l'assemblage, une case début au montant non nul est « a-prouver », l'ancien statut gardé à côté ; compteurs refaits sur les cases
+  const f = fusionnerLiasse({ cases: [{ formulaire: '2033-B', case: '999', cabinet: 0, juge: 0, statut: 'prouvee', causes: [] }], compte: { prouvee: 1 } }, r, { ok: false });
+  const debuts = f.cases.filter((/** @type {any} */ x) => x.statut_detail === 'ouverture-n-1');
+  assert.equal(debuts.length + f.compte['ouverture-n-1'], 19); assert.ok(debuts.length > 0 && debuts.every((/** @type {any} */ x) => x.statut === 'a-prouver' && x.juge !== 0));
+  assert.equal(f.compte.prouvee, 1 + r.compte.prouvee);
 });
 
 test('AOUV-5 : case début ≠ fin N-1 = controle-different avec l\'écart ; total jamais meilleur que la pire rangée', () => {
