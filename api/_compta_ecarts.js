@@ -10,7 +10,7 @@ import { appliquer, demandeLue, trie, vueEcarts } from '../compta/preuves/ecarts
 export const CLE_LISTE = 'ecarts-constates', CLE_CHOIX = 'ecarts-choix';
 const ESSAIS = 5;
 /** messages de l'écran, en mots fixes */
-const MESSAGES = /** @type {Record<string, string>} */ ({ 400: 'Choix refusé, rien n’est enregistré.', 409: 'La liste a changé depuis l’affichage, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les choix rangés sont illisibles, rien n’est enregistré.', 503: 'Le choix n’a pas pu être enregistré, réessayez.', erreur: 'Le choix n’a pas pu être préparé, rien n’est enregistré.', 'choix-change': 'Un choix plus récent existe déjà pour cet écart, rien n’est enregistré.' });
+const MESSAGES = /** @type {Record<string, string>} */ ({ 400: 'Choix refusé, rien n’est enregistré.', 409: 'La liste a changé depuis l’affichage, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les choix rangés sont illisibles, rien n’est enregistré.', 503: 'Le choix n’a pas pu être enregistré, réessayez.', erreur: 'Le choix n’a pas pu être préparé, rien n’est enregistré.', 'liste-absente': 'La liste des écarts n’est pas encore chargée, rien n’est enregistré.', 'liste-illisible': 'La liste des écarts est illisible, rien n’est enregistré.', 'choix-change': 'Un choix plus récent existe déjà pour cet écart, rien n’est enregistré.' });
 
 /** une lecture de la base en échec se distingue d'une erreur du programme @template T @param {Promise<T>} p @returns {Promise<T>} */
 const lecture = (p) => p.catch(() => { throw Object.assign(new Error('lecture'), { lecture: true }); });

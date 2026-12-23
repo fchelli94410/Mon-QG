@@ -6,6 +6,7 @@ import { createHmac } from 'node:crypto';
 import { CLE_CHOIX, CLE_LISTE, opEcarts } from '../api/_compta_ecarts.js';
 import home from '../api/home.js';
 import { guard, isLoggedIn, send, setSessionCookie } from '../api/_lib.js';
+import { cookieEcran } from '../api/_session_ecran.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { VERSION_CHOIX, VERSION_LISTE, appliquer, empreinteLigne, lireListe } from '../compta/preuves/ecarts-constates.js';
 
@@ -41,7 +42,7 @@ test('vue : sûres d\'abord, boutons permis, comptes de lignes, jamais un total 
   const m = await monde([L('B2', DOUTE), L('A1'), L('C3', { reserve: null }), L('D4', { ...DOUTE, type: 'choix' }), L('E5', { type: 'corrige' })]), v = await m.vue();
   assert.deepEqual(Object.keys(v), ['code', 'maj', 'illisibles', 'lignes', 'partis', 'comptes']); assert.deepEqual([v.code, v.maj, v.illisibles, v.partis], [null, QUAND, 0, []]);
   assert.deepEqual(v.lignes.map((/** @type {any} */ x) => [x.ligne.id, x.permis, x.choix]), [['A1', ['valide', 'pas-un-ecart'], null], ['C3', ['valide'], null], ['E5', ['valide'], null], ['B2', ['valide', 'pas-un-ecart'], null], ['D4', ['valide'], null]]);
-  assert.deepEqual(v.comptes, { a_voir: 5, validees: 0, pas_un_ecart: 0 });
+  assert.deepEqual(v.comptes, { a_voir: 5, validees: 0, pas_un_ecart: 0 }); assert.equal((await m.appel()).dit, 'ecarts-constates a-jour 5 0');
 });
 
 test('valeurs absentes, année « 2020-2023 », effet négatif : lisibles et rendues telles quelles', async () => {
@@ -109,7 +110,7 @@ test('corps illisible : 400, rien lu ; « constructor » n\'est jamais un choix'
 test('liste absente, illisible ou vide : trois réponses ; une ligne illisible est comptée ; annuler reste possible', async () => {
   const m = await monde(), q = await m.choisir('B2'); await accepte(m, await m.choisir('A1')); const base = { version: VERSION_LISTE, maj: QUAND, lignes: TROIS };
   for (const [v, code] of /** @type {[any, string][]} */ ([[null, 'liste-absente'], ['x', 'liste-illisible'], [[], 'liste-illisible'], [{ ...base, version: 'autre' }, 'liste-illisible'], [{ ...base, maj: 5 }, 'liste-illisible'], [{ ...base, lignes: {} }, 'liste-illisible'], [{ ...base, lignes: [TROIS[0], L('A1', { montant: 1 })] }, 'liste-illisible'], [{ ...base, lignes: [TROIS[0], { id: 'A1' }] }, 'liste-illisible']])) {
-    await m.poser(v); const r = await m.vue(); assert.deepEqual([r.code, r.lignes, r.comptes], [code, null, null]); assert.deepEqual(r.partis.map((/** @type {any} */ p) => [p.id, p.etat]), [['A1', 'liste']]); await refuse(m, q, 409, code);
+    await m.poser(v); const r = await m.vue(); assert.deepEqual([r.code, r.lignes, r.comptes], [code, null, null]); assert.deepEqual(r.partis.map((/** @type {any} */ p) => [p.id, p.etat]), [['A1', 'liste']]); await refuse(m, q, 409, code); assert.doesNotMatch((await m.poste(q)).c.message, /changé/);
   }
   await accepte(m, await m.annuler('A1')); await m.charger([]); assert.deepEqual([(await m.vue()).code, (await m.vue()).lignes], [null, []]);
   const faux = [null, 5, [], ...[{ id: 5 }, { id: '' }, { type: 'x' }, { entite: '' }, { annee: '2020' }, { annee: 20.5 }, { annee: null }, { bien: 5 }, { bien: '' }, { nature: null }, { libelle: '' }, { montant: -1 }, { montant: 1.5 }, { montant: '1' }, { montant: undefined }, { declare: 'x' }, { sans_erreur: 0.5 }, { effet_resultat: 'x' }, { effet_impot: 0 }, { risque: 'autre' }, { risque: undefined }, { etat: 'x' }, { reserve: '' }, { manque: 5 }, { consequence: {} }, { reste: false }, { delai: undefined }].map((o) => L('Z9', o))];
@@ -143,6 +144,10 @@ test('base en panne : réponse perdue = enregistré une fois ; vraie panne = 503
 });
 
 test('sauvegarde trop vieille ou invérifiable : 423, rien lu ni écrit, annuler compris', async () => {
+  // la vraie porte quand rien ne la remplace : base muette = 423
+  const garde = [globalThis.fetch, process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY]; process.env.SUPABASE_URL = 'https://x.invalid'; process.env.SUPABASE_SERVICE_KEY = 'SUPABASE'.repeat(3); let demandes = 0;
+  try { globalThis.fetch = async () => { demandes++; return new Response('[]', { status: 200 }); }; const n = await monde(); await refuse(n, await n.choisir('A1'), 423, 'sauvegarde', { porte: undefined }); assert.ok(demandes); }
+  finally { globalThis.fetch = garde[0]; for (const [i, k] of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'].entries()) { if (garde[i + 1] === undefined) delete process.env[k]; else process.env[k] = garde[i + 1]; } }
   const m = await monde(), porte = async () => { throw Object.assign(new Error('secret'), { status: 423 }); }; for (const q of [await m.choisir('A1'), await m.annuler('A1')]) { let lus = 0; await refuse(m, q, 423, 'sauvegarde', { porte, depot: new Proxy({}, { get: () => () => { lus++; } }) }); assert.equal(lus, 0); }
 });
 
@@ -151,7 +156,8 @@ test('accès : POST par la personne connectée seulement ; GET fermé à la sess
   try {
     const vrai = async (/** @type {string} */ method, /** @type {any} */ headers) => { /** @type {any} */ const res = { statusCode: 0, setHeader() {}, end() {} }; await opEcarts({ url: '/api/home?op=ecarts-constates', method, headers, query: { op: 'ecarts-constates' }, body: { id: 'A1', annuler: true, vu: null } }, res, { send, guard, isLoggedIn, depot: compte, porte: async () => { lus++; } }); return res.statusCode; };
     const lecture = `qg_lecture=${createHmac('sha256', 'ROBOT_LECTURE'.repeat(4)).update('mon-qg-lecture-v1').digest('hex')}`;
-    for (const h of [{}, { cookie: lecture }, { authorization: `Bearer ${'CRON_SECRET'.repeat(4)}` }, { authorization: `Bearer ${'APP_PASSWORD'.repeat(4)}` }]) assert.equal(await vrai('POST', h), 401, JSON.stringify(h)); assert.equal(await vrai('GET', {}), 401); assert.equal(await vrai('GET', { cookie: lecture }), 403); assert.equal(lus, 0);
+    const ecran = cookieEcran([process.env.NOTION_TOKEN || '', process.env.APP_PASSWORD || '']).split(';')[0];
+    for (const h of [{}, { cookie: lecture }, { cookie: ecran }, { authorization: `Bearer ${'CRON_SECRET'.repeat(4)}` }, { authorization: `Bearer ${'APP_PASSWORD'.repeat(4)}` }]) assert.equal(await vrai('POST', h), 401, JSON.stringify(h)); assert.equal(await vrai('GET', {}), 401); for (const c of [lecture, ecran]) assert.equal(await vrai('GET', { cookie: c }), 403); assert.equal(lus, 0);
     let cookie = ''; setSessionCookie({ setHeader: (/** @type {string} */ _n, /** @type {string} */ v) => { cookie = v.split(';')[0]; } });
     for (const [headers, statut] of /** @type {[any, number][]} */ ([[{ cookie }, 400], [{}, 401]])) { let corps = ''; const res = { statusCode: 0, setHeader() {}, end(/** @type {string} */ c) { corps = c; } }; await home({ url: '/api/home?op=ecarts-constates', method: 'POST', headers, query: { op: 'ecarts-constates' }, body: {} }, res); assert.equal(res.statusCode, statut); assert.equal(JSON.parse(corps).code, statut === 400 ? 'demande-illisible' : 'login'); }
   } finally { for (const k of reglages) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
