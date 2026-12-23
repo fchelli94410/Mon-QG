@@ -1,0 +1,88 @@
+{
+  "lot": "fait-lu-2",
+  "demande": [
+    "Un scan dont le texte rangé vient de la reconnaissance de caractères ne fait plus refuser un fait lu par deux agents : il est rangé « texte non vérifié »",
+    "Le vrai texte d'un PDF reste comparé mot pour mot, et une phrase absente reste un refus"
+  ],
+  "existant": "api/_compta_fait_lu.js (comparaison au texte rangé), champ « origine » (texte ou ocr) déjà écrit par api/_compta_base.js garderTextes et api/_compta_pieces_robot.js, même règle déjà utilisée par le contrôle des pièces (texteReel, api/_compta_base.js)",
+  "preuve_de_fin": "Tests des cas verts, suite à 0 échec ; en ligne : le reçu refusé le 23/12 est accepté avec « texte non vérifié », puis le bilan et le procès-verbal sont rangés",
+  "cas_reels": [
+    {
+      "cas": "Reçu scanné, texte rangé complet mais issu de la reconnaissance de caractères, phrases lues à l'œil par deux agents",
+      "attendu": "rangé, texte_verifie faux",
+      "piege": false
+    },
+    {
+      "cas": "PDF avec son vrai texte, phrases présentes",
+      "attendu": "rangé, texte_verifie vrai",
+      "piege": false
+    },
+    {
+      "cas": "PDF avec son vrai texte, une phrase absente",
+      "attendu": "refus nommant le champ",
+      "piege": true
+    },
+    {
+      "cas": "Texte rangé sans indication d'origine (ancien enregistrement)",
+      "attendu": "jamais « vérifié » : rangé, texte_verifie faux",
+      "piege": true
+    },
+    {
+      "cas": "Scan dont le texte reconnu contient par chance toutes les phrases",
+      "attendu": "rangé, texte_verifie faux : un texte reconnu ne prouve rien",
+      "piege": true
+    },
+    {
+      "cas": "Scan dont une valeur déclarée diffère de la phrase recopiée, ou lectures différentes",
+      "attendu": "refus comme avant, avec ou sans texte",
+      "piege": true
+    },
+    {
+      "cas": "PDF mêlant un peu de vrai texte et du texte reconnu ajouté à la suite (« === Lu par OCR === »)",
+      "attendu": "traité comme un scan : rangé, texte_verifie faux, jamais « vérifié »",
+      "piege": true
+    },
+    {
+      "cas": "PDF « cherchable » : texte reconnu par le scanner, présenté comme du vrai texte",
+      "attendu": "non reconnaissable par le programme : comparaison gardée, phrase absente = refus ; limite écrite",
+      "piege": true
+    },
+    {
+      "cas": "Texte trop long coupé au rangement, phrase au-delà de la coupure",
+      "attendu": "traité comme un texte incomplet : rangé, texte_verifie faux, jamais un refus à tort",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "texte rangé vide, incomplet, coupé, mal formé ou d'origine inconnue : traité comme absent, texte_verifie faux",
+    "service_sature": "base muette : l'erreur remonte avant toute écriture, rien n'est rangé (inchangé)",
+    "donnee_absente": "aucun texte rangé : texte_verifie faux (inchangé) ; fichier jamais lu : refus (inchangé)"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agent Sonnet indépendant a35a5bf49a360d45d",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE. « Pro » donné sous condition d'écrire avant le code trois points MOYEN : origine du texte du reçu refusé prouvée, PDF mêlant texte et reconnaissance de caractères, erreur commune aux deux lecteurs. Les trois sont écrits dans cette fiche, avec les FAIBLE (texte coupé, origine inconnue)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot fait-lu-1 en ligne le 23/12 ; refus constaté sur le premier appel réel"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fait-lu.js et _compta_fait_lu.js écrits par ce fil seulement ; branches récentes regardées le 23/12, aucune ne les modifie"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "le PDF du reçu refusé ouvert le 23/12 : deux images, aucun texte ; lire_piece_jointe répond « Scan lu par OCR » sans texte de PDF, donc origine « ocr » écrite par garderTextes"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un vrai texte marqué ocr par erreur serait moins contrôlé : le fait reste « texte non vérifié », inutilisable sans recoupement ; aucun calcul ne lit ces faits ; une erreur commune aux deux lecteurs sur un scan peut être rangée : la clé porte l'empreinte du fichier et le fait n'est jamais remplacé, la correction passe par une suppression accordée par Franck ; retirer le code ne retire pas un fait"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit ; aucun fait rangé n'est modifié"
+    }
+  }
+}
