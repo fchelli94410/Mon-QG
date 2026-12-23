@@ -39,7 +39,7 @@ const C = (l, regle, o = {}, part = 0) => {
 };
 const V = (...vs) => ({ ok: true, sha: 'x', parLigne: new Map(vs.map((v) => [v.ligne, [v]])) });
 const reliee = (l, o = {}, part = 0) => ({ ligne: id(l, part), verdict: 'reliee', montant_ocr: false, ...o });
-const J = (banque, classement, o = {}) => journalLmnp({ an: 2031, banque, classement, cfgClassement: CFGC, cfg: CFG, ouvertures: AN_VIDE, ...o });
+const J = (banque, classement, o = {}) => journalLmnp({ an: 2031, banque, classement, cfgClassement: CFGC, cfg: CFG, ouvertures: AN_VIDE, biensQuotePart: ['mixte', 'Mixte (studio)'], ...o });
 const ecr = (j, source) => j.ecritures.filter((e) => e.source === source);
 const contre = (j, l) => { const e = ecr(j, `${l.compte}|${l.releve}|${l.rang}`); assert.equal(e.length, 1); return { ...e[0].lignes[1], lib: e[0].lib, e: e[0] }; };
 const codes = (j) => j.raisons.map((r) => r.code);
@@ -69,6 +69,15 @@ test('bien à quote-part non prouvée : charge entière, à prouver même relié
   const j = J([a, b, c], [C(a, 'charge-mixte'), C(b, 'charge-quote'), C(c, 'loyer', { bien: 'mixte' })], { verdicts: V(reliee(a), reliee(b), reliee(c)) });
   for (const x of [a, b]) { assert.equal(contre(j, x).statut, 'a-prouver'); assert.match(contre(j, x).raison, /part privée/); }
   assert.deepEqual([contre(j, a).debit, contre(j, b).debit, contre(j, c).statut], [100, 200, 'reliee']);
+});
+
+test('règle sans bien : le bien lu sur la pièce compte, sous tous ses noms ; aucun bien lu ou liste absente = à prouver', () => {
+  const cfgClassement = { ...CFGC, regles: [...CFGC.regles, { id: 'sans-bien', sens: 'debit', categorie: { type: 'lmnp', compte: '218420' } }] };
+  const a = L(1, -900), cl = [C(a, 'sans-bien', { type: 'lmnp', pcg: '218420' })], juge = (biens, o = {}) => contre(J([a], cl, { cfgClassement, verdicts: V(reliee(a, { biens })), ...o }), a);
+  assert.equal(juge(['b1']).statut, 'reliee');
+  for (const b of [['mixte'], ['Mixte (studio)'], ['b1', 'mixte']]) { assert.equal(juge(b).statut, 'a-prouver'); assert.match(juge(b).raison, /part privée à retirer/); }
+  assert.match(juge([]).raison, /bien non lu/); assert.match(juge(undefined).raison, /bien non lu/);
+  assert.equal(juge(['b1'], { biensQuotePart: undefined }).statut, 'a-prouver');
 });
 
 test('opération privée : 108, libellé et raison neutres ; recette privée justifiée seulement si la règle dit sa nature', () => {
@@ -158,6 +167,26 @@ test('dette ou créance ouverte par les à-nouveaux : charge, produit et immobil
   const nul = J(l, cl, { verdicts, ouvertures: [...AN_VIDE, { compte: '401000', debit: 7, credit: 7 }] }); assert.equal(contre(nul, l[0]).statut, 'reliee');
 });
 
+test('dettes de deux tiers au même compte : jamais compensées', () => {
+  const a = L(1, -100), j = J([a], [C(a, 'charge')], { verdicts: V(reliee(a)), ouvertures: [{ compte: '467000', aux: 'X', debit: 7, credit: 0 }, { compte: '467000', aux: 'Y', debit: 0, credit: 7 }] });
+  assert.equal(contre(j, a).statut, 'a-prouver'); assert.deepEqual(j.listes.dettes_ouvertes, ['467000']);
+});
+
+test('prélèvement de carte à zéro : pas d\'écriture de banque, ses achats sont écrits ; détail faux : listé', () => {
+  const a = L(1, 0), p = (m, n) => C(a, 'charge', { montant: m, date_achat: '2031-03-01' }, n);
+  const j = J([a], [p(-50, 1), p(50, 2)]);
+  assert.equal(j.compteurs.ecritures_banque, 0); assert.equal(j.compteurs.achats_carte, 2); assert.equal(j.balance['467900'].solde, 0); assert.deepEqual(j.listes.zeros, ['A|r1|1']);
+  const k = J([a], [p(-50, 1), p(40, 2)]); assert.equal(k.compteurs.achats_carte, 0); assert.ok(codes(k).includes('detail-de-carte-illisible'));
+});
+
+test('achat annulé par carte à cheval sur deux exercices : les deux au 108, à prouver, attente soldée', () => {
+  const a = L(1, -30, { date: '2031-01-05' }), p = (m, n, d, s = {}) => C(a, 'piece', { montant: m, date_achat: d, ...s }, n), an = { statut: 'annulee' };
+  const v = V({ ligne: id(a, 1), verdict: 'annule', contrepartie: id(a, 2) }, { ligne: id(a, 2), verdict: 'annule', contrepartie: id(a, 1) });
+  const j = J([a], [p(-50, 1, '2030-12-28', an), p(50, 2, '2031-01-02', an), C(a, 'vie', { montant: -30, date_achat: '2031-01-02' }, 3)], { verdicts: v });
+  for (const n of [1, 2]) assert.deepEqual([ecr(j, id(a, n))[0].lignes[1].compte, ecr(j, id(a, n))[0].lignes[1].statut], ['108000', 'a-prouver']);
+  assert.equal(j.balance['471000'], undefined); assert.equal(j.balance['467900'].solde, 0);
+});
+
 test('carte à débit différé : prélèvement contre le compte de la carte, achats à leur date, carte soldée ; crédit : sens inversé', () => {
   const a = L(1, -300), ach = [C(a, 'charge', { montant: -400, date_achat: '2031-02-20' }, 1), C(a, 'vie', { montant: 100, date_achat: '2031-02-25' }, 2)];
   const j = J([a], ach, { verdicts: V(reliee(a, {}, 1)) });
@@ -212,8 +241,29 @@ test('ordre des entrées sans effet : mêmes écritures, mêmes numéros, même 
   const l = [L(1, -100), L(2, 100, { compte: 'B', releve: 's1' }), L(3, -30), L(4, -100)], cl = [C(l[0], 'interne'), C(l[1], 'interne'), C(l[2], 'charge'), C(l[3], 'interne')];
   const od = [{ journal: 'OD', date: '2031-12-31', source: 'o1', lib: 'x', lignes: [{ compte: '681000', debit: 5, credit: 0 }, { compte: '281000', debit: 0, credit: 5 }] }, { journal: 'OD', date: '2031-12-31', source: 'o2', lib: 'x', lignes: [{ compte: '661000', debit: 5, credit: 0 }, { compte: '164900', debit: 0, credit: 5 }] }];
   const inv = (x) => [...x].reverse(), j = J(l, cl, { od }), k = J(inv(l), inv(cl), { od: inv(od), ouvertures: inv(AN_VIDE) });
+  const c = L(5, -70), l2 = [...l, c], cl2 = [...cl, C(c, 'charge', { montant: -40, date_achat: '2031-03-01' }, 1), C(c, 'charge', { montant: -30, date_achat: '2031-03-01' }, 2)], v = [reliee(l[2]), reliee(c, {}, 1)], R = [{ compte: 'A', releve: 'r1', debut: '2031-03-01', fin: '2031-03-31', solde_debut: 300, solde_fin: 0 }, { compte: 'B', releve: 's1', debut: '2031-03-01', fin: '2031-03-31', solde_debut: 0, solde_fin: 100 }], s = { soldesOuverture: { A: 300, B: 0 }, soldesFin: { A: 0, B: 100 } };
+  const m = J(l2, cl2, { od, releves: R, verdicts: V(...v), ...s }), n = J(inv(l2), inv(cl2), { od: inv(od), ouvertures: inv(AN_VIDE), releves: inv(R), verdicts: V(...inv(v)), ...s });
+  assert.equal(m.compteurs.cloture, true); assert.deepEqual(n, m);
   assert.deepEqual(k.ecritures, j.ecritures); assert.equal(k.empreinte, j.empreinte); assert.match(j.empreinte, /^[0-9a-f]{64}$/);
   assert.notEqual(J(l, cl).empreinte, j.empreinte); assert.equal(j.ecritures.filter((e) => e.journal === 'OD').length, 2);
+});
+
+test('écriture de fin d\'année sur un compte de banque, de virement, d\'attente ou de carte : refusée, la clôture ne s\'y trompe pas', () => {
+  const a = L(1, -500), o = { releves: [{ ...RELEVES[0], debut: '2030-12-15', solde_debut: 0, solde_fin: 0 }], soldesOuverture: { A: 0, B: 0 }, soldesFin: { A: -530, B: 0 } };
+  for (const compte of ['512010', '580000', '471000', '467900']) {
+    const j = J([a], [C(a, 'charge')], { ...o, od: [{ journal: 'OD', date: '2031-12-31', source: 'o1', lib: 'x', lignes: [{ compte: '627000', debit: 30, credit: 0 }, { compte, debit: 0, credit: 30 }] }] });
+    assert.equal(j.listes.refusees.length, 1); assert.equal(j.compteurs.cloture, false); assert.ok(codes(j).includes('banque-non-controlee'));
+  }
+});
+
+test('même identifiant avec une copie illisible ou d\'un autre exercice : aucune des deux écrite ; élément vide au classement : listé', () => {
+  const a = L(1, -500), b = L(2, -7);
+  for (const c of [{ ...a, montant: NaN }, { ...a, date: '2030-12-31' }]) for (const l of [[a, c, b], [c, a, b]]) {
+    const j = J(l, [C(a, 'charge'), C(b, 'charge')]); assert.equal(ecr(j, 'A|r1|1').length, 0); assert.equal(j.listes.illisibles.length, 2); assert.equal(j.compteurs.ecritures_banque, 1); assert.deepEqual(j.listes.doubles, ['A|r1|1']);
+  }
+  const j = J([a], [null, C(a, 'charge')]); assert.equal(contre(j, a).compte, '614000'); assert.deepEqual(j.listes.classement_en_trop, ['?']);
+  const p = [L(1, -500), L(1, 500, { compte: 'B', releve: 's1' })], k = J(p, [C(p[0], 'interne', { pcg: '614000' }), C(p[1], 'interne')]);
+  assert.deepEqual(p.map((x) => contre(k, x).compte), ['471000', '108000']);
 });
 
 test('écritures reçues : source en double ou à-nouveau de passage refusés et listés', () => {
