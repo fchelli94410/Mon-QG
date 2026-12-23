@@ -357,7 +357,7 @@ export async function rienEnTropNuit(an, deps = {}) {
   // D485 (23/12) : commission de plateforme retenue sur un versement (facture ET export d'accord au centime) = pas de question
   const RP = await import('./_retenue_plateforme.js');
   const { _maj: _r, ...memoire } = (await Promise.resolve(etatLire(RP.CLE_LUES)).catch(() => null)) || {};
-  const ret = await chrono('retenues', RP.reglerRetenues(r.verdicts, { memoire,
+  const ret = await chrono('retenues', RP.reglerRetenues(r.verdicts, { memoire, versements: (await import('./_config.js')).LMNP.nuits.versements,
     releves: deps.releves || (async () => (await import('./_compta_releves.js')).relevesMemo(at, an)),
     texte: deps.texteFacture || (async (v) => (await import('./_pj.js')).textePDFBrut((await (await import('./_pieces.js')).telechargerParId(at, v)).contenu)) }));
   erreurs.push(...ret.erreurs);

@@ -2,10 +2,12 @@
 // « déduit du paiement » ET que l'export de versements montre la retenue au même montant. Textes, numéros et montants fictifs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { LMNP } from '../api/_config.js';
 import * as RP from '../api/_retenue_plateforme.js';
 import { rienEnTropNuit } from '../api/_rien_en_trop.js';
-import { normaliserReleves } from '../api/_compta_releves.js';
+import { normaliserReleves, relevesVersements } from '../api/_compta_releves.js';
 
+const versements = LMNP.nuits.versements;
 const texte = (o = {}) => `Booking.com B.V. Identifiant de l'hébergement : ${o.etab || '111'} Numéro de facture : ${o.numero || '900001'} Date : 03/02/2026 Période : ${o.periode || '01/01/2026 - 31/01/2026'} FACTURE Réservations EUR 300,00 EUR 40,00 Montant total dû EUR ${o.total || '45,00'} Échéance de paiement : 16 février 2026 ${o.phrase === false ? 'À régler par virement.' : 'Veuillez noter que le montant de cette facture sera déduit du paiement conformément à nos conditions. Par conséquent, aucun paiement n’est requis de votre part'}`;
 const biens = [{ id: 'a', nom: 'A', nuits: { booking: ['111', '112'] } }, { id: 'b', nom: 'B', nuits: { booking: ['222'] } }];
 const sejour = (cleBien, mois, retenues, ref) => ({ cleBien, mois, loyer: 30000, retenues, ref, numero: `r-${ref}-${retenues}` });
@@ -16,7 +18,7 @@ function releves({ lignes = [], autres = [] }) {
   return normaliserReleves({ lus: { booking: [{ nom: 'export.csv', res: { source: 'booking', versements, lignes, autres, erreurs: [] } }] }, biens, regles: {} });
 }
 const v = (id, o = {}) => ({ id, nom: `${id}.pdf`, dest: 'LMNP', bien: 'a', fournisseur: 'Booking.com B.V.', du: '2026-01-01', au: '2026-01-31', montant: 45, devise: null, statut: 'sans paiement', modifie: 'm1', ...o });
-const passer = async (verdicts, rel, textes, o = {}) => { const lus = []; const r = await RP.reglerRetenues(verdicts, { releves: async () => rel, texte: async (x) => { lus.push(x.id); return textes[x.id]; }, ...o }); return { ...r, lus, st: verdicts.map((x) => x.statut) }; };
+const passer = async (verdicts, rel, textes, o = {}) => { const lus = []; const r = await RP.reglerRetenues(verdicts, { versements, releves: async () => rel, texte: async (x) => { lus.push(x.id); return textes[x.id]; }, ...o }); return { ...r, lus, st: verdicts.map((x) => x.statut) }; };
 
 test('déduite : phrase imprimée et retenue des séjours du mois au centime', async () => {
   const vs = [v('F')];
@@ -64,15 +66,15 @@ test('une retenue ne règle qu’une facture ; une décision ou un autre statut 
 
 test('rien à lire : aucune facture d’une plateforme suivie = ni export ni PDF lus ; montant sans retenue possible = PDF pas ouvert', async () => {
   let n = 0;
-  await RP.reglerRetenues([v('F', { fournisseur: 'EDF' }), v('G', { dest: 'FCI' })], { releves: async () => { n++; return { lignes: [] }; }, texte: async () => { n++; return ''; } });
+  await RP.reglerRetenues([v('F', { fournisseur: 'EDF' }), v('G', { dest: 'FCI' })], { versements, releves: async () => { n++; return { lignes: [] }; }, texte: async () => { n++; return ''; } });
   assert.equal(n, 0);
   assert.deepEqual((await passer([v('F')], releves({ lignes: [sejour('111', '2026-01', 9900, 'P1')] }), { F: texte() })).lus, []);
 });
 
 test('panne : question reportée et dite ; facture déjà lue pas relue, relue si le fichier ou le lecteur change', async () => {
-  const f = v('F'), r = await RP.reglerRetenues([f], { releves: async () => { throw new Error('OneDrive 503'); }, texte: async () => texte() });
+  const f = v('F'), r = await RP.reglerRetenues([f], { versements, releves: async () => { throw new Error('OneDrive 503'); }, texte: async () => texte() });
   assert.deepEqual([f.statut, f.reporter, r.erreurs.length], ['sans paiement', true, 1]);
-  await assert.rejects(RP.reglerRetenues([v('F')], { releves: async () => { throw Object.assign(new Error('x'), { reconnect: true }); }, texte: async () => '' }));
+  await assert.rejects(RP.reglerRetenues([v('F')], { versements, releves: async () => { throw Object.assign(new Error('x'), { reconnect: true }); }, texte: async () => '' }));
   const rel = releves({ lignes: [sejour('111', '2026-01', 4500, 'P1')] }), g = v('F');
   const p = await passer([g], rel, {}, { texte: async () => { throw new Error('coupure'); } });
   assert.deepEqual([g.reporter, p.erreurs.length, Object.keys(p.memoire).length], [true, 1, 0]);
@@ -97,4 +99,20 @@ test('la nuit : pas de question pour la facture déduite, statut dans le bilan, 
   assert.ok(a.etat.get(RP.CLE_LUES));
   const b = await faire({ releves: async () => { throw new Error('OneDrive 503'); } });
   assert.deepEqual([b.poses, b.r.erreurs.length], [[], 1]);
+});
+
+test('export pas téléchargé (dit sans erreur levée) : question reportée ; panne d’une autre plateforme ou contenu refusé : question posée', async () => {
+  const fichiers = [{ id: '1', nom: 'Relevé booking 2026.csv', modifie: 'x' }], regles = { versements: { booking: { type: 'etablissement', re: 'booking' } } };
+  const lire = (/** @type {any} */ o) => relevesVersements(null, { an: 2026, biens, regles, cache: null, lister: async () => ({ fichiers, erreurs: [] }), ...o });
+  const rate = await lire({ telecharger: async () => { throw new Error('OneDrive 503'); } });
+  assert.deepEqual(rate.pannes.map((/** @type {any} */ p) => p.cle), ['booking']);
+  const f = v('F'), r = await passer([f], rate, { F: texte() });
+  assert.deepEqual([f.statut, f.reporter, r.erreurs.length], ['sans paiement', true, 1]);
+  const refuse = await lire({ telecharger: async () => Buffer.from('a,b\n1,2') }), g = v('F');
+  await passer([g], refuse, { F: texte() });
+  assert.deepEqual([refuse.pannes, refuse.erreurs.length > 0, !!g.reporter], [[], true, false]);
+  const h = v('F'), i = v('F');
+  await passer([h], { lignes: [], pannes: [{ cle: 'airbnb', message: 'x' }] }, {});
+  await passer([i], { lignes: [], pannes: [{ cle: null, message: 'dossier' }] }, {});
+  assert.deepEqual([!!h.reporter, !!i.reporter], [false, true]);
 });

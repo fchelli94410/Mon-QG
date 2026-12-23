@@ -414,6 +414,7 @@
   "api/_resume.js": "organisation",
   "api/_revision.js": "anciens-chiffres",
   "api/_rib_cibles.js": "a-brancher",
+  "api/_retenue_plateforme.js": "organisation",
   "api/_rien_en_trop.js": "organisation",
   "api/_robots_pc.js": "organisation",
   "api/_saisie_relue.js": "anciens-chiffres",

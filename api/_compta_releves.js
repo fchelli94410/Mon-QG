@@ -231,20 +231,22 @@ export async function relevesVersements(at, o) {
   const an = Number(o.an), regles = o.regles || CFG.nuits || {};
   const biens = (o.biens || CFG.biens).filter((/** @type {any} */ b) => b.nuits || Object.values(regles.versements || {}).some((/** @type {any} */ v) => v && ((v.comptes && v.comptes[b.id]) || (v.immeubles && v.immeubles[b.id]) || (v.biens && v.biens[b.id]))));
   const lister = o.lister || (async () => {
-    const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [];
+    const L = await import('./_lmnp.js'), vus = new Map(), erreurs = [], pannes = /** @type {string[]} */ ([]);
     // D252 : dossiers propres à un type de pièce (comptes-rendus des autres comptes du gérant, hors LMNP)
     // D340 : gabarits <an> (2026) et <aa> (26) dans ces dossiers (dossier de l'année, ex. « LMNP<aa>/Recettes »)
     const extra = Object.values(regles.versements || {}).flatMap((/** @type {any} */ v) => (v && Array.isArray(v.dossiers) ? v.dossiers : [])).map((/** @type {string} */ d) => dossierDeLAn(d, an));
     for (const d of [...new Set([...biens.flatMap((/** @type {any} */ b) => L.dossiersLus(b, an)), ...extra])]) {
-      const r = await L.fichiersDe(at, d).catch((/** @type {any} */ e) => { if (e.reconnect) throw e; erreurs.push(`${d} : ${e.message}`); return { fichiers: [] }; });
+      const r = await L.fichiersDe(at, d).catch((/** @type {any} */ e) => { if (e.reconnect) throw e; erreurs.push(`${d} : ${e.message}`); pannes.push(`${d} : ${e.message}`); return { fichiers: [] }; });
       if ((/** @type {any} */ (r)).absent && extra.includes(d)) erreurs.push(`${d} : dossier introuvable (nuits.versements › dossiers)`); // relecture D252
       for (const f of r.fichiers) vus.set(f.id, f);
     }
-    return { fichiers: [...vus.values()], erreurs };
+    return { fichiers: [...vus.values()], erreurs, pannes };
   });
   const telecharger = o.telecharger || (async (/** @type {any} */ f) => (await (await import('./_pieces.js')).telechargerParId(at, f)).contenu);
   const textePdf = o.textePdf || (async (/** @type {any} */ buf) => (await import('./_pj.js')).textePDFBrut(buf));
-  const { fichiers, erreurs } = await lister();
+  const { fichiers, erreurs, pannes: dossiersEnPanne = [] } = await lister();
+  // D485 : lectures ratées (passagères), à part des erreurs de contenu ; cle null = un dossier entier
+  const pannes = dossiersEnPanne.map((/** @type {string} */ message) => ({ cle: /** @type {string | null} */ (null), message }));
   const cache = o.cache !== undefined ? o.cache : await import('./_souvenirs.js').then((S) => ({ lire: S.etatLire, ecrire: S.etatEcrire }), () => null);
   const ancien = cache ? await cache.lire(`${CLE_CACHE}:${an}`).catch(() => null) : null;
   const garde = ancien && ancien.v === LECTURE_VERSION && ancien.f && typeof ancien.f === 'object' ? ancien.f : {};
@@ -285,14 +287,14 @@ export async function relevesVersements(at, o) {
             const ocr = vide && f.id ? (await (o.ocr || (async (/** @type {string} */ id) => (await (await import('./_scans.js')).textesLus([id])).textes.get(id)))(f.id).catch(() => null)) : null;
             return lireReleveImmeuble(ocr || t, f.nom);
           }));
-        } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; erreurs.push(`${f.nom} : ${/** @type {Error} */ (e).message}`); }
+        } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; const message = `${f.nom} : ${/** @type {Error} */ (e).message}`; erreurs.push(message); pannes.push({ cle, message }); }
       }));
     }
     if (lus[cle]) lus[cle].sort((a, b) => b.nom.localeCompare(a.nom));
   }
   if (cache && (change || Object.keys(neuf).length !== Object.keys(garde).length)) await cache.ecrire(`${CLE_CACHE}:${an}`, { v: LECTURE_VERSION, f: neuf }).catch(() => null);
   const n = normaliserReleves({ lus, rapports, gerance, immeubles, biens, regles });
-  return { ...n, erreurs: [...erreurs, ...n.erreurs], fichiers: fichiers.length };
+  return { ...n, erreurs: [...erreurs, ...n.erreurs], pannes, fichiers: fichiers.length };
 }
 
 // relecture D346 : relevés de versement lus une fois par minute et par année (dépôt du robot, etat_lmnp et /compta dans la même minute)

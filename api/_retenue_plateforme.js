@@ -9,19 +9,15 @@ export const CLE_LUES = 'rien-en-trop:retenues', STATUT = 'déduite du versement
 const plat = (/** @type {any} */ s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const cents = (/** @type {string | undefined} */ s) => (s && /^\d{1,3}(?: ?\d{3})*,\d{2}$/.test(s) ? Number(s.replace(/[ ,]/g, '')) : null);
 
-/** ce qui est imprimé sur la facture, par clé de plateforme (= payeur des relevés, config/lmnp.json › nuits.versements) */
-const MOTIFS = /** @type {Record<string, { phrases: RegExp[], etablissement: RegExp, numero: RegExp, periode: RegExp, total: RegExp }>} */ ({
-  booking: {
-    phrases: [/sera déduit du paiement/i, /aucun paiement n.est requis/i],
-    etablissement: /Identifiant de l.hébergement : (\d+)/, numero: /Numéro de facture : (\d+)/,
-    periode: /Période : (\d\d)\/(\d\d)\/(\d{4}) - (\d\d)\/(\d\d)\/(\d{4})/, total: /Montant total dû EUR (\d[\d ]*,\d{2})(?!\d)/
-  }
-});
-const plateformeDe = (/** @type {any} */ v) => Object.keys(MOTIFS).find((c) => plat(v.fournisseur).includes(c)) || null;
+/** ce qu'imprime la facture, par clé de plateforme (= payeur des relevés) : config/lmnp.json › nuits.versements.<clé>.factureDeduite */
+const motifsDe = (/** @type {any} */ versements) => Object.fromEntries(Object.entries(versements || {}).filter(([, r]) => r && r.factureDeduite).map(([cle, r]) => {
+  const f = /** @type {any} */ (r).factureDeduite, re = (/** @type {string} */ x) => new RegExp(x, 'i');
+  return [cle, { phrases: f.phrases.map(re), etablissement: re(f.etablissement), numero: re(f.numero), periode: re(f.periode), total: re(f.total) }];
+}));
 
 /** Texte de la facture → { etablissement, numero, mois, total } si elle dit être déduite et que tout est lu ; null sinon. Pur. */
-export function lireFactureDeduite(/** @type {string} */ cle, /** @type {any} */ texte) {
-  const m = MOTIFS[cle], t = String(Array.isArray(texte) ? texte.join(' ') : texte || '').replace(/\s+/g, ' ');
+export function lireFactureDeduite(/** @type {any} */ m, /** @type {any} */ texte) {
+  const t = String(Array.isArray(texte) ? texte.join(' ') : texte || '').replace(/\s+/g, ' ');
   if (!m || !m.phrases.every((r) => r.test(t))) return null;
   const etablissement = (m.etablissement.exec(t) || [])[1], numero = (m.numero.exec(t) || [])[1], p = m.periode.exec(t), total = cents((m.total.exec(t) || [])[1]);
   if (!etablissement || !numero || !p || !total) return null;
@@ -46,21 +42,22 @@ function possible(/** @type {any[]} */ lignes, /** @type {string} */ cle, /** @t
 /**
  * Pose le statut « déduite du versement » (et sa preuve) sur les verdicts réglés ; les autres ne changent pas, sauf
  * « reporter: true » quand une lecture est en panne (la question attend la nuit suivante).
- * @param {any[]} verdicts @param {{ releves: () => Promise<any>, texte: (v: any) => Promise<any>, memoire?: Record<string, any> }} o
+ * @param {any[]} verdicts @param {{ releves: () => Promise<any>, texte: (v: any) => Promise<any>, versements: any, memoire?: Record<string, any> }} o
  * @returns {Promise<{ erreurs: string[], memoire: Record<string, any>, change: boolean }>}
  */
-export async function reglerRetenues(verdicts, { releves, texte, memoire = {} }) {
+export async function reglerRetenues(verdicts, { releves, texte, versements, memoire = {} }) {
+  const motifs = /** @type {Record<string, any>} */ (motifsDe(versements)), plateformeDe = (/** @type {any} */ v) => Object.keys(motifs).find((c) => plat(v.fournisseur).includes(c)) || null;
   const erreurs = /** @type {string[]} */ ([]), neuf = /** @type {Record<string, any>} */ ({});
   const c = (verdicts || []).filter((v) => v.statut === 'sans paiement' && v.dest === 'LMNP' && !v.devise && v.montant > 0 && plateformeDe(v))
     .map((v) => ({ v, cle: /** @type {string} */ (plateformeDe(v)), centimes: Math.round(v.montant * 100), lue: /** @type {any} */ (null) }));
   if (!c.length) return { erreurs, memoire, change: false };
   const panne = (/** @type {any} */ e, /** @type {any[]} */ vs, /** @type {string} */ quoi) => { if (e && e.reconnect) throw e; for (const v of vs) v.reporter = true; erreurs.push(`${quoi} : ${(e && e.message) || e}`); };
-  let lignes;
-  try { lignes = ((await releves()) || {}).lignes || []; } catch (e) { panne(e, c.map((x) => x.v), 'export de versements non lu (question reportée)'); return { erreurs, memoire, change: false }; }
+  let lignes, pannes = /** @type {any[]} */ ([]);
+  try { const r = (await releves()) || {}; lignes = r.lignes || []; pannes = r.pannes || []; } catch (e) { panne(e, c.map((x) => x.v), 'export de versements non lu (question reportée)'); return { erreurs, memoire, change: false }; }
   const aLire = c.filter((x) => possible(lignes, x.cle, x.centimes));
   for (let i = 0; i < aLire.length; i += 5) await Promise.all(aLire.slice(i, i + 5).map(async (x) => {
     const k = `${VERSION}|${x.v.id}|${x.v.modifie || ''}`;
-    try { x.lue = x.v.modifie && memoire[k] !== undefined ? memoire[k] : lireFactureDeduite(x.cle, await texte(x.v)); } catch (e) { panne(e, [x.v], 'facture de plateforme non lue (question reportée)'); return; }
+    try { x.lue = x.v.modifie && memoire[k] !== undefined ? memoire[k] : lireFactureDeduite(motifs[x.cle], await texte(x.v)); } catch (e) { panne(e, [x.v], 'facture de plateforme non lue (question reportée)'); return; }
     if (x.v.modifie && x.lue) neuf[k] = x.lue;
   }));
   const prises = new Set();
@@ -71,6 +68,11 @@ export async function reglerRetenues(verdicts, { releves, texte, memoire = {} })
     prises.add(k);
     x.v.statut = STATUT;
     x.v.preuve = { fichier: ls[0].fichier, mois: x.lue.mois, versements: [...new Set(ls.map((l) => l.versement))] };
+  }
+  // export ou dossier pas lu cette nuit (relevesVersements le dit sans lever d'erreur) : la retenue peut y être, question reportée
+  for (const cle of new Set(c.map((x) => x.cle))) {
+    const p = pannes.filter((x) => !x.cle || x.cle === cle), vs = c.filter((x) => x.cle === cle && x.v.statut !== STATUT).map((x) => x.v);
+    if (p.length && vs.length) panne(p.map((x) => x.message).join(' ; '), vs, 'export de versements non lu (question reportée)');
   }
   const change = JSON.stringify(Object.keys(neuf).sort()) !== JSON.stringify(Object.keys(memoire).sort());
   return { erreurs, memoire: neuf, change };
