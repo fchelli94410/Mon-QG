@@ -696,3 +696,61 @@ test('Abritel, balayage : toute ligne qui touche l\'année par sa date de paieme
   assert.equal(n, 4 * 4 * 3 * 7 * 4); // inventé
   assert.deepEqual(muets, [], 'cas écartés sans le dire'); assert.deepEqual(bavards, [], 'cas propres mis en doute');
 });
+
+// ---------- 10e relecture ----------
+test('Abritel : séjour que le rapport de taxe donne seulement à un autre bien, ou que deux rapports impriment autrement = à prouver et dit au 706', async () => {
+  const X = ['HA-X', '1 mars 2025', '3 mars 2025'], biens = [{ id: 'b1', nuits: { abritel: true } }, { id: 'b2', nuits: { abritel: true } }];
+  const { j, s } = await troisExports({ e25: [rev(REV1), rev([...X, '2 mars 2025'])], rap: [lab(R1), lab(['901', ...X, 2, '20.00'])], biens }); // inventé
+  const b1 = s.find((/** @type {any} */ x) => x.bien === 'b1');
+  assert.match(b1.raison, /HA-X \(autre propriété au rapport de taxe\)/); assert.equal(b1.taxe_plateforme, 600); // inventé
+  assert.ok(j.a_prouver_706.some((/** @type {any} */ d) => d.bien === 'b1' && d.fait && /HA-X/.test(d.raison)));
+  // deux lignes du même rapport : autre commune ET autre propriété
+  assert.match((await troisExports({ rap: [lab(R1), lab(['901', ...R1.slice(1)], { lieu: 'Autre' })] })).s[0].raison, /HA-1 \(lignes du rapport en double ou différentes/);
+  const deux = (/** @type {string[]} */ l2) => abri([lab(R1), lab(R2)], [J1, J2], [5, 2], [piece('taxe-abritel', faitsTaxeAbritel(F(rapport(l2), 'F2')))]).s;
+  assert.equal(deux([lab(R1)]).statut, 'plateforme', deux([lab(R1)]).raison);
+  assert.match(deux([lab(R1, { lieu: 'Autre nom' })]).raison, /HA-1 \(lignes du rapport en double ou différentes/);
+  assert.match(deux([lab(R1), lab(R1, { lieu: 'Département' })]).raison, /HA-1 \(lignes du rapport en double ou différentes/);
+});
+
+test('Abritel : annulée payée dans l\'année, taxe ou contradiction sur un autre paiement du même n° = dite au 706 ; sans taxe nulle part = rien', async () => {
+  const dit = async (/** @type {any} */ e) => (await troisExports(e)).j.a_prouver_706.filter((/** @type {any} */ d) => d.fait && /autre paiement du même n°/.test(d.raison)).length;
+  const A = { statut: 'Annulée' }, O = ['HA-O', '10 décembre 2024', '12 décembre 2024'], N = ['HA-O', '1 mars 2025', '3 mars 2025'];
+  for (const S of [O, N]) { // séjour ancien, séjour de l'année
+    const e25 = [rev(REV1), rev([...S, '5 janvier 2025'], A)], avant = (/** @type {any} */ o, s = S) => ({ e24: [rev([...s, '20 décembre 2024'], o)], e25 });
+    for (const o of [{ remis: '3.00' }, { retenus: '3.00' }, { prop: '901' }, { devise: 'USD' }]) assert.equal(await dit(avant(o)), 1, JSON.stringify([S, o])); // inventé
+    assert.equal(await dit(avant({}, ['HA-O', '1 mai 2024', '3 mai 2024'])), 1); // inventé
+    assert.equal(await dit(avant(A)), 0); assert.equal(await dit({ e25 }), 0);
+  }
+  // annulée de l'année, payée une autre année, contredite par un autre paiement : le séjour est mis en doute ; payée deux fois pareil : non
+  const raison = async (/** @type {any} */ e) => (await troisExports(e)).s[0].raison, annul = (/** @type {string[]} */ x, o = {}) => rev(x, { ...A, ...o });
+  for (const [x, o] of /** @type {[string[], any][]} */ ([[[...N, '10 janvier 2026'], { prop: '901' }], [['HA-O', '1 avril 2025', '3 avril 2025', '10 janvier 2026'], {}], [[...N, '10 janvier 2026'], { devise: 'USD' }]])) {
+    for (const e25 of [[rev(REV1)], [rev(REV1), annul([...N, '5 janvier 2025'])]]) assert.match(await raison({ e24: [annul([...N, '20 décembre 2024'])], e25, e26: [annul(x, o)] }), /HA-O \(annulée, mais un autre paiement/, JSON.stringify([x, o])); // inventé
+  }
+  assert.doesNotMatch(await raison({ e24: [annul([...N, '20 décembre 2024'])], e25: [rev(REV1), annul([...N, '5 janvier 2025'])] }), /HA-O/);
+  // annulée payée une autre année : aucun argent de l'année, donc rien au 706
+  assert.equal(await dit({ e24: [annul([...N, '20 décembre 2024'])], e26: [rev([...N, '10 janvier 2026'], { retenus: '3.00' })] }), 0); // inventé
+  // annulée de l'année lue seulement dans l'export d'après
+  assert.equal(await dit({ e24: [rev([...N, '20 décembre 2024'], { remis: '3.00' })], e26: [rev([...N, '5 janvier 2025'], A)] }), 1); // inventé
+});
+
+test('Booking : versement du même n° rangé pour un autre bien, ou réservation d\'un autre établissement dans un relevé voisin = à prouver', () => {
+  const v = (/** @type {string[]} */ l) => piece('versements-booking', faitsVersementsBooking(F(versements(l), 'V9')), 'b9'), n = { jeu: 'n', pieces: [sejours([S1, S2]), annuel('booking', '111', 3, 2)] };
+  const s = (/** @type {any[]} */ plus, voisines = /** @type {any[]} */ ([])) => juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1, V2])))), ...plus], nuits: n, nuits_voisines: voisines }, 'b1', 'booking', { ...CONFIG, biens: [{ id: 'b1', nuits: { booking: ['111'] } }, { id: 'b2', nuits: { booking: ['222'] } }] }).s;
+  assert.equal(s([v([lbk('99', '1 août 2025', '3 août 2025')])]).statut, 'plateforme');
+  for (const l of [V1, lbk('11', '1 août 2024', '3 août 2024', { taxe: '0.00', net: '94.00', le: '8 août 2024' })]) assert.match(s([v([l])]).raison, /11 \(versement du même n° rangé pour un autre bien/); // inventé
+  assert.match(s([], [{ an: AN + 1, jeu: 'n2', pieces: [{ ...sejours([[...S1, 'OK', '222']]), doc: 'doc:s2' }] }]).raison, /11 \(statuts, dates ou établissements différents/);
+});
+
+test('Airbnb : même code imprimé à d\'autres dates, même hors de l\'année et sans taxe = à prouver (profil principal et autre profil)', () => {
+  const c1 = { ...CONFIG, biens: [{ id: 'b1', nuits: { airbnb: ['x'] } }] }, s = (/** @type {string[]} */ l) => juger({ airbnb: vraiAi(l) }, 'b1', 'airbnb', c1).s;
+  const vieux = deb(lai('H1', { fin: '05/30/2024', le: '05/29/2024', taxe: '' }), '05/28/2024'); // inventé
+  assert.equal(s([lai('H1'), lai('H1', { le: '06/02/2025' })]).statut, 'plateforme', 'deux versements du même séjour');
+  assert.match(s([lai('H1'), vieux]).raison, /dates différentes dans l'export : H1/);
+  assert.equal(s([lai('H1'), vieux.replace(',H1,', ',H7,')]).statut, 'plateforme');
+  // l'entrée du robot ne porte que les faits du jeu : l'export entier est lu dans « document »
+  const e = vraiAi([lai('H1'), vieux]), jeu = { ...e, faits: Object.fromEntries(e.lignes.map((/** @type {any} */ l) => [l.fait, e.faits[l.fait]])) };
+  assert.match(juger({ airbnb: jeu }, 'b1', 'airbnb', c1).s.raison, /dates différentes dans l'export : H1/);
+  const c2 = { ...CONFIG, biens: [{ id: 'b2', nuits: { manque: ['autres plateformes'] } }] }, facture = { concierge: { jeu: 'jeu:c', lignes: [{ bien: 'b2', montants: { percu: 18100 } }] } }; // 97 + 84 (inventé)
+  const p = (/** @type {string[]} */ l) => juger({ pieces: [piece('airbnb-autre-profil', exp(l), 'b2', { jour: '2026-12-16' }), piece('versements-booking', faitsVersementsBooking(F(versements([V1]))), 'b2')], factures: facture }, 'b2', 'autres plateformes', c2).s;
+  assert.equal(p([lai('H1')]).statut, 'plateforme', p([lai('H1')]).raison); assert.match(p([lai('H1'), vieux]).raison, /dates différentes dans l'export : H1/);
+});

@@ -155,15 +155,17 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   }
   if (jeu.lignes.some((/** @type {any} */ x) => !x.bien)) return ap(`ligne sans bien dans le jeu « ${cfg.jeu} »`);
   // lignes du rapport ; même ligne dans deux rapports différents = une fois ; valeurs différentes = gardées toutes les deux (doute plus bas)
-  const vues = new Set(), doubles = new Set(), lignes = [];
+  const vues = new Set(), doubles = new Set(), lignes = [], imprimees = /** @type {Map<string, string>} */ (new Map());
   for (const p of rapports) {
-    const ici = new Set();
+    const ici = new Set(), sejour = /** @type {Map<string, string[]>} */ (new Map());
     for (const [, v] of p.faits) {
       const k = JSON.stringify([v.reference, v.devise, Object.entries(v.champs).sort()]);
       if (ici.has(k)) doubles.add(v.reference);
-      ici.add(k);
+      ici.add(k); sejour.set(v.reference, [...(sejour.get(v.reference) || []), k]);
       if (!vues.has(k)) { vues.add(k); lignes.push({ reference: v.reference, devise: v.devise, ...v.champs }); }
     }
+    // un rapport imprime toutes les lignes d'un séjour : deux rapports qui ne disent pas la même chose ne s'additionnent pas
+    for (const [ref, l] of sejour) { const dit = l.sort().join('\n'); if (imprimees.has(ref) && imprimees.get(ref) !== dit) doubles.add(ref); imprimees.set(ref, dit); }
   }
   const dans = lignes.filter((l) => touche(l, an));
   const inconnues = dans.filter((l) => !Object.hasOwn(ctx.lecture.proprietes || {}, l.propriete));
@@ -181,6 +183,7 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   const refuse = (/** @type {string} */ ref, /** @type {any[]} */ l, /** @type {any} */ p) => {
     const s = l[0], meme = l.every((x) => x.arrivee === s.arrivee && x.depart === s.depart && x.propriete === s.propriete);
     if (doubles.has(ref) || new Set(l.map((x) => x.juridiction)).size !== l.length || !meme) return 'lignes du rapport en double ou différentes';
+    if (!memeBien((ctx.lecture.proprietes || {})[s.propriete], b.id)) return 'autre propriété au rapport de taxe';
     if (ecartJours(s.arrivee, s.depart) !== s.nuits) return 'nuits imprimées ≠ dates';
     if (p && (p.arrivee !== s.arrivee || p.depart !== s.depart)) return 'dates différentes entre le rapport et le relevé des paiements';
     if (l.some((x) => x.vous_envoyee !== 0 || x.vous_versee !== 0)) return 'taxe à reverser par l\'exploitant';
@@ -191,14 +194,25 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
   // déductions de tous les paiements lus d'une réservation, toutes années (exports rangés, sinon jeu de l'exercice) ; non lue = jamais « hors du brut »
   const lus = jeu.documents ? lignesUniques(jeu.documents).uniques.map((x) => x.v) : jeu.lignes.map((/** @type {any} */ l) => ({ reference: l.reservation, ...jeu.faits[l.fait] }));
   const deduit = (/** @type {string} */ ref) => lus.filter((/** @type {any} */ v) => String(v.reference) === ref).reduce((/** @type {number} */ t, /** @type {any} */ v) => t + (Number.isInteger(v.champs.deductions) ? Math.abs(v.champs.deductions) : Infinity), 0);
+  // autre paiement du même n° (toutes années) qui contredit la ligne, ou qui imprime une taxe
+  const contredite = (/** @type {string} */ ref, /** @type {any} */ v, taxes = true) => lus.filter((/** @type {any} */ x) => String(x.reference) === ref).some((/** @type {any} */ x) => { const y = taxeDite(x.champs); return (taxes && (y.remise || y.retenus)) || x.champs.arrivee !== v.champs.arrivee || x.champs.depart !== v.champs.depart || x.champs.propriete !== v.champs.propriete || x.devise !== v.devise; });
+  const AUTRE_PAIEMENT = 'autre paiement du même n° avec une taxe imprimée, d\'autres dates, une autre propriété ou une autre devise';
+  // annulée de l'année : jugée sans nuit seulement si aucun autre paiement ne la contredit ; payée dans l'année, son argent est aussi au 706
+  const annulee = (/** @type {string} */ fait, /** @type {any} */ v, /** @type {string} */ ref, /** @type {boolean} */ payeeIci) => {
+    annulees++;
+    const nom = ref || 'ligne sans n°';
+    if (payeeIci && contredite(ref, v)) douteux706(fait, `${nom} : annulée, ${AUTRE_PAIEMENT} : présence de la taxe dans le montant brut non lue`);
+    if (toutes.has(ref)) doutes.push(`${nom} (annulée, mais taxée au rapport)`);
+    else if (contredite(ref, v, false)) doutes.push(`${nom} (annulée, mais un autre paiement du même n° a d'autres dates, une autre propriété ou une autre devise)`);
+  };
   // argent de l'exercice pour un séjour d'une autre année : même contrôle du 706
   const ancienne = (/** @type {string} */ fait, /** @type {any} */ v, /** @type {any} */ s) => {
     const nom = s.reference || 'ligne sans n°', t = taxeDite(v.champs), l = toutes.get(s.reference) || [], etat = Object.hasOwn(etats, String(v.champs.statut)) ? etats[String(v.champs.statut)] : null;
     ailleurs.add(s.reference || fait);
     if (t.remise || t.retenus) return douteux706(fait, SANS_SEJOUR);
-    if (etat === 'annulee' && !l.length) return undefined; // annulée, sans taxe nulle part
-    const siens = lus.filter((/** @type {any} */ x) => String(x.reference) === s.reference), autrement = (/** @type {any} */ x) => { const y = taxeDite(x.champs); return y.remise || y.retenus || x.champs.arrivee !== v.champs.arrivee || x.champs.depart !== v.champs.depart || x.champs.propriete !== v.champs.propriete || x.devise !== v.devise; };
-    const raison = !l.length ? 'absent des rapports de taxe lus' : siens.some(autrement) ? 'autre paiement du même n° avec une taxe imprimée, d\'autres dates, une autre propriété ou une autre devise' : etat !== 'ok' ? 'annulé ou de statut inconnu, mais au rapport de taxe' : l.some((x) => !memeBien((ctx.lecture.proprietes || {})[x.propriete], b.id)) ? 'autre propriété au rapport de taxe'
+    const autrement = contredite(s.reference, v);
+    if (etat === 'annulee' && !l.length && !autrement) return undefined; // annulée, sans taxe nulle part
+    const raison = !l.length && etat !== 'annulee' ? 'absent des rapports de taxe lus' : autrement ? AUTRE_PAIEMENT : etat !== 'ok' ? 'annulé ou de statut inconnu, mais au rapport de taxe'
       : refuse(s.reference, l, s) || (verseeDe(l) <= deduit(s.reference) ? 'la taxe pourrait être comprise dans les déductions' : null);
     if (raison) douteux706(fait, `${nom} : séjour d'une autre année payé dans l'année, ${raison} : présence de la taxe dans le montant brut non lue`);
   };
@@ -238,7 +252,7 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
       douteux706(l.fait, 'taxe remise à l\'exploitant, ou illisible : présence dans le montant brut non lue');
     }
     if (!etat) doutes.push(`${s.reference} (statut inconnu)`);
-    else if (etat === 'annulee') { annulees++; if (toutes.has(s.reference)) doutes.push(`${s.reference} (annulée, mais taxée au rapport)`); continue; }
+    else if (etat === 'annulee') { annulee(l.fait, v, s.reference, true); continue; }
     retenir(s);
     const p = paiements.get(s.reference) || { fait: l.fait, frais: 0, retenus: false };
     p.frais += Number.isInteger(l.frais) ? Math.abs(l.frais) : Infinity; p.retenus = p.retenus || retenus; // déduction rendue ou non lue = jamais une taxe « hors du brut »
@@ -259,9 +273,8 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
     if (remise) { doutes.push(`${nom} (taxe remise à l'exploitant, ou illisible, au relevé des paiements)`); douteux706(cle, 'taxe remise à l\'exploitant, ou illisible : présence dans le montant brut non lue'); }
     if (payeeIci) doutes.push(`${nom} (payée dans l'année, mais absente du jeu de l'exercice)`);
     if (etat === 'annulee' && Object.hasOwn(autre, k)) {
-      annulees++;
       if (retenus) douteux706(cle, SANS_SEJOUR);
-      if (toutes.has(s.reference)) doutes.push(`${nom} (annulée, mais taxée au rapport)`);
+      annulee(cle, v, s.reference, payeeIci);
       continue;
     }
     if (!s.reference || !jourReel(s.arrivee) || !jourReel(s.depart) || !Object.hasOwn(autre, k) || etat !== 'ok') { doutes.push(`${nom} (payée une autre année ou pas encore : n°, dates, propriété ou statut non lus ou hors de la liste)`); continue; }
@@ -331,12 +344,14 @@ export function depuisVersements(b, pl, cfg, ctx) {
   if (!pieces.length) return ap(`récapitulatifs des versements ${pl} ${an} absents pour ce bien`);
   if (pieces.some((p) => p.illisible)) return ap(`récapitulatif des versements ${pl} illisible : ${pieces.find((p) => p.illisible).illisible}`);
   const lignes = lignesVersements(pieces), par = parRef(lignes), refs = new Set(ok.map((s) => s.reference));
+  const autres = new Set(lignesVersements(uniques(ctx.pieces, (p) => p.sorte === 'versements-booking' && !memeBien(p.bien, b.id))).map((x) => x.reference));
   /** @type {string[]} */ const doutes = [], juges = /** @type {any[]} */ ([]);
   let taxe = 0;
   for (const [ref, l] of par) if (!refs.has(ref) && l.some((x) => touche(x, an))) doutes.push(`${ref} (versée, sans séjour au relevé des réservations)`);
   for (const s of ok) {
     const l = par.get(s.reference) || [], x = l[0];
     if (lues.some((o) => o.reference === s.reference && ['statut', 'arrivee', 'depart', 'etablissement'].some((k) => o[k] !== s[k]))) { doutes.push(`${s.reference} (statuts, dates ou établissements différents entre deux relevés des réservations)`); continue; }
+    if (autres.has(s.reference)) { doutes.push(`${s.reference} (versement du même n° rangé pour un autre bien)`); continue; }
     if (l.length !== 1 || ok.filter((o) => o.reference === s.reference).length !== 1) { doutes.push(`${s.reference} (${l.length} ligne(s) de versement, une attendue)`); continue; }
     if (x.arrivee !== s.arrivee || x.depart !== s.depart || ecartJours(s.arrivee, s.depart) !== s.nuits) { doutes.push(`${s.reference} (dates ou nuits différentes)`); continue; }
     if (cfg.attendu.type !== x.type || cfg.attendu.statut !== x.statut || cfg.attendu.statut_paiement !== x.statut_paiement || x.devise !== ctx.lecture.devise) { doutes.push(`${s.reference} (type, statut, paiement ou devise hors de la liste)`); continue; }
@@ -409,7 +424,7 @@ export function entreeAutreProfil(b, cfg, ctx) {
   if (!vers.length || vers.some((p) => p.illisible)) return { raison: 'versements Booking de ce bien absents ou illisibles : total perçu non contrôlé' };
   const booking = lignesVersements(vers).filter((x) => String(x.date).startsWith(`${an}-`)).reduce((t, x) => t + x.net, 0);
   if (paye + booking !== l[0].montants[cfg.total.etiquette]) return { raison: 'Airbnb + Booking payés dans l\'année ≠ total perçu imprimé par la conciergerie : une autre source existe peut-être' };
-  return { entree: { jeu: e[0].doc, lignes: [...lignes, ...cheval.lignes], faits: { ...faits, ...cheval.faits }, a_cheval: cheval.lignes.length } };
+  return { entree: { jeu: e[0].doc, lignes: [...lignes, ...cheval.lignes], faits: { ...faits, ...cheval.faits }, a_cheval: cheval.lignes.length, tous: e[0].faits } };
 }
 
 /** séjours payés en direct déclarés pour l'année : la taxe serait due par l'exploitant @param {any} b @param {any} ctx */

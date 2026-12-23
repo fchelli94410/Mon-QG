@@ -131,6 +131,10 @@ function depuisExport(b, pl, cfg, e, ctx) {
   if (vs.some((x) => !x.v)) return ap(`fait d'une ligne du jeu « ${cfg.jeu} » introuvable en base`);
   const vieux = vs.find((x) => !Object.hasOwn(x.v.champs || {}, 'colonnes_taxe'));
   if (vieux) return ap(`faits rangés par une version du lecteur sans les colonnes de taxe (${versionDe(vieux.l.fait)}) : relire l'export avec ${ctx.versions[cfg.lecteur]}`);
+  // même code imprimé ailleurs dans l'export à d'autres dates (même hors de l'année) : contradiction dite, jamais ignorée
+  const dates = (/** @type {any} */ v) => `${v.champs.debut}|${v.champs.fin}`, duCode = new Map(vs.map((x) => [x.v.reference, dates(x.v)]));
+  const contredits = [...new Set(((e.document && e.document.faits) || e.tous || Object.entries(e.faits)).map((/** @type {[string, any]} */ [, v]) => v).filter((/** @type {any} */ v) => v.reference && duCode.has(v.reference) && duCode.get(v.reference) !== dates(v)).map((/** @type {any} */ v) => v.reference))];
+  if (contredits.length) return ap(`${contredits.length} réservation(s) imprimée(s) à des dates différentes dans l'export : ${contredits.slice(0, 5).join(', ')}`);
   const colonnes = [...new Set(vs.flatMap((x) => String(x.v.champs.colonnes_taxe).split(',').filter(Boolean)))].sort();
   r.colonnes = colonnes;
   if (!colonnes.length) return ap(`l'export ${pl} n'imprime aucune colonne de taxe de séjour : taxe non lue`);
