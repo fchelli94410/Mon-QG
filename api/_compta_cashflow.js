@@ -130,7 +130,7 @@ export function bienDuDebit(l, noms) {
   const plat = (/** @type {any} */ t) => sansAccents(String(t || '')).toLowerCase().replace(/[^a-z]/g, '');
   const r = /^lmnp ([a-zà-ÿ]+(?:[ -][a-zà-ÿ]+)*)$/i.exec(String((l && l.raison) || '').trim());
   if (r) { const t = (noms || []).filter((n) => plat(n) === plat(r[1])); if (t.length === 1) return t[0]; }
-  const seg = l && l.statut === 'justifié' && /^\d{3}-/.test(String(l.justif || '')) ? plat(String(l.justif).split('/')[0].replace(/^\d{3}-/, '').split(' - ')[0]) : ''; // « 115-Arles - André Benoît » → arles
+  const seg = l && l.statut === 'justifié' && /^\d{3}-/.test(String(l.justif || '')) ? plat(String(l.justif).split('/')[0].replace(/^\d{3}-/, '').split(' - ')[0]) : ''; // « 115-Arles - Rue » → arles
   const t = seg ? (noms || []).filter((n) => plat(n) && seg === plat(n)) : [];
   return t.length === 1 ? t[0] : null;
 }

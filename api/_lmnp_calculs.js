@@ -147,7 +147,7 @@ export function immobilisationsDebut(lignes, categories) {
   });
   return { parCategorie, erreurs };
 }
-// Montant obligatoire (Reports, Amortissements) : une case vide ou illisible (« 7.841 », « 23 361 euros ») est une erreur, jamais 0
+// Montant obligatoire (Reports, Amortissements) : une case vide ou illisible est une erreur, jamais 0
 export const montantObligatoire = (v) => (v === '' || v == null ? null : centimes(v));
 
 // Encaissé par mois : chaque recette comptée est rangée dans son mois.

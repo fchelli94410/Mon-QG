@@ -185,7 +185,7 @@ const SHA = /^[0-9a-f]{64}$/;
 export const nomDePiece = (s) => String(String(s ?? '').split(/[\\/]/).pop()).replace(/\.[a-z0-9]{1,5}$/i, '')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-// Montant écrit « 2 604 », « 2604,00 », « 2.604 », « 2 604,5 », « 26749 », « 2,604.00 » → centimes (valeur absolue).
+// Montant écrit avec ou sans séparateur de milliers (espace, point, virgule), entier ou à une ou deux décimales → centimes (valeur absolue).
 // 3e relecture : deux nombres voisins ne sont jamais collés (« 2 500 100 % » = 2 500 et 100 %) ; une année (1990-2039, sans
 // décimales ni €), un code postal, un pourcentage ou un nombre de parts n'est pas un montant (« faible » : jamais une preuve,
 // mais connu pour ne pas refuser à tort). 4e relecture : le chiffre d'un code de case (« 1GB ») n'est pas un nombre ; un code
@@ -372,7 +372,7 @@ const estCode = (x) => /^\d[a-z]{2}$/i.test(x) || /^\d [A-Z]{2}$/.test(x);
 /** Codes de case d'un texte, dans l'ordre, sans espace et en majuscules (« 1 GB » → « 1GB »). @param {any} t */
 function codesDe(t) { return (String(t ?? '').match(RE_CODE) || []).filter(estCode).map((x) => x.replace(' ', '').toUpperCase()); }
 // 9e relecture : libellé officiel de la déclaration 2042 de chaque code de case : après le code, ses mots sont admis quelle que
-// soit leur longueur (« 1GB Revenus des associés et gérants article 62 du CGI 27 655 ») ; les autres mots restent limités à 3.
+// soit leur longueur (« 1GB Revenus des associés et gérants article 62 du CGI 12 345 ») ; les autres mots restent limités à 3.
 // Textes vérifiés le 07/12/2026, mot pour mot, sur les formulaires officiels impots.gouv.fr (revenus 2024, millésime 2025) :
 // 2042 (www.impots.gouv.fr/sites/default/files/formulaires/2042/2025/2042_5180.pdf) et, pour 5GF (location meublée non
 // professionnelle, déficit de 2019), 2042-C-PRO (…/2042/2025/2042_5124.pdf). Les mentions en italique qui portent un montant
@@ -456,7 +456,7 @@ export function reperesDe(q) {
 // 7e relecture (règle d'adjacence) : entre la fin du libellé et le montant, seulement des séparateurs (espaces, « : », « . »,
 // « € », « = ») et ces mots de liaison (et une année) ; tout autre mot (« avant crédits d'impôt », « Revenu brut global »…) donne « autre ».
 // 8e et 9e relectures : UNE année permise, juste après le libellé, et seulement si un « : » la suit directement
-// (« Avance de janvier 2026 : 2 604 » oui ; « Montant de votre avance 2025 1 000 € » ou en tableau non).
+// (« Avance de janvier 2026 : 1 234 » oui ; « Montant de votre avance 2025 1 000 € » ou en tableau non).
 const LIAISON = /(?<![a-z0-9])(du foyer|de l annee|en euros)(?![a-z0-9])/g;
 /** Que des séparateurs et mots de liaison. @param {any} t */
 const pur = (t) => !/[a-z0-9]/.test(normal(String(t ?? '')).replace(LIAISON, ' '));
@@ -467,7 +467,7 @@ const adjacent = (t, annee = null) => {
 };
 /** Rien d'écrit (aucune lettre hors mots de liaison) : @param {string} t */
 const sansLettre = (t) => !/[a-z]/.test(normal(String(t ?? '')).replace(LIAISON, ' '));
-// Mots qui disent un autre montant (« 1GB Total imposable 27 655 ») : jamais une désignation, sauf dans le libellé officiel.
+// Mots qui disent un autre montant (« 1GB Total imposable 12 345 ») : jamais une désignation, sauf dans le libellé officiel.
 const MOTS_MONTANT = new Set(['total', 'imposable', 'imposables', 'net', 'nets', 'nette', 'brut', 'brute', 'montant', 'reste', 'solde', 'impot', 'frais', 'deduction', 'abattement', 'cumul', 'sous']);
 /** Après un code : les mots de son libellé officiel 2042 (toute longueur), sinon au plus 3 mots sans chiffre ni mot de montant. @param {string} t @param {Set<string>} officiels */
 const courteDesignation = (t, officiels) => {
@@ -484,7 +484,7 @@ export function libelleDuNombre(x, q) {
   const { ids, extra, code, propres, officiels } = casesDe(q);
   const avant = String(x.avant ?? ''), verdict = (id) => (ids.includes(id) ? 'oui' : 'autre');
   const tous = libellesDans(avant, extra).sort((a, b) => a.fin - b.fin || (a.fin - a.debut) - (b.fin - b.debut) || Number(ids.includes(a.id)) - Number(ids.includes(b.id)));
-  // case à code : le code le plus proche décide (les mots autour d'un code ne le masquent pas : « Case 1GB salaires 27 655 ») ;
+  // case à code : le code le plus proche décide (les mots autour d'un code ne le masquent pas : « Case 1GB salaires 12 345 ») ;
   // un code est sans ambiguïté, quelques mots (sa désignation) peuvent le suivre
   const codes = tous.filter((y) => y.id.startsWith('case:'));
   if (code && codes.length) {
@@ -495,7 +495,7 @@ export function libelleDuNombre(x, q) {
   if (tous.length) { // 7e relecture : le libellé doit toucher le montant (séparateurs et mots de liaison seulement)
     const d = tous[tous.length - 1];
     if (!adjacent(avant.slice(d.fin), x)) return 'autre';
-    if (x.colle && pur(avant.slice(0, d.debut))) return 'autre'; // « 2 604 € Montant de votre avance 1 000 € » : libellé collé au montant d'avant
+    if (x.colle && pur(avant.slice(0, d.debut))) return 'autre'; // « 1 234 € Montant de votre avance 1 000 € » : libellé collé au montant d'avant
     return verdict(d.id);
   }
   // libellé coupé après le montant : « Revenu fiscal de   34 567 » puis « référence »
