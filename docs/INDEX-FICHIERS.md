@@ -903,6 +903,8 @@
 | `supabase/functions/sauvegarde/reglages.json` | Seul robot admis par le relais : numéro du dépôt, branche, fichier du robot, déclencheurs, destinataire du jeton |
 | `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
 | `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
+| `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub |
+| `config/transfert.json` | Limites gratuites lues (adresse, date) et plafonds des robots, en Mo |
 | `scripts/comparer-voies.mjs` | Preuve à la demande : tables relues par l'ancienne voie (appli Vercel) et comparées ligne à ligne |
 | `tests/sauvegarde-directe.test.js` | Lot sauvegarde-directe : jetons faux refusés, demandes interdites, mêmes pages que l'ancienne voie, pannes, dimanche de Paris, appli en pause |
 | `tests/onedrive-direct.test.js` | Lot onedrive-direct : mêmes octets, hôtes, taille et empreinte, lien périmé, OneDrive saturé, délai, aucun lien au journal, mêmes refus côté appli |
