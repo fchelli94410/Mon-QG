@@ -37,9 +37,10 @@ const cts = (/** @type {string} */ s) => { const [e, d = ''] = s.replace('-', ''
 /**
  * Contrôle de conformité d'un FEC (texte).
  * @param {string} texte
- * @param {{ an?: number|null, siren?: string|null, cloture?: string, societe?: string, op?: string }} [o]
+ * @param {{ an?: number|null, siren?: string|null, cloture?: string, societe?: string, op?: string, brouillard?: boolean }} [o] brouillard : ValidDate vide admise (rien n'est validé), le fichier n'est alors jamais transmissible
  */
-export function controleConformiteFEC(texte, { an = null, siren = null, cloture = '12-31', societe = '', op = '' } = {}) {
+export function controleConformiteFEC(texte, { an = null, siren = null, cloture = '12-31', societe = '', op = '', brouillard = false } = {}) {
+  const exiges = brouillard ? OBLIGATOIRES.filter((k) => k !== 'ValidDate') : OBLIGATOIRES;
   /** @type {Record<string, string[]>} */
   const pb = { encodage: [], separateur: [], colonnes: [], obligatoires: [], dates: [], montants: [], equilibre: [], numerotation: [], lettrage: [], nom: [] };
   const brut = String(texte || '');
@@ -62,7 +63,7 @@ export function controleConformiteFEC(texte, { an = null, siren = null, cloture 
     const n = i + 2, c = l.split(sep);
     if (c.length !== 18) { pb.colonnes.push(`ligne ${n} : ${c.length} colonnes au lieu de 18`); return; }
     const v = (/** @type {string} */ k) => c[ix[k]].trim();
-    const vides = OBLIGATOIRES.filter((k) => v(k) === '');
+    const vides = exiges.filter((k) => v(k) === '');
     if (vides.length) pb.obligatoires.push(`ligne ${n} : ${vides.join(', ')} vide(s)`);
     if ((v('CompAuxNum') === '') !== (v('CompAuxLib') === '')) pb.obligatoires.push(`ligne ${n} : CompAuxNum et CompAuxLib vont ensemble`);
     if ((v('Montantdevise') === '') !== (v('Idevise') === '')) pb.obligatoires.push(`ligne ${n} : Montantdevise et Idevise vont ensemble`);

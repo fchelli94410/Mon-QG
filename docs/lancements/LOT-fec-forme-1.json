@@ -1,0 +1,153 @@
+{
+  "lot": "fec-forme-1",
+  "demande": [
+    "Étape 71 : FEC conforme (LPF art. A47 A-1), contrôle de forme seulement, sur les journaux FCI et Chelsy déjà produits : 18 colonnes, ordre chronologique, numérotation continue, équilibre par écriture et par journal",
+    "Avec le fil qui tient les étapes 63 et 77 : aucun changement du moteur du journal ni de la comparaison compte par compte"
+  ],
+  "existant": "api/_fec.js › genererFEC (écrit les 18 colonnes) et api/_fec_conformite.js › controleConformiteFEC (colonnes, dates, montants, équilibre, numéros, lettrage, nom du fichier), utilisés par api/_societes_annuel.js sur l'ancienne comptabilité ; compta/faits/journal.js › ecrituresVersFec, jamais appelé par un robot ; compta/preuves/fec-complet.js juge le FEC du cabinet LMNP. Les journaux FCI (265 écritures) et Chelsy (61) 2025 sont rangés (jeux journal-fci, journal-chelsy). Défauts lus dans genererFEC pour un brouillard : il remplit seul la date de validation, le libellé de journal et la date de pièce quand ils manquent, donc cache ce qui manque. Le fil 63/77 confirme n'avoir écrit aucune sortie en 18 colonnes",
+  "preuve_de_fin": "Après un passage 2025 du robot « Journal de banque » pour FCI puis Chelsy : une ligne au journal par société (nombre de lignes, nombre d'erreurs par contrôle, sans compte ni montant) et une clé base-fec-forme:<société>:2025 ; mêmes nombres d'écritures et de lignes que le journal rangé ; journaux et liasses inchangés ; 2e passage « déjà rangé »",
+  "cas_reels": [
+    {
+      "cas": "Journal rangé complet, tous champs présents",
+      "attendu": "18 colonnes dans l'ordre, 0 erreur : statut « forme-brouillard » ; dès une erreur « forme-en-erreur » (jamais « juste » ni « conforme »), toujours « non transmissible »"
+    },
+    {
+      "cas": "Journal en brouillard (aucune validation : c'est le cas de FCI et Chelsy)",
+      "attendu": "ValidDate reste vide (BOI-CF-IOR-60-40-20 § 250) ; transmissible: false avec le code « brouillard » ; jamais remplie par la date d'écriture",
+      "piege": true
+    },
+    {
+      "cas": "Ordre du fichier : l'art. A47 A-1 VII 1° demande l'ordre chronologique de VALIDATION ; le journal est trié par journal puis par date",
+      "attendu": "contrôle « ordre-validation » = « non-verifiable (brouillard) », dit à chaque fois, jamais compté comme 0 erreur ; le moteur n'est pas touché ; l'ordre des dates dans chaque journal est contrôlé",
+      "piege": true
+    },
+    {
+      "cas": "Compte sans libellé",
+      "attendu": "libellé pris dans le FEC de l'exercice d'avant de la même société, même numéro exact ; absent = une erreur « libellé de compte absent » par ligne, jamais inventé ni pris d'un compte voisin (« 401 » n'est pas « 401000 »)",
+      "piege": true
+    },
+    {
+      "cas": "Compte de l'appli qui a un autre numéro chez le cabinet (config › correspondance ou alternatives)",
+      "attendu": "« libelle-a-verifier », compté absent : le libellé du même numéro peut désigner autre chose",
+      "piege": true
+    },
+    {
+      "cas": "Écritures reprises du grand livre du cabinet (journal BR), pièce fabriquée par le programme",
+      "attendu": "comptées à part (reprises_cabinet), jamais présentées comme une pièce",
+      "piege": true
+    },
+    {
+      "cas": "Compte 401 ou 411 sans compte de tiers",
+      "attendu": "alerte, pas une erreur (CompAuxNum peut être à blanc)"
+    },
+    {
+      "cas": "Deux libellés différents pour le même compte dans le FEC d'avant",
+      "attendu": "code « libelle-ambigu », compté absent",
+      "piege": true
+    },
+    {
+      "cas": "Libellé de journal",
+      "attendu": "lu en config par le code : journaux de l'entité, à-nouveaux, puis table nouvelle « journaux_communs » (OD, AC, VE, BR : noms communs, aucune donnée réelle) ; code inconnu = erreur, jamais le code recopié à la place",
+      "piege": true
+    },
+    {
+      "cas": "Compte de tiers sans nom",
+      "attendu": "nom cherché dans les auxiliaires du journal, puis dans le FEC d'avant (même numéro de tiers exact ; deux noms = absent) ; sinon erreur « tiers-sans-nom »",
+      "piege": true
+    },
+    {
+      "cas": "Date de pièce, que le journal rangé ne garde pas",
+      "attendu": "ligne de banque : la pièce est la ligne du relevé, sa date est celle de l'écriture ; à-nouveaux : date d'enregistrement (§ 190), comptée à part ; opération diverse, achat ou vente : la vraie date existe peut-être sur la pièce (facture de N+1 passée au 31/12) = erreur « date-piece-non-rangee », jamais la date d'écriture à la place",
+      "piege": true
+    },
+    {
+      "cas": "Deux écritures avec le même numéro, même date, équilibrées",
+      "attendu": "contrôlé sur les écritures rangées AVANT genererFEC (sinon elles se fondent en une) = erreur",
+      "piege": true
+    },
+    {
+      "cas": "Ligne lettrée sans date de lettrage (13 lignes réelles)",
+      "attendu": "erreur de lettrage comptée ; la date n'est pas inventée",
+      "piege": true
+    },
+    {
+      "cas": "Numéros : trou, doublon, date qui recule dans un journal",
+      "attendu": "erreur de numérotation ; suite par journal (§ 100)",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux au 1er janvier",
+      "attendu": "premières écritures du fichier (§ 100), sinon erreur ; aucune alors que le FEC d'avant a des comptes de bilan au solde non nul = erreur ; aucun solde avant = sans objet",
+      "piege": true
+    },
+    {
+      "cas": "Écriture déséquilibrée, compte illisible, date hors exercice, montant non entier, débit et crédit ensemble",
+      "attendu": "erreur ; montant négatif, ligne à zéro et suite qui ne part pas de 1 = « alertes » internes à part (§ 210 admet un signe) ; l'écriture n'est pas retirée en silence : nombre de lignes du fichier = nombre de lignes du journal, sinon erreur",
+      "piege": true
+    },
+    {
+      "cas": "Tabulation ou retour à la ligne dans un libellé ; caractère illisible",
+      "attendu": "remplacé par une espace comme aujourd'hui ; caractère illisible = erreur d'encodage",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « à prouver » dans le journal",
+      "attendu": "comptée à part ; la forme ne dit rien de la justesse : texte « forme seulement, ne prouve aucun montant »",
+      "piege": true
+    },
+    {
+      "cas": "SIREN lu dans config › identite.siren de la société ; absent",
+      "attendu": "nom de fichier impossible = erreur, comme aujourd'hui"
+    },
+    {
+      "cas": "Deuxième passage sans changement",
+      "attendu": "même empreinte (jeu du journal, jeu du FEC d'avant, config, version) = « déjà rangé », rien écrit"
+    },
+    {
+      "cas": "Journal refait depuis",
+      "attendu": "nouveau calcul ; l'ancien résultat est remplacé"
+    },
+    {
+      "cas": "LMNP, et société sans journal rangé",
+      "attendu": "LMNP refusée (tenue par le fil 77) ; journal absent = « journal-absent », dit, non bloquant",
+      "piege": true
+    },
+    {
+      "cas": "Autre année que 2025",
+      "attendu": "année en paramètre, aucune année fixe"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu du journal déclaré mais introuvable (message de jeuActif « introuvable », distingué d'une panne de lecture) ou sans liste d'écritures = « journal-illisible », l'erreur remplace l'ancien résultat, robot en erreur",
+    "service_sature": "toute autre exception de lecture = « lecture-ratee » : rien écrit, ancien résultat gardé, robot en erreur ; écriture ratée = « ecriture-ratee », robot en erreur",
+    "donnee_absente": "FEC d'avant jamais rangé = tous les libellés de compte absents, comptés ; déclaré mais introuvable ou sans aucune ligne = « fec-avant-illisible », robot en erreur ; journal absent = dit, non bloquant"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (2e avis, 23/12/2026, sans lien avec l'auteur ; le 1er avis, d'un autre agent, était « non »)",
+    "verdict": "pro",
+    "avis": "Aucun grave : les neuf refus du 1er avis sont traités (ordre de validation non vérifiable, date de pièce non rangée, doublons de numéro, libellés, tiers, fuite, sorties du robot, pannes, statut). Remarques reprises dans la fiche : statut « forme-en-erreur », option brouillard sans valeur de remplacement, comptes à correspondance, FEC d'avant illisible, liasse jamais sautée, à-nouveaux sans objet, écritures reprises du cabinet, tiers absents en alerte, date de clôture"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "journaux FCI et Chelsy 2025 rangés et relus le 23/12/2026 en lecture seule : 265 et 61 écritures, 585 et 138 lignes, 0 sans pièce, 0 sans libellé, 0 hors exercice. Ils ne sont pas validés : l'étape 71 reste donc ouverte après ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fil des étapes 63 et 77 prévenu, réponse reçue le 23/12/2026 : rien d'écrit chez lui ; moteur compta/faits/journal*.js non touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeux lus par clé exacte ; aucun document relu ; SIREN en config"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aucun chiffre changé ; une petite clé écrite ; journal public : nombres et codes seulement ; genererFEC et controleConformiteFEC gardent leur comportement sans l'option nouvelle"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; la clé base-fec-forme n'est lue par aucun calcul ni écran"
+    }
+  },
+  "methode": "Trois façons : 1) réécrire un générateur et un contrôle : refusé, deux calculs pour une même règle ; 2) télécharger un outil de l'administration : ne tourne pas ici ; 3) retenue : réutiliser genererFEC et controleConformiteFEC avec une option brouillard : ValidDate vide, et plus aucune valeur de remplacement (code recopié pour le libellé de journal, date d'écriture recopiée pour la date de pièce) ; ValidDate non comptée dans les champs obligatoires ; « non transmissible ». Module pur compta/preuves/forme-fec.js : a) complète les écritures rangées (libellé de journal par la config, libellé de compte par le FEC d'avant, nom du tiers par les auxiliaires du journal) et compte ce qui manque AVANT genererFEC, qui sinon le masquerait ; b) genererFEC(brouillard) ; c) controleConformiteFEC(brouillard) ; d) contrôles en plus : départ à 1, à-nouveaux en tête, nombre de lignes égal, équilibre de chaque journal. Op POST formefec&an&entite (api/_compta_fec_forme.js) : lit jeuActif, écrit base-fec-forme:<société>:<an> { calcul, sources, statut, erreurs par contrôle en nombres, transmissible: false }. Rangé et rendu : codes fermés et nombres seulement, jamais les champs « detail » ni les erreurs de genererFEC, qui portent comptes et montants (test dédié). Op déclarée dans _compta_acces.js et dans la liste de api/compta.js. Robot : juste après la ligne du journal de la société dans compta/preuves/pieces-entite.mjs, avant les sorties de la liasse ; des erreurs de forme sont dites, non bloquantes tant que le journal est en brouillard ; une panne donne le code 1 sans sauter la liasse. Clôture au 31/12 : hypothèse des deux sociétés, paramètre de la fonction"
+}

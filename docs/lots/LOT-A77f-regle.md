@@ -1,0 +1,14 @@
+Verdict : pro
+
+Choix lmnp-compte-sur-piece : pro (expert-comptable, agent a21a182087011f3f8)
+
+Relecture de la règle comptable du lot A77f, avant le code (23/12/2026), par des agents distincts de l'auteur et du relecteur du code.
+
+- Choix : Dépense payée en banque et reliée à sa pièce, sans règle de classement à compte fixe : compte de charge choisi d'après la nature et le type notés à la lecture de la pièce, par une liste fermée : avis de taxe foncière → taxes foncières (63512) ; appel de fonds du syndic → charges de copropriété (614) ; cotisation d'assurance du bien loué → primes d'assurances (616) ; fourniture d'entretien consommable, ou petit outillage gardé par le loueur, dont la dépense entière est au plus de 500 € toutes taxes comprises (donc aussi hors taxes) → 6063. Mobilier ou équipement mis à la disposition du locataire : compte d'attente quel que soit le prix, car la tolérance de 500 € vise les matériels et outillages et le mobilier de bureau, et exclut les biens dont l'utilisation est l'objet même de l'activité ; aucun texte lu ne l'étend aux meubles loués. La ligne reste « à prouver » avec sa réserve : fonds de travaux et gros travaux à sortir de l'appel, période couverte, charge d'un autre exercice, part privée. Nature hors liste, bien non noté, pièce à vérifier, pièce datée d'un autre exercice, montant différent, remboursement possible : compte d'attente. Aucun texte lu n'impose d'enregistrer au compte de charge avant la preuve complète : choix de présentation du brouillon, sans effet sur un résultat prouvé.
+- Source : Plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), intitulés lus : 6063, 614, 616, 635 et 63512, 471 à 473 (articles de fonctionnement des comptes non lus) ; BOI-BIC-CHG-20-30-10 § 1, 20 et 30 (01/03/2017) ; BOI-BIC-CHG-40-30 § 1 (03/10/2018), principe général de déduction des impôts, sans mention de la taxe foncière
+- Passage : (§ 20) « matériels et outillages d'une valeur unitaire hors taxes n'excédant pas 500 € » ; (§ 1) « dès lors que leur utilisation ne constitue pas pour l'entreprise l'objet même de son activité »
+- Version du texte lue : BOI-BIC-CHG-20-30-10 du 01/03/2017 ; BOI-BIC-CHG-40-30 du 03/10/2018 ; plan de comptes du PCG 2025
+- Première année : 2025
+
+Déroulé : le premier relecteur (a9f2408ce3570746c) a dit « non » : la tolérance de 500 € vise les matériels et outillages et le mobilier de bureau, pas les meubles mis à la disposition du locataire ; le texte a été repris. Le deuxième (a21a182087011f3f8) a jugé la règle « pro » : elle ne dit pas plus que ses sources, et son seuil toutes taxes comprises sur la dépense entière est plus strict que le texte.
+Limites dites : pages lues par un outil de lecture (extraits confirmés mot pour mot, texte brut refusé) ; articles de fonctionnement des comptes non lus ; l'exclusion des meubles loués est une lecture prudente du § 1.
