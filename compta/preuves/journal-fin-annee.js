@@ -1,0 +1,209 @@
+// Lot A77c (action 77, 23/12/2026) : écritures de fin d'année du journal de la location meublée, pour l'entrée « od » de
+// compta/preuves/journal-lmnp.js (même moteur commun). AUCUN montant n'est calculé ici : ils sont repris des modules qui les calculent
+// (dotations-jours.js, interets-courus.js, sejours-a-recevoir.js, charges-avance.js), recoupés à leur total, puis écrits ou listés.
+//  - une écriture est entière ou absente ; ce qui n'est pas écrit est dans « ecartees » avec sa raison, montant compté dans « ecarte » ;
+//  - jamais plus prouvé que le résultat d'origine ; un résultat absent, en erreur ou d'un autre exercice n'est jamais lu comme zéro ;
+//  - ce que ce lot ne calcule pas est toujours dit (« non_calculees »).
+// Cas : docs/lancements/LOT-A77c.json. Comptes : config/fin-lmnp.json › regularisation et config/plan-comptable-lmnp.json. Fonction pure.
+import { createRequire } from 'node:module';
+import { memeBien } from '../../api/_meme_bien.js';
+
+const req = createRequire(import.meta.url);
+/** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
+/** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-1';
+
+const NON_CALCULEES = [
+  'part privée des biens à usage mixte', 'dettes fournisseurs (401, 408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
+  'extournes au 1er janvier', 'sorties de biens', 'partage des échéances de prêt (intérêts, assurance)'];
+const TOTAL = 'total différent', DOUBLE = 'source en double';
+/** compte d'immobilisation → compte de ses amortissements et bien du plan ; un terrain n'en a pas */
+const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.entries(c)).filter(([, /** @type {any} */ x]) => x && x.compte && x.amort).map(([bien, /** @type {any} */ x]) => [x.compte, { amort: x.amort, bien }]));
+
+const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const texte = (/** @type {any} */ x) => typeof x === 'string' && x.trim() !== '';
+const centimes = (/** @type {any} */ x) => Number.isSafeInteger(x) && x >= 0;
+const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
+const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const enClair = (/** @type {any} */ codes, /** @type {any} */ mots) => (Array.isArray(codes) ? codes : []).map((c) => (Object.hasOwn(mots, String(c)) ? mots[c] : String(c)));
+const somme = (/** @type {any[]} */ xs, /** @type {(x: any) => number} */ f) => xs.reduce((s, x) => s + f(x), 0);
+
+/**
+ * famille à remplir : proposees = écritures valables, avant contrôle des sources en double ; recues = toutes les sources vues
+ * @param {string} famille @returns {any}
+ */
+const nouvelle = (famille) => ({ famille, etat: 'complete', raisons: [], total: null, zeros: 0, proposees: [], ecartees: [], recues: [], non_comptes: [] });
+/** @param {any} f @param {string} etat @param {string[]} raisons */
+const fermer = (f, etat, raisons) => { f.etat = etat; f.raisons.push(...raisons); return f; };
+const incomplet = (/** @type {any} */ f, /** @type {string} */ raison) => { f.etat = 'incomplete'; if (!f.raisons.includes(raison)) f.raisons.push(raison); };
+const ecarter = (/** @type {any} */ f, /** @type {any} */ source, /** @type {any} */ montant, /** @type {string} */ raison) => { f.ecartees.push({ famille: f.famille, source: texte(source) ? source : '?', montant: centimes(montant) ? montant : null, raison }); };
+
+/** résultat inutilisable : absent, en erreur, d'un autre exercice ; rend vrai si la famille est fermée @param {any} f @param {any} r @param {number} an */
+function fermee(f, r, an) {
+  if (!objet(r)) fermer(f, 'absente', ['résultat non fourni']);
+  else if (r.erreur) fermer(f, 'absente', [`résultat en erreur : ${String(r.erreur).slice(0, 160)}`]);
+  else if (r.an !== an) fermer(f, 'refusee', ['résultat d\'un autre exercice']);
+  return f.etat !== 'complete';
+}
+
+/** dotations : une écriture par ligne du tableau, montant de dotations-jours.js @param {any} e */
+function dotations({ an, dotations: r, biensQuotePart, acquisitionsLues }) {
+  const f = nouvelle('dotations'), mots = FIN.dotations.raisons;
+  if (fermee(f, r, an)) return f;
+  if (!Array.isArray(r.raisons) || r.raisons.length) return fermer(f, 'absente', Array.isArray(r.raisons) ? enClair(r.raisons, mots) : ['raisons du tableau non lues']);
+  if (!Array.isArray(r.lignes) || !r.lignes.every(objet) || !objet(r.sommes)) return fermer(f, 'refusee', ['tableau illisible']);
+  const source = (/** @type {any} */ l) => (texte(l.numero) ? `dotation-${an}-${l.numero}` : '?'), lisible = (/** @type {any} */ l) => centimes(l.dotation);
+  // total contrôlé sur les montants reçus ; une ligne sans montant (null) rend le total et la somme « à prouver » absents
+  const de = (/** @type {string} */ s) => somme(r.lignes.filter((/** @type {any} */ l) => l.statut === s && lisible(l)), (l) => l.dotation), s = r.sommes;
+  const manque = r.lignes.some((/** @type {any} */ l) => l.dotation === null), total = somme(r.lignes.filter(lisible), (l) => l.dotation);
+  const juste = r.lignes.every((/** @type {any} */ l) => l.dotation === null || lisible(l)) && s.prouve === de('prouvee') && s.egal_cabinet === de('egal-cabinet')
+    && (s.a_prouver === null ? manque : s.a_prouver === de('a-prouver')) && (manque ? s.total === null : s.total === total);
+  if (!juste) { for (const l of r.lignes) ecarter(f, source(l), l.dotation, TOTAL); return fermer(f, 'refusee', [TOTAL]); }
+  f.total = s.total;
+  if (acquisitionsLues !== true || r.lignes.some((/** @type {any} */ l) => Array.isArray(l.raisons) && l.raisons.includes('acquisitions-absentes'))) incomplet(f, 'achats de l\'exercice non comparés au tableau');
+  if (!Array.isArray(r.anomalies)) incomplet(f, 'anomalies du tableau non lues');
+  else for (const c of [...new Set(r.anomalies.map((/** @type {any} */ a) => String(a && a.raison)))]) {
+    const xs = r.anomalies.filter((/** @type {any} */ a) => String(a && a.raison) === c);
+    incomplet(f, `${enClair([c], mots)[0]} : ${xs.length} (${xs.map((/** @type {any} */ a) => String((a && (a.numero ?? a.cle)) ?? '?')).sort(parTexte).join(', ')})`);
+  }
+  const quotes = Array.isArray(biensQuotePart) ? new Set(biensQuotePart.map(net)) : null;
+  for (const l of r.lignes) {
+    const src = source(l), rs = enClair(l.raisons, mots), dit = rs.join(' ; ');
+    if (src !== '?') f.recues.push(src);
+    if (l.dotation === null) { ecarter(f, src, null, dit || 'dotation sans montant'); continue; }
+    if (l.dotation === 0) { f.zeros += 1; if (dit) ecarter(f, src, 0, dit); continue; }
+    if (src === '?') { ecarter(f, src, l.dotation, 'numéro de ligne absent'); continue; }
+    const plan = AMORT.get(l.compte);
+    if (!plan) { ecarter(f, src, l.dotation, 'compte sans amortissement au plan comptable'); continue; }
+    if (!Array.isArray(l.raisons)) rs.push('raisons de la dotation non lues');
+    if (l.statut === 'egal-cabinet') rs.push('base reprise du cabinet, non prouvée par ses pièces');
+    else if (l.statut !== 'prouvee' && !rs.length) rs.push('dotation à prouver selon son calcul');
+    if (!quotes) rs.push('biens à quote-part non fournis');
+    else if (!texte(l.bien)) rs.push('bien non lu : part privée possible');
+    else {
+      if (quotes.has(net(l.bien)) || quotes.has(net(plan.bien))) rs.push('part privée à répartir');
+      if (!memeBien(l.bien, plan.bien)) rs.push('bien de la ligne différent de celui de son compte');
+    }
+    const v = { statut: rs.length ? 'a-prouver' : 'prouve', raison: rs.join(' ; ') || null };
+    f.proposees.push({ montant: l.dotation, od: { journal: REG.journal_od, date: `${an}-12-31`, piece: `Tableau des amortissements, ligne ${l.numero}`, source: src, lib: `Dotation aux amortissements, ligne ${l.numero}`, statut: v.statut,
+      lignes: [{ compte: PLAN.dotations.compte, debit: l.dotation, credit: 0, ...v }, { compte: plan.amort, debit: 0, credit: l.dotation, ...v }] } });
+  }
+  return f;
+}
+
+/** comptes et sens attendus d'une famille reprise, lus en config @param {string} c @param {number} an */
+function attendus(c, an) {
+  const d = REG.comptes[c], avant = d.compte_od_avant, bilan = avant && an < avant.exercice ? avant.compte : d.compte_od;
+  // sens de chaque compte admis : « debit » ou « credit » ; commission facultative
+  return d.compte_produit ? { bilan, obligatoires: { [bilan]: 'debit', [d.compte_produit]: 'credit' }, facultatifs: { [d.compte_commission]: 'debit' } }
+    : { bilan, obligatoires: { [bilan]: 'credit', [REG.compte_interets]: 'debit' }, facultatifs: {} };
+}
+
+/** défaut d'une écriture reprise, sinon null @param {any} o @param {any} a @param {number} an */
+function defaut(o, a, an) {
+  if (!texte(o.source)) return 'source absente';
+  if (o.journal !== REG.journal_od) return 'journal différent des opérations diverses';
+  if (o.date !== `${an}-12-31`) return 'date différente du 31 décembre de l\'exercice';
+  if (!Array.isArray(o.lignes) || !o.lignes.length || !o.lignes.every(objet)) return 'lignes illisibles';
+  /** @type {Record<string, string>} */ const sens = { ...a.obligatoires, ...a.facultatifs };
+  if (!o.lignes.every((/** @type {any} */ l) => centimes(l.debit) && centimes(l.credit))) return 'montant illisible ou négatif';
+  const comptes = o.lignes.map((/** @type {any} */ l) => String(l.compte));
+  if (!comptes.every((/** @type {string} */ c) => Object.hasOwn(sens, c))) return 'compte hors de la liste de cette écriture';
+  if (new Set(comptes).size !== comptes.length || !Object.keys(a.obligatoires).every((c) => comptes.includes(c))) return 'compte manquant ou répété';
+  if (!o.lignes.every((/** @type {any} */ l) => (sens[l.compte] === 'debit' ? l.debit > 0 && l.credit === 0 : l.credit > 0 && l.debit === 0))) return 'montant nul ou sens inversé';
+  return somme(o.lignes, (l) => l.debit - l.credit) === 0 ? null : 'écriture déséquilibrée';
+}
+
+/**
+ * éléments hors du total du module : prêts sans montant, intérêts différés encore dus, causes des séjours (toutes hors du total, versements en
+ * transit compris). Les « causes » des intérêts sont des réserves sur des montants déjà écrits : jamais reprises ici
+ * @param {any} r
+ */
+function oublis(r) {
+  const l = (/** @type {any} */ x) => (Array.isArray(x) ? x.filter(objet) : []), entier = (/** @type {any} */ m) => (Number.isSafeInteger(m) ? m : null);
+  const nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?', prets = l(r.prets), connus = new Set(prets.map((x) => x.pret));
+  const cle = (/** @type {any} */ x) => JSON.stringify([x.cle, x.raison, x.montant]);
+  return [
+    ...prets.filter((x) => x.montant === null).map((x) => ({ cle: String(x.pret), montant: null, raison: texte(x.cause) ? x.cause : 'montant non calculé', incomplet: true })),
+    ...prets.filter((x) => x.differes_dus_pret_entier).map((x) => ({ cle: String(x.pret), montant: entier(x.differes_dus_pret_entier), raison: 'intérêts différés encore dus (prêt entier), à ajouter à la dette', incomplet: true })),
+    ...(Array.isArray(r.manquants) ? r.manquants : []).filter((/** @type {any} */ m) => !connus.has(m)).map((/** @type {any} */ m) => ({ cle: String(m), montant: null, raison: 'montant non calculé', incomplet: true })),
+    ...(Array.isArray(r.sejours) ? l(r.causes) : []).map((x) => ({ cle: nom(x), montant: entier(x.montant), raison: texte(x.cause) ? x.cause : 'cause non dite', incomplet: x.incomplet !== false }))]
+    .sort((a, b) => parTexte(cle(a), cle(b)));
+}
+
+/** écritures déjà faites par regularisation.js (intérêts courus, séjours) @param {string} nom @param {string} c @param {any} r @param {number} an */
+function reprises(nom, c, r, an) {
+  const f = nouvelle(nom);
+  if (fermee(f, r, an)) return f;
+  if (!Array.isArray(r.od) || !r.od.every(objet)) return fermer(f, 'refusee', ['écritures illisibles']);
+  // montant reçu = ligne du compte de bilan, tout compte de sa famille, quel que soit son sens (le sens est jugé ensuite)
+  const a = attendus(c, an), prefixes = /** @type {string[]} */ (REG.comptes[c].prefixes);
+  const montant = (/** @type {any} */ o) => somme((Array.isArray(o.lignes) ? o.lignes : []).filter((/** @type {any} */ l) => objet(l) && prefixes.some((p) => String(l.compte).startsWith(p))), (l) => Math.max(centimes(l.debit) ? l.debit : 0, centimes(l.credit) ? l.credit : 0));
+  if (r.od.length ? r.total_lu !== somme(r.od, montant) : r.total_lu !== null && r.total_lu !== 0) {
+    for (const o of r.od) { const d = defaut(o, a, an); ecarter(f, o.source, montant(o), d ? `${TOTAL} ; ${d}` : TOTAL); }
+    return fermer(f, 'refusee', [TOTAL]);
+  }
+  f.total = r.total_lu;
+  const entier = r.complet === true && r.total_lu !== null;
+  if (!entier) incomplet(f, 'total incomplet selon le module d\'origine');
+  // ce que le module d'origine n'a pas pu compter : nommé ici, jamais dans « ecarte » (ce n'est pas dans le total)
+  f.non_comptes.push(...oublis(r));
+  if (f.non_comptes.some((/** @type {any} */ x) => x.incomplet)) incomplet(f, 'éléments non comptés par le module d\'origine');
+  for (const o of r.od) {
+    const d = defaut(o, a, an);
+    if (texte(o.source)) f.recues.push(o.source);
+    if (d) { ecarter(f, o.source, montant(o), d); continue; }
+    const prouve = entier && r.statut === 'prouve' && (o.statut === undefined || o.statut === 'prouve') && o.lignes.every((/** @type {any} */ l) => l.statut === 'prouve' && !l.raison);
+    const rs = [...new Set(enClair(o.lignes.map((/** @type {any} */ l) => l.raison).filter(texte), REG.raisons))];
+    const v = { statut: prouve ? 'prouve' : 'a-prouver', raison: prouve ? null : rs.join(' ; ') || 'montant à prouver selon le module d\'origine' };
+    f.proposees.push({ montant: montant(o), od: { journal: o.journal, date: o.date, piece: texte(o.piece) ? o.piece : o.source, source: o.source, lib: texte(o.lib) ? o.lib : REG.comptes[c].nom, statut: v.statut,
+      lignes: o.lignes.map((/** @type {any} */ l) => ({ compte: l.compte, debit: l.debit, credit: l.credit, ...v })) } });
+  }
+  return f;
+}
+
+/** charges payées d'avance : montant connu, compte de charge à diminuer jamais lu ; rien d'écrit, tout est listé @param {any} r @param {number} an */
+function avances(r, an) {
+  const f = nouvelle('charges-d-avance');
+  if (fermee(f, r, an)) return f;
+  if (![r.retenues, r.a_part].every((l) => Array.isArray(l) && l.every(objet))) return fermer(f, 'refusee', ['pièces illisibles']);
+  incomplet(f, 'compte de charge des pièces non lu : aucune écriture');
+  f.total = centimes(r.total) ? r.total : null;
+  if (f.total !== null && f.total !== somme(r.retenues, (x) => (centimes(x.avance) ? x.avance : 0))) incomplet(f, TOTAL);
+  if (objet(r.periode_absente) && r.periode_absente.nb) incomplet(f, `pièces sans période lue : ${r.periode_absente.nb}`);
+  for (const x of r.retenues) ecarter(f, x.cle, x.avance, 'compte de charge de la pièce non lu');
+  for (const x of r.a_part) ecarter(f, x.cle, null, (Array.isArray(x.raisons) ? x.raisons : []).map(String).join(' ; ') || 'pièce mise à part');
+  return f;
+}
+
+/** @param {any} e */
+function assembler(e) {
+  if (!e || !Number.isInteger(e.an)) throw new Error('exercice illisible');
+  const { an } = e;
+  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an), avances(e.chargesAvance, an)];
+  /** @type {Map<string, number>} */ const vues = new Map();
+  for (const s of fs.flatMap((f) => f.recues)) vues.set(s, (vues.get(s) || 0) + 1);
+  /** @type {any[]} */ const od = [];
+  const familles = fs.map((f) => {
+    let ecrit = 0;
+    for (const { montant, od: o } of f.proposees) {
+      if (/** @type {number} */ (vues.get(o.source)) > 1) ecarter(f, o.source, montant, DOUBLE);
+      else { od.push(o); ecrit += montant; }
+    }
+    if (f.etat === 'complete' && f.ecartees.length) incomplet(f, 'écritures écartées');
+    return { famille: f.famille, etat: f.etat, raisons: f.raisons.sort(parTexte), total: f.total, ecrit, ecarte: somme(f.ecartees, (x) => x.montant || 0), zeros: f.zeros, non_comptes: f.non_comptes };
+  });
+  const cle = (/** @type {any} */ x) => JSON.stringify([x.famille, x.source, x.raison, x.montant]);
+  return { version: VERSION_FIN_ANNEE, an, od: od.sort((a, b) => parTexte(a.source, b.source)), familles, ecartees: fs.flatMap((f) => f.ecartees).sort((a, b) => parTexte(cle(a), cle(b))), non_calculees: [...NON_CALCULEES] };
+}
+
+/**
+ * Écritures de fin d'année à passer à journalLmnp({ od }), ou { erreur, od: [] } : jamais une exception.
+ * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean }} e
+ *   dotations, sejours, chargesAvance : base-liasse › fin_lmnp (dotations, sejours_a_recevoir, charges_avance) ; interetsCourus : base-liasse ›
+ *   interets_courus ; biensQuotePart : tous les biens à quote-part non prouvée (id, nom, nom court), avec ceux de quotesParts sans taux de config/classement.json ; acquisitionsLues : true seulement si les achats de l'exercice ont été comparés au tableau
+ * @returns {any}
+ */
+export function ecrituresFinAnnee(e) {
+  try { return assembler(e); } catch (x) { return { version: VERSION_FIN_ANNEE, erreur: String((x && /** @type {any} */ (x).message) || x), od: [] }; }
+}

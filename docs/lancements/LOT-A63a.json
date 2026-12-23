@@ -1,0 +1,174 @@
+{
+  "lot": "A63a",
+  "demande": [
+    "Action 63 : chaque compte du FEC du cabinet comparé au journal de l'appli : débit, crédit et solde au centime, ou écart avec sa cause ; 0 écart sans cause",
+    "Action 63, règle 77(a) : comptes 512 de passage hors comparaison ; 108 comparé en solde, et en débit et crédit après neutralisation des écritures de passage ; comptes 10, 11 et 12 comparés ensemble",
+    "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés"
+  ],
+  "existant": "compta/faits/journal-entite.js › comparer (comparaison compte par compte des sociétés : égal, écart, statut, résultat avant IS) : réutilisée telle quelle, jamais une deuxième ; compta/preuves/ligne-fec.js › lireLigneFec (lecture stricte d'une ligne du FEC) ; compta/preuves/journal-lmnp.js (journal de l'appli, lot A77a). Cherché dans docs/INDEX-FICHIERS.md et par grep. api/_lmnp_recoupements.js compare le grand livre au FEC du cabinet, tous deux du cabinet : autre sujet ; de comparer(), seuls les montants et « égal » sont repris ; cause, sansCause, statut et cause du résultat sont ignorés et recalculés",
+  "preuve_de_fin": "Tests sur chiffres inventés, un par cas ; pour chaque compte, somme des lignes restantes = écart au centime ; somme de tous les écarts de solde = 0 ; fonction non branchée, aucune sortie de l'appli changée",
+  "cas_reels": [
+    {
+      "cas": "Compte égal en débit, crédit et solde, avec des lignes toutes prouvées, ou non",
+      "attendu": "« égal » et « prouvé » rendus séparément : un compte égal dont une jambe de l'appli est « à prouver » est « égal », jamais « prouvé »"
+    },
+    {
+      "cas": "Écart sur un compte",
+      "attendu": "les lignes des deux côtés sont rapprochées par compte, sens et montant, la date la plus proche d'abord ; les lignes restées seules, de chaque côté, sont listées par leur identifiant ; leur somme signée est l'écart de solde, leurs débits l'écart de débit, leurs crédits l'écart de crédit, au centime"
+    },
+    {
+      "cas": "Cause d'un écart",
+      "attendu": "une cause cite des lignes restées seules par leur identifiant, jamais un montant saisi : son montant est la somme de ces lignes. Le compte est « avec cause » seulement si toutes ses lignes restantes sont citées ; sinon « sans cause » avec le montant et les lignes qui manquent"
+    },
+    {
+      "cas": "Cause hors de la liste fermée, sans motif écrit, ou « divers »",
+      "attendu": "cause refusée et listée, le compte reste « sans cause ». Liste : oubli, double, mauvaise année, charge ou immobilisation, brut ou net, clé, classement, prêt, arrondi, regroupement, amortissement, à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Cause sans pièce citée",
+      "attendu": "comptée « à prouver », jamais comme expliquée ; le nombre d'écarts « à prouver » est rendu à part ; pièce citée absente de la liste fournie : « à prouver » ; une cause citant une ligne « à prouver » reste « à prouver », même avec pièce",
+      "piege": true
+    },
+    {
+      "cas": "Cause qui cite une ligne inconnue, ou une ligne déjà citée par une autre cause",
+      "attendu": "cause refusée en entier et listée ; une ligne ne sert qu'à une seule cause ; deux causes sur la même ligne : les deux refusées",
+      "piege": true
+    },
+    {
+      "cas": "Contrôles propres à certaines causes",
+      "attendu": "oubli : lignes de l'appli seulement ; double : lignes du cabinet seulement ; arrondi : par paire (même compte, même sens, une ligne de chaque côté), moins d'un euro par paire, jamais sur la somme ; sinon cause refusée avec la raison ; toute cause est de somme nulle, 108 compris (appli moins cabinet) ; classement, brut ou net : lignes des deux côtés et effet nul sur les classes 6 et 7 ; classement : mêmes débits et mêmes crédits des deux côtés, jamais le 108 ; charge ou immobilisation : même montant, classe 6 d'un côté, classe 2 de l'autre, effet sur le résultat affiché ; oubli : jambe 108 citée aussi ; ligne du cabinet absente de l'appli : jamais « oubli », mais double, mauvaise année ou à prouver ; clé : même compte des deux côtés, 108 en contrepartie, bien à quote-part ; prêt : comptes 16, 661, 616 et 108 ; mauvaise année : date de la pièce citée ; brut ou net : inclut les lignes 467 de l'intermédiaire",
+      "piege": true
+    },
+    {
+      "cas": "Vente nette chez le cabinet, vente brute et commission dans l'appli",
+      "attendu": "une cause « brut ou net » cite les lignes des deux comptes des deux côtés ; somme nulle, effet zéro sur le résultat ; chaque compte montre sa part"
+    },
+    {
+      "cas": "Deux lignes identiques chez le cabinet, une seule dans l'appli (charge en double)",
+      "attendu": "la ligne citée par une cause est sortie avant le rapprochement ; l'autre se rapproche ; une cause ne peut pas vider un écart : la ligne de l'appli restée seule ressortirait « sans cause »",
+      "piege": true
+    },
+    {
+      "cas": "Même solde, causes qui se compensent",
+      "attendu": "compte à solde égal mais débit et crédit différents, ou lignes restantes de somme nulle : jamais « égal » ; lignes restantes listées et cause demandée ; totaux égaux mais lignes restantes : « égal en totaux, lignes différentes », cause demandée",
+      "piege": true
+    },
+    {
+      "cas": "Même montant rapproché à des dates très éloignées",
+      "attendu": "rapprochement gardé (les totaux sont égaux) mais compté et listé « date éloignée » au-delà du délai de la configuration, jamais caché",
+      "piege": true
+    },
+    {
+      "cas": "Compte présent d'un seul côté",
+      "attendu": "écart entier, jamais ignoré, cause demandée ; compte absent de l'appli : jamais « prouvé »",
+      "piege": true
+    },
+    {
+      "cas": "Comptes 512 de passage de l'appli, absents du FEC du cabinet",
+      "attendu": "côté appli, chaque ligne de banque est relue avec le 108 à la place du 512 ; écritures de passage (ouverture, clôture) retirées ; nombre de comptes 512 retirés rendu, raison « choix 77(a) » ; ordre : remplacer 512 par 108 sur toutes les jambes, puis retirer seulement les écritures dont toutes les jambes sont au 108 ; contrôle : 108 après = 108 avant + soldes des comptes remplacés, sinon « moteur faux »"
+    },
+    {
+      "cas": "Ligne personnelle : 512 contre 108",
+      "attendu": "après remplacement, les deux jambes sont au 108 : écriture retirée, effet nul sur le solde ; nombre rendu ; une écriture retirée portant « à prouver » (recette à justifier, virement sans compte en face, prêt hors bilan) est listée avec son montant ; le 108 n'est alors jamais « prouvé »"
+    },
+    {
+      "cas": "Virement entre deux comptes suivis (580)",
+      "attendu": "580 soldé : ses écritures sont retirées des deux côtés du 108 ; 580 non soldé : gardées, et le 580 sort comme un écart ; 580 : retrait par paire (montants opposés, délai de la configuration), jamais sur le seul solde global",
+      "piege": true
+    },
+    {
+      "cas": "Compte 512 non soldé au 31 décembre (clôture non faite)",
+      "attendu": "comparaison rendue mais « incomplète » avec la raison : le solde du 108 n'est pas définitif ; raison « banque non contrôlée »",
+      "piege": true
+    },
+    {
+      "cas": "Écritures du cabinet passées puis annulées",
+      "attendu": "groupe d'écritures cité par journal et numéro, retiré du débit et du crédit seulement si, compte par compte, le groupe entier fait zéro ; annulation partielle : groupe refusé, écritures gardées, raison listée",
+      "piege": true
+    },
+    {
+      "cas": "Comptes 10, 11 et 12",
+      "attendu": "regroupés en une seule ligne de comparaison, comptes d'origine rendus ; groupe 10, 11, 12 : le 108 en est exclu et toujours comparé seul"
+    },
+    {
+      "cas": "Compte du cabinet et compte de l'appli différents pour la même nature (subdivision)",
+      "attendu": "table de correspondance de la configuration (compte de l'appli vers compte du cabinet), vide par défaut ; sans correspondance, deux écarts à expliquer par « classement »"
+    },
+    {
+      "cas": "Comptes d'attente 471, carte 467 ou écriture refusée encore ouverts dans l'appli",
+      "attendu": "ils sortent comme des écarts ; aucune cause automatique ; carte soldée : remplacée par 108 comme les 512 ; 471 : annulations retirées seulement si le groupe fait zéro compte par compte ; non soldés : gardés, en écart",
+      "piege": true
+    },
+    {
+      "cas": "Somme de tous les écarts de solde",
+      "attendu": "égale à zéro, puisque les deux journaux sont équilibrés ; sinon « moteur faux », aucune ligne présentée comme juste ; l'écart du 108 est donc l'opposé de tous les autres",
+      "piege": true
+    },
+    {
+      "cas": "FEC illisible : ligne au montant, compte, journal ou date illisible, écriture déséquilibrée, ligne hors de l'exercice, identifiant en double",
+      "attendu": "comparaison refusée, erreur et nombre de lignes ; jamais une ligne ignorée en silence ; montant négatif, ou débit et crédit sur la même ligne : comparaison refusée ; compte de moins de 4 chiffres : refusé",
+      "piege": true
+    },
+    {
+      "cas": "Résultat avant et après écarts",
+      "attendu": "résultat du cabinet, résultat de l'appli et passage de l'un à l'autre cause par cause, à part ce qui est à prouver ; tant que le journal est « brouillon », le résultat de l'appli porte « à prouver » et n'est jamais présenté comme définitif ; le résultat du cabinet corrigé des seuls écarts prouvés n'est jamais présenté comme un résultat",
+      "piege": true
+    },
+    {
+      "cas": "Même chose avec les entrées dans un autre ordre, ou relancée",
+      "attendu": "même résultat, mot pour mot"
+    },
+    {
+      "cas": "Autre exercice, autre cabinet, autres comptes",
+      "attendu": "tout vient des entrées et de la configuration ; aucun nom, montant, compte bancaire ni année dans le code ; aucun montant réel dans le dépôt : les causes citent des identifiants"
+    },
+    {
+      "cas": "Une ligne du cabinet contre plusieurs lignes de l'appli, ou l'inverse (total du mois)",
+      "attendu": "cause « regroupement » : même compte, même sens, une ligne contre plusieurs, sommes égales",
+      "piege": true
+    },
+    {
+      "cas": "Dotation différente (base, durée, jours)",
+      "attendu": "cause « amortissement » : comptes 28 et 681 seulement, motif écrit",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux de l'appli repris du cabinet",
+      "attendu": "égalité = copie, jamais « prouvé »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "FEC ou journal illisible : { erreur } avec la raison et le nombre de lignes, aucune comparaison partielle",
+    "service_sature": "Fonction pure, aucun service appelé ; jamais une exception vers l'appelant",
+    "donnee_absente": "FEC absent, journal absent ou en erreur : { erreur } ; causes absentes : tous les écarts « sans cause »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a64621ba96ec47af0 (expert-comptable et développeur, distinct de l'auteur et du relecteur du code)",
+    "verdict": "pro",
+    "avis": "Pro sous condition de recopier ses 18 points, faite dans cette fiche : 108 hors du groupe 10 à 12, ordre du remplacement et contrôle du solde du 108, carte et attente, toute cause de somme nulle 108 compris, contrôles par cause, comparer() repris pour ses seuls montants, ligne à prouver qui garde sa cause à prouver, regroupement et amortissement ajoutés, montants négatifs et comptes courts refusés."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "journal de l'appli codé et relu « pro » (lot A77a) ; Franck a dit qu'une étape n'attend plus la fin d'une autre : seule la coche attend"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers nouveaux (compta/preuves/fec-comptes.js et son test) ; comparer() et journal-lmnp.js lus, non modifiés ; seul ce fil travaille l'action 63"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "chiffres inventés seulement ; aucune lecture de la base dans ce lot"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "écart masqué par une cause trop facile : montant jamais saisi, somme nulle exigée, cause sans pièce comptée à prouver ; fonction non branchée"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : fichier non branché, aucune donnée touchée"
+    }
+  }
+}

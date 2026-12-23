@@ -1,0 +1,157 @@
+{
+  "lot": "A77c",
+  "objet": "Écritures de fin d'année du journal LMNP (dotations, intérêts courus, séjours à recevoir), non branché",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents ae24654f69eda9446, a25d74c821d1d7445, a8c2e88fdfdaf9552 et a9127e4c74a8c06a8",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1119af6968bd6972dc459c9ff657554da060b4cf",
+  "relu": "fe5a79e73f946792f41a4ba3928b66a0630d74f2",
+  "rapport": "docs/lots/LOT-A77c-relecture.md",
+  "rapport_sha256": "29e2eb5899fe0b442a5be56d343e6226b9a24ed355f541fab9734430c10f1ed4",
+  "regles_comptables": "aucune : le lot ne change ni n'ajoute de règle ; il reprend les montants des règles lmnp-prorata-jours, lmnp-interets-courus et lmnp-sejours-a-cheval, déjà relues",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : écritures de fin d'année du journal en partie double de la location meublée, données au moteur commun, jamais un deuxième moteur ni un deuxième calcul",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « passe telle quelle dans journalLmnp avec les vrais modules : aucun refus, journal équilibré, mouvements = montants écrits, à-nouveaux exclus » et « aucun calcul ni valeur propre à l'utilisateur dans le module : montants repris, comptes en config »"
+      },
+      {
+        "demande": "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés",
+        "fait": true,
+        "preuve": "module non branché, chiffres inventés ; action 77 non cochée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dotation d'un bien amorti, montant calculé en jours réels",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « dotation : débit 681120, crédit du compte 28 du plan, au 31 décembre, montant du module d'origine jamais celui du cabinet »"
+      },
+      {
+        "cas": "Dotation « prouvee », « egal-cabinet » ou « a-prouver »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « dotation prouvée seulement si « prouvee » sans raison ; reprise du cabinet ou à prouver : à prouver avec sa raison »"
+      },
+      {
+        "cas": "Dotation sans montant (ligne illisible, numéro absent ou en double, date impossible)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « dotation sans montant : rien d'écrit pour elle, listée, famille incomplète, les autres écrites si les sommes par statut sont justes »"
+      },
+      {
+        "cas": "Bien entièrement amorti : dotation à zéro",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « dotation à zéro : aucune écriture, comptée, famille complète ; avec une raison : listée »"
+      },
+      {
+        "cas": "Achat de l'exercice sans ligne au tableau d'amortissement, ou ligne sans achat",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « achat sans ligne ou ligne sans achat : anomalies comptées, famille incomplète ; acquisitions non lues : dit »"
+      },
+      {
+        "cas": "Terrain au tableau",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « terrain ou compte absent du plan : aucune dotation écrite, listée, montant écarté affiché, les autres restent »"
+      },
+      {
+        "cas": "Dotation d'un bien à quote-part non prouvée (entrée biensQuotePart, comme journalLmnp)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « bien à quote-part non prouvée : dotation à prouver, part privée à répartir ; liste non fournie ou bien non lu : aucune prouvée »"
+      },
+      {
+        "cas": "Tableau d'amortissement absent ou d'un autre exercice (le module rend une liste vide et sa raison, sans erreur)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « tableau absent ou d'un autre exercice : famille absente avec sa raison, jamais complète ni zéro »"
+      },
+      {
+        "cas": "Amortissement limité fiscalement (39 C)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « ce que ce lot ne calcule pas est toujours dit, limite 39 C comprise ; la dotation entière est écrite »"
+      },
+      {
+        "cas": "Intérêts courus d'un prêt au 31 décembre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « intérêts courus : écriture reprise telle quelle, 164800 ou 168840 selon l'exercice »"
+      },
+      {
+        "cas": "Loyer d'un séjour à cheval ou versé après le 31 décembre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « séjours à recevoir : net au 418, commission en charge, brut en produit ; commission nulle : deux lignes »"
+      },
+      {
+        "cas": "Montant d'origine « à prouver »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « jamais plus prouvé que son origine : une ligne « prouve » d'un résultat « a-prouver » devient à prouver, avec une raison »"
+      },
+      {
+        "cas": "Total du module incomplet (prêt sans tableau, séjours non prouvés complets)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « total du module incomplet : écritures connues écrites, famille incomplète »"
+      },
+      {
+        "cas": "Somme des écritures différente du total rendu par le module, ou total absent alors que des écritures existent",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « somme différente du total, ou total absent avec des écritures : famille refusée en entier, chaque écriture listée »"
+      },
+      {
+        "cas": "Charge payée d'avance (486) dont le compte de charge n'est pas lu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « charge payée d'avance : jamais écrite sans compte de charge, chaque pièce listée, pièces à part comprises ; toujours incomplète »"
+      },
+      {
+        "cas": "Écriture reçue dont une ligne porte le compte d'attente, une banque, ou un compte hors de la liste de sa famille",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « compte d'attente, de banque ou hors liste : écriture écartée, les autres restent, écrit + écarté = total »"
+      },
+      {
+        "cas": "Écriture reçue déséquilibrée, montant non entier, négatif ou nul, autre date que le 31 décembre de l'exercice, autre journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « écriture déséquilibrée, montant illisible, négatif ou nul, sens inversé, débit et crédit, autre date ou journal : jamais écrite, listée »"
+      },
+      {
+        "cas": "Deux écritures de même source, dans une famille ou entre deux familles",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « même source deux fois, dans une famille ou entre deux : aucune des deux, les deux listées »"
+      },
+      {
+        "cas": "Résultat d'un autre exercice que celui demandé",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « résultat d'un autre exercice : famille refusée en entier »"
+      },
+      {
+        "cas": "Part privée, dettes fournisseurs (401, 408), créances sur gérants, extournes au 1er janvier, sorties de biens, partage des échéances de prêt",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « ce que ce lot ne calcule pas est toujours dit, limite 39 C comprise ; la dotation entière est écrite »"
+      },
+      {
+        "cas": "Écritures passées au journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « passe telle quelle dans journalLmnp avec les vrais modules : aucun refus, journal équilibré, mouvements = montants écrits, à-nouveaux exclus »"
+      },
+      {
+        "cas": "Relance sans changement, ou lignes dans un autre ordre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « ordre des entrées sans effet ; entrées jamais modifiées »"
+      },
+      {
+        "cas": "Autre exercice, autre personne",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « aucun calcul ni valeur propre à l'utilisateur dans le module : montants repris, comptes en config »"
+      },
+      {
+        "cas": "Exercice sans bien, sans prêt ni séjour (résultats lus et vides)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77c.test.js, « exercice sans bien, sans prêt ni séjour : dotations absentes, intérêts incomplets, séjours complets seulement si le module le dit »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77c.test.js, « résultat absent, en erreur ou de forme inattendue : famille absente, les autres écrites ; jamais une exception »",
+      "service_sature": "tests/compta-lotA77c.test.js, « résultat absent, en erreur ou de forme inattendue : famille absente, les autres écrites ; jamais une exception »",
+      "donnee_absente": "tests/compta-lotA77c.test.js, « résultat absent, en erreur ou de forme inattendue : famille absente, les autres écrites ; jamais une exception »"
+    },
+    "tests": "npm test par parties : 7293 réussis, 0 échec, 140 sautés (23/12/2026)",
+    "retour_arriere": "git revert du lot par la recette : module non branché, aucun effet en ligne ni donnée modifiée",
+    "controle_en_ligne": "Module non branché : après la mise en ligne, vérifier que l'appli répond et que rien n'a changé dans la liasse ; les écritures réelles seront contrôlées au branchement"
+  }
+}

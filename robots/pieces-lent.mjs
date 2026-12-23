@@ -5,28 +5,34 @@
 //   2. lien OneDrive de courte durée de chaque fichier (op pieces-lent-url), téléchargement, empreinte SHA-256 du fichier entier ;
 //   3. texte : texte du PDF (pdftotext), sinon OCR français des 3 premières pages (pdftoppm + tesseract) ; image : OCR ;
 //   4. le texte seul part au serveur (op pieces-lent-fiche), qui fait la fiche avec la même consigne et la même IA.
-// Le journal n'affiche que des compteurs (jamais le nom ni le contenu d'un fichier). Fichiers temporaires effacés à chaque tour.
+// Le journal est public : des compteurs et des phrases fixes, par scripts/public.sh (jamais un texte reçu, un nom ni un contenu). Fichiers temporaires effacés à chaque tour.
 // IA refusée : même pièce reprise 2 fois (75 s puis 2 min 30), texte gardé, rien n'est relu ; pause de 30 s ; 2 pièces refusées de suite = arrêt de toute la voie lente, sans rouge (la suite la nuit suivante, rien n'est perdu).
 // 08/12 (étude indexation) : avant, 6 refus de suite par outil puis outil suivant : des minutes GitHub payées à attendre l'IA.
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { appelQG } from './qg.mjs';
 
 export const PAGES_OCR = 3, TEXTE_MAX = 30000, MIN_TEXTE = 200, REFUS_MAX = 2, PAUSE_IA_MS = 30000;
 // 22/12 (lot reprise-2) : même pièce renvoyée après chaque pause (le serveur met l'IA gratuite en pause 60 s) ; liens OneDrive essayés
 export const PAUSES_REPRISE_MS = [75000, 150000], ESSAIS_LIEN = 3;
-const run = promisify(execFile);
+const run = promisify(execFile), PUBLIER = fileURLToPath(new URL('../scripts/public.sh', import.meta.url));
 
-/** Raison courte d'une réponse en échec, sans nom ni identifiant (suites de 12 caractères et plus masquées). @param {any} r */
-export function raisonCourte(r) {
-  const t = String((r && (r.erreur || r.message || r.error)) || (r ? 'réponse sans lien (clés : ' + Object.keys(r).slice(0, 5).join(', ') + ')' : 'réponse vide'));
-  // 4 premiers mots seulement, suites de 12 caractères et plus masquées : jamais un nom de fichier ni un identifiant au journal
-  return t.replace(/[A-Za-z0-9!_-]{12,}/g, '…').split(/\s+/).slice(0, 6).join(' ').slice(0, 60);
+/** Texte entier d'une réponse en échec : gardé en mémoire, jamais écrit tel quel (voir ligneJournal). @param {any} r */
+export const texteErreur = (r) => String((r && (r.erreur || r.message || r.error)) || (r ? 'réponse sans lien' : 'réponse vide'));
+
+/** Ligne de compteurs pour le journal public : la règle d'affichage est celle des robots (scripts/public.jq, voie_lente), jamais un
+ * second tri ici. Affichage raté = « réponse illisible », sans rien changer au travail fait. @param {any} c */
+export function ligneJournal(c) {
+  const r = spawnSync('bash', [PUBLIER, 'voie_lente'], { input: JSON.stringify(c), encoding: 'utf8' });
+  return (!r.error && r.status === 0 && String(r.stdout || '').trim()) || 'réponse illisible';
 }
+/** Nom de l'outil au journal : un identifiant simple, sinon rien de ce qui a été tapé. @param {string} d */
+const nomOutil = (d) => (/^[a-z]{2,12}$/.test(d) ? d : 'outil');
 
 /** Mode de reprise d'un appel : liste et lien = lecture ; fiche = une fois (réponse perdue en route = erreur comptée, jamais une 2e fiche). @param {string} op @returns {'lecture' | 'une-fois'} */
 export const modeDe = (op) => (/^pieces-lent-(liste|url)$/.test(op) ? 'lecture' : 'une-fois');
@@ -60,14 +66,14 @@ export async function texteDuFichier(fichier, ext, { exec = run, dossier } = {})
 export async function passerLent(domaine, { an = '', appel, telecharger, lireTexte = texteDuFichier, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), ecrireJournal = console.log, finA = Infinity, maintenant = Date.now }) {
   const P = an ? { domaine, an: String(an) } : { domaine };
   const c = { domaine, ...(an ? { an: Number(an) } : {}), pile: 0, lus: 0, fiches: 0, illisibles: 0, refusIA: 0, reprisesIA: 0, erreurs: 0, raisonsIA: {}, raisonsErreurs: {} };
-  // 08/12 : chaque erreur comptée par sa raison (nuit du 07-08/12 : 253 erreurs, cause inconnue faute de raison au journal) ; jamais un nom ni un id
-  const erreur = (etape, r) => { c.erreurs++; const k = `${etape} : ${raisonCourte(r)}`; c.raisonsErreurs[k] = (c.raisonsErreurs[k] || 0) + 1; };
+  // 08/12 : chaque erreur comptée par sa raison (nuit du 07-08/12 : 253 erreurs, cause inconnue faute de raison au journal) ; le texte reste en mémoire
+  const erreur = (etape, r) => { c.erreurs++; const k = `${etape} : ${texteErreur(r)}`; c.raisonsErreurs[k] = (c.raisonsErreurs[k] || 0) + 1; };
   const liste = await appel('pieces-lent-liste', P);
-  if (!liste || !Array.isArray(liste.fichiers)) { ecrireJournal(`${domaine} : pile illisible (${raisonCourte(liste)})`); c.erreurs++; return c; }
+  if (!liste || !Array.isArray(liste.fichiers)) { ecrireJournal(`${nomOutil(domaine)} : pile illisible`); erreur('liste', liste); return c; }
   c.pile = liste.total;
   let refusDeSuite = 0;
   for (const f of liste.fichiers) {
-    if (maintenant() > finA) { ecrireJournal(`${domaine} : temps écoulé, la suite au prochain tour`); break; }
+    if (maintenant() > finA) { ecrireJournal(`${nomOutil(domaine)} : temps écoulé, la suite au prochain tour`); break; }
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'piece-'));
     try {
       let buf = null, rate = null;
@@ -96,7 +102,7 @@ export async function passerLent(domaine, { an = '', appel, telecharger, lireTex
         c.refusIA++; refusDeSuite++;
         const raison = (/: ([^)]*)\)/.exec(e) || [])[1] || 'sans raison';
         c.raisonsIA[raison] = (c.raisonsIA[raison] || 0) + 1;
-        if (refusDeSuite >= REFUS_MAX) { c.arretIA = true; ecrireJournal(`${domaine} : ${REFUS_MAX} refus de l'IA de suite : arrêt, la suite au prochain tour`); break; }
+        if (refusDeSuite >= REFUS_MAX) { c.arretIA = true; ecrireJournal(`${nomOutil(domaine)} : ${REFUS_MAX} refus de l'IA de suite : arrêt, la suite au prochain tour`); break; }
         await dormir(PAUSE_IA_MS);
         continue;
       }
@@ -115,9 +121,9 @@ async function principal() {
   let rouge = false, arretIA = false;
   const ans = String(process.env.ANS || '').split(/\s+/).filter(Boolean);
   tous: for (const d of String(process.env.DOMAINES || 'lmnp fci chelsy perso').split(/\s+/).filter(Boolean)) for (const an of (ans.length ? ans : [''])) {
-    if (Date.now() > finA) { console.log(`${d} : temps écoulé, la suite au prochain tour`); break tous; }
+    if (Date.now() > finA) { console.log(`${nomOutil(d)} : temps écoulé, la suite au prochain tour`); break tous; }
     const c = await passerLent(d, { an, appel, telecharger, finA });
-    console.log(JSON.stringify(c));
+    console.log(ligneJournal(c));
     if (c.erreurs) rouge = true;
     if (c.arretIA) { arretIA = true; break tous; }
   }
@@ -125,4 +131,9 @@ async function principal() {
   if (arretIA) console.log('::warning::voie lente : l’IA refuse, arrêt pour ne pas payer de minutes à attendre ; la suite la nuit suivante');
   if (rouge) { console.log('voie lente : erreurs (compteurs ci-dessus) : alerte'); process.exitCode = 1; }
 }
-if (process.argv[1] && import.meta.url === new URL('file://' + path.resolve(process.argv[1])).href) await principal();
+if (process.argv[1] && import.meta.url === new URL('file://' + path.resolve(process.argv[1])).href) {
+  // un plantage ne laisse au journal public ni son message ni sa pile
+  const plantage = () => { console.log('voie lente : plantage du robot : alerte'); process.exit(1); };
+  process.on('uncaughtException', plantage); process.on('unhandledRejection', plantage);
+  await principal().catch(plantage);
+}

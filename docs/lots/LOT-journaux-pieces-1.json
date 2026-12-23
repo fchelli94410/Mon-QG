@@ -1,0 +1,122 @@
+{
+ "lot": "journaux-pieces-1",
+ "objet": "Fiches des pièces, tout sauf la lecture : plus de texte privé dans les journaux publics de GitHub",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a802d72961040eeee",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "244060774c6ff22dd79139e93aa045e792ebd25e",
+ "relu": "643b2981a76fe8755ca20ad6df7002357ddaf058",
+ "rapport": "docs/lots/LOT-journaux-pieces-1-relecture.md",
+ "rapport_sha256": "ea0d1769a5d8947641eb2c7eb79c9f8548d644c2e613e6684c3585d3b3d43a00",
+ "tests_retires": "tests/reprise-robots.test.js : le test « fiche demandée à la main » est retiré avec le job « fiche », supprimé de pieces.yml ; tests/fiche-fichier.test.js exige maintenant son absence",
+ "fin": {
+  "points": [
+   {
+    "demande": "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : Fiches des pièces, premier morceau (tout sauf la lecture)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « pièces, passage normal » ; aucun robot rallumé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Demande à la main de la fiche d'un papier (entrée « fiche »)",
+    "fait": true,
+    "preuve": "tests/fiche-fichier.test.js « plus d’entrée fiche »"
+   },
+   {
+    "cas": "Retirer : un accepté, un encore dans OneDrive, un sans fiche, un en erreur avec un message privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal »"
+   },
+   {
+    "cas": "Retirer : l'identifiant tapé à la main, ou un nom de fichier tapé par erreur",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « retirer : l’identifiant tapé »"
+   },
+   {
+    "cas": "Retirer : trop d'identifiants, ou aucun",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal »"
+   },
+   {
+    "cas": "Empreintes : pièce altérée, pièce disparue, aucune vérifiée",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal »"
+   },
+   {
+    "cas": "Empreintes : appel raté, listes absentes",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal »"
+   },
+   {
+    "cas": "Taux sous 100 %, avec listes de noms de fichiers",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal »"
+   },
+   {
+    "cas": "Contrôle des factures : erreurs en nombre, message privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal » et tests/reprise-robots.test.js « contrôle des factures »"
+   },
+   {
+    "cas": "Export : dossier, résumé avec montants, erreurs avec noms de fichiers",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal » et tests/journaux-publics-robots.test.js « export : le motif vient du début »"
+   },
+   {
+    "cas": "Export : message privé entre parenthèses qui contient les mots d'un autre motif (« absent », « PDF »)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « export : le motif vient du début »"
+   },
+   {
+    "cas": "Export arrêté à 40 s",
+    "fait": true,
+    "preuve": "tests/reprise-robots.test.js « export du mois »"
+   },
+   {
+    "cas": "Export déjà fait ce mois",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal »"
+   },
+   {
+    "cas": "Réponse illisible, page HTML, 500, coupée, liste, types inattendus",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et comparaison ancien et nouveau du relecteur (243 jeux)"
+   },
+   {
+    "cas": "« ok: true » avec un message rempli d'un texte privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces, passage normal » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+   },
+   {
+    "cas": "scripts/public.jq ou public.sh absent ou cassé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « pièces : affichage cassé ou absent »"
+   },
+   {
+    "cas": "Alerte ouverte ou fermée, avec et sans le dossier scripts/",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout », tests/journaux-publics-robots.test.js « pièces : affichage cassé ou absent » et tests/reprise-robots.test.js « alerte des pièces »"
+   },
+   {
+    "cas": "Passage de nuit, du matin, pour un seul outil ou pour « tous »",
+    "fait": true,
+    "preuve": "tests/fiche-fichier.test.js « plus d’entrée fiche » (liste, ordre et groupe des jobs)"
+   },
+   {
+    "cas": "Passage du matin alors que la nuit n'est pas prouvée bonne",
+    "fait": true,
+    "preuve": "tests/robots-bandeau.test.js « D398 » ; bloc inchangé"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « pièces : affichage cassé ou absent »",
+   "service_sature": "tests/reprise-robots.test.js : mêmes reprises ; tests/journaux-publics-robots.test.js « export : le motif vient du début » : phrase fixe de la cause",
+   "donnee_absente": "tests/journaux-publics-robots.test.js « pièces, passage normal » (listes absentes) et tests/journaux-publics-robots.test.js « retirer : l’identifiant tapé » (événement illisible)"
+  },
+  "tests": "Suite complète le 23/12/2026 sur 643b2981 : 7202 tests réussis, 0 échec, 140 sautés comme avant ; eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Robot coupé : au rallumage, après journaux-pieces-2 et sur feu vert du fil sécurité, premier journal public lu en entier"
+ }
+}
