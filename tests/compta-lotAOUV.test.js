@@ -94,7 +94,7 @@ test('AOUV-3 : jugerOuvertureN1 (fonction partagée, seule)', () => {
 
 test('AOUV-4 : liasse : cases début égales à la fin N-1 et au FEC = ouverture-n-1 ; augmentations, diminutions et fin inchangées', () => {
   const r = run(PREC()), avant = run(undefined);
-  for (const k of ['430', '520', '490', '570']) { assert.equal(cas(r, k).statut, 'ouverture-n-1', k); assert.equal(cas(r, k).causes[0].source, SOURCE_OUVERTURE_N1); }
+  for (const k of ['430', '520', '490', '570']) { assert.equal(cas(r, k).statut, 'ouverture-n-1', k); assert.equal(cas(r, k).causes.at(-1).source, SOURCE_OUVERTURE_N1); /* lot A22d : après la raison tirée des écritures */ }
   assert.deepEqual(cas(r, '430').ouverture_n1, { fin_n1: 1000, ouverture_fec: 1000, ecart_n1_euros: 0, ecart_fec_euros: 0 });
   assert.equal(cas(r, '430').cabinet, 1000); assert.equal(cas(r, '430').juge, 1000);
   assert.equal(cas(r, '400').statut, 'ouverture-n-1', 'lot A22a : sans écriture = 0 du cabinet seul ; fin N-1 égale (0) = ouverture-n-1, jamais prouvée');

@@ -6,8 +6,12 @@
 // Aucun montant ne change ; aucune case ne devient ni ne cesse d'être « prouvee ».
 // Lot A22c (action 22) : la raison est la vraie : cases calculées de la 2033-A, de la 2033-C et de l'état 39 C = leurs composantes non
 // prouvées ; autres cases = leurs comptes au FEC, ouverture et écritures de l'exercice séparées (causesBilan, causesImmo).
+// Lot A22d (action 22) : ces raisons viennent de la nature de chaque écriture (liasse-natures.js : apport, achat, dotation, facture non
+// parvenue…) ; « prouvé à ce jour » en tête des cases de charges et de produits ; ajouts des autres calculs : completerRaisons.
 import { ORDRE_STATUTS, PRODUITS, CHARGES } from './liasse.js';
 import { RANGEES_2033C } from './liasse-pages.js';
+import { liste, raisonsExercice, raisonsOuverture, raisonExploitant, ouvertureNonParvenues } from './liasse-natures.js';
+import { euros } from './quote-part.js';
 
 const FISCALES = ['310', '316', '318', '322', '324', '330', '342', '350'];
 /** composantes de chaque total de la 2033-B (liasse.js › tot, fiscal) */
@@ -22,9 +26,9 @@ for (const [f, t] of /** @type {[string, Record<string, string[]>][]} */ ([['203
   142: ['120', '124', '126', '130', '132', '134', '136', '137', '140'], 176: ['156', '164', '166', '172', '173', '175', '174'], 180: ['142', '154', '176'] }],
 ['39C', { '39C-D': ['39C-B', '39C-C'], '39C-H': ['39C-D', '39C-G'] }]])) for (const [k, ks] of Object.entries(t)) COMPOSANTES[`${f}|${k}`] = ks.map((x) => `${f}|${x}`);
 Object.assign(COMPOSANTES, { '2033-A|136': ['2033-B|310'], '2033-A|182': ['2033-C|492'], '39C|39C-C': ['2033-B|318'], '39C|39C-G': ['2033-B|350'] });
-// 2033-C : fin = début, augmentations, diminutions de la rangée ; total = sa colonne sur chaque rangée (la fin d'un total : ses rangées)
+// 2033-C : fin = début, augmentations, diminutions de la rangée ; total = sa colonne sur chaque rangée (la fin d'un total : ses rangées ; lot A22d : début compris)
 for (const q of RANGEES_2033C) COMPOSANTES[`2033-C|${q[3]}`] = q.slice(0, 3).map((x) => `2033-C|${x}`);
-for (const [i0, a, b] of [[490, 0, 9], [570, 10, 18]]) for (let i = 1; i < 4; i++) COMPOSANTES[`2033-C|${i0 + 2 * i}`] = RANGEES_2033C.slice(a, b).map((q) => `2033-C|${q[i]}`);
+for (const [i0, a, b] of [[490, 0, 9], [570, 10, 18]]) for (let i = 0; i < 4; i++) COMPOSANTES[`2033-C|${i0 + 2 * i}`] = RANGEES_2033C.slice(a, b).map((q) => `2033-C|${q[i]}`);
 const STOCK_39C = ['318', '350'];
 const PLUS_FAIBLES = ['controle-different', 'lu-cabinet', 'a-corriger', 'explique', 'ouverture-n-1'];
 const PROPRES = /** @type {Record<string, string>} */ ({
@@ -34,7 +38,7 @@ const PROPRES = /** @type {Record<string, string>} */ ({
 });
 /** lot A22a : 0 « sans écriture », lu au FEC du cabinet seulement */
 export const SANS_ECRITURE = { cause: '0 lu au FEC du cabinet seulement (aucune écriture de l’exercice ni à-nouveau sur les comptes de cette case ; ouverture = bilan de l’an dernier déposé, PCG art. 112-2) : aucune source indépendante (relevés, pièces, papiers du gérant) ne dit 0' };
-const DOTATIONS = 'dépendent de la valeur d’entrée, de la date et de la durée de chaque immobilisation, à prouver une par une (détail, s’il est calculé : fin_lmnp.dotations)';
+const DOTATIONS = 'dépendent de la valeur d’entrée, de la mise en service et de la durée de chaque immobilisation, à prouver une par une';
 const chiffree = (/** @type {any} */ v) => typeof v === 'number' && Number.isFinite(v) && v !== 0;
 
 /** défaut propre de la case, indépendant de ses composantes @param {any} x @returns {any[]} */
@@ -71,29 +75,37 @@ function composantes(x, T) {
   return groupes.length ? [...defautPropre(x), { cause: `calculée à partir d’autres cases, pas encore prouvées (${groupes.join(' ; ')})` }] : [];
 }
 
-const liste = (/** @type {string[]} */ ns) => ns.length > 12 ? `${ns.slice(0, 12).join(', ')} et ${ns.length - 12} autres` : ns.join(', ');
 const bouge = (/** @type {any} */ c) => c.debit !== c.ouverture.debit || c.credit !== c.ouverture.credit;
 /** 0 non prouvé d'une case touchée ou non établie @param {string[]} touches comptes touchés @param {boolean} complet FEC lu en entier */
 const zero = (touches, complet) => [{ cause: touches.length ? `0 calculé sur les écritures du cabinet (comptes ${liste(touches)}) : aucune source indépendante ne dit 0`
   : !complet ? '0 non établi : FEC de l’exercice incomplet, ou compte sans case dans la liasse' : '0 au FEC du cabinet, mais la rangée de la liasse déposée porte un montant ou n’est pas lue' }];
 
-/** lot A22c : raisons d'une case non calculée du bilan, tirées de ses comptes au FEC
- * @param {{ montant: number, comptes: string[], touches: string[], fec: Record<string, any>, complet: boolean }} e comptes = comptes au solde non nul rangés dans la case (liasseIS › a.details) */
-export function causesBilan({ montant, comptes, touches, fec, complet }) {
+/** lots A22c et A22d : raisons d'une case non calculée du bilan, tirées de ses comptes au FEC et de la nature de leurs écritures
+ * @param {{ montant: number, comptes: string[], touches: string[], fec: Record<string, any>, complet: boolean, natures: import('./liasse-natures.js').Natures }} e comptes = comptes au solde non nul rangés dans la case (liasseIS › a.details) */
+export function causesBilan({ montant, comptes, touches, fec, complet, natures }) {
   if (!montant && !comptes.length) return zero(touches, complet);
   const ouv = comptes.filter((n) => fec[n] && fec[n].ouverture.debit !== fec[n].ouverture.credit), an = comptes.filter((n) => fec[n] && bouge(fec[n]));
-  return [...(ouv.length ? [{ cause: `ouverture au 1er janvier (comptes ${liste(ouv)}) : pas reconstruite depuis la banque et les pièces` }] : []),
-    ...(an.length ? [{ cause: `écritures de l’exercice au FEC du cabinet (comptes ${liste(an)}) : pas rattachées une par une à une pièce et à un paiement dans cette case` }] : [])];
+  const exploitant = comptes.filter((n) => /^108/.test(n)), fnp = ouvertureNonParvenues(comptes.filter((n) => /^408/.test(n)), fec), hors = (/** @type {string} */ n) => !/^(108|408)/.test(n);
+  return [...raisonExploitant(exploitant, ouv.some((n) => exploitant.includes(n)), natures), ...raisonsOuverture([...ouv.filter(hors), ...fnp.restent]),
+    ...raisonsExercice(an.filter((n) => !exploitant.includes(n)), natures, comptes.some((n) => /^408/.test(n)) && comptes.every((n) => /^40/.test(n)) ? 'credit' : undefined), ...fnp.reprise];
 }
 
-/** lot A22c : raisons d'une case non calculée de la 2033-C (hors ouverture non nulle)
- * @param {{ montant: number, colonne: number, amort: boolean, touches: string[], complet: boolean }} e colonne 0 début, 1 augmentations, 2 diminutions */
-export function causesImmo({ montant, colonne, amort, touches, complet }) {
+/** lots A22c et A22d : raisons d'une case non calculée de la 2033-C (hors ouverture non nulle), une par nature d'écriture
+ * @param {{ montant: number, colonne: number, amort: boolean, touches: string[], complet: boolean, natures: import('./liasse-natures.js').Natures }} e colonne 0 début, 1 augmentations, 2 diminutions */
+export function causesImmo({ montant, colonne, amort, touches, complet, natures }) {
   if (!montant) return zero(touches, complet);
-  const c = `(comptes ${liste(touches)})`;
-  if (colonne === 1) return [{ cause: amort ? `dotations ou corrections de l’exercice au FEC du cabinet ${c} : ${DOTATIONS}` : `acquisitions, virements ou corrections de l’exercice au FEC du cabinet ${c} : facture et paiement à prouver achat par achat (détail, s’il est calculé : fin_lmnp.acquisitions)` }];
-  return [{ cause: `sorties, virements ou reprises de l’exercice au FEC du cabinet ${c} : pièce de chaque écriture à prouver` }];
+  const r = raisonsExercice(touches, natures, (colonne === 1) === amort ? 'credit' : 'debit');
+  return r.length ? r : [{ cause: `écritures de l’exercice au FEC du cabinet (comptes ${liste(touches)}) : pièce de chacune à prouver` }];
 }
+
+/** lot A22d : « prouvé à ce jour » en tête d'une case de charges ou de produits, sans compter dans le nombre de raisons @param {any} x @returns {any[]} */
+function prouveACeJour(x) {
+  if (x.formulaire !== '2033-B' || x.case in COMPOSANTES_2033B || x.statut === 'prouvee' || !chiffree(x.cabinet) || !Number.isInteger(x.fec_centimes) || !(Number.isInteger(x.prouve_centimes) && x.prouve_centimes > 0)) return [];
+  const k = (x.causes || []).length, t = x.nb_causes || k;
+  return k ? [{ cause: `prouvé à ce jour : ${euros(x.prouve_centimes)} € sur ${euros(x.fec_centimes)} € ; le reste est listé ci-dessous (${t} raison${t > 1 ? 's' : ''}, ${k < t ? `les ${k} premières écrites` : 'toutes écrites'})` }] : [];
+}
+/** question gardée d'une étude, sans le nom de la personne à qui elle était posée @param {any} c */
+const sansNom = (c) => (c && typeof c.cause === 'string' && c.cause.includes('QUESTION POUR ') ? { ...c, cause: c.cause.replace(/QUESTION POUR \p{Lu}+ ?:/gu, 'question ouverte :') } : c);
 
 /** @param {any[]} cases toutes les cases de la liasse @param {any} [etat39c] éléments de l'état 39 C (liasse.js) @returns {any[]} */
 export function raisonsDesCases(cases, etat39c) {
@@ -103,8 +115,9 @@ export function raisonsDesCases(cases, etat39c) {
     let x = x0; // lot A22c : la raison vraie en tête, les contrôles déjà écrits ensuite
     const plus = x.formulaire === '2033-B' ? (x.case === '254' && x.statut !== 'prouvee' && chiffree(x.cabinet) ? [{ cause: `dotations aux amortissements, sans facture ni paiement propre : ${DOTATIONS}` }] : []) : composantes(x, T);
     if (plus.length) x = { ...x, causes: [...plus, ...(x.causes || [])], nb_causes: (x.nb_causes || 0) + plus.length };
-    const y = x.statut !== 'prouvee' && !(Array.isArray(x.causes) && x.causes.length) ? { ...x, causes: raisons(x, B, etat39c) } : x;
+    let y = x.statut !== 'prouvee' && !(Array.isArray(x.causes) && x.causes.length) ? { ...x, causes: raisons(x, B, etat39c) } : x;
     if (y !== x) y.nb_causes = y.causes.length;
+    const tete = prouveACeJour(y); if (tete.length || (y.causes || []).some((/** @type {any} */ c) => sansNom(c) !== c)) y = { ...y, causes: [...tete, ...y.causes.map(sansNom)] };
     return PLUS_FAIBLES.includes(x.statut) && (chiffree(x.cabinet) || chiffree(x.juge)) ? { ...y, statut: 'a-prouver', statut_detail: x.statut } : y;
   });
 }
