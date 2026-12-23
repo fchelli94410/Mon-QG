@@ -102,6 +102,15 @@ test('jamais exact : pas listé, empreinte d’un autre fichier, clé allongée,
     [{ ...l, cle: `reglages:constructor.json:${e}` }, BON.listes], [{ ...l, valeur: null }, BON.listes], [null, BON.listes], [{}, BON.listes]])) assert.equal(reglageExact(x, listes), null);
 });
 
+test('jamais exact : « valeurs » en liste ou en texte ; empreinte d’une autre version listée, même sans passage douteux ; nom de champ douteux', () => {
+  for (const v of [[`${DIT} du wifi soleil`], `${DIT} du wifi soleil`, null, 3]) { const j = jeu(JSON.stringify({ alea: ALEA, valeurs: v })); assert.equal(reglageExact(j.ligne, j.listes), null, JSON.stringify(v)); }
+  const simple = jeu({ a: 'ranger@exemple.fr' });
+  assert.equal(reglageExact(simple.ligne, simple.listes), 'boites.json');
+  assert.equal(reglageExact(simple.ligne, { 'boites.json': { empreinte: ALEA } }), null, 'ancienne version : pas comptée comme la bonne');
+  const nom = jeu({ a: { [`${DIT} du wifi soleil`]: 1 } });
+  assert.equal(reglageExact(nom.ligne, nom.listes), null);
+});
+
 test('ancienne version ou réglage pas encore listé : masqué, retiré s’il reste un doute, la sauvegarde n’est pas bloquée ; sans doute : inchangé', () => {
   const m = copierEtat(BON.ligne, {});
   assert.deepEqual(m, { ...BON.ligne, valeur: { texte: RETIRE } });

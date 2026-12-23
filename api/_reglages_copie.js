@@ -49,7 +49,8 @@ export function reglageExact(ligne, listes = LISTES) {
   try { j = JSON.parse(v.texte); } catch { return null; }
   if (!j || typeof j !== 'object' || JSON.stringify(j) !== v.texte) return null; // double clé : une valeur cachée ne serait pas jugée
   // phrases relues : ôtées seulement si leur empreinte est listée et que rien n'y ressemble à une valeur ; tout le reste suit la règle du contrôle
-  const phrases = listes[nom].phrases || [], valeurs = j.valeurs && typeof j.valeurs === 'object' && !Array.isArray(j.valeurs) ? j.valeurs : {};
+  const phrases = listes[nom].phrases || [], valeurs = j.valeurs;
+  if (!valeurs || typeof valeurs !== 'object' || Array.isArray(valeurs)) return null; // la construction de l'appli la refuserait aussi
   const connue = (/** @type {any} */ x) => typeof x === 'string' && phrases.includes(empreintePhrase(String(j.alea), x)) && !secretsProbables(x).length;
   const reste = { ...j, valeurs: Object.fromEntries(Object.entries(valeurs).map(([k, x]) => [k, connue(x) ? '' : x])) };
   // texte entier jugé aussi : un secret peut être coupé entre un nom et sa valeur
