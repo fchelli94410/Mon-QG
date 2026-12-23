@@ -255,7 +255,7 @@ test('scans-recherche-1 : condition de mots d’un nom (accents, espaces, caract
   assert.equal(conditionMots('L\'avis "neuf", (c) d\\e.pdf'), 'tsv.phfts(french)."L\'avis \\"neuf\\", (c) d\\\\e.pdf"');
 });
 test('scans-recherche-1 : nom sans mot cherchable = null ; petit mot collé à une extension = cherchable', () => {
-  for (const n of ['Le', 'Le.', 'Et des', 'Pour vous', 'Avec vous', 'Notre', 'POUR VOUS ….pdf', '–', '1️⃣.pdf', '', null, 'Eues', '&#39;', 'doc-1\ud800.pdf']) assert.equal(conditionMots(/** @type {any} */ (n)), null, String(n));
+  for (const n of ['Le', 'Le.', 'Et des', 'Pour vous', 'Avec vous', 'Notre', 'POUR VOUS ….pdf', '–', '1️⃣.pdf', '', null, 'Eues', '&#39;', 'Facture 5\ud800.pdf']) assert.equal(conditionMots(/** @type {any} */ (n)), null, String(n));
   for (const n of ['Le.pdf', 'Notre.pdf', 'Bail', 'Lot 3', 'DSC.jpg']) assert.ok(conditionMots(n), n);
 });
 test('scans-recherche-1 : chaque requête porte les mots ET le titre exact, dans la limite d’adresse', async () => {
@@ -271,7 +271,7 @@ test('scans-recherche-1 : chaque requête porte les mots ET le titre exact, dans
   assert.deepEqual([...new Set(vus)].sort((a, b) => a - b), longs.map((_, i) => i), 'aucun nom oublié');
 });
 test('scans-recherche-1 : une condition de mots par nom du paquet, « & » et « # » encodés ; un demi-caractère ne bloque pas l’import', async () => {
-  const noms = ['a & b 1.pdf', 'c #2.pdf', 'doc-3.pdf', 'Relevé 4.pdf', 'doc-5\ud800.pdf'];
+  const noms = ['a & b 1.pdf', 'c #2.pdf', 'doc-3.pdf', 'Relevé 4.pdf', 'Facture 5\ud800.pdf'];
   const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: noms.map((n) => ({ chemin: 'Dossier/' + n, texte: 'Texte inventé assez long pour compter' })) } });
   const q = [], ecrits = []; const st = await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', lire: async (x) => { q.push(x); return connus(x); }, ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; } }));
   assert.equal(q.length, 1); assert.deepEqual(ecrits, ['fichier:3']); assert.equal(st.pas_cherches, 1); assert.equal(st.sans_fichier, 3);
