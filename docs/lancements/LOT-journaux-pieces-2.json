@@ -1,0 +1,138 @@
+{
+ "lot": "journaux-pieces-2",
+ "demande": [
+  "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : Fiches des pièces, second morceau (la lecture)"
+ ],
+ "existant": "L'étape « Lire les fichiers sans fiche » de pieces.yml imprime le début des textes d'erreur, les refus de l'IA mot pour mot (Claude y met une phrase libre de 60 caractères) et le message brut ; ses tests bash recopient une valeur reçue si elle n'est pas un nombre. robots/pieces-lent.mjs imprime des morceaux de textes reçus (raisonCourte, raisonsIA) et, en cas de plantage, le message et la pile de Node. Réutilisé : scripts/public.sh et scripts/public.jq (raison, compter, cause, reste, compteurs), le test au mot témoin de tests/journaux-publics-robots.test.js, tests/aide-robots.js. Aucun fichier de api/ ; aucun robot rallumé.",
+ "methode": "UNE seule règle d'affichage, dans scripts/public.jq, pour l'étape ET pour la voie lente : robots/pieces-lent.mjs passe sa ligne de compteurs et ses raisons par scripts/public.sh (spawnSync, texte par l'entrée standard) au lieu d'un JSON.stringify ; pas de seconde liste en JS. 1) refus_ia : cherche dans le texte, sans le découper sur les virgules, « modèle + suite », chacun dans une liste fermée. Modèle : claude, ou gemini / gemma suivi de 0 à 8 segments séparés par des tirets, chacun étant un nombre de 1 à 4 chiffres (points permis, lettre n permise à la fin), une taille ([0-9]+b, [ae][0-9]+b) ou flash, lite, pro, it, latest, preview. Suite : code à 3 chiffres, délai, erreur, sans JSON, réponse non objet, réponse sans JSON, sans clé, en pause ; fin de mot exigée. Plus aucune réponse, sans raison, et crédit épuisé si le texte contient « credit balance ». Les couples reconnus d'un refus forment UNE clé, dans l'ordre du texte ; un refus = 1 ; rien de reconnu = autre. 2) motif_piece : le début écrit par api/_pieces.js, le préfixe de tête gagne : ia indisponible ; quarantaine, avec sa suite si elle est connue (trop gros, trop long, papier de locataire) ; illisible, avec « trop gros » ou « texte vide » ; trop long ; en cours ; lecture + phrase fixe de « raison » ; sinon autre. 3) motif_lent : étape (liste, lien, fiche, robot) + phrase reconnue en entier : OneDrive a répondu NNN ; pas de lien de téléchargement (OneDrive NNN ou ?) ; trop gros ; hors de la pile lente ; réponse illisible, vide, sans lien ; reprise non lancée ; délai dépassé ; HTTP NNN ; codes réseau et fichier de Node d'une liste (ECONNRESET, ECONNREFUSED, ETIMEDOUT, ENOTFOUND, EAI_AGAIN, EPIPE, ENOSPC, ENOENT, EMFILE, ENOMEM, UND_ERR_SOCKET, UND_ERR_CONNECT_TIMEOUT, UND_ERR_HEADERS_TIMEOUT, UND_ERR_BODY_TIMEOUT) ; TypeError, RangeError, SyntaxError, TimeoutError, AbortError ; sinon motif_piece s'il reconnaît, sinon la phrase fixe de « raison » (elle dit déjà HTTP NNN, base refuse d'écrire, quota dépassé, trop lent, service indisponible). 4) robots/pieces-lent.mjs : raisonCourte rend le texte entier, gardé en mémoire seulement ; « pile illisible » devient une erreur « liste : … » comptée comme aujourd'hui et une phrase fixe au journal ; le nom de l'outil n'est écrit que s'il est fait de 2 à 12 minuscules ; principal() entier sous try, plus uncaughtException et unhandledRejection : « voie lente : plantage », code 1, sans message ni pile ; affichage raté = « réponse illisible », jamais un plantage. 5) pieces.yml : la ligne de l'étape = suivis, aJour, lues, restants, aReprendre, fin par « sur », erreurs par motif, raisons_ia par refus, message par « raison ». REFUS et LUES n'entrent dans un test bash que s'ils sont des entiers ; sinon la valeur de repli donne la décision que l'erreur bash donnait (REFUS : pas de reprise ; LUES : lot pas compté mauvais). Les autres décisions, pauses, reprises, limites et codes de sortie ne changent pas : elles lisent la réponse à part. 6) L'étape sort de la liste PAS_FAITES du test au mot témoin ; pieces.yml est alors contrôlé en entier. Limite dite, hors lot : api/_pieces.js coupe le refus à 80 caractères, la fin d'une longue liste de refus n'est donc pas visible, comme aujourd'hui.",
+ "preuve_de_fin": "Tests : l'étape jouée avec le mot témoin partout et aux vraies formes ; robots/pieces-lent.mjs lancé en entier (principal compris) contre un faux Mon QG local avec le témoin, plantage compris ; nombres vrais ; codes de sortie, pauses et nombre d'appels comparés à l'ancien code. Puis, robot rallumé sur feu vert du fil sécurité : premier journal public lu en entier",
+ "cas_reels": [
+  {
+   "cas": "Refus « ia indisponible (gemini-2.5-flash 429, gemma-3-27b-it 503, claude 400 credit balance is too low) »",
+   "attendu": "une clé : gemini-2.5-flash 429, gemma-3-27b-it 503, claude 400, crédit épuisé ; comptée 1",
+   "piege": true
+  },
+  {
+   "cas": "Refus gemma-4-26b-a4b-it délai, gemma-3n-e4b-it 503, gemini en pause, claude sans clé, claude réponse sans JSON, aucune réponse",
+   "attendu": "chacun lisible et distinct",
+   "piege": true
+  },
+  {
+   "cas": "Refus de la voie lente : « ia indisponible (lecture lente : claude 429) », ou sans raison",
+   "attendu": "claude 429 ; sans raison",
+   "piege": true
+  },
+  {
+   "cas": "Refus avec une phrase libre privée, des virgules, un nom de modèle inconnu, une fin coupée",
+   "attendu": "seuls les couples reconnus sortent ; rien de reconnu = autre",
+   "piege": true
+  },
+  {
+   "cas": "Erreurs illisible, quarantaine : trop gros, trop long 1, en cours 1, lecture : message brut privé",
+   "attendu": "un nombre par motif ; jamais la suite ; lecture garde la phrase fixe",
+   "piege": true
+  },
+  {
+   "cas": "Texte privé qui commence par un motif ou contient 429",
+   "attendu": "motif seulement",
+   "piege": true
+  },
+  {
+   "cas": "Lot où l'IA refuse la moitié, 3 lots de suite, 40 refus, pile finie avec pièces à reprendre",
+   "attendu": "mêmes pauses, mêmes arrêts, mêmes avertissements, même code",
+   "piege": true
+  },
+  {
+   "cas": "3 passages de suite sans fiche nouvelle",
+   "attendu": "rouge, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "lues ou aReprendre reçu en texte, en décimal ou absent",
+   "attendu": "jamais recopié par bash ; même décision qu'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : liste refusée avec un message privé",
+   "attendu": "« pile illisible », motif compté ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : OneDrive a répondu 400, pas de lien, trop gros, hors de la pile",
+   "attendu": "motif et code lisibles, comptés",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : téléchargement coupé, code Node connu ou inconnu",
+   "attendu": "code connu lisible ; inconnu = phrase fixe ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : erreur de fiche avec un nom de fichier, ou Mon QG en 500 avec un message privé",
+   "attendu": "motif, ou HTTP 500 et phrase fixe ; rouge",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : 2 refus de l'IA de suite",
+   "attendu": "arrêt de tous les outils, avertissement, sans rouge, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : plantage hors des essais protégés (dossier temporaire impossible, promesse rejetée)",
+   "attendu": "phrase fixe, code 1 ; ni message ni pile",
+   "piege": true
+  },
+  {
+   "cas": "Voie lente : scripts/public.sh absent ou cassé",
+   "attendu": "« réponse illisible » ; même lecture, même code de sortie",
+   "piege": true
+  },
+  {
+   "cas": "Nom d'outil tapé à la main avec un texte privé",
+   "attendu": "pas recopié par le robot ; GitHub le montre dans les réglages de l'étape, comme aujourd'hui : dit franchement",
+   "piege": true
+  },
+  {
+   "cas": "Passage normal : suivis, à jour, lues, restants, pile, fiches",
+   "attendu": "nombres toujours lisibles et vrais",
+   "piege": false
+  },
+  {
+   "cas": "Réponse illisible, HTML, 500, coupée, types inattendus",
+   "attendu": "« réponse illisible » ou phrase fixe ; décisions inchangées",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "« réponse illisible », jamais le début de la réponse ; décisions inchangées",
+  "service_sature": "pauses et reprises inchangées ; modèle et code du refus lisibles",
+  "donnee_absente": "champ absent = vide ou pas affiché, jamais 0 inventé ; motif inconnu = autre ou phrase fixe"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent accf1248ee5fbd300 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "Aucun point grave. À faire pendant le code : additionner les comptes quand deux textes donnent le même motif ; reconnaître par le début « réponse sans lien (clés…) », « trop gros (N Mo) », « reprise non lancée (code) », « Trop gros » avec majuscule ; affichage absent ou cassé = « réponse illisible », erreur standard capturée ; nom de l'outil ancré, garder an, arretIA, reprisesIA ; test avec la vraie forme coupée à 80 caractères ; modèle inconnu parmi des modèles reconnus = « + autre » ; lues vide = même décision ; fin de mot après « clé » ; gestionnaires de plantage seulement au lancement direct."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "journaux-pieces-1 codé et relu « pro » (643b2981), même branche"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "pieces.yml, scripts/public.jq, robots/pieces-lent.mjs et des tests ; aucun fichier de api/ ; aucun autre fil dessus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée lue ni écrite en plus ; aucun accès nouveau ; aucun service payant"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "changer une décision : tests/pieces-reprise, tests/reprise-robots et tests/pieces-lent rejoués, ancien et nouveau comparés ; le test qui attend « lien : boom … » change (le texte entier reste en mémoire, l'affichage est contrôlé à part) ; le commentaire qui découpe l'étape dans tests/pieces-reprise est gardé ; perdre une raison : la raison d'une pièce reste entière dans sa fiche privée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite"
+  }
+ }
+}
