@@ -1,0 +1,94 @@
+{
+ "lot": "e65-oublis",
+ "demande": [
+  "Étape 65 : juger par un relecteur neuf, coche seulement s'il dit « pro » ; corriger dans config/mesures-2026.json ce que ce relecteur a trouvé oublié : CA3 et DAS2 de la LMNP, annexes de la 2042 sans liste, textes « hors lot » périmés"
+ ],
+ "existant": "config/mesures-2026.json (lots e65-*) : 2031 et 2033 seulement pour la LMNP ; 2044, DRI et 3916 écartés avec « suivie avec elle » alors qu'aucune liste de cases n'existe ; horsLot dit que le contrôle de format n'existe pas (il existe pour la liasse IS, lots e65-format et e65-branche). tests/mesures-2026.test.js exige pour une déclaration sans échéance une ligne du calendrier de la même entité. config/ca3-cases.json et config/imprimes-2026.json : listes CA3 et DAS2, reprises telles quelles. config/taxe-tva.json : TVA des commissions étrangères due même en franchise (CGI art. 283, 2). Feuille de route : étapes 80, 81 et 82 ajoutées le 23/12.",
+ "methode": "Comparées : A) ajouter aussi les lignes au calendrier (affiché dans l'appli : une obligation pas confirmée s'afficherait ; lot déjà mis de côté pour la 2777) ; B) écarter CA3 et DAS2 de la LMNP (faux : rien ne prouve qu'elles sont sans objet) ; C) retenue : les inscrire « à confirmer », sans échéance, avec « etape » 82 qui les tranche ; seules deux déclarations nommées dans le test peuvent n'avoir aucune ligne au calendrier, et ce droit tombe dès qu'une ligne du calendrier existe pour elles. La recherche d'une ligne se fait dans toutes les échéances du calendrier (entité LMNP et obligation TVA ou DAS2), pas seulement dans la liste des déclarations.",
+ "preuve_de_fin": "config/mesures-2026.json : LMNP CA3 (136 cases) et DAS2 (36) « à confirmer » avec raison, source et étape 82 ; 2044, DRI et 3916 (avec 2086 et 3916-bis) disent que leur liste n'est pas écrite et nomment l'étape 81 ; la 2042 aussi ; la 2065 (cadre C seulement) et les 2033 (F et G hors liste) aussi ; LMNP|CA3 porte « periode2026 » : périodes de 2026 peut-être déjà échues, à régulariser ; horsLot renvoie à 80 pour l'accès et à 44, 45a, 45b, 46 et 47 pour le format. Test rouge si l'une disparaît, devient « s'applique » ou « sans objet » sans ligne au calendrier, si une troisième déclaration prend ce droit, ou si une étape n'est plus nommée.",
+ "cas_reels": [
+  {
+   "cas": "LMNP en franchise de TVA, commissions d'une plateforme étrangère facturées sans TVA",
+   "attendu": "CA3 inscrite « à confirmer », jamais « sans objet » ni « s'applique » : dépend des factures 2026",
+   "piege": true
+  },
+  {
+   "cas": "LMNP qui paie des conciergeries et des gérants : DAS2",
+   "attendu": "inscrite « à confirmer » (CGI art. 240 vise l'exercice de la profession : pas tranché pour ce loueur) ; la raison dit de totaliser les commissions par bénéficiaire, plateformes étrangères comprises",
+   "piege": true
+  },
+  {
+   "cas": "Ligne du calendrier ajoutée plus tard pour la CA3 ou la DAS2 de la LMNP (étape 82)",
+   "attendu": "le test échoue tant que la mesure ne cite pas cette ligne : pas deux vérités",
+   "piege": true
+  },
+  {
+   "cas": "Autre déclaration rangée sans échéance ni ligne du calendrier",
+   "attendu": "refusée : seules deux déclarations nommées ont ce droit",
+   "piege": true
+  },
+  {
+   "cas": "2777 de décembre 2026, due en janvier 2027",
+   "attendu": "reste dite absente du calendrier, avec l'étape 82 nommée",
+   "piege": true
+  },
+  {
+   "cas": "2044, DRI, 3916 : annexes sans liste de cases",
+   "attendu": "écrit « liste pas écrite, étape 81 » ; plus jamais « suivie avec elle » seul",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle de format : fait pour la liasse IS, pas pour les autres",
+   "attendu": "texte à jour ; « fait » reste faux tant que tout n'est pas couvert",
+   "piege": false
+  },
+  {
+   "cas": "Commissions de 2026 sans TVA : CA3 de 2026, au mois ou au trimestre, déjà échues (CGI art. 287)",
+   "attendu": "« periode2026 » le dit : peut-être en retard, à régulariser à l'étape 82, décision de l'utilisateur ; rien de déposé ni de calculé ici",
+   "piege": true
+  },
+  {
+   "cas": "Ligne LMNP ajoutée aux échéances du calendrier sans être inscrite dans sa liste de déclarations",
+   "attendu": "vue quand même par le test, qui échoue",
+   "piege": true
+  },
+  {
+   "cas": "2065 réduite au cadre C, 2033-F et G, 2065-bis, 2086, 3916-bis",
+   "attendu": "chaque liste partielle ou absente renvoie à l'étape 81",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "config illisible ou étape absente : le test échoue en nommant la déclaration",
+  "service_sature": "sans objet : aucun appel réseau",
+  "donnee_absente": "factures de commission 2026 pas lues : l'obligation reste « à confirmer », jamais tranchée par défaut"
+ },
+ "limites": "Aucune échéance ajoutée au calendrier (étape 82), aucune liste de cases neuve (étape 81), aucune règle fiscale tranchée. La copie docs/FEUILLE-DE-ROUTE.md est refaite dans ce lot par scripts/feuille-de-route.mjs.",
+ "avis_avant_code": {
+  "relecteur": "agent Sonnet a37de2f48696d9d2d (2e avis ; 1er a93a5d9868b53c7c7 : non, périodes 2026 de la CA3 oubliées, corrigé)",
+  "verdict": "pro",
+  "avis": "Aucun grave ni moyen. Points du premier avis tous repris. Faibles : totalisation DAS2 écrite aussi à l'étape 82 (fait) ; ligne LMNP reconnue par les valeurs exactes du calendrier avec un essai sur une ligne fictive (à faire dans le test)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots e65-* dans origin/recette ; étape 65 confiée à ce fil"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/mesures-2026.json et son test : seulement l'étape 65 ; docs/FEUILLE-DE-ROUTE.md : copie faite par programme ; fichiers de l'étape 72 pas touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt et les fichiers du projet"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "config et tests seulement ; aucun écran ni robot ne lit mesures-2026.json (grep)"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code"
+  }
+ }
+}

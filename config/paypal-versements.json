@@ -1,0 +1,21 @@
+{
+  "_source": "Lot PP1 (23/12/2026) : versements d'une plateforme reçus sur le compte PayPal, lus dans l'export CSV « Activité » de PayPal (dossier : config/perso.json › releves.paypal.dossier). Libellés recopiés du vrai export.",
+  "nom_fichier": "paypal.*\\((\\d{4}-\\d\\d-\\d\\d) au (\\d{4}-\\d\\d-\\d\\d)\\).*\\.csv$",
+  "payeur": "^airbnb\\b",
+  "jeu_versements": "airbnb",
+  "type_versement": "Paiements groupés",
+  "etat_versement": "Terminé",
+  "devise": "EUR",
+  "delai_jours": 5,
+  "types_hors_loyer": [
+    "Paiement préapprouvé d'un utilisateur de facture de paiement",
+    "Paiement Express Checkout",
+    "Paiement mobile",
+    "Suspension de compte pour autorisation en cours",
+    "Annulation de suspension de compte standard",
+    "Virement bancaire sur le compte PayPal",
+    "Retrait initié par l'utilisateur",
+    "Conversion de devise standard"
+  ],
+  "_types_hors_loyer": "Liste fermée : achat, blocage et son annulation, virement avec la banque, conversion. Elle passe avant la reconnaissance du payeur : un voyage personnel payé à Airbnb n'est jamais un loyer, et rien de ces lignes n'est écrit en base."
+}
