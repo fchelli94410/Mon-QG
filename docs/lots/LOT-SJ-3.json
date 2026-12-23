@@ -222,7 +222,7 @@
    "service_sature": "tests/sans-justificatif-ecran.test.js : « pas enregistré : 423, 500, 503 et 401 le disent ; Réessayer renvoie le même corps ; Fermer rend la main » ; « envoi muet 21 s : jamais coupé ; Fermer dit qu’il peut aboutir ; sa réponse tardive fait relire la liste » ; « la base écrit, puis ne répond plus : « non confirmé », jamais « pas enregistré » »",
    "donnee_absente": "tests/sans-justificatif-ecran.test.js : « comptes non calculés, en erreur, choix illisibles, rien à trancher : la raison est dite ; choix toujours annulables » ; « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
   },
-  "tests": "à compléter",
+  "tests": "sur 93787595 (lot + recette) : syntaxe, eslint, tsc : 0 erreur ; npm test : 8 639 tests, 8 402 réussis, 0 échec, 237 sautés ; tests d'écran : 157 réussis, 0 sauté ; après fusion du lot 51h-journal (aucun fichier commun) : essais des fichiers changés et de ceux qui les lisent, 0 échec ; la recette relance tout",
   "retour_arriere": "git revert ; les choix déjà enregistrés restent dans sans-justificatif:<an>, lus par le journal comme avant",
   "controle_en_ligne": "sans rien enregistrer : page /sans-justificatif?an=2025 servie avec ses fichiers ; route en lecture sans connexion = 401 ; sans-justificatif:2025 toujours absente"
  },
