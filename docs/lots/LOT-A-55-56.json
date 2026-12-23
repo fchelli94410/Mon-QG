@@ -2,13 +2,13 @@
   "lot": "A-55-56",
   "objet": "Taxe de séjour jugée séjour par séjour et franchise en base de TVA (actions 55 et 56)",
   "auteur": "fil « Prouver les impôts LMNP 2025 »",
-  "relecteur": "agents a0956fdedc5a3eb81 (11e relecture, code du lot) et a28082cc2a8fb778e (12e, fusion et inventaire), indépendants",
+  "relecteur": "agents a0956fdedc5a3eb81 (11e relecture, code du lot), a28082cc2a8fb778e (12e, fusion et inventaire) et a312665018f3c25ec (13e, un commentaire de test), indépendants",
   "verdict": "pro",
   "graves": 0,
   "base": "f73b72862625d75e334e8411cf821f840bd40c63",
-  "relu": "8a22528e5baf6be33e070c6f3836fffed3fb89d5",
+  "relu": "acc1fdd8ce9e1b2325d3ba8faab738b9bce64c0a",
   "rapport": "docs/lots/LOT-A-55-56-relecture.md",
-  "rapport_sha256": "555be15d02f6d8387f5af1f3e69e8c7a14b52de9d65207bd1536613179e058d5",
+  "rapport_sha256": "3cdab89181a722359a91694763e5c9b476b30d0a03fa23375c20ae280fd54d0e",
   "regles_comptables": [
     "lmnp-taxe-sejour-par-plateforme",
     "lmnp-tva-franchise-en-base"
@@ -128,7 +128,7 @@
       "service_sature": "tests/compta-lotA55-56.test.js, test « rangerTaxeTva : … sans jeton ou OneDrive en panne = erreur, rien d'écrit »",
       "donnee_absente": "tests/compta-lotA55-56.test.js, test « Abritel : pièce ou jeu absent, pièce illisible, relevé fiscal absent = à prouver »"
     },
-    "tests": "suite complète en 3 parts sur 0e7778e9 : 7 306 réussis, 1 échec (inventaire : deux fichiers non déclarés), 140 sautés ; corrigé en 8a22528e, tests/inventaire.test.js relancé : 18 réussis, 0 échec ; syntaxe, eslint, tsc et les 7 autres contrôles à 0",
+    "tests": "suite complète en 3 parts sur 0e7778e9 : 7 306 réussis, 1 échec (inventaire : deux fichiers non déclarés), 140 sautés ; corrigé en 8a22528e, tests/inventaire.test.js relancé : 18 réussis, 0 échec ; syntaxe, eslint, tsc et les 7 autres contrôles à 0 ; après fusion de recette (d5ad39f2) : tests compta, inventaire, contrôle de lot et indépendance : 1 865 réussis, 0 échec, 13 sautés",
     "retour_arriere": "git revert du lot ; faits en ajout seul, l'ancien jeu taxe-tva-v1 reste en base",
     "controle_en_ligne": "Après la mise en ligne et un passage de « Classement » 2025 : lire le jeu taxe-tva de 2025 ; 8 couples « plateforme » et 3 à prouver attendus, 0 taxe dans le 706, 0 ligne au 445 ; durée du passage sous 120 s ; aucune case de la liasse changée"
   }

@@ -2,7 +2,7 @@ Verdict : pro
 
 Lot A-55-56 (actions 55 et 56) : taxe de séjour jugée séjour par séjour sur les relevés des plateformes, franchise en base de TVA.
 Base : f73b72862625d75e334e8411cf821f840bd40c63
-Relu : 8a22528e5baf6be33e070c6f3836fffed3fb89d5
+Relu : acc1fdd8ce9e1b2325d3ba8faab738b9bce64c0a
 
 Onze relectures indépendantes, chacune par un agent neuf qui n'a rien écrit du lot. Les dix premières ont dit « non » ; chaque défaut GRAVE ou MOYEN a été corrigé avec son test. Onzième relecture (agent a0956fdedc5a3eb81), en lecture seule sur une copie : 0 GRAVE, 0 MOYEN, 5 FAIBLE.
 
@@ -32,3 +32,6 @@ La 11e relecture porte sur b6cf9bb0c1b3ac34ad24912fff0d8a80dd537d31. Deux commit
 - Inventaire : les deux fichiers sont bien chargés par du code gardé, statut « moteur » juste.
 - Tests relancés : lot 52 sur 52 (fichier principal), inventaire 18 sur 18, 153 autres fichiers : 1 820 réussis, 0 échec, 13 sautés (clé de test ou outil absent).
 - FAIBLE : dans config/decisions-compta.json, « premiere_annee » des deux règles du lot est un nombre, un texte ailleurs ; sans effet, le contrôle accepte les deux.
+
+## 13e relecture : un commentaire
+Commit acc1fdd8ce9e1b2325d3ba8faab738b9bce64c0a : « // inventé » ajouté à la fin de la ligne 225 du fichier de tests, demandé par le contrôle de lot. Agent neuf (a312665018f3c25ec) : « pro », 0 défaut ; aucun montant de la ligne n'existe dans les pièces de l'essai ; 52 tests sur 52.
