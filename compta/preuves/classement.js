@@ -132,7 +132,8 @@ export function jugerClassement({ unites: us, fec, cfg, an, prisParSource = () =
   // virements internes : chaque sortie d'un compte suivi a son arrivée sur un autre compte suivi (montant opposé au centime,
   // au plus 5 jours) ; une jambe seule = compte non suivi (règle 10) ou erreur de règle : écart « interne »
   {
-    const toutes = us.map((u) => ({ ...u, ...classer(u, cfg) })).filter((u) => u.categorie?.type === 'interne');
+    // lot A26e : ligne appariée au poste annexe du même relevé (jambe « poste-annexe ») : son autre jambe est imprimée, jamais cherchée
+    const toutes = us.map((u) => ({ ...u, ...classer(u, cfg) })).filter((u) => u.categorie?.type === 'interne' && u.categorie.jambe !== 'poste-annexe');
     const it = toutes.map((u) => ({ id: `${u.id}#${u.part}`, date: u.date, montant: u.montant, compte: u.compte, libelle: u.libelle, annee: String(u.date).startsWith(`${an}`) }));
     const pris = new Set();
     apparierVirements(it, { predicat: (x, y) => y.compte !== x.compte || /annul|rejet/i.test(`${x.libelle} ${y.libelle}`), depart: 'debits', ordre: 'glouton', pris });

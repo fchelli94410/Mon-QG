@@ -87,6 +87,8 @@ export function journalEntite(e) {
   /** @type {{ quoi: string, statut: string, raison: string | null, cas?: string, comptes?: string[] }[]} */ const statuts = [];
   // lignes de banque
   const lignes = e.classement ? e.classement.lignes.map((l) => Object.fromEntries(e.classement ? e.classement.colonnes.map((c, i) => [c, l[i]]) : [])) : [];
+  // lot chelsy-regl : raison du classement de chaque ligne, avant toute raison posée par le journal (seules ces lignes sont candidates)
+  const raisonsClassement = new Map(lignes.map((l) => [String(l.id), l.raison || null]));
   if (!e.classement) statuts.push({ quoi: 'lignes de banque', statut: 'a-prouver', raison: 'jeu de classement de l\'exercice absent' });
   // lot FCI-B3-78a-1a (option annulation) : virement rejeté et son annulation (statut « annulee ») → compte de config, prouvé ;
   // aucune autre option (compte par nom, auxiliaire, plan de comptes) ne s'applique à ces lignes
@@ -308,6 +310,8 @@ export function journalEntite(e) {
   // lot FCI-B3-78a-2a-1 : extourne des courus d'ouverture = montant d'un à-nouveau « à prouver » : ses deux jambes « à prouver »
   if (cfg.ouverture && cfg.ouverture.a_prouver) marquerAProuver(j, (x) => String(x.source).startsWith('extourne-'), `extourne : ${cfg.ouverture.a_prouver}`);
   for (const [c, raison] of Object.entries(cfg.lignes_a_prouver || {})) marquerAProuver(j, (x, y) => String(y.compte) === c, /** @type {string} */ (raison));
+  // lot chelsy-regl (option reglements) : paiement d'une dette déjà prouvée, après les marquages de config (à-nouveaux à prouver exclus)
+  if (cfg.reglements) relierReglements(j, cfg.reglements, raisonsClassement);
   // mode « a-comparer » : virement interne non soldé au 31/12 = toutes ses jambes « à prouver », aucune cause déduite
   if (cfg.comparaison === 'a-comparer' && j.controles.virement_interne_solde !== 0) marquerAProuver(j, (x, y) => String(y.compte) === String(cfg.virement_interne), 'virement interne non soldé au 31/12');
   // comptes « à prouver » par décision de config (ex. classement d'un compte selon une convention non rangée)
@@ -648,9 +652,53 @@ export function marquerAProuver(j, filtre, raison) {
     if (y.statut === 'prouve' || y.statut === 'reliee') { y.statut = 'a-prouver'; y.raison = raison; } // lot FCI-B3-78a-1b : raison ajoutée à une jambe déjà « à prouver »
     else if (!String(y.raison || '').includes(raison)) y.raison = y.raison ? `${y.raison} ; ${raison}` : raison;
   }
+  recompter(j);
+}
+
+/** Statut des comptes de la balance et liste des jambes « à prouver », recomptés après un changement de statut. @param {any} j */
+function recompter(j) {
   for (const b of Object.values(j.balance)) { /** @type {any} */ (b).statut = 'prouve'; /** @type {any} */ (b).a_prouver = 0; }
   for (const x of j.ecritures) for (const y of x.lignes) if (!(y.statut === 'prouve' || y.statut === 'reliee')) { const b = j.balance[y.compte]; b.statut = 'a-prouver'; b.a_prouver++; }
   j.controles.a_prouver = j.ecritures.flatMap((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => !(y.statut === 'prouve' || y.statut === 'reliee')).map((/** @type {any} */ y) => ({ num: x.num, source: x.source, compte: y.compte, montant: y.debit - y.credit, raison: y.raison })));
+}
+
+/**
+ * Lot chelsy-regl (fiche docs/lancements/LOT-chelsy-regl.json, relue « pro ») : une ligne de banque « à prouver » qui paie (débit de la
+ * contrepartie) un compte de config (reglements.comptes, ex. fournisseurs, État) est reliée à UNE dette déjà prouvée du même compte et
+ * du même auxiliaire (obligatoire pour reglements.aux_obligatoire), au centime : à-nouveau du FEC de N-1 ou crédit d'une OD prouvée
+ * (factures lues par programme), daté au plus tard le jour du paiement. Candidat unique des deux côtés : un seul crédit et un seul débit
+ * de ce compte, auxiliaire et montant dans l'exercice ; sinon la ligne reste « à prouver » avec la raison. Seules les lignes dont la
+ * raison est celle du classement sont candidates (une raison posée par le journal n'est jamais écrasée). Jamais d'addition de crédits.
+ * Lettrage de la jambe : celui du crédit (OD), sinon « AN-<compte>[-<auxiliaire>] » ; l'à-nouveau n'est pas modifié.
+ * @param {any} j journal construit @param {{ comptes?: string[], aux_obligatoire?: string[] }} R @param {Map<string, string | null>} raisons
+ */
+export function relierReglements(j, R, raisons) {
+  const comptes = new Set((R.comptes || []).map(String)), oblig = new Set((R.aux_obligatoire || []).map(String));
+  const MULTI = 'plusieurs crédits ou débits du même montant';
+  /** @type {Map<string, any[]>} */ const credits = new Map(), debits = new Map();
+  const cle = (/** @type {any} */ y, /** @type {number} */ m) => `${y.compte}|${y.aux || ''}|${m}`;
+  const ajouter = (/** @type {Map<string, any[]>} */ t, /** @type {string} */ k, /** @type {any} */ v) => { const l = t.get(k) || []; l.push(v); t.set(k, l); };
+  for (const x of j.ecritures) for (const y of x.lignes) if (comptes.has(String(y.compte))) {
+    if (y.credit > 0) ajouter(credits, cle(y, y.credit), { x, y });
+    if (y.debit > 0) ajouter(debits, cle(y, y.debit), { x, y });
+  }
+  let change = false;
+  for (const x of j.ecritures) {
+    if (x.origine !== 'banque' || x.lignes.length !== 2) continue;
+    const y = x.lignes[1];
+    if (y.statut !== 'a-prouver' || !(y.debit > 0) || y.credit || !comptes.has(String(y.compte))) continue;
+    if (y.raison !== (raisons.get(String(x.source)) || 'à prouver')) continue;
+    if (oblig.has(String(y.compte)) && !y.aux) continue;
+    const cs = credits.get(cle(y, y.debit)) || [], ds = debits.get(cle(y, y.debit)) || [];
+    if (!cs.length) continue;
+    if (cs.length !== 1 || ds.length !== 1) { y.raison = `${y.raison} ; ${MULTI}`; change = true; continue; }
+    const c = cs[0];
+    if (!(c.x.origine === 'ouverture' || c.x.origine === 'od') || c.y.statut !== 'prouve' || !(c.x.date <= x.date)) continue;
+    y.statut = 'reliee'; y.raison = null; y.preuve = `${c.x.num} ${c.x.piece}`;
+    y.lettrage = c.y.lettrage || (c.x.origine === 'ouverture' ? `AN-${y.compte}${y.aux ? `-${y.aux}` : ''}` : String(c.x.num));
+    change = true;
+  }
+  if (change) recompter(j);
 }
 
 /**
