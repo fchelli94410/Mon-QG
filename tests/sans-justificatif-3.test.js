@@ -26,7 +26,7 @@ const refuse = (/** @type {any} */ v, /** @type {string} */ code) => { assert.eq
 test('tout est à jour : une dépense sans facture, recherche finie, natures permises, totaux et limites', async () => {
   const m = await monde(), v = await m.vue();
   assert.deepEqual([v.an, v.a_jour, v.code], [AN, true, null]); assert.deepEqual(v.limites, [...LIMITES]);
-  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' } }]);
+  assert.deepEqual(v.depenses, [{ id: idDe(1), date: '2031-03-10', date_achat: null, montant: -3490, libelle: 'ZORGLUB 1', bien: null, logement_id: null, code: null, refus_compter: null, natures: TOUTES, recherche: { le: LE, mails: 'rien', documents: 'rien' } }]);
   assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }); assert.equal(v.attente.examinee.total, 3490); assert.deepEqual(v.decisions, []);
   assert.deepEqual(v.biens, [{ id: 'b1', nom: 'Bien Un' }, { id: 'b2', nom: 'Bien Deux' }]); assert.deepEqual(v.natures, CFG0.sans_justificatif.natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })));
   const j = await m.depot.etatLire(CLES(AN)[0]); assert.match(j.sources.reglages_sha, /^[0-9a-f]{64}$/); assert.ok(v.reserves.every((/** @type {any} */ x) => RAISONS.includes(x.code) && !TOTAUX_NON_SURS.includes(x.code)));
