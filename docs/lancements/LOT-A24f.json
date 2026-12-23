@@ -1,0 +1,173 @@
+{
+ "lot": "A24f",
+ "demande": [
+  "Action 24, dernier morceau : factures dues au 31/12 (comptes 408 et 401) calculées sur les seules pièces dont le texte imprime l'exercice et le montant, comparées au FEC du cabinet, écart avec sa cause ; les appels et régularisations du syndic restent à part, mis de côté",
+  "Une dette dont une preuve manque reste écrite « à prouver » avec sa raison, jamais un total dit juste"
+ ],
+ "existant": "compta/preuves/charges-avance.js (lot A24d) : lecture des textes gardés, périodes imprimées, biens à part à prouver, réutilisés par import ; regularisation.js calcule 401 et 408 mais sans service lu, refusé deux fois (lots larges A24a et A24c, mis de côté). FEC lu par ligne-fec.js. Cas chiffrés : action-24.md (préparation, hors dépôt)",
+ "preuve_de_fin": "Tests du lot verts, relecture indépendante ; en ligne après « Classement » : fin_lmnp.dettes_cloture donne pour le 408 et le 401 calcul, FEC, écart et causes dont la somme fait l'écart au centime, égal au calcul fait à la main hors dépôt ; aucune case de la liasse changée ; contrôle indépendant de l'étape 24",
+ "cas_reels": [
+  {
+   "cas": "RÈGLE UNIQUE : une pièce entre dans les dettes de fin d'année seulement si TOUT est lu : dépense LMNP (facture ou ticket), montant vérifié sur le texte, texte complet, datée entre le premier jour du dernier mois de l'exercice et le 31/12 de l'année suivante, service de l'exercice imprimé sous une des deux formes fermées du réglage, aucune AUTRE période de service (date au date, mois ou année de prestation) hors de l'exercice (les dates de facture, d'échéance et de paiement ne comptent pas), aucun paiement relié dans l'exercice, bien connu sans part à prouver, pas une immobilisation",
+   "attendu": "sinon elle est écrite « à part » avec ses raisons et son montant ; même retenue, elle reste « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Forme 1 : facture annuelle d'un prestataire, une ligne imprime « année AAAA » de l'exercice",
+   "attendu": "montant entier retenu, ligne lue citée",
+   "piege": false
+  },
+  {
+   "cas": "Forme 2 : facture mensuelle d'un prestataire, une ligne imprime « prestation » et le nom du dernier mois de l'exercice avec son année, sans jour devant",
+   "attendu": "montant entier retenu ; un mois précédé d'un jour (« 31 décembre AAAA », « du 1er au 31 décembre AAAA ») n'est jamais cette forme",
+   "piege": false
+  },
+  {
+   "cas": "Appel de fonds ou régularisation annuelle du syndic, quel que soit le texte (solde dû, solde créditeur, relevé de compte joint, plusieurs lots)",
+   "attendu": "jamais dans le total de ce lot : à part, « appel ou régularisation du syndic : sens et service du solde non jugés », montant et date cités (point refusé deux fois, mis de côté)",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'électricité à cheval, texte incomplet, abonnement et consommation mêlés",
+   "attendu": "à part, « texte incomplet » ou « abonnement et consommation mêlés » ; jamais de prorata",
+   "piege": true
+  },
+  {
+   "cas": "Abonnement daté de janvier dont la page cite « du 1er au 31 décembre » pour un achat annexe",
+   "attendu": "à part, « service de l'exercice non lu »",
+   "piege": true
+  },
+  {
+   "cas": "Achat en ligne commandé le 31 décembre, facturé en janvier",
+   "attendu": "à part, « service de l'exercice non lu » : date de livraison non jugée",
+   "piege": true
+  },
+  {
+   "cas": "Même facture en deux fichiers : exactement deux pièces, même vendeur, même bien lu, même montant, forme 1 (année) toutes les deux et même exercice, l'une datée au plus tard le 31/12, l'autre après",
+   "attendu": "une seule dette au 408 (réception avant le 31/12 non prouvée), les deux clés citées",
+   "piege": true
+  },
+  {
+   "cas": "Tout autre cas de même vendeur et même montant dans la fenêtre : deux factures datées avant le 31/12 (deux passages, deux biens au même forfait), deux factures mensuelles, trois pièces, ou une des deux sans forme lue ou à part",
+   "attendu": "aucune dans le total : « double possible », les clés citées ; une pièce dont le service imprimé est entièrement d'un autre exercice n'est jamais un double",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée du dernier mois de l'exercice, sans version postérieure",
+   "attendu": "compte 401, avec la réserve « date de réception non lue »",
+   "piege": false
+  },
+  {
+   "cas": "Pièce datée après la clôture",
+   "attendu": "compte 408",
+   "piege": false
+  },
+  {
+   "cas": "Pièce avec un paiement relié à une ligne de banque datée au plus tard le 31/12, entier ou partiel, ou reliée au compte rendu d'un gérant",
+   "attendu": "jamais une dette retenue : à part, « paiement relié dans l'exercice ou par le gérant »",
+   "piege": true
+  },
+  {
+   "cas": "Pièce reliée à une ligne de banque introuvable",
+   "attendu": "à part, « paiement illisible »",
+   "piege": true
+  },
+  {
+   "cas": "Aucun paiement relié",
+   "attendu": "dette retenue avec la réserve « absence de paiement non prouvée par les relevés de l'année suivante » ; jamais dite impayée",
+   "piege": true
+  },
+  {
+   "cas": "Bien en quote-part ou nommé dans les parts à prouver, bien inconnu ou commun",
+   "attendu": "à part, « part à prouver » ou « bien non lu »",
+   "piege": true
+  },
+  {
+   "cas": "Pièces datées plus tôt dans l'exercice, sans paiement relié",
+   "attendu": "une seule ligne : nombre et total, « paiement non relié » ; jamais dites dues",
+   "piege": true
+  },
+  {
+   "cas": "Pièce d'une autre entité, devis, attestation, tableau de prêt, montant nul, négatif ou non vérifié",
+   "attendu": "hors champ, ou à part « montant non vérifié »",
+   "piege": true
+  },
+  {
+   "cas": "Écriture du cabinet au 408 ou au 401 à la clôture sans pièce retenue du même montant (honoraires de fin d'année)",
+   "attendu": "citée avec date, compte et montant, « aucune pièce retenue pour ce montant (facture absente des pièces de l'exercice ou à part) : à prouver » ; elle explique sa part de l'écart, jamais ajoutée au calcul de l'appli",
+   "piege": true
+  },
+  {
+   "cas": "Dette de l'appli absente du FEC",
+   "attendu": "part de l'écart citée pièce par pièce, « dette non passée par le cabinet, ou passée comme payée par l'exploitant : à prouver » ; aucun effet sur le résultat n'est affirmé",
+   "piege": true
+  },
+  {
+   "cas": "Écart par compte",
+   "attendu": "écart = calcul moins solde du FEC, égal à la somme des causes au centime ; sinon erreur bloquante du bloc ; compte jamais dit égal sans que chaque montant ait sa pièce ; aucune case de la liasse ne change",
+   "piege": true
+  },
+  {
+   "cas": "Reprise de l'exercice précédent au 401 et au 408 (écriture passée puis soldée dans l'année)",
+   "attendu": "solde seul comparé ; seule l'écriture créditrice de la clôture encore dans le solde est citée ; si les écritures citées ne font pas le solde : « solde non expliqué ligne à ligne », montant écrit",
+   "piege": true
+  },
+  {
+   "cas": "Commission de plateforme retenue sur le versement, facturée en janvier (plateformes du réglage des intermédiaires)",
+   "attendu": "à part, « commission retenue sur le versement : pas une dette »",
+   "piege": true
+  },
+  {
+   "cas": "Les trois dettes réelles connues : annuelle de conciergerie en deux fichiers ; prestation du dernier mois payée l'année suivante ; solde de régularisation du syndic prélevé l'année suivante",
+   "attendu": "les deux premières retenues, une fois chacune (408 et 401), comparées au calcul à la main hors dépôt ; la troisième écrite à part avec son montant ; le total est dit provisoire, pièces à part non comptées",
+   "piege": true
+  },
+  {
+   "cas": "Page qui imprime la facture acquittée, payée par carte ou déjà prélevée au plus tard le 31/12, sans ligne de banque reliée ; ou relevé, récapitulatif, attestation ou avis annuel portant « année AAAA »",
+   "attendu": "à part, « paiement imprimé » ou « pas une facture » ; « réglé 0,00 », « encaissé sur les plateformes » et « moyen de paiement » ne sont pas un paiement",
+   "piege": true
+  },
+  {
+   "cas": "Facture d'avoir, trop-perçu ou solde créditeur en faveur du propriétaire",
+   "attendu": "jamais une dette : à part, montant de la prestation non isolé",
+   "piege": true
+  },
+  {
+   "cas": "Rejouer sur un autre exercice, et sur une année bissextile",
+   "attendu": "mêmes règles, aucune année ni nom de fournisseur dans le code",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte vide ou coupé : pièce à part avec sa raison ; FEC illisible : solde absent, aucun écart écrit",
+  "service_sature": "Base muette pendant la lecture des textes : le bloc rend { erreur }, les autres résultats de fin d'année restent rangés ; aucune lecture de plus que le lot A24d (mêmes textes, lus une fois)",
+  "donnee_absente": "Lien, ligne de banque, FEC ou liste des immobilisations absents : raison écrite, aucun total ; banque de l'exercice non complète : dettes listées « à prouver », aucun total ni écart ; jamais un zéro dit juste"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aab18342605881f4a (indépendant, sonnet)",
+  "verdict": "pro",
+  "avis": "Règle fermée, prudente, sans contradiction ; tout reste à prouver, aucune case de la liasse ne change. Durcissement demandé et repris : le double fondu en une seule dette est limité à la forme 1 (année) des deux côtés ; les paires mensuelles tombent en « double possible ». Historique : version large refusée deux fois (agents a927ae24fd324fcb1 et aacdbc8b6536ead90 : régularisation du syndic, mise de côté), version resserrée refusée une fois (agent a0587a5a07abee476 : règle des doubles, corrigée avec sa phrase)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A24a1, A24b et A24d en ligne et contrôlés en base le 23/12 ; aucun autre lot n'est attendu"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveau module à part ; fin-lmnp.js et config/fin-lmnp.json : le fil LMNP et le fil Préparer ont dit le 23/12 ne pas y toucher ; branche repartie de main à jour"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Textes des pièces, liens et FEC lus en base le 23/12 par requêtes à clé exacte : trois dettes connues, dont une du syndic laissée à part, ont leur texte complet et leur montant vérifié"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dette fausse ou comptée deux fois : règle unique, formes fermées, doubles regroupés ; bloc à part qui ne change aucune case ; panne isolée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée à défaire, le bloc est recalculé à chaque passage de Classement"
+  }
+ }
+}
