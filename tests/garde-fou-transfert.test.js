@@ -47,6 +47,14 @@ test('à la main avant la nuit : sa place est gardée ; le dimanche, refus ; la 
   assert.equal(juger('2027-01-17T05:00:00Z', { ...NUIT, ...PLEIN }, [['2027-01-17T00:30:00Z', 101], ['2027-01-17T01:50:00Z', 101, true]]).ok, true);
 });
 
+test('« Re-run » d’une nuit = passage à la main : plafond du jour et place des nuits suivantes ; « comparer » compte une nuit de plus', () => {
+  const re = { nuit: false, relance: true };
+  assert.equal(juger('2027-01-13T02:30:00Z', re, [['2027-01-13T01:50:00Z', 20, true]]).ok, true);
+  assert.equal(juger('2027-01-17T02:30:00Z', { ...re, ...PLEIN }).ok, true, 'dimanche, premier essai mort sans rien prendre : pas de place gardée pour elle-même');
+  assert.equal(juger('2027-01-13T09:00:00Z', re, [['2027-01-13T01:50:00Z', 31, true], ['2027-01-13T03:00:00Z', 90, true]]).ok, false);
+  assert.equal(juger('2027-01-13T10:00:00Z', { comparer: true }).prevu, 2 * r.nuit_mo * MO);
+});
+
 test('cycle : les passages à la main s’arrêtent avant de prendre la place des nuits ; toutes les nuits passent ; vraiment plein = non', () => {
   /** @type {[string, number, boolean?][]} */ const faits = [];
   let refus = 0;
@@ -139,12 +147,23 @@ test('fin : plus gros que prévu = rouge mais compté ; compte abîmé = rouge, 
   writeFileSync(dossier + '/octets.txt', ''); writeFileSync(dossier + '/sortie', '');
   f = await fin(); assert.equal(f.code, 1); assert.match(f.texte, /compte des octets illisible/); assert.match(readFileSync(dossier + '/sortie', 'utf8'), new RegExp(`-${r.nuit_mo * MO}-nuit-1`));
   f = await fin({ VOIE: 'mon-qg' }); assert.equal(f.code, 0, f.texte);
+  writeFileSync(dossier + '/sortie', ''); f = await fin({ COPIE: 'skipped' }); assert.equal(f.code, 0); assert.match(f.texte, /arrêté avant la copie/); assert.equal(readFileSync(dossier + '/sortie', 'utf8'), '', 'accord, puis panne avant la copie : rien n’est compté');
+});
+
+test('le vrai départ : relance d’une nuit refusée quand le jour est plein ; comparer ajouté au compte', async () => {
+  faux.liste = [piece(1, 'transfert-supabase-130000000-nuit-1')];
+  assert.equal((await debut({ GITHUB_RUN_ATTEMPT: '2' })).code, 1); assert.equal((await debut()).code, 0);
+  dossier = mkdtempSync(tmpdir() + '/gf-'); faux.liste = [];
+  assert.equal((await debut({ ...MAIN, COMPLETE: 'false', COMPARER: 'true' })).code, 0);
+  writeFileSync(dossier + '/octets.txt', 'page qg_etat 30000000\n'); assert.equal((await fin()).code, 0);
+  assert.equal(readFileSync(dossier + '/sortie', 'utf8'), `nom=transfert-supabase-${30 * MO + r.nuit_mo * MO}-main-1\n`);
 });
 
 test('robot : décision après le jour et avant toute lecture, « complète » = dimanche, export ou allègement ; compte à la fin, gardé un cycle', () => {
   const y = lire('.github/workflows/sauvegarde.yml'), ou = (/** @type {string} */ t) => { const i = y.indexOf(t); assert.ok(i > 0, t); return i; };
   assert.ok(ou('id: jour') < ou('garde-fou.mjs debut') && ou('garde-fou.mjs debut') < ou('retrait-mails.mjs --citations') && ou('retrait-mails.mjs --citations') < ou('id: copie'));
   assert.match(y, /^ {6}GARDE_FOU: \$\{\{ github\.workspace \}\}\/garde-fou\.json/m, 'au niveau du job : vaut aussi si l’étape a planté');
+  assert.match(y, /COMPARER: \$\{\{ inputs\.comparer \}\}/); assert.match(y, /COPIE: \$\{\{ steps\.copie\.outcome \}\}/);
   assert.match(y, /COMPLETE: \$\{\{ steps\.jour\.outputs\.dimanche == '1' \|\| inputs\.export \|\| inputs\.allegement \}\}/);
   assert.match(y, /if: always\(\) && steps\.copie\.outcome != 'skipped'\n\s+run: \|\n\s+\$LIRE .*quoi=definitions/);
   assert.match(y.slice(ou('id: compte')), /if: always\(\)[\s\S]*garde-fou\.mjs fin[\s\S]*steps\.compte\.outputs\.nom != ''[\s\S]*if-no-files-found: error\n\s+retention-days: 35/);

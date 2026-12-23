@@ -88,6 +88,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           COMPLETE: ${{ steps.jour.outputs.dimanche == '1' || inputs.export || inputs.allegement }}
+          COMPARER: ${{ inputs.comparer }}
         run: node scripts/garde-fou.mjs debut
       # Lot mails-citations-1 (23/12/2026) : le 23/12, l'effacement s'est arrêté là après 25 minutes de copie ; essayé d'abord
       - name: Mails cités lisibles (avant la copie, seulement pour l'effacement)
@@ -305,6 +306,7 @@ jobs:
         if: always()
         env:
           VOIE: ${{ inputs.voie }}
+          COPIE: ${{ steps.copie.outcome }}
         run: node scripts/garde-fou.mjs fin
       - uses: actions/upload-artifact@v4
         if: always() && steps.compte.outputs.nom != ''

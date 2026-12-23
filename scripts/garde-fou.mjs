@@ -28,17 +28,19 @@ export function reglages(config) {
 
 /**
  * La décision, prise avant la première lecture. passages : ce que les passages déjà faits ont pris ; null = liste illisible.
- * @param {{ maintenant: number, nuit: boolean, complete: boolean, passages: { octets: number, nuit: boolean, le: number }[] | null, r: ReturnType<typeof reglages> }} o
+ * nuit : le départ prévu, pas sa relance à la main (« Re-run », essai 2 et suivants), jugée comme un passage à la main ; comparer :
+ * toutes les tables relues aussi par l'appli, donc une nuit de plus.
+ * @param {{ maintenant: number, nuit: boolean, relance?: boolean, complete: boolean, comparer?: boolean, passages: { octets: number, nuit: boolean, le: number }[] | null, r: ReturnType<typeof reglages> }} o
  */
-export function decider({ maintenant, nuit, complete, passages, r }) {
-  const prevu = (complete ? r.complete_mo : r.nuit_mo) * MO;
+export function decider({ maintenant, nuit, relance = false, complete, comparer = false, passages, r }) {
+  const prevu = ((complete ? r.complete_mo : r.nuit_mo) + (comparer ? r.nuit_mo : 0)) * MO;
   // une copie manquée est pire qu'un compte manqué : seule la nuit part sans total
   if (!passages) return { ok: nuit, prevu, raison: 'total déjà pris illisible' };
   const c = cycle(maintenant, r.premier), jour = minuit(maintenant);
   const somme = (/** @type {number} */ depuis) => passages.filter((p) => p.le >= depuis).reduce((s, p) => s + p.octets, 0);
   const place = (/** @type {number} */ j) => (new Date(j).getUTCDay() === 0 ? r.complete_mo : r.nuit_mo) * MO;
   // la nuit part vers 1 h 41 UTC, parfois avec des heures de retard ; à midi, celle qui n'est pas venue ne viendra plus
-  const nuitDue = !nuit && maintenant - jour < JOUR / 2 && !passages.some((p) => p.nuit && p.le >= jour) ? place(jour) : 0;
+  const nuitDue = !nuit && !relance && maintenant - jour < JOUR / 2 && !passages.some((p) => p.nuit && p.le >= jour) ? place(jour) : 0;
   let nuits = 0;
   if (!nuit) for (let j = jour + JOUR; j < c.fin; j += JOUR) nuits += place(j);
   const duJour = somme(jour), duCycle = somme(c.debut), bilan = { prevu, duJour, duCycle };
@@ -88,20 +90,22 @@ const erreur = (/** @type {string} */ m) => { console.log(`::error::${m}`); retu
 /** @param {any} env @param {number} [maintenant] */
 async function debut(env, maintenant = Date.now()) {
   let r; try { r = reglages(JSON.parse(readFileSync(new URL('../config/transfert.json', import.meta.url), 'utf8'))); } catch { return erreur('garde-fou : config/transfert.json absent ou sans plafond, sauvegarde refusée'); }
-  const nuit = env.GITHUB_EVENT_NAME === 'schedule', d = decider({ maintenant, nuit, complete: env.COMPLETE === 'true', passages: await lirePassages(env), r });
+  const prevue = env.GITHUB_EVENT_NAME === 'schedule', relance = prevue && Number(env.GITHUB_RUN_ATTEMPT) > 1, nuit = prevue && !relance, comparer = env.COMPARER === 'true';
+  const d = decider({ maintenant, nuit, relance, complete: env.COMPLETE === 'true', comparer, passages: await lirePassages(env), r });
   if ('duJour' in d) console.log(`transfert Supabase : ${mo(d.duJour || 0)} Mo pris ce jour sur ${r.jour_mo}, ${mo(d.duCycle || 0)} Mo ce cycle sur ${r.cycle_mo} ; ce passage : ${mo(d.prevu)} Mo prévus`);
   if (!d.ok) return erreur(`garde-fou : sauvegarde refusée avant de lire quoi que ce soit (${d.raison}, config/transfert.json)`);
   if (d.raison) console.log(`::warning::garde-fou : ${d.raison} ; la sauvegarde de nuit part quand même`);
-  writeFileSync(env.GARDE_FOU, JSON.stringify({ ok: true, prevu: d.prevu, nuit }));
+  writeFileSync(env.GARDE_FOU, JSON.stringify({ ok: true, prevu: d.prevu, nuit: prevue, parAppli: comparer ? r.nuit_mo * MO : 0 }));
   return 0;
 }
 
 /** @param {any} env */
 function fin(env) {
   if (!existsSync(env.GARDE_FOU)) { console.log('garde-fou : pas d’accord au début, rien de lu, rien à compter'); return 0; }
-  const { prevu, nuit } = JSON.parse(readFileSync(env.GARDE_FOU, 'utf8'));
-  // la voie « mon-qg » (l'appli lit la base à la place du robot) ne se mesure pas d'ici ; un compte abîmé non plus : taille prévue
-  const lu = env.VOIE === 'mon-qg' ? prevu : totalOctets(existsSync(env.OCTETS) ? readFileSync(env.OCTETS, 'utf8') : ''), octets = lu ?? prevu;
+  const { prevu, nuit, parAppli } = JSON.parse(readFileSync(env.GARDE_FOU, 'utf8')), texte = existsSync(env.OCTETS) ? readFileSync(env.OCTETS, 'utf8') : '';
+  if (env.COPIE === 'skipped' && !texte.trim()) { console.log('garde-fou : arrêté avant la copie, rien de lu, rien à compter'); return 0; }
+  // ce que l'appli lit à la place du robot (voie « mon-qg », « comparer ») ne se mesure pas d'ici ; un compte abîmé non plus : taille prévue
+  const compte = totalOctets(texte), lu = env.VOIE === 'mon-qg' ? prevu : compte === null ? null : compte + parAppli, octets = lu ?? prevu;
   appendFileSync(env.GITHUB_OUTPUT, `nom=transfert-supabase-${octets}-${nuit ? 'nuit' : 'main'}-${env.GITHUB_RUN_ATTEMPT || 1}\n`);
   console.log(`transfert Supabase de ce passage : ${mo(octets)} Mo${env.VOIE === 'mon-qg' ? ' (taille prévue : non mesurée par cette voie)' : ''} pour ${mo(prevu)} prévus`);
   if (lu === null) return erreur('garde-fou : compte des octets illisible, taille prévue retenue');
