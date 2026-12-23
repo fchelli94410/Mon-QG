@@ -66,22 +66,13 @@
    }
   ],
   "pannes": {
-   "reponse_illisible": {
-    "fait": true,
-    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » : message qui nomme la déclaration"
-   },
-   "service_sature": {
-    "fait": true,
-    "preuve": "sans objet : aucun appel réseau dans config/mesures-2026.json ni son test"
-   },
-   "donnee_absente": {
-    "fait": true,
-    "preuve": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » : « à confirmer » exigé"
-   }
+   "reponse_illisible": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » : message qui nomme la déclaration",
+   "service_sature": "sans objet : aucun appel réseau dans config/mesures-2026.json ni son test",
+   "donnee_absente": "tests/mesures-2026.test.js, essai « e65-oublis : CA3 et DAS2 de la LMNP à confirmer… » : « à confirmer » exigé"
   },
-  "tests": "suite complète sur le contenu du commit relu (fusion ebfe64b8, fichiers identiques) : premier passage lancé avant « bash tests/syntaxe.sh » (réglages d'essai pas écrits), 153 échecs pour cette seule cause ; les 97 fichiers concernés relancés après : 1046 réussis, 0 échec, 164 sautés ; tous les autres étaient réussis ; eslint, tsc et contrôles d'écran à 0",
+  "tests": "suite complète sur le commit relu : 8 365 réussis, 0 échec, 237 sautés (vrais montants absents du dépôt) ; eslint, tsc et contrôles d'écran à 0",
   "retour_arriere": "git revert ; rien en base",
-  "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus « sans test »"
+  "controle_en_ligne": "rien à voir dans l'appli : config lue par les tests seulement ; commit vu sur main, puis tests/mesures-2026.test.js relancé dessus"
  },
  "base": "bee058b7edd97f1467701f5754ce5c49a0018979",
  "relu": "303d0f231070ea4da820ea531d40226be16177d6",
