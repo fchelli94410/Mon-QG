@@ -1,0 +1,116 @@
+{
+ "lot": "51f-mesure-annulee",
+ "demande": [
+  "Dans la mesure de nuit (tableau-nuit.js, métrique 12), une ligne « annulée » n'est exclue du compte « sans règle » que si son annulation est retrouvée sur le relevé, même montant et lien écrit ; sinon elle reste comptée",
+  "Un test pour chaque cas",
+  "Le nombre de lignes sans règle n'est plus écrit comme une partie des lignes « à prouver »"
+ ],
+ "existant": "compta/preuves/tableau-nuit.js compte toute ligne du jeu de classement sans règle, quel que soit son statut, et l'écrit derrière « à prouver ». L'annulation est déjà jugée par une seule fonction : jugerBanqueEntite (compta/faits/banque-entite.js, famille 9 : même compte, montant opposé au centime, 5 jours au plus, même objet imprimé qui nomme un destinataire, groupe équilibré). Le jeu ne range pas la ligne d'en face (en_face vide). Cas vu en base le 23/12 : deux virements FCI du 18/07/2025, règle vide, statut « annulee » ; leurs deux annulations sont imprimées sur le même relevé.",
+ "methode": "Comparées : A) croire le statut « annulee » du jeu (écarté : aucune preuve sur le relevé) ; B) ranger la ligne d'en face dans le jeu (écarté : change les jeux et les fichiers du fil FCI) ; C) retenu : rejouer la fonction unique jugerBanqueEntite sur les lignes de banque de la base restaurée, avec les règles de l'entité, et n'exclure que les lignes dites « annulee » par le jeu ET par ce rejeu ; libellé masqué ou relevé en double = jamais exclu. Aucune deuxième règle d'annulation écrite. Appelée seulement s'il existe une ligne annulée sans règle. La LMNP n'est pas touchée : cette mesure n'y compte pas les lignes sans règle.",
+ "preuve_de_fin": "Un test par cas réel ci-dessous, vu rouge avant le code pour le cas courant ; rejeu en lecture seule sur les vraies lignes FCI 2025 : 0 sans règle au lieu de 2 ; suite complète à 0 échec.",
+ "cas_reels": [
+  {
+   "cas": "Virement sans règle, statut annulé, et son annulation imprimée sur le relevé (même compte, même montant, même objet)",
+   "attendu": "exclu du compte « sans règle » ; il reste compté dans « annulées »",
+   "piege": false
+  },
+  {
+   "cas": "Deux virements identiques et leurs deux annulations le même jour (cas FCI du 18/07)",
+   "attendu": "les deux virements exclus",
+   "piege": true
+  },
+  {
+   "cas": "Statut annulé dans le jeu, aucune annulation sur le relevé",
+   "attendu": "compté « sans règle »",
+   "piege": true
+  },
+  {
+   "cas": "Annulation présente, montant différent d'un centime",
+   "attendu": "compté « sans règle »",
+   "piege": true
+  },
+  {
+   "cas": "Annulation de même montant, objet imprimé différent (lien pas écrit)",
+   "attendu": "compté « sans règle »",
+   "piege": true
+  },
+  {
+   "cas": "Annulation de même montant et de même objet, sur un autre compte de l'entité ou à plus de 5 jours",
+   "attendu": "compté « sans règle »",
+   "piege": true
+  },
+  {
+   "cas": "Deux virements identiques pour une seule annulation",
+   "attendu": "ambigu : les virements annulés sans règle restent comptés",
+   "piege": true
+  },
+  {
+   "cas": "Virement fin décembre, annulation début janvier suivant",
+   "attendu": "exclu : les lignes de toutes les années de l'entité sont lues",
+   "piege": true
+  },
+  {
+   "cas": "Ligne sans règle « à prouver » ou « reliée »",
+   "attendu": "toujours comptée, même si une annulation de même montant existe",
+   "piege": true
+  },
+  {
+   "cas": "Libellé masqué dans la copie restaurée (deux références différentes masquées se ressemblent)",
+   "attendu": "compté « sans règle » : le lien écrit ne peut pas être lu",
+   "piege": true
+  },
+  {
+   "cas": "Relevé ou opération en double (relevés qui se chevauchent) : une annulation lue deux fois équilibrerait deux vrais virements",
+   "attendu": "rien n'est exclu pour cette entité tant que la métrique 11 voit un double",
+   "piege": true
+  },
+  {
+   "cas": "Virement refait à l'identique après son rejet",
+   "attendu": "ambigu : reste compté « sans règle »",
+   "piege": true
+  },
+  {
+   "cas": "Entité sans règles de classement",
+   "attendu": "rien n'est retrouvé : compté « sans règle »",
+   "piege": true
+  },
+  {
+   "cas": "Ancienne phrase « (2 sans règle) » dans la copie docs/tableau-nuit.json déjà en ligne",
+   "attendu": "le compteur gelé lit l'ancienne et la nouvelle phrase, mêmes nombres",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "jeu de classement illisible : « classement illisible », rouge, comme avant ; ligne de banque sans montant lisible : annulation non retrouvée, ligne comptée",
+  "service_sature": "sans objet : fonction pure sur la base déjà restaurée, aucun appel réseau",
+  "donnee_absente": "relevé ou ligne d'en face absent : annulation non retrouvée, ligne comptée « sans règle », jamais exclue par défaut"
+ },
+ "limites": "L'annulation est rejugée par la même fonction que le classement : une erreur de cette fonction ne serait pas vue ici. La preuve vient des lignes du relevé restauré, pas du statut rangé.",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Verdict pro avant le code : la méthode C tient, la famille 9 est jugée en premier et sans document. Demandé et ajouté à la fiche : garde sur le libellé masqué, annulation doublée par des relevés qui se chevauchent, virement refait après rejet, exclusion seulement si le jeu et le rejeu disent tous deux « annulee »."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mesure de nuit et compteur gelé en ligne ; annulation confirmée sur le relevé par le fil FCI le 23/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/tableau-nuit.js, tests/tableau-nuit.test.js, tests/aide-compteur.js, tests/compta-lotA51d.test.js : lots de ce fil ou en ligne ; compta/faits/banque-entite.js (fil FCI) lu, pas modifié"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "exemples inventés dans les tests ; jeu et lignes FCI lisibles en base, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "cacher une vraie ligne sans règle : exclue seulement si l'annulation est rejugée sur le relevé ; copie en ligne illisible : ancienne phrase gardée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; rien en base"
+  }
+ }
+}

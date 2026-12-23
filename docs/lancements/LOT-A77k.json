@@ -1,0 +1,157 @@
+{
+  "lot": "A77k",
+  "demande": [
+    "Action 77 : sortir du compte 467 du gérant la part des lots étrangers à la location meublée comprise dans ses virements, vers le compte de l'exploitant (108), lue sur le récapitulatif du gérant"
+  ],
+  "existant": "Le lot A77j écrit les comptes rendus du lot loué meublé contre le 467, et la banque porte le virement entier au 467 : le solde du 467 contient la part d'autres lots, dite en cause, sans solde attendu. Le jeu de faits « récapitulatif » du même gérant (compta/faits/gerant.js, source déjà déclarée dans config/intermediaires.json) porte chaque mois une ligne signée par lot et le total viré ; il est lu, jamais recalculé. Règle déjà jugée « pro » : config/decisions-compta.json › lmnp-gerant-brut (« la part des lots étrangers à la location meublée est sortie de ses virements vers le compte de l'exploitant (108) ») et lmnp-journal-passage (108 = opérations privées) : aucune règle nouvelle. Les autres comptes du récapitulatif sont hors location meublée : config/lmnp.json › documents « gerance » (_dossiers et note : studio meublé, parking, appartement loué nu), confirmé par les mandats du gérant ; prixAchatSource ne donne que les lots de copropriété. Code : compta/preuves/journal-gerants-lots.js (nouveau), branché dans journal-gerants.js et api/_compta_journal_lmnp.js ; configuration : config/journal-gerants.json › gerants › recapitulatif { jeu, lot, lots_hors_lmnp, delai_jours, _source } ; jeu, source et configuration entrent dans les sources du journal, son empreinte de configuration et la relecture avant écriture. Hors lot : ouverture de l'exercice, conciergeries, acomptes.",
+  "preuve_de_fin": "Tests sur jeux inventés, un par cas ; un test par altération (part manquante, en double, sens inversé) rend « égal » faux ; en ligne après le Classement suivant : 12 virements = 12 récapitulatifs ; 11 virements imprimés du lot = 11 parts du lot des mois d'avant ; somme des parts = somme des virements − somme des lignes du lot ; solde du 467 = attendu au centime, donc égal aux seules lignes listées ; débit = crédit ; résultat inchangé",
+  "cas_reels": [
+    {
+      "cas": "Virement du gérant égal au centime au total d'un récapitulatif, reçu entre le 1er jour de son mois et 15 jours après sa fin, un seul récapitulatif et un seul virement possibles",
+      "attendu": "part hors location meublée = total du récapitulatif − ligne du lot loué meublé ; 467 au débit, 108 au crédit, à la date de banque, statut « à prouver », sans effet sur le résultat ; fenêtre au mois, car le jeu ne porte pas la date « Fait le » ; unicité jugée dans les deux sens, jamais « le plus proche »",
+      "piege": false
+    },
+    {
+      "cas": "Lot étranger au débit (charges plus fortes que son loyer) ou part étrangère négative",
+      "attendu": "somme signée des autres lots ; part négative : 108 au débit, 467 au crédit",
+      "piege": true
+    },
+    {
+      "cas": "Part étrangère nulle",
+      "attendu": "aucune écriture, virement compté comme rapproché",
+      "piege": false
+    },
+    {
+      "cas": "Deux récapitulatifs de même total dans l'année",
+      "attendu": "chacun rapproché dans sa fenêtre de dates ; si deux candidats restent, rien d'écrit pour eux, listés",
+      "piege": true
+    },
+    {
+      "cas": "Virement sans récapitulatif égal (règlement d'un autre exercice, montant différent d'un centime)",
+      "attendu": "rien d'écrit, listé, solde attendu non calculé",
+      "piege": true
+    },
+    {
+      "cas": "Récapitulatif sans virement en banque dans l'exercice (décembre payé en janvier)",
+      "attendu": "rien d'écrit, listé, solde attendu non calculé",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du lot loué meublé absente ou en double dans le récapitulatif",
+      "attendu": "rien d'écrit pour ce mois, listé ; numéro du lot lu en tête du libellé, égalité exacte, jamais une recherche dans l'adresse",
+      "piege": false
+    },
+    {
+      "cas": "Ligne du lot loué meublé différente du solde de fin imprimé par son propre compte rendu du même mois, ou compte rendu absent",
+      "attendu": "rien d'écrit pour ce mois, listé : les deux papiers ne se confirment pas",
+      "piege": true
+    },
+    {
+      "cas": "Total imprimé différent de la somme signée des lots, ligne non contrôlée, montant non entier, sens non lu, classe inconnue, deux totaux",
+      "attendu": "rien d'écrit pour ce mois, listé",
+      "piege": false
+    },
+    {
+      "cas": "Les 12 virements rapprochés, 12 récapitulatifs, soldes du lot suivis sur 12 mois",
+      "attendu": "solde attendu du 467 = recettes − dépenses du lot − lignes listées − part du lot dans les virements, acomptes du propriétaire traités comme aujourd'hui ; comparé au solde du journal, au centime",
+      "piege": false
+    },
+    {
+      "cas": "Un seul virement ou récapitulatif non rapproché",
+      "attendu": "solde attendu null, cause dite « part des lots hors location meublée » comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Virement de décembre imprimé sur le compte rendu de janvier suivant, virement imprimé en janvier mais reçu en décembre d'avant",
+      "attendu": "décalage normal entre l'impression et la banque : dits à part, sans compter comme une anomalie ; le contrôle compare la part du lot, pas le virement entier",
+      "piege": true
+    },
+    {
+      "cas": "Gérant sans récapitulatif dans la configuration (un seul lot)",
+      "attendu": "rien ne change : mêmes écritures, même solde attendu",
+      "piege": false
+    },
+    {
+      "cas": "Jeu du récapitulatif absent, illisible, d'une autre version, montants hors section, sans sens ou hors colonne, ou ligne à prouver sans période",
+      "attendu": "aucune part écrite, dit ; loyers et dépenses du lot restent écrits",
+      "piege": false
+    },
+    {
+      "cas": "Jeu du récapitulatif changé pendant le passage ; mêmes sources au passage suivant",
+      "attendu": "rien d'écrit, recommencer ; rien n'est réécrit",
+      "piege": false
+    },
+    {
+      "cas": "Virement du gérant non classé, à prouver, ou pris pour l'acompte du propriétaire",
+      "attendu": "jamais rapproché d'un récapitulatif",
+      "piege": false
+    },
+    {
+      "cas": "Famille du gérant refusée ou absente (loyers non écrits)",
+      "attendu": "aucune part écrite non plus",
+      "piege": false
+    },
+    {
+      "cas": "Réponse publique du robot",
+      "attendu": "codes et nombres seuls",
+      "piege": false
+    },
+    {
+      "cas": "Comparaison au FEC et liasse",
+      "attendu": "108 et 467 changent du même montant en sens contraire ; débit = crédit ; somme des écarts à 0 ; aucun produit ni charge en plus ; soldes de banque inchangés",
+      "piege": false
+    },
+    {
+      "cas": "Récapitulatif avec un compte de lot absent de la liste fermée des lots hors location meublée, ou numéro de lot non lu",
+      "attendu": "rien d'écrit pour ce mois, listé, solde attendu non calculé : un lot inconnu n'est jamais supposé privé",
+      "piege": true
+    },
+    {
+      "cas": "Virement imprimé sur le compte rendu du mois suivant différent de la part du lot du mois",
+      "attendu": "solde attendu non calculé, mois dit (décembre : compte rendu suivant absent, dit, sans bloquer)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne à prouver qui porte une période (mois absent, en double, total différent), année en cours comprise",
+      "attendu": "rien d'écrit pour ce mois seulement ; les autres mois sont écrits ; solde attendu non calculé",
+      "piege": false
+    },
+    {
+      "cas": "Solde précédent de janvier réglé par un virement imprimé daté de l'exercice d'avant",
+      "attendu": "ouverture nulle : pas de cause « ouverture à reprendre » ; si les à-nouveaux portent quand même un 467 pour ce gérant, solde attendu non calculé et cause dite, jamais « égal »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu du récapitulatif mal formé : aucune part écrite, dit, le reste du journal reste",
+    "service_sature": "lecture du jeu ratée : rien d'écrit, journal précédent gardé (code lecture-ratee)",
+    "donnee_absente": "jeu absent : aucune part écrite, solde attendu non calculé, jamais une part à zéro"
+  },
+  "avis_avant_code": {
+    "relecteur": "ae7ce2b947f5930f3",
+    "verdict": "pro",
+    "avis": "Pro, aucun point grave. Sens des écritures et absence de règle nouvelle confirmés ; formule vérifiée à la main sur les 12 mois des papiers. Demandes reprises dans cette fiche : source exacte des comptes hors location meublée, liste fermée des lots, preuve indépendante par la chaîne des papiers, « à prouver » au mois, ouverture réglée l'année d'avant, virements lus en banque."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A77j relu « pro » et envoyé en recette le 23/12/2026 (22dd753a), code de départ de ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-gerants.js et api/_compta_journal_lmnp.js : à ce fil ; jeux de faits lus seulement"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeu actif 2025 du récapitulatif lu en base le 23/12/2026 : 12 mois, une ligne par lot et un total par mois, tout contrôlé, rien à prouver ; un lot parfois au débit ; deux totaux égaux à deux mois d'écart ; virements du gérant 2025 lus en base le 23/12/2026 : 12 lignes classées, 12 égales au centime à un récapitulatif dans la fenêtre, le dernier reçu en décembre"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "1) part du lot prise pour une part privée : ligne du lot confirmée par son propre compte rendu ; 2) virement rapproché du mauvais mois : fenêtre de dates et unicité ; 3) solde attendu égal presque par construction : l'égalité prouve seulement qu'aucune écriture ne manque ou n'est en double ; la preuve indépendante est la chaîne des papiers (ligne du lot = solde de fin de son compte rendu = virement imprimé le mois suivant) ; « égal » ne veut pas dire 467 soldé : le reste est affiché avec sa cause ; 4) aucun effet sur le résultat ; 5) aucun écran ne change"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : les écritures disparaissent du journal au Classement suivant"
+    }
+  }
+}
