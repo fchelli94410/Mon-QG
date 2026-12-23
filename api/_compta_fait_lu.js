@@ -10,7 +10,7 @@ import { porteEcriture } from './_porte.js';
 import { cleFaitEnregistre, fusionnerLectures, memeValeur } from '../compta/faits/fait-enregistre.js';
 import { colonnesSures, controlerLectureCitee, marquerColonnes } from '../compta/faits/fait-lu.js';
 
-const JOURNAUX = createRequire(import.meta.url)('../config/journal-entites.json');
+const req = createRequire(import.meta.url), JOURNAUX = req('../config/journal-entites.json');
 
 const ENTITES = Object.keys(JOURNAUX.entites);
 const trie = (/** @type {any} */ v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
