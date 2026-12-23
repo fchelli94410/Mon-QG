@@ -1,0 +1,93 @@
+{
+ "lot": "relance-sans-brouillon",
+ "demande": [
+  "Consigne 20 du projet (22/12) : aucun brouillon de mail sans demander à l'utilisateur avant. Couper la préparation automatique des relances (ancienne règle REL6) ; c'est l'utilisateur qui demande le brouillon ; code, test bloquant et cahier dans le même lot"
+ ],
+ "existant": "api/_coeur/relancesDues.js : le passage op=attentes (robot Mémoire totale) appelle preparerRelancesDues, qui crée seul un brouillon Outlook par relance due (6 au plus) ; brouillonApresNon en crée un aussi après « Non » à « Tu as déjà reçu… ? ». Déjà à l'écran et validé : une relance due est une carte de la journée d'aujourd'hui (maJournee, api/_coeur/regles.js ; huitJours.js : due en retard = aujourd'hui), comptée dans « Relances », et « à relancer » dans J'attends ; la carte et la fiche portent le bouton « Préparer la relance » (action brouillon_relance), qui fait le brouillon sur demande. Décision C130 (14/12) : plus aucune question à l'écran, Claude y répond lui-même. Autres créateurs de brouillons lus : api/_papiers_demandes.js (étape du robot retirée le 18/12, aucun robot ne l'appelle), api/_dossiers.js (plus aucun brouillon seul depuis le 17/11), api/_outils_notes.js (outil demandé à Claude).",
+ "methode": "Un premier essai (question « Je prépare un brouillon… ? ») est abandonné avant mise en ligne : sa relecture a montré que les questions ne sont plus à l'écran (C130) et que Claude aurait pu répondre Oui à la place de l'utilisateur. Trois façons comparées. A) cette question : jamais vue. B) la remettre à l'écran : contraire à C130 et maquette à valider. C) RETENUE : la carte de la journée est déjà la demande, son bouton est l'accord ; on retire le code qui prépare seul, rien n'est ajouté à l'écran, 0 €. 1) Supprimer preparerRelancesDues, relancesAPreparer, brouillonApresNon et leurs appels ; la partie C119 est gardée : demanderAdresses pose encore « À qui envoyer… ? » pour une relance due, vue aujourd'hui, sans doute ouvert, sans adresse ni conversation, moins de 2 relances, pas à la charge de Claude, 6 au plus, sans appel à Outlook. 2) « Non » à un doute : l'attente reste ouverte, donc reste à relancer dans la journée ; message « Noté », aucun brouillon. 3) MES2, T5 : la partie « relance due non préparée » devient « relance due absente de la journée », comptée comme les tâches et les échéances, hors attentes de Claude. 4) .github/workflows/memoire.yml : le journal montre le nombre d'adresses demandées au lieu des brouillons. 5) Cahier REL6 et T5 du cadrage, spécifications, plan de tests, matrice, décision C193. Les brouillons déjà dans Outlook ne sont pas touchés, leur marque reste lue (« Relance prête »).",
+ "preuve_de_fin": "Essais rouges puis verts, dont un test bloquant : le passage et la réponse « Non » ne créent aucun brouillon (faux Outlook qui échoue s'il est appelé) et la liste fermée des créateurs de brouillons et de leurs appelants. Fini en vrai quand un passage de Mémoire totale laisse 0 nouvelle marque de brouillon en base et que les relances dues sont dans la journée.",
+ "cas_reels": [
+  {
+   "cas": "relance due, adresse connue",
+   "attendu": "0 brouillon, 0 question ; carte « à relancer » dans la journée",
+   "piege": false
+  },
+  {
+   "cas": "la même, 10 jours de suite",
+   "attendu": "0 brouillon ; la carte reste dans la journée d'aujourd'hui tant qu'elle n'est pas faite",
+   "piege": true
+  },
+  {
+   "cas": "bouton « Préparer la relance »",
+   "attendu": "un brouillon, marque de l'échéance, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "« Non » à « Tu as déjà reçu… ? », relance due ou pas",
+   "attendu": "0 brouillon, attente toujours ouverte, message « Noté »",
+   "piege": true
+  },
+  {
+   "cas": "relance due sans adresse ni conversation",
+   "attendu": "une question adresse par échéance, comme aujourd'hui ; 0 appel Outlook",
+   "piege": true
+  },
+  {
+   "cas": "doute ouvert sur la relance due",
+   "attendu": "aucune question adresse en plus ; carte visible",
+   "piege": true
+  },
+  {
+   "cas": "après 2 relances",
+   "attendu": "« Tu appelles… ? » (REL7) inchangé",
+   "piege": true
+  },
+  {
+   "cas": "attente à la charge de Claude (documents attendus)",
+   "attendu": "ni brouillon, ni question, ni comptée par T5",
+   "piege": true
+  },
+  {
+   "cas": "brouillon déjà préparé avant ce lot",
+   "attendu": "jamais supprimé ; « Relance prête » reste affiché pour la même échéance",
+   "piege": true
+  },
+  {
+   "cas": "relance due qui ne serait pas dans la journée",
+   "attendu": "T5 la compte : 1, rouge",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "attentes ou questions illisibles : le passage dit l'erreur, rien n'est créé",
+  "service_sature": "Outlook n'est plus appelé par le passage ; une question adresse en échec est refaite au passage suivant",
+  "donnee_absente": "pas d'adresse : question adresse ; bouton sans adresse : message d'aujourd'hui"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a003688c18d0939ca (indépendant, lecture seule)",
+  "verdict": "pro",
+  "avis": "Aucun grave : une relance due reste chaque jour dans la journée, aucun autre appel automatique ne crée de brouillon. Cinq points moyens repris dans le code : textes « prépare seul la relance » de J'attends et de la fiche pour Claude corrigés ; précision, la carte n'a pas le bouton elle-même, il est dans le détail ouvert depuis la carte (téléphone et ordinateur), chemin testé ; T5 compare aux cartes réellement affichées (colonnes de la journée), pas à maJournee ; le test bloquant interdit aux robots l'appel des demandes de papiers. Faibles repris : reste du champ brouillon_relance retiré, budget des brouillons rendu à la recherche."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "branche repartie de main (f954aa71), 7e groupe en ligne ; robot Mémoire totale coupé ; premier essai jamais envoyé"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "aucun autre fil sur les relances de l'agenda (demande du coordinateur le 23/12)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table ni colonne changée ; aucun brouillon ni donnée supprimé"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "relance oubliée : elle est déjà dans la journée et T5 compte toute absence ; aucune donnée comptable touchée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'ancien passage revient, sans donnée à remettre"
+  }
+ }
+}

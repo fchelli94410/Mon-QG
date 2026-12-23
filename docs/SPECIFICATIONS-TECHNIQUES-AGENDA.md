@@ -21,7 +21,7 @@ Hors périmètre, jamais modifiés : les fichiers compta (`api/_lmnp*`, `api/_co
 1. **On garde ce qui existe** : le même écran, la même base, Outlook pour les mails et l'agenda, les mêmes robots.
    Rien de nouveau à payer, aucune nouvelle table : 3 colonnes ajoutées (§ 2).
 2. **Ta journée en Thaïlande** (choix proposé, § 3) : Mon QG garde le jour de Paris, mais les robots passent aussi à
-   7 h et 10 h heure de Thaïlande. Ton matin là-bas commence donc avec les relances cherchées et les brouillons prêts.
+   7 h et 10 h heure de Thaïlande. Ton matin là-bas commence donc avec les réponses déjà cherchées et les relances dues dans la journée.
    Seule différence : entre minuit et 6 h en Thaïlande, Mon QG est encore « hier ». Les heures des rendez-vous que tu
    dictes suivront l'heure de ton téléphone (aujourd'hui, « 15 h » dicté en Thaïlande devient 15 h à Paris).
 3. **Les relances ne dépendent plus de Notion** : les choses attendues passent dans la base, en 8 étapes sûres avec
@@ -127,7 +127,7 @@ les créneaux et les rappels calculés à Paris (`_coeur/regles.js:172`, `_rappe
 - `tri-mails.yml` passe de `5 6-20/3 * * *` à `5 0-18/3 * * *` : 7 passages (0 h à 18 h UTC), soit 7 h, 10 h, 13 h …
   1 h en Thaïlande et 1 h, 4 h, 7 h … 19 h à Paris l'hiver ;
 - la recherche des réponses (`memoire.yml`, opération `attentes`) passe de `7 5-22/3` à `7 0-21/3` (8 passages au lieu
-  de 6) : le passage de 0 h UTC (7 h en Thaïlande) prépare les relances du jour, déjà le bon jour à Paris (1 h) ;
+  de 6) : le passage de 0 h UTC (7 h en Thaïlande) cherche les réponses aux relances du jour, déjà le bon jour à Paris (1 h) ;
 - seul écart : entre 0 h et 6 h en Thaïlande (18 h à minuit à Paris), Mon QG affiche encore « hier » ;
 - **heure dictée** (lot 1b) : l'écran et le micro envoient le fuseau de l'appareil avec la phrase ; « 15 h » est
   compris à l'heure de l'appareil (Siri envoie aussi le fuseau, `api/_coeur/siri.js`) et converti avant d'aller dans Outlook (le rendez-vous apparaît à la bonne heure
@@ -150,7 +150,7 @@ changement.
 | Délai de 5 jours ouvrés partout (REL11) | `api/_tri_envois.js` (délai de 7 jours, commentaire l. 237, calcul dans `jourP` l. 238 et ses appels), outils de `api/mcp.js`, `api/_coeur/sites.js` | à faire |
 | Recherche en 4 étapes avant le brouillon | `api/_fermeture.js` (`evaluerAttente`, `evaluerElement`), lancé par `memoire.yml` (op `attentes`) ; fil = `conversation_id` ; personne / société = mémoire des mails (`qg_memoire`) ; documents et courrier = inventaire OneDrive du PC (lecture seule) | existe sur Notion → rebranché sur `elements` (§ 2.1) |
 | Inventaire de plus de 48 h → « Documents non vérifiés depuis … » (DON2) | date du fichier d'inventaire lue par Graph (`api/_coeur/inventaireDocs.js`, C82) | fait |
-| Brouillon préparé le jour dû, même si une source n'est pas à jour | `api/_coeur/relanceBrouillon.js` | existe (bouton) → appel automatique à faire (REL6) |
+| Brouillon de relance, même si une source n'est pas à jour | `api/_coeur/relanceBrouillon.js` | fait, par le bouton seulement (REL6, C193) |
 | Revérifier à l'ouverture de la fiche É3 | `api/_orga_relances.js`, op `relance-verifier` : appel Outlook direct sur la conversation (`conversation_id`), pas la mémoire (remplie toutes les 3 h), moins de 10 s | à faire |
 | « [plus utile] » au début de l'objet du brouillon quand l'attente se ferme | Graph, modification du brouillon (jamais de suppression) | à faire |
 | Relance envoyée reconnue | `api/_tri_envois.js` voit le mail dans « Éléments envoyés », même conversation | existe |

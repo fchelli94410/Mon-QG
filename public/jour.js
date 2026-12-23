@@ -9,7 +9,7 @@ import { toutVoir, squeletteTout, brancherTout } from './tout.js?v=5';
 import { ouvrirFiche } from './fiche.js?v=10';
 import { ouvrirAjouter } from './ajouter.js?v=8';
 import { pageAgenda, pageDate, squeletteAgenda, brancherAgenda, paramsAgenda } from './agenda.js?v=5'; import { appareil, uaNavigateur, REPLI_IPHONE } from './appareil.js?v=1'; // AGE3 : iPhone ou ordinateur, choisi au même endroit pour les mails et l'agenda
-import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=8'; import { ouvrirAttente } from './attente.js?v=5'; // lot 3
+import { pageAttends, squeletteAttends, brancherAttends } from './attends.js?v=9'; import { ouvrirAttente } from './attente.js?v=5'; // lot 3
 import { pageDossiers4, squeletteDossiers, brancherDossiers } from './dossiers.js?v=11'; // lot 5 : É5 Dossiers et fiche d'un dossier
 import { ouvrirQuestion } from './question.js?v=6'; // lot 5 : É4 la question en grand
 import { PAGES6 } from './pages6.js?v=4'; // lot 6 : Réponses prêtes, À savoir, Fait tout seul
