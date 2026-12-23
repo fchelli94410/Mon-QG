@@ -1,0 +1,2061 @@
+{
+ "plaquettes": {
+  "2025": {
+   "source": "exemple inventé",
+   "b": {
+    "218": 42744,
+    "232": 42744,
+    "242": 868,
+    "244": 554,
+    "254": 15406,
+    "264": 16828,
+    "270": 25916,
+    "294": 459,
+    "310": 25457,
+    "352": 25457,
+    "360": 0,
+    "370": 25457
+   },
+   "c": {
+    "brutFin": 402195,
+    "amortFin": 96226
+   },
+   "d": {
+    "870": 1988,
+    "982": 1988,
+    "983": 0
+   },
+   "d2031": {
+    "benefice": 25457
+   }
+  },
+  "_note": "exemple inventé"
+ },
+ "plaquettesCorrigees": {
+  "2025": {
+   "fichier": "exemple.pdf",
+   "luLe": "2026-12-09",
+   "pages": "exemple inventé",
+   "a": {
+    "120": 1740,
+    "136": 4978,
+    "142": 7791,
+    "156": 8483,
+    "166": 5577,
+    "176": 8128,
+    "180": 5196
+   },
+   "b": {
+    "218": 41354,
+    "232": 41354,
+    "242": 887,
+    "244": 493,
+    "254": 15406,
+    "264": 16786,
+    "270": 24568,
+    "294": 762,
+    "310": 23806,
+    "312": 0,
+    "318": 8829
+   },
+   "vides": [
+    "352",
+    "354",
+    "360",
+    "370",
+    "372"
+   ],
+   "resultatFiscal": 0,
+   "resultatFiscalSource": "exemple inventé",
+   "c": {
+    "brutFin": 402195,
+    "amortFin": 96226,
+    "dotation": 15406
+   },
+   "d": {
+    "neant": true
+   },
+   "e39C": {
+    "B": 14390,
+    "C": 8829,
+    "H": 23219
+   },
+   "versionPrecedente": {
+    "fichier": "exemple.pdf",
+    "luLe": "2026-12-09",
+    "b": {
+     "218": 1370,
+     "242": 2391,
+     "294": 6087,
+     "310": 1039
+    },
+    "note": "exemple inventé"
+   }
+  },
+  "_note": "exemple inventé"
+ },
+ "deficitsParOrigine": {
+  "2025": {
+   "repartition": {
+    "2019": 537,
+    "2020": 718
+   },
+   "source": "exemple inventé"
+  },
+  "_note": "exemple inventé"
+ },
+ "cumulOuverture": {
+  "_note": "exemple inventé",
+  "au": "2025-12-31",
+  "parBien": {
+   "Arles": {
+    "comptabilise": 38142.35,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2019-02-03",
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "manque": "exemple : déduit de Arles pas ventilé"
+   },
+   "Le Havre": {
+    "comptabilise": 14021.23,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2019-05-10",
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "manque": "exemple : déduit de Le Havre pas ventilé"
+   },
+   "Courbevoie": {
+    "comptabilise": 23278.53,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2020-06-03",
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "manque": "exemple : déduit de Courbevoie pas ventilé"
+   },
+   "Montévrain": {
+    "comptabilise": 19314.34,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2021-10-01",
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "manque": "exemple : déduit de Montévrain pas ventilé"
+   },
+   "Saint-Maurice": {
+    "comptabilise": 1469.42,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2025-01-16",
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "manque": "exemple : déduit de Saint-Maurice pas ventilé"
+   }
+  },
+  "total": {
+   "comptabilise": 96225.87,
+   "differes39C": 23219,
+   "deduit": 73006.87,
+   "complet": true,
+   "depuis": 2019,
+   "source": {
+    "comptabilise": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "differes39C": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé",
+     "case": "exemple inventé"
+    },
+    "chaine": "exemple inventé"
+   },
+   "calcul": "exemple inventé"
+  }
+ },
+ "deduitsHistorique": {
+  "_note": "exemple inventé",
+  "releveLe": "2026-12-07",
+  "repartitionDecidee": {
+   "methode": "exemple inventé",
+   "date": "2026-12-07",
+   "decidePar": "exemple inventé",
+   "differeFin2025": {
+    "Arles": 4643,
+    "Le Havre": 3869,
+    "Courbevoie": 3317,
+    "Montévrain": 2902,
+    "Saint-Maurice": 8488
+   }
+  },
+  "biens": {
+   "Arles": {
+    "2019": {
+     "calcule": 3873,
+     "cumulFin": 3873,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": 0,
+     "preuveDeduit": "exemple inventé"
+    },
+    "2020": {
+     "calcule": 6338,
+     "cumulFin": 10211,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": 0,
+     "preuveDeduit": "exemple inventé"
+    },
+    "2021": {
+     "calcule": 4759,
+     "cumulFin": 14970,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2022": {
+     "calcule": 5135,
+     "cumulFin": 20105,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2023": {
+     "calcule": 6520,
+     "cumulFin": 26625,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2024": {
+     "calcule": 5437,
+     "cumulFin": 32062,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2025": {
+     "calcule": 6080.35,
+     "cumulFin": 38142.35,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    }
+   },
+   "Le Havre": {
+    "2019": {
+     "calcule": 1889,
+     "cumulFin": 1889,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": 0,
+     "preuveDeduit": "exemple inventé"
+    },
+    "2020": {
+     "calcule": 1526,
+     "cumulFin": 3415,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": 0,
+     "preuveDeduit": "exemple inventé"
+    },
+    "2021": {
+     "calcule": 2161,
+     "cumulFin": 5576,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2022": {
+     "calcule": 2505,
+     "cumulFin": 8081,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2023": {
+     "calcule": 2365,
+     "cumulFin": 10446,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2024": {
+     "calcule": 2278,
+     "cumulFin": 12724,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2025": {
+     "calcule": 1297.23,
+     "cumulFin": 14021.23,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    }
+   },
+   "Courbevoie": {
+    "2020": {
+     "calcule": 4045,
+     "cumulFin": 4045,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": 0,
+     "preuveDeduit": "exemple inventé"
+    },
+    "2021": {
+     "calcule": 3542,
+     "cumulFin": 7587,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2022": {
+     "calcule": 3523,
+     "cumulFin": 11110,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2023": {
+     "calcule": 4345,
+     "cumulFin": 15455,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2024": {
+     "calcule": 3596,
+     "cumulFin": 19051,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2025": {
+     "calcule": 4227.53,
+     "cumulFin": 23278.53,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    }
+   },
+   "Montévrain": {
+    "2021": {
+     "calcule": 4156,
+     "cumulFin": 4156,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2022": {
+     "calcule": 3142,
+     "cumulFin": 7298,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2023": {
+     "calcule": 4572,
+     "cumulFin": 11870,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2024": {
+     "calcule": 2864,
+     "cumulFin": 14734,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    },
+    "2025": {
+     "calcule": 4580.34,
+     "cumulFin": 19314.34,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    }
+   },
+   "Saint-Maurice": {
+    "2025": {
+     "calcule": 1469.42,
+     "cumulFin": 1469.42,
+     "source": {
+      "fichier": "exemple.pdf",
+      "page": "exemple inventé"
+     },
+     "deduit": null,
+     "manque": "exemple inventé"
+    }
+   }
+  },
+  "liasse": {
+   "2019": {
+    "lu39C": false,
+    "origine": "exemple inventé",
+    "dotations": 5762,
+    "cumulFin": 5762,
+    "B": 0,
+    "C": 5762,
+    "G": 0,
+    "H": 5762,
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   },
+   "2020": {
+    "dotations": 11909,
+    "cumulFin": 17671,
+    "B": 5762,
+    "C": 5954,
+    "G": 0,
+    "H": 11716,
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   },
+   "2021": {
+    "dotations": 14618,
+    "cumulFin": 32289,
+    "B": 11716,
+    "C": 7309,
+    "G": 0,
+    "H": 19025,
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   },
+   "2022": {
+    "dotations": 14305,
+    "cumulFin": 46594,
+    "B": 19025,
+    "C": 0,
+    "G": 6341,
+    "H": 12684,
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   },
+   "2023": {
+    "dotations": 17802,
+    "cumulFin": 64396,
+    "B": 12684,
+    "C": 8901,
+    "G": 0,
+    "H": 21585,
+    "lu39C": false,
+    "origine": "exemple inventé",
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   },
+   "2024": {
+    "dotations": 14175,
+    "cumulFin": 78571,
+    "B": 21585,
+    "C": 0,
+    "G": 7195,
+    "H": 14390,
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   },
+   "2025": {
+    "dotations": 17654.87,
+    "cumulFin": 96225.87,
+    "B": 14390,
+    "C": 8829,
+    "G": 0,
+    "H": 23219,
+    "source": {
+     "fichier": "exemple.pdf",
+     "page": "exemple inventé"
+    }
+   }
+  }
+ },
+ "ecartsGrandLivreFEC": {
+  "2025": {
+   "108000": {
+    "ecart": 898,
+    "raison": "écart inventé pour les essais"
+   },
+   "606300": {
+    "ecart": 642,
+    "raison": "écart inventé pour les essais"
+   },
+   "615200": {
+    "ecart": 857,
+    "raison": "écart inventé pour les essais"
+   },
+   "622620": {
+    "ecart": 306,
+    "raison": "écart inventé pour les essais"
+   },
+   "661100": {
+    "ecart": 751,
+    "raison": "écart inventé pour les essais"
+   },
+   "706500": {
+    "ecart": 589,
+    "raison": "écart inventé pour les essais"
+   },
+   "_source": "exemple inventé"
+  },
+  "_note": "exemple inventé"
+ },
+ "provisionsInitiales": {
+  "2026": [
+   {
+    "fournisseur": "Fournisseur exemple 1",
+    "montant": 604,
+    "compte": "408100",
+    "source": "exemple inventé"
+   }
+  ]
+ },
+ "copieTest": {
+  "note": "exemple inventé",
+  "annee": 2026,
+  "fichier": "exemple.pdf",
+  "extraiteLe": "2026-12-05",
+  "empreinte": {
+   "Charges": {
+    "lignes": 35,
+    "somme": 32598
+   },
+   "Recettes": {
+    "lignes": 28,
+    "somme": 52643
+   },
+   "Amortissements": {
+    "lignes": 98,
+    "somme": 3018
+   },
+   "Reports": {
+    "lignes": 62,
+    "somme": 74596
+   },
+   "Immobilisations": {
+    "lignes": 60,
+    "somme": 10553
+   },
+   "Bilan N-1": {
+    "lignes": 46,
+    "somme": 7139
+   }
+  }
+ },
+ "immobilisations": {
+  "_note": "exemple inventé",
+  "source": {
+   "fichier": "exemple.pdf",
+   "page": "exemple inventé",
+   "empreinte": "abababababababababababababababababababababababababababababababab"
+  },
+  "au": "2025-12-31",
+  "total": {
+   "valeur": 402195,
+   "dotation": 15406.41,
+   "amortFin": 96225.87
+  },
+  "terrains": [
+   {
+    "compte": "211000",
+    "bien": "arles",
+    "valeur": 38184
+   },
+   {
+    "compte": "211100",
+    "bien": "lehavre",
+    "valeur": 28007
+   },
+   {
+    "compte": "211200",
+    "bien": "courbevoie",
+    "valeur": 27441
+   },
+   {
+    "compte": "211300",
+    "bien": "montevrain",
+    "valeur": 27884
+   },
+   {
+    "compte": "211400",
+    "bien": "saintmaurice",
+    "valeur": 34572
+   }
+  ],
+  "sousTotaux": {
+   "213000": {
+    "valeur": 20370,
+    "amortDebut": 5371.83,
+    "dotation": 913,
+    "amortFin": 6284.83
+   },
+   "213100": {
+    "valeur": 40400,
+    "amortDebut": 8531.33,
+    "dotation": 1517,
+    "amortFin": 10048.33
+   },
+   "213200": {
+    "valeur": 31895,
+    "amortDebut": 5705.45,
+    "dotation": 1254,
+    "amortFin": 6959.45
+   },
+   "213300": {
+    "valeur": 31460,
+    "amortDebut": 3533.21,
+    "dotation": 1095,
+    "amortFin": 4628.21
+   },
+   "213400": {
+    "valeur": 30235,
+    "amortDebut": 0,
+    "dotation": 1012.47,
+    "amortFin": 1012.47
+   },
+   "218100": {
+    "valeur": 2480,
+    "amortDebut": 2067.72,
+    "dotation": 174,
+    "amortFin": 2241.72
+   },
+   "218110": {
+    "valeur": 2330,
+    "amortDebut": 1520,
+    "dotation": 72.9,
+    "amortFin": 1592.9
+   },
+   "218120": {
+    "valeur": 12240,
+    "amortDebut": 6523.18,
+    "dotation": 2127,
+    "amortFin": 8650.18
+   },
+   "218130": {
+    "valeur": 3525,
+    "amortDebut": 2272,
+    "dotation": 705,
+    "amortFin": 2977
+   },
+   "218140": {
+    "valeur": 10215,
+    "amortDebut": 0,
+    "dotation": 456.95,
+    "amortFin": 456.95
+   },
+   "218400": {
+    "valeur": 30735,
+    "amortDebut": 28815.8,
+    "dotation": 800,
+    "amortFin": 29615.8
+   },
+   "218410": {
+    "valeur": 4522,
+    "amortDebut": 2142,
+    "dotation": 238,
+    "amortFin": 2380
+   },
+   "218420": {
+    "valeur": 9110,
+    "amortDebut": 5860.08,
+    "dotation": 1808.82,
+    "amortFin": 7668.9
+   },
+   "218430": {
+    "valeur": 16590,
+    "amortDebut": 8476.86,
+    "dotation": 3232.27,
+    "amortFin": 11709.13
+   }
+  },
+  "lignes": [
+   {
+    "numero": "EX0001",
+    "compte": "213000",
+    "bien": "arles",
+    "nature": "construction",
+    "debut": "2019-02-12",
+    "designation": "Composant exemple 1",
+    "valeur": 3125,
+    "duree": 25,
+    "amortDebut": 735.76,
+    "dotation": 125,
+    "amortFin": 860.76
+   },
+   {
+    "numero": "EX0002",
+    "compte": "213000",
+    "bien": "arles",
+    "nature": "construction",
+    "debut": "2019-02-10",
+    "designation": "Composant exemple 2",
+    "valeur": 7350,
+    "duree": 25,
+    "amortDebut": 1732.15,
+    "dotation": 294,
+    "amortFin": 2026.15
+   },
+   {
+    "numero": "EX0003",
+    "compte": "213000",
+    "bien": "arles",
+    "nature": "construction",
+    "debut": "2019-02-26",
+    "designation": "Composant exemple 3",
+    "valeur": 2160,
+    "duree": 15,
+    "amortDebut": 842,
+    "dotation": 144,
+    "amortFin": 986
+   },
+   {
+    "numero": "EX0004",
+    "compte": "213000",
+    "bien": "arles",
+    "nature": "construction",
+    "debut": "2019-02-12",
+    "designation": "Composant exemple 4",
+    "valeur": 4185,
+    "duree": 15,
+    "amortDebut": 1642.23,
+    "dotation": 279,
+    "amortFin": 1921.23
+   },
+   {
+    "numero": "EX0005",
+    "compte": "213000",
+    "bien": "arles",
+    "nature": "construction",
+    "debut": "2019-02-03",
+    "designation": "Composant exemple 5",
+    "valeur": 3550,
+    "duree": 50,
+    "amortDebut": 419.69,
+    "dotation": 71,
+    "amortFin": 490.69
+   },
+   {
+    "numero": "EX0006",
+    "compte": "213100",
+    "bien": "lehavre",
+    "nature": "construction",
+    "debut": "2019-05-12",
+    "designation": "Composant exemple 6",
+    "valeur": 9225,
+    "duree": 25,
+    "amortDebut": 2079.73,
+    "dotation": 369,
+    "amortFin": 2448.73
+   },
+   {
+    "numero": "EX0007",
+    "compte": "213100",
+    "bien": "lehavre",
+    "nature": "construction",
+    "debut": "2019-05-24",
+    "designation": "Composant exemple 7",
+    "valeur": 6100,
+    "duree": 25,
+    "amortDebut": 1367.08,
+    "dotation": 244,
+    "amortFin": 1611.08
+   },
+   {
+    "numero": "EX0008",
+    "compte": "213100",
+    "bien": "lehavre",
+    "nature": "construction",
+    "debut": "2019-05-19",
+    "designation": "Composant exemple 8",
+    "valeur": 5490,
+    "duree": 15,
+    "amortDebut": 2055.7,
+    "dotation": 366,
+    "amortFin": 2421.7
+   },
+   {
+    "numero": "EX0009",
+    "compte": "213100",
+    "bien": "lehavre",
+    "nature": "construction",
+    "debut": "2019-05-10",
+    "designation": "Composant exemple 9",
+    "valeur": 3135,
+    "duree": 15,
+    "amortDebut": 1179.11,
+    "dotation": 209,
+    "amortFin": 1388.11
+   },
+   {
+    "numero": "EX0010",
+    "compte": "213100",
+    "bien": "lehavre",
+    "nature": "construction",
+    "debut": "2019-05-17",
+    "designation": "Composant exemple 10",
+    "valeur": 16450,
+    "duree": 50,
+    "amortDebut": 1849.71,
+    "dotation": 329,
+    "amortFin": 2178.71
+   },
+   {
+    "numero": "EX0011",
+    "compte": "213200",
+    "bien": "courbevoie",
+    "nature": "construction",
+    "debut": "2020-06-03",
+    "designation": "Composant exemple 11",
+    "valeur": 8375,
+    "duree": 25,
+    "amortDebut": 1533.56,
+    "dotation": 335,
+    "amortFin": 1868.56
+   },
+   {
+    "numero": "EX0012",
+    "compte": "213200",
+    "bien": "courbevoie",
+    "nature": "construction",
+    "debut": "2020-06-16",
+    "designation": "Composant exemple 12",
+    "valeur": 2725,
+    "duree": 25,
+    "amortDebut": 495.04,
+    "dotation": 109,
+    "amortFin": 604.04
+   },
+   {
+    "numero": "EX0013",
+    "compte": "213200",
+    "bien": "courbevoie",
+    "nature": "construction",
+    "debut": "2020-06-10",
+    "designation": "Composant exemple 13",
+    "valeur": 3825,
+    "duree": 15,
+    "amortDebut": 1162.38,
+    "dotation": 255,
+    "amortFin": 1417.38
+   },
+   {
+    "numero": "EX0014",
+    "compte": "213200",
+    "bien": "courbevoie",
+    "nature": "construction",
+    "debut": "2020-06-24",
+    "designation": "Composant exemple 14",
+    "valeur": 4620,
+    "duree": 15,
+    "amortDebut": 1391.99,
+    "dotation": 308,
+    "amortFin": 1699.99
+   },
+   {
+    "numero": "EX0015",
+    "compte": "213200",
+    "bien": "courbevoie",
+    "nature": "construction",
+    "debut": "2020-06-15",
+    "designation": "Composant exemple 15",
+    "valeur": 12350,
+    "duree": 50,
+    "amortDebut": 1122.48,
+    "dotation": 247,
+    "amortFin": 1369.48
+   },
+   {
+    "numero": "EX0016",
+    "compte": "213300",
+    "bien": "montevrain",
+    "nature": "construction",
+    "debut": "2021-10-01",
+    "designation": "Composant exemple 16",
+    "valeur": 5550,
+    "duree": 25,
+    "amortDebut": 721.5,
+    "dotation": 222,
+    "amortFin": 943.5
+   },
+   {
+    "numero": "EX0017",
+    "compte": "213300",
+    "bien": "montevrain",
+    "nature": "construction",
+    "debut": "2021-10-06",
+    "designation": "Composant exemple 17",
+    "valeur": 5700,
+    "duree": 25,
+    "amortDebut": 737.83,
+    "dotation": 228,
+    "amortFin": 965.83
+   },
+   {
+    "numero": "EX0018",
+    "compte": "213300",
+    "bien": "montevrain",
+    "nature": "construction",
+    "debut": "2021-10-13",
+    "designation": "Composant exemple 18",
+    "valeur": 1860,
+    "duree": 15,
+    "amortDebut": 398.87,
+    "dotation": 124,
+    "amortFin": 522.87
+   },
+   {
+    "numero": "EX0019",
+    "compte": "213300",
+    "bien": "montevrain",
+    "nature": "construction",
+    "debut": "2021-10-24",
+    "designation": "Composant exemple 19",
+    "valeur": 3300,
+    "duree": 15,
+    "amortDebut": 700.94,
+    "dotation": 220,
+    "amortFin": 920.94
+   },
+   {
+    "numero": "EX0020",
+    "compte": "213300",
+    "bien": "montevrain",
+    "nature": "construction",
+    "debut": "2021-10-06",
+    "designation": "Composant exemple 20",
+    "valeur": 15050,
+    "duree": 50,
+    "amortDebut": 974.07,
+    "dotation": 301,
+    "amortFin": 1275.07
+   },
+   {
+    "numero": "EX0021",
+    "compte": "213400",
+    "bien": "saintmaurice",
+    "nature": "construction",
+    "debut": "2025-01-18",
+    "designation": "Composant exemple 21",
+    "valeur": 9950,
+    "duree": 25,
+    "amortDebut": 0,
+    "dotation": 379.21,
+    "amortFin": 379.21
+   },
+   {
+    "numero": "EX0022",
+    "compte": "213400",
+    "bien": "saintmaurice",
+    "nature": "construction",
+    "debut": "2025-01-19",
+    "designation": "Composant exemple 22",
+    "valeur": 5535,
+    "duree": 15,
+    "amortDebut": 0,
+    "dotation": 350.55,
+    "amortFin": 350.55
+   },
+   {
+    "numero": "EX0023",
+    "compte": "213400",
+    "bien": "saintmaurice",
+    "nature": "construction",
+    "debut": "2025-01-16",
+    "designation": "Composant exemple 23",
+    "valeur": 14750,
+    "duree": 50,
+    "amortDebut": 0,
+    "dotation": 282.71,
+    "amortFin": 282.71
+   },
+   {
+    "numero": "EX0024",
+    "compte": "218100",
+    "bien": "arles",
+    "nature": "agencements",
+    "debut": "2019-02-27",
+    "designation": "Composant exemple 24",
+    "valeur": 1610,
+    "duree": 5,
+    "amortDebut": 1610,
+    "dotation": 0,
+    "amortFin": 1610
+   },
+   {
+    "numero": "EX0025",
+    "compte": "218100",
+    "bien": "arles",
+    "nature": "agencements",
+    "debut": "2022-05-14",
+    "designation": "Composant exemple 25",
+    "valeur": 870,
+    "duree": 5,
+    "amortDebut": 457.72,
+    "dotation": 174,
+    "amortFin": 631.72
+   },
+   {
+    "numero": "EX0026",
+    "compte": "218110",
+    "bien": "lehavre",
+    "nature": "agencements",
+    "debut": "2019-05-10",
+    "designation": "Composant exemple 26",
+    "valeur": 1520,
+    "duree": 5,
+    "amortDebut": 1520,
+    "dotation": 0,
+    "amortFin": 1520
+   },
+   {
+    "numero": "EX0027",
+    "compte": "218110",
+    "bien": "lehavre",
+    "nature": "agencements",
+    "debut": "2025-07-19",
+    "designation": "Composant exemple 27",
+    "valeur": 810,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 72.9,
+    "amortFin": 72.9
+   },
+   {
+    "numero": "EX0028",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2021-04-27",
+    "designation": "Composant exemple 28",
+    "valeur": 830,
+    "duree": 5,
+    "amortDebut": 610.51,
+    "dotation": 166,
+    "amortFin": 776.51
+   },
+   {
+    "numero": "EX0029",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2021-04-12",
+    "designation": "Composant exemple 29",
+    "valeur": 1690,
+    "duree": 5,
+    "amortDebut": 1257.17,
+    "dotation": 338,
+    "amortFin": 1595.17
+   },
+   {
+    "numero": "EX0030",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2021-04-04",
+    "designation": "Composant exemple 30",
+    "valeur": 935,
+    "duree": 5,
+    "amortDebut": 699.69,
+    "dotation": 187,
+    "amortFin": 886.69
+   },
+   {
+    "numero": "EX0031",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2021-09-15",
+    "designation": "Composant exemple 31",
+    "valeur": 1655,
+    "duree": 5,
+    "amortDebut": 1090.46,
+    "dotation": 331,
+    "amortFin": 1421.46
+   },
+   {
+    "numero": "EX0032",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2021-10-15",
+    "designation": "Composant exemple 32",
+    "valeur": 1890,
+    "duree": 5,
+    "amortDebut": 1213.8,
+    "dotation": 378,
+    "amortFin": 1591.8
+   },
+   {
+    "numero": "EX0033",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2021-10-23",
+    "designation": "Composant exemple 33",
+    "valeur": 1170,
+    "duree": 5,
+    "amortDebut": 746.2,
+    "dotation": 234,
+    "amortFin": 980.2
+   },
+   {
+    "numero": "EX0034",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2022-03-11",
+    "designation": "Composant exemple 34",
+    "valeur": 860,
+    "duree": 5,
+    "amortDebut": 482.56,
+    "dotation": 172,
+    "amortFin": 654.56
+   },
+   {
+    "numero": "EX0035",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2023-03-11",
+    "designation": "Composant exemple 35",
+    "valeur": 1840,
+    "duree": 10,
+    "amortDebut": 332.22,
+    "dotation": 184,
+    "amortFin": 516.22
+   },
+   {
+    "numero": "EX0036",
+    "compte": "218120",
+    "bien": "courbevoie",
+    "nature": "agencements",
+    "debut": "2024-05-03",
+    "designation": "Composant exemple 36",
+    "valeur": 1370,
+    "duree": 10,
+    "amortDebut": 90.57,
+    "dotation": 137,
+    "amortFin": 227.57
+   },
+   {
+    "numero": "EX0037",
+    "compte": "218130",
+    "bien": "montevrain",
+    "nature": "agencements",
+    "debut": "2021-10-09",
+    "designation": "Composant exemple 37",
+    "valeur": 1345,
+    "duree": 5,
+    "amortDebut": 868.27,
+    "dotation": 269,
+    "amortFin": 1137.27
+   },
+   {
+    "numero": "EX0038",
+    "compte": "218130",
+    "bien": "montevrain",
+    "nature": "agencements",
+    "debut": "2021-10-24",
+    "designation": "Composant exemple 38",
+    "valeur": 305,
+    "duree": 5,
+    "amortDebut": 194.35,
+    "dotation": 61,
+    "amortFin": 255.35
+   },
+   {
+    "numero": "EX0039",
+    "compte": "218130",
+    "bien": "montevrain",
+    "nature": "agencements",
+    "debut": "2021-10-10",
+    "designation": "Composant exemple 39",
+    "valeur": 1875,
+    "duree": 5,
+    "amortDebut": 1209.38,
+    "dotation": 375,
+    "amortFin": 1584.38
+   },
+   {
+    "numero": "EX0040",
+    "compte": "218140",
+    "bien": "saintmaurice",
+    "nature": "agencements",
+    "debut": "2025-01-23",
+    "designation": "Composant exemple 40",
+    "valeur": 7350,
+    "duree": 25,
+    "amortDebut": 0,
+    "dotation": 276.03,
+    "amortFin": 276.03
+   },
+   {
+    "numero": "EX0041",
+    "compte": "218140",
+    "bien": "saintmaurice",
+    "nature": "agencements",
+    "debut": "2025-01-20",
+    "designation": "Composant exemple 41",
+    "valeur": 2865,
+    "duree": 15,
+    "amortDebut": 0,
+    "dotation": 180.92,
+    "amortFin": 180.92
+   },
+   {
+    "numero": "EX0042",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-03-26",
+    "designation": "Composant exemple 42",
+    "valeur": 1330,
+    "duree": 5,
+    "amortDebut": 1330,
+    "dotation": 0,
+    "amortFin": 1330
+   },
+   {
+    "numero": "EX0043",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-04-06",
+    "designation": "Composant exemple 43",
+    "valeur": 1485,
+    "duree": 5,
+    "amortDebut": 1485,
+    "dotation": 0,
+    "amortFin": 1485
+   },
+   {
+    "numero": "EX0044",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-04-17",
+    "designation": "Composant exemple 44",
+    "valeur": 460,
+    "duree": 5,
+    "amortDebut": 460,
+    "dotation": 0,
+    "amortFin": 460
+   },
+   {
+    "numero": "EX0045",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-04-26",
+    "designation": "Composant exemple 45",
+    "valeur": 1250,
+    "duree": 5,
+    "amortDebut": 1250,
+    "dotation": 0,
+    "amortFin": 1250
+   },
+   {
+    "numero": "EX0046",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-04-20",
+    "designation": "Composant exemple 46",
+    "valeur": 615,
+    "duree": 5,
+    "amortDebut": 615,
+    "dotation": 0,
+    "amortFin": 615
+   },
+   {
+    "numero": "EX0047",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-10-21",
+    "designation": "Composant exemple 47",
+    "valeur": 445,
+    "duree": 5,
+    "amortDebut": 445,
+    "dotation": 0,
+    "amortFin": 445
+   },
+   {
+    "numero": "EX0048",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-10-13",
+    "designation": "Composant exemple 48",
+    "valeur": 1840,
+    "duree": 5,
+    "amortDebut": 1840,
+    "dotation": 0,
+    "amortFin": 1840
+   },
+   {
+    "numero": "EX0049",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-10-25",
+    "designation": "Composant exemple 49",
+    "valeur": 1075,
+    "duree": 5,
+    "amortDebut": 1075,
+    "dotation": 0,
+    "amortFin": 1075
+   },
+   {
+    "numero": "EX0050",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-10-07",
+    "designation": "Composant exemple 50",
+    "valeur": 525,
+    "duree": 5,
+    "amortDebut": 525,
+    "dotation": 0,
+    "amortFin": 525
+   },
+   {
+    "numero": "EX0051",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-10-12",
+    "designation": "Composant exemple 51",
+    "valeur": 1545,
+    "duree": 5,
+    "amortDebut": 1545,
+    "dotation": 0,
+    "amortFin": 1545
+   },
+   {
+    "numero": "EX0052",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-23",
+    "designation": "Composant exemple 52",
+    "valeur": 1980,
+    "duree": 5,
+    "amortDebut": 1980,
+    "dotation": 0,
+    "amortFin": 1980
+   },
+   {
+    "numero": "EX0053",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-22",
+    "designation": "Composant exemple 53",
+    "valeur": 780,
+    "duree": 5,
+    "amortDebut": 780,
+    "dotation": 0,
+    "amortFin": 780
+   },
+   {
+    "numero": "EX0054",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-11",
+    "designation": "Composant exemple 54",
+    "valeur": 1210,
+    "duree": 5,
+    "amortDebut": 1210,
+    "dotation": 0,
+    "amortFin": 1210
+   },
+   {
+    "numero": "EX0055",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-18",
+    "designation": "Composant exemple 55",
+    "valeur": 105,
+    "duree": 5,
+    "amortDebut": 105,
+    "dotation": 0,
+    "amortFin": 105
+   },
+   {
+    "numero": "EX0056",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-08",
+    "designation": "Composant exemple 56",
+    "valeur": 1345,
+    "duree": 5,
+    "amortDebut": 1345,
+    "dotation": 0,
+    "amortFin": 1345
+   },
+   {
+    "numero": "EX0057",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-03",
+    "designation": "Composant exemple 57",
+    "valeur": 705,
+    "duree": 5,
+    "amortDebut": 705,
+    "dotation": 0,
+    "amortFin": 705
+   },
+   {
+    "numero": "EX0058",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-14",
+    "designation": "Composant exemple 58",
+    "valeur": 440,
+    "duree": 5,
+    "amortDebut": 440,
+    "dotation": 0,
+    "amortFin": 440
+   },
+   {
+    "numero": "EX0059",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-22",
+    "designation": "Composant exemple 59",
+    "valeur": 1540,
+    "duree": 5,
+    "amortDebut": 1540,
+    "dotation": 0,
+    "amortFin": 1540
+   },
+   {
+    "numero": "EX0060",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-05",
+    "designation": "Composant exemple 60",
+    "valeur": 360,
+    "duree": 5,
+    "amortDebut": 360,
+    "dotation": 0,
+    "amortFin": 360
+   },
+   {
+    "numero": "EX0061",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-04",
+    "designation": "Composant exemple 61",
+    "valeur": 1805,
+    "duree": 5,
+    "amortDebut": 1805,
+    "dotation": 0,
+    "amortFin": 1805
+   },
+   {
+    "numero": "EX0062",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-03",
+    "designation": "Composant exemple 62",
+    "valeur": 1985,
+    "duree": 5,
+    "amortDebut": 1985,
+    "dotation": 0,
+    "amortFin": 1985
+   },
+   {
+    "numero": "EX0063",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-13",
+    "designation": "Composant exemple 63",
+    "valeur": 1030,
+    "duree": 5,
+    "amortDebut": 1030,
+    "dotation": 0,
+    "amortFin": 1030
+   },
+   {
+    "numero": "EX0064",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-09",
+    "designation": "Composant exemple 64",
+    "valeur": 1055,
+    "duree": 5,
+    "amortDebut": 1055,
+    "dotation": 0,
+    "amortFin": 1055
+   },
+   {
+    "numero": "EX0065",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2019-11-04",
+    "designation": "Composant exemple 65",
+    "valeur": 1825,
+    "duree": 5,
+    "amortDebut": 1825,
+    "dotation": 0,
+    "amortFin": 1825
+   },
+   {
+    "numero": "EX0066",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2022-05-07",
+    "designation": "Composant exemple 66",
+    "valeur": 1505,
+    "duree": 5,
+    "amortDebut": 797.65,
+    "dotation": 301,
+    "amortFin": 1098.65
+   },
+   {
+    "numero": "EX0067",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2022-05-02",
+    "designation": "Composant exemple 67",
+    "valeur": 1470,
+    "duree": 5,
+    "amortDebut": 783.18,
+    "dotation": 294,
+    "amortFin": 1077.18
+   },
+   {
+    "numero": "EX0068",
+    "compte": "218400",
+    "bien": "arles",
+    "nature": "mobilier",
+    "debut": "2022-07-23",
+    "designation": "Composant exemple 68",
+    "valeur": 1025,
+    "duree": 5,
+    "amortDebut": 499.97,
+    "dotation": 205,
+    "amortFin": 704.97
+   },
+   {
+    "numero": "EX0069",
+    "compte": "218410",
+    "bien": "lehavre",
+    "nature": "mobilier",
+    "debut": "2019-05-19",
+    "designation": "Composant exemple 69",
+    "valeur": 1230,
+    "duree": 5,
+    "amortDebut": 1230,
+    "dotation": 0,
+    "amortFin": 1230
+   },
+   {
+    "numero": "EX0070",
+    "compte": "218410",
+    "bien": "lehavre",
+    "nature": "mobilier",
+    "debut": "2021-11-11",
+    "designation": "Composant exemple 70",
+    "valeur": 912,
+    "duree": 3,
+    "amortDebut": 912,
+    "dotation": 0,
+    "amortFin": 912
+   },
+   {
+    "numero": "EX0071",
+    "compte": "218410",
+    "bien": "lehavre",
+    "nature": "mobilier",
+    "debut": "2025-07-01",
+    "designation": "Composant exemple 71",
+    "valeur": 725,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 72.5,
+    "amortFin": 72.5
+   },
+   {
+    "numero": "EX0072",
+    "compte": "218410",
+    "bien": "lehavre",
+    "nature": "mobilier",
+    "debut": "2025-07-01",
+    "designation": "Composant exemple 72",
+    "valeur": 1655,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 165.5,
+    "amortFin": 165.5
+   },
+   {
+    "numero": "EX0073",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-04-05",
+    "designation": "Composant exemple 73",
+    "valeur": 1600,
+    "duree": 5,
+    "amortDebut": 1196.44,
+    "dotation": 320,
+    "amortFin": 1516.44
+   },
+   {
+    "numero": "EX0074",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-09-21",
+    "designation": "Composant exemple 74",
+    "valeur": 1790,
+    "duree": 5,
+    "amortDebut": 1173.44,
+    "dotation": 358,
+    "amortFin": 1531.44
+   },
+   {
+    "numero": "EX0075",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-09-03",
+    "designation": "Composant exemple 75",
+    "valeur": 1280,
+    "duree": 5,
+    "amortDebut": 851.91,
+    "dotation": 256,
+    "amortFin": 1107.91
+   },
+   {
+    "numero": "EX0076",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-09-14",
+    "designation": "Composant exemple 76",
+    "valeur": 400,
+    "duree": 5,
+    "amortDebut": 263.78,
+    "dotation": 80,
+    "amortFin": 343.78
+   },
+   {
+    "numero": "EX0077",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-09-06",
+    "designation": "Composant exemple 77",
+    "valeur": 1040,
+    "duree": 5,
+    "amortDebut": 690.44,
+    "dotation": 208,
+    "amortFin": 898.44
+   },
+   {
+    "numero": "EX0078",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-10-26",
+    "designation": "Composant exemple 78",
+    "valeur": 1210,
+    "duree": 5,
+    "amortDebut": 769.69,
+    "dotation": 242,
+    "amortFin": 1011.69
+   },
+   {
+    "numero": "EX0079",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2021-10-16",
+    "designation": "Composant exemple 79",
+    "valeur": 1425,
+    "duree": 5,
+    "amortDebut": 914.38,
+    "dotation": 285,
+    "amortFin": 1199.38
+   },
+   {
+    "numero": "EX0080",
+    "compte": "218420",
+    "bien": "courbevoie",
+    "nature": "mobilier",
+    "debut": "2025-03-06",
+    "designation": "Composant exemple 80",
+    "valeur": 365,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 59.82,
+    "amortFin": 59.82
+   },
+   {
+    "numero": "EX0081",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-22",
+    "designation": "Composant exemple 81",
+    "valeur": 1850,
+    "duree": 5,
+    "amortDebut": 1180.92,
+    "dotation": 370,
+    "amortFin": 1550.92
+   },
+   {
+    "numero": "EX0082",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-24",
+    "designation": "Composant exemple 82",
+    "valeur": 1885,
+    "duree": 5,
+    "amortDebut": 1201.16,
+    "dotation": 377,
+    "amortFin": 1578.16
+   },
+   {
+    "numero": "EX0083",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-17",
+    "designation": "Composant exemple 83",
+    "valeur": 1535,
+    "duree": 5,
+    "amortDebut": 984.11,
+    "dotation": 307,
+    "amortFin": 1291.11
+   },
+   {
+    "numero": "EX0084",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-03",
+    "designation": "Composant exemple 84",
+    "valeur": 1065,
+    "duree": 5,
+    "amortDebut": 691.07,
+    "dotation": 213,
+    "amortFin": 904.07
+   },
+   {
+    "numero": "EX0085",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-23",
+    "designation": "Composant exemple 85",
+    "valeur": 1735,
+    "duree": 5,
+    "amortDebut": 1106.54,
+    "dotation": 347,
+    "amortFin": 1453.54
+   },
+   {
+    "numero": "EX0086",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-22",
+    "designation": "Composant exemple 86",
+    "valeur": 1690,
+    "duree": 5,
+    "amortDebut": 1078.78,
+    "dotation": 338,
+    "amortFin": 1416.78
+   },
+   {
+    "numero": "EX0087",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-15",
+    "designation": "Composant exemple 87",
+    "valeur": 1755,
+    "duree": 5,
+    "amortDebut": 1127.1,
+    "dotation": 351,
+    "amortFin": 1478.1
+   },
+   {
+    "numero": "EX0088",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-06",
+    "designation": "Composant exemple 88",
+    "valeur": 1045,
+    "duree": 5,
+    "amortDebut": 676.35,
+    "dotation": 209,
+    "amortFin": 885.35
+   },
+   {
+    "numero": "EX0089",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-16",
+    "designation": "Composant exemple 89",
+    "valeur": 300,
+    "duree": 5,
+    "amortDebut": 192.5,
+    "dotation": 60,
+    "amortFin": 252.5
+   },
+   {
+    "numero": "EX0090",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2021-10-27",
+    "designation": "Composant exemple 90",
+    "valeur": 375,
+    "duree": 5,
+    "amortDebut": 238.33,
+    "dotation": 75,
+    "amortFin": 313.33
+   },
+   {
+    "numero": "EX0091",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2025-01-07",
+    "designation": "Composant exemple 91",
+    "valeur": 610,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 119.97,
+    "amortFin": 119.97
+   },
+   {
+    "numero": "EX0092",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2025-01-10",
+    "designation": "Composant exemple 92",
+    "valeur": 865,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 168.68,
+    "amortFin": 168.68
+   },
+   {
+    "numero": "EX0093",
+    "compte": "218430",
+    "bien": "montevrain",
+    "nature": "mobilier",
+    "debut": "2025-03-17",
+    "designation": "Composant exemple 93",
+    "valeur": 1880,
+    "duree": 5,
+    "amortDebut": 0,
+    "dotation": 296.62,
+    "amortFin": 296.62
+   }
+  ]
+ },
+ "prixAchatHorsTerrainNote": "exemple inventé",
+ "reglesInitiales": [
+  {
+   "sujet": "Point réglé exemple : 5091 €",
+   "mots": [
+    "exemple un",
+    "point"
+   ],
+   "date": "2026-11-27",
+   "preuve": "exemple inventé",
+   "decision": "réglé"
+  },
+  {
+   "sujet": "Point assumé exemple",
+   "mots": [
+    "exemple deux"
+   ],
+   "date": "2026-12-02",
+   "preuve": "exemple inventé",
+   "decision": "assumé"
+  }
+ ],
+ "cashflow._banqueAttendue": "exemple inventé",
+ "cashflow._fraisGestionnaire": "exemple inventé",
+ "biens.id=lehavre.prixAchatHorsTerrain": 40400,
+ "biens.id=lehavre.prixAchatSource": {
+  "document": "exemple inventé",
+  "passage": "exemple inventé",
+  "prix": 68407,
+  "compteTerrain": "211100",
+  "terrain": 28007
+ },
+ "biens.id=montevrain.prixAchatHorsTerrain": 31460,
+ "biens.id=montevrain.prixAchatSource": {
+  "document": "exemple inventé",
+  "passage": "exemple inventé",
+  "prix": 59344,
+  "compteTerrain": "211300",
+  "terrain": 27884
+ },
+ "biens.id=saintmaurice.prixAchatHorsTerrain": 30235,
+ "biens.id=saintmaurice.prixAchatSource": {
+  "document": "exemple inventé",
+  "passage": "exemple inventé",
+  "nature": "exemple inventé",
+  "prix": 65561,
+  "compteTerrain": "211400",
+  "terrain": 34572,
+  "compteAgencements": "218140",
+  "agencements": 754,
+  "confirme": "exemple inventé"
+ },
+ "biens.id=arles.prixAchatHorsTerrain": 20370,
+ "biens.id=arles.prixAchatSource": {
+  "document": "exemple inventé",
+  "passage": "exemple inventé",
+  "prix": 58554,
+  "compteTerrain": "211000",
+  "terrain": 38184
+ },
+ "biens.id=courbevoie.prixAchatHorsTerrain": 31895,
+ "biens.id=courbevoie.prixAchatSource": {
+  "document": "exemple inventé",
+  "passage": "exemple inventé",
+  "prix": 59336,
+  "compteTerrain": "211200",
+  "terrain": 27441
+ },
+ "biens.id=montevrain.prets.fin=2025-12.source": "exemple inventé",
+ "biens.id=saintmaurice.prets.banque=BRED.assuranceSource": "exemple inventé",
+ "comptesPointes.compte=bunq Arles.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
+ "comptesPointes.compte=bunq Courbevoie.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
+ "comptesPointes.compte=bunq LeHavre.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
+ "comptesPointes.compte=bunq Montevrain.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé"
+}

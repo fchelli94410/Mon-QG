@@ -36,6 +36,65 @@
         "approbation.decisionsLues",
         "releves.regles.3.raison"
       ]
+    },
+    "lmnp.json": {
+      "empreinte": "57c6c16ad59e9441662107a9af015e5c3397578c7960d8fb6b0a776ff667c69c",
+      "chemins": [
+        "plaquettes",
+        "plaquettesCorrigees",
+        "deficitsParOrigine",
+        "cumulOuverture",
+        "deduitsHistorique",
+        "ecartsGrandLivreFEC",
+        "provisionsInitiales",
+        "copieTest",
+        "immobilisations",
+        "prixAchatHorsTerrainNote",
+        "reglesInitiales",
+        "cashflow._banqueAttendue",
+        "cashflow._fraisGestionnaire",
+        "biens.id=lehavre.prixAchatHorsTerrain",
+        "biens.id=lehavre.prixAchatSource",
+        "biens.id=montevrain.prixAchatHorsTerrain",
+        "biens.id=montevrain.prixAchatSource",
+        "biens.id=saintmaurice.prixAchatHorsTerrain",
+        "biens.id=saintmaurice.prixAchatSource",
+        "biens.id=arles.prixAchatHorsTerrain",
+        "biens.id=arles.prixAchatSource",
+        "biens.id=courbevoie.prixAchatHorsTerrain",
+        "biens.id=courbevoie.prixAchatSource",
+        "biens.id=montevrain.prets.fin=2025-12.source",
+        "biens.id=saintmaurice.prets.banque=BRED.assuranceSource",
+        "comptesPointes.compte=bunq Arles.preuveOuverture",
+        "comptesPointes.compte=bunq Courbevoie.preuveOuverture",
+        "comptesPointes.compte=bunq LeHavre.preuveOuverture",
+        "comptesPointes.compte=bunq Montevrain.preuveOuverture"
+      ]
+    },
+    "commun.json": {
+      "empreinte": "2d05093a1545830caa82226a19a5b72d98422253394cc3389ef40b573e4b7217",
+      "chemins": [
+        "base",
+        "ecartsExpliques"
+      ]
+    },
+    "decisions-ecarts.json": {
+      "empreinte": "87816b26d508bd1be695b377ed60c3e1d5ea664de0c8f387c8c3e6d5046efc18",
+      "chemins": [
+        "decisions"
+      ]
+    },
+    "pointage.json": {
+      "empreinte": "626e8cfb4c772003647577dcd9ebf031c4105901b5752765cc6dd83f12bd56b5",
+      "chemins": [
+        "entrees.horsLmnp"
+      ]
+    },
+    "tri.json": {
+      "empreinte": "7f05a00fb7e3eeeb9ec9ae2f981fcc1705a2ab41932e992f0fbace902e430b15",
+      "chemins": [
+        "regles"
+      ]
     }
   }
 }

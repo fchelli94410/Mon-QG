@@ -9,7 +9,8 @@
 //   - "{an}", "{an+1}", "{an-1}", "{aa}" dans une chaîne → chemin qui dépend de l'année (fonction de l'année)
 // Toute erreur de configuration arrête le chargement avec un message clair (jamais un écran faux en silence).
 import { createRequire } from 'node:module';
-import { poser, garder } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
+import { poser, garder, PRIVES } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
+export { siLu } from './_prive.js';
 const req = createRequire(import.meta.url);
 // Chemins écrits en entier (pas de gabarit) : l'outil de mise en ligne Vercel voit ainsi chaque fichier et l'embarque.
 const FICHIERS = {
@@ -137,7 +138,7 @@ function charger(fichier, verifier) {
   const c = compiler(lire(fichier), fichier);
   const e = verifier ? verifier(c) : [];
   if (e.length) throw new Error('Configuration invalide : ' + e.join(' ; '));
-  return c;
+  return garder(fichier, c);
 }
 /** T13 (07/12/2026) : qui est l'utilisateur (prénom, présentation, cabinet) : config/profil.json, jamais écrit dans le code. */
 export function verifierProfil(c) {
@@ -187,7 +188,7 @@ export const dossierProfil = (cle, an = '') => String(((PROFIL.dossiers || {})[c
 /** Le cabinet comptable de l'utilisateur, ou « le cabinet » s'il n'en a pas. */
 export function verifierTri(c) {
   const e = [];
-  if (!Array.isArray(c.regles)) e.push('tri.json › regles : liste attendue');
+  if (!Array.isArray(c.regles) && !(c.regles === null && PRIVES['tri.json'].chemins.includes('regles'))) e.push('tri.json › regles : liste attendue');
   for (const r of c.regles || []) if (!['IMMO', 'SOC', 'PRO', 'PERSO'].includes(r.dossier)) e.push(`tri.json : dossier inconnu « ${r.dossier} »`);
   for (const [k, v] of Object.entries(c.anciensDossiers || {})) if (!(v instanceof RegExp)) e.push(`tri.json › anciensDossiers.${k} : expression attendue`);
   return e;
@@ -230,7 +231,7 @@ export const societeDuCompte = (t) => SOCIETES_TENUES.find((x) => new RegExp(`^$
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js
 const chiffres = (fichier) => garder(fichier, compiler(lire(fichier), fichier));
 /** @typedef {'annee2025' | 'estimation' | 'liasse' | 'societe'} BlocsPrives */
-/** @type {typeof import('../config/commun.json')} */
+/** @type {Omit<typeof import('../config/commun.json'), 'base' | 'ecartsExpliques'> & { base: any, ecartsExpliques: any[] }} base et écarts : jeu privé (étape 72) */
 export const COMMUN = chiffres('commun.json');
 /** @type {Omit<typeof import('../config/fci.json'), BlocsPrives> & Record<BlocsPrives, any>} blocs null dans config/ : jeu privé (étape 72) */
 export const FCI = chiffres('fci.json');

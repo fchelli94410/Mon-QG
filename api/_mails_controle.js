@@ -8,13 +8,13 @@ import { DOSSIERS_CONNUS } from './_souvenirs.js';
 // corbeille, indésirables, brouillons, boîte d'envoi : un mail qui s'y trouve peut disparaître seul
 const A_PART = [...DOSSIERS_CONNUS.filter((k) => !['sentitems', 'inbox', 'archive'].includes(k)), 'outbox'];
 const LISTE = G + '/me/messages?';
-const FIXE = 'IdType="ImmutableId"';
+export const FIXE = 'IdType="ImmutableId"';
 /** Forme de l'identifiant qui ne change pas quand le mail change de dossier. */
 export const idFixeValable = (/** @type {any} */ id) => typeof id === 'string' && /^AAkA[\w=-]{20,}$/.test(id);
-const attendre = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
+export const attendre = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** Appel à Microsoft ; 429 et 5xx : redemandé après l'attente dite, dans la limite de `fin`. @param {string} at @param {string} url @param {any} [o] @param {number} [fin] */
-async function appel(at, url, o = {}, fin = Date.now() + 40000) {
+export async function appel(at, url, o = {}, fin = Date.now() + 40000) {
   for (;;) {
     const r = await fetch(url, { ...o, signal: AbortSignal.timeout(Math.max(1000, fin - Date.now())), headers: { Authorization: 'Bearer ' + at, Prefer: FIXE, ...(o.headers || {}) } }).catch(() => null);
     if (r && r.ok) { const d = await r.json().catch(() => null); if (d) return d; }

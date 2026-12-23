@@ -12,7 +12,7 @@ import { ecrituresLMNP, fecLMNP, grandLivre, balance, csvBalance, csvGrandLivre,
   compteCharge, nomFEC, statutPieces, piecesAnnee, construirePieces, lignesDossier, texteLiasse, dateEcriture, PLAN, opPiece,
   plaquettesDefinitives, comparerGrandLivre, points2042, texte2042, resumeComparaison, expliquerLiasseParFEC, expliquerGLParFEC } from '../api/_lmnp_pieces.js';
 import { pdfDepuisLignes, verifierPDF } from '../api/_export_pdf.js';
-import { testVraisPerso } from './aide-reglages-prives.js';
+import { testVraisLmnp, testVraisPerso } from './aide-reglages-prives.js';
 
 const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const obj = (/** @type {any[][]} */ v) => { const [h, ...l] = v; return l.map((x) => Object.fromEntries(h.map((c, k) => [c, x[k]]))); };
@@ -278,7 +278,7 @@ test('F5 : panne pendant la production : message générique au client, détail 
   assert.ok(vus.some((x) => /registre\.xlsx/.test(x)), 'détail gardé dans le journal du serveur');
 });
 
-test('M3 : recoupement L2 sur la liasse CORRIGÉE (référence D68) ; la liasse d’origine reste lisible dans la config', async () => {
+testVraisLmnp('M3 : recoupement L2 sur la liasse CORRIGÉE (référence D68) ; la liasse d’origine reste lisible dans la config', async () => {
   const { recoupementsLMNP } = await import('../api/_lmnp_recoupements.js');
   const ch = chiffres2026(), li = ch.liasse;
   const e = (/** @type {number} */ c) => Math.round(c / 100);
@@ -333,7 +333,7 @@ testD('D74 : sans FEC de l’an dernier, les à-nouveaux sont repris du journal 
   assert.match(e2.ecritures.find((x) => x.journal === 'AN').lib, /soldes du FEC 2025/);
 });
 
-test('D74 : déficit du registre sans année, réparti par année d’origine lue (config deficitsParOrigine) : cases 5GE / 5GF ; total différent = rien réparti', () => {
+testVraisLmnp('D74 : déficit du registre sans année, réparti par année d’origine lue (config deficitsParOrigine) : cases 5GE / 5GF ; total différent = rien réparti', () => {
   const liasse = { d2042: { '5NA': 0, '5NY': 0 } };
   const ch = { fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193700 }] } } };
   const orig = { repartition: { 2019: 14219, 2020: 7718 }, source: 'mail du cabinet' };

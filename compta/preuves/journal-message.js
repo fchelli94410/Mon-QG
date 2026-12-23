@@ -8,6 +8,8 @@ export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banqu
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/journal-plateformes.js
   'plateformes-en-erreur', 'plateformes-refusees', 'plateformes-incompletes',
+  // compta/preuves/journal-autre-profil.js
+  'autre-profil-en-erreur', 'autre-profil-refusees', 'autre-profil-incompletes',
   // compta/preuves/journal-gerants.js
   'gerants-en-erreur', 'gerants-refusees', 'gerants-incompletes', 'gerants-solde-inattendu',
   // compta/preuves/journal-conciergerie.js

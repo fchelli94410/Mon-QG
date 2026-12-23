@@ -1,0 +1,35 @@
+{
+ "decisions": [
+  {
+   "id": "exemple-taxe-2025",
+   "an": 2025,
+   "statut": "explique",
+   "regle": "exemple inventé : même taxe que l'avis payé, seule la date d'écriture diffère",
+   "source": "CGI art. 39 (exemple)",
+   "ecarts": [
+    {
+     "cle": "exemple:fec:1",
+     "montant": 123400
+    },
+    {
+     "cle": "exemple:piece:1",
+     "montant": 123400
+    }
+   ]
+  },
+  {
+   "id": "exemple-question-2025",
+   "an": 2025,
+   "statut": "a-prouver",
+   "chacun": true,
+   "regle": "exemple inventé : pièce à fournir avant tout jugement",
+   "source": "CGI art. 39 (exemple)",
+   "ecarts": [
+    {
+     "cle": "exemple:fec:2",
+     "montant": -5600
+    }
+   ]
+  }
+ ]
+}

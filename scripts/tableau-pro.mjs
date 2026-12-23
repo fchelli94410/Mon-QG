@@ -83,8 +83,15 @@ export function decisionsCompta(j = lireConfig('decisions-compta.json'), lire = 
  * @param {any} [journal] @param {any} [tableau] @param {any} [classement] */
 export function reglesTestees(journal = lireConfig('decisions-compta.json'), tableau = lireTableau('regles-choix.json'), classement = lireTableau('regles-classement.json')) {
   const liste = (/** @type {any} */ x) => (Array.isArray(x) ? x : []), lignes = liste(tableau && tableau.choix), choix = liste(journal && journal.choix), nb = liste(classement && classement.regles).length + liste(tableau && tableau.entites).length;
-  const ligne = (/** @type {any} */ c) => lignes.find((/** @type {any} */ l) => l && l.id === c.id && l.titre && Array.isArray(l.non_couvert));
-  const sans = choix.filter((c) => !ligne(c)).map((c) => c.id), partie = choix.filter((c) => ligne(c) && !(ligne(c).entiere === true && !ligne(c).non_couvert.length)).length;
+  // choix découpé en parties (lot 51h-journal) : une partie mal écrite ou aucun essai = sans test ; une partie sans code = en partie
+  const partieOk = (/** @type {any} */ p) => !!p && !!p.phrase && !!((p.titre && p.panne) || p.sans_code || p.hors_regle);
+  const etat = (/** @type {any} */ c) => {
+    const l = lignes.find((/** @type {any} */ x) => x && x.id === c.id);
+    if (!l) return 'sans';
+    if (l.parties !== undefined) return !liste(l.parties).some((p) => p && p.titre && p.panne) || !l.parties.every(partieOk) ? 'sans' : l.parties.some((/** @type {any} */ p) => p.sans_code) ? 'partie' : 'teste';
+    return !l.titre || !Array.isArray(l.non_couvert) ? 'sans' : l.entiere === true && !l.non_couvert.length ? 'teste' : 'partie';
+  };
+  const sans = choix.filter((c) => etat(c) === 'sans').map((c) => c.id), partie = choix.filter((c) => etat(c) === 'partie').length;
   return { id: '8', nom: 'Tests 0 échec et chaque règle compta testée', vert: choix.length > 0 && nb > 0 && !sans.length && !partie, valeur: `${nb} règles de classement testées ; choix comptables : ${choix.length - sans.length - partie} testés, ${partie} en partie, ${sans.length} sans test${sans.length ? ` (${sans.join(', ')})` : ''} ; hors config/decisions-ecarts.json`, source: 'recette + tests/regles-classement.json et tests/regles-choix.json' };
 }
 /** tableau règle ↔ test ; null si absent ou illisible @param {string} f */

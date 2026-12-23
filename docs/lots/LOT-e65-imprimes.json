@@ -1,0 +1,146 @@
+{
+  "lot": "e65-imprimes",
+  "auteur": "Claude, fil « Préparer les prochains calculs LMNP 2025 » (session 01VeurirYvpFAEeqZXUyurxi)",
+  "relecteur": "agent indépendant adf1275460ddc0f7c",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "1b20d0101335c8ea910406e8202bfa8a9a77dff5",
+  "relu": "bbdb67f889bc108eaf1c51a2ae67f11545d96ad6",
+  "rapport": "docs/lots/LOT-e65-imprimes-relecture.md",
+  "rapport_sha256": "ec6fe6c186ce2d9600bf385bc7340138b444b75831c04e509939e7f72b6a27b7",
+  "regles_comptables": "aucune : listes de cases d'imprimés officiels recopiées et recomptées, aucun calcul, taux ni montant",
+  "fin": {
+    "points": [
+      {
+        "demande": "À faire : la liste des cases, par programme et depuis ces PDF, pour CA3, 2572, DAS2, 2561, 2777 et 2042, avec source et total recompté.",
+        "fait": true,
+        "preuve": "config/imprimes-2026.json (574 cases, DAS2-I comptée pour un bénéficiaire) et config/cases-2042.json (1 279 cases), sources et empreintes des PDF écrites ; CA3 déjà faite (136 cases, lot e65-tva)"
+      },
+      {
+        "demande": "Pièges : les 2042 et 2044 marquées 2026 portent sur les revenus 2025 ; la notice 2777 est de 2024, ne t'en sers pas pour un taux ou une règle 2026 ; aucun imprimé marqué 2027 n'existe encore, donc écris clairement « modèle 2026, à revoir au millésime 2027 ».",
+        "fait": true,
+        "preuve": "revenus 2025 écrit pour la 2042 ; aucun taux de la notice 2777 ; statut « modèle 2026, à revoir au millésime 2027 » bloqué par le test ; seule exception, la DAS2, dont l'imprimé porte déjà 01-2027"
+      },
+      {
+        "demande": "Ne change pas config/fci.json, config/chelsy.json ni config/lmnp.json (étape 72 en cours).",
+        "fait": true,
+        "preuve": "git diff de la base au commit relu : ces trois fichiers n'y sont pas"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "FCI et Chelsy, relevé de solde 2572 de l'exercice 2026 déposé en 2027",
+        "fait": true,
+        "preuve": "mesures FCI et CHELSY 2572 : config/imprimes-2026.json, 106 cases, empreinte et statut recomptés (tests/mesures-2026.test.js)"
+      },
+      {
+        "cas": "2572 : lignes sans code (soldes antérieurs, sous-totaux, CRL, CES, CTM), ligne II-B08 à deux cases sans code, préfinancements 65, 67, 68, « dont UE ou EEE » 40",
+        "fait": true,
+        "preuve": "42 cases à code null du 2572, II-B08 en deux colonnes, 40, 65, 67 et 68 listés ; IMP-2 et IMP-3 ; relu à l'image"
+      },
+      {
+        "cas": "2572 : taux déjà imprimés et lignes de texte sans case (II-D02, III-A05, IV-A04, V-A08, VI-A06)",
+        "fait": true,
+        "preuve": "exclus du 2572-SD ; V-A03 colonne taux listée ; relu à l'image"
+      },
+      {
+        "cas": "2572 : imputation sur une échéance future présente deux fois (excédent à imputer, puis paiement de l'IS par une autre taxe)",
+        "fait": true,
+        "preuve": "ligne IEF du récapitulatif (3 cases) listée, imputation du cadre paiement dans les exclusions"
+      },
+      {
+        "cas": "DAS2 : aucun code imprimé, trois blocs identiques par page (verso du DAS2-T compris), n° de feuillet, total de la zone 8 absent du feuillet récapitulatif",
+        "fait": true,
+        "preuve": "DAS2-I : parBeneficiaire, 29 cases ; DAS2-T-SD : 5 totaux et 2 feuillets ; IMP-2 ; DAS2 seule citée par les mesures"
+      },
+      {
+        "cas": "2561 et 2561 bis : codes de cases à deux lettres à côté de renvois vers la 2042 (chiffre et deux lettres), parfois deux renvois pour une case",
+        "fait": true,
+        "preuve": "renvoi2042 séparé du code (31 renvois au 2561, 21 au 2561 bis), CP en porte deux ; contrôle hors dépôt égal"
+      },
+      {
+        "cas": "2561 : un « 2 » masqué collé au code KF dans le texte du PDF",
+        "fait": true,
+        "preuve": "code KF dans la liste ; neutralisation écrite dans controle-cases.py"
+      },
+      {
+        "cas": "2561 ter : 34 champs dans le fichier, 33 cases imprimées",
+        "fait": true,
+        "preuve": "33 cases et exclusion écrite ; contrôle : 34 champs = 33 + 1"
+      },
+      {
+        "cas": "2777 : lignes de conventions internationales sans code, quatre taux à remplir à la main, bases et impôts sous le même code, quatre totaux QR",
+        "fait": true,
+        "preuve": "IMP-3 : identifiants uniques, QR quatre fois, 7 colonnes taux ; lignes sans-code-1 à 10 à code null"
+      },
+      {
+        "cas": "2777 : seule la notice de 2024 existe",
+        "fait": true,
+        "preuve": "aucun taux dans config/imprimes-2026.json ; exclusion écrite ; relecture"
+      },
+      {
+        "cas": "2042 et annexes marquées 2026 : revenus 2025",
+        "fait": true,
+        "preuve": "IMP-1 : revenus 2025 et statut du millésime obligatoires"
+      },
+      {
+        "cas": "2042 : codes cités dans une phrase (1GB, 1AO, 2DH, 8TI, 7DB… dans la 2042 C et la RICI)",
+        "fait": true,
+        "preuve": "2042 C 202, RICI 485 : renvois en maigre non comptés ; deux relecteurs à l'image"
+      },
+      {
+        "cas": "2042 : même code devant plusieurs cases (5FA trois fois, 7QF et 7QH deux fois, F, G, X, Z deux fois en situation du foyer)",
+        "fait": true,
+        "preuve": "IMP-4 : répétitions figées (F, G, X, Z deux fois, 5FA trois fois, 7QF et 7QH deux fois)"
+      },
+      {
+        "cas": "2042 C et RICI : codes à trois lettres (RSE, RSF, RSH ; BDA à BDZ, BEA)",
+        "fait": true,
+        "preuve": "30 codes listés en page 1 de la 2042 C et de la RICI ; IMP-4 fige 53 et 27 cases pour ces pages"
+      },
+      {
+        "cas": "2042 C page 2 : quatre cadres « Report de la ligne 2DH, 2XX, 2VM, 2EE » sans code propre",
+        "fait": true,
+        "preuve": "exclusion écrite dans config/cases-2042.json"
+      },
+      {
+        "cas": "DAS2 : l'imprimé porte déjà l'édition 01-2027 (sommes versées en 2026)",
+        "fait": true,
+        "preuve": "edition 01-2027 et statut propre, IMP-1 ; à dire au coordinateur dans le compte rendu du lot"
+      },
+      {
+        "cas": "2777 : année du mois déclaré, année de l'acompte d'octobre et somme à rembourser",
+        "fait": true,
+        "preuve": "entete 5 cases, paiement 7 cases ; exclusions écrites ; IMP-2"
+      },
+      {
+        "cas": "0VA (tiers de confiance) utilisée par l'appli mais absente de l'imprimé papier",
+        "fait": true,
+        "preuve": "IMP-5 : 0VA dans les exceptions avec sa raison ; toute autre case manquante bloque"
+      },
+      {
+        "cas": "5NZ, citée par l'appli (config/perso.json, action 40) mais absente des quatre imprimés des revenus 2025, où le déficit de location meublée est en 5NY",
+        "fait": true,
+        "preuve": "IMP-5 : 5NZ dans les exceptions avec sa raison ; config/perso.json non modifié"
+      },
+      {
+        "cas": "Cases sans objet pour Franck (outre-mer, cinéma, capital-risque…)",
+        "fait": true,
+        "preuve": "toutes les cases gardées ; statut des mesures 2572 le dit"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "IMP-1 : aucune suite de 5 chiffres ; relecture : ni nom ni montant"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "IMP-1 à IMP-4 : échec qui nomme l'imprimé et la case ; pages comptées à l'image par deux relecteurs",
+      "service_sature": "sans objet : aucun appel réseau",
+      "donnee_absente": "controle-cases.py nomme un PDF absent ou différent (essayé par le relecteur) ; statut du millésime obligatoire ; formulaire remis en « aEcrire » : échec essayé"
+    },
+    "tests": "npm test par morceaux sur la fusion avec origin/recette (4cea0499), le 23/12/2026 : 8 545 tests, 8 344 réussis, 0 échec, 201 sautés (navigateur ou réglages absents ici) ; syntaxe, eslint, tsc et les sept programmes tests/*.mjs à 0",
+    "retour_arriere": "git revert bbdb67f8",
+    "controle_en_ligne": "rien à l'écran ni dans les robots : config et tests ; après mise en ligne, relancer node --test tests/imprimes-2026.test.js tests/mesures-2026.test.js sur main"
+  }
+}

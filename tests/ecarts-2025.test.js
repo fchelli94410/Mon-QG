@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseFEC, fusionProvisions } from '../api/_fec.js';
-import { persoBrut } from './aide-reglages-prives.js';
+import { configLue, persoBrut, testVraisLmnp } from './aide-reglages-prives.js';
 
 const ent = 'JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise';
 const ligne = (d, c, deb, cre) => `BQ\tBanque\t1\t${d}\t${c}\tx\t\t\t1\t${d}\tx\t${deb}\t${cre}\t\t\t${d}\t\t`;
@@ -22,8 +22,8 @@ test('provisions : une provision lue deux fois (FEC, liste connue, fichier) ne c
   assert.match(src, /provisionsN1 = fusionProvisions\(fusionProvisions\(/); // D260 : la même liste fusionnée sert à la reprise au 01/01 et au contrôle
 });
 
-test('2025 close : les écarts Montévrain ont leur cause écrite, et le FEC ne déclenche plus d\'alerte', () => {
-  const c = JSON.parse(fs.readFileSync(new URL('../config/commun.json', import.meta.url), 'utf8'));
+testVraisLmnp('2025 close : les écarts Montévrain ont leur cause écrite, et le FEC ne déclenche plus d\'alerte', () => {
+  const c = configLue('commun.json');
   const ex = c.ecartsExpliques.filter((e) => e.an === 2025);
   assert.deepEqual(ex.map((e) => e.ecart), [-101575, 3143, 17157]);
   for (const e of ex) { assert.ok(c.controles.some((x) => x.libelle === e.libelle)); assert.ok(e.cause.length > 20); }

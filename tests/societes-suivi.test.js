@@ -228,7 +228,7 @@ test('S6 rejeu 2025 : dépôt au greffe lu (source), date et certificat « à v�
   assert.equal(g.depot.etat, 'indice');
   assert.equal(g.ok, false, 'indice seul : jamais vert');
   assert.ok(g.points.some((p) => p.titre === 'Dépôt au greffe des comptes 2025 : à vérifier' && /certificat de dépôt/.test(p.detail)));
-  assert.match(g.depot.source, /infogreffe\.fr.*Chiffre d'affaires 2025 : 42 K€/);
+  assert.match(g.depot.source, /infogreffe\.fr.*chiffre d'affaires 2025 publié/);
   assert.deepEqual(g.depot.aVerifier, ['date du dépôt', 'certificat de dépôt du greffe']);
   assert.ok(!g.points.some((p) => /aucune preuve/.test(p.titre)));
   // sans preuve lue, après la date limite : point dit ; avant : rien

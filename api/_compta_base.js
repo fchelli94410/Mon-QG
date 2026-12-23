@@ -35,6 +35,7 @@ import { CLE_REPONSES, avecReponse } from '../compta/preuves/a-valider.js';
 import { jugerLignes, VERDICTS } from '../compta/preuves/verdicts.js'; import { contratsDesRegles } from './_compta_contrats.js';
 import { ecartsFec, STATUTS_ECARTS } from '../compta/preuves/ecarts.js';
 import { finAnnee } from '../compta/preuves/fin-annee.js';
+import { IMMOS_LMNP, EMPREINTE_IMMOS, DECISIONS_ECARTS } from './_brut.js'; // lot 25 : tableau des amortissements du cabinet, lu ligne à ligne
 import { BIENS_LMNP as BIENS_CFG, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js'; // lot A-5a-3 (M1) : définition partagée
 import { liasse2033B, ORDRE_STATUTS } from '../compta/preuves/liasse.js'; import { ecartsPourLiasse } from '../compta/preuves/annees.js';
 import { chercherFin, liasseFraiche, STATUTS_FIN } from './_compta_fin_table.js'; // lot A-5a-3 : table « fin » et fraîcheur de la liasse
@@ -54,11 +55,8 @@ export const LIBELLES_VENDEURS = req('../config/classement.json').libellesVendeu
 const CFG_CLASSEMENT = req('../config/classement.json');
 const SOURCES_INTER = req('../config/intermediaires.json').sources || [];
 const BIENS_LMNP = BIENS_CFG; // lot 23 (relecture 1) : noms des biens, jamais pris pour le nom d'un vendeur
-const DECISIONS_ECARTS = req('../config/decisions-ecarts.json').decisions || []; // lot 24 : décisions d'expert sur les écarts (règle + source)
-// lot 25 : tableau des amortissements du cabinet (lu ligne à ligne), journaux d'à-nouveaux, biens à quote-part non prouvée
-const IMMOS_LMNP = req('../config/lmnp.json').immobilisations || null;
+// lot 25 : journaux d'à-nouveaux, biens à quote-part non prouvée
 const JOURNAUX_OUVERTURE = req('../config/liasse_is.json').journauxOuverture || [];
-const EMPREINTE_IMMOS = createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).digest('hex');
 // lot 28 : règles comptes → cases du 2033-B (formulaire 2033-SD) et écarts inscrits des sources de l'étape 3
 const REGLES_LIASSE = req('../config/liasse_is.json');
 const REGLES_RESULTAT = REGLES_LIASSE.resultat || [];

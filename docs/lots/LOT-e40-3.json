@@ -1,0 +1,61 @@
+{
+  "lot": "e40-3",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 »",
+  "relecteur": "agent indépendant ad8d2d8a67748131f (sonnet, lecture seule)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ded9955b7559e1c3cefc21e4a72b06fbcc71c19e",
+  "relu": "43bb80fb43965db6ecc751320c84aa92ddd7a295",
+  "rapport": "docs/lots/LOT-e40-3-relecture.md",
+  "rapport_sha256": "f5ba0de244123e22750f0e1acba3a62be029aea6f668e464076b43491a433806",
+  "regles_comptables": "aucune : aucune règle ni aucun montant ne change ; une case absente des imprimés officiels des revenus 2025 sort d'une liste fermée de constat",
+  "fin": {
+    "points": [
+      {
+        "demande": "Signalé par le fil « Préparer les prochains calculs LMNP 2025 » : la case 5NZ, attendue par l'étape 40, n'existe sur aucun des quatre imprimés 2042 des revenus 2025 ; le déficit de location meublée y serait en 5NY. Vérifie-le toi-même sur les PDF officiels (2042 C PRO et sa notice), sur la déclaration 2025 déposée et sa rectificative du 30/11. Si c'est confirmé, corrige le code et le test en petit lot relu, et dis-moi si un montant affiché change. Aucune déclaration n'est à refaire.",
+        "fait": true,
+        "preuve": "Vérifié : aucun « 5NZ » dans les quatre imprimés 2042 ni la notice 2041-NOT des revenus 2025 (pdftotext, refait par les deux relecteurs) ; 2042 C PRO : déficit cas général en 5NY ; déclaration 2025 déposée en base : seule 5NA imprimée. Rectificative du 30/11 : NON vérifiée (aucun PDF rangé). Code et tests corrigés, relu « pro » ; aucun montant affiché ne change."
+      },
+      {
+        "demande": "Ce lot : retirer 5NZ de la liste fermée de l'action 40 (config/perso.json papiersFiscaux.declaration.actions.40), de la liste « en attente de l'étape 29 » du jeu « cases40 » (compta/faits/cases40.js, version cases40-v3), des textes du jeu et des tests (tests/e40-cases.test.js ; exception 5NZ de IMP-5 dans tests/imprimes-2026.test.js retirée)",
+        "fait": true,
+        "preuve": "commit 43bb80fb : config/perso.json, compta/faits/cases40.js (cases40-v3), tests/e40-cases.test.js, tests/imprimes-2026.test.js ; npm test 8 578 tests, 0 échec"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Déclaration 2025 déposée réelle : 5NA imprimée, ni 5NY ni 5NZ imprimées",
+        "fait": true,
+        "preuve": "E40-2 (tests/e40-cases.test.js) : ATTENTE_29 = 5NA, 5NY, pas_finie sans 5NZ ; E40-9 : 19 cases, 2 en attente, 18 à prouver sur les données inventées (une de moins qu'avant) ; nombre réel 2025 à constater en ligne (controle_en_ligne)"
+      },
+      {
+        "cas": "Exercice en déficit de location meublée non professionnelle : 5NY imprimée (déficit de l'exercice ; les déficits reportés sont en 5GA à 5GJ)",
+        "fait": true,
+        "preuve": "E40-2 : 5NA et 5NY à prouver « en attente de l'étape 29 » (ATTENTE_29 traité avant l'impression, cases40.js) ; pas d'essai propre avec 5NY imprimée (FAIBLE 2 du relecteur, antérieur au lot)"
+      },
+      {
+        "cas": "Ancienne déclaration (imprimé d'avant la suppression du centre de gestion agréé) qui imprime 5NZ",
+        "fait": true,
+        "preuve": "compta/faits/declaration.js:190 inchangé : case imprimée hors des listes 40 et 41 = « à classer » (vérifié par les deux relecteurs, lecture du code)"
+      },
+      {
+        "cas": "Rectificative du 30/11 pas rangée en PDF",
+        "fait": true,
+        "preuve": "rien changé dans la lecture : le jeu lit la déclaration déposée rangée ; rectificative non vérifiée, dit dans le compte rendu"
+      },
+      {
+        "cas": "Quelqu'un remet 5NZ dans config/perso.json",
+        "fait": true,
+        "preuve": "IMP-5 (tests/imprimes-2026.test.js) : exception 5NZ retirée, test vert ; 5NZ remise dans config/perso.json le ferait échouer (lecture du code par le relecteur, pas de mutation)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet, comme écrit dans la fiche de lancement : sans objet : aucune lecture nouvelle ; une déclaration illisible reste traitée comme avant (case illisible = à prouver)",
+      "service_sature": "sans objet, comme écrit dans la fiche de lancement : sans objet : aucun appel nouveau ; le jeu se recalcule au prochain passage du robot, l'ancien jeu reste si la base est en panne",
+      "donnee_absente": "sans objet, comme écrit dans la fiche de lancement : sans objet : liste fermée seulement ; déclaration absente = « rien à juger » comme avant"
+    },
+    "tests": "tests/e40-cases.test.js (E40-2, E40-9 mis à jour), tests/imprimes-2026.test.js (IMP-5 sans exception 5NZ) ; npm test complet 8 578 tests, 8 377 réussis, 0 échec, 201 sautés",
+    "retour_arriere": "git revert du commit 43bb80fb ; jeux en ajout seul",
+    "controle_en_ligne": "Après mise en ligne et passage du robot « Journal de banque » 2025 par le fil sécurité : lire la ligne « Cases de l'action 40 2025 » et le jeu « cases40 » 2025 actif, en lecture seule : une case de moins qu'avant (plus de 5NZ), 2 en attente de l'étape 29, version cases40-v3, aucun montant changé"
+  }
+}

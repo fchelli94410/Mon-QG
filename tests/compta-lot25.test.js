@@ -15,8 +15,8 @@ import { dotationTheorique } from '../api/_compta_plan_amortissement.js';
 import { chercherBase, rangerBanque } from '../api/_compta_base.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
-import { createRequire } from 'node:module';
-const IMMOS = createRequire(import.meta.url)('../config/lmnp.json').immobilisations;
+import { configLue } from './aide-reglages-prives.js';
+const IMMOS = configLue('lmnp.json').immobilisations;
 
 const I = {
   au: '2025-12-31',
