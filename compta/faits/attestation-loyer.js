@@ -19,7 +19,7 @@ const req = createRequire(import.meta.url);
 export const VERSION_ATTESTATION_LOYER = req('../../config/lecteurs.json').attestationloyer;
 const sha = (/** @type {string} */ x) => createHash('sha256').update(x).digest('hex');
 const MONTANT = '(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})*(?:,\\d\\d)?)';
-/** « 1 200,00 » → centimes ; « 50 » → centimes */
+/** montant imprimé (milliers séparés par une espace, décimales après la virgule) → centimes */
 const cts = (/** @type {string} */ s) => { const x = String(s).replace(/[ \u00a0\u202f]/g, ''); return x.includes(',') ? Number(x.replace(',', '')) : Number(x) * 100; };
 /** jj/mm/aaaa → aaaa-mm-jj si la date existe, sinon null */
 const iso = (/** @type {string} */ j, /** @type {string} */ m, /** @type {string} */ a) => {
