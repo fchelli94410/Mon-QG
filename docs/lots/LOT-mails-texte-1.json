@@ -147,6 +147,6 @@
   },
   "tests": "suite complète le 23/12/2026 : environ 8 170 réussis, 4 échecs dus au lot (taille de fichier, listes fermées, schéma), corrigés puis relancés à 0 échec, comme les fichiers touchés par les remarques (399 tests) ; tests .mjs à 0 erreur ; eslint et tsc à 0 erreur ; la recette relance tout",
   "retour_arriere": "git revert du lot ; textes d'origine dans l'archive chiffrée du passage de retrait",
-  "controle_en_ligne": "à faire après la mise en ligne : droits de la fonction lus en base, passage « allegement » et « retrait », nombres au journal comparés à la base"
+  "controle_en_ligne": "fait le 23/12/2026 : droits de la fonction lus en base ; passage 51322090103 réussi : 44 662 textes retirés, même nombre qu'à l'essai, aucune ligne perdue, 833 vieux mails non vus dans un dossier ordinaire gardés entiers ; archive gardée jusqu'au 23/03/2027"
  }
 }
