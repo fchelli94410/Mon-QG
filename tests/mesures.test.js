@@ -132,7 +132,7 @@ test('MES2 : 31 nuits inventées → 30 jours gardés, le 31e efface le 1er, lis
   assert.match(readFileSync(new URL('../api/_outils_journee.js', import.meta.url), 'utf8'), /mesures: await mesuresP/);
   const y = readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8');
   assert.match(y, /op=garde&quoi=mesures/);
-  assert.match(y, /-lt 21 \]/, 'au dernier passage du jour (21 h UTC)');
+  assert.doesNotMatch(y, /pas le dernier passage du jour/, 'C197 : un seul passage par jour, les compteurs à chaque fois');
   assert.match(readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), /u\.get\('quoi'\) === 'mesures' \? await \(await import\('\.\/_mesures\.js'\)\)\.mesuresServeur\(\)/);
 });
 

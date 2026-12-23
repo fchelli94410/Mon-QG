@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { valeurConnue, demandeDe, marquerConnuEtDemande, texteEcrit } from '../api/_gestion.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const perso = { annee2025: { sources: ['Declaration revenus 2025.pdf'], revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
 const gerant = { id: 'gerant', mots: /2042.?c.?pro|revenus? (de|du) g[ée]rant/i, connu: '1GB' };
@@ -105,7 +106,7 @@ test('avis d’impôt rangé mais jamais lu : signalé « à lire » ; lu, d’u
 
 // D132 (P10 relu) : l'année close refaite par l'appli sort seulement les chiffres refaits sans écart ; avance, acomptes,
 // remboursement et RFR de l'avis restent à relire (le rejeu ne les prouve pas)
-test('les avis déjà rangés (2021 à 2025) ont leurs chiffres dans perso.json, mais non vérifiés : tous reproposés à la relecture (V1) ; l’année close dit ce qui reste (D132)', () => {
+testVraisPerso('les avis déjà rangés (2021 à 2025) ont leurs chiffres dans perso.json, mais non vérifiés : tous reproposés à la relecture (V1) ; l’année close dit ce qui reste (D132)', () => {
   const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
   const l = impotsNonLus([2021, 2022, 2023, 2024, 2025].map((a) => ({ nom: `${a + 1} - Avis impot ${a + 1} sur revenus ${a}.pdf`, dossier: D })));
   assert.deepEqual(l.map((f) => f.an), [2021, 2022, 2023, 2024, 2025]);

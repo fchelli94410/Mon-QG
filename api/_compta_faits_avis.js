@@ -11,7 +11,7 @@
 // Réponses en comptes seulement (journal public du robot) : aucun montant, aucun nom de fichier.
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { poser } from './_prive.js';
+import { poser, garder } from './_prive.js';
 import { creerFaits, stockageQgEtat, cleDoc } from './_faits.js';
 import { faitsAvis, jeuAvis, VERSION_AVIS } from '../compta/faits/avis.js';
 import { faitsDeclaration, jeuDeclaration, VERSION_DECLARATION } from '../compta/faits/declaration.js';
@@ -38,7 +38,7 @@ const SORTES = /** @type {Record<string, { faits: (f: any) => { doc: [string, an
 });
 
 /** réglages : dossier et motif du papier de l'exercice, ancienne saisie (comparaison seulement), champs exigés, cases connues */
-export function reglagesAvis(an, perso = poser('perso.json', req('../config/perso.json')), sorte = 'avis', liasses = req('../config/liasses-deposees.json')) {
+export function reglagesAvis(an, perso = garder('perso.json', poser('perso.json', req('../config/perso.json'))), sorte = 'avis', liasses = req('../config/liasses-deposees.json')) {
   const p = perso.papiersFiscaux && perso.papiersFiscaux[sorte];
   if (!p || !perso.papiersFiscaux.racine || !Object.hasOwn(SORTES, sorte)) return null;
   if (p.liasse_deposee) {
@@ -84,8 +84,8 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (d.sorte === 'cases41') return (await import('./_compta_faits_cases41.js')).jugerCases41(an, /** @type {any} */ (d));
   // lot A-5c (actions 60 et 61) : déficits et statut du loueur (aucun document : jeux rangés + case 218 de la liasse)
   if (d.sorte === 'statutbic') return (await import('./_compta_faits_statut.js')).jugerStatut(an, /** @type {any} */ (d));
-  // action 40 (lot e40-1) : statut des cases de l'action 40 (aucun document : jeux « declaration » et « statutbic »)
-  if (d.sorte === 'cases40') return (await import('./_compta_faits_cases40.js')).jugerCases40(an, /** @type {any} */ (d));
+  // action 40 (lot e40-1) : statut des cases de l'action 40 (jeux « declaration » et « statutbic » ; lot e40-2 : + relevés DAC7, jeton OneDrive)
+  if (d.sorte === 'cases40') return (await import('./_compta_faits_cases40.js')).jugerCases40(an, /** @type {any} */ ({ ...d, at }));
   const sorte = d.sorte || 'avis', S = Object.hasOwn(SORTES, sorte) ? SORTES[sorte] : null;
   if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
   // 2031 : liasse pas encore déclarée ou imprimé de l'exercice pas encore réglé = rien rangé (une page rangée illisible ne serait plus relue)

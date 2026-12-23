@@ -8,6 +8,7 @@ import { noterChiffre, noterChiffreDans, marquerConnuEtDemande, avecNotes, chiff
 import { autocontroleGestion } from '../api/_autocontrole.js';
 import { appliquerBoites, etatsBoites, totalDe, CLE_PASSAGES } from '../api/_boites.js';
 import { lignesEtatGestion } from '../api/_outils_notes.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const SHA = 'c'.repeat(64), AUTRE = 'd'.repeat(64), SCAN = 'e'.repeat(64);
 const AVIS = 'Avis impot 2026 sur revenus 2025.pdf', RECTIF = 'Avis rectificatif 2026.pdf';
@@ -39,7 +40,7 @@ test('3e relecture 1 (GRAVE) : « à revérifier » est un état connu de l’au
   assert.equal(autocontroleGestion({ groupes: [{ ...g, compte: { ...g.compte, a_reverifier: 0 } }], total }).anomalies.some((x) => x.code === 'compteur_bien_faux'), true, 'un compte faux est vu');
 });
 
-test('3e relecture 1 (GRAVE, bout en bout) : un conflit passe par etatGestion, l’autocontrôle et les totaux', async () => {
+testVraisPerso('3e relecture 1 (GRAVE, bout en bout) : un conflit passe par etatGestion, l’autocontrôle et les totaux', async () => {
   const { etatGestion } = await import('../api/_gestion.js');
   const notes = { annee2025: [prouvee({ montant: 2640 })] }; // perso.json dit 2604
   const sauve = { u: process.env.SUPABASE_URL, k: process.env.SUPABASE_SERVICE_KEY }, fetch0 = globalThis.fetch;

@@ -15,6 +15,7 @@ import * as F from '../api/_fci.js';
 import * as H from '../api/_chelsy.js';
 import * as P from '../api/_perso.js';
 import * as Gm from '../api/_gestion.js';
+import { testVraisPerso, persoBrut } from './aide-reglages-prives.js';
 
 const require = createRequire(import.meta.url);
 const REFERENCE = require('./donnees/reference-avant-config.json');
@@ -88,7 +89,7 @@ test('3e relecture : une marge autre que Crédit Agricole Pro (11) ou Société 
   assert.throws(() => margeVoulue({ id: 'sg', nom: 'Société Générale', marge: 11 }), /marge non prévue/);
 });
 
-test('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
+testVraisPerso('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
   const maintenant = instantane();
   for (const k of Object.keys(REFERENCE)) assert.deepEqual(maintenant[k], REFERENCE[k], `écart sur ${k}`);
 });
@@ -138,7 +139,7 @@ test('aucun nom de bien ni montant de Franck écrit en dur dans le code des comp
 });
 
 test("T13 : le conseil de l'année estimée vient des réglages (config/perso.json), pas du code", () => {
-  const cfg = JSON.parse(fs.readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const cfg = persoBrut();
   const an = Object.keys(cfg).filter((k) => /^annee\d{4}$/.test(k)).sort().pop();
   assert.equal(P.etatPerso().anEstime.conseil, cfg[an].conseil || null);
 });

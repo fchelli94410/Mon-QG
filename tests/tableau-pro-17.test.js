@@ -80,7 +80,7 @@ test('métrique 17 : toute lecture manquante est dite, jamais une durée trop co
 
 test('métrique 17 : cinq robots de nuit ont leur plafond, et la tâche nommée existe dans le fichier du robot', () => {
   const pl = CONFIG().plafondsRobots, par = Object.fromEntries(pl.map((/** @type {any} */ x) => [x.workflow, x.minutes]));
-  assert.deepEqual([par['bilan-nuit.yml'], par['controles-nuit.yml'], par['memoire.yml'], par['sauvegarde.yml'], par['pieces.yml']], [3, 10, 5, 35, 20]);
+  assert.deepEqual([par['bilan-nuit.yml'], par['controles-nuit.yml'], par['memoire.yml'], par['sauvegarde.yml'], par['pieces.yml']], [3, 10, 10, 35, 20]);
   for (const x of pl) {
     const y = fs.readFileSync(new URL(`../.github/workflows/${x.workflow}`, import.meta.url), 'utf8').split(/^jobs:\s*$/m)[1] || '';
     const bloc = y.split(new RegExp(`^  ${x.tache}:\\s*$`, 'm'))[1];

@@ -9,6 +9,7 @@ import { controlesSeuils, autresRevenusActivite, nuitsDuBien, seuilsLMNP } from 
 import { registreDe, cumulAmortissements, cumulDuRegistre } from '../api/_registre39c.js';
 import { etat39C } from '../api/_lmnp_calculs.js';
 import { PERSO, LMNP } from '../api/_config.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const reg = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const obj = ([h, ...l]) => l.map((x) => Object.fromEntries(h.map((k, i) => [k, x[i]])));
@@ -119,7 +120,7 @@ test('CP23 : Saint-Maurice : 100 nuits ok, 101 à 120 alerte mineure, 121 bloqua
   assert.deepEqual([n(null).code, n(null).ok, n(null).bloquant], ['nuits_a_renseigner', false, false], 'inconnu : montré, jamais caché');
 });
 
-test('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la déclaration', () => {
+testVraisPerso('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la déclaration', () => {
   const r = [{ Bien: 'Saint-Maurice', Objet: 'Booking mars (12 nuits)', 'Compté': 'Oui' }, { Bien: 'Saint-Maurice', Objet: 'Airbnb', Remarque: '3 nuitées', 'Compté': 'Oui' }, { Bien: 'Saint-Maurice', Objet: '40 nuits', 'Compté': 'Non' }, { Bien: 'Arles', Objet: '50 nuits', 'Compté': 'Oui' }];
   assert.equal(nuitsDuBien(r, /saint[- ]?maurice/i), 15);
   assert.equal(nuitsDuBien(vrai.recettes, /saint[- ]?maurice/i), null, 'registre réel : nuits à renseigner, jamais 0 inventé');

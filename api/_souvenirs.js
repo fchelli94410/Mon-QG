@@ -4,7 +4,7 @@
 //   - Notion : fiches des sujets (ouvertes et closes), tâches, journal (décisions, activité, bilans), relances ;
 //   - OneDrive : nom et dossier de chaque fichier ;
 //   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges). Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
-// et toutes les 3 h (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
+// et chaque soir (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
 import { garderEcritureEtat } from './_faits.js';
 import { preparerRetenir } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus ou masquage en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
@@ -243,9 +243,10 @@ async function graph(at, url, headers = {}) {
   if (!r.ok) throw Object.assign(new Error('Microsoft ' + r.status + ' ' + (await r.text()).slice(0, 160)), { status: r.status });
   return r.json();
 }
+export const DOSSIERS_CONNUS = ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']; // noms fixes d'Outlook
 async function dossiersMail(at) {
   const out = {};
-  for (const k of ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']) {
+  for (const k of DOSSIERS_CONNUS) {
     const f = await graph(at, `/me/mailFolders/${k}?$select=id,displayName`).catch(() => null);
     if (f) { out[f.id] = k; out['nom:' + f.id] = f.displayName; }
   }

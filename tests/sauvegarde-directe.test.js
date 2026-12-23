@@ -230,7 +230,7 @@ test('robot : lectures par le relais, ancienne voie au choix ; appli en pause = 
   assert.match(y, /LIRE: \$\{\{ inputs\.voie == 'mon-qg' && 'bash scripts\/lire-qg\.sh' \|\| 'node scripts\/lire-base\.mjs' \}\}/);
   assert.deepEqual([...y.matchAll(/\$LIRE .*?quoi=([\w-]+)/g)].map((m) => m[1]).sort(), ['compte', 'compte', 'definitions', 'export', 'sauvegarde', 'schema']);
   const etape = (/** @type {string} */ nom) => { const i = y.indexOf('- name: ' + nom); assert.ok(i > 0, nom); return y.slice(i, y.indexOf('\n      - ', i)); };
-  assert.match(etape('Export complet'), /if: always\(\) && steps\.copie\.outcome == 'success' && \(steps\.jour\.outputs\.dimanche == '1' \|\| inputs\.export\)/);
+  assert.match(etape('Export complet'), /if: always\(\) && steps\.copie\.outcome == 'success' && \(steps\.jour\.outputs\.dimanche == '1' \|\| inputs\.export \|\| inputs\.allegement\)/);
   const script = (/** @type {string} */ nom) => etape(nom).split('run: |\n')[1];
   const jour = (/** @type {string} */ quand) => { const f = mkdtempSync(tmpdir() + '/j-') + '/o'; assert.equal(spawnSync('bash', ['-e', '-c', script('Jour de l')], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: f, MAINTENANT: String(Date.parse(quand) / 1000) } }).status, 0); return readFileSync(f, 'utf8').trim(); };
   assert.deepEqual(['2026-12-26T23:30:00Z', '2026-12-27T01:41:00Z', '2026-12-27T23:30:00Z', '2027-07-03T22:30:00Z', '2026-12-26T22:30:00Z'].map(jour), ['dimanche=1', 'dimanche=1', 'dimanche=0', 'dimanche=1', 'dimanche=0']);

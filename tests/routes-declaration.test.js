@@ -10,6 +10,7 @@ import * as acorn from 'acorn';
 import { traiter } from '../api/_ops_compta.js';
 import { RACINE_IMPOTS } from '../api/_declaration_archives.js';
 import { PERSO } from '../api/_config.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const ROUTES = ['deficits', 'archives', 'saisie', 'planb'];
 
@@ -68,7 +69,7 @@ test('gestionnaire de api/home.js réellement appelé : deficits, archives, sais
   assert.equal(sans.statusCode, 401, 'sans session : refusé');
 }));
 
-test('routes avec OneDrive et mémoire simulés : déficits faux signalés, archives trouvées, saisie gardée et comparée', () => coupe(async () => {
+testVraisPerso('routes avec OneDrive et mémoire simulés : déficits faux signalés, archives trouvées, saisie gardée et comparée', () => coupe(async () => {
   const memoire = new Map([['sauvegarde', { quand: new Date().toISOString() }]]);
   const deps = { jeton: async () => 'at', aujourdhui: '2026-12-06', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); },
     chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1421900 }, { an: 2020, montant: 771800 }] } } }) };
@@ -183,7 +184,7 @@ test('08/12 (n° 5) : op=feuille perso sert les cases de déficits et leur anné
   assert.match(src, /casesDeficits: \(await import\('\.\/_declaration_controles\.js'\)\)\.casesDeficitsLMNP\(an\)/);
 });
 
-test('P7 (D140, 14/12) : registre réel 2025 = déficits SANS année ; la route reprend l’année d’origine écrite (config/lmnp.json › deficitsParOrigine), même source que la 2042 produite', () => coupe(async () => {
+testVraisPerso('P7 (D140, 14/12) : registre réel 2025 = déficits SANS année ; la route reprend l’année d’origine écrite (config/lmnp.json › deficitsParOrigine), même source que la 2042 produite', () => coupe(async () => {
   const deps = { jeton: async () => 'at', aujourdhui: '2026-12-14', lire: async () => ({}), ecrire: async () => {},
     chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: null, montant: 2193700 }] } } }) };
   const res = resDe(); await traiter('deficits', reqDe('/api/home?op=deficits&an=2025'), res, deps);

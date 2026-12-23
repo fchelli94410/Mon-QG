@@ -2,7 +2,7 @@
 // GET (session) : demandes ouvertes (3 lignes + bouton) et compteur du mois.
 // POST { demande } (session ou robot GitHub) : demande ajoutée si cause permise, voies notées et jamais faite ; alerte tout de
 //   suite si un robot attend en direct. POST { repondre, reponse } (session) : demande close. POST { action: 'alertes' } (robot
-//   GitHub, toutes les heures) : alerte groupée du jour (à partir de 9 h) et relance unique du lendemain.
+//   GitHub, chaque soir) : alerte groupée du jour (jamais avant 9 h) et relance unique du lendemain.
 import { CLE_A_TOI, ajouterDemande, repondre, alertesDues, compteurMois, texteDemande, texteAlerte } from './_a_toi.js';
 
 export const CLE_ALERTE = 'atoi:alerte';

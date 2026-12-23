@@ -1,0 +1,142 @@
+{
+ "lot": "mails-controle-1",
+ "objet": "Mails copiés dans la base comparés à Outlook, copie complète restaurée, retrait du texte des vieux mails essayé et mesuré sur la base jetable du robot",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "ae1e95b627b1a7f57",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "daff4984ff40c6021678d103d0503a941755a996",
+ "relu": "5e83edf6b0d1d1fa2dce8e7fcbf2a5c9c88a2d46",
+ "rapport": "docs/lots/LOT-mails-controle-1-relecture.md",
+ "rapport_sha256": "49c3ec513f594eeab614f297f8cd68b7f9020824103be5348c13ce2c8ae70f3a",
+ "regles_comptables": "aucune : ce lot ne touche à aucun calcul comptable",
+ "fin": {
+  "points": [
+   {
+    "demande": "Contrôler chaque mail copié dans la base : encore dans Outlook ou non, sans rien effacer ni modifier dans les mails, ni dans Outlook, ni dans la base (coordinateur, 23/12/2026)",
+    "fait": false,
+    "raison": "outil prêt et relu ; le passage réel sur les vraies données se fait juste après la mise en ligne, son résultat sera dans controle_en_ligne"
+   },
+   {
+    "demande": "Copie complète neuve, avec mails et discussions, relue et restaurée à l'essai dans une base vide",
+    "fait": false,
+    "raison": "outil prêt et relu ; le passage réel sur les vraies données se fait juste après la mise en ligne, son résultat sera dans controle_en_ligne"
+   },
+   {
+    "demande": "Mesurer sur cette base d'essai ce que donnerait le retrait du texte des mails de plus de 90 jours présents dans Outlook ; ceux absents d'Outlook gardés en entier",
+    "fait": false,
+    "raison": "outil prêt et relu ; le passage réel sur les vraies données se fait juste après la mise en ligne, son résultat sera dans controle_en_ligne"
+   },
+   {
+    "demande": "Mesurer le transfert consommé par la sauvegarde et par le contrôle",
+    "fait": false,
+    "raison": "outil prêt et relu ; le passage réel sur les vraies données se fait juste après la mise en ligne, son résultat sera dans controle_en_ligne"
+   },
+   {
+    "demande": "Aucun effacement dans ce lot : le vrai retrait est un autre lot, après le oui de Franck sur les nombres exacts",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « lecture d’Outlook seulement » et « jamais sur la vraie base »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Mail ancien, présent dans Outlook dans un dossier ordinaire, même déplacé ou archivé depuis la copie",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier » et « page »"
+   },
+   {
+    "cas": "Mail ancien effacé d'Outlook : il n'existe plus que dans la base",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier », « un par un » et « gardes de l’essai »"
+   },
+   {
+    "cas": "Mail effacé ou jeté pendant ou après la lecture",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « liste » (la corbeille gagne) ; la relecture juste avant le retrait appartient au lot de retrait"
+   },
+   {
+    "cas": "Mail dans la corbeille ou les indésirables, ou dans un de leurs sous-dossiers, à toute profondeur",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « dossiers », « liste » et « essai entier »"
+   },
+   {
+    "cas": "Mail copié avec l'identifiant ordinaire (AAMk, AQMk) au lieu de l'identifiant fixe (AAkA) : environ 2 900 lignes récentes, 1 ancienne ; identifiant masqué dans la copie",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier » (forme inconnue) et « gardes » (somme)"
+   },
+   {
+    "cas": "Pages suivantes d'Outlook et reprises",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « page » et « Outlook saturé » (en-tête un par un)"
+   },
+   {
+    "cas": "Mail à la limite des 90 jours, ou plus récent, ou sans date",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier » (90 jours pile, récent, sans date)"
+   },
+   {
+    "cas": "Moins de 99 % des mails annoncés par Outlook ont été lus, ou doublons qui cachent des sauts",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « liste » et « gardes » (compte de fin)"
+   },
+   {
+    "cas": "Texte vide, ou première ligne « Pièces jointes : »",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier » (mails 7, 8, 9 et 10)"
+   },
+   {
+    "cas": "Mails publicitaires, documents OneDrive, tâches, notes, discussions",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier » (publicité et document inchangés)"
+   },
+   {
+    "cas": "Texte à forme de secret masqué dans la copie",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « essai entier » (texte masqué compté)"
+   },
+   {
+    "cas": "Restauration : ligne perdue, en double ou différente",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « ligne fautive » et « gardes » (écart = échec)"
+   },
+   {
+    "cas": "Taille mesurée différente de la vraie base",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « gardes de l’essai » (index manquant) ; docs/schema-memoire-vraie.sql et docs/index-memoire-vraie.sql ; journal de l'essai"
+   },
+   {
+    "cas": "Script d'essai lancé par erreur sur la vraie base",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « jamais sur la vraie base » et « essai entier »"
+   },
+   {
+    "cas": "Dépôt et journaux publics, y compris en cas d'erreur",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « ligne fautive » (journal du serveur lu) et « essai entier »"
+   },
+   {
+    "cas": "Copie en clair de la mémoire sur la machine du robot",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « robot »"
+   },
+   {
+    "cas": "Lancement de nuit ou du dimanche habituel, sans le choix",
+    "fait": true,
+    "preuve": "tests/mails-controle.test.js : « robot » et tests/sauvegarde-directe.test.js"
+   },
+   {
+    "cas": "Vieux mail modifié ou déplacé dans Outlook après un futur retrait : la synchro le recopie en entier",
+    "fait": false,
+    "raison": "fait dire à Franck avec les nombres ; la règle des 90 jours dans la copie des mails appartient au lot de retrait, pas à celui-ci"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/mails-controle.test.js : « page », « dossiers » et « gardes de l’essai »",
+   "service_sature": "tests/mails-controle.test.js : « Outlook saturé ou muet »",
+   "donnee_absente": "api/_mails_controle.js (connexion Outlook absente) et restaurer() (copie absente) : arrêt, relu ; pas de test à part"
+  },
+  "tests": "suite complète le 23/12/2026 : 8 149 réussis, 7 échecs dus au lot (index, route, liste fermée), corrigés puis relancés à 0 échec ; tests .mjs à 0 erreur ; eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; rien n'a été écrit dans la vraie base",
+  "controle_en_ligne": "à faire après la mise en ligne : Sauvegarde de la base avec le choix « allegement » ; nombres au journal, puis comparés à la vraie base"
+ }
+}

@@ -47,6 +47,8 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/schema-compta-journal.sql` | Journal de banque de la compta, tables en ajout seul (plan de reconstruction, étape 2B, 18/12/2026) | en vigueur |
 | `docs/schema-compta-faits.sql` | Faits prouvés de la compta, 6 tables en ajout seul + vues (plan de la base v4, lot base 1, 20/12/2026) | proposé, pas appliqué |
 | `docs/schema-memoire.sql` | Table de la mémoire | en vigueur |
+| `docs/schema-memoire-vraie.sql` | Tables mémoire et discussions lues dans la vraie base le 23/12/2026, pour la base d'essai | en vigueur |
+| `docs/index-memoire-vraie.sql` | Index de la mémoire lus dans la vraie base le 23/12/2026, pour la base d'essai | en vigueur |
 | `docs/fonctions-memoire.sql` | Fonctions SQL de la mémoire | en vigueur |
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
