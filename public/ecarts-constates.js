@@ -90,15 +90,16 @@
       if (j && typeof j.ok === 'boolean') x.recu = { statut: r.status, code: typeof j.code === 'string' ? j.code : '' };
     } catch { /* connexion coupée : l'envoi peut encore aboutir */ }
   }
-  /** réponse arrivée après coup : son message ne vaut plus, la liste est relue ; l'écran du moment reste */
+  /** réponse arrivée après coup : son message ne vaut plus (connexion coupée : il vaut encore), la liste est relue ; l'écran du moment reste */
   function tardive(/** @type {any} */ x) {
-    if (S.message && S.message.de === x) S.message = null;
+    if (x.recu && S.message && S.message.de === x) S.message = null;
     if (lisant || envoi) { aRelire = true; return; }
     const id = S.id, avant = S.ecran === 'ecart' && affiche();
     lirePuis(() => {
+      if (S.message && S.message.de === x && R.porte(S.vue, x.corps)) S.message = null;
       if (S.ecran === 'liste') return aller('liste');
       const y = affiche();
-      if (avant && S.id === id && !(y && y.empreinte === avant.empreinte)) S.message = { titre: 'La liste a changé', texte: R.choixDe(S.vue, id) ? 'Un choix est enregistré pour cet écart.' : 'Voici l’état actuel.', id, libelle: avant.ligne.libelle };
+      if (avant && S.id === id && !(y && y.empreinte === avant.empreinte)) S.message = { titre: 'La liste a changé', texte: (R.choixDe(S.vue, id) || { a_revoir: true }).a_revoir === false ? 'Un choix est enregistré pour cet écart.' : 'Voici l’état actuel.', id, libelle: avant.ligne.libelle };
       return montrer(S.id);
     });
   }

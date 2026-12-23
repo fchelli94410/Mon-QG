@@ -117,6 +117,7 @@ async function scene(/** @type {any[]} */ lignes, /** @type {string} */ suite) {
         if (p && p.une) etat[cle] = null;
         if (p && p.avant) return p.avant === 'coupe' ? req.socket.destroy() : rendre(p.avant[0], p.avant[1]);
         if (p && p.tenir) await new Promise((ok) => { p.tenir.push(() => ok(null)); });
+        if (p && p.couper) return req.socket.destroy();
         if (p && p.refuser) return rendre(p.refuser[0], p.refuser[1]);
         const r = await appel(String(req.method), poste ? JSON.parse(b) : undefined);
         if (p && p.retenir) await new Promise((ok) => { p.retenir.push(() => ok(null)); });
@@ -224,7 +225,8 @@ test('réponse perdue : la liste relue tranche, jamais envoyé deux fois', saut,
   const x = await ouvrir([L('A'), L('B')]);
   try {
     await x.voir('Écart A'); x.etat.post = { perdre: true, une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir('Écart B'); await x.voir('Validé'); assert.equal(x.posts.length, 1);
-    x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir('Enregistrement non confirmé'); await x.voir('Écart B'); assert.doesNotMatch(await x.texte(), /pas enregistré/i); await verifier(x.p, 'non-confirme'); assert.deepEqual(await x.choix(), { A: 'valide' });
+    x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir('Enregistrement non confirmé'); await x.voir(/Il peut encore aboutir/); await x.voir('Écart B'); assert.doesNotMatch(await x.texte(), /pas enregistré/i); await verifier(x.p, 'non-confirme'); assert.deepEqual(await x.choix(), { A: 'valide' });
+    x.etat.post = { avant: 'coupe' }; await x.appuyer('Valider malgré l’écart'); await x.voir('Enregistrement non confirmé'); await x.voir(/Il peut encore aboutir/); x.etat.post = null; assert.deepEqual(await x.choix(), { A: 'valide' });
     await x.appuyer('Choix enregistrés (1)'); x.etat.post = { perdre: true, une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Annulation enregistrée'); assert.deepEqual(await x.choix(), {});
   } finally { await x.fin(); }
 });
@@ -270,9 +272,18 @@ test('réponse arrivée pendant la relecture : la liste est lue de nouveau avant
 test('réponse tardive : un refus retire l’ancien message ; un choix annulé ailleurs n’est plus proposé à « Annuler »', saut, async () => {
   const x = await ouvrir([L('A'), L('B'), L('C')], { horloge: true }), t = /** @type {(() => void)[]} */ ([]);
   try {
-    await x.voir('Écart A'); x.etat.post = { tenir: t, refuser: [423, { ok: false, code: 'sauvegarde' }], une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); t[0](); await x.p.getByText('Enregistrement non confirmé').waitFor({ state: 'detached' }); await x.voir('Écart A'); assert.doesNotMatch(await x.texte(), /a changé/);
+    await x.voir('Écart A'); x.etat.post = { tenir: t, refuser: [423, { ok: false, code: 'sauvegarde' }], une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); const n = x.etat.lectures; t[0](); await x.p.getByText('Enregistrement non confirmé').waitFor({ state: 'detached' }); while (x.etat.lectures === n) await x.p.waitForTimeout(50); await x.voir('Écart A'); assert.doesNotMatch(await x.texte(), /a changé/);
     x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.appuyer('Plus tard'); await x.voir('Écart B'); await x.appuyer('Valider malgré l’écart'); await x.voir('Écart C'); await x.p.locator('.ann').waitFor();
     const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsAnnuler('B', v.lignes[1].choix)); t[1](); await x.p.locator('.ann').waitFor({ state: 'detached' });
+  } finally { await x.fin(); }
+});
+
+test('envoi muet, puis connexion coupée : le doute reste dit après la relecture ; choix redevenu « à revoir » jamais dit enregistré', saut, async () => {
+  const a = L('A'), x = await ouvrir([L('A', { montant: 700 }), L('B')], { horloge: true, avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, range(a)) }), t = /** @type {(() => void)[]} */ ([]);
+  try {
+    await x.voir(/7,00/); x.etat.post = { tenir: t, couper: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.charger([L('A', { montant: 900 }), L('B')]);
+    let n = x.etat.lectures; while (x.etat.lectures === n) { for (const f of t.splice(0)) f(); await x.p.waitForTimeout(50); } await x.voir(/9,00/); await x.voir('La liste a changé'); await x.voir('Votre choix d’avant : validé.'); assert.doesNotMatch(await x.texte(), /Un choix est enregistré/);
+    await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); n = x.etat.lectures; while (x.etat.lectures === n) { for (const f of t.splice(0)) f(); await x.p.waitForTimeout(50); } await x.p.waitForTimeout(300); await x.voir(/peut encore aboutir/);
   } finally { await x.fin(); }
 });
 
