@@ -1,0 +1,152 @@
+{
+ "lot": "mails-liens-1",
+ "objet": "Un mail trouvé dans Outlook montre son dossier lié, même avec un autre identifiant",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "ae05485b023874b65",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "2f9a1a30041861fa92774ae3a5120f876a808b65",
+ "relu": "54ed7d2b9f9c5032a6f8618051d1a256234a116f",
+ "rapport": "docs/lots/LOT-mails-liens-1-relecture.md",
+ "rapport_sha256": "eabba1bcc3fbdacafe8352c2e2649d7b425195cd4bed330620d1af3cbfaaa826",
+ "regles_comptables": "aucune : ce lot ne touche à aucun calcul comptable",
+ "fin": {
+  "points": [
+   {
+    "demande": "Un mail trouvé dans Outlook par l'outil « memoire » montre son dossier lié, même si Outlook rend un autre identifiant que celui de la copie",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : autre identifiant dans la copie, même message = dossier rendu ; envoyé compris ; un seul appel à la base, sans écriture » ; tests/mails-recherche.test.js : « lien : aucun doute permis (autre conversation, objet, expéditeur, personnes, pièces, conversation absente, expéditeur sans adresse) » ; tests/mails-recherche.test.js : « lien : plusieurs lignes de même clé (double du même message, deux messages d’un robot, deux dossiers, un seul mail copié) »"
+   },
+   {
+    "demande": "Un mail ouvert en entier montre aussi son dossier lié, avec l'un ou l'autre identifiant",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien d’un mail entier : autre identifiant, copie de secours, ancien identifiant retrouvé, lien non lu dit »"
+   },
+   {
+    "demande": "Remarques gardées de la relecture de mails-recherche-1 : repli de la copie plein dit « liste coupée », copie lente qui ne prive plus les mails de leur extrait, file de deux recherches respectée, question sans mot utilisable dite, 31 février refusé",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « repli de la copie : 50 lignes = liste coupée ; file commune de deux ; tour venu trop tard = ne part pas » ; tests/mails-recherche.test.js : « copie lente : Outlook a trouvé = les textes sont lus quand même, dite non recoupée » ; tests/mails-recherche.test.js : « signes et opérateurs : jamais lus comme une commande ; rien que des signes = aucun appel ; accents, tirets, adresse et numéro gardés » ; tests/mails-recherche.test.js : « jamais complet à tort : suite annoncée, plus de 10 mots, panne en élargissant, fiches coupées ou non lues, date ou source inconnue »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Mail lié dans la copie sous l'identifiant fixe, rendu par Outlook sous l'identifiant ordinaire",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : autre identifiant dans la copie, même message = dossier rendu ; envoyé compris ; un seul appel à la base, sans écriture »"
+   },
+   {
+    "cas": "Même identifiant des deux côtés",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : l’identifiant exact gagne, même sans lien ; pièces non lues = inconnues ; paquets de 25 »"
+   },
+   {
+    "cas": "Deux mails de la même seconde et du même objet, d'expéditeurs différents",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : aucun doute permis (autre conversation, objet, expéditeur, personnes, pièces, conversation absente, expéditeur sans adresse) »"
+   },
+   {
+    "cas": "Deux mails de la même seconde dans une autre conversation, ou objet différent",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : aucun doute permis (autre conversation, objet, expéditeur, personnes, pièces, conversation absente, expéditeur sans adresse) »"
+   },
+   {
+    "cas": "Copie sans conversation ou mail sans conversation, identifiants différents",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : aucun doute permis (autre conversation, objet, expéditeur, personnes, pièces, conversation absente, expéditeur sans adresse) »"
+   },
+   {
+    "cas": "Mail envoyé, heure d'envoi différente de l'heure de réception",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : autre identifiant dans la copie, même message = dossier rendu ; envoyé compris ; un seul appel à la base, sans écriture »"
+   },
+   {
+    "cas": "Mail lié mais absent des résultats d'Outlook, rendu par la copie",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien d’un mail entier : autre identifiant, copie de secours, ancien identifiant retrouvé, lien non lu dit » ; tests/mails-recherche.test.js : « dossier lié : fiche_id lu dans la base par identifiants exacts ; lecture ratée : mail rendu et avertissement ; ancien identifiant jamais relié par devinette »"
+   },
+   {
+    "cas": "Copie qui n'a que le repli habituel, avec 50 lignes ou plus",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « repli de la copie : 50 lignes = liste coupée ; file commune de deux ; tour venu trop tard = ne part pas »"
+   },
+   {
+    "cas": "Même message gardé deux fois dans la copie (deux identifiants), un seul exemplaire lié, textes identiques et présents",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : plusieurs lignes de même clé (double du même message, deux messages d’un robot, deux dossiers, un seul mail copié) »"
+   },
+   {
+    "cas": "Deux messages d'un robot à la même seconde, même objet et même expéditeur, un seul lié",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : plusieurs lignes de même clé (double du même message, deux messages d’un robot, deux dossiers, un seul mail copié) » ; tests/mails-recherche.test.js : « lien : un texte qui est le début d’un autre, sans coupe, est un autre mail (recherche et mail entier) »"
+   },
+   {
+    "cas": "Identifiant exact présent dans la copie, avec ou sans lien",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : l’identifiant exact gagne, même sans lien ; pièces non lues = inconnues ; paquets de 25 »"
+   },
+   {
+    "cas": "Lignes de même clé liées à deux dossiers différents",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : plusieurs lignes de même clé (double du même message, deux messages d’un robot, deux dossiers, un seul mail copié) »"
+   },
+   {
+    "cas": "Expéditeur sans adresse lisible, titre vide ou heure absente, identifiants différents",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : aucun doute permis (autre conversation, objet, expéditeur, personnes, pièces, conversation absente, expéditeur sans adresse) » ; tests/mails-recherche.test.js : « lien : jumeau non montré ou non lu compté quand même ; sans objet = aucun lien ; vieux texte coupé court ; trop de lignes = non lus ; avertissement jamais perdu »"
+   },
+   {
+    "cas": "Mail entier : ancien identifiant retrouvé par objet et minute, ou copie de secours",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien d’un mail entier : autre identifiant, copie de secours, ancien identifiant retrouvé, lien non lu dit »"
+   },
+   {
+    "cas": "Mail entier, liens non lus",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien d’un mail entier : autre identifiant, copie de secours, ancien identifiant retrouvé, lien non lu dit » ; tests/mails-recherche.test.js : « lien : jumeau non montré ou non lu compté quand même ; sans objet = aucun lien ; vieux texte coupé court ; trop de lignes = non lus ; avertissement jamais perdu »"
+   },
+   {
+    "cas": "Base lente : la copie répond tard",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « copie lente : Outlook a trouvé = les textes sont lus quand même, dite non recoupée »"
+   },
+   {
+    "cas": "Plusieurs recherches habituelles en même temps sur le même serveur",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « repli de la copie : 50 lignes = liste coupée ; file commune de deux ; tour venu trop tard = ne part pas »"
+   },
+   {
+    "cas": "Question faite d'un émoji ou d'une seule lettre",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « signes et opérateurs : jamais lus comme une commande ; rien que des signes = aucun appel ; accents, tirets, adresse et numéro gardés »"
+   },
+   {
+    "cas": "Dates « 2025-02-31 », « 2025-02-31T10:00:00Z », « 2025-04-31 », 29 février d'une année non bissextile",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « jamais complet à tort : suite annoncée, plus de 10 mots, panne en élargissant, fiches coupées ou non lues, date ou source inconnue »"
+   },
+   {
+    "cas": "Deux mails d'Outlook de même clé, un seul déjà copié",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : plusieurs lignes de même clé (double du même message, deux messages d’un robot, deux dossiers, un seul mail copié) » ; tests/mails-recherche.test.js : « lien : jumeau non montré ou non lu compté quand même ; sans objet = aucun lien ; vieux texte coupé court ; trop de lignes = non lus ; avertissement jamais perdu » ; tests/mails-recherche.test.js : « lien : un texte qui est le début d’un autre, sans coupe, est un autre mail (recherche et mail entier) »"
+   },
+   {
+    "cas": "Pièces jointes ou texte non lus dans Outlook",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : l’identifiant exact gagne, même sans lien ; pièces non lues = inconnues ; paquets de 25 » ; tests/mails-recherche.test.js : « lien : jumeau non montré ou non lu compté quand même ; sans objet = aucun lien ; vieux texte coupé court ; trop de lignes = non lus ; avertissement jamais perdu »"
+   },
+   {
+    "cas": "Cinquante mails demandés",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lien : l’identifiant exact gagne, même sans lien ; pièces non lues = inconnues ; paquets de 25 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/mails-recherche.test.js : « lien : jumeau non montré ou non lu compté quand même ; sans objet = aucun lien ; vieux texte coupé court ; trop de lignes = non lus ; avertissement jamais perdu » ; tests/mails-recherche.test.js : « lien : l’identifiant exact gagne, même sans lien ; pièces non lues = inconnues ; paquets de 25 »",
+   "service_sature": "tests/mails-recherche.test.js : « lien d’un mail entier : autre identifiant, copie de secours, ancien identifiant retrouvé, lien non lu dit » ; tests/mails-recherche.test.js : « repli de la copie : 50 lignes = liste coupée ; file commune de deux ; tour venu trop tard = ne part pas »",
+   "donnee_absente": "tests/mails-recherche.test.js : « lien : aucun doute permis (autre conversation, objet, expéditeur, personnes, pièces, conversation absente, expéditeur sans adresse) »"
+  },
+  "tests": "suite complète le 23/12/2026 sur le commit relu : 8 279 réussis, 0 échec, 201 sautés en local (écrans et base, joués par la recette) ; 7 essais .mjs réussis ; eslint et tsc à 0 erreur",
+  "retour_arriere": "git revert du lot ; aucune donnée écrite ni effacée",
+  "controle_en_ligne": "à faire après la mise en ligne, en lecture seule : un mail dont la copie est liée à un dossier, cherché par l'outil memoire, montre infos.fiche_id"
+ }
+}
