@@ -77,6 +77,10 @@ create index concurrently if not exists qg_etat_cle_debut on qg_etat (cle text_p
 --   returns jsonb { nom: texte complet } des fonctions qg_* : comparé chaque nuit à docs/fonctions-memoire.sql (créée le 04/12)
 -- create or replace function qg_alleger_mails(ids text[], limite timestamptz, envoyes_depuis timestamptz, ecrire boolean)
 --   returns jsonb (nombres) : retire le texte des vieux mails donnés (lot mails-texte-1, 23/12) ; serveur seulement
+-- create or replace function qg_mails_cites(morceau integer)
+--   returns jsonb : lignes qui citent un mail (identifiants, numéros, titres), par morceau (lot mails-vieux-1, 23/12) ; serveur seulement
+-- create or replace function qg_effacer_mails(ids text[], cites text[], titres text[], limite timestamptz, envoyes_depuis timestamptz, ecrire boolean)
+--   returns jsonb (nombres) : efface les vieilles copies données, sans dossier et non citées (lot mails-vieux-1, 23/12) ; serveur seulement
 
 -- Vérification
 -- select count(*) from qg_memoire where id >= 'fichier:' and id < 'fichier;';             -- nombre de fichiers

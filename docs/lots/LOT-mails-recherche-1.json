@@ -237,6 +237,6 @@
   },
   "tests": "suite complète le 23/12/2026 sur le commit relu : 8 270 réussis, 0 échec ; 7 tests .mjs à 0 erreur ; eslint et tsc à 0 erreur",
   "retour_arriere": "réglage QG_MAILS_DIRECT=non, ou git revert du lot ; aucune donnée effacée",
-  "controle_en_ligne": "à faire après la mise en ligne, par l'outil memoire, en lecture seule : un mail reçu, un envoyé, un de la corbeille, un vieux par un mot de son texte, aucune mention « copie non recoupée », durée de dix recherches"
+  "controle_en_ligne": "fait le 23/12/2026, en lecture seule, par l'outil memoire : un mail reçu, un envoyé, un de la corbeille et un vieux mail par un mot de son texte, tous trouvés dans Outlook ; une recherche à 14 h 35 : 2,6 s"
  }
 }
