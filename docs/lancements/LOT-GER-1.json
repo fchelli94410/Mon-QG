@@ -1,0 +1,112 @@
+{
+ "lot": "GER-1",
+ "demande": [
+  "journal-gerants.js:136 : le journal des gérants et de la conciergerie est écrit même si les écritures de fin d'année n'ont pas été lues. Il doit s'arrêter avec une raison claire."
+ ],
+ "existant": "compta/preuves/journal-gerants.js › famille remplace des écritures de fin d'année absentes (od null) par une liste vide : le contrôle « charge du même montant en fin d'année » ne voit alors rien et la charge est écrite, double compte possible. compta/preuves/journal-conciergerie.js › refus s'arrête déjà dans ce cas (ligne 55, vérifié) : rien à y changer. api/_compta_journal_lmnp.js passe od null quand la liasse est absente, périmée ou en erreur ; ses codes publics (« gerants-refusees ») existent déjà. Deux essais actuels suivent l'ancien comportement et changent dans le lot : tests/compta-lotA77j.test.js (od null y donnait une écriture : il devra donner un refus) et tests/compta-lotA77d.test.js (le jeu du gérant ajouté après la liasse la rend périmée : l'essai devra poser le jeu, puis une liasse à jour).",
+ "preuve_de_fin": "Test écrit avant : od null, absent ou illisible = famille refusée, aucune écriture, raison en clair ; od liste vide = écrit comme avant ; conciergerie toujours refusée. En ligne, après la nuit : même nombre d'écritures des gérants qu'avant le lot, et aucun « gerants-refusees ».",
+ "cas_reels": [
+  {
+   "cas": "Liasse à jour, écritures de fin d'année lues",
+   "attendu": "mêmes écritures des gérants qu'avant, au centime",
+   "piege": false
+  },
+  {
+   "cas": "Liasse à jour, aucune écriture de fin d'année (liste vide)",
+   "attendu": "écrit comme avant : la liste est lue, elle est vide",
+   "piege": false
+  },
+  {
+   "cas": "Liasse absente ou périmée (od null)",
+   "attendu": "chaque gérant refusé, aucune écriture, aucune ligne écartée ; raison : liasse périmée ou écritures de fin d'année absentes, double compte possible",
+   "piege": true
+  },
+  {
+   "cas": "Champ od absent de l'appel",
+   "attendu": "refusé comme null",
+   "piege": true
+  },
+  {
+   "cas": "od d'un autre genre qu'une liste, ou une écriture sans ses lignes",
+   "attendu": "refusé : lue en partie, elle ne prouve pas l'absence de double compte",
+   "piege": true
+  },
+  {
+   "cas": "Part des autres lots (récapitulatif des virements) quand od est null",
+   "attendu": "pas écrite non plus : toute la famille s'arrête",
+   "piege": true
+  },
+  {
+   "cas": "Conciergerie, od null",
+   "attendu": "déjà refusée : inchangée, un test le garde",
+   "piege": true
+  },
+  {
+   "cas": "Jeu du gérant absent et od null",
+   "attendu": "reste « absente : jeu de faits absent », la première cause",
+   "piege": true
+  },
+  {
+   "cas": "Solde du compte 467 du gérant quand la famille est refusée",
+   "attendu": "cause écrite « comptes rendus du gérant non écrits », jamais un écart sans cause",
+   "piege": true
+  },
+  {
+   "cas": "Journal d'avant rangé avec l'ancienne version",
+   "attendu": "version du module changée : le journal est refait à la nuit suivante",
+   "piege": true
+  },
+  {
+   "cas": "Liasse à jour, mais fin d'année en erreur (od null aussi)",
+   "attendu": "refusé ; la raison reste vraie dans les trois cas : « écritures de fin d'année non lues (liasse absente, périmée ou en erreur) : double compte possible »",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'une écriture de fin d'année sans compte ou au débit illisible",
+   "attendu": "refusé : le double compte ne peut pas être exclu",
+   "piege": true
+  },
+  {
+   "cas": "Les loyers des gérants quand la famille s'arrête",
+   "attendu": "ils sortent aussi du journal, qui est un brouillon ; le code public « gerants-refusees » le dit, et la nuit suivante les remet dès que la liasse est à jour",
+   "piege": true
+  },
+  {
+   "cas": "Nouveau jeu de gérant posé après la liasse",
+   "attendu": "liasse périmée, donc refusé jusqu'au prochain calcul de la liasse, que le robot fait avant le journal ; à regarder en ligne : aucun « gerants-refusees »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "écritures de fin d'année illisibles ou partielles : famille refusée, rien d'écrit",
+  "service_sature": "lecture de la base ratée : l'op n'écrit rien (comportement existant de api/_compta_journal_lmnp.js)",
+  "donnee_absente": "liasse absente ou périmée : famille refusée avec sa raison, code public « gerants-refusees »"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant adf995865b439381b (après un premier « non » de l'agent a09bc4c5101d4e32f, corrigé)",
+  "verdict": "pro",
+  "avis": "Attendus justes et prudents, pièges réels couverts ; essai sur copie : seuls les deux essais annoncés échouent. La preuve en ligne prévue (même nombre d'écritures, aucun « gerants-refusees ») est la bonne."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot indépendant ; suit la règle déjà en ligne pour la conciergerie"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branches récentes regardées : aucune ne change journal-gerants.js ; fil LMNP prévenu"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "données d'essai inventées des tests A77j et A77k"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "journal vidé à tort : une liste vide reste acceptée ; dans le robot, la liasse est calculée avant le journal"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est refait à la nuit suivante"
+  }
+ }
+}
