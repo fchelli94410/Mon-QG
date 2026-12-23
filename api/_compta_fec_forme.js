@@ -12,7 +12,8 @@ import { chiffresSociete } from './_config.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { VERSION_FORME_FEC, formeFec } from '../compta/preuves/forme-fec.js';
 
-const COMMUNS = createRequire(import.meta.url)('../config/journal-entites.json').journaux_communs;
+const req = createRequire(import.meta.url);
+const COMMUNS = req('../config/journal-entites.json').journaux_communs;
 export const CLE_FORME = (/** @type {string} */ entite, /** @type {number} */ an) => `base-fec-forme:${entite.toLowerCase()}:${an}`;
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
