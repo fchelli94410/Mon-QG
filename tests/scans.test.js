@@ -227,7 +227,7 @@ test('scans-garder-1 : un « reste » coupé par le temps après un échec garde
 
 test('scans-garder-1 : le journal du robot Mémoire montre les textes en attente', () => {
   // 22/12, journaux-filtre-3 : mêmes compteurs, passés par `compteurs` de scripts/public.jq (nombres et oui/non seulement)
-  assert.match(readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /\.scans \| compteurs\(\["lots", "textes", "sans_fichier", "en_attente", "suite"\]\)/);
+  assert.match(readFileSync(new URL('../.github/workflows/memoire.yml', import.meta.url), 'utf8'), /\.scans \| compteurs\(\["lots", "textes", "sans_fichier", "pas_cherches", "en_attente", "suite"\]\)/);
 });
 
 test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rappels, 11 min au plus) ; OneDrive au plus 1/3 du temps', () => {
@@ -249,11 +249,13 @@ test('scans-recherche-1 : condition de mots d’un nom (accents, espaces, caract
   assert.equal(conditionMots('Bail œuvre – 2024 lot-3.pdf'), 'tsv.plfts(french)."Bail 2024 lot-3.pdf"', 'caractère spécial : seulement les mots ASCII');
   assert.equal(conditionMots('Facture €.pdf'), 'tsv.plfts(french)."Facture"');
   assert.equal(conditionMots('\ufeffscan 12.pdf'), 'tsv.plfts(french)."12.pdf"', 'marque invisible gardée par la base');
+  assert.equal(conditionMots('note … ~_v2.docx'), 'tsv.plfts(french)."note"', 'mot en « ~ » découpé autrement par la base');
+  assert.equal(conditionMots('note ~_v2.docx'), 'tsv.phfts(french)."note ~_v2.docx"');
   assert.equal(conditionMots('a "b", (c) d\\e l’an.pdf'), null, 'rien de cherchable hors du mot spécial');
   assert.equal(conditionMots('L\'avis "neuf", (c) d\\e.pdf'), 'tsv.phfts(french)."L\'avis \\"neuf\\", (c) d\\\\e.pdf"');
 });
 test('scans-recherche-1 : nom sans mot cherchable = null ; petit mot collé à une extension = cherchable', () => {
-  for (const n of ['Le', 'Le.', 'Et des', 'Pour vous', 'Avec vous', 'Notre', 'POUR VOUS ….pdf', '–', '1️⃣.pdf', '', null]) assert.equal(conditionMots(/** @type {any} */ (n)), null, String(n));
+  for (const n of ['Le', 'Le.', 'Et des', 'Pour vous', 'Avec vous', 'Notre', 'POUR VOUS ….pdf', '–', '1️⃣.pdf', '', null, 'Eues', '&#39;', 'doc-1\ud800.pdf']) assert.equal(conditionMots(/** @type {any} */ (n)), null, String(n));
   for (const n of ['Le.pdf', 'Notre.pdf', 'Bail', 'Lot 3', 'DSC.jpg']) assert.ok(conditionMots(n), n);
 });
 test('scans-recherche-1 : chaque requête porte les mots ET le titre exact, dans la limite d’adresse', async () => {
@@ -267,6 +269,13 @@ test('scans-recherche-1 : chaque requête porte les mots ET le titre exact, dans
     assert.match(String(p.get('or')), /^\(tsv\.phfts\(french\)\."e \\"mot\\".*"\)$/);
   }
   assert.deepEqual([...new Set(vus)].sort((a, b) => a - b), longs.map((_, i) => i), 'aucun nom oublié');
+});
+test('scans-recherche-1 : une condition de mots par nom du paquet, « & » et « # » encodés ; un demi-caractère ne bloque pas l’import', async () => {
+  const noms = ['a & b 1.pdf', 'c #2.pdf', 'doc-3.pdf', 'Relevé 4.pdf', 'doc-5\ud800.pdf'];
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: noms.map((n) => ({ chemin: 'Dossier/' + n, texte: 'Texte inventé assez long pour compter' })) } });
+  const q = [], ecrits = []; const st = await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', lire: async (x) => { q.push(x); return connus(x); }, ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; } }));
+  assert.equal(q.length, 1); assert.deepEqual(ecrits, ['fichier:3']); assert.equal(st.pas_cherches, 1); assert.equal(st.sans_fichier, 3);
+  assert.equal(new URLSearchParams(q[0].split('?')[1]).get('or'), '(' + noms.slice(0, 4).map(conditionMots).join(',') + ')');
 });
 test('scans-recherche-1 : même nom dans un autre dossier = absent, jamais rangé ailleurs', async () => {
   const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: [{ chemin: 'Autre/doc-1.pdf', texte: 'Texte inventé assez long pour compter' }] } });

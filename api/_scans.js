@@ -103,18 +103,22 @@ const dansListe = (l) => encodeURIComponent('(' + l.map(entreGuillemets).join(',
 // le dossier jugent toujours. Mots ignorés par la base en français, 4 lettres et plus (les plus courts ne comptent jamais seuls).
 const PETITS_MOTS = new Set(('avec dans elle leur mais notre nous pour votre vous suis sommes sont sera serai seraient serais serait seras serez seriez serions '
   + 'serons seront soient sois soit soyez soyons furent fusse fussent fusses fussiez fussions aient aies aura aurai auraient aurais aurait auras aurez auriez '
-  + 'aurions aurons auront avaient avais avait avez aviez avions avons ayant ayante ayantes ayants ayez ayons eurent eusse eussent eusses eussiez eussions').split(' '));
+  + 'aurions aurons auront eues avaient avais avait avez aviez avions avons ayant ayante ayantes ayants ayez ayons eurent eusse eussent eusses eussiez eussions').split(' '));
 /**
  * Condition de mots (PostgREST) d'un nom de fichier, ou null si le nom n'a aucun mot que la base sait chercher.
  * Accents retirés comme le fait la base ; un nom qui garde un caractère hors ASCII (« – », « œ », « € ») est cherché par ses seuls
  * mots ASCII, car la base et le programme peuvent ramener ce caractère à des lettres différentes.
+ * Demi-caractère isolé : null aussi, car aucune adresse ne peut le porter (tout l'import s'arrêtait).
  * @param {string} nom @returns {string | null}
  */
 export function conditionMots(nom) {
+  if (sansDemi(nom) !== String(nom || '')) return null;
   const mots = String(nom || '').normalize('NFD').replace(/[\u0300-\u0362]/g, '').split(/[ \t\u00a0]+/).filter(Boolean);
-  const surs = mots.filter((m) => /^[!-~]+$/.test(m)), t = surs.join(' ');
-  const cherchable = /\d|[a-z]\.[a-z]/i.test(t) || (t.match(/[a-z]{4,}/gi) || []).some((m) => !PETITS_MOTS.has(m.toLowerCase()));
-  return cherchable ? `tsv.${surs.length === mots.length ? 'phfts' : 'plfts'}(french).${entreGuillemets(t)}` : null;
+  const special = mots.some((m) => !/^[!-~]+$/.test(m));
+  const t = (special ? mots.filter((m) => /^[!-}][!-~]*$/.test(m)) : mots).join(' '); // « ~mot » : découpé autrement par la base selon ce qui précède
+  const nu = t.replace(/&[^;\s]*;/g, ' '); // « &#39; » est ignoré par la base
+  const cherchable = /\d|[a-z]\.[a-z]/i.test(nu) || (nu.match(/[a-z]{4,}/gi) || []).some((m) => !PETITS_MOTS.has(m.toLowerCase()));
+  return cherchable ? `tsv.${special ? 'plfts' : 'phfts'}(french).${entreGuillemets(t)}` : null;
 }
 
 // ---------- Fichiers techniques (déplacé de api/_souvenirs.js le 04/12, qui le ré-exporte) ----------
