@@ -2,13 +2,13 @@
   "lot": "A59",
   "objet": "Article 39 C : limite de déduction et amortissements reportés du LMNP, comparés à la liasse déposée",
   "auteur": "fil Préparer les prochains calculs LMNP 2025",
-  "relecteur": "agents a2f058eae0dd28698, a55ff4da1ce08d7ff et a7e2691461dcf1441",
+  "relecteur": "agents a2f058eae0dd28698, a55ff4da1ce08d7ff et a7e2691461dcf1441, a33cfbbb7f1e3843c",
   "verdict": "pro",
   "graves": 0,
   "base": "09a85caff811cb288bb9b855893bbe4d4b0365f8",
-  "relu": "60e80142ea0ac7a0000a4d15abc0b8ab137f39e9",
+  "relu": "52a6eca0dce81953f4b8153cf0b680fb25a1c13f",
   "rapport": "docs/lots/LOT-A59-relecture.md",
-  "rapport_sha256": "75e96c971f9312e1965e2eab810d7cb5b6ea37c49e793651ed674b8821d6a6a4",
+  "rapport_sha256": "337c5b889f988f7495a8110a1616db21db8a48a614e026a72bebf04ebe9735e8",
   "regles_comptables": [
     "lmnp-limite-39c"
   ],
