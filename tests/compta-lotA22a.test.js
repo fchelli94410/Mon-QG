@@ -86,3 +86,10 @@ test('non-régression : la baisse des cases à 0 du cabinet seul est admise par 
   assert.deepEqual(r.admises, ['2033-A|172', '2033-B|209', '2033-C|400']); assert.deepEqual(r.refusees, ['2033-B|242']);
   assert.ok(!tp.baisses.some((/** @type {any} */ x) => x.cases.includes('*')), 'cases nommées une par une');
 });
+
+test('2033-B : compte du FEC soldé à 0 dans l’exercice (écritures qui s’annulent) = case sans détail, « lu-cabinet » avec la cause', () => {
+  const fec = [...FEC, E('s1', '641000', 5000, 0), E('s2', '641000', 0, 5000)]; // inventé
+  const juge = { ...JUGE, texte: PAGE([L('      Salaires et traitements 250', '', ''), ...BASE]) };
+  const c = cas(base({ fec, juge }), '250');
+  assert.ok(c, 'case 250 rendue'); assert.equal(c.statut, 'lu-cabinet'); assert.match(c.causes[0].cause, /cabinet seulement/);
+});

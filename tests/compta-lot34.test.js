@@ -154,3 +154,11 @@ test('relecture 6 : compte au solde que les règles ne classent pas (58 crédite
   assert.ok(res.erreurs.length > 0, 'erreur de classement rendue');
   assert.ok(!res.cases.some((x) => zero(x)));
 });
+
+test('lot A22a : plus aucune case 2033-A, 2033-C ou 2033-D « prouvee » sur le seul FEC (les « !zero » ci-dessus ne peuvent donc pas passer par une case prouvée)', async () => {
+  const { RANGEES_2033C, RANGEES_2033D } = await import('../compta/preuves/liasse-pages.js');
+  const page = (/** @type {string[][]} */ rg) => rg.map((q) => `     ${q.join('      ')}`).join('\n');
+  for (const r of [run(), liasseEntiere({ an: 2030, fec: FEC, journauxOuverture: ['AN'], regles: CFG, b, pages: { '2033-A': A1, '2033-C': page(RANGEES_2033C), '2033-D': page(RANGEES_2033D) }, prec39c: null, accuseOk: true }).cases]) {
+    assert.ok(!r.some((x) => ['2033-A', '2033-C', '2033-D'].includes(x.formulaire) && x.statut === 'prouvee'), r.filter((x) => x.statut === 'prouvee').map((x) => x.case).join(','));
+  }
+});
