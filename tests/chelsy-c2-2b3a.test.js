@@ -52,6 +52,13 @@ test('C2-2b3a-3 : null raisonné : SCI non IR, non lue, jeu absent, journal sur 
   assert.deepEqual(correctionsFiscales({ an: AN, cfg: { ...CFG, od: {} }, journal: J(), sci: SCI, sciCle: 'cle-sci' }).lignes, []);
 });
 
+test('C2-2b3a-3 bis : comptes d\'un autre exercice de la SCI, ou sans 2072 : aucun montant en 330 ni en 350', () => {
+  for (const o of [{ exercice: `${AN - 1}-12-31` }, { ir: false }]) {
+    const ls = de(run({ sci: { sci: [lu(o)], a_prouver: [] } }), 'a', 'sci-n');
+    assert.deepEqual(ls.map((l) => [l.case, l.centimes]), [[null, null]], JSON.stringify(o));
+  }
+});
+
 const b = (/** @type {number} */ debit, /** @type {number} */ credit) => ({ debit, credit, solde: debit - credit, statut: 'prouve' });
 const JOURNAL = { balance: { '101300': b(0, 100000), '512000': b(100000, 0) }, statuts: [], controles: { ok: true, a_prouver: [], soldes_banque: [{ compte: 'banque-x', num: '512000', date: `${AN}-12-31`, egal: true }] } };
 
