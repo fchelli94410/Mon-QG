@@ -1,0 +1,166 @@
+{
+  "lot": "50a-compteur-nuits",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a3e7b63bc0e5320bd",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : aucun calcul ni choix comptable changé, seulement la surveillance des robots de nuit",
+  "fin": {
+    "points": [
+      {
+        "demande": "Compteur « 30 nuits sans alerte » : les fausses causes sont sorties du compte par une règle écrite et testée : les deux vues chaque nuit (« RIB à changer », contrôle de l'ancien registre) et les démarches de même nature qui bloqueraient à leur tour",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « fausse cause » (une par famille) et « causes réelles des nuits du 19 au 21/12 »"
+      },
+      {
+        "demande": "Une vraie panne remet toujours le compteur à 0 ; une nuit sans panne le fait monter de 1",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « robot en panne depuis la veille », « famille inconnue », « nuit calme »"
+      },
+      {
+        "demande": "Comparaison avec la veille : le compteur du jour est au moins égal à celui de la veille, sinon la raison est dite",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « nuit calme », « une nuit sans bilan », « relancé la même nuit »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Tâche « RIB à changer » ouverte depuis plusieurs jours (10 ouvertes en base)",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « fausse cause rib »"
+      },
+      {
+        "cas": "Tâches « papiers », « points à trancher », « TVA à confirmer au service des impôts » ouvertes depuis plusieurs jours",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « fausse cause papiers, trancher, tva-sie »"
+      },
+      {
+        "cas": "Robot en panne depuis la veille (ligne « alerte: » du journal technique)",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « robot en panne depuis la veille »"
+      },
+      {
+        "cas": "Secret trouvé par la sauvegarde deux nuits de suite : la ligne « signal: » est redatée chaque nuit, donc toujours « du jour »",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « secret signalé deux nuits de suite, ligne redatée »"
+      },
+      {
+        "cas": "Secret retiré : la sauvegarde ne le signale plus, mais aucun code ne ferme sa ligne",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « secret retiré, plus revu »"
+      },
+      {
+        "cas": "« Longues chaînes à vérifier » : 200 (le plafond) signalées à chaque export du dimanche, surtout des identifiants et empreintes ; aucun code ne ferme la ligne",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « longues chaînes de l'export du dimanche »"
+      },
+      {
+        "cas": "Secret échappé au masquage dans la sauvegarde de chaque nuit : sauvegarde refusée, robot rouge toutes les nuits",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « robot en panne depuis la veille » (ligne alerte: de la sauvegarde) et « sauvegarde trop vieille »"
+      },
+      {
+        "cas": "Alerte d'un état qui dure (place de la base), redatée à chaque passage",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « état qui dure »"
+      },
+      {
+        "cas": "Tâches « test Compta Demat », « séance de codes », « réponse sur une année signée », « contrôle du contrôle », « 2072 pas reçue » ouvertes depuis la veille",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « fausse cause test-compta-demat, seance, verrou, controle-du-controle, 2072 »"
+      },
+      {
+        "cas": "Fichier final différent de la version enregistrée (« versions-divergente »)",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « famille inconnue, absente, ou version différente »"
+      },
+      {
+        "cas": "Tâche d'une famille inconnue ou sans famille, ouverte depuis la veille",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « famille inconnue, absente, ou version différente »"
+      },
+      {
+        "cas": "Titre qui commence par « RIB à changer » mais famille « alerte: »",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « fausse cause rib »"
+      },
+      {
+        "cas": "Contrôle quotidien : ancien registre, OneDrive ou liste absents, trop lents ou vides",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « ancien registre absent, vide ou trop lent » et « causes réelles des nuits du 19 au 21/12 »"
+      },
+      {
+        "cas": "Contrôle quotidien pas lancé, planté, jeu témoin raté, ou un jour sans rapport",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « contrôle quotidien planté ou témoin raté » ; jour sans rapport : tests/controle-quotidien.test.js"
+      },
+      {
+        "cas": "Sauvegarde trop vieille, règle gelée modifiée, trace cassée, boîte mail non lue",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « sauvegarde trop vieille ou boîte mail non lue » ; règle gelée et trace : essais existants inchangés, tous réussis"
+      },
+      {
+        "cas": "Journal des pannes illisible, ou base des tâches non branchée",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « journal des pannes ou tâches illisibles » et « journal jamais créé »"
+      },
+      {
+        "cas": "Robots arrêtés exprès (déclarés suspendus, date non dépassée)",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « robots arrêtés exprès »"
+      },
+      {
+        "cas": "Robots repartis alors que la suspension reste écrite (jusqu'au 05/01)",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « robots repassés, ou suspension finie »"
+      },
+      {
+        "cas": "robots:etat illisible pendant une suspension",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « reprise illisible pendant une suspension »"
+      },
+      {
+        "cas": "Une nuit sans bilan entre deux bilans calmes",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « une nuit sans bilan »"
+      },
+      {
+        "cas": "Bilan relancé la même nuit",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « relancé la même nuit »"
+      },
+      {
+        "cas": "Passage à l'heure d'été ou changement d'année entre deux nuits",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « heure d'été et changement d'année »"
+      },
+      {
+        "cas": "Ancien compteur en base sans les nouveaux champs",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « ancien compteur sans les nouveaux champs »"
+      },
+      {
+        "cas": "Nuit calme après 4 nuits calmes",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « nuit calme »"
+      },
+      {
+        "cas": "Compteur qui baisse",
+        "fait": true,
+        "preuve": "tests/compteur-nuits.test.js, essai « robot en panne depuis la veille » et « le journal public montre les deux nombres »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compteur-nuits.test.js, essai « journal des pannes ou tâches illisibles » (journal mal formé)",
+      "service_sature": "tests/compteur-nuits.test.js, essai « journal des pannes ou tâches illisibles » (base muette)",
+      "donnee_absente": "tests/compteur-nuits.test.js, essai « ancien compteur » (absent) et « compteur illisible »"
+    },
+    "tests": "suite complète : 7 874 réussis, 0 échec, 140 sautés ; 29 des 36 essais nouveaux rouges avant le code ; deux anciens essais changés avec la demande (sources absentes = mineure)",
+    "retour_arriere": "git revert du lot ; rien en base",
+    "controle_en_ligne": "pas possible avant le rallumage du bilan de nuit (robot arrêté, fil sécurité) : au premier passage, lire le compteur et la veille au journal, et la cause en base, sans rien modifier"
+  },
+  "base": "f1dcb66b4ab906513ef2886c21bfabb5bad453b2",
+  "relu": "3f9cce09d2a6092e544f666e0907b122ca9199d4",
+  "rapport": "docs/lots/LOT-50a-compteur-nuits-relecture.md",
+  "rapport_sha256": "ad62ed1d03ab34acce8cbc6d26e1db109649413d5cf4895642acab1be938ed61"
+}
