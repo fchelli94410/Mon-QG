@@ -200,6 +200,20 @@ export function effacerEssais(id, dossier = path.join(os.homedir(), 'IndexDocs')
   }
 }
 
+// Tableau des mots de passe (D480) : un nouveau mot de passe laisse sa marque ici ; le robot la prend à son démarrage, AVANT de
+// lire ses demandes et ses essais (effacés pendant son tour, il les réécrirait à la fin et ne réessaierait jamais).
+const nouveaux = (dossier) => path.join(dossier, 'mots-de-passe-nouveaux.txt');
+export function marquerNouveau(id, dossier = path.join(os.homedir(), 'IndexDocs')) { fs.appendFileSync(nouveaux(dossier), `${id}\n`); }
+export function prendreNouveaux(dossier = path.join(os.homedir(), 'IndexDocs')) {
+  const f = nouveaux(dossier), pris = `${f}.pris`;
+  if (fs.existsSync(f)) { if (fs.existsSync(pris)) { fs.appendFileSync(pris, fs.readFileSync(f, 'utf8')); fs.rmSync(f); } else fs.renameSync(f, pris); }
+  if (!fs.existsSync(pris)) return [];
+  const ids = [...new Set(fs.readFileSync(pris, 'utf8').split(/\r?\n/).filter((x) => /^[a-z0-9]+$/.test(x)))];
+  for (const id of ids) effacerEssais(id, dossier);
+  fs.rmSync(pris); // seulement après : une panne au milieu = repris au démarrage suivant
+  return ids;
+}
+
 // --- Rangement par Franck (pc/ranger-mot-de-passe.bat) : choix du site dans la liste, puis PowerShell demande
 // l'identifiant et le mot de passe (masqué) et les écrit lui-même dans le coffre : le mot de passe ne passe jamais par Node.
 async function ranger() {
@@ -223,6 +237,12 @@ async function ranger() {
 // (OneDrive synchronisé), range identifiant + mot de passe de chaque ligne dans « MonQG:n<numéro> », et n'affiche que
 // le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
 export const EXCLUS_IMPORT = [4, 14, 48, 49, 50, 51];
+/** D480 : lignes jamais importées : case tapée dans le tableau des mots de passe (l'ancien Word ne l'écrase plus), ou case qui porte le nom d'un autre site (« n26 »). */
+export function exclusImport(ids, dossier = path.join(os.homedir(), 'IndexDocs')) {
+  const f = path.join(dossier, 'mots-de-passe-historique.json');
+  const tapes = fs.existsSync(f) ? Object.keys(JSON.parse(fs.readFileSync(f, 'utf8'))) : [];
+  return [...new Set([...EXCLUS_IMPORT, ...[...ids, ...tapes].filter((x) => /^n\d+$/.test(x)).map((x) => Number(x.slice(1)))])];
+}
 /** Racines OneDrive du PC où vit le tableau de Franck (aussi lues par pc/releve-word.mjs). */
 export function racinesTableau(env = process.env) {
   return [...new Set([env.QG_BUREAU && path.dirname(path.resolve(env.QG_BUREAU)), env.OneDriveCommercial, env.OneDrive, path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS')].filter(Boolean))];
@@ -274,11 +294,12 @@ export function identifiantsConnus() {
   } catch { return {}; }
 }
 function importer(auto = false) {
+  const ids = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'sites-factures.json'), 'utf8')).sites.map((s) => s.id);
   const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
   if (auto && !process.argv.includes('--encore') && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT, ids: identifiantsConnus() }) };
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: exclusImport(ids), ids: identifiantsConnus() }) };
   const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
   if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
   for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {

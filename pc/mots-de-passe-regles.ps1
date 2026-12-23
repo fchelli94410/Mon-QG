@@ -12,6 +12,10 @@ function Test-Saisie([string]$Identifiant, [string]$Secret, [string]$Motif, [int
   }
   return ''
 }
+# Vrai si la case contient déjà exactement cette saisie : la réécrire rendrait pour rien un essai au robot.
+function Test-DejaRange([string]$Case, [string]$Identifiant, [string]$Secret) {
+  try { $lu = [CoffreQG]::Lire($Case); return [bool]($lu -and [string]::Equals($lu[0], $Identifiant.Trim(), [StringComparison]::Ordinal) -and [string]::Equals($lu[1], $Secret, [StringComparison]::Ordinal)) } catch { return $false } finally { $lu = $null }
+}
 # Écrit dans le coffre, relit et compare au caractère près. Rend $true seulement si la relecture est identique.
 function Save-Secret([string]$Case, [string]$Identifiant, [string]$Secret) {
   if ($Case -cnotmatch '\AMonQG:[a-z0-9]+\z') { return $false }

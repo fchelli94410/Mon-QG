@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente, CAUSE, adresseCourte } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
-import { lireCoffre, caseNumero } from './coffre.mjs';
+import { lireCoffre, caseNumero, prendreNouveaux } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
 import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
@@ -76,6 +76,7 @@ if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE) {
 }
 const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
 const pris = lireJson(PRIS_F), garderPris = () => fs.writeFileSync(PRIS_F, JSON.stringify(Object.assign(pris, { ...lireJson(PRIS_F), ...pris }), null, 1)); // relu avant d'écrire : deux robots ensemble ne s'effacent plus leurs lignes (D215)
+{ const n = prendreNouveaux(); if (n.length) log(`Nouveau mot de passe : ${n.join(', ')} (essai de nouveau permis)`); } // D480 : avant de lire les demandes et les essais
 const essais = lireJson(ESSAIS_F), demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
 const JOUR = heureParis().jour; LISTE.splice(0, LISTE.length, ...sitesPermis(LISTE, { argv: process.argv, log, coffre: (id) => { try { return !!lireCoffre(id); } catch { return false; } } })); if (PASSAGE) fs.mkdirSync(path.join(PASSAGES, JOUR), { recursive: true }); // D286 : fouiller avant d'ouvrir

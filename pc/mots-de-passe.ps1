@@ -11,9 +11,10 @@ $outil = Join-Path $PSScriptRoot 'mots-de-passe.mjs'
 . (Join-Path $PSScriptRoot 'mots-de-passe-regles.ps1')
 
 function Show-Message([string]$Texte) { [void][Windows.Forms.MessageBox]::Show($Texte, 'Mots de passe') }
+function Confirm-Oui([string]$Texte) { return ([Windows.Forms.MessageBox]::Show($Texte, 'Mots de passe', 'YesNo') -eq 'Yes') }
 function Invoke-Outil([string]$Action) {
   $avant = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  try { $s = & node $outil $Action 2>$null; $ok = $LASTEXITCODE -eq 0 } finally { $ErrorActionPreference = $avant }
+  try { $s = & node $outil $Action 2>$null; $ok = $LASTEXITCODE -eq 0 } catch { $ok = $false } finally # node absent compris { $ErrorActionPreference = $avant }
   if (-not $ok) { return $null }
   return ($s -join "`n")
 }
@@ -22,7 +23,7 @@ function Get-Heure([string]$Iso) { if (-not $Iso) { return '' }; return ([DateTi
 
 $lignes = Get-Lignes
 if (-not $lignes) { Show-Message 'Liste illisible : rien à taper pour le moment. Dis-le à Claude.'; exit 1 }
-Invoke-Expression (Invoke-Outil '--code-windows')
+try { Invoke-Expression (Invoke-Outil '--code-windows') } catch { Show-Message 'Coffre de Windows pas joignable : rien à taper pour le moment. Dis-le à Claude.'; exit 1 }
 
 $creme = [Drawing.Color]::FromArgb(246, 245, 241); $gris = [Drawing.Color]::FromArgb(60, 60, 60)
 $vert = [Drawing.Color]::FromArgb(46, 125, 80); $orange = [Drawing.Color]::FromArgb(190, 100, 20); $pale = [Drawing.Color]::FromArgb(120, 120, 120)
@@ -46,7 +47,7 @@ function Set-Etat($c, $l) {
   $c.coche.ForeColor = $(if ($l.coche -eq 'orange') { $orange } else { $vert })
   $t = $l.texte
   if ($l.enregistre) { $t += "`nEnregistré le " + (Get-Heure $l.enregistre) }
-  if ($l.dernier) { $t += "`nDernier essai le " + (Get-Heure $l.dernier.quand) }
+  if ($l.dernier) { $t += "`nDernier essai le " + (Get-Heure $l.dernier.quand) + ' : ' + $l.dernier.texte }
   $c.etat.Text = $t
   $c.etat.ForeColor = $(if ($l.coche -eq 'orange' -or $l.manque) { $orange } elseif ($l.etat -eq 'ok') { $vert } else { $pale })
   $c.histo = (@($l.historique) | Select-Object -Last 25 | ForEach-Object { (Get-Heure $_.quand) + '   ' + $_.texte }) -join "`n"
@@ -57,6 +58,8 @@ $enregistrer = {
   $c = $this.Tag; $l = $c.ligne
   $refus = Test-Saisie $c.id.Text $c.saisie.Text $l.motif $l.min $l.max
   if ($refus) { Show-Message $refus; return }
+  if (Test-DejaRange ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text) { $c.saisie.Text = ''; Show-Message 'C''est déjà ce mot de passe qui est enregistré : rien changé.'; return }
+  if ($l.enregistre -and $l.coche -eq 'verte' -and -not (Confirm-Oui ('Remplacer le mot de passe de ' + $l.nom + ' ?'))) { return }
   $ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text
   $c.saisie.Text = ''
   $dit = $(if ($ok) { Invoke-Outil ('--enregistre=' + $l.id) } else { $null })
