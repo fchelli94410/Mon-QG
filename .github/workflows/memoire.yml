@@ -67,7 +67,7 @@ jobs:
       - name: Fermer les attentes réglées
         run: |
           R=$(bash scripts/lire-qg.sh --une-fois --budget 85 --chemin '/api/home?op=attentes' || echo '')
-          if [ -z "$R" ]; then echo '::warning::attentes : pas de réponse valable'; else echo "attentes : $(echo "$R" | bash scripts/public.sh 'compteurs(["ok", "documents", "vues", "fermees", "cochees", "taches", "questions", "manque"]) + {brouillons: (.brouillons | compteurs(["prepares", "echecs", "questions"])), brouillons_en_panne: (.brouillons | type == "object" and (.erreur != null or .message != null))}')"; fi
+          if [ -z "$R" ]; then echo '::warning::attentes : pas de réponse valable'; else echo "attentes : $(echo "$R" | bash scripts/public.sh 'compteurs(["ok", "documents", "vues", "fermees", "cochees", "taches", "questions", "manque"]) + {adresses: (.adresses | compteurs(["questions", "echecs"])), adresses_en_panne: (.adresses | type == "object" and .erreur != null)}')"; fi
       # D225 (15/12) : « À toi de faire » : alerte groupée du jour (à partir de 9 h, heure de Paris) et relance unique du lendemain
       - name: Alertes « À toi de faire »
         continue-on-error: true

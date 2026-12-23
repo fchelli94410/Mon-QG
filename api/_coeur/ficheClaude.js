@@ -89,7 +89,7 @@ export async function ficheClaude(c, id, auj, { chercher = null, etatDocs = null
   if (faits.length) rubriques.push(rub('fait', 'Déjà fait', faits.map(([q, x]) => `${jjmm(q)} : ${x}`).join('\n'), `journal Mon QG, ${faits.map(([q]) => jjmm(q)).join(', ')}`));
   // Prochaine étape : une règle de Mon QG, jamais une invention
   const brouillon = t && Object.values(liens || {}).some((l) => l && l.tache === t.id && !l.traite && !l.abandonne);
-  const prochaine = brouillon ? 'Relire la réponse prête dans Outlook, puis l’envoyer' : genre === 'relance' ? `Relancer le ${jjmm(r.prochaine || prochaineRelanceParDefaut(auj))} si rien n’arrive (brouillon préparé par Mon QG, jamais envoyé seul)`
+  const prochaine = brouillon ? 'Relire la réponse prête dans Outlook, puis l’envoyer' : genre === 'relance' ? `Relancer le ${jjmm(r.prochaine || prochaineRelanceParDefaut(auj))} si rien n’arrive (bouton « Préparer la relance » : brouillon Outlook, jamais envoyé seul)`
     : genre === 'echeance' ? `Régler avant le ${jjmm(r.prochaine)} ; sinon « Continuer » redonne une tâche demain` : null;
   rubriques.push(rub('prochaine', 'Prochaine étape', prochaine, brouillon ? 'brouillon Outlook lié à la tâche' : 'règle des relances et échéances de Mon QG'));
   // N'oublie pas (ECR7) et le mot de Franck (ECR40)
