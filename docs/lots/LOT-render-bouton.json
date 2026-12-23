@@ -1,0 +1,91 @@
+{
+  "lot": "render-bouton",
+  "auteur": "fil « Contrôler la sécurité des données »",
+  "relecteur": "agent adfe0a88bde90ae3b (2e relecture ; 1re : agent ac6e904bf545cfee7)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : un fichier de réglage d’hébergement, aucun calcul ne change",
+  "base": "c5eea46d7922da421605082676b31d353da3e6d4",
+  "relu": "ea743e33a532f8535500ed8373457cbfa6dd3d70",
+  "rapport": "docs/lots/LOT-render-bouton-relecture.md",
+  "rapport_sha256": "f0d32be61af3335e30acc639b8db4a9278844efaa6960a797b43757f64bfb41b",
+  "fin": {
+    "points": [
+      {
+        "demande": "Préparer l'appli de secours chez Render depuis un iPhone, sans PC, par un seul lien et un seul bouton",
+        "fait": true,
+        "preuve": "service mon-qg-secours créé par l'utilisateur depuis son iPhone, sans carte ; adresse en ligne, accueil 200 le 23/12/2026 à 1 h 05"
+      },
+      {
+        "demande": "Gratuit fixé dans le fichier, aucune carte, mise à jour automatique coupée",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « un seul service, gratuit, sans mise à jour automatique »"
+      },
+      {
+        "demande": "Aucune clé ni donnée dans le fichier ; rien ne change sur Vercel tant que la bascule n'est pas faite",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « aucune clé : sept réglages non secrets »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Ouvrir le lien et toucher le bouton : service gratuit créé depuis la branche du lien (branche relue maintenant, main ensuite)",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « un seul service » ; service créé et en ligne le 23/12/2026"
+      },
+      {
+        "cas": "Plan oublié dans le fichier",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « un seul service, gratuit »"
+      },
+      {
+        "cas": "Un envoi sur main pendant la nuit",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : autoDeployTrigger à off"
+      },
+      {
+        "cas": "Une clé ou un nom écrit dans le fichier",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « aucune clé : sept réglages »"
+      },
+      {
+        "cas": "Premier passage sans aucune clé",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « la commande du fichier lance l’appli » (401) ; 500 « config » vu par le relecteur"
+      },
+      {
+        "cas": "Appli de secours éveillée pendant que Vercel marche, sans clé",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : « aucune clé » (VERCEL_ENV et MONQG_URL absente)"
+      },
+      {
+        "cas": "Visiteur qui invente son adresse",
+        "fait": true,
+        "preuve": "essayé en ligne le 23/12/2026 : en-tête cf-connecting-ip forgé refusé par Cloudflare (403, code 1000) ; tests/render-bouton.test.js : ENTETE_VISITEUR"
+      },
+      {
+        "cas": "Version de Node différente",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : NODE_VERSION à 22"
+      },
+      {
+        "cas": "render.yaml modifié plus tard sur la branche du lien",
+        "fait": true,
+        "preuve": "relu ; synchronisation à revoir dans l’écran Render"
+      },
+      {
+        "cas": "Valeur off lue comme « faux » par YAML",
+        "fait": true,
+        "preuve": "tests/render-bouton.test.js : valeur lue entre guillemets"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Doc Render : fichier refusé = aucun service créé ; pas essayé",
+      "service_sature": "Doc Render /free lue ; pas essayé",
+      "donnee_absente": "tests/render-bouton.test.js : « la commande du fichier lance l’appli sans aucune clé »"
+    },
+    "tests": "npm test en 3 parts : 7 266 tests, 7 126 réussis, 0 échec, 140 sautés ; types, eslint et contrôles à 0",
+    "retour_arriere": "Supprimer le service chez Render ou git revert : Vercel n’utilise pas ce fichier",
+    "controle_en_ligne": "Fait le 23/12/2026 à 1 h 05, sans clé : accueil 200, comptes 401, écrans 500 « config », fichiers internes 404, faux en-tête 403. À refaire une fois les deux clés posées"
+  }
+}

@@ -142,6 +142,14 @@ async function uneTaille(navigateur, BASE, vue, taille) {
   } finally { await ctx.close(); }
 }
 
+/** Ce que le journal public de GitHub a le droit de dire (22/12, lot journaux-filtre-3) : le jour, des nombres, ou « pas mesuré ». Le
+ * message d'erreur (il peut contenir un bout de la vue du jour) part seulement dans le fichier envoyé à Mon QG. @param {any} r */
+export function journalT6(r) {
+  if (!r || r.erreur) return 'pas mesuré (cause envoyée à l’appli, non affichée ici)';
+  const n = (/** @type {any} */ x) => (Number.isInteger(x) ? x : '?'), p = r.par_taille || {};
+  return `${/^\d{4}-\d\d-\d\d$/.test(String(r.jour)) ? r.jour : 'jour illisible'} ; ${TAILLES_T6.map((t) => { const c = p[t] || {}; return `${t} % : ${n(c.taches)} tâches, ${n(c.cachees)} cachées, ${n(c.coupees)} coupées, ${n(c.titres_replies)} titres repliés`; }).join(' ; ')}`;
+}
+
 /** Les 3 tailles ; résultat prêt pour le serveur (comptes seulement). */
 export async function mesurerT6({ BASE = process.env.QG_URL || 'https://mon-qg.vercel.app', lireVue = null } = {}) {
   let vue;
@@ -174,8 +182,8 @@ export async function mesurerT6({ BASE = process.env.QG_URL || 'https://mon-qg.v
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const r = await mesurerT6();
+  const r = await mesurerT6().catch((e) => ({ erreur: `mesure d’écran impossible : ${String((e && e.message) || e).slice(0, 160)}` }));
   fs.writeFileSync(process.argv[2] || 't6.json', JSON.stringify(r));
-  console.log('T6 : ' + JSON.stringify(r)); // comptes seulement, jamais un titre
+  console.log('T6 : ' + journalT6(r));
   process.exit(0);
 }

@@ -1,0 +1,137 @@
+{
+ "lot": "A24d",
+ "objet": "Action 24 : charges payées d'avance (486) depuis les pièces rangées, comparées au FEC ; 401 et 408 « à prouver »",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agents indépendants (a02accb48cf285442, a8c53698ae2a0607b, a7c42f330319c40f3, a3f3d2ca0cb9ef59b)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "0f5fdc9c3d708c5defca50715a851fcec80c33de",
+ "relu": "2ee72970c4ec5be5ec8c39355807948f862651aa",
+ "rapport": "docs/lots/LOT-A24d-relecture.md",
+ "rapport_sha256": "721bf1ed6d248173fa415ff3a4bcfca8285cb3ae9efcb610faf671bfb265192f",
+ "regles_comptables": "aucune : le prorata en jours des charges payées d'avance existe déjà dans regularisation.js et n'est pas modifié ; ce lot choisit seulement quelles pièces peuvent y entrer, sans changer aucune case",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 24, réduite : compte 486 (charges payées d'avance) calculé sur les pièces rangées, comparé au FEC du cabinet, écart avec sa cause",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : 401 et 408 : solde du FEC » ; tests/compta-lot25.test.js (de la pièce rangée jusqu’à base-liasse) ; comptes réels à contrôler après la mise en ligne"
+   },
+   {
+    "demande": "Action 24 : comptes 401 et 408 : solde du FEC écrit, « à prouver » avec la raison, sans calcul de l'appli",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : 401 et 408 : solde du FEC »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "RÈGLE UNIQUE (compte 486 seul) : une pièce entre dans le total calculé seulement si TOUT est lu : dépense LMNP datée dans l'exercice, texte complet, une seule période sur la page de la pièce, au plus 366 jours, finie après le 31/12, paiement par la banque unique, entier et dans l'exercice, bien connu sans quote-part, aucune mention exclue, aucune pièce jumelle",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : assurance annuelle payée en une fois » et tous les tests « à part »"
+   },
+   {
+    "cas": "Avis d'assurance annuel payé en une fois dans l'exercice, une période imprimée finie l'année suivante, libellé coupé par la mise en page",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : assurance annuelle payée en une fois »"
+   },
+   {
+    "cas": "Abonnement internet ou téléphone à cheval sur le 31/12, dates avec barres ou points, année sur deux ou quatre chiffres",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : abonnement : points, barres, majuscules »"
+   },
+   {
+    "cas": "Facture dont la seule période finit au plus tard le 31/12, texte complet",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : période finie dans l’exercice »"
+   },
+   {
+    "cas": "Facture d'eau, d'électricité ou de gaz (kWh ou m³ sur la page)",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : eau, électricité, gaz »"
+   },
+   {
+    "cas": "Appel de fonds du syndic portant un fonds de travaux, un fonds ALUR, la loi ALUR, une cotisation fonds de travaux ou des travaux, un solde antérieur, un report, un arriéré, un trop-perçu, un avoir ou une régularisation",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : appel de fonds » ; limite notée par le relecteur : « sommes impayées » ou « montant restant dû » ne sont pas reconnus, le montant resterait « à prouver »"
+   },
+   {
+    "cas": "Un même fichier porte plusieurs pièces, une par page, avec des périodes différentes",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : plusieurs pièces dans un fichier »"
+   },
+   {
+    "cas": "Deux périodes différentes ou plus sur la page",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : deux périodes dont une après le 31/12 »"
+   },
+   {
+    "cas": "Texte rangé incomplet ou absent, avec une seule période visible ou aucune",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : texte absent, vide ou coupé »"
+   },
+   {
+    "cas": "Deux dates voisines sans « au » ni tiret, dates en toutes lettres, date impossible, période inversée ou de plus de 366 jours (garantie, bail, contrat)",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : dates voisines, en lettres » ; période en lettres : à part ; deux dates voisines sans « au » : jamais une période, la pièce est comptée dans la ligne « période absente »"
+   },
+   {
+    "cas": "Pièce sans aucune période (achats, ménages, taxe foncière, CFE)",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : pièces sans période »"
+   },
+   {
+    "cas": "Prime annuelle payée par mois, paiement partiel, par le gérant, après le 31/12, ligne partagée, ou aucun paiement relié",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : paiement par mois, partiel, par un gérant »"
+   },
+   {
+    "cas": "Double possible : même montant et même période lue (même avis reçu par mail et par l'extranet) ; ou même montant et même vendeur quand la période d'une des deux n'est pas lue. Deux périodes lues différentes (abonnement mensuel) = deux pièces",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : double possible »"
+   },
+   {
+    "cas": "Facture d'une immobilisation (travaux, meuble), ou liste des immobilisations illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : immobilisation »"
+   },
+   {
+    "cas": "Bien en quote-part, partagé avec un usage privé, inconnu ; ou bien dont l'adresse ou le contrat peut couvrir un lot hors location (réglage du bien ou mention sur la page)",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : assurance qui couvre deux lots »"
+   },
+   {
+    "cas": "Pièce d'une autre entité, devis, attestation, tableau de prêt",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : autre entité, devis, attestation »"
+   },
+   {
+    "cas": "Pièce datée après le 31/12, même payée dans l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : pièce datée après la clôture »"
+   },
+   {
+    "cas": "Comptes 401 et 408 (dettes de fin d'année), dont l'écriture d'honoraires du cabinet au 408",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : 401 et 408 »"
+   },
+   {
+    "cas": "Compte 486 vide au FEC du cabinet alors que l'appli calcule un montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : 401 et 408 »"
+   },
+   {
+    "cas": "Rejouer sur l'exercice suivant ou précédent, période d'une année bissextile (366 jours)",
+    "fait": true,
+    "preuve": "tests/compta-lotA24d.test.js, test « A24d : autre exercice et année bissextile »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA24d.test.js, test « A24d : texte absent, vide ou coupé » ; FEC : test « pannes »",
+   "service_sature": "tests/compta-lotA24d.test.js, test « A24d : pannes » : textes non lus, le bloc rend une erreur et le reste de la fin d’année est rangé",
+   "donnee_absente": "tests/compta-lotA24d.test.js, test « A24d : pannes » et « immobilisation » : aucun total sans la liste des immobilisations"
+  },
+  "tests": "Suite complète sur la branche fusionnée avec la recette c5eea46d : 7142 tests réussis (2325 + 2540 + 2277), 0 échec ; syntaxe, eslint et tsc sans erreur ; puis A24d relancé après un commentaire ajouté : 19 sur 19",
+  "retour_arriere": "git revert des quatre commits de code du lot ; aucune donnée à défaire, le bloc est recalculé à chaque passage",
+  "controle_en_ligne": "Après la mise en ligne et un passage de « Classement » 2025 : lire base-liasse:2025 › fin_lmnp › charges_avance (quatre pièces retenues, FEC 486 à 0, les autres à part avec leur raison) et vérifier qu’aucune case de la liasse n’a changé"
+ }
+}
