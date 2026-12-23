@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { avantDepot } from '../api/_avant_depot.js';
 import { etatPerso } from '../api/_perso.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const ok = { erreurs: [], controles: [{ nom: 'x', ok: true }], points: [] };
 const etat = (sur) => ({
@@ -36,7 +37,7 @@ test('déclaration pas encore préparée : orange, jamais vert', () => {
   assert.ok(r.blocs.filter((b) => b.feu === 'orange').length >= 4);
 });
 
-test('données réelles : 2025 plus en rouge sur la 2042 (corrective du 30/11/2026 lue le 08/12), 2026 jamais vert tant que rien n’est préparé', () => {
+testVraisPerso('données réelles : 2025 plus en rouge sur la 2042 (corrective du 30/11/2026 lue le 08/12), 2026 jamais vert tant que rien n’est préparé', () => {
   const e = etatPerso();
   const a25 = e.avantDepot.find((x) => x.annee === e.anneeCloturee), a26 = e.avantDepot.find((x) => x.annee === e.annee);
   assert.notEqual(a25.blocs[0].feu, 'rouge');

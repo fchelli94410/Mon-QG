@@ -4,9 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { persoBrut } from './aide-reglages-prives.js';
 
 const CAL = JSON.parse(readFileSync(new URL('../config/calendrier.json', import.meta.url), 'utf8'));
-const PERSO = JSON.parse(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+const PERSO = persoBrut();
 
 test('P4-1 : avis d’impôt et solde de l’impôt sur les revenus de l’année : échéances perso, estimées, source officielle', () => {
   for (const cle of ['avis-ir', 'solde-ir']) {

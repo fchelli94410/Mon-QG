@@ -1,0 +1,117 @@
+{
+ "lot": "A22c",
+ "objet": "Vraie raison de chaque case à prouver de la liasse LMNP",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant ae1ec8fe1def76b23",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "9908ede56857afb90c1d21097ca1bd46b5115fca",
+ "relu": "f5e4180f6fad9b9ec05807f3d84bb0a921779e78",
+ "rapport": "docs/lots/LOT-A22c-relecture.md",
+ "rapport_sha256": "0764d4ba7ba4f60cdccbd4ab7d49cac42dfb1dc6cd17502c037486013fc1caae",
+ "regles_comptables": "aucune : seule la raison écrite des cases non prouvées change ; aucun montant ni calcul",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 22 : « chaque case à montant … « à prouver » avec sa raison » : le contrôle en ligne du 23/12 trouve des raisons fausses ou creuses (2033-A : la même phrase « à-nouveaux de l'an dernier » sur toutes les cases, même le résultat, les achats de l'année et les factures à recevoir ; 2033-C : « immobilisations d'avant l'exercice » sur les achats et dotations de l'année ; 39 C : une formule ; 254 : ce qui manque n'est pas dit) ; écrire la vraie raison de chacune, tirée des écritures",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-1 » ; tests/compta-lotA22c.test.js, test « A22c-2 » ; tests/compta-lotA22c.test.js, test « A22c-4 » ; tests/compta-lotA22c.test.js, test « A22c-5 » ; tests/compta-lotA22c.test.js, test « A22c-7 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "2033-A 028, 030 : comptes 21x et 281x, avec ouverture au 1er janvier et écritures de l'année",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-1 »"
+   },
+   {
+    "cas": "2033-A 166 : compte 408, sans ouverture ou soldée, passé par le cabinet au 31/12",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-2 »"
+   },
+   {
+    "cas": "2033-A 156, 195 : contrôle des prêts déjà détaillé",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-3 »"
+   },
+   {
+    "cas": "2033-A 136 : résultat de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-4 »"
+   },
+   {
+    "cas": "2033-A 182 : acquisitions de l'année",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-4 »"
+   },
+   {
+    "cas": "2033-A totaux 044, 048, 096, 098, 110, 112, 142, 176, 180",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-4 »"
+   },
+   {
+    "cas": "2033-C achats de l'année (422, 432, 452, 472)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-5 »"
+   },
+   {
+    "cas": "2033-C dotations de l'année (522, 542, 562)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-5 »"
+   },
+   {
+    "cas": "2033-C sorties et reprises non nulles (aucune en 2025)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-5 »"
+   },
+   {
+    "cas": "2033-C colonne début (420, 430…, 490, 570)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-5 »"
+   },
+   {
+    "cas": "2033-C colonne fin (426, 436…) et totaux (492, 496, 572, 576)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-5 »"
+   },
+   {
+    "cas": "Case à 0 touchée par des écritures (2033-A 066, 072, 086, 094… ; 2033-C 424…)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-6 »"
+   },
+   {
+    "cas": "39C-C, 39C-D, 39C-G, 39C-H",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-7 »"
+   },
+   {
+    "cas": "2033-B 254 : dotations",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-7 »"
+   },
+   {
+    "cas": "Toutes les cases : montants, statut, statut_detail, ordre, nombre, compteurs",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-8 »"
+   },
+   {
+    "cas": "Autres cases de la 2033-B, 2033-D, 2031, 39C-A, 39C-B, sociétés à l'IS",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-8 »"
+   },
+   {
+    "cas": "Autre exercice ou autre propriétaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-8 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA22c.test.js, test « A22c-5 » ; tests/compta-lotA22c.test.js, test « A22c-8 »",
+   "service_sature": "aucune lecture nouvelle : tests/compta-lotA22c.test.js, test « A22c-8 »",
+   "donnee_absente": "tests/compta-lotA22c.test.js, test « A22c-6 »"
+  },
+  "tests": "tests du lot 8 sur 8 ; types et style : 0 erreur ; suite complète relancée avant l'envoi et par la recette",
+  "retour_arriere": "git revert du lot ; tout est recalculé à chaque passage de Classement",
+  "controle_en_ligne": "Après « Classement » : 166, 182, 136, 432, 522 disent leur vraie raison ; montants et statuts identiques ; juge neuf sur l'étape 22"
+ }
+}

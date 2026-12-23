@@ -3,19 +3,21 @@
 // d'erreur, un montant, un compte ni un nom ; un code inconnu devient « autre ». Fonctions pures.
 /** arrêts de l'op (api/_compta_journal_lmnp.js) : rien de juste n'est rangé, écart bloquant du robot */
 export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banque-illisible', 'classement-absent', 'classement-perime', 'releves-absents', 'releves-illisibles',
-  'journal-en-erreur', 'moteur-faux', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
+  'journal-en-erreur', 'moteur-faux', 'decisions-illisibles', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/journal-plateformes.js
   'plateformes-en-erreur', 'plateformes-refusees', 'plateformes-incompletes',
   // compta/preuves/journal-gerants.js
   'gerants-en-erreur', 'gerants-refusees', 'gerants-incompletes', 'gerants-solde-inattendu',
+  // compta/preuves/journal-conciergerie.js
+  'conciergerie-en-erreur', 'conciergerie-refusees', 'conciergerie-incompletes', 'conciergerie-solde-inattendu',
   // compta/preuves/journal-lmnp.js
   'aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double', 'classement-en-trop',
-  'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
+  'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
   'a-nouveaux-non-fournis', 'dettes-ou-creances-ouvertes', 'ecritures-de-fin-d-annee-non-fournies', 'achats-de-decembre-non-lus', 'operations-hors-comptes-suivis-non-lues', 'validation-dans-un-autre-lot',
   // compta/preuves/fec-comptes.js
-  'journal-brouillon', 'raisons-du-journal', 'ecarts-sans-cause', 'ecarts-a-prouver', 'causes-refusees', 'annulations-refusees', 'lignes-retirees-a-prouver', 'dates-eloignees']);
+  'journal-brouillon', 'raisons-du-journal', 'ecarts-sans-cause', 'ecarts-a-prouver', 'causes-refusees', 'causes-non-calculees', 'annulations-refusees', 'lignes-retirees-a-prouver', 'dates-eloignees']);
 
 const entier = (/** @type {any} */ n) => (Number.isSafeInteger(n) && n >= 0 ? n : '?');
 

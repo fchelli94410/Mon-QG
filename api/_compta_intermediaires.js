@@ -6,7 +6,7 @@
 
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { enfants, rest, SUIVIS, comptesDe } from './_compta_journal.js';
+import { enfants, introuvables, lireDossier, rest, SUIVIS, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { lienFichier, urlFiche } from './_onedrive_lien.js';
 import { estCopieArchive } from './_archive_nom.js'; // lot 74a-archive : une copie de sécurité n'est jamais un document
@@ -24,6 +24,7 @@ export const dossierAnnee = (/** @type {string} */ dossier, /** @type {number} *
 /**
  * Pièces de chaque source rangée dans OneDrive, dossiers de l'année et de l'année précédente (rapprochement d'un paiement de
  * janvier). Source « export » : un seul fichier, le plus récent des dossiers de l'année et de l'année suivante.
+ * introuvables : dossiers que OneDrive ne trouve pas (lot C3-2-a0).
  * @param {string} at jeton OneDrive @param {number} an
  */
 export async function listerPieces(at, an) {
@@ -35,13 +36,13 @@ export async function listerPieces(at, an) {
     const garder = (/** @type {{nom:string,id:string}[]} */ l) => l.filter((x) => re.test(x.nom)).sort((x, y) => x.nom.localeCompare(y.nom));
     if (s.export) {
       // export cumulé (toutes dates) : le plus récent des dossiers de l'année et de l'année suivante, un seul fichier
-      const [a, n] = await Promise.all([enfants(at, dossierAnnee(s.dossier, an)), enfants(at, dossierAnnee(s.dossier, an + 1))]);
-      const tous = garder([...a, ...n]);
-      sources.push({ id: s.id, annee: tous.slice(-1), precedente: [] });
+      const [annee, suivante] = await Promise.all([lireDossier(at, dossierAnnee(s.dossier, an)), lireDossier(at, dossierAnnee(s.dossier, an + 1))]);
+      const tous = garder([...annee.fichiers, ...suivante.fichiers]);
+      sources.push({ id: s.id, annee: tous.slice(-1), precedente: [], introuvables: introuvables({ annee, suivante }) });
       continue;
     }
-    const [a, p] = await Promise.all([enfants(at, dossierAnnee(s.dossier, an)), enfants(at, dossierAnnee(s.dossier, an - 1))]);
-    sources.push({ id: s.id, annee: garder(a), precedente: garder(p) });
+    const [annee, precedente] = await Promise.all([lireDossier(at, dossierAnnee(s.dossier, an)), lireDossier(at, dossierAnnee(s.dossier, an - 1))]);
+    sources.push({ id: s.id, annee: garder(annee.fichiers), precedente: garder(precedente.fichiers), introuvables: introuvables({ annee, precedente }) });
   }
   return { ok: true, an, sources };
 }

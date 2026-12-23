@@ -1,0 +1,103 @@
+{
+ "lot": "A22b",
+ "demande": [
+  "Action 22 : « chaque case à montant juste et prouvée (pièce + banque) ou « à prouver » avec sa raison » : douze cases de la 2033-B sont « à prouver » sans aucune raison écrite ; écrire la raison de chacune",
+  "Action 22, même critère : 30 cases à montant de la liasse portent un autre statut que « à prouver » (« lu-cabinet », « ouverture-n-1 », « controle-different ») alors qu'elles ne sont pas prouvées ; les dire « à prouver », en gardant l'ancien statut à côté"
+ ],
+ "existant": "compta/preuves/liasse.js (totaux : causes vides, statut = pire statut des composantes ; non modifié) ; compta/preuves/liasse-entiere.js › fusionnerLiasse (assemblage de toutes les cases, refait à chaque passage de Classement) ; liasse-10 : aucune case à 0 du seul cabinet n'est « prouvée »",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; en ligne après « Classement » : 0 case non prouvée sans raison ; toute case chiffrée non nulle « prouvée » ou « à prouver », hors statuts plus forts (illisible, dépôt à vérifier, correspondance à vérifier, hors-lot : aucun aujourd'hui) ; aucun montant changé, aucune case de plus ni de moins « prouvée »",
+ "cas_reels": [
+  {
+   "cas": "232, 264, 270, 310 : totaux du compte de résultat, montants réels, « à prouver », causes vides",
+   "attendu": "cause « calculée à partir d'autres cases », avec TOUTES ses composantes non prouvées, en groupes : à prouver ; 0 du cabinet seul ; sans compte au FEC (280, 290, 300, 306…) ; composantes de 232 = PRODUITS, 264 = CHARGES, 270 = 232 et 264, 310 = 232, 280, 290, 264, 294, 300, 306",
+   "piege": false
+  },
+  {
+   "cas": "312, 314 (copies de 310), 318 (310 et 254), 350 (310, 254, et 342 qui porte le statut de l'annexe « Divers à déduire »)",
+   "attendu": "même cause ; pour 350, pour 318 et 350, le stock d'amortissements non déduits de l'an dernier (état 39 C, etat39c.statut_b) est cité dès qu'il n'est pas « prouvee »",
+   "piege": false
+  },
+  {
+   "cas": "352, 354, 370, 372 : résultat fiscal, montant 0 mais « à prouver »",
+   "attendu": "même cause ; 352 et 354 = 310, 316, 318, 322, 324, 330, 342, 350 ; 370 et 372 = 352, 354, 360",
+   "piege": false
+  },
+  {
+   "cas": "Défaut propre du total : case illisible sur la liasse déposée (juge null), montant du juge différent du calcul, dépôt non prouvé (« juge-a-verifier »), compte du FEC non classé (« correspondance-a-verifier » à montants égaux) ; plaquette non lue",
+   "attendu": "dit en premier, dans une cause à part, avant les composantes ; jamais masqué par « calculée à partir d'autres cases »",
+   "piege": true
+  },
+  {
+   "cas": "Case chiffrée (cabinet ou juge = nombre non nul, tous formulaires, 2031, pourcentage et nombre d'associés compris) au statut « lu-cabinet », « ouverture-n-1 », « controle-different », « a-corriger » ou « explique » : 18 et 9 de la 2033-C, 195, 39C-A et 39C-B",
+   "attendu": "statut « a-prouver » ; ancien statut gardé dans statut_detail ; causes inchangées ; compteur « compte » recalculé en conséquence, compte_2033b aussi pour la 2033-B",
+   "piege": false
+  },
+  {
+   "cas": "Case à 0 « lu-cabinet » ou « ouverture-n-1 » ; champs de texte de la 2031 (nom, dates, signature)",
+   "attendu": "statut inchangé : pas des cases à montant",
+   "piege": true
+  },
+  {
+   "cas": "Case qui a déjà une raison (242, 294, 318 avec stock non lu, 350 avec imputation)",
+   "attendu": "inchangée, à l'octet près",
+   "piege": true
+  },
+  {
+   "cas": "Case « prouvée » sans cause",
+   "attendu": "inchangée : aucune raison ajoutée",
+   "piege": true
+  },
+  {
+   "cas": "Case d'un autre formulaire ou inconnue de la table, sans cause et non prouvée",
+   "attendu": "raison générale « aucune raison écrite par le calcul : à prouver », jamais laissée vide",
+   "piege": true
+  },
+  {
+   "cas": "Montants (cabinet, juge, centimes), ordre et nombre des cases, nombre de « prouvée »",
+   "attendu": "identiques avant et après ; seuls changent les causes vides, et le statut des cases à montant ci-dessus ; « hors-lot », « illisible », « juge-a-verifier » et « correspondance-a-verifier » gardent leur statut, plus fort que « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Sociétés à l'IS (autre chemin, api/_compta_liasse_entite.js)",
+   "attendu": "non touchées : fusionnerLiasse ne sert qu'à la LMNP",
+   "piege": false
+  },
+  {
+   "cas": "Autre exercice ou autre propriétaire",
+   "attendu": "même code, aucune année, aucun nom, aucun montant",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Case illisible sans cause : raison générale, statut « illisible » gardé",
+  "service_sature": "Aucune lecture nouvelle : fonction pure sur les cases déjà calculées",
+  "donnee_absente": "Liste de cases vide ou reste de la liasse en erreur : même résultat qu'avant, aucune exception"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a82443eb9847db8a2",
+  "verdict": "pro",
+  "avis": "Un avis « non » avant (a7546906ef29e8c57) : composantes de 350 incomplètes, défaut propre du total masqué, statut des cases à montant ; corrigé. Second avis « pro », aucun GRAVE : statuts plus forts, stock 39 C cité pour 318 et 350, cases chiffrées de la 2031 comprises, intégrés ici."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A22a en ligne le 23/12 : 126 « prouvée » à 0 devenues « lu-cabinet »"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Fils LMNP et Préparer : réponse du 23/12 au matin, rien en cours sur la 22 ; liasse-entiere.js non cité par eux"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "base-liasse:2025 lue le 23/12 : 330 cases, 57 « à prouver » dont 12 sans raison (232, 264, 270, 310, 312, 314, 318, 350, 352, 354, 370, 372), toutes de la 2033-B"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Changer un montant ou une « prouvée » : test d'égalité champ par champ ; cacher la contradiction de 195 : ancien statut gardé dans statut_detail ; liasse.js n'est pas touché, donc la lecture des sociétés à l'IS ne change pas"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; tout est recalculé à chaque passage de Classement"
+  }
+ }
+}

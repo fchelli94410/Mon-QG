@@ -1,0 +1,94 @@
+{
+ "lot": "72b-copie-privee",
+ "demande": [
+  "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : la copie des années 2021 à 2026 des impôts perso, en base et vue en ligne, sans rien retirer du code"
+ ],
+ "existant": "Lot 72a en ligne : api/_prive.js, scripts/reglages-prives.mjs (préparer, relire, construire), config/prives.json (liste vide). La ligne perso a été ajoutée en base le 23/12 après le oui, sans rien effacer : empreinte recalculée par la base, égale à celle préparée depuis config/perso.json.",
+ "methode": "Copie : A) robot GitHub avec la clé de la base : aucun robot n'a cette clé, la donner l'exposerait, écarté (avis du relecteur) ; B) route de plus dans l'appli : écarté ; C) retenu : une ligne ajoutée en base depuis la session, écrite seulement si l'empreinte calculée par la base est celle préparée depuis config/ (une faute de recopie = rien d'écrit). Le même geste servira pour les autres fichiers, juste avant leur retrait. Ce lot n'ajoute que l'entrée perso.json dans config/prives.json : empreinte et six chemins (annee2021 à annee2026).",
+ "preuve_de_fin": "Essai 72a-8 vert avec l'entrée ; journal de construction Vercel « perso.json » avec les 12 premiers signes de l'empreinte, puis journal d'exécution « réglages privés : lus (perso.json …) » ; écrans inchangés, rien n'est retiré.",
+ "cas_reels": [
+  {
+   "cas": "Impôts perso 2021 à 2026 : jeu rangé en base, empreinte et chemins listés dans config/prives.json",
+   "attendu": "lu à la construction, empreinte vérifiée ; config/ est encore rempli, donc aucune valeur affichée ne change",
+   "piege": false
+  },
+  {
+   "cas": "Un autre lot change une valeur de config/perso.json entre la copie et le retrait",
+   "attendu": "sans effet dans ce lot (config/ rempli gagne) ; le lot de retrait compare la copie et config/ juste avant de vider, et refait la copie si elles diffèrent",
+   "piege": true
+  },
+  {
+   "cas": "Un autre lot renomme ou retire une année listée",
+   "attendu": "la recette refuse avec le chemin manquant (essai 72a-8), au lieu d'un écran vide en ligne",
+   "piege": true
+  },
+  {
+   "cas": "Faute de recopie dans la ligne écrite en base",
+   "attendu": "la requête n'écrit que si l'empreinte calculée par la base est la bonne ; sinon 0 ligne ajoutée",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne de la même clé existe déjà",
+   "attendu": "ajout seulement : jamais remplacée ni effacée",
+   "piege": true
+  },
+  {
+   "cas": "Une nouvelle version de la copie, plus tard",
+   "attendu": "elle réunit tous les chemins du fichier, anciens et nouveaux, et une valeur vide n'est jamais recopiée comme une valeur ; écrit pour le lot de retrait",
+   "piege": true
+  },
+  {
+   "cas": "Valeur vide normale à l'intérieur d'une année (un gain inconnu, des cotisations inconnues)",
+   "attendu": "reste vide : seul le chemin entier de l'année est un repère",
+   "piege": true
+  },
+  {
+   "cas": "Construction Vercel avec un jeu listé mais base muette",
+   "attendu": "message, config/ complet utilisé, construction non bloquée (conduite du lot 72a)",
+   "piege": true
+  },
+  {
+   "cas": "Journal public et dépôt",
+   "attendu": "empreinte et noms des années seulement ; l'aléa de 32 octets empêche de vérifier une valeur devinée",
+   "piege": true
+  },
+  {
+   "cas": "Essais, robots et postes sans fichier généré",
+   "attendu": "config/ tel quel, rien ne change",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "relecture vide, coupée ou d'une autre empreinte : le script de construction ne range rien, config/ complet utilisé",
+  "service_sature": "3 essais de 10 secondes au plus pendant la construction, puis config/ complet utilisé",
+  "donnee_absente": "ligne ou clé absente : message fixe, config/ complet utilisé ; chemin absent de config/ : recette refusée"
+ },
+ "limites": "Rien n'est retiré du code dans ce lot. Le retrait touche aussi les robots GitHub et les essais qui lisent ces valeurs : lot suivant, avec son inventaire. L'historique public garde les anciennes valeurs (dit sur la carte).",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : aucun robot GitHub n'a la clé de la base, et une nouvelle version doit réunir tous les chemins ; le robot est abandonné et les cas ajoutés. Deuxième avis « pro » : écran inchangé car config/ rempli gagne ; mise en ligne arrêtée seulement si une année listée disparaît, ce qui est voulu ; exiger la ligne « lus » au journal d'exécution pour déclarer la copie vue en ligne."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 72a en ligne ; oui de l'utilisateur sur la carte le 23/12 à 8 h 33 UTC"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/prives.json : fichier de ce fil ; config/perso.json non modifié"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "ligne ajoutée et empreinte recalculée par la base le 23/12 ; clés déjà posées sur Vercel (lot 72a)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "valeur au journal : seuls le nom du fichier et 12 signes d'empreinte (essai 72a-7) ; écran changé : impossible tant que config/ est rempli"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : config/ est encore complet, la ligne en base n'est plus lue"
+  }
+ }
+}

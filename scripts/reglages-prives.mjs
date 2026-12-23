@@ -1,11 +1,13 @@
 // Étape 72 (23/12/2026) : lit en base les réglages privés listés dans config/prives.json et les écrit dans api/_prive_genere.json
 // (ignoré par git), que api/_prive.js pose sur les réglages. Lancé par Vercel avant l'emballage des fonctions (vercel.json, buildCommand).
-// Lot 72a : config/ est encore complet, donc un échec est dit et n'arrête jamais la construction des lots des autres.
+// Lot 72c : si un repère listé est vide dans config/ et que son jeu n'est pas lu, la construction s'arrête (code 1) : l'ancienne version
+// reste en ligne. `--essais` (tests/syntaxe.sh, scripts/tests-ecran.mjs) : même fichier écrit pour les essais, sans la base.
 // Le journal ne porte que le nom du fichier et 12 signes d'empreinte.
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+/** @typedef {import('../api/_prive.js').Prives} Prives */
 const RACINE = new URL('..', import.meta.url);
 const sha = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 
@@ -35,7 +37,7 @@ export async function construire({ prives, env, ouvrir, sortie, dire, dormir }) 
   const noms = Object.keys(prives);
   if (!noms.length) { writeFileSync(sortie, '{}'); dire('réglages privés : aucun fichier listé, fichier vide rangé'); return true; } // prouve que l'emballage le prend
   const url = (env.SUPABASE_URL || '').trim().replace(/\/+$/, ''), cle = (env.SUPABASE_SERVICE_KEY || env.SUPABASE_SECRET_KEY || '').trim();
-  if (!url || !cle) { dire('réglages privés : base non branchée ici, config/ utilisé'); return false; }
+  if (!url || !cle) { dire('réglages privés : base non branchée ici, rien rangé'); return false; }
   const headers = { apikey: cle, Authorization: `Bearer ${cle}` }; // comme api/_souvenirs.js
   /** @type {Record<string, { empreinte: string, valeurs: Record<string, any> }>} */
   const tout = {};
@@ -49,7 +51,7 @@ export async function construire({ prives, env, ouvrir, sortie, dire, dormir }) 
         if (r.ok) valeurs = relire(await r.json(), prives[nom]);
       } catch { /* base muette ou réponse coupée : essai suivant ; le message de l'erreur peut porter l'adresse, il n'est pas écrit */ }
     }
-    if (!valeurs) { dire(`réglages privés : ${nom} non lu en 3 essais, config/ utilisé`); return false; }
+    if (!valeurs) { dire(`réglages privés : ${nom} non lu en 3 essais`); return false; }
     tout[nom] = { empreinte: prives[nom].empreinte, valeurs };
   }
   writeFileSync(sortie, JSON.stringify(tout));
@@ -57,7 +59,37 @@ export async function construire({ prives, env, ouvrir, sortie, dire, dormir }) 
   return true;
 }
 
+/** Fichiers listés dont un repère est vide dans config/ : sans leur jeu, l'appli ne doit pas être mise en ligne.
+ * @param {Prives} prives @param {(nom: string) => any} config */
+export const aRemplir = (prives, config) => Object.keys(prives).filter((nom) => prives[nom].chemins.some((c) => c.split('.').reduce((v, k) => (v === null || v === undefined ? undefined : v[k]), config(nom)) === null));
+
+/** Fichier des essais : vrai jeu (texte de la base, vérifié par l'empreinte) s'il est lisible, sinon jeu inventé marqué « exemple ».
+ * @param {{ prives: Prives, vrai: (nom: string) => string | null, exemple: (nom: string) => Record<string, any>, sortie: string | URL, dire: (t: string) => void, env: Record<string, string | undefined> }} o */
+export function pourEssais({ prives, vrai, exemple, sortie, dire, env }) {
+  if (env.VERCEL || env.RENDER) throw new Error('réglages privés : --essais refusé pendant une mise en ligne');
+  /** @type {Record<string, { empreinte: string, valeurs: Record<string, any>, exemple?: boolean }>} */
+  const tout = {};
+  for (const [nom, p] of Object.entries(prives)) {
+    const texte = vrai(nom), lues = texte === null ? null : relire([{ valeur: { texte } }], p);
+    if (texte !== null && !lues) throw new Error(`réglages privés : ${nom} : le jeu de test chiffré n'est pas celui de config/prives.json (à refaire avec la copie en base)`);
+    const valeurs = lues || exemple(nom), manque = p.chemins.filter((c) => !Object.hasOwn(valeurs, c));
+    if (manque.length) throw new Error(`réglages privés : ${nom} : ${manque.join(', ')} absent de l'exemple`);
+    tout[nom] = { empreinte: p.empreinte, valeurs, ...(lues ? {} : { exemple: true }) };
+  }
+  writeFileSync(sortie, JSON.stringify(tout));
+  dire(`réglages privés pour les essais : ${Object.entries(tout).map(([n, j]) => `${n} ${j.exemple ? 'inventé' : 'vrai jeu'}`).join(', ') || 'aucun'}`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await construire({ prives: JSON.parse(readFileSync(new URL('config/prives.json', RACINE), 'utf8')).fichiers, env: process.env, ouvrir: fetch,
-    sortie: new URL('api/_prive_genere.json', RACINE), dire: console.log, dormir: (ms) => new Promise((r) => setTimeout(r, ms)) });
+  const lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(f, RACINE), 'utf8'));
+  const prives = lireJson('config/prives.json').fichiers, sortie = new URL('api/_prive_genere.json', RACINE);
+  if (process.argv.includes('--essais')) {
+    const { octetsDonnee } = await import('../tests/donnees-lues.js');
+    pourEssais({ prives, sortie, env: process.env, dire: console.log, exemple: (nom) => lireJson(`tests/reglages-exemple/${nom}`),
+      vrai: (nom) => { const o = process.argv.includes('--exemple') ? null : octetsDonnee(`reglages-${nom}`); return o && o.toString('utf8'); } });
+  } else {
+    const fait = await construire({ prives, env: process.env, ouvrir: fetch, sortie, dire: console.log, dormir: (ms) => new Promise((r) => setTimeout(r, ms)) });
+    const vides = fait ? [] : aRemplir(prives, (nom) => lireJson('config/' + nom));
+    if (vides.length) { console.error(`réglages privés : ${vides.join(', ')} vide sans son jeu : mise en ligne arrêtée, l'ancienne version reste`); process.exitCode = 1; }
+  }
 }

@@ -17,6 +17,7 @@ import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { LECTEURS, VERSION_PIECES } from './pieces.js';
 import { ecartsDeLAnnee } from './annees.js';
 import { couvertureFec, jugerSource, lireFec } from './intermediaires.js';
+import { ligneDossiers } from './dossiers.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -49,6 +50,7 @@ async function main() {
   const pieces = await appli(`op=pieces&an=${AN}`);
   if (!pieces.ok) { console.log(`::error::pièces des intermédiaires : ${sansChiffre(pieces.erreur)}`); process.exit(1); }
   console.log(`${AN} : ${lignes.lignes.length} lignes de banque, FEC ${fec ? 'lu' : `ABSENT (${f.ok ? 'empreinte fausse' : sansChiffre(f.erreur)})`}, lecteurs ${VERSION_PIECES}`);
+  console.log(ligneDossiers(pieces.sources));
   let bloquants = 0;
   // lot base 2 : FEC rangé en faits (ajout seul) ; rien de téléchargé ni d'écrit s'il l'est déjà (2e passage = 0 lecture)
   const ff = await appli(`op=fecfaits&an=${AN}`, {});

@@ -1,0 +1,164 @@
+{
+  "lot": "A77L",
+  "objet": "Journal LMNP : factures mensuelles de la conciergerie contre leur compte 467",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents aea6747566737a354 et a1cd012bad29a80d7",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2bc0ad39b314a87a3fc923b094ed3ba6a280a52a",
+  "relu": "46e9b0cc62702d1171bfe76bf1e0f1d53a859220",
+  "rapport": "docs/lots/LOT-A77L-relecture.md",
+  "rapport_sha256": "10dc10fcedce04a1779fa6f2323b3f152ddcd18f2521e0c9c9ea10692a23720e",
+  "regles_comptables": [
+    "lmnp-facture-conciergerie-mensuelle"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : écrire dans le journal LMNP les factures de la conciergerie mensuelle, lues dans les faits rangés, contre leur compte intermédiaire",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture payée : honoraires contre le 467, au dernier jour du mois facturé, à prouver ; chiffre « encaissé » jamais écrit » et tests/compta-lotA77L.test.js, « facture déjà au 401 : non écrite, listée, la famille reste complète ; reste attendu = paiement de la facture d'avant » ; règle docs/lots/LOT-A77L-regle.md"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Facture mensuelle datée du mois suivant, ou du dernier jour du mois ; total TTC, prestations, chiffre « encaissé » ; une pièce notée, jugée au 622620",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture payée : honoraires contre le 467, au dernier jour du mois facturé, à prouver ; chiffre « encaissé » jamais écrit » et tests/compta-lotA77L.test.js, « jugement de la pièce : contenu, montant, nature, bien, période, plusieurs pièces = listée »"
+      },
+      {
+        "cas": "Facture d'un mois de l'exercice datée après le 31/12 (lignes[].date)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture datée après le 31/12 : 408, listée ; date illisible ou avant le mois : listée »"
+      },
+      {
+        "cas": "Date de facture absente ou illisible, ou antérieure au premier jour du mois facturé",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture datée après le 31/12 : 408, listée ; date illisible ou avant le mois : listée »"
+      },
+      {
+        "cas": "Même PDF en deux copies : la dette au 401, la pièce reliée ou la pièce notée porte l'autre identifiant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « deux copies du même PDF : reconnue par son empreinte au 401, dans les pièces reliées et pour le jugement » et tests/compta-lotA77d.test.js, « A77L : facture écrite par le robot ; pièces reliées et empreintes passées ; jeu changé, saturé ou en erreur ; réponse sans montant ni nom »"
+      },
+      {
+        "cas": "Pièce au nom de la conciergerie, même montant, rattachée à aucun document du jeu, reliée à une ligne de banque ou portée au 401",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « pièce de la conciergerie hors du jeu, même montant, reliée ou au 401 : double compte non exclu »"
+      },
+      {
+        "cas": "Facture déjà écrite au 401 dans la fin d'année (écriture présente)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture déjà au 401 : non écrite, listée, la famille reste complète ; reste attendu = paiement de la facture d'avant »"
+      },
+      {
+        "cas": "Dette 401 calculée mais écartée de la fin d'année, donc sans écriture",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « dette 401 sans écriture : facture écrite une fois, réserve « 401 à établir », famille incomplète »"
+      },
+      {
+        "cas": "Pièce de la facture présente dans les pièces reliées à une ligne de banque (piecesReliees : classement et verdicts tranchés, jamais base-liens)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « deux copies du même PDF : reconnue par son empreinte au 401, dans les pièces reliées et pour le jugement »"
+      },
+      {
+        "cas": "Pièces reliées, classement, banque ou pièces des documents non lus ; liasse périmée ou écritures de fin d'année absentes",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « entrée non lue : famille refusée, rien d'écrit, « biens » gardé » et tests/compta-lotA77d.test.js, « A77L : facture écrite par le robot ; pièces reliées et empreintes passées ; jeu changé, saturé ou en erreur ; réponse sans montant ni nom »"
+      },
+      {
+        "cas": "Débit de banque au nom de la conciergerie classé hors du 467 (compte de charge, attente, ou autre règle)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « débit de la conciergerie hors du 467 : charge = famille refusée ; attente = incomplète et même montant non écrit »"
+      },
+      {
+        "cas": "Facture sans aucune pièce notée après lecture de toutes les pièces de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture sans pièce notée : écrite avec réserve, famille incomplète ; part privée dite »"
+      },
+      {
+        "cas": "Pièce portant avoir, caution, travaux, remboursement ou achat à immobiliser ; montant différent du jeu ; autre nature, autre bien ou autre compte que 622620 ; deux pièces distinctes pour le document",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « jugement de la pièce : contenu, montant, nature, bien, période, plusieurs pièces = listée »"
+      },
+      {
+        "cas": "Deux copies du même PDF, chacune avec sa pièce notée identique",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « deux copies du même PDF : reconnue par son empreinte au 401, dans les pièces reliées et pour le jugement »"
+      },
+      {
+        "cas": "Mois en double : deux factures de documents différents pour la même période (la 2e est dans a_prouver, avec son document), ou même document deux fois dans lignes[] ; deux entrées de docs[] de même empreinte sont deux copies, pas un doublon",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « mois en double : 2e facture dans a_prouver, ou lignes en double : aucune du mois écrite »"
+      },
+      {
+        "cas": "Facture de décembre précédent payée en janvier",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture déjà au 401 : non écrite, listée, la famille reste complète ; reste attendu = paiement de la facture d'avant »"
+      },
+      {
+        "cas": "La conciergerie verse de l'argent (crédit de banque à son nom dans l'exercice)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « argent reçu de la conciergerie : factures écrites, famille incomplète »"
+      },
+      {
+        "cas": "Total absent, non entier, nul ou négatif ; période illisible ou hors de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « total ou période illisible, document sans empreinte, autre bien : listée »"
+      },
+      {
+        "cas": "Mois manquant ou autre ligne à prouver dans le jeu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « mois en double : 2e facture dans a_prouver, ou lignes en double : aucune du mois écrite »"
+      },
+      {
+        "cas": "Reste du 467 au 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture déjà au 401 : non écrite, listée, la famille reste complète ; reste attendu = paiement de la facture d'avant » et tests/compta-lotA77L.test.js, « rapprochement : avant la facture, au-delà du délai, ou deux factures du même montant = non rapproché, reste attendu juste »"
+      },
+      {
+        "cas": "Deux factures du même montant dans la même fenêtre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « rapprochement : avant la facture, au-delà du délai, ou deux factures du même montant = non rapproché, reste attendu juste »"
+      },
+      {
+        "cas": "À-nouveaux absents, ou 401, 408 ou 467 ouvert",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « à-nouveaux : absents ou ouverts = dit ; 467 de la conciergerie ouvert = attendu non calculé »"
+      },
+      {
+        "cas": "Jeu absent ; jeu d'une autre version que le lecteur ; jeu illisible",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « entrée non lue : famille refusée, rien d'écrit, « biens » gardé »"
+      },
+      {
+        "cas": "Bien à part privée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77L.test.js, « facture sans pièce notée : écrite avec réserve, famille incomplète ; part privée dite »"
+      },
+      {
+        "cas": "Jeu ou pièce changé pendant le passage ; puis mêmes sources",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77L : facture écrite par le robot ; pièces reliées et empreintes passées ; jeu changé, saturé ou en erreur ; réponse sans montant ni nom »"
+      },
+      {
+        "cas": "Comparaison au FEC du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « passage normal : journal et comparaison rangés ensemble, réponse en codes et en nombres » ; code de comparaison inchangé par ce lot, à constater en ligne"
+      },
+      {
+        "cas": "Réponse publique du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77L : facture écrite par le robot ; pièces reliées et empreintes passées ; jeu changé, saturé ou en erreur ; réponse sans montant ni nom »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77L.test.js, « entrée non lue : famille refusée, rien d'écrit, « biens » gardé »",
+      "service_sature": "tests/compta-lotA77d.test.js, « A77L : facture écrite par le robot ; pièces reliées et empreintes passées ; jeu changé, saturé ou en erreur ; réponse sans montant ni nom »",
+      "donnee_absente": "tests/compta-lotA77L.test.js, « entrée non lue : famille refusée, rien d'écrit, « biens » gardé »"
+    },
+    "tests": "Suite entière en trois parties sur 46e9b0cc (23/12/2026) : 8 086 réussis, 0 échec, 140 ignorés ; tsc 0 erreur",
+    "retour_arriere": "git revert du lot : les factures disparaissent du journal au Classement suivant, les paiements restent au 467",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › conciergerie.familles (12 lignes = 11 écrites + 1 déjà au 401, 12 paiements dont 1 sans facture, etat complete ou raisons lues), plateformes.restes de la conciergerie (egal vrai), débit = crédit, soldes de banque inchangés ; base-fec-comptes:2025 : somme des écarts à 0"
+  }
+}

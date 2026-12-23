@@ -1,30 +1,25 @@
 name: Mémoire totale (mails, Notion, OneDrive)
-# 17/11 : copie cherchable de tout. 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC, heures lues dans config/organisation.json › robots (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
-# on rappelle tout de suite, jusqu'à 3 fois par passage (C116, 13/12 : avant 25 fois, 17,5 min à chaque passage parce qu'un gros lot de
-# scans était relu en entier sans jamais finir ; il reprend maintenant là où il s'était arrêté, api/_scans.js). Un passage dure
-# 2 à 4 min (10 min au plus) ; le retard qui reste est repris au passage suivant (toutes les 3 h), jamais recommencé.
+# 17/11 : copie cherchable de tout. 23/12 (C197) : UN passage par jour, le soir (19 h 07 UTC = 20 h 07 à Paris l'hiver, 21 h 07
+# l'été), heure lue dans config/organisation.json › robots ; avant, 9 départs par jour dépassaient l'hébergement gratuit. 19 h UTC :
+# même parti deux heures en retard, le passage reste avant minuit à Paris (alertes « À toi de faire », rien avant 9 h).
+# Tant qu'il reste du retard on rappelle tout de suite, 6 fois au plus (C116 : un gros lot de scans reprend où il s'était arrêté,
+# api/_scans.js) ; le reste est repris au passage suivant, jamais recommencé. D'habitude 1 à 4 min.
 # Audit 04/12 (M14) : les journaux de GitHub n'affichent plus la réponse entière (elle pouvait contenir du texte de mails ou de
 # documents) : seulement les compteurs, et le nombre d'erreurs (jamais leur détail).
 on:
   schedule:
-    - cron: '7 0-21/3 * * *' # 08/12 (G58) : toutes les 3 h de 0 h à 21 h UTC ; le passage de 0 h (7 h en Thaïlande) prépare les relances du jour
-    - cron: '7 21 * * *' # 09/12 (MES2 T6, C93) : seulement le job ecran-t6, une fois par jour (la mémoire passe déjà par la ligne du dessus)
+    - cron: '7 19 * * *'
   workflow_dispatch:
-# C93 : le run de la ligne T6 porte un nom à lui (api/_orga_robots.js › RUN_T6 l'écarte de l'état « Mémoire » : un T6 réussi ne
-# cache jamais une mémoire en échec) et son propre groupe : GitHub ne garde qu'un run en attente par groupe, les deux runs de
-# 21 h 07 ne s'annulent donc jamais l'un l'autre, même si GitHub les lance en retard (une minute décalée ne l'empêcherait pas).
-run-name: ${{ github.event.schedule == '7 21 * * *' && 'T6 seul (écran de nuit)' || github.workflow }}
 permissions:
   id-token: write
   contents: read
 concurrency:
-  group: memoire-${{ github.event.schedule == '7 21 * * *' && 't6' || 'm' }}
+  group: memoire-m
   cancel-in-progress: false
 jobs:
   synchro:
-    if: github.event.schedule != '7 21 * * *' # la ligne T6 ne relance pas la mémoire (déjà passée à 21 h par la 1re ligne)
     runs-on: ubuntu-latest
-    timeout-minutes: 13 # C116 : pire cas : base (40 s), 3 × 85 s + 2 × 5 s, puis attentes, compteurs et alerte (85 s chacun), à toi (45 s) = 10 min 05 ; d'habitude 1 à 4 min
+    timeout-minutes: 28 # pire cas (tests/memoire-un-passage.test.js) : base 40 s, 6 × 85 s + 5 × 5 s, attentes 8 × 85 s, à toi 45 s, compteurs et alerte 85 s chacun, causes 2 min = 26 min 30 ; d'habitude 1 à 4 min
     env:
       QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
       LIRE_PAUSE: 5 # secondes entre deux essais (scripts/lire-qg.sh)
@@ -54,36 +49,48 @@ jobs:
           # 22/12 : un tour planté laisse son verrou, et « deja_en_cours » ensuite ne prouve rien : un tour raté sans vraie
           # synchro après lui = robot rouge et alerte (avant : une réponse illisible comptait comme « fini », en vert)
           RATE=0
-          for i in $(seq 1 3); do # C116 : 3 rappels au plus
+          SUITE=false
+          for i in $(seq 1 6); do # C197 : 6 rappels au plus, un seul passage par jour
             if R=$(bash scripts/lire-qg.sh --une-fois --budget 85 --chemin '/api/home?op=memoire'); then
               echo "$i : $(echo "$R" | bash scripts/public.sh "$COMPTEURS")"
               DEJA=$(echo "$R" | jq -r '.deja_en_cours // false' 2>/dev/null || echo illisible); SUITE=$(echo "$R" | jq -r '.suite // false' 2>/dev/null || true)
               if [ "$DEJA" = illisible ] || [ "$(echo "$R" | jq -r '.ok' 2>/dev/null)" = false ]; then RATE=1; elif [ "$DEJA" != true ]; then RATE=0; [ "$SUITE" = true ] || break; fi
             else echo "$i : pas de réponse valable"; RATE=1; fi
-            [ "$i" = 3 ] || sleep 5
+            [ "$i" = 6 ] || sleep 5
           done
+          [ "$SUITE" != true ] || echo "::warning::mémoire : encore du retard après $i rappels, repris au passage suivant"
           [ "$RATE" = 0 ] || { echo "::error::mémoire : un tour raté, aucune vraie mise à jour après lui"; exit 1; }
       # 04/12 : la mémoire est à jour → les attentes déjà réglées (fichier rangé, réponse dans un autre fil) se ferment seules
       - name: Fermer les attentes réglées
+        if: ${{ !cancelled() }} # C197 : même si la mémoire a échoué, sinon rien avant le lendemain
         run: |
-          R=$(bash scripts/lire-qg.sh --une-fois --budget 85 --chemin '/api/home?op=attentes' || echo '')
-          if [ -z "$R" ]; then echo '::warning::attentes : pas de réponse valable'; else echo "attentes : $(echo "$R" | bash scripts/public.sh 'compteurs(["ok", "documents", "vues", "fermees", "cochees", "taches", "questions", "manque"]) + {adresses: (.adresses | compteurs(["questions", "echecs"])), adresses_en_panne: (.adresses | type == "object" and .erreur != null)}')"; fi
-      # D225 (15/12) : « À toi de faire » : alerte groupée du jour (à partir de 9 h, heure de Paris) et relance unique du lendemain
+          # C197 : un paquet de 12 par appel, jusqu'à les avoir toutes vues ; le nombre est celui du premier appel (des attentes se ferment en route)
+          A_VOIR=''; VUES=0
+          for n in $(seq 1 8); do
+            R=$(bash scripts/lire-qg.sh --une-fois --budget 85 --chemin '/api/home?op=attentes' || echo '')
+            if [ -z "$R" ]; then echo '::warning::attentes : pas de réponse valable'; break; fi
+            echo "attentes : $(echo "$R" | bash scripts/public.sh 'compteurs(["ok", "documents", "ouvertes", "vues", "fermees", "cochees", "taches", "questions", "manque"]) + {adresses: (.adresses | compteurs(["questions", "echecs"])), adresses_en_panne: (.adresses | type == "object" and .erreur != null)}')"
+            V=$(echo "$R" | jq -r '.vues | if type == "number" then floor else 0 end' 2>/dev/null || echo 0); VUES=$((VUES + V))
+            [ -n "$A_VOIR" ] || A_VOIR=$(echo "$R" | jq -r '.ouvertes | if type == "number" then floor else 0 end' 2>/dev/null || echo 0)
+            if [ "$V" = 0 ] || [ "$VUES" -ge "$A_VOIR" ]; then break; fi
+          done
+          if [ "$VUES" -lt "${A_VOIR:-0}" ]; then echo "::warning::attentes : $((A_VOIR - VUES)) pas vues ce soir, les premières demain"; fi
+      # D225 (15/12) : « À toi de faire » : alerte groupée du jour (le soir, C197) et relance unique du lendemain
       - name: Alertes « À toi de faire »
+        if: ${{ !cancelled() }} # C197 : même raison
         continue-on-error: true
         run: |
           # une fois : la liste est notée avant l'envoi, un second appel dirait « ok » sans rien envoyer
           R=$(echo '{"action":"alertes"}' | bash scripts/lire-qg.sh --une-fois --delai 30 --budget 45 --poste - --chemin '/api/home?op=a-toi') || echo "::warning::à toi de faire : alertes pas envoyées"
           echo "à toi de faire : $(echo "$R" | bash scripts/public.sh '{ok, immediates, groupee, relances} | map_values(sur)')"
-      # 08/12 (MES2, MES3 ; spec technique § 9) : au dernier passage du jour (21 h UTC), les 8 compteurs T1 à T8 (gardés 30 jours) ;
+      # 08/12 (MES2, MES3 ; spec technique § 9) : à chaque passage, les 8 compteurs T1 à T8 (gardés 30 jours) ;
       # le premier jour du mois, le tirage de 10 relances fermées, écrit au journal. Seulement les compteurs dans le journal de GitHub.
       - name: Compteurs de la nuit et tirage du mois
         if: ${{ !cancelled() }} # 22/12 : aussi quand la base refuse d'écrire : la place du disque est dite justement ce jour-là
         # relecture 08/12 : une erreur des mesures est notée (avertissement GitHub) sans faire échouer la mémoire
         continue-on-error: true
         run: |
-          # passage de 21 h UTC, même lancé en retard par GitHub (avant minuit UTC) ; à la main : toujours
-          if [ "${{ github.event_name }}" = "schedule" ] && [ $((10#$(date -u +%H))) -lt 21 ]; then echo "pas le dernier passage du jour"; exit 0; fi
+          # le jour mesuré est « maintenant moins 6 h » (jourMesure) : juste même si GitHub part après minuit
           R=$(bash scripts/lire-qg.sh --ecrit --raison --budget 85 --chemin '/api/home?op=garde&quoi=mesures') || echo "::warning::mesures de la nuit : $(echo "$R" | bash scripts/public.sh '.erreur | raison')"
           [ "$(echo "$R" | jq -r '.ok' 2>/dev/null)" = true ] || echo "::warning::compteurs de la nuit : pas gardés"
           echo "mesures : $(echo "$R" | bash scripts/public.sh '({ok, jour, effaces} | map_values(sur)) + {tirage: (.tirage | if . == "tirage du mois déjà fait" then . elif type == "string" then "tirage en panne : " + raison else sur end)} + {rates: (.["ratés"] | if type == "array" then map(select(IN("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"))) else sur end), erreur: (.erreur | raison), place: (.place | place)}')"
@@ -113,16 +120,14 @@ jobs:
         timeout-minutes: 2
         uses: ./.github/actions/causes
   # 09/12 (MES2 T6, C93) : job à part, son propre délai (une lenteur du navigateur ne retarde ni ne coupe la mémoire ni les 7 autres
-  # compteurs), lancé UNE fois par jour par sa propre ligne cron (ou à la main), jamais aux 7 autres passages (coût : ~2 min par jour) ;
-  # il tourne dans son propre groupe, peut-être en même temps que la mémoire ; l'ordre avec les compteurs n'importe pas (noterT6 et les compteurs
-  # gardent chacun la mesure de l'autre) : l'accueil ouvert dans Chromium (robots/t6.mjs),
+  # compteurs), après la mémoire, même ratée (C197) : l'accueil ouvert dans Chromium (robots/t6.mjs),
   # téléphone 390 × 844, texte 100/150/200 %, servi par la vue jour en lecture pure (op vue-jour-lecture, jeton GitHub : aucun
   # secret à ajouter ; ni synchro, ni tri ni planifier des questions) ; toute autre requête de la page est coupée. Comptes seulement
   # dans le journal, jamais un titre ; dépôt par l'op mesures-nuit. Une panne ici ne fait jamais échouer la mémoire.
   ecran-t6:
     needs: synchro
-    # condition au niveau du job : aux 7 autres passages, aucune machine n'est démarrée (relecture 2, M1)
-    if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')
+    if: always()
+    continue-on-error: true # coupé ou raté : l'état du passage reste celui de la mémoire (api/_orga_robots.js)
     runs-on: ubuntu-latest
     timeout-minutes: 14
     env:

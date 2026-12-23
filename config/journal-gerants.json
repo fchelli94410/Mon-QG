@@ -1,7 +1,9 @@
 {
  "_source": "Lot A77j (action 77, 23/12/2026), règle config/decisions-compta.json › lmnp-gerant-brut : natures lues sur les comptes rendus des gérants, liste fermée. Motifs comparés au libellé sans accent, ni majuscule, ni ponctuation, ni date de tête ; tout libellé qui ne correspond à aucun motif n'est pas écrit et est listé. Aucune donnée réelle ici.",
  "gerants": {
-  "baltard-montevrain": { "loyer": "memoire", "autres_lots": true, "_source": "un virement du gérant couvre tous les lots de son récapitulatif (config/intermediaires.json › baltard-virements), le compte rendu lu ici est celui d'un seul lot" },
+  "baltard-montevrain": { "loyer": "memoire", "autres_lots": true,
+   "recapitulatif": { "jeu": "baltard-virements", "lot": "00433", "lots_hors_lmnp": ["00434", "00435"], "delai_jours": 15, "_source": "config/lmnp.json › documents › gerance : comptes du même gérant hors location meublée (parking, appartement loué nu) ; délai : config/intermediaires.json › baltard-virements › banque" },
+   "_source": "un virement du gérant couvre tous les lots de son récapitulatif (config/intermediaires.json › baltard-virements), le compte rendu lu ici est celui d'un seul lot" },
   "poulet-le-havre": { "loyer": "detail", "autres_lots": false, "_source": "le relevé de gérance porte un seul immeuble, un seul lot, et son propre solde (config/intermediaires.json › poulet-le-havre)" }
  },
  "loyer": "^(loyer( du \\d\\d \\d{4})?|provisions?( sur)? charges|regul(arisation)? (prov(isions?)? )?charges|taxe( d)? ordures menageres|revision)$",

@@ -32,6 +32,14 @@ on:
         description: 'Relire les tables par les deux voies et comparer'
         type: boolean
         default: false
+      allegement:
+        description: "Essai d'allègement (export complet compris) : mémoire restaurée, mails comparés à Outlook, tailles mesurées ; rien effacé"
+        type: boolean
+        default: false
+      retrait:
+        description: "Avec l'essai réussi : retire de la vraie base le texte des mails de plus de 90 jours encore dans Outlook"
+        type: boolean
+        default: false
 permissions:
   id-token: write
   contents: read
@@ -45,10 +53,13 @@ concurrency:
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest
-    timeout-minutes: 50 # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
+    timeout-minutes: ${{ inputs.retrait && 150 || inputs.allegement && 80 || 50 }} # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
     env:
       LIRE: ${{ inputs.voie == 'mon-qg' && 'bash scripts/lire-qg.sh' || 'node scripts/lire-base.mjs' }}
       OCTETS: ${{ github.workspace }}/octets.txt
+      ALLEGEMENT: ${{ inputs.allegement }}
+      RETRAIT: ${{ inputs.allegement && inputs.retrait }}
+      RETRAIT_SEUL: ${{ inputs.retrait && !inputs.allegement }}
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -64,6 +75,7 @@ jobs:
         run: |
           [ "$(TZ=Europe/Paris date -d "@${MAINTENANT:-$(date +%s)}" +%u)" = 7 ] && D=1 || D=0
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
+          [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
       - name: Copier les tables
         id: copie
         env:
@@ -148,7 +160,7 @@ jobs:
       # un export refusé n'est jamais envoyé.
       - name: Export complet lisible sans aucun service (CON2) - CSV, PDF par année et société, LISEZ-MOI, relu
         id: export
-        if: always() && steps.copie.outcome == 'success' && (steps.jour.outputs.dimanche == '1' || inputs.export)
+        if: always() && steps.copie.outcome == 'success' && (steps.jour.outputs.dimanche == '1' || inputs.export || inputs.allegement)
         run: |
           set -e
           rm -rf export export-tmp export-brut; mkdir -p export-brut
@@ -181,7 +193,8 @@ jobs:
           NODE_OPTIONS="--max-old-space-size=$MO" node scripts/export-compta.mjs --sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp --signalements signalements.json --version "$(git rev-parse --short HEAD)" \
             --manque 'FEC des sociétés : pas dans cet export de nuit ; ils sont avec leurs écritures et récapitulatifs dans OneDrive « Exports Mon QG/AAAA-MM » (export mensuel)'
           mv export-tmp export
-          rm -rf export-brut
+          [ "${RETRAIT:-}" != true ] || cp export-brut/*.jsonl export/ # lignes d'origine jointes à l'archive chiffrée : retour en arrière du retrait
+          [ "${ALLEGEMENT:-}" = true ] || rm -rf export-brut # gardé, sur cette machine seulement, pour l'essai d'allègement
           # 07/12 (2e relecture) : longues chaînes signalées (sans bloquer) : dans le LISEZ-MOI et une tâche Mon QG unique
           N=$(jq -r '.n' signalements.json)
           if [ "$N" -gt 0 ]; then
@@ -190,6 +203,7 @@ jobs:
           # 13/12 (C115) : dépôt public : l'export part chiffré (scripts/verrouiller.sh) ; échec = étape rouge = rien n'est envoyé
           bash scripts/verrouiller.sh export
       - uses: actions/upload-artifact@v4
+        id: envoi
         if: always() && steps.export.outcome == 'success'
         with:
           name: export-complet-${{ github.run_id }}
@@ -235,6 +249,29 @@ jobs:
           APPLI: https://mon-qg.vercel.app
           PROJET: Vercel – mon-qg
         run: node scripts/tableau-nuit.mjs
+      # Lot mails-controle-1 (23/12/2026), à la demande seulement : mémoire et discussions restaurées dans la base vide et comparées, mails
+      # comparés à Outlook (lecture seule), retrait du texte des vieux mails essayé et mesuré ICI ; ni la vraie base ni Outlook ne changent
+      - name: Essai d'allègement sur la base restaurée
+        if: ${{ !cancelled() && inputs.allegement && !inputs.retrait && steps.export.outcome == 'success' }}
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: node scripts/essai-allegement.mjs export-brut
+      # Lot mails-texte-1 (23/12/2026), à la demande seulement : le même essai, puis le retrait dans la vraie base si tout est égal
+      - name: Essai, puis retrait du texte des vieux mails dans la vraie base
+        if: ${{ !cancelled() && inputs.allegement && inputs.retrait && steps.envoi.outcome == 'success' && steps.restauration.outcome == 'success' }}
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGDATABASE: postgres
+          ENVOI: ${{ steps.envoi.outcome }}
+        run: node scripts/retrait-mails.mjs export-brut
+      - name: Effacer la copie en clair de cette machine
+        if: ${{ always() && inputs.allegement }}
+        run: rm -rf export-brut
       - name: Octets reçus de Supabase (5 Go par mois gratuits)
         if: always()
         run: |
