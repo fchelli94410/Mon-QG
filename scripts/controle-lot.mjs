@@ -458,7 +458,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
         if (journalSain(lot) && !Array.isArray(enLigne)) { if (!listeDe(r.l.changements_methode).some((x) => x?.id === 'journal' && rempli(x.raison) && rempli(x.effet))) dire(`${JOURNAL} illisible en ligne : règles changées pas contrôlables, le dire dans « changements_methode » avec id « journal »`); }
         else if (journalSain(lot)) for (const m of defautsMethode({ fiche: r.l, enLigne, lot, touchees: [...regles].filter((id) => methodes.has(id)) })) dire(m);
       }
-      for (const f of pages) if (blob(principale, f) === null && blob('HEAD', f) !== null && !cite(r.l.maquettes, f)) dire(`${f} : écran ajouté, à écrire dans « maquettes » avec le nom du fichier : la maquette et l’accord de Franck, ou la raison de ne pas en avoir`);
+      for (const f of pages) if (blob(principale, f) === null && blob('HEAD', f) !== null && !cite(r.l.maquettes, f)) dire(`${f} : écran ajouté, à écrire dans « maquettes » avec le nom du fichier : la maquette et l’accord donné, ou la raison de ne pas en avoir`);
       for (const [f, { neufs, changes }] of outils) {
         if (blob('HEAD', f) === null) continue;
         const lot = lireJson('HEAD', f);
