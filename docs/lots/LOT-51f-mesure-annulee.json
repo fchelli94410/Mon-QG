@@ -1,0 +1,111 @@
+{
+  "lot": "51f-mesure-annulee",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants ac8707c5b00b78ae4 et ae3aee21ab0a71198",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mesure de nuit seulement, aucun classement, compte ni chiffre comptable changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Dans la mesure de nuit (tableau-nuit.js, métrique 12), une ligne « annulée » n'est exclue du compte « sans règle » que si son annulation est retrouvée sur le relevé, même montant et lien écrit ; sinon elle reste comptée",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation retrouvée sur le relevé » ; tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "demande": "Un test pour chaque cas",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation retrouvée sur le relevé » ; tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée » ; tests/tableau-nuit.test.js, essai « 51f : statut du jeu et relevé » ; tests/tableau-nuit.test.js, essai « 51f : libellé masqué dans la copie, ou relevé en double » ; tests/tableau-nuit.test.js, essai « 51f : annulation lue dans deux relevés » ; tests/tableau-nuit.test.js, essai « 51f : empreinte masquée »"
+      },
+      {
+        "demande": "Le nombre de lignes sans règle n'est plus écrit comme une partie des lignes « à prouver »",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 12 : ligne sans règle » ; tests/compta-lotA51d.test.js, essai « 51f : ancienne phrase »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Virement sans règle, statut annulé, et son annulation imprimée sur le relevé (même compte, même montant, même objet)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation retrouvée sur le relevé »"
+      },
+      {
+        "cas": "Deux virements identiques et leurs deux annulations le même jour (cas FCI du 18/07)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation retrouvée sur le relevé » ; rejeu des lignes du 18/07 (montants remplacés) avec les vraies règles FCI : les deux virements annulés"
+      },
+      {
+        "cas": "Statut annulé dans le jeu, aucune annulation sur le relevé",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Annulation présente, montant différent d'un centime",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Annulation de même montant, objet imprimé différent (lien pas écrit)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Annulation de même montant et de même objet, sur un autre compte de l'entité ou à plus de 5 jours",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Deux virements identiques pour une seule annulation",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Virement fin décembre, annulation début janvier suivant",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation retrouvée sur le relevé »"
+      },
+      {
+        "cas": "Ligne sans règle « à prouver » ou « reliée »",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : statut du jeu et relevé »"
+      },
+      {
+        "cas": "Libellé masqué dans la copie restaurée (deux références différentes masquées se ressemblent)",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : libellé masqué dans la copie, ou relevé en double » ; tests/tableau-nuit.test.js, essai « 51f : empreinte masquée »"
+      },
+      {
+        "cas": "Relevé ou opération en double (relevés qui se chevauchent) : une annulation lue deux fois équilibrerait deux vrais virements",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : libellé masqué dans la copie, ou relevé en double » ; tests/tableau-nuit.test.js, essai « 51f : annulation lue dans deux relevés »"
+      },
+      {
+        "cas": "Virement refait à l'identique après son rejet",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Entité sans règles de classement",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée »"
+      },
+      {
+        "cas": "Ancienne phrase « (2 sans règle) » dans la copie docs/tableau-nuit.json déjà en ligne",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, essai « 51f : ancienne phrase »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/tableau-nuit.test.js, essais « classement illisible » déjà en place ; montant illisible : aucune égalité possible, ligne comptée",
+      "service_sature": "sans objet : fonction pure, aucun appel réseau",
+      "donnee_absente": "tests/tableau-nuit.test.js, essai « 51f : annulation non retrouvée » (« aucune annulation sur le relevé », « entité sans règles »)"
+    },
+    "tests": "suite complète sur 71d6e25a : 8049 réussis, 0 échec, 140 sautés ; ensuite seuls deux essais ajoutés, fichier rejoué : 34 sur 34",
+    "retour_arriere": "git revert du lot ; rien en base",
+    "controle_en_ligne": "métrique 12 de la prochaine mesure de nuit : FCI 2025 sans « 2 sans règle »"
+  },
+  "base": "46bd21d21389a9ae04d5cc695a05cbb308efd488",
+  "relu": "f2f44cb7308cde02cdcbc4148bd8864f7b4375b5",
+  "rapport": "docs/lots/LOT-51f-mesure-annulee-relecture.md",
+  "rapport_sha256": "2bbd09b447be9c8ab3ca10469922f6fc74d0c60d9eccee192aca401983fefe3e"
+}
