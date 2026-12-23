@@ -2,13 +2,13 @@
  "lot": "A51e",
  "objet": "Règle du journal de passage LMNP : texte aligné sur le code pour la date d'achat des cartes",
  "auteur": "fil Refaire l'appli compta de zéro (agent a67fe86af46fb8b6b)",
- "relecteur": "agent acb2be5768c0c28dc",
+ "relecteur": "agents acb2be5768c0c28dc (code) et a39513f10b06a7876 (fusion)",
  "verdict": "pro",
  "graves": 0,
  "base": "a71104014138fec3269561b50c994e571929ea80",
- "relu": "18996d568f5d11c4a6cac47fd7e22d41cf04f0fe",
+ "relu": "7349b6c5fe2ab69897393faa863705b71f1dc0b5",
  "rapport": "docs/lots/LOT-A51e-relecture.md",
- "rapport_sha256": "f7c79e00a5088a4ff6fbbaba26eb8674e4a65d29ba4261d23b263473ee8c0755",
+ "rapport_sha256": "5085d8afb42ed0b64196d60584515d18732bb6cbbf1010dc5b07343c1d4a3ea0",
  "regles_comptables": [
   "lmnp-journal-passage"
  ],
@@ -65,7 +65,7 @@
    "donnee_absente": "Sans objet : code inchangé ; date d'achat absente = date du prélèvement à prouver ; achats de décembre prélevés en janvier = journal en brouillon."
   },
   "reste": "FAIBLE reportés : test de l'exception « exercice précédent → 1er janvier contre 108 » ; « non_couvert » de tests/regles-choix.json à jour ; achats proches du 31/12 et services à période à marquer « à prouver » avant tout journal définitif (avis d'expert, point 5).",
-  "tests": "TZ=Europe/Paris npm test : 8576 tests, 4 échecs, tous d'environnement et présents sur la base (compta-a-valider ×3 polices, places-tickets ×1 pdfjs) ; tests/compta-lotA51e.test.js 3/3",
+  "tests": "TZ=Europe/Paris npm test : 8576 tests, 4 échecs, tous d'environnement et présents sur la base (compta-a-valider ×3 polices, places-tickets ×1 pdfjs) ; tests/compta-lotA51e.test.js 3/3 ; après fusion de recette : tests/compta-lot51e.test.js et tests/compta-lotA51e.test.js 13/13",
   "retour_arriere": "git revert du commit de code 18996d56 ; aucun chiffre ne change.",
   "controle_en_ligne": "Après mise en ligne : lire config/decisions-compta.json servi (règle lmnp-journal-passage, nouveau texte) ; aucun chiffre à comparer, aucun robot à relancer pour ce lot."
  }
