@@ -11,3 +11,5 @@ FAIBLE (laissés, probabilité faible) :
 - compta/faits/cases40.js:73 : bloc unique entièrement illisible : il disparaît sans mention ici (moins de 1 %).
 - tests/e40-cases.test.js:21 : « statutbic » simulé, pas produit par jeuStatutBic ; ordre du robot non testé.
 - La fiche de lancement nomme des sociétés et plateformes déjà citées dans d'autres documents du dépôt (aucun montant ni numéro).
+
+2e relecture (agent indépendant a526da062be47f215, sonnet), verdict pro, sur le correctif d6771255852fc6c09739d43418bf0dc576be2836..d2228438857e4d0d189e83093e2e1e8b3dce904f (relu final d2228438857e4d0d189e83093e2e1e8b3dce904f) : npm test complet sur d6771255852fc6c09739d43418bf0dc576be2836 avait donné 2 échecs sur 7 838 (72a-9 lecture directe de perso.json ; « 10 % » écrit dans une raison). Correctif : PERSO lu par api/_config.js (17 codes identiques au fichier, pas de cycle d'import), raison DSAA sans taux écrit. GRAVE : aucun. Tests ciblés 29/29, tsc 0.

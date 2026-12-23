@@ -1,13 +1,13 @@
 {
   "lot": "e40-1",
   "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 »",
-  "relecteur": "a2d307f4d9c899979 (agent sonnet indépendant)",
+  "relecteur": "agents indépendants a2d307f4d9c899979 (pro sur d6771255) et a526da062be47f215 (pro sur le correctif d2228438)",
   "verdict": "pro",
   "graves": 0,
   "base": "eacaf6ce0a8b4993d1756630dcc4b30abe1b02b1",
-  "relu": "d6771255852fc6c09739d43418bf0dc576be2836",
+  "relu": "d2228438857e4d0d189e83093e2e1e8b3dce904f",
   "rapport": "docs/lots/LOT-e40-1-relecture.md",
-  "rapport_sha256": "4011ff4ba4d07c7827739a08383f13ac88bf63f90db977a66b035661e3a69ec2",
+  "rapport_sha256": "3088f315c7286c32d1dc8b791ef395d4c229c60503c51dd45496ae684153bab6",
   "regles_comptables": "aucune : aucun montant calculé ni changé, statuts de constat seulement ; DSAE comparée au jeu « statutbic » déjà relu (CSS art. L611-1, 6°) ; 5GA … 5GJ = exercice - 10 … - 1 (brochure 2042-C-PRO 2026), dit dans la raison",
   "fin": {
     "points": [
@@ -90,8 +90,8 @@
       "service_sature": "E40-9 : trois jeux actifs lus seulement, jeu identique = rien écrit ; le robot dit le refus (code 1) sans bloquer les autres papiers",
       "donnee_absente": "E40-4 (statutbic absent : DSAE à prouver), E40-8 (déclaration absente : 0 sur 0 ; liste de l'action 40 absente : erreur)"
     },
-    "tests": "tests/e40-cases.test.js 9/9 ; npm test complet 0 échec",
-    "retour_arriere": "git revert d6771255852fc6c09739d43418bf0dc576be2836 ; jeux en ajout seul",
+    "tests": "TZ=Europe/Paris npm test sur d6771255852fc6c09739d43418bf0dc576be2836 : 7 838 tests, 7 696 réussis, 2 échecs (72a-9, taux écrit hors de config/fiscalite.json), 140 sautés ; correctif d2228438857e4d0d189e83093e2e1e8b3dce904f : ces 2 tests et tests/e40-cases.test.js 29/29, tsc 0",
+    "retour_arriere": "git revert des commits d6771255852fc6c09739d43418bf0dc576be2836 et d2228438857e4d0d189e83093e2e1e8b3dce904f ; jeux en ajout seul",
     "controle_en_ligne": "après le passage du robot « Journal de banque » 2025 lancé par le fil sécurité : lire la ligne « Cases de l'action 40 2025 » (0 sans statut, 3 en attente de l'étape 29) et le jeu cle like 'jeu:cases40:2025:%' (compteurs seulement), sans rien modifier"
   }
 }
