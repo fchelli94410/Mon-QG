@@ -1,0 +1,150 @@
+{
+ "lot": "74a-archive",
+ "demande": [
+  "Chaque pièce liée a son empreinte et une copie archivée",
+  "Le test relit l'empreinte, 0 écart"
+ ],
+ "existant": "Cherché dans api/, compta/, scripts/, .github/ : aucune COPIE de pièce n'existe. Réutilisés tels quels : base-pieces:<domaine>:<an>:<id> (empreinte SHA-256 du fichier lu) et base-liens:<an> (liens) ; lien temporaire OneDrive (api/_onedrive_lien.js) ; hôtes permis et quickXorHash (compta/preuves/fichier-direct.js) ; accès par robot (api/_compta_acces.js) ; règle unique des fichiers à ne pas indexer (api/_scans.js › fichierTechnique). CON1 (api/_conservation.js) revérifie les ORIGINAUX la nuit, inchangé.",
+ "methode": "Trois façons comparées. A) Copie dans la base : elle est déjà près de sa limite gratuite. B) Copie par le robot (télécharger puis renvoyer) : deux fois le transit, et le robot aurait besoin d'écrire. C) Choix : OneDrive copie lui-même le fichier (demande de copie de Microsoft Graph), l'appli ne transporte aucun contenu ; le robot, dans GitHub (gratuit), lit l'original puis la copie sur un lien temporaire et recalcule l'empreinte. Un seul robot à part, « Archive des pièces », une fois par mois et à la main : il ne ralentit pas le Classement. Nom de chaque copie : « archive-<empreinte>.<extension> », dans un seul dossier par exercice : une copie se reconnaît à son nom seul, même déplacée ; la même règle (un seul motif) l'écarte de l'index OneDrive, des trois recherches en direct, du parcours des dossiers des biens et de l'envoi des textes par le PC. Périmètre : TOUTES les pièces notées en base pour l'exercice (api/_compta_base.js › piecesDeLAnnee), liées ou non ; les pièces liées (ligne de banque OU compte rendu de gérant, règle compta/preuves/raisons.js › relie) sont comptées à part et doivent toutes y être.",
+ "preuve_de_fin": "Pour 2025 le robot imprime, en nombres seulement : pièces notées, pièces liées, empreintes distinctes, copies relues justes, écarts, sans copie. Vert seulement si copies relues justes = empreintes distinctes, avec au moins une, ET : base-liens présent et non vide, 0 pièce liée sans pièce en base, 0 fichier sans empreinte valide, 0 écart, 0 sans copie, 0 copie en attente ou injoignable, 0 copie disparue pendant ce passage (même refaite). Juste = SHA-256 recalculé par le robot sur la copie égal à celui de la pièce en base. Contrôle à part : nombres de pièces, de pièces liées et d'empreintes distinctes recomptés en SQL, et noms du dossier d'archive comptés.",
+ "cas_reels": [
+  {
+   "cas": "Une facture PDF liée à une ligne de banque, jamais archivée",
+   "attendu": "le robot relit l'original : empreinte égale à celle de la base ; OneDrive fait la copie ; le robot relit la copie : empreinte égale, notée en base",
+   "piege": false
+  },
+  {
+   "cas": "Le même contenu rangé deux fois, ou plusieurs pièces dans un même fichier (id#n), ou une pièce liée à plusieurs lignes",
+   "attendu": "une seule copie par empreinte ; pièces et fichiers comptés à part",
+   "piege": true
+  },
+  {
+   "cas": "Une pièce payée par un gérant (lien sans ligne de banque)",
+   "attendu": "comptée « liée » et archivée comme les autres",
+   "piege": true
+  },
+  {
+   "cas": "Une pièce citée par un lien n'existe pas en base",
+   "attendu": "comptée « liée sans pièce », rouge",
+   "piege": true
+  },
+  {
+   "cas": "Le même fichier noté dans deux domaines avec deux empreintes",
+   "attendu": "les deux empreintes sont gardées ; celle que l'original n'a plus est dite « original changé », jamais écrasée en silence",
+   "piege": true
+  },
+  {
+   "cas": "Deuxième passage, rien de nouveau",
+   "attendu": "aucune copie refaite ; toutes les copies sont relues en entier et leur empreinte recalculée",
+   "piege": false
+  },
+  {
+   "cas": "L'original a changé depuis sa lecture",
+   "attendu": "aucune copie ; compté « original changé », passage rouge",
+   "piege": true
+  },
+  {
+   "cas": "L'original est à la corbeille ou introuvable, sans copie",
+   "attendu": "compté « original introuvable », passage rouge",
+   "piege": true
+  },
+  {
+   "cas": "L'original est introuvable mais la copie existe et est juste",
+   "attendu": "vert : c'est le but de l'archive",
+   "piege": true
+  },
+  {
+   "cas": "L'original change entre sa relecture par le robot et la demande de copie",
+   "attendu": "l'appli compare taille et empreinte Microsoft de l'original à celles que le robot vient de lire : différentes = aucune copie",
+   "piege": true
+  },
+  {
+   "cas": "Une copie est modifiée à la main",
+   "attendu": "empreinte relue différente : « copie différente », rouge ; l'empreinte de la base n'est jamais remplacée, rien n'est supprimé",
+   "piege": true
+  },
+  {
+   "cas": "Une copie est supprimée ou déplacée à la main",
+   "attendu": "elle manque dans le dossier : dite « copie disparue », refaite depuis l'original s'il est encore juste, et le passage reste rouge une fois",
+   "piege": true
+  },
+  {
+   "cas": "Passage coupé entre la copie et la note en base",
+   "attendu": "la copie présente est relue au passage suivant puis notée ; aucune deuxième copie (le dossier est listé avant toute demande et seul le nom exact compte)",
+   "piege": true
+  },
+  {
+   "cas": "Les copies sont vues par la recherche de documents, le robot des fiches, la recherche compta ou les doublons",
+   "attendu": "le nom « archive-<64 signes>.<ext> » est écarté dans l'index OneDrive, les trois recherches en direct, le parcours des dossiers des biens et l'envoi des textes par le PC ; test sur chacun ; un vrai fichier nommé « archive 2025.pdf » reste visible",
+   "piege": true
+  },
+  {
+   "cas": "Le dossier d'archive est partagé avec quelqu'un",
+   "attendu": "arrêt avant toute copie, code « dossier-partage »",
+   "piege": true
+  },
+  {
+   "cas": "Une demande vise une empreinte qui n'est pas celle d'une pièce liée de l'exercice",
+   "attendu": "refusée ; le robot envoie l'empreinte SHA-256, la taille et l'empreinte Microsoft qu'il vient de lire, jamais un identifiant, un nom ni un dossier",
+   "piege": true
+  },
+  {
+   "cas": "Un autre robot, ou une autre branche que main, appelle l'opération",
+   "attendu": "403, rien n'est fait",
+   "piege": true
+  },
+  {
+   "cas": "Le journal du robot est public",
+   "attendu": "nombres et codes fixes seulement ; jamais un nom, un identifiant, une empreinte ni un lien",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice (2026)",
+   "attendu": "année en paramètre ; dossier et durée en config, aucune valeur de l'utilisateur dans le code",
+   "piege": true
+  },
+  {
+   "cas": "Pièces FCI et Chelsy rangées ailleurs que dans base-pieces",
+   "attendu": "hors de ce lot : lot 74b ; l'étape 74 n'est pas dite finie avec celui-ci",
+   "piege": true
+  },
+  {
+   "cas": "Pièce déliée ensuite",
+   "attendu": "sa copie est gardée ; aucun code ne supprime une copie",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "La copie Microsoft est différée : la réponse 202 ne prouve rien, le robot relit le dossier jusqu'à 6 fois en attendant de plus en plus ; toujours absente = « copie en attente », rouge. Liste du dossier incomplète (page suivante en erreur) ou empreinte Microsoft absente = arrêt ou « à prouver », jamais « 0 écart ».",
+  "service_sature": "OneDrive 429 ou 503 : 3 essais avec l'attente demandée, puis la pièce est comptée « injoignable », rouge ; les autres continuent. Stockage plein ou accès expiré : code fixe, arrêt, ce qui est déjà noté reste.",
+  "donnee_absente": "Aucune pièce en base, base-liens absent ou vide, ou un fichier sans empreinte en base : rouge avec son nombre ; 0 pièce n'est jamais présenté comme 0 écart"
+ },
+ "limites": "Copie de sécurité dans le même OneDrive : elle protège d'un fichier modifié ou effacé, pas de la perte du compte, et l'appli ne la présente pas comme un archivage légal. La durée (10 ans, la plus longue des deux) est écrite en config et sur la note de l'exercice ; rien ne supprime avant ni après. FCI et Chelsy : lot 74b.",
+ "avis_avant_code": {
+  "relecteur": "trois agents indépendants à la suite (23/12/2026)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : pièce liée mal définie (gérants oubliés), compte en empreintes distinctes, copies vues aussi par l'envoi du PC et le parcours des biens, contradiction sur ce que le robot envoie. 2e avis « non » : le vert devait aussi exiger 0 fichier sans empreinte, 0 copie disparue même refaite, liens présents. Fiche corrigée à chaque fois. 3e avis « pro », sans réserve."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "étape 73 (sauvegarde) cochée le 23/12 ; aucune autre nécessaire"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "le fil sécurité a confirmé n'avoir ni code ni branche sur cette étape"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "mesuré le 23/12 en base, exercice 2025 : 277 pièces notées dans 219 fichiers, tous en PDF, 219 empreintes valides et distinctes ; 146 pièces liées (134 à une ligne de banque, 12 à un gérant) dans 132 fichiers ; l'appli a déjà le droit d'écrire dans OneDrive"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "219 petits fichiers nouveaux dans OneDrive, aucun fichier existant modifié ni supprimé ; dossier propre à l'archive"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; les copies peuvent rester, mais elles redeviendraient visibles dans la recherche : garder alors la règle du nom"
+  }
+ }
+}
