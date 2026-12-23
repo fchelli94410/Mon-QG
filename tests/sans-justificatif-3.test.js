@@ -12,6 +12,7 @@ import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classem
 import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
 import { RAISONS } from '../compta/preuves/journal-message.js';
 import { CONFIG_CONCIERGERIE } from '../compta/preuves/journal-conciergerie.js';
+import { CONFIG_AUTRE_PROFIL } from '../compta/preuves/journal-autre-profil.js';
 import { CONFIG_GERANTS } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_PLATEFORMES } from '../compta/preuves/journal-plateformes.js';
 import { cleLigne } from '../compta/preuves/recherche-papier.js';
@@ -115,7 +116,7 @@ test('entrées refaites depuis le calcul : a-recalculer, aucune dépense ni tota
   for (const k of ['classement', 'verdicts_sha', 'lignes_sha', 'reglages_sha', 'versions']) { await essai((x) => { delete x.sources[k]; return x; }); await essai((x) => { x.sources[k] = 'autre'; return x; }); }
   assert.ok(bon.sources.versions.includes(VERSION_JEU_CLASSEMENT)); for (const i of bon.sources.versions.keys()) await essai((x) => { x.sources.versions[i] += '-ancien'; return x; });
   for (const k of ['comptees', 'non_comptees', 'refusees']) await essai((x) => { delete x.journal.sans_justificatif[k]; return x; }); await essai((x) => { delete x.journal.sans_justificatif.examinees; return x; }); await essai((x) => { delete x.raisons; return x; }); await essai((x) => { delete x.journal; return x; }); await essai(() => 'illisible'); await essai(() => []);
-  assert.equal(empreinteReglages(CFGC, CFG, BIENS), empreinteConfig([CFGC, CFG, biensAPart({}), BIENS, CONFIG_PLATEFORMES, CONFIG_GERANTS, CONFIG_CONCIERGERIE]));
+  assert.equal(empreinteReglages(CFGC, CFG, BIENS), empreinteConfig([CFGC, CFG, biensAPart({}), BIENS, CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE]));
   // ligne examinée sans sa ligne au classement, ou en banque
   const e = { examinees: [{ ligne: 'x' }], jeu: { lignes: [{ id: 'x', montant: -1 }] }, banque: [{ id: 'x' }], verdicts: { ok: false }, decisions: {}, natures: [], recherches: null };
   assert.equal(depensesATrancher(e)?.length, 1); assert.equal(depensesATrancher({ ...e, banque: [] }), null); assert.equal(depensesATrancher({ ...e, jeu: { lignes: [] } }), null);
@@ -152,7 +153,7 @@ test('totaux non sûrs : dépenses et décisions rendues avec leur état, charge
 });
 
 test('toute raison du journal est rangée d\'un côté : une raison nouvelle doit être jugée ici', () => {
-  assert.deepEqual(RAISONS.filter((x) => !TOTAUX_NON_SURS.includes(x)), ['fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible', 'plateformes-incompletes', 'gerants-incompletes', 'gerants-solde-inattendu', 'conciergerie-incompletes', 'conciergerie-solde-inattendu',
+  assert.deepEqual(RAISONS.filter((x) => !TOTAUX_NON_SURS.includes(x)), ['fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible', 'plateformes-incompletes', 'autre-profil-refusees', 'autre-profil-incompletes', 'gerants-incompletes', 'gerants-solde-inattendu', 'conciergerie-incompletes', 'conciergerie-solde-inattendu',
     'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'echeances-de-pret-incompletes', 'capital-restant-du-different', 'dettes-ou-creances-ouvertes', 'achats-de-decembre-non-lus', 'operations-hors-comptes-suivis-non-lues', 'validation-dans-un-autre-lot',
     'journal-brouillon', 'raisons-du-journal', 'ecarts-sans-cause', 'ecarts-a-prouver', 'causes-refusees', 'causes-non-calculees', 'annulations-refusees', 'lignes-retirees-a-prouver', 'dates-eloignees']);
   assert.equal(etatDuJournal({ journal: null, tete: {}, jeu: null, verdicts: { ok: false }, decisions: { ok: false }, reglages: false }).code, 'decisions-illisibles');

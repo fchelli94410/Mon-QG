@@ -25,7 +25,7 @@ export const ACCES_COMPTA = Object.freeze({
   scansrobot: CLASSEMENT, // action 14 : scans lus par deux lecteurs (api/_compta_scans.js)
   cacherobot: CLASSEMENT, // lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js)
   recherchepapier: CLASSEMENT, // lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js)
-  nuitsfaits: INTERMEDIAIRES,
+  nuitsfaits: INTERMEDIAIRES, paypalfaits: INTERMEDIAIRES,
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
   journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
   ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp

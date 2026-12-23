@@ -1,0 +1,159 @@
+{
+ "lot": "arles-brut-1",
+ "demande": [
+  "Loyers 2025 d'Arles « à prouver » alors que les documents sont trouvés : l'appli les lit et les écrit",
+  "Somme lue = somme du document = versement en banque au centime, sinon « à prouver » avec la raison",
+  "Dire le montant de loyers qui passe « prouvé »"
+ ],
+ "existant": "Documents déjà lus et rangés en faits par le jeu « taxe-tva » (api/_compta_faits_taxe.js) : export Airbnb d'un autre profil et récapitulatifs des versements Booking du bien ; aucun nouveau lecteur. Contrôle réutilisé : compta/faits/taxe-releves.js › loyerPercu, versementsDe et lignesVersements, exportées sans changement ; loyerPercu est rappelée avec le classement actuel (Airbnb + Booking payés dans l'année = total perçu imprimé par la conciergerie ; aucune ligne de banque du bien au 706 ; aucune facture Booking lue pour ce bien) ; entreeAutreProfil pour les lignes Airbnb. Statut du jeu « taxe-tva » réutilisé pour les deux couples du bien : Booking « plateforme » = chaque réservation confirmée a une seule ligne de versement, taxe retenue ; Airbnb « plateforme » = colonne « Taxes reversées », Revenus bruts − Frais = Montant. Aujourd'hui ces séjours ne sont écrits nulle part au journal (journal-plateformes.js › NON_CALCULEES) alors que leurs versements sont au crédit des comptes 467 d'Airbnb et de Booking. Règle appliquée, inchangée : lmnp-loyers-bruts-commissions.\nCONCEPTION. Nouveau module pur compta/preuves/journal-autre-profil.js, une famille par bien de config/taxe-tva.json › autresProfils et par plateforme, nommée « <plateforme>-<bien> ». Une écriture par séjour, à la date de fin : Airbnb brut = Revenus bruts, commission = Frais de service ; Booking brut = Montant + taxe (taxe imprimée négative), commission = −(Commission + Frais de paiement) ; contrôle brut − commission = net imprimé. Seule une ligne de type séjour (intermediaires.json › airbnb.nuits.sejour) au statut admis (nuits.statuts) peut être prouvée ; une ligne de résolution ou une réservation annulée payée est écrite « à prouver : nature non lue ». Versement Airbnb, reconstruit depuis entreeAutreProfil › tous = « Payout » puis les lignes qui le suivent, triées par position numérique imprimée ; ligne sans « Payout » avant elle ou « Payout » sans date = à prouver ; Booking = lignes de même identifiant de paiement. La somme porte sur toutes les lignes du versement, écartées comprises ; le doute d'une ligne ne touche qu'elle si la somme est juste. Rapprochement : UN crédit de banque classé par la règle de la plateforme, statut « classee », journal_ok, ligne entière, montant exact, entre J et J + délai de la config (Airbnb : banque.apresJours ; Booking : delaiBanque), chaque crédit une fois. Booking : bien porté par la ligne ; Airbnb : la ligne n'en porte pas, unicité contrôlée contre les versements des deux profils ; jeu « airbnb » du profil principal absent = aucun séjour Airbnb du bien prouvé. Tout juste : les trois jambes du séjour sont « reliée » ; sinon « à prouver » avec la raison. La jambe 467 de la ligne de banque reste « à lettrer » (hors lot).\nBRANCHEMENT dans api/_compta_journal_lmnp.js. Jeux lus : taxe-tva, conciergerie-arles (nommé par la config), booking-saint-maurice, classement, airbnb ; faits des pièces relus par faitsDuDoc. Ces jeux entrent dans « sources », dans la relecture avant écriture (plateformesInchangees) et la config dans l'empreinte des réglages. Les séjours Booking écrits sortent du « produit manquant » de journal-plateformes.js (ceux d'Airbnb n'y sont pas) ; NON_CALCULEES corrigé.",
+ "preuve_de_fin": "Un test par cas ci-dessous, sur données inventées ; en ligne après le Classement suivant : 13 séjours écrits (4 Airbnb, 9 Booking), 12 prouvés et 1 à prouver (à cheval), nombre d'écartés et raisons dits ; Σ brut écrit et Σ prouvé égaux aux sommes des documents calculées à la main hors dépôt ; débit = crédit ; 0 écriture refusée ; comptes 467 d'Airbnb et de Booking diminués exactement du net des séjours écrits ; aucun autre loyer changé. S'il en sort moins de 12 prouvés : garder « à prouver » avec la raison, sans élargir la fenêtre",
+ "cas_reels": [
+  {
+   "cas": "Séjour Airbnb d'un autre profil, seul dans son versement, crédité en banque deux jours après",
+   "attendu": "Brut au 706 du bien, frais au 622, net au 467 d'Airbnb, à la date de fin ; trois jambes prouvées",
+   "piege": false
+  },
+  {
+   "cas": "Deux séjours Booking dans un même versement, une seule ligne en banque",
+   "attendu": "Deux écritures ; la somme des deux nets est rapprochée du crédit unique ; prouvées ensemble",
+   "piege": false
+  },
+  {
+   "cas": "Deux séjours Booking de mêmes montants dans le même versement",
+   "attendu": "Deux écritures distinctes (numéros différents), jamais fusionnées",
+   "piege": true
+  },
+  {
+   "cas": "Séjour commencé le 31 décembre d'avant et fini en janvier, versé en janvier",
+   "attendu": "Écrit en entier, « à prouver » : nuits d'un autre exercice comprises, produit peut-être déjà compté l'an dernier ; compté à part dans la famille",
+   "piege": true
+  },
+  {
+   "cas": "Séjour fini au plus tard le 1er janvier de l'exercice, versé en janvier",
+   "attendu": "Écarté : séjour entièrement de l'exercice précédent, avec son montant",
+   "piege": true
+  },
+  {
+   "cas": "Séjour de l'exercice versé après le 31 décembre",
+   "attendu": "Écrit, « à prouver » : versement hors de l'exercice ; séjour présent dans les séjours à recevoir (418), écrit ou non = écarté avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Taxe de séjour retenue par Booking : négative dans le document, comprise dans le Montant imprimé",
+   "attendu": "Jamais dans le loyer ; taxe absente, illisible ou positive = séjour non écrit, listé avec la raison ; taxe imprimée à 0 = écrit, à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Versement Booking du bien arrivé sur le compte de banque utilisé pour un autre bien",
+   "attendu": "Rapproché par le bien que porte la ligne classée (identifiant du libellé), jamais par le compte de banque",
+   "piege": true
+  },
+  {
+   "cas": "Deux crédits Airbnb du même montant dans la fenêtre, ou un versement du profil principal du même montant à la même période",
+   "attendu": "Rapprochement ambigu : à prouver, aucun crédit choisi",
+   "piege": true
+  },
+  {
+   "cas": "Deux versements lus du même montant et un seul crédit en banque",
+   "attendu": "Aucun des deux prouvé ; un crédit ne sert jamais deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Crédit d'un centime de différence, trop tôt, trop tard, ou d'une autre règle de classement",
+   "attendu": "À prouver : versement introuvable au centime en banque",
+   "piege": true
+  },
+  {
+   "cas": "Payout Airbnb différent de la somme des lignes qui le suivent",
+   "attendu": "Les séjours du versement restent à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Total perçu imprimé par la conciergerie différent de Airbnb + Booking, facture absente ou à prouver (cas de l'année suivante, sans facture annuelle)",
+   "attendu": "Les deux familles refusées : rien d'écrit, raison dite ; comptes de l'année suivante inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Facture de commission Booking du bien lue un jour, ou ligne de banque du bien déjà au 706",
+   "attendu": "Familles refusées : loyer peut-être compté deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Réservation Booking confirmée sans ligne de versement ; réservation non présentée (NO_SHOW) sans versement",
+   "attendu": "La première rend le couple « à prouver » dans le jeu taxe : séjours écrits mais à prouver ; la seconde ne bloque rien",
+   "piege": true
+  },
+  {
+   "cas": "Même séjour déjà écrit par la famille principale de la plateforme (même numéro)",
+   "attendu": "Écarté : même réservation déjà écrite",
+   "piege": true
+  },
+  {
+   "cas": "Dette ou créance ouverte dans les à-nouveaux, séjour entièrement dans l'exercice",
+   "attendu": "Ne bloque pas : un séjour commencé et fini dans l'exercice ne peut pas être un produit de l'exercice précédent",
+   "piege": true
+  },
+  {
+   "cas": "Versement Airbnb contenant un séjour et une régularisation ; réservation annulée mais payée",
+   "attendu": "Le séjour normal peut être prouvé ; la régularisation et la réservation annulée sont écrites à prouver : nature non lue",
+   "piege": true
+  },
+  {
+   "cas": "Même numéro de réservation Booking sur deux lignes de versement",
+   "attendu": "Aucune des deux n'est écrite ; listées avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Séjour commencé en décembre, versé avant le 31, fini en janvier suivant",
+   "attendu": "Non écrit, listé avec son montant, famille incomplète : produit de l'exercice trop faible",
+   "piege": true
+  },
+  {
+   "cas": "Séjour fini dans l'exercice mais versé l'année précédente",
+   "attendu": "Écrit, à prouver : versement hors de l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Pièce Booking ou Airbnb reliée à un débit de l'exercice, vendeur non lu, ou pièces des débits non lues",
+   "attendu": "Familles refusées : commission peut-être déjà en charge ; seules les factures du jeu Booking, qui ne sont pas de ce bien, sont exclues du contrôle",
+   "piege": true
+  },
+  {
+   "cas": "Séjour parti le 1er janvier suivant : toutes ses nuits sont de l'exercice, sa date de fin non",
+   "attendu": "Non écrit, listé à part : « produit entier de l'exercice, non écrit », famille incomplète ; jamais confondu avec un séjour à cheval",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Pièce marquée illisible, document sans aucun fait, montant ou date illisible, total perçu différent (faits manquants) : familles refusées, raison dite, aucun chiffre partiel ; le reste du journal est calculé",
+  "service_sature": "Base muette pendant la lecture des jeux ou des faits : code « lecture-ratee », rien d'écrit, le journal rangé reste ; un des jeux lus change pendant le passage : « entrees-changees », rien d'écrit",
+  "donnee_absente": "Jeu « taxe-tva » ou facture de la conciergerie absent, d'une autre version, ou calculé sur d'autres jeux nuits, conciergerie ou Booking que ceux en cours (cles_jeux) : familles refusées, « jeu périmé ». Liasse périmée, écritures de fin d'année ou séjours à recevoir absents ou en erreur : familles refusées, double compte avec le 418 non vérifiable. Jamais un zéro présenté comme un loyer"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a528fd0aaf23b146f (2e lecture ; 1re lecture : agent a349b21a81c0f111f)",
+  "verdict": "pro",
+  "avis": "1re lecture « non » : lignes de résolution prouvables, 418 non gardé, doublons et versements mixtes ; tout reporté. 2e lecture « pro », aucun point grave : loyer en double bloqué par cinq contrôles, « prouvé » exige document et banque au centime ; ses précisions (taxe non lue, départ du 1er janvier, 418 non écrit, illisible, Payout) sont reportées ici"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A77h, A77L et A-55d en ligne ; origin/recette réuni et tests/syntaxe.sh vert le 23/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Liste des fichiers donnée au fil « Finir déficits, statut et 2031 LMNP », qui a donné la sienne : aucun fichier commun"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Export Airbnb, cinq récapitulatifs Booking et facture annuelle ouverts dans OneDrive le 23/12/2026 ; déjà rangés en faits par le jeu taxe-tva"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Double compte du loyer (contrôles loyerPercu, 706 déjà en banque, facture Booking, 418, numéro déjà écrit) ; crédit pris à tort (règle, bien, montant, fenêtre, unicité) ; écran « sans justificatif » dit « à refaire » jusqu'au Classement suivant (version du journal montée)"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le Classement suivant réécrit le journal sans ces écritures ; aucune donnée source modifiée"
+  }
+ }
+}

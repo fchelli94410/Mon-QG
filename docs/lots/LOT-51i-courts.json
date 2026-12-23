@@ -1,0 +1,91 @@
+{
+  "lot": "51i-courts",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agents indépendants af3ac82fc833bb516 et a6796b07eb42c9bad",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier quatre choix courts, à-nouveaux = bilan de clôture, repli prudent, première annuité en jours, case à 0 connue du cabinet seul",
+        "fait": true,
+        "preuve": "30 pannes vues sur 30 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Bénéfice de l'an dernier rouvert au 120",
+        "fait": true,
+        "preuve": "tests/journal-moteur.test.js, essai « JRN-9 bis » ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Compte de charge ou de produit de l'an dernier rouvert à l'ouverture",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix à-nouveaux)"
+      },
+      {
+        "cas": "Dépense ou recette sans pièce, et dépense ou recette qu'aucune règle ne classe",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix repli prudent, 4 pannes)"
+      },
+      {
+        "cas": "Bien entré l'an dernier, amorti sur un an : reste de cette année",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, essai A28a-17 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Compte sans écriture de l'exercice mais avec un à-nouveau",
+        "fait": true,
+        "preuve": "tests/compta-lot34.test.js, essai « 51i : un compte qui n'a que des à-nouveaux… » ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Dotation en jours différente de la dotation déposée",
+        "fait": true,
+        "preuve": "tests/compta-lotA28a.test.js, essai A28a-18 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Année bissextile",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix première annuité)"
+      },
+      {
+        "cas": "« Biens entrés dès 2025 »",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "« tant qu'une source indépendante ne dit pas 0 »",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Case à 0 des 2033-A, B, C, D, et total dont une composante n'a aucun compte",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix case à 0)"
+      },
+      {
+        "cas": "Colonne fin à 0 qui prendrait le statut de l'ouverture contrôlée",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » (choix case à 0 ; vue par le compteur)"
+      },
+      {
+        "cas": "Phrase « hors règle » (cession en cours d'année ; origine interne)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "suite complète du 23/12 : 8 649 essais, 8 412 réussis, 0 échec, 237 sautés ; syntaxe, eslint et tsc sans erreur ; essai 51e relancé après la dernière correction",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : 2 choix testés, 33 en partie, aucun de plus sans test"
+  },
+  "base": "d3b9f2fa6e4e86661993e4fd213225aa79e6ae52",
+  "relu": "6d5ec044ec8832bcccbacf38c78741b4b812ba3d",
+  "rapport": "docs/lots/LOT-51i-courts-relecture.md",
+  "rapport_sha256": "432b4523ce2cc7226b0e4f1d197a0d650c4b976c57759386a1775798d28b2105"
+}

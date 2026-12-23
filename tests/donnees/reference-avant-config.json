@@ -1516,7 +1516,7 @@
       },
       {
        "id": "droits",
-       "nom": "Justificatif des droits d’enregistrement (240 € en 2025)",
+       "nom": "Justificatif des droits d’enregistrement (payés en 2025)",
        "freq": "an",
        "limite": 12,
        "mots": {
@@ -1527,7 +1527,7 @@
         "02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais"
        ],
        "collecte": "toi",
-       "ou": "notaire Vallis Clausa (reçu des 240 € gardés sur les 20 240 € payés aux impôts du Vaucluse le 22/01/2025), pas Fideliance : c'est elle qui a posé la question le 16/04/2026"
+       "ou": "notaire Vallis Clausa (reçu de la part gardée sur le paiement fait aux impôts du Vaucluse le 22/01/2025 ; montant : compte 635400 des comptes 2025 de Chelsy), pas Fideliance : c'est elle qui a posé la question le 16/04/2026"
       }
      ]
     },

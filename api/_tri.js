@@ -11,7 +11,7 @@ import { suivreDocumentsDossiers, verifierDocumentsDossiers } from './_dossiers.
 import { cleCollecte, retenirSansCollecte, resumeCollecte } from './_tri_collecte.js'; // audit 4 : sortis de ce fichier (plafond de lignes)
 import { notion, withRetry } from './_lib.js';
 import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, COPIE_ARCHIVE_JUSQUA, jetonMail, gget, dossierNom, dossierStable, chercherDossierSansCreer, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
-import { dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
+import { siLu, dossierProfil, TRI, PROFIL, PRENOM, NOM_COMPLET, RE_BOITE_DANS, RE_NOM, NOM, RE_BOITE } from './_config.js';
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois, parTrois } from './_tri_envois.js';
 // 04/12 (bonne pratique 3.4) : connexion et dossiers Outlook dans _tri_boite.js, suivi des envois dans _tri_envois.js ; mêmes exports qu'avant.
 export { TRI_NOM, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, REGLE_OUTLOOK, corpsRegleOutlook, inventaireDossiers, regrouperTout, jetonServeur, oublierJetons, entretienListe, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour };
@@ -44,7 +44,7 @@ const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort d
 // signalé « à classer » dans le résumé : Claude demande à Franck, sa réponse devient une règle ici.
 const DOSSIER_TRI = { IMMO, SOC, PRO, PERSO };
 /** @type {Array<[string[], string, string?]>} */
-let REGLES = TRI.regles.map((r) => /** @type {[string[], string, string?]} */ (r.objet ? [r.expediteurs, DOSSIER_TRI[r.dossier], r.objet] : [r.expediteurs, DOSSIER_TRI[r.dossier]])); // 07/12 (T13) : config/tri.json
+let REGLES = siLu(() => TRI.regles.map((r) => /** @type {[string[], string, string?]} */ (r.objet ? [r.expediteurs, DOSSIER_TRI[r.dossier], r.objet] : [r.expediteurs, DOSSIER_TRI[r.dossier]]))); // 07/12 (T13) : config/tri.json
 // Pubs et newsletters connues : dossier « Sans intérêt » (jamais la corbeille directe).
 // 28/11 (Franck : « tu ajoutes ») : expéditeurs sans intérêt ajoutés depuis Claude, gardés même quand le fichier mails.md est relu
 const SANS_INTERET_AJOUTES = TRI.sansInteretAjoutes || []; // 07/12 (T13) : config/tri.json

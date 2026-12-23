@@ -1,0 +1,157 @@
+{
+  "lot": "arles-brut-1",
+  "objet": "Journal LMNP : loyers bruts et commissions d'un bien loué par une conciergerie à facture annuelle",
+  "auteur": "fil Prouver les recettes et la TVA LMNP",
+  "relecteur": "agents aacebbb74c1589b2a, a720210f16095ced2, a87902d9d03c6ab3d et a06965d1fb55bda56",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ba9cf48b8ac4c0153f1799c73d5bdd47c1ae5092",
+  "relu": "1200752e6f8a9950128123dea7b380edd7b53f75",
+  "rapport": "docs/lots/LOT-arles-brut-1-relecture.md",
+  "rapport_sha256": "d3efae718a1b0e9682a89bb3e7d0d40397940b4af122c5dd836ca1c2b1e84be7",
+  "regles_comptables": "aucune : la règle lmnp-loyers-bruts-commissions, déjà validée, est appliquée sans changement à un bien de plus",
+  "fin": {
+    "points": [
+      {
+        "demande": "Loyers 2025 d'Arles « à prouver » alors que les documents sont trouvés : l'appli les lit et les écrit",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « séjour Airbnb seul dans son versement, crédité deux jours après : trois jambes prouvées, à la date de fin » et tests/compta-lot-arles-brut-1.test.js, « deux séjours Booking de mêmes montants dans un versement, un seul crédit : deux écritures prouvées, taxe hors du loyer » et tests/compta-lot-arles-brut-1.test.js, « robot, vrai module, de la base au journal : séjour Airbnb prouvé, séjours Booking sans crédit à prouver ; dette ouverte sans effet ; vraie configuration acceptée »"
+      },
+      {
+        "demande": "Somme lue = somme du document = versement en banque au centime, sinon « à prouver » avec la raison",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « séjour Airbnb seul dans son versement, crédité deux jours après : trois jambes prouvées, à la date de fin » et tests/compta-lot-arles-brut-1.test.js, « crédit : bien porté par la ligne, jamais le compte de banque ; centime, date, règle, statut, part ou contrôle différents : à prouver » et tests/compta-lot-arles-brut-1.test.js, « versement Airbnb imprimé différent de ses lignes, ligne sans versement : à prouver »"
+      },
+      {
+        "demande": "Dire le montant de loyers qui passe « prouvé »",
+        "fait": true,
+        "preuve": "Montant calculé par le module sur les vrais documents, hors dépôt, et donné au coordinateur le 23/12/2026 ; à relire en ligne (controle_en_ligne)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Séjour Airbnb d'un autre profil, seul dans son versement, crédité en banque deux jours après",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « séjour Airbnb seul dans son versement, crédité deux jours après : trois jambes prouvées, à la date de fin »"
+      },
+      {
+        "cas": "Deux séjours Booking dans un même versement, une seule ligne en banque",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « deux séjours Booking de mêmes montants dans un versement, un seul crédit : deux écritures prouvées, taxe hors du loyer »"
+      },
+      {
+        "cas": "Deux séjours Booking de mêmes montants dans le même versement",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « deux séjours Booking de mêmes montants dans un versement, un seul crédit : deux écritures prouvées, taxe hors du loyer »"
+      },
+      {
+        "cas": "Séjour commencé le 31 décembre d'avant et fini en janvier, versé en janvier",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « à cheval sur l'ouverture : écrit en entier, à prouver ; fini le 1er janvier ou avant : écarté »"
+      },
+      {
+        "cas": "Séjour fini au plus tard le 1er janvier de l'exercice, versé en janvier",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « à cheval sur l'ouverture : écrit en entier, à prouver ; fini le 1er janvier ou avant : écarté »"
+      },
+      {
+        "cas": "Séjour de l'exercice versé après le 31 décembre",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « versé après la clôture ou l'année d'avant : écrit, à prouver ; présent au 418 : écarté »"
+      },
+      {
+        "cas": "Taxe de séjour retenue par Booking : négative dans le document, comprise dans le Montant imprimé",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « taxe Booking absente, illisible ou positive : non écrit ; à zéro : écrit à prouver ; l'autre séjour du versement reste prouvé » et tests/compta-lot-arles-brut-1.test.js, « deux séjours Booking de mêmes montants dans un versement, un seul crédit : deux écritures prouvées, taxe hors du loyer »"
+      },
+      {
+        "cas": "Versement Booking du bien arrivé sur le compte de banque utilisé pour un autre bien",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « crédit : bien porté par la ligne, jamais le compte de banque ; centime, date, règle, statut, part ou contrôle différents : à prouver »"
+      },
+      {
+        "cas": "Deux crédits Airbnb du même montant dans la fenêtre, ou un versement du profil principal du même montant à la même période",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « ambiguïté : deux crédits égaux, versement égal du profil principal, deux versements pour un crédit, profil principal non lu » et tests/compta-lot-arles-brut-1.test.js, « crédit égal douteux, versement rival sans date, devise ou date du versement, ligne répétée, signe de commission : à prouver »"
+      },
+      {
+        "cas": "Deux versements lus du même montant et un seul crédit en banque",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « ambiguïté : deux crédits égaux, versement égal du profil principal, deux versements pour un crédit, profil principal non lu »"
+      },
+      {
+        "cas": "Crédit d'un centime de différence, trop tôt, trop tard, ou d'une autre règle de classement",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « crédit : bien porté par la ligne, jamais le compte de banque ; centime, date, règle, statut, part ou contrôle différents : à prouver »"
+      },
+      {
+        "cas": "Payout Airbnb différent de la somme des lignes qui le suivent",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « versement Airbnb imprimé différent de ses lignes, ligne sans versement : à prouver »"
+      },
+      {
+        "cas": "Total perçu imprimé par la conciergerie différent de Airbnb + Booking, facture absente ou à prouver (cas de l'année suivante, sans facture annuelle)",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « total perçu différent, facture absente ou à prouver, facture Booking du bien, loyer déjà au 706 : rien d'écrit »"
+      },
+      {
+        "cas": "Facture de commission Booking du bien lue un jour, ou ligne de banque du bien déjà au 706",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « total perçu différent, facture absente ou à prouver, facture Booking du bien, loyer déjà au 706 : rien d'écrit »"
+      },
+      {
+        "cas": "Réservation Booking confirmée sans ligne de versement ; réservation non présentée (NO_SHOW) sans versement",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « couple de taxe à prouver (réservation sans versement) : séjours écrits, à prouver » ; réservation non présentée : lue « annulee » par config/intermediaires.json, comptée à part dans tests/compta-lotA55-56.test.js, « Booking : chaque séjour OK a sa ligne de versement, taxe retenue, net égal au centime = plateforme ; annulée comptée à part » (essai par une réservation annulée)"
+      },
+      {
+        "cas": "Même séjour déjà écrit par la famille principale de la plateforme (même numéro)",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « même numéro Booking sur deux lignes : aucune écrite ; même réservation sur le profil principal : écartée »"
+      },
+      {
+        "cas": "Dette ou créance ouverte dans les à-nouveaux, séjour entièrement dans l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « robot, vrai module, de la base au journal : séjour Airbnb prouvé, séjours Booking sans crédit à prouver ; dette ouverte sans effet ; vraie configuration acceptée »"
+      },
+      {
+        "cas": "Versement Airbnb contenant un séjour et une régularisation ; réservation annulée mais payée",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « régularisation ou réservation annulée payée : écrite, à prouver ; le séjour normal du même versement est prouvé »"
+      },
+      {
+        "cas": "Même numéro de réservation Booking sur deux lignes de versement",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « même numéro Booking sur deux lignes : aucune écrite ; même réservation sur le profil principal : écartée »"
+      },
+      {
+        "cas": "Séjour commencé en décembre, versé avant le 31, fini en janvier suivant",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « versé avant la clôture et fini après : non écrit, listé ; parti le 1er janvier suivant : raison propre »"
+      },
+      {
+        "cas": "Séjour fini dans l'exercice mais versé l'année précédente",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « versé après la clôture ou l'année d'avant : écrit, à prouver ; présent au 418 : écarté »"
+      },
+      {
+        "cas": "Pièce Booking ou Airbnb reliée à un débit de l'exercice, vendeur non lu, ou pièces des débits non lues",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « pièce d'une plateforme ou sans vendeur reliée à un débit, pièces non lues : refusé ; facture du jeu Booking ou autre vendeur : non »"
+      },
+      {
+        "cas": "Séjour parti le 1er janvier suivant : toutes ses nuits sont de l'exercice, sa date de fin non",
+        "fait": true,
+        "preuve": "tests/compta-lot-arles-brut-1.test.js, « versé avant la clôture et fini après : non écrit, listé ; parti le 1er janvier suivant : raison propre »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot-arles-brut-1.test.js, « pannes : pièce illisible ou vide, jeu absent, d'une autre version ou périmé, liasse ou 418 absents : rien d'écrit, jamais une exception »",
+      "service_sature": "tests/compta-lot-arles-brut-1.test.js, « robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d'écrit »",
+      "donnee_absente": "tests/compta-lot-arles-brut-1.test.js, « pannes : pièce illisible ou vide, jeu absent, d'une autre version ou périmé, liasse ou 418 absents : rien d'écrit, jamais une exception » et tests/compta-lot-arles-brut-1.test.js, « robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d'écrit »"
+    },
+    "tests": "Suite entière sur 4b68abae réuni à origin/recette (23/12/2026) : 8 378 réussis, 237 ignorés, 1 échec (nouveau fichier absent de l'inventaire), corrigé en 1200752e et relancé seul : réussi ; essais .mjs réussis ; tsc 0 erreur",
+    "retour_arriere": "git revert du lot : le Classement suivant réécrit le journal sans ces écritures",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › autre_profil.familles (4 séjours Airbnb et 9 Booking écrits, 12 prouvés, 1 à prouver car à cheval), sommes égales aux documents, comptes 467 diminués du net, débit = crédit, autres loyers inchangés"
+  }
+}

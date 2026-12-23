@@ -20,11 +20,27 @@ const ENTITES = ['LMNP', 'FCI', 'CHELSY', 'perso'];
 const CANAUX = ['EFI', 'EDI-TDFC', 'saisie en ligne', 'guichet unique'];
 const APPLICATIONS = ["s'applique", 'à confirmer', 'sans objet'];
 const EXIGEES = {
-  LMNP: ['2031', '2033'],
+  LMNP: ['2031', '2033', 'CA3', 'DAS2'],
   FCI: ['2065', '2033', '2572', 'CA3', 'DAS2', '2561', '2777', 'greffe'],
   CHELSY: ['2065', '2033', '2572', 'CA3', 'DAS2', '2561', '2777', 'greffe'],
   perso: ['2042'],
 };
+// lot e65-oublis : seules déclarations admises sans ligne au calendrier, tant que l'étape 82 ne les a pas tranchées (obligation du calendrier)
+/** @type {Record<string, string>} */ const SANS_LIGNE = { 'LMNP|CA3': 'tva', 'LMNP|DAS2': 'das2' };
+/** lignes du calendrier de cette entité pour cette obligation, inscrites ou non dans la liste des déclarations */
+const lignesDe = (/** @type {any[]} */ echeances, /** @type {string} */ entite, /** @type {string} */ obligation) => echeances.filter((e) => String(e.obligation).toLowerCase() === obligation && entitesEcheance(e).includes(entite)).map((e) => e.id);
+/** refus d'une déclaration sans échéance ni ligne du calendrier (null = admise) */
+function refusSansLigne(/** @type {any} */ d, /** @type {any[]} */ echeances = CAL.echeances) {
+  const n = `${d.entite}|${d.formulaire}`, o = Object.hasOwn(SANS_LIGNE, n) ? SANS_LIGNE[n] : null;
+  if (!o) return `${n} : application sans ligne du calendrier`;
+  const l = lignesDe(echeances, d.entite, o);
+  if (l.length) return `${n} : ligne du calendrier à citer (${l.join(', ')})`;
+  if (d.application !== 'à confirmer') return `${n} : « ${d.application} » sans ligne du calendrier`;
+  if (d.etape !== '82' || !/étape 82/.test(d.sansEcheance)) return `${n} : étape 82 non nommée`;
+  if (!texte(d.raison)) return `${n} : raison absente`;
+  if (d.formulaire === 'CA3' && !/2026.*en retard.*régulariser.*étape 82/.test(d.periode2026 || '')) return `${n} : périodes 2026 non dites`;
+  return null;
+}
 const NUMEROTE = "tous les numéros de l'année, sans trou";
 const texte = (/** @type {unknown} */ v) => typeof v === 'string' && v.trim().length >= 15;
 
@@ -98,6 +114,7 @@ test('e65 : échéances = celles du calendrier, même formulaire, même entité,
     if (d.periode2026) assert.ok(texte(d.periode2026), `${n} : période 2026 sans raison`);
     if (d.echeances.length === 0) {
       // application lue sur une ligne du calendrier du même formulaire et de la même entité, jamais choisie librement
+      if (d.applicationLue === undefined) { assert.equal(refusSansLigne(d), null); continue; } // lot e65-oublis
       const e = echeance(d.applicationLue);
       const obligations = new Set((lc ? lc.echeances : []).map((/** @type {string} */ id) => echeance(id)?.obligation).filter(Boolean));
       assert.ok(e && lc && (lc.echeances.includes(d.applicationLue) || obligations.has(e.obligation)), `${n} : application sans ligne du calendrier pour ce formulaire (${d.applicationLue})`);
@@ -105,6 +122,31 @@ test('e65 : échéances = celles du calendrier, même formulaire, même entité,
       assert.equal(d.application, e.applicabilite || "s'applique", `${n} : application différente du calendrier (${d.applicationLue})`);
     }
   }
+});
+
+test('e65-oublis : CA3 et DAS2 de la LMNP à confirmer, sans ligne au calendrier seulement tant qu’aucune n’existe', () => {
+  const ca3 = M.declarations.find((/** @type {any} */ d) => d.entite === 'LMNP' && d.formulaire === 'CA3'), das2 = M.declarations.find((/** @type {any} */ d) => d.entite === 'LMNP' && d.formulaire === 'DAS2');
+  assert.equal(refusSansLigne(ca3), null); assert.equal(refusSansLigne(das2), null);
+  const ligne = (/** @type {string} */ obligation, /** @type {string[]} */ qui) => [{ id: 'fictive', obligation, qui }];
+  assert.match(String(refusSansLigne(ca3, ligne('tva', ['LMNP']))), /à citer \(fictive\)/);
+  assert.match(String(refusSansLigne(das2, ligne('DAS2', ['lmnp', 'FCI']))), /à citer \(fictive\)/);
+  assert.equal(refusSansLigne(ca3, ligne('tva', ['FCI'])), null);
+  for (const application of ["s'applique", 'sans objet']) assert.match(String(refusSansLigne({ ...ca3, application })), /sans ligne du calendrier/);
+  assert.match(String(refusSansLigne({ ...ca3, periode2026: undefined })), /périodes 2026/);
+  assert.match(String(refusSansLigne({ ...das2, etape: undefined })), /étape 82/);
+  assert.match(String(refusSansLigne({ ...ca3, entite: 'CHELSY' })), /sans ligne du calendrier/);
+  assert.match(ca3.raison, /même en franchise/); assert.match(das2.raison, /étrangères comprises.*par bénéficiaire/);
+  for (const o of Object.values(SANS_LIGNE)) assert.ok(CAL.echeances.some((/** @type {any} */ e) => e.obligation === o), `obligation ${o} inconnue du calendrier`);
+});
+
+test('e65-oublis : liste de cases partielle ou absente, échéance absente, accès et format : l’étape qui les reprend est nommée', () => {
+  for (const f of ['2044', 'DRI', '3916']) assert.match(M.ecartes.find((/** @type {any} */ e) => e.formulaire === f).raison, /pas écrite : étape 81/, f);
+  const st = (/** @type {string} */ f) => M.declarations.filter((/** @type {any} */ d) => d.formulaire === f);
+  for (const d of st('2065')) assert.match(d.cases.statut, /2065-bis : listes à écrire à l'étape 81/);
+  for (const d of st('2033')) assert.match(d.cases.statut, /2033-F et G hors liste : à écrire à l'étape 81/);
+  for (const d of st('2042')) assert.match(d.cases.statut, /2044, 2086, 3916, 3916-bis et DRI : listes pas écrites, étape 81/);
+  for (const d of st('2777')) assert.match(d.sansEcheance, /décembre 2026.*étape 82/);
+  assert.match(M.horsLot.siren.raison, /étape 80/); assert.match(M.horsLot.format.raison, /étapes 44, 45a, 45b, 46 et 47/);
 });
 
 test('e65 : chaque échéance du calendrier d’un formulaire repris est citée (aucune nouvelle ligne oubliée)', () => {

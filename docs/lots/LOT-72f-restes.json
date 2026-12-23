@@ -1,0 +1,152 @@
+{
+  "lot": "72f-restes",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "trois agents indépendants (a9ae69dffb433b71a, aa266d914e00ced6a, a58557b2ad80e2176 pour le verdict)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mêmes décisions et mêmes montants, lus ailleurs ; aucun calcul changé",
+  "tests_retires": "aucun retiré. Deux essais sur les vraies valeurs de tests/papiers-d315-d316.test.js passés à testVraisPointage : sautés avec la raison sur un poste sans la clé, toujours lancés en recette",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : les derniers montants (décisions sur les écarts, entrées hors LMNP du pointage, phrases du calendrier, des justificatifs, du classement et du greffe) et les adresses de particuliers des règles de mails ; l'appli calcule et range exactement pareil",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1, 72c-5 et 72d-3 : blocs vides dans config/, texte identique avec le jeu ; phrases relues une à une. L'essai général « aucun montant dans config/ » n'est pas fait : refusé deux fois en relecture (formes de montants non vues) : essai retiré du lot, à refaire dans le dernier lot de l'étape 72"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Comparaison des écarts 2025 avec les décisions d'expert",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 ; texte comparé à l'ancien fichier par l'auteur et le relecteur"
+      },
+      {
+        "cas": "api/_compta_base.js chargé par un robot ou un essai sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6 et 72f-3"
+      },
+      {
+        "cas": "api/_compta_base.js est à une ligne de la limite de 700",
+        "fait": true,
+        "preuve": "DECISIONS_ECARTS posé dans api/_brut.js ; suite complète, limite de 700 lignes"
+      },
+      {
+        "cas": "Entrée d'argent hors LMNP reconnue par un motif privé (rachat, loyer de parking)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 et 72c-5 ; tests/compta-lot22.test.js"
+      },
+      {
+        "cas": "Un mail d'un particulier connu quand le fichier des règles OneDrive est illisible",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 (texte identique)"
+      },
+      {
+        "cas": "Robot de tri des mails : api/_tri.js chargé hors de l'appli sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6"
+      },
+      {
+        "cas": "Règles relues dans OneDrive (REGLES remplacé après chargement)",
+        "fait": true,
+        "preuve": "api/_tri.js : REGLES reste remplaçable ; lu par le relecteur, essais du tri dans la suite complète"
+      },
+      {
+        "cas": "Vérification de tri.json au chargement (Array.isArray, dossier inconnu)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6 ; tests/config.test.js"
+      },
+      {
+        "cas": "Réglages d'une autre personne (T13, tri vide)",
+        "fait": true,
+        "preuve": "tests/autre-personne.test.js et ind2-autre-personne.test.js : 0 échec"
+      },
+      {
+        "cas": "Phrase affichée dans l'Agenda sans son montant 2025",
+        "fait": true,
+        "preuve": "phrases comparées une à une aux anciennes par le relecteur ; tests/reference-avant-config.test.js"
+      },
+      {
+        "cas": "Phrase où le nombre est un seuil de la loi (300 €, 3 000 €, 2 400 €)",
+        "fait": true,
+        "preuve": "seuils inchangés dans calendrier.json : lu par le relecteur"
+      },
+      {
+        "cas": "Raison d'une source (ticket, fiche publique du greffe) réécrite",
+        "fait": true,
+        "preuve": "classement.json et fci.json : date et nature du document gardées, lu par le relecteur"
+      },
+      {
+        "cas": "Un autre fil change decisions-ecarts, pointage, tri, calendrier ou gestion pendant le lot",
+        "fait": true,
+        "preuve": "après la dernière fusion : aucun de ces réglages changé par un autre lot"
+      },
+      {
+        "cas": "Un nouveau montant réel ajouté plus tard n'importe où dans config/",
+        "fait": false,
+        "raison": "refusé deux fois en relecture (formes de montants non vues) : essai retiré du lot, à refaire dans le dernier lot de l'étape 72"
+      },
+      {
+        "cas": "L'essai prend un seuil légal ou une expression de recherche ({0,20}) pour un montant",
+        "fait": false,
+        "raison": "refusé deux fois en relecture (formes de montants non vues) : essai retiré du lot, à refaire dans le dernier lot de l'étape 72"
+      },
+      {
+        "cas": "Exemple inventé qui trahirait une adresse, un nom ou un montant",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7"
+      },
+      {
+        "cas": "Valeur privée courte ou fréquente (adresse d'une entreprise dans la même liste)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 (la liste entière est vidée)"
+      },
+      {
+        "cas": "La phrase réécrite de classement.json change l'empreinte du fichier",
+        "fait": false,
+        "raison": "le Classement de la nuit passe après la mise en ligne : à contrôler le lendemain"
+      },
+      {
+        "cas": "api/_compta_base.js lit .decisions sur un repère non gardé",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72f-3 et 72a-9"
+      },
+      {
+        "cas": "verifierTri (api/_config.js) sans jeu : « liste attendue »",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6 ; tests/config.test.js"
+      },
+      {
+        "cas": "Essais qui lisent les vraies valeurs ou les anciennes phrases (compta-lot22, config, societes-suivi, papiers-d315-d316, 72a-9)",
+        "fait": true,
+        "preuve": "vrai jeu lu par configLue et testVraisPointage ; 0 échec"
+      },
+      {
+        "cas": "Adresse inventée qui commence par « @ », ou raison inventée sans date",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7 ; suite avec l'exemple : 0 échec"
+      },
+      {
+        "cas": "Huit lectures pendant la construction",
+        "fait": true,
+        "preuve": "taille lue à l'insertion : une ligne par fichier, lue par sa clé"
+      },
+      {
+        "cas": "Retour arrière après la mise en ligne",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 (config/ rempli gagne)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, 72a-6 et 72c-5",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72d-3, 72c-5 et 72f-3"
+    },
+    "tests": "suite complète au commit relu avec le vrai jeu : 8 504 réussis, 0 échec, 140 sautés (essais d'écran, lancés à part, et essais sans leurs données) ; avec l'exemple, au commit da493334 : 8 360 réussis, 0 échec, 239 sautés ; écrans avec l'exemple, au commit 2ef2b3b5 : 115 réussis, 0 sauté ; eslint et tsc sans erreur ; tests/*.mjs de la recette sans échec",
+    "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
+    "controle_en_ligne": "journal Vercel : « réglages privés : lus » avec huit fichiers ; aucune erreur « réglage privé non lu » ; Classement de la nuit suivante sans « classement périmé »"
+  },
+  "base": "e1ccd7d119d54eadd1a08af6da65d392093a623a",
+  "relu": "dce95b5d7d9b966e01e48171584ae55297734650",
+  "rapport": "docs/lots/LOT-72f-restes-relecture.md",
+  "rapport_sha256": "3d0bf81eb5c30f881da0818cbb29b2948a37d55f639f4bd64a025fa2eff71e5c"
+}
