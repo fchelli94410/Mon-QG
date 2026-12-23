@@ -1,0 +1,214 @@
+{
+  "lot": "A77a",
+  "objet": "Journal en partie double du LMNP, lignes de banque, par le moteur commun (non branché)",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a320b42b5e0a9360a et ab372e5e006998cb9",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c5eea46d7922da421605082676b31d353da3e6d4",
+  "relu": "5f71bd2bdc53f02d5334c46d2187267c85ae17a5",
+  "rapport": "docs/lots/LOT-A77a-relecture.md",
+  "rapport_sha256": "f270c7a05949df871c69a38857bec7242522c2109c2deb7ca0c4a0f9cf108945",
+  "regles_comptables": [
+    "lmnp-journal-passage"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : journal en partie double de l'appli pour la location meublée, avec le moteur commun de Chelsy, jamais un deuxième moteur",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « un seul moteur : le module n'écrit aucune balance ni numéro lui-même » ; compta/faits/journal.js inchangé"
+      },
+      {
+        "demande": "Action 77 : premier lot : chaque ligne de banque imprimée de l'exercice = une écriture équilibrée, numérotée, avec sa source",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « une ligne imprimée = une écriture 512 contre un compte, montant et date du journal de banque »"
+      },
+      {
+        "demande": "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés",
+        "fait": true,
+        "preuve": "module non branché, chiffres inventés ; action 77 non cochée"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Ligne de banque imprimée de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « une ligne imprimée = une écriture 512 contre un compte, montant et date du journal de banque »"
+      },
+      {
+        "cas": "Ligne classée par une règle vers un compte du plan (loyer, charge, immobilisation)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « compte de la règle : loyer, immobilisation ; prouvé seulement par un verdict relié unique, frais, sans OCR seul »"
+      },
+      {
+        "cas": "Dépense d'un bien à usage en partie privé, dont la quote-part n'est pas prouvée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « bien à quote-part non prouvée : charge entière, à prouver même reliée ; un loyer de ce bien n'est pas concerné »"
+      },
+      {
+        "cas": "Opération privée, ou pièce d'une autre entité",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « opération privée : 108, libellé et raison neutres ; recette privée justifiée seulement si la règle dit sa nature »"
+      },
+      {
+        "cas": "Virement entre deux comptes suivis",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « virement entre deux comptes suivis : 580 des deux côtés, la paire la plus proche d'abord, solde nul »"
+      },
+      {
+        "cas": "Virement interne sans l'autre côté (épargne, compte non suivi, exercice voisin)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « virement entre deux comptes suivis : 580 des deux côtés, la paire la plus proche d'abord, solde nul »"
+      },
+      {
+        "cas": "Virement parti, annulé, reparti, rejeté",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « pas de paire : trop de jours, même compte (parti, annulé, reparti, rejeté), type différent, part de carte »"
+      },
+      {
+        "cas": "Échéance de prêt",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « prêt : ligne entière au 164 du prêt, à prouver même reliée ; prêt hors bilan au 108 ; intermédiaire à son 467 »"
+      },
+      {
+        "cas": "Prêt sans compte au bilan (prêt privé)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « prêt : ligne entière au 164 du prêt, à prouver même reliée ; prêt hors bilan au 108 ; intermédiaire à son 467 »"
+      },
+      {
+        "cas": "Versement ou débit d'un gérant ou d'une plateforme",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « prêt : ligne entière au 164 du prêt, à prouver même reliée ; prêt hors bilan au 108 ; intermédiaire à son 467 »"
+      },
+      {
+        "cas": "Dépense ou recette qui attend sa pièce, ou reliée à une pièce sans compte lu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « compte d'attente : pièce attendue ou reliée sans compte, ligne à prouver, ligne ou classement différent : aucune ligne perdue »"
+      },
+      {
+        "cas": "Ligne imprimée absente du classement, ou classement différent de la ligne (montant, date, parts)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « compte d'attente : pièce attendue ou reliée sans compte, ligne à prouver, ligne ou classement différent : aucune ligne perdue »"
+      },
+      {
+        "cas": "Classement qui porte une ligne absente du journal de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « classement sans ligne imprimée : listé, aucune écriture »"
+      },
+      {
+        "cas": "Identifiant en double",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « identifiant en double : au classement = une écriture au 471 ; au journal de banque = une si identiques, aucune sinon »"
+      },
+      {
+        "cas": "Ligne au statut « a-prouver » du classement (exception d'une seule ligne, envoi différent des règles)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « compte d'attente : pièce attendue ou reliée sans compte, ligne à prouver, ligne ou classement différent : aucune ligne perdue »"
+      },
+      {
+        "cas": "Deux lignes « annulee » l'une par l'autre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « deux lignes annulées l'une par l'autre : 471 prouvées, effet nul ; si l'une manque : à prouver »"
+      },
+      {
+        "cas": "Paiement ou encaissement en N d'une dette ou créance ouverte par les à-nouveaux (classe 4, 1648, 1688)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « dette ou créance ouverte par les à-nouveaux : charge, produit et immobilisation restent à prouver, même reliés »"
+      },
+      {
+        "cas": "Prélèvement d'une carte à débit différé, détaillé en achats",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « carte à débit différé : prélèvement contre le compte de la carte, achats à leur date, carte soldée ; crédit : sens inversé »"
+      },
+      {
+        "cas": "Carte dont le prélèvement est un crédit (remboursements plus forts que les achats)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « carte à débit différé : prélèvement contre le compte de la carte, achats à leur date, carte soldée ; crédit : sens inversé »"
+      },
+      {
+        "cas": "Achat de carte daté de l'exercice d'avant, payé dans celui-ci",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « achat de l'exercice d'avant : 1er janvier contre 108 ; date absente, illisible ou après le prélèvement : date du prélèvement »"
+      },
+      {
+        "cas": "Achat sans date, ou daté après son prélèvement",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « achat de l'exercice d'avant : 1er janvier contre 108 ; date absente, illisible ou après le prélèvement : date du prélèvement »"
+      },
+      {
+        "cas": "Achats de décembre prélevés en janvier",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « achat de l'exercice d'avant : 1er janvier contre 108 ; date absente, illisible ou après le prélèvement : date du prélèvement »"
+      },
+      {
+        "cas": "Soldes d'ouverture des comptes de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, clôture même à découvert »"
+      },
+      {
+        "cas": "Contrôle à chaque relevé",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, clôture même à découvert »"
+      },
+      {
+        "cas": "Solde de chaque compte au 31/12",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, clôture même à découvert »"
+      },
+      {
+        "cas": "Clôture des 512",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, clôture même à découvert »"
+      },
+      {
+        "cas": "Deux lignes identiques le même jour",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « lignes identiques, à zéro, illisibles : listées, jamais une exception »"
+      },
+      {
+        "cas": "Ligne à zéro centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « lignes identiques, à zéro, illisibles : listées, jamais une exception »"
+      },
+      {
+        "cas": "Montant non entier, date illisible, compte inconnu, relevé absent",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « lignes identiques, à zéro, illisibles : listées, jamais une exception »"
+      },
+      {
+        "cas": "Relance sans changement, ou lignes données dans un autre ordre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « ordre des entrées sans effet : mêmes écritures, mêmes numéros, même empreinte »"
+      },
+      {
+        "cas": "À-nouveaux et écritures de fin d'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « écritures reçues : source en double ou à-nouveau de passage refusés et listés »"
+      },
+      {
+        "cas": "Statut du journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « toujours « brouillon », avec ses raisons, même quand tout ce qui est écrit est juste »"
+      },
+      {
+        "cas": "Autre exercice, autres comptes suivis",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « exercice sans ligne, autre exercice, entrées absentes ou config fausse : jamais une exception »"
+      },
+      {
+        "cas": "Exercice sans aucune ligne",
+        "fait": true,
+        "preuve": "tests/compta-lotA77a.test.js, « exercice sans ligne, autre exercice, entrées absentes ou config fausse : jamais une exception »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77a.test.js, « lignes identiques, à zéro, illisibles : listées, jamais une exception »",
+      "service_sature": "tests/compta-lotA77a.test.js, « exercice sans ligne, autre exercice, entrées absentes ou config fausse : jamais une exception »",
+      "donnee_absente": "tests/compta-lotA77a.test.js, « exercice sans ligne, autre exercice, entrées absentes ou config fausse : jamais une exception » et tests/compta-lotA77a.test.js, « ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, clôture même à découvert »"
+    },
+    "tests": "RESULTAT",
+    "retour_arriere": "git revert du lot par la recette : module non branché, aucun effet en ligne ni donnée modifiée",
+    "controle_en_ligne": "Module non branché : après la mise en ligne, vérifier que l'appli répond et que rien n'a changé dans la liasse ; le journal réel sera contrôlé au branchement (lot suivant)"
+  }
+}

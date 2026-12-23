@@ -137,7 +137,7 @@
       "service_sature": "tests/compta-lotA59.test.js, A59-14 : panne rangée à part",
       "donnee_absente": "tests/compta-lotA59.test.js, A59-9 et A59-13"
     },
-    "tests": "TZ=Europe/Paris npm test sur le lot fusionné avec la recette du 23/12 : en cours",
+    "tests": "npm test complet sur la fusion avec origin/recette 59f5c8b1 et le lot A77a : RESULTAT",
     "retour_arriere": "git revert du lot par la recette puis robot Classement : liasse recalculée sans limite_39c, aucune donnée source modifiée",
     "controle_en_ligne": "Après la mise en ligne et le robot Classement : lire limite_39c dans base-liasse de l'exercice, sans rien modifier : six cases « egal », trois contrôles à vrai, déclaration appliquée (declaration-perimee absente), cases et statuts de la liasse inchangés"
   }
