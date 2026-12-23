@@ -6,7 +6,7 @@
 // le délai, charge à cheval sur deux années : pas vus. Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-SJ-1.json.
 
 export const VERSION_DECISIONS = 'sans-justificatif-1';
-const CHOIX = ['compter', 'ne-pas-compter'];
+export const CHOIX = ['compter', 'ne-pas-compter'];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const mots = (/** @type {any} */ s) => ` ${String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
@@ -27,11 +27,13 @@ export function erreursSansJustificatif(b) {
   return err;
 }
 
+/** suite des changements { le, ligne, avant, apres } ; absente = vide @param {any} h */
+const historiqueOk = (h) => h === undefined || (Array.isArray(h) && h.every((x) => objet(x) && typeof x.le === 'string' && typeof x.ligne === 'string' && [x.avant, x.apres].every((d) => d === null || objet(d))));
 /** décisions rangées en base : absentes = aucune ; toute autre forme = illisible, jamais « aucune » @param {any} v
  * @returns {{ ok: true, decisions: Record<string, any> } | { ok: false }} */
 export function lireDecisions(v) {
   if (v === null || v === undefined) return { ok: true, decisions: {} };
-  if (!objet(v) || v.version !== VERSION_DECISIONS || !objet(v.decisions) || !Object.values(v.decisions).every((d) => objet(d) && CHOIX.includes(d.choix))) return { ok: false };
+  if (!objet(v) || v.version !== VERSION_DECISIONS || !objet(v.decisions) || !Object.values(v.decisions).every((d) => objet(d) && CHOIX.includes(d.choix)) || !historiqueOk(v.historique)) return { ok: false };
   return { ok: true, decisions: v.decisions };
 }
 

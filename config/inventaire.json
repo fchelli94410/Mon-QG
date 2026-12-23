@@ -339,6 +339,7 @@
   "api/_ecritures.js": "partage",
   "api/_essais.js": "organisation",
   "api/_etat.js": "organisation",
+  "api/_etat_conditionnel.js": "moteur",
   "api/_export_mensuel.js": "export-compta",
   "api/_export_pdf.js": "export-compta",
   "api/_export_tables.js": "export-compta",
