@@ -102,8 +102,8 @@ export function ecartsChoix(choix, lignes, fermes, code) {
 }
 
 /**
- * Règles de classement des sociétés : une ligne par règle, même ordre, exemple rendu par elle. Jamais un motif dans le message.
- * @param {Record<string, any>} entites @param {any[]} lignes @param {(ligne: any, entite: string) => string | null} rendue
+ * Règles de classement des sociétés : une ligne par règle, même ordre, exemple rendu par elle avec sa catégorie, jamais en sens inverse ni sur un autre compte. Jamais un motif dans le message.
+ * @param {Record<string, any>} entites @param {any[]} lignes @param {(ligne: any, entite: string) => { regle: string | null, categorie: any }} rendue
  */
 export function ecartsEntites(entites, lignes, rendue) {
   const e = /** @type {string[]} */ ([]);
@@ -116,8 +116,12 @@ export function ecartsEntites(entites, lignes, rendue) {
       if (siennes.indexOf(ls[0]) !== i) e.push(`règle ${ou} déplacée : la première qui convient gagne, relire les exemples`);
       const x = ls[0].exemple;
       if (!Array.isArray(x) || x.length !== 3 || !texte(x[0]) || !['debit', 'credit'].includes(x[1]) || !texte(x[2])) { e.push(`règle ${ou} : exemple mal écrit`); return; }
-      const vue = rendue({ compte: x[0], montant: x[1] === 'debit' ? -100 : 100, libelle: x[2] }, ent);
-      if (vue !== r.id) e.push(`règle ${ou} : son exemple est rendu par ${vue || 'aucune règle'}`);
+      const essai = (/** @type {string} */ compte, /** @type {string} */ sens) => rendue({ compte, montant: sens === 'debit' ? -100 : 100, libelle: x[2] }, ent), vue = essai(x[0], x[1]);
+      if (vue.regle !== r.id) e.push(`règle ${ou} : son exemple est rendu par ${vue.regle || 'aucune règle'}`);
+      else if (court(vue.categorie) !== court(r.categorie)) e.push(`règle ${ou} : catégorie rendue différente de la règle écrite`);
+      // la règle s'arrête où elle le dit : même libellé, sens inverse ou autre compte
+      if (r.sens && essai(x[0], x[1] === 'debit' ? 'credit' : 'debit').regle === r.id) e.push(`règle ${ou} : rendue malgré le sens inverse`);
+      if (r.comptes && essai('compte-inconnu', x[1]).regle === r.id) e.push(`règle ${ou} : rendue sur un autre compte`);
     });
   }
   for (const l of lignes) if (!l || !((entites[l.entite] || {}).regles || []).some((/** @type {any} */ r) => r.id === l.id)) e.push(`ligne sans règle : ${l ? `${l.entite} › ${l.id}` : 'vide'}`);

@@ -16,7 +16,7 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 // seuls choix admis sans test, faute de code : la liste ne s'allonge que par une relecture de ce fichier
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
-const rendue = (/** @type {any} */ l, /** @type {string} */ e, /** @type {any} */ cfg = reglesDe(e)) => classer(l, cfg).regle;
+const rendue = (/** @type {any} */ l, /** @type {string} */ e, /** @type {any} */ cfg = reglesDe(e)) => classer(l, cfg);
 
 test('51e : chaque choix comptable a sa ligne, à jour ; sans test = liste fermée, et jamais cité dans le code', () => {
   const e = ecartsChoix(CHOIX, T.choix, SANS_TEST, CODE);
@@ -70,6 +70,11 @@ test('51e : règle de société ajoutée, retirée, changée, déplacée ou cach
   const cache = avec((e) => { e.CHELSY.regles.unshift({ ...e.CHELSY.regles[0], id: 'neuve', libelle: '.', sens: undefined, comptes: undefined }); });
   assert.ok(cache.some((x) => /son exemple est rendu par neuve/.test(x)), cache.join('\n'));
   assert.match(avec((_e, l) => { l[0].exemple = ['x', 'autre', 'y']; }).join(), /exemple mal écrit/);
+  // classement abîmé : sens ignoré, compte ignoré, catégorie perdue
+  const abime = (/** @type {(r: any) => any} */ regle, sortie = (/** @type {any} */ x) => x) => ecartsEntites(ENTITES, T.entites, (x, ent) => sortie(rendue(x, ent, { ...reglesDe(ent), regles: ENTITES[ent].regles.map(regle) })));
+  assert.match(abime((r) => ({ ...r, sens: undefined })).join(), /rendue malgré le sens inverse/);
+  assert.match(abime((r) => ({ ...r, comptes: undefined })).join(), /rendue sur un autre compte/);
+  assert.equal(abime((r) => r, (x) => ({ ...x, categorie: null })).length, T.entites.length, 'catégorie perdue : vue pour chaque règle');
   assert.equal(empreinteRegle({ b: 1, a: { d: 2, c: [3] } }), empreinteRegle({ a: { c: [3], d: 2 }, b: 1 }), 'ordre des clés sans effet');
 });
 
