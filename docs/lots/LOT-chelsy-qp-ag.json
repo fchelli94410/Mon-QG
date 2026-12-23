@@ -139,7 +139,7 @@
    "service_sature": "non testé dans ce lot : la lecture des faits passe par faits.lire, dont l'erreur remonte comme pour les autres jeux (api/_compta_journal_entite.js) ; MOYEN 2 de la relecture",
    "donnee_absente": "node --test tests/chelsy-qp-ag.test.js : qp-ag-4 (aucun PV, fait absent, statuts absents, FEC N-1 absent)"
   },
-  "tests": "npm test : voir le passage de recette",
+  "tests": "npm test (fusion de recette 89a729e6 comprise) : 8 494 réussis, 0 échec, code de sortie 0",
   "controle_en_ligne": "après la mise en ligne : faits pv-sci de Trident et des 3M rangés par deux lectures, robot Journal CHELSY 2025, puis lecture en base par clé exacte : OD QP datées 2025-06-30, ligne 761 « prouve », ligne 455 et écriture « a-prouver », raison 350 sans « PV non lu » ; rien modifié ni envoyé",
   "retour_arriere": "git revert des commits du lot (code d9c48b9d et suivant) poussé par la recette ; ou retirer « rattachement » de CHELSY od.sci dans config/journal-entites.json : l'écriture revient au 31/12 « à prouver » ; aucune donnée en base n'est modifiée (faits pv-sci gardés, jamais remplacés)"
  },
