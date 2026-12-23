@@ -1,0 +1,122 @@
+{
+ "lot": "FON-1",
+ "demande": [
+  "api/_foncier.js : le report du déficit foncier n'est jamais arrêté après dix ans, alors que le commentaire dit le contraire. Texte officiel d'abord (CGI art. 156, I, 3°), test qui échoue, puis correction."
+ ],
+ "existant": "api/_foncier.js › calculer2044 trie et impute les déficits d'avant du plus ancien au plus récent, sans regarder leur âge ; config/fiscalite.json › deficitFoncier.dureeReport (10) existe avec sa source, lue par aucun programme (tests/regles-fiscales-valeurs.json le dit). Un seul appelant : declarations2044 (api/_perso.js, écran perso). Textes : CGI art. 156, I, 3° (report sur les revenus fonciers des dix années suivantes) ; BOI-RFPI-BASE-30-20 du 16/09/2025 § 30 et 450 ; formulaire 2044 des revenus 2025, cadre 450 : onze lignes, de 2015 (N-10) à 2025 (N), ligne 451 = déficits d'avant non encore imputés, reportés case 4BD. Deux essais actuels suivent l'ancien comportement et changent dans le lot : tests/foncier.test.js (déficits d'avant sans année de déclaration : l'année y sera donnée) et tests/regles-fiscales-valeurs (dureeReport passe de « sans_effet » à un essai nommé, retiré de SANS_EFFET).",
+ "preuve_de_fin": "Test écrit avant : un déficit de N-10 s'impute, un déficit de N-11 ne s'impute plus et sort des cases 451 et 4BD ; la durée est lue dans le réglage (la changer fait échouer le test) ; la 2044 déjà déposée ne bouge pas.",
+ "cas_reels": [
+  {
+   "cas": "Déclaration des revenus 2025 déjà déposée : aucun déficit d'avant (liste vide)",
+   "attendu": "aucun changement : 451 et 4BD à 0, mêmes cases que la déclaration",
+   "piege": false
+  },
+  {
+   "cas": "Bénéfice de N, déficits de N-3 et N-1",
+   "attendu": "imputés du plus ancien au plus récent, comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Déficit de N-10, bénéfice en N",
+   "attendu": "encore imputable : c'est la dixième année suivante ; compté en 451 et 4BD",
+   "piege": true
+  },
+  {
+   "cas": "Déficit de N-11, bénéfice en N",
+   "attendu": "perdu : jamais imputé, absent de 451, 4BD et du cadre 450 ; un point le dit avec son année et son montant",
+   "piege": true
+  },
+  {
+   "cas": "Déficits de N-11 et de N-9 ensemble, bénéfice entre les deux montants",
+   "attendu": "seul celui de N-9 s'impute ; celui de N-11 ne prend pas sa place",
+   "piege": true
+  },
+  {
+   "cas": "Déficit de N-10 pas entièrement imputé en N",
+   "attendu": "la colonne C montre le reste, et un point dit que ce reste ne se reportera plus l'année suivante",
+   "piege": true
+  },
+  {
+   "cas": "Déficit en N et déficit de N-11",
+   "attendu": "le vieux déficit est perdu aussi quand rien n'est à imputer : 451 et 4BD sans lui",
+   "piege": true
+  },
+  {
+   "cas": "Année du déficit absente, illisible, égale à N ou dans le futur",
+   "attendu": "on ne sait pas s'il est encore reportable : 451 et 4BD inconnues (null), point à vérifier, jamais 0 ni compté",
+   "piege": true
+  },
+  {
+   "cas": "Année de la déclaration non fournie alors que des déficits d'avant existent",
+   "attendu": "451 et 4BD inconnues, rien d'imputé, point à vérifier ; liste vide : 0 comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Déficit de N-11 au montant illisible, ou à zéro",
+   "attendu": "il est perdu quel que soit son montant : il ne rend pas 451 inconnue ; à zéro, aucun point",
+   "piege": true
+  },
+  {
+   "cas": "Même année écrite deux fois",
+   "attendu": "les deux lignes comptent, comme aujourd'hui (rien de changé)",
+   "piege": true
+  },
+  {
+   "cas": "Durée du réglage changée",
+   "attendu": "le calcul suit le réglage : aucune durée écrite dans le code",
+   "piege": true
+  },
+  {
+   "cas": "declarations2044 (écran perso)",
+   "attendu": "l'année de la clé anneeAAAA est passée au calcul : l'écran n'affiche jamais « inconnu » par oubli de l'année",
+   "piege": false
+  },
+  {
+   "cas": "Montant d'avant négatif, ou entrée vide dans la liste",
+   "attendu": "illisible : 451 et 4BD inconnues et point à vérifier ; jamais un bénéfice augmenté, jamais une exception",
+   "piege": true
+  },
+  {
+   "cas": "Durée du réglage augmentée ou diminuée d'un an",
+   "attendu": "l'essai nommé échoue dans les deux sens : il regarde N-10 et N-11",
+   "piege": true
+  },
+  {
+   "cas": "Écran perso : le cadre 450 et la ligne 451 n'y sont pas affichés",
+   "attendu": "rien à changer à l'écran : les points « à vérifier » et « perdu » y sont déjà affichés, 4BD aussi",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "montant ou année illisible : cases 451 et 4BD inconnues et point à vérifier, jamais 0",
+  "service_sature": "sans objet : calcul local, aucun service appelé",
+  "donnee_absente": "déficits d'avant non renseignés : 451 et 4BD inconnues et case de collecte, comme aujourd'hui ; année de la déclaration absente : même chose s'il y a des déficits"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant adf995865b439381b (après un premier « non » de l'agent a09bc4c5101d4e32f, corrigé)",
+  "verdict": "pro",
+  "avis": "Règle juste : N-10 imputable, N-11 perdu ; constats sur le code exacts ; les cas suffisent pour coder. À faire : la péremption se regarde avant la lisibilité du montant, et le point « illisibles » reste quand l'année manque."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot indépendant ; la règle et sa durée sont déjà en ligne dans config/fiscalite.json"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branches récentes regardées : aucune ne change api/_foncier.js"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "données d'essai inventées ; la 2044 déposée est lue par le test existant"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "un déficit encore valable écarté à tort : bornes N-10 et N-11 testées ; la déclaration déposée est comparée par le test existant"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune donnée écrite"
+  }
+ }
+}
