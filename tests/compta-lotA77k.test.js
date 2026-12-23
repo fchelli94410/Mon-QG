@@ -105,6 +105,8 @@ test('virement imprimé le mois suivant différent de la part du lot : mois dit,
 
 test('un seul défaut restant empêche « égal » : virement en trop, règlement partiel, lot dont un mois ne suit pas l\'autre, mois hors de l\'exercice', () => {
   let c = calcul({ vs: [...virements(), V(DEBUT, `${mois(1)}-03`, 98)] }); assert.equal(c.parts.length, 12); assert.match(raisons(c), /sans récapitulatif rapproché/); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]);
+  c = calcul({ vs: [...virements(), V(777, `${mois(2)}-03`, 96, { statut: 'a-prouver' })] }); assert.equal(c.a.virements, 13); assert.equal(c.parts.length, 12); assert.match(raisons(c), /sans récapitulatif rapproché/); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]); // inventé
+  c = calcul({ vs: [...virements(), V(total(4), `${mois(4)}-20`, 95, { statut: 'a-prouver', regle: 'autre-regle' })] }); assert.equal(c.a.virements, 12); assert.equal(c.reste.egal, true);
   // règlement partiel du mois 4 : reste reporté, soldes imprimés justes, récapitulatif du mois 5 avec le report
   const l = lot(), p5 = l.lignes.map((x) => (x.fait === 'v5' ? { ...x, montant: x.montant - 1000 } : x.fait === 'f5' ? { ...x, montant: x.montant + 1000 } : ['s6', 'v6'].includes(x.fait) ? { ...x, montant: x.montant + 1000 } : x)); // inventé
   c = calcul({ lot: { ...l, lignes: p5 }, recap: auMois(5, () => recapDuMois(5, LOT + 1000)), vs: virements().map((u, i) => (i === 4 ? { ...u, montant: u.montant + 1000 } : u)) }); // inventé

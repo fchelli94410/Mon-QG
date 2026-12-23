@@ -46,7 +46,7 @@ function lireMois(periode, ls, r, douteux, fins) {
  */
 export function partsAutresLots(e) {
   const r = e.recapitulatif, motif = !/^\d+$/.test(String(e.exploitant || '')) ? 'compte de l\'exploitant absent de la configuration' : refusJeu(e.jeu);
-  /** @type {any} */ const resume = { recapitulatifs: 0, virements: e.virements.length, rapproches: 0, ecrites: 0, montant: 0, chaine: [], restes: [], refus: motif };
+  /** @type {any} */ const resume = { recapitulatifs: 0, virements: e.virements.length + e.douteux.length, rapproches: 0, ecrites: 0, montant: 0, chaine: [], restes: [], refus: motif };
   if (motif) return { od: [], resume, montant: 0, complet: false };
   const v = /** @type {any} */ (e.jeu).valeur, douteux = new Set(v.a_prouver.map((/** @type {any} */ x) => x.periode));
   /** @type {Map<string, any[]>} */ const parMois = new Map();
@@ -67,7 +67,7 @@ export function partsAutresLots(e) {
     resume.ecrites += 1; resume.montant += part;
   }
   const pris = new Set(mois.map((/** @type {any} */ m) => m.virement).filter(Boolean));
-  for (const u of e.virements) if (!pris.has(u)) resume.restes.push({ source: String(u.id), date: u.date, montant: u.montant, raison: 'virement du gérant sans récapitulatif rapproché' });
+  for (const u of [...e.virements, ...e.douteux]) if (!pris.has(u)) resume.restes.push({ source: String(u.id), date: u.date, montant: u.montant, raison: 'virement du gérant sans récapitulatif rapproché' });
   // preuve indépendante : le compte rendu du mois suivant imprime le virement de la part du lot ; le dernier mois attend le suivant, dit
   for (const [i, m] of mois.entries()) {
     const suivant = mois[i + 1];
