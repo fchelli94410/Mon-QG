@@ -1,0 +1,112 @@
+{
+ "lot": "FON-1",
+ "objet": "Déficit foncier : report arrêté après dix ans",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant ab79dd34c500c8e66",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "5943e10d1255faf2a74b0f9caafc8501e048234d",
+ "relu": "48d2e95898f95259a4a30c4ae68157ae0481868e",
+ "rapport": "docs/lots/LOT-FON-1-relecture.md",
+ "rapport_sha256": "155b9458f83a84bd0c77bb0dc0c802cb8b3d14d90166db2c686e099cce0e0527",
+ "regles_comptables": "aucune : la règle des dix ans est déjà écrite dans config/fiscalite.json (deficitFoncier) ; le lot la fait appliquer",
+ "fin": {
+  "points": [
+   {
+    "demande": "api/_foncier.js : le report du déficit foncier n'est jamais arrêté après dix ans, alors que le commentaire dit le contraire. Texte officiel d'abord (CGI art. 156, I, 3°), test qui échoue, puis correction.",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice » ; échec constaté avant la correction"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Déclaration des revenus 2025 déjà déposée : aucun déficit d'avant (liste vide)",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « 2044 2025 : F2 et parking de Montévrain → déclaration déposée (15 € en case 4BA) » (passé par la recette, qui a les réglages)"
+   },
+   {
+    "cas": "Bénéfice de N, déficits de N-3 et N-1",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit sans excès d’intérêts : lignes 441 et 442 ; déficits d’avant imputés du plus ancien »"
+   },
+   {
+    "cas": "Déficit de N-10, bénéfice en N",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice »"
+   },
+   {
+    "cas": "Déficit de N-11, bénéfice en N",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice »"
+   },
+   {
+    "cas": "Déficits de N-11 et de N-9 ensemble, bénéfice entre les deux montants",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice »"
+   },
+   {
+    "cas": "Déficit de N-10 pas entièrement imputé en N",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier de N-10 pas entièrement imputé : reste montré, dit perdu l'année suivante »"
+   },
+   {
+    "cas": "Déficit en N et déficit de N-11",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice »"
+   },
+   {
+    "cas": "Année du déficit absente, illisible, égale à N ou dans le futur",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant douteux (année ou montant) : 451 et 4BD inconnues, rien d'imputé ; déjà perdu : son montant ne compte plus »"
+   },
+   {
+    "cas": "Année de la déclaration non fournie alors que des déficits d'avant existent",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant douteux (année ou montant) : 451 et 4BD inconnues, rien d'imputé ; déjà perdu : son montant ne compte plus »"
+   },
+   {
+    "cas": "Déficit de N-11 au montant illisible, ou à zéro",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant douteux (année ou montant) : 451 et 4BD inconnues, rien d'imputé ; déjà perdu : son montant ne compte plus »"
+   },
+   {
+    "cas": "Même année écrite deux fois",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice »"
+   },
+   {
+    "cas": "Durée du réglage changée",
+    "fait": true,
+    "preuve": "tests/regles-fiscales-valeurs.test.js, test « 51r : chaque nombre changé, seul, fait échouer l'essai nommé, sur une comparaison »"
+   },
+   {
+    "cas": "declarations2044 (écran perso)",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « 2044 des réglages : l'année de la clé est donnée au calcul »"
+   },
+   {
+    "cas": "Montant d'avant négatif, ou entrée vide dans la liste",
+    "fait": true,
+    "preuve": "tests/foncier.test.js, test « déficit foncier d'avant douteux (année ou montant) : 451 et 4BD inconnues, rien d'imputé ; déjà perdu : son montant ne compte plus »"
+   },
+   {
+    "cas": "Durée du réglage augmentée ou diminuée d'un an",
+    "fait": true,
+    "preuve": "tests/regles-fiscales-valeurs.test.js, test « 51r : chaque nombre changé, seul, fait échouer l'essai nommé, sur une comparaison »"
+   },
+   {
+    "cas": "Écran perso : le cadre 450 et la ligne 451 n'y sont pas affichés",
+    "fait": true,
+    "preuve": "public/perso.js, fonction vue2044, relue : elle affiche déjà tous les points et la case 4BD"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/foncier.test.js, test « déficit foncier d'avant douteux (année ou montant) : 451 et 4BD inconnues, rien d'imputé ; déjà perdu : son montant ne compte plus »",
+   "service_sature": "sans objet : calcul local, aucun service appelé",
+   "donnee_absente": "tests/foncier.test.js, test « déficit foncier d'avant douteux (année ou montant) : 451 et 4BD inconnues, rien d'imputé ; déjà perdu : son montant ne compte plus »"
+  },
+  "tests": "essais des deux lots : 0 échec ; suite complète relancée après la fusion de recette : 0 échec",
+  "retour_arriere": "git revert du lot : aucune donnée écrite",
+  "controle_en_ligne": "Écran perso, 2044 des revenus déjà déclarés : mêmes cases qu'avant, 4BD à 0, aucun point nouveau"
+ }
+}
