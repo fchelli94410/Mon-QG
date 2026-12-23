@@ -8,7 +8,9 @@
 //  - Booking : chaque séjour « ok » du relevé des réservations a une seule ligne de versement (taxe retenue par Booking, Montant + taxe +
 //    commission + frais = net, au centime) ; un même ensemble de séjours donne les nuits ET le nombre du relevé fiscal annuel (seuls
 //    les séjours à cheval sur deux années peuvent en être absents) ; le Montant imprimé INCLUT la taxe : hors du 706 seulement si le
-//    net versé est, au centime, une ligne de banque classée au 706 ;
+//    net versé est, au centime, une ligne de banque de la plateforme ET si la facture du mois du départ porte des ventes égales à la
+//    somme (Montant + taxe négative) des séjours partis ce mois (lot A-55c) ; ligne de banque classée
+//    directement au 706 : admise seulement sans facture de la plateforme configurée ;
 //  - autres plateformes d'une conciergerie : l'export d'un autre profil Airbnb, complet si Σ Airbnb + Σ Booking payés dans l'année =
 //    total perçu imprimé sur la facture annuelle de la conciergerie, au centime ;
 //  - Airbnb (profil principal et autre profil) : un séjour à cheval sur le 31/12 est jugé aussi (lignesACheval), et l'export doit être
@@ -319,6 +321,32 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
 const versementsDe = (ctx, bien) => uniques(ctx.pieces, (p) => p.sorte === 'versements-booking' && memeBien(p.bien, bien));
 const lignesVersements = (/** @type {any[]} */ pieces) => pieces.flatMap((p) => p.faits.map((/** @type {[string, any]} */ [cle, v]) => ({ cle, reference: v.reference, devise: v.devise, date: v.date, montant: v.montant, ...v.champs })));
 
+/**
+ * La vente du mois est-elle hors taxe ? Le loyer de l'appli est la facture de la plateforme du mois du départ : ses ventes doivent être, au
+ * centime, la somme (Montant + taxe, la taxe étant négative) de tous les séjours du bien partis ce mois. Une facture lue mais à prouver
+ * bloque son mois, ou tous les mois si le sien n'est pas lu.
+ * @param {string} bien @param {any} cfg @param {any} ctx @param {string} mois @param {any[]} lignes versements lus du bien @param {(l: any) => boolean} retenue
+ * @returns {string | null} raison ; null = prouvée
+ */
+function venteDuMois(bien, cfg, ctx, mois, lignes, retenue) {
+  const ids = cfg.jeux || [], jeux = ids.map((/** @type {string} */ id) => ctx.factures[id]);
+  if (!ids.length) return 'aucune facture de la plateforme configurée : vente du mois non contrôlée';
+  if (jeux.some((/** @type {any} */ j) => !j)) return 'factures de la plateforme pas encore rangées : vente du mois non contrôlée';
+  const douteuse = jeux.some((/** @type {any} */ j) => (j.a_prouver || []).some((/** @type {any} */ x) => x.doc && (!x.periode || x.periode === mois)));
+  if (douteuse) return `facture de la plateforme à prouver pour ${mois} (ou de mois non lu) : vente du mois non contrôlée`;
+  if (jeux.some((/** @type {any} */ j) => !cfg.vente || j.revenu !== cfg.vente)) return 'le loyer lu sur les factures de la plateforme n\'est pas l\'étiquette contrôlée : vente du mois non contrôlée';
+  const f = jeux.flatMap((/** @type {any} */ j) => j.lignes).filter((/** @type {any} */ x) => x.periode === mois && memeBien(x.bien, bien));
+  if (!f.length) return `facture de la plateforme de ${mois} absente pour ce bien : vente du mois non contrôlée`;
+  if (f.length > 1) return `${f.length} factures de la plateforme pour ${mois} : vente du mois non contrôlée`;
+  const ventes = f[0].montants && f[0].montants[cfg.vente], l = lignes.filter((x) => String(x.depart).startsWith(`${mois}-`));
+  if (!Number.isInteger(ventes)) return `ventes de la facture de ${mois} non lues`;
+  if (new Set(l.map((x) => x.reference)).size !== l.length) return `séjour de ${mois} sur deux lignes de versement : vente du mois non contrôlée`;
+  if (!l.every(retenue)) return `séjour de ${mois} sans taxe retenue : vente du mois non contrôlée`;
+  const brut = l.reduce((t, x) => t + x.montant, 0), taxe = l.reduce((t, x) => t + x.taxe, 0);
+  if (ventes === brut + taxe) return null;
+  return ventes === brut ? `ventes de la facture de ${mois} égales aux Montants, taxe comprise : la taxe est dans la vente` : `ventes de la facture de ${mois} différentes de la somme des séjours sans la taxe`;
+}
+
 /** @param {any} b @param {string} pl @param {any} cfg @param {any} ctx */
 export function depuisVersements(b, pl, cfg, ctx) {
   const an = ctx.an, r = /** @type {any} */ ({ bien: b.id, plateforme: pl, source: cfg.releve });
@@ -359,17 +387,22 @@ export function depuisVersements(b, pl, cfg, ctx) {
     if (x.montant + x.taxe + x.commission + x.frais !== x.net) { doutes.push(`${s.reference} (Montant + taxe + commission + frais ≠ net)`); continue; }
     taxe -= x.taxe; juges.push(s);
   }
-  // 706 : le net versé (sans la taxe) doit être, au centime, une ligne de banque classée au 706 par une règle de la plateforme (un loyer du
-  // même montant ne prouve rien), et chaque ligne du versement doit montrer sa taxe retenue
-  const regles = cfg.reglesBanque || [];
-  const banque = ctx.classement ? ctx.classement.lignes.filter((/** @type {any} */ l) => /^706/.test(String(l.pcg || '')) && regles.includes(l.regle) && l.bien && memeBien(l.bien, b.id)) : [], pris = new Set();
+  // 706 : le net versé (sans la taxe) doit être, au centime, une ligne de banque reconnue par une règle de la plateforme (un loyer du même
+  // montant ne prouve rien), chaque ligne du versement doit montrer sa taxe retenue, et la vente ne doit pas contenir la taxe : ligne classée
+  // en compte intermédiaire = la vente est la facture du mois du départ (venteDuMois) ; ligne classée au 706 = la vente est le net lui-même,
+  // admis seulement si aucune facture de la plateforme n'est configurée (sinon la même vente pourrait être comptée deux fois)
+  const regles = cfg.reglesBanque || [], sure = (/** @type {any} */ l) => l.statut === 'classee' && l.journal_ok === true;
+  const banque = ctx.classement ? ctx.classement.lignes.filter((/** @type {any} */ l) => (/^706/.test(String(l.pcg || '')) || l.type === 'intermediaire') && regles.includes(l.regle) && sure(l) && l.bien && memeBien(l.bien, b.id)) : [], pris = new Set();
   const retenue = (/** @type {any} */ x) => x.taxe < 0 && x.devise === ctx.lecture.devise && x.montant + x.taxe + x.commission + x.frais === x.net;
   for (const v of new Set(lignes.filter((l) => String(l.date).startsWith(`${an}-`)).map((l) => l.versement))) {
     const l = lignes.filter((x) => x.versement === v), net = l.reduce((t, x) => t + x.net, 0);
     if (!l.every(retenue)) { ctx.aProuver706(b.id, pl, l[0].cle, 'versement dont une ligne n\'a pas de taxe retenue (nulle, positive, autre devise ou net différent) : la taxe est peut-être dans le net versé'); continue; }
     const trouve = banque.find((/** @type {any} */ x) => !pris.has(x.id) && x.montant === net && x.date >= l[0].date && x.date <= plusJours(l[0].date, cfg.delaiBanque));
-    if (trouve) pris.add(trouve.id);
-    else ctx.aProuver706(b.id, pl, l[0].cle, 'taxe comprise dans le Montant imprimé ; net versé introuvable au centime sur une ligne de banque classée au 706');
+    if (!trouve) { ctx.aProuver706(b.id, pl, l[0].cle, 'taxe comprise dans le Montant imprimé ; net versé introuvable au centime sur une ligne de banque de la plateforme'); continue; }
+    pris.add(trouve.id);
+    const mois = [...new Set(l.map((x) => String(x.depart).slice(0, 7)))].sort(), direct = /^706/.test(String(trouve.pcg || ''));
+    const refus = direct ? ((cfg.jeux || []).length ? 'versement classé au 706 alors que le loyer vient des factures de la plateforme : vente peut-être comptée deux fois' : null) : mois.map((m) => venteDuMois(b.id, cfg, ctx, m, lignes, retenue)).find(Boolean);
+    if (refus) ctx.aProuver706(b.id, pl, l[0].cle, refus);
   }
   // nuits de l'année versées une autre année : produit de l'année quand même (décision « lmnp-sejours-a-cheval »), sans ligne de banque de l'année
   for (const x of lignes.filter((l) => touche(l, an) && !String(l.date).startsWith(`${an}-`))) ctx.aProuver706(b.id, pl, x.cle, 'séjour de l\'année versé une autre année : taxe comprise dans le Montant imprimé, produit de l\'année non contrôlé en banque');

@@ -102,7 +102,7 @@ export async function rangerTaxeTva(an, d = {}) {
       entrees[id].documents = await Promise.all([...new Map([...docs, ...voisins.filter((x) => x.id === id).flatMap((x) => x.v.valeur.docs || [])].map((x) => [x.doc, x])).values()].map(lire));
     }
   }
-  for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [] };
+  for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [], a_prouver: actifs[id].valeur.a_prouver || [], revenu: actifs[id].valeur.revenu || null };
   // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
   const piecesDe = async (/** @type {any} */ jeu, /** @type {(p: any) => boolean} */ garder) => {
     const pieces = [];

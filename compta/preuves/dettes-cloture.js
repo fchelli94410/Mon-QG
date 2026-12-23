@@ -6,6 +6,7 @@
 // `recul` jours après. Le libellé porte tous les mots du vendeur et dit virement ou prélèvement (un achat par carte peut dater d'avant la
 // clôture) ; un débit ne prouve qu'une facture ; une source non lue = aucune dette dite prouvée. Tout doute = « à prouver » avec sa raison. 408 : rien n'est compté, les pièces de l'année suivante qui impriment
 // l'exercice sont citées. Soldes du FEC : ceux de charges-avance.js, jamais refaits ici. Aucune case de la liasse ne change.
+// Lot A24h : le nom court est accepté si un autre débit du même compte du client, vers le même compte et la même banque du bénéficiaire, porte le nom entier.
 // Réglages : config/fin-lmnp.json › dettes_cloture.
 import { createRequire } from 'node:module';
 import { biensPartages, bienDe, texteDe } from './charges-avance.js';
@@ -17,8 +18,16 @@ const CFG = req('../../config/fin-lmnp.json').dettes_cloture, R = CFG.raisons;
 const PARTS = req('../../config/classement.json').quotesParts || {};
 /** noms des plateformes : premier mot de leur source */
 const PLATEFORMES = /** @type {any[]} */ (req('../../config/intermediaires.json').sources || []).filter((s) => s && s.plateforme).map((s) => net(s.id).split(' ')[0]);
+const SUIVIS = /** @type {any[]} */ (req('../../config/comptes-suivis.json').comptes || []).filter((c) => (c.entites || []).includes('LMNP'));
+/** la banque de l'exercice écrit le nom de la banque, celle de l'année suivante l'identifiant du compte : même identifiant si l'entité n'a qu'un compte à cette banque @param {any} c */
+const idCompte = (c) => { const m = SUIVIS.filter((x) => x.banque === c); return m.length === 1 ? m[0].id : String(c); };
 const COMPTES = ['401', '408'], TRANSFERT = new RegExp(CFG.transfert);
-export const VERSION_DETTES_CLOTURE = 'dettes-cloture-2';
+export const VERSION_DETTES_CLOTURE = 'dettes-cloture-3';
+const [COMPTE_B, BANQUE_B, NOM_B] = [CFG.beneficiaire.compte, CFG.beneficiaire.banque, CFG.beneficiaire.nom].map((x) => new RegExp(x, 'g'));
+/** valeur imprimée une seule fois dans le libellé, sinon null @param {RegExp} re @param {any} libelle */
+const seule = (re, libelle) => { const v = [...String(libelle || '').matchAll(re)].map((m) => m[1]); return v.length === 1 ? v[0] : null; };
+/** compte et banque du bénéficiaire d'un virement émis, sinon null @param {any} l */
+const beneficiaire = (l) => { const c = seule(COMPTE_B, l.libelle), b = seule(BANQUE_B, l.libelle); return c && b && c.replace(/\D/g, '').length >= 8 ? `${c}|${b}` : null; };
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
 
 /** écritures créditrices de l'exercice encore ouvertes : un débit de même montant en solde une, la plus ancienne d'abord ; l'ouverture est soldée
@@ -67,7 +76,14 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
   /** @type {Record<string, string>} */ const lusJusquau = {};
   for (const l of apres) if (!lusJusquau[l.compte] || l.date > lusJusquau[l.compte]) lusJusquau[l.compte] = l.date;
   const debitsDe = (/** @type {any[] | null} */ ls, /** @type {any} */ p) => (ls || []).filter((l) => l && l.montant === -p.montant && vendeurDans(motsDuVendeur(p.vendeur), l.libelle));
-  const nomEntier = (/** @type {any} */ p, /** @type {any} */ l) => { const t = ` ${net(l.libelle)} `; return motsDuVendeur(p.vendeur).every((m) => t.includes(` ${m} `)); };
+  const tousDans = (/** @type {string[]} */ mots, /** @type {any} */ texte) => { const t = ` ${net(texte)} `; return mots.length > 0 && mots.every((m) => t.includes(` ${m} `)); };
+  const debits = [...(lignes || []), ...apres].filter((l) => l && l.montant < 0);
+  /** débit de référence qui prouve le nom du bénéficiaire de l (lot A24h), sinon null ; un compte qui sert aussi à un autre nom ne prouve rien @param {any} p @param {any} l */
+  const nomProuve = (p, l) => {
+    const mots = motsDuVendeur(p.vendeur), qui = beneficiaire(l), memes = qui ? debits.filter((x) => beneficiaire(x) === qui) : [];
+    if (memes.some((x) => !vendeurDans(mots, seule(NOM_B, x.libelle) || ''))) return null;
+    return memes.find((x) => x.id !== l.id && idCompte(x.compte) === idCompte(l.compte) && tousDans(mots, seule(NOM_B, x.libelle))) || null;
+  };
   const pareil = (/** @type {any} */ a, /** @type {any} */ b) => a.cle !== b.cle && a.montant === b.montant && motsDuVendeur(a.vendeur).some((m) => motsDuVendeur(b.vendeur).includes(m));
 
   /** facture de l'exercice : raisons qui l'écartent (vide = dette prouvée) et ligne de banque trouvée après la clôture @param {any} p @param {any} b */
@@ -80,14 +96,15 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
     if (!b || b.type === 'commun') rs.push(R.bien); else if (partages.has(b.id)) rs.push(R.part);
     const ds = sur ? debitsDe(apres, p) : [], d = ds.filter((l) => l.date <= borne)[0] || null, doubles = sur ? pieces.filter((q) => pareil(p, q)).map((q) => q.cle) : [];
     if (sur && (ds.length > 1 || doubles.length || debitsDe(lignes, p).length)) rs.push(R.recurrent);
+    /** @type {any} */ let ref = null;
     if (!d) rs.push(suivantes ? R.sans_paiement : R.banque_suivante);
     else {
-      if (!nomEntier(p, d)) rs.push(R.nom);
+      if (!tousDans(mots, d.libelle)) { ref = nomProuve(p, d); if (!ref) rs.push(R.nom); }
       if (!TRANSFERT.test(net(d.libelle))) rs.push(R.carte);
       if (jours(p.date, d.date) > CFG.delai_facture) rs.push(R.trop_tard);
       if (jours(d.date, lusJusquau[d.compte]) < CFG.recul) rs.push(R.recul);
     }
-    return { raisons: rs, paiement: d ? { ligne: d.id, compte: d.compte, date: d.date } : null, doubles };
+    return { raisons: rs, paiement: d ? { ligne: d.id, compte: d.compte, date: d.date, ...(ref ? { nom_prouve_par: ref.id } : {}) } : null, doubles };
   };
 
   /** @type {any[]} */ const dettes = []; /** @type {any[]} */ const aPart = []; /** @type {any[]} */ const suivante = [];

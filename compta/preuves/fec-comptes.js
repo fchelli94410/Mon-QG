@@ -36,7 +36,7 @@ function lignesAppli(/** @type {any} */ journal, /** @type {any} */ cfg, /** @ty
     if (!e || typeof e.source !== 'string' || !e.source || vues.has(e.source)) throw new Error('journal de l\'appli : source d\'écriture absente ou en double');
     vues.add(e.source);
     if (!dateOk(e.date) || !e.date.startsWith(`${an}-`) || !Array.isArray(e.lignes) || !e.lignes.length) throw new Error('journal de l\'appli : écriture illisible ou hors de l\'exercice');
-    if (!e.lignes.every((/** @type {any} */ y) => y && /^\d{4,}$/.test(String(y.compte)) && montantsOk(y)) || total(e.lignes, net) !== 0) throw new Error('journal de l\'appli : écriture illisible ou déséquilibrée');
+    if (!e.lignes.every((/** @type {any} */ y) => y && /^\d{3,}$/.test(String(y.compte)) && montantsOk(y)) || total(e.lignes, net) !== 0) throw new Error('journal de l\'appli : écriture illisible ou déséquilibrée');
     return e.lignes.map((/** @type {any} */ y, /** @type {number} */ i) => ({ cote: 'appli', cle: `appli:${e.source}#${i}`, ecriture: e.source, date: e.date, origine: String(y.compte), compte: remplaces.has(String(y.compte)) ? String(cfg.exploitant) : String(y.compte),
       debit: y.debit, credit: y.credit, prouve: (y.statut === 'prouve' || y.statut === 'reliee') && (ouvertures || !e.source.startsWith('ouverture-')) })); // à-nouveau repris du cabinet = copie
   });
@@ -50,7 +50,7 @@ function lignesAppli(/** @type {any} */ journal, /** @type {any} */ cfg, /** @ty
 function lignesCabinet(/** @type {any} */ fec, /** @type {number} */ an) {
   if (!Array.isArray(fec) || !fec.length) throw new Error('FEC du cabinet absent');
   const lus = fec.map(lireLigneFec);
-  const ko = lus.filter(({ ligne: l, raisons }) => !l || raisons.length || !montantsOk(l) || !/^\d{4,}$/.test(String(l.compte)) || typeof l.cle !== 'string' || !l.cle || !(typeof l.ecriture === 'string' ? l.ecriture.trim() : Number.isSafeInteger(l.ecriture))).length;
+  const ko = lus.filter(({ ligne: l, raisons }) => !l || raisons.length || !montantsOk(l) || !/^\d{3,}$/.test(String(l.compte)) || typeof l.cle !== 'string' || !l.cle || !(typeof l.ecriture === 'string' ? l.ecriture.trim() : Number.isSafeInteger(l.ecriture))).length;
   if (ko) throw new Error(`FEC du cabinet : ${ko} ligne(s) illisible(s)`);
   const lignes = lus.map(({ ligne }) => { const l = /** @type {any} */ (ligne); return { cote: 'cabinet', cle: `cabinet:${l.cle}`, ecriture: `${l.journal}|${l.ecriture}`, date: l.date, origine: l.compte, compte: l.compte, debit: l.debit, credit: l.credit, prouve: true }; });
   const hors = lignes.filter((l) => !l.date.startsWith(`${an}-`)).length;

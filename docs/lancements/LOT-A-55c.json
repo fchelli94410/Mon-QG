@@ -1,0 +1,187 @@
+{
+  "lot": "A-55c",
+  "demande": [
+    "Taxe de séjour (étape 55) : prouver, versement Booking par versement, que la taxe n'est pas dans les loyers, au lieu de chercher ces versements sur un compte 706 où le classement ne les met jamais"
+  ],
+  "existant": "compta/faits/taxe-releves.js › depuisVersements cherche le net versé sur une ligne de banque dont le compte est un 706 et la règle « booking » ; or config/classement.json range ces virements en « intermediaire » (compte vide), et la vente vient de la facture de commission du mois (jeu booking-saint-maurice, étiquette « ventes »). Le contrôle ne peut donc jamais réussir. Le loyer de l'appli est la ligne du jeu des factures, montant « ventes » (api/_compta_base.js, revenu du jeu) ; api/_compta_faits_taxe.js ne transmet aujourd'hui que ses lignes, pas sa liste à prouver : à transmettre. Version du jeu à monter (config/lecteurs.json) pour que le robot recalcule. Cherché dans compta/, api/ et config/ : aucun autre contrôle de ce lien. Les faits et les jeux existent déjà, aucune lecture nouvelle.",
+  "preuve_de_fin": "Tests sur données inventées verts ; rejeu hors dépôt sur les vraies données de 2025 : versements de juin à novembre sortis de la liste, ceux d'Arles et des départs de décembre gardés à prouver avec la facture qui manque ; puis lecture du jeu taxe-tva en ligne après le robot Classement ; aucune case de liasse ni aucun total changé",
+  "cas_reels": [
+    {
+      "cas": "Versement d'un séjour, net égal à une ligne de banque « booking » en compte intermédiaire, facture du mois du départ : ventes = somme (Montant + taxe, la taxe étant négative) de tous les séjours du bien partis ce mois",
+      "attendu": "contrôlé : aucune ligne à prouver",
+      "piege": false
+    },
+    {
+      "cas": "Versement de deux séjours, un seul virement",
+      "attendu": "net total comparé au virement ; contrôlé si le mois de chaque séjour est prouvé",
+      "piege": false
+    },
+    {
+      "cas": "Deux séjours du même versement partis deux mois différents, un seul des deux mois prouvé",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Séjour parti fin du mois et payé le mois suivant",
+      "attendu": "mois du départ, pas du versement",
+      "piege": true
+    },
+    {
+      "cas": "Facture du mois absente (décembre, ou bien sans facture lue)",
+      "attendu": "à prouver, raison : facture du mois absente",
+      "piege": true
+    },
+    {
+      "cas": "Ventes de la facture = somme des Montants, taxe comprise",
+      "attendu": "à prouver, raison : la taxe est dans les ventes",
+      "piege": true
+    },
+    {
+      "cas": "Ventes différentes de la somme sans taxe pour une autre raison (séjour en trop, annulation facturée, facture de plusieurs mois, récapitulatif du mois suivant absent)",
+      "attendu": "à prouver, raison : ventes différentes",
+      "piege": true
+    },
+    {
+      "cas": "Deux factures du même bien et du même mois dans les lignes, ou une facture à prouver du même mois, ou une facture à prouver dont le mois n'est pas lu",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Facture d'un autre bien pour le même mois",
+      "attendu": "ne prouve rien : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Net introuvable en banque, ou trouvé hors du délai",
+      "attendu": "à prouver, raison actuelle gardée",
+      "piege": true
+    },
+    {
+      "cas": "Virement du même montant classé par une autre règle (loyer) ou sur un autre bien",
+      "attendu": "ne prouve rien : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Deux versements du même net, un seul virement",
+      "attendu": "un seul contrôlé, l'autre à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Virement booking classé directement sur un 706, aucune facture (ni lue, ni à prouver) du même mois",
+      "attendu": "la vente est le net, sans taxe : contrôlé, comme aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Virement booking ni en intermédiaire ni au 706 (non classé, compte de tiers)",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Une ligne du versement sans taxe retenue ou dont le net ne tombe pas juste",
+      "attendu": "à prouver, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Une ligne d'un autre versement du même mois sans taxe retenue",
+      "attendu": "le mois entier n'est pas prouvé : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Séjour parti l'année d'avant et payé cette année",
+      "attendu": "facture de l'autre année non lue : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Montant de ventes absent ou non entier",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Virement booking classé sur un 706 alors qu'une facture du même bien et du même mois est lue",
+      "attendu": "à prouver : vente peut-être comptée deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Ligne générale « complétude non prouvée » du jeu des factures, sans document ni mois",
+      "attendu": "ignorée : elle ne vise aucun mois précis",
+      "piege": true
+    },
+    {
+      "cas": "Séjour parti en décembre et payé en janvier suivant, récapitulatif suivant lu",
+      "attendu": "compté dans la somme de décembre ; lui-même reste à prouver, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Même séjour lu dans deux récapitulatifs différents",
+      "attendu": "à prouver, jamais dédoublonné en silence",
+      "piege": true
+    },
+    {
+      "cas": "Virement booking sans bien, à prouver ou dont le journal n'est pas bon",
+      "attendu": "ne prouve rien : à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Virement trouvé mais mois non prouvé, autre versement du même net",
+      "attendu": "le virement est consommé : il ne sert pas à l'autre versement",
+      "piege": true
+    },
+    {
+      "cas": "Tous les versements prouvés mais couple bien × plateforme encore à prouver",
+      "attendu": "la ligne générale du couple reste",
+      "piege": true
+    },
+    {
+      "cas": "Même entrée après la mise en ligne : version du jeu changée",
+      "attendu": "recalcul au premier passage, « déjà » au deuxième",
+      "piege": true
+    },
+    {
+      "cas": "Total des factures différent du cabinet (facture de décembre lue plus tard)",
+      "attendu": "sans effet sur ce contrôle : le document gagne ; l'écart avec le cabinet reste dit ailleurs",
+      "piege": true
+    },
+    {
+      "cas": "Facture d'un autre intermédiaire, même bien et même mois",
+      "attendu": "ignorée : seules les factures de la plateforme du versement comptent",
+      "piege": true
+    },
+    {
+      "cas": "Jeu des factures dont le montant de loyer n'est pas l'étiquette « ventes »",
+      "attendu": "à prouver : le loyer de l'appli ne serait pas le montant contrôlé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "facture illisible : elle est dans la liste à prouver du jeu, son mois (ou tous les mois si le sien n'est pas lu) reste à prouver ; récapitulatif de versements illisible : bien à prouver, comme aujourd'hui",
+    "service_sature": "sans objet : calcul local sur des faits déjà en base, aucun appel ajouté",
+    "donnee_absente": "jeu des factures ou classement absent : chaque versement reste à prouver avec la raison, aucune exception, rien n'est compté comme prouvé"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a482d658529c6445b (après un premier avis de l'agent a8086b8644dd97dc7), expert-comptable et développeur indépendant",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : onze cas ou erreurs, dont la taxe négative à ajouter, la liste à prouver non transmise et la version du jeu à monter ; tous intégrés, sauf l'égalité avec le FEC du cabinet, remplacée parce que le loyer vient de la facture. Second avis « pro » : remplacement jugé juste, quatre précisions ajoutées ici."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A-55-56 en ligne, lu sur les vraies données le 23/12/2026 : 25 versements Booking à prouver, les 25 nets sont en banque au centime"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Les 25 branches distantes les plus récentes comparées à main le 23/12/2026 : aucune ne touche taxe-releves.js, taxe-tva.js, _compta_faits_taxe.js ni taxe-tva.json ; fil LMNP prévenu ; config/lecteurs.json : une seule autre branche, sur une autre ligne"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux classement, booking-saint-maurice et taxe-tva de 2025 lus en base le 23/12/2026 ; aucune donnée à demander, aucun montant recopié dans le dépôt"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Faux « contrôlé » : évité en exigeant à la fois la banque au centime et la facture du mois égale à la somme sans taxe ; lenteur : aucun document lu en plus"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : les versements redeviennent à prouver ; aucun chiffre de liasse ne dépend de cette liste"
+    }
+  }
+}

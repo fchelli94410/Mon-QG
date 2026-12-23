@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { faitsTaxeAbritel, faitsVersementsBooking, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
+import { LECTEURS_FACTURES } from '../compta/faits/factures.js';
 import { DIRECTS } from '../compta/faits/taxe-releves.js';
 import { jeuTaxeTva, statutTva, controle445, messageTaxeTva } from '../compta/faits/taxe-tva.js';
 import { faitsAirbnb, jeuAirbnb } from '../compta/faits/airbnb.js';
@@ -194,8 +195,8 @@ test('Booking : à prouver — mois de versements absent, versement sans séjour
   for (const [{ s }, re] of cas) { assert.equal(s.statut, 'a-prouver', String(re)); assert.match(s.raison, re); }
 });
 
-test('Booking : la taxe est dans le Montant ; hors du 706 seulement si le net versé est, au centime, une ligne de banque classée au 706', () => {
-  const l = (/** @type {any} */ x) => ({ classement: { jeu: 'jeu:classement', lignes: [{ id: 'L1', date: '2025-08-11', montant: 16800, pcg: '706300', bien: 'b1', regle: 'booking', ...x }] } }); // inventé
+test('Booking : la taxe est dans le Montant ; sans facture configurée, hors du 706 seulement si le net versé est, au centime, une ligne de banque classée au 706', () => {
+  const l = (/** @type {any} */ x) => ({ classement: { jeu: 'jeu:classement', lignes: [{ id: 'L1', date: '2025-08-11', montant: 16800, pcg: '706300', statut: 'classee', journal_ok: true, bien: 'b1', regle: 'booking', ...x }] } }); // inventé
   const meme = [lbk('11', '1 août 2025', '3 août 2025', { id: 'V' }), lbk('12', '5 août 2025', '6 août 2025', { id: 'V' })];
   const nb = (/** @type {any} */ plus) => doutes706(book([S1, S2], meme, [3, 2], plus).j).length;
   assert.equal(nb(l({})), 0, 'deux séjours, un versement, une ligne');
@@ -217,6 +218,76 @@ test('Booking : la taxe est dans le Montant ; hors du 706 seulement si le net ve
   }
   // ajustement d'un séjour ancien payé dans l'année : compté
   assert.equal(book([S1, S2], [V1, V2, lbk('5', '1 mai 2024', '2 mai 2024')]).s.hors_annee, 1);
+});
+
+// ---------- Lot A-55c : versement en compte intermédiaire, vente = facture du mois du départ ----------
+const CFG_VENTE = { ...CONFIG, taxe: { ...CONFIG.taxe, plateformes: { ...CONFIG.taxe.plateformes, booking: { ...CONFIG.taxe.plateformes.booking, jeux: ['fb'], vente: 'ventes' } } } };
+/** ligne de banque d'un versement Booking (inventé) */
+const lb = (/** @type {number} */ montant, date = '2025-08-11', x = {}) => ({ id: `L${montant}${date}`, date, montant, pcg: null, type: 'intermediaire', statut: 'classee', journal_ok: true, bien: 'b1', regle: 'booking', ...x });
+const fac = (/** @type {string} */ periode, /** @type {any} */ ventes, bien = 'b1') => ({ doc: `d${periode}`, bien, periode, montant: ventes, montants: { ventes } });
+/** versements, réservations, lignes de banque, factures : raisons 706 rendues */
+const vente = (/** @type {string[]} */ vers, /** @type {any[]} */ banque, /** @type {any} */ f, resas = [S1, S2], n = [3, 2]) => {
+  const j = juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements(vers))))], nuits: { jeu: 'n', pieces: [sejours(resas), annuel('booking', '111', n[0], n[1])] }, classement: { jeu: 'c', lignes: banque }, factures: f ? { fb: { jeu: 'jeu:fb', a_prouver: [{ doc: null, periode: null, raison: 'complétude non prouvée' }], revenu: 'ventes', ...f } } : {} }, 'b1', 'booking', /** @type {any} */ (CFG_VENTE)).j;
+  return doutes706(j).map((/** @type {any} */ x) => x.raison);
+};
+const PAYES = [lb(8400), lb(8400, '2025-08-12')]; // inventé
+
+test('A-55c : versement en compte intermédiaire et ventes du mois = somme sans taxe → hors du 706 ; toute autre vente → à prouver', () => {
+  assert.deepEqual(vente([V1, V2], PAYES, { lignes: [fac('2025-08', 20000)] }), []); // inventé
+  const refus = /** @type {[any, RegExp][]} */ ([
+    [{ lignes: [fac('2025-08', 22000)] }, /taxe comprise : la taxe est dans la vente/], // inventé
+    [{ lignes: [fac('2025-08', 24000)] }, /différentes de la somme des séjours sans la taxe/], // inventé (taxe ajoutée au lieu d'être retirée)
+    [{ lignes: [fac('2025-08', 10000)] }, /différentes de la somme/], // inventé
+    [{ lignes: [] }, /2025-08 absente pour ce bien/],
+    [{ lignes: [fac('2025-07', 20000), fac('2025-08', 20000, 'b2')] }, /2025-08 absente pour ce bien/], // inventé
+    [{ lignes: [fac('2025-08', 20000), fac('2025-08', 20000)] }, /2 factures de la plateforme/], // inventé
+    [{ lignes: [fac('2025-08', 20000)], a_prouver: [{ doc: 'x', periode: '2025-08' }] }, /à prouver pour 2025-08/], // inventé
+    [{ lignes: [fac('2025-08', 20000)], a_prouver: [{ doc: 'x', periode: null }] }, /mois non lu/], // inventé
+    [{ lignes: [fac('2025-08', null)] }, /ventes de la facture de 2025-08 non lues/],
+    [{ lignes: [fac('2025-08', 200.5)] }, /non lues/], // inventé
+    [{ lignes: [fac('2025-08', 20000)], revenu: 'percu' }, /pas l'étiquette contrôlée/], // inventé
+    [null, /pas encore rangées/]
+  ]);
+  for (const [f, re] of refus) { const r = vente([V1, V2], PAYES, f); assert.equal(r.length, 2, String(re)); for (const x of r) assert.match(x, re); }
+  assert.deepEqual(vente([V1, V2], PAYES, { lignes: [fac('2025-08', 20000)], a_prouver: [{ doc: 'x', periode: '2025-07' }, { doc: null, periode: '2025-08' }] }), [], 'doute sur un autre mois'); // inventé
+});
+
+test('A-55c : le mois est celui du départ ; deux séjours d\'un versement demandent chacun leur mois', () => {
+  const T = ['13', '2025-08-29', '2025-08-31', 2], W = lbk('13', '29 août 2025', '31 août 2025', { le: '4 sept. 2025' });
+  assert.deepEqual(vente([W], [lb(8400, '2025-09-05')], { lignes: [fac('2025-08', 10000)] }, [T], [2, 1]), []); // inventé
+  assert.match(vente([W], [lb(8400, '2025-09-05')], { lignes: [fac('2025-09', 10000)] }, [T], [2, 1])[0], /2025-08 absente/); // inventé
+  const U = ['14', '2025-09-01', '2025-09-02', 1], deux = [lbk('13', '29 août 2025', '31 août 2025', { le: '4 sept. 2025', id: 'V' }), lbk('14', '1 sept. 2025', '2 sept. 2025', { le: '4 sept. 2025', id: 'V' })], p = [lb(16800, '2025-09-05')]; // inventé
+  assert.deepEqual(vente(deux, p, { lignes: [fac('2025-08', 10000), fac('2025-09', 10000)] }, [T, U]), []); // inventé
+  const un = vente(deux, p, { lignes: [fac('2025-08', 10000)] }, [T, U]); assert.equal(un.length, 1); assert.match(un[0], /2025-09 absente/); // inventé
+  // parti l'année d'avant, payé cette année : facture de l'autre année, non lue
+  const vieux = vente([V1, V2, lbk('9', '28 déc. 2024', '30 déc. 2024', { le: '3 janv. 2025' })], [...PAYES, lb(8400, '2025-01-04')], { lignes: [fac('2025-08', 20000)] }); // inventé
+  assert.equal(vieux.length, 1); assert.match(vieux[0], /2024-12 absente/);
+  // parti en décembre, payé en janvier suivant : compté dans décembre, lui-même à prouver
+  const D1 = ['15', '2025-12-01', '2025-12-03', 2], D2 = ['16', '2025-12-29', '2025-12-30', 1], dec = [lbk('15', '1 déc. 2025', '3 déc. 2025', { le: '4 déc. 2025' }), lbk('16', '29 déc. 2025', '30 déc. 2025', { le: '2 janv. 2026' })];
+  const r = vente(dec, [lb(8400, '2025-12-05')], { lignes: [fac('2025-12', 20000)] }, [D1, D2]); assert.equal(r.length, 1); assert.match(r[0], /versé une autre année/); // inventé
+  assert.match(vente(dec.slice(0, 1), [lb(8400, '2025-12-05')], { lignes: [fac('2025-12', 20000)] }, [D1, D2])[0], /différentes de la somme/); // inventé
+});
+
+test('A-55c : ligne de banque douteuse, d\'une autre règle ou d\'un autre bien ne prouve rien ; une ligne ne sert qu\'une fois', () => {
+  const f = { lignes: [fac('2025-08', 20000)] }; // inventé
+  for (const x of [{ regle: 'loyer' }, { bien: 'b2' }, { bien: null }, { statut: 'a-prouver' }, { statut: undefined }, { journal_ok: false }, { journal_ok: undefined }, { type: 'tiers' }, { montant: 8401 }, { date: '2025-08-30' }]) { // inventé
+    const r = vente([V1, V2], [PAYES[0], lb(8400, '2025-08-12', x)], f); assert.equal(r.length, 1, JSON.stringify(x)); assert.match(r[0], /introuvable au centime/); // inventé
+  }
+  assert.equal(vente([V1, V2], [], f).length, 2);
+  // virement trouvé, mois non prouvé : consommé, l'autre versement du même net reste introuvable
+  const r = vente([V1, V2], [PAYES[0]], { lignes: [] }); assert.match(r[0], /absente/); assert.match(r[1], /introuvable/);
+  // une ligne du mois sans taxe retenue : tout le mois reste à prouver
+  const sans = vente([V1, lbk('12', '5 août 2025', '6 août 2025', { taxe: '0.00', net: '94.00' })], [lb(8400), lb(9400)], f); // inventé
+  assert.ok(sans.some((/** @type {string} */ x) => /séjour de 2025-08 sans taxe retenue/.test(x)), sans.join('|'));
+  // même séjour dans deux récapitulatifs : jamais dédoublonné en silence
+  const dbl = vente([V1, V2, lbk('11', '1 août 2025', '3 août 2025', { id: 'AUTRE', le: '15 août 2025' })], [...PAYES, lb(8400, '2025-08-16')], { lignes: [fac('2025-08', 30000)] }); // inventé
+  assert.equal(dbl.length, 3); assert.match(dbl[0], /sur deux lignes de versement/);
+});
+
+test('A-55c : virement classé au 706 alors que des factures de la plateforme sont configurées : toujours à prouver, quelle que soit la facture', () => {
+  const d = PAYES.map((x) => ({ ...x, type: null, pcg: '706300' })), n = (/** @type {any} */ f, v = [V1, V2]) => vente(v, d, f);
+  const bonnes = [{ lignes: [] }, { lignes: [fac('2025-08', 20000)] }, { lignes: [fac('2025-07', 20000)] }, { lignes: [], a_prouver: [{ doc: 'x', periode: '2025-07' }] }, { lignes: [], hors_exercice: 1 }, null]; // inventé
+  for (const f of bonnes) { const r = n(f); assert.equal(r.length, 2, JSON.stringify(f)); for (const x of r) assert.match(x, /comptée deux fois/); }
 });
 
 // ---------- Airbnb : annulée, autre profil ----------
@@ -509,6 +580,27 @@ test('rangerTaxeTva : réservations Booking de l\'année d\'après relues en bas
   // ligne « à prouver » du jeu Airbnb : arrive jusqu'au calcul
   const e = exp([lai('H1'), lai('H2', { annonce: 'Autre logement' })]), ai = jeuAirbnb(AN, [{ doc: e.doc[0], id: 'a', nom: '2026-12-16.csv', modifie: null, faits: e.faits }], SRC_AI, { fec: null, jeuFec: null }, MAINTENANT); await faits.ajouter([e.doc, ...e.faits, ai.jeu, ai.fin]);
   assert.match((await passer({ ...config, biens: [{ id: 'b1', nuits: { airbnb: ['x'] } }] })).v.taxe_sejour[0].raison, /1 ligne\(s\) à prouver dans le jeu/);
+});
+
+test('A-55c : factures d\'un jeu non déclaré pour la plateforme ignorées ; classement absent = à prouver ; vraie config cohérente avec le lecteur de factures', () => {
+  const autre = juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1, V2]))))], nuits: { jeu: 'n', pieces: [sejours([S1, S2]), annuel('booking', '111', 3, 2)] }, classement: { jeu: 'c', lignes: PAYES },
+    factures: { fb: { jeu: 'j', lignes: [], a_prouver: [], revenu: 'ventes' }, autre: { jeu: 'k', lignes: [fac('2025-08', 20000)], a_prouver: [], revenu: 'ventes' } } }, 'b1', 'booking', /** @type {any} */ (CFG_VENTE)).j; // inventé
+  assert.equal(doutes706(autre).length, 2);
+  const sans = juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1]))))], nuits: { jeu: 'n', pieces: [sejours([S1]), annuel('booking', '111', 2, 1)] } }, 'b1', 'booking', /** @type {any} */ (CFG_VENTE)).j;
+  assert.match(doutes706(sans)[0].raison, /introuvable au centime/);
+  assert.equal(VRAIE.taxeSejour.plateformes.booking.vente, LECTEURS_FACTURES.booking.revenu);
+});
+
+test('A-55c : rangerTaxeTva transmet la liste à prouver et le revenu du jeu des factures ; couple à prouver gardé', async () => {
+  const faits = creerFaits(stockageMemoire()), config = /** @type {any} */ ({ ...CFG_VENTE, biens: [{ id: 'b1', nuits: { booking: ['111'] } }], pieces: { sources: [{ id: 's1', sorte: 'versements-booking', plateforme: 'booking', bien: 'b1', dossier: 'V{aa}', motif: 'csv' }] } });
+  let t = 0; const ranger = async (/** @type {string} */ id, /** @type {any} */ v) => { const k = cleJeu(id, AN, v); await faits.ajouter([[k, v], [cleFin(id, AN, new Date(MAINTENANT.getTime() + t++)), { jeu: k }]]); };
+  const resa = faitsBookingSejours(F('Booking number,Check-in,Check-out,Room nights,Status,Hotel id\n11,2025-08-01,2025-08-03,2,OK,111\n12,2025-08-05,2025-08-06,1,OK,111\n')); await faits.ajouter([resa.doc, ...resa.faits]);
+  await ranger('nuits', { entrees: { pieces: [{ sorte: 'sejours', plateforme: 'booking', doc: resa.doc[0], illisible: null }] } }); await ranger('classement', { lignes: PAYES });
+  const lire = async (/** @type {any} */ f) => { await ranger('fb', f); await rangerTaxeTva(AN, { faits, config, at: 'j', maintenant: new Date(MAINTENANT.getTime() + 1000 * ++t), lister: async () => [{ id: 'X', nom: 'v.csv', modifie: '2026-02-01' }], telecharger: async () => Buffer.from(versements([V1, V2])) }); return /** @type {any} */ (await faits.jeuActif('taxe-tva', AN)).valeur.a_prouver_706; };
+  const bon = { lignes: [fac('2025-08', 20000)], revenu: 'ventes', a_prouver: [] }; // inventé
+  const a = await lire(bon); assert.equal(a.length, 1); assert.equal(a[0].couple, true, 'relevé fiscal absent : la ligne générale du couple reste');
+  assert.match((await lire({ ...bon, a_prouver: [{ doc: 'x', periode: '2025-08', raison: 'double' }] })).filter((/** @type {any} */ x) => !x.couple)[0].raison, /à prouver pour 2025-08/);
+  assert.match((await lire({ ...bon, revenu: 'percu' })).filter((/** @type {any} */ x) => !x.couple)[0].raison, /pas l'étiquette contrôlée/);
 });
 
 // ---------- TVA ----------

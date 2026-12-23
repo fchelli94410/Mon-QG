@@ -9,6 +9,7 @@
 //   - "{an}", "{an+1}", "{an-1}", "{aa}" dans une chaîne → chemin qui dépend de l'année (fonction de l'année)
 // Toute erreur de configuration arrête le chargement avec un message clair (jamais un écran faux en silence).
 import { createRequire } from 'node:module';
+import { poser } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
 const req = createRequire(import.meta.url);
 // Chemins écrits en entier (pas de gabarit) : l'outil de mise en ligne Vercel voit ainsi chaque fichier et l'embarque.
 const FICHIERS = {
@@ -21,7 +22,7 @@ const FICHIERS = {
   'boites.json': () => req('../config/boites.json'), 'profil.json': () => req('../config/profil.json'),
   'tri.json': () => req('../config/tri.json')
 };
-const lire = (f) => FICHIERS[f]();
+const lire = (f) => poser(f, FICHIERS[f]());
 
 const ANNEE = /\{(an|an\+1|an-1|aa)\}/;
 /** @returns {any} sortie de forme libre ; les fichiers de chiffres reçoivent leur type JSON plus bas (contrôle des types, 3.8) */
