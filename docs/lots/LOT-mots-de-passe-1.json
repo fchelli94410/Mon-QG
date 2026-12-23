@@ -1,0 +1,166 @@
+{
+  "lot": "mots-de-passe-1",
+  "objet": "tableau local des mots de passe, coche après relecture du coffre de Windows",
+  "auteur": "Claude Opus (fil du PC, documents 2025)",
+  "relecteur": "agent indépendant (sonnet), relecture 4",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d2a867d1d9b217c4a10f28a8abadb7756e571ecd",
+  "relu": "aea7de41de29936643923407c4aa5dff4f7fe2e0",
+  "rapport": "docs/lots/LOT-mots-de-passe-1-relecture.md",
+  "rapport_sha256": "48a47ff50bdbf6a246fe41b67764eef5f8bea56b3b6af3b3544d2b3f2758620c",
+  "fin": {
+    "points": [
+      {
+        "demande": "Un tableau local sur le PC, une ligne par site, un champ pour taper le mot de passe une seule fois",
+        "fait": true,
+        "preuve": "pc/mots-de-passe.ps1 : une ligne par site, champ masqué ; fenêtre vue sur le PC le 23/12"
+      },
+      {
+        "demande": "Une coche verte quand le mot de passe est enregistré ; la coche vient d'une relecture réelle du coffre de Windows",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « vrai coffre de Windows » ; la coche est relue par --lignes après chaque écriture"
+      },
+      {
+        "demande": "Les sites déjà enregistrés sont cochés dès l'ouverture, pour ne rien retaper",
+        "fait": true,
+        "preuve": "fenêtre vue sur le PC le 23/12 : 39 sites cochés dès l'ouverture, 5 à taper"
+      },
+      {
+        "demande": "Date et heure de l'enregistrement pour chaque site",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « case au coffre et connexion réussie », date écrite par Windows"
+      },
+      {
+        "demande": "Date et résultat du dernier essai de connexion : réussi, mot de passe refusé, SMS demandé, captcha, absent du coffre",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « page à régler, SMS, captcha », « refus et code écrits par la recherche des pages »"
+      },
+      {
+        "demande": "Garder l'historique des dates et des résultats, sans aucun mot de passe",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « lignes sans vrai essai », « nouveau mot de passe : un essai de nouveau permis » ; historique sans secret"
+      },
+      {
+        "demande": "Avant de dire qu'un mot de passe manque : relire le coffre et donner la ligne du tableau",
+        "fait": true,
+        "preuve": "node pc/mots-de-passe.mjs --etat relit le coffre et donne la ligne de chaque site ; règle écrite en D480"
+      },
+      {
+        "demande": "Le mot de passe va directement dans le coffre Windows : jamais dans un fichier, un journal, la base, GitHub ou une discussion, et Claude ne le lit pas",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « aucun chemin pour le secret » ; essai avec un site inventé : secret absent de tous les fichiers écrits"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Site avec une case au coffre et une connexion réussie dans le journal",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « case au coffre et connexion réussie »"
+      },
+      {
+        "cas": "Site sans case au coffre",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « pas de case, ou case vide »"
+      },
+      {
+        "cas": "Franck tape un mot de passe et enregistre",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « vrai coffre de Windows » ; essai de la fenêtre avec un site inventé : relu, coché, champ vidé"
+      },
+      {
+        "cas": "Case présente mais vide (sans mot de passe)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « pas de case, ou case vide »"
+      },
+      {
+        "cas": "Mot de passe refusé par le site, puis un nouveau est tapé",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « refus puis nouveau mot de passe », « nouveau mot de passe : un essai de nouveau permis »"
+      },
+      {
+        "cas": "Mot de passe présent mais refusé au dernier essai",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « refusé au dernier essai »"
+      },
+      {
+        "cas": "Ligne du journal sans vrai essai (essai du jour déjà fait, demande déjà faite, absent du coffre)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « lignes sans vrai essai »"
+      },
+      {
+        "cas": "Site avec deux cases (par nom et par numéro)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « deux cases » ; « un site dont le nom est le numéro d’un autre »"
+      },
+      {
+        "cas": "Deux lignes de site qui partagent le même mot de passe ou un site sans mot de passe (code par mail, compte Google)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « site sans mot de passe »"
+      },
+      {
+        "cas": "Mot de passe avec accents, guillemets, espaces ou signe dollar",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « vrai coffre de Windows », secret à accents, guillemets, espaces et dollar"
+      },
+      {
+        "cas": "Champ mot de passe ou identifiant vide au moment d'enregistrer",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « saisie : vide, même texte »"
+      },
+      {
+        "cas": "Le même texte est collé dans « identifiant » et dans « mot de passe »",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « saisie : vide, même texte »"
+      },
+      {
+        "cas": "« Déjà connecté (session gardée) » après un nouveau mot de passe",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « session gardée après un nouveau mot de passe »"
+      },
+      {
+        "cas": "« Page à régler » au dernier essai (page changée, documents pas atteints)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « page à régler, SMS, captcha », « site ouvert mais rien tapé »"
+      },
+      {
+        "cas": "Heure du journal en UTC et date de la case du coffre",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « heures : essai de la même minute » ; affichage à l'heure du PC vu dans la fenêtre"
+      },
+      {
+        "cas": "Le robot tourne pendant l'enregistrement",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « nouveau mot de passe : un essai de nouveau permis, un seul »"
+      },
+      {
+        "cas": "Seule la case par numéro existe (import du tableau) et un nouveau mot de passe est tapé",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « deux cases », « ancien Word : n’écrase jamais une case tapée »"
+      },
+      {
+        "cas": "Site qui veut un identifiant d'une forme précise (Free : « fbx »)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « identifiant d’une forme précise », « saisie : vide, même texte »"
+      },
+      {
+        "cas": "Banque à pavé de chiffres, code qui n'est pas fait de 4 à 12 chiffres",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « saisie : vide, même texte »"
+      },
+      {
+        "cas": "Impôts professionnels (jamais ouverts par le robot)",
+        "fait": true,
+        "preuve": "tests/mots-de-passe.test.js : « site sans mot de passe », « vraies listes du dépôt »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/mots-de-passe.test.js : « journal illisible » (« historique non lu ») ; fenêtre lancée sans node le 23/12 : « Liste illisible », puis fermée",
+      "service_sature": "pc/mots-de-passe.ps1 : pas de coche et « Pas enregistré » si l'écriture ou la relecture échoue ; tests/mots-de-passe.test.js : « vrai coffre de Windows » (case refusée = faux)",
+      "donnee_absente": "tests/mots-de-passe.test.js : « session gardée » (« jamais essayé ») et « heures » (« date inconnue »)"
+    },
+    "tests": "7 215 tests lancés sur le PC : aucun échec de plus que la version de départ (105 échecs propres à Windows, sans rapport avec le lot) ; 3 fichiers de tests d'écran pas lancés sur le PC ; tests/mots-de-passe.test.js : 26 sur 26 ; la recette GitHub relance tout",
+    "retour_arriere": "retirer le commit du lot : le coffre et pc/ranger-mot-de-passe.bat restent en service ; les deux fichiers de dates (IndexDocs) sont ignorés par l'ancien robot",
+    "controle_en_ligne": "après la mise en ligne : node pc/depot-robots.mjs --etat à la version du lot, puis fenêtre ouverte depuis ce dossier, nombre de sites cochés égal à celui du 23/12 (39) ou expliqué"
+  }
+}

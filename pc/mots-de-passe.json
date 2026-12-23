@@ -1,0 +1,7 @@
+{
+  "note": "Tableau des mots de passe (pc/mots-de-passe.mjs) : seulement ce que les listes de sites ne disent pas. Aucun identifiant ni mot de passe ici.",
+  "sitesEnPlus": [{ "id": "ameli", "nom": "Ameli (Assurance maladie)" }],
+  "sansMotDePasse": { "abritel": "code reçu par mail", "n41": "connexion par GitHub", "n43": "connexion par Google", "n48": "appli du téléphone seulement", "n50": "appli du téléphone seulement" },
+  "jamaisParLeRobot": ["n27"],
+  "chiffres": { "sg": [6, 6], "bunq": [6, 6], "traderepublic": [4, 4] }
+}

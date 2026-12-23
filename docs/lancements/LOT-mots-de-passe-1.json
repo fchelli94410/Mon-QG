@@ -1,0 +1,149 @@
+{
+  "lot": "mots-de-passe-1",
+  "demande": [
+    "Un tableau local sur le PC, une ligne par site, un champ pour taper le mot de passe une seule fois",
+    "Une coche verte quand le mot de passe est enregistré ; la coche vient d'une relecture réelle du coffre de Windows",
+    "Les sites déjà enregistrés sont cochés dès l'ouverture, pour ne rien retaper",
+    "Date et heure de l'enregistrement pour chaque site",
+    "Date et résultat du dernier essai de connexion : réussi, mot de passe refusé, SMS demandé, captcha, absent du coffre",
+    "Garder l'historique des dates et des résultats, sans aucun mot de passe",
+    "Avant de dire qu'un mot de passe manque : relire le coffre et donner la ligne du tableau",
+    "Le mot de passe va directement dans le coffre Windows : jamais dans un fichier, un journal, la base, GitHub ou une discussion, et Claude ne le lit pas"
+  ],
+  "existant": "Coffre et saisie masquée site par site (pc/coffre.mjs, pc/ranger-mot-de-passe.bat) : même coffre, même code Windows réutilisé. Liste des sites : config/sites-depart.json et pc/sites-factures.json. Résultat de chaque connexion déjà daté dans le journal du robot (IndexDocs/factures-journal.txt, lignes « connexion : ») : il est la source unique de l'historique des essais. L'écran /sites de l'appli est en ligne : écarté, un mot de passe ne doit pas passer par Internet.",
+  "preuve_de_fin": "Fenêtre ouverte sur le PC avec les vraies cases du coffre : nombre de sites cochés égal au nombre de cases lues par cmdkey pour ces sites, liste des manquants affichée ; un mot de passe d'essai (site inventé, case d'essai) enregistré, relu, coché, et introuvable dans tous les fichiers écrits.",
+  "cas_reels": [
+    {
+      "cas": "Site avec une case au coffre et une connexion réussie dans le journal",
+      "attendu": "coche verte, date de l'enregistrement, « réussi » et sa date",
+      "piege": false
+    },
+    {
+      "cas": "Site sans case au coffre",
+      "attendu": "pas de coche, « à taper », champ ouvert",
+      "piege": false
+    },
+    {
+      "cas": "Franck tape un mot de passe et enregistre",
+      "attendu": "écrit au coffre, relu, comparé, coche verte et date ; champ vidé",
+      "piege": false
+    },
+    {
+      "cas": "Case présente mais vide (sans mot de passe)",
+      "attendu": "pas de coche, « à taper »",
+      "piege": true
+    },
+    {
+      "cas": "Mot de passe refusé par le site, puis un nouveau est tapé",
+      "attendu": "« nouveau mot de passe, pas encore essayé », et le refus d'avant reste dans l'historique ; le robot a de nouveau droit à son essai",
+      "piege": true
+    },
+    {
+      "cas": "Mot de passe présent mais refusé au dernier essai",
+      "attendu": "coche orange « refusé », jamais une coche verte seule",
+      "piege": true
+    },
+    {
+      "cas": "Ligne du journal sans vrai essai (essai du jour déjà fait, demande déjà faite, absent du coffre)",
+      "attendu": "ne remplace pas la date du dernier vrai essai",
+      "piege": true
+    },
+    {
+      "cas": "Site avec deux cases (par nom et par numéro)",
+      "attendu": "la case que le robot lit vraiment, celle par nom d'abord ; l'écriture va dans celle-là",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes de site qui partagent le même mot de passe ou un site sans mot de passe (code par mail, compte Google)",
+      "attendu": "site sans mot de passe marqué « pas de mot de passe », jamais compté manquant",
+      "piege": true
+    },
+    {
+      "cas": "Mot de passe avec accents, guillemets, espaces ou signe dollar",
+      "attendu": "relu identique au caractère près",
+      "piege": true
+    },
+    {
+      "cas": "Champ mot de passe ou identifiant vide au moment d'enregistrer",
+      "attendu": "rien écrit, l'ancien mot de passe reste, message clair",
+      "piege": true
+    },
+    {
+      "cas": "Le même texte est collé dans « identifiant » et dans « mot de passe »",
+      "attendu": "rien écrit, message clair : l'identifiant du coffre part vers Mon QG, un secret n'y va jamais",
+      "piege": true
+    },
+    {
+      "cas": "« Déjà connecté (session gardée) » après un nouveau mot de passe",
+      "attendu": "« pas encore essayé » : cette ligne ne prouve pas le mot de passe, elle reste dans l'historique",
+      "piege": true
+    },
+    {
+      "cas": "« Page à régler » au dernier essai (page changée, documents pas atteints)",
+      "attendu": "« site pas atteint », ni réussi ni refusé",
+      "piege": true
+    },
+    {
+      "cas": "Heure du journal en UTC et date de la case du coffre",
+      "attendu": "les deux comparées en UTC, affichées à l'heure du PC : un vieux succès ne valide pas un nouveau mot de passe",
+      "piege": true
+    },
+    {
+      "cas": "Le robot tourne pendant l'enregistrement",
+      "attendu": "mot de passe enregistré et relu ; « le robot tourne : nouvel essai au passage suivant », l'effacement des essais n'est pas promis",
+      "piege": true
+    },
+    {
+      "cas": "Seule la case par numéro existe (import du tableau) et un nouveau mot de passe est tapé",
+      "attendu": "écrit dans la case par nom : l'import de l'ancien tableau ne peut plus l'écraser",
+      "piege": true
+    },
+    {
+      "cas": "Site qui veut un identifiant d'une forme précise (Free : « fbx »)",
+      "attendu": "autre identifiant : rien écrit ; une case avec un autre identifiant n'est pas cochée",
+      "piege": true
+    },
+    {
+      "cas": "Banque à pavé de chiffres, code qui n'est pas fait de 4 à 12 chiffres",
+      "attendu": "rien écrit, message « seulement des chiffres »",
+      "piege": true
+    },
+    {
+      "cas": "Impôts professionnels (jamais ouverts par le robot)",
+      "attendu": "aucun champ, « jamais par le robot »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste des sites ou journal illisible : message « liste illisible », fenêtre fermée ou historique marqué « non lu », jamais « jamais essayé » à la place",
+    "service_sature": "Coffre refusé par Windows ou relecture différente : pas de coche, « pas enregistré », l'ancien état relu est affiché",
+    "donnee_absente": "Aucun essai dans le journal : « jamais essayé » ; date inconnue : case vide avec « date inconnue »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), avis avant code",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : neuf cas dangereux manquaient (identifiant = secret, session gardée, demande déjà faite, page à régler, heures UTC, robot en marche, case par numéro, forme d'identifiant, codes de banque). Tous ajoutés ; second avis : pro, rien de dangereux ne reste."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "D479 en ligne : les robots tournent depuis leur dossier propre, mis à jour chaque nuit"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fichiers nouveaux (pc/mots-de-passe.*) ; seul changement ailleurs : un « export » dans pc/coffre.mjs"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Coffre énuméré le 23/12 sans lire de secret : cases, dates, présence ; journal du robot lisible"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Écraser un bon mot de passe : champ vide = rien écrit, relecture après écriture ; fuite : aucun secret en argument, fichier ou sortie, test bloquant"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer les fichiers pc/mots-de-passe.* ; le coffre et l'ancien pc/ranger-mot-de-passe.bat restent en service"
+    }
+  }
+}

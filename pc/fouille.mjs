@@ -115,13 +115,13 @@ export function passagesDuSite(id, d = dossierOneDrive(process.env, fs.existsSyn
 
 /** @type {Record<string, { cle: string, valeur: any }>} */ const aNoter = {};
 /** Appelé par pc/factures.mjs avant Chrome : renvoie les seuls sites permis, chaque recherche écrite dans le journal. */
-export function sitesPermis(liste, { argv, log, coffre = () => false }) {
+export function sitesPermis(liste, { argv, log, coffre = () => false, tapee = () => '' }) {
   const mode = modeDuLancement(argv), parFranck = argv.includes('--par-franck'), maintenant = Date.now(), jour = heureParis().jour;
   const inventaire = inventaireRecent(maintenant), fiches = lireJson(FICHES_F), etat = lireJson(ETAT_F), permis = [];
   for (const s of liste) {
     if (mode === 'apprendre' && s.documents && s.paiement && s.profil) continue; // aucune page à chercher : jamais ouvert
     const { source, remarque, ...utile } = s;
-    const empreinte = crypto.createHash('sha256').update(JSON.stringify([utile, !!coffre(s.id)], (_, v) => (v instanceof RegExp ? v.source : v))).digest('hex').slice(0, 16);
+    const empreinte = crypto.createHash('sha256').update(JSON.stringify([utile, !!coffre(s.id), ...[tapee(s.id)].filter(Boolean)], (_, v) => (v instanceof RegExp ? v.source : v))).digest('hex').slice(0, 16);
     const r = decider(s, { mode, jour, maintenant, parFranck, inventaire, passages: mode === 'passage' ? passagesDuSite(s.id) : [], etat, fiche: fiches[s.id], empreinte });
     log(`[${s.id}] fouille avant d'ouvrir : ${r.raison} : ${r.ouvrir ? 'site ouvert' : 'SITE PAS OUVERT'}`);
     if (!r.ouvrir) continue;

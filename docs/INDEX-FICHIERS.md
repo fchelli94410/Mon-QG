@@ -534,7 +534,12 @@
 | `pc/package-lock.json` | D201 : versions figées des dépendances de pc/package.json |
 | `pc/sites.mjs` | Règles du robot des factures (DC20) : contrôle de la liste des sites, filtre des liens de PDF (jamais Payer, Valider, Virement), arrêt sur code SMS ou captcha, une demande à Franck à la fois, masquage du relevé |
 | `pc/sites-factures.json` | Liste des sites du robot des factures : pages de connexion, des documents, de paiement et de profil (ou null), motif « déconnecté », sélecteurs, source woob ou invoice-collector, sites exclus et pourquoi ; aucun secret |
-| `pc/coffre.mjs` | Coffre des mots de passe du robot : Gestionnaire d'identification de Windows (« MonQG:<site> »), secret par l'entrée du processus seulement, jamais en argument ni dans un journal |
+| `pc/coffre.mjs` | Coffre des mots de passe du robot : Gestionnaire d'identification de Windows (« MonQG:<site> »), secret par l'entrée du processus seulement, jamais en argument ni dans un journal ; import de l'ancien tableau : cases absentes seulement (D481) |
+| `pc/mots-de-passe.mjs` | D480 : lignes du tableau des mots de passe (coffre sans les secrets, journal du robot, dates) ; `--etat` avant de dire qu'un mot de passe manque |
+| `pc/mots-de-passe.ps1` | D480 : fenêtre du tableau : champ masqué, écriture dans le coffre, relecture, coche |
+| `pc/mots-de-passe-regles.ps1` | D480 : contrôles de la saisie (vide, même texte, forme, chiffres) et écriture relue |
+| `pc/mots-de-passe.json` | D480 : sites sans mot de passe, jamais par le robot, longueur des codes ; aucun secret |
+| `pc/mots-de-passe.bat` | D480 : ouvre le tableau par double-clic |
 | `pc/totp.mjs` | Code d'appli d'authentification (TOTP, RFC 6238) calculé par le robot à la place d'un SMS |
 | `pc/code-mail.mjs` | Code de connexion envoyé par mail (Abritel) lu par le robot du PC dans Outlook du PC, jamais écrit nulle part (15/12/2026, D200) |
 | `pc/profil-session.mjs` | Profil Chrome du robot réglé sur « Continuer là où je me suis arrêté » avant chaque lancement : cookies de session gardés (15/12/2026, D196) |

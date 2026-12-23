@@ -18,9 +18,15 @@ export const cible = (idSite, totp = false) => `MonQG:${idSite}${totp ? ':totp' 
 const CIBLE_OK = /^MonQG:[a-z0-9]+(:totp)?$/;
 // « MonQG:import » : nom fixe de l'action d'import (aucune case de ce nom n'est écrite)
 
+/**
+ * Case au numéro d'un site (« n22 », import du tableau). Le site « n26 » (banque) a pour nom de case le numéro 26 d'un autre site :
+ * cette case est à la banque seule, jamais lue pour l'autre (sinon le code de la banque serait tapé ailleurs).
+ */
+export const caseNumero = (s, ids) => (s.n && !ids.includes(`n${s.n}`) ? `n${s.n}` : '');
+
 // Appel des fonctions de Windows (C#, compilé par PowerShell au lancement). Type 1 = identifiant générique ;
 // Persist 2 = gardé sur ce PC pour cet utilisateur Windows.
-const TYPE_CS = `Add-Type -TypeDefinition @'
+export const TYPE_CS = `Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;
 public static class CoffreQG {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -37,6 +43,11 @@ public static class CoffreQG {
     try { CREDENTIAL c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL));
       string s = c.CredentialBlobSize > 0 ? Marshal.PtrToStringUni(c.CredentialBlob, c.CredentialBlobSize / 2) : "";
       return new string[] { c.UserName ?? "", s }; } finally { CredFree(p); }
+  }
+  // 0 = case absente ou vide, 1 = remplie, 2 = pas lisible (jamais prise pour une case absente)
+  public static int Etat(string cible) {
+    IntPtr p; if (!CredRead(cible, 1, 0, out p)) return Marshal.GetLastWin32Error() == 1168 ? 0 : 2;
+    try { return ((CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL))).CredentialBlobSize > 0 ? 1 : 0; } finally { CredFree(p); }
   }
   public static void Ecrire(string cible, string utilisateur, string secret) {
     byte[] b = Encoding.Unicode.GetBytes(secret ?? "");
@@ -129,11 +140,20 @@ foreach ($f in $d.chemins) {
 Write-Output ('Lignes numerotees : ' + $L.Count + ' ; avec identifiant : ' + @($L.Values | Where-Object { $_.u }).Count + ' ; avec mot de passe : ' + @($L.Values | Where-Object { $_.p }).Count)
 $ranges = @(); $sans = @()
 foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
+# D481 : une case déjà remplie n'est jamais remplacée (un mot de passe se change dans pc/mots-de-passe.bat)
+$trouves = $ranges.Count; $aRemplir = @(); $gardes = @(); $pasLus = @()
+foreach ($l in $ranges) { $e = [CoffreQG]::Etat("MonQG:n$($l[0])"); if ($e -eq 0) { $aRemplir += ,$l } elseif ($e -eq 1) { $gardes += $l[0] } else { $pasLus += $l[0] } }
+$ranges = $aRemplir; $aRemplir = $null
+if ($gardes.Count) { Write-Output ('Deja au coffre, gardes (pour changer : pc/mots-de-passe.bat) : ' + ($gardes -join ', ')) }
+if ($pasLus.Count) { Write-Output ('Cases pas lues, rien ecrit : ' + ($pasLus -join ', ')) }
+if ($trouves -and -not $ranges.Count) { Write-Output 'Rien a ranger.'; if ($pasLus.Count) { exit 3 }; exit 0 }
 if ($ranges.Count -and $env:QG_AUTO -eq '1') {
   # mode de nuit (demande de Franck 06/12) : tout est rangé sans rien afficher, seuls les numéros sont écrits
   $ok = @(); foreach ($l in $ranges) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] }
   $ranges = $null; $L = $null
-  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', ')); exit 0
+  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', '))
+  if ($pasLus.Count) { exit 3 }
+  exit 0
 }
 if ($ranges.Count) {
   Write-Host ('Tableaux lus : ' + ($lus -join ', ')); Write-Host ''
@@ -144,7 +164,8 @@ if ($ranges.Count) {
   $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
   $ok = @(); foreach ($l in $ranges) { if ($faux -notcontains $l[0]) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] } }
   $ranges = $null; $L = $null; Clear-Host
-  Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', ')); exit 0
+  Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', '))
+  Write-Host ('Deja au coffre, gardes (pour changer : pc/mots-de-passe.bat) : ' + ($gardes -join ', ')); if ($pasLus.Count) { Write-Host ('Cases pas lues, rien ecrit : ' + ($pasLus -join ', ')); exit 3 }; exit 0
 }
 Write-Output ('Chemins essayes : ' + $d.chemins.Count + ' ; OneDriveCommercial=' + $env:OneDriveCommercial)
 Write-Output 'aucun tableau lisible avec des mots de passe'; exit 1`;
@@ -184,6 +205,32 @@ export function ecrireCoffre(idSite, identifiant, motDePasse, totp = false) {
   if (r.status !== 0) throw new Error(`coffre de Windows : écriture refusée pour ${idSite}`);
 }
 
+/** Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site : demande en cours, essai du jour et délai (D286) effacés. */
+export function effacerEssais(id, dossier = path.join(os.homedir(), 'IndexDocs')) {
+  const f = path.join(dossier, 'fouilles-nuit.json');
+  if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k of Object.keys(d)) if (k.endsWith(`|${id}`)) delete d[k]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
+  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
+    const g = path.join(dossier, 'Factures sites', nom);
+    if (fs.existsSync(g)) { const d = JSON.parse(fs.readFileSync(g, 'utf8')); delete d[id]; fs.writeFileSync(g, JSON.stringify(d, null, 1)); }
+  }
+}
+
+// Tableau des mots de passe (D480) : chaque saisie a sa date (mots-de-passe-historique.json) ; le robot note celle qu'il a
+// essayée (mots-de-passe-essayes.json). Date différente = mot de passe pas encore essayé : les refus et l'essai du jour d'avant
+// ne comptent plus, une seule fois ; un refus du nouveau, lui, reste. Aucune heure à deviner, même si un tour était en cours.
+const INDEX = () => path.join(os.homedir(), 'IndexDocs');
+const lireOuVide = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
+export const dateTapee = (id, dossier = INDEX()) => (lireOuVide(path.join(dossier, 'mots-de-passe-historique.json'))[id] || []).at(-1) || '';
+export const dateEssayee = (dossier = INDEX()) => lireOuVide(path.join(dossier, 'mots-de-passe-essayes.json'));
+export const saisieNouvelle = (id, dossier = INDEX()) => { const d = dateTapee(id, dossier); return !!d && !essayesAbime(dossier) && dateEssayee(dossier)[id] !== d; };
+// fichier présent mais illisible : rien n'est « nouveau », sinon chaque mot de passe refusé repartirait
+const essayesAbime = (dossier) => { const f = path.join(dossier, 'mots-de-passe-essayes.json'); if (!fs.existsSync(f)) return false; try { JSON.parse(fs.readFileSync(f, 'utf8')); return false; } catch { return true; } };
+export function noterEssaye(id, date, dossier = INDEX()) {
+  if (!date) return;
+  const f = path.join(dossier, 'mots-de-passe-essayes.json');
+  fs.writeFileSync(`${f}.tmp`, JSON.stringify({ ...dateEssayee(dossier), [id]: date }, null, 1)); fs.renameSync(`${f}.tmp`, f);
+}
+
 // --- Rangement par Franck (pc/ranger-mot-de-passe.bat) : choix du site dans la liste, puis PowerShell demande
 // l'identifiant et le mot de passe (masqué) et les écrit lui-même dans le coffre : le mot de passe ne passe jamais par Node.
 async function ranger() {
@@ -200,18 +247,19 @@ async function ranger() {
   const cmd = commandeCoffre('ranger', cible(s.id));
   const r = spawnSync(cmd.exe, cmd.args, { stdio: 'inherit' });
   if (r.status !== 0) process.exit(1);
-  // Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site : demande en cours et essai du jour effacés.
-  { const f = path.join(os.homedir(), 'IndexDocs', 'fouilles-nuit.json'); if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const k of Object.keys(d)) if (k.endsWith(`|${s.id}`)) delete d[k]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); } } // D286 : délai avant nouvel essai effacé
-  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
-    const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
-    if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); delete d[s.id]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
-  }
+  effacerEssais(s.id);
 }
 
 // --- Import du tableau de Franck (pc/importer-tableau.bat) : PowerShell lit son Word « sites et sources » sur le PC
 // (OneDrive synchronisé), range identifiant + mot de passe de chaque ligne dans « MonQG:n<numéro> », et n'affiche que
 // le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
 export const EXCLUS_IMPORT = [4, 14, 48, 49, 50, 51];
+/** D480 : lignes jamais importées : case tapée dans le tableau des mots de passe (l'ancien Word ne l'écrase plus), ou case qui porte le nom d'un autre site (« n26 »). */
+export function exclusImport(ids, dossier = path.join(os.homedir(), 'IndexDocs')) {
+  const f = path.join(dossier, 'mots-de-passe-historique.json');
+  const tapes = fs.existsSync(f) ? Object.keys(JSON.parse(fs.readFileSync(f, 'utf8'))) : [];
+  return [...new Set([...EXCLUS_IMPORT, ...[...ids, ...tapes].filter((x) => /^n\d+$/.test(x)).map((x) => Number(x.slice(1)))])];
+}
 /** Racines OneDrive du PC où vit le tableau de Franck (aussi lues par pc/releve-word.mjs). */
 export function racinesTableau(env = process.env) {
   return [...new Set([env.QG_BUREAU && path.dirname(path.resolve(env.QG_BUREAU)), env.OneDriveCommercial, env.OneDrive, path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS')].filter(Boolean))];
@@ -262,19 +310,19 @@ export function identifiantsConnus() {
     return ids;
   } catch { return {}; }
 }
-function importer(auto = false) {
-  const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
-  if (auto && !process.argv.includes('--encore') && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
+// D481 : ne remplit que les cases absentes ; ne touche jamais aux refus ni aux essais (avant, tout était effacé et un mot de passe refusé repartait)
+export function importer(auto = false, { chemins = cheminsTableau(), dossier = path.join(os.homedir(), 'IndexDocs'), encore = process.argv.includes('--encore'), sortie = false } = {}) {
+  const ids = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'sites-factures.json'), 'utf8')).sites.map((s) => s.id);
+  const marque = path.join(dossier, 'import-tableau-fait.txt');
+  if (auto && !encore && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return null; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT, ids: identifiantsConnus() }) };
-  const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins, exclus: exclusImport(ids, dossier), ids: identifiantsConnus() }) };
+  // la sortie n'est relue (tests) que la nuit : à la main elle montre les mots de passe à Franck, elle ne passe jamais par Node
+  const r = spawnSync(cmd.exe, cmd.args, { env, encoding: 'utf8', stdio: auto ? ['ignore', ...(sortie ? ['pipe', 'pipe'] : ['inherit', 'inherit'])] : 'inherit' });
   if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
-  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
-    const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
-    if (fs.existsSync(f)) fs.writeFileSync(f, '{}');
-  }
   if (!auto) process.exit(r.status ?? 1);
+  return r;
 }
 
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);

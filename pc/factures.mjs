@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente, CAUSE, adresseCourte } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
-import { lireCoffre } from './coffre.mjs';
+import { lireCoffre, caseNumero, saisieNouvelle, dateTapee, noterEssaye } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
 import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
@@ -78,7 +78,7 @@ const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8'
 const pris = lireJson(PRIS_F), garderPris = () => fs.writeFileSync(PRIS_F, JSON.stringify(Object.assign(pris, { ...lireJson(PRIS_F), ...pris }), null, 1)); // relu avant d'écrire : deux robots ensemble ne s'effacent plus leurs lignes (D215)
 const essais = lireJson(ESSAIS_F), demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
-const JOUR = heureParis().jour; LISTE.splice(0, LISTE.length, ...sitesPermis(LISTE, { argv: process.argv, log, coffre: (id) => { try { return !!lireCoffre(id); } catch { return false; } } })); if (PASSAGE) fs.mkdirSync(path.join(PASSAGES, JOUR), { recursive: true }); // D286 : fouiller avant d'ouvrir
+const JOUR = heureParis().jour; LISTE.splice(0, LISTE.length, ...sitesPermis(LISTE, { argv: process.argv, log, tapee: dateTapee, coffre: (id) => { try { return !!lireCoffre(id); } catch { return false; } } })); if (PASSAGE) fs.mkdirSync(path.join(PASSAGES, JOUR), { recursive: true }); // D286 : fouiller avant d'ouvrir
 if (SI_DU && !CONNECTER && !APPRENDRE && !PASSAGE && inventaireRecent()) noterTour(TOUR_F, Date.now()); // inventaire illisible : tour refait la nuit suivante
 // V8 : clé du PC (coffre de Windows « MonQG:clepc ») lue une fois, seulement pour le passage ; jamais écrite ni affichée
 const CLE_PC = lireClePc();
@@ -323,14 +323,16 @@ async function codeParMailPc(page, s, fin, envoi, mode) {
 // Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
+  const tapee = dateTapee(s.id); if (saisieNouvelle(s.id)) { delete demandes[s.id]; delete essais[s.id]; const f = lireJson(DEMANDES_F); delete f[s.id]; fs.writeFileSync(DEMANDES_F, JSON.stringify(f, null, 1)); } // D480 : saisie faite depuis dans le tableau : un essai de nouveau permis, un seul
   // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
   if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   const bon = (a) => (a && (!s.identifiantMotif || new RegExp(s.identifiantMotif, 'i').test(a.identifiant || '')) ? a : null); // D198 : Free veut l'identifiant « fbx… », pas l'adresse mail
-  let acces = bon(lireCoffre(s.id)) || (s.n ? bon(lireCoffre(`n${s.n}`)) : null);
+  const numero = caseNumero(s, Object.keys(SITES)); // D480 : la case « n26 » est à la banque N26, jamais au site n° 26
+  let acces = bon(lireCoffre(s.id)) || (numero ? bon(lireCoffre(numero)) : null);
   if (!acces) return { resultat: 'absent', mode: s.identifiantMotif ? 'identifiant de la bonne forme absent du coffre' : 'mot de passe pas encore rangé', pasEssaye: true };
   let identifiant = ''; // V8 : identifiant TAPÉ dans un champ trouvé (envoyé à Mon QG si le site l'accepte, jamais dans le journal)
   if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait', pasEssaye: true }; }
-  fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
+  noterEssaye(s.id, tapee); fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
   let mode = 'identifiant et mot de passe du coffre';
   try {
     const propre = { bunq: connecterBunq, traderepublic: connecterTr, sg: connecterSg, impotspart: connecterImpots }[s.id]; if (propre) return await propre(page, s, fin, acces, { refuserCookies, modeRefus, permis: (u) => adressePermise(u, s.domaines) }); // D209 : page de connexion particulière
@@ -627,7 +629,7 @@ async function passerLesSites() {
         // identifiant et mode vides : le site passe en « contrôle impossible », jamais vert. Site « à faire par Franck »
         // (connexionSeule false) : envoi seulement si quelque chose a été vu pendant sa séance, sinon rien (état gardé)
         let coffre = '';
-        if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null) || {}).identifiant || ''; } catch { coffre = ''; } }
+        if (connecte && lu.texteProfil) { try { coffre = (lireCoffre(s.id) || lireCoffre(caseNumero(s, Object.keys(SITES)) || s.id) || {}).identifiant || ''; } catch { coffre = ''; } }
         const vu = vuDuPassage({ resultat: r.resultat, mode: r.mode, identifiantTape: r.identifiant, identifiantCoffre: coffre, texteProfil: lu.texteProfil });
         coffre = '';
         const gardee = r.resultat === 'deja' && s.connexionSeule !== false, nonEssaye = pasEssaye(r), e = doitEnvoyer({ aFaireParFranck: s.connexionSeule === false, sessionGardee: gardee, nonEssaye, vu }) ? await envoyerPassage({ cle: CLE_PC, connexion: s.connexion, id: s.qg, vu }) : { etat: 'gardé' };

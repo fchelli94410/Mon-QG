@@ -1,0 +1,91 @@
+{
+  "lot": "import-refus-1",
+  "objet": "l'import de l'ancien Word remplit seulement les cases absentes et n'efface plus aucun refus",
+  "auteur": "Claude Opus (fil du PC, documents 2025)",
+  "relecteur": "agent indépendant (sonnet), relecture 4",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "c6600e9135a1970d9e7099b956acbdc15c98d69e",
+  "relu": "f2aa1a5ca1fa8ea48d4c652c974f6ef5c82c2d4f",
+  "rapport": "docs/lots/LOT-import-refus-1-relecture.md",
+  "rapport_sha256": "f0d976cf8865cb83c56d3273904d319ece20ee99ec0ff9a49ef33cc9ee4c4e4c",
+  "fin": {
+    "points": [
+      {
+        "demande": "L'import de l'ancien Word n'efface plus les refus : le robot ne retente pas un mot de passe refusé (compte bloqué ou risque de blocage)",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre » ; le même test échoue quand on remet l'ancien effacement"
+      },
+      {
+        "demande": "Corriger la cause dans un lot avec son test",
+        "fait": true,
+        "preuve": "pc/coffre.mjs, fonction importer ; tests/import-refus.test.js, 4 tests ; D481"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Import rejoué, toutes les cases déjà au coffre",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », 2e tour : rien réécrit, fichiers identiques"
+      },
+      {
+        "cas": "Case absente du coffre et présente dans le Word",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », case absente remplie"
+      },
+      {
+        "cas": "Mot de passe du Word différent de celui du coffre",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », case remplie gardée"
+      },
+      {
+        "cas": "Case présente mais au mot de passe vide",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », case vide remplie"
+      },
+      {
+        "cas": "Word récent illisible, ancien Word lu à sa place",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », case remplie gardée quel que soit le Word lu"
+      },
+      {
+        "cas": "Import en erreur ou aucun Word lisible",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », tableau absent : code d'erreur, fichiers identiques"
+      },
+      {
+        "cas": "Robot en marche pendant l'import",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « aucune ligne du code n’efface un refus ou un essai » ; tests/import-refus.test.js : « import sur un vrai coffre », fichiers identiques"
+      },
+      {
+        "cas": "Import à la main avec des numéros déclarés faux",
+        "fait": true,
+        "preuve": "script d'import avec coffre factice lancé par le relecteur : numéros faux respectés, cases remplies ni affichées ni écrites"
+      },
+      {
+        "cas": "Site refusé avec une case remplie par le nom, case au numéro absente",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « import sur un vrai coffre », refus gardé pendant qu'une case est remplie ; lecture de la demande déjà faite : tests/mots-de-passe.test.js, « nouveau mot de passe : un essai de nouveau permis, un seul »"
+      },
+      {
+        "cas": "Site en pause ou bloqué (connexion automatique coupée)",
+        "fait": true,
+        "preuve": "tests/import-refus.test.js : « aucune ligne du code n’efface un refus ou un essai » : l'import n'écrit que des cases du coffre, jamais un réglage de site"
+      },
+      {
+        "cas": "Demande de type « absent du coffre » puis case remplie",
+        "fait": true,
+        "preuve": "pc/factures.mjs : ligne 621 : une demande n'est écrite que pour un code, un captcha ou un refus, jamais pour « absent du coffre » (lu dans le code)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/import-refus.test.js : « case pas lisible » ; essai du relecteur avec un coffre factice : code 3, rien écrit pour cette case",
+      "service_sature": "tests/import-refus.test.js : « case pas lisible » : import pas marqué « fait » ; pc/coffre.mjs garde le code d'erreur",
+      "donnee_absente": "tests/import-refus.test.js : « aucune ligne du code n’efface un refus ou un essai » : l'import n'ouvre pas ces fichiers"
+    },
+    "tests": "7 219 tests lancés sur le PC : aucun échec de plus que la version de départ (105 échecs propres à Windows, sans rapport avec le lot) ; 3 fichiers de tests d'écran pas lancés sur le PC ; tests/import-refus.test.js : 4 sur 4 ; la recette GitHub relance tout",
+    "retour_arriere": "retirer le commit du lot : les cases déjà remplies restent au coffre, aucun fichier changé de forme",
+    "controle_en_ligne": "après la mise en ligne, dans l'ordre : node pc/depot-robots.mjs --etat à la version du lot ; refus de RED et de Hostinger toujours notés après un passage ; puis, avec l'accord de Franck, anciens fichiers du Bureau remplacés et relus"
+  }
+}

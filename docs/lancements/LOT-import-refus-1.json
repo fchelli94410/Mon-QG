@@ -1,0 +1,98 @@
+{
+  "lot": "import-refus-1",
+  "demande": [
+    "L'import de l'ancien Word n'efface plus les refus : le robot ne retente pas un mot de passe refusé (compte bloqué ou risque de blocage)",
+    "Corriger la cause dans un lot avec son test"
+  ],
+  "existant": "pc/coffre.mjs : fonction importer (vide demandes-franck.json et essais-connexion.json en entier, et réécrit toutes les cases). Le tableau des mots de passe (D480) sert maintenant à changer un mot de passe et rend lui-même un essai au robot : l'import n'a plus qu'à remplir les cases absentes. Appelé avec --encore par le veilleur et des fichiers .bat de pc/.",
+  "preuve_de_fin": "Test bloquant : import rejoué sur un Word inventé et un vrai coffre d'essai ; case déjà remplie jamais réécrite, case absente remplie, fichiers des refus et des essais identiques à l'octet près avant et après. Aucun secret dans la sortie de nuit.",
+  "cas_reels": [
+    {
+      "cas": "Import rejoué, toutes les cases déjà au coffre",
+      "attendu": "aucune case réécrite (date gardée), aucun refus ni essai effacé",
+      "piege": false
+    },
+    {
+      "cas": "Case absente du coffre et présente dans le Word",
+      "attendu": "case remplie, numéro annoncé ; les refus des autres sites restent",
+      "piege": false
+    },
+    {
+      "cas": "Mot de passe du Word différent de celui du coffre",
+      "attendu": "le coffre est gardé : le changement se fait dans le tableau des mots de passe ; le numéro est annoncé « déjà au coffre, gardé »",
+      "piege": true
+    },
+    {
+      "cas": "Case présente mais au mot de passe vide",
+      "attendu": "remplie comme une case absente",
+      "piege": true
+    },
+    {
+      "cas": "Word récent illisible, ancien Word lu à sa place",
+      "attendu": "un vieux mot de passe ne remplace jamais une case remplie",
+      "piege": true
+    },
+    {
+      "cas": "Import en erreur ou aucun Word lisible",
+      "attendu": "rien effacé, code d'erreur gardé",
+      "piege": true
+    },
+    {
+      "cas": "Robot en marche pendant l'import",
+      "attendu": "les fichiers des refus et des essais ne sont pas touchés",
+      "piege": true
+    },
+    {
+      "cas": "Import à la main avec des numéros déclarés faux",
+      "attendu": "ces cases pas écrites ; les cases déjà remplies ne sont ni affichées ni écrites",
+      "piege": true
+    },
+    {
+      "cas": "Site refusé avec une case remplie par le nom, case au numéro absente",
+      "attendu": "case au numéro remplie, refus gardé : la demande déjà faite bloque toujours un nouvel essai",
+      "piege": true
+    },
+    {
+      "cas": "Site en pause ou bloqué (connexion automatique coupée)",
+      "attendu": "reste en pause : l'import ne change pas ce réglage",
+      "piege": true
+    },
+    {
+      "cas": "Demande de type « absent du coffre » puis case remplie",
+      "attendu": "aucune demande ne bloque un site absent du coffre : le robot lit la nouvelle case au passage suivant",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Coffre illisible pour une case (autre erreur que « case absente ») : case pas écrite, numéro annoncé « pas lu »",
+    "service_sature": "Coffre refusé par Windows au milieu : code d'erreur gardé, import pas marqué « fait » ; rien n'est effacé, le passage suivant finit",
+    "donnee_absente": "Fichier des refus ou des essais absent ou abîmé : pas lu, pas créé, pas changé par l'import"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), avis avant code",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : comparer et remplacer les cases laissait huit cas dangereux (secrets affichés à la main, coupure, robot en marche, vieux Word lu à la place du récent…). Méthode simplifiée : l'import ne remplit que les cases absentes et ne touche plus aux refus ; second avis : pro. Ajouts demandés : une case pas lue ne marque pas l'import « fait » ; écrire dans DECISIONS qu'un refus ne part plus qu'avec une session ouverte ou une ressaisie dans le tableau."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot mots-de-passe-1 fini et relu « pro » ; ce lot part de sa dernière version"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Seul pc/coffre.mjs et les tests changent ; autres branches regardées avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Word inventé et cases d'essai retirées ensuite ; le vrai Word n'est pas ouvert"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un mot de passe corrigé seulement dans l'ancien Word n'est plus repris : l'import le dit et renvoie au tableau des mots de passe, qui rend un essai au robot ; fuite : seuls des numéros sortent la nuit, test bloquant"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le commit : l'ancien import revient, coffre inchangé"
+    }
+  }
+}
