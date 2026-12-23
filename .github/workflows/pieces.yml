@@ -77,7 +77,6 @@ jobs:
           DOMAINE: ${{ matrix.domaine }}
           AN: ${{ inputs.an }}
         run: |
-          COMPTEURS='{suivis, aJour, lues, restants, aReprendre, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), raisons_ia: ([.erreurs[]?.erreur | select(test("^ia indisponible \\(")) | sub("^ia indisponible \\("; "") | sub("\\)$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
           # 06/12 (COL2) : jusqu'au 30/06, l'année précédente aussi (le taux de fiches la mesure avec l'année en cours)
           ANS="$AN"
           if [ -z "$AN" ]; then Y=$(TZ=Europe/Paris date +%Y); ANS="$Y"; [ "$(TZ=Europe/Paris date +%m%d)" -le 630 ] && ANS="$((Y-1)) $Y"; fi
@@ -100,11 +99,12 @@ jobs:
           for i in $(seq 1 200); do
             [ "$(date +%s)" -ge "$FIN" ] && { echo "$A : 40 minutes écoulées : la suite au prochain tour"; break; }
             R=$(bash scripts/lire-qg.sh --ecrit --budget 120 --chemin "/api/home?op=pieces&domaine=$DOMAINE&an=$A" || echo '{}')
-            echo "$A $i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
+            echo "$A $i : $(echo "$R" | bash scripts/public.sh lecture_pieces || true)"
             N_IA=$(echo "$R" | jq -r '[.erreurs[]? | select(.erreur | test("^ia indisponible"))] | length' 2>/dev/null || echo 0)
             IA_TOT=$((IA_TOT + ${N_IA:-0}))
             if [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ]; then
-              REFUS=$(echo "$R" | jq -r '.aReprendre // 0' 2>/dev/null || echo 0)
+              # un nombre entier seulement : bash recopie au journal ce qu'il n'arrive pas à comparer
+              REFUS=$(echo "$R" | jq -r '.aReprendre // 0 | tostring | if test("\\A-?[0-9]{1,15}\\z") then . else 0 end' 2>/dev/null || echo 0)
               [ "$REFUS" -gt 0 ] || break
               REPRISES=$((REPRISES+1))
               [ "$IA_TOT" -lt 40 ] || { echo "::warning::$DOMAINE $A : l'IA refuse ($IA_TOT refus dans ce passage) : arrêt, la suite au passage suivant"; STOP_IA=1; break; }
@@ -112,7 +112,7 @@ jobs:
               echo "$DOMAINE $A : $REFUS pièce(s) refusée(s) par l'IA : reprise $REPRISES sur 6 après une pause"
               sleep $((30 + 60 * REPRISES)); continue
             fi
-            LUES=$(echo "$R" | jq -r '.lues // 0' 2>/dev/null || echo 0)
+            LUES=$(echo "$R" | jq -r '.lues // 0 | tostring | if test("\\A-?[0-9]{1,15}\\z") then . elif . == "" then 0 else 999999999999 end' 2>/dev/null || echo 0)
             if [ "${N_IA:-0}" -gt 0 ] && [ $(( ${N_IA:-0} * 2 )) -ge "${LUES:-0}" ]; then MAUVAIS=$((MAUVAIS+1)); else MAUVAIS=0; fi
             if [ "$MAUVAIS" -ge 3 ] || [ "$IA_TOT" -ge 40 ]; then
               echo "::warning::$DOMAINE $A : l'IA refuse ($IA_TOT refus dans ce passage, $MAUVAIS lots de suite, raisons ci-dessus) : arrêt, la suite au passage suivant"

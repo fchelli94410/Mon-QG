@@ -101,3 +101,55 @@ def motif_export:
         else cause("dépôt") end
     else "autre" end
   end;
+
+# Lecture des pièces (lot journaux-pieces-2) : la même règle pour l'étape de pieces.yml et pour robots/pieces-lent.mjs.
+def additionner(f): if type == "object" then reduce to_entries[] as $e ({}; .[$e.key | f] += ($e.value | if type == "number" then . else 1 end)) else compter(f) end;
+
+# Refus de l'IA (api/_secours.js, api/_pieces.js) : modèle et suite connus seulement, une clé par refus ; Claude y ajoute une phrase libre.
+def refus_ia:
+  if type != "string" then "autre" else . as $m
+  | "(?<![\\p{L}\\p{N}.-])" as $avant | "(?![\\p{L}\\p{N}])" as $apres
+  | " ([0-9]{3}|délai|erreur|sans JSON|réponse non objet|réponse sans JSON|sans clé|en pause)" as $suite
+  | "(-([0-9]{1,4}([.][0-9]{1,4})*n?|[0-9]{1,3}b|[ae][0-9]{1,3}b|flash|lite|pro|it|latest|preview)){0,8}" as $segments
+  | ([match($avant + "((claude|(gemini|gemma)" + $segments + ")" + $suite + "|aucune réponse|sans raison)" + $apres; "g").string]) as $vus
+  | ([match($avant + "(gemini|gemma)[^ ,()]*" + $suite + $apres; "g")] | length) as $google
+  | $vus + (if ($m | ascii_downcase | contains("credit balance")) then ["crédit épuisé"] else [] end)
+    + (if $google > ([$vus[] | select(startswith("gem"))] | length) then ["autre"] else [] end)
+  | if length > 0 then join(", ") elif ($m | test("\\Aia indisponible( \\(lecture lente\\))?\\z")) then "sans raison" else "autre" end
+  end;
+
+# Erreur gardée dans la fiche d'une pièce (api/_pieces.js) : le début écrit par le programme.
+def motif_piece:
+  if type != "string" then "autre"
+  elif startswith("ia indisponible") then "ia indisponible"
+  elif startswith("quarantaine") then (reste("quarantaine : ") // "") as $r
+    | "quarantaine" + (if ($r | startswith("trop gros")) then " : trop gros" elif ($r | startswith("trop long")) then " : trop long" elif ($r | startswith("fichier de locataire")) then " : papier de locataire" else "" end)
+  elif startswith("illisible") then (reste("illisible : ") // "") as $r
+    | "illisible" + (if ($r | test("\\A[Tt]rop gros")) then " : trop gros" elif ($r | startswith("texte vide")) then " : texte vide" else "" end)
+  elif test("\\Atrop long [0-9]") then "trop long"
+  elif test("\\Aen cours [0-9]") then "en cours"
+  elif startswith("lecture : ") then (reste("lecture : ") | cause("lecture"))
+  else "autre" end;
+
+# Erreur de la voie lente : « étape : texte » (robots/pieces-lent.mjs, robots/qg.mjs, lienLent et ficheLente de api/_pieces.js).
+def motif_lent:
+  if type != "string" then "autre" else . as $m
+  | ([capture("\\A(?<e>liste|lien|fiche|robot) : ") | .e] | first) as $etape
+  | if $etape == null then "autre" else ($m | reste("[a-z]+ : ")) as $t
+    | "\($etape) : " + ($t | if test("\\A(OneDrive a répondu [0-9]{3}|pas de lien de téléchargement \\(OneDrive ([0-9]{3}|[?])\\)|HTTP [0-9]{3}|réponse (vide|illisible)|délai dépassé)\\z") then .
+        elif test("\\A(ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|EHOSTUNREACH|ENETUNREACH|ENOSPC|ENOENT|EMFILE|ENOMEM|UND_ERR_(SOCKET|(CONNECT|HEADERS|BODY)_TIMEOUT)|(Type|Range|Syntax|Timeout|Abort)Error)\\z") then .
+        elif startswith("trop gros (") then "trop gros" elif startswith("fichier hors de la pile lente") then "hors de la pile lente"
+        elif startswith("réponse sans lien") then "réponse sans lien" elif startswith("reprise non lancée") then "reprise non lancée"
+        else (motif_piece) as $p | if $p == "autre" then (raison | if . == "" then "autre" else . end) else $p end end) end
+  end;
+
+# Les deux lignes de compteurs.
+def lecture_pieces:
+  compteurs(["suivis", "aJour", "lues", "restants", "aReprendre", "fin"])
+  + (.erreurs | (if type == "array" then map(if type == "object" then .erreur else null end) else . end) as $e
+    | {erreurs: ($e | compter(motif_piece)), raisons_ia: ($e | if type == "array" then map(select(type == "string" and startswith("ia indisponible"))) else null end | compter(refus_ia))})
+  + {message: (.message | raison)};
+def voie_lente:
+  {outil: (.domaine | if type == "string" and test("\\A[a-z]{2,12}\\z") then . else sur end)}
+  + compteurs(["an", "pile", "lus", "fiches", "illisibles", "refusIA", "reprisesIA", "arretIA", "erreurs"])
+  + {raisonsIA: (.raisonsIA | additionner(refus_ia)), raisonsErreurs: (.raisonsErreurs | additionner(motif_lent))};
