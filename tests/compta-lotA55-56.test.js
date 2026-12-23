@@ -259,6 +259,7 @@ test('séjour payé en direct déclaré = à prouver, et 706 à prouver ; aucun 
   const { s, j } = juger({}, 'b1', DIRECTS, b({ 2025: [{ arrivee: '2025-08-19', depart: '2025-08-21', raison: 'raison inventée' }] }));
   assert.equal(s.statut, 'a-prouver'); assert.match(s.raison, /raison inventée/); assert.equal(doutes706(j).length, 1);
   assert.equal(juger({}, 'b1', DIRECTS, b({ 2025: [] })).s, undefined); assert.equal(juger({}, 'b1', DIRECTS, b({ 2024: [{ raison: 'x' }] })).s, undefined);
+  assert.equal(juger({}, 'b1', DIRECTS, b({ 2024: [{ arrivee: '2024-12-30', depart: '2025-01-02', raison: 'x' }, { arrivee: '2024-05-01', depart: '2024-05-02', raison: 'y' }], 2025: [] })).s.reservations, 1, 'déclaré sous l\'année d\'avant et à cheval'); // inventé
 });
 
 // ---------- relecture 2 : rien n'est écarté sans le dire ----------
@@ -481,7 +482,8 @@ test('Booking : séjour de fin d\'année lu seulement au relevé de l\'année d\
   assert.match(s([v(2026, [S9])]).raison, /19 \(0 ligne\(s\) de versement/);
   const ok = s([v(2024, []), v(2026, [S9, S1])], [V1, V2, lbk('19', '30 déc. 2025', '2 janv. 2026', { le: '5 janv. 2026' })]);
   assert.deepEqual([ok.statut, ok.reservations, ok.hors_releve_fiscal, ok.reservations_non_croisees], ['plateforme', 3, ['19'], undefined], ok.raison);
-  assert.match(s([v(2026, [['11', '2025-08-01', '2025-08-03', 2, 'CANCELLED']])]).raison, /11 \(statuts différents/);
+  assert.match(s([v(2026, [['11', '2025-08-01', '2025-08-03', 2, 'CANCELLED']])]).raison, /11 \(statuts, dates ou établissements différents/);
+  for (const x of [['11', '2026-03-01', '2026-03-03', 2], ['11', '2026-03-01', '2026-03-03', 2, 'CANCELLED']]) assert.match(s([v(2026, [x])]).raison, /11 \(statuts, dates ou établissements différents/, 'même n° à des dates hors de l\'année');
   assert.match(book([S1, S2], [V1, V2.replace('by_booking', 'autre')]).s.raison, /paiement ou devise hors de la liste/);
   assert.match(s([v(2026, [], { illisible: 'x' })]).raison, /2026 illisible/);
   const rien = s([]); assert.equal(rien.statut, 'plateforme'); assert.deepEqual(rien.reservations_non_croisees, [2024, 2026]); assert.match(rien.raison, /réservations de 2024 et 2026 non rangées/);
@@ -643,6 +645,30 @@ test('Abritel : ligne sans date de paiement placée sur un autre bien que le rap
   const S2 = lab(['900', 'HA-2', '1 août 2025', '3 août 2025', 2, '6.00']); // inventé
   assert.match((await troisExports({ e25: [rev(REV1), rev(['HA-2', '1 août 2025', '3 août 2025', ''], { prop: '901' })], rap: [lab(R1), S2] })).s[0].raison, /HA-2 \(autre propriété ou autres dates/);
   assert.match((await troisExports({ e25: [rev(REV1), rev(['HA-3', '1 août 2025', '3 août 2025', '5 août 2025'], { statut: 'Annulée' })], rap: [lab(R1), lab(['900', 'HA-3', '1 août 2024', '3 août 2024', 2, '6.00'])] })).s[0].raison, /HA-3 \(annulée, mais taxée/); // inventé
+});
+
+test('Abritel : même n° au rapport avec d\'autres dates (même hors de l\'année) ou un autre bien, ou autre paiement contradictoire = dit', async () => {
+  const X = ['HA-X', '3 janvier 2025', '5 janvier 2025'], bon = lab(['900', ...X, 2, '6.00']), r = async (/** @type {string[]} */ plus, e = {}) => troisExports({ e25: [rev(REV1), rev([...X, '4 janvier 2025'])], rap: [lab(R1), bon, ...plus], ...e }); // inventé
+  assert.match((await r([])).s[0].raison, /relevé fiscal/);
+  const D = ['900', 'HA-X', '27 décembre 2024', '29 décembre 2024', 2]; // inventé
+  for (const l of [lab([...D, '6.00']), lab([...D, '0.00']), lab([...D, '0.00'], { vous: '20.00' }), lab(['901', ...X, 2, '6.00'])]) assert.match((await r([l])).s[0].raison, /HA-X \(lignes du rapport en double ou différentes/); // inventé
+  // séjour ancien : autre paiement du même n° avec une taxe, d'autres dates, un autre bien ou une autre devise
+  const O = ['HA-O', '10 décembre 2024', '12 décembre 2024'], le = '20 décembre 2024', dit = async (/** @type {string} */ autre) => (await troisExports({ e24: [autre], e25: [rev(REV1), rev([...O, '5 janvier 2025'], { deductions: '1.00', paye: '99.00' })], rap: [lab(R1), lab(['900', ...O, 2, '9.00'])] })).j.a_prouver_706.filter((/** @type {any} */ d) => d.fait && /HA-O/.test(d.raison)).map((/** @type {any} */ d) => d.raison).join('|'); // inventé
+  assert.equal(await dit(rev([...O, le])), '');
+  for (const l of [rev([...O, le], { remis: '3.00' }), rev([...O, le], { retenus: '3.00' }), rev([...O, le], { prop: '901' }), rev([...O, le], { devise: 'USD' }), rev(['HA-O', '10 décembre 2024', '13 décembre 2024', le]), rev(['HA-O', '9 décembre 2024', '12 décembre 2024', le])]) assert.match(await dit(l), /autre paiement du même n°/); // inventé
+  // annulée ancienne sans taxe nulle part : rien à dire ; annulée payée une autre année mais au rapport à d'autres dates : dite
+  assert.equal((await troisExports({ e25: [rev(REV1), rev([...O, '5 janvier 2025'], { statut: 'Annulée' })] })).j.a_prouver_706.filter((/** @type {any} */ d) => d.fait).length, 0); // inventé
+  assert.match((await troisExports({ e26: [rev(['HA-Y', '30 décembre 2025', '2 janvier 2026', '3 janvier 2026'], { statut: 'Annulée' })], rap: [lab(R1), lab(['900', 'HA-Y', '1 août 2024', '3 août 2024', 2, '6.00'])] })).s[0].raison, /HA-Y \(annulée, mais taxée/); // inventé
+  // devise locale
+  const locale = lab(R1).split(';'); locale[11] = '"USD"'; assert.match((await troisExports({ rap: [locale.join(';')] })).s[0].raison, /HA-1 \(taxe versée par la plateforme absente/); // inventé
+});
+
+test('autre profil Airbnb : type hors de la liste, devise différente, ligne illisible, ou facture sans bien = à prouver', () => {
+  const config = { ...CONFIG, biens: [{ id: 'b2', nuits: { manque: ['autres plateformes'] } }] }, vers = piece('versements-booking', faitsVersementsBooking(F(versements([V1]))), 'b2');
+  const s = (/** @type {(c: any) => void} */ casse, /** @type {any[]} */ plus = []) => { const p = piece('airbnb-autre-profil', exp([lai('H1'), lai('H2')]), 'b2', { jour: '2026-12-16' }); casse(p.faits.find((/** @type {any} */ f) => f[1].reference === 'H1')[1]); return juger({ pieces: [p, vers], factures: { concierge: { jeu: 'jeu:c', lignes: [{ bien: 'b2', montants: { percu: 27800 } }, ...plus] } } }, 'b2', 'autres plateformes', config).s; }; // inventé
+  assert.equal(s(() => {}).statut, 'plateforme', s(() => {}).raison);
+  for (const f of [(/** @type {any} */ v) => { v.champs.type = 'Autre'; }, (/** @type {any} */ v) => { v.devise = 'USD'; }, (/** @type {any} */ v) => { v.champs.illisible = 'x'; }]) assert.match(s(f).raison, /type, devise ou montant/, String(f));
+  assert.match(s(() => {}, [{ bien: null, montants: { percu: 1 } }]).raison, /facture sans bien/); // inventé
 });
 
 test('bornes et manques : départ le 1er janvier = séjour de l\'année d\'avant ; bien sans statut TVA dans la configuration = listé', async () => {
