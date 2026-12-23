@@ -1,0 +1,56 @@
+{
+  "lot": "51p-sans-justificatif",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet a0ab9d209d684a5f8",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau d'essais seulement ; aucun calcul ni choix changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier le choix dépense sans justificatif",
+        "fait": true,
+        "preuve": "44 essais, 3 sans code, 1 hors règle ; tests/regles-choix.json, choix « lmnp-sans-justificatif » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Dépense sans justificatif validée : montant ou libellé changé ; logement, nature ou année absents ou contraires ; ligne en double ; papier retrouvé ; choix annulé ; personne non connectée",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-sans-justificatif » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Dépense à 500 € juste, au-dessus ; meuble ; « autre »",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-sans-justificatif » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Prêt, impôt, amende, recette, remboursement à 90 jours, montant déjà en charge, autre année, part privée",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-sans-justificatif » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Ligne interne, perso ou déjà classée ; montant entier compté",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-sans-justificatif » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Petite fourniture validée simple",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, choix « lmnp-sans-justificatif » ; tests/compta-lot51e.test.js, essai « 51e : chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié, phrase fausse… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » ; essai renommé cassé sur copie par le relecteur"
+    },
+    "tests": "16 sur 16 : choix comptables et cartographie ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "d8bee7de5734f1b9260b6a140d510133b037e7e0",
+  "relu": "5d611b7634dbea1bc30f6ca90857963c5beef827",
+  "rapport": "docs/lots/LOT-51p-sans-justificatif-relecture.md",
+  "rapport_sha256": "2d63da9d8224373273258a6f23cb26b14e1c7e0d218586db3d03ed714c202da5"
+}
