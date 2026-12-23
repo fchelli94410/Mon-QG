@@ -44,6 +44,8 @@ test('C2-SCI-C-3 : journal de l\'entité : OD de quote-part depuis le jeu sci, �
   const r = journalEntite({ an: 2029, cfg: CFG, classement: null, fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, sci: jeu });
   const qp = r.journal.ecritures.filter((e) => String(e.source).startsWith('qp-'));
   assert.equal(qp.length, 3);
+  // comptes écrits en toutes lettres (lot 51j) : bénéfice au 761, perte au 655
+  assert.deepEqual(qp.map((e) => e.lignes.filter((/** @type {any} */ l) => !l.compte.startsWith('455')).map((/** @type {any} */ l) => [l.compte, l.debit > 0])), [[['761000', false]], [['655000', true]], [['761000', false]]]);
   const st = r.statuts.filter((s) => s.quoi.startsWith('quote-part'));
   assert.ok(st.length === 3 && st.every((s) => s.statut === 'a-prouver' && /rattachement/.test(String(s.raison))));
   for (const s of st) { const x = CFG.od.sci.liste.find((/** @type {any} */ y) => s.quoi.endsWith(y.id)); assert.deepEqual(s.comptes, [x.compte_courant, CFG.od.sci.produit, CFG.od.sci.charge]); }
