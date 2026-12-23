@@ -1,0 +1,101 @@
+{
+  "lot": "51r-fiscal",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agents indépendants a2f7ddb08b1e71fdd et a854f76b129e5d312",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais et tableau d'essais seulement ; aucun calcul ni réglage changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : chaque nombre des règles fiscales de config/fiscalite.json (taux, seuils, plafonds, montants) a un essai nommé qui échoue si ce seul nombre change, ou est dit sans effet avec sa raison",
+        "fait": true,
+        "preuve": "144 nombres : 130 vus par un essai, 14 sans effet (la fiche de lancement disait 133 et 11 : trois taux de 2025 reclassés après la relecture) ; tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre changé, seul, fait échouer l'essai nommé » ; tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre des règles fiscales a sa ligne »"
+      },
+      {
+        "demande": "Ajouter un nombre, ou en casser l'essai, bloque la recette",
+        "fait": true,
+        "preuve": "144 nombres : 130 vus par un essai, 14 sans effet (la fiche de lancement disait 133 et 11 : trois taux de 2025 reclassés après la relecture) ; tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre changé, seul, fait échouer l'essai nommé » ; tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre des règles fiscales a sa ligne »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Barème de l'impôt : revenu à 11 600 €, 29 579 €, 84 577 €, 181 917 € et au milieu de chaque tranche",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « barème de l'impôt »"
+      },
+      {
+        "cas": "Décote : impôt de 1 970 €, puis de 2 014 €",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « décote d'une personne seule »"
+      },
+      {
+        "cas": "Déficit foncier : 10 700 €, travaux d'énergie en plus, au plus 21 400 € ; immeuble Cosse 15 300 €",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « déficit foncier »"
+      },
+      {
+        "cas": "Taxe sur les plus-values : 1 € au-dessus de chaque borne, lissage",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « taxe sur les plus-values »"
+      },
+      {
+        "cas": "Vente d'un loueur professionnel : 90 000 €, 126 000 €, cinq ans juste",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « exonération du loueur professionnel »"
+      },
+      {
+        "cas": "Impôt de 60 € ou de 61 €, prélèvements sociaux de 60 € ou de 61 €",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « impôt sous 61 € »"
+      },
+      {
+        "cas": "Plafonds du micro-BIC et du réel simplifié, 2025 et 2026",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « micro-BIC » et « réel simplifié »"
+      },
+      {
+        "cas": "Acomptes d'impôt sur les sociétés : 3 000 € et 3 001 €",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « acomptes d'impôt sur les sociétés »"
+      },
+      {
+        "cas": "Affiliation du loueur : 23 000 € et un centime de plus",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « affiliation du loueur »"
+      },
+      {
+        "cas": "Nombre que le programme ne lit jamais (report du déficit foncier sur 10 ans, 22e année, valeurs par année de la déduction, bornes sans coefficient)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre des règles fiscales a sa ligne », liste fermée SANS_EFFET"
+      },
+      {
+        "cas": "Nombre qui ne sert qu'à une phrase affichée (amende, taux d'un acompte)",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « 51r : nombre ajouté, retiré… »"
+      },
+      {
+        "cas": "Loi de finances suivante : nombre ajouté ou changé",
+        "fait": true,
+        "preuve": "tests/regles-fiscales-valeurs.test.js, essai « 51r : nombre ajouté, retiré… » ; tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre changé, seul, fait échouer l'essai nommé »"
+      },
+      {
+        "cas": "Taux simple de l'impôt sur les sociétés, 15 % et 25 %",
+        "fait": true,
+        "preuve": "tests/liasse-is.test.js, essai « bénéfice : 15 % jusqu'à 42 500 € » ; tests/regles-fiscales-valeurs.test.js, essai « 51r : chaque nombre changé, seul, fait échouer l'essai nommé »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/regles-fiscales-valeurs.test.js, essai « 51r : nombre ajouté, retiré… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long, même outil)",
+      "donnee_absente": "tests/regles-fiscales-valeurs.test.js, essai « 51r : essai rouge au départ, absent… »"
+    },
+    "tests": "17 sur 17 ; essais 51e, règles fiscales et cartographie : 38 sur 38 ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "b533d7f21215dda491eebea19df9f67de6308056",
+  "relu": "72312c05b04c3bc668c70ceb6464526335684d1d",
+  "rapport": "docs/lots/LOT-51r-fiscal-relecture.md",
+  "rapport_sha256": "7717c669e2a187bb26a1c768263a82fe8086f38ab5ab5b23a0d162e68c0e59dc"
+}
