@@ -359,3 +359,22 @@ test('74b-9 : la liste du dossier est gardée pour relire les copies, oubliée �
   const c = od.copies().find((x) => x.nom.includes(s)); od.f.delete(c.id);
   assert.deepEqual(await lienArchive('copie', s, AN, { at: 'j', depot }), { ok: false, erreur: 'introuvable' });
 });
+test('74b-10 : document commun aux pièces et aux jeux : ses deux endroits servent de source (celui des pièces a disparu)', async () => {
+  const od = fauxOneDrive(); od.ajouter('Z0000000002', 'commun');
+  const depot = await base([{ id: 'A0000000001', texte: 'commun' }]);
+  await jeux(depot, { docs: [{ texte: 'commun', id: 'Z0000000002' }], jeux: [['r1', { docs: [cite('commun')] }]] });
+  const r = await passage(depot); assert.equal(r.code, 0, r.journal); assert.equal(od.copies().length, 1);
+});
+test('74b-11 : classement de société aux colonnes renommées → société sans classement, rouge (jamais 0 ligne reliée)', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  await jeux(depot, { jeux: [[`classement-${S1}`, { colonnes: COL.map((c) => (c === 'statut' ? 'etat' : c)), lignes: [] }, 5]] });
+  const r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /société sans classement 1/);
+});
+test('74b-12 : un identifiant de jeu qui n\'est pas un fichier n\'est jamais demandé, même quand rien d\'autre ne marche', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  await jeux(depot, { docs: [{ texte: 'perdu', id: 'B0000000001' }], jeux: [['r1', { x: [{ id: 'sci-1', doc: cite('perdu') }] }]] });
+  const r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /original introuvable 1/);
+  assert.ok(!od.appels.some((a) => a.includes('sci-1')));
+});
