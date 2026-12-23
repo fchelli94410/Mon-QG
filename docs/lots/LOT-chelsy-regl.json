@@ -1,0 +1,95 @@
+{
+  "lot": "chelsy-regl",
+  "objet": "Paiement d'une dette déjà prouvée relié au centime (Chelsy : 2 paiements du cabinet, impôt 2024)",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "relecteur Sonnet C10",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "a5fd7f788cbf6e456fa86029169b00b77b3d83a3",
+  "relu": "f648b670b13c7711022c826711692953f3685a97",
+  "rapport": "docs/lots/LOT-chelsy-regl-relecture.md",
+  "rapport_sha256": "ca4f2604b24245ce828f700e64be495c73a603bdfca830484a725f4d83abe8e1",
+  "regles_comptables": "aucune : rapprochement d'un paiement à une dette déjà prouvée, sans choix de compte ni de montant (PCG 2025 art. 1214-40 et 1214-44 cités en config, lus dans le PCG 2025)",
+  "regles_en_attente": [],
+  "sans_test": "tests/chelsy-regl.test.js (10 tests, dont les pièges de la fiche)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 0 h 52 : continue sans attendre : code les liens pour ce qui a déjà son papier (2 paiements du cabinet, impôt 2024, relevé du dépôt à terme, reçu du don), lot prêt pour après le signal « en ligne ».",
+        "fait": true,
+        "preuve": "config reglements ajoutée à CHELSY, lot prêt pour après le signal « en ligne »"
+      },
+      {
+        "demande": "Ce lot : les 2 paiements du cabinet et l'impôt 2024 (règlements de dettes déjà prouvées). Relevé du dépôt à terme (scan) et reçu du don (scan) : lots suivants (lecture de scan).",
+        "fait": true,
+        "preuve": "2 paiements du cabinet et impôt 2024 : tests REGL-1, REGL-2, REGL-3 ; DAT et don : lots séparés"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Paiement d'un fournisseur égal au centime à son à-nouveau créditeur (même compte, même auxiliaire non vide), seul crédit de ce montant",
+        "fait": true,
+        "preuve": "REGL-1, REGL-9"
+      },
+      {
+        "cas": "Paiement égal au centime au crédit 401 d'une OD de factures lues par programme (statut « prouve »), daté au plus tard le jour du paiement",
+        "fait": true,
+        "preuve": "REGL-2"
+      },
+      {
+        "cas": "Prélèvement d'impôt égal au centime à l'à-nouveau créditeur du compte d'État (444, sans auxiliaire)",
+        "fait": true,
+        "preuve": "REGL-3"
+      },
+      {
+        "cas": "Deux crédits candidats du même montant, ou un autre débit du même compte et auxiliaire et du même montant dans l'exercice (ligne déjà reliée, avoir, OD)",
+        "fait": true,
+        "preuve": "REGL-4"
+      },
+      {
+        "cas": "Montant différent d'un centime, paiement partiel d'un à-nouveau (solde net), ou somme de plusieurs factures payée en un virement sans OD qui les regroupe",
+        "fait": true,
+        "preuve": "REGL-5"
+      },
+      {
+        "cas": "Compte 401 sans auxiliaire lu sur la ligne de banque ou sur le crédit",
+        "fait": true,
+        "preuve": "REGL-6"
+      },
+      {
+        "cas": "Crédit d'OD « à prouver » (fiche IA, don), à-nouveau marqué « à prouver » par config, crédit daté après le paiement, ligne ou OD hors exercice",
+        "fait": true,
+        "preuve": "REGL-2 (date), REGL-7"
+      },
+      {
+        "cas": "Ligne « à prouver » pour une autre raison posée par le journal (tiers absent, plusieurs tiers, plan de comptes, compte d'attente)",
+        "fait": true,
+        "preuve": "REGL-8"
+      },
+      {
+        "cas": "Ligne déjà « reliee » ou « annulee », encaissement (crédit de banque), compte hors liste de config",
+        "fait": true,
+        "preuve": "REGL-8"
+      },
+      {
+        "cas": "Entité sans config reglements (FCI, LMNP)",
+        "fait": true,
+        "preuve": "REGL-10"
+      },
+      {
+        "cas": "FEC de N-1 absent",
+        "fait": true,
+        "preuve": "REGL-9"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Jeu de factures absent : OD des fiches IA « à prouver », non candidates (test REGL-7) ; FEC illisible : erreur de aNouveauxDuFec, comportement inchangé.",
+      "service_sature": "sans objet : calcul pur, robot existant.",
+      "donnee_absente": "Config reglements absente : aucune ligne changée (test REGL-10) ; FEC absent : à prouver (test REGL-9)."
+    },
+    "remarques": "MOYEN reporté : unicité sur le montant seul (relecture). Preuve détaillée non enregistrée en base (api/_compta_journal_entite.js non modifié), le lettrage en tient lieu.",
+    "tests": "npm test (23/12/2026 ~1 h Paris, HEAD f648b670 + lot chelsy-dat en cours) : 7 273 tests, 7 133 réussis, 0 échec (140 sautés), code de sortie 0 ; chelsy-dat, chelsy-c2-2c5, fci31b2-annuels relancés sur 3b9fd420 : 22/22",
+    "retour_arriere": "git revert des commits f648b670 et de la config : lignes de nouveau à prouver au passage suivant du robot.",
+    "controle_en_ligne": "Après mise en ligne et passage du robot Journal de banque Chelsy 2025, sans rien modifier : en base (clé exacte jeu:journal-chelsy:2025…), BQ1-000007, BQ1-000022, BQ1-000033 « reliee » avec lettrage ; 3 lignes à prouver de moins ; équilibre et soldes inchangés."
+  }
+}
