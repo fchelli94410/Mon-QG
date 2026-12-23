@@ -40,7 +40,7 @@ test('BLOQUANT D349 relecture : débit rattaché à un bien, lignes sans « 1/N 
   const sansPart = BIENS.map((b) => ({ ...part(b), objet: 'Abonnement' }));
   assert.notEqual(relierPaiements({ lignes: sansPart, debits: [deb('2031-04-20', 1128)], an: 2031 }).get('A').comment, 'somme', 'pas une facture répartie');
   const troisSurCinq = ['A', 'B', 'C'].map((b) => part(b));
-  assert.notEqual(relierPaiements({ lignes: troisSurCinq, debits: [deb('2031-04-20', 572.82)], an: 2031 }).get('A').comment, 'somme', '3 parts d’une facture en 5');
+  assert.notEqual(relierPaiements({ lignes: troisSurCinq, debits: [deb('2031-04-20', 676.8)], an: 2031 }).get('A').comment, 'somme', '3 parts d’une facture en 5');
 });
 
 test('BLOQUANT D349 : ligne à 0 € (bloc découpé) d’un gérant qui retient ses frais → rien à payer, jamais « retenu » ni « aucun »', () => {

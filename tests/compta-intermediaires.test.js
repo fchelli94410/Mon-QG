@@ -261,7 +261,7 @@ test('registre : écart inscrit disparu signalé ; registre public sans montant 
 
 test('robot : texte d\'une pièce CSV en UTF-8 ; workflow en lecture seule avec poppler, journal sans montant', () => {
   assert.equal(texteDePiece('a.csv', Buffer.from('é;1')), 'é;1');
-  // FEC du cabinet en Windows-1349 (« à » sur un octet) : lu tel quel, jamais remplacé par « � »
+  // FEC du cabinet en Windows-1252 (« à » sur un octet) : lu tel quel, jamais remplacé par « � »
   assert.equal(texteDePiece('fec.txt', Buffer.from([0x53, 0x6f, 0x6c, 0x64, 0x65, 0x20, 0xe0, 0x20, 0x6e])), 'Solde à n');
   const y = lire('.github/workflows/compta-intermediaires.yml');
   assert.match(y, /contents: read/); assert.match(y, /poppler-utils/); assert.match(y, /compta\/preuves\/intermediaires\.mjs/);
