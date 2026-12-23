@@ -347,8 +347,14 @@
     const tete = (an) => `<div class="cp-t">${an ? `Liasse ${ui.esc(an)} · cases prouvées` : 'Liasse · cases prouvées'}</div>`;
     if (c._enCours) return `<div class="card pad cp">${tete('')}<div class="s">Lecture des preuves en cours…</div></div>`;
     if (c.sans_carte) return '';
-    if (c.erreur) return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="s cp-err">Cases prouvées illisibles : ${ui.esc(c.erreur)}</div></div>`;
+    // lot e48-carte-2 : erreur = phrase française de la réponse (ou de public/compta.js), affichée seule ; jamais le détail technique
+    if (c.erreur) return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="s cp-err">${ui.esc(c.erreur)}</div></div>`;
     if (c.absente) return `<div class="card pad cp">${tete('')}<div class="s">${ui.esc(c.note || 'Pas de liasse rangée')}</div></div>`;
+    // lot e48-carte-2 : calcul périmé = « Calcul à refaire », raisons en mots simples lues dans la réponse ; aucun compteur ni ancienne case
+    if (c.a_refaire || c.a_jour === false) {
+      const R = Array.isArray(c.raisons_perime) && c.raisons_perime.length ? c.raisons_perime : ['le calcul n’est plus à jour'];
+      return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="cp-x"><b>Calcul à refaire</b></div><div class="s">Raison : ${R.map((x) => ui.esc(x)).join(' ; ')}.</div><div class="s">Les chiffres reviennent après le prochain passage réussi du robot « Journal de banque ».</div></div>`;
+    }
     const n = c.compte || {}, total = Number(c.total) || 0, k = (x) => (Number.isInteger(x) ? x : 0);
     const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'par calcul'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver']];
     const barre = total ? `<div class="cp-bar" role="img" aria-label="${parts.map((p) => `${p[1]} ${p[2]}`).join(', ')}">${parts.filter((p) => p[1]).map((p) => `<i class="cp-${p[0]}" style="flex:${p[1]}"></i>`).join('')}</div>` : '';
@@ -377,8 +383,7 @@
     const L = Array.isArray(c.cases) ? c.cases : [];
     const vus = L.filter((x) => x.etat === 'juste' || x.etat === 'calcul'), ap = L.filter((x) => x.etat === 'a-prouver');
     const reste = ap.length ? `<details class="pap-plus cp-plus" data-cp="${ui.esc(`${c.entite}|${c.an_liasse}|a-prouver`)}"${ouvertes && ouvertes.has(`${c.entite}|${c.an_liasse}|a-prouver`) ? ' open' : ''}><summary>Voir les ${ap.length} cases à prouver, avec leur raison</summary>${ap.map(caseH).join('')}</details>` : '';
-    const perime = c.a_jour === false ? `<div class="s cp-err">Calcul périmé : ${ui.esc((c.raisons_perime || []).join(' ; '))}</div>` : '';
-    return `<div class="card cp"><div class="pad">${tete(c.an_liasse)}<div class="cp-x"><b>${k(n.juste)}</b> justes sur ${total}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case</div>${perime}${barre}${leg}</div>${vus.map(caseH).join('')}${reste}</div>`;
+    return `<div class="card cp"><div class="pad">${tete(c.an_liasse)}<div class="cp-x"><b>${k(n.juste)}</b> justes sur ${total}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case</div>${barre}${leg}</div>${vus.map(caseH).join('')}${reste}</div>`;
   }
   racine.ComptaVues.carteCases = carteCases;
 

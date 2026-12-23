@@ -1,6 +1,6 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v313';
+const VERSION = 'qg-v314';
 // 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
 const SHELL = ['/', '/index.html', '/jour.css?v=34', '/jour.js?v=96', '/attente-max.js?v=1', '/jour-plus.js?v=4', '/micro.js?v=2', '/accueil.js?v=18', '/carte.js?v=9', '/v4.css?v=11', '/pages-v4.css?v=7', '/tout.js?v=6', '/fiche.js?v=11', '/ajouter.js?v=9', '/agenda.js?v=6', '/appareil.js?v=1', '/attends.js?v=10', '/attente.js?v=6', '/dossiers.js?v=12', '/question.js?v=7', '/bord.js?v=1', '/retour.js?v=1', '/pages6.js?v=5', '/pages6.css?v=2', '/reponses.js?v=5', '/faitseul.js?v=5', '/asavoir.js?v=5', '/agenda.css?v=1', '/idees.js?v=11', '/pages7.js?v=12', '/reglages-ecran.js?v=6', '/pages7.css?v=1', '/huit.js?v=25', '/huit-glisser.js?v=4', '/glisse-doux.js?v=1', '/huit-fiche.js?v=9', '/huit-ecrire.js?v=1', '/huit.css?v=16', '/tel.css?v=21', '/jours-tel.js?v=26', '/fiche-tel.js?v=6', '/plus-tel.js?v=6', '/compteur.js?v=1', '/jours-gardes.js?v=3', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 

@@ -73,8 +73,10 @@ export async function opComptaEtat(req, res, { send, guard }) {
     const { aujourdhuiParis } = await import('./_lmnp.js');
     const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
     const an = q.get('an') ? Number(q.get('an')) : Number(aujourdhuiParis().slice(0, 4));
-    return send(res, 200, await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
+    // lot e48-carte-2 : erreur = vrai statut HTTP (503 base lente ou absente, 409 calcul changé, 500 illisible), phrase française dans « erreur »
+    const { statut_http: code, ...o } = /** @type {any} */ (await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
       estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS') }));
+    return send(res, code || 200, o);
   }
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'piece') return (await import('./_lmnp_pieces.js')).opPiece(s, q, res, send); // D66 : pièces comptables produites par l'appli (téléchargement)
