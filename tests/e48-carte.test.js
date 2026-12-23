@@ -129,14 +129,16 @@ test('E48K-6 : à 0 = montant de l\'appli égal à 0 seulement (null n\'est pas 
 test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ouverte sur ses écritures, à prouver repliées', async () => {
   const r = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d));
   const cj = r.cases.find((/** @type {any} */ x) => x.case === CJ);
-  const h = V.carteCases(r, ui, new Set([CJ]));
+  const K = `soc|${AN}|${CJ}`;
+  const h = V.carteCases(r, ui, new Set([K]));
   assert.match(h, new RegExp(`Liasse ${AN} · cases prouvées`));
   assert.match(h, new RegExp(`<b>${r.compte.juste}</b> justes sur ${IDS.length}`));
   assert.match(h, /une pièce ET une ligne de banque/);
   assert.match(h, /class="cp-bar"/);
   assert.match(h, new RegExp(`${r.compte.a_prouver} à prouver`));
   assert.equal(cj.etat, 'juste');
-  assert.match(h, new RegExp(`data-cp="${CJ.replace('|', '\\|')}" open`));
+  assert.ok(h.includes(`data-cp="${ui.esc(K)}" open`), 'case ouverte gardée sous sa société et son année');
+  assert.doesNotMatch(V.carteCases({ ...r, entite: 'autre' }, ui, new Set([K])), / open>/, 'jamais ouverte chez une autre société');
   assert.match(h, /Banque : ligne du 14\/03/);
   assert.match(h, /Pièce : Releve mars\.pdf/);
   assert.match(h, /par calcul<\/span>/);
@@ -150,7 +152,10 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   assert.equal(V.carteCases({ sans_carte: true }, ui), '');
   assert.match(V.carteCases({ ...r, a_jour: false, raisons_perime: ['journal rangé à nouveau'] }, ui), /Calcul périmé : journal rangé à nouveau/);
   // échappement : un libellé lu n'injecte rien
-  const x = V.carteCases({ ...r, ecritures: { ...r.ecritures, 0: { ...r.ecritures[0], lib: '<img src=x>' } } }, ui, new Set([CJ]));
+  const x = V.carteCases({ ...r, ecritures: { ...r.ecritures, 0: { ...r.ecritures[0], lib: '<img src=x>' } } }, ui, new Set([K]));
+  // pendant la lecture : aucune année devinée dans le titre
+  assert.match(V.carteCases({ _enCours: true, an: AN + 1 }, ui), /Liasse · cases prouvées/);
+  assert.doesNotMatch(V.carteCases({ _enCours: true, an: AN + 1 }, ui), new RegExp(String(AN + 1)));
   assert.doesNotMatch(x, /<img src=x>/);
 });
 
@@ -165,4 +170,17 @@ test('E48K-8 : la carte est en haut de l\'Accueil d\'une société, lue à part 
   assert.match(etat, /vue'\) === 'cases-prouvees'/);
   const mod = readFileSync(new URL('../api/_compta_cases_prouvees.js', import.meta.url), 'utf8');
   assert.doesNotMatch(mod, /ajouter\(|inserer\(/, 'aucune écriture en base');
+});
+
+test('E48K-9 : sans écriture : montant de l\'appli null ou non nul = à prouver (jamais « à 0 ») ; jeu ou journal illisibles = erreur', async () => {
+  const d = deps();
+  const liasse = { cle: 'jeu:liasse-appli-soc:L', valeur: { cases: { [CJ]: { statut: 'juste', comptes: ['999000'] }, [CA]: { statut: 'juste', comptes: ['999001'] } }, sources: { journal: 'jeu:journal-soc:J' } } };
+  /** @type {any} */ (d.d.faits).jeuActif = async (/** @type {string} */ rb, /** @type {number} */ a) => (a !== AN ? null : rb.startsWith('liasse-appli') ? liasse : { cle: 'jeu:journal-soc:J', valeur: { ecritures: ECR, preuves_lignes: true } });
+  d.d.liasseEntite = async () => ({ lignes: IDS.map((id) => ({ case: id, appli: id === CA ? 12 : null })), enPlus: { jeu: 'jeu:liasse-appli-soc:L', a_jour: true } });
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, d.d));
+  for (const id of [CJ, CA]) { const c = r.cases.find((/** @type {any} */ x) => x.case === id); assert.equal(c.etat, 'a-prouver', id); assert.match(c.raison, /aucune écriture du journal/); }
+  assert.equal(r.compte.zero, 0);
+  const i1 = deps(); /** @type {any} */ (i1.d.faits).jeuActif = async (/** @type {string} */ rb) => (rb.startsWith('liasse-appli') ? { cle: 'jeu:liasse-appli-soc:L', valeur: { sources: {} } } : null);
+  assert.match(/** @type {any} */ (await etatCasesProuvees('soc', AN, i1.d)).erreur, /jeu sans cases/);
+  assert.match(/** @type {any} */ (await etatCasesProuvees('soc', AN, deps({ journal: { preuves_lignes: true } }).d)).erreur, /journal illisible/);
 });

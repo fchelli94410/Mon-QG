@@ -343,11 +343,12 @@
    */
   function carteCases(c, ui, ouvertes) {
     if (!c) return '';
-    const tete = (an) => `<div class="cp-t">Liasse ${ui.esc(an)} · cases prouvées</div>`;
-    if (c._enCours) return `<div class="card pad cp">${tete(c.an || '')}<div class="s">Lecture des preuves en cours…</div></div>`;
+    // année dite seulement quand la liasse lue est connue (l'année affichée n'est pas forcément celle de la liasse)
+    const tete = (an) => `<div class="cp-t">${an ? `Liasse ${ui.esc(an)} · cases prouvées` : 'Liasse · cases prouvées'}</div>`;
+    if (c._enCours) return `<div class="card pad cp">${tete('')}<div class="s">Lecture des preuves en cours…</div></div>`;
     if (c.sans_carte) return '';
-    if (c.erreur) return `<div class="card pad cp">${tete(c.an_liasse || c.an || '')}<div class="s cp-err">Cases prouvées illisibles : ${ui.esc(c.erreur)}</div></div>`;
-    if (c.absente) return `<div class="card pad cp">${tete(c.an || '')}<div class="s">${ui.esc(c.note || 'Pas de liasse rangée')}</div></div>`;
+    if (c.erreur) return `<div class="card pad cp">${tete(c.an_liasse || '')}<div class="s cp-err">Cases prouvées illisibles : ${ui.esc(c.erreur)}</div></div>`;
+    if (c.absente) return `<div class="card pad cp">${tete('')}<div class="s">${ui.esc(c.note || 'Pas de liasse rangée')}</div></div>`;
     const n = c.compte || {}, total = Number(c.total) || 0, k = (x) => (Number.isInteger(x) ? x : 0);
     const parts = [['juste', k(n.juste), 'justes'], ['calcul', k(n.calcul), 'par calcul'], ['zero', k(n.zero), 'à 0 sans écriture'], ['aprouver', k(n.a_prouver), 'à prouver']];
     const barre = total ? `<div class="cp-bar" role="img" aria-label="${parts.map((p) => `${p[1]} ${p[2]}`).join(', ')}">${parts.filter((p) => p[1]).map((p) => `<i class="cp-${p[0]}" style="flex:${p[1]}"></i>`).join('')}</div>` : '';
@@ -370,11 +371,12 @@
       const sous = x.etat === 'juste' ? `${ne} écriture${ne > 1 ? 's' : ''}` : ui.esc(x.raison || '');
       const tete2 = `<span class="cp-c"><span class="cp-n">${ui.esc(x.formulaire)} ${ui.esc(x.code)} · ${ui.esc(x.libelle || '')}</span><span class="s">${sous}</span></span><span class="${t[0]}">${t[1]}</span>`;
       if (!ne) return `<div class="cp-r">${tete2}</div>`;
-      return `<details class="cp-r" data-cp="${ui.esc(x.case)}"${ouvertes && ouvertes.has(x.case) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${x.ecritures.map(ligneE).join('')}</div></details>`;
+      const k2 = `${c.entite}|${c.an_liasse}|${x.case}`; // case ouverte gardée par société et année seulement
+      return `<details class="cp-r" data-cp="${ui.esc(k2)}"${ouvertes && ouvertes.has(k2) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${x.ecritures.map(ligneE).join('')}</div></details>`;
     };
     const L = Array.isArray(c.cases) ? c.cases : [];
     const vus = L.filter((x) => x.etat === 'juste' || x.etat === 'calcul'), ap = L.filter((x) => x.etat === 'a-prouver');
-    const reste = ap.length ? `<details class="cp-r cp-plus" data-cp="__a-prouver"${ouvertes && ouvertes.has('__a-prouver') ? ' open' : ''}><summary><span class="cp-c"><span class="cp-n">Voir les ${ap.length} cases à prouver</span><span class="s">avec leur raison</span></span></summary>${ap.map(caseH).join('')}</details>` : '';
+    const reste = ap.length ? `<details class="cp-r cp-plus" data-cp="${ui.esc(`${c.entite}|${c.an_liasse}|a-prouver`)}"${ouvertes && ouvertes.has(`${c.entite}|${c.an_liasse}|a-prouver`) ? ' open' : ''}><summary><span class="cp-c"><span class="cp-n">Voir les ${ap.length} cases à prouver</span><span class="s">avec leur raison</span></span></summary>${ap.map(caseH).join('')}</details>` : '';
     const perime = c.a_jour === false ? `<div class="s cp-err">Calcul périmé : ${ui.esc((c.raisons_perime || []).join(' ; '))}</div>` : '';
     return `<div class="card cp"><div class="pad">${tete(c.an_liasse)}<div class="cp-x"><b>${k(n.juste)}</b> justes sur ${total}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case</div>${perime}${barre}${leg}</div>${vus.map(caseH).join('')}${reste}</div>`;
   }

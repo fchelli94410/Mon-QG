@@ -69,7 +69,6 @@ export async function etatCasesProuvees(s, an, d) {
       else if (jeu.statut !== 'juste') raison = `statut « ${jeu.statut || 'aucun'} » au calcul de la liasse${jeu.raison ? ` : ${jeu.raison}` : ''}`;
       else if ((etat === 'juste' || etat === 'calcul') && sansCompte.has(id)) { etat = 'a-prouver'; raison = 'une part de la case ne vient d\'aucun compte (corrections fiscales ou résultat fiscal) : pas de pièce ni de banque montrées'; }
       if (perimes.length) { etat = 'a-prouver'; raison = `calcul périmé : ${perimes.join(' ; ')}`; }
-      else if (etat === 'a-prouver' && jeu && jeu.statut === 'juste' && !x.ecritures.length && jeu.raison) raison = `${raison} (${jeu.raison})`;
       const comptes = new Set((jeu && jeu.comptes) || []);
       const ecritures = perimes.length ? [] : x.ecritures.map((/** @type {number} */ i) => {
         utiles.add(i);

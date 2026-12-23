@@ -112,8 +112,8 @@
   async function lireCases(s) {
     const e = entites.find((x) => x.id === s), cle = `${s}|${an}`;
     if (!e || e.type !== 'societeIS' || (casesP[cle] && !casesP[cle].erreur)) return;
-    casesP[cle] = { _enCours: true };
-    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { erreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; } catch { casesP[cle] = { erreur: 'réseau indisponible' }; }
+    casesP[cle] = { _enCours: true, an };
+    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; } catch { casesP[cle] = { an, erreur: 'réseau indisponible' }; }
     if (s === ent) montrer();
   }
   // Lot 49-2 : limite d'attente (public/attente-max.js). On suit ce qui manque à l'écran, pas chaque lecture : une copie affichée et relue
