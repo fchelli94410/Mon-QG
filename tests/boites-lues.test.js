@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { BOITES, LMNP, GESTION, compiler, verifierLmnp } from '../api/_config.js';
 import { etatsBoites, appliquerBoites, boiteDeDoc, controlesBoitesNuit, noterPassages, lireIndesirables, lirePassages, boitesDeLEcran, CLE_PASSAGES } from '../api/_boites.js';
+import { jeuEmploye } from '../api/_prive.js';
 import { classerIndesirable, domaineDe, fraisConnu } from '../api/_lmnp_mails.js';
 import { resumeCollecte } from '../api/_tri_collecte.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
@@ -180,7 +181,7 @@ test('COL15 Indésirables (vrai filtre) : hameçonnage jamais collecté, domaine
     assert.equal(classerIndesirable(mail(a, n, ok(d))), 'a_verifier', a);
   }
   // sources reconnues par un morceau de nom : domaine non confirmé → à vérifier ; agglo-accm.fr (domaine connu du tri) confirmé
-  for (const a of ['factures@cleerz.io', 'syndic@egiweb.net', 'gestion@ys-immobilier.com', 'compta@fideliance.com']) assert.equal(classerIndesirable(mail(a, '', ok(a.split('@')[1]))), 'a_verifier', a);
+  for (const a of ['factures@cleerz.io', 'syndic@egiweb.net', jeuEmploye('lmnp.json') === 'vrai' ? 'gestion@ys-immobilier.com' : 'gestion@syndic-exemple.com' /* motif privé (lot 72g) */, 'compta@fideliance.com']) assert.equal(classerIndesirable(mail(a, '', ok(a.split('@')[1]))), 'a_verifier', a);
   assert.equal(classerIndesirable(mail('eau@agglo-accm.fr', '', ok('agglo-accm.fr'))), 'collecte');
   assert.equal(domaineDe(mail('Facture@Mail.PouletImmobilier.FR')), 'mail.pouletimmobilier.fr');
   // domaine connu sans en-tête, SPF / DKIM / DMARC en échec, DKIM d'un autre domaine : rien rangé, à vérifier

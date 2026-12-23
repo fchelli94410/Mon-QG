@@ -2059,7 +2059,7 @@
  "comptesPointes.compte=bunq LeHavre.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
  "comptesPointes.compte=bunq Montevrain.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
  "collecteMails.regles.id=syndic-havre.de": {
-  "re": "syndic-exemple\\.example"
+  "re": "syndic-exemple|syndicat-exemple\\.example"
  },
  "collecteMails.regles.id=conciergerie-arles.de": {
   "re": "alix\\s+exemple"

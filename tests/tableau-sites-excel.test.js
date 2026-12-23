@@ -3,6 +3,7 @@
 // compteur que l'écran ; colonne Payeur masquée ; les preuves douteuses (aVerifier, transfert, publicité) ne sont jamais vertes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { jeuEmploye } from '../api/_prive.js';
 import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, existsSync, statSync, readFileSync, rmSync } from 'node:fs';
@@ -180,7 +181,7 @@ test('Excel (4e relecture, M-A, M-B, F-6) : les 6 champs et le mail sont ceux de
   assert.equal(p.status, 0, p.stderr);
   const sites = JSON.parse(p.stdout).sites;
   for (const [n, s] of Object.entries(sites)) assert.equal(typeof s.boite, 'boolean', `n° ${n}`);
-  assert.ok(Object.values(sites).some((s) => s.mail && s.boite === true));
+  assert.equal(Object.values(sites).some((s) => s.mail && s.boite === true), jeuEmploye('sites-depart.json') === 'vrai', 'vraie boîte lue par l’outil ; adresses de l’exemple inventé : aucune n’est lue');
 });
 
 test('Excel (4e relecture, M-H) : case hors colonnes, commentaire hors Mon QG, ligne sans N°, onglet Documents modifié = rien écrit', { skip: !OK && 'python3 + openpyxl absents' }, () => {

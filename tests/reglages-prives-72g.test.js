@@ -47,7 +47,9 @@ test('72g-3 : aucun nom ni identifiant retiré ne se lit ailleurs dans config/, 
   const comptes = [0, 1].flatMap((i) => String(g['chelsy.json'].valeurs[`releves.comptes.${i}.motif`]).match(/\d{8,}/g) || []);
   const comptable = /([A-ZÉ][a-zé]+) ([A-Z]{4,}) \(/.exec(g['liasses-deposees.json'].valeurs['lmnp.2025.fichier']), prenom = String(g['lmnp.json'].valeurs['collecteMails.regles.id=conciergerie-arles.type']).split(' ')[0];
   assert.ok(comptable && identifiants.length > 5 && comptes.length === 2 && prenom.length > 3, 'les valeurs à chercher sont lues');
-  const cherches = [...identifiants, ...comptes, comptable[1], comptable[2], prenom].map(plat).filter((x) => x.length >= 6);
+  const personnes = String(g['lmnp.json'].valeurs['collecteMails.regles.id=syndic-havre.de'].re).split('|').filter((x) => /^[a-z]+$/.test(x)); // début d'adresse d'une personne du syndic
+  assert.equal(personnes.length, 1);
+  const cherches = [...personnes, ...identifiants, ...comptes, comptable[1], comptable[2], prenom].map(plat).filter((x) => x.length >= 6);
   for (const f of readdirSync(join(racine, 'config')).filter((x) => x.endsWith('.json'))) {
     const lu = plat(texte('config/' + f));
     assert.equal(cherches.filter((x) => new RegExp(`(?<![a-z0-9])${x}(?![a-z0-9])`).test(lu)).length, 0, `config/${f} : valeur retirée encore écrite (non dite)`);
