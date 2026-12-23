@@ -310,7 +310,7 @@ export function depuisMemoire(x) {
 
 // Lit les preuves d'une attente dans la mémoire (fichiers OneDrive, mails reçus et envoyés), au plus `budget` recherches.
 // chercher = chercherAvecEtat (api/_souvenirs.js) : { resultats, complet } ; un simple tableau vaut « complet ».
-// incomplet = une seule recherche de mails coupée, ratée ou non lancée : envoyes = null (« on ne sait pas »), rien n'est conclu d'une absence.
+// incomplet = une seule recherche de mails coupée, ratée ou non lancée, ou de documents ratée : envoyes = null (« on ne sait pas »), rien n'est conclu d'une absence.
 export async function preuvesDe(r, chercher, { budget = 12, echeance = Infinity } = {}) {
   const { qui, elements } = elementsDe(r.dossier);
   const ctx = contexteAttente(r, qui);
@@ -320,8 +320,8 @@ export async function preuvesDe(r, chercher, { budget = 12, echeance = Infinity 
     const mails = sources[0] !== 'document';
     if (!q) return [];
     if (reste[mails ? 'mails' : 'documents']-- <= 0) { if (mails) incomplet = true; return []; }
-    const x = await chercher(q, { sources, depuis: d, limite, echeance, elargir: false }).catch(() => null);
-    if (mails && (!x || (!Array.isArray(x) && !x.complet))) incomplet = true;
+    const x = await chercher(q, { sources, depuis: d, limite, echeance, elargir: !mails }).catch(() => null);
+    if (!x || (mails && !Array.isArray(x) && !x.complet)) incomplet = true; // documents non lus aussi : la pièce est peut-être rangée
     return (x ? (Array.isArray(x) ? x : x.resultats) : []).map((e) => ({ ...depuisMemoire(e), source: e.source }));
   };
   const nom = ctx.motsContact.filter((w) => w.length >= 5).sort((a, b) => b.length - a.length)[0] || '';

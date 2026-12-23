@@ -34,6 +34,8 @@ export async function acces(finA) {
   if (!(process.env.NOTION_TOKEN || process.env.NOTION_API_KEY || '').trim()) return null;
   return avant(jetonServeur(), finA).catch(() => null);
 }
+/** Pourquoi acces n'a rien rendu. @param {number} finA */
+export const sansAcces = (finA) => (Date.now() >= finA ? 'délai dépassé' : 'Outlook à reconnecter');
 /** @param {string} at @param {string} chemin @param {number} finA @returns {Promise<any>} */
 async function lire(at, chemin, finA) {
   if (enCours >= DE_FRONT) await new Promise((ok) => file.push(() => ok(null))); else enCours++;
@@ -145,7 +147,7 @@ async function essai(at, d, mots, sources, b, finA) {
   return { lignes, notes, coupee };
 }
 // Noms des pièces jointes déjà lus (un mail reçu ne change plus) : la même attente retrouve souvent les mêmes mails.
-const LUES = /** @type {Map<string, Promise<any[]>>} */ (new Map());
+const LUES = /** @type {Map<string, Promise<any[]> | null>} */ (new Map());
 export const oublierPieces = () => LUES.clear();
 /** @param {string} at @param {string} id @param {number} finA @returns {Promise<any[]>} */
 function piecesDe(at, id, finA) {
@@ -153,7 +155,7 @@ function piecesDe(at, id, finA) {
   if (deja) return avant(deja, finA);
   const p = lire(at, `/me/messages/${encodeURIComponent(id)}?$select=id${PIECES}`, finA).then((m) => { if (!Array.isArray(m.attachments)) throw erreur('pièces illisibles'); return m.attachments; });
   if (LUES.size >= 1000) LUES.clear();
-  LUES.set(id, p); p.catch(() => LUES.delete(id));
+  LUES.set(id, p); p.catch(() => LUES.set(id, null)); // lecture ratée : relue la fois suivante
   return p;
 }
 /** Même mail : même identifiant fixe, ou mêmes objet et minute. @param {any} a @param {any} b */
@@ -234,7 +236,7 @@ export async function mailEntier(id, copie, { finA = Date.now() + DUREE_MS } = {
   const brut = String(id).replace(/^mail:/, '');
   const secours = async (/** @type {string} */ avertissement, /** @type {string} */ sansCopie) => { const c = await copie(); return c ? { ...c, avertissement } : { id, non_verifie: true, avertissement: sansCopie }; };
   const at = await acces(finA);
-  if (!at) return secours('copie de l’appli : Outlook à reconnecter', 'mail non vérifié, Outlook injoignable');
+  if (!at) return secours('copie de l’appli : ' + sansAcces(finA), 'mail non vérifié, Outlook injoignable');
   let fixe = brut;
   try {
     fixe = await avant(idFixe(at, brut), finA);
@@ -271,7 +273,7 @@ export async function lierMail(mailId, ficheId) {
   if (await poser(mailId)) return { relie: true };
   const finA = Date.now() + DUREE_MS;
   const at = await acces(finA);
-  if (!at) throw erreur('non relié : Outlook à reconnecter');
+  if (!at) throw erreur('non relié : ' + sansAcces(finA));
   const fixe = await avant(idFixe(at, mailId), finA);
   if (fixe !== mailId && await poser(fixe)) return { relie: true };
   const m = await lire(at, `/me/messages/${encodeURIComponent(fixe)}?$select=${CHAMPS}${PIECES}`, finA).catch((e) => { throw erreur('non relié : ' + e.message, e.status); });

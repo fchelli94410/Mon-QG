@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { creerMonde, installer, JOURNAL } from './faux.js';
 
 const AVANT = { ...process.env }, FETCH = global.fetch;
-Object.assign(process.env, { NOTION_TOKEN: 'faux', APP_PASSWORD: 'mdp', NOTION_JOURNAL_ID: JOURNAL, MICROSOFT_CLIENT_ID: '11111111-2222-3333-4444-555555555555',
-  MICROSOFT_CLIENT_SECRET: 'secret-de-test', SUPABASE_URL: 'https://base.test', SUPABASE_SERVICE_KEY: 'cle' });
+// réglages inventés, un par un (aucune vraie valeur)
+for (const [nom, v] of [['NOTION_TOKEN', 'faux'], ['APP_PASSWORD', 'mdp'], ['NOTION_JOURNAL_ID', JOURNAL], ['MICROSOFT_CLIENT_ID', '11111111-2222-3333-4444-555555555555'],
+  ['MICROSOFT_CLIENT_SECRET', 'faux'], ['SUPABASE_URL', 'https://base.test'], ['SUPABASE_SERVICE_KEY', 'cle']]) process.env[nom] = v;
 const T = await import('../api/_tri.js');
 const S = await import('../api/_souvenirs.js');
 const D = await import('../api/_mails_direct.js');
@@ -379,4 +380,30 @@ test('pièces jointes lues une seule fois par mail, jamais pour le guichet ; att
   assert.equal(p.incomplet, false); assert.equal(W.graph.filter((x) => /messages\/./.test(x.chemin)).length, 60);
   const sept = ['Attestation', 'Facture', 'Contrat', 'Devis', 'Avenant', 'Relevé', 'Quittance'].map((x) => x + ' Bravo').join(', ');
   assert.equal((await F.preuvesDe({ ...att, dossier: 'Luc : ' + sept }, async () => ({ resultats: [], complet: true }))).incomplet, false);
+});
+
+test('fermeture : documents coupés par la base = nouvel essai avec moins de mots, l’attente se ferme ; documents non lus = « essayée », jamais « vérifiée »', async () => {
+  const F = await import('../api/_fermeture.js');
+  const att = { id: 'att1', dossier: 'Attestation Bravo', contact: 'Luc Bravoure <luc@bravoure.fr>', notes: '', envoye_le: il(12).slice(0, 10) };
+  W.copie.push({ id: 'doc:1', source: 'document', titre: 'Attestation Bravo.pdf', personnes: '', texte: '', quand: il(1), lien: 'https://outlook.test/doc', meta: {} });
+  const f = global.fetch; let coupe = (n) => n > 1;
+  global.fetch = async (u, o) => { const b = /rpc\/qg_chercher/.test(String(u)) ? JSON.parse(o.body) : null; return b && b.sources.includes('document') && coupe(b.q.split(' ').length) ? rep('{"code":"57014"}', 500) : f(u, o); };
+  const passe = async () => { const faits = [], vues = {}; const b = await F.verifierAttentes({ ouvertes: [att], chercher: S.chercherAvecEtat, vues, aujourdhui: il(0).slice(0, 10), agir: { noter: async () => {}, fermer: async () => faits.push('fermée'), tache: async () => faits.push('tâche'), question: async () => {} } }); return [faits, b.incompletes, F.verifieesDans(vues).length]; };
+  assert.deepEqual(await passe(), [['fermée'], 0, 1]);
+  coupe = () => true;
+  assert.deepEqual(await passe(), [[], 1, 0]);
+});
+
+test('dossiers lus à moitié : dits et jamais gardés ; délai dépassé jamais dit « à reconnecter » ; pièces ratées relues la fois suivante', async () => {
+  mail({ objet: 'Zoulou', pieces: ['a.pdf'] });
+  W.dossiers = { recus: 'inbox', 'nom:recus': 'Boîte de réception' }; // liste de la base incomplète, et Outlook ne la complète pas
+  W.panne = ({ chemin }) => (/^\/me\/mailFolders(\/[a-z]+)?$/.test(chemin) ? rep({}, 500) : /messages\/.+/.test(chemin) ? rep({}, 500) : null);
+  let r = await S.chercherAvecEtat('zoulou', { sources: MAILS });
+  assert.equal(r.complet, false); assert.match(r.avertissement, /dossiers non lus/); assert.match(r.avertissement, /pièces jointes non lues/);
+  W.dossiers = DOSSIERS; W.panne = null;
+  r = await S.chercherAvecEtat('zoulou', { sources: MAILS });
+  assert.deepEqual([r.complet, r.avertissement, r.resultats[0].infos.pieces_jointes], [true, null, ['a.pdf']]);
+  const passe = Date.now() - 1;
+  assert.match((await S.chercherAvecEtat('zoulou', { sources: MAILS, echeance: passe })).avertissement, /délai dépassé/);
+  assert.match((await D.mailEntier('mail:AAkA-zoulou', async () => ({ id: 'x' }), { finA: passe })).avertissement, /délai dépassé/);
 });

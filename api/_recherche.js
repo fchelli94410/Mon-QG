@@ -67,7 +67,7 @@ export async function chercherAvecEtat(question, { sources, depuis, jusqua, limi
   const direct = mails.length > 0 && D.directActif(), finA = Math.min(echeance, Date.now() + D.DUREE_MS), at = direct ? await D.acces(finA) : null;
   if (!at) {
     const l = await lignesBase(q, src, { depuis, jusqua, n, elargir });
-    return { resultats: l.map(rendre), complet: !direct, panne: direct, elargi: !!l.elargi, avertissement: direct ? `mails lus dans la copie de l’appli : ${Date.now() >= finA ? 'délai dépassé' : 'Outlook à reconnecter'}` : null };
+    return { resultats: l.map(rendre), complet: !direct, panne: direct, elargi: !!l.elargi, avertissement: direct ? `mails lus dans la copie de l’appli : ${D.sansAcces(finA)}` : null };
   }
   const pAutres = autres.length ? lignesBase(q, autres, { depuis, jusqua, n }) : Promise.resolve([]);
   pAutres.catch(() => {}); // l'erreur est rendue plus bas, une fois les mails lus
