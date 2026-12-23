@@ -4,6 +4,7 @@
 // Jamais de valeur inventée : un compte illisible, un montant illisible ou une écriture déséquilibrée = erreur signalée.
 import { genererFEC, parseFEC } from './_fec.js';
 import { FISCALITE, chiffresSociete } from './_config.js';
+import { valeurFiscale } from './_fiscalite.js';
 import { moduleSociete } from './_societes_modules.js';
 import { ventilerTVA, ecrituresVentes } from './_compta_tva_ventes.js';
 import { createRequire } from 'node:module';
@@ -252,11 +253,11 @@ export function operationsEstimees(estimation, config, { an, banque }) {
 // 06/12 (S4, CP24) : acomptes d'IS dus seulement si l'impôt de référence (IS de l'exercice précédent) DÉPASSE 3 000 €
 // (art. 1668, 1 du CGI) : 3 000 € pile = pas d'acompte ; 3 001 € = acomptes dus. Impôt inconnu = null (rien n'est supposé).
 // Seuil lu dans config/fiscalite.json › acomptesIS (règle sourcée et datée, T2), jamais écrit dans le code.
-export const SEUIL_ACOMPTES_IS = FISCALITE.acomptesIS.seuil;
+export const SEUIL_ACOMPTES_IS = FISCALITE.acomptesIS?.seuil;
 /** @param {any} impotReference IS de référence en euros @returns {boolean | null} */
 export function acomptesDus(impotReference) {
   if (typeof impotReference !== 'number' || !Number.isFinite(impotReference)) return null;
-  return impotReference > SEUIL_ACOMPTES_IS;
+  return impotReference > valeurFiscale('acomptesIS', 'seuil');
 }
 
 // 08/12 (S1) : libellés du plan comptable général (règlement ANC 2014-03) pour les comptes que Mon QG crée lui-même ; règle

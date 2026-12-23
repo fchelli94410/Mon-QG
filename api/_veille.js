@@ -2,14 +2,21 @@
 // contrôle (verifieLe) et les années de revenus que la source confirme (annees). Ici : la liste de celles à revérifier,
 // montrée à l'écran, pour qu'aucune valeur d'une année passée ne serve en silence à l'année en cours.
 
+import { eurosFiscaux, tauxFiscal } from './_fiscalite.js';
+
 const JOUR = 86400000;
 
-// Noms lisibles des règles de config/fiscalite.json (05/12) : l'écran ne montre pas les clés techniques
+// Noms lisibles des règles de config/fiscalite.json (05/12) : l'écran ne montre pas les clés techniques ; un montant ou un taux cité est lu
+// dans la règle elle-même, au moment d'afficher (action 53, 23/12)
 export const NOMS_REGLES = {
-  baremeIR: 'barème de l’impôt', deduction10: 'déduction de 10 %', revenusFonciers2044: 'déclaration 2044', formulairesRSI: 'formulaires 2033',
-  impotSocietes: 'taux de l’IS', reportDeficitsIS: 'report des déficits IS', seuilRecouvrementIR: 'seuil de 61 € (impôt)', pfu: 'flat tax (PFU)',
-  prelevementsFonciers: 'prélèvements sociaux fonciers', seuilRecouvrementPS: 'seuil de 61 € (prélèvements sociaux)', deficitFoncier: 'déficit foncier',
+  baremeIR: 'barème de l’impôt', get deduction10() { return `déduction de ${tauxFiscal('deduction10', 'taux')}`; }, revenusFonciers2044: 'déclaration 2044', formulairesRSI: 'formulaires 2033',
+  impotSocietes: 'taux de l’IS', reportDeficitsIS: 'report des déficits IS', get seuilRecouvrementIR() { return `seuil de ${eurosFiscaux('seuilRecouvrementIR', 'montant')} (impôt)`; }, pfu: 'flat tax (PFU)',
+  prelevementsFonciers: 'prélèvements sociaux fonciers', get seuilRecouvrementPS() { return `seuil de ${eurosFiscaux('seuilRecouvrementPS', 'montant')} (prélèvements sociaux)`; }, deficitFoncier: 'déficit foncier',
   amendesComptesEtranger: 'amendes comptes à l’étranger', casesDeficitsLMNP: 'cases des déficits LMNP (5GA à 5GJ)',
+  acomptesIS: 'acomptes de l’impôt sur les sociétés', regimeSimplifie: 'plafonds du réel simplifié', prelevementsSociauxLMNP: 'prélèvements sociaux de la location meublée',
+  statutLoueurMeuble: 'loueur professionnel ou non', microBIC: 'micro-BIC', plusValueImmo: 'plus-value immobilière', lmp151septies: 'exonération des petites entreprises (loueur professionnel)',
+  cfeMinimum: 'cotisation minimum de CFE', cfeAcompte: 'acompte de CFE', das2: 'déclaration des honoraires (DAS2)', acomptesTVA: 'acomptes de TVA (régime simplifié)',
+  nuitsResidencePrincipale: 'nuits louées dans la résidence principale', mecenat: 'réduction d’impôt mécénat',
 };
 
 /**

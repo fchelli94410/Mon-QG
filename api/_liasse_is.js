@@ -5,6 +5,7 @@
 // (réintégrations, déductions, pertes d'avant) : config/<société>.json, bloc « liasse », car elles ne sont pas dans le FEC.
 // Montants calculés en centimes, cases rendues en euros arrondis. Un compte non classé ou un écart = signalé, jamais un zéro caché.
 import { LIASSE_IS, FISCALITE } from './_config.js';
+import { eurosFiscaux, millionsFiscaux, nombreFiscal, tauxFiscal, valeurFiscale } from './_fiscalite.js';
 import { impotSocietes, reporterDeficits } from './_societe_commun.js';
 import { ecartN1Societe } from './_ecart_n1.js'; // 06/12 (DC4) : écart N/N-1
 
@@ -214,11 +215,11 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   const totalRed = reds.reduce((t, r) => t + (typeof r.montant === 'number' ? Math.round(r.montant) : 0), 0);
   const imputees = Math.min(d2065.impot, totalRed);
   const acomptes = fiscal && typeof fiscal.acomptes === 'number' ? Math.round(fiscal.acomptes) : null;
-  if (acomptes === null) points.push({ titre: 'Acomptes d’impôt inconnus', detail: 'Saisir « acomptes » (versés dans l’année, 0 si l’impôt de l’an dernier était sous 3 000 €) : sans eux, le solde à payer n’est pas calculé.' });
+  if (acomptes === null) points.push({ titre: 'Acomptes d’impôt inconnus', detail: `Saisir « acomptes » (versés dans l’année, 0 si l’impôt de l’an dernier était sous ${eurosFiscaux('acomptesIS', 'seuil')}) : sans eux, le solde à payer n’est pas calculé.` });
   const d2572 = { impot: d2065.impot, reductions: reds, reductionsImputees: imputees, reductionsReportees: totalRed - imputees, acomptes, solde: acomptes === null ? null : d2065.impot - imputees - acomptes };
   const ecartRed = totalRed - euros(impotProduit);
   if (totalRed || impotProduit) controles.push({ nom: 'Réductions d’impôt saisies = compte 699', ok: ecartRed === 0, detail: ecartRed ? `écart ${ecartRed} € entre les réductions saisies et le compte 699` : '' });
-  if (rep.imposable > 0) points.push({ titre: 'Taux réduit de 15 %', detail: 'Pris sur les 42 500 premiers euros : la société doit être détenue à 75 % au moins par des personnes physiques et faire moins de 10 M€ de chiffre d’affaires.' });
+  if (rep.imposable > 0) points.push({ titre: `Taux réduit de ${tauxFiscal('impotSocietes', 'tauxReduit')}`, detail: `Pris sur les ${nombreFiscal('impotSocietes', 'plafondTauxReduit')} premiers euros : la société doit être détenue à ${tauxFiscal('impotSocietes', 'partPersonnesPhysiques')} au moins par des personnes physiques et faire moins de ${millionsFiscaux('impotSocietes', 'chiffreAffairesMax')} de chiffre d’affaires.` });
 
   // 2065 bis : cadre H (SARL : parts de chaque associé et sommes versées au gérant, comptes 644) et cadre G (distributions)
   const remun = euros(Object.entries(comptes).filter(([n]) => n.startsWith('644')).reduce((t, [, c]) => t + c.debit - c.credit, 0));
@@ -239,8 +240,8 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   // 2033-F (capital) et 2033-G (filiales) : lus dans la configuration de la société
   const F = societe && societe.capital ? societe.capital : null;
   const G = societe && societe.filiales ? societe.filiales : null;
-  if (!F) points.push({ titre: '2033-F à compléter', detail: 'Associés détenant 10 % ou plus du capital : à saisir dans la configuration (bloc « societe.capital »).' });
-  if (!G) points.push({ titre: '2033-G à compléter', detail: 'Sociétés détenues à 10 % ou plus : à saisir dans la configuration (bloc « societe.filiales »).' });
+  if (!F) points.push({ titre: '2033-F à compléter', detail: `Associés détenant ${tauxFiscal('formulairesRSI', 'partMinimum')} ou plus du capital : à saisir dans la configuration (bloc « societe.capital »).` });
+  if (!G) points.push({ titre: '2033-G à compléter', detail: `Sociétés détenues à ${tauxFiscal('formulairesRSI', 'partMinimum')} ou plus : à saisir dans la configuration (bloc « societe.filiales »).` });
 
   // 05/12 (audit 10, m1) : une balance ne donne que les soldes (ouverture, fin) : un achat et une cession de la même année
   // se compensent. Augmentations / diminutions (et dotations / reprises) = variations nettes → « à vérifier », jamais à recopier tel quel.
@@ -272,7 +273,8 @@ function avecEcartN1(r, cfg, an, { precedent = null, ...o } = {}) {
 /** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) @param {any} [tenue] comptaTenue (api/_ecritures.js) @param {{ entite?: string, precedent?: any, explications?: any[], raisonN1?: string | null, sansN1?: boolean }} [n1] */
 export function liasseSociete(cfg, an, fec, tenue = null, n1 = {}) {
   const r = liasseSocieteBrute(cfg, an, fec, tenue);
-  return n1.sansN1 ? r : avecEcartN1(r, cfg, an, n1);
+  const complet = n1.sansN1 ? r : avecEcartN1(r, cfg, an, n1);
+  return complet && complet.a ? { ...complet, seuil2033E: valeurFiscale('formulairesRSI', 'seuil2033E') } : complet; // 23/12 (action 53) : seuil écrit à l'écran, lu dans config/fiscalite.json
 }
 /** @param {any} cfg @param {number} an @param {any} fec @param {any} tenue */
 function liasseSocieteBrute(cfg, an, fec, tenue) {

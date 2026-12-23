@@ -335,6 +335,7 @@
   "api/_fermeture.js": "organisation",
   "api/_feuille.js": "partage",
   "api/_fiche_passage.js": "collecte",
+  "api/_fiscalite.js": "partage",
   "api/_fichiers_annees.js": "collecte",
   "api/_foncier.js": "partage",
   "api/_formats.js": "organisation",

@@ -3,6 +3,7 @@
 // Règles pures, sans réseau (tests/controles-compta.test.js). Montants de la liasse en centimes, cases de la 2042 en euros.
 
 import { SOCIETE_GERANT } from './_config.js';
+import { centimesFiscaux, eurosFiscaux, nombreFiscal, valeurFiscale } from './_fiscalite.js';
 const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
 /**
@@ -56,7 +57,7 @@ export function disparus3916(declaresPrec, comptes, an) {
     const actif = c && c.aDeclarer && (c.ouvert == null || c.ouvert <= an) && (c.clos == null || c.clos >= an);
     if (actif) return { code: '3916_suivi', nom: `${n} : déclaré en ${an - 1}, toujours sur la liste ${an}`, ok: true, bloquant: true };
     if (c && c.clos != null && c.clos < an && c.preuveCloture) return { code: '3916_clos', nom: `${n} : clos en ${c.clos} (preuve : ${c.preuveCloture})`, ok: true, bloquant: true };
-    return { code: '3916_disparu', nom: `${n} : déclaré en ${an - 1}, absent de ${an} sans preuve de clôture (amende ${c && c.crypto ? '750' : '1 500'} € si oublié)`, ok: false, bloquant: true };
+    return { code: '3916_disparu', nom: `${n} : déclaré en ${an - 1}, absent de ${an} sans preuve de clôture (amende ${eurosFiscaux('amendesComptesEtranger', c && c.crypto ? 'compteActifsNumeriques' : 'compteBancaire')} si oublié)`, ok: false, bloquant: true };
   });
 }
 
@@ -70,30 +71,32 @@ export function disparus3916(declaresPrec, comptes, an) {
  * @param {{ recettesMeublees: number, autresRevenusActivite?: number|null, autresRevenusAnPasse?: number|null, nuitsResidencePrincipale?: number|null, bienRP?: string, nuitsMax?: number, nuitsMaxConfirme?: boolean }} x
  *   recettes et revenus en centimes ; autresRevenusAnPasse : indication seulement (jamais utilisée pour trancher)
  */
-export const SEUIL_LMP = 2300000, NUITS_MAX = 120, NUITS_MARGE = 20, SEUIL_CFE = 500000;
+const NUITS_MARGE = 20; // alerte 20 nuits avant la limite : choix d'affichage, pas une loi
 export function controlesSeuils(x) {
   /** @type {{ code: string, nom: string, ok: boolean, bloquant: boolean, bien?: string }[]} */
   const res = [];
   const r = Number(x.recettesMeublees) || 0, autres = x.autresRevenusActivite == null ? null : Number(x.autresRevenusActivite);
-  if (r <= SEUIL_LMP) res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} ≤ 23 000 €`, ok: true, bloquant: true });
+  const lmp = eurosFiscaux('statutLoueurMeuble', 'seuilRecettes'); // jamais seuilAffiliation (cotisations sociales), même montant aujourd'hui
+  if (r <= centimesFiscaux('statutLoueurMeuble', 'seuilRecettes')) res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} ≤ ${lmp}`, ok: true, bloquant: true });
   else if (autres == null || !Number.isFinite(autres)) {
     const prec = x.autresRevenusAnPasse == null ? '' : ` ; l'an passé : ${euros(x.autresRevenusAnPasse)}${r > x.autresRevenusAnPasse ? ', les recettes les dépassent' : ''}`;
-    res.push({ code: 'lmp_a_verifier', nom: `Recettes meublées ${euros(r)} > 23 000 € : LMP impossible à exclure : renseigner les autres revenus d'activité du foyer de l'année (LMP si les recettes les dépassent${prec})`, ok: false, bloquant: true });
+    res.push({ code: 'lmp_a_verifier', nom: `Recettes meublées ${euros(r)} > ${lmp} : LMP impossible à exclure : renseigner les autres revenus d'activité du foyer de l'année (LMP si les recettes les dépassent${prec})`, ok: false, bloquant: true });
   }
-  else if (r > autres) res.push({ code: 'lmp', nom: `Passage en LMP : recettes meublées ${euros(r)} > 23 000 € et > autres revenus d'activité ${euros(autres)} (CGI art. 155, IV) : autre régime, ne pas déclarer en LMNP`, ok: false, bloquant: true });
-  else res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} > 23 000 € mais ≤ autres revenus d'activité ${euros(autres)}`, ok: true, bloquant: true });
+  else if (r > autres) res.push({ code: 'lmp', nom: `Passage en LMP : recettes meublées ${euros(r)} > ${lmp} et > autres revenus d'activité ${euros(autres)} (CGI art. 155, IV) : autre régime, ne pas déclarer en LMNP`, ok: false, bloquant: true });
+  else res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} > ${lmp} mais ≤ autres revenus d'activité ${euros(autres)}`, ok: true, bloquant: true });
   const bien = x.bienRP || 'la résidence principale', n = x.nuitsResidencePrincipale, avant = res.length;
-  const lu = Number(String(x.nuitsMax ?? '').trim()), max = String(x.nuitsMax ?? '').trim() !== '' && Number.isInteger(lu) && lu > 0 ? lu : NUITS_MAX, alerte = Math.max(0, max - NUITS_MARGE); // « 90 » écrit en texte = 90
-  const commune = x.nuitsMaxConfirme ? '' : ` ; à vérifier : la commune a-t-elle abaissé la limite à 90 nuits (loi du 19/11/2024) ?`;
+  const lu = Number(String(x.nuitsMax ?? '').trim()), max = String(x.nuitsMax ?? '').trim() !== '' && Number.isInteger(lu) && lu > 0 ? lu : valeurFiscale('nuitsResidencePrincipale', 'maximum'), alerte = Math.max(0, max - NUITS_MARGE); // « 90 » écrit en texte = 90
+  const commune = x.nuitsMaxConfirme ? '' : ` ; à vérifier : la commune a-t-elle abaissé la limite à ${nombreFiscal('nuitsResidencePrincipale', 'minimumCommune')} nuits (loi du 19/11/2024) ?`;
   if (n == null || String(n).trim() === '' || !Number.isFinite(Number(n))) res.push({ code: 'nuits_a_renseigner', nom: `${bien} : nombre de nuits louées de l'année à renseigner (${max} au plus${commune})`, ok: false, bloquant: false });
   else if (n > max) res.push({ code: 'nuits_depassees', nom: `${bien} : ${n} nuits louées, plus de ${max} pour la résidence principale`, ok: false, bloquant: true });
   else if (n > alerte) res.push({ code: 'nuits_alerte', nom: `${bien} : ${n} nuits louées, plus de ${alerte} (maximum ${max}${commune})`, ok: false, bloquant: false });
   else res.push({ code: 'nuits_ok', nom: `${bien} : ${n} nuits louées (${max} au plus${commune})`, ok: true, bloquant: true });
   res.slice(avant).forEach((c) => { c.bien = bien; });
   // CFE (L13) : cotisation minimum non due si recettes ≤ 5 000 € (CGI art. 1647 D, I) ; au-dessus, avis à prendre et charge à compter
-  if (r <= SEUIL_CFE) res.push({ code: 'cfe_exoneree', nom: `CFE : recettes ${euros(r)} ≤ 5 000 €, pas de cotisation minimum (CGI art. 1647 D)`, ok: true, bloquant: false });
+  const cfe = eurosFiscaux('cfeMinimum', 'seuilRecettes');
+  if (r <= centimesFiscaux('cfeMinimum', 'seuilRecettes')) res.push({ code: 'cfe_exoneree', nom: `CFE : recettes ${euros(r)} ≤ ${cfe}, pas de cotisation minimum (CGI art. 1647 D)`, ok: true, bloquant: false });
   // D106 (B7) : phrase sans signe « > » ; espace normale dans le montant (l'espace fine ne s'affichait pas)
-  else res.push({ code: 'cfe_due', nom: `CFE due : recettes de ${euros(r).replace(/\u202f/g, ' ')}, au-dessus du seuil de 5 000 € ; avis de l'année dans l'espace professionnel impots.gouv, à payer avant le 15/12`, ok: false, bloquant: false });
+  else res.push({ code: 'cfe_due', nom: `CFE due : recettes de ${euros(r).replace(/\u202f/g, ' ')}, au-dessus du seuil de ${cfe} ; avis de l'année dans l'espace professionnel impots.gouv, à payer avant le 15/12`, ok: false, bloquant: false });
   return res;
 }
 
