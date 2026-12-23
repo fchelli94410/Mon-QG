@@ -4,7 +4,7 @@
 //   POST ?op=papiers-a-valider { an, cle, champ, valeur } | { an, cle, inconnu: true } | { an, cle, champ: 'montant', sans_montant: true } (aucun montant sur ce papier) | { an, cle, annuler: true[, champ] } → réponse gardée, relue ; { an, suite: [...] } = plusieurs à la suite
 //   POST ?op=papiers-a-valider { an, terminer: true } → liens pièce ↔ banque recalculés avec les réponses
 //   GET  ?op=papier-image&an=&cle=[&page=]     → image de la page notée du papier, ou de la page demandée ; X-Pages = nombre de pages
-//        (jamais un fichier hors de cette liste)
+//        (jamais un fichier hors de cette liste) ; sans page : le ticket seul si deux lecteurs ont donné sa place (lot tickets-1)
 // Règles : compta/preuves/a-valider.js. Les réponses sont dans reponses-scans:<an>, posées sur les pièces à la lecture
 // (api/_compta_base.js › piecesDeLAnnee) : les fiches notées ne sont jamais réécrites. OneDrive n'est que lu.
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,9 @@ import { porteEcriture, enFile } from './_porte.js';
 import { estLocataire } from './_locataires.js';
 import { lireGroupe, LIBELLES_VENDEURS, piecesDeLAnnee, recalculerLiens } from './_compta_base.js';
 import { CLE_PLACE, CLE_SCAN } from './_compta_scans.js';
+import { lireMarques } from './_compta_places_tickets.js';
 import { motsDeBanque, vendeurDans } from '../compta/preuves/joindre.js';
+import { avecMarge, montrerTicket } from '../compta/preuves/place-ticket.js';
 import { CLE_REPONSES, cleReponse, enDoute, numeroSur, questionsDe, repondue, sansPreuve, valeurOk } from '../compta/preuves/a-valider.js';
 
 const LARGEUR = 1400, ENVOI_MAX = 4_000_000; // octets : l'hébergeur refuse une réponse au-delà de 4,5 Mo
@@ -25,8 +27,12 @@ const anOk = (/** @type {any} */ a) => (/^20\d\d$/.test(String(a)) ? Number(a) :
 const lesSansPreuve = async (depot, an, domaine = null) => (await piecesDeLAnnee(depot, an, domaine, { notees: true })).filter(sansPreuve).map((p) => ({ ...p, cle: cleReponse(p) })).filter((p, i, l) => l.findIndex((x) => x.cle === p.cle) === i);
 const lireReponses = async (/** @type {any} */ depot, /** @type {number} */ an) => { const x = await depot.etatLire(CLE_REPONSES + an); return x && x.reponses && typeof x.reponses === 'object' ? x.reponses : {}; };
 
-/** papiers de l'écran : ceux en doute, et tout papier déjà répondu (relecture 2g : une réponse reste visible et peut être rouverte) @param {any[]} pieces @param {any} reponses */
-const enQuestion = (pieces, reponses) => pieces.filter((p) => enDoute(p) || reponses[p.cle]);
+/** papiers de l'écran : ceux en doute, sauf un ticket lu pareil ou dit effacé par deux lecteurs (lot tickets-1), et tout papier déjà répondu, même en
+ * partie (relecture 2g : une réponse reste visible et peut être rouverte) @param {any} depot @param {any[]} pieces @param {any} reponses */
+async function enQuestion(depot, pieces, reponses) {
+  const vus = pieces.filter((p) => enDoute(p) || reponses[p.cle]), marques = await lireMarques(depot, vus.map((p) => String(p.empreinte_fichier)));
+  return { marques, pieces: vus.filter((p) => reponses[p.cle] || marques.get(p.cle)?.demander !== false) };
+}
 
 /** lignes de banque où chercher le paiement : celles de la société (année et suivante, déjà passées par le robot), sinon celles des biens @param {any} depot @param {number} an @param {string | null} domaine @param {any} [faits] */
 async function lignesDeBanque(depot, an, domaine, faits) {
@@ -42,7 +48,7 @@ async function lignesDeBanque(depot, an, domaine, faits) {
 /** papiers à valider d'une année @param {{ an: number, domaine?: string | null }} q @param {{ depot?: any, faits?: any }} [o] */
 export async function listePapiers({ an, domaine = null }, { depot = depotSupabase(), faits } = {}) {
   const [notees, reponses, lignes] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an), lignesDeBanque(depot, an, domaine, faits)]);
-  const pieces = enQuestion(notees, reponses), shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
+  const { pieces, marques } = await enQuestion(depot, notees, reponses), shas = [...new Set(pieces.map((p) => String(p.empreinte_fichier)))];
   /** @type {Map<string, any>} */ const lus = new Map();
   // par petits groupes : chaque valeur porte deux textes entiers
   for (let i = 0; i < shas.length; i += 20) for (const [k, v] of await lireGroupe(depot, shas.slice(i, i + 20).flatMap((s) => [CLE_SCAN + s, CLE_PLACE + s]))) lus.set(k, v);
@@ -50,7 +56,7 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
   const papiers = pieces.map((p) => {
     const mots = avec(motsCles(p.vendeur));
     const s = lus.get(CLE_SCAN + p.empreinte_fichier) || null, r = reponses[p.cle] || null;
-    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, numero: numeroSur(p, s), theme: p.theme || null, avoir: p.montant < 0 || p.type === 'avoir', note: { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null }, nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), pages: s ? s.pages1.length : null,
+    return { cle: p.cle, vendeur: p.vendeur || null, nom: p.nom, type: p.type, numero: numeroSur(p, s), theme: p.theme || null, avoir: p.montant < 0 || p.type === 'avoir', note: { montant: p.montant ? Math.abs(p.montant) : null, date: p.date || null }, nommees: mots.length ? lignes.flatMap((/** @type {any} */ l, /** @type {number} */ i) => (vendeurDans(mots, l.libelle) ? [i] : [])) : [], ...montrerTicket(questionsDe(p, s, lus.get(CLE_PLACE + p.empreinte_fichier) || null, r ? r.champs : []), p, lus.get(CLE_PLACE + p.empreinte_fichier) || null, marques.get(p.cle) || null, s), pages: s ? s.pages1.length : null,
       reponse: r ? { ...(r.montant === undefined ? {} : { montant: r.montant }), ...(r.date === undefined ? {} : { date: r.date }), ...(r.inconnu ? { inconnu: true } : {}), ...(r.sans_montant ? { sans_montant: true } : {}), complete: repondue(r) } : null };
   });
   return { an, papiers, banque: lignes.map((/** @type {any} */ l) => [l.date_achat || l.date, l.montant, l.libelle]) };
@@ -58,7 +64,7 @@ export async function listePapiers({ an, domaine = null }, { depot = depotSupaba
 
 /** nombre de papiers qui attendent une réponse @param {number} an @param {string | null} domaine @param {any} [depot] */
 export async function compterPapiers(an, domaine, depot = depotSupabase()) {
-  const [notees, reponses] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an)]), pieces = enQuestion(notees, reponses);
+  const [notees, reponses] = await Promise.all([lesSansPreuve(depot, an, domaine), lireReponses(depot, an)]), { pieces } = await enQuestion(depot, notees, reponses);
   const valides = pieces.filter((p) => repondue(reponses[p.cle])).length, sans = pieces.filter((p) => (reponses[p.cle] || {}).inconnu).length;
   return { an, attente: pieces.length - valides - sans, sans_reponse: sans, valides };
 }
@@ -117,8 +123,8 @@ function chargerPolices(GlobalFonts) {
   policesPretes = true;
 }
 
-/** image droite d'une page @param {Buffer} octets @param {string} type @param {number} page @param {number} deg @returns {Promise<{ type: string, octets: Buffer, pages: number }>} */
-export async function imageDePage(octets, type, page, deg) {
+/** image droite d'une page, ou d'une partie de la page d'un PDF (zone, avant redressement) @param {Buffer} octets @param {string} type @param {number} page @param {number} deg @param {number[] | null} [zone] @returns {Promise<{ type: string, octets: Buffer, pages: number }>} */
+export async function imageDePage(octets, type, page, deg, zone = null) {
   const pdf = octets.subarray(0, 5).toString('latin1') === '%PDF-';
   // photo : envoyée telle quelle, le navigateur la redresse d'après sa note d'orientation
   if (!pdf && /^image\/(jpeg|png|webp)$/.test(type) && octets.length <= ENVOI_MAX) return { type, octets, pages: 1 };
@@ -131,11 +137,11 @@ export async function imageDePage(octets, type, page, deg) {
     pages = doc.numPages;
     if (page > pages) throw new Error('page absente du papier');
     const largeur = (await doc.getPage(page)).getViewport({ scale: 1 }).width || 595;
-    source = Buffer.from(await renderPageAsImage(doc, page, { canvasImport: () => import('@napi-rs/canvas'), scale: Math.min(5, LARGEUR / largeur) }));
+    source = Buffer.from(await renderPageAsImage(doc, page, { canvasImport: () => import('@napi-rs/canvas'), scale: Math.min(5, LARGEUR / (largeur * (zone ? zone[2] - zone[0] : 1))) }));
   }
-  const img = await loadImage(source), k = Math.min(1, LARGEUR / img.width), l = Math.round(img.width * k), h = Math.round(img.height * k), couche = deg === 90 || deg === 270;
+  const img = await loadImage(source), [x0, y0, x1, y1] = pdf && zone ? zone : [0, 0, 1, 1], L = (x1 - x0) * img.width, H = (y1 - y0) * img.height, k = Math.min(1, LARGEUR / L), l = Math.round(L * k), h = Math.round(H * k), couche = deg === 90 || deg === 270;
   const c = createCanvas(couche ? h : l, couche ? l : h), x = c.getContext('2d');
-  x.translate(c.width / 2, c.height / 2); x.rotate((deg * Math.PI) / 180); x.drawImage(img, -l / 2, -h / 2, l, h);
+  x.translate(c.width / 2, c.height / 2); x.rotate((deg * Math.PI) / 180); x.drawImage(img, x0 * img.width, y0 * img.height, L, H, -l / 2, -h / 2, l, h);
   return { type: 'image/jpeg', octets: c.toBuffer('image/jpeg', 80), pages };
 }
 
@@ -146,11 +152,12 @@ export async function imageDuPapier(at, { an, cle, page: demandee = 0 }, { depot
   const fiche = (await depot.lire([p.fichier])).get(p.fichier);
   if (fiche && (estLocataire(fiche) || /^quarantaine/.test(String(fiche.erreur || '')))) return { erreur: 'papier protégé', statut: 403 };
   const sha = String(p.empreinte_fichier), lus = await lireGroupe(depot, [CLE_SCAN + sha, CLE_PLACE + sha]);
-  const place = lus.get(CLE_PLACE + sha), page = demandee || questionsDe(p, lus.get(CLE_SCAN + sha) || null, null).page || 1;
+  const m = demandee ? null : (await lireMarques(depot, [sha])).get(cle), zone = m && m.zone ? avecMarge(m.zone) : null;
+  const place = lus.get(CLE_PLACE + sha), page = demandee || (zone && m && m.page) || questionsDe(p, lus.get(CLE_SCAN + sha) || null, null).page || 1;
   const deg = ((place && place.pages) || []).find((/** @type {any} */ x) => x.page === page)?.deg || 0;
   const r = await f(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(p.fichier)}/content`, { headers: { Authorization: 'Bearer ' + at } });
   if (!r.ok) return { erreur: 'OneDrive a répondu ' + r.status, statut: 502 };
-  return imageDePage(Buffer.from(await r.arrayBuffer()), String(r.headers.get('content-type') || '').split(';')[0], page, deg);
+  return imageDePage(Buffer.from(await r.arrayBuffer()), String(r.headers.get('content-type') || '').split(';')[0], page, deg, zone);
 }
 
 /** Routes de l'écran @param {string} op @param {any} req @param {any} res @param {any} d */
