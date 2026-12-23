@@ -38,7 +38,9 @@ export async function sortieDuJour(auj, charger = () => import('../api/_agenda_c
     const sites = robots.map((r) => r.robot).filter((r) => r !== 'ohm');
     return { lignes, sites: sites.join(','), ohm: robots.some((r) => r.robot === 'ohm'), panne };
   } catch (e) {
-    const panne = `agenda de collecte en panne (${String((e && e.message) || e).replace(/[\r\n]+/g, ' ').slice(0, 200)}) : repli sur le passage fixe du ${JOUR_REPLI}`;
+    // journal public : le type de l'erreur, jamais son message (celui de JSON.parse recopie un morceau du fichier lu)
+    const type = e instanceof Error && ['SyntaxError', 'TypeError', 'RangeError', 'ReferenceError', 'Error'].includes(e.name) ? e.name : 'erreur';
+    const panne = `agenda de collecte en panne (${type}) : repli sur le passage fixe du ${JOUR_REPLI}`;
     const repli = Number(auj.slice(8, 10)) === JOUR_REPLI;
     return { lignes: [`::error::${panne}`], sites: repli ? 'tous' : '', ohm: repli, panne };
   }
