@@ -8,7 +8,9 @@ $ErrorActionPreference = 'Continue'
 $base = Join-Path $env:USERPROFILE 'IndexDocs\PJ Outlook'
 New-Item -ItemType Directory -Force $base | Out-Null
 try { $ol = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') } catch { $ol = New-Object -ComObject Outlook.Application }
-$ns = $ol.GetNamespace('MAPI')
+$ns = $null; if ($ol) { $ns = $ol.GetNamespace('MAPI') }
+# D483 : Outlook muet = etape en panne (code 1), pas une nuit reussie
+if (-not $ns) { "$(Get-Date -Format s) Outlook ne repond pas : aucune piece jointe lue"; exit 1 }
 $depuis = (Get-Date).AddDays(-$Jours).ToString('g', [Globalization.CultureInfo]::GetCultureInfo('fr-FR'))
 $ext = '\.(pdf|docx?|xlsx?|csv|zip|odt|ods|heic|jpe?g|png)$'
 $ignorer = '^(image\d*\.(png|jpe?g|gif)|ATT\d+\.(png|jpe?g)|logo|signature|outlook-)'

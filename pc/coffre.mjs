@@ -328,4 +328,4 @@ export function importer(auto = false, { chemins = cheminsTableau(), dossier = p
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (lanceIci && process.argv.includes('--ranger')) await ranger();
 if (lanceIci && process.argv.includes('--importer')) importer();
-if (lanceIci && process.argv.includes('--importer-auto')) importer(true);
+if (lanceIci && process.argv.includes('--importer-auto')) { const r = importer(true); if (r && r.status !== 0) process.exitCode = 1; } // D483 : un import raté se voit

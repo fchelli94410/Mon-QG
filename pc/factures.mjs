@@ -23,7 +23,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente, CAUSE, adresseCourte } from './seance.mjs';
-import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
+import { siteEnPanne, validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
 import { lireCoffre, caseNumero, saisieNouvelle, dateTapee, noterEssaye } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
@@ -32,7 +32,7 @@ import { garderSessions, sauverCookiesSession, lireCookiesSession } from './prof
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
 import { sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { bookingDemande, prendreBooking } from './site-booking.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
-import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
+import { prendreLiens, suivreFactures, prendreDirects } from './telecharger.mjs'; // D206
 import { finDeCompte } from '../api/_collecte_voyants.js'; import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -472,7 +472,7 @@ async function telecharger(page, s, b, fin) {
   }
   // D206 : clic, visionneuse, retour à la liste et factures derrière un lien : pc/telecharger.mjs
   const o = { log, pris, jour: JOUR, sortie: SORTIE, propre, max: MAX_PAR_SITE, attendre, ctx, domaines: s.domaines };
-  return s.lienFacture ? suivreFactures(page, s, b, fin, o) : prendreLiens(page, s, b, fin, o);
+  return s.lienDirect ? prendreDirects(page, s, b, fin, o) : s.lienFacture ? suivreFactures(page, s, b, fin, o) : prendreLiens(page, s, b, fin, o);
 }
 
 // --apprendre : pour chaque site à qui il manque une page, le robot se connecte seul et cherche les pages dans les liens
@@ -686,7 +686,7 @@ try {
   const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, etat: b.etat || undefined, ouverte: !b.erreur }])));
   const demande = prochaineDemande(demandes);
   ecrireBilan({ bilan, seance, demandeFranck: demande ? demande.texte : null, ...(onedrive ? { onedrive } : {}) });
-  log('Séance : ' + seance.texte);
+  log('Séance : ' + seance.texte); if (Object.values(bilan).some(siteEnPanne)) process.exitCode = 1; // D483 : Windows voit la panne
   if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
   log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));
   }

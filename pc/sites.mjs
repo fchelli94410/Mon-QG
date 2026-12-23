@@ -16,7 +16,7 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['attendu', 'attenduExport', 'cohote', 'comptetitres', 'pasPret', 'lectureSeule', 'rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
+const CHAMPS = ['attendu', 'attenduExport', 'cohote', 'comptetitres', 'pasPret', 'lectureSeule', 'rangement', 'telephone', 'titulaire', 'codeMail', 'parcours', 'parMail', 'sms', 'lienDocuments', 'lienFacture', 'lienDirect', 'n', 'id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source', 'qg', 'clavierVirtuel', 'identifiantMotif']; // qg (V8) : id du site dans Mon QG, si plusieurs sites y partagent le domaine ; identifiantMotif (D198) : forme exigée de l'identifiant du coffre (Free : fbx…)
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 // D94 (13/12/2026) : pavé de chiffres du site (Crédit Agricole). Noms exacts des boutons : suivant (après l'identifiant),
 // bouton (envoi du code), appareil (« sécuriser ce nouvel appareil » : validation sur le téléphone de Franck),
@@ -59,6 +59,8 @@ export function validerConfig(conf) {
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     if (s.lienFacture !== undefined) { const f = s.lienFacture || {}; try { if (!f.texte || INTERDIT.test(f.texte)) throw new Error(); new RegExp(f.texte, 'i'); } catch { pb.push(`${n} : motif lienFacture illisible ou interdit`); } if (!/^[a-z0-9.-]+\.[a-z]+$/.test(f.domaine || '')) pb.push(`${n} : domaine lienFacture illisible`); } // D206
+    // D483 : lienDirect = motif de l'adresse d'un PDF lue sans clic (Free) ; un seul groupe : le numéro de la facture, clé stable
+    if (s.lienDirect !== undefined) { try { if (typeof s.lienDirect !== 'string' || INTERDIT.test(s.lienDirect) || (new RegExp(`${s.lienDirect}|`).exec('') || []).length !== 2) throw new Error(); } catch { pb.push(`${n} : motif lienDirect illisible, interdit ou sans numéro`); } }
     for (const k of ['attendu', 'attenduExport']) if (s[k] !== undefined) { try { if (!String(s[k]).trim()) throw new Error(); new RegExp(s[k], 'i'); } catch { pb.push(`${n} : motif ${k} vide ou illisible`); } } // D286 : noms des documents déjà rangés
     if (s.cohote !== undefined && !(s.cohote && s.cohote.dossier && s.cohote.nom)) pb.push(`${n} : cohote = { dossier, nom }`); // D287
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
@@ -169,8 +171,9 @@ export function prochaineDemande(demandes = {}) {
   return { ...d, texte, enAttente: l.length - 1 };
 }
 
-// Adresse sans requête ni fragment (les jetons de session n'y restent jamais).
-export const sansRequete = (texte = '') => String(texte).replace(/(https?:\/\/[^\s?#;"'<>]+)[;?#][^\s"'<>]*/gi, '$1');
+// Adresse sans requête ni fragment (les jetons de session n'y restent jamais). D483 : adresses relatives aussi (Free met sa session dans « home.pl?id=…&idt=… »).
+export const sansRequete = (texte = '') => String(texte).replace(/(https?:\/\/[^\s?#;"'<>]+)[;?#][^\s"'<>]*/gi, '$1')
+  .replace(/(\.(?:pl|php\d?|html?|aspx?|jsp|cgi|do))[;?#][^\s"'<>]*/gi, '$1').replace(/[;?#][\w%.[\]-]+=[^\s"'<>]*/g, '');
 
 // Somme de Luhn (numéros de carte) : sert à ne pas prendre deux numéros de téléphone qui se suivent pour une carte.
 const luhn = (n) => { let s = 0; for (let i = 0; i < n.length; i++) { let c = Number(n[n.length - 1 - i]); if (i % 2) { c *= 2; if (c > 9) c -= 9; } s += c; } return s % 10 === 0; };
@@ -243,3 +246,10 @@ export function moisDuBouton(texte) {
 // (clavier virtuel) mais « Identifiant Client », « code secret », « clavier sonore ». Une page avec « déconnexion » est connectée.
 export const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte)
   && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in|identifiant client|code secret|mot de passe oubli|clavier (virtuel|sonore)|num[ée]ro client|code personnel|code d'acc[èe]s/i.test(texte);
+
+/**
+ * D483 (audit PC-2) : ce site est-il en panne (code de fin 1) ? Une attente de Franck (code, mot de passe, reconnexion), une prise pas
+ * encore faite par le robot ou une suite prévue au prochain passage ne sont pas des pannes. @param {{ erreur?: string, etat?: string }} b
+ */
+export const siteEnPanne = ({ erreur = '', etat = '' } = {}) => etat === 'erreur' || etat === ETATS.page
+  || (!!erreur && ![ETATS.code, ETATS.absent, 'reconnexion', 'par mail'].includes(etat) && !/^reconnexion|pas encore fait par le robot|la suite au prochain passage/.test(erreur));
