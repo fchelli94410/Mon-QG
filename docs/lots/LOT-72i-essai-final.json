@@ -1,0 +1,212 @@
+{
+  "lot": "72i-essai-final",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "cinq agents indépendants (a687ae203afcc5ab5, a181dffe9c853e7e8, a14870720e850d769, ac4d50e1f9e08a798, a1a6697489e43e2d7 pour le verdict)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : la part d'un avis de taxe foncière commun (règle lmnp-part-fonciere-lot) garde sa fraction exacte et son calcul, elle est lue en base au lieu du fichier public",
+  "tests_retires": "aucun retiré. tests/reglages-prives.test.js : 72a-9 permet la lecture directe de fin-lmnp.json, sauf « biens_a_part » ; tests/compta-lotA26-impots.test.js lit les parts posées par le jeu",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 72, « fini quand » de docs/FEUILLE-DE-ROUTE.md : « 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base ». Choix de l'utilisateur sur la carte du 23/12 (15 h 58) : « Oui, laisser mon nom » : son nom reste, ceux des autres non. Cette partie : les deux derniers montants et un prénom, trouvés par les relecteurs avant le code, et l'essai bloquant final",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1 et 72i-2, bloquants ; tests/reglages-prives.test.js, essai 72c-1 (quinze fichiers) ; deux lignes ajoutées en base. Son nom reste, choix de la carte du 23/12"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Tous les config/*.json d'aujourd'hui",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1 et 72i-2"
+      },
+      {
+        "cas": "Les mêmes fichiers avant l'étape 72 (perso, fci, chelsy, lmnp, commun, decisions-ecarts, tri)",
+        "fait": true,
+        "preuve": "essai lancé sur les réglages d'avant le lot 72a : 16 fichiers rouges, dont perso, fci, chelsy, lmnp, commun, decisions-ecarts et tri"
+      },
+      {
+        "cas": "Seuils de la loi (85 000 €, 3 000 €, 500 €) dans calendrier, fci, taxe-tva, decisions-compta",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1, liste PERMIS"
+      },
+      {
+        "cas": "Un vrai montant glissé dans une phrase déjà permise, ou à la place d'un seuil",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-4"
+      },
+      {
+        "cas": "Fichiers de barèmes officiels (fiscalite, taux-bce)",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1 (liste OFFICIELS) et 72i-2"
+      },
+      {
+        "cas": "Montant écrit « 4 321 » avec une espace fine, le même avec un point et deux décimales, « - 11,22 », « 12 CHF », « 42k »",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-3"
+      },
+      {
+        "cas": "Montant ou nom écrit dans une clé",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-3 et 72i-5"
+      },
+      {
+        "cas": "Expression de recherche avec {0,20}, \\d{3}",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-3"
+      },
+      {
+        "cas": "Phrase avec crochets sous une clé d'expression",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-3"
+      },
+      {
+        "cas": "Dates, années, pourcentages, versions 1.2.3, 27,94 %",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-3"
+      },
+      {
+        "cas": "Son prénom et son nom, seuls ou après « M »",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-5"
+      },
+      {
+        "cas": "Prénom courant d'une autre personne, en majuscules, avec ou sans accent",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-5"
+      },
+      {
+        "cas": "« Mme » ou « Maître » suivi d'un nom rare",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-5"
+      },
+      {
+        "cas": "Saint-Maurice, ST MAURICE, écrit aussi en expression",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-5"
+      },
+      {
+        "cas": "Rue André Benoît, abbé Pierre, Lydia, commerces au nom d'un prénom",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-2 (liste PRENOMS_PERMIS) et 72i-5"
+      },
+      {
+        "cas": "« Claude » (le logiciel)",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-5 ; dit en tête et dans les limites"
+      },
+      {
+        "cas": "Nom d'une personne connue par son empreinte, sans civilité",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-2 : empreintes lues, seize au moins"
+      },
+      {
+        "cas": "Exception devenue inutile, ou fichier renommé",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1 et 72i-2"
+      },
+      {
+        "cas": "Liste où une entrée est insérée avant une exception (l'indice change)",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1 : entrée désignée par son id, sinon par son rang exact ; vu en vrai à la fusion, une entrée insérée par un autre lot faisait rougir l'essai"
+      },
+      {
+        "cas": "Un autre fil ajoute un choix, une règle ou un fichier dans config/ pendant le lot",
+        "fait": true,
+        "preuve": "essai relancé après la dernière fusion de recette : vert"
+      },
+      {
+        "cas": "Part de Montévrain 2025, calculée dans l'appli avec le jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72i.test.js, essai 72i-6 ; réglage vidé plus vrai jeu égal au fichier d'avant"
+      },
+      {
+        "cas": "La même part sans le jeu (robot GitHub, PC, poste)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72i.test.js, essai 72i-6"
+      },
+      {
+        "cas": "Autre lecteur de fin-lmnp.json (25 fichiers)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-9 (liste « parts »)"
+      },
+      {
+        "cas": "Une part écrite plus tard pour 2026 en clair dans config/",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1"
+      },
+      {
+        "cas": "Année sans part, part recopiée d'une autre année",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js ; tests/reglages-prives-72i.test.js, essai 72i-6"
+      },
+      {
+        "cas": "Seuils de la loi collés dans les lignes de la 2031, seuils du greffe, tolérances d'écart (500 et 1 000), arrondi « 1 € », « 0 € », plafonds, exemples chiffrés de texte public",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1, liste PERMIS"
+      },
+      {
+        "cas": "Plafond de dépense d'une relecture (suivi.json) et part 88/315 (rapport de prix réduit)",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1, liste PERMIS"
+      },
+      {
+        "cas": "Nombres qui ne sont pas de l'argent (part en %, nuits maximum, port, ligne d'imprimé, taux de change, version)",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-1, liste PERMIS"
+      },
+      {
+        "cas": "Prénoms employés comme noms de commerces, en minuscules dans une expression",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-2 et 72i-5"
+      },
+      {
+        "cas": "« me », « dr », « m » en minuscules dans une phrase ; « Msel » (abréviation de « mensuel » dans un libellé)",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-2 : aucun faux positif sur les réglages actuels ; « me » seul en minuscules n'est pas une civilité, « mme » et « dr » suivis d'une majuscule le sont"
+      },
+      {
+        "cas": "Mail, pièce ou virement qui nomme le bien par ce prénom",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72i.test.js, essai 72i-7"
+      },
+      {
+        "cas": "Reconnaissance du bien sans le jeu (robots, PC)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72i.test.js, essai 72i-7"
+      },
+      {
+        "cas": "Part corrigée en base (nouvelle empreinte, fichier config/fin-lmnp.json inchangé)",
+        "fait": true,
+        "preuve": "tests/reglages-prives-72i.test.js, essai 72i-8"
+      },
+      {
+        "cas": "Prénom écrit avec une classe de caractères ou une lettre facultative dans une expression",
+        "fait": true,
+        "preuve": "tests/config-sans-montant.test.js, essai 72i-5"
+      },
+      {
+        "cas": "Nom d'une résidence, d'un commerce ou d'une salle qui ressemble à un nom de famille (motsLmnp, sansFacture)",
+        "fait": true,
+        "preuve": "relu un par un le 23/12 ; tests/config-sans-montant.test.js, essai 72i-2"
+      },
+      {
+        "cas": "Recette, maintenance de nuit et poste sans la clé",
+        "fait": true,
+        "preuve": "même résultat avec le vrai jeu et avec l'exemple ; 72i-1 à 72i-5 ne lisent aucun jeu"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/config-sans-montant.test.js, essai 72i-1 (JSON lu fichier par fichier) ; tests/reglages-prives.test.js, essai 72a-5, 72a-6",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/config-sans-montant.test.js, essai 72i-1 (plus de quarante réglages lus) et 72i-2 (empreintes lues) ; tests/reglages-prives.test.js, essai 72c-5 ; tests/reglages-prives-72i.test.js, essai 72i-6"
+    },
+    "tests": "Au commit 6045f405, vrai jeu : 8 652 réussis, 1 échec (IND1), 140 sautés ; exemple, sans la clé : 8 551 réussis, le même échec, 241 sautés. Échec corrigé (1ad9c71a, même contenu que le commit relu) ; essais touchés relancés avec les deux jeux, 0 échec. Écrans (8e126f24) : 157 réussis, 0 sauté.",
+    "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
+    "controle_en_ligne": "journal Vercel : « réglages privés : lus » avec quinze fichiers ; aucune erreur « réglage privé non lu » ni « impôts en panne » ; Classement suivant : case 244 de 2025 inchangée"
+  },
+  "base": "6d7cdbd680e7b9962773674e75519a8cd3ad914d",
+  "relu": "c2a8e9ff468a6b370c747cf51187025459147a33",
+  "rapport": "docs/lots/LOT-72i-essai-final-relecture.md",
+  "rapport_sha256": "3131ad073236c60127b3882161217bb64a547c53ff99e5f886e0ba84d6d2b4e4"
+}

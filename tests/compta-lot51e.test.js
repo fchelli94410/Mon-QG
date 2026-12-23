@@ -615,13 +615,126 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'taux × commission hors taxe, au centime',
       'une facture ne justifie qu\'une ligne',
       'bureaux : statut écrit à part',
-      'aucune règle d\'autoliquidation dans le réglage : rien n\'est comptabilisé'
+      'la liste des règles d\'autoliquidation est vide dans le réglage'
     ],
     sans_code: [
       'recettes de l\'année précédente au plus égales à 85 000 € et de l\'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ;',
       'Un chiffre lu seulement dans les comptes du cabinet ne prouve rien.',
       'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).',
       'non déductible, elle s\'ajoute à la charge.'
+    ],
+    hors_regle: []
+  },
+  'lmnp-compte-sur-piece': {
+    essais: [
+      'un devis, un contrat ou une attestation ne donne pas de compte de charge',
+      'un avis de taxe foncière va au 635120',
+      'un avis d\'impôt sans remarque, donc sans impôt nommé : attente',
+      'taxe foncière et taxe d\'habitation sur la même remarque : attente',
+      '« ce n\'est pas une taxe foncière » : attente',
+      'un appel de fonds va au 614000',
+      'une assurance du bien loué va au 616120',
+      'une assurance de prêt : attente',
+      'ligne classée par une règle d\'assurance de prêt : attente, même si la pièce ne le dit pas',
+      '« reconduction automatique » n\'est pas pris pour une assurance auto',
+      'une fourniture consommable va au 606300',
+      '500 € juste sont admis',
+      'au-dessus de 500 € : attente',
+      'deux pièces de 300 € payées ensemble : la dépense entière dépasse 500 €, attente',
+      'une prestation de ménage : attente',
+      'un meuble ou un équipement à petit prix : compte d\'attente',
+      'le compte choisi sur la pièce n\'est jamais « prouvé »',
+      'appel de fonds : la réserve dit les fonds de travaux et les gros travaux',
+      'appel de fonds sans période lue : réserve « période non lue »',
+      'période qui déborde sur l\'exercice suivant : réserve « période à répartir »',
+      'bien à quote-part : réserve « part privée à retirer »',
+      'biens à quote-part non fournis : réserve',
+      'nature hors liste : attente',
+      'bien non noté : attente',
+      'bien inconnu ou « commun » : attente',
+      'bien différent du dossier où la pièce est rangée : attente',
+      'pièce notée « à vérifier » à la lecture : attente',
+      'pièce datée de l\'exercice précédent : attente',
+      'pièce sans date : attente',
+      'période finie avant l\'exercice : attente',
+      'période commencée après l\'exercice : attente',
+      'montant de la pièce différent du montant payé : attente',
+      'montant de la pièce non vérifié : attente',
+      'pièce dans une autre devise : attente',
+      'crédit du même montant dans les jours qui suivent : attente',
+      'au-delà de 90 jours, le crédit n\'arrête plus la ligne',
+      'à 90 jours juste, le crédit arrête encore la ligne',
+      'deux pièces de comptes différents : la ligne entière en attente',
+      'montant relié par une lecture d\'image seulement : attente',
+      'verdict autre que « reliée » : attente',
+      'même identifiant de pièce présent deux fois : attente',
+      'pièce d\'une autre société : attente'
+    ],
+    sans_code: [
+      'fourniture d\'entretien consommable, ou petit outillage gardé par le loueur, dont la dépense entière est au plus de 500 € toutes taxes comprises (donc aussi hors taxes) → 6063.'
+    ],
+    hors_regle: [
+      'car la tolérance de 500 € vise les matériels et outillages et le mobilier de bureau, et exclut les biens dont l\'utilisation est l\'objet même de l\'activité ; aucun texte lu ne l\'étend aux meubles loués.',
+      'Aucun texte lu n\'impose d\'enregistrer au compte de charge avant la preuve complète : choix de présentation du brouillon, sans effet sur un résultat prouvé.'
+    ]
+  },
+  'lmnp-loyers-bruts-commissions': {
+    essais: [
+      'Airbnb : la commission est écrite en charge à part, le loyer n\'est pas réduit',
+      'Abritel : le brut et la commission sont écrits à part',
+      'Booking : les ventes et la commission de la facture sont écrites à part',
+      'Airbnb : frais non lus sur une réservation : ligne écartée, jamais une commission à zéro',
+      'le 467 de la plateforme reçoit le brut moins la commission',
+      'le versement en banque vient en déduction du 467 de la plateforme',
+      'Abritel : brut moins commission différent du paiement lu : ligne écartée',
+      'Airbnb : brut moins commission différent du montant imprimé : ligne écartée',
+      'une régularisation négative est écrite : 467 au crédit, loyer au débit',
+      'Airbnb : taxe non nulle à côté du loyer : réserve « peut-être comprise dans le brut »',
+      'taxe illisible : même réserve',
+      'Abritel : taxe non nulle : même réserve',
+      'Booking : la raison dit que la taxe n\'est pas lue sur la facture',
+      'Airbnb : écriture à la date de la ligne lue, pas à la fin du mois',
+      'Abritel : écriture à la date de la ligne lue, pas à la fin du mois',
+      'Booking : écriture au dernier jour du mois facturé',
+      'séjour entièrement passé l\'année d\'avant : pas écrit',
+      'séjour entièrement passé l\'année d\'après : pas écrit',
+      'départ le 1er janvier suivant : aucune nuit hors de l\'exercice, pas de réserve',
+      'un séjour déjà au 418 n\'est pas écrit une deuxième fois',
+      'une autre ligne de la même réservation n\'est pas écrite non plus',
+      'une régularisation de cette réservation reste écrite',
+      'séjour attendu au 418 mais jamais écrit : listé, pas écrit ici',
+      'la somme de résolution est écrite avec la réserve « loyer ou indemnité » ; son compte n\'est pas comparé',
+      'séjour commencé avant l\'exercice : réserve « nuits d\'un autre exercice »',
+      'séjour fini après l\'exercice : même réserve',
+      'séjour commencé avant la clôture, fini après et non écrit : produit manquant',
+      'Booking : facture d\'un mois où un séjour a commencé l\'année d\'avant : réserve',
+      'séjour absent du jeu des nuits : ses dates sont lues sur la ligne',
+      'séjours lus sur un autre export que les loyers : Airbnb et Abritel refusés',
+      'écritures de fin d\'année périmées : refusés',
+      'écritures de fin d\'année absentes : refusés',
+      'séjours à recevoir en erreur : refusés',
+      'séjours à recevoir d\'une autre année : refusés',
+      'versement de la plateforme déjà classé en recette : rien n\'est écrit',
+      'même refus quand la banque porte un autre nom de la plateforme',
+      'facture Booking reliée à un débit de banque : pas écrite',
+      'autre pièce Booking reliée à un débit : rien n\'est écrit',
+      'pièce reliée au vendeur non lu : rien n\'est écrit',
+      'pièces reliées non lues : rien n\'est écrit',
+      'document de la facture en double : pas écrite',
+      'même ligne présente deux fois : écartée',
+      'une ligne non écrite est listée avec sa raison',
+      'l\'écriture d\'une réservation Airbnb n\'est jamais « prouvée »',
+      'chaque reste est affiché pour son compte, avec son sens',
+      'le reste d\'une plateforme est montré avec ses causes possibles',
+      'un même compte pour deux biens est dit',
+      'la TVA des commissions est dite non calculée'
+    ],
+    sans_code: [
+      'La taxe de séjour n\'est jamais un loyer.',
+      'l\'exercice suivant, son extourne évite le double.',
+      'Tout reste « à prouver » tant que le versement n\'est pas rapproché au centime.',
+      'Le reste d\'un compte 467 est affiché avec ses causes possibles, jamais passé en charge ni en produit, jamais compensé avec celui d\'un autre intermédiaire ;',
+      'au bilan, un reste créditeur se présente en 468.'
     ],
     hors_regle: []
   }
@@ -640,7 +753,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 332, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 420, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
