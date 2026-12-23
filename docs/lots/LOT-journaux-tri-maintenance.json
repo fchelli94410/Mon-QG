@@ -1,0 +1,141 @@
+{
+ "lot": "journaux-tri-maintenance",
+ "objet": "Tri de secours, maintenance, chiffres prêts et agenda des robots : plus de texte privé dans les journaux publics de GitHub",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant aaac88324a843f244",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "748f1727e95320f130162ff396f8b6218a0844bc",
+ "relu": "3a868a2658010d970c93eec285cf2802ca32a9e0",
+ "rapport": "docs/lots/LOT-journaux-tri-maintenance-relecture.md",
+ "rapport_sha256": "80085f1e134f9f675c23da6a656d775ca22a862a475e1308bdcf9c987f09c6f2",
+ "fin": {
+  "points": [
+   {
+    "demande": "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : tri de secours, maintenance, chiffres prêts, agenda des robots",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout », tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte », tests/journaux-publics-robots.test.js « maintenance : bilan de Claude au Journal seulement », tests/journaux-publics-robots.test.js « chiffres préparés : états connus », tests/agenda-collecte.test.js « agenda en panne » ; aucun robot rallumé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Tri de secours : 12 mails, Claude rend 12 résultats",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte »"
+   },
+   {
+    "cas": "Tri de secours : 0 mail",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : nombre de mails entier » (« 0 ») ; condition du fichier inchangée"
+   },
+   {
+    "cas": "Question d'un mail avec accents, guillemets, retour à la ligne, apostrophe ou $(…)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte »"
+   },
+   {
+    "cas": "Fichier de l'action : tableau JSON de plusieurs messages, ou un message par ligne ; plusieurs messages « result »",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte »"
+   },
+   {
+    "cas": "Fichier absent, vide, coupé, sans result, structured_output absent ou qui n'est pas un objet avec une liste resultats",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte »"
+   },
+   {
+    "cas": "Claude échoue ou dépasse son temps (continue-on-error)",
+    "fait": true,
+    "preuve": "tri-claude.yml, condition « outcome == success » de l’étape gardée telle quelle ; pas jouable hors de GitHub"
+   },
+   {
+    "cas": "Dépôt répond ok: false, 500 avec un message privé, HTML, champs en texte",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+   },
+   {
+    "cas": "Liste des mails : nombre en texte privé, négatif, décimal, réponse sans le champ mails",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : nombre de mails entier »"
+   },
+   {
+    "cas": "Effacement final après un échec",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte » (ligne d’effacement, « if: always() »)"
+   },
+   {
+    "cas": "Maintenance : bilan.txt de Claude qui cite une erreur privée",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « maintenance : bilan de Claude au Journal seulement »"
+   },
+   {
+    "cas": "Maintenance : erreurs.json illisible, erreurs en texte ou en nombre",
+    "fait": true,
+    "preuve": "tests/reprise-robots.test.js « maintenance : liste des erreurs illisible » et tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+   },
+   {
+    "cas": "Maintenance : le Journal répond avec le titre et le résumé, ou refuse",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « maintenance : bilan de Claude au Journal seulement »"
+   },
+   {
+    "cas": "Maintenance : correction de Claude qui recopierait dans le code un texte d'erreur privé, ou le ferait sortir dans les tests rejoués ensuite",
+    "fait": false,
+    "raison": "Limite écrite dès la fiche : ce que Claude recopierait dans le code n'est pas vu par ce lot"
+   },
+   {
+    "cas": "Maintenance : fichier nouveau créé par Claude, au nom privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « maintenance : bilan de Claude au Journal seulement » (« git commit -q », phrase fixe)"
+   },
+   {
+    "cas": "Tri de secours ou maintenance relancé avec le débogage de GitHub",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tout robot de GitHub est classé »"
+   },
+   {
+    "cas": "Dépôt du tri ou Journal qui répond par une liste",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte » ; tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+   },
+   {
+    "cas": "Chiffres prêts : liste refusée avec un corps privé, liste vide, entrée avec un nom privé ou une année en texte",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chiffres préparés : états connus »"
+   },
+   {
+    "cas": "Chiffres prêts : une entité en panne, une incomplète, une réponse coupée",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chiffres préparés : états connus »"
+   },
+   {
+    "cas": "Agenda : configuration JSON cassée (Node recopie un morceau du fichier dans son message)",
+    "fait": true,
+    "preuve": "tests/agenda-collecte.test.js « agenda en panne »"
+   },
+   {
+    "cas": "Agenda : erreur qui n'est pas une Error, sans nom, ou au nom inventé",
+    "fait": true,
+    "preuve": "tests/agenda-collecte.test.js « agenda en panne »"
+   },
+   {
+    "cas": "Plantage de l'action de Claude avec un message d'erreur de l'API",
+    "fait": false,
+    "raison": "Limite écrite dès la fiche : message de l'action officielle, à lire au premier journal public"
+   },
+   {
+    "cas": "Nouveau fichier dans .github/workflows, classé nulle part",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « tout robot de GitHub est classé »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte »",
+   "service_sature": "tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte » (500, une seule fois) et tests/journaux-publics-robots.test.js « chiffres préparés : états connus » (un seul essai par calcul)",
+   "donnee_absente": "tests/journaux-publics-robots.test.js « tri de secours : nombre de mails entier » (champ absent) et tests/journaux-publics-robots.test.js « tri de secours : la lecture de Claude part exacte » (fichier absent)"
+  },
+  "tests": "Suite complète le 23/12/2026 sur 361cedd0 : 7212 tests réussis, 0 échec, 140 sautés comme avant ; eslint et tsc à 0 erreur. Puis second commit : tests/journaux-publics-robots.test.js en entier, 36 réussis, 0 échec ; la recette relance tout",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Robots coupés : au rallumage, sur feu vert du fil sécurité, premier journal public de chacun lu en entier"
+ }
+}

@@ -153,3 +153,8 @@ def voie_lente:
   {outil: (.domaine | if type == "string" and test("\\A[a-z]{2,12}\\z") then . else sur end)}
   + compteurs(["an", "pile", "lus", "fiches", "illisibles", "refusIA", "reprisesIA", "arretIA", "erreurs"])
   + {raisonsIA: (.raisonsIA | additionner(refus_ia)), raisonsErreurs: (.raisonsErreurs | additionner(motif_lent))};
+
+# Chiffres préparés (api/_chiffres_prets.js, etatPhoto) : état connu seulement, nombre de raisons, durée.
+def prets:
+  (.etat | if IN("sûr", "provisoire", "incomplet", "panne") then . else "état inconnu" end) as $e
+  | "\($e), \(.raisons | if type == "array" then length elif . == null then 0 else sur end) raison(s) (\(.ms | sur) ms)";

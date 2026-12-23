@@ -1,0 +1,109 @@
+{
+  "lot": "A-26-part",
+  "objet": "Part d'un lot loué meublé dans un avis de taxe foncière commun à plusieurs lots, prouvée année par année (action 26, case 244)",
+  "auteur": "fil « Prouver les impôts LMNP 2025 »",
+  "relecteur": "agents aafce704559d352a5, a6cfc40b47aea28f9 et a943ca363b96a00c5, indépendants",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "d735e5fe65e21d261fc81c2943efc94ed9e212c1",
+  "relu": "3b159839f2224720239633630995bf14f69906c3",
+  "rapport": "docs/lots/LOT-A-26-part-relecture.md",
+  "rapport_sha256": "4cdfdd6b3195b261346a0f624c73783957c5f5051ea8013040a2042a3f26c1a0",
+  "regles_comptables": [
+    "lmnp-part-fonciere-lot"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Montévrain : la part du studio dans l'avis de taxe foncière de 2025 passe en prouvé, une fois la fiche des impôts du lot lue, et entre dans la case 244",
+        "fait": true,
+        "preuve": "config/fin-lmnp.json › biens_a_part › parts › 2025 ; rejeu hors dépôt sur les avis de 2025 égal à l'attendu écrit d'avance ; en ligne : à lire après le passage du robot"
+      },
+      {
+        "demande": "Une part prouvée pour une année n'est jamais appliquée à une autre année",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « part d'une autre année : jamais reprise » et « config réelle », qui recopie la vraie entrée sous l'année suivante"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Avis de plusieurs lots, part de l'année écrite avec sa source, débit égal à l'avis",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « avis de plusieurs lots : à prouver sans part »"
+      },
+      {
+        "cas": "Même bien, exercice suivant, part écrite seulement pour l'année d'avant",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « part d'une autre année : jamais reprise »"
+      },
+      {
+        "cas": "Part de l'année écrite sans source, ou fraction non réduite, nulle ou plus grande que 1",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « part refusée : source absente, vide »"
+      },
+      {
+        "cas": "Avis de plusieurs lots dont le débit n'est pas égal à l'avis entier",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « bien à part : débit différent, usage mixte, plusieurs débits, demi-centime »"
+      },
+      {
+        "cas": "Bien à usage mixte avec une part écrite pour l'année",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « bien à part : débit différent, usage mixte, plusieurs débits, demi-centime »"
+      },
+      {
+        "cas": "Bien loué en entier, sans part écrite",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « taxe foncière d'un bien loué en entier »"
+      },
+      {
+        "cas": "Ancien champ sans année rempli, parts par année absentes ou vides",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « parts absentes ou mal formées »"
+      },
+      {
+        "cas": "Parts différentes écrites pour deux années ; exercice antérieur à la première part",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « part d'une autre année : jamais reprise »"
+      },
+      {
+        "cas": "Deux avis fonciers de numéros différents la même année pour le même bien à part",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « deux avis fonciers la même année »"
+      },
+      {
+        "cas": "Part écrite en taux décimal au lieu d'une fraction",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « part refusée : source absente, vide »"
+      },
+      {
+        "cas": "Source vide, faite d'espaces, ou qui n'écrit pas l'année de la part",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « part refusée : source absente, vide »"
+      },
+      {
+        "cas": "Avis à part payé en plusieurs débits dont la somme est égale à l'avis",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « bien à part : débit différent, usage mixte, plusieurs débits, demi-centime »"
+      },
+      {
+        "cas": "Part qui tombe à la demi-unité de centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, test « bien à part : débit différent, usage mixte, plusieurs débits, demi-centime »"
+      },
+      {
+        "cas": "Lecture des pièces : mêmes taxes et taux par ligne, valeur brute, dépendance louée avec le lot, lot loué toute l'année",
+        "fait": true,
+        "preuve": "lu à la main sur les pièces de l'année et écrit dans la source de config/fin-lmnp.json ; détail hors dépôt (attendu-a26-244.md)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : aucun service appelé ; avis illisible déjà couvert par les tests du lot A-26-impots",
+      "service_sature": "sans objet : calcul local, aucun appel réseau dans ce lot",
+      "donnee_absente": "tests/compta-lotA26-impots.test.js, test « parts absentes ou mal formées »"
+    },
+    "tests": "suite complète en 3 parts sur 5cfc1281 : 7403 réussis, 0 échec, 140 sautés ; syntaxe, eslint, tsc et les 7 autres contrôles à 0 ; après ce passage un seul test a changé (3b159839), relancé : 25 réussis, 0 échec",
+    "retour_arriere": "git revert du lot : la part redevient à prouver, rien d'écrit en base par ce lot",
+    "controle_en_ligne": "fin_lmnp.impots de 2025 après le passage du robot Classement : ligne du bien à part prouvée, total égal à l'attendu hors dépôt, bien à usage mixte et taxe d'habitation toujours à prouver"
+  }
+}
