@@ -229,3 +229,16 @@ test('58 : bibliothèque écrite dans deux sections = la version pas fixée est 
   const d = defautsOutils({ fiche: { outils_ajoutes: DIT }, fichier: 'package.json', lot: { dependencies: { lib: 'git+https://exemple.fr/lib.git' }, peerDependencies: { lib: '1.2.3' } }, verrou: null, nouveaux: ['lib'] });
   assert.match(d.join('\n'), /version/);
 });
+
+test('recette : bibliothèque en ligne retirée puis remise en « git+https », « * » ou « latest » = refusée ; remise en version bornée = rien ; ajoutée puis montée = dite une seule fois', () => {
+  for (const v of ['git+https://exemple.fr/a.git', '*', 'latest', '^1.1.0']) {
+    const r = nouveau({ 'package.json': paquet({ dependencies: { a: '^1.0.0' } }) });
+    r.commit({ 'package.json': paquet({ dependencies: {} }) });
+    const dit = r.finir(r.commit({ 'package.json': paquet({ dependencies: { a: v } }), 'tests/a.test.js': TROIS }));
+    if (v === '^1.1.0') assert.equal(dit, ''); else assert.match(dit, /package\.json : version de « a »/, v);
+  }
+  const r = nouveau({ 'package.json': paquet({ dependencies: {} }) });
+  r.commit({ 'package.json': paquet({ dependencies: { a: '1.0.0' } }) });
+  const dit = r.finir(r.commit({ 'package.json': paquet({ dependencies: { a: '*' } }), 'tests/a.test.js': TROIS }), { outils_ajoutes: DIT.map((x) => ({ ...x, nom: 'a' })) });
+  assert.equal(dit.split('version de « a »').length - 1, 1, dit);
+});

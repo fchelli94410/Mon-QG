@@ -464,7 +464,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
         const lot = lireJson('HEAD', f);
         if (!lot || Array.isArray(lot)) { dire(`${f} illisible : bibliothèques ajoutées pas contrôlables`); continue; }
         const ici = outilsDe(lot), enLigne = nomsDe(principale, f);
-        for (const m of defautsOutils({ fiche: r.l, fichier: f, lot, verrou: lireJson('HEAD', f.replace(/package\.json$/, 'package-lock.json')), nouveaux: [...neufs].filter((n) => ici.has(n) && !enLigne.has(n)), changes: [...changes].filter((n) => ici.has(n) && ici.get(n) !== enLigne.get(n)) })) dire(m);
+        // déjà en ligne, retirée puis remise dans le lot : une demande changée ; ajoutée par ce lot : déjà vue dans « nouveaux »
+        const demandes = [...new Set([...changes, ...neufs])].filter((n) => ici.has(n) && ici.get(n) !== enLigne.get(n) && (enLigne.has(n) || !neufs.has(n)));
+        for (const m of defautsOutils({ fiche: r.l, fichier: f, lot, verrou: lireJson('HEAD', f.replace(/package\.json$/, 'package-lock.json')), nouveaux: [...neufs].filter((n) => ici.has(n) && !enLigne.has(n)), changes: demandes })) dire(m);
       }
       if (plusLances.size) {
         const ici = lancesPar('HEAD');
