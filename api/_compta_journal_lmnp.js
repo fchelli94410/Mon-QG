@@ -22,6 +22,7 @@ import { aNouveauxDuFec } from '../compta/faits/journal.js';
 import { BIENS_LMNP, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js';
 import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-fin-annee.js';
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
+import { VERSION_JOURNAL_PRETS } from '../compta/preuves/journal-prets.js';
 import { lireDecisions } from '../compta/preuves/sans-justificatif.js';
 import { dotationsManquantes } from '../compta/preuves/fec-causes.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
@@ -41,7 +42,7 @@ export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `b
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
 /** versions du code qui a calculé le journal */
-const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES];
+const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */

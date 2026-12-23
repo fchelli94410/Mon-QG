@@ -175,6 +175,7 @@ test('classement.mjs compte un seul écart bloquant quand le rangement a échou�
 
 test('réglages embarqués en ligne : aucun module du serveur ne lit un fichier par createRequire(...)(\'...\'), que Vercel n\'embarque pas', () => {
   const lire = (/** @type {string} */ d) => readdirSync(new URL(d, import.meta.url), { recursive: true }).map(String).filter((f) => /\.js$/.test(f) || (!d.includes('compta') && f.endsWith('.mjs') && !f.includes('node_modules'))).map((f) => [d + f, readFileSync(new URL(d + f, import.meta.url), 'utf8')]);
-  const vus = [...lire('../api/'), ...lire('../compta/'), ...lire('../robots/'), ...lire('../pc/')]; // compta/*.mjs : robots seulement, jamais servis en ligne assert.ok(vus.length > 100);
+  const vus = [...lire('../api/'), ...lire('../compta/'), ...lire('../robots/'), ...lire('../pc/')]; // compta/*.mjs : robots seulement, jamais servis en ligne
+  assert.ok(vus.length > 100);
   assert.deepEqual(vus.filter(([, s]) => /createRequire\(import\.meta\.url\)\(/.test(s)).map(([f]) => f), []);
 });

@@ -213,14 +213,14 @@ test('toute raison du journal est rangée d\'un côté : une raison nouvelle doi
 
 test('accès : non connecté 401, robot de lecture 403, autre méthode 405, année illisible 400 ; rien lu en base', async () => {
   const m = await monde(); let lus = 0; const compte = new Proxy({}, { get: () => () => { lus++; return null; } }), x = { depot: compte, faits: compte };
-  const env = { ...process.env }; Object.assign(process.env, { APP_PASSWORD: 'essai-invente', NOTION_TOKEN: 'essai-invente', ROBOT_LECTURE: 'r'.repeat(40) });
+  const env = { ...process.env }, reglages = ['APP_PASSWORD', 'NOTION_TOKEN', 'ROBOT_LECTURE']; for (const k of reglages) process.env[k] = 'r'.repeat(40);
   try {
     const vrai = async (/** @type {any} */ headers, method = 'GET') => { /** @type {any} */ const res = { statusCode: 0, setHeader() {}, end() {} }; await opSansJustificatif({ url: `/api/home?op=sans-justificatif&an=${AN}`, method, headers }, res, { send, guard, ...x }); return res.statusCode; };
     assert.equal(await vrai({}), 401); assert.equal(await vrai({}, 'POST'), 401); const lecture = `qg_lecture=${createHmac('sha256', 'r'.repeat(40)).update('mon-qg-lecture-v1').digest('hex')}`; assert.equal(await vrai({ cookie: lecture }), 403);
     // par l'aiguillage de /api/home, personne connectée : c'est bien cette route qui répond
     let cookie = '', corps = ''; setSessionCookie({ setHeader: (/** @type {string} */ _n, /** @type {string} */ v) => { cookie = v.split(';')[0]; } });
     const res = { statusCode: 0, setHeader() {}, end(/** @type {string} */ c) { corps = c; } }; await home({ url: '/api/home?op=sans-justificatif&an=x', method: 'GET', headers: { cookie }, query: { op: 'sans-justificatif', an: 'x' } }, res); assert.equal(res.statusCode, 400); assert.equal(JSON.parse(corps).error, 'annee');
-  } finally { for (const k of ['APP_PASSWORD', 'NOTION_TOKEN', 'ROBOT_LECTURE']) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
+  } finally { for (const k of reglages) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
   for (const method of ['POST', 'PUT', 'DELETE', 'HEAD']) assert.equal((await m.appel({ method }, x)).s, 405);
   for (const q of ['', '&an=', '&an=31', '&an=2031x', '&an=1999', '&an=2101', '&an=2031&an=2030', '&an=+2031']) assert.equal((await m.appel({ url: `/api/home?op=sans-justificatif${q}` }, x)).s, 400, q);
   assert.equal(lus, 0);
