@@ -38,11 +38,18 @@
   </ol>
   <p class="intro">La clé est personnelle : ne la donne à personne. Si tu changes le mot de passe de l'appli, reviens ici recopier la nouvelle.</p>
 </main>
+<script src="/attente-max.js?v=1"></script>
 <script>
-fetch('/api/home?op=siri-cle', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+let tour = 0; // lot 49-1 : limite d'attente (attente-max.js) ; seule la dernière lecture demandée s'affiche
+function charger() {
+  const moi = ++tour;
+  QGAttente.suivre(fetch('/api/home?op=siri-cle', { credentials: 'same-origin', cache: 'no-store' }).then((r) => { if (r.status === 401) return {}; if (!r.ok) throw new Error(`Erreur ${r.status}`); return r.json(); }), charger).then((d) => {
+  if (moi !== tour) return;
   if (d && d.cle) { document.getElementById('cle').textContent = d.cle; document.getElementById('cle').dataset.val = d.cle; }
   else document.getElementById('cle').textContent = 'Ouvre d’abord Mon QG et connecte-toi, puis reviens sur cette page.';
-}).catch(() => { document.getElementById('cle').textContent = 'Clé indisponible : connecte-toi à Mon QG.'; });
+  }).catch(() => { if (moi === tour) document.getElementById('cle').textContent = 'Clé indisponible pour l’instant.'; });
+}
+charger();
 document.querySelector('[data-copie]').addEventListener('click', (e) => {
   const v = document.getElementById('cle').dataset.val; if (!v) return;
   navigator.clipboard.writeText(v).then(() => { e.target.textContent = 'Clé copiée'; });

@@ -1,0 +1,111 @@
+{
+  "lot": "74b-archive-societes",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a372cdff1afb7a4fb, a5a6a50afac61e967, a8999275c31545eb9",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : aucun chiffre ni choix comptable ; durée de conservation déjà écrite au lot 74a (C. com. L123-22, LPF L102 B)",
+  "fin": {
+    "points": [
+      {
+        "demande": "Chaque pièce liée a son empreinte et une copie archivée",
+        "fait": false,
+        "raison": "pièces notées 2025 archivées (219 sur 219, passage 51245078315) ; les documents des sociétés et les relevés le seront au premier passage après la mise en ligne de ce lot"
+      },
+      {
+        "demande": "Le test relit l'empreinte, 0 écart",
+        "fait": false,
+        "raison": "0 écart lu sur les 219 pièces notées ; à lire sur les 535 fichiers après la mise en ligne"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Une facture d'une société, citée par le classement de la société, jamais archivée",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-1, contenus inventés"
+      },
+      {
+        "cas": "Un relevé de banque cité par le journal de banque",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-1, contenus inventés"
+      },
+      {
+        "cas": "Le même document dans base-pieces et dans un jeu (20 en 2025), ou cité par plusieurs jeux",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-2 et 74b-10, contenus inventés"
+      },
+      {
+        "cas": "Un ancien jeu cite un document que le dernier jeu ne cite plus",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-2, contenus inventés"
+      },
+      {
+        "cas": "Un original supprimé puis redéposé à l'identique : la fiche doc:, jamais réécrite, garde l'ancien identifiant OneDrive",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-6 et 74b-12, contenus inventés"
+      },
+      {
+        "cas": "Le jeu cite d'autres empreintes (texte lu, réglages, autre jeu)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-3, contenus inventés"
+      },
+      {
+        "cas": "Une ligne reliée de société sans aucun document (14 virements internes en 2025)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-1 et 74b-4, contenus inventés"
+      },
+      {
+        "cas": "Un fichier Excel ou Word (19 en 2025)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-5, contenus inventés"
+      },
+      {
+        "cas": "Un export csv ou txt",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-5, contenus inventés"
+      },
+      {
+        "cas": "Une société n'a pas encore de classement pour l'exercice (2026 en cours)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-7 et 74b-11, contenus inventés"
+      },
+      {
+        "cas": "Le document cité est d'une autre année (contrat, tableau de prêt, statuts)",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-2 (tout document cité par un jeu de l'exercice), contenus inventés"
+      },
+      {
+        "cas": "Un fichier original a été modifié : nouvelle empreinte lue, ancienne copie présente",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-13, contenus inventés"
+      },
+      {
+        "cas": "Une copie du dossier n'est plus citée par rien",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-13 ; 74a-16 (aucun code de suppression), contenus inventés"
+      },
+      {
+        "cas": "Copie supprimée pendant que sa liste est gardée en mémoire",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74b-9, contenus inventés"
+      },
+      {
+        "cas": "Le journal du robot est public",
+        "fait": true,
+        "preuve": "tests/archive-pieces.test.js, essai 74a-14 ; le journal n'imprime que des nombres et des codes fixes, contenus inventés"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/archive-pieces.test.js, essai 74b-7 (jeu absent), contenus inventés",
+      "service_sature": "tests/archive-pieces.test.js, essai 74b-8 (base refusée) et 74a-9, contenus inventés",
+      "donnee_absente": "tests/archive-pieces.test.js, essai 74b-7, contenus inventés"
+    },
+    "tests": "suite complète le 23/12 : 7 739 réussis, 0 échec, 140 sautés (données chiffrées sans clé sur ce poste), puis un essai ajouté, 34 sur 34 ; types et style sans erreur",
+    "retour_arriere": "git revert du lot ; les copies déjà faites restent, non relues",
+    "controle_en_ligne": "lancer « Archive des pièces » sur 2025 : « copies relues justes 535 sur 535, 0 écart » (nombre à jour des passages de la nuit) ; recompter en SQL ; relancer une fois : aucune copie de plus"
+  },
+  "base": "7296ed9f3046f3ae14385de48b2d90ea5ca9da02",
+  "relu": "c6bc07eb1c74cff0e173646133ffa924ccf73fa4",
+  "rapport": "docs/lots/LOT-74b-archive-societes-relecture.md",
+  "rapport_sha256": "fa677bdd59149d891b7660daf323df55c8cbba76853ae17984cc6da0556ca19d"
+}

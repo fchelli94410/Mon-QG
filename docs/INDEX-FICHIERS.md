@@ -33,6 +33,7 @@
 | `compta/faits/taxe-tva.js` | Lot A-3a (21/12) : calcul pur du jeu « taxe-tva » (statuts « plateforme », « utilisateur » ou « a-prouver » avec la raison ; statut TVA contrôlé contre ses pièces, CGI art. 261 D 4° b ; contrôles 706 et 445) et ligne du journal du robot |
 | `compta/faits/releves-taxe.js` | Lot A-55-56 (22/12) : lecteurs purs du rapport de taxe de séjour d'Abritel et du récapitulatif mensuel des versements Booking (CSV), sans nom de voyageur ; ligne ou valeur illisible = fichier refusé |
 | `compta/faits/taxe-releves.js` | Lot A-55-56 : taxe de séjour jugée séjour par séjour (Abritel, Booking, autre profil Airbnb d'une conciergerie, séjours directs) ; « plateforme » seulement si tout est lu, sinon à prouver avec la raison |
+| `tests/e48-calc.test.js` | Lot e48-calc : comptes de chaque case (liasse-entite-17), preuve gardée sur chaque ligne du journal rangé, classement pièce + banque des écritures et des cases (données inventées) |
 | `tests/compta-lotA55-56.test.js` | Taxe de séjour par relevé de plateforme, franchise en base et TVA autoliquidée (données inventées) |
 | `api/_compta_acces.js` | Lot 9.1 (21/12, étape 9) : `opAutorisee(op, job_workflow_ref)`, fonction pure : quel workflow de main peut appeler quelle op de /api/compta (etat, journal, releves, pdf : les 3 robots compta ; gardecompta : compta-garde.yml seul) ; appelée par api/compta.js avant OneDrive et la base |
 | `api/_compta_archive.js` | Étape 74 (23/12), op archive : copie de sécurité OneDrive de chaque pièce notée d’un exercice (demandée à OneDrive, l’appli ne transporte rien), liens temporaires, note des copies relues justes (archive-pieces:<an>) ; rien n’est supprimé |
@@ -42,7 +43,7 @@
 | `api/_compta_garde.js` | Lot 9.1 (21/12, étape 9) : op gardecompta, lecture seule : modes version (VERCEL_GIT_COMMIT_SHA) et mesure (clés, octets, ms par préfixe de la base des faits, un appel par préfixe, plafond explicite = code « plafond ») ; réponse en schéma fermé contrôlé avant l'envoi |
 | `compta/garde/garde.mjs` | Lot 9.1 (21/12, étape 9) : robot « Garde compta » (mesure) : appelle gardecompta préfixe par préfixe ; journal public limité aux noms de la liste fermée, entiers et codes |
 | `tests/compta-garde.test.js` | Lot 9.1 (21/12) : tests de l'op gardecompta (schéma fermé, mesure sur stockageMemoire, plafond), de la table des accès aux ops compta et du journal du garde (données inventées) |
-| `tests/archive-pieces.test.js` | Étape 74 (23/12) : cas réels et pannes de docs/lancements/LOT-74a-archive.json, vrai robot et vraie appli contre un faux OneDrive (contenus inventés) |
+| `tests/archive-pieces.test.js` | Étape 74 (23/12) : cas réels et pannes de docs/lancements/LOT-74a-archive.json et LOT-74b-archive-societes.json, vrai robot et vraie appli contre un faux OneDrive (contenus inventés) |
 | `tests/compta-lotA4.test.js` | Lot A-4 (21/12) : lecteurs ligne par ligne des tableaux CA, LCL et LCL numérotés (différés, pauses, lignes ambiguës), intérêts de l'exercice par période, attribution des écritures 661, contrôle de la case 294, config 2025 des prêts (données inventées) |
 | `tests/compta-lotA4-relecture.test.js` | Lot A-4, corrections de la relecture (21/12) : lignes datées non reconnues = tableau illisible, lecteur unique des cases 156 et 294, mises en page réelles (réalisation, déblocage, échéances numérotées, colonnes situées sur la page, dernière échéance soldée), sens des causes d'écart, date de départ du nouveau prêt, version de la liasse (données inventées) |
 | `tests/compta-lotA4b.test.js` | Lot A-4b (21/12) : attestation d'intérêts de la banque lue (lecteur strict, OCR, version de lecture rangée), source des intérêts du prêt sans déduire la part du bien non prouvée ; raison sans pièce = « a-prouver » ; dates en double et 1re échéance non contrôlée = tableau illisible (données fictives) |
@@ -121,6 +122,8 @@
 | `tests/pointage-d322.test.js` | Test D322 : le BIC du bénéficiaire (« CHEZ: … ») ne donne jamais une piste LMNP, données fictives. |
 | `tests/papiers-a-toi-societes.test.js` | Tests D321 : demande mensuelle par société, rien écrit si panne, fermée seule, données fictives. |
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
+| `public/attente-max.js` | Lot 49-1 (23/12) : limite d'attente des écrans gardés : serveur muet depuis 20 s = bandeau « Réessayer », rien n'est coupé ni relancé tout seul |
+| `tests/ecrans-gardes.test.js` | Lot 49-1 (23/12) : chaque écran « gardée » de config/inventaire.json, dans un vrai navigateur : ouverture, serveur muet, « Réessayer », réponse tardive |
 | `public/a-toi.html` | D225 (15/12) : écran « À toi de faire » (/a-toi) : demandes ouvertes en 3 lignes, boutons « Y aller » et « C'est fait », compteur du mois |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/outils-cloud.sh` | C182 (21/12) : installe CodeGraph et graphify dans une discussion Claude du cloud et fait l'index et la carte du code (demandé par `CLAUDE.md` ; sans effet hors du cloud) |
@@ -536,6 +539,7 @@
 | `scripts/juge-restaure.mjs` | Étape 73 : rejoue le juge du journal de banque sur la base restaurée (locale seulement, lecture seule), à chaque sauvegarde, pour chaque année jugée ; rouge au moindre écart |
 | `scripts/tableau-nuit.mjs` | Action 69 : métriques 10 à 14 du tableau « travail pro », mesurées chaque nuit par le robot de sauvegarde sur la base restaurée (lecture seule), l'API GitHub et l'adresse de l'appli ; résumé du passage et annotation « tableau-nuit » |
 | `compta/preuves/tableau-nuit.js` | Action 69 : calcul des métriques 10 à 14 (mois rapprochés, journaux, pièces, régression, robots) et contrôle de la sortie publique |
+| `compta/preuves/preuve-case.js` | Lot e48-calc (23/12) : preuve pièce + banque de chaque case d'une liasse de société, écriture par écriture (banque + pièce, calcul, à prouver) et case par case (juste, par calcul, à 0 sans écriture, à prouver) ; fonctions pures, aucun écran |
 | `tests/tableau-nuit.test.js` | Action 69 : base juste verte, chaque panne rouge et nommée, rien de privé en sortie |
 | `compta/preuves/juge-restaure.js` | Étape 73 : choix des relevés de l'année et juge (fonctions du robot « Journal de banque ») sur les lignes relues ; journal sans montant ni libellé |
 | `tests/juge-restaure.test.js` | Étape 73 : base juste acceptée, chaque base abîmée refusée, vraie base refusée, essai sur une base Postgres jetable |
