@@ -480,7 +480,7 @@
   "compta/faits/facture-emise.js": "moteur",
   "compta/faits/factures.js": "moteur",
   "compta/faits/fait-enregistre.js": "a-brancher",
-  "compta/faits/fait-lu.js": "a-brancher",
+  "compta/faits/fait-lu.js": "moteur",
   "compta/faits/fec.js": "moteur",
   "compta/faits/frais-entite.js": "moteur",
   "compta/faits/gerant.js": "moteur",

@@ -8,7 +8,7 @@ import { clePiece } from './_verite.js';
 import { CLE_TEXTE } from './_compta_base.js';
 import { porteEcriture } from './_porte.js';
 import { cleFaitEnregistre, fusionnerLectures, memeValeur } from '../compta/faits/fait-enregistre.js';
-import { controlerLectureCitee, marquerColonnes } from '../compta/faits/fait-lu.js';
+import { colonnesSures, controlerLectureCitee, marquerColonnes } from '../compta/faits/fait-lu.js';
 
 const JOURNAUX = createRequire(import.meta.url)('../config/journal-entites.json');
 
@@ -34,7 +34,7 @@ export async function noterFaitLu(q, { base = stockageQgEtat(), porte = porteEcr
   const refus = [['A', a], ['B', b]].flatMap(([n, l]) => controlerLectureCitee(l, texte).map((x) => `lecture ${n} : ${x}`));
   if (refus.length) return { erreur: `rien rangé : ${refus.join(' ; ')}`.slice(0, 1500) };
   const ensemble = (/** @type {string} */ k) => [...new Set([a[k], b[k]].filter(Boolean))].join(' | ');
-  const fait = { ...f.fait, citations: marquerColonnes(f.fait.citations), texte_verifie: texte !== null,
+  const fait = { ...f.fait, citations: marquerColonnes(f.fait.citations), texte_verifie: texte !== null && colonnesSures(a, texte) && colonnesSures(b, texte),
     ...(ensemble('reste_a_prouver') ? { reste_a_prouver: ensemble('reste_a_prouver') } : {}), ...(ensemble('limite') ? { limite: ensemble('limite') } : {}) };
   const cle = /** @type {string} */ (cleFaitEnregistre({ entite: a.entite, exercice: a.exercice, sorte: a.sorte, empreinte: emp }));
   await porte();

@@ -174,7 +174,6 @@ test('outil déclaré : deux lectures exigées, une lecture vide donne une erreu
 test('relecture (GRAVE) : « | » ne coupe pas un nombre ; signe dit autrement ; approbation des comptes seulement ; case, numéro et reçu non signé', () => {
   const pv = (/** @type {any[]} */ ...x) => controle('pv-approbation', autre(x[0], x[1], x[2], x[3])), don = (/** @type {any[]} */ ...x) => controle('recu-don', autre(x[0], x[1], x[2], x[3]));
   assert.equal(phraseDansTexte('bénéfice de 2 | 12 345', 'bénéfice de 212 345', true), false);
-  assert.equal(phraseDansTexte('bénéfice de 2 | 12 345', 'bénéfice de 2 12 345', true), false);
   assert.equal(phraseDansTexte('note 2 | 12 345', 'note 2      12 345', true), true);
   for (const p of ['Résultat - | 12 345', 'Résultat -\n12 345', 'Résultat -  12 345', 'Résultat < 12 345 >', 'Résultat (  12 345)', 'résultat négatif de 12 345', 'résultat de moins 12 345']) assert.notEqual(pv('resultat_net', 1234500, p, '12 345'), '', p);
   assert.equal(pv('resultat_net', -1234500, 'résultat négatif de 12 345', '12 345'), '');
@@ -199,4 +198,28 @@ test('même fait renvoyé avec un nom ou un SIREN écrit autrement, lecteurs inv
   await w.noter({ a: lec('pv-approbation', 'un'), b: lec('pv-approbation', 'deux', sans) });
   assert.equal((await w.noter({ a: lec('pv-approbation', 'deux', sans), b: lec('pv-approbation', 'un') })).deja, true);
   await refuse(deux('recu-don', (/** @type {any} */ l) => { l.citations.push({ champ: { toString: 1 } }); }), /citation illisible/);
+});
+
+test('2e relecture (GRAVE) : texte de PDF à un seul espace : colonnes sûres retrouvées ; colonnes douteuses = rangé « texte non vérifié », jamais vérifié', async () => {
+  const t = 'Total general 60 000 10 000 50 000'; // inventé
+  assert.equal(phraseDansTexte('Total général 60 000 | 10 000 | 50 000', t, true), true);
+  assert.equal(phraseDansTexte('Total 1 000,50 | 100,00', 'total 1 000,50 100,00', true), true); // inventé
+  assert.deepEqual([false, true].map((large) => phraseDansTexte('Résultat 12 345 | 987', 'resultat 12 345 987', true, large)), [false, true]);
+  assert.equal(phraseDansTexte('bénéfice de 2 | 12 345', 'bénéfice de 212 345', true, true), false);
+  const phrases = (/** @type {string} */ r) => MODELES.plaquette.citations.map((/** @type {any} */ x) => (x.champ === 'resultat_net' ? r : x.phrase)).join(' ');
+  const lire = async (/** @type {string} */ p, /** @type {string} */ r) => (await monde({ texte: phrases(r) }).noter(deux('plaquette', autre('resultat_net', 1234500, p, '12 345')))).texte_verifie;
+  assert.equal(await lire('Résultat de l’exercice 12 345 | 9 876', 'Résultat de l’exercice 12 345 9 876'), true);
+  assert.equal(await lire('Résultat de l’exercice 12 345 | 987', 'Résultat de l’exercice 12 345 987'), false);
+});
+
+test('2e relecture : tournures courantes d’approbation, résultat affecté, signature vide, moins après le nombre', () => {
+  const pv = (/** @type {string} */ p) => controle('pv-approbation', autre('decision', 'approuve', p));
+  for (const p of ['approuve, tels qu’ils ont été présentés, les comptes annuels', 'approuve les opérations et les comptes', 'L’assemblée, sur proposition du gérant, approuve les comptes', 'Sur proposition du gérant, l’associé approuve les comptes']) assert.equal(pv(p), '', p);
+  for (const p of ['n’a pas, à la majorité requise, approuvé les comptes', 'approuve les comptes, résolution non adoptée', 'approuve, après avoir rejeté le rapport, les comptes']) assert.match(pv(p), /non affirmée/, p);
+  const r = (/** @type {string} */ p) => controle('pv-approbation', autre('resultat_net', 1234500, p, '12 345'));
+  assert.equal(r('le bénéfice de 12 345 euros, au compte report à nouveau'), '');
+  assert.match(r('bénéfice porté en report à nouveau : 12 345'), /autre valeur/);
+  assert.match(controle('recu-don', autre('signe', true, 'Date et signature')), /signature/);
+  assert.equal(controle('recu-don', autre('signe', true, 'Signature manuscrite')), '');
+  assert.equal(phraseDansTexte('Résultat 12 345', 'résultat 12 345   -', true), false);
 });

@@ -16,11 +16,12 @@ const TIRETS = '\\-\\u2010-\\u2015\\u2212';
 const ESPACE = ' \\u00a0\\u202f\\u2009';
 const MODES = /** @type {Record<string, RegExp>} */ ({ cheque: /\bcheque\b/, virement: /\bvirement\b/, especes: /\bespeces\b/, carte: /\bcarte\b/, prelevement: /\bprelevement\b/ });
 const PHRASE_MAX = 400;
+const sansIncise = (/** @type {string} */ s) => s.replace(/,[^,.;:]*,/g, ' '); // « n'a pas, à la majorité requise, approuvé » → « n'a pas approuvé »
 // phrase affirmative qui porte sur les comptes, et sur rien d'autre (« approuve les conventions » n'en est pas une)
-const APPROUVE = /\bapprouve(nt)?( (les|le|l|dans|leur|ensemble|integralite|sans|aucune|reserve|a|unanimite|expressement|bilan|inventaire|et|etats|financiers)){0,8} comptes\b|\bcomptes( annuels| sociaux)?( de l exercice( clos( le [a-z0-9 ]{6,20})?)?)? sont (expressement )?approuves\b/;
-const PAS_APPROUVE = /\bn approuve|\b(pas|non|jamais) (ete )?approuve|rejet|refus|projet|ordre du jour|\bsi\b|propos|demand|invit|souhait|\bavant que\b/;
+const APPROUVE = /\bapprouve(nt)?( (les|le|l|dans|leur|ensemble|integralite|sans|aucune|reserve|a|unanimite|expressement|bilan|inventaire|et|etats|financiers|operations|rapport|de|du|des|gestion)){0,10} comptes\b|\bcomptes( annuels| sociaux)?( de l exercice( clos( le [a-z0-9 ]{6,20})?)?)? sont (expressement )?approuves\b/;
+const PAS_APPROUVE = /\bn approuve|\b(pas|non|jamais) (ete )?approuve|\b(non|pas|ni) adopte|repouss|rejet|refus|projet|ordre du jour|\bsi\b|\bpropose(nt|r)?\b|demand|invit|souhait|\bavant que\b/;
 
-/** @typedef {{ genre: 'montant' | 'date' | 'nom' | 'siren' | 'decision' | 'mode' | 'articles' | 'signature', mot?: RegExp, sauf?: RegExp, signe?: boolean, entite?: boolean }} Regle */
+/** @typedef {{ genre: 'montant' | 'date' | 'nom' | 'siren' | 'decision' | 'mode' | 'articles' | 'signature', mot?: RegExp, sauf?: RegExp, avant?: RegExp, signe?: boolean, entite?: boolean }} Regle */
 const EXERCICE = /\bexercice\b|\bclos\b|\barretes?\b|\bperiode\b|\bdu\b.*\bau\b/;
 /** champs permis par sorte ; mot = mot attendu dans la phrase, sauf = mot qui désigne une autre ligne (texte normalisé) @type {Map<string, Record<string, Regle>>} */
 export const CHAMPS_PERMIS = new Map(Object.entries(/** @type {Record<string, Record<string, Regle>>} */ ({
@@ -34,7 +35,7 @@ export const CHAMPS_PERMIS = new Map(Object.entries(/** @type {Record<string, Re
   'pv-approbation': {
     denomination: { genre: 'nom', entite: true }, siren: { genre: 'siren' },
     exercice_du: { genre: 'date', mot: EXERCICE }, exercice_au: { genre: 'date', mot: EXERCICE },
-    resultat_net: { genre: 'montant', signe: true, mot: /\bresultat\b|\bbenefice\b|\bperte\b|\bdeficit\b/, sauf: /exploitation|avant impot|fiscal|financier|exceptionnel|courant|\bbrut\b|precedent|chiffre d affaires|report a nouveau|reserve/ },
+    resultat_net: { genre: 'montant', signe: true, mot: /\bresultat\b|\bbenefice\b|\bperte\b|\bdeficit\b/, sauf: /exploitation|avant impot|fiscal|financier|exceptionnel|courant|\bbrut\b|precedent|chiffre d affaires/, avant: /report a nouveau|reserve/ },
     date_decision: { genre: 'date', mot: /\bdecisions?\b|\bassemblee\b|\bseance\b|\bproces\b|\breunis?e?s?\b/, sauf: /convo|\bexercice\b|\bclos\b/ },
     decision: { genre: 'decision' },
   },
@@ -86,6 +87,7 @@ function erreurCitation(r, v, c, entite) {
   if (r.mot && !r.mot.test(p)) return 'la phrase citée ne nomme pas cette valeur';
   if (r.sauf && r.sauf.test(p)) return 'la phrase citée parle d\'une autre valeur';
   if (r.genre === 'montant') {
+    if (r.avant && r.avant.test(normaliserNom(c.phrase.slice(0, Math.max(0, c.phrase.indexOf(imprime)))))) return 'la phrase citée parle d\'une autre valeur';
     const b = bornes(c.phrase, imprime, true);
     if (b) return b;
     if (/\bmilliers\b|\bmillions\b|\bk ?€/.test(p)) return 'montant en milliers, en millions ou en pourcentage';
@@ -113,29 +115,32 @@ function erreurCitation(r, v, c, entite) {
     const s = String(v ?? '').replace(/\s/g, ''), b = bornes(c.phrase, imprime, false);
     return !/^\d{9}$/.test(s) ? 'SIREN illisible (9 chiffres)' : b || (imprime.replace(/\s/g, '') === s ? null : 'valeur déclarée ≠ valeur imprimée');
   }
-  if (r.genre === 'decision') return v === 'approuve' && !c.phrase.includes('?') && APPROUVE.test(p) && !PAS_APPROUVE.test(p) ? null : 'approbation des comptes non affirmée par la phrase citée';
+  if (r.genre === 'decision') return v === 'approuve' && !c.phrase.includes('?') && [p, normaliserNom(sansIncise(c.phrase))].some((x) => APPROUVE.test(x)) && ![p, normaliserNom(sansIncise(c.phrase))].some((x) => PAS_APPROUVE.test(x)) ? null : 'approbation des comptes non affirmée par la phrase citée';
   if (r.genre === 'mode') {
     const lus = Object.keys(MODES).filter((k) => MODES[k].test(p)); // plusieurs modes imprimés (cases à cocher) : lequel est coché ne se lit pas dans le texte
     return lus.length === 1 && lus[0] === v ? null : 'mode de versement non lu, ou plusieurs modes, dans la phrase citée';
   }
   if (r.genre === 'articles') return Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && /^\d{1,4}( bis| ter)?$/.test(x) && new RegExp(`(^|\\D)${x}(?! bis| ter|\\d)`).test(p)) ? null : 'article non lu dans la phrase citée';
-  return v === true && /\bsign|\bcachet\b|\btampon\b|\bparaphe/.test(p) && !/\bnon\b|\bpas\b|\bsans\b|\baucune?\b|absen|manqu/.test(p) ? null : 'signature : vrai seulement, avec ce qui est vu';
+  return v === true && /\bsignee?s?\b|\b(signature|cachet|tampon|paraphe)s?\b.*\b(vue?s?|presente?s?|apposee?s?|manuscrite?s?)\b/.test(p) && !/\bnon\b|\bpas\b|\bsans\b|\baucune?\b|absen|manqu/.test(p) ? null : 'signature : vrai seulement, avec ce qui est vu';
 }
 
-/** Phrase retrouvée dans le texte rangé : casse et accents ignorés, blancs libres entre les mots ; entre deux chiffres, un seul blanc au plus ; « | » entre deux chiffres = deux colonnes, donc deux blancs au moins ou une nouvelle ligne : un nombre n'est jamais recollé ni coupé. montant : le signe laissé dehors est refusé. @param {string} phrase @param {string} texte @param {boolean} [montant] */
-export function phraseDansTexte(phrase, texte, montant = false) {
+/** Deux nombres voisins qui ne peuvent pas en former un seul : centimes avant, plus de trois chiffres avant, ou groupe suivant qui n'a pas trois chiffres. @param {string} av @param {string} ap */
+const separes = (av, ap) => /,\d{2}$/.test(av) || /\d{4}$/.test(av) || !/^\d{3}(?!\d)/.test(ap);
+
+/** Phrase retrouvée dans le texte rangé : casse et accents ignorés, blancs libres entre les mots ; entre deux chiffres, un seul blanc au plus ; « | » entre deux chiffres = deux colonnes, donc séparées par un seul blanc (texte de PDF) si les deux nombres ne peuvent pas en faire un seul (« 60 000 | 10 000 »), sinon deux blancs ou une ligne. large : un seul blanc accepté même alors (« 12 345 | 987 » : colonnes douteuses, voir colonnesSures). montant : le signe laissé dehors est refusé. @param {string} phrase @param {string} texte @param {boolean} [montant] @param {boolean} [large] */
+export function phraseDansTexte(phrase, texte, montant = false, large = false) {
   const net = (/** @type {string} */ s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[\u2010-\u2015\u2212]/g, '-');
   const t = net(texte), car = [...net(phrase).replace(/\s+/g, ' ').replace(/ ?\| ?/g, '|').trim()];
   let re = '', avant = '';
   for (let i = 0; i < car.length; i++) {
     const c = car[i];
     if (c === ' ') continue;
-    if (c === '|') { re += /\d/.test(avant) && /\d/.test(car[i + 1] || '') ? '(?:\\s{2,}|\\s*[\\n\\t]\\s*)' : '\\s*'; avant = ''; continue; }
+    if (c === '|') { re += /\d/.test(avant) && /\d/.test(car[i + 1] || '') ? (large || separes(car.slice(0, i).join(''), car.slice(i + 1).join('')) ? '\\s+' : '(?:\\s{2,}|[\\n\\t])') : '\\s*'; avant = ''; continue; }
     if (avant) re += /\d/.test(avant) && /\d/.test(c) ? (car[i - 1] === ' ' ? ' ' : '') : '\\s*';
     re += c.replace(/[.*+?^${}()[\]\\/]/g, '\\$&'); avant = c;
   }
   if (!re) return false;
-  const debut = /^\d/.test(car[0]) ? `(?<![\\d.,${montant ? '\\-(<' : ''}] ?)` : '', fin = /\d/.test(car[car.length - 1]) ? `(?! ?\\d|[.,]\\d${montant ? '| ?-(?! ?[a-z])| ?>' : ''})` : '';
+  const debut = /^\d/.test(car[0]) ? `(?<![\\d.,${montant ? '\\-(<' : ''}] ?)` : '', fin = /\d/.test(car[car.length - 1]) ? `(?! ?\\d|[.,]\\d${montant ? '|[^\\S\\n]{0,6}-(?! ?[a-z])| ?>' : ''})` : '';
   return new RegExp(debut + re + fin).test(t);
 }
 
@@ -158,7 +163,7 @@ export function controlerLectureCitee(l, texte) {
     for (const c of miennes) {
       const r = erreurCitation(permis[k], v, c, String(l.entite ?? ''));
       if (r) e.push(`« ${k} » : ${r}`);
-      else if (texte !== null && permis[k].genre !== 'signature' && !phraseDansTexte(c.phrase, texte, permis[k].genre === 'montant')) e.push(`« ${k} » : phrase citée absente du texte du fichier`);
+      else if (texte !== null && permis[k].genre !== 'signature' && !phraseDansTexte(c.phrase, texte, permis[k].genre === 'montant', true)) e.push(`« ${k} » : phrase citée absente du texte du fichier`);
     }
   }
   // exercice de la clé = année des dates lues ; bilan équilibré
@@ -168,6 +173,9 @@ export function controlerLectureCitee(l, texte) {
   for (const k of ['reste_a_prouver', 'limite']) if (l[k] !== undefined && l[k] !== null && (typeof l[k] !== 'string' || l[k].length > 1000)) e.push(`« ${k} » : texte de 1000 caractères au plus`);
   return e;
 }
+
+/** toutes les phrases retrouvées avec des colonnes sûres (sinon le fait est « texte non vérifié ») @param {any} l @param {string} texte */
+export const colonnesSures = (l, texte) => l.citations.every((/** @type {any} */ c) => CHAMPS_PERMIS.get(l.sorte)?.[c.champ]?.genre === 'signature' || phraseDansTexte(c.phrase, texte, CHAMPS_PERMIS.get(l.sorte)?.[c.champ]?.genre === 'montant'));
 
 /** phrase où plusieurs montants sont imprimés : la colonne choisie reste à recouper @param {any[]} citations */
 export const marquerColonnes = (citations) => citations.map((c) => {
