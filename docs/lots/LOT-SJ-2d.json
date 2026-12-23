@@ -1,0 +1,199 @@
+{
+ "lot": "SJ-2d",
+ "objet": "Enregistrer ou annuler le choix de l'utilisateur sur une dépense sans justificatif",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "a95f403f50652299b, puis a28185291ee56547a",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ff657a058ab957bb3b5205f1d7208542193ba3ed",
+ "relu": "71bfb07ef5e1177d9ff18e38524a33105e813353",
+ "rapport": "docs/lots/LOT-SJ-2d-relecture.md",
+ "rapport_sha256": "2ddb91f8903080cec2348bcc3560fa231cc86c5805dd7b93e464ad34b9b3b8f6",
+ "regles_comptables": [
+  "lmnp-sans-justificatif"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans (« Valider sans justificatif », « Ne pas compter », « Annuler »)",
+    "fait": false,
+    "raison": "Pas encore : l'écran (lot SJ-3) n'est pas en ligne ; la route enregistre et annule déjà"
+   },
+   {
+    "demande": "Ce lot : enregistrer un choix, l'annuler ; une dépense à la fois. Le total le compte au prochain calcul du journal : chaque nuit pour les années jugées (2025 aujourd'hui) ; d'ici là la liste dit choix-a-calculer et tait les totaux",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « compter : valeurs de la base seules écrites, visible tout de suite, comptée à part après le calcul, prouvé inchangé » ; « annuler avant et après le calcul, changer d'avis : la dernière décision seule, historique complet ; annuler sans décision = rien écrit »"
+   },
+   {
+    "demande": "Hors de ce lot : l'écran (SJ-3) ; recalculer tout de suite (SJ-2e, mis de côté après deux refus : pouvait remplacer un journal juste par un moins bon) ; une année non jugée, dont le journal n'est pas refait la nuit : ses 409 durent jusqu'à un passage du robot « Classement » sur elle ; plusieurs dépenses en une demande ; regrouper les paiements pareils",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « une seule clé écrite : liasse, signature, versions et journal intacts ; journal du serveur sans montant, libellé ni ligne » ; « journal pas à jour, absent, en erreur ou sans réglages : enregistrer 409 avec son code, annuler possible »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Dépense sans facture : compter avec logement, nature et année, puis calcul de nuit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « compter : valeurs de la base seules écrites, visible tout de suite, comptée à part après le calcul, prouvé inchangé »"
+   },
+   {
+    "cas": "« Ne pas compter », puis calcul de nuit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « ne pas compter : ni logement, ni nature, ni année écrits, même envoyés ; pas-comptee, charges inchangées »"
+   },
+   {
+    "cas": "Annuler avant et après le calcul",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « annuler avant et après le calcul, changer d'avis : la dernière décision seule, historique complet ; annuler sans décision = rien écrit »"
+   },
+   {
+    "cas": "Changer d'avis : autre logement, ou compter puis ne pas compter",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « annuler avant et après le calcul, changer d'avis : la dernière décision seule, historique complet ; annuler sans décision = rien écrit »"
+   },
+   {
+    "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « double appui : même choix à une autre heure, ou recherche refaite à l'identique = deja, une seule ligne d'historique » ; « écriture ratée : réponse perdue = enregistré une fois ; vraie panne = 503, rien dit enregistré ; lecture ratée = 503 »"
+   },
+   {
+    "cas": "Annuler deux fois, ou annuler une ligne jamais tranchée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « annuler avant et après le calcul, changer d'avis : la dernière décision seule, historique complet ; annuler sans décision = rien écrit »"
+   },
+   {
+    "cas": "Corps avec un autre montant, une autre date, un autre libellé ou des champs en plus",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « compter : valeurs de la base seules écrites, visible tout de suite, comptée à part après le calcul, prouvé inchangé »"
+   },
+   {
+    "cas": "Ligne inconnue, crédit, ligne à facture reliée, ligne à compte fixe",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « ligne inconnue, crédit, hors de la liste, « constructor » : ligne-inconnue ; corps sans ligne lisible, deux actions ou aucune : demande-illisible, rien lu »"
+   },
+   {
+    "cas": "Remboursement possible, papier cité par le juge, achat de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « refus du juge : même code pour les deux choix ; impôt, part privée : ne pas compter reste permis » ; « test croisé : toute réponse possible acceptée ici est comptée par le juge, toute réponse refusée l'est aussi »"
+   },
+   {
+    "cas": "Impôt, part privée, même montant déjà en charge",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « refus du juge : même code pour les deux choix ; impôt, part privée : ne pas compter reste permis »"
+   },
+   {
+    "cas": "Nature « meuble », « autre », inconnue, ou fournitures au-dessus du plafond",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « nature, logement, année : refusés un à un, avec leur code »"
+   },
+   {
+    "cas": "Logement inconnu, partie commune, à part privée, ou différent de celui de la ligne",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « nature, logement, année : refusés un à un, avec leur code »"
+   },
+   {
+    "cas": "Année de la charge absente, en texte, ou autre que l'année ouverte",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « nature, logement, année : refusés un à un, avec leur code »"
+   },
+   {
+    "cas": "Mail au même montant ou document possible : vu absent, ou recherche refaite depuis l'affichage",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « mail au même montant ou document possible : la recherche du jour doit avoir été montrée »"
+   },
+   {
+    "cas": "Recherche pas finie ; recherche jamais faite pour la ligne",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « recherche pas finie : acceptée et écrite telle quelle ; jamais faite : compter refusé, ne pas compter accepté »"
+   },
+   {
+    "cas": "Deux appareils en même temps, lignes différentes",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « deux appareils en même temps : lignes différentes = les deux gardées ; même ligne = le dernier gagne, les deux dans l'historique »"
+   },
+   {
+    "cas": "Deux appareils en même temps, même ligne",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « deux appareils en même temps : lignes différentes = les deux gardées ; même ligne = le dernier gagne, les deux dans l'historique »"
+   },
+   {
+    "cas": "Clé des décisions ou historique d'une autre forme",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « clé ou historique d'une autre forme : 500, jamais écrasée, annuler compris ; la liste et le calcul le disent aussi »"
+   },
+   {
+    "cas": "Banque ou papiers refaits depuis le calcul du journal",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « journal pas à jour, absent, en erreur ou sans réglages : enregistrer 409 avec son code, annuler possible »"
+   },
+   {
+    "cas": "Facture retrouvée après une validation, puis passage de nuit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « facture citée ou charge ailleurs après la validation : refusée au calcul suivant, hors des totaux, visible et annulable »"
+   },
+   {
+    "cas": "Journal en erreur ou absent, année non jugée (2026 aujourd'hui)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « journal pas à jour, absent, en erreur ou sans réglages : enregistrer 409 avec son code, annuler possible »"
+   },
+   {
+    "cas": "Un choix arrive pendant le calcul de nuit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « choix arrivé pendant le calcul de nuit : gardé, jamais dit à jour sans lui »"
+   },
+   {
+    "cas": "Choix enregistré, journal pas encore recalculé",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « compter : valeurs de la base seules écrites, visible tout de suite, comptée à part après le calcul, prouvé inchangé »"
+   },
+   {
+    "cas": "Robot, session de lecture, robot d'écran, jeton de service, personne non connectée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « accès : personne connectée seulement ; robot, session de lecture, jeton de service et inconnu = 401, rien lu ; aiguillage de /api/home »"
+   },
+   {
+    "cas": "Deux actions dans un corps, aucune, corps vide ou tableau",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « ligne inconnue, crédit, hors de la liste, « constructor » : ligne-inconnue ; corps sans ligne lisible, deux actions ou aucune : demande-illisible, rien lu »"
+   },
+   {
+    "cas": "Réglages d'une autre personne sans bloc sans_justificatif",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « journal pas à jour, absent, en erreur ou sans réglages : enregistrer 409 avec son code, annuler possible »"
+   },
+   {
+    "cas": "Année close ou déclarée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « une seule clé écrite : liasse, signature, versions et journal intacts ; journal du serveur sans montant, libellé ni ligne »"
+   },
+   {
+    "cas": "Ligne « constructor », nombre, ou absente du corps",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « ligne inconnue, crédit, hors de la liste, « constructor » : ligne-inconnue ; corps sans ligne lisible, deux actions ou aucune : demande-illisible, rien lu »"
+   },
+   {
+    "cas": "Mail au même montant trouvé après la validation",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « mail trouvé après la validation : décision gardée, recherche du jour rendue avec elle ; revalidée = réécrite, vue »"
+   },
+   {
+    "cas": "Une autre entrée change entre le choix et le calcul (charge d'un gérant au même montant)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « facture citée ou charge ailleurs après la validation : refusée au calcul suivant, hors des totaux, visible et annulable »"
+   },
+   {
+    "cas": "Clé toujours changée par d'autres pendant nos essais",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-4.test.js : « clé toujours changée par d'autres : cinq essais, puis 503, rien écrit par nous »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-4.test.js : « ligne inconnue, crédit, hors de la liste, « constructor » : ligne-inconnue ; corps sans ligne lisible, deux actions ou aucune : demande-illisible, rien lu » ; « clé ou historique d'une autre forme : 500, jamais écrasée, annuler compris ; la liste et le calcul le disent aussi »",
+   "service_sature": "tests/sans-justificatif-4.test.js : « écriture ratée : réponse perdue = enregistré une fois ; vraie panne = 503, rien dit enregistré ; lecture ratée = 503 » ; « clé toujours changée par d'autres : cinq essais, puis 503, rien écrit par nous »",
+   "donnee_absente": "tests/sans-justificatif-4.test.js : « sauvegarde trop vieille ou invérifiable : 423, rien lu ni écrit, annuler compris » ; « journal pas à jour, absent, en erreur ou sans réglages : enregistrer 409 avec son code, annuler possible »"
+  },
+  "tests": "npm test sur 60e0ae0 (lot relu, fusionné avec SJ-2a, b et c) : 8 546 tests, 8 345 réussis, 0 échec, 201 sautés (navigateur et base absents ici, joués en recette). Après fusion de la recette du 23/12 : tests des dépenses sans justificatif, du journal, des interdits et des lots fusionnés, 0 échec.",
+  "retour_arriere": "git revert ; la clé sans-justificatif:<an> garde les choix et leur historique, lus par le journal comme avant",
+  "controle_en_ligne": "sans rien écrire : envoi sans connexion = 401 ; sans-justificatif:2025 toujours absente ; le premier vrai choix sera celui de l'utilisateur"
+ }
+}
