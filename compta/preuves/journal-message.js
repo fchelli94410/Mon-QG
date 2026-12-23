@@ -14,7 +14,7 @@ export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-a
   'conciergerie-en-erreur', 'conciergerie-refusees', 'conciergerie-incompletes', 'conciergerie-solde-inattendu',
   // compta/preuves/journal-lmnp.js
   'aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double', 'classement-en-trop',
-  'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
+  'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'attente-incoherente', 'charges-incoherentes', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
   'a-nouveaux-non-fournis', 'dettes-ou-creances-ouvertes', 'ecritures-de-fin-d-annee-non-fournies', 'achats-de-decembre-non-lus', 'operations-hors-comptes-suivis-non-lues', 'validation-dans-un-autre-lot',
   // compta/preuves/fec-comptes.js
   'journal-brouillon', 'raisons-du-journal', 'ecarts-sans-cause', 'ecarts-a-prouver', 'causes-refusees', 'causes-non-calculees', 'annulations-refusees', 'lignes-retirees-a-prouver', 'dates-eloignees']);

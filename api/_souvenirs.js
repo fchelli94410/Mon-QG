@@ -106,9 +106,9 @@ export async function etatEcrireSi(k, valeur, majLue) {
 export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'];
 export const SOURCES_DEFAUT = SOURCES.filter((s) => s !== 'mail_pub');
 // « jusqu'au 17/11 » = toute la journée du 17/11 (une date seule valait minuit : la journée était perdue)
-const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
+export const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
 const tropLong = (e) => /57014|statement timeout/.test(String(e && e.message));
-const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est sont pour par sur dans avec sans pas plus que qui quoi ce cette ces mon ma mes ton ta tes son sa ses as tu il elle on nous vous ils elles fait faire prêt prête début fin voir être avoir'.split(' '));
+export const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est sont pour par sur dans avec sans pas plus que qui quoi ce cette ces mon ma mes ton ta tes son sa ses as tu il elle on nous vous ils elles fait faire prêt prête début fin voir être avoir'.split(' '));
 // mots les plus parlants d'une phrase (noms, lieux, numéros) : 3, puis 2, puis 1 ; jamais deux fois la même liste
 export function motsForts(q) {
   const mots = [...new Set(String(q).toLowerCase().replace(/[«»"“”'’?!.,;:()\[\]📌📝🧵↩·…-]/g, ' ').split(/\s+/))]
@@ -244,7 +244,7 @@ async function graph(at, url, headers = {}) {
   return r.json();
 }
 export const DOSSIERS_CONNUS = ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']; // noms fixes d'Outlook
-async function dossiersMail(at) {
+export async function dossiersMail(at) {
   const out = {};
   for (const k of DOSSIERS_CONNUS) {
     const f = await graph(at, `/me/mailFolders/${k}?$select=id,displayName`).catch(() => null);

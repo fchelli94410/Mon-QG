@@ -38,11 +38,13 @@ const un = (d = {}, o = {}, { m = -3490, u = {}, l = {}, avec = [], v = null } =
 };
 const compte = (r, num, reserve) => { assert.equal(r.x.compte, num); assert.equal(r.x.statut, 'a-prouver', 'jamais prouvé'); assert.match(r.x.raison, /^sans justificatif : validé par l'utilisateur/); assert.deepEqual(r.s.refusees, []); assert.equal(r.s.comptees.length, 1); if (reserve) assert.match(r.x.raison, reserve); };
 const refuse = (r, code, num = ATTENTE) => { assert.deepEqual(r.s.refusees, [{ ligne: r.id, code }]); assert.deepEqual([r.s.comptees, r.s.non_comptees, r.s.total], [[], [], 0]); assert.equal(r.x.compte, num); assert.doesNotMatch(String(r.x.raison), /validé par l'utilisateur/); };
+/** ce que le juge des décisions rend ; liste à trancher et chiffres : sans-justificatif-2.test.js */
+const choix = ({ comptees, total, non_comptees, refusees }) => ({ comptees, total, non_comptees, refusees });
 const nombre = (j, code) => { const x = j.raisons.find((y) => y.code === code); return x ? x.nombre : 0; };
 
 test('achat validé : compté TTC au compte de la nature, à part, jamais prouvé ; l\'attente baisse d\'autant', () => {
   const sans = un(null), r = un(); compte(r, '606300'); assert.equal(r.x.debit, 3490);
-  assert.deepEqual(r.s, { comptees: [{ source: r.id, compte: '606300', montant: 3490 }], total: 3490, non_comptees: [], refusees: [] });
+  assert.deepEqual(choix(r.s), { comptees: [{ source: r.id, compte: '606300', montant: 3490 }], total: 3490, non_comptees: [], refusees: [] });
   assert.equal(sans.j.balance[ATTENTE].solde, 3490); assert.equal(r.j.balance[ATTENTE], undefined); assert.equal(r.j.balance['606300'].statut, 'a-prouver');
   assert.equal(nombre(r.j, 'sans-justificatif'), 1); assert.equal(nombre(r.j, 'lignes-a-prouver'), nombre(sans.j, 'lignes-a-prouver') - 1); assert.equal(r.j.controles.a_prouver.length, sans.j.controles.a_prouver.length);
   assert.equal(r.j.compteurs.sans_justificatif, 1); assert.equal(r.j.controles.equilibre, true);
@@ -123,7 +125,7 @@ test('nature : meuble, autre, inconnue, absente ; plafond ; prêt, impôt par la
 
 test('« ne pas compter » : compte de l\'exploitant, aucune charge, nature et logement inutiles ; rien d\'autre ne bouge', () => {
   const r = un({ choix: 'ne-pas-compter', bien: undefined, nature: undefined, annee_charge: undefined }), sans = un(null);
-  assert.equal(r.x.compte, EXPLOITANT); assert.equal(r.x.statut, 'a-prouver'); assert.deepEqual(r.s, { comptees: [], total: 0, non_comptees: [{ source: r.id, montant: 3490 }], refusees: [] });
+  assert.equal(r.x.compte, EXPLOITANT); assert.equal(r.x.statut, 'a-prouver'); assert.deepEqual(choix(r.s), { comptees: [], total: 0, non_comptees: [{ source: r.id, montant: 3490 }], refusees: [] });
   assert.ok(!Object.keys(r.j.balance).some((c) => /^6/.test(c))); assert.equal(nombre(r.j, 'sans-justificatif'), 1); assert.equal(sans.x.compte, ATTENTE);
 });
 
@@ -160,7 +162,7 @@ test('réglages absents : journal comme avant, décision refusée ; réglages ma
 
 test('aucune décision, ou liste vide : écritures, balance et empreinte identiques', () => {
   const l = L(1, -3490), u = U(l), a = J([l], [u], undefined), b = J([l], [u], {});
-  for (const k of ['ecritures', 'balance', 'empreinte', 'raisons', 'listes']) assert.deepEqual(a[k], b[k]); assert.deepEqual(a.sans_justificatif, { comptees: [], total: 0, non_comptees: [], refusees: [] }); assert.equal(nombre(a, 'sans-justificatif'), 0);
+  for (const k of ['ecritures', 'balance', 'empreinte', 'raisons', 'listes']) assert.deepEqual(a[k], b[k]); assert.deepEqual(choix(a.sans_justificatif), { comptees: [], total: 0, non_comptees: [], refusees: [] }); assert.equal(nombre(a, 'sans-justificatif'), 0);
 });
 
 test('lecture des décisions : absente = aucune ; autre version, forme ou choix inconnu = illisible, jamais « zéro décision »', () => {

@@ -9,6 +9,7 @@ import { fenetreDuNom, horsAnneeFichier, jugerPieces, montantsDExport, montantsD
 import { extDe, jugerPiecesJointes, lirePieceJointe, porteMontant } from './pj.js';
 import { montantsDuMail, requetesMails } from '../../api/_compta_mails.js';
 import { causesNonRangement, cleFouille, cleLecture, clePJ, ID_ONEDRIVE, sha256 } from './cache-robot.js';
+import { construireRecherche, envoyerRecherche } from './recherche-papier.js';
 import { readFileSync } from 'node:fs';
 
 // lot A-3b-2 : règles de lien et liste fermée des raisons « à prouver » du juge des lignes « pièce »
@@ -35,7 +36,7 @@ export async function enParallele(xs, n, fn) {
 /**
  * @param {{ an: number, attendues: any[], inter: any, appel: (q: string, corps?: any) => Promise<any>, cache: ReturnType<typeof import('./cache-robot.js').creerCache>,
  *   versions: { lecture: string, texte?: string, fouille: string }, lecteurs: { pdf: (o: Buffer) => { texte: string, relues: number, nonLues: number, vierges?: number }, pj: (o: Buffer, ext: string) => ReturnType<typeof lirePieceJointe> },
- *   log?: (l: string) => void, horloge?: () => number, delais?: { liste?: number, part?: number, mails?: number, pj?: number } }} o
+ *   log?: (l: string) => void, horloge?: () => number, delais?: { liste?: number, part?: number, mails?: number, pj?: number, recherche?: { essai?: number, pauses?: number[] } } }} o
  */
 export async function etapePieces({ an, attendues, inter, appel, cache, versions, lecteurs, log = (l) => console.log(l), horloge = Date.now, delais = {} }) {
   const D = { liste: 180000, part: 60000, mails: 150000, pj: 90000, ...delais };
@@ -179,6 +180,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   t0 = horloge();
   /** @type {Map<string, { complet: boolean, avecMontant: number }>} */ const mails = new Map();
   /** @type {Map<string, any>} */ const bruts = new Map();
+  const jourFouille = jourParis(horloge());
   const aFouiller = r.sansPiece.map((/** @type {any} */ x) => attendues.find((a) => a.id === x.ligne)).filter(Boolean);
   const cleDe = new Map(aFouiller.map((a) => [a.id, cleFouille(a)]));
   await cache.precharger('fouille', [...cleDe.values()]);
@@ -290,6 +292,10 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   const montantsHorsNom = horsNomLus.filter((x) => !x.lu).map((x) => (x.pdf ? montantsDuTexte(x.texte) : montantsDExport(x.texte)));
   const presents = new Set(r.sansPiece.map((/** @type {any} */ x) => x.ligne).filter((/** @type {string} */ id) => { const a = attendues.find((y) => y.id === id); return a && (montantsHorsNom.some((m) => m.has(Math.abs(a.montant))) || horsNomLus.some((y) => y.lu && porteMontant(y.lu, Math.abs(a.montant), montantsDuMail))); }));
   const jp = jugerPieces(attendues, r, { mails, quotePartAProuver: inter.piecesBiens?.quotePartAProuver || [], dossiersComplets, presents, pagesBlanches: piecesBlanches, juge: JUGE_PIECES });
+  // lot SJ-2b : résultat final rangé (recherche-papier:<an>) ; un échec est un écart compté par classement.mjs, le jugement ne change pas
+  const closes = new Set(aFouiller.filter((/** @type {any} */ a) => bruts.has(String(a.id)) && jourFouille > requetesMails(a).au).map((/** @type {any} */ a) => a.id));
+  const recherche = await envoyerRecherche({ an, juge: JUGE_PIECES, appel, delais: delais.recherche, resultat: construireRecherche({ attendues, verdicts: jp.verdicts, mails, dossiersComplets, pagesBlanches: piecesBlanches, requetes: versions.fouille, closes }) });
+  log(recherche.ok ? `recherche des papiers rangée en base : ${attendues.length} ligne(s)` : `recherche des papiers non rangée en base (${recherche.code})`);
   /** @type {Record<string, number>} */ const raisons = {}, regles = {};
   for (const x of jp.verdicts) if (x.raison) raisons[x.raison] = (raisons[x.raison] || 0) + 1; else if (x.regle) regles[x.regle] = (regles[x.regle] || 0) + 1;
   const liste = (/** @type {Record<string, number>} */ o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${sansChiffre(k).slice(0, 50)} ${n}`).join(', ');
@@ -299,7 +305,7 @@ export async function etapePieces({ an, attendues, inter, appel, cache, versions
   log(`pièces des biens (${VERSION_RELIER}) : ${lp.pieces.length} rangées (${lp.dossiersEnErreur || 0} dossier(s) en erreur), ${utiles.length} datées de l'année, ${lues.length} lues (${ocr} lues par OCR, ${vierges} page(s) blanche(s), ${r.sansTexte} encore sans texte, ${r.sansDate} sans date dans le nom, ${r.aPaiements} à factures datées dans le texte, ${injoignables} injoignables ou trop lourdes) ; lignes « pièce » reliées ${r.reliees.length}/${attendues.length} (${parDossier || 'aucune'} ; dont ${r.reliees.filter((/** @type {any} */ x) => x.plusieurs).length} à plusieurs pièces du même bien, ${r.reliees.filter((/** @type {any} */ x) => x.par === 'facture' || x.par === 'somme').length} par les factures datées dans le texte, dont ${r.reliees.filter((/** @type {any} */ x) => x.hors > 0).length} avec une part hors bien lue sur l'en-tête des factures et ${r.reliees.filter((/** @type {any} */ x) => (x.par === 'facture' || x.par === 'somme') && x.hors === null).length} à en-tête non lu), ambiguës ${r.ambigues.length}, candidates par le montant seul (non reliées) ${r.candidats.length}, sans pièce ${r.sansPiece.length}`);
   // action 14 : PDF à pages scannées, comparés ensuite par un second lecteur (compta/preuves/scans.mjs)
   const scans = [...lues, ...horsNomLus, ...autreAnneeLus].filter((y) => y.pdf && y.ocr);
-  return { lp, jp, r, scans, telecharger, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
+  return { lp, jp, r, scans, telecharger, recherche, compte: { pieces: cp, pj: cj, fouilles: { enBase: fouillesEnBase, faites: aFaire.length, rangees: fouillesRangees } } };
 }
 
 /**

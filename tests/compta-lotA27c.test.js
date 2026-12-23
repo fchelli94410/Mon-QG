@@ -92,7 +92,8 @@ test('27c : case 195 de la liasse : « hors-bilan » jamais statut de la case ; 
 });
 
 test('27c : les autres cases ne changent pas', () => {
-  const sauf = (/** @type {any[]} */ l) => l.filter((x) => x.case !== '195');
+  // lot A22d : la raison du prêt hors du bilan est dite aussi à la case 156 ; son montant et son statut ne changent pas
+  const sauf = (/** @type {any[]} */ l) => l.filter((x) => x.case !== '195').map((x) => (x.case === '156' ? { ...x, causes: null } : x));
   assert.deepEqual(sauf(liasse(48500)), sauf(liasse(48500, { horsBilan: [] })));
   assert.equal(controlePrets({ ...BASE }).find((x) => x.pret === 'z')?.statut, 'a-prouver');
 });

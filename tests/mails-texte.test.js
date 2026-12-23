@@ -29,7 +29,7 @@ test('ligne écrite : pièces jointes gardées et marque posée ; récents, sans
   const pj = sansVieuxTexte(l('mail_recu', VIEUX, { texte: 'Pièces jointes : a.pdf\ncorps', meta: { pieces_jointes: ['a.pdf'], conv: 'c' } }));
   assert.equal(pj.texte, 'Pièces jointes : a.pdf'); assert.deepEqual(pj.meta, { pieces_jointes: ['a.pdf'], conv: 'c', texte_retire: true });
   assert.equal(sansVieuxTexte(l('mail_recu', VIEUX, { texte: 'Pièces jointes : dit par le mail' })).texte, ''); assert.equal(sansVieuxTexte(l('mail_recu', VIEUX, { meta: { pieces_jointes: ['a.pdf'] } })).texte, '');
-  assert.match(lire('api/_outils_notes.js'), /texte_retire \? \{ consigne: DIT \}/);
+  assert.match(lire('api/_outils_notes.js'), /texte_retire && !e\.avertissement \? \{ consigne: DIT \}/);
   for (const x of [l('mail_recu', RECENT), l('mail_recu', null), l('mail_pub', VIEUX), l('document', VIEUX), l('mail_recu', VIEUX, { meta: { garder_texte: true } }), l('mail_recu', VIEUX, { texte: '' }), { id: 'x', source: 'mail_recu', quand: VIEUX }]) assert.equal(sansVieuxTexte(x), x);
 });
 
