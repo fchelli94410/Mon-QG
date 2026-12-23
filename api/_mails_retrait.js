@@ -7,6 +7,7 @@ import { jetonServeur } from './_tri.js';
 import { lireMemoire } from './_souvenirs.js';
 import { dossiersSurs, idFixeValable, pageMails } from './_mails_controle.js';
 import { regleTexte, REGLAGE } from './_mails_texte.js';
+import { ETAPES, effacement } from './_mails_effacement.js';
 
 const PAQUET = 100, PAGE = 300;
 const CHAMPS = ['trouves', 'gardes', 'retires', 'caracteres', 'base'];
@@ -36,6 +37,11 @@ async function demanderBase(ids, r, ecrire, base) {
   }
   return total;
 }
+/** Dossiers ordinaires, relus au plus toutes les 5 minutes. @param {string} at */
+export async function surs(at) {
+  if (!SURS.l || Date.now() - SURS.t > 300000) { const t = Date.now(); SURS = { l: new Set((await dossiersSurs(at)).surs), t }; }
+  return /** @type {Set<string>} */ (SURS.l);
+}
 let SURS = { t: 0, l: /** @type {Set<string> | null} */ (null) }; // dossiers ordinaires, relus au plus toutes les 5 minutes
 /** @param {any} req */
 async function corps(req) {
@@ -52,11 +58,11 @@ export async function mailsRetrait(q, req, { jeton = jetonServeur, base = lireMe
     if (!Array.isArray(c.ids) || !c.ids.length || c.ids.length > 1000 || !c.ids.every(idFixeValable)) throw new Error('identifiants refusés');
     return { ok: true, ...(await demanderBase(c.ids, r, false, base)) };
   }
+  if (e && ETAPES.includes(e)) return effacement(e, c, r, { jeton, base }); // lot mails-vieux-1
   if (e !== 'retirer') throw new Error('étape inconnue');
   const at = await jeton();
   if (!at) throw new Error('connexion Outlook à refaire');
-  if (!SURS.l || Date.now() - SURS.t > 300000) { const t = Date.now(); SURS = { l: new Set((await dossiersSurs(at)).surs), t }; }
-  const surs = /** @type {Set<string>} */ (SURS.l), p = await pageMails(at, String(c.suite || ''), PAGE);
-  const bons = p.mails.filter(([, d]) => surs.has(d)).map(([id]) => id);
+  const ordinaires = await surs(at), p = await pageMails(at, String(c.suite || ''), PAGE);
+  const bons = p.mails.filter(([, d]) => ordinaires.has(d)).map(([id]) => id);
   return { ok: true, lus: p.mails.length, envoyes: bons.length, ...(await demanderBase(bons, r, true, base)), suite: p.suite };
 }

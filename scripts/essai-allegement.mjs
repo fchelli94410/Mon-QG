@@ -160,8 +160,48 @@ select ${Object.keys(n).map((k) => `sum((r->>'${k}')::bigint)`).join(', ')} from
   return n;
 }
 
-/** @param {string} dossier */
-export async function essai(dossier, { demander = monQg, dire = (/** @type {string} */ t) => console.log(t), maintenant = Date.now() } = {}) {
+/** Appelle qg_effacer_mails (docs/fonctions-memoire.sql) sur la base d'essai, par paquets de 100. @param {string[]} ids @param {{ cites: string[], titres: string[] }} c @param {{ limite: string, envoyesDepuis: string }} r @param {boolean} ecrire */
+export function effacer(ids, c, r, ecrire) {
+  const k = ['trouves', 'lies', 'envoyes', 'sans_marque', 'attente', 'cites', 'jumelles', 'effaces'], j = (/** @type {string[]} */ l) => `array(select jsonb_array_elements_text(${texteSql(JSON.stringify(l))}::jsonb))`;
+  const l = sql('effacement', `create temp table donnes (n serial, id text); create temp table faits (r jsonb);
+copy donnes (id) from stdin;
+${ids.join('\n')}
+\\.
+create temp table citations as select ${j(c.cites)} as cites, ${j(c.titres)} as titres;
+do $$ declare p int; r jsonb; begin
+for p in 0..(select max(n) / 100 from donnes) loop
+  select public.qg_effacer_mails(array(select id from donnes where n / 100 = p), (select cites from citations), (select titres from citations), ${texteSql(r.limite)}, ${texteSql(r.envoyesDepuis)}, ${ecrire}) into r;
+  insert into faits values (r); end loop; end $$;
+select ${k.map((x) => `sum((r->>'${x}')::bigint)`).join(', ')} from faits;`).split(' ').map(Number);
+  return /** @type {Record<string, number>} */ (Object.fromEntries(k.map((x, i) => [x, l[i]])));
+}
+/** Remet dans la base d'essai les lignes effacées, depuis la copie : preuve du retour en arrière. @param {string} dossier */
+export function remettre(dossier) {
+  const cols = 'id,source,titre,texte,personnes,quand,lien,meta,maj,fiche_id,lien_score,refs';
+  return sql('remise', `create temp table s (j jsonb);
+\\copy s (j) from '${resolve(dossier, 'qg_memoire.jsonl')}' with (format csv, quote e'\\x01', delimiter e'\\x02')
+insert into qg_memoire (${cols}) select ${cols.split(',').map((c) => 'r.' + c).join(', ')} from s, jsonb_populate_record(null::qg_memoire, s.j) r where not exists (select 1 from qg_memoire m where m.id = r.id);
+select (select count(*) from s) - (select count(*) from qg_memoire), (select count(*) from s join efface e on e.id = s.j->>'id' left join qg_memoire m on m.id = e.id where m.id is null or to_jsonb(m) - 'tsv' is distinct from to_jsonb(jsonb_populate_record(null::qg_memoire, s.j)) - 'tsv');`);
+}
+/** Essai de l'effacement, après celui du retrait du texte. @param {string} dossier @param {string[]} presents @param {any} r @param {{ cites: string[], titres: string[] }} citations @param {(t: string) => void} dire */
+export function essaiEffacement(dossier, presents, r, citations, dire) {
+  const f = blocsFonctions(readFileSync(join(ICI, 'docs/fonctions-memoire.sql'), 'utf8')); sql('fonction', f.qg_effacer_mails + ';');
+  const compte = effacer(presents, citations, r, false), lignes = Number(sql('lignes', 'select count(*) from qg_memoire'));
+  sql('avant effacement', 'create table avant as select id, md5(m::text) as h from qg_memoire m; alter table avant add primary key (id);');
+  const fait = effacer(presents, citations, r, true), reste = effacer(presents, citations, r, false);
+  const [encore, changees, fautives] = sql('contrôle', `create table efface as select a.id from avant a left join qg_memoire m using (id) where m.id is null; alter table efface add primary key (id);
+select (select count(*) from qg_memoire), (select count(*) from qg_memoire m left join avant a using (id) where a.h is distinct from md5(m::text)), (select count(*) from efface left join vieux v using (id) where v.etat is distinct from 'present');`).split(' ').map(Number);
+  if (fait.effaces !== compte.effaces || reste.effaces !== 0 || encore !== lignes - fait.effaces || changees || fautives) throw new Error('l’effacement n’a pas fait ce qui était compté');
+  dire(`copies effacées : ${fait.effaces} ; gardées parmi les vieux mails présents : liées ${fait.lies}, envoyées ${fait.envoyes}, sans marque ${fait.sans_marque}, citées ${fait.cites}, jumelles d’une copie liée ${fait.jumelles}, attente ouverte ${fait.attente}`);
+  dire(`lignes : ${lignes} avant, ${encore} après ; toutes les lignes gardées sont identiques`);
+  const taille = mesurer('sans les vieilles copies', dire);
+  if (remettre(dossier) !== '0 0') throw new Error('remise des lignes effacées ratée');
+  dire(`retour en arrière essayé : lignes effacées remises depuis la copie, identiques, dont ${sql('masquées', "select count(*) from efface join qg_memoire m using (id) where m::text like '%••••%'")} avec un passage masqué (••••)`);
+  return { fait, taille };
+}
+
+/** @param {string} dossier @param {{ demander?: (q: any) => Promise<any>, dire?: (t: string) => void, maintenant?: number, citations?: { cites: string[], titres: string[] } | null }} [o] citations : essai de l'effacement aussi */
+export async function essai(dossier, { citations = null, demander = monQg, dire = (/** @type {string} */ t) => console.log(t), maintenant = Date.now() } = {}) {
   const r = regleTexte(maintenant), { limite } = r;
   restaurer(dossier, dire);
   sql('fonction', blocsFonctions(readFileSync(join(ICI, 'docs/fonctions-memoire.sql'), 'utf8')).qg_alleger_mails + ';');
@@ -183,7 +223,8 @@ export async function essai(dossier, { demander = monQg, dire = (/** @type {stri
   const rien = mesurer('sans le texte', dire);
   dire(`gain : ${mo(avant.total - rien.total)}. Dans la vraie base, place rendue seulement après réécriture de la table.`);
   if (recus) dire(`octets reçus de Mon QG pour le contrôle (par Vercel, aucun de Supabase) : ${mo(recus)}`);
-  return { classes: c, avant, rien, fait, presents, regle: r };
+  const efface = citations ? essaiEffacement(dossier, presents, r, citations, dire) : null;
+  return { classes: c, avant, rien, fait, presents, regle: r, efface };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

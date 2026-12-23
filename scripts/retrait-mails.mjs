@@ -3,6 +3,7 @@
 // Ordre, dans le même passage du robot de sauvegarde lancé à la main : copie complète envoyée chiffrée → essai sur la base jetable
 // (scripts/essai-allegement.mjs) → compte à blanc dans la vraie base, égal à l'essai à 1 % près → retrait, page par page, chaque mail relu
 // dans Outlook → nouveau compte à blanc. Le moindre doute arrête ; un arrêt en route ne casse rien, le passage se relance.
+// EFFACER=true (lot mails-vieux-1) : ensuite, effacement des vieilles copies sans dossier (scripts/effacer-mails.mjs).
 // Usage : ENVOI=success node scripts/retrait-mails.mjs <dossier de la copie en clair>. Journal public : des nombres seulement.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { essai } from './essai-allegement.mjs';
+import { effacement, lireCitations } from './effacer-mails.mjs';
 
 const ICI = fileURLToPath(new URL('..', import.meta.url));
 const mo = (/** @type {number} */ n) => (n / 1e6).toFixed(1) + ' Mo';
@@ -67,6 +69,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const debut = Date.now();
   (async () => {
     if (process.env.ENVOI !== 'success') throw new Error('copie complète pas envoyée : rien n’est retiré');
-    await retrait(await essai(process.argv[2], { maintenant: debut }), new Date(debut).toISOString());
+    const t = new Date(debut).toISOString(), dire = (/** @type {string} */ x) => console.log(x);
+    const citations = process.env.EFFACER === 'true' ? await lireCitations(t, monQg, dire) : null;
+    const e = await essai(process.argv[2], { maintenant: debut, citations });
+    await retrait(e, t);
+    if (citations) await effacement(e, t, citations, { demander: monQg, dire });
   })().catch((e) => { console.error('RETRAIT ARRÊTÉ : ' + (e && e.message)); process.exit(1); });
 }

@@ -176,7 +176,7 @@ test('gardes de l’essai : retrouvé en corbeille = à part, compte de fin, lig
 
 test('fonction de la base : dates trop larges refusées, à blanc rien écrit, rejouée sans effet, appelable par le serveur seulement', () => {
   base('essai6'); sql('tables', readFileSync(join(RACINE, 'docs/schema-memoire-vraie.sql'), 'utf8'));
-  const f = lire('docs/fonctions-memoire.sql'), i = f.indexOf('CREATE OR REPLACE FUNCTION public.qg_alleger_mails');
+  const f = lire('docs/fonctions-memoire.sql').split('CREATE OR REPLACE FUNCTION public.qg_mails_cites')[0], i = f.indexOf('CREATE OR REPLACE FUNCTION public.qg_alleger_mails');
   sql('rôles et fonction', 'create role anon; create role authenticated; create role service_role; alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;\n' + f.slice(i));
   for (const [r, bon] of [['anon', 'f'], ['authenticated', 'f'], ['service_role', 't']]) assert.equal(sql('droits', `select has_function_privilege('${r}', oid, 'execute') from pg_proc where proname = 'qg_alleger_mails'`), bon, r);
   // même texte que celui rendu par la base (contrôle de nuit)
@@ -199,4 +199,69 @@ test('jamais sur la vraie base : hôte distant refusé, par le programme aussi',
   try { assert.throws(() => sql('x', 'select 1'), /sur cette machine/); process.env.PGHOST = '/tmp/rien,db.exemple.invalid'; assert.throws(() => sql('x', 'select 1'), /sur cette machine/); } finally { if (h) process.env.PGHOST = h; else delete process.env.PGHOST; }
   const r = spawnSync('node', ['scripts/essai-allegement.mjs', tmp], { cwd: RACINE, env: { ...process.env, PGHOST: 'db.exemple.invalid' }, encoding: 'utf8' });
   assert.equal(r.status, 1); assert.match(r.stderr, /sur cette machine/);
+});
+
+// ---------- lot mails-vieux-1 : effacement des vieilles copies sans dossier ----------
+const FONCTIONS_SQL = lire('docs/fonctions-memoire.sql'), CONV = (/** @type {number} */ n) => 'AAQk' + String(n).padStart(60, 'c') + '=';
+const tablesQg = () => sql('tables', readFileSync(join(RACINE, 'docs/schema-coeur.sql'), 'utf8') + '\ncreate table if not exists qg_etat (cle text primary key, valeur jsonb, maj timestamptz);\ncreate table if not exists qg_pieces (id text primary key, nom text);\ncreate table if not exists qg_dossiers (id text, titre text);');
+const fonctions = () => sql('fonctions', "do $$ begin create role anon; create role authenticated; create role service_role; exception when duplicate_object then null; end $$;\nalter default privileges in schema public grant execute on functions to anon, authenticated, service_role;\n" + FONCTIONS_SQL.slice(FONCTIONS_SQL.indexOf('CREATE OR REPLACE FUNCTION public.qg_mails_cites')));
+const vieux = (/** @type {number} */ n, plus = {}) => mail(ID(n), VIEUX, { titre: 'Objet numéro ' + n, texte: '', meta: { texte_retire: true, conv: CONV(n), mail_id: ID(n) }, ...plus });
+const poser = (/** @type {any[]} */ l) => sql('lignes', l.map((x) => `insert into qg_memoire (id, source, titre, texte, personnes, quand, lien, meta, fiche_id) select id, source, titre, texte, personnes, quand, lien, meta, fiche_id from jsonb_populate_record(null::qg_memoire, $j$${JSON.stringify(x)}$j$);`).join('\n'));
+const ENVOYES = '2024-12-31T23:00:00Z', LIMITE = "now() - interval '90 days'";
+const reste = () => sql('reste', "select string_agg((right(id, 3)::int)::text, ',' order by id) from qg_memoire where id like 'mail:AAkA%'");
+
+test('effacement : seules les vieilles copies marquées, sans dossier, sans citation ni jumelle liée partent ; à blanc rien ; rejoué sans effet', () => {
+  base('vieux1'); sql('mémoire', readFileSync(join(RACINE, 'docs/schema-memoire-vraie.sql'), 'utf8')); tablesQg(); fonctions();
+  for (const f of ['qg_mails_cites', 'qg_effacer_mails']) {
+    for (const [r, bon] of [['anon', 'f'], ['authenticated', 'f'], ['service_role', 't']]) assert.equal(sql('droits', `select has_function_privilege('${r}', oid, 'execute') from pg_proc where proname = '${f}'`), bon, f + r);
+    assert.deepEqual(ecartsFonctions({ [f]: sql('texte', `select pg_get_functiondef(oid) from pg_proc where proname = '${f}'`) }, /** @type {any} */ (new RegExp(`CREATE OR REPLACE FUNCTION public\\.${f}\\([\\s\\S]*?\\$function\\$[\\s\\S]*?\\$function\\$;`).exec(FONCTIONS_SQL))[0]), []);
+  }
+  poser([vieux(101), vieux(102, { fiche_id: 'F1' }), vieux(103, { source: 'mail_envoye', quand: '2025-01-05T08:00:00Z' }), vieux(104, { meta: { conv: CONV(104) } }), vieux(105, { quand: new Date(Date.now() - 89 * 86400000).toISOString() }),
+    vieux(106), vieux(107), vieux(108), vieux(109), vieux(110), vieux(111, { titre: 'RE: TR: Votre devis de toiture' }), vieux(112, { titre: 'Court' }), vieux(113, { fiche_id: 'F2', quand: '2026-02-01T08:00:00Z', meta: { texte_retire: true, conv: CONV(7) } }),
+    vieux(114, { quand: '2026-02-01T08:00:00Z', meta: { texte_retire: true, conv: CONV(7) } }), vieux(115, { source: 'mail_pub' }), vieux(116, { quand: '2026-02-01T08:00:00Z' }), vieux(117, { source: 'mail_envoye', quand: '2024-06-01T08:00:00Z' }), { ...vieux(118), id: 'fichier:118', source: 'document' }, vieux(119, { quand: null })]);
+  sql('gestes', `insert into qg_taches (cle, titre, source_id) values ('a', 'x', 'outlook:${ID(106)}'); insert into qg_relances (cle, objet, conversation_id, envoye_le) values ('b', 'y', '${CONV(107)}', current_date);
+insert into qg_questions (cle, texte, action, contexte) values ('c', 'z', '{}', '{"mail_id": "${ID(108)}"}');`);
+  const tous = Array.from({ length: 19 }, (_, i) => ID(101 + i)), sqlListe = (/** @type {string[]} */ l) => (l.length ? `array[${l.map((x) => `'${x}'`).join(', ')}]` : "'{}'::text[]");
+  const appel = (/** @type {boolean} */ ecrire, o = {}) => { const x = { ids: tous, cites: [ID(109), CONV(110)], titres: ['votre devis de toiture', 'court'], limite: LIMITE, envoyes: `'${ENVOYES}'`, ...o };
+    return JSON.parse(sql('appel', `select public.qg_effacer_mails(${sqlListe(x.ids)}, ${x.cites ? sqlListe(x.cites) : 'null'}, ${sqlListe(x.titres)}, ${x.limite}, ${x.envoyes}, ${ecrire})`)); };
+  for (const o of [{ limite: "now() - interval '89 days'" }, { limite: 'null' }, { envoyes: 'null' }, { envoyes: "now()::text" .replace('::text', '') }, { cites: null }, { ids: Array(1001).fill('x') }]) assert.throws(() => appel(true, o), /22023/, JSON.stringify(o).slice(0, 60));
+  const attendu = { trouves: 15, lies: 2, envoyes: 1, sans_marque: 1, attente: 0, cites: 6, jumelles: 1, effaces: 4 };
+  const { base: taille, ...n } = appel(false); assert.ok(taille > 1e6); assert.deepEqual(n, attendu); assert.equal(reste().split(',').length, 18);
+  assert.equal(appel(true).effaces, 4); assert.equal(reste(), '102,103,104,105,106,107,108,109,110,111,113,114,115,119'); assert.equal(sql('document', "select count(*) from qg_memoire where id = 'fichier:118'"), '1');
+  const { base: b2, ...n2 } = appel(true); assert.ok(b2); assert.deepEqual(n2, { ...attendu, trouves: 11, effaces: 0 });
+});
+
+test('effacement : la plus ancienne attente ouverte recule la limite ; un dossier lié pendant l’attente du verrou sauve la ligne', async () => {
+  base('vieux2'); sql('mémoire', readFileSync(join(RACINE, 'docs/schema-memoire-vraie.sql'), 'utf8')); tablesQg(); fonctions();
+  poser([vieux(101, { quand: '2026-02-01T08:00:00Z' }), vieux(102, { quand: '2026-02-20T08:00:00Z' }), vieux(103, { quand: '2026-01-01T08:00:00Z' })]);
+  sql('attente', "insert into qg_relances (cle, objet, envoye_le) values ('b', 'y', '2026-02-10')");
+  const f = (/** @type {number[]} */ n) => `select public.qg_effacer_mails(array[${n.map((x) => `'${ID(x)}'`).join(', ')}], '{}', '{}', ${LIMITE}, '${ENVOYES}', true)`;
+  assert.equal(JSON.parse(sql('appel', f([101, 102]))).attente, 1); assert.equal(reste(), '102,103');
+  const { spawn } = await import('node:child_process'), p = spawn('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1'], { env: process.env, stdio: ['pipe', 'pipe', 'pipe'] });
+  p.stdin.end(`begin; update qg_memoire set fiche_id = 'F9' where id = 'mail:${ID(103)}';\n\\echo pose\nselect pg_sleep(1.5); commit;\n`);
+  await new Promise((ok) => p.stdout.once('data', ok));
+  const r = JSON.parse(sql('appel', f([103]))); await new Promise((ok) => (p.exitCode === null ? p.once('close', ok) : ok(0)));
+  assert.equal(r.effaces, 0); assert.equal(reste(), '102,103');
+});
+
+test('citations : toutes les tables, identifiants codés décodés, numéros, titres ; caches exclus, adresses pas prises pour des numéros', () => {
+  base('vieux3'); sql('mémoire', readFileSync(join(RACINE, 'docs/schema-memoire-vraie.sql'), 'utf8')); tablesQg(); fonctions();
+  const code = 'AAMk' + 'z'.repeat(50) + '%2B' + 'z'.repeat(10) + '%2Fz%3D';
+  poser([{ ...vieux(120), id: 'notion:1', source: 'fiche', titre: 'Une fiche', texte: 'voir https://exemple.invalid/?ItemID=' + code, meta: {} }, { ...vieux(121), id: 'x', source: 'document', texte: ID(121), meta: {} }, vieux(122)]);
+  sql('gestes', `insert into qg_taches (cle, titre, source_id) values ('a', 'Payer la note', 'mail:<Num.1@serveur.invalid>'), ('b', 'Rien', null); insert into qg_questions (cle, texte, action, contexte) values ('c', 'z', '{}', '{"objet": "Bail signé", "de": "Paul <paul@exemple.invalid>", "fil": "${CONV(3)}"}');
+insert into qg_etat values ('cache-robot:fouille:1', '{"m": "${ID(130)}"}'), ('listefichiers', '{"m": "${ID(131)}"}'), ('regle-mail:a@exemple.invalid', '{}'), ('sites', '[{"m": "${ID(132)}"}]'), ('cibler', '{"trouve": "${ID(133)}"}');`);
+  const l = Array.from({ length: 10 }, (_, i) => JSON.parse(sql('cites', `select public.qg_mails_cites(${i})`))), p = l.flat(), par = (/** @type {string} */ t) => p.filter((/** @type {any} */ x) => x.t === t);
+  assert.deepEqual(par('taches'), [{ t: 'taches', jetons: [], numeros: ['Num.1@serveur.invalid'], titres: ['Payer la note'] }]);
+  assert.deepEqual(par('questions'), [{ t: 'questions', jetons: [CONV(3)], numeros: [], titres: ['Bail signé'] }]);
+  assert.deepEqual(par('memoire'), [{ t: 'memoire', jetons: ['AAMk' + 'z'.repeat(50) + '_' + 'z'.repeat(10) + '-z='], numeros: [], titres: ['Une fiche'] }]);
+  assert.deepEqual(par('etat').flatMap((/** @type {any} */ x) => x.jetons).sort(), [ID(132), ID(133)]); assert.equal(p.length, 5);
+  assert.throws(() => sql('cites', 'select public.qg_mails_cites(10)'), /22023/);
+});
+
+test('essai de l’effacement sur la copie : même fonction, lignes gardées identiques, remise prouvée', async () => {
+  base('vieux4'); tablesQg(); const dit = /** @type {string[]} */ ([]);
+  const r = await essai(copie('v4'), { demander, dire: (t) => dit.push(t), maintenant: MAINTENANT, citations: { cites: [ID(9)], titres: [] } });
+  assert.deepEqual(r.efface && r.efface.fait, { trouves: 8, lies: 0, envoyes: 1, sans_marque: 2, attente: 0, cites: 1, jumelles: 0, effaces: 4 });
+  const j = dit.join('\n'); assert.match(j, /lignes : 17 avant, 13 après/); assert.match(j, /taille sans les vieilles copies/); assert.match(j, /remises depuis la copie, identiques, dont 1 avec un passage masqué/);
+  assert.equal(sql('remises', 'select count(*) from qg_memoire'), '17'); assert.doesNotMatch(j, /Paul|exemple|AAkA|Objet|chantier/);
 });
