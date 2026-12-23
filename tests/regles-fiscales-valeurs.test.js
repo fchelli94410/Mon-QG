@@ -112,7 +112,7 @@ test('textes : acomptes de TVA de 55 % et 40 % ; amende d\'un compte d\'actifs n
 
 // ---------- Le tableau ----------
 // Seuls nombres qu'aucun calcul ne lit : la liste ne s'allonge que par une relecture de ce fichier
-const SANS_EFFET = ['pfu.parAnnee.2025.impot', 'pfu.parAnnee.2025.sociaux', 'pfu.parAnnee.2025.sociauxPlusValues', 'deduction10.parAnnee.2024.minimum', 'deduction10.parAnnee.2024.plafond', 'deduction10.parAnnee.2025.minimum', 'deduction10.parAnnee.2025.plafond', 'deficitFoncier.dureeReport', 'plusValueImmo.abattementIR.an22', 'plusValueImmo.surtaxe.tranches.1.4', 'plusValueImmo.surtaxe.tranches.3.4', 'plusValueImmo.surtaxe.tranches.5.4', 'plusValueImmo.surtaxe.tranches.7.4', 'plusValueImmo.surtaxe.tranches.9.4'];
+const SANS_EFFET = ['pfu.parAnnee.2025.impot', 'pfu.parAnnee.2025.sociaux', 'pfu.parAnnee.2025.sociauxPlusValues', 'deduction10.parAnnee.2024.minimum', 'deduction10.parAnnee.2024.plafond', 'deduction10.parAnnee.2025.minimum', 'deduction10.parAnnee.2025.plafond', 'plusValueImmo.abattementIR.an22', 'plusValueImmo.surtaxe.tranches.1.4', 'plusValueImmo.surtaxe.tranches.3.4', 'plusValueImmo.surtaxe.tranches.5.4', 'plusValueImmo.surtaxe.tranches.7.4', 'plusValueImmo.surtaxe.tranches.9.4'];
 const NOMBRES = nombresFiscaux(TEXTE);
 
 test('51r : chaque nombre des règles fiscales a sa ligne, sans trou ni ligne de trop', () => {

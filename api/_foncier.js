@@ -53,8 +53,9 @@ function immeuble(im, erreurs, aCollecter) {
  * 07/12 (P2) : un montant inconnu (ligne absente, illisible, déficits d'avant non renseignés) laisse les cases qui en dépendent
  * à null (« inconnu » à l'écran), les contrôles « impossibles » (jamais verts) et une case de collecte (aCollecter).
  * @param {{ immeubles: any[], deficitsAnterieurs?: { annee: number, montant: number }[], travauxEnergie?: number, cosse?: boolean, declare?: Record<string, number> }} d
+ * @param {number} [annee] année des revenus : dit si un déficit d'avant est encore reportable
  */
-export function calculer2044(d) {
+export function calculer2044(d, annee) {
   const erreurs = [], points = [], aCollecter = [];
   if (!d || !Array.isArray(d.immeubles) || !d.immeubles.length) return { erreurs: ['2044 : aucun immeuble'], immeubles: [], cases: {}, controles: [], points, aCollecter, comparee: false };
   const ims = d.immeubles.map((im) => immeuble(im, erreurs, aCollecter));
@@ -66,14 +67,20 @@ export function calculer2044(d) {
   const cases = { 420: somme('263'), 431: plus(somme('215'), somme('262')), 432: somme('250'), 433: somme('240'), 434: nombre(d.travauxEnergie) };
   const base = d.cosse ? FISCALITE.revenusFonciers2044.plafondCosse : FISCALITE.deficitFoncier.plafondRevenuGlobal;
   const plafond = cases[434] === null ? null : Math.min(base + cases[434], FISCALITE.revenusFonciers2044.plafondAvecTravaux);
-  // déficits des années d'avant : imputés du plus ancien au plus récent sur un bénéfice, perdus au-delà de 10 ans
-  const anterieursConnus = Array.isArray(d.deficitsAnterieurs);
-  const anterieurs = (d.deficitsAnterieurs || []).map((x) => ({ annee: Number(x.annee), montant: nombre(x && x.montant) })).sort((a, b) => a.annee - b.annee);
-  const illisibles = anterieurs.filter((x) => x.montant === null);
-  if (illisibles.length) points.push({ titre: 'Déficits d’avant illisibles', detail: `${illisibles.map((x) => x.annee || '?').join(', ')} : montant absent ou illisible (inconnu, pas 0) : cases 451 et 4BD inconnues, à vérifier.` });
+  // déficits des années d'avant : imputés du plus ancien au plus récent sur un bénéfice, reportables dix ans (CGI art. 156, I, 3° ; cadre 450 :
+  // lignes N-10 à N), puis perdus, quel que soit leur montant. Année ou montant douteux : inconnu, jamais compté ni oublié (lot FON-1)
+  const anterieursConnus = Array.isArray(d.deficitsAnterieurs), duree = FISCALITE.deficitFoncier.dureeReport;
+  const tous = (d.deficitsAnterieurs || []).map((x) => { const n = nombre(x && x.annee), a = n !== null && n >= 1900 ? n : null, m = nombre(x && x.montant); return { annee: a, montant: m !== null && m < 0 ? null : m, age: a === null || !Number.isInteger(annee) ? null : /** @type {number} */ (annee) - a }; });
+  const perdus = tous.filter((x) => x.age !== null && x.age > duree && x.montant !== 0);
+  const anterieurs = tous.filter((x) => x.age === null || x.age <= duree).sort((a, b) => (a.annee || 0) - (b.annee || 0));
+  const illisibles = anterieurs.filter((x) => x.montant === null || x.age === null || x.age < 1);
+  if (illisibles.length) points.push({ titre: 'Déficits d’avant illisibles', detail: `${illisibles.map((x) => x.annee || '?').join(', ')} : ${Number.isInteger(annee) ? 'année ou montant absent, illisible ou impossible' : 'année de la déclaration non donnée'} (inconnu, pas 0) : cases 451 et 4BD inconnues, à vérifier.` });
+  if (perdus.length) points.push({ titre: 'Déficits d’avant perdus', detail: `${perdus.map((x) => `${x.annee} : ${x.montant === null ? 'montant illisible' : `${x.montant} €`}`).join(', ')} : plus de ${duree} ans, plus imputables, hors des cases 451 et 4BD (CGI art. 156, I, 3°).` });
   const total451 = anterieursConnus && !illisibles.length ? anterieurs.reduce((s, x) => s + /** @type {number} */ (x.montant), 0) : null;
   let aImputer = Math.max(0, cases[420] || 0);
-  const report450 = cases[420] == null || total451 == null ? [] : anterieurs.map((x) => { const m = /** @type {number} */ (x.montant), b = Math.min(m, aImputer); aImputer -= b; return { ...x, impute: b, reste: m - b }; });
+  const report450 = cases[420] == null || total451 == null ? [] : anterieurs.map((x) => { const m = /** @type {number} */ (x.montant), b = Math.min(m, aImputer); aImputer -= b; return { annee: x.annee, montant: m, impute: b, reste: m - b }; });
+  const finis = report450.filter((x) => x.reste > 0 && x.annee === /** @type {number} */ (annee) - duree);
+  if (finis.length) points.push({ titre: 'Déficits d’avant : dernière année', detail: `${finis.reduce((s, x) => s + x.reste, 0)} € de ${finis[0].annee} non imputés : ne se reportent plus l’année suivante (${duree} ans).` });
   if (cases[420] == null || cases[431] == null || cases[432] == null || cases[433] == null) {
     cases['4BA'] = null; cases['4BB'] = null; cases['4BC'] = null; // résultat inconnu : aucune case de la 2042 devinée
   } else if (cases[420] >= 0) {
@@ -111,5 +118,5 @@ export function calculer2044(d) {
  */
 export function declarations2044(perso) {
   return Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k) && perso[k].d2044)
-    .map((k) => ({ annee: Number(k.slice(5)), source: perso[k].d2044.source, ...calculer2044(perso[k].d2044) }));
+    .map((k) => ({ annee: Number(k.slice(5)), source: perso[k].d2044.source, ...calculer2044(perso[k].d2044, Number(k.slice(5))) }));
 }

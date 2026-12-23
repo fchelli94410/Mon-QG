@@ -39,7 +39,7 @@
   "revenusFonciers2044.plafondAvecTravaux": {"test": "tests/regles-fiscales-valeurs.test.js", "titre": "déficit foncier : 10 700 € plus les travaux d'énergie, au plus 21 400 € ; 15 300 € avec un immeuble Cosse ; 20 € par local", "voit": "calcul"},
   "revenusFonciers2044.plafondCosse": {"test": "tests/regles-fiscales-valeurs.test.js", "titre": "déficit foncier : 10 700 € plus les travaux d'énergie, au plus 21 400 € ; 15 300 € avec un immeuble Cosse ; 20 € par local", "voit": "calcul"},
   "deficitFoncier.plafondRevenuGlobal": {"test": "tests/regles-fiscales-valeurs.test.js", "titre": "déficit foncier : 10 700 € plus les travaux d'énergie, au plus 21 400 € ; 15 300 € avec un immeuble Cosse ; 20 € par local", "voit": "calcul"},
-  "deficitFoncier.dureeReport": {"sans_effet": "aucun programme n'arrête le report d'un déficit foncier après 10 ans"},
+  "deficitFoncier.dureeReport": {"test": "tests/foncier.test.js", "titre": "déficit foncier d'avant : imputable encore en N-10, perdu en N-11, avec ou sans bénéfice", "voit": "calcul"},
   "amendesComptesEtranger.compteBancaire": {"test": "tests/regles-fiscales.test.js", "titre": "textes : écrits depuis la config, mot pour mot comme avant", "voit": "texte"},
   "amendesComptesEtranger.compteActifsNumeriques": {"test": "tests/regles-fiscales-valeurs.test.js", "titre": "textes : acomptes de TVA de 55 % et 40 % ; amende d'un compte d'actifs numériques à l'étranger, 750 € ou 1 500 € au-delà de 50 000 €", "voit": "texte"},
   "amendesComptesEtranger.compteActifsNumeriquesGros": {"test": "tests/regles-fiscales-valeurs.test.js", "titre": "textes : acomptes de TVA de 55 % et 40 % ; amende d'un compte d'actifs numériques à l'étranger, 750 € ou 1 500 € au-delà de 50 000 €", "voit": "texte"},
