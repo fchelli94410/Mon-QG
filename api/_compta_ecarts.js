@@ -1,12 +1,12 @@
-// /api/home?op=ecarts-constates, pour l'écran « Valider malgré l'écart » (règles : compta/preuves/ecarts-constates.js, lot EC-1).
+// /api/home?op=ecarts-constates, pour l'écran « Valider malgré l'écart » (règles : compta/preuves/ecarts-constates.js, lots EC-1 et EC-4).
 // GET : la liste des écarts des comptes déclarés et les choix, rien d'écrit ; lecture ratée = 503, jamais « aucun écart ». POST : enregistre
-// ou annule UN choix de l'utilisateur connecté dans ecarts-choix, historique jamais raccourci. Aucun robot n'écrit ces choix, aucun calcul
+// ou annule un choix de l'utilisateur connecté, ou un groupe entier en une seule écriture (tout ou rien), dans ecarts-choix, historique jamais raccourci. Aucun robot n'écrit ces choix, aucun calcul
 // ne les lit. Journal du serveur : action, code et nombre d'essais seulement.
 import { depotSupabase } from './_pieces.js';
 import { enFile, porteEcriture } from './_porte.js';
 import { readBody } from './_lib.js';
 import { tauxFiscal } from './_fiscalite.js';
-import { appliquer, demandeLue, trie, vueEcarts } from '../compta/preuves/ecarts-constates.js';
+import { appliquer, appliquerLot, demandeLue, lotLu, trie, vueEcarts } from '../compta/preuves/ecarts-constates.js';
 
 export const CLE_LISTE = 'ecarts-constates', CLE_CHOIX = 'ecarts-choix';
 const ESSAIS = 5;
@@ -20,22 +20,31 @@ function majorations() { try { return { bonne_foi: tauxFiscal('majorationsRappel
 const lecture = (p) => p.catch(() => { throw Object.assign(new Error('lecture'), { lecture: true }); });
 const valeurDe = (/** @type {any} */ lu) => (lu ? lu.valeur : null);
 
-/** tout est relu et recontrôlé à chaque essai @param {any} q @param {any} o
- * @returns {Promise<{ statut: number, code: string | null, deja?: boolean, essais: number }>} */
-async function ranger(q, o) {
+/** une demande ou un groupe, rendus sous la même forme : ce qui s'écrit, avec une entrée d'historique par fiche @param {any} d @param {any} e @returns {any} */
+function preparer(d, e) {
+  if (d.lot) return appliquerLot({ lot: d.lot, ...e });
+  /** @type {any} */ const r = appliquer({ q: d.q, ...e });
+  return r.code ? r : { valeur: r.valeur, entrees: r.deja ? [] : [r.entree] };
+}
+
+/** tout est relu et recontrôlé à chaque essai @param {{ q?: any, lot?: any[], annuler: boolean }} d @param {any} o
+ * @returns {Promise<{ statut: number, code: string | null, id?: string | null, ecrits?: string[], essais: number }>} */
+async function ranger(d, o) {
   const depot = o.depot || depotSupabase();
   for (let essais = 1; essais <= ESSAIS; essais++) {
-    const [lu, liste] = await lecture(Promise.all([depot.etatLireMaj(CLE_CHOIX), q.annuler ? null : depot.etatLireMaj(CLE_LISTE)]));
-    /** @type {any} */ const r = appliquer({ q, liste: valeurDe(liste), choix: valeurDe(lu), le: (o.maintenant || (() => new Date().toISOString()))() });
-    if (r.code) return { statut: r.statut, code: r.code, essais };
-    if (r.deja) return { statut: 200, code: null, deja: true, essais };
+    const [lu, liste] = await lecture(Promise.all([depot.etatLireMaj(CLE_CHOIX), d.annuler ? null : depot.etatLireMaj(CLE_LISTE)]));
+    const r = preparer(d, { liste: valeurDe(liste), choix: valeurDe(lu), le: (o.maintenant || (() => new Date().toISOString()))() });
+    if (r.code) return { statut: r.statut, code: r.code, id: r.id, essais };
+    const fait = { statut: 200, code: null, ecrits: r.entrees.map((/** @type {any} */ x) => x.id), essais };
+    if (!r.entrees.length) return fait;
     let ecrit;
-    try { ecrit = await depot.etatEcrireSi(CLE_CHOIX, r.valeur, lu ? lu.maj : null); } catch { // réponse perdue ? notre changement est dans l'historique, ou rien n'est dit enregistré
+    try { ecrit = await depot.etatEcrireSi(CLE_CHOIX, r.valeur, lu ? lu.maj : null); } catch { // réponse perdue ? tous nos changements sont dans l'historique, ou rien n'est dit enregistré
       const relu = valeurDe(await lecture(depot.etatLireMaj(CLE_CHOIX)));
-      ecrit = !!relu && Array.isArray(relu.historique) && relu.historique.some((/** @type {any} */ x) => trie(x) === trie(r.entree));
+      const connus = new Set(relu && Array.isArray(relu.historique) ? relu.historique.map(trie) : []);
+      ecrit = r.entrees.every((/** @type {any} */ x) => connus.has(trie(x)));
       if (!ecrit) return { statut: 503, code: 'ecriture-ratee', essais };
     }
-    if (ecrit) return { statut: 200, code: null, deja: false, essais };
+    if (ecrit) return fait;
   }
   return { statut: 503, code: 'occupe', essais: ESSAIS };
 }
@@ -45,13 +54,16 @@ async function enregistrer(requete, res, { send, isLoggedIn, ...o }) {
   if (typeof isLoggedIn !== 'function' || !isLoggedIn(requete)) return send(res, 401, { ok: false, code: 'login', message: 'Seule la personne connectée peut choisir.' });
   /** @type {any} */ let b = null;
   try { b = await readBody(requete); } catch { b = null; }
-  const q = demandeLue(b);
-  if (!q) return send(res, 400, { ok: false, code: 'demande-illisible', message: MESSAGES[400] });
+  const lot = lotLu(b), q = lot ? null : demandeLue(b);
+  if (!lot && !q) return send(res, 400, { ok: false, code: 'demande-illisible', message: MESSAGES[400] });
   /** @type {any} */ let r;
+  const annuler = /** @type {any} */ (lot ? lot[0] : q).annuler, demande = lot ? { lot, annuler } : { q, annuler };
   try { await (o.porte || porteEcriture)(); } catch { r = { statut: 423, code: 'sauvegarde', essais: 0 }; }
-  if (!r) try { r = await enFile(CLE_CHOIX, () => ranger(q, o)); } catch (e) { r = /** @type {any} */ (e)?.lecture ? { statut: 503, code: 'lecture-ratee', essais: 0 } : { statut: 500, code: 'erreur', essais: 0 }; }
-  console.log('ecarts-constates', q.annuler ? 'annuler' : 'enregistrer', r.code || (r.deja ? 'deja' : 'ok'), r.essais);
-  return send(res, r.statut, r.statut === 200 ? { ok: true, code: null, deja: r.deja } : { ok: false, code: r.code, message: MESSAGES[r.code] || MESSAGES[r.statut] });
+  if (!r) try { r = await enFile(CLE_CHOIX, () => ranger(demande, o)); } catch (e) { r = /** @type {any} */ (e)?.lecture ? { statut: 503, code: 'lecture-ratee', essais: 0 } : { statut: 500, code: 'erreur', essais: 0 }; }
+  const deja = !r.code && !r.ecrits.length;
+  console.log('ecarts-constates', (annuler ? 'annuler' : 'enregistrer') + (lot ? '-groupe' : ''), r.code || (deja ? 'deja' : 'ok'), r.essais);
+  if (r.code) return send(res, r.statut, { ok: false, code: r.code, ...(lot ? { id: r.id || null } : {}), message: MESSAGES[r.code] || MESSAGES[r.statut] });
+  return send(res, 200, { ok: true, code: null, deja, ...(lot ? { ecrits: r.ecrits } : {}) });
 }
 
 /**
