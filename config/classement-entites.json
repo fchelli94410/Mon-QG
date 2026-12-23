@@ -811,6 +811,17 @@
           ],
           "_montant_vu": "Lot A26d : loyer mensuel de l'article 5 vu à l'image de la page 1 le 22/12/2026 (fil Chelsy, empreinte recalculée sur le fichier téléchargé), égal au loyer lu par l'OCR ; aucun montant écrit ici.",
           "_source": "Lot C2-2c7 (22/12/2026, plan refaire-zero/chelsy/plan-c2-2c7.md) : avenant 1 de la convention CI010121 (bureau mis à disposition par le gérant), fait le 01/01/21, scan « AV_CI010121.pdf » (90 - Archives/…/avant 2021) copié dans 221 - Juridique sous le nom du motif ; deux signatures vues à l'image le 22/12/2026 (empreinte du PDF dans « signes ») ; l'acte décrit le bénéficiaire « Chelsy Invest » avec le RCS de FCI : erreur de l'acte, l'utilisateur a confirmé le 22/12/2026 (oui écrit) que l'avenant est celui de Chelsy. Aucun avenant postérieur connu (le projet de contrat 2027, non signé, cite les avenants 2015, 01/01/2018 et 01/01/2021). Règle 11 (22/12/2026) : contrat + paiement en banque ; compte PCG 6132 locations immobilières. Limite : un 2e avenant rangé sous ce motif qui touche l'exercice = « en double », plus rien ne prouve."
+        },
+        {
+          "id": "dat",
+          "lecteur": "releve-dat-ca",
+          "compte": "chelsy-ca-courant",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - Relevé DAT \\d+ - Chelsy Invest\\.pdf$",
+          "familles": [
+            13
+          ],
+          "couverture": "annuelle",
+          "_source": "Lot chelsy-dat (23/12/2026, fiche docs/lancements/LOT-chelsy-dat.json) : relevé annuel du dépôt à terme CA (même nom que le compte suivi chelsy-ca-dat, rangé dans 222 - Banque ; copies « CA DAT … - Releve au … » hors motif), scan lu par OCR par le robot (compta/preuves/charger.mjs) puis par le lecteur commun (compta/faits/releve-dat.js) ; année = « au » imprimé. Lignes « Intérêts Dat … » du compte courant (famille 13) reliées par les intérêts nets versés imprimés (Σ au centime, désignation dans le libellé, jour de souscription), comme FCI-31b-2. N° de contrat jamais lu."
         }
       ]
     }
