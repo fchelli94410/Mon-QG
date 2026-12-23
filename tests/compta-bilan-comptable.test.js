@@ -371,3 +371,45 @@ test('D109 (M7) : étape 6 bloquée = « Bloqué tant que les étapes 4 et 5 le 
   const l = etapesBilan({ an: AN, auj: PENDANT, papiers: papiersOk, ch: chOk({ feuille: { signable: false, raisons: ['contrôle rouge : LMP impossible à exclure (autres revenus inconnus)'] } }), signature: 'non signée' });
   assert.equal(par(l, 'depot').etat, ETATS.bloque); assert.equal(par(l, 'depot').detail, 'Bloqué tant que les étapes 4 et 5 le sont.');
 });
+
+// Lot 49-3 : les deux onglets de /compta montrent les papiers du même état (celui de l'Accueil), et les introuvables sont dits.
+test('49-3 : étape « Papiers complets » : introuvables dits sans changer l’état de l’étape', async () => {
+  const { etapePapiers } = await import('../api/_compta_bilan.js');
+  const avec = (n, x = {}) => etapePapiers({ ...papiersOk, ...x, total: { ...papiersOk.total, introuvable: n } });
+  assert.equal(avec(2).etat, ETATS.fait); assert.match(avec(2).detail, /aucune dépense sans papier ; 2 introuvables, déjà tranchés\.$/);
+  assert.match(avec(1).detail, / ; 1 introuvable, déjà tranché\.$/);
+  assert.equal(avec(0).detail, avec(undefined).detail); assert.doesNotMatch(avec(0).detail, /introuvable/);
+  const doublon = avec(2, { doublons: [{ statut: 'doublon possible' }] });
+  assert.equal(doublon.etat, ETATS.aFaire); assert.equal(doublon.detail, '1 papier peut-être en double ; 2 introuvables, déjà tranchés.');
+  const close = avec(3, { banque: null, annee_close: 'tout fourni' });
+  assert.equal(close.etat, ETATS.aVerifier); assert.match(close.detail, /Année close.* ; 3 introuvables, plus demandés\.$/);
+  const panne = avec(2, { erreurs_lecture: ['dossier non lu'] });
+  assert.equal(panne.etat, ETATS.aVerifier); assert.match(panne.detail, /Lecture incomplète/); assert.doesNotMatch(panne.detail, /introuvable/);
+  assert.deepEqual(par(etapesBilan({ an: AN, auj: APRES, papiers: { ...papiersOk, total: { ...papiersOk.total, introuvable: 2 } }, ch: chOk() }), 'papiers'), avec(2), 'une seule fonction');
+});
+
+test('49-3 : /api/compta-etat?s=lmnp porte l’étape de son propre état ; société : aucun champ ajouté ; erreur : rien', async () => {
+  const { OUTILS } = await import('../api/_outils_notes.js'), { opComptaEtat } = await import('../api/_compta_etat.js'), { etapePapiers } = await import('../api/_compta_bilan.js');
+  const { SOCIETES_TENUES } = await import('../api/_config.js');
+  const deux = ['etat_lmnp', 'etat_gestion'].map((n) => OUTILS.find((o) => o.name === n)), avant = deux.map((o) => o.run);
+  const lire = async (s) => { let r = null; await opComptaEtat({ url: `/api/compta-etat?s=${s}` }, {}, { send: (_r, statut, corps) => { r = { statut, corps }; }, guard: () => true }); return r; };
+  try {
+    const etat = { ...papiersOk, annee: AN, depuisCache: true };
+    for (const o of deux) o.run = async () => ({ ...etat });
+    assert.deepEqual((await lire('lmnp')).corps.etape_papiers, etapePapiers(etat));
+    assert.equal('etape_papiers' in (await lire(SOCIETES_TENUES[0].id)).corps, false);
+    deux[0].run = async () => ({ erreur: 'panne' });
+    assert.equal('etape_papiers' in (await lire('lmnp')).corps, false);
+  } finally { deux.forEach((o, i) => { o.run = avant[i]; }); }
+});
+
+test('49-3 : le bilan affiche l’étape papiers de l’état de la page ; autre année, année définitive, champ absent ou mal formé : étape du serveur', () => {
+  const vieux = { id: 'papiers', titre: 'Papiers complets', etat: 'à faire', detail: 'ANCIEN', source: 's' }, neuf = { ...vieux, detail: 'NEUF' };
+  const b = { an: AN, etapes: [vieux, { id: 'depot', titre: 'Dépôt', etat: 'fait', detail: 'AUTRE', source: 's' }] };
+  const voir = (d, x = {}) => vue({ id: 'lmnp' }, { annee: AN, _photo: { an: AN }, ...d, _bilan: { ...b, ...x } }, ui);
+  const h = voir({ etape_papiers: neuf });
+  assert.match(h, /NEUF/); assert.doesNotMatch(h, /ANCIEN/); assert.match(h, /AUTRE/); assert.equal(b.etapes[0], vieux, 'réponse du serveur pas modifiée');
+  for (const [d, x] of [[{}, {}], [{ etape_papiers: neuf, annee: AN - 1 }, {}], [{ etape_papiers: neuf }, { definitif: true }], [{ etape_papiers: { id: 'papiers' } }, {}]]) {
+    const v = voir(d, x); assert.match(v, /ANCIEN/); assert.doesNotMatch(v, /NEUF/);
+  }
+});

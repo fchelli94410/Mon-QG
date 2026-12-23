@@ -104,6 +104,7 @@ export async function opComptaEtat(req, res, { send, guard }) {
     const an = q.get('an') ? Number(q.get('an')) : undefined;
     const d = await /** @type {any} */ (outil).run(s === 'lmnp' ? { an } : { societe: s, an });
     if (d && !d.erreur) d.rien_en_trop = await rienEnTropDe(s, Number(d.annee || an || NaN), ST); // D168 (point 10)
+    if (d && !d.erreur && s === 'lmnp') d.etape_papiers = (await import('./_compta_bilan.js')).etapePapiers(d); // lot 49-3 : même lecture pour l'Accueil et le Bilan comptable
     if (d && !d.erreur && !d.depuisCache) await ce.copieGardee(cle, d); // gardée pour l'ouverture suivante
     return send(res, d && d.erreur ? 400 : 200, d);
   } catch (e) { console.warn('compta-etat', /** @type {Error} */ (e).message); return send(res, 500, { erreur: /** @type {Error} */ (e).message }); }

@@ -1,0 +1,204 @@
+{
+  "lot": "A77h",
+  "demande": [
+    "Action 77 : écrire dans le journal LMNP les loyers bruts et les commissions des plateformes, lus dans les faits rangés, contre leur compte intermédiaire"
+  ],
+  "existant": "Le journal porte les versements des plateformes aux comptes 467 (config/journal-entites.json › intermediaires), sans contrepartie : aucun loyer ni commission. Les jeux de faits actifs (compta/faits/airbnb.js, abritel.js, factures.js source booking-saint-maurice) donnent brut, frais, bien et date par ligne ; le jeu « nuits » donne arrivée et départ ; sejours-a-recevoir.js donne les séjours déjà au 418. Une écriture recopie le brut et les frais d'une ligne d'un jeu ; seul le net du 467 est calculé (brut moins frais), et dit. Hors lot, lots suivants : factures de conciergerie (mensuelle et annuelle), gérants ; à l'autre fil : cases 218 et 242 de la liasse, partage par nuits.",
+  "preuve_de_fin": "Tests sur jeux inventés, un par cas ; en ligne après le Classement suivant : pour chaque source, lignes du jeu = écrites + écartées, en nombre et en centimes ; débit = crédit, somme des écarts du FEC à 0 ; reste de chaque compte 467 affiché, attendu 0 pour Abritel, sinon causes possibles dites",
+  "cas_reels": [
+    {
+      "cas": "Réservation Airbnb : brut et frais lus",
+      "attendu": "une écriture à la date de fin du séjour : 467 au débit pour brut moins frais, commission 622620 au débit, loyer du bien (706) au crédit pour le brut ; à prouver"
+    },
+    {
+      "cas": "Régularisation négative sans frais (résolution)",
+      "attendu": "mêmes comptes en sens inverse, sans ligne de commission",
+      "piege": true
+    },
+    {
+      "cas": "Signes : brut négatif avec frais, frais négatifs, frais supérieurs au brut, brut nul avec frais",
+      "attendu": "chaque montant garde son sens, jamais de valeur absolue du net ; brut et frais nuls : rien à écrire, dit",
+      "piege": true
+    },
+    {
+      "cas": "Frais imprimés à zéro, ou absents sur une réservation",
+      "attendu": "zéro lu : pas de ligne de commission ; absents : ligne non écrite, listée dans « ecartees » avec sa raison, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Ligne Abritel : brut, frais, paiement",
+      "attendu": "même écriture à la date de paiement ; brut moins frais différent du paiement : non écrite, listée dans « ecartees » avec sa raison"
+    },
+    {
+      "cas": "Facture Booking mensuelle : ventes et commission",
+      "attendu": "même écriture au dernier jour du mois de la période (convention) ; la facture datée de janvier suivant pour décembre reste en décembre ; réserves : somme retenue par la plateforme non prouvée égale à la commission",
+      "piege": true
+    },
+    {
+      "cas": "Facture Booking reliée à une ligne de banque (commission payée à part), ou sans identifiant de document unique",
+      "attendu": "facture non écrite, listée dans « ecartees » avec sa raison : double compte non exclu",
+      "piege": true
+    },
+    {
+      "cas": "Séjour déjà écrit au 418",
+      "attendu": "la ligne du même fait n'est pas écrite une deuxième fois, si l'écriture du 418 est vraiment dans les écritures de fin d'année ; même réservation mais autre fait de réservation : non écrite, listée dans « ecartees » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Régularisation d'une réservation dont le séjour est au 418",
+      "attendu": "écrite : autre type de ligne, autre fait",
+      "piege": true
+    },
+    {
+      "cas": "Séjour au 418 dont l'écriture a été écartée",
+      "attendu": "sa ligne n'est pas écrite non plus et la raison est dite : jamais une exclusion muette",
+      "piege": true
+    },
+    {
+      "cas": "Nouvel export Airbnb ou Abritel, liasse ou jeu « nuits » calculés sur l'ancien",
+      "attendu": "famille refusée : ordre exigé = plateformes, nuits, liasse, journal ; aucun repli",
+      "piege": true
+    },
+    {
+      "cas": "Séjours à recevoir absents ou en erreur, liasse périmée",
+      "attendu": "Airbnb et Abritel refusés : double compte avec le 418 possible ; Booking écrit ; la raison « écritures de fin d'année non fournies » du journal reste dite",
+      "piege": true
+    },
+    {
+      "cas": "Séjour Airbnb versé avant la clôture et fini l'année suivante",
+      "attendu": "aucun loyer écrit : séjour listé « produit de l'exercice manquant », famille incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Séjour commencé l'exercice précédent, ou Abritel payé avant la clôture et fini après",
+      "attendu": "écrit en entier avec la réserve « nuits d'un autre exercice comprises », famille incomplète",
+      "piege": true
+    },
+    {
+      "cas": "Séjour absent du jeu « nuits » : dates non lues",
+      "attendu": "écrit avec la réserve « dates du séjour non lues », famille incomplète"
+    },
+    {
+      "cas": "Séjours Booking à cheval aux deux bouts de l'exercice",
+      "attendu": "même réserve sur la facture du mois où un séjour connu du jeu « nuits » est à cheval ; famille jamais complète : factures au mois, séjours non détaillés",
+      "piege": true
+    },
+    {
+      "cas": "Jeu avec des lignes à prouver ou complétude non prouvée",
+      "attendu": "les lignes lues sont écrites, la famille est « incomplète » avec le nombre"
+    },
+    {
+      "cas": "Jeu absent, d'une autre version que le lecteur actuel, illisible",
+      "attendu": "famille absente ou refusée, les autres familles et le journal restent"
+    },
+    {
+      "cas": "Bien inconnu ou sans compte de loyer unique, montant non entier, date hors de l'exercice",
+      "attendu": "ligne non écrite, listée dans « ecartees » avec sa raison"
+    },
+    {
+      "cas": "Même fait en double ; deux faits différents de même réservation et même montant",
+      "attendu": "fait en double : aucune des deux écrite ; faits différents : deux écritures",
+      "piege": true
+    },
+    {
+      "cas": "Bien à part privée",
+      "attendu": "loyer entier et commission entière : la clé ne vise que les charges communes",
+      "piege": true
+    },
+    {
+      "cas": "Crédit de plateforme classé directement en recette (706) par une règle de banque",
+      "attendu": "famille refusée : la recette serait comptée deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Versement reçu sur un compte non suivi, plateforme sans jeu pour un bien, règlement de l'exercice précédent",
+      "attendu": "non deviné : reste du compte 467 affiché avec ces causes possibles, jamais passé en charge ni en produit, jamais compensé avec un autre intermédiaire ; un même compte pour deux biens est dit",
+      "piege": true
+    },
+    {
+      "cas": "Facture de conciergerie et son chiffre « encaissé »",
+      "attendu": "hors lot, dit ; « encaissé » jamais un loyer",
+      "piege": true
+    },
+    {
+      "cas": "Jeu ou liasse changé pendant le passage",
+      "attendu": "rien d'écrit, recommencer ; mêmes sources au passage suivant : rien n'est réécrit"
+    },
+    {
+      "cas": "Comparaison au FEC du cabinet (loyers au net, regroupés)",
+      "attendu": "écarts affichés sans cause, somme à 0, aucun compte prouvé en plus"
+    },
+    {
+      "cas": "Réponse publique du robot",
+      "attendu": "codes et nombres seuls : ni montant, ni nom, ni réservation",
+      "piege": true
+    },
+    {
+      "cas": "Pièce au nom de Booking reliée à un débit de l'exercice sans être une facture précise du jeu, ou pièces reliées non lues",
+      "attendu": "famille Booking refusée : la commission serait comptée deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Airbnb : montant de la ligne imprimé différent de brut moins frais ; montant absent (ancien export) ; fait introuvable",
+      "attendu": "différent ou introuvable : ligne non écrite, listée dans « ecartees » avec sa raison ; absent : écrite avec la réserve « net calculé, montant de la ligne non imprimé »",
+      "piege": true
+    },
+    {
+      "cas": "Taxe de séjour ou impôt retenu non nul ou illisible dans le fait",
+      "attendu": "écrite avec la réserve « taxe de séjour peut-être comprise dans le brut », famille incomplète ; Booking : « taxe non lue sur la facture »",
+      "piege": true
+    },
+    {
+      "cas": "« Versement de résolution » Airbnb",
+      "attendu": "écrit au 706 provisoire avec la réserve « nature non lue : loyer ou indemnité »",
+      "piege": true
+    },
+    {
+      "cas": "Séjour dont toutes les nuits sont de l'exercice précédent",
+      "attendu": "ligne non écrite, listée dans « ecartees » avec sa raison : produit de l'exercice précédent",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux absents, ou solde d'une créance de plateforme (411, 418, 467) dans les à-nouveaux",
+      "attendu": "dit dans les raisons, familles incomplètes : un produit déjà compté l'an dernier est possible",
+      "piege": true
+    },
+    {
+      "cas": "Séjour connu ayant des nuits dans l'exercice, ni au 418 ni parmi les lignes écrites (à cheval, long, versé en plusieurs fois)",
+      "attendu": "listé « produit de l'exercice manquant », famille incomplète",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "jeu mal formé : famille refusée, aucune ligne écrite, les autres restent",
+    "service_sature": "lecture d'un jeu ratée : rien d'écrit, jeu précédent gardé (code lecture-ratee)",
+    "donnee_absente": "jeu absent : famille absente et dite, jamais un loyer à zéro"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents ade7110ba0f401c87 puis a2a24e3edc15a4953 (expert-comptable et relecteur technique)",
+    "verdict": "pro",
+    "avis": "Premier avis : non (origine commune des jeux et du 418, facture déjà en banque, séjours à cheval, signes). Fiche réécrite, conciergerie sortie du lot. Deuxième avis : pro, aucun grave, règle « pro » ; ses six moyens sont repris dans les sept derniers cas : pièce Booking reliée ailleurs, montant de la ligne Airbnb, taxe de séjour, versement de résolution, exercice précédent, produit manquant. Faibles repris : 418 contrôlé sur les écritures gardées, clés des jeux relues avant l'écriture, reste par compte dit pour deux biens."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A77g relu « pro » deux fois et envoyé en recette le 23/12/2026 ; jeux airbnb, abritel, booking et conciergerie rangés, lus le 23/12/2026"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-fin-annee.js et _compta_journal_lmnp.js : à ce fil ; nouveau module compta/preuves/journal-intermediaires.js ; jeux de faits : lus seulement, le fil LMNP a répondu le 23/12/2026 qu'il ne les change pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeux actifs 2025 lus en base le 23/12/2026 : structure, totaux par bien, règle d'exercice"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "1) double compte avec le 418 : exclusion par fait, jeux de même origine exigés ; 2) date de la source = date de tenue, le partage par nuits reste à l'autre fil : réserves et familles incomplètes ; 3) TVA à autoliquider sur commissions : hors lot, dite ; 4) taxe de séjour : jamais un loyer ; 5) commissions et loyers du 418 aux comptes 622000 et 706000 : écart par compte connu, même case ; 6) règlements de l'exercice précédent : soldes de tiers de l'ouverture non repris ; 7) aucun écran ne change"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : la dette redevient « non calculée » au Classement suivant"
+    }
+  }
+}

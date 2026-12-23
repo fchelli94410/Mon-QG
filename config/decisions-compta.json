@@ -394,6 +394,19 @@
       "relecteur": "agent a66e58e30a41b1325",
       "rapport": "docs/lots/LOT-A77g-regle.md",
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
+      "id": "lmnp-loyers-bruts-commissions",
+      "date": "2026-12-23",
+      "choix": "Loyer d'un séjour vendu par une plateforme : produit de location (706) pour le brut lu sur le relevé ou la facture de la plateforme, commission lue en charge (622), jamais le net seul : charges et produits ne se compensent pas. Contrepartie : compte de la plateforme (467) pour le brut moins la commission, soldé par ses versements en banque. Une régularisation négative suit les mêmes comptes en sens inverse. La taxe de séjour n'est jamais un loyer. Date d'enregistrement : celle de la source lue (fin du séjour, paiement ou dernier jour du mois de la facture) ; c'est un choix de tenue, pas la règle de rattachement, qui reste lmnp-sejours-a-cheval (nuits passées). Un séjour déjà écrit au 418 n'est pas repris dans le même exercice ; l'exercice suivant, son extourne évite le double. Une somme de résolution versée par la plateforme, de nature non lue (loyer ou indemnité), est au 706 à titre provisoire. Tant que le partage n'est pas fait, un séjour à cheval sur deux exercices est signalé : produit trop fort s'il est écrit en entier, trop faible s'il est versé avant la clôture et fini après. Si l'absence de double compte ne peut pas être vérifiée, rien n'est écrit et la ligne est listée. Tout reste « à prouver » tant que le versement n'est pas rapproché au centime. Le reste d'un compte 467 est affiché avec ses causes possibles, jamais passé en charge ni en produit, jamais compensé avec celui d'un autre intermédiaire ; au bilan, un reste créditeur se présente en 468. La TVA à autoliquider sur les commissions suit lmnp-tva-franchise-en-base et n'est pas écrite ici.",
+      "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2025, art. 112-3 (produits et charges sans tenir compte de la date de paiement ou d'encaissement ; non-compensation) ; plan de comptes du PCG 2025 (art. 1121-1), intitulés lus : 467 « Divers comptes débiteurs et produits à recevoir », 468 « Divers comptes créditeurs et charges à payer », 622 « Rémunérations d'intermédiaires et honoraires », 706 « Prestations de services » ; BOI-BIC-BASE-20-10, § 130 et 140, version du 04/12/2012 (rattachement des prestations, loyers en prestations continues). Code de commerce, art. L123-19, et articles de fonctionnement des comptes : non lus. Aucun texte lu ne vise les plateformes de location : application du principe général.",
+      "date_texte": "2025-01-01",
+      "passage": "« Aucune compensation ne peut être opérée entre les postes de charges et de produits. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a2a24e3edc15a4953",
+      "rapport": "docs/lots/LOT-A77h-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     }
   ]
 }
