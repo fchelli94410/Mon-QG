@@ -22,12 +22,23 @@ const fichierDe = (/** @type {string} */ a) => (COURTES[a] || a).split('?')[0].r
 /** Écrans gardés, une fois chacun : l'adresse courte et son fichier sont le même écran. */
 const GARDES = [...new Set(Object.entries(inventaire.ecrans).filter(([, k]) => inventaire.raisons[k].statut === 'gardée').map(([a]) => (a.startsWith('/') ? fichierDe(a) : a)))].sort();
 
+/** /compta (lot 49-2) : deux entités inventées ; ni copie gardée, sauf si le test en donne une */
+const COMPTA = (/** @type {URL} */ u) => {
+  const q = u.searchParams, s = q.get('s');
+  if (s === 'liste') return { entites: [{ id: 'lmnp', nom: 'Location inventée', type: 'location', annees: [2031] }, { id: 'soc', nom: 'Société inventée', type: 'societeIS', annees: [2031] }] };
+  if (q.get('copie')) return { copieAbsente: true };
+  if (q.get('vue') === 'fraicheur') return { groupes: [], retards: 0 };
+  if (q.get('vue') === 'photo') return { an: 2031, biens: [{ id: 'b1', nom: 'Bien inventé' }], echeances: [] };
+  if (q.get('vue') === 'comptable') return { an: '2031', etapes: [{ id: 'papiers', titre: 'Étape inventée', etat: 'à faire', detail: '' }] };
+  return s ? { annee: 2031, entite: s } : {};
+};
 const LISTE_PAPIERS = { papiers: [], banque: null };
 /** adresse ouverte (grand : sur ordinateur ; l'accueil ne montre ses vrais écrans à un navigateur piloté qu'avec tel=1 ou pc8=1), texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
 const CAS = {
   'public/index.html': { url: '/jour?tel=1', grand: '/jour?pc8=1', pret: 'Appeler le plombier' },
   'public/a-toi.html': { url: '/a-toi', pret: 'Demande inventée', rep: { ouvertes: [{ id: 'd1', texte: 'Demande inventée\nligne deux\nligne trois', lien: '/sites' }], compteur: { total: 1, faites: 0 } } },
   'public/papiers-a-valider.html': { url: '/papiers-a-valider?e=lmnp&an=2025', pret: /./, rep: LISTE_PAPIERS, propre: true },
+  'public/compta.html': { url: '/compta?e=lmnp&an=2031', pret: 'Voir le détail par appartement', rep: COMPTA },
   'public/lmnp-pieces-recherche.html': { url: '/pieces?q=essai', pret: 'Les pièces', rep: { domaine: 'lmnp', an: 2025, outils: [], filtres: { q: 'essai' }, compte: {}, choix: { biens: [], mois: [], types: [] }, parFournisseur: [], parMois: [], parBien: [], lignes: [], sansFiche: [] } },
   'public/compta-reglages.html': { url: '/reglages-compta?r=comptes', pret: 'Comptes', rep: { entites: [], comptes: [], problemes: [], collecte: { sites: [], boites: [], robots: [] } } },
   'public/sites.html': { url: '/sites', pret: 'Site inventé', rep: { sites: [{ id: 's1', site: 'Site inventé', statut: 'non vérifié', description: '', champsManquants: [] }], colonnes: [], modules: [] } },
@@ -37,7 +48,7 @@ const CAS = {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 /** @type {any} */ let s, nav, base;
-const etat = { postMuet: false, posts: 0, muet: false, corpsMuet: false, statut: 200, rep: /** @type {any} */ (null), pendantes: /** @type {(() => void)[]} */ ([]), urls: /** @type {string[]} */ ([]) };
+const etat = { muetSi: /** @type {((u: URL) => any) | null} */ (null), statutSi: /** @type {((u: URL) => number) | null} */ (null), postMuet: false, posts: 0, muet: false, corpsMuet: false, statut: 200, rep: /** @type {any} */ (null), pendantes: /** @type {(() => void)[]} */ ([]), urls: /** @type {string[]} */ ([]) };
 before(async () => {
   if (!chromium) return;
   process.env.TEST_SANS_RESEAU = '1';
@@ -52,13 +63,13 @@ before(async () => {
         const rendre = async () => {
           if (sw) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end('// rien'); }
           const coeurDit = etat.rep === null && u.searchParams.get('op') === 'coeur';
-          const corps = coeurDit ? await lireVue(u.searchParams.get('vue') || 'jour', Object.fromEntries(u.searchParams), c) : etat.rep || {};
+          const corps = typeof etat.rep === 'function' ? etat.rep(u) : coeurDit ? await lireVue(u.searchParams.get('vue') || 'jour', Object.fromEntries(u.searchParams), c) : etat.rep || {};
           if (etat.rep === 'coupe') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"a":'); }
-          if (!res.headersSent) res.writeHead(etat.statut, { 'Content-Type': 'application/json' });
+          if (!res.headersSent) res.writeHead((etat.statutSi && etat.statutSi(u)) || etat.statut, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify(corps));
         };
         if (req.method === 'POST') { if (etat.postMuet) etat.pendantes.push(rendre); else await rendre(); return undefined; }
-        if (etat.muet) { if (etat.corpsMuet) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.write(' '); } etat.pendantes.push(rendre); return undefined; }
+        if (etat.muet || (etat.muetSi && etat.muetSi(u))) { if (etat.corpsMuet) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.write(' '); } etat.pendantes.push(rendre); return undefined; }
         return await rendre();
       }
       const f = COURTES[u.pathname] || (u.pathname === '/' ? '/index.html' : u.pathname);
@@ -74,25 +85,25 @@ after(async () => { if (nav) await nav.close(); if (s) { s.closeAllConnections()
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const BANDEAU = '#attente-max[role=alert]';
-/** Page ouverte sur un écran, serveur muet ou non. @param {string} f @param {{ muet?: boolean, corpsMuet?: boolean, largeur?: number, statut?: number, avant?: any }} [o] */
-async function ouvrir(f, { muet = false, corpsMuet = false, largeur = 390, statut = 200, avant = null } = {}) {
-  const x = CAS[f];
-  Object.assign(etat, { postMuet: false, posts: 0, muet, corpsMuet, statut, pendantes: [], urls: [], rep: x.sw ? 'sw' : x.rep === undefined ? null : x.rep });
+/** Page ouverte sur un écran, serveur muet ou non. @param {string} f @param {{ muet?: boolean, corpsMuet?: boolean, largeur?: number, statut?: number, avant?: any, url?: string, muetSi?: any, statutSi?: any, rep?: any }} [o] */
+async function ouvrir(f, { muet = false, corpsMuet = false, largeur = 390, statut = 200, avant = null, url = '', muetSi = null, statutSi = null, rep = undefined } = {}) {
+  const x = rep === undefined ? CAS[f] : { ...CAS[f], rep };
+  Object.assign(etat, { muetSi, statutSi, postMuet: false, posts: 0, muet, corpsMuet, statut, pendantes: [], urls: [], rep: x.sw ? 'sw' : x.rep === undefined ? null : x.rep });
   const ctx = await nav.newContext({ viewport: { width: largeur, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', isMobile: largeur < 500, hasTouch: largeur < 500, userAgent: largeur < 500 ? IPHONE : WINDOWS });
   const p = await ctx.newPage(), erreurs = /** @type {string[]} */ ([]);
   p.on('pageerror', (/** @type {any} */ e) => erreurs.push(e.message));
   await p.clock.install();
   if (avant) await p.addInitScript(avant);
-  await p.goto(base + (largeur >= 1000 && x.grand || x.url), { waitUntil: 'domcontentloaded' });
-  if (muet) for (let i = 0; i < 100 && !etat.pendantes.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+  await p.goto(base + (url || largeur >= 1000 && x.grand || x.url), { waitUntil: 'domcontentloaded' });
+  if (muet || muetSi) for (let i = 0; i < 100 && !etat.pendantes.length; i++) await new Promise((ok) => setTimeout(ok, 50));
   return { p, erreurs, x, fermer: () => ctx.close() };
 }
 const voir = (p, t) => p.getByText(t).filter({ visible: true }).first().waitFor({ timeout: 10000 });
 const alerte = (p, x) => p.locator(x.propre ? '.attente[role=alert]' : BANDEAU);
-const parler = () => { etat.muet = false; for (const r of etat.pendantes.splice(0)) r(); };
+const parler = () => { etat.muet = false; etat.muetSi = null; for (const r of etat.pendantes.splice(0)) r(); };
 
 test('49-1 : chaque écran « gardée » de l’inventaire a son cas ici, N/N', () => {
-  assert.ok(GARDES.length >= 8, GARDES.join(', '));
+  assert.ok(GARDES.length >= 9, GARDES.join(', '));
   assert.deepEqual(GARDES.filter((f) => !CAS[f]), [], 'écran gardé sans test d’écran : ajouter son cas dans CAS');
 });
 
@@ -142,7 +153,7 @@ for (const f of GARDES.filter((g) => CAS[g] && !CAS[g].propre)) test(`49-1 : ${f
 });
 
 test('49-1 : session finie (401) : message de connexion, sans « Réessayer »', saut, async () => {
-  for (const f of ['public/a-toi.html', 'public/sites.html', 'public/lmnp-pieces-recherche.html', 'public/compta-reglages.html', 'public/siri.html', 'public/index.html']) {
+  for (const f of ['public/a-toi.html', 'public/sites.html', 'public/lmnp-pieces-recherche.html', 'public/compta-reglages.html', 'public/siri.html', 'public/compta.html', 'public/index.html']) {
     const o = await ouvrir(f, { statut: 401 });
     try {
       await voir(o.p, /connecte|mot de passe|^Entrer$/i);
@@ -152,7 +163,7 @@ test('49-1 : session finie (401) : message de connexion, sans « Réessayer »',
 });
 
 test('49-1 : échec du serveur (500) sur une page simple : le message de la page et « Réessayer »', saut, async () => {
-  for (const f of ['public/a-toi.html', 'public/sites.html', 'public/lmnp-pieces-recherche.html', 'public/compta-reglages.html', 'public/siri.html']) {
+  for (const f of ['public/a-toi.html', 'public/sites.html', 'public/lmnp-pieces-recherche.html', 'public/compta-reglages.html', 'public/siri.html', 'public/compta.html']) {
     const o = await ouvrir(f, { statut: 500 });
     try {
       await voir(o.p, /indisponible/i);
@@ -250,7 +261,7 @@ test('49-1 : geste gardé hors ligne, serveur muet au démarrage : bandeau, « R
 });
 
 test('49-1 : réponse 200 illisible : jamais un écran vide présenté comme complet', saut, async () => {
-  for (const f of ['public/index.html', 'public/a-toi.html', 'public/sites.html', 'public/lmnp-pieces-recherche.html', 'public/compta-reglages.html', 'public/siri.html']) {
+  for (const f of ['public/index.html', 'public/a-toi.html', 'public/sites.html', 'public/lmnp-pieces-recherche.html', 'public/compta-reglages.html', 'public/siri.html', 'public/compta.html']) {
     CAS[f].garde = CAS[f].rep; CAS[f].rep = 'coupe';
     const o = await ouvrir(f);
     try { await o.p.getByRole('button', { name: 'Réessayer' }).filter({ visible: true }).first().waitFor({ timeout: 10000 }); } catch (e) { throw new Error(`${f} : ${/** @type {any} */ (e).message}`); } finally { CAS[f].rep = CAS[f].garde; await o.fermer(); }
@@ -334,5 +345,119 @@ test('49-1 : « Réessayer », l’ancienne réponse arrive et la nouvelle reste
       await o.p.clock.fastForward(60000);
       assert.equal(await o.p.locator(BANDEAU).count(), 0, `${largeur} px`);
     } finally { await o.fermer(); }
+  }
+});
+
+// ---- Lot 49-2 : /compta. On surveille ce qui manque à l'écran : copie datée affichée = pas de bandeau ; zone vide 20 s ou en échec = « Réessayer ».
+const C = 'public/compta.html', q = (/** @type {URL} */ u, /** @type {string} */ k) => u.searchParams.get(k);
+const entite = (/** @type {URL} */ u) => !!q(u, 's') && q(u, 's') !== 'liste' && !q(u, 'vue'), photo = (/** @type {URL} */ u) => q(u, 'vue') === 'photo', direct = (/** @type {URL} */ u) => !q(u, 'copie');
+const LU = '2031-02-03T10:00:00.000Z', COPIES = (/** @type {URL} */ u) => { const c = new URL(u); c.searchParams.delete('copie'); return q(u, 'copie') ? { ...COMPTA(c), copie: LU } : COMPTA(u); };
+const bouton = (/** @type {any} */ p) => p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' });
+const pause = () => new Promise((ok) => setTimeout(ok, 300));
+/** @param {any} options @param {(o: any) => Promise<void>} faire */
+const surCompta = async (options, faire) => { const o = await ouvrir(C, options); try { await faire(o); assert.deepEqual(o.erreurs, []); } finally { await o.fermer(); } };
+
+test('49-2 : copie affichée, relecture en direct de plus de 30 s : aucun bandeau, les chiffres neufs arrivent seuls', saut, () => surCompta({ rep: COPIES, muetSi: (/** @type {URL} */ u) => q(u, 's') !== 'liste' && direct(u) }, async (o) => {
+  await voir(o.p, o.x.pret); await o.p.clock.fastForward(60000); await pause();
+  assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  assert.equal(new Set(etat.urls).size, etat.urls.length, 'aucune relance automatique');
+}));
+
+for (const [nom, url, muetSi, visible, pret] of /** @type {[string, string, (u: URL) => any, any, any][]} */ ([
+  ['entité (ni copie ni direct)', '', entite, 'Lecture des relevés et des papiers…', 'Voir le détail par appartement'],
+  ['état des lieux, reste de la page gardé', '', photo, 'Lecture du registre en cours…', 'Voir le détail par appartement'],
+  ['état des lieux, onglet Tâches', '/compta?e=lmnp&an=2031&o=3', photo, 'Location inventée', 'Location inventée'],
+  ['société, onglet Résultats', '/compta?e=soc&an=2031&o=1', photo, 'Lecture des relevés en cours…', 'Société inventée'],
+  ['parcours du Bilan comptable', '/compta?e=lmnp&an=2031&o=4', (u) => q(u, 'vue') === 'comptable', 'Lecture du registre, de la liasse et des papiers…', 'Étape inventée']
+])) test(`49-2 : muet : ${nom} : bandeau à 20 s, encore après un 2e silence, puis l’écran revient`, saut, () => surCompta({ url, muetSi }, async (o) => {
+  await voir(o.p, visible); await pause();
+  await o.p.clock.fastForward(18000); assert.equal(await o.p.locator(BANDEAU).count(), 0, 'rien avant 20 s');
+  await o.p.clock.fastForward(3000); await bouton(o.p).waitFor({ timeout: 5000 }); await voir(o.p, visible);
+  const avant = etat.pendantes.length; await bouton(o.p).click(); await jusqua(() => etat.pendantes.length > avant); await pause();
+  assert.equal(await o.p.locator(BANDEAU).count(), 0, 'relancé');
+  await o.p.clock.fastForward(21000); await bouton(o.p).waitFor({ timeout: 5000 });
+  etat.muetSi = null; await bouton(o.p).click(); await voir(o.p, pret); await pause(); await o.p.clock.fastForward(30000);
+  assert.equal(await o.p.locator(BANDEAU).count(), 0);
+}));
+
+test('49-2 : copie de l’entité muette : « Réessayer » lit en direct sans l’attendre', saut, () => surCompta({ muetSi: (/** @type {URL} */ u) => entite(u) && !direct(u) }, async (o) => {
+  await o.p.clock.fastForward(21000); await bouton(o.p).click(); await voir(o.p, o.x.pret);
+}));
+
+test('49-2 : ancienne réponse (bonne ou en échec) après la nouvelle : la nouvelle reste', saut, async () => {
+  for (const statut of [200, 500]) await surCompta({ muetSi: entite }, async (o) => {
+    etat.rep = (/** @type {URL} */ u) => (photo(u) ? { ...COMPTA(u), biens: [] } : COMPTA(u));
+    etat.muetSi = (/** @type {URL} */ u) => entite(u) && direct(u); for (const r of etat.pendantes.splice(0)) r(); // la copie répond « absente », la lecture en direct reste muette
+    await jusqua(() => etat.pendantes.length); await o.p.clock.fastForward(21000); await bouton(o.p).waitFor();
+    const ancienne = etat.pendantes.splice(0); etat.muetSi = null; etat.rep = o.x.rep;
+    await bouton(o.p).click(); await o.p.locator('.tabs').first().waitFor(); await pause();
+    const page = await o.p.locator('#app').innerText();
+    etat.statutSi = () => statut; etat.rep = () => ({ erreur: 'ancienne', copie: 'x' }); for (const r of ancienne) r();
+    await pause(); assert.equal(await o.p.locator('#app').innerText(), page);
+    assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  });
+});
+
+test('49-2 : entité changée pendant une lecture muette : pas de bandeau pour l’entité quittée, il revient avec elle', saut, () => surCompta({ muetSi: (/** @type {URL} */ u) => entite(u) && q(u, 's') === 'lmnp' }, async (o) => {
+  const aller = async (/** @type {string} */ e) => { await o.p.locator('[data-action=menu]').first().click(); await o.p.locator(`[data-ent=${e}]`).first().click(); };
+  await o.p.clock.fastForward(21000); await bouton(o.p).waitFor();
+  await aller('soc'); await o.p.locator('.top').getByText('Société inventée').first().waitFor(); await pause();
+  await o.p.clock.fastForward(30000); assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  await aller('lmnp'); await o.p.clock.fastForward(21000); await bouton(o.p).waitFor({ timeout: 5000 });
+}));
+
+test('49-2 : échec sans copie : phrase et « Réessayer » ; le bandeau part avec l’entité, revient si une autre zone manque aussi', saut, async () => {
+  await surCompta({ statutSi: (/** @type {URL} */ u) => (entite(u) && q(u, 's') === 'lmnp' ? 500 : 0) }, async (o) => {
+    await voir(o.p, /Écran indisponible/); await bouton(o.p).waitFor();
+    await o.p.locator('[data-action=menu]').first().click(); await o.p.locator('[data-ent=soc]').first().click(); await o.p.locator('.top').getByText('Société inventée').first().waitFor(); await pause();
+    assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  });
+  // deux zones : état des lieux en échec, parcours muet puis reçu
+  await surCompta({ url: '/compta?e=lmnp&an=2031&o=4', statutSi: (/** @type {URL} */ u) => (photo(u) ? 500 : 0), muetSi: (/** @type {URL} */ u) => q(u, 'vue') === 'comptable' }, async (o) => {
+    await bouton(o.p).waitFor(); await o.p.clock.fastForward(21000); await bouton(o.p).waitFor();
+    parler(); await voir(o.p, 'Étape inventée'); await pause(); await bouton(o.p).waitFor();
+    etat.statutSi = null; await bouton(o.p).click(); await pause(); assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  });
+});
+
+test('49-2 : relecture en échec ou illisible derrière une copie : la copie datée reste, sans bandeau', saut, async () => {
+  for (const mode of ['500', 'coupe']) await surCompta({ rep: COPIES, muetSi: (/** @type {URL} */ u) => entite(u) && direct(u) }, async (o) => {
+    await voir(o.p, o.x.pret); await jusqua(() => etat.pendantes.length);
+    if (mode === '500') etat.statut = 500; else etat.rep = 'coupe';
+    parler(); await voir(o.p, /Chiffres de la lecture du .* mise à jour impossible/); await voir(o.p, o.x.pret);
+    assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  });
+});
+
+test('49-2 : session finie (401) sur une lecture, l’autre répond après : la saisie reste, pas de bandeau', saut, () => surCompta({ muetSi: photo, statutSi: (/** @type {URL} */ u) => (entite(u) ? 401 : 0) }, async (o) => {
+  const mdp = o.p.locator('input[type=password]'); await mdp.waitFor(); await mdp.fill('essai'); etat.statutSi = null; parler(); await pause();
+  await o.p.clock.fastForward(30000);
+  assert.equal(await mdp.inputValue(), 'essai'); assert.equal(await o.p.locator(BANDEAU).count(), 0);
+  await o.p.getByRole('button', { name: 'Entrer' }).click(); await voir(o.p, o.x.pret);
+}));
+
+test('49-2 : panneau « À jour au … » ouvert pendant l’attente : le bandeau ne le ferme pas', saut, () => surCompta({ muetSi: photo }, async (o) => {
+  await o.p.locator('[data-action=ajour]').first().click(); await o.p.locator('.aj-pan').first().waitFor();
+  await o.p.clock.fastForward(21000); await bouton(o.p).waitFor(); assert.equal(await o.p.locator('.aj-pan').count(), 1);
+}));
+
+test('49-2 : copie du 1er essai arrivée après l’échec du 2e : affichée avec sa mise en garde, jamais comme à jour', saut, async () => {
+  for (const [url, vise, pret] of /** @type {[string, (u: URL) => any, any][]} */ ([['/compta?e=lmnp&an=2031&o=4', (u) => q(u, 'vue') === 'comptable', 'Étape inventée'], ['', photo, 'Voir le détail par appartement'], ['', entite, 'Voir le détail par appartement']])) {
+    await surCompta({ url, rep: COPIES, muetSi: (/** @type {URL} */ u) => vise(u) && !direct(u) }, async (o) => {
+      await jusqua(() => etat.pendantes.length); await pause(); await o.p.clock.fastForward(21000); await bouton(o.p).waitFor();
+      const ancienne = etat.pendantes.splice(0); etat.statutSi = (/** @type {URL} */ u) => (vise(u) && direct(u) ? 500 : 0);
+      await bouton(o.p).click(); await pause(); await bouton(o.p).waitFor();
+      for (const r of ancienne) r();
+      await voir(o.p, pret); await voir(o.p, /mise à jour impossible/);
+    });
+  }
+});
+
+test('49-2 : copie affichée puis session finie : après le mot de passe tout est relu, une relecture en échec est dite', saut, async () => {
+  for (const [url, vise, pret] of /** @type {[string, (u: URL) => any, any][]} */ ([['/compta?e=lmnp&an=2031&o=4', (u) => q(u, 'vue') === 'comptable', 'Étape inventée'], ['', photo, 'Voir le détail par appartement'], ['', entite, 'Voir le détail par appartement']])) {
+    await surCompta({ url, rep: COPIES, statutSi: (/** @type {URL} */ u) => (vise(u) && direct(u) ? 401 : 0) }, async (o) => {
+      await o.p.locator('input[type=password]').waitFor(); etat.statutSi = (/** @type {URL} */ u) => (vise(u) && direct(u) ? 500 : 0);
+      await o.p.getByRole('button', { name: 'Entrer' }).click(); await pause(); await voir(o.p, pret); await voir(o.p, /mise à jour impossible/);
+    });
   }
 });

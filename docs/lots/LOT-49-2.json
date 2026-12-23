@@ -1,0 +1,136 @@
+{
+  "lot": "49-2",
+  "objet": "Étape 49 : /compta dans les écrans gardés, limite d'attente de 20 s et test d'écran",
+  "auteur": "fil « Prouver les comptes 2026 par papiers »",
+  "relecteur": "agents indépendants a24e88bd et ad8e595c9f6a4f30b (Claude)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ccd542b3ba75e31abee4f291cc404aad1cbc0379",
+  "relu": "dd3ba0ddf3c945cfda2101d15464ca1b627e8911",
+  "rapport": "docs/lots/LOT-49-2-relecture.md",
+  "rapport_sha256": "7a6212a717a0391169d8bb48a67fe8d707acc5a9a05e191c28a5400feeebdba8",
+  "fin": {
+    "points": [
+      {
+        "demande": "/compta n'est pas à retirer, son interface est validée par Franck : la mettre dans les écrans gardés (coordinateur, 23/12)",
+        "fait": true,
+        "preuve": "config/inventaire.json : /compta en raison « ecran-compta », gardée ; bandeau « Anciens chiffres, non prouvés » conservé"
+      },
+      {
+        "demande": "Étape 49, É-E5 : limite d'attente sur /compta : serveur muet = au plus 20 s, puis un message et un bouton « Réessayer »",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "demande": "Étape 49 : test d'écran vert pour /compta, comme pour chaque écran gardé, N/N",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « chaque écran « gardée » de l’inventaire a son cas ici, N/N » : 9 sur 9"
+      },
+      {
+        "demande": "Corriger ce qui n'est pas juste sans changer l'aspect validé par Franck",
+        "fait": true,
+        "preuve": "aucun style, mot ni mise en page changé (relecture) ; seul le bandeau commun s'ajoute"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Copie gardée puis relecture en direct de plus de 30 s (cas de tous les jours)",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : copie affichée, relecture en direct de plus de 30 s »"
+      },
+      {
+        "cas": "Serveur muet à l'ouverture (liste des entités)",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "Liste arrivée, mais ni copie ni lecture de l'entité",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "Entité affichée, état des lieux (photo) muet et sans copie : « Lecture des relevés en cours… »",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "Onglet Bilan comptable muet et sans copie",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "« Réessayer » touché, puis l'ancienne réponse arrive après la nouvelle, ou l'ancienne échoue",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : ancienne réponse (bonne ou en échec) après la nouvelle »"
+      },
+      {
+        "cas": "Entité changée pendant une lecture muette, l'autre a sa copie",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : entité changée pendant une lecture muette »"
+      },
+      {
+        "cas": "Première ouverture d'une année sans copie : lecture normale de 40 s",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "Relecture en échec alors qu'une copie est affichée",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : relecture en échec ou illisible derrière une copie »"
+      },
+      {
+        "cas": "Lecture de l'entité en échec, sans copie (500)",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : échec sans copie : phrase et « Réessayer » »"
+      },
+      {
+        "cas": "Deux silences de suite : « Réessayer » touché, le serveur reste muet",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "Onglet Tâches (perso compris) avec état des lieux muet et sans copie",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient »"
+      },
+      {
+        "cas": "Copie de l'entité muette alors que la lecture en direct répondrait",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : copie de l’entité muette »"
+      },
+      {
+        "cas": "Réponse 200 illisible alors qu'une copie est affichée",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : relecture en échec ou illisible derrière une copie »"
+      },
+      {
+        "cas": "Liste des entités en 500 ou illisible",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : échec sans copie : phrase et « Réessayer » »"
+      },
+      {
+        "cas": "Échec d'une zone, puis autre entité choisie",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : échec sans copie : phrase et « Réessayer » »"
+      },
+      {
+        "cas": "Session finie (401), avec une autre lecture qui répond après",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : session finie (401) » et tests/ecrans-gardes.test.js « 49-2 : copie affichée puis session finie »"
+      },
+      {
+        "cas": "Fiche d'un chiffre ouverte ou panneau « À jour au … » pendant l'attente",
+        "fait": true,
+        "preuve": "tests/ecrans-gardes.test.js « 49-2 : panneau « À jour au … » ouvert pendant l’attente »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/ecrans-gardes.test.js « 49-2 : relecture en échec ou illisible derrière une copie »",
+      "service_sature": "tests/ecrans-gardes.test.js « 49-2 : muet : … : bandeau à 20 s, encore après un 2e silence, puis l’écran revient » ; aucune relance automatique",
+      "donnee_absente": "tests/ecrans-gardes.test.js « 49-2 : échec sans copie : phrase et « Réessayer » » ; phrases actuelles de chaque onglet inchangées"
+    },
+    "tests": "npm test : 7745 réussis, 0 échec, sur dd3ba0dd ; ancien code : 15 échecs sur 16 tests 49-2 ; la recette relance tout",
+    "retour_arriere": "git revert du lot ; aucune donnée écrite",
+    "controle_en_ligne": "ouvrir /compta une fois en ligne, sans rien modifier : elle s'affiche, sans bandeau ; attente-max.js servi"
+  }
+}

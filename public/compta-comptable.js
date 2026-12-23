@@ -8,6 +8,7 @@
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
+  const essais = /** @type {Record<string, number>} */ ({}), affiches = /** @type {Record<string, number>} */ ({}), echecs = /** @type {Record<string, string>} */ ({}), lancer = /** @type {Record<string, (force: boolean) => any>} */ ({}); // lot 49-2 : dernier essai parti, essai affiché, échec du dernier essai, lecture à refaire
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
   const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard', 'attendu': 'tagv bc-tard' }; // D124 (relecture) : « attendu » gris // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
@@ -345,25 +346,44 @@
   /** Lecture du parcours (navigateur seulement) : copie datée d'abord, puis lecture en direct ; la zone se redessine seule. */
   function charger(cle, s, an, ui, rendre = parcours) { // D114 : rendre = parcoursSociete pour une société à l'IS
     if (typeof document === 'undefined' || typeof fetch === 'undefined' || etats[cle]) return;
-    etats[cle] = { _enCours: true };
-    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=comptable${an ? '&an=' + encodeURIComponent(an) : ''}`;
-    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = rendre(etats[cle], ui, an); };
-    (async () => {
-      try {
-        const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' });
-        const jc = rc.ok ? await rc.json().catch(() => null) : null;
-        if (jc && !jc.copieAbsente && Array.isArray(jc.etapes)) { etats[cle] = { ...jc, _enCours: true }; dessiner(); }
-      } catch { /* la lecture en direct suit */ }
-      try {
-        const r = await fetch(base, { credentials: 'same-origin' });
-        const j = await r.json().catch(() => null);
-        if (r.ok && j && Array.isArray(j.etapes)) etats[cle] = j;
-        else { const m = (j && (j.erreur || j.message)) || `Erreur ${r.status}`; etats[cle] = etats[cle] && etats[cle].etapes ? { ...etats[cle], _enCours: false, _echec: m } : { erreur: m }; }
-      } catch { etats[cle] = etats[cle] && etats[cle].etapes ? { ...etats[cle], _enCours: false } : { erreur: 'réseau indisponible' }; }
-      if (etats[cle].erreur) setTimeout(() => { if (etats[cle] && etats[cle].erreur) delete etats[cle]; }, 0); // réessayé à la prochaine ouverture
-      dessiner();
-    })();
+    lancer[cle] = (force) => lireParcours(cle, s, an, ui, rendre, force);
+    lancer[cle](false);
   }
+  /** Lot 49-2 : force = « Réessayer » : copie et lecture en direct ensemble, sans attendre les anciennes, qui ne sont pas coupées. */
+  async function lireParcours(cle, s, an, ui, rendre, force) {
+    const moi = essais[cle] = (essais[cle] || 0) + 1, options = /** @type {RequestInit} */ ({ credentials: 'same-origin', ...(force ? { cache: 'no-store' } : {}) });
+    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=comptable${an ? '&an=' + encodeURIComponent(an) : ''}`;
+    etats[cle] = { _enCours: true }; delete echecs[cle];
+    const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = rendre(etats[cle], ui, an); if (racine.ComptaGuetter) racine.ComptaGuetter(); };
+    const copie = async () => {
+      const rc = await fetch(base + '&copie=1', options);
+      const jc = rc.ok ? await rc.json().catch(() => null) : null;
+      if (jc && !jc.copieAbsente && Array.isArray(jc.etapes) && !(etats[cle] && etats[cle].etapes)) { etats[cle] = { ...jc, _enCours: !echecs[cle], ...(echecs[cle] ? { _echec: echecs[cle] } : {}) }; dessiner(); } // copie arrivée après l'échec du dernier essai : sa date est dite
+    };
+    const ratee = (/** @type {string} */ m) => {
+      if (moi !== essais[cle] || affiches[cle]) return; // un essai plus récent tourne, ou une lecture bonne est à l'écran
+      echecs[cle] = m;
+      if (etats[cle] && etats[cle].etapes) etats[cle] = { ...etats[cle], _enCours: false, _echec: m };
+      else { etats[cle] = { erreur: m }; setTimeout(() => { if (etats[cle] && etats[cle].erreur) delete etats[cle]; }, 0); } // réessayé à la prochaine ouverture
+      dessiner();
+    };
+    const lue = copie().catch(() => { /* la lecture en direct suit */ });
+    if (!force) await lue;
+    try {
+      const r = await fetch(base, options);
+      if (r.status === 401 && racine.ComptaSessionFinie) { racine.ComptaSessionFinie(); return; }
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !Array.isArray(j.etapes)) ratee((j && (j.erreur || j.message)) || `Erreur ${r.status}`);
+      else if ((affiches[cle] || 0) <= moi) { affiches[cle] = moi; etats[cle] = j; delete echecs[cle]; dessiner(); }
+    } catch { ratee('réseau indisponible'); }
+  }
+  /** Lot 49-2 : parcours à l'écran sans rien à montrer, pour la limite d'attente de compta.js : [clé, en échec ?]. */
+  const aLEcran = () => [...document.querySelectorAll('[data-bilan]')].map((x) => String(/** @type {HTMLElement} */ (x).dataset.bilan)).filter((c) => lancer[c] && !(etats[c] && etats[c].etapes));
+  const parcoursAttente = {
+    manques: () => aLEcran().map((c) => [`parcours|${c}`, !!echecs[c]]),
+    relancer: () => { for (const c of aLEcran()) lancer[c](true); },
+    oublier: () => { for (const x of [etats, affiches, echecs]) for (const c of Object.keys(x)) delete x[c]; } // reconnexion : tout est relu
+  };
 
   /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). D107 (K1) : mots simples. */
   // D128 (P6, B12, B3) : perso : « Documents de l'année » propre à l'année affichée. Années écrites seulement si elles sont lues
@@ -602,6 +622,7 @@
     if (ent.id !== 'lmnp' && !soc) h += documentsAnnee(ui, null, null, an, ent, true, foyer ? p : null); // D107 (K1) : même bloc « Documents de l'année » pour chaque entité
     return h;
   };
+  racine.ComptaVues.parcoursAttente = parcoursAttente;
   racine.ComptaVues.comptable.parcours = parcours;
   racine.ComptaVues.comptable.parcoursSociete = parcoursSociete;
   racine.ComptaVues.comptable.parcoursPerso = parcoursPerso;

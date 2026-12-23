@@ -105,7 +105,47 @@
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
   // D110 (lot F1) : l'état des lieux chiffré dépend du type d'entité lu en config (liste des entités), jamais de son nom
   const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS' || e.type === 'foyer'); }; // D123 (P1) : perso (« foyer ») : calendrier et rendez-vous
-  const montrer = () => { app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); };
+  const montrer = () => { if (dehors || !entites.length) return; app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); guetter(); };
+  // Lot 49-2 : limite d'attente (public/attente-max.js). On suit ce qui manque à l'écran, pas chaque lecture : une copie affichée et relue
+  // derrière ne donne aucun bandeau ; une partie encore vide depuis 20 s, ou en échec, donne « Réessayer ».
+  const A = /** @type {any} */ (window).QGAttente;
+  const parcours = () => (racine.ComptaVues && racine.ComptaVues.parcoursAttente) || null;
+  /** @type {Map<string, () => void>} zone vide → fin de son attente */
+  const attentes = new Map();
+  let dehors = false, listeRatee = false, relance = false, echecVu = '', tourListe = 0;
+  const essais = /** @type {Record<string, number>} */ ({}), affiches = /** @type {Record<string, number>} */ ({}); // par lecture : dernier essai parti, essai affiché
+  const echecs = /** @type {Record<string, boolean>} */ ({}); // état des lieux : le dernier essai a échoué
+  const options = () => /** @type {RequestInit} */ ({ credentials: 'same-origin', ...(relance ? { cache: 'no-store' } : {}) });
+  const sansPhoto = () => avecPhoto(ent) && (!photos[ent] || photos[ent]._ratee);
+  /** Zones vides de l'écran ouvert : [clé, en échec ?]. @returns {[string, boolean][]} */
+  function manques() {
+    if (dehors) return [];
+    if (!entites.length) return [['liste', listeRatee]];
+    const c = cache[ent], cle = `${ent}|${an}`;
+    if (!c || c.erreur) return [[`entite|${cle}`, !!c]];
+    return [...(sansPhoto() ? [/** @type {[string, boolean]} */ ([`photo|${cle}`, !!photos[ent]])] : []), ...(parcours() ? parcours().manques() : [])];
+  }
+  function guetter() {
+    if (!A) return;
+    const m = manques(), vides = new Set(m.filter((x) => !x[1]).map((x) => x[0])), echec = m.filter((x) => x[1]).map((x) => x[0]).join(' ');
+    for (const cle of vides) if (!attentes.has(cle)) attentes.set(cle, A.veiller(relancerTout, () => attentes.has(cle)));
+    for (const [cle, fin] of [...attentes]) if (!vides.has(cle)) { attentes.delete(cle); fin(); }
+    if (echecVu && echec !== echecVu) A.oublier(); // autre entité, autre onglet ou lecture repartie
+    echecVu = echec;
+    if (echec && !document.getElementById('attente-max')) A.suivre(Promise.reject(new Error(echec)), relancerTout).catch(() => {});
+  }
+  /** « Réessayer » : relit tout ce qui manque à l'écran ; les anciennes lectures ne sont pas coupées. */
+  function relancerTout() {
+    for (const fin of attentes.values()) fin();
+    attentes.clear(); relance = true;
+    if (!entites.length) { app.innerHTML = '<p class="charge">Chargement…</p>'; demarrer(); return; }
+    const s = ent, photo = sansPhoto(), c = cache[s];
+    if (parcours()) parcours().relancer();
+    if (!c || c.erreur) { delete cache[s]; vivant[s] = false; copie(s).then(() => { if (s === ent) montrer(); }, () => {}); relire(s); }
+    if (photo) { photoVive[s] = false; lirePhoto(s); }
+    montrer();
+  }
+  racine.ComptaGuetter = guetter; racine.ComptaSessionFinie = () => connexion();
   // D100 : « À jour au … » lu une fois par visite (même réponse pour toutes les entités : relevés et robots sont communs)
   let fraiche = /** @type {any} */ (null), ajOuvert = false;
   function fermerAJour() { ajOuvert = false; const p = app.querySelector('.aj-pan'); if (p) p.remove(); const b = app.querySelector('[data-action="ajour"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
@@ -123,12 +163,19 @@
   };
 
   function connexion(msg) {
+    if (dehors && !msg) return; // déjà demandé : ne pas effacer la saisie
+    dehors = true; guetter();
     app.innerHTML = `<div class="tel"><div class="main"><form class="card pad"><div class="t">Mon QG · Compta</div><p class="s">${ui.esc(msg || 'Mot de passe')}</p><input type="password" autocomplete="current-password" style="width:100%;margin:10px 0;padding:10px;border-radius:10px;border:1px solid #E1E3E7;font:inherit"><button class="pill dark" type="submit">Entrer</button></form></div></div>`;
     const f = app.querySelector('form');
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
-      if (r.ok) demarrer(); else connexion('Mot de passe incorrect.');
+      if (r.ok) {
+        dehors = false; entites = [];
+        for (const x of [vivant, photoVive, affiches, cache, photos, echecs]) for (const k of Object.keys(x)) delete x[k];
+        if (parcours()) parcours().oublier();
+        demarrer();
+      } else connexion('Mot de passe incorrect.');
     };
   }
   // Ouverture rapide (D52) : la dernière lecture gardée sur le serveur s'affiche tout de suite, avec sa date ; la relecture
@@ -137,56 +184,80 @@
   async function lirePhoto(s) {
     if (!avecPhoto(s) || photoVive[s]) return;
     photoVive[s] = true;
-    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`;
+    if (photos[s] && photos[s]._ratee) delete photos[s];
+    const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`, cle = `photo|${s}`, moi = essais[cle] = (essais[cle] || 0) + 1;
+    delete echecs[s];
+    const lireCopie = async () => {
+      const rc = await fetch(base + '&copie=1', options()); const jc = rc.ok ? await rc.json().catch(() => null) : null;
+      if (jc && !jc.copieAbsente && jc.copie && (!photos[s] || photos[s]._ratee)) { photos[s] = { ...jc, _enCours: !echecs[s], ...(echecs[s] ? { _echec: true } : {}) }; if (s === ent) montrer(); }
+    };
+    const ratee = (/** @type {string} */ m) => {
+      if (moi !== essais[cle] || affiches[cle]) return; // un essai plus récent tourne, ou une lecture bonne est à l'écran
+      echecs[s] = true; photoVive[s] = false;
+      photos[s] = photos[s] && !photos[s]._ratee ? { ...photos[s], _enCours: false, _echec: true } : { biensErreur: m, _ratee: true };
+    };
     try {
-      if (!photos[s]) { const rc = await fetch(base + '&copie=1', { credentials: 'same-origin' }); const jc = rc.ok ? await rc.json().catch(() => null) : null; if (jc && !jc.copieAbsente && jc.copie && !photos[s]) { photos[s] = { ...jc, _enCours: true }; if (s === ent) montrer(); } }
-      const r = await fetch(base, { credentials: 'same-origin' });
-      const j = await r.json().catch(() => null);
-      if (r.ok && j && !(j.biensErreur && photos[s] && photos[s].biens) && !(j.photoErreur && photos[s] && photos[s].tresorerie && photos[s].tresorerie.lignes && photos[s].tresorerie.lignes.length)) photos[s] = j; else { photoVive[s] = false; if (photos[s]) photos[s] = { ...photos[s], _enCours: false, _echec: true }; else photos[s] = { biensErreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; }
-    } catch { photoVive[s] = false; if (!photos[s]) photos[s] = { biensErreur: 'réseau indisponible' }; }
+      if (!photos[s]) { const c = lireCopie(); if (relance) c.catch(() => {}); else await c; } // « Réessayer » n'attend pas la copie
+      const r = await fetch(base, options());
+      if (r.status === 401) { photoVive[s] = false; connexion(); return; }
+      const j = await r.json().catch(() => null), p = photos[s] || {};
+      if (r.ok && j && !(j.biensErreur && p.biens) && !(j.photoErreur && p.tresorerie && p.tresorerie.lignes && p.tresorerie.lignes.length)) { if ((affiches[cle] || 0) > moi) return; affiches[cle] = moi; photos[s] = j; }
+      else ratee((j && (j.erreur || j.message)) || `Erreur ${r.status}`);
+    } catch { ratee('réseau indisponible'); }
     if (s === ent) montrer();
   }
   const qa = () => (q.get('an') ? '&an=' + an : '');
   async function copie(s) {
     if (cache[s]) return;
-    const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&copie=1${qa()}`, { credentials: 'same-origin' });
+    const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&copie=1${qa()}`, options());
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
-    const j = await r.json().catch(() => null);
-    if (r.ok && j && !j.copieAbsente && !j.erreur && j.copie && !isNaN(new Date(j.copie).getTime()) && !cache[s]) cache[s] = { ...j, _enCours: true };
+    const j = await r.json().catch(() => null), e = cache[s] && cache[s].erreur; // lecture en direct déjà en échec : la copie datée la remplace
+    if (r.ok && j && !j.copieAbsente && !j.erreur && j.copie && !isNaN(new Date(j.copie).getTime()) && (!cache[s] || e)) cache[s] = { ...j, _enCours: !e, ...(e ? { _echec: e } : {}) };
   }
   async function relire(s) {
     if (vivant[s]) return;
     vivant[s] = true;
+    const cle = `entite|${s}`, moi = essais[cle] = (essais[cle] || 0) + 1;
+    const ratee = (/** @type {string} */ m) => {
+      if (moi !== essais[cle] || affiches[cle]) return;
+      vivant[s] = false; // relecture en échec (délai dépassé, réseau coupé) : relancée au prochain choix de l'entité
+      cache[s] = cache[s] && cache[s].copie ? { ...cache[s], _enCours: false, _echec: m } : { erreur: m };
+    };
     try {
-      const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}${qa()}`, { credentials: 'same-origin' });
+      const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}${qa()}`, options());
       if (r.status === 401) { vivant[s] = false; connexion(); return; }
-      const j = await r.json().catch(() => ({ erreur: `Erreur ${r.status}` }));
-      if (r.ok) cache[s] = j;
-      else if (cache[s] && cache[s].copie) cache[s] = { ...cache[s], _enCours: false, _echec: j.erreur || j.message || `Erreur ${r.status}` };
-      else cache[s] = { erreur: j.erreur || j.message || `Erreur ${r.status}` };
-      if (!r.ok) vivant[s] = false; // relecture en échec (ex. délai dépassé) : relancée au prochain choix de l'entité
-    } catch (e) {
-      vivant[s] = false; // réseau coupé : on pourra relire
-      cache[s] = cache[s] && cache[s].copie ? { ...cache[s], _enCours: false, _echec: 'réseau indisponible' } : { erreur: 'réseau indisponible' };
-    }
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) ratee((j && (j.erreur || j.message)) || (r.ok ? 'réponse illisible' : `Erreur ${r.status}`));
+      else if ((affiches[cle] || 0) <= moi) { affiches[cle] = moi; cache[s] = j; }
+    } catch { ratee('réseau indisponible'); }
     if (s === ent) montrer();
   }
   async function lire(s) {
+    if (cache[s] && cache[s].erreur) delete cache[s];
     lirePhoto(s);
     if (!cache[s]) { montrer(); try { await copie(s); } catch (e) { if (e.message === 'connexion') throw e; } }
     if (cache[s] && cache[s].copie) { montrer(); relire(s); return; } // copie à l'écran, relecture derrière
     await relire(s);
   }
   async function demarrer() {
+    const moi = ++tourListe;
+    listeRatee = false; guetter();
     try {
-      const r = await fetch('/api/compta-etat?s=liste', { credentials: 'same-origin' });
+      const r = await fetch('/api/compta-etat?s=liste', options());
       if (r.status === 401) return connexion();
-      entites = (await r.json()).entites || [];
-      if (!entites.some((x) => x.id === ent)) ent = entites[0] ? entites[0].id : 'lmnp';
+      const j = await r.json().catch(() => null);
+      if (moi !== tourListe && entites.length) return; // un autre essai a déjà affiché la page
+      if (!r.ok || !j || !Array.isArray(j.entites) || !j.entites.length) throw new Error((j && (j.erreur || j.message)) || (r.ok ? 'réponse illisible' : `Erreur ${r.status}`));
+      entites = j.entites;
+      if (!entites.some((x) => x.id === ent)) ent = entites[0].id;
       lireFraicheur();
       await lire(ent); montrer();
       for (const x of entites) if (x.id !== ent) copie(x.id).catch(() => {}); // changer d'entité : la copie est déjà là
-    } catch (e) { if (e.message !== 'connexion') app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; }
+    } catch (e) {
+      if (e.message === 'connexion' || moi !== tourListe) return;
+      if (!entites.length) listeRatee = true;
+      app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; guetter();
+    }
   }
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
