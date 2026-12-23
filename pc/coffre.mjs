@@ -44,6 +44,11 @@ public static class CoffreQG {
       string s = c.CredentialBlobSize > 0 ? Marshal.PtrToStringUni(c.CredentialBlob, c.CredentialBlobSize / 2) : "";
       return new string[] { c.UserName ?? "", s }; } finally { CredFree(p); }
   }
+  // 0 = case absente ou vide, 1 = remplie, 2 = pas lisible (jamais prise pour une case absente)
+  public static int Etat(string cible) {
+    IntPtr p; if (!CredRead(cible, 1, 0, out p)) return Marshal.GetLastWin32Error() == 1168 ? 0 : 2;
+    try { return ((CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL))).CredentialBlobSize > 0 ? 1 : 0; } finally { CredFree(p); }
+  }
   public static void Ecrire(string cible, string utilisateur, string secret) {
     byte[] b = Encoding.Unicode.GetBytes(secret ?? "");
     CREDENTIAL c = new CREDENTIAL(); c.Type = 1; c.TargetName = cible; c.UserName = utilisateur; c.Persist = 2;
@@ -135,11 +140,20 @@ foreach ($f in $d.chemins) {
 Write-Output ('Lignes numerotees : ' + $L.Count + ' ; avec identifiant : ' + @($L.Values | Where-Object { $_.u }).Count + ' ; avec mot de passe : ' + @($L.Values | Where-Object { $_.p }).Count)
 $ranges = @(); $sans = @()
 foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
+# D481 : une case déjà remplie n'est jamais remplacée (un mot de passe se change dans pc/mots-de-passe.bat)
+$trouves = $ranges.Count; $aRemplir = @(); $gardes = @(); $pasLus = @()
+foreach ($l in $ranges) { $e = [CoffreQG]::Etat("MonQG:n$($l[0])"); if ($e -eq 0) { $aRemplir += ,$l } elseif ($e -eq 1) { $gardes += $l[0] } else { $pasLus += $l[0] } }
+$ranges = $aRemplir; $aRemplir = $null
+if ($gardes.Count) { Write-Output ('Deja au coffre, gardes (pour changer : pc/mots-de-passe.bat) : ' + ($gardes -join ', ')) }
+if ($pasLus.Count) { Write-Output ('Cases pas lues, rien ecrit : ' + ($pasLus -join ', ')) }
+if ($trouves -and -not $ranges.Count) { Write-Output 'Rien a ranger.'; if ($pasLus.Count) { exit 3 }; exit 0 }
 if ($ranges.Count -and $env:QG_AUTO -eq '1') {
   # mode de nuit (demande de Franck 06/12) : tout est rangé sans rien afficher, seuls les numéros sont écrits
   $ok = @(); foreach ($l in $ranges) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] }
   $ranges = $null; $L = $null
-  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', ')); exit 0
+  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', '))
+  if ($pasLus.Count) { exit 3 }
+  exit 0
 }
 if ($ranges.Count) {
   Write-Host ('Tableaux lus : ' + ($lus -join ', ')); Write-Host ''
@@ -295,20 +309,19 @@ export function identifiantsConnus() {
     return ids;
   } catch { return {}; }
 }
-function importer(auto = false) {
+// D481 : ne remplit que les cases absentes ; ne touche jamais aux refus ni aux essais (avant, tout était effacé et un mot de passe refusé repartait)
+export function importer(auto = false, { chemins = cheminsTableau(), dossier = path.join(os.homedir(), 'IndexDocs'), encore = process.argv.includes('--encore'), sortie = false } = {}) {
   const ids = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'sites-factures.json'), 'utf8')).sites.map((s) => s.id);
-  const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
-  if (auto && !process.argv.includes('--encore') && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
+  const marque = path.join(dossier, 'import-tableau-fait.txt');
+  if (auto && !encore && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return null; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: exclusImport(ids), ids: identifiantsConnus() }) };
-  const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins, exclus: exclusImport(ids, dossier), ids: identifiantsConnus() }) };
+  // la sortie n'est relue (tests) que la nuit : à la main elle montre les mots de passe à Franck, elle ne passe jamais par Node
+  const r = spawnSync(cmd.exe, cmd.args, { env, encoding: 'utf8', stdio: auto ? ['ignore', ...(sortie ? ['pipe', 'pipe'] : ['inherit', 'inherit'])] : 'inherit' });
   if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
-  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
-    const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
-    if (fs.existsSync(f)) fs.writeFileSync(f, '{}');
-  }
   if (!auto) process.exit(r.status ?? 1);
+  return r;
 }
 
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
