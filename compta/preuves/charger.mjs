@@ -279,7 +279,7 @@ export function copieDe(x, lectures) {
 // lot releves-2026-1 : N26 donne un relevé par mois entier ; deux relevés de même début, ou une fin lue différente de la date du nom,
 // = un relevé provisoire peut-être non reconnu : jamais chargé (la base est en ajout seul)
 /** @param {Record<string, any>} l @param {Record<string, any>[]} lectures relevés du même compte */
-export const memeDebut = (l, lectures) => l.banque === 'N26' && lectures.some((x) => x && !x.erreur && x.empreinte !== l.empreinte && x.du === l.du);
+export const memeDebut = (l, lectures) => l.banque === 'N26' && lectures.some((x) => x && !x.erreur && !x.preliminaire && x.empreinte !== l.empreinte && x.du === l.du);
 /** @param {Record<string, any>} l lecture avec le nom de son fichier */
 export const finDuNom = (l) => l.banque !== 'N26' || String(l.nom).slice(0, 10) === l.au;
 /** année suivante : faut-il lire le relevé d'après ? (préliminaire = sauté) @param {Record<string, any>} x @param {number} an */

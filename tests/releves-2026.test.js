@@ -63,8 +63,10 @@ test('LCL : ce qui reste comme avant (date dans la période, autre opération, i
   assert.deepEqual([proche.ops[0].date, jugerReleve(proche).ok], ['2025-12-31', true]);
   assert.equal(jugerReleve(luLcl({ jour: '30.11', libelle: 'INTERETS DEBITEURS AU 30 11 25' })).ok, false, 'plus de 31 jours avant');
   assert.ok(jugerReleve(luLcl({ nouveau: '146,00' })).ecarts.includes('soldes imprimés incohérents'));
-  const bred = lireReleve(lcl(), 'BRED');
-  assert.equal(bred.ops.some((/** @type {any} */ o) => o.libelle.startsWith('[')), false, 'règle LCL seulement');
+  const bred = lireReleve(['  Relevé de comptes', '                  5 février 2026', ENTETE, col('  06.01                 Solde précédent', '100,00', C),
+    col('  31.12  INTERETS DEBITEURS AU 31 12 25', '5,00', D), col('                 Total des mouvements', '5,00', D), col('  05.02                 Nouveau solde', '95,00', C)].join('\n'), 'BRED');
+  assert.deepEqual([bred.du, bred.ops[0].date, bred.ops[0].libelle.startsWith('INTERETS')], ['2026-01-06', '2025-12-31', true], 'règle LCL seulement');
+  assert.ok(jugerReleve(bred).ecarts.includes(HORS));
 });
 
 test('LCL : deux lignes d\'intérêts, chacune jugée seule', () => {
@@ -83,7 +85,7 @@ const lu = (/** @type {Parameters<typeof n26>[0]} */ o, empreinte = 'a'.repeat(6
 const PRELIM = { titre: 'Relevé préliminaire', au: '26.10.2026', frais: false };
 
 test('N26 : le titre « Relevé préliminaire » fait refuser le relevé, ailleurs le mot ne compte pas', () => {
-  for (const titre of ['Relevé préliminaire', 'Relevé préliminaire', '   Relevé  préliminaire', 'Titulaire Fictif          Relevé préliminaire']) {
+  for (const titre of ['Relevé préliminaire', 'Relevé préliminaire'.normalize('NFD'), '   Relevé  préliminaire', 'Titulaire Fictif          Relevé préliminaire', 'Relevé préliminaire          Émis le']) {
     const p = lu({ ...PRELIM, titre });
     assert.equal(p.preliminaire, true, titre);
     assert.deepEqual(jugerReleve(p).ecarts, ['relevé préliminaire : relevé définitif attendu']);
@@ -119,6 +121,7 @@ test('robot : deux relevés N26 de même début = aucun des deux chargé ; fin l
   assert.deepEqual([memeDebut(a, [a, b]), memeDebut(b, [a, b]), memeDebut(b, [b])], [true, true, false]);
   assert.equal(memeDebut({ ...a, banque: 'CA' }, [{ ...a, banque: 'CA' }, { ...b, banque: 'CA' }]), false, 'N26 seulement');
   assert.equal(memeDebut(b, [b, { erreur: 'PDF injoignable' }]), false);
+  assert.equal(memeDebut(b, [b, lu(PRELIM, 'c'.repeat(64))]), false, 'préliminaire reconnu : il est écarté seul, le définitif passe');
   assert.equal(finDuNom({ ...b, nom: '2026-10-31 - fictif.pdf' }), true);
   assert.equal(finDuNom({ ...a, nom: '2026-10-31 - fictif.pdf' }), false);
   assert.equal(finDuNom({ ...a, banque: 'SG', nom: '2026-10-31 - fictif.pdf' }), true, 'N26 seulement');
@@ -133,6 +136,11 @@ test('robot : un préliminaire de l\'année suivante est sauté, le relevé d\'a
   assert.deepEqual(couvertureAnnee(['d'], ['j1', 'j2', 'j3'], 2025, (n) => (n === 'j1' ? '2026-01-31' : '2026-02-28'), (n) => n === 'j1'), ['d', 'j1', 'j2']);
   const src = readFileSync(new URL('../compta/preuves/charger.mjs', import.meta.url), 'utf8');
   assert.match(src, /!l\.erreur && !l\.preliminaire && !envoi/, 'jamais envoyé aux faits');
+  // branchements dans la boucle du robot : chaque garde est posée AVANT le chargement
+  const boucle = src.slice(src.indexOf('for (const l of lectures) {\n      total++'), src.indexOf("await appli('op=charger'"));
+  for (const x of ['if (l.preliminaire) { ecarts++', 'if (memeDebut(l, lectures)) { j.ok = false', 'if (!finDuNom(l)) { j.ok = false', 'if (!j.ok) { ecarts++']) assert.ok(boucle.includes(x), x);
+  assert.match(src, /if \(!aLireEnsuite\(x, AN\)\) break;/);
+  assert.match(src, /\(n\) => !!\(lus\.get\(n\) \|\| \{\}\)\.preliminaire\)/);
   assert.match(src, /filter\(\(l\) => !l\.erreur && !l\.preliminaire\)/, 'hors chaîne et couverture');
 });
 
@@ -145,7 +153,7 @@ test('serveur : relevé N26 de même début déjà en base sous une autre emprei
   /** @type {any[]} */ const ecrits = [];
   const base = (/** @type {any[]} */ connus) => /** @type {any} */ (async (/** @type {string} */ u, /** @type {any} */ o) => {
     if (o && o.method === 'POST') { ecrits.push(u); return null; }
-    if (/^compta_releves\?compte=/.test(u)) return connus;
+    if (/^compta_releves\?compte=/.test(u)) { assert.match(u, /du=eq\.2026-10-01/); assert.match(u, /version_lecteur=eq\.releves-3/); return connus; }
     return [];
   });
   try {
