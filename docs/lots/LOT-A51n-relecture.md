@@ -16,3 +16,10 @@ FAIBLE (reportés) :
 5. Entrée au tableau N-2 et mise en service sourcée N-1 : reste egal-cabinet (cumul déposé gardé, conforme au cas 5).
 
 Vérifié : 5 cas réels et pannes testés ; sommes et journal de fin d'année justes avec dotation null ; aucun consommateur ne casse sur debut_retenu null ou mise_en_service ; mutation « déclaration ignorée » : 5 tests sur 7 échouent ; trois autres mutations détectées ; eslint et tsc verts ; données inventées.
+
+## Complément : commentaire de test marqué « inventé »
+
+Verdict de cette relecture : pro. Relecteur : agent a1fe9ee69ec21e82e (indépendant, lecture seule).
+Base : 460a6b57d2f104f632d0d82496c986a86f4dc491
+Relu : f074b1e60611f7caa35d0155e0376e232d2acec9 (depuis 06dbca1fa7f8f55d4d033afc5c586125a6cbceba)
+Seul changement de code : un commentaire de tests/compta-lotA51n.test.js, marqueur « // inventé » déplacé en fin de ligne ; aucun code exécuté changé ; tests du lot 7/7.

@@ -2,14 +2,16 @@
  "lot": "A51n",
  "objet": "Dotations LMNP : mise en service déclarée qui contredit le tableau d'amortissement = à prouver",
  "auteur": "fil Refaire l'appli compta de zéro (agent aa2591d0490c0b95c)",
- "relecteur": "agent afdcdb2d7df4c740f",
+ "relecteur": "agents afdcdb2d7df4c740f (code) et a1fe9ee69ec21e82e (commentaire)",
  "verdict": "pro",
  "graves": 0,
  "base": "460a6b57d2f104f632d0d82496c986a86f4dc491",
- "relu": "06dbca1fa7f8f55d4d033afc5c586125a6cbceba",
+ "relu": "f074b1e60611f7caa35d0155e0376e232d2acec9",
  "rapport": "docs/lots/LOT-A51n-relecture.md",
- "rapport_sha256": "fad6680239390fbb7340b1c546e44aac6da61d63706bf67a7e687a6e9c382192",
- "regles_comptables": [],
+ "rapport_sha256": "c5e74f072751d4d9e3b46a8f3a22efc0a388447ae01dc8996b3dc30e0b23f489",
+ "regles_comptables": [
+  "lmnp-prorata-jours"
+ ],
  "changements_methode": [],
  "fin": {
   "points": [
