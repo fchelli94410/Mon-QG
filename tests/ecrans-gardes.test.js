@@ -33,11 +33,13 @@ const COMPTA = (/** @type {URL} */ u) => {
   return s ? { annee: 2031, entite: s } : {};
 };
 const LISTE_PAPIERS = { papiers: [], banque: null };
+const SANS_JUSTIFICATIF = { an: 2031, a_jour: true, code: null, limites: [], reserves: [], depenses: [], decisions: [], charges: { prouve: 0, sans_justificatif: 0, a_prouver: 0, total: 0 }, attente: null, biens: [], natures: [] };
 /** adresse ouverte (grand : sur ordinateur ; l'accueil ne montre ses vrais écrans à un navigateur piloté qu'avec tel=1 ou pc8=1), texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
 const CAS = {
   'public/index.html': { url: '/jour?tel=1', grand: '/jour?pc8=1', pret: 'Appeler le plombier' },
   'public/a-toi.html': { url: '/a-toi', pret: 'Demande inventée', rep: { ouvertes: [{ id: 'd1', texte: 'Demande inventée\nligne deux\nligne trois', lien: '/sites' }], compteur: { total: 1, faites: 0 } } },
   'public/papiers-a-valider.html': { url: '/papiers-a-valider?e=lmnp&an=2025', pret: /./, rep: LISTE_PAPIERS, propre: true },
+  'public/sans-justificatif.html': { url: '/sans-justificatif?an=2031', pret: 'Aucun justificatif manquant', rep: SANS_JUSTIFICATIF, propre: true },
   'public/compta.html': { url: '/compta?e=lmnp&an=2031', pret: 'Voir le détail par appartement', rep: COMPTA },
   'public/lmnp-pieces-recherche.html': { url: '/pieces?q=essai', pret: 'Les pièces', rep: { domaine: 'lmnp', an: 2025, outils: [], filtres: { q: 'essai' }, compte: {}, choix: { biens: [], mois: [], types: [] }, parFournisseur: [], parMois: [], parBien: [], lignes: [], sansFiche: [] } },
   'public/compta-reglages.html': { url: '/reglages-compta?r=comptes', pret: 'Comptes', rep: { entites: [], comptes: [], problemes: [], collecte: { sites: [], boites: [], robots: [] } } },

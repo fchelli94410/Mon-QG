@@ -64,17 +64,20 @@ export function recherche(ligne, verdicts, r) {
   return { le: r.le, mails: x.avec > 0 ? 'montant-trouve' : x.complet && x.close ? 'rien' : 'pas-finie', documents };
 }
 
+/** logement des réglages que nomme une ligne (identifiant, nom ou nom court, à la casse, aux accents et aux signes près), ou null @param {any[]} biens @param {any} nom */
+const logementNomme = (biens, nom) => (nom ? biens.find((b) => b && [b.id, b.nom, b.nomCourt].some((n) => n && net(n) === net(nom))) ?? null : null);
+
 /**
  * Dépenses examinées par le journal et sans décision actuelle ; null si l'une n'a pas sa ligne au classement ou en banque.
- * @param {{ examinees: any[], jeu: any, banque: any[], verdicts: any, decisions: Record<string, any>, natures: any[], recherches: ReturnType<typeof lireRecherche> }} e
+ * @param {{ examinees: any[], jeu: any, banque: any[], verdicts: any, decisions: Record<string, any>, natures: any[], recherches: ReturnType<typeof lireRecherche>, biens?: any[] }} e biens : logements des réglages
  * @returns {any[] | null}
  */
-export function depensesATrancher({ examinees, jeu, banque, verdicts, decisions, natures, recherches }) {
+export function depensesATrancher({ examinees, jeu, banque, verdicts, decisions, natures, recherches, biens = [] }) {
   const classees = new Map(jeu.lignes.map((/** @type {any} */ l) => [String(l?.id), l])), enBanque = new Map(banque.map((l) => [String(l?.id), l]));
   if (!examinees.every((x) => classees.has(x.ligne) && enBanque.has(x.ligne))) return null;
   return examinees.filter((x) => !Object.hasOwn(decisions, x.ligne)).map((x) => {
     const l = classees.get(x.ligne), libelle = enBanque.get(x.ligne).libelle ?? null, permises = x.code || x.refus_compter ? [] : natures.filter((n) => n.compte && !(x.plafond && n.plafond));
-    return { id: x.ligne, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, libelle, bien: l.bien ?? null, code: x.code ?? null, refus_compter: x.refus_compter ?? null, natures: permises.map((n) => n.id),
+    return { id: x.ligne, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, libelle, bien: l.bien ?? null, logement_id: logementNomme(biens, l.bien)?.id ?? null, code: x.code ?? null, refus_compter: x.refus_compter ?? null, natures: permises.map((n) => n.id),
       recherche: recherche({ id: x.ligne, date: l.date, montant: l.montant, libelle: String(libelle ?? '') }, verdicts, recherches) };
   }).sort((a, b) => Number(!!a.code) - Number(!!b.code) || a.montant - b.montant || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (a.id < b.id ? -1 : 1));
 }
@@ -84,6 +87,9 @@ export function rechercheDuJour(jeu, banque, verdicts, r) {
   const classees = new Map((jeu && Array.isArray(jeu.lignes) ? jeu.lignes : []).map((/** @type {any} */ l) => [String(l?.id), l])), enBanque = new Map(banque.map((l) => [String(l?.id), l]));
   return (/** @type {string} */ id) => { const l = classees.get(id), b = enBanque.get(id); return l && b ? recherche({ id, date: l.date, montant: l.montant, libelle: String(b.libelle ?? '') }, verdicts, r) : null; };
 }
+
+/** refus du dernier calcul encore valables quand un autre choix attend le prochain : ceux des choix pas touchés depuis @param {any} s @param {Record<string, any>} decisions @param {any} maj date du journal */
+export const refusEncoreValables = (s, decisions, maj) => ({ comptees: [], non_comptees: [], refusees: s.refusees.filter((/** @type {any} */ x) => { const d = Object.hasOwn(decisions, x.ligne) ? Date.parse(decisions[x.ligne].le) : NaN; return d <= Date.parse(maj); }) });
 
 /** décisions rangées et ce que le journal en a fait ; s absent (journal pas à jour) = toutes « pas-calculee »
  * @param {Record<string, any>} decisions @param {any} s journal.sans_justificatif @param {(id: string) => any} duJour rechercheDuJour */
@@ -118,8 +124,7 @@ export function composerDecision({ demande: q, an, depenses, jeu, biens, propose
     if (x.refus_compter) return { code: x.refus_compter };
     if (!Number.isInteger(q.annee_charge)) return { code: 'annee-a-dire' };
     if (q.annee_charge !== an) return { code: 'autre-annee' };
-    const connu = x.bien ? biens.find((b) => [b.id, b.nom, b.nomCourt].some((n) => n && net(n) === net(x.bien))) : null;
-    if (!proposes.some((b) => b.id === q.bien) || (x.bien && connu?.id !== q.bien)) return { code: 'logement-a-dire' };
+    if (!proposes.some((b) => b.id === q.bien) || (x.bien && logementNomme(biens, x.bien)?.id !== q.bien)) return { code: 'logement-a-dire' };
     if (!x.natures.includes(q.nature)) return { code: 'nature-refusee' };
     if (x.recherche.mails === 'pas-faite' || x.recherche.documents === 'pas-faite') return { code: 'recherche-pas-faite' };
   }
@@ -140,8 +145,8 @@ export function vueSansJustificatif(e, { toutes = false } = {}) {
   let etat = etatDuJournal({ journal: e.journal, tete: e.tete, jeu: e.jeu, verdicts: e.verdicts, decisions: e.decisions, reglages: !!bloc });
   const s = LISIBLES.includes(etat.code) ? e.journal.journal.sans_justificatif : null;
   const banque = e.banque && Array.isArray(e.banque.lignes) ? e.banque.lignes : [], recherches = lireRecherche(e.rangee, e.juge);
-  const depenses = s && choix ? depensesATrancher({ examinees: s.examinees, jeu: e.jeu, banque, verdicts: e.verdicts, decisions: toutes ? {} : choix, natures, recherches }) : null;
+  const depenses = s && choix ? depensesATrancher({ examinees: s.examinees, jeu: e.jeu, banque, verdicts: e.verdicts, decisions: toutes ? {} : choix, natures, recherches, biens: e.biens }) : null;
   if (s && !depenses) etat = { a_jour: false, code: 'a-recalculer', reserves: [] };
-  return { an: e.an, a_jour: etat.a_jour, code: etat.code, limites: LIMITES, reserves: etat.reserves, depenses, decisions: choix && decisionsVues(choix, etat.a_jour || etat.code === 'totaux-non-surs' ? s : null, rechercheDuJour(e.jeu, banque, e.verdicts, recherches)),
+  return { an: e.an, a_jour: etat.a_jour, code: etat.code, limites: LIMITES, reserves: etat.reserves, depenses, decisions: choix && decisionsVues(choix, etat.a_jour || etat.code === 'totaux-non-surs' ? s : s && etat.code === 'choix-a-calculer' ? refusEncoreValables(s, choix, e.journal.maj) : null, rechercheDuJour(e.jeu, banque, e.verdicts, recherches)),
     charges: etat.a_jour ? s.charges : null, attente: etat.a_jour ? s.attente : null, biens: biensProposes(e.biens, e.aPart), natures: natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })) };
 }
