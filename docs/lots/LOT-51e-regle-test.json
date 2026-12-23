@@ -5,6 +5,7 @@
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : tests des choix déjà écrits dans config/decisions-compta.json, aucun chiffre ni choix changé",
+  "tests_retires": "aucun test retiré ni sauté : tests/compta-lot51e.test.js contient le texte « skip » dans un fichier d'essai temporaire, écrit pour prouver qu'un test sauté est refusé",
   "fin": {
     "points": [
       {
