@@ -4,6 +4,7 @@
 
 import crypto from 'node:crypto';
 import { PRENOM, RE_REPERES_MOI } from './_config.js';
+import { adresse } from './_adresse.js';
 import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
@@ -15,7 +16,7 @@ import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Files.Read.All Files.ReadWrite MailboxSettings.ReadWrite offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
+const REDIRECT = adresse() + '/api/auth/callback';
 
 // Lit et nettoie la config ; renvoie { error } si une valeur est mal saisie
 export function msConfig() {

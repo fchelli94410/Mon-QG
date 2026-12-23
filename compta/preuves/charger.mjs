@@ -12,6 +12,7 @@
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { adresse } from '../../api/_adresse.js';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
@@ -22,7 +23,7 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] 
 const AN = Number(args.an);
 const ENTITE = typeof args.entite === 'string' && /^[A-Za-z]{2,20}$/.test(args.entite) ? args.entite : 'LMNP';
 const ENT = ENTITE === 'LMNP' ? '' : `&entite=${ENTITE}`;
-const BASE = process.env.MONQG_URL || 'https://mon-qg.vercel.app';
+const BASE = adresse();
 
 async function jeton(/** @type {AbortSignal | undefined} */ signal) {
   const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, signal });

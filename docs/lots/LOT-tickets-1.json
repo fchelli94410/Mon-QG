@@ -6,9 +6,9 @@
   "verdict": "pro",
   "graves": 0,
   "base": "eb576a671816709f9776797eb47a0e61f24657f1",
-  "relu": "202efa80261890ed68c43b51644eb7043093ecd0",
+  "relu": "4fc908a2979e3fb66f2d6ce4690149946aa581dd",
   "rapport": "docs/lots/LOT-tickets-1-relecture.md",
-  "rapport_sha256": "5b6e4fe3f33b176f829bd931c48bbe167b8bf58eda334c5f5b23d1a9185a79a8",
+  "rapport_sha256": "2b2d061531a148841b15a6bc68897d4475b2e6029478869924994185bfe19134",
   "regles_comptables": "aucune : affichage seulement, aucune pièce, aucun montant, aucun lien et aucune preuve ne changent",
   "fin": {
     "points": [
