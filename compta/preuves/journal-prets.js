@@ -24,7 +24,7 @@ function partDuPret(/** @type {any} */ p, /** @type {any[]} */ tabs, /** @type {
   if (cles.length > 1) return { refus: 'clés de quote-part différentes d\'un tableau à l\'autre' };
   if (!cles[0]) { // prêt entier : seulement si le bien est lu et n'est dans aucune liste de biens à usage mixte
     if (!Array.isArray(biens)) return { refus: 'biens à quote-part non fournis' };
-    if (!net(p.bien)) return { refus: 'bien du prêt non déclaré : part privée possible' };
+    if (typeof p.bien !== 'string' || !net(p.bien)) return { refus: 'bien du prêt non déclaré : part privée possible' };
     return [...Object.keys(quotesParts), ...biens].some((k) => net(k) === net(p.bien)) ? { refus: 'bien à usage mixte, quote-part du prêt non déclarée' } : { q: null };
   }
   const q = quotesParts[cles[0]], refus = refusPart(q) || (q.num === undefined ? 'écrite en taux, pas en fraction' : null);
@@ -70,8 +70,9 @@ function echeancesDuPret(/** @type {any} */ p, /** @type {any} */ e) {
     if (!r.ok || !l.ok) return { refus: r.raison || l.raison };
     if ((l.deblocages || []).some((/** @type {string} */ d) => d.startsWith(`${an}-`))) return { refus: 'déblocage du prêt dans l\'exercice : restant dû à écrire à part' };
     const premier = l.lignes.findIndex((/** @type {any} */ x) => x.date >= r.du);
-    // tableaux « ca » : les différés entrent dans le restant dû, raccord contrôlé sur les différés
-    if (avant && t.lecteur !== 'ca' && premier >= 0 && l.lignes[premier].crd + l.lignes[premier].capital !== avant.crd) return { refus: 'restant dû non raccordé d\'un tableau au suivant' };
+    // restant dû raccordé d'un tableau au suivant ; tableaux « ca » : les différés sont dans le restant dû
+    const un = premier >= 0 ? l.lignes[premier] : null;
+    if (avant && un && un.crd !== avant.crd - un.capital + (t.lecteur === 'ca' ? un.differes - avant.differes : 0)) return { refus: 'restant dû non raccordé d\'un tableau au suivant' };
     let dus = premier > 0 ? l.lignes[premier - 1].differes : 0;
     if (avant && avant.differes !== dus) return { refus: 'intérêts différés non raccordés d\'un tableau au suivant' };
     for (const x of l.lignes.filter((/** @type {any} */ y) => y.date >= r.du && y.date <= r.au)) {
@@ -99,6 +100,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
   const { cfg, blocage } = e, c164 = p.comptes[0], out = { od: /** @type {any[]} */ ([]), partagees: /** @type {string[]} */ ([]), raisons: /** @type {[string, string][]} */ ([]) };
   const refuser = (/** @type {string} */ raison) => ({ od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } });
   if (e.prets.filter((/** @type {any} */ y) => y.id === p.id).length > 1) return refuser('prêt déclaré deux fois');
+  if (p.illisible) return refuser('comptes du prêt illisibles');
   if (p.comptes.length > 1) return refuser('prêt à plusieurs comptes');
   if (!e.tableaux || !e.lus) return refuser('échéanciers non fournis');
   // ligne que le journal n'a pas pu écrire : un crédit ou un deuxième débit du prêt peut s'y cacher
@@ -150,13 +152,13 @@ export function partagePrets(e) {
   const un = (/** @type {any} */ p) => {
     const lignes = e.lignes.filter((l) => l.pret === p.id).sort((a, b) => (a.id < b.id ? -1 : 1));
     try {
-      return lignes.length || (e.tableaux && tableauxDuPret(e.tableaux, p.id).length) || p.comptes.some((/** @type {string} */ c) => x.comptesOuverts.has(c)) ? unPret(p, lignes, x) : null;
+      return p.illisible || lignes.length || (e.tableaux && tableauxDuPret(e.tableaux, p.id).length) || p.comptes.some((/** @type {string} */ c) => x.comptesOuverts.has(c)) ? unPret(p, lignes, x) : null;
     } catch (err) { // un prêt mal déclaré ne fait jamais perdre les autres
       const raison = `déclaration du prêt illisible (${String((err && /** @type {any} */ (err).message) || err)})`;
       return { od: [], partagees: [], raisons: lignes.map((l) => [l.id, raison]), resume: { pret: p.id, etat: 'a-prouver', complet: false, raison } };
     }
   };
-  const vus = new Map(x.prets.filter((p) => (p.comptes || []).length).map((p) => [p.id, p])); // déclaré deux fois = un seul résumé
+  const vus = new Map(x.prets.filter((p) => p.illisible || (p.comptes || []).length).map((p) => [p.id, p])); // déclaré deux fois = un seul résumé
   const res = [...vus.values()].map(un).filter(Boolean).sort((/** @type {any} */ a, /** @type {any} */ b) => (a.resume.pret < b.resume.pret ? -1 : 1));
   return { od: res.flatMap((r) => /** @type {any} */ (r).od), partagees: new Set(res.flatMap((r) => /** @type {any} */ (r).partagees)), raisons: new Map(res.flatMap((r) => /** @type {any} */ (r).raisons)), prets: res.map((r) => /** @type {any} */ (r).resume) };
 }

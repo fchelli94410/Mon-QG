@@ -252,7 +252,12 @@ test('ligne du prêt illisible, en double ou classée sans ligne de banque : le 
   const cl = [C(l1, 'p1'), C(l2, 'p1'), C(p2, 'p2')];
   const cas = [[[l1, { ...l2, montant: 1000.5 }, p2], cl, /illisible/], [[l1, { ...l2, date: '08/01/2031' }, p2], cl, /illisible/], [[l1, l2, { ...l2, montant: 5 }, p2], cl, /en double/], [[l1, l1, p2], [cl[0], cl[2]], /en double/], [[l1, p2], cl, /sans ligne de banque/], [[l1, p2], [cl[0], cl[2], { ...cl[1], id: null }], /sans ligne de banque/]]; // inventé
   for (const [b, c, re] of cas) { const j = K(b, c); assert.equal(j.erreur, undefined); assert.match(pret(j).raison, re); assert.equal(pret(j).complet, false); assert.equal(pret(j, 'p2').complet, true, String(re)); assert.equal(ep(j).length, 1); }
-  const inconnue = K([l1, { ...l2, montant: null }, p2], [cl[0], cl[2]]); assert.equal(ep(inconnue).length, 0); assert.match(pret(inconnue, 'p2').raison, /non classée/);
+  const inconnue = K([l1, { ...l2, montant: null }, p2], [cl[0], cl[2]]); assert.equal(ep(inconnue).length, 0); assert.match(pret(inconnue, 'p2').raison, /sans règle connue/);
+  // entrée de classement sans règle connue (le vrai classeur en écrit une pour toute ligne non reconnue) : tous les prêts en doute
+  const nu = { ...cl[1], regle: null, type: null, pcg: null, statut: 'a-prouver', raison: 'x' }, autre = { ...nu, regle: 'inconnue', type: 'pret' };
+  for (const n of [nu, autre]) for (const b of [[l1, { ...l2, montant: null }, p2], [l1, { ...l2, date: 'x' }, p2], [l1, l2, { ...l2, montant: 5 }, p2], [l1, p2]]) { const j = K(b, [cl[0], n, cl[2]]); assert.equal(ep(j).length, 0); for (const p of ['p1', 'p2']) assert.match(pret(j, p).raison, /sans règle connue/); }
+  assert.equal(pret(K([l1, { ...l2, montant: null }, p2], [cl[0], { ...nu, regle: 'charge', type: 'lmnp' }, cl[2]])).complet, true, 'règle connue qui n\'est pas un prêt');
+  const carte = { ...l2, montant: 0 }, part = (m, n) => ({ ...cl[1], id: `A|r1|2#${n}`, montant: m, date_achat: '2031-01-08' }); assert.match(pret(K([l1, carte, p2], [cl[0], part(-5, 1), part(5, 2), cl[2]])).raison, /carte à zéro/);
   assert.equal(pret(K([l1, p2], [cl[0], cl[2], { ...cl[1], date: '2032-01-08' }])).complet, true, 'classement d\'un autre exercice : sans effet');
 });
 
@@ -260,6 +265,7 @@ test('bien à usage mixte connu par la seule liste, liste non fournie ou bien du
   const l = [['p1', '2031-01-05', -100000]], x = { p1: LCL(100000, UNE) };
   refuse(J(l, [T('p1')], x, { biensQuotePart: ['B1'] }), /usage mixte/); refuse(J(l, [T('p1')], x, { biensQuotePart: null }), /non fournis/);
   refuse(J(l, [T('p1')], x, { cfgc: { prets: [{ id: 'p1', comptes: ['164900'] }] } }), /bien du prêt non déclaré/);
+  refuse(J(l, [T('p1')], x, { cfgc: { prets: [{ id: 'p1', bien: ['b1', 'b7'], comptes: ['164900'] }] } }), /bien du prêt non déclaré/);
   assert.equal(pret(J(l, [T('p1', 'lcl', { quotePart: 'tiers' })], x, { biensQuotePart: ['b1'] })).complet, true, 'part lue en fraction');
 });
 
@@ -280,6 +286,8 @@ test('échéance peut-être rendue : toutes les jambes à prouver ; crédit prou
 test('restant dû non raccordé entre deux tableaux, ou déblocage dans l\'exercice : prêt refusé', () => {
   const t = [T('t1', 'lcl', { pretDe: 'p1', periode: { au: '2031-01-31' } }), T('t2', 'lcl', { pretDe: 'p1', periode: { du: '2031-02-01' } })], l = [['p1', '2031-01-05', -1100], ['p1', '2031-02-05', -1080]], ech = [['2031-01-05', 1000, 100], ['2031-02-05', 1000, 80], APRES];
   refuse(J(l, t, { t1: LCL(100000, ech), t2: LCL(90000, ech) }), /restant dû non raccordé/); assert.equal(pret(J(l, t, { t1: LCL(100000, ech), t2: LCL(100000, ech) })).complet, true);
+  const ca = t.map((y) => ({ ...y, lecteur: 'ca' })), k = [['2031-01-05', 10000, 100], ['2031-02-05', 10000, 80], ['2032-01-05', 10000, 70]], lc = [['p1', '2031-01-05', -10100], ['p1', '2031-02-05', -10080]];
+  refuse(J(lc, ca, { t1: CA(100000, k), t2: CA(80000, k) }), /restant dû non raccordé/); assert.equal(pret(J(lc, ca, { t1: CA(100000, k), t2: CA(100000, k) })).complet, true);
   refuse(J(l, [T('p1')], { p1: `${LCL(100000, ech).split('\n').slice(0, 3).join('\n')}\nDBL 10/02/2031   0,00   0,00   0,00   0,00   0,00   ${eu(103000)}   0,00   ${eu(103000)}` }), /./);
   refuse(J([['p1', '2031-01-05', -10100]], [T('p1', 'ca')], { p1: `${CA(100000, [['2031-01-05', 10000, 100]])}\nREALISATION 10/02/2031   ${eu(5000)}   ${eu(95000)}\nECHEANCE DE 05/01/2032   ${eu(10080)}   ${eu(10000)}   ${eu(80)}   ${eu(85000)}` }), /déblocage/);
 });
@@ -287,6 +295,6 @@ test('restant dû non raccordé entre deux tableaux, ou déblocage dans l\'exerc
 test('prêt vide ou au compte illisible dans la configuration : les autres restent ; comparaison non faite dite', () => {
   const l = [['p1', '2031-01-05', -100000]], x = { p1: LCL(100000, UNE) };
   for (const faux of [null, 'x', { id: 'z', comptes: 'texte' }, { id: 'z', comptes: [null] }, { id: 'z' }]) { const j = J(l, [T('p1')], x, { cfgc: { prets: [...CFGC.prets, faux] } }); assert.equal(j.erreur, undefined); assert.equal(pret(j).complet, true); }
-  const j = J(l, [T('p1')], x, { cfgc: { prets: [{ id: 'p1', bien: 'b1', comptes: 'texte' }] } }); assert.equal(banque(j, 1).compte, '471000'); assert.match(banque(j, 1).raison, /comptes du prêt illisibles/);
+  const j = J(l, [T('p1')], x, { cfgc: { prets: [{ id: 'p1', bien: 'b1', comptes: 'texte' }] } }); assert.equal(banque(j, 1).compte, '471000'); assert.match(banque(j, 1).raison, /comptes du prêt illisibles/); assert.match(pret(j).raison, /comptes du prêt illisibles/); assert.ok(codes(j).includes('echeances-de-pret-incompletes'));
   const d = J(l, [T('p1')], x, { cfgc: { prets: [...CFGC.prets, { id: 'p9', bien: 'b1', comptes: ['164900'] }] } }); assert.match(pret(d).comparaison, /non comparé/); assert.equal(pret(J(l, [T('p1')], x)).comparaison, undefined);
 });

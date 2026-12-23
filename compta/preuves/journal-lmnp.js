@@ -223,13 +223,15 @@ function construire(/** @type {any} */ e) {
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
-  // prêt touché par une ligne qui n'est pas écrite telle quelle : illisible, répétée, ou classée sans ligne de banque
+  // prêt touché par une ligne qui n'est pas écrite telle quelle : illisible, répétée, classée sans ligne de banque, ou part d'une carte à
+  // zéro. Règle générale : une telle ligne met en doute le prêt de sa règle ; sans règle connue qui dise autre chose, tous les prêts (« * »)
   /** @type {Map<string, string>} */ const pretsDouteux = new Map();
-  const pretsDeLa = (/** @type {any[] | undefined} */ g) => (g || []).map((y) => ((regles.get(y && y.regle) || {}).categorie || {})).filter((k) => k.type === 'pret').map((k) => String(k.pret));
-  const cles = new Set([...tri.illisibles.map((i) => i.ligne), ...tri.doubles]);
-  for (const c of cles) for (const id of pretsDeLa(parLigne.get(c))) pretsDouteux.set(id, 'ligne de banque du prêt illisible ou en double');
-  if (tri.illisibles.some((i) => !(parLigne.get(i.ligne) || []).length)) pretsDouteux.set('*', 'ligne de banque illisible et non classée : elle peut être une ligne du prêt');
-  for (const y of classement || []) if (y && (!y.id || !connues.has(String(y.id).replace(/#\d+$/, ''))) && !(dateOk(y.date) && !y.date.startsWith(`${an}-`))) for (const id of pretsDeLa([y])) pretsDouteux.set(id, 'classement du prêt sans ligne de banque');
+  const douter = (/** @type {any[]} */ g, /** @type {string} */ raison) => {
+    for (const k of g.length ? g.map((y) => (regles.get(y && y.regle) || {}).categorie) : [null]) if (!k || !k.type) pretsDouteux.set('*', `${raison}, sans règle connue : elle peut être une ligne du prêt`); else if (k.type === 'pret') pretsDouteux.set(String(k.pret), raison);
+  };
+  for (const c of new Set([...tri.illisibles.map((y) => y.ligne), ...tri.doubles])) douter(parLigne.get(c) || [], 'ligne de banque illisible ou en double');
+  for (const y of classement || []) if (!y || !y.id || !connues.has(String(y.id).replace(/#\d+$/, ''))) { if (!(y && dateOk(y.date) && !y.date.startsWith(`${an}-`))) douter([y], 'classement sans ligne de banque'); }
+  for (const { l, u } of zeros) if (u.raison || u.parts) for (const id of pretsDe(l)) pretsDouteux.set(String(id), 'part d\'un prélèvement de carte à zéro');
   const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
   propres.push(...prets.od);
   for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
