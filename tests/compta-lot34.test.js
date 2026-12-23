@@ -28,6 +28,13 @@ test('sansEcriture : un compte du préfixe avec une écriture (même un à-nouve
   assert.equal(sansEcriture(c, ['26', '27']), true);
 });
 
+test('51i : un compte qui n’a que des à-nouveaux (aucune écriture de l’exercice) touche sa case', () => {
+  assert.equal(sansEcriture(/** @type {any} */ ({ '261000': { debit: 5, credit: 0, lignes: 1, ouverture: { debit: 5, credit: 0 } } }), ['26']), false);
+  const r = run([...FEC, E('261000', 500, 0, 'AN', '2030-01-01'), E('261000', 0, 500, 'AN', '2030-01-01')]);
+  assert.ok(zero(cas(run(), '040')), 'sans à-nouveau : case sans écriture');
+  assert.equal(cas(r, '040').statut, 'a-prouver', 'avec des à-nouveaux, même soldés : case touchée');
+});
+
 test('2033-A : case sans écriture, 0 au cabinet et au juge = prouvée ; case touchée = à prouver ; total prouvé seulement si toutes ses composantes le sont', () => {
   const r = run();
   assert.ok(zero(cas(r, '040'))); assert.match(cas(r, '040').causes[0].cause, /112-2/);

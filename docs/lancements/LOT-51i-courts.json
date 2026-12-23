@@ -1,0 +1,104 @@
+{
+ "lot": "51i-courts",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier quatre choix courts, à-nouveaux = bilan de clôture, repli prudent, première annuité en jours, case à 0 connue du cabinet seul"
+ ],
+ "existant": "Lot 51h-journal (en recette) : forme « parties » du tableau tests/regles-choix.json, contrôle de couverture mot pour mot, listes fermées PARTIES dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Les quatre choix ont aujourd'hui une seule panne et un « non_couvert ». Mesure avant ce lot : 30 règles contraires posées en mémoire ; 26 vues par un essai existant (journal-moteur, repli, A16, A28a, A22a, lot 34, AOUV) ; pas vues : cumul déposé gardé l'année qui suit l'entrée, dotation déposée rendue à côté, compte qui n'a que des à-nouveaux ; vue seulement par un essai qui parle d'autre chose : bénéfice rouvert au 120.",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) écrire des essais neufs pour chaque morceau (doublons : 26 pannes sur 30 déjà vues) ; C) retenue : la forme « parties » du lot 51h, essais existants cités quand leur panne est vue sur une comparaison, quatre essais neufs pour le reste (JRN-9 bis, A28a-17, A28a-18, « 51i » du lot 34), déjà brouillonnés hors du dépôt pour la mesure : 30 pannes vues sur 30. Aucun code de calcul changé.",
+ "preuve_de_fin": "tests/regles-choix.json : à-nouveaux 5 essais ; repli prudent 4 ; première annuité 12 essais, 1 sans code, 1 hors règle ; case à 0 : 9 essais, 1 sans code, 1 hors règle ; soit 30 essais. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte. Métrique 8 : à-nouveaux et repli prudent passent de « en partie » à testés, les deux autres restent « en partie ». Durée de l'essai 51e mesurée, moins de 60 secondes.",
+ "cas_reels": [
+  {
+   "cas": "Bénéfice de l'an dernier rouvert au 120",
+   "attendu": "essai neuf qui compare compte, sens et montant ; le seul essai qui le voyait parlait des signes d'une page",
+   "piege": true
+  },
+  {
+   "cas": "Compte de charge ou de produit de l'an dernier rouvert à l'ouverture",
+   "attendu": "panne vue : jamais rouvert",
+   "piege": true
+  },
+  {
+   "cas": "Dépense ou recette sans pièce, et dépense ou recette qu'aucune règle ne classe",
+   "attendu": "quatre pannes, deux fichiers de code : les deux chemins du classement sont prouvés",
+   "piege": true
+  },
+  {
+   "cas": "Bien entré l'an dernier, amorti sur un an : reste de cette année",
+   "attendu": "essai neuf : reste = valeur moins le cumul déposé (360 jours), pas moins un cumul recalculé en jours",
+   "piege": true
+  },
+  {
+   "cas": "Compte sans écriture de l'exercice mais avec un à-nouveau",
+   "attendu": "essai neuf : la case est touchée ; aucun essai ne le voyait, malgré un titre qui le disait",
+   "piege": true
+  },
+  {
+   "cas": "Dotation en jours différente de la dotation déposée",
+   "attendu": "essai neuf : la dotation déposée reste rendue telle quelle à côté, l'écart est écrit",
+   "piege": true
+  },
+  {
+   "cas": "Année bissextile",
+   "attendu": "diviseur 366 prouvé à part du refus de 360",
+   "piege": true
+  },
+  {
+   "cas": "« Biens entrés dès 2025 »",
+   "attendu": "dit en « sans_code » : aucun programme ne refuse un calcul en jours pour une entrée d'avant 2025",
+   "piege": true
+  },
+  {
+   "cas": "« tant qu'une source indépendante ne dit pas 0 »",
+   "attendu": "dit en « sans_code » : aucun programme ne fait passer une telle case à « prouvée »",
+   "piege": true
+  },
+  {
+   "cas": "Case à 0 des 2033-A, B, C, D, et total dont une composante n'a aucun compte",
+   "attendu": "une panne par formulaire et une pour le total",
+   "piege": false
+  },
+  {
+   "cas": "Colonne fin à 0 qui prendrait le statut de l'ouverture contrôlée",
+   "attendu": "panne vue : l'ouverture ne prouve pas la clôture",
+   "piege": true
+  },
+  {
+   "cas": "Phrase « hors règle » (cession en cours d'année ; origine interne)",
+   "attendu": "fermée par la liste : la remplacer est refusé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix (contrôles du lot 51h)",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». « Départ à la mise en service » n'est prouvé que pour un bien entré au tableau dans l'exercice : si le tableau porte une entrée l'année d'avant et que la mise en service déclarée est dans l'exercice, le code l'ignore et rend l'annuité entière (écart entre le texte et le code, dit au fil LMNP, autre lot). Repli prudent : un troisième endroit (api/_compta_faits_classement.js, jeu périmé) applique la même règle sans panne ici. « Déclarations déposées non modifiées » : prouvé seulement que la dotation déposée reste rendue telle quelle. Le plan des années suivantes (planLigne) reste en 360 jours : non visé ici. Trente-trois choix restent à découper, puis règles fiscales et réglages ; l'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent Sonnet a7e4db938ff99d0f0 (indépendant ; 1er avis « non » par aa2d9031eec072181)",
+  "verdict": "pro",
+  "avis": "1er avis « non » : un à-nouveau seul n'était vu par aucun essai (grave) ; mise en service ignorée si le tableau porte une entrée d'avant l'exercice ; panne sur la cause disparue. Corrigés. 2e avis « pro », 0 grave, 30 pannes vues sur 30 : assertion de bout en bout de l'essai « 51i » vide (deux à-nouveaux qui s'annulent à prendre), « 2033-B » à écrire pour la cause, troisième endroit du repli à dire : repris."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51h-journal relu « pro » et dans origin/recette (bee058b7), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json, tests/compta-lot51e.test.js, tests/journal-moteur.test.js, tests/compta-lotA28a.test.js ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

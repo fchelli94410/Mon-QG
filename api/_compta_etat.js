@@ -69,6 +69,13 @@ export async function opComptaEtat(req, res, { send, guard }) {
   if (s === 'reglages') return send(res, 200, await (await import('./_compta_reglages.js')).etatReglages(q.get('r'))); // D135 (REG1-REG5) : écran Réglages, lecture seule
   if (s !== 'lmnp' && s !== 'perso' && !IDS.includes(s)) return send(res, 400, { erreur: 'entité inconnue' });
   if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
+  if (q.get('vue') === 'cases-prouvees') { // lot e48-carte : carte « X justes sur Y » de l'Accueil d'une société (api/_compta_cases_prouvees.js), lecture seule
+    const { aujourdhuiParis } = await import('./_lmnp.js');
+    const F = await import('./_faits.js'), st = process.env.SUPABASE_URL ? F.stockageQgEtat() : null;
+    const an = q.get('an') ? Number(q.get('an')) : Number(aujourdhuiParis().slice(0, 4));
+    return send(res, 200, await (await import('./_compta_cases_prouvees.js')).etatCasesProuvees(s, an, { faits: st ? F.creerFaits(st) : null, lireCles: (c) => /** @type {any} */ (st).lire(c),
+      estSociete: (x) => ST.some((/** @type {any} */ y) => y.id === x && y.typeCompta === 'societeIS') }));
+  }
   if (q.get('vue') === 'comptable') return send(res, 200, await (await import('./_compta_bilan.js')).etatBilan(s, q)); // D64 : parcours du bilan comptable (api/_compta_bilan.js)
   if (q.get('vue') === 'piece') return (await import('./_lmnp_pieces.js')).opPiece(s, q, res, send); // D66 : pièces comptables produites par l'appli (téléchargement)
   if (q.get('vue') === 'fraicheur') { // D100 : « À jour au … » : toujours l'état d'aujourd'hui, quelle que soit l'année affichée

@@ -105,7 +105,17 @@
   const annees = () => { const e = entites.find((x) => x.id === ent); return e && Array.isArray(e.annees) ? e.annees : undefined; };
   // D110 (lot F1) : l'état des lieux chiffré dépend du type d'entité lu en config (liste des entités), jamais de son nom
   const avecPhoto = (s) => { const e = entites.find((x) => x.id === s); return !!e && (e.type === 'location' || e.type === 'societeIS' || e.type === 'foyer'); }; // D123 (P1) : perso (« foyer ») : calendrier et rendez-vous
-  const montrer = () => { if (dehors || !entites.length) return; app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert } : null, an, menu); guetter(); };
+  const montrer = () => { if (dehors || !entites.length) return; app.innerHTML = page(entites, ent, onglet, cache[ent] ? { ...cache[ent], _photo: photos[ent] || (avecPhoto(ent) ? { _enCours: true } : undefined), _annees: annees(), _anChoisi: q.get('an') ? an : undefined, _fraicheur: fraiche, _ajOuvert: ajOuvert, _cases: casesP[`${ent}|${an}`], _casesOuvertes: casesOuvertes } : null, an, menu); guetter(); };
+  // Lot e48-carte : carte « X justes sur Y » des sociétés à l'IS (vue=cases-prouvees), lue à part : l'Accueil ne l'attend pas ;
+  // réponse rangée sous sa société et son année (une réponse tardive n'est jamais affichée sous une autre)
+  const casesP = /** @type {Record<string, any>} */ ({}), casesOuvertes = new Set();
+  async function lireCases(s) {
+    const e = entites.find((x) => x.id === s), cle = `${s}|${an}`;
+    if (!e || e.type !== 'societeIS' || (casesP[cle] && !casesP[cle].erreur)) return;
+    casesP[cle] = { _enCours: true, an };
+    try { const r = await fetch(`/api/compta-etat?s=${encodeURIComponent(s)}&vue=cases-prouvees&an=${an}`, options()); const j = await r.json().catch(() => null); casesP[cle] = r.ok && j ? j : { an, erreur: (j && (j.erreur || j.message)) || `Erreur ${r.status}` }; } catch { casesP[cle] = { an, erreur: 'réseau indisponible' }; }
+    if (s === ent) montrer();
+  }
   // Lot 49-2 : limite d'attente (public/attente-max.js). On suit ce qui manque à l'écran, pas chaque lecture : une copie affichée et relue
   // derrière ne donne aucun bandeau ; une partie encore vide depuis 20 s, ou en échec, donne « Réessayer ».
   const A = /** @type {any} */ (window).QGAttente;
@@ -234,7 +244,7 @@
   }
   async function lire(s) {
     if (cache[s] && cache[s].erreur) delete cache[s];
-    lirePhoto(s);
+    lirePhoto(s); lireCases(s);
     if (!cache[s]) { montrer(); try { await copie(s); } catch (e) { if (e.message === 'connexion') throw e; } }
     if (cache[s] && cache[s].copie) { montrer(); relire(s); return; } // copie à l'écran, relecture derrière
     await relire(s);
@@ -259,6 +269,8 @@
       app.innerHTML = `<p class="err">Écran indisponible : ${ui.esc(e.message)}</p>`; guetter();
     }
   }
+  // lot e48-carte : case ouverte gardée d'un affichage à l'autre (l'écran est redessiné à chaque lecture)
+  app.addEventListener('toggle', (ev) => { const t = /** @type {HTMLDetailsElement} */ (ev.target), k = t && t.getAttribute && t.getAttribute('data-cp'); if (!k) return; if (t.open) casesOuvertes.add(k); else casesOuvertes.delete(k); }, true);
   app.addEventListener('click', async (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
     if (t.closest('[data-action="ajour"]')) { ajOuvert = !ajOuvert; montrer(); return; } // D100 : pastille « À jour au … »
