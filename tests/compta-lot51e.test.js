@@ -576,6 +576,54 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'Le partage par nuits est un choix de méthode : aucun texte lu n\'impose la nuit comme unité.',
       'Le passage cité ne vise que les produits : partager la commission au même prorata est aussi un choix de méthode.'
     ]
+  },
+  'lmnp-taxe-sejour-par-plateforme': {
+    essais: [
+      'une ligne de banque de reversement de la taxe classée au 706 est un écart',
+      'une règle de classement qui met un libellé de taxe de séjour au 706 est trouvée',
+      'une règle de reversement qui écrit au 706 est trouvée',
+      'taxe à reverser par le loueur comprise dans le montant brut : écart « taxe dans le 706 »',
+      'Airbnb : une taxe sur chaque réservation, pas sur une partie',
+      'Abritel : un séjour payé mais absent du rapport de taxe est dit',
+      'Booking : aucune taxe retenue par la plateforme sur un séjour : « à prouver »',
+      'Abritel : taxe à reverser par le loueur au rapport : « à prouver »',
+      'Abritel : taxe versée par la plateforme nulle : « à prouver »',
+      'revenus moins frais différents du montant imprimé : rôle de la plateforme non vérifié, « à prouver »',
+      'taxe à reverser et reversement en banque différents : « à prouver »',
+      'Airbnb : réservation annulée à taxe nulle ou vide : pas comptée comme un séjour',
+      'Airbnb : réservation annulée avec une taxe imprimée : comptée comme les autres',
+      'séjour déclaré payé en direct : « à prouver »'
+    ],
+    sans_code: [
+      'Taxe de séjour d\'un meublé de tourisme, régime au réel (régime de la commune à vérifier ; au forfait, elle est due par le loueur et sort de cette règle) :',
+      'l\'indemnité reçue reste une recette.'
+    ],
+    hors_regle: [
+      'due par le voyageur non domicilié dans la commune, sauf exonération, par nuitée passée, collectée pour la collectivité ;'
+    ]
+  },
+  'lmnp-tva-franchise-en-base': {
+    essais: [
+      '« franchise » n\'est pas écrit quand la pièce de l\'année précédente manque',
+      '« franchise » exige l\'article 293 B dans sa source',
+      'pièces d\'une autre année : « à prouver »',
+      'une raison écrite, sans pièce, ne remplit pas la condition',
+      'en franchise, ligne au 4456 ou au 4457 : écart',
+      'en exonération, ligne au 4456 : écart',
+      'admise seulement au compte réservé',
+      'admise seulement avec la facture rangée',
+      'taux × commission hors taxe, au centime',
+      'une facture ne justifie qu\'une ligne',
+      'bureaux : statut écrit à part',
+      'aucune règle d\'autoliquidation dans le réglage : rien n\'est comptabilisé'
+    ],
+    sans_code: [
+      'recettes de l\'année précédente au plus égales à 85 000 € et de l\'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ;',
+      'Un chiffre lu seulement dans les comptes du cabinet ne prouve rien.',
+      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).',
+      'non déductible, elle s\'ajoute à la charge.'
+    ],
+    hors_regle: []
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -592,7 +640,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 308, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 332, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
