@@ -3,6 +3,8 @@
 // compteur que l'écran ; colonne Payeur masquée ; les preuves douteuses (aVerifier, transfert, publicité) ne sont jamais vertes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { jeuEmploye } from '../api/_prive.js';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, existsSync, statSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,7 +54,7 @@ test('Excel : la Description (valeur ET style) est gardée à l’identique ; an
   const d = dossier(), f = join(d, 'tableau.xlsx');
   assert.equal(lancer(f, '--premier').status, 0);
   // M-F : --premier = Description de la liste de départ, recopiée telle quelle ; ensuite seul le fichier de Franck compte
-  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const dep = configLue('sites-depart.json').sites;
   const r0 = lire(f);
   for (const x of dep) assert.equal(r0.d[String(x.n)], x.description || null, `n° ${x.n}`);
   ecrire(f, `ligne(6)[t.index('Description')].value = None`);
@@ -118,7 +120,7 @@ test('Excel (3e relecture, M3, M5) : chaque case verte est celle de l’écran, 
   const d = dossier(), f = join(d, 'tableau.xlsx');
   assert.equal(lancer(f, '--premier').status, 0);
   const r = lire(f);
-  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const dep = configLue('sites-depart.json').sites;
   const lignes = tableauSites(listeDeDepart().liste, {}, '2026-12-07');
   const TITRE = { site: 'Site', connexion: 'Adresse de connexion', identifiant: 'Identifiant', mode: 'Mode de connexion', module: 'Module', paiement: 'Payeur (compte, carte, PayPal, IBAN)', mail: 'Mail qui reçoit' };
   for (const x of dep) {
@@ -166,7 +168,7 @@ test('Excel (4e relecture, M-A, M-B, F-6) : les 6 champs et le mail sont ceux de
   const d = dossier(), f = join(d, 'tableau.xlsx');
   assert.equal(lancer(f, '--premier').status, 0);
   const r = lire(f);
-  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const dep = configLue('sites-depart.json').sites;
   const lignes = tableauSites(listeDeDepart().liste, {}, '2026-12-07');
   const TITRE = { site: 'Site', connexion: 'Adresse de connexion', identifiant: 'Identifiant', mode: 'Mode de connexion', module: 'Module', paiement: 'Payeur (compte, carte, PayPal, IBAN)' };
   for (const x of dep) {
@@ -179,7 +181,7 @@ test('Excel (4e relecture, M-A, M-B, F-6) : les 6 champs et le mail sont ceux de
   assert.equal(p.status, 0, p.stderr);
   const sites = JSON.parse(p.stdout).sites;
   for (const [n, s] of Object.entries(sites)) assert.equal(typeof s.boite, 'boolean', `n° ${n}`);
-  assert.ok(Object.values(sites).some((s) => s.mail && s.boite === true));
+  assert.equal(Object.values(sites).some((s) => s.mail && s.boite === true), jeuEmploye('sites-depart.json') === 'vrai', 'vraie boîte lue par l’outil ; adresses de l’exemple inventé : aucune n’est lue');
 });
 
 test('Excel (4e relecture, M-H) : case hors colonnes, commentaire hors Mon QG, ligne sans N°, onglet Documents modifié = rien écrit', { skip: !OK && 'python3 + openpyxl absents' }, () => {
@@ -226,7 +228,7 @@ test('Excel (5e relecture, F-7) : payeur vide = « À relever », jamais vert, c
   assert.equal(lancer(f, '--premier').status, 0);
   const r = lire(f), PAYEUR = 'Payeur (compte, carte, PayPal, IBAN)';
   const lignes = tableauSites(listeDeDepart().liste, {}, '2026-12-07');
-  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const dep = configLue('sites-depart.json').sites;
   let vides = 0;
   for (const x of dep) {
     const l = lignes.find((y) => y.site === x.fiche.site.normalize('NFC').trim());

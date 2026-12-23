@@ -200,6 +200,20 @@ test('A-5a-2b1 : à-nouveau sur un compte extourné : extourne non branchée = c
   assert.equal(c.fec, 45600); assert.equal(c.statut, 'ecart'); assert.ok(rs(c).includes('extourne-non-branchee'));
 });
 
+test('A-5a-2b1 bis : intérêts courus de l\'ouverture (1648 ou 1688) : dits à part, un compte égal sans eux n\'est plus dit égal', () => {
+  const cloture = [...fec, { cle: 'c', journal: 'OD', date: '2025-12-31', compte: '164800', libelle: 'ICNE PRETXA', debit: 0, credit: 2600 }]; // inventé
+  const sans = cpt(regularisationLmnp({ ...base, fec: cloture }), '1648');
+  assert.deepEqual([sans.statut, sans.fec, sans.appli], ['egal', 2600, 2600]);
+  for (const compte of ['164800', '168840']) {
+    const an = [
+      { cle: 'n1', journal: 'AN', date: '2025-01-01', compte, libelle: 'A NOUVEAU', debit: 0, credit: 2500 }, // inventé
+      { cle: 'n2', journal: 'OD', date: '2025-01-01', compte, libelle: 'EXT INTERETS COURUS', debit: 2500, credit: 0 }, // inventé
+    ];
+    const c = cpt(regularisationLmnp({ ...base, fec: [...an, ...cloture] }), '1648');
+    assert.deepEqual([c.statut, rs(c), c.fec, c.appli], ['ecart', ['extourne-non-branchee'], 2600, 2600], compte);
+  }
+});
+
 test('A-5a-2b1 : écritures produites passées par le moteur commun du journal (équilibrées, aucune refusée, aucune négative)', () => {
   const r = regularisationLmnp(base);
   const cfg = { attente: '471000', virement_interne: '580000', ouverture: { code: 'AN' }, comptes: {}, journaux: {}, contreparties: {} };

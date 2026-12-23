@@ -71,6 +71,13 @@ test('A59-6 : compte 708 compté comme loyer mais « nature à confirmer »', ()
   assert.deepEqual(r.loyers[1], { compte: '708800', montant: 500, a_confirmer: true });
 });
 
+test('A59-6 bis : chaque compte 704 à 709 est un loyer ; 703, 740, 751 et 791 n\'en sont pas', () => {
+  for (const [compte, limite] of /** @type {[string, number][]} */ ([['704000', 77500], ['705000', 77500], ['706000', 77500], ['707000', 77500], ['708000', 77500], ['709000', 77500], ['703000', 77000], ['740000', 77000], ['751000', 77000], ['791000', 77000]])) {
+    assert.equal(L({ fec: [...base(), E(compte, -500)] }).texte.limite, limite, compte);
+  }
+  assert.equal(L({ fec: [...base(), E('709000', 300)] }).texte.limite, 76700, 'un rabais accordé (709 au débit) réduit les loyers');
+});
+
 test('A59-7 : dotation d’abord, report ensuite, même limite ; report de fin exact à chaque seuil', () => {
   // limite du texte 77000 ; report d'ouverture 500 € = 50000
   const t = (/** @type {number} */ dot) => T(L({ fec: base(dot) })).slice(1, 5);
@@ -123,7 +130,7 @@ test('A59-12 : cases : inexpliqué, arrondi d’un euro démontré, non lu ; éc
   const r = L({ cases: cases({ 318: 130, 350: 0, C: 129, D: 630, G: 0, H: 700 }) });
   assert.deepEqual(de(r, '318'), { case: '318', depose: 130, methode_du_depot: 130, controle: 'egal', selon_texte: 30, ecart: -100, causes: ['frais-activite', 'produits-hors-loyers'] });
   assert.equal(de(r, '39C-H').controle, 'inexplique'); assert.equal(de(r, '39C-H').causes, 'inexplique');
-  assert.equal(de(r, '39C-C').controle, 'inexplique', 'un euro sans démonstration');
+  assert.equal(de(r, '39C-C').controle, 'inexplique', 'un euro sans démonstration'); assert.equal(de(r, '39C-C').depose, 129, 'case déposée rendue telle quelle');
   assert.equal(de(r, '350').ecart, 0); assert.equal(de(r, '350').causes, null);
   const nl = L({ cases: cases({ 318: 130 }) }); assert.equal(de(nl, '39C-H').controle, 'non-lu'); assert.equal(de(nl, '39C-H').ecart, null);
   // arrondi : dotation 800,50 et limite du dépôt 670,49 : écarté 130,01 → 130 ; euros du dépôt 801 − 670 = 131

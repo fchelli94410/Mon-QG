@@ -432,5 +432,7 @@
   },
   "_note": "Exemple inventé."
  },
- "releves.regles.3.raison": "raison inventée (exemple)"
+ "releves.regles.3.raison": "raison inventée (exemple)",
+ "releves.comptes.0.motif": "compte courant 11122233344",
+ "releves.comptes.1.motif": "55566677788"
 }

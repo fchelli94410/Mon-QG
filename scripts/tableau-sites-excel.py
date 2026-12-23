@@ -271,7 +271,7 @@ for s in sorted(depart, key=lambda x: x['n']):
   if n in (41, 42, 43): docs, freq = 'Aucun (plan gratuit)', 'Aucune'
   r = robot.get(n, {})
   mail = ps['mail'] + ('' if ps['boite'] else ' (boîte non lue par l’outil)') if ps['mail'] else ps['mailVide']  # boite : lue ou non (booléen)
-  desc = (s.get('description') or None) if PREMIER else (DESC.get(n) or (None,))[0]  # --premier : celle de la liste de départ
+  desc = (ps['description'] or None) if PREMIER else (DESC.get(n) or (None,))[0]  # --premier : celle de la liste de départ
   ws.append([n, v['site'], v['connexion'], v['identifiant'], v['mode'], v['module'], arr, mail, v['paiement'] or 'À relever', docs, freq,
              '—' if freq == 'Aucune' else prochain(freq), r.get('documents') or '', etat, desc])
   ligne = ws[ws.max_row]

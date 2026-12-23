@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import { listerPJ, envoyerOneDrive, lireContenu, textePDFBrut } from './_pj.js';
 import { nomRange } from './_nom_range.js'; // 07/12 (COL19) : nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité »
-import { LMNP as CONFIG_LMNP, BOITES, CABINET, dossierProfil, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js';
+import { LMNP as CONFIG_LMNP, BOITES, CABINET, dossierProfil, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS } from './_config.js'; import { siLu } from './_prive.js';
 import { racineFrais, dossierFraisDu } from './_boite.js'; import { mentionsPiece } from './_compta_cibler.js'; // 08/12 : mail = pièce seulement avec vendeur, date, montant, numéro
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
@@ -36,7 +36,7 @@ export const bienParIdentifiant = (p) => (t) => {
   return noms.length === 1 ? noms[0] : null;
 };
 const bienDeRegle = (b) => (b === 'parContrat' ? parContrat : b && typeof b === 'object' && b.parIdentifiant ? bienParIdentifiant(b.parIdentifiant) : b && typeof b === 'object' && b.siTexte ? (t) => (b.siTexte.test(t) ? b.alors : null) : b);
-export const REGLES = CM.regles.map((r) => ({ ...r, bien: bienDeRegle(r.bien) }));
+export const REGLES = siLu(() => CM.regles.map((r) => ({ ...r, bien: bienDeRegle(r.bien) }))); // lot 72g : deux expéditeurs privés, arrêt à l'usage sans eux
 
 const BIEN_DOSSIER = { ...Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.nomCourt])), Commun: 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
 // 09/11 (décision de Franck) : TOUTES les pièces jointes reçues sont rangées, quel que soit l'expéditeur.

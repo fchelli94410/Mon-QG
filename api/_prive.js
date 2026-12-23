@@ -43,7 +43,7 @@ export function acces(objet, chemin) {
   const pas = chemin.split('.'), rang = [];
   let parent = null, v = objet;
   for (const p of pas) {
-    const [cle, ...reste] = p.split('='), vises = reste.length && Array.isArray(v) ? v.flatMap((x, i) => (x && x[cle] === reste.join('=') ? [String(i)] : [])) : [];
+    const [cle, ...reste] = p.split('='), vises = reste.length && Array.isArray(v) ? v.flatMap((x, i) => (x && String(x[cle]) === reste.join('=') ? [String(i)] : [])) : [];
     const k = reste.length ? (vises.length === 1 ? vises[0] : null) : p;
     if (k === null || !v || typeof v !== 'object' || !Object.hasOwn(v, k)) return null;
     parent = v; rang.push(k);

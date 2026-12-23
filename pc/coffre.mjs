@@ -126,6 +126,9 @@ foreach ($f in $d.chemins) {
   }
   $x = $null
 }
+# lot 72g : la liste publique n'a plus les identifiants : celui deja range dans la meme case du coffre est repris, jamais un vide
+$repris = @(); foreach ($k in $L.Keys) { if (-not $L[$k].u) { $a = [CoffreQG]::Lire("MonQG:n$k"); if ($a -and $a[0]) { $L[$k].u = $a[0]; $repris += $k } } }
+if ($repris.Count) { Write-Output ('Identifiants repris du coffre : ' + ($repris -join ', ')) }
 Write-Output ('Lignes numerotees : ' + $L.Count + ' ; avec identifiant : ' + @($L.Values | Where-Object { $_.u }).Count + ' ; avec mot de passe : ' + @($L.Values | Where-Object { $_.p }).Count)
 $ranges = @(); $sans = @()
 foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
@@ -249,16 +252,19 @@ export function rechercheTableaux(racines, profondeur = 5) {
   return trouves;
 }
 // Identifiants (pas des secrets) de la liste de l'appli, pour les tableaux de Franck qui n'ont pas de colonne Identifiant.
+// Lot 72g : ils sont sortis du dépôt public ; le script reprend alors celui déjà rangé dans le coffre.
 export function identifiantsConnus() {
   try {
     // sur le PC, seul le dossier pc est copié : la liste peut être à côté de ce fichier
     const ici = path.dirname(fileURLToPath(import.meta.url));
     const f = [path.join(ici, '..', 'config', 'sites-depart.json'), path.join(ici, 'sites-depart.json')].find((x) => fs.existsSync(x));
-    const ids = {};
+    const ids = {}; let prives = 0;
     for (const l of JSON.parse(fs.readFileSync(f, 'utf8')).sites || []) {
+      if (l.fiche && l.fiche.identifiant === null) prives++;
       const u = String(l.fiche?.identifiant || '').replace(/\s*\(.*$/, '').trim();
       if (l.n && u) ids[l.n] = u;
     }
+    console.log(`Identifiants de la liste : ${Object.keys(ids).length} lus, ${prives} prives (repris du coffre s'ils y sont).`);
     return ids;
   } catch { return {}; }
 }
