@@ -126,7 +126,7 @@ test('12 : ligne sans règle « à prouver » comptée une fois ; achat de carte
 // lot 51f : une ligne annulée sans règle n'est exclue du compte que si son annulation est rejugée sur les lignes du relevé
 const ANNULATION = { regles: [{ id: 'annulation', sens: 'credit', libelle: '^(?:\\d\\d\\.\\d\\d )?annul\\b', famille: 9, categorie: { type: 'interne' } }] };
 /** lignes [date, montant, libellé, statut, règle, compte] ajoutées au relevé de la société @returns {string} « N sans règle », ou « 0 » */
-function sansRegleAvec(/** @type {any[][]} */ ajout, /** @type {(b: any) => void} */ changer = () => {}, regles = /** @type {any} */ (() => ANNULATION)) {
+function sansRegleAvec(/** @type {any[][]} */ ajout, /** @type {(b: any) => void} */ changer = () => {}, regles = /** @type {any} */ (() => ANNULATION), enPlus = 0) {
   const b = base(), modele = b.lignes.find((/** @type {any} */ l) => l.compte === 'soc-b' && l.date_op.startsWith('2025-07')), c = b.etat.get(cle('classement-soc', 'cs'));
   ajout.forEach(([date_op, montant, libelle, statut = 'annulee', regle = null, compteL = 'soc-b'], i) => {
     b.lignes.push({ ...modele, compte: compteL, rang: 50 + i, date_op, montant, libelle });
@@ -135,7 +135,7 @@ function sansRegleAvec(/** @type {any[][]} */ ajout, /** @type {(b: any) => void
   changer(b);
   const comptes = [...COMPTES, { id: 'soc-c', debut: '2025-01-01', fin: null, entites: ['SOC'] }];
   const v = /SOC 2025 : (.*)/.exec(mes(b, { regles, comptes })['12'].valeur); assert.ok(v);
-  assert.match(v[1], new RegExp(`, ${ajout.filter((x) => (x[3] || 'annulee') === 'annulee' && x[0].startsWith('2025')).length} annulées,`), 'toujours comptées « annulées »');
+  assert.match(v[1], new RegExp(`, ${ajout.filter((x) => (x[3] || 'annulee') === 'annulee' && x[0].startsWith('2025')).length + enPlus} annulées,`), 'toujours comptées « annulées »');
   return (/(\d+) sans règle/.exec(v[1]) || ['', '0'])[1];
 }
 const V = '18.07 Virement Vir Inst vers Dupont Exemple', A = '18.07 Annul. Vir Inst vers Dupont Exemple | ¨', J = '2025-07-18';
@@ -165,6 +165,15 @@ test('51f : libellé masqué dans la copie, ou relevé en double = rien n’est 
     const r = b.releves.find((/** @type {any} */ x) => x.compte === 'soc-b' && x.du.startsWith('2025-07')), autre = hex('releve-en-double');
     b.releves.push({ ...r, empreinte: autre }); b.lignes.push(...b.lignes.filter((/** @type {any} */ l) => l.releve === r.empreinte).map((/** @type {any} */ l) => ({ ...l, releve: autre })));
   }), '1');
+});
+test('51f : annulation lue dans deux relevés = deux vrais virements ne sont pas équilibrés', () => {
+  assert.equal(sansRegleAvec([rejet, rejet, annul], (b) => {
+    const autre = b.releves.find((/** @type {any} */ x) => x.compte === 'soc-b' && x.du.startsWith('2025-08')).empreinte, l = b.lignes.find((/** @type {any} */ x) => x.libelle === A);
+    b.lignes.push({ ...l, releve: autre, rang: 60 }); b.etat.get(cle('classement-soc', 'cs')).lignes.push([`soc-b|${autre}|60`, 'soc-b', 'annulation', 'annulee']);
+  }, undefined, 1), '2');
+});
+test('51f : empreinte masquée dans l’identifiant du jeu = la ligne annulée est quand même retrouvée', () => {
+  assert.equal(sansRegleAvec([rejet, annul], (b) => { for (const x of b.etat.get(cle('classement-soc', 'cs')).lignes.slice(-2)) x[0] = x[0].replace(/.{12}\|(\d+)$/, `${MASQUE}|$1`); }), '0');
 });
 test('12 : verdicts d’avant la dernière banque = périmé', () => {
   const b = base(); b.etat.get('base-verdicts:2025').banque_maj = 'M0'; rouge(b, '12', /périmé/);
