@@ -1,0 +1,86 @@
+{
+ "lot": "essais-avant",
+ "code": "246a37d1302fe4ff596f498bd61a9c4bab4f8f4b",
+ "cas": [
+  {
+   "cas": "Tous les cas essayés, résultats commités après le code et avant la version relue, aucun refus",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : accepté, 0 erreur (essai 1)"
+  },
+  {
+   "cas": "Fichier des essais absent",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé, le message nomme docs/essais/LOT-15.json et « avant la relecture » (essai 2)"
+  },
+  {
+   "cas": "Fichier des essais ajouté seulement après la relecture, avec la fiche de fin",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé « absent de la version relue », fichier commité après ou avec la fiche de fin (essai 3)"
+  },
+  {
+   "cas": "Un cas de la fiche de lancement manque dans les essais, est en double, ou n'a pas de résultat",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé dans les huit formes essayées, cas nommé (essai 5) ; essais lus à la version relue, pas sur le disque (essai 4, panne posée vue)"
+  },
+  {
+   "cas": "Code changé après les essais et avant la relecture (correction après un premier refus)",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé « essais à refaire » ; refaits : accepté (essai 6, panne posée vue)"
+  },
+  {
+   "cas": "Version essayée inconnue, d'avant le lot, d'une autre branche ou plus récente que la version relue ; fichier illisible",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé sans plantage : inconnue, vide, d'avant le lot, autre branche, JSON cassé, null, liste, nombre (essais 7 et 8, panne posée vue) ; plus récente que la version relue : même contrôle d'ascendance, pas jouable à part car un fichier ne peut pas citer un commit fait après lui"
+  },
+  {
+   "cas": "Cas essayé et pas conforme",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé si la fin dit « fait », accepté si elle dit « pas fait » avec sa raison (essai 9)"
+  },
+  {
+   "cas": "Champ « refus » absent, mal écrit, ou un refus sans raison",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé dans les huit formes essayées, champ « refus » nommé (essai 10)"
+  },
+  {
+   "cas": "Un seul refus noté avec sa raison, essais refaits sur la version corrigée",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : accepté (essais 6 et 10)"
+  },
+  {
+   "cas": "Deux refus notés, puis un avis « pro »",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé « 2 refus … repartir du besoin » (essai 11, panne posée vue)"
+  },
+  {
+   "cas": "Nouveau lot repris après deux refus, sur une branche repartie de main, sa fiche de lancement commitée avant son code",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : accepté, 0 erreur (essai 12, première partie)"
+  },
+  {
+   "cas": "Nouveau lot repris après deux refus, sur la même branche où l'ancien code reste dans l'historique",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : refusé « avant le premier code » (essai 12, seconde partie)"
+  },
+  {
+   "cas": "Lot commencé avant cette règle, qui fusionne ensuite main, ou dont la fiche est élargie ensuite",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : accepté après la fusion de main puis après la fiche élargie, lot nommé dans la liste du journal (essai 13)"
+  },
+  {
+   "cas": "Deux nouveaux lots poussés ensemble, le second couvre aussi les commits du premier",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : accepté ; sans les essais du second : seul le second est refusé (essai 14)"
+  },
+  {
+   "cas": "Fusion après les essais : main ou un fil qui a sa fiche, sans conflit ; puis un conflit réglé à la main ; puis un fil sans fiche",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : main et fil avec sa fiche : accepté (essai 15) ; conflit réglé à la main et fil sans fiche : refusé, puis accepté une fois refaits (essai 16)"
+  },
+  {
+   "cas": "Documents seuls, sans aucun code",
+   "conforme": true,
+   "resultat": "tests/controle-lot-essais.test.js : accepté, rien d'exigé (essai 17)"
+  }
+ ]
+}
