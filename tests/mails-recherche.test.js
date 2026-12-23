@@ -504,3 +504,13 @@ test('lien : jumeau non montré ou non lu compté quand même ; sans objet = auc
   assert.match((await X.lireDirect(l.id)).avertissement, /^absent d’Outlook.*lien avec le dossier non lu/); assert.match((await X.lireDirect(W.copie[1].id)).avertissement, /^non retrouvé.*lien avec le dossier non lu/);
   W.panne = () => rep({}, 500); assert.match((await X.lireDirect(l.id)).avertissement, /^copie de l’appli.*lien avec le dossier non lu/);
 });
+
+test('lien : un texte qui est le début d’un autre, sans coupe, est un autre mail (recherche et mail entier)', async () => {
+  for (const [garde, vu] of [['Bail lot 1', 'Bail lot 12'], ['B', 'Bail lot 12'], ['Bail lot 12', 'Bail lot 1']]) {
+    W.mails = []; W.copie = []; const m = mail({ objet: 'Bail', texte: vu, conv: 'c1' }), l = double(m, { fiche_id: 'F1' }); l.texte = garde;
+    assert.deepEqual(fiches(await trouver()), [null], garde); assert.equal((await X.lireDirect('mail:' + m.id)).meta.fiche_id || null, null, garde);
+    l.texte = vu; assert.deepEqual(fiches(await trouver()), ['F1'], 'témoin');
+  }
+  W.mails = []; W.copie = []; const a = mail({ objet: 'Bail', texte: 'Bail lot 1', conv: 'c1', quand: il(4) }), b = mail({ objet: 'Bail', texte: 'Bail lot 12', conv: 'c1', quand: il(4) });
+  double(a, { fiche_id: 'F1' }); double(b, { fiche_id: 'F2' }); assert.deepEqual(fiches(await trouver()).sort(), ['F1', 'F2']);
+});

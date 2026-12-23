@@ -207,8 +207,8 @@ function parCle(l, rows, tous) {
   const cle = cleMail(l, conv), texte = (/** @type {any} */ r) => (r.retire ? '' : String(r.texte || '')), pieces = (/** @type {any} */ x) => JSON.stringify(x || []);
   const memes = rows.filter((r) => cleMail(r, r.conv) === cle);
   if (tous.filter((x) => (x.meta || {}).conv && cleMail(x, x.meta.conv) === cle).length > memes.length) return null; // un mail d'Outlook n'est pas dans la copie : on ne sait pas lequel
-  // autres pièces ou autre texte = autre message ; texte coupé à deux longueurs (vieux mails) : comparé sur la partie commune, « … » de coupe exclu
-  const pareil = (/** @type {string} */ x, /** @type {string} */ y) => { const n = Math.min(x.length, y.length) - (x.length === y.length ? 0 : 1); return x.slice(0, n) === y.slice(0, n); };
+  // autres pièces ou autre texte = autre message ; texte coupé à deux longueurs (vieux mails) : le plus court, fini par « … », doit être le début de l'autre
+  const pareil = (/** @type {string} */ x, /** @type {string} */ y) => { const [k, g] = x.length <= y.length ? [x, y] : [y, x]; return x === y || (k.endsWith('…') && g.startsWith(k.slice(0, -1))); };
   const c = memes.filter((r) => pieces(r.pj) === pieces(l.meta.pieces_jointes) && !(l.tc && texte(r) && !pareil(texte(r), l.tc)));
   if (c.every((r) => r.fiche_id) || c.every((r) => texte(r) && texte(r) === texte(c[0]))) return unSeul(c);
   return null;
