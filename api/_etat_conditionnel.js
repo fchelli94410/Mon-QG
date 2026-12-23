@@ -1,6 +1,7 @@
 // Lot SJ-2d (23/12/2026) : écriture d'une clé de qg_etat seulement si elle n'a pas changé depuis sa lecture. Deux appareils en même
 // temps : le second est prévenu (faux) et recommence sur la valeur relue, rien n'est perdu. Une version pour la base, une en mémoire
 // (tests), branchées dans api/_pieces.js. Appelant : api/_compta_sans_justificatif.js.
+import { refuserClesFaits } from './_faits.js';
 
 /** date d'écriture toujours plus récente que celle lue : une même date ne sert jamais deux fois @param {string} [lue] */
 const majSuivante = (lue) => new Date(Math.max(Date.now(), (Date.parse(String(lue)) || 0) + 1)).toISOString();
@@ -15,6 +16,7 @@ export function etatConditionnelBase(appel) {
     },
     /** vrai = écrit ; faux = la clé a changé depuis la lecture @param {string} c @param {any} valeur @param {string | null} majLue null = clé absente */
     async etatEcrireSi(c, valeur, majLue) {
+      refuserClesFaits([c]);
       if (majLue === null) {
         try {
           await appel('qg_etat', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: majSuivante() }]), headers: { Prefer: 'return=minimal' } });
@@ -39,6 +41,7 @@ export function etatConditionnelMemoire(etat) {
     dater,
     etatLireMaj,
     async etatEcrireSi(/** @type {string} */ c, /** @type {any} */ v, /** @type {string | null} */ majLue) {
+      refuserClesFaits([c]);
       if (((await etatLireMaj(c))?.maj ?? null) !== majLue) return false;
       dater(c); etat.set(c, v);
       return true;

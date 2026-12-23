@@ -9,6 +9,9 @@ import { CLE_RECHERCHE } from '../api/_compta_recherche.js';
 import home from '../api/home.js';
 import { guard, isLoggedIn, send, setSessionCookie } from '../api/_lib.js';
 import { depotMemoire, depotSupabase } from '../api/_pieces.js';
+import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classement.js';
+import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
+import { cleLigne } from '../compta/preuves/recherche-papier.js';
 import { VERSION_DECISIONS, lireDecisions } from '../compta/preuves/sans-justificatif.js';
 import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
 import { AN, BIENS, CFG, CFGC, D, IMPOT, LE, MAJ, P, PLAFOND, S1, TOUTES, decider, fouille, idDe, monde } from './monde-sans-justificatif.js';
@@ -55,6 +58,10 @@ test('annuler avant et après le calcul, changer d\'avis : la dernière décisio
 test('double appui : même choix à une autre heure, ou recherche refaite à l\'identique = deja, une seule ligne d\'historique', async () => {
   const p = P(1, -3490), m = await monde({ lignes: [p] }); await accepte(m, C(1)); const avant = structuredClone(await lue(m));
   await accepte(m, C(1), true, { maintenant: () => '2032-03-01T08:00:00.000Z' }); await m.depot.etatEcrire(CLE_RECHERCHE + AN, { ...fouille([p]), le: '2032-01-05T02:00:00.000Z' }); await accepte(m, C(1), true); assert.deepEqual(await lue(m), avant);
+  // la base rend les clés dans un autre ordre
+  const envers = (/** @type {any} */ v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse().map(([k, w]) => [k, envers(w)])) : Array.isArray(v) ? v.map(envers) : v);
+  await m.depot.etatEcrire(CLE, envers(avant)); await accepte(m, C(1), true); assert.equal((await lue(m)).historique.length, 1);
+  const o = await monde(), depot = Object.assign(Object.create(coupe(o.depot, 0, async () => {})), { etatEcrireSi: async (/** @type {any[]} */ ...a) => { await o.depot.etatEcrireSi(a[0], envers(a[1]), a[2]); throw new Error('coupée'); } }); await accepte(o, C(1), false, { depot }); assert.equal((await lue(o)).historique.length, 1);
   // les deux envois en même temps
   const n = await monde(), r = await Promise.all([poste(n, C(1)), poste(n, C(1))]); assert.deepEqual(r.map((x) => [x.s, x.c.deja]).sort(), [[200, false], [200, true]]); assert.equal((await lue(n)).historique.length, 1);
 });
@@ -91,7 +98,7 @@ test('nature, logement, année : refusés un à un, avec leur code', async () =>
 test('mail au même montant ou document possible : la recherche du jour doit avoir été montrée', async () => {
   for (const [etat, mails, documents] of [['montant-dans-un-mail', 'montant-trouve', 'rien'], ['montant-seul', 'pas-finie', 'possible']]) {
     const m = await monde({ recherche: { 1: { etat, complet: false, avec: mails === 'montant-trouve' ? 1 : 0 } } }), jour = { le: LE, mails, documents };
-    for (const q of [C(1), NON(1)]) for (const vu of [undefined, true, null, {}, { ...jour, le: '2031-12-30T02:00:00.000Z' }, { ...jour, mails: 'rien', documents: 'rien' }]) await refuse(m, { ...q, vu }, 400, 'a-regarder');
+    for (const q of [C(1), NON(1)]) for (const vu of [undefined, true, null, {}, { ...jour, le: '2031-12-30T02:00:00.000Z' }, { ...jour, mails: 'rien' }, { ...jour, documents: 'pas-tous-lus' }]) await refuse(m, { ...q, vu }, 400, 'a-regarder');
     await accepte(m, C(1, { vu: { ...jour, plus: 1 } })); assert.deepEqual((await lue(m)).decisions[idDe(1)].recherche, { ...jour, vu: true });
   }
   // rien à regarder : « vu » envoyé quand même n'est jamais écrit vrai
@@ -163,10 +170,17 @@ test('écriture ratée : réponse perdue = enregistré une fois ; vraie panne = 
   const m = await monde(), base = coupe(m.depot, 0, async () => {}), panne = async () => { throw new Error('secret interne'); };
   await accepte(m, C(1), false, { depot: Object.assign(Object.create(base), { etatEcrireSi: async (/** @type {any[]} */ ...a) => { await m.depot.etatEcrireSi(...a); throw new Error('coupée'); } }) }); assert.equal((await lue(m)).historique.length, 1); await accepte(m, C(1), true);
   const n = await monde(), avec = (/** @type {any} */ o) => ({ depot: Object.assign(Object.create(coupe(n.depot, 0, async () => {})), o) });
-  await refuse(n, C(1), 503, 'ecriture-ratee', avec({ etatEcrireSi: panne })); for (const q of [C(1), RETIRE(1)]) await refuse(n, q, 503, 'lecture-ratee', avec({ etatLireMaj: panne })); await refuse(n, C(1), 503, 'lecture-ratee', { faits: { jeuActif: panne } });
+  await refuse(n, C(1), 503, 'ecriture-ratee', avec({ etatEcrireSi: panne })); for (const q of [C(1), RETIRE(1)]) await refuse(n, q, 503, 'lecture-ratee', avec({ etatLireMaj: panne })); await refuse(n, C(1), 503, 'lecture-ratee', { faits: { jeuActif: panne } }); await refuse(n, C(1), 500, 'erreur', { biensConnus: 5 });
   // relecture ratée elle aussi : 503, et le nouvel envoi dit « deja » si l'écriture était passée
   let lectures = 0; const perdu = { etatLireMaj: async (/** @type {string} */ c) => { if (lectures++) throw new Error('muette'); return n.depot.etatLireMaj(c); }, etatEcrireSi: async (/** @type {any[]} */ ...a) => { await n.depot.etatEcrireSi(...a); throw new Error('coupée'); } };
   const r = await poste(n, C(1), avec(perdu)); assert.deepEqual([r.s, r.c.code], [503, 'lecture-ratee']); assert.doesNotMatch(r.dit + JSON.stringify(r.c), /secret|muette|coupée/); await accepte(n, C(1), true);
+});
+
+test('part d\'un paiement de carte : la date d\'achat de la base est écrite, la dépense est comptée', async () => {
+  const id = `A|${S1}|1#1`, m = await monde({ sansCalcul: true }), vs = [{ ligne: id, verdict: 'a-prouver', raison: 'x', pieces: [] }], u = { ...m.us[0], id, date_achat: '2031-02-20' }, l = { id, date: u.date, montant: u.montant, libelle: 'ZORGLUB 1' };
+  await m.depot.etatEcrire(`base-banque:${AN}`, { maj: MAJ, lignes: [{ ...l, compte: 'A' }] }); await m.depot.etatEcrire(`base-verdicts:${AN}`, { maj: MAJ, banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: vs });
+  await m.jeu('classement', AN, { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: empreinteVerdicts(vs), lignes: [u] }, '2026-01-03'); const f = fouille([P(1, -3490)]); f.lignes[0] = { ...f.lignes[0], id, ligne: cleLigne(l) }; await m.depot.etatEcrire(CLE_RECHERCHE + AN, f);
+  await m.calculer(); await accepte(m, C(1, { ligne: id })); assert.equal((await lue(m)).decisions[id].date_achat, '2031-02-20'); await m.calculer(); assert.deepEqual(etats(await m.vue()), [[id, 'comptee', null]]);
 });
 
 test('sauvegarde trop vieille ou invérifiable : 423, rien lu ni écrit, annuler compris', async () => {
@@ -182,6 +196,10 @@ test('accès : personne connectée seulement ; robot, session de lecture, jeton 
     const lecture = `qg_lecture=${createHmac('sha256', 'ROBOT_LECTURE'.repeat(4)).update('mon-qg-lecture-v1').digest('hex')}`;
     for (const h of [{}, { cookie: lecture }, { cookie: 'qg=faux' }, { authorization: `Bearer ${'CRON_SECRET'.repeat(4)}` }, { authorization: `Bearer ${'APP_PASSWORD'.repeat(4)}` }]) assert.equal(await vrai(h), 401, JSON.stringify(h)); assert.equal(lus, 0);
     let cookie = ''; setSessionCookie({ setHeader: (/** @type {string} */ _n, /** @type {string} */ v) => { cookie = v.split(';')[0]; } });
+    // sauvegarde vérifiée par la vraie porte quand rien ne la remplace : base muette = 423
+    const garde = [globalThis.fetch, process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY]; process.env.SUPABASE_URL = 'https://x.invalid'; process.env.SUPABASE_SERVICE_KEY = 'SUPABASE'.repeat(3); let demandes = 0;
+    try { globalThis.fetch = async () => { demandes++; return new Response('[]', { status: 200 }); }; const m = await monde(), r = await poste(m, C(1), { porte: undefined }); assert.deepEqual([r.s, r.c.code], [423, 'sauvegarde']); assert.ok(demandes); assert.equal(await lue(m), null); }
+    finally { globalThis.fetch = garde[0]; for (const [i, k] of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'].entries()) { if (garde[i + 1] === undefined) delete process.env[k]; else process.env[k] = garde[i + 1]; } }
     // par /api/home : connectée, la demande arrive bien ici (corps refusé avant toute lecture) ; sans connexion 401
     for (const [headers, statut, code] of /** @type {[any, number, string][]} */ ([[{ cookie }, 400, 'demande-illisible'], [{}, 401, 'login']])) { let corps = ''; const res = { statusCode: 0, setHeader() {}, end(/** @type {string} */ c) { corps = c; } }; await home({ url: '/api/home?op=sans-justificatif', method: 'POST', headers, query: { op: 'sans-justificatif' }, body: {} }, res); assert.equal(res.statusCode, statut); if (statut === 400) assert.equal(JSON.parse(corps).code, code); }
   } finally { for (const k of reglages) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
@@ -215,11 +233,13 @@ test('dépôt en mémoire : écriture conditionnelle, dates toujours croissantes
 test('base : requêtes exactes de l\'écriture conditionnelle ; conflit = faux ; autre erreur ou réponse illisible = erreur', async () => {
   const env = { ...process.env }; for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY']) process.env[k] = `https://${k.length}.invalid`;
   try {
-    const vus = /** @type {any[]} */ ([]); let rend = /** @type {[number, string]} */ ([200, '[]']); const depot = depotSupabase({ fetch: async (/** @type {string} */ u, /** @type {any} */ i) => { vus.push([i.method || 'GET', decodeURIComponent(u.split('/rest/v1/')[1]), i.body && JSON.parse(i.body), i.headers.Prefer]); const [s, t] = rend; return { ok: s < 300, status: s, text: async () => t }; } });
-    assert.equal(await depot.etatLireMaj(CLE), null); rend = [200, '[{"valeur":{"a":1},"maj":"2099-01-01T00:00:00.123456+00:00"}]']; const lu = await depot.etatLireMaj(CLE); assert.deepEqual(lu, { valeur: { a: 1 }, maj: '2099-01-01T00:00:00.123456+00:00' }); assert.deepEqual(vus.pop().slice(0, 2), ['GET', `qg_etat?select=valeur,maj&cle=eq.${CLE}`]);
+    const vus = /** @type {any[]} */ ([]); let rend = /** @type {[number, string]} */ ([200, '[]']); const depot = depotSupabase({ fetch: async (/** @type {string} */ u, /** @type {any} */ i) => { vus.push([i.method || 'GET', u.split('/rest/v1/')[1], i.body && JSON.parse(i.body), i.headers.Prefer]); const [s, t] = rend; return { ok: s < 300, status: s, text: async () => t }; } });
+    assert.equal(await depot.etatLireMaj(CLE), null); rend = [200, '[{"valeur":{"a":1},"maj":"2099-01-01T00:00:00.123456+00:00"}]']; const lu = await depot.etatLireMaj(CLE); assert.deepEqual(lu, { valeur: { a: 1 }, maj: '2099-01-01T00:00:00.123456+00:00' }); assert.deepEqual(vus.pop().slice(0, 2), ['GET', `qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(CLE)}`]);
     rend = [201, '']; assert.equal(await depot.etatEcrireSi(CLE, { b: 1 }, null), true); const [methode, chemin, corps, prefer] = vus.pop(); assert.deepEqual([methode, chemin, prefer], ['POST', 'qg_etat', 'return=minimal']); assert.deepEqual([corps.length, corps[0].cle, corps[0].valeur], [1, CLE, { b: 1 }]); assert.ok(Date.parse(corps[0].maj));
     rend = [409, 'duplicate']; assert.equal(await depot.etatEcrireSi(CLE, {}, null), false); rend = [500, 'base 409 ']; await assert.rejects(depot.etatEcrireSi(CLE, {}, null)); vus.length = 0;
-    rend = [200, `[{"cle":"${CLE}"}]`]; assert.equal(await depot.etatEcrireSi(CLE, { c: 1 }, lu.maj), true); const [p, q, c, r] = vus.pop(); assert.deepEqual([p, q, r], ['PATCH', `qg_etat?select=cle&cle=eq.${CLE}&maj=eq.${lu.maj}`, 'return=representation']); assert.deepEqual(c.valeur, { c: 1 }); assert.ok(Date.parse(c.maj) > Date.parse(lu.maj));
+    rend = [200, `[{"cle":"${CLE}"}]`]; assert.equal(await depot.etatEcrireSi(CLE, { c: 1 }, lu.maj), true); const [p, q, c, r] = vus.pop(); assert.deepEqual([p, q, r], ['PATCH', `qg_etat?select=cle&cle=eq.${encodeURIComponent(CLE)}&maj=eq.2099-01-01T00%3A00%3A00.123456%2B00%3A00`, 'return=representation']); assert.deepEqual(c.valeur, { c: 1 }); assert.ok(Date.parse(c.maj) > Date.parse(lu.maj));
     rend = [200, '[]']; assert.equal(await depot.etatEcrireSi(CLE, {}, lu.maj), false); rend = [200, '']; await assert.rejects(depot.etatEcrireSi(CLE, {}, lu.maj)); rend = [409, 'x']; await assert.rejects(depot.etatEcrireSi(CLE, {}, lu.maj));
+    // clés réservées aux documents lus : refusées, aucune requête
+    vus.length = 0; for (const maj of [null, lu.maj]) for (const d of [depot, depotMemoire([])]) await assert.rejects(d.etatEcrireSi('fin' + ':r:2031:2031-12-31T00:00:00Z', {}, maj), /réservée/); assert.equal(vus.length, 0);
   } finally { for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY']) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
 });

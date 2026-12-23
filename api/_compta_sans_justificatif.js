@@ -26,6 +26,10 @@ const ECRITURE_RATEE = 'Le choix n’a pas pu être enregistré, réessayez.';
 /** messages de l'écran, en mots fixes, par statut */
 const MESSAGES = /** @type {Record<number, string>} */ ({ 400: 'Choix refusé, rien n’est enregistré.', 409: 'Les comptes doivent d’abord être recalculés, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les choix rangés sont illisibles, rien n’est enregistré.', 503: ECRITURE_RATEE });
 
+const ERREUR = 'Le choix n’a pas pu être préparé, rien n’est enregistré.';
+/** une lecture de la base en échec se distingue d'une erreur du programme @template T @param {Promise<T>} p @returns {Promise<T>} */
+const lecture = (p) => p.catch(() => { throw Object.assign(new Error('lecture'), { lecture: true }); });
+
 /** @param {any} v @returns {number | null} */
 const anneeLue = (v) => (/^\d{4}$/.test(String(v)) && Number(v) >= 2000 && Number(v) <= 2100 ? Number(v) : null);
 /** JSON à clés triées : la base peut rendre les clés d'un objet dans un autre ordre @param {any} v */
@@ -59,12 +63,12 @@ function demandeLue(b) {
 async function ranger(q, o) {
   const { an, ligne } = q, cle = CLE_DECISIONS(an), depot = depotDe(o), sansLe = (/** @type {any} */ d) => trie({ ...d, le: null, recherche: { ...d.recherche, le: null } });
   for (let essais = 1; essais <= ESSAIS; essais++) {
-    const lu = await depot.etatLireMaj(cle), lues = lireDecisions(lu ? lu.valeur : null);
+    const lu = await lecture(depot.etatLireMaj(cle)), lues = lireDecisions(lu ? lu.valeur : null);
     if (!lues.ok) return { statut: 500, code: 'decisions-illisibles', essais };
     const avant = Object.hasOwn(lues.decisions, ligne) ? lues.decisions[ligne] : null, le = (o.maintenant || (() => new Date().toISOString()))();
     /** @type {any} */ let apres = null;
     if (!q.annuler) {
-      const e = entreesDeVue(an, await lireEntrees(an, o, lu ? lu.valeur : null), o), vue = vueSansJustificatif(e, { toutes: true });
+      const e = entreesDeVue(an, await lecture(lireEntrees(an, o, lu ? lu.valeur : null)), o), vue = vueSansJustificatif(e, { toutes: true });
       if (!vue.depenses) return { statut: 409, code: vue.code, essais };
       const r = composerDecision({ demande: q, an, depenses: vue.depenses, jeu: e.jeu, biens: e.biens, proposes: vue.biens, le });
       if (r.code !== undefined) return { statut: 400, code: r.code, essais };
@@ -75,7 +79,7 @@ async function ranger(q, o) {
     const valeur = { version: VERSION_DECISIONS, decisions: apres ? { ...autres, [ligne]: apres } : autres, historique: [...(lu?.valeur?.historique || []), entree] };
     let ecrit;
     try { ecrit = await depot.etatEcrireSi(cle, valeur, lu ? lu.maj : null); } catch { // réponse perdue ? notre changement est dans l'historique, ou rien n'est dit enregistré
-      const relu = await depot.etatLireMaj(cle);
+      const relu = await lecture(depot.etatLireMaj(cle));
       ecrit = !!relu && Array.isArray(relu.valeur?.historique) && relu.valeur.historique.some((/** @type {any} */ x) => trie(x) === trie(entree));
       if (!ecrit) return { statut: 503, code: 'ecriture-ratee', essais };
     }
@@ -93,9 +97,9 @@ async function enregistrer(requete, res, { send, isLoggedIn, ...o }) {
   if (!q) return send(res, 400, { ok: false, code: 'demande-illisible', message: MESSAGES[400] });
   /** @type {any} */ let r;
   try { await (o.porte || porteEcriture)(); } catch { r = { statut: 423, code: 'sauvegarde', essais: 0 }; }
-  if (!r) try { r = await enFile(CLE_DECISIONS(q.an), () => ranger(q, o)); } catch { r = { statut: 503, code: 'lecture-ratee', essais: 0 }; }
+  if (!r) try { r = await enFile(CLE_DECISIONS(q.an), () => ranger(q, o)); } catch (e) { r = /** @type {any} */ (e)?.lecture ? { statut: 503, code: 'lecture-ratee', essais: 0 } : { statut: 500, code: 'erreur', essais: 0 }; }
   console.log('sans-justificatif', q.an, q.annuler ? 'annuler' : 'enregistrer', r.code || (r.deja ? 'deja' : 'ok'), r.essais);
-  return send(res, r.statut, r.statut === 200 ? { ok: true, code: null, deja: r.deja } : { ok: false, code: r.code, message: MESSAGES[r.statut] });
+  return send(res, r.statut, r.statut === 200 ? { ok: true, code: null, deja: r.deja } : { ok: false, code: r.code, message: r.code === 'erreur' ? ERREUR : MESSAGES[r.statut] });
 }
 
 /**
