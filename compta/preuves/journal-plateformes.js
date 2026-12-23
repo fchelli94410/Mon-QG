@@ -13,14 +13,15 @@ import { dateLongue } from './pieces.js';
 import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
-const SOURCES = req('../../config/intermediaires.json').sources, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
+const SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
 export const VERSION_PLATEFORMES = 'journal-plateformes-1';
 export const NON_CALCULEES = ['factures de conciergerie (le montant « encaissé » imprimé n\'est jamais un loyer)', 'comptes rendus des gérants', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
+const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);
 /** @type {any} */ const COMMISSION = PLAN.charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
 
-export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), PLAN.recettes, COMMISSION, REG.journal_od];
+export const CONFIG_PLATEFORMES = [SOURCES.filter((/** @type {any} */ s) => JEUX_PLATEFORMES.includes(s.id)), JEUX_PLATEFORMES.map((id) => reglesDe(id).map((/** @type {any} */ r) => r.libelle)), PLAN.recettes, COMMISSION, REG.journal_od];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
@@ -37,7 +38,11 @@ const PLATEFORMES = [
 /** séjours distincts du jeu « nuits » (listés dans chaque mois qu'ils touchent) @param {any} v */
 function sejoursConnus(v) {
   /** @type {Map<string, any>} */ const par = new Map();
-  for (const b of v.biens) for (const m of b.mois) for (const s of m.reservations) par.set(`${s.plateforme}|${s.code}`, { plateforme: s.plateforme, code: s.code, arrivee: s.arrivee, depart: s.depart, bien: b.bien });
+  for (const b of v.biens) for (const m of b.mois) for (const s of m.reservations) {
+    const k = `${s.plateforme}|${s.code}`, deja = par.get(k); // lignes qui se contredisent (jeu « nuits »), même numéro sur deux biens ou deux dates : douteux
+    if (!deja) par.set(k, { plateforme: s.plateforme, code: s.code, arrivee: s.arrivee, depart: s.depart, bien: b.bien, douteux: !!s.douteux });
+    else if (s.douteux || deja.bien !== b.bien || deja.arrivee !== s.arrivee || deja.depart !== s.depart) deja.douteux = true;
+  }
   return [...par.values()];
 }
 
@@ -47,8 +52,8 @@ function compteLoyer(bien, biens) {
   return c ? String(c.compte) : null;
 }
 
-/** motif du libellé de banque de la plateforme (config) @param {string} id */
-const motifDe = (id) => { const s = SOURCES.find((/** @type {any} */ x) => x.id === id); return new RegExp(s.banque.libelle, 'i'); };
+/** motif du libellé de banque de la plateforme : rapprochement et règles de classement (config) @param {string} id */
+const motifDe = (id) => { const s = SOURCES.find((/** @type {any} */ x) => x.id === id); return new RegExp([s.banque.libelle, ...reglesDe(id).map((/** @type {any} */ r) => r.libelle)].join('|'), 'i'); };
 
 /** pourquoi la famille entière ne peut pas être écrite sans risque de double compte, ou null @param {any} p @param {any} e @param {any} jeu */
 function refusFamille(p, e, jeu) {
@@ -86,8 +91,9 @@ function famille(p, e, connus) {
   const refus = refusFamille(p, e, jeu);
   if (refus) return fermer('refusee', refus);
 
-  f.biens = [...new Set([...v.lignes.map((/** @type {any} */ l) => String(l.bien)), ...connus.filter((s) => s.plateforme === p.pf).map((s) => String(s.bien))])].sort();
-  const lignes = v.lignes.map(p.ligne), vus = new Map(), biens = Array.isArray(e.biensConnus) ? e.biensConnus : [], faits = e.faits instanceof Map ? e.faits : new Map();
+  const lignes = v.lignes.map(p.ligne), vus = new Map(), biens = Array.isArray(e.biensConnus) ? e.biensConnus : [], idDe = (/** @type {any} */ x) => String((biens.find((b) => b && memeBien(b.id, x)) || { id: x }).id);
+  f.biens = [...new Set([...v.lignes, ...connus.filter((s) => s.plateforme === p.pf)].map((x) => idDe(x.bien)))].sort(); // une seule écriture par bien
+  const faits = e.faits instanceof Map ? e.faits : new Map();
   for (const l of lignes) vus.set(l.cle, (vus.get(l.cle) || 0) + 1);
   const recevoir = p.facture ? [] : e.sejoursARecevoir.sejours.filter((/** @type {any} */ s) => s.plateforme === p.pf), sources418 = new Set((e.od || []).map((/** @type {any} */ o) => String(o.source)));
   const au418 = (/** @type {any} */ code) => sources418.has(`regul-418-recevoir-${an}-${p.pf}-${code}`);
@@ -115,7 +121,8 @@ function famille(p, e, connus) {
       reserves.push('somme retenue par la plateforme non prouvée égale à la commission', 'taxe non lue sur la facture');
       if (connus.some((s) => s.plateforme === p.pf && memeBien(s.bien, l.bien) && s.arrivee < debut && s.depart > debut && s.depart.slice(0, 7) === l.periode)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
     } else {
-      if (!connu) doute('dates du séjour non lues dans le jeu « nuits »');
+      if (!connu) doute('séjour annulé ou dates du séjour non lues dans le jeu « nuits »');
+      else if (connu.douteux) doute('dates du séjour contradictoires dans le jeu « nuits »');
       else if (connu.arrivee < debut || connu.depart > lendemain) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
       if (champs.taxe_illisible || String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k])) doute('taxe de séjour peut-être comprise dans le brut');
       if (p.id === 'airbnb' && !entier(champs.montant_ligne)) doute('net calculé, montant de la ligne non imprimé');
@@ -124,7 +131,7 @@ function famille(p, e, connus) {
     const x = { statut: 'a-prouver', raison: reserves.join(' ; ') }, jambe = (/** @type {string} */ c, /** @type {number} */ m) => ({ compte: c, debit: Math.max(m, 0), credit: Math.max(-m, 0), ...x });
     od.push({ journal: REG.journal_od, date: l.date, piece: String(l.code || l.cle), source: `plateforme|${an}|${l.cle}`, lib: `Loyer et commission ${p.pf}${p.facture ? ` ${l.periode}` : ''}`, statut: 'a-prouver',
       lignes: [jambe(e.comptes[p.id], l.brut - (frais || 0)), jambe(String(COMMISSION.compte), frais || 0), jambe(/** @type {string} */ (compte), -l.brut)].filter((y) => y.debit || y.credit) });
-    f.ecrites += 1; f.brut_ecrit += l.brut; ecrits.push(l);
+    f.ecrites += 1; f.brut_ecrit += l.brut; if (estSejour(l)) ecrits.push(l);
   }
 
   // séjours connus ayant des nuits dans l'exercice et portés par aucune écriture
@@ -135,7 +142,9 @@ function famille(p, e, connus) {
   }
   if (f.produit_manquant.length) incomplet(`séjours connus sans loyer écrit (produit de l'exercice manquant) : ${f.produit_manquant.length}`);
   if (v.a_prouver.length) incomplet(`lignes ou complétude à prouver dans le jeu : ${v.a_prouver.length}`);
-  if (p.facture) incomplet('factures au mois : séjours non détaillés');
+  const partiels = p.facture ? 0 : (Array.isArray(e.sejoursARecevoir.causes) ? e.sejoursARecevoir.causes : []).filter((/** @type {any} */ c) => c && c.incomplet && c.plateforme === p.pf && Array.isArray(c.codes)).length;
+  if (partiels) incomplet(`séjours ou versements d'après la clôture non calculés au 418 (causes dans les séjours à recevoir) : ${partiels}`);
+  if (p.facture) incomplet('factures au mois : séjours non détaillés, séjour parti le 1er janvier non vu');
   if (!Array.isArray(e.ouvertures)) incomplet('à-nouveaux absents : un produit déjà compté l\'an dernier est possible');
   else if (e.ouvertures.some((/** @type {any} */ o) => o && /^(411|418|467)/.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0))) incomplet('créance ouverte dans les à-nouveaux : un produit déjà compté l\'an dernier est possible');
   return { f, od, ecartees };

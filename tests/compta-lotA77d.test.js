@@ -332,4 +332,9 @@ test('A77h : pièce Booking reliée à un débit : lue en base et passée au mod
   // pièce connue : son vendeur ; pièce d'un crédit : pas un débit
   const c = await base({ liasse: true, verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] }); await ranger1(c, 'lmnp', { ...PIECE, vendeur: 'BOOKING.COM' }); await lancerP(c, { modules: { ecrituresPlateformes: faux } }); assert.deepEqual(vu.piecesDebits, [{ cle: 'f1#1', vendeur: 'BOOKING.COM' }]);
   const d = await base({ liasse: true, verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }], cl: { lignes: [C(BANQUE[0], 'perso'), { ...C(BANQUE[1], 'charge'), montant: 700 }, C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')] } }); await lancerP(d, { modules: { ecrituresPlateformes: faux } }); assert.deepEqual(vu.piecesDebits, []);
+  // vendeur non lu : nom du fichier ; liasse absente : écritures de fin d'année nulles, jamais une liste vide
+  const e = await base({ verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] }); await ranger1(e, 'lmnp', { ...PIECE, vendeur: null }); await lancerP(e, { modules: { ecrituresPlateformes: faux } }); assert.deepEqual(vu.piecesDebits, [{ cle: 'f1#1', vendeur: 'f1.pdf' }]); assert.equal(vu.od, null); assert.equal(vu.liasseFraiche, false);
+  // résultat des plateformes dans les sources : changé seul (journal figé), il fait réécrire
+  const s = (await lu(e))[0].sources; assert.match(s.plateformes_sha, /^[0-9a-f]{64}$/); assert.equal(s.plateformes.length, 4); const fige = { journalLmnp: () => ({ erreur: 'fige' }) }, avec = (x) => lancerP(e, { modules: { ...fige, ecrituresPlateformes: () => ({ od: [], familles: [], ecartees: x, non_calculees: [] }) } });
+  await avec([]); assert.equal((await avec([])).deja, true); assert.equal((await avec([1])).deja, false);
 });
