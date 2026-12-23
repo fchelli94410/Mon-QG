@@ -18,9 +18,11 @@ test('un seul service, gratuit, sans mise à jour automatique', () => {
   assert.doesNotMatch(texte, /previews|scaling|disk|numInstances/);
 });
 
-test('aucune clé : quatre réglages non secrets, et MONQG_URL absente tant que la bascule n’est pas faite', () => {
-  assert.deepEqual(env, { HOTE: '0.0.0.0', ENTETE_VISITEUR: 'true-client-ip', NODE_VERSION: '22', VERCEL_ENV: 'preview' });
-  assert.equal(lignes.filter((l) => /key:/.test(l)).length, 4);
+test('aucune clé : sept réglages non secrets, et MONQG_URL absente tant que la bascule n’est pas faite', () => {
+  const { NOTION_TOKEN: notion, ...reste } = env;
+  assert.match(notion, /^sans-notion$/, 'case remplie par un mot public, jamais une clé');
+  assert.deepEqual(reste, { HOTE: '0.0.0.0', ENTETE_VISITEUR: 'cf-connecting-ip', NODE_VERSION: '22', VERCEL_ENV: 'preview', SUPABASE_URL: new URL(JSON.parse(readFileSync(racine + 'config/sauvegarde.json', 'utf8')).relais).origin, COPIE_NOTION: '0' });
+  assert.equal(lignes.filter((l) => /key:/.test(l)).length, 7);
 });
 
 test('la commande du fichier lance l’appli sans aucune clé : écrans servis, accès fermés', { timeout: 60e3 }, async () => {

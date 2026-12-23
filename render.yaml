@@ -14,8 +14,14 @@ services:
       - key: HOTE
         value: 0.0.0.0
       - key: ENTETE_VISITEUR
-        value: true-client-ip
+        value: cf-connecting-ip # posé par Cloudflare, devant Render ; absent = adresse du relais, jamais celle qu'écrit le visiteur
       - key: NODE_VERSION
         value: "22"
-      - key: VERCEL_ENV # en attente : aucun tri, aucune écriture de la connexion Outlook ; à retirer le jour de la bascule
+      - key: VERCEL_ENV # en attente : pas d'horaire de tri ni de réécriture de la connexion Outlook ; à retirer le jour de la bascule
         value: preview
+      - key: SUPABASE_URL # adresse publique, déjà dans config/sauvegarde.json
+        value: https://anhlphraaqccbymctahl.supabase.co
+      - key: NOTION_TOKEN # pas une clé : api/_lib.js refuse tout si la case est vide ; l'organisation se lit dans la base
+        value: sans-notion
+      - key: COPIE_NOTION
+        value: "0"

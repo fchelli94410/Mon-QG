@@ -15,7 +15,7 @@ const CODE = /\.(js|mjs|cjs|html|css|sh|py|ps1|bat|ts)$/;
 const PAS_CODE = /\.(json|txt|png|svg|webmanifest|toml)$/;
 /** reste de la racine, hors inventaire : tests, documents, réglages (aucun code de l'appli) ; une entrée nouvelle est une faute */
 export const RACINE_HORS = ['.claude', '.github', '.gitignore', 'CLAUDE.md', 'README.md', 'config', 'docs', 'eslint.config.js', 'package-lock.json',
-  'package.json', 'reports', 'research_notes', 'skills-a-installer', 'tests', 'tsconfig.json', 'vercel.json'];
+  'package.json', 'render.yaml', 'reports', 'research_notes', 'skills-a-installer', 'tests', 'tsconfig.json', 'vercel.json'];
 
 /** Fichiers du dépôt vus par git : ni les fichiers ignorés ni les restes d'un essai local ne comptent.
  * @param {string} racine @param {boolean} nouveaux compter aussi les fichiers pas encore ajoutés @returns {string[]} */
