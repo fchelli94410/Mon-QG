@@ -486,6 +486,7 @@
   "compta/faits/classement-verdicts.js": "moteur",
   "compta/faits/classement.js": "moteur",
   "compta/faits/comptes-sci.js": "moteur",
+  "compta/faits/attestation-loyer.js": "moteur",
   "compta/faits/convention-loyer.js": "moteur",
   "compta/faits/corrections-fiscales.js": "moteur",
   "compta/faits/declaration.js": "moteur",

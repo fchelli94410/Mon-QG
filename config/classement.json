@@ -227,13 +227,17 @@
   {
    "id": "loyer-fci",
    "sens": "credit",
+   "contrat": {
+    "entite": "FCI",
+    "entree": "loyer"
+   },
    "libelle": "s\\.a\\.r\\.l\\. fci.*(loyer|LYR)",
    "categorie": {
     "type": "lmnp",
     "compte": "706300",
     "bien": "saint-maurice"
    },
-   "source": "Bail des bureaux de Saint-Maurice loués à FCI ; FEC 2025 : 706300 « location habitation principale »."
+   "source": "Bail des bureaux de Saint-Maurice loués à FCI ; FEC 2025 : 706300 « location habitation principale ». Lot A26h : prouvé par l'attestation annuelle du loyer (lien contrat, dates de débit attestées)."
   },
   {
    "id": "loyer-chelsy",

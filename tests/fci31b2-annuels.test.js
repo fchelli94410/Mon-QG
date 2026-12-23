@@ -105,7 +105,7 @@ test('FCI31b2-3 : historique des titres : en-tête, signe imprimé, table fermé
 });
 
 test('FCI31b2-4 : entrées de documents : FCI en liste, objet seul = « factures », entité sans documents ; motifs', () => {
-  assert.deepEqual(entreesDe('FCI').map((e) => e.id), ['factures', 'dat', 'epargne', 'titres', 'cessions', 'pret-pge', 'frais', 'ventes', 'assureur', 'conventions']); // lot FCI-31c-1 : + tableau du prêt ; lot FCI-B2-3-3a-5 : + conventions ; lot FCI-31c-2a : + notes de frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur ; lot FCI-B2-3-4a : + cessions
+  assert.deepEqual(entreesDe('FCI').map((e) => e.id), ['factures', 'dat', 'epargne', 'titres', 'cessions', 'pret-pge', 'frais', 'ventes', 'assureur', 'loyer', 'conventions']); // lot FCI-31c-1 : + tableau du prêt ; lot FCI-B2-3-3a-5 : + conventions ; lot FCI-31c-2a : + notes de frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur ; lot FCI-B2-3-4a : + cessions
   assert.equal(documentsDe('FCI').compte, 'fci-ca-courant');
   assert.deepEqual(entreesDe('LMNP'), []);
   assert.equal(nomJeuDocuments('FCI'), 'documents-fci'); assert.equal(nomJeuDocuments('FCI', 'dat'), 'documents-fci-dat');
@@ -116,7 +116,7 @@ test('FCI31b2-4 : entrées de documents : FCI en liste, objet seul = « factures
   assert.ok(new RegExp(entreeDe('FCI', 'dat').motif).test('2026-01-13 - Releve DAT CA - FCI.pdf'));
   assert.ok(new RegExp(entreeDe('FCI', 'epargne').motif).test('2026-01-08 - CA - e-Releve Annuel - Epargne Professionnelle - FCI.pdf'));
   assert.equal(entreeDe('FCI', 'inconnue'), null);
-  for (const e of entreesDe('FCI')) assert.ok(!/\d{5,}/.test(JSON.stringify(e)), 'aucun n° en config');
+  for (const e of entreesDe('FCI')) assert.ok(!/\d{5,}/.test(JSON.stringify(e).replace(/\b[0-9a-f]{64}\b/g, '')), 'aucun n° en config'); // lot A26h : empreintes sha256 (signes, reference_sha) permises
 });
 
 // ---------- serveur : documents annuels ----------
@@ -165,7 +165,7 @@ test('FCI31b2-6 : historique des titres : 1re opération en mars couvre l\'anné
 
 test('FCI31b2-7 : op=documents : une entrée par config, fichiers de chacune', async () => {
   const r = await listerEntrees('at', 2025, 'FCI', async (_, an, e, id) => ({ ok: true, compte: entreeDe(e, id).compte, fichiers: [{ id: `f-${id}`, nom: 'x' }] }));
-  assert.deepEqual(r.entrees.map((e) => [e.id, e.compte]), [['factures', 'fci-ca-courant'], ['dat', 'fci-ca-courant'], ['epargne', 'fci-ca-excedent'], ['titres', 'fci-ca-titres'], ['cessions', 'fci-ca-titres'], ['pret-pge', 'fci-ca-courant'], ['frais', 'fci-ca-courant'], ['ventes', 'fci-ca-courant'], ['assureur', 'fci-ca-courant'], ['conventions', 'fci-ca-courant']]); // lot FCI-31c-1 ; lot FCI-B2-3-3a-5 : + conventions ; lot FCI-31c-2a : + frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur ; lot FCI-B2-3-4a : + cessions
+  assert.deepEqual(r.entrees.map((e) => [e.id, e.compte]), [['factures', 'fci-ca-courant'], ['dat', 'fci-ca-courant'], ['epargne', 'fci-ca-excedent'], ['titres', 'fci-ca-titres'], ['cessions', 'fci-ca-titres'], ['pret-pge', 'fci-ca-courant'], ['frais', 'fci-ca-courant'], ['ventes', 'fci-ca-courant'], ['assureur', 'fci-ca-courant'], ['loyer', 'fci-ca-courant'], ['conventions', 'fci-ca-courant']]); // lot FCI-31c-1 ; lot FCI-B2-3-3a-5 : + conventions ; lot FCI-31c-2a : + frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur ; lot FCI-B2-3-4a : + cessions
   assert.equal((await listerEntrees('at', 2025, 'LMNP')).erreur, 'entité sans documents suivis');
 });
 
