@@ -1,0 +1,74 @@
+{
+  "lot": "chelsy-rf-formules",
+  "objet": "Résultat fiscal du 2033-B cadre B (312, 314, 352, 354, 370, 372) calculé par l'appli, chaque case du cadre B classée d'après l'imprimé 2033-SD 2026",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "relecteur Sonnet (agent indépendant a6a3f5e1314eef18c, relecture finale)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "59f543a8d77e2ea3f731c6b387571d73f679a3ae",
+  "relu": "0408444e4fc90708d34b58e43ff4c9aeae38050e",
+  "rapport": "docs/lots/LOT-chelsy-rf-formules-relecture.md",
+  "rapport_sha256": "b6693de3c24c4be39a3e03f545d0558c2d4404800955a277e104f6499fecb7c2",
+  "regles_comptables": "aucune : aucune règle de config/decisions-compta.json n'est créée ni changée ; formules de l'imprimé et de la notice officiels (sources dans le _source de config/liasse-dependances.json › resultat_fiscal et resultat_fiscal_classement)",
+  "regles_en_attente": [],
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 11 h 08 UTC : fais le point 3 : le but n'est pas seulement de cocher des cases contre le cabinet, c'est que l'appli sache calculer ces lignes seule, y compris en 2026 où il n'y a pas de liasse du cabinet à recopier.",
+        "fait": true,
+        "preuve": "formules en config, sans année ni montant ; calcul par resultatFiscal (liasse-entite.js) à partir des cases d'entrée, utilisable sans liasse du cabinet (tests rf-formules-1 à 8)"
+      },
+      {
+        "demande": "Petit lot : 352/354 et 370/372 (360 seulement si sa source existe déjà), sans année ni montant dans le code, « à prouver » affiché tant que les entrées le sont, relu avant l'envoi.",
+        "fait": true,
+        "preuve": "352/354 et 370/372 calculés (plus 312/314) ; 360 sans source = non calculée (null, raison) ; « à prouver » tant qu'une entrée l'est (rf-formules-3, test casesEntite) ; relu « pro » (rapport)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Chelsy 2025 réelle : 310 à prouver (attend l'IS), 316, 318, 322, 324, 342 non calculées, 330 et 350 à prouver avec montant",
+        "fait": true,
+        "preuve": "test chelsy-rf-formules (casesEntite, chelsy-c2-2b1b) : 352 « a-prouver », appli null, raison « dépend de 2033-B|312 à prouver » ; 312 nomme 310 ; contrôle en base après le robot (controle_en_ligne)"
+      },
+      {
+        "cas": "Toutes les entrées chiffrées mais au moins une à prouver",
+        "fait": true,
+        "preuve": "test rf-formules-3 : montant 352 calculé, statut à prouver, raison qui nomme l'entrée"
+      },
+      {
+        "cas": "Toutes les entrées justes, plaquette lisible",
+        "fait": true,
+        "preuve": "test rf-formules-6 : juste si égal, ecart avec les deux montants, illisible sans plaquette, cause globale → à prouver"
+      },
+      {
+        "cas": "Somme exactement nulle",
+        "fait": true,
+        "preuve": "test rf-formules-1 : somme nulle → 352 = 0 et 354 = 0"
+      },
+      {
+        "cas": "Déficits antérieurs (360) ou report en arrière (356) sans source",
+        "fait": true,
+        "preuve": "test rf-formules-4 : 360 ou 356 null → 370 / 372 null avec raison qui la nomme ; rf-formules-7 : 360 > 352 → null et incohérence dite"
+      },
+      {
+        "cas": "Année 2026 sans plaquette du cabinet",
+        "fait": false,
+        "raison": "via casesEntite sans plaquette, les entrées sont « illisible » donc les sorties restent « à prouver » (jamais « juste ») ; l'« illisible » n'est atteint que par resultatFiscal seul (rf-formules-6) — relecture finale, FAIBLE"
+      },
+      {
+        "cas": "Autre entité (FCI) avec le réglage liasse_repris",
+        "fait": true,
+        "preuve": "test rf-formules-8 : repris_depose et comptes gardés ; fci-repris-depose vert (version liasse-entite-19)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Case de la plaquette illisible : jamais « juste » (rf-formules-6 : illisible ou à prouver).",
+      "service_sature": "sans objet : calcul local sur des faits déjà en base, aucun service appelé.",
+      "donnee_absente": "Entrée null ou absente : case null avec raison (rf-formules-4, rf-formules-5), jamais 0."
+    },
+    "remarques": "La fiche de lancement cite dans « existant » une formule qui déduisait 346 et 655 à 990 en plus de 350 : faux (relecture 1), corrigé ; 344 classée en détail de 342 d'après l'imprimé 2033-SD 2026 lu à l'image (relecture 2). Classement complet du cadre B avec test bloquant (rf-formules-9). FAIBLE reportés dans le rapport.",
+    "tests": "npm test (23/12/2026 ~13 h 30 Paris, HEAD 0408444e) : 8 382 tests, 8 217 réussis, 0 échec, code de sortie 0 ; tests ciblés 22/22",
+    "retour_arriere": "git revert des commits 3d0d47c2, 6335a159, 0408444e puis un passage du robot Journal de banque par entité.",
+    "controle_en_ligne": "Après mise en ligne et passage du robot Journal de banque Chelsy 2025, sans rien modifier, par clé exacte (jeu liasse-appli-chelsy 2025) : version liasse-entite-19 ; 2033-B 312, 314, 352, 354, 370, 372 « a-prouver » avec raison nommant les entrées ; nombre de justes inchangé ; impot inchangé."
+  }
+}

@@ -245,8 +245,8 @@ function construire(/** @type {any} */ e) {
     const c = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
     // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
-    for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id });
-    if (l.montant > 0 && !c.prouve) creditsAProuver.push({ montant: l.montant });
+    for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle });
+    if (l.montant > 0 && !c.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant }); // lot A77m : id = retrait d'un crédit apparié
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
@@ -259,7 +259,7 @@ function construire(/** @type {any} */ e) {
   for (const c of new Set([...tri.illisibles.map((y) => y.ligne), ...tri.doubles])) douter(parLigne.get(c) || [], 'ligne de banque illisible ou en double');
   for (const y of classement || []) if (!y || !y.id || !connues.has(String(y.id).replace(/#\d+$/, ''))) { if (!(y && dateOk(y.date) && !y.date.startsWith(`${an}-`))) douter([y], 'classement sans ligne de banque'); }
   for (const { l, u } of zeros) if (u.raison || u.parts) for (const id of pretsDe(l)) pretsDouteux.set(String(id), 'part d\'un prélèvement de carte à zéro');
-  const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
+  const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), soldesOuverts: ouvertures ? soldesAn : null, tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
   propres.push(...prets.od);
   for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
   const comptes = Object.keys(cfg.comptes).sort(parTexte);

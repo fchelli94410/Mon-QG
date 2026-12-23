@@ -1,0 +1,114 @@
+{
+ "lot": "A77m",
+ "demande": [
+  "Ordre du coordinateur (23/12, trouvé par le fil « Préparer les prochains calculs LMNP 2025 ») : trois prêts ne sont pas encore partagés en capital et intérêts dans le journal LMNP (compta/preuves/journal-prets.js, lot A77b) ; refus lus au journal du 23/12 matin : prêt A « intérêts différés hors du restant dû », prêt B « crédit sur le prêt dans l'exercice », prêt C « un débit un autre jour, une échéance non débitée ». Les partager quand les pièces le prouvent, sinon dire précisément pourquoi.",
+  "Consigne 11 (règle 4) : chaque partage = tableau d'amortissement lu (document) + débit de banque au centime ; un écart avec le cabinet est listé, le document gagne (consigne 17) ; rien de deviné ; décision comptable écrite avec son texte (consigne 7).",
+  "Rien ne change pour les prêts déjà partagés (mêmes écritures, même résumé). Un refus porte désormais sur l'échéance en cause, pas sur le prêt entier, SAUF les refus d'ensemble existants qui restent (déclaration, tableaux, crédit sans date d'échéance lisible, prêt mis en doute)."
+ ],
+ "existant": "Lu : compta/preuves/journal-prets.js (echeancesDuPret refuse « intérêts différés hors du restant dû » pour tout tableau qui n'est pas du lecteur « ca », ligne 79 ; unPret refuse tout le prêt dès qu'une ligne de banque du prêt est un crédit, ligne 109 ; une échéance n'est partagée que si UN seul débit, le même jour, égal à l'échéance imprimée, lignes 129-137 ; débit d'un autre jour = raison « aucune échéance imprimée ce jour-là »), compta/preuves/prets-bilan.js (lireEcheances : colonne des intérêts différés du lecteur « lcl », ligne 183 ; tableauxDuPret, documents successifs avec pretDe et période), compta/preuves/prets-interets.js (interetsTableau, total des intérêts de l'exercice), config/liasses-deposees.json (tableaux déclarés : prêt A = tableau après report de deux échéances, prêt B = TROIS tableaux : tableau d'origine jusqu'à fin juin, tableau après report de l'été, puis tableau du nouveau prêt qui remplace le premier début novembre (lecteur « lcl-num », franchise : assurance seule), prêt C = tableau du lecteur « ca »), config/classement.json (règles de banque des trois prêts, dont une qui prend le libellé « remboursement d'échéance » et une qui prend « solde retard prêt »), config/decisions-compta.json › lmnp-echeance-pret (charge = intérêts payés + variation des différés). Lignes de banque 2025 lues en base (SELECT, 23/12) : voir les cas. Aussi : compta/preuves/journal-lmnp.js:236-244 (seul appelant : transmet à partagePrets id, prêt, date, montant, ecrite, SANS le libellé ; met tout crédit non prouvé dans creditsAProuver, comparé ensuite au seul montant, journal-prets.js:112) ; compta/preuves/prets-interets.js:180-195 et 213-221 (controleBanque et dateRendue : lisent déjà « ECHE jjmmaaaa » dans le libellé d'un crédit et l'apparient au débit du même montant ce jour-là) À RÉUTILISER (export), jamais un 2e lecteur ; plan de comptes PCG 2025 de l'ANC : 1648 « Intérêts courus sur emprunts auprès des établissements de crédit ».",
+ "preuve_de_fin": "Tests (montants inventés, centimes entiers) de chaque cas ci-dessous, verts ; suite complète à 0 échec ; tests du lot A77b inchangés et verts. En production après le passage suivant du Journal LMNP 2025 : prêts A et C « partage » (complets) si leurs tableaux et la banque concordent, avec somme des charges d'intérêts = part du bien du total d'intérêts du tableau de l'exercice (reste au compte de l'exploitant) ; prêt B « incomplet » attendu, avec une raison précise par échéance (printemps : débit différent de l'échéance imprimée ; décembre : voir cas) et ses autres échéances partagées ; la charge 661 de B reste « à prouver » tant que l'attestation contredit les tableaux (existant) ; résumés des autres prêts identiques à avant.",
+ "cas_reels": [
+  {
+   "cas": "Prêt A (lecteur « lcl ») : report de deux échéances (juin et juillet) accordé par la banque ; aucun débit ces deux mois ; le tableau après report imprime des intérêts différés, payés ensuite avec les échéances suivantes, SANS les ajouter au restant dû. Vérifié par la relecture sur le texte du tableau : montant à payer imprimé à zéro ces deux mois, différés soldés en août.",
+   "attendu": "Si le tableau imprime zéro : charge de chaque échéance = intérêts payés + variation des intérêts différés (charge de l'exercice où les intérêts courent : CGI art. 39-1, BOI-BIC-CHG-50-20-20 § 1) ; écriture « échéance différée » sans ligne de banque : débit 661, crédit d'un sous-compte 1648 du prêt (intérêts courus, PCG 2025), jamais le 164 ; à chaque échéance qui les paie, reclassement 1648 → 164 (la banque est écrite en entier au 164) ; différés encore dus au 31/12 = solde du 1648, jamais rechargés en N+1 ; capitalisation (« capitalises ») dans l'exercice toujours refusée. Si le tableau imprime un montant (assurance) ces deux mois sans débit : « échéance imprimée non nulle sans débit », à prouver.",
+   "piege": false
+  },
+  {
+   "cas": "Prêt A : somme des charges ≠ total des intérêts du tableau, ou différés non raccordés au tableau suivant.",
+   "attendu": "Refus existant inchangé, aucune écriture.",
+   "piege": true
+  },
+  {
+   "cas": "Prêt B, printemps : trois débits plus bas que l'échéance imprimée sur le tableau en vigueur (assurance abaissée), aucune pièce de la nouvelle assurance.",
+   "attendu": "Ces trois échéances « débit différent de l'échéance imprimée », à prouver ; l'assurance n'est JAMAIS déduite par différence ; les autres échéances partagées.",
+   "piege": true
+  },
+  {
+   "cas": "Prêt B, été : deux débits plus petits pendant le report, égaux à l'échéance imprimée du tableau après report.",
+   "attendu": "Mois différé avec débit d'assurance seule : débit 661 (différé) et 616 (assurance), crédit 164 pour l'assurance débitée, crédit 1648 du prêt pour le différé ; mois qui paie : débit 1648 pour la part différée et 661 pour la part du mois, le 164 ne garde que le capital. Avec quote-part : parts calculées sur le cumul, le 1648 revient à zéro au centime, la part privée des différés ne va au 108 qu'au paiement (test).",
+   "piege": false
+  },
+  {
+   "cas": "Prêt B, remplacement début novembre par un nouveau prêt (3e tableau, franchise : échéances d'assurance seule) : le restant dû de l'ancien est repris par le nouveau sans mouvement d'argent en banque.",
+   "attendu": "Raccordement du restant dû entre l'ancien tableau et le nouveau (règle existante des tableaux successifs) ; intérêts différés non nuls au remplacement = refus « différés non raccordés » ; aucune écriture de déblocage inventée.",
+   "piege": true
+  },
+  {
+   "cas": "Prêt B, décembre : l'ancienne échéance est débitée le jour habituel, puis rendue par un crédit du même montant avec « ECHE jjmmaaaa » (date de ce débit) dans le libellé ; le même jour l'assurance du nouveau prêt est débitée sous un autre numéro de dossier, qui tombe dans la règle générique de l'établissement (pas celle du prêt).",
+   "attendu": "La paire débit + crédit s'annule AVANT le rapprochement par jour, seulement si : même montant au centime, date lue dans le libellé (dateRendue) = date du débit, crédit postérieur, et le tableau en vigueur ce jour n'imprime ni capital ni intérêts ; ce crédit apparié sort de creditsAProuver (il ne fait plus douter des autres échéances de même montant). L'échéance d'assurance du nouveau prêt : « échéance imprimée non nulle sans débit à la règle du prêt » (à prouver) tant qu'aucune règle de banque ne rattache ce dossier au prêt (règle à ajouter par un suffixe de dossier seulement, dépôt public) ; jamais prise sur la règle générique. Conditions en plus : les deux lignes (débit et crédit) sont écrites au 164 (ecrite), sinon pas d'annulation ; le crédit sort de creditsAProuver par son identifiant de ligne, jamais par montant ; les deux lignes appariées sont « reliee » (paire neutre, aucune écriture de partage). La règle de banque du nouveau dossier n'est PAS ajoutée dans ce lot : l'échéance d'assurance de décembre reste à prouver (lot suivant, avec son effet sur le contrôle banque de la case 294).",
+   "piege": true
+  },
+  {
+   "cas": "Crédits du prêt : deux débits de même montant à la date citée ; deux crédits pour un seul débit ; crédit antérieur au débit ; remboursement partiel ; crédit qui cite une échéance de l'exercice précédent ; crédit sans date lisible.",
+   "attendu": "Un seul crédit consommé par débit ; tout autre cas = refus d'ensemble actuel « crédit sur le prêt dans l'exercice » avec la raison précise ; jamais deviné.",
+   "piege": true
+  },
+  {
+   "cas": "Prêt C (lecteur « ca ») : l'échéance de juin payée en trois débits : deux le jour imprimé (dont une part « capital » au libellé daté du lendemain), le reste cinq jours après avec « solde retard prêt » et le numéro du prêt ; la somme tombe au centime sur l'échéance imprimée.",
+   "attendu": "Partagée si : tous à la règle de ce prêt, tous écrits au 164 (ecrite), aucun avant la date imprimée, le débit tardif porte « solde retard » ou la date de l'échéance, délai maximal en config, aucune autre échéance dans la fenêtre, somme = échéance imprimée au centime ; date de l'écriture = date imprimée. Un libellé qui cite une autre date d'échéance = refus ; délai maximal dans config/classement.json (entrée du prêt) ; source de l'écriture = identifiant du premier débit.",
+   "piege": false
+  },
+  {
+   "cas": "Prêt C : somme des débits de la fenêtre > échéance (frais ou pénalités de retard), ou deux échéances dans la même fenêtre, ou une ligne de la fenêtre non écrite au 164.",
+   "attendu": "Aucun partage de ces débits, chacun garde sa raison ; frais jamais en intérêts.",
+   "piege": true
+  },
+  {
+   "cas": "Prêt C, après juin : le tableau imprime des échéances différées dont le montant à payer est nul ; aucun débit.",
+   "attendu": "Normal : écritures « échéance différée » existantes (tableau « ca » : différés dans le restant dû, inchangé, pas de 1648) ; seule une échéance imprimée NON NULLE sans débit est « à prouver ».",
+   "piege": true
+  },
+  {
+   "cas": "Remboursement ou solde de retard d'une échéance de décembre arrivé en janvier N+1.",
+   "attendu": "Limite dite : la banque N+1 n'est pas lue par ce module ; échéance « non débitée dans l'exercice », à prouver (jamais supposée payée).",
+   "piege": true
+  },
+  {
+   "cas": "Libellé d'un autre prêt du même établissement qui ressemble.",
+   "attendu": "Jamais pris : seulement les lignes de la règle du prêt.",
+   "piege": true
+  },
+  {
+   "cas": "Différés à cheval sur deux exercices : intérêts différés encore dus au 1er janvier, ou au 31 décembre.",
+   "attendu": "Au 1er janvier : débit du 1648 du prêt seulement si l'à-nouveau de ce 1648 existe au même montant, sinon refus « différés d'ouverture sans à-nouveau ». Au 31 décembre : solde du 1648 du prêt gardé (dette d'intérêts courus), distinct des intérêts courus de fin d'année de config/fin-lmnp.json (164800 avec extourne), jamais compté deux fois ; vérifier qu'il n'est pas exclu à tort des emprunts (api/_lmnp_liasse.js:191, api/_lmnp_exploitant.js:12). Sans effet en 2025 (soldes nuls), écrit et testé.",
+   "piege": true
+  },
+  {
+   "cas": "Échéance imprimée non nulle sans aucun débit (aucune ligne de banque à laquelle rattacher la raison).",
+   "attendu": "Nouveau champ du résumé du prêt : liste { date, raison } des échéances non partagées, lisible avec le résumé du journal LMNP (base-journal-lmnp, prêts) ; le compteur existant reste.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Tableau illisible, colonne des différés absente, libellé de remboursement sans date lisible, montant non entier : refus de l'échéance concernée avec la raison, jamais un partage ; un prêt mal déclaré ne fait pas perdre les autres (try existant).",
+  "service_sature": "Sans objet : fonctions pures sur des données déjà lues par le Journal LMNP ; si la lecture des tableaux ou de la banque échoue en amont, l'appelant fournit tableaux/lus nuls et la raison « échéanciers non fournis » (existant).",
+  "donnee_absente": "Tableau après report non déclaré ou période manquante : refus avec la raison (existant). Banque incomplète : les échéances sans débit sortent « non débitée dans l'exercice » dans la liste du résumé, jamais supposées payées."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a32d6b950996c97c0 (Claude Sonnet, relecteur neuf, ni auteur ni premier relecteur ; premier avis « non » de l'agent a5060fb8325721c98 corrigé)",
+  "verdict": "pro",
+  "avis": "Les cas réels et les pièges concordent avec les tableaux et la banque lus : report sans montant à payer, débits plus bas que l'échéance imprimée, échéance rendue par un crédit daté, échéance payée en plusieurs débits. Le compte 1648 pour des intérêts différés hors du restant dû est correct pour le premier exercice. Lot faisable, sous réserve d'écrire et de tester : le mois différé avec débit d'assurance seule et le retour du 1648 à zéro avec quote-part ; les différés à cheval sur deux exercices ; l'endroit où se dit la raison d'une échéance sans débit ; les conditions de l'annulation débit et crédit (deux lignes écrites, retrait par identifiant) et le sort de la règle de banque du nouveau prêt. Aucun montant n'est à déduire. (Ces cinq points sont écrits dans les cas ci-dessus. FAIBLE retenus : monter VERSION_JOURNAL_PRETS ; décider la raison « frais dans les différés » pour les tableaux lcl ; nouvel avis « pro » de la règle lmnp-echeance-pret couvrant le 1648.)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A77b en ligne (main) ; tableaux des trois prêts déclarés dans config/liasses-deposees.json ; lignes de banque 2025 des trois prêts lues en base le 23/12."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/journal-prets.js, compta/preuves/journal-lmnp.js (lignes 236-244 seulement : libellé transmis, crédit apparié retiré de creditsAProuver), compta/preuves/prets-interets.js (export de dateRendue), config/decisions-compta.json (lmnp-echeance-pret), config/classement.json : le fil « accepté sans papier » prévoit de toucher journal-lmnp.js : prévenu avant le code, fusion de origin/main avant la recette, conflit réglé par élargissement de la fiche (même nom, même base)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau ; aucune lecture nouvelle en base (la base dépasse le gratuit) : données déjà lues par le robot Journal LMNP."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Partage à tort d'une échéance rendue ou payée en morceaux : conditions fermées, tests des pièges. Crédit apparié qui ferait douter des échéances de même montant : retiré de creditsAProuver, test. Changement d'une règle comptable « pro » en ligne (lmnp-echeance-pret) : nouvel avis « pro » d'un expert-comptable ni auteur ni relecteur du code, champs regles_comptables et changements_methode de la fiche de fin. Prêts déjà partagés : test qui fige leurs écritures."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le journal LMNP est recalculé au passage suivant."
+  }
+ }
+}

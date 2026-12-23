@@ -1,0 +1,78 @@
+{
+  "lot": "chelsy-rf-formules",
+  "demande": [
+    "Coordinateur 23/12 11 h 08 UTC : fais le point 3 : le but n'est pas seulement de cocher des cases contre le cabinet, c'est que l'appli sache calculer ces lignes seule, y compris en 2026 où il n'y a pas de liasse du cabinet à recopier.",
+    "Petit lot : 352/354 et 370/372 (360 seulement si sa source existe déjà), sans année ni montant dans le code, « à prouver » affiché tant que les entrées le sont, relu avant l'envoi."
+  ],
+  "existant": "compta/faits/liasse-entite.js › casesEntite : le 2033-B cadre B n'est jamais calculé (estCalculee, raisonHors « résultat fiscal : corrections fiscales et IS »), sauf 330 et 350 nourries par les corrections fiscales (config liasse-dependances › corrections, toujours à prouver, montant si toutes les lignes sont chiffrées). api/_liasse_is.js › centimesIS calcule 312/314/352/354/360/370/372 pour la liasse LMNP/FCI d'origine (formules lues, non réutilisées ici car elles lisent des corrections de config remises à 0 par défaut, ce qui donnerait un 0 non prouvé). Formules de la v2 (refaire-zero/chelsy/liste-63-cases-non-calculees.md) complétées sur l'imprimé 2033-B-SD et la notice 2033-NOT-SD 2026 (impots.gouv.fr) après l'avis avant code : 352/354 = 312 − 314 + réintégrations (316, 318, 322, 324, 330, 251, 998, 999) − déductions (997, 342, 346, 655, 641, 643, 645, 647, 648, 649, 990, 350) (positif en 352, négatif en 354) ; 249, 247, 248 et détails de 342 = « dont », non comptés ; 370 = 352−360 ; 372 = 354−356 ; 312/314 = 310 positif / négatif. Source de 360 (2033-D N-1 ligne 870 lue) : absente en base (aucun jeu de liasse 2024), donc 360 reste non calculée. statutImpot (liasse-entite.js) lit seulement le statut « juste » de 352/354 (inchangé tant qu'elles sont à prouver).",
+  "preuve_de_fin": "Tests du lot verts (données inventées) et npm test à 0 échec ; après mise en ligne et passage du robot « Journal de banque » Chelsy 2025, en base par clé exacte (jeu liasse-appli-chelsy 2025) : cases 2033-B 312, 314, 352, 354, 370, 372 « à prouver » avec la raison qui nomme chaque entrée à prouver ou non calculée, appli null tant qu'une entrée est null ; nombre de justes inchangé (202) ; impot inchangé.",
+  "cas_reels": [
+    {
+      "cas": "Chelsy 2025 réelle : 310 à prouver (attend l'IS), 316, 318, 322, 324, 342 non calculées, 330 et 350 à prouver avec montant",
+      "attendu": "312, 314, 352, 354, 370, 372 « à prouver », appli null (une entrée null), raison listant les entrées ; aucune case juste ajoutée ni retirée ; impôt inchangé",
+      "piege": false
+    },
+    {
+      "cas": "Toutes les entrées chiffrées mais au moins une à prouver",
+      "attendu": "montant calculé par la formule (bénéfice en 352, déficit en 354, l'autre à 0), statut « à prouver », raison « dépend de <case> à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Toutes les entrées justes, plaquette lisible",
+      "attendu": "statut « juste » si égal à la plaquette, « ecart » sinon, comme les autres cases ; plaquette absente : « illisible »",
+      "piege": true
+    },
+    {
+      "cas": "Somme exactement nulle",
+      "attendu": "352 = 0 et 354 = 0, jamais un déficit négatif",
+      "piege": true
+    },
+    {
+      "cas": "Déficits antérieurs (360) ou report en arrière (356) sans source",
+      "attendu": "370 et 372 null, « à prouver : dépend de 2033-B 360 (ou 356) non calculée », jamais 360 = 0 supposé",
+      "piege": true
+    },
+    {
+      "cas": "Année 2026 sans plaquette du cabinet",
+      "attendu": "même calcul ; une case dont toutes les entrées sont justes passe « illisible » (plaquette absente), jamais « juste » sans comparaison",
+      "piege": true
+    },
+    {
+      "cas": "Autre entité (FCI) avec le réglage liasse_repris",
+      "attendu": "mêmes formules, repris_depose de chaque case gardé tel quel",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Case de la plaquette illisible : comparaison impossible, statut « illisible » ou « à prouver », jamais « juste ».",
+    "service_sature": "sans objet : calcul local sur des faits déjà en base, aucun service appelé.",
+    "donnee_absente": "Entrée absente ou null (journal absent, case non calculée, 360/356 sans source) : appli null et raison qui la nomme, jamais 0."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots chelsyC2-rf28, chelsy-notaire-1 et FCI-repris-depose-1 sur main (59f543a8 fusionné)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Dernier changement de liasse-entite.js : FCI-repris-depose-1, déjà sur main ; aucune branche claude/ ne l'a changé depuis 6 h (git log des branches distantes)."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeu liasse-appli-chelsy 2025 lu en base par clé exacte ; aucune liasse 2024 en base (360 non calculée, dit au coordinateur)."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Version liasse-entite-19 : jeux en base périmés jusqu'au prochain robot (Chelsy et FCI) ; 4 tests figent la version, mis à jour ; statutImpot ne lit que « juste » de 352/354, testé inchangé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis un passage du robot Journal de banque par entité."
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur Sonnet (agent indépendant a91dc61452cafac44, 23/12/2026)",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE. MOYEN : 316-342 jamais chiffrées, donc 352-372 null pour l'instant (à dire au coordinateur) ; cas « entrées chiffrées », « justes », « 2026 » inatteignables par casesEntite : exporter une fonction pure et la tester (fait : resultatFiscal) ; formule v2 « à confirmer sur l'imprimé » (fait : 251, 997-999, 346, 655-649, 990 ajoutées, sources dans le _source de la config) ; raison de 352 reprend 330/350 à prouver. FAIBLE : 360 > 352 jamais négatif (testé) ; calcul avant repris_depose (fait)."
+  }
+}
