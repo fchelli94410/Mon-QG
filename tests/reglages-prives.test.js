@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
@@ -12,7 +12,7 @@ import { join, relative } from 'node:path';
 import { createRequire } from 'node:module';
 import { acces, siLu, poser, garder, jeuEmploye, dire, PRIVES } from '../api/_prive.js';
 import { configLue } from './aide-reglages-prives.js';
-import { preparer, relire, construire, aRemplir, pourEssais } from '../scripts/reglages-prives.mjs';
+import { preparer, relire, construire, aRemplir, introuvables, pourEssais } from '../scripts/reglages-prives.mjs';
 import { sansEffet } from '../scripts/cadence.mjs';
 
 const lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
@@ -115,7 +115,7 @@ test('72a-8 : config/prives.json : chaque chemin existe dans son fichier, emprei
 });
 
 test('72a-9 : lectures directes d’un fichier listé : même pose que api/_config.js, ou réglage sans montant nommé ici', () => {
-  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse'];
+  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse'];
   for (const dossier of ['api', 'compta', 'robots', 'scripts']) for (const f of readdirSync(new URL(`../${dossier}`, import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => /\.m?js$/.test(x) && !x.includes('node_modules') && x !== '_config.js')) {
     readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => {
       const nom = (re.exec(l.replace(/typeof import\([^)]*\)/g, '')) || [])[1];
@@ -206,6 +206,12 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
     assert.equal(r.status, 1);
     assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json vide sans son jeu : mise en ligne arrêtée/);
     assert.equal(existsSync(join(d, 'api/_prive_genere.json')), false);
+    const f = join(d, 'config/lmnp.json'), lu = readFileSync(f, 'utf8'), renomme = lu.replace(/"id": ?"arles"/, '"id":"renomme"'); // identifiant renommé : refus avant même de lire la base
+    assert.notEqual(renomme, lu);
+    writeFileSync(f, renomme);
+    const q = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    assert.equal(q.status, 1);
+    assert.match(q.stderr, /lmnp\.json › biens\.id=arles\.prixAchatHorsTerrain.* introuvable dans config\/ : mise en ligne arrêtée/);
   } finally { rmSync(d, { recursive: true, force: true }); }
   assert.match(readFileSync(new URL('../render.yaml', import.meta.url), 'utf8'), /buildCommand: npm ci [^\n#]*&& node scripts\/reglages-prives\.mjs/);
 });
@@ -311,6 +317,8 @@ test('72e-1 : chemin par identifiant : posé et gardé sur la bonne entrée apr�
   assert.deepEqual(aRemplir(p, () => vide), ['x.json']);
   assert.deepEqual(aRemplir(p, () => clair), []);
   assert.deepEqual(aRemplir(p, () => ({ biens: [{ id: 'renomme', prix: null }] })), ['x.json'], 'chemin introuvable : construction refusée, jamais ignoré');
+  assert.deepEqual(introuvables(p, () => vide), []);
+  assert.deepEqual(introuvables(p, () => ({ biens: [{ id: 'renomme' }] })), ['x.json › biens.id=b.prix', 'x.json › biens.id=b.prets.fin=2025-12.source']);
 });
 
 test('72e-2 : siLu : valeur normale si elle est lue ; sinon arrêt à chaque usage, jamais « vide » ; une autre erreur passe', () => {
@@ -332,7 +340,9 @@ test('72e-3 : api/_brut.js : sa propre copie, au contenu exact des réglages LMN
 });
 
 // Nombres qui peuvent rester dans config/lmnp.json et config/commun.json, chacun avec sa raison.
-const NOMBRES_PUBLICS = { 'lmnp.json › biens.2.nuitsMax': '120 nuits par an : la loi', 'commun.json › seuilsEcartN1.verifier.euros': 'seuil d’alerte rond' };
+const NOMBRES_PUBLICS = {
+  'lmnp.json › biens.2.nuitsMax': '120 nuits par an : la loi', 'commun.json › seuilsEcartN1.euros': 'seuil d’alerte rond', 'commun.json › seuilsEcartN1.verifier.euros': 'seuil d’alerte rond',
+};
 test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json : ni nombre du jeu privé, ni centimes, ni chiffre suivi de € ou EUR', () => {
   const nombres = (/** @type {any} */ t) => [...String(t).matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.')));
   const feuilles = (/** @type {any} */ v, ou = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => /** @type {[string, any][]} */ (feuilles(x, ou ? `${ou}.${k}` : k))) : /** @type {[string, any][]} */ ([[ou, v]]));
@@ -342,18 +352,23 @@ test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json
   const vus = [], permis = new Set();
   for (const n of ['lmnp.json', 'commun.json']) for (const [ou, v] of feuilles(lireJson('config/' + n))) {
     if (v === null || /\.re$|^motifs\./.test(ou)) continue; // motif de lecture : ses chiffres sont une syntaxe
-    const euros = typeof v === 'string' && /\d\s*(?:€|EUR\b|euros?\b)/i.test(v), centimes = typeof v === 'string' && /\d[.,]\d\d(?![\d%]| ?%)(?!\.\d)/.test(v);
+    const euros = typeof v === 'string' && /\d\s*[kM]?(?:€|EUR\b|euros?\b)|€\s*\d/i.test(v), nombre = typeof v === 'number' && !annee(v) && (Math.abs(v) >= 100 || (Math.abs(v) >= 1 && !Number.isInteger(v))) && !/^fecComptes\..*\.ligne$|\.quotePart$/.test(ou); // numéro de case, part en %
+    const centimes = typeof v === 'string' && /\d[.,]\d\d(?![\d%]| ?%)(?!\.\d)/.test(v);
     const dujeu = (typeof v === 'number' ? [Math.abs(v)] : ecrits(String(v))).some((x) => prives.has(x));
-    if (!euros && !centimes && !dujeu) continue;
-    if (Object.hasOwn(NOMBRES_PUBLICS, `${n} › ${ou}`) && !euros && !centimes) permis.add(`${n} › ${ou}`); else vus.push(`${n} › ${ou} (${euros ? 'euros' : centimes ? 'centimes' : 'nombre du jeu privé'})`);
+    if (!euros && !centimes && !dujeu && !nombre) continue;
+    if (Object.hasOwn(NOMBRES_PUBLICS, `${n} › ${ou}`) && !euros && !centimes) permis.add(`${n} › ${ou}`); else vus.push(`${n} › ${ou} (${euros ? 'euros' : centimes ? 'centimes' : nombre ? 'nombre' : 'nombre du jeu privé'})`);
   }
   assert.deepEqual(vus, []);
-  if (vrai) assert.deepEqual([...permis].sort(), Object.keys(NOMBRES_PUBLICS).sort(), 'une exception devenue inutile se retire');
+  assert.deepEqual([...permis].sort(), Object.keys(NOMBRES_PUBLICS).sort(), 'une exception devenue inutile se retire');
 });
 
 test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cumuls par bien, chaîne des amortissements différés', () => {
   const e = lireJson('tests/reglages-exemple/lmnp.json'), i = e.immobilisations, c2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
   const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => c2(l.reduce((s, x) => s + x[k], 0));
+  if (jeuEmploye('lmnp.json') === 'vrai') {
+    const vraies = new Set(lireJson('api/_prive_genere.json')['lmnp.json'].valeurs.immobilisations.lignes.map((/** @type {any} */ x) => x.debut));
+    assert.equal(i.lignes.filter((/** @type {any} */ x) => vraies.has(x.debut)).length, 0, 'une vraie date d’achat est dans l’exemple');
+  }
   for (const x of i.lignes) assert.equal(c2(x.amortFin - x.amortDebut), x.dotation, x.numero);
   for (const [compte, t] of Object.entries(i.sousTotaux)) for (const k of Object.keys(t)) assert.equal(somme(i.lignes.filter((/** @type {any} */ x) => x.compte === compte), k), t[k], `${compte} ${k}`);
   assert.equal(c2(somme(i.lignes, 'valeur') + somme(i.terrains, 'valeur')), i.total.valeur);

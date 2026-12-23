@@ -64,6 +64,10 @@ export async function construire({ prives, env, ouvrir, sortie, dire, dormir }) 
   return true;
 }
 
+/** Chemins listés qui ne mènent nulle part (identifiant renommé, en double) : leur valeur ne serait ni posée ni gardée.
+ * @param {Prives} prives @param {(nom: string) => any} config */
+export const introuvables = (prives, config) => Object.entries(prives).flatMap(([nom, p]) => p.chemins.filter((c) => !acces(config(nom), c)).map((c) => `${nom} › ${c}`));
+
 /** Fichiers listés dont un repère est vide ou introuvable dans config/ : sans leur jeu, l'appli ne doit pas être mise en ligne.
  * @param {Prives} prives @param {(nom: string) => any} config */
 export const aRemplir = (prives, config) => Object.keys(prives).filter((nom) => prives[nom].chemins.some((c) => { const a = acces(config(nom), c); return !a || a.parent[a.cle] === null; }));
@@ -93,6 +97,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     pourEssais({ prives, sortie, env: process.env, dire: console.log, exemple: (nom) => lireJson(`tests/reglages-exemple/${nom}`),
       vrai: (nom) => { const o = process.argv.includes('--exemple') ? null : octetsDonnee(`reglages-${nom}`); return o && o.toString('utf8'); } });
   } else {
+    const perdus = introuvables(prives, (nom) => lireJson('config/' + nom)); // même si la base répond
+    if (perdus.length) { console.error(`réglages privés : ${perdus.join(', ')} introuvable dans config/ : mise en ligne arrêtée, l'ancienne version reste`); process.exit(1); }
     const fait = await construire({ prives, env: process.env, ouvrir: fetch, sortie, dire: console.log, dormir: (ms) => new Promise((r) => setTimeout(r, ms)) });
     const vides = fait ? [] : aRemplir(prives, (nom) => lireJson('config/' + nom));
     if (vides.length) { console.error(`réglages privés : ${vides.join(', ')} vide sans son jeu : mise en ligne arrêtée, l'ancienne version reste`); process.exitCode = 1; }
