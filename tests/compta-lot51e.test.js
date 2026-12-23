@@ -61,6 +61,68 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'La date retenue pour un achat par carte peut, elle, changer l\'exercice de la charge.',
       'le rattachement à l\'année (dettes, créances, stocks, avances) vient des écritures de fin d\'année, hors de cette règle.'
     ]
+  },
+  'a-nouveaux-bilan-cloture': {
+    essais: [
+      'chaque compte de bilan est rouvert pour son solde de clôture, débits moins crédits',
+      'un solde créditeur est rouvert au crédit',
+      'un compte de charge ou de produit n\'est jamais rouvert',
+      'un bénéfice est rouvert au 120, pas en report à nouveau',
+      'une perte est rouverte au 129, pas en report à nouveau'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'repli-prudent': {
+    essais: [
+      'une dépense dont la pièce manque sort « non déduite »',
+      'une dépense qu\'aucune règle ne classe sort « non déduite »',
+      'une recette dont la pièce manque est comptée',
+      'une recette qu\'aucune règle ne classe est comptée'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-prorata-jours': {
+    essais: [
+      'annuité réduite aux jours amortis dans l\'année',
+      'les jours vont jusqu\'au 31 décembre',
+      'un seul arrondi au centime',
+      'départ à la mise en service déclarée, pas à l\'achat (bien entré au tableau dans l\'exercice)',
+      'jour de mise en service compris',
+      'diviseur 365 ou 366, pas 360',
+      'diviseur 366 une année bissextile',
+      'dernière dotation = reste à amortir',
+      'le montant en 360 jours n\'est jamais la dotation retenue',
+      'le reste à amortir part du cumul déposé',
+      'année qui suit l\'entrée : cumul déposé gardé, pas recalculé en jours',
+      'la dotation déposée est rendue à côté, jamais remplacée'
+    ],
+    sans_code: [
+      'Biens entrés dès 2025 ;'
+    ],
+    hors_regle: [
+      'Cession en cours d\'année : hors de cette règle.'
+    ]
+  },
+  'lmnp-zero-cabinet': {
+    essais: [
+      'un compte qui n\'a que des à-nouveaux touche la case',
+      '2033-B : la cause dit que seul le cabinet donne ce 0',
+      'case de la 2033-A sans écriture : jamais « prouvée »',
+      'case de la 2033-B sans aucun compte : « lu-cabinet »',
+      'case de la 2033-C sans écriture : jamais « prouvée »',
+      'case de la 2033-D sans écriture : jamais « prouvée »',
+      'total dont une composante n\'a aucun compte : jamais « prouvé »',
+      'ouverture égale à l\'an dernier : prouve l\'ouverture seulement (« ouverture-n-1 »)',
+      'la colonne fin à 0 ne prend pas le statut de l\'ouverture'
+    ],
+    sans_code: [
+      'tant qu\'une source indépendante (relevés, pièces, papiers du gérant) ne dit pas 0.'
+    ],
+    hors_regle: [
+      'c\'est un élément d\'origine interne, qui ne prouve pas seul la clôture.'
+    ]
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -77,7 +139,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 63, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 89, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {
@@ -87,7 +149,7 @@ test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exempl
 });
 
 test('51e : choix ajouté, retiré, changé, double, sans « non_couvert » ou « sans test » hors liste : vu', () => {
-  const ligne = (/** @type {string} */ id) => T.choix.find((/** @type {any} */ l) => l.id === id), C = 'lmnp-prorata-jours', S = SANS_TEST[0];
+  const ligne = (/** @type {string} */ id) => T.choix.find((/** @type {any} */ l) => l.id === id), C = T.choix.find((/** @type {any} */ l) => l.panne && l.non_couvert).id, S = SANS_TEST[0];
   const avec = (/** @type {(c: any[], l: any[]) => void} */ f, code = '') => { const c = structuredClone(CHOIX), l = structuredClone(T.choix); f(c, l); return ecartsChoix(c, l, SANS_TEST, code, PARTIES); };
   const trouve = (/** @type {any[]} */ xs, /** @type {string} */ id) => xs.find((x) => x.id === id);
   assert.deepEqual(avec(() => {}), []);
@@ -178,7 +240,7 @@ test('51e : la panne est posée quelle que soit la façon de lire le fichier (im
 });
 
 test('51e : test inutile, absent, double, sauté ou panne qui casse le programme : refusé avec sa raison', async () => {
-  const bon = T.choix.find((/** @type {any} */ l) => l.id === 'lmnp-prorata-jours'), p = bon.panne;
+  const bon = aLancer(T.choix).find((/** @type {any} */ l) => l.id === 'lmnp-prorata-jours' && l.prouve === 'diviseur 365 ou 366, pas 360'), p = bon.panne;
   const dit = async (/** @type {any} */ x, /** @type {RegExp} */ attendu) => assert.match(String(await voitLaPanne({ ...bon, ...x })), attendu);
   await Promise.all([
     dit({ panne: { ...p, de: '/** Part de l\'année', par: '/** Portion de l\'année' } }, /panne non vue/),
