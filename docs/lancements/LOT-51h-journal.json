@@ -1,0 +1,129 @@
+{
+ "lot": "51h-journal",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : permettre plusieurs parties par choix comptable, chacune avec sa panne, et découper en entier un premier choix, le journal de passage de la location meublée"
+ ],
+ "existant": "tests/regles-choix.json (lot 51e) : une ligne par choix, une seule panne ; 35 choix sur 38 prouvés sur UNE partie, le reste dans « non_couvert », liste que le tableau dit incomplète. Outil de panne : tests/aide-pannes.js et tests/panne-chargee.mjs. Mesure avant ce lot : choix lmnp-journal-passage découpé mot pour mot, 25 règles contraires posées en mémoire, 24 vues par un essai existant de compta-lotA77a ou A77b ; pas vue : la date de clôture (l'essai plante au lieu de comparer) ; vue seulement par un essai général (« ordre des entrées sans effet ») : le 512 propre à chaque compte. Deux essais nouveaux, écrits d'abord. Un lot plus large (51h-parties, avec l'échéance de prêt) a reçu deux « non » avant code : la partie prêts est mise de côté (deux pannes n'étaient pas la règle contraire), rien n'en est repris ici ; ce lot ne garde que l'outil et le journal, où aucun GRAVE n'a été relevé, et corrige les remarques MOYEN qui le concernent.",
+ "methode": "Comparées : A) une ligne de tableau par partie (casse l'unicité par choix et la métrique 8) ; B) segments coupés à la ponctuation, couverts par au moins une partie (refusé à l'avis : un segment peut porter plusieurs règles) ; C) retenue : une seule liste « parties » par choix redécoupé. Chaque entrée porte « phrase », recopiée mot pour mot, et UNE des trois choses : un essai (prouve, test, titre, panne), « sans_code » (raison, étape) ou « hors_regle » (raison : ce morceau n'est pas une règle de calcul). Les phrases, dans l'ordre, pavent tout le texte du choix : entre elles il ne reste que ponctuation et espaces, sinon rouge. Une même phrase peut porter plusieurs parties. Les PHRASES de « sans_code » et de « hors_regle » et les noms (« prouve ») de toutes les parties sont une liste fermée dans l'essai : en retirer une = rouge. Un choix redécoupé n'a plus rien au premier niveau (test, titre, panne, prouve, non_couvert, entiere). Métrique 8 : un choix redécoupé est « testé » si toutes ses parties ont un essai ou sont hors règle, « en partie » dès qu'une partie est « sans_code », « sans test » si une partie est mal écrite. Chaque partie nomme l'essai qui affirme sa règle, jamais un essai « mêmes écritures qu'avant ». Un plantage avalé par le code n'est jamais une panne vue : essai rouge dont la sortie contient « déclaration du prêt illisible », « is not defined », « Cannot read properties », « is not a function », « is not iterable », « before initialization », « constant variable », « is not a constructor », « Invalid time value », « Unexpected token » ou « configuration : » = plantage, avec son propre essai. L'essai sans panne d'un même titre n'est lancé qu'une fois.",
+ "preuve_de_fin": "Recette rouge si : une partie n'a plus sa panne vue, une phrase n'est plus dans le choix, un mot du choix n'est dans aucune phrase, une phrase passe en « sans_code » ou « hors_regle » hors de la liste fermée. lmnp-journal-passage : 29 parties avec panne vue, 4 hors règle, 3 sans code. Métrique 8 : ce choix reste « en partie ». Durée de l'essai mesurée, moins de 60 secondes.",
+ "cas_reels": [
+  {
+   "cas": "lmnp-journal-passage, texte entier",
+   "attendu": "29 parties avec panne vue, 4 hors règle, 3 sans code (validation, dette de carte au 468, date de la facture)",
+   "piege": false
+  },
+  {
+   "cas": "Clôture des comptes suivis au 31 décembre par le 108",
+   "attendu": "essai nouveau qui compare date, comptes et montants, au lieu de planter",
+   "piege": true
+  },
+  {
+   "cas": "Deux comptes suivis : chaque ligne au 512 de son compte",
+   "attendu": "essai nouveau : une ligne de chaque compte, chacune à son 512",
+   "piege": true
+  },
+  {
+   "cas": "Partie retirée d'une phrase qui en porte plusieurs, ou liste « parties » vide",
+   "attendu": "refusé ; métrique 8 : jamais « testé » sur une liste vide",
+   "piege": true
+  },
+  {
+   "cas": "Virement entre deux comptes suivis écrit en charge ; dépense non imputée écrite ailleurs qu'au 471",
+   "attendu": "deux pannes ajoutées après l'avis",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture ou clôture d'un compte suivi écrite en charge au lieu du 108",
+   "attendu": "deux pannes de plus : « sans effet sur le résultat » vaut aussi pour les écritures de passage",
+   "piege": true
+  },
+  {
+   "cas": "Panne dans un fichier que l'essai ne charge pas ; essai sauté ou titre en double sur une partie",
+   "attendu": "refusé, avec le nom de la partie",
+   "piege": true
+  },
+  {
+   "cas": "Choix redécoupé lu par la métrique 8, qui exige aujourd'hui « titre » et « non_couvert »",
+   "attendu": "métrique changée dans ce lot : jamais « sans test » à tort, jamais « testé » avec un « sans_code »",
+   "piege": true
+  },
+  {
+   "cas": "Une phrase « hors_regle » remplacée par une autre, même nombre",
+   "attendu": "refusé : la liste ferme les phrases",
+   "piege": true
+  },
+  {
+   "cas": "580 et compte de la carte : soldés par construction, l'alerte ne peut pas se déclencher avec des entrées réelles",
+   "attendu": "la panne porte sur ce qui les solde (les deux côtés du virement, chaque achat de la carte), pas sur l'alerte",
+   "piege": true
+  },
+  {
+   "cas": "« la date d'achat remplace celle de la facture quand celle-ci n'est pas lue » : le code garde toujours la date d'achat",
+   "attendu": "écart entre le texte et le code, dit en « sans_code », signalé au fil LMNP ; jamais déclaré prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Panne qui déclenche une garde du code (somme des charges, écriture déséquilibrée refusée) au lieu de la règle contraire",
+   "attendu": "le relecteur la juge partie par partie ; un programme ne le voit pas",
+   "piege": true
+  },
+  {
+   "cas": "Panne avalée par un « catch » du code, qui rend une erreur",
+   "attendu": "classée plantage, refusée",
+   "piege": true
+  },
+  {
+   "cas": "Mot du choix oublié, phrase recopiée avec une faute, phrases dans le désordre",
+   "attendu": "refusé avec le morceau de texte concerné",
+   "piege": true
+  },
+  {
+   "cas": "Partie qui a à la fois un essai et « sans_code », ou aucun des trois ; deux parties avec la même panne",
+   "attendu": "refusé",
+   "piege": true
+  },
+  {
+   "cas": "Choix pas encore redécoupé",
+   "attendu": "inchangé : une panne, « non_couvert », sans changement de compte à la métrique 8",
+   "piege": false
+  },
+  {
+   "cas": "Texte d'un choix changé par un autre fil",
+   "attendu": "empreinte refusée comme avant, et pavage refusé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible, « parties » vide ou qui n'est pas une liste, partie sans phrase ou sans essai, « sans_code » ni « hors_regle » : échec qui nomme le choix ; métrique 8 : jamais « testé ».",
+  "service_sature": "aucun réseau ; quatre essais à la fois, chacun coupé après 60 secondes : dit « trop long », jamais « panne vue » ; un essai sans panne n'est lancé qu'une fois par titre.",
+  "donnee_absente": "morceau de code, fichier ou titre d'essai disparu : échec qui nomme la partie."
+ },
+ "limites": "Les comptes suivis ne sont clôturés que si le contrôle de banque est juste. Le pavage prouve qu'aucun mot n'est oublié, pas que chaque phrase ne porte qu'une règle : le relecteur juge le découpage. Une panne ne prouve que « prouve ». Un message de plantage hors de la liste ne serait pas reconnu. Rien ne signale qu'un « sans_code » est devenu codé. L'échéance de prêt est à reprendre. Les 37 autres choix, les règles fiscales et les réglages restent pour les lots suivants ; l'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent Sonnet avis 51h-journal (a4c6543290d808278)",
+  "verdict": "pro",
+  "avis": "Aucun grave. Le découpage ne laisse aucun trou ; hors règle et sans code justes. Quatre remarques moyennes, reprises dans cette fiche avant le code : fermer la liste des parties, ajouter la panne du virement apparié mis en charge, ajouter la panne du non-imputé hors du 471, refuser une liste « parties » vide. Cas réels ajoutés en conséquence."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots 51e, A51a et A51d en ligne ; étape 51 confiée à ce fil par le coordinateur le 23/12 ; le fil de l'étape 72 autorise à changer tests/regles-choix.json"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json, tests/compta-lot51e.test.js, tests/aide-pannes.js, tests/compta-lotA77a.test.js, scripts/tableau-pro.mjs ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "panne en mémoire seulement ; durée mesurée avant : 9 secondes pour 35 pannes"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}
