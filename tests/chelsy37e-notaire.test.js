@@ -64,18 +64,21 @@ const jeuNot = (/** @type {string} */ t) => jeuPieces('not', 'CHELSY', 2029, [fa
 const run = (/** @type {any[][]} */ l, /** @type {any} */ not) => journalEntite({ an: 2029, cfg: CFG, classement: CL(l), fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, not });
 const BANQUE = [ligne('b1', '2029-01-08', -105000), ligne('b2', '2029-03-02', 100000)]; // inventé
 
-test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; provision consommée = charge prouvée datée du relevé (37e-2b)', () => {
+test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; provision consommée = charge datée du relevé (37e-2b), compte de charge à prouver (chelsy-notaire-1)', () => {
   const r = run(BANQUE, jeuNot(R0));
   const contre = r.journal.ecritures.filter((x) => x.origine !== 'od' && x.lignes.some((/** @type {any} */ y) => y.compte === N.compte));
   assert.equal(contre.length, 2);
   for (const e of contre) { const y = e.lignes.find((/** @type {any} */ z) => z.compte === N.compte); assert.equal(y.statut, 'reliee'); assert.match(String(y.preuve), /^fait:not:/); }
   const od = r.journal.ecritures.find((x) => x.source === 'notaire-provision');
-  assert.deepEqual(od.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]), [[N.charge, 5000, 0, 'prouve'], [N.compte, 0, 5000, 'prouve']]);
+  assert.deepEqual(od.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]), [[N.charge, 5000, 0, 'a-prouver'], [N.compte, 0, 5000, 'prouve']]);
+  assert.match(String(od.lignes[0].raison), /^compte de charge à prouver : /);
   assert.equal(od.date, '2029-03-20');
   assert.match(String(od.lignes[0].preuve), /^fait:not:.* fait:not:/);
   assert.equal(r.journal.balance[N.compte].solde, 0);
   assert.equal(r.journal.balance[N.compte].statut, 'prouve');
-  assert.equal(r.journal.balance[N.charge].statut, 'prouve');
+  assert.equal(r.journal.balance[N.charge].statut, 'a-prouver');
+  assert.ok(r.journal.controles.a_prouver.some((/** @type {any} */ l) => l.source === 'notaire-provision' && l.compte === N.charge && l.montant === 5000));
+  assert.ok(!r.journal.controles.a_prouver.some((/** @type {any} */ l) => l.compte === N.compte));
   assert.ok(r.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'prouve'));
 });
 
