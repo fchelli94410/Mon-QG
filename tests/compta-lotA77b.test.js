@@ -43,7 +43,7 @@ test('échéance normale : intérêts et assurance sortis du 164, qui ne garde q
   assert.equal(e.length, 1); assert.equal(e[0].date, '2031-01-05'); assert.equal(e[0].source, 'echeance|A|r1|1');
   assert.deepEqual(jambes(e[0]), [['661900', 12000, 0], ['616900', 3000, 0], ['164900', 0, 15000]]);
   assert.equal(solde(j, '164900'), -100000 + 85000); assert.deepEqual([banque(j, 1).compte, banque(j, 1).statut, banque(j, 1).raison], ['164900', 'reliee', null]);
-  assert.deepEqual(e[0].lignes.map((x) => x.statut), ['reliee', 'a-prouver', 'reliee']); assert.match(e[0].lignes[1].raison, /imposée par le prêteur/);
+  assert.deepEqual(e[0].lignes.map((x) => x.statut), ['a-prouver', 'a-prouver', 'reliee']); assert.match(e[0].lignes[0].raison, /^première échéance de l'exercice/); assert.match(e[0].lignes[1].raison, /imposée par le prêteur/);
   const p = pret(j); assert.deepEqual([p.interets, p.assurance, p.capital, p.part_privee, p.complet, p.restant_du, p.ecart_restant_du], [12000, 3000, 85000, 0, true, 15000, 0]); assert.equal(codes(j).includes('echeances-de-pret-incompletes'), false);
 });
 
@@ -130,13 +130,13 @@ test('tableaux successifs : chaque échéance une fois, dans la période de son 
 });
 
 test('attestation de la banque contraire ou non lue, à-nouveaux absents, dette ouverte : 661 à prouver', () => {
-  const l = [['p1', '2031-01-05', -100000]], tx = LCL(100000, UNE), att = (m) => `Année 2031\nIntérêts payés ${m}`, t = [T('p1'), T('p1-att', 'attestation-interets', { pretDe: 'p1', role: 'controle', libelle_interets: 'int[ée]r[êe]ts pay[ée]s' })];
-  const s = (j) => { const x = ep(j)[0].lignes[0]; return [x.compte, x.debit, x.statut]; };
-  assert.deepEqual(s(J(l, t, { p1: tx, 'p1-att': att('120,00') })), ['661900', 12000, 'reliee']);
-  let j = J(l, t, { p1: tx, 'p1-att': att('121,00') }); assert.deepEqual(s(j), ['661900', 12000, 'a-prouver']); assert.match(ep(j)[0].lignes[0].raison, /attestation/);
-  assert.deepEqual(s(J(l, t, { p1: tx })), ['661900', 12000, 'a-prouver']);
-  assert.deepEqual(s(J(l, [T('p1')], { p1: tx }, { ouvertures: null })), ['661900', 12000, 'a-prouver']);
-  assert.deepEqual(s(J(l, [T('p1')], { p1: tx }, { ouvertures: [...AN, { compte: '168800', debit: 0, credit: 5 }] })), ['661900', 12000, 'a-prouver']);
+  const l = [['p1', '2031-01-05', -1100], ['p1', '2031-02-05', -98900]], tx = LCL(100000, [['2031-01-05', 1000, 100], ['2031-02-05', 85000, 11900, 2000], ['2032-01-05', 1000, 10, 10]]), att = (m) => `Année 2031\nIntérêts payés ${m}`, t = [T('p1'), T('p1-att', 'attestation-interets', { pretDe: 'p1', role: 'controle', libelle_interets: 'int[ée]r[êe]ts pay[ée]s' })];
+  const s = (j) => { const x = ep(j)[1].lignes[0]; return [x.compte, x.debit, x.statut]; };
+  assert.deepEqual(s(J(l, t, { p1: tx, 'p1-att': att('120,00') })), ['661900', 11900, 'reliee']);
+  let j = J(l, t, { p1: tx, 'p1-att': att('121,00') }); assert.deepEqual(s(j), ['661900', 11900, 'a-prouver']); assert.match(ep(j)[1].lignes[0].raison, /attestation/);
+  assert.deepEqual(s(J(l, t, { p1: tx })), ['661900', 11900, 'a-prouver']);
+  assert.deepEqual(s(J(l, [T('p1')], { p1: tx }, { ouvertures: null })), ['661900', 11900, 'a-prouver']);
+  assert.deepEqual(s(J(l, [T('p1')], { p1: tx }, { ouvertures: [...AN, { compte: '168800', debit: 0, credit: 5 }] })), ['661900', 11900, 'a-prouver']);
 });
 
 test('deux prêts débités le même jour du même montant : chacun son échéancier', () => {

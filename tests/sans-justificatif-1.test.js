@@ -209,10 +209,10 @@ test('base : sans clé = aucune décision ; la clé n\'est jamais créée ; libe
   const c = await base((u) => range(u), 'AUTRE'), r = await c.lancer(); assert.deepEqual((await c.lu())[0].journal.sans_justificatif.refusees.map((x) => x.code), ['ligne-changee']); assert.deepEqual(r.raisons.find((x) => x.code === 'decisions-refusees'), { code: 'decisions-refusees', nombre: 1 });
 });
 
-test('base : décisions illisibles = les deux clés disent l\'erreur ; lecture ratée ou décision changée pendant le calcul = rien d\'écrit', async () => {
+test('base : décisions illisibles = les trois clés disent l\'erreur ; lecture ratée ou décision changée pendant le calcul = rien d\'écrit', async () => {
   const b = await base({ version: 'autre', decisions: {} }), r = await b.lancer(); assert.equal(r.ok, false); assert.equal(r.code, 'decisions-illisibles'); for (const v of await b.lu()) { assert.equal(v.erreur, 'decisions-illisibles'); assert.equal(v.journal, undefined); }
-  const c = await base((u) => range(u)); assert.equal((await c.lancer({ porte: async () => { await c.depot.etatEcrire(CLE_DECISIONS(AN), range(c.u, { choix: 'ne-pas-compter' })); } })).code, 'entrees-changees'); assert.deepEqual(await c.lu(), [null, null]);
+  const c = await base((u) => range(u)); assert.equal((await c.lancer({ porte: async () => { await c.depot.etatEcrire(CLE_DECISIONS(AN), range(c.u, { choix: 'ne-pas-compter' })); } })).code, 'entrees-changees'); assert.deepEqual(await c.lu(), [null, null, null]);
   const e = await base((u) => range(u)); e.depot.etatPlusieurs = async () => { throw new Error('saturé'); }; const lire = e.depot.etatLire.bind(e.depot); e.depot.etatLire = async (k) => { if (k === CLE_DECISIONS(AN)) throw new Error('saturé'); return lire(k); };
-  assert.equal((await e.lancer()).code, 'lecture-ratee'); assert.deepEqual([await lire(CLES(AN)[0]), await lire(CLES(AN)[1])], [null, null]);
+  assert.equal((await e.lancer()).code, 'lecture-ratee'); assert.deepEqual(await Promise.all(CLES(AN).map(lire)), [null, null, null]);
   for (const x of ['sans-justificatif', 'decisions-refusees']) assert.ok(RAISONS.includes(x)); assert.ok(ARRETS.includes('decisions-illisibles'));
 });

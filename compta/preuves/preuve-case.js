@@ -70,11 +70,13 @@ export function classerCases(journal, casesJeu, o, montants) {
   /** @type {Map<string, number[]>} */ const parCompte = new Map();
   ecr.forEach((e, i) => { for (const l of e.lignes || []) { const k = String(l.compte); const t = parCompte.get(k) || []; if (!t.includes(i)) t.push(i); parCompte.set(k, t); } });
   /** @type {Map<string, { etat: 'juste' | 'calcul' | 'zero' | 'a-prouver', raison: string | null, ecritures: number[] }>} */ const out = new Map();
+  const idxDe = (/** @type {any} */ c) => [...new Set(((c && c.comptes) || []).flatMap((/** @type {any} */ n) => parCompte.get(String(n)) || []))].sort((a, b) => a - b);
   for (const [id, c] of Object.entries(casesJeu)) {
-    if (!c || c.statut !== 'juste') { out.set(id, { etat: 'a-prouver', raison: `case à prouver au calcul${c && c.statut ? ` (statut « ${c.statut} »)` : ''}`, ecritures: [] }); continue; }
+    // lot e48-carte-3 : case non juste au calcul = toujours « a-prouver » (jamais juste, calcul ni zéro), avec ses écritures pour les montrer
+    if (!c || c.statut !== 'juste') { out.set(id, { etat: 'a-prouver', raison: `case à prouver au calcul${c && c.statut ? ` (statut « ${c.statut} »)` : ''}`, ecritures: sansPreuves ? [] : idxDe(c) }); continue; }
     if (sansComptes) { out.set(id, { etat: 'a-prouver', raison: 'comptes par case non rangés (calcul d\'une ancienne version) : passage du robot « Journal de banque » à faire', ecritures: [] }); continue; }
     if (sansPreuves) { out.set(id, { etat: 'a-prouver', raison: 'preuves non rangées dans le journal : passage du robot « Journal de banque » à faire', ecritures: [] }); continue; }
-    const idx = [...new Set((c.comptes || []).flatMap((n) => parCompte.get(String(n)) || []))].sort((a, b) => a - b);
+    const idx = idxDe(c);
     if (!idx.length) {
       out.set(id, montants.get(id) === 0 ? { etat: 'zero', raison: 'à 0 sans écriture (ni banque ni pièce : compté à part)', ecritures: [] }
         : { etat: 'a-prouver', raison: 'aucune écriture du journal sur les comptes de la case', ecritures: [] });
