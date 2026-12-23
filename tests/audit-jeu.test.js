@@ -46,7 +46,8 @@ test('un outil illisible : pas de « Tu es à jour ! Rien ne manque »', () => {
   assert.doesNotMatch(ov.innerHTML, /Tu es à jour|Rien ne manque/);
   assert.match(ov.innerHTML, /pas pu lire : FCI/);
   J.ouvrirTout({ sources: [], an: 2026, recharger() {} });
-  assert.match(ov.innerHTML, /Tu es à jour/);
+  assert.match(ov.innerHTML, /Aucune carte pour le moment/); // 23/12 : l'écran ne voit pas tout, il ne dit plus « à jour »
+  assert.doesNotMatch(ov.innerHTML, /à jour|Rien ne manque/);
 });
 
 test('compteur : un par document manquant, hors déposés (comme les cartes du jeu)', () => {

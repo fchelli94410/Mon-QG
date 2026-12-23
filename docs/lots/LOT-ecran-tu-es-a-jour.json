@@ -1,0 +1,91 @@
+{
+  "lot": "ecran-tu-es-a-jour",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant ad0341b219de62776",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : affichage seulement, aucun calcul ni choix comptable changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Écran « On en est où ? » : ne plus écrire « Tu es à jour ! », « Rien ne manque » ni « Tes comptes sont à jour », que ces cartes ne peuvent pas prouver (point mis de côté dans le lot ecrans-phrases-prouvees)",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « aucune carte », « toutes les cartes ont une réponse », pour un écran et pour « Mes comptes »"
+      },
+      {
+        "demande": "Écran « À récupérer » : « Tout est là » jamais écrit quand un document est « à revérifier »",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « À récupérer : document à revérifier »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Aucune carte, tous les documents reçus",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « aucune carte = rien d'affirmé »"
+      },
+      {
+        "cas": "Aucune carte, mais une carte remise à plus tard ou une facture déposée un autre jour",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « aucune carte = rien d'affirmé »"
+      },
+      {
+        "cas": "Aucune carte, mais des paiements de société, des entrées ou un relevé restent à vérifier sur l'écran",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « aucune carte = rien d'affirmé »"
+      },
+      {
+        "cas": "Partie finie, toutes les cartes ont eu une réponse, dont un document « il est dans A TRAITER » pas encore rangé",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « toutes les cartes ont une réponse »"
+      },
+      {
+        "cas": "Partie finie avec une carte remise à plus tard",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « réponses et cartes remises à plus tard »"
+      },
+      {
+        "cas": "Toutes les cartes remises à plus tard, aucune réponse",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « tout remis à plus tard »"
+      },
+      {
+        "cas": "Un outil illisible dans « Mes comptes »",
+        "fait": true,
+        "preuve": "tests/audit-jeu.test.js « un outil illisible »"
+      },
+      {
+        "cas": "Un seul écran (LMNP, perso, société) dont la lecture est incomplète",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « un seul écran, lecture incomplète »"
+      },
+      {
+        "cas": "Lecture incomplète et des cartes ont eu une réponse",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « lecture incomplète après des réponses »"
+      },
+      {
+        "cas": "Toutes les cartes remises à plus tard et un outil illisible",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « lecture incomplète après des réponses, ou tout remis à plus tard »"
+      },
+      {
+        "cas": "Écran « À récupérer » : un document « à revérifier », rien d'autre",
+        "fait": true,
+        "preuve": "tests/fin-des-cartes.test.js, essai « À récupérer : document à revérifier »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fin-des-cartes.test.js, essai « un seul écran, lecture incomplète » (réponse sans liste)",
+      "service_sature": "tests/fin-des-cartes.test.js, essai « un seul écran, lecture incomplète » (erreursLecture, sourcesNonLues, fiable faux)",
+      "donnee_absente": "tests/fin-des-cartes.test.js, essai « aucune carte = rien d'affirmé »"
+    },
+    "tests": "suite complète : 7 920 réussis, 0 échec, 140 sautés ; 91 essais d'écran Chromium réussis, 0 sauté ; 11 essais nouveaux rouges avant le code",
+    "retour_arriere": "git revert du lot ; rien en base",
+    "controle_en_ligne": "après la mise en ligne : script lmnp-jeu.js?v=10 servi sans « Tu es à jour », sans rien modifier"
+  },
+  "base": "f5caae83c50f501423913b723b1420b6cabf427e",
+  "relu": "ddd6bf3937507a13148d1fd1471c8f6deb622098",
+  "rapport": "docs/lots/LOT-ecran-tu-es-a-jour-relecture.md",
+  "rapport_sha256": "1d8447361e804bcabedb1d0dd244c42301bac7e982f05247733fc1a7359d37b8"
+}

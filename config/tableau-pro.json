@@ -96,22 +96,55 @@
     "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement.",
     "17": "Durée des robots mesurée par l'API GitHub seulement quand le tableau est généré avec GH_TOKEN ; le dernier passage réussi du robot Classement mesuré avant le lot « robot incrémental » durait bien plus que 10 min (journal du run 50777849203 : 85 min de travail)."
   },
-  "_plafonds": "Métrique 17 (lot « robot incrémental », 21/12/2026) : plafond de durée du dernier passage réussi de chaque robot, en minutes (consigne du coordinateur : Classement ≤ 10 min). Plafonds des robots Journal de banque et Comptes intermédiaires posés à 10 min, à confirmer par le coordinateur.",
+  "_plafonds": "Métrique 17 (lot « robot incrémental », 21/12/2026) : plafond de durée du dernier passage réussi de chaque robot, en minutes (consigne du coordinateur : Classement ≤ 10 min). Plafonds des robots Journal de banque et Comptes intermédiaires posés à 10 min, à confirmer par le coordinateur. Lot 50c (23/12) : cinq robots de nuit ajoutés, plafond au-dessus du plus long de leurs 14 derniers passages réussis ; « tache » = tâche du fichier du robot qui prouve que le passage a fait son vrai travail ; la durée jugée est la plus longue des passages réussis des 24 h avant le dernier.",
   "plafondsRobots": [
     {
       "workflow": "compta-classement.yml",
+      "tache": "classement",
       "nom": "Classement (compta)",
       "minutes": 10
     },
     {
       "workflow": "compta-journal.yml",
+      "tache": "journal",
       "nom": "Journal de banque (compta)",
       "minutes": 10
     },
     {
       "workflow": "compta-intermediaires.yml",
+      "tache": "intermediaires",
       "nom": "Comptes intermédiaires (compta)",
       "minutes": 10
+    },
+    {
+      "workflow": "bilan-nuit.yml",
+      "tache": "bilan",
+      "nom": "Bilan de nuit",
+      "minutes": 3
+    },
+    {
+      "workflow": "controles-nuit.yml",
+      "tache": "controles",
+      "nom": "Contrôles de nuit",
+      "minutes": 10
+    },
+    {
+      "workflow": "memoire.yml",
+      "tache": "synchro",
+      "nom": "Mémoire",
+      "minutes": 5
+    },
+    {
+      "workflow": "sauvegarde.yml",
+      "tache": "sauvegarde",
+      "nom": "Sauvegarde",
+      "minutes": 35
+    },
+    {
+      "workflow": "pieces.yml",
+      "tache": "taux",
+      "nom": "Fiches des pièces",
+      "minutes": 20
     }
   ],
   "_baisses": "Baisses admises de cases « prouvée » de la liasse (api/_compta_liasse_suivi.js › nonRegression) : version visée, cases nommées une par une, choix comptable « pro » de config/decisions-compta.json. Lot A22a : les cases à 0 « prouvées » sur le seul FEC du cabinet (base-liasse:2025 du 23/12, mesure en base) passent « lu-cabinet ».",
