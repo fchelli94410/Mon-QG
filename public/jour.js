@@ -36,15 +36,8 @@ const TITRES = { rdv: 'Agenda', date: 'Agenda', faire: 'Tout voir', attends: 'J�
 const DU_JOUR = ['faire']; const AGENDA = ['rdv', 'date']; // pages qui lisent les mêmes données que l'accueil (Fait seul : lot 6, PAGES6)
 const V4 = (vue) => vue === 'jour' || vue === 'faire' || vue === 'attends' || vue === 'projets' || AGENDA.includes(vue) || !!PAGES6[vue]; // pages v4 : accueil, Tout voir, J'attends, Dossiers, Agenda, lot 6
 
-// ---------- Échanges avec le serveur ----------
-// G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
-// Lot 49-1 : une LECTURE muette depuis 20 s montre le bandeau « Réessayer » (attente-max.js), sans être coupée ; un geste n'est jamais limité
-const veiller = () => (globalThis.QGAttente ? globalThis.QGAttente.veiller(() => charger(etat.vue, { garder: true })) : () => {});
-async function api(params = '', corps) {
-  if (corps) return echange(params, corps);
-  const fin = veiller();
-  try { return await echange(params); } finally { fin(); }
-}
+// ---------- Échanges avec le serveur : G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi). Lot 49-1 : une LECTURE muette depuis 20 s montre le bandeau « Réessayer » (attente-max.js), sans être coupée
+const api = async (params = '', corps) => (corps || !globalThis.QGAttente ? echange(params, corps) : globalThis.QGAttente.lire(() => echange(params), params)); // « Réessayer » relance cette lecture-là (page, fiche…) ; la première réponse arrivée sert
 async function echange(params, corps) {
   const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' }); // no-store (49-1) : sinon « Réessayer » attend derrière la même lecture muette (Chrome)
   if (r.status === 401) { oublierJour(); oublierJours(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
@@ -61,7 +54,7 @@ export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length 
   : e.illisible ? 'La réponse du serveur est arrivée coupée : réessaie.' : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
 
 // ouverture rapide (13/12) : chaque geste réussi est noté (accueil.js › noterGeste) ; enVol = gestes partis, réponse pas encore là
-let enVol = 0, lectures = 0, dernierGeste = 0; // C152 : fin du dernier geste (lireJours)
+const veiller = () => (globalThis.QGAttente ? globalThis.QGAttente.veiller(() => charger(etat.vue, { garder: true })) : () => {}); let enVol = 0, lectures = 0, dernierGeste = 0; // C152 : fin du dernier geste (lireJours)
 const noter = (corps, r) => { if (!r || r.ok === false) return; const n = corps.action === 'archiver' ? { fait: false } : corps.action === 'desarchiver' ? 'oublier' : noteDuGeste(corps, etat.donnees && etat.donnees.aujourdhui); if (n === 'oublier') oublierGeste(corps.id); else if (n) noterGeste(corps.id, n.fait); };
 async function action(corps, message) { enVol++; try { const r = await actionBrute(corps, message); noter(corps, r); return r; } finally { enVol--; dernierGeste = Date.now(); } }
 async function actionBrute(corps, message) {
@@ -681,8 +674,7 @@ function demarrer() {
   const envoyerFile = async () => {
     if (navigator.onLine === false || !$('#contenu')) return 0;
     if (enCours) return enCours.then(() => 0);
-    const fin = veiller(); // 49-1 : la page attend cette file ; bandeau à 20 s, le geste n'est ni coupé ni renvoyé
-    const n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; fin(); }));
+    const fin = veiller(), n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; fin(); })); // 49-1 : bandeau à 20 s, le geste n'est ni coupé ni renvoyé
     if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
     return n;
   };

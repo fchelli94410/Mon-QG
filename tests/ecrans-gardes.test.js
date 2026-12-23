@@ -23,9 +23,9 @@ const fichierDe = (/** @type {string} */ a) => (COURTES[a] || a).split('?')[0].r
 const GARDES = [...new Set(Object.entries(inventaire.ecrans).filter(([, k]) => inventaire.raisons[k].statut === 'gardée').map(([a]) => (a.startsWith('/') ? fichierDe(a) : a)))].sort();
 
 const LISTE_PAPIERS = { papiers: [], banque: null };
-/** adresse ouverte, texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
+/** adresse ouverte (grand : sur ordinateur ; l'accueil ne montre ses vrais écrans à un navigateur piloté qu'avec tel=1 ou pc8=1), texte visible quand la réponse normale est là, réponses de l'API (null = le cœur en mémoire) */
 const CAS = {
-  'public/index.html': { url: '/jour', pret: 'Appeler le plombier' },
+  'public/index.html': { url: '/jour?tel=1', grand: '/jour?pc8=1', pret: 'Appeler le plombier' },
   'public/a-toi.html': { url: '/a-toi', pret: 'Demande inventée', rep: { ouvertes: [{ id: 'd1', texte: 'Demande inventée\nligne deux\nligne trois', lien: '/sites' }], compteur: { total: 1, faites: 0 } } },
   'public/papiers-a-valider.html': { url: '/papiers-a-valider?e=lmnp&an=2025', pret: /./, rep: LISTE_PAPIERS, propre: true },
   'public/lmnp-pieces-recherche.html': { url: '/pieces?q=essai', pret: 'Les pièces', rep: { domaine: 'lmnp', an: 2025, outils: [], filtres: { q: 'essai' }, compte: {}, choix: { biens: [], mois: [], types: [] }, parFournisseur: [], parMois: [], parBien: [], lignes: [], sansFiche: [] } },
@@ -72,17 +72,18 @@ before(async () => {
 });
 after(async () => { if (nav) await nav.close(); if (s) { s.closeAllConnections(); s.close(); } });
 
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const BANDEAU = '#attente-max[role=alert]';
 /** Page ouverte sur un écran, serveur muet ou non. @param {string} f @param {{ muet?: boolean, corpsMuet?: boolean, largeur?: number, statut?: number, avant?: any }} [o] */
 async function ouvrir(f, { muet = false, corpsMuet = false, largeur = 390, statut = 200, avant = null } = {}) {
   const x = CAS[f];
   Object.assign(etat, { postMuet: false, posts: 0, muet, corpsMuet, statut, pendantes: [], urls: [], rep: x.sw ? 'sw' : x.rep === undefined ? null : x.rep });
-  const ctx = await nav.newContext({ viewport: { width: largeur, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', isMobile: largeur < 500, hasTouch: largeur < 500 });
+  const ctx = await nav.newContext({ viewport: { width: largeur, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', isMobile: largeur < 500, hasTouch: largeur < 500, userAgent: largeur < 500 ? IPHONE : WINDOWS });
   const p = await ctx.newPage(), erreurs = /** @type {string[]} */ ([]);
   p.on('pageerror', (/** @type {any} */ e) => erreurs.push(e.message));
   await p.clock.install();
   if (avant) await p.addInitScript(avant);
-  await p.goto(base + x.url, { waitUntil: 'domcontentloaded' });
+  await p.goto(base + (largeur >= 1000 && x.grand || x.url), { waitUntil: 'domcontentloaded' });
   if (muet) for (let i = 0; i < 100 && !etat.pendantes.length; i++) await new Promise((ok) => setTimeout(ok, 50));
   return { p, erreurs, x, fermer: () => ctx.close() };
 }
@@ -222,7 +223,7 @@ test('49-1 : un geste avec un serveur lent n’est jamais limité ni envoyé deu
   try {
     await voir(o.p, o.x.pret);
     etat.postMuet = true;
-    await o.p.evaluate(() => { /** @type {any} */ (document.querySelector('button.case')).click(); });
+    await o.p.evaluate(() => { /** @type {any} */ (document.querySelector('.jt-carte .rond, .jt-carte button[aria-label]')).click(); });
     for (let i = 0; i < 40 && !etat.posts; i++) { await o.p.clock.runFor(500); await new Promise((ok) => setTimeout(ok, 50)); }
     assert.equal(etat.posts, 1, 'le geste est parti');
     etat.urls = []; await o.p.clock.fastForward(60000);
@@ -285,9 +286,38 @@ test('49-1 : carte ouverte plus de 20 s, réponse déjà arrivée ; vue quittée
     await o.p.reload({ waitUntil: 'domcontentloaded' }); await voir(o.p, o.x.pret);
     etat.muet = true; const vue = (/** @type {string} */ v) => o.p.evaluate((/** @type {string} */ x) => { /** @type {any} */ (document.querySelector(`[data-vue="${x}"]`)).click(); }, v);
     await vue('plus'); await jusqua(() => etat.pendantes.length);
-    etat.muet = false; const lue = o.p.waitForEvent('requestfinished', (/** @type {any} */ r) => /vue=jour/.test(r.url())); await vue('jour'); await lue; await o.p.waitForTimeout(300); await voir(o.p, o.x.pret); // la journée gardée s'affiche avant la réponse
+    etat.muet = false; const lue = o.p.waitForEvent('requestfinished', (/** @type {any} */ r) => /vue=(jour|huit)/.test(r.url())); await vue('jour'); await lue; await o.p.waitForTimeout(300); await voir(o.p, o.x.pret); // la journée gardée s'affiche avant la réponse
     await o.p.clock.fastForward(40000);
     assert.equal(await o.p.locator(BANDEAU).count(), 0, 'vue quittée');
     assert.deepEqual(o.erreurs, []);
   } finally { await o.fermer(); }
+});
+
+test('49-1 : fiche ouverte (iPhone et ordinateur), lecture muette : « Réessayer » relit la fiche ; fiche fermée : le bandeau part ; préparée en fond : jamais de bandeau', saut, async () => {
+  for (const largeur of [390, 1440]) {
+    const o = await ouvrir('public/index.html', { largeur }), fiche = o.p.locator(largeur < 500 ? '.ficheTel' : '.h8-fiche');
+    const lues = () => etat.urls.filter((u) => /vue=fiche8/.test(u)).length;
+    try {
+      await voir(o.p, o.x.pret); await o.p.waitForTimeout(500);
+      etat.muet = true; const n = lues();
+      if (largeur < 500) { // la page est là, seules les fiches préparées en fond sont muettes
+        await o.p.reload({ waitUntil: 'domcontentloaded' }); etat.muet = false; await o.p.waitForTimeout(300); parler(); await voir(o.p, o.x.pret); etat.muet = true;
+        await o.p.waitForTimeout(500); await o.p.clock.fastForward(30000); assert.equal(await o.p.locator(BANDEAU).count(), 0, 'préparée en fond');
+      }
+      await o.p.getByText(o.x.pret).filter({ visible: true }).first().click(); await fiche.waitFor(); await jusqua(() => lues() > n && etat.pendantes.length);
+      await o.p.clock.fastForward(21000); await o.p.locator(BANDEAU).waitFor({ timeout: 5000 });
+      await fiche.locator('[data-fermer]').first().click({ timeout: 5000 }); // le bandeau ne couvre pas « Retour »
+      await o.p.clock.runFor(600); assert.equal(await o.p.locator(BANDEAU).count(), 0, 'fiche fermée');
+      await o.p.getByText(o.x.pret).filter({ visible: true }).first().click(); await fiche.waitFor(); await o.p.waitForTimeout(300);
+      await o.p.clock.fastForward(21000); await o.p.locator(BANDEAU).waitFor({ timeout: 5000 });
+      etat.muet = false; const m = lues();
+      const lue = o.p.waitForEvent('requestfinished', (/** @type {any} */ r) => /vue=fiche8/.test(r.url()));
+      await o.p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' }).click(); await lue;
+      assert.equal(lues(), m + 1, 'la fiche est relue');
+      await fiche.getByText('Claude prépare la fiche').waitFor({ state: 'detached', timeout: 5000 });
+      await fiche.locator('[data-archiver]').first().waitFor({ timeout: 5000 });
+      await o.p.clock.fastForward(30000); assert.equal(await o.p.locator(BANDEAU).count(), 0);
+      assert.deepEqual(o.erreurs, []);
+    } catch (e) { throw new Error(`${largeur} px : ${/** @type {any} */ (e).stack}`); } finally { await o.fermer(); }
+  }
 });

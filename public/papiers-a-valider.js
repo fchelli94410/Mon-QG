@@ -203,10 +203,10 @@
   }
   const images = new Map(); // clé|page → promesse { url, l, h, pages }
   const cleImage = (p, page) => `${p.cle}|${page || p.vue || 0}`;
-  function image(p, page) {
+  function image(p, page, neuve = false) {
     const k = cleImage(p, page);
     if (!images.has(k)) images.set(k, (async () => {
-      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin', cache: 'no-store' });
+      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin', cache: neuve ? 'no-store' : 'default' });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || `Le papier ne s’ouvre pas (${r.status}).`); }
       const url = URL.createObjectURL(await r.blob()), im = new Image();
       im.src = url;
@@ -230,13 +230,18 @@
     feuille.querySelectorAll('.cadre').forEach((x) => x.remove());
     for (const c of l) { const d = document.createElement('div'); d.className = 'cadre'; d.style.cssText = `left:${c[0] * 100}%;top:${c[1] * 100}%;width:${(c[2] - c[0]) * 100}%;height:${(c[3] - c[1]) * 100}%`; feuille.append(d); }
   };
+  let veille = { k: '', refaire: () => {}, fin: () => {} }; // l'image attendue à l'écran
   async function montrerPhoto(valeur, ou) {
     const p = papier(), q = question(), boite = app.querySelector('.photo'), feuille = boite.querySelector('.feuille'), etat = boite.querySelector('.etat');
     // lot 49-1 : image muette depuis 20 s = bandeau ; « Réessayer » en demande une neuve ; l'image tardive s'affiche quand même
-    QGAttente.oublier(); // papier d'avant quitté
-    const page = S.page, fin = QGAttente.veiller(() => { images.delete(cleImage(p, page)); if (boite.isConnected) montrerPhoto(valeur, ou); });
+    const page = S.page, k = cleImage(p, page), refaire = () => { if (boite.isConnected) montrerPhoto(valeur, ou); };
+    if (veille.k === k) veille.refaire = refaire; // même image, écran redessiné : les 20 s continuent
+    else {
+      veille.fin();
+      const v = veille = { k, refaire, fin: QGAttente.veiller(() => { images.delete(k); image(p, page, true).catch(() => {}); v.k = ''; v.refaire(); }, () => !!app.querySelector('.photo')) };
+    }
     try {
-      const im = await image(p, page).finally(fin);
+      const im = await image(p, page).finally(() => { if (veille.k === k) { veille.fin(); veille.k = ''; } });
       if (!boite.isConnected) return;
       const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), zone = boite.querySelector('.defile');
       const img = feuille.querySelector('img');
