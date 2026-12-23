@@ -1,0 +1,180 @@
+{
+  "lot": "SJ-2c",
+  "demande": [
+    "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans",
+    "Ce lot : l'écran « Justificatifs manquants » reçoit sa liste, dépense par dépense, avec la recherche effectuée ; lecture seule",
+    "Hors de ce lot : enregistrer, annuler et terminer (SJ-2d), l'écran lui-même (SJ-3), regrouper les paiements pareils (lot à part, plus tard)"
+  ],
+  "existant": "base-journal-lmnp:<an>.journal.sans_justificatif = { examinees, attente, charges, comptees, total, non_comptees, refusees } et sources { classement, verdicts_sha, decisions_sha, lignes_sha, versions } (lots SJ-1, SJ-2a) ; recherche-papier:<an> (lot SJ-2b) ; jeu « classement » (règle, bien, montant, dates de chaque ligne) ; libellés dans base-banque ; verdictsDuJeu dit si les verdicts sont frais ; biensAPart dit les logements à part privée non prouvée ; natures dans config/journal-entites.json. Route modèle : opPapiers (api/_compta_a_valider.js)",
+  "methode": "1) Module pur compta/preuves/sans-justificatif-liste.js, sans lecture de base.\netatDuJournal({ journal, tete, jeu, verdicts, decisions }) → { a_jour, code }. Codes, dans l'ordre : decisions-illisibles (testé en premier : le journal en erreur ne masque jamais la cause), pas-calcule (clé absente), journal-en-erreur (erreur du journal), reglages-absents, a-recalculer (journal d'avant SJ-2a ; ou versions du code, clé du jeu classement, empreinte des verdicts, empreinte des libellés, empreinte des réglages différentes d'aujourd'hui ; ou verdicts pas ok : absent n'est jamais égal à absent), choix-a-calculer (seules les décisions ont changé), totaux-non-surs (le journal porte une de ces raisons, lues dans journal.raisons ET dans raisons à la racine de la clé : aucune-ligne-de-banque, classement-non-fourni, moteur-faux, banque-non-controlee, releve-manquant-ou-en-double, solde-fourni-different-du-releve, lignes-illisibles, lignes-en-double, classement-en-trop, classement-en-double, detail-de-carte-illisible, ecritures-refusees, a-nouveaux-non-fournis, ecritures-de-fin-d-annee-non-fournies, fin-annee-en-erreur, liasse-absente, liasse-perimee, plateformes, gerants ou conciergerie « -en-erreur » ou « -refusees », attente-incoherente, charges-incoherentes ; ou charges ou attente null). Mesuré en base le 23/12 : les deux listes de 2025 n'en portent aucune (seulement des « -incompletes », donc dans reserves). reserves = les autres codes des deux listes, avec leur nombre, rendus à côté des totaux (« -incompletes », « fin-annee-incomplete », « -solde-inattendu »…). a_jour = aucun code. Les empreintes sont calculées par les fonctions qui les ont écrites (exportées de _compta_journal_lmnp.js), jamais recopiées. Pour les réglages, le journal range un champ de plus, sources.reglages_sha (config_sha sans les tableaux de prêt ; VERSION_BRANCHEMENT augmentée ; absent = a-recalculer). Ce qui n'est pas comparé (liasse, FEC, gérants, plateformes, relevés, journal de banque, tableaux de prêt, pièces) est rattrapé par le calcul de nuit et par le juge à chaque calcul : la réponse le dit (limites).\nrecherche(ligne, verdicts, r) → { le, mails, documents }. r = clé rangée, contrôlée par controlerRecherche une fois le champ « le » retiré. Résultat absent ou empreinte de la ligne différente : pas-faite pour les deux. mails : montant-trouve (avec > 0), rien (complet et close), sinon pas-finie. documents : possible (etat du juge = règle de lien, nom-non-date, montant-seul, plusieurs-biens, plusieurs-pieces, part-hors-bien-non-lue, quote-part, non-rapprochee), sinon rien si dossiers vrai, sinon pas-tous-lus. Le juge des pièces passe avant (il regarde aussi les pièces des sociétés et du perso, le robot non) : verdict de la ligne lu dans verdictsDuJeu, jamais déduit du code de la ligne ; au moins une pièce citée = documents possible ; verdict absent ou en double : rien devient pas-tous-lus, possible reste possible. « rien » n'est donc jamais dit d'une recherche non finie.\nAucun regroupement dans ce lot : une dépense = une ligne (refusé deux fois avant le code : risque de réunir deux contrats ; mis de côté, fiche à part plus tard).\n2) api/_compta_sans_justificatif.js, GET /api/home?op=sans-justificatif&an=AAAA : même garde que papiers-a-valider ; op ajoutée à OPS_INTERDITES_LECTURE ; aucune autre méthode (405) ; année absente ou illisible = 400, jamais l'année en cours à la place. Lectures groupées des clés exactes, plus le jeu « classement » par jeuActif ; aucun calcul comptable, aucune écriture.\nRéponse : { an, a_jour, code, limites, reserves, depenses, decisions, charges, attente, biens, natures }.\ndepenses = lignes examinées sans décision actuelle, une par une : { id, date, date_achat, montant, libelle, bien, code, refus_compter, natures permises (sans compte nul ; sans nature à plafond si plafond vrai ; vide si refus_compter ou code), recherche }. Une ligne examinée absente du jeu ou de la banque : code a-recalculer pour toute la réponse. Ordre : ce que l'utilisateur peut trancher d'abord, puis du plus gros montant au plus petit, puis par date et identifiant.\ndecisions = chaque décision rangée : ses champs, et etat = comptee, pas-comptee, refusee avec son code, ou pas-calculee (codes choix-a-calculer, a-recalculer, pas-calcule, journal-en-erreur, reglages-absents ; avec totaux-non-surs, l'etat est lu dans le journal).\ncharges et attente : rendues seulement si a_jour ; sinon null, jamais 0. Avec choix-a-calculer ou totaux-non-surs, dépenses et décisions sont rendus sans ces totaux ; avec tout autre code, depenses = null et les décisions restent visibles (elles doivent rester annulables) ; décisions illisibles : decisions = null, jamais une liste vide.\nbiens : logements des réglages sauf ceux à part privée non prouvée (identifiant, nom et nom court comparés en minuscules sans accent ni signe, comme le juge) ; natures : lib et id, réglages.\n3) Journal du serveur : code et nombres, jamais montant ni libellé. Message d'erreur en mots fixes, jamais celui de la base : 503 pour une lecture ratée, 500 pour toute autre erreur.",
+  "preuve_de_fin": "Un test au moins par cas, écrit avant le code, sur un journal calculé par le vrai rangerJournalLmnp avec des lignes inventées et un dépôt en mémoire, pas sur un journal écrit à la main. Après la mise en ligne, connecté en lecture : pour 2025, dépenses rendues + décisions dont la ligne est examinée = lignes examinées du journal ; charges = classe 6 de la balance ; aucune écriture en base",
+  "cas_reels": [
+    {
+      "cas": "Dépense sans facture, mails finis sans rien, documents tous lus",
+      "attendu": "une ligne, mails rien, documents rien, date de la recherche, natures permises",
+      "piege": false
+    },
+    {
+      "cas": "Douze paiements pareils, ou deux contrats au même prix",
+      "attendu": "une ligne chacun, jamais réunis dans ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Mail au même montant trouvé par le robot",
+      "attendu": "mails montant-trouve, même si « complet » est faux",
+      "piege": true
+    },
+    {
+      "cas": "Fouille finie mais fenêtre des mails encore ouverte",
+      "attendu": "mails pas-finie, jamais rien",
+      "piege": true
+    },
+    {
+      "cas": "Un dossier de documents illisible ou une page blanche",
+      "attendu": "documents pas-tous-lus ; mails gardé à part",
+      "piege": true
+    },
+    {
+      "cas": "Même montant dans un document au nom sans date, ou d'un marchand non reconnu",
+      "attendu": "documents possible",
+      "piege": true
+    },
+    {
+      "cas": "Aucun résultat de recherche en base, ou ligne changée depuis",
+      "attendu": "pas-faite pour les deux, sans date",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement possible, papier possible, achat de l'année d'avant",
+      "attendu": "dépense rendue avec son code, aucune nature permise",
+      "piege": true
+    },
+    {
+      "cas": "Impôt, prêt, logement à part privée, montant déjà en charge",
+      "attendu": "refus_compter rendu, aucune nature permise, « ne pas compter » reste possible",
+      "piege": true
+    },
+    {
+      "cas": "Montant au-dessus du plafond",
+      "attendu": "natures à plafond absentes ; « meuble » et « autre » jamais proposées",
+      "piege": true
+    },
+    {
+      "cas": "Décision rangée mais pas encore calculée",
+      "attendu": "sortie de la liste, etat pas-calculee, code choix-a-calculer, charges null",
+      "piege": true
+    },
+    {
+      "cas": "Décision comptée, pas comptée, refusée (facture retrouvée)",
+      "attendu": "etat lu dans le journal, avec le code du refus",
+      "piege": true
+    },
+    {
+      "cas": "Banque, liens ou classement refaits après le calcul du journal",
+      "attendu": "code a-recalculer, depenses null, charges null, décisions visibles",
+      "piege": true
+    },
+    {
+      "cas": "Verdicts absents au calcul et à la lecture",
+      "attendu": "a-recalculer : absent n'est pas égal à absent",
+      "piege": true
+    },
+    {
+      "cas": "Nouvelle version du code en ligne avant le passage de nuit",
+      "attendu": "a-recalculer jusqu'au prochain calcul",
+      "piege": true
+    },
+    {
+      "cas": "Année sans journal (2026 aujourd'hui) ou journal en erreur",
+      "attendu": "code pas-calcule ou journal-en-erreur, depenses null : jamais « rien à trancher »",
+      "piege": true
+    },
+    {
+      "cas": "Aucune dépense à trancher, tout est à jour",
+      "attendu": "depenses liste vide, a_jour vrai, charges rendues",
+      "piege": true
+    },
+    {
+      "cas": "Réglages d'une autre personne sans bloc sans_justificatif",
+      "attendu": "code reglages-absents",
+      "piege": true
+    },
+    {
+      "cas": "Personne non connectée, session de lecture du robot, autre méthode que GET",
+      "attendu": "401, 403 ou 405 ; rien lu en base",
+      "piege": true
+    },
+    {
+      "cas": "Année illisible",
+      "attendu": "400, rien lu en base",
+      "piege": true
+    },
+    {
+      "cas": "Facture d'une société au même montant : le robot n'a rien trouvé dans les dossiers des biens, le juge des pièces dit papier possible",
+      "attendu": "documents possible, jamais rien",
+      "piege": true
+    },
+    {
+      "cas": "Réglages changés (nature, plafond, part privée) sans nouvelle version du code",
+      "attendu": "a-recalculer",
+      "piege": true
+    },
+    {
+      "cas": "Décisions illisibles, donc journal rangé en erreur",
+      "attendu": "code decisions-illisibles, decisions null",
+      "piege": true
+    },
+    {
+      "cas": "Journal calculé mais banque non contrôlée, ligne illisible, ou somme qui ne tombe pas juste",
+      "attendu": "totaux-non-surs : dépenses et décisions rendus, charges et attente null",
+      "piege": true
+    },
+    {
+      "cas": "Achat de carte de l'année d'avant ou à la date illisible, avec une facture de société au même montant",
+      "attendu": "documents possible : le verdict est lu, pas le code de la ligne",
+      "piege": true
+    },
+    {
+      "cas": "Plateformes, gérants, conciergerie ou fin d'année en erreur ou refusés pendant le calcul",
+      "attendu": "totaux-non-surs : charges et attente null",
+      "piege": true
+    },
+    {
+      "cas": "Plateformes ou gérants incomplets",
+      "attendu": "totaux rendus, avec le code et le nombre dans reserves",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "journal, recherche ou décisions d'une forme inconnue : code (a-recalculer, pas-faite, decisions-illisibles), jamais une liste vide ni un total ; année illisible : 400",
+    "service_sature": "lecture en échec, jeu « classement » compris : 503 en mots fixes « La base ne répond pas », rien d'autre rendu ; aucune écriture à reprendre",
+    "donnee_absente": "chaque absence a son code ; un total n'est rendu que si a_jour ; une ligne examinée sans sa ligne de banque : a-recalculer"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a350fb66a00a0a060 (non), ab25dfcc9d18ff38a (non) et afa739475c88caee2 (avis final)",
+    "verdict": "pro",
+    "avis": "Les deux premiers avis refusaient surtout le regroupement des paiements pareils : retiré du lot et mis de côté. Points corrigés : papier possible d'une société, réglages comparés, décisions illisibles dites en premier, raisons lues dans les deux listes du journal, verdict lu et pas déduit du code. Avis final : aucun grave ni moyen, pas d'« à recalculer » permanent. Cinq précisions mineures intégrées dans cette fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "SJ-1 envoyé, SJ-2a et SJ-2b codés et relus « pro » sur la même branche : la liste, les trois chiffres et la recherche sont rangés"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Deux fichiers nouveaux ; home.js, _lib.js, _compta_journal_lmnp.js : une ligne ou un export ; branches distantes regardées le 23/12, à regarder de nouveau avant l'envoi ; le fil des prêts (A77m) ne touche pas ces endroits"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Lecture seule des clés écrites par le robot « Classement » ; tests sur des données inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Dire « rien trouvé » à tort : trois états et une seule fonction ; réunir deux logements : aucun regroupement ; base lente : clés exactes, une lecture groupée ; donnée privée : session connectée seulement ; empreinte jamais égale : test « rien n'a changé = a_jour vrai » sur le vrai calcul rejoué deux fois"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; rien n'est écrit en base et aucun écran n'appelle encore cette route"
+    }
+  }
+}
