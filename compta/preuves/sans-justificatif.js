@@ -10,7 +10,8 @@ const CHOIX = ['compter', 'ne-pas-compter'];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const mots = (/** @type {any} */ s) => ` ${String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
-const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
+/** nom comparé en minuscules, sans accent ni signe */
+export const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
 

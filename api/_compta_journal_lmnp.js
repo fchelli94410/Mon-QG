@@ -33,13 +33,22 @@ import { codesPublics } from '../compta/preuves/journal-message.js';
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-10';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-11';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
+/** versions du code qui a calculé le journal */
+const VERSIONS = [VERSION_PLATEFORMES, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES];
+/** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
+export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
+/** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
+export const empreinteReglages = (cfgClassement, cfg, biensConnus) => sha([cfgClassement, cfg, biensAPart(cfgClassement.quotesParts), biensConnus, CONFIG_PLATEFORMES, CONFIG_GERANTS, CONFIG_CONCIERGERIE]);
+/** part de « sources » que l'écran refait pour savoir si le journal est à jour (lot SJ-2c) : une seule fonction pour l'écriture et la lecture
+ * @param {{ cl: any, verdicts: any, choix: any, libelles: any, cfgClassement: any, cfg: any, biensConnus: any[] }} e cl : jeu « classement » actif */
+export const sourcesComparees = (e) => ({ classement: e.cl ? e.cl.cle : null, verdicts_sha: e.verdicts.sha ?? null, decisions_sha: sha(e.choix), lignes_sha: sha(e.libelles), reglages_sha: empreinteReglages(e.cfgClassement, e.cfg, e.biensConnus), versions: VERSIONS });
 const vide = (/** @type {any} */ l) => Array.isArray(l) && l.length === 0;
 
 /** noms (id, nom, nom court) des biens à quote-part non prouvée, plus tout bien d'une part écrite : sa part privée n'est écrite nulle part
@@ -150,7 +159,7 @@ async function ranger(an, d) {
   // par clé : la base rend les lignes sans ordre ; libellés lus avec la date de la même banque
   const lireTete = async () => { const ks = [`base-banque:${an}`, `base-liens:${an}`, CLE_DECISIONS(an)], m = await lireGroupe(depot, ks), [b, l, choix] = ks.map((k) => m.get(k) ?? null); return { banqueMaj: b ? b.maj ?? null : null, liensMaj: l ? l.maj ?? null : null, choix, lignes: b && Array.isArray(b.lignes) ? b.lignes : [] }; };
   const tete0 = await lireTete(), { banqueMaj, liensMaj } = tete0; // lue en premier, relue avant l'écriture
-  const lues = lireDecisions(tete0.choix), libelles = Object.fromEntries(tete0.lignes.filter((/** @type {any} */ x) => x && x.id).map((/** @type {any} */ x) => [String(x.id), x.libelle]));
+  const lues = lireDecisions(tete0.choix), libelles = libellesDe(tete0.lignes);
   const banque = d.banque || (async (/** @type {number} */ a) => (await import('./_compta_intermediaires.js')).lignesDuJournal(a));
   const avecFaits = Object.assign(Object.create(depot), { faits });
   /** @type {any} */ let fec = null;
@@ -183,8 +192,8 @@ async function ranger(an, d) {
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('gerants', ger), ...codesDe('conciergerie', con)];
-  const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, decisions_sha: sha(tete0.choix), lignes_sha: sha(libelles), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
-    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_GERANTS, CONFIG_CONCIERGERIE]), versions: [VERSION_PLATEFORMES, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES] };
+  const sources = { ...sourcesComparees({ cl, verdicts, choix: tete0.choix, libelles, cfgClassement, cfg, biensConnus }), releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), pieces_sha, fin_sha: sha([fin.od, fin.codes, fin.resultat && fin.resultat.extournes]),
+    prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, plateformes: pf.cles, plateformes_sha: sha(plat), gerants: cles_gerants, gerants_sha: sha(ger), conciergerie: cles_conciergerie, conciergerie_sha: sha(con), config_sha: sha([cfgClassement, cfg, prets.tableaux, biens, biensConnus, CONFIG_PLATEFORMES, CONFIG_GERANTS, CONFIG_CONCIERGERIE]) };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
   const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, odPlateformes: [...plat.od, ...ger.od, ...con.od], biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus, pieces, biensConnus, decisions: lues.ok ? lues.decisions : null, libelles });

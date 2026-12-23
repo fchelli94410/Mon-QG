@@ -1,0 +1,106 @@
+// Lot SJ-2c (23/12/2026) : ce que l'écran « Valider sans justificatif » peut montrer, à partir du journal LMNP déjà rangé. Rien n'est
+// recalculé ni jugé ici : refus, causes et totaux viennent du journal (sans-justificatif.js), la trace de la recherche du robot
+// « Classement » (recherche-papier.js). Un journal qui n'est plus à jour donne un code, jamais un ancien total ni une liste vide.
+// Une dépense = une ligne de banque : deux paiements pareils ne sont jamais réunis. Fonctions pures. Cas : docs/lancements/LOT-SJ-2c.json.
+import { net } from './sans-justificatif.js';
+import { cleLigne, controlerRecherche } from './recherche-papier.js';
+
+/** raisons du journal qui rendent un total faux ou incomplet : charges et attente alors tues ; toute autre raison est rendue à côté */
+export const TOTAUX_NON_SURS = Object.freeze(['aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double',
+  'classement-en-trop', 'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'a-nouveaux-non-fournis', 'ecritures-de-fin-d-annee-non-fournies', 'fin-annee-en-erreur', 'liasse-absente', 'liasse-perimee',
+  ...['plateformes', 'gerants', 'conciergerie'].flatMap((x) => [`${x}-en-erreur`, `${x}-refusees`]), 'attente-incoherente', 'charges-incoherentes']);
+/** entrées du journal que « à jour » ne compare pas : rattrapées par le calcul de nuit */
+export const LIMITES = Object.freeze(['liasse', 'fec', 'gerants', 'plateformes', 'conciergerie', 'releves', 'journal-de-banque', 'tableaux-de-pret', 'pieces']);
+/** codes qui laissent la liste des dépenses lisible */
+const LISIBLES = [null, 'choix-a-calculer', 'totaux-non-surs'];
+/** mots du juge des pièces qui disent qu'un document au même montant existe (les règles de lien s'y ajoutent) */
+const DOCUMENT_VU = ['nom-non-date', 'montant-seul', 'plusieurs-biens', 'plusieurs-pieces', 'part-hors-bien-non-lue', 'quote-part', 'non-rapprochee'];
+
+const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const memes = (/** @type {any} */ a, /** @type {any} */ b) => a != null && b != null && JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Le journal rangé dit-il encore vrai ? Premier code gagnant ; reserves : raisons du journal qui n'empêchent pas de rendre les totaux.
+ * @param {{ journal: any, tete: any, jeu: any, verdicts: any, decisions: { ok: boolean }, reglages: boolean }} e
+ *   journal : clé base-journal-lmnp ; tete : sourcesComparees d'aujourd'hui ; jeu : valeur du jeu « classement » ; reglages : bloc sans_justificatif présent
+ * @returns {{ a_jour: boolean, code: string | null, reserves: { code: string, nombre?: number }[] }}
+ */
+export function etatDuJournal({ journal: v, tete, jeu, verdicts, decisions, reglages }) {
+  const non = (/** @type {string} */ code, /** @type {any[]} */ reserves = []) => ({ a_jour: false, code, reserves });
+  if (!decisions.ok) return non('decisions-illisibles');
+  if (v === null || v === undefined) return non('pas-calcule');
+  if (objet(v) && v.erreur !== undefined) return non('journal-en-erreur');
+  if (!reglages) return non('reglages-absents');
+  const j = objet(v) ? v.journal : null, s = objet(j) ? j.sans_justificatif : null, src = objet(v) ? v.sources : null;
+  if (!objet(s) || !objet(src) || ![s.examinees, s.comptees, s.non_comptees, s.refusees, j.raisons, v.raisons].every(Array.isArray)) return non('a-recalculer');
+  if (!objet(jeu) || !Array.isArray(jeu.lignes) || !verdicts.ok || !['classement', 'verdicts_sha', 'lignes_sha', 'reglages_sha', 'versions'].every((k) => memes(src[k], tete[k]))) return non('a-recalculer');
+  const raisons = [...j.raisons, ...v.raisons], reserves = raisons.filter((x) => !TOTAUX_NON_SURS.includes(x?.code)).map((x) => ({ code: String(x?.code), ...(Number.isSafeInteger(x?.nombre) ? { nombre: x.nombre } : {}) }));
+  if (!memes(src.decisions_sha, tete.decisions_sha)) return non('choix-a-calculer', reserves);
+  if (reserves.length !== raisons.length || !objet(s.charges) || !objet(s.attente)) return non('totaux-non-surs', reserves);
+  return { a_jour: true, code: null, reserves };
+}
+
+/** résultat rangé par le robot, contrôlé ; null si absent ou d'une autre forme @param {any} r recherche-papier:<an> @param {any} juge config/pieces-juge.json */
+export function lireRecherche(r, juge) {
+  if (!objet(r) || typeof r.le !== 'string' || Number.isNaN(Date.parse(r.le))) return null;
+  const { le, ...v } = r;
+  if (!controlerRecherche(v, juge)) return null;
+  return { le, dossiers: v.dossiers, vus: new Set([...DOCUMENT_VU, ...juge.regles.map((/** @type {any} */ x) => x.id)]), parId: new Map(v.lignes.map((/** @type {any} */ l) => [l.id, l])) };
+}
+
+/**
+ * Recherche effectuée pour une ligne. « rien » seulement si elle est finie. Une pièce citée par le juge des pièces passe avant le robot :
+ * il regarde aussi les documents des sociétés et du perso.
+ * @param {{ id: string, date: string, montant: number, libelle: string }} ligne @param {any} verdicts verdictsDuJeu @param {ReturnType<typeof lireRecherche>} r
+ * @returns {{ le: string | null, mails: 'montant-trouve' | 'rien' | 'pas-finie' | 'pas-faite', documents: 'possible' | 'rien' | 'pas-tous-lus' | 'pas-faite' }}
+ */
+export function recherche(ligne, verdicts, r) {
+  const vs = (verdicts.ok && verdicts.parLigne.get(String(ligne.id))) || [], citee = vs.some((/** @type {any} */ v) => Array.isArray(v.pieces) && v.pieces.length > 0);
+  const lue = r ? r.parId.get(ligne.id) : null, x = lue && lue.ligne === cleLigne(ligne) ? lue : null;
+  if (!r || !x) return { le: null, mails: 'pas-faite', documents: citee ? 'possible' : 'pas-faite' };
+  const documents = citee || r.vus.has(x.etat) ? 'possible' : r.dossiers && vs.length === 1 ? 'rien' : 'pas-tous-lus';
+  return { le: r.le, mails: x.avec > 0 ? 'montant-trouve' : x.complet && x.close ? 'rien' : 'pas-finie', documents };
+}
+
+/**
+ * Dépenses examinées par le journal et sans décision actuelle ; null si l'une n'a pas sa ligne au classement ou en banque.
+ * @param {{ examinees: any[], jeu: any, banque: any[], verdicts: any, decisions: Record<string, any>, natures: any[], recherches: ReturnType<typeof lireRecherche> }} e
+ * @returns {any[] | null}
+ */
+export function depensesATrancher({ examinees, jeu, banque, verdicts, decisions, natures, recherches }) {
+  const classees = new Map(jeu.lignes.map((/** @type {any} */ l) => [String(l?.id), l])), enBanque = new Map(banque.map((l) => [String(l?.id), l]));
+  if (!examinees.every((x) => classees.has(x.ligne) && enBanque.has(x.ligne))) return null;
+  return examinees.filter((x) => !Object.hasOwn(decisions, x.ligne)).map((x) => {
+    const l = classees.get(x.ligne), libelle = enBanque.get(x.ligne).libelle ?? null, permises = x.code || x.refus_compter ? [] : natures.filter((n) => n.compte && !(x.plafond && n.plafond));
+    return { id: x.ligne, date: l.date, date_achat: l.date_achat ?? null, montant: l.montant, libelle, bien: l.bien ?? null, code: x.code ?? null, refus_compter: x.refus_compter ?? null, natures: permises.map((n) => n.id),
+      recherche: recherche({ id: x.ligne, date: l.date, montant: l.montant, libelle: String(libelle ?? '') }, verdicts, recherches) };
+  }).sort((a, b) => Number(!!a.code) - Number(!!b.code) || a.montant - b.montant || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (a.id < b.id ? -1 : 1));
+}
+
+/** décisions rangées et ce que le journal en a fait ; s absent (journal pas à jour) = toutes « pas-calculee » @param {Record<string, any>} decisions @param {any} s journal.sans_justificatif */
+export function decisionsVues(decisions, s) {
+  const ids = (/** @type {any[]} */ l) => new Set(l.map((x) => x.source)), comptees = ids(s ? s.comptees : []), non = ids(s ? s.non_comptees : []), refus = new Map((s ? s.refusees : []).map((/** @type {any} */ x) => [x.ligne, x.code]));
+  return Object.entries(decisions).map(([id, d]) => ({ id, ...Object.fromEntries(['choix', 'compte', 'date', 'date_achat', 'montant', 'libelle', 'bien', 'nature', 'annee_charge', 'le'].map((k) => [k, d[k] ?? null])),
+    etat: refus.has(id) ? 'refusee' : comptees.has(id) ? 'comptee' : non.has(id) ? 'pas-comptee' : 'pas-calculee', code: refus.get(id) ?? null }));
+}
+
+/** logements que l'utilisateur peut désigner : ceux des réglages, sauf ceux dont la part privée n'est pas prouvée @param {any[]} biens @param {string[]} aPart biensAPart */
+export function biensProposes(biens, aPart) {
+  const exclus = new Set(aPart.map(net));
+  return biens.filter((b) => b && b.type === 'bien' && ![b.id, b.nom, b.nomCourt].some((n) => n && exclus.has(net(n)))).map((b) => ({ id: b.id, nom: b.nomCourt || b.nom || b.id }));
+}
+
+/**
+ * Réponse de l'écran, sans lecture ni écriture.
+ * @param {{ an: number, journal: any, tete: any, jeu: any, banque: any, verdicts: any, decisions: { ok: true, decisions: Record<string, any> } | { ok: false }, rangee: any, juge: any, cfg: any, biens: any[], aPart: string[] }} e
+ *   banque : clé base-banque ; rangee : clé recherche-papier ; aPart : biensAPart
+ */
+export function vueSansJustificatif(e) {
+  const bloc = e.cfg.sans_justificatif, natures = bloc ? bloc.natures : [], choix = e.decisions.ok ? e.decisions.decisions : null;
+  let etat = etatDuJournal({ journal: e.journal, tete: e.tete, jeu: e.jeu, verdicts: e.verdicts, decisions: e.decisions, reglages: !!bloc });
+  const s = LISIBLES.includes(etat.code) ? e.journal.journal.sans_justificatif : null;
+  const depenses = s && choix ? depensesATrancher({ examinees: s.examinees, jeu: e.jeu, banque: e.banque && Array.isArray(e.banque.lignes) ? e.banque.lignes : [], verdicts: e.verdicts, decisions: choix, natures, recherches: lireRecherche(e.rangee, e.juge) }) : null;
+  if (s && !depenses) etat = { a_jour: false, code: 'a-recalculer', reserves: [] };
+  return { an: e.an, a_jour: etat.a_jour, code: etat.code, limites: LIMITES, reserves: etat.reserves, depenses, decisions: choix && decisionsVues(choix, etat.a_jour || etat.code === 'totaux-non-surs' ? s : null),
+    charges: etat.a_jour ? s.charges : null, attente: etat.a_jour ? s.attente : null, biens: biensProposes(e.biens, e.aPart), natures: natures.map((/** @type {any} */ n) => ({ id: n.id, lib: n.lib })) };
+}
