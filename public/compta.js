@@ -114,6 +114,7 @@
   const attentes = new Map();
   let dehors = false, listeRatee = false, relance = false, echecVu = '', tourListe = 0;
   const essais = /** @type {Record<string, number>} */ ({}), affiches = /** @type {Record<string, number>} */ ({}); // par lecture : dernier essai parti, essai affiché
+  const echecs = /** @type {Record<string, boolean>} */ ({}); // état des lieux : le dernier essai a échoué
   const options = () => /** @type {RequestInit} */ ({ credentials: 'same-origin', ...(relance ? { cache: 'no-store' } : {}) });
   const sansPhoto = () => avecPhoto(ent) && (!photos[ent] || photos[ent]._ratee);
   /** Zones vides de l'écran ouvert : [clé, en échec ?]. @returns {[string, boolean][]} */
@@ -171,7 +172,7 @@
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
       if (r.ok) {
         dehors = false; entites = [];
-        for (const x of [vivant, photoVive]) for (const k of Object.keys(x)) delete x[k];
+        for (const x of [vivant, photoVive, affiches, cache, photos, echecs]) for (const k of Object.keys(x)) delete x[k];
         if (parcours()) parcours().oublier();
         demarrer();
       } else connexion('Mot de passe incorrect.');
@@ -185,14 +186,14 @@
     photoVive[s] = true;
     if (photos[s] && photos[s]._ratee) delete photos[s];
     const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=photo${qa()}`, cle = `photo|${s}`, moi = essais[cle] = (essais[cle] || 0) + 1;
-    let echec = false;
+    delete echecs[s];
     const lireCopie = async () => {
       const rc = await fetch(base + '&copie=1', options()); const jc = rc.ok ? await rc.json().catch(() => null) : null;
-      if (jc && !jc.copieAbsente && jc.copie && (!photos[s] || photos[s]._ratee)) { photos[s] = { ...jc, _enCours: !echec, ...(echec ? { _echec: true } : {}) }; if (s === ent) montrer(); }
+      if (jc && !jc.copieAbsente && jc.copie && (!photos[s] || photos[s]._ratee)) { photos[s] = { ...jc, _enCours: !echecs[s], ...(echecs[s] ? { _echec: true } : {}) }; if (s === ent) montrer(); }
     };
     const ratee = (/** @type {string} */ m) => {
       if (moi !== essais[cle] || affiches[cle]) return; // un essai plus récent tourne, ou une lecture bonne est à l'écran
-      echec = true; photoVive[s] = false;
+      echecs[s] = true; photoVive[s] = false;
       photos[s] = photos[s] && !photos[s]._ratee ? { ...photos[s], _enCours: false, _echec: true } : { biensErreur: m, _ratee: true };
     };
     try {

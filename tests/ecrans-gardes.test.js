@@ -350,7 +350,7 @@ test('49-1 : « Réessayer », l’ancienne réponse arrive et la nouvelle reste
 
 // ---- Lot 49-2 : /compta. On surveille ce qui manque à l'écran : copie datée affichée = pas de bandeau ; zone vide 20 s ou en échec = « Réessayer ».
 const C = 'public/compta.html', q = (/** @type {URL} */ u, /** @type {string} */ k) => u.searchParams.get(k);
-const entite = (/** @type {URL} */ u) => q(u, 's') !== 'liste' && !q(u, 'vue'), photo = (/** @type {URL} */ u) => q(u, 'vue') === 'photo', direct = (/** @type {URL} */ u) => !q(u, 'copie');
+const entite = (/** @type {URL} */ u) => !!q(u, 's') && q(u, 's') !== 'liste' && !q(u, 'vue'), photo = (/** @type {URL} */ u) => q(u, 'vue') === 'photo', direct = (/** @type {URL} */ u) => !q(u, 'copie');
 const LU = '2031-02-03T10:00:00.000Z', COPIES = (/** @type {URL} */ u) => { const c = new URL(u); c.searchParams.delete('copie'); return q(u, 'copie') ? { ...COMPTA(c), copie: LU } : COMPTA(u); };
 const bouton = (/** @type {any} */ p) => p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' });
 const pause = () => new Promise((ok) => setTimeout(ok, 300));
@@ -440,3 +440,24 @@ test('49-2 : panneau « À jour au … » ouvert pendant l’attente : le bandea
   await o.p.locator('[data-action=ajour]').first().click(); await o.p.locator('.aj-pan').first().waitFor();
   await o.p.clock.fastForward(21000); await bouton(o.p).waitFor(); assert.equal(await o.p.locator('.aj-pan').count(), 1);
 }));
+
+test('49-2 : copie du 1er essai arrivée après l’échec du 2e : affichée avec sa mise en garde, jamais comme à jour', saut, async () => {
+  for (const [url, vise, pret] of /** @type {[string, (u: URL) => any, any][]} */ ([['/compta?e=lmnp&an=2031&o=4', (u) => q(u, 'vue') === 'comptable', 'Étape inventée'], ['', photo, 'Voir le détail par appartement'], ['', entite, 'Voir le détail par appartement']])) {
+    await surCompta({ url, rep: COPIES, muetSi: (/** @type {URL} */ u) => vise(u) && !direct(u) }, async (o) => {
+      await jusqua(() => etat.pendantes.length); await pause(); await o.p.clock.fastForward(21000); await bouton(o.p).waitFor();
+      const ancienne = etat.pendantes.splice(0); etat.statutSi = (/** @type {URL} */ u) => (vise(u) && direct(u) ? 500 : 0);
+      await bouton(o.p).click(); await pause(); await bouton(o.p).waitFor();
+      for (const r of ancienne) r();
+      await voir(o.p, pret); await voir(o.p, /mise à jour impossible/);
+    });
+  }
+});
+
+test('49-2 : copie affichée puis session finie : après le mot de passe tout est relu, une relecture en échec est dite', saut, async () => {
+  for (const [url, vise, pret] of /** @type {[string, (u: URL) => any, any][]} */ ([['/compta?e=lmnp&an=2031&o=4', (u) => q(u, 'vue') === 'comptable', 'Étape inventée'], ['', photo, 'Voir le détail par appartement'], ['', entite, 'Voir le détail par appartement']])) {
+    await surCompta({ url, rep: COPIES, statutSi: (/** @type {URL} */ u) => (vise(u) && direct(u) ? 401 : 0) }, async (o) => {
+      await o.p.locator('input[type=password]').waitFor(); etat.statutSi = (/** @type {URL} */ u) => (vise(u) && direct(u) ? 500 : 0);
+      await o.p.getByRole('button', { name: 'Entrer' }).click(); await pause(); await voir(o.p, pret); await voir(o.p, /mise à jour impossible/);
+    });
+  }
+});

@@ -8,7 +8,7 @@
 (function (racine) {
   racine.ComptaVues = racine.ComptaVues || {};
   const eurC = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '— (à vérifier)');
-  const essais = /** @type {Record<string, number>} */ ({}), affiches = /** @type {Record<string, number>} */ ({}), rates = /** @type {Record<string, boolean>} */ ({}), lancer = /** @type {Record<string, (force: boolean) => any>} */ ({}); // lot 49-2 : dernier essai parti, essai affiché, échec sans rien à montrer, lecture à refaire
+  const essais = /** @type {Record<string, number>} */ ({}), affiches = /** @type {Record<string, number>} */ ({}), echecs = /** @type {Record<string, string>} */ ({}), lancer = /** @type {Record<string, (force: boolean) => any>} */ ({}); // lot 49-2 : dernier essai parti, essai affiché, échec du dernier essai, lecture à refaire
   const etats = {}; // parcours lu par entité et année : { _enCours } puis la réponse du serveur
   const TAG = { 'fait': 'tagg', 'à faire': 'tago', 'bloqué': 'tagr', 'à vérifier': 'tagv', 'en cours': 'tagv', 'plus tard': 'tagv bc-tard', 'sans objet': 'tagv bc-tard', 'attendu': 'tagv bc-tard' }; // D124 (relecture) : « attendu » gris // D119 (C2, T-2) : « sans objet » gris, comme « plus tard » // D115 (F5) : « plus tard » gris clair
   const cel = (ui, c) => (typeof c === 'number' && isFinite(c) ? ui.eur(c / 100) : '<span class="bc-av">à vérifier</span>');
@@ -353,19 +353,18 @@
   async function lireParcours(cle, s, an, ui, rendre, force) {
     const moi = essais[cle] = (essais[cle] || 0) + 1, options = /** @type {RequestInit} */ ({ credentials: 'same-origin', ...(force ? { cache: 'no-store' } : {}) });
     const base = `/api/compta-etat?s=${encodeURIComponent(s)}&vue=comptable${an ? '&an=' + encodeURIComponent(an) : ''}`;
-    let echec = '';
-    etats[cle] = { _enCours: true }; delete rates[cle];
+    etats[cle] = { _enCours: true }; delete echecs[cle];
     const dessiner = () => { const el = document.querySelector(`[data-bilan="${cle}"]`); if (el) el.innerHTML = rendre(etats[cle], ui, an); if (racine.ComptaGuetter) racine.ComptaGuetter(); };
     const copie = async () => {
       const rc = await fetch(base + '&copie=1', options);
       const jc = rc.ok ? await rc.json().catch(() => null) : null;
-      if (jc && !jc.copieAbsente && Array.isArray(jc.etapes) && !(etats[cle] && etats[cle].etapes)) { etats[cle] = { ...jc, _enCours: !echec, ...(echec ? { _echec: echec } : {}) }; delete rates[cle]; dessiner(); }
+      if (jc && !jc.copieAbsente && Array.isArray(jc.etapes) && !(etats[cle] && etats[cle].etapes)) { etats[cle] = { ...jc, _enCours: !echecs[cle], ...(echecs[cle] ? { _echec: echecs[cle] } : {}) }; dessiner(); } // copie arrivée après l'échec du dernier essai : sa date est dite
     };
-    const ratee = (/** @type {string} */ m, /** @type {boolean} */ dit) => {
+    const ratee = (/** @type {string} */ m) => {
       if (moi !== essais[cle] || affiches[cle]) return; // un essai plus récent tourne, ou une lecture bonne est à l'écran
-      echec = m;
-      if (etats[cle] && etats[cle].etapes) etats[cle] = { ...etats[cle], _enCours: false, ...(dit ? { _echec: m } : {}) };
-      else { etats[cle] = { erreur: m }; rates[cle] = true; setTimeout(() => { if (etats[cle] && etats[cle].erreur) delete etats[cle]; }, 0); } // réessayé à la prochaine ouverture
+      echecs[cle] = m;
+      if (etats[cle] && etats[cle].etapes) etats[cle] = { ...etats[cle], _enCours: false, _echec: m };
+      else { etats[cle] = { erreur: m }; setTimeout(() => { if (etats[cle] && etats[cle].erreur) delete etats[cle]; }, 0); } // réessayé à la prochaine ouverture
       dessiner();
     };
     const lue = copie().catch(() => { /* la lecture en direct suit */ });
@@ -374,16 +373,16 @@
       const r = await fetch(base, options);
       if (r.status === 401 && racine.ComptaSessionFinie) { racine.ComptaSessionFinie(); return; }
       const j = await r.json().catch(() => null);
-      if (!r.ok || !j || !Array.isArray(j.etapes)) ratee((j && (j.erreur || j.message)) || `Erreur ${r.status}`, true);
-      else if ((affiches[cle] || 0) <= moi) { affiches[cle] = moi; etats[cle] = j; delete rates[cle]; dessiner(); }
-    } catch { ratee('réseau indisponible', false); }
+      if (!r.ok || !j || !Array.isArray(j.etapes)) ratee((j && (j.erreur || j.message)) || `Erreur ${r.status}`);
+      else if ((affiches[cle] || 0) <= moi) { affiches[cle] = moi; etats[cle] = j; delete echecs[cle]; dessiner(); }
+    } catch { ratee('réseau indisponible'); }
   }
   /** Lot 49-2 : parcours à l'écran sans rien à montrer, pour la limite d'attente de compta.js : [clé, en échec ?]. */
   const aLEcran = () => [...document.querySelectorAll('[data-bilan]')].map((x) => String(/** @type {HTMLElement} */ (x).dataset.bilan)).filter((c) => lancer[c] && !(etats[c] && etats[c].etapes));
   const parcoursAttente = {
-    manques: () => aLEcran().map((c) => [`parcours|${c}`, !!rates[c]]),
+    manques: () => aLEcran().map((c) => [`parcours|${c}`, !!echecs[c]]),
     relancer: () => { for (const c of aLEcran()) lancer[c](true); },
-    oublier: () => { for (const c of Object.keys(etats)) if (!etats[c].etapes) delete etats[c]; }
+    oublier: () => { for (const x of [etats, affiches, echecs]) for (const c of Object.keys(x)) delete x[c]; } // reconnexion : tout est relu
   };
 
   /** Pages existantes par entité : [titre, sous-titre, adresse]. Sociétés : page /<id> (societe.html). D107 (K1) : mots simples. */
