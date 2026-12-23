@@ -8,8 +8,8 @@
 // Copie de sécurité dans le même OneDrive, pas un archivage légal. Cas : docs/lancements/LOT-74a-archive.json.
 import { createRequire } from 'node:module';
 import { dossierProfil } from './_config.js';
-import { nomArchive } from './_archive_nom.js';
-import { g, cheminApi, fetchEssais } from './_jsonsur.js';
+import { nomArchive, empreinteDuNom } from './_archive_nom.js';
+import { g, cheminApi } from './_jsonsur.js';
 import { lienFichier } from './_onedrive_lien.js';
 import { piecesDeLAnnee } from './_compta_base.js';
 import { depotSupabase } from './_pieces.js';
@@ -28,8 +28,35 @@ const CODES = ['aucune-piece', 'liens-absents', 'dossier-partage', 'liste-incomp
 /** @param {any} e @returns {string} */
 const codeDe = (e) => (e instanceof Arret && CODES.includes(e.message) ? e.message : e && e.reconnect ? 'acces-refuse' : 'injoignable');
 
+const dormirVrai = (/** @type {number} */ ms) => new Promise((ok) => setTimeout(ok, ms));
+/** POST Graph : 3 essais sur 429 et 5xx (sauf stockage plein), avec l'attente demandée (10 s au plus)
+ * @param {string} at @param {string} url @param {any} corps @param {(ms: number) => Promise<any>} dormir @returns {Promise<Response>} */
+async function poster(at, url, corps, dormir) {
+  for (let essai = 1; ; essai++) {
+    const r = await fetch(G + url, { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+    if (essai >= 3 || r.status === 507 || (r.status !== 429 && r.status < 500)) return r;
+    const s = Number(r.headers.get('retry-after'));
+    await dormir(s > 0 ? Math.min(s * 1000, 10000) : essai * 600);
+  }
+}
+
+/** un passage demande un lien par fichier : la base n'est relue qu'à chaque « etat », sinon gardée 5 minutes en mémoire
+ * @type {WeakMap<object, { an: number, le: number, v: Promise<any> }>} */
+const GARDEES = new WeakMap();
+const GARDE_MS = 300000;
+/** @type {any} */ let depotCommun = null;
+const depotParDefaut = () => (depotCommun ||= depotSupabase());
+/** @param {any} depot @param {number} an @param {boolean} [relire] @returns {ReturnType<typeof lirePieces>} */
+function piecesNotees(depot, an, relire = false) {
+  const a = GARDEES.get(depot);
+  if (!relire && a && a.an === an && Date.now() - a.le < GARDE_MS) return a.v;
+  const v = lirePieces(depot, an);
+  GARDEES.set(depot, { an, le: Date.now(), v });
+  v.catch(() => GARDEES.delete(depot)); // une lecture ratée n'est jamais gardée
+  return v;
+}
 /** pièces notées de l'exercice : empreinte → fichiers d'origine (tous gardés) @param {any} depot @param {number} an */
-async function piecesNotees(depot, an) {
+async function lirePieces(depot, an) {
   const pieces = await piecesDeLAnnee(depot, an, null, { notees: true });
   if (!pieces.length) throw new Arret('aucune-piece');
   /** @type {Map<string, Map<string, string>>} */ const parSha = new Map();
@@ -41,33 +68,36 @@ async function piecesNotees(depot, an) {
   }
   return { pieces, parSha, sans: sans.size };
 }
-/** nom de la copie : extension du premier original, toujours le même (ids triés) @param {string} sha @param {Map<string, string>} sources */
+/** nom d'une nouvelle copie : extension du premier original ; une copie présente se reconnaît à son empreinte, pas à son extension @param {string} sha @param {Map<string, string>} sources */
 const nomDe = (sha, sources) => nomArchive(sha, sources.get([...sources.keys()].sort()[0]));
 
-/** dossier d'archive de l'exercice : { id, disque } ou null s'il n'existe pas ; partagé = arrêt @param {string} at @param {number} an */
+/** dossier d'archive de l'exercice : { id, disque } ou null s'il n'existe pas ; lui ou un dossier parent partagé = arrêt
+ * @param {string} at @param {number} an */
 async function dossierArchive(at, an) {
-  const d = await g(at, `${cheminApi(dossierDe(an))}?$select=id,folder,shared,parentReference`);
+  const noms = dossierDe(an).split('/');
+  const niveaux = await Promise.all(noms.map((_, i) => g(at, `${cheminApi(noms.slice(0, i + 1).join('/'))}?$select=id,folder,shared,parentReference`)));
+  if (niveaux.some((x) => x && x.shared)) throw new Arret('dossier-partage');
+  const d = niveaux[niveaux.length - 1];
   if (!d) return null;
-  if (d.shared) throw new Arret('dossier-partage');
   return { id: String(d.id), disque: d.parentReference && d.parentReference.driveId };
 }
-/** copies présentes, par nom ; une page manquante = arrêt, jamais une liste partielle @param {string} at @param {string} id */
+/** copies présentes, par empreinte écrite dans leur nom ; une page manquante = arrêt, jamais une liste partielle @param {string} at @param {string} id */
 async function listerCopies(at, id) {
   /** @type {Map<string, { id: string, taille: number, quickXor: string | null }>} */ const out = new Map();
   let url = `/me/drive/items/${encodeURIComponent(id)}/children?$select=id,name,size,file&$top=200`;
   while (url) {
     const r = await g(at, url);
     if (!r || !Array.isArray(r.value)) throw new Arret('liste-incomplete');
-    for (const f of r.value) if (f.file) out.set(String(f.name), { id: String(f.id), taille: f.size, quickXor: (f.file.hashes && f.file.hashes.quickXorHash) || null });
+    for (const f of r.value) { const sha = f.file && empreinteDuNom(f.name); if (sha) out.set(sha, { id: String(f.id), taille: f.size, quickXor: (f.file.hashes && f.file.hashes.quickXorHash) || null }); }
     url = r['@odata.nextLink'] || '';
   }
   return out;
 }
-/** crée le dossier, niveau par niveau ; un niveau déjà là (409) est gardé @param {string} at @param {number} an */
-async function creerDossier(at, an) {
+/** crée le dossier, niveau par niveau ; un niveau déjà là (409) est gardé @param {string} at @param {number} an @param {(ms: number) => Promise<any>} dormir */
+async function creerDossier(at, an, dormir) {
   let parent = '';
   for (const nom of dossierDe(an).split('/')) {
-    const r = await fetchEssais(`${G}${parent ? cheminApi(parent) + ':' : '/me/drive/root'}/children`, { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nom, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) });
+    const r = await poster(at, `${parent ? cheminApi(parent) + ':' : '/me/drive/root'}/children`, { name: nom, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }, dormir);
     if (!r.ok && r.status !== 409) throw new Arret('dossier-non-cree');
     parent += (parent ? '/' : '') + nom;
   }
@@ -80,7 +110,7 @@ async function creerDossier(at, an) {
  * Lien temporaire de l'original (rang : 1er, 2e… endroit où ce contenu est rangé) ou de la copie. Erreurs : codes fixes.
  * @param {string | null} quoi @param {string | null} sha @param {number} an @param {{ at: string, depot?: any, rang?: number }} d
  */
-export async function lienArchive(quoi, sha, an, { at, depot = depotSupabase(), rang = 0 }) {
+export async function lienArchive(quoi, sha, an, { at, depot = depotParDefaut(), rang = 0 }) {
   if (!annee(an) || !SHA.test(String(sha)) || !['original', 'copie'].includes(String(quoi)) || !Number.isInteger(rang) || rang < 0) return { ok: false, erreur: 'demande-illisible' };
   try {
     const sources = (await piecesNotees(depot, an)).parSha.get(String(sha));
@@ -90,7 +120,7 @@ export async function lienArchive(quoi, sha, an, { at, depot = depotSupabase(), 
       id = [...sources.keys()].sort()[rang];
       if (!id) return { ok: false, erreur: 'plus-de-source' };
     } else {
-      const d = await dossierArchive(at, an), c = d && (await listerCopies(at, d.id)).get(nomDe(String(sha), sources));
+      const d = await dossierArchive(at, an), c = d && (await listerCopies(at, d.id)).get(String(sha));
       if (!c) return { ok: false, erreur: 'introuvable' };
       id = c.id;
     }
@@ -100,13 +130,13 @@ export async function lienArchive(quoi, sha, an, { at, depot = depotSupabase(), 
   } catch (e) { return { ok: false, erreur: codeDe(e) }; }
 }
 
-/** @param {any} corps @param {number} an @param {{ at: string, depot?: any, maintenant?: () => string }} d @returns {Promise<any>} */
-export async function repondreArchive(corps, an, { at, depot = depotSupabase(), maintenant = () => new Date().toISOString() }) {
+/** @param {any} corps @param {number} an @param {{ at: string, depot?: any, maintenant?: () => string, dormir?: (ms: number) => Promise<any> }} d @returns {Promise<any>} */
+export async function repondreArchive(corps, an, { at, depot = depotParDefaut(), maintenant = () => new Date().toISOString(), dormir = dormirVrai }) {
   if (!annee(an) || !corps || !['etat', 'copier', 'noter'].includes(corps.mode)) return { ok: false, code: 'demande-illisible' };
   try {
-    const { pieces, parSha, sans } = await piecesNotees(depot, an);
+    const { pieces, parSha, sans } = await piecesNotees(depot, an, corps.mode === 'etat');
     if (corps.mode === 'etat') return await etat({ at, depot, an, pieces, parSha, sans });
-    if (corps.mode === 'copier') return await copier({ at, an, parSha, demande: corps });
+    if (corps.mode === 'copier') return await copier({ at, an, parSha, demande: corps, dormir });
     return await noter({ at, depot, an, parSha, copies: corps.copies, maintenant });
   } catch (e) { return { ok: false, code: codeDe(e) }; }
 }
@@ -120,15 +150,14 @@ async function etat({ at, depot, an, pieces, parSha, sans }) {
   // même règle que compta/preuves/raisons.js › relie : ligne de banque OU compte rendu de gérant
   const liees = new Set(l.liens.filter((/** @type {any} */ x) => x && (x.ligne || x.gerant)).map((/** @type {any} */ x) => String(x.piece)));
   return { ok: true, pieces: pieces.length, liees: liees.size, lieesSansPiece: [...liees].filter((c) => !cles.has(c)).length, sansEmpreinte: sans,
-    fichiers: [...parSha].map(([sha, s]) => ({ sha, copie: copies.has(nomDe(sha, s)), notee: Object.hasOwn(notees, sha) })) };
+    fichiers: [...parSha.keys()].map((sha) => ({ sha, copie: copies.has(sha), notee: Object.hasOwn(notees, sha) })) };
 }
 
 /** demande à OneDrive la copie d'un original que le robot vient de relire ; différée : 202 ne prouve rien
- * @param {{ at: string, an: number, parSha: Map<string, Map<string, string>>, demande: any }} p */
-async function copier({ at, an, parSha, demande }) {
+ * @param {{ at: string, an: number, parSha: Map<string, Map<string, string>>, demande: any, dormir: (ms: number) => Promise<any> }} p */
+async function copier({ at, an, parSha, demande, dormir }) {
   const sources = parSha.get(String(demande.sha));
   if (!sources) return { ok: false, code: 'empreinte-inconnue' };
-  const nom = nomDe(String(demande.sha), sources);
   let id = '', sansXor = false;
   for (const s of [...sources.keys()].sort()) {
     const m = await g(at, `/me/drive/items/${encodeURIComponent(s)}?$select=id,size,file`);
@@ -138,10 +167,10 @@ async function copier({ at, an, parSha, demande }) {
     if (x === demande.quickXor) { id = s; break; }
   }
   if (!id) return { ok: false, code: sansXor ? 'sans-empreinte-microsoft' : 'original-change' };
-  const d = (await dossierArchive(at, an)) || (await creerDossier(at, an));
-  if ((await listerCopies(at, d.id)).has(nom)) return { ok: true, deja: true };
-  const r = await fetchEssais(`${G}/me/drive/items/${encodeURIComponent(id)}/copy?@microsoft.graph.conflictBehavior=fail`, { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: nom, parentReference: { id: d.id, ...(d.disque ? { driveId: d.disque } : {}) } }) });
+  const d = (await dossierArchive(at, an)) || (await creerDossier(at, an, dormir));
+  if ((await listerCopies(at, d.id)).has(String(demande.sha))) return { ok: true, deja: true };
+  const r = await poster(at, `/me/drive/items/${encodeURIComponent(id)}/copy?@microsoft.graph.conflictBehavior=fail`,
+    { name: nomDe(String(demande.sha), sources), parentReference: { id: d.id, ...(d.disque ? { driveId: d.disque } : {}) } }, dormir);
   if (r.ok) return { ok: true };
   return { ok: false, code: r.status === 507 ? 'stockage-plein' : r.status === 401 || r.status === 403 ? 'acces-refuse' : 'injoignable' };
 }
@@ -151,7 +180,7 @@ async function copier({ at, an, parSha, demande }) {
 async function noter({ at, depot, an, parSha, copies, maintenant }) {
   const d = await dossierArchive(at, an), la = d ? await listerCopies(at, d.id) : new Map();
   const liste = Array.isArray(copies) ? copies : [];
-  const conforme = (/** @type {any} */ c) => { const s = c && parSha.get(String(c.sha)), f = s && la.get(nomDe(String(c.sha), s)); return !!f && !!f.quickXor && f.taille === c.taille && f.quickXor === c.quickXor; };
+  const conforme = (/** @type {any} */ c) => { const f = c && parSha.has(String(c.sha)) && la.get(String(c.sha)); return !!f && !!f.quickXor && f.taille === c.taille && f.quickXor === c.quickXor; };
   if (!liste.length || !liste.every(conforme)) return { ok: false, code: 'copie-non-conforme' };
   const reg = (await depot.etatLire(cleArchive(an))) || {}, avant = reg.copies || {}, le = maintenant();
   const nouvelles = liste.filter((/** @type {any} */ c) => !Object.hasOwn(avant, c.sha));

@@ -52,7 +52,7 @@ function fauxOneDrive({ retard = 0, partage = false, statutCopie = 202, pageCass
       return rep(200, { value: [...f.values()].filter((x) => x.dossier === r[1]).map(fiche) });
     }
     if ((r = /\/items\/([^/?]+)/.exec(u))) { const x = f.get(r[1]); return x ? rep(200, fiche(x)) : rep(404, {}); }
-    if ((r = /\/root:\/([^?]+?)(\?|$)/.exec(u))) { const id = dossiers.get(r[1]); return id ? rep(200, { id, name: r[1], folder: {}, parentReference: { driveId: 'D' }, ...(partage ? { shared: { scope: 'users' } } : {}) }) : rep(404, {}); }
+    if ((r = /\/root:\/([^?]+?)(\?|$)/.exec(u))) { const id = dossiers.get(r[1]); return id ? rep(200, { id, name: r[1], folder: {}, parentReference: { driveId: 'D' }, ...(partage === true || partage === r[1] ? { shared: { scope: 'users' } } : {}) }) : rep(404, {}); }
     throw new Error('appel imprévu ' + m + ' ' + u);
   };
   return od;
@@ -70,10 +70,10 @@ async function base(pieces, { liens } = {}) {
   return depot;
 }
 /** passage complet : vrai robot, vraie appli, faux OneDrive */
-async function passage(depot, { avant = async () => {} } = {}) {
+async function passage(depot, { avant = async () => {}, surcharge = () => undefined } = {}) {
   const lignes = [], compte = nouveauCompte();
   const post = async (q, corps) => { await avant(corps); return repondreArchive(corps, AN, { depot, at: 'jeton', maintenant: () => '2031-06-01T00:00:00Z' }); };
-  const appel = async (q, corps) => corps ? post(q, corps) : prendreFichier(q, { compte, dormir: async () => {}, masquer: () => {}, demander: async (x) => { const u = new URLSearchParams(x); return lienArchive(u.get('quoi'), u.get('sha'), AN, { depot, at: 'jeton', rang: Number(u.get('rang') || 0) }); } });
+  const appel = async (q, corps) => corps ? surcharge(corps) || post(q, corps) : prendreFichier(q, { compte, dormir: async () => {}, masquer: () => {}, demander: async (x) => { const u = new URLSearchParams(x); return lienArchive(u.get('quoi'), u.get('sha'), AN, { depot, at: 'jeton', rang: Number(u.get('rang') || 0) }); } });
   const code = await archiver(AN, { appel, log: (m) => lignes.push(m), dormir: async () => {} });
   return { code, journal: lignes.join('\n') };
 }
@@ -155,6 +155,40 @@ test('74a-10 : dossier partagé, liste incomplète → arrêt avant toute copie,
   r = await passage(await base([{ id: 'a', texte: 'x' }]));
   assert.equal(r.code, 1); assert.match(r.journal, /liste-incomplete/); assert.equal(o2.copies().length, 0);
 });
+test('74a-10 bis : un dossier parent partagé arrête aussi, même quand le dossier de l\'exercice vient d\'être créé', async () => {
+  for (const p of ['00 - Claude', '00 - Claude/Archive des pièces']) {
+    const od = fauxOneDrive({ partage: p }); od.ajouter('a', 'x');
+    const r = await passage(await base([{ id: 'a', texte: 'x' }]));
+    assert.equal(r.code, 1); assert.match(r.journal, /dossier-partage/, p); assert.equal(od.copies().length, 0, p);
+  }
+});
+test('74a-10 ter : copie déjà là au moment de la demande → aucune deuxième demande ; attente demandée par OneDrive suivie', async () => {
+  const od = fauxOneDrive(); od.ajouter('a', 'x'); const depot = await base([{ id: 'a', texte: 'x' }]);
+  await passage(depot); od.appels.length = 0;
+  const o = Buffer.from('x'), demande = { mode: 'copier', sha: sha('x'), taille: 1, quickXor: quickXorHash(o) };
+  assert.deepEqual(await repondreArchive(demande, AN, { depot, at: 'j' }), { ok: true, deja: true });
+  assert.ok(!od.appels.some((x) => /\/copy/.test(x)));
+  od.f.delete(od.copies()[0].id);
+  const f = globalThis.fetch, attentes = []; let n = 0;
+  globalThis.fetch = async (u, i) => (/\/copy/.test(String(u)) && n++ === 0 ? new Response('{}', { status: 429, headers: { 'retry-after': '3' } }) : f(u, i));
+  assert.deepEqual(await repondreArchive(demande, AN, { depot, at: 'j', dormir: async (ms) => { attentes.push(ms); } }), { ok: true });
+  assert.deepEqual(attentes, [3000]);
+});
+test('74a-11 bis : note refusée ou liste de copies raccourcie en route → rouge', async () => {
+  const od = fauxOneDrive(); od.ajouter('a', 'x');
+  let r = await passage(await base([{ id: 'a', texte: 'x' }]), { surcharge: (c) => (c.mode === 'noter' ? { ok: false, code: 'note-non-relue' } : undefined) });
+  assert.equal(r.code, 1); assert.match(r.journal, /non notée 1/);
+  const vide = async (q, c) => (c && c.mode === 'etat' ? { ok: true, pieces: 2, liees: 2, lieesSansPiece: 0, sansEmpreinte: 0, fichiers: [{ sha: sha('x'), copie: true, notee: true }, { sha: sha('x'), copie: true, notee: true }] } : c ? { ok: true } : { ok: true, empreinte: sha('x'), contenu: Buffer.from('x').toString('base64') });
+  const l = []; const code = await archiver(AN, { appel: vide, log: (m) => l.push(m), dormir: async () => {} });
+  assert.equal(code, 1); assert.doesNotMatch(l.join('\n'), /, 0 écart/);
+});
+test('74a-11 ter : la base n\'est relue qu\'à chaque état, pas pour chaque fichier', async () => {
+  const od = fauxOneDrive(), ids = ['a', 'b', 'c', 'd', 'e', 'f']; for (const i of ids) od.ajouter(i, 'contenu ' + i);
+  const depot = await base(ids.map((i) => ({ id: i, texte: 'contenu ' + i })));
+  let lectures = 0, etats = 0; const p = depot.etatPrefixe.bind(depot); depot.etatPrefixe = async (x) => { if (x.startsWith('base-pieces:lmnp')) lectures++; return p(x); };
+  assert.equal((await passage(depot, { avant: async (c) => { if (c.mode === 'etat') etats++; } })).code, 0);
+  assert.equal(lectures, etats);
+});
 test('74a-11 : aucune pièce, liens absents ou vides, fichier sans empreinte, pièce liée absente de la base → rouge', async () => {
   fauxOneDrive();
   assert.match((await passage(depotMemoire())).journal, /aucune-piece/);
@@ -203,6 +237,7 @@ test('74a-15 : une copie d\'archive est écartée partout, un vrai fichier « ar
   assert.equal(lire('api/_chercher.js').match(/!estCopieArchive\(x\.name\)/g)?.length, 2);
   assert.equal(lire('api/_chercher.js').match(/\/search\(q=/g)?.length, 2);
   assert.match(lire('api/_compta.js'), /x\.file && !estCopieArchive\(x\.name\)/);
+  assert.match(lire('api/_compta_intermediaires.js'), /if \(x\.file && estCopieArchive\(x\.name\)\) continue;/);
   assert.match(lire('api/_lmnp.js'), /it\.file && !estCopieArchive\(it\.name\)/);
   assert.match(lire('pc/scans-vers-qg.py'), /\^archive-\[0-9a-f\]\{64\}\\\.\[a-z0-9\]\{1,5\}\$/);
 });
