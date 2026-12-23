@@ -131,7 +131,7 @@ test('rangement : codes et nombres seulement, aucun compte, tiers, libellé ni m
 test('journal refait : ancien résultat remplacé ; résultat abîmé en base : réécrit', async () => {
   const b = await base(); await lancer(b); const v = structuredClone(await lu(b)); v.forme.erreurs = { x: 1 }; await b.depot.etatEcrire(CLE_FORME('FCI', AN), v);
   assert.equal((await lancer(b)).deja, false); assert.deepEqual((await lu(b)).forme.erreurs, { 'libelle-a-verifier': 1 }); // 401000 : autre numéro chez le cabinet (config réelle de la société)
-  assert.match((await lu(b)).sources.journal, /^jeu:journal-fci:/); await lancer(b, { siren: '111111111' }); assert.equal((await lancer(b)).deja, false); // réglage changé = recalculé
+  assert.match((await lu(b)).sources.journal, /^jeu:journal-fci:/); assert.match((await lu(b)).sources.fec_avant, /^jeu:fec-fci:/); await lancer(b, { siren: '111111111' }); assert.equal((await lancer(b)).deja, false); // réglage changé = recalculé
   const c = await base({ journal: null }); await c.depot.etatEcrire(CLE_FORME('FCI', AN), v); await jeu(c.faits, 'journal-fci', AN, { ...JOURNAL(), ecritures: JOURNAL().ecritures.slice(0, 2) });
   assert.equal((await lancer(c)).lignes, 4); assert.equal((await lu(c)).forme.lignes, 4);
 });
@@ -145,6 +145,7 @@ test('pannes : journal absent, illisible, FEC d\'avant absent ou vide, lecture e
   const perdu = (mot) => ({ ...b.faits, jeuActif: async (m, a) => { if (m === mot) throw new Error(`fin x : jeu ${m} introuvable`); return vrai(m, a); } });
   assert.equal((await lancer(b, { faits: { ...b.faits, jeuActif: async () => { throw new Error('délai dépassé'); } } })).code, 'lecture-ratee'); assert.ok((await lu(b)).forme); // ancien gardé
   assert.equal((await lancer(b, { faits: perdu('fec-fci') })).code, 'fec-avant-illisible'); assert.equal((await lu(b)).forme, undefined);
+  const neuve = await base({ journal: null }); assert.equal((await lancer(neuve, { faits: { ...neuve.faits, jeuActif: async (m) => { if (/^journal/.test(m)) throw new Error('fin x : jeu y introuvable'); return null; } } })).code, 'journal-illisible'); // premier passage, jeu déclaré mais perdu
   await lancer(b); assert.equal((await lancer(b, { faits: perdu('journal-fci') })).code, 'journal-illisible'); assert.equal((await lu(b)).forme, undefined);
   b = await base({ avant: [] }); assert.equal((await lancer(b)).code, 'fec-avant-illisible');
   b = await base({ avant: null }); assert.equal((await lancer(b)).erreurs['compte-sans-libelle'], 5);
@@ -164,8 +165,9 @@ test('robot : une ligne par société, erreurs de forme non bloquantes, panne = 
   let [c, t] = await dit(bon); assert.equal(c, 0); assert.match(t, /forme seulement, ne prouve aucun montant.*forme-en-erreur, 3 écritures, 6 lignes ; erreurs : libelle-ambigu 1 ; alertes : aucune.*non transmissible.*déjà rangé/);
   [c, t] = await dit({ ...bon, erreurs: { 'M. ZORGLUB': 1, ok: 'ZORGLUB' } }); assert.doesNotMatch(t, /ZORGLUB/);
   assert.deepEqual(await dit({ ok: true, code: 'journal-absent' }), [0, `forme du FEC FCI ${AN} : aucun journal rangé, sautée`]);
-  for (const x of [null, {}, { ok: true }, { ok: true, statut: 'forme-brouillard' }, { ...bon, statut: 'forme-brouillard' }, { ...bon, erreurs: {} }, { ...bon, lignes: null }, { ...bon, statut: 'ZORGLUB' }, new Error('x'), { ok: false, code: 'M. ZORGLUB' }, { ok: false, code: 'journal-illisible' }]) { [c, t] = await dit(x); assert.equal(c, 1); assert.match(t, /^::error::/); assert.doesNotMatch(t, /ZORGLUB/); }
+  for (const x of [null, {}, { ok: true }, { ok: true, statut: 'forme-brouillard' }, { ...bon, statut: 'forme-brouillard' }, { ...bon, erreurs: {} }, { ...bon, lignes: null }, { ...bon, ecritures: null }, { ...bon, dits: undefined }, { ...bon, alertes: null }, { ...bon, statut: 'ZORGLUB' }, new Error('x'), { ok: false, code: 'M. ZORGLUB' }, { ok: false, code: 'journal-illisible' }]) { [c, t] = await dit(x); assert.equal(c, 1); assert.match(t, /^::error::/); assert.doesNotMatch(t, /ZORGLUB/); }
   const ref = (w) => `x/y/.github/workflows/${w}@refs/heads/main`; assert.equal(opAutorisee('formefec', ref('compta-journal.yml')), true); assert.equal(opAutorisee('formefec', ref('compta-classement.yml')), false);
+  assert.match(readFileSync('compta/preuves/charger.mjs', 'utf8'), /const relancable = [^\n]*\|formefec\|/); // rejouable après une coupure
   const route = readFileSync('api/compta.js', 'utf8'); assert.match(route, /\n    if \(op === 'formefec' && req\.method === 'POST'\) return send\(res, 200, await \(await import\('\.\/_compta_fec_forme\.js'\)\)\.rangerFormeFec\(Number\(u\.get\('an'\)\), String\(u\.get\('entite'\) \|\| ''\)\)\)/); assert.match(route, /'liasseentite', 'formefec',/);
   const s = readFileSync('compta/preuves/pieces-entite.mjs', 'utf8'), i = s.indexOf('c = Math.max(c, await formeFec('); assert.ok(i > s.indexOf('op=journalentite&') && i < s.indexOf('op=liasseentite&'));
 });
