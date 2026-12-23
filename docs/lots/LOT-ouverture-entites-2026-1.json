@@ -1,0 +1,187 @@
+{
+ "lot": "ouverture-entites-2026-1",
+ "objet": "Ouverture 2026 de FCI et de Chelsy tirée du grand livre du cabinet 2025, comparée au bilan de la plaquette, rangée en base",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a2bd99084801ac18f",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "8bb7c456e7a4a695e90f51b1047494a1ace26143",
+ "relu": "27d4e89e06922eb6b1ab5428e0bec3c18f09a95b",
+ "rapport": "docs/lots/LOT-ouverture-entites-2026-1-relecture.md",
+ "rapport_sha256": "e1124fc1e0fc79fc22ff7e1492dfb4030baafdeb2824f961e269c3ab75cdb9fa",
+ "regles_comptables": "aucune : bilan d'ouverture = bilan de clôture avant répartition (PCG art. 112-2), règle et moteur déjà en place ; seule la source des soldes est nouvelle",
+ "fin": {
+  "points": [
+   {
+    "demande": "Ouverture 2026 de FCI et de Chelsy, dont le FEC 2025 n'a jamais été reçu : tirée d'une pièce qui imprime les soldes par compte (grand livre du cabinet 2025), puis comparée au bilan 2025 (coordinateur, 23/12/2026)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré », « plaquette », « rangement »"
+   },
+   {
+    "demande": "Statut distinct de « prouvé » ; la preuve du dépôt du bilan n'est pas trouvée : ne jamais écrire « déposé »",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « message public » : dépôt toujours « non-prouve » ; recherche du 23/12/2026 sans résultat"
+   },
+   {
+    "demande": "Dans ce lot : calculer, contrôler et ranger. Le journal 2026 s'en servira dans un lot suivant, avant le 30/04/2027",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « rangement » et « robot » ; aucun lecteur de la clé dans ce lot"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Chelsy 2025 : grand livre équilibré, un collectif fournisseurs et ses deux tiers",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » ; essai hors dépôt sur les vrais soldes : 16 cases égales, 0 écart ; à revoir en ligne"
+   },
+   {
+    "cas": "FCI 2025 : deux collectifs (fournisseurs, clients), neuf tiers dont un soldé",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette » ; essai hors dépôt : 27 cases égales, 0 écart ; la plaquette a en fait 31 cases illisibles (toutes comptées depuis la relecture), pas 3 : la fiche ne comptait que celles où l'appli a un montant ou une règle"
+   },
+   {
+    "cas": "Le grand livre imprime le collectif (40, 41) ET chaque tiers : deux fois le même argent",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » et « collectif et tiers »"
+   },
+   {
+    "cas": "Tiers dont le collectif n'est pas connu, ou collectif sans tiers",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « collectif et tiers » et « branchement »"
+   },
+   {
+    "cas": "Deux tiers de sens contraires (un client créditeur, un fournisseur débiteur)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « tiers de sens contraires »"
+   },
+   {
+    "cas": "Comptes 6 et 7 encore ouverts au grand livre",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » et « perte »"
+   },
+   {
+    "cas": "Résultat d'un exercice plus ancien encore au 12x",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « perte : 129000 ; ancien résultat »"
+   },
+   {
+    "cas": "Compte au solde nul",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » (tiers soldé absent)"
+   },
+   {
+    "cas": "Grand livre dont un total est refusé, imprimé deux fois ou illisible (a_prouver non vide)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre illisible »"
+   },
+   {
+    "cas": "Total d'un compte lu mais ses écritures ne donnent pas ce total, ou aucune écriture lue",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « écritures d'un compte repris »"
+   },
+   {
+    "cas": "Grand livre déséquilibré, ou solde différent de débit moins crédit, ou montant non entier",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre illisible »"
+   },
+   {
+    "cas": "Compte hors classes 1 à 7 (8 : engagements, 9 : analytique)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « collectif et tiers » (801000, 900000)"
+   },
+   {
+    "cas": "Plaquette absente ou page du bilan bloquée à la lecture (rien ne verrait alors un grand livre sans à-nouveaux, équilibré mais faux)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette »"
+   },
+   {
+    "cas": "Une case différente de la plaquette",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette » et « sources refaites »"
+   },
+   {
+    "cas": "Case de la plaquette non lue alors que le total qui la contient est égal (cas réel FCI)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette » (onze cases illisibles une à une)"
+   },
+   {
+    "cas": "Compte de bilan sans case dans la config",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette » (181000)"
+   },
+   {
+    "cas": "Case que le calcul ne compare pas, avec un montant d'un côté",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette » (068 et 195)"
+   },
+   {
+    "cas": "Toutes les cases à zéro ou aucune case comparée",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « plaquette » (aucune case jugée)"
+   },
+   {
+    "cas": "Bilan déposé : aucun accusé trouvé",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » et « message public »"
+   },
+   {
+    "cas": "Grand livre et plaquette faits par le même cabinet",
+    "fait": true,
+    "preuve": "champ « note » de compta/preuves/ouverture-entite.js ; tests/ouverture-entite.test.js : « grand livre équilibré » (aucun « prouve » ni « déposé »)"
+   },
+   {
+    "cas": "Le FEC 2025 arrive un jour (jeu fec-<société> 2025)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « rangement »"
+   },
+   {
+    "cas": "Grand livre ou plaquette refaits depuis",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « sources refaites »"
+   },
+   {
+    "cas": "Second passage sans changement",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « rangement » (aucune écriture)"
+   },
+   {
+    "cas": "Clé changée à la main",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « sources refaites » et « plaquette introuvable »"
+   },
+   {
+    "cas": "Exercice 2025 comme N : clé 2026 ; exercice 2026 en 2027 : clé 2027",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « rangement » (2031 donne 2032) et « pannes » (société inconnue)"
+   },
+   {
+    "cas": "Exercice pas encore à juger (passages 2026 d'aujourd'hui)",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « robot » (exercice pas à juger)"
+   },
+   {
+    "cas": "Grand livre ou plaquette en erreur dans le même passage",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « robot » (étape sautée, journal suivant)"
+   },
+   {
+    "cas": "Moteur aNouveauxDuFec : il pose « prouve » sur chaque ligne",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » (aucun « prouve » dans la clé)"
+   },
+   {
+    "cas": "Cases égales parce que vides des deux côtés",
+    "fait": true,
+    "preuve": "tests/ouverture-entite.test.js : « grand livre équilibré » (compteur à zéro à part)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/ouverture-entite.test.js : « message public » et « plaquette introuvable ou de forme inattendue »",
+   "service_sature": "tests/ouverture-entite.test.js : « pannes » (lecture coupée, écriture refusée ou perdue) et « robot » (coupure)",
+   "donnee_absente": "tests/ouverture-entite.test.js : « données absentes »"
+  },
+  "tests": "suite complète le 23/12/2026 sur le premier commit : 7 976 réussis, 0 échec, 7 tests .mjs à 0 erreur ; après les corrections : 983 tests voisins, 0 échec, eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert ; la clé base-ouverture-<société>:<an> n'est lue par rien",
+  "controle_en_ligne": "à faire après la mise en ligne : Journal de banque 2025 pour FCI puis Chelsy ; une ligne d'ouverture et une clé par société, 0 écart ; journaux et liasses 2025 inchangés"
+ }
+}
