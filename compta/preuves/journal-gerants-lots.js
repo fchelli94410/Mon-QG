@@ -39,9 +39,9 @@ function lireMois(periode, ls, r, douteux, fins) {
 }
 
 /**
- * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, virements: any[],
+ * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, virements: any[], douteux: any[],
  *   fins: Map<string, number>, imprimes: any[] }} e
- *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot
+ *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; douteux : lignes du gérant pas encore classées, candidates mais jamais rapprochées ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot
  * @returns {{ od: any[], resume: any, montant: number, complet: boolean }} montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
  */
 export function partsAutresLots(e) {
@@ -56,8 +56,8 @@ export function partsAutresLots(e) {
   const convient = (/** @type {any} */ m, /** @type {any} */ u) => m.total !== null && u.montant === m.total && u.date >= `${m.periode}-01` && u.date <= plusJours(String(finDeMois(m.periode)), r.delai_jours);
   /** @type {any[]} */ const od = [];
   for (const m of mois) {
-    const us = e.virements.filter((u) => convient(m, u)), u = us.length === 1 && mois.filter((x) => convient(x, us[0])).length === 1 ? us[0] : null;
-    const raison = m.raison || (!us.length ? 'aucun virement égal en banque dans la fenêtre du mois' : !u ? 'plusieurs virements ou récapitulatifs possibles' : null);
+    const us = [...e.virements, ...e.douteux].filter((u) => convient(m, u)), u = us.length === 1 && mois.filter((x) => convient(x, us[0])).length === 1 ? us[0] : null;
+    const raison = m.raison || (!us.length ? 'aucun virement égal en banque dans la fenêtre du mois' : !u ? 'plusieurs virements ou récapitulatifs possibles' : e.douteux.includes(u) || u.journal_ok !== true ? 'virement à prouver dans le classement' : null);
     if (raison) { resume.restes.push({ periode: m.periode, montant: m.total, raison }); continue; }
     m.virement = u; resume.rapproches += 1;
     const part = /** @type {number} */ (m.total) - /** @type {number} */ (m.lot);

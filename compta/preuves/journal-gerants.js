@@ -69,7 +69,7 @@ function banqueDe(id, e) {
   // compte et bien d'un débit : ceux du classement, sinon ceux de sa règle (le compte d'une ligne reliée à une pièce est choisi plus tard)
   const parRegle = new Map(REGLES.map((/** @type {any} */ r) => [r.id, { ...r.categorie, ...((r.categorie || {}).lmnp || {}) }]));
   const debits = us.filter((/** @type {any} */ u) => u.montant < 0).map((/** @type {any} */ u) => ({ compte: String(u.pcg || (parRegle.get(u.regle) || {}).compte || ''), bien: u.bien || (parRegle.get(u.regle) || {}).bien || null }));
-  return { debits, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
+  return { debits, gerant: us.filter((/** @type {any} */ u) => u.type === 'intermediaire' && u.statut === 'classee' && regles.has(u.regle)), douteux: us.filter((/** @type {any} */ u) => u.statut !== 'classee' && regles.has(u.regle)), charges: us.filter((/** @type {any} */ u) => u.montant < 0 && (/^6/.test(String(u.pcg)) || liees.has(String(u.id)))) };
 }
 
 /** pourquoi la famille entière ne peut pas être écrite, ou null @param {string} id @param {any} e */
@@ -223,7 +223,7 @@ function famille(id, e) {
   if (s.ecarts.length) incomplet(`soldes imprimés qui ne se suivent pas : ${s.ecarts.length}`);
   if (g.autres_lots !== false) {
     // part des autres lots (lot A77k) : écrite mois par mois ; solde attendu seulement si les 12 mois sont rapprochés et si le lot n'a rien d'ouvert au 1er janvier
-    const p = g.recapitulatif ? partsAutresLots({ an, id, recapitulatif: g.recapitulatif, jeu: (e.jeux || {})[g.recapitulatif.jeu] || null, compte: e.comptes[id], exploitant: String(e.exploitant || ''), journal: JOURNAL_OD, virements: bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)), fins: s.fins, imprimes: s.virements }) : null;
+    const p = g.recapitulatif ? partsAutresLots({ an, id, recapitulatif: g.recapitulatif, jeu: (e.jeux || {})[g.recapitulatif.jeu] || null, compte: e.comptes[id], exploitant: String(e.exploitant || ''), journal: JOURNAL_OD, virements: bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)), douteux: bq.douteux, fins: s.fins, imprimes: s.virements }) : null;
     if (p) { od.push(...p.od); f.autres_lots = p.resume; }
     const janvier = s.virements.filter((l) => l.periode === `${an}-01` && anneeDe(libelle(l)) === String(an - 1)), solde = !s.debut || somme(janvier, signe) === -s.debut;
     const repris = !Array.isArray(e.ouvertures) || e.ouvertures.some((/** @type {any} */ o) => o && String(o.compte) === e.comptes[id] && (o.debit || 0) !== (o.credit || 0));

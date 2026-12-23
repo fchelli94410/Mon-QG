@@ -20,7 +20,7 @@ const total = (k) => LOT + autres(k)[0] + autres(k)[1];
 function lot(extra = {}) {
   const lignes = [];
   for (let k = 1, avant = DEBUT; k <= 12; k++) {
-    const p = mois(k), le = k === 1 ? `17/12/${AN - 1}` : `15/${p2(k - 1)}/${AN}`, plus = extra[k] || [], fin = LOT + plus.reduce((s, m) => s + m, 0);
+    const p = mois(k), le = k === 1 ? `14/12/${AN - 1}` : `15/${p2(k - 1)}/${AN}`, plus = extra[k] || [], fin = LOT + plus.reduce((s, m) => s + m, 0);
     lignes.push(ligne(`s${k}`, 'compte', avant, '01 Solde de votre compte précédent', p), ligne(`v${k}`, 'compte', -avant, `02 REGLEMENT PAR VIREMENT DU ${le}`, p),
       { ...ligne(`m${k}`, 'memoire', 60000, `LOYER DU ${p2(k)}/${AN}`, p), sens: 'memoire', controlee: false }, ligne(`l${k}`, 'recette', 60000, `${p2(k)}/${AN} ZORGLUB Ada`, p), // inventé
       ligne(`h${k}`, 'depense', -3000, 'Nos honoraires de gestion', p), ...plus.map((m, i) => ligne(`e${k}-${i}`, 'depense', m, 'Facture zinc', p)), ligne(`f${k}`, 'solde', fin, 'Soit à votre crédit la somme de', p)); // inventé
@@ -103,6 +103,24 @@ test('virement imprimé le mois suivant différent de la part du lot : mois dit,
   assert.deepEqual(c.a.chaine, [mois(4)]); assert.equal(c.f.attendu, null);
 });
 
+test('un seul défaut restant empêche « égal » : virement en trop, règlement partiel, lot dont un mois ne suit pas l\'autre, mois hors de l\'exercice', () => {
+  let c = calcul({ vs: [...virements(), V(DEBUT, `${mois(1)}-03`, 98)] }); assert.equal(c.parts.length, 12); assert.match(raisons(c), /sans récapitulatif rapproché/); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]);
+  // règlement partiel du mois 4 : reste reporté, soldes imprimés justes, récapitulatif du mois 5 avec le report
+  const l = lot(), p5 = l.lignes.map((x) => (x.fait === 'v5' ? { ...x, montant: x.montant - 1000 } : x.fait === 'f5' ? { ...x, montant: x.montant + 1000 } : ['s6', 'v6'].includes(x.fait) ? { ...x, montant: x.montant + 1000 } : x)); // inventé
+  c = calcul({ lot: { ...l, lignes: p5 }, recap: auMois(5, () => recapDuMois(5, LOT + 1000)), vs: virements().map((u, i) => (i === 4 ? { ...u, montant: u.montant + 1000 } : u)) }); // inventé
+  assert.equal(c.f.soldes.controle, 'egal'); assert.deepEqual(c.a.restes, []); assert.deepEqual(c.a.chaine, [mois(4)]); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]);
+  // le mois 7 repart d'un autre solde que celui du mois 6 : chaque mois est juste seul, la suite ne l'est pas
+  c = calcul({ lot: { ...l, lignes: l.lignes.flatMap((x) => (x.fait === 's7' ? [{ ...x, montant: x.montant + 700 }] : x.fait === 'h7' ? [x, ligne('z7', 'depense', -700, 'Facture zinc', mois(7))] : [x])) } }); // inventé
+  assert.deepEqual(c.a.restes, []); assert.deepEqual([c.f.attendu, c.reste.egal], [null, null]); assert.ok(c.f.causes.some((x) => /non suivis/.test(x)));
+  c = calcul({ recap: { ...recap(), lignes: [...recap().lignes, ...recapDuMois(1).map((x) => ({ ...x, periode: `${AN + 1}-01` }))] } }); assert.match(raisons(c), /hors de l'exercice/); assert.equal(c.parts.length, 12); assert.equal(c.f.attendu, null);
+});
+
+test('acompte du propriétaire avec un récapitulatif : au 467 par la banque, jamais une part ; solde attendu juste', () => {
+  const l = lot(), plus = l.lignes.flatMap((x) => (x.fait === 'h6' ? [x, ligne('a6', 'depense', 8000, `10/06/${AN} de ZORGLUB acompte`, mois(6), { date: `${mois(6)}-10` })] : [x.fait === 'f6' ? { ...x, montant: x.montant + 8000 } : ['s7', 'v7'].includes(x.fait) ? { ...x, montant: x.montant + 8000 } : x])); // inventé
+  const c = calcul({ lot: { ...l, lignes: plus }, recap: auMois(6, () => recapDuMois(6, LOT + 8000)), vs: [...virements().map((u, i) => (i === 5 ? { ...u, montant: u.montant + 8000 } : u)), V(-8000, `${mois(6)}-10`, 97)] }); // inventé
+  assert.equal(c.f.deja_au_467, 1); assert.deepEqual([c.a.virements, c.parts.length, c.a.restes], [12, 12, []]); assert.equal(c.solde467, 0); assert.deepEqual([c.f.attendu, c.reste.egal], [0, true]);
+});
+
 test('ligne à prouver d\'un mois, année en cours : les autres mois sont écrits, solde attendu non calculé', () => {
   refuse({ recap: recap(undefined, { a_prouver: [{ doc: 'x', periode: mois(4), raison: 'solde imprimé différent' }] }) }, /récapitulatif à prouver/);
   const r = recap(undefined, { a_prouver: [{ doc: null, periode: mois(12), raison: 'mois absent' }] }), c = calcul({ recap: { ...r, lignes: r.lignes.filter((x) => x.periode !== mois(12)) }, vs: virements().slice(0, 11) }); assert.equal(c.parts.length, 11); assert.deepEqual(c.a.restes, []); assert.equal(c.f.attendu, null);
@@ -116,7 +134,8 @@ test('jeu absent, illisible, d\'une autre version, hors section, ou à prouver s
 });
 
 test('virement non classé ou à prouver, acompte du propriétaire : jamais rapproché ; famille refusée : aucune part', () => {
-  refuse({ vs: virements().map((u, i) => (i === 3 ? { ...u, statut: 'a-prouver' } : u)) }, /aucun virement égal/);
+  refuse({ vs: virements().map((u, i) => (i === 3 ? { ...u, statut: 'a-prouver' } : u)) }, /virement à prouver/); refuse({ vs: virements().map((u, i) => (i === 3 ? { ...u, journal_ok: false } : u)) }, /virement à prouver/);
+  refuse({ vs: [...virements(), V(total(4), `${mois(4)}-20`, 99, { statut: 'a-prouver' })] }, /plusieurs virements/);
   const c = calcul({ e: { lignesAvecPiece: null } }); assert.equal(c.f.etat, 'refusee'); assert.deepEqual(c.r.od, []);
 });
 
