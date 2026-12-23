@@ -27,7 +27,19 @@ import { plusJours } from '../compta/preuves/prets-echeances.js';
 import { verifierListe } from '../compta/faits/liasse-cases.js';
 import { rapprocherDevise } from '../api/_facture_controle.js';
 import { jugerAvecTotaux } from './historiques-aide.js';
-import { POINTAGE } from '../api/_config.js';
+import { COMMUN, FCI, LMNP, POINTAGE } from '../api/_config.js';
+import { comparerAnnees } from '../api/_ecart_n1.js';
+import { collecteGrandLivreFEC, recouperPlaquette } from '../api/_lmnp_recoupements.js';
+import { entreesCloture } from '../api/_lmnp_cloture.js';
+import { empruntsFinAnnee } from '../api/_lmnp_calculs.js';
+import { liasseLMNP } from '../api/_lmnp_liasse.js';
+import { detailFEC, reglesFEC } from '../api/_fec.js';
+import { seuilsLMNP } from '../api/_controles_compta.js';
+import { anneesDe } from '../api/_compta_etat.js';
+import { sourceFEC } from '../api/_tva_declarations.js';
+import { jugerDebitsSociete } from '../api/_banque_societe.js';
+import { etapesBilanSociete } from '../api/_compta_bilan_societe.js';
+import { categorieEntreprise, dossierGreffe } from '../api/_societes_suivi.js';
 import { pointer } from '../robots/pointage.mjs';
 import { b2, lignes as LIGNES, par } from './aide-acquisitions.js';
 import { AN as OUVERTURE, APRES, CFG as CFG_J, CFGC, J, LCL, T, pret } from './aide-journal-prets.js';
@@ -226,6 +238,75 @@ test('papier d\'un fournisseur connu : proposé jusqu\'au dernier jour admis ava
   });
 });
 
+test('liasse comparée à celle du cabinet : cinq euros d\'écart sur une case admis, un centime de plus non', () => {
+  const vu = (/** @type {number} */ ecart) => recouperPlaquette(2031, { b: { 242: 100000 + ecart } }, { 2031: { b: { 242: 1000 } } }).map((/** @type {any} */ x) => x.etat); // inventé
+  assert.deepEqual([500, 501, -500, -501].map(vu), [['ok'], ['ecart'], ['ok'], ['ecart']]);
+});
+
+test('écart avec l\'année d\'avant : signalé à partir de 500 € et au-delà de 20 % ; à vérifier au-delà de 1 000 € ou de 20 %', () => {
+  const n = (/** @type {number} */ an, /** @type {number} */ avant, /** @type {any} */ o = {}) => comparerAnnees({ X: an }, { X: avant }, [], o).length; // montants inventés
+  assert.deepEqual([n(499, 0), n(500, 0), n(12000, 10000), n(12001, 10000)], [0, 1, 0, 1]);
+  const v = (/** @type {number} */ an, /** @type {number} */ avant) => n(an, avant, { niveau: 'a_verifier' });
+  assert.deepEqual([v(101000, 100000), v(101001, 100000), v(1200, 1000), v(1201, 1000)], [0, 1, 0, 1]);
+});
+
+test('prêt commun à plusieurs biens : seule la part du bien est gardée, au centime', () => {
+  const part = (/** @type {string} */ id) => {
+    const biens = LMNP.biens.filter((/** @type {any} */ b) => b.id === id).map((/** @type {any} */ b) => ({ nom: id, quotePart: b.quotePart, prets: [{ numero: 'P1', quotePart: 'bien' }] }));
+    return empruntsFinAnnee(biens, [{ fichier: '2031-12-31 - x.pdf', numero: 'P1', echeances: [{ mois: '2031-12', capital: 100002 }] }], 2031).centimes; // inventé
+  };
+  assert.deepEqual([part('montevrain'), part('saintmaurice')], [27941, 64101]);
+});
+
+test('résidence principale louée : 120 nuits au plus, 121 bloquent', () => {
+  const nuits = (/** @type {number} */ n) => seuilsLMNP(0, [{ Bien: LMNP.biens.find((/** @type {any} */ b) => b.residencePrincipale).nomCourt, Compté: 'Oui', Objet: `${n} nuits` }], {}, 2031, LMNP.biens).filter((/** @type {any} */ x) => x.code.startsWith('nuits_')).map((/** @type {any} */ x) => [x.code, x.bloquant]);
+  assert.deepEqual([nuits(120), nuits(121)], [[['nuits_alerte', false]], [['nuits_depassees', true]]]);
+});
+
+test('charges du FEC : impôts en ligne 244, intérêts en ligne 294, le reste en ligne 242 de la liasse', () => {
+  const c = (/** @type {number} */ debit) => ({ lib: 'x', debit, credit: 0 }), d = detailFEC({ comptes: { 635110: c(1), 661100: c(2), 606100: c(4), 627000: c(8) } }, {}, reglesFEC([], LMNP.fecComptes)); // inventé
+  assert.deepEqual(Object.fromEntries(d.charges.map((/** @type {any} */ x) => [x.ligne, x.fec])), { 242: 12, 244: 1, 294: 2 });
+});
+
+test('LMNP : cabinet jusqu\'à l\'exercice 2025, appli à partir de 2026 (grand livre, fin d\'année, compte de l\'exploitant) ; première année 2025', async () => {
+  assert.deepEqual([2025, 2026].map((an) => collecteGrandLivreFEC(['fec'], an)[0].source), ['cabinet', 'Mon QG']);
+  const provisionsN1 = [{ x: 1 }], reprises = async (/** @type {number} */ an) => (await entreesCloture({ an, lire: async () => [], pointage: async () => ({}), biens: [], reglage: LMNP.cloture, provisionsN1, sourcesNonLues: [] })).provisionsN1.length;
+  assert.deepEqual([await reprises(2026), await reprises(2027)], [1, 0], 'provisions du cabinet reprises en 2026 seulement');
+  const banqueDemandee = (/** @type {number} */ an) => { const f = { etapes: [], reportsDebut: { ard: 0, deficits: 0 }, reportsFin: { ard: 0, deficits: 0 }, imposable: 0 };
+    const li = liasseLMNP({ an, fiscal: f, total: { recettes: 0, charges: 0, amort: 0 }, parLigne: { 242: 0, 244: 0, 294: 0 }, acquisitions: [], dotationsParCategorie: {}, biens: [], controles: [] }, { inventaire: {} });
+    return li.a.manque.some((/** @type {string} */ m) => /disponibilités/.test(m)); };
+  assert.deepEqual([banqueDemandee(2025), banqueDemandee(2026)], [true, false], 'sans compte bancaire propre : disponibilités 0 dès 2026');
+  assert.deepEqual(anneesDe(LMNP.premiereAnnee, 2028, {}).map((a) => a.an), [2028, 2027, 2026, 2025]);
+});
+
+test('FCI : FEC du cabinet jusqu\'en 2025, de l\'appli à partir de 2026', () => {
+  assert.deepEqual([2025, 2026].map((an) => sourceFEC(FCI, an, 'fci').source), ['cabinet', 'Mon QG']);
+});
+
+test('FCI : attestation annuelle d\'un contrat attendue jusqu\'au 30 avril suivant', () => {
+  const contrats = FCI.releves.regles.filter((/** @type {any} */ r) => r.attenduApres);
+  assert.equal(contrats.length, 3);
+  for (const r of contrats) {
+    const [l] = jugerDebitsSociete({ operations: [{ compte: 'A', date: '2031-03-05', libelle: 'PRLV ZORGLUB', montant: 40, sens: 'debit' }], fichiers: [], regles: [{ ...r, re: 'ZORGLUB' }], maintenant: Date.parse('2031-12-01T12:00:00Z') }).lignes; // inventé
+    assert.equal(l.attenduLe, '2032-04-30', r.lib);
+  }
+});
+
+test('FCI, greffe : dépôt un mois après l\'approbation, deux en ligne ; catégorie aux seuils exacts, un de plus et elle change', () => {
+  const e = /** @type {any} */ (dossierGreffe(FCI, 2031, {}, null, '2032-01-15')).echeances.at(-1);
+  assert.deepEqual([e.depotAuPlusTard, e.depotAuPlusTardEnLigne], ['2032-07-30', '2032-08-30']);
+  const g = etapesBilanSociete({ an: 2031, auj: '2032-01-15', cfg: FCI }).find((x) => x.id === 'greffe');
+  assert.ok(g?.source.includes('délai : 1 mois après l’approbation (2 en ligne)'), g?.source);
+  const s = FCI.greffe.seuils, cat = (/** @type {number} */ bilan, /** @type {number} */ ca, /** @type {number} */ salaries) => categorieEntreprise(s, { bilan, ca, salaries });
+  // un critère toujours dépassé, l'autre au seuil puis un au-dessus : deux critères dépassés font changer de catégorie
+  assert.deepEqual([cat(450000, 900001, 0), cat(450001, 900001, 0)], ['micro', 'petite']);
+  assert.deepEqual([cat(450001, 900000, 0), cat(450001, 900001, 0)], ['micro', 'petite']);
+  assert.deepEqual([cat(450001, 0, 10), cat(450001, 0, 11)], ['micro', 'petite']);
+  assert.deepEqual([cat(7500000, 15000001, 0), cat(7500001, 15000001, 0)], ['petite', 'autre']);
+  assert.deepEqual([cat(7500001, 15000000, 0), cat(7500001, 15000001, 0)], ['petite', 'autre']);
+  assert.deepEqual([cat(7500001, 0, 50), cat(7500001, 0, 51)], ['petite', 'autre']);
+});
+
 // ---------- Le tableau : un nombre = une ligne = un essai qui le voit ----------
 const TABLEAU = JSON.parse(fs.readFileSync(path.join(RACINE, 'tests/regles-reglages-valeurs.json'), 'utf8')), OU = ' › ';
 /** fichiers dont chaque nombre est au tableau ; à droite, les clés écartées (config/fiscalite.json a son propre tableau, lot 51r) */
@@ -233,7 +314,9 @@ const SUIVIS = /** @type {Record<string, RegExp | null>} */ ({
   'classement.json': null, 'fin-lmnp.json': null, 'journal-entites.json': null, 'journal-gerants.json': null, 'intermediaires.json': null, 'taxe-tva.json': null, 'paypal-versements.json': null,
   'factures.json': /^devises\.taux\./, // taux de change publiés, par année : des valeurs lues, pas des règles
   'pointage.json': null, 'rythmes-releves.json': null,
-  'liasse-cases.json': /^millesime$/ // année de l'imprimé
+  'liasse-cases.json': /^millesime$/, // année de l'imprimé
+  'commun.json': null, 'fci.json': null,
+  'lmnp.json': /^biens\.\d+\.docs\.\d+\.(?:(?:parAn\.\d{4}\.)?(?:mois\.\d+|limite)|jour|marge)$/ // papiers attendus de chaque bien : mois, jour et mois limite (case attendue ou manquante, année d'un papier annuel), jamais un montant ; tout autre nombre est suivi
 });
 /** numéros de page d'un document : seuls nombres admis sans essai */
 const SANS_EFFET = [0, 1].map((i) => `journal-entites.json${OU}entites.CHELSY.od.sci.liste.${i}.pv.2024.0.page`);
@@ -242,8 +325,9 @@ const UN_SENS = /** @type {Record<string, { sens: 'plus' | 'moins', pas: number,
   [`classement.json${OU}fenetreJours`]: { sens: 'moins', pas: 2, raison: 'deux dates d\'un même exercice ont au plus 365 jours d\'écart : 365, 366 ou plus donnent le même résultat' },
   [`fin-lmnp.json${OU}cessions.seuil_credit_non_classe.centimes`]: { sens: 'plus', pas: 1, raison: 'un crédit a toujours au moins un centime : un seuil sous zéro ne change rien' }
 });
-/** pas imposé, dans les deux sens : une tolérance d'un centime ou de zéro donne le même résultat (« en dessous de »), deux centimes non */
-const PAS = /** @type {Record<string, number>} */ ({ [`fin-lmnp.json${OU}acquisitions.ouverture_prouvee.statuts.lu-cabinet`]: 2 });
+/** pas imposé, dans les deux sens : une tolérance d'un centime ou de zéro donne le même résultat (« en dessous de »), deux centimes non ; une année : la suivante et la précédente */
+const PAS = /** @type {Record<string, number>} */ ({ [`fin-lmnp.json${OU}acquisitions.ouverture_prouvee.statuts.lu-cabinet`]: 2,
+  ...Object.fromEntries(['lmnp.json › cabinet.dernierExercice', 'lmnp.json › bilanExploitant.depuis', 'lmnp.json › cloture.premiereAnnee', 'lmnp.json › premiereAnnee', 'fci.json › fec.premierExercice'].map((c) => [c, 1])) });
 /** nombres d'autres fichiers, pas des règles de calcul comptable : raison */
 const HORS = /** @type {Record<string, string>} */ ({
   'fiscalite.json': 'son propre tableau, tests/regles-fiscales-valeurs.json', 'taux-bce.json': 'taux publiés par la BCE', 'annees-jugees.json': 'années', 'ca3-cases.json': 'année de l\'imprimé', 'decisions-compta.json': 'années', 'chelsy.json': 'première année d\'un export',
@@ -251,25 +335,21 @@ const HORS = /** @type {Record<string, string>} */ ({
   'boites.json': 'messagerie', 'calendrier.json': 'dates d\'échéance', 'demandes.json': 'relances', 'fermeture.json': 'lecture des mails', 'fraicheur.json': 'âge permis d\'un relevé, d\'un pointage ou d\'un robot (alerte)', 'gestion.json': 'dates et délais de rangement des papiers',
   'memoire-mails.json': 'place gardée', 'organisation.json': 'place de la base', 'organisation.exemple.json': 'place de la base', 'perso.json': 'année de départ d\'une feuille', 'sites-depart.json': 'numéros d\'ordre', 'suivi.json': 'âge permis d\'un chiffre', 'tableau-pro.json': 'suivi du projet'
 });
-/** encore à faire, dit et non caché : l'étape 51 n'est pas finie tant que cette liste n'est pas vide */
-const RESTE = /** @type {Record<string, string>} */ ({
-  'lmnp.json': 'part et nuits d\'un bien, délais des papiers (fichier tenu par l\'étape 72)', 'commun.json': 'arrondi de la liasse, seuils d\'écart avec l\'année d\'avant (étape 72)', 'fci.json': 'seuils et délais du greffe (étape 72)'
-});
 const textes = new Map(), texteDe = (/** @type {string} */ f) => { if (!textes.has(f)) textes.set(f, fs.readFileSync(path.join(RACINE, 'config', f), 'utf8')); return textes.get(f); };
 const NOMBRES = Object.entries(SUIVIS).flatMap(([f, hors]) => nombresFiscaux(texteDe(f)).filter((n) => !hors || !hors.test(n.cle)).map((n) => ({ ...n, fichier: f, dedans: n.cle, cle: `${f}${OU}${n.cle}` })));
 
 test('51t : tout fichier de réglages qui porte un nombre est suivi, ou écarté avec sa raison', () => {
   const avec = fs.readdirSync(path.join(RACINE, 'config')).filter((f) => f.endsWith('.json') && nombresFiscaux(texteDe(f)).length);
-  const connus = new Set([SUIVIS, HORS, RESTE].flatMap(Object.keys));
+  const connus = new Set([SUIVIS, HORS].flatMap(Object.keys));
   assert.deepEqual(avec.filter((f) => !connus.has(f)), [], 'fichier avec un nombre, inconnu : le suivre ici, ou dire pourquoi non');
   assert.deepEqual([...connus].filter((f) => !avec.includes(f)), [], 'fichier disparu ou sans nombre : ligne à retirer');
-  assert.deepEqual(Object.keys(HORS).filter((f) => f in SUIVIS || f in RESTE), []);
+  assert.deepEqual(Object.keys(HORS).filter((f) => f in SUIVIS), []);
 });
 
 test('51t : chaque nombre des réglages suivis a sa ligne, sans trou ni ligne de trop', () => {
   const e = ecartsValeurs(NOMBRES, TABLEAU, SANS_EFFET, 'regles-reglages-valeurs.json');
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(NOMBRES.length >= 90, 'aucun nombre perdu');
+  assert.ok(NOMBRES.length >= 118, 'aucun nombre perdu');
 });
 
 test('51t : chaque nombre changé, seul, en plus puis en moins, fait échouer l\'essai nommé, sur une comparaison', async () => {
