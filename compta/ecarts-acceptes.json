@@ -178,10 +178,36 @@
       "statut": "a-prouver",
       "piece": "relevé de versements Booking 2025 (par réservation)",
       "regle": "plan, règle 6",
-      "raison": "Booking verse par réservation, la facture compte au départ : chaque versement ne se relie qu'avec le relevé de versements 2025, introuvable (extranet Booking, Comptabilité). Totaux des factures = FEC.",
-      "corriger2025": "à décider (séjours de décembre absents des factures lues)",
+      "raison": "Booking verse par réservation, la facture compte au départ : chaque versement ne se relie qu'avec le relevé de versements 2025, introuvable (extranet Booking, Comptabilité). Depuis le 23/12/2026, la facture de décembre est lue : les totaux des factures diffèrent du FEC (écarts ventes et commission ci-dessous).",
+      "corriger2025": "à décider (facture de décembre absente du FEC, voir les écarts ventes et commission)",
       "relecteur": "2e agent, relecture du 20/12/2026",
       "date": "2026-12-20"
+    },
+    {
+      "an": 2025,
+      "source": "booking-saint-maurice",
+      "statut": "accepte",
+      "piece": "facture de commission Booking, période décembre 2025 (rangée le 23/12/2026 sous le nom habituel)",
+      "relecteur": "2e agent, relecture du 23/12/2026 (a7cc3375bf1cce880)",
+      "date": "2026-12-23",
+      "cle": "ventes",
+      "empreinte": "68b3ad2957458241",
+      "regle": "BOI-BIC-BASE-20-10 (produit rattaché à l'exercice des départs) ; la pièce gagne sur le cabinet",
+      "raison": "les réservations de décembre de la facture manquent au FEC du cabinet ; différence au centime égale à la facture de décembre (mesure du 23/12/2026)",
+      "corriger2025": "à décider (produit 2025 omis par le cabinet, signalé à l'utilisateur)"
+    },
+    {
+      "an": 2025,
+      "source": "booking-saint-maurice",
+      "statut": "accepte",
+      "piece": "facture de commission Booking, période décembre 2025 (rangée le 23/12/2026 sous le nom habituel)",
+      "relecteur": "2e agent, relecture du 23/12/2026 (a7cc3375bf1cce880)",
+      "date": "2026-12-23",
+      "cle": "commission",
+      "empreinte": "1ea45dca2006b596",
+      "regle": "PCG art. 512-1 (charge = montant de la pièce, rattachée à l'exercice)",
+      "raison": "la commission de décembre de la facture manque au FEC du cabinet ; différence au centime égale à la facture de décembre (mesure du 23/12/2026)",
+      "corriger2025": "à décider (charge 2025 omise par le cabinet, signalée à l'utilisateur)"
     },
     {
       "an": 2025,
