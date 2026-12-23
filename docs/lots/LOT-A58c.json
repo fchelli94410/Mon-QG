@@ -9,7 +9,7 @@
  "relu": "c8d2cffe1a41c5c1834f85b81df7da8803004f8e",
  "rapport": "docs/lots/LOT-A58c-relecture.md",
  "rapport_sha256": "ea99cd4a3bc9bddd121d4594670a09651062727d125bc63793efc2a6cc72e0ae",
- "regles_comptables": "aucune règle appliquée ne change : la charge de la literie (PCG art. 212-6) et la sortie d'un bien remplacé (art. 511-2) sont proposées à côté ; ni dotation, ni somme, ni case ne change",
+ "regles_comptables": "aucune : aucune règle appliquée ne change ; la charge de la literie (PCG art. 212-6) et la sortie d'un bien remplacé (art. 511-2) sont proposées à côté ; ni dotation, ni somme, ni case ne change",
  "fin": {
   "points": [
    {
