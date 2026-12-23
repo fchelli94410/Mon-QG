@@ -24,13 +24,13 @@ import { ecrituresFinAnnee, VERSION_FIN_ANNEE } from '../compta/preuves/journal-
 import { journalLmnp, VERSION_JOURNAL_LMNP } from '../compta/preuves/journal-lmnp.js';
 import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.js';
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
-import { CONFIG_GERANTS, JEUX_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
+import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
 
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-5';
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-6';
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -148,7 +148,7 @@ async function ranger(an, d) {
   const avecFaits = Object.assign(Object.create(depot), { faits });
   /** @type {any} */ let fec = null;
   let fecFaux = false;
-  const [jb, cl, rl, vs, liasse, ouv, jeuFec, pf, jg] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an), lirePlateformes(faits, an), Promise.all(JEUX_GERANTS.map((id) => faits.jeuActif(id, an))),
+  const [jb, cl, rl, vs, liasse, ouv, jeuFec, pf, jg] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an), lirePlateformes(faits, an), Promise.all(JEUX_LUS_GERANTS.map((id) => faits.jeuActif(id, an))),
     lignesFec(avecFaits, an).then((/** @type {any} */ x) => { fec = x; }, (/** @type {any} */ e) => { if (!/^FEC : /.test(String(e && e.message))) throw e; fecFaux = true; })]);
   if (jeuFec && (!fec || !Number.isInteger(jeuFec.valeur.lignes))) { fec = null; fecFaux = true; } // jeu sans document ou sans nombre de lignes : jamais « absent »
   const verdicts = verdictsDuJeu(vs, banqueMaj, liensMaj), lignes = jb && jb.ok && Array.isArray(jb.lignes) ? jb.lignes : null;
@@ -170,7 +170,7 @@ async function ranger(an, d) {
   const plat = M.ecrituresPlateformes({ an, comptes: cfg.intermediaires || {}, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.sejours_a_recevoir : null,
     od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures });
   // comptes rendus des gérants (lot A77j)
-  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
+  const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
   const codesDe = (/** @type {string} */ quoi, /** @type {any} */ r) => { const nb = (/** @type {string[]} */ etats) => r.familles.filter((/** @type {any} */ x) => etats.includes(x.etat)).length, refusees = nb(['refusee']), incompletes = nb(['incomplete', 'absente']);
     return [...(r.erreur ? [{ code: `${quoi}-en-erreur` }] : []), ...(refusees ? [{ code: `${quoi}-refusees`, nombre: refusees }] : []), ...(incompletes ? [{ code: `${quoi}-incompletes`, nombre: incompletes }] : [])]; };
   const codesPlat = [...codesDe('plateformes', plat), ...codesDe('gerants', ger)];
@@ -194,7 +194,7 @@ async function ranger(an, d) {
 
   /** mêmes jeux et même liasse qu'au calcul */
   async function plateformesInchangees() {
-    const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_PLATEFORMES, 'nuits', ...JEUX_GERANTS].map((id) => faits.jeuActif(id, an))]);
+    const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_PLATEFORMES, 'nuits', ...JEUX_LUS_GERANTS].map((id) => faits.jeuActif(id, an))]);
     return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants]]);
   }
 
