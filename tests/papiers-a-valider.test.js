@@ -519,5 +519,15 @@ test('écran : image d’un papier muette : bandeau à 20 s, « Réessayer » en
       for (const f of attente.splice(0)) f();
       await p.close();
     }
+    // l'ancienne échoue après « Réessayer », la nouvelle encore en route : la nouvelle décide, sans message d'échec
+    const p = await (await nav.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.setDefaultTimeout(8000);
+    const attente = x.etat.imageMuette = /** @type {(() => void)[]} */ ([]);
+    await p.clock.install(); await p.goto(x.url); await p.waitForSelector('.photo');
+    for (let i = 0; i < 100 && !attente.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+    await p.clock.fastForward(20500); await p.click(`${B} button`);
+    for (let i = 0; i < 100 && attente.length < 2; i++) await new Promise((ok) => setTimeout(ok, 50));
+    x.etat.sansImage = true; attente[0](); await p.waitForTimeout(400); assert.equal(await p.locator('.etat .b').count(), 0, 'pas de message d’échec');
+    x.etat.sansImage = false; attente[1](); await p.waitForSelector('.cadre');
+    await p.clock.fastForward(30000); assert.equal(await p.locator(B).count(), 0);
   } finally { await nav.close(); x.s.closeAllConnections(); x.s.close(); }
 });

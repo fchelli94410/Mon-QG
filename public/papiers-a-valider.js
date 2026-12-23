@@ -205,15 +205,17 @@
   const cleImage = (p, page) => `${p.cle}|${page || p.vue || 0}`;
   function image(p, page, neuve = false) {
     const k = cleImage(p, page);
-    if (!images.has(k)) images.set(k, (async () => {
+    if (images.has(k)) return images.get(k);
+    const lue = (async () => {
       const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin', cache: neuve ? 'no-store' : 'default' });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || `Le papier ne s’ouvre pas (${r.status}).`); }
       const url = URL.createObjectURL(await r.blob()), im = new Image();
       im.src = url;
       try { await im.decode(); } catch { throw new Error('Ce format d’image ne s’affiche pas ici.'); }
       return { url, l: im.naturalWidth, h: im.naturalHeight, ecrit: ecritSur(im), pages: Number(r.headers.get('X-Pages')) || 1 };
-    })().catch((e) => { images.delete(k); throw e; }));
-    return images.get(k);
+    })().catch((e) => { if (images.get(k) === lue) images.delete(k); throw e; });
+    images.set(k, lue);
+    return lue;
   }
   /** lignes à encadrer : celle de la valeur en cours ; rien de choisi ou valeur tapée = toutes les valeurs lues */
   const cadresDe = (p, q, valeur, im) => { const c = cadreDe(p, q, valeur, im); return c ? [c] : S.ecran !== 'ecrire' && valeur !== null ? [] : q.choix.map((x) => cadreDe(p, q, x.valeur, im)).filter(Boolean); };
@@ -241,7 +243,8 @@
       const v = veille = { k, refaire, fin: QGAttente.veiller(() => { images.delete(k); image(p, page, true).catch(() => {}); v.k = ''; v.refaire(); }, () => !!app.querySelector('.photo')) };
     }
     try {
-      const im = await image(p, page).finally(() => { if (veille.k === k) { veille.fin(); veille.k = ''; } });
+      const im = await image(p, page).catch((e) => { if (images.has(k)) return image(p, page); throw e; }); // une lecture plus neuve est partie : c'est elle qui décide
+      if (veille.k === k) { veille.fin(); veille.k = ''; }
       if (!boite.isConnected) return;
       const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), zone = boite.querySelector('.defile');
       const img = feuille.querySelector('img');
@@ -267,7 +270,7 @@
       if (!vus.has(p.cle)) { vus.add(p.cle); verrou = Math.max(verrou, Date.now() + VERROU); const b = app.querySelector('[data-a="valider"]'); if (b) /** @type {any} */ (b).disabled = !valeurEnCours().valeur; const s = app.querySelector('[data-a="aucun"]'); if (s) /** @type {any} */ (s).disabled = false; }
       const suivant = S.papiers[S.i + 1];
       if (suivant) image(suivant, 0).catch(() => {}); // papier suivant prêt d'avance
-    } catch (e) { if (boite.isConnected) etat.innerHTML = `<div>${esc(String((e && e.message) || e))}<button class="b" data-a="image">Rouvrir le papier</button></div>`; }
+    } catch (e) { if (veille.k === k) { veille.fin(); veille.k = ''; } if (boite.isConnected) etat.innerHTML = `<div>${esc(String((e && e.message) || e))}<button class="b" data-a="image">Rouvrir le papier</button></div>`; }
   }
   async function voirEnGrand() {
     const p = papier(), q = question(), e = valeurEnCours(), im = await image(p, S.page), d = document.createElement('div');

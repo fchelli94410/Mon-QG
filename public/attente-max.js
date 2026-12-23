@@ -65,11 +65,12 @@
   /** Lecture de l'accueil (jour.js › api) : « Réessayer » la relance, celui qui l'attend reçoit la première réponse arrivée.
    * @param {() => Promise<any>} faire @param {string} params @returns {Promise<any>} */
   function lire(faire, params) {
-    const tant = deFiche(params); let essai = 0;
+    const tant = deFiche(params), fins = /** @type {(() => void)[]} */ ([]); let essai = 0;
     return new Promise((ok, ko) => {
       const partir = () => {
-        const moi = ++essai, fin = veiller(partir, tant);
-        faire().then((j) => { fin(); ok(j); }, (e) => { fin(); if (moi === essai || (e && e.status === 401)) ko(e); });
+        const moi = ++essai, fin = veiller(partir, tant), finir = () => { for (const f of fins) f(); }; // rendue : aucun essai n'est plus attendu
+        fins.push(fin);
+        faire().then((j) => { finir(); ok(j); }, (e) => { fin(); if (moi === essai || (e && e.status === 401)) { finir(); ko(e); } });
       };
       partir();
     });

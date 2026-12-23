@@ -321,3 +321,18 @@ test('49-1 : fiche ouverte (iPhone et ordinateur), lecture muette : « Réessaye
     } catch (e) { throw new Error(`${largeur} px : ${/** @type {any} */ (e).stack}`); } finally { await o.fermer(); }
   }
 });
+
+test('49-1 : « Réessayer », l’ancienne réponse arrive et la nouvelle reste muette : l’écran est là, le bandeau ne revient pas', saut, async () => {
+  for (const largeur of [390, 1440]) {
+    const o = await ouvrir('public/index.html', { largeur, muet: true });
+    try {
+      await o.p.clock.fastForward(21000);
+      const anciennes = etat.pendantes.splice(0);
+      await o.p.locator(BANDEAU).getByRole('button', { name: 'Réessayer' }).click(); await jusqua(() => etat.pendantes.length);
+      for (const r of anciennes) r();
+      await voir(o.p, o.x.pret); await o.p.waitForTimeout(300);
+      await o.p.clock.fastForward(60000);
+      assert.equal(await o.p.locator(BANDEAU).count(), 0, `${largeur} px`);
+    } finally { await o.fermer(); }
+  }
+});
