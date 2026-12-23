@@ -229,10 +229,10 @@ export const RE_DEBUT_SOCIETE = new RegExp(`^(${SOCIETES_TENUES.map((x) => echap
 export const societeDuCompte = (t) => SOCIETES_TENUES.find((x) => new RegExp(`^${echapper(x.court)}\\b`).test(String(t || ''))) || null;
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js
 const chiffres = (fichier) => garder(fichier, compiler(lire(fichier), fichier));
-/** @typedef {'annee2025' | 'estimation' | 'liasse' | 'societe' | 'approbation'} BlocsPrives */
+/** @typedef {'annee2025' | 'estimation' | 'liasse' | 'societe'} BlocsPrives */
 /** @type {typeof import('../config/commun.json')} */
 export const COMMUN = chiffres('commun.json');
-/** @type {Omit<typeof import('../config/fci.json'), BlocsPrives | 'deficits'> & Record<BlocsPrives | 'deficits', any>} blocs null dans config/ : jeu privé (étape 72) */
+/** @type {Omit<typeof import('../config/fci.json'), BlocsPrives> & Record<BlocsPrives, any>} blocs null dans config/ : jeu privé (étape 72) */
 export const FCI = chiffres('fci.json');
 /** @type {Omit<typeof import('../config/chelsy.json'), BlocsPrives> & Record<BlocsPrives, any>} */
 export const CHELSY = chiffres('chelsy.json');

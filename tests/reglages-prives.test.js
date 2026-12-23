@@ -134,6 +134,7 @@ test('72c-1 : perso, FCI et Chelsy : les blocs listés ne sont plus dans config/
   assert.doesNotMatch(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'), /(?<!\d)\d{9,}(?!\d)/, 'aucun numéro de compte');
   for (const [nom, { chemins }] of Object.entries(PRIVES)) {
     const c = lireJson('config/' + nom), j = genere[nom], attendu = structuredClone(c), listes = new Set(chemins);
+    assert.deepEqual(Object.keys(j.valeurs).sort(), [...chemins].sort(), `${nom} : un bloc du jeu sorti de la liste ne serait ni posé ni gardé`);
     for (const ch of chemins) {
       const cles = ch.split('.'), fin = String(cles.pop()), o = cles.reduce((v, k) => v[k], attendu);
       assert.ok(o[fin] === null, `${nom} › ${ch}`);
@@ -234,6 +235,10 @@ test('72c-7 : l’exemple ne trahit aucun vrai montant de 100 € ou plus ni auc
   const genere = lireJson('api/_prive_genere.json'), noms = Object.keys(PRIVES), exemple = (/** @type {string} */ n) => lireJson('tests/reglages-exemple/' + n);
   const vrais = vus(noms.map((n) => genere[n].valeurs)), inventes = vus(noms.map(exemple));
   assert.equal([...inventes.nombres].filter((x) => vrais.nombres.has(x)).length, 0, 'un nombre de l’exemple est dans le vrai jeu (valeur non écrite)');
+  const dansTextes = [...inventes.textes].flatMap((x) => (x.match(/\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g) || []).map((n) => Number(n.replace(/[ \u00a0\u202f]/g, '').replace(',', '.'))));
+  assert.equal(dansTextes.filter((x) => x > 100 && !(x >= 2000 && x < 2100) && vrais.nombres.has(x)).length, 0, 'un vrai montant est écrit dans une phrase de l’exemple (valeur non écrite)');
+  const phrases = [...vrais.textes].filter((x) => x.length >= 12 && !TEXTES_DE_STRUCTURE.has(x));
+  assert.equal([...inventes.textes].filter((x) => phrases.some((p) => x.includes(p))).length, 0, 'un vrai texte est repris dans une phrase de l’exemple (texte non écrit)');
   // Un texte est sans danger s'il ne porte ni nom ni phrase : code, numéro de compte, date, ou mot de structure lu par le code.
   const neutre = (/** @type {string} */ x) => x.length < 3 || /^[\d.,/ -]+$/.test(x) || TEXTES_DE_STRUCTURE.has(x);
   assert.equal([...inventes.textes].filter((x) => vrais.textes.has(x) && !neutre(x)).length, 0, 'un texte de l’exemple est dans le vrai jeu (texte non écrit)');
@@ -262,4 +267,25 @@ test('72d-2 : les essais des sociétés sont sautés dès qu’un seul des deux 
   const recette = lancer({ CI: '1', QG_CLE_DONNEES_TEST: 'x' });
   assert.notEqual(recette.status, 0);
   assert.match(recette.stderr, /jeu inventé employé/);
+});
+
+test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, chaque bloc retiré s’arrête à la lecture', () => {
+  const code = `import { registerHooks } from 'node:module';
+    registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
+    const C = await import('./api/_config.js'), { PRIVES } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY }, lus = [];
+    for (const [nom, { chemins }] of Object.entries(PRIVES)) for (const ch of chemins) {
+      try { ch.split('.').reduce((v, k) => v[k], R[nom]); lus.push(nom + ' › ' + ch); } catch (e) { if (!/réglage privé non lu/.test(e.message)) lus.push(nom + ' › ' + ch + ' : autre erreur'); }
+    }
+    console.log(JSON.stringify(lus));`;
+  const sortie = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', env: { PATH: process.env.PATH, NODE_TEST_CONTEXT: 'child-v8' } });
+  assert.deepEqual(JSON.parse(sortie.trim().split('\n').pop() || ''), []);
+});
+
+test('72d-4 : l’exemple des sociétés est cohérent : résultat, résultat fiscal et balance tombent juste', () => {
+  for (const nom of ['fci.json', 'chelsy.json']) {
+    const e = lireJson('tests/reglages-exemple/' + nom), a = e.annee2025, somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((s, x) => s + x[k], 0);
+    assert.equal(somme(a.produits, 'montant') - somme(a.charges, 'montant') + (a.fiscal.mecenat || 0), a.resultat, nom);
+    assert.equal(a.resultat + a.fiscal.reintegre - a.fiscal.deduit, a.fiscal.resultat, nom);
+    for (const k of ['ouverture', 'solde']) if (k === 'solde' || nom === 'chelsy.json') assert.equal(somme(e.liasse.annees['2025'].balance, k), 0, `${nom} : ${k}`);
+  }
 });
