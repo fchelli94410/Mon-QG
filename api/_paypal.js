@@ -80,6 +80,7 @@ export function lireCsvPaypal(texte) {
   return rows.slice(i + 1).filter((r) => r.some((x) => String(x).trim())).map((r) => {
     const date = iso(v(r, 'Date')), montant = nombre(v(r, 'Montant'));
     return { date, heure: v(r, 'Heure'), nom: v(r, 'Nom'), type: v(r, 'Type'), etat: v(r, 'État'), devise: v(r, 'Devise') || 'EUR', montant, id: v(r, 'Numéro de transaction'), description: v(r, 'Description'),
+      frais: nombre(v(r, 'Frais')), total: nombre(v(r, 'Total')), solde: nombre(v(r, 'Solde')), // lot PP1 : null si vide ou illisible
       ...(date && montant !== null ? {} : { illisible: true, brut: `${v(r, 'Date')} ${v(r, 'Nom')} ${v(r, 'Type')} ${v(r, 'Montant')}`.replace(/\s+/g, ' ').trim() }) };
   });
 }
