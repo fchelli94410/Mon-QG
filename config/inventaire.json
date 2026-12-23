@@ -484,6 +484,7 @@
   "compta/faits/banque-entite.js": "moteur",
   "compta/faits/ca3-entite.js": "moteur",
   "compta/faits/cases40.js": "moteur",
+  "compta/faits/dac7.js": "moteur",
   "compta/faits/cases41.js": "moteur",
   "compta/faits/classement-verdicts.js": "moteur",
   "compta/faits/classement.js": "moteur",

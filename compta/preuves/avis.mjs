@@ -70,7 +70,8 @@ export async function jugerStatut(/** @type {number} */ an, appel = appli, log =
 export async function jugerCases40(/** @type {number} */ an, appel = appli, log = console.log) {
   const r = await appel(`op=avisfaits&an=${an}&sorte=cases40`, {});
   if (!r.ok) { log(`::error::Cases de l'action 40 ${an} : ${sansChiffre(r.erreur)}`); return 1; }
-  log(`Cases de l'action 40 ${an} : ${r.cases} case(s) dont ${r.eco} bloc(s) d'économie collaborative, ${r.justes} justes, ${r.ecarts} écarts, ${r.aProuver} à prouver (dont ${r.attente29} en attente de l'étape 29), ${r.sansStatut} sans statut${r.deja ? ' (inchangé)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
+  const rel = r.releves === null || r.releves === undefined ? 'relevés DAC7 non lus' : `${r.releves} relevé(s) DAC7 dont ${r.relevesIllisibles || 0} illisible(s), ${r.telecharges || 0} téléchargé(s)`;
+  log(`Cases de l'action 40 ${an} : ${r.cases} case(s) dont ${r.eco} bloc(s) d'économie collaborative (${r.ecoJustes ?? 0} juste(s) ; ${rel}), ${r.justes} justes, ${r.ecarts} écarts, ${r.aProuver} à prouver (dont ${r.attente29} en attente de l'étape 29), ${r.sansStatut} sans statut${r.deja ? ' (inchangé)' : `, ${r.ecrites} clé(s) écrite(s)`}`);
   return r.sansStatut ? 1 : 0;
 }
 
