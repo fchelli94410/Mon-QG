@@ -1,6 +1,6 @@
 // Lot arles-brut-1 (23/12/2026) : loyers bruts d'un bien loué par une conciergerie à facture annuelle, lus sur l'export Airbnb d'un autre
 // profil et les récapitulatifs Booking. Écrit d'après docs/lancements/LOT-arles-brut-1.json, un test au moins par cas, sauf la
-// réservation non présentée (jugée par le jeu « taxe-tva » : tests/compta-lotA55-56.test.js). Tout est inventé.
+// réservation non présentée, lue « annulée » (config/intermediaires.json) et comptée à part par le jeu « taxe-tva » (tests/compta-lotA55-56.test.js). Tout est inventé.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
