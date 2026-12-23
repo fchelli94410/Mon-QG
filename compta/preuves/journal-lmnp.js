@@ -14,7 +14,7 @@ import { partagePrets, SOURCES_PRETS } from './journal-prets.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-2';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-3';
 
 const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -116,6 +116,7 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   if (k.type === 'pret') {
     const p = prets.get(k.pret);
     if (!p) return aJustifier('prêt inconnu');
+    if (p.illisible) return aJustifier('comptes du prêt illisibles');
     if (!(p.comptes || []).length) return { contre: cfg.exploitant, prouve: false, raison: 'prêt hors bilan', lib: 'Prêt hors bilan' };
     if (p.comptes.length > 1) return aJustifier('prêt à plusieurs comptes');
     return { contre: p.comptes[0], prouve: false, raison: 'échéance entière : intérêts, assurance et part privée à sortir depuis l\'échéancier', lib: null, pret: k.pret };
@@ -205,10 +206,11 @@ function construire(/** @type {any} */ e) {
   const dettes = [...new Set([...soldesAn].filter(([c, s]) => estDette(c) && s !== 0).map(([c]) => c.split('|')[0]))].sort(parTexte);
   const blocage = !ouvertures ? 'à-nouveaux non fournis : une dette ou créance d\'avant peut être en cause' : dettes.length ? 'dette ou créance des à-nouveaux pas encore soldée' : null;
   // contreparties
+  const declares = (cfgClassement.prets || []).filter((/** @type {any} */ p) => p && typeof p === 'object').map((/** @type {any} */ p) => (p.comptes === undefined || (Array.isArray(p.comptes) && p.comptes.every((/** @type {any} */ c) => /^\d{3,}$/.test(String(c)))) ? p : { ...p, comptes: [], illisible: true }));
   const regles = new Map(cfgClassement.regles.map((/** @type {any} */ r) => [r.id, r]));
   const unites = new Map([...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : u.parts || [])).map((x) => [String(x.id), x]));
   const internes = jugees.filter(({ u }) => u.entiere && u.entiere.type === 'interne' && coherent(u.entiere, regles.get(u.entiere.regle))).map(({ l }) => l);
-  const x = { an, cfg, regles, prets: new Map((cfgClassement.prets || []).map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, paires: pairesInternes(internes, cfg.delai_virement_jours),
+  const x = { an, cfg, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, paires: pairesInternes(internes, cfg.delai_virement_jours),
     quotes: Array.isArray(biensQuotePart) ? new Set([...biensQuotePart, ...Object.keys(cfgClassement.quotesParts || {})].map(net)) : null };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
@@ -221,7 +223,14 @@ function construire(/** @type {any} */ e) {
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
-  const achats = propres.length, prets = partagePrets({ an, cfg, prets: cfgClassement.prets || [], lignes: echeances, creditsAProuver, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
+  // prêt touché par une ligne qui n'est pas écrite telle quelle : illisible, répétée, ou classée sans ligne de banque
+  /** @type {Map<string, string>} */ const pretsDouteux = new Map();
+  const pretsDeLa = (/** @type {any[] | undefined} */ g) => (g || []).map((y) => ((regles.get(y && y.regle) || {}).categorie || {})).filter((k) => k.type === 'pret').map((k) => String(k.pret));
+  const cles = new Set([...tri.illisibles.map((i) => i.ligne), ...tri.doubles]);
+  for (const c of cles) for (const id of pretsDeLa(parLigne.get(c))) pretsDouteux.set(id, 'ligne de banque du prêt illisible ou en double');
+  if (tri.illisibles.some((i) => !(parLigne.get(i.ligne) || []).length)) pretsDouteux.set('*', 'ligne de banque illisible et non classée : elle peut être une ligne du prêt');
+  for (const y of classement || []) if (y && (!y.id || !connues.has(String(y.id).replace(/#\d+$/, ''))) && !(dateOk(y.date) && !y.date.startsWith(`${an}-`))) for (const id of pretsDeLa([y])) pretsDouteux.set(id, 'classement du prêt sans ligne de banque');
+  const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
   propres.push(...prets.od);
   for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
   const comptes = Object.keys(cfg.comptes).sort(parTexte);
@@ -266,9 +275,9 @@ function construire(/** @type {any} */ e) {
   si(solde(cfg.virement_interne), 'virements-non-soldes');
   si(solde(cfg.carte), 'carte-non-soldee');
   si(aProuver, 'lignes-a-prouver', aProuver);
-  const memes = (/** @type {any} */ p) => prets.prets.filter((y) => y.compte === p.compte), partage = (/** @type {any} */ p) => (cfgClassement.prets || []).filter((/** @type {any} */ y) => (y.comptes || []).includes(p.compte)).length > memes(p).length;
+  const memes = (/** @type {any} */ p) => prets.prets.filter((y) => y.compte === p.compte), partage = (/** @type {any} */ p) => declares.filter((/** @type {any} */ y) => (y.comptes || []).includes(p.compte)).length > memes(p).length;
   // deux prêts sur le même compte : comparés ensemble, seulement si tous sont complets
-  const restes = prets.prets.map((p) => (p.complet && ouvertures && !partage(p) && memes(p).every((y) => y.complet) ? { ...p, ecart_restant_du: -solde(p.compte) - memes(p).reduce((t, y) => t + y.restant_du, 0) } : p)), incomplets = restes.filter((p) => !p.complet).length;
+  const restes = prets.prets.map((p) => (p.complet && ouvertures && !partage(p) && memes(p).every((y) => y.complet) ? { ...p, ecart_restant_du: -solde(p.compte) - memes(p).reduce((t, y) => t + y.restant_du, 0) } : { ...p, comparaison: 'restant dû non comparé : prêt incomplet, à-nouveaux absents ou autre prêt du même compte non calculé' })), incomplets = restes.filter((p) => !p.complet).length;
   si(incomplets, 'echeances-de-pret-incompletes', incomplets);
   si(restes.some((p) => p.ecart_restant_du), 'capital-restant-du-different');
   si(!ouvertures, 'a-nouveaux-non-fournis');

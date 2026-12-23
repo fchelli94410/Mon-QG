@@ -244,3 +244,49 @@ test('FAIBLES : tiers par libellé, écriture mal formée, liste vide, relevé h
   j = D('charge', { pieces: ['x'], biens: ['b1'] }, { ouvertures: [] }); assert.equal(banque(j, 1).statut, 'a-prouver'); assert.ok(codes(j).includes('a-nouveaux-non-fournis'));
   j = D('charge', {}, { releves: [{ compte: 'A', releve: 'r0', debut: '2029-01-01', fin: '2029-01-31', solde_debut: 1, solde_fin: 2 }] }); assert.equal(j.controles_banque.releves.find((r) => r.releve === 'r0').etat, 'hors exercice');
 });
+
+// Corrections de la 2e relecture (23/12/2026)
+test('ligne du prêt illisible, en double ou classée sans ligne de banque : le prêt n\'est pas partagé, les autres le sont', () => {
+  const l1 = L(1, '2031-01-05', -100000), l2 = L(2, '2031-01-08', 100000), p2 = L(3, '2031-01-05', -1000), x = { p1: LCL(100000, UNE), p2: LCL(50000, [['2031-01-05', 700, 300], APRES]) };
+  const K = (banque, classement) => journalLmnp({ an: 2031, banque, classement, cfgClassement: CFGC, cfg: CFG, ouvertures: AN, biensQuotePart: [], tableaux: [T('p1'), T('p2')], lus: Object.fromEntries(Object.entries(x).map(([k, texte]) => [k, { texte, fichier: `${k}.pdf` }])) });
+  const cl = [C(l1, 'p1'), C(l2, 'p1'), C(p2, 'p2')];
+  const cas = [[[l1, { ...l2, montant: 1000.5 }, p2], cl, /illisible/], [[l1, { ...l2, date: '08/01/2031' }, p2], cl, /illisible/], [[l1, l2, { ...l2, montant: 5 }, p2], cl, /en double/], [[l1, l1, p2], [cl[0], cl[2]], /en double/], [[l1, p2], cl, /sans ligne de banque/], [[l1, p2], [cl[0], cl[2], { ...cl[1], id: null }], /sans ligne de banque/]]; // inventé
+  for (const [b, c, re] of cas) { const j = K(b, c); assert.equal(j.erreur, undefined); assert.match(pret(j).raison, re); assert.equal(pret(j).complet, false); assert.equal(pret(j, 'p2').complet, true, String(re)); assert.equal(ep(j).length, 1); }
+  const inconnue = K([l1, { ...l2, montant: null }, p2], [cl[0], cl[2]]); assert.equal(ep(inconnue).length, 0); assert.match(pret(inconnue, 'p2').raison, /non classée/);
+  assert.equal(pret(K([l1, p2], [cl[0], cl[2], { ...cl[1], date: '2032-01-08' }])).complet, true, 'classement d\'un autre exercice : sans effet');
+});
+
+test('bien à usage mixte connu par la seule liste, liste non fournie ou bien du prêt non lu : prêt sans clé à prouver', () => {
+  const l = [['p1', '2031-01-05', -100000]], x = { p1: LCL(100000, UNE) };
+  refuse(J(l, [T('p1')], x, { biensQuotePart: ['B1'] }), /usage mixte/); refuse(J(l, [T('p1')], x, { biensQuotePart: null }), /non fournis/);
+  refuse(J(l, [T('p1')], x, { cfgc: { prets: [{ id: 'p1', comptes: ['164900'] }] } }), /bien du prêt non déclaré/);
+  assert.equal(pret(J(l, [T('p1', 'lcl', { quotePart: 'tiers' })], x, { biensQuotePart: ['b1'] })).complet, true, 'part lue en fraction');
+});
+
+test('période d\'un tableau, même unique, mal écrite : prêt refusé', () => {
+  const l = [['p1', '2031-01-05', -100000]], x = { p1: LCL(100000, UNE) };
+  for (const periode of [{ au: '31/12/2031' }, { du: '2031-02-30' }, { du: '2031-06-01', au: '2031-01-01' }, { debut: '2031-01-01' }, {}, 'x', { du: null }]) refuse(J(l, [T('p1', 'lcl', { periode })], x), /période/);
+  assert.equal(pret(J(l, [T('p1', 'lcl', { periode: { du: '2031-01-01', au: '2031-12-31' } })], x)).complet, true);
+});
+
+test('échéance peut-être rendue : toutes les jambes à prouver ; crédit prouvé du même montant : aucun doute', () => {
+  const l = [['p1', '2031-01-05', -100000], ['p1', '2031-01-08', 100000]], j = J2(l, (y, i) => (i ? [] : null), { tableaux: [T('p1', 'lcl', { quotePart: 'tiers' })] });
+  assert.equal(ep(j)[0].lignes.length, 4); assert.ok(ep(j)[0].lignes.every((x) => x.statut === 'a-prouver' && /rendue/.test(x.raison)));
+  const loyer = { id: 'loyer', sens: 'credit', categorie: { type: 'lmnp', compte: '706000', bien: 'b1' } }, cr = L(2, '2031-01-08', 100000);
+  const k = journalLmnp({ an: 2031, banque: [L(1, '2031-01-05', -100000), cr], classement: [C(L(1, '2031-01-05', -100000), 'p1'), { ...C(cr, 'p1'), regle: 'loyer', type: 'lmnp', pcg: '706000', bien: 'b1' }], cfgClassement: { ...CFGC, regles: [...CFGC.regles, loyer] }, cfg: CFG, ouvertures: AN, biensQuotePart: [], verdicts: V(cr), tableaux: [T('p1')], lus: { p1: { texte: LCL(100000, UNE), fichier: 'p1.pdf' } } });
+  assert.equal(banque(k, 2).statut, 'reliee'); assert.equal(pret(k).complet, true); assert.equal(pret(k).echeances_peut_etre_rendues, 0);
+});
+
+test('restant dû non raccordé entre deux tableaux, ou déblocage dans l\'exercice : prêt refusé', () => {
+  const t = [T('t1', 'lcl', { pretDe: 'p1', periode: { au: '2031-01-31' } }), T('t2', 'lcl', { pretDe: 'p1', periode: { du: '2031-02-01' } })], l = [['p1', '2031-01-05', -1100], ['p1', '2031-02-05', -1080]], ech = [['2031-01-05', 1000, 100], ['2031-02-05', 1000, 80], APRES];
+  refuse(J(l, t, { t1: LCL(100000, ech), t2: LCL(90000, ech) }), /restant dû non raccordé/); assert.equal(pret(J(l, t, { t1: LCL(100000, ech), t2: LCL(100000, ech) })).complet, true);
+  refuse(J(l, [T('p1')], { p1: `${LCL(100000, ech).split('\n').slice(0, 3).join('\n')}\nDBL 10/02/2031   0,00   0,00   0,00   0,00   0,00   ${eu(103000)}   0,00   ${eu(103000)}` }), /./);
+  refuse(J([['p1', '2031-01-05', -10100]], [T('p1', 'ca')], { p1: `${CA(100000, [['2031-01-05', 10000, 100]])}\nREALISATION 10/02/2031   ${eu(5000)}   ${eu(95000)}\nECHEANCE DE 05/01/2032   ${eu(10080)}   ${eu(10000)}   ${eu(80)}   ${eu(85000)}` }), /déblocage/);
+});
+
+test('prêt vide ou au compte illisible dans la configuration : les autres restent ; comparaison non faite dite', () => {
+  const l = [['p1', '2031-01-05', -100000]], x = { p1: LCL(100000, UNE) };
+  for (const faux of [null, 'x', { id: 'z', comptes: 'texte' }, { id: 'z', comptes: [null] }, { id: 'z' }]) { const j = J(l, [T('p1')], x, { cfgc: { prets: [...CFGC.prets, faux] } }); assert.equal(j.erreur, undefined); assert.equal(pret(j).complet, true); }
+  const j = J(l, [T('p1')], x, { cfgc: { prets: [{ id: 'p1', bien: 'b1', comptes: 'texte' }] } }); assert.equal(banque(j, 1).compte, '471000'); assert.match(banque(j, 1).raison, /comptes du prêt illisibles/);
+  const d = J(l, [T('p1')], x, { cfgc: { prets: [...CFGC.prets, { id: 'p9', bien: 'b1', comptes: ['164900'] }] } }); assert.match(pret(d).comparaison, /non comparé/); assert.equal(pret(J(l, [T('p1')], x)).comparaison, undefined);
+});
