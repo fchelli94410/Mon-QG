@@ -1,0 +1,141 @@
+{
+  "lot": "mails-texte-1",
+  "demande": [
+    "Retirer de la base de l'appli le texte des copies de mails de plus de 90 jours encore présents dans Outlook ; sujet, personnes, date, pièces jointes et lien restent (coordinateur, 23/12/2026, sur la demande de Franck d'enlever un maximum de copies de mails)",
+    "Ne jamais toucher aux vrais mails : Outlook en lecture seule",
+    "Garder entière toute copie absente d'Outlook, en corbeille, en indésirables, non vérifiée ou à l'identifiant de forme inconnue",
+    "Ne retirer qu'après une copie complète neuve, relue et restaurée, et un essai du même retrait sur cette copie",
+    "La copie des mails (robot « Mémoire totale », aujourd'hui éteint) ne remet pas le texte retiré",
+    "Donner les nombres exacts avant et après"
+  ],
+  "existant": "lot mails-controle-1 : api/_mails_controle.js (dossiersSurs, pageMails, verifierMails, identifiants fixes, Outlook en lecture seule), scripts/essai-allegement.mjs (restauration comparée, classement, retrait et mesures dans la base jetable), choix « allegement » de sauvegarde.yml ; api/_souvenirs.js : ligneMail, relier, ecrire (porte commune des trois chemins qui écrivent un mail : synchro et mail reçu par ecrireRelie, apresEnvoi, reprise des lignes refusées « a_reecrire », vide au 23/12), déjà un texte court à plus de 3 ans. La synchro part aussi sans le robot, à chaque appel de l’outil « memoire » et à l’ouverture de la journée ; docs/fonctions-memoire.sql et FONCTIONS de api/_schema.js, comparés à la vraie base chaque nuit. Lecteurs du texte des mails relus : api/_mails_envoyes.js (envoyés depuis le 1er janvier de l'année demandée, proposée depuis premiereAnnee de config/gestion.json), api/_fermeture.js (extraits : prouvent ET empêchent une fermeture), qg_sujet et mon_dossier (220 caractères), préparation des rendez-vous, outil memoire, elementComplet, relierRecents (45 jours) ; api/_coeur/guichetProd.js ne juge que titre, personnes et dates",
+  "preuve_de_fin": "Ordre obligatoire : 1. ce code en ligne (règle anti-retour comprise) ; 2. dans le même passage de « Sauvegarde de la base », choix « retrait » : copie complète restaurée identique et envoyée chiffrée, lignes d’origine comprises, essai réussi avec la même fonction SQL, passe à blanc sur la vraie base au même nombre que l'essai à 1 % près, retrait, puis nouvelle passe à blanc à 0 (à quelques mails près s’ils ont changé de dossier pendant le passage, dits) ; en base, lus par moi : lignes par source inchangées, texte total des mails récents, des documents et des envoyés gardés inchangé ; test : un vieux mail recopié par « Mémoire totale » revient sans son texte",
+  "cas_reels": [
+    {
+      "cas": "Vieux mail reçu, présent dans un dossier ordinaire d'Outlook au moment même du retrait",
+      "attendu": "l'appli lit une page de mails d'Outlook et envoie aussitôt à la base les identifiants vus dans un dossier ordinaire : texte retiré par la base elle-même, aucune ligne ne ressort ; identifiant entier, casse respectée"
+    },
+    {
+      "cas": "Vieux mail effacé d'Outlook, mis à la corbeille, aux indésirables ou dans un de leurs sous-dossiers, brouillon, ou identifiant de forme inconnue",
+      "attendu": "jamais envoyé à la base : la liste ne contient que ce qu'Outlook vient de montrer dans un dossier ordinaire ; un oubli laisse un texte en trop, jamais l'inverse",
+      "piege": true
+    },
+    {
+      "cas": "Mail jeté entre l'essai et le retrait, ou quelques secondes après la lecture de la page",
+      "attendu": "l'essai ne sert pas de liste : tout est relu dans Outlook ; jeté juste après, il reste dans la corbeille d'Outlook et dans la copie complète neuve (gardée 90 jours) ; l'arbre des dossiers est relu au plus toutes les 5 minutes",
+      "piege": true
+    },
+    {
+      "cas": "Mail envoyé depuis la première année suivie par l'appli (réglage premiereAnnee de la gestion, ou l'année d'avant si elle est plus ancienne)",
+      "attendu": "texte gardé, pour toujours : l'écran de gestion de chaque année le lit pour savoir si un papier a déjà été demandé ; sans lui, « pas encore demandé » serait faux. Environ 6 000 mails, 16 Mo. La règle ne glisse pas au 1er janvier : essais datés du 31/12, du 01/01 et de 2028, par la fonction de la base et par ligneMail : la coupe existante à 500 caractères après 3 ans ne s’applique plus aux envoyés gardés",
+      "piege": true
+    },
+    {
+      "cas": "Mail à la limite des 90 jours, plus récent, ou sans date",
+      "attendu": "strictement plus vieux que 90 jours ; date fixée au début du passage ; la fonction de la base refuse elle-même une limite plus récente que 90 jours, ou une date de garde des envoyés plus récente que le 1er janvier de l'année d'avant ou absente",
+      "piege": true
+    },
+    {
+      "cas": "Première ligne « Pièces jointes : … » écrite par l'appli",
+      "attendu": "gardée seulement si la fiche du mail a une liste de pièces jointes ; un mail dont le corps commence par ces mots sans pièce jointe est retiré ; déjà réduit : pas réécrit, pas compté",
+      "piege": true
+    },
+    {
+      "cas": "Mails publicitaires, documents OneDrive, tâches, relances, journal, discussions",
+      "attendu": "jamais touchés, même si leur identifiant est envoyé par erreur : la fonction ne prend que mail_recu et mail_envoye",
+      "piege": true
+    },
+    {
+      "cas": "« Mémoire totale » recopie un vieux mail déplacé, lu ou modifié dans Outlook",
+      "attendu": "le lien avec le dossier est calculé sur le texte entier, puis le texte est réduit à la porte commune d’écriture, par la même règle (90 jours, envoyés gardés, pièces jointes) et avec la même marque ; essayé sur les trois chemins (synchro, mail envoyé, reprise d’une ligne refusée)",
+      "piege": true
+    },
+    {
+      "cas": "« Mémoire totale » recopie un vieux mail mis à la corbeille ou aux indésirables (ou un sous-dossier connu)",
+      "attendu": "texte entier écrit ; dossier inconnu (3e niveau, créé le jour même) ou corbeille d’Outlook non lue : texte entier aussi, repris au retrait suivant",
+      "piege": true
+    },
+    {
+      "cas": "Vieux mail recopié entre la mise en ligne de ce code et la copie complète neuve",
+      "attendu": "réduit tout de suite, accepté : il vient d’être lu dans Outlook, dans un dossier ordinaire, et la copie complète du 22/12 le contient ; « Mémoire totale » reste éteint",
+      "piege": true
+    },
+    {
+      "cas": "Même page rejouée après une coupure ou une réponse perdue",
+      "attendu": "même résultat : un texte déjà réduit n'est pas réécrit",
+      "piege": true
+    },
+    {
+      "cas": "Vieux mail ouvert par l'outil « mémoire » de Claude, ou trouvé par une recherche",
+      "attendu": "titre, personnes, date, pièces jointes et lien Outlook ; la réponse de l’outil memoire et celle de mon_dossier disent que le texte des vieux mails est à lire dans Outlook (jamais « rien » tout court) ; préparation d’un rendez-vous : un téléphone écrit seulement dans un vieux mail n’est plus proposé ; une recherche sur un mot du corps d'un vieux mail ne le trouve plus : perte dite à Franck, rendue par la recherche directe (lots suivants)",
+      "piege": true
+    },
+    {
+      "cas": "Attente ouverte depuis plus de 90 jours, vieux mail de la même société dont l'objet reprend les mots attendus et dont le texte disait « je reviens vers vous » ou « à signer »",
+      "attendu": "jamais fermée à tort : un mail au texte retiré porte une marque ; il ne coche plus rien seul, ni par son objet ni par une pièce jointe, il donne au plus une question (« probable ») ; et un mail marqué du même fil ou de la même société interdit aussi « à envoyer », qui fermerait l’attente (essai avec un objet sans aucun mot attendu) ; au 23/12, la plus ancienne attente ouverte est entrée dans la base le 26/11/2026",
+      "piege": true
+    },
+    {
+      "cas": "Vieux mail mis à la corbeille puis supprimé pour de bon par Franck ou par l'appli, des semaines après le retrait",
+      "attendu": "son texte n'est plus nulle part, sauf dans la copie chiffrée gardée 90 jours : c'est l'effet normal d'un mail supprimé ; dit avec les nombres. Tant qu'il est dans la corbeille, il peut être relu",
+      "piege": true
+    },
+    {
+      "cas": "Lancement ordinaire (nuit, dimanche) ou choix « allegement » seul",
+      "attendu": "aucun retrait dans la vraie base ; le retrait exige le choix « retrait », lancé à la main, et la réussite dans le même passage de l'export, de son envoi chiffré et de l'essai",
+      "piege": true
+    },
+    {
+      "cas": "Appel direct de la porte de retrait hors du robot de sauvegarde",
+      "attendu": "refusé : jeton GitHub signé déjà vérifié, puis nom du robot (sauvegarde.yml sur main) et lancement à la main relus dans ce jeton ; droits retirés nommément à public, anon et authenticated, et relus en base (has_function_privilege) ; la fonction de la base n'est appelable ni par un visiteur ni par un compte connecté, seulement par le serveur",
+      "piege": true
+    },
+    {
+      "cas": "Nombre à retirer très différent de l'essai",
+      "attendu": "passe à blanc sur la vraie base d'abord (même fonction, mêmes dates, sans écrire ; identifiants vus deux fois comptés une fois) ; l’essai utilise cette même fonction, envoyés gardés compris ; écart de plus de 1 % avec l'essai : arrêt en rouge, rien n'est retiré",
+      "piege": true
+    },
+    {
+      "cas": "Taille de la base après le retrait",
+      "attendu": "ne baisse pas tout de suite : la place n'est rendue qu'en réécrivant la table ; le disque gratuit fait 1 Go, donc c'est un lot à part, mesuré avant ; dit tel quel, jamais « allégé » avant",
+      "piege": true
+    },
+    {
+      "cas": "Journal public du robot",
+      "attendu": "nombres seulement ; aucun identifiant, sujet ni texte ; erreur de la base ou d'Outlook réduite à un code",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "page d'Outlook illisible, sans compte, ou réponse de la base sans nombres : arrêt en rouge ; ce qui est déjà retiré est juste (chaque mail venait d'être vu) et la reprise repart sans dommage",
+    "service_sature": "Outlook 429 ou 503 : attente puis reprise (déjà codé) ; base lente (limite de 8 s) : pages de 300 mails pour le retrait, paquets de 100, délai du robot de 120 s, page rejouable sans effet ; au-delà, arrêt en rouge, passage relançable ; durée et calcul Vercel (4 h par 30 jours) des quatre lectures relevés sur le premier essai avant de lancer. Disque plein ou lecture seule bloquerait toute l’appli : la fonction rend la taille de la base à chaque paquet, arrêt automatique au-dessus de 740 Mo, pause entre les pages ; le journal interne de la base, qui prend aussi du disque, est relu à la main pendant le passage",
+    "donnee_absente": "connexion Outlook absente, fonction absente de la base, export, essai ou envoi de l’archive chiffrée non réussi : arrêt avant tout retrait"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (2 passages)",
+    "verdict": "pro",
+    "avis": "Premier passage : non, 2 graves (un vieux mail sans texte pouvait fermer une attente par son objet ; la garde des mails envoyés glissait au 1er janvier) et 10 moyens, tous repris. Second passage : pro, 0 grave ; quatre moyens ajoutés : branche « à envoyer », coupe à 3 ans des envoyés gardés, mails recopiés avant la copie neuve (accepté), calcul Vercel à relever."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot mails-controle-1 relu deux fois « pro », envoyé en recette le 23/12 ; le retrait lui-même attend le premier passage de l'essai et l'accord du coordinateur sur ses nombres (ordre du 23/12, 9 h 21 UTC)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "branche tirée du dernier commit du lot mails-controle-1, seul à toucher ces fichiers ; fil des robots à prévenir avant tout changement de données"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "jeton Outlook du serveur (lecture), clé serveur de la base déjà utilisée par la copie des mails, colonnes et index relus le 23/12 ; fonction créée dans la base dans l’heure de la mise en ligne (le contrôle de nuit compare son texte)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "perte limitée : le texte reste dans Outlook et dans la copie chiffrée neuve ; transfert Supabase : seulement des nombres en réponse ; écritures par paquets, sans verrou long ; la table grossit un peu avant réécriture (marge vue : 673 Mo sur un disque de 1 Go), donc taille et journal de la base relus pendant le retrait"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert pour le code ; textes remis depuis les lignes d’origine jointes à l’archive chiffrée du même passage (rouverte par scripts/deverrouiller.sh avec la clé privée de Franck, relue par la restauration déjà écrite ; jamais un texte masqué, compté par l’essai) ou recopiés depuis Outlook par « Mémoire totale » après revert de la règle"
+    }
+  }
+}

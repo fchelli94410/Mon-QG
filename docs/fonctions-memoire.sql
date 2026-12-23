@@ -170,3 +170,36 @@ begin
   on conflict (id) do update set titre = excluded.titre, texte = excluded.texte, quand = excluded.quand, lien = coalesce(excluded.lien, qg_memoire.lien), meta = excluded.meta, maj = now();
   return d.id;
 end $function$;
+
+-- 23/12/2026 (lot mails-texte-1) : retire de la copie le texte des vieux mails donnés, sauf les mails envoyés gardés (règle : api/_mails_texte.js).
+-- ecrire = false : compte seulement. Refuse toute date plus large que la règle. Réservée au serveur : droits plus bas.
+CREATE OR REPLACE FUNCTION public.qg_alleger_mails(ids text[], limite timestamp with time zone, envoyes_depuis timestamp with time zone, ecrire boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  n_trouves int; n_gardes int; n_retires int; n_caracteres bigint;
+begin
+  if limite is null or envoyes_depuis is null or limite > now() - interval '90 days'
+    or envoyes_depuis > (date_trunc('year', now() at time zone 'Europe/Paris') - interval '1 year') at time zone 'Europe/Paris' then
+    raise exception 'dates refusées' using errcode = '22023';
+  end if;
+  if coalesce(cardinality(ids), 0) > 1000 then raise exception 'trop de mails' using errcode = '22023'; end if;
+  with vieux as (
+    select m.id, m.source = 'mail_envoye' and m.quand >= envoyes_depuis as garde, m.texte,
+      case when m.meta ? 'pieces_jointes' and m.texte like 'Pièces jointes : %' then split_part(m.texte, e'\n', 1) else '' end as reste
+    from public.qg_memoire m
+    where m.id = any(array(select 'mail:' || x from unnest(ids) x)) and m.source in ('mail_recu', 'mail_envoye') and m.quand < limite
+  ), a_faire as (select v.id, v.texte, v.reste from vieux v where not v.garde and v.reste <> v.texte), fait as (
+    update public.qg_memoire m set texte = a.reste, meta = (coalesce(m.meta, '{}'::jsonb) - 'garder_texte') || '{"texte_retire": true}'::jsonb
+    from a_faire a where ecrire and m.id = a.id returning m.id
+  )
+  select (select count(*) from vieux), (select count(*) from vieux v where v.garde), case when ecrire then (select count(*) from fait) else (select count(*) from a_faire) end,
+    (select coalesce(sum(length(a.texte) - length(a.reste)), 0) from a_faire a)
+  into n_trouves, n_gardes, n_retires, n_caracteres;
+  return jsonb_build_object('trouves', n_trouves, 'gardes', n_gardes, 'retires', n_retires, 'caracteres', n_caracteres, 'base', pg_database_size(current_database()));
+end $function$;
+-- Chez Supabase, une fonction neuve est appelable par les visiteurs : retiré nommément (preuve lue en base : has_function_privilege).
+revoke all on function public.qg_alleger_mails(text[], timestamp with time zone, timestamp with time zone, boolean) from public, anon, authenticated;
+grant execute on function public.qg_alleger_mails(text[], timestamp with time zone, timestamp with time zone, boolean) to service_role;

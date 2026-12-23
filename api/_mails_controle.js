@@ -55,10 +55,10 @@ export async function dossiersSurs(/** @type {string} */ at) {
   }
   return { ok: true, surs: surs.sort(), a_part: part.size };
 }
-/** Une page (1000 mails) : [identifiant, dossier]. `suite` = adresse rendue par la page d'avant. @param {string} at @param {string} suite */
-export async function pageMails(at, suite) {
+/** Une page (1000 mails, sauf `taille`) : [identifiant, dossier]. `suite` = adresse rendue par la page d'avant. @param {string} at @param {string} suite */
+export async function pageMails(at, suite, taille = 1000) {
   if (suite && !suite.startsWith(LISTE)) throw new Error('suite refusée'); // le jeton ne part que vers la liste des mails chez Microsoft
-  const d = await appel(at, suite || `${LISTE}$count=true&$top=1000&$select=id,parentFolderId`);
+  const d = await appel(at, suite || `${LISTE}$count=true&$top=${taille}&$select=id,parentFolderId`);
   if (!Array.isArray(d.value) || (!suite && !Number.isInteger(d['@odata.count']))) throw new Error('page illisible');
   const mails = d.value.map((/** @type {any} */ m) => {
     if (!m || !idFixeValable(m.id) || !m.parentFolderId) throw new Error('mail sans identifiant fixe ou sans dossier');

@@ -12,7 +12,7 @@ import { ajouterRecetteLMNP, corrigerLigneLMNP } from './_lmnp_registre_lignes.j
 import { avecSecretsMasques } from './_secret.js'; // V3 : mot de passe, code ou n° de carte masqué dans une note (titre de fiche refusé)
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 import { nomPolice } from './_coeur/relanceBrouillon.js'; // C79 : police des brouillons lue dans les réglages (IND1)
-import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRENOM } from './_config.js';
+import { DIT } from './_mails_texte.js'; import { LMNP, SOCIETES_TENUES, IDS_SOCIETES, chiffresSociete, nomsSocietes, PRENOM } from './_config.js';
 
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
 // 07/12 (T13) : sociétés lues dans config/gestion.json (décisions « <id>: <quoi> ») et sociétés assujetties à la TVA (config/<id>.json › tva)
@@ -595,7 +595,7 @@ export const OUTILS = [
         const id = String(a.id);
         if (id.startsWith('discussion:')) { const d = await discussionComplete(id.slice(11)); if (d) return d; }
         const e = await elementComplet(id);
-        return e || { introuvable: true, id };
+        return e ? { ...e, ...((e.meta || {}).texte_retire ? { consigne: DIT } : {}) } : { introuvable: true, id };
       }
       // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
       const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);
@@ -603,8 +603,8 @@ export const OUTILS = [
       return {
         question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
         consigne: resultats.length
-          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)."
-          : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
+          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web). " + DIT
+          : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4. " + DIT
       };
     }
   },

@@ -173,6 +173,7 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   // F3 : un mail demande à Franck de signer ou payer ce qui était attendu (« votre mandat reste à signer »)
   const nomsForts = el.mots.filter((w) => w.length >= 4 && !DOC.has(w) && !/^\d+$/.test(w));
   for (const m of recus) {
+    if (m.sans_texte) continue; // texte retiré (lot mails-texte-1) : l'objet seul ne règle rien, au plus une question plus bas
     if (!C.actionUtilisateur.test(`${m.objet || ''} ${m.texte || ''}`)) continue;
     const exp = jetons(`${m.de_nom || ''} ${domaine(m.de).split('.')[0]}`);
     if (nomsForts.some((w) => exp.has(w))) return { etat: 'tache', preuve: preuveMail(m), titre: `À faire : ${el.libelle} (${court(m.objet, 60)})` };
@@ -188,6 +189,8 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   const rang = (m) => (fil(m) ? 0 : personne(m) ? 1 : 2);
   for (const m of recus.filter((x) => fil(x) || memeSociete(x.de, ctx) || sousAdresse(x.de, ctx)).sort((a, b) => rang(a) - rang(b))) {
     const pj = piecesUtiles(m);
+    // lot mails-texte-1 : texte retiré de la copie (vieux mail) : il pouvait dire « je reviens vers vous » ; jamais une coche, au plus une question
+    if (m.sans_texte) { garder(couverture(el.mots, `${m.objet || ''} ${pj.join(' ')}`), preuveMail(m)); continue; }
     const bonneAnnee = memesAnnees(el, `${pj.join(' ')} ${texteMail(m)}`);
     const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, total: -1, part: 0 }; // total -1 : sans pièce jointe, jamais « assez »
     const cvTx = couverture(el.mots, texteMail(m));
@@ -254,6 +257,8 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const parMail = /brouillon|pas (encore )?envoy|jamais envoy|non envoy/i.test(`${r.notes || ''} ${r.dossier || ''}`)
     && !/t[ée]l[ée]phone|oral|sms|whatsapp|site/i.test(r.canal || '') && !/envoi:|\bcid:/i.test(r.notes || '');
   const vieux = !!(depuis && aujourdhui && decaler(depuis, 2) <= aujourdhui);
+  // un vieux mail au texte retiré, trouvé pour cette attente, parlait peut-être de l'élément : ne pas conclure « jamais demandé »
+  const pasLu = mails.some((m) => m.sans_texte && !estMoi(m.de) && (!depuis || !jour(m.quand) || jour(m.quand) >= depuis));
   const res = elements.map((el) => {
     const d = deja.get(sansAcc(el.libelle));
     if (d) return { ...el, etat: d, deja: true };
@@ -263,7 +268,7 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
     // REL2 : une preuve refusée par « Annuler » (r.refus, faitSeul.js) ne recoche jamais cet élément, ni ne pose de question
     if ((v.etat === 'coche' || v.etat === 'probable') && v.preuve && (r.refus || []).some((x) => sansAcc(x.libelle) === sansAcc(el.libelle) && x.texte === v.preuve.texte && (x.quand || null) === (v.preuve.quand || null) && (x.lien || null) === (v.preuve.lien || null))) v = { etat: 'ouvert' };
     // F4 : seulement pour une attente posée à la main (pas sur un mail envoyé repéré par le tri), après 2 jours
-    if (v.etat === 'ouvert' && envoyes && parMail && vieux && !(documentsPerimes && el.type === 'document') && !demandeEnvoyee(el, { envoyes, depuisEnvoi: decaler(depuis, -3), ctx })) {
+    if (v.etat === 'ouvert' && envoyes && parMail && vieux && !pasLu && !(documentsPerimes && el.type === 'document') && !demandeEnvoyee(el, { envoyes, depuisEnvoi: decaler(depuis, -3), ctx })) {
       v = { etat: 'a_envoyer', titre: `Envoyer à ${court(r.contact || qui || 'ton contact', 40)} : ${el.libelle}` };
     }
     return { ...el, ...v };
@@ -304,7 +309,7 @@ export function depuisMemoire(x) {
   const autres = adr.filter((a) => !estMoi(a));
   return x.source === 'mail_envoye'
     ? { objet: x.titre, texte: x.extrait, quand: x.quand, a: autres, lien: x.lien_pc || x.lien || null }
-    : { objet: x.titre, texte: x.extrait, quand: x.quand, de: autres[0] || adr[0] || '', de_nom: estMoi(adr[0]) ? '' : nom, pieces: infos.pieces_jointes || [], lien: x.lien_pc || x.lien || null, conv: infos.conv || null, ...(infos.dossier ? { dossier: String(infos.dossier) } : {}) };
+    : { ...(infos.texte_retire ? { sans_texte: true } : {}), objet: x.titre, texte: x.extrait, quand: x.quand, de: autres[0] || adr[0] || '', de_nom: estMoi(adr[0]) ? '' : nom, pieces: infos.pieces_jointes || [], lien: x.lien_pc || x.lien || null, conv: infos.conv || null, ...(infos.dossier ? { dossier: String(infos.dossier) } : {}) };
 }
 
 // Lit les preuves d'une attente dans la mémoire (fichiers OneDrive, mails reçus et envoyés), au plus `budget` recherches.

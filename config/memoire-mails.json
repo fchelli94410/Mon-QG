@@ -1,0 +1,5 @@
+{
+  "_": "Copies de mails dans la base (lot mails-texte-1) : au-delà de jours_texte, le texte est retiré (il reste dans Outlook). base_max_mo : le retrait s'arrête si la base dépasse cette taille (disque gratuit de 1 Go).",
+  "jours_texte": 90,
+  "base_max_mo": 740
+}
