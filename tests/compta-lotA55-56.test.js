@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { faitsTaxeAbritel, faitsVersementsBooking, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
+import { LECTEURS_FACTURES } from '../compta/faits/factures.js';
 import { DIRECTS } from '../compta/faits/taxe-releves.js';
 import { jeuTaxeTva, statutTva, controle445, messageTaxeTva } from '../compta/faits/taxe-tva.js';
 import { faitsAirbnb, jeuAirbnb } from '../compta/faits/airbnb.js';
@@ -194,7 +195,7 @@ test('Booking : à prouver — mois de versements absent, versement sans séjour
   for (const [{ s }, re] of cas) { assert.equal(s.statut, 'a-prouver', String(re)); assert.match(s.raison, re); }
 });
 
-test('Booking : la taxe est dans le Montant ; hors du 706 seulement si le net versé est, au centime, une ligne de banque classée au 706', () => {
+test('Booking : la taxe est dans le Montant ; sans facture configurée, hors du 706 seulement si le net versé est, au centime, une ligne de banque classée au 706', () => {
   const l = (/** @type {any} */ x) => ({ classement: { jeu: 'jeu:classement', lignes: [{ id: 'L1', date: '2025-08-11', montant: 16800, pcg: '706300', statut: 'classee', journal_ok: true, bien: 'b1', regle: 'booking', ...x }] } }); // inventé
   const meme = [lbk('11', '1 août 2025', '3 août 2025', { id: 'V' }), lbk('12', '5 août 2025', '6 août 2025', { id: 'V' })];
   const nb = (/** @type {any} */ plus) => doutes706(book([S1, S2], meme, [3, 2], plus).j).length;
@@ -289,6 +290,10 @@ test('A-55c : virement classé au 706 : la vente est le net ; refusé si une fac
   for (const f of [{ lignes: [fac('2025-08', 20000)] }, { lignes: [], a_prouver: [{ doc: 'x', periode: '2025-08' }] }, { lignes: [], a_prouver: [{ doc: 'x', periode: null }] }, null]) { // inventé
     const r = vente([V1, V2], d, f); assert.equal(r.length, 2); assert.match(r[0], /peut-être aussi sur une facture/);
   }
+  // facture de juillet-août rangée sous juillet ; séjour parti l'année d'avant : jamais « sans facture »
+  assert.equal(vente([V1, V2], d, { lignes: [fac('2025-07', 20000)] }).length, 2); assert.deepEqual(vente([V1, V2], d, { lignes: [fac('2025-07', 20000, 'b2')] }), []); // inventé
+  const vieux = vente([V1, V2, lbk('9', '28 déc. 2024', '30 déc. 2024', { le: '3 janv. 2025' })], [...d, { ...d[0], id: 'Z', date: '2025-01-04' }], { lignes: [] });
+  assert.equal(vieux.length, 1); assert.match(vieux[0], /d'un autre exercice/);
 });
 
 // ---------- Airbnb : annulée, autre profil ----------
@@ -581,6 +586,15 @@ test('rangerTaxeTva : réservations Booking de l\'année d\'après relues en bas
   // ligne « à prouver » du jeu Airbnb : arrive jusqu'au calcul
   const e = exp([lai('H1'), lai('H2', { annonce: 'Autre logement' })]), ai = jeuAirbnb(AN, [{ doc: e.doc[0], id: 'a', nom: '2026-12-16.csv', modifie: null, faits: e.faits }], SRC_AI, { fec: null, jeuFec: null }, MAINTENANT); await faits.ajouter([e.doc, ...e.faits, ai.jeu, ai.fin]);
   assert.match((await passer({ ...config, biens: [{ id: 'b1', nuits: { airbnb: ['x'] } }] })).v.taxe_sejour[0].raison, /1 ligne\(s\) à prouver dans le jeu/);
+});
+
+test('A-55c : factures d\'un jeu non déclaré pour la plateforme ignorées ; classement absent = à prouver ; vraie config cohérente avec le lecteur de factures', () => {
+  const autre = juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1, V2]))))], nuits: { jeu: 'n', pieces: [sejours([S1, S2]), annuel('booking', '111', 3, 2)] }, classement: { jeu: 'c', lignes: PAYES },
+    factures: { fb: { jeu: 'j', lignes: [], a_prouver: [], revenu: 'ventes' }, autre: { jeu: 'k', lignes: [fac('2025-08', 20000)], a_prouver: [], revenu: 'ventes' } } }, 'b1', 'booking', /** @type {any} */ (CFG_VENTE)).j; // inventé
+  assert.equal(doutes706(autre).length, 2);
+  const sans = juger({ pieces: [piece('versements-booking', faitsVersementsBooking(F(versements([V1]))))], nuits: { jeu: 'n', pieces: [sejours([S1]), annuel('booking', '111', 2, 1)] } }, 'b1', 'booking', /** @type {any} */ (CFG_VENTE)).j;
+  assert.match(doutes706(sans)[0].raison, /introuvable au centime/);
+  assert.equal(VRAIE.taxeSejour.plateformes.booking.vente, LECTEURS_FACTURES.booking.revenu);
 });
 
 test('A-55c : rangerTaxeTva transmet la liste à prouver et le revenu du jeu des factures ; couple à prouver gardé', async () => {
