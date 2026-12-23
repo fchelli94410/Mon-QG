@@ -7,7 +7,7 @@ services:
     plan: free # sans cette ligne, Render prend une formule payante
     region: frankfurt
     autoDeployTrigger: "off" # mise à jour à la main seulement
-    buildCommand: npm ci --no-audit --no-fund
+    buildCommand: npm ci --no-audit --no-fund && node scripts/reglages-prives.mjs # réglages privés lus en base (étape 72) : échoue tant que les clés ne sont pas collées, relancer après
     startCommand: node scripts/serveur-secours.mjs
     healthCheckPath: /
     envVars:

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { testVraisPerso } from './aide-reglages-prives.js';
 const C = await import('../api/_commun.js');
 const P = await import('../api/_perso.js');
 const { FISCALITE } = await import('../api/_config.js');
@@ -13,7 +14,7 @@ test('F1 : plafond de la déduction de 10 % (revenus 2025) = 14 555 €, source 
   assert.equal(FISCALITE.deduction10.parAnnee['2025'].plafond, 14555);
   assert.doesNotMatch(JSON.stringify(FISCALITE.deduction10), /vérifier|14 ?556/);
   assert.match(FISCALITE.deduction10.source, /BOI-BAREME-000035-20260217/);
-  const d = { ...P.DONNEES_ESTIMEE, connus: [], per: 0, pinel: 0, revenusCapitaux: 0 };
+  const d = { ...P.anneeEstimee(), connus: [], per: 0, pinel: 0, revenusCapitaux: 0 };
   assert.equal(P.estimerAnnee(200000, d).revenuImposable, 200000 - 14555);
   assert.equal(P.estimerAnnee(160002, d).net, P.impotBareme(160002 - 14555).net); // l'euro d'écart changeait l'impôt ici
 });
@@ -21,7 +22,7 @@ test('F1 : plafond de la déduction de 10 % (revenus 2025) = 14 555 €, source 
 // ---------- F2 : déficit foncier (CGI art. 156, I, 3°) ----------
 // 04/12 (audit 4, D) : les loyers bruts (8 452 €) s'imputent d'abord sur les intérêts : seule la part des intérêts au-delà
 // des loyers est reportée, le reste du déficit réduit le revenu global (avant : tout le déficit était mis sur les intérêts)
-test('F2 : la part du déficit foncier due aux intérêts au-delà des loyers est reportée, le reste réduit le revenu global', () => {
+testVraisPerso('F2 : la part du déficit foncier due aux intérêts au-delà des loyers est reportée, le reste réduit le revenu global', () => {
   const base = C.fusion(C.BASE, { 'flux.lcl_montevrain_interets.annees.2026': 15000 });
   const d = P.anneeEstimee(base);
   assert.ok(d.connus[1].montant < 0 && d.connus[1].interetsEmprunt > -d.connus[1].montant);
@@ -46,7 +47,7 @@ test('F2 : part hors intérêts imputée sur le revenu global dans la limite de 
 
 // ---------- F3 : prélèvements sociaux fonciers sous 61 € ----------
 test('F3 : prélèvements sociaux sur revenus fonciers sous 61 € → 0 € (CSS art. L136-6 III)', () => {
-  const d = { ...P.DONNEES_ESTIMEE, connus: [{ ...P.DONNEES_ESTIMEE.connus[0] }, { libelle: 'Loyers', montant: 300, abattement: false }], revenusCapitaux: 0 };
+  const d = { ...P.anneeEstimee(), connus: [{ ...P.anneeEstimee().connus[0] }, { libelle: 'Loyers', montant: 300, abattement: false }], revenusCapitaux: 0 };
   const r = P.estimerAnnee(5188.3, d);
   assert.equal(r.prelevementsSociaux, 0);
   assert.equal(r.totalAPayer, 0);
@@ -73,7 +74,7 @@ test('F4 : PFU 2025 : prélèvements sociaux 17,2 % (intérêts, dividendes) et 
 });
 
 // ---------- F5 : amende d'un compte crypto à l'étranger non déclaré : 750 € (1 500 € au-delà de 50 000 €) ----------
-test('F5 : Binance (actifs numériques) : 750 € d’amende (1 500 € si > 50 000 €), comptes bancaires : 1 500 €', () => {
+testVraisPerso('F5 : Binance (actifs numériques) : 750 € d’amende (1 500 € si > 50 000 €), comptes bancaires : 1 500 €', () => {
   const comptes = P.anneeEstimee().comptesEtranger;
   const binance = comptes.find((c) => /Binance/.test(c.nom)), bunq = comptes.find((c) => /bunq/.test(c.nom));
   assert.equal(/** @type {any} */ (binance).crypto, true);

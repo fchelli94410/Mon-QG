@@ -1,20 +1,21 @@
 // 20/11 : audit des calculs — chaque défaut trouvé est bloqué par un test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { testVraisPerso } from './aide-reglages-prives.js';
 const { BASE, fusion, valeur } = await import('../api/_commun.js');
 const { etatPerso, estimerAnnee: perso26 } = await import('../api/_perso.js');
 const { estimerAnnee: chelsy26, etatChelsy } = await import('../api/_chelsy.js');
 const { etatFci, estimerAnnee: fci26 } = await import('../api/_fci.js');
 const { projeter, dotationAchat } = await import('../api/_lmnp.js');
 
-test('perso 2025 : les gains affichés ne dépassent pas l’impôt payé', () => {
+testVraisPerso('perso 2025 : les gains affichés ne dépassent pas l’impôt payé', () => {
   const a = etatPerso().anClos;
   assert.ok(a.points.reduce((s, p) => s + (p.gain || 0), 0) <= a.avis.impot);
 });
 test('perso : la note du gérant ne présente plus une addition fausse', () => {
   assert.doesNotMatch(etatPerso().anEstime.noteGerant, /cotisations = 27/);
 });
-test('perso 2026 sans salaire : revenu de gérant ≈ 1 500 € après PER, PER pas déduit deux fois', () => {
+testVraisPerso('perso 2026 sans salaire : revenu de gérant ≈ 1 500 € après PER, PER pas déduit deux fois', () => {
   // 04/12 (audit M4) : le revenu affiché est AVANT PER (même sens que le formulaire « Calculer ») : 1 500 € + le PER
   const a = etatPerso().anEstime, e = a.sansSalaire;
   assert.equal(a.revenuGerantSansSalaire, 1500);

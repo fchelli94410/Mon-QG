@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseFEC, fusionProvisions } from '../api/_fec.js';
+import { persoBrut } from './aide-reglages-prives.js';
 
 const ent = 'JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise';
 const ligne = (d, c, deb, cre) => `BQ\tBanque\t1\t${d}\t${c}\tx\t\t\t1\t${d}\tx\t${deb}\t${cre}\t\t\t${d}\t\t`;
@@ -46,7 +47,7 @@ test('provision N-1 : une extourne du même montant l\'annule, plus d\'alerte', 
 });
 
 test('perso : un point réglé ne compte plus dans « À faire », aucune échéance passée sans suite', () => {
-  const c = JSON.parse(fs.readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const c = persoBrut();
   const pts = c.annee2025 ? c.annee2025.points : JSON.stringify(c).includes('"points"') && Object.values(c).find((v) => v && v.points).points;
   for (const p of pts) {
     const m = String(p.action).match(/avant le (\d\d)\/(\d\d)\/(20\d\d)/);

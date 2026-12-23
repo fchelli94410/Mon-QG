@@ -76,6 +76,7 @@ async function principal() {
   });
   if (!pret) return 1;
   console.log(`Navigateur prêt en ${Math.round((Date.now() - debut) / 1000)} s. Fichiers : ${fichiers.join(', ')}`);
+  if (!lancer(process.execPath, ['scripts/reglages-prives.mjs', '--essais', '--exemple'])) return 1; // étape 72 : réglages privés inventés
   const t = Date.now(), parallele = Math.max(1, Number(process.env.QG_ECRANS_PARALLELE) || 1);
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-concurrency=${parallele}`, ...fichiers], { cwd: RACINE, env, encoding: 'utf8', timeout: 9 * MINUTE, killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
   const refus = juger(r.stdout || '', r.status);
