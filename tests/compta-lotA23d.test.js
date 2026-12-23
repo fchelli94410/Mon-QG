@@ -35,6 +35,7 @@ test('A23d règle 2 : bien du dossier de rangement ; un bien écrit gagne ; un b
   const c = un({ bien: 'Nullepartxyz', bien_du_dossier: 'by' }, sansBien);
   assert.equal(c.bien, null); assert.ok(c.raisons.includes('bien-inconnu'));
   assert.ok(un({ bien: null, bien_du_dossier: 'bx' }).raisons.includes('facture-absente'), 'libellé VILLEQRS, dossier bx');
+  assert.equal(un({ bien: null, bien_du_dossier: 'Commun' }).bien, 'by', 'dossier sans bien : libellé seul');
   assert.ok(!('bien_source' in un({ bien: null, bien_du_dossier: 'by' })), 'bien déjà dit par le libellé');
 });
 
@@ -109,6 +110,10 @@ test('A23d règle 4 : un centime, objet différent ou absent, trois lignes, deux
   sans([AS[0], { ...AS[1], controlee: false }], undefined, 'non contrôlée');
   sans(AS.map((l) => ({ ...l, periode: '2025-09' })), undefined, 'hors fenêtre');
   sans([AS[0], G('b', 'Acompte facture plaque', 3250)], undefined, 'deux acomptes'); // inventé
+  // relecture : un mot vide, un nombre ou un mois n'est jamais l'objet ; 3e ligne hors fenêtre ; vendeur nommé au montant entier
+  for (const m of ['pour', 'avec', 'dans', '2025', 'mars', 'devis']) sans([G('a', `Acompte facture ${m} salon`, 1750), G('s', `Solde facture ${m} salon`, 3250)], [P({ remarque: `Table ${m} chambre` })], m); // inventé
+  sans([...AS, G('t', 'Solde facture plaque', 100, { periode: '2025-11' })], undefined, 'troisième ligne hors fenêtre'); // inventé
+  sans([...AS, G('u', 'TOTOR intervention', 5000), G('w', 'TOTOR intervention', 5000)], undefined, 'vendeur nommé au montant entier'); // inventé
   const deux = relierGerants({ pieces: [P()], liens: [{ piece: 'q1', ligne: null }], gerants: [{ source: 'g', complet: true, lignes: [AS[0]] }, { source: 'h', complet: true, lignes: [AS[1]] }], biens });
   assert.ok(!deux[0].gerant, 'deux gérants');
   const inc = relierGerants({ pieces: [P()], liens: [{ piece: 'q1', ligne: null }], gerants: [{ source: 'g', complet: false, lignes: AS }], biens });

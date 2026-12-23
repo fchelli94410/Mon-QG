@@ -411,6 +411,7 @@ function bienDe(l, facture, BF, B) {
   const brut = bienAchat(facture);
   if (brut == null) return bl;
   const bp = B.idDe(brut);
+  if (!bp && !bienPiece(facture)) return bl; // lot A23d : dossier qui n'est pas celui d'un bien (« commun ») = libellé seul, comme avant
   return bp && (!bl || bl === bp) ? bp : null;
 }
 
