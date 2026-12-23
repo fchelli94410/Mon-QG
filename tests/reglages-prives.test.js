@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import { join, relative } from 'node:path';
 import { poser, garder, jeuEmploye, dire, PRIVES } from '../api/_prive.js';
 import { preparer, relire, construire, aRemplir, pourEssais } from '../scripts/reglages-prives.mjs';
@@ -126,11 +127,11 @@ test('72a-10 : construction lancée par Vercel, son échec arrête la mise en li
 
 test('72c-1 : les six années perso et le n° de compte ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
   const c = lireJson('config/perso.json');
-  for (const ch of PRIVES['perso.json'].chemins) assert.equal(c[ch], null, ch);
+  for (const ch of PRIVES['perso.json'].chemins) assert.ok(c[ch] === null, ch);
   assert.doesNotMatch(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'), /(?<!\d)\d{9,}(?!\d)/, 'aucun numéro de compte');
   const j = JSON.parse(readFileSync(new URL('../api/_prive_genere.json', import.meta.url), 'utf8'))['perso.json'];
   const r = poser('perso.json', c, PRIVES, { 'perso.json': j }, true);
-  assert.deepEqual(r, { ...c, ...j.valeurs });
+  assert.ok(isDeepStrictEqual(r, { ...c, ...j.valeurs }), 'réglage vidé + jeu différent du réglage attendu (détail non écrit : journal public)');
   assert.deepEqual(Object.keys(r), Object.keys(c), 'ordre gardé');
 });
 
@@ -206,9 +207,9 @@ test('72c-6 : hors de l’appli en ligne, sans jeu : tout ce que lancent les rob
   assert.deepEqual(sans.reste, avec.reste);
 });
 
-test('72c-7 : l’exemple ne trahit aucun vrai montant (comparé quand le vrai jeu est là)', (t) => {
+test('72c-7 : l’exemple ne trahit aucun vrai montant de 100 € ou plus (comparé quand le vrai jeu est là)', (t) => {
   if (jeuEmploye('perso.json') !== 'vrai') return t.skip('vrai jeu absent sur ce poste (essai fait en recette)');
-  const vus = (/** @type {any} */ v, /** @type {Set<number>} */ s = new Set()) => { if (typeof v === 'number' && Math.abs(v) >= 1000 && !(v >= 2000 && v < 2100)) s.add(Math.abs(v)); else if (v && typeof v === 'object') for (const x of Object.values(v)) vus(x, s); return s; };
+  const vus = (/** @type {any} */ v, /** @type {Set<number>} */ s = new Set()) => { if (typeof v === 'number' && Math.abs(v) >= 100 && !(v >= 2000 && v < 2100)) s.add(Math.abs(v)); else if (v && typeof v === 'object') for (const x of Object.values(v)) vus(x, s); return s; };
   const vrais = vus(lireJson('api/_prive_genere.json')['perso.json'].valeurs);
   assert.equal([...vus(lireJson('tests/reglages-exemple/perso.json'))].filter((x) => vrais.has(x)).length, 0);
 });

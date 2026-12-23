@@ -43,7 +43,7 @@ export function garder(nom, reglage, prives = PRIVES) {
     const cles = chemin.split('.'), derniere = /** @type {string} */ (cles.pop());
     const parent = cles.reduce((/** @type {any} */ v, k) => (v && Object.hasOwn(v, k) ? v[k] : null), /** @type {any} */ (reglage));
     if (parent && Object.hasOwn(parent, derniere) && parent[derniere] === null) {
-      Object.defineProperty(parent, derniere, { enumerable: true, configurable: true, get() { throw new Error(`réglage privé non lu : ${nom} › ${chemin} (essais : lancer d'abord bash tests/syntaxe.sh)`); } });
+      Object.defineProperty(parent, derniere, { enumerable: true, configurable: true, get() { throw new Error(`réglage privé non lu : ${nom} › ${chemin} (essais : bash tests/syntaxe.sh ; sinon, avec les clés de la base : node scripts/reglages-prives.mjs)`); } });
     }
   }
   return reglage;
