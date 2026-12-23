@@ -19,7 +19,8 @@ const entier = (/** @type {any} */ x) => Number.isSafeInteger(x);
 const somme = (/** @type {any[]} */ xs) => xs.reduce((t, x) => t + x.montant, 0);
 
 /**
- * Part du lot loué écrite en config pour CET exercice : fraction d'entiers réduite, avec une source qui nomme l'année ; sinon null
+ * Part du lot loué écrite en config pour CET exercice : fraction d'entiers réduite, avec une source qui nomme cette année
+ * et aucune autre (une entrée recopiée d'une année sur l'autre est refusée ; date de lecture : champ lu_le) ; sinon null
  * (année absente, parts mal formées, taux décimal, source vide) : jamais reprise d'une autre année.
  * @param {any} x entrée de biens_a_part @param {number} an @returns {{ num: number, den: number } | null}
  */
@@ -27,7 +28,8 @@ function partDeLAn(x, an) {
   const ps = x && typeof x === 'object' ? x.parts : null;
   const q = ps && typeof ps === 'object' && !Array.isArray(ps) && Object.hasOwn(ps, String(an)) ? ps[String(an)] : null;
   if (!q || q.num === undefined || refusPart(q) !== null) return null;
-  return typeof q.source === 'string' && new RegExp(`(^|\\D)${an}(\\D|$)`).test(q.source) ? { num: q.num, den: q.den } : null;
+  const annees = typeof q.source === 'string' ? q.source.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/g) || [] : [];
+  return annees.length && annees.every((x) => x === String(an)) ? { num: q.num, den: q.den } : null;
 }
 
 /**
@@ -89,7 +91,8 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
     if (cle === undefined) { prouvees.push({ ...ligne, montant: p.montant, preuve }); continue; }
     // bien à part (lot A-26-part) : part de l'exercice seulement ; un second avis foncier de l'année la rend douteuse
     const part = partDeLAn(cfg.biens_a_part[cle], an), raison = cfg.biens_a_part[cle] && cfg.biens_a_part[cle].raison;
-    if (!part || avis.some((q) => q !== p && deLAn(q.date) && bienDe(q) === b && foncierPossible(q))) { refus('part-non-prouvee', { detail: raison }); continue; }
+    if (!part) { refus('part-non-prouvee', { detail: raison }); continue; }
+    if (avis.some((q) => q !== p && deLAn(q.date) && bienDe(q) === b && foncierPossible(q))) { refus('part-non-prouvee', { detail: 'plusieurs avis de l\'année pour ce bien : la part n\'est appliquée à aucun' }); continue; }
     prouvees.push({ ...ligne, montant: partCentimes(p.montant, part), preuve, part });
   }
   // débits et crédits d'impôt local qu'aucun avis n'explique ; avis d'un autre domaine relié = hors location meublée,

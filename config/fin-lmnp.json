@@ -827,7 +827,8 @@
           "2025": {
             "num": 587,
             "den": 1718,
-            "source": "règle lmnp-part-fonciere-lot, pièces de 2025 lues le 23/12/2026 : valeur locative brute du local sur l'avis de taxe d'habitation de 2025 / 2 × les bases des deux lignes de l'avis de taxe foncière de 2025 ; lien local et lot 76 écrit sur la fiche du bien (impots.gouv). Contrôlé à la lecture : même rapport cotisations / base sur les deux lignes, un seul local d'habitation pour ce lot, sans dépendance, loué les douze mois. Exacte à moins d'un euro près (bases arrondies)"
+            "source": "règle lmnp-part-fonciere-lot, pièces de 2025 : valeur locative brute du local sur l'avis de taxe d'habitation / 2 × les bases des deux lignes de l'avis de taxe foncière ; lien entre le local et le lot 76 écrit sur la fiche du bien (impots.gouv). Contrôlé à la lecture : même rapport cotisations / base sur les deux lignes, à l'arrondi à l'euro près ; un seul local sur l'avis d'habitation ; les autres lots de l'avis foncier ne sont pas en location meublée ; loué les douze mois. Exacte à moins d'un euro près (bases arrondies)",
+            "lu_le": "2026-12-23"
           }
         }
       }

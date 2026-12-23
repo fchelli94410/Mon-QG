@@ -46,17 +46,20 @@ test('avis de plusieurs lots : à prouver sans part ; avec la part de l\'année 
 test('part d\'une autre année : jamais reprise ; deux années écrites : chacune la sienne', () => {
   refusee(lots({ [AN - 1]: { ...TIERS, source: `pièces inventées de ${AN - 1}` } }), 'part-non-prouvee');
   refusee(lots({ [AN + 1]: { ...TIERS, source: `pièces inventées de ${AN + 1}` } }), 'part-non-prouvee');
+  const n1 = { an: AN + 1, pieces: [avis('p1', { bien: 'lots', date: `${AN + 1}-08-07` })], lignes: [debit('l1', { date: `${AN + 1}-10-27` })] };
+  assert.deepEqual(lots({ [AN + 1]: TIERS }, n1).prouvees, [], 'entrée recopiée telle quelle sous l\'année suivante');
   const deux = { [AN]: TIERS, [AN + 1]: { num: 1, den: 4, source: `pièces inventées de ${AN + 1}` } };
   assert.equal(lots(deux).prouve_centimes, 7000 + 3333);
-  const suivant = lots(deux, { an: AN + 1, pieces: [avis('p1', { bien: 'lots', date: `${AN + 1}-08-07` })], lignes: [debit('l1', { date: `${AN + 1}-10-27` })] });
+  const suivant = lots(deux, n1);
   assert.equal(suivant.prouvees.find((/** @type {any} */ x) => x.piece === 'p1').montant, 2500);
 });
 test('part refusée : source absente, vide ou sans l\'année, taux décimal, fraction non réduite, nulle ou plus grande que 1', () => {
   for (const q of [{ num: 1, den: 3 }, { ...TIERS, source: '' }, { ...TIERS, source: '   ' }, { ...TIERS, source: 'pièce sans date' }, { ...TIERS, source: `n° 1${AN}7` }, { taux: 0.5, source: TIERS.source },
+    { ...TIERS, source: `pièces de ${AN}, lues en ${AN + 1}` }, { ...TIERS, source: { toString: () => TIERS.source } },
     { ...TIERS, num: 2, den: 6 }, { ...TIERS, num: 0 }, { ...TIERS, num: 4 }, null, 'x', []]) refusee(lots({ [AN]: q }), 'part-non-prouvee');
 });
 test('parts absentes ou mal formées, ancien champ sans année : à prouver, jamais l\'avis en entier, aucune exception', () => {
-  for (const ps of [undefined, null, {}, [], [TIERS], 'x', 3, { [`${AN} `]: TIERS }, { an: TIERS }]) refusee(lots(ps), 'part-non-prouvee');
+  for (const ps of [undefined, null, {}, [], [TIERS], 'x', 3, Object.create({ [AN]: TIERS }), Object.assign([], { [AN]: TIERS }), { [`${AN} `]: TIERS }, { an: TIERS }]) refusee(lots(ps), 'part-non-prouvee');
   for (const x of [null, 'x', [], { part: { num: 1, den: 3 }, source: TIERS.source }]) refusee(lots(null, { cfg: { ...cfg, biens_a_part: { lots: x } } }), 'part-non-prouvee');
 });
 test('bien à part : débit différent, usage mixte, plusieurs débits, demi-centime', () => {
@@ -71,7 +74,7 @@ test('bien à part : débit différent, usage mixte, plusieurs débits, demi-cen
 test('bien à part : deux avis fonciers la même année = les deux à prouver ; la taxe d\'habitation à côté ne gêne pas', () => {
   const deux = (/** @type {any} */ p2, /** @type {any} */ l2) => lots({ [AN]: TIERS }, { pieces: [avis('p1', { bien: 'lots' }), avis('p2', { bien: 'lots', montant: 3000, ...p2 })], lignes: [debit('l1'), ...(l2 ? [debit('l2', { montant: -3000, ...l2 })] : [])],
     liens: [lien('p1', 'l1'), ...(l2 ? [lien('p2', 'l2')] : [])] });
-  for (const r of [deux({}, {}), deux({}, null)]) { refusee(r, 'part-non-prouvee'); assert.equal(r.a_prouver.filter((/** @type {any} */ x) => ['p1', 'p2'].includes(x.piece)).length, 2); }
+  for (const r of [deux({}, {}), deux({}, null)]) { refusee(r, 'part-non-prouvee'); assert.equal(r.a_prouver.filter((/** @type {any} */ x) => ['p1', 'p2'].includes(x.piece)).length, 2); assert.match(r.a_prouver.find((/** @type {any} */ x) => x.piece === 'p1').detail, /plusieurs avis/); }
   assert.equal(deux({}, { regle: 'th' }).prouve_centimes, 7000 + 3333);
   assert.equal(deux({ date: `${AN - 1}-08-07` }, null).prouve_centimes, 7000 + 3333);
 });
@@ -81,6 +84,9 @@ test('config réelle : chaque part écrite par année est une fraction réduite 
     for (const [a, q] of Object.entries(/** @type {Record<string, any>} */ (x.parts || {}))) {
       const r = impotsTaxes({ an: Number(a), pieces: [avis('p1', { bien, date: `${a}-08-07` })], lignes: [debit('l1', { date: `${a}-10-27` })], liens: [lien('p1', 'l1')], fec: [], biens: [{ id: bien, nom: bien }], quotePart: [], banqueComplete: true });
       assert.deepEqual(r.prouvees.map((/** @type {any} */ y) => y.part), [{ num: q.num, den: q.den }], `${bien} ${a}`);
+      const b = Number(a) + 1, copie = impotsTaxes({ an: b, pieces: [avis('p1', { bien, date: `${b}-08-07` })], lignes: [debit('l1', { date: `${b}-10-27` })], liens: [lien('p1', 'l1')], fec: [], biens: [{ id: bien, nom: bien }], quotePart: [], banqueComplete: true,
+        cfg: { ...CFG, biens_a_part: { [bien]: { ...x, parts: { [b]: q } } } } });
+      assert.deepEqual(copie.prouvees, [], `${bien} : part ${a} recopiée en ${b}`); assert.match(q.lu_le, /^\d{4}-\d{2}-\d{2}$/);
     }
   }
 });
