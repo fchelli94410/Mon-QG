@@ -44,7 +44,8 @@ export const tacheColonne = ({ table, colonne, sql }) => ({
 export const FONCTIONS = {
   qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'],
   qg_immutable_unaccent: [''], qg_enregistrer_discussion: ['j'], qg_compte: [], qg_definitions: [],
-  qg_alleger_mails: ['ecrire', 'envoyes_depuis', 'ids', 'limite']
+  qg_alleger_mails: ['ecrire', 'envoyes_depuis', 'ids', 'limite'],
+  qg_mails_cites: ['morceau'], qg_effacer_mails: ['cites', 'ecrire', 'envoyes_depuis', 'ids', 'limite', 'titres']
 };
 
 // Lit le vrai schéma : la description OpenAPI que la base publie (tables, colonnes, fonctions et paramètres).

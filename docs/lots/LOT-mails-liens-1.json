@@ -147,6 +147,6 @@
   },
   "tests": "suite complète le 23/12/2026 sur le commit relu : 8 279 réussis, 0 échec, 201 sautés en local (écrans et base, joués par la recette) ; 7 essais .mjs réussis ; eslint et tsc à 0 erreur",
   "retour_arriere": "git revert du lot ; aucune donnée écrite ni effacée",
-  "controle_en_ligne": "à faire après la mise en ligne, en lecture seule : un mail dont la copie est liée à un dossier, cherché par l'outil memoire, montre infos.fiche_id"
+  "controle_en_ligne": "fait le 23/12/2026 à 14 h 35, en lecture seule : un mail du jour, retrouvé dans Outlook sous un autre identifiant que ses copies, montre bien son dossier (infos.fiche_id)"
  }
 }

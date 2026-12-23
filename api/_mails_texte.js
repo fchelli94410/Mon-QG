@@ -26,6 +26,10 @@ export function sansVieuxTexte(l, r = regleTexte()) {
   const texte = 'pieces_jointes' in meta && l.texte.startsWith('Pièces jointes : ') ? l.texte.split('\n')[0] : '';
   return texte === l.texte ? l : { ...l, texte, meta: { ...meta, texte_retire: true } };
 }
+/** Vieux mail sans dossier (lot mails-vieux-1, 23/12/2026) : plus copié, il reste dans Outlook ; même règle que qg_effacer_mails. Gardés : lié à un
+ * dossier, envoyé gardé, vu ailleurs que dans un dossier ordinaire (meta.garder_texte). @param {any} l */
+export const copieInutile = (l, r = regleTexte()) => !!l && ['mail_recu', 'mail_envoye'].includes(l.source) && !!l.quand && +new Date(l.quand) < +new Date(r.limite)
+  && !l.fiche_id && !(l.meta || {}).garder_texte && !envoyeGarde(l.source, l.quand, r);
 /** Dossier d'où un mail ne disparaît pas seul. Corbeille, indésirables, brouillons et leurs sous-dossiers : non ; dossier inconnu, ou un des
  * trois pas lu : non plus (la copie garde alors tout le texte). @param {string} id @param {Record<string, string>} dossiers liste gardée par la synchro @param {string[]} connus noms fixes d'Outlook */
 export function dossierOrdinaire(id, dossiers, connus) {
@@ -34,4 +38,4 @@ export function dossierOrdinaire(id, dossiers, connus) {
   return !!nom && part.every((d) => d && d !== id && dossiers['nom:' + d] && !nom.startsWith(dossiers['nom:' + d] + '/'));
 }
 /** Phrase dite quand un résultat a perdu son texte. */
-export const DIT = 'Le texte des mails de plus de 90 jours n’est plus gardé ici (infos.texte_retire) : il est dans Outlook, par lien_pc. Une recherche sur un mot de leur texte ne les trouve pas : cherche par sujet, personne ou date, ou dans Outlook.';
+export const DIT = 'Les mails de plus de 90 jours sans dossier ne sont plus gardés ici, et les autres y sont sans leur texte (infos.texte_retire) : ils sont dans Outlook. Rien trouvé ici ne veut donc pas dire que le mail n’existe pas : cherche dans Outlook.';
