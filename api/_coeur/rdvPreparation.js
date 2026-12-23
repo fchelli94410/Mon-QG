@@ -296,34 +296,38 @@ export async function passagePreparation({ base, jeton, lire = fetch, maintenant
     if (!reste()) break; // arrêt propre : la suite au passage suivant
     if (e.type === 'seriesMaster' || !TYPES_PERMIS.has(e.type)) { compte.rien++; continue; } // AGE17
     const cle = CLE + e.id, trace = traces['ev:' + e.id] || null;
-    if (trace && trace.prepare_le === jour && !trace.ia_absente) { compte.rien++; continue; } // une fois par jour suffit
+    if (trace && trace.prepare_le === jour && !trace.ia_absente && !trace.mails_non_lus) { compte.rien++; continue; } // une fois par jour suffit
     const q = motsCles(e.subject || '').join(' ');
-    const sources = q ? (await chercher(q).catch(() => [])).slice(0, 8) : [];
+    const trouve = /** @type {Source[] & { panne?: boolean }} */ (q ? await chercher(q).catch(() => Object.assign([], { panne: true })) : []);
+    const mails_non_lus = !!trouve.panne, sources = trouve.slice(0, 8);
+    if (mails_non_lus && trace && (trace.ecrit_le || trace.invites) && !trace.mails_non_lus) { compte.rien++; continue; } // jamais à la place d'une préparation plus complète ; retenté au passage suivant
     let releve = null;
     if (sources.length && ia && reste()) { try { const j = await ia(consigneReleve(e, sources), { maxTokens: 500 }); releve = j && Array.isArray(j.rubriques) ? j.rubriques : null; } catch { releve = null; } }
     const rubriques = rubriquesDe(e, { passes, sources, releve });
+    if (mails_non_lus && rubriques.length) rubriques.push({ titre: 'Mails', texte: 'Mails non vérifiés, nouvel essai au prochain passage', source: 'recherche dans Outlook' });
     const ia_absente = !!(sources.length && ia && !releve);
     if (!reste()) break;
     const garde = gardeEcriture(e);
     if (garde === 'réunion avec d’autres invités') { // C95 : rien dans Outlook, la préparation reste visible dans Mon QG (AGE14)
-      await base.etatEcrire(cle, { ...(trace || {}), prepare_le: jour, debut: utc(e.start), sujet: e.subject || '', invites: true, rubriques, ia_absente });
+      await base.etatEcrire(cle, { ...(trace || {}), prepare_le: jour, debut: utc(e.start), sujet: e.subject || '', invites: true, rubriques, ia_absente, mails_non_lus });
       compte.gardes++; continue;
     }
     if (garde) { compte.rien++; continue; }
     const r = await ecrireBloc(e, rubriques, trace, { lire, h });
-    if (r.fait === 'ecrit') { compte.ecrits++; await base.etatEcrire(cle, { ...(trace || {}), prepare_le: jour, debut: utc(e.start), ecrit_le: now.toISOString(), empreinte: r.empreinte, ia_absente }); continue; }
+    if (r.fait === 'ecrit') { compte.ecrits++; await base.etatEcrire(cle, { ...(trace || {}), prepare_le: jour, debut: utc(e.start), ecrit_le: now.toISOString(), empreinte: r.empreinte, ia_absente, mails_non_lus }); continue; }
     compte.rien++;
     const suite = r.adopter ? { ecrit_le: now.toISOString(), empreinte: r.adopter } : {}; // id changé : le bloc retrouvé devient la trace
     const passager = RE_PASSAGER.test(r.raison || ''); // version changée, lecture ou écriture refusée : retenté au passage suivant (AGE15)
-    if (trace || r.adopter) await base.etatEcrire(cle, { ...(trace || {}), ...suite, ...(passager ? {} : { prepare_le: jour }), debut: utc(e.start), ia_absente, derniere_raison: r.raison });
+    if (trace || r.adopter) await base.etatEcrire(cle, { ...(trace || {}), ...suite, ...(passager ? {} : { prepare_le: jour }), debut: utc(e.start), ia_absente, mails_non_lus, derniere_raison: r.raison });
   }
   return `préparation des rendez-vous : ${compte.ecrits} écrite(s), ${compte.gardes} gardée(s) dans Mon QG, ${compte.rien} sans écriture`;
 }
 
 /** Sources par défaut : la mémoire de Mon QG (mails reçus et envoyés, documents, notes), D1 à D3. @param {string} q @returns {Promise<Source[]>} */
-async function chercherMemoire(q) {
-  const { chercher } = await import('../_souvenirs.js');
-  return (await chercher(q, { limite: 8 })).map((x) => ({ genre: String(x.source || ''), titre: String(x.titre || ''), quand: x.quand ? String(x.quand).replace(' ', 'T') + ':00Z' : null, texte: [x.titre, x.extrait].filter(Boolean).join(' — '), personnes: String(x.personnes || '') }));
+export async function chercherMemoire(q) {
+  const { chercherAvecEtat } = await import('../_souvenirs.js');
+  const r = await chercherAvecEtat(q, { limite: 8 });
+  return Object.assign(r.resultats.map((/** @type {any} */ x) => ({ genre: String(x.source || ''), titre: String(x.titre || ''), quand: x.quand ? String(x.quand).replace(' ', 'T') + ':00Z' : null, texte: [x.titre, x.extrait].filter(Boolean).join(' — '), personnes: String(x.personnes || '') })), { panne: r.panne }); // panne = une lecture ratée ; une liste seulement coupée à 8 n'en est pas une
 }
 
 /**

@@ -45,28 +45,34 @@ export async function filAvance(fil, apres, mailId) {
   const pareil = (m) => mailId && [m.id, m.internetMessageId].some((x) => String(x || '').toLowerCase() === String(mailId).toLowerCase());
   return l.some((m) => !pareil(m) && new Date(m.receivedDateTime).getTime() > t + 60000);
 }
+const nonVerifie = (/** @type {any} */ r) => new Error('mails non vérifiés : ' + (r.avertissement || 'lecture incomplète'));
 export async function mailParObjet(objet) {
   const o = String(objet || '').replace(/…$/, '').trim();
   if (o.length < 6 || !memoireOk()) return null;
-  const { chercher } = await mem();
-  const l = await chercher(o, { sources: ['mail_recu', 'mail_envoye'], limite: 5 });
+  const { chercherAvecEtat } = await mem();
+  const r = await chercherAvecEtat(o, { sources: ['mail_recu', 'mail_envoye'], limite: 50, elargir: false }), l = r.resultats;
   const n = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ');
   const m = l.find((x) => n(x.titre).startsWith(n(o).slice(0, 40)));
+  if (!m && !r.complet) throw nonVerifie(r); // liste coupée ou Outlook en panne : jamais « aucun mail »
   if (!m) return null;
   return { id: (m.infos || {}).mail_id || m.id, fil: (m.infos || {}).conv || null, envoye: m.source === 'mail_envoye', quand: m.quand ? m.quand.replace(' ', 'T') + ':00Z' : null, de: m.source === 'mail_envoye' ? 'toi' : String(m.personnes || '').split(',')[0] };
 }
 // le mail de cette personne le plus proche avant « autour » (36 h au plus), avec son fil Outlook
 export async function mailDeLaPersonne(personne, autour) {
   if (!memoireOk() || !personne || !autour) return null;
-  const { chercher } = await mem();
+  const { chercherAvecEtat } = await mem();
   const t = new Date(autour).getTime();
   const jour = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const l = await chercher(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 20 });
+  const r = await chercherAvecEtat(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 50 });
+  // recherche élargie à un mot : gardé seulement si la personne demandée (tous ses mots) est bien dans les personnes du mail (homonymes)
+  const mots = (/** @type {any} */ s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  const l = r.elargi ? r.resultats.filter((/** @type {any} */ m) => { const p = new Set(mots(m.personnes)); return mots(personne).every((w) => p.has(w)); }) : r.resultats;
   const quand = (m) => m.quand ? new Date(m.quand.replace(' ', 'T') + ':00Z').getTime() : 0;
   // l'heure de la mémoire peut être celle de Paris : 2 h de marge après la question
   const avant = l.filter((m) => (m.infos || {}).conv && quand(m) && quand(m) <= t + 2 * 3600000 && t - quand(m) < 36 * 3600000)
     .sort((a, b) => quand(b) - quand(a));
   const m = avant[0];
+  if (!m && !r.complet) throw nonVerifie(r);
   return m ? { id: (m.infos || {}).mail_id || m.id, fil: m.infos.conv, quand: new Date(quand(m)).toISOString(), objet: m.titre } : null;
 }
 export async function noterJournal({ type = 'Activité', titre, resume }) {
@@ -128,7 +134,5 @@ export async function coachNotionTraiter(id, raison) {
 // Oui à « ce mail concerne-t-il ce sujet ? » : le mail est relié à la fiche dans la mémoire
 export async function lierFiche(mailId, ficheId) {
   if (!memoireOk() || !mailId || !ficheId) return { rien: true };
-  const { lireMemoire } = await mem();
-  await lireMemoire(`qg_memoire?id=eq.${encodeURIComponent('mail:' + mailId)}`, { method: 'PATCH', body: { fiche_id: ficheId, lien_score: 1 }, prefer: 'return=minimal' });
-  return { relie: true };
+  return (await import('../_mails_direct.js')).lierMail(mailId, ficheId); // aucune ligne modifiée = erreur : la question est reposée
 }

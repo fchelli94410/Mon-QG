@@ -15,7 +15,7 @@ import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouver
 import { chercherDocument } from './_chercher.js';
 import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP } from './_lmnp.js';
-import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
+import { memoireActive, chercher, chercherAvecEtat, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
 import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le cœur, copie Notion ensuite
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
@@ -28,7 +28,7 @@ export {
   relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps, modifierItem, changerRelance, oauth, bearerOk, WWW_AUTH,
   REGLES, RAPPEL, waitUntil, syncRappels, jetonServeur, drapeauTermine, lignesDesMails, MOI_MAIL, createDraft, getMsEvents, finirRdv, CAT_FAIT,
   listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers, dezipperOneDrive, chercherDocument, verifierCompta,
-  ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion,
+  ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher, chercherAvecEtat, elementComplet, etatMemoire, synchroniser, retenirDiscussion,
   dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide, dossiersOuverts, sommaire, versDossier, propsMiseAJour,
   etatDocuments, jourP, Fiches, QG, verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes,
   repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude, sansNotion, lectureCoeur
