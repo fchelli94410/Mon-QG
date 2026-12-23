@@ -1,0 +1,168 @@
+{
+  "lot": "52e-montants-essais",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a7e55b2c3a015ecb2 (après deux « non » : a8cbfdec11c08782a, a748ad15ff5bd7f8e)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : seulement des montants d'exemple dans des essais ; aucun calcul touché",
+  "tests_retires": "aucun essai, saut ni assert retiré ; tests/chelsy.test.js : seul le titre d'un essai perd ses deux montants",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 23/12, 22 h 04 : « Si celle-ci tient, le nettoyage des essais et documents redevient utile : commence-le aussitôt après, sans affaiblir un essai. »",
+        "fait": false,
+        "preuve": "",
+        "raison": "premier morceau fini : 527 lignes à 163 dans les essais, aucun essai affaibli. Restent les comparaisons aux vrais comptes (52f) et les documents."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Montant opaque répété dans l'entrée et l'attendu (en euros à l’entrée, en centimes dans l’attendu)",
+        "fait": true,
+        "preuve": "table unique appliquée à toutes les formes (centimes, espaces, virgule, point) ; essais verts avant et après"
+      },
+      {
+        "cas": "Deux montants qui diffèrent exprès d'un centime ou d'un euro (tolérance)",
+        "fait": true,
+        "preuve": "voisins suivis par l'outil : tests/d410-frais-gestionnaire.test.js, tests/verite-7.test.js, tests/lirepdf.test.js"
+      },
+      {
+        "cas": "Total écrit à côté de ses parties",
+        "fait": true,
+        "preuve": "sommes comparées par programme avant et après ; corrigées dans tests/feuille.test.js, tests/tva-ventes.test.js, tests/chiffres-compta.test.js"
+      },
+      {
+        "cas": "Valeur juste au-dessus ou au-dessous d'un seuil du code (tolérance, plancher, barème)",
+        "fait": true,
+        "preuve": "tests/ecart-n1.test.js, tests/regime.test.js : même côté du seuil ; panne posée sur le seuil : mêmes essais en échec"
+      },
+      {
+        "cas": "Arrondi : demi-euro, arrondi en faveur de l'euro inférieur",
+        "fait": true,
+        "preuve": "tests/compta-perso-p3.test.js, tests/chelsy-c2-2d1.test.js : arrondis recalculés par le code testé"
+      },
+      {
+        "cas": "Format lu par un lecteur (« C » pour créditeur, points, espaces de milliers, chiffres collés)",
+        "fait": true,
+        "preuve": "tests/releve-gerance.test.js, tests/fec.test.js : panne posée dans la lecture : mêmes essais en échec avant et après"
+      },
+      {
+        "cas": "Nombre qui n'est pas un montant (px, numéro d'imprimé, numéro de compte) et tombe sur un vrai montant",
+        "fait": true,
+        "preuve": "numéros de compte et pixels marqués « // inventé » ; tests/ecrans-lot8.mjs ; lus par deux relecteurs"
+      },
+      {
+        "cas": "Montant public de la loi (barème, plafond)",
+        "fait": true,
+        "preuve": "valeurs publiques retirées de la recherche (tests/aide-valeurs-privees.js) ; aucun barème changé"
+      },
+      {
+        "cas": "Essai qui lit les vrais réglages (testVrais…)",
+        "fait": true,
+        "preuve": "lignes laissées et comptées dans tests/valeurs-privees-restantes.json : 163 pour les essais, lot 52f"
+      },
+      {
+        "cas": "Montant dans le titre d'un essai",
+        "fait": true,
+        "preuve": "sept titres changés, aucun cité dans tests/regles-*.json, docs/, scripts/ ; contrôlé aussi par le relecteur"
+      },
+      {
+        "cas": "Montant dans un commentaire",
+        "fait": true,
+        "preuve": "commentaires recalculés ou laissés d'origine quand ils parlent de vraies données (dri3916, commun, comparaison-2025)"
+      },
+      {
+        "cas": "Nouveau montant qui tombe sur un autre vrai montant",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js : 6 réussis"
+      },
+      {
+        "cas": "Montant à centimes ajouté en clair",
+        "fait": true,
+        "preuve": "node scripts/controle-lot.mjs : 0 erreur"
+      },
+      {
+        "cas": "Même montant utilisé par deux fichiers (aide partagée)",
+        "fait": true,
+        "preuve": "aucun fichier d'aide touché : les valeurs changées sont écrites dans les essais eux-mêmes"
+      },
+      {
+        "cas": "Attendu négatif ou « non trouvé » (doesNotMatch, notEqual, réponse « hors contexte »)",
+        "fait": true,
+        "preuve": "relecteur : conditions du code retirées une à une, 4 558 cas détectés avant, tous encore détectés après ; tests/d349-facture-repartie.test.js corrigé"
+      },
+      {
+        "cas": "Valeur dérivée d'un montant privé (arrondi à l'euro, reste, différence, moitié, centimes, motif de recherche)",
+        "fait": true,
+        "preuve": "nombres nus de quatre chiffres cherchés en plus par programme ; restent seulement les lignes de vraies données"
+      },
+      {
+        "cas": "Deux montants distincts rendus égaux, ou montant inventé déjà présent dans le fichier",
+        "fait": true,
+        "preuve": "outil : tirage recommencé si la valeur est déjà dans le fichier ; table sans double"
+      },
+      {
+        "cas": "Même montant dans plusieurs fichiers",
+        "fait": true,
+        "preuve": "une table pour tout le lot, hors git"
+      },
+      {
+        "cas": "Seuil en pourcentage ou en rapport entre deux montants",
+        "fait": true,
+        "preuve": "tests/ecart-n1.test.js : même pourcentage ; tests/controles.test.js"
+      },
+      {
+        "cas": "Empreinte ou clé figée calculée sur un montant",
+        "fait": true,
+        "preuve": "aucune empreinte figée touchée ; les essais recalculent les leurs, verts"
+      },
+      {
+        "cas": "Montant pris dans un nombre plus long, un identifiant, une date",
+        "fait": true,
+        "preuve": "limites de chiffres dans l'outil ; un numéro de page de codes changé à tort, vu en relecture et remis"
+      },
+      {
+        "cas": "Montant inventé trop proche du vrai (décalage fixe, mêmes centimes)",
+        "fait": true,
+        "preuve": "tirage à plus de trois pour cent, autres centimes"
+      },
+      {
+        "cas": "Fichier mêlant cas inventés et vrais réglages (une moitié des fichiers importe une aide de vraies données)",
+        "fait": true,
+        "preuve": "lignes de vrais réglages laissées une à une dans les fichiers mêlés (comparer-cases, routes-declaration, verite-3…)"
+      },
+      {
+        "cas": "Essai sauté ou non lancé ici (donnée absente, essai d'écran)",
+        "fait": true,
+        "preuve": "tests/pret-papier.test.js rendu à son texte d'origine (essais sautés ici) ; aucune ligne changée dans un essai sauté, contrôlé par le relecteur"
+      },
+      {
+        "cas": "Relation entre deux nombres : l'un contenu dans l'autre, chiffres inversés ou voisins, double, douzième, centième",
+        "fait": true,
+        "preuve": "inversions de chiffres, doubles, cinquièmes et sommes comparés par programme avant et après"
+      },
+      {
+        "cas": "Montant de l'essai lié à un réglage public, à une constante du code ou à un jeu inventé (écarts expliqués, tests/donnees-inventees)",
+        "fait": true,
+        "preuve": "liste des montants interdits en dur (tests/config.test.js) et texte interdit (tests/audit-calculs-0412.test.js) laissés d'origine ; valeurs neuves cherchées dans config/, api/ et compta/"
+      },
+      {
+        "cas": "Autre fil qui change le même essai pendant le lot",
+        "fait": true,
+        "preuve": "origin/recette fusionnée avant l'envoi ; essais touchés des deux côtés relancés"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet ; fichier rendu à son état d'avant quand un essai devenait rouge, vu sur huit fichiers",
+      "service_sature": "sans objet : aucun service appelé",
+      "donnee_absente": "relecteur, jeu inventé : 784 réussis, 0 échec, 76 sautés, mêmes nombres avant et après"
+    },
+    "tests": "suite complète avec les vrais réglages : 8 805 réussis, 0 échec, 140 sautés (commit 6c7c9660) ; ensuite trois fichiers changés, puis la marque « inventé » posée dans 29 fichiers : relancés seuls, 0 échec. Écrans non relancés ici : la recette les lance",
+    "retour_arriere": "git revert : rien en base ni en ligne ne change",
+    "controle_en_ligne": "rien ne change dans l'appli ; à regarder : recette verte, essais 52b-1 et 52b-2 réussis et non sautés"
+  },
+  "base": "38ab20b3aa3014194f16f28c0bea7f85e7731425",
+  "relu": "7f4216ca6794a62b60937983212f89a9fa8d9279",
+  "rapport": "docs/lots/LOT-52e-montants-essais-relecture.md",
+  "rapport_sha256": "8775a56353d35856a190ae0aca27e5710932e5897766712b838f17088d7f4717"
+}
