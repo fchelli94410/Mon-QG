@@ -138,6 +138,9 @@ const EMPREINTES = /** @type {Record<string, string>} */ ({
   'juge-is-a3f': '19b45001fb4dc4af3cef64f1cec3d367f753e36bae24e44c611d1f01671b82d0', // action 27 : VERSION_LIASSE de liasse.js importé
   'juge-is-a3g': '8d6fd3324ed1e4f63a4f0573932b6698ebb3a8463260347db8c2eed30ff16b4a', // lot A-19b : VERSION_LIASSE liasse-7 de liasse.js importé (part en fraction, attestation LCL en contrôle)
   'juge-is-a3h': '60e194719db4a94b7f58e0fd28323f26a3ea901158c82d28418fcf8fb4465a19', // lot AOUV : VERSION_LIASSE liasse-8 et statut ouverture-n-1 de liasse.js importé
+  'juge-is-a3i': 'f75dd7d19744dbb911b3a6120f971617038ca29c94775370eefa3d0bb4e7692e', // lot A26c, après fusion avec AOUV : liasse.js importé changé (ligne rapprochée prouvée seulement si montant vérifié et sans quote-part à prouver)
+  'juge-is-a3j': '4d1a7bcfbf7347cbae25cd462a9d9357d8b244556c3c5188cb75a28952632935', // lot A26d : liasse.js importé changé (quote-part seulement hors comptes de produit, liasse-9)
+  'juge-is-a3k': 'f3da979ba4b3fb5871d817108477c940e73d5539e66315737e5c6e9a9467185a', // lot A22a : liasse.js importé changé (case à 0 sans compte au FEC = lu-cabinet, liasse-10)
 });
 test('C2-2a4a1-8 : tout changement du juge, de ses imports directs ou de la liste change VERSION_JUGE_IS', () => {
   const h = createHash('sha256');

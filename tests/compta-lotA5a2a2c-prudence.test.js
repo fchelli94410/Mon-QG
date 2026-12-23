@@ -36,7 +36,9 @@ test('A-5a-2a2c prudence : fait de gérant au crédit du même montant sur un ac
   assert.ok(c2(forcer(acquisitionsLmnp(e), 'f1', {}), { lignesGerant: e.lignesGerant }).some((y) => y.startsWith('f1')), 'contrôle');
   // sans bien lu : bloque aussi ; autre bien, sans mot du vendeur : écarté
   bloque(acquisitionsLmnp({ ...b2, lignesGerant: [{ ...k3, bien: null }] }), 'remboursement-gerant-possible', 'gérant sans bien');
-  assert.equal(par(acquisitionsLmnp({ ...b2, lignesGerant: [{ ...k3, bien: 'bx' }] }), 'f1').statut, 'prouvee', 'gérant autre bien');
+  assert.equal(par(acquisitionsLmnp({ ...b2, lignesGerant: [{ ...k3, bien: 'bx', montant: 4321 }] }), 'f1').statut, 'prouvee', 'gérant autre bien'); // inventé
+  // lot A23b (durcissement) : au montant exact de l'achat, il bloque même rangé sur un autre bien
+  bloque(acquisitionsLmnp({ ...b2, lignesGerant: [{ ...k3, bien: 'bx' }] }), 'remboursement-lie', 'gérant autre bien, montant exact');
 });
 
 test('A-5a-2a2c prudence : « ZORGLUBSAS » et « ZORGLUB123 » partiels du même bien hors 20/21, ou d\'un autre bien (nom collé)', () => {

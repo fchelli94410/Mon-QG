@@ -1,0 +1,126 @@
+{
+  "lot": "e65-mesures",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent indépendant ac902301cf3af615c (2e passage ; 1er a853378e83232c4a6 : non, corrigé)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f73b72862625d75e334e8411cf821f840bd40c63",
+  "relu": "9eb657bcd7daceeeee2a75bb06b354badd03d541",
+  "rapport": "docs/lots/LOT-e65-mesures-relecture.md",
+  "rapport_sha256": "38e205aa033ae3cac73903381792857e15b0caadeb21c7951ef4b381bd491c09",
+  "regles_comptables": "aucune : liste de mesures et contrôle de config, aucun calcul ni règle comptable changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "liste figée en config, relue « pro »",
+        "fait": true,
+        "preuve": "config/mesures-2026.json (version mesures-2026-v1) ; relu « pro » au 2e passage (rapport docs/lots/LOT-e65-mesures-relecture.md)"
+      },
+      {
+        "demande": "échéances dans l'action 75 (seule source)",
+        "fait": true,
+        "preuve": "test « échéances = celles du calendrier » : chaque id existe dans config/calendrier.json, est une échéance du même formulaire et de la même entité ; test « chaque échéance du calendrier d'un formulaire repris est citée »"
+      },
+      {
+        "demande": "chaque déclaration 2026 de chaque entité (2031/2033 LMNP, 2065/2033 FCI et Chelsy, 2572, CA3, DAS2, 2561, 2777, comptes au greffe, 2042) a en config son canal (EFI dans l'espace professionnel, partenaire EDI-TDFC nommé, ou saisie en ligne) avec sa source impots.gouv",
+        "fait": true,
+        "preuve": "tests « canal en liste fermée, source officielle https » (domaine exact impots.gouv.fr, inpi.fr pour le greffe seulement) et « chaque déclaration exigée » (LMNP 2031/2033 ; FCI et Chelsy 2065, 2033, 2572, CA3, DAS2, 2561, 2777, greffe ; perso 2042) ; EDI sans partenaire refusé"
+      },
+      {
+        "demande": "l'accès à l'espace professionnel vérifié par SIREN en lecture seule",
+        "fait": false,
+        "raison": "demande une connexion à l'espace professionnel impots.gouv, interdite dans ce fil ; mémoire du projet : espace de Franck = FCI seule, LMNP et Chelsy demanderaient une adhésion, services FCI activés le 18/01/2027 avec son oui ; écrit horsLot.siren fait:false"
+      },
+      {
+        "demande": "le format produit par l'appli contrôlé par un test (chaque case de la liste N présente) ; l'envoi reste à Franck",
+        "fait": false,
+        "raison": "l'appli ne produit pas encore la liasse 2026 case par case depuis un FEC (mesuré le 22/12 : liasseIS sur FEC vide ne rend que des erreurs) ; écrit horsLot.format fait:false"
+      },
+      {
+        "demande": "code la liste en config (sans nom, montant ni numéro de compte, dépôt public) et le test bloquant, après l'avis avant code",
+        "fait": true,
+        "preuve": "code après l'avis « pro » (fiche c19c0f2 commitée seule avant a7ba27e) ; test anti-fuite « dépôt public » ; 9 tests bloquants"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Liasse FCI : 2065 et 2033 A à E, canal EFI « Déclarer le résultat IS/RSI », échéance liasse-fci-2026, 360 cases dans config/liasse-cases.json",
+        "fait": true,
+        "preuve": "test cases : 2065 FCI = 23 recompté depuis config/liasse-cases.json ; 2033 = 337"
+      },
+      {
+        "cas": "Compte LMNP lcl-courant : relevé mensuel, 12 attendus en 2026",
+        "fait": true,
+        "preuve": "test comptes : lcl-courant mensuel, 12, rythme lu du motif"
+      },
+      {
+        "cas": "Compte Chelsy DAT : relevé annuel, motif sans numéro",
+        "fait": true,
+        "preuve": "test comptes : chelsy-ca-dat annuel 1 (motif DAT) ; mutation « numerote » bloquée"
+      },
+      {
+        "cas": "Liste des cases 2033/2065 de l'exercice 2026 pas encore publiée (millésime 2027)",
+        "fait": true,
+        "preuve": "statut des cases IS : « liste du millésime 2026 … vérifiée à la parution des formulaires 2027 », version liasse-cases-2026-v4 contrôlée"
+      },
+      {
+        "cas": "DAS2, 2561, 2777, CA3 : pas de liste de cases en config",
+        "fait": true,
+        "preuve": "test cases : sans fichier = aEcrire obligatoire et nombre interdit (DAS2, 2561, 2777, CA3)"
+      },
+      {
+        "cas": "Comptes utilisés en 2026 mais absents du suivi (bunq, Trade Republic, deux comptes BRED d'une autre structure, épargne perso, DAT FCI, Binance, PayPal)",
+        "fait": true,
+        "preuve": "test hors suivi : les 8 ids génériques exigés, raison et attendu ; anti-fuite sans numéro"
+      },
+      {
+        "cas": "Nouvelle échéance ou nouveau compte ajouté ailleurs (calendrier ou comptes-suivis) sans la liste",
+        "fait": true,
+        "preuve": "tests : compte suivi absent ou inconnu refusé ; id d'échéance inconnu refusé ; nouvelle échéance d'un formulaire repris non citée refusée"
+      },
+      {
+        "cas": "Comptes au greffe : canal hors impots.gouv (Guichet unique de l'INPI)",
+        "fait": true,
+        "preuve": "test canal : guichet unique seulement pour greffe, hôte exact inpi.fr ou www.inpi.fr"
+      },
+      {
+        "cas": "Déclaration sans objet ou incertaine : greffe Chelsy « sans objet », CA3 et e-reporting Chelsy, DAS2, 2561, 2777 « à confirmer » au calendrier",
+        "fait": true,
+        "preuve": "test échéances : application égale à applicabilite du calendrier (greffe Chelsy sans objet, canal nul ; DAS2, 2561, 2777, CA3 Chelsy à confirmer), aussi sans échéance par applicationLue"
+      },
+      {
+        "cas": "Échéance d'une autre période : tva-fci-2027 ne couvre que le dernier trimestre 2026, 2777 et acomptes IS visent 2027",
+        "fait": true,
+        "preuve": "test échéances : entité et formulaire de la ligne ; CA3 FCI periode2026 et 2777 sansEcheance avec raison (versement de décembre 2026 : 2777 en janvier 2027, absente du calendrier)"
+      },
+      {
+        "cas": "Nombre de cases : la liste IS compte 360 cases dont 23 de la 2065 ; la 2033 du LMNP n'est pas couverte par cette liste ; les actions 40 et 41 (41 entrées dont « avance ») mélangent 2042, 2044, DRI et 3916 de 2025",
+        "fait": true,
+        "preuve": "test cases : formulaires liés au formulaire déclaré ; 2033 LMNP et 2042 en aEcrire ; liste IS refusée pour le LMNP"
+      },
+      {
+        "cas": "Relevés numérotés (BRED courant, Chelsy courant et excédent) : nombre de l'année inconnu d'avance",
+        "fait": true,
+        "preuve": "test comptes : rythme numerote lu du motif (n\\d+ ou \\d{3}) ou du champ numeros, attendu « tous les numéros de l'année, sans trou »"
+      },
+      {
+        "cas": "Source officielle avec 5 chiffres de suite dans son URL (ex. F31214) ; montant entier « 2 400 € » ou fin de numéro de compte recopiés du document de mesures",
+        "fait": true,
+        "preuve": "test anti-fuite : URL https exclues, « € », « euros », « … » + 4 chiffres, « compte X 1234 » refusés"
+      },
+      {
+        "cas": "Canal EDI-TDFC sans partenaire nommé",
+        "fait": true,
+        "preuve": "test canal : EDI-TDFC exige partenaire ; aucune déclaration en EDI aujourd'hui"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : aucun appel réseau ; JSON illisible = échec du test à la lecture",
+      "service_sature": "sans objet : aucun service appelé",
+      "donnee_absente": "fichier cité absent : lire() échoue en nommant le fichier ; cases non publiées = aEcrire ou statut « à vérifier à la parution » (tests cases)"
+    },
+    "tests": "TZ=Europe/Paris npm test sur a7ba27e : 6 786 bons, 4 échecs (cartographie : config/mesures-2026.json absente de l'index, corrigé dans 9eb657b ; 3 de compta-a-valider : pdfjs-dist absent de node_modules local, réglé par npm ci). Après 9eb657b et npm ci : compta-a-valider, cartographie et mesures-2026 relancés, 34 bons, 0 échec ; la recette relance tout",
+    "retour_arriere": "git revert du commit de code (deux fichiers neufs et une ligne d'index ; rien d'autre ne les lit)",
+    "controle_en_ligne": "sur main après la recette : config/mesures-2026.json présent et tests/mesures-2026.test.js vert dans le journal de recette ; aucun écran ni robot ne le lit, rien d'autre à regarder"
+  }
+}

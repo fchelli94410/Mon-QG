@@ -1,0 +1,126 @@
+{
+  "lot": "70-reference",
+  "demande": [
+    "Action 70 de la feuille de route : REFERENCE et feuille de route dans le dépôt, sans montants",
+    "CLAUDE.md, lire_en_premier et les skills les citent, avec un test bloquant qui vérifie ces renvois",
+    "La copie du dépôt est égale à la version de travail, différence vide hors montants (comparaison faite par programme sur ce qui est copié : comptes rendus et notes laissés hors dépôt)",
+    "Le skill fabrication-appli n'est pas modifié : il cite le plan, et la tête du plan renvoie à la référence (coordinateur, 22/12 23 h 19)",
+    "Ne pas écrire que la référence remplace le plan : en cas de conflit, l'ordre écrit le plus récent de Franck gagne"
+  ],
+  "existant": "scripts/feuille-de-route.mjs (copie de la structure, montants masqués) et docs/FEUILLE-DE-ROUTE.md, périmée depuis le 21/12 ; scripts/tableau-pro.mjs (états, actions cochées gelées) ; tests/plan-reconstruction.test.js (renvois vers le plan) ; REFERENCE.md seulement dans les fichiers du projet, absente du dépôt",
+  "preuve_de_fin": "node scripts/feuille-de-route.mjs <dossier de travail> --verifier répond « 0 différence » pour les deux documents ; test bloquant des renvois rouge avant, vert après ; npm test à 0 échec ; relecture indépendante des deux copies à la recherche d'un montant, d'un numéro ou d'une donnée privée",
+  "cas_reels": [
+    {
+      "cas": "Copier les deux documents de travail d'aujourd'hui",
+      "attendu": "docs/REFERENCE.md et docs/FEUILLE-DE-ROUTE.md écrits, montants masqués, vérification à 0 différence",
+      "piege": false
+    },
+    {
+      "cas": "La feuille de travail change après la copie (nouvelle coche, critère changé)",
+      "attendu": "la vérification dit quel document diffère et combien de lignes, code de sortie 1, rien n'est écrit",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'action suivie d'un long compte rendu : numéros de réservation, passages de robot, assurance santé, montants de deux comptes",
+      "attendu": "dans la version de travail, le compte rendu est une sous-ligne « Compte rendu : », jamais copiée ; s'il est resté sur la ligne de l'action, la copie est refusée avec le numéro de l'action (jamais coupée au hasard)",
+      "piege": true
+    },
+    {
+      "cas": "Compte rendu glissé au milieu d'une liste de critères, même s'il contient les mots « Fini quand »",
+      "attendu": "il n'est pas copié, les critères qui le suivent le sont",
+      "piege": true
+    },
+    {
+      "cas": "Actions 32 bis, 32 ter, 32 quater (numéro avec un mot), absentes de la copie jusqu'ici",
+      "attendu": "copiées et comptées ; un numéro d'action de la version de travail qui manque dans la copie, ou un format de numéro inconnu, fait refuser la copie",
+      "piege": true
+    },
+    {
+      "cas": "Critère placé après le compte rendu (32 ter) ou caché dedans (22)",
+      "attendu": "remis à sa place dans la version de travail ; la copie est refusée si une action non finie n'a aucun « Fini quand »",
+      "piege": true
+    },
+    {
+      "cas": "Actions ouvertes sans date prévue (22, 23, 28, 58)",
+      "attendu": "aucune date inventée : la métrique 1 du tableau passe au rouge avec sa raison écrite",
+      "piege": true
+    },
+    {
+      "cas": "Puces voisines d'un critère (« Juge écrit », « Méthode ») et numéros de compte à six chiffres d'un critère",
+      "attendu": "puces laissées hors dépôt comme aujourd'hui ; numéros masqués comme aujourd'hui, car un programme ne les distingue pas d'un montant ; dit dans l'en-tête de la copie",
+      "piege": true
+    },
+    {
+      "cas": "Montant court sans signe euro (trois chiffres), que le masquage ne voit pas",
+      "attendu": "cherché par le relecteur dans les deux copies avant l'envoi, puis corrigé dans la version de travail avec son signe euro",
+      "piege": true
+    },
+    {
+      "cas": "Textes privés déjà publics dans l'historique du dépôt (anciens comptes rendus des actions 21, 36 et 41)",
+      "attendu": "retirés de la version courante seulement ; l'historique n'est pas réécrit par ce lot (action 52, dépôt privé choisi par Franck) et c'est dit au coordinateur",
+      "piege": true
+    },
+    {
+      "cas": "Intitulé ou « Fini quand » d'une action cochée changé en douce",
+      "attendu": "toujours vu par le contrôle « action rouverte », recette bloquée",
+      "piege": true
+    },
+    {
+      "cas": "Action cochée dont le texte change une fois pour une raison écrite : 22 (décochée après l'audit), 21, 35, 36, 39, 41 (compte rendu privé retiré de la copie)",
+      "attendu": "une seule reprise acceptée par action et par ligne écrite (numéro, date, raison) dans config/tableau-pro.json, puis texte gelé de nouveau ; un deuxième changement, ou une action non écrite, bloque la recette ; l'état ❌ compte comme ouvert",
+      "piege": true
+    },
+    {
+      "cas": "Date, article de loi, numéro de formulaire ou de compte rendu dans la référence (22/12, art. 112-2, 2065)",
+      "attendu": "gardés lisibles ; un pourcentage à virgule est masqué",
+      "piege": true
+    },
+    {
+      "cas": "Quelqu'un ajoute à la main un montant dans une des deux copies",
+      "attendu": "le test bloquant échoue",
+      "piege": true
+    },
+    {
+      "cas": "Le renvoi vers la référence est retiré de CLAUDE.md, de lire_en_premier, du skill de maintenance ou de la tête du plan",
+      "attendu": "le test bloquant échoue et nomme le fichier",
+      "piege": true
+    },
+    {
+      "cas": "Conflit entre le plan (ordre du 18/12) et la référence (revue du 22/12)",
+      "attendu": "les textes disent : l'ordre écrit le plus récent de Franck gagne ; aucun texte ne dit « remplace le plan » en dehors de la copie elle-même, dont l'en-tête le précise",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "document de travail vide ou tronqué (moins de 50 actions, un numéro présent dans la copie du dépôt qui a disparu, ou référence sans ses sections A à H) : refus, l'ancienne copie est gardée",
+    "service_sature": "sans objet : aucun service appelé, deux fichiers lus sur le disque",
+    "donnee_absente": "document ou dossier de travail absent : message clair et code de sortie 2, rien n'est écrit ; en recette le dossier de travail n'existe pas, le test ne contrôle donc que les copies et les renvois, et le dit"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant a580d292391cafc51",
+    "verdict": "pro",
+    "avis": "3e avis, après deux « non » traités (a4161804708b3745c : numéros « 32 bis », critères mal placés, notes copiées à tort ; a7c7c79f2d189e917 : comptes rendus privés sur les actions 21, 35, 36, 39, 41 et reprise écrite unique d'une action cochée). Copie simulée relue : seules les actions 21, 22, 35, 36, 39 et 41 changent ; les cas, pièges et pannes suffisent pour coder"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "aucune étape avant : l'action 70 ne dépend d'aucune autre dans la feuille de route"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "14 branches les plus récentes regardées le 22/12 à 23 h 17 : aucune ne touche CLAUDE.md, _regles.js, FEUILLE-DE-ROUTE ni tableau-pro ; deux ajoutent des lignes en bas du plan, ce lot ne change que sa tête"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "les deux documents de travail sont lisibles dans les fichiers du projet"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "fuite d'une donnée privée dans un dépôt public : compte rendu coupé, montants masqués, relecture dédiée ; aucun calcul ni écran touché, une phrase change dans lire_en_premier"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "un git revert du lot : aucune donnée en base, aucun réglage changé"
+    }
+  }
+}

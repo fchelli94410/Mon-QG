@@ -1,0 +1,118 @@
+{
+  "lot": "contextes-masques",
+  "demande": [
+    "Point C17 : une prochaine lecture d'une pièce ne recopie plus dans la base un mot de passe ou un code d'accès écrit dans son texte",
+    "Même point C17, autres voies de recopie : index des documents (texte des scans, api/_scans.js › ligneScan) et place des lignes d'un scan (api/_compta_scans.js)"
+  ],
+  "existant": "Les textes gardés des pièces (texte-piece, texte-ocr) sont déjà masqués par masquerTexte (api/_secret.js). Seuls les « contextes » des montants (avant, dessus, suite ; api/_verite.js › contextesDuTexte, appelé par api/_pj.js) sont gardés tels quels dans piece_lue:<empreinte>. Aucun autre module à écrire : on réutilise les passages trouvés par api/_secret.js",
+  "preuve_de_fin": "Test : la même forme de relevé (code et mot de passe collés sur une ligne sous un montant) ne laisse aucun des deux dans les contextes, et tous les tests de lecture des montants, déclarations et dates restent justes sans être changés. En base : la recherche des deux valeurs dans les fiches piece_lue rend 0",
+  "cas_reels": [
+    {
+      "cas": "Relevé de gérant : montant seul sur sa ligne, ligne suivante « …Code d'accès : <valeur>Mot de passe : <valeur> », collés, coupée à 80 signes",
+      "attendu": "les deux valeurs cachées dans « suite », libellé gardé si possible",
+      "piege": true
+    },
+    {
+      "cas": "Le libellé « Mot de passe » tombe hors de la fenêtre gardée, seule la valeur (ou sa fin) y est",
+      "attendu": "valeur cachée quand même : le secret est cherché dans le texte entier, pas dans le morceau",
+      "piege": true
+    },
+    {
+      "cas": "Mot de passe écrit AVANT un montant sur la même ligne, ou sur la ligne du dessus",
+      "attendu": "caché dans « avant » et « dessus »",
+      "piege": true
+    },
+    {
+      "cas": "Pièce ordinaire sans secret (facture, déclaration de TVA, avis d'impôt)",
+      "attendu": "contextes identiques au signe près",
+      "piege": false
+    },
+    {
+      "cas": "Montant écrit après un mot qui ressemble à un secret (« code », « clé »)",
+      "attendu": "montants avec € ou centimes : jamais touchés ; « Code 1AJ 45 000 », « code 5HQ … » (code chiffré) gardés dans les montants et les contextes",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration de TVA prouvée par ses contextes (api/_tva_declarations.js)",
+      "attendu": "même verdict qu'avant : tests existants inchangés",
+      "piege": true
+    },
+    {
+      "cas": "Pièce déjà lue avant ce lot, relue par le robot des pièces (garde les anciens contextes)",
+      "attendu": "rien n'est réécrit par ce lot ; la fiche concernée a été masquée en base le 22/12/2026",
+      "piege": true
+    },
+    {
+      "cas": "Texte long de plusieurs centaines de pages",
+      "attendu": "une seule recherche des secrets par texte, pas une par montant",
+      "piege": true
+    },
+    {
+      "cas": "Réponse de la lecture montrée à Claude et calculs faits pendant la lecture",
+      "attendu": "inchangés : seuls les contextes gardés sont masqués",
+      "piege": true
+    },
+    {
+      "cas": "Mot de passe fait de chiffres (« Mot de passe : 482913 »), qui ressemble à un montant",
+      "attendu": "absent des montants et des contextes : nombre sans € ni centimes dans un passage à mot-clé fort écarté",
+      "piege": true
+    },
+    {
+      "cas": "Mot-clé collé au mot ou au chiffre précédent, sans autre mot-clé avant (« 482913Mot de passe : X »)",
+      "attendu": "valeur cachée, seulement avec « : » (« Mot de passe oublié » collé n'est pas touché)",
+      "piege": true
+    },
+    {
+      "cas": "Valeur à la ligne qui suit son libellé, ou après des espaces",
+      "attendu": "valeur cachée ; espaces et retours à la ligne gardés, donc mêmes positions",
+      "piege": true
+    },
+    {
+      "cas": "Montant seul suivi de « € » dans une ligne masquée",
+      "attendu": "« seul » et « suite » décidés sur le texte d'origine, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Place des lignes d'un scan : libellé sur une ligne, valeur sur la suivante",
+      "attendu": "valeur cachée : secret cherché sur toute la page, une ligne de sortie par ligne d'entrée, coordonnées inchangées",
+      "piege": true
+    },
+    {
+      "cas": "Nouveau relevé de gérant envoyé par le portable dans l'index des documents",
+      "attendu": "code d'accès et mot de passe suivis de « : » cachés dans le texte et dans ocr_texte ; tout le reste (codes d'article, montants de tickets) gardé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte vide, nul ou qui n'est pas une chaîne : liste vide comme aujourd'hui, sans erreur",
+    "service_sature": "sans objet : calcul local, aucun service appelé",
+    "donnee_absente": "Pièce sans texte : aucun contexte gardé, comme aujourd'hui ; les anciens contextes et montants d'une fiche déjà gardée ne sont pas réécrits"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a095e89036710418e (avis avant code, ajouts repris ici)",
+    "verdict": "pro",
+    "avis": "1er avis : pro avec ajouts (mot de passe en chiffres dans les montants, mot-clé collé, longueur et espaces gardés, « suite » décidée sur l'original, valeur à la ligne suivante, place des lignes d'un scan, codes de déclaration) ; tous repris dans les cas. À tenir : preuve de TVA et montants des déclarations inchangés."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Fiche concernée masquée en base le 22/12/2026 à 23 h 50, contrôlée : 439 contextes gardés, 2 masqués"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "api/_verite.js et api/_secret.js : aucun changement en attente dans la branche recette (git diff origin/main origin/recette, 22/12/2026)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Forme réelle du passage relevée en base, valeurs jamais recopiées ; les tests utilisent des valeurs inventées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un masque trop large cacherait un libellé utile : les tests de lecture existants (verite-3 à 9, date-montant, audit-donnees-entree) doivent rester justes sans changement"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : les contextes sont de nouveau gardés tels quels ; aucune donnée perdue, le PDF ne change pas"
+    }
+  }
+}

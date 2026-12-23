@@ -1,0 +1,519 @@
+{
+  "_source": "Lot e65-mesures (22/12/2026, feuille de route action 65) : mesures 2026 figées avant tout code du bloc E. Échéances = ids de config/calendrier.json (action 75, seule source des dates). Comptes = ids de config/comptes-suivis.json. Cases recomptées depuis le fichier cité. Canaux lus sur impots.gouv.fr et inpi.fr le 22/12/2026. Dépôt public : aucun nom, montant ni numéro de compte. Test bloquant : tests/mesures-2026.test.js.",
+  "version": "mesures-2026-v1",
+  "exercice": 2026,
+  "juste": {
+    "statuts": [
+      "juste",
+      "écart",
+      "à prouver"
+    ],
+    "ecritures": "au centime : écritures et soldes de relevé",
+    "cases": "à l'euro : cases des déclarations, arrondi par case ; IFU arrondi par payeur",
+    "juge": "la pièce ou la banque ; une valeur sans source = « à prouver », jamais un chiffre déduit"
+  },
+  "comptes": [
+    {
+      "id": "lcl-courant",
+      "rythme": "mensuel",
+      "attendus": 12
+    },
+    {
+      "id": "bred-courant",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "ca-courant",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "sg-courant",
+      "rythme": "mensuel",
+      "attendus": 12
+    },
+    {
+      "id": "n26-courant",
+      "rythme": "mensuel",
+      "attendus": 12
+    },
+    {
+      "id": "fci-ca-courant",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "fci-ca-excedent",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "fci-ca-titres",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "chelsy-ca-courant",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "chelsy-ca-excedent",
+      "rythme": "numerote",
+      "attendus": "tous les numéros de l'année, sans trou"
+    },
+    {
+      "id": "chelsy-ca-dat",
+      "rythme": "annuel",
+      "attendus": 1
+    }
+  ],
+  "horsSuivi": [
+    {
+      "id": "bunq",
+      "entite": "LMNP et perso",
+      "raison": "compte principal et sous-comptes par bien utilisés en 2026 (paiements LMNP), absents de config/comptes-suivis.json",
+      "attendu": "exports couvrant toute l'année sans trou ni chevauchement non expliqué, pour chaque compte"
+    },
+    {
+      "id": "trade-republic",
+      "entite": "perso",
+      "raison": "exports cumulés 2026 rangés, compte absent du suivi",
+      "attendu": "un export couvrant toute l'année"
+    },
+    {
+      "id": "bred-autre-structure",
+      "entite": "à classer",
+      "raison": "deux comptes BRED dont les relevés 2026 sont rangés, absents du suivi, entité non écrite en config",
+      "attendu": "entité écrite ou compte écarté avec sa raison"
+    },
+    {
+      "id": "epargne-perso-ca",
+      "entite": "perso",
+      "raison": "livrets, PEA et dépôt à terme : servent aux revenus de capitaux et aux IFU de la 2042, pas aux comptes LMNP",
+      "attendu": "relevés ou IFU annuels de chaque compte"
+    },
+    {
+      "id": "bred-pea-pme",
+      "entite": "perso",
+      "raison": "sert aux revenus de capitaux et aux IFU de la 2042",
+      "attendu": "relevé ou IFU annuel"
+    },
+    {
+      "id": "fci-ca-dat",
+      "entite": "FCI",
+      "raison": "dépôt à terme de FCI : relevé 2026 rangé, compte absent du suivi FCI (document de position, hors motif)",
+      "attendu": "relevé de position de l'année"
+    },
+    {
+      "id": "binance",
+      "entite": "perso",
+      "raison": "compte d'actifs numériques (3916-bis, case 8TT)",
+      "attendu": "relevé annuel 2026"
+    },
+    {
+      "id": "paypal",
+      "entite": "LMNP et perso",
+      "raison": "config/lmnp.json attend un relevé d'activité à jour ; exports rangés le 22/12",
+      "attendu": "relevé d'activité couvrant toute l'année"
+    }
+  ],
+  "declarations": [
+    {
+      "entite": "LMNP",
+      "formulaire": "2031",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/fiche-focus-regime-simplifie-dimposition-declarer-le-resultat-bic-et",
+      "sourceDit": "Fiche FOCUS du 22/10/2026 : services « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » de l'espace professionnel (Déclarer > Résultat), annexes 2033 A à G, au régime simplifié",
+      "echeances": [
+        "liasse-lmnp-2026"
+      ],
+      "cases": {
+        "fichier": "config/liasse-2031.json",
+        "modele": "2025",
+        "formulaires": [
+          "2031",
+          "2031-BIS",
+          "2031-BIS-SUITE"
+        ],
+        "nombre": 96,
+        "empreinte": "monoggjgmlikfpdnaidefacnieojnlgbbpakigejgggnmeojcdknhmdifkdmcgbp",
+        "statut": "tableau « cases » du modèle de l'imprimé de l'exercice 2025 (identification et coches comprises, chaque colonne une case, liste que sort f2031.js) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; cadre E et section 8 (sociétés de personnes) imprimés mais sans objet pour un loueur individuel"
+      }
+    },
+    {
+      "entite": "LMNP",
+      "formulaire": "2033",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/fiche-focus-regime-simplifie-dimposition-declarer-le-resultat-bic-et",
+      "sourceDit": "Fiche FOCUS du 22/10/2026 : services « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » de l'espace professionnel (Déclarer > Résultat), annexes 2033 A à G, au régime simplifié",
+      "echeances": [
+        "liasse-lmnp-2026"
+      ],
+      "cases": {
+        "fichier": "config/liasse-cases.json",
+        "formulaires": [
+          "2033-A",
+          "2033-B",
+          "2033-C",
+          "2033-D",
+          "2033-E"
+        ],
+        "nombre": 337,
+        "version": "liasse-cases-2026-v4",
+        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste comme pour l'IS"
+      }
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "2065",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/fiche-focus-regime-simplifie-dimposition-declarer-le-resultat-bic-et",
+      "sourceDit": "Fiche FOCUS du 22/10/2026 : services « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » de l'espace professionnel (Déclarer > Résultat), annexes 2033 A à G, au régime simplifié",
+      "echeances": [
+        "liasse-fci-2026"
+      ],
+      "cases": {
+        "fichier": "config/liasse-cases.json",
+        "version": "liasse-cases-2026-v4",
+        "formulaires": [
+          "2065"
+        ],
+        "nombre": 23,
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement"
+      }
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "2033",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/fiche-focus-regime-simplifie-dimposition-declarer-le-resultat-bic-et",
+      "sourceDit": "Fiche FOCUS du 22/10/2026 : services « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » de l'espace professionnel (Déclarer > Résultat), annexes 2033 A à G, au régime simplifié",
+      "echeances": [
+        "liasse-fci-2026"
+      ],
+      "cases": {
+        "fichier": "config/liasse-cases.json",
+        "version": "liasse-cases-2026-v4",
+        "formulaires": [
+          "2033-A",
+          "2033-B",
+          "2033-C",
+          "2033-D",
+          "2033-E"
+        ],
+        "nombre": 337,
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027"
+      }
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "2572",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/portail/professionnel/teleprocedures-efi-ou-edi",
+      "sourceDit": "Page du 03/04/2024 : service « déclarer et payer l'impôt sur les sociétés » de l'espace professionnel en EFI (le numéro 2572 n'y est pas écrit)",
+      "echeances": [
+        "solde-is-2026"
+      ],
+      "cases": {
+        "aEcrire": "relevé de solde : pas de liste de cases en config"
+      }
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "CA3",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/portail/professionnel/teleprocedures-efi-ou-edi",
+      "sourceDit": "Page du 03/04/2024 : service « déclarer la TVA et les taxes assimilées » de l'espace professionnel en EFI (le numéro CA3 n'y est pas écrit)",
+      "echeances": [
+        "tva-fci-2027"
+      ],
+      "cases": {
+        "fichier": "config/ca3-cases.json",
+        "formulaires": [
+          "3310-CA3-SD"
+        ],
+        "nombre": 136,
+        "version": "ca3-cases-2026-v1",
+        "empreinte": "nlpjhhaiclecebdabobdcjkfncgakoapolliklionkafdhionbllimafaidgimdo",
+        "statut": "imprimé 3310-CA3-SD de 2026 (lu le 23/12/2026) ; à revérifier à la parution de l'imprimé 2027 ; lignes DOM, Corse, produits pétroliers, accise sur les énergies et groupe gardées (même imprimé pour tous), vides pour l'entité"
+      },
+      "periode2026": "CA3 des trimestres 1 à 3 de 2026, dues en 2026, hors calendrier 2027 : non suivies par cette liste ; la ligne tva-fci-2027 couvre le dernier trimestre 2026"
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "DAS2",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/la-procedure-de-declaration-en-ligne-des-donnees-efi",
+      "sourceDit": "Saisie en ligne EFI des tiers déclarants : « Honoraires seuls (DAS2) » et « RCM (IFU 2561) », après adhésion au service « Tiers déclarant » de l'espace professionnel",
+      "echeances": [
+        "das2-fci-2026"
+      ],
+      "cases": {
+        "aEcrire": "pas de liste de cases de la DAS2 en config"
+      },
+      "raison": "due seulement si le seuil de versements à un même bénéficiaire est dépassé en 2026 (calendrier)"
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "2561",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/la-procedure-de-declaration-en-ligne-des-donnees-efi",
+      "sourceDit": "Saisie en ligne EFI des tiers déclarants : « Honoraires seuls (DAS2) » et « RCM (IFU 2561) », après adhésion au service « Tiers déclarant » de l'espace professionnel",
+      "echeances": [
+        "ifu-fci-2026"
+      ],
+      "cases": {
+        "aEcrire": "pas de liste de cases de l'IFU en config"
+      },
+      "raison": "due seulement si la société verse des intérêts de compte courant ou des dividendes en 2026 (calendrier)"
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "2777",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/actualite/teledeclaration-et-telepaiement-obligatoires-de-la-declaration-ndeg-2777-compter-des",
+      "sourceDit": "Actualité impots.gouv : 2777 télétransmise avec son paiement depuis l'espace professionnel (mode EFI) ou par un partenaire EDI",
+      "echeances": [],
+      "cases": {
+        "aEcrire": "pas de liste de cases de la 2777 en config"
+      },
+      "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
+      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'action 75 dans un autre lot) ; la ligne 2777 du calendrier vise les versements de 2027",
+      "applicationLue": "2777-fci-2027"
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "2065",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/fiche-focus-regime-simplifie-dimposition-declarer-le-resultat-bic-et",
+      "sourceDit": "Fiche FOCUS du 22/10/2026 : services « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » de l'espace professionnel (Déclarer > Résultat), annexes 2033 A à G, au régime simplifié",
+      "echeances": [
+        "liasse-chelsy-2026"
+      ],
+      "cases": {
+        "fichier": "config/liasse-cases.json",
+        "version": "liasse-cases-2026-v4",
+        "formulaires": [
+          "2065"
+        ],
+        "nombre": 23,
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement"
+      }
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "2033",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/fiche-focus-regime-simplifie-dimposition-declarer-le-resultat-bic-et",
+      "sourceDit": "Fiche FOCUS du 22/10/2026 : services « Déclarer le résultat BIC/RSI » et « Déclarer le résultat IS/RSI » de l'espace professionnel (Déclarer > Résultat), annexes 2033 A à G, au régime simplifié",
+      "echeances": [
+        "liasse-chelsy-2026"
+      ],
+      "cases": {
+        "fichier": "config/liasse-cases.json",
+        "version": "liasse-cases-2026-v4",
+        "formulaires": [
+          "2033-A",
+          "2033-B",
+          "2033-C",
+          "2033-D",
+          "2033-E"
+        ],
+        "nombre": 337,
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027"
+      }
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "2572",
+      "application": "s'applique",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/portail/professionnel/teleprocedures-efi-ou-edi",
+      "sourceDit": "Page du 03/04/2024 : service « déclarer et payer l'impôt sur les sociétés » de l'espace professionnel en EFI (le numéro 2572 n'y est pas écrit)",
+      "echeances": [
+        "solde-is-2026"
+      ],
+      "cases": {
+        "aEcrire": "relevé de solde : pas de liste de cases en config"
+      }
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "CA3",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/portail/professionnel/teleprocedures-efi-ou-edi",
+      "sourceDit": "Page du 03/04/2024 : service « déclarer la TVA et les taxes assimilées » de l'espace professionnel en EFI (le numéro CA3 n'y est pas écrit)",
+      "echeances": [],
+      "cases": {
+        "fichier": "config/ca3-cases.json",
+        "formulaires": [
+          "3310-CA3-SD"
+        ],
+        "nombre": 136,
+        "version": "ca3-cases-2026-v1",
+        "empreinte": "nlpjhhaiclecebdabobdcjkfncgakoapolliklionkafdhionbllimafaidgimdo",
+        "statut": "imprimé 3310-CA3-SD de 2026 (lu le 23/12/2026) ; à revérifier à la parution de l'imprimé 2027 ; lignes DOM, Corse, produits pétroliers, accise sur les énergies et groupe gardées (même imprimé pour tous), vides pour l'entité"
+      },
+      "sansEcheance": "Chelsy non assujettie à la TVA selon le calendrier (tva-chelsy-2027 « à confirmer », formulaire CA3 du calendrier sans ligne Chelsy)",
+      "raison": "assujettissement de Chelsy à la TVA à confirmer au SIE",
+      "applicationLue": "tva-chelsy-2027"
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "DAS2",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/la-procedure-de-declaration-en-ligne-des-donnees-efi",
+      "sourceDit": "Saisie en ligne EFI des tiers déclarants : « Honoraires seuls (DAS2) » et « RCM (IFU 2561) », après adhésion au service « Tiers déclarant » de l'espace professionnel",
+      "echeances": [
+        "das2-chelsy-2026"
+      ],
+      "cases": {
+        "aEcrire": "pas de liste de cases de la DAS2 en config"
+      },
+      "raison": "due seulement si le seuil de versements à un même bénéficiaire est dépassé en 2026 (calendrier)"
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "2561",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/la-procedure-de-declaration-en-ligne-des-donnees-efi",
+      "sourceDit": "Saisie en ligne EFI des tiers déclarants : « Honoraires seuls (DAS2) » et « RCM (IFU 2561) », après adhésion au service « Tiers déclarant » de l'espace professionnel",
+      "echeances": [
+        "ifu-chelsy-2026"
+      ],
+      "cases": {
+        "aEcrire": "pas de liste de cases de l'IFU en config"
+      },
+      "raison": "due seulement si la société verse des intérêts de compte courant ou des dividendes en 2026 (calendrier)"
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "2777",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/actualite/teledeclaration-et-telepaiement-obligatoires-de-la-declaration-ndeg-2777-compter-des",
+      "sourceDit": "Actualité impots.gouv : 2777 télétransmise avec son paiement depuis l'espace professionnel (mode EFI) ou par un partenaire EDI",
+      "echeances": [],
+      "cases": {
+        "aEcrire": "pas de liste de cases de la 2777 en config"
+      },
+      "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
+      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'action 75 dans un autre lot) ; la ligne 2777 du calendrier vise les versements de 2027",
+      "applicationLue": "2777-chelsy-2027"
+    },
+    {
+      "entite": "FCI",
+      "formulaire": "greffe",
+      "application": "s'applique",
+      "canal": "guichet unique",
+      "source": "https://www.inpi.fr/depot-des-comptes-annuels",
+      "sourceDit": "INPI : depuis le 1er janvier 2023, le dépôt des comptes annuels s'effectue en ligne sur le Guichet unique",
+      "echeances": [
+        "greffe-fci-2026"
+      ],
+      "cases": {
+        "aEcrire": "dépôt de pièces (comptes, procès-verbal), pas de cases"
+      }
+    },
+    {
+      "entite": "CHELSY",
+      "formulaire": "greffe",
+      "application": "sans objet",
+      "canal": null,
+      "echeances": [
+        "greffe-chelsy-2026"
+      ],
+      "cases": {
+        "aEcrire": "aucun dépôt au greffe, donc aucune case"
+      },
+      "raison": "société civile : pas de dépôt des comptes au greffe (calendrier, greffe-chelsy-2026 « sans objet »)"
+    },
+    {
+      "entite": "perso",
+      "formulaire": "2042",
+      "application": "s'applique",
+      "canal": "saisie en ligne",
+      "source": "https://www.impots.gouv.fr/sites/default/files/formulaires/2042/2026/2042_5477.pdf",
+      "sourceDit": "Notice 2042 de 2026 : « Déclarez en ligne sur impots.gouv.fr » (espace particulier)",
+      "echeances": [
+        "revenus-2026"
+      ],
+      "cases": {
+        "aEcrire": "les cases des actions 40 et 41 (config/perso.json) mélangent 2042, 2044, DRI et 3916 de 2025 : liste par formulaire 2026 à écrire"
+      }
+    }
+  ],
+  "ecartes": [
+    {
+      "formulaire": "2571",
+      "raison": "acomptes d'IS de 2027 (calcul sur l'IS de référence) : hors déclarations de l'exercice 2026 listées par l'action 65"
+    },
+    {
+      "formulaire": "e-reporting",
+      "raison": "transmission des données de paiement 2027, pas une déclaration de l'exercice 2026 ; suivie par l'action 75"
+    },
+    {
+      "formulaire": "AG",
+      "raison": "approbation des comptes : acte juridique, pas une déclaration fiscale ; échéance dans l'action 75"
+    },
+    {
+      "formulaire": "CFE",
+      "raison": "impôt local payé sur avis, sans déclaration produite par l'appli ; échéance dans l'action 75"
+    },
+    {
+      "formulaire": "taxe de séjour",
+      "raison": "déclarée sur le site de chaque commune, hors liste de l'action 65 ; échéances dans l'action 75"
+    },
+    {
+      "formulaire": "occupation",
+      "raison": "déclaration d'occupation des biens : hors liste de l'action 65 ; échéance dans l'action 75"
+    },
+    {
+      "formulaire": "2042 C PRO",
+      "raison": "annexe de la 2042, suivie avec elle ; son échéance au calendrier est 2042cpro-lmnp-2026 (entité LMNP, même date que revenus-2026)"
+    },
+    {
+      "formulaire": "2044",
+      "raison": "annexe de la 2042 (revenus fonciers), suivie avec elle"
+    },
+    {
+      "formulaire": "DRI",
+      "raison": "annexe de la 2042 (revenus de dirigeant), suivie avec elle ; échéances au calendrier : revenus-2026 et revenus-gerant-fci-2026"
+    },
+    {
+      "formulaire": "3916",
+      "raison": "annexe de la 2042 (comptes à l'étranger), suivie avec elle"
+    }
+  ],
+  "horsLot": {
+    "siren": {
+      "fait": false,
+      "raison": "vérifier dans l'espace professionnel impots.gouv que chaque SIREN (LMNP, FCI, Chelsy) est rattaché avec les services EFI : demande une connexion au site, interdite dans ce lot (lecture seule, robot du PC)"
+    },
+    "format": {
+      "fait": false,
+      "raison": "l'appli ne produit pas encore la liasse 2026 case par case depuis un FEC ; le test de présence de chaque case de la liste dans la sortie viendra avec la production 2026 (bloc E)"
+    }
+  },
+  "rythmes": {
+    "mensuel": "un relevé par mois, motif sans numéro de relevé dans config/comptes-suivis.json : 12 par an",
+    "numerote": "numéro de relevé dans le motif ou champ numeros de config/comptes-suivis.json : nombre de l'année inconnu d'avance, tous les numéros sans trou",
+    "annuel": "relevé annuel du dépôt à terme (config/comptes-suivis.json, _source : « relevés annuels du DAT ») : 1 par an"
+  }
+}

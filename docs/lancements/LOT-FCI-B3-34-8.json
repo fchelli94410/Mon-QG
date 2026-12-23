@@ -1,0 +1,79 @@
+{
+  "lot": "FCI-B3-34-8",
+  "demande": [
+    "Accepter que les relevés de la banque fermée ne viendront pas pour 2025 et trouver un affichage honnête qui ne bloque pas toute la liasse (coordinateur, sur la demande de l'utilisateur du 22/12).",
+    "Trouver la solution dans ce que l'expert-comptable a déjà passé : lire au grand livre du cabinet chaque ligne du compte de cette banque avec le compte en face, en disant que c'est la source du cabinet, pas un relevé.",
+    "Statut distinct, jamais compté juste et prouvé, avec une mention exacte ; les autres causes restent bloquantes."
+  ],
+  "existant": "Moteur commun compta/faits/journal.js (construireJournal, contrôle du virement interne), compta/faits/journal-entite.js (journalEntite, option comptesHorsSuivi côté classement, marquerAProuver), lecteur du grand livre gl-entite-v4 et ecrituresGlDe (api/_compta_journal_entite.js, lot 33-1d-2), causes globales de compta/faits/liasse-entite.js. Cherché par grep et lecture le 22/12.",
+  "preuve_de_fin": "Tests inventés : jour du cabinet repris en écriture d'origine « cabinet », lignes au statut « repris-cabinet » (jamais prouvé), virement interne soldé, cause globale précise avec la mention exacte et la liste des contrôles ; vrai robot après recette : cause « contrôles du journal faux » remplacée par la cause de la banque reprise, 0 case juste de plus.",
+  "cas_reels": [
+    {
+      "cas": "Jour du journal de banque du cabinet avec une jambe banque et une jambe charge financière (intérêts débités puis recrédités quelques jours plus tard).",
+      "attendu": "Deux écritures reprises, net nul sur la charge, lignes « repris-cabinet ».",
+      "piege": false
+    },
+    {
+      "cas": "Jour avec deux virements clients sur la même date, jambes en face sur des auxiliaires du cabinet (code client de la table d'alias).",
+      "attendu": "Jambe au compte client de config avec l'auxiliaire, statut « repris-cabinet ».",
+      "piege": false
+    },
+    {
+      "cas": "Virement de clôture passé en virement interne chez le cabinet, reçu le lendemain sur le compte suivi (ligne de banque lue).",
+      "attendu": "Virement interne soldé au centime ; contrôle « ligne reçue égale » vrai.",
+      "piege": false
+    },
+    {
+      "cas": "Jour du cabinet non équilibré, ou jambe sur un compte inconnu (ni numéro ni auxiliaire de la table).",
+      "attendu": "Jour non repris, raison écrite dans la cause globale ; jamais une écriture partielle.",
+      "piege": true
+    },
+    {
+      "cas": "Solde de la banque à une date lue sur une capture d'écran, pas encore rangé en base.",
+      "attendu": "Contrôle « non vérifié » écrit dans la cause ; la cause reste globale.",
+      "piege": true
+    },
+    {
+      "cas": "Option absente (autre entité) ou grand livre absent.",
+      "attendu": "Journal inchangé, cause « contrôles du journal faux » inchangée.",
+      "piege": true
+    },
+    {
+      "cas": "Une égalité appli = cabinet sur une case touchée par la banque reprise.",
+      "attendu": "Jamais « juste » : la cause globale garde toutes les cases calculées à prouver.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Écriture du grand livre refusée par le lecteur ou d'un texte périmé : exclue par ecrituresGlDe ; un jour incomplet devient non équilibré, donc non repris, raison écrite.",
+    "service_sature": "Sans objet : calcul pur sur des faits déjà rangés en base ; base injoignable = robot rouge, comportement existant inchangé.",
+    "donnee_absente": "Grand livre ou option absents : aucune reprise, journal et causes inchangés ; solde de capture absent : contrôle écrit « non vérifié »."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet a21d7f470bed6e90d",
+    "verdict": "pro",
+    "avis": "Pro sous conditions : tout ce qui dérive reste non prouvé, bilan et liasse jamais justes, cause levée seulement si virement interne soldé, ligne reçue égale, ouverture lue et solde de capture égal ; mention exacte imposée ; l'expert-comptable n'est jamais une preuve ; 471000, TUP et comptes sans case restent bloquants. Choix du lot : la cause reste globale, avec un texte précis."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lecteur gl-entite-v4 et ecrituresGlDe en production (lots 33-1e, 33-1d-2) ; grand livre 2025 rangé en base (requête du 22/12)."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches regardées le 22/12 : deux fils touchent journal-entite.js dans les fonctions des ventes seulement ; liasse-entite.js libre ; fusion automatique attendue."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Faits du grand livre lus en base (journal de banque du cabinet, jambes en face) ; relevé du compte suivi déjà classé."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque : faire passer une case pour juste. Évité : statut hors PROUVES, cause globale gardée, tests sur l'égalité."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Option de config unique : la retirer rend le journal identique ; sinon git revert du lot avec sa fiche."
+    }
+  }
+}

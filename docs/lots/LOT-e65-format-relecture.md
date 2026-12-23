@@ -1,0 +1,6 @@
+Verdict : pro
+
+Lot e65-format, relecture indépendante de fbd310063e44681195acc7d6c9ba9e55d6c62c77..cb03f42b296cb02d351f3d9c3f89ea9457cd027f (base = SHA d'avant le lot, relu = dernier commit de code relu).
+
+- Relecture 1 (agent afc9383be3a32f386, sur 19ad99f) : pro, 0 GRAVE. MOYEN : refus testés seulement ensemble (3 mutants de `ok` survivaient). FAIBLE : liste passée en paramètre non revérifiée ; noms de sociétés dans la fiche de lancement (déjà présents ailleurs dans le dépôt, fiche figée) ; compta/faits classé calcul comptable. Corrigé dans cb03f42 (un défaut par sous-cas, verifierListe sur une liste passée en paramètre).
+- Relecture 2 (agent ae73c183c74e894f9, sur cb03f42) : pro, 0 GRAVE. Conformité à la fiche vérifiée (millésime = exercice + 1, erreur 2026 « millésime 2027 pas encore écrite », 2024 « pas de liste », absentes / sans statut / hors liste nommées, liste revérifiée) ; test non circulaire (360 cases et détail par formulaire figés, sortie réelle de casesEntite) ; mutants détectés ; aucune valeur propre à l'utilisateur dans le code et les tests. MOYEN restant : le test d'une liasse illisible ne vérifie que le message, pas `ok` (code correct). FAIBLE restants : cases non objet et case null non testées ; ordre de tri non testé. Laissés au lot de branchement (2 relectures au plus par lot).

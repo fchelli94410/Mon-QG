@@ -42,7 +42,7 @@ const PLANCHERS = { empreintes: { 1: 16, 2: 7 }, mots: { 1: 2, 2: 61 }, fichiers
 const MAX_EXCLUSIONS = 100;
 
 // ——— Périmètre : on part des entrées à la racine du dépôt ; toute entrée non classée fait échouer le test.
-const RACINE_SCANNEE = ['api', 'public', 'robots', 'scripts', 'supabase', 'outils', '.github', 'vercel.json', 'eslint.config.js', 'package.json', 'tsconfig.json'];
+const RACINE_SCANNEE = ['api', 'public', 'robots', 'scripts', 'supabase', 'outils', '.github', 'vercel.json', 'render.yaml', 'eslint.config.js', 'package.json', 'tsconfig.json'];
 const RACINE_EXCLUE = {
   '.git': 'historique de git', node_modules: 'dépendances installées', '.claude': 'réglages de l’outil Claude Code, pas l’appli',
   pc: 'robot du PC : compta (règle du projet)', compta: 'compta reconstruite (docs/PLAN-RECONSTRUCTION.md), gardée par T13 et SEC1', config: 'réglages : c’est là que les valeurs doivent être', docs: 'documents',
@@ -50,7 +50,7 @@ const RACINE_EXCLUE = {
   'README.md': 'document', 'package-lock.json': 'généré par npm', '.gitignore': 'réglage de git',
   'skills-a-installer': 'skills de Claude à installer (fichiers zip), pas le code de l’appli (arrivé avec main le 08/12)',
 };
-const SOUS_DOSSIERS_EXCLUS = { 'public/vendor': 'bibliothèque tierce minifiée', 'public/icons': 'images',
+const SOUS_DOSSIERS_EXCLUS = { 'public/icons': 'images',
   'public/reglages.js': 'copie des réglages écrite depuis config/ par scripts/reglages-client.mjs (vérifiée par tests/reglages-client.test.js)' };
 const EXTENSIONS_EXCLUES = /\.(png|jpe?g|gif|ico|webp|pdf|zip|woff2?|ttf|eot|mp3|mp4|xlsx|docx)$/i;
 // Compta : préfixes des règles du projet, puis chaque autre fichier exclu avec sa raison. MODULES_COMPTA : importés par au
@@ -93,7 +93,7 @@ const ENTREES_COMPTA = {
     'societe.html'].map((n) => [`public/${n}`, R])),
   'robots/depenses.mjs': 'robot des dépenses des sociétés', 'robots/ohm.mjs': 'robot des factures d’énergie', 'robots/releves_lecture.mjs': 'lecture des relevés bancaires',
   'robots/sites.mjs': 'robots des sites de factures', 'scripts/export-compta.mjs': X, 'scripts/mesure-rapprochement.mjs': P, 'scripts/plan-b.mjs': D,
-  'scripts/tableau-sites-excel.py': 'tableau des sites de factures', '.github/workflows/lmnp-point.yml': 'point des documents compta',
+  'scripts/tableau-sites-excel.py': 'tableau des sites de factures',
   '.github/workflows/lmnp-pointage.yml': 'pointage bancaire', '.github/workflows/pieces.yml': 'fiches des pièces compta', '.github/workflows/controles-nuit.yml': 'contrôles de la compta de nuit',
   'robots/pieces-lent.mjs': `${P}, voie lente du robot pieces.yml`,
   'api/_agenda_societes.js': `${D}, échéances fiscales des sociétés lues par le pont api/_calendrier.js (C16)`,

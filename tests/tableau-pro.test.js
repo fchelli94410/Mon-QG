@@ -26,7 +26,7 @@ test('feuille de route du dépôt : chaque action a un état, un « fini quand �
   assert.deepEqual(as.filter((a) => !a.fini && !exemptes.includes(a.n)).map((a) => a.n), [], 'actions sans « fini quand » hors liste fermée');
   assert.deepEqual(doublons(as), [], 'numéros d’action en double');
   assert.deepEqual(sansEtat(require_('docs/FEUILLE-DE-ROUTE.md')), [], 'action sans état');
-  assert.deepEqual(sansEtat('1. ⬜ a\n2. ❌ b\n3. c'), ['2. ❌ b', '3. c']);
+  assert.deepEqual(sansEtat('1. ⬜ a\n2. 🟥 b\n3. c'), ['2. 🟥 b', '3. c']);
   assert.equal(actions('1. ⬜ x\n   - Fini quand :   ')[0].fini, false, '« Fini quand » vide refusé');
   assert.equal(actions('1. ⬜ x. Fini quand (tables) : Prévu : 22/12 (estimation)')[0].fini, false, '« Prévu » seul après « Fini quand » : pas un critère');
   assert.equal(actions('1. ⬜ x. Fini quand (tables) : Prévu : 22/12\n   - critère')[0].fini, true);

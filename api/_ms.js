@@ -4,6 +4,7 @@
 
 import crypto from 'node:crypto';
 import { PRENOM, RE_REPERES_MOI } from './_config.js';
+import { adresse } from './_adresse.js';
 import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
@@ -15,7 +16,7 @@ import { htmlBrouillon } from './_coeur/relanceBrouillon.js';
 export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Files.Read.All Files.ReadWrite MailboxSettings.ReadWrite offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
+const REDIRECT = adresse() + '/api/auth/callback';
 
 // Lit et nettoie la config ; renvoie { error } si une valeur est mal saisie
 export function msConfig() {
@@ -181,20 +182,6 @@ export async function exchangeCodeForToken(code) {
 }
 
 // ---------- Mails (lecture seule) ----------
-// Jeton de lecture des mails à partir de la connexion Outlook de l'appareil. Ne touche pas aux cookies :
-// si le droit « lire les mails » manque (ancienne connexion), on renvoie { reconnect: true }.
-export async function getMailToken(refreshToken) {
-  const c = msConfig();
-  if (c.error || !c.secret || !refreshToken) return { reconnect: true };
-  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: refreshToken, grant_type: 'refresh_token', scope: 'Mail.Read offline_access' });
-  try {
-    const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
-    const data = await r.json().catch(() => ({}));
-    if (data.access_token) return { accessToken: data.access_token };
-    return data.error ? { reconnect: true } : null;
-  } catch { return null; }
-}
-
 // Derniers mails de la boîte de réception (expéditeur, sujet, heure, lu ou non, début du texte).
 export async function getInboxMails(accessToken, { top = 10, nonLus = false, recherche = '' } = {}) {
   const sel = '$select=subject,from,receivedDateTime,isRead,bodyPreview,hasAttachments';

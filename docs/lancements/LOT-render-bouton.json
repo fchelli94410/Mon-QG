@@ -1,0 +1,94 @@
+{
+  "lot": "render-bouton",
+  "demande": [
+    "Préparer l'appli de secours chez Render depuis un iPhone, sans PC, par un seul lien et un seul bouton",
+    "Gratuit fixé dans le fichier, aucune carte, mise à jour automatique coupée",
+    "Aucune clé ni donnée dans le fichier ; rien ne change sur Vercel tant que la bascule n'est pas faite"
+  ],
+  "existant": "scripts/serveur-secours.mjs (lot serveur-secours) sert déjà l'appli sans Vercel ; aucun render.yaml dans le dépôt. Doc officielle lue le 23/12/2026 : render.com/docs/deploy-to-render, /blueprint-spec, /free",
+  "preuve_de_fin": "Test : le fichier garde plan free, autoDeployTrigger off, aucune clé ; les commandes écrites lancent vraiment le serveur avec ces réglages (écran 200, accès fermé 401)",
+  "cas_reels": [
+    {
+      "cas": "Ouvrir le lien et toucher le bouton : service gratuit créé depuis la branche du lien (branche relue maintenant, main ensuite)",
+      "attendu": "un seul service web, plan free, région Francfort, avec le code du serveur présent dans cette branche",
+      "piege": false
+    },
+    {
+      "cas": "Plan oublié dans le fichier",
+      "attendu": "refusé par le test : sans plan, Render prend une formule payante",
+      "piege": true
+    },
+    {
+      "cas": "Un envoi sur main pendant la nuit",
+      "attendu": "Render ne reconstruit pas (autoDeployTrigger off)",
+      "piege": true
+    },
+    {
+      "cas": "Une clé ou un nom écrit dans le fichier",
+      "attendu": "refusé par le test : seules quatre variables non secrètes permises",
+      "piege": true
+    },
+    {
+      "cas": "Premier passage sans aucune clé",
+      "attendu": "l'appli démarre : écran 200 ; compta, connecteur et tri 401 ; une route qui exige un réglage absent répond 500 « config » ; jamais une donnée",
+      "piege": true
+    },
+    {
+      "cas": "Appli de secours éveillée pendant que Vercel marche, sans clé",
+      "attendu": "rien ne peut être lu ni écrit : ni base ni Outlook. Une fois les clés posées, VERCEL_ENV=preview coupe seulement les horaires de tri et la clé Outlook ; un geste à l'écran écrirait dans la même base",
+      "piege": true
+    },
+    {
+      "cas": "Visiteur qui invente son adresse",
+      "attendu": "ENTETE_VISITEUR=true-client-ip ; à essayer en vrai sur l'adresse Render",
+      "piege": true
+    },
+    {
+      "cas": "Version de Node différente",
+      "attendu": "NODE_VERSION fixée à 22 comme les tests",
+      "piege": true
+    },
+    {
+      "cas": "render.yaml modifié plus tard sur la branche du lien",
+      "attendu": "Render peut appliquer seul le nouveau fichier (synchronisation du Blueprint) : le fichier ne change pas sans relecture, le code n'est pas reconstruit",
+      "piege": true
+    },
+    {
+      "cas": "Valeur off lue comme « faux » par YAML",
+      "attendu": "écrite entre guillemets",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Fichier render.yaml refusé par Render : aucun service créé, rien ne change",
+    "service_sature": "Construction npm ci ratée : service pas mis en ligne. Mémoire de 512 Mo dépassée : Render relance. 15 minutes sans visite : veille, réveil d'une minute environ. Offre épuisée : arrêt sans facture (doc /free)",
+    "donnee_absente": "Clés absentes : écrans servis, accès refusés, aucun plantage"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ae76e73bcd258e5b9 (2e avis avant code ; 1er avis « non » de a2f038edcf89ef4f5, repris point par point)",
+    "verdict": "pro",
+    "avis": "Les points du premier avis sont traités, aucun cas grave manquant. À tenir : pas de lien vers main avant que le serveur y soit ; fixer MONQG_URL à la bascule, hors de ce lot."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot serveur-secours relu « pro » deux fois, dans le groupe en contrôle ; compte Render créé par l'utilisateur"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "render.yaml n'existe dans aucune branche en attente ; nouveau test à part"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune clé nécessaire au premier passage"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Demande de carte : la doc et l'aide Render disent que plan free l'évite ; si une carte est demandée, arrêt Lien vers une branche dont le nom contient « / » : pas essayable sans compte ; sinon le lien vers main"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Supprimer le service chez Render ou git revert : Vercel n'utilise pas ce fichier"
+    }
+  }
+}

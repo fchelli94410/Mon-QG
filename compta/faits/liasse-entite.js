@@ -9,12 +9,13 @@ import { centimesIS, classer, centimesAnnexes, ligneImmobilisation, ligneProvisi
 import { arrondiEuro } from '../preuves/liasse.js';
 import { LIASSE_CASES, compterCases, idCase } from './liasse-cases.js';
 import { conditionsPme } from './pme.js';
+import { centimesFiscaux, pourcentFiscal } from '../../api/_fiscalite.js';
 import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } from './valeur-ajoutee.js';
 
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-15'; // 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-16'; // 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** @type {string[]} */ export const ATTEND_IS = DEP.attend_is;
 const TOTAUX = /** @type {Record<string, { plus?: string[], moins?: string[], comptes?: string[] }>} */ (DEP.totaux);
@@ -22,7 +23,8 @@ const RAISON_IS = 'attend l\'écriture d\'IS et de réduction (lot C2-3) : une c
 const CORR = /** @type {Record<string, string[]>} */ (Object.fromEntries(Object.entries(DEP.corrections || {}).filter(([k]) => !k.startsWith('_'))));
 // lot C2-3a2 : taux de la réduction mécénat (BOI-BIC-RICI-20-30-20 § 1) et plafond fixe des versements (CGI art. 238 bis, 1 ;
 // BOI-BIC-RICI-20-30-20 § 10), en centimes : seulement pour dire une cause POSSIBLE d'écart, jamais pour calculer un montant.
-const TAUX_MECENAT_PCT = 60, PLAFOND_FIXE_MECENAT = 2000000;
+// Valeurs : config/fiscalite.json › mecenat.
+const tauxMecenat = () => pourcentFiscal('mecenat', 'taux'), plafondMecenat = () => centimesFiscaux('mecenat', 'plafondFixe');
 const DIVERS = { '330': 'autres réintégrations diverses non recherchées', '350': 'autres déductions diverses non recherchées ; un produit d\'intégration fiscale (698) n\'est pas vu' };
 const RAISON_JUGE = 'accusé de dépôt de la liasse non lu : la plaquette du cabinet reste un juge « à vérifier »';
 const GARDER = { bilan: (/** @type {string} */ n) => /^[1-5]/.test(n), resultat: (/** @type {string} */ n) => /^[67]/.test(n) };
@@ -276,8 +278,8 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
       const appli = pas ? null : arrondiEuro(dela.reduce((s, l) => s + /** @type {number} */ (l.centimes), 0));
       const dons = corrections.lignes.filter((l) => l.motif === 'don' && Number.isInteger(l.centimes) && /** @type {number} */ (l.centimes) > 0);
       const D = dons.length === 1 ? /** @type {number} */ (dons[0].centimes) : null;
-      const possible = k === '350' && appli !== null && x.imprime !== null && x.imprime > appli && D !== null && D <= PLAFOND_FIXE_MECENAT && (D * TAUX_MECENAT_PCT) % 100 === 0 && x.imprime - appli === arrondiEuro(D * TAUX_MECENAT_PCT / 100);
-      const ecartTxt = possible ? `appli ${appli} €, plaquette ${x.imprime} € : écart égal, à l'euro, à ${TAUX_MECENAT_PCT} % du don (taux de la réduction mécénat, BOI-BIC-RICI-20-30-20 § 1 et 10) : cause possible, non prouvée (écriture du cabinet non lue ; plafond seulement contrôlé sous le seuil fixe, reports de versements antérieurs et reçus non lus non vus) ; vérification à l'euro (double arrondi), pas au centime` : `appli ${appli} €, plaquette ${x.imprime} € : écart (à comparer)`;
+      const possible = k === '350' && appli !== null && x.imprime !== null && x.imprime > appli && D !== null && D <= plafondMecenat() && (D * tauxMecenat()) % 100 === 0 && x.imprime - appli === arrondiEuro(D * tauxMecenat() / 100);
+      const ecartTxt = possible ? `appli ${appli} €, plaquette ${x.imprime} € : écart égal, à l'euro, à ${tauxMecenat()} % du don (taux de la réduction mécénat, BOI-BIC-RICI-20-30-20 § 1 et 10) : cause possible, non prouvée (écriture du cabinet non lue ; plafond seulement contrôlé sous le seuil fixe, reports de versements antérieurs et reçus non lus non vus) ; vérification à l'euro (double arrondi), pas au centime` : `appli ${appli} €, plaquette ${x.imprime} € : écart (à comparer)`;
       const cmp = appli === null ? `montant de la case : ${pas}` : `somme des lignes connues, arrondie à l'euro une fois (les lignes arrondies une à une peuvent différer d'un euro) ; ${DIVERS[/** @type {'330' | '350'} */ (k)] || 'autres lignes diverses non recherchées'} ; ${x.imprime === null ? 'plaquette non comparée' : x.imprime === appli ? 'égal à la plaquette (à comparer, ne prouve rien)' : ecartTxt}`;
       const r = [...global, ...ls.map((l) => `${l.motif}${l.sci ? ` ${l.sci}` : ''} : ${l.raison}`), ...hors.map((l) => `motif ${l.motif} non permis pour la case`), cmp];
       cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };

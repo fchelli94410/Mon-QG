@@ -7,13 +7,14 @@
 //                     (connu après la liasse de mai) ; dus seulement au-delà de 3 000 € ; IS N-1 inconnu = ligne « à confirmer »
 //                     datée du 15/06, visible ; IS N-2 inconnu = alerte.
 // Les règles fixes (liasse, solde d'IS) restent dans api/_calendrier.js ; les dates fixes sont dans config/calendrier.json.
-import { CALENDRIER, SOCIETES_TENUES, chiffresSociete } from './_config.js';
+import { CALENDRIER, FISCALITE, SOCIETES_TENUES, chiffresSociete } from './_config.js';
+import { centimesFiscaux, eurosFiscaux, tauxFiscal, valeurFiscale } from './_fiscalite.js';
 import { periodiciteTVA } from './_tva_declarations.js';
 
 /** Sociétés par nom de déclarant (champ « qui » / « societe » de config/calendrier.json). */
 export const SOCIETES = Object.fromEntries(SOCIETES_TENUES.map((x) => [x.court, chiffresSociete(x.id)]).filter(([, c]) => c)); // 07/12 (T13) : sociétés des réglages, par nom court
 /** CGI art. 1668 ; BOI-IS-DECLA-20-10 § 380 : acomptes dus seulement si l'IS de référence dépasse ce montant. */
-export const SEUIL_ACOMPTES_IS = 3000;
+export const SEUIL_ACOMPTES_IS = FISCALITE.acomptesIS?.seuil; // lu aussi par les tests ; les calculs passent par valeurFiscale (absent = erreur)
 /** Règles calculées ici (les autres le sont par api/_calendrier.js). */
 export const REGLES_SOCIETES = new Set(['tva', 'acomptesIS']);
 
@@ -44,8 +45,8 @@ function lignesTVA(e, periodicite, h, partie = 'tout') {
   else if (periodicite === 'trimestrielle') l = [[1, `4e trimestre ${an - 1}`], [4, '1er trimestre'], [7, '2e trimestre'], [10, '3e trimestre']].map(([m, t], i) => ({ ...base, avant: !i, id: `${p}-t${m}-${an}`, quoi: `TVA de ${e.societe} : CA3 du ${t}`, titreEcran: `Déclarer la TVA du ${t} (CA3)`, date: h.jourOuvre(ISO_MOIS(an, Number(m), 15)) }));
   else if (periodicite === 'annuelle') l = [
     { ...base, avant: true, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, titreEcran: `Déclarer la TVA de ${an - 1} (CA12)`, date: h.dateLiasse(an, { enLigne: false }) },
-    { ...base, avant: false, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (55 % de la TVA due l’année d’avant)`, titreEcran: 'Payer l’acompte de TVA de juillet', date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
-    { ...base, avant: false, id: `${p}-acompte12-${an}`, quoi: `TVA de ${e.societe} : acompte de décembre (40 %)`, titreEcran: 'Payer l’acompte de TVA de décembre', date: h.jourOuvre(ISO_MOIS(an, 12, 15)) }];
+    { ...base, avant: false, id: `${p}-acompte07-${an}`, quoi: `TVA de ${e.societe} : acompte de juillet (${tauxFiscal('acomptesTVA', 'juillet')} de la TVA due l’année d’avant)`, titreEcran: 'Payer l’acompte de TVA de juillet', date: h.jourOuvre(ISO_MOIS(an, 7, 15)) },
+    { ...base, avant: false, id: `${p}-acompte12-${an}`, quoi: `TVA de ${e.societe} : acompte de décembre (${tauxFiscal('acomptesTVA', 'decembre')})`, titreEcran: 'Payer l’acompte de TVA de décembre', date: h.jourOuvre(ISO_MOIS(an, 12, 15)) }];
   else return null;
   return l.filter((x) => partie === 'tout' || x.avant === (partie === 'avant')).map(({ avant, ...x }) => x);
 }
@@ -96,17 +97,18 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
   // acomptesIS : 15/03 sur l'IS de « exerciceBase » (N-2) ; 15/06, 15/09, 15/12 sur l'IS de N-1 (config/<société>.json › anneeAAAA.fiscal.impot)
   const lireIS = (an) => { const f = (cfg[`annee${an}`] || {}).fiscal || {}; return typeof f.impot === 'number' ? f.impot : null; };
   const p = prefixe(e), an1 = e.annee - 1;
-  const acompte = (n, m, an, impot) => ({ ...commun, id: `${p}-${n}-${e.annee}`, quoi: `Acompte d'IS n° ${n} de ${e.societe} (2571), un quart de l'IS ${an}`, titreEcran: `Payer l'acompte n° ${n} d'impôt sur les sociétés (2571)`, date: jourOuvre(ISO_MOIS(e.annee, m, 15)), confirmee: true, applicabilite: "s'applique", raison: `IS ${an} = ${impot} € (plus de ${SEUIL_ACOMPTES_IS} €)` });
+  const seuilIS = valeurFiscale('acomptesIS', 'seuil');
+  const acompte = (n, m, an, impot) => ({ ...commun, id: `${p}-${n}-${e.annee}`, quoi: `Acompte d'IS n° ${n} de ${e.societe} (2571), un quart de l'IS ${an}`, titreEcran: `Payer l'acompte n° ${n} d'impôt sur les sociétés (2571)`, date: jourOuvre(ISO_MOIS(e.annee, m, 15)), confirmee: true, applicabilite: "s'applique", raison: `IS ${an} = ${impot} € (plus de ${seuilIS} €)` });
   const lignes = [], alertes = [];
   const is0 = lireIS(e.exerciceBase);
   if (is0 === null) {
     lignes.push({ ...commun, id: `${p}-1-${e.annee}`, date: jourOuvre(ISO_MOIS(e.annee, 3, 15)), applicabilite: 'à confirmer', raison: `IS ${e.exerciceBase} de ${e.societe} inconnu : acompte du 15/03 impossible à juger` });
     alertes.push({ id: `${e.id}-is-inconnu`, quoi: `IS ${e.exerciceBase} de ${e.societe} à recopier (liasse) : il décide de l'acompte d'IS du 15/03/${e.annee}`, qui: e.qui, bloquante: false, source: e.source || null });
-  } else if (is0 <= SEUIL_ACOMPTES_IS) lignes.push({ ...commun, id: `${p}-1-${e.annee}`, quoi: `Acompte d'IS du 15/03/${e.annee} de ${e.societe}`, applicabilite: 'sans objet', raison: `IS ${e.exerciceBase} de ${e.societe} = ${is0} € (pas plus de ${SEUIL_ACOMPTES_IS} €) : pas d'acompte au 15/03` });
+  } else if (is0 <= seuilIS) lignes.push({ ...commun, id: `${p}-1-${e.annee}`, quoi: `Acompte d'IS du 15/03/${e.annee} de ${e.societe}`, applicabilite: 'sans objet', raison: `IS ${e.exerciceBase} de ${e.societe} = ${is0} € (pas plus de ${seuilIS} €) : pas d'acompte au 15/03` });
   else lignes.push(acompte(1, 3, e.exerciceBase, is0));
   const is1 = lireIS(an1);
-  if (is1 === null) lignes.push({ ...commun, id: `${p}-2a4-${e.annee}`, quoi: `Acomptes d'IS du 15/06 au 15/12/${e.annee} de ${e.societe}`, titreEcran: `Payer les acomptes d'impôt sur les sociétés ${e.annee}`, date: jourOuvre(ISO_MOIS(e.annee, 6, 15)), applicabilite: 'à confirmer', raison: `IS ${an1} de ${e.societe} inconnu tant que la liasse ${an1} n'est pas faite (mai ${e.annee}) : acomptes dus seulement s'il dépasse ${SEUIL_ACOMPTES_IS} €`, noteEcran: `Seulement si l'impôt ${an1} dépasse ${SEUIL_ACOMPTES_IS.toLocaleString('fr-FR')} € (connu en mai ${e.annee})` });
-  else if (is1 <= SEUIL_ACOMPTES_IS) lignes.push({ ...commun, id: `${p}-2a4-${e.annee}`, quoi: `Acomptes d'IS du 15/06 au 15/12/${e.annee} de ${e.societe}`, applicabilite: 'sans objet', raison: `IS ${an1} de ${e.societe} = ${is1} € (pas plus de ${SEUIL_ACOMPTES_IS} €) : pas d'acompte du 15/06 au 15/12` });
+  if (is1 === null) lignes.push({ ...commun, id: `${p}-2a4-${e.annee}`, quoi: `Acomptes d'IS du 15/06 au 15/12/${e.annee} de ${e.societe}`, titreEcran: `Payer les acomptes d'impôt sur les sociétés ${e.annee}`, date: jourOuvre(ISO_MOIS(e.annee, 6, 15)), applicabilite: 'à confirmer', raison: `IS ${an1} de ${e.societe} inconnu tant que la liasse ${an1} n'est pas faite (mai ${e.annee}) : acomptes dus seulement s'il dépasse ${seuilIS} €`, noteEcran: `Seulement si l'impôt ${an1} dépasse ${seuilIS.toLocaleString('fr-FR')} € (connu en mai ${e.annee})` });
+  else if (is1 <= seuilIS) lignes.push({ ...commun, id: `${p}-2a4-${e.annee}`, quoi: `Acomptes d'IS du 15/06 au 15/12/${e.annee} de ${e.societe}`, applicabilite: 'sans objet', raison: `IS ${an1} de ${e.societe} = ${is1} € (pas plus de ${seuilIS} €) : pas d'acompte du 15/06 au 15/12` });
   else lignes.push(...[[2, 6], [3, 9], [4, 12]].map(([n, m]) => acompte(n, m, an1, is1)));
   return { lignes, alertes };
 }
@@ -122,9 +124,8 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
 //  - rémunération du gérant et Urssaf : FEC de l'année, comptes 644 et 646 : une rémunération = « à confirmer » (échéances à recopier).
 // « sans objet » seulement si le FEC de l'année est complet (exercice clos) et ne montre rien, ou si l'avis est sous le seuil.
 // Sans donnée de l'année, une ligne « sans objet » écrite d'après une estimation devient « à confirmer » (raison gardée).
-/** Seuils en centimes. */
-export const SEUIL_DAS2 = 240000; // CGI art. 240 ; BOI-BIC-DECLA-30-70-20-20250212 § 140 (2 400 € par bénéficiaire)
-export const SEUIL_ACOMPTE_CFE = 300000; // CGI art. 1679 quinquies
+/** Seuils en centimes : config/fiscalite.json › das2 (dépassé seulement au-dessus) et cfeAcompte (dû dès le seuil). */
+export const SEUIL_DAS2 = FISCALITE.das2?.seuil * 100; // pour les tests ; le calcul passe par centimesFiscaux
 /** Obligations dont l'applicabilité est recalculée. */
 export const OBLIGATIONS_RECALCULEES = new Set(['das2', '2777', 'ifu', 'acompteCFE', 'urssaf', 'revenusGerant']);
 /** @type {Record<string, string>} */
@@ -228,18 +229,18 @@ export function applicabiliteRecalculee(e, donnees = {}, jourOuvre = (x) => x) {
   const aConfirmer = (/** @type {string} */ raison, /** @type {string} */ s = "") => ({ ...e0, applicabilite: 'à confirmer', raison, ...(s ? { source: sourceDonnee(s) } : {}) });
   const sansObjet = (/** @type {string} */ raison, /** @type {string} */ s) => ({ ...e0, applicabilite: 'sans objet', raison, source: sourceDonnee(s) });
   if (e.obligation === 'acompteCFE') {
-    if (avis && Number.isInteger(avis.montant)) return avis.montant >= SEUIL_ACOMPTE_CFE
-      ? sapplique(`CFE ${an} de ${soc} = ${eur(avis.montant)} (3 000 € ou plus) : acompte de 50 % au 15/06`, `avis de CFE ${an} (${avis.source})`)
-      : sansObjet(`CFE ${an} de ${soc} = ${eur(avis.montant)} (sous 3 000 €) d'après l'avis`, `avis de CFE ${an} (${avis.source})`);
+    if (avis && Number.isInteger(avis.montant)) return avis.montant >= centimesFiscaux('cfeAcompte', 'seuil')
+      ? sapplique(`CFE ${an} de ${soc} = ${eur(avis.montant)} (${eurosFiscaux('cfeAcompte', 'seuil')} ou plus) : acompte de ${tauxFiscal('cfeAcompte', 'taux')} au 15/06`, `avis de CFE ${an} (${avis.source})`)
+      : sansObjet(`CFE ${an} de ${soc} = ${eur(avis.montant)} (sous ${eurosFiscaux('cfeAcompte', 'seuil')}) d'après l'avis`, `avis de CFE ${an} (${avis.source})`);
   } else if (fec && !(fec.erreurs || []).length) {
     const s = `FEC ${an} de ${soc}${fec.complet ? ' (exercice clos)' : ' (année pas close)'}`;
     if (e.obligation === 'das2') {
-      const dessus = Object.entries(fec.das2).filter(([, m]) => m > SEUIL_DAS2), s6 = `${s}, comptes 6221, 6222, 6226, 6228`;
-      if (dessus.length) return sapplique(`honoraires ${an} au-dessus de 2 400 € : ${dessus.map(([n, m]) => { const nom = (fec.das2Noms || {})[n]; return `${nom && nom !== n ? `${nom} (${n})` : n} ${eur(m)}`; }).join(', ')}`, s6);
+      const dessus = Object.entries(fec.das2).filter(([, m]) => m > centimesFiscaux('das2', 'seuil')), s6 = `${s}, comptes 6221, 6222, 6226, 6228`, seuil = eurosFiscaux('das2', 'seuil');
+      if (dessus.length) return sapplique(`honoraires ${an} au-dessus de ${seuil} : ${dessus.map(([n, m]) => { const nom = (fec.das2Noms || {})[n]; return `${nom && nom !== n ? `${nom} (${n})` : n} ${eur(m)}`; }).join(', ')}`, s6);
       if (fec.das2SansNom) return aConfirmer(`${eur(fec.das2SansNom)} d'honoraires ou commissions (622x) sans fournisseur lisible dans le FEC ${an} : bénéficiaire à trouver`, s6);
       const max = Math.max(0, ...Object.values(fec.das2));
-      if (fec.complet) return sansObjet(`FEC ${an} clos : aucun bénéficiaire d'honoraires au-dessus de 2 400 € (le plus haut : ${eur(max)})`, s6);
-      return aConfirmer(`FEC ${an} pas clos : ${eur(max)} au plus pour un bénéficiaire à ce jour (seuil 2 400 €)`, s6);
+      if (fec.complet) return sansObjet(`FEC ${an} clos : aucun bénéficiaire d'honoraires au-dessus de ${seuil} (le plus haut : ${eur(max)})`, s6);
+      return aConfirmer(`FEC ${an} pas clos : ${eur(max)} au plus pour un bénéficiaire à ce jour (seuil ${seuil})`, s6);
     }
     if (e.obligation === '2777' || e.obligation === 'ifu') {
       const total = fec.dividendes + fec.interets, s5 = `${s}, comptes 455 et 457`;

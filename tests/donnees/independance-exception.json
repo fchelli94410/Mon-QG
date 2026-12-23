@@ -3,7 +3,7 @@
  "fige_le": "2026-12-07",
  "retreci_le": "2026-12-09",
  "commande": "IND1_FIGER=1 TZ=Europe/Paris node --test tests/independance.test.js",
- "empreinte_perimetre": "5aa4334536d852bcbe702c72768ba57b25483ef4358600d3e0ee5bb2db2d5fba",
+ "empreinte_perimetre": "56f1958b49aa7ed8022660a97c8d7cc1104d7096df44c2e7f41523bff9af3d36",
  "scannes": [
   ".github/workflows/bilan-nuit.yml",
   ".github/workflows/cibler-rattrapage.yml",

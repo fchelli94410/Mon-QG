@@ -1,5 +1,18 @@
 {
   "_source": "Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : configuration du moteur commun du journal (compta/faits/journal.js) par entité. journaux : code et libellé du journal de chaque compte bancaire suivi ; comptes : numéro du compte de chaque compte suivi ; contreparties : compte de chaque règle de classement (config/classement-entites.json), null = pas de compte unique → compte d'attente ; attente : 471 (PCG art. 944-47, imputation incertaine, seulement pour une ligne sans règle) ; virement_interne : 580 ; ouverture : journal des à-nouveaux. Aucune donnée réelle (montant, numéro de compte bancaire, nom) ici.",
+  "lmnp": {
+    "_source": "Lot A77a (action 77, 23/12/2026) : journal de la location meublée d'une personne physique, à part de « entites » pour que les robots des sociétés ne le rangent jamais. Comptes 512 « de passage », 108, 467, 471, 580 : règle config/decisions-compta.json › lmnp-journal-passage. comptes et journaux : comptes suivis de config/classement.json ; intermediaires : source de la règle → son compte 467 ; carte : compte soldé de la carte à débit différé ; delai_virement_jours : écart au plus entre les deux côtés d'un virement interne. Aucune donnée réelle ici.",
+    "comptes": { "BRED": "512010", "CA": "512020", "LCL": "512030", "N26": "512040", "SG": "512050" },
+    "journaux": {
+      "BRED": { "code": "BQ1", "lib": "Banque BRED" }, "CA": { "code": "BQ2", "lib": "Banque CA" }, "LCL": { "code": "BQ3", "lib": "Banque LCL" },
+      "N26": { "code": "BQ4", "lib": "Banque N26" }, "SG": { "code": "BQ5", "lib": "Banque SG" }
+    },
+    "contreparties": {},
+    "attente": "471000", "virement_interne": "580000", "exploitant": "108000", "carte": "467900",
+    "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" },
+    "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
+    "delai_virement_jours": 5
+  },
   "entites": {
     "CHELSY": {
       "journaux": {
@@ -193,6 +206,7 @@
       "virement_interne": "580000",
       "annulation": "580000",
       "_annulation": "Virement rejeté et son annulation (statut « annulee » du classement, même compte, montants opposés au centime) : passés par le compte de transit 580000 (Plan de comptes du PCG : 58 virements internes), soldé à 0 ; le cabinet ne passe pas ces deux lignes.",
+      "banque_cabinet": { "exercices": [2025], "compte": "512002", "journal": "BR", "delai_jours": 5, "mention": "Non prouvé : calculé avec des mouvements BRED repris du grand livre du cabinet, sans relevé BRED après le 10/01/2025. D'autres mouvements ne sont pas exclus. Une égalité avec le cabinet ne prouve rien : le montant vient de lui.", "_source": "Lot FCI-B3-34-8 (cas fci/cas-B3-34-8.md v4 relu « pro » sous conditions) : compte BRED fermé, aucun relevé après celui du 10/01 ; mouvements repris du journal de banque BR du grand livre 2025 du cabinet, jamais prouvés (C. com. art. L123-14 al. 1 : comptes réguliers et sincères ; la tenue du cabinet n'est pas une pièce)." },
       "ouverture": { "code": "AN", "lib": "A-nouveaux", "an_solde_nul": true, "a_prouver": "à-nouveau = solde de clôture du FEC de l'exercice précédent ; décision d'affectation et liasse de l'exercice précédent non lues (action 32 ter)" },
       "plan_comptes": true,
       "comparaison": "a-comparer",
@@ -205,7 +219,9 @@
       "correspondance": { "411000": "41", "401000": "40", "627100": "627501", "767100": "767300" },
       "comparer_aux": ["411000", "401000"],
       "aux_libelle": { "regles": ["fci-ventes", "fci-fournisseurs"], "obligatoire": true, "alias": { "ALTEDIS": "CALTED", "DATALAB": "CDATAL", "PANDA": "CPANDA", "SYLOLAB": "CSYLOLAB", "UP MY FACTORY": "CUP", "CAPEX": "FCAPEX", "PORTIFY": "FPORTIFY" } },
-      "ventes": { "journal": "VE", "journal_tva": "OD", "regles": ["fci-ventes"], "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUP": "706005", "CSYLOLAB": "706006" } },
+      "ventes": { "journal": "VE", "journal_tva": "OD", "regles": ["fci-ventes"], "client": "411000", "tva_attente": "445863", "tva_collectee": "445712", "produits": { "CALTED": "706000", "CDATAL": "706003", "CPANDA": "706004", "CUP": "706005", "CSYLOLAB": "706006" },
+        "_clients_repris": "Lot ventes-tup-1 (22/12/2026) : société absorbée par un client (transmission universelle de patrimoine, C. civ. art. 1844-5 al. 3) : décision de l'associé unique du 07/10/2024, publiée le 16/10/2024 (synthèse du guichet unique du 17/01/2025). La créance est due par le client absorbant au paiement et à la clôture, quelle que soit la date d'effet (30 jours après la publication, ou 01/02/2025 selon un mail) : date exacte à prouver. « depuis » = périmètre choisi (exercice 2025), pas la date d'effet. Factures émises seulement : ni banque, ni fournisseurs, ni à-nouveaux.",
+        "clients_repris": { "STIMLOG": { "code": "CALTED", "depuis": "2025-01-01" } } },
       "compte_libelle": [
         { "regles": ["fci-avances"], "verifier_gl": true, "noms": { "OTHENYS": "455006", "FREERIDERS": "455003", "LE TRIDENT": "455004", "SLEEPING PARIS": "455005", "DORMEZ BIEN": "455005", "BOOST INVEST": "455009", "LES 5 FANTASTIQUES": "455007" } },
         { "regles": ["fci-pret"], "noms": { "CAPITAL": "164100", "INTERETS": "661160", "COM GAR ETA": "627503" } },

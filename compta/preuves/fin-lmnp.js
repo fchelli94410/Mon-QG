@@ -52,6 +52,10 @@ import { cessionsLmnp, VERSION_CESSIONS } from './cessions.js';
 import { partPriveeLmnp, VERSION_PART_PRIVEE } from './part-privee.js';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from './acquisitions.js';
 import { impotsTaxes, VERSION_IMPOTS } from './impots-taxes.js';
+import { sejoursARecevoirSur, lireFaitsSejours, VERSION_SEJOURS_A_RECEVOIR } from './sejours-a-recevoir.js';
+import { chargesAvanceSur, textesALire, VERSION_CHARGES_AVANCE } from './charges-avance.js';
+import { dotationsSur, VERSION_DOTATIONS } from './dotations-jours.js';
+import { VERSION_LIMITE_39C } from './limite-39c.js'; // lot A59 : rangé à côté (liasse › limite_39c), même fraîcheur
 import { VERSION_COMPLETUDE, banqueDuJeu } from './completude.js';
 import { VERSION_FEC_COMPLET } from './fec-complet.js';
 import { entreesDesPreuves } from './acquisitions-preuves.js';
@@ -90,7 +94,7 @@ const CR = CFG.acquisitions.completude.comptes_rendus, TYPES_EXCLUS = /** @type 
 
 /** signature des sources de fin_lmnp (aucun montant) @param {{ fecPrecJeu: string | null, nuitsJeu: string | null, statutJeu: string | null, relevesJeu: string | null, precA: string | null, gerants: Record<string, string | null> }} e */
 function sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants }) {
-  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
+  return { versions: [VERSION_OUVERTURE, VERSION_CESSIONS, VERSION_PART_PRIVEE, VERSION_ACQUISITIONS, VERSION_COMPLETUDE, VERSION_FEC_COMPLET, VERSION_IMPOTS, VERSION_SEJOURS_A_RECEVOIR, VERSION_DOTATIONS, VERSION_CHARGES_AVANCE, VERSION_LIMITE_39C], config: EMPREINTE_CFG, fec_prec_jeu: fecPrecJeu, nuits_jeu: nuitsJeu, statut_jeu: statutJeu, releves_jeu: relevesJeu,
     page_2033a: typeof precA === 'string' ? sha(precA) : null, gerants };
 }
 /** lot A-5a-3 : lignes des comptes rendus des gérants (jeux actifs) ; jeu sans tableau de lignes ou panne = illisible (null), jamais [] en silence ;
@@ -157,7 +161,8 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
 /**
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
  *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, pieces?: any[], liens?: any[], biensLmnp?: any[], quotePartLmnp?: string[],
- *   declarationsGerants?: Record<string, any>, plusRecentes?: any[], impotsDe?: (e: any) => any, controler?: (r: any, e: any) => string[] }} e
+ *   declarationsGerants?: Record<string, any>, plusRecentes?: any[], impotsDe?: (e: any) => any, dotationsDe?: (e: any) => any, lireTextes?: ((empreintes: string[]) => Promise<Map<string, any>>) | null, controler?: (r: any, e: any) => string[] }} e
+ *   lireTextes : textes déjà gardés des pièces, par empreinte (lot A24d) ;
  *   plusRecentes : liasses plus récentes connues du juge (base-juge-liasse › plus_recentes, lot A23a) ;
  *   declarationsGerants : déclarations par bien (défaut : config) ; controler : contrôle (tests : espion)
  *   biens : config/fin-lmnp.json › part_privee.biens ; banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) :
@@ -165,11 +170,12 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
  *   défaut (tests : biens inventés) ; faits des gérants et complétude jamais reçus de l'appelant
  */
 export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxOuverture, reglesBilan, biens = CFG.part_privee.biens, pieces = [], liens = [], biensLmnp = BIENS_LMNP, quotePartLmnp = QUOTE_PART_A_PROUVER,
-  declarationsGerants = CR.biens, plusRecentes = [], impotsDe = impotsSur, controler = controlerAcquisitions }) {
+  declarationsGerants = CR.biens, plusRecentes = [], impotsDe = impotsSur, dotationsDe = dotationsSur, controler = controlerAcquisitions, lireTextes = null }) {
   /** @type {string[]} */ const erreurs = [];
   let fecPrec = null, nuits = null, statut = null;
   /** @type {string | null} */ let fecPrecJeu = null, nuitsJeu = null, statutJeu = null, relevesJeu = null;
   let banqueComplete = false;
+  /** @type {any} */ let faitsSejours = null;
   /** @type {any} */ let relevesValeur = null;
   if (fx) {
     try {
@@ -183,13 +189,18 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     } catch (x) { fecPrecJeu = 'non-lu'; erreurs.push(`FEC de l'an dernier non lu (${texteErreur(x, 'sans message').slice(0, 80)})`); }
     try { const r = await fx.jeuActif(JEU_RELEVES, an); relevesJeu = r ? r.cle : null; banqueComplete = !!r && !!r.valeur && r.valeur.complet === true && banqueDuJeu(r.valeur, lignes); relevesValeur = r ? r.valeur : null; } catch { relevesJeu = 'non-lu'; erreurs.push('jeu « releves » non lu : banque non prouvée complète'); }
     try { const n = await fx.jeuActif('nuits', an); nuitsJeu = n ? n.cle : null; nuits = n && n.valeur ? n.valeur : null; } catch { nuitsJeu = 'non-lu'; erreurs.push('jeu « nuits » non lu'); }
+    // lot A24b : versements des séjours ; panne = empreinte « non-lu », refait au passage suivant
+    try { faitsSejours = await lireFaitsSejours(fx, nuits); } catch { nuitsJeu = 'non-lu'; erreurs.push('versements des séjours non lus'); }
     // lot A25 : statut du loueur, dont dépend la méthode de la part privée
     try { const s = await fx.jeuActif(JEU_STATUT, an); statutJeu = s ? s.cle : null; statut = s && s.valeur ? s.valeur : null; } catch { statutJeu = 'non-lu'; erreurs.push('jeu du statut du loueur non lu'); }
   }
   // lot A-5a-3 : faits des gérants ; panne = jeux « non-lu » (empreinte différente de toute lecture réussie) et acquisitions non calculées
   /** @type {{ jeux: Record<string, string | null>, lignes: any[] | null, valeurs: Record<string, any> }} */ let ger;
   try { ger = await gerantsDe(fx, an); } catch { ger = { jeux: Object.fromEntries(GERANTS.map((g) => [g, 'non-lu'])), lignes: null, valeurs: {} }; erreurs.push('faits des gérants non lus'); }
-  const src = sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants: ger.jeux }), sources_sha = empreinteCanonique(src);
+  // lot A24d : textes gardés des dépenses ; panne = empreinte différente de toute lecture réussie, refait au passage suivant
+  /** @type {Map<string, any> | null} */ let textes = null;
+  try { textes = lireTextes ? await lireTextes(textesALire(pieces)) : null; } catch { erreurs.push('textes des pièces non lus'); }
+  const src = { ...sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants: ger.jeux }), ...(lireTextes && !textes ? { textes_pieces: 'non-lu' } : {}) }, sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
     const part_privee = Object.fromEntries(Object.entries(biens).map(([b, cfg]) => [b, partPriveeLmnp({ an, bien: b, nuits, fec, statut, cfg })]));
@@ -207,7 +218,14 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const acquisitions = !ac ? { erreur: 'faits des gérants illisibles ou base des faits absente : acquisitions non calculées' } : ac.erreur ? ac : { ...ac, gerants_sans_jeu: sansJeu };
     const impots = impotsDe({ an, pieces, liens, lignes, fec, journauxOuverture, biens: (Array.isArray(biensLmnp) ? biensLmnp : []).filter((/** @type {any} */ b) => b && !TYPES_EXCLUS.includes(b.type)), quotePart: quotePartLmnp, banqueComplete });
     if (impots.erreur) erreurs.push(impots.erreur);
-    return { ouverture, cessions, part_privee, impots, acquisitions, completude, erreurs, sources: src, sources_sha };
+    const sejours_a_recevoir = faitsSejours ? sejoursARecevoirSur({ an, fec, journauxOuverture, nuits, faits: faitsSejours, lignes, banqueComplete }) : { erreur: 'versements des séjours non lus' }; // lot A24b (action 24)
+    // lot A24d (action 24) : charges payées d'avance (486) ; immobilisations = pièces des acquisitions contrôlées, sinon aucun total
+    const charges_avance = textes ? chargesAvanceSur({ an, fec, journauxOuverture, pieces, liens, lignes, lignesGerant: ger.lignes, biens: biensLmnp, quotePart: quotePartLmnp, textes,
+      immobilisations: Array.isArray(acquisitions.acquisitions) ? acquisitions.acquisitions.map((/** @type {any} */ a) => a.piece).filter(Boolean) : null }) : { erreur: 'textes des pièces non lus' };
+    // lot A28a (action 28) : dotations en jours réels, statut de chaque achat repris des acquisitions contrôlées ; panne à part
+    const dotations = dotationsDe({ an, immos: LMNP.immobilisations, acquisitions });
+    if (dotations.erreur) erreurs.push(dotations.erreur);
+    return { ouverture, cessions, part_privee, impots, sejours_a_recevoir, charges_avance, acquisitions, dotations, completude, erreurs, sources: src, sources_sha };
   } catch (x) {
     // rien de prouvé affiché ; l'empreinte des sources est rangée pour que la fraîcheur suive leurs changements
     return { erreur: texteErreur(x, 'calcul en panne sans message').slice(0, 160), erreurs, sources: src, sources_sha };

@@ -94,6 +94,11 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   const jeu = cleJeu('fec', an, jeuV);
   await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: sha }],
     [f1, v], [jeu, jeuV], [cleFin('fec', an, new Date(`${an}-12-31T10:00:00Z`)), { jeu, version_code: 'fec-1', lignes: 1 }]]);
+  // lot A24d : une dépense rangée et son texte gardé, lus en vrai par le recalcul (période à cheval, sans paiement relié)
+  const emp = 'c'.repeat(64);
+  d.etat.set(`base-pieces-index:lmnp:${an}`, { ids: ['p1'] });
+  d.etat.set(`base-pieces:lmnp:${an}:p1`, { fichier: 'p1', nom: 'avis.pdf', dossier: 'x', empreinte: emp, pieces: [{ rang: 1, type: 'facture', vendeur: 'Assureur', date: `${an}-05-02`, montant: 36500, bien: 'arles', page: 1, montant_verifie: true }] }); // inventé
+  d.etat.set(`texte-piece:${emp}`, { texte: `période du 01/05/${an} au 30/04/${an + 1}`, complet: true });
   const r = await rangerBanque({ an, lignes: [{ id: 'b1', compte: 'banque1', date: `${an}-03-03`, montant: -5000, libelle: 'LIGNE', regle: 'r', type: 'lmnp', pcg: '616100' }] },
     { depot: d, porte: async () => {}, maintenant: () => `${an}-12-20T10:00:00.000Z` });
   assert.equal(r.ok, true, JSON.stringify(r));
@@ -108,6 +113,8 @@ test('lot 25 : base-fin écrit avec les écarts (exercice du tableau du cabinet)
   assert.equal(f.acquisitions, undefined);
   assert.equal(c.nombre, d.etat.get(`base-liasse:${an}`).fin_lmnp.acquisitions.acquisitions.length);
   assert.equal(c.compte_fin.egales, IMMOS.lignes.length);
+  const av = d.etat.get(`base-liasse:${an}`).fin_lmnp.charges_avance;
+  assert.deepEqual([av.erreur, av.a_part.map((x) => [x.cle, x.periode])], [undefined, [['p1#1', { du: `${an}-05-01`, au: `${an + 1}-04-30` }]]]);
   assert.ok(Array.isArray(c.hors_lot) && c.hors_lot.length >= 4);
   assert.ok((await chercherBase({ table: 'fin', an: an - 1 }, { depot: d })).erreur);
   // tableau des amortissements changé sans recalcul : périmé

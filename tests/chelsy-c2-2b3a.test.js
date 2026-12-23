@@ -12,8 +12,8 @@ import { LIASSE_IS } from '../api/_config.js';
 const DEP = createRequire(import.meta.url)('../config/liasse-dependances.json');
 const AN = 2029;
 const CFG = { comptes: { 'banque-x': '512000' }, comptes_a_prouver: {}, alternatives: {}, od: { sci: { produit: '761000', charge: '655000', liste: [{ id: 'a', compte_courant: '455010' }, { id: 'b', compte_courant: '455020' }] } } };
-const lu = (/** @type {any} */ o = {}) => ({ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 80000, affectation_lue: true, ...o });
-const SCI = { sci: [lu(), lu({ id: 'b', resultat_n: -20000, resultat_n1: -40000 })], a_prouver: [] };
+const lu = (/** @type {any} */ o = {}) => ({ id: 'a', exercice: `${AN}-12-31`, ir: true, parts: 1, parts_total: 4, resultat_n: 40000, resultat_n1: 80000, affectation_lue: true, rf_associe: 100, raison_rf: null, ...o }); // rf_associe : ligne 28 en euros (lot rf28)
+const SCI = { sci: [lu(), lu({ id: 'b', resultat_n: -20000, resultat_n1: -40000, rf_associe: -50 })], a_prouver: [] };
 const od = (/** @type {string} */ id, /** @type {string} */ c, /** @type {number} */ m) => ({ source: `qp-${id}`, lignes: c === '761000' ? [{ compte: '455010', debit: m, credit: 0, raison: 'rattachement à prouver' }, { compte: c, debit: 0, credit: m, raison: 'rattachement à prouver' }] : [{ compte: c, debit: m, credit: 0, raison: 'rattachement à prouver' }, { compte: '455020', debit: 0, credit: m, raison: 'rattachement à prouver' }] });
 const J = (/** @type {any} */ o = {}) => ({ sources: { sci: 'cle-sci' }, ecritures: [od('a', '761000', 20000), od('b', '655000', 10000)], statuts: [], ...o });
 const run = (/** @type {any} */ o = {}) => correctionsFiscales({ an: AN, cfg: CFG, journal: J(), sci: SCI, sciCle: 'cle-sci', ...o }).lignes;
@@ -25,13 +25,13 @@ test('C2-2b3a-1 : sens des lignes : N bénéfice 330, N perte 350, N-1 produit 3
   assert.deepEqual(de(ls, 'b', 'sci-n').map((l) => [l.case, l.centimes]), [['350', 5000]]);
   assert.deepEqual(de(ls, 'a', 'sci-n1').map((l) => [l.case, l.centimes]), [['350', 20000]]);
   assert.deepEqual(de(ls, 'b', 'sci-n1').map((l) => [l.case, l.centimes]), [['330', 10000]]);
-  assert.match(de(ls, 'a', 'sci-n')[0].raison, /238 bis K-I/); assert.match(de(ls, 'a', 'sci-n1')[0].raison, /rattachement à prouver ; imposition en N-1 non contrôlée/);
+  assert.match(de(ls, 'a', 'sci-n')[0].raison, /238 bis K-I/); assert.match(de(ls, 'a', 'sci-n1')[0].raison, /rattachement à prouver ; imposition en N-1 non contrôlée/); assert.match(de(ls, 'a', 'sci-n1')[0].raison, /PV de l'AG/);
   // tous les motifs produits sont permis par la config pour leur case
   for (const l of ls) if (l.case) assert.ok(DEP.corrections[`2033-B|${l.case}`].includes(l.motif), l.motif);
 });
 
 test('C2-2b3a-2 : quote-part N nulle = ligne 0 sans case ; résultat N-1 nul = aucune ligne N-1 (même journal absent)', () => {
-  const sci = { sci: [lu({ resultat_n: 0, resultat_n1: 0 }), lu({ id: 'b' })], a_prouver: [] };
+  const sci = { sci: [lu({ resultat_n: 0, resultat_n1: 0, rf_associe: 0 }), lu({ id: 'b' })], a_prouver: [] };
   const ls = run({ sci, journal: null });
   assert.deepEqual(de(ls, 'a', 'sci-n').map((l) => [l.case, l.centimes]), [[null, 0]]);
   assert.equal(de(ls, 'a', 'sci-n1').length, 0);

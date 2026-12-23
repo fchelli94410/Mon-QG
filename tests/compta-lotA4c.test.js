@@ -177,5 +177,5 @@ test('config 2025 : Saint-Maurice lu sur le tableau BRED, attestation en contrô
   const nv = lia.prets.find((/** @type {any} */ x) => x.pret === 'montevrain-lcl-nouveau');
   assert.ok(nv.raison_ecart && !nv.cause_ecart, '156 Montévrain : raison écrite, pas « a-corriger »');
   for (const t of lia.prets) assert.doesNotMatch(JSON.stringify(t), /\d+,\d\d/, `aucun montant en config (${t.pret})`);
-  assert.equal(VERSION_LIASSE, 'liasse-8'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27)
+  assert.equal(VERSION_LIASSE, 'liasse-10'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27)
 });

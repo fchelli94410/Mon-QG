@@ -4,6 +4,7 @@
 import { centimes, immobilisationsDebut, etat39C, postesBilan, capitalOuverture, empruntsFinAnnee } from './_lmnp_calculs.js';
 import { classer } from './_liasse_is.js'; // D234 (G2) : comptes du FEC → cases du 2033-A, mêmes règles que les sociétés (config/liasse_is.json)
 import { LIASSE_IS, COMMUN, LMNP } from './_config.js';
+import { ansReportLmnp } from './_fiscalite.js';
 import { controlesAmortissement, controle2042CPro } from './_controles_compta.js'; // 05/12 (lot 2 : L7, P6)
 import { recoupementsLMNP, controlesRecoupements } from './_lmnp_recoupements.js'; // 06/12 (L2, L7, L8, L14)
 import { fluxExploitant, empruntsFEC } from './_lmnp_exploitant.js'; // D386 : bilan sans compte bancaire propre (méthode du cabinet 2025)
@@ -61,7 +62,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   };
 
   // 2033-D : déficits reportables ; suivi des amortissements différés
-  const D = { 982: f.reportsDebut.deficits, 983: l[360], 860: l[372], 870: f.reportsFin.deficits, perdus: f.deficitsPerdus || 0, // 04/12 (audit 2, M4)
+  const D = { 982: f.reportsDebut.deficits, 983: l[360], 860: l[372], 870: f.reportsFin.deficits, perdus: f.deficitsPerdus || 0, ansReport: ansReportLmnp(), // 04/12 (audit 2, M4)
     ard: { debut: f.reportsDebut.ard, utilises: l[350], nouveaux: l[318], fin: f.reportsFin.ard } };
 
   // 2031 (ligne 7, BIC non professionnels) et 2042 C PRO (résultat avant déficits passés, que les impôts retirent eux-mêmes)
@@ -93,7 +94,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
     ['Résultat après déficits (370) = résultat imposable', l[370] === f.imposable],
     ['2033-C : valeur brute fin = début + achats', C.brutFin === C.brutDebut + C.augmentations],
     ['2033-C : amortissements fin = début + dotations', C.amortFin === C.amortDebut + C.dotations],
-    ['Déficits fin = début − utilisés + nouveaux − perdus (10 ans)', D[870] === D[982] - D[983] + D[860] - D.perdus],
+    [`Déficits fin = début − utilisés + nouveaux − perdus (${ansReportLmnp()} ans)`, D[870] === D[982] - D[983] + D[860] - D.perdus],
     ['Amortissements différés fin = début − utilisés + nouveaux', D.ard.fin === D.ard.debut - D.ard.utilises + D.ard.nouveaux],
     ['État 39 C : restant à déduire (H) = amortissements reportés de fin (2033-D)', e39.total.H === D.ard.fin],
     ['État 39 C : la somme des biens fait le total (B, C, G, H)', ['B', 'C', 'G', 'H'].every((k) => e39.biens.reduce((s, x) => s + x[k], 0) + (e39.nonReparti[k] || 0) === e39.total[k])],
@@ -108,9 +109,9 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   ].map(([libelle, ok]) => ({ libelle, ok: !!ok }));
   // Points comptables à trancher avec le comptable (pas des erreurs de calcul)
   const points = [];
-  if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push("Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Si le cabinet a fait l'inverse l'an passé (déficits d'abord), le total reporté est le même, mais les déficits disparaissent au bout de 10 ans : à confirmer avec le cabinet.");
+  if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push(`Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Si le cabinet a fait l'inverse l'an passé (déficits d'abord), le total reporté est le même, mais les déficits disparaissent au bout de ${ansReportLmnp()} ans : à confirmer avec le cabinet.`);
   if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec le cabinet.`);
-  if (D.perdus) points.push(`Déficits perdus en fin d'année (règle des 10 ans) : ${(D.perdus / 100).toLocaleString('fr-FR')} €, hors du restant à reporter (ligne 870).`);
+  if (D.perdus) points.push(`Déficits perdus en fin d'année (règle des ${ansReportLmnp()} ans) : ${(D.perdus / 100).toLocaleString('fr-FR')} €, hors du restant à reporter (ligne 870).`);
   if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec le cabinet.');
   if (e39.prorata && (e39.total.B || e39.total.C)) points.push(`État 39 C par bien : ${e39.decide ? `reports par bien : ${e39.sourceB}` : 'reports anciens répartis au prorata des dotations'} ; amortissements non déduits de l'année au prorata des dotations. Le total (une seule activité) est sûr ; ${e39.decide ? 'seule la part de l\'année (au prorata des dotations) est' : 'la répartition par bien est'} à confirmer avec l'expert qui relit l'année.`);
   if (A.manque.length) points.push(`Bilan 2033-A à compléter dans l'onglet « Bilan N » du registre : ${A.manque.join(' ; ')}.`);
@@ -187,7 +188,7 @@ export function bilanLMNP({ C, l310, pN, fecAn = null, fecPrec = null, close = f
       const ouv = ouvertureContreCloture(fecAn, fecPrec);
       verifier(`Bilan d'ouverture ${fecAn.annee || ''} = bilan de clôture ${fecPrec.annee || ''} (C. com. art. L123-19)`.replace(/\s+/g, ' '), !ouv.length, ouv.slice(0, 5).map((x) => `compte ${x.compte} : écart ${eur(x.ecart)}`).join(' ; '));
     }
-    const emprunts = Object.entries(fecAn.comptes).filter(([n]) => n.startsWith('164')).reduce((t, [, c]) => t + /** @type {any} */ (c).credit - /** @type {any} */ (c).debit, 0);
+    const emprunts = Object.entries(fecAn.comptes).filter(([n]) => n.startsWith('164') && !n.startsWith('1648')).reduce((t, [, c]) => t + /** @type {any} */ (c).credit - /** @type {any} */ (c).debit, 0);
     return { cases, source, ecart, emprunts, capital: { valeur: cases['120'], calcul: 'soldes des comptes 101 et 108 dans les écritures', ouverture: capOuv }, manque: [], controles, points };
   }
   // 2. Inventaire + capital d'ouverture. D270 : chaque poste vient d'abord de sa source prouvée (inventaire passé par chiffresLMNP :

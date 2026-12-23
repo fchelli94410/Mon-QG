@@ -154,6 +154,8 @@ export async function rangerJugeLiasse(at, an, corps, depot = depotSupabase(), d
 }
 
 const CLASSEMENT = req('../config/classement.json');
+const CHOIX = req('../config/decisions-compta.json').choix;
 /** lot 30 : entrées du contrôle de la case 156 (compta/preuves/prets-bilan.js) : prêts du classement, tableaux déclarés, textes rangés */
 export const pretsPourLiasse = (/** @type {number} */ an, /** @type {any} */ jr) => ({ prets: CLASSEMENT.prets || [], tableaux: (LIASSES_DEPOSEES[String(an)] || {}).prets || [],
-  lus: jr && jr.docs && typeof jr.docs === 'object' ? jr.docs : {}, quotesParts: CLASSEMENT.quotesParts || {}, regles: CLASSEMENT.regles || [] }); // lot A-19b : règles → prêt (échéances débitées)
+  lus: jr && jr.docs && typeof jr.docs === 'object' ? jr.docs : {}, quotesParts: CLASSEMENT.quotesParts || {}, regles: CLASSEMENT.regles || [],
+  horsBilan: (LIASSES_DEPOSEES[String(an)] || {}).horsBilan || [], choix: CHOIX }); // lot A27c : prêts hors du bilan déposé ; // lot A-19b : règles → prêt (échéances débitées)

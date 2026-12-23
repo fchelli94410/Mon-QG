@@ -123,7 +123,6 @@ const EXT_CODE = /\.(m?js|cjs|ts|html?|svg|css|ya?ml|sh|json|py|bat|cmd|ps1|webm
 const SANS = new Set(['node_modules', '__pycache__', '.git']);
 const existe = (p) => { try { statSync(new URL(p, racine)); return true; } catch { return false; } };
 const arbre = (dir) => {
-  if (dir === 'public/vendor') return []; // bibliothèque tierce minifiée
   const u = new URL(dir, racine);
   if (!statSync(u).isDirectory()) return EXT_CODE.test(dir) ? [dir] : [];
   return readdirSync(u).filter((n) => !SANS.has(n)).flatMap((n) => arbre(`${dir}/${n}`));
@@ -137,7 +136,7 @@ const DOSSIERS = {
   compta: { plancher: 3, temoin: 'compta/preuves/releves.js' }, // 18/12 : programmes de preuve du plan de reconstruction
   supabase: { plancher: 3, temoin: 'supabase/functions/sauvegarde/relais.js' }, // 22/12/2026 : relais de la sauvegarde de nuit (lecture seule)
 };
-const FICHIERS_SEULS = ['vercel.json', 'package.json', 'eslint.config.js', 'tsconfig.json'];
+const FICHIERS_SEULS = ['vercel.json', 'render.yaml', 'package.json', 'eslint.config.js', 'tsconfig.json'];
 const SQL_DOCS = () => readdirSync(new URL('docs', racine)).filter((n) => /\.sql$/i.test(n)).map((n) => `docs/${n}`); // structure de la base
 const OPTIONNELS = ['.githooks']; // absent au 07/12 ; lu s'il apparaît
 // Entrées de la racine laissées hors de SEC1, avec leur raison : toute autre entrée fait échouer (un dossier retiré du

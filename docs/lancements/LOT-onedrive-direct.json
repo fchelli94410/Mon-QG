@@ -1,0 +1,128 @@
+{
+  "lot": "onedrive-direct",
+  "demande": [
+    "Zéro euro d'hébergement : les robots compta prennent les fichiers lus à chaque passage (op pdf, piece, piecebien, fec) directement sur OneDrive, sans les faire passer par l'appli (étape 2 de la méthode relue « pro »)",
+    "Les robots gardent les mêmes contrôles et les mêmes résultats : mêmes fichiers permis, mêmes octets, mêmes empreintes"
+  ],
+  "existant": "api/compta.js rend le contenu en base64 pour op pdf, piece, piecebien et fec, après contrôle du dossier et du motif (api/_compta_journal.js, api/_compta_intermediaires.js). Un lien temporaire OneDrive est déjà servi au robot des pièces lentes (api/_pieces.js › lienLent, robots/pieces-lent.mjs). Tous les robots compta passent par une seule fonction, appli() de compta/preuves/charger.mjs : un seul endroit à changer, les appelants ne changent pas",
+  "preuve_de_fin": "Passages réels de « Journal de banque » (pdf), « Comptes intermédiaires » (fec, piece) et « Classement » (piecebien, pdf). 1) Comparaison : pour les premiers fichiers de chaque opération, l'ancienne voie donne la même empreinte SHA-256. 2) Passage ordinaire : le journal compte 0 contenu servi par l'appli pour ces quatre opérations, et les Mo pris sur OneDrive ; résultat du robot identique au dernier passage",
+  "cas_reels": [
+    {
+      "cas": "Relevé de banque PDF d'un compte suivi",
+      "attendu": "lien rendu après les mêmes contrôles ; octets, nom, fichier et empreinte identiques à l'ancienne voie",
+      "piege": false
+    },
+    {
+      "cas": "Pièce d'un bien de 30 Mo, aujourd'hui servie en parts de 3 Mo",
+      "attendu": "un seul téléchargement direct, une seule part, empreinte de la pièce entière",
+      "piege": false
+    },
+    {
+      "cas": "FEC du cabinet : dans les échanges, ou dans l'archive avec deux copies identiques",
+      "attendu": "même FEC choisi, lien de ce fichier, aucun contenu rendu ; exception écrite : avec plusieurs copies en archive, l'appli les lit elle-même pour les comparer, comme avant",
+      "piege": false
+    },
+    {
+      "cas": "Fichier hors du dossier permis, ou motif différent, ou id d'un autre compte",
+      "attendu": "même refus qu'avant, aucun lien rendu",
+      "piege": true
+    },
+    {
+      "cas": "Robot non autorisé pour cette opération qui demande un lien",
+      "attendu": "403 comme avant, aucun lien",
+      "piege": true
+    },
+    {
+      "cas": "Pièce de plus de 30 Mo, FEC ambigu ou FEC absent",
+      "attendu": "même erreur qu'avant, aucun lien",
+      "piege": true
+    },
+    {
+      "cas": "Nom avec accents, apostrophe ou espace ; fichier de 0 octet",
+      "attendu": "nom rendu tel quel ; 0 octet accepté seulement si OneDrive annonce 0 octet",
+      "piege": true
+    },
+    {
+      "cas": "Fichier modifié ou supprimé entre la demande du lien et le téléchargement",
+      "attendu": "taille ou empreinte OneDrive différente : un nouveau lien une seule fois, puis erreur « contenu changé », jamais des octets douteux",
+      "piege": true
+    },
+    {
+      "cas": "Document Office (zip : docx, xlsx ; ancien format OLE : doc, xls, msg) dont SharePoint annonce une taille ou une empreinte différente des octets servis",
+      "attendu": "accepté seulement si deux téléchargements sont identiques et si les premiers octets sont ceux d'un zip ou d'un OLE ; compté au journal ; PDF, image, csv : pas de tolérance",
+      "piege": true
+    },
+    {
+      "cas": "Le robot de main est plus récent que l'appli en ligne (une mise en ligne par heure) : l'appli ignore la demande de lien",
+      "attendu": "l'ancien contenu est utilisé, contrôlé comme avant, et compté au journal « servi par l'appli »",
+      "piege": true
+    },
+    {
+      "cas": "Pièce jointe d'un mail (op mailpj)",
+      "attendu": "ne change pas dans ce lot : Outlook n'a pas de lien temporaire ; une pièce lue reste en mémoire du robot",
+      "piege": true
+    },
+    {
+      "cas": "Journal public du robot en cas d'erreur de téléchargement",
+      "attendu": "jamais le lien, ni un morceau, ni le nom du fichier : message fixe ; le lien est aussi masqué par GitHub (add-mask), seulement dans Actions",
+      "piege": true
+    },
+    {
+      "cas": "Lien vers un hôte inconnu, en http, ou redirigé vers un hôte inconnu",
+      "attendu": "refusé avant de lire le contenu ; hôtes Microsoft en liste fermée ; aucun jeton envoyé à cet hôte",
+      "piege": true
+    },
+    {
+      "cas": "Variantes de op pdf : copie=1, document d'une entité avec entrée et année, sous-dossier d'un niveau",
+      "attendu": "mêmes nom et fichier que l'ancienne voie ; hors du dossier de l'entrée ou compte sans copies : même refus, aucun lien",
+      "piege": true
+    },
+    {
+      "cas": "Autres opérations qui rendent un contenu : avisfaits, piecesentite, liassejuge",
+      "attendu": "hors de ce lot : elles ne rendent un contenu que pour une pièce nouvelle, jamais relue ensuite ; écrit comme limite, mesuré au lot du compteur",
+      "piege": true
+    },
+    {
+      "cas": "Lien qui contient des signes « % » (adresse encodée)",
+      "attendu": "« % » échappé dans add-mask, sinon GitHub masquerait une autre valeur que le lien",
+      "piege": true
+    },
+    {
+      "cas": "Empreinte quickXorHash mal calculée par notre code : tout serait refusé",
+      "attendu": "tests sur les vecteurs publics de rclone (0, 1, 20, 21 octets et plus) et un fichier de plus de 160 octets, en un ou plusieurs morceaux",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Page HTML en 200, contenu coupé ou de mauvaise taille : refusé par la taille et l'empreinte OneDrive (quickXorHash) ; un nouveau lien une fois, puis erreur visible, fichier compté injoignable comme aujourd'hui",
+    "service_sature": "429, 500, 502, 503, 504 de OneDrive, réseau coupé ou délai : 2 nouvelles tentatives, attente du Retry-After, le tout dans un budget unique de 50 s par fichier (sous les 60 s de l'appelant), puis téléchargement coupé (rien ne continue en fond) et { ok: false, erreur fixe } : jamais une exception, jamais la cause (elle porte l'adresse) ; aucun retour silencieux au contenu servi par l'appli",
+    "donnee_absente": "Lien expiré ou refusé (401, 403, 404, 410) : un nouveau lien une seule fois, puis erreur visible. Pas de lien dans la réponse de OneDrive : lien de la redirection de /content (déjà fait par lienLent) ; sinon « pas de lien de téléchargement ». Pas d'empreinte annoncée : la taille seule est contrôlée, compté au journal"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a340f921bbe3421ec (1er avis : non, 9 ajouts repris ici) puis a405e9a448d6af625 (2e avis : pro)",
+    "verdict": "pro",
+    "avis": "La fiche suffit pour coder. À tenir : les 50 s courent dès l'entrée dans appli(), second lien compris ; lien=1 pour les seules opérations pdf, piece, piecebien, fec ; preuve étendue à un passage d'une entité (document, copie) ; VOIE_FICHIERS transmis par les workflows, sinon le retour arrière annoncé n'existe pas."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Méthode relue « pro » ; étape 1 (sauvegarde sans Vercel) codée, relue et envoyée en recette le 22/12/2026, sans fichier commun avec ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "30 dernières branches regardées le 22/12/2026 : seul compta/preuves/classement.mjs est changé ailleurs (lot AOUV, déjà en recette et fusionné ici) ; ce lot ne le modifie pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeton OneDrive du serveur déjà utilisé pour ces fichiers ; lien temporaire déjà rendu en production pour les pièces lentes ; aucun secret nouveau"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Lien = accès à un fichier pendant environ une heure : rendu au seul robot déjà autorisé, jamais imprimé. Résultats faux : empreinte comparée. Les relevés ajoutés en base sont relus par le serveur (op charger), inchangé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "L'ancienne réponse reste servie quand le lien n'est pas demandé : variable VOIE_FICHIERS=appli du dépôt, transmise par les trois workflows du robot, ou git revert du lot ; aucune donnée ni table changée"
+    }
+  }
+}

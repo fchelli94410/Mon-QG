@@ -44,7 +44,7 @@ const txt = (/** @type {any} */ x) => x.causes.map((/** @type {any} */ c) => c.c
 test('AOUV-1 : statut « ouverture-n-1 » juste avant « prouvee » ; VERSION_LIASSE liasse-8', () => {
   assert.equal(ORDRE_STATUTS[ORDRE_STATUTS.length - 2], 'ouverture-n-1');
   assert.equal(ORDRE_STATUTS[ORDRE_STATUTS.length - 1], 'prouvee');
-  assert.equal(VERSION_LIASSE, 'liasse-8');
+  assert.equal(VERSION_LIASSE, 'liasse-10');
   assert.deepEqual(DEBUTS_2033C.slice(0, 3), ['400', '410', '420']); assert.ok(DEBUTS_2033C.includes('490') && DEBUTS_2033C.includes('570') && DEBUTS_2033C.includes('495'));
 });
 
@@ -97,7 +97,7 @@ test('AOUV-4 : liasse : cases début égales à la fin N-1 et au FEC = ouverture
   for (const k of ['430', '520', '490', '570']) { assert.equal(cas(r, k).statut, 'ouverture-n-1', k); assert.equal(cas(r, k).causes[0].source, SOURCE_OUVERTURE_N1); }
   assert.deepEqual(cas(r, '430').ouverture_n1, { fin_n1: 1000, ouverture_fec: 1000, ecart_n1_euros: 0, ecart_fec_euros: 0 });
   assert.equal(cas(r, '430').cabinet, 1000); assert.equal(cas(r, '430').juge, 1000);
-  assert.equal(cas(r, '400').statut, 'prouvee', 'déjà prouvée, fin N-1 égale (0)');
+  assert.equal(cas(r, '400').statut, 'ouverture-n-1', 'lot A22a : sans écriture = 0 du cabinet seul ; fin N-1 égale (0) = ouverture-n-1, jamais prouvée');
   // seules les cases début bougent ; compteurs recomptés
   for (const x of r.cases) {
     const y = cas(avant, x.case);
@@ -105,9 +105,9 @@ test('AOUV-4 : liasse : cases début égales à la fin N-1 et au FEC = ouverture
     assert.equal(x.cabinet, y.cabinet); assert.equal(x.juge, y.juge);
   }
   assert.equal(cas(avant, '430').statut, 'a-prouver'); assert.match(txt(cas(avant, '430')), /plaquette de l’an dernier non rangée/);
-  assert.equal(Object.values(r.compte).reduce((a, b) => a + b, 0), r.cases.length); assert.equal(r.compte['ouverture-n-1'], 4);
+  assert.equal(Object.values(r.compte).reduce((a, b) => a + b, 0), r.cases.length); assert.equal(r.compte['ouverture-n-1'], 19); // lot A22a : 4 + 15 cases début sans écriture (0 du cabinet seul) égales à la fin N-1 lue (0)
   const f = fusionnerLiasse({ cases: [], compte: { prouvee: 1 } }, r, { ok: false });
-  assert.equal(f.compte['ouverture-n-1'], 4); assert.equal(f.compte.prouvee, 1 + r.compte.prouvee);
+  assert.equal(f.compte['ouverture-n-1'], 19); assert.equal(f.compte.prouvee, 1 + r.compte.prouvee);
 });
 
 test('AOUV-5 : case début ≠ fin N-1 = controle-different avec l\'écart ; total jamais meilleur que la pire rangée', () => {
@@ -147,7 +147,7 @@ test('AOUV-7 : page N-1 absente, non rangée, sans repère, autre exercice, rang
   assert.equal(cas(inc, '430').statut, 'a-prouver'); assert.match(txt(cas(inc, '430')), /incohérente/);
   assert.equal(cas(inc, '490').statut, 'controle-different', '490 (1 000) ≠ 496 lu (900), et jamais meilleur que 430 a-prouver'); assert.equal(cas(inc, '520').statut, 'ouverture-n-1');
   for (const p of [null, PREC({ page_2033c: null })]) assert.equal(cas(run(p), '430').statut, 'a-prouver');
-  assert.equal(cas(run(null), '400').statut, 'prouvee', 'déjà prouvée, fin N-1 non lue : gardée');
+  assert.equal(cas(run(null), '400').statut, 'a-prouver', 'lot A22a : sans écriture = 0 du cabinet seul ; fin N-1 non lue = a-prouver');
 });
 
 test('AOUV-8 : illisible, juge-a-verifier et correspondance-a-verifier restent prioritaires', () => {

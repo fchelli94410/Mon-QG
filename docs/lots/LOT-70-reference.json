@@ -1,0 +1,131 @@
+{
+  "lot": "70-reference",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants aded6c41d4140cbf5 et a1e1508c9af1a277c",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : copie de règles déjà validées et renvois entre documents, aucun calcul ni aucune règle comptable ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 70 de la feuille de route : REFERENCE et feuille de route dans le dépôt, sans montants",
+        "fait": true,
+        "preuve": "docs/REFERENCE.md et docs/FEUILLE-DE-ROUTE.md écrits par scripts/feuille-de-route.mjs ; test « copies du dépôt : complètes, sans montant, sans compte rendu »"
+      },
+      {
+        "demande": "CLAUDE.md, lire_en_premier et les skills les citent, avec un test bloquant qui vérifie ces renvois",
+        "fait": true,
+        "preuve": "tests « renvois » de tests/reference-70.test.js, rouges avant le code ; CLAUDE.md, api/_regles.js et skill de maintenance citent les deux documents"
+      },
+      {
+        "demande": "La copie du dépôt est égale à la version de travail, différence vide hors montants (comparaison faite par programme sur ce qui est copié : comptes rendus et notes laissés hors dépôt)",
+        "fait": true,
+        "preuve": "node scripts/feuille-de-route.mjs <dossier> --verifier : « 0 différence », code 0, relancé par le relecteur"
+      },
+      {
+        "demande": "Le skill fabrication-appli n'est pas modifié : il cite le plan, et la tête du plan renvoie à la référence (coordinateur, 22/12 23 h 19)",
+        "fait": true,
+        "preuve": "skill absent de la différence du lot ; test « le skill fabrication-appli cite le plan, dont la tête renvoie »"
+      },
+      {
+        "demande": "Ne pas écrire que la référence remplace le plan : en cas de conflit, l'ordre écrit le plus récent de Franck gagne",
+        "fait": true,
+        "preuve": "test « conflit : la règle ordre écrit le plus récent » sur CLAUDE.md, la tête du plan et l'en-tête de la copie"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Copier les deux documents de travail d'aujourd'hui",
+        "fait": true,
+        "preuve": "copie faite le 22/12 : 82 actions, 8 sections, vérification à 0 différence"
+      },
+      {
+        "cas": "La feuille de travail change après la copie (nouvelle coche, critère changé)",
+        "fait": true,
+        "preuve": "test « --verifier : 0 si égal, 1 si différent sans rien écrire »"
+      },
+      {
+        "cas": "Ligne d'action suivie d'un long compte rendu : numéros de réservation, passages de robot, assurance santé, montants de deux comptes",
+        "fait": true,
+        "preuve": "tests « tout texte après la date réelle, ou étape datée, est refusé » et « refusée si un compte rendu reste »"
+      },
+      {
+        "cas": "Compte rendu glissé au milieu d'une liste de critères, même s'il contient les mots « Fini quand »",
+        "fait": true,
+        "preuve": "test « un compte rendu n'est jamais copié, même au milieu des critères »"
+      },
+      {
+        "cas": "Actions 32 bis, 32 ter, 32 quater (numéro avec un mot), absentes de la copie jusqu'ici",
+        "fait": true,
+        "preuve": "test « copies du dépôt » (32 bis, ter, quater présentes) et test « numéro inconnu ou disparu »"
+      },
+      {
+        "cas": "Critère placé après le compte rendu (32 ter) ou caché dedans (22)",
+        "fait": true,
+        "preuve": "version de travail remise en ordre pour 32 ter et 22 ; test « aucun Fini quand » refusé"
+      },
+      {
+        "cas": "Actions ouvertes sans date prévue (22, 23, 28, 58)",
+        "fait": true,
+        "preuve": "docs/TABLEAU-PRO.md, métrique 1 rouge avec sa raison écrite dans config/tableau-pro.json"
+      },
+      {
+        "cas": "Puces voisines d'un critère (« Juge écrit », « Méthode ») et numéros de compte à six chiffres d'un critère",
+        "fait": true,
+        "preuve": "en-tête de docs/FEUILLE-DE-ROUTE.md, qui le dit ; critères « notes de frais » gardés par un test"
+      },
+      {
+        "cas": "Montant court sans signe euro (trois chiffres), que le masquage ne voit pas",
+        "fait": true,
+        "preuve": "les deux copies lues en entier par deux relecteurs : aucun montant court vu"
+      },
+      {
+        "cas": "Textes privés déjà publics dans l'historique du dépôt (anciens comptes rendus des actions 21, 36 et 41)",
+        "fait": true,
+        "preuve": "lignes 21, 36 et 41 nettoyées dans la copie ; limite de l'historique écrite dans le rapport de relecture"
+      },
+      {
+        "cas": "Intitulé ou « Fini quand » d'une action cochée changé en douce",
+        "fait": true,
+        "preuve": "test « action cochée reprise » : un changement non écrit rend [22] ; tests existants de tableau-pro"
+      },
+      {
+        "cas": "Action cochée dont le texte change une fois pour une raison écrite : 22 (décochée après l'audit), 21, 35, 36, 39, 41 (compte rendu privé retiré de la copie)",
+        "fait": true,
+        "preuve": "test « action cochée reprise : une seule fois par ligne écrite, puis gelée de nouveau »"
+      },
+      {
+        "cas": "Date, article de loi, numéro de formulaire ou de compte rendu dans la référence (22/12, art. 112-2, 2065)",
+        "fait": true,
+        "preuve": "test « copie de la référence : dates, articles et formulaires lisibles, pourcentage masqué »"
+      },
+      {
+        "cas": "Quelqu'un ajoute à la main un montant dans une des deux copies",
+        "fait": true,
+        "preuve": "test « copies du dépôt » : resteMontant faux et masquage sans effet sur les deux copies"
+      },
+      {
+        "cas": "Le renvoi vers la référence est retiré de CLAUDE.md, de lire_en_premier, du skill de maintenance ou de la tête du plan",
+        "fait": true,
+        "preuve": "tests « renvois », qui nomment le fichier en défaut"
+      },
+      {
+        "cas": "Conflit entre le plan (ordre du 18/12) et la référence (revue du 22/12)",
+        "fait": true,
+        "preuve": "test « conflit », en-tête de docs/REFERENCE.md écrit par le programme"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests « tronqué », « section H » et « disparu » : refus ; « une référence tronquée ne laisse pas une copie à moitié faite »",
+      "service_sature": "sans objet : aucun service appelé, deux fichiers lus sur le disque",
+      "donnee_absente": "test « --verifier … 2 si le dossier de travail est absent », rien n'est écrit"
+    },
+    "tests": "npm test complet : 7 084 tests, 0 échec, 140 sautés (tests d'écran, lancés à part par la recette), le 22/12 ; les 21 tests ciblés relancés après la dernière correction d'un test : 0 échec",
+    "retour_arriere": "git revert du lot : aucune donnée en base, aucun réglage en ligne changé",
+    "controle_en_ligne": "lire_en_premier du connecteur Mon QG cite docs/REFERENCE.md ; les deux documents visibles sur la branche main"
+  },
+  "base": "0b4f32befa5bfab480106978c16da0f0a0f0bb9d",
+  "relu": "3b01b071e6203bb44694aabc5a592934a9bf2976",
+  "rapport": "docs/lots/LOT-70-reference-relecture.md",
+  "rapport_sha256": "d4c1539b088ac5ccd480b95db6c6090372d1ef05aa32b8873bb5124fd77b551b"
+}

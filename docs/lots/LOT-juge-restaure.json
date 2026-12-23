@@ -1,0 +1,131 @@
+{
+  "lot": "juge-restaure",
+  "auteur": "fil « Contrôler la sécurité des données »",
+  "relecteur": "agent a82315c8c292f4145",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : le lot rappelle le juge existant du journal de banque, aucune règle comptable ni aucun chiffre ne change",
+  "base": "60cec1a6e110d1fb9e201825137db5d60ae06977",
+  "relu": "53043057bcdd290f2a79422d4f3f99effe81e829",
+  "rapport": "docs/lots/LOT-juge-restaure-relecture.md",
+  "rapport_sha256": "4bbc7259fa7ba5960bdb841b0ea70031b41ac3f53e76b2ff030a5967de8fde4a",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 73 de la feuille de route : rejouer le juge 2025 du journal de banque sur la base restaurée, jamais sur la vraie base, à chaque sauvegarde (donc refait en moins de 7 jours)",
+        "fait": false,
+        "raison": "Code, tests et relecture finis ; le premier passage réel du robot « Sauvegarde de la base » avec cette étape reste à lire après la mise en ligne"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Compte dont les totaux imprimés comprennent l'ancien solde (LCL ; information non gardée en base)",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « compte ordinaire et LCL »"
+      },
+      {
+        "cas": "Compte ordinaire, 13 relevés dont le premier de l'année suivante",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « compte ordinaire et LCL »"
+      },
+      {
+        "cas": "Relevé sans aucune opération (livret, compte à terme de deux ans)",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « relevé sans opération couvrant plus d'une année »"
+      },
+      {
+        "cas": "Une ligne perdue, un montant changé ou une date sortie de la période dans la base restaurée",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « ligne perdue, montant changé, date hors période… »"
+      },
+      {
+        "cas": "Relevé entier absent au milieu de l'année, ou en fin d'année",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « relevé absent au milieu, au début ou à la fin »"
+      },
+      {
+        "cas": "Compte suivi par la configuration et absent de la base restaurée",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « compte absent, inconnu… » et « programme entier »"
+      },
+      {
+        "cas": "Compte en base inconnu de la configuration",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « compte absent, inconnu… »"
+      },
+      {
+        "cas": "Même relevé gardé avec deux versions du lecteur",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « versions du lecteur »"
+      },
+      {
+        "cas": "Le robot est lancé par erreur avec l'adresse de la vraie base",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « jamais la vraie base »"
+      },
+      {
+        "cas": "Juge en écart alors que la sauvegarde est bonne (la vraie base est fausse)",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « robot : après les envois, seulement si la restauration a réussi »"
+      },
+      {
+        "cas": "Année suivante ajoutée aux années jugées",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : lit config/annees-jugees.json ; « programme entier » avec 25 mois de relevés"
+      },
+      {
+        "cas": "Compte ouvert ou fermé en cours d'année",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « compte absent, inconnu, hors de l'année, ouvert en cours d'année »"
+      },
+      {
+        "cas": "Plusieurs années en base pour un compte : quels relevés jugent l'année",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « plusieurs années en base »"
+      },
+      {
+        "cas": "Décembre finit le 31/12 et le relevé de janvier suivant manque en base",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « relevé absent… ; janvier suivant absent : écrit, sans écart »"
+      },
+      {
+        "cas": "PDF remplacé chez OneDrive : deux relevés en base, même compte et même période, empreintes différentes",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « PDF remplacé »"
+      },
+      {
+        "cas": "Compte de la configuration ouvert après l'année ou fermé avant",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « compte absent, inconnu, hors de l'année… »"
+      },
+      {
+        "cas": "Même opération imprimée dans deux relevés d'un compte",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « PDF remplacé… ; opération dans deux relevés »"
+      },
+      {
+        "cas": "Rang en double ou manquant, ou ligne dont le compte diffère de celui de son relevé",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « ligne perdue… rang ou compte faux »"
+      },
+      {
+        "cas": "Version du lecteur augmentée, relevés pas encore rechargés",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « versions du lecteur : ancienne seulement = écart »"
+      },
+      {
+        "cas": "Relevé chargé pendant la copie : en-tête copié avant toutes ses lignes",
+        "fait": true,
+        "preuve": "tests/juge-restaure.test.js : « ligne perdue » : écart sur le nombre de lignes, étape placée après les envois"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/juge-restaure.test.js : « programme entier » : table absente = « base restaurée illisible », code 1 ; nombre de lignes recompté par la base",
+      "service_sature": "sans objet : base locale du robot, aucun service extérieur appelé",
+      "donnee_absente": "tests/juge-restaure.test.js : « aucun compte attendu », « aucun relevé restauré » : écart, code 1"
+    },
+    "tests": "Suite complète le 22/12/2026 sur 53043057 : 7014 tests, 0 échec (parties 0, 1 et 2, plus contrôles divers, sortie 0)",
+    "retour_arriere": "git revert du lot : l'étape disparaît, sauvegarde et restauration inchangées",
+    "controle_en_ligne": "Prochain passage de sauvegarde.yml sur main : ligne « juge 2025 rejoué sur la base restaurée », 0 écart ; nombres comparés aux derniers passages du robot « Journal de banque » par entité"
+  }
+}

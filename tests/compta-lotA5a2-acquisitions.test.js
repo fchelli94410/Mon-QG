@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS } from '../compta/preuves/acquisitions.js';
 
 const CFG = createRequire(import.meta.url)('../config/fin-lmnp.json').acquisitions;
-const SRC = readFileSync(new URL('../compta/preuves/acquisitions.js', import.meta.url), 'utf8');
+const SRC = ['acquisitions', 'acquisitions-paiement'].map((f) => readFileSync(new URL(`../compta/preuves/${f}.js`, import.meta.url), 'utf8')).join('\n'); // lot A23b : paiement à part
 import { biens, fec, base, par, ctl } from './aide-acquisitions.js';
 
 test('A-5a-2a1 (23) : version et structure ; à-nouveau, charge et 108 jamais des acquisitions', () => {
@@ -189,7 +189,7 @@ test('A-5a-2a1 (23) : le contrôle recalcule les comptes (égal seulement si fec
 
 test('A-5a-2a1 (23) : liste fermée des raisons, config ↔ code dans les deux sens (toutes les raisons R(…) du source)', () => {
   const code = new Set([...SRC.matchAll(/\bR\('([^']+)'\)/g)].map((m) => m[1]));
-  for (const k of code) assert.ok(k in CFG.raisons, `raison du code absente de la config : ${k}`);
+  for (const k of code) assert.ok(k in CFG.raisons || k in CFG.paiement_prouve.reserves, `raison du code absente de la config : ${k}`);
   for (const k of Object.keys(CFG.raisons)) assert.ok(code.has(k), `raison de la config jamais produite : ${k}`);
   // aucune raison écrite hors de R(…) : toute chaîne du source qui est une raison passe par R
   const brutes = [...SRC.matchAll(/(?<!R\()'([a-z0-9]+(?:-[a-z0-9]+)+)'/g)].map((m) => m[1]).filter((x) => x in CFG.raisons);

@@ -12,23 +12,32 @@
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { adresse } from '../../api/_adresse.js';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 import { texteOffice } from '../faits/texte-office.js';
+import { bilanFichiers, nouveauCompte, opDirecte, prendreFichier } from './fichier-direct.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
 const ENTITE = typeof args.entite === 'string' && /^[A-Za-z]{2,20}$/.test(args.entite) ? args.entite : 'LMNP';
 const ENT = ENTITE === 'LMNP' ? '' : `&entite=${ENTITE}`;
-const BASE = process.env.MONQG_URL || 'https://mon-qg.vercel.app';
+const BASE = adresse();
 
-async function jeton() {
-  const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } });
+async function jeton(/** @type {AbortSignal | undefined} */ signal) {
+  const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, signal });
   return (await r.json()).value;
 }
+/** lot onedrive-direct : fichiers pris sur OneDrive pendant ce passage, bilan (nombres seulement) écrit à la fin */
+/** @type {ReturnType<typeof nouveauCompte> | null} */ let fichiers = null;
 /** @param {string} q @param {any} [corps] */
 export async function appli(q, corps) {
+  // retour en arrière : VOIE_FICHIERS=appli (variable du dépôt) = contenu servi par l'appli, comme avant
+  if (!corps && opDirecte(q) && process.env.VOIE_FICHIERS !== 'appli') {
+    if (!fichiers) { const c = fichiers = nouveauCompte(); process.once('exit', () => console.log(bilanFichiers(c))); }
+    return prendreFichier(q, { demander: (x, signal) => appliUneFois(x, undefined, signal), compte: fichiers, comparer: Number(process.env.COMPARER_FICHIERS) || 0 });
+  }
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
   const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|gerantfaits|relevefaits|documentsfaits|avisfaits)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
@@ -38,12 +47,12 @@ export async function appli(q, corps) {
     }
   }
 }
-/** @param {string} q @param {any} [corps] */
-async function appliUneFois(q, corps) {
-  const entetes = { Authorization: `Bearer ${await jeton()}`, 'Content-Type': 'application/json' };
+/** @param {string} q @param {any} [corps] @param {AbortSignal} [signal] */
+async function appliUneFois(q, corps, signal) {
+  const entetes = { Authorization: `Bearer ${await jeton(signal)}`, 'Content-Type': 'application/json' };
   const r = corps
     ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) })
-    : await fetch(`${BASE}/api/compta?${q}`, { headers: entetes });
+    : await fetch(`${BASE}/api/compta?${q}`, { headers: entetes, signal });
   let j; try { j = await r.json(); } catch { j = { ok: false, erreur: `réponse illisible (${r.status})` }; }
   if (r.status !== 200 && !j.erreur) j.erreur = `HTTP ${r.status}`;
   return j;

@@ -19,15 +19,15 @@ const lien = (piece, ligne, regle = 'unique', raison = null) => ({ piece, ligne,
 const un = (r, id) => r.verdicts.find((v) => v.ligne === id);
 
 test('version et liste fermée des verdicts', () => {
-  assert.equal(VERSION_VERDICTS, 'verdicts-2');
+  assert.equal(VERSION_VERDICTS, 'verdicts-4');
   assert.deepEqual(VERDICTS, ['reliee', 'perso', 'annule', 'a-prouver']);
 });
 
-test('seules les lignes « pièce attendue » sont jugées, une fois chacune', () => {
+test('seules les lignes « pièce attendue » et « lmnp » (lot A26c) sont jugées, une fois chacune', () => {
   const ls = [L('a', '2025-03-10', -1000, 'X'), L('b', '2025-03-10', -1000, 'Y', { type: 'lmnp' }), L('c', '2025-03-11', -500, 'Z', { type: 'perso' })];
   const r = jugerLignes(ls, [], []);
-  assert.deepEqual(r.verdicts.map((v) => v.ligne), ['a']);
-  assert.deepEqual(r.compte, { reliee: 0, perso: 0, annule: 0, 'a-prouver': 1 });
+  assert.deepEqual(r.verdicts.map((v) => v.ligne), ['a', 'b']);
+  assert.deepEqual(r.compte, { reliee: 0, perso: 0, annule: 0, 'a-prouver': 2 });
 });
 
 test('reliée : pièce LMNP liée ; perso : pièce d’un autre domaine seule ; mélange : à prouver', () => {
@@ -90,16 +90,17 @@ test('rangé en base avec les liens, rendu par chercher_base table banque (verdi
   const lignes = [L('a', '2025-03-10', -1000, 'PRLV VENDEUR TEST'), L('b', '2025-03-11', -777, 'CARTE INCONNUE'), L('c', '2025-03-12', -50, 'FRAIS', { type: 'lmnp' })];
   const r = await rangerBanque({ an: 2025, lignes }, { depot: d, porte: async () => {}, maintenant: () => 'le' });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.verdicts, { reliee: 1, perso: 0, annule: 0, 'a-prouver': 1 });
+  // lot A26c : la ligne « lmnp » c est jugée aussi (aucune pièce : à prouver)
+  assert.deepEqual(r.verdicts, { reliee: 1, perso: 0, annule: 0, 'a-prouver': 2 });
   const v = d.etat.get('base-verdicts:2025');
-  assert.equal(v.version, 'verdicts-2'); assert.equal(v.maj, 'le'); assert.equal(v.verdicts.length, 2);
+  assert.equal(v.version, 'verdicts-4'); assert.equal(v.maj, 'le'); assert.equal(v.verdicts.length, 3);
   const c = await chercherBase({ table: 'banque', an: 2025, type: 'piece' }, { depot: d });
   assert.equal(c.nombre, 2);
   assert.equal(c.lignes.find((x) => x.id === 'a').verdict, 'reliee');
   assert.match(c.lignes.find((x) => x.id === 'b').raison, /aucune pièce/);
   assert.deepEqual(c.compte_verdicts, { reliee: 1, perso: 0, annule: 0, 'a-prouver': 1 });
   const seul = await chercherBase({ table: 'banque', an: 2025, verdict: 'a-prouver' }, { depot: d });
-  assert.deepEqual(seul.lignes.map((x) => x.id), ['b']);
+  assert.deepEqual(seul.lignes.map((x) => x.id), ['b', 'c']); // lot A26c : la ligne « lmnp » c a son verdict
   assert.match((await chercherBase({ table: 'banque', an: 2025, verdict: 'faux' }, { depot: d })).erreur, /verdict/);
   // verdicts calculés avant les derniers liens : non rendus, la réponse le dit
   d.etat.set('base-liens:2025', { ...d.etat.get('base-liens:2025'), maj: 'plus-tard' });
@@ -111,8 +112,8 @@ test('rangé en base avec les liens, rendu par chercher_base table banque (verdi
   await recalculerLiens(d, 2025, 'apres-noter');
   const apres = await chercherBase({ table: 'banque', an: 2025, type: 'piece' }, { depot: d });
   assert.equal(apres.lignes.find((x) => x.id === 'a').verdict, 'reliee'); assert.equal(apres.note_verdicts, undefined);
-  // ligne hors « pièce » : pas de verdict
-  assert.equal((await chercherBase({ table: 'banque', an: 2025, type: 'lmnp' }, { depot: d })).lignes[0].verdict, undefined);
+  // lot A26c : une ligne « lmnp » a aussi son verdict
+  assert.equal((await chercherBase({ table: 'banque', an: 2025, type: 'lmnp' }, { depot: d })).lignes[0].verdict, 'a-prouver');
 });
 
 test('outil chercher_base : filtre verdict = liste fermée du juge', async () => {
