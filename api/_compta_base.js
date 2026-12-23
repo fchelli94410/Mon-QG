@@ -38,7 +38,7 @@ import { finAnnee } from '../compta/preuves/fin-annee.js';
 import { BIENS_LMNP as BIENS_CFG, QUOTE_PART_A_PROUVER, biensAQuotePart } from '../compta/preuves/config-lmnp.js'; // lot A-5a-3 (M1) : définition partagée
 import { liasse2033B, ORDRE_STATUTS } from '../compta/preuves/liasse.js'; import { ecartsPourLiasse } from '../compta/preuves/annees.js';
 import { chercherFin, liasseFraiche, STATUTS_FIN } from './_compta_fin_table.js'; // lot A-5a-3 : table « fin » et fraîcheur de la liasse
-import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js';
+import { liasseEntiere, lectureDuJuge, fusionnerLiasse, etatDesSources } from '../compta/preuves/liasse-entiere.js'; import { completerRaisons } from '../compta/preuves/liasse-natures.js';
 import { pretsPourLiasse } from './_compta_liasse_juge.js';
 import { relierGerants, partDuLot, periodeImprimee } from '../compta/preuves/gerants.js'; import { avecCodes, compterLiens } from '../compta/preuves/raisons.js'; // lot A-13
 import { lignesGerant } from './_compta_faits_gerants.js';
@@ -437,7 +437,7 @@ export async function recalculerLiens(depot, an, le, lignesBanque = null) {
         l.f2031_jeu = await brancher2031(faitsDe(depot), an, ent, { b: l.cases, accuse: acc, plusRecentes: jg ? jg.plus_recentes || [] : [], jugeSha: jg ? jg.sha256 : null }); fusionnerLiasse(l, ent, acc); // lot A-5c-2 : cases de la 2031 déposée
         // lot A-5a-1 : actions 57, 58, 25 (erreur à part, la liasse reste rangée) ; A-5a-3 : acquisitions (action 23)
         const plus = { plusRecentes: jg ? jg.plus_recentes || [] : [], lireTextes: async (/** @type {string[]} */ es) => { const m = await lireGroupe(depot, es.map((x) => CLE_TEXTE + x)); return new Map(es.map((x) => [x, m.get(CLE_TEXTE + x)])); }, lireSuivantes: async () => (await import('./_compta_lignes_suivantes.js')).lignesSuivantes(an) }; /* lot A24g */ const FL = await import('../compta/preuves/fin-lmnp.js'), pa = jp ? jp.page_2033a || null : null; l.interets_courus = (await import('../compta/preuves/interets-courus.js')).interetsCourusSur({ an, fec: fec.lignes, journauxOuverture: JOURNAUX_OUVERTURE, ...pretsPourLiasse(an, jr) }); /* lot A24a1 (action 24) */ l.limite_39c = (await import('../compta/preuves/limite-39c.js')).limite39cSur({ an, fec: fec.lignes, fecJeu: fec.jeu, journauxOuverture: JOURNAUX_OUVERTURE, cases: l.cases }); // lot A59 (action 59)
-        l.fin_lmnp = await FL.finLmnpSur({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, pieces, liens, precA: pa, pages, ...plus, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan });
+        l.fin_lmnp = await FL.finLmnpSur({ fx: faitsDe(depot), an, fec: fec.lignes, lignes, pieces, liens, precA: pa, pages, ...plus, journauxOuverture: JOURNAUX_OUVERTURE, reglesBilan: REGLES_LIASSE.bilan }); l.cases = completerRaisons(l.cases, { fin: l.fin_lmnp, limite: l.limite_39c, fec: fec.lignes, an, journauxOuverture: JOURNAUX_OUVERTURE, regles: { ...REGLES_LIASSE, resultat: REGLES_RESULTAT } }); // lot A22d (action 22)
         await depot.etatEcrire(`base-liasse:${an}`, { maj: le, banque_maj: banqueMaj, fec_jeu: fec.jeu, ecarts_version: e.version, juge_sha: jg ? jg.sha256 : null, prec_sha: jp ? jp.sha256 : null, accuse_sha: ja ? ja.sha256 || null : null, prets_sig: jr ? jr.sig || null : null, ...l });
         const rl = await depot.etatLire(`base-liasse:${an}`);
         if (!rl || !Array.isArray(rl.cases) || rl.cases.length !== l.cases.length) throw new Error('liasse non relue après écriture');
