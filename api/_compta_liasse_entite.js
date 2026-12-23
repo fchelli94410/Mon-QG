@@ -5,7 +5,7 @@
 // public du robot) : aucun montant ni nom.
 import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
 import { journalDe } from '../compta/faits/journal.js';
-import { casesEntite, VERSION_LIASSE_ENTITE, STATUTS_R1 } from '../compta/faits/liasse-entite.js';
+import { casesEntite, VERSION_LIASSE_ENTITE, STATUTS_R1, PHRASE_REPRIS_DEPOSE } from '../compta/faits/liasse-entite.js';
 import { LIASSE_CASES, FORMULAIRES_LIASSE_IS, idCase } from '../compta/faits/liasse-cases.js';
 import { LIASSE_IS } from './_config.js';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
@@ -36,7 +36,7 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const lue = !!lv && Array.isArray(lv.docs) && lv.docs.length === 1 && !!lv.cases && Object.keys(lv.cases).length > 0;
   // lot chelsyC2-isb : borne haute du résultat fiscal (impôt nul établi) ; seulement si un réglage od.is_bornes existe
   const borne = cfg.od && cfg.od.is_bornes ? borneIs({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null }) : null;
-  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne });
+  const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne, raisonPlaquette: lv && !lue && Array.isArray(lv.a_prouver) ? lv.a_prouver : null });
   // lot e65-branche : chaque case de la liste du millésime an+1 présente avec un statut (format seulement, jamais une preuve)
   const format = controleFormat({ cases: r.cases }, an);
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
@@ -63,9 +63,9 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
  * domaine d'entité : lignes du jeu actif « liasse-appli-<e> », une par case de la liste commune, sans aucun calcul (lecture du jeu ;
  * fraîcheur = comparaison des clés des jeux sources). Limites : un changement des règles, ou un FEC ou un journal refusé au dernier
  * passage (l'ancien journal reste actif), n'est pas vu ici ; le robot le dit dans sa ligne (::error:: journal) et recalcule au passage suivant. Valeurs en euros arrondis : aucune somme rendue.
- * @param {number} an @param {string} entite @param {any} a @param {string} q @param {ReturnType<typeof creerFaits> | null} faits
+ * @param {number} an @param {string} entite @param {any} a @param {string} q @param {ReturnType<typeof creerFaits> | null} faits @param {any} [cfgE] réglage de l'entité (essais)
  */
-export async function chercherLiasseEntite(an, entite, a, q, faits) {
+export async function chercherLiasseEntite(an, entite, a, q, faits, cfgE = undefined) {
   if (!faits) return { erreur: 'base des faits pas branchée' };
   if (a.statut && !STATUTS_R1.includes(String(a.statut))) return { erreur: `statut inconnu : ${STATUTS_R1.join(', ')}` };
   if (a.type && !FORMULAIRES_LIASSE_IS.includes(String(a.type))) return { erreur: `type = formulaire de la liasse : ${FORMULAIRES_LIASSE_IS.join(', ')}` };
@@ -85,6 +85,8 @@ export async function chercherLiasseEntite(an, entite, a, q, faits) {
   if ('jur' in src && src.jur !== (ju ? ju.cle : null)) perimes.push('pièces juridiques rangées à nouveau depuis le calcul');
   if (v.version_code !== VERSION_LIASSE_ENTITE) perimes.push(`calcul d'une autre version (${v.version_code})`);
   const aJour = !perimes.length;
+  const cfgR = cfgE === undefined ? journalDe(String(entite).toUpperCase()) : cfgE;
+  const repris = !!(cfgR && cfgR.liasse_repris === true);
   const rjs = [...new Set(Object.values(v.cases || {}).map((/** @type {any} */ c) => c.raison_juge))];
   const liste = new Set(LIASSE_CASES.cases.map((c) => idCase(c.formulaire, c.case)));
   const bas = (/** @type {any} */ x) => String(x ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -93,12 +95,15 @@ export async function chercherLiasseEntite(an, entite, a, q, faits) {
     const l = x ? { case: id, formulaire: lc.formulaire, code: lc.case, libelle: lc.libelle, type_valeur: type, appli: x.appli, cabinet: x.imprime, unite: type === 'montant' ? 'euros arrondis' : type, statut: x.statut, raison: x.raison, cause: x.cause ?? null, juge: x.juge }
       : { case: id, formulaire: lc.formulaire, code: lc.case, libelle: lc.libelle, type_valeur: type, appli: null, cabinet: null, unite: type === 'montant' ? 'euros arrondis' : type, statut: null, raison: 'case absente du jeu (liste commune changée depuis le calcul) : relancer le robot', cause: null, juge: null };
     if (x && rjs.length > 1) Object.assign(l, { raison_juge: x.raison_juge });
+    // lot FCI-repris-depose-1 : montant de la plaquette repris à part, seulement avec le réglage liasse_repris
+    if (repris) Object.assign(l, { repris_depose: !x ? { euros: null, repris_raison: 'case absente du jeu' } : !aJour ? { euros: null, repris_raison: 'jeu périmé : relancer le robot « Journal de banque »' } : x.repris_depose || { euros: null, repris_raison: 'champ absent : relancer le robot « Journal de banque »' } });
     return aJour ? l : { ...l, perime: true };
   }).filter((l) => (!a.statut || l.statut === a.statut) && (!a.theme || l.case === a.theme || l.formulaire === a.theme) && (!a.type || l.formulaire === a.type)
     && (!q || q.split(/\s+/).filter(Boolean).every((m) => bas([l.case, l.libelle, l.raison].join(' ')).includes(m))));
   Object.assign(enPlus, { jeu: actif.cle, a_jour: aJour, ...(aJour ? {} : { raisons_perime: perimes, note: 'statuts calculés sur un journal ou une plaquette antérieurs, ou par une autre version : relancer le robot « Journal de banque »' }),
     compteur: v.compteur, resultat_avant_is: v.resultat_avant_is || null, causes_globales: v.causes_globales, controles: v.controles, a_prouver_plaquette: v.a_prouver_plaquette, sources: src, ...(rjs.length === 1 ? { raison_juge: rjs[0] } : {}),
     hors_liste: Object.keys(v.cases || {}).filter((id) => !liste.has(id)),
+    ...(repris ? { reprise: { phrase: PHRASE_REPRIS_DEPOSE, cases_reprises: aJour && v.compteur && Number.isInteger(v.compteur.repris_depose) ? v.compteur.repris_depose : null, justes: v.compteur ? v.compteur.justes : null } } : {}),
     impot: v.impot ? { ...v.impot, euros: Number.isInteger(v.impot.centimes) ? arrondiEuro(v.impot.centimes) : null, compte_444: { ...v.impot.compte_444, euros: v.impot.compte_444.centimes === null ? null : arrondiEuro(v.impot.compte_444.centimes) }, ...(aJour ? {} : { perime: true, centimes: null, euros: null, statut: 'a-prouver', texte: null, raison: 'impôt calculé sur un journal ou une plaquette antérieurs : relancer le robot « Journal de banque »' }) }
       : { centimes: null, euros: null, statut: null, raison: `statut de l'IS absent du jeu (calcul d'une autre version : ${v.version_code}) : relancer le robot`, compte_444: null },
     ...(Array.isArray(v.corrections) ? { corrections: v.corrections.map((/** @type {any} */ l) => ({ ...(l.sci ? { sci: l.sci } : {}), motif: l.motif, case: l.case, appli: l.centimes === null ? null : arrondiEuro(l.centimes), unite: 'euros arrondis', raison: l.raison, ...(aJour ? {} : { perime: true }) })) } : {}), ...(lignes.length > max ? { coupe: `liste coupée à ${max} lignes (nombre sur toutes ; max ≥ ${LIASSE_CASES.cases.length} pour tout voir)` } : {}) });
