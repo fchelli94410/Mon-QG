@@ -1,0 +1,11 @@
+{
+  "lot": "robot-ecran-2",
+  "auteur": "fil « Réparer les deux robots en panne »",
+  "relecteur": "agent indépendant ab6176e137cfcf06c",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "ce0d071e3a8715f04f48e7916cdea58034e82ab0",
+  "relu": "742b1180d8eef14e091776e305694d2a22650b57",
+  "rapport": "docs/lots/LOT-robot-ecran-2-relecture.md",
+  "rapport_sha256": "46dd6b338b64e87c9830a6df17160c3917032ea78eeea8adfad632d575f50350"
+}
