@@ -323,6 +323,7 @@
   "api/_declaration_archives.js": "anciens-chiffres",
   "api/_declaration_controles.js": "partage",
   "api/_departs_robots.js": "organisation",
+  "api/_cible_alerte.js": "organisation",
   "api/_direct.js": "organisation",
   "api/_doc_annee.js": "organisation",
   "api/_dossiers.js": "organisation",
