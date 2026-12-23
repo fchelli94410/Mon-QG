@@ -68,7 +68,7 @@ const LOC = F('LOC', '2019 - ARL Bail meuble Cordelier.pdf', { dossier: '01 - Im
 const enQuarantaine = (f) => ({ id: f.id, nom: f.nom, dossier: f.dossier, modifie: MOD, erreur: 'quarantaine : trop long à lire', lu_le: '2026-12-07T02:40:00Z' });
 
 test('point 1 : pile lente sans papier de locataire ; lien refusé hors de la pile ; lien OneDrive de courte durée rendu', async () => {
-  const A = F('A', '2019-02-05 - ARL Acte de vente Coutant-Chelli.pdf'), B = F('B');
+  const A = F('A', '2019-02-05 - ARL Acte de vente Exemple-Chelli.pdf'), B = F('B');
   const depot = depotAvec([A, B, LOC], [enQuarantaine(A), { id: 'B', modifie: MOD, erreur: null }, enQuarantaine(LOC)]);
   const l = await P.listeLente('jeton', { domaine: 'lmnp', an: 2026, depot });
   assert.equal(l.total, 1);
@@ -82,7 +82,7 @@ test('point 1 : pile lente sans papier de locataire ; lien refusé hors de la pi
 });
 
 test('point 1 : fiche faite depuis le texte rendu par le robot GitHub (empreinte notée) ; IA refusée = reste à la voie lente ; texte vide = illisible à part', async () => {
-  const A = F('A', '2019-02-05 - ARL Acte de vente Coutant-Chelli.pdf');
+  const A = F('A', '2019-02-05 - ARL Acte de vente Exemple-Chelli.pdf');
   const depot = depotAvec([A, LOC], [enQuarantaine(A), enQuarantaine(LOC)]);
   const sha = 'a'.repeat(64), texte = 'ACTE DE VENTE. Par devant Maître Dupont, notaire à Arles. Prix : 120 000,00 EUR.';
   const refus = await P.ficheLente('jeton', { domaine: 'lmnp', an: 2026, id: 'A', texte, sha256: sha, taille: 3e6, depot, ia: async () => ({ raison: 'claude 429' }) });
@@ -127,7 +127,7 @@ test('point 1 : robot de la voie lente : compteurs seulement dans le journal, pa
   assert.equal(c.arretIA, true, 'signale l’arrêt : les autres outils ne sont pas tentés');
   assert.deepEqual(c.raisonsIA, { 'claude 429': 2 });
   assert.deepEqual(pauses, [75000, 150000, 30000, 75000, 150000]);
-  assert.ok(journal.every((l) => !/secret|Coutant|\.pdf/.test(l)), 'jamais un nom ni un contenu dans le journal');
+  assert.ok(journal.every((l) => !/secret|Exemple|\.pdf/.test(l)), 'jamais un nom ni un contenu dans le journal');
 });
 
 test('point 1 : papier de locataire compté à part (« protégé ») : le 100 % redevient possible ; jamais retiré s’il a une fiche', () => {

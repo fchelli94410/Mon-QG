@@ -108,7 +108,7 @@ test('H7 : bilan / FEC / compte courant (exercice) : un mail de l’année de l�
   assert.equal(demandeDe(bilan, manque(), e('2025-04-02T09:00:00Z'), S.fci.attendu), null);
   assert.equal(demandeDe(bilan, manque(), e('2026-04-02T09:00:00Z'), S.fci.attendu).date, '2026-04-02');
   const cc = doc('participations', 'letrident', 'cc');
-  assert.equal(demandeDe(cc, manque(), [{ titre: 'Trident - solde compte courant 2024', texte: 'solde du compte courant', personnes: 'franck, christophe', quand: '2025-03-10' }], /trident/), null);
+  assert.equal(demandeDe(cc, manque(), [{ titre: 'Trident - solde compte courant 2024', texte: 'solde du compte courant', personnes: 'franck, lucien', quand: '2025-03-10' }], /trident/), null);
 });
 
 test('B4 : date des mails en heure de Paris', () => {

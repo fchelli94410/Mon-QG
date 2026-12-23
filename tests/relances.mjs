@@ -6,7 +6,7 @@ const m = (de, nom, quand, conv = 'X') => ({ from: { emailAddress: { address: de
 const cas = [
   ['même conversation', [m('x@autre.fr', 'X', '2026-10-28T13:57:48Z', 'CONV1')], [], true],
   ['même adresse', [m('dba@pouletimmobilier.fr', 'Delphine', '2026-11-01T10:00:00Z')], ['dba@pouletimmobilier.fr'], true],
-  ['même domaine', [m('sa@pouletimmobilier.fr', 'Sarah', '2026-11-01T10:00:00Z')], ['dba@pouletimmobilier.fr'], true],
+  ['même domaine', [m('sa@pouletimmobilier.fr', 'Wendy', '2026-11-01T10:00:00Z')], ['dba@pouletimmobilier.fr'], true],
   ['nom du contact (Youtrust)', [m('notifications@yousign.app', 'Youtrust pour Cabinet POULET Immobilier', '2026-11-04T08:04:57Z')], [], true],
   ['avant l’envoi', [m('dba@pouletimmobilier.fr', 'Delphine', '2026-10-28T10:16:40Z')], ['dba@pouletimmobilier.fr'], false],
   ['mail de Franck lui-même', [m(MOI, 'Franck Chelli', '2026-11-04T08:45:11Z', 'CONV1')], [], false],

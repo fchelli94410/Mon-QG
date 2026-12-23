@@ -27,7 +27,7 @@ test('M1 : objet du mail = nature déclarée ; RE/TR/FW/Fwd n’importe où refu
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } })), /publicité ou envoi en masse/, de);
   }
   // domaines de Franck : ne prouvent rien sur le service
-  for (const de of ['x@saintam.fr', MOI, 'x@fci-consulting.fr']) {
+  for (const de of ['x@saintam.fr', 'x@altedis.com', 'x@fci-consulting.fr']) {
     assert.match(err(controlerMail({ ...bon, source: { ...src, de } })), /domaine de Franck/, de);
   }
 });
