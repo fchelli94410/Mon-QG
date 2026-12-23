@@ -87,6 +87,7 @@ test('78a-1b-6 : robot : FCI : dat, fac, not, sci sautées, journal appelé, cod
     vus.push(q);
     if (q.startsWith('op=fecfaits')) return { ok: true, lignes: 1, deja: true };
     if (q.startsWith('op=piecesentite')) return { ok: true, pieces: 1, faits: 1, aProuver: 0, deja: true };
+    if (q.startsWith('op=ouvertureentite')) return { ok: true, deja: true, statut: 'repris-egal', depot: 'non-prouve', raisons: [], dits: [], compteurs: { lignes: 2, egales: 2, zero: 0, ecarts: 0, non_lues: 0, non_comparees: 0 } }; // lot ouverture-entites-2026-1
     if (q.startsWith('op=formefec')) return { ok: true, statut: 'forme-brouillard', ecritures: 1, lignes: 2, erreurs: {}, alertes: {}, dits: {} }; // étape 71
     return { ok: true, ecritures: 1, lignesBanque: 1, lignesAttendues: 1, equilibre: true, soldesEgaux: 1, soldes: 1, refusees: 0, aProuver: 0, comptes: 1, egaux: 1, ecarts: 0, sansCause: 0, controlesOk: true };
   };

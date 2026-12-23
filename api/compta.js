@@ -23,6 +23,7 @@
 //   POST ?op=taxefaits&an=AAAA  lot A-3a : jeu « taxe-tva » (taxe de séjour par bien × plateforme, statut TVA, 706 et 445) : comptes seulement
 //   POST ?op=journallmnp&an=AAAA  lot A77d : journal en partie double LMNP et comparaison au FEC du cabinet, rangés en base : codes et nombres seulement
 //   POST ?op=formefec&an=AAAA&entite=E  étape 71 : forme du FEC (18 colonnes) tiré du journal rangé d'une société : codes et nombres seulement
+//   POST ?op=ouvertureentite&an=AAAA&entite=E  ouverture d'une société de l'année suivante, tirée du grand livre du cabinet de AAAA : codes et nombres seulement
 //   POST ?op=ouverturelmnp&an=AAAA  étape 66 : ouverture LMNP de l'année suivante = bilan déposé de AAAA, sans retouche, rangée en base : codes et nombres seulement
 //   POST ?op=nuitsfaits&an=AAAA  lot 31 : jeu « nuits » (nuits par bien et par mois) depuis les jeux des plateformes : comptes seulement
 //   POST ?op=gerantfaits&source=ID&an=AAAA  comptes rendus d'un gérant en faits : corps vide = fichiers à lire ; { fichiers: [{ id, nom, modifie, octetsSha, texte }] } = rangement
@@ -89,7 +90,7 @@ export default async function handler(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'formefec', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'formefec', 'ouvertureentite', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -181,6 +182,7 @@ export default async function handler(req, res) {
     // étape 66 : ouverture LMNP de l'année suivante = bilan déposé (robot « Classement », api/_compta_acces.js)
     if (op === 'ouverturelmnp' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_lmnp.js')).rangerOuvertureLmnp(Number(u.get('an')), await corps(req)));
     if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
+    if (op === 'ouvertureentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot ouverture-entites-2026-1
     if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     // lot C1 : pièces d'une entité (grand livre du cabinet, relevé annuel de DAT) en faits ; comptes seulement
     if (op === 'piecesentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_faits_entite.js')).rangerPiecesEntite(at, Number(u.get('an')), String(u.get('entite') || ''), String(u.get('sorte') || ''), await corps(req), { precedente: u.get('precedente') === '1' }));

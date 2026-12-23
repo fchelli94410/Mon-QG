@@ -61,3 +61,8 @@ export function ecartsDeLAnnee(ecarts, an) {
 export function ecartsPourLiasse(ecarts, an, cfg) {
   return cfg.jugees.includes(an) ? ecarts.filter((e) => !anneeLisible(e.an) || e.an === an) : ecarts;
 }
+
+/** Annotation lue mot pour mot par .github/workflows/surveillance.yml (lot alertes-justes, 23/12/2026) : faute de saisie, pas une panne. */
+export const SAISIE_REFUSEE = 'saisie refusée : société inconnue';
+/** Société tapée au lancement : vide (celle par défaut) ou une entité des comptes suivis, à la lettre près. @param {{ comptes: { entites?: string[] }[] }} suivis @param {string} entite */
+export const saisieConnue = (suivis, entite) => entite === '' || suivis.comptes.some((c) => (c.entites || []).includes(entite));

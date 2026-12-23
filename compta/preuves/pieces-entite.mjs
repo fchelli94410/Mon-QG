@@ -4,6 +4,7 @@
 // 1. FEC de N-1 de l'entité en faits (op=fecfaits&entite, ouverture) ;
 // 2. grand livre du cabinet, relevé annuel du DAT, factures, relevé du notaire et plaquette IS (liasse, lot C2-2a4b) en faits (op=piecesentite, même échange que les avis : l'appli renvoie les PDF
 //    non rangés, le robot renvoie leur texte, pdftotext -layout ou OCR si scanné) ;
+// 2 bis. ouverture de N+1 tirée du grand livre de N (op=ouvertureentite, lot ouverture-entites-2026-1) ;
 // 3. journal en partie double de l'exercice et comparaison au grand livre (op=journalentite).
 // 4. forme du FEC tiré de ce journal (op=formefec, étape 71) : nombres d'erreurs par contrôle, jamais bloquant, sauf panne.
 // Journal PUBLIC : comptes seulement, aucun montant ni nom. Code 1 si l'appli refuse ou si un contrôle du journal est faux.
@@ -11,6 +12,7 @@ import crypto from 'node:crypto';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
 import { aJuger, fecManquant, jourDuPassage } from './annee-en-cours.js';
+import { messageOuvertureEntite } from './ouverture-entite.js';
 import { createRequire } from 'node:module';
 
 const JOURNAL = createRequire(import.meta.url)('../../config/journal-entites.json');
@@ -50,14 +52,16 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   else if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
   else log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
   if (!juger) { log(`pièces et journal ${entite} ${an} : pas encore calculés, exercice pas encore à juger`); return 0; }
-  let c = 0, plaquetteEnErreur = false, jurEnErreur = false;
+  let c = 0, plaquetteEnErreur = false, jurEnErreur = false, glEnErreur = false;
   for (const s of SORTES) {
     if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
     const cs = await rangerPieces(an, entite, s, appel, log);
+    if (s === 'gl' && cs) glEnErreur = true;
     if (s === 'liasse' && cs) plaquetteEnErreur = true;
     if (s === 'jur' && cs) jurEnErreur = true; // lot C2-FG1b-1 : conditions PME lues sur le jeu jur
     c = Math.max(c, cs);
   }
+  c = Math.max(c, await ouvertureSuivante(an, entite, appel, log, glEnErreur || plaquetteEnErreur));
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
@@ -76,6 +80,18 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   // lot e65-branche : ligne à part, seulement si l'appli rend le contrôle de format (serveur à jour) ; jamais bloquante
   if (typeof l.format === 'string') log(l.format === 'ok' ? `liasse appli ${entite} ${an} : format ok` : `::warning::liasse appli ${entite} ${an} : format : ${sansChiffre(l.format)}`);
   return c;
+}
+
+/** Lot ouverture-entites-2026-1 : ouverture de N+1 tirée du grand livre de N. 0 = dite, 1 = écart ou panne ; n'arrête jamais les étapes suivantes.
+ * @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log @param {boolean} piecesEnErreur grand livre ou plaquette non rangés à ce passage */
+export async function ouvertureSuivante(an, entite, appel, log, piecesEnErreur) {
+  const titre = `ouverture ${entite} ${an + 1}`;
+  if (piecesEnErreur) { log(`${titre} : grand livre ou plaquette ${an} non rangés à ce passage, sautée`); return 1; }
+  /** @type {any} */ let r;
+  try { r = await appel(`op=ouvertureentite&an=${an}&entite=${entite}`, {}); } catch { r = null; }
+  const m = messageOuvertureEntite(r);
+  m.textes.forEach((t, i) => log(`${m.ecart && i === m.textes.length - 1 ? '::error::' : ''}${titre} : ${t}`));
+  return m.ecart ? 1 : 0;
 }
 
 /** Étape 71 : forme du FEC. 0 = dit (erreurs de forme comprises, le journal est un brouillard), 1 = panne. @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log */

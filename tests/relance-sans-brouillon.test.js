@@ -127,6 +127,7 @@ test('BLOQUANT C193 : liste fermée des créateurs de brouillons ; aucun robot n
   assert.deepEqual(qui(/\bcreerBrouillons\(/), ['api/_papiers_demandes.js']);
   assert.deepEqual(qui(/quoi=papiers\b/), [], 'les demandes de papiers (brouillons) ne sont appelées par aucun robot');
   assert.deepEqual(qui(/brouillon_relance/), ['api/_coeur/api.js'], 'l’action du bouton n’est appelée que par l’écran');
+  assert.deepEqual(qui(/brouillon_reponse/), ['api/_coeur/api.js'], 'la réponse à un mail aussi');
   const api = lire('api/_coeur/api.js');
   assert.equal((api.match(/brouillon_relance/g) || []).length, 1, 'dans api.js : le cas du bouton, rien d’autre');
   assert.equal((api.match(/\.preparerAvecMention\(|\bpreparerRelance\b/g) || []).length, 3, 'un seul appel dans api.js');

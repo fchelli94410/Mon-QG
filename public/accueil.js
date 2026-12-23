@@ -150,8 +150,14 @@ export const bandeauPannes = (d) => {
   if (d && d.pannes_robots === null) return `<div class="bandeau-rouge" role="alert">${ic('alerte')}<div><b>État des robots illisible</b><ul><li>Un robot en panne pourrait ne pas s’afficher.</li></ul></div></div>`;
   const p = Array.isArray(d && d.pannes_robots) ? d.pannes_robots.filter((x) => x && x.robot) : [];
   if (!p.length) return '';
-  const ligne = (x) => `<li>« ${esc(x.robot)} »${jjmm(x.depuis) ? ` depuis le ${jjmm(x.depuis)}` : ''}</li>`;
-  return `<div class="bandeau-rouge" role="alert">${ic('alerte')}<div><b>${p.length > 1 ? `${p.length} robots en panne` : 'Robot en panne'}</b><ul>${p.map(ligne).join('')}</ul></div></div>`;
+  // 23/12 : un robot arrêté exprès ou un état à régler n'est pas « un robot en panne » ; genre absent ou inconnu = panne
+  const genre = (x) => (x.genre === 'arrete' || x.genre === 'regler' ? x.genre : 'panne');
+  const n = (g) => p.filter((x) => genre(x) === g).length, [panne, arrete, regler] = ['panne', 'arrete', 'regler'].map(n);
+  const que = (x) => ({ arrete: ' : arrêté exprès, raté', regler: ' : à régler,', panne: '' })[genre(x)];
+  const ligne = (x) => `<li>« ${esc(x.robot)} »${jjmm(x.depuis) ? `${que(x)} depuis le ${jjmm(x.depuis)}` : que(x).replace(/,.*$/, '')}</li>`;
+  const titre = panne === p.length ? (panne > 1 ? `${panne} robots en panne` : 'Robot en panne')
+    : [panne && `${panne} robot${panne > 1 ? 's' : ''} en panne`, arrete && `${arrete} robot${arrete > 1 ? 's' : ''} arrêté${arrete > 1 ? 's' : ''} exprès`, regler && `${regler} point${regler > 1 ? 's' : ''} à régler`].filter(Boolean).join(', ');
+  return `<div class="bandeau-rouge" role="alert">${ic('alerte')}<div><b>${titre}</b><ul>${p.map(ligne).join('')}</ul></div></div>`;
 };
 export const alertesDe = (d) => [...(Array.isArray(d.manque) ? d.manque : []), ...(Array.isArray(d.alertes_robots) ? d.alertes_robots : d.alertes_robots ? [d.alertes_robots] : [])].map(texteManque).filter(Boolean);
 

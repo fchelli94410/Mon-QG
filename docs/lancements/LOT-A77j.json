@@ -1,0 +1,196 @@
+{
+ "lot": "A77j",
+ "demande": [
+  "Action 77 : écrire dans le journal LMNP les comptes rendus des deux gérants (loyers, dépenses, honoraires), lus dans les faits rangés, contre leur compte intermédiaire"
+ ],
+ "existant": "Le journal porte les virements des gérants aux comptes 467 (config/journal-entites.json › intermediaires), sans contrepartie. Jeux de faits lus, jamais recalculés (compta/faits/gerant.js) : classe, sens, libellé, période, « controlee » = compte rendu dont les soldes imprimés égalent les lignes lues ; l'ordre des lignes est celui du document. Nouveau module compta/preuves/journal-gerants.js et nouvelle configuration config/journal-gerants.json (libellés, liste fermée). Même forme de résultat et même branchement que le lot A77h ; compte de loyer et comptes de charge lus dans config/plan-comptable-lmnp.json. Une ligne de nature non lue n'est PAS écrite et est listée : le garde du journal (471 refusé dans une écriture reçue) ne change pas. Nouvelle règle lmnp-gerant-brut, jugée avant le code. Hors lot : conciergeries, part des lots privés dans les virements d'un gérant (108), immobilisations, constat des impayés (411) et des avances (487), cases de la liasse.",
+ "preuve_de_fin": "Tests sur jeux inventés, un par cas ; en ligne après le Classement suivant : pour chaque gérant, lignes contrôlées de recette et de dépense = écrites + compensées + déjà au 467 + listées, en nombre et en centimes ; débit = crédit ; 0 écriture refusée par le journal pour ces sources ; somme des écarts du FEC à 0 ; solde du 467 du gérant à un seul bien = attendu tiré des soldes imprimés, au centime",
+ "cas_reels": [
+  {
+   "cas": "Loyer, compte rendu qui imprime « Loyer », « Provisions charges », « Taxe ordures ménagères », « Régularisation » en détail puis « Total période »",
+   "attendu": "total écrit au dernier jour du mois : 467 au débit, loyer du bien (706) au crédit, brut, si la somme des détails placés juste avant = le total au centime ; réserve : charges refacturées comprises"
+  },
+  {
+   "cas": "Détail de nature non lue comme un loyer (nettoyage, entretien refacturés au départ du locataire)",
+   "attendu": "ce détail n'est pas écrit et est listé (dépôt de garantie ou indemnité possible) ; les autres détails du même total sont écrits",
+   "piege": true
+  },
+  {
+   "cas": "Total sans détail, ou détails dont la somme diffère du total",
+   "attendu": "rien d'écrit pour ce total, listé : nature non lue",
+   "piege": true
+  },
+  {
+   "cas": "Compte rendu dont la ligne de loyer ne porte que le mois et un nom, avec « Pour mémoire : loyer, provisions, révision » le même mois",
+   "attendu": "loyer écrit seulement si la somme des lignes « pour mémoire », toutes de nature loyer ou charges, = la somme encaissée au centime ; sinon listé",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes encaissées pour une même liste « pour mémoire », ou loyer payé en partie",
+   "attendu": "non écrites, listées : la nature n'est pas lue ligne par ligne",
+   "piege": true
+  },
+  {
+   "cas": "Loyer rendu ou corrigé : total au débit, détail négatif",
+   "attendu": "sens gardé : 706 au débit, 467 au crédit",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires de gestion ; honoraires de location, même imprimés dans la section des recettes ou sans date",
+   "attendu": "622620 au débit, 467 au crédit, jamais en moins du loyer"
+  },
+  {
+   "cas": "TVA imprimée après des honoraires",
+   "attendu": "même compte que les honoraires (franchise ou exonération, TVA non récupérée), seulement si la ligne précédente est un honoraire écrit et si la ligne dit TVA ; sinon listée",
+   "piege": true
+  },
+  {
+   "cas": "Assurance des loyers impayés ; frais ou honoraires de déclaration de revenus fonciers",
+   "attendu": "616120 ; 622600, avec la réserve « déclaration d'un autre régime que la location meublée, part à vérifier »"
+  },
+  {
+   "cas": "Appel de fonds courant de copropriété",
+   "attendu": "614000 seulement si, une fois retirés le nom du syndic (liste de la configuration), « appel de fonds », le mois, le trimestre et les dates, il ne reste aucun mot ; réserve « fonds de travaux, solde antérieur, régularisation et part d'un autre lot à sortir » ; sinon listé"
+  },
+  {
+   "cas": "Appel de fonds dont le libellé porte travaux, toiture, réfection même abrégée, ravalement, façade, ascenseur",
+   "attendu": "non écrit, listé : travaux, charge ou immobilisation, part courante possible",
+   "piege": true
+  },
+  {
+   "cas": "Honoraires sur travaux",
+   "attendu": "non écrits, listés avec les travaux",
+   "piege": true
+  },
+  {
+   "cas": "Réparation, douche, chauffe-eau, serrure, plomberie, plaque, diagnostic, matelas, nettoyage, sigle, libellé inconnu",
+   "attendu": "non écrit, listé : « nature à lire sur la facture » ; jamais une charge devinée, jamais perdue",
+   "piege": true
+  },
+  {
+   "cas": "Taxe foncière et ordures ménagères « payées par vos soins » : débits et crédit du même mois",
+   "attendu": "compensés seulement si toutes ces lignes du mois disent « par vos soins » et si débits = crédits au centime : rien d'écrit, comptés à part ; année de la taxe lue sur le libellé : taxe de l'exercice sans débit de taxe foncière du bien en banque = réserve « taxe à retrouver en banque » ; taxe d'une autre année : dite ; sinon listés",
+   "piege": true
+  },
+  {
+   "cas": "Acompte versé par le propriétaire au gérant",
+   "attendu": "déjà au 467 seulement si un seul débit de banque classé chez ce gérant a ce montant, à 45 jours au plus, et ne sert qu'une fois ; sinon listé ; jamais un produit",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de compte : solde précédent, virement, règlement, report du solde de l'immeuble, solde",
+   "attendu": "jamais écrites, comptées ; une ligne de compte au libellé inconnu est listée ; un « solde précédent » peut être dans la section « compte »",
+   "piege": true
+  },
+  {
+   "cas": "Lignes « détail » et « pour mémoire », jamais contrôlées par un solde",
+   "attendu": "jamais écrites ni listées comme non contrôlées : elles servent seulement à lire la nature du total et sont comptées à part",
+   "piege": true
+  },
+  {
+   "cas": "Total écrit en partie",
+   "attendu": "compte pour une ligne « partagée » ; en centimes, part écrite + part listée = total",
+   "piege": true
+  },
+  {
+   "cas": "Compte rendu dont : solde du début + recettes − dépenses − virements imprimés différent du solde de la fin",
+   "attendu": "famille incomplète avec l'écart ; sinon contrôle « égal »",
+   "piege": true
+  },
+  {
+   "cas": "Virement de janvier qui règle le solde imprimé avant le premier compte rendu",
+   "attendu": "reste au 467, jamais un produit ; solde attendu = solde signé de fin − solde signé du début (sauf si le 467 du gérant est déjà dans les à-nouveaux) − (recettes listées − dépenses listées) + virements imprimés absents de la banque − virements en banque non imprimés ; un acompte du propriétaire listé compte comme une recette listée seulement si aucun débit de banque de ce montant n'est au 467 ; calculé seulement si les 12 mois sont présents et contrôlés et si chaque solde précédent = le solde final du mois d'avant ; le solde imprimé est toujours affiché à côté : lui seul est la dette ou la créance",
+   "piege": true
+  },
+  {
+   "cas": "Gérant dont le virement couvre aussi des lots privés",
+   "attendu": "config/journal-gerants.json déclare, avec sa source, si les virements couvrent d'autres lots ; déclaré ou déclaration absente = aucun solde attendu, cause « part des lots hors location meublée dans les virements »",
+   "piege": true
+  },
+  {
+   "cas": "Dépense du gérant et charge de banque du même montant (débit classé en classe 6 ou relié à une pièce, quel que soit le compte), même bien ou bien non lu, à 45 jours au plus ; ligne sans date : dernier jour de son mois ; ou écriture de charge de fin d'année du même montant",
+   "attendu": "non écrite, listée : double compte non exclu",
+   "piege": true
+  },
+  {
+   "cas": "Copropriété du bien aussi appelée en banque pour d'autres montants",
+   "attendu": "réserve « appels peut-être payés aussi en banque » si un débit de banque 614 du même bien existe"
+  },
+  {
+   "cas": "Virement de gérant classé en recette (706) par une règle de banque",
+   "attendu": "famille refusée : loyer compté deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Mois sans compte rendu, deux comptes rendus d'un mois, ligne non contrôlée",
+   "attendu": "lignes contrôlées écrites ; ligne non contrôlée listée ; famille incomplète, dite",
+   "piege": true
+  },
+  {
+   "cas": "Même fait deux fois ; montant non entier ou nul ; sens inconnu ; période hors de l'exercice ; bien sans compte de loyer unique",
+   "attendu": "non écrit, listé"
+  },
+  {
+   "cas": "Encaissé seulement : loyer de décembre impayé, ou loyer de janvier reçu en décembre",
+   "attendu": "réserve sur la famille : impayés (411) et avances (487) au 31/12 non constatés, charges payées pour une autre période (408, 486) et factures non encore payées par le gérant non constatées ; famille toujours incomplète tant que ce constat n'existe pas",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux absents, ou créance ou dette ouverte (401, 408, 411, 467)",
+   "attendu": "dit, famille incomplète"
+  },
+  {
+   "cas": "Bien à part privée",
+   "attendu": "montant entier écrit, réserve « part privée à répartir », seulement si le compte rendu n'est pas celui du seul lot loué (lotCopro)"
+  },
+  {
+   "cas": "Jeu absent, d'une autre version que le lecteur, illisible, à prouver, hors section, sans sens ou hors colonne",
+   "attendu": "famille absente, refusée ou incomplète avec le nombre ; les autres familles et le journal restent"
+  },
+  {
+   "cas": "Jeu changé pendant le passage ; mêmes sources au passage suivant",
+   "attendu": "rien d'écrit, recommencer ; rien n'est réécrit"
+  },
+  {
+   "cas": "Comparaison au FEC du cabinet",
+   "attendu": "écarts affichés sans cause, somme à 0, aucun compte prouvé en plus"
+  },
+  {
+   "cas": "Réponse publique du robot",
+   "attendu": "codes et nombres seuls : ni montant, ni nom de locataire, ni libellé",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "jeu mal formé : famille refusée, aucune ligne écrite, les autres restent",
+  "service_sature": "lecture d'un jeu ratée : rien d'écrit, journal précédent gardé (code lecture-ratee)",
+  "donnee_absente": "jeu absent : famille absente et dite, jamais un loyer ni une charge à zéro"
+ },
+ "avis_avant_code": {
+  "relecteur": "a2f95ac2b4e2c091e",
+  "verdict": "pro",
+  "avis": "Fiche jugée « pro », aucun point grave ; ses remarques sont reprises : solde attendu complet et calculé seulement sur 12 mois enchaînés ; lignes « détail » et « pour mémoire » comptées à part ; déclaration des virements communs à plusieurs lots ; total écrit en partie ; charge de banque élargie aux pièces reliées ; charges d'une autre période réservées ; part privée seulement hors du lot loué seul ; année de la taxe ; appel de fonds courant reconnu par épuisement des mots. La règle comptable a été refusée sur une phrase (solde du 467 à la clôture), réécrite avec son texte, et sera rejugée avant d'être inscrite."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A77h relu « pro » trois fois et envoyé en recette le 23/12/2026 (2cdcc9a3), code de départ de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "nouveau module et api/_compta_journal_lmnp.js : à ce fil ; jeux de faits, dettes-cloture.js, gerants.js : lus seulement ; le fil LMNP a été prévenu le 23/12/2026 des fichiers modifiés ici"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "deux jeux actifs 2025 lus ligne par ligne en base le 23/12/2026 : 12 mois chacun, aucune ligne à prouver, hors section ni sans sens ; libellés, détails et lignes « pour mémoire » vus"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "1) double compte avec la banque ou la fin d'année : montant, bien et date comparés ; 2) gros travaux en charge : jamais écrits ici ; 3) dépôt de garantie en produit : nature lue par liste fermée ; 4) loyer dû mais impayé : réserve, jamais prouvé ; 5) aucun écran ne change"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : les lignes disparaissent du journal au Classement suivant"
+  }
+ }
+}

@@ -1,0 +1,199 @@
+{
+  "lot": "A77j",
+  "objet": "Journal LMNP : loyers, honoraires et dépenses des comptes rendus des gérants contre leur compte 467",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents acbeed2f763106e11, ad8954fa0eb569cdd et abae7c838799685a7",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "2cdcc9a326167f2adb0f1aee13859c2236b49b80",
+  "relu": "c80a7f7aa891f574689bb75b46711758218d6513",
+  "rapport": "docs/lots/LOT-A77j-relecture.md",
+  "rapport_sha256": "0a377ebbc24bf55202a17f5508afa4225cabaaa78856e0b26a3ebf9e13f0393a",
+  "regles_comptables": [
+    "lmnp-gerant-brut"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 77 : écrire dans le journal LMNP les comptes rendus des deux gérants (loyers, dépenses, honoraires), lus dans les faits rangés, contre leur compte intermédiaire",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « loyer lu par ses détails : brut au 706, 467 au débit, dernier jour du mois, à prouver, charges refacturées dites » et tests/compta-lotA77j.test.js, « loyer lu par « pour mémoire » : écrit si la somme est égale ; paiement partiel, deux encaissements, autre mois, nature inconnue : listés » et tests/compta-lotA77j.test.js, « honoraires de gestion et de location, même dans la section des recettes ; TVA avec ses honoraires ; sens inverse gardé » et tests/compta-lotA77d.test.js, « A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; réponse sans montant ni nom ; mêmes sources = rien réécrit ; nouveau jeu = refait » ; règle docs/lots/LOT-A77j-regle.md ; 24 vrais comptes rendus rejoués par le relecteur, aucune ligne perdue"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Loyer, compte rendu qui imprime « Loyer », « Provisions charges », « Taxe ordures ménagères », « Régularisation » en détail puis « Total période »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « loyer lu par ses détails : brut au 706, 467 au débit, dernier jour du mois, à prouver, charges refacturées dites »"
+      },
+      {
+        "cas": "Détail de nature non lue comme un loyer (nettoyage, entretien refacturés au départ du locataire)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « détail de nature non lue : listé seul, le reste du total est écrit, ligne « partagée » ; tout non lu : total listé »"
+      },
+      {
+        "cas": "Total sans détail, ou détails dont la somme diffère du total",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « total sans détail, somme différente, détail en double ou illisible : total listé ; détails sans total : dit »"
+      },
+      {
+        "cas": "Compte rendu dont la ligne de loyer ne porte que le mois et un nom, avec « Pour mémoire : loyer, provisions, révision » le même mois",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « loyer lu par « pour mémoire » : écrit si la somme est égale ; paiement partiel, deux encaissements, autre mois, nature inconnue : listés »"
+      },
+      {
+        "cas": "Deux lignes encaissées pour une même liste « pour mémoire », ou loyer payé en partie",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « loyer lu par « pour mémoire » : écrit si la somme est égale ; paiement partiel, deux encaissements, autre mois, nature inconnue : listés » et tests/compta-lotA77j.test.js, « deux totaux dans un mois : chacun a ses détails ; loyer rendu : sens gardé »"
+      },
+      {
+        "cas": "Loyer rendu ou corrigé : total au débit, détail négatif",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « deux totaux dans un mois : chacun a ses détails ; loyer rendu : sens gardé »"
+      },
+      {
+        "cas": "Honoraires de gestion ; honoraires de location, même imprimés dans la section des recettes ou sans date",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « honoraires de gestion et de location, même dans la section des recettes ; TVA avec ses honoraires ; sens inverse gardé »"
+      },
+      {
+        "cas": "TVA imprimée après des honoraires",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « honoraires de gestion et de location, même dans la section des recettes ; TVA avec ses honoraires ; sens inverse gardé » et tests/compta-lotA77j.test.js, « honoraires liés à des travaux ou à un sinistre, mot inconnu : listés ; TVA d'un autre honoraire ou d'une autre base : listée »"
+      },
+      {
+        "cas": "Assurance des loyers impayés ; frais ou honoraires de déclaration de revenus fonciers",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « assurance des loyers impayés 616120 ; déclaration de revenus fonciers 622600 avec sa réserve »"
+      },
+      {
+        "cas": "Appel de fonds courant de copropriété",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « appel de fonds courant 614000 : aucun mot ne reste ; tout mot de plus, travaux, honoraires travaux : listé »"
+      },
+      {
+        "cas": "Appel de fonds dont le libellé porte travaux, toiture, réfection même abrégée, ravalement, façade, ascenseur",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « appel de fonds courant 614000 : aucun mot ne reste ; tout mot de plus, travaux, honoraires travaux : listé »"
+      },
+      {
+        "cas": "Honoraires sur travaux",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « appel de fonds courant 614000 : aucun mot ne reste ; tout mot de plus, travaux, honoraires travaux : listé » et tests/compta-lotA77j.test.js, « honoraires liés à des travaux ou à un sinistre, mot inconnu : listés ; TVA d'un autre honoraire ou d'une autre base : listée »"
+      },
+      {
+        "cas": "Réparation, douche, chauffe-eau, serrure, plomberie, plaque, diagnostic, matelas, nettoyage, sigle, libellé inconnu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « réparation, achat, sigle, libellé inconnu : listés « nature à lire sur la facture » »"
+      },
+      {
+        "cas": "Taxe foncière et ordures ménagères « payées par vos soins » : débits et crédit du même mois",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « taxe « par vos soins » : compensée si le mois est égal ; année et banque dites ; débits différents du crédit : listées » et tests/compta-lotA77j.test.js, « dépense « par vos soins » qui n'est pas une taxe : listée, jamais compensée »"
+      },
+      {
+        "cas": "Acompte versé par le propriétaire au gérant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « acompte du propriétaire : au 467 par la banque si un seul débit proche, une fois ; sinon listé ; jamais un produit » et tests/compta-lotA77j.test.js, « copropriété ou taxe en banque dont le compte vient de sa règle : vue ; débit du gérant « à prouver » : jamais son acompte »"
+      },
+      {
+        "cas": "Lignes de compte : solde précédent, virement, règlement, report du solde de l'immeuble, solde",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « lignes de compte : jamais écrites ; libellé inconnu listé et attendu non calculé ; « solde précédent » dans la section compte »"
+      },
+      {
+        "cas": "Lignes « détail » et « pour mémoire », jamais contrôlées par un solde",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « loyer lu par ses détails : brut au 706, 467 au débit, dernier jour du mois, à prouver, charges refacturées dites » et tests/compta-lotA77j.test.js, « loyer lu par « pour mémoire » : écrit si la somme est égale ; paiement partiel, deux encaissements, autre mois, nature inconnue : listés »"
+      },
+      {
+        "cas": "Total écrit en partie",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « détail de nature non lue : listé seul, le reste du total est écrit, ligne « partagée » ; tout non lu : total listé »"
+      },
+      {
+        "cas": "Compte rendu dont : solde du début + recettes − dépenses − virements imprimés différent du solde de la fin",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « soldes imprimés : écart du mois, chaîne rompue, mois absent = dit, attendu non calculé »"
+      },
+      {
+        "cas": "Virement de janvier qui règle le solde imprimé avant le premier compte rendu",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « solde attendu du 467 = solde imprimé de fin − début − listées, corrigé des décalages de banque, au centime »"
+      },
+      {
+        "cas": "Gérant dont le virement couvre aussi des lots privés",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « gérant dont le virement couvre d'autres lots : aucun attendu, cause dite ; il est déclaré dans la configuration »"
+      },
+      {
+        "cas": "Dépense du gérant et charge de banque du même montant (débit classé en classe 6 ou relié à une pièce, quel que soit le compte), même bien ou bien non lu, à 45 jours au plus ; ligne sans date : dernier jour de son mois ; ou écriture de charge de fin d'année du même montant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « même montant en banque (charge, ou ligne reliée à une pièce) ou en fin d'année : listé ; autre bien, perso, loin, dotation : écrit »"
+      },
+      {
+        "cas": "Copropriété du bien aussi appelée en banque pour d'autres montants",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « copropriété ou taxe en banque dont le compte vient de sa règle : vue ; débit du gérant « à prouver » : jamais son acompte »"
+      },
+      {
+        "cas": "Virement de gérant classé en recette (706) par une règle de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « virement classé en recette, classement, banque ou pièces non lus, compte absent : famille refusée »"
+      },
+      {
+        "cas": "Mois sans compte rendu, deux comptes rendus d'un mois, ligne non contrôlée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « lignes douteuses : non contrôlée, en double, nulle, sans sens, section ou période inconnue : listées, jamais écrites » et tests/compta-lotA77j.test.js, « soldes imprimés : écart du mois, chaîne rompue, mois absent = dit, attendu non calculé »"
+      },
+      {
+        "cas": "Même fait deux fois ; montant non entier ou nul ; sens inconnu ; période hors de l'exercice ; bien sans compte de loyer unique",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « lignes douteuses : non contrôlée, en double, nulle, sans sens, section ou période inconnue : listées, jamais écrites »"
+      },
+      {
+        "cas": "Encaissé seulement : loyer de décembre impayé, ou loyer de janvier reçu en décembre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « réserves de famille : impayés, avances, autres périodes ; à-nouveaux absents ou dette ouverte ; part privée seulement hors du lot seul »"
+      },
+      {
+        "cas": "À-nouveaux absents, ou créance ou dette ouverte (401, 408, 411, 467)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « réserves de famille : impayés, avances, autres périodes ; à-nouveaux absents ou dette ouverte ; part privée seulement hors du lot seul »"
+      },
+      {
+        "cas": "Bien à part privée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « réserves de famille : impayés, avances, autres périodes ; à-nouveaux absents ou dette ouverte ; part privée seulement hors du lot seul »"
+      },
+      {
+        "cas": "Jeu absent, d'une autre version que le lecteur, illisible, à prouver, hors section, sans sens ou hors colonne",
+        "fait": true,
+        "preuve": "tests/compta-lotA77j.test.js, « jeu absent, illisible, d'une autre version : dit ; à prouver, hors section, sans sens, hors colonne : nombre ; l'autre gérant reste » et tests/compta-lotA77d.test.js, « A77j : jeu changé pendant le passage ou lecture ratée : rien d'écrit ; module en erreur : journal gardé, dit ; lignes reliées à une pièce passées, null si verdicts absents »"
+      },
+      {
+        "cas": "Jeu changé pendant le passage ; mêmes sources au passage suivant",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77j : jeu changé pendant le passage ou lecture ratée : rien d'écrit ; module en erreur : journal gardé, dit ; lignes reliées à une pièce passées, null si verdicts absents » et tests/compta-lotA77d.test.js, « A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; réponse sans montant ni nom ; mêmes sources = rien réécrit ; nouveau jeu = refait »"
+      },
+      {
+        "cas": "Comparaison au FEC du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; réponse sans montant ni nom ; mêmes sources = rien réécrit ; nouveau jeu = refait » ; comparaison au FEC inchangée : tests de la comparaison A77d et A77h toujours réussis, écarts à lire en ligne"
+      },
+      {
+        "cas": "Réponse publique du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; réponse sans montant ni nom ; mêmes sources = rien réécrit ; nouveau jeu = refait » et tests/compta-lotA77j.test.js, « journal : aucune écriture du gérant refusée, débit = crédit, textes et codes publics à jour »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77j.test.js, « jeu absent, illisible, d'une autre version : dit ; à prouver, hors section, sans sens, hors colonne : nombre ; l'autre gérant reste »",
+      "service_sature": "tests/compta-lotA77d.test.js, « A77j : jeu changé pendant le passage ou lecture ratée : rien d'écrit ; module en erreur : journal gardé, dit ; lignes reliées à une pièce passées, null si verdicts absents »",
+      "donnee_absente": "tests/compta-lotA77j.test.js, « jeu absent, illisible, d'une autre version : dit ; à prouver, hors section, sans sens, hors colonne : nombre ; l'autre gérant reste »"
+    },
+    "tests": "Suite entière en trois parties sur c80a7f7a (23/12/2026) : 7 976 réussis, 0 échec, 140 ignorés ; tsc 0 erreur",
+    "retour_arriere": "git revert du lot : les écritures des gérants disparaissent du journal au Classement suivant",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › gerants.familles (état, lignes = écrites + partagées + compensées + déjà au 467 + écartées, nombre et centimes, soldes), plateformes.restes (attendu et egal pour le gérant sans lots privés, cause dite pour l'autre), débit = crédit, soldes de banque inchangés ; base-fec-comptes:2025 : somme des écarts à 0"
+  }
+}

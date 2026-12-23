@@ -1,0 +1,136 @@
+{
+  "lot": "50c-durees-robots",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a0a191ba0e8f01602",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mesure de la durée des robots, aucun chiffre comptable",
+  "fin": {
+    "points": [
+      {
+        "demande": "Écrire la durée maximale des cinq robots de nuit qui n'en ont pas : bilan de nuit, contrôles de nuit, sauvegarde, fiches des pièces, mémoire",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « cinq robots de nuit ont leur plafond » ; config/tableau-pro.json › plafondsRobots"
+      },
+      {
+        "demande": "Corriger la mesure de la durée : elle lit la dernière modification du passage chez GitHub, pas la fin du travail",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « durée lue dans les tâches » ; mesure réelle du 23/12 sur les 8 robots, sans rien modifier : classement 59 min et journal 18 min, au-dessus de 10"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Passage du bilan de nuit du 21/12 : 48 secondes de travail, passage modifié le lendemain soir",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « durée lue dans les tâches »"
+      },
+      {
+        "cas": "Comptes intermédiaires du 21/12 : 42 minutes d'attente en file chez GitHub, 1,4 minute de travail",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « durée lue dans les tâches »"
+      },
+      {
+        "cas": "Bilan de nuit : 0,4 à 0,7 min sur 14 passages",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Contrôles de nuit : 0,2 à 4,3 min",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Mémoire : 0,6 à 2,1 min",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Sauvegarde : 4,5 à 30,0 min (le plus long : lancé à la main)",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Fiches des pièces : 2,2 à 16,5 min",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Passage avec des tâches sautées (« skipped »)",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « durée lue dans les tâches »"
+      },
+      {
+        "cas": "Passage de secours des contrôles de nuit : la tâche principale est sautée (« controles »), le reste dure 1 minute",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « le plus long des passages réussis des 24 h »"
+      },
+      {
+        "cas": "Fiches des pièces : passage de 8 h 23 court après une nuit longue",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « le plus long des passages réussis des 24 h »"
+      },
+      {
+        "cas": "Journal de banque lancé à la main pour une seule société après le passage de nuit",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « le plus long des passages réussis des 24 h »"
+      },
+      {
+        "cas": "Journal de banque : 56 passages réussis en 24 h, le passage long est au 40e rang",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « le plus long des passages réussis des 24 h », passage au 140e rang"
+      },
+      {
+        "cas": "Classement lancé à la main le 22/12 : 58 minutes ; journal : 17,8 minutes ; plafond 10",
+        "fait": true,
+        "preuve": "mesure réelle du 23/12 sur les 8 robots, sans rien modifier : classement 59 min et journal 18 min, au-dessus de 10"
+      },
+      {
+        "cas": "Un seul passage de la fenêtre dont les tâches ne se lisent pas",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « toute lecture manquante est dite »"
+      },
+      {
+        "cas": "Passage plus vieux que 24 h avant le dernier",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « le plus long des passages réussis des 24 h »"
+      },
+      {
+        "cas": "Dernier passage échoué",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « dernier passage échoué = rouge »"
+      },
+      {
+        "cas": "Fiches des pièces : la tâche « fiches » est lancée une fois par société, GitHub la nomme « fiches (lmnp) », « fiches (fci) »",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « durée lue dans les tâches » et essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Tâche principale renommée dans le fichier du robot",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « toute lecture manquante est dite » et essai « cinq robots de nuit ont leur plafond »"
+      },
+      {
+        "cas": "Tâche exécutée sans heure de début ou de fin alors que le passage est terminé",
+        "fait": true,
+        "preuve": "tests/tableau-pro-17.test.js, essai « toute lecture manquante est dite »"
+      },
+      {
+        "cas": "Passage relancé (2e essai)",
+        "fait": false,
+        "raison": "Aucun essai : le code garde la réponse par défaut de l'API (dernier essai seulement), non vérifiée sur un passage réellement relancé."
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/tableau-pro-17.test.js, essai « toute lecture manquante est dite »",
+      "service_sature": "tests/tableau-pro-17.test.js, essai « toute lecture manquante est dite » (API GitHub 404, 503, injoignable)",
+      "donnee_absente": "tests/tableau-pro-17.test.js, essai « dernier passage échoué = rouge » (« aucun passage réussi ») et « toute lecture manquante est dite »"
+    },
+    "tests": "suite complète : 7 977 réussis, 0 échec, 140 sautés ; 5 essais rouges avant le code",
+    "retour_arriere": "git revert du lot ; rien en base",
+    "controle_en_ligne": "mesure réelle déjà faite par l'API GitHub, sans rien modifier ; rien à servir en ligne (script du tableau)"
+  },
+  "base": "f5caae83c50f501423913b723b1420b6cabf427e",
+  "relu": "a456cbab2cb5f7bcde0e40f95dd16e554f91d200",
+  "rapport": "docs/lots/LOT-50c-durees-robots-relecture.md",
+  "rapport_sha256": "41699f38bc619050343efdc05a35a39d44fe69be27a6d91cd428ab1ef5ccb7d7"
+}
