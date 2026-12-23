@@ -14,6 +14,7 @@
 // Fonctions pures, montants en centimes entiers. Aucun montant ni nom dans ce fichier.
 import { cleJeu, cleFin } from '../../api/_faits.js';
 import { activiteDeclaree } from './statut-recettes.js';
+import { ansEnMots } from '../../api/_fiscalite.js';
 
 export const VERSION_STATUT = 'statutbic-v3';
 
@@ -153,7 +154,7 @@ export function jeuStatutBic(an, e, maintenant) {
   const { aProuver: p60, ...deficits } = deficitsLmnp(an, e), { aProuver: p61, ...statut } = statutLoueur(an, e);
   if (statut.statut === 'LMP' && deficits.imputation) p60.push({ sujet: 'déficits', raison: 'déficits non professionnels imputés pour une année professionnelle (BOI-BIC-CHAMP-40-20 § 250)' });
   const contenu = {
-    regle: 'déficits non professionnels par année d\'origine (avis de l\'an passé moins imputation déposée, dix ans) ; statut du loueur : recettes sur le seuil et sur les revenus d\'activité nets du foyer, dépassé si les plateformes déclarées et les recettes lues chez les plateformes et les gérants dépassent toutes deux, non dépassé si la liasse est aussi au plus à la borne ; affiliation : recettes de clientèle de passage sur le seuil, ou loueur professionnel',
+    regle: 'déficits non professionnels par année d\'origine (avis de l\'an passé moins imputation déposée, ' + ansEnMots(e.regle.ansReport) + ') ; statut du loueur : recettes sur le seuil et sur les revenus d\'activité nets du foyer, dépassé si les plateformes déclarées et les recettes lues chez les plateformes et les gérants dépassent toutes deux, non dépassé si la liasse est aussi au plus à la borne ; affiliation : recettes de clientèle de passage sur le seuil, ou loueur professionnel',
     version_code: VERSION_STATUT, regle_fiscale: e.regle, deficits, statut,
     consequence: statut.statut === 'LMP' ? 'année professionnelle : le résultat est professionnel ; les déficits non professionnels antérieurs ne s\'imputent pas sur lui et restent en attente jusqu\'à leur dixième année' : null,
     a_prouver: [...p60, ...p61], compteurs: { deficits: deficits.lignes.length, sans_source: deficits.lignes.filter((x) => !x.source || !x.source.jeu).length, statuts_vides: [statut.statut, statut.affiliation.reponse].filter((x) => !x).length, ecarts: deficits.ecarts.length + (statut.ecart ? 1 : 0), a_prouver: p60.length + p61.length }

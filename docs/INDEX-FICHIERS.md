@@ -107,6 +107,7 @@
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/outils-cloud.sh` | C182 (21/12) : installe CodeGraph et graphify dans une discussion Claude du cloud et fait l'index et la carte du code (demandé par `CLAUDE.md` ; sans effet hors du cloud) |
 | `tests/outils-cloud.test.js` | C182 (21/12) : le script ne fait rien hors du cloud, versions fixées, `CLAUDE.md` le demande, cartes jamais versionnées |
+| `render.yaml` | Lot render-bouton (23/12) : appli de secours chez Render, gratuite, sans clé, créée par le bouton « Deploy to Render » |
 | `scripts/serveur-secours.mjs` | Lot serveur-secours (23/12) : sert l'appli sans Vercel (autre hébergeur ou PC), avec les réécritures et en-têtes de `vercel.json` ; mode d'emploi en tête du fichier |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
@@ -134,6 +135,7 @@
 | `api/_compta_tva_pieces.js` | G4/G5 (15/12) : lecture OneDrive des factures d'achat (fiche + texte, HT + TVA = TTC = relevé) et des factures émises (réglages ventes › dossiers), en mémoire 15 min, échéance 25 s |
 | `api/_mails_envoyes.js` | Mails envoyés de l'année lus une fois (pages de 1 000, 15 s par page), gardés 10 min et partagés par les 4 sociétés pour savoir quel papier a déjà été demandé (06/12, lenteur de nuit) |
 | `api/_lectures_dossiers.js` | 07/12 : dossiers OneDrive suivis rangés l'un dans l'autre lus une seule fois par le parent (lecturesDossiers), résultat de chacun sur 5 niveaux comme une lecture à part (restreindreLecture) ; utilisé par etatGestion (participations : 14 lectures → 7) |
+| `api/_fiscalite.js` | Action 53 (23/12) : lecture d’un taux ou d’un seuil de config/fiscalite.json, en nombre ou en texte (« 23 000 € », « 55 % ») ; valeur absente = erreur qui nomme la règle, au moment du calcul ; aucun taux ni seuil fiscal dans le code (tests/regles-fiscales.test.js, bloquant) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
 | `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents ; déficits LMNP 5GA à 5GJ comparés par année d'origine (06/12) |

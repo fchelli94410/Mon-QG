@@ -15,7 +15,7 @@ import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, decide
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion, verifierLotGestion } from './_gestion.js';
-import { etatPerso, estimerAnnee, anneeEstimee } from './_perso.js';
+import { etatPerso, estimerAnnee, anneeEstimee, SEUIL_RECOUVREMENT_PS } from './_perso.js';
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatSociete } from './_societes_modules.js';
 import { ouvrirMail } from './_outlookpc.js';
@@ -385,7 +385,7 @@ export default avantCoupure(handler, { ms: 290000 }); async function handler(req
     // 04/12 (audit M3) : l'état de la lecture (horsLigne / incomplet / corrections écartées) part avec la réponse, l'écran l'affiche
     const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access'));
     const g = new URL(req.url, 'http://x').searchParams.get('gerant');
-    if (g == null) return send(res, 200, { ...etatPerso(base), ...etat });
+    if (g == null) return send(res, 200, { ...etatPerso(base), ...etat, seuilRecouvrementPS: SEUIL_RECOUVREMENT_PS });
     // 04/12 (audit M5) : montant illisible ou ambigu : refusé avec un message, jamais calculé comme 0 €
     try { return send(res, 200, { ...estimerAnnee(g, anneeEstimee(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
   }

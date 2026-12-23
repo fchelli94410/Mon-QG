@@ -50,7 +50,7 @@
     const S = b.statut;
     h += `<div id="bc-statut"></div>` + ui.H('Loueur professionnel ou non ?', ''); // D107 (K2)
     // D103 (note de forme) : une phrase simple ; le texte du contrôle et la règle (article de loi) repliés
-    const simpleS = S && (S.statut === 'LMNP' ? 'Location meublée non professionnelle.' : S.statut === 'LMP' ? 'Location meublée professionnelle.' : 'Recettes au-dessus de 23 000 € : le statut dépend des autres revenus d’activité du foyer.');
+    const simpleS = S && (S.statut === 'LMNP' ? 'Location meublée non professionnelle.' : S.statut === 'LMP' ? 'Location meublée professionnelle.' : `Recettes au-dessus ${Number.isFinite(S.seuil) ? `de ${S.seuil.toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g, ' ')} €` : 'du seuil'} : le statut dépend des autres revenus d’activité du foyer.`);
     if (!S) h += '<div class="card pad"><div class="s">À vérifier : contrôle non lu (registre illisible ou absent).</div></div>';
     else h += `<div class="card pad"><span class="${S.statut === 'LMNP' ? 'tagg' : S.statut === 'LMP' ? 'tagr' : 'tagv'}">${ui.esc(S.statut)}</span><div class="s" style="margin-top:6px">${simpleS}</div>${S.aConfirmer ? `<div class="s">${ui.esc(S.aConfirmer)}</div>` : ''}<details class="bc-plus"><summary>${CALC}</summary><div class="bc-src">${ui.esc(S.texte)}</div><div class="bc-src">Règle : ${ui.esc(S.regle)}</div></details></div>`;
     const K = b.composants;
@@ -199,13 +199,15 @@
     if (!D || !(D.biens || []).length) h += '<div class="s">À vérifier : appartements non lus.</div>';
     else {
       const cle = `lmnp|${b.an}`;
+      // action 53 : forfaits envoyés par l'API (config/fiscalite.json › plusValueImmo) ; absents = phrase sans chiffre
+      const R = (D.regles && D.regles.particuliers) || {}, pct = (t) => (Number.isFinite(t) ? ` ${String(Math.round(t * 1e6) / 1e4).replace('.', ',')} %` : '');
       h += `<form class="sim" data-simul="${ui.esc(cle)}"><label class="s">Appartement <select name="bien">${D.biens.map((x, i) => `<option value="${i}">${ui.esc(x.bien)}</option>`).join('')}</select></label>`
         + '<label class="s">Prix de vente (€) <input name="prix" inputmode="decimal" required></label>'
         + '<label class="s">Date de vente <input name="vente" type="date" required></label>'
         + '<label class="s">Date d’achat (acte) <input name="achat" type="date"></label>'
         + '<label class="s">Prix d’achat (€) <input name="prixAchat" inputmode="decimal" placeholder="vide = prix lu sur l’acte"></label>'
-        + '<label class="s">Frais d’achat réels (€, sinon forfait 7,5 %) <input name="frais" inputmode="decimal"></label>'
-        + '<label class="s">Travaux non déduits (€, sinon forfait 15 % après 5 ans) <input name="travaux" inputmode="decimal"></label>'
+        + '<label class="s">Frais d’achat réels (€, sinon forfait' + pct(R.forfaitFraisAchat) + ') <input name="frais" inputmode="decimal"></label>'
+        + '<label class="s">Travaux non déduits (€, sinon forfait' + pct(R.forfaitTravaux) + (Number.isFinite(R.forfaitTravauxApresAns) ? ` après ${R.forfaitTravauxApresAns} ans` : '') + ') <input name="travaux" inputmode="decimal"></label>'
         + '<label class="s">Amortissements déduits du logement seul (€) <input name="deduits" inputmode="decimal" placeholder="vide = cumul lu, mobilier compris"></label>'
         + '<button type="submit" class="btn">Simuler</button></form>'
         + `<div data-simul-res="${ui.esc(cle)}"></div>`
