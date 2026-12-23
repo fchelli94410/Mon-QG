@@ -66,11 +66,11 @@ test('E48K-1 : compteurs = classerCases sur les jeux lus ; somme = cases de la l
   assert.deepEqual(od.lignes, [{ compte: '627000', debit: 300, credit: 0 }, { compte: '606000', debit: 0, credit: 300 }]);
   // pièce = nom lu de la fiche ; nom vide = null (jamais composé) ; ligne de banque lue
   const cj = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CJ, jeuDemande: r.jeu }));
-  assert.deepEqual(cj.ecritures[0].pieces, [{ doc: DOC, nom: 'Releve mars.pdf' }]);
+  assert.deepEqual(cj.ecritures[0].pieces, [{ doc: DOC, nom: 'Releve mars.pdf', fiche: true }]);
   assert.equal(cj.ecritures[0].banque.date, `${AN}-03-14`);
   const cc = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CC, jeuDemande: r.jeu }));
   assert.equal(cc.ecritures[0].banque, null, 'calcul : aucune ligne de banque');
-  assert.deepEqual(cc.ecritures[0].pieces, [{ doc: DOC2, nom: null }]);
+  assert.deepEqual(cc.ecritures[0].pieces, [{ doc: DOC2, nom: null, fiche: true }]);
 });
 
 test('E48K-11 : lot e48-carte-3 : case à prouver au calcul avec ses écritures ; raisons sans empreinte ; vue d\'une case = même calcul ; jeu lu une fois', async () => {
@@ -226,12 +226,12 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   const dj = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, { ...deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d, caseDemandee: CJ, jeuDemande: r.jeu }));
   const hc = V.carteCases({ ...r, _detail: { [CJ]: { ecritures: dj.ecritures } } }, ui, new Set([K]));
   assert.match(hc, /Banque : ligne du 14\/03/);
-  assert.match(hc, /Pièce : Releve mars\.pdf/);
+  assert.match(hc, new RegExp(`Pièce : <a class="cp-p" href="/api/compta-etat\\?s=soc&amp;an=${AN}&amp;vue=piece-doc&amp;doc=${encodeURIComponent(DOC)}" target="_blank" rel="noopener">Releve mars\\.pdf</a>`), 'lot e48-carte-4 : pièce lue = lien vers le fichier, année de la liasse lue');
   assert.match(h, /par calcul<\/span>/);
   const dc = /** @type {any} */ (await etatCasesProuvees('soc', AN + 1, { ...deps({ an: AN, journal: { ecritures: [ECR[0], ECR[1], ECR[2]], preuves_lignes: true } }).d, caseDemandee: CC, jeuDemande: r.jeu }));
   const KC = `soc|${AN}|${CC}`, hcc = V.carteCases({ ...r, _detail: { [CC]: { ecritures: dc.ecritures } } }, ui, new Set([KC]));
   assert.match(hcc, /Sans banque par nature/);
-  assert.match(hcc, /nom non lu \(facture-y-v1\)/);
+  assert.match(hcc, />ouvrir le document<\/a>/, 'fiche sans nom lu : lien « ouvrir le document »');
   assert.match(h, new RegExp(`class="pap-plus cp-plus"[^>]*><summary>Voir les ${r.compte.a_prouver} cases à prouver`));
   // pannes et absences : dites, jamais de compteur
   assert.match(V.carteCases({ erreur: 'La base répond trop lentement.', detail: 'base 503 timeout', an: AN }, ui), /cp-err">La base répond trop lentement\.</);
@@ -276,4 +276,86 @@ test('E48K-9 : sans écriture : montant de l\'appli null ou non nul = à prouver
   const i1 = deps(); /** @type {any} */ (i1.d.faits).jeuActif = async (/** @type {string} */ rb) => (rb.startsWith('liasse-appli') ? { cle: 'jeu:liasse-appli-soc:L', valeur: { sources: {} } } : null);
   const i = /** @type {any} */ (await etatCasesProuvees('soc', AN, i1.d)); assert.equal(i.statut_http, 500); assert.match(i.detail, /jeu sans cases/); assert.match(i.erreur, /passage réussi du robot/);
   const jx = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps({ journal: { preuves_lignes: true } }).d)); assert.equal(jx.statut_http, 500); assert.match(jx.detail, /journal illisible/);
+});
+
+// ---- lot e48-carte-4 : ouvrir la pièce (fiche docs/lancements/LOT-e48-carte-4.json) ----
+import { lienPieceDoc, PHRASES_PIECE, pageErreur } from '../api/_compta_piece_doc.js';
+const ID = 'ABC123!456';
+/** @param {any} o */
+function dp(o = {}) {
+  /** @type {string[]} */ const urls = [];
+  const fiche = o.fiche === undefined ? { nom: 'Releve mars.pdf', sources: [ID] } : o.fiche;
+  return { urls, d: {
+    estSociete: (/** @type {string} */ s) => s === 'soc',
+    faits: o.faits === undefined ? { jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => { if (o.baseErr) throw new Error('base 503'); return r === 'journal-soc' && a === AN ? { cle: 'jeu:journal-soc:J', valeur: { ecritures: ECR } } : null; } } : o.faits,
+    lireCles: async (/** @type {string[]} */ c) => new Map(fiche ? c.map((k) => [k, fiche]) : []),
+    jeton: o.jeton || (async () => 'jeton-x'),
+    fetch: /** @type {any} */ (async (/** @type {string} */ u) => { urls.push(u); if (o.lent) throw new Error('The operation was aborted due to timeout'); const st = o.status ?? 200;
+      return { status: st, ok: st < 300, json: async () => (o.json !== undefined ? o.json : { webUrl: 'https://onedrive.example/x', name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/21.Soc/Banque%20et%20releves' } }) }; })
+  } };
+}
+const Q = (/** @type {any} */ x = {}) => ({ s: 'soc', an: AN, doc: DOC, ...x });
+
+test('E48K-12 : pièce citée par le journal de la société et de l\'année, fiche et lien lus = redirection vers OneDrive ; identifiant jamais composé', async () => {
+  const { d, urls } = dp();
+  assert.deepEqual(await lienPieceDoc(Q(), d), { url: 'https://onedrive.example/x' });
+  assert.equal(urls.length, 1); assert.ok(urls[0].startsWith(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(ID)}?`));
+  assert.match(urls[0], /\$select=webUrl,name,parentReference/);
+  const dd = dp(); assert.ok('url' in await lienPieceDoc(Q({ doc: DOC2 }), dd.d), 'document cité par une OD (preuve d\'une ligne) : lien aussi');
+});
+
+test('E48K-13 : refus sans appel à Microsoft : société, clé, année, document non cité, fiche ou identifiant absents', async () => {
+  /** @param {any} q @param {any} o @param {string} code */
+  const refuse = async (q, o, code) => { const { d, urls } = dp(o); const r = /** @type {any} */ (await lienPieceDoc(Q(q), d)); assert.equal(r.code, code, JSON.stringify(q)); assert.equal(r.statut, PHRASES_PIECE[code][0]); assert.equal(urls.length, 0); assert.ok(!('url' in r)); };
+  await refuse({ s: 'lmnp' }, {}, 'societe');
+  await refuse({ s: 'perso' }, {}, 'societe');
+  await refuse({ doc: 'doc:xyz' }, {}, 'cle');
+  await refuse({ doc: DOC + '/../x' }, {}, 'cle');
+  await refuse({ an: NaN }, {}, 'cle');
+  await refuse({ an: AN + 1 }, {}, 'non_cite');
+  await refuse({ doc: 'doc:' + 'd'.repeat(64) + ':autre-v1' }, {}, 'non_cite');
+  await refuse({}, { fiche: null }, 'sans_fiche');
+  await refuse({}, { fiche: { nom: 'x.pdf' } }, 'sans_id');
+  await refuse({}, { fiche: { nom: 'x.pdf', sources: ['/21.Soc/x.pdf'] } }, 'sans_id');
+  await refuse({}, { fiche: { nom: 'x.pdf', sources: ['a/b'] } }, 'sans_id');
+  await refuse({}, { fiche: { nom: 'x.pdf', sources: [''] } }, 'sans_id');
+  await refuse({}, { faits: null }, 'base');
+  await refuse({}, { baseErr: true }, 'base');
+  await refuse({}, { fiche: { nom: 'Bail locataire.pdf', sources: [ID] } }, 'protege');
+});
+
+test('E48K-14 : réponses de Microsoft : 404 = plus dans OneDrive ; 401/403/jeton = à reconnecter ; 429, 5xx, délai = réessayer ; lien ou dossier illisibles = aucun lien', async () => {
+  /** @param {any} o @param {string} code */
+  const r = async (o, code) => { const x = /** @type {any} */ (await lienPieceDoc(Q(), dp(o).d)); assert.equal(x.code, code, JSON.stringify(o)); assert.ok(!('url' in x)); return x; };
+  await r({ status: 404 }, 'supprime');
+  await r({ status: 401 }, 'reconnecter');
+  await r({ status: 403 }, 'reconnecter');
+  await r({ status: 429 }, 'onedrive');
+  await r({ status: 503 }, 'onedrive');
+  await r({ lent: true }, 'onedrive');
+  await r({ jeton: async () => null }, 'reconnecter');
+  await r({ jeton: async () => { throw Object.assign(new Error('x'), { reconnect: true }); } }, 'reconnecter');
+  await r({ jeton: async () => { throw new Error('réseau'); } }, 'onedrive');
+  await r({ json: { name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/a' } } }, 'sans_id');
+  await r({ json: { webUrl: 'http://x', name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/a' } } }, 'sans_id');
+  await r({ json: { webUrl: 'javascript:alert(1)', name: 'Releve mars.pdf', parentReference: { path: '/drive/root:/a' } } }, 'sans_id');
+  await r({ json: null }, 'protege');
+  // papier de locataire : dossier réel lu par Microsoft (chemin encodé, espaces compris), nom banal
+  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: { path: '/drive/root:/11.LMNP/Locataires/Dossier%20locataire' } } }, 'protege');
+  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: {} } }, 'protege');
+  await r({ json: { webUrl: 'https://onedrive.example/x', name: 'scan 12.pdf', parentReference: { path: '/drive/root:/%E0%A4%A' } } }, 'protege');
+  for (const k of Object.keys(PHRASES_PIECE)) assert.doesNotMatch(PHRASES_PIECE[k][1], /Graph|jeton|token|[0-9a-f]{16}/i);
+  assert.equal(pageErreur('<b>x</b>').includes('<b>x</b>'), false);
+});
+
+test('E48K-15 : carte : aucun lien pour une pièce sans fiche ; route branchée en lecture seule ; montée des versions', async () => {
+  const r = /** @type {any} */ (await etatCasesProuvees('soc', AN, deps().d));
+  const ca = /** @type {any} */ (await etatCasesProuvees('soc', AN, { ...deps().d, caseDemandee: CA, jeuDemande: r.jeu }));
+  const h = V.carteCases({ ...r, _detail: { [CA]: { ecritures: ca.ecritures } } }, ui, new Set([`soc|${AN}|${CA}`]));
+  assert.match(h, /nom non lu \(z-v1\)/); assert.doesNotMatch(h, new RegExp(encodeURIComponent(ABS)));
+  const et = readFileSync(new URL('../api/_compta_etat.js', import.meta.url), 'utf8');
+  assert.match(et, /vue'\) === 'piece-doc'/); assert.match(et, /req\.method !== 'GET'/); assert.match(et, /Location', r\.url/);
+  const html = readFileSync(new URL('../public/compta.html', import.meta.url), 'utf8');
+  assert.match(html, /compta-accueil\.js\?v=42/); assert.match(html, /compta\.css\?v=40/);
+  assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /qg-v316/);
 });

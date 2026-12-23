@@ -366,7 +366,9 @@
     const ligneE = (e) => {
       const lignes = (e.lignes || []).map((y) => `<div>${ui.esc(y.compte)} · <b>${ui.esc(sens(y))}</b></div>`).join('');
       const banque = e.banque ? `Banque : ligne du ${ui.esc(jm(e.banque.date))}${sens(e.banque) ? ` · ${ui.esc(sens(e.banque))}` : ''}` : (e.etat === 'calcul' ? 'Sans banque par nature (calcul)' : '');
-      const pieces = (e.pieces || []).map((p) => (p.nom ? ui.esc(p.nom) : `nom non lu (${ui.esc(String(p.doc).split(':')[2] || 'document')})`));
+      // lot e48-carte-4 : pièce dont la fiche existe = lien vers le fichier (nouvel onglet), sur l'année de la liasse lue
+      const lien = (p, t) => `<a class="cp-p" href="${ui.esc(`/api/compta-etat?s=${encodeURIComponent(c.entite)}&an=${encodeURIComponent(c.an_liasse)}&vue=piece-doc&doc=${encodeURIComponent(p.doc)}`)}" target="_blank" rel="noopener">${t}</a>`;
+      const pieces = (e.pieces || []).map((p) => (p.fiche ? lien(p, p.nom ? ui.esc(p.nom) : 'ouvrir le document') : p.nom ? ui.esc(p.nom) : `nom non lu (${ui.esc(String(p.doc).split(':')[2] || 'document')})`));
       const sous = [banque, pieces.length ? `Pièce${pieces.length > 1 ? 's' : ''} : ${pieces.join(' ; ')}` : '', e.etat === 'a-prouver' && e.raison ? `À prouver : ${ui.esc(e.raison)}` : ''].filter(Boolean).join(' · ');
       return `<div class="cp-e"><div><b>${ui.esc(jm(e.date))}</b> · ${ui.esc(e.lib || '')}</div>${lignes}${sous ? `<div class="s">${sous}</div>` : ''}</div>`;
     };

@@ -149,7 +149,7 @@ async function lireCasesProuvees(s, an, d) {
         return { date: x.date || null, lib: x.lib || null, etat: k.etat, raison: sansEmpreinte(k.raison, noms),
           lignes: (x.lignes || []).filter((/** @type {any} */ y) => c._comptes.has(String(y.compte))).map((/** @type {any} */ y) => ({ compte: String(y.compte), debit: y.debit || 0, credit: y.credit || 0 })),
           banque: b ? { date: x.date || null, compte: String(b.compte), debit: b.debit || 0, credit: b.credit || 0 } : null,
-          pieces: k.pieces.map((p) => ({ doc: p, nom: noms.get(p) || null })) };
+          pieces: k.pieces.map((p) => ({ doc: p, nom: noms.get(p) || null, fiche: fiches.has(p) })) }; // fiche = lien possible (lot e48-carte-4)
       });
       return { ...base, ...sortie(c), ecritures, montants: 'centimes (lignes du journal de l\'appli)' };
     }
