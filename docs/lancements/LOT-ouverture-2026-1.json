@@ -1,0 +1,150 @@
+{
+  "lot": "ouverture-2026-1",
+  "demande": [
+    "Étape 66 : à-nouveaux LMNP du 1er janvier 2026 = bilan 2025 déposé, sans retouche (PCG art. 112-2 ; CGI art. 38-4 bis)",
+    "Chaque compte au 01/01/2026 = clôture 2025 déposée, au centime",
+    "Chaque correction de l'étape 64 = une écriture 2026 datée et sourcée, ou une déclaration 2025 rectificative, jamais dans les à-nouveaux ; un test le bloque"
+  ],
+  "existant": "compta/faits/journal.js › aNouveauxDuFec (moteur commun : clôture par compte et tiers, résultat en 120 ou 129) ; compta/preuves/a-nouveaux.js › aNouveauxLmnp (compare des lignes d'ouverture à la page 2033-A et au FEC de l'an dernier, liste fermée des raisons) ; api/_compta_journal_lmnp.js › aNouveaux (ouverture du journal, même moteur) ; api/_compta_liasse_juge.js (plaquette et accusé de dépôt rangés : base-juge-liasse, base-juge-accuse, lecteur de l'accusé). Aucune ouverture 2026 n'est calculée ni comparée au bilan déposé : la liasse ne se calcule qu'avec le FEC de l'exercice. Cherché dans docs/INDEX-FICHIERS.md, docs/PLAN-RECONSTRUCTION.md et par grep",
+  "preuve_de_fin": "Après le passage 2025 du robot « Classement » : clé base-ouverture:2026 avec chaque compte de bilan du FEC 2025 (nombre égal, total débit = total crédit) ; chaque case du bilan 2033-A déposé égale à l'euro ; accusé de dépôt accepté et même plaquette ; le journal du robot le dit en nombres seulement ; un 2e passage dit « déjà rangé » ; aucune case de la liasse 2025 changée",
+  "cas_reels": [
+    {
+      "cas": "Passage normal : FEC 2025 rangé en faits, plaquette 2025 et accusé de dépôt rangés",
+      "attendu": "ouverture 2026 = une ligne par compte (et tiers) de bilan au solde non nul, datée du 01/01/2026, plus le résultat 2025 en 120000 ou 129000 ; débit = crédit ; cases de détail 2033-A égales à l'euro ; statut « egal-depose », jamais « prouvé »"
+    },
+    {
+      "cas": "Résultat 2025 négatif, et exploitant individuel (compte 108, débiteur ou créditeur)",
+      "attendu": "résultat ouvert en 129 au débit, avant toute affectation ; son virement au compte de l'exploitant est une écriture 2026 à part ; cases 120 et 136 comparées avec leur signe : « (1 234) » et « -1 234 » lus négatifs ; « - 1 234 » (espace) = case illisible, jamais un positif",
+      "piege": true
+    },
+    {
+      "cas": "Résultat d'une année antérieure resté au compte 12x à la clôture",
+      "attendu": "lignes gardées telles quelles (deux lignes 12x possibles) ; case 136 = somme du bloc 12 ; dit par le code « resultat-anterieur-non-affecte » ; aucune affectation faite par le programme",
+      "piege": true
+    },
+    {
+      "cas": "Compte soldé à la clôture (compte d'attente, résultat 2024 déjà viré)",
+      "attendu": "absent de l'ouverture, aucune ligne à zéro",
+      "piege": true
+    },
+    {
+      "cas": "Comptes de charges et de produits",
+      "attendu": "jamais ouverts : seulement dans le résultat ; un compte de classe 6 ou 7 ajouté à l'ouverture = refus"
+    },
+    {
+      "cas": "Correction trouvée à l'étape 64 (doublon, oubli, frais en trop du cabinet sur 2025)",
+      "attendu": "la fonction ne reçoit ni correction ni configuration de correction ; refus par comparaison stricte des lignes à aNouveauxDuFec ; tests des pièges : montant changé, 129 mis en 120, paire équilibrée ajoutée sur un même compte, tiers changé, compte 6 ou 7 ajouté, ligne retirée, ligne en double, date changée ; code « ouverture-retouchee », rien rangé",
+      "piege": true
+    },
+    {
+      "cas": "Compte de bilan sans case dans la 2033-A (règle absente)",
+      "attendu": "code « compte-sans-case », statut « a-prouver », jamais « egal-depose »",
+      "piege": true
+    },
+    {
+      "cas": "Compte 512 absent du bilan du cabinet, alors que l'appli suit 5 comptes de banque",
+      "attendu": "aucune trésorerie ajoutée ; dit à part : tresorerie_au_bilan false ; si un compte de classe 5 existe, sa case est comparée comme les autres et le code « tresorerie-sans-banque » est dit : la banque n'est pas le juge ici",
+      "piege": true
+    },
+    {
+      "cas": "Arrondis : liasse en euros, FEC en centimes, plusieurs comptes dans une case",
+      "attendu": "somme en centimes puis arrondi par case (classer), jamais somme d'arrondis ; un écart d'un euro reste un écart ; totaux hors comparaison, déjà réglé en config",
+      "piege": true
+    },
+    {
+      "cas": "Plaquette plus récente que celle rangée, ou accusé d'un dépôt postérieur à la plaquette",
+      "attendu": "plus_recentes non vide, ou date de dépôt après la date de la plaquette = code « bilan-depose-remplace », statut « a-prouver » ; dépôt antérieur, illisible ou négatif = « depot-non-prouve » ; dates comparées comme des dates ; limite dite : deux versions du même jour ne se distinguent pas, l'accusé ne porte aucun montant",
+      "piege": true
+    },
+    {
+      "cas": "Déclaration 2025 rectificative",
+      "attendu": "nouvelle ouverture seulement quand FEC, plaquette et accusé rectifiés sont tous rangés ; avant : une case différente ou « bilan-depose-remplace » empêche « egal-depose »",
+      "piege": true
+    },
+    {
+      "cas": "FEC et plaquette de versions différentes",
+      "attendu": "une case différente = statut « ecart », code « ecart-bilan-depose » et le nom de la case en base ; écart bloquant pour le robot",
+      "piege": true
+    },
+    {
+      "cas": "FEC de N : ses propres à-nouveaux, et années voisines",
+      "attendu": "les lignes d'ouverture de N restent dans la clôture ; un FEC N sans aucune ligne d'un journal d'ouverture = code « fec-sans-a-nouveaux », statut « a-prouver » ; le FEC N+1 n'est jamais lu ni comparé",
+      "piege": true
+    },
+    {
+      "cas": "Ouverture du journal 2026 (lot A77d) et ouverture rangée ici",
+      "attendu": "même moteur, mêmes faits : un test compare les lignes à la sortie de aNouveauxDuFec sur les faits du même jeu, comptes seuls ; les passages 512 et 108 du 01/01 faits par le journal n'en font pas partie"
+    },
+    {
+      "cas": "Deuxième passage sans changement",
+      "attendu": "empreinte des sources (jeu du FEC, sha de la plaquette, plus_recentes, sha de l'accusé, date de dépôt, liasse_is.json, fin-lmnp.json, versions) et du résultat identiques = « déjà rangé », rien écrit"
+    },
+    {
+      "cas": "Source disparue ou devenue illisible après un « egal-depose »",
+      "attendu": "l'ancien résultat est remplacé par l'erreur et ses sources : jamais un ancien « egal-depose » gardé",
+      "piege": true
+    },
+    {
+      "cas": "Autre année (FEC de l'exercice pas encore là)",
+      "attendu": "« fec-absent » dit, non bloquant ; année reçue en paramètre, aucune année fixe dans le code",
+      "piege": true
+    },
+    {
+      "cas": "Plaquette ou accusé non confirmé dans ce passage du robot (OneDrive en échec, PDF remplacé puis mal lu)",
+      "attendu": "code « juge-non-confirme », statut « a-prouver », jamais « egal-depose » sur une ancienne page",
+      "piege": true
+    },
+    {
+      "cas": "Jeu du FEC déclaré mais introuvable en base, à côté d'une vraie panne de lecture",
+      "attendu": "jeu introuvable = « fec-illisible », l'erreur remplace l'ancien résultat ; panne de lecture = « lecture-ratee », ancien résultat gardé",
+      "piege": true
+    },
+    {
+      "cas": "FEC déjà clôturé (classes 6 et 7 soldées, résultat déjà au compte 12)",
+      "attendu": "ouverture = lignes 12 telles quelles, aucun résultat ajouté, pas de code « resultat-anterieur-non-affecte »",
+      "piege": true
+    },
+    {
+      "cas": "Signe moins isolé, séparé du montant par plusieurs espaces dans la 2033-A",
+      "attendu": "case du passif touchée = « case-illisible », jamais lue positive",
+      "piege": true
+    },
+    {
+      "cas": "Écritures 2026 qui corrigent 2025",
+      "attendu": "ce lot les interdit dans l'ouverture et n'en crée aucune : leur création, datée et sourcée, reste à faire quand l'étape 64 en donne une (dit dans la fiche de fin)"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "FEC : nombre de faits différent du jeu, montant non entier, compte, date ou élément illisible, ligne datée hors de l'exercice, total débit différent du total crédit = code « fec-illisible », aucune ligne d'ouverture rangée, l'erreur remplace l'ancien résultat, ÉCART bloquant. Case 2033-A illisible = « a-prouver », code « case-illisible » ; jamais lue comme zéro",
+    "service_sature": "lecture de la base en échec = { ok: false, code: « lecture-ratee » }, rien écrit, ancien résultat inchangé ; porte refusée = « ecriture-refusee » ; écriture ratée ou non relue = « ecriture-ratee » ; ÉCART bloquant ; aucun nouvel essai en boucle dans l'op",
+    "donnee_absente": "FEC absent = « fec-absent » ; page 2033-A absente = « bilan-depose-absent », cases non comparées ; accusé absent = « depot-non-prouve » ; statut « a-prouver », jamais « egal-depose »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (2e avis, 23/12/2026, sans lien avec l'auteur ; le 1er avis, d'un autre agent, était « non »)",
+    "verdict": "pro",
+    "avis": "Aucun grave ; les quatre défauts du premier refus (preuve par le même moteur, FEC déséquilibré accepté, ancien résultat gardé, compte sans case invisible) sont corrigés dans la fiche, vérifié par des essais fictifs. Remarques moyennes reprises ensuite comme cas : juge non confirmé dans le passage, jeu du FEC introuvable distinct d'une panne, contrôle strict sur les lignes relues en base, centime contre le FEC seulement, périmètre compte sans tiers, écritures correctives non créées ici ; faibles reprises : signe isolé, compte avec espaces, au moins une case jugée, date de l'accusé convertie, FEC déjà clôturé"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "FEC 2025 rangé en faits (jeu fec:2025 actif), plaquette et accusé 2025 rangés par le robot « Classement » ; liasse 2025 déposée, accusé lu positif (base-liasse:2025 › accuse.ok)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "deux modules nouveaux ; quelques lignes ajoutées dans api/compta.js, api/_compta_acces.js, compta/preuves/charger.mjs et compta/preuves/classement.mjs ; fil du journal LMNP prévenu le 23/12/2026"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "essai en lecture seule du 23/12/2026 sur la vraie base : six cases du bilan déposé (028, 030, 120, 136, 156, 166) égales à l'euro, par familles de comptes ; l'essai sur toutes les cases de détail avec classer se fait avec le module, avant la mise en ligne"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "lecture de la base par clés exactes, une petite clé écrite ; aucune donnée existante changée ; journal public sans montant, compte ni nom ; sortie de a-nouveaux.js pour 2025 inchangée (tests existants)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; la clé base-ouverture:2026 n'est lue par aucun autre calcul"
+    }
+  },
+  "methode": "N = exercice clos (paramètre an). Lus par clé exacte : jeuActif('fec', N) et tous ses faits ; base-juge-liasse:N › pages['2033-A'] (jamais base-juge-liasse-prec:N, qui est N-1) ; base-juge-accuse:N relu par lectureDuJuge (jamais base-liasse:N, calculée). Écrit : base-ouverture:N+1. Module pur compta/preuves/ouverture-suivante.js : 1) contrôle du FEC ligne par ligne (lireLigneFec) ; 2) ouverture = aNouveauxDuFec ; 3) refus strict : comparaison ligne à ligne (compte exact, tiers, débit, crédit, date, nombre) à aNouveauxDuFec, jamais aNouveauxLmnp qui fond 120 et 129 ; 4) cases de la 2033-A par aNouveauxLmnp, sans le FEC (fecPrec null : sinon même moteur des deux côtés, fausse preuve) et sans les tiers (déjà jugés au point 3), donc aucun 2e calcul des cases. Statuts : « egal-depose » = toutes les cases de détail lues et égales, aucun compte sans case, accusé accepté, aucune plaquette plus récente ; « ecart » = au moins une case différente ; sinon « a-prouver » avec ses codes. « egal-depose » dit « copie fidèle du bilan déposé », jamais « prouvé ». Robot : écart, FEC illisible, ouverture retouchée, lecture ou écriture ratée = ÉCART bloquant ; document absent = dit, non bloquant ; après le 2e avis : le refus strict est une fonction exportée, appliquée aux lignes RELUES dans base-ouverture:N+1 contre une ouverture refaite depuis les faits, liste contre liste (deux lignes 129000 possibles) ; le robot transmet à l'op si la plaquette et l'accusé ont été confirmés dans ce passage ; périmètre écrit : « compte » quand le FEC rangé ne porte pas de tiers ; « au centime » = contre le FEC, « à l'euro et par case » = contre le bilan déposé, nombre de cases à plusieurs comptes rangé ; « egal-depose » exige au moins une case jugée ; compte nettoyé (lireLigneFec) avant le moteur, exception = « fec-illisible »"
+}
