@@ -1,0 +1,129 @@
+{
+ "lot": "C3-2-a0",
+ "demande": [
+  "Coordinateur, 23/12/2026, action 42 : le serveur doit distinguer « dossier OneDrive introuvable » de « dossier vide »",
+  "Petit lot à part, sans écriture en base ; 2025 jugé comme avant : mêmes écarts, même code de sortie"
+ ],
+ "existant": "api/_compta_journal.js › enfants rend une liste vide sur un 404 ; dossierExiste existe mais demande un appel de plus ; api/_compta_intermediaires.js › listerPiecesBiens distingue déjà (erreur comptée pour l'année jugée) ; les FEC d'entité et les avis aussi (lot annee-en-cours-1). Restent deux listes : listerReleves (op=releves : « Journal de banque », « Classement », relevés en faits) et listerPieces (op=pieces : « Comptes intermédiaires », factures, gérants, plateformes)",
+ "methode": "Une seule lecture nouvelle, lireDossier, rend { trouve, fichiers } avec les mêmes appels qu'aujourd'hui ; enfants devient lireDossier().fichiers : mêmes listes pour ses autres usages (documents, FEC, avis, pièces des nuits et d'entité), sauf deux réponses anormales qui deviennent des erreurs, voir « pannes » (ils listent avant d'écrire). La ligne des robots vient d'une fonction pure, testée. « Classement » lit aussi op=releves : il ignore le champ et n'écrit aucune ligne. Hors lot : sousDossiers garde les mêmes défauts. listerReleves et listerPieces ajoutent à chaque compte ou source « introuvables », une liste de mots parmi annee, suivante, precedente, dossier ; champ toujours présent. Les robots « Journal de banque » et « Comptes intermédiaires » écrivent une ligne d'information, jamais comptée. Juger ces dossiers = lot suivant (C3-2-a1). Écartés : un appel dossierExiste par dossier (deux fois plus d'appels, lecture non simultanée) ; une erreur dès qu'un dossier manque (rendrait rouges des années où un compte n'existait pas).",
+ "preuve_de_fin": "Tests avec un faux OneDrive : introuvable, vide, plein, refus, page suivante perdue, pour les deux listes ; mêmes comptes et fichiers qu'avant hors du champ nouveau ; même nombre d'appels. Puis la nuit suivante, sans lancement à la main : la ligne « dossiers OneDrive » est au journal des deux robots, et le texte et le nombre des écarts et le code de sortie de 2025 sont ceux de la nuit d'avant ou s'expliquent par un autre lot. FCI et Chelsy, pas jugés la nuit : preuve par les tests",
+ "cas_reels": [
+  {
+   "cas": "Dossiers de l'année et de l'année suivante présents et remplis",
+   "attendu": "listes identiques à aujourd'hui, introuvables vide, ligne « dossiers OneDrive : tous trouvés »",
+   "piege": false
+  },
+  {
+   "cas": "Dossier de l'année présent mais vide (OneDrive répond 200, aucun fichier)",
+   "attendu": "liste vide, introuvables vide",
+   "piege": true
+  },
+  {
+   "cas": "Dossier de l'année introuvable (404), renommé ou déplacé",
+   "attendu": "liste vide, introuvables contient « annee »",
+   "piege": true
+  },
+  {
+   "cas": "Dossier de l'année suivante pas encore créé, en cours d'année",
+   "attendu": "introuvables contient « suivante » : un fait dit, pas un jugement, jamais compté dans ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Dossier de l'année précédente d'une source introuvable",
+   "attendu": "introuvables contient « precedente »",
+   "piege": true
+  },
+  {
+   "cas": "Un seul des deux dossiers introuvable, l'autre rempli",
+   "attendu": "les fichiers de l'autre restent listés, seul le manquant est dit",
+   "piege": true
+  },
+  {
+   "cas": "Compte pas encore ouvert ou déjà fermé cette année-là",
+   "attendu": "dossier dit introuvable, sans jugement : les dates du compte se regardent au lot suivant",
+   "piege": true
+  },
+  {
+   "cas": "Compte sans sous-dossier d'année (config annees: false), dossier unique introuvable",
+   "attendu": "introuvables contient « dossier »",
+   "piege": true
+  },
+  {
+   "cas": "Compte sans sous-dossier d'année, dossier présent sans relevé de l'année",
+   "attendu": "introuvables vide",
+   "piege": true
+  },
+  {
+   "cas": "Export cumulé (un seul fichier pris dans deux années), un des deux dossiers introuvable",
+   "attendu": "même fichier choisi qu'avant, dossier manquant dit : annee ou suivante",
+   "piege": true
+  },
+  {
+   "cas": "Dossier rempli de fichiers qui ne suivent pas le nom attendu",
+   "attendu": "liste vide, introuvables vide : le dossier existe ; le mauvais nom n'est pas traité ici",
+   "piege": true
+  },
+  {
+   "cas": "Racine entière introuvable (dossier parent renommé)",
+   "attendu": "chaque dossier du compte est dit introuvable, aucun n'est dit vide",
+   "piege": true
+  },
+  {
+   "cas": "Société (FCI, Chelsy) : même liste op=releves",
+   "attendu": "même champ, mêmes règles",
+   "piege": false
+  },
+  {
+   "cas": "Autres usages de enfants : documents, FEC, avis, pièces des nuits, pièces d'entité",
+   "attendu": "mêmes listes ; liste vide sur un 404 de la première page ; erreur sur une réponse anormale",
+   "piege": false
+  },
+  {
+   "cas": "Usages de listerReleves et listerPieces qui rangent en base (relevés, gérants, factures, plateformes en faits)",
+   "attendu": "ils ne lisent que les listes de fichiers : rien de nouveau n'est écrit en base, un test le montre",
+   "piege": true
+  },
+  {
+   "cas": "Robot plus récent que l'appli en ligne : le champ manque dans la réponse",
+   "attendu": "ligne « dossiers OneDrive : non vérifiés », jamais « tous trouvés »",
+   "piege": true
+  },
+  {
+   "cas": "Journal public du robot",
+   "attendu": "la ligne ne porte que les identifiants de comptes ou de sources déjà écrits au journal, et les mots année, année suivante, année précédente : ni chemin, ni nom, ni montant",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse 200 sans liste « value » : erreur, jamais « vide » (aujourd'hui lue comme vide) ; JSON tronqué : erreur comme aujourd'hui, mais au texte fixe (« réponse illisible »), pour qu'aucun nom de fichier n'arrive au journal public ; 404 sur une page suivante : erreur, jamais une liste coupée rendue comme entière (aujourd'hui rendue telle quelle)",
+  "service_sature": "429, 5xx ou coupure : erreur comme aujourd'hui, jamais « introuvable »",
+  "donnee_absente": "404 sur la première page : liste vide et dossier dit introuvable"
+ },
+ "avis_avant_code": {
+  "relecteur": "a2f67563bbfe5d1ec",
+  "verdict": "pro",
+  "avis": "Pro, aucun grave : méthode faisable et la plus simple, sans appel de plus ; les rangements en faits ne lisent que les listes de fichiers, rien de nouveau en base ; 2025 jugé comme avant si la ligne n'est pas comptée. Demandés avant le commit et écrits dans la fiche : texte d'erreur fixe sur un JSON illisible, deux réponses anormales en erreur pour tous les usages de enfants, « Classement » ignore le champ, preuve de FCI et Chelsy par tests, ligne dans une fonction pure"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot annee-en-cours-1 (dossierExiste, année en cours) en ligne ; ce lot ne dépend de rien d'autre"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "pull requests ouvertes regardées le 23/12/2026 : seule la 143 touche charger.mjs, ailleurs dans le fichier ; aucune ne touche api/_compta_journal.js, api/_compta_intermediaires.js ni intermediaires.mjs ; fils LMNP, FCI et Chelsy prévenus"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "faux OneDrive pour les tests ; aucune lecture lourde ni écriture en base ; aucun appel OneDrive de plus en ligne"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "deux réponses anormales deviennent des erreurs pour tous les usages de enfants : panne dite au lieu d'une liste fausse, testée aussi sur un autre usage ; tout le reste garde la même sortie, tests existants relancés"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : champ et ligne ajoutés seulement, rien en base à défaire"
+  }
+ }
+}
