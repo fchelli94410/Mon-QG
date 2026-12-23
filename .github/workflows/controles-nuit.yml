@@ -54,7 +54,9 @@ jobs:
     needs: deja
     if: ${{ needs.deja.outputs.passe != '1' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35 # pire cas compté par tests/reprise-robots.test.js
+    timeout-minutes: 37 # pire cas compté par tests/reprise-robots.test.js
+    env:
+      QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - uses: actions/checkout@v4
       - name: Contrôle du contrôle (V8), tirage du mois tracé, alerte du mois si pas bon
@@ -138,19 +140,29 @@ jobs:
           mkdir -p controle
           bash scripts/lire-qg.sh --delai 30 --budget 120 --chemin '/api/home?op=garde&quoi=definitions' > controle/fonctions.json
           node scripts/comparer-fonctions.mjs controle/fonctions.json
+      - name: Garder les causes, chiffrées
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ./.github/actions/causes
   # 17/12 (D398) : le robot prévient lui-même l'écran (alerte rouge) ou ferme l'alerte : le robot de surveillance (workflow_run)
   # ne s'est pas lancé après les passages programmés des 16 et 17/12 (le passage réussi du 17/12 à 4 h 14 UTC n'a rien fermé).
   prevenir:
     needs: [deja, controles]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 7
+    env:
+      QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - name: Copier scripts/ (la reprise partagée, scripts/lire-qg.sh)
         uses: actions/checkout@v4
         continue-on-error: true # copie ratée : l'étape d'alerte a son appel direct de secours
         with:
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            config
+            .github/actions
           persist-credentials: false
       - name: Alerte rouge à l'écran si un job a échoué, sinon alerte fermée
         env:
@@ -170,3 +182,8 @@ jobs:
           if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}" > /dev/null
           else JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             curl -sS --fail -o /dev/null --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
+      - name: Garder les causes, chiffrées
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ./.github/actions/causes

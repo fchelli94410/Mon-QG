@@ -99,7 +99,7 @@ test('contrôle de bout en bout : raté si une étape échoue ou ne tient plus d
   const pire = attente + essais * verifs * maxT(/verifier\(\) \{[^\n]*--max-time (\d+)/) + (essais - 1) * maxT(/\[ \$ok = 1 \] && break; sleep (\d+)/)
     + parties * maxT(/--budget (\d+) --chemin "\/api\/home\?op=garde&quoi=controle&partie/) + maxT(/--budget (\d+) --data-urlencode "op=garde" --data-urlencode "quoi=retabli"/); // 22/12 : temps total de scripts/lire-qg.sh
   assert.equal(verifs, 6); assert.equal(essais, 3);
-  assert.ok(maxT(/timeout-minutes: (\d+)\n    steps:[\s\S]*?- name: Vérifier l'appli en ligne/) * 60 >= pire, `délai du job ≥ pire cas (${pire} s)`);
+  assert.ok(maxT(/timeout-minutes: (\d+)\n(?: {4}env:\n(?: {6}.*\n)+)? {4}steps:[\s\S]*?- name: Vérifier l'appli en ligne/) * 60 >= pire, `délai du job ≥ pire cas (${pire} s)`);
   // 3e relecture : jamais deux contrôles après mise en ligne en même temps
   assert.match(job, /concurrency:\n\s+group: mise-en-ligne\n\s+cancel-in-progress: false/);
   // une partie par étape lourde : le robot de nuit appelle exactement toutes les parties ; partie inconnue = ratée

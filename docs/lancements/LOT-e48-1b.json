@@ -1,0 +1,67 @@
+{
+  "lot": "e48-1b",
+  "demande": [
+    "prends en attendant l'étape 48 : écran « X justes sur Y » par entité et par année, un clic sur un chiffre montre la ligne de banque et la pièce.",
+    "Ce lot (suite du lot e48-1, relu « pro » deux fois, deux relectures au plus par lot donc lot à part) : faire passer les deux tests bloquants que la suite complète a refusés sur la page /justes : (1) inventaire de l'action 67, la page gardée chargeait public/compta.css, marqué « refaite » ; (2) règle 13 du plan, la page n'a ni le bandeau « Anciens chiffres, non prouvés » ni sa place dans la liste des exceptions"
+  ],
+  "existant": "tests/inventaire.test.js (action 67 : un fichier gardé ne charge pas un fichier « refaite » ; config/inventaire.json : public/compta.css = refaite) ; tests/plan-reconstruction.test.js (règle 13 : chaque page porte le bandeau, sauf la liste « sans » avec la raison : a-toi, compta-reglages, papiers-a-valider…) ; public/justes.html du lot e48-1 (lien vers compta.css, styles .card, .row, .charge, .err). Lu par grep dans la sortie de npm test (2 échecs sur 7 692).",
+  "preuve_de_fin": "public/justes.html ne charge plus compta.css : les règles utilisées recopiées dans sa balise style (remise à zéro globale *{box-sizing:border-box;margin:0;padding:0}, .card, .row et .row:first-child, les deux règles .charge, .err), rendu identique (test d'écran E48-E1 vert, 390 et 1440 px) ; tests/plan-reconstruction.test.js : « justes » ajouté à la liste des exceptions avec sa raison (la page montre les statuts et montants des jeux de la reconstruction, montants non tous prouvés et dits comme tels, jamais l'ancien registre) ; npm test complet à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Page /justes ouverte après le changement : mêmes cartes, lignes et messages",
+      "attendu": "test d'écran E48-E1 vert en 390 et 1440 px ; rien ne dépasse ; cibles d'au moins 24 px",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "compta.css refaite plus tard (action 67) : la page /justes ne doit pas en dépendre",
+      "attendu": "aucun lien vers compta.css ; le test de l'inventaire passe",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Bandeau « Anciens chiffres, non prouvés » sur /justes",
+      "attendu": "pas de bandeau : la page ne montre aucun ancien chiffre, seulement les statuts et montants des jeux de la reconstruction (montants à prouver dits comme tels, « juste » = statut du dernier calcul) ; exception écrite avec cette raison dans le test",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "styles et texte seulement ; aucun montant, nom ni compte",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : aucun changement de lecture ni de réponse, la page garde ses messages du lot e48-1",
+    "service_sature": "sans objet : aucun appel ajouté ; attente de 20 s du lot e48-1 inchangée",
+    "donnee_absente": "sans objet : styles recopiés dans la page, aucune feuille externe à charger"
+  },
+  "avis_avant_code": {
+    "relecteur": "a8e1b2399cb5934ee (agent sonnet indépendant)",
+    "verdict": "pro",
+    "avis": "Exception au bandeau justifiée : la page montre les statuts et montants des jeux de la reconstruction, jamais l'ancien registre ; la raison doit citer les montants, non tous prouvés. Retirer compta.css impose de recopier aussi la remise à zéro globale, .row:first-child et les deux règles .charge, sinon le rendu change. FAIBLE : aucun test ne rattraperait un ancien chiffre ajouté plus tard sur /justes."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot e48-1 relu « pro » deux fois (43d8563, 94906e9), sur la même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "public/justes.html (nouveau, ce fil) ; tests/plan-reconstruction.test.js : aucune branche distante ouverte ne le change (vérifié avant le code)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "sans objet : styles et liste d'exceptions"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aspect de la page : test d'écran ; liste d'exceptions : la raison est écrite, un ancien chiffre ajouté plus tard sur /justes serait à revoir"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code"
+    }
+  }
+}

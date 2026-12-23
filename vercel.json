@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "buildCommand": "node scripts/reglages-prives.mjs || echo \"réglages privés : échec du script\"",
   "outputDirectory": "public",
   "headers": [
     {
@@ -89,6 +90,10 @@
     {
       "source": "/compta",
       "destination": "/compta.html"
+    },
+    {
+      "source": "/justes",
+      "destination": "/justes.html"
     },
     {
       "source": "/reglages-compta",
