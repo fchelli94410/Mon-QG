@@ -808,8 +808,8 @@
     }
   },
   "impots_taxes": {
-    "version": "impots-1",
-    "regle": "Case 244 (impôts et taxes) depuis les avis : un avis de l'exercice (montant retrouvé dans son texte, OCR compris), relié à ses débits de l'exercice dont la somme est égale à l'avis au centime ; taxe foncière = avec son bien, cotisation foncière des entreprises (reconnue par la règle du débit) = en entier, montant = net à payer. Charge de l'exercice de mise en recouvrement (CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et 40) ; majoration et pénalité jamais déduites (CGI art. 39, 2). Tout le reste est listé à prouver avec une raison de la liste fermée ; la case n'est prouvée que si rien ne reste et si les relevés sont complets. Le FEC du cabinet sert seulement à comparer.",
+    "version": "impots-2",
+    "regle": "Case 244 (impôts et taxes) depuis les avis : un avis de l'exercice (montant retrouvé dans son texte, OCR compris), relié à ses débits de l'exercice dont la somme est égale à l'avis au centime ; taxe foncière = avec son bien, cotisation foncière des entreprises (reconnue par la règle du débit) = en entier, montant = net à payer. Charge de l'exercice de mise en recouvrement (CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et 40) ; majoration et pénalité jamais déduites (CGI art. 39, 2). Un avis pour plusieurs lots dont un seul est loué meublé : avis entier × part du lot, prouvée pour l'exercice seulement (règle lmnp-part-fonciere-lot). Tout le reste est listé à prouver avec une raison de la liste fermée ; la case n'est prouvée que si rien ne reste et si les relevés sont complets. Le FEC du cabinet sert seulement à comparer.",
     "natures": {
       "tf": "fonciere",
       "cfe": "cfe",
@@ -822,8 +822,15 @@
     },
     "biens_a_part": {
       "montevrain": {
-        "raison": "un seul avis pour plusieurs lots dont un seul est en location meublée : part du lot à prouver par la valeur locative de chaque local (espace « Biens immobiliers » du site des impôts)",
-        "part": null
+        "raison": "un seul avis pour plusieurs lots dont un seul est en location meublée : part du lot = sa valeur locative / total de l'avis, écrite année par année (« parts ») avec ses pièces ; année absente = à prouver",
+        "parts": {
+          "2025": {
+            "num": 587,
+            "den": 1718,
+            "source": "règle lmnp-part-fonciere-lot, pièces de 2025 : valeur locative brute du local sur l'avis de taxe d'habitation / 2 × les bases des deux lignes de l'avis de taxe foncière ; lien entre le local et le lot 76 écrit sur la fiche du bien (impots.gouv). Contrôlé à la lecture : même rapport cotisations / base sur les deux lignes, à l'arrondi à l'euro près ; un seul local sur l'avis d'habitation ; les autres lots de l'avis foncier ne sont pas en location meublée ; loué les douze mois. Exacte à moins d'un euro près (bases arrondies)",
+            "lu_le": "2026-12-23"
+          }
+        }
       }
     },
     "raisons": {
