@@ -163,7 +163,18 @@ jobs:
             config
             .github/actions
           persist-credentials: false
+      # 24/12/2026 (lot secours-suit) : Vercel coupé (402) = le secours est contrôlé à sa place. Sans la sortie « coupe=1 » (programme absent
+      # ou planté, Vercel qui répond), le contrôle ordinaire tourne comme avant.
+      - name: Vercel coupé, contrôler l'appli de secours
+        id: secours
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/secours.mjs --controler && exit 0
+          if grep -qs '^coupe=1' "$GITHUB_OUTPUT"; then exit 1; fi
+          echo "secours pas contrôlé : contrôle ordinaire"
       - name: Vérifier l'appli en ligne
+        if: ${{ !cancelled() && steps.secours.outputs.coupe != '1' }}
         env:
           GH_TOKEN: ${{ github.token }}
           DEPOT: ${{ github.repository }}
