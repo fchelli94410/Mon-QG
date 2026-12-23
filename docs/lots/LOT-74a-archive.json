@@ -1,7 +1,7 @@
 {
   "lot": "74a-archive",
   "auteur": "fil « Mettre la référence compta dans le dépôt »",
-  "relecteur": "agents indépendants a12f11ce0d88d431f puis aa4427ac2fe62317c",
+  "relecteur": "agents indépendants a12f11ce0d88d431f, aa4427ac2fe62317c, a01bc8f9fc4b6b122",
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : aucun chiffre ni choix comptable ; la durée de conservation vient de l'action 74 de la feuille de route (C. com. L123-22, LPF L102 B)",
@@ -130,12 +130,12 @@
       "service_sature": "tests/archive-pieces.test.js, essai 74a-9, contenus inventés et 74a-10 ter (attente suivie)",
       "donnee_absente": "tests/archive-pieces.test.js, essai 74a-11, contenus inventés"
     },
-    "tests": "suite complète le 23/12 : 7 610 réussis, 0 échec, 140 sautés (données chiffrées sans clé sur ce poste) ; types et style sans erreur",
+    "tests": "suite complète le 23/12 : 7 668 réussis, 0 échec, 140 sautés (données chiffrées sans clé sur ce poste) ; types et style sans erreur",
     "retour_arriere": "git revert du lot ; aucune copie n'est supprimée, garder alors la règle du nom",
     "controle_en_ligne": "lancer le robot « Archive des pièces » sur 2025 : journal « copies relues justes 219 sur 219, 0 écart » ; recompter les empreintes distinctes en SQL ; relancer une fois : aucune copie de plus"
   },
   "base": "12f00c1eb2f142e9c8610f35953b45227b7f344a",
-  "relu": "584fdd73a76cb0d86fdee5a6b209ed725e3290dd",
+  "relu": "e169e71ff6ca1278045eececcde9f9622487af3f",
   "rapport": "docs/lots/LOT-74a-archive-relecture.md",
-  "rapport_sha256": "8b10e5b67465d2dcfebe0fa330fa3af9f22516904f7b398fd59e956b04b14d7b"
+  "rapport_sha256": "f69375cb20160a78b64cd6a14d33a136178321f02262293bdf359e25f59b52de"
 }
