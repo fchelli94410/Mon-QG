@@ -2,6 +2,7 @@
 // entrées (figer, elements, proprietes) et écarts entre un résultat fourni et son recalcul (ecartsAuRecalcul). Aucune raison ici :
 // toutes les raisons restent produites par acquisitions.js (liste fermée config ↔ code). Logique identique au lot A-5a-2a2d.
 import { types, isDeepStrictEqual } from 'node:util';
+import { dateOk } from './ligne-fec.js';
 
 /**
  * Copie figée d'une valeur (relecture 1, FAIBLE) : chaque champ lu UNE fois par son descripteur ; seuls les tableaux et objets
@@ -59,4 +60,13 @@ export function ecartsAuRecalcul(x, att) {
   parCle(x.comptes, att.comptes, 'comptes', (k) => `compte ${k}`);
   if (!err.length && !isDeepStrictEqual(x, att)) err.push('résultat différent du recalcul (ordre)');
   return err;
+}
+
+/** lot A23d : ligne sans date dont seul le mois est imprimé (AAAA-MM) : hors fenêtre si aucun jour du mois n'est dans la fenêtre comptée
+ * depuis dateRef ; mois ou date illisible = hors fenêtre @param {any} dateRef @param {any} mois @param {{ avant: number, apres: number }} f */
+export function moisHorsFenetre(dateRef, mois, f) {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(mois ?? ''));
+  if (!m || !dateOk(dateRef)) return true;
+  const jours = (/** @type {number} */ t) => (t - Date.parse(dateRef)) / 864e5;
+  return jours(Date.UTC(+m[1], +m[2], 0)) < -f.avant || jours(Date.UTC(+m[1], +m[2] - 1, 1)) > f.apres;
 }

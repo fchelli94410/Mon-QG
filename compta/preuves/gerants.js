@@ -28,7 +28,7 @@
 import { motsDuVendeur, net, TYPES_DEPENSE, libellesVendeurs } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 
-export const VERSION_GERANTS = 'gerants-3';
+export const VERSION_GERANTS = 'gerants-4';
 // relecture du lot 26 : noms de métier, jamais seuls la preuve d'un vendeur (en plus des mots de métier du lot 23)
 export const METIERS = new Set(['peinture', 'peintre', 'plomberie', 'plombier', 'electricite', 'electricien', 'menage', 'nettoyage', 'chauffage', 'chauffagiste',
   'serrurerie', 'serrurier', 'entretien', 'depannage', 'cuisine', 'cuisines', 'menuiserie', 'menuisier', 'carrelage', 'carreleur', 'maconnerie', 'macon',
@@ -167,6 +167,25 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     const rivale = ls.length === 1 && libres.some((x) => x.cle !== k && !res.has(x.cle) && x.montant === ls[0].montant && !(periodes && periodes.get(x.cle)) && /** @type {any[]} */ (cands.get(x.cle)).includes(ls[0]));
     if (ls.length === 1 && prisPeriode.get(ls[0].fait) === 1 && !rivale) poser(p, ls, 'gerant-1:periode');
   }
+  // lot A23d (règle 4) : « acompte facture … » et « solde facture … » d'un même gérant et d'un même bien, au même objet, sans nom de vendeur :
+  // la somme = la pièce au centime, un mot de l'objet écrit dans la remarque de la pièce ; une seule paire et une seule pièce possibles
+  const EXCLUS = new Set(['facture', 'factures', 'acompte', 'accompte', 'solde']);
+  const objetDe = (/** @type {any} */ l) => { const m = /^ (ac?compte|solde) (.*\bfacture\b.*) $/.exec(l.lib); return m ? { solde: m[1] === 'solde', objet: m[2].trim() } : null; };
+  const versements = lignes.map((l) => ({ l, o: objetDe(l) })).filter((x) => x.o && !utilisee(x.l));
+  /** @type {{ p: any, ls: any[] }[]} */ const paires = [];
+  for (const p of libres) {
+    if (res.has(p.cle)) continue;
+    const b = cle(p.bien || p.bien_du_dossier), mots = new Set(net(p.remarque || '').split(' '));
+    const vs = versements.filter((x) => x.l.b === b && dansFenetre(x.l, p) && /** @type {any} */ (x.o).objet.split(' ').some((/** @type {string} */ m) => mots.has(m) && !EXCLUS.has(m) && motDistinctif(m, nomsBiens)));
+    for (const v of vs) {
+      const memes = vs.filter((x) => x.l.source === v.l.source && /** @type {any} */ (x.o).objet === /** @type {any} */ (v.o).objet);
+      if (/** @type {any} */ (v.o).solde || memes.length !== 2) continue;
+      const s = memes.find((x) => /** @type {any} */ (x.o).solde);
+      if (s && v.l.montant + s.l.montant === p.montant) paires.push({ p, ls: [v.l, s.l] });
+    }
+  }
+  const autrePiece = (/** @type {any} */ l, /** @type {any} */ p) => libres.some((q) => q !== p && /** @type {any[]} */ (cands.get(q.cle)).includes(l));
+  for (const x of paires) if (!x.ls.some((l) => autrePiece(l, x.p)) && paires.filter((y) => y.p === x.p || y.ls.some((l) => x.ls.includes(l))).length === 1) poser(x.p, x.ls, 'gerant-1:acompte-solde');
   // lot 27 : pièces d'un même fichier (2 au moins, même vendeur, même bien, aucune encore reliée) payées par une seule ligne à leur somme
   /** @type {Map<string, any[]>} */ const parFichier = new Map();
   for (const p of libres) if (p.fichier && !res.has(p.cle)) parFichier.set(p.fichier, [...(parFichier.get(p.fichier) || []), p]);

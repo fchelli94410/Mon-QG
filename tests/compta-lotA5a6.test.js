@@ -22,8 +22,8 @@ const L = (/** @type {string} */ cle, /** @type {string} */ ecriture, /** @type 
   ({ cle, journal, date, compte, libelle, debit, credit, ecriture });
 
 test('A-5a-6 : version et règles écrites en config, avec leur source', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-19');
-  assert.equal(CFG.version, 'acquisitions-19');
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-20');
+  assert.equal(CFG.version, 'acquisitions-20');
   assert.deepEqual(CFG.abreviations_noms, { st: 'saint', ste: 'sainte' });
   assert.match(CFG.abreviations_noms_source, /OQLF|Office québécois/);
   assert.match(CFG.bien_ecriture_source, /même écriture/);

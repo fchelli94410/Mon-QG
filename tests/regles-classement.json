@@ -98,6 +98,7 @@
   {"famille": "raisons-liens", "id": "mensuel", "fichier": "tests/compta-lot17.test.js", "test": "relecture : une seule pièce, deux lignes du vendeur sur la période : reliée à la seule ligne de sa fenêtre −10/+35"},
   {"famille": "raisons-liens", "id": "gerant-1:ligne", "fichier": "tests/compta-lot26.test.js", "test": "lot 26 : une ligne du compte rendu au montant, vendeur dans le libellé : payée par le gérant"},
   {"famille": "raisons-liens", "id": "gerant-1:acomptes", "fichier": "tests/compta-lot26.test.js", "test": "lot 26 : acompte + solde du même vendeur = montant"},
+  {"famille": "raisons-liens", "id": "gerant-1:acompte-solde", "fichier": "tests/compta-lotA23d.test.js", "test": "A23d règle 4 : acompte et solde du même objet, sans nom de vendeur, somme au centime = reliés"},
   {"famille": "raisons-liens", "id": "gerant-1:periode", "fichier": "tests/compta-lot35.test.js", "test": "lot 35 : même période sur la pièce et sur la ligne du gérant : départage deux appels de même montant"},
   {"famille": "raisons-liens", "id": "gerant-1:fichier", "fichier": "tests/compta-lot27.test.js", "test": "lot 27 : pièces d’un même fichier payées ensemble en une ligne (somme exacte, une seule ligne possible)"},
   {"famille": "raisons-liens", "id": "gerant-1:lot", "fichier": "tests/compta-lot27.test.js", "test": "lot 27 : appel commun à plusieurs lots : la part du lot du gérant, au mois écrit sur la ligne, est reliée"},
