@@ -262,7 +262,8 @@ export function robotsDuJour({ auj = aujourdhuiParis(), config = CONFIG(), rattr
   // relecture du 06/12 : rattrapage seulement si le robot n'a eu AUCUN passage réussi (bilan envoyé par envoyerBilan, date de
   // Paris) depuis le passage prévu ; le jour même (et la fenêtre Cleerz) il tourne toujours. Bilans illisibles (null, 3e relecture) :
   // une seule relance par passage prévu (le lendemain de la fin de sa fenêtre), jamais 3 ; robots/agenda-du-jour.mjs le signale.
-  const reussiDepuis = (robot, passage) => { const b = bilans && bilans[robot]; return !!(b && b.reussi && aujourdhuiParis(new Date(b.reussi)) >= passage); };
+  // D482 : un essai allé jusqu'au bout sans document, refusé ou arrêté par un code n'est pas rattrapé non plus (une connexion, pas trois)
+  const reussiDepuis = (robot, passage) => { const b = bilans && bilans[robot]; return !!b && [b.reussi, b.traite].some((d) => d && aujourdhuiParis(new Date(d)) >= passage); };
   const garder = (robot, passage, finFenetre) => auj <= finFenetre || (bilans ? !reussiDepuis(robot, passage) : auj === plus(finFenetre, 1));
   for (const x of documentsCollecte(config)) {
     const m = /^robot:([a-z]+)$/.exec(String(x.doc.collecte || ''));

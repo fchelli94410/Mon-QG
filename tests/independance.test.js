@@ -92,7 +92,7 @@ const ENTREES_COMPTA = {
     'feuille.js', 'gestion.html', 'gestion.js', 'liasse-is.js', 'ou-trouver.js', 'perso.html', 'perso.js', 'sites.html', 'sites.js',
     'societe.html'].map((n) => [`public/${n}`, R])),
   'robots/depenses.mjs': 'robot des dépenses des sociétés', 'robots/ohm.mjs': 'robot des factures d’énergie', 'robots/releves_lecture.mjs': 'lecture des relevés bancaires',
-  'robots/sites.mjs': 'robots des sites de factures', 'scripts/export-compta.mjs': X, 'scripts/mesure-rapprochement.mjs': P, 'scripts/plan-b.mjs': D,
+  'robots/sites.mjs': 'robots des sites de factures', 'robots/passage-sites.mjs': 'moteur des robots des sites de factures', 'scripts/export-compta.mjs': X, 'scripts/mesure-rapprochement.mjs': P, 'scripts/plan-b.mjs': D,
   'scripts/tableau-sites-excel.py': 'tableau des sites de factures',
   '.github/workflows/lmnp-pointage.yml': 'pointage bancaire', '.github/workflows/pieces.yml': 'fiches des pièces compta', '.github/workflows/controles-nuit.yml': 'contrôles de la compta de nuit',
   'robots/pieces-lent.mjs': `${P}, voie lente du robot pieces.yml`,

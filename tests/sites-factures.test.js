@@ -399,7 +399,8 @@ test('D207 : RED en pause partout (robot du PC, passage en fenêtre neuve, robot
   assert.doesNotMatch(lire('pc/passage-sites.bat'), /redsfr/);
   const robot = lire('robots/sites.mjs');
   assert.match(robot, /redsfr: \{ login: '[^']+', enPause: /);
-  assert.ok(robot.indexOf('if (fiche.enPause)') > 0 && robot.indexOf('if (fiche.enPause)') < robot.indexOf('await comptesDuCoffre(site)'), 'pause lue avant les accès');
+  const moteur = lire('robots/passage-sites.mjs'); // D482 : moteur sorti de sites.mjs
+  assert.ok(moteur.indexOf('if (fiche.enPause)') > 0 && moteur.indexOf('if (fiche.enPause)') < moteur.indexOf('await comptesDuCoffre(site)'), 'pause lue avant les accès');
 });
 
 test('D283 : ordre des sites figé : les demandes « À toi de faire » disent « tape 27 » dans ranger-mot-de-passe ; un nouveau site se met à la fin', () => {

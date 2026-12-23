@@ -33,7 +33,7 @@ import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : 
 import { prendreCragr } from './banque-cragr.mjs'; // D209
 import { sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { bookingDemande, prendreBooking } from './site-booking.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures } from './telecharger.mjs'; // D206
-import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
+import { finDeCompte } from '../api/_collecte_voyants.js'; import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const INDEX = path.join(os.homedir(), 'IndexDocs');
@@ -639,7 +639,7 @@ async function passerLesSites() {
       }
       // D94 : espaces d'une même banque sur la même page : rien n'est téléchargé tant que le bon espace n'est pas prouvé (jamais les relevés d'un compte sous un autre)
       else if (['seul', 'deja'].includes(r.resultat) && s.clavierVirtuel) { if (!s.titulaire && !prendre) b.erreur = 'connecté ; téléchargement des relevés pas encore fait par le robot (espace à prouver sur la page)'; if (b.erreur) log(`[${s.id}] ${b.erreur}`); }
-      else if (['seul', 'deja'].includes(r.resultat) && !s.telephone && s.id !== 'booking') await telecharger(page, s, b, fin);
+      else if (['seul', 'deja'].includes(r.resultat) && !s.telephone && s.id !== 'booking') { await telecharger(page, s, b, fin); if (!b.erreur && !prendre && !s.titulaire && (b.erreur = finDeCompte({ ranges: b.pris, deja: b.deja }))) { b.etat = 'erreur'; log(`[${s.id}] ${b.erreur}`); } } // D482 : connecté sans aucun document pris ni reconnu = erreur
       // D209 : Crédit Agricole, au téléchargement comme au passage (une seule connexion par jour) : titulaire prouvé sur chaque document, liste fixe, 25 min au plus
       const prise = { log, pris, jour: JOUR, an: (process.argv.find((a) => a.startsWith('--an=')) || '').slice(5), sortie: SORTIE, liste: CONF.listeBanque, prive: reglesPrivees(), onedrive: racineOneDrive(), garder: () => garderPris() };
       if (r.resultat === 'seul' && s.titulaire) await prendreCragr(page, s, b, Date.now() + 25 * 60000, prise);

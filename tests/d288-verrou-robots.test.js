@@ -35,9 +35,9 @@ test('D288 : avis AXA dont la date est à la fin du nom = trouvé', async () => 
   assert.equal((await verrou('axa', '2026-12-16', dossier({ ...o, 'Arles|2026': [] }))).ouvrir, true);
 });
 
-test('D288 : bouton « Tester » de Franck = ouvert ; robots/sites.mjs appelle le verrou avant de lire les accès', async () => {
+test('D288 : bouton « Tester » de Franck = ouvert ; le robot appelle le verrou avant de lire les accès', async () => {
   assert.equal((await verrou('orange', '2026-12-16', dossier({}), true)).ouvrir, true);
-  const t = fs.readFileSync(new URL('../robots/sites.mjs', import.meta.url), 'utf8');
+  const t = fs.readFileSync(new URL('../robots/passage-sites.mjs', import.meta.url), 'utf8');
   assert.ok(t.indexOf('await verrou(') > 0 && t.indexOf('await verrou(') < t.indexOf('await comptesDuCoffre('));
 });
 

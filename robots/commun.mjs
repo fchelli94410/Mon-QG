@@ -49,12 +49,17 @@ export function moisDe(texte) {
 export async function comptesDuCoffre(site) {
   const r = await fetch(`${QG}?op=lmnp-identifiants&site=${site}`, { headers: { Authorization: 'Bearer ' + await jeton() } });
   if (!r.ok) throw new Error('Mon QG (accès) ' + r.status);
-  return (await r.json()).comptes || [];
+  const d = await r.json();
+  if (d.erreur) throw new Error('Mon QG (accès) ' + d.erreur); // D482 : coffre illisible n'est pas « aucun accès »
+  return d.comptes || [];
 }
 
-// Bilan de fin de passage, affiché dans l'onglet « Collecte » de l'outil LMNP (jamais bloquant)
+// Bilan de fin de passage, affiché dans l'onglet « Collecte » de l'outil LMNP (jamais bloquant) ; rend faux si Mon QG ne l'a pas enregistré (D482)
 export async function envoyerBilan(site, b) {
   try {
-    await fetch(`${QG}?op=lmnp-robot-bilan`, { method: 'POST', headers: { Authorization: 'Bearer ' + await jeton(), 'Content-Type': 'application/json' }, body: JSON.stringify({ site, an: new Date().getFullYear(), ...b }) });
-  } catch (e) { log('bilan non envoyé : ' + e.message); }
+    const r = await fetch(`${QG}?op=lmnp-robot-bilan`, { method: 'POST', headers: { Authorization: 'Bearer ' + await jeton(), 'Content-Type': 'application/json' }, body: JSON.stringify({ site, an: new Date().getFullYear(), ...b }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) throw new Error(`Mon QG ${r.status} ${d.erreur || d.error || ''}`);
+    return true;
+  } catch (e) { log('bilan non envoyé : ' + e.message); return false; }
 }

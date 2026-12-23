@@ -64,7 +64,9 @@ export async function enregistrerCoffre(site, comptes) {
     if (!id) { const garde = anciens.find((a) => a.bien === bien); if (garde) propres.push(garde); continue; } // champ laissé vide : on garde l'ancien compte
     if (!mdp) mdp = (anciens.find((a) => a.bien === bien && a.identifiant === id) || {}).motdepasse || '';
     if (!mdp) continue; // identifiant pré-rempli sans mot de passe : bien ignoré
-    propres.push({ bien, identifiant: id, motdepasse: mdp, le: new Date().toISOString().slice(0, 10) });
+    // D482 : « saisi » = instant où ce mot de passe a été tapé (gardé si le champ est resté vide) : un refus d'avant ne bloque plus
+    const avant = anciens.find((a) => a.bien === bien && a.identifiant === id) || {}, maintenant = new Date().toISOString();
+    propres.push({ bien, identifiant: id, motdepasse: mdp, le: maintenant.slice(0, 10), saisi: c.motdepasse ? maintenant : avant.saisi || avant.le });
   }
   L.coffre[site] = propres;
   const code = { rich_text: morceaux(chiffre(L.coffre)), language: 'plain text' };
@@ -77,5 +79,5 @@ export async function enregistrerCoffre(site, comptes) {
 export async function comptesPourRobot(site) {
   const { coffre, illisible } = await ligne();
   if (illisible) return { erreur: ILLISIBLE, comptes: [] };
-  return { comptes: (coffre[site] || []).map(({ bien, identifiant, motdepasse }) => ({ bien, identifiant, motdepasse })) };
+  return { comptes: (coffre[site] || []).map(({ bien, identifiant, motdepasse, saisi, le }) => ({ bien, identifiant, motdepasse, saisi: saisi || le || '' })) };
 }

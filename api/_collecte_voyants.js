@@ -72,16 +72,39 @@ export async function voyantRobot(workflow, runs, tachesDe, maintenant = Date.no
  */
 export async function bilansFusionnes(lire, an) {
   const [avant, cette] = await Promise.all([lire(an - 1), lire(an)]);
-  /** @type {Record<string, { reussi: string | null }>} */
+  const recent = (x, y) => ((x || '') > (y || '') ? x : y) || null;
+  /** @type {Record<string, any>} */
   const r = {};
   for (const b of [avant || {}, cette || {}]) for (const [site, x] of Object.entries(b)) {
-    const reussi = x && typeof x === 'object' ? x.reussi || null : null;
-    if (!r[site] || (reussi && (!r[site].reussi || reussi > /** @type {string} */ (r[site].reussi)))) r[site] = { reussi };
+    const n = x && typeof x === 'object' ? x : {}, s = r[site] || (r[site] = { reussi: null });
+    s.reussi = recent(n.reussi, s.reussi);
+    if (n.traite) s.traite = recent(n.traite, s.traite);
+    // D482 : dates du dernier refus et de la dernière connexion, par compte, sur les deux années (un refus de décembre tient en janvier)
+    for (const [bien, d] of Object.entries(n.acces || {})) { s.acces = s.acces || {}; const v = s.acces[bien] || {}; s.acces[bien] = { refus: recent(d.refus, v.refus), ok: recent(d.ok, v.ok) }; }
   }
   return r;
 }
 // Bilan d'un site après un passage (pur, testable ; COL7) : la date du dernier passage réussi est gardée quand celui-ci échoue.
+// D482 : traite = dernier essai allé jusqu'au bout (connecté, refusé ou code demandé) ; acces = refus et connexion réussie par compte.
 export function bilanSuivant(ancien, b, quand) {
-  const erreur = String((b && b.erreur) || '').slice(0, 200), sansAcces = !!(b && b.sansAcces);
-  return { quand, ranges: Number(b && b.ranges) || 0, deja: Number(b && b.deja) || 0, erreur, sansAcces, reussi: !erreur && !sansAcces ? quand : (ancien && ancien.reussi) || null };
+  const erreur = String((b && b.erreur) || '').slice(0, 200), sansAcces = !!(b && b.sansAcces), nb = (x) => Number(b && b[x]) || 0;
+  const acces = new Map(Object.entries((ancien && ancien.acces) || {}));
+  for (const [bien, e] of Object.entries((b && b.acces) || {}).slice(0, 12)) if (e === 'ok' || e === 'refus') acces.set(String(bien).slice(0, 60), { ...acces.get(bien), [e]: quand });
+  const traite = (b && b.traite === true ? quand : ancien && ancien.traite) || null;
+  return {
+    quand, ranges: nb('ranges'), deja: nb('deja'), erreur, sansAcces, reussi: !erreur && !sansAcces ? quand : (ancien && ancien.reussi) || null,
+    ...(nb('pasRanges') ? { pasRanges: nb('pasRanges') } : {}), ...(nb('rates') ? { rates: nb('rates') } : {}), ...(traite ? { traite } : {}), ...(acces.size ? { acces: Object.fromEntries(acces) } : {})
+  };
+}
+// D482 : comment finit un compte ouvert : '' = réussi (au moins un document rangé ou reconnu), sinon la raison. L'erreur d'origine
+// (mot de passe refusé, code demandé…) passe toujours avant « aucun document ».
+export function finDeCompte({ ranges = 0, deja = 0, recus = 0, rates = 0, erreur = '' }) {
+  if (erreur) return erreur;
+  if (ranges + deja > 0) return '';
+  return recus || rates ? `aucun document rangé : ${recus} reçu(s), ${rates} téléchargement(s) raté(s)` : 'aucun document trouvé';
+}
+/** Date du refus si ce compte a été refusé et que rien n'a changé depuis (ni connexion réussie, ni mot de passe retapé), sinon null. */
+export function accesRefuse(acces, compte) {
+  const a = (acces || {})[compte.bien];
+  return a && a.refus && a.refus > (a.ok || '') && a.refus > (compte.saisi || '') ? a.refus : null;
 }
