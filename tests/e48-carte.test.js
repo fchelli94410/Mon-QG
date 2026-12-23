@@ -144,7 +144,7 @@ test('E48K-7 : carte : titre de l\'année lue, X sur Y, barre, légende, case ou
   assert.match(h, /par calcul<\/span>/);
   assert.match(h, /Sans banque par nature/);
   assert.match(h, /nom non lu \(facture-y-v1\)/);
-  assert.match(h, new RegExp(`Voir les ${r.compte.a_prouver} cases à prouver`));
+  assert.match(h, new RegExp(`class="pap-plus cp-plus"[^>]*><summary>Voir les ${r.compte.a_prouver} cases à prouver`));
   // pannes et absences : dites, jamais de compteur
   assert.match(V.carteCases({ erreur: 'base 503', an: AN }, ui), /Cases prouvées illisibles : base 503/);
   assert.doesNotMatch(V.carteCases({ erreur: 'x', an: AN }, ui), /justes sur/);

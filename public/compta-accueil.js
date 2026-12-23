@@ -372,11 +372,11 @@
       const tete2 = `<span class="cp-c"><span class="cp-n">${ui.esc(x.formulaire)} ${ui.esc(x.code)} · ${ui.esc(x.libelle || '')}</span><span class="s">${sous}</span></span><span class="${t[0]}">${t[1]}</span>`;
       if (!ne) return `<div class="cp-r">${tete2}</div>`;
       const k2 = `${c.entite}|${c.an_liasse}|${x.case}`; // case ouverte gardée par société et année seulement
-      return `<details class="cp-r" data-cp="${ui.esc(k2)}"${ouvertes && ouvertes.has(k2) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${x.ecritures.map(ligneE).join('')}</div></details>`;
+      return `<details class="cf-li cp-r" data-cp="${ui.esc(k2)}"${ouvertes && ouvertes.has(k2) ? ' open' : ''}><summary>${tete2}</summary><div class="cp-es">${x.ecritures.map(ligneE).join('')}</div></details>`;
     };
     const L = Array.isArray(c.cases) ? c.cases : [];
     const vus = L.filter((x) => x.etat === 'juste' || x.etat === 'calcul'), ap = L.filter((x) => x.etat === 'a-prouver');
-    const reste = ap.length ? `<details class="cp-r cp-plus" data-cp="${ui.esc(`${c.entite}|${c.an_liasse}|a-prouver`)}"${ouvertes && ouvertes.has(`${c.entite}|${c.an_liasse}|a-prouver`) ? ' open' : ''}><summary><span class="cp-c"><span class="cp-n">Voir les ${ap.length} cases à prouver</span><span class="s">avec leur raison</span></span></summary>${ap.map(caseH).join('')}</details>` : '';
+    const reste = ap.length ? `<details class="pap-plus cp-plus" data-cp="${ui.esc(`${c.entite}|${c.an_liasse}|a-prouver`)}"${ouvertes && ouvertes.has(`${c.entite}|${c.an_liasse}|a-prouver`) ? ' open' : ''}><summary>Voir les ${ap.length} cases à prouver, avec leur raison</summary>${ap.map(caseH).join('')}</details>` : '';
     const perime = c.a_jour === false ? `<div class="s cp-err">Calcul périmé : ${ui.esc((c.raisons_perime || []).join(' ; '))}</div>` : '';
     return `<div class="card cp"><div class="pad">${tete(c.an_liasse)}<div class="cp-x"><b>${k(n.juste)}</b> justes sur ${total}</div><div class="s">« juste » = une pièce ET une ligne de banque pour chaque écriture de la case</div>${perime}${barre}${leg}</div>${vus.map(caseH).join('')}${reste}</div>`;
   }
