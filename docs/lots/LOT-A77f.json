@@ -1,0 +1,204 @@
+{
+  "lot": "A77f",
+  "objet": "Journal LMNP : compte de charge choisi d'après la pièce reliée à la dépense, toujours « à prouver »",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents aa17a9b9041eef520 et aefe73dc8df1d4f1a",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "e5993260744fb1ddb0c3efd6752ac7910ed12a82",
+  "relu": "f730318a5987dcf8ca3e7d49970a8b0f7c3251cf",
+  "rapport": "docs/lots/LOT-A77f-relecture.md",
+  "rapport_sha256": "71e16816bf6d03c807bd2cdcbaf40931b5098c59278d08b06d0b1247e37e674f",
+  "regles_comptables": [
+    "lmnp-compte-sur-piece"
+  ],
+  "fin": {
+    "points": [
+      {
+        "demande": "Les 40 lignes avec pièce : choisir le compte d'après la pièce (règle et texte officiel, relus avant le code)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « total du journal : seule la contrepartie change ; comptage par compte et par raison, rien ne disparaît » et tests/compta-lotA77d.test.js, « A77f : pièce lue en base, compte choisi, à prouver ; empreinte des pièces dans les sources ; réponse sans nom ni montant » ; règle docs/lots/LOT-A77f-regle.md"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Avis d'impôt noté « impôts » et dont la remarque dit « taxe foncière » ou « taxes foncières »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « taxe foncière : 635120 ; autre impôt, impôt non nommé, nommé avec un autre ou nié : attente »"
+      },
+      {
+        "cas": "Avis d'impôt qui n'est pas une taxe foncière (revenu, habitation, CFE), dont la nature n'est pas écrite, qui nomme aussi un autre impôt, ou dont la remarque nie la taxe foncière",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « taxe foncière : 635120 ; autre impôt, impôt non nommé, nommé avec un autre ou nié : attente »"
+      },
+      {
+        "cas": "Appel de fonds du syndic (nature « copro », type « appel-fonds »)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « appel de fonds : 614000 ; assurance du bien loué : 616120, trois types ; période non lue dite »"
+      },
+      {
+        "cas": "Cotisation d'assurance (nature « assurance », type « facture », « appel-fonds » ou « assurance ») avec un bien loué",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « appel de fonds : 614000 ; assurance du bien loué : 616120, trois types ; période non lue dite »"
+      },
+      {
+        "cas": "Assurance emprunteur, automobile ou santé dite par la remarque ou le vendeur (mots entiers, sans accents : prêt, emprunteur, auto, automobile, véhicule, santé, mutuelle)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « assurance emprunteur, automobile, santé : attente ; mots entiers seulement »"
+      },
+      {
+        "cas": "Fourniture d'entretien consommable (nature « ménage », type « facture » ou « ticket »), dépense de 500 € au plus toutes taxes comprises",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « fourniture consommable de 500 € au plus : 606300 ; au-dessus, jugé sur la pièce : attente »"
+      },
+      {
+        "cas": "Nature « ménage » dont la remarque ou le vendeur dit une prestation (prestation, service, heures, société de nettoyage) ou un appareil (aspirateur, machine, appareil)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « « ménage » qui est une prestation ou un appareil : attente ; petit outillage non reconnu : attente »"
+      },
+      {
+        "cas": "Petit outillage gardé par le loueur",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « « ménage » qui est une prestation ou un appareil : attente ; petit outillage non reconnu : attente »"
+      },
+      {
+        "cas": "Achat payé à moins de 90 jours du 31/12, lignes de l'exercice suivant non lues",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « achat à moins de 90 jours du 31/12 : réserve sur l'exercice suivant »"
+      },
+      {
+        "cas": "Appel de fonds ou assurance dont la pièce ne porte pas de période",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « appel de fonds : 614000 ; assurance du bien loué : 616120, trois types ; période non lue dite »"
+      },
+      {
+        "cas": "Période imprimée entièrement hors de l'exercice",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « pièce d'un autre exercice ou sans date : attente ; période débordante : réserve ; période hors exercice : attente »"
+      },
+      {
+        "cas": "Une pièce utilisée change pendant le calcul sans que les dates de la banque et des liens bougent",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77f : pièce changée pendant le calcul, ou lecture ratée = rien d'écrit »"
+      },
+      {
+        "cas": "Même achat au-dessus de 500 €, jugé sur le total de la pièce, jamais sur la ligne",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « fourniture consommable de 500 € au plus : 606300 ; au-dessus, jugé sur la pièce : attente »"
+      },
+      {
+        "cas": "Mobilier ou équipement du logement, même à petit prix (natures « équipement » et « mobilier »)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « mobilier et équipement du logement, même à petit prix : attente, raison propre »"
+      },
+      {
+        "cas": "Nature « autre », « frais-divers », « travaux », absente ou inconnue (livre, parfum, vernis)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « nature hors liste, absente ou approchante ; accents et majuscules sans effet »"
+      },
+      {
+        "cas": "Couple nature et type hors de la liste fermée : impots + avis-impot ; copro + appel-fonds ; assurance + facture, appel-fonds ou assurance ; menage + facture ou ticket (donc devis, contrat, attestation, tableau de prêt, avoir, autre)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « type qui ne prouve pas une dépense, ou couple hors liste : attente »"
+      },
+      {
+        "cas": "Bien absent, inconnu de la configuration, ou différent du bien du dossier",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « bien absent, inconnu, commun ou différent du dossier : attente ; noms du même bien admis »"
+      },
+      {
+        "cas": "Remarque de lecture « à vérifier », « à confirmer », « illisible » ou « pas au bien »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « remarque de lecture douteuse : attente »"
+      },
+      {
+        "cas": "Pièce datée d'un autre exercice, ou sans date",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « pièce d'un autre exercice ou sans date : attente ; période débordante : réserve ; période hors exercice : attente »"
+      },
+      {
+        "cas": "Pièce de l'exercice dont la période imprimée déborde sur un autre",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « pièce d'un autre exercice ou sans date : attente ; période débordante : réserve ; période hors exercice : attente »"
+      },
+      {
+        "cas": "Plusieurs pièces pour une ligne, toutes admises et de même compte",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « plusieurs pièces : même compte = ce compte et toutes les réserves ; sinon la ligne entière en attente »"
+      },
+      {
+        "cas": "Plusieurs pièces, comptes différents ou une seule écartée",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « plusieurs pièces : même compte = ce compte et toutes les réserves ; sinon la ligne entière en attente »"
+      },
+      {
+        "cas": "Somme des pièces différente du montant payé (paiement échelonné compris), montant absent, autre devise que l'euro",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « somme différente, montant absent, à zéro ou non vérifié, autre devise : attente ; devise non lue : dite »"
+      },
+      {
+        "cas": "Achat suivi, de 0 à 90 jours, d'une ligne au crédit de même montant qui n'est pas un loyer ni un virement classé, même sur un autre compte de banque",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « remboursement possible de 0 à 90 jours, tout compte de banque : tous les achats de ce montant en attente »"
+      },
+      {
+        "cas": "Avoir ou remboursement relié à une pièce (ligne au crédit)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « avoir relié au crédit : attente, jamais une charge négative »"
+      },
+      {
+        "cas": "Bien à part privée, ou biens à quote-part non fournis",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « part privée, biens à quote-part non fournis, dette ouverte, à-nouveaux absents : réserves cumulées, montant entier »"
+      },
+      {
+        "cas": "À-nouveaux absents ou dette ouverte non réglée (réserve déjà ajoutée aux charges classées par règle)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « part privée, biens à quote-part non fournis, dette ouverte, à-nouveaux absents : réserves cumulées, montant entier »"
+      },
+      {
+        "cas": "Achat payé par la carte à débit différé",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « achat de carte : compte choisi à la date d'achat ; exercice précédent inchangé ; délai compté depuis l'achat »"
+      },
+      {
+        "cas": "Verdict absent, en double, autre que « reliee », montant lu sur OCR, ou pièces différentes de celles du classement",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « verdict absent, en double, autre, sur OCR ou aux pièces différentes : attente »"
+      },
+      {
+        "cas": "Pièce introuvable, d'une autre société, ou même identifiant présent deux fois",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « pièce introuvable, d'une autre société, en double ou mal formée, liste absente : attente, jamais une exception » et tests/compta-lotA77d.test.js, « A77f : même identifiant dans deux domaines, ou pièce d'une autre société seule : compte d'attente »"
+      },
+      {
+        "cas": "Même ensemble acheté en plusieurs commandes (prix global)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « mobilier et équipement du logement, même à petit prix : attente, raison propre » : sans objet pour les consommables, plafond jugé sur la dépense entière"
+      },
+      {
+        "cas": "Comparaison avec le FEC du cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « comparaison au FEC du cabinet : la ligne quitte 471 ; somme des écarts à 0, aucun compte prouvé en plus »"
+      },
+      {
+        "cas": "Total du journal",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js, « total du journal : seule la contrepartie change ; comptage par compte et par raison, rien ne disparaît »"
+      },
+      {
+        "cas": "Réponse publique du robot",
+        "fait": true,
+        "preuve": "tests/compta-lotA77d.test.js, « A77f : pièce lue en base, compte choisi, à prouver ; empreinte des pièces dans les sources ; réponse sans nom ni montant »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA77f.test.js, « pièce introuvable, d'une autre société, en double ou mal formée, liste absente : attente, jamais une exception » et tests/compta-lotA77f.test.js, « configuration : absente ou fausse = journal en erreur, jamais un compte par défaut » et tests/compta-lotA77d.test.js, « A77f : pièce vide rangée en base = sautée, le journal n'est jamais arrêté »",
+      "service_sature": "tests/compta-lotA77d.test.js, « A77f : pièce changée pendant le calcul, ou lecture ratée = rien d'écrit »",
+      "donnee_absente": "tests/compta-lotA77f.test.js, « pièce introuvable, d'une autre société, en double ou mal formée, liste absente : attente, jamais une exception » et tests/compta-lotA77d.test.js, « A77f : pièce changée pendant le calcul, ou lecture ratée = rien d'écrit »"
+    },
+    "tests": "suite entière sur dd5aa770 : 7724 réussis, 0 échec, 140 sautés ; après la reprise, les 683 tests des fichiers touchés : 0 échec, tsc à 0 (23/12/2026) ; la recette relance tout",
+    "retour_arriere": "git revert du lot : les lignes reviennent au compte d'attente au Classement suivant",
+    "controle_en_ligne": "Après le Classement suivant, lecture seule : base-journal-lmnp:2025 › journal.compteurs.pieces_reliees (total = lignes reliées du jour, comptes, raisons), même nombre d'écritures, débit = crédit, somme des écarts à 0 ; relire chaque ligne en 616120 et 606300"
+  }
+}
