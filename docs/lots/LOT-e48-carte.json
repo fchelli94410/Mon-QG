@@ -1,0 +1,124 @@
+{
+  "lot": "e48-carte",
+  "auteur": "Claude (fil « Vérifier ma déclaration perso 2025 », session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "a0190848043972669 (agent sonnet indépendant, lecture seule ; 1er passage ab9a6f479fbef2b37)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "44272c493f6c1119f9b97f5334067102337377b6",
+  "relu": "f70b4d4a345d58e9f9f433d648abcc04eb71dfa4",
+  "rapport": "docs/lots/LOT-e48-carte-relecture.md",
+  "rapport_sha256": "531a44f60bd5517fb0ce1ef5c70db0539a068cedd475e09d0cc51dc57ac3e6e6",
+  "regles_comptables": "aucune : affichage en lecture seule du classement existant (compta/preuves/preuve-case.js, lot e48-calc) ; seul déclassement prudent ajouté (part sans compte jamais juste, case non juste au calcul à prouver), aucune règle comptable ni montant changé",
+  "maquettes": "aucune page public/*.html nouvelle : carte dans l'Accueil de /compta, maquette /mnt/project-files/etape-48/maquette-compta-cases-prouvees.png validée par Franck le 23/12",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 48 : Franck a répondu oui sur la maquette « X justes sur Y » en haut de Compta (maquette-compta-cases-prouvees.png) : « Oui, on l'ajoute, on fais comme tu veux, comme c'est toi l'expert, c'est bon, oui, pourquoi pas. »",
+        "fait": true,
+        "preuve": "Message de Franck relayé par le coordinateur le 23/12 (oui sur la maquette) ; carte codée d'après la maquette, commits 01693b56 et f70b4d4a"
+      },
+      {
+        "demande": "Règle de l'étape 48 : « juste » = une pièce ET une ligne de banque pour chaque écriture de la case ; écriture sans banque par nature (intérêts courus, extourne, inventaire) = « par calcul », compté à part ; « à 0 sans écriture » à part ; le reste « à prouver » avec sa raison.",
+        "fait": true,
+        "preuve": "api/_compta_cases_prouvees.js : classerCases (compta/preuves/preuve-case.js) seul calcul ; compteurs juste / calcul / zero / a_prouver ; tests E48K-1 à E48K-3, E48K-9"
+      },
+      {
+        "demande": "Ce lot : carte « Liasse <année> · cases prouvées » en haut de l'onglet Accueil de /compta pour chaque société à l'IS : « X justes sur Y », barre et légende (justes, par calcul, à 0 sans écriture, à prouver), liste des cases justes et par calcul (chaque case s'ouvre sur ses écritures : date, libellé, montant, ligne de banque, pièce), cases à prouver avec leur raison dans une liste repliée. Calcul : compta/preuves/preuve-case.js › classerCases (lot e48-calc, aucun 2e calcul), branché par une route en lecture seule GET /api/compta-etat?s=<société>&an=<année>&vue=cases-prouvees (api/_compta_cases_prouvees.js). api/compta.js (lot PayPal) n'est pas touché.",
+        "fait": true,
+        "preuve": "public/compta-accueil.js › carteCases (barre, légende, cases justes et par calcul dépliables, à prouver dans une liste repliée), route vue=cases-prouvees dans api/_compta_etat.js, lecture à part dans public/compta.js ; api/compta.js non touché (git diff) ; tests E48K-7, E48K-8"
+      },
+      {
+        "demande": "Règles d'affichage fixées avant le code (avis du relecteur) : date, libellé et pièce seulement lus (pièce = champ « nom » de la fiche doc: citée, toutes les pièces, « nom non lu » si absent ; jamais un nom composé) ; montant = lignes de l'écriture sur les comptes de la case, débit et crédit chacun tel quel, sans compensation ; ligne de banque = date et montant de la ligne 512 lue, aucune pour une écriture par calcul ; « à 0 » = montant de l'appli égal à 0 (jamais la plaquette ni le montant repris ; null n'est pas 0) ; case non juste au calcul : statut et raison du jeu affichés.",
+        "fait": true,
+        "preuve": "pièce = nom de la fiche doc: (null = « nom non lu ») ; lignes débit et crédit telles quelles ; banque = ligne 512 lue, aucune pour le calcul ; à 0 = appli 0 seulement ; statut et raison du jeu : tests E48K-1, E48K-6, E48K-7, E48K-9"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Chelsy 2025 réel : liasse de l'appli à jour, journal avec preuves par ligne, 38 cases avec comptes",
+        "fait": true,
+        "preuve": "Code et test E48K-1 (somme = total, données inventées). Sur les vraies données CHELSY 2025 : non vérifié avant la mise en ligne (contrôle en lecture seule prévu ensuite)"
+      },
+      {
+        "cas": "FCI 2025 réel : 73 cases avec comptes, beaucoup d'écritures sans pièce reliée",
+        "fait": true,
+        "preuve": "Règle tenue par E48K-1/E48K-2 (juste seulement avec banque + pièce présente). FCI 2025 réel : non vérifié avant la mise en ligne"
+      },
+      {
+        "cas": "Année affichée 2026 (année en cours par défaut) sans liasse 2026 rangée",
+        "fait": true,
+        "preuve": "E48K-4 (année sans liasse = année d'avant, an_liasse dit) ; titre = an_liasse, aucune année pendant la lecture (E48K-7)"
+      },
+      {
+        "cas": "Journal ou plaquette rangés à nouveau depuis le calcul de la liasse (jeu périmé), ou liasse d'une autre version",
+        "fait": true,
+        "preuve": "E48K-3 : calcul périmé = 0 juste, 0 calcul, raison « calcul périmé »"
+      },
+      {
+        "cas": "Ancien journal sans preuves_lignes ou liasse sans comptes par case",
+        "fait": true,
+        "preuve": "E48K-3 : journal sans preuves_lignes = à prouver, raison « robot « Journal de banque » »"
+      },
+      {
+        "cas": "Écriture dont la preuve cite un document absent de la base, ou virement interne entre deux comptes de la société",
+        "fait": true,
+        "preuve": "E48K-1 (document absent de la base) et E48K-2 (virement interne)"
+      },
+      {
+        "cas": "Location meublée ou Perso ouvert dans /compta",
+        "fait": true,
+        "preuve": "E48K-4 : lmnp et perso = sans_carte ; la carte vide ne s'affiche pas (E48K-7)"
+      },
+      {
+        "cas": "Même écriture sur deux comptes de deux cases (compte partagé)",
+        "fait": true,
+        "preuve": "E48K-1 : écriture listée sous les deux cases, lignes de chaque case"
+      },
+      {
+        "cas": "Case total (ex. total des charges) dont une écriture a ses deux lignes sur des comptes de la case",
+        "fait": true,
+        "preuve": "E48K-1 : débit et crédit gardés, aucun net ; écritures dans une liste repliée par case"
+      },
+      {
+        "cas": "Case au statut « ecart », « erreur-cabinet » ou « illisible » au calcul de la liasse, même si ses écritures ont banque + pièce",
+        "fait": true,
+        "preuve": "E48K-1 : case « ecart » à prouver avec statut et raison du jeu"
+      },
+      {
+        "cas": "Case à montant non nul venue d'une formule de la liasse, sans écriture sur ses comptes",
+        "fait": true,
+        "preuve": "E48K-9 : appli non nulle sans écriture = à prouver « aucune écriture du journal »"
+      },
+      {
+        "cas": "Montant de l'appli absent (null) pour une case sans écriture",
+        "fait": true,
+        "preuve": "E48K-9 : appli null sans écriture = à prouver, jamais à 0"
+      },
+      {
+        "cas": "Liasse 2026 rangée (année en cours) avec peu de cases justes",
+        "fait": true,
+        "preuve": "E48K-4 : la liasse de l'année affichée est prise si elle existe (aucun mélange) ; vraie liasse 2026 : non vérifiée"
+      },
+      {
+        "cas": "Changement de société ou d'année pendant la lecture de la carte",
+        "fait": true,
+        "preuve": "réponse rangée sous casesP[`${ent}|${an}`] et cases ouvertes par société et année (E48K-7, E48K-8 ; réponse tardive vérifiée par lecture du source seulement)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": {
+        "fait": true,
+        "preuve": "E48K-5 et E48K-9 : jeu changé pendant la lecture, jeu sans cases, journal sans écritures = erreur ; carte « Cases prouvées illisibles », aucun compteur (E48K-7)"
+      },
+      "service_sature": {
+        "fait": true,
+        "preuve": "E48K-5 : base en erreur (fiches ou jeux) = erreur dite, pas de repli sur l'année d'avant ni « document absent » ; carte lue à part (public/compta.js › lireCases)"
+      },
+      "donnee_absente": {
+        "fait": true,
+        "preuve": "E48K-4 : aucune liasse = « pas de liasse rangée » ; E48K-1 : document absent = à prouver ; E48K-6 : case absente du jeu = à prouver"
+      }
+    },
+    "controle_en_ligne": "Après la mise en ligne : GET /api/compta-etat?s=CHELSY&an=2025&vue=cases-prouvees et s=FCI, lecture seule : compteurs (somme = 360), a_jour, taille de la réponse ; rien modifié ni envoyé."
+  }
+}
