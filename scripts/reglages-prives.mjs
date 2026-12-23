@@ -94,7 +94,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const prives = lireJson('config/prives.json').fichiers, sortie = new URL('api/_prive_genere.json', RACINE);
   if (process.argv.includes('--essais')) {
     const { octetsDonnee } = await import('../tests/donnees-lues.js');
-    pourEssais({ prives, sortie, env: process.env, dire: console.log, exemple: (nom) => lireJson(`tests/reglages-exemple/${nom}`),
+    pourEssais({ prives, sortie, env: process.env, dire: console.log, exemple: (nom) => lireJson(`tests/donnees-inventees/reglages/${nom}`),
       vrai: (nom) => { const o = process.argv.includes('--exemple') ? null : octetsDonnee(`reglages-${nom}`); return o && o.toString('utf8'); } });
   } else {
     const perdus = introuvables(prives, (nom) => lireJson('config/' + nom)); // même si la base répond

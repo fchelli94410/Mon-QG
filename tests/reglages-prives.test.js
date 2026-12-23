@@ -244,7 +244,7 @@ test('72c-7 : l’exemple ne trahit aucun vrai montant de 100 € ou plus ni auc
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'pourcentage') vus(x, s); // 100 % n'est pas un montant
     return s;
   };
-  const genere = lireJson('api/_prive_genere.json'), noms = Object.keys(PRIVES), exemple = (/** @type {string} */ n) => lireJson('tests/reglages-exemple/' + n);
+  const genere = lireJson('api/_prive_genere.json'), noms = Object.keys(PRIVES), exemple = (/** @type {string} */ n) => lireJson('tests/donnees-inventees/reglages/' + n);
   const vrais = vus(noms.map((n) => genere[n].valeurs)), inventes = vus(noms.map(exemple));
   assert.equal([...inventes.nombres].filter((x) => vrais.nombres.has(x)).length, 0, 'un nombre de l’exemple est dans le vrai jeu (valeur non écrite)');
   const dansTextes = [...inventes.textes].flatMap((x) => (x.match(/\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g) || []).map((n) => Number(n.replace(/[ \u00a0\u202f]/g, '').replace(',', '.'))));
@@ -295,7 +295,7 @@ test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, 
 
 test('72d-4 : l’exemple des sociétés est cohérent : résultat, résultat fiscal et balance tombent juste', () => {
   for (const nom of ['fci.json', 'chelsy.json']) {
-    const e = lireJson('tests/reglages-exemple/' + nom), a = e.annee2025, somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((s, x) => s + x[k], 0);
+    const e = lireJson('tests/donnees-inventees/reglages/' + nom), a = e.annee2025, somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((s, x) => s + x[k], 0);
     assert.equal(somme(a.produits, 'montant') - somme(a.charges, 'montant') + (a.fiscal.mecenat || 0), a.resultat, nom);
     assert.equal(a.resultat + a.fiscal.reintegre - a.fiscal.deduit, a.fiscal.resultat, nom);
     for (const k of ['ouverture', 'solde']) if (k === 'solde' || nom === 'chelsy.json') assert.equal(somme(e.liasse.annees['2025'].balance, k), 0, `${nom} : ${k}`);
@@ -363,7 +363,7 @@ test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json
 });
 
 test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cumuls par bien, chaîne des amortissements différés', () => {
-  const e = lireJson('tests/reglages-exemple/lmnp.json'), i = e.immobilisations, c2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
+  const e = lireJson('tests/donnees-inventees/reglages/lmnp.json'), i = e.immobilisations, c2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
   const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => c2(l.reduce((s, x) => s + x[k], 0));
   if (jeuEmploye('lmnp.json') === 'vrai') {
     const vraies = new Set(lireJson('api/_prive_genere.json')['lmnp.json'].valeurs.immobilisations.lignes.map((/** @type {any} */ x) => x.debut));
