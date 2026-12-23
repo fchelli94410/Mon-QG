@@ -14,6 +14,7 @@
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -26,6 +27,7 @@ ETAT = os.path.join(MAISON, 'IndexDocs', 'envoye-qg.json')
 TEXTE_MAX = 4000  # base Supabase gratuite (500 Mo) : 4 000 caractères suffisent pour retrouver un scan
 PAR_LOT = 300
 OCTETS_MAX = 3 * 1024 * 1024
+COPIE_ARCHIVE = re.compile(r'^archive-[0-9a-f]{64}\.[a-z0-9]{1,5}$', re.I)  # même motif que api/_archive_nom.js
 
 COLS_CHEMIN = ('chemin', 'path', 'fullpath', 'full_path', 'fichier', 'file', 'filepath', 'file_path')
 COLS_TEXTE = ('texte', 'text', 'contenu', 'content', 'ocr', 'body')
@@ -126,6 +128,8 @@ def main():
         rel = complet[len(rac):].replace('\\', '/')
         if rel.startswith('00 - Claude/Index documents/vers-qg/'):
             continue
+        if COPIE_ARCHIVE.match(rel.rsplit('/', 1)[-1]):
+            continue  # copie de sécurité (api/_archive_nom.js) : jamais un document
         texte = str(texte)
         if len(texte.replace(' ', '').replace('\n', '')) < 20:
             continue

@@ -18,7 +18,7 @@ const FAITS = ['bilan-nuit', 'chiffres-prets', 'controles-nuit', 'maintenance', 
 const AUTRES = /** @type {Record<string, string>} */ ({
   'chiffrer-donnees-test': 'n’écrit que des fichiers chiffrés', recette: 'tests, sans réponse de Mon QG', tests: 'tests, sans réponse de Mon QG', 'taux-bce': 'taux publics de la BCE',
   'robot-ohm': 'sortie du robot dans un fichier chiffré (D104)', 'robots-sites': 'sortie du robot dans un fichier chiffré (D104)', 'lmnp-pointage': 'sortie du robot dans un fichier chiffré (D104)',
-  'compta-classement': 'compteurs, pas encore passé par public.sh', 'compta-garde': 'compteurs, pas encore passé par public.sh', 'compta-intermediaires': 'compteurs, pas encore passé par public.sh', 'compta-journal': 'compteurs, pas encore passé par public.sh',
+  'compta-archive': 'nombres et codes d’une liste fermée (tests/archive-pieces.test.js, 74a-14)', 'compta-classement': 'compteurs, pas encore passé par public.sh', 'compta-garde': 'compteurs, pas encore passé par public.sh', 'compta-intermediaires': 'compteurs, pas encore passé par public.sh', 'compta-journal': 'compteurs, pas encore passé par public.sh',
   ecran: 'pas encore passé par public.sh', sauvegarde: 'tenu par le fil sécurité, pas encore passé par public.sh'
 });
 /** @param {string} filtre @param {any} entree */

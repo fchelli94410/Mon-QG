@@ -1,0 +1,157 @@
+{
+  "lot": "A51d",
+  "objet": "Compteur 2025 gelé : une baisse des cases ou des lignes prouvées sans raison écrite et datée est refusée par la recette (action 51, troisième partie)",
+  "auteur": "fil Préparer les prochains calculs LMNP 2025",
+  "relecteur": "agents a4a21a23c3bfdd650 et ac6cec4a5e2ae0896",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "66ba14ff6fc00dfcd411f4f1a66d6ad6c1b9f85e",
+  "relu": "8709d5f00685f84cc936ef79bd134a8678a6c0db",
+  "rapport": "docs/lots/LOT-A51d-relecture.md",
+  "rapport_sha256": "e3521fc7e09cdda501b63173e47505cd835efabb0ee002fd20d6243463862905",
+  "regles_comptables": "aucune : le lot compare des nombres déjà mesurés et écrit l'année dans la phrase de la mesure, aucun calcul comptable changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 51, troisième partie : 2025 refait = compteur gelé, tests bloquants ; la recette refuse toute baisse du compteur",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « cases justes ou lignes reliées en baisse : refusées avec le nom et les deux nombres, même si une autre entité monte » et tests/compta-lotA51d.test.js, « vrai dépôt : chaque exercice gelé est mesuré et ne baisse pas »"
+      },
+      {
+        "demande": "Oui pour la copie en nombres, mais seulement des compteurs de cases et de lignes : aucun montant, nom ni compte, le dépôt est public ; la recette doit pouvoir refuser une baisse ; une baisse voulue passe avec une raison écrite et datée",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « baisse voulue : seulement avec une raison nouvelle, exacte, datée et écrite » ; la copie ne porte que des nombres de cases et de lignes, sa forme est contrôlée par sortieSure"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Copie inchangée, ou compteurs en hausse",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « copie inchangée ou en hausse : acceptée ; à prouver en hausse, ou à prouver devenues perso : acceptées »"
+      },
+      {
+        "cas": "Cases justes d'une entité en baisse",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « cases justes ou lignes reliées en baisse : refusées avec le nom et les deux nombres, même si une autre entité monte »"
+      },
+      {
+        "cas": "Lignes de banque reliées en baisse, y compris devenues annulées ou perso",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « cases justes ou lignes reliées en baisse : refusées avec le nom et les deux nombres, même si une autre entité monte »"
+      },
+      {
+        "cas": "Total des cases ou des lignes en baisse ; en hausse : sans règle, sans statut, lignes de banque hors du classement, lignes du classement hors de la banque, cases perdues",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « total en baisse, anomalies en hausse : chaque compteur refusé et nommé »"
+      },
+      {
+        "cas": "Lignes « à prouver » en hausse avec reliées stables, ou « à prouver » devenues perso",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « copie inchangée ou en hausse : acceptée ; à prouver en hausse, ou à prouver devenues perso : acceptées »"
+      },
+      {
+        "cas": "Changement défavorable voulu, pour tout compteur mesuré (relevé ajouté, règle retirée, case remise à zéro)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « baisse voulue : seulement avec une raison nouvelle, exacte, datée et écrite »"
+      },
+      {
+        "cas": "Raison déjà présente au point de départ, reprise pour une nouvelle baisse aux mêmes nombres",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « baisse voulue : seulement avec une raison nouvelle, exacte, datée et écrite » et tests/compta-lotA51d.test.js, « dépôt : branche en retard comparée à son départ, puis à main après fusion ; raison déjà en ligne sans effet »"
+      },
+      {
+        "cas": "Deux lots empilés : 122 vers 110 puis 110 vers 100, chacun sa raison",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « lots empilés : chaîne continue de raisons nouvelles acceptée, maillon manquant refusé »"
+      },
+      {
+        "cas": "Compteur mesuré qui devient absent, illisible, « non lue » ou sans nombre",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « mesuré puis non mesuré : toujours refusé, même avec une raison ; nouveau compteur accepté »"
+      },
+      {
+        "cas": "« périmé (…) » avec des nombres",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « périmé avec des nombres : comparés quand même ; morceau inconnu : échec qui le nomme, jamais 0 »"
+      },
+      {
+        "cas": "Compteur à zéro non écrit (sans règle, sans statut, hors…)",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « total en baisse, anomalies en hausse : chaque compteur refusé et nommé » et tests/compta-lotA51d.test.js, « périmé avec des nombres : comparés quand même ; morceau inconnu : échec qui le nomme, jamais 0 »"
+      },
+      {
+        "cas": "La mesure de nuit ne juge qu'une année",
+        "fait": true,
+        "preuve": "tests/tableau-nuit.test.js, « l’année est toujours écrite (11, 12, 13), et le compteur gelé relit la vraie phrase de la mesure (lot A51d) »"
+      },
+      {
+        "cas": "Copie sans année, mesurée avant une date écrite dans la config",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « copie sans année : vaut l'année écrite dans la config, au départ comme à l'arrivée, jusqu'à la date écrite »"
+      },
+      {
+        "cas": "Copie sans année mesurée après cette date, ou valeur absente ou mal formée",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « copie sans année : vaut l'année écrite dans la config, au départ comme à l'arrivée, jusqu'à la date écrite »"
+      },
+      {
+        "cas": "[2025] devient [2026], ou l'année close est retirée de la mesure",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « exercices gelés : disparu ou dégelé = refusé ; un autre exercice est lu mais libre de bouger »"
+      },
+      {
+        "cas": "[2025] devient [2025, 2026] ou [2024, 2025]",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « exercices gelés : disparu ou dégelé = refusé ; un autre exercice est lu mais libre de bouger » et tests/tableau-nuit.test.js, « l’année est toujours écrite (11, 12, 13), et le compteur gelé relit la vraie phrase de la mesure (lot A51d) »"
+      },
+      {
+        "cas": "2025 retiré de compteur.annees_gelees",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « exercices gelés : disparu ou dégelé = refusé ; un autre exercice est lu mais libre de bouger » et tests/compta-lotA51d.test.js, « dépôt : exercice dégelé sans toucher à la copie, même non commité = refusé ; réglage illisible = refusé »"
+      },
+      {
+        "cas": "Passage de la copie sans année à la première avec année",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « copie sans année : vaut l'année écrite dans la config, au départ comme à l'arrivée, jusqu'à la date écrite »"
+      },
+      {
+        "cas": "relu_le réécrit seul, fusion avec conflit, dates de commit dans le désordre",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « dépôt : historique mêlé (relu_le réécrit seul, dates en désordre, fusion avec conflit) : seules comptent la copie de travail et celle du départ »"
+      },
+      {
+        "cas": "Branche en retard sur main",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « dépôt : branche en retard comparée à son départ, puis à main après fusion ; raison déjà en ligne sans effet »"
+      },
+      {
+        "cas": "Même date de mesure et nombre différent, même en hausse ; copie plus ancienne ; copie retirée",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « copie illisible, retirée, plus ancienne ou retouchée : refusée ; absente au départ : premier passage »"
+      },
+      {
+        "cas": "HEAD est origin/main et copie de travail inchangée",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « dépôt : HEAD = main et copie inchangée = « deja-en-ligne », jamais comparée ; copie de travail modifiée = comparée »"
+      },
+      {
+        "cas": "Compteur nouveau, jamais mesuré avant",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « mesuré puis non mesuré : toujours refusé, même avec une raison ; nouveau compteur accepté » et tests/compta-lotA51d.test.js, « exercices gelés : disparu ou dégelé = refusé ; un autre exercice est lu mais libre de bouger »"
+      },
+      {
+        "cas": "Lot sans rapport arrêté parce qu'il a relu une copie en baisse",
+        "fait": true,
+        "preuve": "tests/compta-lotA51d.test.js, « dépôt : HEAD = main et copie inchangée = « deja-en-ligne », jamais comparée ; copie de travail modifiée = comparée » ; les deux commandes essayées à la main le 23/12/2026"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA51d.test.js, « périmé avec des nombres : comparés quand même ; morceau inconnu : échec qui le nomme, jamais 0 » et tests/compta-lotA51d.test.js, « copie illisible, retirée, plus ancienne ou retouchée : refusée ; absente au départ : premier passage »",
+      "service_sature": "aucun réseau : tout est lu dans git et sur le disque",
+      "donnee_absente": "tests/compta-lotA51d.test.js, « dépôt : main introuvable = échec sur recette et main, « non faite » ailleurs ; copie absente du départ = premier passage ; illisible au départ = échec »"
+    },
+    "tests": "16 tests du lot et tests/tableau-nuit.test.js réussis, 0 échec ; eslint et tsc à 0 ; tests de garde du dépôt réussis (23/12/2026) ; la recette relance tout",
+    "retour_arriere": "git revert du lot : la mesure de nuit n'écrit plus l'année quand elle est seule, la recette ne compare plus ; aucun chiffre comptable touché",
+    "controle_en_ligne": "Vérifier que la recette a joué tests/compta-lotA51d.test.js et que main contient le lot ; à la première copie relue après la nuit du 24/12/2026 : l'année y est écrite et la comparaison dit « aucune baisse sans raison »"
+  }
+}
