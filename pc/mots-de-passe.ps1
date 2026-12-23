@@ -11,7 +11,7 @@ $outil = Join-Path $PSScriptRoot 'mots-de-passe.mjs'
 . (Join-Path $PSScriptRoot 'mots-de-passe-regles.ps1')
 
 function Show-Message([string]$Texte) { [void][Windows.Forms.MessageBox]::Show($Texte, 'Mots de passe') }
-function Confirm-Oui([string]$Texte) { return ([Windows.Forms.MessageBox]::Show($Texte, 'Mots de passe', 'YesNo') -eq 'Yes') }
+function Confirm-Oui([string]$Texte) { return ([Windows.Forms.MessageBox]::Show($Texte, 'Mots de passe', 'YesNo', 'Question', 'Button2') -eq 'Yes') }
 function Invoke-Outil([string]$Action) {
   $avant = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
   try { $s = & node $outil $Action 2>$null; $ok = $LASTEXITCODE -eq 0 } catch { $ok = $false } finally { $ErrorActionPreference = $avant }
@@ -58,8 +58,9 @@ $enregistrer = {
   $c = $this.Tag; $l = $c.ligne
   $refus = Test-Saisie $c.id.Text $c.saisie.Text $l.motif $l.min $l.max
   if ($refus) { Show-Message $refus; return }
-  if (Test-DejaRange ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text) { $c.saisie.Text = ''; Show-Message 'C''est déjà ce mot de passe qui est enregistré : rien changé.'; return }
-  if ($l.enregistre -and $l.coche -eq 'verte' -and -not (Confirm-Oui ('Remplacer le mot de passe de ' + $l.nom + ' ?'))) { return }
+  if (Test-DejaRange ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text) {
+    if (-not (Confirm-Oui 'C''est déjà ce mot de passe qui est enregistré. Laisser le robot l''essayer encore une fois ?')) { $c.saisie.Text = ''; return }
+  } elseif ($l.enregistre -and $l.coche -eq 'verte' -and -not (Confirm-Oui ('Remplacer le mot de passe de ' + $l.nom + ' ?'))) { return }
   $ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text
   $c.saisie.Text = ''
   $dit = $(if ($ok) { Invoke-Outil ('--enregistre=' + $l.id) } else { $null })

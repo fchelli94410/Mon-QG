@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { listerSites, lireJournal, ligne, tableau, caseDuRobot, rangerCases, enTexte, noterEnregistrement, TYPE_LISTE } from '../pc/mots-de-passe.mjs';
 import { CAUSE } from '../pc/seance.mjs';
-import { TYPE_CS, caseNumero, prendreNouveaux, exclusImport, EXCLUS_IMPORT } from '../pc/coffre.mjs';
+import { TYPE_CS, caseNumero, motDePasseNouveau, noterEssaye, dateTapee, exclusImport, EXCLUS_IMPORT } from '../pc/coffre.mjs';
 
 const PC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pc');
 const lire = (f) => fs.readFileSync(path.join(PC, f), 'utf8');
@@ -67,11 +67,17 @@ test('site ouvert mais rien tapé : dit, le mot de passe n’est pas annoncé es
     assert.equal(ligne(site(), { essai: plein() }, j(`2026-01-11 02:00 [essai] connexion : page à régler — ${m}`)).texte, 'site pas atteint (mot de passe pas essayé)', m);
 });
 
-test('essai qui finit pendant l’enregistrement : ni réussi ni refusé, à vérifier', () => {
-  for (const r of ['connecté seul', 'mot de passe refusé']) {
-    const l = ligne(site(), { essai: plein() }, j(`2026-01-10 10:04 [essai] connexion : ${r} — x`));
-    assert.deepEqual([l.etat, l.texte], ['attente', 'essai fait pendant l’enregistrement : à vérifier au prochain']);
-  }
+test('mot de passe tapé pendant un tour : seul l’essai fait avec lui compte, et son refus se voit tout de suite', () => {
+  const T = '2026-01-10T10:00:30Z';
+  const l = (r, essayee) => ligne(site(), { essai: plein(T) }, j(`2026-01-10 10:03 [essai] connexion : ${r} — x`), [T], essayee);
+  assert.deepEqual([l('mot de passe refusé', T).coche, l('mot de passe refusé', T).etat], ['orange', 'refuse']);
+  assert.equal(l('connecté seul', T).etat, 'ok');
+  for (const r of ['connecté seul', 'mot de passe refusé']) assert.equal(l(r, '2026-01-01T00:00:00Z').texte, 'nouveau mot de passe, pas encore essayé'); // essai fait avec l'ancien
+});
+
+test('code lu puis bouton de validation introuvable : le mot de passe, lui, a bien été essayé', () => {
+  for (const m of ['code SMS lu, bouton de validation introuvable', 'identifiant et mot de passe du coffre + code par mail lu, bouton de validation introuvable'])
+    assert.equal(ligne(site(), { essai: plein() }, j(`2026-01-11 02:00 [essai] connexion : page à régler — ${m}`)).texte, 'site pas atteint');
 });
 
 test('site où le robot ne se connecte pas seul : dit', () => {
@@ -85,7 +91,6 @@ test('ancien Word : n’écrase jamais une case tapée dans le tableau, ni celle
   noterEnregistrement('n36', '2026-01-10T10:00:30Z', { dossier: d }); noterEnregistrement('essai', '2026-01-10T10:00:30Z', { dossier: d });
   assert.deepEqual(exclusImport(['essai', 'n26'], d), [...EXCLUS_IMPORT, 26, 36]);
   assert.match(lire('coffre.mjs'), /exclus: exclusImport\(ids\)/);
-  assert.match(lire('factures.mjs'), /prendreNouveaux\(\)[^\n]*\nconst essais = lireJson\(ESSAIS_F\)/);
   fs.rmSync(d, { recursive: true });
 });
 
@@ -137,7 +142,7 @@ test('site sans mot de passe : dit, jamais compté manquant ; impôts pro : aucu
 });
 
 test('heures : essai de la même minute que l’enregistrement ne prouve rien ; date inconnue dite', () => {
-  assert.equal(ligne(site(), { essai: plein() }, j('2026-01-10 10:00 [essai] connexion : connecté seul — x')).texte, 'essai fait pendant l’enregistrement : à vérifier au prochain');
+  assert.equal(ligne(site(), { essai: plein() }, j('2026-01-10 10:00 [essai] connexion : connecté seul — x')).texte, 'nouveau mot de passe, pas encore essayé');
   assert.equal(ligne(site(), { essai: plein('') }, j('2026-01-11 10:00 [essai] connexion : connecté seul — x')).texte, 'enregistré, date inconnue');
 });
 
@@ -166,27 +171,32 @@ test('cases du coffre : le code secret à part (:totp) n’est pas un mot de pas
   assert.match(t, /1 enregistrés, 0 à taper$/);
 });
 
-test('enregistrement noté : date gardée, essais du site effacés, ceux des autres gardés ; robot en marche : rien effacé, dit', () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mdp-')); fs.mkdirSync(path.join(d, 'Factures sites'));
-  const f = path.join(d, 'Factures sites', 'essais-connexion.json'), lu = () => Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')));
-  fs.writeFileSync(f, '{"essai":"2026-01-10","autre":"2026-01-10"}');
-  const verrou = path.join(d, 'veilleur-en-cours.txt'); fs.writeFileSync(verrou, 'x');
-  assert.match(noterEnregistrement('essai', '2026-01-10T10:00:30Z', { dossier: d }), /robot tourne/);
-  assert.deepEqual(lu(), ['essai', 'autre']);
-  fs.writeFileSync(f, '{"essai":"2026-01-10","autre":"2026-01-10"}'); // le robot en marche réécrit ses essais à la fin de son tour
-  assert.deepEqual(prendreNouveaux(d), ['essai']); // démarrage suivant : le site a de nouveau droit à son essai
-  assert.deepEqual(lu(), ['autre']);
-  assert.deepEqual(prendreNouveaux(d), []);
-  fs.rmSync(verrou);
-  assert.equal(noterEnregistrement('essai', '2026-01-11T10:00:30Z', { dossier: d }), 'Enregistré et relu.');
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'mots-de-passe-historique.json'), 'utf8')), { essai: ['2026-01-10T10:00:30Z', '2026-01-11T10:00:30Z'] });
+test('nouveau mot de passe : un essai de nouveau permis, un seul ; un refus du nouveau n’est jamais effacé', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mdp-'));
+  const A = '2026-01-10T10:00:30Z', B = '2026-01-11T10:00:30Z', verrou = path.join(d, 'veilleur-en-cours.txt');
+  assert.equal(motDePasseNouveau('essai', d), false); // jamais tapé dans le tableau : rien ne change
+  fs.writeFileSync(verrou, 'x');
+  assert.match(noterEnregistrement('essai', A, { dossier: d }), /robot tourne/); fs.rmSync(verrou);
+  assert.equal(motDePasseNouveau('essai', d), true);
+  noterEssaye('essai', dateTapee('essai', d), d); // le robot en marche l'a pris et essayé
+  assert.equal(motDePasseNouveau('essai', d), false); // refusé ou non, plus de second essai rendu
+  assert.equal(noterEnregistrement('essai', B, { dossier: d }), 'Enregistré et relu.');
+  assert.equal(motDePasseNouveau('essai', d), true);
+  noterEssaye('autre', '', d); // site jamais tapé : rien d'écrit
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'mots-de-passe-essayes.json'), 'utf8')), { essai: A });
   fs.rmSync(d, { recursive: true });
+  // une saisie nouvelle rouvre aussi le délai de D286 (empreinte de la fiche) ; les autres sites gardent la leur
+  assert.match(lire('fouille.mjs'), /\[utile, !!coffre\(s\.id\), \.\.\.\[tapee\(s\.id\)\]\.filter\(Boolean\)\]/); assert.match(lire('factures.mjs'), /tapee: dateTapee/);
+  // le robot : date lue avant le secret, vieux refus et essai du jour écartés avant leur contrôle, date notée avant la connexion
+  const r = lire('factures.mjs'), f = r.slice(r.indexOf('async function connecterSeul'));
+  const ordreVoulu = ['const tapee = dateTapee(s.id)', 'delete demandes[s.id]; delete essais[s.id];', 'if (demandes[s.id]', 'let acces = bon(', 'essaiDuJour(essais', 'noterEssaye(s.id, tapee)', 'try {'].map((x) => f.indexOf(x));
+  assert.ok(ordreVoulu.every((x, i) => x > 0 && (!i || x > ordreVoulu[i - 1])), ordreVoulu.join());
 });
 
 test('aucun chemin pour le secret : ni Node, ni fichier, ni écran, ni commande', () => {
   const ps = lire('mots-de-passe.ps1');
   const usages = ps.split(/\r?\n/).filter((l) => /saisie\.Text/.test(l)).map((l) => l.trim());
-  assert.deepEqual(usages, ['$refus = Test-Saisie $c.id.Text $c.saisie.Text $l.motif $l.min $l.max', "if (Test-DejaRange ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text) { $c.saisie.Text = ''; Show-Message 'C''est déjà ce mot de passe qui est enregistré : rien changé.'; return }", "$ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text", "$c.saisie.Text = ''"]);
+  assert.deepEqual(usages, ['$refus = Test-Saisie $c.id.Text $c.saisie.Text $l.motif $l.min $l.max', "if (Test-DejaRange ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text) {", "if (-not (Confirm-Oui 'C''est déjà ce mot de passe qui est enregistré. Laisser le robot l''essayer encore une fois ?')) { $c.saisie.Text = ''; return }", "$ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text", "$c.saisie.Text = ''"]);
   assert.match(ps, /\$c\.saisie\.UseSystemPasswordChar = \$true/);
   for (const t of [ps, lire('mots-de-passe-regles.ps1')]) assert.doesNotMatch(t, /Out-File|Set-Content|Add-Content|Write-(Host|Output|Verbose|Error)|Start-Transcript|WriteAll|Clipboard/i);
   assert.doesNotMatch(lire('mots-de-passe.mjs').replace(/^\s*\/\/.*$/gm, ''), /lireCoffre|CredRead|PtrToString/);

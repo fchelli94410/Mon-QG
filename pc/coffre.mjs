@@ -200,18 +200,18 @@ export function effacerEssais(id, dossier = path.join(os.homedir(), 'IndexDocs')
   }
 }
 
-// Tableau des mots de passe (D480) : un nouveau mot de passe laisse sa marque ici ; le robot la prend à son démarrage, AVANT de
-// lire ses demandes et ses essais (effacés pendant son tour, il les réécrirait à la fin et ne réessaierait jamais).
-const nouveaux = (dossier) => path.join(dossier, 'mots-de-passe-nouveaux.txt');
-export function marquerNouveau(id, dossier = path.join(os.homedir(), 'IndexDocs')) { fs.appendFileSync(nouveaux(dossier), `${id}\n`); }
-export function prendreNouveaux(dossier = path.join(os.homedir(), 'IndexDocs')) {
-  const f = nouveaux(dossier), pris = `${f}.pris`;
-  if (fs.existsSync(f)) { if (fs.existsSync(pris)) { fs.appendFileSync(pris, fs.readFileSync(f, 'utf8')); fs.rmSync(f); } else fs.renameSync(f, pris); }
-  if (!fs.existsSync(pris)) return [];
-  const ids = [...new Set(fs.readFileSync(pris, 'utf8').split(/\r?\n/).filter((x) => /^[a-z0-9]+$/.test(x)))];
-  for (const id of ids) effacerEssais(id, dossier);
-  fs.rmSync(pris); // seulement après : une panne au milieu = repris au démarrage suivant
-  return ids;
+// Tableau des mots de passe (D480) : chaque saisie a sa date (mots-de-passe-historique.json) ; le robot note celle qu'il a
+// essayée (mots-de-passe-essayes.json). Date différente = mot de passe pas encore essayé : les refus et l'essai du jour d'avant
+// ne comptent plus, une seule fois ; un refus du nouveau, lui, reste. Aucune heure à deviner, même si un tour était en cours.
+const INDEX = () => path.join(os.homedir(), 'IndexDocs');
+const lireOuVide = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
+export const dateTapee = (id, dossier = INDEX()) => (lireOuVide(path.join(dossier, 'mots-de-passe-historique.json'))[id] || []).at(-1) || '';
+export const dateEssayee = (dossier = INDEX()) => lireOuVide(path.join(dossier, 'mots-de-passe-essayes.json'));
+export const motDePasseNouveau = (id, dossier = INDEX()) => { const d = dateTapee(id, dossier); return !!d && dateEssayee(dossier)[id] !== d; };
+export function noterEssaye(id, date, dossier = INDEX()) {
+  if (!date) return;
+  const f = path.join(dossier, 'mots-de-passe-essayes.json');
+  fs.writeFileSync(`${f}.tmp`, JSON.stringify({ ...dateEssayee(dossier), [id]: date }, null, 1)); fs.renameSync(`${f}.tmp`, f);
 }
 
 // --- Rangement par Franck (pc/ranger-mot-de-passe.bat) : choix du site dans la liste, puis PowerShell demande

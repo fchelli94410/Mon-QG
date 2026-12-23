@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TYPE_CS, marquerNouveau, caseNumero } from './coffre.mjs';
+import { TYPE_CS, caseNumero, dateEssayee } from './coffre.mjs';
 import { CAUSE } from './seance.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -81,8 +81,7 @@ export function listerSites(robot, depart, regles) {
 const MOTS = [['connecté seul', 'reussi'], ['mot de passe refusé', 'refuse'], [CAUSE.refuse, 'refuse'], ['code SMS ou double authentification demandé', 'sms'], [CAUSE.code, 'sms'],
   ['captcha', 'captcha'], [CAUSE.captcha, 'captcha'], [CAUSE.page, 'pasAtteint'], ['déjà connecté', 'session'], [CAUSE.absent, 'absent']];
 const RIEN_TENTE = /déjà faite? |déjà fait\)?$|page des documents inconnue|EN PAUSE/;
-const RIEN_TAPE = /rien saisi|rien envoyé|introuvable/; // site ouvert, mais le mot de passe n'a pas été essayé
-export const MARGE = 10 * 60000; // un essai dure 8 minutes au plus et s'écrit à sa fin : avant, il a pu prendre l'ancien mot de passe
+const RIEN_TAPE = /^(?!.*code (SMS|par mail) lu).*(rien saisi|rien envoyé|introuvable)/; // site ouvert, mais le mot de passe n'a pas été essayé
 export const TEXTES = { reussi: 'réussi', refuse: 'mot de passe refusé', sms: 'SMS ou validation demandé', captcha: 'captcha', pasAtteint: 'site pas atteint', pasTape: 'site pas atteint (mot de passe pas essayé)', session: 'session gardée (mot de passe pas essayé)', absent: 'absent du coffre', autre: 'pas essayé' };
 /**
  * Journal du robot (heures en UTC) : { orange: [{ quand, resultat, essai }] }, du plus ancien au plus récent.
@@ -114,7 +113,7 @@ export function caseDuRobot(site, cases) {
 
 const ordre = { taper: 0, refuse: 1, forme: 1, attente: 2, ok: 3, sans: 4, jamais: 5 };
 /** Une ligne du tableau. coche : 'verte', 'orange' ou ''. essais null = journal illisible (jamais « jamais essayé » à la place). */
-export function ligne(site, cases, essais, enregistrements = []) {
+export function ligne(site, cases, essais, enregistrements = [], essayee = '') {
   const base = { id: site.id, nom: site.nom, motif: site.motif, min: site.min, max: site.max, identifiant: '', enregistre: '', coche: '', champ: true, manque: false, dernier: null, historique: [] };
   if (site.jamais) return { ...base, champ: false, etat: 'jamais', texte: 'jamais par le robot' };
   const { nom, autreForme } = caseDuRobot(site, cases);
@@ -131,16 +130,16 @@ export function ligne(site, cases, essais, enregistrements = []) {
   const plein = { ...l, identifiant: c.identifiant, enregistre: c.ecrit, coche: 'verte' };
   if (!essais) return { ...plein, etat: 'attente', texte: `enregistré ; historique non lu${seul}` };
   if (!c.ecrit) return { ...plein, etat: 'attente', texte: 'enregistré, date inconnue' };
-  const ecart = dernier ? Date.parse(dernier.quand) + 60000 - Date.parse(c.ecrit) : -1; // journal à la minute
-  if (ecart > 0 && ecart < MARGE) return { ...plein, etat: 'attente', texte: 'essai fait pendant l’enregistrement : à vérifier au prochain' };
-  const apres = dernier && dernier.quand >= c.ecrit ? dernier : null;
+  // mot de passe tapé dans le tableau : seul un essai fait avec lui compte (noté par le robot, pc/coffre.mjs) ; journal à la minute
+  const tapee = enregistrements.at(-1);
+  const apres = dernier && Date.parse(dernier.quand) + 60000 > Date.parse(c.ecrit) && (tapee ? essayee === tapee : dernier.quand >= c.ecrit) ? dernier : null;
   if (!apres) return { ...plein, etat: 'attente', texte: `${dernier ? 'nouveau mot de passe, pas encore essayé' : 'enregistré, jamais essayé'}${seul}` };
   if (apres.resultat === 'refuse') return { ...plein, coche: 'orange', etat: 'refuse', texte: 'mot de passe refusé : à retaper' };
   return { ...plein, etat: apres.resultat === 'reussi' ? 'ok' : 'attente', texte: TEXTES[apres.resultat] };
 }
 
-export function tableau(sites, cases, journal, histo = {}) {
-  return sites.map((s) => ligne(s, cases, journal ? journal[s.id] || [] : null, histo[s.id] || []))
+export function tableau(sites, cases, journal, histo = {}, essayees = {}) {
+  return sites.map((s) => ligne(s, cases, journal ? journal[s.id] || [] : null, histo[s.id] || [], essayees[s.id]))
     .sort((a, b) => ordre[a.etat] - ordre[b.etat] || a.nom.localeCompare(b.nom, 'fr'));
 }
 
@@ -160,14 +159,13 @@ function sitesDuPc() {
 function lignesDuPc() {
   let journal = null; try { journal = lireJournal(fs.readFileSync(path.join(INDEX, 'factures-journal.txt'), 'utf8')); } catch { /* « historique non lu » écrit sur chaque ligne */ }
   let histo = {}; const f = path.join(INDEX, HISTO); if (fs.existsSync(f)) histo = json(f);
-  return tableau(sitesDuPc(), lireCases(), journal, histo);
+  return tableau(sitesDuPc(), lireCases(), journal, histo, dateEssayee());
 }
-/** Date de l'enregistrement gardée (lue dans le coffre) ; marque pour le robot, qui efface ses essais de ce site à son prochain démarrage. */
+/** Date de l'enregistrement gardée (lue dans le coffre) ; le robot la compare à celle qu'il a essayée (pc/coffre.mjs, motDePasseNouveau). */
 export function noterEnregistrement(id, ecrit, { dossier = INDEX, maintenant = Date.now() } = {}) {
   const f = path.join(dossier, HISTO), h = fs.existsSync(f) ? json(f) : {};
   (h[id] ??= []).push(ecrit);
   fs.writeFileSync(`${f}.tmp`, JSON.stringify(h, null, 1)); fs.renameSync(`${f}.tmp`, f);
-  marquerNouveau(id, dossier);
   const verrou = path.join(dossier, 'veilleur-en-cours.txt');
   if (fs.existsSync(verrou) && maintenant - fs.statSync(verrou).mtimeMs < 6 * 3600e3) return 'Enregistré. Le robot tourne : nouvel essai à un prochain passage.';
   return 'Enregistré et relu.';
