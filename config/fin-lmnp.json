@@ -865,7 +865,7 @@
     "regle": "Lot A24g (action 24, 23/12/2026) : dettes fournisseurs à la clôture (401, 408), compta/preuves/dettes-cloture.js. 401 = facture reçue à la clôture, 408 = facture non parvenue (comptes du plan comptable, texte officiel non lu : à prouver). Comptée seulement avec la facture ET son paiement trouvé en banque après la clôture. delai_facture : jours au plus entre la facture et le débit ; recul : jours de relevés lus après le débit, pour voir un second débit au même prix.",
     "delai_facture": 90,
     "recul": 35,
-    "carte": "\\b(?:carte|cb)\\b",
+    "transfert": "(?:^| )(?:vir|virement|prlv|prelevement)(?: |$)",
     "types_suivants": ["facture", "ticket", "appel-fonds"],
     "raisons": {
       "date": "date de la pièce non lue",
@@ -880,7 +880,9 @@
       "recurrent": "montant récurrent : à prouver (même montant et même vendeur sur un autre débit ou une autre pièce)",
       "sans_paiement": "à prouver : aucun paiement trouvé après la clôture (l'absence de paiement ne prouve pas une dette)",
       "banque_suivante": "à prouver : banque de l'année suivante non lue",
-      "carte": "à prouver : débit par carte, date de l'achat peut-être avant la clôture",
+      "carte": "à prouver : le débit n'est ni un virement ni un prélèvement (un achat par carte peut dater d'avant la clôture)",
+      "nom": "à prouver : le libellé de banque ne porte pas tous les mots du vendeur",
+      "debit_partage": "à prouver : le même débit irait à deux factures",
       "trop_tard": "à prouver : débit trop éloigné de la date de la facture",
       "recul": "à prouver : relevés pas encore lus assez loin",
       "service": "pièce de l'année suivante qui imprime l'exercice : service de l'exercice à prouver"

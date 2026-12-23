@@ -163,7 +163,7 @@ export const finLmnpSur = (e) => finLmnpBase(e).catch((/** @type {any} */ x) => 
  * @param {{ fx: any, an: number, fec: any[] | null, lignes: any[] | null, precA: string | null, pages: Record<string, string> | null,
  *   journauxOuverture: string[], reglesBilan: any[], biens?: Record<string, any>, pieces?: any[], liens?: any[], biensLmnp?: any[], quotePartLmnp?: string[],
  *   declarationsGerants?: Record<string, any>, plusRecentes?: any[], impotsDe?: (e: any) => any, dotationsDe?: (e: any) => any, lireTextes?: ((empreintes: string[]) => Promise<Map<string, any>>) | null, lireSuivantes?: (() => Promise<any[]>) | null, controler?: (r: any, e: any) => string[] }} e
- *   lireTextes : textes déjà gardés des pièces, par empreinte (lot A24d) ; lireSuivantes : banque du 1er trimestre suivant (lot A24g) ;
+ *   lireTextes : textes déjà gardés des pièces, par empreinte (lot A24d) ; lireSuivantes : banque des premiers mois suivants (lot A24g) ;
  *   plusRecentes : liasses plus récentes connues du juge (base-juge-liasse › plus_recentes, lot A23a) ;
  *   declarationsGerants : déclarations par bien (défaut : config) ; controler : contrôle (tests : espion)
  *   biens : config/fin-lmnp.json › part_privee.biens ; banqueComplete et fecComplet ne sont jamais reçus de l'appelant (lot A-5a-1e) :
@@ -202,8 +202,8 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
   /** @type {Map<string, any> | null} */ let textes = null;
   try { textes = lireTextes ? await lireTextes(textesALire(pieces)) : null; } catch { erreurs.push('textes des pièces non lus'); }
   // lot A24g : mouvements d'après la clôture, relus à chaque passage ; panne ou absence = aucune dette affirmée
-  /** @type {any[] | null} */ let suivantes = null;
-  try { suivantes = lireSuivantes ? await lireSuivantes() : null; } catch { erreurs.push('banque de l\'année suivante non lue'); }
+  /** @type {any[] | null} */ let suivantes = null; let suivantesEnPanne = false;
+  try { suivantes = lireSuivantes ? await lireSuivantes() : null; } catch { suivantesEnPanne = true; erreurs.push('banque de l\'année suivante non lue'); }
   const src = { ...sources({ fecPrecJeu, nuitsJeu, statutJeu, relevesJeu, precA, gerants: ger.jeux }), ...(lireTextes && !textes ? { textes_pieces: 'non-lu' } : {}) }, sources_sha = empreinteCanonique(src);
   try {
     const ouverture = aNouveauxLmnp({ an, fec, journauxOuverture, reglesBilan, fecPrec, pagePrec: precA });
@@ -228,7 +228,7 @@ export async function finLmnpBase({ fx, an, fec, lignes, precA, pages, journauxO
     const entreesTextes = { an, fec, journauxOuverture, pieces, liens, lignes, biens: biensLmnp, quotePart: quotePartLmnp, textes, immobilisations };
     const charges_avance = textes ? chargesAvanceSur({ ...entreesTextes, lignesGerant: ger.lignes }) : { erreur: 'textes des pièces non lus' };
     // lot A24g (action 24) : dettes fournisseurs (401, 408), soldes du FEC repris de charges_avance
-    const dettes_cloture = textes ? dettesClotureSur({ ...entreesTextes, suivantes, banqueComplete }, charges_avance) : { erreur: 'textes des pièces non lus' };
+    const dettes_cloture = !textes ? { erreur: 'textes des pièces non lus' } : suivantesEnPanne ? { erreur: 'banque de l\'année suivante non lue' } : dettesClotureSur({ ...entreesTextes, suivantes, banqueComplete }, charges_avance);
     // lot A28a (action 28) : dotations en jours réels, statut de chaque achat repris des acquisitions contrôlées ; panne à part
     const dotations = dotationsDe({ an, immos: LMNP.immobilisations, acquisitions });
     if (dotations.erreur) erreurs.push(dotations.erreur);

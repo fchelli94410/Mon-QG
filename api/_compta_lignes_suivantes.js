@@ -1,4 +1,5 @@
-// Lot A24g (action 24) : lignes de banque du 1er trimestre de l'année suivante, comptes de l'entité, version du lecteur en vigueur (lecture
+// Lot A24g (action 24) : lignes de banque des cinq premiers mois de l'année suivante (paiements du 1er trimestre, et assez
+// de recul pour voir un second débit), comptes de l'entité, version du lecteur en vigueur (lecture
 // seule de compta_lignes, montants en centimes). Une panne lève : l'appelant n'affirme rien.
 import { rest, comptesDe } from './_compta_journal.js';
 import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
@@ -8,7 +9,7 @@ export async function lignesSuivantes(an, { entite = 'LMNP', base = rest } = {})
   const v = encodeURIComponent(VERSION_LECTEUR), comptes = comptesDe(entite).map((c) => c.id).join(','), out = [];
   if (!comptes) return [];
   for (let o = 0; ; o += 1000) {
-    const p = await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptes})&date_op=gte.${an + 1}-01-01&date_op=lte.${an + 1}-03-31&select=id,compte,date_op,montant,libelle&order=id&limit=1000&offset=${o}`);
+    const p = await base(`compta_lignes?version_lecteur=eq.${v}&compte=in.(${comptes})&date_op=gte.${an + 1}-01-01&date_op=lte.${an + 1}-05-31&select=id,compte,date_op,montant,libelle&order=id&limit=1000&offset=${o}`);
     if (!Array.isArray(p)) throw new Error('lignes de banque illisibles');
     out.push(...p.map((l) => ({ id: String(l.id), compte: String(l.compte), date: String(l.date_op), montant: Number(l.montant), libelle: String(l.libelle || '') })));
     if (p.length < 1000) return out;

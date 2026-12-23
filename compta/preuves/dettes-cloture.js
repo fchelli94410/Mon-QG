@@ -3,7 +3,8 @@
 // Compté au 401 : facture (jamais un ticket) datée dans l'exercice, montant vérifié, aucun lien de paiement, aucun débit du même montant au
 // même vendeur dans tout l'exercice, aucune autre pièce du même vendeur au même montant ; puis UN SEUL débit au même montant, au nom du
 // vendeur, au 1er trimestre suivant, au plus `delai_facture` jours après la facture, sur un compte dont les relevés sont lus au moins
-// `recul` jours après. Tout doute = « à prouver » avec sa raison. 408 : rien n'est compté, les pièces de l'année suivante qui impriment
+// `recul` jours après. Le libellé porte tous les mots du vendeur et dit virement ou prélèvement (un achat par carte peut dater d'avant la
+// clôture) ; un débit ne prouve qu'une facture ; une source non lue = aucune dette dite prouvée. Tout doute = « à prouver » avec sa raison. 408 : rien n'est compté, les pièces de l'année suivante qui impriment
 // l'exercice sont citées. Soldes du FEC : ceux de charges-avance.js, jamais refaits ici. Aucune case de la liasse ne change.
 // Réglages : config/fin-lmnp.json › dettes_cloture.
 import { createRequire } from 'node:module';
@@ -16,7 +17,7 @@ const CFG = req('../../config/fin-lmnp.json').dettes_cloture, R = CFG.raisons;
 const PARTS = req('../../config/classement.json').quotesParts || {};
 /** noms des plateformes : premier mot de leur source */
 const PLATEFORMES = /** @type {any[]} */ (req('../../config/intermediaires.json').sources || []).filter((s) => s && s.plateforme).map((s) => net(s.id).split(' ')[0]);
-const COMPTES = ['401', '408'], CARTE = new RegExp(CFG.carte, 'i');
+const COMPTES = ['401', '408'], TRANSFERT = new RegExp(CFG.transfert);
 export const VERSION_DETTES_CLOTURE = 'dettes-cloture-2';
 const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
 
@@ -52,7 +53,7 @@ function comparer(c, siennes, solde, libres, fin) {
 /**
  * @param {{ an: number, fec: any[] | null, soldes: Record<string, number | null>, journauxOuverture: string[], pieces: any[], liens: any[] | null, lignes: any[] | null, suivantes: any[] | null,
  *   biens: any[], quotePart: any, immobilisations: any[] | null, textes: Map<string, any>, banqueComplete: boolean, parts?: Record<string, any> }} e
- *   lignes : banque de l'exercice ; suivantes : banque du 1er trimestre suivant { id, compte, date, montant, libelle } (null = non lue) ;
+ *   lignes : banque de l'exercice ; suivantes : banque des premiers mois suivants { id, compte, date, montant, libelle } (null = non lue) ;
  *   soldes : solde créditeur du FEC par compte (null = non lu) ; immobilisations : clés des pièces des acquisitions contrôlées (null = non lue)
  */
 export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, liens, lignes, suivantes, biens, quotePart, immobilisations, textes, banqueComplete, parts = PARTS }) {
@@ -62,10 +63,11 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
   for (const l of liens || []) liensDe.set(l.piece, [...(liensDe.get(l.piece) || []), l]);
   /** @type {Map<string, number>} */ const nbFichier = new Map();
   for (const p of pieces) nbFichier.set(String(p.fichier), (nbFichier.get(String(p.fichier)) || 0) + 1);
-  const apres = (suivantes || []).filter((l) => l && dateOk(l.date) && l.date > fin && l.date <= borne);
+  const apres = (suivantes || []).filter((l) => l && dateOk(l.date) && l.date > fin);
   /** @type {Record<string, string>} */ const lusJusquau = {};
   for (const l of apres) if (!lusJusquau[l.compte] || l.date > lusJusquau[l.compte]) lusJusquau[l.compte] = l.date;
   const debitsDe = (/** @type {any[] | null} */ ls, /** @type {any} */ p) => (ls || []).filter((l) => l && l.montant === -p.montant && vendeurDans(motsDuVendeur(p.vendeur), l.libelle));
+  const nomEntier = (/** @type {any} */ p, /** @type {any} */ l) => { const t = ` ${net(l.libelle)} `; return motsDuVendeur(p.vendeur).every((m) => t.includes(` ${m} `)); };
   const pareil = (/** @type {any} */ a, /** @type {any} */ b) => a.cle !== b.cle && a.montant === b.montant && motsDuVendeur(a.vendeur).some((m) => motsDuVendeur(b.vendeur).includes(m));
 
   /** facture de l'exercice : raisons qui l'écartent (vide = dette prouvée) et ligne de banque trouvée après la clôture @param {any} p @param {any} b */
@@ -76,11 +78,12 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
     if (mots.some((m) => PLATEFORMES.includes(m))) rs.push(R.plateforme);
     if (immos.has(p.cle)) rs.push(R.immobilisation);
     if (!b || b.type === 'commun') rs.push(R.bien); else if (partages.has(b.id)) rs.push(R.part);
-    const ds = sur ? debitsDe(apres, p) : [], d = ds[0] || null, doubles = sur ? pieces.filter((q) => pareil(p, q)).map((q) => q.cle) : [];
+    const ds = sur ? debitsDe(apres, p) : [], d = ds.filter((l) => l.date <= borne)[0] || null, doubles = sur ? pieces.filter((q) => pareil(p, q)).map((q) => q.cle) : [];
     if (sur && (ds.length > 1 || doubles.length || debitsDe(lignes, p).length)) rs.push(R.recurrent);
     if (!d) rs.push(suivantes ? R.sans_paiement : R.banque_suivante);
     else {
-      if (CARTE.test(String(d.libelle))) rs.push(R.carte);
+      if (!nomEntier(p, d)) rs.push(R.nom);
+      if (!TRANSFERT.test(net(d.libelle))) rs.push(R.carte);
       if (jours(p.date, d.date) > CFG.delai_facture) rs.push(R.trop_tard);
       if (jours(d.date, lusJusquau[d.compte]) < CFG.recul) rs.push(R.recul);
     }
@@ -112,14 +115,18 @@ export function dettesCloture({ an, fec, soldes, journauxOuverture, pieces, lien
 
   const sans = [!immobilisations ? CFG.sans_total.immobilisations : '', banqueComplete !== true ? CFG.sans_total.banque : '', !Array.isArray(suivantes) || !suivantes.length ? CFG.sans_total.suivantes : '',
     !Array.isArray(liens) || !Array.isArray(lignes) ? CFG.sans_total.liens : ''].filter(Boolean);
+  // une source non lue, ou un même débit pour deux factures : rien n'est dit prouvé
+  const partagee = (/** @type {any} */ d) => dettes.filter((x) => x.paiement.ligne === d.paiement.ligne).length > 1;
+  const gardees = sans.length ? [] : dettes.filter((d) => !partagee(d));
+  for (const d of dettes.filter((x) => !gardees.includes(x))) { const { compte: _c, statut: _s, ...vue } = d; aPart.push({ ...vue, raisons: [...sans, ...(partagee(d) ? [R.debit_partage] : [])] }); }
   const comptes = COMPTES.map((c) => {
-    const siennes = dettes.filter((d) => d.compte === c), calcul = sans.length ? null : siennes.reduce((t, d) => t + d.montant, 0);
+    const siennes = gardees.filter((d) => d.compte === c), calcul = sans.length ? null : siennes.reduce((t, d) => t + d.montant, 0);
     const solde = Number.isSafeInteger(soldes[c]) ? /** @type {number} */ (soldes[c]) : null;
     const base = { compte: c, calcul, fec: solde, statut: 'a-prouver', limites: [...sans, ...(solde === null ? [CFG.sans_total.fec] : []), CFG.provisoire] };
     if (calcul === null || solde === null) return { ...base, ecart: null, causes: [], rapprochees: [] };
     return { ...base, ...comparer(c, siennes, solde, solde ? ouvertesDe(fec, c, an, journauxOuverture) : [], fin) };
   });
-  return { version: VERSION_DETTES_CLOTURE, an, statut: 'a-prouver', dettes, comptes, a_part: aPart, annee_suivante: suivante, anterieures, releves_lus_jusquau: lusJusquau };
+  return { version: VERSION_DETTES_CLOTURE, an, statut: 'a-prouver', dettes: gardees, comptes, a_part: aPart, annee_suivante: suivante, anterieures, releves_lus_jusquau: lusJusquau };
 }
 
 /** appel de la fin d'année (fin-lmnp.js) : soldes repris de charges_avance ; panne = { erreur }, le reste est rangé comme avant
