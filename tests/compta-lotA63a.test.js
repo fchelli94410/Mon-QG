@@ -328,3 +328,14 @@ test('objet hostile : { erreur }, jamais une exception', () => {
   const { proxy, revoke } = Proxy.revocable({}, {}); revoke(); const jette = Object.defineProperty({}, 'an', { get() { throw proxy; } });
   for (const e of [proxy, jette, { an: 2031, cfg: CFG, journal: proxy, fec: [] }]) assert.equal(typeof comparerFec(e).erreur, 'string');
 });
+
+test('un seul élément faux suffit : ligne à prouver parmi d\'autres, compte non annulé, compte d\'un seul côté, paire d\'un euro, écriture citée deux fois', () => {
+  assert.equal(cpt(R([ACHAT, ['s2', '2031-04-05', ['512010', -50], ['606000', 50, 'a-prouver']]], [ACHAT_C, ['HA', '2', '2031-04-05', ['606000', 50], ['108000', -50]]]), '606000').prouve, false);
+  const x = [ACHAT, ['x1', '2031-02-01', ['512010', 500], ['471000', -500]], ['x2', '2031-02-03', ['512010', -500], ['606000', 500]], ['x3', '2031-02-04', ['512010', 500], ['606000', -500]]];
+  assert.match(R(x, [ACHAT_C], { annulees: [{ cote: 'appli', ecritures: ['x1', 'x2'] }] }).annulees_refusees[0].raison, /partielle/);
+  assert.match(R(x, [ACHAT_C], { annulees: [{ cote: 'appli', ecritures: ['x2', 'x3'] }, { cote: 'appli', ecritures: ['x3', 'x1'] }] }).annulees_refusees[0].raison, /deux fois/);
+  const app = (...j) => [['s1', '2031-03-05', ...j]], cab = (...j) => [['HA', '1', '2031-03-05', ...j]], L = (a, k) => [...Array(a).keys()].map((i) => `appli:s1#${i}`).concat([...Array(k).keys()].map((i) => `cabinet:HA1-${i}`));
+  refusee(R(app(['606000', 50], ['615000', 20], ['108000', -70]), cab(['606000', 90], ['108000', -90]), { causes: [K('cle', L(3, 2), { bien: 'b1' })] }), /même compte/);
+  refusee(R(app(['606000', 1100], ['615000', 440], ['108000', -1540]), cab(['606000', 1000], ['615000', 500], ['108000', -1500]), { causes: [K('arrondi', L(3, 3))] }), /euro/);
+  for (const k of ['comptes', 'exploitant', 'virement_interne', 'delai_virement_jours', 'delai_rapprochement_jours']) assert.match(R([ACHAT], [ACHAT_C], { cfg: { ...CFG, [k]: undefined } }).erreur, /configuration/, k);
+});
