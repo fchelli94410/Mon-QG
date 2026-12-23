@@ -276,6 +276,15 @@ export function copieDe(x, lectures) {
   return lectures.find((l) => l && !l.erreur && ['du', 'au', 'ancien', 'nouveau', 'totD', 'totC'].every((k) => l[k] === x[k] && l[k] !== undefined) && ops(l) === ops(x)) || null;
 }
 
+// lot releves-2026-1 : N26 donne un relevé par mois entier ; deux relevés de même début, ou une fin lue différente de la date du nom,
+// = un relevé provisoire peut-être non reconnu : jamais chargé (la base est en ajout seul)
+/** @param {Record<string, any>} l @param {Record<string, any>[]} lectures relevés du même compte */
+export const memeDebut = (l, lectures) => l.banque === 'N26' && lectures.some((x) => x && !x.erreur && x.empreinte !== l.empreinte && x.du === l.du);
+/** @param {Record<string, any>} l lecture avec le nom de son fichier */
+export const finDuNom = (l) => l.banque !== 'N26' || String(l.nom).slice(0, 10) === l.au;
+/** année suivante : faut-il lire le relevé d'après ? (préliminaire = sauté) @param {Record<string, any>} x @param {number} an */
+export const aLireEnsuite = (x, an) => !!x.preliminaire || !(x.erreur || !x.au || couvreFinAnnee(x.au, an));
+
 /** PDF d'un relevé suivi (ou, lot Chelsy-35, d'une copie : « copie=1 », jamais chargée) par l'appli */
 const pdfDe = (/** @type {string} */ compte, /** @type {string} */ id, copie = false) => appli(requetePdf(compte, id, copie ? '&copie=1' : ''));
 
@@ -304,28 +313,31 @@ async function main() {
       }
       textes.set(empreinte, texte);
       const r = lireReleve(texte, c.banque);
-      const x = { ...r, empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, compte: c.id, fichier: p.fichier };
+      const x = { ...r, empreinte, origine, version_lecteur: VERSION_LECTEUR, id: f.id, nom: f.nom, compte: c.id, fichier: p.fichier };
       lus.set(f.nom, x); return x;
     };
     for (const f of c.annee) await lire(f);
     const suite = [];
     // toujours au moins le 1er relevé de l'année suivante (opérations datées de l'année imprimées après), puis jusqu'à la fin d'année
-    for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (x.erreur || !x.au || couvreFinAnnee(x.au, AN)) break; }
-    const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null);
+    for (const f of c.suivante) { const x = await lire(f); suite.push(f); if (!aLireEnsuite(x, AN)) break; }
+    const noms = couvertureAnnee(c.annee.map((/** @type {any} */ f) => f.nom), suite.map((f) => f.nom), AN, (n) => (lus.get(n) || {}).au || null, (n) => !!(lus.get(n) || {}).preliminaire);
     const lectures = noms.map((n) => lus.get(n));
-    for (const n of noms) { const l = lus.get(n); if (l && !l.erreur && !envoi.some((x) => x.empreinte === l.empreinte)) envoi.push({ compte: c.id, id: l.id, nom: n, empreinte: l.empreinte, origine: l.origine }); }
-    const tries = [...lectures].filter((l) => !l.erreur).sort((a, b) => String(a.au).localeCompare(String(b.au)));
+    for (const n of noms) { const l = lus.get(n); if (l && !l.erreur && !l.preliminaire && !envoi.some((x) => x.empreinte === l.empreinte)) envoi.push({ compte: c.id, id: l.id, nom: n, empreinte: l.empreinte, origine: l.origine }); }
+    const tries = [...lectures].filter((l) => !l.erreur && !l.preliminaire).sort((a, b) => String(a.au).localeCompare(String(b.au)));
     const rangDe = (/** @type {any} */ l) => tries.indexOf(l) + 1;
     let okCompte = 0;
     for (const l of lectures) {
       total++;
       if (l.erreur) { ecarts++; console.log(`ÉCART ${c.id} : ${l.erreur}`); continue; }
+      if (l.preliminaire) { ecarts++; console.log(`ÉCART ${c.id} : ${jugerReleve(l).ecarts.join(' ; ')}`); continue; }
       const j = jugerReleve(l);
+      if (memeDebut(l, lectures)) { j.ok = false; j.ecarts.push('deux relevés de même début (l\'un est peut-être provisoire)'); }
+      if (!finDuNom(l)) { j.ok = false; j.ecarts.push('fin de période différente de la date du nom du fichier'); }
       if (!j.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : ${j.ecarts.join(' ; ')}`); continue; }
       justes.push(l);
       ops += l.ops.length;
       if (args.charger) {
-        const r = await appli('op=charger', { compte: c.id, id: l.id, lecture: { ...l, id: undefined, origine: undefined, numero: undefined } });
+        const r = await appli('op=charger', { compte: c.id, id: l.id, lecture: { ...l, id: undefined, nom: undefined, origine: undefined, numero: undefined } });
         if (!r.ok) { ecarts++; console.log(`ÉCART ${c.id} relevé ${rangDe(l)} : chargement refusé (${sansChiffre((r.refus || [r.erreur]).join(' ; '))})`); continue; }
         if (!r.deja) charges++;
       }
