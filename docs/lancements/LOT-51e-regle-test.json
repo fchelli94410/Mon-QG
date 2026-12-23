@@ -1,0 +1,134 @@
+{
+ "lot": "51e-regle-test",
+ "demande": [
+  "Étape 51, dernière partie : un test par règle, tableau règle ↔ test sans trou, pour les 23 règles de classement de FCI et Chelsy et les 35 choix comptables de config/decisions-compta.json"
+ ],
+ "existant": "Déjà en ligne : tests/regles-classement.json (66 règles LMNP et règles de liens, lot A51a), compteur 2025 gelé (lot A51d), « 0 ligne classée hors règle » (tests/compta-juge-pieces-a3b2.test.js, compta-lotA15, compta-lotA51a). Les règles FCI et Chelsy ont des exemples (fci31a, chelsy36), mais une règle ajoutée ou changée sans exemple n'est vue par rien. Les choix comptables ne sont reliés à aucun test ; lot A51b (même but) refusé deux fois avant code : comparaison avec main et couverture clause par clause.",
+ "methode": "Comparées : A) lien écrit choix ↔ titre du test, sans rien exécuter (ne prouve pas que le test voit la règle) ; B) lot A51b : couverture de chaque clause et comparaison avec main (deux refus) ; C) choix : une ligne par choix dans tests/regles-choix.json avec le test nommé et UNE panne (un morceau du code remplacé par la règle contraire). La recette rejoue chaque panne sur le fichier en mémoire : le test nommé doit réussir sans elle et échouer avec elle, sur une comparaison. Le champ « non_couvert » est obligatoire, liste vide comprise ; une ligne avec une partie non couverte compte « en partie », jamais « testé », dans la métrique 8 (trois nombres : testé, en partie, sans test ; verte seulement si tout est testé). Pour les 23 règles des sociétés : une ligne par règle avec l'empreinte de toute la règle et un exemple inventé écrit à la main (compte, sens, libellé), classé par le vrai code ; le constructeur d'exemples LMNP n'est pas réutilisé, il ne lit pas deux de ces motifs ni la clé « famille ». Pas de comparaison avec main : la liste des choix sans test est fermée dans le test lui-même, tout autre choix sans test est refusé.",
+ "preuve_de_fin": "Recette rouge si : un choix ou une règle n'a pas sa ligne, une ligne n'a plus sa règle, le texte ou la source d'un choix change sans que sa ligne soit refaite, la panne n'est pas posée, ou le test nommé réussit malgré elle. Durée mesurée, moins de 60 secondes.",
+ "cas_reels": [
+  {
+   "cas": "Choix appliqué dans le code et testé (lmnp-prorata-jours : diviseur 365 ou 366)",
+   "attendu": "panne « 360 » posée, test nommé rouge ; sans panne, vert",
+   "piege": false
+  },
+  {
+   "cas": "Choix à plusieurs parties (lmnp-echeance-pret : capital, intérêts, assurance, pause, bien privé)",
+   "attendu": "la ligne dit la partie testée et liste les autres dans « non_couvert » : compte « en partie », jamais « testé »",
+   "piege": true
+  },
+  {
+   "cas": "usage-prive-partiel : sans source ni verdict, mais codé par la clé en nuits (compta/preuves/part-privee.js, sans citer son identifiant)",
+   "attendu": "testé par une panne qui retire la clé ; les autres clés possibles (surface) dans « non_couvert »",
+   "piege": true
+  },
+  {
+   "cas": "Choix sans aucun code : correction-erreur-comptable, correction-erreur-fiscale, part-charges-tantiemes",
+   "attendu": "seule liste fermée admise, avec la raison et l'étape qui l'écrira ; un quatrième choix sans test est refusé. Ces lignes restent des trous affichés : l'étape 51 n'est pas cochée tant qu'un choix nécessaire à 2025 y figure",
+   "piege": true
+  },
+  {
+   "cas": "Choix sans code dont le code arrive un jour sans citer son identifiant",
+   "attendu": "aucun programme ne le voit : limite écrite ; la fiche du lot qui l'écrit cite le choix (regles_comptables) et le relecteur change la ligne. Si l'identifiant est cité dans compta/ ou api/, la ligne est refusée",
+   "piege": true
+  },
+  {
+   "cas": "Choix qui dit « reste à prouver » (chelsy-dat-classement)",
+   "attendu": "la panne porte sur ce statut : le mettre « prouvé » fait échouer le test",
+   "piege": true
+  },
+  {
+   "cas": "Test nommé qui réussit malgré la panne",
+   "attendu": "échec « panne non vue », avec l'identifiant du choix",
+   "piege": true
+  },
+  {
+   "cas": "Morceau de code absent, ou présent deux fois, ou fichier jamais chargé par le test",
+   "attendu": "échec « panne non posée », différent de « non vue »",
+   "piege": true
+  },
+  {
+   "cas": "Panne qui empêche le fichier de se charger, ou erreur autre qu'une comparaison",
+   "attendu": "refusée : l'échec doit être une comparaison (ERR_ASSERTION) du test nommé",
+   "piege": true
+  },
+  {
+   "cas": "Test renommé, titre en double, ou sauté parce que les données chiffrées manquent",
+   "attendu": "refusé : le titre exact doit être vu une fois en « ok » sans la panne",
+   "piege": true
+  },
+  {
+   "cas": "node --test lancé depuis un test : rien ne tourne et la sortie est 0",
+   "attendu": "variable NODE_TEST_CONTEXT retirée de l'enfant ; titre exigé dans la sortie",
+   "piege": true
+  },
+  {
+   "cas": "Panne dans un réglage config/*.json lu par import, require ou readFileSync (chelsy-dat-classement : comptes à prouver de journal-entites.json)",
+   "attendu": "posée dans les trois façons de lire, un essai pour chacune",
+   "piege": true
+  },
+  {
+   "cas": "Panne qui vise un test, le journal des choix ou un numéro de version",
+   "attendu": "refusée : seulement un fichier de compta/, api/ ou config/ (hors decisions-compta.json), jamais une ligne de version",
+   "piege": true
+  },
+  {
+   "cas": "Choix ajouté par un autre fil pendant ce lot (35 choix dans la recette au 23/12)",
+   "attendu": "refusé avec la ligne à écrire ; message court qui donne le mode d'emploi",
+   "piege": true
+  },
+  {
+   "cas": "Texte, source, passage ou année d'un choix changé",
+   "attendu": "ligne refusée (empreinte) jusqu'à relecture ; un verdict ajouté ne change rien",
+   "piege": true
+  },
+  {
+   "cas": "Règle FCI ou Chelsy ajoutée, retirée, changée ou déplacée",
+   "attendu": "refusée avec son identifiant et la ligne à coller ; le motif n'est jamais affiché",
+   "piege": true
+  },
+  {
+   "cas": "Règle FCI ou Chelsy cachée par une règle placée avant",
+   "attendu": "exemple de sa ligne classé par la règle attendue, sur le compte et dans le sens écrits",
+   "piege": true
+  },
+  {
+   "cas": "Règles d'écart de config/decisions-ecarts.json",
+   "attendu": "hors de ce lot, dit dans la métrique 8",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau abîmé ou champ absent : échec qui nomme la ligne ; métrique 8 rouge.",
+  "service_sature": "aucun réseau ; quatre essais à la fois, chacun coupé après 60 secondes : échec dit, jamais « panne vue ».",
+  "donnee_absente": "fichier de test ou de code absent : échec qui nomme la ligne."
+ },
+ "limites": "Une panne par choix prouve que le test voit cette partie de la règle, pas toutes : le reste est écrit dans « non_couvert ». Qu'une panne soit bien la règle contraire est jugé par le relecteur, pas par le programme. Aucun calcul ni chiffre changé ; si un choix codé n'a aucun test qui voit sa panne, le test manquant est écrit dans ce lot, sans toucher au calcul.",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Deux lectures avant le code. La première a refusé et demandé : usage-prive-partiel testé car codé, limite écrite de la garde sur l'identifiant, règles des sociétés sans le constructeur d'exemples, pannes posées dans les réglages quelle que soit la façon de les lire, champ non_couvert obligatoire. Deuxième lecture : ni faux « testé » non déclaré ni rouge permanent réel ; la justesse de chaque panne reste au relecteur du code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots A51a et A51d en ligne ; étape 51 confiée à ce fil par le coordinateur le 23/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fichiers nouveaux dans tests/ ; existants touchés : scripts/tableau-pro.mjs et config/tableau-pro.json (métrique 8), docs/TABLEAU-PRO.md (généré). Le fil « Préparer » est prévenu"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "panne en mémoire seulement, jamais écrite sur le disque ; durée de la recette mesurée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}
