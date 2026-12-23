@@ -1,0 +1,242 @@
+{
+ "lot": "PP1",
+ "objet": "Relevé PayPal de l'exercice lu et relié, versement par versement, à l'export Airbnb",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a52e4c29edda76778",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a71104014138fec3269561b50c994e571929ea80",
+ "relu": "7f62987fc98dce09f3757b1f38330d75817e374e",
+ "rapport": "docs/lots/LOT-PP1-relecture.md",
+ "rapport_sha256": "0be3640d168cafd8c8aa68f9ccf2216c3ed81f5a4cac8ab2697ad501f93d2102",
+ "regles_comptables": "aucune : le lot relie deux relevés entre eux ; aucun montant de case, total ni écriture ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Que l'appli lise le relevé PayPal de l'exercice (export CSV « Activité », rangé dans le dossier PayPal des banques personnelles) et dise, versement par versement, lesquels des versements Airbnb y sont arrivés, au centime.",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet » ; tests/compta-faits-paypal.test.js, test « PP1 : même jour et même montant : nombres égaux reliés dans l'ordre, nombres différents aucun choix » ; tests/compta-faits-paypal.test.js, test « PP1 : fenêtre de 1 à 5 jours, un seul candidat de chaque côté, après toutes les dates égales » ; tests/compta-faits-paypal.test.js, test « PP1 : bords de l'exercice : 27 au 31 décembre, 1er au 5 janvier, autre année » ; tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne » ; tests/compta-faits-paypal.test.js, test « PP1 : rangement : faits et jeu écrits, 2e passage sans lecture ni écriture, nouveau jeu « airbnb » = recalculé »"
+   },
+   {
+    "demande": "Frais PayPal, virement vers la banque (jamais un loyer), remboursement, autre année, dépense personnelle (jamais comptée ni affichée) : chacun traité comme il faut.",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié » ; tests/compta-faits-paypal.test.js, test « PP1 : dépense, blocage, virement, remboursement, voyage personnel : un nombre, jamais un loyer, rien d'écrit » ; tests/compta-faits-paypal.test.js, test « PP1 : remboursement d'un voyage par Airbnb et sortie d'un type inconnu : comptés, sans la ligne »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Versement Airbnb reçu sur PayPal : même date et même montant que le « Payout » de l'export Airbnb (les 33 vrais cas)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Versements Airbnb de l'exercice payés directement en banque (44 vrais cas : ils ne sont pas sur PayPal)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Deux versements du même montant à des dates différentes (2 vrais couples)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Deux versements du même montant le même jour",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : même jour et même montant : nombres égaux reliés dans l'ordre, nombres différents aucun choix »"
+   },
+   {
+    "cas": "Ordre des rapprochements : dates égales d'abord, pour tout l'exercice, puis la fenêtre de 1 à 5 jours sur ce qui reste",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : fenêtre de 1 à 5 jours, un seul candidat de chaque côté, après toutes les dates égales »"
+   },
+   {
+    "cas": "Versement Airbnb dont la date + 5 jours tombe après le 31/12 (du 27 au 31 décembre), pas retrouvé sur PayPal ; celui du 26 n'est pas concerné (vrai dernier versement de l'exercice jugé)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : bords de l'exercice : 27 au 31 décembre, 1er au 5 janvier, autre année »"
+   },
+   {
+    "cas": "Jeu « airbnb » dont des « à prouver » touchent les versements : export entier (absent, trop ancien, date illisible) ou ligne de versement (date vide, illisible, sans réservation)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : « à prouver » de l'export Airbnb : la liste des versements douteuse coupe la fenêtre, une simple réservation non »"
+   },
+   {
+    "cas": "Deux versements du même montant et deux reçus possibles sans date égale pour les départager",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : fenêtre de 1 à 5 jours, un seul candidat de chaque côté, après toutes les dates égales »"
+   },
+   {
+    "cas": "Versement Airbnb arrivé 1 à 5 jours après la date de l'export, un seul candidat de chaque côté",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : fenêtre de 1 à 5 jours, un seul candidat de chaque côté, après toutes les dates égales »"
+   },
+   {
+    "cas": "Reçu daté avant le versement de l'export, ou plus de 5 jours après",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : fenêtre de 1 à 5 jours, un seul candidat de chaque côté, après toutes les dates égales »"
+   },
+   {
+    "cas": "Reçu Airbnb du 1er au 5 janvier de l'exercice sans versement du même exercice (versement de fin décembre d'avant)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : bords de l'exercice : 27 au 31 décembre, 1er au 5 janvier, autre année »"
+   },
+   {
+    "cas": "Ligne Airbnb d'une autre année que l'exercice, dans un export plus long",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : bords de l'exercice : 27 au 31 décembre, 1er au 5 janvier, autre année »"
+   },
+   {
+    "cas": "Frais PayPal différents de zéro sur un reçu Airbnb (aucun vrai cas en 2025 : tous à 0,00)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié »"
+   },
+   {
+    "cas": "Versement groupé d'Airbnb : « Frais » ou « Total » vide ou illisible, ou montant + frais différent du total",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié »"
+   },
+   {
+    "cas": "Virement de PayPal vers la banque (« Retrait initié par l'utilisateur », 3 vrais cas) et de la banque vers PayPal (7 vrais cas)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : dépense, blocage, virement, remboursement, voyage personnel : un nombre, jamais un loyer, rien d'écrit »"
+   },
+   {
+    "cas": "Dépense personnelle, abonnement, don, blocage temporaire et son annulation, conversion de devise (vrais cas : achats, blocages, un achat en devise)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : dépense, blocage, virement, remboursement, voyage personnel : un nombre, jamais un loyer, rien d'écrit »"
+   },
+   {
+    "cas": "Achat, blocage temporaire (« Suspension de compte pour autorisation ») ou son annulation au nom d'Airbnb : un voyage personnel",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : dépense, blocage, virement, remboursement, voyage personnel : un nombre, jamais un loyer, rien d'écrit »"
+   },
+   {
+    "cas": "Remboursement d'un marchand (3 vrais cas)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : dépense, blocage, virement, remboursement, voyage personnel : un nombre, jamais un loyer, rien d'écrit »"
+   },
+   {
+    "cas": "Remboursement d'un voyage personnel par Airbnb (ligne positive, type « Remboursement de paiement »)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : remboursement d'un voyage par Airbnb et sortie d'un type inconnu : comptés, sans la ligne »"
+   },
+   {
+    "cas": "Versement Airbnb repris ou annulé par PayPal (ligne négative du payeur, type autre qu'un achat connu)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié » ; tests/compta-faits-paypal.test.js, test « PP1 : remboursement d'un voyage par Airbnb et sortie d'un type inconnu : comptés, sans la ligne »"
+   },
+   {
+    "cas": "Reçu Airbnb pas « Terminé » (en attente, bloqué, refusé)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié »"
+   },
+   {
+    "cas": "Reçu Airbnb en devise autre que l'euro",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié »"
+   },
+   {
+    "cas": "Même numéro de transaction sur deux lignes Airbnb",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçu avec frais, illisible, pas terminé, en devise, en double, repris : jamais relié »"
+   },
+   {
+    "cas": "Payeur écrit autrement (casse, autre société d'Airbnb) : le nom commence par le motif de la configuration",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Ligne au montant ou à la date illisible, où qu'elle soit",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne »"
+   },
+   {
+    "cas": "Une ligne manque au milieu du relevé : le solde imprimé ne suit plus",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne »"
+   },
+   {
+    "cas": "Lignes « En attente » ou « En cours de traitement » (vrais cas : virements avec la banque, blocages)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Ligne en devise au milieu (vrai cas : achat en devise et sa conversion)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Relevé qui ne couvre pas tout l'exercice (vrai cas : celui de l'année en cours commence le 3 janvier)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne »"
+   },
+   {
+    "cas": "Période écrite dans le nom plus large que l'exercice, ou opération hors de la période écrite dans le nom",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne »"
+   },
+   {
+    "cas": "Relevé téléchargé avant la fin de sa propre période (date en tête du nom absente, ou pas postérieure à la fin de l'exercice)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne »"
+   },
+   {
+    "cas": "Solde du compte et texte brut d'une ligne illisible (il porte un nom et un montant)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : dépense, blocage, virement, remboursement, voyage personnel : un nombre, jamais un loyer, rien d'écrit » ; tests/compta-faits-paypal.test.js, test « PP1 : ligne illisible, ligne manquante, relevé partiel, tiré trop tôt, période contredite : jamais « complet », sans recopier la ligne »"
+   },
+   {
+    "cas": "Deux exports du même exercice dans le dossier (relevé téléchargé deux fois)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : choix du relevé : CSV seul, le plus couvrant puis le plus récent, autre exercice ignoré, nom sans période compté »"
+   },
+   {
+    "cas": "PDF du même relevé à côté du CSV (vrai cas)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : choix du relevé : CSV seul, le plus couvrant puis le plus récent, autre exercice ignoré, nom sans période compté »"
+   },
+   {
+    "cas": "CSV d'un autre exercice dans le même dossier ou dans le sous-dossier de l'année suivante",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : choix du relevé : CSV seul, le plus couvrant puis le plus récent, autre exercice ignoré, nom sans période compté »"
+   },
+   {
+    "cas": "CSV du dossier dont le nom ne donne pas de période",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : choix du relevé : CSV seul, le plus couvrant puis le plus récent, autre exercice ignoré, nom sans période compté » ; tests/compta-faits-paypal.test.js, test « PP1 : pannes : relevé absent, jeu « airbnb » absent, fichier vide ou autre, OneDrive en erreur : rien d'écrit »"
+   },
+   {
+    "cas": "Heure d'été et fuseaux « CET », « CEST », « GMT+02:00 » dans le même relevé (vrai cas)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Montant avec espace fine des milliers (vrai cas : solde) et virgule décimale",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : reçus à date et montant égaux reliés un pour un ; versements absents de PayPal seulement comptés ; relevé complet »"
+   },
+   {
+    "cas": "Versement Airbnb à 0,00 ou ligne « Payout » sans montant",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : « à prouver » de l'export Airbnb : la liste des versements douteuse coupe la fenêtre, une simple réservation non »"
+   },
+   {
+    "cas": "L'export Airbnb est refait (nouveau jeu « airbnb ») alors que le relevé PayPal n'a pas changé",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : rangement : faits et jeu écrits, 2e passage sans lecture ni écriture, nouveau jeu « airbnb » = recalculé »"
+   },
+   {
+    "cas": "Rien n'a changé depuis le dernier passage (fichier, réglages, version, jeu « airbnb »)",
+    "fait": true,
+    "preuve": "tests/compta-faits-paypal.test.js, test « PP1 : rangement : faits et jeu écrits, 2e passage sans lecture ni écriture, nouveau jeu « airbnb » = recalculé »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-faits-paypal.test.js, test « PP1 : pannes : relevé absent, jeu « airbnb » absent, fichier vide ou autre, OneDrive en erreur : rien d'écrit »",
+   "service_sature": "tests/compta-faits-paypal.test.js, test « PP1 : pannes : relevé absent, jeu « airbnb » absent, fichier vide ou autre, OneDrive en erreur : rien d'écrit » ; tests/compta-faits-paypal.test.js, test « PP1 : opération réservée au robot, relançable, appelée après le jeu « airbnb » ; réponse sans montant ; libellés de config »",
+   "donnee_absente": "tests/compta-faits-paypal.test.js, test « PP1 : pannes : relevé absent, jeu « airbnb » absent, fichier vide ou autre, OneDrive en erreur : rien d'écrit »"
+  },
+  "tests": "13 tests du lot sur 13 ; suite complète : 0 échec ; types et style : 0 erreur",
+  "retour_arriere": "git revert du lot : l'opération disparaît ; les clés doc, fait, jeu et fin « paypal » restent en base sans lecteur, sans effet.",
+  "controle_en_ligne": "Après « Comptes intermédiaires » : jeu « paypal » de l'exercice lu en base (nombre de versements, total au centime, 0 à prouver, aucune donnée personnelle) ; un deuxième passage n'écrit rien"
+ }
+}

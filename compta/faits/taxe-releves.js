@@ -360,8 +360,8 @@ export function depuisRapportTaxe(b, pl, cfg, ctx) {
 }
 
 /** versements Booking lus pour un bien @param {any} ctx @param {string} bien */
-const versementsDe = (ctx, bien) => uniques(ctx.pieces, (p) => p.sorte === 'versements-booking' && memeBien(p.bien, bien));
-const lignesVersements = (/** @type {any[]} */ pieces) => pieces.flatMap((p) => p.faits.map((/** @type {[string, any]} */ [cle, v]) => ({ cle, reference: v.reference, devise: v.devise, date: v.date, montant: v.montant, ...v.champs })));
+export const versementsDe = (ctx, bien) => uniques(ctx.pieces, (p) => p.sorte === 'versements-booking' && memeBien(p.bien, bien));
+export const lignesVersements = (/** @type {any[]} */ pieces) => pieces.flatMap((p) => p.faits.map((/** @type {[string, any]} */ [cle, v]) => ({ cle, reference: v.reference, devise: v.devise, date: v.date, montant: v.montant, ...v.champs })));
 
 /**
  * La vente du mois est-elle hors taxe ? Le loyer de l'appli est la facture de la plateforme du mois du départ : ses ventes doivent être, au
@@ -394,7 +394,7 @@ function venteDuMois(bien, cfg, ctx, mois, lignes, retenue) {
  * versements nets (Airbnb + Booking, entreeAutreProfil), déjà sans la taxe retenue ; une facture de la plateforme en plus = compté deux fois.
  * @param {any} b @param {any} autre @param {any} cfg @param {any} ctx @returns {string | null} raison ; null = prouvé
  */
-function loyerPercu(b, autre, cfg, ctx) {
+export function loyerPercu(b, autre, cfg, ctx) {
   const f = ctx.factures[autre.total.jeu], jeux = (cfg.jeux || []).map((/** @type {string} */ id) => ctx.factures[id]);
   if (!f || f.revenu !== autre.total.etiquette) return 'le loyer de ce bien n\'est pas le total perçu de la conciergerie';
   if ((f.a_prouver || []).some((/** @type {any} */ x) => x.doc)) return 'facture de la conciergerie à prouver';

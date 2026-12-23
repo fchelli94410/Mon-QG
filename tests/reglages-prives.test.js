@@ -14,6 +14,7 @@ import { acces, siLu, poser, garder, jeuEmploye, dire, PRIVES } from '../api/_pr
 import { configLue } from './aide-reglages-prives.js';
 import { preparer, relire, construire, aRemplir, introuvables, pourEssais } from '../scripts/reglages-prives.mjs';
 import { sansEffet } from '../scripts/cadence.mjs';
+import { ecartsFec } from '../compta/preuves/ecarts.js';
 
 const lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
 const CLAIR = { version: 1, an1: { revenu: 11, detail: [1, null] }, societe: { nom: 'Exemple', capital: 22 }, bareme: [[null, 3]] };
@@ -22,7 +23,7 @@ const CHEMINS = ['an1', 'societe.capital'];
 /** Mots de structure lus par le code, les mêmes dans tout jeu : ni nom, ni phrase, ni source. */
 const TEXTES_DE_STRUCTURE = new Set(['Salaires', 'Revenus de gérant (case 1GB)', 'Déduction de 10 %', 'Revenus fonciers nets', 'CSG déductible', 'pinel', 'per', 'deficits', 'loyer', 'missions', 'partsSCI',
   'loyer_bureau_sm_fci', 'loyer_bureau_sm_chelsy', 'gerant_fci_salaire', 'gerant_fci_cotisations', 'per_ag2r', 'personne physique', 'personne morale', 'SARL', 'SCI', 'SAS',
-  'arles', 'lehavre', 'courbevoie', 'montevrain', 'saintmaurice', 'construction', 'agencements', 'mobilier', 'réglé', 'assumé', 'lmnp', 'perso', 'fci', 'chelsy', 'montevrain_pret', 'montevrain_copro_generales', 'montevrain_copro_batiment', 'montevrain_copro_parking']);
+  'arles', 'lehavre', 'courbevoie', 'montevrain', 'saintmaurice', 'construction', 'agencements', 'mobilier', 'réglé', 'assumé', 'lmnp', 'perso', 'fci', 'chelsy', 'montevrain_pret', 'montevrain_copro_generales', 'montevrain_copro_batiment', 'montevrain_copro_parking', 'IMMO', 'SOC', 'PRO', 'PERSO', 'explique', 'a-prouver']);
 const jeu = () => preparer('x.json', CLAIR, CHEMINS);
 const rangee = (/** @type {any} */ j) => ({ 'x.json': { empreinte: j.empreinte, chemins: CHEMINS } });
 const genere = (/** @type {any} */ j) => ({ 'x.json': { empreinte: j.empreinte, valeurs: JSON.parse(j.texte).valeurs } });
@@ -124,7 +125,7 @@ test('72a-9 : lectures directes d’un fichier listé : même pose que api/_conf
     });
   }
   assert.deepEqual(fautes, []);
-  assert.equal(vues.length, 3, 'les trois lectures connues (perso deux fois, api/_brut.js) sont bien vues par ce test');
+  assert.equal(vues.length, 4, 'les quatre lectures connues (perso deux fois, api/_brut.js deux fois) sont bien vues par ce test');
   assert.match(readFileSync(new URL('../api/_config.js', import.meta.url), 'utf8'), /const lire = \(f\) => poser\(f, FICHIERS\[f\]\(\)\);/);
 });
 
@@ -134,9 +135,9 @@ test('72a-10 : construction lancée par Vercel, son échec arrête la mise en li
   assert.equal(sansEffet('scripts/cadence.mjs'), true);
 });
 
-test('72c-1 : perso, FCI, Chelsy, LMNP et commun : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
+test('72c-1 : perso, FCI, Chelsy, LMNP, commun, écarts, pointage et tri : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
   const genere = lireJson('api/_prive_genere.json');
-  assert.deepEqual(Object.keys(PRIVES).sort(), ['chelsy.json', 'commun.json', 'fci.json', 'lmnp.json', 'perso.json']);
+  assert.deepEqual(Object.keys(PRIVES).sort(), ['chelsy.json', 'commun.json', 'decisions-ecarts.json', 'fci.json', 'lmnp.json', 'perso.json', 'pointage.json', 'tri.json']);
   assert.doesNotMatch(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'), /(?<!\d)\d{9,}(?!\d)/, 'aucun numéro de compte');
   for (const [nom, { chemins }] of Object.entries(PRIVES)) {
     const c = lireJson('config/' + nom), j = genere[nom], attendu = structuredClone(c), listes = new Set(chemins.map((ch) => (acces(c, ch) || { rang: ch }).rang));
@@ -204,7 +205,7 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
     for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
     const r = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json vide sans son jeu : mise en ligne arrêtée/);
+    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json, decisions-ecarts\.json, pointage\.json, tri\.json vide sans son jeu : mise en ligne arrêtée/);
     assert.equal(existsSync(join(d, 'api/_prive_genere.json')), false);
     const f = join(d, 'config/lmnp.json'), lu = readFileSync(f, 'utf8'), renomme = lu.replace(/"id": ?"arles"/, '"id":"renomme"'); // identifiant renommé : refus avant même de lire la base
     assert.notEqual(renomme, lu);
@@ -284,7 +285,7 @@ test('72d-2 : les essais des sociétés sont sautés dès qu’un seul des deux 
 test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, chaque bloc retiré s’arrête à la lecture', () => {
   const code = `import { registerHooks } from 'node:module';
     registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
-    const C = await import('./api/_config.js'), { PRIVES, acces } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN }, lus = [];
+    const C = await import('./api/_config.js'), { PRIVES, acces, garder: G } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN, 'pointage.json': C.POINTAGE, 'tri.json': C.TRI, 'decisions-ecarts.json': G('decisions-ecarts.json', JSON.parse((await import('node:fs')).readFileSync('config/decisions-ecarts.json', 'utf8'))) }, lus = [];
     for (const [nom, { chemins }] of Object.entries(PRIVES)) for (const ch of chemins) {
       try { const a = acces(R[nom], ch); void a.parent[a.cle]; lus.push(nom + ' › ' + ch); } catch (e) { if (!/réglage privé non lu/.test(e.message)) lus.push(nom + ' › ' + ch + ' : autre erreur'); }
     }
@@ -379,4 +380,9 @@ test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cum
   assert.equal(annees[annees.length - 1].cumulFin, i.total.amortFin);
   assert.equal(e.cumulOuverture.total.differes39C, annees[annees.length - 1].H);
   assert.equal(c2(Object.values(e.deduitsHistorique.repartitionDecidee.differeFin2025).reduce((s, x) => s + /** @type {number} */ (x), 0)), annees[annees.length - 1].H);
+});
+
+test('72f-3 : décisions sur les écarts non lues : arrêt, jamais « aucune décision »', () => {
+  const p = { 'd.json': { empreinte: 'a'.repeat(64), chemins: ['decisions'] } }, decisions = siLu(() => garder('d.json', { decisions: null }, p).decisions);
+  assert.throws(() => ecartsFec({ fec: [], lignes: [], pieces: [], liens: [], cfg: {}, an: 2025, decisions }), /réglage privé non lu : d\.json › decisions/);
 });

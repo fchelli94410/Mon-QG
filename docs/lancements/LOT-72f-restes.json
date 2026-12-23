@@ -1,0 +1,164 @@
+{
+  "lot": "72f-restes",
+  "demande": [
+    "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : les derniers montants (décisions sur les écarts, entrées hors LMNP du pointage, phrases du calendrier, des justificatifs, du classement et du greffe) et les adresses de particuliers des règles de mails ; l'appli calcule et range exactement pareil"
+  ],
+  "existant": "Méthode prouvée et réutilisée sans la changer : config/prives.json, api/_prive.js (poser, garder, siLu), scripts/reglages-prives.mjs, jeu chiffré de la recette, jeu inventé de tests/donnees-inventees/reglages/. En ligne et contrôlée pour perso et sociétés, en recette pour LMNP. Inventaire refait par programme le 23/12 à 15 h sur tout config/ : restent 25 montants dans decisions-ecarts.json, 2 entrées dans pointage.json, 8 phrases à réécrire avec un vrai montant (calendrier 4, gestion 2, classement 1, fci 1) et une neuvième dans decisions-ecarts, qui part en base avec son bloc sans être réécrite, 7 adresses de particuliers dans tri.json, un nom de personne dans une phrase de fci.json et une de sites-depart.json. Les autres nombres sont des seuils de la loi, des taux publics ou des expressions de recherche.",
+  "methode": "Comparé : A) tout passer par la base, phrases comprises : une phrase d'aide sans jeu arrêterait des robots pour rien, écarté pour les phrases ; B) effacer les montants des décisions sur les écarts : la décision ne se retrouverait plus au centime, écarté ; C) retenu, 0 € : ce qui sert à calculer ou à reconnaître va en base (decisions-ecarts.json › decisions, pointage.json › entrees.horsLmnp, tri.json › regles) ; une phrase d'explication est réécrite sans le montant ni le nom, en disant où le lire (liasse, facture, fiche publique), sans changer de sens. decisions-ecarts.json est lu directement par api/_compta_base.js : il passe par poser, garder et siLu. tri.json › regles est lu au chargement de api/_tri.js : siLu. Même suite d'étapes que 72e : copie en base d'abord (ajout seulement), chiffrement du jeu, retrait, exemple inventé.",
+  "preuve_de_fin": "Essai : réglages vidés plus vrai jeu = fichiers d'avant à l'identique pour les trois fichiers ; les phrases réécrites gardent leur date, leur source et leur seuil ; un essai refuse tout montant dans tout config/ (liste fermée, par chemin : seuils et taux publics, exemples de calcul, budget de relecture de suivi.json) ; suite complète verte avec le vrai jeu et avec l'exemple, écrans verts ; après mise en ligne, journal « réglages privés : lus » avec huit fichiers et aucun « réglage privé non lu ».",
+  "cas_reels": [
+    {
+      "cas": "Comparaison des écarts 2025 avec les décisions d'expert",
+      "attendu": "mêmes décisions appliquées au centime : réglage vidé plus jeu = fichier d'avant",
+      "piege": false
+    },
+    {
+      "cas": "api/_compta_base.js chargé par un robot ou un essai sans jeu",
+      "attendu": "se charge ; arrêt au message fixe seulement si les écarts sont calculés",
+      "piege": true
+    },
+    {
+      "cas": "api/_compta_base.js est à une ligne de la limite de 700",
+      "attendu": "aucune ligne de plus",
+      "piege": true
+    },
+    {
+      "cas": "Entrée d'argent hors LMNP reconnue par un motif privé (rachat, loyer de parking)",
+      "attendu": "motif posé avant la compilation : toujours une expression, même raison affichée",
+      "piege": true
+    },
+    {
+      "cas": "Un mail d'un particulier connu quand le fichier des règles OneDrive est illisible",
+      "attendu": "règles de secours identiques : même dossier",
+      "piege": true
+    },
+    {
+      "cas": "Robot de tri des mails : api/_tri.js chargé hors de l'appli sans jeu",
+      "attendu": "se charge ; arrêt au premier classement, jamais un classement sans règles",
+      "piege": true
+    },
+    {
+      "cas": "Règles relues dans OneDrive (REGLES remplacé après chargement)",
+      "attendu": "le remplacement marche même si la valeur de départ est l'objet d'arrêt",
+      "piege": true
+    },
+    {
+      "cas": "Vérification de tri.json au chargement (Array.isArray, dossier inconnu)",
+      "attendu": "la vérification passe avec le jeu ; sans jeu elle ne crie pas à tort et ne lit pas le repère",
+      "piege": true
+    },
+    {
+      "cas": "Réglages d'une autre personne (T13, tri vide)",
+      "attendu": "jeu neutralisé comme config/ ; un tri vide reste vide",
+      "piege": true
+    },
+    {
+      "cas": "Phrase affichée dans l'Agenda sans son montant 2025",
+      "attendu": "la phrase reste vraie et dit où lire le montant ; seuil légal, date et source gardés",
+      "piege": true
+    },
+    {
+      "cas": "Phrase où le nombre est un seuil de la loi (300 €, 3 000 €, 2 400 €)",
+      "attendu": "gardée : ce n'est pas une donnée de l'utilisateur",
+      "piege": true
+    },
+    {
+      "cas": "Raison d'une source (ticket, fiche publique du greffe) réécrite",
+      "attendu": "date et nature du document gardées, sans montant ni nom",
+      "piege": true
+    },
+    {
+      "cas": "Un autre fil change decisions-ecarts, pointage, tri, calendrier ou gestion pendant le lot",
+      "attendu": "copie comparée à config/ après la dernière fusion ; différence dans un bloc = nouvelle copie, nouvelle empreinte",
+      "piege": true
+    },
+    {
+      "cas": "Un nouveau montant réel ajouté plus tard n'importe où dans config/",
+      "attendu": "essai rouge avec le chemin, sans la valeur ; seuils et taux publics dans une liste fermée par chemin",
+      "piege": true
+    },
+    {
+      "cas": "L'essai prend un seuil légal ou une expression de recherche ({0,20}) pour un montant",
+      "attendu": "liste fermée et motif qui ignore les expressions ; essai sur des cas inventés",
+      "piege": true
+    },
+    {
+      "cas": "Exemple inventé qui trahirait une adresse, un nom ou un montant",
+      "attendu": "essai 72c-7 étendu aux huit fichiers ; adresses en example.com",
+      "piege": true
+    },
+    {
+      "cas": "Valeur privée courte ou fréquente (adresse d'une entreprise dans la même liste)",
+      "attendu": "la liste entière part en base : aucun tri à la main entre particulier et entreprise",
+      "piege": true
+    },
+    {
+      "cas": "La phrase réécrite de classement.json change l'empreinte du fichier",
+      "attendu": "le journal LMNP dit « classement périmé » jusqu'au Classement de la nuit, qui le refait ; contrôlé le lendemain, pareil après un retour arrière",
+      "piege": true
+    },
+    {
+      "cas": "api/_compta_base.js lit .decisions sur un repère non gardé",
+      "attendu": "la garde est posée avant de lire decisions : jamais une liste vide en silence ; essai",
+      "piege": true
+    },
+    {
+      "cas": "verifierTri (api/_config.js) sans jeu : « liste attendue »",
+      "attendu": "seul le repère listé est toléré, pas n'importe quel null",
+      "piege": true
+    },
+    {
+      "cas": "Essais qui lisent les vraies valeurs ou les anciennes phrases (compta-lot22, config, societes-suivi, papiers-d315-d316, 72a-9)",
+      "attendu": "adaptés sans être adoucis : vrai jeu par selonJeu ou testVrais, lancés en recette",
+      "piege": true
+    },
+    {
+      "cas": "Adresse inventée qui commence par « @ », ou raison inventée sans date",
+      "attendu": "l'exemple évite ces formes : elles arrêteraient le chargement ou un essai",
+      "piege": true
+    },
+    {
+      "cas": "Huit lectures pendant la construction",
+      "attendu": "une ligne par fichier, lue par sa clé, une fois par mise en ligne",
+      "piege": true
+    },
+    {
+      "cas": "Retour arrière après la mise en ligne",
+      "attendu": "git revert remet les blocs dans config/, qui gagne sur le jeu",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réponse coupée ou autre empreinte : 3 essais, puis construction arrêtée, ancienne version gardée",
+    "service_sature": "3 essais de 10 secondes par fichier, puis construction arrêtée, ancienne version gardée",
+    "donnee_absente": "ligne absente : construction arrêtée ; hors de l'appli, repère vide lu : arrêt avec un message sans valeur"
+  },
+  "limites": "L'historique public garde les anciennes valeurs (dit sur la carte). Restent pour le lot suivant : nom de personne dans le nom d'un document (liasses-deposees.json, lu par un robot GitHub sans la base), identifiants de connexion et téléphone (sites-depart, profil, boites, comptes), prénom et nom de l'utilisateur, numéros de prêt, parts tirées de ses pièces (quote-part et tantièmes : lmnp, classement, fin-lmnp : des parts, pas des montants), copies dans les essais et documents. L'étape 72 n'est pas cochée par ce lot.",
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (23/12/2026)",
+    "verdict": "pro",
+    "avis": "Ce qui calcule ou reconnaît va en base et les phrases d'explication sont réécrites ; aucun lecteur des trois blocs vu hors de l'appli en dehors des essais. Prévoir le Classement de la nuit, car réécrire une phrase de classement.json périme le classement jusqu'à son passage. Adapter les essais qui lisent les vraies valeurs ou les anciennes phrases, et poser la garde avant de lire les décisions pour qu'un jeu absent ne donne jamais une liste vide. La phrase de decisions-ecarts part avec son bloc sans être réécrite ; les quelques parts et le budget restés dans config/ sont nommés dans les limites ou la liste fermée. Tous ces points sont ajoutés à la fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "72c et 72d en ligne et contrôlées le 23/12 ; 72e envoyée en recette à 14 h 57 (0 erreur au contrôle), à voir en ligne avant d'envoyer ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "aucune des 20 branches les plus récentes ne change ces fichiers face à recette (23/12, 15 h 10), hors la mienne ; à revoir après la dernière fusion"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "ajout en base permis par le oui de la carte ; clé de test donnée à la recette ; chiffrement déjà utilisé pour perso et les sociétés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "décision d'écart perdue ou mail mal rangé : égalité de texte vérifiée, construction refusée si le jeu manque ; robot arrêté : essai 72c-6 sans jeu ; deux passages complets de la suite"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : config/ rempli gagne, les lignes en base restent"
+    }
+  }
+}
