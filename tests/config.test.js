@@ -15,7 +15,7 @@ import * as H from '../api/_chelsy.js';
 import * as P from '../api/_perso.js';
 import * as Gm from '../api/_gestion.js';
 import { testVraisTous, persoBrut } from './aide-reglages-prives.js';
-import { donnee, RAISON } from './donnees-lues.js';
+import { octetsDonnee, RAISON } from './donnees-lues.js';
 import { premierEcart, lireJson } from './aide-ecart.js';
 
 // Champs ajoutés exprès par la configuration (absents de l'instantané d'avant)
@@ -97,9 +97,9 @@ test('3e relecture : une marge autre que Crédit Agricole Pro (11) ou Société 
 });
 
 testVraisTous('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', (t) => {
-  const texte = donnee('reference-avant-config.json'); // lue ici, pas au chargement : absente d'un poste, seul cet essai est sauté
-  if (!texte) return t.skip(RAISON);
-  const reference = lireJson(texte, 'reference-avant-config.json'), maintenant = instantane();
+  const octets = octetsDonnee('reference-avant-config.json'); // lus ici, pas au chargement : absents d'un poste, seul cet essai est sauté ; vides = échec
+  if (octets === null) return t.skip(RAISON);
+  const reference = lireJson(octets.toString('utf8'), 'reference-avant-config.json'), maintenant = instantane();
   assert.deepEqual(Object.keys(reference).sort(), Object.keys(maintenant).sort(), 'mêmes rubriques des deux côtés');
   assert.ok(Object.keys(reference).length >= 14, 'référence vide ou coupée');
   const ecart = premierEcart(reference, maintenant); // le chemin seulement : le journal de la recette est public
