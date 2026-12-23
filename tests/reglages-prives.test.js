@@ -228,7 +228,7 @@ test('72c-7 : l’exemple ne trahit aucun vrai montant de 100 € ou plus ni auc
   const vus = (/** @type {any} */ v, s = { nombres: new Set(), textes: new Set() }) => {
     if (typeof v === 'number' && Math.abs(v) >= 100 && !(v >= 2000 && v < 2100)) s.nombres.add(Math.abs(v));
     else if (typeof v === 'string') s.textes.add(v.trim());
-    else if (v && typeof v === 'object') for (const x of Object.values(v)) vus(x, s);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'pourcentage') vus(x, s); // 100 % n'est pas un montant
     return s;
   };
   const genere = lireJson('api/_prive_genere.json'), noms = Object.keys(PRIVES), exemple = (/** @type {string} */ n) => lireJson('tests/reglages-exemple/' + n);
