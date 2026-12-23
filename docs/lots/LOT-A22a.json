@@ -2,13 +2,13 @@
   "lot": "A22a",
   "objet": "Action 22 : une case de la liasse LMNP à 0 sur le seul FEC du cabinet est « lu-cabinet », plus « prouvée »",
   "auteur": "fil Claude « Refaire l'appli compta de zéro »",
-  "relecteur": "a01d65f4808a054e3",
+  "relecteur": "a388640085b1cb2fb",
   "verdict": "pro",
   "graves": 0,
   "base": "abfd5b0e6cee6be6643dfbf5ddce0056fd964dca",
   "relu": "c7438877af15c21ff1a3c7e689c14882d7391ee3",
   "rapport": "docs/lots/LOT-A22a-relecture.md",
-  "rapport_sha256": "134b88430278e24d6c577766ebe01cda909ede7b65e14e29851dbd7584596e6c",
+  "rapport_sha256": "7a92802a48dd8d6e9edfacff5ff34eae21084d29e4a7ddeb40ebbe3b786c4b1f",
   "regles_comptables": [
     "lmnp-zero-cabinet"
   ],
@@ -98,18 +98,9 @@
       }
     ],
     "pannes": {
-      "reponse_illisible": {
-        "fait": true,
-        "preuve": "chemin inchangé : illisible gagne (pire statut), tests lot 28 et 34"
-      },
-      "service_sature": {
-        "fait": true,
-        "preuve": "fonction pure ; un seul passage du Classement LMNP 2025, groupé"
-      },
-      "donnee_absente": {
-        "fait": true,
-        "preuve": "preuveOk false inchangé ; tests lot 34 « relecture 2 »"
-      }
+      "reponse_illisible": "chemin inchangé : illisible gagne (pire statut), tests lot 28 et 34",
+      "service_sature": "fonction pure ; un seul passage du Classement LMNP 2025, groupé",
+      "donnee_absente": "preuveOk false inchangé ; tests lot 34 « relecture 2 »"
     },
     "tests": "npm test complet : voir controle_en_ligne ; tests ciblés liasse, chelsy, fci, lots compta : 0 échec",
     "retour_arriere": "git revert du lot ; le Classement suivant recalcule la liasse",
