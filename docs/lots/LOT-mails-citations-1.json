@@ -14,8 +14,8 @@
   "points": [
    {
     "demande": "Faire passer l'effacement des vieilles copies de mails, arrêté le 23/12/2026 à 16 h 04 (Paris) à la lecture des mails cités, sans rien avoir effacé (coordinateur, 23/12/2026 : un seul passage, arrêt au moindre doute, nombres après)",
-    "fait": false,
-    "raison": "le passage ne peut être relancé qu'une fois ce lot en ligne ; les quatre causes possibles sont traitées ou dites au journal"
+    "fait": true,
+    "preuve": "passage 51424304402 du 23/12/2026 : mails cités lus, effacement mené à son terme"
    },
    {
     "demande": "Dire dans le journal du robot pourquoi la lecture d'Outlook s'arrête, par une phrase fixe, sans rien de privé",
@@ -97,6 +97,6 @@
   },
   "tests": "suite complète le 23/12/2026 à 16 h 46 (Paris) sur le commit relu : 8 456 réussis, 0 échec, 239 sautés en local (écrans et base, joués par la recette) ; 7 essais .mjs réussis ; eslint et tsc à 0 erreur",
   "retour_arriere": "git revert ; ce lot n'écrit rien",
-  "controle_en_ligne": "à faire : première étape « Mails cités lisibles » du passage relancé, 13 parties lues ou raison écrite"
+  "controle_en_ligne": "fait le 23/12/2026, passage 51424304402 du 23/12/2026 : étape « Mails cités lisibles » réussie en 40 s, 109 copies citées gardées"
  }
 }

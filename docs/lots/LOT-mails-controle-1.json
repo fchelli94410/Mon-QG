@@ -137,6 +137,6 @@
   },
   "tests": "suite complète le 23/12/2026 : 8 149 réussis, 7 échecs dus au lot (index, route, liste fermée), corrigés puis relancés à 0 échec ; tests .mjs à 0 erreur ; eslint et tsc à 0 erreur ; la recette relance tout",
   "retour_arriere": "git revert du lot ; rien n'a été écrit dans la vraie base",
-  "controle_en_ligne": "à faire après la mise en ligne : Sauvegarde de la base avec le choix « allegement » ; nombres au journal, puis comparés à la vraie base"
+  "controle_en_ligne": "fait le 23/12/2026, passage 51424304402 du 23/12/2026 : 61 713 mails lus dans Outlook, 51 504 vieux mails présents, copie restaurée et relue, 8 derniers textes retirés comme à l'essai"
  }
 }
