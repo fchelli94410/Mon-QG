@@ -150,7 +150,7 @@ test('M4 : nouveau prêt : date de départ imprimée lue, période « du » = le
 });
 
 test('M3 : version de la liasse changée (base-liasse refaite au prochain passage)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-9'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
+  assert.equal(VERSION_LIASSE, 'liasse-10'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
 });
 
 // ligne CA placée par colonnes : chaque montant finit à la position donnée (alignement à droite de pdftotext -layout)

@@ -143,6 +143,15 @@
  },
  "regles": [
   {
+   "id": "interne-poste-annexe",
+   "libelle": "^\\[poste annexe : [^\\]]+\\] \\|",
+   "categorie": {
+    "type": "interne",
+    "jambe": "poste-annexe"
+   },
+   "source": "Lot A26e (23/12/2026) : virement entre le poste principal et un livret du MÊME relevé BRED (poste annexe), apparié par le lecteur (compta/preuves/releves.js › marquerPosteAnnexe : même référence, même date, montant opposé, unique) : ni charge ni produit ; l'autre jambe est imprimée sur le relevé (le livret n'est pas un compte suivi)."
+  },
+  {
    "id": "cleerz",
    "sens": "debit",
    "libelle": "cleerz|super ?bnb",

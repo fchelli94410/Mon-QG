@@ -1,0 +1,91 @@
+{
+  "lot": "e65-branche",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent indépendant ad6e4f26739bf36cd (2e passage, sur e6d2dfb ; 1er a1c1d453e7a75fb66 : pro sur 25ac02e)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "7a6d2c834c3a0f298652bf7b4e3a915d31a5ff60",
+  "relu": "e6d2dfbe329bc569d59d55a409219a604a932e9d",
+  "rapport": "docs/lots/LOT-e65-branche-relecture.md",
+  "rapport_sha256": "d2465a5cd3530535a0fb3207b00372c3164dfb287fd13cd21cf52230e3a2d414",
+  "regles_comptables": "aucune : contrôle de présence et de statut des cases déjà calculées, aucun calcul ni montant",
+  "fin": {
+    "points": [
+      {
+        "demande": "Enchaîne tout de suite sur ce qui manque pour la finir : la liste des cases LMNP, puis TVA, puis le branchement au robot (sans rallumer un robot suspendu : le fil sécurité donne le feu vert). Même méthode : cas listés et relus avant le code.",
+        "fait": false,
+        "raison": "liste LMNP faite (lot e65-lmnp), branchement fait ici ; TVA : imprimé CA3 pas encore lisible dans OneDrive (dossier vide), lot suivant"
+      },
+      {
+        "demande": "Branchement : d'accord de mon côté ; écris tout de suite au fil « Vérifier Chelsy 2025 » avec les lignes exactes à changer dans api/_compta_liasse_entite.js, et mets-vous d'accord sur qui le modifie. Prépare et fais relire le code sans attendre ; le feu vert du fil sécurité ne concerne que le passage du robot.",
+        "fait": true,
+        "preuve": "lignes exactes envoyées au fil Chelsy, accord reçu (« fais tes 3 ajouts dans ton lot ») ; code relu deux fois « pro »"
+      },
+      {
+        "demande": "Ce lot : le contrôle de format (compta/faits/liasse-format.js › controleFormat) appelé par rangerLiasseEntite sur les cases calculées ; résultat rangé dans le jeu liasse-appli-<e>, rendu par op=liasseentite et écrit sur une ligne à part du robot ; aucun robot lancé ni rallumé par ce lot",
+        "fait": true,
+        "preuve": "rangerLiasseEntite appelle controleFormat, champ format dans le jeu et le retour, ligne à part du robot ; tests/e65-branche.test.js"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Chelsy ou FCI, exercice 2025 : casesEntite rend les 360 cases avec un statut",
+        "fait": true,
+        "preuve": "E65B-1 : exercice 2025 (journal présent ou absent) : format ok rangé, rendu « ok », 360 cases ; E65B-5 : ligne « format ok »"
+      },
+      {
+        "cas": "Exercice 2026 demandé (entrée an=2026 du robot, ou 2026 ajouté à config/annees-jugees.json) : liste du millésime 2027 pas encore écrite",
+        "fait": true,
+        "preuve": "E65B-2 : exercice 2026 : erreur « millésime 2027 pas encore écrite » rendue, jeu rangé avec 360 cases ; E65B-5 : ::warning::, code de sortie 0"
+      },
+      {
+        "cas": "Exercice ancien (2024) relancé",
+        "fait": true,
+        "preuve": "E65B-2 : exercice 2024 : « pas de liste pour le millésime 2025 »"
+      },
+      {
+        "cas": "Journal absent ou plaquette non lue : casesEntite rend quand même toutes les cases en à prouver",
+        "fait": true,
+        "preuve": "E65B-1 : sans journal, format ok"
+      },
+      {
+        "cas": "Liste commune changée (case ajoutée) : casesEntite la calcule d'office « à prouver » (liasse-entite.js:248-255)",
+        "fait": true,
+        "preuve": "tests/liasse-format.test.js et E65B-4 : régression simulée (case absente, statut hors liste, case hors liste) = « incomplet : 1 absente(s), 1 sans statut, 1 hors liste »"
+      },
+      {
+        "cas": "Premier passage après la mise en ligne : le contenu du jeu change, donc sa clé",
+        "fait": true,
+        "preuve": "E65B-3 : 2e passage identique = deja, 0 écrite ; fraîcheur de chercherLiasseEntite jugée par sources et version (inchangé, relu)"
+      },
+      {
+        "cas": "Réponse de op=liasseentite sans champ format (serveur pas encore reconstruit face à un robot à jour, ou réponse simulée des tests existants)",
+        "fait": true,
+        "preuve": "E65B-5 : réponse sans champ format = aucune ligne de format ni « undefined », ligne « liasse appli » existante inchangée"
+      },
+      {
+        "cas": "Test du fil Chelsy qui compare exactement les clés du retour (2b2-1)",
+        "fait": true,
+        "preuve": "tests/chelsy-c2-2b2-rangement.test.js : « format » ajouté aux clés et sorti du contrôle de type ; accord du fil Chelsy 23 h 49 UTC"
+      },
+      {
+        "cas": "Robot « Journal de banque » suspendu par le fil sécurité",
+        "fait": true,
+        "preuve": "aucun robot lancé ni rallumé : code seulement, effet au prochain passage autorisé"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "relectures : aucun nom, montant réel ni numéro ajouté ; ligne du robot passée par sansChiffre"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "cases non objet : controleFormat rend « liasse produite illisible », mis en texte (E65B-4) ; via rangerLiasseEntite théorique (casesEntite rend toujours un objet, FAIBLE de la relecture)",
+      "service_sature": "base saturée : comportement inchangé de rangerLiasseEntite ; le contrôle n'appelle rien",
+      "donnee_absente": "liste du millésime absente : erreur nommée, jamais « ok » (E65B-2)"
+    },
+    "tests": "TZ=Europe/Paris npm test (lancé sur e6d2dfb) : 7 268 tests, 7 128 bons, 0 échec (les autres sautés par le programme de test lui-même) ; ciblés e65-branche, liasse-format, chelsy-c2-2b2 : 0 échec ; la recette relance tout",
+    "retour_arriere": "git revert des commits 25ac02e et e6d2dfb",
+    "controle_en_ligne": "au prochain passage autorisé du robot « Journal de banque » an=2025 : lire la ligne « liasse appli CHELSY 2025 : format ok » (et FCI), sans rien relancer"
+  }
+}

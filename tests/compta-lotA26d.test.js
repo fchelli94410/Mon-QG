@@ -18,7 +18,7 @@ import { createRequire } from 'node:module';
 const REGLES = createRequire(import.meta.url)('../config/liasse_is.json').resultat;
 const SHA = 'a'.repeat(64), SHA2 = 'b'.repeat(64);
 
-test('versions montées', () => { assert.equal(VERSION_VERDICTS, 'verdicts-4'); assert.equal(VERSION_LIASSE, 'liasse-9'); });
+test('versions montées', () => { assert.equal(VERSION_VERDICTS, 'verdicts-4'); assert.equal(VERSION_LIASSE, 'liasse-10'); });
 
 // contrat contrôlé tiré d'un jeu (inventé)
 const K = { ok: true, contrat: { doc: cleDoc(SHA, 'v'), mensuel: 5000, effet: '2024-01-01', au: null, beneficiaire: 'Societe Test', montant_ocr: false } }; // inventé

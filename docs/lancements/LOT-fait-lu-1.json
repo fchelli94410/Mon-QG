@@ -1,0 +1,176 @@
+{
+  "lot": "fait-lu-1",
+  "demande": [
+    "Un outil range en base un fait lu sur une pièce par deux agents séparés, après contrôle ; il n'invente et ne calcule aucune valeur",
+    "La valeur est contrôlée sur la phrase recopiée, pas sur la mise en page du document : montants, signe de « bénéfice ou perte », dates en chiffres ou en lettres",
+    "L'entité, l'exercice et l'égalité du total actif net et du total passif sont vérifiés avant de ranger",
+    "La sorte « recu-don » est acceptée, avec ses champs « reste à prouver » et « limite »",
+    "Corriger deux défauts : une sorte nommée comme une propriété du langage ne plante plus ; un numéro SIREN avec ou sans espaces est le même"
+  ],
+  "existant": "compta/faits/fait-enregistre.js (clé, fusion de deux lectures, contrôle du bilan précédent), api/_outils_notes.js (outils de rangement), api/_verite.js (piece_lue : empreinte rendue par une lecture réussie, avec les fichiers d'où elle vient), texte-piece (texte rangé par le robot). Aucun outil n'écrit ces faits aujourd'hui.",
+  "preuve_de_fin": "Tests de tous les cas verts et suite à 0 échec ; en ligne : un reçu et un bilan précédent rangés par l'outil puis relus à l'identique, sans rien d'autre de changé en base",
+  "cas_reels": [
+    {
+      "cas": "Bilan précédent lu par deux agents, mêmes valeurs, phrases recopiées",
+      "attendu": "fait rangé puis relu, clé avec entité, exercice, sorte et empreinte",
+      "piege": false
+    },
+    {
+      "cas": "Procès-verbal d'approbation avec date en lettres (« le premier juin », « 23 juin »)",
+      "attendu": "date convertie et comparée ; mois inconnu ou jour impossible : refus",
+      "piege": false
+    },
+    {
+      "cas": "Reçu de don scanné, sans texte rangé",
+      "attendu": "fait rangé avec « texte non vérifié » ; reste à prouver et limite gardés",
+      "piege": false
+    },
+    {
+      "cas": "Même fait envoyé une deuxième fois",
+      "attendu": "« déjà rangé », rien réécrit",
+      "piege": false
+    },
+    {
+      "cas": "Même fichier, valeurs différentes d'un fait déjà rangé",
+      "attendu": "refus, le fait rangé ne change pas",
+      "piege": true
+    },
+    {
+      "cas": "Phrase recopiée absente du texte rangé du fichier",
+      "attendu": "refus, champ nommé ; espaces, accents et retours à la ligne ignorés",
+      "piege": true
+    },
+    {
+      "cas": "Phrase avec deux montants (exercice et exercice précédent)",
+      "attendu": "la valeur imprimée est désignée par le lecteur ; elle doit être un nombre entier de la phrase, jamais un morceau d'un autre",
+      "piege": true
+    },
+    {
+      "cas": "Phrase « bénéfice ou perte » avec un montant sans signe",
+      "attendu": "refus « signe ambigu » : citer une phrase qui donne le sens",
+      "piege": true
+    },
+    {
+      "cas": "Phrase « perte de » ou montant entre parenthèses ou précédé du signe moins",
+      "attendu": "valeur négative exigée ; valeur positive déclarée : refus",
+      "piege": true
+    },
+    {
+      "cas": "Montant imprimé en euros entiers, déclaré en centimes",
+      "attendu": "converti exactement ; autre valeur déclarée : refus",
+      "piege": true
+    },
+    {
+      "cas": "Date écrite dans un ordre ou un format non prévu (mois avant jour, année sur deux chiffres)",
+      "attendu": "refus « date illisible », jamais devinée",
+      "piege": true
+    },
+    {
+      "cas": "Décision imprimée « n'approuve pas » ou « rejette »",
+      "attendu": "refus, même si le lecteur déclare « approuve »",
+      "piege": true
+    },
+    {
+      "cas": "Exercice de la clé différent de l'année des dates lues",
+      "attendu": "refus",
+      "piege": true
+    },
+    {
+      "cas": "Entité absente de la configuration des sociétés",
+      "attendu": "refus",
+      "piege": true
+    },
+    {
+      "cas": "Total actif net différent du total passif",
+      "attendu": "refus, écart non corrigé",
+      "piege": true
+    },
+    {
+      "cas": "Empreinte jamais rendue par une lecture de ce fichier, ou rendue pour un autre fichier",
+      "attendu": "refus, rien rangé",
+      "piege": true
+    },
+    {
+      "cas": "Deux lectures signées du même agent, ou valeurs différentes",
+      "attendu": "refus, champ nommé",
+      "piege": true
+    },
+    {
+      "cas": "Sorte « constructor » ou « __proto__ »",
+      "attendu": "refus propre « sorte inconnue », sans planter",
+      "piege": true
+    },
+    {
+      "cas": "SIREN écrit avec espaces par un lecteur et sans espaces par l'autre",
+      "attendu": "même numéro ; numéro différent : refus",
+      "piege": true
+    },
+    {
+      "cas": "Valeur recopiée qui est la fin d'un nombre plus grand, ou dont le signe est resté hors de la copie",
+      "attendu": "refus : bornes contrôlées dans la phrase et dans le texte rangé ; signe moins (tous tirets) et parenthèses compris",
+      "piege": true
+    },
+    {
+      "cas": "« ordre du jour : approbation des comptes », « projet », « n'a pas approuvé »",
+      "attendu": "refus : seule une phrase affirmative « approuve » ou « approuvent » vaut décision",
+      "piege": true
+    },
+    {
+      "cas": "Pièce d'une autre société rangée sous l'entité",
+      "attendu": "refus : le nom imprimé (société, ou donateur du reçu) doit contenir le nom de l'entité en mot entier",
+      "piege": true
+    },
+    {
+      "cas": "Champ non prévu pour la sorte, même avec sa phrase",
+      "attendu": "refus ; toutes les phrases d'un champ sont contrôlées",
+      "piege": true
+    },
+    {
+      "cas": "Phrase d'une autre ligne : chiffre d'affaires ou résultat d'exploitation cité pour le résultat net, date de convocation citée pour la décision",
+      "attendu": "refus : mot attendu absent ou mot interdit présent",
+      "piege": true
+    },
+    {
+      "cas": "« 12,5 k€ », « en milliers », « 12.345 »",
+      "attendu": "refus « montant illisible »",
+      "piege": true
+    },
+    {
+      "cas": "Deux envois simultanés du même fait",
+      "attendu": "insertion seule : le premier reste, le second est comparé, jamais écrasé",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Lecture qui n'est pas un objet, champ manquant ou de mauvais type : refus nommant la lecture et le champ, rien rangé",
+    "service_sature": "Base qui ne répond pas ou écriture non relue à l'identique : erreur dite, jamais « rangé »",
+    "donnee_absente": "Texte du fichier absent en base : fait rangé avec « texte non vérifié », visible par ceux qui l'utilisent ; empreinte absente : refus"
+  },
+  "avis_avant_code": {
+    "relecteur": "Agent Sonnet indépendant (développeur et expert-comptable), avis avant code",
+    "verdict": "pro",
+    "avis": "« pro » à condition d'écrire quatre points avant le code : bornes et signe du nombre, décision affirmative seulement, société imprimée égale à l'entité, champs non prévus refusés. Ajouté aussi : mot attendu par champ, milliers refusés, insertion seule, « plusieurs montants » et « texte non vérifié » marqués pour interdire un usage sans recoupement. Limite écrite : l'indépendance des deux agents n'est pas prouvée."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot FCI-B3-34-7a relu « pro », fusionné dans la branche recette ; ce lot part de ce code"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Le fil FCI a laissé ce lot le 22/12 ; aucun autre fil ne travaille sur fait-enregistre.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Pièces déjà lues par lire_piece_jointe (empreinte en base) ; tests avec noms et montants inventés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un fait faux rangé : deux lectures, contrôle sur la phrase, jamais remplacé ; aucun chiffre de la compta ne lit ces faits dans ce lot"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert : l'outil disparaît ; les faits rangés ne sont lus par aucun calcul"
+    }
+  }
+}

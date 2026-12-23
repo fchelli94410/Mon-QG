@@ -9,6 +9,7 @@
 // Branché par une ligne dans api/_compta_etat.js (vue=comptable). Fonctions pures testées : tests/compta-bilan-comptable.test.js.
 import { plateformeDe } from './_lmnp_entrees.js';
 import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js';
+import { eurosFiscaux, valeurFiscale } from './_fiscalite.js';
 import { controle2042CPro } from './_controles_compta.js';
 import { casesEnVigueur } from './_comparer_cases.js';
 import { deduitDe } from './_registre39c.js';
@@ -257,7 +258,8 @@ export function blocStatut(ch, close = false) {
   const statut = c.code === 'lmp' ? 'LMP' : c.code === 'lmnp' ? 'LMNP' : 'à vérifier';
   const texte = close ? String(c.nom || '').replace(/\s*:\s*autre régime, ne pas déclarer en LMNP\s*$/, '') : String(c.nom || '');
   const aConfirmer = statut === 'LMNP' ? null : close ? 'Année déjà déclarée : statut à confirmer avec le cabinet.' : 'À confirmer par le cabinet avant la déclaration.';
-  return { statut, ok: !!c.ok, texte, ...(aConfirmer ? { aConfirmer } : {}), regle: 'LMP si les loyers meublés du foyer dépassent 23 000 € ET dépassent les autres revenus d\u2019activité (salaires, gérance, BIC, BNC) : CGI art. 155, IV' };
+  return { statut, ok: !!c.ok, texte, ...(aConfirmer ? { aConfirmer } : {}), seuil: valeurFiscale('statutLoueurMeuble', 'seuilRecettes'),
+    regle: `LMP si les loyers meublés du foyer dépassent ${eurosFiscaux('statutLoueurMeuble', 'seuilRecettes')} ET dépassent les autres revenus d\u2019activité (salaires, gérance, BIC, BNC) : CGI art. 155, IV` };
 }
 
 /**

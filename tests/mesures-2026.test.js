@@ -143,17 +143,32 @@ function verifier2031(n, d, c) {
   assert.ok(texte(c.statut), `${n} : statut du millésime absent`);
 }
 
+/** lot e65-tva : liste de l'imprimé CA3 (config/ca3-cases.json), seulement pour une CA3 ; nombre, version et empreinte recomptés */
+function verifierCa3(/** @type {string} */ n, /** @type {any} */ d, /** @type {any} */ c) {
+  assert.equal(d.formulaire, 'CA3', `${n} : la liste des cases de la CA3 ne vaut que pour une CA3`);
+  const liste = lire(c.fichier);
+  assert.deepEqual(c.formulaires, [liste.imprime], `${n} : imprimé de la liste`);
+  assert.equal(c.nombre, liste.cases.length, `${n} : ${c.nombre} cases écrites, ${liste.cases.length} dans ${c.fichier}`);
+  assert.equal(c.version, liste.version, `${n} : version de la liste`);
+  const ids = liste.cases.map((/** @type {any} */ x) => `${x.ligne}|${x.colonne}|${x.code ?? ''}`).sort();
+  assert.equal(c.empreinte, lettres(createHash('sha256').update(ids.join('\n')).digest('hex')), `${n} : empreinte des cases (case renommée, code changé ?)`);
+  assert.ok(texte(c.statut), `${n} : statut du millésime absent`);
+}
+
 test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écrire » avec raison', () => {
   for (const d of M.declarations) {
     const n = `${d.entite}|${d.formulaire}`;
     const c = d.cases;
     assert.ok(c && typeof c === 'object', `${n} : cases absent`);
     if (c.fichier === undefined) {
+      assert.notEqual(d.formulaire, 'CA3', `${n} : la liste des cases de la CA3 existe (config/ca3-cases.json)`);
       assert.ok(texte(c.aEcrire), `${n} : ni fichier ni raison`);
       assert.equal(c.nombre, undefined, `${n} : nombre sans fichier source`);
       continue;
     }
     if (c.fichier === 'config/liasse-2031.json') { verifier2031(n, d, c); continue; }
+    if (c.fichier === 'config/ca3-cases.json') { verifierCa3(n, d, c); continue; }
+    assert.notEqual(d.formulaire, 'CA3', `${n} : une CA3 cite config/ca3-cases.json`);
     assert.equal(c.fichier, 'config/liasse-cases.json', `${n} : fichier de cases inconnu`);
     assert.ok(['FCI', 'CHELSY'].includes(d.entite) || (d.entite === 'LMNP' && d.formulaire === '2033'), `${n} : la liste des cases IS ne vaut pas pour ${d.entite}`);
     const liste = lire(c.fichier);

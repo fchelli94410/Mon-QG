@@ -12,7 +12,7 @@
 #                moitié du délai, sinon il n'est pas fait)
 # Rendue seulement si elle est entière, en 200 et en JSON (écrite dans un fichier d'abord). Un « ok: false » est rendu tel quel : c'est
 # au robot de devenir rouge ; seul « indisponible » (OneDrive) est redemandé, sauf --une-fois. 400, 403, 404, 405, 409, 422 : arrêt.
-# Échec = code 1 (28 : délai dépassé). Journaux publics : code HTTP, jamais le jeton ni la réponse. LIRE_PAUSE : secondes
+# Échec = code 1 (28 : délai dépassé). Journaux publics : code HTTP et phrase fixe, jamais le jeton, la réponse ni son message. LIRE_PAUSE : secondes
 # entre deux essais ; QG_URL, QG_SITE : adresses (tests).
 set -uo pipefail
 MODE=lecture; DELAI=70; ESSAIS=6; BUDGET=100000; JETON=1; RAISON=0; EXIGER=0; POSTE=''; QG=${QG_URL:-https://mon-qg.vercel.app/api/home}
@@ -25,19 +25,21 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-R=$(mktemp); CORPS=$(mktemp); trap 'rm -f "$R" "$CORPS"' EXIT
+ICI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); R=$(mktemp); CORPS=$(mktemp); trap 'rm -f "$R" "$CORPS"' EXIT
 ENVOI=(-G)
 if [ -n "$POSTE" ]; then
   if [ "$POSTE" = - ]; then cat > "$CORPS"; else cat "$POSTE" > "$CORPS"; fi
   ENVOI=(-X POST -H 'Content-Type: application/json' --data-binary "@$CORPS")
 fi
 PAUSE=${LIRE_PAUSE:-15}
-QUOI=$(printf '%s ' "$QG" "$@" | grep -oE '(op|quoi|table)=[A-Za-z_-]+' | grep -v '^op=garde$' | tr '\n' ' ') # dit au journal quel appel échoue, jamais la clé lue
+# dit au journal quel appel échoue : adresse écrite par le robot et arguments qui sont exactement op=…, quoi=… ou table=… ; jamais la
+# clé lue, ni un mot trouvé à l'intérieur d'un message envoyé (22/12, lot journaux-filtre-2)
+QUOI=$({ printf '%s\n' "$QG" | grep -oE '[?&](op|quoi|table)=[A-Za-z_-]+' | tr -d '?&'; for a in "$@"; do [[ "$a" == *$'\n'* ]] || printf '%s\n' "$a" | grep -xE '(op|quoi|table)=[A-Za-z_-]+'; done; } | grep -v '^op=garde$' | tr '\n' ' ')
 [ -n "$QUOI" ] || QUOI="${QG##*/} "
 reste() { [ $((BUDGET - SECONDS - PAUSE - 15)) -ge $((DELAI / 2)) ]; } # un nouvel essai tient-il dans le temps total ?
 FIN=1; DIT=''; REFUS=0; PARTI=0
 for (( i = 1; i <= ESSAIS; i++ )); do
-  : > "$R"; JWT=''; RETENTER=1; FIN=1; AUTH=()
+  : > "$R"; JWT=''; M=''; RETENTER=1; FIN=1; AUTH=()
   if [ "$JETON" = 1 ]; then
     if ! CODE=$(curl -sS --max-time 15 -o "$R" -w '%{http_code}' -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" "${ACTIONS_ID_TOKEN_REQUEST_URL:-}&audience=mon-qg"); then CODE="${CODE:-?}, coupé"; fi
     [ "$CODE" = 200 ] && JWT=$(jq -r '.value // empty' "$R" 2>/dev/null)
@@ -52,13 +54,14 @@ for (( i = 1; i <= ESSAIS; i++ )); do
       if [ "$MODE" = une-fois ] || [ "$i" -ge "$ESSAIS" ] || ! reste \
         || ! jq -e 'type == "object" and .ok == false and ((.message // .erreur // "") | tostring | test("indisponible"))' "$R" > /dev/null 2>&1; then
         [ "$PARTI" = 0 ] || [ "$MODE" = lecture ] || echo "::warning::${QUOI}: réussi après un essai raté en route ; ce que cet essai a dit est perdu" >&2
-        cat "$R"; [ "$EXIGER" = 0 ] || jq -e '.ok == true' "$R" > /dev/null 2>&1 || exit 1
+        cat "$R"; [ "$EXIGER" = 0 ] || jq -e '.ok == true' "$R" > /dev/null 2>&1 || { echo "${QUOI}: Mon QG a répondu, mais pas « ok: true »" >&2; exit 1; }
         exit 0
       fi
       DIT='Mon QG répond « indisponible »'
     else
       DIT="réponse de Mon QG refusée ou illisible (HTTP ${CODE:-?}$([ "$SORTIE" = 0 ] || echo ', coupé'))"
-      M=$(jq -r 'if type == "object" then (.message // .erreur // "" | tostring | .[0:200] | gsub("[\r\n]+"; " ")) else "" end' "$R" 2>/dev/null)
+      # journaux publics : une phrase fixe (scripts/public.jq), jamais le message du serveur, qui peut contenir une ligne de la base
+      M=$(jq -r -L "$ICI" 'include "public"; if type == "object" then (.message // .erreur // null | raison) else "" end' "$R" 2>/dev/null) || M=''
       case "$SORTIE" in
         5|6|7) ;; # jamais parti
         28) PARTI=1; FIN=28; [ "$MODE" = lecture ] || RETENTER=0;;

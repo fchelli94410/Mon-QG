@@ -1,0 +1,62 @@
+{
+  "lot": "70-reprise-16",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a51448dcc8e1c8880",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : raison écrite dans un document de suivi, aucun calcul ne change",
+  "sans_test": "le test bloquant existe déjà (tests/tableau-pro.test.js), rouge avant et vert après ; aucun code ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Erreur trouvée par la recette le 23/12 : l'action 16, cochée, a été rouverte dans la copie de la feuille de route sans raison écrite dans config/tableau-pro.json",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js : deux échecs avant, 5 réussis après"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Action 16 rouverte une fois, raison écrite",
+        "fait": true,
+        "preuve": "tests/tableau-pro.test.js : 5 réussis, métrique 3 verte"
+      },
+      {
+        "cas": "Action 16 modifiée une troisième fois après avoir été recochée, sans nouvelle ligne",
+        "fait": true,
+        "preuve": "simulation du relecteur : recochée puis modifiée, action 16 refusée"
+      },
+      {
+        "cas": "Raison qui porterait un montant, un nom ou une banque de l'utilisateur (dépôt public)",
+        "fait": true,
+        "preuve": "raison relue : ni montant, ni nom, ni banque"
+      },
+      {
+        "cas": "Autre action cochée modifiée sans raison",
+        "fait": true,
+        "preuve": "test inchangé ; sans la ligne, rouvertes rend [16]"
+      },
+      {
+        "cas": "Entre la réouverture et le recochage, l'action 16 change de texte",
+        "fait": true,
+        "preuve": "lu dans le code de rouvertes : seule une action cochée est gelée"
+      },
+      {
+        "cas": "Une autre branche ramène l'ancienne copie (16 cochée) par une fusion",
+        "fait": true,
+        "preuve": "tests relancés après fusion de la recette, sur son historique"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "config relue après écriture : lisible, sinon le test échoue",
+      "service_sature": "sans objet : aucun service extérieur appelé",
+      "donnee_absente": "lu dans le code : raison absente ou trop courte ignorée, réouverture refusée"
+    },
+    "tests": "tests touchés : 55 réussis, 0 échec ; un tiers de la suite complète : 2 426 réussis, 0 échec ; le reste relancé par la recette",
+    "retour_arriere": "git revert : une ligne de config",
+    "controle_en_ligne": "métrique 3 verte dans docs/TABLEAU-PRO.md, qui reste égal à la mesure"
+  },
+  "base": "c198e807dc640c35ef40a8082887d390229aa838",
+  "relu": "79fcea5843361a90c4ce0d3f7317dec4a15b0c9d",
+  "rapport": "docs/lots/LOT-70-reprise-16-relecture.md",
+  "rapport_sha256": "839363ace1b0f0ad47288875288d8292cfa33f80f060777bfebd347282bd6be5"
+}
