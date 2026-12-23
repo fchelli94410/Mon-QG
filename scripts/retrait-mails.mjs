@@ -40,8 +40,9 @@ export async function compter(ids, debut, demander) {
 export async function retrait(e, debut, { demander = monQg, dire = (/** @type {string} */ t) => console.log(t), pause = 1000 } = {}) {
   const avant = await compter(e.presents, debut, demander);
   dire(`vraie base, compte à blanc : ${avant.trouves} vieux mails trouvés, ${avant.retires} textes à retirer (essai : ${e.fait.retires}), ${avant.gardes} envoyés gardés (essai : ${e.fait.gardes}), base ${mo(avant.base)}`);
-  if (!e.fait.retires || ['trouves', 'retires', 'gardes'].some((k) => Math.abs(/** @type {any} */ (avant)[k] - e.fait[k]) > e.fait.trouves * 0.01)) throw new Error('la vraie base diffère de l’essai de plus de 1 % : rien n’est retiré');
+  if (!(e.fait.trouves > 0) || ['trouves', 'retires', 'gardes'].some((k) => Math.abs(/** @type {any} */ (avant)[k] - e.fait[k]) > (k === 'retires' ? Math.max(20, e.fait.retires * 0.01) : e.fait.trouves * 0.01))) throw new Error('la vraie base diffère de l’essai de plus de 1 % : rien n’est retiré');
   const n = { pages: 0, lus: 0, envoyes: 0, gardes: 0, retires: 0, caracteres: 0 };
+  if (!avant.retires) { dire('vraie base : plus aucun texte à retirer, rien à faire'); return { avant, n, apres: avant }; }
   let suite = '';
   try {
     do {
@@ -55,6 +56,7 @@ export async function retrait(e, debut, { demander = monQg, dire = (/** @type {s
   } finally { dire(`retrait dans la vraie base : ${n.retires} textes, ${n.caracteres} caractères ; ${n.lus} mails lus dans Outlook (${n.pages} pages), ${n.envoyes} dans un dossier ordinaire`); }
   const apres = await compter(e.presents, debut, demander);
   dire(`vraie base, nouveau compte à blanc : ${apres.trouves} vieux mails, ${apres.retires} textes encore à retirer, ${apres.gardes} envoyés gardés, base ${mo(apres.base)} (place rendue seulement après réécriture de la table)`);
+  dire(`textes retirés de la vraie base, d’après les deux comptes : ${avant.retires - apres.retires}`);
   if (apres.trouves !== avant.trouves) dire(`attention : ${avant.trouves - apres.trouves} vieux mails de différence pendant le passage`);
   if (apres.retires > e.fait.trouves * 0.01) throw new Error('retrait incomplet : relancer le passage');
   return { avant, n, apres };

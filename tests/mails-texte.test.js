@@ -28,7 +28,8 @@ test('règle : 90 jours pile gardés, envoyés gardés depuis la première anné
 test('ligne écrite : pièces jointes gardées et marque posée ; récents, sans date, publicités et documents intacts', () => {
   const pj = sansVieuxTexte(l('mail_recu', VIEUX, { texte: 'Pièces jointes : a.pdf\ncorps', meta: { pieces_jointes: ['a.pdf'], conv: 'c' } }));
   assert.equal(pj.texte, 'Pièces jointes : a.pdf'); assert.deepEqual(pj.meta, { pieces_jointes: ['a.pdf'], conv: 'c', texte_retire: true });
-  assert.equal(sansVieuxTexte(l('mail_recu', VIEUX, { texte: 'Pièces jointes : dit par le mail' })).texte, '');
+  assert.equal(sansVieuxTexte(l('mail_recu', VIEUX, { texte: 'Pièces jointes : dit par le mail' })).texte, ''); assert.equal(sansVieuxTexte(l('mail_recu', VIEUX, { meta: { pieces_jointes: ['a.pdf'] } })).texte, '');
+  assert.match(lire('api/_outils_notes.js'), /texte_retire \? \{ consigne: DIT \}/);
   for (const x of [l('mail_recu', RECENT), l('mail_recu', null), l('mail_pub', VIEUX), l('document', VIEUX), l('mail_recu', VIEUX, { meta: { garder_texte: true } }), l('mail_recu', VIEUX, { texte: '' }), { id: 'x', source: 'mail_recu', quand: VIEUX }]) assert.equal(sansVieuxTexte(x), x);
 });
 
@@ -83,6 +84,9 @@ test('attente : un vieux mail au texte retiré ne coche plus rien et n’autoris
   for (const pj of [[], ['devis toiture.pdf']]) {
     const e = evaluerAttente(r, sources(x({}, { texte_retire: true, pieces_jointes: pj }))); assert.equal(e.fermer, false); assert.equal(e.elements[0].etat, 'probable'); assert.ok(e.question);
   }
+  const signer = { ...r, contact: 'paul@toiturix.example', dossier: 'Mandat Toiturix', notes: '' }, demande = { titre: 'Merci de signer votre document', personnes: 'Paul <paul@toiturix.example>' };
+  assert.equal(evaluerAttente(signer, sources(x(demande))).elements[0].etat, 'tache', 'témoin : avec son texte, une tâche'); assert.equal(evaluerAttente(signer, sources(x(demande, { texte_retire: true }))).fermer, false);
+  const autre = { ...r, contact: 'x@ailleurs.example' }; assert.equal(evaluerAttente({ ...autre, dossier: 'Martin : devis toiture' }, sources(x({ titre: 'Bonjour' }, { texte_retire: true }))).elements[0].etat, 'a_envoyer', 'mail d’une autre société : sans effet');
   const vide = evaluerAttente(r, sources(x({ titre: 'Bonjour' }, { texte_retire: true }))); assert.equal(vide.fermer, false); assert.equal(vide.elements[0].etat, 'ouvert');
   assert.equal(evaluerAttente(r, sources(x({ titre: 'Bonjour' }))).elements[0].etat, 'a_envoyer', 'témoin : sans la marque, « à envoyer »');
 });
@@ -135,11 +139,16 @@ test('robot : à blanc d’abord, écart de plus de 1 % = rien retiré ; pages s
     } });
     return { r: await p.catch((e) => String(e)), vus, dit: dit.join('\n') };
   };
-  const bon = await lancer(24, 3);
+  const bon = await lancer(20, 3);
   assert.deepEqual(bon.vus, ['compter', 'compter', 'compter', 'retirer', 'retirers2', 'compter', 'compter', 'compter']);
-  assert.match(bon.dit, /2400 vieux mails trouvés, 2024 textes à retirer \(essai : 2000\)/); assert.match(bon.dit, /retrait dans la vraie base : 2000 textes, 10 caractères ; 600 mails lus dans Outlook \(2 pages\)/); assert.match(bon.dit, /3 textes encore à retirer/); assert.doesNotMatch(bon.dit, /AAkA/);
-  const ecart = await lancer(25, 0); assert.match(String(ecart.r), /plus de 1 %/); assert.ok(!ecart.vus.some((v) => v.startsWith('retirer')));
+  assert.match(bon.dit, /2400 vieux mails trouvés, 2020 textes à retirer \(essai : 2000\)/); assert.match(bon.dit, /retrait dans la vraie base : 2000 textes, 10 caractères ; 600 mails lus dans Outlook \(2 pages\)/); assert.match(bon.dit, /3 textes encore à retirer/); assert.doesNotMatch(bon.dit, /AAkA/);
+  const ecart = await lancer(21, 0); assert.match(String(ecart.r), /plus de 1 %/); assert.ok(!ecart.vus.some((v) => v.startsWith('retirer')));
   assert.match(String((await lancer(0, 100)).r), /incomplet/);
+  assert.match(bon.dit, /d’après les deux comptes : 2017/);
+  for (const k of ['trouves', 'gardes']) await assert.rejects(retrait({ ...essai, fait: { ...essai.fait, [k]: essai.fait[k] + 200 } }, 'd', { pause: 0, dire: () => {}, demander: async (e, c) => { assert.equal(e, 'compter'); const p = c.ids[0] === ID(0) ? 1 : 0; return { trouves: c.ids.length, gardes: p * 100, retires: p * 2000, caracteres: 1, base: 6e8 }; } }), /plus de 1 %/, k);
+  // tout déjà retiré : rien à faire, pas un échec
+  const vus = /** @type {string[]} */ ([]); await retrait({ presents: [ID(1)], fait: { trouves: 1, gardes: 0, retires: 0 } }, 'd', { dire: () => {}, demander: async (e) => { vus.push(e); return { trouves: 1, gardes: 0, retires: 0, caracteres: 0, base: 6e8 }; } }); assert.deepEqual(vus, ['compter']);
+  assert.match(lire('scripts/retrait-mails.mjs'), /process\.env\.ENVOI !== 'success'\) throw/);
   await assert.rejects(compter([ID(1)], 'd', async () => ({ ok: true })), /sans nombres/);
 });
 
@@ -150,4 +159,5 @@ test('robot de sauvegarde : retrait seulement sur le choix, après l’envoi de 
   assert.match(y, /id: envoi\n\s+if: always\(\) && steps\.export\.outcome == 'success'\n\s+with:\n\s+name: export-complet/);
   const copie = y.indexOf('cp export-brut/*.jsonl export/'); assert.ok(copie > y.indexOf('mv export-tmp export') && copie < y.indexOf('bash scripts/verrouiller.sh export'));
   assert.equal((y.match(/retrait-mails\.mjs/g) || []).length, 1);
+  assert.match(y, /\n      RETRAIT: \$\{\{ inputs\.allegement && inputs\.retrait \}\}\n/); assert.match(y, /\[ "\$\{RETRAIT:-\}" != true \] \|\| cp export-brut/); assert.match(y, /RETRAIT_SEUL: \$\{\{ inputs\.retrait && !inputs\.allegement \}\}/); assert.match(y, /\[ "\$\{RETRAIT_SEUL:-\}" != true \] \|\| \{ echo '::error::[^\n]*exit 1; \}/);
 });

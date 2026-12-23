@@ -185,7 +185,7 @@ test('fonction de la base : dates trop larges refusées, à blanc rien écrit, r
   const appel = (/** @type {string} */ l, /** @type {string} */ g, /** @type {boolean} */ e, ids = `array['${ID(1)}', '${ID(2)}', '${ID(3)}', '${ID(4)}', '${ID(5)}']`) => JSON.parse(sql('appel', `select public.qg_alleger_mails(${ids}, ${l}, ${g}, ${e})`));
   sql('lignes', `insert into qg_memoire (id, source, titre, texte, quand, meta) values ('mail:${ID(1)}', 'mail_recu', 't', 'corps', ${t('2024-01-01')}, '{"garder_texte": true, "a": 1}'), ('mail:${ID(2)}', 'mail_envoye', 't', 'corps', ${t('2024-01-01')}, '{}'),
     ('mail:${ID(3)}', 'mail_recu', 't', 'corps', now() - interval '89 days', '{}'), ('mail:${ID(4)}', 'mail_pub', 't', 'corps', ${t('2024-01-01')}, '{}'), ('mail:${ID(6)}', 'mail_recu', 't', 'corps', ${t('2024-01-01')}, '{}')`);
-  for (const [l, g] of [["now() - interval '89 days'", garde], ['null', garde], [vieux, 'null'], [vieux, "now() - interval '1 month'"]]) assert.throws(() => appel(l, g, true), /22023/);
+  for (const [l, g] of [["now() - interval '89 days'", garde], ['null', garde], [vieux, 'null'], [vieux, "now() - interval '1 month'"], [vieux, "(date_trunc('year', now() at time zone 'Europe/Paris') - interval '11 months') at time zone 'Europe/Paris'"]]) assert.throws(() => appel(l, g, true), /22023/);
   assert.throws(() => appel(vieux, garde, true, "array(select 'x' || g from generate_series(1, 1001) g)"), /22023/);
   const { base: taille, ...n } = appel(vieux, garde, false); assert.ok(taille > 1e6); assert.deepEqual(n, { trouves: 2, gardes: 1, retires: 1, caracteres: 5 });
   assert.equal(sql('rien écrit', "select count(*) from qg_memoire where texte = 'corps'"), '5');

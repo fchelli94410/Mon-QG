@@ -595,7 +595,7 @@ export const OUTILS = [
         const id = String(a.id);
         if (id.startsWith('discussion:')) { const d = await discussionComplete(id.slice(11)); if (d) return d; }
         const e = await elementComplet(id);
-        return e || { introuvable: true, id };
+        return e ? { ...e, ...((e.meta || {}).texte_retire ? { consigne: DIT } : {}) } : { introuvable: true, id };
       }
       // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
       const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);

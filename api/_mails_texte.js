@@ -23,7 +23,7 @@ export function sansVieuxTexte(l, r = regleTexte()) {
   if (!l || !['mail_recu', 'mail_envoye'].includes(l.source) || typeof l.texte !== 'string' || !l.quand || !(+new Date(l.quand) < +new Date(r.limite))) return l;
   const meta = l.meta || {};
   if (meta.garder_texte || envoyeGarde(l.source, l.quand, r)) return l;
-  const texte = meta.pieces_jointes && l.texte.startsWith('Pièces jointes : ') ? l.texte.split('\n')[0] : '';
+  const texte = 'pieces_jointes' in meta && l.texte.startsWith('Pièces jointes : ') ? l.texte.split('\n')[0] : '';
   return texte === l.texte ? l : { ...l, texte, meta: { ...meta, texte_retire: true } };
 }
 /** Dossier d'où un mail ne disparaît pas seul. Corbeille, indésirables, brouillons et leurs sous-dossiers : non ; dossier inconnu, ou un des

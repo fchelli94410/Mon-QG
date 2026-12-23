@@ -53,12 +53,13 @@ concurrency:
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.allegement && 80 || 50 }} # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
+    timeout-minutes: ${{ inputs.retrait && 150 || inputs.allegement && 80 || 50 }} # 07/12 : + mémoire pour l'export complet (pages de 200 lignes, coupées sous 3 Mo)
     env:
       LIRE: ${{ inputs.voie == 'mon-qg' && 'bash scripts/lire-qg.sh' || 'node scripts/lire-base.mjs' }}
       OCTETS: ${{ github.workspace }}/octets.txt
       ALLEGEMENT: ${{ inputs.allegement }}
       RETRAIT: ${{ inputs.allegement && inputs.retrait }}
+      RETRAIT_SEUL: ${{ inputs.retrait && !inputs.allegement }}
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -74,6 +75,7 @@ jobs:
         run: |
           [ "$(TZ=Europe/Paris date -d "@${MAINTENANT:-$(date +%s)}" +%u)" = 7 ] && D=1 || D=0
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
+          [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
       - name: Copier les tables
         id: copie
         env:
