@@ -114,6 +114,21 @@ function defaut(o, a, an) {
   return somme(o.lignes, (l) => l.debit - l.credit) === 0 ? null : 'écriture déséquilibrée';
 }
 
+/**
+ * éléments hors du total du module : prêts sans montant ; causes d'incomplétude des séjours et versements en transit. Un montant n'est repris
+ * que là où le module le laisse hors du total (cause « incomplet », versement en transit) ; les réserves d'éléments déjà écrits (« causes » des intérêts) ne le sont jamais
+ * @param {any} r
+ */
+function oublis(r) {
+  const l = (/** @type {any} */ x) => (Array.isArray(x) ? x.filter(objet) : []), nom = (/** @type {any} */ x) => [x.plateforme, x.bien, ...(Array.isArray(x.codes) ? x.codes : [])].filter(texte).join(' ') || '?';
+  const prets = l(r.prets), connus = new Set(prets.map((x) => x.pret)), transit = new Set(l(r.en_transit).map(nom));
+  return [
+    ...prets.filter((x) => x.montant === null).map((x) => ({ cle: String(x.pret), montant: null, raison: texte(x.cause) ? x.cause : 'montant non calculé', incomplet: true })),
+    ...(Array.isArray(r.manquants) ? r.manquants : []).filter((/** @type {any} */ m) => !connus.has(m)).map((/** @type {any} */ m) => ({ cle: String(m), montant: null, raison: 'montant non calculé', incomplet: true })),
+    ...(Array.isArray(r.sejours) ? l(r.causes) : []).filter((x) => !transit.has(nom(x)) || x.incomplet !== false).map((x) => ({ cle: nom(x), montant: x.incomplet === true && centimes(x.montant) ? x.montant : null, raison: texte(x.cause) ? x.cause : 'cause non dite', incomplet: x.incomplet !== false })),
+    ...l(r.en_transit).map((x) => ({ cle: nom(x), montant: centimes(x.montant) ? x.montant : null, raison: 'versement en transit, hors du total', incomplet: false }))];
+}
+
 /** écritures déjà faites par regularisation.js (intérêts courus, séjours) @param {string} nom @param {string} c @param {any} r @param {number} an */
 function reprises(nom, c, r, an) {
   const f = nouvelle(nom);
@@ -129,9 +144,9 @@ function reprises(nom, c, r, an) {
   f.total = r.total_lu;
   const entier = r.complet === true && r.total_lu !== null;
   if (!entier) incomplet(f, 'total incomplet selon le module d\'origine');
-  // ce que le module d'origine n'a pas pu compter : dit ici, montant à part (jamais dans « ecarte » : il n'est pas dans le total)
-  for (const m of Array.isArray(r.manquants) ? r.manquants : []) { f.non_comptes.push({ cle: String(m), montant: null, raison: 'montant non calculé par le module d\'origine' }); incomplet(f, 'éléments sans montant'); }
-  for (const x of Array.isArray(r.causes) ? r.causes : []) if (objet(x)) { const mt = centimes(x.montant) ? x.montant : null; f.non_comptes.push({ cle: String(x.cle ?? x.code ?? x.pret ?? '?'), montant: mt, raison: texte(x.cause) ? x.cause : enClair([x.raison], REG.raisons)[0] }); if (x.incomplet === true) incomplet(f, 'éléments non comptés'); }
+  // ce que le module d'origine n'a pas pu compter : nommé ici, jamais dans « ecarte » (ce n'est pas dans le total)
+  f.non_comptes.push(...oublis(r));
+  if (f.non_comptes.some((/** @type {any} */ x) => x.incomplet)) incomplet(f, 'éléments non comptés par le module d\'origine');
   for (const o of r.od) {
     const d = defaut(o, a, an);
     if (texte(o.source)) f.recues.push(o.source);

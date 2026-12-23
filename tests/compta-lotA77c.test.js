@@ -191,6 +191,7 @@ test('passe telle quelle dans journalLmnp avec les vrais modules : aucun refus, 
   const dotations = dotationsJours({ an, immos: { au: '2025-12-31', lignes: [{ numero: 'A1', compte: '213100', bien: 'bx', debut: '2020-01-01', valeur: 1000, duree: 10, amortDebut: 500, dotation: 100 }] }, acquisitions: { acquisitions: [], controle: [] }, misesEnService: [] });
   const r = ecrituresFinAnnee({ an, dotations, interetsCourus: interets, sejours, chargesAvance: null, biensQuotePart: [], acquisitionsLues: true });
   assert.equal(r.od.length, 3, JSON.stringify(r)); assert.deepEqual(['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance'].map((f) => fam(r, f).etat), ['complete', 'complete', 'complete', 'absente']);
+  assert.deepEqual(['interets-courus', 'sejours-a-recevoir'].map((f) => fam(r, f).non_comptes), [[], []], 'un montant écrit n\'est jamais dit non compté');
   const j = journalLmnp({ an, banque: [], cfgClassement: { regles: [] }, od: r.od, ouvertures: [{ compte: '281310', debit: 0, credit: 50000 }, { compte: '213100', debit: 50000, credit: 0 }] });
   assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []); assert.equal(j.controles.equilibre, true); assert.equal(j.statut, 'brouillon');
   const mvt = (c) => j.ecritures.filter((e) => e.date === '2025-12-31').flatMap((e) => e.lignes).filter((l) => l.compte === c).reduce((s, l) => s + l.debit - l.credit, 0);
@@ -201,10 +202,12 @@ test('ce que le module d\'origine n\'a pas compté est repris avec sa cause, mon
   const p = oi('p1', 9, { lignes: [J('164800', 0, 9, { statut: 'prouve', raison: null }), J('661100', 9, 0, { statut: 'prouve', raison: null })] });
   const st = (x, o = p) => F({ interetsCourus: int([o], { statut: 'prouve', ...x }) }).od[0].lignes[0].statut;
   assert.deepEqual([st({}), st({ complet: false }), st({}, { ...p, statut: 'a-prouver' }), st({}, { ...p, lignes: p.lignes.map((l) => ({ ...l, raison: 'x' })) })], ['prouve', 'a-prouver', 'a-prouver', 'a-prouver']);
-  const r = F({ interetsCourus: int([oi('p1', 9)], { manquants: ['p7'] }), sejours: sej([os('s1', 9, 0)], { causes: [{ cause: 'versement non lu', montant: 5000, cle: 's9', incomplet: true }, { cause: 'à cheval', incomplet: false }] }) });
-  const i = fam(r, 'interets-courus'), s = fam(r, 'sejours-a-recevoir');
-  assert.deepEqual([i.etat, i.non_comptes.map((x) => x.cle)], ['incomplete', ['p7']]); assert.deepEqual([s.etat, s.ecarte, s.total, s.non_comptes[0].montant, s.non_comptes[0].raison, s.non_comptes.length], ['incomplete', 0, 9, 5000, 'versement non lu', 2]);
-  assert.equal(fam(F({ sejours: sej([], { causes: [{ cause: 'à cheval', incomplet: false }] }) }), 'sejours-a-recevoir').etat, 'complete');
+  const r = F({ interetsCourus: int([oi('p1', 9)], { manquants: ['p7', 'p8'], prets: [{ pret: 'p1', montant: 9, cause: 'réserve' }, { pret: 'p8', montant: null, cause: 'tableau absent' }], causes: [{ raison: 'prorata-source-non-lue', cle: 'p1', montant: 9 }] }) });
+  const i = fam(r, 'interets-courus'); assert.deepEqual([i.etat, i.non_comptes.map((x) => [x.cle, x.montant, x.raison])], ['incomplete', [['p8', null, 'tableau absent'], ['p7', null, 'montant non calculé']]]);
+  const t = { plateforme: 'airbnb', codes: ['H3'], montant: 700 }, q = { plateforme: 'airbnb', bien: 'bx', codes: ['H2'] };
+  const s = fam(F({ sejours: sej([os('s1', 9, 0)], { sejours: [{}], en_transit: [t], causes: [{ cause: 'mensualités', ...q, montant: 5000, incomplet: true }, { cause: 'hors du total', ...t, incomplet: false }, { cause: 'à cheval', ...q, montant: 3, incomplet: false }] }) }), 'sejours-a-recevoir');
+  assert.deepEqual([s.etat, s.ecarte, s.total, s.non_comptes.map((x) => [x.cle, x.montant])], ['incomplete', 0, 9, [['airbnb bx H2', 5000], ['airbnb bx H2', null], ['airbnb H3', 700]]]);
+  assert.equal(fam(F({ sejours: sej([], { sejours: [], causes: [{ cause: 'à cheval', incomplet: false }] }) }), 'sejours-a-recevoir').etat, 'complete');
 });
 
 test('anomalies comptées et nommées ; « acquisitions absentes » sur une ligne : famille incomplète même si l\'appelant dit lu', () => {
