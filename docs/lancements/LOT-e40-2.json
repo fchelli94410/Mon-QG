@@ -1,0 +1,109 @@
+{
+  "lot": "e40-2",
+  "demande": [
+    "En attendant, prends les montants des relevés DAC7 : cas réels d'abord, relecture, puis code. Fais-le dans un lecteur à part, sans modifier compta/faits/releves-nuits.js, et préviens le fil LMNP « Refaire l'appli compta de zéro » avant de coder pour éviter un doublon.",
+    "Ce lot : lecteur à part des montants des relevés fiscaux annuels DAC7 (compta/faits/dac7.js, version « dac7-montants-v1 » dans config/lecteurs.json), passé à api/_compta_pieces_nuits.js comme le fait déjà api/_compta_faits_taxe.js (fichiers de config/intermediaires.json › piecesNuits de sorte « annuel », lus une fois, rangés en faits) ; le jeu « cases40 » juge chaque bloc d'économie collaborative imprimé (brut, commissions, nombre de transactions) contre le relevé de sa plateforme : juste / écart / à prouver avec la raison"
+  ],
+  "existant": "Fil LMNP prévenu le 23/12 9 h 46 Paris ; réponse : rien d'existant ni de prévu pour ces montants, le lecteur est à ce fil. Réutilisé sans le modifier : api/_compta_pieces_nuits.js (listerPiecesNuits, lirePiecesNuits avec un lecteur injecté, comme api/_compta_faits_taxe.js), config/intermediaires.json › piecesNuits (3 sources « annuel » : Booking CSV, Airbnb CSV, Abritel PDF ; motif du nom avec l'année). Modifiés (fichiers de ce fil, lot e40-1) : compta/faits/cases40.js, api/_compta_faits_cases40.js, tests/e40-cases.test.js. Lu dans OneDrive (lecture seule, 23/12) : les trois relevés 2025 rangés ; faits « declaration » 2025 en base : 4 blocs (VRBO deux fois, BOOKING COM B V, AIRBNB). Vérifié à la main sur les vraies pièces, sans écrire les montants ici : pour Airbnb et Abritel, brut imprimé = contrepartie + commissions + taxes retenues, au centime, et commissions et transactions égales ; Booking : transactions égales, commissions non imprimées sur son relevé (CSV ni PDF). Définition : la contrepartie DAC7 est nette des frais, commissions et taxes retenues par la plateforme (directive (UE) 2021/514, annexe V, section I, définition de la « contrepartie » ; fond confirmé par le relecteur, numéro du point non vérifié).",
+  "preuve_de_fin": "tests/e40-dac7.test.js (relevés inventés, mêmes mises en page que les vrais) : Airbnb, Booking et Abritel lus par bien et par trimestre, en centimes ; Abritel : le bloc « Total consideration » imprimé deux fois n'est jamais compté, les blocs d'un bien coupés par les en-têtes de page sont recollés, un montant à milliers séparés par une virgule et deux décimales lu en centimes ; période imprimée d'Abritel différente de l'exercice = relevé refusé ; colonne absente ou nombre illisible = relevé entier refusé, jamais un 0 ; tests/e40-cases.test.js : bloc juste si brut = contrepartie + commissions + taxes, commissions et transactions égales ; écart sinon, avec les champs en cause ; Booking : brut et commissions à prouver (commissions non imprimées par le relevé), transactions jugées ; 2e bloc d'une même plateforme = écart « imprimé deux fois » ; plateforme sans relevé = à prouver ; 0 sans statut ; aucun montant dans le journal du robot ; npm test 0 échec. Après mise en ligne : ligne « Cases de l'action 40 » lue (blocs justes, écarts, à prouver).",
+  "cas_reels": [
+    {
+      "cas": "Relevé Airbnb 2025 (CSV, une ligne par annonce, deux annonces dont une louée un seul trimestre ; colonnes TaxPaid, FeesPaid, Payouts, Checkins par trimestre ; colonnes nominatives avec virgules entre guillemets)",
+      "attendu": "montants par annonce et trimestre lus en centimes ; noms, dates de naissance, numéros fiscaux et comptes jamais gardés ; bloc AIRBNB de la déclaration juste (brut, commissions, transactions)",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Relevé Booking 2025 (CSV, une ligne par établissement, valeur des réservations et taxes retenues par trimestre ; pas de commission imprimée ; un PDF du même contenu rangé à côté)",
+      "attendu": "seul le CSV est lu (motif de la config) ; transactions jugées (somme des réservations payées des 4 trimestres) ; brut et commissions à prouver « commissions non imprimées par le relevé Booking (factures de commission à lire) » ; jamais de commission déduite par différence avec la déclaration",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Relevé Abritel 2025 (PDF, en anglais et en français ; un bloc de synthèse « Total consideration received » imprimé deux fois, puis un bloc par bien, coupés par les en-têtes de page ; montants précédés de « EUR », milliers séparés par une virgule, deux décimales)",
+      "attendu": "seuls les blocs « Relevant Activity N » comptent (contrepartie, frais ou commissions, taxes, activités, 4 trimestres chacun) ; la synthèse sert de contrôle (somme des biens = synthèse, sinon relevé refusé) ; bloc VRBO juste",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Bloc VRBO imprimé deux fois dans la déclaration 2025",
+      "attendu": "« imprimé deux fois » (écart sur le 2e bloc) seulement si les trois rubriques des deux blocs sont identiques ; sinon les deux blocs sont à prouver « deux blocs différents pour une plateforme » (second compte possible)",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Raison sociale imprimée « AIRBNB 999999999 », « BOOKING COM B V 999999999 », « VRBO 999999999 » (identifiant à la fin)",
+      "attendu": "plateforme trouvée par une liste fermée dans la config (config/perso.json, nom imprimé → plateforme : VRBO = Abritel) ; raison hors liste = à prouver « plateforme sans relevé connu » ; aucun nom de plateforme écrit dans le code",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Relevé arrondi à l'euro (Airbnb, Booking) ou au centime (Abritel) ; déclaration à l'euro",
+      "attendu": "comparaison en centimes ; égalité exacte = juste ; différence de moins d'un euro alors que la déclaration est à l'euro = à prouver « arrondi » (jamais un faux écart) ; différence d'un euro ou plus = écart, la différence dite dans le jeu, aucun montant dans le journal du robot",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Exercice du relevé : Booking et Airbnb n'impriment pas l'année ; Abritel imprime « Reporting period - 01/01/2025 - 31/12/2025 »",
+      "attendu": "année du nom de fichier (motif {an} de la config) ; Abritel : période imprimée ≠ exercice = relevé refusé (illisible), jamais pris pour une autre année",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Relevé d'une plateforme absent de OneDrive, ou devenu illisible (colonne renommée)",
+      "attendu": "bloc à prouver « relevé DAC7 absent » ou « relevé illisible : <raison> » ; jamais juste, jamais 0 ; devise autre que l'euro = relevé refusé",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Deux fichiers « annuel » pour la même plateforme et le même exercice (copie, relevé rectifié, second compte)",
+      "attendu": "copies au même contenu (même empreinte du texte) = un seul relevé ; contenus différents = bloc à prouver « plusieurs relevés différents » ; jamais additionnés",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Bloc de la déclaration incomplet (une rubrique absente ou illisible, lecture « eco_… illisible »)",
+      "attendu": "jamais juste : à prouver avec la rubrique manquante ou illisible ; l'illisibilité passe avant tout autre statut",
+      "piege": true,
+      "probabilite": "possible"
+    },
+    {
+      "cas": "Relevé d'une plateforme avec de l'activité mais aucun bloc imprimé pour elle dans la déclaration",
+      "attendu": "ligne en plus « relevé <plateforme> sans bloc imprimé », à prouver, comptée dans les blocs (l'oubli reste visible)",
+      "piege": true,
+      "probabilite": "improbable"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "relevé de forme inconnue (colonne absente ou en double, nombre illisible, bloc d'un bien introuvable, synthèse ≠ somme des biens) : relevé entier « illisible » avec sa raison, aucune ligne prise ; le bloc de la déclaration reste à prouver",
+    "service_sature": "OneDrive ou la base en panne : erreur, rien d'écrit, l'ancien jeu « cases40 » reste ; fichier inchangé (id + date de modification) et lecteur inchangé = rien retéléchargé (lirePiecesNuits)",
+    "donnee_absente": "relevé absent : bloc à prouver « relevé DAC7 absent » ; commissions non imprimées (Booking) : brut et commissions à prouver ; jeu « declaration » absent : 0 bloc, raison écrite comme au lot e40-1"
+  },
+  "avis_avant_code": {
+    "relecteur": "a9d431c2426b5a846 (agent sonnet indépendant, lecture seule)",
+    "verdict": "pro",
+    "avis": "Pro : aucun GRAVE ; dire « doublon » seulement si les blocs sont identiques, ne jamais additionner deux relevés différents d'une plateforme, traiter l'arrondi en « à prouver » ; numéro exact de la définition DAC7 non vérifié. Ses MOYEN et FAIBLE sont repris dans les cas ci-dessus avant le code."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lot e40-1 en ligne (jeu cases40 2025 lu le 23/12 : 4 blocs à prouver « montants pas encore lus ») ; consigne du coordinateur du 23/12 8 h 45 UTC"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/faits/dac7.js et tests/e40-dac7.test.js nouveaux ; cases40 : fichiers de ce fil ; api/_compta_pieces_nuits.js, releves-nuits.js et config/intermediaires.json lus seulement (fil LMNP d'accord le 23/12 8 h 46 UTC)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "les trois relevés 2025 sont rangés dans OneDrive (lus le 23/12) ; téléchargement par le serveur comme le jeu « nuits » ; aucun site ouvert"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "un « juste » seulement si les trois montants concordent avec une règle écrite et sourcée ; relevé douteux = refusé ; aucun montant dans le dépôt ni dans le journal"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; faits et jeux en ajout seul"
+    }
+  }
+}
