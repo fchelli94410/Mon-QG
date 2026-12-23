@@ -95,7 +95,27 @@ export function variantes(s) {
   for (const f of ['NFC', 'NFD']) { const n = String(s || '').normalize(/** @type {any} */ (f)); v.add(n); v.add(n.replace(/[ \t\u00a0]+/g, ' ').trim()); }
   return [...v];
 }
-const dansListe = (l) => encodeURIComponent('(' + l.map((x) => '"' + x.replace(/["\\]/g, (c) => '\\' + c) + '"').join(',') + ')');
+const entreGuillemets = (x) => '"' + x.replace(/["\\]/g, (c) => '\\' + c) + '"';
+const dansListe = (l) => encodeURIComponent('(' + l.map(entreGuillemets).join(',') + ')');
+
+// Lot scans-recherche-1 (23/12/2026) : chercher par titre seul lisait les 73 000 lignes de documents une à une (6,5 à 15 s, coupé
+// à 8 s). L'index des mots de la base (colonne tsv : titre, personnes, texte) sert maintenant de filtre large ; le titre exact et
+// le dossier jugent toujours. Mots ignorés par la base en français, 4 lettres et plus (les plus courts ne comptent jamais seuls).
+const PETITS_MOTS = new Set(('avec dans elle leur mais notre nous pour votre vous suis sommes sont sera serai seraient serais serait seras serez seriez serions '
+  + 'serons seront soient sois soit soyez soyons furent fusse fussent fusses fussiez fussions aient aies aura aurai auraient aurais aurait auras aurez auriez '
+  + 'aurions aurons auront avaient avais avait avez aviez avions avons ayant ayante ayantes ayants ayez ayons eurent eusse eussent eusses eussiez eussions').split(' '));
+/**
+ * Condition de mots (PostgREST) d'un nom de fichier, ou null si le nom n'a aucun mot que la base sait chercher.
+ * Accents retirés comme le fait la base ; un nom qui garde un caractère hors ASCII (« – », « œ », « € ») est cherché par ses seuls
+ * mots ASCII, car la base et le programme peuvent ramener ce caractère à des lettres différentes.
+ * @param {string} nom @returns {string | null}
+ */
+export function conditionMots(nom) {
+  const mots = String(nom || '').normalize('NFD').replace(/[\u0300-\u0362]/g, '').split(/[ \t\u00a0]+/).filter(Boolean);
+  const surs = mots.filter((m) => /^[!-~]+$/.test(m)), t = surs.join(' ');
+  const cherchable = /\d|[a-z]\.[a-z]/i.test(t) || (t.match(/[a-z]{4,}/gi) || []).some((m) => !PETITS_MOTS.has(m.toLowerCase()));
+  return cherchable ? `tsv.${surs.length === mots.length ? 'phfts' : 'plfts'}(french).${entreGuillemets(t)}` : null;
+}
 
 // ---------- Fichiers techniques (déplacé de api/_souvenirs.js le 04/12, qui le ré-exporte) ----------
 // 18/11 (audit, accord de Franck) : fichiers techniques (code, caches, copies de pages web) jamais mis en mémoire :
@@ -159,16 +179,18 @@ async function garderReste(h, f, lot, restes, st, jour) {
 function paquetDe(els, i, max) {
   const p = []; let n = 0;
   for (let k = i; k < els.length && p.length < max; k++) {
-    const l = encodeURIComponent(variantes(els[k].nom).join('","')).length + 8;
+    const l = dansListe(variantes(els[k].nom)).length + encodeURIComponent(conditionMots(els[k].nom) + ',').length;
     if (p.length && n + l > LIMITE_URL) break;
     p.push(els[k]); n += l;
   }
   return p;
 }
-/** C116 : une requête pour tout le paquet (titres), le dossier est rapproché ici ; renvoie la ligne trouvée de chaque texte ou null. */
+/** C116 : une requête pour tout le paquet (mots puis titre exact), le dossier est rapproché ici ; renvoie la ligne trouvée de chaque texte ou null. */
 async function lirePaquet(paquet, lire) {
   const noms = [...new Set(paquet.flatMap((el) => variantes(el.nom)))];
-  const t = (await lire(`qg_memoire?select=id,titre,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(noms)}&limit=${LIMITE_LIGNES}`)) || [];
+  const mots = [...new Set(paquet.map((el) => conditionMots(el.nom)))];
+  const t = (await lire(`qg_memoire?select=id,titre,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(noms)}&or=${encodeURIComponent('(' + mots.join(',') + ')')}&limit=${LIMITE_LIGNES}`)) || [];
+  if (t.length >= LIMITE_LIGNES) throw new Error('réponse au plafond de ' + LIMITE_LIGNES + ' lignes, peut-être incomplète'); // jamais lue comme complète : refaite nom par nom
   return paquet.map((el) => {
     const n = new Set(variantes(el.nom)), d = new Set(variantes(el.dossier));
     return t.find((x) => n.has(x.titre) && x.meta && typeof x.meta.dossier === 'string' && d.has(x.meta.dossier)) || null;
@@ -203,7 +225,8 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
     try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON, lot gardé'; continue; } // audit 2 (F4)
     if (reste && lot && lot.vu === jour) continue; // C116 : déjà relu aujourd'hui
     const lignes = [], restes = [], aChercher = []; let ko = null, faits = 0, unParUn = 0;
-    for (const el of elementsDuLot(lot)) (!reste && (el.echecs || 0) >= ECHECS_MAX ? restes : aChercher).push(el); // F6 : texte poison mis de côté ; cherché de nouveau dans un « reste »
+    // scans-recherche-1 : un nom sans mot cherchable est gardé sans requête (jamais dit absent) ; compté à part, d'après son nom.
+    for (const el of elementsDuLot(lot)) (!conditionMots(el.nom) || (!reste && (el.echecs || 0) >= ECHECS_MAX) ? restes : aChercher).push(el); // F6 : texte poison mis de côté ; cherché de nouveau dans un « reste »
     while (faits < aChercher.length) {
       if (faits && Date.now() > fin - 2000) break;
       const paquet = paquetDe(aChercher, faits, faits < unParUn ? 1 : PAQUET);
@@ -236,7 +259,9 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
       if (deCote) st.mis_de_cote = (st.mis_de_cote || 0) + deCote;
     }
     const tousRestes = [...elementsDuLot(lot && lot.restes), ...restes]; // C116 : fichiers inconnus vus aux morceaux précédents
-    st.sans_fichier += tousRestes.length;
+    const pasCherches = tousRestes.filter((el) => !conditionMots(el.nom)).length;
+    st.sans_fichier += tousRestes.length - pasCherches;
+    if (pasCherches) st.pas_cherches = (st.pas_cherches || 0) + pasCherches;
     if (tousRestes.length && !(await garderReste(h, f, lot, tousRestes, st, jour))) continue;
     const p = await fetch(`${G}/me/drive/items/${f.id}`, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: PREFIXE_FAIT + f.name }) });
     if (!p.ok) { st.erreur = f.name + ' : pas renommé (' + p.status + '), relu au prochain passage'; continue; }

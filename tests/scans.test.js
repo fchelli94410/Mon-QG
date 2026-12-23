@@ -1,7 +1,7 @@
 // Texte des scans du portable dans la mémoire (04/12/2026) : lot déposé par pc/scans-vers-qg.py → lignes de la mémoire.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { elementsDuLot, ligneScan, importerScans, TEXTE_MAX } from '../api/_scans.js';
+import { conditionMots, elementsDuLot, ligneScan, importerScans, TEXTE_MAX } from '../api/_scans.js';
 import { fichierTechnique } from '../api/_souvenirs.js';
 import { readFileSync } from 'node:fs';
 
@@ -93,7 +93,7 @@ function fauxOneDrive(lots) {
   return d;
 }
 // Faux Supabase : fichiers connus doc-N.pdf du dossier « Dossier » (sauf N % 5 = 4, inconnus) ; chaque requête coûte 1 s.
-const nomsDe = (q) => [...decodeURIComponent(q).matchAll(/doc-(\d+)\.pdf/g)].map((x) => Number(x[1]));
+const nomsDe = (q) => [...decodeURIComponent(new URLSearchParams(q.split('?')[1]).get('titre')).matchAll(/doc-(\d+)\.pdf/g)].map((x) => Number(x[1]));
 const connus = (q) => nomsDe(q).filter((n) => n % 5 !== 4).map((n) => ({ id: 'fichier:' + n, titre: `doc-${n}.pdf`, meta: { dossier: 'Dossier' } }));
 const texte = (i) => ({ chemin: `Dossier/doc-${i}.pdf`, texte: `Texte inventé numéro ${i} assez long pour compter` });
 
@@ -240,4 +240,57 @@ test('C116 : memoire.yml garde ses 8 passages par jour, mais chacun court (3 rap
   assert.ok(!/curl -sS -H "Authorization: bearer/.test(y), 'jeton GitHub demandé avec --max-time 15');
   assert.match(synchro, /if: failure\(\) \|\| cancelled\(\)[\s\S]*quoi=alerte/, 'alerte aussi si le passage est coupé');
   assert.match(lire('api/_souvenirs.js'), /p === 'onedrive' && parties\.includes\('mails'\) \? Math\.min\(fin, Date\.now\(\) \+ budgetMs \/ 3\)/, 'les mails gardent au moins 2/3 du temps');
+});
+
+// ---------- Lot scans-recherche-1 (23/12/2026) : recherche par l'index des mots, titre exact juge ----------
+test('scans-recherche-1 : condition de mots d’un nom (accents, espaces, caractères spéciaux, échappement)', () => {
+  assert.equal(conditionMots('Relevé  de\u00a0août 2025.pdf'), 'tsv.phfts(french)."Releve de aout 2025.pdf"');
+  assert.equal(conditionMots('Relevé.pdf'.normalize('NFD')), conditionMots('Relevé.pdf'.normalize('NFC')));
+  assert.equal(conditionMots('Bail œuvre – 2024 lot-3.pdf'), 'tsv.plfts(french)."Bail 2024 lot-3.pdf"', 'caractère spécial : seulement les mots ASCII');
+  assert.equal(conditionMots('Facture €.pdf'), 'tsv.plfts(french)."Facture"');
+  assert.equal(conditionMots('\ufeffscan 12.pdf'), 'tsv.plfts(french)."12.pdf"', 'marque invisible gardée par la base');
+  assert.equal(conditionMots('a "b", (c) d\\e l’an.pdf'), null, 'rien de cherchable hors du mot spécial');
+  assert.equal(conditionMots('L\'avis "neuf", (c) d\\e.pdf'), 'tsv.phfts(french)."L\'avis \\"neuf\\", (c) d\\\\e.pdf"');
+});
+test('scans-recherche-1 : nom sans mot cherchable = null ; petit mot collé à une extension = cherchable', () => {
+  for (const n of ['Le', 'Le.', 'Et des', 'Pour vous', 'Avec vous', 'Notre', 'POUR VOUS ….pdf', '–', '1️⃣.pdf', '', null]) assert.equal(conditionMots(/** @type {any} */ (n)), null, String(n));
+  for (const n of ['Le.pdf', 'Notre.pdf', 'Bail', 'Lot 3', 'DSC.jpg']) assert.ok(conditionMots(n), n);
+});
+test('scans-recherche-1 : chaque requête porte les mots ET le titre exact, dans la limite d’adresse', async () => {
+  const longs = Array.from({ length: 50 }, (_, i) => ({ chemin: `Dossier/${'é "mot" '.repeat(12)}doc-${i}.pdf`, texte: `Texte inventé numéro ${i} assez long pour compter` }));
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: longs } });
+  const q = []; await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', lire: async (x) => { q.push(x); return []; }, ecrire: async (l) => l.length }));
+  assert.ok(q.length > 1); const vus = [];
+  for (const x of q) {
+    const p = new URLSearchParams(x.split('?')[1]); vus.push(...nomsDe(x));
+    assert.ok(x.length < 6400, 'adresse bornée : ' + x.length); assert.equal(p.get('source'), 'eq.document'); assert.ok(p.get('titre'));
+    assert.match(String(p.get('or')), /^\(tsv\.phfts\(french\)\."e \\"mot\\".*"\)$/);
+  }
+  assert.deepEqual([...new Set(vus)].sort((a, b) => a - b), longs.map((_, i) => i), 'aucun nom oublié');
+});
+test('scans-recherche-1 : même nom dans un autre dossier = absent, jamais rangé ailleurs', async () => {
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: [{ chemin: 'Autre/doc-1.pdf', texte: 'Texte inventé assez long pour compter' }] } });
+  const ecrits = []; const st = await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', lire: async (x) => connus(x), ecrire: async (l) => { ecrits.push(...l); return l.length; } }));
+  assert.equal(ecrits.length, 0); assert.equal(st.sans_fichier, 1); assert.equal(st.en_attente, 1);
+});
+test('scans-recherche-1 : nom sans mot cherchable gardé sans requête, compté à part, sans rappel ; les autres avancent', async () => {
+  const muet = { chemin: 'Dossier/Pour vous', texte: 'Texte inventé sans mot cherchable dans le nom' };
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: [muet, texte(1), texte(4)] }, 'lot-2.json': { version: 1, elements: [muet] }, 'lot-3-reste.json': { version: 1, depuis: '2026-12-10', vu: '2026-12-12', elements: [muet] } });
+  const ecrits = [], q = [];
+  const st = await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', lire: async (x) => { q.push(x); return connus(x); }, ecrire: async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; } }));
+  assert.equal(q.length, 1, 'aucune requête pour un lot sans nom cherchable'); assert.ok(!decodeURIComponent(q[0]).includes('Pour vous') && !q[0].includes('null'));
+  assert.deepEqual(ecrits, ['fichier:1']); assert.equal(st.sans_fichier, 1); assert.equal(st.pas_cherches, 3); assert.equal(st.en_attente, 4);
+  assert.ok(!st.suite && !st.erreur);
+  const gardes = [...od.lots.values()].filter((l) => !l.nom.startsWith('fait - ')).flatMap((l) => l.c.elements.map((e) => e.chemin)).sort();
+  assert.deepEqual(gardes, ['Dossier/Pour vous', 'Dossier/Pour vous', 'Dossier/Pour vous', 'Dossier/doc-4.pdf']);
+});
+test('scans-recherche-1 : réponse au plafond de 1 000 lignes = refaite nom par nom ; un seul nom au plafond = gardé et dit', async () => {
+  const plein = (x) => Array.from({ length: 1000 }, (_, i) => ({ id: 'fichier:x' + i, titre: 'doc-' + nomsDe(x)[0] + '.pdf', meta: { dossier: 'D' + i } }));
+  const od = fauxOneDrive({ 'lot-1.json': { version: 1, elements: [texte(0), texte(1)] } });
+  const ecrits = []; const ecrire = async (l) => { ecrits.push(...l.map((x) => x.id)); return l.length; };
+  await avecFaux(od, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', ecrire, lire: async (x) => (new Set(nomsDe(x)).size > 1 ? plein(x) : connus(x)) }));
+  assert.deepEqual(ecrits, ['fichier:0', 'fichier:1']);
+  const od2 = fauxOneDrive({ 'lot-1-reste.json': { version: 1, depuis: '2026-12-10', vu: '2026-12-12', elements: [texte(1)] } });
+  const st = await avecFaux(od2, 0, () => importerScans({ at: 'T', fin: 60000, jour: '2026-12-13', ecrire, lire: async (x) => plein(x) }));
+  assert.match(st.erreur, /plafond.*gardé pour demain/); assert.deepEqual(od2.lots.get('L0').c.elements.map((e) => e.chemin), ['Dossier/doc-1.pdf']);
 });
