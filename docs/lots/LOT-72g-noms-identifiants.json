@@ -5,7 +5,7 @@
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : même document de liasse et mêmes motifs, lus ailleurs ; aucun calcul changé",
-  "tests_retires": "aucun retiré. Dans tests/chelsy-c1.test.js le numéro de compte est lu dans le motif privé ; dans tests/tableau-sites-excel.test.js et tests/boites-lues.test.js, la valeur attendue suit le jeu employé",
+  "tests_retires": "aucun retiré. tests/reglages-prives-72g.test.js, nouveau : l essai 72g-3 cherche les vraies valeurs, il est sauté sans la clé et lancé en recette. Dans tests/chelsy-c1.test.js le numéro de compte est lu dans le motif privé ; dans tests/tableau-sites-excel.test.js et tests/boites-lues.test.js, la valeur attendue suit le jeu employé",
   "fin": {
     "points": [
       {
