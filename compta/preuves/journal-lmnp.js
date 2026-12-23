@@ -16,7 +16,7 @@ import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piec
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-4';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-5';
 
 const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -194,7 +194,7 @@ const passage = (/** @type {any} */ cfg, /** @type {string} */ id, /** @type {st
   lignes: [{ compte: cfg.comptes[id], debit: Math.max(m, 0), credit: Math.max(-m, 0) }, { compte: cfg.exploitant, debit: Math.max(-m, 0), credit: Math.max(m, 0) }] });
 
 function construire(/** @type {any} */ e) {
-  const { an, banque, classement, cfgClassement, cfg, verdicts, releves, soldesOuverture, soldesFin, od, biensQuotePart, tableaux, lus, pieces, biensConnus } = e;
+  const { an, banque, classement, cfgClassement, cfg, verdicts, releves, soldesOuverture, soldesFin, od, odPlateformes, biensQuotePart, tableaux, lus, pieces, biensConnus } = e;
   const ouvertures = Array.isArray(e.ouvertures) && e.ouvertures.length ? e.ouvertures : null; // liste vide = non fournie, jamais « aucune dette »
   if (!Number.isInteger(an)) throw new Error('exercice illisible');
   const errs = erreursConfig(cfg);
@@ -260,7 +260,7 @@ function construire(/** @type {any} */ e) {
   for (const id of comptes) { const s = (soldesOuverture || {})[id]; if (Number.isInteger(s) && s !== 0) propres.push(passage(cfg, id, `${an}-01-01`, s, 'Solde d\'ouverture du compte suivi', `passage-ouverture|${id}`)); }
   // écritures reçues : une source en double, absente ou déjà prise n'est jamais écrite
   if (od && !Array.isArray(od)) refusees.push({ source: '?', raison: 'écritures reçues illisibles : une liste est attendue' });
-  const recues = parCanon((Array.isArray(od) ? od : []).filter(Boolean)), prises = new Set([...lignes.map((l) => l.id), ...propres.map((p) => p.source), ...comptes.map((id) => `passage-cloture|${id}`)]);
+  const recues = parCanon([...(Array.isArray(od) ? od : []), ...(Array.isArray(odPlateformes) ? odPlateformes : [])].filter(Boolean)), prises = new Set([...lignes.map((l) => l.id), ...propres.map((p) => p.source), ...comptes.map((id) => `passage-cloture|${id}`)]);
   const gardees = recues.filter((o) => {
     if (!bienFormee(o)) { refusees.push({ source: String(o.source || '?'), raison: 'écriture mal formée' }); return false; }
     const unique = typeof o.source === 'string' && o.source !== '' && !prises.has(o.source) && ![...SOURCES_PRETS, 'ouverture-'].some((d) => o.source.startsWith(d)) && recues.filter((y) => y.source === o.source).length === 1;
@@ -320,12 +320,12 @@ function construire(/** @type {any} */ e) {
 /**
  * Journal de l'exercice (toujours « brouillon » dans ce lot), ou { erreur } si une entrée obligatoire manque : jamais une exception.
  * @param {{ an: number, banque: any[] | null, classement?: any[] | null, cfgClassement: any, cfg?: any, verdicts?: any, releves?: any[] | null,
- *   soldesOuverture?: Record<string, number> | null, soldesFin?: Record<string, number> | null, ouvertures?: any[] | null, od?: any[] | null, biensQuotePart?: string[] | null,
+ *   soldesOuverture?: Record<string, number> | null, soldesFin?: Record<string, number> | null, ouvertures?: any[] | null, od?: any[] | null, odPlateformes?: any[] | null, biensQuotePart?: string[] | null,
  *   tableaux?: any[] | null, lus?: Record<string, any> | null, pieces?: any[] | null, biensConnus?: any[] | null }} e
  *   banque : lignes du journal de banque (compte, releve, rang, date, montant signé, libelle), toutes dates ; classement : lignes du jeu
  *   « classement » ; cfgClassement : config/classement.json ; verdicts : verdictsDuJeu() (compta/faits/classement-verdicts.js) ; releves :
  *   { compte, releve, debut, fin, solde_debut, solde_fin } imprimés ; soldesOuverture, soldesFin : solde imprimé de chaque compte suivi au
- *   1er janvier et au 31 décembre ; ouvertures : à-nouveaux ; od : écritures de fin d'année déjà calculées ; biensQuotePart : noms (id, nom,
+ *   1er janvier et au 31 décembre ; ouvertures : à-nouveaux ; od : écritures de fin d'année déjà calculées ; odPlateformes : loyers et commissions (journal-plateformes.js) ; biensQuotePart : noms (id, nom,
  *   nom court) des biens à quote-part non prouvée (compta/preuves › biensAQuotePart) ; absent = toute dépense reste à prouver ;
  *   tableaux, lus : tableaux d'amortissement déclarés et textes lus, mêmes entrées que controlePrets ; pieces : piecesDeLAnnee, tous
  *   domaines ; biensConnus : biens de config/lmnp.json ; l'un des deux absent = dépenses reliées au compte d'attente
