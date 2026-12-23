@@ -1,0 +1,68 @@
+{
+ "lot": "A51e",
+ "demande": [
+  "Ordre du coordinateur (23/12, écart trouvé par le fil « Préparer les prochains calculs LMNP 2025 », étape 51) : le choix comptable « lmnp-journal-passage » dit que la date d'achat remplace celle de la facture seulement quand celle-ci n'est pas lue, mais le code garde toujours la date d'achat. Trancher en expert-comptable avec le texte officiel, puis aligner l'un sur l'autre avec un test.",
+  "Décision (avis d'expert-comptable « pro », avant le code) : aligner le TEXTE sur le code. La date d'achat d'un relevé de carte à débit différé est une date d'attente, pas la règle : la charge suit la livraison du bien ou l'exécution du service (PCG art. 322-7) ; pour un bien, BOI-BIC-CHG-10-30-10 § 20 retient l'achat ferme. Supprimer la phrase « la date d'achat remplace celle de la facture quand celle-ci n'est pas lue », écrire la prudence (achats proches du 31/12 et services à période à vérifier sur pièce avant validation ; journal en brouillon tant que ce n'est pas fait). Un test fige que l'écriture d'un achat détaillé de carte prend la date d'achat, jamais la date de la facture."
+ ],
+ "existant": "Lu : config/decisions-compta.json › lmnp-journal-passage (choix, source, rapport docs/lots/LOT-A77a-regle.md) ; compta/preuves/journal-lmnp.js (achatCarte : date = date_achat si elle est ≤ date du prélèvement, sinon date du prélèvement à prouver ; achat de l'exercice précédent = 1er janvier contre 108 ; une ligne entière débitée en banque garde la date de banque) ; tests/regles-choix.json (empreinte des règles, exigée par tests/compta-lot51e.test.js) ; scripts/controle-lot.mjs (rapport d'expert qui recopie choix, source, passage, première année).",
+ "preuve_de_fin": "Texte de la règle aligné et relu par un expert-comptable (rapport docs/lots/LOT-A51e-regle.md recopiant la règle), empreinte à jour, test qui échoue si l'écriture d'un achat de carte prend une autre date que la date d'achat (date de facture différente fournie), suite complète à 0 échec hors échecs d'environnement connus ; aucun chiffre de 2025 changé (texte seulement).",
+ "cas_reels": [
+  {
+   "cas": "Achat en ligne payé par carte à débit différé, facture datée de l'expédition quelques jours après la commande, même mois.",
+   "attendu": "Écriture à la date d'achat du relevé de carte ; la date de facture ne change rien.",
+   "piege": false
+  },
+  {
+   "cas": "Achat commandé et débité fin décembre, livré et facturé en janvier suivant.",
+   "attendu": "Le journal garde la date d'achat (décembre) ; le texte dit que c'est une date d'attente et que ces achats proches du 31/12 sont à vérifier sur pièce avant validation (journal en brouillon).",
+   "piege": true
+  },
+  {
+   "cas": "Facture lue avec une date différente de l'achat.",
+   "attendu": "Toujours la date d'achat (le test le fige) ; jamais un mélange selon que la facture est lue ou non.",
+   "piege": true
+  },
+  {
+   "cas": "Assurance ou abonnement payé par carte pour une période à cheval.",
+   "attendu": "Hors de cette règle : charges constatées d'avance calculées à part (fin d'année), à prouver ; le texte le dit.",
+   "piege": true
+  },
+  {
+   "cas": "Achat daté de l'exercice précédent, livré dans l'exercice.",
+   "attendu": "Inchangé : 1er janvier contre 108, jamais une charge de l'exercice ; le texte dit qu'il est à reprendre à la main.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Date d'achat absente ou illisible : date du prélèvement, à prouver (existant, inchangé).",
+  "service_sature": "Sans objet : aucune lecture ni appel nouveau, texte de règle et test seulement.",
+  "donnee_absente": "Relevé de carte sans date d'achat : date du prélèvement, à prouver (existant) ; achats de décembre prélevés en janvier : journal en brouillon (existant)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent afa9e069073b28ec9 (expert-comptable)",
+  "verdict": "pro",
+  "avis": "Pro pour aligner le texte sur le code : la règle juste rattache la charge à la livraison du bien ou à l'exécution du service (PCG art. 322-7 : la dette fournisseur naît quand la marchandise est livrée ou le service rendu) ; BOI-BIC-CHG-10-30-10 § 20 retient l'achat ferme pour un bien, quelle que soit la livraison. Le code prend toujours la date d'achat d'un relevé de carte : date d'attente acceptable à condition que le texte ne prétende plus utiliser la facture, qu'il nomme les cas faux (achat de fin décembre livré en janvier, services à période, achat de l'exercice précédent livré dans l'exercice) et que le journal reste en brouillon tant que ces achats ne sont pas vérifiés sur pièce. La phrase actuelle est à supprimer car elle laisse croire que la facture lue date l'écriture."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Règle lmnp-journal-passage en ligne (lot A77a) ; écart relevé par le fil « Préparer » ; avis d'expert donné avant le code."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "config/decisions-compta.json (entrée lmnp-journal-passage seulement), tests/regles-choix.json, un nouveau test ; compta/preuves/journal-lmnp.js NON modifié (lots SJ d'un autre fil)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau, aucune lecture en base."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Texte qui dirait autre chose que le code : le rapport de l'expert recopie le texte final, le test fige le comportement."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucun chiffre ne change."
+  }
+ }
+}

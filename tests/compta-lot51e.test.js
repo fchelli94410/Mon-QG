@@ -40,6 +40,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un prélèvement de carte passe par le compte de la carte',
       'chaque achat sort du compte de la carte, qui se solde',
       'un achat par carte est à sa date d\'achat',
+      'la date de la facture reliée ne date jamais l\'achat de carte',
       'achat de l\'exercice précédent : écrit au 1er janvier',
       'achat de l\'exercice précédent : contre le 108, jamais une charge',
       'l\'achat sans date lisible est écrit à la date du prélèvement',
@@ -52,13 +53,16 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: [
       'Comptes soldés avant validation :',
       'une dette de carte restant au 31/12 relèverait du 468).',
-      'la date d\'achat remplace celle de la facture quand celle-ci n\'est pas lue.',
+      'C\'est une date d\'attente, pas la règle : la charge suit la livraison du bien ou l\'exécution du service (PCG art. 322-7), ni le paiement ni la facture.',
+      'même s\'il a été livré dans l\'exercice (à reprendre alors à la main)',
+      'Avant validation, vérifier sur la pièce les achats proches du 31/12 (livraison) et les services à période (assurance, abonnement, séjour).',
       'Vaut tant qu\'aucun compte bancaire n\'est inscrit au bilan'
     ],
     hors_regle: [
       'Location meublée d\'une personne physique dont les opérations passent par ses comptes personnels, comptes absents du bilan déposé.',
       'Moyen de contrôle interne : aucun texte lu ne parle de comptes « de passage ».',
       'La date retenue pour un achat par carte peut, elle, changer l\'exercice de la charge.',
+      'Pour un bien, le BOI-BIC-CHG-10-30-10 § 20 retient l\'achat ferme, quelle que soit la livraison : écart avec le PCG non tranché ici.',
       'le rattachement à l\'année (dettes, créances, stocks, avances) vient des écritures de fin d\'année, hors de cette règle.'
     ]
   },

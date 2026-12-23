@@ -1,0 +1,102 @@
+{
+ "lot": "mails-citations-1",
+ "objet": "Lecture des mails cités avant l'effacement des vieilles copies : raison d'un arrêt au journal, formes inattendues gardées, essai avant la copie",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a23ae1432630b0fd5",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "209526b647e8ab265bf9d827d2713cacfbf95c14",
+ "relu": "26affb128bc99f852bb96c90fc1d3ae18a8975d4",
+ "rapport": "docs/lots/LOT-mails-citations-1-relecture.md",
+ "rapport_sha256": "e9706c82b45e09717ddc0e1011db87a99d953cf1db9d6eb350031dbf926c483c",
+ "regles_comptables": "aucune : ce lot ne touche à aucun calcul comptable",
+ "fin": {
+  "points": [
+   {
+    "demande": "Faire passer l'effacement des vieilles copies de mails, arrêté le 23/12/2026 à 16 h 04 (Paris) à la lecture des mails cités, sans rien avoir effacé (coordinateur, 23/12/2026 : un seul passage, arrêt au moindre doute, nombres après)",
+    "fait": false,
+    "raison": "le passage ne peut être relancé qu'une fois ce lot en ligne ; les quatre causes possibles sont traitées ou dites au journal"
+   },
+   {
+    "demande": "Dire dans le journal du robot pourquoi la lecture d'Outlook s'arrête, par une phrase fixe, sans rien de privé",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot : la raison d’un arrêt est montrée seulement si elle est dans la liste fermée ; redemandé deux fois, puis arrêt » ; tests/mails-vieux.test.js : « robot, vrai script : les 13 parties lues ; un arrêt dit sa raison dans le journal, jamais un mot privé »"
+   },
+   {
+    "demande": "Un mail cité qu'Outlook rend sous une forme inattendue est gardé, jamais effacé, et n'arrête plus tout",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "demande": "Contrôler la lecture des mails cités avant la copie complète, pour ne pas refaire 25 minutes de copie si elle ne marche pas",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot de sauvegarde : effacement seulement sur le choix, jamais seul, après le retrait du même passage » ; tests/mails-vieux.test.js : « robot, vrai script : les 13 parties lues ; un arrêt dit sa raison dans le journal, jamais un mot privé »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Mail cité trouvé par Outlook, identifiant fixe et conversation présents",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu »"
+   },
+   {
+    "cas": "Mail trouvé, mais sans conversation, ou avec un identifiant d'une autre forme",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Réponse 200 sans aucun identifiant, ou liste qui n'en est pas une",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt »"
+   },
+   {
+    "cas": "Tâche, relance ou question dont le mail est non résolu et sans titre utilisable",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot : citations lues morceau par morceau ; aucune, trop sans titre ou réponse sans nombres = rien d’effacé »"
+   },
+   {
+    "cas": "Numéro de message refusé par Outlook (400)",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Un identifiant ou une conversation rendus par Outlook sous une forme que l'étape suivante refuserait",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Un numéro donne plusieurs mails dont un seul de forme inattendue",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »"
+   },
+   {
+    "cas": "Morceau le plus gros mesuré : 83 mails à chercher",
+    "fait": true,
+    "preuve": "compté dans la vraie base le 23/12/2026 : 78 à 83 au plus par morceau ; tests/mails-vieux.test.js : « conversations : 4 demandes à la fois ; mail trouvé sous une forme inattendue : ce qui est lisible est gardé, le reste marqué non résolu »"
+   },
+   {
+    "cas": "Passage lancé avec « effacement »",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot de sauvegarde : effacement seulement sur le choix, jamais seul, après le retrait du même passage » ; tests/mails-vieux.test.js : « robot, vrai script : les 13 parties lues ; un arrêt dit sa raison dans le journal, jamais un mot privé »"
+   },
+   {
+    "cas": "Sauvegarde de chaque nuit, ou passage sans « effacement »",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot de sauvegarde : effacement seulement sur le choix, jamais seul, après le retrait du même passage » ; tests/mails-texte.test.js : « robot de sauvegarde : retrait seulement sur le choix, après l’envoi de l’archive avec les lignes d’origine »"
+   },
+   {
+    "cas": "Phrase du serveur qui contiendrait un nom, un titre ou une adresse",
+    "fait": true,
+    "preuve": "tests/mails-vieux.test.js : « robot : la raison d’un arrêt est montrée seulement si elle est dans la liste fermée ; redemandé deux fois, puis arrêt » ; tests/mails-vieux.test.js : « robot, vrai script : les 13 parties lues ; un arrêt dit sa raison dans le journal, jamais un mot privé »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « citations par la porte : identifiants, conversations et titres des non résolus ; illisible ou morceau faux = arrêt ; robot seulement »",
+   "service_sature": "tests/mails-vieux.test.js : « conversations : trouvé, introuvable (404 ou identifiant coupé), numéro avec ou sans réponse ; saturé = redemandé puis arrêt ; illisible = arrêt » ; tests/mails-vieux.test.js : « robot : la raison d’un arrêt est montrée seulement si elle est dans la liste fermée ; redemandé deux fois, puis arrêt » ; tests/mails-vieux.test.js : « robot, vrai script : les 13 parties lues ; un arrêt dit sa raison dans le journal, jamais un mot privé »",
+   "donnee_absente": "tests/mails-vieux.test.js : « robot : la raison d’un arrêt est montrée seulement si elle est dans la liste fermée ; redemandé deux fois, puis arrêt » ; tests/mails-vieux.test.js : « robot : citations lues morceau par morceau ; aucune, trop sans titre ou réponse sans nombres = rien d’effacé »"
+  },
+  "tests": "suite complète le 23/12/2026 à 16 h 46 (Paris) sur le commit relu : 8 456 réussis, 0 échec, 239 sautés en local (écrans et base, joués par la recette) ; 7 essais .mjs réussis ; eslint et tsc à 0 erreur",
+  "retour_arriere": "git revert ; ce lot n'écrit rien",
+  "controle_en_ligne": "à faire : première étape « Mails cités lisibles » du passage relancé, 13 parties lues ou raison écrite"
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "lot": "mails-citations-1",
+ "demande": [
+  "Faire passer l'effacement des vieilles copies de mails, arrêté le 23/12/2026 à 16 h 04 (Paris) à la lecture des mails cités, sans rien avoir effacé (coordinateur, 23/12/2026 : un seul passage, arrêt au moindre doute, nombres après)",
+  "Dire dans le journal du robot pourquoi la lecture d'Outlook s'arrête, par une phrase fixe, sans rien de privé",
+  "Un mail cité qu'Outlook rend sous une forme inattendue est gardé, jamais effacé, et n'arrête plus tout",
+  "Contrôler la lecture des mails cités avant la copie complète, pour ne pas refaire 25 minutes de copie si elle ne marche pas"
+ ],
+ "existant": "Lot mails-vieux-1, en ligne le 23/12/2026 : api/_mails_effacement.js (conversations, citations), scripts/effacer-mails.mjs (lireCitations), scripts/retrait-mails.mjs (monQg), sauvegarde.yml. Passage 51358713478 : copie complète réussie, puis 6 réponses HTTP 500 à l'étape « citations » en 90 secondes, arrêt. Mesuré après : la fonction de la base rend les 13 morceaux en 0,2 à 2,2 s, aucun élément vide, et ses 7 appels du passage ont réussi ; l'échec vient donc de la suite, la lecture d'Outlook, sur le 2e morceau (déduit du nombre d'appels, pas lu). Cause précise non prouvée, car le robot ne montre pas la phrase du serveur. Quatre arrêts rapides possibles dans le code : mail trouvé sans conversation ou avec un identifiant d'une autre forme ; refus du lot entier (4xx) ; attente demandée par Outlook plus longue que les 40 secondes ; 20 demandes à la fois alors qu'Outlook en sert 4 par boîte. Les causes chiffrées (.github/actions/causes) ne servent pas à ce robot et ne se lisent que sur le PC de Franck.",
+ "preuve_de_fin": "Dans le passage relancé : les 13 morceaux lus dès la première étape, avant la copie ; sinon une phrase fixe qui nomme la cause. Puis les nombres du lot mails-vieux-1 (essai, compte à blanc, effacement).",
+ "cas_reels": [
+  {
+   "cas": "Mail cité trouvé par Outlook, identifiant fixe et conversation présents",
+   "attendu": "les deux gardés, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Mail trouvé, mais sans conversation, ou avec un identifiant d'une autre forme",
+   "attendu": "ce qui est lisible est gardé, le mail compte comme non résolu : gardé aussi par son titre ; pas d'arrêt",
+   "piege": true
+  },
+  {
+   "cas": "Réponse 200 sans aucun identifiant, ou liste qui n'en est pas une",
+   "attendu": "arrêt, phrase « Outlook : citation illisible »",
+   "piege": true
+  },
+  {
+   "cas": "Tâche, relance ou question dont le mail est non résolu et sans titre utilisable",
+   "attendu": "comptée ; plus de 5 = rien n'est effacé, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Numéro de message refusé par Outlook (400)",
+   "attendu": "arrêt avec le code, jamais pris pour « pas trouvé »",
+   "piege": true
+  },
+  {
+   "cas": "Un identifiant ou une conversation rendus par Outlook sous une forme que l'étape suivante refuserait",
+   "attendu": "écarté de la liste, et le mail compte comme non résolu ; jamais un refus après la copie",
+   "piege": true
+  },
+  {
+   "cas": "Un numéro donne plusieurs mails dont un seul de forme inattendue",
+   "attendu": "les parties lisibles de tous sont gardées et la ligne est aussi gardée par son titre",
+   "piege": true
+  },
+  {
+   "cas": "Morceau le plus gros mesuré : 83 mails à chercher",
+   "attendu": "21 lots de 4 dans les 80 secondes (la fonction a 300 s, le robot attend 120 s)",
+   "piege": false
+  },
+  {
+   "cas": "Passage lancé avec « effacement »",
+   "attendu": "les 13 morceaux sont lus une première fois avant la copie ; un échec arrête avant la copie et avant tout le reste ; ils sont relus ensuite comme avant, la première lecture ne sert à rien d'autre",
+   "piege": false
+  },
+  {
+   "cas": "Sauvegarde de chaque nuit, ou passage sans « effacement »",
+   "attendu": "rien de changé, la nouvelle étape est sautée",
+   "piege": true
+  },
+  {
+   "cas": "Phrase du serveur qui contiendrait un nom, un titre ou une adresse",
+   "attendu": "jamais montrée : seules les phrases d'une liste fermée le sont, sinon « cause non affichée »",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse sans identifiant ou sans forme : arrêt avant tout effacement, phrase fixe",
+  "service_sature": "4 demandes à la fois ; attente demandée respectée dans les 80 secondes ; sinon arrêt de cet appel avec le code, redemandé par le robot 2 fois après une minute, puis arrêt du passage",
+  "donnee_absente": "connexion Outlook absente : arrêt avec sa phrase, avant la copie ; morceau non lu : arrêt, jamais une liste incomplète"
+ },
+ "avis_avant_code": {
+  "relecteur": "a33d630d41ffd3308",
+  "verdict": "pro",
+  "avis": "Pro, 0 grave, 4 moyens repris dans les cas avant le code : tout ce qui est gardé a la forme que l'étape suivante accepte ; un mail lu à moitié rend ses parties lisibles et compte comme non résolu ; nombre de citations par morceau compté (83 au plus) et temps porté à 80 s ; phrase du serveur lue même quand l'appel est en échec. Faibles repris : refus 400, 401 et 403 dits tout de suite avec leur code, phrases d'une liste fermée ancrées, option lue avant le dossier et l'envoi."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mails-vieux-1 en ligne (main e1ccd7d1), fonctions créées en base, copie complète du passage gardée jusqu'au 23/03/2027"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branche tirée de la recette 209526b6 ; aucun chantier ouvert ne touche ces 4 fichiers (comparaison du 23/12 à 15 h 24)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "mêmes accès que mails-vieux-1 ; phrase du serveur reçue par le robot, corps rendu par lire-qg.sh quand la réponse est « ok: false »"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "seul risque : un mail cité moins bien reconnu, donc effacé de la copie ; il est gardé par son titre, il reste dans Outlook et dans l'archive 90 jours. Une base de plus lue 13 fois, moins de 1 Mo"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est écrit par ce lot"
+  }
+ }
+}
