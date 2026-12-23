@@ -26,6 +26,8 @@ test('lireDossier : introuvable, vide et plein sont trois réponses différentes
   assert.deepEqual((await avec(() => rep({}, 404), () => lireDossier('j', 'a'))).r, { trouve: false, fichiers: [] });
   assert.deepEqual((await avec(() => plein(), () => lireDossier('j', 'a'))).r, { trouve: true, fichiers: [] });
   assert.deepEqual((await avec(() => plein('x.pdf'), () => lireDossier('j', 'a'))).r, { trouve: true, fichiers: [{ nom: 'x.pdf', id: 'x.pdf' }] });
+  const melange = () => rep({ value: [{ id: 's', name: 'sous-dossier', folder: {} }, { id: 'x', name: 'x.pdf', file: {} }] });
+  assert.deepEqual((await avec(melange, () => lireDossier('j', 'a'))).r.fichiers.map((/** @type {any} */ x) => x.nom), ['x.pdf'], 'un sous-dossier n\'est pas un fichier');
   assert.deepEqual((await avec(() => rep({}, 404), () => enfants('j', 'a'))).r, []);
   assert.deepEqual((await avec(() => plein('x.pdf'), () => enfants('j', 'a'))).r, [{ nom: 'x.pdf', id: 'x.pdf' }]);
 });
@@ -71,6 +73,14 @@ test('op=pieces : année, année précédente, et année suivante d\'un export c
     const { r, vus } = await cas(aa);
     assert.equal(vus.length, 2 * src.length, 'même nombre d\'appels');
     for (const s of src) assert.deepEqual(source(r, s.id).introuvables, s.export ? exporte : simple, `${s.id} LMNP${aa}`);
+  }
+  // export cumulé : même fichier choisi (le plus récent) quand l'autre dossier manque
+  const e = /** @type {any} */ (src.find((/** @type {any} */ x) => x.export));
+  const bon = ['2025-12-31', '2026-02-01'].map((j) => `Airbnb - Montant payé - toutes dates (export ${j}).csv`);
+  assert.ok(bon.every((n) => new RegExp(e.motif).test(n)), 'noms d\'export au motif suivi');
+  for (const [aa, mot] of [['25', 'annee'], ['26', 'suivante']]) {
+    const { r } = await avec((d) => d.includes(`/LMNP${aa}/`) ? rep({}, 404) : plein(...bon), () => listerPieces('j', 2025));
+    assert.deepEqual([source(r, e.id).annee.map((/** @type {any} */ x) => x.nom), source(r, e.id).introuvables], [bon.slice(-1), [mot]]);
   }
   const rien = await avec(() => rep({}, 404), () => listerPieces('j', 2025));
   for (const s of src) assert.deepEqual(source(rien.r, s.id), { id: s.id, annee: [], precedente: [], introuvables: s.export ? ['annee', 'suivante'] : ['annee', 'precedente'] });

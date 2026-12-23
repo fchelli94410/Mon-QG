@@ -666,6 +666,7 @@
 | `compta/preuves/annees.js` | 22/12 (lot C3-1) : année à juger, exercices clos non jugés, écarts acceptés d'une année (robots et liasse) ; fonctions pures |
 | `compta/preuves/annee-en-cours.js` | 23/12 (lot annee-en-cours-1) : exercice pas encore à juger = relevé pas encore attendu, FEC d'avant jamais rangé, papier fiscal pas encore sorti ; toute autre absence reste un échec |
 | `config/rythmes-releves.json` | 23/12 (lot annee-en-cours-1) : plus long intervalle entre deux relevés de chaque compte suivi, délai d'arrivée, date limite des papiers fiscaux |
+| `compta/preuves/dossiers.js` | 23/12 (lot C3-2-a0) : ligne d'information des robots « Journal de banque » et « Comptes intermédiaires » sur les dossiers OneDrive introuvables (différents d'un dossier vide), jamais comptée |
 | `compta/preuves/annees.mjs` | 22/12 (lot C3-1) : donne l'année aux robots compta, dit « non jugé » pour les exercices suivants, rouge après le jour limite (`--limite`) ; `--date` = essai |
 | `tests/compta-annees.test.js` | 22/12 (lot C3-1) : au 1er janvier la même année reste jugée ; un écart accepté ne vaut que pour son année ; alerte après le jour limite |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |

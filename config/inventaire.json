@@ -549,6 +549,7 @@
   "compta/preuves/acquisitions-preuves.js": "moteur",
   "compta/preuves/acquisitions.js": "moteur",
   "compta/preuves/annee-en-cours.js": "moteur",
+  "compta/preuves/dossiers.js": "moteur",
   "compta/preuves/annees.js": "moteur",
   "compta/preuves/annees.mjs": "moteur",
   "compta/preuves/avis.mjs": "moteur",
