@@ -1,0 +1,149 @@
+{
+  "lot": "e65-imprimes",
+  "demande": [
+    "À faire : la liste des cases, par programme et depuis ces PDF, pour CA3, 2572, DAS2, 2561, 2777 et 2042, avec source et total recompté.",
+    "Pièges : les 2042 et 2044 marquées 2026 portent sur les revenus 2025 ; la notice 2777 est de 2024, ne t'en sers pas pour un taux ou une règle 2026 ; aucun imprimé marqué 2027 n'existe encore, donc écris clairement « modèle 2026, à revoir au millésime 2027 ».",
+    "Ne change pas config/fci.json, config/chelsy.json ni config/lmnp.json (étape 72 en cours)."
+  ],
+  "existant": "CA3 : déjà faite (config/ca3-cases.json, 136 cases, lot e65-tva), reprise telle quelle ; son imprimé n'est pas dans les 25 PDF. 2031, 2033, 2065 : config/liasse-2031.json et config/liasse-cases.json. config/mesures-2026.json : FCI et CHELSY 2572, DAS2, 2561, 2777 et perso 2042 en « aEcrire ». tests/mesures-2026.test.js n'admet que trois fichiers de cases. config/efi.json et config/perso.json : cases de la 2042 utilisées par l'appli. Imprimés officiels : dossier refaire-zero/imprimes-2026 des fichiers du projet. Cherché par grep « aEcrire », « ca3-cases », « 2042 », « 2572 ».",
+  "preuve_de_fin": "config/imprimes-2026.json : 2572-SD 106 cases, DAS2-T-SD 7, DAS2-I 29 par bénéficiaire, 2561 87, 2561 bis 96, 2561 ter 33, 2777-SD 216 ; chacune avec cadre, ligne, colonne, code imprimé ou null, libellé ; exclusions écrites. config/cases-2042.json : codes page par page, 2042 205 (201 codes différents), 2042 C 202, 2042 C PRO 387 (385 codes), 2042 RICI 485 (483 codes). Les deux portent millésime 2026, source, statut « modèle 2026, à revoir au millésime 2027 » (DAS2 : « imprimé 01-2027 des sommes versées en 2026 ») et l'empreinte de chaque PDF. Programme de contrôle hors dépôt (controle-cases.py, à côté des PDF) : compare les listes aux PDF dans les deux sens et finit par « TOUT ÉGAL » (2572 : 64 codes et 79 lignes ; 2561 : 85 codes, 31 renvois ; 2561 bis : 94 codes, 21 renvois ; 2561 ter : 34 champs dont 1 sans case ; 2777 : 204 champs des pages 2 à 4 et 80 codes ; famille 2042 : chaque code en gras, page par page ; tout mot de trois capitales en gras hors liste de mots de titres est pris pour une case) ; Pour le 2561 ter et les pages 2 à 4 de la 2777 il compare le nombre de champs, pour le 2572 et la 2777 l'ensemble des codes et lignes : colonnes, libellés, page 1 de la 2777, renvois du 2561 ter et DAS2 (sans code) sont prouvés par la relecture à l'image. Test bloquant tests/imprimes-2026.test.js : nombres par imprimé et par cadre ou page, identifiants uniques, formes des codes, statut, aucune suite de 5 chiffres, cases 2042 utilisées par l'appli présentes. tests/mesures-2026.test.js : nombre et empreinte recomptés, liste citée obligatoire (plus de « aEcrire » pour ces formulaires). npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "FCI et Chelsy, relevé de solde 2572 de l'exercice 2026 déposé en 2027",
+      "attendu": "mesures citent l'imprimé 2572-SD de config/imprimes-2026.json, nombre et empreinte recomptés, statut « modèle 2026, à revoir au millésime 2027 »",
+      "piege": false
+    },
+    {
+      "cas": "2572 : lignes sans code (soldes antérieurs, sous-totaux, CRL, CES, CTM), ligne II-B08 à deux cases sans code, préfinancements 65, 67, 68, « dont UE ou EEE » 40",
+      "attendu": "chaque case listée, code null quand rien n'est imprimé, colonne qui distingue les cases d'une même ligne",
+      "piege": true
+    },
+    {
+      "cas": "2572 : taux déjà imprimés et lignes de texte sans case (II-D02, III-A05, IV-A04, V-A08, VI-A06)",
+      "attendu": "pas des cases ; écrites dans les exclusions ; le taux de V-A03, laissé en blanc, est une case",
+      "piege": true
+    },
+    {
+      "cas": "2572 : imputation sur une échéance future présente deux fois (excédent à imputer, puis paiement de l'IS par une autre taxe)",
+      "attendu": "la première entre dans le calcul de la case 14 : listée ; la seconde est dans le cadre paiement : exclue, comme pour la CA3",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 : aucun code imprimé, trois blocs identiques par page (verso du DAS2-T compris), n° de feuillet, total de la zone 8 absent du feuillet récapitulatif",
+      "attendu": "code null ; une série de 29 cases par bénéficiaire (parBeneficiaire) ; 5 totaux et 2 cases de feuillet sur le DAS2-T ; formulaires 2460 (salaires et honoraires) hors liste car la DAS2 seule est exigée",
+      "piege": true
+    },
+    {
+      "cas": "2561 et 2561 bis : codes de cases à deux lettres à côté de renvois vers la 2042 (chiffre et deux lettres), parfois deux renvois pour une case",
+      "attendu": "une case par code à deux lettres, renvois gardés à part dans renvoi2042, jamais comptés",
+      "piege": true
+    },
+    {
+      "cas": "2561 : un « 2 » masqué collé au code KF dans le texte du PDF",
+      "attendu": "code KF, comme sur l'image et dans la notice 2561",
+      "piege": true
+    },
+    {
+      "cas": "2561 ter : 34 champs dans le fichier, 33 cases imprimées",
+      "attendu": "33 cases ; le champ en trop (sous le libellé « Période de référence ») écrit dans les exclusions",
+      "piege": true
+    },
+    {
+      "cas": "2777 : lignes de conventions internationales sans code, quatre taux à remplir à la main, bases et impôts sous le même code, quatre totaux QR",
+      "attendu": "identifiants ligne|colonne uniques, code null sans invention, colonne taux seulement quand l'imprimé la laisse en blanc, QR partagé par les quatre lignes du cadre paiement",
+      "piege": true
+    },
+    {
+      "cas": "2777 : seule la notice de 2024 existe",
+      "attendu": "aucun taux ni règle recopié ; la liste vient de l'imprimé 01-2026 seulement",
+      "piege": true
+    },
+    {
+      "cas": "2042 et annexes marquées 2026 : revenus 2025",
+      "attendu": "champ revenus 2025 et statut écrits ; la déclaration des revenus 2026 reste à revoir en 2027",
+      "piege": true
+    },
+    {
+      "cas": "2042 : codes cités dans une phrase (1GB, 1AO, 2DH, 8TI, 7DB… dans la 2042 C et la RICI)",
+      "attendu": "pas comptés comme cases de cet imprimé : la police maigre les distingue des vraies cases",
+      "piege": true
+    },
+    {
+      "cas": "2042 : même code devant plusieurs cases (5FA trois fois, 7QF et 7QH deux fois, F, G, X, Z deux fois en situation du foyer)",
+      "attendu": "répétés autant de fois qu'imprimés ; nombre de cases et nombre de codes différents tous deux vérifiés",
+      "piege": true
+    },
+    {
+      "cas": "2042 C et RICI : codes à trois lettres (RSE, RSF, RSH ; BDA à BDZ, BEA)",
+      "attendu": "30 cases listées ; oubliées dans le premier brouillon, trouvées par le relecteur",
+      "piege": true
+    },
+    {
+      "cas": "2042 C page 2 : quatre cadres « Report de la ligne 2DH, 2XX, 2VM, 2EE » sans code propre",
+      "attendu": "exclus par écrit, comme toute case sans code de la famille 2042",
+      "piege": true
+    },
+    {
+      "cas": "DAS2 : l'imprimé porte déjà l'édition 01-2027 (sommes versées en 2026)",
+      "attendu": "édition 01-2027 et statut propre écrits, jamais « modèle 2026 » ; dit au coordinateur, qui pensait qu'aucun imprimé 2027 n'existait",
+      "piege": true
+    },
+    {
+      "cas": "2777 : année du mois déclaré, année de l'acompte d'octobre et somme à rembourser",
+      "attendu": "trois cases de la page 1 listées ; nom, références bancaires, date et signature exclus",
+      "piege": true
+    },
+    {
+      "cas": "0VA (tiers de confiance) utilisée par l'appli mais absente de l'imprimé papier",
+      "attendu": "exception écrite dans le test avec sa raison ; toute autre case utilisée par l'appli et absente de la liste fait échouer le test",
+      "piege": true
+    },
+    {
+      "cas": "5NZ, citée par l'appli (config/perso.json, action 40) mais absente des quatre imprimés des revenus 2025, où le déficit de location meublée est en 5NY",
+      "attendu": "exception nommée dans le test, sans changer le code des autres étapes ; dit au coordinateur",
+      "piege": true
+    },
+    {
+      "cas": "Cases sans objet pour Franck (outre-mer, cinéma, capital-risque…)",
+      "attendu": "gardées : l'imprimé est le même pour tous ; l'appli les laisse vides",
+      "piege": false
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "codes et libellés courts d'imprimés publics seulement ; ni nom, ni montant, ni numéro à 5 chiffres",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "liste illisible, case sans ligne ou libellé, identifiant en double, code de forme inconnue ou nombre différent : le test échoue en nommant le fichier et l'imprimé ; contrôle et liste aveugles au même endroit : comptage à l'image par un relecteur, page par page, y compris les pages sans code",
+    "service_sature": "sans objet : aucun appel réseau, imprimés lus une fois et listes rangées en config",
+    "donnee_absente": "PDF absent, non reconnu ou remplacé en cours d'année : le contrôle hors dépôt échoue en le nommant (empreinte du PDF rangée dans la liste) ; imprimé du millésime 2027 pas encore paru : statut « modèle 2026, à revoir au millésime 2027 » obligatoire, vérifié par le test ; formulaire sans liste : plus admis pour ces déclarations, échec nommé"
+  },
+  "avis_avant_code": {
+    "relecteur": "a4cc0fc22d544ef7b (agent sonnet indépendant, 2e avis ; 1er a4b38e298b2f8abc1 : non, 30 codes à trois lettres oubliés, corrigé)",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE : les 30 pages de la famille 2042 relues à l'image, listes et imprimés égaux ; corrections du 1er avis vérifiées. MOYEN repris dans cette fiche : 5NZ utilisée par l'appli mais absente des imprimés, limites exactes du programme de contrôle. FAIBLE : ramener Ø à 0 avant de comparer aux cases de l'appli."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots e65-mesures, e65-format, e65-lmnp, e65-tva et e65-branche sur main ; branche de travail remise à origin/recette (6755e910)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Deux fichiers de config neufs et un test neuf ; config/mesures-2026.json et son test ne sont touchés que par l'étape 65, confiée à ce fil ; fichiers de l'étape 72 pas touchés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Les imprimés 2572, DAS2, 2561, 2777 et 2042 de 2026 sont dans refaire-zero/imprimes-2026 et ont été lus"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Config et tests seulement : aucun écran, robot ni calcul ne lit ces listes ; risque = case oubliée, couvert par le contrôle dans les deux sens et la relecture"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "version": "cases-2042-2026-v1",
+  "millesime": 2026,
+  "revenus": 2025,
+  "statut": "modèle 2026, à revoir au millésime 2027 (imprimés 2026 = revenus 2025 ; ceux des revenus 2026 paraîtront en 2027)",
+  "source": "dossier refaire-zero/imprimes-2026 des fichiers du projet, imprimés téléchargés sur www.impots.gouv.fr, lus le 23/12/2026",
+  "regle": "chaque case qui porte un code (chiffre + deux lettres, trois lettres, ou lettre seule pour la situation du foyer), page par page, dans l'ordre de lecture ; un code imprimé devant plusieurs cases est répété autant de fois ; libellés non recopiés : lire l'imprimé",
+  "exclus": ["toute case sans code, dont : état civil, adresses, coordonnées bancaires, dates et lieux de naissance, noms des enfants, prestataires, signature", "2042 C page 2 : les quatre cadres « Report de la ligne 2DH, 2XX, 2VM, 2EE », sans code propre", "codes cités dans une phrase (renvoi à une autre ligne) : pas des cases", "2044, 3916 et déclaration des indépendants : autres imprimés, hors de cette liste"],
+  "imprimes": {
+    "2042": {
+      "empreintePdf": "ddfkodjoodpbkcmpmlgdjpolkppaaabbhafnlnapbkjihhpnpeammjnghckmefid",
+      "nombre": 205,
+      "pages": {
+        "1": ["ØIF", "ØTA"],
+        "2": ["M", "C", "D", "V", "O", "T", "X", "X", "F", "B", "Y", "G", "Z", "Z", "H", "L", "I", "P", "F", "R", "W", "S", "G", "J", "N"],
+        "3": ["1AJ", "1BJ", "1CJ", "1DJ", "1AA", "1BA", "1CA", "1DA", "1GA", "1HA", "1IA", "1JA", "1GH", "1HH", "1IH", "1JH", "1PB", "1PC", "1PD", "1PE", "1AD", "1BD", "1CD", "1DD", "1AV", "1BV", "1CV", "1DV", "1GB", "1HB", "1IB", "1JB", "1GF", "1HF", "1IF", "1JF", "1AP", "1BP", "1CP", "1DP", "1AF", "1BF", "1CF", "1DF", "1AG", "1BG", "1CG", "1DG", "1AK", "1BK", "1CK", "1DK", "1AS", "1BS", "1CS", "1DS", "1AT", "1BT", "1CT", "1DT", "1AI", "1BI", "1CI", "1DI", "1AZ", "1BZ", "1CZ", "1DZ", "1AO", "1BO", "1CO", "1DO", "1AL", "1BL", "1CL", "1DL", "1AM", "1BM", "1CM", "1DM", "1AW", "1BW", "1CW", "1DW", "1AR", "1BR", "1CR", "1DR", "2DH", "2CH", "2VV", "2WW", "2XX", "2YY", "2ZZ", "2DC", "2FU", "2TS", "2TR", "2TT", "2TQ", "2TZ", "2CG", "2BH", "2DF", "2DG", "2DI", "2CA", "2AB", "2CK", "2EE", "2OP"],
+        "4": ["4BE", "4BK", "4BA", "4BL", "4BB", "4BC", "4BD", "4BN", "4BZ", "6DE", "6EL", "6EM", "6GU", "6NS", "6NT", "6NU", "6RS", "6RT", "6RU", "6PS", "6PT", "6PU", "6QR", "6QW", "6OS", "6OT", "6OU", "6QS", "6QT", "6QU", "7UD", "7UQ", "7UJ", "7UF", "7DB", "7DR", "7DL", "7DQ", "7DG", "8HV", "8IV", "8JV", "8KV", "8HW", "8IW", "8JW", "8KW", "8HX", "8IX", "8JX", "8KX", "8HY", "8IY", "8JY", "8KY", "8HZ", "8IZ", "8JZ", "8KZ", "8HR", "8EA", "8TK", "8TA", "8UT", "8TT", "8UU"]
+      }
+    },
+    "2042 C": {
+      "empreintePdf": "ffkjipdbaofbhkkahefnllnjbfllkgegpkghchpdokamabnhlkldolaoblkojlaa",
+      "nombre": 202,
+      "pages": {
+        "1": ["1TP", "1UP", "1TT", "1UT", "1TZ", "1UZ", "1WZ", "1VZ", "1NX", "1OX", "1NY", "1OY", "1AY", "1BY", "1MP", "1MQ", "1GG", "1HG", "1AQ", "1BQ", "1PM", "1QM", "1DY", "1EY", "1SM", "1DN", "1GK", "1GL", "1GP", "1GQ", "1HK", "1HL", "1HP", "1HQ", "1AC", "1BC", "1CC", "1DC", "1GE", "1HE", "1IE", "1JE", "1AE", "1BE", "1CE", "1DE", "1AH", "1BH", "1CH", "1DH", "RSE", "RSF", "RSH"],
+        "2": ["2GO", "2AA", "2AL", "2AM", "2AN", "2AQ", "2AR", "2DM", "2TU", "2TV", "2TW", "2TX", "2TY", "2VM", "2VN", "2VO", "2VP", "2VQ", "2VR", "2VS", "2VT", "2VU", "2DK", "2DL", "2XY", "2XZ", "2XW", "2VJ", "2VK", "2VL", "2EF", "2EG", "2EH", "8KD", "8KE", "8KF", "8KG", "8CD", "3VG", "3SG", "3VH", "3UA", "3SL", "3VA", "3VT", "3PI", "3VQ", "3VR", "3VC", "3SE", "3SB", "3WE"],
+        "3": ["3WH", "3WG", "3WI", "3WJ", "3WN", "3XN", "3WP", "3WR", "3WS", "3WT", "3AN", "3BN", "3CN", "3VD", "3VI", "3VF", "3VJ", "3VK", "3VN", "3EX", "3SJ", "3TJ", "3TK", "3SK", "3TL", "3TM", "3PC", "3PE", "3WM", "3WA", "3TA", "3XM", "3XA", "3WD", "3WB", "3TB", "3XD", "3YA", "3VZ", "3VW", "4BY", "4EA", "4EB", "ØXX", "6GI", "6GJ", "6GP"],
+        "4": ["6DG", "6DD", "6EV", "6EU", "6HP", "6HQ", "6HR", "6GH", "6FA", "6FB", "6FC", "6FD", "6FE", "6FL", "8TI", "8PL", "8VL", "8PM", "8VM", "8WM", "8UM", "8VN", "8RP", "8RQ", "8TM", "8TN", "8TF", "8TD", "8TQ", "8TR", "8SC", "8SW", "8SX", "8TW", "8TV", "8QV", "8TH", "8QH", "8TX", "8QX", "8SA", "8SD", "8SB", "8SH", "8SI", "8RF", "8RV", "8RC", "8RM", "8FV"]
+      }
+    },
+    "2042 C PRO": {
+      "empreintePdf": "ipjdeipiconcfnnilhemlpaclmhhdackhmhgkdmghpenaklognofnkihngncppjb",
+      "nombre": 387,
+      "pages": {
+        "1": ["5TA", "5UA", "5VA", "5TB", "5UB", "5VB", "5AC", "5BC", "5CC", "5TE", "5UE", "5VE", "5AE", "5BE", "5CE"],
+        "2": ["5AD", "5BD", "5ED", "5AF", "5AI", "5AH", "5XA", "5YA", "5ZA", "5XB", "5YB", "5ZB", "5HD", "5ID", "5JD", "5HW", "5IW", "5JW", "5XO", "5YO", "5ZO", "5HX", "5IX", "5JX", "5XN", "5YN", "5ZN", "5AG", "5BG", "5CG", "5HB", "5IB", "5JB", "5HC", "5IC", "5JC", "5AQ", "5BQ", "5CU", "5AY", "5BY", "5CV", "5AK", "5BK", "5CK", "5HA", "5IA", "5JA", "5XT", "5XU", "5EA", "5EI", "5EU", "5HF", "5IF", "5JF", "5HE", "5IE", "5JE", "5HM", "5IM", "5JM", "5QF", "5QG", "5QN", "5QO", "5QP", "5QQ"],
+        "3": ["5DB", "5EB", "5FB", "5BF", "5BI", "5BH", "5KN", "5LN", "5MN", "5KO", "5LO", "5MO", "5KP", "5LP", "5MP", "5KX", "5LX", "5MX", "5KJ", "5LJ", "5MJ", "5KQ", "5LQ", "5MQ", "5KR", "5LR", "5MR", "5AX", "5BX", "5CX", "5KB", "5LB", "5MB", "5KC", "5LC", "5MC", "5DK", "5EK", "5FK", "5DM", "5EM", "5FM", "5DF", "5EF", "5FF", "5UI", "5VI", "5WI", "5KF", "5LF", "5MF", "5KE", "5LE", "5ME"],
+        "4": ["5UP", "5VP", "5TP", "5AN", "5BN", "5CN", "5NN", "5ON", "5PN", "5NO", "5OO", "5PO", "5NP", "5OP", "5PP", "5NX", "5OX", "5PX", "5IU", "5RZ", "5SZ", "5NQ", "5OQ", "5PQ", "5NR", "5OR", "5PR", "5NB", "5OB", "5PB", "5NC", "5OC", "5PC", "5UT", "5VT", "5VQ", "5UY", "5VY", "5VV", "5UR", "5VR", "5WR", "5TF", "5UF", "5VF", "5NF", "5OF", "5PF", "5NE", "5OE", "5PE", "5RN", "5RO", "5RP", "5RQ", "5RR", "5RW"],
+        "5": ["5CD", "5DD", "5FD", "5CF", "5CI", "5CM", "5NG", "5OG", "5PG", "5NH", "5OH", "5PH", "5NI", "5OI", "5PI", "5NJ", "5OJ", "5PJ", "5NK", "5OK", "5PK", "5NL", "5OL", "5PL", "5NA", "5OA", "5PA", "5EY", "5FY", "5GY", "5NM", "5OM", "5PM", "5NY", "5OY", "5PY", "5WE", "5XE", "5YE", "5GA", "5GB", "5GC", "5GD", "5GE", "5GF", "5GG", "5GH", "5GI", "5GJ"],
+        "6": ["5XI", "5YI", "5ZI", "5AO", "5BO", "5CQ", "5FA", "5FA", "5FA", "5HP", "5IP", "5JP", "5HQ", "5IQ", "5JQ", "5HV", "5IV", "5JV", "5KZ", "5LZ", "5MZ", "5HR", "5IR", "5JR", "5HS", "5IS", "5JS", "5AT", "5BT", "5CT", "5QB", "5RB", "5SB", "5QC", "5RC", "5SC", "5XP", "5YP", "5ZP", "5XH", "5YH", "5ZH", "5XJ", "5YJ", "5ZJ", "5QA", "5RA", "5SA", "5QE", "5RE", "5SE", "5QD", "5RD", "5SD", "5QL", "5RL", "5SL", "5QM", "5RM"],
+        "7": ["5XR", "5YR", "5ZR", "5AP", "5BP", "5CR", "5TH", "5UH", "5VH", "5KU", "5LU", "5MU", "5KY", "5LY", "5MY", "5JU", "5LD", "5MD", "5KV", "5LV", "5MV", "5KW", "5LW", "5MW", "5HK", "5JK", "5LK", "5JG", "5RF", "5SF", "5XY", "5YY", "5ZY", "5VM", "5WM", "5ZM", "5XS", "5YS", "5ZS", "5JJ", "5RG", "5SG", "5SO", "5NT", "5OT", "5QJ", "5RJ", "5SJ", "5TC", "5UC", "5VC", "5SV", "5SW", "5SX", "5HT", "5IT", "5JT", "5KT", "5LT", "5MT"],
+        "8": ["5HY", "5IY", "5JY", "5HG", "5IG", "7US", "8CV", "8TB", "8TC", "8WK", "8TL", "8UW", "8TS", "8TG", "8TO", "8TP", "8PZ", "8PY", "8WA", "8UZ", "8WC", "8WT", "8WR", "8WH", "8UY"]
+      }
+    },
+    "2042 RICI": {
+      "empreintePdf": "jbcdhbmbihnampflnljlkfapjepfiobkmoicngndiahmddjgapbebhgadppojlfo",
+      "nombre": 485,
+      "pages": {
+        "1": ["BDA", "BDB", "BDC", "BDD", "BDE", "BDF", "BDG", "BDH", "BDI", "BDJ", "BDK", "BDL", "BDM", "BDN", "BDO", "BDP", "BDQ", "BDR", "BDS", "BDT", "BDU", "BDV", "BDW", "BDX", "BDY", "BDZ", "BEA"],
+        "2": ["7AC", "7AE", "7AG", "7EA", "7EC", "7EF", "7EB", "7ED", "7EG", "7GA", "7GB", "7GC", "7GE", "7GF", "7GG", "7GZ", "7CD", "7CE", "7WI", "7WL", "7WN", "7WO", "7WM", "7WP", "7UO", "7UH", "7VA", "7VM", "7VC", "7XS", "7XT", "7XU", "7XW", "7XY", "7ZQ", "7ZR", "7ZS", "7ZT", "7BK", "7BL", "7BM", "7BN", "7BO", "7AA"],
+        "3": ["7VW", "7VX", "7VY", "7VZ", "7VD", "7VE", "7VF", "7VG", "7QM", "7QN", "7QO", "7QP", "7QR", "7QS", "7QT", "7QU", "7SD", "7SE", "7SF", "7SG", "7QH", "7RB", "7RD", "7RF", "7RH", "7KM", "7MM", "7JN", "7JO", "7JP", "7JQ", "7JV", "7JW", "7JX", "7JY", "7JI", "7JJ", "7JK", "7JL"],
+        "4": ["7IA", "7IB", "7IC", "7ID", "7KN", "7KO", "7KP", "7KQ", "7QH", "7XA", "7XB", "7XH", "7XI", "7RX", "7RY", "7RI", "7RJ", "7OF", "7OG", "7NA", "7NB", "7NC", "7ND", "7OH", "7OI", "7LA", "7LB", "7LC", "7LD"],
+        "5": ["7LE", "7LF", "7SH", "7SI", "7RO", "7RP", "7SY", "7SZ", "7UY", "7UZ", "7WY", "7WZ", "7NM", "7NN", "7PF", "7PG", "7NO", "7NP", "7NQ", "7NR", "7LQ", "7LR", "7LS", "7LT", "7LU", "7LV", "7LW", "7LX", "7QF", "7JB", "7JD", "7JR", "7JS", "7JT", "7JU"],
+        "6": ["7LG", "7LH", "7LI", "7LJ", "7JE", "7JF", "7JG", "7JH", "7IE", "7IF", "7IG", "7IH", "7NE", "7NF", "7NG", "7NH", "7QF", "7HL", "7HM", "7FW", "7FX", "7RT", "7RU"],
+        "7": ["7MO", "7MA", "7MI", "7NS", "7OJ", "7ME", "7MP", "7MB", "7MJ", "7NT", "7OU", "7MF", "7MQ", "7MC", "7MK", "7NU", "7OV", "7MG", "7MR", "7MD", "7ML", "7NV", "7OW", "7MH", "7XC", "7XD", "7XE", "7XL", "7XM", "7XN", "7YA", "7YC", "7YM", "7YN", "7YO", "7YP", "7XJ", "7XK", "7XO", "7XP", "7XQ", "7YR", "7YS", "7YT", "7YU", "7YV", "7YW", "7EL", "7EM", "7EQ", "7ER"],
+        "8": ["7EV", "7EW", "7EX", "7FA", "7FC", "7FD", "7EH", "7EI", "7EU", "7EZ", "7FB", "7FE", "7FI", "7FK", "7ZI", "7UU", "7RK", "7LK", "7IM", "7BA", "7ZJ", "7UV", "7RL", "7LL", "7IN", "7BB", "7ZK", "7UW", "7RM", "7LO", "7IO", "7BC", "7ZL", "7UX", "7RN", "7LP", "7IP", "7BD", "7HA", "7HJ", "7HK", "7HN", "7HY", "7IJ", "7IQ", "7IW", "7KA", "7KB", "7KK"],
+        "9": ["7OX", "7OK", "7OL", "7OM", "7ON", "7OO", "7PA", "7PB", "7PH", "7PI", "7PJ", "7PY", "7BI", "7BQ", "7BX", "7BY", "7BZ", "7DI", "7DU", "7DV", "7DX", "7AI", "7AP", "7AQ", "7AR", "7AS", "7AT", "7AU", "7SJ", "7SK", "7SR", "7TC", "7TD", "7UA", "7UB", "7UE", "7UG", "7UI", "7UK"],
+        "10": ["7QA", "7QB", "7QC", "7QD", "7QE", "7QG", "7QQ", "7QW", "7QX", "7QY", "7QZ", "7RA", "7RC", "7HZ", "7IV", "7VJ", "7VB", "7KD", "7PD", "7KU", "7IY", "7VL", "7VH", "7KC", "7PC", "7KT", "7IX", "7VK", "7VI", "7PE", "7KV", "7IZ", "7VO", "7VP", "7II", "7IK", "7IL", "7PZ", "7MZ", "7MW", "7MN"],
+        "11": ["7SL", "7SX", "7ST", "7SS", "7SM", "7SP", "7SN", "7SO", "7SA", "7SB", "7SC", "7HT", "7HD", "7KE", "7OA", "7PO", "7PT", "7HU", "7HE", "7KF", "7OB", "7PP", "7PU", "7HV", "7HF", "7KG", "7OC", "7PQ", "7PV", "7HW", "7HG", "7KH", "7OD", "7PR", "7PW", "7HX", "7HH", "7KI", "7OE", "7PS", "7PX", "7TX", "7TY", "7KY", "7KX", "7KW", "7WR", "7NZ", "7FN", "7GN", "7EN", "7CI", "7CO", "7CR", "7DZ"],
+        "12": ["7GW", "7CT", "7CU", "7CW", "7CP", "7CQ", "7CA", "7CV", "7DC", "7DO", "7DP", "7BS", "7BT", "7BU", "7BW", "7EK", "7CY", "7DY", "7EY", "7FY", "7GY", "7GQ", "7GR", "7FM", "7FL", "7MX", "7MY", "7UC", "7FH", "7UN", "7UL", "7UP", "7UT", "7TR", "7TS", "7TT", "7TU", "7TV", "7TW", "7TA", "7TB", "7VQ", "7TE", "7VR", "7TF", "7VS", "7TH", "7VU", "7TI", "7VV", "7TJ", "7VT", "7TK"]
+      }
+    }
+  }
+}
