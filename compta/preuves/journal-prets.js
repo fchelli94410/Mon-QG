@@ -187,8 +187,9 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
     const raison = (/** @type {any} */ l) => (f ? f.raison : jour.length > 1 ? 'deux débits du prêt le même jour' : !l.ecrite ? 'débit du prêt pas écrit à son compte' : 'débit différent de l\'échéance imprimée');
     for (const l of jour) out.raisons.push([l.id, raison(l)]);
     nonPartagees.push({ date: x.date, raison: jour.length ? raison(jour[0]) : f ? f.raison : SANS_DEBIT });
-    // différé couru un mois dont le montant imprimé n'est pas débité : la charge court quand même (1648 du prêt), sans banque
-    if (hors && y.varie > 0 && !x.payes && !x.capital) ecrire(`echeance-differee|${p.id}|${x.date}`, x, { capital: 0, payes: 0, assurance: 0, charge: y.varie, varie: y.varie }, 0, 0);
+    // différé couru un mois dont le montant imprimé n'est pas débité (même mois mixte : intérêts payés ou capital + différé) : la charge
+    // du différé court quand même (1648 du prêt), sans banque ; le montant imprimé non débité reste « à prouver »
+    if (hors && y.varie > 0) ecrire(`echeance-differee|${p.id}|${x.date}`, x, { capital: 0, payes: 0, assurance: 0, charge: y.varie, varie: y.varie }, 0, 0);
   });
   const autreJour = lignes.filter((l) => !vues.has(l.id));
   for (const l of autreJour) out.raisons.push([l.id, 'aucune échéance imprimée ce jour-là']);

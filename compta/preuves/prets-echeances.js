@@ -81,7 +81,8 @@ export function datesDuLibelle(/** @type {unknown} */ lib) {
 /**
  * Échéance payée en plusieurs débits : débits du prêt (non encore pris) du jour imprimé au jour imprimé + délai, au moins deux. Partagée
  * seulement si : tous des débits écrits au compte du prêt, aucune autre échéance imprimée dans la fenêtre, chaque débit tardif porte
- * « solde retard » ou la date de l'échéance, aucun libellé ne cite une autre échéance, somme = échéance imprimée au centime.
+ * « solde retard » ou la date de l'échéance, aucun libellé ne cite une autre échéance (ni « ECHE » d'une autre date, même d'un
+ * exercice antérieur), somme = échéance imprimée au centime.
  * @param {{ x: any, attendu: number, lignes: any[], ech: any[], delai: unknown, pris: Set<string>, an: number }} e
  * @returns {null | { ok: true, debits: any[] } | { ok: false, raison: string }} null = pas de fenêtre (délai non déclaré, moins de deux débits)
  */
@@ -95,6 +96,7 @@ export function fenetre({ x, attendu, lignes, ech, delai, pris, an }) {
   if (ech.some((y) => y !== x && y.date > x.date && y.date <= fin)) return ko('deux échéances dans la fenêtre de retard');
   const autres = new Set(ech.filter((y) => y !== x).map((y) => y.date));
   if (w.some((l) => datesDuLibelle(l.libelle).some((d) => autres.has(d)))) return ko('libellé d\'un débit qui cite une autre échéance');
+  if (w.some((l) => { const d = dateRendue(l.libelle); return d !== null && d !== x.date; })) return ko('libellé d\'un débit qui cite une autre échéance (« ECHE »), même d\'un exercice antérieur');
   if (w.some((l) => l.date > x.date && !net(l.libelle).includes('solderetard') && !datesDuLibelle(l.libelle).includes(x.date))) return ko('débit tardif sans « solde retard » ni la date de l\'échéance au libellé');
   const s = -w.reduce((t, l) => t + l.montant, 0);
   if (s < attendu && fin > `${an}-12-31`) return ko('échéance non débitée en entier dans l\'exercice (banque de l\'exercice suivant non lue)');

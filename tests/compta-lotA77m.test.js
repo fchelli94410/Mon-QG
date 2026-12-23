@@ -212,3 +212,29 @@ test('configuration réelle : sous-comptes 1648 des prêts à différés, délai
   const r = req('../config/decisions-compta.json').choix.find((x) => x.id === 'lmnp-echeance-pret');
   assert.equal(r.verdict, 'pro'); for (const m of [/1648/, /CGI art\. 39/, /BOI-BIC-CHG-50-20-20 § 1/, /PCG 2025/]) assert.match(`${r.choix} ${r.source}`, m);
 });
+
+// Corrections après relecture (lot A77m)
+test('prêt A : mois mixte non débité (intérêts payés 50 + différé 48, inventé) : différé écrit au 1648 ; payé le mois suivant : 1648 soldé, charge juste', () => {
+  const t = LCL(100000, [['2031-05-05', 1000, 100], ['2031-06-05', 0, 50, 0, 0, 48], ['2031-07-05', 1000, 146], APRES]); // inventé
+  const j = J([['p1', '2031-05-05', -1100], ['p1', '2031-07-05', -1146]], [T('p1')], { p1: t }, avec()), e = ep(j);
+  assert.deepEqual(e.map((x) => [x.date, jambes(x)]), [
+    ['2031-05-05', [['661900', 100, 0], ['164900', 0, 100]]],
+    ['2031-06-05', [['661900', 48, 0], ['164890', 0, 48]]],
+    ['2031-07-05', [['661900', 98, 0], ['164890', 48, 0], ['164900', 0, 146]]]]);
+  assert.equal(solde(j, '164890'), 0, '1648 du prêt soldé, jamais débiteur');
+  assert.equal(solde(j, '661900'), 100 + 48 + 98, 'charge : intérêts payés débités + différé couru ; les 50 non débités restent à prouver');
+  assert.deepEqual(liste(j).map((x) => x.date), ['2031-06-05']); assert.equal(pret(j).complet, false);
+  const k = LCL(100000, [['2031-05-05', 1000, 100], ['2031-06-05', 500, 0, 0, 0, 48], ['2031-07-05', 1000, 148], APRES]); // inventé : capital + différé
+  const jk = J([['p1', '2031-05-05', -1100], ['p1', '2031-07-05', -1148]], [T('p1')], { p1: k }, avec());
+  assert.equal(solde(jk, '164890'), 0); assert.equal(solde(jk, '661900'), 100 + 48 + 100); assert.deepEqual(liste(jk).map((x) => x.date), ['2031-06-05']);
+});
+
+test('prêt C : débit tardif dont le libellé cite une autre échéance (« ECHE »), même d\'un exercice antérieur : refusé', () => {
+  const t = [T('p1', 'ca')], x = { p1: JUIN };
+  for (const lib of ['SOLDE RETARD ECHE 05052031', 'SOLDE RETARD ECHE 05062030', 'ECHE 05122030']) {
+    const j = J(TROIS.map((y, k) => (k === 3 ? ['p1', '2031-06-10', -1100, lib] : y)), t, x, avec());
+    assert.equal(ep(j).some((e) => e.date === '2031-06-05'), false, lib); assert.match(liste(j)[0].raison, /autre échéance/, lib);
+  }
+  const bon = J(TROIS.map((y, k) => (k === 3 ? ['p1', '2031-06-10', -1100, 'SOLDE RETARD ECHE 05062031'] : y)), t, x, avec());
+  assert.equal(pret(bon).complet, true);
+});
