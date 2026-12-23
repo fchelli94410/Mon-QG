@@ -1,0 +1,105 @@
+{
+  "lot": "A22a",
+  "demande": [
+    "Action 22 (feuille de route, critère de fin) : une case de la liasse LMNP à 0 n'est « prouvée » que si une source dit 0 ; le 0 du cabinet seul ne suffit pas. Aujourd'hui les 126 cases « prouvée » de base-liasse:2025 valent toutes 0 et ne reposent que sur le FEC du cabinet (aucune écriture sur leurs comptes) ; exemple : la case 172 est « prouvée » à 0 alors que les relevés du gérant donnent une dette au 31/12.",
+    "2033-A, 2033-C, 2033-D (compta/preuves/liasse-entiere.js) : une case dont aucun compte n'a d'écriture ni d'à-nouveau dans le FEC passe de « prouvee » à « lu-cabinet », avec la cause « 0 lu au FEC du cabinet seulement : aucune source indépendante (relevés, pièces, papiers du gérant) ne dit 0 » ; la règle de calcul (sansEcriture, contrôles des rangées et du N-1) reste la même, seul le statut change.",
+    "2033-B (compta/preuves/liasse.js › liasse2033B) : une case sans aucun compte du FEC (pas de détail) ne vaut plus « prouvee » par défaut mais « lu-cabinet », avec la même cause ; un total (232, 264, 270, 310…) prend le pire statut de ses composantes, une composante absente comptant « lu-cabinet ». Une case dont les comptes ont des écritures garde son calcul actuel (rapprochements, pièces, sources de l'étape 3).",
+    "Aucune case ne devient « prouvée » dans ce lot ; le compteur « prouvée » de base-liasse:2025 doit tomber après le passage du robot Classement LMNP 2025 (mesure avant / après donnée au coordinateur). Version de la liasse montée (liasse-10), version du juge IS suivie (liasse.js importé, config/lecteurs.json). La baisse est admise par la règle de non-régression (api/_compta_liasse_suivi.js › nonRegression) : une entrée « baisses » de config/tableau-pro.json (version liasse-10, cases « * ») liée à un choix comptable nouveau « lmnp-zero-cabinet » de config/decisions-compta.json (source : PCG art. 112-2 et règles 4 et 5 du projet), verdict « pro » donné par le relecteur du lot."
+  ],
+  "existant": "Cherché (branche claude/a22a = a26d abfd5b0e) : compta/preuves/liasse-entiere.js (lot 34 : sansEcriture, SANS_ECRITURE, statut « prouvee » si vide l. 132, 184, 201) ; compta/preuves/liasse.js (liasse2033B : st[k] par compte, défaut « prouvee » l. 191, 195, 243 ; pire() rend « prouvee » d'une liste vide) ; compta/faits/f2031.js (aucune case 2031 « prouvée » en base) ; api/_compta_base.js l. 433-436 (LMNP seulement ; FCI et Chelsy lisent la liasse par compta/preuves/liasse-is-pages.js, qui n'emploie ni liasseEntiere ni le statut des cases, mais suit la version de liasse.js). Mesure en base (base-liasse:2025, 23/12 0 h 40 Paris) : 126 « prouvee » = 2033-A 31 (cause SANS_ECRITURE), 2033-B 27 (aucune cause : défaut), 2033-C 36, 2033-D 32, toutes à 0 au cabinet et au juge. Règle comptable : PCG art. 112-2 (bilan d'ouverture = clôture N-1) prouve l'ouverture, pas la clôture ; la clôture à 0 n'est connue que par le FEC du cabinet (règle 4 du projet : pièce ET banque, sinon pas prouvé ; règle 5 : le document gagne sur l'expert-comptable). Avis avant code 1 (a50a24bab144a7d75, « non », 0 GRAVE, 3 MOYEN) : colonne début 2033-C (AOUV), totaux 2033-B, baisses de non-régression ; corrigés dans la demande et les cas ci-dessus ; tests à reprendre : lot34, lot28, AOUV, assertions liasse-9, empreinte chelsy-c2-2a4a1.",
+  "preuve_de_fin": "Tests rouges puis verts (tests/compta-lotA22a.test.js, FEC inventé, montants entiers en centimes) : case 2033-A sans écriture → « lu-cabinet » avec la cause ; case 2033-B sans compte → « lu-cabinet » ; total 2033-B avec une composante absente → pas « prouvee » ; case 2033-B dont les comptes ont des écritures rapprochées et reliées → inchangée. npm test sans autre échec que les 3 connus. En ligne, après le Classement LMNP 2025 : base-liasse:2025 version liasse-10, 0 case « prouvee » à 0 venue du seul FEC (compte « prouvee » mesuré avant/après).",
+  "cas_reels": [
+    {
+      "cas": "Case 172 (dettes) à 0 au cabinet et au juge, aucune écriture au FEC, dette du gérant au 31/12 sur ses relevés",
+      "attendu": "« lu-cabinet » (plus « prouvée ») ; l'écart avec le gérant n'est pas calculé dans ce lot",
+      "piege": true
+    },
+    {
+      "cas": "Case 084 (disponibilités) à 0 : FEC LMNP sans compte de banque alors que les comptes bancaires ont des soldes",
+      "attendu": "« lu-cabinet », jamais « prouvée »",
+      "piege": true
+    },
+    {
+      "cas": "Case 2033-B sans aucun compte au FEC (ex. ventes de marchandises)",
+      "attendu": "« lu-cabinet » avec la cause",
+      "piege": false
+    },
+    {
+      "cas": "Total 2033-B dont une composante n'a aucun compte",
+      "attendu": "pas « prouvee »",
+      "piege": true
+    },
+    {
+      "cas": "Case 2033-B dont tous les comptes sont rapprochés banque + pièce vérifiée",
+      "attendu": "statut inchangé (calcul actuel)",
+      "piege": false
+    },
+    {
+      "cas": "Case non vide, ou rangée lue avec un montant, ou N-1 non nul",
+      "attendu": "statut actuel (« a-prouver » ou « lu-cabinet »), inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Case 136 (résultat)",
+      "attendu": "inchangée (jamais « sans écriture »)",
+      "piege": false
+    },
+    {
+      "cas": "Case 2033-D ou colonne fin de la 2033-C sans écriture (amortissements, provisions)",
+      "attendu": "« lu-cabinet » avec la cause",
+      "piege": false
+    },
+    {
+      "cas": "Colonne début de la 2033-C sans écriture, avec fin N-1 lue (lot AOUV)",
+      "attendu": "statut rendu par jugerOuvertureN1 à partir de « lu-cabinet » (« ouverture-n-1 » ou « a-prouver »), jamais « prouvee » ; totaux de la colonne idem",
+      "piege": true
+    },
+    {
+      "cas": "Total 2033-B à montant non nul (232, 264, 270, 310, puis 312, 314, 318) dont une composante n'a aucun compte",
+      "attendu": "perd « prouvee » (pire statut, composante absente = « lu-cabinet »)",
+      "piege": true
+    },
+    {
+      "cas": "Compte du FEC soldé à 0 dans l'exercice (écritures qui s'annulent), donc case sans détail",
+      "attendu": "« lu-cabinet » (prudence : le 0 vient du cabinet)",
+      "piege": true
+    },
+    {
+      "cas": "Jeu « liasse » précédent avec 126 cases prouvées, nouveau jeu liasse-10",
+      "attendu": "nonRegression ok : pertes admises par la baisse liée au choix « pro » ; sans cette entrée, refusées",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "plaquette du juge illisible : la case reste « illisible » (pire statut), comme avant",
+    "service_sature": "sans objet pour la fonction pure ; un seul passage du robot Classement LMNP 2025, groupé avec les autres lots",
+    "donnee_absente": "FEC absent ou sans ligne de l'exercice : aucune preuve, comme avant (preuveOk false) ; aucune case ne devient « prouvée »"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "mesure en base des 126 cases et lecture du code écrites dans l'existant"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "liasse.js et liasse-entiere.js : lot A26d en recette (base de ce lot) ; le fil de l'action 77 ne touche que journal-lmnp.js (son message du 23/12 0 h 40)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base en lecture seule par clé exacte base-liasse:2025"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "baisse voulue du compteur « prouvée » ; tests qui fixent l'ancien statut à mettre à jour un par un (liste dans la fiche de fin) ; FCI et Chelsy : seule la version suivie change"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; le Classement suivant recalcule la liasse"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "ac3961d2e87b73238",
+    "verdict": "pro",
+    "avis": "2e relecture (1re a50a24bab144a7d75 : non, 0 GRAVE, 3 MOYEN, réglés). Aucun autre chemin « 0 prouvé par le seul FEC » (2031, 39C, 195 compris). Cas réels et pannes suffisants, pièges couverts, pannes prudentes. FAIBLE retenus pour le code : baisse par liste de cases plutôt que « * » ; défaut liasse.js:219 (254) changé avec un test 318 sans 254."
+  }
+}
