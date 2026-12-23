@@ -40,9 +40,9 @@ test('72i-7 : bien reconnu par ses mots privés, comme avant ; sans jeu, arrêt 
   assert.equal(reDuBien(cache), cache.reconnaitre);
   const mots = ['arles', 'arlesien', 'charles', 'havre', 'lehavre', 'saintmaurice', 'courbevoie', 'montevrain', 'castorama', 'exemple', 'conciergerie'];
   const s = sansJeu(`const { bienDe } = await import('./api/_lmnp.js'), { motDeBien } = await import('./api/_rapprochement.js'), { entiteDecision, reglagesCibles } = await import('./api/_rib_cibles.js');
-    console.log(JSON.stringify({ bien: essai(() => bienDe('Facture mai')), mots: ${JSON.stringify(mots)}.map((m) => motDeBien(m)), rib: essai(() => entiteDecision('lmnp Bien inconnu', reglagesCibles().biens)) }));`);
+    console.log(JSON.stringify({ bien: essai(() => bienDe('Facture mai')), mots: ${JSON.stringify(mots)}.map((m) => motDeBien(m)), rib: ['lmnp Courbevoie', 'lmnp : Arles', 'lmnp Le Havre', 'lmnp Bien inconnu', 'lmnp Courbevoie et Arles'].map((x) => entiteDecision(x, reglagesCibles().biens)) }));`);
   assert.match(s.bien.arret, /réglage privé non lu : lmnp\.json/);
-  assert.match(s.rib.arret, /réglage privé non lu : lmnp\.json/, 'cible d’un RIB : refus, jamais une cible devinée');
+  assert.deepEqual(s.rib.map((/** @type {any} */ r) => r.bien), ['courbevoie', 'arles', 'lehavre', '', ''], 'cible d’un RIB sur le PC : même bien qu’avec le jeu, et sans bien sûr, pas de cible');
   assert.deepEqual(s.mots, mots.map((m) => motDeBien(m)));
   assert.deepEqual(s.mots.slice(0, 3), [true, true, true]);
 });

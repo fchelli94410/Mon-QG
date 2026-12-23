@@ -2,7 +2,9 @@
 // son choix du 23/12/2026). Tout nombre écrit comme un montant est refusé, sauf s'il est nommé ici : fichier, chemin exact ET valeur permise.
 // Le message donne le chemin, jamais la valeur (journal public). Adresses mail, téléphones et liens : essai 72h-1.
 // PAS VU, donc à la relecture : un entier sous 100, ou entre 1990 et 2099, sans monnaie ; un montant en toutes lettres ; un entier collé seul
-// dans un texte (« 4321 », comme un numéro de compte) ; un prénom rare ou un nom de famille seul, sans civilité et absent des empreintes.
+// dans un texte (« 4321 », comme un numéro de compte) ; un nombre collé à un mot par un tiret
+// (« lot-12,50 ») ou à trois décimales ; un prénom rare ou un nom de famille seul, sans civilité et absent des empreintes.
+// Faux positif (« chapitre 3.2 », « rue Victor Hugo ») : ajouter le chemin et la valeur exacte à la liste permise, avec sa raison.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -162,7 +164,7 @@ monique morgan muriel myriam nadege nadia nadine nathalie nicolas nicole noemie 
 pierre rachel raphael raymond regine remi renaud rene richard robert robin rodolphe roger roland romain samir sandra sandrine sarah sebastien serge severine simon
 simone solange sonia sophie stephane stephanie steve suzanne sylvain sylvie tatiana thierry thomas valentin valerie vanessa veronique victor vincent vincenta
 violaine virginie viviane walter william xavier yann yannick yves yvette yvonne zoe`.split(/\s+/));
-const CIVILITE = /(?<![\p{L}\d])(?:M\.|MM\.|MR|Mr|M|Mme|MME|Mlle|MLLE|Me|Monsieur|Madame|Mademoiselle|Maître|Dr|Docteur)\s+(\p{Lu}[\p{L}'’-]{2,})/gu;
+const CIVILITE = /(?<![\p{L}\d])(?:MM?\.?|M[Rr]\.?|[Mm]mes?\.?|MMES?\.?|[Mm]lles?\.?|MLLE\.?|Me\.?|[Mm]onsieur|MONSIEUR|[Mm]adame|MADAME|[Mm]ademoiselle|[Mm]aître|[Dd]r\.?|[Dd]octeur)\s+(\p{Lu}[\p{L}'’-]{2,})/gu;
 /** Prénoms permis : lieu, commerce ou organisme, jamais une personne. @type {Record<string, Record<string, string[]>>} */
 const PRENOMS_PERMIS = {
   'classement.json': { 'regles.51.libelle': ['brigitte', 'marina', 'nicolas'] }, // commerces, tels qu'imprimés sur les relevés de carte
@@ -223,7 +225,7 @@ test('72i-4 : un montant ajouté à une phrase permise, ou mis à la place d’u
 });
 
 test('72i-5 : formes de noms vues, et formes laissées (noms inventés) ; le nom de l’utilisateur reste permis', () => {
-  for (const v of ['bail signé par Sophie Exemple', 'VIR SOPHIE EXEMPLE', 'exemple|sophie', 'Mme Exemplier', 'M. EXEMPLIER', 'Maître Exemplier', 'Maurice Exemplier', 'Hélène', 'arles|h[ée]l[eè]ne', 'exemple|soph?ie']) assert.ok(noms(v).length, v);
+  for (const v of ['bail signé par Sophie Exemple', 'VIR SOPHIE EXEMPLE', 'exemple|sophie', 'Mme Exemplier', 'Mr. Exemplier', 'Mme. Exemplier', 'mme Exemplier', 'M. EXEMPLIER', 'Maître Exemplier', 'Maurice Exemplier', 'Hélène', 'arles|h[ée]l[eè]ne', 'exemple|soph?ie']) assert.ok(noms(v).length, v);
   for (const v of ['Saint-Maurice', 'ST MAURICE', '\\bST\\.? ?MAURICE\\b', 'mme', 'M 12', 'Claude', `${ORGA.prenom} ${ORGA.nom}`, `M ${ORGA.nom.toUpperCase()}`]) assert.deepEqual(noms(v), [], v);
   assert.deepEqual(controlerNoms('x.json', { a: { 'Sophie Exemple': 1 }, b: 'Sophie' }, {}).fautes, ['x.json › une clé', 'x.json › b']);
   const p = reglage('pointage.json'), ou = Object.keys(PRENOMS_PERMIS['pointage.json'])[0];
