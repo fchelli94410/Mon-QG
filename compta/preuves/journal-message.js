@@ -8,6 +8,8 @@ export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banqu
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/journal-plateformes.js
   'plateformes-en-erreur', 'plateformes-refusees', 'plateformes-incompletes',
+  // compta/preuves/journal-gerants.js
+  'gerants-en-erreur', 'gerants-refusees', 'gerants-incompletes', 'gerants-solde-inattendu',
   // compta/preuves/journal-lmnp.js
   'aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double', 'classement-en-trop',
   'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'echeances-de-pret-incompletes', 'capital-restant-du-different',

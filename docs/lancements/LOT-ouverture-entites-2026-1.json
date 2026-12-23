@@ -1,0 +1,184 @@
+{
+  "lot": "ouverture-entites-2026-1",
+  "demande": [
+    "Ouverture 2026 de FCI et de Chelsy, dont le FEC 2025 n'a jamais été reçu : tirée d'une pièce qui imprime les soldes par compte (grand livre du cabinet 2025), puis comparée au bilan 2025 (coordinateur, 23/12/2026)",
+    "Statut distinct de « prouvé » ; la preuve du dépôt du bilan n'est pas trouvée : ne jamais écrire « déposé »",
+    "Dans ce lot : calculer, contrôler et ranger. Le journal 2026 s'en servira dans un lot suivant, avant le 30/04/2027"
+  ],
+  "existant": "compta/faits/journal.js › aNouveauxDuFec (soldes de clôture par compte et tiers, résultat de l'exercice en 120000 ou 129000), réutilisé ; compta/faits/inventaire-entite.js › liasseN1Entite (cases 2033-A calculées par centimesIS et comparées à la plaquette), réutilisé ; jeux déjà rangés gl-fci, gl-chelsy, liasse-fci et liasse-chelsy 2025 (totaux imprimés par compte, contrôlés à la lecture) ; api/_compta_ouverture_lmnp.js et compta/preuves/ouverture-suivante.js (même travail pour la location meublée, depuis un FEC) : modèle de rangement ; compta/preuves/pieces-entite.mjs : robot où brancher. Dépôt des bilans 2025 : cherché le 23/12 dans OneDrive (3 recherches) et le 22/12 dans OneDrive, mails et Notion pour Chelsy ; aucun accusé de la 2065, aucun certificat du greffe",
+  "preuve_de_fin": "Un passage 2025 du robot « Journal de banque » par société : une ligne de codes et de nombres, une clé base-ouverture-fci:2026 et une clé base-ouverture-chelsy:2026, total débit = total crédit, 0 écart avec la plaquette ; Chelsy sans case non lue, FCI avec 3 cases non lues dites ; journaux et liasses 2025 inchangés ; second passage « déjà rangé »",
+  "cas_reels": [
+    {
+      "cas": "Chelsy 2025 : grand livre équilibré, un collectif fournisseurs et ses deux tiers",
+      "attendu": "16 cases égales, 0 écart ; statut « repris-egal », dépôt « non-prouve »"
+    },
+    {
+      "cas": "FCI 2025 : deux collectifs (fournisseurs, clients), neuf tiers dont un soldé",
+      "attendu": "27 cases égales, 0 écart, 3 cases illisibles sur la plaquette : statut « repris-incomplet », raison « case-non-lue », jamais « égal »",
+      "piege": true
+    },
+    {
+      "cas": "Le grand livre imprime le collectif (40, 41) ET chaque tiers : deux fois le même argent",
+      "attendu": "seuls les tiers sont repris, rattachés au compte général du collectif (config › correspondance, ex. 401000) ; le collectif ne sert que de contrôle : Σ des tiers = solde du collectif au centime, sinon arrêt « tiers-differents-du-collectif »",
+      "piege": true
+    },
+    {
+      "cas": "Tiers dont le collectif n'est pas connu, ou collectif sans tiers",
+      "attendu": "arrêt, jamais un rattachement deviné ; première lettre du tiers → collectif : réglage nouveau par société, config/ouverture-entites.json, rien en dur dans le code",
+      "piege": true
+    },
+    {
+      "cas": "Deux tiers de sens contraires (un client créditeur, un fournisseur débiteur)",
+      "attendu": "chaque tiers garde son solde et son sens (pas de compensation) ; la comparaison par case additionne par compte général : dit « tiers-de-sens-contraires », pour lire un écart éventuel sans le cacher",
+      "piege": true
+    },
+    {
+      "cas": "Comptes 6 et 7 encore ouverts au grand livre",
+      "attendu": "repris en une ligne de résultat 120000 (bénéfice) ou 129000 (perte), avant affectation (PCG art. 112-2), marquée « resultat_exercice » pour ne pas la confondre avec un ancien résultat au même compte ; aucun compte 6 ou 7 dans l'ouverture"
+    },
+    {
+      "cas": "Résultat d'un exercice plus ancien encore au 12x",
+      "attendu": "gardé sur sa propre ligne et dit « resultat-anterieur-non-affecte » seulement si le résultat des classes 6 et 7 n'est pas nul",
+      "piege": true
+    },
+    {
+      "cas": "Compte au solde nul",
+      "attendu": "pas de ligne d'ouverture"
+    },
+    {
+      "cas": "Grand livre dont un total est refusé, imprimé deux fois ou illisible (a_prouver non vide)",
+      "attendu": "arrêt « grand-livre-a-prouver » : jamais une ouverture partielle",
+      "piege": true
+    },
+    {
+      "cas": "Total d'un compte lu mais ses écritures ne donnent pas ce total, ou aucune écriture lue",
+      "attendu": "chaque compte repris doit être dans ecritures.egaux du grand livre, sinon raison « ecritures-a-prouver », jamais « repris-egal » ; un collectif n'a jamais d'écriture propre (cas réel des deux sociétés) et n'est pas concerné",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre déséquilibré, ou solde différent de débit moins crédit, ou montant non entier",
+      "attendu": "arrêt « grand-livre-illisible » ; équilibre calculé sur les comptes généraux et les tiers, sans les collectifs (sinon le même argent compte deux fois)",
+      "piege": true
+    },
+    {
+      "cas": "Compte hors classes 1 à 7 (8 : engagements, 9 : analytique)",
+      "attendu": "arrêt « compte-illisible »",
+      "piege": true
+    },
+    {
+      "cas": "Plaquette absente ou page du bilan bloquée à la lecture (rien ne verrait alors un grand livre sans à-nouveaux, équilibré mais faux)",
+      "attendu": "ouverture rangée, raison « plaquette-absente », statut à part « non-controle », jamais utilisable",
+      "piege": true
+    },
+    {
+      "cas": "Une case différente de la plaquette",
+      "attendu": "statut « ecart » et passage rouge « ecart-plaquette » ; rien n'est corrigé pour tomber juste",
+      "piege": true
+    },
+    {
+      "cas": "Case de la plaquette non lue alors que le total qui la contient est égal (cas réel FCI)",
+      "attendu": "reste « case-non-lue » : l'égalité d'un total ne prouve pas le détail",
+      "piege": true
+    },
+    {
+      "cas": "Compte de bilan sans case dans la config",
+      "attendu": "raison « compte-sans-case »",
+      "piege": true
+    },
+    {
+      "cas": "Case que le calcul ne compare pas, avec un montant d'un côté",
+      "attendu": "raison « case-non-comparee » ; vide des deux côtés : seulement comptée",
+      "piege": true
+    },
+    {
+      "cas": "Toutes les cases à zéro ou aucune case comparée",
+      "attendu": "raison « aucune-case-jugee », jamais « repris-egal »",
+      "piege": true
+    },
+    {
+      "cas": "Bilan déposé : aucun accusé trouvé",
+      "attendu": "champ depot = « non-prouve » rangé et dit à chaque passage ; aucun texte ne dit « déposé » ni « prouvé »",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre et plaquette faits par le même cabinet",
+      "attendu": "dit dans la clé : une égalité montre une copie fidèle du cabinet, pas des comptes justes",
+      "piege": true
+    },
+    {
+      "cas": "Le FEC 2025 arrive un jour (jeu fec-<société> 2025)",
+      "attendu": "code dit « fec-range » à côté du résultat ; le lot suivant prendra le FEC d'abord",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre ou plaquette refaits depuis",
+      "attendu": "empreinte différente : nouveau calcul, ancien résultat remplacé"
+    },
+    {
+      "cas": "Second passage sans changement",
+      "attendu": "« déjà rangé », rien écrit"
+    },
+    {
+      "cas": "Clé changée à la main",
+      "attendu": "arrêt dit « ouverture-retouchee », résultat refait",
+      "piege": true
+    },
+    {
+      "cas": "Exercice 2025 comme N : clé 2026 ; exercice 2026 en 2027 : clé 2027",
+      "attendu": "aucune année ni société dans le code ; société sans grand livre réglé ou location meublée : « société-inconnue »"
+    },
+    {
+      "cas": "Exercice pas encore à juger (passages 2026 d'aujourd'hui)",
+      "attendu": "étape pas demandée, comme le grand livre et le journal",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre ou plaquette en erreur dans le même passage",
+      "attendu": "étape sautée et dite (sinon calcul sur un ancien jeu), passage déjà rouge",
+      "piege": true
+    },
+    {
+      "cas": "Moteur aNouveauxDuFec : il pose « prouve » sur chaque ligne",
+      "attendu": "champ retiré ; un test refuse le mot « prouve » seul partout dans la clé",
+      "piege": true
+    },
+    {
+      "cas": "Cases égales parce que vides des deux côtés",
+      "attendu": "comptées à part (« à zéro »), jamais dans les cases égales",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Robot : réponse sans statut connu ni compteurs entiers = erreur « réponse illisible », code 1. Serveur : jeu à la forme inattendue = « grand-livre-illisible », l'erreur remplace l'ancien résultat",
+    "service_sature": "Base lente ou coupée à la lecture : « lecture-ratee », rien d'écrit, code 1 ; le robot rejoue la demande comme les autres rangements ; écriture relue après coup, sinon « ecriture-ratee »",
+    "donnee_absente": "Grand livre jamais rangé, ou jeu rangé sans aucun document : dit « grand-livre-absent », sans clé ni erreur bloquante ; ouverture déjà rangée puis grand livre disparu : erreur bloquante ; plaquette absente : raison, pas d'arrêt"
+  },
+  "methode": "Une seule voie retenue : soldes imprimés du grand livre, moteur d'à-nouveaux existant, comparaison existante. Écartées : plaquette seule (soldes regroupés par poste, pas par compte), FEC refait depuis le journal de l'appli (journal 2025 pas encore juste), site des impôts pour le FEC (aucun FEC n'y est). 0 €, aucune relecture de PDF",
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (23/12/2026, sans lien avec l'auteur, n'a pas écrit la fiche)",
+    "verdict": "pro",
+    "avis": "Aucun grave : clôture avant affectation, résultat en 120 ou 129, tiers non compensés, collectif en contrôle seulement. Six remarques moyennes reprises dans la fiche : statut « prouve » du moteur, grand livre rangé sans document, lettre du tiers en config, écritures égales aux totaux, grand livre sans à-nouveaux, résultats confondus ; et les faibles : équilibre sans collectifs, cases à zéro à part, place du branchement"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "grand livre et plaquette 2025 des deux sociétés déjà rangés en base et lus le 23/12/2026 par clé exacte : 0 total à prouver, somme des soldes nulle, tiers = collectifs ; lot annee-en-cours-1 relu « pro », en attente de mise en ligne : ce lot-ci part après lui"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers nouveaux, plus un branchement dans compta/preuves/pieces-entite.mjs et trois lignes de route ; moteur compta/faits/journal*.js et inventaire-entite.js non modifiés ; branche recette relue avant l'envoi ; l'étape est branchée juste après la lecture des pièces, avant les sorties du journal et de la liasse"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "deux jeux lus par clé, aucun PDF relu, aucun site ; essai du calcul fait hors dépôt sur les vraies données le 23/12/2026 : 0 écart pour les deux sociétés ; écritures = totaux pour tous les comptes repris, vérifié en base le même jour"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aucun chiffre existant changé : une petite clé nouvelle par société, lue par aucun calcul ni écran dans ce lot ; journal public du robot : codes et nombres seulement ; base presque pleine : deux clés de quelques Ko, toujours écrasées"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; la clé base-ouverture-<société>:<an> reste sans lecteur"
+    }
+  }
+}
