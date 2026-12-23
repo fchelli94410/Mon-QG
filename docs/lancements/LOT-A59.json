@@ -1,0 +1,144 @@
+{
+  "lot": "A59",
+  "demande": [
+    "Action 59 : dotation déduite ≤ loyers − autres charges, calculée par le programme",
+    "Action 59 : amortissements reportés (ARD) au 31/12 = report lu sur l'état 39 C de l'an dernier + part écartée de l'exercice − report imputé",
+    "Action 59 : égal à la 2033-B et au tableau 39 C déposés, ou écart avec sa cause"
+  ],
+  "existant": "api/_lmnp_calculs.js › fiscalite (seule fonction de calcul : dotation d'abord, report ensuite, même limite) ; compta/preuves/liasse.js (cases 318 et 350, méthode du cabinet : limite = tout le résultat avant amortissements) ; compta/preuves/liasse-entiere.js (état 39 C : B lue sur la plaquette de l'an dernier, C, D, G, H). Aucun calcul de la limite selon le texte : les frais de comptabilité la réduisent, contrairement au § 70",
+  "preuve_de_fin": "Tests écrits avant le code ; en ligne, limite_39c de base-liasse 2025 rend les deux calculs, les contrôles à vrai, le calcul du dépôt égal aux cases déposées et l'écart entre les deux limites égal à la somme de ses causes ; aucune case ni statut changé",
+  "cas_reels": [
+    {
+      "cas": "Limite du dépôt = résultat avant amortissements (tous produits − toutes charges hors comptes 6811 et 6812)",
+      "attendu": "part écartée, report imputé et report de fin égaux à l'euro aux cases déposées 318, 350, 39C-C, 39C-D, 39C-G et 39C-H ; sinon « inexpliqué », sauf un euro démontré par le seul arrondi (report lu en euros, dotation en centimes)",
+      "piege": false
+    },
+    {
+      "cas": "Limite du texte = solde des comptes 704 à 709 − solde de toutes les charges hors dotations aux amortissements (6811, 6812) et hors comptes déclarés « frais d'activité » pour ce FEC",
+      "attendu": "calculée au centime ; aucune charge n'en sort sans déclaration ; chaque compte de loyer et son montant listés, un compte 708 mouvementé est signalé « nature à confirmer »",
+      "piege": false
+    },
+    {
+      "cas": "Compte de comptabilité déclaré en config pour un exercice : empreinte du FEC rangé, compte exact, nombre de lignes lues, source",
+      "attendu": "déclaration appliquée seulement si l'empreinte du FEC et le nombre de lignes du compte sont les mêmes ; le solde entier du compte (provision, extourne, facture) sort alors de la limite",
+      "piege": true
+    },
+    {
+      "cas": "FEC changé, une ligne de plus au compte, autre exercice, ou aucune déclaration",
+      "attendu": "déclaration non appliquée : compte entier retranché comme les autres charges, raison dite ; jamais de reconnaissance par libellé ni par montant",
+      "piege": true
+    },
+    {
+      "cas": "Honoraires de gestion dans un compte voisin",
+      "attendu": "retranchés : compte exact seulement",
+      "piege": true
+    },
+    {
+      "cas": "CFE (compte déclaré « à trancher »)",
+      "attendu": "retranchée ; montant listé « à trancher »",
+      "piege": true
+    },
+    {
+      "cas": "Produits hors des comptes 704 à 709 (arrondi, refacturation, produit financier)",
+      "attendu": "hors de la limite, dans le résultat ; chaque compte et son montant listés « à trancher » ; une dépense refacturée au locataire majorerait le loyer (§ 50) une fois prouvée",
+      "piege": true
+    },
+    {
+      "cas": "Ordre et plafond",
+      "attendu": "dotation d'abord, report ensuite ; déduit + imputé ≤ plus grand de 0 et de la limite, dans les deux calculs, contrôlé par le programme",
+      "piege": false
+    },
+    {
+      "cas": "Limite négative ou nulle",
+      "attendu": "déduit 0, imputé 0, dotation entière ajoutée au report",
+      "piege": true
+    },
+    {
+      "cas": "Limite plus grande que la dotation ; plus grande que dotation + report ; égale à la dotation au centime",
+      "attendu": "dotation entière déduite, puis report imputé dans la limite restante. Limite entre dotation et dotation + report : report de fin = report d'ouverture − imputé. Limite ≥ dotation + report : report de fin 0. Égalité avec la dotation : rien d'écarté, rien d'imputé, report de fin = report d'ouverture. Jamais négatif",
+      "piege": true
+    },
+    {
+      "cas": "Résultat après amortissements, avant tout autre retraitement fiscal (notamment 316, 322, 324, 330, 342 et les autres déductions de la 350), affiché sous ce nom",
+      "attendu": "= résultat avant amortissements − déduit − imputé, bénéfice ou déficit, affiché tel quel sans phrase sur son signe",
+      "piege": true
+    },
+    {
+      "cas": "Écart entre les deux limites (avant plancher à 0)",
+      "attendu": "limite du texte − limite du dépôt = frais d'activité − produits hors loyers, au centime, chaque terme listé comme cause ; l'effet sur la part écartée, le report et le résultat est calculé à part et peut être différent ; null, raison dite, si le calcul du texte est refusé",
+      "piege": true
+    },
+    {
+      "cas": "Report d'ouverture non lu, ou ligne B déposée différente de la ligne H lue l'an dernier",
+      "attendu": "report imputé, report de fin et résultat après amortissements null, raison dite ; null l'emporte toujours, même si la limite est négative ou nulle ; la part écartée reste calculée ; jamais 0 supposé",
+      "piege": true
+    },
+    {
+      "cas": "Sortie possible d'un bien dans l'exercice : crédit d'un compte 20 à 23 hors ouverture, ou mouvement sur un compte de sortie ou de créance de cession (listes déjà en config : 657, 667, 675, 757, 767, 775, 462, 465)",
+      "attendu": "tous les montants du calcul du texte null, raison « sortie possible » (un avoir du fournisseur donne la même prudence) ; aucun calcul de plus-value ici",
+      "piege": true
+    },
+    {
+      "cas": "Amortissement exceptionnel ou dérogatoire (6871 et 6872 et leurs sous-comptes)",
+      "attendu": "tous les montants du calcul du texte null, raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Écritures d'ouverture ou d'un autre exercice",
+      "attendu": "jamais comptées",
+      "piege": false
+    },
+    {
+      "cas": "Déficits antérieurs",
+      "attendu": "jamais mélangés au report : action 60",
+      "piege": true
+    },
+    {
+      "cas": "Loyers, charges ou dotations encore « à prouver »",
+      "attendu": "résultat entier « à prouver » ; aucune case ni aucun statut de la liasse modifié",
+      "piege": true
+    },
+    {
+      "cas": "Relancer deux fois",
+      "attendu": "même résultat",
+      "piege": false
+    },
+    {
+      "cas": "Mouvement sur un compte 695 à 699 (impôt sur les bénéfices, anormal pour une personne physique)",
+      "attendu": "tous les montants du calcul du texte null, raison dite",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne du FEC illisible (compte, date, journal ou montant), même une seule : aucun calcul (montants null), raison dite ; case déposée illisible : comparaison « non lue », calcul gardé",
+    "service_sature": "Fonction pure ; une panne du module est rangée { erreur } à part, la liasse est gardée",
+    "donnee_absente": "FEC absent ou vide : aucun calcul, raison dite ; état 39 C de l'an dernier absent : report null"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a1a5ec5ac3b0bffc6, a1c67ed6b5c55bdf7, aa6f9ecf8464c8e89 et ab28a909ebb37353a",
+    "verdict": "pro",
+    "avis": "Deux « non » sur une version plus large : la reconnaissance des écritures de comptabilité par libellé et les phrases sur le signe du résultat ont été retirées du lot (remplacées par une déclaration liée à l'empreinte du FEC et par des formules). Version réduite : règle « pro », fiche « non » sur deux phrases, corrigées ; dernier avis « pro » sans défaut grave ni moyen, ses trois précisions reprises."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Action 28 finie (dotations recalculées) ; actions 26 et 61 ouvertes : le lot calcule sur les écritures connues et reste « à prouver », il ne dépend pas de leur fin ; la limite vaut aussi pour un loueur professionnel (BOI-BIC-CHAMP-40-20 § 57)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouveau module compta/preuves/limite-39c.js ; une ligne dans api/_compta_base.js (deux endroits), une dans fin-lmnp.js (version suivie), un bloc de config/fin-lmnp.json ; fil « Finir déficits, statut et 2031 LMNP » prévenu ; liasse.js non touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "FEC de l'exercice rangé en faits, ligne H de l'an dernier et cases déposées déjà lues dans base-liasse ; comptes relus par clé exacte, en lecture seule"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Deux calculs du même chiffre : une seule fonction (fiscalite), seule la limite reçue change ; confusion avec la déclaration : bloc à part, aucune case déposée remplacée ; hors lot, dit dans le résultat : répartition du report par bien (report de l'an dernier par bien absent), loyers non ventilés entre biens amortissables et non amortissables (§ 50 : comme au dépôt, terrain non tranché), bien loué une partie de l'exercice seulement (§ 1 : non détecté)"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot par la recette puis robot Classement : résultat recalculé en entier, aucune donnée source modifiée"
+    }
+  }
+}

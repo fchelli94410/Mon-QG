@@ -1,0 +1,203 @@
+{
+ "lot": "criteres-2",
+ "demande": [
+  "Franck, 22/12 20 h 35 : « fait ton outils pour les 133 la » ; suite du lot criteres-1 : les 5 critères « bientôt » (C23, 46, 58, 60, 71)",
+  "C23 : une règle comptable déjà validée en ligne qui change ou disparaît est signalée, avec sa raison et son effet",
+  "46 : un écran ajouté cite sa maquette et l'accord de Franck, ou la raison de ne pas en avoir",
+  "58 : un outil ajouté dit son utilité, son entretien, sa licence, et sa version est fixée",
+  "60 et 71 : déjà contrôlés par des tests en place, à afficher comme tels, sans nouveau contrôle",
+  "Fermer les trous notés à la relecture de criteres-1 : fusion à plus de 2 parents, relecteur « à remplir », « BOI-LETTRE » sans numéro, contrôle enlevé dans un tests/*.mjs",
+  "Surcoût mesuré de 2 secondes au plus en recette, lots déjà commencés exemptés, aucune mise en ligne sans le feu vert du fil Sécurité (Vercel)"
+ ],
+ "existant": "scripts/controle-lot.mjs et ses fonctions du lot criteres-1 (bilan par lot, règles comparées à la version en ligne, « tests_retires ») réutilisés ; 60 : tâche « ecrans » de recette.yml et scripts/tests-ecran.mjs ; 71 : tests/departs-robots.test.js (tout robot programmé suivi ou en exception écrite) et tests/surveillance.test.js",
+ "preuve_de_fin": "tests rouges puis verts pour chaque cas, npm test à 0 échec, contrôle lancé sur les vrais lots en attente sans nouveau refus à tort, durée affichée",
+ "cas_reels": [
+  {
+   "cas": "Règle « pro » en ligne dont le choix, la source ou la première année change, avec raison et effet écrits",
+   "attendu": "accepté",
+   "piege": false
+  },
+  {
+   "cas": "Même règle changée, rien d'écrit, ou un effet vide",
+   "attendu": "refusé, avec le nom de la règle",
+   "piege": true
+  },
+  {
+   "cas": "Règle encore « à relire » ou « à écrire » en ligne, complétée puis validée par le lot",
+   "attendu": "rien à écrire : aucune méthode en vigueur ne change",
+   "piege": true
+  },
+  {
+   "cas": "Règle « pro » où seuls le rapport, le relecteur ou la date de lecture changent",
+   "attendu": "rien à écrire : la méthode est la même",
+   "piege": true
+  },
+  {
+   "cas": "Règle « pro » supprimée du journal, ou renommée",
+   "attendu": "refusé sans raison écrite",
+   "piege": true
+  },
+  {
+   "cas": "Effet en euros d'une règle changée : dépôt public, aucun montant réel permis",
+   "attendu": "le texte dit où l'effet est chiffré (fichier du projet, écran), sans le montant ; un montant écrit reste refusé par le contrôle des montants",
+   "piege": true
+  },
+  {
+   "cas": "Nouveau fichier public/x.html avec sa maquette citée par son nom de fichier",
+   "attendu": "accepté",
+   "piege": false
+  },
+  {
+   "cas": "Nouveau fichier public/x.html sans rien, ou texte qui cite un autre écran",
+   "attendu": "refusé, avec le nom du fichier",
+   "piege": true
+  },
+  {
+   "cas": "Écran déjà en ligne modifié, ou écran reçu en fusionnant main",
+   "attendu": "rien à écrire",
+   "piege": true
+  },
+  {
+   "cas": "Bibliothèque ajoutée dans package.json, pc/package.json ou robots/package.json, avec utilité, entretien, licence et verrou à jour",
+   "attendu": "accepté",
+   "piege": false
+  },
+  {
+   "cas": "Bibliothèque ajoutée avec version « * », « latest », ou absente du package-lock.json voisin",
+   "attendu": "refusé : version pas fixée",
+   "piege": true
+  },
+  {
+   "cas": "Version d'une bibliothèque déjà en ligne qui monte ; bibliothèque retirée ; bibliothèque déplacée de dependencies à devDependencies",
+   "attendu": "rien à écrire",
+   "piege": true
+  },
+  {
+   "cas": "package.json illisible après le lot",
+   "attendu": "refusé, jamais ignoré",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle enlevé dans tests/lmnp.mjs, qui n'a aucun « test( » : moins de lignes de code qu'avant",
+   "attendu": "refusé sans raison écrite dans « tests_retires » ; accepté avec",
+   "piege": true
+  },
+  {
+   "cas": "Commentaires ou lignes vides retirés dans un tests/*.mjs",
+   "attendu": "accepté sans rien écrire",
+   "piege": true
+  },
+  {
+   "cas": "Fusion à 3 parents couverte par une fiche relue",
+   "attendu": "refusé : CLAUDE.md l'interdit",
+   "piege": true
+  },
+  {
+   "cas": "Relecteur ou auteur écrit « À REMPLIR »",
+   "attendu": "refusé",
+   "piege": true
+  },
+  {
+   "cas": "Source « BOI-LETTRE » sans numéro ; « BOI-LETTRE-000242 »",
+   "attendu": "la première refusée, la seconde acceptée",
+   "piege": true
+  },
+  {
+   "cas": "Lot commencé après criteres-1 et avant criteres-2 (il n'a jamais reçu la fiche de lancement criteres-2)",
+   "attendu": "aucun contrôle nouveau ; ceux de criteres-1 restent ; seule exception : source BOI sans numéro, qu'aucune règle du journal n'utilise",
+   "piege": true
+  },
+  {
+   "cas": "Règle « pro » en ligne sans date_texte, passage ni première année, complétée sans changer le choix ni la source",
+   "attendu": "rien à écrire",
+   "piege": true
+  },
+  {
+   "cas": "Verdict « pro » retiré à une règle en ligne, texte inchangé",
+   "attendu": "refusé sans raison (sinon : retirer, puis changer librement au lot suivant)",
+   "piege": true
+  },
+  {
+   "cas": "robots/package.json, sans verrou : version exacte, puis version avec « ^ »",
+   "attendu": "version exacte acceptée, « ^ » sans verrou refusé, « ^ » avec verrou accepté",
+   "piege": true
+  },
+  {
+   "cas": "Outil ajouté par optionalDependencies, par un nouveau package.json, ou par une adresse git ou URL",
+   "attendu": "contrôlé comme les autres ; adresse git ou URL refusée (version pas fixée)",
+   "piege": true
+  },
+  {
+   "cas": "Outil ajouté par un workflow (npx, pip, uses:), un script ou un CDN",
+   "attendu": "pas vu par le programme : limite affichée, au relecteur",
+   "piege": true
+  },
+  {
+   "cas": "Écran ajouté dans une page existante par un fichier public/*.js",
+   "attendu": "pas vu par le programme : limite affichée, au relecteur",
+   "piege": true
+  },
+  {
+   "cas": "« node tests/lmnp.mjs » retiré de la commande « npm test », fichier intact",
+   "attendu": "refusé sans raison dans « tests_retires »",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle remplacé dans un tests/*.mjs par autant de lignes sans valeur",
+   "attendu": "pas vu par le programme : limite affichée, au relecteur",
+   "piege": true
+  },
+  {
+   "cas": "Fusion de main qui modifie un tests/*.mjs",
+   "attendu": "aucune ligne comptée au lot",
+   "piege": true
+  },
+  {
+   "cas": "« BOI-BAREME » et « BOI-ANNX » sans numéro ; « A REMPLIR » sans accent",
+   "attendu": "refusés",
+   "piege": true
+  },
+  {
+   "cas": "Journal des règles illisible, en ligne ou dans le lot, sans autre calcul touché",
+   "attendu": "refus nommé, jamais « règles nouvelles »",
+   "piege": true
+  },
+  {
+   "cas": "Lots des autres fils déjà commencés ou en attente sur la branche recette",
+   "attendu": "aucun nouveau refus dû à ce lot",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "journal ou package.json illisible : refus nommé, jamais « rien à signaler » ; liste CRITERES.json illisible : dit, aucun contrôle coupé",
+  "service_sature": "sans objet : le programme ne lit que git et des fichiers du dépôt, aucun service appelé",
+  "donnee_absente": "champ absent dans la fiche : refus qui dit quoi écrire ; fichier absent de la version en ligne : traité comme nouveau"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a1f0a27af7111f6de",
+  "verdict": "pro",
+  "avis": "« pro une fois ces cas ajoutés » : 12 cas manquants signalés avant le code, tous ajoutés ci-dessus ; marque d'arrivée = cette fiche, commitée seule ; durée actuelle dite (51 s ici pour 32 commits), donc plafond de surcoût au lieu de « quelques secondes »"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "criteres-1 et ecrans-recette codés, relus pro, présents dans cette branche ; pas encore sur main (mises en ligne arrêtées)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "branche recette au même commit que celle-ci (f73b7286) ; aucun autre fil ne modifie scripts/controle-lot.mjs"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "dépôt seul : git et fichiers, aucune base ni site"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "refus à tort des autres fils : essai sur les vrais lots en attente avant l'envoi ; lots commencés avant exemptés"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert des commits du lot, avec sa propre fiche ; aucune donnée touchée"
+  }
+ }
+}

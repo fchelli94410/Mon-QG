@@ -67,7 +67,7 @@ test('GRAVE : colonne Abritel de rôle « inconnu » non nulle → à prouver (r
     assert.equal(s.statut, 'a-prouver');
     assert.match(s.raison, /rôle de la colonne non défini par une pièce de la plateforme/);
     assert.equal(j.taxe_dans_706.length, 0);
-    assert.equal(j.a_prouver_706.length, 1);
+    assert.equal(j.a_prouver_706.filter((/** @type {any} */ x) => !x.couple).length, 1);
     assert.match(j.a_prouver_706[0].raison, /pièce de la plateforme/);
   }
 });

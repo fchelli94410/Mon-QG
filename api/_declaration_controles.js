@@ -6,6 +6,7 @@
 // Règles sans réseau (tests/declaration-controles.test.js) ; la correspondance case → année vient de config/fiscalite.json. Rien n'est corrigé tout seul : Mon QG signale, Franck corrige.
 import { lireMontantFr } from './_commun.js';
 import { FISCALITE } from './_config.js';
+import { ansEnMots, ansReportLmnp } from './_fiscalite.js';
 
 const fr = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ');
 
@@ -81,8 +82,8 @@ export function verifierDeficitsPreremplis({ revenus, registre, declare }) {
   const points = [];
   const sansAnnee = (registre || []).filter((x) => x.an == null && x.montant);
   if (sansAnnee.length) points.push(`${sansAnnee.length} déficit(s) du registre sans année d'origine : impossible de savoir dans quelle case 5GA à 5GJ ils doivent être. Écrire l'année dans l'onglet Reports.`);
-  const perdus = (registre || []).filter((x) => x.an != null && x.an < revenus - 10 && x.montant);
-  for (const x of perdus) points.push(`Déficit de ${x.an} (${fr(x.montant)} €) : plus de dix ans, il ne doit plus figurer sur la déclaration des revenus ${revenus}.`);
+  const perdus = (registre || []).filter((x) => x.an != null && x.an < revenus - ansReportLmnp() && x.montant);
+  for (const x of perdus) points.push(`Déficit de ${x.an} (${fr(x.montant)} €) : plus de ${ansEnMots(ansReportLmnp())}, il ne doit plus figurer sur la déclaration des revenus ${revenus}.`);
   for (const c of CASES_BIC_AUTRES) {
     const v = nombre(valeurCase(d, c));
     if (v) points.push(`Case ${c} remplie (${fr(v)} €) : déficit BIC hors location meublée, alors que Mon QG n'en connaît aucun. Un déficit LMNP écrit deux fois ? À faire vérifier.`);

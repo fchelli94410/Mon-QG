@@ -1,0 +1,138 @@
+{
+  "lot": "A-55-56",
+  "demande": [
+    "Action 55 : pour chaque bien × plateforme, « collectée par la plateforme » lu sur le relevé de la plateforme, sinon à prouver avec la raison ; test « 0 taxe de séjour dans le 706 »",
+    "Action 56 : statut « franchise en base » possible par bien, avec sa source (CGI 293 B) ; test « 0 TVA collectée sur les loyers » ; autoliquidation des commissions étrangères permise dans son compte à elle ; aucune régularisation ; l'année précédente lue seulement chez le cabinet reste à prouver"
+  ],
+  "existant": "Jeu taxe-tva (compta/faits/taxe-tva.js, api/_compta_faits_taxe.js, config/taxe-tva.json) complété, pas refait ; lecture une fois des pièces reprise du lot A25 (api/_compta_pieces_nuits.js) ; lecteur Airbnb, relevés de réservations et relevés fiscaux annuels déjà rangés réutilisés. Ancien lot A-55 jamais poussé : ses deux refus sont repris comme cas.",
+  "preuve_de_fin": "Tests sur données inventées verts, essai local sur les vraies pièces de 2025 égal au résultat attendu écrit avant le code (8 couples plateforme, 3 à prouver), puis lecture du jeu en production après le passage du robot Classement",
+  "cas_reels": [
+    {
+      "cas": "Abritel : chaque réservation de l'année est au rapport officiel, perçue et versée par Abritel, rien par l'exploitant",
+      "attendu": "plateforme",
+      "piege": false
+    },
+    {
+      "cas": "Abritel : le même rapport déposé dans trois dossiers de biens",
+      "attendu": "compté une fois",
+      "piege": true
+    },
+    {
+      "cas": "Abritel : séjour à cheval sur deux années, lu dans le rapport de l'année d'avant ; séjour arrivé le 31/12 et payé l'année suivante",
+      "attendu": "jugé, jamais oublié",
+      "piege": true
+    },
+    {
+      "cas": "Abritel : régularisation payée dans l'année pour un séjour ancien",
+      "attendu": "hors de l'année par ses dates, comptée à part",
+      "piege": true
+    },
+    {
+      "cas": "Abritel : réservation du relevé des paiements absente du rapport de taxe, ou propriété inconnue",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Booking : chaque séjour OK a une ligne de versement avec taxe négative et identité du net au centime",
+      "attendu": "plateforme",
+      "piege": false
+    },
+    {
+      "cas": "Booking : un mois de versements manque, ou un versement sans séjour",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Booking : séjour à cheval absent du relevé fiscal annuel ; même ensemble de séjours pour les nuits et le nombre",
+      "attendu": "plateforme si un seul ensemble donne les deux",
+      "piege": true
+    },
+    {
+      "cas": "Booking : la taxe est comprise dans le Montant imprimé ; seul le net versé en banque va au 706",
+      "attendu": "706 prouvé si le versement est au centime sur une ligne classée 706, sinon 706 à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Booking : bien sans aucun séjour lu, versé peut-être à une conciergerie",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Airbnb : réservation annulée par le voyageur, indemnité versée, taxe 0",
+      "attendu": "pas un séjour, comptée à part ; taxe non nulle = à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Arles : autres plateformes de la conciergerie = Airbnb, si Σ Airbnb + Σ Booking payés dans l'année = total perçu imprimé sur sa facture",
+      "attendu": "plateforme si égal au centime, sinon à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Conciergerie : réservations manuelles sans n° ni dates identiques à un séjour taxé",
+      "attendu": "à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Séjour payé en direct déclaré en config",
+      "attendu": "à prouver, et 706 à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Autre année sans aucune pièce",
+      "attendu": "à prouver partout, jamais une erreur ni un 0",
+      "piege": true
+    },
+    {
+      "cas": "Franchise : seuil de l'année ou de l'année précédente sans pièce",
+      "attendu": "à prouver avec la raison, jamais compté comme franchise prouvée",
+      "piege": true
+    },
+    {
+      "cas": "Ligne 4457 ou 4456 sur un bien en franchise ou exonéré",
+      "attendu": "écart bloquant",
+      "piege": true
+    },
+    {
+      "cas": "Ligne 4452 : règle déclarée, facture étrangère rangée, montant = commission × taux",
+      "attendu": "admise ; sinon écart bloquant",
+      "piege": true
+    },
+    {
+      "cas": "Loyers de bureaux classés avec la LMNP",
+      "attendu": "statut de TVA à part, à prouver",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Colonne absente, ligne coupée, date ou montant illisible : fichier entier refusé, dit illisible, couple à prouver, réessayé au passage suivant",
+    "service_sature": "OneDrive ou base en panne : erreur, rien d'écrit, l'ancien jeu reste, le robot affiche un écart",
+    "donnee_absente": "Pièce, jeu ou relevé fiscal absent : à prouver avec le nom de la pièce à fournir, jamais 0"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a2faf89ca03a8a5f0 (expert-comptable et développeur, indépendant)",
+    "verdict": "pro",
+    "avis": "Pro sous réserve de dix corrections, toutes reprises dans les cas : ni inclusion de dates ni égalité de dates sans numéro pour la conciergerie, un seul ensemble de séjours pour le contrôle Booking, 706 contrôlé sur la ligne classée, séjours directs à prouver aussi au 706, second rapport de la conciergerie exigé, somme par date de paiement, franchise à prouver tant que l'année précédente n'est pas prouvée, bureaux à part, 4456 et 4457 interdits. Pour Abritel, le relevé fiscal compte autrement (constaté sur deux biens) : il sert de plancher, la preuve étant le rapport officiel de taxe."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A-3a (jeu taxe-tva) et A25 (relevés des nuits) en ligne sur main"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches distantes regardées le 22/12 : aucune ne modifie taxe-tva, _compta_faits_taxe ni _compta_pieces_nuits"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Pièces 2025 lues dans OneDrive le 22/12 (rapports de taxe, versements, exports) ; le serveur a déjà le jeton OneDrive pour les autres opérations"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Nouvel écart qui bloquerait le robot Classement : seuls un 706 ou un 445 prouvés faux bloquent, tout le reste est compté à prouver ; aucun nom de voyageur gardé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; les faits sont en ajout seul et l'ancien jeu taxe-tva-v1 reste en base"
+    }
+  }
+}
