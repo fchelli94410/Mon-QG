@@ -4,7 +4,16 @@
 // Montants en centimes (entiers), signés : débit < 0, crédit > 0. Rien n'est deviné : une valeur introuvable reste absente
 // et le juge (jugerReleve) le dit.
 
+import { createRequire } from 'node:module';
+import { formatDuNom, lireFormatDecrit } from './format-decrit.js';
+
+const req = createRequire(import.meta.url);
+/** formats décrits en configuration (lot 53-format-releve) */
+export const FORMATS = req('../../config/formats-releves.json').formats;
+
 export const VERSION_LECTEUR = 'releves-2'; // 2 : page de chaque opération (règle 8)
+/** banques lues par ce fichier ; toute autre a sa description dans config/formats-releves.json */
+export const BANQUES = ['LCL', 'BRED', 'CA', 'SG', 'N26'];
 
 const AM = String.raw`(\d{1,3}(?:[ .]\d{3})*,\d{2})`; // « 1 234,56 » ou « 1.234,56 »
 const AM_POINT = String.raw`(\d{1,3}(?:\.\d{3})*,\d{2})`; // SG et N26 : séparateur de milliers « . » seulement
@@ -15,17 +24,19 @@ const espaces = (/** @type {string} */ s) => s.replace(/\s+/g, ' ').trim();
 /**
  * Banque d'un relevé, d'après le nom du fichier (les noms de Franck : « Releve BRED compte … », « LCL - Releve de compte … »,
  * « CA Compte courant … » ou « Releve CA compte … », « Releve SG compte … », « Releve N26 compte … »).
+ * Sinon, banque décrite en configuration dont le nom est écrit dans le nom du fichier.
  * @param {string} nom
- * @returns {'LCL'|'BRED'|'CA'|'SG'|'N26'|null}
+ * @param {Record<string, any>} [formats]
+ * @returns {string|null}
  */
-export function banqueDuNom(nom) {
+export function banqueDuNom(nom, formats = FORMATS) {
   const n = String(nom);
   if (/\bBRED\b/.test(n)) return 'BRED';
   if (/\bLCL\b/.test(n)) return 'LCL';
   if (/\bN26\b/.test(n)) return 'N26';
   if (/\bSG\b/.test(n)) return 'SG';
   if (/\bCA\b/.test(n)) return 'CA';
-  return null;
+  return formatDuNom(n, formats);
 }
 
 /** colonne d'en-tête « Débit … Crédit » : position de FIN de chaque mot (comme dans les preuves du 18/12) */
@@ -223,12 +234,14 @@ function lireN26(/** @type {string} */ texte, /** @type {Trace} */ trace = () =>
  * motif de solde, de total ou de période est trouvé (clés ancien, nouveau, total_debit, total_credit, debut, fin, date_releve) :
  * compta/faits/releves.js en fait des faits imprimés.
  * @param {string} texte sortie de « pdftotext -layout »
- * @param {'LCL'|'BRED'|'CA'|'SG'|'N26'} banque
+ * @param {string} banque une des BANQUES, ou un code décrit dans config/formats-releves.json ; autre = refusé (jamais lu comme un CA)
  * @param {Trace} [trace]
+ * @param {Record<string, any>} [formats]
  */
-export function lireReleve(texte, banque, trace) {
+export function lireReleve(texte, banque, trace, formats = FORMATS) {
   /** @type {Record<string, any>} */ let r;
-  if (banque === 'CA' && RE_DAT.test(texte)) r = lireDAT(texte, trace);
+  if (!BANQUES.includes(banque)) r = Object.hasOwn(formats, banque) ? lireFormatDecrit(texte, formats[banque], trace) : { ops: [], refus: ['format de relevé inconnu'] };
+  else if (banque === 'CA' && RE_DAT.test(texte)) r = lireDAT(texte, trace);
   else if (banque === 'SG') r = lireSG(texte, trace);
   else if (banque === 'N26') r = lireN26(texte, trace);
   else {
@@ -247,7 +260,7 @@ export function lireReleve(texte, banque, trace) {
  * @param {Record<string, any>} r résultat de lireReleve
  */
 export function jugerReleve(r) {
-  const ecarts = [];
+  const ecarts = [...(r.refus || [])];
   for (const k of ['ancien', 'nouveau', 'totD', 'totC']) if (typeof r[k] !== 'number' || Number.isNaN(r[k])) ecarts.push(`${k} illisible`);
   let td = r.totD, tc = r.totC;
   if (r.totInclutAncien && typeof r.ancien === 'number') { if (r.ancien >= 0) tc -= r.ancien; else td += r.ancien; }
