@@ -4,6 +4,7 @@
 // Données FAUSSES uniquement. Aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -193,7 +194,7 @@ test('V8 PC : modes équivalents (Free, ETC Gestion, Urssaf, France Travail, Inf
   assert.equal(comparerChamp('identifiant', 'a@b.invalid', 'c@d.invalid'), 'différent');
   assert.ok(MODES_EQUIVALENTS.every((g) => g.every((x) => x === x.toLowerCase())));
   // vrais modes des fiches de départ des 5 sites cités : le robot connecté seul donne « vérifié »
-  const depart = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const depart = configLue('sites-depart.json').sites;
   for (const n of [8, 13, 26, 29, 30]) {
     const f = depart.find((x) => x.n === n).fiche;
     const s = serveur({ fiche: { ...FICHE, mode: f.mode } });

@@ -7,11 +7,25 @@ const mo = (/** @type {number} */ n) => (n / 1e6).toFixed(1) + ' Mo';
 const nombres = (/** @type {any} */ r, /** @type {string[]} */ champs) => { if (!r || !champs.every((k) => Number.isInteger(r[k]))) throw new Error('réponse sans nombres'); return r; };
 const textes = (/** @type {any} */ l) => { if (!Array.isArray(l) || !l.every((x) => typeof x === 'string')) throw new Error('citations illisibles'); return l; };
 
-/** Tout ce qui cite un mail, morceau par morceau ; un seul morceau non lu = arrêt. @param {string} debut @param {(etape: string, corps: any) => Promise<any>} demander @param {(t: string) => void} dire */
-export async function lireCitations(debut, demander, dire) {
+export const ARRETS = /^(Outlook : citations non lues( \(\d{3}(, \d{3})*\))?|Outlook : citation illisible|Outlook (\d{3}|muet)|base : (\d{1,5}|muette|citations illisibles)|connexion Outlook à refaire)$/;
+/** Phrase d'arrêt donnée par Mon QG, montrée seulement si elle est entière dans la liste fermée (la même que ARRETS, api/_mails_effacement.js : un test les compare). @param {string} sortie */
+export function raisonArret(sortie) { try { const r = JSON.parse(sortie); return r && r.ok === false && typeof r.arret === 'string' && ARRETS.test(r.arret) ? /** @type {string} */ (r.arret) : null; } catch { return null; } }
+
+/** Un morceau ; arrêt dit par Mon QG (Outlook occupé) : redemandé deux fois. Une autre erreur a déjà été redemandée par lire-qg.sh. */
+async function lireMorceau(/** @type {any} */ corps, /** @type {(etape: string, corps: any) => Promise<any>} */ demander, /** @type {number} */ pause) {
+  for (let essai = 1; ; essai++) {
+    try { return await demander('citations', corps); } catch (e) {
+      if (!(/** @type {any} */ (e).arret) || essai >= 3) throw new Error(`partie ${corps.morceau + 1} sur ${MORCEAUX} : ${e instanceof Error ? e.message : 'erreur'}`);
+      await new Promise((ok) => setTimeout(ok, pause));
+    }
+  }
+}
+
+/** Tout ce qui cite un mail, morceau par morceau ; un seul morceau non lu = arrêt. @param {string} debut @param {(etape: string, corps: any) => Promise<any>} demander @param {(t: string) => void} dire @param {number} [pause] */
+export async function lireCitations(debut, demander, dire, pause = 60000) {
   const cites = new Set(), titres = new Set(), n = { lignes: 0, non_resolus: 0, sans_titre: 0, sans_titre_suivi: 0 };
   for (let morceau = 0; morceau < MORCEAUX; morceau++) {
-    const r = nombres(await demander('citations', { debut, morceau }), Object.keys(n));
+    const r = nombres(await lireMorceau({ debut, morceau }, demander, pause), Object.keys(n));
     for (const x of textes(r.jetons)) cites.add(x);
     for (const x of textes(r.titres)) titres.add(x);
     for (const k of Object.keys(n)) /** @type {any} */ (n)[k] += r[k];

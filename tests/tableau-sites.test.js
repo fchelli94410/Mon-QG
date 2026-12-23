@@ -4,6 +4,7 @@
 // Données FAUSSES uniquement (aucun identifiant réel). Aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { configLue } from './aide-reglages-prives.js'; // identifiants posés depuis le jeu privé (lot 72g)
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import {
@@ -419,7 +420,7 @@ test('liste de départ : tableau de Franck chargé tant que la liste de l’outi
 test('07/12 V1 : chaque adresse de connexion remplie le 07/12 a sa source (valeur, lecture de site datée, date, méthode) ; Bolt vide avec sa raison', async () => {
   const { listeDeDepart } = await import('../api/_sites.js');
   const { controlerEnregistrement } = await import('../api/_verite.js');
-  const dep = JSON.parse(lire('config/sites-depart.json'));
+  const dep = configLue('sites-depart.json');
   const QUINZE = ['Crédit Agricole Perso', 'Crédit Agricole Chelsy Invest', 'Impôts pro', 'Impôts particulier', 'Fideliance', 'Anthropic', 'Vercel', 'GitHub', 'Supabase', 'Make', 'Airtable', 'Amazon', 'Navigo / IDF Mobilités', 'Bolt', 'Uber'];
   for (const nom of QUINZE) {
     const x = dep.sites.find((s) => s.fiche.site === nom);
@@ -615,7 +616,7 @@ test('07/12 « Mail qui reçoit » : valeur prouvée par un mail reçu, jamais l
   assert.match(/** @type {any} */ (controlerMail({ ...bon, source: { ...src, de: 'en@hostingerdomains.com' } }, abritel)).erreur, /autre service/);
   assert.match(/** @type {any} */ (controlerMail({ ...bon, source: { ...src, de: 'facture@faux.invalid' } }, { site: 'Free', connexion: 'https://subscribe.free.fr/' })).erreur, /autre service/);
   // les 4 cas de la relecture sont vides avec leur raison ; aucun mail gardé n'est un transfert, une publicité ou d'un autre service
-  const depart = JSON.parse(lire('config/sites-depart.json')).sites;
+  const depart = configLue('sites-depart.json').sites;
   for (const [n, raison] of [[27, /transfert/], [40, /WDRP/], [11, /publicité/], [30, /Tribunal Digital/]]) {
     const x = depart.find((s) => s.n === n);
     assert.equal(x.mail, undefined, `n° ${n}`); assert.match(x.mail_vide, raison, `n° ${n}`);

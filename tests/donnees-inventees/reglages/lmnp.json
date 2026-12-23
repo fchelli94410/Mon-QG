@@ -2057,5 +2057,14 @@
  "comptesPointes.compte=bunq Arles.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
  "comptesPointes.compte=bunq Courbevoie.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
  "comptesPointes.compte=bunq LeHavre.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
- "comptesPointes.compte=bunq Montevrain.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé"
+ "comptesPointes.compte=bunq Montevrain.preuveOuverture": "exemple : virement d’ouverture lu sur le relevé",
+ "collecteMails.regles.id=syndic-havre.de": {
+  "re": "syndic-exemple|syndicat-exemple\\.example"
+ },
+ "collecteMails.regles.id=conciergerie-arles.de": {
+  "re": "alix\\s+exemple"
+ },
+ "collecteMails.regles.id=conciergerie-arles.type": "Alix (conciergerie)",
+ "robots.ecran.id=etcgestion.lignes.0.defaut": "SYNDICEX",
+ "robots.ecran.id=etcgestion.lignes.0.aide": "identifiant (SYNDICEX)"
 }

@@ -1,0 +1,132 @@
+{
+ "lot": "EC-1",
+ "objet": "Écarts constatés dans des comptes déclarés : lire la liste, enregistrer ou annuler un choix",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "a9c19a10b361ccbc1, puis af18d90978ade176c",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "cd047f923bf12abc878aabeb4249bd97a14bb89b",
+ "relu": "bc5ecb4354d8c78abb94695f5f8654ba15abd86c",
+ "rapport": "docs/lots/LOT-EC-1-relecture.md",
+ "rapport_sha256": "31e74e18cac6408b1bd7ee926d450a3ecd15c4dc49d69a7d5e4a2f77b6c6b155",
+ "regles_comptables": "aucune : le lot range un choix de l’utilisateur ; aucun calcul comptable ne lit ces deux clés, aucun chiffre ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 (vocal) : mettre de côté les erreurs vues sur 2024 et 2025, les lui donner, que cela ne bloque pas, et pouvoir dire dans l'application « il y a erreur et on avance » ; oui écrit le même jour à l'écran « Valider malgré l'écart »",
+    "fait": false,
+    "raison": "Pas encore : l'écran (lot EC-2) n'est pas en ligne ; la route enregistre et annule déjà"
+   },
+   {
+    "demande": "Ce lot : lire la liste des écarts rangée en base, dire pour chacun ce qui est choisi, enregistrer ou annuler un choix (« valide » ou « pas-un-ecart »), un écart à la fois",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « vue : sûres d'abord, boutons permis, comptes de lignes, jamais un total en euros » ; « enregistrer : la ligne de la base est écrite, jamais celle du corps ; aucune autre clé ; journal du serveur sans détail » ; « changer d'avis, annuler : dernier choix seul, historique complet ; annuler deux fois ou sans choix = rien écrit »"
+   },
+   {
+    "demande": "Hors de ce lot : l'écran (EC-2) ; compter à part les cases touchées par un écart validé (EC-3). Valider ne change aucun chiffre, case, statut du juge ni déclaration",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « enregistrer : la ligne de la base est écrite, jamais celle du corps ; aucune autre clé ; journal du serveur sans détail » (une seule clé écrite)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne sûre avec réserve, et ligne à vérifier",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « « pas un écart » : permis à vérifier ou sûr avec réserve ; refusé sur une ligne sûre sans réserve, un simple choix, une erreur corrigée »"
+   },
+   {
+    "cas": "Ligne sûre sans réserve",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « « pas un écart » : permis à vérifier ou sûr avec réserve ; refusé sur une ligne sûre sans réserve, un simple choix, une erreur corrigée »"
+   },
+   {
+    "cas": "Simple choix comptable, ou erreur déjà corrigée",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « « pas un écart » : permis à vérifier ou sûr avec réserve ; refusé sur une ligne sûre sans réserve, un simple choix, une erreur corrigée »"
+   },
+   {
+    "cas": "Ligne sans montant, sans logement, sans effet calculé",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « valeurs absentes, année « 2020-2023 », effet négatif : lisibles et rendues telles quelles »"
+   },
+   {
+    "cas": "Année écrite « 2020-2023 »",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « valeurs absentes, année « 2020-2023 », effet négatif : lisibles et rendues telles quelles »"
+   },
+   {
+    "cas": "Effet sur le résultat négatif (charge oubliée)",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « valeurs absentes, année « 2020-2023 », effet négatif : lisibles et rendues telles quelles »"
+   },
+   {
+    "cas": "Deux lignes qui se recouvrent",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « vue : sûres d'abord, boutons permis, comptes de lignes, jamais un total en euros » ; « enregistrer : la ligne de la base est écrite, jamais celle du corps ; aucune autre clé ; journal du serveur sans détail »"
+   },
+   {
+    "cas": "Ligne changée entre l'affichage et l'envoi",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « ligne changée : refusée si l'écran montrait l'ancienne ; après un choix, à revoir, puis choix nouveau ou annulé »"
+   },
+   {
+    "cas": "Ligne changée après un choix",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « ligne changée : refusée si l'écran montrait l'ancienne ; après un choix, à revoir, puis choix nouveau ou annulé »"
+   },
+   {
+    "cas": "Ligne retirée de la liste après un choix",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « ligne partie ou devenue illisible : choix toujours montré et annulable, jamais compté »"
+   },
+   {
+    "cas": "Changer d'avis, puis annuler",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « changer d'avis, annuler : dernier choix seul, historique complet ; annuler deux fois ou sans choix = rien écrit »"
+   },
+   {
+    "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « double appui, nouvel envoi : deja, une seule ligne d'historique ; l'ordre des clés rendu par la base ne compte pas » ; « base en panne : réponse perdue = enregistré une fois ; vraie panne = 503 ; lecture ratée = 503 ; rien de secret dit »"
+   },
+   {
+    "cas": "Annuler deux fois, ou une ligne jamais choisie",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « changer d'avis, annuler : dernier choix seul, historique complet ; annuler deux fois ou sans choix = rien écrit »"
+   },
+   {
+    "cas": "Onglet ancien qui enregistre ou annule après un choix plus récent",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « onglet ancien : ni remplacer ni annuler un choix plus récent »"
+   },
+   {
+    "cas": "Deux appareils en même temps, deux lignes",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « deux appareils : deux lignes = les deux choix ; même ligne = le second est prévenu ; liste changée pendant l'essai = revue »"
+   },
+   {
+    "cas": "Corps avec une autre ligne, un autre montant ou des champs en plus",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « enregistrer : la ligne de la base est écrite, jamais celle du corps ; aucune autre clé ; journal du serveur sans détail »"
+   },
+   {
+    "cas": "Identifiant « constructor », nombre, absent ; deux actions, aucune, corps vide ou tableau",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « corps illisible : 400, rien lu ; « constructor » n'est jamais un choix »"
+   },
+   {
+    "cas": "Robot, session de lecture, robot d'écran, jeton de service, inconnu",
+    "fait": true,
+    "preuve": "tests/ecarts-constates.test.js : « accès : POST par la personne connectée seulement ; GET fermé à la session de lecture ; aiguillage de /api/home »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/ecarts-constates.test.js : « corps illisible : 400, rien lu ; « constructor » n'est jamais un choix » ; « liste absente, illisible ou vide : trois réponses ; une ligne illisible est comptée ; annuler reste possible » ; « choix ou historique d'une autre forme : 500, jamais écrasés, annuler compris ; la vue le dit »",
+   "service_sature": "tests/ecarts-constates.test.js : « deux appareils : deux lignes = les deux choix ; même ligne = le second est prévenu ; liste changée pendant l'essai = revue » ; « base en panne : réponse perdue = enregistré une fois ; vraie panne = 503 ; lecture ratée = 503 ; rien de secret dit »",
+   "donnee_absente": "tests/ecarts-constates.test.js : « liste absente, illisible ou vide : trois réponses ; une ligne illisible est comptée ; annuler reste possible » ; « sauvegarde trop vieille ou invérifiable : 423, rien lu ni écrit, annuler compris »"
+  },
+  "tests": "sur 9f279cec : syntaxe, eslint, tsc : 0 erreur ; npm test : 8 659 tests, 8 422 réussis, 0 échec, 237 sautés ; sur bc5ecb43 : essais du lot 16 sur 16, eslint et tsc 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert ; aucune autre partie de l'application ne lit ces deux clés",
+  "controle_en_ligne": "sans rien enregistrer : route sans connexion = 401 ; clé ecarts-choix absente ; après chargement, 121 lignes lisibles sur 121, 26 sûres"
+ }
+}

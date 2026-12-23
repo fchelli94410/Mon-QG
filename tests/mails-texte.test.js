@@ -159,6 +159,6 @@ test('robot de sauvegarde : retrait seulement sur le choix, après l’envoi de 
   assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && inputs\.retrait && steps\.envoi\.outcome == 'success' && steps\.restauration\.outcome == 'success' \}\}[\s\S]*?ENVOI: \$\{\{ steps\.envoi\.outcome \}\}\n\s+run: node scripts\/retrait-mails\.mjs export-brut/);
   assert.match(y, /id: envoi\n\s+if: always\(\) && steps\.export\.outcome == 'success'\n\s+with:\n\s+name: export-complet/);
   const copie = y.indexOf('cp export-brut/*.jsonl export/'); assert.ok(copie > y.indexOf('mv export-tmp export') && copie < y.indexOf('bash scripts/verrouiller.sh export'));
-  assert.equal((y.match(/retrait-mails\.mjs/g) || []).length, 1); assert.match(y, /timeout-minutes: \$\{\{ inputs\.retrait && 150 \|\| inputs\.allegement && 80 \|\| 50 \}\}/);
+  assert.equal((y.match(/retrait-mails\.mjs export-brut/g) || []).length, 1); assert.match(y, /timeout-minutes: \$\{\{ inputs\.retrait && 150 \|\| inputs\.allegement && 80 \|\| 50 \}\}/);
   assert.match(y, /\n      RETRAIT: \$\{\{ inputs\.allegement && inputs\.retrait \}\}\n/); assert.match(y, /\[ "\$\{RETRAIT:-\}" != true \] \|\| cp export-brut/); assert.match(y, /RETRAIT_SEUL: \$\{\{ inputs\.retrait && !inputs\.allegement \}\}/); assert.match(y, /\[ "\$\{RETRAIT_SEUL:-\}" != true \] \|\| \{ echo '::error::[^\n]*exit 1; \}/);
 });

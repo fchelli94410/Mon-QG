@@ -2,14 +2,13 @@
 // (api/_sites.js listeDeDepart, api/_sites_preuves.js casesSures, controlerMail, masquerLibelle, api/_verite.js) ;
 // aucune copie des règles en Python (3e relecture du 07/12 : la copie divergeait).
 // Entrée (stdin, JSON) : { "payeurs": { "<n°>": "texte du payeur à afficher" } }.
-// Sortie (stdout, JSON) : { "sites": { "<n°>": { "valeurs": {...}, "surete": {...}, "mail": "..." | null, "boite": bool, "mailVide": "..." } },
+// Sortie (stdout, JSON) : { "sites": { "<n°>": { "valeurs": {...}, "surete": {...}, "mail": "..." | null, "boite": bool, "mailVide": "...", "description": "..." | null } },
 //   "payeurs": { "<n°>": "texte masqué" } }. Aucun mot de passe : la liste n'en contient pas.
-import { createRequire } from 'node:module';
 import { listeDeDepart } from '../api/_sites.js';
+import { departLu } from '../api/_sites_depart.js';
 import { casesSures, masquerLibelle, boiteLue, CASES_COMPTEES } from '../api/_sites_preuves.js';
 
-const req = createRequire(import.meta.url);
-const depart = req('../config/sites-depart.json');
+const depart = departLu(); // réglages privés posés ; sans eux, arrêt avec le message, rien n'est écrit
 const nfc = (t) => String(t || '').normalize('NFC').trim();
 
 let brut = '';
@@ -27,7 +26,8 @@ for (const x of depart.sites || []) {
     surete: casesSures(s, null),
     mail: s.mail ? s.mail.valeur : null,
     boite: s.mail ? boiteLue(s.mail.valeur).lue === true : false,
-    mailVide: s.mail ? null : String(s.mail_vide || 'aucun mail trouvé')
+    mailVide: s.mail ? null : String(s.mail_vide || 'aucun mail trouvé'),
+    description: x.description || null
   };
 }
 const payeurs = Object.fromEntries(Object.entries(entree.payeurs || {}).map(([n, t]) => [n, masquerLibelle(t)]));

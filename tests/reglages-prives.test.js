@@ -116,7 +116,7 @@ test('72a-8 : config/prives.json : chaque chemin existe dans son fichier, emprei
 });
 
 test('72a-9 : lectures directes d’un fichier listé : même pose que api/_config.js, ou réglage sans montant nommé ici', () => {
-  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse'];
+  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse', 'api/_sites_preuves.js:essaisRobotDepuis', 'compta/preuves/prets-interets.js:raisons_prets', 'compta/preuves/classement.mjs:const cfgLiasse'];
   for (const dossier of ['api', 'compta', 'robots', 'scripts']) for (const f of readdirSync(new URL(`../${dossier}`, import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => /\.m?js$/.test(x) && !x.includes('node_modules') && x !== '_config.js')) {
     readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => {
       const nom = (re.exec(l.replace(/typeof import\([^)]*\)/g, '')) || [])[1];
@@ -125,7 +125,9 @@ test('72a-9 : lectures directes d’un fichier listé : même pose que api/_conf
     });
   }
   assert.deepEqual(fautes, []);
-  assert.equal(vues.length, 4, 'les quatre lectures connues (perso deux fois, api/_brut.js deux fois) sont bien vues par ce test');
+  assert.equal(vues.length, 6, 'les six lectures connues (perso deux fois, api/_brut.js trois fois, api/_sites_depart.js) sont bien vues par ce test');
+  const lus = [...readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8').matchAll(/cfgLiasse\b(?! =)(\.\w+)?/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(lus)], ['.prets'], 'le robot « Classement » ne lit que les prêts, publics');
   assert.match(readFileSync(new URL('../api/_config.js', import.meta.url), 'utf8'), /const lire = \(f\) => poser\(f, FICHIERS\[f\]\(\)\);/);
 });
 
@@ -135,9 +137,9 @@ test('72a-10 : construction lancée par Vercel, son échec arrête la mise en li
   assert.equal(sansEffet('scripts/cadence.mjs'), true);
 });
 
-test('72c-1 : perso, FCI, Chelsy, LMNP, commun, écarts, pointage et tri : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
+test('72c-1 : les dix fichiers listés (perso, FCI, Chelsy, LMNP, commun, écarts, pointage, tri, sites, liasses déposées) : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
   const genere = lireJson('api/_prive_genere.json');
-  assert.deepEqual(Object.keys(PRIVES).sort(), ['chelsy.json', 'commun.json', 'decisions-ecarts.json', 'fci.json', 'lmnp.json', 'perso.json', 'pointage.json', 'tri.json']);
+  assert.deepEqual(Object.keys(PRIVES).sort(), ['chelsy.json', 'commun.json', 'decisions-ecarts.json', 'fci.json', 'liasses-deposees.json', 'lmnp.json', 'perso.json', 'pointage.json', 'sites-depart.json', 'tri.json']);
   assert.doesNotMatch(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'), /(?<!\d)\d{9,}(?!\d)/, 'aucun numéro de compte');
   for (const [nom, { chemins }] of Object.entries(PRIVES)) {
     const c = lireJson('config/' + nom), j = genere[nom], attendu = structuredClone(c), listes = new Set(chemins.map((ch) => (acces(c, ch) || { rang: ch }).rang));
@@ -205,7 +207,7 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
     for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
     const r = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json, decisions-ecarts\.json, pointage\.json, tri\.json vide sans son jeu : mise en ligne arrêtée/);
+    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json, decisions-ecarts\.json, pointage\.json, tri\.json, sites-depart\.json, liasses-deposees\.json vide sans son jeu : mise en ligne arrêtée/);
     assert.equal(existsSync(join(d, 'api/_prive_genere.json')), false);
     const f = join(d, 'config/lmnp.json'), lu = readFileSync(f, 'utf8'), renomme = lu.replace(/"id": ?"arles"/, '"id":"renomme"'); // identifiant renommé : refus avant même de lire la base
     assert.notEqual(renomme, lu);
@@ -217,7 +219,7 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
   assert.match(readFileSync(new URL('../render.yaml', import.meta.url), 'utf8'), /buildCommand: npm ci [^\n#]*&& node scripts\/reglages-prives\.mjs/);
 });
 
-test('72c-6 : hors de l’appli en ligne, sans jeu : tout ce que lancent les robots, le PC et les scripts se charge et rend les mêmes cases', () => {
+test('72c-6 : hors de l’appli en ligne, sans jeu : tout ce que lancent les robots, le PC et les scripts se charge et rend les mêmes cases ; la liste de départ des sites, elle, s’arrête', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), entrees = new Set(/** @type {string[]} */ ([]));
   for (const dossier of ['robots', 'pc', 'scripts', 'compta']) for (const f of readdirSync(join(racine, dossier), { recursive: true, encoding: 'utf8' }).filter((x) => /\.m?js$/.test(x) && !x.includes('node_modules'))) {
     for (const m of readFileSync(join(racine, dossier, f), 'utf8').matchAll(/(?:from|import\()\s*'((?:\.\.?\/)+api\/[\w./-]+\.js)'/g)) entrees.add(relative(racine, join(racine, dossier, f, '..', m[1])));
@@ -228,13 +230,15 @@ test('72c-6 : hors de l’appli en ligne, sans jeu : tout ce que lancent les rob
     const rates = [];
     for (const f of ${JSON.stringify([...entrees].sort())}) await import('./' + f).catch((e) => rates.push(f + ' : ' + e.message));
     const { jeuEmploye } = await import('./api/_prive.js'), A = await import('./api/_agenda_collecte.js'), S = await import('./api/_sites_depart.js'), J = await import('./api/_banque_juge.js'), jours = ['2026-12-08', '2027-01-15'];
-    console.log(JSON.stringify({ jeu: jeuEmploye('perso.json'), reste: { rates, agenda: jours.map((auj) => A.agendaCollecte({ auj })), robots: jours.map((auj) => A.robotsDuJour({ auj })), sites: S.listeDeDepart(), attendus: J.comptesAttendus((await import('./api/_config.js')).LMNP.comptesPointes).map((x) => [x.dossier, x.compte]) } }));`;
+    console.log(JSON.stringify({ jeu: jeuEmploye('perso.json'), reste: { rates, agenda: jours.map((auj) => A.agendaCollecte({ auj })), robots: jours.map((auj) => A.robotsDuJour({ auj })), attendus: J.comptesAttendus((await import('./api/_config.js')).LMNP.comptesPointes).map((x) => [x.dossier, x.compte]) }, sites: (() => { try { return S.listeDeDepart().liste.length; } catch (e) { return e.message; } })() }));`;
   const lancer = (/** @type {Record<string, string>} */ env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: racine, encoding: 'utf8', env: { PATH: process.env.PATH, TZ: 'Europe/Paris', NODE_TEST_CONTEXT: 'child-v8', ...env }, maxBuffer: 1 << 28 }).trim().split('\n').pop() || '');
   const sans = lancer({ SANS_JEU: '1' }), avec = lancer({});
   assert.equal(sans.jeu, null);
   assert.ok(avec.jeu);
   assert.deepEqual(sans.reste.rates, []);
   assert.deepEqual(sans.reste, avec.reste);
+  assert.match(sans.sites, /^réglage privé non lu : sites-depart\.json/); // lot 72g : jamais une fiche sans identifiant qui passe pour vide
+  assert.equal(avec.sites, lireJson('config/sites-depart.json').sites.length);
 });
 
 test('72c-7 : l’exemple ne trahit aucun vrai montant de 100 € ou plus ni aucun vrai texte (comparé quand le vrai jeu est là)', (t) => {
@@ -285,7 +289,7 @@ test('72d-2 : les essais des sociétés sont sautés dès qu’un seul des deux 
 test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, chaque bloc retiré s’arrête à la lecture', () => {
   const code = `import { registerHooks } from 'node:module';
     registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
-    const C = await import('./api/_config.js'), { PRIVES, acces, garder: G } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN, 'pointage.json': C.POINTAGE, 'tri.json': C.TRI, 'decisions-ecarts.json': G('decisions-ecarts.json', JSON.parse((await import('node:fs')).readFileSync('config/decisions-ecarts.json', 'utf8'))) }, lus = [];
+    const C = await import('./api/_config.js'), { PRIVES, acces, garder: G } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN, 'pointage.json': C.POINTAGE, 'tri.json': C.TRI, 'sites-depart.json': (await import('./api/_sites_depart.js')).departLu(), 'liasses-deposees.json': (await import('./api/_brut.js')).LIASSES_BRUT, 'decisions-ecarts.json': G('decisions-ecarts.json', JSON.parse((await import('node:fs')).readFileSync('config/decisions-ecarts.json', 'utf8'))) }, lus = [];
     for (const [nom, { chemins }] of Object.entries(PRIVES)) for (const ch of chemins) {
       try { const a = acces(R[nom], ch); void a.parent[a.cle]; lus.push(nom + ' › ' + ch); } catch (e) { if (!/réglage privé non lu/.test(e.message)) lus.push(nom + ' › ' + ch + ' : autre erreur'); }
     }

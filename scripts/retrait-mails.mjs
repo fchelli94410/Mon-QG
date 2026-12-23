@@ -4,14 +4,14 @@
 // (scripts/essai-allegement.mjs) → compte à blanc dans la vraie base, égal à l'essai à 1 % près → retrait, page par page, chaque mail relu
 // dans Outlook → nouveau compte à blanc. Le moindre doute arrête ; un arrêt en route ne casse rien, le passage se relance.
 // EFFACER=true (lot mails-vieux-1) : ensuite, effacement des vieilles copies sans dossier (scripts/effacer-mails.mjs).
-// Usage : ENVOI=success node scripts/retrait-mails.mjs <dossier de la copie en clair>. Journal public : des nombres seulement.
+// Usage : ENVOI=success node scripts/retrait-mails.mjs <dossier de la copie en clair> ; --citations : essaie seulement de lire les mails cités. Journal public : des nombres seulement.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { essai } from './essai-allegement.mjs';
-import { effacement, lireCitations } from './effacer-mails.mjs';
+import { effacement, lireCitations, raisonArret } from './effacer-mails.mjs';
 
 const ICI = fileURLToPath(new URL('..', import.meta.url));
 const mo = (/** @type {number} */ n) => (n / 1e6).toFixed(1) + ' Mo';
@@ -23,7 +23,8 @@ const monQg = (etape, corps) => new Promise((ok, rate) => {
   execFile('bash', ['scripts/lire-qg.sh', '--delai', '120', '--budget', '600', '--exiger-ok', '--poste', f, '--chemin', `/api/home?op=garde&quoi=mails-retrait&etape=${etape}`], { cwd: ICI, encoding: 'utf8', maxBuffer: 2 ** 24 }, (e, sortie, err) => {
     rmSync(d, { recursive: true, force: true });
     if (err) console.error(err.trim()); // phrases fixes de lire-qg.sh, faites pour le journal public
-    if (e) return rate(new Error(`Mon QG : « ${etape} » sans réponse valable`));
+    const arret = e ? raisonArret(sortie) : null; // phrase d'une liste fermée, jamais le reste de la réponse
+    if (e) return rate(Object.assign(new Error(`Mon QG : « ${etape} » ${arret ? 'arrêtée, ' + arret : 'sans réponse valable'}`), { arret }));
     try { ok(JSON.parse(sortie)); } catch { rate(new Error(`Mon QG : « ${etape} » illisible`)); }
   });
 });
@@ -68,6 +69,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   if (!process.argv[2]) { console.error('usage : retrait-mails.mjs <dossier de la copie>'); process.exit(2); }
   const debut = Date.now();
   (async () => {
+    if (process.argv[2] === '--citations') return void await lireCitations(new Date(debut).toISOString(), monQg, (x) => console.log('avant la copie, ' + x), Number(process.env.LIRE_PAUSE || 60) * 1000); // essai de lecture : rien n'est gardé
     if (process.env.ENVOI !== 'success') throw new Error('copie complète pas envoyée : rien n’est retiré');
     const t = new Date(debut).toISOString(), dire = (/** @type {string} */ x) => console.log(x);
     const citations = process.env.EFFACER === 'true' ? await lireCitations(t, monQg, dire) : null;

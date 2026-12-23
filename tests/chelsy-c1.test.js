@@ -30,9 +30,11 @@ test('C1 (1) : compte excédent Chelsy : le motif reconnaît les deux façons de
   const cfg = configLue('chelsy.json');
   const c = cfg.releves.comptes.find((x) => x.compte === '512100');
   const plat = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  for (const nom of ['2026-08-31 - Relevé 003 compte excédent 65104199288 - Chelsy Invest.pdf', '2026-11-30 - Relevé 004 compte CPTEXCPRO2 65104199288 - Chelsy Invest.pdf']) assert.ok(plat(nom).includes(plat(c.motif)), nom);
+  const courant = cfg.releves.comptes.find((x) => x.compte !== '512100'), n = (/** @type {string} */ m) => (m.match(/\d{8,}/) || [''])[0]; // numéros lus dans les motifs privés (lot 72g)
+  assert.ok(n(c.motif) && n(courant.motif) && n(c.motif) !== n(courant.motif));
+  for (const nom of [`2026-08-31 - Relevé 003 compte excédent ${n(c.motif)} - Chelsy Invest.pdf`, `2026-11-30 - Relevé 004 compte CPTEXCPRO2 ${n(c.motif)} - Chelsy Invest.pdf`]) assert.ok(plat(nom).includes(plat(c.motif)), nom);
   // le compte courant n'est pas pris par erreur
-  assert.ok(!plat('2026-11-30 - Relevé 011 compte courant 60305135245 - Chelsy Invest.pdf').includes(plat(c.motif)));
+  assert.ok(!plat(`2026-11-30 - Relevé 011 compte courant ${n(courant.motif)} - Chelsy Invest.pdf`).includes(plat(c.motif)));
 });
 
 testVraisSocietes('C1 (2) : coupure fin 2025 de Chelsy lue dans le grand livre (408100) reprise au 01/01/2026 vers 622600', async () => {
