@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { historiqueDeduits, suiviAvecConfig, propositionRepartition, questionRepartition, questionsHistorique } from '../api/_suivi_deduits.js';
 import { LMNP } from '../api/_config.js';
+import { testVraisLmnp } from './aide-reglages-prives.js';
 
 const L = /** @type {any} */ (LMNP);
 const copie = () => ({ ...JSON.parse(JSON.stringify(L.deduitsHistorique)), repartitionDecidee: null }); // cas « pas encore décidé »
 
 const REGLAGES = (() => { const w = {}; new Function('window', readFileSync(new URL('../public/reglages.js', import.meta.url), 'utf8'))(w); return w.QG_REGLAGES; })(); // 07/12 (T13) : réglages des écrans
-test('L6 historique : vraies données chargées sans aucun constat (cumuls, totaux de liasse, chaîne 39 C, ouverture 2025)', async () => {
+testVraisLmnp('L6 historique : vraies données chargées sans aucun constat (cumuls, totaux de liasse, chaîne 39 C, ouverture 2025)', async () => {
   const s = await suiviAvecConfig(2026, []);
   assert.deepEqual(s.historique.constats, []);
   assert.deepEqual(Object.keys(s.historique.parBien).sort(), ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice']);
@@ -21,7 +22,7 @@ test('L6 historique : vraies données chargées sans aucun constat (cumuls, tota
   assert.equal(s.parBien.Arles.ouverture.deduit, null, 'le calcul du suivi n\'est pas changé : ouverture toujours inconnue');
 });
 
-test('L6 historique : déduit 0 en 2019 (lu sur N-1 de 2020) et 2020 (prouvé) (tout différé), non trouvé ensuite, cumul déduit jamais inventé', () => {
+testVraisLmnp('L6 historique : déduit 0 en 2019 (lu sur N-1 de 2020) et 2020 (prouvé) (tout différé), non trouvé ensuite, cumul déduit jamais inventé', () => {
   const { parBien, liasse } = historiqueDeduits(copie(), { ouverture: L.cumulOuverture });
   for (const b of ['Arles', 'Le Havre']) {
     assert.equal(parBien[b].annees['2019'].deduit, 0); assert.equal(parBien[b].annees['2019'].statut, 'deduit', '2019 lu sur N-1 de 2020 : jamais « prouvé »');
@@ -64,7 +65,7 @@ test('L6 historique : contrôles (cumul rompu, total ≠ liasse, chaîne 39 C, d
   assert.deepEqual(historiqueDeduits(null), { parBien: {}, liasse: {}, constats: [], releveLe: null });
 });
 
-test('L6 historique : état 39 C non lu (2019 lu sur N-1 de 2020, 2023 déduit de la chaîne) = statut « déduit », jamais « prouvé »', () => {
+testVraisLmnp('L6 historique : état 39 C non lu (2019 lu sur N-1 de 2020, 2023 déduit de la chaîne) = statut « déduit », jamais « prouvé »', () => {
   const { liasse } = historiqueDeduits(copie(), { ouverture: L.cumulOuverture });
   assert.equal(liasse['2019'].lu39C, false); assert.equal(liasse['2019'].statut, 'deduit'); assert.match(liasse['2019'].origine, /N-1 de 2020/);
   assert.equal(liasse['2023'].lu39C, false); assert.equal(liasse['2023'].statut, 'deduit'); assert.match(liasse['2023'].origine, /déduit de la chaîne \(plaquette 2023 scannée, sans texte\)/);
@@ -73,7 +74,7 @@ test('L6 historique : état 39 C non lu (2019 lu sur N-1 de 2020, 2023 déduit d
   assert.equal(historiqueDeduits(h, {}).parBien.Arles.annees['2020'].statut, 'deduit');
 });
 
-test('L6 historique : proposition au prorata = proposition seulement, sommes justes, question à Franck tant que rien n’est décidé', async () => {
+testVraisLmnp('L6 historique : proposition au prorata = proposition seulement, sommes justes, question à Franck tant que rien n’est décidé', async () => {
   const hist = historiqueDeduits(copie(), { ouverture: L.cumulOuverture }), p = propositionRepartition(hist);
   assert.equal(p.statut, 'proposition'); assert.equal(p.appliquee, false); assert.equal(p.aDeciderPar, 'Franck');
   assert.deepEqual(Object.keys(p.annees), ['2021', '2022', '2023', '2024', '2025']);

@@ -40,6 +40,10 @@ on:
         description: "Avec l'essai réussi : retire de la vraie base le texte des mails de plus de 90 jours encore dans Outlook"
         type: boolean
         default: false
+      effacement:
+        description: "Avec « allegement » et « retrait » : efface aussi de la vraie base les copies des mails de plus de 90 jours sans dossier (ils restent dans Outlook)"
+        type: boolean
+        default: false
 permissions:
   id-token: write
   contents: read
@@ -60,6 +64,7 @@ jobs:
       ALLEGEMENT: ${{ inputs.allegement }}
       RETRAIT: ${{ inputs.allegement && inputs.retrait }}
       RETRAIT_SEUL: ${{ inputs.retrait && !inputs.allegement }}
+      EFFACEMENT_SEUL: ${{ inputs.effacement && !(inputs.allegement && inputs.retrait) }}
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -76,6 +81,7 @@ jobs:
           [ "$(TZ=Europe/Paris date -d "@${MAINTENANT:-$(date +%s)}" +%u)" = 7 ] && D=1 || D=0
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
           [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
+          [ "${EFFACEMENT_SEUL:-}" != true ] || { echo '::error::« effacement » demande aussi « allegement » et « retrait » : rien n’est fait'; exit 1; }
       - name: Copier les tables
         id: copie
         env:
@@ -267,6 +273,7 @@ jobs:
           PGPORT: '5432'
           PGUSER: postgres
           PGDATABASE: postgres
+          EFFACER: ${{ inputs.effacement }}
           ENVOI: ${{ steps.envoi.outcome }}
         run: node scripts/retrait-mails.mjs export-brut
       - name: Effacer la copie en clair de cette machine

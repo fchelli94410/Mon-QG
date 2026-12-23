@@ -1,0 +1,227 @@
+{
+ "base": {
+  "cles": {
+   "montevrain_pret": {
+    "libelle": "Clé exemple 1",
+    "source": "exemple inventé",
+    "parts": {
+     "studio": {
+      "poids": 70,
+      "libelle": "Part exemple 1",
+      "outil": "lmnp"
+     },
+     "f2": {
+      "poids": 74,
+      "libelle": "Part exemple 2",
+      "outil": "perso"
+     },
+     "parking": {
+      "poids": 47,
+      "libelle": "Part exemple 3",
+      "outil": "perso"
+     }
+    }
+   },
+   "montevrain_copro_generales": {
+    "libelle": "Clé exemple 2",
+    "source": "exemple inventé",
+    "parts": {
+     "studio": {
+      "poids": 43,
+      "libelle": "Part exemple 1",
+      "outil": "lmnp"
+     },
+     "f2": {
+      "poids": 85,
+      "libelle": "Part exemple 2",
+      "outil": "perso"
+     },
+     "parking": {
+      "poids": 69,
+      "libelle": "Part exemple 3",
+      "outil": "perso"
+     }
+    }
+   },
+   "montevrain_copro_batiment": {
+    "libelle": "Clé exemple 3",
+    "source": "exemple inventé",
+    "parts": {
+     "studio": {
+      "poids": 18,
+      "libelle": "Part exemple 1",
+      "outil": "lmnp"
+     },
+     "f2": {
+      "poids": 63,
+      "libelle": "Part exemple 2",
+      "outil": "perso"
+     }
+    }
+   },
+   "montevrain_copro_parking": {
+    "libelle": "Clé exemple 4",
+    "source": "exemple inventé",
+    "parts": {
+     "parking": {
+      "poids": 73,
+      "libelle": "Part exemple 1",
+      "outil": "perso"
+     }
+    }
+   }
+  },
+  "flux": {
+   "lcl_montevrain_interets": {
+    "libelle": "Flux exemple 1",
+    "cle": "montevrain_pret",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 8740,
+     "2026": 5413
+    },
+    "source": "exemple inventé"
+   },
+   "lcl_montevrain_assurance": {
+    "libelle": "Flux exemple 2",
+    "cle": "montevrain_pret",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 7803,
+     "2026": 8173
+    },
+    "source": "exemple inventé"
+   },
+   "copro_montevrain_generales": {
+    "libelle": "Flux exemple 3",
+    "cle": "montevrain_copro_generales",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 7446
+    },
+    "source": "exemple inventé"
+   },
+   "copro_montevrain_batiment": {
+    "libelle": "Flux exemple 4",
+    "cle": "montevrain_copro_batiment",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 5410
+    },
+    "source": "exemple inventé"
+   },
+   "copro_montevrain_parking": {
+    "libelle": "Flux exemple 5",
+    "cle": "montevrain_copro_parking",
+    "outils": [
+     "perso"
+    ],
+    "annees": {
+     "2025": 7402
+    },
+    "source": "exemple inventé"
+   },
+   "loyer_bureau_sm_fci": {
+    "libelle": "Flux exemple 6",
+    "de": "fci",
+    "vers": "lmnp",
+    "outils": [
+     "lmnp",
+     "fci"
+    ],
+    "annees": {
+     "2025": 580,
+     "2026": 7845
+    },
+    "source": "exemple inventé"
+   },
+   "loyer_bureau_sm_chelsy": {
+    "libelle": "Flux exemple 7",
+    "de": "chelsy",
+    "vers": "lmnp",
+    "outils": [
+     "lmnp",
+     "chelsy"
+    ],
+    "annees": {
+     "2025": 810,
+     "2026": 6881
+    },
+    "source": "exemple inventé"
+   },
+   "gerant_fci_salaire": {
+    "libelle": "Flux exemple 8",
+    "de": "fci",
+    "vers": "perso",
+    "outils": [
+     "fci",
+     "perso"
+    ],
+    "annees": {
+     "2024": 8510,
+     "2025": 5571
+    },
+    "source": "exemple inventé"
+   },
+   "gerant_fci_cotisations": {
+    "libelle": "Flux exemple 9",
+    "de": "fci",
+    "vers": "perso",
+    "outils": [
+     "fci",
+     "perso"
+    ],
+    "annees": {
+     "2025": 7737
+    },
+    "source": "exemple inventé"
+   },
+   "per_ag2r": {
+    "libelle": "Flux exemple 10",
+    "de": "fci",
+    "vers": "perso",
+    "outils": [
+     "fci",
+     "perso"
+    ],
+    "annees": {
+     "2025": 7751,
+     "2026": 1266
+    },
+    "source": "exemple inventé"
+   }
+  }
+ },
+ "ecartsExpliques": [
+  {
+   "libelle": "Écart exemple 1",
+   "an": 2025,
+   "ecart": 428,
+   "cause": "cause inventée pour les essais"
+  },
+  {
+   "libelle": "Écart exemple 2",
+   "an": 2025,
+   "ecart": 361,
+   "cause": "cause inventée pour les essais"
+  },
+  {
+   "libelle": "Écart exemple 3",
+   "an": 2025,
+   "ecart": 534,
+   "cause": "cause inventée pour les essais"
+  }
+ ]
+}

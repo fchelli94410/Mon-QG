@@ -11,10 +11,10 @@ import { creerFaits, stockageQgEtat } from './_faits.js';
 import { jeuTaxeTva, VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
 import { faitsPaiementsAbritel, faitsTaxeAbritel, faitsVersementsBooking, VERSION_PAIEMENT_ABRITEL, VERSION_TAXE_ABRITEL, VERSION_VERSEMENT_BOOKING } from '../compta/faits/releves-taxe.js';
 import { faitsAirbnb, VERSION_AIRBNB } from '../compta/faits/airbnb.js';
+import { LMNP_BRUT as LMNP } from './_brut.js';
 import { listerPiecesNuits, lirePiecesNuits, memesPieces, typeDe } from './_compta_pieces_nuits.js';
 
 const req = createRequire(import.meta.url);
-const LMNP = req('../config/lmnp.json');
 const TAXE_TVA = req('../config/taxe-tva.json');
 const LECTEURS = req('../config/lecteurs.json');
 const canon = (/** @type {any} */ x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));

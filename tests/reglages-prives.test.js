@@ -4,13 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import { join, relative } from 'node:path';
-import { poser, garder, jeuEmploye, dire, PRIVES } from '../api/_prive.js';
-import { preparer, relire, construire, aRemplir, pourEssais } from '../scripts/reglages-prives.mjs';
+import { createRequire } from 'node:module';
+import { acces, siLu, poser, garder, jeuEmploye, dire, PRIVES } from '../api/_prive.js';
+import { configLue } from './aide-reglages-prives.js';
+import { preparer, relire, construire, aRemplir, introuvables, pourEssais } from '../scripts/reglages-prives.mjs';
 import { sansEffet } from '../scripts/cadence.mjs';
 
 const lireJson = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
@@ -19,7 +21,8 @@ const TROUE = { version: 1, an1: null, societe: { nom: 'Exemple', capital: null 
 const CHEMINS = ['an1', 'societe.capital'];
 /** Mots de structure lus par le code, les mêmes dans tout jeu : ni nom, ni phrase, ni source. */
 const TEXTES_DE_STRUCTURE = new Set(['Salaires', 'Revenus de gérant (case 1GB)', 'Déduction de 10 %', 'Revenus fonciers nets', 'CSG déductible', 'pinel', 'per', 'deficits', 'loyer', 'missions', 'partsSCI',
-  'loyer_bureau_sm_fci', 'loyer_bureau_sm_chelsy', 'gerant_fci_salaire', 'gerant_fci_cotisations', 'per_ag2r', 'personne physique', 'personne morale', 'SARL', 'SCI', 'SAS']);
+  'loyer_bureau_sm_fci', 'loyer_bureau_sm_chelsy', 'gerant_fci_salaire', 'gerant_fci_cotisations', 'per_ag2r', 'personne physique', 'personne morale', 'SARL', 'SCI', 'SAS',
+  'arles', 'lehavre', 'courbevoie', 'montevrain', 'saintmaurice', 'construction', 'agencements', 'mobilier', 'réglé', 'assumé', 'lmnp', 'perso', 'fci', 'chelsy', 'montevrain_pret', 'montevrain_copro_generales', 'montevrain_copro_batiment', 'montevrain_copro_parking']);
 const jeu = () => preparer('x.json', CLAIR, CHEMINS);
 const rangee = (/** @type {any} */ j) => ({ 'x.json': { empreinte: j.empreinte, chemins: CHEMINS } });
 const genere = (/** @type {any} */ j) => ({ 'x.json': { empreinte: j.empreinte, valeurs: JSON.parse(j.texte).valeurs } });
@@ -106,19 +109,22 @@ test('72a-8 : config/prives.json : chaque chemin existe dans son fichier, emprei
     assert.match(p.empreinte, /^[0-9a-f]{64}$/, f);
     const c = lireJson('config/' + f);
     for (const ch of p.chemins) {
-      let v = c;
-      for (const k of ch.split('.')) { assert.ok(v && Object.hasOwn(v, k), `${f} : ${ch} absent de config/`); v = v[k]; }
+      assert.ok(acces(c, ch), `${f} : ${ch} absent de config/, ou identifiant en double`);
     }
   }
 });
 
-test('72a-9 : lectures directes de perso.json : même pose que api/_config.js', () => {
-  const re = /req\('[./]*config\/perso\.json'\)/, fautes = [], vues = [];
-  for (const dossier of ['api', 'compta']) for (const f of readdirSync(new URL(`../${dossier}`, import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.js') && x !== '_config.js')) {
-    readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => { if (re.test(l)) (/garder\('perso\.json', poser\('perso\.json', req\(/.test(l) ? vues : fautes).push(`${dossier}/${f}:${i + 1}`); });
+test('72a-9 : lectures directes d’un fichier listé : même pose que api/_config.js, ou réglage sans montant nommé ici', () => {
+  const noms = Object.keys(PRIVES).map((n) => n.replace('.', '\\.')).join('|'), re = new RegExp(`(?:req|require|import|URL|readFileSync|lire\\w*)\\(\\s*'[./]*config/(${noms})'`), fautes = [], vues = [], sansMontant = ['api/_lmnp_pieces.js:arrondiLiasse'];
+  for (const dossier of ['api', 'compta', 'robots', 'scripts']) for (const f of readdirSync(new URL(`../${dossier}`, import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => /\.m?js$/.test(x) && !x.includes('node_modules') && x !== '_config.js')) {
+    readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => {
+      const nom = (re.exec(l.replace(/typeof import\([^)]*\)/g, '')) || [])[1];
+      if (!nom || sansMontant.some((x) => `${dossier}/${f}` === x.split(':')[0] && l.includes(x.split(':')[1]))) return;
+      (l.includes(`garder('${nom}', `) && l.includes(`poser('${nom}', req(`) ? vues : fautes).push(`${dossier}/${f}:${i + 1}`);
+    });
   }
   assert.deepEqual(fautes, []);
-  assert.equal(vues.length, 2, 'les deux lectures connues sont bien vues par ce test');
+  assert.equal(vues.length, 3, 'les trois lectures connues (perso deux fois, api/_brut.js) sont bien vues par ce test');
   assert.match(readFileSync(new URL('../api/_config.js', import.meta.url), 'utf8'), /const lire = \(f\) => poser\(f, FICHIERS\[f\]\(\)\);/);
 });
 
@@ -128,17 +134,17 @@ test('72a-10 : construction lancée par Vercel, son échec arrête la mise en li
   assert.equal(sansEffet('scripts/cadence.mjs'), true);
 });
 
-test('72c-1 : perso, FCI et Chelsy : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
+test('72c-1 : perso, FCI, Chelsy, LMNP et commun : les blocs listés ne sont plus dans config/ ; réglage vidé + jeu = même objet, vide normal gardé', () => {
   const genere = lireJson('api/_prive_genere.json');
-  assert.deepEqual(Object.keys(PRIVES).sort(), ['chelsy.json', 'fci.json', 'perso.json']);
+  assert.deepEqual(Object.keys(PRIVES).sort(), ['chelsy.json', 'commun.json', 'fci.json', 'lmnp.json', 'perso.json']);
   assert.doesNotMatch(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'), /(?<!\d)\d{9,}(?!\d)/, 'aucun numéro de compte');
   for (const [nom, { chemins }] of Object.entries(PRIVES)) {
-    const c = lireJson('config/' + nom), j = genere[nom], attendu = structuredClone(c), listes = new Set(chemins);
+    const c = lireJson('config/' + nom), j = genere[nom], attendu = structuredClone(c), listes = new Set(chemins.map((ch) => (acces(c, ch) || { rang: ch }).rang));
     assert.deepEqual(Object.keys(j.valeurs).sort(), [...chemins].sort(), `${nom} : un bloc du jeu sorti de la liste ne serait ni posé ni gardé`);
     for (const ch of chemins) {
-      const cles = ch.split('.'), fin = String(cles.pop()), o = cles.reduce((v, k) => v[k], attendu);
-      assert.ok(o[fin] === null, `${nom} › ${ch}`);
-      o[fin] = j.valeurs[ch];
+      const a = /** @type {{ parent: any, cle: string }} */ (acces(attendu, ch));
+      assert.ok(a && a.parent[a.cle] === null, `${nom} › ${ch}`);
+      a.parent[a.cle] = j.valeurs[ch];
     }
     const r = poser(nom, c, PRIVES, { [nom]: j }, true);
     assert.ok(isDeepStrictEqual(r, attendu), `${nom} : réglage vidé + jeu différent du réglage attendu (détail non écrit : journal public)`);
@@ -195,11 +201,17 @@ test('72c-5 : construction arrêtée si un repère est vide sans son jeu ; pas s
   assert.deepEqual(aRemplir(p, () => CLAIR), []);
   const d = mkdtempSync(join(tmpdir(), 'prives-')); // copie du dépôt réduite : le vrai fichier généré n'est pas touché
   try {
-    for (const f of ['scripts/reglages-prives.mjs', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
+    for (const f of ['scripts/reglages-prives.mjs', 'api/_prive.js', 'config/prives.json', ...Object.keys(PRIVES).map((n) => 'config/' + n)]) { mkdirSync(join(d, f, '..'), { recursive: true }); copyFileSync(new URL('../' + f, import.meta.url), join(d, f)); }
     const r = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json vide sans son jeu : mise en ligne arrêtée/);
+    assert.match(r.stderr, /perso\.json, fci\.json, chelsy\.json, lmnp\.json, commun\.json vide sans son jeu : mise en ligne arrêtée/);
     assert.equal(existsSync(join(d, 'api/_prive_genere.json')), false);
+    const f = join(d, 'config/lmnp.json'), lu = readFileSync(f, 'utf8'), renomme = lu.replace(/"id": ?"arles"/, '"id":"renomme"'); // identifiant renommé : refus avant même de lire la base
+    assert.notEqual(renomme, lu);
+    writeFileSync(f, renomme);
+    const q = spawnSync(process.execPath, [join(d, 'scripts/reglages-prives.mjs')], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+    assert.equal(q.status, 1);
+    assert.match(q.stderr, /lmnp\.json › biens\.id=arles\.prixAchatHorsTerrain.* introuvable dans config\/ : mise en ligne arrêtée/);
   } finally { rmSync(d, { recursive: true, force: true }); }
   assert.match(readFileSync(new URL('../render.yaml', import.meta.url), 'utf8'), /buildCommand: npm ci [^\n#]*&& node scripts\/reglages-prives\.mjs/);
 });
@@ -214,8 +226,8 @@ test('72c-6 : hors de l’appli en ligne, sans jeu : tout ce que lancent les rob
     if (process.env.SANS_JEU) registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
     const rates = [];
     for (const f of ${JSON.stringify([...entrees].sort())}) await import('./' + f).catch((e) => rates.push(f + ' : ' + e.message));
-    const { jeuEmploye } = await import('./api/_prive.js'), A = await import('./api/_agenda_collecte.js'), jours = ['2026-12-08', '2027-01-15'];
-    console.log(JSON.stringify({ jeu: jeuEmploye('perso.json'), reste: { rates, agenda: jours.map((auj) => A.agendaCollecte({ auj })), robots: jours.map((auj) => A.robotsDuJour({ auj })) } }));`;
+    const { jeuEmploye } = await import('./api/_prive.js'), A = await import('./api/_agenda_collecte.js'), S = await import('./api/_sites_depart.js'), J = await import('./api/_banque_juge.js'), jours = ['2026-12-08', '2027-01-15'];
+    console.log(JSON.stringify({ jeu: jeuEmploye('perso.json'), reste: { rates, agenda: jours.map((auj) => A.agendaCollecte({ auj })), robots: jours.map((auj) => A.robotsDuJour({ auj })), sites: S.listeDeDepart(), attendus: J.comptesAttendus((await import('./api/_config.js')).LMNP.comptesPointes).map((x) => [x.dossier, x.compte]) } }));`;
   const lancer = (/** @type {Record<string, string>} */ env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: racine, encoding: 'utf8', env: { PATH: process.env.PATH, TZ: 'Europe/Paris', NODE_TEST_CONTEXT: 'child-v8', ...env }, maxBuffer: 1 << 28 }).trim().split('\n').pop() || '');
   const sans = lancer({ SANS_JEU: '1' }), avec = lancer({});
   assert.equal(sans.jeu, null);
@@ -232,7 +244,7 @@ test('72c-7 : l’exemple ne trahit aucun vrai montant de 100 € ou plus ni auc
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'pourcentage') vus(x, s); // 100 % n'est pas un montant
     return s;
   };
-  const genere = lireJson('api/_prive_genere.json'), noms = Object.keys(PRIVES), exemple = (/** @type {string} */ n) => lireJson('tests/reglages-exemple/' + n);
+  const genere = lireJson('api/_prive_genere.json'), noms = Object.keys(PRIVES), exemple = (/** @type {string} */ n) => lireJson('tests/donnees-inventees/reglages/' + n);
   const vrais = vus(noms.map((n) => genere[n].valeurs)), inventes = vus(noms.map(exemple));
   assert.equal([...inventes.nombres].filter((x) => vrais.nombres.has(x)).length, 0, 'un nombre de l’exemple est dans le vrai jeu (valeur non écrite)');
   const dansTextes = [...inventes.textes].flatMap((x) => (x.match(/\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g) || []).map((n) => Number(n.replace(/[ \u00a0\u202f]/g, '').replace(',', '.'))));
@@ -272,9 +284,9 @@ test('72d-2 : les essais des sociétés sont sautés dès qu’un seul des deux 
 test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, chaque bloc retiré s’arrête à la lecture', () => {
   const code = `import { registerHooks } from 'node:module';
     registerHooks({ resolve(u, c, n) { if (u.endsWith('_prive_genere.json')) throw new Error('absent'); return n(u, c); } });
-    const C = await import('./api/_config.js'), { PRIVES } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY }, lus = [];
+    const C = await import('./api/_config.js'), { PRIVES, acces } = await import('./api/_prive.js'), R = { 'perso.json': C.PERSO, 'fci.json': C.FCI, 'chelsy.json': C.CHELSY, 'lmnp.json': C.LMNP, 'commun.json': C.COMMUN }, lus = [];
     for (const [nom, { chemins }] of Object.entries(PRIVES)) for (const ch of chemins) {
-      try { ch.split('.').reduce((v, k) => v[k], R[nom]); lus.push(nom + ' › ' + ch); } catch (e) { if (!/réglage privé non lu/.test(e.message)) lus.push(nom + ' › ' + ch + ' : autre erreur'); }
+      try { const a = acces(R[nom], ch); void a.parent[a.cle]; lus.push(nom + ' › ' + ch); } catch (e) { if (!/réglage privé non lu/.test(e.message)) lus.push(nom + ' › ' + ch + ' : autre erreur'); }
     }
     console.log(JSON.stringify(lus));`;
   const sortie = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', env: { PATH: process.env.PATH, NODE_TEST_CONTEXT: 'child-v8' } });
@@ -283,9 +295,88 @@ test('72d-3 : la garde est branchée sur les réglages de l’appli : sans jeu, 
 
 test('72d-4 : l’exemple des sociétés est cohérent : résultat, résultat fiscal et balance tombent juste', () => {
   for (const nom of ['fci.json', 'chelsy.json']) {
-    const e = lireJson('tests/reglages-exemple/' + nom), a = e.annee2025, somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((s, x) => s + x[k], 0);
+    const e = lireJson('tests/donnees-inventees/reglages/' + nom), a = e.annee2025, somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((s, x) => s + x[k], 0);
     assert.equal(somme(a.produits, 'montant') - somme(a.charges, 'montant') + (a.fiscal.mecenat || 0), a.resultat, nom);
     assert.equal(a.resultat + a.fiscal.reintegre - a.fiscal.deduit, a.fiscal.resultat, nom);
     for (const k of ['ouverture', 'solde']) if (k === 'solde' || nom === 'chelsy.json') assert.equal(somme(e.liasse.annees['2025'].balance, k), 0, `${nom} : ${k}`);
   }
+});
+
+test('72e-1 : chemin par identifiant : posé et gardé sur la bonne entrée après un déplacement ; identifiant absent ou en double refusé', () => {
+  const clair = { biens: [{ id: 'a', prix: 1 }, { id: 'b', prix: 2, prets: [{ fin: '2025-12', source: 's' }, { source: null }] }] }, ch = ['biens.id=b.prix', 'biens.id=b.prets.fin=2025-12.source'];
+  const j = preparer('x.json', clair, ch), p = { 'x.json': { empreinte: j.empreinte, chemins: ch } };
+  const vide = { biens: [{ id: 'neuf', prix: null, prets: [] }, { id: 'b', prix: null, prets: [{ source: null }, { fin: '2025-12', source: null }] }, { id: 'a', prix: 1 }] };
+  const r = poser('x.json', vide, p, genere(j));
+  assert.deepEqual(r, { biens: [{ id: 'neuf', prix: null, prets: [] }, { id: 'b', prix: 2, prets: [{ source: null }, { fin: '2025-12', source: 's' }] }, { id: 'a', prix: 1 }] });
+  const g = garder('x.json', structuredClone(vide), p);
+  assert.equal(g.biens[0].prix, null, 'un null non listé reste une valeur normale');
+  assert.throws(() => g.biens[1].prix, /réglage privé non lu : x\.json › biens\.id=b\.prix/);
+  assert.equal(acces({ biens: [{ id: 'c' }] }, ch[0]), null);
+  assert.equal(acces({ biens: [{ id: 'b', prix: 1 }, { id: 'b', prix: 2 }] }, ch[0]), null, 'en double');
+  assert.throws(() => preparer('x.json', { biens: [] }, ch), /biens\.id=b\.prix absent/);
+  assert.deepEqual(aRemplir(p, () => vide), ['x.json']);
+  assert.deepEqual(aRemplir(p, () => clair), []);
+  assert.deepEqual(aRemplir(p, () => ({ biens: [{ id: 'renomme', prix: null }] })), ['x.json'], 'chemin introuvable : construction refusée, jamais ignoré');
+  assert.deepEqual(introuvables(p, () => vide), []);
+  assert.deepEqual(introuvables(p, () => ({ biens: [{ id: 'renomme' }] })), ['x.json › biens.id=b.prix', 'x.json › biens.id=b.prets.fin=2025-12.source']);
+});
+
+test('72e-2 : siLu : valeur normale si elle est lue ; sinon arrêt à chaque usage, jamais « vide » ; une autre erreur passe', () => {
+  assert.deepEqual(siLu(() => [1]), [1]);
+  assert.throws(() => siLu(() => { throw new Error('autre'); }), /autre/);
+  const g = /** @type {any} */ (garder('x.json', { bloc: null }, { 'x.json': { empreinte: '', chemins: ['bloc'] } })), v = siLu(() => g.bloc || []);
+  for (const usage of [() => v.length, () => v.x, () => v[0], () => [...v], () => ({ ...v }), () => Object.keys(v), () => JSON.stringify(v), () => `${v}`, () => 'a' in v, () => v.map(String), () => { for (const x of v) return x; }, () => [].concat(v), () => { v.x = 1; }]) {
+    assert.throws(usage, /réglage privé non lu : x\.json › bloc/, String(usage));
+  }
+  assert.throws(() => structuredClone(v));
+});
+
+test('72e-3 : api/_brut.js : sa propre copie, au contenu exact des réglages LMNP', async () => {
+  const { LMNP_BRUT } = await import('../api/_brut.js');
+  assert.ok(isDeepStrictEqual(LMNP_BRUT, configLue('lmnp.json')), 'contenu différent (détail non écrit : journal public)');
+  const brut = createRequire(import.meta.url)('../config/lmnp.json');
+  assert.equal(brut.immobilisations, null, 'le fichier partagé n’est pas modifié');
+  assert.notEqual(LMNP_BRUT.biens, brut.biens);
+});
+
+// Nombres qui peuvent rester dans config/lmnp.json et config/commun.json, chacun avec sa raison.
+const NOMBRES_PUBLICS = {
+  'lmnp.json › biens.2.nuitsMax': '120 nuits par an : la loi', 'commun.json › seuilsEcartN1.euros': 'seuil d’alerte rond', 'commun.json › seuilsEcartN1.verifier.euros': 'seuil d’alerte rond',
+};
+test('72e-4 : aucun montant ne reste dans config/lmnp.json et config/commun.json : ni nombre du jeu privé, ni centimes, ni chiffre suivi de € ou EUR', () => {
+  const nombres = (/** @type {any} */ t) => [...String(t).matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.')));
+  const feuilles = (/** @type {any} */ v, ou = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => /** @type {[string, any][]} */ (feuilles(x, ou ? `${ou}.${k}` : k))) : /** @type {[string, any][]} */ ([[ou, v]]));
+  const annee = (/** @type {number} */ x) => Number.isInteger(x) && x >= 1990 && x < 2100, genere = lireJson('api/_prive_genere.json'), vrai = ['lmnp.json', 'commun.json'].every((n) => jeuEmploye(n) === 'vrai');
+  const ecrits = (/** @type {string} */ t) => [...t.matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d\d)?(?!\d)|\d+,\d\d(?!\d)|\d+(?=\s*(?:€|EUR\b))|(?<![\w.,/])\d{4,8}(?![\w.,/])/g)].flatMap((m) => nombres(m[0])); // dans une phrase : seulement ce qui est écrit comme un montant
+  const prives = new Set((vrai ? ['lmnp.json', 'commun.json'] : []).flatMap((n) => feuilles(genere[n].valeurs)).flatMap(([, v]) => (typeof v === 'number' ? [Math.abs(v)] : typeof v === 'string' ? ecrits(v) : [])).filter((x) => x >= 100 && !annee(x)));
+  const vus = [], permis = new Set();
+  for (const n of ['lmnp.json', 'commun.json']) for (const [ou, v] of feuilles(lireJson('config/' + n))) {
+    if (v === null || /\.re$|^motifs\./.test(ou)) continue; // motif de lecture : ses chiffres sont une syntaxe
+    const euros = typeof v === 'string' && /\d\s*[kM]?(?:€|EUR\b|euros?\b)|€\s*\d/i.test(v), nombre = typeof v === 'number' && !annee(v) && (Math.abs(v) >= 100 || (Math.abs(v) >= 1 && !Number.isInteger(v))) && !/^fecComptes\..*\.ligne$|\.quotePart$/.test(ou); // numéro de case, part en %
+    const centimes = typeof v === 'string' && /\d[.,]\d\d(?![\d%]| ?%)(?!\.\d)/.test(v);
+    const dujeu = (typeof v === 'number' ? [Math.abs(v)] : ecrits(String(v))).some((x) => prives.has(x));
+    if (!euros && !centimes && !dujeu && !nombre) continue;
+    if (Object.hasOwn(NOMBRES_PUBLICS, `${n} › ${ou}`) && !euros && !centimes) permis.add(`${n} › ${ou}`); else vus.push(`${n} › ${ou} (${euros ? 'euros' : centimes ? 'centimes' : nombre ? 'nombre' : 'nombre du jeu privé'})`);
+  }
+  assert.deepEqual(vus, []);
+  assert.deepEqual([...permis].sort(), Object.keys(NOMBRES_PUBLICS).sort(), 'une exception devenue inutile se retire');
+});
+
+test('72e-5 : l’exemple LMNP tombe juste : dotations, sous-totaux, totaux, cumuls par bien, chaîne des amortissements différés', () => {
+  const e = lireJson('tests/donnees-inventees/reglages/lmnp.json'), i = e.immobilisations, c2 = (/** @type {number} */ x) => Math.round(x * 100) / 100;
+  const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => c2(l.reduce((s, x) => s + x[k], 0));
+  if (jeuEmploye('lmnp.json') === 'vrai') {
+    const vraies = new Set(lireJson('api/_prive_genere.json')['lmnp.json'].valeurs.immobilisations.lignes.map((/** @type {any} */ x) => x.debut));
+    assert.equal(i.lignes.filter((/** @type {any} */ x) => vraies.has(x.debut)).length, 0, 'une vraie date d’achat est dans l’exemple');
+  }
+  for (const x of i.lignes) assert.equal(c2(x.amortFin - x.amortDebut), x.dotation, x.numero);
+  for (const [compte, t] of Object.entries(i.sousTotaux)) for (const k of Object.keys(t)) assert.equal(somme(i.lignes.filter((/** @type {any} */ x) => x.compte === compte), k), t[k], `${compte} ${k}`);
+  assert.equal(c2(somme(i.lignes, 'valeur') + somme(i.terrains, 'valeur')), i.total.valeur);
+  assert.equal(somme(i.lignes, 'amortFin'), i.total.amortFin);
+  assert.equal(somme(Object.values(e.cumulOuverture.parBien), 'comptabilise'), i.total.amortFin);
+  const annees = Object.entries(e.deduitsHistorique.liasse).map(([, l]) => /** @type {any} */ (l));
+  annees.forEach((l, n) => { assert.equal(l.B + l.C - l.G, l.H); if (n) assert.equal(l.B, annees[n - 1].H); });
+  assert.equal(annees[annees.length - 1].cumulFin, i.total.amortFin);
+  assert.equal(e.cumulOuverture.total.differes39C, annees[annees.length - 1].H);
+  assert.equal(c2(Object.values(e.deduitsHistorique.repartitionDecidee.differeFin2025).reduce((s, x) => s + /** @type {number} */ (x), 0)), annees[annees.length - 1].H);
 });

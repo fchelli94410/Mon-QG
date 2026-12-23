@@ -16,7 +16,7 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 // 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
 // CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
-import { waitUntil } from '@vercel/functions'; import { dossierOrdinaire, envoyeGarde, regleTexte, sansVieuxTexte } from './_mails_texte.js';
+import { waitUntil } from '@vercel/functions'; import { dossierOrdinaire, envoyeGarde, regleTexte, sansVieuxTexte, copieInutile } from './_mails_texte.js';
 import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
 import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js'; const ANCIEN_CHAMP = String(PRENOM || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // 08/12 (IND1) : dit par l'utilisateur = « utilisateur » ; anciens échanges sous son prénom
 
@@ -55,7 +55,7 @@ import { fichiersDesAnnees, filtreAnnees, FENETRE_ANS, viderFichiers, noterFichi
 export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
   const parId = new Map();
-  for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...sansVieuxTexte(x), maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
+  for (const x of lignes || []) if (x && x.id) { if (copieInutile(x)) { REFUS.lignes.delete(x.id); continue; } parId.set(x.id, { ...sansVieuxTexte(x), maj: new Date().toISOString() }); } // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
   const l = [...parId.values()]; let ecrites = 0; const notes = []; // D204 : lignes « fichier: » vraiment écrites, notées pour la liste gardée (api/_fichiers_annees.js)
   // une écriture par jeu de colonnes : une colonne absente (refs, fiche_id) n'est jamais écrasée
   const groupes = {};
@@ -124,9 +124,9 @@ const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.me
 // Au plus DE_FRONT recherches à la fois par serveur, les autres attendent leur tour ; sans réponse à 20 s, la place est rendue.
 const DE_FRONT = 2, attendent = /** @type {(() => void)[]} */ ([]);
 let enCours = 0;
-async function rechercheBase(body) {
+/** @param {any} body @param {AbortSignal} [arret] déjà arrêtée quand son tour vient : ne part pas */ export async function rechercheBase(body, arret) {
   if (enCours >= DE_FRONT) await new Promise((ok) => attendent.push(() => ok(null))); else enCours++;
-  try { return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.timeout(20000) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
+  try { arret?.throwIfAborted(); return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.any([AbortSignal.timeout(20000), ...(arret ? [arret] : [])]) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
 }
 /** @param {any} question @param {{ sources?: string[], depuis?: string, jusqua?: string, limite?: number }} [opts] */ export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));

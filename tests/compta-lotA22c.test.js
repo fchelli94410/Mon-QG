@@ -1,4 +1,5 @@
 // Lot A22c (action 22) : la raison écrite d'une case à prouver est la vraie (ouverture, écritures de l'exercice, autres cases).
+// Phrases revues au lot A22d (natures d'écriture : tests/compta-lotA22d.test.js) ; ici, écritures sans numéro = phrase générale.
 // Fiche : docs/lancements/LOT-A22c.json. Données INVENTÉES (dépôt public) : aucun montant réel, année inventée.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { liasse2033B } from '../compta/preuves/liasse.js';
 import { liasseEntiere, fusionnerLiasse } from '../compta/preuves/liasse-entiere.js';
 import { raisonsDesCases, causesBilan, causesImmo, COMPOSANTES } from '../compta/preuves/liasse-raisons.js';
+import { naturesDuFec } from '../compta/preuves/liasse-natures.js';
+const N0 = naturesDuFec([], 2031, ['AN']);
 const CFG = createRequire(import.meta.url)('../config/liasse_is.json');
 
 const E = (/** @type {string} */ compte, /** @type {number} */ debit, /** @type {number} */ credit, journal = 'OD', date = '2031-06-30') => ({ cle: compte + journal, compte, journal, date, debit, credit, libelle: 'X', libelle_compte: compte });
@@ -23,12 +26,12 @@ const cas = (/** @type {string} */ fm, /** @type {string} */ k, /** @type {any} 
 const txt = (/** @type {any} */ x) => x.causes.map((/** @type {any} */ c) => c.cause).join(' | ');
 
 test('A22c-1 : 2033-A : ouverture et écritures de l\'exercice dites à part, avec leurs comptes', () => {
-  assert.match(txt(cas('2033-A', '028')), /^ouverture au 1er janvier \(comptes 213000\) : pas reconstruite.* \| écritures de l’exercice au FEC du cabinet \(comptes 213000, 218400\)/);
+  assert.match(txt(cas('2033-A', '028')), /^valeur d’entrée des immobilisations d’avant l’exercice \(comptes 213000\) : reprise du bilan.* \| écritures de l’exercice au FEC du cabinet \(comptes 213000, 218400\)/);
   assert.match(txt(cas('2033-A', '030')), /\(comptes 281300\).*\(comptes 281300, 281840\)/);
 });
 
 test('A22c-2 : 2033-A 166 : facture à recevoir de l\'année : jamais « ouverture », compte soldé non cité', () => {
-  assert.equal(txt(cas('2033-A', '166')), 'écritures de l’exercice au FEC du cabinet (comptes 408000) : pas rattachées une par une à une pièce et à un paiement dans cette case');
+  assert.equal(txt(cas('2033-A', '166')), 'écritures de l’exercice au FEC du cabinet (comptes 408000) : pièce et paiement à prouver');
 });
 
 test('A22c-3 : 156 : raisons des prêts gardées après l\'ouverture et l\'année ; 195 inchangée', () => {
@@ -49,14 +52,14 @@ test('A22c-4 : 136, 182 et totaux du bilan : cases dont ils dépendent, contrôl
 });
 
 test('A22c-5 : 2033-C : achats, dotations, sorties, début, fin et totaux : chacun sa raison', () => {
-  assert.match(txt(cas('2033-C', '432')), /^acquisitions, virements ou corrections de l’exercice au FEC du cabinet \(comptes 213000\)/); assert.match(txt(cas('2033-C', '472')), /comptes 218400\)/);
-  assert.match(txt(cas('2033-C', '522')), /^dotations ou corrections.*\(comptes 281300\).*durée/); assert.doesNotMatch(txt(cas('2033-C', '522')), /facture/);
+  assert.match(txt(cas('2033-C', '432')), /^écritures de l’exercice au FEC du cabinet \(comptes 213000\)/); assert.match(txt(cas('2033-C', '472')), /comptes 218400\)/);
+  assert.match(txt(cas('2033-C', '522')), /^écritures de l’exercice.*\(comptes 281300\).*pas de paiement propre$/); assert.doesNotMatch(txt(cas('2033-C', '522')), /facture/);
   assert.match(txt(cas('2033-C', '430')), /immobilisations d’avant l’exercice/);
   assert.match(txt(cas('2033-C', '470')), /0 calculé sur les écritures du cabinet \(comptes 218400, 281840\)|0 calculé sur les écritures du cabinet \(comptes 218400\)/); assert.doesNotMatch(txt(cas('2033-C', '470')), /d’avant l’exercice/);
   assert.match(txt(cas('2033-C', '434')), /^0 calculé/); assert.match(txt(cas('2033-C', '436')), /calculée.*430, 432, 434/);
   assert.match(txt(cas('2033-C', '492')), /calculée.*432.*472/); assert.match(txt(cas('2033-C', '576')), /526.*566/);
   const vendu = lancer([...FEC, E('213000', 0, 10000)]).f; // inventé : sortie
-  assert.match(txt(cas('2033-C', '434', vendu)), /^sorties, virements ou reprises de l’exercice au FEC du cabinet \(comptes 213000\)/);
+  assert.match(txt(cas('2033-C', '434', vendu)), /^écritures de l’exercice au FEC du cabinet \(comptes 213000\)/);
   const hors = lancer([...FEC, E('216000', 10000, 0)]).f; // inventé : compte sans rangée
   assert.match(txt(cas('2033-C', '492', hors)), /hors de toute rangée : total incomplet/);
 });
@@ -64,10 +67,10 @@ test('A22c-5 : 2033-C : achats, dotations, sorties, début, fin et totaux : chac
 test('A22c-6 : case à 0 : jamais une raison inventée ; FEC incomplet = « 0 non établi »', () => {
   assert.match(txt(cas('2033-A', '042')), /0 lu au FEC du cabinet seulement|0 au FEC du cabinet, mais/);
   const fec = { 401000: { debit: 5, credit: 5, ouverture: { debit: 0, credit: 5 } } }; // inventé
-  assert.match(causesBilan({ montant: 0, comptes: [], touches: ['401000'], fec, complet: true })[0].cause, /^0 calculé.*401000/);
-  assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: false })[0].cause, /^0 non établi/);
-  assert.match(causesImmo({ montant: 0, colonne: 0, amort: false, touches: [], complet: false })[0].cause, /^0 non établi/);
-  assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: true })[0].cause, /rangée de la liasse déposée/);
+  assert.match(causesBilan({ montant: 0, comptes: [], touches: ['401000'], fec, complet: true, natures: N0 })[0].cause, /^0 calculé.*401000/);
+  assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: false, natures: N0 })[0].cause, /^0 non établi/);
+  assert.match(causesImmo({ montant: 0, colonne: 0, amort: false, touches: [], complet: false, natures: N0 })[0].cause, /^0 non établi/);
+  assert.match(causesBilan({ montant: 0, comptes: [], touches: [], fec, complet: true, natures: N0 })[0].cause, /rangée de la liasse déposée/);
   const vide = lancer([]).f; assert.ok(vide.cases.every((/** @type {any} */ x) => x.statut === 'prouvee' || x.causes.length));
 });
 

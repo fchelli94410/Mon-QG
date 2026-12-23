@@ -222,7 +222,14 @@
         "solde-is-2026"
       ],
       "cases": {
-        "aEcrire": "relevé de solde : pas de liste de cases en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "2572-SD"
+        ],
+        "nombre": 106,
+        "version": "imprimes-2026-v1",
+        "empreinte": "ejlmpgaolcbnbppfcpliifkhecolhnnkmceedakffdhgjpfnigomhjjonjfcgion",
+        "statut": "modèle 2026, à revoir au millésime 2027 ; lignes sans objet pour l'entité gardées, vides"
       }
     },
     {
@@ -258,7 +265,15 @@
         "das2-fci-2026"
       ],
       "cases": {
-        "aEcrire": "pas de liste de cases de la DAS2 en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "DAS2-T-SD",
+          "DAS2-I"
+        ],
+        "nombre": 36,
+        "version": "imprimes-2026-v1",
+        "empreinte": "mpanfedllbnogmkcihndbmddllgcipghjmcolenjpdmbhlpjhoapglanlocbnmpa",
+        "statut": "imprimé 01-2027 des sommes versées en 2026, à revérifier avant le dépôt ; DAS2-I : une série de cases par bénéficiaire"
       },
       "raison": "due seulement si le seuil de versements à un même bénéficiaire est dépassé en 2026 (calendrier)"
     },
@@ -273,7 +288,16 @@
         "ifu-fci-2026"
       ],
       "cases": {
-        "aEcrire": "pas de liste de cases de l'IFU en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "2561",
+          "2561 bis",
+          "2561 ter"
+        ],
+        "nombre": 216,
+        "version": "imprimes-2026-v1",
+        "empreinte": "pmnmdlfjeagebgipfldhbmgcpbmccdfnlooblieolgcdjmcpphmbgidkpchljpgh",
+        "statut": "modèle 2026, à revoir au millésime 2027 ; imprimé papier = support visuel, dépôt en ligne seulement ; une déclaration par bénéficiaire"
       },
       "raison": "due seulement si la société verse des intérêts de compte courant ou des dividendes en 2026 (calendrier)"
     },
@@ -286,7 +310,14 @@
       "sourceDit": "Actualité impots.gouv : 2777 télétransmise avec son paiement depuis l'espace professionnel (mode EFI) ou par un partenaire EDI",
       "echeances": [],
       "cases": {
-        "aEcrire": "pas de liste de cases de la 2777 en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "2777-SD"
+        ],
+        "nombre": 216,
+        "version": "imprimes-2026-v1",
+        "empreinte": "ifgggamadfladgdnikjldbkdmclfdmnhdkbojkknikfcnkfhbcnfibmaoogfepif",
+        "statut": "modèle 2026, à revoir au millésime 2027 ; aucun taux recopié (la seule notice parue est celle de 2024)"
       },
       "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
       "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'action 75 dans un autre lot) ; la ligne 2777 du calendrier vise les versements de 2027",
@@ -347,7 +378,14 @@
         "solde-is-2026"
       ],
       "cases": {
-        "aEcrire": "relevé de solde : pas de liste de cases en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "2572-SD"
+        ],
+        "nombre": 106,
+        "version": "imprimes-2026-v1",
+        "empreinte": "ejlmpgaolcbnbppfcpliifkhecolhnnkmceedakffdhgjpfnigomhjjonjfcgion",
+        "statut": "modèle 2026, à revoir au millésime 2027 ; lignes sans objet pour l'entité gardées, vides"
       }
     },
     {
@@ -383,7 +421,15 @@
         "das2-chelsy-2026"
       ],
       "cases": {
-        "aEcrire": "pas de liste de cases de la DAS2 en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "DAS2-T-SD",
+          "DAS2-I"
+        ],
+        "nombre": 36,
+        "version": "imprimes-2026-v1",
+        "empreinte": "mpanfedllbnogmkcihndbmddllgcipghjmcolenjpdmbhlpjhoapglanlocbnmpa",
+        "statut": "imprimé 01-2027 des sommes versées en 2026, à revérifier avant le dépôt ; DAS2-I : une série de cases par bénéficiaire"
       },
       "raison": "due seulement si le seuil de versements à un même bénéficiaire est dépassé en 2026 (calendrier)"
     },
@@ -398,7 +444,16 @@
         "ifu-chelsy-2026"
       ],
       "cases": {
-        "aEcrire": "pas de liste de cases de l'IFU en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "2561",
+          "2561 bis",
+          "2561 ter"
+        ],
+        "nombre": 216,
+        "version": "imprimes-2026-v1",
+        "empreinte": "pmnmdlfjeagebgipfldhbmgcpbmccdfnlooblieolgcdjmcpphmbgidkpchljpgh",
+        "statut": "modèle 2026, à revoir au millésime 2027 ; imprimé papier = support visuel, dépôt en ligne seulement ; une déclaration par bénéficiaire"
       },
       "raison": "due seulement si la société verse des intérêts de compte courant ou des dividendes en 2026 (calendrier)"
     },
@@ -411,7 +466,14 @@
       "sourceDit": "Actualité impots.gouv : 2777 télétransmise avec son paiement depuis l'espace professionnel (mode EFI) ou par un partenaire EDI",
       "echeances": [],
       "cases": {
-        "aEcrire": "pas de liste de cases de la 2777 en config"
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "2777-SD"
+        ],
+        "nombre": 216,
+        "version": "imprimes-2026-v1",
+        "empreinte": "ifgggamadfladgdnikjldbkdmclfdmnhdkbojkknikfcnkfhbcnfibmaoogfepif",
+        "statut": "modèle 2026, à revoir au millésime 2027 ; aucun taux recopié (la seule notice parue est celle de 2024)"
       },
       "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
       "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'action 75 dans un autre lot) ; la ligne 2777 du calendrier vise les versements de 2027",
@@ -455,7 +517,17 @@
         "revenus-2026"
       ],
       "cases": {
-        "aEcrire": "les cases des actions 40 et 41 (config/perso.json) mélangent 2042, 2044, DRI et 3916 de 2025 : liste par formulaire 2026 à écrire"
+        "fichier": "config/cases-2042.json",
+        "formulaires": [
+          "2042",
+          "2042 C",
+          "2042 C PRO",
+          "2042 RICI"
+        ],
+        "nombre": 1279,
+        "version": "cases-2042-2026-v1",
+        "empreinte": "nnedmfidimccincekkcjfnfbanegjdjcnchjejepdbejbgdimnflkclibkdakfai",
+        "statut": "modèle 2026 (revenus 2025), à revoir au millésime 2027 ; cases à code seulement ; 2044, DRI et 3916 : annexes hors de cette liste"
       }
     }
   ],

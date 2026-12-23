@@ -1,5 +1,5 @@
-// Lots 72c et 72d : essais qui vérifient de vrais montants (impôts perso, FCI et Chelsy). Ils tournent avec le vrai jeu (toujours en recette, où sa clé est
-// donnée) et sont sautés avec la raison sur le jeu inventé (tests/reglages-exemple/), comme les autres vraies données chiffrées.
+// Lots 72c à 72e : essais qui vérifient de vrais montants (impôts perso, FCI, Chelsy et LMNP). Ils tournent avec le vrai jeu (toujours en recette, où sa clé est
+// donnée) et sont sautés avec la raison sur le jeu inventé (tests/donnees-inventees/reglages/), comme les autres vraies données chiffrées.
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { jeuEmploye, garder, poser } from '../api/_prive.js';
@@ -17,8 +17,10 @@ function selonJeu(noms, quoi) {
 export const testVraisPerso = selonJeu(['perso.json'], 'vrais montants perso');
 /** `test`, sauté sur le jeu inventé de FCI ou de Chelsy (un seul suffit). */
 export const testVraisSocietes = selonJeu(['fci.json', 'chelsy.json'], 'vrais montants des sociétés');
+/** `test`, sauté sur le jeu inventé de LMNP ou de la base commune. */
+export const testVraisLmnp = selonJeu(['lmnp.json', 'commun.json'], 'vrais montants LMNP');
 /** `test`, sauté si un seul des jeux est inventé. */
-export const testVraisTous = selonJeu(['perso.json', 'fci.json', 'chelsy.json'], 'vrais montants perso et des sociétés');
+export const testVraisTous = selonJeu(['perso.json', 'fci.json', 'chelsy.json', 'lmnp.json', 'commun.json'], 'vrais montants perso, des sociétés et LMNP');
 
 /** Un fichier de config/ comme l'appli le lit. @param {string} nom @returns {any} */
 export const configLue = (nom) => garder(nom, poser(nom, JSON.parse(readFileSync(new URL('../config/' + nom, import.meta.url), 'utf8'))));

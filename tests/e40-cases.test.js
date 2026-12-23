@@ -1,6 +1,6 @@
 // Action 40 (23/12/2026, lot e40-1) : statut de chaque case de l'action 40 (compta/faits/cases40.js, jeu « cases40 »).
 // « Fini quand » partiel : chaque case de la liste et chaque bloc d'économie collaborative a un statut, 0 sans statut ;
-// 5NA, 5NY, 5NZ en attente de l'étape 29 (action 40 non cochée). Données INVENTÉES (dépôt public) : exercice 2031.
+// 5NA, 5NY en attente de l'étape 29 (action 40 non cochée). Données INVENTÉES (dépôt public) : exercice 2031.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statutsCases40, jeuCases40, ATTENTE_29 } from '../compta/faits/cases40.js';
@@ -10,7 +10,7 @@ import { jugerCases40 as robot } from '../compta/preuves/avis.mjs';
 import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
 
 const AN = 2031;
-const LISTE = ['1GB', '5NA', '5NY', '5NZ', '5GA', '5GB', '5GC', '5GD', '5GE', '5GF', '5GG', '5GH', '5GI', '5GJ', 'DSAE', 'DSEC', 'DSAA'];
+const LISTE = ['1GB', '5NA', '5NY', '5GA', '5GB', '5GC', '5GD', '5GE', '5GF', '5GG', '5GH', '5GI', '5GJ', 'DSAE', 'DSEC', 'DSAA'];
 const decl = (/** @type {Record<string, any>} */ cases, o = {}) => ({ lecture: { cases, fois: Object.fromEntries(Object.keys(cases).map((k) => [k, 1])), illisibles: [],
   eco: [{ raison: 'PLATEFORME A', brut: 100000, commissions: 15000, transactions: 3 }, { raison: 'PLATEFORME B', brut: 20000, commissions: 3000, transactions: 1 }, { raison: 'PLATEFORME A', brut: 5000, commissions: 500, transactions: 1 }], ...o } });
 const IMPRIMEES = { '1GB': 2000000, '5NA': 900000, '5GF': 300000, DSAA: 100000, DSAE: 'X', DSEC: 3000000 };
@@ -28,12 +28,13 @@ test('E40-1 : chaque case de la liste et chaque bloc imprimé a un statut, 0 san
   assert.doesNotMatch(de(r, '5GF').raison, /non imprimée/);
 });
 
-test('E40-2 : 5NA, 5NY, 5NZ à prouver « en attente de l\'étape 29 », même imprimées ; action 40 jamais finie', () => {
+test('E40-2 : 5NA, 5NY à prouver « en attente de l\'étape 29 », même imprimées ; action 40 jamais finie', () => {
   const { jeu } = jeuCases40(AN, { decl: decl(IMPRIMEES), statutbic: sb('oui'), connues: LISTE }, new Date('2026-01-01T00:00:00Z'));
   for (const k of ATTENTE_29) { const c = jeu[1].cases.find((/** @type {any} */ x) => x.case === k); assert.equal(c.statut, 'à prouver'); assert.match(c.raison, /en attente de l'étape 29/); }
-  assert.equal(jeu[1].compteurs.attente29, 3);
+  assert.equal(jeu[1].compteurs.attente29, 2);
   assert.equal(jeu[1].action40_finie, false);
-  assert.match(jeu[1].pas_finie, /5NA, 5NY et 5NZ/);
+  assert.match(jeu[1].pas_finie, /5NA et 5NY/); assert.doesNotMatch(jeu[1].pas_finie, /5NZ/);
+  assert.deepEqual(ATTENTE_29, ['5NA', '5NY']); // lot e40-3 : 5NZ absente des imprimés 2042 des revenus 2025
   assert.equal(jeu[1].compteurs.sans_statut, 0);
 });
 
@@ -105,14 +106,14 @@ test('E40-9 : jeux rangés → jeu « cases40 » écrit, 2e passage rien écrit 
   const perso = { papiersFiscaux: { declaration: { actions: { 40: LISTE } } } };
   const r1 = await rangerAvis(null, AN, {}, { sorte: 'cases40', faits, perso, maintenant: new Date('2026-01-01T01:00:00Z') });
   assert.equal(r1.ok, true); assert.equal(r1.deja, false); assert.ok(r1.ecrites > 0);
-  assert.equal(r1.cases, LISTE.length + 3); assert.equal(r1.justes, 1); assert.equal(r1.sansStatut, 0); assert.equal(r1.attente29, 3);
+  assert.equal(r1.cases, LISTE.length + 3); assert.equal(r1.justes, 1); assert.equal(r1.sansStatut, 0); assert.equal(r1.attente29, 2);
   const r2 = await jugerCases40(AN, { faits, perso, maintenant: new Date('2026-01-01T02:00:00Z') });
   assert.equal(r2.deja, true); assert.equal(r2.ecrites, 0);
   /** @type {string[]} */ const lignes = []; /** @type {string[]} */ const appels = [];
   const code = await robot(AN, async (/** @type {string} */ q) => { appels.push(q); return r1; }, (/** @type {string} */ l) => lignes.push(l));
   assert.equal(code, 0);
   assert.equal(appels[0], `op=avisfaits&an=${AN}&sorte=cases40`);
-  assert.match(lignes[0], /^Cases de l'action 40 2031 : 20 case\(s\) dont 3 bloc\(s\) d'économie collaborative \(0 juste\(s\) ; relevés DAC7 non lus\), 1 justes, 0 écarts, 19 à prouver \(dont 3 en attente de l'étape 29\), 0 sans statut/);
+  assert.match(lignes[0], /^Cases de l'action 40 2031 : 19 case\(s\) dont 3 bloc\(s\) d'économie collaborative \(0 juste\(s\) ; relevés DAC7 non lus\), 1 justes, 0 écarts, 18 à prouver \(dont 2 en attente de l'étape 29\), 0 sans statut/);
   assert.doesNotMatch(lignes[0], /€|\d{4,}(?!\b)|PLATEFORME/);
   assert.equal(await robot(AN, async () => ({ ok: false, erreur: 'x' }), () => {}), 1);
 });

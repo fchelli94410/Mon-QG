@@ -4,8 +4,14 @@ import fs from 'node:fs';
 import { destination, nomFichier, factureConnue, nomFacture, sujetCompta, COMPTABLE, DOSSIERS_COMPTA } from '../api/_lmnp_mails.js';
 import { recouperPlaquette, controleQuotesParts, recoupementsLMNP } from '../api/_lmnp_recoupements.js'; // 06/12 (L2, L8)
 import { LMNP as CONFIG_LMNP } from '../api/_config.js';
+import { jeuEmploye } from '../api/_prive.js';
 import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle, decisionsCorrigees, decisionValide, nonReconnus } from '../api/_lmnp.js';
 
+if (['lmnp.json', 'commun.json'].some((n) => jeuEmploye(n) !== 'vrai')) {
+  if (process.env.CI && process.env.QG_CLE_DONNEES_TEST) throw new Error('clé des données de test donnée, mais jeu inventé employé');
+  console.log('tests/lmnp.mjs : sautés, vrais montants LMNP absents sur ce poste (lancés en recette)');
+  process.exit(0);
+}
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
 const etats = (cs) => cs.map((c) => c.etat);

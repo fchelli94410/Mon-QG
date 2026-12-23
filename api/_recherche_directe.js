@@ -1,7 +1,7 @@
 // Recherche de l'outil « memoire » (lot mails-recherche-1, 23/12/2026) : les mails viennent d'Outlook en direct (api/_mails_direct.js),
 // complétés par la copie ; fiches, tâches, journal, relances, documents et discussions viennent de la base (chercher, inchangé).
 // Lecture seule. Personne d'autre ne s'en sert : attentes, relances, guichet et rendez-vous gardent chercher() jusqu'à leur propre lot.
-import { chercher, elementComplet, etatMemoire, lireMemoire, finDeJour, SOURCES, SOURCES_DEFAUT, coupe } from './_souvenirs.js';
+import { chercher, elementComplet, etatMemoire, lireMemoire, rechercheBase, finDeJour, SOURCES, SOURCES_DEFAUT, coupe } from './_souvenirs.js';
 import { lienPC } from './_outlookpc.js';
 import { DIT } from './_mails_texte.js';
 import * as D from './_mails_direct.js';
@@ -31,13 +31,15 @@ async function copieMails(mots, q, sources, depuis, jusqua, fin) {
     ...(mots.length ? ['or=' + encodeURIComponent(filtreMots(mots))] : [])];
   const l = (await lireMemoire(`qg_memoire?select=id,source,titre,personnes,quand,lien,meta,texte&${f.join('&')}&order=quand.desc.nullslast&limit=${COPIE_MAX}`, { signal })) || [];
   if (l.length || !mots.length) return { lignes: l.map((/** @type {any} */ r) => ({ ...r, extrait: D.extraitAutour(String(r.texte || ''), mots) ?? r.texte })), coupee: l.length >= COPIE_MAX, approchants: [] };
-  const proches = (await lireMemoire('rpc/qg_chercher', { method: 'POST', body: { q, sources, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: COPIE_MAX }, signal })) || [];
+  const proches = (await rechercheBase({ q, sources, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: COPIE_MAX }, signal)) || [];
   const vus = (/** @type {any} */ r) => { const t = D.nu(`${r.titre} ${r.personnes} ${r.extrait}`); return mots.every((m) => t.includes(D.nu(D.debutDe(m)))); };
-  return { lignes: proches.filter(vus), coupee: false, approchants: proches.filter((/** @type {any} */ r) => !vus(r)) };
+  return { lignes: proches.filter(vus), coupee: proches.length >= COPIE_MAX && proches.some(vus), // que des approchants : dit à part
+    approchants: proches.filter((/** @type {any} */ r) => !vus(r)) };
 }
 /** État de la mémoire, sans jamais retarder la réponse. @param {number} fin */
 export const etatVite = (fin) => D.avant(etatMemoire(), fin).catch(() => null);
-const lisible = (/** @type {any} */ d) => !d || (/^\d{4}-\d\d-\d\d(T|$)/.test(String(d)) && Number.isFinite(Date.parse(String(d)))); // « 12/05/2025 » serait lu 5 décembre
+// AAAA-MM-JJ, avec ou sans heure ; « 12/05/2025 » serait lu 5 décembre, « 2025-02-31 » début mars
+const lisible = (/** @type {any} */ d) => { const j = /^(\d{4}-\d\d-\d\d)(T|$)/.exec(String(d || '')), t = j ? Date.parse(j[1]) : NaN; return !d || (Number.isFinite(t) && new Date(t).toISOString().startsWith(/** @type {any} */ (j)[1]) && Number.isFinite(Date.parse(String(d)))); };
 const pc = (/** @type {any} */ r) => lienPC((r.meta && r.meta.mail_id) || r.lien);
 /** Même forme que chercher(). @param {any} r */
 const rendre = (r) => ({
@@ -64,7 +66,7 @@ export async function chercherDirect(question, { sources, depuis, jusqua, limite
   let complet = true;
   // Rien que des signes : ni Outlook ni la base (comme la base, qui ne trouve rien)
   const mots = D.motsDe(q);
-  if (q && !mots.length) return { resultats: [], complet: true, avertissement: null };
+  if (q && !mots.length) return { resultats: [], complet: false, avertissement: D.SANS_MOT };
   const pAutres = autres.length ? D.avant(chercher(q, { sources: autres, depuis, jusqua, limite: n }), fin).catch((e) => { complet = false; notes.push(`fiches, tâches et documents non lus (${raison(e)})`); return []; }) : Promise.resolve([]);
   const copie = copieMails(mots, q, mails, depuis, jusqua, fin); copie.catch(() => {}); // l'erreur est dite plus bas
   const finA = Math.min(fin, Date.now() + D.DUREE_MS);

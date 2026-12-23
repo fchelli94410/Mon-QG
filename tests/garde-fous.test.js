@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { controleCommun, BASE } from '../api/_commun.js';
 import { calculerChiffres } from '../api/_lmnp.js';
+import { configLue, testVraisLmnp } from './aide-reglages-prives.js';
 
 const RACINE = new URL('..', import.meta.url).pathname;
 const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -45,7 +46,7 @@ const registre2026 = () => {
   const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, k) => [c, r[k]]))); };
   return calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an: 2026 });
 };
-test('zéro écart : 2 centimes d’écart sans cause écrite sont signalés', () => {
+testVraisLmnp('zéro écart : 2 centimes d’écart sans cause écrite sont signalés', () => {
   const base = structuredClone(BASE);
   const id = 'loyer_bureau_sm_fci';
   const ou = base[id] || (base.flux && base.flux[id]);
@@ -59,8 +60,8 @@ test('zéro écart : un écart n’est accepté qu’avec sa cause écrite (conf
   const src = lire('api/_commun.js');
   assert.match(src, /ok: ecart === 0 \|\| !!explique/);
   assert.doesNotMatch(src, /Math\.abs\([^)]*\) <= \d/, 'aucune tolérance chiffrée dans le contrôle commun');
-  assert.ok(Array.isArray(JSON.parse(lire('config/commun.json')).ecartsExpliques));
-  for (const e of JSON.parse(lire('config/commun.json')).ecartsExpliques) assert.ok(e.cause && e.libelle && e.an && Number.isInteger(e.ecart), 'écart expliqué incomplet');
+  assert.ok(Array.isArray(configLue('commun.json').ecartsExpliques));
+  for (const e of configLue('commun.json').ecartsExpliques) assert.ok(e.cause && e.libelle && e.an && Number.isInteger(e.ecart), 'écart expliqué incomplet');
   assert.doesNotMatch(lire('api/_fci.js'), /Math\.abs\([^)]*\) <= \d/, 'FCI : le bilan doit tomber juste');
 });
 

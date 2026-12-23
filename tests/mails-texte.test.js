@@ -51,10 +51,10 @@ async function avecBase(f, refus = []) {
 }
 
 test('« Mémoire totale » ne remet pas le texte : synchro, mail envoyé, reprise d’une ligne refusée', async () => {
-  await avecBase(async (e) => { await ecrireRelie([ligneMail(mail('ar'), DOSSIERS)]); assert.equal(e.length, 1); assert.equal(e[0].texte, ''); assert.equal(e[0].meta.texte_retire, true); assert.equal(e[0].titre, 'Devis'); });
-  await avecBase(async (e) => { await reecrireRefus(); assert.deepEqual(e.map((x) => x.texte), ['', 'corps\nsuite']); }, [{ l: l('mail_recu', VIEUX), n: 1 }, { l: l('mail_recu', VIEUX, { id: 'mail:' + ID(2), meta: { garder_texte: true } }), n: 1 }]);
+  await avecBase(async (e) => { await ecrireRelie([{ ...ligneMail(mail('ar'), DOSSIERS), fiche_id: 'F1' }]); assert.equal(e.length, 1); assert.equal(e[0].texte, ''); assert.equal(e[0].meta.texte_retire, true); assert.equal(e[0].titre, 'Devis'); });
+  await avecBase(async (e) => { await reecrireRefus(); assert.deepEqual(e.map((x) => x.texte), ['', 'corps\nsuite']); }, [{ l: l('mail_recu', VIEUX, { fiche_id: 'F1' }), n: 1 }, { l: l('mail_recu', VIEUX, { id: 'mail:' + ID(2), meta: { garder_texte: true } }), n: 1 }]);
   const v = `${AN - 5}-06-01T00:00:00Z`;
-  await avecBase(async (e) => { await ecrire([l('mail_envoye', v), l('mail_envoye', VIEUX, { id: 'mail:' + ID(2) })]); assert.deepEqual(e.map((x) => x.texte), ['', 'corps\nsuite']); });
+  await avecBase(async (e) => { await ecrire([l('mail_envoye', v, { fiche_id: 'F1' }), l('mail_envoye', VIEUX, { id: 'mail:' + ID(2) })]); assert.deepEqual(e.map((x) => x.texte), ['', 'corps\nsuite']); });
   assert.match(String(apresEnvoi), /await ecrire\(\[l\]\)/); // même porte
   // deux écritures seulement : la porte commune, et le lien d'une fiche (sans texte)
   assert.deepEqual([...lire('api/_souvenirs.js').matchAll(/qg_memoire\?on_conflict=id&columns=([\w,]*)/g)].map((x) => x[1]), ['', 'id,source,fiche_id,lien_score']);

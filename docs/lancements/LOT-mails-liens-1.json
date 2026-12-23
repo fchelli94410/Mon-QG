@@ -1,0 +1,154 @@
+{
+ "lot": "mails-liens-1",
+ "demande": [
+  "Un mail trouvé dans Outlook par l'outil « memoire » montre son dossier lié, même si Outlook rend un autre identifiant que celui de la copie",
+  "Un mail ouvert en entier montre aussi son dossier lié, avec l'un ou l'autre identifiant",
+  "Remarques gardées de la relecture de mails-recherche-1 : repli de la copie plein dit « liste coupée », copie lente qui ne prive plus les mails de leur extrait, file de deux recherches respectée, question sans mot utilisable dite, 31 février refusé"
+ ],
+ "existant": "api/_mails_direct.js (liensDe, mailsOutlook, mailEntier, memeMail) et api/_recherche_directe.js (copieMails), en ligne depuis le 23/12/2026. Vu au contrôle en ligne : la recherche d'Outlook rend l'identifiant ordinaire (AAMk) malgré l'en-tête ImmutableId, la copie garde surtout l'identifiant fixe (AAkA), et la conversion est refusée à notre connexion. La conversation (meta.conv), l'heure et l'objet sont les mêmes des deux côtés.",
+ "preuve_de_fin": "Tests avec un Outlook simulé qui rend un autre identifiant que la copie ; puis en ligne, en lecture seule : un mail dont la copie est liée à un dossier, cherché par l'outil memoire, montre infos.fiche_id.",
+ "cas_reels": [
+  {
+   "cas": "Mail lié dans la copie sous l'identifiant fixe, rendu par Outlook sous l'identifiant ordinaire",
+   "attendu": "infos.fiche_id rendu : même conversation, même instant (comparé en temps, pas en texte), même titre exact, mêmes personnes et mêmes noms de pièces jointes",
+   "piege": false
+  },
+  {
+   "cas": "Même identifiant des deux côtés",
+   "attendu": "infos.fiche_id rendu, comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Deux mails de la même seconde et du même objet, d'expéditeurs différents",
+   "attendu": "chacun son lien, jamais celui de l'autre",
+   "piege": true
+  },
+  {
+   "cas": "Deux mails de la même seconde dans une autre conversation, ou objet différent",
+   "attendu": "aucun lien donné",
+   "piege": true
+  },
+  {
+   "cas": "Copie sans conversation ou mail sans conversation, identifiants différents",
+   "attendu": "aucun lien donné, jamais deviné",
+   "piege": true
+  },
+  {
+   "cas": "Mail envoyé, heure d'envoi différente de l'heure de réception",
+   "attendu": "comparé sur la même heure que la copie (envoi pour un envoyé)",
+   "piege": true
+  },
+  {
+   "cas": "Mail lié mais absent des résultats d'Outlook, rendu par la copie",
+   "attendu": "lien rendu par identifiant, comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Copie qui n'a que le repli habituel, avec 50 lignes ou plus",
+   "attendu": "complet = faux et « liste coupée »",
+   "piege": true
+  },
+  {
+   "cas": "Même message gardé deux fois dans la copie (deux identifiants), un seul exemplaire lié, textes identiques et présents",
+   "attendu": "le dossier est rendu : c'est le même message",
+   "piege": true
+  },
+  {
+   "cas": "Deux messages d'un robot à la même seconde, même objet et même expéditeur, un seul lié",
+   "attendu": "aucun lien pour l'autre : dès que la copie contient plusieurs lignes de même clé, le lien n'est donné que si toutes sont liées au même dossier, ou si leurs textes sont présents, non vides et identiques ; texte retiré = doute = aucun lien",
+   "piege": true
+  },
+  {
+   "cas": "Identifiant exact présent dans la copie, avec ou sans lien",
+   "attendu": "l'identifiant exact gagne toujours : son lien, ou aucun lien s'il n'en a pas ; prudent : même si un double de ce message est lié ailleurs",
+   "piege": true
+  },
+  {
+   "cas": "Lignes de même clé liées à deux dossiers différents",
+   "attendu": "aucun lien",
+   "piege": true
+  },
+  {
+   "cas": "Expéditeur sans adresse lisible, titre vide ou heure absente, identifiants différents",
+   "attendu": "aucun lien, jamais deviné",
+   "piege": true
+  },
+  {
+   "cas": "Mail entier : ancien identifiant retrouvé par objet et minute, ou copie de secours",
+   "attendu": "le lien de la ligne de copie demandée est rendu dans les deux chemins",
+   "piege": false
+  },
+  {
+   "cas": "Mail entier, liens non lus",
+   "attendu": "mail rendu, « lien avec le dossier non lu » dans l'avertissement ; lecture du lien coupée par la même échéance",
+   "piege": true
+  },
+  {
+   "cas": "Base lente : la copie répond tard",
+   "attendu": "Outlook a trouvé : copie attendue jusqu'à 4 secondes avant l'échéance d'Outlook, puis textes et extraits lus ; Outlook n'a rien trouvé : attendue jusqu'à l'échéance ; copie déjà prête : toujours prise ; pas reçue : « copie non recoupée »",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs recherches habituelles en même temps sur le même serveur",
+   "attendu": "jamais plus de deux à la fois, même file que les autres ; une recherche dont l'échéance est passée pendant l'attente de son tour ne part pas et ne garde pas de place",
+   "piege": true
+  },
+  {
+   "cas": "Question faite d'un émoji ou d'une seule lettre",
+   "attendu": "complet = faux, « question sans mot utilisable », aucun appel à Outlook ni à la base ; les fiches et tâches demandées en même temps ne sont pas cherchées non plus, et la réponse le dit",
+   "piege": true
+  },
+  {
+   "cas": "Dates « 2025-02-31 », « 2025-02-31T10:00:00Z », « 2025-04-31 », 29 février d'une année non bissextile",
+   "attendu": "refusées comme date illisible ; 29/02/2024 et une heure avec décalage (+02:00) restent acceptés",
+   "piege": true
+  },
+  {
+   "cas": "Deux mails d'Outlook de même clé, un seul déjà copié",
+   "attendu": "aucun lien pour les deux ; mail entier ouvert seul : son texte est comparé à celui de la copie s'il est présent des deux côtés, différent = aucun lien",
+   "piege": true
+  },
+  {
+   "cas": "Pièces jointes ou texte non lus dans Outlook",
+   "attendu": "inconnus, jamais pris pour « aucune pièce » : aucun lien si l'identifiant diffère",
+   "piege": true
+  },
+  {
+   "cas": "Cinquante mails demandés",
+   "attendu": "liens lus par paquets de 25, chacun avec les identifiants et les heures de ses mails ; un paquet raté = liens dits non lus",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Liens non lus en recherche : mails rendus avec « liens avec les dossiers non lus ». Chaque requête (25 mails au plus) lit à la fois les identifiants exacts et les lignes de même heure ; un paquet raté, ou plus de 200 lignes rendues = liens dits non lus.",
+  "service_sature": "Une requête de liens par paquet de 25 mails, sur les index de la clé et de la date, coupée à 8 secondes et par l'échéance, dans la recherche comme pour un mail entier ; dépassée : mail rendu sans lien, dit.",
+  "donnee_absente": "Mail jamais lié, ou copie plus gardée : pas de fiche_id, sans avertissement, comme aujourd'hui."
+ },
+ "avis_avant_code": {
+  "relecteur": "a3b60e99d6c8d61c1",
+  "verdict": "pro",
+  "avis": "Premier avis (a173efa173c977b42) : non, 2 manques graves (deux messages distincts d'un robot à la même seconde ; lignes non liées non lues) et 6 moyens, tous repris dans les cas. Second avis : pro, sans manque grave ; ses quatre précisions sont ajoutées (deux mails d'Outlook pour une seule copie, paquets de 25, identifiant exact prudent, pièces non lues)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot mails-recherche-1 en ligne et contrôlé le 23/12/2026 à 13 h 35 ; défaut du lien vu à ce contrôle."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_mails_direct.js, api/_recherche_directe.js et leur test ne sont touchés par aucun lot en recette le 23/12/2026 ; dans api/_souvenirs.js, seule la file des recherches (rechercheBase) reçoit un signal d'arrêt et une échéance, sans effet pour ses appelants actuels."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "meta.conv est présent dans toutes les copies de mails (compté en base le 23/12) ; index sur la date existant ; aucun nouvel accès."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lecture seule. Mauvais dossier montré : évité en exigeant conversation, instant, titre exact, personnes et pièces jointes identiques, et aucun doute entre plusieurs lignes. Aucune écriture du lien."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée écrite ni effacée."
+  }
+ }
+}

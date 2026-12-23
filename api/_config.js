@@ -137,7 +137,7 @@ function charger(fichier, verifier) {
   const c = compiler(lire(fichier), fichier);
   const e = verifier ? verifier(c) : [];
   if (e.length) throw new Error('Configuration invalide : ' + e.join(' ; '));
-  return c;
+  return garder(fichier, c);
 }
 /** T13 (07/12/2026) : qui est l'utilisateur (prénom, présentation, cabinet) : config/profil.json, jamais écrit dans le code. */
 export function verifierProfil(c) {
@@ -230,7 +230,7 @@ export const societeDuCompte = (t) => SOCIETES_TENUES.find((x) => new RegExp(`^$
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js
 const chiffres = (fichier) => garder(fichier, compiler(lire(fichier), fichier));
 /** @typedef {'annee2025' | 'estimation' | 'liasse' | 'societe'} BlocsPrives */
-/** @type {typeof import('../config/commun.json')} */
+/** @type {Omit<typeof import('../config/commun.json'), 'base' | 'ecartsExpliques'> & { base: any, ecartsExpliques: any[] }} base et écarts : jeu privé (étape 72) */
 export const COMMUN = chiffres('commun.json');
 /** @type {Omit<typeof import('../config/fci.json'), BlocsPrives> & Record<BlocsPrives, any>} blocs null dans config/ : jeu privé (étape 72) */
 export const FCI = chiffres('fci.json');

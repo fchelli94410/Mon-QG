@@ -4,7 +4,8 @@
 // des plateformes (compta/faits/dac7.js), lus par api/_compta_faits_cases40.js.
 // « juste » seulement si deux preuves lues concordent ; sinon « écart » (preuves lues et différentes) ou « à prouver » avec la
 // pièce qui manque. 0 case sans statut. Aucun montant, nom ou plateforme dans ce fichier.
-//   5NA 5NY 5NZ : en attente de l'étape 29 (résultat de la location meublée de l'exercice) : l'action 40 n'est pas finie sans eux.
+//   5NA 5NY : en attente de l'étape 29 (résultat de la location meublée de l'exercice) : l'action 40 n'est pas finie sans eux.
+//     Lot e40-3 : pas de 5NZ, absente des imprimés 2042 des revenus 2025 (2042 C PRO : déficit « cas général » en 5NY).
 //   5GA … 5GJ : déficit antérieur, 5GA = exercice - 10 … 5GJ = exercice - 1 (brochure 2042-C-PRO) ; jugé avec l'imputation (étape 29).
 //   DSAE : coche d'affiliation aux indépendants. Le jeu « statutbic » ne juge que la voie du loueur (CSS art. L611-1, 6°) ;
 //     la coche vaut aussi pour le gérant majoritaire (voie non jugée). Donc : « oui » + cochée = juste ; « oui » sans coche = écart ;
@@ -13,8 +14,8 @@
 //     dividendes soumise à cotisations).
 import { cleJeu, cleFin } from '../../api/_faits.js';
 
-export const VERSION_CASES40 = 'cases40-v2';
-export const ATTENTE_29 = ['5NA', '5NY', '5NZ'];
+export const VERSION_CASES40 = 'cases40-v3';
+export const ATTENTE_29 = ['5NA', '5NY'];
 const DEFICITS = ['5GA', '5GB', '5GC', '5GD', '5GE', '5GF', '5GG', '5GH', '5GI', '5GJ'];
 const RAISONS = {
   '1GB': 'net imposable de chaque société versante non lu (bulletin, attestation de la société ou DSN) ; le net versé en banque n\'est pas le net imposable ; CSG non déductible à ajouter, non prouvée',
@@ -119,14 +120,14 @@ export function statutsEco(eco, illisibles, dac7) {
 }
 
 /**
- * Jeu « cases40 ». Fini quand (action 40) : chaque case a un statut, 0 sans statut, et 5NA, 5NY, 5NZ ont leur source finale.
+ * Jeu « cases40 ». Fini quand (action 40) : chaque case a un statut, 0 sans statut, et 5NA, 5NY ont leur source finale.
  * @param {number} an @param {Parameters<typeof statutsCases40>[1]} e @param {Date} maintenant
  */
 export function jeuCases40(an, e, maintenant) {
   const { cases, raison } = statutsCases40(an, e);
   const n = (/** @type {string} */ s) => cases.filter((x) => x.statut === s).length;
   const contenu = {
-    regle: 'action 40 : chaque case de la liste et chaque bloc « économie collaborative » imprimé a un statut ; bloc juste si brut = contrepartie + commissions + taxes du relevé DAC7 et commissions et transactions égales ; DSAE juste seulement si l\'affiliation des loueurs (jeu « statutbic ») est « oui » et la case cochée ; le reste à prouver avec la pièce manquante ; 5NA, 5NY, 5NZ en attente de l\'étape 29',
+    regle: 'action 40 : chaque case de la liste et chaque bloc « économie collaborative » imprimé a un statut ; bloc juste si brut = contrepartie + commissions + taxes du relevé DAC7 et commissions et transactions égales ; DSAE juste seulement si l\'affiliation des loueurs (jeu « statutbic ») est « oui » et la case cochée ; le reste à prouver avec la pièce manquante ; 5NA, 5NY en attente de l\'étape 29',
     version_code: VERSION_CASES40,
     sources: { declaration: !!(e.decl && e.decl.lecture), statutbic: e.statutbic ? e.statutbic.cle : null, dac7: e.dac7 ? e.dac7.totaux : null },
     // pièces DAC7 lues (api/_compta_pieces_nuits.js) : un fichier inchangé n'est pas retéléchargé au passage suivant
@@ -135,7 +136,7 @@ export function jeuCases40(an, e, maintenant) {
     compteurs: { cases: cases.length, justes: n('juste'), ecarts: n('écart'), a_prouver: raison ? 1 : n('à prouver'), sans_statut: cases.filter((x) => !x.statut).length,
       attente29: cases.filter((x) => ATTENTE_29.includes(x.case)).length, eco: cases.filter((x) => /^eco /.test(x.case)).length, eco_justes: cases.filter((x) => /^eco /.test(x.case) && x.statut === 'juste').length },
     action40_finie: false,
-    pas_finie: '5NA, 5NY et 5NZ en attente de l\'étape 29 (source finale)',
+    pas_finie: '5NA et 5NY en attente de l\'étape 29 (source finale)',
     complet: !raison && cases.length > 0 && cases.every((x) => x.statut === 'juste')
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu('cases40', an, contenu), contenu]);
