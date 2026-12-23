@@ -21,7 +21,7 @@ Hors périmètre, jamais modifiés : les fichiers compta (`api/_lmnp*`, `api/_co
 1. **On garde ce qui existe** : le même écran, la même base, Outlook pour les mails et l'agenda, les mêmes robots.
    Rien de nouveau à payer, aucune nouvelle table : 3 colonnes ajoutées (§ 2).
 2. **Ta journée en Thaïlande** (choix proposé, § 3) : Mon QG garde le jour de Paris, mais les robots passent aussi à
-   7 h et 10 h heure de Thaïlande. Ton matin là-bas commence donc avec les relances cherchées et les brouillons prêts.
+   7 h et 10 h heure de Thaïlande. Ton matin là-bas commence donc avec les réponses déjà cherchées et les relances dues dans la journée.
    Seule différence : entre minuit et 6 h en Thaïlande, Mon QG est encore « hier ». Les heures des rendez-vous que tu
    dictes suivront l'heure de ton téléphone (aujourd'hui, « 15 h » dicté en Thaïlande devient 15 h à Paris).
 3. **Les relances ne dépendent plus de Notion** : les choses attendues passent dans la base, en 8 étapes sûres avec
