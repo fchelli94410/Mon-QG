@@ -7,6 +7,7 @@ import { donnee, testDonnees } from './donnees-lues.js';
 import { FCI, CHELSY } from '../api/_config.js';
 import { estimerAnnee as estFci } from '../api/_fci.js';
 import { estimerAnnee as estChelsy, reporterDeficits } from '../api/_chelsy.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 
 const bal = (cfg) => cfg.liasse.annees['2025'].balance;
 const ouverture = (cfg) => bal(cfg).map((x) => ({ num: x.num, lib: x.lib, solde: x.ouverture }));
@@ -14,7 +15,7 @@ const solde = (b, n) => (b.find((x) => x.num === n) || { solde: 0 }).solde;
 
 const testD = testDonnees('releves-chelsy-2026/', 'releves-fci-2026/');
 
-test('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 31/12/2025)', () => {
+testVraisSocietes('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 31/12/2025)', () => {
   // FCI : bénéfice 2024 de 33 954,90 € tout en autres réserves (réserve légale déjà à 10 % du capital)
   const f = affecter(ouverture(FCI));
   assert.equal(f.resultat, 33954.9);
@@ -30,7 +31,7 @@ test('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 
   assert.match(c.points[0].detail, /99\.85 € dus/);
 });
 
-test('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) au report à nouveau débiteur', () => {
+testVraisSocietes('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) au report à nouveau débiteur', () => {
   const r = aNouveaux(bal(FCI), { an: 2026 });
   assert.deepEqual(r.erreurs, []);
   assert.equal(Math.round(r.affectation.resultat), FCI.annee2025.resultat);

@@ -7,6 +7,7 @@ import { parseFEC } from '../api/_fec.js';
 import { liasseIS, balanceVersComptes, liasseSociete, classer } from '../api/_liasse_is.js';
 import { FCI, CHELSY, LIASSE_IS } from '../api/_config.js';
 import { donnee, testDonnees } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('chelsy-fec-2024.txt');
 
 const pris = (o, cles) => Object.fromEntries(cles.map((k) => [k, o[k]]));
@@ -27,7 +28,7 @@ testD('Chelsy 2024 : FEC Fideliance → liasse déposée (plaquette 2024, pages 
   assert.deepEqual(l.d2572, { impot: 853, reductions: [], reductionsImputees: 0, reductionsReportees: 0, acomptes: 0, solde: 853 });
 });
 
-test('Chelsy 2025 : soldes du grand livre → liasse déposée (bilan 2025, pages 19 à 32)', () => {
+testVraisSocietes('Chelsy 2025 : soldes du grand livre → liasse déposée (bilan 2025, pages 19 à 32)', () => {
   const y = CHELSY.liasse.annees['2025'];
   const l = liasseIS(balanceVersComptes(y.balance), { fiscal: y.fiscal, societe: CHELSY.societe });
   assert.deepEqual(l.erreurs, []); tousOk(l);
@@ -46,7 +47,7 @@ test('Chelsy 2025 : soldes du grand livre → liasse déposée (bilan 2025, page
   assert.equal(l.f.associes[0].parts, 199); assert.equal(l.g.length, 3);
 });
 
-test('FCI 2025 : soldes du grand livre → liasse déposée (bilan 2025, pages 20 à 32)', () => {
+testVraisSocietes('FCI 2025 : soldes du grand livre → liasse déposée (bilan 2025, pages 20 à 32)', () => {
   const y = FCI.liasse.annees['2025'];
   const l = liasseIS(balanceVersComptes(y.balance), { fiscal: y.fiscal, societe: FCI.societe });
   assert.deepEqual(l.erreurs, []); tousOk(l);

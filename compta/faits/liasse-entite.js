@@ -15,7 +15,7 @@ import { casesValeurAjoutee, centimesValeurAjoutee, horsRegleValeurAjoutee } fro
 const req = createRequire(import.meta.url);
 const DEP = req('../../config/liasse-dependances.json');
 
-export const VERSION_LIASSE_ENTITE = 'liasse-entite-18'; // 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
+export const VERSION_LIASSE_ENTITE = 'liasse-entite-19'; // 19 : résultat fiscal 312, 314, 352, 354, 370, 372 calculé (chelsy-rf-formules) ; 18 : montant de la plaquette repris à part, champ repris_depose (FCI-repris-depose-1, statuts inchangés) ; 17 : comptes de chaque case (e48-calc, aucun statut ni montant changé) ; 16 : lignes sci-n sur la ligne 28 de la 2072, motif du PV en sci-n1 (chelsyC2-rf28) ; 15 : impôt nul établi par borne haute du résultat fiscal (chelsyC2-isb) ; 14 : conditions PME capital libéré et détention (C2-FG1b-1) ; 13 : résultat avant IS comparé à la plaquette (C2-37f) ; 12 : effectifs du 2033-E à zéro prouvé (C2-2c6) ; 2 : lignes des corrections fiscales (lot C2-2b3a) ; 3 : don et impôt (2b3b-1) ; 4 : montant 330/350 (2b3b-2) ; 5 : réduction mécénat lue (C2-3a1) ; 6 : cause possible 350, sortie impot (C2-3a2) ; 7 : 2033-C I-II, 2033-D I-A (C2-2c1) ; 8 : 2033-E valeur ajoutée (C2-2d1) ; 9 : 2033-C III, 2033-D I-B à zéro prouvé (C2-2c2) ; 10 : cases une à une à zéro prouvé (C2-2c3) ; 11 : cases du dirigeant (C2-2c4)
 export const STATUTS_R1 = ['juste', 'a-prouver', 'ecart', 'erreur-cabinet', 'illisible'];
 /** lot FCI-repris-depose-1 : source du montant repris de la plaquette (jamais une preuve ; l'accusé de dépôt n'est pas lu) */
 export const SOURCE_REPRIS_DEPOSE = 'repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve';
@@ -321,6 +321,9 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
       cases[id] = { ...x, appli, statut: 'a-prouver', raison: [...new Set(r)].join(' ; '), cause: null };
     }
   }
+  // lot chelsy-rf-formules : résultat fiscal du cadre B (après les corrections fiscales, avant la reprise de la plaquette)
+  const rf = resultatFiscal(cases, global);
+  for (const id of Object.keys(rf)) cases[id] = rf[id];
   // lot FCI-repris-depose-1 : avec le réglage liasse_repris seulement, chaque case porte à part le montant imprimé de la plaquette
   // (après les corrections fiscales) ; statut, raison et compteur des justes inchangés ; jamais 0 déduit, jamais une preuve
   let repris = /** @type {number | null} */ (null);
@@ -350,6 +353,40 @@ export function casesEntite({ an, cfg, journal, liasse, regles, corrections, jur
   const resultat_avant_is = resultatAvantIsPlaquette(cases, journal);
   const impot = statutImpot(cases, cfg, journal, conditionsPme({ cases, jur, journal }), borne);
   return { version: VERSION_LIASSE_ENTITE, resultat_avant_is, controles, causes_globales: [...new Set(global)], cases, compteur, impot, ...(corrections ? { corrections: corrections.lignes } : {}), a_prouver_plaquette: liasse ? [...(liasse.a_prouver || [])] : ['plaquette de l\'exercice absente'] };
+}
+
+const RF = /** @type {[string, { signe?: 'positif' | 'negatif', plus?: string[], moins?: string[] }][]} */ (Object.entries(DEP.resultat_fiscal || {}).filter(([k]) => !k.startsWith('_')));
+/**
+ * Lot chelsy-rf-formules : cases 2033-B 312, 314, 352, 354, 370, 372 calculées dans l'ordre de config/liasse-dependances.json ›
+ * resultat_fiscal (sources dans son « _source » : imprimé 2033-B-SD, notice 2033-NOT-SD). Montant = plus − moins (« positif » :
+ * max(0, ·), « negatif » : max(0, −·)) seulement si toutes les entrées ont un montant ; sinon null, jamais 0. Statut : « à prouver »
+ * tant qu'une cause globale existe ou qu'une entrée n'est pas « juste » ; sinon comparé à la plaquette (juste, ecart, illisible).
+ * Fonction pure : rend une copie des cases ; une case de sortie absente de la liste est ignorée.
+ * @param {Record<string, any>} cases @param {string[]} global
+ */
+export function resultatFiscal(cases, global) {
+  /** @type {Record<string, any>} */ const out = { ...cases };
+  for (const [id, d] of RF) {
+    const x = out[id];
+    if (!x) continue;
+    const entrees = [...(d.plus || []).map((e) => [e, 1]), ...(d.moins || []).map((e) => [e, -1])];
+    /** @type {string[]} */ const r = [...global];
+    let somme = /** @type {number | null} */ (0);
+    for (const [e, s] of /** @type {[string, number][]} */ (entrees)) {
+      const y = out[e];
+      if (!y) { r.push(`${e} absente de la liste des cases`); somme = null; continue; }
+      if (y.statut !== 'juste') r.push(`dépend de ${e} à prouver`);
+      if (!Number.isInteger(y.appli)) somme = null; else if (somme !== null) somme += s * y.appli;
+    }
+    let appli = somme === null ? null : d.signe === 'positif' ? Math.max(0, somme) : d.signe === 'negatif' ? Math.max(0, -somme) : somme;
+    if (appli !== null && appli < 0) { r.push('résultat négatif : déficits imputés ou reportés supérieurs au résultat, incohérent'); appli = null; }
+    const base = { ...x, appli, cause: null };
+    if (r.length) out[id] = { ...base, statut: 'a-prouver', raison: [...new Set(r)].join(' ; ') };
+    else if (!Number.isInteger(x.imprime)) out[id] = { ...base, statut: 'illisible', raison: 'case de la plaquette non lue : non comparée' };
+    else if (appli === x.imprime) out[id] = { ...base, statut: 'juste', raison: null };
+    else out[id] = { ...base, statut: 'ecart', raison: `appli ${appli} €, plaquette ${x.imprime} € : écart sans cause écrite` };
+  }
+  return out;
 }
 
 /**

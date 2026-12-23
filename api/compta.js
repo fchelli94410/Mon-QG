@@ -45,6 +45,7 @@
 //   POST ?op=cacherobot                lot « robot incrémental » : mémoire du robot « Classement » (api/_compta_cache_robot.js, schéma fermé) :
 //                                      { mode: 'lire', genre, cles } → valeurs rangées ; { mode: 'ecrire', genre, entrees } → comptes seulement
 //   GET, POST ?op=archive              lot 74a-archive : copies de sécurité des pièces notées de l'exercice (api/_compta_archive.js)
+//   POST ?op=recherchepapier           lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js), schéma fermé
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
 
@@ -78,7 +79,7 @@ export default async function handler(req, res) {
     // lot 9.1 : op permise au seul workflow appelant (api/_compta_acces.js, table complète testée), avant OneDrive, Outlook et la base
     const { opAutorisee, ACCES_COMPTA } = await import('./_compta_acces.js');
     if (!Object.hasOwn(ACCES_COMPTA, String(op))) return send(res, 400, { ok: false, erreur: 'op inconnue' });
-    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot' });
+    if (!opAutorisee(op, String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'op réservée à un autre robot', code: 'refuse' });
     if (op === 'gardecompta') {
       // lot 9.1 : garde compta, lecture seule ; schéma fermé contrôlé avant l'envoi ; erreur = code seul, jamais le message (F-4)
       const { repondreGarde } = await import('./_compta_garde.js');
@@ -116,6 +117,12 @@ export default async function handler(req, res) {
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
       const { repondreCacheRobot } = await import('./_compta_cache_robot.js');
       return send(res, 200, await repondreCacheRobot(await corps(req)));
+    }
+    if (op === 'recherchepapier' && req.method === 'POST') {
+      // lot SJ-2b : résultat final de la recherche des papiers, rangé pour l'écran « Justificatifs manquants » ; comptes et codes seulement
+      if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, code: 'refuse' });
+      const { rangerRecherche } = await import('./_compta_recherche.js');
+      return send(res, 200, await rangerRecherche(await corps(req)));
     }
     const { jetonServeur } = await import('./_tri.js');
     if (op === 'archive') {

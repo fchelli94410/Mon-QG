@@ -2,8 +2,8 @@
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js'; // lot C2-2b2b-2 : nombre de cases dans la description de chercher_base
 import {
   notion, withRetry, jetonServeur, MOI_MAIL, createDraft, listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons,
-  joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher,
-  elementComplet, etatMemoire, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
+  joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercherDirect,
+  lireDirect, etatVite, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
   marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach, sel
 } from './_outils_aides.js';
 
@@ -21,6 +21,8 @@ const TYPES_JOURNAL = ['Décision', 'Activité', 'Coach'];
 const OBJECTIF_RETIRE = 'Type refusé : le journal n’accepte que Décision, Activité ou Coach (le type « Objectif » n’existe plus) ; note une Activité (ce qui vient d’être fait) ou une Décision (ce qui vient d’être décidé).';
 const SOC_DECISIONS = IDS_SOCIETES.map((id) => `« ${id}: <quoi> »`).join(' ou ');
 const TVA_IDS = IDS_SOCIETES.filter((id) => { const c = /** @type {any} */ (chiffresSociete(id)); return !!(c && c.tva && c.tva.assujettie === true); });
+/** « complet » ne vaut que pour Outlook : la copie des mails effacés d'Outlook n'est jamais garantie fouillée à fond (point à prouver du lot mails-recherche-1). */
+const PORTEE = "« complet » vaut pour les mails encore dans Outlook. Un mail effacé pour de bon d'Outlook peut manquer, même si Mon QG en garde une copie (date, nom de fichier ou numéro collé mal lus) : ne dis jamais qu'il n'a pas existé.";
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
 export function avecConsigneChiffres(r) {
   if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
@@ -576,8 +578,8 @@ export const OUTILS = [
   },
   {
     name: 'memoire',
-    title: 'Mémoire totale (tout retrouver en 1 s)',
-    description: "Cherche en une seconde dans la mémoire de Mon QG : mails reçus et envoyés, fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
+    title: 'Mémoire totale (tout retrouver)',
+    description: "Cherche dans la mémoire de Mon QG : mails reçus et envoyés (lus directement dans Outlook, corbeille comprise), fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
     inputSchema: { type: 'object', properties: {
       question: { type: 'string', description: "Mots à chercher (ex. « facture eau studio », « résiliation box internet », « trajet gare »). Vide = les plus récents d'abord (avec sources / depuis)." },
       sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },
@@ -594,17 +596,21 @@ export const OUTILS = [
       if (a.id) {
         const id = String(a.id);
         if (id.startsWith('discussion:')) { const d = await discussionComplete(id.slice(11)); if (d) return d; }
-        const e = await elementComplet(id);
-        return e ? { ...e, ...((e.meta || {}).texte_retire ? { consigne: DIT } : {}) } : { introuvable: true, id };
+        const e = await lireDirect(id);
+        if (e && e.invalide) return { identifiant_invalide: true, id };
+        return e ? { ...e, ...((e.meta || {}).texte_retire && !e.avertissement ? { consigne: DIT } : {}) } : { introuvable: true, id };
       }
       // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
-      const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);
-      waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {})); // la mémoire se rafraîchit en arrière-plan
+      // lot mails-recherche-1 : 25 s au plus pour toute la réponse ; la mise à jour en arrière-plan n'a que le temps qui reste (60 s par appel)
+      const debut = Date.now(), [r, etat] = await Promise.all([chercherDirect(a.question, { ...a, fin: debut + 25000 }), etatVite(debut + 25000)]), { resultats } = r;
+      const reste = Math.min(40000, 55000 - (Date.now() - debut));
+      if (reste > 5000) waitUntil(synchroniser({ budgetMs: reste }).catch(() => {}));
       return {
-        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
+        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, complet: r.complet, portee: PORTEE, ...(r.avertissement ? { avertissement: r.avertissement } : {}), duree_ms: Date.now() - debut, resultats, memoire: etat,
         consigne: resultats.length
-          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web). " + DIT
-          : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4. " + DIT
+          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)." + (r.complet ? '' : ' Liste incomplète (voir avertissement) : ne dis jamais « c’est tout » ni « il n’y a rien d’autre ».')
+          : !r.complet ? 'Non vérifié : la recherche est INCOMPLÈTE (voir avertissement). Ne conclus pas « aucun mail » : réessaie, ou dis « mails non vérifiés » avec la raison.'
+            : "Rien avec ces mots dans Outlook, ni parmi ce que Mon QG a retrouvé dans sa copie (un mail effacé pour de bon peut manquer) : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
       };
     }
   },

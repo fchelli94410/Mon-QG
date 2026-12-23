@@ -176,6 +176,7 @@ async function main() {
   console.log(`mémoire du robot : ${SANS_CACHE ? 'ignorée (--sans-cache, tout est relu)' : 'lue en base'} ; version de lecture ${versions.lecture}, version des requêtes ${versions.fouille}`);
   const outilsPJ = { pdf: lirePdfJoint, image: ocrImage, xls: lireXls, doc: lireDoc, msg: lireMsg };
   const ep = await etapePieces({ an: AN, attendues, inter, appel: appli, cache, versions, lecteurs: { pdf: lirePdf, pj: (o, ext) => lirePieceJointe(o, ext, outilsPJ) } });
+  if (ep.recherche && !ep.recherche.ok) { bloquants++; console.log(`ÉCART recherche des papiers non rangée en base (${ep.recherche.code})`); } // lot SJ-2b
   // lot A-3b-2 : une ligne « pièce » ni reliée par une règle écrite, ni « à prouver » avec une raison de la liste fermée = bloquant ;
   // liste des pièces indisponible = bloquant aussi (relecture, MOYEN 1)
   for (const m of ecartsJugePieces(ep, attendues.length)) { bloquants++; console.log(`ÉCART juge des pièces : ${m}`); }

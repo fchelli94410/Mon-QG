@@ -1,0 +1,179 @@
+{
+ "lot": "SJ-2c",
+ "objet": "Route de lecture de l'écran « Valider sans justificatif » : dépenses à trancher, recherche effectuée, décisions et totaux",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "aadebc2259ab9726a, af263f2c318ef3af7, puis a80ebe5b74b255e08",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "e63061769953145484cbbf3435c932e403184072",
+ "relu": "67ce9f5eee10f4c3ef99268fa621f205aa8bdd0f",
+ "rapport": "docs/lots/LOT-SJ-2c-relecture.md",
+ "rapport_sha256": "9e2a4b0f8ada695e4f6fb347a517eb48a4dc81f0029c01cb5631139fa5130adc",
+ "regles_comptables": [
+  "lmnp-sans-justificatif"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans",
+    "fait": false,
+    "raison": "Pas encore : l'utilisateur ne peut rien valider tant que l'enregistrement (SJ-2d) et l'écran (SJ-3) ne sont pas en ligne"
+   },
+   {
+    "demande": "Ce lot : l'écran « Justificatifs manquants » reçoit sa liste, dépense par dépense, avec la recherche effectuée ; lecture seule",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « tout est à jour : une dépense sans facture, recherche finie, natures permises, totaux et limites » ; « lecture ratée, jeu « classement » compris : 503 en mots fixes ; autre erreur : 500 ; aucune écriture ; journal du serveur sans montant ni libellé »"
+   },
+   {
+    "demande": "Hors de ce lot : enregistrer, annuler et terminer (SJ-2d), l'écran lui-même (SJ-3), regrouper les paiements pareils (lot à part, plus tard)",
+    "fait": false,
+    "raison": "Hors de ce lot par la fiche : enregistrer et annuler = SJ-2d ; écran = SJ-3 ; regroupement = lot à part"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Dépense sans facture, mails finis sans rien, documents tous lus",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « tout est à jour : une dépense sans facture, recherche finie, natures permises, totaux et limites »"
+   },
+   {
+    "cas": "Douze paiements pareils, ou deux contrats au même prix",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « douze paiements pareils : douze lignes, jamais réunies ; ordre : tranchables, puis montant, puis date »"
+   },
+   {
+    "cas": "Mail au même montant trouvé par le robot",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « mails : trouvé même si la fouille est coupée ; fenêtre ouverte ou fouille coupée = pas finie, jamais « rien » »"
+   },
+   {
+    "cas": "Fouille finie mais fenêtre des mails encore ouverte",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « mails : trouvé même si la fouille est coupée ; fenêtre ouverte ou fouille coupée = pas finie, jamais « rien » »"
+   },
+   {
+    "cas": "Un dossier de documents illisible ou une page blanche",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « documents : dossier non lu ou page blanche = pas tous lus, mails gardés à part ; même montant ailleurs = possible »"
+   },
+   {
+    "cas": "Même montant dans un document au nom sans date, ou d'un marchand non reconnu",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « documents : dossier non lu ou page blanche = pas tous lus, mails gardés à part ; même montant ailleurs = possible »"
+   },
+   {
+    "cas": "Aucun résultat de recherche en base, ou ligne changée depuis",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « recherche absente, d'une autre forme, ou ligne changée depuis : pas faite pour les deux, sans date »"
+   },
+   {
+    "cas": "Remboursement possible, papier possible, achat de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « refus : remboursement possible, impôt, logement à part privée, plafond ; aucune nature sans compte »"
+   },
+   {
+    "cas": "Impôt, prêt, logement à part privée, montant déjà en charge",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « refus : remboursement possible, impôt, logement à part privée, plafond ; aucune nature sans compte »"
+   },
+   {
+    "cas": "Montant au-dessus du plafond",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « refus : remboursement possible, impôt, logement à part privée, plafond ; aucune nature sans compte »"
+   },
+   {
+    "cas": "Décision rangée mais pas encore calculée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « décision rangée pas encore calculée : choix-a-calculer, pas-calculee, totaux tus ; après calcul tout revient »"
+   },
+   {
+    "cas": "Décision comptée, pas comptée, refusée (facture retrouvée)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « décision comptée, pas comptée, refusée : lue dans le journal ; sortie de la liste »"
+   },
+   {
+    "cas": "Banque, liens ou classement refaits après le calcul du journal",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « entrées refaites depuis le calcul : a-recalculer, aucune dépense ni total, décisions visibles »"
+   },
+   {
+    "cas": "Verdicts absents au calcul et à la lecture",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « verdicts absents au calcul et à la lecture : absent n'est pas égal à absent »"
+   },
+   {
+    "cas": "Nouvelle version du code en ligne avant le passage de nuit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « entrées refaites depuis le calcul : a-recalculer, aucune dépense ni total, décisions visibles »"
+   },
+   {
+    "cas": "Année sans journal (2026 aujourd'hui) ou journal en erreur",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « pas de journal, journal en erreur, réglages absents : code, jamais « rien à trancher » ; décisions encore visibles »"
+   },
+   {
+    "cas": "Aucune dépense à trancher, tout est à jour",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « rien à trancher : liste vide, à jour, totaux rendus »"
+   },
+   {
+    "cas": "Réglages d'une autre personne sans bloc sans_justificatif",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « pas de journal, journal en erreur, réglages absents : code, jamais « rien à trancher » ; décisions encore visibles »"
+   },
+   {
+    "cas": "Personne non connectée, session de lecture du robot, autre méthode que GET",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « accès : non connecté 401, robot de lecture 403, autre méthode 405, année illisible 400 ; rien lu en base »"
+   },
+   {
+    "cas": "Année illisible",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « accès : non connecté 401, robot de lecture 403, autre méthode 405, année illisible 400 ; rien lu en base »"
+   },
+   {
+    "cas": "Facture d'une société au même montant : le robot n'a rien trouvé dans les dossiers des biens, le juge des pièces dit papier possible",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « facture d'une société citée par le juge des pièces : possible, jamais « rien », même pour une ligne à un autre code ; verdict absent ou double = pas tous lus »"
+   },
+   {
+    "cas": "Réglages changés (nature, plafond, part privée) sans nouvelle version du code",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « entrées refaites depuis le calcul : a-recalculer, aucune dépense ni total, décisions visibles »"
+   },
+   {
+    "cas": "Décisions illisibles, donc journal rangé en erreur",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « décisions illisibles : dites en premier, decisions null, jamais une liste vide »"
+   },
+   {
+    "cas": "Journal calculé mais banque non contrôlée, ligne illisible, ou somme qui ne tombe pas juste",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « totaux non sûrs : dépenses et décisions rendues avec leur état, charges et attente tues »"
+   },
+   {
+    "cas": "Achat de carte de l'année d'avant ou à la date illisible, avec une facture de société au même montant",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « facture d'une société citée par le juge des pièces : possible, jamais « rien », même pour une ligne à un autre code ; verdict absent ou double = pas tous lus »"
+   },
+   {
+    "cas": "Plateformes, gérants, conciergerie ou fin d'année en erreur ou refusés pendant le calcul",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « totaux non sûrs : dépenses et décisions rendues avec leur état, charges et attente tues » ; « toute raison du journal est rangée d'un côté : une raison nouvelle doit être jugée ici »"
+   },
+   {
+    "cas": "Plateformes ou gérants incomplets",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-3.test.js : « totaux non sûrs : dépenses et décisions rendues avec leur état, charges et attente tues » ; « toute raison du journal est rangée d'un côté : une raison nouvelle doit être jugée ici »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-3.test.js : « recherche absente, d'une autre forme, ou ligne changée depuis : pas faite pour les deux, sans date » ; « décisions illisibles : dites en premier, decisions null, jamais une liste vide » ; « accès : non connecté 401, robot de lecture 403, autre méthode 405, année illisible 400 ; rien lu en base »",
+   "service_sature": "tests/sans-justificatif-3.test.js : « lecture ratée, jeu « classement » compris : 503 en mots fixes ; autre erreur : 500 ; aucune écriture ; journal du serveur sans montant ni libellé »",
+   "donnee_absente": "tests/sans-justificatif-3.test.js : « pas de journal, journal en erreur, réglages absents : code, jamais « rien à trancher » ; décisions encore visibles » ; « entrées refaites depuis le calcul : a-recalculer, aucune dépense ni total, décisions visibles »"
+  },
+  "tests": "npm test sur ff657a0 (fusion avec la recette) : 8 522 tests, 8 321 réussis, 0 échec, 201 sautés comme avant ; syntaxe, tsc et eslint propres",
+  "retour_arriere": "git revert ; lecture seule, rien à défaire en base",
+  "controle_en_ligne": "après le passage de nuit, connecté en lecture : pour 2025, dépenses rendues + décisions dont la ligne est examinée = lignes examinées du journal ; charges = classe 6 de la balance ; aucune écriture en base"
+ }
+}

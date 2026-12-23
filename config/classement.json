@@ -91,6 +91,8 @@
    "comptes": [
     "164120"
    ],
+   "delai_retard_jours": 7,
+   "delai_retard_source": "Lot A77m : délai maximal d'un paiement de reste d'échéance (débit « solde retard » après la date imprimée, journal-prets.js), réglage prudent ; somme au centime toujours exigée ; au-delà, l'échéance reste à prouver",
    "refFec": "\\b\\d{5}19\\b|COURBEVOIE 19\\b"
   },
   {
@@ -107,6 +109,8 @@
    "comptes": [
     "164110"
    ],
+   "compte_differes": "164810",
+   "compte_differes_source": "Lot A77m : intérêts différés du report imprimés hors du restant dû sur le tableau (colonne des différés) : sous-compte 1648 « Intérêts courus sur emprunts auprès des établissements de crédit » (PCG 2025) propre au prêt, jamais le 164 ni le 164800 des intérêts courus de fin d'année",
    "refFec": "LE_HAVRE_LCL"
   },
   {
@@ -115,6 +119,8 @@
    "comptes": [
     "164130"
    ],
+   "compte_differes": "164830",
+   "compte_differes_source": "Lot A77m : intérêts différés imprimés hors du restant dû sur le tableau : sous-compte 1648 propre au prêt (PCG 2025), jamais le 164 ni le 164800 des intérêts courus de fin d'année",
    "refFec": "\\bLCL_[A-Z0-9]+\\b"
   },
   {

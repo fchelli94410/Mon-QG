@@ -14,6 +14,7 @@ import { RACINE, MOTS_FIXES, motsDesReglages, plier } from './_valeurs_en_dur.mj
 
 const CONNUS = path.join(RACINE, 'tests', 'autre-personne.connues.json');
 const ANNEE_TEST = 2027;
+const PRIVE = '_prive_genere.json'; // écrit par tests/syntaxe.sh
 
 /** Remplacements des valeurs de Franck par des valeurs neutres, dans les VALEURS des réglages (jamais les clés). */
 function remplacements() {
@@ -48,6 +49,9 @@ function copie(transformer) {
     const p = path.join(d, 'config', f);
     writeFileSync(p, JSON.stringify(transformer(JSON.parse(readFileSync(p, 'utf8')), f), null, 1));
   }
+  // étape 72 : les réglages privés, posés sur config/ par api/_prive.js, sont aussi des réglages : une autre personne a les siens
+  const prive = path.join(d, 'api', PRIVE);
+  writeFileSync(prive, JSON.stringify(transformer(JSON.parse(readFileSync(prive, 'utf8')), PRIVE)));
   return d;
 }
 
@@ -99,6 +103,7 @@ let resultat;
 test('T13 : autre personne en 2027 : aucune nouvelle valeur de Franck dans ce que le code fournit', { timeout: 300000 }, (t) => {
   const R = remplacements();
   for (const f of readdirSync(path.join(RACINE, 'config')).filter((x) => x.endsWith('.json'))) lesCles(JSON.parse(readFileSync(path.join(RACINE, 'config', f), 'utf8')));
+  lesCles(JSON.parse(readFileSync(path.join(RACINE, 'api', PRIVE), 'utf8')));
   const d = copie((j) => neutraliser(j, R));
   try { resultat = lancer(d); } finally { rmSync(d, { recursive: true, force: true }); }
   const f = fuites(resultat);

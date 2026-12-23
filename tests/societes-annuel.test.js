@@ -12,6 +12,7 @@ import { suiviAnnuel, tachesAnnuelles } from '../api/_societes_annuel.js';
 import { comptaTenue } from '../api/_ecritures.js';
 import { liasseSociete } from '../api/_liasse_is.js';
 import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('releves-fci-2026/');
 
 const E = (num, date, lignes, o = {}) => ({ journal: o.journal || 'OD', journalLib: 'Opérations diverses', num, date, piece: o.piece ?? `P-${num}`, lib: o.lib || 'Écriture', lignes });
@@ -215,7 +216,7 @@ test('S7 : liquidation de décembre passée en janvier N+1 : écart sur le net �
   assert.match(r.points.find((p) => /à vérifier/.test(p.titre)).detail, /janvier/);
 });
 
-test('S7 : périodicité inconnue ou période manquante = à compléter ; montant illisible = refusé', () => {
+testVraisSocietes('S7 : périodicité inconnue ou période manquante = à compléter ; montant illisible = refusé', () => {
   const sansLue = { 2024: FCI.tva.periodiciteLue['2024'] }; // 08/12 : périodicité 2026 de Franck retirée pour simuler une année sans source
   const p = rapprocherTVA({ ...FCI, tva: { ...FCI.tva, periodicite: null, periodiciteLue: sansLue } }, fecTVA(), decl, { an: 2026 });
   assert.equal(p.etat, 'a_completer', 'une période « 2026 » sans formulaire lu ne prouve pas une CA12 : périodicité jamais devinée');
@@ -295,7 +296,7 @@ testD('S1 : relevé sans nom de fichier → pièce « à vérifier » et point �
   assert.ok(t.points.some((p) => /sans nom de fichier/.test(p.titre)));
 });
 
-test('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du 04/06/2026 = comptes (perte 41 421,75 € en autres réserves)', async () => {
+testVraisSocietes('rejeu 2025 (08/12) : affectation FCI 2025 lue dans la décision signée du 04/06/2026 = comptes (perte en autres réserves)', async () => {
   const { balanceVersComptes } = await import('../api/_liasse_is.js');
   const r = liasseSociete(FCI, 2025, null);
   const comptes = balanceVersComptes(FCI.liasse.annees['2025'].balance).comptes;
@@ -322,7 +323,7 @@ test('affectation lue : résultat différent des comptes, résultat absent ou so
   assert.ok(notee.erreurs.some((e) => /différente de la décision signée/.test(e)), 'mais la contradiction est dite');
 });
 
-test('relecture (08/12) : l’à-nouveau 2026 de FCI suit la décision signée 2025 (perte en autres réserves, pas en report à nouveau)', async () => {
+testVraisSocietes('relecture (08/12) : l’à-nouveau 2026 de FCI suit la décision signée 2025 (perte en autres réserves, pas en report à nouveau)', async () => {
   const { decisionOuverture, aNouveaux } = await import('../api/_ecritures.js');
   assert.equal(decisionOuverture(FCI, 2026).reste, '106800');
   const { affecter } = await import('../api/_ecritures.js');
