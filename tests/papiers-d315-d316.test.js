@@ -61,7 +61,7 @@ test('D316 : remboursement d’une commande = même n°, même compte, même mon
 testVraisPointage('D315 : rachat d’assurance-vie prouvé par l’avis d’opération rangé : pas une recette LMNP', () => {
   // référence du contrat : lue dans la règle privée (lot 52a)
   const contrat = configLue('pointage.json').entrees.horsLmnp.map((x) => /motif: (\d{26})sogec/.exec(x[0].re)).find(Boolean)[1];
-  const a = credit(`VIR RECU 0000000000S / DE: SOGECAP / MOTIF: ${contrat}SOGEC / REF: ${contrat}SOGEC`, 24982.98, 'Société Générale', '2026-07-08');
+  const a = credit(`VIR RECU 0000000000S / DE: SOGECAP / MOTIF: ${contrat}SOGEC / REF: ${contrat}SOGEC`, 1234.56, 'Société Générale', '2026-07-08'); // inventé
   const b = credit('VIR RECU 1111 / DE: SOGECAP / MOTIF: 99999999999999999999999999SOGEC', 500, 'Société Générale', '2026-07-09');
   const r = jugerEntreesLMNP({ entrees: [a, b], recettes: [], decisions: {} });
   const l = (x) => r.lignes.find((y) => y.cle === x.cle);
