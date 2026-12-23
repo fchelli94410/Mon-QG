@@ -1,0 +1,86 @@
+{
+  "lot": "e65-tva",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agents indépendants a98ef236f59cebbf0 (pro sur 96e08e4) et a035ac968b4e8bc57 (contenu de 7672a8c vérifié, empreintes git identiques, voir le rapport)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "df7f70b99e985b64cea8f643db28fb2b5322a514",
+  "relu": "7672a8cef8c7a0b9a626ce95481aeac7af210cd1",
+  "rapport": "docs/lots/LOT-e65-tva-relecture.md",
+  "rapport_sha256": "1f86bf43febd957744dfcb5aea471f10de690bb0d093f61f13db3d9c4a384eac",
+  "regles_comptables": "aucune : liste des cases de l'imprimé recopiée et recomptée, aucun calcul de TVA ni montant",
+  "fin": {
+    "points": [
+      {
+        "demande": "Enchaîne tout de suite sur ce qui manque pour la finir : la liste des cases LMNP, puis TVA, puis le branchement au robot (sans rallumer un robot suspendu : le fil sécurité donne le feu vert). Même méthode : cas listés et relus avant le code.",
+        "fait": true,
+        "preuve": "liste LMNP (lot e65-lmnp), TVA (ce lot), branchement au robot (lot e65-branche, même envoi) ; le robot n'est ni lancé ni rallumé"
+      },
+      {
+        "demande": "Les deux PDF de la CA3 sont maintenant visibles en ligne dans 00 - Claude/imprimes-officiels. Tu peux coder la liste TVA.",
+        "fait": true,
+        "preuve": "config/ca3-cases.json lu dans l'imprimé 2026 de 00 - Claude/imprimes-officiels, relu case par case"
+      },
+      {
+        "demande": "Ce lot : la liste des cases de l'imprimé 3310-CA3-SD de 2026 dans un fichier config/ca3-cases.json recompté par un test bloquant, citée par config/mesures-2026.json pour la CA3 de FCI (et de Chelsy, application à confirmer) ; aucun calcul de TVA, aucun branchement au robot",
+        "fait": true,
+        "preuve": "config/ca3-cases.json, tests/ca3-cases.test.js, mesures-2026 FCI|CA3 et CHELSY|CA3 ; compta/faits/ca3-entite.js pas touché"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "FCI, CA3 du 4e trimestre 2026 déposée en janvier 2027 (ligne tva-fci-2027) : imprimé de 2026",
+        "fait": true,
+        "preuve": "config/mesures-2026.json FCI|CA3 : config/ca3-cases.json, 136 cases, version et empreinte recomptées (tests/mesures-2026.test.js), statut « à revérifier à la parution de l'imprimé 2027 »"
+      },
+      {
+        "cas": "Chelsy : assujettissement à la TVA à confirmer au SIE",
+        "fait": true,
+        "preuve": "CHELSY|CA3 : même liste citée ; application « à confirmer », raison et sansEcheance gardées, aucune échéance ajoutée"
+      },
+      {
+        "cas": "Lignes sans code sur l'imprimé (16, 23, 22A, X4, Y4, Z4, « dont », crédit constaté de l'accise)",
+        "fait": true,
+        "preuve": "19 cases à code null (15 et 21 « dont », 16, 22A, 23, 8 crédits constatés, X4, Y4, Z4), compte figé par CA3-2 ; note de la notice sur les cases remplies d'office"
+      },
+      {
+        "cas": "Ligne de TVA brute à deux colonnes (base hors taxe et taxe due) sous un seul code",
+        "fait": true,
+        "preuve": "22 lignes de TVA brute en base et taxe sous un même code ; CA3-3 refuse un code partagé hors de ce couple"
+      },
+      {
+        "cas": "Cases réservées à l'administration (pénalités 9005, 9006, 9007) et zone paiement, date, signature",
+        "fait": true,
+        "preuve": "exclus écrits dans config/ca3-cases.json (identification, période, paiement, correspondance, administration 9005 à 9007) ; CA3-1"
+      },
+      {
+        "cas": "Lignes sans objet pour FCI (DOM, Corse, produits pétroliers, accise sur les énergies, groupe TVA)",
+        "fait": true,
+        "preuve": "lignes DOM, Corse, pétroliers, accise, groupe gardées ; statut de mesures-2026 le dit"
+      },
+      {
+        "cas": "Nouvel imprimé CA3 en 2027 (lignes ajoutées ou renumérotées, comme chaque année)",
+        "fait": true,
+        "preuve": "millésime 2026 et version figés par CA3-1 ; empreinte ligne|colonne|code dans mesures-2026 : un changement fait échouer le test"
+      },
+      {
+        "cas": "Annexe 3310-A (ligne 29, taxes assimilées) et LMNP (TVA autoliquidée sur les commissions Booking)",
+        "fait": true,
+        "preuve": "ligne 29 dans la liste ; annexe 3310-A et LMNP hors lot, comme prévu"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "CA3-1 refuse toute suite de 5 chiffres dans le fichier ; relectures : ni nom ni montant"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "case sans ligne ou colonne, identifiant en double, code faux ou partagé hors base/taxe : échec nommé (CA3-3) ; JSON illisible : échec sans nommer le fichier (FAIBLE de la relecture)",
+      "service_sature": "sans objet : aucun appel réseau",
+      "donnee_absente": "imprimé d'une autre année : liste au millésime 2026 avec statut ; nombre ou empreinte faux : échec nommé"
+    },
+    "tests": "TZ=Europe/Paris npm test (en cours pendant l'écriture de 96e08e4) : 7 268 tests, 0 échec ; relancés sur 7672a8c : ca3-cases, mesures-2026, inventaire, index : 0 échec ; la recette relance tout",
+    "retour_arriere": "git revert des commits 96e08e4 et 7672a8c",
+    "controle_en_ligne": "rien à l'écran : config et test ; après mise en ligne, relancer node --test tests/ca3-cases.test.js tests/mesures-2026.test.js sur main"
+  }
+}

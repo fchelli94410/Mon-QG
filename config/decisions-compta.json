@@ -277,6 +277,19 @@
       "relecteur": "agent a02de06b622933a6a",
       "rapport": "docs/lots/LOT-A27c-relecture.md",
       "auteur": "fil Claude « Finir déficits, statut et 2031 LMNP »"
+    },
+    {
+      "id": "lmnp-zero-cabinet",
+      "date": "2026-12-23",
+      "choix": "Une case de la liasse à 0 dont les comptes n'ont aucune écriture ni à-nouveau au FEC, ou aucun compte, n'est connue à 0 que par la comptabilité du cabinet : c'est un élément d'origine interne, qui ne prouve pas seul la clôture. Statut « lu-cabinet », jamais « prouvée », tant qu'une source indépendante (relevés, pièces, papiers du gérant) ne dit pas 0. Le bilan d'ouverture repris de l'an dernier prouve l'ouverture, pas la clôture.",
+      "source": "NEP 500 § 6 (arrêté du 19 juillet 2006) ; PCG art. 112-2",
+      "date_texte": "2006-07-19",
+      "passage": "« les éléments collectés d'origine externe sont plus fiables que ceux d'origine interne »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a01d65f4808a054e3",
+      "rapport": "docs/lots/LOT-A22a-relecture.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
     }
   ]
 }

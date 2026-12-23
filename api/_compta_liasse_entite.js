@@ -11,6 +11,7 @@ import { LIASSE_IS } from './_config.js';
 import { correctionsFiscales } from '../compta/faits/corrections-fiscales.js';
 import { borneIs } from '../compta/faits/is-bornes.js';
 import { arrondiEuro } from '../compta/preuves/liasse.js';
+import { controleFormat, texteFormat } from '../compta/faits/liasse-format.js';
 
 /**
  * @param {number} an @param {string} entite
@@ -36,12 +37,14 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   // lot chelsyC2-isb : borne haute du résultat fiscal (impôt nul établi) ; seulement si un réglage od.is_bornes existe
   const borne = cfg.od && cfg.od.is_bornes ? borneIs({ an, cfg, journal, sci: sc && sc.valeur ? sc.valeur : null, sciCle: sc ? sc.cle : null }) : null;
   const r = casesEntite({ an, cfg, journal, liasse: lue ? lv : null, regles: LIASSE_IS, corrections, jur: ju && ju.valeur ? ju.valeur : null, borne });
+  // lot e65-branche : chaque case de la liste du millésime an+1 présente avec un statut (format seulement, jamais une preuve)
+  const format = controleFormat({ cases: r.cases }, an);
   const aProuverPlaquette = lv && !lue && Array.isArray(lv.a_prouver) && lv.a_prouver.length ? [...lv.a_prouver] : r.a_prouver_plaquette;
   const contenu = {
     regle: 'cases de la liasse IS calculées depuis la balance du journal de l\'entité (casesEntite), comparées à la plaquette du cabinet (à comparer, jamais une preuve) ; statuts juste, a-prouver, ecart, erreur-cabinet, illisible',
     version_code: VERSION_LIASSE_ENTITE, entite: E, sources: { journal: jo ? jo.cle : null, liasse: li ? li.cle : null, jur: ju ? ju.cle : null, ...(corrections && cfg.od && cfg.od.sci ? { sci: sc ? sc.cle : null } : {}) },
     controles: r.controles, causes_globales: r.causes_globales, cases: r.cases, compteur: r.compteur, a_prouver_plaquette: aProuverPlaquette,
-    ...(r.corrections ? { corrections: r.corrections } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is
+    ...(r.corrections ? { corrections: r.corrections } : {}), impot: r.impot, resultat_avant_is: r.resultat_avant_is, format
   };
   const mot = `liasse-appli-${e}`;
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
@@ -51,7 +54,7 @@ export async function rangerLiasseEntite(an, entite, d = {}) {
   const p = r.compteur.par_statut;
   return {
     ok: true, deja, total: Object.keys(r.cases).length, justes: r.compteur.justes, a_prouver: p['a-prouver'], ecarts: p.ecart, illisibles: p.illisible,
-    sans_cause: r.compteur.sans_cause, causes_globales: r.causes_globales.length, journal: !!journal, plaquette: lue, ecrites
+    sans_cause: r.compteur.sans_cause, causes_globales: r.causes_globales.length, journal: !!journal, plaquette: lue, ecrites, format: texteFormat(format)
   };
 }
 

@@ -67,6 +67,8 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   if (!l.ok) { log(`::error::liasse appli ${entite} ${an} : ${sansChiffre(l.erreur)}`); return 1; }
   const on = (/** @type {boolean} */ x) => (x ? 'oui' : 'non');
   log(`liasse appli ${entite} ${an} : ${l.justes} justes sur ${l.total}, ${l.a_prouver} à prouver, ${l.ecarts} écart(s) (${l.sans_cause} sans cause), ${l.illisibles} illisible(s), ${l.causes_globales} cause(s) globale(s), journal ${on(l.journal)}, plaquette ${on(l.plaquette)}${l.deja ? ' (inchangé)' : ''}`);
+  // lot e65-branche : ligne à part, seulement si l'appli rend le contrôle de format (serveur à jour) ; jamais bloquante
+  if (typeof l.format === 'string') log(l.format === 'ok' ? `liasse appli ${entite} ${an} : format ok` : `::warning::liasse appli ${entite} ${an} : format : ${sansChiffre(l.format)}`);
   return c;
 }
 
