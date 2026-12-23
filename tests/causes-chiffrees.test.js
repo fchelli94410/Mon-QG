@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { jouer } from './aide-robots.js';
 
-const RACINE = new URL('../', import.meta.url).pathname, PRIVE = 'TEXTE-PRIVE-DE-LA-BASE', JETON = 'jeton-valable';
+const RACINE = new URL('../', import.meta.url).pathname, PRIVE = 'TEXTE-PRIVE-DE-LA-BASE', JETON = 'jeton-valable', OIDC = 'ACTIONS_ID_TOKEN_REQUEST_'; // variables données par GitHub Actions
 const dossier = () => mkdtempSync(join(tmpdir(), 'causes-'));
 const gardes = (/** @type {string} */ d) => (existsSync(join(d, 'qg-causes')) ? readdirSync(join(d, 'qg-causes')).sort() : []);
 const lus = (/** @type {string} */ d) => gardes(d).map((f) => readFileSync(join(d, 'qg-causes', f), 'utf8'));
@@ -22,7 +22,7 @@ F=''; P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1)
 case "$*" in *"https://jeton"*) cat ${b}/jeton > "$F"; echo -n 200; exit 0;; esac
 cat ${b}/corps > "$F"; echo -n ${http}; exit ${curl}\n`); chmodSync(join(b, 'curl'), 0o755);
   const p = spawn('bash', [join(RACINE, 'scripts/lire-qg.sh'), ...args, '--data-urlencode', 'op=garde', '--data-urlencode', 'quoi=essai', '--data-urlencode', 'message=ARGUMENT-PRIVE'], {
-    env: { ...process.env, PATH: `${b}:${process.env.PATH}`, LIRE_PAUSE: '0', QG_CAUSES: '1', RUNNER_TEMP: d, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'demande', ...env } });
+    env: { ...process.env, PATH: `${b}:${process.env.PATH}`, LIRE_PAUSE: '0', QG_CAUSES: '1', RUNNER_TEMP: d, [OIDC + 'URL']: 'https://jeton', [OIDC + 'TOKEN']: 'demande', ...env } });
   p.stdin.end(entree); let sortie = '', erreur = '';
   p.stdout.on('data', (x) => { sortie += x; }); p.stderr.on('data', (x) => { erreur += x; });
   return new Promise((ok) => p.on('close', (code) => ok({ d, code, sortie, erreur })));
@@ -128,6 +128,7 @@ test('tout job qui appelle la reprise partagée, directement ou par Node, garde 
   let n = 0;
   for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
     const y = readFileSync(join(RACINE, '.github/workflows', f), 'utf8');
+    assert.ok(!y.split('\n').some((l) => !/^\s*#/.test(l) && l.includes('qg-causes')), f + ' : seule l’action touche au dossier des causes');
     if (Object.hasOwn(SANS, f)) { assert.ok(!y.includes('QG_CAUSES'), f); continue; }
     for (const job of y.slice(y.indexOf('\njobs:\n')).split(/\n(?= {2}[\w-]+:\n)/).slice(1)) {
       const ici = `${f} ${job.slice(0, 20).trim()}`, code = job.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
@@ -141,7 +142,6 @@ test('tout job qui appelle la reprise partagée, directement ou par Node, garde 
       const partielle = etapes.includes('sparse-checkout'); if (partielle) for (const d of ['scripts', 'config', '.github/actions']) assert.ok(new RegExp(`\\n {12}${d.replace('.', '\\.')}\\n`).test(etapes), `${ici} : ${d} copié`);
       assert.ok(!/--allowedTools[^\n]*(Bash|Write|Edit)/.test(etapes), ici + ' : pas d’agent qui puisse écrire avant le chiffrement');
     }
-    assert.ok(!/path:[^\n]*qg-causes/.test(y), f + ' : seule l’action envoie les causes');
   }
   assert.equal(n, 19);
 });

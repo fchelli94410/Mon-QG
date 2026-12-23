@@ -68,7 +68,7 @@ for (( i = 1; i <= ESSAIS; i++ )); do
     if [ "$SORTIE" = 0 ] && [ "$CODE" = 200 ] && jq -e 'type == "object" or type == "array"' "$R" > /dev/null 2>&1; then
       if [ "$MODE" = une-fois ] || [ "$i" -ge "$ESSAIS" ] || ! reste \
         || ! jq -e 'type == "object" and .ok == false and ((.message // .erreur // "") | tostring | test("indisponible"))' "$R" > /dev/null 2>&1; then
-        [ "$PARTI" = 0 ] || [ "$MODE" = lecture ] || echo "::warning::${QUOI}: réussi après un essai raté en route ; ce que cet essai a dit est perdu" >&2
+        [ "$PARTI" = 0 ] || [ "$MODE" = lecture ] || echo "::warning::${QUOI}: réussi après un essai raté en route ; la réponse de cet essai n'a pas servi au robot" >&2
         cat "$R"; [ "$EXIGER" = 0 ] || jq -e '.ok == true' "$R" > /dev/null 2>&1 || { echo "${QUOI}: Mon QG a répondu, mais pas « ok: true »" >&2; exit 1; }
         exit 0
       fi
