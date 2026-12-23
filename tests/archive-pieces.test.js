@@ -378,3 +378,15 @@ test('74b-12 : un identifiant de jeu qui n\'est pas un fichier n\'est jamais dem
   const r = await passage(depot); assert.equal(r.code, 1); assert.match(r.journal, /original introuvable 1/);
   assert.ok(!od.appels.some((a) => a.includes('sci-1')));
 });
+test('74b-13 : original modifié puis relu : nouvelle copie faite, ancienne gardée mais ni relue ni comptée ; passage vert', async () => {
+  const od = fauxOneDrive(); od.ajouter('A0000000001', 'x'); od.ajouter('B0000000001', 'version 1');
+  const depot = await base([{ id: 'A0000000001', texte: 'x' }]);
+  await jeux(depot, { docs: [{ texte: 'version 1', id: 'B0000000001' }], jeux: [['r1', { docs: [cite('version 1')] }, 1]] });
+  assert.equal((await passage(depot)).code, 0);
+  od.f.get('B0000000001').octets = Buffer.from('version 2');
+  await jeux(depot, { docs: [{ texte: 'version 2', id: 'B0000000001' }], jeux: [['r1', { docs: [cite('version 2')] }, 4]] });
+  const ancienne = od.copies().find((c) => c.nom.includes(sha('version 1'))); od.appels.length = 0;
+  const r = await passage(depot); assert.equal(r.code, 0, r.journal);
+  assert.match(r.journal, /copies relues justes 2 sur 2, 0 écart/); assert.equal(od.copies().length, 3);
+  assert.ok(!od.appels.includes(`GET https://faux.sharepoint.com/${ancienne.id}`), 'ancienne copie non relue');
+});
