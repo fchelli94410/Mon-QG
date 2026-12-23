@@ -11,7 +11,9 @@ import { jouer, yml } from './aide-robots.js';
 import { journalT6, mesurerT6 } from '../robots/t6.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname, T = 'TEMOINPRIVE';
-const FAITS = ['bilan-nuit', 'controles-nuit', 'memoire', 'surveillance', 'tri-mails'];
+const FAITS = ['bilan-nuit', 'controles-nuit', 'memoire', 'pieces', 'surveillance', 'tri-mails'];
+// lot journaux-pieces-2 : l'étape qui lit les fichiers, pas encore corrigée ; le robot reste coupé jusque-là
+const PAS_FAITES = ['Lire les fichiers sans fiche'];
 /** @param {string} filtre @param {any} entree */
 const publier = (filtre, entree) => {
   const r = spawnSync('bash', ['scripts/public.sh', filtre], { cwd: RACINE, encoding: 'utf8', input: typeof entree === 'string' ? entree : JSON.stringify(entree) });
@@ -67,14 +69,15 @@ test('noms d’étapes : liste fermée ; tous les noms écrits dans la partie 1 
 });
 
 /** Toutes les étapes qui appellent Mon QG, lues dans les fichiers : une étape nouvelle est essayée d'office. @param {string} f */
-const etapes = (f) => yml(f).split(/\n {6}(?=- name: )/).slice(1).filter((b) => /run: \|/.test(b) && /lire-qg\.sh|\$JWT|public\.sh/.test(b)).map((b) => b.slice(8, b.indexOf('\n')));
+const etapes = (f) => yml(f).split(/\n {6}(?=- name: )/).slice(1).filter((b) => /run: \|/.test(b) && /lire-qg\.sh|\$JWT|public\.sh/.test(b)).map((b) => b.slice(8, b.indexOf('\n'))).filter((n) => !PAS_FAITES.includes(n));
 /** Réponse où tout texte est le témoin, avec les champs que les robots lisent. @param {any} ok @param {(v: any) => any} [change] */
 const reponse = (ok, change = (v) => v) => JSON.stringify(Object.fromEntries(Object.entries({
   ok, erreur: T, message: T, erreurs: [T, T], rates: [T], lents: [T], problemes: [T], mois: '2026-12', an: 2026, jour: T, date: T, deja: T, population: T, societe: T, societes: ['fci', `${T} x`],
   controles: [{ nom: T, ok: false, ms: T, erreur: T }], suivi: { [T]: T, questions: T }, rib: [T], seances: [T], retirees: [T], boites: [{ boite: T, ok: true, mails: T, ranges: [T], erreurs: [T], message: T }],
   ranges: [{ debit: T, dossier: T, nom: T }], pistes: [{ debit: T, pourquoi: T, mails: [T] }], cherches: 0, reportes: 0, reste: T, robots: { ok: false, detail: T, [T]: 1 }, scans: { erreur: T, lots: T, [T]: 1 }, notion: T, documents: T,
   fermees: [T], cochees: [T], taches: [T], questions: [T], manque: [T], brouillons: { erreur: T }, immediates: T, groupee: T, relances: T, tirage: T, 'ratés': ['T1', T], place: { ok: false, erreur: T, disque: [{ point: T, libre_mo: 1, total_mo: 2 }] },
-  raison: T, T6: T, valeur: T, garde: T, refus: T, compteur: { n: 3, derniere: '2026-12-20', derniereCause: T }, bloquantes: [T], mineures: [T], notification: { ok: false, erreurs: [T] }, detail: T, ecarts: [T], drapeau: { le: T }, fini: true, resume: T, tache: T, [T]: T
+  raison: T, T6: T, valeur: T, garde: T, refus: T, compteur: { n: 3, derniere: '2026-12-20', derniereCause: T }, bloquantes: [T], mineures: [T], notification: { ok: false, erreurs: [T] }, detail: T, ecarts: [T], drapeau: { le: T }, fini: true, resume: T, tache: T, [T]: T,
+  taux: T, lisibles: T, avec_fiche: [T], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }], raisons: [T, `1 pièce(s) altérée(s) ${T}`], alterations: [{ nom: T }], retires: [{ id: T, nom: T }], refuses: [{ id: T, raison: `erreur : ${T}` }, T], dossier: T, fichiers: [T], manques: [T], suivis: T, alertes: T, controles_faits: T, fin: T
 }).map(([k, v]) => [k, change(v)])));
 
 test('chaque étape de ces robots, jouée avec un mot témoin partout : il ne sort nulle part, et le robot reste rouge ou vert comme il faut', () => {
@@ -86,7 +89,7 @@ test('chaque étape de ces robots, jouée avec un mot témoin partout : il ne so
   let n = 0;
   for (const f of FAITS) for (const nom of etapes(f)) for (const [quoi, reponses] of cas) {
     const env = { RESULTATS: 'failure', CONTROLES: 'failure', MODE: 'essai', NOM: 'Robot', TITRE: '', DEPOT: 'x/mon-qg' };
-    const r = jouer(f, nom, { reponses, env, outils: { gh: 'echo success', node: ':' } }); n++;
+    const r = jouer(f, nom, { reponses, env, outils: { gh: 'echo success', node: ':' }, evenement: { inputs: { retirer: 'A1' } } }); n++;
     assert.ok(!(r.texte + r.sortie).includes(T), `${f} › ${nom} › ${quoi} : ${r.texte}`);
     assert.doesNotMatch(r.texte, /jq: |parse error/, `${f} › ${nom} › ${quoi} : message de jq`);
     // les contrôles ne finissent jamais en vert sur « ok: false » ou une réponse illisible
@@ -219,12 +222,70 @@ test('nom d’appel dit par lire-qg.sh : adresse et arguments exacts, jamais un 
 });
 
 test('dans ces robots, aucun texte d’une réponse n’est écrit hors de scripts/public.sh, et les réponses aux alertes sont jetées', () => {
-  for (const f of FAITS) for (const l of yml(f).split('\n').filter((x) => !/^\s*#/.test(x))) {
+  // l'étape pas encore faite est retirée du texte, elle seule (jusqu'au job suivant)
+  const texte = (/** @type {string} */ f) => PAS_FAITES.reduce((y, n) => { const i = y.indexOf('- name: ' + n); return i < 0 ? y : y.slice(0, i) + y.slice(i + y.slice(i).search(/\n {2}[a-z]+:\n/)); }, yml(f));
+  assert.ok(texte('pieces').includes('Lire les longs scans') && texte('pieces').length > yml('pieces').length * 0.6);
+  for (const f of FAITS) for (const l of texte(f).split('\n').filter((x) => !/^\s*#/.test(x))) {
     assert.doesNotMatch(l, /head -c|del\(/, `${f} : ${l.trim()}`);
     // jq seulement pour décider (comparaison, compte, variable) ou lire le jeton : ce qui reste écrirait au journal
-    const reste = l.replace(/\[ "\$\(echo "\$R" \| jq (-r )?('[^']*'|\.[\w.]+) 2>\/dev\/null( \|\| true)?\)"/g, '').replace(/\b[A-Z]+=\$\([^\n]*?\| jq -r [^\n]*?( 2>\/dev\/null[^)]*)?\)/g, '').replace(/\+ \$\(echo "\$R" \| jq '[^']*' 2>\/dev\/null\)/g, '')
+    const reste = l.replace(/\[ "\$\(echo "\$R" \| jq (-r )?('[^']*'|\.[\w.]+) 2>\/dev\/null( \|\| true)?\)"/g, '').replace(/\b[A-Z]+=\$\([^\n]*?\| jq -r [^\n]*?( 2>\/dev\/null[^)]*)?\)/g, '').replace(/\b[A-Z]+=\$\(jq -r '[^']*' "\$GITHUB_EVENT_PATH" 2>\/dev\/null \|\| true\)/g, '').replace(/\+ \$\(echo "\$R" \| jq '[^']*' 2>\/dev\/null\)/g, '')
       .replace(/jq -e '[^']*'( "\$RUNNER_TEMP\/bilan\.json")? >\s?\/dev\/null/g, '');
     assert.doesNotMatch(reste, /(?<!-)\bjq\b/, `${f} : ${l.trim()}`);
     if (/"\$\{A\[@\]\}"|quoi=retabli"/.test(l) && /lire-qg\.sh|curl/.test(l)) assert.match(l, /\/dev\/null/, `${f} : ${l.trim()}`);
   }
+});
+
+test('pièces, passage normal : nombres vrais, ligne utile, aucun texte privé', () => {
+  const de = (/** @type {string} */ nom, /** @type {any} */ rep, code = 0) => { const x = jouer('pieces', nom, { reponses: [[200, 0, JSON.stringify(rep)]], evenement: { inputs: { retirer: `${T}!1, B2` } } }); assert.ok(!x.texte.includes(T), x.texte); assert.equal(x.code, code, x.texte); return JSON.parse(x.texte.slice(x.texte.indexOf('{')).split('\n')[0]); };
+  assert.deepEqual(de('Recalculer les empreintes', { ok: false, raisons: [`2 pièce(s) altérée(s) : ${T}`, '1 pièce(s) disparue(s) de OneDrive', '0 vérifiée : aucun', T], pieces: 900, avecEmpreinte: 890, verifiees: 25, posees: 3, restantes: 0, alterations: [{ nom: T }, { nom: T }], disparues: [{ nom: T }], tropGros: [], erreurs: [], message: T }, 1),
+    { ok: false, pieces: 900, avecEmpreinte: 890, verifiees: 25, posees: 3, restantes: 0, alterations: 2, disparues: 1, tropGros: 0, erreurs: 0, raisons: { altérée: 1, disparue: 1, '0 vérifiée': 1, autre: 1 }, message: 'cause non affichée ici' });
+  assert.deepEqual(de('Recalculer les empreintes', {}, 1), { raisons: {}, message: '' }, 'listes absentes : pas de 0 inventé');
+  assert.deepEqual(de('Mesurer le taux', { ok: true, taux: 100, lisibles: 50, avec_fiche: 47, sans_fiche: 0, illisibles: 2, proteges: 1, sans_fiche_liste: [], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }] }), { taux: 100, lisibles: 50, avec_fiche: 47, sans_fiche: 0, illisibles: 2, proteges: 1, message: '' });
+  assert.deepEqual(de('Contrôler les factures', { suivis: 40, controles: 5, alertes: 2, restants: 0, erreurs: 1, fin: true, message: 'trop lent ' + T }), { suivis: 40, controles: 5, alertes: 2, restants: 0, erreurs: 1, fin: true, message: 'trop lent' });
+  assert.deepEqual(de('Export mensuel', { ok: true, dossier: T, resume: { ecritures: 1200, pieces: 900, avec_empreinte: 890, decisions: 4, [T]: T }, fichiers: [T, T], manques: [T] }), { ok: true, fichiers: 2, manques: 1, contenu: { ecritures: 1200, pieces: 900, avec_empreinte: 890, decisions: 4 }, erreurs: {}, message: '' });
+  assert.deepEqual(de('Export mensuel', { ok: true, deja: true, dossier: T, le: T }), { ok: true, deja: true, contenu: null, erreurs: {}, message: '' });
+  const refuses = [['fichier encore dans OneDrive : rien retiré', 'fichier encore dans OneDrive'], ['fiche non effacée par la base', 'fiche non effacée'], ['aucune fiche gardée', 'aucune fiche'], [`erreur : OneDrive a répondu 503 ${T}`, 'erreur : service indisponible'], [`erreur : ${T}`, 'erreur : cause non affichée ici'], [T, 'autre']];
+  assert.deepEqual(de('Retirer les fiches', { retires: [{ id: T, nom: T }], refuses: refuses.map(([raison]) => ({ id: T, raison })) }, 1), { retires: 1, refuses: 6, motifs: Object.fromEntries(refuses.map(([, m]) => [m, 1])), erreur: '' });
+  assert.equal(de('Retirer les fiches', { erreur: 'donner 1 à 10 identifiants OneDrive' }, 1).erreur, 'donner 1 à 10 identifiants');
+});
+
+test('export : le motif vient du début écrit par le programme, jamais du message libre ; vrais textes de l’export relus', async () => {
+  const motifs = (/** @type {any} */ erreurs) => JSON.parse(publier('{e: (.erreurs | compter(motif_export))}', { erreurs })).e, C = 'cause non affichée ici';
+  for (const [texte, motif] of [
+    ['arrêté à 40 s : à reprendre la nuit suivante', 'arrêté à 40 s'], ['arrêté à 40 s pendant la lecture des FEC : à reprendre', 'arrêté à 40 s'],
+    [`base des pièces non lue (${T} 503)`, 'base des pièces non lue : service indisponible'], [`décisions gestion-fci-2025 non lues (${T})`, `décisions gestion-fci-2025 non lues : ${C}`], [`décisions lmnp-2026 non lues (délai)`, 'décisions lmnp-2026 non lues : trop lent'], [`décisions ${T} non lues (x)`, `décisions non lues : ${C}`],
+    [`FEC 2025 fci : refusé (absent, PDF, 503 ${T})`, 'FEC 2025 fci refusé'], [`FEC 2025 lmnp : non lu (quota ${T})`, 'FEC 2025 lmnp non lu : quota dépassé'], [`FEC 2025 ${T} : non lu (x)`, `FEC non lu : ${C}`],
+    [`dossier OneDrive non relu (${T}.csv : absent)`, `relecture OneDrive : ${C}`], ['PDF : pages : 3 annoncées, 2 trouvées', 'PDF'], [`recap-2025-${T}.pdf : table des objets introuvable`, 'PDF'], [`${T}.pdf : objet 4 pas à sa place`, 'PDF'],
+    [`${T}.csv : absent`, 'relecture CSV'], [`${T}.csv : 402 lignes relues au lieu de 403`, 'relecture CSV'], [`${T}.csv : montant ou sens illisible (lignes 3 du FEC)`, 'relecture CSV'], [`${T}.csv : totaux relus 402 / 503 au lieu de 1 / 1`, 'relecture CSV'], [`${T}.csv : débit 1200.5 ≠ crédit 12`, 'relecture CSV'],
+    [`${T}.csv : absent du dossier après dépôt`, 'relecture OneDrive'], [`${T}.txt : 402 octets dans OneDrive au lieu de 503`, 'relecture OneDrive'], [`${T}.csv : déjà là, relecture ou remplacement impossible (OneDrive a refusé le remplacement (503))`, 'relecture OneDrive : service indisponible'],
+    [`${T}.csv : PDF : absent ${T}`, `dépôt : ${C}`], [`${T}.csv : timeout`, 'dépôt : trop lent'], [`${T}.csv : `, 'dépôt'], [T, 'autre'], [`${T}\nPDF : x`, 'autre'], [`PDFs ${T}`, 'autre']
+  ]) assert.deepEqual(motifs([texte]), { [motif]: 1 }, texte);
+  assert.deepEqual(motifs([null, 3, { [T]: T }, [T], `${T}.csv : absent`, `${T}.csv : absent`]), { autre: 4, 'relecture CSV': 2 });
+  assert.deepEqual([motifs(undefined), motifs(T), motifs(3)], [{}, { autre: 1 }, { autre: 1 }]);
+  // mêmes débuts que dans le programme : un texte changé là-bas se voit ici
+  const [exp, cons, taux] = ['api/_export_mensuel.js', 'api/_conservation.js', 'api/_pieces_taux.js'].map((f) => readFileSync(RACINE + f, 'utf8'));
+  for (const s of ['`base des pièces non lue (', '`décisions ${c.source} non lues (', '`refusé (', '`non lu (', '`dossier OneDrive non relu (', '`PDF : ', ' : absent du dossier après dépôt`', ' octets dans OneDrive au lieu de ', ' : déjà là, relecture ou remplacement impossible (']) assert.ok(exp.includes(s), s);
+  for (const s of [' : absent`', ' lignes relues au lieu de ', ' : montant ou sens illisible (', ' : totaux relus ', ' ≠ crédit ', ' pièce(s) altérée(s)', ' pièce(s) disparue(s)', "'0 vérifiée"]) assert.ok(cons.includes(s), s);
+  for (const s of ["'fichier encore dans OneDrive", "'fiche non effacée", "'aucune fiche", "'erreur : '", "'donner 1 à 10 identifiants"]) assert.ok(taux.includes(s), s);
+  const { verifierPDF } = await import('../api/_export_pdf.js');
+  for (const b of ['', '%PDF-1.4\nxref\n0 3\n%%EOF', '%PDF-1.4\n/Type /Pages /Count 3\n%%EOF']) for (const e of verifierPDF(Buffer.from(b)).ecarts) assert.deepEqual(motifs([`${T}.pdf : ${e}`]), { PDF: 1 }, e);
+});
+
+test('retirer : l’identifiant tapé part entier au serveur, sans être montré ; événement illisible = aucun appel, rouge', () => {
+  const nom = 'Retirer les fiches', ok = /** @type {[number, number, string][]} */ ([[200, 0, `{"retires":[{"id":"${T}"}],"refuses":[]}`]]);
+  const r = jouer('pieces', nom, { reponses: ok, evenement: { inputs: { retirer: `${T}!1, B 2` } } });
+  assert.equal(r.code, 0, r.texte); assert.ok(r.vus[0].includes(`ids=${T}!1, B 2`), r.vus[0]); assert.ok(!r.texte.includes(T), r.texte);
+  assert.doesNotMatch(yml('pieces').split('\n  fiches:\n')[0].split('\njobs:')[1], /\$\{\{ inputs\.retirer/, 'jamais recopié par GitHub');
+  for (const evenement of [{}, { inputs: null }, { inputs: { retirer: '' } }, { inputs: { retirer: [T] } }, [T]]) { const v = jouer('pieces', nom, { reponses: ok, evenement }); assert.deepEqual([v.code, v.vus.length], [1, 0]); assert.match(v.texte, /rien demandé/); assert.ok(!v.texte.includes(T)); }
+});
+
+test('pièces : affichage cassé ou absent = mêmes décisions et mêmes appels ; alerte sans scripts/ = réponse jetée', () => {
+  const E = etapes('pieces').filter((n) => !n.startsWith('Alerte')), evenement = { inputs: { retirer: 'A1' } };
+  assert.equal(E.length, 5, E.join());
+  const bon = '{"ok":true,"fin":true,"retires":["a"],"refuses":[]}';
+  for (const nom of E) for (const corps of [bon, reponse(false), '<html>', '{"ok":false,"a_reprendre":true}']) {
+    const jeu = { reponses: /** @type {[number, number, string][]} */ ([[200, 0, corps]]), evenement }, a = jouer('pieces', nom, jeu);
+    for (const sans of [['public.jq'], ['public.sh']]) { const b = jouer('pieces', nom, { ...jeu, sans }); assert.deepEqual([b.code, b.vus.length], [a.code, a.vus.length], `${nom} ${corps.slice(0, 30)} ${sans}`); assert.ok(!b.texte.includes(T)); }
+  }
+  const s = jouer('pieces', 'Alerte rouge', { copie: false, reponses: [[200, 0, `{"ok":true,"titre":"${T}"}`]], env: { RESULTATS: 'failure', MATIN: '0' } }); assert.deepEqual([s.code, s.vus.length], [0, 1]); assert.ok(!s.texte.includes(T), s.texte);
 });

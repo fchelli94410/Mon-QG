@@ -82,7 +82,7 @@ test('D398 : la vue du jour et la vue 8 jours portent pannes_robots', () => {
 const prevenir = (y) => y.slice(y.indexOf('\n  prevenir:'));
 test('D398 : fiches des pièces et contrôles de nuit préviennent l’écran eux-mêmes (alerte si un job rate, sinon fermée)', () => {
   const p = lire('.github/workflows/pieces.yml'), c = lire('.github/workflows/controles-nuit.yml');
-  assert.match(prevenir(p), /needs: \[fiches, lent, empreintes, taux, controle, export\]\n    if: always\(\) && !inputs\.fiche && !inputs\.retirer && \(!inputs\.domaine \|\| inputs\.domaine == 'tous'\)/);
+  assert.match(prevenir(p), /needs: \[fiches, lent, empreintes, taux, controle, export\]\n    if: always\(\) && !inputs\.retirer && \(!inputs\.domaine \|\| inputs\.domaine == 'tous'\)/);
   assert.match(prevenir(c), /needs: \[deja, controles\]\n    if: always\(\)/);
   for (const y of [p, c]) {
     const x = prevenir(y);

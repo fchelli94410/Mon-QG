@@ -55,3 +55,49 @@ def lentes: # plus de 20 s (TEMPS_REEL_MS) ; plus de 45 s (LIMITE_ETAPE_MS) : ra
     .controles | to_entries[] | .key as $i | .value | select(type == "object" and .ok == true and (.ms | type) == "number" and .ms > 20000 and .ms <= 45000)
     | "::warning::\(.nom | etape($i + 1)) : lent (\(.ms / 1000 | round) s)"
   else empty end;
+
+# Raisons comptées par motif (lot journaux-pieces-1) : le motif vient du DÉBUT écrit par nos programmes, jamais du texte libre qui suit ;
+# ce texte n'est montré que par la phrase fixe de « raison ». Autre chose qu'une liste ou qu'un texte = « autre ».
+def compter(f): if . == null then {} else (if type == "array" then . else [null] end) | reduce (.[] | f) as $m ({}; .[$m] += 1) end;
+def reste($debut): ([match("\\A" + $debut).length] | first) as $n | if $n then .[$n:] else null end;
+def cause($motif): (raison) as $r | if $r == "" then $motif else "\($motif) : \($r)" end;
+
+# Conservation (api/_conservation.js, verifierPieces).
+def motif_empreintes:
+  if type != "string" then "autre"
+  elif test("\\A[0-9]+ pièce\\(s\\) altérée\\(s\\)") then "altérée"
+  elif test("\\A[0-9]+ pièce\\(s\\) disparue\\(s\\)") then "disparue"
+  elif test("\\A0 vérifiée") then "0 vérifiée"
+  else "autre" end;
+
+# Fiches retirées (api/_pieces_taux.js, retirerFichesSupprimees).
+def motif_retrait:
+  (if type == "object" then .raison else . end) | if type != "string" then "autre"
+  elif startswith("fichier encore dans OneDrive") then "fichier encore dans OneDrive"
+  elif startswith("fiche non effacée") then "fiche non effacée"
+  elif startswith("aucune fiche") then "aucune fiche"
+  elif startswith("erreur : ") then (reste("erreur : ") | cause("erreur"))
+  else "autre" end;
+def erreur_retrait: if type == "string" and startswith("donner 1 à 10 identifiants") then "donner 1 à 10 identifiants" else raison end;
+
+# Export du mois (api/_export_mensuel.js ; relireExport de api/_conservation.js ; verifierPDF de api/_export_pdf.js).
+def est_pdf: test("\\A(en-tête %PDF absent|fin %%EOF absente|table des objets |objet [0-9]+ pas à sa place|pages : )");
+def motif_export:
+  if type != "string" then "autre" else . as $m
+  | (reste("base des pièces non lue \\(")) as $base | (reste("décisions [^ (]+ non lues \\(")) as $dec | (reste("FEC [0-9]{4} [^ (]+ : non lu \\(")) as $fec
+  | (reste("dossier OneDrive non relu \\(")) as $dos | (reste("[^:\\n(]+[.](csv|pdf|txt) : ")) as $fic
+  | if startswith("arrêté à 40 s") then "arrêté à 40 s"
+    elif $base then ($base | cause("base des pièces non lue"))
+    elif $dec then ([capture("\\Adécisions (?<s>(gestion-[a-z][a-z0-9]{1,11}|lmnp)-20[0-9]{2}) ") | " " + .s] | first // "") as $s | ($dec | cause("décisions\($s) non lues"))
+    elif test("\\AFEC [0-9]{4} [^ (]+ : (non lu|refusé) \\(") then
+      ([capture("\\AFEC (?<s>20[0-9]{2} [a-z][a-z0-9]{1,11}) ") | " " + .s] | first // "") as $s | if $fec then ($fec | cause("FEC\($s) non lu")) else "FEC\($s) refusé" end
+    elif $dos then ($dos | cause("relecture OneDrive"))
+    elif startswith("PDF : ") then "PDF"
+    elif $fic then $fic
+      | if startswith("absent du dossier après dépôt") or test("\\A[0-9]+ octets dans OneDrive") then "relecture OneDrive"
+        elif startswith("déjà là, ") then (reste("déjà là, [^(]*\\(") | cause("relecture OneDrive"))
+        elif . == "absent" or test("\\A([0-9]+ lignes relues |montant ou sens illisible |totaux relus |débit [0-9.,-]+ ≠ )") then "relecture CSV"
+        elif est_pdf then "PDF"
+        else cause("dépôt") end
+    else "autre" end
+  end;
