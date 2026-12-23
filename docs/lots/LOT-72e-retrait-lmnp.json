@@ -1,0 +1,162 @@
+{
+  "lot": "72e-retrait-lmnp",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "deux agents indépendants, le dernier a7c45f3e55b4639a6",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : mêmes montants, lus ailleurs ; aucun calcul changé",
+  "tests_retires": "aucun retiré. 36 essais sur les vrais montants LMNP passés à testVraisLmnp ou testVraisTous (tests/aide-reglages-prives.js), et tests/lmnp.mjs : sautés avec la raison sur un poste sans la clé, toujours lancés en recette, qui refuse le jeu inventé : tests/audit-7-0412.test.js tests/audit-8-0412.test.js tests/audit-9-0412.test.js tests/audit-calculs-0412.test.js tests/audit-calculs.test.js tests/commun.test.js tests/compta-cashflow.test.js tests/compta-etat-lieux.test.js tests/controles.test.js tests/copie-test.test.js tests/ecarts-2025.test.js tests/etat-lmnp.test.js tests/garde-fous.test.js tests/l6-historique.test.js tests/l6-suivi-deduits.test.js tests/lmnp-pieces.test.js tests/registre39c-ouverture.test.js tests/reglages-prives.test.js tests/reglees.test.js tests/repartition-39c-d98.test.js tests/simulations-l18.test.js tests/sources-dc24.test.js ",
+  "fin": {
+    "points": [
+      {
+        "demande": "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : LMNP (immobilisations, prix d'achat, liasses, amortissements déduits, déficits, écarts, points réglés chiffrés) et chiffres partagés entre LMNP, sociétés et perso ; l'appli affiche exactement la même chose",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1 : tous les blocs listés vides dans config/lmnp.json et config/commun.json ; texte identique avec le jeu"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Écrans LMNP, bilan, liasse, amortissements et plan par appartement, année close 2025 et 2026",
+        "fait": true,
+        "preuve": "comparaison avec les fichiers d'avant : texte identique, refaite après fusion ; tests/reglages-prives.test.js, essai 72c-1"
+      },
+      {
+        "cas": "Module qui lit un bloc dès son chargement (base commune, points réglés, provisions, écarts expliqués, immobilisations et leur empreinte, empreinte des réglages de fin LMNP)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6 et 72e-3"
+      },
+      {
+        "cas": "Lecture directe de config/lmnp.json par sept modules, hors de la pose et de la garde",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-9"
+      },
+      {
+        "cas": "Empreinte des réglages rangée avec les calculs en base (fin LMNP, tableau du cabinet)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-3 (empreintes sur le vrai jeu)"
+      },
+      {
+        "cas": "Robots GitHub (Classement, journal, pointage, sites, OHM, sauvegarde) et programmes du PC sans jeu",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-6"
+      },
+      {
+        "cas": "Un bien est ajouté ou déplacé dans la liste des biens",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-1"
+      },
+      {
+        "cas": "Une entrée insérée avant dans comptesPointes ou dans les prêts d'un bien",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-1"
+      },
+      {
+        "cas": "Un identifiant de bien ou de compte renommé",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-1 et 72c-5 (construction refusée)"
+      },
+      {
+        "cas": "Une valeur privée à corriger ou une année à ajouter plus tard (plaquettes, provisions)",
+        "fait": true,
+        "preuve": "procédure écrite en tête de scripts/reglages-prives.mjs ; tests/reglages-prives.test.js, essai 72c-1"
+      },
+      {
+        "cas": "Essais existants limités aux trois premiers fichiers",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-1, 72a-9 et 72c-6"
+      },
+      {
+        "cas": "Prix d'achat null d'un nouveau bien (« à renseigner »)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-1 et 72c-1"
+      },
+      {
+        "cas": "Test Array.isArray ou ?? sur un bloc non lu, qui le prendrait pour vide",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-2"
+      },
+      {
+        "cas": "Une autre erreur pendant une lecture au chargement",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-2"
+      },
+      {
+        "cas": "Objet lu par deux modules et modifié par l'un (compilation, garde)",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-3"
+      },
+      {
+        "cas": "api/_compta_base.js est à une ligne de la limite de 700",
+        "fait": true,
+        "preuve": "tests/syntaxe.sh et la limite de 700 lignes : suite complète sans échec"
+      },
+      {
+        "cas": "Un autre lot (fil LMNP, 52 factures) change lmnp.json pendant ce lot",
+        "fait": true,
+        "preuve": "réglages comparés à la copie après la dernière fusion de recette : aucun changement venu d'un autre lot"
+      },
+      {
+        "cas": "Fil LMNP qui travaille sans la clé",
+        "fait": true,
+        "preuve": "suite lancée avec l'exemple : 0 échec ; essais de vrais montants sautés avec la raison"
+      },
+      {
+        "cas": "Exemple inventé faux pour la comptabilité",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72e-5"
+      },
+      {
+        "cas": "Exemple inventé qui trahirait un montant, un nom, une date d'achat ou une source",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-7 et 72e-5"
+      },
+      {
+        "cas": "Test d'une autre personne (T13) et réglages vides",
+        "fait": true,
+        "preuve": "tests/autre-personne.test.js : 0 échec dans la suite complète"
+      },
+      {
+        "cas": "tests/lmnp.mjs et tests/audit écrits sur les vrais montants",
+        "fait": true,
+        "preuve": "tests/lmnp.mjs et tests/audit*.test.js : lancés avec le vrai jeu, sautés avec la raison sinon"
+      },
+      {
+        "cas": "Un des cinq jeux illisible pendant la construction",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72c-5 et 72a-6"
+      },
+      {
+        "cas": "Cinq lectures pendant la construction au lieu de trois, base chargée",
+        "fait": true,
+        "preuve": "taille lue à l'insertion : une ligne par fichier, lue par sa clé"
+      },
+      {
+        "cas": "Emballage Vercel : fichier de config lu par un nom littéral",
+        "fait": false,
+        "raison": "les modules se chargent (72c-6), mais le journal en ligne ne peut être lu qu'après la mise en ligne"
+      },
+      {
+        "cas": "Exposition pendant le chiffrement",
+        "fait": true,
+        "preuve": "passage du workflow de chiffrement : chiffré, relu, copies claires retirées ; valeurs déjà publiques dans config/"
+      },
+      {
+        "cas": "Retour arrière après la mise en ligne",
+        "fait": true,
+        "preuve": "tests/reglages-prives.test.js, essai 72a-2 (config/ rempli gagne)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/reglages-prives.test.js, essai 72a-5, 72a-6 et 72c-5",
+      "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
+      "donnee_absente": "tests/reglages-prives.test.js, essai 72d-3 et 72c-5"
+    },
+    "tests": "23/12/2026, commit 2ba57238 : suite complète avec le vrai jeu, 8 443 réussis, 0 échec, 140 sautés ; avec l'exemple inventé, 8 346 réussis, 0 échec, 237 sautés ; types et style sans erreur ; essais d'écran avec l'exemple : 115 réussis, 0 sauté",
+    "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
+    "controle_en_ligne": "journal Vercel : « réglages privés : lus » avec cinq fichiers, dont lmnp.json 57c6c16ad59e et commun.json 2d05093a1545 ; aucune erreur « réglage privé non lu » ; premier Classement de l'horaire sans cette erreur"
+  },
+  "base": "6755e91024dde91c73a923abb60173d4e4f3a975",
+  "relu": "c523a7dadfd4bc0639cb76a0f0f91f1f00b03fcd",
+  "rapport": "docs/lots/LOT-72e-retrait-lmnp-relecture.md",
+  "rapport_sha256": "cfe3a5a19798f8498322229fbc992e58470a4ced80fe60e182d1eca42f78e1af"
+}
