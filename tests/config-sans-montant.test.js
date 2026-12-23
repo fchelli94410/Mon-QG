@@ -23,20 +23,20 @@ const NOMBRE_DE_CASES = /^(?:cases-2042|imprimes-2026)\.json › imprimes\.[^.]+
 /** Par fichier et chemin : la raison, puis les seules valeurs permises. @type {Record<string, Record<string, (string | number)[]>>} */
 const PERMIS = {
   'boites.json': {
-    'boites.1.imap.port': ['port de messagerie', 993],
+    'boites.id=fci.imap.port': ['port de messagerie', 993],
   },
   'calendrier.json': {
-    'echeances.6.titreEcran': [ZERO, 0], 'echeances.10.source': [LOI, 300], 'echeances.10.noteEcran': [LOI, 300], 'echeances.15.source': [LOI, 150],
-    'echeances.16.source': [LOI, 1000000, 1100000], 'echeances.18.condition': [LOI, 3000], 'echeances.18.source': [LOI, 3000], 'echeances.19.condition': [LOI, 3000],
-    'echeances.19.source': [LOI, 3000], 'echeances.20.condition': [LOI, 1200, 2400], 'echeances.20.source': [LOI, 2400], 'echeances.21.condition': [LOI, 2400],
-    'echeances.21.raison': [LOI, 2400], 'echeances.26.condition': [LOI, 3000], 'echeances.26.raison': [LOI, 3000], 'echeances.26.source': [LOI, 3000], 'echeances.26.noteEcran': [LOI, 3000],
-    'echeances.27.condition': [LOI, 3000], 'echeances.27.raison': [LOI, 3000], 'finRegimeSimplifieTVA.source': [LOI, 1000000],
+    'echeances.id=solde-is-2026.titreEcran': [ZERO, 0], 'echeances.id=solde-ir-2026.source': [LOI, 300], 'echeances.id=solde-ir-2026.noteEcran': [LOI, 300], 'echeances.id=occupation-2027.source': [LOI, 150],
+    'echeances.id=tva-fci-2027.source': [LOI, 1000000, 1100000], 'echeances.id=acomptes-is-fci-2027.condition': [LOI, 3000], 'echeances.id=acomptes-is-fci-2027.source': [LOI, 3000], 'echeances.id=acomptes-is-chelsy-2027.condition': [LOI, 3000],
+    'echeances.id=acomptes-is-chelsy-2027.source': [LOI, 3000], 'echeances.id=das2-fci-2026.condition': [LOI, 1200, 2400], 'echeances.id=das2-fci-2026.source': [LOI, 2400], 'echeances.id=das2-chelsy-2026.condition': [LOI, 2400],
+    'echeances.id=das2-chelsy-2026.raison': [LOI, 2400], 'echeances.id=acompte-cfe-fci-2027.condition': [LOI, 3000], 'echeances.id=acompte-cfe-fci-2027.raison': [LOI, 3000], 'echeances.id=acompte-cfe-fci-2027.source': [LOI, 3000], 'echeances.id=acompte-cfe-fci-2027.noteEcran': [LOI, 3000],
+    'echeances.id=acompte-cfe-chelsy-2027.condition': [LOI, 3000], 'echeances.id=acompte-cfe-chelsy-2027.raison': [LOI, 3000], 'finRegimeSimplifieTVA.source': [LOI, 1000000],
   },
   'classement.json': {
     fenetreJours: [JOURS, 366], 'quotesParts.montevrain-pret.den': [PART, 315],
   },
   'decisions-compta.json': {
-    'choix.24.choix': [LOI, 37500, 41250, 85000, 93500], 'choix.31.choix': [ARRONDI, 1], 'choix.32.choix': [LOI, 500], 'choix.32.passage': [LOI, 500], 'choix.37.choix': [LOI, 500],
+    'choix.id=lmnp-tva-franchise-en-base.choix': [LOI, 37500, 41250, 85000, 93500], 'choix.id=lmnp-part-fonciere-lot.choix': [ARRONDI, 1], 'choix.id=chelsy-qp-sci-decision-ag.choix': [ARRONDI, 1], 'choix.id=lmnp-compte-sur-piece.choix': [LOI, 500], 'choix.id=lmnp-compte-sur-piece.passage': [LOI, 500], 'choix.id=lmnp-sans-justificatif.choix': [LOI, 500],
   },
   'factures.json': {
     'devises.taux.GBP.2024': [CHANGE, 1.181], 'devises.taux.GBP.2025': [CHANGE, 1.17], 'devises.taux.GBP.2026': [CHANGE, 1.15], 'devises.taux.GBP.defaut': [CHANGE, 1.17],
@@ -50,14 +50,14 @@ const PERMIS = {
   'fin-lmnp.json': {
     'sorties.elimination_car': ['nombre de caractères', 600], 'part_privee.motifs_taux.source': [FORMAT, 0.33],
     'acquisitions.contrepartie_exploitant.sources.2.dit': ['exemple cité d’un site public', 1200], 'acquisitions.ouverture_prouvee.statuts.egal-euro': ['écart permis en centimes', 100],
-    'acquisitions.durees_usuelles.natures.7.charge.plafond_centimes': [LOI, 50000], 'acquisitions.durees_usuelles.natures.7.charge.choix': [LOI, 500],
+    'acquisitions.durees_usuelles.natures.id=literie.charge.plafond_centimes': [LOI, 50000], 'acquisitions.durees_usuelles.natures.id=literie.charge.choix': [LOI, 500],
   },
   'fraicheur.json': {
     'robots.5.maxHeures': [JOURS, 840],
   },
   'intermediaires.json': {
-    'sources.6._annee': [VERSION, 7.8],
-    'sources.5._faits': [ZERO, 0], 'sources.5.banque.apresJours': [JOURS, 120],
+    'sources.id=abritel._annee': [VERSION, 7.8],
+    'sources.id=conciergerie-arles._faits': [ZERO, 0], 'sources.id=conciergerie-arles.banque.apresJours': [JOURS, 120],
   },
   'journal-entites.json': {
     'entites.FCI.od._a_prouver': [VERSION, 1.2],
@@ -92,14 +92,14 @@ const PERMIS = {
     'entrees.seuilMixte': ['seuil d’alerte rond', 300],
   },
   'suivi.json': {
-    'prealables.2.quoi': ['plafond de dépense d’une relecture, pas une donnée des comptes', 100],
+    'prealables.id=relecteur.quoi': ['plafond de dépense d’une relecture, pas une donnée des comptes', 100],
   },
   'taxe-tva.json': {
     'tva.franchise.conditions.annee_precedente': [LOI, 85000], 'tva.franchise.conditions.annee': [LOI, 93500], 'tva.franchise.conditions.autres_services': [LOI, 37500, 41250],
   },
   'classement-entites.json': {
-    'entites.FCI.inventaire.rubriques.9.source': [VERSION, 2.1], 'entites.FCI.inventaire.soldes.plusValue.source': [VERSION, 2.1], 'entites.FCI.documents.4._source': [VERSION, 2.1],
-    'entites.FCI.documents.7._source': [VERSION, 2.1], 'entites.FCI.documents.7.taux.2': [TVA, 5.5], 'entites.FCI.documents.7.taux.3': [TVA, 2.1],
+    'entites.FCI.inventaire.rubriques.id=interets-cc.source': [VERSION, 2.1], 'entites.FCI.inventaire.soldes.plusValue.source': [VERSION, 2.1], 'entites.FCI.documents.id=cessions._source': [VERSION, 2.1],
+    'entites.FCI.documents.id=ventes._source': [VERSION, 2.1], 'entites.FCI.documents.id=ventes.taux.2': [TVA, 5.5], 'entites.FCI.documents.id=ventes.taux.3': [TVA, 2.1],
   },
   'commun.json': {
     'seuilsEcartN1.euros': ['seuil d’alerte rond', 500], 'seuilsEcartN1.verifier.euros': ['seuil d’alerte rond', 1000],
@@ -111,7 +111,7 @@ const PERMIS = {
     ajouteLe: ['millisecondes d’une date', 0],
   },
   'lmnp.json': {
-    'biens.1.quotePart': [PART, 27.94], 'biens.2.quotePart': [PART, 64.1], 'biens.2.nuitsMax': [LOI, 120],
+    'biens.id=montevrain.quotePart': [PART, 27.94], 'biens.id=saintmaurice.quotePart': [PART, 64.1], 'biens.id=saintmaurice.nuitsMax': [LOI, 120],
     'fecComptes.charges.0.ligne': [CASE, 244], 'fecComptes.charges.1.ligne': [CASE, 294], 'fecComptes.charges.2.ligne': [CASE, 242],
   },
 };
@@ -136,9 +136,9 @@ export function montants(ou, v) {
   const t = sansSyntaxe(ou, v);
   return [...new Set(FORMES.flatMap((re) => [...t.matchAll(re)].map((m) => lire(m[1]))))].sort((a, b) => a - b);
 }
-/** Toutes les valeurs et toutes les clés, avec leur chemin. @param {any} v @returns {[string, any][]} */
+/** Toutes les valeurs et toutes les clés, avec leur chemin (entrée de liste : son id s'il existe, sinon son rang). @param {any} v @returns {[string, any][]} */
 const feuilles = (v, ou = '') => (v && typeof v === 'object'
-  ? Object.entries(v).flatMap(([k, x]) => { const p = ou ? `${ou}.${k}` : k; return /** @type {[string, any][]} */ ([...(Array.isArray(v) ? [] : [[`${p} (clé)`, k]]), ...feuilles(x, p)]); }) : [[ou, v]]);
+  ? Object.entries(v).flatMap(([k, x]) => { const nom = Array.isArray(v) && x && typeof x.id === 'string' ? `id=${x.id}` : k, p = ou ? `${ou}.${nom}` : nom; return /** @type {[string, any][]} */ ([...(Array.isArray(v) ? [] : [[`${p} (clé)`, k]]), ...feuilles(x, p)]); }) : [[ou, v]]);
 /** Chemins refusés d'un réglage, et exceptions inutiles. @param {string} n @param {any} c */
 export function controler(n, c, permis = PERMIS[n] || {}) {
   const lus = feuilles(c).flatMap(([ou, v]) => { const m = montants(ou, v); return m.length && !NOMBRE_DE_CASES.test(`${n} › ${ou}`) ? [{ ou, m }] : []; });
@@ -167,11 +167,11 @@ violaine virginie viviane walter william xavier yann yannick yves yvette yvonne 
 const CIVILITE = /(?<![\p{L}\d])(?:MM?\.?|M[Rr]\.?|[Mm]mes?\.?|MMES?\.?|[Mm]lles?\.?|MLLE\.?|Me\.?|[Mm]onsieur|MONSIEUR|[Mm]adame|MADAME|[Mm]ademoiselle|[Mm]aître|[Dd]r\.?|[Dd]octeur)\s+(\p{Lu}[\p{L}'’-]{2,})/gu;
 /** Prénoms permis : lieu, commerce ou organisme, jamais une personne. @type {Record<string, Record<string, string[]>>} */
 const PRENOMS_PERMIS = {
-  'classement.json': { 'regles.51.libelle': ['brigitte', 'marina', 'nicolas'] }, // commerces, tels qu'imprimés sur les relevés de carte
+  'classement.json': { 'regles.id=vie-cartes-2.libelle': ['brigitte', 'marina', 'nicolas'] }, // commerces, tels qu'imprimés sur les relevés de carte
   'intermediaires.json': { 'piecesBiens.autres.4.chemin': ['andre', 'benoit'] }, // nom de la rue d'Arles, ici et dans les deux fichiers qui suivent
   'liasses-deposees.json': { 'lmnp.2025.prets.0.document': ['andre', 'benoit'] },
   'lmnp.json': {
-    'biens.3.dossiers.0': ['andre', 'benoit'], 'biens.3.motsBoite.re': ['andre', 'benoit'], 'biens.3.prets.0.source': ['andre', 'benoit'], 'nuits.versements.abritel.note': ['andre', 'benoit'],
+    'biens.id=arles.dossiers.0': ['andre', 'benoit'], 'biens.id=arles.motsBoite.re': ['andre', 'benoit'], 'biens.id=arles.prets.0.source': ['andre', 'benoit'], 'nuits.versements.abritel.note': ['andre', 'benoit'],
     'robots.ohm.2.reperes.1.re': ['andre', 'benoit'],
     'motsCompta.re': ['maurice'], // la commune, sans « saint »
   },
@@ -220,7 +220,7 @@ test('72i-4 : un montant ajouté à une phrase permise, ou mis à la place d’u
   const c = reglage('calendrier.json'), f = reglage('fci.json');
   c.echeances[26].raison += ' ; payé 1 111 € en 2025'; // inventé
   f.greffe.seuils.micro.ca = 987654; // inventé
-  assert.deepEqual(controler('calendrier.json', c).fautes, ['calendrier.json › echeances.26.raison']);
+  assert.deepEqual(controler('calendrier.json', c).fautes, ['calendrier.json › echeances.id=acompte-cfe-fci-2027.raison']);
   assert.deepEqual(controler('fci.json', f).fautes, ['fci.json › greffe.seuils.micro.ca']);
 });
 
