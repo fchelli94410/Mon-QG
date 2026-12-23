@@ -10,7 +10,7 @@ import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../config/fin-lmnp.json').dotations;
 const AN = 2031;
-// inventé : 1 000,00 sur 10 ans, entré au tableau le 01/01/2030, cumul 100,00, dotation du cabinet 100,00
+// 1 000,00 sur 10 ans, entré au tableau le 01/01/2030, cumul 100,00, dotation du cabinet 100,00 // inventé
 const L = (/** @type {any} */ x) => ({ numero: 'U1', compte: '218400', bien: 'Bien Un', debut: '2030-01-01', designation: 'Meuble inventé', valeur: 1000, duree: 10, amortDebut: 100, dotation: 100, amortFin: 200, ...x });
 const I = (/** @type {any[]} */ ...lignes) => ({ au: `${AN}-12-31`, terrains: [], lignes });
 const MES = (/** @type {any} */ x) => ({ numero: 'U1', date: `${AN}-07-01`, source: 'pièce inventée du 01/07', ...x });
