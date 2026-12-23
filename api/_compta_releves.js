@@ -67,7 +67,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
         const vx = (res.versements || []).find((v) => v.ref === x.ref), mv = vx ? String(vx.date || '').slice(0, 7) : null;
         const mi = [...new Set(ici.map((l) => l.mois))];
         const mois = ms.length === 1 ? ms[0] : !ms.length && absente && mi.length === 1 && mi[0] === mv ? mv : null;
-        if (/commission/i.test(x.nature) && mois) ajout.push({ cleBien: x.cleBien, mois, loyer: 0, retenues: -x.centimes, ref: x.ref });
+        if (/commission/i.test(x.nature) && mois) ajout.push({ cleBien: x.cleBien, mois, loyer: 0, retenues: -x.centimes, ref: x.ref, ajustement: String(x.numero || '') }); // D485 : n° cité par la ligne (celui de la facture ajustée)
         else malPlaces.add(x.ref);
       }
       const fautifs = new Set((res.versements || []).filter((v) => [...(res.erreurs || []), ...erreursCle].some((e) => cite(v.ref).test(String(e))) || malPlaces.has(v.ref)).map((v) => v.ref));
@@ -78,7 +78,7 @@ export function normaliserReleves({ lus = {}, rapports = [], gerance = [], immeu
         versements.push({ id, payeur: cle, du: plus(v.date, -DELAI.avant), au: plus(v.date, DELAI.apres), centimes: v.centimes, fichier: nom });
         for (const l of [...(res.lignes || []), ...ajout].filter((x) => x.ref === v.ref)) {
           const b = bienDe(l.cleBien);
-          lignes.push({ payeur: cle, bien: b ? nomDe(b) : null, mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: nom, ...(l.arrondi ? { arrondi: l.arrondi } : {}) }); // D360
+          lignes.push({ payeur: cle, bien: b ? nomDe(b) : null, mois: l.mois, loyer: l.loyer, retenues: l.retenues, versement: id, fichier: nom, cleBien: l.cleBien, ...(l.ajustement !== undefined ? { ajustement: l.ajustement } : {}), ...(l.arrondi ? { arrondi: l.arrondi } : {}) }); // D360
         }
       }
     }

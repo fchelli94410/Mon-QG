@@ -132,7 +132,7 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
     const dates = datesFacture(f);
     if (!dates || dates.du.slice(0, 4) !== String(an)) continue;
     const dest = destinationDe(f.bien), m = montantDe(f);
-    const v = { id: f.id, nom: f.nom, dossier: f.dossier || null, bien: f.bien, dest, fournisseur: f.fournisseur || (f.facture && f.facture.fournisseur) || null, du: dates.du, au: dates.au, montant: m && m.euros !== undefined ? m.euros : null, devise: m && m.devise ? m.devise : null };
+    const v = { id: f.id, nom: f.nom, modifie: f.modifie || null, dossier: f.dossier || null, bien: f.bien, dest, fournisseur: f.fournisseur || (f.facture && f.facture.fournisseur) || null, du: dates.du, au: dates.au, montant: m && m.euros !== undefined ? m.euros : null, devise: m && m.devise ? m.devise : null };
     // 1. déjà le justificatif d'une ligne du pointage ou des dépenses des sociétés
     const ndf = dep.find((l) => l.paye === 'perso' && sertDeJustif(l.justif, f) && l.societe === dest);
     const ligne = ndf || dep.find((l) => sertDeJustif(l.justif, f)) || debits.find((l) => sertDeJustif(l.justif, f)) || pp.find((l) => sertDeJustif(l.justif, f));
@@ -164,10 +164,9 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
     if (c.tiers) { verdicts.push({ ...v, statut: 'tiers sans montant', preuve: preuve(c.tiers) }); continue; }
     verdicts.push({ ...v, statut: attente2(v, 'sans paiement') });
   }
-  const compte = {};
-  for (const x of verdicts) compte[x.statut] = (compte[x.statut] || 0) + 1;
-  return { verdicts, compte };
+  return { verdicts, compte: compter(verdicts) };
 }
+const compter = (verdicts) => { const c = {}; for (const x of verdicts) c[x.statut] = (c[x.statut] || 0) + 1; return c; };
 const preuve = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: court(l.libelle || l.nom || '', 60), ...(l.justif ? { justif: l.justif } : {}) });
 
 // Paiement d'une facture : même montant ET tiers concordant ; son compte d'abord (société), puis perso (LMNP : tout compte
@@ -202,7 +201,7 @@ const chez = (v) => (v.dest === 'LMNP' ? 'LMNP' : v.dest);
 export function questionsRienEnTrop(verdicts, an) {
   const out = [];
   for (const v of verdicts || []) {
-    if (v.statut === 'sans paiement') out.push({
+    if (v.statut === 'sans paiement' && !v.reporter) out.push({ // D485 : reporter = lecture en panne, question la nuit suivante
       cle: cleQuestion('paiement', v.id),
       texte: `${quoi(v)} (${chez(v)}) : je ne trouve pas son paiement. Payée par l'ancienne société, doublon, ou pas encore payée ?`,
       action: { type: 'rien_en_trop', genre: 'paiement', piece: v.id, nom: v.nom, an, dest: v.dest },
@@ -327,6 +326,7 @@ export function bilanRienEnTrop(verdicts, le, reserves = []) {
  * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
  * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
  *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
+ *   releves?: () => Promise<any>, texteFacture?: (v: any) => Promise<any>,
  *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any>, avant?: (etape: string) => void }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
@@ -354,6 +354,15 @@ export async function rienEnTropNuit(an, deps = {}) {
   if (pp.erreurRecus) erreurs.push(`PayPal : reçus fiscaux des dons non lus (${pp.erreurRecus}) : dons laissés « à justifier »`);
   const { _maj, ...decisions } = dec || {};
   const r = rienEnTrop({ fiches: lus.fiches, factures: lus.factures || new Map(), pointage, paypal: pp.lignes || [], decisions, decisionsPointage, an, aujourdhui: auj, closes });
+  // D485 (23/12) : commission de plateforme retenue sur un versement (facture ET export d'accord au centime) = pas de question
+  const RP = await import('./_retenue_plateforme.js');
+  const { _maj: _r, ...memoire } = (await Promise.resolve(etatLire(RP.CLE_LUES)).catch(() => null)) || {};
+  const ret = await chrono('retenues', RP.reglerRetenues(r.verdicts, { memoire,
+    releves: deps.releves || (async () => (await import('./_compta_releves.js')).relevesMemo(at, an)),
+    texte: deps.texteFacture || (async (v) => (await import('./_pj.js')).textePDFBrut((await (await import('./_pieces.js')).telechargerParId(at, v)).contenu)) }));
+  erreurs.push(...ret.erreurs);
+  if (ret.change) { if (deps.avant) deps.avant('mémoire des factures de plateforme'); await etatEcrire(RP.CLE_LUES, ret.memoire).catch(() => {}); }
+  r.compte = compter(r.verdicts);
   let poser = deps.poser;
   if (poser === undefined) {
     const { coeurActif } = await import('./_coeur/robots.js');
