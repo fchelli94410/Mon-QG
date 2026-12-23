@@ -66,8 +66,8 @@ test('bien à part : débit différent, usage mixte, plusieurs débits, demi-cen
   const parts = { [AN]: TIERS };
   refusee(lots(parts, { lignes: [debit('l1', { montant: -9999 })] }), 'montant-different');
   refusee(lots(parts, { quotePart: ['Lots'] }), 'part-non-prouvee');
-  const r = lots(parts, { pieces: [avis('p1', { bien: 'lots', montant: 10001 })], lignes: [debit('l1', { montant: -5000 }), debit('l2', { montant: -5001 })], liens: [lien('p1', 'l1', 'l2')] });
-  assert.equal(r.prouve_centimes, 7000 + 3334); // 10 001 / 3 = 3 333,67 ; débit par débit donnerait 1 667 + 1 667
+  const r = lots(parts, { pieces: [avis('p1', { bien: 'lots', montant: 10004 })], lignes: [debit('l1', { montant: -5002 }), debit('l2', { montant: -5002 })], liens: [lien('p1', 'l1', 'l2')] });
+  assert.equal(r.prouve_centimes, 7000 + 3335); // avis entier ; débit par débit donnerait 1 667 deux fois, un centime de moins // inventé
   const demi = lots({ [AN]: { num: 1, den: 2, source: TIERS.source } }, { pieces: [avis('p1', { bien: 'lots', montant: 10001 })], lignes: [debit('l1', { montant: -10001 })] });
   assert.equal(demi.prouve_centimes, 7000 + 5001); // 5 000,5 → 5 001
 });
