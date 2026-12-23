@@ -1,0 +1,230 @@
+{
+ "lot": "SJ-3",
+ "objet": "Écran « Justificatifs manquants » : valider sans justificatif, ne pas compter, plus tard, voir et annuler ses choix",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "ae952985524a30ca7, a0f33e24ba6906d01, a714d8272091006d2, a74c2f49e99cf84eb, puis a4db43ed546ec878b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "60e0ae0c70be1eaa90746ecdff72f909b53151ea",
+ "relu": "4975543f740bed4c1ee049453f2d2c2d047b53ec",
+ "rapport": "docs/lots/LOT-SJ-3-relecture.md",
+ "rapport_sha256": "1ff52846a4d4423922c31d9e407c962ee4302af1724ac176148c8dd116c42626",
+ "regles_comptables": [
+  "lmnp-sans-justificatif"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux écrans de maquette-sans-justificatif.png, avec des mots professionnels (« Valider sans justificatif », jamais « j'assume »)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "demande": "Ce lot : l'écran « Justificatifs manquants » (images 1, 2 et 3) : une dépense à la fois, la recherche effectuée, valider sans justificatif, ne pas compter, plus tard ; liste « Sans justificatif » où tout se voit et s'annule",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « annuler depuis le bandeau : retirée au serveur, la dépense revient aussitôt, compteur reculé »"
+   },
+   {
+    "demande": "Hors de ce lot : l'image 4 « Valider malgré l'écart » (lot erreurs), relier une facture à la main, recalcul immédiat (SJ-2e), regrouper les paiements pareils (« 12 paiements pareils » de l'image 1 : une ligne chacun)",
+    "fait": false,
+    "raison": "Hors de ce lot par la fiche : « Valider malgré l'écart », relier à la main, recalcul immédiat et regroupement ont leurs propres lots"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Dépense sans facture, logement inconnu, recherche finie sans rien",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Ne pas compter depuis l'écran 1, ou « Perso ou inconnu » depuis l'écran 2",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Plus tard sur toutes les dépenses",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Mail au même montant, ou document possible",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « file, recherche et logement : rien de deviné » ; « recherche refaite pendant que la page est ouverte : « La liste a changé », dépense remontrée avec la recherche du jour, puis acceptée »"
+   },
+   {
+    "cas": "Page restée ouverte la nuit : recherche refaite, ou banque relue",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « recherche refaite pendant que la page est ouverte : « La liste a changé », dépense remontrée avec la recherche du jour, puis acceptée » ; « même refus deux fois : remise à plus tard, dit, la suivante s’affiche »"
+   },
+   {
+    "cas": "Recherche pas finie, ou pas tous les documents lus",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « file, recherche et logement : rien de deviné » ; « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+   },
+   {
+    "cas": "Recherche jamais faite pour la ligne",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur » ; « file, recherche et logement : rien de deviné »"
+   },
+   {
+    "cas": "Impôt, prêt, logement à part privée, même montant déjà en charge",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Montant au-dessus du plafond",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « petit téléphone, cinq natures et sept logements : le milieu défile, les boutons restent ; plafond : fournitures absentes »"
+   },
+   {
+    "cas": "Logement de la ligne connu",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+   },
+   {
+    "cas": "Un seul logement proposé, ou aucun",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+   },
+   {
+    "cas": "Paiement de janvier pour une charge de l'an dernier : « une autre année »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Double appui sur Valider, ou touche Entrée répétée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « touche Entrée tenue : un seul choix »"
+   },
+   {
+    "cas": "Annuler la dernière depuis le bandeau ; annuler depuis la liste",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « annuler depuis le bandeau : retirée au serveur, la dépense revient aussitôt, compteur reculé » ; « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Annuler par erreur dans la liste",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Choix enregistré, calcul de nuit pas encore passé",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) »"
+   },
+   {
+    "cas": "Après le calcul de nuit",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; groupes et mentions »"
+   },
+   {
+    "cas": "Charges avec un avoir : prouvé négatif ou total différent de la somme des deux",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; groupes et mentions »"
+   },
+   {
+    "cas": "Justificatif retrouvé ou remboursement après la validation",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « choix que le calcul n’a pas suivi : l’écran de fin et le lien le disent, jamais « C’est terminé » » ; « choix à revoir, puis autre dépense tranchée : il reste signalé à la fin, dans la liste et après rechargement ; annulé, il ne l’est plus »"
+   },
+   {
+    "cas": "Mail trouvé après la validation, décision toujours comptée",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; groupes et mentions »"
+   },
+   {
+    "cas": "Dépenses avec remboursement ou papier possible, achat de l'année d'avant",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « file, recherche et logement : rien de deviné »"
+   },
+   {
+    "cas": "Année non jugée (2026 aujourd'hui) ou journal en erreur",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « comptes non calculés, en erreur, choix illisibles, rien à trancher : la raison est dite ; choix toujours annulables »"
+   },
+   {
+    "cas": "Aucune dépense à trancher",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran de fin : « Aucun justificatif manquant » seulement s’il n’y a ni choix ni dépense à vérifier »"
+   },
+   {
+    "cas": "Libellé long, avec < > & et guillemets, ou vide",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « file, recherche et logement : rien de deviné »"
+   },
+   {
+    "cas": "Achat par carte (part d'un prélèvement)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « file, recherche et logement : rien de deviné »"
+   },
+   {
+    "cas": "Réglages d'une autre personne : autres logements, autres natures, autre année, société",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « onglet Papiers : ligne d’entrée avec l’année, sans nombre ; absente pour une société ou sans année » ; « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+   },
+   {
+    "cas": "Raison, réserve ou état inconnu de l'écran (code nouveau)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « toutes les raisons du serveur ont leurs mots ; un code nouveau se dit « à vérifier », jamais tel quel »"
+   },
+   {
+    "cas": "Petit téléphone, cinq natures et sept logements",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « petit téléphone, cinq natures et sept logements : le milieu défile, les boutons restent ; plafond : fournitures absentes »"
+   },
+   {
+    "cas": "Quitter pendant un envoi",
+    "fait": false,
+    "raison": "L'envoi est fait avec keepalive et la page relit la liste à l'ouverture, mais le départ pendant un envoi n'a pas son propre essai"
+   },
+   {
+    "cas": "Logement écrit autrement dans la ligne (« le-havre » pour « lehavre »), ou nom long différent du nom court",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « le serveur dit quel logement des réglages nomme la ligne, écrit autrement ou non ; inconnu = null » ; « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+   },
+   {
+    "cas": "Logement de la ligne parti des réglages",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+   },
+   {
+    "cas": "Totaux à jour, puis un choix ou une annulation, puis la liste",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « envoi muet, « Fermer », écrit puis réponse coupée : la liste est relue, aucun ancien total » ; « lecture partie avant un envoi : ignorée, la dépense tranchée ne revient pas » ; « choix fait dans un autre onglet, puis calcul refait : la liste et l’écran de fin sont relus, jamais un ancien total »"
+   },
+   {
+    "cas": "Relevé manquant ou liasse périmée (totaux-non-surs)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; groupes et mentions »"
+   },
+   {
+    "cas": "Sauvegarde pas à jour toute la journée (423)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « pas enregistré : 423, 500, 503 et 401 le disent ; Réessayer renvoie le même corps ; Fermer rend la main »"
+   },
+   {
+    "cas": "Réponse perdue après l'écriture",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « réponse perdue après l’écriture : « non confirmé » ; Réessayer = enregistré une fois ; Fermer = la liste dit vrai » ; « la base écrit, puis ne répond plus : « non confirmé », jamais « pas enregistré » »"
+   },
+   {
+    "cas": "Corriger un choix au milieu de deux cents dépenses",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « écran ${l} × ${h} : carte, choix, liste, plus tard, calcul de la nuit, annulation (390 × 844, 360 × 640, 1440 × 900) » ; « annuler depuis le bandeau : retirée au serveur, la dépense revient aussitôt, compteur reculé »"
+   },
+   {
+    "cas": "Totaux non sûrs, puis un choix : la route dit choix-a-calculer",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-ecran.test.js : « totaux : trois chiffres seulement à jour ; sinon une phrase, jamais 0 ; groupes et mentions »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-ecran.test.js : « lecture : muette, en panne, coupée, illisible ou session finie = dit, jamais « rien à valider » » ; « réponse à un envoi : enregistré, refusé, pas enregistré, ou non confirmé ; jamais l’un pour l’autre »",
+   "service_sature": "tests/sans-justificatif-ecran.test.js : « pas enregistré : 423, 500, 503 et 401 le disent ; Réessayer renvoie le même corps ; Fermer rend la main » ; « envoi muet 21 s : jamais coupé ; Fermer dit qu’il peut aboutir ; sa réponse tardive fait relire la liste » ; « la base écrit, puis ne répond plus : « non confirmé », jamais « pas enregistré » »",
+   "donnee_absente": "tests/sans-justificatif-ecran.test.js : « comptes non calculés, en erreur, choix illisibles, rien à trancher : la raison est dite ; choix toujours annulables » ; « questions : logement connu choisi, un seul logement jamais coché, non reconnu ou aucun = pas de validation ; natures du serveur »"
+  },
+  "tests": "à compléter",
+  "retour_arriere": "git revert ; les choix déjà enregistrés restent dans sans-justificatif:<an>, lus par le journal comme avant",
+  "controle_en_ligne": "sans rien enregistrer : page /sans-justificatif?an=2025 servie avec ses fichiers ; route en lecture sans connexion = 401 ; sans-justificatif:2025 toujours absente"
+ },
+ "maquettes": "public/sans-justificatif.html : maquette-sans-justificatif.png (images 1, 2 et 3), oui écrit de Franck le 23/12/2026 aux 4 écrans, avec des mots professionnels à la place de « j'assume »"
+}
