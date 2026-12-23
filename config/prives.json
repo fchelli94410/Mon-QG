@@ -11,6 +11,31 @@
         "annee2025",
         "annee2026"
       ]
+    },
+    "fci.json": {
+      "empreinte": "d8d529a59cf6ae4276024e6e258ba2466593054c0e7cb8b98adfeaaebdaa02ea",
+      "chemins": [
+        "annee2025",
+        "estimation",
+        "liasse",
+        "societe",
+        "deficits",
+        "approbation.organeSource",
+        "approbation.decisionsLues",
+        "tva.periodiciteLue.2024.source",
+        "tva.indices.2026.source"
+      ]
+    },
+    "chelsy.json": {
+      "empreinte": "1629449913ef6b522c8888b22540d6e8f280c85c43db3fd471628c334bccfadf",
+      "chemins": [
+        "annee2025",
+        "estimation",
+        "liasse",
+        "societe",
+        "approbation.decisionsLues",
+        "releves.regles.3.raison"
+      ]
     }
   }
 }

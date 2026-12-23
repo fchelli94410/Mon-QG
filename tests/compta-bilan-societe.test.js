@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { etatBilan, ETATS } from '../api/_compta_bilan.js';
 import { etapesBilanSociete } from '../api/_compta_bilan_societe.js';
 import { chiffresSociete } from '../api/_config.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const require = createRequire(import.meta.url);
 require('../public/compta-ui.js');
 require('../public/compta-comptable.js');
@@ -35,7 +36,7 @@ function formeValide(l) {
 }
 
 // ---------- Année close : pièces du cabinet lues ----------
-test('année close : étapes « fait » avec la pièce du cabinet, sauf TVA (déclarations pas lues) et greffe (certificat pas lu)', () => {
+testVraisSocietes('année close : étapes « fait » avec la pièce du cabinet, sauf TVA (déclarations pas lues) et greffe (certificat pas lu)', () => {
   const l = etapesBilanSociete({ an: CLOSE, auj: AUJ, cfg: FCI });
   formeValide(l);
   for (const e of l.filter((x) => !['tva', 'greffe'].includes(x.id))) assert.equal(e.etat, ETATS.fait, `${e.id} : ${e.detail} (${e.source})`);
@@ -143,7 +144,7 @@ test('Chelsy Invest (société civile, non assujettie, sans dépôt au greffe) :
 // relecture F3 (MOYEN 1) : liasse de l'année lue chez le cabinet, décision signée pas lue = année « établie par le cabinet »
 // D118 (C1, 14/12) : le PV signé de Chelsy 2025 est lu (config) ; la règle « établie par le cabinet » reste testée sur une copie sans lui
 const CH_ETABLI = (() => { const c = copie(CHELSY); delete c.approbation.decisionsLues; return c; })();
-test('année établie par le cabinet (liasse lue, décision signée pas lue) : règles de l’année close, approbation à fournir', () => {
+testVraisSocietes('année établie par le cabinet (liasse lue, décision signée pas lue) : règles de l’année close, approbation à fournir', () => {
   const CHELSY = CH_ETABLI;
   assert.ok(!(CHELSY.approbation.decisionsLues || {})[String(CLOSE)], 'prémisse : décision signée pas lue');
   assert.ok(CHELSY[`annee${CLOSE}`].source, 'prémisse : liasse de Chelsy lue');
@@ -188,7 +189,7 @@ test('greffe de l’année ouverte : délai absent des réglages = « à vérifi
 const ce = { cleCopie: (...p) => p.join('|'), copieLue: async () => ({ copieAbsente: true }), copieGardee: async () => {} };
 const config = { SOCIETES_TENUES: [{ id: 'fci', typeCompta: 'societeIS' }, { id: 'chelsy', typeCompta: 'societeIS' }], LMNP: {} };
 
-test('vue serveur, année close : parcours et résumé LUS (décision signée, liasse), sans lecture OneDrive', async () => {
+testVraisSocietes('vue serveur, année close : parcours et résumé LUS (décision signée, liasse), sans lecture OneDrive', async () => {
   const b = await etatBilan('fci', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: FCI, auj: AUJ, lien: async () => null,
     at: undefined, declaration: () => { throw new Error('ne doit pas être lu'); }, papiers: () => { throw new Error('ne doit pas être lu'); } });
   assert.equal(b.type, 'societeIS'); assert.equal(b.close, true); formeValide(b.etapes);
@@ -209,7 +210,7 @@ test('vue serveur, année établie par le cabinet : rien relu sur OneDrive, piè
   assert.match(t, /établis par le cabinet/); assert.doesNotMatch(t, /en cours jusqu’au/);
 });
 
-test('D118 : Chelsy, PV signé lu = année close, résultat du PV, rien relu sur OneDrive', async () => {
+testVraisSocietes('D118 : Chelsy, PV signé lu = année close, résultat du PV, rien relu sur OneDrive', async () => {
   const b = await etatBilan('chelsy', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: CHELSY, auj: AUJ, lien: async () => null,
     at: undefined, declaration: () => { throw new Error('ne doit pas être lu'); }, papiers: () => { throw new Error('ne doit pas être lu'); } });
   assert.equal(b.close, true); formeValide(b.etapes);
@@ -233,7 +234,7 @@ test('vue serveur, année en cours : lit la déclaration et les papiers (inject�
 });
 
 // ---------- Écran ----------
-test('écran : parcours en 8 étapes, résumé de l’année close, sources et anciennes pages repliées', async () => {
+testVraisSocietes('écran : parcours en 8 étapes, résumé de l’année close, sources et anciennes pages repliées', async () => {
   const b = await etatBilan('fci', new URLSearchParams(`an=${CLOSE}`), { ce, config, configSociete: FCI, auj: AUJ, lien: async () => null });
   const h = vue({ id: 'fci', nom: 'Société', type: 'societeIS' }, { annee: CLOSE, _bilan: b }, ui), t = txt(h);
   assert.match(t, new RegExp(`Parcours du bilan ${CLOSE}`)); assert.match(t, /8 étapes/);

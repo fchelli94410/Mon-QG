@@ -1,0 +1,122 @@
+{
+ "lot": "A77m",
+ "objet": "Journal LMNP : partage des échéances de prêt reportées, rendues ou payées en plusieurs débits",
+ "auteur": "fil Refaire l'appli compta de zéro (agent a6bcf9a6486d59461 puis aa6a4bcc353064542)",
+ "relecteur": "agents a7fa415a8fa97901a, ac974fd7c5b973966 et a2c9b33afba656912",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "46bd21d21389a9ae04d5cc695a05cbb308efd488",
+ "relu": "402cb8856f9c790d5b7a3f25eca13f15b7076222",
+ "rapport": "docs/lots/LOT-A77m-relecture.md",
+ "rapport_sha256": "912e37ccef180e6b67c5370f8ae606f444c04400fee8d18909ae39b9c31877d5",
+ "regles_comptables": [
+  "lmnp-echeance-pret"
+ ],
+ "changements_methode": [
+  {
+   "id": "lmnp-echeance-pret",
+   "raison": "différés hors du restant dû au 1648 du prêt, paire débit + crédit rendue neutre, échéance payée en plusieurs débits ; nouvel avis d'expert-comptable",
+   "effet": "charge d'intérêts et 164 des prêts dans base-journal-lmnp:2025 (résumé des prêts) ; aucune déclaration déposée changée"
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur (23/12, trouvé par le fil « Préparer les prochains calculs LMNP 2025 ») : trois prêts ne sont pas encore partagés en capital et intérêts dans le journal LMNP (compta/preuves/journal-prets.js, lot A77b) ; refus lus au journal du 23/12 matin : prêt A « intérêts différés hors du restant dû », prêt B « crédit sur le prêt dans l'exercice », prêt C « un débit un autre jour, une échéance non débitée ». Les partager quand les pièces le prouvent, sinon dire précisément pourquoi.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt A : mois reportés = 661 contre le 1648 du prêt, sans banque ; reclassement 1648 → 164 au paiement ; 164 = capital » ; tests/compta-lotA77m.test.js, « prêt B, décembre : débit puis crédit « ECHE » apparié = paire neutre reliée » ; tests/compta-lotA77m.test.js, « prêt C : échéance payée en plusieurs débits : partagée à la date imprimée, source = premier débit »"
+   },
+   {
+    "demande": "Consigne 11 (règle 4) : chaque partage = tableau d'amortissement lu (document) + débit de banque au centime ; un écart avec le cabinet est listé, le document gagne (consigne 17) ; rien de deviné ; décision comptable écrite avec son texte (consigne 7).",
+    "fait": true,
+    "preuve": "config/decisions-compta.json › lmnp-echeance-pret ; docs/lots/LOT-A77m-regle.md (avis d'expert-comptable « pro »)"
+   },
+   {
+    "demande": "Rien ne change pour les prêts déjà partagés (mêmes écritures, même résumé). Un refus porte désormais sur l'échéance en cause, pas sur le prêt entier, SAUF les refus d'ensemble existants qui restent (déclaration, tableaux, crédit sans date d'échéance lisible, prêt mis en doute).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêts déjà partagés : mêmes écritures, même résumé » (référence tests/donnees/journal-prets-fige.json prise avec le code de la base)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Prêt A (lecteur « lcl ») : report de deux échéances (juin et juillet) accordé par la banque ; aucun débit ces deux mois ; le tableau après report imprime des intérêts différés, payés ensuite avec les échéances suivantes, SANS les ajouter au restant dû. Vérifié par la relecture sur le texte du tableau : montant à payer imprimé à zéro ces deux mois, différés soldés en août.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt A : mois reportés = 661 contre le 1648 du prêt, sans banque ; reclassement 1648 → 164 au paiement ; 164 = capital » ; tests/compta-lotA77m.test.js, « prêt A : mois mixte non débité »"
+   },
+   {
+    "cas": "Prêt A : somme des charges ≠ total des intérêts du tableau, ou différés non raccordés au tableau suivant.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt A : somme des charges ≠ tableau ou différés non raccordés : refus existant »"
+   },
+   {
+    "cas": "Prêt B, printemps : trois débits plus bas que l'échéance imprimée sur le tableau en vigueur (assurance abaissée), aucune pièce de la nouvelle assurance.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt B, printemps »"
+   },
+   {
+    "cas": "Prêt B, été : deux débits plus petits pendant le report, égaux à l'échéance imprimée du tableau après report.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt B, été : assurance débitée seule ; 1648 crédité du différé ; quote-part sur le cumul ; 1648 à zéro au centime ; part privée des différés au paiement »"
+   },
+   {
+    "cas": "Prêt B, remplacement début novembre par un nouveau prêt (3e tableau, franchise : échéances d'assurance seule) : le restant dû de l'ancien est repris par le nouveau sans mouvement d'argent en banque.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt B : remplacement avec différés non soldés : refus « différés non raccordés », aucun déblocage écrit »"
+   },
+   {
+    "cas": "Prêt B, décembre : l'ancienne échéance est débitée le jour habituel, puis rendue par un crédit du même montant avec « ECHE jjmmaaaa » (date de ce débit) dans le libellé ; le même jour l'assurance du nouveau prêt est débitée sous un autre numéro de dossier, qui tombe dans la règle générique de l'établissement (pas celle du prêt).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt B, décembre : débit puis crédit « ECHE » apparié = paire neutre reliée ; assurance du nouveau prêt sans débit à la règle du prêt : à prouver » ; tests/compta-lotA77m.test.js, « crédit apparié : sort de creditsAProuver par son identifiant ; un crédit non prouvé du même montant fait toujours douter »"
+   },
+   {
+    "cas": "Crédits du prêt : deux débits de même montant à la date citée ; deux crédits pour un seul débit ; crédit antérieur au débit ; remboursement partiel ; crédit qui cite une échéance de l'exercice précédent ; crédit sans date lisible.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « crédits du prêt : tout autre cas = refus d'ensemble »"
+   },
+   {
+    "cas": "Prêt C (lecteur « ca ») : l'échéance de juin payée en trois débits : deux le jour imprimé (dont une part « capital » au libellé daté du lendemain), le reste cinq jours après avec « solde retard prêt » et le numéro du prêt ; la somme tombe au centime sur l'échéance imprimée.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt C : échéance payée en plusieurs débits : partagée à la date imprimée, source = premier débit »"
+   },
+   {
+    "cas": "Prêt C : somme des débits de la fenêtre > échéance (frais ou pénalités de retard), ou deux échéances dans la même fenêtre, ou une ligne de la fenêtre non écrite au 164.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt C : pièges des débits en plusieurs fois : rien de partagé pour cette échéance, chacun garde sa raison » ; tests/compta-lotA77m.test.js, « prêt C : débit tardif dont le libellé cite une autre échéance »"
+   },
+   {
+    "cas": "Prêt C, après juin : le tableau imprime des échéances différées dont le montant à payer est nul ; aucun débit.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt C, après le paiement : échéances différées à zéro sans débit = normal ; échéance non nulle sans débit à prouver »"
+   },
+   {
+    "cas": "Remboursement ou solde de retard d'une échéance de décembre arrivé en janvier N+1.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « décembre : suite de l'échéance en janvier »"
+   },
+   {
+    "cas": "Libellé d'un autre prêt du même établissement qui ressemble.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt C : libellé d'un autre prêt jamais pris »"
+   },
+   {
+    "cas": "Différés à cheval sur deux exercices : intérêts différés encore dus au 1er janvier, ou au 31 décembre.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « différés à cheval : ouverture exige l'à-nouveau du 1648 »"
+   },
+   {
+    "cas": "Échéance imprimée non nulle sans aucun débit (aucune ligne de banque à laquelle rattacher la raison).",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m.test.js, « prêt A : montant imprimé (assurance) sans débit un mois reporté : échéance à prouver, différé écrit, raison au résumé »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77m.test.js, « crédits du prêt : tout autre cas = refus d'ensemble » (crédit sans date lisible) ; tests/compta-lotA77m.test.js, « prêt A : sous-compte 1648 non déclaré, mal choisi ou en double : refus, jamais le 164 »",
+   "service_sature": "Sans objet : fonctions pures ; tableaux ou lus absents = « échéanciers non fournis » (existant, tests du lot A77b verts)",
+   "donnee_absente": "tests/compta-lotA77m.test.js, « décembre : suite de l'échéance en janvier » ; tests/compta-lotA77m.test.js, « configuration réelle : sous-comptes 1648 des prêts à différés, délai de retard, aucune règle de banque ajoutée ; règle comptable revue »"
+  },
+  "reste": "Mis de côté, dit : règle de banque du nouveau dossier du prêt B non ajoutée (assurance de décembre à prouver) ; comparaison 1648 de config/fin-lmnp.json sans le sous-compte du prêt (effet nul tant que son solde est nul) ; VERSION_JOURNAL_PRETS absente des versions de api/_compta_journal_lmnp.js (recalcul forcé ici par config/classement.json) ; précision du texte « capitalisation » (réserve 1 de l'expert). Contrôle en production après le Journal LMNP 2025 : résumés des prêts A, B, C.",
+  "tests": "Suite entière TZ=Europe/Paris npm test après fusion de origin/recette (e53f46e0, 23/12/2026) : 8425 tests, 8257 réussis, 4 échecs d'environnement présents aussi sur la base (polices et pdfjs absents du conteneur : tests/compta-a-valider.test.js 3, tests/places-tickets.test.js 1), 164 ignorés ; tests ciblés après le dernier commit (règles comptables, contrôle de lot, A77m) : 118 et 30 réussis, 0 échec",
+  "retour_arriere": "git revert du lot : le partage des prêts revient au lot A77b (refus d'ensemble) au Journal LMNP suivant ; aucune donnée en base modifiée par le code",
+  "controle_en_ligne": "Après le Journal LMNP 2025 et le Classement suivants, lecture seule de base-journal-lmnp:2025 › prêts : prêts A et C « partage » si tableaux et banque concordent, prêt B « incomplet » avec une raison par échéance (printemps, assurance de décembre) et ses autres échéances partagées ; débit = crédit ; résumés des autres prêts identiques à avant"
+ }
+}
