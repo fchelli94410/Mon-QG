@@ -54,6 +54,9 @@
       "reponse_illisible": "tests/compta-lotA63a.test.js « FEC ou journal illisible… » : autres lignes illisibles toujours en erreur",
       "service_sature": "sans objet : fonction pure, aucun réseau",
       "donnee_absente": "inchangé : « fec-absent » (tests/compta-lotA77d.test.js)"
-    }
+    },
+    "tests": "npm test complet (TZ=Europe/Paris) au SHA 6439d58b : 7723 tests, 7580 réussis, 139 sautés, 4 échecs, tous connus et sans lien (lecture d'image ou de polices PDF, pdfjs-dist absent du conteneur : 1722, 1723, 1727, 6408) ; tests/compta-lotA77e.test.js et tests/compta-lotA63a.test.js au SHA c89f1c0c : 4 et 49 réussis, 0 échec",
+    "retour_arriere": "git revert du commit de code 6439d58b et du commit de test c89f1c0c, avec leur propre fiche ; aucune donnée en base n'est changée par le lot (le robot réécrit base-fec-comptes au passage suivant)",
+    "controle_en_ligne": "après le prochain passage du robot « Classement » 2025 : lire base-fec-comptes:2025 (SELECT par clé) ; attendu : plus d'erreur « fec-en-erreur », une comparaison avec ses comptes, dont le compte fournisseur à 3 chiffres en écart ; journal du robot sans ligne « ÉCART journal LMNP : fec-en-erreur ». Rien modifié ni envoyé"
   }
 }
