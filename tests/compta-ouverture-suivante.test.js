@@ -73,7 +73,7 @@ test('compte sans case, trésorerie, écart d\'un euro, arrondi par case', () =>
 
 test('signes : « (1 300) » et « -1 300 » négatifs ; signe détaché = case illisible, jamais un positif', () => {
   assert.equal(calc({ page: page({ ...PAGE, 136: '-1 300' }) }).statut, 'egal-depose'); assert.equal(calc({ page: page({ ...PAGE, 136: 1300 }) }).statut, 'ecart');
-  for (const t of ['- 1 300', '-   1 300', '−   1 300', '(   1 300)', '1 300)', '(1 300', '(   1 300  )']) { const r = calc({ page: page({ ...PAGE, 136: t }) }); assert.equal(r.statut, 'a-prouver', t); assert.ok(r.raisons.includes('case-illisible')); assert.equal(r.cases.find((c) => c.case === '136').juge_euros, null); }
+  for (const t of ['- 1 300', '-   1 300', '−   1 300', '(   1 300)', '1 300)', '(1 300', '(   1 300  )', '(   1 300']) { const r = calc({ page: page({ ...PAGE, 136: t }) }); assert.equal(r.statut, 'a-prouver', t); assert.ok(r.raisons.includes('case-illisible')); assert.equal(r.cases.find((c) => c.case === '136').juge_euros, null); }
   // même quand le montant perdu serait égal au bilan calculé
   const g = FAITS().map((f) => (f.compte_fec === '706000' ? F('BQ', '706000', -300080) : f.compte_fec === '108000' ? F('BQ', '108000', 300080) : f));
   assert.equal(calc({ faits: g, page: page({ ...PAGE, 120: -1000, 136: '-   1 300' }) }).statut, 'a-prouver');
