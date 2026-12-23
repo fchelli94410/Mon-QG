@@ -55,10 +55,10 @@ function Set-Etat($c, $l) {
 
 $enregistrer = {
   $c = $this.Tag; $l = $c.ligne
-  $refus = Test-Saisie $c.id.Text $c.mdp.Text $l.motif $l.min $l.max
+  $refus = Test-Saisie $c.id.Text $c.saisie.Text $l.motif $l.min $l.max
   if ($refus) { Show-Message $refus; return }
-  $ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.mdp.Text
-  $c.mdp.Text = ''
+  $ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text
+  $c.saisie.Text = ''
   $dit = $(if ($ok) { Invoke-Outil ('--enregistre=' + $l.id) } else { $null })
   $toutes = Get-Lignes
   if (-not $toutes) { $c.coche.Text = ''; Show-Message 'Le coffre ne peut pas être relu : pas de coche.'; return }
@@ -72,7 +72,7 @@ $voir = { $h = $this.Tag.histo; Show-Message $(if ($h) { $this.Tag.ligne.nom + "
 
 $y = 6
 foreach ($l in $lignes) {
-  $c = @{ ligne = $l; histo = ''; id = $null; mdp = $null }
+  $c = @{ ligne = $l; histo = ''; id = $null; saisie = $null }
   $p = New-Object Windows.Forms.Panel
   $p.SetBounds(12, $y, 1310, 118); $p.BackColor = [Drawing.Color]::White; $y += 126
   $c.coche = New-Object Windows.Forms.Label; $c.coche.SetBounds(8, 28, 56, 60); $c.coche.Font = $signe
@@ -84,10 +84,10 @@ foreach ($l in $lignes) {
     $t1 = New-Object Windows.Forms.Label; $t1.SetBounds(744, 12, 130, 40); $t1.Text = 'Identifiant'; $t1.Font = $moyen
     $c.id = New-Object Windows.Forms.TextBox; $c.id.SetBounds(880, 10, 260, 42); $c.id.AccessibleName = 'Identifiant ' + $l.nom
     $t2 = New-Object Windows.Forms.Label; $t2.SetBounds(744, 66, 136, 40); $t2.Text = 'Mot de passe'; $t2.Font = $moyen
-    $c.mdp = New-Object Windows.Forms.TextBox; $c.mdp.SetBounds(880, 64, 260, 42); $c.mdp.UseSystemPasswordChar = $true; $c.mdp.AccessibleName = 'Mot de passe ' + $l.nom
+    $c.saisie = New-Object Windows.Forms.TextBox; $c.saisie.SetBounds(880, 64, 260, 42); $c.saisie.UseSystemPasswordChar = $true; $c.saisie.AccessibleName = 'Mot de passe ' + $l.nom
     $b = New-Object Windows.Forms.Button; $b.SetBounds(1152, 10, 148, 96); $b.Text = 'Enregistrer'; $b.Font = $moyen
     $b.BackColor = [Drawing.Color]::FromArgb(221, 234, 246); $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0; $b.Tag = $c; $b.Add_Click($enregistrer)
-    $p.Controls.AddRange(@($t1, $c.id, $t2, $c.mdp, $b))
+    $p.Controls.AddRange(@($t1, $c.id, $t2, $c.saisie, $b))
   }
   Set-Etat $c $l
   $zone.Controls.Add($p)

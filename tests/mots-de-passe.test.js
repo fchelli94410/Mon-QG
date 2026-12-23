@@ -144,9 +144,9 @@ test('enregistrement noté : date gardée, essais du site effacés, ceux des aut
 
 test('aucun chemin pour le secret : ni Node, ni fichier, ni écran, ni commande', () => {
   const ps = lire('mots-de-passe.ps1');
-  const usages = ps.split(/\r?\n/).filter((l) => /mdp\.Text/.test(l)).map((l) => l.trim());
-  assert.deepEqual(usages, ['$refus = Test-Saisie $c.id.Text $c.mdp.Text $l.motif $l.min $l.max', "$ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.mdp.Text", "$c.mdp.Text = ''"]);
-  assert.match(ps, /\$c\.mdp\.UseSystemPasswordChar = \$true/);
+  const usages = ps.split(/\r?\n/).filter((l) => /saisie\.Text/.test(l)).map((l) => l.trim());
+  assert.deepEqual(usages, ['$refus = Test-Saisie $c.id.Text $c.saisie.Text $l.motif $l.min $l.max', "$ok = Save-Secret ('MonQG:' + $l.id) $c.id.Text $c.saisie.Text", "$c.saisie.Text = ''"]);
+  assert.match(ps, /\$c\.saisie\.UseSystemPasswordChar = \$true/);
   for (const t of [ps, lire('mots-de-passe-regles.ps1')]) assert.doesNotMatch(t, /Out-File|Set-Content|Add-Content|Write-(Host|Output|Verbose|Error)|Start-Transcript|WriteAll|Clipboard/i);
   assert.doesNotMatch(lire('mots-de-passe.mjs').replace(/^\s*\/\/.*$/gm, ''), /lireCoffre|CredRead|PtrToString/);
   assert.doesNotMatch(TYPE_LISTE, /CredRead|PtrToStringUni/);
