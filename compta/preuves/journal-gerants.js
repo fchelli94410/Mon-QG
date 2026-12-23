@@ -22,7 +22,7 @@ const reglesDe = (/** @type {string} */ id) => new Set(REGLES.filter((/** @type 
 export const CONFIG_GERANTS = [CFG, SOURCES.filter((/** @type {any} */ s) => JEUX_GERANTS.includes(s.id)), JEUX_GERANTS.map((id) => [...reglesDe(id)])];
 
 const re = (/** @type {string} */ x) => new RegExp(x);
-const LOYER = re(CFG.loyer), TOTAL = re(CFG.total), TVA = re(CFG.tva), TRAVAUX = re(CFG.travaux), TAXE = re(CFG.taxe_payee), ACOMPTE = re(CFG.acompte_proprietaire);
+const LOYER = re(CFG.loyer), LOYER_EXCLUS = re(CFG.loyer_exclus), TOTAL = re(CFG.total), TVA = re(CFG.tva), TRAVAUX = re(CFG.travaux), TAXE = re(CFG.taxe_payee), ACOMPTE = re(CFG.acompte_proprietaire);
 const COMPTE = Object.fromEntries(Object.entries(CFG.compte).map(([k, v]) => [k, re(/** @type {string} */ (v))]));
 const NATURES = CFG.natures.map((/** @type {any} */ n) => ({ ...n, motif: n.motif && re(n.motif), exclus: n.exclus && re(n.exclus) }));
 const IGNORES = new Set([...CFG.appel.syndics, ...CFG.appel.mots]);
@@ -37,6 +37,9 @@ const jours = (/** @type {string} */ a, /** @type {string} */ b) => Math.abs(Dat
 const libelle = (/** @type {any} */ l) => net(l.libelle).replace(/^\d\d \d\d \d{4} /, '');
 const jourDe = (/** @type {any} */ l) => (dateOk(l.date) ? l.date : finDeMois(l.periode));
 
+/** année écrite dans un libellé, ou null @param {string} t */
+const anneeDe = (t) => (/\b(20\d\d)\b/.exec(t) || [])[1] || null;
+
 /** nature d'une dépense, ou null ; un appel de fonds n'est courant que si aucun mot ne reste @param {string} t */
 function natureDe(t) {
   if (TRAVAUX.test(t)) return null; // travaux et honoraires qui s'y rattachent : jamais une charge courante
@@ -45,11 +48,12 @@ function natureDe(t) {
     : n.motif.test(t) && !(n.exclus && n.exclus.test(t)))) || null;
 }
 
-/** TVA des honoraires écrits juste avant : même montant de base, ou même nature imprimée @param {string} t @param {{ nature: any, montant: number } | null} avant */
-function tvaDe(t, avant) {
+/** TVA des honoraires écrits juste avant : même montant de base ou même libellé imprimé, et moins que les honoraires
+ * @param {string} t @param {number} montant @param {{ nature: any, montant: number, libelle: string } | null} avant */
+function tvaDe(t, montant, avant) {
   const m = TVA.exec(t);
-  if (!m || !avant || !avant.nature.tva || TRAVAUX.test(t)) return null;
-  const base = /^[\d ]+$/.test(m[1]) ? Number(m[1].replace(/ /g, '')) === avant.montant : natureDe(m[1]) === avant.nature;
+  if (!m || !avant || !avant.nature.tva || montant >= avant.montant || TRAVAUX.test(t)) return null;
+  const base = /^[\d ]+$/.test(m[1]) ? Number(m[1].replace(/ /g, '')) === avant.montant : natureDe(m[1]) === avant.nature && avant.libelle.startsWith(m[1]);
   return base ? avant.nature : null;
 }
 
@@ -161,7 +165,7 @@ function famille(id, e) {
   for (const [periode, ls] of [...parMois].sort(([a], [b]) => parTexte(a, b))) {
     /** @type {any[]} */ let details = [];
     /** @type {any} */ let avant = null; // { nature, montant } écrits par la ligne d'avant : la TVA d'honoraires suit
-    const memoire = ls.filter((l) => l.sens === 'memoire'), taxes = ls.filter((l) => l.classe === 'depense' && TAXE.test(libelle(l))), taxesOk = taxes.length > 1 && taxes.every((l) => l.controlee && cle(l) && entier(l.montant)) && somme(taxes, signe) === 0;
+    const memoire = ls.filter((l) => l.sens === 'memoire'), taxes = ls.filter((l) => l.classe === 'depense' && TAXE.test(libelle(l))), taxesOk = taxes.length > 1 && taxes.every((l) => l.controlee && cle(l) && entier(l.montant)) && somme(taxes, signe) === 0 && new Set(taxes.map((l) => anneeDe(libelle(l)))).size === 1;
     const estEncaisse = (/** @type {any} */ l) => l.classe === 'recette' && (l.sens === 'credit' || l.sens === 'debit') && !natureDe(libelle(l)), encaisses = ls.filter(estEncaisse);
     for (const l of ls) {
       if (l.sens === 'memoire') continue;
@@ -181,12 +185,13 @@ function famille(id, e) {
         if (g.loyer === 'detail') { if (TOTAL.test(t)) loyer(l, lus, true); else ecarter(l, 'recette de nature non lue'); }
         else if (encaisses.length !== 1) ecarter(l, 'plusieurs encaissements pour une même liste « pour mémoire » : nature non lue ligne par ligne');
         else if (!t.startsWith(`${periode.slice(5)} ${periode.slice(0, 4)}`)) ecarter(l, 'mois du loyer différent du mois du compte rendu, ou non lu');
+        else if (LOYER_EXCLUS.test(t)) ecarter(l, 'recette de nature non lue');
         else loyer(l, memoire, false);
         continue;
       }
       if (taxes.includes(l)) {
-        if (!taxesOk) { ecarter(l, 'taxe payée par le propriétaire : débits et crédits du mois différents'); continue; }
-        f.compensees += 1; const a = (/\b(20\d\d)\b/.exec(t) || [])[1];
+        if (!taxesOk) { ecarter(l, 'taxe payée par le propriétaire : débits et crédits du mois, ou années, différents'); continue; }
+        f.compensees += 1; const a = anneeDe(t);
         if (a !== String(an)) incomplet('taxe d\'une autre année, ou d\'année non lue, payée par le propriétaire : rien d\'écrit ici');
         else if (!bq.debits.some((/** @type {any} */ u) => /^6351/.test(u.compte) && memeBien(u.bien, bien))) incomplet('taxe foncière de l\'exercice payée par le propriétaire : à retrouver en banque');
         continue;
@@ -196,11 +201,11 @@ function famille(id, e) {
         if (u && !pris.has(u)) { pris.add(u); f.deja_au_467 += 1; f.net_deja += m; } else ecarter(l, 'acompte du propriétaire sans son débit de banque unique au compte du gérant');
         continue;
       }
-      const tva = n ? null : tvaDe(t, precedente), nature = n || tva;
+      const tva = n ? null : tvaDe(t, Math.abs(m), precedente), nature = n || tva;
       if (!nature) { ecarter(l, TRAVAUX.test(t) ? 'travaux : charge ou immobilisation, part courante possible' : TVA.test(t) ? 'TVA sans honoraires écrits juste avant' : 'nature à lire sur la facture'); continue; }
       const double = bq.charges.some((/** @type {any} */ u) => Math.abs(u.montant) === Math.abs(m) && memeOuNonLu(u.bien) && jours(u.date, jourDe(l)) <= CFG.delai_banque_jours) || fins.includes(Math.abs(m));
       if (double) { ecarter(l, 'charge du même montant en banque ou en fin d\'année : double compte non exclu'); continue; }
-      f.ecrites += 1; if (n) avant = { nature: n, montant: Math.abs(m) };
+      f.ecrites += 1; if (n) avant = { nature: n, montant: Math.abs(m), libelle: t };
       ecrire(l, nature.compte, m, tva ? 'TVA sur honoraires' : nature.id, [nature.reserve, nature.appel && copro ? 'appels peut-être payés aussi en banque' : '']);
     }
     if (details.length) incomplet('détails sans total imprimé');
@@ -209,7 +214,7 @@ function famille(id, e) {
   const s = soldesImprimes(parMois, an), ouverte = (/** @type {any} */ o, /** @type {RegExp} */ r) => o && r.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0);
   for (const l of s.inconnues) ecartees.push({ famille: id, source: String(l.fait || '?'), periode: l.periode, montant: signe(l), raison: 'ligne de compte de libellé inconnu : à lire, jamais écrite' });
   if (s.inconnues.length) incomplet(`lignes de compte de libellé inconnu : ${s.inconnues.length}`);
-  f.soldes = { debut: s.debut, fin: s.fin, mois: s.mois, controle: s.ecarts.length ? 'ecart' : 'egal', ecarts: s.ecarts };
+  f.soldes = { debut: s.debut, fin: s.fin, mois: s.mois, controle: !s.mois ? 'non-controle' : s.ecarts.length ? 'ecart' : 'egal', ecarts: s.ecarts };
   if (s.mois !== 12) incomplet(`mois sans compte rendu : ${12 - s.mois}`);
   if (s.ecarts.length) incomplet(`soldes imprimés qui ne se suivent pas : ${s.ecarts.length}`);
   if (g.autres_lots !== false) f.causes.push('part des lots hors location meublée dans les virements du gérant, à sortir vers le compte de l\'exploitant');

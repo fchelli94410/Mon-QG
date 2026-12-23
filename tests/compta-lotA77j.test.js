@@ -47,8 +47,8 @@ const une = (l, x) => { const r = R({ 3: [l] }, x); complet(r); return r; };
 const listee = (l, motif, x) => { const r = une(l, x); assert.deepEqual(r.od, []); assert.match(raisons(r), motif); };
 
 test('loyer lu par ses détails : brut au 706, 467 au débit, dernier jour du mois, à prouver, charges refacturées dites', () => {
-  const r = R({ 2: [loyer(60000), loyer(4000, 'Provisions Charges'), loyer(1200, 'Taxe ordures ménagères'), loyer(300, 'Régul prov/charges'), total(65500)] }), f = complet(r); // inventé
-  assert.deepEqual(jambes(r), [[[K, 65500, 0], [CD, 0, 65500]]]); assert.equal(r.od[0].date, '2031-02-28'); assert.match(r.od[0].lignes[0].raison, /charges refacturées comprises/); assert.equal(f.ecrites, 1); assert.equal(f.lectures, 4);
+  const r = R({ 2: [loyer(60000), loyer(3700, 'Provisions Charges'), loyer(1200, 'Taxe ordures ménagères'), loyer(300, 'Régul prov/charges'), total(65200)] }), f = complet(r); // inventé
+  assert.deepEqual(jambes(r), [[[K, 65200, 0], [CD, 0, 65200]]]); assert.equal(r.od[0].date, '2031-02-28'); assert.match(r.od[0].lignes[0].raison, /charges refacturées comprises/); assert.equal(f.ecrites, 1); assert.equal(f.lectures, 4);
   assert.equal(r.ecartees.length, 0); // détails jamais listés comme « non contrôlés »
 });
 
@@ -72,7 +72,7 @@ test('deux totaux dans un mois : chacun a ses détails ; loyer rendu : sens gard
 const me = (m, lib) => L('memoire', 'memoire', m, lib), enc = (m, lib = '03/2031 ZORGLUB Ada') => L('recette', 'credit', m, lib);
 const RM = (ls, x = {}) => ecrituresGerants(E(null, { jeux: { [M]: { cle: 'jM', valeur: an12({ 3: ls }, {}, 0, 'montevrain') }, [D]: null }, ...x }));
 test('loyer lu par « pour mémoire » : écrit si la somme est égale ; paiement partiel, deux encaissements, autre mois, nature inconnue : listés', () => {
-  const r = RM([me(51200, 'LOYER DU 03/2031'), me(5000, 'PROVISIONS SUR CHARGES'), me(470, 'REVISION'), enc(56670)]); complet(r, M); assert.deepEqual(jambes(r), [[[KM, 56670, 0], [CM, 0, 56670]]]); // inventé
+  const r = RM([me(51200, 'LOYER DU 03/2031'), me(4600, 'PROVISIONS SUR CHARGES'), me(470, 'REVISION'), enc(56270)]); complet(r, M); assert.deepEqual(jambes(r), [[[KM, 56270, 0], [CM, 0, 56270]]]); // inventé
   for (const ls of [[me(600, 'LOYER DU 03/2031'), enc(500)], [me(600, 'LOYER DU 03/2031'), enc(300), enc(300)], [me(600, 'LOYER DU 03/2031'), enc(600, '02/2031 ZORGLUB')], [me(600, 'LOYER DU 03/2031'), enc(600, 'ZORGLUB')], [me(500, 'LOYER DU 03/2031'), me(100, 'DEPOT DE GARANTIE'), enc(600)], [enc(600)]]) { const s = RM(ls); complet(s, M); assert.deepEqual(s.od, []); assert.ok(s.ecartees.length); }
 });
 
@@ -204,8 +204,8 @@ test('vrais biens de la configuration : chaque gérant a son compte de loyer', (
 });
 
 test('honoraires liés à des travaux ou à un sinistre, mot inconnu : listés ; TVA d\'un autre honoraire ou d\'une autre base : listée', () => {
-  for (const t of ['Honoraires de gestion travaux 2031', 'Honoraires de gestion sinistre 2031', 'Honoraires de location et trx', 'Honoraires de location, réfection peinture', 'Honoraires de location sinistre']) listee(dep(9900, t), /travaux|facture/);
-  for (const t of ['TVA sur Honoraires travaux', 'T.V.A 20 % sur 450,00', 'TVA sur Honoraires de location', 'TVA sur divers']) { const r = R({ 3: [dep(4410, 'Honoraires de gestion Mars 2031 (882 x 5%)'), dep(882, t)] }); complet(r); assert.equal(r.od.length, 1, t); assert.equal(r.ecartees.length, 1); } // inventé
+  for (const t of ['Honoraires de gestion travaux 2031', 'Honoraires de gestion sinistre 2031', 'Honoraires de location et trx', 'Honoraires de location, réfection peinture', 'Honoraires de location sinistre', 'Honoraires de location et réparation serrure', 'Honoraires de location remplacement chaudière', 'Honoraires de location (ravalemt)']) listee(dep(9900, t), /travaux|facture/);
+  for (const t of ['TVA sur Honoraires travaux', 'T.V.A 20 % sur 450,00', 'TVA sur Honoraires de location', 'TVA sur divers', 'TVA sur Honoraires de gestion Avr 2031']) { const r = R({ 3: [dep(4410, 'Honoraires de gestion Mars 2031 (882 x 5%)'), dep(882, t)] }); complet(r); assert.equal(r.od.length, 1, t); assert.equal(r.ecartees.length, 1); } // inventé
 });
 
 test('dépense « par vos soins » qui n\'est pas une taxe : listée, jamais compensée', () => {
@@ -216,4 +216,11 @@ test('copropriété ou taxe en banque dont le compte vient de sa règle : vue ; 
   const u = U(-4321, '2031-02-10', { type: 'piece', regle: 'copro-mtv' }), r = RM([dep(9120, 'Appel de fonds Mars 31')], { classement: [u] }); assert.match(r.od[0].lignes[0].raison, /payés aussi en banque/); assert.ok(F(r, M).raisons.some((x) => /copropriété/.test(x))); // inventé
   assert.match(une(dep(9120, 'Appel de fonds'), { classement: [U(-4321, '2031-02-10', { type: 'lmnp', regle: 'x', pcg: '614000' })] }).od[0].lignes[0].raison, /payés aussi/); // inventé
   const a = R({ 11: [rec(31000, '09/11/2031 de ZORGLUB acompte', { date: '2031-11-09' })] }, { classement: [U(-31000, '2031-11-09', { statut: 'a-prouver' })] }); assert.equal(complet(a).ecartees, 1); // inventé
+});
+
+test('encaissement du mois qui dit autre chose qu\'un nom : listé ; TVA plus grande que les honoraires, taxes de deux années : listées ; jeu vide non contrôlé', () => {
+  for (const x of ['DEPOT DE GARANTIE', 'indemnité', 'Régularisation']) { const r = RM([me(600, 'LOYER DU 03/2031'), enc(600, `03/2031 ZORGLUB ${x}`)]); complet(r, M); assert.deepEqual(r.od, [], x); }
+  const r = R({ 3: [dep(800, 'Honoraires de gestion Mars 2031'), dep(800, 'TVA sur Honoraires de gestion Mars 2031')] }); complet(r); assert.equal(r.od.length, 1); assert.match(raisons(r), /TVA/);
+  assert.equal(complet(R({ 1: [dep(900, 'Taxe foncière 2031 payée par vos soins'), rec(900, 'Taxe foncière 2030 payée par vos soins')] })).ecartees, 2);
+  assert.equal(F(ecrituresGerants(E({ ...an12(), lignes: [] }))).soldes.controle, 'non-controle');
 });
