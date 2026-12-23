@@ -15,6 +15,9 @@
     const t = c && texte(c), C = ui.COUL;
     return t ? `<a class="card" href="/papiers-a-valider?e=${encodeURIComponent(ent)}&amp;an=${an}" style="display:block;margin-top:10px;color:inherit;text-decoration:none">${ui.row(...(t.faire ? C.ambre : C.vert), 'search', t.titre, t.sous, ' data-lien-page="1"')}</a>` : '';
   };
+  /** ligne « Justificatifs manquants » (lot SJ-3), location meublée seulement ; sans nombre : le compter demanderait de lire toute la base à chaque ouverture */
+  racine.ComptaVues.sansJustificatif = (/** @type {any} */ an, /** @type {any} */ ui) => (/^20\d\d$/.test(String(an || ''))
+    ? `<a class="card" href="/sans-justificatif?an=${an}" style="display:block;margin-top:10px;color:inherit;text-decoration:none">${ui.row(...ui.COUL.gris, 'search', `Justificatifs manquants ${an}`, 'valider sans justificatif, ou ne pas compter', ' data-lien-page="1"')}</a>` : '');
   const lus = new Map(); // la page se redessine plusieurs fois : le nombre n'est demandé qu'une fois
   /** emplacement rempli dès que le nombre est lu ; un échec ne montre rien ici (l'écran lui-même le dira) */
   racine.ComptaVues.malLus = (/** @type {string} */ ent, /** @type {any} */ an, /** @type {any} */ ui) => {

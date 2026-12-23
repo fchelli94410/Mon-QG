@@ -64,6 +64,10 @@
       "destination": "/papiers-a-valider.html"
     },
     {
+      "source": "/sans-justificatif",
+      "destination": "/sans-justificatif.html"
+    },
+    {
       "source": "/api/lmnp",
       "destination": "/api/home?op=lmnp"
     },
