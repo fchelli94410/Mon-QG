@@ -78,6 +78,13 @@ test('C197 : mémoire en échec : attentes, alertes et compteurs passent quand m
   }
 });
 
+test('C197 : Mémoire arrêtée exprès jusqu’à son rallumage : ni panne après son passage à la main du 23/12, ni alerte ; une vraie reprise compte', async () => {
+  const { suspendu } = await import('../api/_departs_robots.js');
+  const main = Date.parse('2026-12-23T03:25:26Z'), tard = Date.parse('2026-12-27T12:00:00Z');
+  assert.match(String(suspendu('memoire.yml', main, tard)), /suspendu exprès/);
+  assert.equal(suspendu('memoire.yml', Date.parse('2026-12-27T19:20:00Z'), tard + 86400e3), null);
+});
+
 test('C197 : le serveur dit combien d’attentes sont ouvertes ; le délai du job couvre le pire cas', () => {
   assert.match(lire('api/_fermeture.js'), /bilan\.ouvertes = ouvertes\.length/);
   assert.match(lire('api/_fermeture.js'), /etatEcrire\('fermeture:vues', vues\)\.catch\([^\n]*bilan\.vues = 0/, 'vues non gardées : jamais comptées comme vues');

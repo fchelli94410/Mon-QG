@@ -45,8 +45,8 @@
   "taux-bce.yml": "programmé en janvier seulement"
  },
  "suspendus": {
-  "_note": "22/12/2026 (lot alertes-4) : robots arrêtés EXPRÈS dans GitHub (disable) : ni « ne part plus » ni « Mémoire en panne » pour eux. Finit seul à « jusqu_au » (31 jours au plus après « le »), et pour chaque robot dès qu'il repasse. À la reprise : rallumer dans GitHub, attendre un passage de chacun, puis vider la liste.",
-  "le": "2026-12-22T21:34:00Z",
+  "_note": "22/12/2026 (lot alertes-4) : robots arrêtés EXPRÈS dans GitHub (disable) : ni « ne part plus » ni « Mémoire en panne » pour eux. Finit seul à « jusqu_au » (31 jours au plus après « le »), et pour chaque robot dès qu'il repasse. « le » avancé au 23/12 à 4 h 26 : un passage de la Mémoire à la main, à 4 h 25, ne compte pas comme une reprise. À la reprise : rallumer dans GitHub, attendre un passage de chacun, puis vider la liste.",
+  "le": "2026-12-23T03:26:00Z",
   "jusqu_au": "2027-01-05T06:00:00Z",
   "raison": "hébergement gratuit dépassé",
   "noms": {"tri-mails.yml": "Tri des mails", "memoire.yml": "Mémoire totale (mails, Notion, OneDrive)", "pieces.yml": "Fiches des pièces (lecture du contenu)", "robots-sites.yml": "Robots des sites LMNP", "robot-ohm.yml": "Robot OHM Énergie", "compta-journal.yml": "Journal de banque (compta)", "compta-intermediaires.yml": "Comptes intermédiaires (compta)", "compta-classement.yml": "Classement (compta)", "controles-nuit.yml": "Contrôles de nuit", "bilan-nuit.yml": "Bilan de nuit (compteur des 30 nuits)", "maintenance.yml": "Maintenance Mon QG"}, "robots": ["tri-mails.yml", "memoire.yml", "pieces.yml", "robots-sites.yml", "robot-ohm.yml", "compta-journal.yml", "compta-intermediaires.yml", "compta-classement.yml", "controles-nuit.yml", "bilan-nuit.yml", "maintenance.yml"]
