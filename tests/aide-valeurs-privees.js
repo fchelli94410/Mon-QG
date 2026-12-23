@@ -1,7 +1,8 @@
 // Lot 52b-code (étape 52) : recherche des valeurs privées de l'utilisateur dans un texte. Les valeurs viennent des réglages privés
 // (tests/donnees/reglages-*.json, chiffrés) et des empreintes de noms ; aucune n'est écrite ici, aucune n'est rendue : seulement le genre.
-// NON VU : montant sous 100 €, entier rond (multiple de 50) ou sous 1 000 €, entier de quatre chiffres écrit nu (« 4321 »), montant absent des
-// réglages ou déjà dans un réglage public ; numéro coupé en morceaux (« \d*1234 ») ; nom dont l'empreinte manque.
+// NON VU : montant sous 100 €, entier rond (multiple de 50) ou sous 1 000 €, entier de quatre chiffres écrit nu (« 4321 ») ou à
+// l'anglaise sans « € » (« 4,321 »), entier écrit dans une phrase d'un réglage sans « € », montant absent des réglages ou
+// déjà dans un réglage public ; numéro coupé en morceaux (« \d*1234 ») ; nom dont l'empreinte manque.
 import { createHash } from 'node:crypto';
 
 /** @typedef {{ mails: Set<string>, numeros: Set<string>, adresses: Set<string>, montants: Set<number>, personnes: Set<string>, lui: string[] }} Valeurs montants en centimes */
@@ -9,12 +10,12 @@ export const plat = (/** @type {string} */ s) => s.normalize('NFD').replace(/\p{
 const MAIL = /[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g;
 const NUMERO = /(?<![\d.,])\d(?:[ .\u00a0\u202f-]{0,2}\d){8,}(?!\d)/g;
 const RUE = /(?<!\d)\d{1,3}(?: ?(?:bis|ter))?,? (?:rue|avenue|av\.?|boulevard|bd|chemin|impasse|place|allee|quai|cours) [a-z' -]{4,40}/g;
-const ECRIT = /\d[\d.,_ \u00a0\u202f]*\d|\d/g; // suite de chiffres et de séparateurs : un nombre, ou plusieurs (« [1,4321.98] »)
+const ECRIT = /\d[\d.,_ \u00a0\u202f]*\d|\d/g; // suite de chiffres et de séparateurs : un nombre, ou plusieurs (« [1,4321.98] ») // inventé
 const chiffres = (/** @type {string} */ s) => s.replace(/\D/g, '');
 /** SIREN valide (clé de Luhn) : numéro public d'une entreprise. @param {string} n */
 export const siren = (n) => n.length === 9 && [...n].reduce((s, c, i) => { const v = Number(c) * (i % 2 ? 2 : 1); return s + (v > 9 ? v - 9 : v); }, 0) % 10 === 0;
 /** Numéro comparable : un téléphone « +33 6… » ou « 06… » perd son début. @param {string} n */
-const numero = (n) => (n.length === 10 && n[0] === '0' ? n.slice(1) : n);
+const numero = (n) => (/^(?:0|33)\d{9}$/.test(n) ? n.slice(-9) : n);
 /** Entier assez particulier pour être cherché : ni rond, ni année, ni numéro d'imprimé (2031, 2042…). @param {number} euros */
 const parlant = (euros) => euros >= 1000 && euros % 50 !== 0 && !(euros >= 1900 && euros <= 2100);
 const cherchable = (/** @type {number} */ c) => c >= 10000 && (c % 100 !== 0 || parlant(c / 100));
@@ -38,9 +39,9 @@ export function montantsEcrits(texte) {
     const i = m.index, x = m[0], bouts = [[x, 0]];
     for (const sep of [/[, ]+/g, / +/g]) { let k = 0; for (const b of x.split(sep)) { const o = x.indexOf(b, k); if (b && b !== x) bouts.push([b, o]); k = o + b.length; } }
     for (const [b, o] of /** @type {[string, number][]} */ (bouts)) un(b, texte.slice(i + o + b.length, i + o + b.length + 4), texte.slice(Math.max(0, i + o - 2), i + o));
-    const q = x.split(' '); // « le 12 4 321,98 » : le nombre commence à n'importe quel espace
+    const q = x.split(' '); // « le 12 4 321,98 » : le nombre commence à n'importe quel espace // inventé
     for (let k = 1; k < q.length; k++) un(q.slice(k).join(' '), texte.slice(i + x.length, i + x.length + 4), ' ');
-    for (let k = 1; k < q.length; k++) un(q.slice(0, k).join(' '), ' ', texte.slice(Math.max(0, i - 2), i)); // « 4 321,98 87,65 »
+    for (let k = 1; k < q.length; k++) un(q.slice(0, k).join(' '), ' ', texte.slice(Math.max(0, i - 2), i)); // « 4 321,98 87,65 » // inventé
   }
   return out;
 }

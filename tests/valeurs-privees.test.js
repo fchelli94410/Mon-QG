@@ -8,6 +8,7 @@
 // est déjà publiée sur la branche : l'effacer, pas seulement la compter. Montant entier inventé tombé sur un vrai : finir la ligne par « // inventé ».
 // Fichier renommé : renommer aussi sa clé dans « restes ». Coïncidence avec un chiffre public (loi, taux), ou réglage rechiffré avec
 // une valeur déjà écrite ailleurs : { fichier, genre, lignes, raison } dans « permis », sans recopier la valeur.
+// Ce que la recherche ne voit pas : « NON VU » en tête de tests/aide-valeurs-privees.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -82,7 +83,7 @@ testCle('52b-1 : les vraies valeurs sont lues, et aucune ne reste hors du compte
     if (b.subarray(0, 8000).includes(0)) continue; // image
     lusFichiers++;
     for (const x of lignesPrivees(b.toString('utf8'), v, fichier)) vus.push({ fichier, ...x });
-    for (const g of duNom(fichier, v)) noms.push(`un nom de fichier du dossier ${fichier.split('/')[0]}/ (nom non montré) : ${g}`);
+    for (const g of duNom(fichier, v)) noms.push(`un nom de fichier (dossier ${fichier.includes('/') ? fichier.split('/')[0] : 'racine'}, nom non montré) : ${g}`);
   }
   assert.ok(lusFichiers > 900, `${lusFichiers} fichiers lus`);
   assert.deepEqual(noms, [], 'valeur privée dans un nom de fichier : renommer le fichier');
@@ -112,10 +113,10 @@ const v0 = valeursPrivees([INVENTE], ['72fb7fa5901adf3b'], ['Paul', 'Exemple']);
 test('52b-4 : chaque forme d’une valeur est vue ; format, chiffre rond, petit montant, SIREN et nom de l’utilisateur sont permis', () => {
   for (const [l, g] of /** @type {[string, string][]} */ ([['// écrit à Jeanne.Exemple@exemple.fr', 'adresse mail'], ['re: jeanne\\.exemple@exemple\\.fr', 'adresse mail'], ['IBAN 4071 8293 655', 'numéro'], ['n° 40718293655', 'numéro'],
     ['au 12, rue des exemples', 'adresse postale'], ['soit 4 321,98 €', 'montant'], ['soit 4\u202f321,98', 'montant'], ['4321.98', 'montant'], ['4.321,98', 'montant'], ['4,321.98', 'montant'], ['x: 432198,', 'montant'], ['x: 123_456', 'montant'], ['-1234,56', 'montant'], // inventé
-    ['[1,4321.98]', 'montant'], ['[4321.98,7]', 'montant'], ['a,4321.98,b', 'montant'], ['[-432198,12]', 'montant'], ['x = 6543.2;', 'montant'], ['6 543,20 €', 'montant'], ['le 12 4 321,98', 'montant'], ['4 321,98 87,65', 'montant'], // inventé
+    ['[1,4321.98]', 'montant'], ['[4321.98,7]', 'montant'], ['a,4321.98,b', 'montant'], ['[-432198,12]', 'montant'], ['x = 6543.2;', 'montant'], ['6 543,20 €', 'montant'], ['le 12 4 321,98', 'montant'], ['4 321,98 87,65', 'montant'], // inventé // inventé
     ['5 678 €', 'montant entier'], ['7 891', 'montant entier'], ['7891 €', 'montant entier'], ['7.891,00', 'montant entier'], ['34567', 'montant entier'], ['3456700', 'montant entier'], ['4071-8293  655', 'numéro'],
     ['bail de Zoubida', 'nom'], ['BAIL ZOUBIDA', 'nom']])) assert.deepEqual(genres(l, v0, false), [g], l);
-  for (const l of ['« 9 876,54 € »', '4 321,97', '4 321 €', '87,65 €', 'x@exemple.fr', 'M. Paul Exemple', '14321,98', '2026-12-23', 'a4321980', '7891', '{7,891}', 'n° 2026-34567', '12 000 €', 'case 2042', '7 891 € // inventé']) assert.deepEqual(genres(l, v0, / inventé$/.test(l)), [], l); // inventé
+  for (const l of ['« 9 876,54 € »', '4 321,97', '4 321 €', '87,65 €', 'x@exemple.fr', 'M. Paul Exemple', '14321,98', '2026-12-23', 'a4321980', '7891', '{7,891}', 'n° 2026-34567', '12 000 €', 'case 2042', '7 891 € // inventé']) assert.deepEqual(genres(l, v0, / inventé$/.test(l)), [], l); // inventé // inventé
   assert.deepEqual(genres('4 321,98 € // inventé', v0), ['montant'], 'à centimes : jamais une coïncidence');
   assert.deepEqual(genres('5 678 €', valeursPrivees([INVENTE], [], [], ['{"seuil": "5 678 €"}'])), [], 'déjà dans un réglage public');
   assert.ok(siren('732829320') && !siren('732829321'));
@@ -132,6 +133,8 @@ test('52b-5 : hausse, échange à compte égal et code refusés ; baisse et dép
     'diff --git a/docs/B.md b/docs/B.md', '--- /dev/null', '+++ b/docs/B.md', '@@ -0,0 +1,2 @@', '+  ligne déplacée 1 234,56', '+++ plus'].join('\n'); // inventé
   assert.deepEqual(ajoutees(diff).map((x) => `${x.fichier}:${x.ligne} ${genres(x.texte, v0)}`), ['docs/A.md:3 montant', 'docs/B.md:2 ']);
   assert.deepEqual(ajoutees(diff.replaceAll('docs/A.md', 'config/a.json')).map((x) => x.fichier + ':' + x.ligne), ['config/a.json:3', 'docs/B.md:1', 'docs/B.md:2'], 'une ligne sortie de config/ reste une ligne ajoutée');
+  const tel = valeursPrivees([JSON.stringify({ valeurs: { tel: '+33 6 01 02 03 04' } })], [], []); // inventé
+  for (const l of ['06 01 02 03 04', '+33 6 01 02 03 04', '0601020304']) assert.deepEqual(genres(l, tel), ['numéro'], l); // inventé
   assert.deepEqual(duNom('docs/note-jeanne.exemple@exemple.fr.md', v0), ['adresse mail']);
   assert.deepEqual(lignesPrivees('a\nsoit 4 321,98 €\n', v0), [{ ligne: 2, genre: 'montant' }]); // inventé
 });
