@@ -1,0 +1,83 @@
+{
+ "lot": "relance-sans-brouillon",
+ "objet": "Aucun brouillon de mail n'est plus préparé seul : la relance due reste dans la journée, et son brouillon est fait par le bouton « Préparer la relance »",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a47569f6d22284b33",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "b846c2f64b55e35fd9c4b1fcc665f2a0f328544e",
+ "relu": "8cbe38705990fe33673be9f1d67307d78f2fa8d1",
+ "rapport": "docs/lots/LOT-relance-sans-brouillon-relecture.md",
+ "rapport_sha256": "55436f4fdcad1429ac7d84d5820415848e12a45938bff0748cdda0efae1385c9",
+ "regles_comptables": "aucune : agenda et relances seulement, aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Consigne 20 du projet (22/12) : aucun brouillon de mail sans demander à l'utilisateur avant. Couper la préparation automatique des relances (ancienne règle REL6) ; c'est l'utilisateur qui demande le brouillon ; code, test bloquant et cahier dans le même lot",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js (essai bloquant : passage, « Non » et liste fermée des créateurs de brouillons) ; cahier REL6 et décision C193 dans le même lot ; reste à voir en vrai au premier passage de Mémoire totale"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "relance due, adresse connue",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « BLOQUANT C193 : 10 jours de passages → 0 brouillon »"
+   },
+   {
+    "cas": "la même, 10 jours de suite",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « BLOQUANT C193 : 10 jours de passages → 0 brouillon »"
+   },
+   {
+    "cas": "bouton « Préparer la relance »",
+    "fait": true,
+    "preuve": "tests/relances-brouillon.test.js « REL6 : bouton « Préparer la relance » → un brouillon noté pour l’échéance »"
+   },
+   {
+    "cas": "« Non » à « Tu as déjà reçu… ? », relance due ou pas",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « BLOQUANT C193 : « Non » à un doute » ; relance pas due : même code, lu par les deux relecteurs"
+   },
+   {
+    "cas": "relance due sans adresse ni conversation",
+    "fait": true,
+    "preuve": "tests/c119-nuit-adresse.test.js « C119 : attente sans adresse → 1 question « À qui envoyer… ? » » ; tests/relance-sans-brouillon.test.js « C193 : le passage pose bien la question d’adresse »"
+   },
+   {
+    "cas": "doute ouvert sur la relance due",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « C193 : doute ouvert, attente de Claude, 2 relances déjà faites » ; cartes : « 10 jours de passages »"
+   },
+   {
+    "cas": "après 2 relances",
+    "fait": true,
+    "preuve": "tests/relances-brouillon.test.js « REL7 : 2 relances sans réponse → « Tu appelles X pour A ? » »"
+   },
+   {
+    "cas": "attente à la charge de Claude (documents attendus)",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « C193 : doute ouvert, attente de Claude, 2 relances déjà faites » et « T5 compte ce qui manque vraiment »"
+   },
+   {
+    "cas": "brouillon déjà préparé avant ce lot",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « C193 : doute ouvert… ; brouillon déjà fait → « Relance prête » gardé »"
+   },
+   {
+    "cas": "relance due qui ne serait pas dans la journée",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js « C193 : T5 compte ce qui manque vraiment des cartes »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "api/_fermeture.js passerAttentes (erreur gardée dans bilan.adresses) et tests/journaux-publics-robots.test.js (adresses_en_panne) ; branche lue par les deux relecteurs, sans essai de bout en bout",
+   "service_sature": "tests/relance-sans-brouillon.test.js « C193 : le passage pose bien la question d’adresse » (échec dit, refait) ; 0 appel Outlook",
+   "donnee_absente": "tests/c119-nuit-adresse.test.js « C119 : attente sans adresse » et « fil illisible → erreur retentée, jamais « sans adresse » »"
+  },
+  "tests": "Suite entière le 23/12/2026 sur 8cbe3870 : 7812 réussis, 0 échec, essais d'écran sautés ici comme avant ; eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; aucune donnée à remettre",
+  "controle_en_ligne": "Pas encore fait : après la mise en ligne, voir les relances dues dans la journée ; au premier passage de Mémoire totale (feu vert du fil sécurité), vérifier en base 0 nouvelle marque de brouillon"
+ },
+ "tests_retires": "tests/relances-brouillon.test.js : cinq essais retirés, parce qu'ils exigeaient la préparation automatique des brouillons, que ce lot supprime (consigne de l'utilisateur) ; le bouton, la marque de l'échéance et REL7 y restent testés, et tests/relance-sans-brouillon.test.js (7 essais) prend la suite avec la règle inverse"
+}

@@ -8,9 +8,8 @@
 // Règle C10 (docs/DECISIONS-AGENDA.md) : mesuré indépendamment des règles contrôlées (motifs donnés par l’utilisateur, tirage).
 // Les motifs (MES1) sont des lignes qg_historique « raison » (spec technique § 2) : apres.raison = un des 5 motifs ou « non classé ».
 import { similariteComparee, autreMarque, marquesEgales } from './_coeur/texte.js';
-import { maJournee, RELANCES_AVANT_DECISION } from './_coeur/regles.js';
-import { relanceDue, doutesOuverts, CLE as CLE_BROUILLON } from './_coeur/relancesDues.js';
-import { tacheDeRobot, horsListe, attenteDeClaude } from './_coeur/technique.js';
+import { colonnes } from './_coeur/huitJours.js';
+import { tacheDeRobot, horsListe, attenteDeClaude, attentesVisibles } from './_coeur/technique.js';
 import { ajouterJours } from './_coeur/dates.js';
 
 export const JOURS_GARDES = 30;
@@ -81,12 +80,16 @@ export function clarteQuestions(questions, { presenter, documentQuestion, taches
   return { vues, completes, cachees, manques };
 }
 
+/** T5 : tâches, échéances et relances dues dont l'id n'est pas parmi les cartes affichées (pur). @param {{ taches: any[], relances: any[] }} d @param {Set<any>} ids @param {string} jour */
+export const duesAbsentes = ({ taches, relances }, ids, jour) => taches.filter((t) => t.statut === 'ouverte' && t.date && t.date <= jour && !horsListe(t) && !ids.has(t.id)).length
+  + relances.filter((r) => r.statut === 'ouverte' && !attenteDeClaude(r) && r.prochaine && r.prochaine <= jour && !ids.has(r.id)).length;
+
 /**
  * Les 8 compteurs d'un jour (pur). Chaque compteur : { valeur, ok, detail } ; ok = critère tenu ce jour-là (null = mesuré ailleurs).
- * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, prepares?: Record<string, any>, t6?: any, juges?: Record<string, any> }} d tables lues (historique : au moins ce jour ; prepares : marques REL6 par id ; juges : avis du juge TAC9 par clé « a:b » ; t6 : mesure d'écran déjà notée ce jour-là)
+ * @param {{ taches?: any[], relances?: any[], questions?: any[], historique?: any[], robots?: any, t6?: any, juges?: Record<string, any> }} d tables lues (historique : au moins ce jour ; juges : avis du juge TAC9 par clé « a:b » ; t6 : mesure d'écran déjà notée ce jour-là)
  * @param {string} jour AAAA-MM-JJ (Paris) @param {{ maintenant?: number }} [o]
  */
-export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, prepares = {}, t6 = null, juges = {} }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`) } = {}) {
+export function compteursDuJour({ taches = [], relances = [], questions = [], historique = [], robots = null, t6 = null, juges = {} }, jour, { maintenant = Date.parse(`${jour}T21:00:00Z`) } = {}) {
   const duJour = historique.filter((h) => jourDe(h.quand) === jour);
   // Faux zéro interdit : tant qu'aucun motif n'a jamais été noté (fenêtre lue), « 0 motif » ne veut rien dire.
   const motifsVus = historique.some((h) => h.action === 'raison');
@@ -103,14 +106,11 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
   const repondues = questions.filter((q) => q.statut === 'repondue' && q.repondu_le && q.repondu_le < jour).map(texteQ);
   const reposees = questions.filter((q) => q.posee_le === jour && repondues.includes(texteQ(q))).length;
   const pasClaires = questions.filter((q) => q.repondu_le === jour && /pas clair/i.test(String(q.reponse || ''))).length + (motifsVus ? nb('pas_claire') : 0);
-  // T5 : relance due sans brouillon REL6 pour cette échéance (marque qg_etat « relance-brouillon:<id> » = { prochaine }) ;
-  // hors attentes à décider (2 relances faites, REL7) et attentes avec une question de doute ouverte (REL6 attend la réponse).
-  const doutes = doutesOuverts(questions);
-  const nonPreparees = relances.filter((r) => relanceDue(r, jour) && !attenteDeClaude(r) && (r.nb_relances || 0) < RELANCES_AVANT_DECISION && !doutes.has(String(r.id))
-    && !(prepares[r.id] && prepares[r.id].prochaine === r.prochaine)).length;
-  const ids = new Set(maJournee({ taches: ouvertes, relances: relances.filter((r) => r.statut === 'ouverte') }, jour).lignes.map((l) => l.id));
-  const absentes = ouvertes.filter((t) => t.date && t.date <= jour && !horsListe(t) && !ids.has(t.id)).length
-    + relances.filter((r) => r.statut === 'ouverte' && r.genre === 'echeance' && r.prochaine && r.prochaine <= jour && !ids.has(r.id)).length;
+  // T5 (C193) : tâche, échéance ou relance due absente des cartes d'aujourd'hui réellement affichées (huitJours.js colonnes) ;
+  // hors attentes à la charge de Claude (jamais montrées). Le brouillon n'est plus préparé seul : il n'est plus mesuré.
+  const [aujourdhui] = colonnes({ taches: ouvertes, relances: attentesVisibles(relances.filter((r) => r.statut === 'ouverte')) }, {}, jour);
+  const ids = new Set(aujourdhui.cartes.map((l) => l.id));
+  const absentes = duesAbsentes({ taches: ouvertes, relances }, ids, jour);
   // T7 : robots de l'organisation rouges ce jour-là (api/_orga_robots.js, robots:etat) ; état non lu = inconnu, jamais 0
   const rob = robots && robots.jour === jour ? robots.rouges_du_jour || [] : null;
   // T8 : corrections avec motif pour 100 éléments créés par Mon QG ce jour-là
@@ -125,7 +125,7 @@ export function compteursDuJour({ taches = [], relances = [], questions = [], hi
     T2: c((effaceesDouble || 0) + paires, t2ok, { effacees_en_double: effaceesDouble, paires_sans_question: paires, ...(effaceesDouble === null ? { mesure: SANS_MOTIFS } : {}) }),
     T3: c(robotsJour, robotsJour === 0, { taches_robot_dans_la_journee: robotsJour }),
     T4: c(reposees + pasClaires, reposees + pasClaires === 0, { affichees_en_meme_temps_max: 1, reposees, pas_claires: pasClaires, ...(motifsVus ? {} : { mesure: `motif « pas claire » : ${SANS_MOTIFS}` }) }),
-    T5: c(nonPreparees + absentes, nonPreparees + absentes === 0, { relances_non_preparees: nonPreparees, dues_absentes: absentes }),
+    T5: c(absentes, absentes === 0, { dues_absentes: absentes }),
     // T6 : jamais calculé ici (C86 : la vue jour envoie toutes les tâches, « 0 cachée » serait toujours vrai) ; mesuré par le
     // navigateur du robot de nuit (robots/t6.mjs, C93), noté par noterT6 et gardé ici ; sans mesure : non mesuré (ok null), jamais un faux zéro.
     T6: t6 || c(null, null, { mesure: T6_SANS }),
@@ -218,13 +218,12 @@ export function resumeMesures(etats) {
  */
 export async function mesuresNuit({ base, maintenant = Date.now() }) {
   const jour = jourMesure(maintenant);
-  const depuis = ajouterJours(jour, -31); // T5 : une relance due depuis longtemps a pu être préparée il y a des jours
-  const [taches, relances, questions, historique, rob, deja, marques, juges] = await Promise.all([
+  const depuis = ajouterJours(jour, -31);
+  const [taches, relances, questions, historique, rob, deja, juges] = await Promise.all([
     base.lire('qg_taches', { statut: 'ouverte' }), base.lire('qg_relances'), base.lire('qg_questions'),
-    base.lire('qg_historique', { quand: { gte: depuis } }), base.etats('robots:'), base.etats('mesures:'), base.etats(CLE_BROUILLON), base.etats('juge:').catch(() => ({}))
+    base.lire('qg_historique', { quand: { gte: depuis } }), base.etats('robots:'), base.etats('mesures:'), base.etats('juge:').catch(() => ({}))
   ]);
-  const prepares = Object.fromEntries(Object.entries(marques || {}).map(([k, v]) => [k.startsWith(CLE_BROUILLON) ? k.slice(CLE_BROUILLON.length) : k, v]));
-  const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, prepares, juges: juges || {}, t6: t6Garde(((deja.jours && deja.jours.jours) || {})[jour]) }, jour, { maintenant });
+  const compteurs = compteursDuJour({ taches, relances, questions, historique, robots: rob.etat || null, juges: juges || {}, t6: t6Garde(((deja.jours && deja.jours.jours) || {})[jour]) }, jour, { maintenant });
   // ECR10 (C172) : à côté des 8 compteurs, sans changer T4 ; panne = non mesuré, jamais un faux 100 %
   const clarte = await import('./_coeur/api.js').then((a) => clarteQuestions(questions, { presenter: a.presenter, documentQuestion: a.documentQuestion, taches, relances: relances.filter((r) => r.statut === 'ouverte') })).catch((e) => ({ mesure: `clarté non mesurée : ${e.message}` }));
   Object.assign(compteurs.T4.detail, { clarte });
