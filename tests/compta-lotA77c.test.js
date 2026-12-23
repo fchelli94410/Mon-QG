@@ -84,7 +84,7 @@ test('terrain ou compte absent du plan : aucune dotation écrite, listée, monta
 test('bien à quote-part non prouvée : dotation à prouver, part privée à répartir ; liste non fournie ou bien non lu : aucune prouvée', () => {
   const p = (x, o) => F({ dotations: dot([D({ statut: 'prouvee', ...x })]), ...o }).od[0].lignes[0];
   assert.deepEqual([p({ bien: 'Mixte' }).statut, p({ bien: 'Mixte' }).raison], ['a-prouver', 'part privée à répartir ; bien de la ligne différent de celui de son compte']);
-  const b = bienDu('213100'); assert.equal(p({}, { biensQuotePart: [b.toUpperCase()] }).raison, 'part privée à répartir');
+  const b = bienDu('213100'); assert.deepEqual([p({}, { biensQuotePart: [b.toUpperCase()] }).statut, p({}, { biensQuotePart: [b.toUpperCase()] }).raison], ['a-prouver', 'part privée à répartir']);
   assert.match(p({ bien: 'autre' }, { biensQuotePart: [b] }).raison, /part privée/, 'quote-part vue par le compte de la ligne'); assert.match(p({ bien: 'autre' }, { biensQuotePart: [] }).raison, /différent/);
   assert.equal(p({}, { biensQuotePart: undefined }).statut, 'a-prouver'); assert.equal(p({ bien: null }).statut, 'a-prouver');
   assert.equal(p({}, { biensQuotePart: [] }).statut, 'prouve');

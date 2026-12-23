@@ -162,7 +162,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand (programme, « N sur M ») : le programme lit toutes les cases imprimées de la déclaration déposée et échoue si une case n'est ni dans l'action 40 ni dans l'action 41 ; chaque case de l'action 41 a un statut juste / écart / à prouver ; 0 sans statut.
 ---------------------------------------------------------------
 ## E. 2026 (sans papiers du cabinet : juge = banque + pièces + règles) — dates : relevés de décembre en janvier 2027, déclarations en mai 2027
-65. ⬜ Action 0 du bloc E (après 75) : écrire les mesures précises avant tout code (liste et nombre exacts des relevés, comptes, cases par formulaire 2026 avec leur source, échéances 2027, définition de « juste »). Prévu : 29/12.
+65. ✅ Action 0 du bloc E (après 75) : écrire les mesures précises avant tout code (liste et nombre exacts des relevés, comptes, cases par formulaire 2026 avec leur source, échéances 2027, définition de « juste »). Prévu : 29/12. Réel : 23/12.
    - Fini quand : liste figée en config, relue « pro » ; échéances dans l'action 75 (seule source) ; chaque déclaration 2026 de chaque entité (2031/2033 LMNP, 2065/2033 FCI et Chelsy, 2572, CA3, DAS2, 2561, 2777, comptes au greffe, 2042) a en config son canal (EFI dans l'espace professionnel, partenaire EDI-TDFC nommé, ou saisie en ligne) avec sa source impots.gouv ; l'envoi reste à Franck.
 42. 🔁 LMNP 2026 : relevés des 5 comptes lus, soldes justes. Prévu : 15/01/2027.
    - Fini quand : relevés N/N lus ; solde de chaque mois = solde imprimé au centime ; réimport = 0 ligne.

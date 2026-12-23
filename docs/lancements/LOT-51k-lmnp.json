@@ -1,0 +1,134 @@
+{
+ "lot": "51k-lmnp",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier neuf choix LMNP : usage privé partiel, clé de part privée, part d'un prêt selon le prix de l'acte, dettes à plus d'un an, prêt hors bilan, part de taxe foncière d'un lot, facture due à la clôture, limite 39 C, affiliation sociale du loueur"
+ ],
+ "existant": "Lots 51h-journal, 51i-courts, 51j-societes et A51e (dans origin/recette) : forme « parties », couverture mot pour mot, listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Les neuf choix ont aujourd'hui une panne chacun et un « non_couvert ». Mesure avant ce lot, dix choix dont les intérêts courus (mis de côté depuis) : 120 premières règles contraires posées en mémoire, 113 vues sur une comparaison par les essais existants ; quatre vues par aucun essai (un seul arrondi après la part, intérêts ajoutés au capital après la clôture, intérêts différés encore dus un an après, case déposée rendue telle quelle), trois faisaient planter le programme au lieu d'échouer sur une valeur.",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire tous les essais (doublons : 113 pannes sur 120 déjà vues) ; C) retenue : « parties » du lot 51h, essais existants cités, trois essais neufs (27 bis, A59-6 bis, A5c3 bis) et un renforcé (A59-12), brouillonnés pour la mesure : 111 pannes vues sur 111. Aucun code de calcul changé.",
+ "preuve_de_fin": "tests/regles-choix.json : usage privé 4 essais, 1 sans code ; clé de part privée 11, 5 ; part de prêt 8, 2, 1 hors règle ; dettes à plus d'un an 13, 1 sans code ; prêt hors bilan 9, 1 sans code, 1 hors règle ; taxe foncière 10, 5, 1 ; facture due 23, 3, 1 ; limite 39 C 23, 4 ; affiliation 10 ; soit 111 essais, 22 sans code, 4 hors règle. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte. Durée de l'essai 51e moins de 60 secondes.",
+ "cas_reels": [
+  {
+   "cas": "Facture d'un gérant",
+   "attendu": "aucune nature au réglage : listée, jamais écrite, dite en « sans_code »",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée le 31 décembre même",
+   "attendu": "panne : pas une dette",
+   "piege": true
+  },
+  {
+   "cas": "Rabais accordé (709 au débit)",
+   "attendu": "essai neuf : réduit les loyers",
+   "piege": true
+  },
+  {
+   "cas": "Dépense du propriétaire refacturée au locataire",
+   "attendu": "dite en « sans_code » : reste hors de la limite",
+   "piege": true
+  },
+  {
+   "cas": "Franchise dont les intérêts sont ajoutés au capital en janvier, après la clôture",
+   "attendu": "essai neuf : dette à plus d'un an « à prouver », aucun montant ni total",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts différés encore dus à la fin de l'exercice suivant",
+   "attendu": "essai neuf : « à prouver », aucun total",
+   "piege": true
+  },
+  {
+   "cas": "Comptes 704, 705, 707 et 709, et comptes voisins 703, 740, 751 et 791",
+   "attendu": "essai neuf : les premiers sont des loyers, les autres non ; seuls 706 et 708 étaient essayés",
+   "piege": true
+  },
+  {
+   "cas": "Case déposée différente de la méthode",
+   "attendu": "essai renforcé : la case déposée est rendue telle quelle",
+   "piege": true
+  },
+  {
+   "cas": "Exercice dont la règle du statut n'est pas relue",
+   "attendu": "essai neuf : rien de jugé, rien d'écrit, même pour 2024 et 2027",
+   "piege": true
+  },
+  {
+   "cas": "Part de prêt ou de taxe foncière absente, non réduite ou plus grande que 1",
+   "attendu": "pannes : aucun montant, jamais le prêt ou l'avis entier",
+   "piege": true
+  },
+  {
+   "cas": "Un seul des deux avis de l'année a une part",
+   "attendu": "panne : la part n'est appliquée à aucun",
+   "piege": true
+  },
+  {
+   "cas": "Prêt hors bilan : FEC incomplet, compte de dette inconnu, case 156 différente, autre exercice",
+   "attendu": "quatre pannes : déclaration refusée",
+   "piege": true
+  },
+  {
+   "cas": "Facture due : autre exercice, déjà payée, déjà reliée, montant ou paiement pas sûr, nature hors liste",
+   "attendu": "neuf pannes : jamais écrite",
+   "piege": true
+  },
+  {
+   "cas": "Dotation, dette fournisseur, intérêts courus et produits à recevoir au 1er janvier",
+   "attendu": "pannes : seuls les deux derniers sont annulés",
+   "piege": true
+  },
+  {
+   "cas": "Limite nulle, négative, ou report plus grand que ce qui reste",
+   "attendu": "pannes : rien de trop déduit",
+   "piege": true
+  },
+  {
+   "cas": "Recettes de passage inconnues, statut non tranché, recettes égales au seuil",
+   "attendu": "pannes : jamais « non » sans preuve",
+   "piege": true
+  },
+  {
+   "cas": "Prêt mensuel remboursé normalement",
+   "attendu": "essais existants : capital restant après la dernière échéance de l'exercice suivant",
+   "piege": false
+  },
+  {
+   "cas": "Clé de part privée calculée mais appliquée à aucune charge",
+   "attendu": "dite en « sans_code » avec l'étape 26, jamais présentée comme testée",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix (contrôles du lot 51h)",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». Choix des intérêts courus : mis de côté après deux avis « non », remis dans un lot suivant. Usage privé d'un prêt : déclaré à la main. Paiement en banque d'une facture due : la recherche du paiement (dettes-cloture.js) a ses propres essais, sans panne ici. Clé de part privée et méthode : calculées et affichées, appliquées à aucune charge ni dotation. Fractions de prêt et de taxe foncière : écrites à la main en réglage avec leur pièce, conditions (même commune, un seul lot loué, au réel, toute l'année, nature de la pièce) contrôlées à la main. Facture d'un gérant : pas écrite. Factures non parvenues, charges constatées d'avance et règlement du 401 l'année suivante : pas codés ; annulations du 1er janvier listées seulement. « Loyers = 704 à 709 » : le 709 (rabais) compte en moins, essayé. 39 C : rattachement des loyers à l'exercice et total sur tous les biens viennent du FEC du cabinet pris en entier, aucun essai ne les prouve ; ranger 704, 705 et 707 en loyers est le choix écrit, à revoir avec un expert, comme le 752, jamais cité. Prêt hors bilan : le signalement est prouvé, pas « jamais reprise » pour tout exercice. Affiliation : prouvé qu'une année non relue n'est pas jugée, pas la borne de départ du seuil. Restent les choix LMNP sur taxe de séjour, franchise de TVA, séjours à cheval, pièces et commissions, l'échéance de prêt (mise de côté), puis règles fiscales et réglages ; l'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent a6888740133ca5f72",
+  "verdict": "pro",
+  "avis": "Deux avis « non » avant lui (agents ad985ed6e1c5320c7 et ac344055bfc53bbc3) : le choix des intérêts courus, refusé deux fois, est retiré du lot ; les autres remarques sont appliquées. Avis final sur les neuf choix : 0 GRAVE, cas et pannes complets, nombres de la fiche concordants. MOYEN appliqués : arrondi au centime de la part de taxe foncière devenu un essai ; limites du 39 C dites ; titre de l'essai A5c3 bis corrigé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots 51j-societes et A51e relus « pro » et dans origin/recette (ffe7c585), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json, tests/compta-lot51e.test.js, tests/compta-lotA27.test.js, tests/compta-lotA59.test.js, tests/compta-lotA5c3.test.js ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}
