@@ -1,0 +1,139 @@
+{
+ "lot": "72c-retrait-perso",
+ "demande": [
+  "Oui écrit sur la carte du 23/12 : ranger les montants et noms (impôts perso, sociétés, LMNP) dans la base, puis les retirer du code. Cette partie : retirer de config/perso.json les six années d'impôts perso (2021 à 2026) et le numéro de compte écrit dans une note ; l'appli affiche exactement la même chose"
+ ],
+ "existant": "En ligne : api/_prive.js (pose le jeu privé sur les repères vides), scripts/reglages-prives.mjs (lit la base à la construction). Lot 72b en recette : jeu perso listé dans config/prives.json, ligne en base. Mesuré : années vidées sans remplacement, api/home.js s'arrête au chargement (131 essais rouges) ; années remplacées par d'autres valeurs de même forme, 18 essais rouges dans 15 fichiers, ceux qui vérifient les vrais montants. api/_perso.js calcule l'année estimée dès son chargement : quatre programmes qui n'affichent aucun impôt (robots/sites.mjs, robots/agenda-du-jour.mjs, scripts/preuves-sites.mjs, pc/releve-word.mjs) l'importent par api/_gestion.js et s'arrêteraient aussi. Données de test chiffrées : tests/donnees-lues.js, workflow chiffrer-donnees-test.yml (clé seulement à la recette).",
+ "methode": "Essais : A) réécrire les 18 essais sur des valeurs inventées : perd le contrôle des vrais montants 2025, écarté ; B) valeurs inventées choisies par le code de l'appli : une donnée d'essai pourrait s'afficher, écarté ; C) retenu : le même jeu que la base, chiffré dans tests/donnees (comme les autres vraies données) et vérifié par l'empreinte de config/prives.json ; `scripts/reglages-prives.mjs --essais`, lancé par tests/syntaxe.sh (début de npm test) et par scripts/tests-ecran.mjs, écrit api/_prive_genere.json : vrai jeu si la clé ou une copie claire est là, sinon jeu inventé marqué « exemple » ; en CI avec les essais sans clé : échec, comme les autres données. Les 18 essais sur vrais montants sont lancés avec le vrai jeu (toujours en recette) et sautés avec la raison sur l'exemple, comme les 139 déjà sautés sur un poste. Mise en ligne : la construction s'arrête (code 1) si un fichier listé a un repère vide et que son jeu n'est pas lu ; l'ancienne version reste en ligne. api/_perso.js ne lit plus une année à son chargement, seulement quand on la demande. Un repère resté vide n'est jamais lu comme « rien » : api/_config.js le remplace par un accès qui s'arrête avec un message fixe (nom du réglage et commande à lancer, aucune valeur). Le jeu « exemple » n'est accepté que sous les essais ; ignoré partout ailleurs, dont Vercel, Render et scripts/serveur-secours.mjs. `|| echo` est retiré de vercel.json et l'essai 72a-10 suit. Render lance le même script à sa construction.",
+ "preuve_de_fin": "Essai : réglages vidés + vrai jeu = config/perso.json d'avant, à l'identique (empreinte du contenu) ; suite complète verte deux fois, avec le vrai jeu (0 essai de vrais montants sauté) et avec l'exemple ; après mise en ligne, journal « réglages privés : lus (perso.json …) », /perso sans erreur au journal Vercel ; aucune des six années ni le numéro de compte dans config/.",
+ "cas_reels": [
+  {
+   "cas": "Écran des impôts perso en ligne, jeu lu à la construction",
+   "attendu": "mêmes chiffres qu'avant : le réglage vidé plus le jeu redonne le fichier d'avant à l'identique",
+   "piege": false
+  },
+  {
+   "cas": "Base muette ou clé absente pendant la construction",
+   "attendu": "construction arrêtée, message fixe, ancienne version gardée en ligne ; la mise en ligne suivante réessaie",
+   "piege": true
+  },
+  {
+   "cas": "Un lot d'un autre fil est construit pendant que la base est bloquée (forfait gratuit dépassé)",
+   "attendu": "sa mise en ligne échoue aussi : voulu, l'appli lit cette base pour tout ; dit aux fils",
+   "piege": true
+  },
+  {
+   "cas": "Jeu inventé arrivé en ligne par erreur",
+   "attendu": "impossible : --essais refuse sur Vercel et Render ; api/_prive.js y ignore un jeu marqué « exemple », et le serveur de secours aussi, où qu'il tourne",
+   "piege": true
+  },
+  {
+   "cas": "Fichier généré d'une ancienne empreinte sur un poste",
+   "attendu": "ignoré ; message : relancer bash tests/syntaxe.sh",
+   "piege": true
+  },
+  {
+   "cas": "Essai lancé seul (node --test un-fichier) sans fichier généré",
+   "attendu": "message clair dès qu'une année est lue, qui dit la commande ; jamais des montants vides",
+   "piege": true
+  },
+  {
+   "cas": "Robots GitHub, programmes du PC et scripts qui importent api/ sans fichier généré (sites, agenda du jour, preuves des sites, relevé Word, pointage, dépenses)",
+   "attendu": "se chargent comme avant ; essai : chaque fichier de api/, robots/, pc/, scripts/ et compta/ atteint par un import depuis un programme lancé hors de Vercel se charge sans jeu, et la liste des sites et cases du jour est la même avec et sans jeu",
+   "piege": true
+  },
+  {
+   "cas": "Un programme sans jeu demande quand même une année",
+   "attendu": "arrêt avec le message fixe, visible au journal ; jamais une case « manquante » ni un zéro",
+   "piege": true
+  },
+  {
+   "cas": "Maintenance de nuit (CI, essais sans clé, QG_SANS_DONNEES_REELLES=1)",
+   "attendu": "jeu inventé, essais de vrais montants sautés avec la raison, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Essais qui lisent config/perso.json en direct (5 fichiers)",
+   "attendu": "passent par la même pose que l'appli ; ceux qui vérifient un vrai libellé ou montant sont sautés sur l'exemple",
+   "piege": true
+  },
+  {
+   "cas": "Première construction Render avant que les clés soient collées",
+   "attendu": "en échec avec le message ; relancer après avoir collé les clés, écrit en tête de render.yaml",
+   "piege": true
+  },
+  {
+   "cas": "Secours Render construit sans le script",
+   "attendu": "render.yaml lance le script ; sans jeu, arrêt au démarrage avec le message, jamais des cases vides",
+   "piege": true
+  },
+  {
+   "cas": "Un autre lot a changé une année de config/perso.json depuis la copie",
+   "attendu": "l'essai d'identité et la comparaison faite juste avant de vider refusent ; la copie est refaite",
+   "piege": true
+  },
+  {
+   "cas": "Deux mises en ligne lancent npm test puis les écrans dans le même dossier (cadence)",
+   "attendu": "les écrans tournent sans clé (réglage existant) : jeu inventé demandé explicitement ; npm test réécrit le vrai au début",
+   "piege": true
+  },
+  {
+   "cas": "Essai d'écran qui attend un vrai montant",
+   "attendu": "mesuré avant l'envoi : tous les essais d'écran lancés avec l'exemple",
+   "piege": true
+  },
+  {
+   "cas": "Valeur vide normale ailleurs dans perso.json",
+   "attendu": "reste vide : seul un chemin listé est un repère",
+   "piege": true
+  },
+  {
+   "cas": "Exemple inventé qui trahirait un vrai montant",
+   "attendu": "nombres tirés au hasard, aucun calculé depuis un vrai ; essai : aucun montant de l'exemple n'est dans le vrai jeu",
+   "piege": true
+  },
+  {
+   "cas": "Chiffrement du jeu de test",
+   "attendu": "fichier clair poussé une fois sur la branche de travail, chiffré par le workflow puis retiré ; son contenu est celui déjà public dans config/ : rien de neuf n'est exposé",
+   "piege": true
+  },
+  {
+   "cas": "Retour arrière après la mise en ligne",
+   "attendu": "git revert remet les années dans config/, qui gagne toujours sur le jeu",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "réponse coupée ou autre empreinte : 3 essais, puis construction arrêtée, ancienne version gardée",
+  "service_sature": "3 essais de 10 secondes, puis construction arrêtée, ancienne version gardée",
+  "donnee_absente": "ligne ou clé absente : construction arrêtée ; au réveil, repère vide sans jeu : arrêt avec un message sans valeur dès qu'il est lu"
+ },
+ "limites": "L'historique public garde les anciennes valeurs (dit sur la carte). Des essais et quelques documents portent encore de vrais montants recopiés : pas dans ce lot. Restent dans config/perso.json : dossiers, noms de cases, liste des comptes suivis ; puis FCI, Chelsy et LMNP, lots suivants. Livré seulement après avoir vu « réglages privés : lus » en ligne pour le lot 72b.",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : api/_perso.js lit l'année estimée au chargement et aurait arrêté quatre programmes hors Vercel ; échec de construction avalé par || echo ; maintenance de nuit sans clé ; essais lisant config/perso.json en direct ; exemple utilisable par le secours. Fiche refaite. Deuxième avis « pro » : points couverts, aucun grave nouveau ; poser l'accès qui s'arrête après la compilation des réglages, n'accepter l'exemple que sous les essais, rendre paresseuses les trois lectures de api/_perso.js, couvrir le parcours de toutes les années de api/_verite.js."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "72a en ligne ; 72b relu « pro », en recette ; envoi de ce lot après contrôle en ligne de 72b"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "_prive.js, reglages-prives.mjs, prives.json : ce fil ; perso.json : aucune branche ouverte ne le change (à revoir à la fusion) ; render.yaml : une ligne, fil du secours prévenu"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "ligne en base et empreinte recalculée le 23/12 ; clé des données de test déjà donnée à la recette ; workflow de chiffrement déjà utilisé"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "écran vide ou faux : construction et réveil refusés ; valeur au journal : messages fixes, essai"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert : config/ rempli gagne, la ligne en base reste"
+  }
+ }
+}

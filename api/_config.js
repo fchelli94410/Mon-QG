@@ -9,7 +9,7 @@
 //   - "{an}", "{an+1}", "{an-1}", "{aa}" dans une chaîne → chemin qui dépend de l'année (fonction de l'année)
 // Toute erreur de configuration arrête le chargement avec un message clair (jamais un écran faux en silence).
 import { createRequire } from 'node:module';
-import { poser } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
+import { poser, garder } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
 const req = createRequire(import.meta.url);
 // Chemins écrits en entier (pas de gabarit) : l'outil de mise en ligne Vercel voit ainsi chaque fichier et l'embarque.
 const FICHIERS = {
@@ -228,14 +228,14 @@ export const RE_DEBUT_SOCIETE = new RegExp(`^(${SOCIETES_TENUES.map((x) => echap
 /** La société tenue dont le compte ou la destination commence par son nom court, ou null. @param {string} t */
 export const societeDuCompte = (t) => SOCIETES_TENUES.find((x) => new RegExp(`^${echapper(x.court)}\\b`).test(String(t || ''))) || null;
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js
-const chiffres = (fichier) => compiler(lire(fichier), fichier);
+const chiffres = (fichier) => garder(fichier, compiler(lire(fichier), fichier));
 /** @type {typeof import('../config/commun.json')} */
 export const COMMUN = chiffres('commun.json');
 /** @type {typeof import('../config/fci.json')} */
 export const FCI = chiffres('fci.json');
 /** @type {typeof import('../config/chelsy.json')} */
 export const CHELSY = chiffres('chelsy.json');
-/** @type {typeof import('../config/perso.json')} */
+/** @type {Omit<typeof import('../config/perso.json'), `annee${number}`> & Record<`annee${number}`, any>} années : jeu privé (étape 72) */
 export const PERSO = chiffres('perso.json');
 /** Chiffres d'une société tenue : config/<id>.json (fichier listé plus haut pour la mise en ligne), ou null. @param {string} id */
 export const chiffresSociete = (id) => (SOCIETES_TENUES.some((x) => x.id === id) && Object.hasOwn(FICHIERS, `${id}.json`) ? chiffres(`${id}.json`) : null);

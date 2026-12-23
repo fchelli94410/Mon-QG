@@ -1,0 +1,91 @@
+{
+  "lot": "e40-2",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 »",
+  "relecteur": "agents indépendants a7f2befc8ee9d378c (pro sur a0b38b63, branche d'origine) et ab5d8cf2d5995c5a9 (pro sur le correctif 2fa5d3a8) ; code refait en un commit 1ecc7775 sans montant réel (voir le rapport)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "721c081f5dca1949c8be51eed58cf875358b67b5",
+  "relu": "1ecc777503cde9493b39e4ec55ff83326e3100df",
+  "rapport": "docs/lots/LOT-e40-2-relecture.md",
+  "rapport_sha256": "d67210ac1f12a2c3b8a2d13391da869c955961ba4ceb2ae675fe89f2ed18c7dd",
+  "regles_comptables": "aucune : aucun montant comptable calculé ni changé ; constat seulement (bloc prérempli de la déclaration comparé au relevé DAC7 de la plateforme) ; brut = contrepartie + commissions + taxes retenues d'après la définition DAC7 de la contrepartie nette (directive (UE) 2021/514, annexe V, section I), dite dans le jeu et vérifiée sur deux vrais relevés",
+  "fin": {
+    "points": [
+      {
+        "demande": "En attendant, prends les montants des relevés DAC7 : cas réels d'abord, relecture, puis code. Fais-le dans un lecteur à part, sans modifier compta/faits/releves-nuits.js, et préviens le fil LMNP « Refaire l'appli compta de zéro » avant de coder pour éviter un doublon.",
+        "fait": true,
+        "preuve": "Fil LMNP prévenu avant le code (23/12, réponse : rien d'existant, lecteur à ce fil) ; cas réels listés et relus « pro » avant le code (fiche de lancement, commit 1e9302c0) ; lecteur à part compta/faits/dac7.js ; compta/faits/releves-nuits.js inchangé (git diff 1e9302c0..a1428047 ne le touche pas)"
+      },
+      {
+        "demande": "Ce lot : lecteur à part des montants des relevés fiscaux annuels DAC7 (compta/faits/dac7.js, version « dac7-montants-v1 » dans config/lecteurs.json), passé à api/_compta_pieces_nuits.js comme le fait déjà api/_compta_faits_taxe.js (fichiers de config/intermediaires.json › piecesNuits de sorte « annuel », lus une fois, rangés en faits) ; le jeu « cases40 » juge chaque bloc d'économie collaborative imprimé (brut, commissions, nombre de transactions) contre le relevé de sa plateforme : juste / écart / à prouver avec la raison",
+        "fait": true,
+        "preuve": "compta/faits/dac7.js (VERSION dac7-montants-v1 dans config/lecteurs.json), LECTEUR_DAC7 passé à listerPiecesNuits/lirePiecesNuits (api/_compta_faits_cases40.js), sources « annuel » seulement ; statutsEco dans compta/faits/cases40.js ; tests/e40-dac7.test.js D7-1 à D7-10 et tests/e40-cases.test.js E40-1 à E40-9 verts"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Relevé Airbnb 2025 (CSV, une ligne par annonce, deux annonces dont une louée un seul trimestre ; colonnes TaxPaid, FeesPaid, Payouts, Checkins par trimestre ; colonnes nominatives avec virgules entre guillemets)",
+        "fait": true,
+        "preuve": "D7-2 (Airbnb par annonce et trimestre, colonnes nominatives jamais gardées) et D7-6 (bloc juste) ; essai sur le vrai relevé 2025 : bloc AIRBNB juste"
+      },
+      {
+        "cas": "Relevé Booking 2025 (CSV, une ligne par établissement, valeur des réservations et taxes retenues par trimestre ; pas de commission imprimée ; un PDF du même contenu rangé à côté)",
+        "fait": true,
+        "preuve": "D7-3 (commissions null, jamais 0) et D7-6 (Booking : brut et commissions à prouver, transactions justes) ; essai réel : bloc BOOKING à prouver ; un seul CSV lu par le motif de config/intermediaires.json"
+      },
+      {
+        "cas": "Relevé Abritel 2025 (PDF, en anglais et en français ; un bloc de synthèse « Total consideration received » imprimé deux fois, puis un bloc par bien, coupés par les en-têtes de page ; montants précédés de « EUR », milliers séparés par une virgule, deux décimales)",
+        "fait": true,
+        "preuve": "D7-4 (blocs recollés par-dessus les en-têtes de page, synthèse deux fois jamais comptée mais contrôlée, synthèse absente refusée) ; essai réel avec textePDFBrut : bloc VRBO juste"
+      },
+      {
+        "cas": "Bloc VRBO imprimé deux fois dans la déclaration 2025",
+        "fait": true,
+        "preuve": "D7-8 : « imprimé deux fois » seulement si les trois rubriques sont identiques, sinon tous à prouver ; essai réel : 2e bloc VRBO écart"
+      },
+      {
+        "cas": "Raison sociale imprimée « AIRBNB 999999999 », « BOOKING COM B V 999999999 », « VRBO 999999999 » (identifiant à la fin)",
+        "fait": true,
+        "preuve": "D7-8 : plateforme trouvée par la liste fermée config/perso.json papiersFiscaux.declaration.eco (identifiant en fin de raison accepté, « PLATEFORME AB » refusé) ; raison hors liste à prouver"
+      },
+      {
+        "cas": "Relevé arrondi à l'euro (Airbnb, Booking) ou au centime (Abritel) ; déclaration à l'euro",
+        "fait": true,
+        "preuve": "D7-7 : égalité au centime = juste, moins d'un euro = à prouver « arrondi », plus = écart avec la différence dans le jeu ; journal du robot sans montant (D7-10)"
+      },
+      {
+        "cas": "Exercice du relevé : Booking et Airbnb n'impriment pas l'année ; Abritel imprime « Reporting period - 01/01/2025 - 31/12/2025 »",
+        "fait": true,
+        "preuve": "D7-5 : période imprimée Abritel différente de l'exercice = raison « période imprimée … différente », jamais prise pour une autre année ; Booking et Airbnb : année du motif du nom"
+      },
+      {
+        "cas": "Relevé d'une plateforme absent de OneDrive, ou devenu illisible (colonne renommée)",
+        "fait": true,
+        "preuve": "D7-5 et D7-9 : relevé absent ou illisible = à prouver avec la raison ; D7-2, D7-3 : devise autre que l'euro refusée"
+      },
+      {
+        "cas": "Deux fichiers « annuel » pour la même plateforme et le même exercice (copie, relevé rectifié, second compte)",
+        "fait": true,
+        "preuve": "D7-5 : copie au même texte comptée une fois ; textes différents = « plusieurs relevés DAC7 différents », jamais additionnés"
+      },
+      {
+        "cas": "Bloc de la déclaration incomplet (une rubrique absente ou illisible, lecture « eco_… illisible »)",
+        "fait": true,
+        "preuve": "E40-7 et D7-9 : rubrique illisible ou absente = à prouver ; l'illisible d'un nom vaut pour tous les blocs de ce nom"
+      },
+      {
+        "cas": "Relevé d'une plateforme avec de l'activité mais aucun bloc imprimé pour elle dans la déclaration",
+        "fait": true,
+        "preuve": "D7-8 : ligne « eco relevé booking » à prouver quand un relevé a de l'activité sans bloc imprimé"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "D7-2, D7-3, D7-4 : colonne absente, devise, nombre négatif, bloc incomplet, synthèse absente ou différente = relevé entier refusé (exception), pièce « illisible » avec sa raison (lirePiecesNuits), bloc à prouver (D7-5, D7-9)",
+      "service_sature": "lister et telecharger d'OneDrive appelés avant toute écriture dans jugerCases40 : une erreur remonte, rien d'écrit, l'ancien jeu reste (relecture 1) ; D7-10 : 2e passage sans téléchargement ni écriture",
+      "donnee_absente": "D7-5 et D7-9 : relevé absent = à prouver « relevé DAC7 absent » ; Booking sans commissions = brut et commissions à prouver ; sans jeton OneDrive = blocs à prouver « non lu » (E40-7) ; déclaration absente = 0 sur 0 (E40-8)"
+    },
+    "tests": "TZ=Europe/Paris npm test sur 2fa5d3a848f029dceedc975b7addce04afbc3ca4 : 8 266 tests, 8 124 réussis, 2 échecs, 140 sautés. Échec 1 : tests/vercel-embarque.test.js (require de la config en une ligne dans api/_compta_faits_cases40.js), corrigé par a1428047f221fda7f1f4eff1eafaec872df3629a, fichier 2/2. Échec 2 : tests/compta-lot51e.test.js « chelsy-notaire-provision : titre introuvable », présent aussi sur la recette 05ebc6f2 sans ce lot ; vert après la fusion de la recette 86d331ed. Sur 1ecc777503cde9493b39e4ec55ff83326e3100df fusionné avec la recette : e40-dac7, e40-cases, vercel-embarque 21/21, tsc 0 erreur ; npm test complet relancé avant l'envoi en recette.",
+    "retour_arriere": "git revert du commit 1ecc777503cde9493b39e4ec55ff83326e3100df ; faits et jeux en ajout seul",
+    "controle_en_ligne": "après le passage du robot « Journal de banque » 2025 lancé par le fil sécurité : lire la ligne « Cases de l'action 40 2025 » (3 relevés DAC7 dont 0 illisible attendus, 2 blocs justes) et le jeu cle like 'jeu:cases40:2025:%' (compteurs et statuts eco seulement), sans rien modifier"
+  }
+}

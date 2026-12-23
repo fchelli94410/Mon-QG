@@ -12,6 +12,7 @@ import { ecrituresLMNP, fecLMNP, grandLivre, balance, csvBalance, csvGrandLivre,
   compteCharge, nomFEC, statutPieces, piecesAnnee, construirePieces, lignesDossier, texteLiasse, dateEcriture, PLAN, opPiece,
   plaquettesDefinitives, comparerGrandLivre, points2042, texte2042, resumeComparaison, expliquerLiasseParFEC, expliquerGLParFEC } from '../api/_lmnp_pieces.js';
 import { pdfDepuisLignes, verifierPDF } from '../api/_export_pdf.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const REG = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const obj = (/** @type {any[][]} */ v) => { const [h, ...l] = v; return l.map((x) => Object.fromEntries(h.map((c, k) => [c, x[k]]))); };
@@ -127,7 +128,7 @@ testD('comparaison FEC compte par compte : égal, expliqué (config), à expliqu
   assert.equal(s.sansDocument, true); assert.match(s.message, /Pas de document du cabinet à comparer/);
 });
 
-test('2042 C PRO produite ↔ déclaration corrective 2025 (5NA 0, 5GE 14 219, 5GF 7 718)', () => {
+testVraisPerso('2042 C PRO produite ↔ déclaration corrective 2025 (5NA 0, 5GE 14 219, 5GF 7 718)', () => {
   const liasse = { d2042: { '5NA': 0, '5NY': 0 } };
   const ch = { fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1421900 }, { an: 2020, montant: 771800 }] } } };
   const c = cases2042(liasse, ch, 2025);

@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculer2044, declarations2044 } from '../api/_foncier.js';
 import { PERSO } from '../api/_config.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
-test('2044 2025 : F2 et parking de Montévrain → déclaration déposée (15 € en case 4BA)', () => {
+testVraisPerso('2044 2025 : F2 et parking de Montévrain → déclaration déposée (15 € en case 4BA)', () => {
   const x = declarations2044(PERSO).find((d) => d.annee === 2025);
   assert.deepEqual(x.erreurs, []);
   assert.deepEqual(x.controles.filter((c) => !c.ok), []);

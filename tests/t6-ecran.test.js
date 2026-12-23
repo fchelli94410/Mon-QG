@@ -169,10 +169,7 @@ test('T6 : ops robots et job ecran-t6 de memoire.yml (après les compteurs, sans
   const job = yml.slice(yml.indexOf('  ecran-t6:'));
   assert.ok(yml.indexOf('  ecran-t6:') > yml.indexOf('- name: Compteurs de la nuit'), 'job après les compteurs');
   assert.ok(/needs: synchro/.test(job) && /if: always\(\)/.test(job) && /timeout-minutes: 14/.test(job), 'job à part, son propre délai');
-  // coût (relecture 2, M1) : une ligne cron à elle, condition au niveau du JOB (aucune machine aux 7 autres passages)
-  assert.ok(yml.includes("- cron: '7 0-21/3 * * *'") && yml.includes("- cron: '7 21 * * *'"), 'cron de la mémoire inchangé, une ligne pour T6');
-  assert.ok(job.includes("if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 21 * * *')"));
-  assert.ok(yml.slice(yml.indexOf('  synchro:'), yml.indexOf('  ecran-t6:')).includes("if: github.event.schedule != '7 21 * * *'"), 'la ligne T6 ne relance pas la mémoire');
+  // C197 : un seul départ par jour ; départs contrôlés par tests/memoire-un-passage.test.js
   assert.ok(job.includes('continue-on-error: true'));
   assert.ok(job.includes('node t6.mjs') && job.includes('--data-urlencode "op=mesures-nuit" --data-urlencode "t6=$T6"') && !job.includes('JWT'));
   assert.ok(!/secrets\./.test(job), 'aucun secret');

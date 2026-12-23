@@ -1,6 +1,6 @@
 // Mesures de « terminé » de l'organisation (08/12/2026, refonte agenda).
 //  - MES2 (cahier agenda § MES ; cadrage § 5 T1 à T8 ; spec technique § 2 et § 9 ; plan de tests § 4.2) :
-//    les 8 compteurs sont calculés chaque nuit (dernier passage de memoire.yml), gardés 30 jours glissants (le 31e jour efface
+//    les 8 compteurs sont calculés chaque nuit (passage du soir de memoire.yml, C197), gardés 30 jours glissants (le 31e jour efface
 //    le 1er), lisibles par Claude (outil mon_journal). Rangés dans UNE clé de qg_etat, « mesures:jours » (un jour par date),
 //    et non une clé par jour : ainsi rien n'est jamais supprimé de la base (SEC1 ; décision C23 de DECISIONS-AGENDA).
 //  - MES3 (cadrage T1) : le 1er du mois, tirage de 10 relances fermées le mois précédent, liste au journal ; Claude les vérifie
@@ -300,7 +300,7 @@ export async function lireMesuresServeur() {
   return base ? lireMesures(base) : null;
 }
 
-/** Route op=garde quoi=mesures (robot memoire.yml, dernier passage du jour) : compteurs de la nuit puis tirage du mois. */
+/** Route op=garde quoi=mesures (robot memoire.yml, passage du soir) : compteurs de la nuit puis tirage du mois. */
 export async function mesuresServeur() {
   const { coeurActif } = await import('./_coeur/robots.js');
   if (!coeurActif()) return { ok: false, message: 'base pas branchée' };

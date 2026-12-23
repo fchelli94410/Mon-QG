@@ -1,0 +1,122 @@
+{
+ "lot": "C3-2-a0",
+ "objet": "Dossier OneDrive introuvable distingué d'un dossier vide (action 42)",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "ab0f394eeded7072e",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "daff4984ff40c6021678d103d0503a941755a996",
+ "relu": "8fae3af9107451b60ac873c41c9df89cdf547522",
+ "rapport": "docs/lots/LOT-C3-2-a0-relecture.md",
+ "rapport_sha256": "d5ef58ae30c1f334671c14e90d200278c72a14f80a839c5d51419effb6d6f16f",
+ "regles_comptables": "aucune : présence des dossiers de papiers, aucune règle de calcul ni aucun montant ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 23/12/2026, action 42 : le serveur doit distinguer « dossier OneDrive introuvable » de « dossier vide »",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « lireDossier », « op=releves », « op=pieces »"
+   },
+   {
+    "demande": "Petit lot à part, sans écriture en base ; 2025 jugé comme avant : mêmes écarts, même code de sortie",
+    "fait": true,
+    "preuve": "comparaison du relecteur, 3 000 tirages par liste : listes identiques hors du champ nouveau ; tests/dossiers-introuvables.test.js : « ranger les relevés en faits » ; la ligne n’est jamais comptée"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Dossiers de l'année et de l'année suivante présents et remplis",
+    "fait": true,
+    "preuve": "comparaison du relecteur, 3 000 tirages par liste : listes identiques hors du champ nouveau ; tests/dossiers-introuvables.test.js : « op=releves »"
+   },
+   {
+    "cas": "Dossier de l'année présent mais vide (OneDrive répond 200, aucun fichier)",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves »"
+   },
+   {
+    "cas": "Dossier de l'année introuvable (404), renommé ou déplacé",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves »"
+   },
+   {
+    "cas": "Dossier de l'année suivante pas encore créé, en cours d'année",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » : dossier 2027 introuvable"
+   },
+   {
+    "cas": "Dossier de l'année précédente d'une source introuvable",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=pieces »"
+   },
+   {
+    "cas": "Un seul des deux dossiers introuvable, l'autre rempli",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » : un seul dossier introuvable, le relevé de l’autre reste listé"
+   },
+   {
+    "cas": "Compte pas encore ouvert ou déjà fermé cette année-là",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves »"
+   },
+   {
+    "cas": "Compte sans sous-dossier d'année (config annees: false), dossier unique introuvable",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » : comptes « annees: false »"
+   },
+   {
+    "cas": "Compte sans sous-dossier d'année, dossier présent sans relevé de l'année",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » : comptes « annees: false »"
+   },
+   {
+    "cas": "Export cumulé (un seul fichier pris dans deux années), un des deux dossiers introuvable",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=pieces » ; comparaison du relecteur, 3 000 tirages par liste : listes identiques hors du champ nouveau, export compris"
+   },
+   {
+    "cas": "Dossier rempli de fichiers qui ne suivent pas le nom attendu",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » : fichiers au nom inattendu"
+   },
+   {
+    "cas": "Racine entière introuvable (dossier parent renommé)",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » et « op=pieces » : tout en 404"
+   },
+   {
+    "cas": "Société (FCI, Chelsy) : même liste op=releves",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « op=releves » : LMNP, FCI et Chelsy"
+   },
+   {
+    "cas": "Autres usages de enfants : documents, FEC, avis, pièces des nuits, pièces d'entité",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « lireDossier » et « réponse anormale ou refus » (FEC)"
+   },
+   {
+    "cas": "Usages de listerReleves et listerPieces qui rangent en base (relevés, gérants, factures, plateformes en faits)",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « ranger les relevés en faits »"
+   },
+   {
+    "cas": "Robot plus récent que l'appli en ligne : le champ manque dans la réponse",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « ligne des robots »"
+   },
+   {
+    "cas": "Journal public du robot",
+    "fait": true,
+    "preuve": "tests/dossiers-introuvables.test.js : « ligne des robots » ; relecture : journal public vérifié"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/dossiers-introuvables.test.js : « réponse anormale ou refus » (sans liste, JSON tronqué, page suivante perdue)",
+   "service_sature": "tests/dossiers-introuvables.test.js : « réponse anormale ou refus » (429, 500, 503, coupure)",
+   "donnee_absente": "tests/dossiers-introuvables.test.js : « lireDossier » (404)"
+  },
+  "tests": "suite complète le 23/12/2026 : 8 293 tests, 1 échec (tests/inventaire.test.js, fichier nouveau pas décrit), 140 sautés sur cette machine ; corrigé puis relancé avec les tests voisins : 0 échec ; 7 tests .mjs, eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert ; aucune donnée écrite par ce lot",
+  "controle_en_ligne": "à faire après le passage de la nuit suivante, sans lancement à la main : ligne « dossiers OneDrive » au journal de « Journal de banque » et de « Comptes intermédiaires » ; écarts et code de sortie de 2025 comparés à la nuit d'avant"
+ }
+}

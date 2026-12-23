@@ -9,6 +9,7 @@ import { DECLARATIONS } from '../api/_signature.js';
 import { OPS } from '../api/_ops_compta.js';
 import { EFI } from '../api/_config.js';
 import { planBHorsLigne } from '../scripts/plan-b.mjs';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const lire = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const liasse = { b: { 310: 1409600, 352: 1409600, 354: 0 }, a: { cases: { 180: 5566400 } }, d2042: { '5NA': 1409600, '5NY': 0 }, controles: [{ libelle: '2033-B 310 = recettes − charges', ok: false }] };
@@ -38,7 +39,7 @@ test('FC4 : feuille impossible à calculer = le mode d’emploi sort quand même
   assert.throws(() => exporterPlanB('inconnue', null, { an: 2026 }), /pas de mode d'emploi/);
 });
 
-test('FC4 : export hors ligne de la déclaration perso, sans réseau (ni Vercel, ni Supabase, ni OneDrive)', async () => {
+testVraisPerso('FC4 : export hors ligne de la déclaration perso, sans réseau (ni Vercel, ni Supabase, ni OneDrive)', async () => {
   const avant = globalThis.fetch;
   globalThis.fetch = /** @type {any} */ (async () => { throw new Error('réseau interdit dans ce test'); });
   try {

@@ -126,7 +126,7 @@ les créneaux et les rappels calculés à Paris (`_coeur/regles.js:172`, `_rappe
 - rien ne change dans les 131 lignes ni dans la compta ;
 - `tri-mails.yml` passe de `5 6-20/3 * * *` à `5 0-18/3 * * *` : 7 passages (0 h à 18 h UTC), soit 7 h, 10 h, 13 h …
   1 h en Thaïlande et 1 h, 4 h, 7 h … 19 h à Paris l'hiver ;
-- la recherche des réponses (`memoire.yml`, opération `attentes`) passe de `7 5-22/3` à `7 0-21/3` (8 passages au lieu
+- (remplacé le 23/12 par C197 : un passage par jour, le soir) la recherche des réponses (`memoire.yml`, opération `attentes`) passe de `7 5-22/3` à `7 0-21/3` (8 passages au lieu
   de 6) : le passage de 0 h UTC (7 h en Thaïlande) cherche les réponses aux relances du jour, déjà le bon jour à Paris (1 h) ;
 - seul écart : entre 0 h et 6 h en Thaïlande (18 h à minuit à Paris), Mon QG affiche encore « hier » ;
 - **heure dictée** (lot 1b) : l'écran et le micro envoient le fuseau de l'appareil avec la phrase ; « 15 h » est
@@ -151,7 +151,7 @@ changement.
 | Recherche en 4 étapes avant le brouillon | `api/_fermeture.js` (`evaluerAttente`, `evaluerElement`), lancé par `memoire.yml` (op `attentes`) ; fil = `conversation_id` ; personne / société = mémoire des mails (`qg_memoire`) ; documents et courrier = inventaire OneDrive du PC (lecture seule) | existe sur Notion → rebranché sur `elements` (§ 2.1) |
 | Inventaire de plus de 48 h → « Documents non vérifiés depuis … » (DON2) | date du fichier d'inventaire lue par Graph (`api/_coeur/inventaireDocs.js`, C82) | fait |
 | Brouillon de relance, même si une source n'est pas à jour | `api/_coeur/relanceBrouillon.js` | fait, par le bouton seulement (REL6, C193) |
-| Revérifier à l'ouverture de la fiche É3 | `api/_orga_relances.js`, op `relance-verifier` : appel Outlook direct sur la conversation (`conversation_id`), pas la mémoire (remplie toutes les 3 h), moins de 10 s | à faire |
+| Revérifier à l'ouverture de la fiche É3 | `api/_orga_relances.js`, op `relance-verifier` : appel Outlook direct sur la conversation (`conversation_id`), pas la mémoire (remplie le soir, C197), moins de 10 s | à faire |
 | « [plus utile] » au début de l'objet du brouillon quand l'attente se ferme | Graph, modification du brouillon (jamais de suppression) | à faire |
 | Relance envoyée reconnue | `api/_tri_envois.js` voit le mail dans « Éléments envoyés », même conversation | existe |
 | Questions REL3, F5, REL7 | `api/_coeur/guichet.js`, effets dans `action` (§ 5) | existe en partie |
@@ -229,7 +229,7 @@ changement.
 | Robot | Quand | Ce qu'il fait | État |
 |---|---|---|---|
 | `tri-mails.yml` | 7 passages par jour (§ 3) + alerte à l'arrivée d'un mail (`/api/notif`) | tri, attentes créées depuis les mails envoyés (REL8), `tri:dernier` | existe, horaire à changer |
-| `memoire.yml` | 8 passages par jour (§ 3) | mémoire ; recherche des réponses (§ 4) ; « Un jour » et questions du jour (§ 6) ; au dernier passage du jour, les 8 compteurs T1 à T8 (MES2) | existe, à compléter |
+| `memoire.yml` | un passage par jour, le soir (C197) | mémoire ; recherche des réponses (§ 4) ; « Un jour » et questions du jour (§ 6) ; puis les 8 compteurs T1 à T8 (MES2) | existe, à compléter |
 | Tirage mensuel (MES3) | le 1er du mois, dans `memoire.yml` | tire 10 relances fermées et écrit la liste au journal ; **Claude les vérifie** dans une discussion avec Franck (connecteur Mon QG), pas dans un robot : `mails-claude` (Claude dans GitHub) est retiré par RET2 | à faire |
 | Robot en panne (MES4) | à chaque échec | mécanisme existant : le robot appelle `op=garde quoi=alerte` (`memoire.yml:44`, `api/_garde.js`) ; à faire : la même étape dans `tri-mails.yml`, et l'alerte affichée ligne 5 de l'accueil. Aucun jeton de la compta n'est utilisé | existe en partie |
 
@@ -279,7 +279,7 @@ Aucun mot de passe écrit ni montré ; jamais Gmail ni Google Drive (SEC2).
    migration du § 2.1.
 6. RET5 (ancien écran, coach du matin, workflows morts), après relevé des appels réels sur 7 jours.
 
-À la mise à jour de `docs/REGLES.md` : F6 dit « chaque heure, 6 h à 24 h », alors que `memoire.yml` passe toutes les 3 h.
+À la mise à jour de `docs/REGLES.md` : F6 dit « chaque heure, 6 h à 24 h », alors que `memoire.yml` passe une fois par jour, le soir (C197).
 
 ## 12. Lots et tests
 

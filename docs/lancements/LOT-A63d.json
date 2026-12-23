@@ -1,0 +1,170 @@
+{
+  "lot": "A63d",
+  "demande": [
+    "Action 63 : écrire la cause des écarts avec le cabinet pour trois familles calculables par règle : dotations aux amortissements, prêts dont les échéances sont entièrement partagées, intérêts courus de fin d'année"
+  ],
+  "existant": "compta/preuves/fec-comptes.js (lots A63a, A77e) compare déjà les deux journaux, contrôle chaque cause reçue (type, somme nulle, comptes permis, une ligne = une cause) et compte les écarts sans cause ; l'API api/_compta_journal_lmnp.js lui passe causes: null. Le journal de l'appli rend prets[] (compte, etat, complet), calculé par compta/preuves/journal-prets.js : relu, jamais recalculé. Aucune règle comptable nouvelle : contrôle interne, le cabinet n'est qu'une comparaison. Méthodes comparées : 1) liste de causes écrite dans le dépôt : refusée, données de l'utilisateur dans le code ; 2) liste rangée en base par identifiants de lignes : nécessaire plus tard pour ce qu'une personne doit lire (double, oubli, mauvaise année), aucun chemin d'écriture aujourd'hui, hors de ce lot ; 3) causes calculées par règle sur les lignes : retenue, valable pour toute année, gratuite, rejouée à chaque passage. Fichiers : nouveau compta/preuves/fec-causes.js, fonction pure causesCalculees({ lignes, prets, dotationsEcartees }) → { causes, non_calculees: [{ famille, compte, raison }] }, sur les lignes déjà normalisées par fec-comptes.js (512 relus au 108, écritures retirées ôtées) ; fec-comptes.js l'appelle quand calculees: true, ajoute ces causes à celles reçues, puis applique ses propres contrôles sans exception (un refus reste listé) ; type « prêt » élargi aux comptes 658 et 758 : côté cabinet seulement, total 658 + 758 (débits et crédits additionnés) inférieur à un euro par cause, chaque ligne dans une écriture dont une ligne 16 est citée, sinon cause calculée non produite et cause reçue refusée ; identifiants calculés préfixés « calcul| », une cause reçue avec ce préfixe est refusée ; causes_non_calculees rendu avec la comparaison ; API : calculees: true, dotationsEcartees (liste { compte28 ou null, raison } préparée par l'API à partir de ecartees, listes.refusees et anomalies ; null = non fournie) et version suivante. Les causes reçues sont jugées d'abord, seules ; une cause calculée qui en ferait refuser une n'est pas produite. Une cause calculée que refusType refuserait (compte étranger dans une écriture du prêt) va dans non_calculees. Sont aussi manquantes les dotations de listes.refusees et les anomalies « achat-sans-ligne ». Le blocage vise le seul compte 28 concerné, retrouvé par le numéro de ligne du tableau ; compte introuvable : tous les comptes 28 dont le total diffère sont bloqués. Achats de l'exercice non comparés au tableau, ou anomalies non lues : traité comme liste non fournie. Le compte d'immobilisation d'une anomalie est converti en compte 28 par le plan comptable, puis par la correspondance. Tout compte 16 hors 1648/1688 en écart, absent de prets[].compte, est rendu dans non_calculees : « aucun prêt calculé à ce compte ». Un compte 681, 28 ou 16 avec cause mais gardant des lignes seules y figure aussi. prets[].compte passe par la même correspondance de comptes que les lignes. Motif d'un prêt : dès que l'effet en solde n'est pas nul sur un compte hors 108, le motif dit « montants différents », part privée ou non ; sinon « mêmes montants, écrits autrement ». Garde commune : le rapprochement est refait sans puis avec chaque cause, dans l'ordre fixe des identifiants, cumulativement : l'état de référence contient les causes reçues admises et les causes calculées déjà retenues ; si un compte cesse d'être « égal » ou « prouvé », ou si une ligne hors 108 déjà rapprochée devient seule, la cause n'est pas produite et sa raison est rendue. Compte de prêt : reconnu par égalité exacte avec prets[].compte, jamais par son préfixe. Prêt citable seulement si complet, sans attestation de banque contraire (attestation nulle), avec ecart_restant_du présent et égal à 0. Toute cause calculée est « à prouver » (aucune pièce citée) : elle dit d'où vient l'écart, elle ne le prouve pas. Morceau équilibré : dans une écriture du cabinet qui mêle plusieurs comptes de la même famille, le morceau d'un prêt = toutes les lignes de son compte dans l'écriture, plus UNE seule ligne de contrepartie (661, 616 ou 108 ; ou 658, 758) de montant exact et de sens opposé ; jamais une somme de plusieurs contreparties, sauf si l'écriture entière ne porte que ce prêt et sa famille (elle est alors citée en entier) ; lignes candidates de même montant mais de comptes différents : ambigu, non citée ; une ligne sert une fois, dans l'ordre des identifiants. À-nouveaux (source « ouverture- » dans l'appli ; écriture portant un compte 10, 11 ou 12 chez le cabinet, reconnu sur le compte d'origine, 108 exclu) : exclus et sans effet bloquant. Hors lot : ventes et commissions, gérants, clé d'un bien à usage mixte, copropriété, doubles, oublis, assurance d'emprunt payée hors échéance.",
+  "preuve_de_fin": "Tests sur chiffres inventés, un par cas ; en ligne après le Classement suivant : 0 cause calculée refusée ; chaque compte 28, 681, de prêt ou d'intérêts courus en écart est avec cause, ou figure dans causes_non_calculees avec sa raison ; comptes des prêts incomplets inchangés ; écart, débit, crédit et solde de chaque compte, résultat et nombre de comptes égaux strictement inchangés ; somme des écarts à 0 ; aucun compte « égal » ou « prouvé » en plus ni en moins",
+  "cas_reels": [
+    {
+      "cas": "Dotations : une écriture par immobilisation dans l'appli (681 contre un compte 28), une seule écriture chez le cabinet avec une ligne par compte 28 et autant de lignes au 681",
+      "attendu": "une cause « amortissement » par compte 28 : toutes les écritures de dotation de l'appli à ce compte, la ligne 28 du cabinet et une ligne 681 de même montant dans la même écriture ; somme nulle"
+    },
+    {
+      "cas": "Même compte 28, même total des deux côtés",
+      "attendu": "cause avec le motif « dotations écrites par immobilisation dans l'appli, par compte chez le cabinet » ; effet zéro en solde"
+    },
+    {
+      "cas": "Même compte 28, total différent de quelques centimes ou plus",
+      "attendu": "même cause, motif distinct disant que le montant de la dotation diffère ; effet montré sur le 28 et le 681 ; jamais appelé arrondi",
+      "piege": true
+    },
+    {
+      "cas": "Dotation écartée par l'appli (montant absent, source en double, compte inconnu), refusée par le journal, ou achat sans ligne au tableau : elle manque au journal",
+      "attendu": "aucune cause pour le compte 28 concerné si son total diffère, ni pour aucun compte 28 en différence si le compte est introuvable ou la liste non fournie : l'écart peut venir de l'appli ; raison rendue",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs lignes du cabinet au même compte 28, ou une reprise au débit",
+      "attendu": "toutes sont citées, chacune avec sa ligne 681 de même montant et de sens opposé, sinon aucune cause pour ce compte",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes 681 du cabinet de même montant dans l'écriture, pour deux comptes 28 différents",
+      "attendu": "chaque ligne 681 sert une seule fois, attribuée dans l'ordre fixe des identifiants ; même résultat si les lignes arrivent dans un autre ordre",
+      "piege": true
+    },
+    {
+      "cas": "Ligne 28 du cabinet sans ligne 681 de même montant dans son écriture (dotation partagée ou regroupée)",
+      "attendu": "aucune cause pour ce compte : il reste sans cause ; jamais une contrepartie choisie au plus proche",
+      "piege": true
+    },
+    {
+      "cas": "Compte 28 avec une seule ligne de chaque côté, même montant, et 681 pareil",
+      "attendu": "aucune cause : les lignes se rapprochent seules et le compte reste « égal »",
+      "piege": true
+    },
+    {
+      "cas": "Dotation présente d'un seul côté (immobilisation absente chez le cabinet ou dans l'appli)",
+      "attendu": "aucune cause calculée : le compte reste sans cause, à lire par une personne",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveau qui porte un compte 28, un 164, des capitaux",
+      "attendu": "jamais cité : seules les écritures dont toutes les lignes sont dans la famille sont prises ; sortie d'une immobilisation (28 contre 21) : jamais citée",
+      "piege": true
+    },
+    {
+      "cas": "Prêt citable (complet, sans attestation contraire, restant dû égal au tableau) : échéance en banque puis part d'intérêts dans l'appli ; chez le cabinet capital et intérêts chaque mois, et remboursement de l'année en une écriture contre le 108",
+      "attendu": "une cause « prêt » par compte 164 : toutes les écritures de l'appli à ce compte, hors à-nouveaux, et les morceaux équilibrés du cabinet à ce compte ; somme nulle, 108 compris"
+    },
+    {
+      "cas": "Le cabinet écrit trois prêts dans la même écriture mensuelle, dont un que l'appli n'a pas fini de partager",
+      "attendu": "seul le morceau équilibré des prêts complets est cité ; les lignes du prêt incomplet restent sans cause",
+      "piege": true
+    },
+    {
+      "cas": "Prêt « à prouver » ou incomplet dans l'appli (intérêts pas encore séparés du capital)",
+      "attendu": "aucune cause : l'écart vient de l'appli, pas du cabinet ; le compte reste sans cause",
+      "piege": true
+    },
+    {
+      "cas": "Morceau du cabinet ambigu : deux contreparties de même montant à des comptes différents, ou aucune (intérêts et assurance regroupés en une ligne du prêt)",
+      "attendu": "écriture non citée ; si une écriture du cabinet au compte du prêt n'est pas citable, aucune cause pour ce prêt (jamais une cause partielle), raison rendue",
+      "piege": true
+    },
+    {
+      "cas": "Prêt complet mais restant dû non comparé ou différent du tableau, ou attestation de banque contraire ; deux prêts sur le même compte dont un refusé (le restant dû n'est alors pas comparé)",
+      "attendu": "aucune cause pour ce compte, raison rendue",
+      "piege": true
+    },
+    {
+      "cas": "Prêt citable sans aucune ligne citable chez le cabinet à ce compte, hors à-nouveaux, ou l'inverse",
+      "attendu": "aucune cause calculée, raison « prêt présent d'un seul côté »",
+      "piege": true
+    },
+    {
+      "cas": "Prêt écrit pareil des deux côtés : toutes ses lignes se rapprochent seules",
+      "attendu": "aucune cause : le compte reste « égal », et « prouvé » s'il l'était",
+      "piege": true
+    },
+    {
+      "cas": "Assurance ou intérêts écrits à part par le cabinet, déjà rapprochés d'une ligne que la cause du prêt citerait",
+      "attendu": "cause non produite : une ligne hors 108 déjà rapprochée ne redevient jamais seule",
+      "piege": true
+    },
+    {
+      "cas": "Prêt d'un bien à usage mixte, part privée au 108",
+      "attendu": "cité comme les autres, motif « mêmes montants, écrits autrement » ou « montants différents » selon l'effet, part privée comprise ; jamais présenté comme une différence de clé"
+    },
+    {
+      "cas": "Centimes de fin d'année du cabinet entre le 164 et le 658 ou le 758",
+      "attendu": "cités dans la cause du prêt ; 658 ou 758 côté appli, total d'un euro et plus, ou ligne sans rapport avec une ligne 16 citée : cause refusée, y compris reçue de l'extérieur",
+      "piege": true
+    },
+    {
+      "cas": "Échéance reportée par la banque : intérêts ajoutés au capital dans l'appli, échéance normale chez le cabinet",
+      "attendu": "dans la cause du prêt ; effet montré par compte ; motif disant que les montants diffèrent",
+      "piege": true
+    },
+    {
+      "cas": "Intérêts courus au 31/12 dans l'appli (écriture datée du dernier jour, 661 au débit contre un compte 1648 ou 1688 au crédit), rien chez le cabinet à ces comptes",
+      "attendu": "une cause « prêt » par écriture, motif « intérêts courus de fin d'année, absents chez le cabinet aux comptes 1648 et 1688 »"
+    },
+    {
+      "cas": "Intérêts courus chez le cabinet aussi, à un compte 1648 ou 1688 même différent ; extourne ou autre date",
+      "attendu": "aucune cause calculée : comparaison laissée au rapprochement",
+      "piege": true
+    },
+    {
+      "cas": "Cause reçue de l'extérieur citant une ligne déjà prise par une cause calculée",
+      "attendu": "la cause reçue l'emporte : la cause calculée qui touche une de ses lignes n'est pas produite ; aucune ligne citée deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Écritures annulées ou retirées, ligne à zéro",
+      "attendu": "jamais citées : le calcul part des lignes gardées par fec-comptes.js",
+      "piege": true
+    },
+    {
+      "cas": "Mêmes entrées dans un autre ordre",
+      "attendu": "résultat identique mot pour mot"
+    },
+    {
+      "cas": "Autre exercice, autre personne, aucun prêt ni immobilisation",
+      "attendu": "aucune cause, aucune erreur ; aucun nom, compte propre à un bien ni montant dans le code"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "prets absent ou mal formé dans le journal : aucune cause de prêt, les autres familles restent ; exception dans causesCalculees : comparaison rendue sans cause calculée, avec la raison « causes-non-calculees », jamais en silence ; ligne illisible : déjà refusée par fec-comptes.js (erreur, jamais une comparaison partielle)",
+    "service_sature": "sans objet : fonction pure, aucun service appelé ; lecture et écriture en base inchangées",
+    "donnee_absente": "FEC absent : « fec-absent » comme aujourd'hui, aucune cause ; journal sans dotation ni prêt : aucune cause et l'écart reste sans cause"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a62158deecda44278",
+    "verdict": "pro",
+    "avis": "Troisième lecture : « pro », aucun point grave, avant tout code. Les deux premières (agents a6ed60ce30922f450 et a91e6ed732147a103) avaient dit « non » : compte 1648 exclu, dotation écartée par l'appli, prêt complet insuffisant, compte juste dégradé, prêt présent d'un seul côté. Tout est repris dans la règle et les cas, avec les précisions de la troisième lecture (effet en solde, achats non comparés, conversion en compte 28, à-nouveaux reconnus sur le compte d'origine)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "A63a et A77e en ligne ; A77k et A77L en recette (05ebc6f2), sans effet sur ces trois familles : aucun compte 28, 164 ni 681 touché"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fec-comptes.js, api/_compta_journal_lmnp.js : à ce fil par accord avec le fil LMNP ; journal-prets.js et dettes : lus seulement"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "structure lue en base le 23/12/2026, sans montant ici : une écriture de dotation chez le cabinet (14 lignes au 28, 14 au 681), 65 dotations dans l'appli ; écritures mensuelles du cabinet mêlant trois prêts six mois sur douze ; cinq prêts dans l'appli, deux complets, trois non ; quatre écritures d'intérêts courus"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "1) cause qui cache un défaut de l'appli : prêt incomplet, restant dû différent ou dotation écartée jamais expliqués ; 2) cause prise pour une preuve : statut « à prouver » toujours ; 3) chiffre modifié : les causes ne changent ni totaux ni écarts, test d'égalité avec et sans causes ; 4) contrepartie mal choisie : montant exact, sinon rien"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : l'API repasse sans cause calculée et la version précédente ; aucune donnée à migrer, les deux clés sont réécrites au passage suivant"
+    }
+  }
+}

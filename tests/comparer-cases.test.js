@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comparerCases, comparaisons, casesEnVigueur } from '../api/_comparer_cases.js';
 import { PERSO } from '../api/_config.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
-test('2024 → 2025 : 5GG n’est plus signalé par son nom (les cases de déficit glissent) ; 7JW, 5RO, 5RP, 0VA ont leur cause écrite', () => {
+testVraisPerso('2024 → 2025 : 5GG n’est plus signalé par son nom (les cases de déficit glissent) ; 7JW, 5RO, 5RP, 0VA ont leur cause écrite', () => {
   const c = comparaisons(PERSO).find((x) => x.annee === 2025);
   const aVoir = c.aVoir.map((x) => x.case);
   assert.ok(!aVoir.includes('5GG') && !c.disparues.some((x) => x.case === '5GG'), '5GG de 2024 = 5GF de 2025, pas une case disparue');
@@ -51,7 +52,7 @@ test('déficits LMNP : un vrai écart = alerte (déficit disparu, déficit qui g
   assert.equal(comparerCases({ cases: { '5GG': 7718 } }, { cases: {}, expliquees: { '5GF': 'utilisé' } }, { an: 2025 }).ok, true);
 });
 
-test('08/12 (n° 5) : cases en vigueur = déposée remplacée par la corrective ; sans corrective = déposée', () => {
+testVraisPerso('08/12 (n° 5) : cases en vigueur = déposée remplacée par la corrective ; sans corrective = déposée', () => {
   assert.deepEqual(casesEnVigueur({ cases: { '5GF': 7841, '1GB': 1 }, corrective: { cases: { '5GE': 14219, '5GF': 7718 } } }), { '5GF': 7718, '1GB': 1, '5GE': 14219 });
   assert.deepEqual(casesEnVigueur({ cases: { '1GB': 1 } }), { '1GB': 1 });
   assert.deepEqual(casesEnVigueur(undefined), {});
