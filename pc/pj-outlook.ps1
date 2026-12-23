@@ -8,7 +8,8 @@ $ErrorActionPreference = 'Continue'
 $base = Join-Path $env:USERPROFILE 'IndexDocs\PJ Outlook'
 New-Item -ItemType Directory -Force $base | Out-Null
 try { $ol = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') } catch { $ol = New-Object -ComObject Outlook.Application }
-$ns = $null; if ($ol) { $ns = $ol.GetNamespace('MAPI') }
+# D484 : appel par le nom ; l'appel direct passe par l'assembly d'Office, dont la cle d'interface manque au registre (0 mail lu les 9, 11, 17 et 23/12)
+$ns = $null; if ($ol) { $ns = [System.__ComObject].InvokeMember('GetNamespace', [Reflection.BindingFlags]::InvokeMethod, $null, $ol, @('MAPI')) }
 # D483 : Outlook muet = etape en panne (code 1), pas une nuit reussie
 if (-not $ns) { "$(Get-Date -Format s) Outlook ne repond pas : aucune piece jointe lue"; exit 1 }
 $depuis = (Get-Date).AddDays(-$Jours).ToString('g', [Globalization.CultureInfo]::GetCultureInfo('fr-FR'))
@@ -42,3 +43,4 @@ function Parcourir($dossier) {
 }
 foreach ($racine in $ns.Folders) { Parcourir $racine }
 "$(Get-Date -Format s) pieces jointes enregistrees : $n (mails lus : $vus, depuis $Jours jours)"
+if ($vus -eq 0) { "$(Get-Date -Format s) aucun mail lu sur $Jours jours : panne"; exit 1 }

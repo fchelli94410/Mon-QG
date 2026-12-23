@@ -18,9 +18,10 @@ export function codeDansMails(mails, motifDe, depuis) {
 }
 
 // Script PowerShell : 40 derniers mails de la boîte de réception de chaque compte Outlook, en JSON (corps coupé à 1500 signes).
-const PS = `$ErrorActionPreference='SilentlyContinue'
+export const PS = `$ErrorActionPreference='SilentlyContinue'
 try { $ol = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') } catch { $ol = New-Object -ComObject Outlook.Application }
-$ns = $ol.GetNamespace('MAPI'); $r = @()
+$ns = [System.__ComObject].InvokeMember('GetNamespace', [Reflection.BindingFlags]::InvokeMethod, $null, $ol, @('MAPI')) # D484 : jamais l'appel direct (assembly d'Office)
+if (-not $ns) { exit 1 }; $r = @()
 foreach ($st in $ns.Stores) { $in = $null; try { $in = $st.GetDefaultFolder(6) } catch {}; if (-not $in) { continue }
   $it = $in.Items; $it.Sort('[ReceivedTime]', $true); $i = 0
   foreach ($m in $it) { if ($i -ge 40) { break }; $i++; if ($m.Class -ne 43) { continue }
@@ -28,10 +29,11 @@ foreach ($st in $ns.Stores) { $in = $null; try { $in = $st.GetDefaultFolder(6) }
     $r += [pscustomobject]@{ de = $de; recu = [int64](($m.ReceivedTime.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds); sujet = [string]$m.Subject; corps = $b } } }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8; ConvertTo-Json -InputObject @($r) -Compress`;
 
+let muetDit = false; // D484 : Outlook muet dit une fois, jamais pris pour « code pas reçu »
 export function lireMailsOutlook() {
   if (process.platform !== 'win32') return Promise.resolve([]);
   return new Promise((ok) => execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', PS], { timeout: 60000, maxBuffer: 8e6 }, (err, out) => {
-    if (err) return ok([]);
+    if (err) { if (!muetDit) console.log('Outlook ne répond pas : code envoyé par mail pas lu'); muetDit = true; return ok([]); }
     try { ok(JSON.parse(String(out).trim() || '[]')); } catch { ok([]); }
   }));
 }

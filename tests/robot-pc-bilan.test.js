@@ -101,3 +101,12 @@ test('lancer-ranger.bat lancé pour de vrai, comme la tâche Windows : 0, une pa
   const une = nuit('ranger.mjs'); assert.equal(une[0], 1); assert.match(une[1], /--apprendre[\s\S]*en panne : rangement /);
   const deux = nuit('outlook passage'); assert.equal(deux[0], 1); assert.match(deux[1], /--apprendre[\s\S]*en panne : outlook passage /);
 });
+
+test('D484 : Outlook lu par le nom, jamais par l’assembly d’Office ; aucun mail lu = code 1', () => {
+  for (const f of ['pc/pj-outlook.ps1', 'pc/code-mail.mjs']) {
+    assert.doesNotMatch(lire(f), /\$ol\.GetNamespace/, f);
+    assert.match(lire(f), /InvokeMember\('GetNamespace', \[Reflection\.BindingFlags\]::InvokeMethod, \$null, \$ol, @\('MAPI'\)\)/, f);
+  }
+  assert.match(lire('pc/pj-outlook.ps1'), /if \(\$vus -eq 0\) \{[^\n]*exit 1 \}\s*$/);
+  assert.match(lire('pc/code-mail.mjs'), /if \(-not \$ns\) \{ exit 1 \}/);
+});
