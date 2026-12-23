@@ -67,7 +67,8 @@
       "date": "22/12/2026",
       "raison": "renvoi placé après la date réelle retiré de la copie ; intitulé, état et critère inchangés"
     },
-    { "n": 16, "date": "23/12/2026", "raison": "décochée après un défaut prouvé : des virements personnels étaient comptés en recette ; correction prévue par le lot A26e" }
+    { "n": 16, "date": "23/12/2026", "raison": "décochée après un défaut prouvé : des virements personnels étaient comptés en recette ; correction prévue par le lot A26e" },
+    { "n": 67, "date": "23/12/2026", "raison": "date réelle manquante ajoutée (23/12) ; intitulé, état et critère inchangés" }
   ],
   "raisons": {
     "1": "Actions 22 et 58 sans date : elles attendent les achats (23) et les cases à montant (57) ; date à donner par le fil LMNP, aucune inventée.",

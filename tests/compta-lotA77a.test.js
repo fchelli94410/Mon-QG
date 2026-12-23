@@ -29,7 +29,8 @@ const CFGC = {
   ]
 };
 const CFG = { comptes: { A: '512010', B: '512020' }, journaux: { A: { code: 'BA', lib: 'Banque A' }, B: { code: 'BB', lib: 'Banque B' } }, contreparties: {}, attente: '471000', virement_interne: '580000',
-  ouverture: { code: 'AN', lib: 'À-nouveaux' }, exploitant: '108000', carte: '467900', passage: { code: 'PS', lib: 'Passage' }, journal_carte: { code: 'CB', lib: 'Carte' }, intermediaires: { g1: '467010', g2: '467020' }, delai_virement_jours: 5 };
+  ouverture: { code: 'AN', lib: 'À-nouveaux' }, exploitant: '108000', carte: '467900', passage: { code: 'PS', lib: 'Passage' }, journal_carte: { code: 'CB', lib: 'Carte' }, intermediaires: { g1: '467010', g2: '467020' }, delai_virement_jours: 5,
+  journal_prets: { code: 'EP', lib: 'Prêts' }, interets: '661900', assurance_pret: '616900' };
 const AN_VIDE = [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }];
 const L = (rang, montant, o = {}) => ({ compte: 'A', releve: 'r1', rang, date: '2031-03-10', montant, libelle: `BANQUE ${rang}`, ...o });
 const id = (l, part = 0) => `${l.compte}|${l.releve}|${l.rang}#${part}`;

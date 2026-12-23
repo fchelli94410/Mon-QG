@@ -42,7 +42,7 @@ const PLANCHERS = { empreintes: { 1: 16, 2: 7 }, mots: { 1: 2, 2: 61 }, fichiers
 const MAX_EXCLUSIONS = 100;
 
 // ——— Périmètre : on part des entrées à la racine du dépôt ; toute entrée non classée fait échouer le test.
-const RACINE_SCANNEE = ['api', 'public', 'robots', 'scripts', 'supabase', 'outils', '.github', 'vercel.json', 'eslint.config.js', 'package.json', 'tsconfig.json'];
+const RACINE_SCANNEE = ['api', 'public', 'robots', 'scripts', 'supabase', 'outils', '.github', 'vercel.json', 'render.yaml', 'eslint.config.js', 'package.json', 'tsconfig.json'];
 const RACINE_EXCLUE = {
   '.git': 'historique de git', node_modules: 'dépendances installées', '.claude': 'réglages de l’outil Claude Code, pas l’appli',
   pc: 'robot du PC : compta (règle du projet)', compta: 'compta reconstruite (docs/PLAN-RECONSTRUCTION.md), gardée par T13 et SEC1', config: 'réglages : c’est là que les valeurs doivent être', docs: 'documents',

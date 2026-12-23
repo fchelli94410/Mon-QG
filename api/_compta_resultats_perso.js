@@ -3,6 +3,7 @@
 // année en cours : lignes et revenu imposable de l'estimation (api/_perso.js › etatPerso().anEstime), toujours « provisoire ».
 // Impôt : le même objet que la carte du haut (api/_compta_impot_perso.js, D72 : un chiffre, une source), jamais recalculé ici.
 // Comparaison avec l'année d'avant : seulement le revenu imposable et l'impôt LUS (avis et déclaration de N-1). Rien deviné.
+import { tauxFiscal } from './_fiscalite.js';
 
 /**
  * D133 (P11, R11) : nom d'écran d'une ligne de revenus, le même les deux années : titre avant la parenthèse ; si un nom simple des
@@ -60,7 +61,7 @@ export function resultatsPerso({ an, perso, etat, impot }) {
     // Relecture D125 : les lignes doivent retomber sur le revenu imposable estimé ; sinon on le dit, sans explication supposée
     const somme = out.lignes.reduce((s, x) => s + x.montant, 0);
     const ecart = Math.round(S.revenuImposable - somme);
-    out.source = 'estimation de l’appli (page Mes comptes perso) : revenus de l’année connus dans les réglages (config/perso.json), déduction de 10 % et barème de config/fiscalite.json';
+    out.source = `estimation de l’appli (page Mes comptes perso) : revenus de l’année connus dans les réglages (config/perso.json), déduction de ${tauxFiscal('deduction10', 'taux')} et barème de config/fiscalite.json`;
     out.aVerifier = impot && Array.isArray(impot.aVerifier) ? [...impot.aVerifier] : [];
     if (ecart !== 0) out.aVerifier.push({ texte: 'Écart à vérifier', detail: `la somme des lignes diffère du revenu imposable estimé de ${ecart} € : à vérifier sur la page Mes comptes perso` });
     out.precedente = lu(an - 1);

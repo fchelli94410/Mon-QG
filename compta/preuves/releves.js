@@ -11,7 +11,7 @@ const req = createRequire(import.meta.url);
 /** formats décrits en configuration (lot 53-format-releve) */
 export const FORMATS = req('../../config/formats-releves.json').formats;
 
-export const VERSION_LECTEUR = 'releves-2'; // 2 : page de chaque opération (règle 8)
+export const VERSION_LECTEUR = 'releves-3'; // 3 (lot A26e) : poste annexe BRED lu, virement apparié au livret marqué en tête ; 2 : page de chaque opération (règle 8)
 /** banques lues par ce fichier ; toute autre a sa description dans config/formats-releves.json */
 export const BANQUES = ['LCL', 'BRED', 'CA', 'SG', 'N26'];
 
@@ -67,19 +67,30 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const EXCLU = /ANCIEN SOLDE|SOLDE EN EUROS|SOLDE INTERMEDIAIRE|TOTAUX|Solde pr[ée]c[ée]dent|Nouveau solde|Total des|Ancien solde|Sous totaux|frais de gestion d[ée]bit|R[ée]capitulatif|^\s*Total\b/i;
 
 /** LCL, BRED, Crédit Agricole : opérations « jj.mm libellé … montant » en colonnes Débit / Crédit */
-function operationsColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque) {
+// lot A26e : annexe = true lit le poste annexe BRED (livrets) : à partir de « poste annexe », jusqu'à « Informations
+// complémentaires » ; nom du livret = seule ligne de texte juste après l'en-tête ou un solde / total (sinon null)
+function operationsColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque, annexe = false) {
   /** @type {{D:number,C:number}|null} */ let h = null;
-  /** @type {{jjmm:string, montant:number, libelle:string, page:number}[]} */ const ops = [];
-  /** @type {{jjmm:string, montant:number, libelle:string, page:number}|null} */ let cur = null;
-  let page = 1;
+  /** @type {{jjmm:string, montant:number, libelle:string, page:number, livret?:string|null}[]} */ const ops = [];
+  /** @type {{jjmm:string, montant:number, libelle:string, page:number, livret?:string|null}|null} */ let cur = null;
+  let page = 1, dedans = !annexe, attendNom = false;
+  /** @type {string|null} */ let livret = null;
   for (const l of lignes) {
     page += (l.match(/\f/g) || []).length; // pdftotext : saut de page = \f
-    if (banque === 'BRED' && (l.includes('poste annexe') || /^\s*Total des mouvements/.test(l))) break;
-    if (banque === 'CA' && /Nouveau solde (cr|d)/.test(l)) break;
+    if (annexe) {
+      if (!dedans) { dedans = l.includes('poste annexe'); continue; }
+      if (/Informations compl[ée]mentaires/.test(l)) break;
+    } else {
+      if (banque === 'BRED' && (l.includes('poste annexe') || /^\s*Total des mouvements/.test(l))) break;
+      if (banque === 'CA' && /Nouveau solde (cr|d)/.test(l)) break;
+    }
     const hh = enTete(l);
-    if (hh) { h = hh; cur = null; continue; }
+    if (hh) { h = hh; cur = null; attendNom = true; livret = null; continue; }
     if (!h) continue;
-    if (EXCLU.test(l)) { cur = null; continue; }
+    // relecture A26e (MOYEN) : nom attendu seulement après l'en-tête ou la fin d'un livret (total, nouveau solde), jamais après « Solde précédent » ; fin d'un livret = nom oublié
+    if (EXCLU.test(l)) { cur = null; if (/Total des|Nouveau solde/i.test(l)) { attendNom = true; livret = null; } continue; }
+    if (annexe && !cur && attendNom && /^\s*[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' -]{1,40}\s*$/.test(l) && !/^\s*\d\d\.\d\d\b/.test(l)) { livret = espaces(l); attendNom = false; continue; }
+    if (l.trim()) attendNom = false;
     const m = /^\s*(\d\d\.\d\d)\b/.exec(l);
     const hc = h;
     const ams = [...l.matchAll(new RegExp(AM, 'g'))].filter((a) => { const fin = (a.index ?? 0) + a[0].length; return Math.min(Math.abs(fin - hc.D), Math.abs(fin - hc.C)) <= 16; });
@@ -87,13 +98,31 @@ function operationsColonnes(/** @type {string[]} */ lignes, /** @type {string} *
       const dist = (/** @type {RegExpMatchArray} */ a) => { const fin = (a.index ?? 0) + a[0].length; return Math.min(Math.abs(fin - hc.D), Math.abs(fin - hc.C)); };
       const a = ams.length === 1 ? ams[0] : ams.reduce((x, y) => (dist(y) < dist(x) ? y : x));
       const fin = (a.index ?? 0) + a[0].length;
-      cur = { jjmm: m[1], montant: signeColonne(fin, h) * centimes(a[1]), libelle: espaces(l.slice(m[0].length, a.index)), page };
+      cur = { jjmm: m[1], montant: signeColonne(fin, h) * centimes(a[1]), libelle: espaces(l.slice(m[0].length, a.index)), page, ...(annexe ? { livret } : {}) };
       ops.push(cur);
     } else if (cur && l.trim() && !ams.length && l.trim().length < 120) {
       cur.libelle += ' | ' + espaces(l);
     } else if (!l.trim()) { /* ligne vide : l'opération en cours continue */ } else cur = null;
   }
   return ops;
+}
+
+/** référence d'un virement : le nombre qui suit « Virement » au début du libellé, rien d'autre */
+const refVirement = (/** @type {string} */ lib) => { const m = /^Virement (\d+)\b/.exec(String(lib)); return m ? m[1] : null; };
+/**
+ * Lot A26e : opération du poste principal appariée à UNE opération du poste annexe (même référence, même date jj.mm, montant
+ * opposé au centime, nom du livret lu) et seule de son côté : « [poste annexe : <livret>] | » en tête du libellé (texte ajouté
+ * par le lecteur, entre crochets ; en tête pour ne jamais être coupé par un pied de page). Sinon rien ne change.
+ * @param {{jjmm:string, montant:number, libelle:string}[]} ops @param {{jjmm:string, montant:number, libelle:string, livret?:string|null}[]} annexe
+ */
+function marquerPosteAnnexe(ops, annexe) {
+  const cle = (/** @type {any} */ o, /** @type {number} */ signe) => { const r = refVirement(o.libelle); return r ? `${r}|${o.jjmm}|${signe * o.montant}` : null; };
+  for (const o of ops) {
+    const k = cle(o, 1);
+    if (!k) continue;
+    const a = annexe.filter((x) => cle(x, -1) === k), p = ops.filter((x) => cle(x, 1) === k);
+    if (a.length === 1 && p.length === 1 && a[0].livret) o.libelle = `[poste annexe : ${a[0].livret}] | ${o.libelle}`;
+  }
 }
 
 /** soldes et totaux imprimés, LCL / BRED / CA */
@@ -247,7 +276,9 @@ export function lireReleve(texte, banque, trace, formats = FORMATS) {
   else {
     const lignes = texte.split('\n');
     r = soldesColonnes(lignes, banque, trace);
-    r.ops = operationsColonnes(lignes, banque).map((o) => ({ date: avecAnnee(o.jjmm, r.au || null), montant: o.montant, libelle: o.libelle, page: o.page }));
+    const ops = operationsColonnes(lignes, banque);
+    if (banque === 'BRED') marquerPosteAnnexe(ops, operationsColonnes(lignes, banque, true));
+    r.ops = ops.map((o) => ({ date: avecAnnee(o.jjmm, r.au || null), montant: o.montant, libelle: o.libelle, page: o.page }));
   }
   r.banque = banque;
   r.ops = r.ops.map((/** @type {any} */ o, /** @type {number} */ i) => ({ ...o, rang: i + 1 }));

@@ -11,9 +11,12 @@
 // groupe intégré restent à prouver (lot FG1b-2) : le statut global n'est jamais « lue » ici. Aucune valeur de l'utilisateur.
 import { VERSIONS } from './pieces-entite.js';
 import { net } from './juridique.js';
+import { pourcentFiscal, tauxFiscal } from '../../api/_fiscalite.js';
 
+/** part minimale détenue par des personnes physiques : config/fiscalite.json › impotSocietes */
+const partMin = () => tauxFiscal('impotSocietes', 'partPersonnesPhysiques');
 const SOURCE_LIB = 'CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 120, 150 (libéré à la clôture), § 140 (preuve) ; PCG 109, 1011, 1012, 4561, 4562, 4566';
-const SOURCE_DET = 'CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 120, 160, 200, 230 (75 % du capital, du vote et des bénéfices, détention continue), § 140 (preuve : attestation signée du gérant)';
+const sourceDetention = () => `CGI art. 219 I-b ; BOI-IS-LIQ-20-10 § 120, 160, 200, 230 (${partMin()} du capital, du vote et des bénéfices, détention continue), § 140 (preuve : attestation signée du gérant)`;
 const PREFIXES_NON_LIBERE = ['109', '1011', '1012', '4560', '4561', '4562', '4566']; // 4560 : relecture 1 (capital non versé logé au compte 456 sans subdivision)
 
 /**
@@ -59,14 +62,15 @@ export function conditionsPme({ cases, jur, journal }) {
     }
   }
   const libere = l.length ? ap(l.join(' ; '), SOURCE_LIB) : { statut: 'lue', raison: null, source: SOURCE_LIB };
-  // 3. détention (parts entières : 4 × parts physiques ≥ 3 × parts totales)
+  // 3. détention (parts entières et part minimale en pour cent : aucun arrondi)
+  const SOURCE_DET = sourceDetention();
   let detention;
   if (pieces.length) detention = ap(pieces.join(' ; '), SOURCE_DET);
   else {
     const a = jur.attestation, phys = a.associes.filter((/** @type {any} */ x) => x.forme === 'physique').reduce((t, /** @type {any} */ x) => t + x.parts, 0);
-    if (4 * phys >= 3 * a.parts) detention = { statut: 'lue', raison: null, source: SOURCE_DET };
-    else if (!a.associes.some((/** @type {any} */ x) => x.forme === 'morale')) detention = { statut: 'non-remplie', raison: 'personnes physiques sous 75 % des parts, aucun associé personne morale', source: SOURCE_DET };
-    else detention = ap('personnes physiques sous 75 % des parts : détention de la société associée non lue (§ 160)', SOURCE_DET);
+    if (100 * phys >= pourcentFiscal('impotSocietes', 'partPersonnesPhysiques') * a.parts) detention = { statut: 'lue', raison: null, source: SOURCE_DET };
+    else if (!a.associes.some((/** @type {any} */ x) => x.forme === 'morale')) detention = { statut: 'non-remplie', raison: `personnes physiques sous ${partMin()} des parts, aucun associé personne morale`, source: SOURCE_DET };
+    else detention = ap(`personnes physiques sous ${partMin()} des parts : détention de la société associée non lue (§ 160)`, SOURCE_DET);
   }
   const conditions = { ca, groupe, libere, detention };
   const st = Object.values(conditions).map((x) => x.statut);

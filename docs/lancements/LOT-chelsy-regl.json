@@ -1,0 +1,98 @@
+{
+  "lot": "chelsy-regl",
+  "demande": [
+    "Coordinateur 23/12 0 h 52 : continue sans attendre : code les liens pour ce qui a déjà son papier (2 paiements du cabinet, impôt 2024, relevé du dépôt à terme, reçu du don), lot prêt pour après le signal « en ligne ».",
+    "Ce lot : les 2 paiements du cabinet et l'impôt 2024 (règlements de dettes déjà prouvées). Relevé du dépôt à terme (scan) et reçu du don (scan) : lots suivants (lecture de scan)."
+  ],
+  "existant": "compta/faits/journal-entite.js › journalEntite : lignes de banque du jeu classement (statut « reliee » ou « a-prouver »), contrepartie par config contreparties + auxiliaire par aux_libelle ; à-nouveaux du FEC de N-1 (aNouveauxDuFec, statut « prouve ») ; factures du cabinet lues par programme (jeu fac-<e>) → OD AC « Factures soldant le 408 » créditant 401 lettré au n° des factures (statut « prouve ») ; compta/faits/journal.js › construireJournal : une ligne « reliee » donne une jambe de contrepartie « prouvée », avec preuve et lettrage. Lu en base le 23/12 vers 0 h 45 (jeu journal-chelsy 2025) : paiement 401 du 24/01 = à-nouveau 401 du fournisseur au centime ; paiement 401 du 16/09 = crédit 401 de l'OD des 2 factures lues au centime ; prélèvement d'IS du 15/05 = à-nouveau 444 au centime. api/_compta_journal_entite.js enregistre statut, raison et lettrage des jambes (pas la preuve) : non modifié.",
+  "preuve_de_fin": "Tests du lot verts et npm test à 0 échec ; après mise en ligne et passage du robot « Journal de banque » Chelsy 2025, en base (clé exacte jeu:journal-chelsy:2025…) : les 3 lignes (BQ1-000007, BQ1-000022, BQ1-000033) en « prouvé », jambe de contrepartie lettrée (lettrage enregistré en base : « AN-<compte>-<auxiliaire> » pour un à-nouveau, lettrage de l'OD pour les factures) ; 3 lignes « à prouver » de moins ; balance, soldes et équilibre inchangés. La preuve détaillée n'est pas enregistrée par api/_compta_journal_entite.js (non modifié) : le lettrage en tient lieu.",
+  "cas_reels": [
+    {
+      "cas": "Paiement d'un fournisseur égal au centime à son à-nouveau créditeur (même compte, même auxiliaire non vide), seul crédit de ce montant",
+      "attendu": "ligne prouvée, lettrage de la jambe de banque « AN-<compte>-<auxiliaire> » (« AN-<compte> » sans auxiliaire) ; l'à-nouveau ne porte pas de lettrage (moteur commun non modifié)",
+      "piege": false
+    },
+    {
+      "cas": "Paiement égal au centime au crédit 401 d'une OD de factures lues par programme (statut « prouve »), daté au plus tard le jour du paiement",
+      "attendu": "ligne prouvée, preuve = pièce de l'OD, lettrage = lettrage de l'OD (des deux côtés)",
+      "piege": false
+    },
+    {
+      "cas": "Prélèvement d'impôt égal au centime à l'à-nouveau créditeur du compte d'État (444, sans auxiliaire)",
+      "attendu": "ligne prouvée, lettrage « AN-444000 »",
+      "piege": false
+    },
+    {
+      "cas": "Deux crédits candidats du même montant, ou un autre débit du même compte et auxiliaire et du même montant dans l'exercice (ligne déjà reliée, avoir, OD)",
+      "attendu": "à prouver, raison « plusieurs crédits ou débits du même montant »",
+      "piege": true
+    },
+    {
+      "cas": "Montant différent d'un centime, paiement partiel d'un à-nouveau (solde net), ou somme de plusieurs factures payée en un virement sans OD qui les regroupe",
+      "attendu": "à prouver (jamais par addition libre de crédits)",
+      "piege": true
+    },
+    {
+      "cas": "Compte 401 sans auxiliaire lu sur la ligne de banque ou sur le crédit",
+      "attendu": "à prouver (jamais par le montant seul)",
+      "piege": true
+    },
+    {
+      "cas": "Crédit d'OD « à prouver » (fiche IA, don), à-nouveau marqué « à prouver » par config, crédit daté après le paiement, ligne ou OD hors exercice",
+      "attendu": "pas candidat ; ligne à prouver",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « à prouver » pour une autre raison posée par le journal (tiers absent, plusieurs tiers, plan de comptes, compte d'attente)",
+      "attendu": "inchangée (jamais écrasée)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne déjà « reliee » ou « annulee », encaissement (crédit de banque), compte hors liste de config",
+      "attendu": "inchangée",
+      "piege": true
+    },
+    {
+      "cas": "Entité sans config reglements (FCI, LMNP)",
+      "attendu": "journal identique au centime et au statut près (test sur un jeu FCI inventé)",
+      "piege": true
+    },
+    {
+      "cas": "FEC de N-1 absent",
+      "attendu": "pas d'à-nouveau candidat ; lignes à prouver comme avant",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu de factures absent ou illisible : OD des factures tirées des fiches IA, en « à prouver », donc non candidates ; lignes à prouver. FEC au compte illisible : aNouveauxDuFec lève une erreur et tout le journal échoue (comportement actuel, inchangé).",
+    "service_sature": "sans objet : calcul pur sur des jeux déjà en base, appelé par le robot existant.",
+    "donnee_absente": "Config reglements absente : aucune ligne changée (option facultative par entité)."
+  },
+  "avis_avant_code": {
+    "relecteur": "relecteur Sonnet A9 (agent indépendant a75ecd701c06f7b52, 23/12/2026 vers 1 h 10 ; après deux avis « non » A7 et A8 repris en v3)",
+    "verdict": "pro",
+    "avis": "Points A7 et A8 repris et conformes au code. Au code : marquages de config ouverture.a_prouver et lignes_a_prouver appliqués après construireJournal, à tester au choix des candidats. En base, la jambe de contrepartie aura le statut « reliee » (compté prouvé)."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots C1, 37b (factures lues), C2-AFF (à-nouveaux et affectation prouvés) en production."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/faits/journal-entite.js : moteur commun tenu par ce fil ; option nouvelle, facultative, sans effet sur FCI et LMNP sans config."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Jeux classement-chelsy, fac-chelsy, fec-chelsy 2025 en base, lus par clé exacte."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Rapprochement faux par montant seul : candidat unique des deux côtés, même compte et auxiliaire, crédit déjà prouvé, date ; tests des pièges."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot puis robot Journal de banque : lignes de nouveau à prouver."
+    }
+  }
+}
