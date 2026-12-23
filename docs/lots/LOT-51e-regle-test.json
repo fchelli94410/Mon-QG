@@ -1,0 +1,121 @@
+{
+  "lot": "51e-regle-test",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a6add4a3f15d02a2e",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tests des choix déjà écrits dans config/decisions-compta.json, aucun chiffre ni choix changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51, dernière partie : un test par règle, tableau règle ↔ test sans trou, pour les 23 règles de classement de FCI et Chelsy et les 35 choix comptables de config/decisions-compta.json",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque règle FCI et Chelsy a sa ligne » ; tests/compta-lot51e.test.js, essai « chaque choix comptable a sa ligne » ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » : 23 règles et 33 choix sur 36, chacun sur la seule partie écrite dans « prouve » ; 3 choix sans code, liste fermée. L'étape 51 n'est pas cochée."
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Choix appliqué dans le code et testé (lmnp-prorata-jours : diviseur 365 ou 366)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, ligne lmnp-prorata-jours"
+      },
+      {
+        "cas": "Choix à plusieurs parties (lmnp-echeance-pret : capital, intérêts, assurance, pause, bien privé)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « métrique 8 du tableau » ; tests/regles-choix.json, ligne lmnp-echeance-pret"
+      },
+      {
+        "cas": "usage-prive-partiel : sans source ni verdict, mais codé par la clé en nuits (compta/preuves/part-privee.js, sans citer son identifiant)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, ligne usage-prive-partiel"
+      },
+      {
+        "cas": "Choix sans aucun code : correction-erreur-comptable, correction-erreur-fiscale, part-charges-tantiemes",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque choix comptable a sa ligne » (liste fermée SANS_TEST) ; tests/compta-lot51e.test.js, essai « choix ajouté, retiré, changé, double »"
+      },
+      {
+        "cas": "Choix sans code dont le code arrive un jour sans citer son identifiant",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « choix ajouté, retiré, changé, double » (« cité dans le code ») ; limite écrite dans la fiche"
+      },
+      {
+        "cas": "Choix qui dit « reste à prouver » (chelsy-dat-classement)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, ligne chelsy-dat-classement"
+      },
+      {
+        "cas": "Test nommé qui réussit malgré la panne",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« panne non vue »)"
+      },
+      {
+        "cas": "Morceau de code absent, ou présent deux fois, ou fichier jamais chargé par le test",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« vu 0 fois », « jamais chargé »)"
+      },
+      {
+        "cas": "Panne qui empêche le fichier de se charger, ou erreur autre qu'une comparaison",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« casse le programme »)"
+      },
+      {
+        "cas": "Test renommé, titre en double, ou sauté parce que les données chiffrées manquent",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« introuvable », « double », « saute »)"
+      },
+      {
+        "cas": "node --test lancé depuis un test : rien ne tourne et la sortie est 0",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » ; tests/aide-pannes.js, lancer() retire NODE_TEST_CONTEXT"
+      },
+      {
+        "cas": "Panne dans un réglage config/*.json lu par import, require ou readFileSync (chelsy-dat-classement : comptes à prouver de journal-entites.json)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « la panne est posée quelle que soit la façon de lire le fichier »"
+      },
+      {
+        "cas": "Panne qui vise un test, le journal des choix ou un numéro de version",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« non permis », « ligne de version »)"
+      },
+      {
+        "cas": "Choix ajouté par un autre fil pendant ce lot (35 choix dans la recette au 23/12)",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « choix ajouté, retiré, changé, double » ; vécu avec lmnp-gerant-brut, arrivé pendant le lot et refusé jusqu'à sa ligne"
+      },
+      {
+        "cas": "Texte, source, passage ou année d'un choix changé",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « choix ajouté, retiré, changé, double »"
+      },
+      {
+        "cas": "Règle FCI ou Chelsy ajoutée, retirée, changée ou déplacée",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « règle de société ajoutée, retirée, changée, déplacée ou cachée »"
+      },
+      {
+        "cas": "Règle FCI ou Chelsy cachée par une règle placée avant",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « règle de société ajoutée, retirée, changée, déplacée ou cachée » ; tests/compta-lot51e.test.js, essai « chaque règle FCI et Chelsy a sa ligne »"
+      },
+      {
+        "cas": "Règles d'écart de config/decisions-ecarts.json",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « métrique 8 du tableau » (« hors config/decisions-ecarts.json »)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « métrique 8 du tableau » (tableau abîmé = rouge) ; tests/compta-lot51e.test.js, essai « choix ajouté, retiré, changé, double »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« trop-long ») ; quatre essais à la fois",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté » (« fichier de test absent », « fichier absent »)"
+    },
+    "tests": "suite complète sur 7313e5ed : 8031 réussis, 0 échec, 140 sautés ; après la dernière correction (textes du tableau, métrique 8), essais concernés rejoués : 20 sur 20",
+    "retour_arriere": "git revert du lot ; rien en base",
+    "controle_en_ligne": "rien à servir en ligne : essais et tableau seulement ; la recette les rejoue à chaque lot"
+  },
+  "base": "3bc0a13187f4cffb75a320b0e2667c30dd1c6b1b",
+  "relu": "0d58acbd623dff795b5a9d1821f054656dc59f3b",
+  "rapport": "docs/lots/LOT-51e-regle-test-relecture.md",
+  "rapport_sha256": "83bee81cb9c534b023ac586995f8ca068c65d61d82ca7dd92f2b9541b6750214"
+}
