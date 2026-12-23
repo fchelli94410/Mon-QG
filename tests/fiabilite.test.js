@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { profilFiche, meilleureFiche, adresses } from '../api/_liens.js';
 import { cleLien } from '../api/_souvenirs.js';
 import { adresseAuto, titreGroupe, idsOutlook } from '../api/_mailtache.js';
+import { MOI, PERSO, RANGER } from './aide-adresses.js';
 
-const MOI = 'fchelli' + '@' + 'altedis.com';
 
 test('Coach : les adresses de Franck ne relient jamais une pub à une fiche', () => {
-  const pb = profilFiche({ id: 'PB', titre: 'Construire le chef de projet product builder (version Notion)', refs: `Compte ${MOI} ; chellifranck@gmail.com`, dossier: { fiche: {} } });
+  const pb = profilFiche({ id: 'PB', titre: 'Construire le chef de projet product builder (version Notion)', refs: `Compte ${MOI} ; ${PERSO}`, dossier: { fiche: {} } });
   const autre = profilFiche({ id: 'X', titre: 'Fideliance : FCI, questions', refs: `copie à ${MOI}`, dossier: { fiche: {} } });
   const pub = { titre: 'Où nos Offres Black Friday vous emmèneront-elles ?', personnes: `Booking.com <email.campaign@sg.booking.com>, Franck Chelli <${MOI}>`, texte: 'Proches ou lointaines' };
   assert.equal(meilleureFiche(pub, [pb, autre]).mode, null);
-  assert.equal(adresses(`a <${MOI}>, b <fchelli+ranger@altedis.com>, c <x@y.fr>`).size, 1);
+  assert.equal(adresses(`a <${MOI}>, b <${RANGER}>, c <x@y.fr>`).size, 1);
 });
 
 test('Coach : une seule question par conversation (RE:, TR: et même mail en double)', () => {

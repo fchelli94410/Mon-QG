@@ -355,6 +355,6 @@
   ]
  },
  "releves.paypal.titulaire": {
-  "re": "camille\\s+exemple|moi@exemple\\.fr"
+  "re": "franck\\s+chelli|chellifranck\\.exemple@exemple\\.org"
  }
 }

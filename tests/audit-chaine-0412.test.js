@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { MOI } from './aide-adresses.js';
 
 process.env.SUPABASE_URL = 'https://faux.supabase.local';
 process.env.SUPABASE_SERVICE_KEY = 'cle';
@@ -126,7 +127,7 @@ test('B5 : liste des fichiers marquée « coupée » au plafond et « pas branch
 
 test('H8 : mail envoyé par Franck puis rangé dans Archive ou un dossier = toujours « envoyé »', () => {
   const dossiers = { F_SENT: 'sentitems', F_ARCH: 'archive', 'nom:F_ARCH': 'Archive', 'nom:F_CPT': 'Comptable' };
-  const m = { id: 'X', subject: 'Attestation Urssaf', from: { emailAddress: { name: 'Franck Chelli', address: 'fchelli@altedis.com' } }, toRecipients: [{ emailAddress: { address: 'a@fideliance.fr' } }], sentDateTime: '2026-02-03T09:00:00Z', receivedDateTime: '2026-02-03T09:00:01Z' };
+  const m = { id: 'X', subject: 'Attestation Urssaf', from: { emailAddress: { name: 'Franck Chelli', address: MOI } }, toRecipients: [{ emailAddress: { address: 'a@fideliance.fr' } }], sentDateTime: '2026-02-03T09:00:00Z', receivedDateTime: '2026-02-03T09:00:01Z' };
   for (const f of ['F_SENT', 'F_ARCH', 'F_CPT']) assert.equal(S.ligneMail({ ...m, parentFolderId: f }, dossiers).source, 'mail_envoye', f);
   assert.equal(S.ligneMail({ ...m, from: { emailAddress: { address: 'a@fideliance.fr' } }, parentFolderId: 'F_ARCH' }, dossiers).source, 'mail_recu');
 });

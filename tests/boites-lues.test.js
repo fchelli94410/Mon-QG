@@ -16,6 +16,7 @@ import { resumeCollecte } from '../api/_tri_collecte.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
 import { lignesEtatGestion } from '../api/_outils_notes.js';
 import * as L from '../api/_lmnp.js';
+import { CONSIGNE_PERSO, MOI, PERSO, SOCIETE, motif } from './aide-adresses.js';
 
 const T = Date.parse('2026-12-06T05:10:00Z'), H = 3600e3, J = 24 * H;
 const iso = (t) => new Date(t).toISOString();
@@ -43,10 +44,10 @@ test('COL15 config : altedis lue avec Indésirables, cf@ non connectée, Gmail j
   assert.equal(BOITES.principale, 'altedis');
   assert.equal(BOITES.delaiHeures, 48);
   assert.equal(BOITES.margeJours, 10);
-  assert.equal(par.altedis.adresse, 'fchelli@altedis.com');
+  assert.equal(par.altedis.adresse, MOI);
   assert.deepEqual(par.altedis.dossiers.map((d) => d.id), ['inbox', 'junkemail']);
-  assert.equal(par.fci.adresse, 'cf@fci-consulting.fr'); assert.equal(par.fci.lecture, 'imap'); // point 9 (07/12) : lue en IMAP dès que Franck a saisi le mot de passe dans Vercel
-  assert.equal(par.gmail.adresse, 'chellifranck@gmail.com'); assert.equal(par.gmail.lecture, 'jamais');
+  assert.equal(par.fci.adresse, SOCIETE); assert.equal(par.fci.lecture, 'imap'); // point 9 (07/12) : lue en IMAP dès que Franck a saisi le mot de passe dans Vercel
+  assert.equal(par.gmail.adresse, PERSO); assert.equal(par.gmail.lecture, 'jamais');
   const ids = new Set(BOITES.boites.map((b) => b.id));
   for (const d of tousLesDocs()) if (d.boite !== undefined) assert.ok(ids.has(d.boite), `${d.id} : boîte ${d.boite}`);
   assert.equal(boiteDeDoc({ collecte: 'mail' }), 'altedis');
@@ -78,7 +79,7 @@ test('COL15 : dernier passage par dossier ; > 48 h = panne ; aucun passage = en 
   const par = Object.fromEntries(etatsBoites({ passages: frais, maintenant: T }).map((e) => [e.id, e]));
   assert.equal(par.fci.etat, 'non_connectee'); assert.equal(par.fci.attenteFranck, true);
   assert.equal(par.gmail.etat, 'jamais_lue');
-  assert.match(par.gmail.message, /jamais lu.*changer l'adresse de facturation/);
+  assert.match(par.gmail.message, motif`n'est jamais lue : ${CONSIGNE_PERSO}`);
   assert.equal(etatsBoites({ erreur: 'mémoire 500', maintenant: T }).find((e) => e.id === 'altedis').etat, 'inconnu');
   assert.equal(etatsBoites({ nonMesure: true, maintenant: T }).find((e) => e.id === 'altedis').nonMesure, true);
 });
@@ -99,7 +100,7 @@ test('COL15 : boîte en panne → seules les cases en manque attendues depuis so
   const [ancien, recu, recent, sansDate, avenir] = g.docs[0].cases;
   assert.equal(recent.etat, 'a_verifier');
   assert.equal(recent.nonVerifie, true);
-  assert.match(recent.motif, /^non vérifié : fchelli@altedis\.com : Boîte de réception non lu depuis 50 h/);
+  assert.match(recent.motif, motif`^non vérifié : ${MOI} : Boîte de réception non lu depuis 50 h`);
   assert.equal(recent.aDemander, undefined, 'non vérifié : rien à demander à Franck');
   assert.equal(ancien.etat, 'manque', 'attendue 4 mois avant le dernier passage réussi : vraiment manquante');
   assert.equal(ancien.aDemander, true);
@@ -122,10 +123,10 @@ test('COL15 : une source dont l’adresse n’est pas lue (cf@, Gmail) apparaît
     { id: 'notion', nom: 'Abonnement Notion', collecte: 'mail', boite: 'gmail', cases: [{ periode: '2026-01', etat: 'manque', limite: '2026-02-15', aDemander: true }, { periode: 'unique', etat: 'manque' }] }] };
   const trous = appliquerBoites([g], etatsBoites({ passages: frais, maintenant: T }), { maintenant: T });
   const taxi = trous.find((t) => t.document === 'Reçus de taxi'), notion = trous.find((t) => t.document === 'Abonnement Notion');
-  assert.equal(taxi.adresse, 'cf@fci-consulting.fr'); assert.equal(taxi.etat, 'non_connectee'); assert.equal(taxi.cases_non_verifiees, 0);
+  assert.equal(taxi.adresse, SOCIETE); assert.equal(taxi.etat, 'non_connectee'); assert.equal(taxi.cases_non_verifiees, 0);
   assert.equal(g.docs[0].cases[0].etat, 'ok');
-  assert.equal(notion.adresse, 'chellifranck@gmail.com'); assert.equal(notion.cases_non_verifiees, 2);
-  assert.match(g.docs[1].cases[0].motif, /non vérifié : chellifranck@gmail\.com n'est jamais lue : Gmail n'est jamais lu .*changer l'adresse de facturation/);
+  assert.equal(notion.adresse, PERSO); assert.equal(notion.cases_non_verifiees, 2);
+  assert.match(g.docs[1].cases[0].motif, motif`non vérifié : ${PERSO} n'est jamais lue : ${CONSIGNE_PERSO}`);
   assert.ok(g.docs[1].cases.every((c) => c.etat === 'a_verifier'));
   // mémoire pas branchée : boîte du tri non mesurée, ses cases ne bougent pas
   const g2 = groupe(); appliquerBoites([g2], etatsBoites({ nonMesure: true, maintenant: T }), { maintenant: T });
@@ -135,13 +136,13 @@ test('COL15 : une source dont l’adresse n’est pas lue (cf@, Gmail) apparaît
 test('COL15 nuit : boîte lue non lue depuis plus de 48 h = bloquante ; cf@ et Gmail = mineure « en attente de Franck » ; 1er passage attendu = rien', async () => {
   const okNuit = await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: frais }).lire, maintenant: T });
   assert.ok(!okNuit.some((c) => c.bloquant), JSON.stringify(okNuit));
-  assert.ok(!okNuit.some((c) => /fchelli@altedis\.com :/.test(c.message)));
-  assert.ok(okNuit.some((c) => /^en attente de Franck : cf@fci-consulting\.fr n'est pas connectée.*Bolt, Uber/.test(c.message)));
-  assert.ok(okNuit.some((c) => /^en attente de Franck : chellifranck@gmail\.com.*Notion/.test(c.message)));
+  assert.ok(!okNuit.some((c) => motif`${MOI} :`.test(c.message)));
+  assert.ok(okNuit.some((c) => motif`^en attente de Franck : ${SOCIETE} n'est pas connectée.*Bolt, Uber`.test(c.message)));
+  assert.ok(okNuit.some((c) => motif`^en attente de Franck : ${PERSO}.*Notion`.test(c.message)));
   const ko = await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: vieux }).lire, maintenant: T });
-  assert.ok(ko.some((c) => c.bloquant && /^fchelli@altedis\.com : Boîte de réception non lu depuis 50 h/.test(c.message)));
+  assert.ok(ko.some((c) => c.bloquant && motif`^${MOI} : Boîte de réception non lu depuis 50 h`.test(c.message)));
   const panne = await controlesBoitesNuit({ lire: async () => { throw new Error('mémoire 503'); }, maintenant: T });
-  assert.ok(panne.some((c) => c.bloquant && /altedis.*illisibles \(mémoire 503\)/.test(c.message)));
+  assert.ok(panne.some((c) => c.bloquant && motif`^${MOI}.*illisibles \(mémoire 503\)`.test(c.message)));
   const attente = await controlesBoitesNuit({ lire: memoire({}).lire, maintenant: T });
   assert.ok(!attente.some((c) => c.bloquant), 'mise en ligne : pas d’alerte bloquante avant le premier passage');
   const neuve = memoire({});
@@ -155,11 +156,11 @@ test('COL15 nuit : boîte lue non lue depuis plus de 48 h = bloquante ; cf@ et G
   const b = memoire({ sauvegarde: { quand: '2026-12-06T02:00:00Z' }, [CLE_PASSAGES]: frais });
   const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], sourcesControle: sourcesTemoin, echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T });
   assert.deepEqual(r.bloquantes, []);
-  assert.ok(r.mineures.some((x) => /^boîtes mail : en attente de Franck : cf@/.test(x)));
+  assert.ok(r.mineures.some((x) => motif`^boîtes mail : en attente de Franck : ${SOCIETE}`.test(x)));
   assert.equal(r.compteur.n, 1);
   b.m.set(CLE_PASSAGES, vieux);
   const r2 = await bilanNuit({ ...b, robotsEnPanne: async () => [], sourcesControle: sourcesTemoin, echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T + 24 * H });
-  assert.ok(r2.bloquantes.some((x) => /^boîtes mail : fchelli@altedis\.com/.test(x)), r2.bloquantes.join(' | '));
+  assert.ok(r2.bloquantes.some((x) => motif`^boîtes mail : ${MOI}`.test(x)), r2.bloquantes.join(' | '));
   assert.equal(r2.compteur.n, 0);
 });
 
@@ -268,7 +269,7 @@ const passagesA = (t) => ({ altedis: { inbox: iso(t), junkemail: iso(t), _premie
 function verifierBorne(cs, dernier) {
   const borne = dernier - BOITES.margeJours * J;
   for (const c of cs) {
-    if (c.nonVerifie) { assert.equal(c.etat, 'a_verifier'); assert.ok(Date.parse(`${c.limite}T23:59:59Z`) >= borne, JSON.stringify(c)); assert.match(c.motif, /^non vérifié : fchelli@altedis\.com/); }
+    if (c.nonVerifie) { assert.equal(c.etat, 'a_verifier'); assert.ok(Date.parse(`${c.limite}T23:59:59Z`) >= borne, JSON.stringify(c)); assert.match(c.motif, motif`^non vérifié : ${MOI}`); }
     if (c.etat === 'manque' && c.limite) assert.ok(Date.parse(`${c.limite}T23:59:59Z`) < borne, `case en manque après la borne : ${JSON.stringify(c)}`);
     if (c.etat === 'ok') assert.ok((c.fichiers || []).length || c.decision || c.connu || c.preuve, JSON.stringify(c));
   }
@@ -310,6 +311,6 @@ test('COL15 écran sociétés (etatGestion, bout en bout) : boîte en panne → 
   if (casesMail(lue.groupes).some((c) => c.etat === 'manque')) {
     const tres = await avecMemoire(passagesA(now - 400 * J), () => etatGestion('jeton', { societe: 'fci', an: AN, frais: true }));
     assert.ok(casesMail(tres.groupes).some((c) => c.nonVerifie));
-    assert.ok(lignesEtatGestion(tres, 'a_verifier').some((x) => /^non vérifié : fchelli@altedis\.com/.test(x.motif || '')));
+    assert.ok(lignesEtatGestion(tres, 'a_verifier').some((x) => motif`^non vérifié : ${MOI}`.test(x.motif || '')));
   }
 });

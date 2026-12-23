@@ -1,10 +1,10 @@
 {
- "rangement.adresse": "moi+ranger@exemple.fr",
- "rangement.adresseMotif": "moi\\+(ranger|justif|docs?)@exemple\\.fr",
- "boites.id=altedis.adresse": "moi@exemple.fr",
+ "rangement.adresse": "fchelli.exemple+ranger@exemple.fr",
+ "rangement.adresseMotif": "fchelli\\.exemple\\+(ranger|justif|docs?)@exemple\\.fr",
+ "boites.id=altedis.adresse": "fchelli.exemple@exemple.fr",
  "boites.id=fci.adresse": "societe@exemple.com",
  "boites.id=fci.imap.utilisateur": "societe@exemple.com",
  "boites.id=fci.consigne": "donner le mot de passe de societe@exemple.com (QG_IMAP_FCI_MDP) : la boîte sera lue la nuit",
- "boites.id=gmail.adresse": "moi.perso@exemple.org",
- "boites.id=gmail.consigne": "boîte jamais lue : faire envoyer les factures à moi@exemple.fr ou à societe@exemple.com"
+ "boites.id=gmail.adresse": "chellifranck.exemple@exemple.org",
+ "boites.id=gmail.consigne": "boîte jamais lue : faire envoyer les factures à fchelli.exemple@exemple.fr ou à societe@exemple.com"
 }
