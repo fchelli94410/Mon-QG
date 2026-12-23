@@ -55,7 +55,16 @@ test('27 : dette née ou changée après la clôture : jamais prouvée (pause, d
   const crd = 5000000 - 8 * 10000; // restant avant juin
   const t = [...deb.slice(0, i), `DBL 01/06/2031   ${[0, 0, 0, 0, 0, crd + 70000, 0, crd + 70000].map(n).join('     ')}`, ...Array.from({ length: 9 }, (_, k) => L(`13/${String((5 + k) % 12 + 1).padStart(2, '0')}/${2031 + Math.floor((5 + k) / 12)}`, 10000, 1000, crd + 70000 - 10000 * (k + 1)))].join('\n');
   assert.match(D({ lus: lu(t) }).prets[0].cause, /déblocage/);
-  for (const x of [p2, t]) assert.equal(D({ lus: lu(x) }).total, null);
+  for (const x of [p2, t, tableau((m) => (m === 8 ? 0 : 10000)), tableau(() => 10000, 5000000, undefined, (m) => (m === 8 ? 500 : 0))]) { const r = D({ lus: lu(x) }); assert.deepEqual([r.prets[0].statut, r.prets[0].montant, r.total], ['a-prouver', null, null]); }
+});
+
+test('27 bis : intérêts différés ajoutés au capital après la clôture, ou encore dus un an après : « à prouver », aucun total', () => {
+  // franchise : différés 10, 20, 30 euros puis 40 euros ajoutés au capital en janvier, remboursement ensuite
+  const cap = ["MONTANT DES INTERETS CAPITALISES AU COURS DE LA FRANCHISE : EUR 40,00", ...[1000, 2000, 3000].map((d, m) => L(`13/${10 + m}/2030`, 0, 0, 5000000, d)), L('13/01/2031', 0, 0, 5004000), // inventé
+    ...Array.from({ length: 13 }, (_, k) => L(`13/${String((1 + k) % 12 + 1).padStart(2, '0')}/${2031 + Math.floor((1 + k) / 12)}`, 10000, 1000, 5004000 - 10000 * (k + 1)))].join('\n');
+  const c = D({ lus: lu(cap) }); assert.deepEqual([c.prets[0].statut, c.prets[0].montant, c.total], ['a-prouver', null, null]); assert.match(c.prets[0].cause, /capitalisés après la clôture/);
+  const dus = D({ lus: lu(tableau(() => 10000, 5000000, undefined, () => 2000)) });
+  assert.deepEqual([dus.prets[0].statut, dus.prets[0].montant, dus.total], ['a-prouver', null, null]); assert.match(dus.prets[0].cause, /encore dus à la fin de l’exercice suivant/);
 });
 
 test('27 : prêt soldé dans l\'année = 0 ; tableau arrêté avant la fin de l\'exercice suivant = illisible ; tableau absent = à prouver', () => {

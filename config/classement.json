@@ -446,14 +446,14 @@
    "source": "Honoraires de l'expert-comptable de la location meublée (Fideliance) ; FEC 2025 : 622600."
   },
   {
-   "id": "diag-dayan",
+   "id": "diag-2",
    "sens": "debit",
-   "libelle": "dayan gabriel diag",
+   "libelle": "\\bd\\w{4} g\\w{6} diag\\b",
    "categorie": {
     "type": "lmnp",
     "compte": "615200"
    },
-   "source": "Diagnostic immobilier (facture Gabriel Dayan) ; FEC 2025 : 615200."
+   "source": "Diagnostic immobilier (facture du diagnostiqueur, nommé sur le relevé ; lot 72h : motif sur la forme du libellé, sans le nom) ; FEC 2025 : 615200."
   },
   {
    "id": "diag-bs",

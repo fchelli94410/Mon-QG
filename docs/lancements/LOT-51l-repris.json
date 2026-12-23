@@ -1,0 +1,129 @@
+{
+ "lot": "51l-repris",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier trois choix LMNP mis de côté au lot 51k : intérêts courus, limite 39 C, part de taxe foncière d'un lot"
+ ],
+ "existant": "Lot 51k-lmnp : forme « parties », listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Les trois choix ont aujourd'hui une panne chacun et un « non_couvert ». Ils ont été refusés deux fois au lot 51k pour le même défaut : un « prouve » dont l'essai cité ne contenait pas le cas nommé. Les essais neufs des choix 39 C (A59-6 bis, A59-12 renforcé) et taxe foncière (débit plus grand) sont déjà dans le dépôt.",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire tous les essais (doublons) ; C) retenue : « parties », l'essai cité choisi à la main pour contenir le cas nommé et comparer ce que « prouve » affirme, deux essais neufs (A24a1 bis, A-5a-2b1 bis) et une source d'une autre année ajoutée à l'essai de la part de taxe foncière. Mesure : 56 pannes vues sur 56 en 11 secondes. Aucun code de calcul changé.",
+ "preuve_de_fin": "tests/regles-choix.json : intérêts courus 17 essais, 1 sans code, 1 hors règle ; limite 39 C 26, 6 sans code ; taxe foncière 13, 6 sans code, 1 hors règle ; soit 56 essais, 13 sans code, 2 hors règle. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte. Durée de l'essai 51e moins de 60 secondes.",
+ "cas_reels": [
+  {
+   "cas": "Part d'un prêt qui tombe sur un demi-centime",
+   "attendu": "essai neuf : un seul arrondi, après la part ; aucun essai ne voyait un double arrondi",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus repris de l'an dernier (1648 ou 1688) alors que le compte serait égal sans eux",
+   "attendu": "essai neuf : signalés par une cause, le compte n'est plus dit égal",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus repris de l'an dernier, sans écriture inverse au FEC",
+   "attendu": "dit en « sans_code » : le solde comparé est faux, la cause le dit",
+   "piege": true
+  },
+  {
+   "cas": "Limite du dépôt et limite du texte, deux calculs voisins",
+   "attendu": "essai A59-2 : la limite du texte, celle du choix, est comparée",
+   "piege": true
+  },
+  {
+   "cas": "Échéance du 5 ou du 13, mois de 31 jours",
+   "attendu": "panne : jours réels, pas 30",
+   "piege": true
+  },
+  {
+   "cas": "Janvier rembourse des intérêts différés, ou capitalise des intérêts",
+   "attendu": "deux pannes : seuls les intérêts du mois comptent, le capitalisé aussi",
+   "piege": true
+  },
+  {
+   "cas": "Tableau arrêté avant la clôture ou remplacé en cours d'année",
+   "attendu": "deux pannes : aucun montant, seul le tableau en vigueur est lu",
+   "piege": true
+  },
+  {
+   "cas": "Écriture d'un autre exercice, ou écriture d'ouverture, dans un compte de loyer",
+   "attendu": "deux pannes séparées, essai A59-11 qui contient les deux",
+   "piege": true
+  },
+  {
+   "cas": "Limite nulle ou négative",
+   "attendu": "panne vue par l'essai A59-8, qui contient les deux cas",
+   "piege": true
+  },
+  {
+   "cas": "Rabais accordé (709 au débit), comptes voisins 703, 740, 751, 791",
+   "attendu": "essai A59-6 bis : un rabais réduit les loyers, les voisins n'en sont pas",
+   "piege": true
+  },
+  {
+   "cas": "Dépense du propriétaire refacturée au locataire",
+   "attendu": "dite en « sans_code » : reste hors de la limite",
+   "piege": true
+  },
+  {
+   "cas": "Bien à usage mixte avec une part écrite",
+   "attendu": "essai qui contient la part : « à prouver » quand même",
+   "piege": true
+  },
+  {
+   "cas": "Part absente, en taux décimal, non réduite, nulle ou plus grande que 1",
+   "attendu": "trois pannes : jamais l'avis entier",
+   "piege": true
+  },
+  {
+   "cas": "Débit plus petit ou plus grand que l'avis",
+   "attendu": "deux pannes : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Deux avis fonciers la même année",
+   "attendu": "panne : la part n'est appliquée à aucun",
+   "piege": true
+  },
+  {
+   "cas": "Prêt mensuel remboursé normalement",
+   "attendu": "essai existant : intérêts de janvier × jours courus / jours du mois",
+   "piege": false
+  },
+  {
+   "cas": "Lot, commune, taux et pièces de l'administration vérifiés à la main",
+   "attendu": "dits en « sans_code », jamais présentés comme testés",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix (contrôles du lot 51h)",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». Intérêts courus : le montant reste « à prouver » tant que le prélèvement n'est pas contrôlé en banque ; l'écart avec une banque qui compte en 30/360 n'est pas calculé. 39 C : rattachement des loyers et total sur tous les biens pris dans le FEC du cabinet ; loyers non ventilés, bien loué une partie de l'année non détecté ; ranger 704, 705 et 707 en loyers est le choix écrit, à revoir avec un expert, comme le 752, jamais cité ; durée du report non essayée ; retraitements fiscaux d'après hors du calcul. Taxe foncière : la fraction et ses conditions sont vérifiées à la main. L'échéance de prêt reste mise de côté. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent a8de9260638d3a2db",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (agent a13da30a636603ada) : dotations prouvées sur la limite du dépôt et non sur celle du texte ; corrigé, ainsi que ses autres remarques. Avis final : 0 GRAVE, 56 parties contrôlées une par une, 56 pannes vues, cas et pannes complets, nombres justes. MOYEN appliqués : lecture ligne par ligne des frais dite faite à la main, libellé de l'ouverture précisé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot 51k-lmnp relu « pro » (8ae5cf8a), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json, tests/compta-lot51e.test.js, tests/compta-lotA24a1.test.js, tests/compta-lotA5a2b1.test.js, tests/compta-lotA26-impots.test.js ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}

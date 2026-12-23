@@ -1,0 +1,11 @@
+{
+ "signature.1": "01 99 00 12 34",
+ "adresses.boite": "fchelli.exemple@exemple.fr",
+ "adresses.moi": [
+  "fchelli.exemple@exemple.fr",
+  "chellifranck.exemple@exemple.org",
+  "ancien-fchelli@exemple.fr",
+  "m@exemple.net"
+ ],
+ "adresses.reperes.2": "m@exemple"
+}

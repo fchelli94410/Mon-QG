@@ -113,7 +113,7 @@ test('revenus d\'activité non recoupés ou autre revenu au foyer = statut à pr
 });
 
 test('réserves écrites dans le jeu : minimum, taxe de séjour, année de début ou de fin', () => {
-  const t = statut(S, S, S).reserves.join(' | '); for (const m of [/minimum/, /taxe de séjour/i, /début ou de fin/]) assert.match(t, m);
+  const t = statut(S, S, S).reserves.join(' | '); for (const m of [/minimum/, /taxe de séjour/i, /début ou de fin/, /régime général/, /chambres d'hôtes/, /plusieurs loueurs/]) assert.match(t, m);
 });
 
 test('robot : jeux actifs lus et cités ; base muette pendant la lecture d\'un jeu = erreur, rien d\'écrit', async () => {

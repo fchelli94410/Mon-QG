@@ -201,21 +201,22 @@ test('A25 clé : nuits louées sur jours de l\'année en fraction ; année bisse
   const r = part(nuits());
   assert.deepEqual(r.cle, { num: 1, den: 5, nuits: 73, jours: 365 }); assert.equal(r.statut, 'prouvee'); assert.deepEqual(r.raisons, []); assert.deepEqual(r.cle_max, r.cle);
   assert.deepEqual(part(nuits(), PRO, {}, 2032).cle, { num: 73, den: 366, nuits: 73, jours: 366 });
-  assert.match(r.methode.charges, /communes/); assert.match(r.methode.frais_voyageurs, /entier/); assert.match(r.methode.amortissement, /pas réduit/);
+  assert.match(r.methode.charges, /communes × clé/); assert.match(r.methode.frais_voyageurs, /entier/); assert.match(r.methode.amortissement, /pas réduit/);
 });
 
 test('A25 clé : nuits à prouver = clé basse et clé haute, « à prouver » ; pièces louées à l\'année = raison', () => {
   const r = part(nuits({ nuits_a_prouver: 2 }), PRO, { pieces_annee: 'bureaux' });
   assert.equal(r.cle.nuits, 73); assert.deepEqual(r.cle_max, { num: 15, den: 73, nuits: 75, jours: 365 });
   assert.equal(r.statut, 'a-prouver'); assert.deepEqual(r.raisons, ['nuits-a-prouver', 'pieces-louees-a-l-annee']);
+  assert.equal(part(nuits(), PRO, { pieces_annee: 'bureaux' }).statut, 'a-prouver', 'pièces louées à l\'année seules');
 });
 
 test('A25 clé : la méthode suit le statut lu ; absent ou à prouver = raison ; non professionnel = valeur locative jamais supposée', () => {
-  const sans = part(nuits(), null); assert.equal(sans.methode, null); assert.deepEqual(sans.raisons, ['statut-loueur-a-prouver']); assert.equal(sans.cle.nuits, 73);
+  const sans = part(nuits(), null); assert.equal(sans.methode, null); assert.equal(sans.statut, 'a-prouver'); assert.deepEqual(sans.raisons, ['statut-loueur-a-prouver']); assert.equal(sans.cle.nuits, 73);
   assert.equal(part(nuits(), { statut: { statut: 'à prouver' } }).methode, null);
   const reserve = part(nuits(), { statut: { statut: 'LMP', preuves: { liasse_218: { statut: 'a-prouver' } } } });
   assert.equal(reserve.statut, 'a-prouver'); assert.deepEqual(reserve.raisons, ['statut-loueur-a-prouver']); assert.ok(reserve.methode);
-  const n = part(nuits(), NON_PRO); assert.deepEqual(n.raisons, ['valeur-locative-a-prouver']); assert.match(n.methode.charges, /entières/); assert.equal(n.methode.valeur_locative, null);
+  const n = part(nuits(), NON_PRO); assert.equal(n.statut, 'a-prouver'); assert.deepEqual(n.raisons, ['valeur-locative-a-prouver']); assert.match(n.methode.charges, /entières/); assert.equal(n.methode.valeur_locative, null);
 });
 
 test('A25 clé : aucune clé si nuits incomplètes, à vérifier, surface sans source ou règle inconnue', () => {

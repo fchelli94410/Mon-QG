@@ -1,0 +1,116 @@
+{
+  "lot": "51l-repris",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agents indépendants a8a0d1c5273c49e9a et af7778baf7a03f23a",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier trois choix LMNP mis de côté au lot 51k : intérêts courus, limite 39 C, part de taxe foncière d'un lot",
+        "fait": true,
+        "preuve": "57 pannes vues sur 57 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Part d'un prêt qui tombe sur un demi-centime",
+        "fait": true,
+        "preuve": "tests/compta-lotA24a1.test.js, essai A24a1 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Intérêts courus repris de l'an dernier (1648 ou 1688) alors que le compte serait égal sans eux",
+        "fait": true,
+        "preuve": "tests/compta-lotA5a2b1.test.js, essai A-5a-2b1 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Intérêts courus repris de l'an dernier, sans écriture inverse au FEC",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Limite du dépôt et limite du texte, deux calculs voisins",
+        "fait": true,
+        "preuve": "essai A59-2 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Échéance du 5 ou du 13, mois de 31 jours",
+        "fait": true,
+        "preuve": "essai A24a1 : prêt mensuel ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Janvier rembourse des intérêts différés, ou capitalise des intérêts",
+        "fait": true,
+        "preuve": "essais A24a1 : pause CA, nouveau prêt ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Tableau arrêté avant la clôture ou remplacé en cours d'année",
+        "fait": true,
+        "preuve": "essais A24a1 : tableau tronqué, tableau en vigueur ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Écriture d'un autre exercice, ou écriture d'ouverture, dans un compte de loyer",
+        "fait": true,
+        "preuve": "essai A59-11, 2 pannes ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Limite nulle ou négative",
+        "fait": true,
+        "preuve": "essai A59-8 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Rabais accordé (709 au débit), comptes voisins 703, 740, 751, 791",
+        "fait": true,
+        "preuve": "essai A59-6 bis ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Dépense du propriétaire refacturée au locataire",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Bien à usage mixte avec une part écrite",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, essai « bien à part : débit différent… » ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Part absente, en taux décimal, non réduite, nulle ou plus grande que 1",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, 3 pannes ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Débit plus petit ou plus grand que l'avis",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js, 2 pannes ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Deux avis fonciers la même année",
+        "fait": true,
+        "preuve": "tests/compta-lotA26-impots.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Prêt mensuel remboursé normalement",
+        "fait": true,
+        "preuve": "essai A24a1 : prêt mensuel ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Lot, commune, taux et pièces de l'administration vérifiés à la main",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "suite complète sur la base (8 492 essais, 0 échec), puis les cinq fichiers changés relancés : 0 échec",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus sans test"
+  },
+  "base": "4342365b87734f90ccdf302934f8462b263b4e3f",
+  "relu": "4c6e224f071eec8c60e631dd287fd7e18a593a0e",
+  "rapport": "docs/lots/LOT-51l-repris-relecture.md",
+  "rapport_sha256": "fe5cf2b478053ae3f05b8cae82be8a76986f984e8f922a4883fb10c92a857ec8"
+}

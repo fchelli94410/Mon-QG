@@ -27,7 +27,7 @@
   {"id": "copro-mtv", "sens": "debit", "comptes": ["LCL"], "effet": {"type": "lmnp", "compte": "614000", "bien": "montevrain", "quotePart": "montevrain"}, "quotePartProuvee": false, "exemples": 1, "motif": "78336b54320b7605"},
   {"id": "eau-arles", "sens": "les deux", "comptes": ["SG"], "effet": {"type": "piece"}, "exemples": 1, "motif": "544d44601e1291e3"},
   {"id": "fideliance", "sens": "debit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "622600"}, "exemples": 1, "motif": "e3570d4da01f51a6"},
-  {"id": "diag-dayan", "sens": "debit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "615200"}, "exemples": 1, "motif": "763e56069e48f041"},
+  {"id": "diag-2", "sens": "debit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "615200"}, "exemples": 1, "motif": "9b832495778a9bfc"},
   {"id": "diag-bs", "sens": "debit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "615200"}, "exemples": 1, "motif": "01f7d21f58eb8d22"},
   {"id": "saa-plomberie", "sens": "debit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "615200"}, "exemples": 1, "motif": "17872ea9c7354536"},
   {"id": "home-reno", "sens": "debit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "218420"}, "exemples": 1, "motif": "f635f4c2a076f456"},

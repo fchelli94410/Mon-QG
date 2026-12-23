@@ -53,7 +53,7 @@ const NUIT_MIN = 6 * 60; // rangement de nuit (décision du 05/11) : un seul pas
 // 05/11 15 h 23 (décision de Franck) : la Réception ne garde que les mails À TRAITER. Un mail d'info reste la journée,
 // puis part se ranger la nuit (horaire tri-nuit). Même définition que le compteur Mails de l'accueil (règles fixes, pas d'IA).
 export const AUTO = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|notification@|mailer-daemon|newsletter|marketing@|news@|alerts?@|info-abonne@|invoicing\.|headsup\.)/i;
-export const MOI_MAIL = new RegExp(`${RE_BOITE_DANS.source}|^\\/o=`, 'i'); // mails de Franck à lui-même : jamais à traiter
+export const MOI_MAIL = siLu(() => new RegExp(`${RE_BOITE_DANS.source}|^\\/o=`, 'i')); // mails de Franck à lui-même : jamais à traiter
 const adr = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
 const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list/i.test(h.value)));
 // Un mail de la Boîte de réception reste-t-il dans la boîte ? (hors pubs et mails de connexion, traités avant)
@@ -207,7 +207,7 @@ async function classer(mails) {
   return lireMails(mails, { consigne: consigneTri(await importantsAppris()) });
 }
 
-const MOI = new RegExp([RE_BOITE_DANS.source, NOM && RE_NOM.source].filter(Boolean).join('|'), 'i'); // 07/12 (T13) : boîte, domaines et nom lus dans config/profil.json
+const MOI = siLu(() => new RegExp([RE_BOITE_DANS.source, NOM && RE_NOM.source].filter(Boolean).join('|'), 'i')); // 07/12 (T13) : boîte, domaines et nom lus dans config/profil.json
 
 // Audit 4 : garde du rangement et résumé de la collecte dans api/_tri_collecte.js (plafond de lignes)
 export { cleCollecte, retenirSansCollecte };

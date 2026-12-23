@@ -2,7 +2,7 @@
 // masque des libellés de relevé, « Mail qui reçoit » prouvé par un mail reçu, cases sûres (vert) et compteur. Fonctions pures,
 // ré-exportées par api/_sites.js (tests/tableau-sites.test.js).
 import { createRequire } from 'node:module';
-import { LMNP, GESTION, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS, PRENOM } from './_config.js';
+import { BOITES, LMNP, GESTION, PROFIL, SOCIETES_TENUES, SOCIETE_ABONNEMENTS, PRENOM } from './_config.js';
 import { controlerEnregistrement } from './_verite.js';
 import { normaliser } from './_formats.js';
 
@@ -182,7 +182,7 @@ export function mailDeDepart(x) {
 }
 /** Boîte lue par l'outil ? (config/boites.json, COL15) @param {string} adresse @returns {{ lue: boolean, note: string | null }} */
 export function boiteLue(adresse) {
-  const b = (req('../config/boites.json').boites || []).find((/** @type {any} */ x) => norm(x.adresse) === norm(adresse));
+  const b = (BOITES.boites || []).find((/** @type {any} */ x) => norm(x.adresse) === norm(adresse));
   return b && b.lecture === 'tri' ? { lue: true, note: null } : { lue: false, note: 'boîte non lue par l’outil' };
 }
 
