@@ -49,7 +49,7 @@ function lignesAppli(/** @type {any} */ journal, /** @type {any} */ cfg, /** @ty
 function lignesCabinet(/** @type {any} */ fec, /** @type {number} */ an) {
   if (!Array.isArray(fec) || !fec.length) throw new Error('FEC du cabinet absent');
   const lus = fec.map(lireLigneFec);
-  const ko = lus.filter(({ ligne: l, raisons }) => !l || raisons.length || !montantsOk(l) || !/^\d{4,}$/.test(String(l.compte)) || typeof l.cle !== 'string' || !l.cle || !['string', 'number'].includes(typeof l.ecriture) || l.ecriture === '').length;
+  const ko = lus.filter(({ ligne: l, raisons }) => !l || raisons.length || !montantsOk(l) || !/^\d{4,}$/.test(String(l.compte)) || typeof l.cle !== 'string' || !l.cle || !(typeof l.ecriture === 'string' ? l.ecriture.trim() : Number.isSafeInteger(l.ecriture))).length;
   if (ko) throw new Error(`FEC du cabinet : ${ko} ligne(s) illisible(s)`);
   const lignes = lus.map(({ ligne }) => { const l = /** @type {any} */ (ligne); return { cote: 'cabinet', cle: `cabinet:${l.cle}`, ecriture: `${l.journal}|${l.ecriture}`, date: l.date, origine: l.compte, compte: l.compte, debit: l.debit, credit: l.credit, prouve: true, copie: false }; });
   const hors = lignes.filter((l) => !l.date.startsWith(`${an}-`)).length;
@@ -62,27 +62,32 @@ function lignesCabinet(/** @type {any} */ fec, /** @type {number} */ an) {
 
 /** retire ce qui n'a pas d'effet sur le solde : écritures entières au 108, virements internes par paire, groupes annulés */
 function neutraliser(/** @type {any[]} */ lignes, /** @type {any} */ cfg, /** @type {any} */ annulees) {
-  const par = grouper(lignes, (l) => `${l.cote}|${l.ecriture}`), retirees = new Set(), aProuver = [], refusees = [];
+  const par = grouper(lignes, (l) => `${l.cote}|${l.ecriture}`), retirees = new Set(), aProuver = [], refusees = [], admises = [];
+  // toute écriture retirée qui porte une jambe « à prouver » est listée : le 108 n'est alors jamais « prouvé »
+  const retirer = (/** @type {string} */ k) => { const g = par.get(k) || []; retirees.add(k); if (g.some((l) => !l.prouve)) aProuver.push({ source: g[0].ecriture, montant: total(g, (l) => l.debit) }); };
   /** @type {any[]} */ const virements = [];
   for (const [k, g] of par) {
     if (g[0].cote !== 'appli') continue;
     if (g.every((l) => l.compte === String(cfg.exploitant))) {
-      retirees.add(k);
-      if (g.some((l) => !l.prouve)) aProuver.push({ source: g[0].ecriture, montant: total(g, (l) => l.debit) });
+      retirer(k);
     } else if (g.length === 2 && g.some((l) => l.compte === String(cfg.exploitant)) && g.some((l) => l.compte === String(cfg.virement_interne))) virements.push({ k, m: net(g.find((l) => l.compte === String(cfg.virement_interne))), date: g[0].date });
   }
   const paires = virements.filter((v) => v.m > 0).flatMap((a) => virements.filter((b) => b.m === -a.m && jours(a.date, b.date) <= cfg.delai_virement_jours).map((b) => ({ a: a.k, b: b.k, j: jours(a.date, b.date) })))
     .sort((x, y) => x.j - y.j || parTexte(x.a, y.a) || parTexte(x.b, y.b));
-  for (const { a, b } of paires) if (!retirees.has(a) && !retirees.has(b)) { retirees.add(a); retirees.add(b); }
+  for (const { a, b } of paires) if (!retirees.has(a) && !retirees.has(b)) { retirer(a); retirer(b); }
   const groupes = Array.isArray(annulees) ? annulees : [], cites = groupes.flatMap((x) => (x && Array.isArray(x.ecritures) ? x.ecritures.map((/** @type {any} */ s) => `${x.cote}|${s}`) : []));
   for (const x of groupes) {
     const ks = x && Array.isArray(x.ecritures) ? x.ecritures.map((/** @type {any} */ s) => `${x.cote}|${s}`) : [];
     const ls = ks.flatMap((/** @type {string} */ k) => par.get(k) || []);
     const raison = ks.length < 2 || !ks.every((/** @type {string} */ k) => par.has(k) && !retirees.has(k)) ? 'écriture inconnue ou déjà retirée' : ks.some((/** @type {string} */ k) => cites.filter((c) => c === k).length > 1) ? 'écriture citée deux fois'
       : [...grouper(ls, (l) => l.compte).values()].some((g) => total(g, net) !== 0) ? 'annulation partielle : un compte ne fait pas zéro' : null;
-    if (raison) refusees.push({ ecritures: ks.sort(parTexte), raison }); else for (const k of ks) retirees.add(k);
+    if (raison) refusees.push({ ecritures: ks.sort(parTexte), raison }); else {
+      const ds = ls.map((/** @type {any} */ l) => l.date).sort(parTexte);
+      for (const k of ks) retirer(k);
+      admises.push({ ecritures: ks.sort(parTexte), jours: jours(ds[0], ds[ds.length - 1]) });
+    }
   }
-  return { gardees: lignes.filter((l) => (l.debit || l.credit) && !retirees.has(`${l.cote}|${l.ecriture}`)), nombre: retirees.size, aProuver: aProuver.sort((a, b) => parTexte(a.source, b.source)), refusees: refusees.sort((a, b) => parTexte(JSON.stringify(a), JSON.stringify(b))) };
+  return { gardees: lignes.filter((l) => (l.debit || l.credit) && !retirees.has(`${l.cote}|${l.ecriture}`)), nombre: retirees.size, admises: admises.sort((a, b) => parTexte(a.ecritures[0], b.ecritures[0])), aProuver: aProuver.sort((a, b) => parTexte(a.source, b.source)), refusees: refusees.sort((a, b) => parTexte(JSON.stringify(a), JSON.stringify(b))) };
 }
 
 /** raison de refus propre au type de cause, ou null @param {any} k @param {any[]} ls lignes citées @param {any} x */
@@ -93,7 +98,10 @@ function refusType(k, ls, x) {
   if (total(ls, signe) !== 0) return 'somme non nulle : la ligne en face (108 compris) doit être citée';
   switch (k.type) {
     case 'oubli': return K.length ? 'oubli : lignes de l\'appli seulement' : !ls.some(exploitant) ? 'oubli : jambe 108 non citée' : null;
-    case 'double': return A.length ? 'double : lignes du cabinet seulement' : null;
+    case 'double': {
+      const jumelle = (/** @type {any} */ l) => x.lignes.some((/** @type {any} */ y) => y.cote === 'cabinet' && !ls.includes(y) && y.compte[0] === l.compte[0] && !exploitant(y) && y.debit === l.debit && y.credit === l.credit);
+      return A.length ? 'double : lignes du cabinet seulement' : !ls.some((l) => !exploitant(l)) || !ls.every((l) => exploitant(l) || jumelle(l)) ? 'double : aucune autre ligne du cabinet de même montant dans la même classe' : null;
+    }
     case 'mauvaise-annee': {
       const p = x.pieces.get(k.piece), dansAn = p && dateOk(p.date) ? p.date.startsWith(`${x.an}-`) : null;
       return deux || dansAn === null || dansAn !== A.length > 0 ? 'mauvaise année : date de la pièce citée absente ou contraire' : null;
@@ -105,8 +113,8 @@ function refusType(k, ls, x) {
     case 'brut-ou-net': return !deux ? 'lignes des deux côtés exigées' : !tous(/^(6|7|467|108)/) ? 'brut ou net : comptes 6, 7, 467 et 108 seulement' : total(ls.filter(gestion), signe) !== 0 ? 'effet sur le résultat : pas un brut ou net' : null;
     case 'classement': return !deux ? 'lignes des deux côtés exigées' : ls.some(exploitant) ? 'classement : jamais le 108' : total(ls.filter(gestion), signe) !== 0 ? 'effet sur le résultat : pas un classement'
       : total(A, (l) => l.debit) !== total(K, (l) => l.debit) || total(A, (l) => l.credit) !== total(K, (l) => l.credit) ? 'classement : débits et crédits différents' : null;
-    case 'cle': return !x.biens.has(k.bien) ? 'clé : bien à quote-part non cité' : !deux || ![...grouper(ls.filter((l) => !exploitant(l)), (l) => l.compte).values()].every((g) => new Set(g.map((l) => l.cote)).size === 2) ? 'clé : même compte exigé des deux côtés' : !ls.some(exploitant) ? 'clé : jambe 108 non citée' : null;
-    case 'pret': return tous(/^(16|661|616|108)/) ? null : 'prêt : comptes 16, 661, 616 et 108 seulement';
+    case 'cle': return ls.every(exploitant) ? 'clé : 108 seul' : !x.biens.has(k.bien) ? 'clé : bien à quote-part non cité' : !deux || ![...grouper(ls.filter((l) => !exploitant(l)), (l) => l.compte).values()].every((g) => new Set(g.map((l) => l.cote)).size === 2) ? 'clé : même compte exigé des deux côtés' : !ls.some(exploitant) ? 'clé : jambe 108 non citée' : null;
+    case 'pret': return tous(/^(16|661|616|108)/) && !ls.every(exploitant) ? null : 'prêt : comptes 16, 661, 616 et 108 seulement';
     case 'amortissement': return tous(/^(28|681)/) ? null : 'amortissement : comptes 28 et 681 seulement';
     case 'arrondi': return [...sens.values()].some((g) => g.length !== 2 || g[0].cote === g[1].cote) ? 'arrondi : par paire, une ligne de chaque côté' : [...sens.values()].some((g) => Math.abs(total(g, signe)) >= EURO) ? 'arrondi : un euro ou plus sur une paire' : null;
     case 'regroupement': return sens.size !== 1 || !deux ? 'regroupement : même compte et même sens exigés' : Math.min(A.length, K.length) !== 1 || ls.length < 3 ? 'regroupement : une ligne contre plusieurs' : null;
@@ -121,7 +129,7 @@ function trierCauses(/** @type {any} */ causes, /** @type {Map<string, any>} */ 
   /** @type {any[]} */ const admises = [], refusees = [];
   for (const k of liste) {
     const lisible = k && typeof k === 'object' && typeof k.id === 'string' && k.id !== '' && Array.isArray(k.lignes), motif = lisible && typeof k.motif === 'string' ? k.motif.trim() : '';
-    let raison = !lisible ? 'cause illisible (id et lignes exigés)' : ids.get(k.id) > 1 ? 'identifiant de cause en double' : !CAUSES_FEC.includes(k.type) ? 'type hors de la liste fermée' : motif.length < MOTIF_MIN || /^divers/i.test(motif) ? 'motif écrit exigé'
+    let raison = !lisible ? 'cause illisible (id et lignes exigés)' : ids.get(k.id) > 1 ? 'identifiant de cause en double' : !CAUSES_FEC.includes(k.type) ? 'type hors de la liste fermée' : motif.length < MOTIF_MIN || motif.split(/\s+/).length < 3 || /^divers/i.test(motif) ? 'motif écrit exigé'
       : !k.lignes.length ? 'aucune ligne citée' : k.lignes.some((/** @type {any} */ c) => cites.get(c) > 1) ? 'ligne citée deux fois' : k.lignes.some((/** @type {any} */ c) => !parCle.has(c)) ? 'ligne inconnue ou retirée' : null;
     const ls = raison ? [] : k.lignes.map((/** @type {string} */ c) => parCle.get(c));
     raison = raison || refusType(k, ls, x);
@@ -148,17 +156,20 @@ function construire(/** @type {any} */ e) {
   if (!cfg || !cfg.comptes || !cfg.exploitant || !cfg.virement_interne || !Number.isInteger(cfg.delai_virement_jours) || !Number.isInteger(cfg.delai_rapprochement_jours)) throw new Error('configuration incomplète');
   const app = lignesAppli(journal, cfg, an), cab = lignesCabinet(e.fec, an);
   const n = neutraliser([...app.lignes, ...cab], cfg, e.annulees);
+  // correspondance : entre subdivisions d'une même classe seulement, jamais de ou vers le 108 (le résultat ne peut pas changer)
+  for (const [a, b] of Object.entries(correspondance)) if (!/^\d{4,}$/.test(a) || !/^\d{4,}$/.test(String(b)) || a[0] !== String(b)[0] || a.startsWith('108') !== String(b).startsWith('108')) throw new Error('correspondance refusée : comptes de classes différentes, ou 108');
   // compte comparé : correspondance (appli → cabinet), puis 10, 11 et 12 ensemble (le 108 toujours seul)
   const compte = (/** @type {any} */ l) => { const c = l.cote === 'appli' ? String(correspondance[l.compte] || l.compte) : l.compte; return /^1[012]/.test(c) && !/^108/.test(c) ? CAPITAUX : c; };
   const lignes = n.gardees.map((l) => ({ ...l, compte: compte(l) }));
-  const pieces = new Map((e.pieces || []).filter((/** @type {any} */ p) => p && p.id).map((/** @type {any} */ p) => [p.id, p]));
-  const { admises, refusees } = trierCauses(e.causes, new Map(lignes.map((l) => [l.cle, l])), { an, pieces, biens: new Set(e.biensQuotePart || []) });
+  const lues = (e.pieces || []).filter((/** @type {any} */ p) => p && p.id), pieces = new Map(lues.filter((/** @type {any} */ p) => lues.filter((/** @type {any} */ q) => q.id === p.id).length === 1).map((/** @type {any} */ p) => [p.id, p])); // identifiant en double = pièce non fournie
+  const { admises, refusees } = trierCauses(e.causes, new Map(lignes.map((l) => [l.cle, l])), { an, pieces, lignes, biens: new Set(e.biensQuotePart || []) });
   const citees = new Set(admises.flatMap((k) => k.lignes.map((/** @type {any} */ l) => l.cle)));
   const { seules, eloignees } = rapprocher(lignes.filter((l) => !citees.has(l.cle)), cfg.delai_rapprochement_jours);
   // totaux par comparer() : seuls montants et « égal » sont repris
   const totaux = (/** @type {string} */ cote) => Object.fromEntries([...grouper(lignes.filter((l) => l.cote === cote), (l) => l.compte)].map(([c, g]) => [c, { debit: total(g, (l) => l.debit), credit: total(g, (l) => l.credit), solde: total(g, net), statut: 'prouve' }]));
   const tA = totaux('appli'), tK = totaux('cabinet'), cmp = comparer({ balance: tA, ecritures: [], auxiliaires: {} }, { totaux: tK }, {});
-  const banqueKo = (journal.raisons || []).some((/** @type {any} */ r) => r && r.code === 'banque-non-controlee');
+  const banqueKo = !Array.isArray(journal.raisons) || journal.raisons.some((/** @type {any} */ r) => r && r.code === 'banque-non-controlee');
+  const sur = (/** @type {any} */ l) => l.prouve && (!l.copie || e.ouverturesProuvees === true); // à-nouveau repris du cabinet = copie
   const comptes = cmp.lignes.map((/** @type {any} */ x) => {
     const c = x.gl, ici = (/** @type {any[]} */ ls) => ls.filter((l) => l.compte === c), A = ici(lignes).filter((l) => l.cote === 'appli'), reste = ici(seules);
     const effet = (/** @type {any[]} */ ls) => ({ debit: total(ls, (l) => (l.cote === 'appli' ? l.debit : -l.debit)), credit: total(ls, (l) => (l.cote === 'appli' ? l.credit : -l.credit)), solde: total(ls, signe) });
@@ -166,20 +177,22 @@ function construire(/** @type {any} */ e) {
     const ecart = { debit: x.appli_debit - x.gl_debit, credit: x.appli_credit - x.gl_credit, solde: x.appli_solde - x.gl_solde }, somme = effet([...reste, ...admises.flatMap((k) => ici(k.lignes))]);
     if (somme.debit !== ecart.debit || somme.credit !== ecart.credit || somme.solde !== ecart.solde) throw new Error('moteur faux : lignes restantes différentes de l\'écart');
     const etat = !x.egal ? 'ecart' : reste.length || causes.length ? 'egal-lignes-differentes' : 'egal';
-    const doute = c === String(cfg.exploitant) && (banqueKo || n.aProuver.length > 0);
+    const doute = c.startsWith('108') && (banqueKo || n.aProuver.length > 0);
     return { compte: c, origines: [...new Set(ici(lignes).map((l) => l.origine).filter((o) => !app.passage.includes(o)))].sort(parTexte), appli: tA[c] ? { debit: x.appli_debit, credit: x.appli_credit, solde: x.appli_solde } : null, cabinet: tK[c] ? { debit: x.gl_debit, credit: x.gl_credit, solde: x.gl_solde } : null,
-      etat, prouve: etat === 'egal' && A.length > 0 && !doute && A.every((l) => l.prouve && (!l.copie || e.ouverturesProuvees === true)), ecart, causes, sans_cause: { nombre: reste.length, solde: total(reste, signe), lignes: reste.map((l) => l.cle).sort(parTexte) } };
+      etat, prouve: etat === 'egal' && A.length > 0 && !doute && A.every(sur), ecart, causes, sans_cause: { nombre: reste.length, solde: total(reste, signe), lignes: reste.map((l) => l.cle).sort(parTexte) } };
   });
   if (total(comptes, (x) => x.ecart.solde) !== 0) throw new Error('moteur faux : somme des écarts non nulle');
   const res = (/** @type {any} */ t) => 0 - Object.entries(t).filter(([c]) => /^[67]/.test(c)).reduce((s, [, v]) => s + /** @type {any} */ (v).solde, 0), effetRes = (/** @type {any[]} */ ls) => 0 - total(ls.filter(gestion), signe);
-  const resultat = { cabinet: res(tK), appli: res(tA), passage: admises.map((k) => ({ id: k.id, type: k.type, statut: k.statut, effet: effetRes(k.lignes) })), sans_cause: effetRes(seules), statut: journal.statut === 'valide' && comptes.every((x) => !/^[67]/.test(x.compte) || x.prouve) ? 'prouve' : 'a-prouver' };
+  const resultat = { cabinet: res(tK), appli: res(tA), passage: admises.map((k) => ({ id: k.id, type: k.type, statut: k.statut, effet: effetRes(k.lignes) })), sans_cause: effetRes(seules) };
   if (resultat.cabinet + total(resultat.passage, (k) => k.effet) + resultat.sans_cause !== resultat.appli) throw new Error('moteur faux : passage du résultat');
   const compteurs = { comptes: comptes.length, egaux: comptes.filter((x) => x.etat === 'egal').length, prouves: comptes.filter((x) => x.prouve).length, ecarts: comptes.filter((x) => x.etat !== 'egal').length, sans_cause: comptes.filter((x) => x.sans_cause.nombre).length,
-    a_prouver: comptes.filter((x) => x.causes.some((/** @type {any} */ k) => k.statut === 'a-prouver')).length, comptes_de_passage: app.passage.length, ecritures_retirees: n.nombre };
+    a_prouver: comptes.filter((x) => x.causes.some((/** @type {any} */ k) => k.statut === 'a-prouver')).length, comptes_de_passage: app.passage.filter((c) => c !== String(cfg.carte)).length, carte_soldee: app.passage.includes(String(cfg.carte)), ecritures_retirees: n.nombre };
   /** @type {{ code: string, nombre: number }[]} */ const raisons = [];
-  for (const [code, nombre] of /** @type {[string, number][]} */ ([['journal-brouillon', journal.statut === 'valide' ? 0 : 1], ['banque-non-controlee', banqueKo ? 1 : 0], ['ecarts-sans-cause', compteurs.sans_cause], ['ecarts-a-prouver', compteurs.a_prouver], ['causes-refusees', refusees.length],
+  for (const [code, nombre] of /** @type {[string, number][]} */ ([['journal-brouillon', journal.statut === 'valide' ? 0 : 1], ['banque-non-controlee', banqueKo ? 1 : 0], ['ecarts-sans-cause', compteurs.sans_cause], ['ecarts-a-prouver', compteurs.a_prouver], ['causes-refusees', refusees.length], ['lignes-a-prouver', lignes.filter((l) => l.cote === 'appli' && !sur(l)).length],
     ['annulations-refusees', n.refusees.length], ['lignes-retirees-a-prouver', n.aProuver.length], ['dates-eloignees', eloignees.length]])) if (nombre) raisons.push({ code, nombre });
-  return { version: VERSION_FEC_COMPTES, an, fini: journal.statut === 'valide' && !banqueKo && !compteurs.sans_cause && !refusees.length && !n.refusees.length, raisons, compteurs, comptes, resultat, causes_refusees: refusees, annulees_refusees: n.refusees, retirees_a_prouver: n.aProuver, dates_eloignees: eloignees };
+  // fini : aucune raison ouverte et chaque ligne de l'appli prouvée ; le résultat n'est « prouvé » qu'à cette condition
+  const fini = !raisons.length;
+  return { version: VERSION_FEC_COMPTES, an, fini, raisons, compteurs, comptes, resultat: { ...resultat, statut: fini ? 'prouve' : 'a-prouver' }, choix: { '77(a)': compteurs.comptes_de_passage }, annulees: n.admises, causes_refusees: refusees, annulees_refusees: n.refusees, retirees_a_prouver: n.aProuver, dates_eloignees: eloignees };
 }
 
 /**
@@ -193,5 +206,5 @@ function construire(/** @type {any} */ e) {
  * @returns {any}
  */
 export function comparerFec(e) {
-  try { return construire(e || {}); } catch (x) { return { version: VERSION_FEC_COMPTES, erreur: String((x && /** @type {any} */ (x).message) || x) }; }
+  try { return construire(e || {}); } catch (x) { return { version: VERSION_FEC_COMPTES, erreur: x instanceof Error ? x.message : 'entrée illisible' }; }
 }
