@@ -492,7 +492,7 @@
   "compta/faits/juridique.js": "moteur",
   "compta/faits/liasse-cases.js": "moteur",
   "compta/faits/liasse-entite.js": "moteur",
-  "compta/faits/liasse-format.js": "a-brancher",
+  "compta/faits/liasse-format.js": "moteur",
   "compta/faits/note-frais.js": "moteur",
   "compta/faits/nuits.js": "moteur",
   "compta/faits/od-fin.js": "moteur",

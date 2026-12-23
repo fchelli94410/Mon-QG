@@ -32,14 +32,14 @@ async function base(/** @type {{ j?: any, l?: any, jN1?: boolean }} */ o) {
   if (p.length) await faits.ajouter(p);
   return faits;
 }
-const CLES = ['ok', 'deja', 'total', 'justes', 'a_prouver', 'ecarts', 'illisibles', 'sans_cause', 'causes_globales', 'journal', 'plaquette', 'ecrites'];
+const CLES = ['ok', 'deja', 'total', 'justes', 'a_prouver', 'ecarts', 'illisibles', 'sans_cause', 'causes_globales', 'journal', 'plaquette', 'ecrites', 'format'];
 const run = (/** @type {any} */ faits, /** @type {any} */ cfg = CFG, t = '2026-01-03T00:00:00Z') => rangerLiasseEntite(AN, 'CHELSY', { faits, cfg, maintenant: new Date(t) });
 
 test('C2-2b2-1 : jeu écrit, statuts exacts, réponse sans montant, journal N-1 ignoré', async () => {
   const faits = await base({ j: journal(AN), l: plaquette(1), jN1: true });
   const r = await run(faits);
   assert.deepEqual(Object.keys(r).sort(), [...CLES].sort());
-  for (const k of CLES) if (k !== 'ok') assert.ok(['number', 'boolean'].includes(typeof r[k]), k);
+  for (const k of CLES) if (k !== 'ok' && k !== 'format') assert.ok(['number', 'boolean'].includes(typeof r[k]), k);
   assert.equal(r.ok, true); assert.equal(r.deja, false); assert.equal(r.journal, true); assert.equal(r.plaquette, true);
   assert.equal(r.total, LIASSE_CASES.cases.length);
   const actif = await faits.jeuActif('liasse-appli-chelsy', AN);
