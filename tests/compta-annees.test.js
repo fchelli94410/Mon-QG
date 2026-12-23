@@ -83,7 +83,7 @@ test('trois robots de nuit : année donnée par annees.mjs, plus jamais par la d
     const y = lire(`.github/workflows/${f}.yml`);
     assert.ok(y.includes(`\nname: ${nom}\n`), f); assert.ok(surveillance.includes(nom), nom);
     assert.doesNotMatch(y, /date \+%Y/, f);
-    assert.match(y, /run: node compta\/preuves\/annees\.mjs --an="\$AN" --date="\$DATE" >> "\$GITHUB_OUTPUT"/, f);
+    assert.match(y, /run: node compta\/preuves\/annees\.mjs --an="\$AN" --date="\$DATE"(?: --entite="\$ENTITE")? >> "\$GITHUB_OUTPUT"/, f);
     const etapes = y.split(/\n {6}- /).filter((/** @type {string} */ e) => /--an="\$AN"/.test(e));
     for (const e of etapes) if (!/annees\.mjs/.test(e)) assert.match(e, /AN: \$\{\{ steps\.annee\.outputs\.an \}\}/, f);
     assert.ok(etapes.length >= 2, f);

@@ -50,7 +50,7 @@
   "le": "2026-12-22T21:34:00Z",
   "jusqu_au": "2027-01-05T06:00:00Z",
   "raison": "hébergement gratuit dépassé",
-  "robots": ["tri-mails.yml", "memoire.yml", "pieces.yml", "robots-sites.yml", "robot-ohm.yml", "compta-journal.yml", "compta-intermediaires.yml", "compta-classement.yml", "controles-nuit.yml", "bilan-nuit.yml", "maintenance.yml"]
+  "noms": {"tri-mails.yml": "Tri des mails", "memoire.yml": "Mémoire totale (mails, Notion, OneDrive)", "pieces.yml": "Fiches des pièces (lecture du contenu)", "robots-sites.yml": "Robots des sites LMNP", "robot-ohm.yml": "Robot OHM Énergie", "compta-journal.yml": "Journal de banque (compta)", "compta-intermediaires.yml": "Comptes intermédiaires (compta)", "compta-classement.yml": "Classement (compta)", "controles-nuit.yml": "Contrôles de nuit", "bilan-nuit.yml": "Bilan de nuit (compteur des 30 nuits)", "maintenance.yml": "Maintenance Mon QG"}, "robots": ["tri-mails.yml", "memoire.yml", "pieces.yml", "robots-sites.yml", "robot-ohm.yml", "compta-journal.yml", "compta-intermediaires.yml", "compta-classement.yml", "controles-nuit.yml", "bilan-nuit.yml", "maintenance.yml"]
  },
  "base": {
   "_note": "22/12/2026 : place permise dans la base (offre gratuite de Supabase : 500 Mo, au-delà lecture seule) et part à partir de laquelle l'alerte s'ouvre (api/_taille_base.js).",

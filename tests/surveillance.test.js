@@ -11,6 +11,7 @@ import { alerte, retabli } from '../api/_garde.js';
 import { ouvertesTechniques, pannesEcran } from '../api/_coeur/technique.js';
 import { coeur } from '../api/_coeur/index.js';
 import { baseMemoire } from '../api/_coeur/base.js';
+import { SAISIE_REFUSEE } from '../compta/preuves/annees.js';
 import { octetsBase, tailleBase, NOM_ALERTE } from '../api/_taille_base.js';
 
 const y = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
@@ -46,8 +47,26 @@ test('C2 : raison lue au 2e essai ; illisible 3 fois = alerte par prudence, jama
 
 test('C2 : l’étape qui prévient suit cette raison ; droits de lecture donnés', () => {
   assert.match(y, /contains\(fromJSON\('\["failure","timed_out","startup_failure","cancelled"\]'\), github\.event\.workflow_run\.conclusion\)/);
-  assert.match(y, /- name: Prévenir l’utilisateur\n        if: steps\.cause\.outputs\.muet != '1'\n/);
+  assert.match(y, /- name: Prévenir l’utilisateur\n        if: steps\.cause\.outputs\.muet != '1' && steps\.saisie\.outputs\.muet != '1'\n/);
   for (const d of ['actions', 'checks', 'statuses']) assert.match(y, new RegExp(`\\n  ${d}: read`));
+});
+
+test('société mal tapée au lancement : muet seulement si c’est la seule erreur ; illisible ou autre erreur = alerte', () => {
+  const S = 'Panne, ou société mal tapée au lancement ?', FIN = 'Process completed with exit code 1.';
+  // réponses de GitHub entières (un job réussi, un avertissement), passées au vrai filtre de l'étape
+  const gh = (/** @type {string[]} */ erreurs, jobs = '77') => {
+    const j = { jobs: [...jobs.split(' ').map((id) => ({ id: Number(id), conclusion: 'failure' })), { id: 5, conclusion: 'success' }, { id: 6, conclusion: 'skipped' }] };
+    const a = [...erreurs.map((message) => ({ annotation_level: 'failure', message })), { annotation_level: 'warning', message: 'Node 20 is deprecated' }, { annotation_level: 'notice', message: 'x' }];
+    return `for F in "$@"; do :; done\ncase "$*" in *jobs*) echo '${JSON.stringify(j)}';; *check-runs/77/annotations*) echo '${JSON.stringify(a)}';; esac | jq -r "$F"`;
+  };
+  assert.equal(jouer(S, { gh: gh([SAISIE_REFUSEE, FIN]) }).sortie, 'muet=1');
+  assert.equal(jouer(S, { gh: gh([FIN, SAISIE_REFUSEE]) }).sortie, 'muet=1', 'dans les deux ordres');
+  for (const e of [[FIN], [SAISIE_REFUSEE], ['un compte manque', FIN], [SAISIE_REFUSEE, FIN, FIN], [SAISIE_REFUSEE, 'autre erreur', FIN], [SAISIE_REFUSEE + ' ?', FIN]]) assert.equal(jouer(S, { gh: gh(e) }).sortie, 'muet=0', e.join(' | '));
+  assert.equal(jouer(S, { gh: gh([SAISIE_REFUSEE, FIN], '77 78') }).sortie, 'muet=0', 'deux jobs ratés');
+  assert.equal(jouer(S, { gh: ':' }).sortie, 'muet=0', 'aucun job lu');
+  const r = jouer(S, { gh: 'exit 1' }); assert.deepEqual([r.code, r.sortie, r.gh.length], [0, 'muet=0', 3]);
+  assert.equal(jouer(S, { gh: 'case "$*" in *jobs*) echo 77;; *) exit 1;; esac' }).sortie, 'muet=0');
+  assert.match(y, /id: saisie\n        if: github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.event == 'workflow_dispatch'\n/, 'jamais pour la nuit');
 });
 
 const LIGNE = "Vérifier l'appli en ligne";
