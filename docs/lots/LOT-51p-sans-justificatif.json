@@ -1,7 +1,7 @@
 {
   "lot": "51p-sans-justificatif",
   "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
-  "relecteur": "agent indépendant sonnet a0ab9d209d684a5f8",
+  "relecteur": "agents indépendants sonnet a0ab9d209d684a5f8 et a48d145d00dad2fad",
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : tableau d'essais seulement ; aucun calcul ni choix changé",
@@ -50,7 +50,7 @@
     "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
   },
   "base": "d8bee7de5734f1b9260b6a140d510133b037e7e0",
-  "relu": "5d611b7634dbea1bc30f6ca90857963c5beef827",
+  "relu": "83269b8c7a8af82b66ed1c59e94acd43b78f5bed",
   "rapport": "docs/lots/LOT-51p-sans-justificatif-relecture.md",
-  "rapport_sha256": "2d63da9d8224373273258a6f23cb26b14e1c7e0d218586db3d03ed714c202da5"
+  "rapport_sha256": "8771f54d0aecb41c9a9780683a7670c4dd0d8a1eea2cc0d4abba4726552e2ab8"
 }
