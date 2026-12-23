@@ -22,6 +22,7 @@
   <button id="activer">Recevoir le résumé du jour sur ce téléphone</button>
   <div id="etat">…</div>
 </main>
+<script src="/attente-max.js?v=1"></script>
 <script>
 const etat = (t) => { document.getElementById('etat').textContent = t; };
 const versOctets = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
@@ -31,9 +32,12 @@ async function verifier() {
   const ab = await reg.pushManager.getSubscription();
   etat(ab ? 'Ce téléphone reçoit le résumé du jour.' : 'Ce téléphone ne reçoit pas encore le résumé du jour.');
 }
-document.getElementById('activer').addEventListener('click', async () => {
+let tour = 0; // lot 49-1 : seul le dernier essai demandé continue
+async function activer() {
+  const moi = ++tour;
   try {
-    const { cle } = await fetch('/api/home?op=push&quoi=cle', { credentials: 'same-origin' }).then((r) => r.json());
+    const { cle } = await QGAttente.suivre(fetch('/api/home?op=push&quoi=cle', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()), activer);
+    if (moi !== tour) return;
     if (!cle) return etat('Pas encore prêt côté serveur : réessaie dans une minute.');
     if (await Notification.requestPermission() !== 'granted') return etat('Notifications refusées : à autoriser dans les réglages du téléphone.');
     const reg = await navigator.serviceWorker.register('/sw.js');
@@ -44,9 +48,11 @@ document.getElementById('activer').addEventListener('click', async () => {
     if (!ab) ab = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: attendue });
     const r = await fetch('/api/home?op=push', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adresse: ab.endpoint }) });
     etat(r.ok ? 'C’est fait : ce téléphone recevra le résumé du jour.' : 'Le serveur a refusé l’abonnement (connecte-toi à Mon QG, puis réessaie).');
-  } catch (e) { etat('Abonnement impossible : ' + e.message); }
-});
-verifier().catch((e) => etat('Vérification impossible : ' + e.message));
+  } catch (e) { if (moi === tour) etat('Abonnement impossible : ' + e.message); }
+}
+document.getElementById('activer').addEventListener('click', activer);
+const demarrer = () => { QGAttente.suivre(verifier(), demarrer).catch((e) => etat('Vérification impossible : ' + e.message)); };
+demarrer();
 </script>
 </body>
 </html>

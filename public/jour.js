@@ -38,10 +38,17 @@ const V4 = (vue) => vue === 'jour' || vue === 'faire' || vue === 'attends' || vu
 
 // ---------- Échanges avec le serveur ----------
 // G-1 : jamais de délai maximal (un geste qui crée, coupé pendant que le serveur continue, serait recréé à chaque envoi)
+// Lot 49-1 : une LECTURE muette depuis 20 s montre le bandeau « Réessayer » (attente-max.js), sans être coupée ; un geste n'est jamais limité
+const veiller = () => (globalThis.QGAttente ? globalThis.QGAttente.veiller(() => charger(etat.vue, { garder: true })) : () => {});
 async function api(params = '', corps) {
-  const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
+  if (corps) return echange(params, corps);
+  const fin = veiller();
+  try { return await echange(params); } finally { fin(); }
+}
+async function echange(params, corps) {
+  const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' }); // no-store (49-1) : sinon « Réessayer » attend derrière la même lecture muette (Chrome)
   if (r.status === 401) { oublierJour(); oublierJours(); connexion(); throw Object.assign(new Error('connexion'), { status: 401 }); } // F-6 : la vue gardée part avec la session
-  const j = await r.json().catch(() => ({}));
+  const j = await r.json().catch(() => { if (r.ok && !corps) throw Object.assign(new Error('réponse illisible'), { status: r.status, illisible: true }); return {}; });
   if (!r.ok) throw Object.assign(new Error(j.message || 'Erreur'), { manque: j.manque, status: r.status }); // DON1 : 503 avec « manque »
   return j;
 }
@@ -51,7 +58,7 @@ const texteManque = (m) => (typeof m === 'string' ? m : (m && (m.texte || m.mess
 export const triPermis = (/** @type {string} */ h) => h === 'mon-qg.vercel.app'; // C119 : tri seulement depuis l'adresse officielle (un aperçu a pris le verrou de la nuit le 13/12)
 // « Pas de réseau » seulement quand le serveur n'a pas répondu ; une erreur du serveur (500…) se dit comme telle
 export const messageErreur = (e) => (Array.isArray(e.manque) && e.manque.length ? e.manque.map(texteManque).filter(Boolean).join(' · ')
-  : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
+  : e.illisible ? 'La réponse du serveur est arrivée coupée : réessaie.' : e.status ? `Le serveur de Mon QG a un souci (erreur ${e.status}). Ce n’est pas toi : réessaie dans un moment.` : `Pas de réseau : ${e.message}`);
 
 // ouverture rapide (13/12) : chaque geste réussi est noté (accueil.js › noterGeste) ; enVol = gestes partis, réponse pas encore là
 let enVol = 0, lectures = 0, dernierGeste = 0; // C152 : fin du dernier geste (lireJours)
@@ -202,7 +209,7 @@ const accueilAffiche = () => !!$('#contenu .a4:not(.charge) .journee');
 async function charger(vue = etat.vue, { garder = false } = {}) {
   if (!$('#contenu')) return; // page de connexion affichée (F-5)
   if (vue !== etat.vue) fermerFiches(); // lot 8 (ECR19) : changer de page ferme la fiche ouverte à droite, quel que soit son type
-  etat.vue = vue;
+  etat.vue = vue; globalThis.QGAttente?.oublier(); // 49-1 : la lecture d'avant ne compte plus
   DUREE_ANNULER = dureeAnnuler(); if (['jour', 'attends', 'projets', 'plus'].includes(vue)) etat.telDe = vue; // C123 (B2) : la page d'onglet d'où part une page ouverte par-dessus
   if (await chargerPlanche(vue)) { if (etat.vue === vue) etat.vue = 'jour'; return; } // DC09 : sur l'ordinateur, l'accueil devient Résumé ou 8 jours
   const onglet = DU_JOUR.includes(vue) ? 'jour' : vue;
@@ -249,7 +256,7 @@ async function charger(vue = etat.vue, { garder = false } = {}) {
   }
   if (n !== lectures || !$('#contenu')) return; // une lecture plus récente affichera
   if (source === 'jour') {
-    while (enVol > 0) await new Promise((ok) => setTimeout(ok, 200)); // un geste en route : sa note d'abord
+    if (enVol > 0) { const fin = veiller(); while (enVol > 0) await new Promise((ok) => setTimeout(ok, 200)); fin(); } // un geste en route : sa note d'abord
     if (n !== lectures) return; garderJour(d, undefined, new Date(t0)); oublierGestesAvant(Math.min(t0, luJours())); d = avecGestes(d, gestesNotes(), t0); // jamais une ligne cochée qui revient
   }
   (etat.memo ||= new Map()).set(cle, d); afficherLu(vue, d, n, deja || !!memo);
@@ -674,7 +681,8 @@ function demarrer() {
   const envoyerFile = async () => {
     if (navigator.onLine === false || !$('#contenu')) return 0;
     if (enCours) return enCours.then(() => 0);
-    const n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; }));
+    const fin = veiller(); // 49-1 : la page attend cette file ; bandeau à 20 s, le geste n'est ni coupé ni renvoyé
+    const n = await (enCours = viderFile((corps) => api('', corps)).catch(() => 0).finally(() => { enCours = null; fin(); }));
     if (n) toast(`${n} geste${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}`);
     return n;
   };

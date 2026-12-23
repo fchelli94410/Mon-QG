@@ -1,3 +1,4 @@
+/* global QGAttente */
 // Écran « Papiers à valider » (action 14, lot scans-2b ; maquette validée le 22/12/2026) : /papiers-a-valider?e=<outil>&an=<année>.
 // Un papier à la fois : le papier, une question, un clic. Règles pures : public/papiers-regles.js ; routes : api/_compta_a_valider.js.
 // Rien n'est validé sans avoir été vu : 0,6 s sans effet après chaque réponse et chaque changement d'écran. Les réponses partent une
@@ -201,10 +202,11 @@
     return R.bords(x.getImageData(0, 0, v.width, v.height).data, v.width, v.height);
   }
   const images = new Map(); // clé|page → promesse { url, l, h, pages }
+  const cleImage = (p, page) => `${p.cle}|${page || p.vue || 0}`;
   function image(p, page) {
-    const k = `${p.cle}|${page || p.vue || 0}`;
+    const k = cleImage(p, page);
     if (!images.has(k)) images.set(k, (async () => {
-      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin' });
+      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin', cache: 'no-store' });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || `Le papier ne s’ouvre pas (${r.status}).`); }
       const url = URL.createObjectURL(await r.blob()), im = new Image();
       im.src = url;
@@ -230,8 +232,11 @@
   };
   async function montrerPhoto(valeur, ou) {
     const p = papier(), q = question(), boite = app.querySelector('.photo'), feuille = boite.querySelector('.feuille'), etat = boite.querySelector('.etat');
+    // lot 49-1 : image muette depuis 20 s = bandeau ; « Réessayer » en demande une neuve ; l'image tardive s'affiche quand même
+    QGAttente.oublier(); // papier d'avant quitté
+    const page = S.page, fin = QGAttente.veiller(() => { images.delete(cleImage(p, page)); if (boite.isConnected) montrerPhoto(valeur, ou); });
     try {
-      const im = await image(p, S.page);
+      const im = await image(p, page).finally(fin);
       if (!boite.isConnected) return;
       const cadres = cadresDe(p, q, valeur, im), c = autour(cadres), zone = boite.querySelector('.defile');
       const img = feuille.querySelector('img');
@@ -353,7 +358,7 @@
   async function charger() {
     const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), ATTENTE_MAX);
     try {
-      const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin', signal: arret.signal }), j = await r.json().catch(() => ({}));
+      const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin', cache: 'no-store', signal: arret.signal }), j = await r.json().catch(() => ({}));
       if (arret.signal.aborted) throw new Error('réponse coupée');
       if (r.status === 401) { app.innerHTML = '<p class="attente">Reconnecte-toi à <a href="/" style="text-decoration:underline">Mon QG</a>, puis reviens ici.</p>'; return false; }
       if (!r.ok || !Array.isArray(j.papiers)) throw new Error(j.message || `Le serveur a répondu ${r.status}.`);

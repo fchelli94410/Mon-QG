@@ -136,11 +136,11 @@ async function scene() {
     papier({ cle: 'k3', questions: [{ champ: 'date', choix: [c('2025-06-12', k[1])] }] }),
     papier({ cle: 'k4', vendeur: null, page: null, pages: 2, ratio: null, note: { montant: null, date: null }, questions: [{ champ: 'montant', choix: [] }, { champ: 'date', choix: [] }] }),
   ];
-  const posts = /** @type {any[]} */ ([]), etat = { panne: 0, refus: 0, lent: 0, muet: '', listes: 0, sansImage: false, image: /** @type {any} */ (null) };
+  const posts = /** @type {any[]} */ ([]), etat = { panne: 0, refus: 0, lent: 0, muet: '', listes: 0, sansImage: false, imageMuette: /** @type {(() => void)[] | null} */ (null), images: 0, image: /** @type {any} */ (null) };
   const s = http.createServer(async (req, res) => {
     const u = new URL(String(req.url), 'http://x'), json = (/** @type {number} */ n, /** @type {any} */ j) => { res.writeHead(n, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(j)); };
     try {
-      if (u.pathname === '/api/home' && u.searchParams.get('op') === 'papier-image') { if (etat.sansImage) return json(503, { message: 'OneDrive ne répond pas, réessaie.' }); res.writeHead(200, { 'Content-Type': 'image/png', 'X-Pages': u.searchParams.get('cle') === 'k4' ? '2' : '1' }); return res.end(etat.image || t.image); }
+      if (u.pathname === '/api/home' && u.searchParams.get('op') === 'papier-image') { etat.images++; if (etat.imageMuette) await new Promise((ok) => { etat.imageMuette?.push(() => ok(null)); }); if (etat.sansImage) return json(503, { message: 'OneDrive ne répond pas, réessaie.' }); res.writeHead(200, { 'Content-Type': 'image/png', 'X-Pages': u.searchParams.get('cle') === 'k4' ? '2' : '1' }); return res.end(etat.image || t.image); }
       if (u.pathname === '/api/home' && req.method === 'POST') {
         let b = ''; for await (const x of req) b += x;
         if (etat.panne) { etat.panne--; return json(500, { message: 'serveur en panne' }); }
@@ -499,5 +499,25 @@ test('écran : liste qui n’arrive pas : arrêt après 20 s, message et « Rée
     x.etat.muet = '500'; await p.click('[data-a="rouvrir"]'); await p.waitForSelector('.attente button'); await p.setViewportSize({ width: 800, height: 500 }); await p.waitForTimeout(200);
     assert.equal(await p.locator('.attente button').count(), 1);
     x.etat.muet = ''; await p.click('.attente button'); await p.waitForSelector('.fin'); assert.deepEqual(x.papiers[0].reponse, { montant: 4890, complete: true });
+  } finally { await nav.close(); x.s.closeAllConnections(); x.s.close(); }
+});
+
+test('écran : image d’un papier muette : bandeau à 20 s, « Réessayer » en demande une neuve, l’image tardive s’affiche seule (lot 49-1)', { skip: !chromium && 'Chromium absent', timeout: 60000 }, async () => {
+  const x = await scene(), nav = await chromium.launch(), B = '#attente-max[role=alert]';
+  x.papiers.splice(1);
+  try {
+    for (const bouton of [true, false]) {
+      const p = await (await nav.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p.setDefaultTimeout(8000);
+      const attente = x.etat.imageMuette = /** @type {(() => void)[]} */ ([]); x.etat.images = 0;
+      await p.clock.install(); await p.goto(x.url); await p.waitForSelector('.photo');
+      for (let i = 0; i < 100 && !attente.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+      await p.clock.fastForward(19000); assert.equal(await p.locator(B).count(), 0);
+      await p.clock.fastForward(1500); await p.waitForSelector(B);
+      x.etat.imageMuette = null; const n = x.etat.images;
+      if (bouton) { await p.click(`${B} button`); await p.waitForSelector('.cadre'); assert.equal(x.etat.images, n + 1, 'une nouvelle lecture'); } else { for (const f of attente) f(); await p.waitForSelector('.cadre'); assert.equal(x.etat.images, n, 'rien relancé tout seul'); }
+      await p.waitForSelector(B, { state: 'detached' });
+      for (const f of attente.splice(0)) f();
+      await p.close();
+    }
   } finally { await nav.close(); x.s.closeAllConnections(); x.s.close(); }
 });

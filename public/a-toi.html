@@ -26,16 +26,29 @@
   <p class="intro" id="compteur">…</p>
   <div id="liste"></div>
 </main>
+<script src="/attente-max.js?v=1"></script>
 <script>
 // D225 (COL24) : seul canal de l'appli vers l'utilisateur. Rien n'est écrit en HTML venu du serveur (textContent).
 const liste = document.getElementById('liste'), compteur = document.getElementById('compteur');
 const lienSur = (l) => (/^\/[^/\s\\][^\s\\]*$/.test(String(l || '')) ? l : '/');
 function el(tag, txt, cls) { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; }
-async function charger() {
+let tour = 0; // lot 49-1 : une réponse plus ancienne que la dernière demandée n'affiche rien
+async function lire() {
   const r = await fetch('/api/home?op=a-toi', { credentials: 'same-origin', cache: 'no-store' });
-  if (r.status === 401) { compteur.textContent = 'Connecte-toi à Mon QG, puis reviens ici.'; return; }
-  if (!r.ok) { compteur.textContent = 'Liste indisponible, réessaie dans un instant.'; return; }
-  const { ouvertes, compteur: c } = await r.json();
+  if (!r.ok) throw Object.assign(new Error('refus'), { status: r.status });
+  const j = await r.json();
+  if (!j || !Array.isArray(j.ouvertes) || !j.compteur) throw new Error('illisible');
+  return j;
+}
+async function charger() {
+  const moi = ++tour;
+  let j;
+  try { j = await QGAttente.suivre(lire(), charger); } catch (e) {
+    if (moi === tour) compteur.textContent = e.status === 401 ? 'Connecte-toi à Mon QG, puis reviens ici.' : 'Liste indisponible, réessaie dans un instant.';
+    return;
+  }
+  if (moi !== tour) return;
+  const { ouvertes, compteur: c } = j;
   compteur.textContent = `Ce mois : ${c.total} demande${c.total > 1 ? 's' : ''}, ${c.faites} faite${c.faites > 1 ? 's' : ''}. L'appli ne te demande que ce qu'elle ne peut pas faire seule.`;
   liste.replaceChildren();
   if (!ouvertes.length) { liste.append(el('div', 'Rien à faire : l’appli s’occupe du reste.', 'carte')); return; }
@@ -53,7 +66,7 @@ async function charger() {
     b.append(aller, fait); carte.append(b); liste.append(carte);
   }
 }
-charger().catch(() => { compteur.textContent = 'Liste indisponible, réessaie dans un instant.'; });
+charger();
 </script>
 </body>
 </html>

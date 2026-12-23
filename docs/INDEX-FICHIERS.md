@@ -113,6 +113,8 @@
 | `tests/pointage-d322.test.js` | Test D322 : le BIC du bénéficiaire (« CHEZ: … ») ne donne jamais une piste LMNP, données fictives. |
 | `tests/papiers-a-toi-societes.test.js` | Tests D321 : demande mensuelle par société, rien écrit si panne, fermée seule, données fictives. |
 | `api/_push.js` | Point 34 (07/12) : notification sur le téléphone après le bilan de nuit (Web Push sans contenu, clés VAPID dans QG_VAPID_PUBLIC / QG_VAPID_PRIVE saisies par Franck) ; op=push : clé publique, abonnement, résumé lu par le téléphone |
+| `public/attente-max.js` | Lot 49-1 (23/12) : limite d'attente des écrans gardés : serveur muet depuis 20 s = bandeau « Réessayer », rien n'est coupé ni relancé tout seul |
+| `tests/ecrans-gardes.test.js` | Lot 49-1 (23/12) : chaque écran « gardée » de config/inventaire.json, dans un vrai navigateur : ouverture, serveur muet, « Réessayer », réponse tardive |
 | `public/a-toi.html` | D225 (15/12) : écran « À toi de faire » (/a-toi) : demandes ouvertes en 3 lignes, boutons « Y aller » et « C'est fait », compteur du mois |
 | `public/notifications.html` | Point 34 (07/12) : page pour abonner le téléphone (iPhone : appli ajoutée à l'écran d'accueil) aux notifications de nuit |
 | `scripts/outils-cloud.sh` | C182 (21/12) : installe CodeGraph et graphify dans une discussion Claude du cloud et fait l'index et la carte du code (demandé par `CLAUDE.md` ; sans effet hors du cloud) |

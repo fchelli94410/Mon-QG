@@ -651,6 +651,7 @@
   "public/apres-depot.js": "anciens-chiffres",
   "public/asavoir.js": "organisation",
   "public/attends.js": "organisation",
+  "public/attente-max.js": "organisation",
   "public/attente.js": "organisation",
   "public/bord.js": "organisation",
   "public/carte.js": "organisation",

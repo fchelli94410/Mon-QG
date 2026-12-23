@@ -1,3 +1,4 @@
+/* global QGAttente */
 // Écran « Sites et sources » (COL14, V7, 06/12/2026) : tableau des sites (une ligne par site, 7 colonnes du Word + « Mail qui reçoit », aucune colonne mot
 // de passe), ajout / modification / retrait sans toucher au code, colonne « Description » de Franck écrite telle quelle,
 // onglet « Ce qu'on va chercher » (attendus, trouvés, manquants par site) et extraction du Word. Tout est calculé par le
@@ -106,7 +107,7 @@
   let vue = ['chercher', 'agenda', 'passage'].includes(String(new URLSearchParams(location.search).get('vue'))) ? String(new URLSearchParams(location.search).get('vue')) : 'sites', donnees = null;
   let brouillons = {}, fiche = null; // Descriptions tapées non enregistrées, fiche du formulaire gardée après un refus 409
   const api = (corps) => fetch('/api/home?op=sites', { method: corps ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
-  const lire = async (r) => { if (r.status === 401) throw new Error('connecte-toi d’abord sur Mes comptes'); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.erreur || j.message || `Erreur ${r.status}`), { status: r.status }); return j; };
+  const lire = async (r) => { if (r.status === 401) throw Object.assign(new Error('connecte-toi d’abord sur Mes comptes'), { status: 401 }); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.erreur || j.message || `Erreur ${r.status}`), { status: r.status }); return j; };
   function garder() {
     if (!donnees || !donnees.sites) return;
     const valeurs = Object.fromEntries([...app.querySelectorAll('textarea[data-description]')].map((z) => [/** @type {HTMLElement} */ (z).dataset.description, /** @type {HTMLTextAreaElement} */ (z).value]));
@@ -117,12 +118,14 @@
     const f = /** @type {HTMLFormElement | null} */ (document.getElementById('fiche'));
     if (f && fiche) for (const [k, v] of Object.entries(fiche)) { const e = /** @type {any} */ (f.elements.namedItem(k)); if (e) e.value = v; }
   }
+  let tour = 0; // lot 49-1 : une réponse plus ancienne que la dernière demandée n'affiche rien ; bandeau « Réessayer » : attente-max.js
   function afficher() {
-    garder();
+    const moi = ++tour;
+    garder(); QGAttente.oublier();
     app.innerHTML = '<p class="charge">Chargement…</p>';
     const url = vue === 'sites' ? '/api/home?op=sites' : `/api/home?op=sites&vue=${vue}`;
-    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : vue === 'agenda' ? htmlAgenda(j) : vue === 'passage' ? htmlPassage(j) : html(j); if (vue === 'sites') remettre(); })
-      .catch((e) => { app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
+    QGAttente.suivre(fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(lire), afficher).then((j) => { if (moi !== tour) return; if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : vue === 'agenda' ? htmlAgenda(j) : vue === 'passage' ? htmlPassage(j) : html(j); if (vue === 'sites') remettre(); })
+      .catch((e) => { if (moi === tour) app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
   }
   const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then((j) => {
     if (j && j.avertissement) alert(`Site enregistré. ${j.avertissement}`); // V7 : mode qui n’est pas une connexion propre
