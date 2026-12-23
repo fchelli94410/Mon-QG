@@ -66,7 +66,7 @@ testVraisLmnp('M2 : cas réel 2025 (année close) — écarts expliqués = note 
   const d = complet(ch, 2025);
   // les trois écarts Montévrain de config/commun.json (ecartsExpliques) : ok avec leur cause
   assert.deepEqual(d.coherence.filter((x) => x.ecart).map((x) => [x.ecart, x.ok, !!x.cause]), [[-101575, true, true], [3143, true, true], [17157, true, true]]);
-  d.autocontrole = { ...d.autocontrole, ecarts_fec_info: [{ code: 'fec_ecart_outil', detail: 'Charges : FEC 2 119,31 € / outil 3 135,06 €' }], cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' };
+  d.autocontrole = { ...d.autocontrole, ecarts_fec_info: [{ code: 'fec_ecart_outil', detail: 'Charges : FEC 1 885,26 € / outil 3 135,06 €' }], cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' };
   assert.deepEqual(ch.erreurs, []);
   assert.equal(d.autocontrole.ok, true);
   assert.equal(nonFiable(d), false);
@@ -74,7 +74,7 @@ testVraisLmnp('M2 : cas réel 2025 (année close) — écarts expliqués = note 
   assert.equal(projeter(d, { plus: zeros(ch) }).fiable, true);
   const h = alerteCommun(d.coherence, d.autocontrole);
   assert.doesNotMatch(h, /bloc alerte|⛔|c0392b/);
-  assert.match(h, /Écarts avec la liasse du cabinet expliqués : Charges : FEC 2 119,31 €/);
+  assert.match(h, /Écarts avec la liasse du cabinet expliqués : Charges : FEC 1 885,26 €/);
   assert.match(h, /Intérêts du prêt LCL \(part du studio\) : écart -1\s015,75\s€/);
 });
 

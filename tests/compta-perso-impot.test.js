@@ -7,7 +7,7 @@ import { impotPerso } from '../api/_compta_impot_perso.js';
 const P = {
   annee2024: { avis: { impot: 2796, prelevementsSociaux: 413 }, sources: ['Impôts/2025 - Avis impot 2025 sur revenus 2024.pdf'] },
   annee2025: { avis: { impot: 1203 }, pinel: 4340, sources: ['Impôts/Déclarations et avis IR/2026-06-03 - Declaration revenus 2025.pdf', 'Impôts/Déclarations et avis IR/2026 - Avis impot 2026 sur revenus 2025.pdf'],
-    cases2042: { corrective: { source: 'Déclaration corrective en ligne (le 30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4340, '5GE': 14219 } } } },
+    cases2042: { corrective: { source: 'Déclaration corrective en ligne (le 30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4340, '5GE': 13408 } } } },
   annee2026: {}
 };
 const etat = { annee: 2026, anneeCloturee: 2025,

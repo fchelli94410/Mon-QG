@@ -24,7 +24,7 @@ essaiVraiRegistre(testVraisLmnp)('copie à jour : aucun écart', () => {
 essaiVraiRegistre(testVraisLmnp)('vrai registre avec une ligne de plus ou un montant changé : copie signalée périmée', () => {
   const r = structuredClone(REG);
   r.Charges.push(['2026-12-01', 'Arles', 'Énergie', 'EDF', 'x', 10, 10, 'Charge', '', '']);
-  r.Reports[3][1] = 13292;
+  r.Reports[3][1] = 14158;
   const e = ecartsCopieTest(empreinteRegistre(onglets(r)), LMNP.copieTest);
   assert.deepEqual(e.map((x) => x.onglet), ['Charges', 'Reports']);
   assert.match(e[1].detail, /copie du 2026-12-05/);
@@ -43,7 +43,7 @@ test('la copie ne garde aucun report « PROVISOIRE » (liasse 2025 corrigée re�
 essaiVraiRegistre(testVraisLmnp)('outil : vrai registre différent de la copie → autocontrole.entretien « copie_test_perimee », chiffres et fiabilité inchangés', async () => {
   const L = await import('../api/_lmnp.js');
   const REG2 = structuredClone(REG);
-  REG2.Reports[3][1] = 13292;
+  REG2.Reports[3][1] = 14158;
   const avant = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const u = decodeURIComponent(String(url));

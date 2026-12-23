@@ -76,7 +76,7 @@ test('C2-2c1-4 : garde-fous : ouverture absente, 269, 232, virement de poste à 
   assert.match(v['2033-C|484'].raison, /269 \/ 279/);
   const i = run(journal([...BASE, E('i', [L('232000', 100, 0), L('512000', 0, 100)])]), plaquette({}));
   assert.match(i['2033-C|412'].raison, /232 \/ 237/); assert.match(i['2033-C|472'].raison, /232 \/ 237/);
-  const vir = run(journal([...BASE, E('a', [L('231000', 500, 0), L('512000', 0, 500)]), E('vp', [L('213000', 500, 0), L('231000', 0, 500)])]), plaquette({}));
+  const vir = run(journal([...BASE, E('a', [L('231000', 500, 0), L('512000', 0, 500)]), E('vp', [L('213000', 500, 0), L('231000', 0, 500)])]), plaquette({})); // inventé
   for (const id of ['2033-C|432', '2033-C|474']) assert.match(vir[id].raison, /poste à poste/, id);
   assert.match(vir['2033-C|492'].raison, /dépend de/);
   const ext = run(journal([...BASE, E('p', [L('681500', 100, 0), L('151000', 0, 100)]), { source: 'extourne-p', origine: 'od', lignes: [L('151000', 100, 0), L('681500', 0, 100)] }]), plaquette({}));

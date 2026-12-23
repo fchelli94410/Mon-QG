@@ -30,13 +30,13 @@ test('8e relecture 1 : après un code de case, un autre libellé connu avant le 
 });
 
 function depot() {
-  const etat = new Map([[clePiece(SHA), fiche('Montant de votre avance 2 604 €')], [clePiece(AUTRE), fiche('Montant de votre avance 2 700 €', [RECTIF])]]);
+  const etat = new Map([[clePiece(SHA), fiche('Montant de votre avance 2 837 €')], [clePiece(AUTRE), fiche('Montant de votre avance 2 700 €', [RECTIF])]]);
   return { m: { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); } }, chiffres: () => etat.get('chiffres_connus') || {} };
 }
 const avance = () => SOCIETES.perso.groupes.flatMap((g) => g.docs).find((d) => d.id === 'avance');
 const manque = () => ({ periode: '2026', libelle: '2026', etat: 'manque' });
 async function conflit(d) {
-  await noterChiffre({ an: 2025, ...AVANCE, montant: 2604, montant_relu: 2604, source: AVIS, empreinte: SHA }, d.m);
+  await noterChiffre({ an: 2025, ...AVANCE, montant: 2837, montant_relu: 2837, source: AVIS, empreinte: SHA }, d.m);
   assert.equal((await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, montant_relu: 2700, source: RECTIF, empreinte: AUTRE }, d.m)).a_reverifier, true);
 }
 
@@ -52,7 +52,7 @@ test('8e relecture 2 : noter_chiffre avec decision_franck ne fait que proposer :
   assert.match(chiffresAFaireVoir(d.chiffres())[0].decision, /clic dans l’appli.*proposé : 2700 €/);
   // l'écran montre les valeurs, leurs pièces, et la proposition
   const l = aTrancher(d.chiffres());
-  assert.deepEqual(l[0].valeurs.map((v) => [v.montant, v.piece, v.empreinte]), [[2604, AVIS, SHA], [2700, RECTIF, AUTRE]]);
+  assert.deepEqual(l[0].valeurs.map((v) => [v.montant, v.piece, v.empreinte]), [[2837, AVIS, SHA], [2700, RECTIF, AUTRE]]);
   assert.equal(l[0].proposition.montant, 2700);
 });
 
@@ -63,11 +63,11 @@ test('8e relecture 3 : le clic de Franck tranche ; l’historique garde qui, qua
   assert.equal(r.ok, true);
   let n = d.chiffres().annee2025[0];
   assert.equal(n.montant, 2700); assert.equal(n.conflit, undefined); assert.equal(n.preuve.empreinte, AUTRE);
-  assert.deepEqual([n.decision.par, n.decision.quand, n.decision.montant, n.decision.ecarte], ['Franck', '2026-12-07T10:00:00.000Z', 2700, [2604]]);
+  assert.deepEqual([n.decision.par, n.decision.quand, n.decision.montant, n.decision.ecarte], ['Franck', '2026-12-07T10:00:00.000Z', 2700, [2837]]);
   assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
-  await trancher({ an: 2025, ...AVANCE, montant: 2604 }, d.m, '2026-12-07T11:00:00.000Z');
+  await trancher({ an: 2025, ...AVANCE, montant: 2837 }, d.m, '2026-12-07T11:00:00.000Z');
   n = d.chiffres().annee2025[0];
-  assert.deepEqual([n.montant, n.historique_decisions.map((x) => [x.par, x.quand, x.montant])], [2604, [['Franck', '2026-12-07T10:00:00.000Z', 2700]]]);
+  assert.deepEqual([n.montant, n.historique_decisions.map((x) => [x.par, x.quand, x.montant])], [2837, [['Franck', '2026-12-07T10:00:00.000Z', 2700]]]);
   assert.match((await trancher({ an: 2025, ...AVANCE, montant: 9999 }, d.m)).erreur, /hors du choix/);
 });
 
@@ -88,7 +88,7 @@ test('8e relecture 3 : la route de l’écran exige la session connectée de Fra
   await opTrancher({ method: 'POST', headers: {}, body: { an: 2025, ...AVANCE, montant: 2700 } }, res, { send, guard: () => true, isLoggedIn: () => true, depot: d.m });
   assert.equal(res.statusCode, 200); assert.equal(JSON.parse(res.corps).decision.par, 'Franck');
   const robot = reponse();
-  await opTrancher({ method: 'POST', headers: {}, body: { an: 2025, ...AVANCE, montant: 2604 } }, robot, { send, guard: () => true, isLoggedIn: () => false, depot: d.m });
+  await opTrancher({ method: 'POST', headers: {}, body: { an: 2025, ...AVANCE, montant: 2837 } }, robot, { send, guard: () => true, isLoggedIn: () => false, depot: d.m });
   assert.equal(robot.statusCode, 401, 'garde de l’écran passée (robot en lecture seule) mais pas de session : refusé');
 });
 
@@ -121,10 +121,10 @@ test('8e relecture 3 : aucun outil MCP (repondre_question, decider_gestion, note
 });
 
 test('8e relecture 5 : une seule année, juste après le libellé, et seulement suivie de « : »', () => {
-  assert.equal(dans('Montant de votre avance   2025   2 604', 2604, AVANCE), 'hors contexte', 'tableau');
-  assert.equal(dans('Montant de votre avance 2024 2025 : 2 604', 2604, AVANCE), 'hors contexte', 'deux années');
-  assert.equal(dans('Montant de votre avance du foyer 2025 : 2 604', 2604, AVANCE), 'hors contexte', 'pas juste après le libellé');
-  assert.equal(dans('Avance de janvier 2026 : 2 604', 2604, AVANCE), 'oui');
-  assert.equal(dans('Montant de votre avance 2025   2 604 €', 2604, AVANCE), 'hors contexte', '9e relecture : « € » après le montant ne suffit plus');
-  assert.equal(dans('Montant de votre avance   2 604', 2604, AVANCE), 'oui', 'sans année');
+  assert.equal(dans('Montant de votre avance   2025   2 837', 2837, AVANCE), 'hors contexte', 'tableau');
+  assert.equal(dans('Montant de votre avance 2024 2025 : 2 837', 2837, AVANCE), 'hors contexte', 'deux années');
+  assert.equal(dans('Montant de votre avance du foyer 2025 : 2 837', 2837, AVANCE), 'hors contexte', 'pas juste après le libellé');
+  assert.equal(dans('Avance de janvier 2026 : 2 837', 2837, AVANCE), 'oui');
+  assert.equal(dans('Montant de votre avance 2025   2 837 €', 2837, AVANCE), 'hors contexte', '9e relecture : « € » après le montant ne suffit plus');
+  assert.equal(dans('Montant de votre avance   2 837', 2837, AVANCE), 'oui', 'sans année');
 });

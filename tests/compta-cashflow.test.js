@@ -400,13 +400,13 @@ test('DC41 : dépenses par famille (catégorie du registre), par appartement et 
       C('2025-02-01', 30000, 244, 'Charge', 'Impôts', 'Taxe foncière'), C('2025-04-01', 7000, 294, 'Charge', 'Intérêts'), C('2025-05-01', 4000, 242, 'Charge', '  Énergie '),
       C('2025-06-01', 9999, 242, 'Perso', 'Ménage'), C('2025', 1500, 242, 'Charge', 'Copropriété')] },
     { nom: 'B', lignesRecettes: [], lignesCharges: [C('2025-02-02', 3000, 242, 'Charge', 'Énergie'), C('2025-02-03', 200, 242, 'Charge', '')] }];
-  const acq = [{ bien: 'A', date: '2025-07-01', montant: 117755 }];
+  const acq = [{ bien: 'A', date: '2025-07-01', montant: 131029 }];
   const r = cashflowLMNP({ an: 2025, aujourdhui: '2026-12-09', biens, acquisitions: acq, pointage: { lignes: [] }, config: [{ nomCourt: 'A', prets: [PRET] }, { nomCourt: 'B', prets: [] }], close: true });
   const a = r.biens[0], b = r.biens[1];
-  assert.deepEqual(a.familles, [{ nom: 'Achats à amortir', montant: 117755 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 4000 }, { nom: 'Copropriété', montant: 1500 }]);
+  assert.deepEqual(a.familles, [{ nom: 'Achats à amortir', montant: 131029 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 4000 }, { nom: 'Copropriété', montant: 1500 }]);
   assert.deepEqual(b.familles, [{ nom: 'Énergie', montant: 3000 }, { nom: 'Divers', montant: 200 }]);
   for (const x of [a, b]) assert.equal(x.familles.reduce((s, f) => s + f.montant, 0), x.depenses);
-  assert.deepEqual(r.total.familles, [{ nom: 'Achats à amortir', montant: 117755 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 7000 }, { nom: 'Copropriété', montant: 1500 }, { nom: 'Divers', montant: 200 }]);
+  assert.deepEqual(r.total.familles, [{ nom: 'Achats à amortir', montant: 131029 }, { nom: 'Ménage', montant: 25000 }, { nom: 'Énergie', montant: 7000 }, { nom: 'Copropriété', montant: 1500 }, { nom: 'Divers', montant: 200 }]);
   assert.equal(r.total.familles.reduce((s, f) => s + f.montant, 0), r.total.depenses);
 });
 

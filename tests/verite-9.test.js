@@ -15,11 +15,11 @@ const dans = (texte, montant, q) => montantDansPiece(fiche(texte), montant, q);
 const GB = { libelle: 'Revenus de gérant (case 1GB)' }, AVANCE = { cle: 'avis.avance', libelle: libelleDeCle('avis.avance') };
 
 test('9e relecture 1 : après le code, les mots du libellé officiel 2042 de la case sont admis ; les autres limités à 3', () => {
-  assert.equal(dans('1GB Revenus des gérants et associés 27 655', 27655, GB), 'oui');
-  assert.equal(dans('1GB Revenus des associés et gérants (article 62 du CGI) 27 655 €', 27655, GB), 'oui', '« article 62 » n’est pas un montant');
-  assert.equal(dans('Case 1GB salaires 27 655', 27655, GB), 'hors contexte', 'autre libellé connu');
-  assert.equal(dans('1GB Total imposable 27 655', 27655, GB), 'hors contexte', 'mots de montant');
-  assert.equal(dans('1GB Revenus des gérants et associés montant brut 27 655', 27655, GB), 'hors contexte');
+  assert.equal(dans('1GB Revenus des gérants et associés 28 765', 28765, GB), 'oui');
+  assert.equal(dans('1GB Revenus des associés et gérants (article 62 du CGI) 28 765 €', 28765, GB), 'oui', '« article 62 » n’est pas un montant');
+  assert.equal(dans('Case 1GB salaires 28 765', 28765, GB), 'hors contexte', 'autre libellé connu');
+  assert.equal(dans('1GB Total imposable 28 765', 28765, GB), 'hors contexte', 'mots de montant');
+  assert.equal(dans('1GB Revenus des gérants et associés montant brut 28 765', 28765, GB), 'hors contexte');
   assert.equal(dans('1AJ Traitements et salaires 31 200', 31200, { libelle: 'Salaires (case 1AJ)' }), 'oui');
   assert.equal(dans('1AJ Revenus des gérants et associés 31 200', 31200, { libelle: 'Salaires (case 1AJ)' }), 'hors contexte', 'libellé officiel d’une AUTRE case : plus de 3 mots');
 });
@@ -31,11 +31,11 @@ test('9e relecture 2 : l’année n’est admise que suivie directement de « : 
 });
 
 function depot() {
-  const etat = new Map([[clePiece(SHA), fiche('Montant de votre avance 2 604 €')], [clePiece(AUTRE), fiche('Montant de votre avance 2 700 €', [RECTIF])]]);
+  const etat = new Map([[clePiece(SHA), fiche('Montant de votre avance 2 837 €')], [clePiece(AUTRE), fiche('Montant de votre avance 2 700 €', [RECTIF])]]);
   return { m: { etatLire: async (k) => structuredClone(etat.get(k) || {}), etatEcrire: async (k, v) => { etat.set(k, structuredClone(v)); } }, chiffres: () => etat.get('chiffres_connus') || {} };
 }
 async function conflit(d) {
-  await noterChiffre({ an: 2025, ...AVANCE, montant: 2604, montant_relu: 2604, source: AVIS, empreinte: SHA }, d.m);
+  await noterChiffre({ an: 2025, ...AVANCE, montant: 2837, montant_relu: 2837, source: AVIS, empreinte: SHA }, d.m);
   await noterChiffre({ an: 2025, ...AVANCE, montant: 2700, montant_relu: 2700, source: RECTIF, empreinte: AUTRE }, d.m);
 }
 

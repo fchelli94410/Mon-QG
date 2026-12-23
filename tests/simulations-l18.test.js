@@ -23,7 +23,7 @@ test('L18 : règles présentes avec leur source et leur date de contrôle', () =
 
 // Recettes 2025 du registre (tests/d72-2025-bloquant.test.js, FIGE.biens), en centimes
 const BIENS25 = [['Le Havre', 565197], ['Montévrain', 824921], ['Saint-Maurice', 2380200], ['Arles', 480235], ['Courbevoie', 2389332]];
-const ch25 = { an: 2025, biens: BIENS25.map(([nom, recettes]) => ({ nom, recettes, lignesCharges: [] })), fiscal: { imposable: 0, reportsFin: { ard: 2336100, deficits: 2193700 } } };
+const ch25 = { an: 2025, biens: BIENS25.map(([nom, recettes]) => ({ nom, recettes, lignesCharges: [] })), fiscal: { imposable: 0, reportsFin: { ard: 2403100, deficits: 2166200 } } };
 
 test('L18 micro : 2025 réel obligatoire (tourisme non classé au-dessus de 15 000 €), hypothèse classés chiffrée', () => {
   const m = simulationMicro(ch25, LMNP.biens, MB);
@@ -36,7 +36,7 @@ test('L18 micro : 2025 réel obligatoire (tourisme non classé au-dessus de 15 0
   assert.deepEqual(m.siClasses, { possible: true, imposable: 6639885 - 3319944 });
   assert.equal(m.imposableReel, 0);
   assert.equal(m.meilleur, null, 'micro impossible : pas de « meilleur » (relecture G1)');
-  assert.deepEqual(m.perdus, { ard: 2336100, deficits: 2193700 });
+  assert.deepEqual(m.perdus, { ard: 2403100, deficits: 2166200 });
   assert.ok(m.aVerifier.some((x) => /classement/.test(x)), 'classement inconnu dit « à vérifier »');
   assert.ok(m.aVerifier.some((x) => /Saint-Maurice.*résidence principale/.test(x)));
 });

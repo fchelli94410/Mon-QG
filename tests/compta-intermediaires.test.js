@@ -16,7 +16,7 @@ const ligne = (/** @type {string} */ g, /** @type {[string, number][]} */ m) => 
 
 test('montant : formats français, point des milliers, point décimal, négatif', () => {
   assert.equal(montant('1 037,05'), 103705); assert.equal(montant('1.037,05'), 103705); assert.equal(montant('1255.42'), 125542);
-  assert.equal(montant('1801,31'), 180131); assert.equal(montant('-36,50'), -3650); assert.equal(montant('abc'), null);
+  assert.equal(montant('1900,94'), 190094); assert.equal(montant('-36,50'), -3650); assert.equal(montant('abc'), null);
 });
 
 // ---------- Cleerz ----------

@@ -16,7 +16,7 @@ const O = { an: AN, siren_entite: E, siren_sci: S };
 
 /** plaquette inventée ; o modifie une partie */
 function texte(o = {}) {
-  const v = { n: '9 999,49', n1: '(1 000,51)', eN: '9 999', eN1: '(1 001)', tiN: '10 999', tiN1: '(1)', cap: '1 000', parts: '20', tot: '100', ...o }; // inventé
+  const v = { n: '9 871,49', n1: '(1 000,51)', eN: '9 871', eN1: '(1 001)', tiN: '10 871', tiN1: '(1)', cap: '1 000', parts: '20', tot: '100', ...o }; // inventé
   const assoc = (/** @type {string} */ siren, /** @type {number} */ k, extra = '') => `                                                                                                    ASSOCIE n° ${k}
                 3      N° SIREN                                          ${siren}
                13      Date d'entrée${extra === '13' ? '                         01/02/2029' : ''}
@@ -67,7 +67,7 @@ test('C2-SCI-A-1 : comptes lus : résultats N et N-1 (perte entre parenthèses),
   const r = lireComptesSci(texte(), O);
   assert.deepEqual(r.refus, []);
   assert.equal(r.exercice, '2029-12-31');
-  assert.equal(r.resultat_n, 999949); assert.equal(r.resultat_n1, -100051); // inventé
+  assert.equal(r.resultat_n, 987149); assert.equal(r.resultat_n1, -100051); // inventé
   assert.equal(r.ir, true); assert.equal(r.parts, 20); assert.equal(r.parts_total, 100);
   assert.equal(r.affectation_lue, true); assert.equal(r.raison_affectation, null);
   // bénéfice N-1
@@ -89,7 +89,7 @@ test('C2-SCI-A-3 : résultat en centimes imprimé deux fois : identique accepté
   const t = texte();
   const ligne = t.split('\n').find((l) => /exprimé en centimes/.test(l));
   assert.deepEqual(lireComptesSci(`${t}\n${ligne}`, O).refus, []);
-  assert.match(lireComptesSci(`${t}\n${ligne.replace('9 999,49', '9 999,48')}`, O).refus.join(), /deux fois différemment/); // inventé
+  assert.match(lireComptesSci(`${t}\n${ligne.replace('9 871,49', '9 871,48')}`, O).refus.join(), /deux fois différemment/); // inventé
 });
 
 test('C2-SCI-A-4 : régime : 2072 absente = ir faux (aucun refus) ; SIRET d\'une autre SCI refusé', () => {
@@ -112,7 +112,7 @@ test('C2-SCI-A-5 : parts : entité absente, deux blocs, mouvement (13, 17, 21), 
 test('C2-SCI-A-6 : affectation non lue : report à nouveau, capitaux ≠ capital + résultat, résultat du détail ≠ centimes', () => {
   const a = lireComptesSci(texte({ report: true }), O);
   assert.equal(a.affectation_lue, false); assert.match(String(a.raison_affectation), /report/);
-  const b = lireComptesSci(texte({ tiN: '11 999' }), O);
+  const b = lireComptesSci(texte({ tiN: '11 871' }), O);
   assert.equal(b.affectation_lue, false); assert.match(String(b.raison_affectation), /capital \+ résultat/);
   const c = lireComptesSci(texte({ eN1: '(1 002)', tiN1: '(2)' }), O);
   assert.equal(c.affectation_lue, false); assert.match(String(c.raison_affectation), /différent du résultat en centimes/);
@@ -188,7 +188,7 @@ test('C2-SCI-A-12 (relecture 1) : affectation non lue : autre ligne, capital cha
   assert.match(raison({ eN: '9 998', tiN: '10 998' }), /différent du résultat en centimes/);
   // valeurs imprimées gardées
   const ok = lireComptesSci(texte(), O);
-  assert.deepEqual(ok.capitaux, { capitaux_n: 10999, capitaux_n1: -1, capital_n: 1000, capital_n1: 1000, resultat_detail_n: 9999, resultat_detail_n1: -1001 });
+  assert.deepEqual(ok.capitaux, { capitaux_n: 10871, capitaux_n1: -1, capital_n: 1000, capital_n1: 1000, resultat_detail_n: 9871, resultat_detail_n1: -1001 });
 });
 
 test('C2-SCI-A-13 (relecture 1) : parts illisibles ou collées à une colonne voisine = refus', () => {

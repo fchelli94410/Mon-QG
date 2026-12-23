@@ -22,7 +22,7 @@ const ENTETE = 'Date'.padEnd(10) + 'Libellé'.padEnd(D - 5 - 10) + 'Débit' + ' 
 const deux = (/** @type {string} */ g, /** @type {string} */ d, /** @type {string} */ c) => col(g, d, D) + ' '.repeat(C - D - c.length) + c;
 
 /** relevé fictif du Crédit Agricole (mise en page « -layout »), avec le détail d'une carte à débit différé */
-function caFictif({ du = '01.01.2025', au = '30.06.2025', ancien = '1 000,00', nouveau = '1 440,00', credit = '500,00', jour = '10.01', prlv = '31.01', achatB = '20,00', total = true, nouveau2 = null } = {}) {
+function caFictif({ du = '01.01.2025', au = '30.06.2025', ancien = '1 000,00', nouveau = '1 440,00', credit = '500,00', jour = '10.01', prlv = '31.01', achatB = '20,00', total = true, nouveau2 = null } = {}) { // inventé
   return [
     'RELEVE DE COMPTE FICTIF',
     ENTETE,
@@ -40,7 +40,7 @@ function caFictif({ du = '01.01.2025', au = '30.06.2025', ancien = '1 000,00', n
   ].join('\n');
 }
 const R1 = caFictif();
-const R2 = caFictif({ du: '01.07.2025', au: '31.12.2025', ancien: '1 440,00', nouveau: '1 880,00', jour: '10.07', prlv: '31.07' });
+const R2 = caFictif({ du: '01.07.2025', au: '31.12.2025', ancien: '1 440,00', nouveau: '1 880,00', jour: '10.07', prlv: '31.07' }); // inventé
 // carte du 2e relevé : 31.07 → achats 12.01 et 20.01 imprimés sans année (rien à juger ici : seule la somme compte)
 
 const COMPTES = [{ id: 'ca-fictif', banque: 'CA', debut: '2025-01-01', fin: null }];

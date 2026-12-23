@@ -19,14 +19,14 @@ const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const SHA = 'b'.repeat(64), SCAN = 'a'.repeat(64), AUTRE = 'f'.repeat(64);
 const AVIS = 'Avis impot 2026 sur revenus 2025.pdf';
 const PIECE = { type: 'piece', nom: AVIS, empreinte: SHA, texte: true, montant_trouve: true };
-const BON = { valeur: 2604, source: PIECE, date: '2026-12-06', methode: 'double lecture' };
+const BON = { valeur: 2837, source: PIECE, date: '2026-12-06', methode: 'double lecture' };
 const avance = () => SOCIETES.perso.groupes.flatMap((g) => g.docs).find((d) => d.id === 'avance');
 const manque = () => ({ periode: '2026', libelle: '2026', etat: 'manque' });
 const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
-/** qg_etat en mémoire, par clé, compte les lectures ; pièces : l'avis (texte : 2 604 et 26 749) et un scan sans texte */
+/** qg_etat en mémoire, par clé, compte les lectures ; pièces : l'avis (texte : 2 837 et 24 784) et un scan sans texte */
 function depot({ delai = 0 } = {}) {
   const etat = new Map([
-    [clePiece(SHA), { noms: [AVIS], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [260400, 2674900], contextes: [{ c: 260400, avant: 'Avance de janvier 2026 : ' }, { c: 2674900, avant: 'Revenu fiscal de référence : ' }] }],
+    [clePiece(SHA), { noms: [AVIS], le: '2026-12-06T09:00:00.000Z', texte: true, montants: [283700, 2478400], contextes: [{ c: 283700, avant: 'Avance de janvier 2026 : ' }, { c: 2478400, avant: 'Revenu fiscal de référence : ' }] }],
     [clePiece(SCAN), { noms: ['Avis scanne 2025.jpg'], le: '2026-12-06T09:00:00.000Z', texte: false, montants: [] }]
   ]);
   const lus = [];
@@ -86,27 +86,27 @@ test('V1 : une note libre n’est jamais une preuve', () => {
 
 test('V1 : noter_chiffre sans source est refusé, rien n’est écrit', async () => {
   const d = depot();
-  assert.match((await noterChiffre({ an: 2025, libelle: 'Avance de janvier', montant: 2604, montant_relu: 2604 }, d.m)).erreur, /sans source refusée/);
+  assert.match((await noterChiffre({ an: 2025, libelle: 'Avance de janvier', montant: 2837, montant_relu: 2837 }, d.m)).erreur, /sans source refusée/);
   assert.equal(d.etat.has('chiffres_connus'), false);
 });
 
 test('2e relecture 1 (GRAVE) : le montant doit figurer dans le texte de la pièce ; deux fois le même faux nombre ne passe pas', async () => {
-  assert.deepEqual(montantsDuTexte('Avance 2 604 € ; 2604,00 ; 2.604 ; 26 749 ; -163 ; 12,5'), [1250, 16300, 260400, 2674900]);
+  assert.deepEqual(montantsDuTexte('Avance 2 837 € ; 2837,00 ; 2.837 ; 24 784 ; -163 ; 12,5'), [1250, 16300, 283700, 2478400]);
   const d = depot();
-  // l'avis dit 2 604 ; Claude tape 2640 deux fois : refusé, rien n'est écrit, la case ne passe pas au vert
-  const faux = await noter(d, { montant: 2640, montant_relu: 2640, empreinte: SHA });
-  assert.match(faux.erreur, /montant 2640 absent du texte de la pièce/);
+  // l'avis dit 2 837 ; Claude tape 2873 deux fois : refusé, rien n'est écrit, la case ne passe pas au vert
+  const faux = await noter(d, { montant: 2873, montant_relu: 2873, empreinte: SHA });
+  assert.match(faux.erreur, /montant 2873 absent du texte de la pièce/);
   assert.equal(d.etat.has('chiffres_connus'), false);
   assert.notEqual(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
-  // le bon montant (écrit 2604 ou « 2 604,00 ») : prouvé
-  const bon = await noter(d, { montant: '2 604,00', montant_relu: 2604, empreinte: SHA });
+  // le bon montant (écrit 2837 ou « 2 837,00 ») : prouvé
+  const bon = await noter(d, { montant: '2 837,00', montant_relu: 2837, empreinte: SHA });
   assert.equal(bon.prouve, true);
   assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres())).etat, 'ok');
 });
 
 test('2e relecture 1 (GRAVE) : scan sans texte : jamais prouvé, décision « illisible, à faire voir à Franck », plus relancé', async () => {
   const d = depot();
-  const r = await noter(d, { montant: 2604, montant_relu: 2604, source: 'Avis scanne 2025.jpg', empreinte: SCAN });
+  const r = await noter(d, { montant: 2837, montant_relu: 2837, source: 'Avis scanne 2025.jpg', empreinte: SCAN });
   assert.equal(r.prouve, false);
   assert.equal(r.decision_proposee, 'illisible, à faire voir à Franck');
   const c = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres()));
@@ -118,13 +118,13 @@ test('2e relecture 1 (GRAVE) : scan sans texte : jamais prouvé, décision « il
 
 test('1re relecture 1 (GRAVE) : empreinte inventée, inconnue ou d’une autre pièce = refusée, rien n’est écrit', async () => {
   const d = depot();
-  const base = { montant: 2604, montant_relu: 2604 };
+  const base = { montant: 2837, montant_relu: 2837 };
   assert.match((await noter(d, { ...base, empreinte: '0'.repeat(64) })).erreur, /empreinte inconnue/);
   assert.match((await noter(d, { ...base, empreinte: 'abc' })).erreur, /illisible/);
   assert.match((await noter(d, { ...base, source: 'Autre avis.pdf', empreinte: SHA })).erreur, /pas de « Autre avis\.pdf »/);
   assert.equal(d.etat.has('chiffres_connus'), false);
   const panne = { etatLire: async (k) => { if (k.startsWith(PREFIXE_PIECE)) throw new Error('Supabase 503'); return {}; }, etatEcrire: async () => { throw new Error('écrit'); } };
-  assert.match((await noterChiffre({ an: 2025, libelle: 'X', montant: 2604, source: AVIS, empreinte: SHA }, panne)).erreur, /pièce illisible/);
+  assert.match((await noterChiffre({ an: 2025, libelle: 'X', montant: 2837, source: AVIS, empreinte: SHA }, panne)).erreur, /pièce illisible/);
 });
 
 test('2e relecture 3 : nom de la pièce comparé sans dossier, extension, accents ni casse ; une pièce garde tous ses noms', async () => {
@@ -133,7 +133,7 @@ test('2e relecture 3 : nom de la pièce comparé sans dossier, extension, accent
   for (const s of ['dossier/Avis d’impôt 2025.pdf', 'Avis d’impôt 2025', 'avis d’impot 2025.PDF', '2026-07 - Avis IR']) assert.equal(raisonEmpreinte(fiche, SHA, s), null, s);
   assert.ok(raisonEmpreinte(fiche, SHA, 'Avis 2024.pdf'));
   const d = depot();
-  await retenirEmpreintesLues({ nom: 'Copie avis.pdf', empreinte: SHA, _texte: true, _montants: [260400] }, d.m);
+  await retenirEmpreintesLues({ nom: 'Copie avis.pdf', empreinte: SHA, _texte: true, _montants: [283700] }, d.m);
   assert.deepEqual(d.etat.get(clePiece(SHA)).noms, [AVIS, 'Copie avis.pdf']);
 });
 
@@ -167,7 +167,7 @@ test('D45 : un caractère nul dans le texte d’un PDF n’empêche plus de gard
 });
 
 test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) ; une lecture en échec n’a pas d’empreinte', async () => {
-  const buf = pdfTexte('Impot sur le revenu 2026 : Avance de janvier : 2 604,00 EUR et revenu fiscal 26 749 EUR');
+  const buf = pdfTexte('Impot sur le revenu 2026 : Avance de janvier : 2 837,00 EUR et revenu fiscal 24 784 EUR');
   const d = depot();
   const r = await avecOneDrive('Avis IR 2026.pdf', 'application/pdf', buf, () => lirePieceJointe('T', { fichier: '31 - Impots/Avis IR 2026.pdf' }, d.m));
   const sha = createHash('sha256').update(buf).digest('hex');
@@ -175,16 +175,16 @@ test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) 
   assert.equal(r._montants, undefined); assert.equal(r._texte, undefined);
   assert.match(r.consigne_chiffres, /empreinte/);
   const gardee = d.etat.get(clePiece(sha));
-  assert.deepEqual({ ...gardee, contextes: undefined }, { noms: ['Avis IR 2026.pdf'], le: gardee.le, fichiers: { X1: '2026-12-01T08:00:00Z' }, texte: true, montants: [260400, 2674900], contextes: undefined, formulaires: [], periodes: [] }, 'l’année 2026 n’est pas un montant ; aucun formulaire de TVA ni période dans le texte');
-  assert.deepEqual(gardee.contextes.find((x) => x.c === 260400), { c: 260400, avant: 'Impot sur le revenu 2026 : Avance de janvier : ' });
-  // la chaîne entière : noter 2604 avec cette empreinte = prouvé ; 2640 = refusé
-  assert.equal((await noter(d, { montant: 2604, montant_relu: 2604, source: 'Avis IR 2026.pdf', empreinte: sha })).prouve, true);
+  assert.deepEqual({ ...gardee, contextes: undefined }, { noms: ['Avis IR 2026.pdf'], le: gardee.le, fichiers: { X1: '2026-12-01T08:00:00Z' }, texte: true, montants: [283700, 2478400], contextes: undefined, formulaires: [], periodes: [] }, 'l’année 2026 n’est pas un montant ; aucun formulaire de TVA ni période dans le texte');
+  assert.deepEqual(gardee.contextes.find((x) => x.c === 283700), { c: 283700, avant: 'Impot sur le revenu 2026 : Avance de janvier : ' });
+  // la chaîne entière : noter 2837 avec cette empreinte = prouvé ; 2873 = refusé
+  assert.equal((await noter(d, { montant: 2837, montant_relu: 2837, source: 'Avis IR 2026.pdf', empreinte: sha })).prouve, true);
   assert.match((await noter(d, { cle: 'avis.rfr', montant: 26794, montant_relu: 26794, source: 'Avis IR 2026.pdf', empreinte: sha })).erreur, /absent/);
   // format illisible : erreur, aucune empreinte, rien gardé
   const d2 = depot();
-  const e = /** @type {any} */ (await avecOneDrive('note.txt', 'text/plain', Buffer.from('2604'), () => lireFichierOneDrive('T', 'note.txt')));
+  const e = /** @type {any} */ (await avecOneDrive('note.txt', 'text/plain', Buffer.from('2837'), () => lireFichierOneDrive('T', 'note.txt')));
   assert.ok(e.erreur); assert.equal(e.empreinte, undefined);
-  const e2 = await avecOneDrive('note.txt', 'text/plain', Buffer.from('2604'), () => lirePieceJointe('T', { fichier: 'note.txt' }, d2.m));
+  const e2 = await avecOneDrive('note.txt', 'text/plain', Buffer.from('2837'), () => lirePieceJointe('T', { fichier: 'note.txt' }, d2.m));
   assert.ok(e2.erreur);
   assert.equal([...d2.etat.keys()].filter((k) => k.startsWith(PREFIXE_PIECE)).length, 2, 'rien de plus que les 2 pièces de départ');
   assert.deepEqual(empreintesDe({ lus: [{ nom: 'b.pdf', erreur: 'illisible', empreinte: AUTRE }] }), []);
@@ -192,36 +192,36 @@ test('1re relecture 1 : lire_piece_jointe garde la pièce lue (texte, montants) 
 
 test('2e relecture 8 : noter_chiffre ne lit que la clé de la pièce utile (pas un gros registre)', async () => {
   const d = depot();
-  await noter(d, { montant: 2604, montant_relu: 2604, empreinte: SHA });
+  await noter(d, { montant: 2837, montant_relu: 2837, empreinte: SHA });
   assert.deepEqual(d.lus.filter((k) => k.startsWith(PREFIXE_PIECE)), [clePiece(SHA)]);
   assert.equal(d.lus.includes('empreintes_lues'), false);
 });
 
 test('V1 : une note libre ne fait passer aucune case en vert ; une note prouvée (pièce, relue, montant dans le texte) oui', async () => {
   const d = depot();
-  const libre = await noter(d, { montant: 2604, montant_relu: 2604 });
+  const libre = await noter(d, { montant: 2837, montant_relu: 2837 });
   assert.equal(libre.prouve, false); assert.match(libre.consigne, /empreinte/);
   const gris = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres()));
   assert.equal(gris.etat, 'a_verifier'); assert.equal(gris.aDemander, undefined);
-  const ancienne = { annee2025: [{ cle: 'avis.avance', libelle: 'Avance', montant: 2604, source: 'x', date: '2026-12-01', relu: true, preuve: { type: 'piece', nom: 'x', empreinte: SHA }, methode: 'double lecture' }] };
+  const ancienne = { annee2025: [{ cle: 'avis.avance', libelle: 'Avance', montant: 2837, source: 'x', date: '2026-12-01', relu: true, preuve: { type: 'piece', nom: 'x', empreinte: SHA }, methode: 'double lecture' }] };
   assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, ancienne)).etat, 'a_verifier', 'preuve d’avant (sans montant trouvé) : non vérifié');
   const d2 = depot();
-  const seule = await noter(d2, { montant: 2604, empreinte: SHA });
+  const seule = await noter(d2, { montant: 2837, empreinte: SHA });
   assert.equal(seule.prouve, false); assert.match(seule.consigne, /montant_relu.*empreinte/);
-  assert.equal((await noter(d2, { montant: 2604, montant_relu: 2604, empreinte: SHA })).prouve, true);
+  assert.equal((await noter(d2, { montant: 2837, montant_relu: 2837, empreinte: SHA })).prouve, true);
 });
 
 test('1re relecture 2 et 2e relecture 4 : perso.json part « non vérifié » ; une preuve contraire passe la case « à revérifier » avec les deux valeurs', () => {
-  const p = { annee2025: { avis: { avance: 2604 } } };
+  const p = { annee2025: { avis: { avance: 2837 } } };
   assert.equal(valeurConnue(avance(), 2026, p).prouve, false);
   assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, p).etat, 'a_verifier');
   const note = (montant, relu = true) => ({ cle: 'avis.avance', libelle: 'Avance', montant, source: AVIS, date: '2026-12-06', relu, preuve: PIECE, methode: 'double lecture' });
-  const contraire = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, { annee2025: { ...p.annee2025, notes: [note(2640)] } });
+  const contraire = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, { annee2025: { ...p.annee2025, notes: [note(2873)] } });
   assert.equal(contraire.etat, 'a_reverifier');
-  assert.equal(contraire.connu.montant, 2640, 'la valeur prouvée est montrée');
-  assert.match(contraire.motif, /perso\.json dit 2604 €, la pièce dit 2640 €/);
-  assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, { annee2025: { ...p.annee2025, notes: [note(2604, false)] } }).etat, 'a_verifier', 'non relue');
-  assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, { annee2025: { ...p.annee2025, notes: [note(2604)] } }).etat, 'ok');
+  assert.equal(contraire.connu.montant, 2873, 'la valeur prouvée est montrée');
+  assert.match(contraire.motif, /perso\.json dit 2837 €, la pièce dit 2873 €/);
+  assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, { annee2025: { ...p.annee2025, notes: [note(2837, false)] } }).etat, 'a_verifier', 'non relue');
+  assert.equal(marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, { annee2025: { ...p.annee2025, notes: [note(2837)] } }).etat, 'ok');
   for (const soc of Object.values(SOCIETES)) for (const g of /** @type {any} */ (soc).groupes) for (const doc of g.docs.filter((x) => x.connu)) {
     for (const an of [2022, 2023, 2024, 2025, 2026]) { const v = valeurConnue(doc, an); if (v) assert.equal(v.prouve, false, `${doc.id} ${an}`); }
   }
@@ -229,45 +229,45 @@ test('1re relecture 2 et 2e relecture 4 : perso.json part « non vérifié » ; 
 
 test('2e relecture 7 : une écriture non prouvée ne remplace jamais une valeur prouvée', async () => {
   const d = depot();
-  await noter(d, { montant: 2604, montant_relu: 2604, empreinte: SHA });
+  await noter(d, { montant: 2837, montant_relu: 2837, empreinte: SHA });
   // même montant sans empreinte : preuve gardée
-  assert.equal((await noter(d, { montant: 2604 })).prouve, true);
+  assert.equal((await noter(d, { montant: 2837 })).prouve, true);
   assert.equal(d.chiffres().annee2025[0].preuve.empreinte, SHA);
   // autre montant sans preuve : refusé, la valeur prouvée reste
   const r = await noter(d, { montant: 2700, montant_relu: 2700 });
-  assert.match(r.erreur, /valeur prouvée 2604 €/);
-  assert.equal(d.chiffres().annee2025[0].montant, 2604);
+  assert.match(r.erreur, /valeur prouvée 2837 €/);
+  assert.equal(d.chiffres().annee2025[0].montant, 2837);
   // pur : la valeur prouvée est gardée et le conflit noté → « à revérifier »
   const n = noterChiffreDans(d.chiffres(), { an: 2025, cle: 'avis.avance', libelle: 'Avance', montant: 2700, source: 'x', relu: true }, '2026-12-07');
-  assert.equal(n.annee2025[0].montant, 2604); assert.equal(n.annee2025[0].conflit.montant, 2700);
+  assert.equal(n.annee2025[0].montant, 2837); assert.equal(n.annee2025[0].conflit.montant, 2700);
   const c = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, n));
-  assert.equal(c.etat, 'a_reverifier'); assert.match(c.motif, /valeur prouvée 2604 €.*2700 € sans preuve/);
+  assert.equal(c.etat, 'a_reverifier'); assert.match(c.motif, /valeur prouvée 2837 €.*2700 € sans preuve/);
   // 3e relecture 3 : une autre pièce prouvée d'un autre montant ne remplace plus en silence : conflit (tests/verite-3.test.js)
 });
 
 test('1re relecture 3 : une relecture sans empreinte garde la preuve du même montant ; consignes avec l’empreinte', async () => {
   const d = depot();
-  await noter(d, { montant: 2604, montant_relu: 2604, empreinte: SHA });
-  assert.equal((await noter(d, { montant: 2604, montant_relu: 2604 })).prouve, true);
+  await noter(d, { montant: 2837, montant_relu: 2837, empreinte: SHA });
+  assert.equal((await noter(d, { montant: 2837, montant_relu: 2837 })).prouve, true);
   assert.equal(d.chiffres().annee2025.length, 1);
   assert.match(CONSIGNE_RELIRE, /empreinte/);
   assert.match(avecConsigneChiffres({ type: 'Avis d’impôt sur le revenu' }).consigne_chiffres, /empreinte/);
-  assert.match((await noter(depot(), { montant: 2604 })).consigne, /empreinte/);
+  assert.match((await noter(depot(), { montant: 2837 })).consigne, /empreinte/);
 });
 
 test('1re relecture 4 et 2e relecture 5 : relance tant qu’un chiffre de l’avis (perso.json compris) n’est pas prouvé', () => {
-  const notes = { annee2025: [{ libelle: 'RFR', montant: 26749, source: 'avis 2026', relu: true }] };
-  assert.deepEqual(chiffresARelire(notes), [{ an: 2025, libelle: 'RFR', montant: 26749, source: 'avis 2026' }]);
+  const notes = { annee2025: [{ libelle: 'RFR', montant: 24784, source: 'avis 2026', relu: true }] };
+  assert.deepEqual(chiffresARelire(notes), [{ an: 2025, libelle: 'RFR', montant: 24784, source: 'avis 2026' }]);
   const prouvee = (montant, cle = 'avis.rfr') => ({ cle, libelle: 'x', montant, source: AVIS, date: '2026-12-06', relu: true, preuve: PIECE, methode: 'double lecture' });
-  assert.deepEqual(chiffresARelire({ annee2025: [prouvee(26749)] }), []);
+  assert.deepEqual(chiffresARelire({ annee2025: [prouvee(24784)] }), []);
   // perso.json : listé tant que pas prouvé par une note du même montant
-  const perso = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }], avis: { rfr: 26749, tmi: 11, rembourseLe: '2026-07-24' } } };
-  assert.deepEqual(chiffresARelire({}, perso).map((c) => [c.libelle, c.montant, c.source]), [['Revenus de gérant (case 1GB)', 27655, 'config/perso.json'], ['Revenu fiscal de référence', 26749, 'config/perso.json']]);
-  assert.deepEqual(chiffresARelire({ annee2025: [prouvee(26749)] }, perso).map((c) => c.montant), [27655]);
+  const perso = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }], avis: { rfr: 24784, tmi: 11, rembourseLe: '2026-07-24' } } };
+  assert.deepEqual(chiffresARelire({}, perso).map((c) => [c.libelle, c.montant, c.source]), [['Revenus de gérant (case 1GB)', 28765, 'config/perso.json'], ['Revenu fiscal de référence', 24784, 'config/perso.json']]);
+  assert.deepEqual(chiffresARelire({ annee2025: [prouvee(24784)] }, perso).map((c) => c.montant), [28765]);
   // avis : relancé tant qu'un seul chiffre de l'année n'est pas prouvé
   const f = [{ nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D }];
-  assert.equal(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(26749)] } })[0].raison, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce');
-  assert.deepEqual(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(26749), { ...prouvee(27655, null), cle: undefined, libelle: 'Salaires case 1GB' }] } }), []);
+  assert.equal(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(24784)] } })[0].raison, 'chiffres non vérifiés : à relire avec l’empreinte de la pièce');
+  assert.deepEqual(impotsNonLus(f, { annee2025: { ...perso.annee2025, notes: [prouvee(24784), { ...prouvee(28765, null), cle: undefined, libelle: 'Salaires case 1GB' }] } }), []);
   assert.equal(impotsNonLus(f, {})[0].raison, 'jamais lu');
 });
 

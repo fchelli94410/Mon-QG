@@ -5,7 +5,7 @@ import { testVraisSocietes } from './aide-reglages-prives.js';
 const { etatChelsy, estimerAnnee, impotSocietes } = await import('../api/_chelsy.js');
 const { BASE, fusion } = await import('../api/_commun.js');
 
-testVraisSocietes('bilan 2025 : charges et produits redonnent le bénéfice (4 349 €) et le résultat fiscal (−226 €)', () => {
+testVraisSocietes('bilan 2025 : charges et produits redonnent le bénéfice et le résultat fiscal', () => {
   const e = etatChelsy();
   assert.ok(e.anClos.controleOk);
   assert.ok(e.anClos.controleFiscal);

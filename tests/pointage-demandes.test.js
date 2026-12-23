@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { valeurConnue, demandeDe, marquerConnuEtDemande, texteEcrit } from '../api/_gestion.js';
 import { testVraisPerso } from './aide-reglages-prives.js';
 
-const perso = { annee2025: { sources: ['Declaration revenus 2025.pdf'], revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
+const perso = { annee2025: { sources: ['Declaration revenus 2025.pdf'], revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 28765 }, { libelle: 'CSG déductible', montant: -163 }] } };
 const gerant = { id: 'gerant', mots: /2042.?c.?pro|revenus? (de|du) g[ée]rant/i, connu: '1GB' };
 const greffe = { id: 'greffe', mots: /r[ée]c[ée]piss[ée]|d[ée]p[ôo]t des comptes/i };
 const manque = { periode: '2025', libelle: 'exercice 2025', etat: 'manque' };
@@ -13,19 +13,19 @@ const fci = /\bfci\b|chrisland/;
 // 06/12 (V1) : chiffre prouvé = noté, relu et rattaché à la pièce lue (empreinte)
 const PREUVE = { type: 'piece', nom: 'Declaration revenus 2025.pdf', empreinte: 'd'.repeat(64), lu_le: '2026-12-06', texte: true, montant_trouve: true };
 test('info déjà connue (1GB dans la déclaration) : jamais demandée ; verte seulement une fois prouvée (V1)', () => {
-  assert.equal(valeurConnue(gerant, 2025, perso).montant, 27655);
+  assert.equal(valeurConnue(gerant, 2025, perso).montant, 28765);
   const gris = marquerConnuEtDemande(gerant, manque, 2025, [], fci, perso);
   assert.equal(gris.etat, 'a_verifier', 'perso.json seul : non vérifié');
   assert.equal(gris.aDemander, undefined);
-  assert.match(gris.motif, /27655/);
-  const note = { libelle: 'Revenus de gérant (case 1GB)', montant: 27655, source: 'Declaration revenus 2025.pdf', date: '2026-12-06', relu: true, preuve: PREUVE, methode: 'double lecture' };
+  assert.match(gris.motif, /28765/);
+  const note = { libelle: 'Revenus de gérant (case 1GB)', montant: 28765, source: 'Declaration revenus 2025.pdf', date: '2026-12-06', relu: true, preuve: PREUVE, methode: 'double lecture' };
   const autre = { ...note, montant: 27000 };
   const contraire = marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [autre] } });
   assert.equal(contraire.etat, 'a_reverifier', 'preuve d’un autre montant : rouge, deux valeurs');
-  assert.match(contraire.motif, /perso\.json dit 27655 €, la pièce dit 27000 €/);
+  assert.match(contraire.motif, /perso\.json dit 28765 €, la pièce dit 27000 €/);
   const c = marquerConnuEtDemande(gerant, manque, 2025, [], fci, { annee2025: { ...perso.annee2025, notes: [note] } });
   assert.equal(c.etat, 'ok');
-  assert.match(c.fichiers[0].nom, /27655/);
+  assert.match(c.fichiers[0].nom, /28765/);
   assert.equal(valeurConnue(gerant, 2024, perso), null);
   assert.equal(valeurConnue(greffe, 2025, perso), null);
 });

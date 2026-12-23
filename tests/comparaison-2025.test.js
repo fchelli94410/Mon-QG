@@ -46,7 +46,7 @@ testVraisSocietes('FCI 2025 : chaque ligne du bilan saisi = comptes du grand liv
   }
   const classes67 = Object.keys(s).filter((n) => /^[67]/.test(n)).sort();
   assert.deepEqual([...vus].sort(), classes67, 'chaque compte de charge et de produit est dans une ligne, une seule fois');
-  // résultat exact du grand livre (centimes) : perte de 41 422 € une fois arrondie, comme le bilan
+  // résultat exact du grand livre (centimes) : perte de 36 655 € une fois arrondie, comme le bilan
   const exact = classes67.reduce((t, n) => t - cts(s[n]), 0);
   assert.equal(Math.round(exact / 100), a.resultat);
 });

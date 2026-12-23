@@ -16,9 +16,9 @@ test('sans liasse LMNP ni chiffre fourni : tout ce qui est lu est posé, le rest
 });
 
 test('liasse et registre LMNP (centimes) : 5NA, 5NY et déficits placés par année d’origine (5GD = 2019 en 2026)', () => {
-  const p = casesPreparees({ an: 2026, annee: ANNEE, lmnp: { d2042: { '5NA': 0, '5NY': 123456 }, debut: [{ an: 2019, montant: 1421900 }, { an: 2020, montant: 771800 }, { an: 2012, montant: 100 }], source: 'liasse' } });
+  const p = casesPreparees({ an: 2026, annee: ANNEE, lmnp: { d2042: { '5NA': 0, '5NY': 123456 }, debut: [{ an: 2019, montant: 1340800 }, { an: 2020, montant: 825400 }, { an: 2012, montant: 100 }], source: 'liasse' } });
   assert.equal(p.cases['5NA'], 0); assert.equal(p.cases['5NY'], 1235);
-  assert.equal(p.cases['5GD'], 14219); assert.equal(p.cases['5GE'], 7718); assert.equal(p.cases['5GF'], undefined);
+  assert.equal(p.cases['5GD'], 13408); assert.equal(p.cases['5GE'], 8254); assert.equal(p.cases['5GF'], undefined);
   assert.match(p.sources['5GD'], /déficit de 2019.*à vérifier sur la 2042 C PRO des revenus 2026/);
   assert.ok(p.manquants.some((m) => m.case === '5GA-5GJ' && /2012/.test(m.texte)), 'année hors des 10 cases signalée');
   assert.ok(!p.manquants.some((m) => m.case === '5NA'));

@@ -60,7 +60,7 @@ testD('D422 : comptaTenue rend les factures émises lues de l’année (numéro,
 });
 
 test('D422 : compte touché seulement par l’extourne de l’an dernier : dit comme tel (facture attendue non lue)', () => {
-  const r = revisionSociete({ an: 2026, lignes: [{ compte: '622601', debit: 0, credit: 105700, journal: 'EXT' }] });
+  const r = revisionSociete({ an: 2026, lignes: [{ compte: '622601', debit: 0, credit: 117200, journal: 'EXT' }] });
   assert.equal(r.length, 1); assert.match(r[0].detail, /extourne/);
 });
 
@@ -77,7 +77,7 @@ testD('D422 : vrais relevés FCI 2026 : révision figée (3 comptes touchés seu
 });
 
 test('D422 relecture : 409 (avances), 419 (avoirs à établir) et 699 jamais « sens anormal »', () => {
-  assert.deepEqual(revisionSociete({ an: 2026, lignes: [L('409100', 500), L('419800', 0, 172800), L('699500', 0, 100)] }), []);
+  assert.deepEqual(revisionSociete({ an: 2026, lignes: [L('409100', 500), L('419800', 0, 191600), L('699500', 0, 100)] }), []);
 });
 
 test('D422 relecture : le journal public du robot ne porte ni texte de raison ni corps de réponse (D104)', () => {

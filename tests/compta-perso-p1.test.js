@@ -66,8 +66,8 @@ test('P1-5 : accueil perso : contenu gardé + « Prochaines échéances » lues 
   assert.match(h, /En un coup d’œil/);
   assert.match(h, /Impôt sur le revenu/);
   assert.match(h, /Impôt non reçu : à vérifier/, 'impôt absent : « à vérifier », jamais un chiffre deviné');
-  const lu = V.accueil({ id: 'perso', type: 'foyer' }, { ...d, _photo: { ...d._photo, impot: { an: 2025, statut: 'lu', montant: 1203, source: 'Avis impot.pdf', aVerifier: [{ texte: 'Avis corrigé attendu', detail: 'corrective' }], corrige: { montant: 0, source: 'recalcul' } } } }, ui);
-  assert.match(lu, /1 203 €/);
+  const lu = V.accueil({ id: 'perso', type: 'foyer' }, { ...d, _photo: { ...d._photo, impot: { an: 2025, statut: 'lu', montant: 1143, source: 'Avis impot.pdf', aVerifier: [{ texte: 'Avis corrigé attendu', detail: 'corrective' }], corrige: { montant: 0, source: 'recalcul' } } } }, ui);
+  assert.match(lu, /1 143 €/);
   assert.match(lu, /lu sur l’avis d’impôt · revenus 2025/);
   assert.match(lu, /Avis corrigé attendu/);
   const est = V.accueil({ id: 'perso', type: 'foyer' }, { ...d, _photo: { ...d._photo, impot: { an: 2026, statut: 'estime', montant: 865, detail: { impot: 0, prelevementsSociaux: 865, revenuImposable: 10688 }, source: 'estimation', aVerifier: [] } } }, ui);

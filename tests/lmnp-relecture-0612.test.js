@@ -137,10 +137,10 @@ test('L9 : pièce remplacée d’un composant (petit montant) = pas d’alerte ;
 
 // ---------- L10 ----------
 test('L10 : même recette au centime près (0,01 €) ; 0,02 € d’écart = deux recettes', () => {
-  const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Montant: 23787, 'Compté': 'Oui', Remarque: '' };
-  assert.equal(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 23787.01 }]).length, 1);
-  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 23787.02 }]), []);
-  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '23 787,90' }]), []);
+  const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Montant: 25004, 'Compté': 'Oui', Remarque: '' };
+  assert.equal(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 25004.01 }]).length, 1);
+  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 25004.02 }]), []);
+  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '25 004,90' }]), []);
 });
 
 // ---------- L15 : rendu réel de l'onglet Chiffres ----------

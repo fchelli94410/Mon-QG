@@ -19,8 +19,8 @@ const BL = { 218: 1200000, 242: 300000, 244: 80000, 254: 400000, 294: 150000, 23
 
 test('seuil unique lu dans la configuration (20 % et 500 €)', () => {
   assert.deepEqual({ pourcent: SEUILS.pourcent, euros: SEUILS.euros }, { pourcent: 0.2, euros: 500 });
-  assert.equal(ecartNotable(14096, 12000), false, '+2 096 € mais +17,5 %');
-  assert.equal(ecartNotable(14096, 11000), true);
+  assert.equal(ecartNotable(13285, 12000), false, '+1 285 € mais +10,7 %');
+  assert.equal(ecartNotable(13285, 11000), true);
   assert.equal(ecartNotable(600, 300), false, '+100 % mais 300 €');
 });
 
@@ -38,7 +38,7 @@ test('poste disparu : détecté', () => {
 });
 
 test('poste nouveau : détecté', () => {
-  assert.deepEqual(comparerAnnees({ ...N1, 'Créance douteuse': 19575 }, N1, []).map((x) => [x.poste, x.type, x.pct]), [['Créance douteuse', 'nouveau', null]]);
+  assert.deepEqual(comparerAnnees({ ...N1, 'Créance douteuse': 17462 }, N1, []).map((x) => [x.poste, x.type, x.pct]), [['Créance douteuse', 'nouveau', null]]);
 });
 
 test('petit écart ignoré : moins de 500 € (même à +100 %), ou moins de 20 %', () => {

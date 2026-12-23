@@ -20,7 +20,7 @@ export const INCIDENTS = [
   { incident: 'Attente restée ouverte alors que tout était reçu (autre fil) / question déjà réglée montrée', fichier: 'tests/fermeture-auto.test.js', nom: 'cas Fideliance' },
   { incident: 'Questions déjà réglées qui revenaient (Binance, Pinel, Sombrail, mails sans rapport)', fichier: 'tests/reglees.test.js', nom: '' },
   { incident: '9 cases « reçu » sans preuve', fichier: 'tests/autocontrole.test.js', nom: 'recu_sans_preuve' },
-  { incident: 'Fideliance 1 032 € déduits deux fois (provision 408100)', fichier: 'tests/controles.test.js', nom: 'provisionsRededuites' },
+  { incident: 'Fideliance 1 128 € déduits deux fois (provision 408100)', fichier: 'tests/controles.test.js', nom: 'provisionsRededuites' },
   { incident: 'Cleerz 1 084,64 € possible doublon', fichier: 'tests/controles.test.js', nom: 'doublon possible détecté' },
   { incident: 'Écart d’arrondi de 0,02 € non tracé (prêt 2512920)', fichier: 'tests/garde-fous.test.js', nom: 'zéro écart' },
   { incident: 'Code en double (code/ et code/pb/)', fichier: 'tests/garde-fous.test.js', nom: 'aucun fichier de code en double' },
