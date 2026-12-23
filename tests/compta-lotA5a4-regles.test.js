@@ -30,7 +30,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 const raisons = (/** @type {any} */ r, /** @type {string} */ cle) => par(r, cle).raisons;
 
 test('A-5a-4 (1) : version et config sourcée de la contrepartie 108', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-19'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-20'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   const c = CFG.contrepartie_exploitant;
   assert.ok(c && c.actif === true, 'règle activée en config');
   assert.deepEqual(c.comptes_banque, ['512']);
@@ -178,7 +178,7 @@ test('A-5a-4 (3) : comptes rendus complets jusqu\'au dernier compte rendu chaîn
   for (const c of [undefined, { biens: ['bx'], declarations: {} }, { biens: ['bx'], declarations: { bx: { sans_gerant: { source: '' } } } }]) {
     const x = comptesRendusJusquau({}, [], AN, c); assert.equal(x.sans_gerant, false); assert.equal(x.date, null); assert.ok(x.raison);
   }
-  const sans = comptesRendusJusquau({}, [], AN, { biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'mandat résilié (pièce inventée)', lu_le: '2026-12-22' } } } });
+  const sans = comptesRendusJusquau({}, [], AN, { biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'mandat résilié (pièce inventée)', lu_le: '2026-12-22', exercice: AN } } } });
   assert.equal(sans.sans_gerant, true); assert.equal(sans.date, null);
 });
 
@@ -211,14 +211,14 @@ test('A-5a-4 : finLmnpBase lit les relevés et les comptes rendus dans les jeux 
   const fx = { jeuActif: async (/** @type {string} */ robot, /** @type {number} */ an) => (an !== AN ? null : robot === 'releves' ? { cle: 'jr', valeur: releves }
     : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: jeuDe(G.find((/** @type {any} */ s) => s.id === robot)) } : null), faitsDuDoc: async () => [] };
   // M1 : chaque bien inventé déclaré (bx : comptes rendus des sources de la config ; by : sans gérant, source inventée)
-  const declarationsGerants = { bx: { sources: G.map((/** @type {any} */ s) => s.id) }, by: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } };
+  const declarationsGerants = { bx: { sources: G.map((/** @type {any} */ s) => s.id) }, by: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22', exercice: AN } } };
   const base = { fx, an: AN, fec, lignes, pieces, liens, precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {}, biensLmnp: biens, quotePartLmnp: [], declarationsGerants };
   const f = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ ...base, relevesCompletsJusquau: '2026-12-31', comptesRendusCompletsJusquau: '2026-12-31', sansGerant: true, ouverture: ouvPreuve() })));
   assert.ok(!f.acquisitions.erreur, f.acquisitions.erreur);
   // lot A-5a-5, gardé au lot A-5a-5c : plafonné au 31/12 (aucun jeu N+1 lu)
   assert.equal(f.acquisitions.completude.releves, '2025-12-31', 'lu dans le jeu « releves », jamais l\'appelant');
   assert.equal(f.acquisitions.completude.comptes_rendus, `${AN}-12-31`);
-  assert.ok(f.acquisitions.raisons.includes('releves-incomplets') && f.acquisitions.raisons.includes('comptes-rendus-incomplets'), 'avant le 31/12 + 60 j : toujours à prouver');
+  assert.ok(!f.acquisitions.raisons.includes('releves-incomplets') && !f.acquisitions.raisons.includes('comptes-rendus-incomplets'), 'lot A23c : complets au 31/12 exigé');
   assert.ok(f.acquisitions.raisons.includes('fec-non-complet'));
   assert.equal(f.acquisitions.journal_ouverture.statut, f.ouverture.statut, 'ouverture calculée ici, jamais reçue');
   assert.deepEqual(f.acquisitions.controle, []);

@@ -526,6 +526,7 @@
   "compta/preuves/a-valider.js": "moteur",
   "compta/preuves/acquisitions-biens.js": "moteur",
   "compta/preuves/acquisitions-outils.js": "moteur",
+  "compta/preuves/acquisitions-fenetre.js": "moteur",
   "compta/preuves/acquisitions-paiement.js": "moteur",
   "compta/preuves/acquisitions-preuves.js": "moteur",
   "compta/preuves/acquisitions.js": "moteur",

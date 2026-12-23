@@ -84,9 +84,10 @@ function finSource(v, f, an) {
   return dernier ? finDeMois(an, dernier) : null;
 }
 
-/** déclaration « sans gérant » lisible : source écrite et date de lecture réelle (M1) @param {any} d */
-const sansGerantLu = (d) => !!d && typeof d === 'object' && !!d.sans_gerant && typeof d.sans_gerant.source === 'string' && d.sans_gerant.source.trim() !== ''
-  && dateOk(d.sans_gerant.lu_le);
+/** déclaration « sans gérant » lisible : source écrite, date de lecture réelle (M1) et exercice déclaré = celui jugé (lot A23c : une
+ * déclaration ne vaut que pour son exercice) @param {any} d @param {number} an */
+const sansGerantLu = (d, an) => !!d && typeof d === 'object' && !!d.sans_gerant && typeof d.sans_gerant.source === 'string' && d.sans_gerant.source.trim() !== ''
+  && dateOk(d.sans_gerant.lu_le) && Number.isSafeInteger(an) && d.sans_gerant.exercice === an;
 
 /**
  * Comptes rendus des gérants complets jusqu'à quelle date : chaque bien de la couverture est déclaré (sources de ses comptes rendus, ou
@@ -110,7 +111,7 @@ export function comptesRendusJusquau(jeux, sources, an, couverture) {
   for (const b of bs) {
     const d = Object.prototype.hasOwnProperty.call(decl, b) ? decl[b] : null;
     if (d && Array.isArray(d.sources) && d.sources.length && d.sources.every((x) => typeof x === 'string' && x)) { parBien[b] = 'sources'; for (const x of d.sources) exigees.add(x); }
-    else if (sansGerantLu(d)) parBien[b] = 'sans-gerant';
+    else if (sansGerantLu(d, an)) parBien[b] = 'sans-gerant';
     else { parBien[b] = 'non-declare'; manque.push(b); }
   }
   /** @type {Record<string, string | null>} */ const par = Object.fromEntries([...exigees].map((id) => { const s = ss.find((y) => y.id === id); return [id, s ? finSource((jeux || {})[id], s.faits, an) : null]; }));

@@ -40,7 +40,7 @@ function remboursements(a, facture, payees, c) {
   /** @type {any[]} */ const superieurs = [], libres = [];
   let illisibles = 0;
   for (const b of lignes) {
-    if (!b || !porte(b.date)) continue;
+    if (!b || !(porte(b.date) || (b.date_achat != null && porte(b.date_achat)))) continue;
     const m = o.montantLu(b.montant);
     if (m != null && m <= 0) continue;
     if (lie(b.libelle, m)) raisons.add(R('remboursement-lie'));
@@ -70,23 +70,10 @@ function remboursements(a, facture, payees, c) {
   return { raisons, superieurs, libres, illisibles };
 }
 
-/** comptes rendus prouvés complets jusqu'au 31/12 : ceux d'un gérant (source), ou de tous les gérants déclarés du bien (sans gérant
- * déclaré et sourcé : rien à attendre) ; sans le détail par source, la date globale @param {any} c @param {{ source?: any, bien?: any }} de */
-function comptesRendus(c, { source, bien }) {
-  const fin = `${c.an}-12-31`, d = c.crDetail, ok = (/** @type {any} */ x) => typeof x === 'string' && c.o.dateOk(x) && x >= fin;
-  if (!d) return (source === undefined && c.sansGerant === true) || ok(c.crJusquau);
-  const par = d.par_source || {}, lu = (/** @type {any} */ s) => Object.prototype.hasOwnProperty.call(par, s) && ok(par[s]);
-  if (source !== undefined) return lu(source);
-  const etat = (d.par_bien || {})[bien];
-  if (etat === 'sans-gerant') return true;
-  const ss = ((c.declarations || {})[bien] || {}).sources;
-  return etat === 'sources' && Array.isArray(ss) && ss.length > 0 && ss.every(lu);
-}
-
 /** compte suivi de l'entité d'une ligne de banque : son id, ou le nom de banque imprimé quand le jeu « releves » le donne à UN seul
  * compte et que les lignes reçues sont bien celles du jeu (banqueDuJeu : somme des lignes = écart des soldes) ; jamais le nom seul,
  * partagé par plusieurs entités @param {any} c @returns {(y: any) => boolean} */
-function lecteurCompte(c) {
+export function lecteurCompte(c) {
   const cs = c.releves && Array.isArray(c.releves.comptes) ? c.releves.comptes : [], duJeu = cs.length > 0 && banqueDuJeu(c.releves, c.lignes);
   return (y) => { if (typeof y.compte !== 'string') return false; if (c.BANQUES.has(y.compte)) return true;
     const xs = duJeu ? cs.filter((/** @type {any} */ x) => x.banque === y.compte) : [];
@@ -97,7 +84,7 @@ function lecteurCompte(c) {
  * Verdict de paiement d'un achat ; complète a.raisons (seul durcissement) et rend { statut, raisons, familles, reserves }.
  * @param {any} a acquisition évaluée, filet « ligne réutilisée » passé
  * @param {any} c contexte : an, cfg, F, B, BANQUES, pieceDe, ligneDe, lignes, lignesGerant, pieces, illisible, relevesJusquau, crJusquau,
- *   sansGerant, crDetail, declarations, releves (jeu), o (outils d'acquisitions.js)
+ *   sansGerant, releves (jeu), o (outils d'acquisitions.js) ; a.fenetre : résultat de fenetreAchat (acquisitions-fenetre.js), absente = bloquée
  */
 export function paiementAchat(a, c) {
   if (a.source !== 'fec' || !(a.montant > 0)) return null;
@@ -114,6 +101,11 @@ export function paiementAchat(a, c) {
   for (const r of [R('releves-incomplets'), R('comptes-rendus-incomplets'), R('avoir-vendeur-inconnu')]) rs.delete(r);
   const jusquau = c.relevesJusquau, apres = `${c.an}-12-31`;
   if (!(typeof jusquau === 'string' && c.o.dateOk(jusquau) && jusquau >= apres)) rs.add(R('releves-incomplets'));
+  // lot A23c : fenêtre de l'achat (même fonction que les raisons de l'achat) ; comptes rendus : la date GLOBALE de tous les gérants
+  // de l'entité au 31/12 (ou aucun gérant), jamais lue par bien ni par payeur
+  if (!a.fenetre || a.fenetre.raison !== null) rs.add(R('releves-incomplets'));
+  const cr = c.crJusquau;
+  if (c.sansGerant !== true && !(typeof cr === 'string' && c.o.dateOk(cr) && cr >= apres)) rs.add(R('comptes-rendus-incomplets'));
   if (ids.length) {
     // ligne de banque sans bien écrit : acceptée si la facture nomme le bien de l'achat ; un autre bien, ou un bien non reconnu, bloque
     const vide = (/** @type {any} */ y) => y.bien == null || y.bien === '';
@@ -121,9 +113,7 @@ export function paiementAchat(a, c) {
       rs.delete(R('paiement-autre-bien')); reserves.push({ code: R('bien-non-ecrit-en-banque') });
     }
     if (!ys.every(lecteurCompte(c))) rs.add(R('paiement-compte-non-suivi'));
-    if (!comptesRendus(c, { bien: a.bien })) reserves.push({ code: R('comptes-rendus-du-bien-incomplets') });
   } else if (gerant) {
-    if (!comptesRendus(c, { source: gerant })) rs.add(R('comptes-rendus-incomplets'));
     // un fait d'un autre gérant que celui du lien ne paie pas cet achat
     if (c.lignesGerant.some((/** @type {any} */ g) => g && a.paiement.faits.includes(g.fait) && typeof g.source === 'string' && g.source !== gerant)) rs.add(R('paiement-gerant-different'));
     reserves.push({ code: R('avance-ou-retenue-non-tranchee') });

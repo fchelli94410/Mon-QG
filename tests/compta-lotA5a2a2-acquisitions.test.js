@@ -377,7 +377,7 @@ test('A-5a-2a2b relecture (FAIBLE) : 2e facture illisible du même vendeur ; avo
     assert.equal(a.statut, 'a-prouver', JSON.stringify(x)); assert.ok(a.raisons.includes('facture-similaire-illisible'), `${JSON.stringify(x)} ${a.raisons}`);
   }
   const av = { cle: 'pa', domaine: 'lmnp', type: 'avoir', vendeur: 'ZORGLUB RENO', date: '2026-01-30', montant: -10000, montant_verifie: true, bien: 'by' }; // inventé
-  const dec = dates('2025-11-25', '2025-11-25', '2025-11-28');
+  const dec = dates('2025-10-25', '2025-10-25', '2025-10-28'); // lot A23c : fenêtre close au 31/12 (fin le 27/12)
   assert.equal(par(acquisitionsLmnp(dec), 'f1').statut, 'prouvee');
   assert.ok(par(acquisitionsLmnp({ ...dec, pieces: [...dec.pieces, av] }), 'f1').raisons.includes('avoir-hors-fenetre'), 'avoir de janvier N+1');
   const e = { ...b2 }; Object.defineProperty(e, 'pieces', { get() { throw new Error('piège'); }, enumerable: true });

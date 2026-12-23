@@ -49,8 +49,8 @@ const gbSuivant = () => ({ ...jeuB(AN + 1, 3), lignes: [...jeuB(AN + 1, 3).ligne
 test('A-5a-5c : versions suivantes et config sans aucun bloc N+1', () => {
   assert.equal(VERSION_COMPLETUDE, 'completude-5');
   assert.equal(CFG.completude.version, 'completude-5');
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-19'); // lot A-5a-6
-  assert.equal(CFG.version, 'acquisitions-19'); // lot A-5a-6
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-20'); // lot A-5a-6
+  assert.equal(CFG.version, 'acquisitions-20'); // lot A-5a-6
   assert.equal(CFG.completude.releves.suivant, undefined, 'bloc suivant des relevés retiré');
   assert.equal(CFG.completude.comptes_rendus.suivant, undefined, 'bloc suivant des comptes rendus retiré');
   assert.doesNotMatch(JSON.stringify(CFG.completude), /motif_ligne_carte|raisons_permises/);
@@ -99,7 +99,7 @@ test('A-5a-5c : comptes rendus — un jeu N+1 chaîné passé en plus ne change 
 });
 
 // b2 inventé (aide-acquisitions.js) : achat f1 « ZORGLUB RENO VILLEQRS », facture p1, paiement L1 ; complétude par les preuves
-const sansGerant = { biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } } };
+const sansGerant = { biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22', exercice: AN } } } };
 const preuves = (/** @type {any} */ o = {}) => ({ releves: jeuN, suivis, gerants: {}, sources: [], ...sansGerant, ouverture: {}, ...o });
 const e0 = { an: AN, fec, journauxOuverture: ['AN'], biens, quotePart: [], actes: [], fecComplet: true, lignes, pieces, liens, lignesGerant: [] };
 const n1 = { relevesSuivant: suivant(), gerantsSuivants: { gb: gbSuivant() } };
@@ -115,16 +115,16 @@ test('A-5a-5c : preuves — jeux N+1 ignorés par entreesDesPreuves (même résu
   assert.equal(entreesDesPreuves(preuves({ ...g, ...n1 }), ent).comptesRendusCompletsJusquau, '2025-12-31');
 });
 
-test('A-5a-5c : acquisitions — jeux N+1 présents = achat non prouvé, releves-incomplets et comptes-rendus-incomplets posés', () => {
+test('A-5a-5c (lot A23c : exigé au 31/12) : acquisitions — jeux N+1 présents sans effet, relevés et comptes rendus au 31/12 suffisent', () => {
   const g = { sources: srcB, gerants: { gb: jeuB(AN, 12) }, ...couvB };
   const sans = acquisitionsLmnp({ ...e0, preuves: preuves(g) });
   const avec = acquisitionsLmnp({ ...e0, preuves: preuves({ ...g, ...n1 }) });
   assert.deepEqual(avec, sans, 'les jeux N+1 ne changent rien');
   assert.equal(avec.completude.releves, '2025-12-31');
   assert.equal(avec.completude.comptes_rendus, '2025-12-31');
-  for (const r of ['releves-incomplets', 'comptes-rendus-incomplets']) assert.ok(avec.raisons.includes(r), r);
-  assert.equal(par(avec, 'f1').statut, 'a-prouver');
-  assert.ok(par(avec, 'f1').raisons.includes('releves-incomplets'));
+  // lot A23c : complétude exigée au 31/12 (la fenêtre de chaque achat est jugée à part, acquisitions-fenetre.js)
+  for (const r of ['releves-incomplets', 'comptes-rendus-incomplets']) assert.ok(!avec.raisons.includes(r), r);
+  assert.equal(avec.completude.exigee, '2025-12-31');
   // contrôle : recalcul sur les mêmes preuves (avec ou sans N+1) = conforme
   assert.deepEqual(controlerAcquisitions(avec, { ...e0, preuves: preuves({ ...g, ...n1 }) }), []);
   assert.deepEqual(controlerAcquisitions(avec, { ...e0, preuves: preuves(g) }), []);
@@ -157,7 +157,7 @@ test('A-5a-5c : finLmnpBase et signatureFinLmnp ne lisent aucun jeu de N+1 ni le
   for (const s of G) assert.equal(lus.filter((x) => x === `${s.id}|${AN}`).length, 1, `jeu ${s.id} lu une fois`);
   assert.equal(journal, 0, 'journal de banque N+1 jamais lu');
   assert.equal(avec.acquisitions.completude.releves, '2025-12-31');
-  assert.ok(avec.acquisitions.raisons.includes('releves-incomplets'));
+  assert.ok(!avec.acquisitions.raisons.includes('releves-incomplets'), 'lot A23c : relevés au 31/12 suffisent');
   for (const k of ['releves_suivant_jeu', 'gerants_suivants']) assert.ok(!(k in avec.sources), `clé ${k} dans l'empreinte`);
   assert.equal(avec.sources_sha, sans.sources_sha, 'empreinte identique avec ou sans jeux N+1');
   assert.ok(!(avec.erreurs || []).some((/** @type {string} */ e) => /exercice suivant/.test(e)));

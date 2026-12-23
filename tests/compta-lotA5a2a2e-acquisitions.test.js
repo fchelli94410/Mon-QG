@@ -28,7 +28,7 @@ const prouvee = (/** @type {any} */ r, /** @type {string} */ msg) => assert.equa
 
 test('A-5a-2a2e : référence, b2 (relevés et comptes rendus complets jusqu\'au 31/12 + fenêtre) = prouvée', () => {
   prouvee(acquisitionsLmnp(b2), 'référence');
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-19'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-20'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
 });
 
 test('A-5a-2a2e (MOYEN 1) : mots d\'annulation complétés (config), comparés à partir d\'un début de mot après normalisation', () => {
@@ -86,23 +86,25 @@ test('A-5a-2a2e (MOYEN 4) : relevés et comptes rendus prouvés complets jusqu\'
   const r = acquisitionsLmnp(sans);
   bloque(r, 'releves-incomplets', 'relevés non fournis');
   assert.ok(r.raisons.includes('releves-incomplets'));
-  assert.deepEqual(r.completude.textes, ['relevés incomplets jusqu\'au 01/03']);
-  assert.equal(r.completude.exigee, '2026-03-01');
+  // lot A23c : exigée au 31/12 (la fenêtre de chaque achat est jugée à part)
+  assert.deepEqual(r.completude.textes, ['relevés incomplets jusqu\'au 31/12']);
+  assert.equal(r.completude.exigee, '2025-12-31');
   assert.ok(r.comptes.every((/** @type {any} */ c) => !c.egal && c.causes.includes('releves-incomplets')));
-  for (const d of ['2026-02-28', '2026-02-30', '01/03/2026', null, 20260301]) bloque(acquisitionsLmnp({ ...b2, relevesCompletsJusquau: d }), 'releves-incomplets', String(d)); // inventé : date
-  prouvee(acquisitionsLmnp({ ...b2, relevesCompletsJusquau: '2026-03-01' }), 'jusqu\'au 01/03 exactement');
+  for (const d of ['2025-12-30', '2025-12-32', '31/12/2025', null, 20251231]) bloque(acquisitionsLmnp({ ...b2, relevesCompletsJusquau: d }), 'releves-incomplets', String(d)); // inventé : date
+  prouvee(acquisitionsLmnp({ ...b2, relevesCompletsJusquau: '2025-12-31' }), 'jusqu\'au 31/12 exactement');
   prouvee(acquisitionsLmnp({ ...b2, relevesCompletsJusquau: '2026-06-30' }), 'au-delà');
   const sansG = { ...b2 }; delete (/** @type {any} */ (sansG)).comptesRendusCompletsJusquau;
   const rg = acquisitionsLmnp(sansG);
   bloque(rg, 'comptes-rendus-incomplets', 'comptes rendus non fournis');
-  assert.deepEqual(rg.completude.textes, ['comptes rendus incomplets jusqu\'au 01/03']);
-  bloque(acquisitionsLmnp({ ...b2, comptesRendusCompletsJusquau: '2026-02-01' }), 'comptes-rendus-incomplets', 'comptes rendus courts');
-  // délai lu en config (fenetre_jours) : 30 jours = 30/01
-  const r30 = acquisitionsLmnp({ ...b2, relevesCompletsJusquau: '2026-01-29', cfg: { ...CFG, fenetre_jours: 30 } });
-  assert.deepEqual(r30.completude.textes, ['relevés incomplets jusqu\'au 30/01']);
+  assert.deepEqual(rg.completude.textes, ['comptes rendus incomplets jusqu\'au 31/12']);
+  bloque(acquisitionsLmnp({ ...b2, comptesRendusCompletsJusquau: '2025-12-01' }), 'comptes-rendus-incomplets', 'comptes rendus courts');
+  // lot A23c : le délai (fenetre_jours) ne change plus la date exigée, seulement la fenêtre de chaque achat
+  const r30 = acquisitionsLmnp({ ...b2, relevesCompletsJusquau: '2025-12-30', cfg: { ...CFG, fenetre_jours: 30 } });
+  assert.deepEqual(r30.completude.textes, ['relevés incomplets jusqu\'au 31/12']);
+  assert.equal(par(r30, 'f1').fenetre.fin, '2025-05-09');
   // contrôle : refait la complétude depuis les entrées
   assert.ok(c2(forcer(r, 'f1', {}), { relevesCompletsJusquau: undefined }).some((y) => y.startsWith('f1')), 'contrôle relevés');
-  assert.ok(c2(acquisitionsLmnp(b2), { relevesCompletsJusquau: '2026-02-01' }).length, 'contrôle : entrées du contrôle différentes = manquement');
+  assert.ok(c2(acquisitionsLmnp(b2), { relevesCompletsJusquau: '2025-12-01' }).length, 'contrôle : entrées du contrôle différentes = manquement');
   assert.deepEqual(c2(r, { relevesCompletsJusquau: undefined }), []);
   assert.ok(Object.keys(CFG.raisons).includes('releves-incomplets') && Object.keys(CFG.raisons).includes('comptes-rendus-incomplets'));
 });

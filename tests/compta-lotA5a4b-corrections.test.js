@@ -28,7 +28,7 @@ const e108 = { ...b2, fec: f108, lignes: L1s };
 
 // ---------- G1 ----------
 test('G1 : source de l\'immobilisation payée par l\'exploitant citée exactement, règle limitée aux comptes couverts', () => {
-  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-19'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
+  assert.equal(VERSION_ACQUISITIONS, 'acquisitions-20'); // lot A-5a-6 : version suivante (bien lu dans l'écriture, St/Ste)
   const c = CFG.contrepartie_exploitant;
   const immo = c.sources.find((/** @type {any} */ s) => s.url === 'https://l-expert-comptable.com/plan-comptable/compte-108-compte-de-l-exploitant');
   assert.ok(immo && /2183/.test(immo.dit) && /108/.test(immo.dit) && /réglé personnellement/.test(immo.dit) && immo.lu_le === '2026-12-22', 'source de l\'immobilisation');
@@ -91,7 +91,7 @@ test('M1 : bien sans déclaration ou source déclarée absente = comptes rendus 
     'sans gérant sans date de lecture': { biens: ['bx', 'bz'], declarations: { bx: { sources: ['s'] }, bz: { sans_gerant: { source: 'x' } } } } };
   for (const [nom, c] of Object.entries(nuls)) { const x = comptesRendusJusquau({ s: jeu }, src, AN, c); assert.equal(x.date, null, nom); assert.equal(x.sans_gerant, false, nom); assert.ok(x.raison, nom); }
   // déclaré sans gérant avec sa source : le bien n'exige rien, les autres biens gardent leurs sources
-  assert.equal(comptesRendusJusquau({ s: jeu }, src, AN, { biens: ['bx', 'bz'], declarations: { bx: { sources: ['s'] }, bz: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } } }).date, `${AN}-12-31`);
+  assert.equal(comptesRendusJusquau({ s: jeu }, src, AN, { biens: ['bx', 'bz'], declarations: { bx: { sources: ['s'] }, bz: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22', exercice: AN } } } }).date, `${AN}-12-31`);
   // config : déclarations par bien, sources citées ; aucun bien « sans gérant » sans source
   const cr = CFG.completude.comptes_rendus;
   assert.ok(cr.biens && typeof cr.biens === 'object' && Array.isArray(cr.types_exclus));
@@ -115,7 +115,7 @@ test('M3 : ouverture « egal-euro » avec des comptes jugés par case (ou compte
 
 // ---------- M4 ----------
 const jeuR = (/** @type {string} */ au) => ({ complet: true, comptes: SUIVIS.filter((/** @type {any} */ c) => (c.entites || []).includes('LMNP')).map((/** @type {any} */ c) => ({ compte: c.id, chaine: true, debut_couvert: true, fin_couverte: true, releves: [{ au }] })) });
-const preuves = (/** @type {string} */ au) => ({ releves: jeuR(au), gerants: {}, sources: [], biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } },
+const preuves = (/** @type {string} */ au) => ({ releves: jeuR(au), gerants: {}, sources: [], biens: ['bx'], declarations: { bx: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22', exercice: AN } } },
   ouverture: { reglesBilan: [], fecPrec: null, pagePrec: null } });
 const sansCompletude = (() => { const { relevesCompletsJusquau: _a, comptesRendusCompletsJusquau: _b, ...x } = b2; return x; })();
 
@@ -152,7 +152,7 @@ test('M4 + FAIBLE : fin-lmnp passe les preuves (jamais les dates) et lit chaque 
       : G.some((/** @type {any} */ s) => s.id === robot) ? { cle: `j-${robot}`, valeur: { a_prouver: [], hors_section: 0, sans_sens: 0, hors_colonne: 0, lignes: chaine } } : null; },
   faitsDuDoc: async () => [] };
   /** @type {any[]} */ const vus = [];
-  const declarationsGerants = { bx: { sources: G.map((/** @type {any} */ s) => s.id) }, by: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22' } } };
+  const declarationsGerants = { bx: { sources: G.map((/** @type {any} */ s) => s.id) }, by: { sans_gerant: { source: 'pièce inventée', lu_le: '2026-12-22', exercice: AN } } };
   const f = /** @type {any} */ (await finLmnpBase(/** @type {any} */ ({ fx, an: AN, fec, lignes, pieces, liens, precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], biens: {},
     biensLmnp: biens, quotePartLmnp: [], declarationsGerants, controler: (/** @type {any} */ r, /** @type {any} */ e) => { vus.push(e); return controlerAcquisitions(r, e); } })));
   assert.ok(!f.acquisitions.erreur, f.acquisitions.erreur);
