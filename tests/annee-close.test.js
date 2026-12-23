@@ -36,6 +36,6 @@ test('écrans : « À prendre sur chaque site » ignore les cases tranchées et 
   assert.doesNotMatch(comptes, /c\.etat === 'manque' \|\| c\.etat === 'introuvable'/);
   const lmnp = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
   assert.match(lmnp, /lignes\.length && !d\.close/);
-  assert.match(lmnp, /Année \$\{d\.an\} close/);
+  assert.match(fs.readFileSync(new URL('../public/lmnp-afaire.js', import.meta.url), 'utf8'), /Année \$\{esc\(d\.an\)\} close/); // phrase essayée dans tests/phrases-prouvees.test.js
   assert.match(lmnp, /d\.close \? \[\] : d\.attendus/);
 });

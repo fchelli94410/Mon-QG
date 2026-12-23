@@ -122,7 +122,7 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (${esc(S.dossier)}). Détail et réponses : <a href="/gestion?s=${encodeURIComponent(S.id)}">écran complet</a>.</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (${esc(S.dossier)}). Détail et réponses : <a href="/gestion?s=${encodeURIComponent(S.id)}">écran complet</a>.</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : `<p class="vide">${window.LMNPJeu.phraseVide(manque)}</p>`}</section>`;
   }
 
   // Mode « On en est où ? » (une carte à la fois), le même que l'outil LMNP (public/lmnp-jeu.js)

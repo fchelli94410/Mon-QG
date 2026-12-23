@@ -69,14 +69,28 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     return 'Télécharge-le (ou prends-le en photo) et mets-le dans le dossier A TRAITER du Bureau : il sera rangé ce soir.';
   };
 
+  // 23/12/2026 (lot ecrans-phrases-prouvees) : une lecture en erreur ou incomplète ne vaut jamais « tout est là ». Même règle que public/comptes.js › doute.
+  function incomplet(d) {
+    return !d || !!d.erreur || !Array.isArray(d.biens || d.groupes) || (d.erreursLecture || []).length > 0 || !!(d.verifPartout && d.verifPartout.erreur) || (d.sourcesNonLues || []).length > 0 || d.fiable === false;
+  }
+  const nombre = (d, e) => ((d && (d.biens || d.groupes)) || []).reduce((s, b) => s + (b.docs || []).reduce((t, doc) => t + (doc.cases || []).filter((c) => c.etat === e).length, 0), 0);
+  const docs = (n, quoi) => `${n} document${n > 1 ? 's' : ''} ${quoi}`;
+  // Phrase affichée quand la liste des manquants est vide : ce qui est lu, rien de plus.
+  function phraseVide(d) {
+    if (incomplet(d)) return 'Lecture incomplète : impossible de dire s’il manque un document.';
+    const v = nombre(d, 'a_verifier'), i = nombre(d, 'introuvable');
+    const reste = [v ? docs(v, 'à vérifier') : '', i ? docs(i, `introuvable${i > 1 ? 's' : ''}`) : ''].filter(Boolean).join(', ');
+    return reste ? `Rien à récupérer pour le moment, mais ${reste}.` : 'Tout est là. Rien à récupérer pour le moment.';
+  }
+
   let etat = null;
   // 20/11 : aussi pour « Mes comptes perso » et Chelsy Invest : decider(cle, decision) enregistre la réponse
   // (par défaut l'outil LMNP) ; nom = ce qui est à jour dans l'écran de fin (« ton LMNP »).
   // 20/11 (audit) : pref = préfixe des clés « plus tard » propre à la page (ex. 'fci|') : « plus tard » sur FCI ne masque pas Chelsy ;
   // erreurs = noms des outils qui n'ont pas pu être lus : jamais de « Tu es à jour » dans ce cas
-  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret, pref = '', erreurs = [] }) {
+  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret, pref = '', erreurs = pret || !incomplet(donnees) ? [] : [nom] }) {
     const file = pret || cartes(donnees, pref);
-    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom, erreurs: (erreurs || []).filter(Boolean),
+    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom, introuvables: pret ? 0 : nombre(donnees, 'introuvable'), erreurs: (erreurs || []).filter(Boolean),
       decider: decider || ((cle, decision) => envoyer('/api/lmnp-decision', { an, cle, decision })) };
     let ov = document.getElementById('jeu');
     if (!ov) { ov = document.createElement('div'); ov.id = 'jeu'; document.body.appendChild(ov); }
@@ -170,6 +184,7 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     const pasLu = manquants.length ? `Je n'ai pas pu lire : ${manquants.join(', ')}. ${manquants.length > 1 ? 'Leurs' : 'Ses'} documents ne sont pas vérifiés, réessaie dans un moment.` : '';
     const titre = complet ? 'Tu es à jour !' : manquants.length ? (rienAFaire || etat.tard === 0 ? 'Pas tout vérifié' : 'Bravo !') : 'Bravo !';
     const phrase = manquants.length ? (rienAFaire ? pasLu : `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}${etat.tard ? `, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard` : ''}. ${pasLu}`)
+      : rienAFaire && etat.introuvables ? `Rien à te demander : ${docs(etat.introuvables, `introuvable${etat.introuvables > 1 ? 's' : ''}`)}, le reste est là.`
       : rienAFaire ? `Rien ne manque : tous tes documents ${etat.nom} sont là.`
       : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. ${etat.nom === 'de tes comptes' ? 'Tes comptes sont à jour.' : 'Ton ' + etat.nom + ' est à jour.'}`
         : `${etat.faits} réglée${etat.faits > 1 ? 's' : ''}, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard. Je te les redemande dans 2 jours.`;
@@ -229,5 +244,5 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     return out.join(' ');
   }
 
-  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter, alerte };
+  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter, alerte, incomplet, phraseVide };
 })();

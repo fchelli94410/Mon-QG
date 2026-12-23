@@ -160,7 +160,7 @@ test('écrans : valeur envoyée par l’appli ; ancienne réponse sans elle = ph
   /** morceau « ${…} » d'un écran, évalué seul @param {string} f @param {RegExp} re @param {Record<string, any>} v */
   const morceau = (f, re, v) => { const m = re.exec(lire(f)); assert.ok(m, `${f} : ${re}`); return new Function(...Object.keys(v), `return \`${m[0]}\`;`)(...Object.values(v)); };
   const CAS = /** @type {[string, RegExp, (x: any) => any, any, string, string][]} */ ([
-    ['public/lmnp.js', /dépassent \$\{Number\.isFinite\(c\.seuilLMP\).*?\}\. Tu/, (c) => ({ c }), { seuilLMP: 23000 }, 'dépassent 23 000 €. Tu', 'dépassent le seuil de la location meublée professionnelle. Tu'],
+    // public/lmnp.js : la phrase « dépassent 23 000 € » est essayée en entier dans tests/phrases-prouvees.test.js (sans seuil envoyé = « à prouver »)
     ['public/lmnp.js', /Déficits perdus \(\$\{.*?\}non reportables\)/, (d) => ({ L: { d } }), { ansReport: 10 }, 'Déficits perdus (plus de 10 ans, non reportables)', 'Déficits perdus (non reportables)'],
     ['public/liasse-is.js', /exigée sous \$\{.*?\} de chiffre d’affaires/, (x) => ({ x }), { seuil2033E: 152500 }, 'exigée sous 152 500 € de chiffre d’affaires', 'exigée sous un seuil de chiffre d’affaires'],
     ['public/perso.js', / \(\$\{Number\.isFinite\(d\.seuilRecouvrementPS\).*?\} sur les revenus fonciers et plus-values : pas réclamés\)/, (d) => ({ d }), { seuilRecouvrementPS: 61 }, ' (moins de 61 € sur les revenus fonciers et plus-values : pas réclamés)', ' (sous le seuil de recouvrement sur les revenus fonciers et plus-values : pas réclamés)'],
