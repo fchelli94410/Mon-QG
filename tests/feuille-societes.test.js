@@ -5,7 +5,7 @@ import { liasseSociete } from '../api/_liasse_is.js';
 import { FCI, CHELSY, PERSO, EFI } from '../api/_config.js';
 import { construireFeuille, casesCalculeesIS } from '../api/_feuille.js';
 import { signerDeclaration, avecSignature, feuillePerso } from '../api/_signature.js';
-import { testVraisPerso } from './aide-reglages-prives.js';
+import { testVraisSocietes, testVraisPerso } from './aide-reglages-prives.js';
 
 const efi = /** @type {any} */ (EFI);
 const feuilleIS = (cfg, an) => { const r = liasseSociete(cfg, an, null); return { r, f: construireFeuille(efi.is, r, { an, sources: { fec: [{ nom: r.source.nom }] } }) }; };
@@ -19,7 +19,7 @@ test('FC2 : toute case calculée par la liasse IS est dans l’ordre de saisie (
   assert.deepEqual([...new Set(ordre)], ['2033-A', '2033-B', '2033-C', '2033-D', '2065', '2572'], 'annexes 2033 d’abord');
 });
 
-test('FC1 : feuilles FCI et Chelsy 2025 sur les vrais chiffres : cases non nulles, pièce source, totaux = liasse', () => {
+testVraisSocietes('FC1 : feuilles FCI et Chelsy 2025 sur les vrais chiffres : cases non nulles, pièce source, totaux = liasse', () => {
   for (const cfg of [FCI, CHELSY]) {
     const { r, f } = feuilleIS(cfg, 2025);
     assert.ok(f.lignes.length > 10);

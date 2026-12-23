@@ -15,7 +15,7 @@ import * as F from '../api/_fci.js';
 import * as H from '../api/_chelsy.js';
 import * as P from '../api/_perso.js';
 import * as Gm from '../api/_gestion.js';
-import { testVraisPerso, persoBrut } from './aide-reglages-prives.js';
+import { testVraisTous, persoBrut } from './aide-reglages-prives.js';
 
 const require = createRequire(import.meta.url);
 const REFERENCE = require('./donnees/reference-avant-config.json');
@@ -89,7 +89,7 @@ test('3e relecture : une marge autre que Crédit Agricole Pro (11) ou Société 
   assert.throws(() => margeVoulue({ id: 'sg', nom: 'Société Générale', marge: 11 }), /marge non prévue/);
 });
 
-testVraisPerso('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
+testVraisTous('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
   const maintenant = instantane();
   for (const k of Object.keys(REFERENCE)) assert.deepEqual(maintenant[k], REFERENCE[k], `écart sur ${k}`);
 });

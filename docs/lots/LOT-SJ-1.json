@@ -1,0 +1,169 @@
+{
+ "lot": "SJ-1",
+ "objet": "Dépense sans justificatif validée par l'utilisateur : comptée à part dans le journal LMNP, jamais prouvée (calcul seul)",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "a15a2310c61248aed",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d297d5d497aa8e577de523c7b37d2a690b8e3996",
+ "relu": "054c6d28ad7dc7383c7110eec472eae9cfb6850e",
+ "rapport": "docs/lots/LOT-SJ-1-relecture.md",
+ "rapport_sha256": "6c69771e66de2accecce638efce3e5aee755f6c8f000cec2bb7003453f6809c1",
+ "regles_comptables": [
+  "lmnp-sans-justificatif"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable, « je prends la responsabilité de ne pas les avoir » ; oui écrit le même jour aux 4 écrans",
+    "fait": false,
+    "raison": "Calcul seulement dans ce lot : l'utilisateur ne peut encore rien valider ; la route et l'écran sont le lot suivant (SJ-2)"
+   },
+   {
+    "demande": "Coordinateur, 23/12/2026 : la dépense compte dans les totaux, à part, annulable ; jamais « prouvé », aucune borne d'impôt levée ; papiers d'abord, erreurs ensuite, avis d'un relecteur avant le code",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « achat validé » ; tests/sans-justificatif-1.test.js : « « ne pas compter » » ; tests/sans-justificatif-1.test.js : « comparaison au FEC »"
+   },
+   {
+    "demande": "Premier lot : le calcul seulement, sans route ni écran ; sans décision en base, le journal rend les mêmes écritures et les mêmes totaux",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « aucune décision, ou liste vide » ; comparaison du relecteur, 4 000 journaux identiques"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Achat sans facture ni mail, 34,90 €, nature « petites fournitures », logement et année donnés",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « achat validé »"
+   },
+   {
+    "cas": "Achat du même genre payé par carte, détaillé en parts",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « part de carte » et tests/sans-justificatif-1.test.js : « carte à prélèvement zéro »"
+   },
+   {
+    "cas": "Douze paiements pareils : douze décisions, le montant d'une ligne change après relecture du relevé",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « douze paiements pareils »"
+   },
+   {
+    "cas": "Deux achats de carte de même date et même montant échangés après relecture du relevé, ou libellé absent",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « ligne changée »"
+   },
+   {
+    "cas": "Achat puis crédit du même montant dans les 90 jours, non reconnu comme annulation",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « crédit du même montant dans les 90 jours »"
+   },
+   {
+    "cas": "Achat validé dans les 90 derniers jours de l'exercice",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « crédit du même montant dans les 90 jours »"
+   },
+   {
+    "cas": "Pièce rangée au même montant mais non reliée, reliée avec un montant lu par OCR seulement, ou d'un autre domaine",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « papier »"
+   },
+   {
+    "cas": "Papier retrouvé et relié après la décision",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « papier »"
+   },
+   {
+    "cas": "Même montant déjà en charge ou en dette par une facture de conciergerie, un compte rendu de gérant, une commission, une écriture de fin d'année ou une dette d'ouverture",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « même montant déjà en charge ou en dette ailleurs »"
+   },
+   {
+    "cas": "Paiement en janvier d'une facture de l'année d'avant : annee_charge = année d'avant, ou absente",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « année de la charge »"
+   },
+   {
+    "cas": "Achat par carte de l'année d'avant prélevé en janvier ; date d'achat absente ou après le prélèvement",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « part de carte »"
+   },
+   {
+    "cas": "Logement à usage mixte (quote-part non prouvée) ; logement absent ou inconnu",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « logement »"
+   },
+   {
+    "cas": "Meuble, « autre », nature inconnue ; fournitures ou réparation au-dessus de 500 € TTC",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « nature »"
+   },
+   {
+    "cas": "Ligne reconnue par une règle de prêt, d'assurance de prêt, de taxe foncière ou d'habitation",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « nature »"
+   },
+   {
+    "cas": "Impôt ou amende reconnus seulement à leur libellé (règle fourre-tout de la carte)",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « nature »"
+   },
+   {
+    "cas": "Assurance, énergie ou internet validés ; à-nouveaux ou écritures de fin d'année non fournis",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « achat validé » et tests/sans-justificatif-1.test.js : « à-nouveaux ou écritures de fin d'année non fournis »"
+   },
+   {
+    "cas": "Comparaison au FEC du cabinet après une validation",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « comparaison au FEC »"
+   },
+   {
+    "cas": "Recette, avec « compter » ou « ne-pas-compter »",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « recette, loyer, virement interne… »"
+   },
+   {
+    "cas": "« Ne pas compter » sur un débit pièce attendue",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « « ne pas compter » »"
+   },
+   {
+    "cas": "L'un ou l'autre choix sur un loyer, une échéance de prêt, un virement interne, une ligne perso, annulée ou classée par une règle à compte fixe",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « recette, loyer, virement interne… »"
+   },
+   {
+    "cas": "Décision pour une ligne absente du journal, en double ou illisible",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « ligne absente, en double »"
+   },
+   {
+    "cas": "Verdicts du juge absents ou périmés",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « verdicts absents, périmés »"
+   },
+   {
+    "cas": "Autre année, autre personne, réglages sans bloc sans_justificatif",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « réglages absents »"
+   },
+   {
+    "cas": "Aucune décision en base, ou liste vide",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « aucune décision, ou liste vide » ; comparaison du relecteur, 4 000 journaux"
+   },
+   {
+    "cas": "Une décision change pendant le calcul",
+    "fait": true,
+    "preuve": "tests/sans-justificatif-1.test.js : « base : décisions illisibles »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/sans-justificatif-1.test.js : « lecture des décisions » et tests/sans-justificatif-1.test.js : « base : décisions illisibles »",
+   "service_sature": "tests/sans-justificatif-1.test.js : « base : décisions illisibles » (base saturée)",
+   "donnee_absente": "tests/sans-justificatif-1.test.js : « base : sans clé » ; tests/sans-justificatif-1.test.js : « logement » ; tests/sans-justificatif-1.test.js : « année de la charge » ; tests/sans-justificatif-1.test.js : « ligne changée »"
+  },
+  "tests": "npm test complet le 23/12/2026 sur 054c6d2 : 8 376 tests, 0 échec, 165 sautés (vrais montants et navigateur, faits en recette), scripts de fin OK",
+  "retour_arriere": "git revert ; aucune donnée écrite par ce lot : la clé des décisions n'est que lue",
+  "controle_en_ligne": "à faire après le passage suivant du robot « Classement », sans lancement à la main ni écriture : journal 2025 avec les mêmes écritures sauf autre lot, sans_justificatif vide, débit = crédit"
+ }
+}

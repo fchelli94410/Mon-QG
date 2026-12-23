@@ -11,9 +11,9 @@
 //  - lot AOUV : colonne « début » de la 2033-C (totaux 490 et 570 compris) jugée sur la case « fin » de la 2033-C de l'an dernier
 //    (precN1 = base-juge-liasse-prec rangé) et sur l'ouverture des comptes au FEC (r.c, même ventilation) : compta/preuves/ouverture-n-1.js ;
 //  - juge : « illisible » si non lu, « juge-a-verifier » sans accusé de dépôt lu, sinon « correspondance-a-verifier » si différent.
-import { liasseIS } from '../../api/_liasse_is.js';
+import { liasseIS, ligneImmobilisation } from '../../api/_liasse_is.js';
 import { ORDRE_STATUTS } from './liasse.js';
-import { raisonsDesCases, compterStatuts } from './liasse-raisons.js'; // lot A22b
+import { raisonsDesCases, compterStatuts, causesBilan, causesImmo, COMPOSANTES, SANS_ECRITURE } from './liasse-raisons.js'; // lots A22b, A22c
 import { controlePrets } from './prets-bilan.js';
 import { dettesPlusUnAn } from './prets-plus-un-an.js';
 import { jugerOuvertureN1, finsN1, RANGEES_DES_TOTAUX } from './ouverture-n-1.js';
@@ -50,7 +50,7 @@ export function sansEcriture(comptesFec, prefixes) {
   return !Object.entries(comptesFec).some(([num, c]) => (c.lignes || c.debit || c.credit) && prefixes.some((p) => String(num).startsWith(String(p))));
 }
 // lot A22a (action 22) : le 0 « sans écriture » ne vient que du FEC du cabinet : « lu-cabinet », jamais « prouvee » (règles 4 et 5 de REFERENCE.md)
-const SANS_ECRITURE = { cause: '0 lu au FEC du cabinet seulement (aucune écriture de l’exercice ni à-nouveau sur les comptes de cette case ; ouverture = bilan de l’an dernier déposé, PCG art. 112-2) : aucune source indépendante (relevés, pièces, papiers du gérant) ne dit 0' };
+// (phrase SANS_ECRITURE : liasse-raisons.js, lot A22c)
 // totaux du bilan : composantes (une composante absente des règles compte comme touchée)
 const TOTAUX_A = /** @type {Record<string, string[]>} */ ({ '044': ['010', '014', '028', '040'], '048': ['012', '016', '030', '042'],
   '096': ['050', '060', '064', '068', '072', '092', '080', '084'], '098': ['052', '062', '066', '070', '074', '094', '082', '086'],
@@ -102,7 +102,6 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   ctlLu(jP, '176', ['156', '164', '166', '172', '173', '175', '174'].reduce((t, k) => t + v(pa, k), 0), 7);
   ctlLu(jP, '180', v(pa, '142') + v(pa, '154') + v(pa, '176'), 3);
   ctlLu(jP, '180', v(a, '110') - v(a, '112'), 2);
-  const aNouveaux = { cause: 'à-nouveaux de l’an dernier (bilan d’ouverture) pas reconstruits depuis la banque et les pièces' };
   const sansCompte51 = !(fec || []).some((l) => /^5[13]/.test(String(l && l.compte)));
   /** @type {Record<string, string[]>} */ const prefA = {};
   for (const x of regles.bilan || []) (prefA[x.case] || (prefA[x.case] = [])).push(...x.p);
@@ -128,10 +127,16 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const n1Zero = (/** @type {string} */ k) => !CODES_PASSIF.includes(k) || (!jP.illisibles.includes(k) && ((jP.n1 || {})[k] ?? 0) === 0); // N-1 vide = 0, comme la colonne N
   const intacte = (/** @type {string} */ k) => k !== '136' && (k in TOTAUX_A ? TOTAUX_A[k].every(intacte) : k in prefA && sansEcriture(comptesFec, prefA[k]) && n1Zero(k) && actifVide(k));
   const soldes = Object.fromEntries(Object.entries(comptesFec).map(([c, x]) => [c, x.credit - x.debit]));
+  // lot A22c : raison tirée des comptes de la case (ouverture et écritures de l'exercice à part) ; case calculée : raisonsDesCases
+  const causesA = (/** @type {string} */ k, /** @type {number} */ cab) => {
+    const comptes = ((r.a.details || {})[k] || []).map((/** @type {any} */ x) => String(x.num));
+    if (`2033-A|${k}` in COMPOSANTES && !(k === '136' && comptes.length)) return [];
+    return causesBilan({ montant: cab, comptes, touches: touches.filter((n) => (prefA[k] || []).some((q) => n.startsWith(String(q)))), fec: comptesFec, complet: preuveOk });
+  };
   for (const [k, cab] of Object.entries(A)) {
     if (!/^\d{3}$/.test(k)) continue;
     const vide = preuveOk && cab === 0 && intacte(k);
-    const st = [vide ? 'lu-cabinet' : 'a-prouver'], cs = [vide ? SANS_ECRITURE : aNouveaux];
+    const st = [vide ? 'lu-cabinet' : 'a-prouver'], cs = /** @type {any[]} */ (vide ? [SANS_ECRITURE] : causesA(k, cab));
     if (k === '136' && B['310']) { st.push(B['310'].statut); if (k in pa && B['310'].juge !== null && pa[k] !== B['310'].juge) { st.push('controle-different'); cs.push({ cause: 'résultat du bilan (136) ≠ résultat du compte de résultat (310) lus' }); } }
     if (k === '156') {
       // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
@@ -181,9 +186,19 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   const n1 = finsN1(precN1, an), avecAN = (fec || []).some((l) => l && journauxOuverture.includes(l.journal) && String(l.date || '').startsWith(`${an}-`));
   const raisonFec = horsRangee ? 'compte 20 à 28 hors rangée : ouverture du FEC non ventilée par rangée' : !avecAN ? 'FEC de l’exercice sans à-nouveaux (ouverture absente)' : null;
   /** @type {Record<string, string>} */ const finalDebut = {};
+  /** lot A22c : raison d'une case de la 2033-C ; colonne de la case, comptes de sa rangée @param {string} k @param {number} cab */
+  const causesC = (k, cab) => {
+    const q = RANGEES_2033C.find((x) => x.includes(k)) || [], i = q.indexOf(k), amort = Number(q[3]) >= 499, total = ['490', '570'].includes(q[0]);
+    const hors = total && horsRangee ? [{ cause: 'compte d’immobilisation ou d’amortissement hors de toute rangée : total incomplet' }] : [];
+    if (i === 0 && cab) return [tableau];
+    if (`2033-C|${k}` in COMPOSANTES) return hors;
+    const ns = touches.filter((n) => { const l = ligneImmobilisation(n, regles.immobilisations || []); return total ? !!l && (l.type === 'amort') === amort : !!l && l.cases.includes(k); });
+    const o = (/** @type {string} */ n, /** @type {string} */ sens) => (/** @type {any} */ (comptesFec[n]))[sens] !== (/** @type {any} */ (comptesFec[n].ouverture))[sens];
+    return causesImmo({ montant: cab, colonne: i, amort, touches: cab ? ns.filter((n) => o(n, (i === 1) === amort ? 'credit' : 'debit')) : ns, complet: preuveOk });
+  };
   for (const [k, cab] of Object.entries(C)) {
     const vide = preuveOk && cab === 0 && videsC.has(k) && rangeeNulle(jC, RANGEES_2033C, k);
-    const st = ['lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
+    const st = ['lu-cabinet'], cs = /** @type {any[]} */ (vide ? [SANS_ECRITURE] : causesC(k, cab));
     const o = k in n1.debuts ? jugerOuvertureN1({ debut: k in c && !jC.illisibles.includes(k) ? c[k] : cab, ouverture: cab, finN1: n1.fins[k] ?? null, raisonN1: n1.raison(k), raisonFec, statut: st[0] }) : null;
     if (o) { st[0] = o.statut; if (o.cause) cs.unshift(o.cause); st.push(...(RANGEES_DES_TOTAUX[k] || []).map((x) => finalDebut[x] || 'a-prouver')); }
     const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['044', a['044']], 576: ['048', a['048']] })[k];

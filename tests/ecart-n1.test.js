@@ -9,6 +9,7 @@ import { parseFEC } from '../api/_fec.js';
 import { construireFeuille } from '../api/_feuille.js';
 import { FCI, CHELSY, COMMUN, EFI } from '../api/_config.js';
 import { donnee, testDonnees } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('chelsy-fec-2024.txt');
 
 const N1 = { Loyer: 9588, 'Sous-traitance': 13500, Honoraires: 2224, Fournitures: 300 };
@@ -132,7 +133,7 @@ testD('vraies données Chelsy 2025 (configuration) contre le FEC 2024 réel : 0 
   assert.ok(r.points.filter((p) => p.titre === 'À vérifier (non bloquant)').length >= 6);
 });
 
-test('branché dans la liasse : un poste doublé du compte de résultat rend la liasse rouge ; N = N-1 reste vert', () => {
+testVraisSocietes('branché dans la liasse : un poste doublé du compte de résultat rend la liasse rouge ; N = N-1 reste vert', () => {
   const bal25 = FCI.liasse.annees['2025'];
   const double = bal25.balance.map((l) => (l.num === '604000' ? { ...l, solde: l.solde * 2 } : l));
   const cfg = { ...FCI, liasse: { annees: { 2025: bal25, 2026: { ...bal25, balance: double } } } };

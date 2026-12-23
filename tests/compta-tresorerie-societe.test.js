@@ -11,6 +11,7 @@ import { comptaTenue, resultatDe } from '../api/_ecritures.js';
 import { tresorerieSociete, resultatSociete, anneesClosesSociete } from '../api/_compta_tresorerie_societe.js';
 import { chiffresSociete } from '../api/_config.js';
 import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('releves-fci-2026/');
 
 const DOS = 'releves-fci-2026/';
@@ -81,7 +82,7 @@ testD('F1 (5) : année en paramètre : 2027 sans relevés = incomplet, rien à 0
   assert.equal(j.dernierMoisClos, 0); assert.deepEqual(j.mois, []);
 });
 
-test('F1 (4) : 2025 close = résultat LU (décision signée), égal au grand livre au centime ; jamais recalculé', () => {
+testVraisSocietes('F1 (4) : 2025 close = résultat LU (décision signée), égal au grand livre au centime ; jamais recalculé', () => {
   const r = resultatSociete({ an: 2025, cfg: CFG });
   assert.equal(r.lu, true); assert.equal(r.provisoire, false);
   assert.equal(r.resultat, -4142175, 'perte de 41 421,75 €');
