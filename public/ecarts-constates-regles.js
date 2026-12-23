@@ -44,15 +44,16 @@
     ['Effet sur le résultat, si c’était corrigé', Number.isSafeInteger(l.effet_resultat) ? signe(l.effet_resultat) : 'non calculé'], ['Effet sur l’impôt, en euros', texte(l.effet_impot) ? l.effet_impot : 'non calculé']];
   const savoir = (l) => [['Réserve', l.reserve], ['Ce qui manque', l.manque], ['Conséquence', l.consequence], ['Reste à faire', l.reste], [l.type === 'choix' ? 'Délai' : 'Délai de contrôle ou de réclamation', l.delai]].filter(([, t]) => texte(t));
   const titre = (l) => (l.type === 'choix' ? 'Un choix à connaître' : l.type === 'corrige' ? 'Déjà corrigé' : l.etat === 'sure' ? 'Un écart a été constaté' : 'Un écart est possible');
-  // 10 % : CGI 1758 A ; 40 % et 80 % : CGI 1729 (BOFiP, BOI-ANNX-000277, relu le 23/12/2026)
   const RISQUES = {
-    aucun: '', rappel: 'En cas de contrôle, l’administration fiscale peut réclamer la différence, avec des intérêts de retard et parfois une majoration : 10 % pour l’impôt sur le revenu, ou 40 % et plus si elle la juge volontaire.',
+    aucun: '', rappel: 'En cas de contrôle, l’administration fiscale peut réclamer la différence, avec des intérêts de retard et parfois une majoration',
     amende: 'En cas de contrôle, une amende est possible.', cotisations: 'Des cotisations sociales peuvent être réclamées.', report: 'En cas de contrôle, le déficit ou l’amortissement gardé pour plus tard peut être réduit.'
   };
+  /** taux lus par le serveur dans config/fiscalite.json ; absents : la phrase se dit sans chiffre */
+  const taux = (m) => (objet(m) && texte(m.bonne_foi) && texte(m.deliberee) ? ` : ${m.bonne_foi} pour l’impôt sur le revenu, ou ${m.deliberee} et plus si elle la juge volontaire.` : ', plus forte si elle la juge volontaire.');
   /** ce que le choix change, et le risque ; un risque nouveau est toujours dit */
-  function phrase(l) {
+  function phrase(l, majorations) {
     if (l.type === 'corrige') return 'Une déclaration corrigée a déjà été envoyée. Votre choix n’y change rien.';
-    return ['La déclaration n’est pas modifiée.', Object.hasOwn(RISQUES, l.risque) ? RISQUES[l.risque] : 'Le risque est à vérifier.'].filter(Boolean).join(' ');
+    return ['La déclaration n’est pas modifiée.', Object.hasOwn(RISQUES, l.risque) ? RISQUES[l.risque] + (l.risque === 'rappel' ? taux(majorations) : '') : 'Le risque est à vérifier.'].filter(Boolean).join(' ');
   }
   const mot = (l) => (l.type === 'choix' || l.type === 'corrige' ? 'Valider' : 'Valider malgré l’écart');
   const permis = (x, choix) => x.permis.includes(choix);
@@ -75,7 +76,7 @@
   };
   /**
    * Ce qui est dit après un envoi, la liste relue. Seuls les refus rendus avant toute écriture disent « pas enregistré ».
-   * @param {any} vue liste relue @param {any} corps envoyé @param {{ statut: number, code: string } | null} recu null = aucune réponse encore
+   * @param {any} vue liste relue @param {any} corps envoyé @param {{ statut: number, code: string } | null} recu null = aucune réponse claire : l'envoi peut encore aboutir
    * @returns {{ fait: boolean, titre: string, texte: string }}
    */
   function bilan(vue, corps, recu) {
@@ -101,17 +102,18 @@
   /** écran de fin : « C'est terminé » seulement si rien ne reste, nulle part @param {any} vue @param {Set<string>} passees @param {string} e */
   function fin(vue, passees, e) {
     const ici = lignesDe(vue, e), tard = (vue.lignes || []).filter((x) => aChoisir(x) && passees.has(x.ligne.id)), tardIci = tard.filter((x) => ici.includes(x)).length, ailleurs = e ? lignesDe(vue, '').filter((x) => aChoisir(x) && !ici.includes(x)).length : 0;
+    const changes = tard.filter((x) => ici.includes(x) && x.choix).length, neufs = tardIci - changes; // remis à plus tard : choix d'avant gardé, ou rien d'enregistré
     const faits = ici.filter((x) => !aChoisir(x)).length, partis = vue.partis.length, ill = vue.illisibles;
     const reste = tardIci || ill || partis;
     const t = !vue.lignes.length && !ill && !partis ? 'Aucun écart dans la liste' : reste ? 'Rien d’autre à choisir' : e && !ici.length ? 'Aucun écart pour cette entité' : ailleurs ? `Terminé pour ${e}` : 'C’est terminé';
-    const textes = [faits ? `${faits} choix ${faits > 1 ? 'enregistrés' : 'enregistré'}.` : '', tardIci ? `${pl(tardIci, 'écart')} remis à plus tard : rien n’est enregistré pour ${tardIci > 1 ? 'eux' : 'lui'}.` : '', ailleurs ? `Reste ${pl(ailleurs, 'écart')} à voir pour les autres entités.` : '', partis ? `${partis} choix à revoir dans « Choix enregistrés ».` : '',
+    const textes = [faits ? `${faits} choix ${faits > 1 ? 'enregistrés' : 'enregistré'}.` : '', neufs ? `${pl(neufs, 'écart')} remis à plus tard : rien n’est enregistré pour ${neufs > 1 ? 'eux' : 'lui'}.` : '', ailleurs ? `Reste ${pl(ailleurs, 'écart')} à voir pour les autres entités.` : '', partis + changes ? `${partis + changes} choix à revoir dans « Choix enregistrés ».` : '',
       ill ? illisibles(vue) : '', faits ? 'Aucun chiffre n’est modifié : les cases concernées restent à prouver.' : ''].filter(Boolean);
     return { titre: t, textes, tard: tardIci, ailleurs };
   }
   const illisibles = (vue) => (vue.illisibles ? `${pl(vue.illisibles, 'ligne')} ${vue.illisibles > 1 ? 'illisibles ne peuvent' : 'illisible ne peut'} pas être ${vue.illisibles > 1 ? 'montrées' : 'montrée'}.` : '');
 
-  /** onglet Papiers d'où l'on vient ; entité absente ou inconnue des lignes et des choix : l'accueil de la compta */
-  const retour = (vue, voulue, an) => ([...(vue ? entites(vue) : []), ...(vue ? vue.partis.map((p) => p.ligne.entite) : [])].some((e) => voulue && meme(e, voulue)) ? `/compta?e=${encodeURIComponent(voulue.toLowerCase())}&o=2${/^20\d\d$/.test(an) ? `&an=${an}` : ''}` : '/compta');
+  /** onglet Papiers de l'entité de l'adresse ; sans entité : l'accueil de la compta */
+  const retour = (voulue, an) => (/^[a-z0-9-]{1,40}$/i.test(voulue) ? `/compta?e=${voulue.toLowerCase()}&o=2${/^20\d\d$/.test(an) ? `&an=${an}` : ''}` : '/compta');
 
   racine.EcartsConstates = { lire, etat, entites, entite, lignesDe, file, choixDe, montant, sous, rangs, savoir, titre, phrase, mot, permis, dejaDit, corpsChoix, corpsAnnuler, porte, bilan, groupes, nombreChoix, fin, illisibles, retour };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,7 +15,7 @@
   let verrou = 0, lecture = 0, lisant = false, aRelire = false, nouveau = true, envoi = /** @type {any} */ (null);
   const file = () => R.file(S.vue, S.passees, S.entite);
   const affiche = () => file().find((x) => x.ligne.id === S.id) || null;
-  const papiers = () => R.retour(S.vue, voulue, an);
+  const papiers = () => R.retour(voulue, an);
 
   // ——— lecture
   /** une lecture : { vue }, { login } ou { panne } */
@@ -87,8 +87,8 @@
   async function poster(/** @type {any} */ x) {
     try {
       const r = await fetch(API, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x.corps) }), j = await r.json().catch(() => null);
-      x.recu = { statut: j ? r.status : 0, code: (j && typeof j.code === 'string' && j.code) || '' };
-    } catch { x.recu = { statut: 0, code: '' }; }
+      if (j && typeof j.ok === 'boolean') x.recu = { statut: r.status, code: typeof j.code === 'string' ? j.code : '' };
+    } catch { /* connexion coupée : l'envoi peut encore aboutir */ }
   }
   /** réponse arrivée après coup : son message ne vaut plus, la liste est relue ; l'écran du moment reste */
   function tardive(/** @type {any} */ x) {
@@ -96,10 +96,10 @@
     if (lisant || envoi) { aRelire = true; return; }
     const id = S.id, avant = S.ecran === 'ecart' && affiche();
     lirePuis(() => {
-      if (S.ecran !== 'ecart') return aller(S.ecran === 'fin' && file().length ? 'ecart' : S.ecran);
+      if (S.ecran === 'liste') return aller('liste');
       const y = affiche();
-      if (avant && !(y && y.empreinte === avant.empreinte)) S.message = { titre: 'La liste a changé', texte: R.choixDe(S.vue, id) ? 'Un choix est enregistré pour cet écart.' : 'Voici l’état actuel.', id, libelle: avant.ligne.libelle };
-      return montrer(id);
+      if (avant && S.id === id && !(y && y.empreinte === avant.empreinte)) S.message = { titre: 'La liste a changé', texte: R.choixDe(S.vue, id) ? 'Un choix est enregistré pour cet écart.' : 'Voici l’état actuel.', id, libelle: avant.ligne.libelle };
+      return montrer(S.id);
     });
   }
   /** la liste vient d'être relue : c'est elle qui dit si l'envoi est passé */
@@ -120,7 +120,7 @@
   }
   function filtre() {
     const l = R.entites(S.vue), connue = !S.entite || l.includes(S.entite);
-    if (l.length < 2 && connue) return '';
+    if (!l.length || (l.length < 2 && connue)) return '';
     return `<label class="filtre">Entité<select data-a="filtre">${connue ? '' : '<option value="" selected disabled>Autre entité</option>'}<option value="">Toutes</option>${l.map((e) => `<option value="${esc(e)}"${e === S.entite ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></label>`;
   }
   /** un message sur un autre écart que celui affiché le nomme toujours */
@@ -136,7 +136,7 @@
     return `<div class="q">${messageHtml()}${R.dejaDit(x) ? `<div class="alerte"><b>Cet écart a changé depuis votre choix</b>${esc(R.dejaDit(x))}</div>` : ''}
       <div class="carte"><div class="n">${esc(l.libelle)}</div>${l.montant === null ? '' : '<p>Montant concerné</p>'}<div class="v${m.length > 12 || l.montant === null ? ' long' : ''}">${esc(m)}</div><p>${esc(R.sous(l))}</p></div>
       <section>${rangs(R.rangs(l))}</section>
-      <section><h2 class="titre" tabindex="-1">${R.titre(l)}</h2>${note(R.phrase(l))}</section>
+      <section><h2 class="titre" tabindex="-1">${R.titre(l)}</h2>${note(R.phrase(l, S.vue.majorations))}</section>
       ${s.length ? `<section><p class="st">À savoir</p>${rangs(s, true)}</section>` : ''}${ill ? `<p class="gris">${esc(ill)}</p>` : ''}</div>
       <div class="bas">${bandeau()}${R.permis(x, 'valide') ? `<button class="b oui" data-a="valide">${R.mot(l)}</button>` : ''}<div class="duo">${non ? '<button class="b" data-a="pas-un-ecart">Pas un écart</button>' : ''}<button class="b" data-a="tard">Plus tard</button></div>${lien()}</div>`;
   }
