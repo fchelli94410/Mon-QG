@@ -1,0 +1,170 @@
+{
+  "lot": "tickets-1",
+  "demande": [
+    "Une page porte plusieurs tickets : l'écran « Papiers à valider » montre le ticket concerné seul, avec sa place sur la page (« en haut à gauche »)",
+    "Un ticket lu pareil par deux lecteurs, ou effacé pour les deux, n'est plus demandé à l'utilisateur",
+    "Affichage seulement : aucune pièce, aucun montant, aucun lien avec la banque ne change ; un ticket plus demandé reste « à prouver »"
+  ],
+  "existant": "compta/preuves/a-valider.js (questions, clé de réponse), api/_compta_a_valider.js (liste, image de la page entière), api/_outils_notes.js (outils), public/papiers-regles.js › legende. Désigner un ticket par programme d'après l'OCR a été refusé trois fois : ici la place est donnée par un lecteur. Faire prouver un ticket par deux lecteurs a été refusé deux fois avant code : mis de côté, hors de ce lot.",
+  "preuve_de_fin": "Suite à 0 échec ; en ligne : les tickets relus à deux ne sont plus dans la liste de l'écran ; les pièces et les liens relus avant et après sont identiques",
+  "cas_reels": [
+    {
+      "cas": "Ticket encore demandé, sa place donnée sur une page de plusieurs tickets",
+      "attendu": "image du ticket seul, avec une marge ; légende « le ticket en haut à gauche de la page »",
+      "piege": false
+    },
+    {
+      "cas": "Ticket lu pareil par deux lecteurs (même montant et même date que la note, ou date absente de la note)",
+      "attendu": "plus demandé ; la pièce ne change pas et reste « à prouver » ; les deux lectures restent écrites dans la marque",
+      "piege": false
+    },
+    {
+      "cas": "Champ effacé pour les deux lecteurs",
+      "attendu": "plus demandé : l'utilisateur ne le lirait pas mieux ; la pièce reste « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Page à plusieurs tickets sans place donnée",
+      "attendu": "écran comme avant, page entière",
+      "piege": true
+    },
+    {
+      "cas": "Papier avec une réponse de l'utilisateur, même partielle ou « je ne sais pas », puis marqué « plus demandé »",
+      "attendu": "la réponse gagne : papier toujours visible et rouvrable, rien effacé",
+      "piege": true
+    },
+    {
+      "cas": "Pièce notée à nouveau avec un autre montant, une autre date ou un autre vendeur",
+      "attendu": "la marque ne s'applique plus, la question revient (même clé que les réponses)",
+      "piege": true
+    },
+    {
+      "cas": "Même place, ou place qui recouvre plus d'un cinquième de celle d'un autre ticket de la page",
+      "attendu": "refus, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Place hors de la page, trop petite (moins de 3 % d'un côté), page absente ou différente de la note",
+      "attendu": "refus, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Deux lecteurs de même nom, ou « plus demandé » sans les deux lectures, ou deux lectures différentes",
+      "attendu": "refus : le ticket reste demandé",
+      "piege": true
+    },
+    {
+      "cas": "Page couchée redressée par l'écran",
+      "attendu": "place donnée sur la page telle que le PDF s'ouvre ; découpe puis redressement ; lignes encadrées replacées dans la découpe, celles des autres tickets retirées",
+      "piege": true
+    },
+    {
+      "cas": "Choix proposés : montants des autres tickets de la page",
+      "attendu": "retirés quand la place est connue : seules les valeurs lues dans le ticket restent, avec celle de la note",
+      "piege": true
+    },
+    {
+      "cas": "L'utilisateur feuillette vers une page",
+      "attendu": "page entière, sans découpe",
+      "piege": true
+    },
+    {
+      "cas": "Photo (pas un PDF)",
+      "attendu": "place refusée : l'orientation d'une photo dépend du navigateur",
+      "piege": true
+    },
+    {
+      "cas": "Même fichier rangé deux fois",
+      "attendu": "même contenu, même clé : une seule question, une seule marque, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Les deux lecteurs ne montrent pas le même endroit de la page, ou un seul donne une place",
+      "attendu": "refus, rien écrit : les deux places doivent se recouvrir aux deux tiers au moins ; la zone gardée englobe les deux, pour ne pas couper le total",
+      "piege": true
+    },
+    {
+      "cas": "Note sans montant mais montant lu, champ lu par un seul lecteur, ou lecture différente de la note",
+      "attendu": "reste demandé",
+      "piege": true
+    },
+    {
+      "cas": "L'utilisateur doute du ticket montré, même dans un PDF d'une seule page",
+      "attendu": "bouton « Voir la page entière » toujours là ; page entière sans cadre, retour au ticket possible",
+      "piege": true
+    },
+    {
+      "cas": "Aucune ligne lue par la machine dans la place, ou place des lignes inconnue",
+      "attendu": "image découpée, aucun cadre de ligne, choix tirés de la note seule",
+      "piege": true
+    },
+    {
+      "cas": "Pièce notée à nouveau : ancienne marque de la même page",
+      "attendu": "elle ne bloque pas la nouvelle place : seules comptent les marques des pièces encore notées",
+      "piege": true
+    },
+    {
+      "cas": "Deux envois au même moment sur le même fichier",
+      "attendu": "l'un après l'autre, aucune marque perdue",
+      "piege": true
+    },
+    {
+      "cas": "Ticket retiré à tort de l'écran",
+      "attendu": "ne se rouvre pas depuis l'écran ; un nouvel envoi avec « demander » le remet",
+      "piege": true
+    },
+    {
+      "cas": "Un champ concordant ou effacé deux fois, l'autre non",
+      "attendu": "reste demandé : « plus demandé » exige chaque champ égal à la note chez les deux, ou dit effacé par les deux, en toutes lettres (champ absent ou vide : refus)",
+      "piege": true
+    },
+    {
+      "cas": "L'utilisateur annule sa réponse sur un ticket marqué « plus demandé »",
+      "attendu": "le papier sort de la liste au prochain chargement, comme avant sa réponse ; rien n'est perdu puisqu'il a annulé lui-même",
+      "piege": true
+    },
+    {
+      "cas": "Réponse envoyée pour un ticket marqué pendant que la page était ouverte",
+      "attendu": "acceptée et gardée ; le papier redevient visible",
+      "piege": true
+    },
+    {
+      "cas": "Le même ticket après une nouvelle marque de place",
+      "attendu": "l'adresse de l'image change avec la place : jamais l'ancienne découpe gardée par le navigateur",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Envoi mal formé : refus nommant le ticket, rien écrit, aucun autre ticket du même envoi n'est posé",
+    "service_sature": "Base en erreur : erreur rendue ; marque relue après écriture, sinon « écriture non relue » ; image : message et bouton « Rouvrir le papier » comme aujourd'hui",
+    "donnee_absente": "Fichier non noté, pièce inconnue ou empreinte différente : refus ; marque absente : écran comme avant ; marque illisible en base : écran comme avant, papier demandé"
+  },
+  "controle_en_ligne": "Relire les pièces des deux fichiers de tickets avec chercher_base avant et après : seules les pièces envoyées changent ; voir la liste de l'écran",
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet indépendant a8644f0538ca70972",
+    "verdict": "pro",
+    "avis": "Trois avis « non » avant lui : faire prouver un ticket par deux lecteurs (deux fois) a été retiré du lot ; place d'un seul lecteur et réponse partielle cachée corrigées. Quatrième avis : liste suffisante, aucun GRAVE ; MOYEN repris dans les cas (chaque champ concordant ou effacé en toutes lettres, annulation, réponse en route, recouvrement chiffré, zone englobante) ; à respecter dans le code : la place ne filtre que les choix, jamais les questions, et le filtre n'est pas dans la liste qui sert à répondre."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Écran « Papiers à valider » et réponses déjà en ligne (lots scans-2a à 2h) ; ce lot ne dépend d'aucun autre"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches origin/main et origin/recette regardées le 22/12 : fichiers de l'écran tenus par ce fil ; api/_compta_base.js non modifié"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Les deux scans ont été ouverts et lus à l'œil par deux lecteurs séparés ; outil Mon QG disponible pour lire la base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Cacher un vrai doute : deux lectures égales exigées, la pièce reste « à prouver » dans la base et dans les comptes ; aucun chiffre ne change"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; pour une marque, nouvel envoi avec « demander » : la question revient"
+    }
+  }
+}

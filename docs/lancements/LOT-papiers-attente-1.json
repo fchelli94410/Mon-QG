@@ -1,0 +1,77 @@
+{
+  "lot": "papiers-attente-1",
+  "demande": [
+    "public/papiers-a-valider.js : charger() n'attend plus sans limite ; arrêt après environ 20 s, message clair et bouton « Réessayer »"
+  ],
+  "existant": "public/papiers-a-valider.js › charger() (message d'échec et lien « Retour aux papiers » déjà là) ; tests d'écran dans tests/papiers-a-valider.test.js (scene, faux serveur)",
+  "preuve_de_fin": "Test d'écran : serveur muet, message et bouton après la limite, puis liste affichée au second essai ; suite à 0 échec",
+  "cas_reels": [
+    {
+      "cas": "Le serveur répond vite",
+      "attendu": "rien ne change",
+      "piege": false
+    },
+    {
+      "cas": "Le serveur ne répond jamais (base saturée)",
+      "attendu": "après 20 s : « Le serveur met trop de temps à répondre », bouton « Réessayer » et lien « Retour aux papiers »",
+      "piege": false
+    },
+    {
+      "cas": "Le début de la réponse arrive, puis plus rien",
+      "attendu": "même arrêt : la limite couvre toute la réponse",
+      "piege": true
+    },
+    {
+      "cas": "« Réessayer » touché, le serveur répond",
+      "attendu": "« Chargement… », puis les papiers, depuis le début",
+      "piege": true
+    },
+    {
+      "cas": "« Réessayer » touché deux fois de suite",
+      "attendu": "un seul nouvel essai : le bouton disparaît au premier appui",
+      "piege": true
+    },
+    {
+      "cas": "Attente dépassée en rouvrant un papier déjà validé, après des réponses envoyées",
+      "attendu": "réponses déjà parties avant : rien n'est perdu ; « Réessayer » relit la liste",
+      "piege": true
+    },
+    {
+      "cas": "Session finie (401)",
+      "attendu": "message « Reconnecte-toi » comme avant, sans bouton « Réessayer »",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Réponse qui n'est pas une liste : message d'échec d'aujourd'hui, avec « Réessayer » en plus",
+    "service_sature": "Erreur 500 ou réseau coupé : message d'échec avec « Réessayer » ; jamais de nouvel essai automatique, qui chargerait encore la base",
+    "donnee_absente": "Aucun papier : « Aucun papier à valider », comme avant ; jamais affiché après une attente dépassée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet indépendant ae0cb5421a8653ae5",
+    "verdict": "pro",
+    "avis": "Liste suffisante, aucun GRAVE. À respecter : tester l'arrêt en cours de réponse, repartir de zéro après « Réessayer » (rang, page, dernier geste), rien redessiné par-dessus au redimensionnement. Hors lot, à noter : un envoi de réponse muet attend encore sans limite."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Écran en ligne ; lot tickets-1 relu « pro » touche le même fichier, dans la même branche, avant celui-ci"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "public/papiers-a-valider.js est tenu par ce fil ; origin/main et origin/recette fusionnées à 0 h 12"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Faux serveur des tests d'écran ; aucune vraie donnée nécessaire"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Couper une réponse lente mais juste : 20 s laissent la place, et « Réessayer » reste là"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot, aucune donnée écrite"
+    }
+  }
+}

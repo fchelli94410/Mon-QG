@@ -1,0 +1,9 @@
+{
+  "_mode_emploi": [
+    "Formats de relevés décrits par les mots imprimés, lus par compta/preuves/format-decrit.js (lot 53-format-releve, action 53). Les 5 banques d'origine (LCL, BRED, CA, SG, N26) restent lues par compta/preuves/releves.js.",
+    "Ajouter une banque : une entrée ici (CODE en majuscules), un relevé inventé de même mise en page dans tests/format-releve.test.js, puis le compte dans config/comptes-suivis.json. Aucun nom, compte ni montant réel ici (dépôt public).",
+    "Champs : source (relevé regardé et date, sans numéro), nom (mots du nom de fichier), periode (« Relevé du {date} au {date} »), soldeDebut, soldeFin, totaux (débit et crédit sur une ligne, sens « colonnes » seulement) ou totalDebit et totalCredit, sens (« colonnes » avec debit et credit, ou « signe » avec montant : mots de l'en-tête du tableau), sansSigne (« credit » : seulement avec sens « signe », si la banque n'imprime que le signe moins), dates (jj/mm/aaaa, jj.mm.aaaa, jj/mm ou jj.mm).",
+    "Les étiquettes de soldes et de totaux sont en début de ligne, majuscules comprises. Un format hors de ce modèle (aucun total imprimé, plusieurs comptes sur un relevé) demande du code."
+  ],
+  "formats": {}
+}
