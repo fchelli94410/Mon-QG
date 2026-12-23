@@ -1,0 +1,59 @@
+{
+  "lot": "A77e",
+  "objet": "Comparaison au FEC du cabinet : compte à 3 chiffres lisible (fec-en-erreur au Classement 2025)",
+  "auteur": "fil Refaire l'appli compta de zéro",
+  "relecteur": "agents aee66e1a6e8ce2ea8 et a6aff2777b5ac017e",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "8cb128cfc25ea2d8fddee71bb6adada9b47a549c",
+  "relu": "c89f1c0cd1fc1499ec50af77bdef745ae9bea967",
+  "rapport": "docs/lots/LOT-A77e-relecture.md",
+  "rapport_sha256": "4aba3723f3e212384594b6e893730e5880bd2af0544920edd6354a9f4ef750d1",
+  "regles_comptables": "aucune : seule la longueur minimale lue d'un numéro de compte change (PCG art. 933-1 déjà suivi par le lecteur commun) ; aucune règle de calcul ou de classement",
+  "fin": {
+    "points": [
+      {
+        "demande": "Défaut vu au robot « Classement » 2025 du 23/12 (passage 51231612413) : « ÉCART journal LMNP : fec-en-erreur » (api/_compta_journal_lmnp.js:86), donc la comparaison du journal de l'appli au FEC du cabinet ne se fait pas. Cause lue en base (jeu fec 2025 actif, 751 faits) : deux lignes du FEC du cabinet portent un compte à 3 chiffres (fournisseurs, compte collectif) ; compta/preuves/fec-comptes.js › lignesCabinet (l. 53) exige 4 chiffres au moins alors que le lecteur commun compta/preuves/ligne-fec.js accepte 3 chiffres (PCG art. 933-1 : liste des comptes à 3 chiffres au moins). Corriger : un compte du FEC du cabinet à 3 chiffres ou plus est lisible ; rien d'autre ne change. Côté appli (l. 39), même minimum de 3 chiffres : les à-nouveaux de l'appli sont repris tels quels du FEC N-1 du cabinet (compta/faits/journal.js), donc un compte à 3 chiffres non soldé bloquerait l'exercice suivant.",
+        "fait": true,
+        "preuve": "compta/preuves/fec-comptes.js:39 et :53 passent de 4 à 3 chiffres ; tests/compta-lotA77e.test.js (4 tests) ; tests/compta-lotA63a.test.js:170 « 606 » devenu « 60 », déclaré. En ligne : à lire dans base-fec-comptes:2025 après le Classement suivant (controle_en_ligne)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Deux lignes du FEC 2025 du cabinet au compte fournisseur collectif à 3 chiffres (une en journal d'achats, une en OD), les autres comptes à 6 chiffres",
+        "fait": true,
+        "preuve": "tests/compta-lotA77e.test.js, « compte à 3 chiffres du cabinet : lisible, comparé à part du compte à 6 chiffres, écart montré » et « compte à 3 chiffres du cabinet et compte à 6 chiffres de l'appli : jamais rapprochés, deux comptes en écart » (mutation vérifiée par le relecteur)"
+      },
+      {
+        "cas": "Compte à 2 chiffres ou vide",
+        "fait": true,
+        "preuve": "tests/compta-lotA77e.test.js, « compte de 2 chiffres, avec lettre, de classe 0, 8 ou 9 : toujours illisible » (« 40 », « » vide)"
+      },
+      {
+        "cas": "Compte avec lettres (auxiliaire mis à la place du compte)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77e.test.js, même test (« 401A », « ABC »)"
+      },
+      {
+        "cas": "À-nouveau de l'appli repris du FEC N-1 avec un compte à 3 chiffres ; correspondances (l. 163)",
+        "fait": true,
+        "preuve": "tests/compta-lotA77e.test.js, « à-nouveau de l'appli à 3 chiffres » ; correspondances : fec-comptes.js:163 inchangé (4 chiffres), cas à 2 chiffres testé par tests/compta-lotA63a.test.js ; 3 chiffres non testé (FAIBLE de la relecture)"
+      },
+      {
+        "cas": "Compte de classe 0, 8 ou 9 à 3 chiffres",
+        "fait": true,
+        "preuve": "tests/compta-lotA77e.test.js, « compte de 2 chiffres… classe 0, 8 ou 9 » (« 801 », « 901 », « 012 »)"
+      },
+      {
+        "cas": "Compte de l'exploitant à 3 chiffres côté cabinet",
+        "fait": true,
+        "preuve": "tests/compta-lotA77e.test.js, « à-nouveau de l'appli à 3 chiffres… exploitant à 3 chiffres côté cabinet comparé à part »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lotA63a.test.js « FEC ou journal illisible… » : autres lignes illisibles toujours en erreur",
+      "service_sature": "sans objet : fonction pure, aucun réseau",
+      "donnee_absente": "inchangé : « fec-absent » (tests/compta-lotA77d.test.js)"
+    }
+  }
+}
