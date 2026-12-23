@@ -20,7 +20,7 @@ const J = (compte, debit, credit, x = {}) => ({ compte, debit, credit, statut: '
 const O = (source, lignes, x = {}) => ({ journal: 'OD', date: '2031-12-31', piece: source, lib: 'inventé', source, lignes, ...x });
 const oi = (s, m, x = {}) => O(`regul-1648-${s}`, [J('164800', 0, m), J('661100', m, 0)], x);
 const os = (s, net, com, x = {}) => O(`regul-418-${s}`, [J('418100', net, 0), ...(com ? [J('622000', com, 0)] : []), J('706000', 0, net + com)], x);
-const int = (od, x = {}) => ({ an: 2031, od, total_lu: od.reduce((s, o) => s + (o.lignes[0]?.credit ?? 0), 0), complet: true, statut: 'a-prouver', ...x });
+const int = (od, x = {}) => ({ an: 2031, od, total_lu: od.reduce((s, o) => s + (o.lignes?.[0]?.credit ?? 0), 0), complet: true, statut: 'a-prouver', ...x });
 const sej = (od, x = {}) => ({ an: 2031, od, total_lu: od.reduce((s, o) => s + o.lignes[0].debit, 0), complet: true, statut: 'a-prouver', causes: [], en_transit: [], ...x });
 const av = (retenues = [], x = {}) => ({ an: 2031, retenues, a_part: [], total: retenues.reduce((s, r) => s + r.avance, 0), ...x });
 const F = (x = {}) => ecrituresFinAnnee({ an: 2031, dotations: dot([]), interetsCourus: int([]), sejours: sej([]), chargesAvance: av(), biensQuotePart: ['mixte'], acquisitionsLues: true, ...x });
