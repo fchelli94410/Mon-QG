@@ -36,21 +36,22 @@ export function nombresFiscaux(t) {
 }
 
 /**
- * Le fichier avec un seul nombre changé, un peu : 1 % (au moins 1) pour un entier, 0,01 pour un taux.
- * @param {string} t @param {Nombre} n @param {'plus' | 'moins'} sens
+ * Le fichier avec un seul nombre changé, un peu : 1 % (au moins 1) pour un entier, 0,01 pour un taux ou un zéro.
+ * @param {string} t @param {Nombre} n @param {'plus' | 'moins'} sens @param {number} [voulu] pas imposé, ex. 1 pour un zéro en jours
  */
-export function unSeulChange(t, n, sens) {
-  const v = Number(n.brut), pas = Number.isInteger(v) && v !== 0 && Math.abs(v) >= 1 ? Math.max(1, Math.round(Math.abs(v) / 100)) : 0.01;
+export function unSeulChange(t, n, sens, voulu) {
+  const v = Number(n.brut), pas = voulu || (Number.isInteger(v) && v !== 0 ? Math.max(1, Math.round(Math.abs(v) / 100)) : 0.01);
   return t.slice(0, n.ou) + String(Number((sens === 'plus' ? v + pas : v - pas).toFixed(6))) + t.slice(n.ou + n.brut.length);
 }
 
 /**
  * Ce qui cloche entre les nombres des règles et le tableau, une phrase par défaut.
  * @param {Nombre[]} nombres @param {Record<string, any>} tableau @param {string[]} sansEffet liste fermée, tenue dans l'essai
+ * @param {string} [json] fichier du tableau
  */
-export function ecartsValeurs(nombres, tableau, sansEffet) {
+export function ecartsValeurs(nombres, tableau, sansEffet, json = 'regles-fiscales-valeurs.json') {
   const cles = new Set(nombres.map((n) => n.cle)), rempli = (/** @type {any} */ x) => typeof x === 'string' && x.trim().length > 0;
-  const e = nombres.filter((n) => !Object.hasOwn(tableau, n.cle)).map((n) => `${n.cle} : aucun essai ne le voit ; ajouter sa ligne dans tests/regles-fiscales-valeurs.json`);
+  const e = nombres.filter((n) => !Object.hasOwn(tableau, n.cle)).map((n) => `${n.cle} : aucun essai ne le voit ; ajouter sa ligne dans tests/${json}`);
   for (const [cle, l] of Object.entries(tableau)) {
     if (!cles.has(cle)) { e.push(`${cle} : absent des règles, ligne à retirer`); continue; }
     const permis = Object.hasOwn(l, 'sans_effet') ? ['sans_effet'] : ['test', 'titre', 'sens', 'voit'];
@@ -70,6 +71,17 @@ export function ecartsValeurs(nombres, tableau, sansEffet) {
 }
 
 /**
+ * Le même changement en un morceau court, vu une seule fois dans le fichier : un fichier entier ne tient pas toujours dans PANNE.
+ * @param {string} t @param {Nombre} n @param {'plus' | 'moins'} sens @param {number} [voulu] pas imposé
+ */
+export function morceau(t, n, sens, voulu) {
+  const change = unSeulChange(t, n, sens, voulu), reste = t.length - n.ou - n.brut.length;
+  let a = n.ou, b = reste;
+  while (t.split(t.slice(a, t.length - b)).length !== 2) { a = Math.max(0, a - 20); b = Math.max(0, b - 20); }
+  return { de: t.slice(a, t.length - b), par: change.slice(a, change.length - b) };
+}
+
+/**
  * L'essai nommé réussit avec le vrai fichier et échoue, sur une comparaison, avec ce seul nombre changé. Rend la raison du refus, ou null.
  * @param {(fichier: string, titre: string, panne?: any) => Promise<{ etat: string, posee: boolean }>} lancer tests/aide-pannes.js
  * @param {string} fichier @param {string} t son texte @param {Nombre} n @param {any} l ligne du tableau @param {Map<string, Promise<any>>} sains
@@ -79,7 +91,7 @@ export async function voitLeNombre(lancer, fichier, t, n, l, sains) {
   if (!sains.has(k)) sains.set(k, lancer(l.test, l.titre));
   const sain = await sains.get(k);
   if (sain.etat !== 'ok') return `sans changement, l'essai devrait réussir : ${sain.etat}`;
-  const x = await lancer(l.test, l.titre, { fichier, de: t, par: unSeulChange(t, n, l.sens || 'plus') });
+  const x = await lancer(l.test, l.titre, { fichier, ...morceau(t, n, l.sens || 'plus', l.pas) });
   if (!x.posee) return 'fichier des règles jamais chargé par cet essai';
   return x.etat === 'rouge' ? null : `nombre changé, l'essai devrait échouer sur une comparaison : ${x.etat}`;
 }

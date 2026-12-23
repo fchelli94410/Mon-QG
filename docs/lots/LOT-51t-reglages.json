@@ -1,0 +1,156 @@
+{
+  "lot": "51t-reglages",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant sonnet af82be20b48eec56c",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais et tableau d'essais seulement ; aucun calcul ni réglage changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : tableau règle ↔ test sans trou, réglages de calcul : chaque nombre des dix fichiers de réglages de calcul suivis (délais, plafonds, parts, tailles de texte) a un essai nommé qui échoue si ce seul nombre change, en plus et en moins (un seul sens pour deux nombres, avec la raison), ou est dit sans effet avec sa raison",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins » ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »"
+      },
+      {
+        "demande": "Un nombre ajouté à l'un de ces dix fichiers (hors années, version, taux de change publiés, délais par fournisseur et année de l'imprimé), un essai cassé, ou un nouveau fichier de réglages qui porte un nombre bloque la recette",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : tout fichier de réglages qui porte un nombre est suivi, ou écarté » ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Intermédiaires (huit sources) : versement la veille de la pièce, le jour même, le dernier jour admis, le lendemain",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Airbnb : opération de contrôle d'un centime, puis de deux centimes",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "En-tête d'une facture : nom qui finit au 60e caractère, puis au 61e",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Crédit d'un centime sans règle",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Équipement déposé : élimination écrite à 600 puis 601 caractères ; « repose » à 60 puis 61",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Achat payé 10 puis 11 jours avant la facture, 60 puis 61 jours après",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "À-nouveau égal à l'euro près : ligne du 1er janvier de 99 centimes, puis d'un euro ; au centime près : un centime",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Compte mixte : entrée de 300,00 €, puis 300,01 €",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Facture en devise : débit à 3 % d'écart, puis 3,1 %, au-dessus et au-dessous",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Liste des cases de la liasse coupée à 259 cases, puis 258",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Literie de 500 €, puis un centime de plus",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Frais de comptabilité déclarés : quatre lignes au compte, puis cinq",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Écriture du 1er janvier et débit du 31 décembre, même montant",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Prêt commun : 88/315 d'un montant",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Échéance de prêt soldée 7 puis 8 jours après",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Virement entre deux comptes à 5 puis 6 jours",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Achat de l'appli et du cabinet à 45 puis 46 jours",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Gérant : virement retrouvé à 10 puis 11 jours ; acompte à 45 puis 46 jours",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Mouvement repris du cabinet reçu à 5 puis 6 jours ; exercice 2025 puis 2026",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Notaire : versement 15 puis 16 jours avant, restitution 15 puis 16 jours après",
+        "fait": true,
+        "preuve": "tests/chelsy37e-notaire.test.js, essai « 51t : versement jusqu'à quinze jours avant le reçu du notaire »"
+      },
+      {
+        "cas": "Booking : versement en banque 7 puis 8 jours après",
+        "fait": true,
+        "preuve": "tests/compta-lotA55-56.test.js, assertion du huitième jour"
+      },
+      {
+        "cas": "TVA : deux puis trois prestations prouvées ; autoliquidation de 20 %, un centime de plus",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai aux bornes de ce cas, puis tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre changé, seul, en plus puis en moins »"
+      },
+      {
+        "cas": "Numéro de page d'un procès-verbal",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne », liste fermée SANS_EFFET"
+      },
+      {
+        "cas": "Fichier de réglages nouveau qui porte un nombre, ou nombre ajouté à un fichier suivi hors des clés écartées",
+        "fait": true,
+        "preuve": "tests/regles-reglages-valeurs.test.js, essai « 51t : tout fichier de réglages qui porte un nombre est suivi, ou écarté » ; tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne » ; cassé sur copie par le relecteur"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/regles-reglages-valeurs.test.js, essai « 51t : chaque nombre des réglages suivis a sa ligne »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (même outil, essai trop long)",
+      "donnee_absente": "tests/regles-fiscales-valeurs.test.js, essai « 51r : essai rouge au départ, absent… » (même outil)"
+    },
+    "tests": "114 sur 114 : réglages, règles fiscales, notaire, Booking, montants ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli : essais seulement"
+  },
+  "base": "dfc75b5b85f79d0d0c77d85baceb1f74e75db5c5",
+  "relu": "1d5bb78212b2c404671b57603eb2091946d8dacf",
+  "rapport": "docs/lots/LOT-51t-reglages-relecture.md",
+  "rapport_sha256": "9d315f8ff4712dd38c1a95b700c4ed76298201c5af940dfb56daf416a2572a35"
+}

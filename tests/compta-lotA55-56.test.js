@@ -62,7 +62,7 @@ test('lecteurs : colonne absente ou en double, ligne coupée, date impossible, m
 const CONFIG = {
   biens: [{ id: 'b1', nuits: { abritel: true, booking: ['111'] } }, { id: 'b9', nuits: { booking: ['999'] } }],
   taxe: { plateformes: { airbnb: { type: 'export', jeu: 'airbnb', lecteur: 'airbnb', annulees: ['Annulée par le voyageur'], champs: { taxes_reversees: { role: 'plateforme', dansBrut: 'controle' } } }, abritel: { type: 'export', jeu: 'abritel', releve: 'taxe-abritel', champs: {} },
-    booking: { type: 'facture', jeux: [], releve: 'versements-booking', attendu: { type: 'Réservation', statut: 'ok', statut_paiement: 'by_booking' }, delaiBanque: 7, reglesBanque: ['booking'] } },
+    booking: { type: 'facture', jeux: [], releve: 'versements-booking', attendu: { type: 'Réservation', statut: 'ok', statut_paiement: 'by_booking' }, delaiBanque: VRAIE.taxeSejour.plateformes.booking.delaiBanque, reglesBanque: ['booking'] } },
   autresProfils: [{ bien: 'b2', nom: 'autres plateformes', releve: 'airbnb-autre-profil', regle: 'airbnb', annonce: '^Annonce Deux', total: { jeu: 'concierge', etiquette: 'percu' } }], manque: 'aucune source' },
   tva: { seuil: 3, prestations: [], comptes: '^445', biens: { b1: { statut: 'a-prouver', source: 's', raison: 'r' }, b2: { statut: 'a-prouver', source: 's', raison: 'r' } } },
   versions: {}, lecture: { devise: 'EUR', proprietes: { 900: 'b1', 901: 'b2' }, statutsAbritel: { 'Réservée': 'ok', 'Annulée': 'annulee' }, statutsBooking: { OK: 'ok', CANCELLED: 'annulee' }, codes_postaux: { '00001': 'b1' }, typesAirbnb: { 'Réservation': { frais: true } } }
@@ -202,7 +202,7 @@ test('Booking : la taxe est dans le Montant ; sans facture configurée, hors du 
   assert.equal(nb(l({})), 0, 'deux séjours, un versement, une ligne');
   assert.equal(nb(l({ montant: 22000 })), 1, 'Montant avec la taxe'); // inventé
   assert.equal(nb(l({ bien: 'b2' })), 1, 'loyer du même montant d\'un autre bien'); assert.equal(nb(l({ bien: null })), 1);
-  assert.equal(nb(l({ pcg: null })), 1); assert.equal(nb(l({ date: '2025-08-16' })), 1); assert.equal(nb({}), 1);
+  assert.equal(nb(l({ pcg: null })), 1); assert.equal(nb(l({ date: '2025-08-15' })), 0, 'sept jours après'); assert.equal(nb(l({ date: '2025-08-16' })), 1); assert.equal(nb({}), 1);
   // loyer du même montant, ou versement d'une autre plateforme : ne prouve rien
   assert.equal(nb(l({ regle: 'loyer' })), 1); assert.equal(nb(l({ regle: undefined })), 1);
   // versement payé l'année suivante : nuits de l'année quand même, donc dit
