@@ -34,7 +34,7 @@ finis. Le micro ne coupe plus. Mails et rendez-vous s'ouvrent dans Outlook (iPho
 le brief, les réponses de Claude, la copie Notion, les copies dans tes brouillons et le vieux code.
 
 **Les relances.** Mon QG repère seul tes mails qui attendent une réponse. 5 jours ouvrés après, il vérifie que
-personne n'a répondu et prépare le brouillon ; tu l'envoies. Après 2 relances : « tu l'appelles ? ».
+personne n'a répondu et te la rappelle dans ta journée ; il prépare le brouillon quand tu le demandes, tu l'envoies. Après 2 relances : « tu l'appelles ? ».
 
 **Choix faits à ta place** (tu peux les changer) : Idées derrière un lien ; Métriques caché ; micro et Siri gardés ;
 une tâche avec date limite reste dans ta journée ; ton ordre passe avant le retard ; « terminé » et les dates.
@@ -134,7 +134,7 @@ peut pas se noter elle-même.
 | T2 | Aucune tâche en double (G05 a) | tâches effacées par Franck avec le motif « en double » = 0 ; paires ressemblantes de 50 à 90 % restées ouvertes plus de 24 h = 0 |
 | T3 | Aucune tâche de robot dans la liste de Franck (G18) | tâches de source robot dans la journée = 0 |
 | T4 | Questions utiles et claires (G05 b, G21) | questions affichées en même temps ≤ 1 ; reposées après réponse = 0 ; marquées « pas claire » par Franck = 0 |
-| T5 | Aucun oubli (G05 c) | relance due non préparée le jour dû = 0 ; tâche ou échéance due absente de la journée = 0 |
+| T5 | Aucun oubli (G05 c) | relance, tâche ou échéance due absente de la journée = 0 (C193 : le brouillon n'est plus préparé seul, il n'est plus compté) |
 | T6 | Écran pas chargé (G05 d, G15) | 7 lignes au plus sur l'accueil, sur l'iPhone de Franck avec le texte au plus grand, sans défiler (plafond provisoire, révisable avec la maquette à l'étape 3) |
 | T7 | Aucune alerte des robots de l'organisation | passages rouges = 0 pour : tri des mails, nuit de l'organisation, copie de la sauvegarde ; les contrôles compta du robot de sauvegarde sont exclus |
 | T8 | Franck n'a fait que choisir, envoyer, supprimer, payer (relevé P8) | corrections de Franck avec motif (tâche fausse, doublon, relance déjà réglée, mauvais dossier) ≤ 1 pour 100 éléments créés par Mon QG |
@@ -203,7 +203,7 @@ proposé au moment d'effacer ; sans appui, l'élément compte comme « non class
 |---|---|
 | Tâche | une chose que Franck fait lui-même ; aujourd'hui, à une date, ou « Un jour » (sans date) |
 | Attente | Franck attend quelqu'un (réponse, document, paiement) ; une relance est prévue |
-| Relance | brouillon de rappel préparé le jour venu, dans le fil, jamais envoyé seul |
+| Relance | rappel affiché dans la journée le jour venu ; brouillon préparé dans le fil au clic (C193), jamais envoyé seul |
 | Échéance | date limite ; entre dans la journée la veille |
 | Dossier | objectif à plusieurs étapes, avec une fin ; en cours, en attente, ou pas commencé |
 | Guichet | la seule porte par laquelle Mon QG pose une question, une à la fois, Oui ou Non |

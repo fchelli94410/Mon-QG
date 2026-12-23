@@ -82,7 +82,7 @@ const reponse = (ok, change = (v) => v) => JSON.stringify(Object.fromEntries(Obj
   ok, erreur: T, message: T, erreurs: [T, T], rates: [T], lents: [T], problemes: [T], mois: '2026-12', an: 2026, jour: T, date: T, deja: T, population: T, societe: T, societes: ['fci', `${T} x`],
   controles: [{ nom: T, ok: false, ms: T, erreur: T }], suivi: { [T]: T, questions: T }, rib: [T], seances: [T], retirees: [T], boites: [{ boite: T, ok: true, mails: T, ranges: [T], erreurs: [T], message: T }],
   ranges: [{ debit: T, dossier: T, nom: T }], pistes: [{ debit: T, pourquoi: T, mails: [T] }], cherches: 0, reportes: 0, reste: T, robots: { ok: false, detail: T, [T]: 1 }, scans: { erreur: T, lots: T, [T]: 1 }, notion: T, documents: T,
-  fermees: [T], cochees: [T], taches: [T], questions: [T], manque: [T], brouillons: { erreur: T }, immediates: T, groupee: T, relances: T, tirage: T, 'ratés': ['T1', T], place: { ok: false, erreur: T, disque: [{ point: T, libre_mo: 1, total_mo: 2 }] },
+  fermees: [T], cochees: [T], taches: [T], questions: [T], manque: [T], adresses: { erreur: T }, immediates: T, groupee: T, relances: T, tirage: T, 'ratés': ['T1', T], place: { ok: false, erreur: T, disque: [{ point: T, libre_mo: 1, total_mo: 2 }] },
   raison: T, T6: T, valeur: T, garde: T, refus: T, compteur: { n: 3, derniere: '2026-12-20', derniereCause: T }, bloquantes: [T], mineures: [T], notification: { ok: false, erreurs: [T] }, detail: T, ecarts: [T], drapeau: { le: T }, fini: true, resume: T, tache: T, [T]: T,
   texte: T, taux: T, lisibles: T, avec_fiche: [T], illisibles_liste: [{ nom: T, raison: `illisible : ${T}` }], raisons: [T, `1 pièce(s) altérée(s) ${T}`], alterations: [{ nom: T }], retires: [{ id: T, nom: T }], refuses: [{ id: T, raison: `erreur : ${T}` }, T], dossier: T, fichiers: [T], manques: [T], suivis: T, alertes: T, aJour: T, restants: T, aReprendre: T, fin: T
 }).map(([k, v]) => [k, change(v)])));
@@ -190,12 +190,11 @@ test('mémoire : chaque nombre du journal est vrai (vraie forme de chaque répon
   const lu = (/** @type {string} */ texte) => JSON.parse(texte.slice(texte.indexOf(' : {') + 3).split('\n')[0]);
   assert.deepEqual(lu(de('Mettre la mémoire', { ok: true, suite: false, notion: 4, documents: 7, mails: 12, relies: 3, duree_s: 31, scans: { lots: 2, textes: 5, erreur: T }, mails_erreur: T, [`${T}_erreur`]: T, refus_exemple: T })),
     { ok: true, suite: false, deja_en_cours: null, duree_s: 31, notion: 4, documents: 7, mails: 12, relies: 3, lignes_refusees: null, scans: { lots: 2, textes: 5 }, erreur_scans: true, erreurs: 2, dans: ['mails_erreur'] });
-  const A = 'Fermer les attentes', att = (/** @type {any} */ brouillons) => lu(de(A, { documents: T, vues: 9, fermees: [T, T], cochees: [], taches: [{ titre: T }], questions: [T, T, T], manque: [T], ...(brouillons ? { brouillons } : {}) }));
-  assert.deepEqual(att({ prepares: [], echecs: [], questions: [] }), { documents: 'texte privé', vues: 9, fermees: 2, cochees: 0, taches: 1, questions: 3, manque: 1, brouillons: { prepares: 0, echecs: 0, questions: 0 }, brouillons_en_panne: false });
-  const cinq = att({ prepares: [T, T, T, T, T], echecs: [{ objet: T }], questions: [] }); assert.deepEqual([cinq.brouillons, cinq.brouillons_en_panne], [{ prepares: 5, echecs: 1, questions: 0 }, false]);
-  const panne = att({ erreur: T }); assert.deepEqual([panne.brouillons, panne.brouillons_en_panne], [{}, true]);
-  const outlook = att({ prepares: [], echecs: [T, T], questions: [], message: T }); assert.deepEqual([outlook.brouillons.echecs, outlook.brouillons_en_panne], [2, true]);
-  const sans = att(null); assert.deepEqual([sans.brouillons, sans.brouillons_en_panne], [null, false]);
+  const A = 'Fermer les attentes', att = (/** @type {any} */ adresses) => lu(de(A, { documents: T, vues: 9, fermees: [T, T], cochees: [], taches: [{ titre: T }], questions: [T, T, T], manque: [T], ...(adresses ? { adresses } : {}) }));
+  assert.deepEqual(att({ questions: [], echecs: [] }), { documents: 'texte privé', vues: 9, fermees: 2, cochees: 0, taches: 1, questions: 3, manque: 1, adresses: { questions: 0, echecs: 0 }, adresses_en_panne: false });
+  const cinq = att({ questions: [T, T, T, T, T], echecs: [T] }); assert.deepEqual([cinq.adresses, cinq.adresses_en_panne], [{ questions: 5, echecs: 1 }, false]);
+  const panne = att({ erreur: T }); assert.deepEqual([panne.adresses, panne.adresses_en_panne], [{}, true]);
+  const sans = att(null); assert.deepEqual([sans.adresses, sans.adresses_en_panne], [null, false]);
   assert.deepEqual(lu(de('Alertes « À toi', { ok: true, immediates: 2, groupee: true, relances: 0, message: T })), { ok: true, immediates: 2, groupee: true, relances: 0 });
 });
 

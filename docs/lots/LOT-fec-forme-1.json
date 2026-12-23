@@ -147,6 +147,6 @@
   },
   "tests": "suite complète après fusion de la recette : 7896 tests, 0 échec, en 4 parties ; les 7 tests .mjs, tsc et eslint sans erreur ; 140 tests sautés ici (navigateur, clé de données), joués par la recette",
   "retour_arriere": "git revert des commits de code ; la clé base-fec-forme n'est lue par aucun calcul ni écran",
-  "controle_en_ligne": "à faire après la mise en ligne : robot « Journal de banque » 2025 pour FCI puis Chelsy, une ligne de forme par société, clés base-fec-forme relues, journaux et liasses inchangés"
+  "controle_en_ligne": "FAIT le 23/12/2026 : Journal de banque 2025, FCI (passage 51257234392) et Chelsy (51258934526), réussis ; une ligne de forme par société (brouillard en erreur de forme, comme attendu : libellés, tiers et dates de pièce à compléter) ; clés base-fec-forme écrites pour les deux ; journaux et liasses inchangés (aucune nouvelle fin rangée)"
  }
 }

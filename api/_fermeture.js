@@ -400,7 +400,6 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   const inv = await import('./_coeur/inventaireDocs.js');
   const maintenant = new Date().toISOString();
   const documents = await inv.lireEtatDocuments({ maintenant }); // lue une seule fois (jeton et Graph bornés dans le temps)
-  const inventaireDu = documents.lu;
   const panneD2 = await inv.panneInventaire(k && k.base, documents, { jour: jourJ }).catch(() => ({ source: 'D2', texte: inv.PANNE_D2_ILLISIBLE })); // F4 : DON1, une fois par jour au journal
   // Bascule (spec technique § 2.1, étapes 3, 5 et 6 ; api/_coeur/ecrire2.js attentesAVoir) : une attente copiée dans la base
   // (même notion_id) a ses éléments lus et écrits dans qg_relances.elements (fusionnés avec le titre et les Notes : rien perdu),
@@ -449,17 +448,16 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
     if (res.fini && !res.deja) { const { noterJournal } = await import('./_coeur/guichetProd.js'); await noterJournal(texteRevue(res.etat)).catch((e) => console.error('revue : journal', e.message)); }
     return { ok: true, revue: true, ...(panneD2 ? { manque: [panneD2] } : {}), vues: res.etat.faites.length, restantes: res.restantes, fini: res.fini, deja: res.deja };
   }
-  const budgetBrouillons = Math.min(12000, Math.round(budgetMs / 3)); // REL6 : budget à part pour les brouillons (relecture)
-  const finA = Date.now() + budgetMs - budgetBrouillons;
+  const finA = Date.now() + budgetMs;
   const bilan = /** @type {any} */ (await verifierAttentes({ ouvertes, chercher, agir, aujourdhui: jourJ, max, vues, finA, documents }));
   if (panneD2) bilan.manque = [panneD2];
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
-  // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
+  // C193 : aucun brouillon préparé seul (la relance due est dans la journée, avec son bouton) ; C119 : question d'adresse seulement
   if (k) {
     const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
     const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id || x.id))).map((x) => String(x.id))); // RET3 : id du cœur sans copie Notion
-    const { preparerRelancesDues } = await import('./_coeur/relancesDues.js');
-    bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, inventaireDu, maintenant, finA: Date.now() + budgetBrouillons }).catch((e) => ({ erreur: e.message }));
+    const { demanderAdresses } = await import('./_coeur/relancesDues.js');
+    bilan.adresses = await demanderAdresses(k, { aujourdhui: jourJ, verifiees }).catch((e) => ({ erreur: e.message }));
   }
   if (journal && (bilan.fermees.length || bilan.taches.length)) {
     const { noterJournal } = await import('./_coeur/guichetProd.js');

@@ -8,7 +8,7 @@ import { presenter } from '../api/_coeur/api.js';
 import { evaluerAttente, verifierAttentes } from '../api/_fermeture.js';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
-import { preparerRelancesDues, preparerAvecMention, brouillonApresNon, CLE } from '../api/_coeur/relancesDues.js';
+import { preparerAvecMention, CLE } from '../api/_coeur/relancesDues.js';
 
 const MAINTENANT = '2026-12-09T08:00:00Z';
 const FRAIS = '2026-12-08T03:10:00Z'; // 29 h
@@ -69,12 +69,12 @@ test('DON2 : une question posée avec un inventaire périmé porte « Documents 
   assert.equal(vues[0].documents, undefined, 'inventaire frais : rien à dire');
 });
 
-test('DON2 : brouillon de relance quand même préparé, avec la mention (49 h, date absente) ; rien si frais', async () => {
+test('DON2 : brouillon demandé par le bouton quand même préparé, avec la mention (49 h, date absente) ; rien si frais', async () => {
   for (const [du, attendu] of [[VIEUX, 'Documents non vérifiés depuis le 07/12'], [null, 'Documents non vérifiés depuis une date inconnue'], [FRAIS, null]]) {
     const base = baseMemoire({ qg_relances: [{ id: 'a', objet: 'X : devis', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-09', nb_relances: 0, version: 1 }] });
     const k = coeur({ base, aujourdhui: () => '2026-12-09' });
-    const b = await preparerRelancesDues(k, { aujourdhui: '2026-12-09', verifiees: new Set(['a']), at: 'faux', preparer: async () => ({ ok: true, id: 'b1', lien: 'l' }), inventaireDu: du, maintenant: MAINTENANT });
-    assert.equal(b.prepares.length, 1, 'le brouillon est préparé le jour dû (REL6, T5)');
+    const b = await preparerAvecMention(k, await base.un('qg_relances', 'id', 'a'), { prep: async () => ({ ok: true, id: 'b1', lien: 'l' }), jeton: 'faux', aujourdhui: '2026-12-09', par: 'bouton', lireEtat: async () => etatDocuments(du, MAINTENANT) });
+    assert.equal(b.ok, true, 'le brouillon est préparé (REL6)');
     assert.equal((await base.etats(CLE)).a.avertissement, attendu);
   }
 });
@@ -91,7 +91,7 @@ test('DON2 : date du fichier d’inventaire lue par Graph ; illisible → null (
   assert.equal(await dateInventaire(null, { fetcher: ok }), null, 'pas de jeton');
 });
 
-test('DON2 : branchement (lecture du code) : REL1 lit la date une fois et la passe à la passe, à la revue et aux brouillons', async () => {
+test('DON2 : branchement (lecture du code) : REL1 lit la date une fois et la passe à la passe et à la revue', async () => {
   const fs = await import('node:fs');
   const f = fs.readFileSync(new URL('../api/_fermeture.js', import.meta.url), 'utf8');
   assert.match(f, /const documents = await inv\.lireEtatDocuments\(\{ maintenant \}\)/);
@@ -145,8 +145,8 @@ test('DON2 (relecture) : la mention disparaît quand l’inventaire redevient fr
   assert.equal(lectures, 1);
 });
 
-test('DON2 / M2 : bouton « Préparer la relance » et « Non » portent la mention ; date lue une seule fois par geste', async () => {
-  const base = baseMemoire({ qg_relances: [{ id: 'a', objet: 'X : devis', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-09', nb_relances: 0, version: 1 }, { id: 'b', objet: 'Y : bail', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-09', nb_relances: 0, version: 1 }] });
+test('DON2 / M2 : bouton « Préparer la relance » : porte la mention ; date lue une seule fois par geste', async () => {
+  const base = baseMemoire({ qg_relances: [{ id: 'a', objet: 'X : devis', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-09', nb_relances: 0, version: 1 }] });
   const k = coeur({ base, aujourdhui: () => '2026-12-09' });
   let lectures = 0;
   const lireEtat = async () => { lectures++; return etatDocuments(VIEUX, MAINTENANT); };
@@ -155,10 +155,6 @@ test('DON2 / M2 : bouton « Préparer la relance » et « Non » portent la ment
   assert.equal(x.ok, true);
   assert.equal(lectures, 1);
   assert.equal((await base.etats(CLE)).a.avertissement, 'Documents non vérifiés depuis le 07/12');
-  const n = await brouillonApresNon(k, 'b', { aujourdhui: '2026-12-09', at: 'faux', preparer: prep, lireEtat });
-  assert.equal(n.ok, true);
-  assert.equal(lectures, 2);
-  assert.equal((await base.etats(CLE)).b.avertissement, 'Documents non vérifiés depuis le 07/12');
   // lecture en panne : âge inconnu, jamais « à jour »
   const base2 = baseMemoire({ qg_relances: [{ id: 'c', objet: 'Z : devis', statut: 'ouverte', genre: 'attente', prochaine: '2026-12-09', nb_relances: 0, version: 1 }] });
   const k2 = coeur({ base: base2, aujourdhui: () => '2026-12-09' });
