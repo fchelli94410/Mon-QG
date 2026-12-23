@@ -31,7 +31,8 @@
       {
         "demande": "« e) la réponse FCI ne doit plus expirer : charger la liste d'abord, les écritures d'une case au clic seulement »",
         "fait": false,
-        "preuve": "code fait (liste sans écritures, une case au clic, jeu lu une fois par requête), mais aucune mesure en ligne sur FCI ; le test « jeu lu une fois » ne prouve rien (liasse simulée, MOYEN du relecteur) ; à prouver par le fil Sites après la mise en ligne (statut, taille, temps)"
+        "preuve": "code fait (liste sans écritures, une case au clic, jeu lu une fois par requête), mais aucune mesure en ligne sur FCI ; le test « jeu lu une fois » ne prouve rien (liasse simulée, MOYEN du relecteur) ; à prouver par le fil Sites après la mise en ligne (statut, taille, temps)",
+        "raison": "pas encore mesuré sur les vraies données FCI : la mesure en ligne (statut, taille, temps de la liste puis d'une case) se fait après la mise en ligne, par le fil Sites, en lecture seule"
       },
       {
         "demande": "« Même dessin que la maquette validée par Franck ; si tu dois le changer vraiment, montre-moi une image d'abord. » Le point a) (pièce ouvrable par un lien) et le classement des à-nouveaux et de l'affectation du résultat font chacun un lot suivant.",
@@ -48,7 +49,8 @@
       {
         "cas": "FCI 2025 réel : 73 cases avec comptes, environ 270 écritures",
         "fait": false,
-        "preuve": "mesure locale sur données inventées de la taille FCI : liste 84 Ko en 11 ms, une case 9 Ko en 5 ms (calcul seul) ; temps réel en ligne NON mesuré : à confirmer par le fil Sites après la mise en ligne"
+        "preuve": "mesure locale sur données inventées de la taille FCI : liste 84 Ko en 11 ms, une case 9 Ko en 5 ms (calcul seul) ; temps réel en ligne NON mesuré : à confirmer par le fil Sites après la mise en ligne",
+        "raison": "pas encore mesuré sur les vraies données FCI : la mesure en ligne (statut, taille, temps de la liste puis d'une case) se fait après la mise en ligne, par le fil Sites, en lecture seule"
       },
       {
         "cas": "Raison d'une écriture qui cite un document absent de la base (empreinte de 64 caractères) ou une preuve « fait:… »",
