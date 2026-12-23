@@ -102,66 +102,8 @@ export async function etatEcrireSi(k, valeur, majLue) {
   return Array.isArray(r) && r.length === 1;
 }
 
-// ---------- Recherche ----------
-export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'];
-export const SOURCES_DEFAUT = SOURCES.filter((s) => s !== 'mail_pub');
-// « jusqu'au 17/11 » = toute la journée du 17/11 (une date seule valait minuit : la journée était perdue)
-const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
-const tropLong = (e) => /57014|statement timeout/.test(String(e && e.message));
-const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est sont pour par sur dans avec sans pas plus que qui quoi ce cette ces mon ma mes ton ta tes son sa ses as tu il elle on nous vous ils elles fait faire prêt prête début fin voir être avoir'.split(' '));
-// mots les plus parlants d'une phrase (noms, lieux, numéros) : 3, puis 2, puis 1 ; jamais deux fois la même liste
-export function motsForts(q) {
-  const mots = [...new Set(String(q).toLowerCase().replace(/[«»"“”'’?!.,;:()\[\]📌📝🧵↩·…-]/g, ' ').split(/\s+/))]
-    .filter((m) => m.length > 2 && !MOTS_VIDES.has(m) && !/^fil$|vercel|mon-qg/.test(m))
-    .sort((a, b) => (Number(/\d/.test(b)) - Number(/\d/.test(a))) || b.length - a.length);
-  const out = [];
-  for (const k of [3, 2, 1]) { const l = mots.slice(0, k).join(' '); if (l && l !== String(q).trim().toLowerCase() && !out.includes(l)) out.push(l); }
-  return out;
-}
-// 26/11 : lien qui ouvre le mail dans Outlook du PC (Outlook web reste dans « lien »)
-const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.meta.mail_id) || r.lien) : null);
-// C185 (22/12) : une recherche de document en lançait 4 d'un coup ; elles se ralentissaient, la base les coupait à 8 s et elles recommençaient.
-// Au plus DE_FRONT recherches à la fois par serveur, les autres attendent leur tour ; sans réponse à 20 s, la place est rendue.
-const DE_FRONT = 2, attendent = /** @type {(() => void)[]} */ ([]);
-let enCours = 0;
-async function rechercheBase(body) {
-  if (enCours >= DE_FRONT) await new Promise((ok) => attendent.push(() => ok(null))); else enCours++;
-  try { return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.timeout(20000) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
-}
-/** @param {any} question @param {{ sources?: string[], depuis?: string, jusqua?: string, limite?: number }} [opts] */ export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
-  const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
-  const n = Math.min(Math.max(Number(limite) || 15, 1), 50);
-  const q = String(question || '').trim();
-  let rows;
-  if (q) {
-    // 19/11 (« aucune mémoire quand j'ouvre Claude depuis une carte ») : avec 150 000 éléments, une phrase entière
-    // (titre de carte, question du Coach) dépassait le temps permis par la base (erreur 57014) et Claude repartait de zéro.
-    // En cas de dépassement, on recommence avec les 3, puis 2, puis 1 mots les plus parlants (les plus longs).
-    const essais = [q, ...motsForts(q)], debut = Date.now(); // C185 : plus de nouvel essai après 20 s (l'appelant perdrait toute sa réponse)
-    for (let i = 0; i < essais.length; i++) {
-      try { rows = await rechercheBase({ q: essais[i], sources: src, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: n }); break; } catch (e) {
-        if (!tropLong(e) || i === essais.length - 1 || Date.now() - debut > 20000) throw e;
-      }
-    }
-  } else {
-    // 17/11 : sans mots (« les discussions d'aujourd'hui »), liste les plus récents de la période au lieu de répondre « question vide »
-    const f = [`source=in.(${src.join(',')})`];
-    if (depuis) f.push('quand=gte.' + encodeURIComponent(depuis));
-    if (jusqua) f.push('quand=lte.' + encodeURIComponent(finDeJour(jusqua)));
-    rows = ((await sb(`qg_memoire?select=id,source,titre,personnes,quand,lien,meta,texte&${f.join('&')}&order=quand.desc.nullslast&limit=${n}`)) || [])
-      .map((r) => ({ ...r, extrait: r.texte }));
-  }
-  return (rows || []).map((r) => ({
-    source: r.source, titre: r.titre, quand: r.quand ? String(r.quand).slice(0, 16).replace('T', ' ') : null,
-    ...(r.personnes ? { personnes: coupe(r.personnes, 200) } : {}), extrait: coupe(r.extrait, 400), ...(r.lien ? { lien: r.lien } : {}), ...(lienMailPC(r) ? { lien_pc: lienMailPC(r) } : {}),
-    ...(r.meta && Object.keys(r.meta).length ? { infos: r.meta } : {}), id: r.id
-  }));
-}
-export async function elementComplet(id) {
-  const r = await sb('qg_memoire?select=id,source,titre,personnes,texte,quand,lien,meta&id=eq.' + encodeURIComponent(id));
-  const e = (r && r[0]) || null;
-  return e && lienMailPC(e) ? { ...e, lien_pc: lienMailPC(e) } : e;
-}
+// ---------- Recherche (sortie le 23/12/2026 : api/_recherche.js ; mails lus en direct : api/_mails_direct.js) ----------
+export { SOURCES, SOURCES_DEFAUT, motsForts, chercher, chercherAvecEtat, elementComplet } from './_recherche.js';
 export async function etatMemoire() {
   const [e, n] = await Promise.all([
     etatLire('synchro').catch(() => ({})),
@@ -243,7 +185,7 @@ async function graph(at, url, headers = {}) {
   if (!r.ok) throw Object.assign(new Error('Microsoft ' + r.status + ' ' + (await r.text()).slice(0, 160)), { status: r.status });
   return r.json();
 }
-async function dossiersMail(at) {
+export async function dossiersMail(at) {
   const out = {};
   for (const k of ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']) {
     const f = await graph(at, `/me/mailFolders/${k}?$select=id,displayName`).catch(() => null);

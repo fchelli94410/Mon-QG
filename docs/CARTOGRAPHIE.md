@@ -68,7 +68,7 @@ Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables
 - Pièces jointes → OneDrive sans limite de taille (`_pj.js`), zips ouverts (`_zip.js`).
 
 ### 4.3 Mémoire totale (`_souvenirs.js`, workflow `memoire`)
-Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDrive, discussions. Sert à : chercher un document partout (`_chercher.js`), retrouver une discussion, **vérifier qu'un document n'existe pas ailleurs avant de l'afficher manquant** (index `fichiersDesAnnees` utilisé par l'écran LMNP).
+Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDrive, discussions. Depuis le 23/12 (C191), les mails sont cherchés et lus directement dans Outlook (`_recherche.js`, `_mails_direct.js`) ; leur copie ne sert plus que de secours. Sert à : chercher un document partout (`_chercher.js`), retrouver une discussion, **vérifier qu'un document n'existe pas ailleurs avant de l'afficher manquant** (index `fichiersDesAnnees` utilisé par l'écran LMNP).
 - **Index (04/12)** : table `qg_memoire` décrite dans `docs/schema-memoire.sql` (colonnes, index conseillés). Tout fichier OneDrive a un id `fichier:…` ; `fichiersDesAnnees` lit seulement la tranche de clé primaire [`fichier:` ; `fichier;`[ par pages de 500 : plus de coupure 57014 sur « titre contient 2025 ». Texte de la fonction `qg_chercher` : à copier depuis Supabase (**À CONFIRMER**).
 
 ### 4.4 Outil LMNP (`api/_lmnp.js`, ~990 lignes, le plus critique)

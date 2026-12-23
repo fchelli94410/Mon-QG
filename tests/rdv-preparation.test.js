@@ -305,3 +305,19 @@ test('G58 : au plus 7 passages par jour, pas deux en moins de 2 h ; branché sur
   assert.ok(appels[0].budgetMs > 200e3 && appels[0].budgetMs <= 280e3, 'budget = temps restant de la fonction du tri');
   assert.ok([...base.kv.keys()].every((k) => k === 'rdvprep:passages' || k.startsWith(CLE)));
 });
+
+test('mails-direct-1 : mails non lus = notés dans le bloc et réessayés au passage suivant ; jamais à la place d’une préparation plus complète', async () => {
+  const base = baseMemoire(), g = fauxGraph([ev({ id: 'm1' })]), h = (n) => new Date(T0.getTime() + n * 3 * 3600e3);
+  const panne = async () => Object.assign([], { panne: true });
+  await passage(g, base, { sources: panne });
+  assert.match(g.evs.get('m1').body.content, /Mails non vérifiés/);
+  await passage(g, base, { sources: async () => [], maintenant: h(1) }); // même jour : réessayé, la note part
+  assert.doesNotMatch(g.evs.get('m1').body.content, /Mails non vérifiés/);
+  const complet = g.evs.get('m1').body.content;
+  await passage(g, base, { sources: panne, maintenant: new Date(T0.getTime() + 86400e3 / 2 + 7 * 3600e3) });
+  await passage(g, base, { sources: async () => { throw new Error('panne'); }, maintenant: new Date(T0.getTime() + 20 * 3600e3) });
+  assert.equal(g.evs.get('m1').body.content, complet);
+  const vide = fauxGraph([ev({ id: 'm2', location: null })]);
+  await passage(vide, baseMemoire(), { sources: panne });
+  assert.equal(vide.patchs().length, 0, 'la note seule n’écrit rien dans l’agenda');
+});

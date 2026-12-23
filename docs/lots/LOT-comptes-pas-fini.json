@@ -167,5 +167,6 @@
   "tests": "suite complète du 22/12/2026 sur 452ad35f : 0 échec (syntaxe, eslint, tsc, node --test)",
   "retour_arriere": "git revert des deux commits de code du lot ; aucune donnée ni table changée",
   "controle_en_ligne": "pas encore en ligne (mises en ligne suspendues le 22/12/2026) ; à faire : relire /comptes sur les vraies données et le rapport du contrôle de nuit suivant, sans « OneDrive indisponible »"
- }
+ },
+ "controle_en_ligne": "Vu en ligne le 23/12/2026 à 0 h 05 sur ordinateur, vraies données : « Pas prête » partout, plus de 98-99 %. Téléphone : largeur simulée seulement. Reste à relire : le rapport du prochain contrôle de nuit (OneDrive lu)."
 }

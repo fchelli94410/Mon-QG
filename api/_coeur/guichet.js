@@ -359,7 +359,7 @@ export function guichet(k) {
       if (!l.fils.length && !l.mails.length && ['meme_relance', 'creer_relance'].includes(type) && q.cree_le) {
         const don = (q.action || {}).donnees || {};
         const qui = nomSeul(ctx.qui || don.contact || '');
-        const m = qui.length >= 4 ? await B.mailDeLaPersonne(qui, q.cree_le).catch(() => null) : null;
+        const m = qui.length >= 4 ? await B.mailDeLaPersonne(qui, q.cree_le) : null; // mails non vérifiés = erreur : la question n'est pas jugée à ce passage
         if (m && m.fil) {
           const av = await B.filAvance(m.fil, m.quand || q.cree_le, m.id).catch(() => null);
           if (av) return { raison: 'mail déjà répondu (le fil a avancé)', preuve: court(m.objet || q.texte, 70) };
@@ -492,7 +492,8 @@ export function guichet(k) {
           const meme = traitees.find((t) => t.id !== x.id && empreinte(t.titre) === empreinte(x.titre));
           let r = meme ? { raison: 'même question déjà traitée', preuve: `${court(meme.titre, 60)} (${jjmm(String(meme.quand || '').slice(0, 10))})` } : null;
           if (!r && d.action.type === 'coach_lien') {
-            const m = await B.mailParObjet(d.objet_mail).catch(() => null);
+            const m = await B.mailParObjet(d.objet_mail).catch(() => undefined);
+            if (m === undefined) return; // mails non vérifiés : reprise au prochain passage, jamais à l'aveugle
             if (m) { d.contexte.fil = m.fil; d.contexte.mail_id = m.id; d.contexte.quand = m.quand; d.contexte.mail_envoye = !!m.envoye; if (m.de) d.contexte.qui = nomSeul(m.de); }
           }
           let panne = false; // audit 9 : vérification en panne → reprise au prochain passage, jamais reposée à l'aveugle

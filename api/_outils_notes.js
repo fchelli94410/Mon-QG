@@ -2,7 +2,7 @@
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js'; // lot C2-2b2b-2 : nombre de cases dans la description de chercher_base
 import {
   notion, withRetry, jetonServeur, MOI_MAIL, createDraft, listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons,
-  joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercher,
+  joindreFichiers, dezipperOneDrive, chercherDocument, ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP, memoireActive, chercherAvecEtat,
   elementComplet, etatMemoire, synchroniser, retenirDiscussion, discussionComplete, reglerParClaude, poserParClaude, waitUntil, dayParis, num,
   marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach, sel
 } from './_outils_aides.js';
@@ -554,8 +554,8 @@ export const OUTILS = [
   },
   {
     name: 'memoire',
-    title: 'Mémoire totale (tout retrouver en 1 s)',
-    description: "Cherche en une seconde dans la mémoire de Mon QG : mails reçus et envoyés, fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
+    title: 'Mémoire totale (tout retrouver)',
+    description: "Cherche dans la mémoire de Mon QG : mails reçus et envoyés (lus dans Outlook en direct, corbeille comprise), fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
     inputSchema: { type: 'object', properties: {
       question: { type: 'string', description: "Mots à chercher (ex. « facture eau studio », « résiliation box internet », « trajet gare »). Vide = les plus récents d'abord (avec sources / depuis)." },
       sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },
@@ -576,12 +576,14 @@ export const OUTILS = [
         return e || { introuvable: true, id };
       }
       // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
-      const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);
+      const debut = Date.now();
+      const [r, etat] = await Promise.all([chercherAvecEtat(a.question, { sources: a.sources, depuis: a.depuis, jusqua: a.jusqua, limite: a.limite }), etatMemoire().catch(() => null)]), { resultats } = r;
       waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {})); // la mémoire se rafraîchit en arrière-plan
       return {
-        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
+        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, complet: r.complet, ...(r.avertissement ? { avertissement: r.avertissement } : {}), duree_ms: Date.now() - debut, resultats, memoire: etat,
         consigne: resultats.length
-          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)."
+          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)." + (r.complet ? '' : ' Liste incomplète (voir avertissement) : ne dis jamais « c’est tout » ni « il n’y a rien d’autre ».')
+          : !r.complet ? "Rien de lu avec ces mots, mais la recherche dans les mails est INCOMPLÈTE (voir avertissement) : ne conclus pas « aucun mail » ; réessaie, ou dis « mails non vérifiés »."
           : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
       };
     }

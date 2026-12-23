@@ -494,3 +494,28 @@ test('D166 : « c\'est quoi ? » d\'un fichier jamais fermée par ressemblance, 
     assert.ok(autre.nouvelle, 'autre fichier au même nom coupé : sa propre question');
   } finally { brancherGuichet(null); }
 });
+
+test('mails-direct-1 : mails non vérifiés (Outlook en panne) = la question n’est pas jugée ; « aucun mail » = jugée comme avant', async () => {
+  const passe = async (mailDeLaPersonne) => {
+    brancherGuichet({ fiches: async () => [], journal: async () => [], noterJournal: async () => null, noterFiche: async () => null, mailDeLaPersonne, filAvance: async () => false });
+    try {
+      const q = { choix: ['Oui', 'Non'], texte: 'Même attente que « Fideliance : FEC 2025… » ?', action: { type: 'meme_relance', existant: 'r-v', donnees: { contact: 'Vanessa SOUBRIER <v.s@exemple.fr>' } }, contexte: {} };
+      const base = baseMemoire({ qg_relances: [{ id: 'r-v', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Vanessa Soubrier', statut: 'ouverte', cle: 'a:v' }],
+        qg_questions: [{ ...q, id: 'q-rep', cle: 'mr:rep', statut: 'repondue', reponse: 'Oui', repondue_le: '2026-12-01T10:00:00Z', posee_le: '2026-11-29', cree_le: '2026-11-29T10:00:00Z' }, { ...q, id: 'q-old', cle: 'mr:old', statut: 'ouverte', posee_le: '2026-11-30', cree_le: '2026-11-30T12:47:00Z' }] });
+      await coeur({ base, aujourdhui: () => JOUR }).guichet().trier({ notion: false });
+      return base.tables.qg_questions.find((x) => x.id === 'q-old').statut;
+    } finally { brancherGuichet(null); }
+  };
+  assert.equal(await passe(async () => null), 'repondue');
+  assert.equal(await passe(async () => { throw new Error('mails non vérifiés'); }), 'ouverte');
+});
+
+test('mails-direct-1 : ancienne question du Coach dont le mail n’a pas pu être cherché : reprise au passage suivant, rien n’est écrit', async () => {
+  const essai = async (mailParObjet) => {
+    const coach = COACH.map((x) => ({ ...x, statut: 'À valider' })), traites = [];
+    brancherGuichet({ fiches: async () => FICHES, journal: async () => [], filAvance: async () => false, mailParObjet, noterJournal: async () => 'j', noterFiche: async () => true, coachNotion: async () => coach, coachNotionTraiter: async (id) => { traites.push(id); return true; }, repondreDossier: async () => ({ ok: true }) });
+    try { await coeur({ base: baseMemoire({}), aujourdhui: () => JOUR }).guichet().trier({ notion: true }); return traites.length; } finally { brancherGuichet(null); }
+  };
+  const sans = await essai(async () => null), panne = await essai(async () => { throw new Error('mails non vérifiés'); });
+  assert.ok(panne < sans, `en panne ${panne}, sans mail ${sans}`);
+});

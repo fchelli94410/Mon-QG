@@ -316,8 +316,10 @@ const LECTURES = [
   { fichier: 'api/home.js', motif: /const NOMS_FIXES = \['inbox', 'sentitems', 'drafts', 'deleteditems',/, n: 1, source: L },
   { fichier: 'api/_souvenirs.js', motif: /\.\.\.\(dossier === 'deleteditems' \? \{ supprime: true \} : \{\}\)/, n: 1, source: L },
   { fichier: 'api/_souvenirs.js', motif: /for \(const k of \['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive'\]\)/, n: 1, source: L },
+  // lot mails-direct-1 (23/12/2026) : la recherche lit aussi la corbeille (un GET) ; tests/mails-direct.test.js prouve que rien n'est déplacé ni effacé
+  { fichier: 'api/_mails_direct.js', motif: /\{ chemin: '\/me\/mailFolders\/deleteditems\/messages', nom: 'corbeille' \}/, n: 1, source: L },
 ];
-const LECTURES_ATTENDUES = ['api/_souvenirs.js × 1', 'api/_souvenirs.js × 1', 'api/_tri.js × 1', 'api/home.js × 1'];
+const LECTURES_ATTENDUES = ['api/_mails_direct.js × 1', 'api/_souvenirs.js × 1', 'api/_souvenirs.js × 1', 'api/_tri.js × 1', 'api/home.js × 1'];
 
 test('SEC1 : aucune suppression hors de la liste fermée P3 + G59 et des exceptions techniques nommées', () => {
   // Listes écrites en dur et plafonds : ne peuvent que baisser.
@@ -326,7 +328,7 @@ test('SEC1 : aucune suppression hors de la liste fermée P3 + G59 et des excepti
   assert.deepEqual(figer(LECTURES), LECTURES_ATTENDUES);
   assert.ok(SUPPRESSIONS_PERMISES.length <= 5 && somme(SUPPRESSIONS_PERMISES) <= 10, 'P3 + G59 + D26 : 5 entrées et 10 lignes de code au plus (RET5 : dossier vide retiré)');
   assert.ok(EXCEPTIONS_TECHNIQUES.length <= 7 && somme(EXCEPTIONS_TECHNIQUES) <= 8, 'exceptions techniques : 7 entrées et 8 lignes au plus');
-  assert.ok(LECTURES.length <= 4 && somme(LECTURES) <= 4, '4 lectures au plus');
+  assert.ok(LECTURES.length <= 5 && somme(LECTURES) <= 5, '5 lectures au plus (la 5e : recherche dans la corbeille, 23/12/2026, oui de l’utilisateur du 22/12)');
   for (const [nom, max] of Object.entries(NOMS_TECHNIQUES)) assert.ok(EXCEPTIONS_TECHNIQUES.filter((e) => e.nom === nom).length <= max, `« ${nom} » : ${max} entrée(s) au plus`);
   assert.ok(EXCEPTIONS_TECHNIQUES.every((e) => NOMS_TECHNIQUES[e.nom]), 'exception technique = un des noms de la spec');
   assert.ok([...SUPPRESSIONS_PERMISES, ...EXCEPTIONS_TECHNIQUES, ...LECTURES].every((e) => e.source), 'chaque entrée a sa source');

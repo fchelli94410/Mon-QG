@@ -161,7 +161,8 @@ const preuveMail = (m) => ({ genre: 'mail', de: m.de_nom || m.de || '', objet: m
 // D172 (15/12, règle de Franck) : un mail encore dans la boîte de réception (ou « À traiter ») n'a rien réglé : config/fermeture.json
 // › dossiersNonRegles. Sorti de la boîte (À ranger, Archive puis rangé par le robot) : compté. Dossier inconnu (ancienne mémoire) : comme avant.
 const NON_REGLES = new Set((C.dossiersNonRegles || []).map((x) => sansAcc(x).trim()));
-export const estRange = (/** @type {any} */ m) => !m || !m.dossier || !NON_REGLES.has(sansAcc(String(m.dossier).split('/').pop()).trim());
+export const DOSSIER_INCONNU = 'dossier inconnu'; // mail lu en direct dans un sous-dossier absent de la liste (api/_mails_direct.js) : jamais compté comme rangé
+export const estRange = (/** @type {any} */ m) => !m || !m.dossier || (m.dossier !== DOSSIER_INCONNU && !NON_REGLES.has(sansAcc(String(m.dossier).split('/').pop()).trim()));
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
 export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
   const apres = (q) => !depuis || !jour(q) || jour(q) >= depuis;
@@ -308,37 +309,51 @@ export function depuisMemoire(x) {
 }
 
 // Lit les preuves d'une attente dans la mémoire (fichiers OneDrive, mails reçus et envoyés), au plus `budget` recherches.
-export async function preuvesDe(r, chercher, { budget = 12 } = {}) {
+// chercher = chercherAvecEtat (api/_souvenirs.js) : { resultats, complet } ; un simple tableau vaut « complet ».
+// incomplet = une seule recherche de mails coupée, ratée ou non lancée, ou de documents ratée : envoyes = null (« on ne sait pas »), rien n'est conclu d'une absence.
+export async function preuvesDe(r, chercher, { budget = 12, echeance = Infinity } = {}) {
   const { qui, elements } = elementsDe(r.dossier);
   const ctx = contexteAttente(r, qui);
   const depuis = debutAttente(r) ? decaler(debutAttente(r), -1) : undefined;
-  let reste = budget;
-  // une lecture ratée des envois rend null (« on ne sait pas »), jamais [] (« rien envoyé ») : F4 ne conclut alors rien
-  const lire = async (q, sources, d = depuis, limite = 20, siRate = /** @type {any[] | null} */ ([])) => { if (!q || reste-- <= 0) return siRate; const x = await chercher(q, { sources, depuis: d, limite }).catch(() => null); return x ? x.map(depuisMemoire) : siRate; };
+  const reste = { mails: budget, documents: budget }; let incomplet = false; // deux comptes : des documents nombreux ne privent pas les mails
+  const lire = async (q, sources, d = depuis, limite = 20) => {
+    const mails = sources[0] !== 'document';
+    if (!q) return [];
+    if (reste[mails ? 'mails' : 'documents']-- <= 0) { if (mails) incomplet = true; return []; }
+    const x = await chercher(q, { sources, depuis: d, limite, echeance, elargir: !mails }).catch(() => null);
+    if (!x || (mails && !Array.isArray(x) && !x.complet)) incomplet = true; // documents non lus aussi : la pièce est peut-être rangée
+    return (x ? (Array.isArray(x) ? x : x.resultats) : []).map((e) => ({ ...depuisMemoire(e), source: e.source }));
+  };
   const nom = ctx.motsContact.filter((w) => w.length >= 5).sort((a, b) => b.length - a.length)[0] || '';
-  // toutes les recherches en même temps (le tri a un temps compté)
-  const pEnvois = nom ? lire(nom, ['mail_envoye'], depuis ? decaler(depuis, -2) : undefined, 50, null) : Promise.resolve(null);
+  // toutes les recherches en même temps (le tri a un temps compté) ; les mails du contact, reçus et envoyés, en une seule recherche
+  const pNom = lire(nom, ['mail_recu', 'mail_envoye'], depuis ? decaler(depuis, -2) : undefined, 100);
   const lots = await Promise.all([
-    lire(nom, ['document']), lire(nom, ['mail_recu'], depuis, 50),
-    ...elements.flatMap((el) => [el.type === 'document' ? lire(el.mots.join(' '), ['document']) : Promise.resolve([]), lire(el.mots.slice(0, 3).join(' '), ['mail_recu'])])
+    lire(nom, ['document']), pNom.then((l) => l.filter((x) => x.source !== 'mail_envoye' && (!depuis || !jour(x.quand) || jour(x.quand) >= depuis))),
+    ...elements.flatMap((el) => [el.type === 'document' ? lire(el.mots.join(' '), ['document']) : Promise.resolve([]), lire(el.mots.slice(0, 3).join(' '), ['mail_recu'], depuis, 100)])
   ]);
-  const envoyes = await pEnvois;
+  const envois = (await pNom).filter((x) => x.source === 'mail_envoye');
   const tous = lots.flat();
   const fichiers = tous.filter((x) => 'nom' in x), mails = tous.filter((x) => 'de' in x);
-  return { fichiers, mails, envoyes };
+  if (mails.some((m) => m.dossier === DOSSIER_INCONNU)) incomplet = true; // une réponse est peut-être là, sans qu'on sache si elle est rangée
+  return { fichiers, mails, envoyes: nom && !incomplet ? envois : null, incomplet };
 }
 
+const ESSAYEE = 'essayee:';
+/** Attentes vues avec tous leurs mails lus. @param {Record<string, any>} vues */
+export const verifieesDans = (vues) => Object.entries(vues).filter(([id, q]) => q && !id.startsWith(ESSAYEE) && !vues[ESSAYEE + id]);
 // Passe sur les attentes ouvertes. agir = { noter(r, lignes), fermer(r, resume, elements), tache(r, el), question(r, q) }.
 // Renvoie le bilan (fermées, cochées, tâches, questions) ; jamais plus de `max` attentes par passage.
 // documents = etatDocuments (DON2) : périmé → aucune décision sur « pas de document », questions marquées « Documents non vérifiés … ».
 export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, max = C.seuils.relancesParPassage, vues = {}, finA = Infinity, documents = /** @type {{ perime: boolean, texte: string|null }} */ ({ perime: false, texte: null }) }) {
-  const bilan = { documents: documents.perime ? documents.texte : null, vues: 0, fermees: /** @type {string[]} */ ([]), cochees: /** @type {string[]} */ ([]), taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]) };
+  const bilan = { documents: documents.perime ? documents.texte : null, vues: 0, incompletes: 0, fermees: /** @type {string[]} */ ([]), cochees: /** @type {string[]} */ ([]), taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]) };
   const ordre = [...ouvertes].sort((a, b) => String(vues[a.id] || '').localeCompare(String(vues[b.id] || '')) || String(a.envoye_le || '').localeCompare(String(b.envoye_le || '')));
   for (const r of ordre.slice(0, max)) {
     if (Date.now() > finA) break;
     vues[r.id] = new Date().toISOString();
     bilan.vues++;
-    const src = await preuvesDe(r, chercher);
+    const { incomplet, ...src } = await preuvesDe(r, chercher, { echeance: finA });
+    // mails lus à moitié : « essayée » (elle garde son tour), jamais « vérifiée » (pas de brouillon de relance, pas « faite »)
+    if (incomplet) { bilan.incompletes++; vues[ESSAYEE + r.id] = vues[r.id]; } else delete vues[ESSAYEE + r.id];
     const v = evaluerAttente(r, { ...src, aujourdhui, documentsPerimes: documents.perime });
     for (const e of v.nouveaux) {
       if (e.etat === 'coche') bilan.cochees.push(`${r.dossier} › ${e.libelle}`);
@@ -363,11 +378,11 @@ export async function revueAttentes({ ouvertes, chercher, agir, aujourdhui, etat
   if (e.fini) return { etat: e, restantes: 0, fini: true, deja: true };
   const faites = new Set(e.faites);
   const reste = ouvertes.filter((r) => !faites.has(String(r.id)));
-  const vues = {};
+  const vues = { ...(e.essayees || {}) }; // essayées aux paquets d'avant : à la fin du tour
   const b = await verifierAttentes({ ouvertes: reste, chercher, agir, aujourdhui, max: paquet, vues, finA, documents });
-  const vuesIci = Object.keys(vues);
+  const vuesIci = verifieesDans(vues).map(([id]) => id), essayees = Object.fromEntries(Object.entries(vues).filter(([id]) => !vuesIci.includes(id)));
   const restantes = Math.max(0, reste.length - vuesIci.length);
-  const neuf = { ...e, faites: [...e.faites, ...vuesIci], fermees: [...e.fermees, ...b.fermees], cochees: e.cochees + b.cochees.length,
+  const neuf = { ...e, essayees, faites: [...e.faites, ...vuesIci], fermees: [...e.fermees, ...b.fermees], cochees: e.cochees + b.cochees.length,
     taches: [...e.taches, ...b.taches], questions: [...e.questions, ...b.questions], fini: restantes === 0, fin: restantes === 0 ? aujourdhui : null };
   return { etat: neuf, restantes, fini: neuf.fini, deja: false };
 }
@@ -390,7 +405,7 @@ export async function fermerSeule(k, r, resume, elements) {
 export async function passerAttentes({ max, journal = false, budgetMs = 15000, revue = false } = {}) {
   const { openRelances, reponseRecue } = await import('./_relances.js');
   const { notion, withRetry } = await import('./_lib.js');
-  const { chercher } = await import('./_souvenirs.js');
+  const { chercherAvecEtat: chercher } = await import('./_souvenirs.js');
   const { coeurActif } = await import('./_coeur/robots.js');
   const jourJ = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const actif = coeurActif();
@@ -456,7 +471,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000, r
   if (k) await k.base.etatEcrire('fermeture:vues', vues).catch(() => {});
   // REL6 : brouillon des relances dues que REL1 a vues aujourd'hui sans rien trouver de sûr, ni doute ouvert (api/_coeur/relancesDues.js)
   if (k) {
-    const auj = new Set(Object.entries(vues).filter(([, q]) => q && new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
+    const auj = new Set(verifieesDans(vues).filter(([, q]) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(String(q))) === jourJ).map(([id]) => id));
     const verifiees = new Set((await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => auj.has(String(x.notion_id || x.id))).map((x) => String(x.id))); // RET3 : id du cœur sans copie Notion
     const { preparerRelancesDues } = await import('./_coeur/relancesDues.js');
     bilan.brouillons = await preparerRelancesDues(k, { aujourdhui: jourJ, verifiees, inventaireDu, maintenant, finA: Date.now() + budgetBrouillons }).catch((e) => ({ erreur: e.message }));
