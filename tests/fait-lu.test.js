@@ -15,7 +15,7 @@ const MODELES = /** @type {Record<string, any>} */ ({
     citations: [c('denomination', 'SARL ENT CONSEIL'), c('du', 'Exercice du 01/01/2030 au 31/12/2030', '01/01/2030'), c('au', 'Exercice du 01/01/2030 au 31/12/2030', '31/12/2030'),
       c('resultat_net', 'Résultat de l’exercice | 12 345 | 9 876', '12 345'), c('total_actif_net', 'TOTAL ACTIF 50 000', '50 000'), c('total_passif', 'TOTAL PASSIF 50 000', '50 000')] },
   'pv-approbation': { exercice: 2030, valeurs: { denomination: 'ENT Conseil', siren: '123 456 789', exercice_au: '2030-12-31', resultat_net: 1234500, date_decision: '2031-05-23', decision: 'approuve' },
-    citations: [c('denomination', 'ENT CONSEIL, SARL'), c('siren', 'RCS Paris 123 456 789', '123 456 789'), c('exercice_au', 'comptes de l’exercice clos le 31 décembre 2030', '31 décembre 2030'), c('resultat_net', 'faisant ressortir un bénéfice de 12 345,00 €', '12 345,00'),
+    citations: [c('denomination', 'ENT CONSEIL, SARL'), c('siren', 'RCS Paris 123 456 789', '123 456 789'), c('exercice_au', 'comptes de l’exercice clos le 31 décembre 2030', '31 décembre 2030'), c('resultat_net', 'faisant ressortir un bénéfice de 12 345,00 €', '12 345,00'), // inventé
       c('date_decision', 'Décisions de l’associé unique du 23 mai 2031', '23 mai 2031'), c('decision', 'L’associé unique approuve les comptes')] },
   'recu-don': { exercice: 2030, valeurs: { organisme: 'Association Essai', donateur: 'ENT Conseil', montant: 100000, date_versement: '2030-12-03', mode: 'cheque', articles: ['200', '238 bis'], signe: true },
     citations: [c('organisme', 'Association Essai'), c('donateur', 'ENT CONSEIL'), c('montant', 'la somme de 1 000 euros', '1 000'), c('date_versement', 'Date du versement ou du don : 03/12/2030', '03/12/2030'), c('mode', 'Mode de versement : chèque'), c('articles', 'articles 200, 238 bis du code général des impôts'), c('signe', 'signature et cachet vus')] },
@@ -125,7 +125,7 @@ test('résultat : perte, signe et parenthèses ; « bénéfice ou perte » sans 
 
 test('valeur imprimée : nombre entier de la phrase, jamais un morceau ; milliers et pourcentages refusés', () => {
   const r = (/** @type {number} */ v, /** @type {string} */ p, /** @type {string} */ i) => controle('recu-don', autre('montant', v, p, i));
-  for (const [p, i] of [['somme 21 000', '1 000'], ['somme 1 000 000', '1 000'], ['somme 1 000,50', '1 000'], ['somme 12 345 | 1 000 500', '1 000']]) assert.match(r(100000, p, i), /morceau/, p);
+  for (const [p, i] of [['somme 21 000', '1 000'], ['somme 1 000 000', '1 000'], ['somme 1 000,50', '1 000'], ['somme 12 345 | 1 000 500', '1 000']]) assert.match(r(100000, p, i), /morceau/, p); // inventé
   assert.match(r(100000, 'somme versée', '1 000'), /absente de la phrase/);
   assert.match(r(100000, 'somme', ''), /absente de la phrase/);
   for (const p of ['somme 12 k€', 'somme 12 milliers', 'somme (en milliers) 12', 'somme 12 %']) assert.match(r(1200, p, '12'), /milliers/, p);
@@ -184,7 +184,7 @@ test('relecture (GRAVE) : « | » ne coupe pas un nombre ; signe dit autrement ;
   assert.match(don('mode', 'cheque', '☐ Chèque ☒ Virement'), /plusieurs modes/);
   assert.match(don('montant', 203000, 'Reçu n° 2030', '2030'), /ne nomme pas/);
   assert.match(don('montant', 203000, 'Reçu n° 2030, somme de 50 euros', '2030'), /numéro/);
-  assert.equal(don('montant', 100000, 'Montant : 1 000,00 EUR', '1 000,00 EUR'), '');
+  assert.equal(don('montant', 100000, 'Montant : 1 000,00 EUR', '1 000,00 EUR'), ''); // inventé
 });
 
 test('relecture : phrases courantes entre parenthèses ou suivies d’un tiret, retrouvées dans le texte', () => {
