@@ -69,7 +69,7 @@ test('case pas lisible : ni écrite ni dite absente, import pas marqué « fait 
 });
 
 test('fichiers à double-cliquer : la copie des robots passe avant le dossier de travail (D481)', () => {
-  for (const f of ['tester-sites.bat', 'ranger-maintenant.bat', 'apprendre-sites.bat', 'importer-tableau.bat']) {
+  for (const f of ['tester-sites.bat', 'ranger-maintenant.bat', 'apprendre-sites.bat', 'importer-tableau.bat', 'connecter-sites.bat', 'passage-sites.bat', 'ranger-mot-de-passe.bat']) {
     const b = fs.readFileSync(new URL(`../pc/${f}`, import.meta.url), 'utf8'), robots = b.indexOf('IndexDocs\\robots-mon-qg\\pc\\coffre.mjs'), suite = b.search(/OneDriveCommercial%\\05|Get-ScheduledTask/);
     assert.ok(robots > 0 && suite > robots, f);
   }
