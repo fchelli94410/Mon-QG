@@ -151,7 +151,7 @@ test('robot donnees-scellees.yml : outil et bibliothèques de main, lecture seul
   assert.doesNotMatch(y, /\$\{\{\s*(inputs|github\.event)/, 'entrées lues par l’outil, jamais écrites dans le robot');
   const etapes = y.split(/\n {6}- /).slice(1), avecCle = etapes.filter((e) => e.includes('secrets.QG_CLE_DONNEES_TEST'));
   assert.deepEqual(avecCle.map((e) => /run: (.*)$/m.exec(e)?.[1]), ['node scripts/donnees-scellees.mjs cle-publique', 'node scripts/donnees-scellees.mjs controler "$RUNNER_TEMP/scelle.enc"']);
-  for (const e of etapes) assert.doesNotMatch(/run: (.*)$/m.exec(e)?.[1] || '', /\$\{\{/);
+  for (const e of etapes) assert.doesNotMatch(e.split(/\brun: /)[1] || '', /\$\{\{/);
   assert.doesNotMatch(y, /upload-artifact|contents: write|git push|schedule/);
 });
 

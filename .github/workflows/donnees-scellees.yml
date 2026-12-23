@@ -40,7 +40,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCHE: ${{ steps.entrees.outputs.branche }}
           FICHIER: ${{ steps.entrees.outputs.fichier }}
-        run: gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$FICHIER?ref=$BRANCHE" > "$RUNNER_TEMP/scelle.enc"
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$FICHIER?ref=$BRANCHE" > "$RUNNER_TEMP/scelle.enc"
       - name: L'ouvrir avec la vraie clé
         if: steps.entrees.outputs.fichier != ''
         env:
