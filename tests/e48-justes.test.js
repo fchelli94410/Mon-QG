@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { etatJustes, perimeLu } from '../api/_compta_justes.js';
-import { justes } from '../compta/preuves/tableau-nuit.js';
+import { justes } from '../compta/preuves/justes-liasse.js';
 import { contenuLiasse } from '../api/_compta_liasse_suivi.js';
 import { LIASSE_CASES, idCase } from '../compta/faits/liasse-cases.js';
 import { VERSION_LIASSE_ENTITE } from '../compta/faits/liasse-entite.js';
@@ -78,7 +78,7 @@ test('E48-4 perso, liasse absente, base non branchée, jeu illisible', async () 
 function baseLiasse() {
   return { version: 'v', cases: [
     { formulaire: '2033-B', case: '209', statut: 'prouvee', prouve_centimes: 0, fec_centimes: 0 },
-    { formulaire: '2033-A', case: '010', statut: 'prouvee', fec_centimes: 0 },
+    { formulaire: '2033-A', case: '010', statut: 'prouvee', cabinet: 7 },
     { formulaire: '2033-B', case: '214', statut: 'lu-cabinet', fec_centimes: 700, causes: [{ cause: 'lu au FEC du cabinet seulement' }] },
     { formulaire: '2033-B', case: '218', statut: 'a-prouver', prouve_centimes: 900, fec_centimes: 900 }
   ] };
@@ -96,6 +96,10 @@ test('E48-5 location meublée : prouvee seulement = juste ; lu-cabinet à prouve
   assert.equal(lc.etat, 'a-prouver');
   assert.match(lc.raison, /FEC du cabinet/);
   assert.equal(r.cases.find((c) => c.case === '2033-B|218').appli, null);
+  assert.equal(r.cases.find((c) => c.case === '2033-A|010').cabinet, 7, '2033-A : montant du cabinet en euros (champ cabinet)');
+  assert.equal(lc.cabinet, 7, '2033-B : FEC en centimes arrondi à l\'euro');
+  const sans = await etatJustes('lmnp', 2025, { faits: f, depot: {}, liasseFraiche: async () => ({ l: null, fr: { ok: false, raison: 'absente' } }) });
+  assert.equal(sans.absente, true);
 });
 
 test('E48-6 location meublée : liasse périmée (liasseAJour) ou jeu « liasse » en désaccord = aucune case juste', async () => {

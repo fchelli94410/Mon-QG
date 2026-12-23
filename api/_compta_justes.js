@@ -1,12 +1,13 @@
 // Lot e48-1 (23/12/2026, fiche docs/lancements/LOT-e48-1.json relue « pro ») : « X justes sur Y » par entité et par année, pour la
 // page /justes (GET /api/compta-etat?s=<entité>&an=<année>&vue=justes). Lecture seule, aucun calcul de statut :
-//  - X et Y = justes() de la métrique 13 (compta/preuves/tableau-nuit.js), sur le jeu actif de la liasse de l'entité ;
+//  - X et Y = justes() de la métrique 13 (compta/preuves/justes-liasse.js, partagé avec tableau-nuit.js), sur le jeu actif de la liasse de l'entité ;
 //  - lignes : sociétés = chercherLiasseEntite (api/_compta_liasse_entite.js) ; location meublée = base-liasse:<an> ;
 //  - fraîcheur, la plus stricte des règles existantes : sociétés = a_jour de chercherLiasseEntite ET perime() de la métrique 13
 //    (chaque jeu source, sources des sources comprises, encore actif chez son robot) ; location meublée = liasseFraiche
 //    (api/_compta_fin_table.js) ET accord du jeu « liasse » avec base-liasse (métrique 13). Calcul périmé = aucune case juste.
 // « juste » = statut du dernier calcul (lu), jamais affirmé ici comme preuve banque + pièce : le détail vient au lot e48-2.
-import { justes, perime, sourcesDe } from '../compta/preuves/tableau-nuit.js';
+import { justes, perime, sourcesDe } from '../compta/preuves/justes-liasse.js';
+import { arrondiEuro } from '../compta/preuves/liasse.js';
 import { contenuLiasse, idCase } from './_compta_liasse_suivi.js';
 import { LIASSE_CASES } from '../compta/faits/liasse-cases.js';
 
@@ -35,7 +36,7 @@ export async function perimeLu(faits, v) {
 }
 
 /** euros arrondis d'un montant en centimes, null sinon @param {any} c */
-const euros = (c) => (Number.isInteger(c) ? Math.round(c / 100) : null);
+const euros = (c) => (Number.isInteger(c) ? arrondiEuro(c) : null);
 
 /**
  * @param {string} s entité (lmnp, id de société, perso) @param {number} an
@@ -55,14 +56,15 @@ export async function etatJustes(s, an, d) {
   if (s === PRINCIPALE) {
     const { liasseFraiche } = d.liasseFraiche ? { liasseFraiche: d.liasseFraiche } : await import('./_compta_fin_table.js');
     const { l, fr } = await liasseFraiche(d.depot, an, () => d.faits);
-    if (!l || !Array.isArray(l.cases)) return { entite: s, an, erreur: 'liasse illisible (base-liasse absente ou sans cases)', jeu: actif.cle };
+    if (!l) return { entite: s, an, absente: true, note: 'pas de liasse rangée pour cette année (base-liasse absente : robot « Classement »)', regle };
+    if (!Array.isArray(l.cases)) return { entite: s, an, erreur: 'liasse illisible (base-liasse sans cases)', jeu: actif.cle };
     if (!fr.ok) perimes.push(fr.raison === 'absente' ? 'liasse à recalculer (calcul d\'une autre version)' : 'liasse calculée avant les dernières sources (banque, liens, FEC, liasse déposée, prêts, fin d\'année ou 2031)');
     const jour = /** @type {any} */ (justes(contenuLiasse(l))).jeu.prouvees_journal.slice().sort().join();
     if (jour !== [...X].sort().join()) perimes.push('jeu « liasse » différent de la liasse calculée (robot « Classement » à relancer)');
     cases = l.cases.map((/** @type {any} */ x) => {
       const id = idCase(x), j = x.statut === 'prouvee';
       return { case: id, formulaire: x.formulaire, code: x.case, libelle: LIBELLES.get(id) || null, statut_calcul: x.statut, juste: j, appli: j ? euros(x.prouve_centimes) : null,
-        cabinet: euros(x.fec_centimes ?? null), raison: j ? null : (Array.isArray(x.causes) && x.causes.length ? x.causes.map((/** @type {any} */ c) => c.cause).join(' ; ') : `statut « ${x.statut} »`) };
+        cabinet: Number.isInteger(x.fec_centimes) ? euros(x.fec_centimes) : Number.isFinite(x.cabinet) ? x.cabinet : null, /* 2033-B : FEC en centimes ; 2033-A, C, D : cabinet en euros (liasse-entiere.js) */ raison: j ? null : (Array.isArray(x.causes) && x.causes.length ? x.causes.map((/** @type {any} */ c) => c.cause).join(' ; ') : `statut « ${x.statut} »`) };
     });
   } else {
     const lire = d.liasseEntite || (await import('./_compta_liasse_entite.js')).chercherLiasseEntite;

@@ -796,7 +796,8 @@
   "supabase/functions/sauvegarde/relais.js": "outil-recette",
   "api/_compta_justes.js": "moteur",
   "public/justes.html": "moteur",
-  "public/justes.js": "moteur"
+  "public/justes.js": "moteur",
+  "compta/preuves/justes-liasse.js": "moteur"
  },
  "ecrans": {
   "/a-toi": "collecte",
