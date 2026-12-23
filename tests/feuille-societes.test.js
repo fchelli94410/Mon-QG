@@ -5,6 +5,7 @@ import { liasseSociete } from '../api/_liasse_is.js';
 import { FCI, CHELSY, PERSO, EFI } from '../api/_config.js';
 import { construireFeuille, casesCalculeesIS } from '../api/_feuille.js';
 import { signerDeclaration, avecSignature, feuillePerso } from '../api/_signature.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const efi = /** @type {any} */ (EFI);
 const feuilleIS = (cfg, an) => { const r = liasseSociete(cfg, an, null); return { r, f: construireFeuille(efi.is, r, { an, sources: { fec: [{ nom: r.source.nom }] } }) }; };
@@ -28,7 +29,7 @@ test('FC1 : feuilles FCI et Chelsy 2025 sur les vrais chiffres : cases non nulle
   }
 });
 
-test('FC2 : toute case 2042 préparée dans config/perso.json est dans l’ordre de saisie (efi › perso)', async () => {
+testVraisPerso('FC2 : toute case 2042 préparée dans config/perso.json est dans l’ordre de saisie (efi › perso)', async () => {
   const cases = new Set(Object.values(/** @type {any} */ (PERSO)).flatMap((a) => (a && a.cases2042 ? Object.keys(a.cases2042.cases || {}) : [])));
   assert.deepEqual([...cases].filter((c) => !efi.perso.lignes.some((x) => x.case === c)), []);
   const f = await feuillePerso(2025);

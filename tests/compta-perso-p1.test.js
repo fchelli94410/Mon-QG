@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { persoBrut } from './aide-reglages-prives.js';
 const require = createRequire(import.meta.url);
 
 const src = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
@@ -22,7 +23,7 @@ test('P1-2 : type du perso lu en config (config/perso.json › typeCompta), jama
   const { typeEntite } = await import('../api/_compta_etat.js');
   assert.equal(await typeEntite('perso', { config: { PERSO: { typeCompta: 'foyer' }, SOCIETES_TENUES: [] } }), 'foyer');
   assert.equal(await typeEntite('perso', { config: { PERSO: {}, SOCIETES_TENUES: [] } }), null);
-  const cfg = JSON.parse(readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const cfg = persoBrut();
   assert.equal(cfg.typeCompta, 'foyer');
 });
 

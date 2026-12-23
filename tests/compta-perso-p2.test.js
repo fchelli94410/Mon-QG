@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { etapesPerso, etatBilanPerso } from '../api/_compta_bilan_perso.js';
+import { testVraisPerso } from './aide-reglages-prives.js';
 
 const ids = ['papiers', 'revenus', 'cases', 'controle', 'depot', 'avis', 'rectification'];
 const cfgClose = {
@@ -91,7 +92,7 @@ test('P2-6 : année absente des réglages = message, pas d’étapes inventées'
   assert.equal(r, null);
 });
 
-test('P2-7 : vue serveur : type « foyer », année close d’après l’avis, données réelles (config/perso.json) lues sans erreur', async () => {
+testVraisPerso('P2-7 : vue serveur : type « foyer », année close d’après l’avis, données réelles (config/perso.json) lues sans erreur', async () => {
   const q = new URLSearchParams('an=2025');
   const out = await etatBilanPerso('perso', q, { auj: '2026-12-14' });
   assert.equal(out.type, 'foyer');
