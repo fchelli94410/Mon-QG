@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { configLue, testVraisSocietes } from './aide-reglages-prives.js';
 
 const src = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const json = (f) => JSON.parse(readFileSync(new URL(`../config/${f}`, import.meta.url), 'utf8'));
@@ -26,8 +27,8 @@ test('P-3 : Papiers : titre tout en capitales écrit en casse normale, nom brut 
   assert.match(c, /<span title="\$\{esc\(N\.titre\)\}">\$\{esc\(casse\(N\.titre\)\)\}<\/span>/);
 });
 
-test('R-6 : Résultats : nom d’écran du compte lu en config (nom), libellé de la balance gardé', () => {
-  const ch = JSON.stringify(json('chelsy.json'));
+testVraisSocietes('R-6 : Résultats : nom d’écran du compte lu en config (nom), libellé de la balance gardé', () => {
+  const ch = JSON.stringify(configLue('chelsy.json'));
   assert.match(ch, /"lib":"CA compte excédent pro","nom":"Crédit Agricole · compte excédent pro"/);
   const t = readFileSync(new URL('../api/_compta_tresorerie_societe.js', import.meta.url), 'utf8');
   assert.match(t, /String\(x\.nom \|\| x\.lib \|\| ''\)/);

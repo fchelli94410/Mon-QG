@@ -14,7 +14,7 @@ import { calculer2044, declarations2044 } from '../api/_foncier.js';
 import { caseDRI, etatDri3916 } from '../api/_dri3916.js';
 import { rapprocherTVA, sourceFEC } from '../api/_tva_declarations.js';
 import { donnee, testDonnees } from './donnees-lues.js';
-import { testVraisPerso } from './aide-reglages-prives.js';
+import { testVraisSocietes, testVraisPerso } from './aide-reglages-prives.js';
 const testD = testDonnees('releves-fci-2026/');
 
 const AUJ = '2026-12-07';
@@ -336,7 +336,7 @@ test('SCI de Chelsy : plaquette jamais à Fideliance ni produite par Mon QG ; co
   assert.deepEqual(reste, [], 'aucun papier FCI ou Chelsy demandé au comptable pour 2026 (D01)');
 });
 
-test('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du 1er trimestre 2024), jamais devinée pour 2026', async () => {
+testVraisSocietes('S7 : périodicité de TVA de FCI lue dans les documents déjà là (CA3 du 1er trimestre 2024), jamais devinée pour 2026', async () => {
   const { periodiciteTVA } = await import('../api/_tva_declarations.js');
   assert.equal(FCI.tva.periodicite, null, 'aucune valeur pour toutes les années');
   const p24 = periodiciteTVA(FCI.tva, 2024, []);

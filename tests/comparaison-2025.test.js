@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FCI, CHELSY } from '../api/_config.js';
 import { BASE, valeur, repartir } from '../api/_commun.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 
 const soldes = (cfg) => Object.fromEntries(cfg.liasse.annees['2025'].balance.map((x) => [x.num, x.solde]));
 const cts = (e) => Math.round(e * 100);
@@ -31,7 +32,7 @@ const LIGNES_FCI = {
   ]
 };
 
-test('FCI 2025 : chaque ligne du bilan saisi = comptes du grand livre Fideliance (arrondis à l’euro), aucun compte oublié', () => {
+testVraisSocietes('FCI 2025 : chaque ligne du bilan saisi = comptes du grand livre Fideliance (arrondis à l’euro), aucun compte oublié', () => {
   const s = soldes(FCI), a = FCI.annee2025;
   const vus = [];
   for (const sens of ['charges', 'produits']) {

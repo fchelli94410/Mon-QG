@@ -14,6 +14,7 @@ import { liasseSociete } from '../api/_liasse_is.js';
 import { geranceDepuisTenue } from '../api/_signature.js';
 import { parseFEC } from '../api/_fec.js';
 import { donnee, nomsDonnees, testDonnees } from './donnees-lues.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('releves-fci-2026/');
 
 const CFG = /** @type {any} */ (chiffresSociete('fci'));
@@ -21,7 +22,7 @@ const A25 = CFG.liasse.annees['2025'];
 const PREFIXES = [...PLAN_SOCIETE.coupure, ...(CFG.coupureAutres.comptes || [])];
 const cts = (e) => Math.round(e * 100);
 
-test('F4 : extournes FCI au 01/01/2026 = écritures de fin 2025 du grand livre, contrepassées, au centime', () => {
+testVraisSocietes('F4 : extournes FCI au 01/01/2026 = écritures de fin 2025 du grand livre, contrepassées, au centime', () => {
   const x = extournesCoupure({ an: 2026, balancePrec: A25.balance, comptes: PREFIXES, coupure: A25.coupure });
   assert.deepEqual(x.erreurs, []);
   assert.ok(x.operations.every((o) => o.date === '2026-01-01' && o.journal === 'EXT'), 'journal d’extourne daté du 1er janvier');
