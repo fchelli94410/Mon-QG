@@ -248,7 +248,7 @@ print(json.dumps({'etat': {str(l[0].value): l[t.index('État au 06/12/2026')].va
   const remplir = (/** @type {string} */ autre) => `d = w['Documents']; k = 0
 for c in [l[t.index('État au 06/12/2026')] for l in s.iter_rows(min_row=4)] + [c for l in d.iter_rows(min_row=2) for c in l]:
   while isinstance(c.value, str) and '[montant]' in c.value:
-    k += 1; c.value = c.value.replace('[montant]', ['1 234,56', '12,34', '2345', '-7,5'][k % 4], 1) // inventé
+    k += 1; c.value = c.value.replace('[montant]', ['1 234,56', '12,34', '2345', '-7,5'][k % 4], 1)  # inventé
 assert k > 15${autre}`; // inventé
   const d = dossier(), f = join(d, 'tableau.xlsx');
   assert.equal(lancer(f, '--premier').status, 0);
