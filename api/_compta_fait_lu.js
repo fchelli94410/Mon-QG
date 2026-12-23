@@ -30,7 +30,10 @@ export async function noterFaitLu(q, { base = stockageQgEtat(), porte = porteEcr
   const piece = lus.get(clePiece(emp)), t = lus.get(CLE_TEXTE + emp);
   // l'empreinte doit venir d'une lecture réussie de CE fichier (comme noter_pieces)
   if (!piece || !piece.fichiers || typeof piece.fichiers !== 'object' || !Object.hasOwn(piece.fichiers, id)) return { erreur: 'rien rangé : cette empreinte ne vient pas d\'une lecture de ce fichier (lire_piece_jointe d\'abord)' };
-  const texte = t && t.complet === true && typeof t.texte === 'string' && t.texte.trim() ? t.texte : null;
+  // lot fait-lu-2 : seul le vrai texte d'un PDF, entier, sert à contrôler les phrases. Texte reconnu sur un scan (en tout ou partie),
+  // coupé ou d'origine inconnue = comme absent : ni refus, ni « vérifié ». Limite : le texte ajouté par un scanner passe pour du vrai.
+  const vrai = t && t.origine === 'texte' && t.complet === true && t.tronque !== true && typeof t.texte === 'string' && t.texte.trim() && !t.texte.includes('=== Lu par OCR ===');
+  const texte = vrai ? t.texte : null;
   const refus = [['A', a], ['B', b]].flatMap(([n, l]) => controlerLectureCitee(l, texte).map((x) => `lecture ${n} : ${x}`));
   if (refus.length) return { erreur: `rien rangé : ${refus.join(' ; ')}`.slice(0, 1500) };
   const ensemble = (/** @type {string} */ k) => [...new Set([a[k], b[k]].filter(Boolean))].join(' | ');

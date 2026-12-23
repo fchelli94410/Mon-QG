@@ -32,7 +32,7 @@ const deux = (/** @type {string} */ s, /** @type {any} */ f = undefined) => ({ a
 const autre = (/** @type {string} */ k, /** @type {any} */ v, /** @type {string} */ phrase, /** @type {string} */ imprime = '') => (/** @type {any} */ l) => { l.valeurs[k] = v; l.citations = [...l.citations.filter((/** @type {any} */ x) => x.champ !== k), c(k, phrase, imprime)]; };
 function monde(/** @type {any} */ plus = {}) {
   const m = new Map(/** @type {[string, any][]} */ ([[clePiece(SHA), { fichiers: { [ID]: {} } }]]));
-  if (plus.texte !== undefined) m.set(CLE_TEXTE + SHA, { complet: plus.complet !== false, texte: plus.texte });
+  if (plus.texte !== undefined) m.set(CLE_TEXTE + SHA, { origine: 'texte', complet: plus.complet !== false, texte: plus.texte, ...plus.enr });
   let portes = 0;
   const base = { inserer: async (/** @type {[string, any][]} */ p) => { const n = new Set(); for (const [k, v] of p) if (!m.has(k)) { m.set(k, structuredClone(v)); n.add(k); } return n; }, lire: async (/** @type {string[]} */ ks) => new Map(ks.filter((k) => m.has(k)).map((k) => [k, structuredClone(m.get(k))])), ...plus.base };
   return { m, portes: () => portes, noter: (/** @type {any} */ q) => /** @type {Promise<any>} */ (noterFaitLu(q, { base, porte: async () => { portes += 1; }, maintenant: MAINTENANT, entites: ['ENT'] })) };
@@ -222,4 +222,19 @@ test('2e relecture : tournures courantes d’approbation, résultat affecté, si
   assert.match(controle('recu-don', autre('signe', true, 'Date et signature')), /signature/);
   assert.equal(controle('recu-don', autre('signe', true, 'Signature manuscrite')), '');
   assert.equal(phraseDansTexte('Résultat 12 345', 'résultat 12 345   -', true), false);
+});
+
+test('lot fait-lu-2 : texte reconnu sur un scan, d’origine inconnue, mêlé ou coupé = comme absent : rangé, jamais vérifié ; vrai texte toujours comparé', async () => {
+  const bon = MODELES['recu-don'].citations.map((/** @type {any} */ x) => x.phrase).join('\n');
+  assert.equal((await monde({ texte: bon }).noter(deux('recu-don'))).texte_verifie, true);
+  for (const [nom, plus] of /** @type {[string, any][]} */ ([
+    ['scan, phrases absentes', { texte: 'texte mal reconnu', enr: { origine: 'ocr' } }], ['scan, phrases présentes par chance', { texte: bon, enr: { origine: 'ocr' } }],
+    ['origine absente', { texte: bon, enr: { origine: undefined } }], ['origine inconnue', { texte: bon, enr: { origine: 'autre' } }],
+    ['mêlé', { texte: `${bon}\n\n=== Lu par OCR ===\nreste` }], ['coupé', { texte: 'début', enr: { tronque: true } }]])) {
+    const r = await monde(plus).noter(deux('recu-don'));
+    assert.deepEqual([r.ok, r.texte_verifie], [true, false], nom);
+  }
+  await refuse(deux('recu-don'), /absente du texte/, { texte: 'autre' });
+  await refuse(deux('recu-don', autre('montant', 200000, 'la somme de 1 000 euros', '1 000')), /valeur déclarée/, { texte: 'x', enr: { origine: 'ocr' } });
+  await refuse({ a: lec('recu-don', 'un'), b: lec('recu-don', 'deux', autre('montant', 200000, 'la somme de 2 000 euros', '2 000')) }, /./, { texte: 'x', enr: { origine: 'ocr' } });
 });
