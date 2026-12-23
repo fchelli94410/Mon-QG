@@ -58,7 +58,7 @@ export async function retrait(e, debut, { demander = monQg, dire = (/** @type {s
   dire(`vraie base, nouveau compte à blanc : ${apres.trouves} vieux mails, ${apres.retires} textes encore à retirer, ${apres.gardes} envoyés gardés, base ${mo(apres.base)} (place rendue seulement après réécriture de la table)`);
   dire(`textes retirés de la vraie base, d’après les deux comptes : ${avant.retires - apres.retires}`);
   if (apres.trouves !== avant.trouves) dire(`attention : ${avant.trouves - apres.trouves} vieux mails de différence pendant le passage`);
-  if (apres.retires > e.fait.trouves * 0.01) throw new Error('retrait incomplet : relancer le passage');
+  if (apres.retires > Math.max(20, avant.retires * 0.01)) throw new Error('retrait incomplet : relancer le passage');
   return { avant, n, apres };
 }
 

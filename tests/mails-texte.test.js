@@ -86,7 +86,8 @@ test('attente : un vieux mail au texte retiré ne coche plus rien et n’autoris
   }
   const signer = { ...r, contact: 'paul@toiturix.example', dossier: 'Mandat Toiturix', notes: '' }, demande = { titre: 'Merci de signer votre document', personnes: 'Paul <paul@toiturix.example>' };
   assert.equal(evaluerAttente(signer, sources(x(demande))).elements[0].etat, 'tache', 'témoin : avec son texte, une tâche'); assert.equal(evaluerAttente(signer, sources(x(demande, { texte_retire: true }))).fermer, false);
-  const autre = { ...r, contact: 'x@ailleurs.example' }; assert.equal(evaluerAttente({ ...autre, dossier: 'Martin : devis toiture' }, sources(x({ titre: 'Bonjour' }, { texte_retire: true }))).elements[0].etat, 'a_envoyer', 'mail d’une autre société : sans effet');
+  const ailleurs = evaluerAttente({ ...signer, contact: 'x@ailleurs.example', notes: r.notes }, sources(x(demande, { texte_retire: true }))); assert.equal(ailleurs.fermer, false); assert.equal(ailleurs.elements[0].etat, 'ouvert');
+  assert.equal(evaluerAttente(r, sources(x({ titre: 'Bonjour', quand: '2026-04-20' }, { texte_retire: true }))).elements[0].etat, 'a_envoyer', 'mail d’avant l’attente : sans effet');
   const vide = evaluerAttente(r, sources(x({ titre: 'Bonjour' }, { texte_retire: true }))); assert.equal(vide.fermer, false); assert.equal(vide.elements[0].etat, 'ouvert');
   assert.equal(evaluerAttente(r, sources(x({ titre: 'Bonjour' }))).elements[0].etat, 'a_envoyer', 'témoin : sans la marque, « à envoyer »');
 });
@@ -158,6 +159,6 @@ test('robot de sauvegarde : retrait seulement sur le choix, après l’envoi de 
   assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && inputs\.retrait && steps\.envoi\.outcome == 'success' && steps\.restauration\.outcome == 'success' \}\}[\s\S]*?ENVOI: \$\{\{ steps\.envoi\.outcome \}\}\n\s+run: node scripts\/retrait-mails\.mjs export-brut/);
   assert.match(y, /id: envoi\n\s+if: always\(\) && steps\.export\.outcome == 'success'\n\s+with:\n\s+name: export-complet/);
   const copie = y.indexOf('cp export-brut/*.jsonl export/'); assert.ok(copie > y.indexOf('mv export-tmp export') && copie < y.indexOf('bash scripts/verrouiller.sh export'));
-  assert.equal((y.match(/retrait-mails\.mjs/g) || []).length, 1);
+  assert.equal((y.match(/retrait-mails\.mjs/g) || []).length, 1); assert.match(y, /timeout-minutes: \$\{\{ inputs\.retrait && 150 \|\| inputs\.allegement && 80 \|\| 50 \}\}/);
   assert.match(y, /\n      RETRAIT: \$\{\{ inputs\.allegement && inputs\.retrait \}\}\n/); assert.match(y, /\[ "\$\{RETRAIT:-\}" != true \] \|\| cp export-brut/); assert.match(y, /RETRAIT_SEUL: \$\{\{ inputs\.retrait && !inputs\.allegement \}\}/); assert.match(y, /\[ "\$\{RETRAIT_SEUL:-\}" != true \] \|\| \{ echo '::error::[^\n]*exit 1; \}/);
 });

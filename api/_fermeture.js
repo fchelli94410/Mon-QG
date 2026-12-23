@@ -257,8 +257,8 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const parMail = /brouillon|pas (encore )?envoy|jamais envoy|non envoy/i.test(`${r.notes || ''} ${r.dossier || ''}`)
     && !/t[ée]l[ée]phone|oral|sms|whatsapp|site/i.test(r.canal || '') && !/envoi:|\bcid:/i.test(r.notes || '');
   const vieux = !!(depuis && aujourdhui && decaler(depuis, 2) <= aujourdhui);
-  // un vieux mail du même fil ou de la même société, au texte retiré, parlait peut-être de l'élément : ne pas conclure « jamais demandé »
-  const pasLu = mails.some((m) => m.sans_texte && m.de && !estMoi(m.de) && (!depuis || !jour(m.quand) || jour(m.quand) >= depuis) && ((ctx.conv && m.conv === ctx.conv) || memeSociete(m.de, ctx) || sousAdresse(m.de, ctx)));
+  // un vieux mail au texte retiré, trouvé pour cette attente, parlait peut-être de l'élément : ne pas conclure « jamais demandé »
+  const pasLu = mails.some((m) => m.sans_texte && !estMoi(m.de) && (!depuis || !jour(m.quand) || jour(m.quand) >= depuis));
   const res = elements.map((el) => {
     const d = deja.get(sansAcc(el.libelle));
     if (d) return { ...el, etat: d, deja: true };
