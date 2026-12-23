@@ -347,5 +347,94 @@
     "2033-A|110",
     "2033-A|172",
     "2033-A|176"
-  ]
+  ],
+  "resultat_fiscal": {
+    "_source": "Lot chelsy-rf-formules (23/12/2026) : résultat fiscal du 2033-B cadre B calculé par l'appli, dans cet ordre. « signe » positif = max(0, somme), negatif = max(0, −somme). Réintégrations et déductions : blocs « RÉINTÉGRATIONS » / « DÉDUCTIONS » de l'imprimé 2033-B-SD ; notice 2033-NOT-SD (impots.gouv.fr, formulaires 2033-sd 2026, 2033-sd_5395.pdf) : 997 à déduire, 998 et 999 à réintégrer, 251 réintégrée (CGI 239 sexies), 249 et 247/248 = détails (« dont ») non comptés, 342 = total des exonérations (détails 986…181 non comptés) ; 346 créance de report en arrière non imposable (CGI art. 220 quinquies) ; 655-649 et 990 déductions exceptionnelles (CGI art. 39 decies et suivants, déduites du résultat imposable) ; 352/354 avant imputation des déficits, 370 = 352 − 360 (déficits antérieurs imputés), 372 = 354 − 356 (déficit reporté en arrière). Une entrée null ou non calculée = case null, jamais 0.",
+    "2033-B|312": {
+      "signe": "positif",
+      "plus": [
+        "2033-B|310"
+      ]
+    },
+    "2033-B|314": {
+      "signe": "negatif",
+      "plus": [
+        "2033-B|310"
+      ]
+    },
+    "2033-B|352": {
+      "signe": "positif",
+      "plus": [
+        "2033-B|312",
+        "2033-B|316",
+        "2033-B|318",
+        "2033-B|322",
+        "2033-B|324",
+        "2033-B|330",
+        "2033-B|251",
+        "2033-B|998",
+        "2033-B|999"
+      ],
+      "moins": [
+        "2033-B|314",
+        "2033-B|997",
+        "2033-B|342",
+        "2033-B|346",
+        "2033-B|655",
+        "2033-B|641",
+        "2033-B|643",
+        "2033-B|645",
+        "2033-B|647",
+        "2033-B|648",
+        "2033-B|649",
+        "2033-B|990",
+        "2033-B|350"
+      ]
+    },
+    "2033-B|354": {
+      "signe": "negatif",
+      "plus": [
+        "2033-B|312",
+        "2033-B|316",
+        "2033-B|318",
+        "2033-B|322",
+        "2033-B|324",
+        "2033-B|330",
+        "2033-B|251",
+        "2033-B|998",
+        "2033-B|999"
+      ],
+      "moins": [
+        "2033-B|314",
+        "2033-B|997",
+        "2033-B|342",
+        "2033-B|346",
+        "2033-B|655",
+        "2033-B|641",
+        "2033-B|643",
+        "2033-B|645",
+        "2033-B|647",
+        "2033-B|648",
+        "2033-B|649",
+        "2033-B|990",
+        "2033-B|350"
+      ]
+    },
+    "2033-B|370": {
+      "plus": [
+        "2033-B|352"
+      ],
+      "moins": [
+        "2033-B|360"
+      ]
+    },
+    "2033-B|372": {
+      "plus": [
+        "2033-B|354"
+      ],
+      "moins": [
+        "2033-B|356"
+      ]
+    }
+  }
 }
