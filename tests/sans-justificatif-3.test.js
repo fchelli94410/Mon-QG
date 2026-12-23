@@ -3,19 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { opSansJustificatif } from '../api/_compta_sans_justificatif.js';
-import { CLES, CLE_DECISIONS, biensAPart, empreinteReglages, rangerJournalLmnp } from '../api/_compta_journal_lmnp.js';
+import { CLES, CLE_DECISIONS, biensAPart, empreinteReglages } from '../api/_compta_journal_lmnp.js';
 import { CLE_RECHERCHE } from '../api/_compta_recherche.js';
 import home from '../api/home.js';
 import { guard, send, setSessionCookie } from '../api/_lib.js';
-import { creerFaits, stockageMemoire, cleDoc, cleFait, cleJeu, cleFin } from '../api/_faits.js';
-import { depotMemoire } from '../api/_pieces.js';
 import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classement.js';
 import { empreinteVerdicts } from '../compta/faits/classement-verdicts.js';
-import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
 import { RAISONS } from '../compta/preuves/journal-message.js';
-import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
 import { CONFIG_CONCIERGERIE } from '../compta/preuves/journal-conciergerie.js';
 import { CONFIG_GERANTS } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_PLATEFORMES } from '../compta/preuves/journal-plateformes.js';
@@ -23,56 +18,8 @@ import { cleLigne } from '../compta/preuves/recherche-papier.js';
 import { VERSION_DECISIONS } from '../compta/preuves/sans-justificatif.js';
 import { LIMITES, TOTAUX_NON_SURS, biensProposes, depensesATrancher, etatDuJournal, recherche } from '../compta/preuves/sans-justificatif-liste.js';
 import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
+import { CFG0, JUGE, AN, MAJ, LE, S1, PLAFOND, IMPOT, CFG, CFGC, BIENS, TOUTES, SANS_PLAFOND, idDe, P, monde, D, decider, fouille } from './monde-sans-justificatif.js';
 
-const req = createRequire(import.meta.url), CFG0 = req('../config/journal-entites.json').lmnp, JUGE = req('../config/pieces-juge.json');
-const AN = 2031, MAJ = '2031-12-31T01:00:00.000Z', LE = '2031-12-31T02:00:00.000Z', S1 = 'a'.repeat(64), PLAFOND = CFG0.comptes_pieces.plafond_consommable, IMPOT = CFG0.sans_justificatif.regles_refusees[0];
-const CFG = { ...CFG0, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'Banque A' } }, intermediaires: {} };
-const CFGC = { prets: [], quotesParts: {}, regles: [...['piece', IMPOT].map((id) => ({ id, sens: 'debit', categorie: { type: 'piece' } })), { id: 'recette', sens: 'credit', categorie: { type: 'perso' } }] };
-const BIENS = [{ id: 'b1', nom: 'Bien Un (studio)', nomCourt: 'Bien Un', type: 'bien' }, { id: 'b2', nom: 'Bien Deux', nomCourt: 'Bien Deux', type: 'bien' }, { id: 'commun', nom: 'Commun', type: 'commun' }];
-const TOUTES = ['fournitures', 'reparation', 'energie-eau', 'internet', 'assurance-logement'], SANS_PLAFOND = ['energie-eau', 'internet', 'assurance-logement'];
-const idDe = (/** @type {number} */ rang) => `A|${S1}|${rang}#0`;
-/** dépense inventée : { rang, montant, ... } */
-const P = (/** @type {number} */ rang, /** @type {number} */ montant, o = {}) => ({ rang, montant, date: '2031-03-10', regle: 'piece', libelle: `ZORGLUB ${rang}`, verdict: {}, ...o });
-
-/** monde complet : banque, classement, verdicts, relevés, FEC de l'an dernier et liasse à jour ; o.lignes, o.decisions, o.recherche, o.sans (entrées retirées) */
-async function monde(o = {}) {
-  const ps = o.lignes || [P(1, -3490)], sans = new Set(o.sans || []), cfgC = o.cfgClassement || CFGC, depot = depotMemoire([]), faits = creerFaits(stockageMemoire()); depot.faits = faits;
-  const imprimees = ps.map((/** @type {any} */ p) => ({ compte: 'A', releve: S1, rang: p.rang, date: p.date, montant: p.montant, libelle: p.libelle }));
-  const us = ps.map((/** @type {any} */ p) => ({ id: idDe(p.rang), compte: 'A', date: p.date, date_achat: null, montant: p.montant, regle: p.regle, type: p.regle === 'recette' ? 'perso' : 'piece', pcg: null, bien: p.bien ?? null, statut: p.regle === 'recette' ? 'perso' : 'piece-attendue', raison: 'pièce attendue : aucune', journal_ok: true, pieces: [] }));
-  const vs = ps.filter((/** @type {any} */ p) => p.verdict).map((/** @type {any} */ p) => ({ ligne: idDe(p.rang), verdict: 'a-prouver', raison: 'aucune pièce', pieces: [], ...p.verdict }));
-  const jeu = async (/** @type {string} */ mot, /** @type {number} */ an, /** @type {any} */ valeur, jour = '2026-01-02') => { const c = cleJeu(mot, an, valeur); await faits.ajouter([[c, valeur], [cleFin(mot, an, new Date(`${jour}T01:00:00.000Z`)), { jeu: c, version_code: 'x' }]]); return c; };
-  const ranger = async (/** @type {string} */ maj, enBanque = ps) => {
-    await depot.etatEcrire(`base-banque:${AN}`, { maj, lignes: enBanque.map((/** @type {any} */ p) => ({ id: idDe(p.rang), compte: 'A', date: p.date, montant: p.montant, libelle: p.libelle })) }); await depot.etatEcrire(`base-liens:${AN}`, { maj, liens: [] });
-    if (!sans.has('verdicts')) await depot.etatEcrire(`base-verdicts:${AN}`, { maj, banque_maj: maj, version: VERSION_VERDICTS, verdicts: vs });
-  };
-  await ranger(MAJ);
-  await jeu('classement', AN, { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(cfgC), verdicts_sha: sans.has('verdicts') ? null : empreinteVerdicts(vs), lignes: us });
-  const fin = 9000000 + ps.reduce((/** @type {number} */ s, /** @type {any} */ p) => s + p.montant, 0) + (o.ecartBanque || 0);
-  await jeu('releves', AN, { complet: true, comptes: [{ compte: 'a-courant', banque: 'A', solde_ouverture: 9000000, solde_31_12: fin, releves: [{ doc: `doc:${S1}:releves-faits-v9`, du: '2031-01-01', au: '2031-12-31', ancien: 9000000, nouveau: fin }] }] });
-  const F = (/** @type {number} */ an, /** @type {string} */ compte, /** @type {number} */ m) => ({ journal_fec: 'OD', date: `${an}-12-31`, compte_fec: compte, reference: null, libelle_imprime: 'ZORGLUB', montant: Math.abs(m), sens_fec: m > 0 ? 'D' : 'C', champs: { ecriture_num: '1', piece_date: null, debit: Math.max(m, 0), credit: Math.max(-m, 0) } });
-  const fec = async (/** @type {number} */ an, /** @type {string} */ sha) => {
-    const doc = cleDoc(sha, 'fec-1'); await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: sha }], ...[F(an, '213000', 9000), F(an, '101000', -9000)].map((v, i) => /** @type {[string, any]} */ ([cleFait({ type: 'fec', sha, position: 10 + i, version: 'fec-1' }), { ...v, texte_sha: sha }]))]);
-    return jeu('fec', an, { regle: 'r', version_code: 'fec-1', doc, fichier: { id: 'x', modifie: null }, lignes: 2, totaux: {}, docs_sans_fait: 0 });
-  };
-  if (!sans.has('ouverture')) await fec(AN - 1, 'd'.repeat(64));
-  const cleFec = await fec(AN, 'e'.repeat(64));
-  if (!sans.has('liasse')) await depot.etatEcrire(`base-liasse:${AN}`, { an: AN, version: VERSION_LIASSE, maj: MAJ, banque_maj: MAJ, fec_jeu: cleFec, cases: [], juge: null, juge_sha: null, prec_sha: null, accuse_sha: null, prets_sig: null, f2031_jeu: null,
-    interets_courus: { an: AN, statut: 'prouve', complet: true, od: [], total_lu: 0, prets: [], manquants: [], causes: [] }, fin_lmnp: { sources_sha: await signatureFinLmnp({ fx: faits, an: AN, precA: null }), acquisitions: { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [] }, ouverture: { statut: 'lu-cabinet', compteurs: { ecarts: 0 } } } });
-  if (o.decisions) await decider(depot, o.decisions);
-  if (o.recherche !== null) await depot.etatEcrire(CLE_RECHERCHE + AN, fouille(ps, o.recherche));
-  const reglages = { cfgClassement: cfgC, cfg: CFG, biensConnus: BIENS };
-  const calculer = (x = {}) => rangerJournalLmnp(AN, { depot, faits, banque: async () => ({ ok: true, lignes: imprimees }), porte: async () => {}, maintenant: () => MAJ, ...reglages, ...x });
-  if (!o.sansCalcul) { const r = await calculer(); if (!o.arret) assert.equal(r.ok, true, r.code); }
-  const appel = async (/** @type {any} */ requete = {}, /** @type {any} */ x = {}) => { /** @type {any} */ let r; const dit = /** @type {string[]} */ ([]), garde = [console.log, console.warn]; console.log = console.warn = (...a) => { dit.push(a.join(' ')); };
-    try { await opSansJustificatif({ url: `/api/home?op=sans-justificatif&an=${AN}`, method: 'GET', headers: {}, ...requete }, {}, { send: (/** @type {any} */ _r, /** @type {number} */ s, /** @type {any} */ c) => { r = { s, c: JSON.parse(JSON.stringify(c)), dit: dit.join('\n') }; }, guard: () => true, depot, faits, ...reglages, ...x }); } finally { [console.log, console.warn] = garde; }
-    if (r) r.dit = dit.join('\n'); return r; };
-  const vue = async (/** @type {any} */ x = {}) => { const r = await appel({}, x); assert.equal(r.s, 200); return r.c; };
-  return { depot, faits, jeu, us, vs, ranger, calculer, appel, vue };
-}
-const D = (/** @type {any} */ p, o = {}) => ({ compte: 'A', date: p.date, date_achat: null, montant: p.montant, libelle: p.libelle, choix: 'compter', bien: 'b1', nature: 'internet', annee_charge: AN, le: '2032-01-02T10:00:00.000Z', ...o });
-const decider = (/** @type {any} */ depot, /** @type {Record<string, any>} */ decisions) => depot.etatEcrire(CLE_DECISIONS(AN), { version: VERSION_DECISIONS, decisions });
-/** résultat du robot ; o : { dossiers, pages_blanches, <rang>: { etat, complet, close, avec, ligne } } */
-const fouille = (/** @type {any[]} */ ps, /** @type {any} */ o = {}) => ({ v: 1, requetes: 'req-1', dossiers: o.dossiers ?? true, pages_blanches: o.pages_blanches ?? false, le: LE, lignes: ps.filter((p) => p.regle !== 'recette').map((p) => ({ id: idDe(p.rang), ligne: cleLigne({ id: idDe(p.rang), date: p.date, montant: p.montant, libelle: p.libelle }), etat: 'aucune-piece', complet: true, close: true, avec: 0, ...(o[p.rang] || {}) })) });
 const seule = async (/** @type {any} */ o) => { const v = await (await monde(o)).vue(); assert.equal(v.depenses.length, 1); return v.depenses[0]; };
 const refuse = (/** @type {any} */ v, /** @type {string} */ code) => { assert.equal(v.code, code); assert.equal(v.a_jour, false); assert.equal(v.charges, null); assert.equal(v.attente, null); };
 
@@ -144,7 +91,7 @@ test('décision comptée, pas comptée, refusée : lue dans le journal ; sortie 
   const ps = [P(1, -3490), P(2, -4000), P(3, -5000, { verdict: { pieces: ['p'] } }), P(4, -6000)];
   const m = await monde({ lignes: ps, decisions: { [idDe(1)]: D(ps[0]), [idDe(2)]: D(ps[1], { choix: 'ne-pas-compter' }), [idDe(3)]: D(ps[2]) } }), v = await m.vue();
   assert.equal(v.a_jour, true); assert.deepEqual(v.depenses.map((/** @type {any} */ x) => x.id), [idDe(4)]); assert.deepEqual(v.decisions.map((/** @type {any} */ x) => [x.id, x.etat, x.code]), [[idDe(1), 'comptee', null], [idDe(2), 'pas-comptee', null], [idDe(3), 'refusee', 'papier-possible']]);
-  assert.deepEqual(v.decisions[0], { id: idDe(1), ...D(ps[0]), etat: 'comptee', code: null }); assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 3490, a_prouver: 0, total: 3490 });
+  assert.deepEqual(v.decisions[0], { id: idDe(1), ...D(ps[0]), recherche: null, recherche_du_jour: { le: LE, mails: 'rien', documents: 'rien' }, etat: 'comptee', code: null }); assert.deepEqual(v.charges, { prouve: 0, sans_justificatif: 3490, a_prouver: 0, total: 3490 });
   // annulée mais pas encore recalculée : revient dans la liste, rien n'est dit « compté »
   await decider(m.depot, { [idDe(2)]: D(ps[1], { choix: 'ne-pas-compter' }) }); const a = await m.vue(); refuse(a, 'choix-a-calculer'); assert.deepEqual(a.depenses.map((/** @type {any} */ x) => x.id), [4, 1, 3].map(idDe)); assert.deepEqual(a.decisions.map((/** @type {any} */ x) => x.etat), ['pas-calculee']);
 });
@@ -213,15 +160,15 @@ test('toute raison du journal est rangée d\'un côté : une raison nouvelle doi
 
 test('accès : non connecté 401, robot de lecture 403, autre méthode 405, année illisible 400 ; rien lu en base', async () => {
   const m = await monde(); let lus = 0; const compte = new Proxy({}, { get: () => () => { lus++; return null; } }), x = { depot: compte, faits: compte };
-  const env = { ...process.env }, reglages = ['APP_PASSWORD', 'NOTION_TOKEN', 'ROBOT_LECTURE']; for (const k of reglages) process.env[k] = 'r'.repeat(40);
+  const env = { ...process.env }, reglages = ['APP_PASSWORD', 'NOTION_TOKEN', 'ROBOT_LECTURE']; for (const k of reglages) process.env[k] = k.repeat(4);
   try {
     const vrai = async (/** @type {any} */ headers, method = 'GET') => { /** @type {any} */ const res = { statusCode: 0, setHeader() {}, end() {} }; await opSansJustificatif({ url: `/api/home?op=sans-justificatif&an=${AN}`, method, headers }, res, { send, guard, ...x }); return res.statusCode; };
-    assert.equal(await vrai({}), 401); assert.equal(await vrai({}, 'POST'), 401); const lecture = `qg_lecture=${createHmac('sha256', 'r'.repeat(40)).update('mon-qg-lecture-v1').digest('hex')}`; assert.equal(await vrai({ cookie: lecture }), 403);
+    assert.equal(await vrai({}), 401); assert.equal(await vrai({}, 'POST'), 401); const lecture = `qg_lecture=${createHmac('sha256', 'ROBOT_LECTURE'.repeat(4)).update('mon-qg-lecture-v1').digest('hex')}`; assert.equal(await vrai({ cookie: lecture }), 403);
     // par l'aiguillage de /api/home, personne connectée : c'est bien cette route qui répond
     let cookie = '', corps = ''; setSessionCookie({ setHeader: (/** @type {string} */ _n, /** @type {string} */ v) => { cookie = v.split(';')[0]; } });
     const res = { statusCode: 0, setHeader() {}, end(/** @type {string} */ c) { corps = c; } }; await home({ url: '/api/home?op=sans-justificatif&an=x', method: 'GET', headers: { cookie }, query: { op: 'sans-justificatif', an: 'x' } }, res); assert.equal(res.statusCode, 400); assert.equal(JSON.parse(corps).error, 'annee');
   } finally { for (const k of reglages) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
-  for (const method of ['POST', 'PUT', 'DELETE', 'HEAD']) assert.equal((await m.appel({ method }, x)).s, 405);
+  for (const method of ['PATCH', 'PUT', 'DELETE', 'HEAD']) assert.equal((await m.appel({ method }, x)).s, 405);
   for (const q of ['', '&an=', '&an=31', '&an=2031x', '&an=1999', '&an=2101', '&an=2031&an=2030', '&an=+2031']) assert.equal((await m.appel({ url: `/api/home?op=sans-justificatif${q}` }, x)).s, 400, q);
   assert.equal(lus, 0);
 });

@@ -1,0 +1,47 @@
+// Lot SJ-2d (23/12/2026) : écriture d'une clé de qg_etat seulement si elle n'a pas changé depuis sa lecture. Deux appareils en même
+// temps : le second est prévenu (faux) et recommence sur la valeur relue, rien n'est perdu. Une version pour la base, une en mémoire
+// (tests), branchées dans api/_pieces.js. Appelant : api/_compta_sans_justificatif.js.
+
+/** date d'écriture toujours plus récente que celle lue : une même date ne sert jamais deux fois @param {string} [lue] */
+const majSuivante = (lue) => new Date(Math.max(Date.now(), (Date.parse(String(lue)) || 0) + 1)).toISOString();
+
+/** @param {(chemin: string, o?: any) => Promise<any>} appel requête à la base (api/_pieces.js) */
+export function etatConditionnelBase(appel) {
+  return {
+    /** @param {string} c @returns {Promise<{ valeur: any, maj: string } | null>} null = clé absente */
+    async etatLireMaj(c) {
+      const l = (await appel(`qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(c)}`)) || [];
+      return l[0] ? { valeur: l[0].valeur, maj: l[0].maj } : null;
+    },
+    /** vrai = écrit ; faux = la clé a changé depuis la lecture @param {string} c @param {any} valeur @param {string | null} majLue null = clé absente */
+    async etatEcrireSi(c, valeur, majLue) {
+      if (majLue === null) {
+        try {
+          await appel('qg_etat', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: majSuivante() }]), headers: { Prefer: 'return=minimal' } });
+          return true;
+        } catch (e) {
+          if (/^base 409 /.test(String(/** @type {any} */ (e)?.message))) return false; // clé créée entre-temps
+          throw e;
+        }
+      }
+      const r = await appel(`qg_etat?select=cle&cle=eq.${encodeURIComponent(c)}&maj=eq.${encodeURIComponent(majLue)}`, { method: 'PATCH', body: JSON.stringify({ valeur, maj: majSuivante(majLue) }), headers: { Prefer: 'return=representation' } });
+      if (!Array.isArray(r)) throw new Error('écriture : réponse illisible');
+      return r.length === 1;
+    },
+  };
+}
+
+/** @param {Map<string, any>} etat clés en mémoire */
+export function etatConditionnelMemoire(etat) {
+  const majs = /** @type {Map<string, string>} */ (new Map()), dater = (/** @type {string} */ c) => { majs.set(c, majSuivante(majs.get(c))); };
+  const etatLireMaj = async (/** @type {string} */ c) => (etat.has(c) ? { valeur: etat.get(c), maj: majs.get(c) ?? new Date(0).toISOString() } : null);
+  return {
+    dater,
+    etatLireMaj,
+    async etatEcrireSi(/** @type {string} */ c, /** @type {any} */ v, /** @type {string | null} */ majLue) {
+      if (((await etatLireMaj(c))?.maj ?? null) !== majLue) return false;
+      dater(c); etat.set(c, v);
+      return true;
+    },
+  };
+}
