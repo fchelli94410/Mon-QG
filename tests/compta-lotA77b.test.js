@@ -2,6 +2,7 @@
 // Un test au moins par cas de docs/lancements/LOT-A77b.json. Tableaux, chiffres, prêts et libellés inventés, lus par les vrais lecteurs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { interetsTableau } from '../compta/preuves/prets-interets.js';
 import { partCentimes } from '../compta/preuves/quote-part.js';
@@ -20,7 +21,7 @@ const CFGC = {
   regles: [...['p1', 'p2', 'p-prive', 'p-double'].map((p) => ({ id: p, categorie: { type: 'pret', pret: p } })), { id: 'charge', sens: 'debit', categorie: { type: 'lmnp', compte: '614000' } }, { id: 'charge-mixte', sens: 'debit', categorie: { type: 'lmnp', compte: '614000', bien: 'mixte' } }]
 };
 const CFG = { comptes: { A: '512010' }, journaux: { A: { code: 'BA', lib: 'Banque A' } }, contreparties: {}, attente: '471000', virement_interne: '580000', ouverture: { code: 'AN', lib: 'AN' }, exploitant: '108000', carte: '467900',
-  passage: { code: 'PS', lib: 'Passage' }, journal_carte: { code: 'CB', lib: 'Carte' }, journal_prets: { code: 'EP', lib: 'Prêts' }, interets: '661900', assurance_pret: '616900', intermediaires: {}, delai_virement_jours: 5 };
+  comptes_pieces: JSON.parse(readFileSync(new URL('../config/journal-entites.json', import.meta.url), 'utf8')).lmnp.comptes_pieces, passage: { code: 'PS', lib: 'Passage' }, journal_carte: { code: 'CB', lib: 'Carte' }, journal_prets: { code: 'EP', lib: 'Prêts' }, interets: '661900', assurance_pret: '616900', intermediaires: {}, delai_virement_jours: 5 };
 const L = (rang, date, montant) => ({ compte: 'A', releve: 'r1', rang, date, montant, libelle: `ECHEANCE ${rang}` });
 const C = (l, regle, o = {}) => { const k = CFGC.regles.find((r) => r.id === regle).categorie; return { id: `A|r1|${l.rang}#0`, compte: 'A', date: l.date, date_achat: null, montant: l.montant, regle, type: k.type, pcg: k.compte ?? null, bien: k.bien ?? null, statut: 'classee', raison: null, journal_ok: true, ...o }; };
 const T = (pret, lecteur = 'lcl', o = {}) => ({ pret, lecteur, fichier: `${pret}.pdf`, ...o });

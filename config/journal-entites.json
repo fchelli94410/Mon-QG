@@ -12,7 +12,20 @@
     "ouverture": { "code": "AN", "lib": "À-nouveaux" }, "passage": { "code": "PS", "lib": "Passage des comptes suivis" }, "journal_carte": { "code": "CB", "lib": "Achats par carte" }, "journal_prets": { "code": "EP", "lib": "Échéances de prêt" },
     "interets": "661100", "assurance_pret": "616110",
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
-    "delai_virement_jours": 5, "delai_rapprochement_jours": 45
+    "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "comptes_pieces": {
+      "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
+      "plafond_consommable": 50000,
+      "delai_remboursement_jours": 90,
+      "doutes": ["à vérifier", "à confirmer", "illisible", "pas au bien", "ni au bien"],
+      "natures_louees": ["equipement", "mobilier"],
+      "couples": [
+        {"nature": "impots", "types": ["avis-impot"], "compte": "635120", "taxe_fonciere": true, "exclus": ["habitation", "revenu", "revenus", "CFE", "cotisation foncière", "entreprises", "prélèvements sociaux", "logements vacants"], "raison_exclus": "avis d'impôt : autre impôt que la taxe foncière", "reserve": "plusieurs lots possibles sur l'avis, majoration ou pénalité à sortir"},
+        {"nature": "copro", "types": ["appel-fonds"], "compte": "614000", "periode": true, "reserve": "fonds de travaux, gros travaux, solde antérieur et part d'un autre lot à sortir"},
+        {"nature": "assurance", "types": ["facture", "appel-fonds", "assurance"], "compte": "616120", "periode": true, "exclus": ["prêt", "emprunteur", "auto", "automobile", "véhicule", "santé", "mutuelle"], "raison_exclus": "autre assurance que celle du bien loué possible", "reserve": "bien couvert et paiement dû à vérifier"},
+        {"nature": "menage", "types": ["facture", "ticket"], "compte": "606300", "plafond": true, "exclus": ["prestation", "prestations", "service", "services", "heure", "heures", "société de nettoyage", "aspirateur", "machine", "appareil"], "raison_exclus": "prestation ou appareil, pas une fourniture consommable", "reserve": "fourniture consommable à confirmer, ni prestation ni appareil"}
+      ]
+    }
   },
   "entites": {
     "CHELSY": {

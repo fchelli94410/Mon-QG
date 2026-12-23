@@ -563,6 +563,7 @@
   "compta/preuves/journal-lmnp.js": "moteur",
   "compta/preuves/journal-message.js": "moteur",
   "compta/preuves/fec-comptes.js": "moteur",
+  "compta/preuves/compte-piece.js": "moteur",
   "compta/preuves/journal-prets.js": "moteur",
   "compta/preuves/intermediaires.mjs": "moteur",
   "compta/preuves/joindre.js": "moteur",
