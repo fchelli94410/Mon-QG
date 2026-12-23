@@ -497,9 +497,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (res && res.tache && res.action === 'faite') await copierTache(res.tache, 'faite').catch(() => {});
       if (res && res.relance && res.relance_action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); }).catch(() => {});
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
-      // REL9 : Oui à un doute = le même « reçu » (copie Notion) ; REL6 : Non à un doute sur une relance due = son brouillon, et lui seul
+      // REL9 : Oui à un doute = le même « reçu » (copie Notion) ; C193 : Non = rien n'est préparé, la relance due reste dans la journée
       if (res && res.relance && res.action === 'fermee') await (res.relance.ferme_raison === 'reponse' ? (await import('./recu.js')).recu(c, { id: res.relance.id, par: 'question' }) : copierRelance(res.relance, ['abandon', 'tache'].includes(res.relance.ferme_raison) ? 'abandon' : 'reponse', res.relance.ferme_raison === 'tache' ? SANS_DOMINOS : {})); // C119 (F4) : devenue tâche = « clos » ; C121 : sans domino (la tâche neuve reste)
-      if (res && res.brouillon_relance) return { ok: true, message: (await (await import('./relancesDues.js')).brouillonApresNon(c, res.brouillon_relance, { aujourdhui: auj }).catch((e) => ({ message: `Noté. Relance pas préparée (${e.message})` }))).message || message };
       return { ok: true, message };
     }
     // lignes « relance » de la journée

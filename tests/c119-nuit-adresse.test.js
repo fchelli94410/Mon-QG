@@ -1,8 +1,8 @@
 // C119 (docs/DECISIONS-AGENDA.md ; cahier MAI3, MES4, MES2 T5, REL6) : deux défauts vus le 13/12 et le 14/12.
 // 1) Le rangement de nuit des mails n'a pas tourné : un tri lancé par l'aperçu d'un déploiement tenait le verrou « verrou:tri » ;
 //    le cron est reparti aussitôt (« tri déjà en cours »), rien noté, alerte 26 h plus tard au texte trompeur.
-// 2) T5 rouge chaque nuit : une attente sans adresse (ni contact, ni conversation) ne pouvait pas avoir de brouillon (REL6),
-//    en silence, et T5 la comptait « non préparée » chaque jour.
+// 2) T5 rouge chaque nuit : une attente sans adresse (ni contact, ni conversation) ne pouvait pas être relancée, en
+//    silence. Depuis C193, aucun brouillon n'est préparé seul : le passage pose seulement cette question.
 // Fausse base en mémoire, faux Outlook, faux GitHub : aucune vraie donnée, aucun réseau.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,9 +14,8 @@ import { attendreVerrou, passageTri, surveillerRobots, RAISON_VERROU, etatServeu
 import { PROFIL, RE_REPERES_MOI } from '../api/_config.js';
 import { texteAlerte } from '../api/_garde.js';
 import { triPermis } from '../public/jour.js';
-import { preparerRelancesDues, TYPE_ADRESSE } from '../api/_coeur/relancesDues.js';
+import { demanderAdresses, TYPE_ADRESSE } from '../api/_coeur/relancesDues.js';
 import { preparerRelance } from '../api/_coeur/relanceBrouillon.js';
-import { compteursDuJour } from '../api/_mesures.js';
 
 const lire = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const T0 = Date.parse('2026-12-13T22:47:10Z');
@@ -96,33 +95,26 @@ function monde() {
   return { base, k: coeur({ base, aujourdhui: () => '2026-12-07' }) };
 }
 
-test('C119 : attente sans adresse → 1 question « À qui envoyer… ? », pas de doublon au 2e passage, T5 ne la compte pas', async () => {
+test('C119 : attente sans adresse → 1 question « À qui envoyer… ? », pas de doublon au 2e passage ; avec adresse → rien', async () => {
   const { base, k } = monde();
-  const appels = [];
-  const f = async (u) => { appels.push(u); return { ok: true, json: async () => ({ id: 'brouillon-1', webLink: 'https://outlook.example/b' }) }; };
-  const prep = (at, r) => preparerRelance(at, r, { f, ia: async () => ({ texte: '' }) });
-  const verifiees = new Set(['a', 'b']);
-  const b1 = await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees, at: 'faux', preparer: prep });
-  assert.deepEqual([b1.prepares, b1.echecs, b1.questions], [['Bail du garage inventé'], ['Devis toiture inventé'], ['Devis toiture inventé']]);
+  const verifiees = new Set(['a', 'b']), passer = (/** @type {any} */ o = {}) => demanderAdresses(k, { aujourdhui: '2026-12-07', verifiees, ...o });
+  assert.deepEqual(await passer({ verifiees: new Set() }), { questions: [], echecs: [] }, 'pas encore vue par REL1 aujourd’hui : rien');
+  assert.deepEqual(await passer({ aujourdhui: '2026-12-06' }), { questions: [], echecs: [] }, 'pas encore due : rien');
+  assert.deepEqual(await passer(), { questions: ['Devis toiture inventé'], echecs: [] });
   const qs = await base.lire('qg_questions', { statut: 'ouverte' });
   assert.equal(qs.length, 1);
   assert.equal(qs[0].action.type, TYPE_ADRESSE);
   assert.equal(qs[0].texte, 'À qui envoyer la relance « Devis toiture inventé » ?');
-  assert.ok(appels.every((u) => !/Devis toiture/.test(decodeURIComponent(u))), 'aucun appel Outlook ni IA pour l’attente sans adresse');
-  // 2e passage (même jour ou nuit suivante) : aucune nouvelle question, aucun nouvel essai de brouillon
-  const b2 = await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees, at: 'faux', preparer: prep });
-  assert.deepEqual([b2.echecs.length, b2.questions.length], [0, 0]);
+  assert.deepEqual(await passer(), { questions: [], echecs: [] });
   assert.equal((await base.lire('qg_questions', {})).length, 1, 'pas de doublon');
-  // T5 (MES2) : pas comptée tant que la question est ouverte ; sans la question, elle serait comptée (contrôle)
-  const relances = await base.lire('qg_relances', {}), prepares = await base.etats('relance-brouillon:');
-  assert.equal(compteursDuJour({ relances, questions: qs, prepares }, '2026-12-07').T5.detail.relances_non_preparees, 0);
-  assert.equal(compteursDuJour({ relances, questions: [], prepares }, '2026-12-07').T5.detail.relances_non_preparees, 1);
+  await base.modifier('qg_questions', qs[0].id, { statut: 'repondue', repondu_le: '2026-12-07' });
+  assert.deepEqual(await passer({ aujourdhui: '2026-12-08' }), { questions: [], echecs: [] }, 'même échéance déjà demandée : pas recomptée');
 });
 
 test('C119 : réponses à « À qui envoyer… ? » : adresse (Claude) = contact noté ; Oui = tâche du jour et attente close ; Non = dans 7 jours', async () => {
   for (const [choix, attendu] of [['devis@couvreur-exemple.test', 'adresse'], ['Oui', 'tache'], ['Non', 'plus tard']]) {
     const { base, k } = monde();
-    await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, r) => preparerRelance(at, r) });
+    await demanderAdresses(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']) });
     const [q] = await base.lire('qg_questions', { statut: 'ouverte' });
     await k.repondre(q.id, choix);
     const r = await base.un('qg_relances', 'id', 'a');
@@ -201,30 +193,27 @@ test('C119 (relecture M2) : fil illisible → erreur retentée, jamais « sans a
   assert.deepEqual([vide.ok, vide.sansAdresse, ia], [false, undefined, 0]);
   const sans = await preparerRelance('jeton', { ...r, conversation_id: null }, { f: async () => { throw new Error('jamais'); }, ia: async () => { ia++; return {}; } });
   assert.deepEqual([sans.sansAdresse, ia], [true, 0], 'détecté avant l’IA');
-  // dans REL6 : Outlook en panne = échec simple, aucune question
+  // attente qui a une conversation : jamais « sans adresse », donc aucune question
   const { base, k } = monde();
   await base.modifier('qg_relances', 'a', { conversation_id: 'fil-1' }, 1);
-  const b = await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, x) => preparerRelance(at, x, { f: async () => ({ ok: false, status: 503 }) }) });
-  assert.deepEqual([b.echecs.length, b.questions.length], [1, 0]);
+  assert.deepEqual(await demanderAdresses(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']) }), { questions: [], echecs: [] });
   assert.equal((await base.lire('qg_questions', {})).length, 0);
   brancherGuichet();
 });
 
-test('C119 (relecture M3, F2, F3, F5) : « pas claire » = Plus tard (T5 reste vert) ; Oui sur attente close = rien ; sa propre adresse refusée', async () => {
+test('C119 (relecture M3, F2, F3, F5) : « pas claire » = Plus tard ; Oui sur attente close = rien ; sa propre adresse refusée', async () => {
   const { base, k } = monde();
-  await preparerRelancesDues(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, r) => preparerRelance(at, r) });
+  await demanderAdresses(k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']) });
   const [q] = await base.lire('qg_questions', { statut: 'ouverte' });
   await (await import('../api/_coeur/api.js')).agir({ action: 'repondre', id: q.id, choix: 'pas claire' }, k);
   const r = await base.un('qg_relances', 'id', 'a');
   assert.deepEqual([r.statut, r.prochaine], ['ouverte', '2026-12-14'], 'comme Non : dans 7 jours');
-  const relances = await base.lire('qg_relances', { id: 'a' }), questions = await base.lire('qg_questions', {});
-  assert.equal(compteursDuJour({ relances, questions, prepares: {} }, '2026-12-07').T5.detail.relances_non_preparees, 0);
   // la nuit suivante, pas reposée (même échéance réglée) ; à la nouvelle échéance, une nouvelle question au plus
-  await preparerRelancesDues(k, { aujourdhui: '2026-12-08', verifiees: new Set(['a']), at: 'faux', preparer: (at, x) => preparerRelance(at, x) });
+  await demanderAdresses(k, { aujourdhui: '2026-12-08', verifiees: new Set(['a']) });
   assert.equal((await base.lire('qg_questions', { statut: 'ouverte' })).length, 0);
   // F3 : clé de la tâche par échéance ; F2 : attente déjà close = rien
   const k2 = monde();
-  await preparerRelancesDues(k2.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, x) => preparerRelance(at, x) });
+  await demanderAdresses(k2.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']) });
   const [q2] = await k2.base.lire('qg_questions', { statut: 'ouverte' });
   assert.equal(q2.action.prochaine, '2026-12-07');
   await k2.k.fermerRelance('a', 'reponse');
@@ -232,7 +221,7 @@ test('C119 (relecture M3, F2, F3, F5) : « pas claire » = Plus tard (T5 reste v
   assert.equal((await k2.base.lire('qg_taches', {})).length, 0, 'aucune tâche pour une attente déjà close');
   assert.ok(x);
   const k3 = monde();
-  await preparerRelancesDues(k3.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, y) => preparerRelance(at, y) });
+  await demanderAdresses(k3.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']) });
   const [q3] = await k3.base.lire('qg_questions', { statut: 'ouverte' });
   await k3.k.repondre(q3.id, 'Oui');
   assert.equal((await k3.base.lire('qg_taches', {}))[0].source_id, 'adresse:a:2026-12-07');
@@ -243,7 +232,7 @@ test('C119 (relecture M3, F2, F3, F5) : « pas claire » = Plus tard (T5 reste v
     if (RE_REPERES_MOI.test(moi) && /@[\w-]+\./.test(moi)) {
       assert.equal((await preparerRelance('jeton', { id: 'm', objet: 'X', contact: moi, destinataires: [moi] }, { f: async () => { throw new Error('jamais'); } })).sansAdresse, true);
       const k4 = monde();
-      await preparerRelancesDues(k4.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']), at: 'faux', preparer: (at, y) => preparerRelance(at, y) });
+      await demanderAdresses(k4.k, { aujourdhui: '2026-12-07', verifiees: new Set(['a']) });
       const [q4] = await k4.base.lire('qg_questions', { statut: 'ouverte' });
       await assert.rejects(k4.k.repondre(q4.id, moi), /propre adresse/);
       assert.deepEqual((await k4.base.un('qg_relances', 'id', 'a')).destinataires, []);
