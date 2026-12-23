@@ -12,3 +12,4 @@ Départs faits sous l'accord du 23/12 à 0 h 33 : 0 h 57 ; 2e groupe à 1 h 37 (
 4e groupe à 3 h 02 (dont l’étape 24, les lots A77b, A77c et A63a, et les relevés 2026).
 5e groupe à 3 h 32 (dont l’étape 26 en partie, le lot A77d et les journaux publics du tri).
 6e groupe à 4 h 05 (dont l’étape 51 en partie, la dette fournisseur 401, la taxe de séjour Booking et l’écart « pieces » 2025).
+7e groupe à 4 h 56 (dont les étapes 66 et 74 en partie, et la comparaison au FEC du cabinet).

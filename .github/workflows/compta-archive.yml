@@ -1,0 +1,33 @@
+# Archive des pièces (étape 74, lot 74a-archive). Sans IA. Pour l'exercice demandé : fait copier par OneDrive chaque pièce notée en base
+# qui n'a pas encore sa copie, puis relit TOUTES les copies et compare leur empreinte SHA-256 à celle de la base (0 écart = vert).
+# Une fois par mois et à la main. Rien n'est supprimé. Journal public : nombres et codes fixes seulement (compta/archive/archive.mjs).
+name: Archive des pièces
+on:
+  schedule:
+    - cron: '23 4 3 * *' # le 3 de chaque mois vers 5 h 23 (Paris, hiver)
+  workflow_dispatch:
+    inputs:
+      an:
+        description: 'exercice (vide = année passée)'
+        required: false
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: compta-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    env:
+      MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copier et relire les pièces
+        env:
+          AN: ${{ inputs.an }}
+        run: node compta/archive/archive.mjs --an="${AN:-$(( $(date +%Y) - 1 ))}"
