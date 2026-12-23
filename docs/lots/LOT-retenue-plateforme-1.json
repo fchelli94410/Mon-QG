@@ -1,0 +1,82 @@
+{
+  "lot": "retenue-plateforme-1",
+  "objet": "commission de plateforme déduite d'un versement : plus de question « je ne trouve pas son paiement »",
+  "auteur": "Claude Opus (fil du PC, documents 2025)",
+  "relecteur": "agent indépendant (sonnet)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "4cacecf1b0f87efe0ce18acc9da3fa5160bd39dc",
+  "relu": "03c8530d76ebb58ff6c80c9f14e5f083d9b362f4",
+  "regles_comptables": "aucune : aucun montant, compte ni écriture ne change ; le lot évite seulement une question quand la facture et l'export prouvent déjà la retenue",
+  "rapport": "docs/lots/LOT-retenue-plateforme-1-relecture.md",
+  "rapport_sha256": "724a8d4a485eed528d76c27ef9d1c0efbdd5e50db6496b38d329b82f0781da0d",
+  "fin": {
+    "points": [
+      {
+        "demande": "La question « je ne trouve pas son paiement » ne se pose plus quand la facture dit « déduit du paiement » ET que l'export montre la retenue au même montant (coordinateur, 23/12/2026)",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « déduite : phrase imprimée et retenue » ; tests/retenue-plateforme.test.js : « la nuit » ; essai réel : janvier et février d'Arles déduites"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Commission d'un mois, phrase imprimée, somme des retenues des séjours partis ce mois-là égale au total au centime",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « déduite : phrase imprimée et retenue » ; essai réel : 19 factures"
+      },
+      {
+        "cas": "Total égal aux séjours du mois plus un ajustement de commission retenu sur un versement plus tard (janvier, Saint-Maurice)",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « ajustement : ajouté seulement » ; essai réel : janvier Saint-Maurice"
+      },
+      {
+        "cas": "Ajustement du même établissement sans le numéro de cette facture",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « ajustement : ajouté seulement » ; essai réel : mars Saint-Maurice reste juste"
+      },
+      {
+        "cas": "La facture dit « déduit du paiement » mais l'export ne montre pas la retenue (indemnisation du 08/12, Courbevoie)",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « la question reste » ; essai réel : Courbevoie et l'indemnisation restent en question"
+      },
+      {
+        "cas": "Retenue au même montant dans l'export mais phrase absente de la facture",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « la question reste »"
+      },
+      {
+        "cas": "Même montant pour un autre établissement ou un autre mois",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « la question reste »"
+      },
+      {
+        "cas": "Deux fichiers de la même facture (même établissement, même mois)",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « une retenue ne règle qu’une facture »"
+      },
+      {
+        "cas": "Montant de la fiche différent du total imprimé, ou période qui n'est pas un mois entier",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « la question reste »"
+      },
+      {
+        "cas": "Question déjà ouverte ou décision déjà donnée par Franck",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « une retenue ne règle qu’une facture » ; aucune fermeture de question dans le code"
+      },
+      {
+        "cas": "Aucune facture sans paiement au nom d'une plateforme suivie",
+        "fait": true,
+        "preuve": "tests/retenue-plateforme.test.js : « rien à lire »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/retenue-plateforme.test.js : « la question reste » (texte illisible)",
+      "service_sature": "tests/retenue-plateforme.test.js : « panne : question reportée » ; tests/retenue-plateforme.test.js : « export pas téléchargé »",
+      "donnee_absente": "tests/retenue-plateforme.test.js : « la question reste » (retenue absente de l'export)"
+    },
+    "tests": "7255 tests lancés sur le PC : aucun échec de plus que la version de départ (105 échecs propres à Windows) ; 3 fichiers de tests d'écran pas lancés sur le PC",
+    "retour_arriere": "retirer le commit : la question se pose de nouveau, aucune donnée changée",
+    "controle_en_ligne": "première nuit : bilan « rien en trop », factures « déduite du versement » plus de 0, durée « retenues » lue"
+  }
+}
