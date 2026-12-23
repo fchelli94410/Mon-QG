@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SOCIETES, etatDepuisFichiers } from '../api/_gestion.js';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 
 const S = SOCIETES.participations;
 const AUJ = '2026-11-26';
@@ -34,7 +35,7 @@ test('bilan des 3M rangé chez Chelsy Invest : trouvé ailleurs dans OneDrive', 
 });
 
 // Exigence C3 : parts de Chelsy dans les SCI recalculées depuis leurs comptes 2025 = liasse 2025 déposée
-test('parts des SCI 2025 calculées depuis leurs comptes = réintégrations de la liasse Chelsy déposée', async () => {
+testVraisSocietes('parts des SCI 2025 calculées depuis leurs comptes = réintégrations de la liasse Chelsy déposée', async () => {
   const { DONNEES_CLOSE, quotePartSCI } = await import('../api/_chelsy.js');
   const { CHELSY } = await import('../api/_config.js');
   const qp = DONNEES_CLOSE.quotesPartsClos;

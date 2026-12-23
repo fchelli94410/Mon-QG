@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { testVraisSocietes } from './aide-reglages-prives.js';
 const { BASE, fusion, valeur, lireMontantFr, baseAffichee, modifierCommun } = await import('../api/_commun.js');
 const P = await import('../api/_perso.js');
 const F = await import('../api/_fci.js');
@@ -108,7 +109,7 @@ test('M12 : revenus financiers au PFU (taux datés), 0 par défaut et point « �
 });
 
 // ---------- B1 : perte fiscale Chelsy reportée ----------
-test('B1 : la perte fiscale Chelsy 2025 (−226 €) se reporte sur 2026, la perte 2026 est suivie', () => {
+testVraisSocietes('B1 : la perte fiscale Chelsy 2025 (−226 €) se reporte sur 2026, la perte 2026 est suivie', () => {
   const e = C.estimerAnnee();
   assert.equal(e.deficitsReportes, 226);
   assert.equal(e.deficitsFin, 226 - e.resultatFiscal); // perte 2026 ajoutée
@@ -119,7 +120,7 @@ test('B1 : la perte fiscale Chelsy 2025 (−226 €) se reporte sur 2026, la per
 });
 
 // ---------- B2 : pertes FCI jamais négatives, plafond 1 M€ + 50 % ----------
-test('B2 : report des pertes : jamais négatif, plafond 1 M€ + 50 % au-delà', () => {
+testVraisSocietes('B2 : report des pertes : jamais négatif, plafond 1 M€ + 50 % au-delà', () => {
   assert.deepEqual(C.reporterDeficits(231038, 300000), { imputes: 231038, imposable: 68962, fin: 0 });
   assert.deepEqual(C.reporterDeficits(5000000, 3000000), { imputes: 2000000, imposable: 1000000, fin: 3000000 });
   assert.deepEqual(C.reporterDeficits(100, -50), { imputes: 0, imposable: 0, fin: 150 });
@@ -203,7 +204,7 @@ test('B8 : « 6.392,00 » lu 6 392 € ; « 6.392 » ambigu refusé et signalé'
 });
 
 // ---------- B11 : mois de loyer connus : une seule valeur pour le calcul et le libellé ----------
-test('B11 : le libellé du loyer suit le nombre de mois connus de la configuration', () => {
+testVraisSocietes('B11 : le libellé du loyer suit le nombre de mois connus de la configuration', () => {
   const est = CONFIG_FCI.estimation, avant = est.moisLoyerConnus;
   try {
     est.moisLoyerConnus = 8;
