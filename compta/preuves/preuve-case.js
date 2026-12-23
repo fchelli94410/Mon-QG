@@ -1,0 +1,81 @@
+// Lot e48-calc (23/12/2026, fiche docs/lancements/LOT-e48-calc.json relue « pro ») : preuve banque + pièce de chaque case d'une
+// liasse de société, écriture par écriture (calcul seul, aucun écran dans ce lot). Règle de l'utilisateur : un chiffre est prouvé par un document ET par
+// la banque. Fonctions pures (aucune lecture) ; rien n'est deviné : une forme de preuve non lue ici = « à prouver ».
+//  - « banque » : écriture de banque (origine banque) dont la contrepartie est reliée et dont la preuve cite un document lu en base
+//    (jeton doc:<sha>:<lecteur> présent dans la base). Exclusions d'abord : preuve « total-annuel … », historique des titres,
+//    relevé des cessions (à prouver même avec un jeton doc:) ; virement entre deux comptes de l'entité : à prouver (jumeau pas montré).
+//  - « calcul » : écriture sans banque par nature, liste fermée par la source (intérêts courus, extourne, inventaire aux valeurs
+//    imprimées), toutes ses lignes prouvées ; vente encaissée : la preuve cite le document de la facture émise = banque + pièce ;
+//  - tout le reste : « a-prouver », avec la raison.
+// Case : « juste » si toutes ses écritures sont « banque » ; « calcul » si toutes sont « banque » ou « calcul » avec au moins un
+// calcul ; « zero » (à 0 sans écriture, compté à part, jamais juste) si aucune écriture et montant 0 ; sinon « a-prouver ».
+
+/** sources des écritures « par calcul » (liste fermée, compta/faits/journal-entite.js) */
+export const SOURCES_CALCUL = [/^courus-/, /^extourne-/, /^inv-/];
+/** lecteurs de documents dont la preuve n'est pas lue par cet écran (formes à ajouter dans un lot suivant) */
+const LECTEURS_EXCLUS = [/^historique-titres/, /^releve-cessions/];
+const DOC = /(?:^|\s)(doc:[0-9a-f]{8,}:[A-Za-z0-9._-]+)(?=\s|$|;)/g;
+
+/** jetons doc: d'une preuve @param {any} p @returns {string[]} */
+export function docsDe(p) { return typeof p === 'string' ? [...p.matchAll(DOC)].map((m) => m[1]) : []; }
+
+/**
+ * Classe une écriture du journal (forme rangée par api/_compta_journal_entite.js).
+ * @param {any} e @param {{ docs: Set<string>, virement: string | null }} o docs = clés doc: présentes en base
+ * @returns {{ etat: 'banque' | 'calcul' | 'a-prouver', raison: string | null, pieces: string[] }}
+ */
+export function classerEcriture(e, o) {
+  const lignes = Array.isArray(e.lignes) ? e.lignes : [];
+  const src = String(e.source || '');
+  if (e.origine === 'banque') {
+    const c = lignes[1];
+    if (!c) return { etat: 'a-prouver', raison: 'écriture de banque illisible (contrepartie absente)', pieces: [] };
+    if (o.virement && c.compte === o.virement) return { etat: 'a-prouver', raison: 'virement interne : l\'autre ligne de banque pas encore montrée', pieces: [] };
+    if (c.statut !== 'reliee') return { etat: 'a-prouver', raison: `écriture de banque sans pièce${c.raison ? ` : ${c.raison}` : ''}`, pieces: [] };
+    const p = typeof c.preuve === 'string' ? c.preuve : '';
+    const docs = docsDe(p);
+    if (/^total-annuel\b/.test(p)) return { etat: 'a-prouver', raison: `forme de preuve pas encore lue par l'écran (total annuel imprimé, versement non imprimé) : ${p}`, pieces: docs };
+    if (/(?:^|\s)fait:historique-titres:/.test(p) || docs.some((d) => LECTEURS_EXCLUS.some((r) => r.test(d.split(':')[2])))) return { etat: 'a-prouver', raison: `forme de preuve pas encore lue par l'écran (titres) : ${p}`, pieces: docs };
+    if (!docs.length) return { etat: 'a-prouver', raison: p ? `forme de preuve pas encore lue par l'écran : ${p}` : 'écriture de banque sans pièce (preuve non écrite)', pieces: [] };
+    const absents = docs.filter((d) => !o.docs.has(d));
+    if (absents.length) return { etat: 'a-prouver', raison: `document absent de la base : ${absents.join(' ')}`, pieces: docs };
+    return { etat: 'banque', raison: null, pieces: docs };
+  }
+  if (e.origine === 'ouverture') return { etat: 'a-prouver', raison: 'à-nouveau : preuve = bilan de l\'an dernier, pas encore reliée', pieces: [] };
+  if (SOURCES_CALCUL.some((r) => r.test(src))) {
+    const non = lignes.find((/** @type {any} */ l) => l.statut !== 'prouve' && l.statut !== 'reliee');
+    if (non) return { etat: 'a-prouver', raison: `écriture de calcul non prouvée${non.raison ? ` : ${non.raison}` : ''}`, pieces: [] };
+    return { etat: 'calcul', raison: null, pieces: lignes.flatMap((/** @type {any} */ l) => docsDe(l.preuve)) };
+  }
+  if (/^fac-/.test(src)) return { etat: 'a-prouver', raison: 'facture sans ligne de banque sur ce compte (paiement sur le compte fournisseur, rapprochement pas encore montré)', pieces: [] };
+  const p = lignes.map((/** @type {any} */ l) => l.preuve).filter((x) => typeof x === 'string' && x).join(' ');
+  return { etat: 'a-prouver', raison: `écriture sans ligne de banque${p ? ` (forme de preuve pas encore lue par l'écran : ${p})` : ''}`, pieces: [] };
+}
+
+/**
+ * Classe les cases d'une liasse de société d'après les écritures du journal.
+ * @param {{ ecritures: any[] }} journal @param {Record<string, { comptes?: string[] }>} casesJeu cases du jeu de la liasse
+ * @param {{ docs: Set<string>, virement: string | null }} o
+ * @param {Map<string, number | null>} montants montant de chaque case (euros, null = sans valeur)
+ * @returns {{ cases: Map<string, { etat: 'juste' | 'calcul' | 'zero' | 'a-prouver', raison: string | null, ecritures: number[] }>, classes: ReturnType<typeof classerEcriture>[] }}
+ *   ecritures = index dans journal.ecritures
+ */
+export function classerCases(journal, casesJeu, o, montants) {
+  const ecr = journal.ecritures || [];
+  const classes = ecr.map((e) => classerEcriture(e, o));
+  /** @type {Map<string, number[]>} */ const parCompte = new Map();
+  ecr.forEach((e, i) => { for (const l of e.lignes || []) { const k = String(l.compte); const t = parCompte.get(k) || []; if (!t.includes(i)) t.push(i); parCompte.set(k, t); } });
+  /** @type {Map<string, { etat: 'juste' | 'calcul' | 'zero' | 'a-prouver', raison: string | null, ecritures: number[] }>} */ const out = new Map();
+  for (const [id, c] of Object.entries(casesJeu)) {
+    const idx = [...new Set((c.comptes || []).flatMap((n) => parCompte.get(String(n)) || []))].sort((a, b) => a - b);
+    if (!idx.length) {
+      out.set(id, montants.get(id) === 0 ? { etat: 'zero', raison: 'à 0 sans écriture (ni banque ni pièce : compté à part)', ecritures: [] }
+        : { etat: 'a-prouver', raison: 'aucune écriture du journal sur les comptes de la case', ecritures: [] });
+      continue;
+    }
+    const non = idx.filter((i) => classes[i].etat === 'a-prouver');
+    if (non.length) { out.set(id, { etat: 'a-prouver', raison: `${non.length} écriture(s) sur ${idx.length} sans banque + pièce, dont : ${classes[non[0]].raison}`, ecritures: idx }); continue; }
+    out.set(id, idx.some((i) => classes[i].etat === 'calcul') ? { etat: 'calcul', raison: 'écriture(s) sans banque par nature (calcul), le reste banque + pièce', ecritures: idx } : { etat: 'juste', raison: null, ecritures: idx });
+  }
+  return { cases: out, classes };
+}

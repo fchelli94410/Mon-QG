@@ -594,6 +594,7 @@
   "compta/preuves/scans.mjs": "moteur",
   "compta/preuves/sejours-a-recevoir.js": "moteur",
   "compta/preuves/tableau-nuit.js": "moteur",
+  "compta/preuves/preuve-case.js": "moteur",
   "compta/preuves/verdicts.js": "moteur",
   "outils/lien-outlook-pc.bat": "outil-main",
   "pc/a-toi-qg.mjs": "robot-pc",
