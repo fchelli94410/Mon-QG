@@ -20,7 +20,7 @@ test('BLOQUANT D375 : 2 lignes à prouver (1 dépense + 1 loyer) = une ligne cou
 });
 
 test('BLOQUANT D375 : rien à prouver = « Tout est prouvé par la banque » ; soldes faux toujours visibles', () => {
-  assert.match(avant(phare(ui, cf({ depensesProuvees: 10, depensesAVerifier: 0, aProuver: 0, lignesAProuver: 0, loyersRelies: 3, loyersARapprocher: 0 }), '2031', false)), /Tout est prouvé par la banque/);
+  assert.match(avant(phare(ui, cf({ depensesProuvees: 10, depensesAVerifier: 0, aProuver: 0, lignesAProuver: 0, loyersRelies: 3, loyersARapprocher: 0, soldes: { justes: 3, ecarts: 0, nonLus: 0 } }), '2031', false)), /Tout est prouvé par la banque/);
   assert.match(avant(phare(ui, cf({ depensesProuvees: 10, lignesAProuver: 0, loyersARapprocher: 0, soldes: { ecarts: 2 } }), '2031', false)), /Non arrêté/);
 });
 

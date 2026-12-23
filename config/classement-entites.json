@@ -620,6 +620,21 @@
           "_source": "Lot FCI-31e-1 : relevé annuel de situation ou attestation de versements d’un contrat d’assurance (retraite, prévoyance) payé par l’entité, copie rangée dans 216 - Rémunération et social/AAAA (exercice) ; lu en faits (compta/faits/releve-assureur.js) ; lignes de la famille 4 portant le n° de contrat imprimé reliées par total annuel imprimé du contrat (un document par contrat et par année). Lot FCI-B3-78a5a : attestation de paiement de cotisation (n° d’adhésion en chiffres seuls, lu après « CONTRAT » dans le libellé) acceptée."
         },
         {
+          "id": "loyer",
+          "lecteur": "attestation-loyer",
+          "compte": "fci-ca-courant",
+          "dossier": "212 - Contrats",
+          "motif": "^\\d{4}-\\d\\d-\\d\\d - Attestation loyer bureau \\d{4} signee - FCI\\.pdf$",
+          "familles": [],
+          "couverture": "annuelle",
+          "reference_sha": "ff177f2f20145874a6e61ff1461716202f6dbbfed3250762de2ac7140692d9e9",
+          "_reference_sha": "Lot A26h : empreinte sha256 de la référence de l'avenant imprimée sur l'attestation (minuscules sans accents) : la config de la société ne porte aucun numéro de contrat (test FCI31b2-4).",
+          "beneficiaire": "FCI",
+          "signes": ["6a36449e4c25df8196bdbcfc8d31ea167c70255928609ad52c126c2b35961780"],
+          "_signes": "Lot A26h : deux signatures (prêteur et gérant) vues à l'image de la page 1 le 23/12/2026 (empreinte recalculée sur le PDF téléchargé) ; texte du PDF (pas d'OCR) : aucun montant_vu nécessaire.",
+          "_source": "Lot A26h (23/12/2026, fiche docs/lancements/LOT-A26h.json) : attestation annuelle du loyer du bureau mis à disposition de la société (avenant de la convention de prêt à usage), signée par le prêteur et le gérant après l'exercice, rangée par l'utilisateur dans 212 - Contrats ; l'avenant d'origine n'existe qu'en document Word non signé (archives), non utilisé. Lue en faits (compta/faits/attestation-loyer.js) ; prouve les loyers encaissés côté LMNP (règle loyer-fci de config/classement.json, lien contrat) avec les dates de débit attestées. familles [] : aucun lien dans le journal de la société (fil FCI)."
+        },
+        {
           "id": "conventions",
           "lecteur": "rapport-conventions",
           "compte": "fci-ca-courant",

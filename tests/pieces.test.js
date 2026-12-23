@@ -139,7 +139,7 @@ test('écran : fiche sûre → acte ok sans règle de nom ; base des fiches en p
 test('écran : bandeau orange (jamais « Tout est à jour » en vert) quand une source n’est pas lue', () => {
   const src = fs.readFileSync(new URL('../public/lmnp-afaire.js', import.meta.url), 'utf8');
   const ctx = { window: {} };
-  vm.runInNewContext(src, ctx);
+  vm.runInNewContext(fs.readFileSync(new URL('../public/lmnp-jeu.js', import.meta.url), 'utf8') + src, ctx); // comme la page : règle « lecture incomplète » dans lmnp-jeu.js
   const o = { esc: (s) => String(s), aRecuperer: () => '', aClasser: () => '', paiements: () => '', carteBien: () => '', legende: '', nJeu: 0, ligneClose: '' };
   const d = { total: { ok: 10, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 }, biens: [] };
   assert.match(ctx.window.LMNPAFaire.vue(d, o), /etat-carte ok[\s\S]*Tout est à jour/);

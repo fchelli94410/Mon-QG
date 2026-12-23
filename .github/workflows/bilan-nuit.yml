@@ -1,7 +1,7 @@
 name: Bilan de nuit (compteur des 30 nuits)
 # 05/12/2026 (SUI2, étape 6 ; spécifications techniques § 6) : chaque nuit, après tous les robots, l'outil liste les alertes
 # BLOQUANTES ouvertes (sauvegarde non restaurée, robot en échec 2 nuits de suite, date limite à moins de 15 jours avec une
-# Ligne d'arrivée sous 100 %). Aucune = compteur + 1 ; au moins une = compteur à 0, avec la date et la cause.
+# Ligne d'arrivée sous 100 %). Aucune = compteur + 1 ; au moins une = compteur à 0, avec la date et la cause ; comparé à la veille.
 # Un bilan raté devient une alerte (surveillance.yml) : pas de bilan = robot en échec.
 on:
   schedule:
@@ -31,7 +31,7 @@ jobs:
           set -o pipefail
           # une fois : la notification ne part jamais deux fois ; jeton et connexion sont redemandés
           bash scripts/lire-qg.sh --une-fois --budget 110 --chemin '/api/home?op=garde&quoi=bilan-nuit' > "$RUNNER_TEMP/bilan.json"
-          echo "bilan : $(bash scripts/public.sh '({ok, date, bloquantes, mineures} | map_values(sur)) + {compteur: (.compteur | compteurs(["n", "derniere"])), notification: (.notification | (compteurs(["ok", "envoyes", "retires", "erreurs"]) | if type == "object" then . else {} end) + {attente: (.attente? != null)})}' < "$RUNNER_TEMP/bilan.json")"
+          echo "bilan : $(bash scripts/public.sh '({ok, date, bloquantes, mineures} | map_values(sur)) + {compteur: (.compteur | compteurs(["n", "veille", "remis_a_zero", "derniere"])), notification: (.notification | (compteurs(["ok", "envoyes", "retires", "erreurs"]) | if type == "object" then . else {} end) + {attente: (.attente? != null)})}' < "$RUNNER_TEMP/bilan.json")"
           jq -e 'type == "object" and (.notification // {} | type == "object")' "$RUNNER_TEMP/bilan.json" > /dev/null
       # 17/12 (D398) : le robot prévient lui-même l'écran (alerte rouge) ou ferme l'alerte : le robot de surveillance
       # (workflow_run) ne s'est pas lancé après les passages programmés des 16 et 17/12.

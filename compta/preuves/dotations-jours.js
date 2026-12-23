@@ -4,6 +4,7 @@
 //    plafonnée au reste à amortir du tableau. base-fin (fin-annee.js) reste le contrôle du tableau du cabinet, en 360 jours ;
 //  - statuts : « prouvee » (achat prouvé par acquisitions.js, mise en service déclarée avec sa source, durée sourcée), « egal-cabinet »
 //    (entré avant l'exercice, égal au centime, base à prouver), « a-prouver » (avec ses raisons, liste fermée de la config) ;
+//  - lot A23e : à côté, sans rien changer aux dotations ni aux sommes, dotation à la durée usuelle du texte officiel (durees-usuelles.js) ;
 //  - trois sommes jamais mélangées ; une ligne sans montant rend « à prouver » et le total absents (null), jamais partiels.
 import { createRequire } from 'node:module';
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
@@ -12,7 +13,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const FIN = req('../../config/fin-lmnp.json'), CFG = FIN.dotations;
 const TERRAINS = /** @type {string[]} */ (FIN.acquisitions.comptes_terrain);
-export const VERSION_DOTATIONS = 'dotations-1';
+export const VERSION_DOTATIONS = 'dotations-2';
 const LIMITES = [
   'prouvé = 0 tant qu’aucune durée n’a sa source lue (config acquisitions.composants_source) ni aucune mise en service sa pièce',
   'biens entrés avant l’exercice : valeur, durée et amortissements repris du tableau du cabinet, pas prouvés par leurs pièces',
@@ -38,6 +39,15 @@ const calculer = (l, an, debut) => {
   const reste = /** @type {number} */ (cts(l.valeur)) - /** @type {number} */ (cts(l.amortDebut));
   return { jours: Math.min(/** @type {number} */ (dotationTheorique({ ...l, debut }, an, { joursReels: true })), reste), cabinet: Math.min(/** @type {number} */ (dotationTheorique(l, an)), reste) };
 };
+
+/** lot A23e : dotation à la durée usuelle de l'achat relié, à côté de la dotation retenue ; null si aucune durée usuelle (rien de déduit)
+ * @param {any} a achat relié ou null @param {any} l @param {number} an @param {string} debut @param {number} retenue */
+function usuelle(a, l, an, debut, retenue) {
+  const u = a && a.plan && a.plan.duree_usuelle;
+  if (!u || u.statut !== 'usuelle' || !Number.isSafeInteger(u.ans) || u.ans <= 0) return { dotation_usuelle: null, ecart_usuel: null, note_duree: null };
+  const { jours } = calculer({ ...l, duree: u.ans }, an, debut);
+  return { dotation_usuelle: jours, ecart_usuel: jours - retenue, note_duree: u.ans === l.duree ? R('duree-usuelle-egale') : R('duree-cabinet-differente') };
+}
 
 /** raison qui empêche tout calcul de la ligne, sinon null @param {any} l @param {number} an @param {(n: any) => number} nb */
 function illisible(l, an, nb) {
@@ -85,7 +95,7 @@ export function dotationsJours({ an, immos, acquisitions, misesEnService = (CFG.
       if (!a.plan || a.plan.statut !== 'sourcee' || a.plan.duree_ans !== l.duree) raisons.push(R('duree-non-sourcee'));
     }
     if (!mes) raisons.push(R('mise-en-service-a-prouver'));
-    return { ...x, achat: a ? a.cle : null, achat_raisons: a ? a.raisons || [] : [], statut: raisons.length ? 'a-prouver' : 'prouvee', raisons };
+    return { ...x, achat: a ? a.cle : null, achat_raisons: a ? a.raisons || [] : [], ...usuelle(a, l, an, debut, jours), statut: raisons.length ? 'a-prouver' : 'prouvee', raisons };
   });
   // lignes de l'exercice sans achat, achats sans ligne : listés, jamais complétés
   const entrees = brutes.filter((/** @type {any} */ l) => l && dateOk(l.debut) && l.debut.startsWith(`${an}-`));

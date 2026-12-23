@@ -792,7 +792,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
     const p = plus[b.nom] || {};
     const recettes = Number.isInteger(p.recettes) ? p.recettes : auto.recettes;
     const charges = Number.isInteger(p.charges) ? p.charges : auto.charges;
-    return { nom: b.nom, moisCouverts: b.moisCouverts, auto, recettes, charges, saisi: Number.isInteger(p.recettes) || Number.isInteger(p.charges) };
+    return { nom: b.nom, moisCouverts: b.moisCouverts, auto, recettes, charges, saisi: Number.isInteger(p.recettes) || Number.isInteger(p.charges), recettesSaisies: Number.isInteger(p.recettes) };
   });
   const dR = biens.reduce((s, b) => s + b.recettes, 0);
   const dC = biens.reduce((s, b) => s + b.charges, 0);
@@ -805,7 +805,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
     tmi: tauxIR, ps: PRELEVEMENTS_SOCIAUX, seuilLMP: valeurFiscale('statutLoueurMeuble', 'seuilRecettes'), biens,
-    fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
+    lu: { recettes: ch.total.recettes }, fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
     coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX,

@@ -25,10 +25,10 @@
 //  - mois écrit sur la ligne du gérant aussi en « Appel de Fonds Juin 2025 » et « Appel de Fonds 01/07/2025 » ; un trimestre n'est pas un mois ;
 //  - part du lot aussi dans la présentation « tableau par lot … Total du lot x € » + « Appel de fonds du 01 <mois> aaaa » ;
 //  - règle « gerant-1:periode » : même période imprimée sur la pièce et sur la ligne du gérant, même montant, une ligne et une pièce.
-import { motsDuVendeur, net, TYPES_DEPENSE, libellesVendeurs } from './joindre.js';
+import { motsDuVendeur, net, TYPES_DEPENSE, libellesVendeurs, MOTS_VIDES } from './joindre.js';
 import { MOTS_METIER } from './ecarts.js';
 
-export const VERSION_GERANTS = 'gerants-3';
+export const VERSION_GERANTS = 'gerants-4';
 // relecture du lot 26 : noms de métier, jamais seuls la preuve d'un vendeur (en plus des mots de métier du lot 23)
 export const METIERS = new Set(['peinture', 'peintre', 'plomberie', 'plombier', 'electricite', 'electricien', 'menage', 'nettoyage', 'chauffage', 'chauffagiste',
   'serrurerie', 'serrurier', 'entretien', 'depannage', 'cuisine', 'cuisines', 'menuiserie', 'menuisier', 'carrelage', 'carreleur', 'maconnerie', 'macon',
@@ -60,6 +60,10 @@ export function moisDuLibelle(libelle) {
   return x ? `${m[2] || `20${m[3]}`}-${String(x[1]).padStart(2, '0')}` : null;
 }
 const MOIS_LONGS = new Map([['janvier', 1], ['fevrier', 2], ['mars', 3], ['avril', 4], ['mai', 5], ['juin', 6], ['juillet', 7], ['aout', 8], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['decembre', 12]]);
+// lot A23d : prépositions, déterminants, mots de travaux et de pièces trop généraux, jamais l'objet d'un acompte ou d'un solde
+const MOTS_LIAISON = ['avec', 'dans', 'pour', 'sans', 'chez', 'entre', 'vers', 'sous', 'votre', 'notre', 'cette', 'leur', 'tout', 'toute', 'selon', 'suivant', 'devis', 'date', 'numero', 'montant', 'paiement', 'virement',
+  'pose', 'depose', 'repose', 'fourniture', 'fournitures', 'remplacement', 'installation', 'installations', 'reparation', 'reparations', 'intervention', 'interventions', 'travaux', 'prestation', 'prestations', 'livraison', 'achat', 'materiel', 'equipement',
+  'salle', 'salles', 'bain', 'bains', 'chambre', 'chambres', 'salon', 'sejour', 'appartement', 'studio', 'logement', 'maison', 'immeuble', 'locataire'];
 const MONTANT = '(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})*,\\d\\d)\\s*€';
 /**
  * part d'un lot imprimée sur un appel de fonds commun à plusieurs lots et mois de l'appel ; un seul montant et un seul mois, sinon null.
@@ -198,5 +202,28 @@ export function relierGerants({ pieces, liens, gerants, biens = [], fenetre = [-
     const ls = parLot.get(p.cle);
     if (ls && ls.length === 1 && prisLot.get(ls[0].fait) === 1) poser(p, ls, 'gerant-1:lot', /** @type {any} */ (parts.get(p.cle)).montant);
   }
+  // lot A23d (règle 4), en dernier : elle ne prend que ce que les autres règles laissent et ne change aucun de leurs liens.
+  // « acompte facture … » et « solde facture … » d'un même gérant et d'un même bien, au même objet, sans nom de vendeur :
+  // la somme = la pièce au centime, un mot de l'objet écrit dans la remarque de la pièce ; une seule paire et une seule pièce possibles ;
+  // relecture : mots vides, nombres et mois jamais un objet ; toute 3e ligne du même objet (hors fenêtre ou déjà prise) ou une ligne au nom du vendeur au montant entier = aucun lien
+  const EXCLUS = new Set(['facture', 'factures', 'acompte', 'accompte', 'solde', ...MOTS_VIDES, ...MOTS_LIAISON, ...MOIS_LONGS.keys()]);
+  const objet = (/** @type {string} */ m) => /^[a-z]+$/.test(m) && !EXCLUS.has(m) && motDistinctif(m, nomsBiens);
+  const objetDe = (/** @type {any} */ l) => { const m = /^ (ac?compte|solde) (.*\bfacture\b.*) $/.exec(l.lib); return m ? { solde: m[1] === 'solde', objet: m[2].trim() } : null; };
+  const versements = lignes.map((l) => ({ l, o: objetDe(l) })).filter((x) => x.o);
+  // relecture : toute paire à la somme de la pièce compte pour l'unicité, quel que soit son objet ; seule celle dont l'objet est écrit sur la pièce est reliée
+  /** @type {{ p: any, ls: any[], dit: boolean }[]} */ const paires = [];
+  for (const p of libres) {
+    if (res.has(p.cle) || /** @type {any[]} */ (cands.get(p.cle)).some((l) => l.montant === p.montant)) continue;
+    const b = cle(p.bien || p.bien_du_dossier), mots = new Set(net(p.remarque || '').split(' '));
+    const vs = versements.filter((x) => x.l.b === b);
+    for (const v of vs) {
+      const memes = vs.filter((x) => x.l.source === v.l.source && /** @type {any} */ (x.o).objet === /** @type {any} */ (v.o).objet);
+      if (/** @type {any} */ (v.o).solde || memes.length !== 2) continue;
+      const s = memes.find((x) => /** @type {any} */ (x.o).solde);
+      if (s && [v, s].every((x) => dansFenetre(x.l, p) && !utilisee(x.l)) && v.l.montant + s.l.montant === p.montant) paires.push({ p, ls: [v.l, s.l], dit: /** @type {any} */ (v.o).objet.split(' ').some((/** @type {string} */ m) => mots.has(m) && objet(m)) });
+    }
+  }
+  const autrePiece = (/** @type {any} */ l, /** @type {any} */ p) => libres.some((q) => q !== p && /** @type {any[]} */ (cands.get(q.cle)).includes(l));
+  for (const x of paires) if (x.dit && !x.ls.some((l) => autrePiece(l, x.p)) && paires.filter((y) => y.p === x.p || y.ls.some((l) => x.ls.includes(l))).length === 1) poser(x.p, x.ls, 'gerant-1:acompte-solde');
   return (liens || []).map((x) => (res.has(x.piece) ? { ...x, ...res.get(x.piece) } : x));
 }

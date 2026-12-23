@@ -1,0 +1,171 @@
+{
+ "lot": "50a-compteur-nuits",
+ "demande": [
+  "Compteur « 30 nuits sans alerte » : les fausses causes sont sorties du compte par une règle écrite et testée : les deux vues chaque nuit (« RIB à changer », contrôle de l'ancien registre) et les démarches de même nature qui bloqueraient à leur tour",
+  "Une vraie panne remet toujours le compteur à 0 ; une nuit sans panne le fait monter de 1",
+  "Comparaison avec la veille : le compteur du jour est au moins égal à celui de la veille, sinon la raison est dite"
+ ],
+ "existant": "api/_bilan_nuit.js › bilanNuit, jugerNuit, compteurSuivant (compteur, historique de 60 nuits, déjà remplacé si relancé la même nuit) ; api/_controle_quotidien.js › verifierTemoin ; api/_coeur/technique.js (journal des pannes) ; api/_departs_robots.js › suspension déclarée (lot alertes-4) ; .github/workflows/bilan-nuit.yml et scripts/public.jq. Lu en base le 23/12, sans montant : causes des nuits du 19 au 22/12 et familles des tâches ouvertes de source « garde ».",
+ "methode": "Comparées : A) ne garder que les tâches « alerte: » (une famille oubliée passerait en silence) ; B) fermer les tâches en base (elles reviennent, et c'est une écriture) ; C) choix : liste fermée des démarches qui ne sont pas des pannes, chacune avec son essai : rib, papiers, trancher, tva-sie, test-compta-demat (à faire sur le site des impôts), seance (rendez-vous pour des codes), verrou (réponse arrivée sur une année signée, rien écrit), controle-du-controle (déjà une alerte mineure du bilan), 2072 (papier attendu du gérant) ; toute autre famille, même inconnue, compte. Le contrôle quotidien lit l'ancien registre, abandonné comme source le 18/12 : ses sources absentes (r.impossible dans verifierTemoin, bloquant aujourd'hui) deviennent une alerte mineure ; s'il ne tourne pas ou si son jeu témoin rate, il bloque toujours.",
+ "preuve_de_fin": "Essais : les causes réelles du 19 au 21/12 rejouées donnent 0 bloquante ; chaque vraie panne listée donne 0 au compteur. En ligne : seulement au rallumage du bilan de nuit (fil sécurité), le premier passage doit nommer une vraie cause ou monter de 1.",
+ "cas_reels": [
+  {
+   "cas": "Tâche « RIB à changer » ouverte depuis plusieurs jours (10 ouvertes en base)",
+   "attendu": "mineure, compteur non touché",
+   "piege": false
+  },
+  {
+   "cas": "Tâches « papiers », « points à trancher », « TVA à confirmer au service des impôts » ouvertes depuis plusieurs jours",
+   "attendu": "mineures : démarches, pas des pannes",
+   "piege": true
+  },
+  {
+   "cas": "Robot en panne depuis la veille (ligne « alerte: » du journal technique)",
+   "attendu": "bloquante, compteur à 0",
+   "piege": false
+  },
+  {
+   "cas": "Secret trouvé par la sauvegarde deux nuits de suite : la ligne « signal: » est redatée chaque nuit, donc toujours « du jour »",
+   "attendu": "bloquante : l'âge se lit sur la première date (cree_le), pas sur la date réécrite. Aujourd'hui il ne bloque jamais",
+   "piege": true
+  },
+  {
+   "cas": "Secret retiré : la sauvegarde ne le signale plus, mais aucun code ne ferme sa ligne",
+   "attendu": "mineure « plus revu depuis le … » quand la ligne « signal:secret-sauvegarde » n'a pas été réécrite depuis plus de 26 h, le délai d'une sauvegarde ; signal d'un sujet inconnu : bloquant tant qu'il est ouvert ; si c'est la sauvegarde qui ne passe plus, elle bloque elle-même",
+   "piege": true
+  },
+  {
+   "cas": "« Longues chaînes à vérifier » : 200 (le plafond) signalées à chaque export du dimanche, surtout des identifiants et empreintes ; aucun code ne ferme la ligne",
+   "attendu": "mineure : ce signal est écrit « sans bloquer » (api/_garde.js, scripts/export-compta.mjs). Un secret reconnu dans les tables sauvegardées est masqué et signalé par « signal:secret-sauvegarde » (bloquant dès la 2e nuit) ; dans la mémoire et les discussions il est masqué avant l'export, sans signal",
+   "piege": true
+  },
+  {
+   "cas": "Secret échappé au masquage dans la sauvegarde de chaque nuit : sauvegarde refusée, robot rouge toutes les nuits",
+   "attendu": "ligne « alerte: » bloquante dès la 2e nuit",
+   "piege": true
+  },
+  {
+   "cas": "Alerte d'un état qui dure (place de la base), redatée à chaque passage",
+   "attendu": "bloquante dès la 2e nuit, par la première date",
+   "piege": true
+  },
+  {
+   "cas": "Tâches « test Compta Demat », « séance de codes », « réponse sur une année signée », « contrôle du contrôle », « 2072 pas reçue » ouvertes depuis la veille",
+   "attendu": "mineures",
+   "piege": false
+  },
+  {
+   "cas": "Fichier final différent de la version enregistrée (« versions-divergente »)",
+   "attendu": "bloquante, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Tâche d'une famille inconnue ou sans famille, ouverte depuis la veille",
+   "attendu": "bloquante : dans le doute, elle compte",
+   "piege": true
+  },
+  {
+   "cas": "Titre qui commence par « RIB à changer » mais famille « alerte: »",
+   "attendu": "bloquante : la famille décide, jamais le titre",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle quotidien : ancien registre, OneDrive ou liste absents, trop lents ou vides",
+   "attendu": "mineure, la raison reste écrite",
+   "piege": false
+  },
+  {
+   "cas": "Contrôle quotidien pas lancé, planté, jeu témoin raté, ou un jour sans rapport",
+   "attendu": "bloquante, comme avant",
+   "piege": true
+  },
+  {
+   "cas": "Sauvegarde trop vieille, règle gelée modifiée, trace cassée, boîte mail non lue",
+   "attendu": "bloquantes, comme avant",
+   "piege": false
+  },
+  {
+   "cas": "Journal des pannes illisible, ou base des tâches non branchée",
+   "attendu": "bloquante « alertes des robots non lues » ; avant, une liste vide passait pour « aucune panne ». Journal jamais créé (nouvel utilisateur) = aucune panne",
+   "piege": true
+  },
+  {
+   "cas": "Robots arrêtés exprès (déclarés suspendus, date non dépassée)",
+   "attendu": "bloquante : une nuit sans robots ne prouve rien",
+   "piege": true
+  },
+  {
+   "cas": "Robots repartis alors que la suspension reste écrite (jusqu'au 05/01)",
+   "attendu": "non bloquante pour ceux déjà repassés (robots:etat › repris) ; bloquante tant qu'un autre manque ; le bilan de nuit, qui tourne, ne se compte pas",
+   "piege": true
+  },
+  {
+   "cas": "robots:etat illisible pendant une suspension",
+   "attendu": "bloquante : on ne sait pas s'ils sont repartis",
+   "piege": true
+  },
+  {
+   "cas": "Une nuit sans bilan entre deux bilans calmes",
+   "attendu": "la suite repart à 1, avec la raison « nuit du … sans bilan » : 30 nuits de suite, sans trou",
+   "piege": true
+  },
+  {
+   "cas": "Bilan relancé la même nuit",
+   "attendu": "jamais compté deux fois, comparé à la même veille",
+   "piege": true
+  },
+  {
+   "cas": "Passage à l'heure d'été ou changement d'année entre deux nuits",
+   "attendu": "deux dates qui se suivent = pas de trou",
+   "piege": true
+  },
+  {
+   "cas": "Ancien compteur en base sans les nouveaux champs",
+   "attendu": "repris tel quel, sans erreur",
+   "piege": true
+  },
+  {
+   "cas": "Nuit calme après 4 nuits calmes",
+   "attendu": "compteur 5, veille 4",
+   "piege": false
+  },
+  {
+   "cas": "Compteur qui baisse",
+   "attendu": "le résultat dit la valeur de la veille, « remis à 0 » et la cause ; le journal public montre seulement les deux nombres",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal des pannes mal formé : traité comme non lu, bloquant, jamais « aucune panne ».",
+  "service_sature": "Base muette en lisant les tâches ou le journal : bloquant « alertes des robots non lues » et le bilan est écrit ; base muette en écrivant : le passage échoue, le robot est rouge, comme avant.",
+  "donnee_absente": "Compteur absent (premier passage) : part de 0. Compteur illisible : ne repart pas de 0 en silence, la nuit est bloquante avec la raison."
+ },
+ "limites": "Un secret reconnu dans la mémoire ou les discussions est masqué sans alerte (api/_garde.js), avant comme après ce lot : le compteur ne le voit pas. Un export du dimanche refusé pour un secret est une panne d'une seule nuit : mineure par la règle existante « 2 nuits de suite », puis fermée par la sauvegarde réussie du lundi ; ce lot ne change pas cette règle. Rien n'est rallumé. Les 7 nuits, la panne injectée et les budgets des autres robots restent à faire. Une panne de OneDrive est vue par les robots qui le lisent (alerte rouge le lendemain), plus par ce contrôle.",
+ "avis_avant_code": {
+  "relecteur": "agent relecteur indépendant (23/12/2026)",
+  "verdict": "pro",
+  "avis": "Cinq avis « non » repris un par un (secret redaté chaque nuit, familles manquantes, export du dimanche, 200 longues chaînes, secret échappé au masquage), puis avis final : sauvegarde refusée chaque nuit bloquante au plus tard la 2e nuit ; export du dimanche refusé mineur, limite bien écrite ; cas et pannes cohérents, aucun oubli grave."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots alertes-1 à 4 en ligne (départs manquants, suspension déclarée) ; aucune autre étape nécessaire"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fil des robots prévenu ; aucune branche en cours sur api/_bilan_nuit.js ni api/_controle_quotidien.js hors lots déjà en recette (git log --all)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "causes et familles lues en base en lecture seule ; essais sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "risque d'un faux vert : liste fermée, tout ce qui est inconnu compte ; deux essais anciens (sources absentes = bloquant) changent parce que la demande change, les autres restent"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; les champs ajoutés au compteur sont ignorés par l'ancien code"
+  }
+ }
+}

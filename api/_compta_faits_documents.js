@@ -33,6 +33,7 @@ import { faitsReleveCessions, lectureCessions, VERSION_CESSIONS } from '../compt
 import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/faits/tableau-pret.js';
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
+import { faitsAttestationLoyer, lectureAttestationLoyer, VERSION_ATTESTATION_LOYER } from '../compta/faits/attestation-loyer.js';
 import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
@@ -99,7 +100,11 @@ export const LECTEURS = {
   // atteinte (aucune fin imprimée) ; deux avenants contrôlés qui touchent le même exercice = « en double » (aucun ne prouve)
   'convention-loyer': { version: VERSION_CONVENTION_LOYER, type: 'convention-loyer', faits: faitsConventionLoyer, lecture: lectureConventionLoyer, nom: () => [],
     plus: (lu) => ({ effet: lu.effet, signe: lu.signe }), annee: (lu, an) => (lu.effet && lu.effet <= `${an}-12-31` ? String(an) : null),
-    couvre: (lu, an) => !!lu.effet && lu.effet <= `${an}-12-31` }
+    couvre: (lu, an) => !!lu.effet && lu.effet <= `${an}-12-31` },
+  // lot A26h : attestation annuelle du loyer (couverture « annuelle ») : un document par exercice, couvre si sa période = l'exercice entier
+  'attestation-loyer': { version: VERSION_ATTESTATION_LOYER, type: 'attestation-loyer', faits: faitsAttestationLoyer, lecture: lectureAttestationLoyer, nom: () => [],
+    plus: (lu) => ({ effet: lu.effet, signe: lu.signe }), annee: (lu) => lu.periode || null,
+    couvre: (lu, an) => lu.du === `${an}-01-01` && lu.au === `${an}-12-31` }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];

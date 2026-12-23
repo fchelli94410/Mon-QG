@@ -38,6 +38,7 @@
     "mensuel": "seule ligne du vendeur au montant dans la fenêtre mensuelle de la pièce",
     "gerant-1:ligne": "une ligne du compte rendu du gérant au montant",
     "gerant-1:acomptes": "acompte et solde au compte rendu du gérant",
+    "gerant-1:acompte-solde": "acompte et solde du même objet au compte rendu du gérant, sans nom du vendeur",
     "gerant-1:periode": "même période imprimée sur la pièce et au compte rendu du gérant",
     "gerant-1:fichier": "pièces d'un même fichier payées ensemble par le gérant",
     "gerant-1:lot": "part du lot imprimée sur l'appel de fonds et payée par le gérant"
