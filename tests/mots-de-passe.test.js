@@ -200,6 +200,10 @@ const passer = (code) => {
   const r = spawnSync(PS, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '-'], { encoding: 'utf8', input: `[Console]::OutputEncoding=[Text.Encoding]::UTF8\n. '${path.join(PC, 'mots-de-passe-regles.ps1').replace(/'/g, "''")}'\n${code}\nexit 0\n` });
   assert.equal(r.status, 0, r.stderr); return r.stdout.replace(/\r/g, '').trim();
 };
+test('fenêtre et règles : PowerShell les lit sans erreur de syntaxe', { skip: PS ? false : 'pas de PowerShell ici' }, () => {
+  for (const f of ['mots-de-passe.ps1', 'mots-de-passe-regles.ps1'])
+    assert.equal(passer(`$e = $null; [void][Management.Automation.Language.Parser]::ParseFile('${path.join(PC, f).replace(/'/g, "''")}', [ref]$null, [ref]$e); 'erreurs:' + @($e).Count`), 'erreurs:0', f);
+});
 test('saisie : vide, même texte, mauvaise forme, code de banque : message, rien écrit', { skip: PS ? false : 'pas de PowerShell ici' }, () => {
   const s = passer(`Test-Saisie '' 'x1' '' 0 0
 Test-Saisie 'moi' '' '' 0 0

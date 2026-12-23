@@ -14,7 +14,7 @@ function Show-Message([string]$Texte) { [void][Windows.Forms.MessageBox]::Show($
 function Confirm-Oui([string]$Texte) { return ([Windows.Forms.MessageBox]::Show($Texte, 'Mots de passe', 'YesNo') -eq 'Yes') }
 function Invoke-Outil([string]$Action) {
   $avant = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-  try { $s = & node $outil $Action 2>$null; $ok = $LASTEXITCODE -eq 0 } catch { $ok = $false } finally # node absent compris { $ErrorActionPreference = $avant }
+  try { $s = & node $outil $Action 2>$null; $ok = $LASTEXITCODE -eq 0 } catch { $ok = $false } finally { $ErrorActionPreference = $avant }
   if (-not $ok) { return $null }
   return ($s -join "`n")
 }
