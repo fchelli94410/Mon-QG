@@ -1,5 +1,7 @@
 {
   "_source": "Lot C3-1 (22/12/2026, rapport d'audit C3) : exercices jugés chaque nuit par les robots « Journal de banque », « Comptes intermédiaires » et « Classement ». L'année ne vient plus de la date du jour : un exercice reste jugé tant qu'il est écrit ici. Un exercice clos absent de la liste est dit « non jugé » dans le journal des trois robots ; passé le jour limite (mois-jour) de l'année qui suit l'exercice, le robot « Journal de banque » devient rouge et l'alerte s'ouvre (.github/workflows/surveillance.yml).",
   "jugees": [2025],
-  "limite": "04-30"
+  "limite": "04-30",
+  "_robots": "Lot alertes-justes (23/12/2026) : noms des robots qui jugent cette année quand aucune n'est demandée ; une réussite « · 2025 » ferme donc l'alerte sans année de la même société (api/_cible_alerte.js).",
+  "robots": ["Journal de banque (compta)", "Comptes intermédiaires (compta)", "Classement (compta)"]
 }

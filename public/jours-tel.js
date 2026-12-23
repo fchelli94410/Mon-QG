@@ -9,13 +9,13 @@
 // bord gauche ou droit = le jour d'avant ou d'après s'affiche et elle s'y pose où l'on lâche. Écritures : actions du cœur (faite,
 // annuler, relance_reponse, glisser { id, jour, ids }), puis Notion par api/_cascade.js côté serveur.
 // Rendu pur (tests sans navigateur) : pageJours, pageJour, carteTel, sousLigneTel.
-import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, bandeauPannes } from './accueil.js?v=17'; import { garder, gardee, lireJours } from './jours-gardes.js?v=2'; import { accorderListe, carteSous, ecarter, sobre } from './glisse-doux.js?v=1'; // C152, C165
-import { ouvrirFiche } from './fiche.js?v=10';
-import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=8';
-import { ouvrirQuestion } from './question.js?v=6';
+import { esc, ic, QUESTIONS_A_L_ECRAN, luLeTexte, etatErreur, bandeauPannes } from './accueil.js?v=18'; import { garder, gardee, lireJours } from './jours-gardes.js?v=3'; import { accorderListe, carteSous, ecarter, sobre } from './glisse-doux.js?v=1'; // C152, C165
+import { ouvrirFiche } from './fiche.js?v=11';
+import { ouvrirAjouter, fuseauAppareil, texteRange } from './ajouter.js?v=9';
+import { ouvrirQuestion } from './question.js?v=7';
 import { cartesDuCompteur, estMail, ouvrirCompteur, rafraichirCompteur } from './compteur.js?v=1'; // C144 : un compteur touché ouvre sa liste
 export { estMail };
-import { lienExterne } from './agenda.js?v=5'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
+import { lienExterne } from './agenda.js?v=6'; import { appareil, uaNavigateur } from './appareil.js?v=1'; // F6 (ECR34, AGE3) : rendez-vous = Calendrier de l'iPhone
 
 const pl = (n, mot) => `${mot}${n > 1 ? 's' : ''}`;
 const maj = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
@@ -172,7 +172,7 @@ function ouvrirListe(quoi) {
     try { const t0 = Date.now(), x = await o.api('&vue=huit'); garder(x, t0); donnees = x; majBandeau(compteJour(x)); rafraichirCompteur(x); } catch { /* la prochaine lecture mettra à jour */ }
   };
   ouvrirCompteur(quoi, d, outilsListe(d, { relire, retour: NOMS[o.etat.telDe] || 'Jours',
-    ouvrirRdv: (li) => ouvrirRdv(li.dataset.cal), ouvrirCarte: (li, x) => (li.dataset.genre === 'relance' ? import('./attente.js?v=5').then((m) => m.ouvrirAttente(li, { ...o, ...x })) : ouvrirFiche(li, { ...o, ...x, cocherTel: x.faire, retourNom: 'Liste' })) }));
+    ouvrirRdv: (li) => ouvrirRdv(li.dataset.cal), ouvrirCarte: (li, x) => (li.dataset.genre === 'relance' ? import('./attente.js?v=6').then((m) => m.ouvrirAttente(li, { ...o, ...x })) : ouvrirFiche(li, { ...o, ...x, cocherTel: x.faire, retourNom: 'Liste' })) }));
 }
 /** Ce que la liste emprunte à jour.js (iPhone et ordinateur) ; plus = ce qui change de l'un à l'autre. */
 export function outilsListe(d, plus, outils = o) {
@@ -353,7 +353,7 @@ function surPlace(d) {
 function prechargerJour(i) {
   const p = $('#jt-jours'); const s = p && panneaux(p)[i]; if (!s || !o) return;
   const ids = [...s.querySelectorAll('.jt-carte[data-genre="tache"][data-id]:not(.faite)')].map((x) => x.dataset.id);
-  import('./fiche-tel.js?v=5').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
+  import('./fiche-tel.js?v=6').then((m) => m.prechargerFiches(ids, o)).catch(() => null);
 }
 // C124 : chaque panneau est un peu moins large que l'écran (les voisins dépassent) : la position d'un jour = son panneau centré
 const panneaux = (p) => [...p.querySelectorAll('.jt-jour')];
