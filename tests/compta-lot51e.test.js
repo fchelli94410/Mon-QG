@@ -289,7 +289,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'non professionnel : valeur locative de la période privée dite « à prouver », jamais supposée',
       'méthode affichée : frais des voyageurs en entier',
       'journal : la dotation d\'un bien à usage mixte reste « à prouver », part privée à répartir',
-      'le taux 120/365 lu chez le cabinet reste une comparaison, jamais la clé'
+      'le taux 120/365 lu chez le cabinet ne remplace jamais une clé que les nuits ne prouvent pas'
     ],
     sans_code: [
       'Loueur professionnel : seules les charges communes × clé sont déduites ;',
@@ -306,7 +306,7 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'capital dû au 31/12 (case 156) : part du lot, pas le prêt entier',
       'intérêts de l\'année (case 294) : part du lot, pas le prêt entier',
       'intérêts courus au 31/12 : part du lot, pas le prêt entier',
-      'part absente des réglages : aucun montant, jamais le prêt entier',
+      'intérêts courus, part absente des réglages : aucun montant, jamais le prêt entier',
       'calcul en fraction, jamais par un pourcentage arrondi',
       'une fraction non réduite est refusée',
       'une fraction plus grande que 1 est refusée'
@@ -398,8 +398,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     essais: [
       'recettes de passage au-dessus du seuil : affilié',
       'recettes égales au seuil : pas dépassé',
-      'seuil de 23 000 €, pas plus haut',
-      'seuil de 23 000 €, pas plus bas',
+      'réglage du seuil = 23 000 €, pas plus haut',
+      'réglage du seuil = 23 000 €, pas plus bas',
       'un loueur professionnel est affilié même sans clientèle de passage',
       'recettes de passage inconnues : jamais « non »',
       'statut non tranché : jamais « non »',
