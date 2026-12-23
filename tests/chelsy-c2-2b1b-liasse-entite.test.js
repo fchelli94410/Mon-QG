@@ -193,3 +193,11 @@ test('C2-2b1b-12 (relecture code 2) : total qui lit une case sans règle = à pr
   const r2 = run(journal({ balance: { '109000': b(1000, 1000, 'a-prouver') } }));
   assert.ok(r2.causes_globales.some((/** @type {string} */ x) => /109000.*sans case/.test(x)));
 });
+
+test('chelsy-rf-formules : casesEntite calcule le résultat fiscal (352 à prouver, raison qui nomme son entrée, null si une entrée l\'est)', () => {
+  const r = run();
+  const c = r.cases['2033-B|352'];
+  assert.equal(c.statut, 'a-prouver'); assert.equal(c.appli, null);
+  assert.match(c.raison, /dépend de 2033-B\|312 à prouver/);
+  assert.match(r.cases['2033-B|312'].raison, /dépend de 2033-B\|310 à prouver/);
+});

@@ -1,0 +1,242 @@
+{
+ "lot": "mails-recherche-1",
+ "objet": "L'outil « memoire » cherche et lit les mails directement dans Outlook",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a56be81cf846f32c7",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "e82a205f728f76ce5729c9a5886d389d05e68264",
+ "relu": "d84961bde139e66ca20b49edf6b56425ba385b2f",
+ "rapport": "docs/lots/LOT-mails-recherche-1-relecture.md",
+ "rapport_sha256": "565038340517b182ce55c86f535ff991268f7a4b4fec2567f358cdbe5f62d7b9",
+ "regles_comptables": "aucune : ce lot ne touche à aucun calcul comptable",
+ "fin": {
+  "points": [
+   {
+    "demande": "L'outil « memoire » de Claude cherche les mails directement dans Outlook, corbeille comprise, et non plus dans la copie de la base",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « nom sans date » ; tests/mails-recherche.test.js : « outil memoire »"
+   },
+   {
+    "demande": "Un mail ouvert en entier par son identifiant est lu dans Outlook, même si son texte a été retiré de la copie",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lire un mail entier » ; tests/mails-recherche.test.js : « vieux mail au texte retiré de la copie »"
+   },
+   {
+    "demande": "Les liens mail et dossier déjà posés restent affichés",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « dossier lié »"
+   },
+   {
+    "demande": "Une réponse incomplète ou en panne est toujours dite, jamais présentée comme « aucun mail »",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « pannes » ; tests/mails-recherche.test.js : « jamais complet à tort »"
+   },
+   {
+    "demande": "Aucun effet sur les relances, les attentes, le guichet ni les rendez-vous : ils gardent la copie jusqu'à leur propre lot",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « les autres lecteurs gardent la copie »"
+   },
+   {
+    "demande": "Rien n'est effacé ni modifié, ni dans Outlook ni dans la base",
+    "fait": true,
+    "preuve": "tests/interdits.test.js (lectures seules vers Outlook) ; relu : aucune écriture en base par la recherche"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Nom d'une personne ou d'une société, sans date",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « nom sans date »"
+   },
+   {
+    "cas": "Mail récent déjà mis à la corbeille",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « nom sans date »"
+   },
+   {
+    "cas": "Même mail rendu par les deux recherches",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « nom sans date »"
+   },
+   {
+    "cas": "Mail lié à un dossier dans la base",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « dossier lié »"
+   },
+   {
+    "cas": "Mail lié sous son ancien identifiant (avant l'identifiant fixe)",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « dossier lié »"
+   },
+   {
+    "cas": "Question avec guillemets, deux-points, parenthèses, AND, OR, NOT, étoile ou « from: »",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « signes et opérateurs »"
+   },
+   {
+    "cas": "Question faite seulement de signes ou de mots d'une lettre",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « signes et opérateurs »"
+   },
+   {
+    "cas": "Mot avec accents, apostrophe, trait d'union, adresse mail ou numéro de facture (l'échéance, Saint-Maurice, a.b@c.fr, F-2025-12)",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « signes et opérateurs » ; tests/mails-filtre-base.test.js"
+   },
+   {
+    "cas": "Phrase longue (titre de carte) sans mail qui a tous les mots",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « phrase longue »"
+   },
+   {
+    "cas": "Mot très courant : Outlook rend beaucoup de mails triés par date",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « mot très courant »"
+   },
+   {
+    "cas": "Période donnée (depuis, jusqua), y compris « jusqu'au jour J »",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « période »"
+   },
+   {
+    "cas": "Filtre de date refusé par Outlook (erreur 400) OU liste vide avec le filtre",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « période »"
+   },
+   {
+    "cas": "Sans question, seulement une source mail et une période",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « sans question »"
+   },
+   {
+    "cas": "Source « envoyés » seule : mail envoyé par l'utilisateur rangé dans Archive",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « sources » et tests/mails-recherche.test.js : « envoyés seuls »"
+   },
+   {
+    "cas": "Publicité dans Courrier indésirable",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « sources »"
+   },
+   {
+    "cas": "Brouillon non envoyé",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « sources »"
+   },
+   {
+    "cas": "Recherche mélangée (mails, fiches, documents)",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « recherche mélangée »"
+   },
+   {
+    "cas": "Recherche sur documents, fiches ou discussions seulement",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « recherche mélangée »"
+   },
+   {
+    "cas": "Lire un mail en entier par son identifiant, y compris un ancien identifiant ou un mail déplacé",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « lire un mail entier »"
+   },
+   {
+    "cas": "Mail à deux adresses identiques et heure de Paris à cheval sur minuit",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « période » ; tests/mails-recherche.test.js : « mail supprimé pour de bon : … jumeaux gardés »"
+   },
+   {
+    "cas": "Nom seulement dans « À » ou « Cc », ou mot seulement dans le nom d'une pièce jointe",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « nom seulement en copie, mot seulement dans une pièce jointe, pluriel demandé »"
+   },
+   {
+    "cas": "Pluriel demandé, singulier dans le mail (factures, facture), l'étoile n'étant admise qu'en fin de mot",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « nom seulement en copie, mot seulement dans une pièce jointe, pluriel demandé »"
+   },
+   {
+    "cas": "Mot trouvé au milieu ou à la fin d'un long mail, ou dans le nom d'une pièce jointe",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « extrait » et tests/mails-recherche.test.js : « mot dans une pièce jointe, texte long coupé, identifiant refusé »"
+   },
+   {
+    "cas": "Mail dans un sous-dossier profond, absent de la liste des dossiers",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « sources » (dossier inconnu dit)"
+   },
+   {
+    "cas": "Mail absent de la recherche d'Outlook mais présent dans la copie : supprimé pour de bon, ou tout juste arrivé",
+    "fait": false,
+    "raison": "trouvé dans les cas courants (tests « mail supprimé pour de bon », « mail effacé d’Outlook » et tests/mails-filtre-base.test.js), mais recherche à fond dans la copie « à prouver » après deux refus : numéro, date ou nom de fichier collé peut manquer ; l'outil le dit à chaque réponse"
+   },
+   {
+    "cas": "Vieux mail dont le texte a été retiré de la copie, cherché par un mot de son texte",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « vieux mail au texte retiré de la copie »"
+   },
+   {
+    "cas": "Vieux mail au texte retiré, ouvert en entier par son identifiant",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « vieux mail au texte retiré de la copie »"
+   },
+   {
+    "cas": "Retour arrière (réglage QG_MAILS_DIRECT=non) alors que des vieux textes sont déjà retirés",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « retour arrière QG_MAILS_DIRECT=non »"
+   },
+   {
+    "cas": "Fermeture des attentes, relances, guichet, rendez-vous, préparation de fiches, documents",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « les autres lecteurs gardent la copie »"
+   },
+   {
+    "cas": "Mail d'un homonyme dans une recherche élargie à un seul mot",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « phrase longue »"
+   },
+   {
+    "cas": "Texte d'un mail qui contient des ordres, ou un code",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « outil memoire »"
+   },
+   {
+    "cas": "Outil appelé plusieurs fois de suite ou en même temps",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « saturé » et tests/mails-recherche.test.js : « outil : échéance de 25 s »"
+   },
+   {
+    "cas": "Réponse finale de l'outil quand la liste est vide ou incomplète",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « outil memoire »"
+   },
+   {
+    "cas": "Adresse précédée d'un signe (-paul@x.fr, +a@b.fr), guillemet ou barre oblique inverse",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « signes et opérateurs »"
+   },
+   {
+    "cas": "Mail entier plus long que la limite (12 000 caractères)",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « mot dans une pièce jointe, texte long coupé, identifiant refusé »"
+   },
+   {
+    "cas": "Identifiant vide, « .. », ou avec un signe interdit",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « mot dans une pièce jointe, texte long coupé, identifiant refusé »"
+   },
+   {
+    "cas": "Question, adresse ou texte de mail dans un journal ou un message d'erreur",
+    "fait": true,
+    "preuve": "tests/mails-recherche.test.js : « outil memoire » et tests/mails-recherche.test.js : « appels »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/mails-recherche.test.js : « pannes » ; tests/mails-recherche.test.js : « appels »",
+   "service_sature": "tests/mails-recherche.test.js : « saturé »",
+   "donnee_absente": "tests/mails-recherche.test.js : « pannes » ; tests/mails-recherche.test.js : « pièces jointes non lues »"
+  },
+  "tests": "suite complète le 23/12/2026 sur le commit relu : 8 270 réussis, 0 échec ; 7 tests .mjs à 0 erreur ; eslint et tsc à 0 erreur",
+  "retour_arriere": "réglage QG_MAILS_DIRECT=non, ou git revert du lot ; aucune donnée effacée",
+  "controle_en_ligne": "à faire après la mise en ligne, par l'outil memoire, en lecture seule : un mail reçu, un envoyé, un de la corbeille, un vieux par un mot de son texte, aucune mention « copie non recoupée », durée de dix recherches"
+ }
+}
