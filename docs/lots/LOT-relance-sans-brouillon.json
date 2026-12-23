@@ -74,6 +74,10 @@
    "reponse_illisible": "api/_fermeture.js passerAttentes (erreur gardée dans bilan.adresses) et tests/journaux-publics-robots.test.js (adresses_en_panne) ; branche lue par les deux relecteurs, sans essai de bout en bout",
    "service_sature": "tests/relance-sans-brouillon.test.js « C193 : le passage pose bien la question d’adresse » (échec dit, refait) ; 0 appel Outlook",
    "donnee_absente": "tests/c119-nuit-adresse.test.js « C119 : attente sans adresse » et « fil illisible → erreur retentée, jamais « sans adresse » »"
-  }
- }
+  },
+  "tests": "Suite entière le 23/12/2026 sur 8cbe3870 : 7812 réussis, 0 échec, essais d'écran sautés ici comme avant ; eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; aucune donnée à remettre",
+  "controle_en_ligne": "Pas encore fait : après la mise en ligne, voir les relances dues dans la journée ; au premier passage de Mémoire totale (feu vert du fil sécurité), vérifier en base 0 nouvelle marque de brouillon"
+ },
+ "tests_retires": "tests/relances-brouillon.test.js : cinq essais retirés, parce qu'ils exigeaient la préparation automatique des brouillons, que ce lot supprime (consigne de l'utilisateur) ; le bouton, la marque de l'échéance et REL7 y restent testés, et tests/relance-sans-brouillon.test.js (7 essais) prend la suite avec la règle inverse"
 }
