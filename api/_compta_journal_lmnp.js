@@ -72,16 +72,18 @@ async function aNouveaux(faits, an) {
 }
 
 /** écritures de fin d'année de la liasse rangée, seulement si elle est à jour ; sinon od = null (jamais une liste vide) */
-function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart) {
+function finAnnee(/** @type {{ l: any, fr: { ok: boolean, raison?: string } }} */ { l, fr }, /** @type {number} */ an, /** @type {string[]} */ biensQuotePart, /** @type {any} */ calcul) {
   if (!fr.ok) return { od: null, resultat: null, codes: [{ code: fr.raison === 'absente' ? 'liasse-absente' : 'liasse-perimee' }] };
   const f = l.fin_lmnp;
   if (!f || f.erreur) return { od: null, resultat: null, codes: [{ code: 'fin-annee-en-erreur' }] };
-  const r = ecrituresFinAnnee({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
+  const r = calcul({ an, dotations: f.dotations, interetsCourus: l.interets_courus, sejours: f.sejours_a_recevoir, chargesAvance: f.charges_avance, biensQuotePart, acquisitionsLues: acquisitionsLues(f.acquisitions, an) });
   if (r.erreur) return { od: null, resultat: r, codes: [{ code: 'fin-annee-en-erreur' }] };
   const n = r.familles.filter((/** @type {any} */ x) => x.etat !== 'complete').length;
   return { od: r.od, resultat: r, codes: n ? [{ code: 'fin-annee-incomplete', nombre: n }] : [] };
 }
 
+/** erreur de la comparaison : FEC du cabinet en cause, ou non */
+const enErreur = (/** @type {string} */ e) => (/^FEC du cabinet/.test(String(e)) ? 'fec-en-erreur' : 'comparaison-en-erreur');
 /** nombre de comptes de banque dont le solde et chaque relevé sont justes @param {any} j journal @param {any} cfg */
 function comptesControles(j, cfg) {
   const cb = j.controles_banque, faux = new Set([...cb.ruptures, ...cb.ecarts, ...cb.releves.filter((/** @type {any} */ r) => !['juste', 'à cheval', 'hors exercice'].includes(r.etat))].map((/** @type {any} */ x) => x.compte));
@@ -91,7 +93,8 @@ function comptesControles(j, cfg) {
 /**
  * Calcule et range ; réponse { ok, code?, deja?, ... } sans montant, compte ni nom ; jamais une exception.
  * @param {number} an
- * @param {{ depot?: any, faits?: any, banque?: (an: number) => Promise<any>, porte?: () => Promise<any>, maintenant?: () => string, cfgClassement?: any, cfg?: any }} [d]
+ * @param {{ depot?: any, faits?: any, banque?: (an: number) => Promise<any>, porte?: () => Promise<any>, maintenant?: () => string, cfgClassement?: any, cfg?: any,
+ *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any } }} [d] modules : remplacés par les tests seulement
  * @returns {Promise<any>}
  */
 export async function rangerJournalLmnp(an, d = {}) {
@@ -102,33 +105,34 @@ export async function rangerJournalLmnp(an, d = {}) {
 async function ranger(an, d) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) return { ok: false, code: 'annee-illisible' };
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat());
-  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL;
-  const majs = async () => { const m = await lireGroupe(depot, [`base-banque:${an}`, `base-liens:${an}`]); return [...m.values()].map((v) => (v ? v.maj ?? null : null)); };
+  const cfgClassement = d.cfgClassement || CLASSEMENT, cfg = d.cfg || JOURNAL, M = { ecrituresFinAnnee, journalLmnp, comparerFec, ...(d.modules || {}) };
+  const majs = async () => { const ks = [`base-banque:${an}`, `base-liens:${an}`], m = await lireGroupe(depot, ks); return ks.map((k) => { const v = m.get(k); return v ? v.maj ?? null : null; }); }; // par clé : la base rend les lignes sans ordre
   const [banqueMaj, liensMaj] = await majs(); // lues en premier, relues avant l'écriture
   const banque = d.banque || (async (/** @type {number} */ a) => (await import('./_compta_intermediaires.js')).lignesDuJournal(a));
   const avecFaits = Object.assign(Object.create(depot), { faits });
   /** @type {any} */ let fec = null;
   let fecFaux = false;
-  const [jb, cl, rl, vs, liasse, ouv] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an),
+  const [jb, cl, rl, vs, liasse, ouv, jeuFec] = await Promise.all([banque(an), faits.jeuActif('classement', an), faits.jeuActif('releves', an), depot.etatLire(`base-verdicts:${an}`), liasseFraiche(avecFaits, an, () => faits), aNouveaux(faits, an), faits.jeuActif('fec', an),
     lignesFec(avecFaits, an).then((/** @type {any} */ x) => { fec = x; }, (/** @type {any} */ e) => { if (!/^FEC : /.test(String(e && e.message))) throw e; fecFaux = true; })]);
+  if (jeuFec && (!fec || !Number.isInteger(jeuFec.valeur.lignes))) { fec = null; fecFaux = true; } // jeu sans document ou sans nombre de lignes : jamais « absent »
   const verdicts = verdictsDuJeu(vs, banqueMaj, liensMaj), lignes = jb && jb.ok && Array.isArray(jb.lignes) ? jb.lignes : null;
   const jeu = cl && cl.valeur, rel = rl ? relevesDuJournal(rl.valeur) : null, biens = biensAPart(cfgClassement.quotesParts);
   const arret = !lignes ? 'banque-illisible' : !lignes.length || !banqueMaj ? 'banque-absente' : !jeu || !Array.isArray(jeu.lignes) ? 'classement-absent'
     : jeu.version_code !== VERSION_JEU_CLASSEMENT || jeu.config_sha !== empreinteConfig(cfgClassement) || (jeu.verdicts_sha ?? null) !== (verdicts.sha ?? null) ? 'classement-perime' : !rl ? 'releves-absents' : !rel ? 'releves-illisibles' : null;
-  const fin = finAnnee(liasse, an, biens), prets = pretsPourLiasse(an, liasse.jr);
+  const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee), prets = pretsPourLiasse(an, liasse.jr);
   const sources = { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fec ? fec.jeu : null, fec_precedent: ouv.jeu, banque_sha: sha(lignes), verdicts_sha: verdicts.sha ?? null, fin_sha: sha([fin.od, fin.codes]),
     prets_sig: liasse.jr ? liasse.jr.sig ?? null : null, config_sha: sha([cfgClassement, cfg, prets.tableaux, biens]), versions: [VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES] };
   if (arret || !rel) return finir({ erreur: arret }, { erreur: arret }, { ok: false, code: arret });
 
-  const j = journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus });
+  const j = M.journalLmnp({ an, banque: lignes, classement: jeu.lignes, cfgClassement, cfg, verdicts, releves: rel.releves, soldesOuverture: rel.ouverture, soldesFin: rel.fin, ouvertures: ouv.ouvertures, od: fin.od, biensQuotePart: biens, tableaux: prets.tableaux, lus: prets.lus });
   if (j.erreur) return finir({ erreur: 'journal-en-erreur', detail: j.erreur }, { erreur: 'journal-en-erreur' }, { ok: false, code: 'journal-en-erreur' });
-  const c = fec ? comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, biensQuotePart: biens }) : { erreur: fecFaux ? 'nombre de lignes du FEC différent de celui du jeu' : 'fec-absent' };
+  const c = fec ? M.comparerFec({ an, cfg, journal: j, fec: fec.lignes, causes: null, biensQuotePart: biens }) : { erreur: fecFaux ? 'FEC du cabinet : jeu sans document ou nombre de lignes différent' : 'fec-absent' };
   const plus = [...fin.codes, ...(ouv.code ? [{ code: ouv.code }] : []), ...(fec || fecFaux ? [] : [{ code: 'fec-absent' }])];
-  const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? 'fec-en-erreur' : null;
+  const code = j.raisons.some((/** @type {any} */ r) => r.code === 'moteur-faux') ? 'moteur-faux' : c.erreur && (fec || fecFaux) ? enErreur(c.erreur) : null;
   const liste = j.controles.a_prouver.length, o = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.ouverture : null;
   // jambes à prouver déjà dans les écritures (statut, raison) : comptées seulement
   return finir({ journal: { ...j, controles: { ...j.controles, a_prouver: liste } }, fin_annee: fin.resultat && { ...fin.resultat, od: fin.od ? fin.od.length : null }, ouverture: { jeu: ouv.jeu, code: ouv.code, controle: o ? { statut: o.statut ?? null, compteurs: o.compteurs ?? null } : null }, raisons: plus },
-    c.erreur ? { erreur: c.erreur === 'fec-absent' ? c.erreur : 'fec-en-erreur', detail: c.erreur } : { comparaison: c },
+    c.erreur ? { erreur: c.erreur === 'fec-absent' ? c.erreur : enErreur(c.erreur), detail: c.erreur } : { comparaison: c },
     { ok: !code, ...(code ? { code } : {}), ecritures: j.ecritures.length, a_prouver: liste, raisons: codesPublics([...j.raisons, ...plus]),
       banque: { lignes: j.compteurs.imprimees, ecritures: j.compteurs.ecritures_banque, comptes_controles: comptesControles(j, cfg), comptes: Object.keys(cfg.comptes).length },
       fec: c.erreur ? null : { comptes: c.compteurs.comptes, egaux: c.compteurs.egaux, prouves: c.compteurs.prouves, sans_cause: c.compteurs.sans_cause, raisons: codesPublics(c.raisons) } });

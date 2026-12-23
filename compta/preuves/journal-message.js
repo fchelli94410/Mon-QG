@@ -3,7 +3,7 @@
 // d'erreur, un montant, un compte ni un nom ; un code inconnu devient « autre ». Fonctions pures.
 /** arrêts de l'op (api/_compta_journal_lmnp.js) : rien de juste n'est rangé, écart bloquant du robot */
 export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banque-illisible', 'classement-absent', 'classement-perime', 'releves-absents', 'releves-illisibles',
-  'journal-en-erreur', 'moteur-faux', 'fec-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
+  'journal-en-erreur', 'moteur-faux', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
   // compta/preuves/journal-lmnp.js
