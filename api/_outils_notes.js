@@ -21,6 +21,8 @@ const TYPES_JOURNAL = ['Décision', 'Activité', 'Coach'];
 const OBJECTIF_RETIRE = 'Type refusé : le journal n’accepte que Décision, Activité ou Coach (le type « Objectif » n’existe plus) ; note une Activité (ce qui vient d’être fait) ou une Décision (ce qui vient d’être décidé).';
 const SOC_DECISIONS = IDS_SOCIETES.map((id) => `« ${id}: <quoi> »`).join(' ou ');
 const TVA_IDS = IDS_SOCIETES.filter((id) => { const c = /** @type {any} */ (chiffresSociete(id)); return !!(c && c.tva && c.tva.assujettie === true); });
+/** « complet » ne vaut que pour Outlook : la copie des mails effacés d'Outlook n'est jamais garantie fouillée à fond (point à prouver du lot mails-recherche-1). */
+const PORTEE = "« complet » vaut pour les mails encore dans Outlook. Un mail effacé pour de bon d'Outlook peut manquer, même si Mon QG en garde une copie (date, nom de fichier ou numéro collé mal lus) : ne dis jamais qu'il n'a pas existé.";
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
 export function avecConsigneChiffres(r) {
   if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
@@ -604,11 +606,11 @@ export const OUTILS = [
       const reste = Math.min(40000, 55000 - (Date.now() - debut));
       if (reste > 5000) waitUntil(synchroniser({ budgetMs: reste }).catch(() => {}));
       return {
-        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, complet: r.complet, ...(r.avertissement ? { avertissement: r.avertissement } : {}), duree_ms: Date.now() - debut, resultats, memoire: etat,
+        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, complet: r.complet, portee: PORTEE, ...(r.avertissement ? { avertissement: r.avertissement } : {}), duree_ms: Date.now() - debut, resultats, memoire: etat,
         consigne: resultats.length
           ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour un mail, donne lien_pc (il ouvre le mail dans l'appli, sur le PC comme sur l'iPhone), jamais lien (Outlook web)." + (r.complet ? '' : ' Liste incomplète (voir avertissement) : ne dis jamais « c’est tout » ni « il n’y a rien d’autre ».')
           : !r.complet ? 'Non vérifié : la recherche est INCOMPLÈTE (voir avertissement). Ne conclus pas « aucun mail » : réessaie, ou dis « mails non vérifiés » avec la raison.'
-            : "Rien avec ces mots, ni dans Outlook, ni dans ce que garde Mon QG (un mail effacé pour de bon peut manquer) : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
+            : "Rien avec ces mots dans Outlook, ni parmi ce que Mon QG a retrouvé dans sa copie (un mail effacé pour de bon peut manquer) : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
       };
     }
   },

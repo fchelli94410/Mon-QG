@@ -78,7 +78,7 @@ async function base(url, o) {
   const plein = /[?&]or=\(tsv\.fts\(french\)\."([^"]*)",and\(/.exec(u), voulus = plein && plein[1].split(' & ').map((w) => /^\(?'([^']+)':\*/.exec(w)[1]);
   if (/tsv/.test(u)) assert.ok(plein, 'filtre de mots illisible : ' + u);
   const borne = (op) => (new RegExp(`quand=${op}\\.([^&]+)`).exec(u) || [])[1], de = borne('gte'), jusque = borne('lte');
-  let l = W.copie.filter((x) => (!voulus || voulus.every((w) => pli(`${x.titre} ${x.texte} ${x.personnes}`).includes(w))) && (!de || x.quand >= de) && (!jusque || x.quand <= jusque) && (!eq || x.id === eq[1]) && (!dans || dans[1].includes('"' + x.id + '"')) && (!src || src[1].split(',').includes(x.source)) && (!/fiche_id=not\.is\.null/.test(u) || x.fiche_id));
+  let l = W.copie.filter((x) => (!voulus || voulus.every((w) => pli(`${x.titre} ${x.texte} ${x.personnes}`).split(/[^a-z0-9@._\/-]+/).some((t) => t.startsWith(w)))) && (!de || x.quand >= de) && (!jusque || x.quand <= jusque) && (!eq || x.id === eq[1]) && (!dans || dans[1].includes('"' + x.id + '"')) && (!src || src[1].split(',').includes(x.source)) && (!/fiche_id=not\.is\.null/.test(u) || x.fiche_id));
   assert.ok(!['PATCH', 'DELETE', 'PUT'].includes(o.method), 'rien d’écrit dans la base');
   const max = Number((/[?&]limit=(\d+)/.exec(u) || [])[1] || 1e9);
   return rep([...l].sort((x, y) => String(y.quand).localeCompare(String(x.quand))).slice(0, max));
@@ -314,7 +314,8 @@ test('copie pleine = liste coupée ; filtre de la base : tous les mots, françai
   assert.equal((await X.chercherDirect('uniforme', { sources: MAILS, limite: 50 })).complet, false);
   mail({ objet: 'Uniforme victor' });
   const r = await X.chercherDirect('uniforme victor', { sources: MAILS }); assert.deepEqual([objets(r), r.complet], [['Uniforme victor'], true]);
-  assert.equal(X.filtreMots(['échéances', 'a.b@c.fr']), `(tsv.fts(french)."'echeance':* & 'a.b@c.fr':*",and(or(tsv.fts(french)."'echeance':*",tsv.fts(simple)."'echeance':*"),or(tsv.fts(french)."'a.b@c.fr':*",tsv.fts(simple)."'a.b@c.fr':*")))`);
+  assert.equal(X.filtreMots(['échéances', 'a.b@c.fr']), `(tsv.fts(french)."('echeance':* | 'echeances':*) & 'a.b@c.fr':*",and(or(tsv.fts(french)."('echeance':* | 'echeances':*)",tsv.fts(simple)."('echeance':* | 'echeances':*)"),or(tsv.fts(french)."'a.b@c.fr':*",tsv.fts(simple)."'a.b@c.fr':*")))`);
+  assert.match(X.filtreMots(['travaux', 'cœur']), /\('travau':\* \| 'travaux':\*\) & 'coeur':\*/); // « travaux » est rangé « traval » : le mot entier est demandé aussi
   assert.match(X.filtreMots(['12']), /^\(tsv\.fts\(french\)\."\('12':\* \| '-12':\*\)"/);
 });
 
@@ -348,7 +349,7 @@ test('outil memoire : phrases finales justes, durée rendue, 25 secondes au plus
   console.log = console.warn = console.error = (...a) => dits.push(a.join(' '));
   try {
     let r = await outil.run({ question: 'introuvableici', sources: MAILS });
-    assert.deepEqual([r.trouve, r.complet, r.avertissement], [0, true, undefined]); assert.match(r.consigne, /^Rien avec ces mots, ni dans Outlook/); assert.ok(r.duree_ms >= 0);
+    assert.deepEqual([r.trouve, r.complet, r.avertissement], [0, true, undefined]); assert.match(r.consigne, /^Rien avec ces mots dans Outlook/); assert.ok(r.duree_ms >= 0); assert.match(r.portee, /vaut pour les mails encore dans Outlook.*peut manquer/);
     mail({ objet: 'Secretdelta' }); r = await outil.run({ question: 'secretdelta', sources: MAILS });
     assert.doesNotMatch(r.consigne, /90 jours|incomplète/);
     W.panne = () => rep({}, 500); r = await outil.run({ question: 'secretdelta', sources: MAILS });
@@ -380,7 +381,7 @@ test('jamais complet à tort : suite annoncée, plus de 10 mots, panne en élarg
   W.panne = null; for (let i = 0; i < 20; i++) W.copie.push({ id: 'fichier:' + i, source: 'document', titre: 'Bravo ' + i, texte: '', personnes: '', quand: il(3), meta: {} });
   for (const sources of [['document'], ['document', 'mail_recu']]) { r = await X.chercherDirect('bravo', { sources }); assert.equal(r.complet, false); assert.match(r.avertissement, /les premiers seulement/); }
   W.basePanne = (u) => /rpc/.test(u); r = await X.chercherDirect('bravo', {}); assert.deepEqual([objets(r), r.complet], [['Bravo'], false]); assert.match(r.avertissement, /documents non lus \(mémoire 500\)/); W.basePanne = null;
-  await assert.rejects(X.chercherDirect('bravo', { depuis: 'hier' }), /date illisible/); await assert.rejects(X.chercherDirect('bravo', { sources: ['mails'] }), /source inconnue/);
+  await assert.rejects(X.chercherDirect('bravo', { depuis: 'hier' }), /date illisible/); await assert.rejects(X.chercherDirect('bravo', { depuis: '12/05/2025' }), /date illisible/); await assert.rejects(X.chercherDirect('bravo', { jusqua: 'mai 2025' }), /date illisible/); await assert.rejects(X.chercherDirect('bravo', { sources: ['mails'] }), /source inconnue/);
 });
 
 test('appels : un seul nouvel essai, arrêt dès que ça trouve, 8 secondes par appel ; une réponse cassée ne laisse sortir aucun texte', async () => {
@@ -407,4 +408,19 @@ test('outil : échéance de 25 s donnée à la recherche et à l’état, mise �
   assert.match(code, /const reste = Math\.min\(40000, 55000 - \(Date\.now\(\) - debut\)\);\s+if \(reste > 5000\) waitUntil\(synchroniser\(\{ budgetMs: reste \}\)/);
   W.lenteur = 400; const t = Date.now(), r = await X.chercherDirect('bravo', { sources: MAILS, fin: Date.now() + 150 }).catch((e) => e);
   assert.ok(Date.now() - t < 1500); assert.ok(r instanceof Error || r.complet === false);
+});
+
+test('mail effacé d’Outlook dont le mot est à l’intérieur d’une adresse ou d’un numéro : trouvé par la recherche habituelle ; approchant : montré, dit, jamais complet', async () => {
+  W.copie.push({ id: 'mail:op', source: 'mail_recu', titre: 'Votre commande 2025/123', texte: '', personnes: 'Service <noreply@operateur.fr>', quand: il(50), meta: {} });
+  for (const q of ['operateur', 'commande 123']) { const r = await X.chercherDirect(q, { sources: MAILS }); assert.deepEqual([r.resultats.length, r.complet], [1, true], q); }
+  let r = await X.chercherDirect('commande zoulou', { sources: MAILS }); assert.deepEqual([r.resultats.length, r.complet], [1, false]); assert.match(r.avertissement, /approchants de la copie : pas tous les mots/);
+  mail({ objet: 'Commande zoulou' }); r = await X.chercherDirect('commande zoulou', { sources: MAILS }); assert.deepEqual([objets(r), r.complet], [['Commande zoulou'], true]); assert.match(r.avertissement, /ne sont pas montrés/);
+});
+
+test('mots : signes accrochés gardés, restes d’emoji retirés ; fiches seules à la limite = il peut en rester', async () => {
+  assert.deepEqual(D.motsDe('1️⃣ devis กรุงเทพ'), ['devis', 'กรุงเทพ']);
+  for (let i = 0; i < 15; i++) W.copie.push({ id: 'fichier:' + i, source: 'document', titre: 'Bravo ' + i, texte: '', personnes: '', quand: il(3), meta: {} });
+  let r = await X.chercherDirect('bravo', {}); assert.deepEqual([r.resultats.length, r.complet], [15, false]); assert.match(r.avertissement, /les premiers seulement/);
+  process.env.QG_MAILS_DIRECT = 'non'; for (let i = 0; i < 15; i++) copier(mail({ objet: 'Bravo m' + i }));
+  r = await X.chercherDirect('bravo', { sources: MAILS }); assert.match(r.avertissement, /liste coupée/); assert.doesNotMatch(r.avertissement, /fiches/);
 });

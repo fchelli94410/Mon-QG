@@ -62,7 +62,7 @@ export const nu = (s) => Array.from({ length: String(s || '').length }, (_, i) =
 const ADRESSE = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9][a-z0-9.-]*\.[a-z]{2,}/g; // jamais un signe en tête : « -x » exclut dans la recherche d'Outlook
 /** Mots d'une question : minuscules, sans signe, 2 lettres au moins, adresses entières, mots vides retirés sauf s'il n'y a qu'eux. @param {any} q */
 export function motsDe(q) {
-  const s = String(q || '').normalize('NFC').toLowerCase();
+  const s = String(q || '').normalize('NFC').toLowerCase().replace(/[\uFE00-\uFE0F\u20E3]/g, ''); // restes d'emoji
   const adresses = s.match(ADRESSE) || [];
   const mots = [...new Set(s.replace(ADRESSE, ' ').split(/[^\p{L}\p{N}\p{M}]+/u).filter((m) => m.length > 1))];
   const pleins = mots.filter((m) => !MOTS_VIDES.has(m));
@@ -185,7 +185,7 @@ export async function liensDe(ids) {
  * Mails trouvés dans Outlook, à la forme des lignes de la base, complétés par la copie (mail supprimé pour de bon, ou tout juste arrivé).
  * Lève si Outlook n'a rien pu lire : l'appelant passe à la copie seule.
  * @param {string} at @param {string} question
- * @param {{ sources: string[], depuis?: any, jusqua?: any, limite: number, finA: number, copie: Promise<{ lignes: any[], coupee: boolean }> }} o copie = lignes de la base qui ont TOUS les mots, même période
+ * @param {{ sources: string[], depuis?: any, jusqua?: any, limite: number, finA: number, copie: Promise<{ lignes: any[], coupee: boolean, approchants: any[] }> }} o copie = lignes de la base qui ont TOUS les mots, même période ; approchants = seulement une partie des mots
  */
 export async function mailsOutlook(at, question, { sources, depuis, jusqua, limite, finA, copie }) {
   const mots = motsDe(question);
@@ -200,7 +200,7 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
   // la copie est jugée avant d'élargir : un mail supprimé d'Outlook qui a tous les mots vaut mieux qu'une recherche plus vague
   const c = await avant(copie, finA).catch(() => null);
   if (!c) rates.add('copie non recoupée');
-  const deCopie = c ? c.lignes : [];
+  const deCopie = c ? [...c.lignes] : [], approchants = c ? c.approchants : [];
   for (const l of r.lignes.length || deCopie.length ? [] : essais.slice(1)) {
     try { r = await essai(at, d, l, sources, b, finA); } catch (e) { rates.add(`recherche élargie non faite (${dite(e)})`); break; }
     for (const n of r.notes) rates.add(n);
@@ -208,6 +208,8 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
     if (r.lignes.length) break;
   }
   const elargi = !!r.lignes.length && cherches.length < mots.length;
+  const faute = !r.lignes.length && !deCopie.length && approchants.length > 0; // rien d'exact nulle part : les approchants, dits comme tels
+  if (faute) deCopie.push(...approchants);
   const lignes = [...r.lignes, ...deCopie.filter((x) => !r.lignes.some((y) => memeMail(x, y))).map((x) => ({ ...x, note: HORS_OUTLOOK }))];
   // les mots dans le titre ou les personnes d'abord, puis les plus récents
   const clefs = cherches.map((m) => nu(debutDe(m)));
@@ -224,9 +226,9 @@ export async function mailsOutlook(at, question, { sources, depuis, jusqua, limi
   const plein = coupee || !!(c && c.coupee) || tries.length > gardes.length || mots.length > MOTS_MAX;
   return {
     lignes: finis.map(({ brut, corps, texte, ...l }) => ({ ...l, meta: { ...l.meta, ...(liens && liens.get(l.id) ? { fiche_id: liens.get(l.id) } : {}) } })),
-    complet: !rates.size && !plein,
+    complet: !rates.size && !plein && !elargi && !faute, // moins de mots que la question = jamais dit complet
     notes: [...rates, ...(liens ? [] : ['liens avec les dossiers non lus']), ...(elargi ? [cherches.length === 1 ? `recherche élargie au mot « ${cherches[0]} »` : 'recherche élargie : pas tous les mots'] : []),
-      ...(plein ? ['liste coupée : préciser la question'] : [])]
+      ...(faute ? ['mails approchants de la copie : pas tous les mots'] : approchants.length ? ['copie : des mails approchants ne sont pas montrés'] : []), ...(plein ? ['liste coupée : préciser la question'] : [])]
   };
 }
 

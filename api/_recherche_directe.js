@@ -13,21 +13,31 @@ const raison = (e) => (/^mémoire \d+/.exec(String(e && e.message)) || [])[0] ||
 /** Filtre de la base « tous les mots », chacun par son début, sans accent comme la colonne tsv : titre et texte y sont en français (racines, mots
  * vides sautés), personnes en mots simples ; un mot peut donc être trouvé d'une façon ou de l'autre. @param {string[]} mots */
 export function filtreMots(mots) {
-  const l = mots.map((m) => (/^\d+$/.test(m) ? `('${m}':* | '-${m}':*)` : `'${D.nu(D.debutDe(m)).replace(/['"\\]/g, ' ')}':*`)), // « F-2025-12 » est rangé « f », « -2025 », « -12 »
-    fts = (/** @type {string} */ langue, /** @type {string} */ x) => `tsv.fts(${langue})."${x}"`;
+  const terme = (/** @type {string} */ m) => {
+    if (/^\d+$/.test(m)) return `('${m}':* | '-${m}':*)`; // « F-2025-12 » est rangé « f », « -2025 », « -12 »
+    // le mot entier ET son début sans pluriel : « travaux » est rangé « traval », que « travau » ne trouve pas
+    const l = [...new Set([D.debutDe(m), m])].map((x) => `'${D.nu(x.replace(/œ/g, 'oe').replace(/æ/g, 'ae')).replace(/['"\\]/g, ' ')}':*`);
+    return l.length > 1 ? `(${l.join(' | ')})` : l[0];
+  };
+  const l = mots.map(terme), fts = (/** @type {string} */ langue, /** @type {string} */ x) => `tsv.fts(${langue})."${x}"`;
   return `(${fts('french', l.join(' & '))},and(${l.map((x) => `or(${fts('french', x)},${fts('simple', x)})`).join(',')}))`;
 }
-/** Copie des mails : seulement ceux qui ont TOUS les mots (la note de qg_chercher ne le prouve pas), toute la période, les plus récents d'abord.
- * @param {string[]} mots @param {string[]} sources @param {any} depuis @param {any} jusqua @param {number} fin */
-async function copieMails(mots, sources, depuis, jusqua, fin) {
+/** Copie des mails, toute la période : ceux qui ont TOUS les mots (la note de qg_chercher ne le prouve pas), les plus récents d'abord. Aucun ainsi :
+ * la recherche habituelle de la base, qui lit aussi l'intérieur des adresses et des numéros (« noreply@societe.fr », « 2025/123 ») ; ses lignes où
+ * tous les mots se voient sont gardées, les autres sont rendues à part (approchants). @param {string[]} mots @param {string} q @param {string[]} sources @param {any} depuis @param {any} jusqua @param {number} fin */
+async function copieMails(mots, q, sources, depuis, jusqua, fin) {
+  const signal = AbortSignal.timeout(Math.min(20000, Math.max(1, fin - Date.now())));
   const f = [`source=in.(${sources.join(',')})`, ...(depuis ? ['quand=gte.' + encodeURIComponent(depuis)] : []), ...(jusqua ? ['quand=lte.' + encodeURIComponent(finDeJour(jusqua))] : []),
     ...(mots.length ? ['or=' + encodeURIComponent(filtreMots(mots))] : [])];
-  const l = (await lireMemoire(`qg_memoire?select=id,source,titre,personnes,quand,lien,meta,texte&${f.join('&')}&order=quand.desc.nullslast&limit=${COPIE_MAX}`, { signal: AbortSignal.timeout(Math.min(20000, Math.max(1, fin - Date.now()))) })) || [];
-  return { lignes: l.map((/** @type {any} */ r) => ({ ...r, extrait: D.extraitAutour(String(r.texte || ''), mots) ?? r.texte })), coupee: l.length >= COPIE_MAX };
+  const l = (await lireMemoire(`qg_memoire?select=id,source,titre,personnes,quand,lien,meta,texte&${f.join('&')}&order=quand.desc.nullslast&limit=${COPIE_MAX}`, { signal })) || [];
+  if (l.length || !mots.length) return { lignes: l.map((/** @type {any} */ r) => ({ ...r, extrait: D.extraitAutour(String(r.texte || ''), mots) ?? r.texte })), coupee: l.length >= COPIE_MAX, approchants: [] };
+  const proches = (await lireMemoire('rpc/qg_chercher', { method: 'POST', body: { q, sources, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: COPIE_MAX }, signal })) || [];
+  const vus = (/** @type {any} */ r) => { const t = D.nu(`${r.titre} ${r.personnes} ${r.extrait}`); return mots.every((m) => t.includes(D.nu(D.debutDe(m)))); };
+  return { lignes: proches.filter(vus), coupee: false, approchants: proches.filter((/** @type {any} */ r) => !vus(r)) };
 }
 /** État de la mémoire, sans jamais retarder la réponse. @param {number} fin */
 export const etatVite = (fin) => D.avant(etatMemoire(), fin).catch(() => null);
-const lisible = (/** @type {any} */ d) => !d || Number.isFinite(Date.parse(String(d)));
+const lisible = (/** @type {any} */ d) => !d || (/^\d{4}-\d\d-\d\d(T|$)/.test(String(d)) && Number.isFinite(Date.parse(String(d)))); // « 12/05/2025 » serait lu 5 décembre
 const pc = (/** @type {any} */ r) => lienPC((r.meta && r.meta.mail_id) || r.lien);
 /** Même forme que chercher(). @param {any} r */
 const rendre = (r) => ({
@@ -49,14 +59,14 @@ export async function chercherDirect(question, { sources, depuis, jusqua, limite
   if (!mails.length || !D.directActif()) {
     const resultats = await D.avant(chercher(q, { sources: src, depuis, jusqua, limite: n }), fin).catch((e) => { throw new Error('recherche non faite : ' + raison(e)); });
     const plein = resultats.length >= n; // la base rend les meilleurs, sans dire s'il en reste
-    return { resultats, complet: !mails.length && !plein, avertissement: [mails.length ? 'mails lus dans la copie de l’appli. ' + DIT : '', plein ? PREMIERS : ''].filter(Boolean).join(' ; ') || null };
+    return { resultats, complet: !mails.length && !plein, avertissement: [mails.length ? 'mails lus dans la copie de l’appli. ' + DIT : '', plein ? (autres.length ? PREMIERS : 'liste coupée : préciser la question') : ''].filter(Boolean).join(' ; ') || null };
   }
   let complet = true;
   // Rien que des signes : ni Outlook ni la base (comme la base, qui ne trouve rien)
   const mots = D.motsDe(q);
   if (q && !mots.length) return { resultats: [], complet: true, avertissement: null };
   const pAutres = autres.length ? D.avant(chercher(q, { sources: autres, depuis, jusqua, limite: n }), fin).catch((e) => { complet = false; notes.push(`fiches, tâches et documents non lus (${raison(e)})`); return []; }) : Promise.resolve([]);
-  const copie = copieMails(mots, mails, depuis, jusqua, fin); copie.catch(() => {}); // l'erreur est dite plus bas
+  const copie = copieMails(mots, q, mails, depuis, jusqua, fin); copie.catch(() => {}); // l'erreur est dite plus bas
   const finA = Math.min(fin, Date.now() + D.DUREE_MS);
   /** @type {any[]} */ let trouves;
   try {
@@ -67,7 +77,7 @@ export async function chercherDirect(question, { sources, depuis, jusqua, limite
   } catch (e) {
     complet = false; notes.push(`mails lus dans la copie de l’appli : ${raison(e)}. ${DIT}`);
     // d'abord ceux qui ont tous les mots, sinon la recherche habituelle de la base
-    trouves = await D.avant(copie, fin).then((c) => c.lignes.slice(0, n).map(rendre), () => []).then((l) => (l.length ? l : D.avant(chercher(q, { sources: mails, depuis, jusqua, limite: n }), fin))).catch((e2) => {
+    trouves = await D.avant(copie, fin).then((c) => [...c.lignes, ...c.approchants].slice(0, n).map(rendre), () => []).then((l) => (l.length ? l : D.avant(chercher(q, { sources: mails, depuis, jusqua, limite: n }), fin))).catch((e2) => {
       if (!autres.length) throw new Error('mails non lus, ni dans Outlook ni dans la copie : ' + raison(e2));
       notes.push(`copie des mails non lue (${raison(e2)})`); return [];
     });
