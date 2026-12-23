@@ -4,8 +4,6 @@
 import fs from 'node:fs';
 import { finDeCompte, accesRefuse } from '../api/_collecte_voyants.js';
 
-// refus écrit en toutes lettres (certains sites cachent alors le champ du mot de passe)
-const REFUS = /(identifiants?|mot de passe|e-?mail)[^.\n]{0,40}(incorrects?|erron[ée]s?|invalides?|non reconnus?)|compte (bloqu[ée]|verrouill[ée])/i;
 const DOUBLE_AUTH = /code (de v[ée]rification|de s[ée]curit[ée]|à usage unique|re[çc]u)|double authentification|v[ée]rifi(ez|er) votre identit[ée]|saisissez le code|envoy[ée] par sms|captcha|je ne suis pas un robot/i;
 const CHAMP_ID = 'input[autocomplete=username], input[type=email], input[name*=login i], input[name*=user i], input[name*=ident i], input[name*=mail i], input[id*=login i], input[id*=user i], input[id*=ident i], input[id*=mail i], input[type=tel], input[type=text]';
 const CHAMP_MDP = 'input[type=password]';
@@ -72,7 +70,7 @@ export async function connexion(page, fiche, c, suivi) {
   await page.waitForTimeout(3000);
   const texte = await page.locator('body').innerText().catch(() => '');
   if (DOUBLE_AUTH.test(texte)) { suivi.code = true; throw new Error('double authentification demandée : robot impossible pour ce site'); }
-  if (REFUS.test(texte) || await page.locator(CHAMP_MDP).filter({ visible: true }).count()) { suivi.refus = true; throw new Error('connexion refusée (mot de passe ?) — ' + texte.replace(/\s+/g, ' ').slice(0, 200)); }
+  if (await page.locator(CHAMP_MDP).filter({ visible: true }).count()) { suivi.refus = true; throw new Error('connexion refusée (mot de passe ?) — ' + texte.replace(/\s+/g, ' ').slice(0, 200)); }
 }
 
 /** Documents d'une page : compte b.ranges, b.deja, b.recus (reçus et gardés par le filtre du site), b.rates (vrai document pas reçu ou pas déposé). */

@@ -192,7 +192,8 @@ test('connexion : refus, code et panne avant la saisie sont distingués', async 
   const essai = async (o) => { const s = { traite: false, refus: false }; let e = ''; try { await connexion(pageConnexion(o), { login: 'x' }, { identifiant: 'a', motdepasse: 'b' }, s); } catch (x) { e = x.message; } return [s.traite, s.refus, !!s.code, e.slice(0, 18)]; };
   assert.deepEqual(await essai({}), [true, false, false, '']);
   assert.deepEqual(await essai({ refus: true }), [true, true, false, 'connexion refusée ']);
-  assert.deepEqual(await essai({ apres: 'Votre mot de passe est incorrect' }), [true, true, false, 'connexion refusée ']);
+  // un mot de la page ne suffit jamais à dire « refusé » : seulement le champ du mot de passe encore affiché
+  for (const t of ['Compte bloqué ? Consultez notre aide', 'Votre adresse e-mail est invalide, mettez-la à jour', 'Changez votre mot de passe si vos coordonnées sont incorrectes']) assert.deepEqual(await essai({ apres: t }), [true, false, false, '']);
   assert.deepEqual(await essai({ apres: 'Saisissez le code reçu' }), [true, false, true, 'double authentific']);
   assert.deepEqual(await essai({ mdp: false, apres: 'Saisissez le code' }), [true, false, true, 'double authentific']);
   assert.deepEqual(await essai({ mdp: false, apres: 'Erreur' }), [false, false, false, 'champ mot de passe']);
