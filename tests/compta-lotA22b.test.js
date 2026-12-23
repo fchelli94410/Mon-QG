@@ -29,6 +29,8 @@ test('A22b-2 : 312, 314, 318, 350 : copie de 310, dotation, annexe, stock de l\'
   for (const s of ['lu-cabinet', 'a-prouver', undefined]) for (const k of ['318', '350']) assert.match(txt(un(b, k, { statut_b: s })), /à prouver : 310, 254.*état 39 C\) non prouvé/, `${k} ${s}`);
   assert.match(txt(un(b, '350')), /seulement : 342/); assert.doesNotMatch(txt(un(b, '318', { statut_b: 'prouvee' })), /39 C/);
   assert.match(txt(un(b, '318', null)), /39 C/);
+  const deficit = b.map((x) => (x.case === '310' ? { ...x, cabinet: -3, juge: -3 } : x)); // inventé
+  assert.doesNotMatch(txt(un(deficit, '318')), /39 C/, '318 en déficit : le stock ne compte pas'); assert.match(txt(un(deficit, '350')), /39 C/);
 });
 
 test('A22b-3 : résultat fiscal à 0 mais à prouver : 352, 354, 370, 372', () => {
@@ -39,7 +41,7 @@ test('A22b-3 : résultat fiscal à 0 mais à prouver : 352, 354, 370, 372', () =
 
 test('A22b-4 : défaut propre du total dit en premier, jamais masqué', () => {
   /** @type {[string, any, RegExp][]} */ const cas = [['illisible', { juge: null }, /^case illisible ou absente sur la liasse déposée \| calculée/], ['juge-a-verifier', {}, /^dépôt de cette version de la liasse non prouvé \| calculée/],
-    ['correspondance-a-verifier', { juge: 8 }, /^montant de la liasse déposée différent du calcul \| calculée/], ['correspondance-a-verifier', {}, /^un compte du FEC n’est classé dans aucune case \| calculée/], ['hors-lot', {}, /^case hors de la tenue/]];
+    ['correspondance-a-verifier', { juge: 8 }, /^montant de la liasse déposée différent du calcul \| calculée/], ['correspondance-a-verifier', {}, /^un compte du FEC n’est classé dans aucune case \| calculée/], ['illisible', {}, /^une annexe ou une case dont elle dépend n’est pas lue sur la liasse déposée \| calculée/], ['hors-lot', {}, /^case hors de la tenue/]];
   for (const [s, o, re] of cas) { const x = un([c('270', s, 5, o), c('232', 'a-prouver', 9)], '270'); assert.match(txt(x), re, s); assert.equal(x.statut, s, 'statut plus fort gardé'); assert.ok(!('statut_detail' in x)); } // inventé
 });
 
@@ -55,7 +57,7 @@ test('A22b-6 : raison générale pour une case inconnue ou sans composante retro
   const g = 'aucune raison écrite par le calcul : à prouver';
   assert.equal(txt(un([c('028', 'a-prouver', 5, { formulaire: '2033-A' })], '028')), g); assert.equal(txt(un([c('997', 'lu-cabinet')], '997')), g);
   assert.equal(txt(un([c('312', 'a-prouver', 5), c('310', 'prouvee', 5)], '312')), g); // inventé
-  assert.equal(txt(un([c('028', 'illisible', 5, { formulaire: '2033-A', causes: undefined })], '028')), 'case illisible ou absente sur la liasse déposée');
+  assert.equal(txt(un([c('028', 'illisible', 5, { formulaire: '2033-A', juge: null, causes: undefined })], '028')), 'case illisible ou absente sur la liasse déposée');
   const p = [c('218', 'prouvee', 5)]; assert.deepEqual(raisonsDesCases(p), p); assert.deepEqual(raisonsDesCases([]), []);
 });
 

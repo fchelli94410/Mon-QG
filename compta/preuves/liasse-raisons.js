@@ -23,6 +23,7 @@ const chiffree = (/** @type {any} */ v) => typeof v === 'number' && Number.isFin
 
 /** défaut propre de la case, indépendant de ses composantes @param {any} x @returns {any[]} */
 function defautPropre(x) {
+  if (x.statut === 'illisible' && x.juge !== null && x.juge !== undefined) return [{ cause: 'une annexe ou une case dont elle dépend n’est pas lue sur la liasse déposée' }];
   if (PROPRES[x.statut]) return [{ cause: PROPRES[x.statut] }];
   if (x.statut !== 'correspondance-a-verifier') return [];
   return [{ cause: x.juge !== x.cabinet ? 'montant de la liasse déposée différent du calcul' : 'un compte du FEC n’est classé dans aucune case' }];
@@ -34,7 +35,9 @@ function raisons(x, B, etat39c) {
   if (!ks) return propre.length ? propre : [{ cause: 'aucune raison écrite par le calcul : à prouver' }];
   const absentes = ks.filter((k) => !B.has(k)), reste = ks.filter((k) => B.has(k) && B.get(k).statut !== 'prouvee');
   const cabinet = reste.filter((k) => B.get(k).statut === 'lu-cabinet'), autres = reste.filter((k) => !cabinet.includes(k));
-  const stock = STOCK_39C.includes(x.case) && (etat39c || {}).statut_b !== 'prouvee';
+  // 318 ne dépend du stock que si le résultat est bénéficiaire (liasse.js › depasse)
+  const r310 = B.get('310') || {}, sert = x.case !== '318' || (r310.fec_centimes || r310.cabinet || 0) > 0;
+  const stock = STOCK_39C.includes(x.case) && sert && (etat39c || {}).statut_b !== 'prouvee';
   const groupes = [autres.length && `à prouver : ${autres.join(', ')}`, cabinet.length && `lues sur les papiers du cabinet seulement : ${cabinet.join(', ')}`,
     absentes.length && `sans compte au FEC : ${absentes.join(', ')}`, stock && 'stock d’amortissements non déduits de l’an dernier (état 39 C) non prouvé'].filter(Boolean);
   if (!groupes.length) return propre.length ? propre : [{ cause: 'aucune raison écrite par le calcul : à prouver' }];
