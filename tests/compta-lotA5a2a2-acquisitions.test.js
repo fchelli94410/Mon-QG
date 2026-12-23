@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
 import { acquisitionsLmnp, controlerAcquisitions, VERSION_ACQUISITIONS, lesBiens, vendeurAcquisition } from '../compta/preuves/acquisitions.js';
 
 const CFG = createRequire(import.meta.url)('../config/fin-lmnp.json').acquisitions;
-const SRC = readFileSync(new URL('../compta/preuves/acquisitions.js', import.meta.url), 'utf8');
 import { biens, fec, par, lignes, pieces, liens, b2, c2, f9, p9, L9, fec9, gf, forcer, unG, cG } from './aide-acquisitions.js';
 
 // ── Lot A-5a-2a2 : preuve « facture + paiement au centime » (reprise du lot A-5a-2a, 2 GRAVE et MOYEN de sa 2e relecture fermés) ──
@@ -42,7 +41,7 @@ test('A-5a-2a2 (23) : paiement différent, absent, crédit, autre bien, perso, 1
 });
 
 test('A-5a-2a2 (23) : jamais de lien par le montant seul ; devis seul ; facture non vérifiée, en double, partagée', () => {
-  const v = par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], vendeur: 'ZORGLUB TOTOR' }] }), 'f1');
+  const v = par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], date: '2025-03-04', vendeur: 'ZORGLUB TOTOR' }] }), 'f1'); // lot A23d : un autre jour, tous les mots restent exigés
   assert.ok(v.raisons.includes('facture-absente')); assert.equal(v.piece, null);
   assert.ok(par(acquisitionsLmnp(b2), 'f2').raisons.includes('piece-non-facture'));
   assert.ok(par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], montant_verifie: false }] }), 'f1').raisons.includes('montant-non-verifie'));
@@ -204,7 +203,7 @@ test('A-5a-2a2 relecture (GRAVE 1) : paiement par gérant : fait contrôlé, dé
 });
 
 test('A-5a-2a2 relecture (GRAVE 2) : vendeur : tous les mots, sigles courts compris ; un nom de métier n\'est jamais distinctif', () => {
-  const avec = (/** @type {string} */ vendeur, /** @type {string} */ libelle) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle } : l)) }), 'f1');
+  const avec = (/** @type {string} */ vendeur, /** @type {string} */ libelle) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], date: '2025-03-04', vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle } : l)) }), 'f1');
   assert.equal(avec('ZORGLUB RENO SASU', 'ZORGLUB RENO VILLEQRS').statut, 'prouvee', 'forme juridique retirée');
   assert.ok(avec('AB ZORGLUB RENO', 'ZORGLUB RENO VILLEQRS').raisons.includes('facture-absente'), 'sigle court absent du libellé');
   assert.equal(avec('AB ZORGLUB RENO', 'AB ZORGLUB RENO VILLEQRS').statut, 'prouvee');
@@ -244,9 +243,9 @@ test('A-5a-2a2 relecture (MOYEN) : libellé qui nomme deux biens ; remboursement
   const x = par(acquisitionsLmnp({ ...b2, liens: amb, lignesGerant: [gf('k1', 123456)] }), 'f1'); // inventé
   assert.equal(x.statut, 'a-prouver'); assert.ok(x.raisons.includes('paiement-lien-ambigu'));
   const e = { ...b2, fec: [...fec, f9], lignes: [...lignes, L9], liens: [...liens, { piece: 'p9', ligne: 'L9' }] };
+  // lot A23d (décision du 22/12/2026) : bien absent de la facture = bien du dossier de rangement, dit par bien_source
   const d = par(acquisitionsLmnp({ ...e, pieces: [...pieces, { ...p9, bien: null, bien_du_dossier: 'by' }] }), 'f9');
-  assert.equal(d.bien, null); assert.ok(d.raisons.includes('bien-inconnu'), 'bien_du_dossier jamais lu');
-  assert.ok(!SRC.includes('bien_du_dossier'));
+  assert.equal(d.bien, 'by'); assert.equal(d.bien_source, 'dossier'); assert.ok(!d.raisons.includes('bien-inconnu'));
 });
 
 test('A-5a-2a2 relecture (FAIBLE) : entrées de même clé ; lignes de banque recalculées ; ligne de banque en double', () => {
@@ -283,7 +282,7 @@ test('A-5a-2a2b (GRAVE 1) : groupe d\'un fait de gérant partagé : chaque pièc
 });
 
 test('A-5a-2a2b (GRAVE 2) : article ou mot vide jamais mot distinctif du vendeur ; tous les mots restent exigés', () => {
-  const avec = (/** @type {string} */ vendeur, /** @type {string} */ libelle) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle } : l)) }), 'f1');
+  const avec = (/** @type {string} */ vendeur, /** @type {string} */ libelle) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], date: '2025-03-04', vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle } : l)) }), 'f1');
   for (const v of ['LES PLUS', 'MON SUD', 'DES AUX', 'PLUS SUD MEUBLE', 'LE NORD']) assert.ok(avec(v, `${v} VILLEQRS`).raisons.includes('facture-absente'), `${v} : aucun mot distinctif`);
   assert.equal(avec('MON ZORGLUB', 'MON ZORGLUB VILLEQRS').statut, 'prouvee', 'mot distinctif hors mots vides');
   assert.ok(avec('MON ZORGLUB', 'ZORGLUB VILLEQRS').raisons.includes('facture-absente'), 'mot vide toujours exigé');
@@ -358,7 +357,7 @@ test('A-5a-2a2b relecture (GRAVE 3) : aucun mot de moins de 4 lettres ni aucun m
     assert.equal(vendeurAcquisition(M, `${M} VILLEQRS`, B), null, `vendeur ${M}`);
     assert.equal(lesBiens([{ id: 'bz', nom: M, nomCourt: M }]).duLibelle(`ACHAT ${M}`), null, `bien ${M}`);
   }
-  const avec = (/** @type {string} */ vendeur) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle: `${vendeur} VILLEQRS` } : l)) }), 'f1');
+  const avec = (/** @type {string} */ vendeur) => par(acquisitionsLmnp({ ...b2, pieces: [{ ...pieces[0], date: '2025-03-04', vendeur }], fec: fec.map((l) => (l.cle === 'f1' ? { ...l, libelle: `${vendeur} VILLEQRS` } : l)) }), 'f1');
   for (const v of ['TOUT BOIS', 'CES MEUBLES', 'SOUS SOL', 'CETTE MAISON', 'ZOG', 'AB XY']) assert.ok(avec(v).raisons.includes('facture-absente'), v);
   assert.equal(avec('ZOG KLAPTRUM').statut, 'prouvee', 'mot court exigé, mot de 4 lettres ou plus distinctif');
 });
