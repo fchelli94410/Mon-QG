@@ -16,7 +16,8 @@ export const COPIE_EXACTE = new Set(['compta_releves', 'compta_lignes']);
 export const PAGE = 1000;
 // 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
 import { nomSecret, sansSecrets, masquerObjet, masquerTexte, secretsProbables, MASQUE } from './_secret.js'; // sansSecrets : gardé pour les appelants
-export { sansSecrets };
+import { copierEtat, reglageExact } from './_reglages_copie.js';
+export { sansSecrets, reglageExact };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
 export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(String(l.cle || '')));
 
@@ -90,7 +91,7 @@ export async function pageSauvegarde(table, apres = '', lire = lireSupabase, bas
   const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => {
     // copie exacte (journal de banque, ajout seul) : rien n'est masqué ni « à retirer » (relecture A-0 M-A), seulement compté à part
     if (COPIE_EXACTE.has(table)) { exacts += casesSecretes(l).length; return l; }
-    const m = masquerObjet(l);
+    const m = table === 'qg_etat' ? copierEtat(l) : masquerObjet(l); // réglage privé relu : valeur gardée telle quelle
     const n = casesMasquees(l, m);
     toutes += n;
     if (!n) return m; // rien de masqué : rien à compter (relecture évitée)
