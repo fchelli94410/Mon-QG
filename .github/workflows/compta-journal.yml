@@ -24,7 +24,7 @@ on:
         required: true
         default: 'non'
       entite:
-        description: 'entité des comptes suivis (config/comptes-suivis.json › entites ; vide = celle des appartements)'
+        description: 'entité des comptes suivis (config/comptes-suivis.json › entites ; vide = celle des appartements) ; toute autre saisie arrête le robot, sans alerte'
         required: false
 permissions:
   contents: read
@@ -48,7 +48,8 @@ jobs:
         env:
           AN: ${{ inputs.an }}
           DATE: ${{ inputs.date }}
-        run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" >> "$GITHUB_OUTPUT"
+          ENTITE: ${{ inputs.entite }}
+        run: node compta/preuves/annees.mjs --an="$AN" --date="$DATE" --entite="$ENTITE" >> "$GITHUB_OUTPUT"
       - run: sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-fra catdoc >/dev/null && pdftotext -v 2>&1 | head -1 && tesseract --version | head -1 && command -v catdoc # lot FCI-30 : OCR des relevés scannés ; lot FCI-31c-2a : catdoc (notes de frais .doc)
       - name: Juger (et charger si demandé)
         env:

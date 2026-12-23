@@ -1,0 +1,112 @@
+{
+ "lot": "alertes-justes",
+ "objet": "Le bandeau dit panne, arrêté exprès ou à régler ; une réussite ferme l'alerte de la même société et de la même année ; une société mal tapée arrête le robot sans alerte",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a67845832e2d5a108",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ba5a5b4d58b715cec166ff5a4e425f00778f1d32",
+ "relu": "333bcb8eb09a58ac6d898049edec96f8eeb3e630",
+ "rapport": "docs/lots/LOT-alertes-justes-relecture.md",
+ "rapport_sha256": "64d5d30eca39b81589031d60348f101383c3aa7128a12a812d556542f3aa7d5f",
+ "regles_comptables": "aucune : alertes et affichage ; aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Le bandeau rouge ne doit plus dire « robot en panne » pour un robot arrêté exprès ni pour un état à régler (place de la base) : dire la vraie situation, sans effacer d'alerte",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « genre… » et « bandeau… » ; reste à voir en vrai après la mise en ligne"
+   },
+   {
+    "demande": "La réussite du « Journal de banque » doit fermer l'alerte de la même société et de la même année ; une société mal saisie doit être refusée au lancement, sans ouvrir d'alerte ; ne rien fermer à la main",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture… », « lancement… » ; tests/surveillance.test.js « société mal tapée… » ; reste à voir en vrai au premier passage réussi"
+   },
+   {
+    "demande": "Remarque de la relecture précédente : l'essai bloquant des brouillons connaît aussi l'action brouillon_reponse",
+    "fait": true,
+    "preuve": "tests/relance-sans-brouillon.test.js, liste fermée"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Contrôles de nuit : alerte du 22/12 à 20 h 53, arrêté à 21 h 34 (UTC)",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « genre : raté avant l’arrêt = arrêté exprès… »"
+   },
+   {
+    "cas": "Journal de banque · FCI : robot dans la liste des arrêtés, alerte ouverte après l'arrêt",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « genre : raté avant l’arrêt… » (raté après l’arrêt »"
+   },
+   {
+    "cas": "Place de la base de données (source « :en cours »)",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « genre : la place de la base est « à régler » »"
+   },
+   {
+    "cas": "arrêt fini (jusqu_au passé) ou liste vide",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « genre : raté avant l’arrêt… » (arrêt fini, liste vide »"
+   },
+   {
+    "cas": "alerte « · FCI », passage « · FCI · 2025 » réussi",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : même société, même année, même mal écrite »"
+   },
+   {
+    "cas": "alerte « · chelsy », passage « · CHELSY · 2025 » réussi",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : même société, même année, même mal écrite »"
+   },
+   {
+    "cas": "alerte « · FCI · 2026 » ou « · FCI · 2026 · charge », passage « · FCI · 2025 » réussi",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : même société, même année, même mal écrite »"
+   },
+   {
+    "cas": "alerte de la nuit (sans suite), passage « · FCI · 2025 » réussi",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : même société… » et tests/alerte-par-cible.test.js « C9 : l’alerte de la nuit »"
+   },
+   {
+    "cas": "alerte « · FCI » ouverte quand 2025 est jugée, puis année jugée = 2026, passage « · FCI · 2026 » réussi",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : l’année jugée change »"
+   },
+   {
+    "cas": "Robots des sites · axa, Pointage · 2025 · diagnostic",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : un robot sans cible comparable »"
+   },
+   {
+    "cas": "lancement avec « chelsy » ou « FCII »",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « lancement : société inconnue des comptes suivis » et tests/surveillance.test.js « société mal tapée au lancement »"
+   },
+   {
+    "cas": "robot hors des trois (tri, sites, sauvegarde) réparé",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « fermeture : un robot sans cible comparable ferme son seul nom »"
+   },
+   {
+    "cas": "lancement à la main qui rate pour une autre raison, ou annotations illisibles",
+    "fait": true,
+    "preuve": "tests/surveillance.test.js « société mal tapée au lancement : muet seulement si c’est la seule erreur »"
+   },
+   {
+    "cas": "« lmnp » tapé en minuscules (GitHub compare sans la casse, le nom du passage est alors celui de la nuit)",
+    "fait": true,
+    "preuve": "tests/alertes-justes.test.js « lancement : société inconnue des comptes suivis » (minuscules)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/robots-bandeau.test.js « journal illisible = dit en clair » ; annotations illisibles = alerte (tests/surveillance.test.js)",
+   "service_sature": "tests/surveillance.test.js « société mal tapée… » : 3 essais puis alerte ; fermeture en échec inchangée",
+   "donnee_absente": "tests/alertes-justes.test.js « genre… » (date, liste ou noms absents = panne) et « réglages illisibles = nom exact »"
+  },
+  "tests": "Suite entière le 23/12/2026 sur 333bcb8e : 7975 réussis, 0 échec, 140 sautés (surtout les essais d'écran, sans navigateur ici, comme avant) ; eslint, tsc et syntaxe à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot ; le champ cible des lignes déjà écrites est ignoré par l'ancien code",
+  "controle_en_ligne": "Pas encore fait : après la mise en ligne, lire le bandeau, puis vérifier en base que le premier passage réussi de chaque société pour 2025 ferme seulement son alerte sans année ; un lancement avec une société inconnue n'ouvre rien"
+ }
+}
