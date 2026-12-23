@@ -84,8 +84,8 @@ export async function rangerAvis(at, an, corps = {}, d = {}) {
   if (d.sorte === 'cases41') return (await import('./_compta_faits_cases41.js')).jugerCases41(an, /** @type {any} */ (d));
   // lot A-5c (actions 60 et 61) : déficits et statut du loueur (aucun document : jeux rangés + case 218 de la liasse)
   if (d.sorte === 'statutbic') return (await import('./_compta_faits_statut.js')).jugerStatut(an, /** @type {any} */ (d));
-  // action 40 (lot e40-1) : statut des cases de l'action 40 (aucun document : jeux « declaration » et « statutbic »)
-  if (d.sorte === 'cases40') return (await import('./_compta_faits_cases40.js')).jugerCases40(an, /** @type {any} */ (d));
+  // action 40 (lot e40-1) : statut des cases de l'action 40 (jeux « declaration » et « statutbic » ; lot e40-2 : + relevés DAC7, jeton OneDrive)
+  if (d.sorte === 'cases40') return (await import('./_compta_faits_cases40.js')).jugerCases40(an, /** @type {any} */ ({ ...d, at }));
   const sorte = d.sorte || 'avis', S = Object.hasOwn(SORTES, sorte) ? SORTES[sorte] : null;
   if (!S) return { ok: false, erreur: 'sorte de papier fiscal inconnue' };
   // 2031 : liasse pas encore déclarée ou imprimé de l'exercice pas encore réglé = rien rangé (une page rangée illisible ne serait plus relue)

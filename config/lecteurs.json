@@ -39,5 +39,6 @@
   "relevecessions": "releve-cessions-ca-v1",
   "tableaupret": "tableau-pret-ca-v1",
   "notefrais": "note-frais-v3",
-  "factureemise": "facture-emise-v2"
+  "factureemise": "facture-emise-v2",
+  "dac7": "dac7-montants-v1"
 }
