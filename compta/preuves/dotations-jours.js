@@ -13,7 +13,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const FIN = req('../../config/fin-lmnp.json'), CFG = FIN.dotations;
 const TERRAINS = /** @type {string[]} */ (FIN.acquisitions.comptes_terrain);
-export const VERSION_DOTATIONS = 'dotations-2';
+export const VERSION_DOTATIONS = 'dotations-3';
 const LIMITES = [
   'prouvé = 0 tant qu’aucune durée n’a sa source lue (config acquisitions.composants_source) ni aucune mise en service sa pièce',
   'biens entrés avant l’exercice : valeur, durée et amortissements repris du tableau du cabinet, pas prouvés par leurs pièces',
@@ -44,6 +44,7 @@ const calculer = (l, an, debut) => {
  * @param {any} a achat relié ou null @param {any} l @param {number} an @param {string} debut @param {number} retenue */
 function usuelle(a, l, an, debut, retenue) {
   const u = a && a.plan && a.plan.duree_usuelle;
+  if (u && u.statut === 'charge') return { dotation_usuelle: 0, ecart_usuel: retenue === 0 ? 0 : -retenue, note_duree: R('charge-proposee') }; // lot A58c
   if (!u || u.statut !== 'usuelle' || !Number.isSafeInteger(u.ans) || u.ans <= 0) return { dotation_usuelle: null, ecart_usuel: null, note_duree: null };
   const { jours } = calculer({ ...l, duree: u.ans }, an, debut);
   return { dotation_usuelle: jours, ecart_usuel: jours - retenue, note_duree: u.ans === l.duree ? R('duree-usuelle-egale') : R('duree-cabinet-differente') };
