@@ -1,0 +1,216 @@
+{
+  "lot": "criteres-2",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agents indépendants a45edbe08a808e4d3 et ae7ecd5f3608c2d28",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : programme de contrôle des lots, aucun calcul comptable ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Franck, 22/12 20 h 35 : « fait ton outils pour les 133 la » ; suite du lot criteres-1 : les 5 critères « bientôt » (C23, 46, 58, 60, 71)",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « affichage : les 5 critères « bientôt » sont contrôlés, leurs limites sont dites »"
+      },
+      {
+        "demande": "C23 : une règle comptable déjà validée en ligne qui change ou disparaît est signalée, avec sa raison et son effet",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle en vigueur changée ou retirée = raison et effet à écrire » et « recette : méthode comptable changée = refusée sans raison ; journal illisible = refus nommé »"
+      },
+      {
+        "demande": "46 : un écran ajouté cite sa maquette et l'accord de Franck, ou la raison de ne pas en avoir",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : écran ajouté sans maquette = refusé… »"
+      },
+      {
+        "demande": "58 : un outil ajouté dit son utilité, son entretien, sa licence, et sa version est fixée",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « 58 : outil ajouté = utilité, licence, entretien écrits et version fixée » et « recette : bibliothèque ajoutée = contrôlée ; déplacée, retirée ou montée = rien… »"
+      },
+      {
+        "demande": "60 et 71 : déjà contrôlés par des tests en place, à afficher comme tels, sans nouveau contrôle",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « affichage : les 5 critères « bientôt » sont contrôlés, leurs limites sont dites »"
+      },
+      {
+        "demande": "Fermer les trous notés à la relecture de criteres-1 : fusion à plus de 2 parents, relecteur « à remplir », « BOI-LETTRE » sans numéro, contrôle enlevé dans un tests/*.mjs",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : fusion à plus de 2 parents = refusée même relue ; auteur ou relecteur « à remplir » = refusé », « source officielle : BOI-LETTRE, BOI-BAREME et BOI-ANNX seulement avec leur numéro », « recette : contrôle enlevé dans un tests/*.mjs… »"
+      },
+      {
+        "demande": "Surcoût mesuré de 2 secondes au plus en recette, lots déjà commencés exemptés, aucune mise en ligne sans le feu vert du fil Sécurité (Vercel)",
+        "fait": true,
+        "preuve": "surcoût mesuré par le relecteur : environ une demi-seconde ; lots commencés exemptés : tests/controle-lot-criteres2.test.js : « recette : lot commencé après criteres-1 mais avant criteres-2 = aucun contrôle nouveau… » ; mise en ligne : scripts, tests et documents seulement, Vercel ne construit rien (réglage « Ignored Build Step »)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Règle « pro » en ligne dont le choix, la source ou la première année change, avec raison et effet écrits",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle en vigueur changée ou retirée = raison et effet à écrire »"
+      },
+      {
+        "cas": "Même règle changée, rien d'écrit, ou un effet vide",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle en vigueur changée ou retirée = raison et effet à écrire » et « recette : méthode comptable changée = refusée sans raison ; journal illisible = refus nommé »"
+      },
+      {
+        "cas": "Règle encore « à relire » ou « à écrire » en ligne, complétée puis validée par le lot",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle pas encore validée, complétée sans changer la méthode, ou nouvelle = rien à écrire »"
+      },
+      {
+        "cas": "Règle « pro » où seuls le rapport, le relecteur ou la date de lecture changent",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle pas encore validée, complétée sans changer la méthode, ou nouvelle = rien à écrire »"
+      },
+      {
+        "cas": "Règle « pro » supprimée du journal, ou renommée",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle en vigueur changée ou retirée = raison et effet à écrire »"
+      },
+      {
+        "cas": "Effet en euros d'une règle changée : dépôt public, aucun montant réel permis",
+        "fait": true,
+        "preuve": "docs/lancements/MODELE.json dit où chiffrer l’effet ; montant refusé par le contrôle des montants, déjà en place"
+      },
+      {
+        "cas": "Nouveau fichier public/x.html avec sa maquette citée par son nom de fichier",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : écran ajouté sans maquette = refusé… »"
+      },
+      {
+        "cas": "Nouveau fichier public/x.html sans rien, ou texte qui cite un autre écran",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : écran ajouté sans maquette = refusé… »"
+      },
+      {
+        "cas": "Écran déjà en ligne modifié, ou écran reçu en fusionnant main",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : écran ajouté sans maquette = refusé… » et « recette : tests/*.mjs, écran et bibliothèque changés sur main par un autre fil… = pas comptés »"
+      },
+      {
+        "cas": "Bibliothèque ajoutée dans package.json, pc/package.json ou robots/package.json, avec utilité, entretien, licence et verrou à jour",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « 58 : outil ajouté = utilité, licence, entretien écrits et version fixée »"
+      },
+      {
+        "cas": "Bibliothèque ajoutée avec version « * », « latest », ou absente du package-lock.json voisin",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « 58 : outil ajouté = utilité, licence, entretien écrits et version fixée »"
+      },
+      {
+        "cas": "Version d'une bibliothèque déjà en ligne qui monte ; bibliothèque retirée ; bibliothèque déplacée de dependencies à devDependencies",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : bibliothèque ajoutée = contrôlée ; déplacée, retirée ou montée = rien… »"
+      },
+      {
+        "cas": "package.json illisible après le lot",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : bibliothèque ajoutée = contrôlée ; déplacée, retirée ou montée = rien… »"
+      },
+      {
+        "cas": "Contrôle enlevé dans tests/lmnp.mjs, qui n'a aucun « test( » : moins de lignes de code qu'avant",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : contrôle enlevé dans un tests/*.mjs… »"
+      },
+      {
+        "cas": "Commentaires ou lignes vides retirés dans un tests/*.mjs",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : contrôle enlevé dans un tests/*.mjs… » et « lignes utiles d’un fichier de contrôles… »"
+      },
+      {
+        "cas": "Fusion à 3 parents couverte par une fiche relue",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : fusion à plus de 2 parents = refusée même relue ; auteur ou relecteur « à remplir » = refusé »"
+      },
+      {
+        "cas": "Relecteur ou auteur écrit « À REMPLIR »",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : fusion à plus de 2 parents = refusée même relue ; auteur ou relecteur « à remplir » = refusé »"
+      },
+      {
+        "cas": "Source « BOI-LETTRE » sans numéro ; « BOI-LETTRE-000242 »",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « source officielle : BOI-LETTRE, BOI-BAREME et BOI-ANNX seulement avec leur numéro »"
+      },
+      {
+        "cas": "Lot commencé après criteres-1 et avant criteres-2 (il n'a jamais reçu la fiche de lancement criteres-2)",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : lot commencé après criteres-1 mais avant criteres-2 = aucun contrôle nouveau… »"
+      },
+      {
+        "cas": "Règle « pro » en ligne sans date_texte, passage ni première année, complétée sans changer le choix ni la source",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle pas encore validée, complétée sans changer la méthode, ou nouvelle = rien à écrire »"
+      },
+      {
+        "cas": "Verdict « pro » retiré à une règle en ligne, texte inchangé",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « C23 : règle en vigueur changée ou retirée = raison et effet à écrire »"
+      },
+      {
+        "cas": "robots/package.json, sans verrou : version exacte, puis version avec « ^ »",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « 58 : outil ajouté = utilité, licence, entretien écrits et version fixée »"
+      },
+      {
+        "cas": "Outil ajouté par optionalDependencies, par un nouveau package.json, ou par une adresse git ou URL",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « 58 : outil ajouté = utilité, licence, entretien écrits et version fixée » et « recette : bibliothèque déjà en ligne passée à une adresse git = refusée »"
+      },
+      {
+        "cas": "Outil ajouté par un workflow (npx, pip, uses:), un script ou un CDN",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « affichage : les 5 critères « bientôt » sont contrôlés, leurs limites sont dites »"
+      },
+      {
+        "cas": "Écran ajouté dans une page existante par un fichier public/*.js",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « affichage : les 5 critères « bientôt » sont contrôlés, leurs limites sont dites »"
+      },
+      {
+        "cas": "« node tests/lmnp.mjs » retiré de la commande « npm test », fichier intact",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : fichier de contrôles retiré de « npm test » = refusé sans raison »"
+      },
+      {
+        "cas": "Contrôle remplacé dans un tests/*.mjs par autant de lignes sans valeur",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « affichage : les 5 critères « bientôt » sont contrôlés, leurs limites sont dites »"
+      },
+      {
+        "cas": "Fusion de main qui modifie un tests/*.mjs",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : tests/*.mjs, écran et bibliothèque changés sur main par un autre fil… = pas comptés »"
+      },
+      {
+        "cas": "« BOI-BAREME » et « BOI-ANNX » sans numéro ; « A REMPLIR » sans accent",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « source officielle : BOI-LETTRE, BOI-BAREME et BOI-ANNX seulement avec leur numéro » et « recette : fusion à plus de 2 parents = refusée même relue ; auteur ou relecteur « à remplir » = refusé »"
+      },
+      {
+        "cas": "Journal des règles illisible, en ligne ou dans le lot, sans autre calcul touché",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : méthode comptable changée = refusée sans raison ; journal illisible = refus nommé » et « recette : journal illisible en ligne… »"
+      },
+      {
+        "cas": "Lots des autres fils déjà commencés ou en attente sur la branche recette",
+        "fait": true,
+        "preuve": "tests/controle-lot-criteres2.test.js : « recette : lot commencé après criteres-1 mais avant criteres-2 = aucun contrôle nouveau… » et « recette groupée… » (deux tests)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/controle-lot-criteres2.test.js : « recette : méthode comptable changée = refusée sans raison ; journal illisible = refus nommé » et « recette : bibliothèque ajoutée = contrôlée ; déplacée, retirée ou montée = rien… »",
+      "service_sature": "sans objet : git et fichiers du dépôt seulement",
+      "donnee_absente": "tests/controle-lot-criteres2.test.js : « recette : écran ajouté sans maquette = refusé… » et « 58 : outil ajouté = utilité, licence, entretien écrits et version fixée »"
+    },
+    "tests": "suite complète du 23/12/2026 : 7 287 réussis, 2 échecs (un prénom dans un message), corrigés et relancés verts ; eslint et tsc réussis",
+    "retour_arriere": "git revert du lot : aucun calcul, aucune donnée",
+    "controle_en_ligne": "prochain passage de la recette : les nouveaux critères sont affichés, aucun lot en attente refusé à tort"
+  },
+  "base": "6f735a63cb1020a2a5acd7d7a089ad646bfa5edb",
+  "relu": "d59884f03dd5a7d9bf85c488bf01daf9b141c650",
+  "rapport": "docs/lots/LOT-criteres-2-relecture.md",
+  "rapport_sha256": "d4eeb52ca39999c70e7bba7acf442d15c3b75fc54b350ba5c45df003cd9fbe36"
+}

@@ -1,0 +1,969 @@
+{
+  "version": "ca3-cases-2026-v1",
+  "millesime": 2026,
+  "imprime": "3310-CA3-SD",
+  "source": "OneDrive « 00 - Claude/imprimes-officiels/2026 - Impots.gouv - Imprime 3310-CA3-SD (TVA).pdf » (3 pages, téléchargé sur www.impots.gouv.fr, lu le 23/12/2026) et sa notice 3310-NOT-CA3-SD (18 pages)",
+  "regle": "une entrée par case remplissable de l'imprimé ; identifiant ligne|colonne ; code à 4 chiffres quand l'imprimé en porte un, sinon null (jamais deviné) ; base et taxe d'une ligne de TVA brute partagent son code ; colonne (a) « crédit constaté » de l'accise repérée par la ligne (b) de la même rangée, TOTAL pour la ligne des totaux ; cases de l'en-tête sans repère de ligne : ligne = leur code imprimé",
+  "exclus": [
+    "identification : nom, adresse, adresse du service, SIE, numéro de dossier, clé, période, CM, OPT, code service, régime, SIRET, numéro de TVA intracommunautaire",
+    "période de déclaration du / au",
+    "paiement, date, signature, téléphone, nombre de virements, imputation",
+    "cadre réservé à la correspondance",
+    "réservé à l'administration : somme, date de réception, N° PEC, n° d'opération, pénalités 9005, 9006, 9007"
+  ],
+  "notes": "selon la notice, la colonne (a) de l'accise, les lignes Z1, Z2, Z3 et M7 à M9 sont remplies d'office depuis l'annexe 3310-TIC-SD et les bases I1 à I6 sont pré-remplies (corrigeables) : cases de l'imprimé, pas forcément saisies par l'appli",
+  "cases": [
+    {
+      "cadre": "entete",
+      "ligne": "0001",
+      "colonne": "coche",
+      "code": "0001",
+      "libelle": "Représentant d'un assujetti unique (art. 256 C du CGI)"
+    },
+    {
+      "cadre": "entete",
+      "ligne": "0005",
+      "colonne": "coche",
+      "code": "0005",
+      "libelle": "Consolidation du recouvrement au niveau du groupe (art. 1693 ter du CGI)"
+    },
+    {
+      "cadre": "entete",
+      "ligne": "0010",
+      "colonne": "coche",
+      "code": "0010",
+      "libelle": "Déclaration « néant »"
+    },
+    {
+      "cadre": "A",
+      "ligne": "A1",
+      "colonne": "montant",
+      "code": "0979",
+      "libelle": "Ventes, prestations de services"
+    },
+    {
+      "cadre": "A",
+      "ligne": "A2",
+      "colonne": "montant",
+      "code": "0981",
+      "libelle": "Autres opérations imposables"
+    },
+    {
+      "cadre": "A",
+      "ligne": "A3",
+      "colonne": "montant",
+      "code": "0044",
+      "libelle": "Achats de prestations auprès d'un assujetti non établi en France (art. 283-2)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "A4",
+      "colonne": "montant",
+      "code": "0056",
+      "libelle": "Importations (autres que produits pétroliers)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "A5",
+      "colonne": "montant",
+      "code": "0051",
+      "libelle": "Sorties de régime fiscal suspensif (autres que les produits pétroliers) et sorties de régime particulier douanier uniquement lorsque des livraisons ont eu lieu en cours de régime"
+    },
+    {
+      "cadre": "A",
+      "ligne": "B1",
+      "colonne": "montant",
+      "code": "0048",
+      "libelle": "Mises à la consommation de produits pétroliers"
+    },
+    {
+      "cadre": "A",
+      "ligne": "B2",
+      "colonne": "montant",
+      "code": "0031",
+      "libelle": "Acquisitions intracommunautaires"
+    },
+    {
+      "cadre": "A",
+      "ligne": "B3",
+      "colonne": "montant",
+      "code": "0030",
+      "libelle": "Achats d'électricité, gaz naturel, chaleur ou froid imposables en France"
+    },
+    {
+      "cadre": "A",
+      "ligne": "B4",
+      "colonne": "montant",
+      "code": "0040",
+      "libelle": "Achats auprès d'un assujetti non établi en France (art. 283-1)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "B5",
+      "colonne": "montant",
+      "code": "0036",
+      "libelle": "Régularisations"
+    },
+    {
+      "cadre": "A",
+      "ligne": "E1",
+      "colonne": "montant",
+      "code": "0032",
+      "libelle": "Exportations hors UE"
+    },
+    {
+      "cadre": "A",
+      "ligne": "E2",
+      "colonne": "montant",
+      "code": "0033",
+      "libelle": "Autres opérations non imposables"
+    },
+    {
+      "cadre": "A",
+      "ligne": "E3",
+      "colonne": "montant",
+      "code": "0047",
+      "libelle": "Ventes à distance taxables dans un autre État membre (B to C)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "E4",
+      "colonne": "montant",
+      "code": "0052",
+      "libelle": "Importations (autres que produits pétroliers)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "E5",
+      "colonne": "montant",
+      "code": "0053",
+      "libelle": "Sorties de régime fiscal suspensif (autres que produits pétroliers)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "E6",
+      "colonne": "montant",
+      "code": "0054",
+      "libelle": "Importations placées sous régime fiscal suspensif (autres que les produits pétroliers)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F1",
+      "colonne": "montant",
+      "code": "0055",
+      "libelle": "Acquisitions intracommunautaires"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F2",
+      "colonne": "montant",
+      "code": "0034",
+      "libelle": "Livraisons intracommunautaires à un assujetti (B to B)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F3",
+      "colonne": "montant",
+      "code": "0029",
+      "libelle": "Livraisons d'électricité, gaz, chaleur ou froid non imposables en France"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F4",
+      "colonne": "montant",
+      "code": "0049",
+      "libelle": "Mises à la consommation de produits pétroliers"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F5",
+      "colonne": "montant",
+      "code": "0050",
+      "libelle": "Importations de produits pétroliers sous régime suspensif"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F6",
+      "colonne": "montant",
+      "code": "0037",
+      "libelle": "Achats en franchise"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F7",
+      "colonne": "montant",
+      "code": "0043",
+      "libelle": "Ventes ou prestations d'un assujetti non établi en France (art. 283-1)"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F8",
+      "colonne": "montant",
+      "code": "0039",
+      "libelle": "Régularisations"
+    },
+    {
+      "cadre": "A",
+      "ligne": "F9",
+      "colonne": "montant",
+      "code": "0061",
+      "libelle": "Opérations internes entre membres d'un assujetti unique"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "08",
+      "colonne": "base",
+      "code": "0207",
+      "libelle": "Taux normal 20 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "08",
+      "colonne": "taxe",
+      "code": "0207",
+      "libelle": "Taux normal 20 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "09",
+      "colonne": "base",
+      "code": "0105",
+      "libelle": "Taux réduit 5,5 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "09",
+      "colonne": "taxe",
+      "code": "0105",
+      "libelle": "Taux réduit 5,5 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "9B",
+      "colonne": "base",
+      "code": "0151",
+      "libelle": "Taux réduit 10 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "9B",
+      "colonne": "taxe",
+      "code": "0151",
+      "libelle": "Taux réduit 10 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "10",
+      "colonne": "base",
+      "code": "0201",
+      "libelle": "DOM taux normal 8,5 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "10",
+      "colonne": "taxe",
+      "code": "0201",
+      "libelle": "DOM taux normal 8,5 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "11",
+      "colonne": "base",
+      "code": "0100",
+      "libelle": "DOM taux réduit 2,1 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "11",
+      "colonne": "taxe",
+      "code": "0100",
+      "libelle": "DOM taux réduit 2,1 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T1",
+      "colonne": "base",
+      "code": "1120",
+      "libelle": "DOM taux de 1,75 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T1",
+      "colonne": "taxe",
+      "code": "1120",
+      "libelle": "DOM taux de 1,75 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T2",
+      "colonne": "base",
+      "code": "1110",
+      "libelle": "DOM taux de 1,05 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T2",
+      "colonne": "taxe",
+      "code": "1110",
+      "libelle": "DOM taux de 1,05 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "TC",
+      "colonne": "base",
+      "code": "1090",
+      "libelle": "Corse taux de 13 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "TC",
+      "colonne": "taxe",
+      "code": "1090",
+      "libelle": "Corse taux de 13 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T3",
+      "colonne": "base",
+      "code": "1081",
+      "libelle": "Corse taux de 10 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T3",
+      "colonne": "taxe",
+      "code": "1081",
+      "libelle": "Corse taux de 10 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T4",
+      "colonne": "base",
+      "code": "1050",
+      "libelle": "Corse taux de 2,1 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T4",
+      "colonne": "taxe",
+      "code": "1050",
+      "libelle": "Corse taux de 2,1 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T5",
+      "colonne": "base",
+      "code": "1040",
+      "libelle": "Corse taux de 0,9 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T5",
+      "colonne": "taxe",
+      "code": "1040",
+      "libelle": "Corse taux de 0,9 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T6",
+      "colonne": "base",
+      "code": "1010",
+      "libelle": "France continentale taux de 2,1 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T6",
+      "colonne": "taxe",
+      "code": "1010",
+      "libelle": "France continentale taux de 2,1 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T7",
+      "colonne": "base",
+      "code": "0990",
+      "libelle": "Retenue de TVA sur droits d'auteur : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "T7",
+      "colonne": "taxe",
+      "code": "0990",
+      "libelle": "Retenue de TVA sur droits d'auteur : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "13",
+      "colonne": "base",
+      "code": "0900",
+      "libelle": "Anciens taux : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "13",
+      "colonne": "taxe",
+      "code": "0900",
+      "libelle": "Anciens taux : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "P1",
+      "colonne": "base",
+      "code": "0208",
+      "libelle": "Produits pétroliers taux normal 20 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "P1",
+      "colonne": "taxe",
+      "code": "0208",
+      "libelle": "Produits pétroliers taux normal 20 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "P2",
+      "colonne": "base",
+      "code": "0152",
+      "libelle": "Produits pétroliers taux réduit 13 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "P2",
+      "colonne": "taxe",
+      "code": "0152",
+      "libelle": "Produits pétroliers taux réduit 13 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I1",
+      "colonne": "base",
+      "code": "0210",
+      "libelle": "Importations taux normal 20 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I1",
+      "colonne": "taxe",
+      "code": "0210",
+      "libelle": "Importations taux normal 20 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I2",
+      "colonne": "base",
+      "code": "0211",
+      "libelle": "Importations taux réduit 10 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I2",
+      "colonne": "taxe",
+      "code": "0211",
+      "libelle": "Importations taux réduit 10 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I3",
+      "colonne": "base",
+      "code": "0212",
+      "libelle": "Importations taux réduit 8,5 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I3",
+      "colonne": "taxe",
+      "code": "0212",
+      "libelle": "Importations taux réduit 8,5 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I4",
+      "colonne": "base",
+      "code": "0213",
+      "libelle": "Importations taux réduit 5,5 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I4",
+      "colonne": "taxe",
+      "code": "0213",
+      "libelle": "Importations taux réduit 5,5 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I5",
+      "colonne": "base",
+      "code": "0214",
+      "libelle": "Importations taux réduit 2,1 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I5",
+      "colonne": "taxe",
+      "code": "0214",
+      "libelle": "Importations taux réduit 2,1 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I6",
+      "colonne": "base",
+      "code": "0215",
+      "libelle": "Importations taux réduit 1,05 % : base hors taxe"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "I6",
+      "colonne": "taxe",
+      "code": "0215",
+      "libelle": "Importations taux réduit 1,05 % : taxe due"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "15",
+      "colonne": "montant",
+      "code": "0600",
+      "libelle": "TVA antérieurement déduite à reverser"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "15",
+      "colonne": "dont-petrole",
+      "code": null,
+      "libelle": "dont TVA sur les produits pétroliers"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "15",
+      "colonne": "dont-import",
+      "code": null,
+      "libelle": "dont TVA sur les produits importés hors produits pétroliers"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "5B",
+      "colonne": "montant",
+      "code": "0602",
+      "libelle": "Sommes à ajouter, y compris acompte congés"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "16",
+      "colonne": "montant",
+      "code": null,
+      "libelle": "Total de la TVA brute due (lignes 08 à 5B)"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "17",
+      "colonne": "montant",
+      "code": "0035",
+      "libelle": "Dont TVA sur acquisitions intracommunautaires"
+    },
+    {
+      "cadre": "B-brute",
+      "ligne": "18",
+      "colonne": "montant",
+      "code": "0038",
+      "libelle": "Dont TVA sur opérations à destination de Monaco"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "19",
+      "colonne": "montant",
+      "code": "0703",
+      "libelle": "Biens constituant des immobilisations"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "20",
+      "colonne": "montant",
+      "code": "0702",
+      "libelle": "Autres biens et services"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "21",
+      "colonne": "montant",
+      "code": "0059",
+      "libelle": "Autre TVA à déduire"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "21",
+      "colonne": "dont-petrole",
+      "code": null,
+      "libelle": "dont régularisation de TVA sur les produits pétroliers"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "21",
+      "colonne": "dont-import",
+      "code": null,
+      "libelle": "dont régularisation de TVA sur les produits importés hors produits pétroliers"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "21",
+      "colonne": "dont-autres",
+      "code": null,
+      "libelle": "dont régularisation de TVA collectée sur autres produits ou PS ou de TVA déductible"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "22",
+      "colonne": "montant",
+      "code": "8001",
+      "libelle": "Report du crédit de la ligne 27 de la précédente déclaration"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "2C",
+      "colonne": "montant",
+      "code": "0603",
+      "libelle": "Sommes à imputer, y compris acompte congés"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "22A",
+      "colonne": "taux",
+      "code": null,
+      "libelle": "Coefficient de taxation unique s'il est différent de 100 %"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "23",
+      "colonne": "montant",
+      "code": null,
+      "libelle": "Total TVA déductible (lignes 19 à 2C)"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "24",
+      "colonne": "montant",
+      "code": "0710",
+      "libelle": "Dont TVA déductible sur importations hors produits pétroliers"
+    },
+    {
+      "cadre": "B-deductible",
+      "ligne": "2E",
+      "colonne": "montant",
+      "code": "0711",
+      "libelle": "Dont TVA déductible sur les produits pétroliers"
+    },
+    {
+      "cadre": "B-solde",
+      "ligne": "25",
+      "colonne": "montant",
+      "code": "0705",
+      "libelle": "Crédit de TVA (ligne 23 – ligne 16)"
+    },
+    {
+      "cadre": "B-solde",
+      "ligne": "TD",
+      "colonne": "montant",
+      "code": "8900",
+      "libelle": "TVA due (ligne 16 – ligne 23)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X1",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Accise sur électricité : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X1",
+      "colonne": "montant",
+      "code": "8100",
+      "libelle": "Accise sur électricité : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Y1",
+      "colonne": "montant",
+      "code": "8110",
+      "libelle": "Accise sur électricité : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Z1",
+      "colonne": "montant",
+      "code": "8120",
+      "libelle": "Accise sur électricité : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X2",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Accise sur gaz naturels : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X2",
+      "colonne": "montant",
+      "code": "8101",
+      "libelle": "Accise sur gaz naturels : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Y2",
+      "colonne": "montant",
+      "code": "8111",
+      "libelle": "Accise sur gaz naturels : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Z2",
+      "colonne": "montant",
+      "code": "8121",
+      "libelle": "Accise sur gaz naturels : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X3",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Accise sur charbons : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X3",
+      "colonne": "montant",
+      "code": "8102",
+      "libelle": "Accise sur charbons : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Y3",
+      "colonne": "montant",
+      "code": "8112",
+      "libelle": "Accise sur charbons : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Z3",
+      "colonne": "montant",
+      "code": "8122",
+      "libelle": "Accise sur charbons : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "XA",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Accise sur autres produits énergétiques : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "XA",
+      "colonne": "montant",
+      "code": "8105",
+      "libelle": "Accise sur autres produits énergétiques : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "YA",
+      "colonne": "montant",
+      "code": "8115",
+      "libelle": "Accise sur autres produits énergétiques : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "ZB",
+      "colonne": "montant",
+      "code": "8125",
+      "libelle": "Accise sur le gazole non routier agricole : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M1",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Majoration de l'accise sur électricité : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M1",
+      "colonne": "montant",
+      "code": "8200",
+      "libelle": "Majoration de l'accise sur électricité : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M4",
+      "colonne": "montant",
+      "code": "8210",
+      "libelle": "Majoration de l'accise sur électricité : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M7",
+      "colonne": "montant",
+      "code": "8220",
+      "libelle": "Majoration de l'accise sur électricité : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M2",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Majoration de l'accise sur gaz naturels : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M2",
+      "colonne": "montant",
+      "code": "8201",
+      "libelle": "Majoration de l'accise sur gaz naturels : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M5",
+      "colonne": "montant",
+      "code": "8211",
+      "libelle": "Majoration de l'accise sur gaz naturels : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M8",
+      "colonne": "montant",
+      "code": "8221",
+      "libelle": "Majoration de l'accise sur gaz naturels : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M3",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Majoration de l'accise sur charbons : crédit constaté (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M3",
+      "colonne": "montant",
+      "code": "8202",
+      "libelle": "Majoration de l'accise sur charbons : crédit imputé sur la TVA (b), dans la limite de la ligne TD"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M6",
+      "colonne": "montant",
+      "code": "8212",
+      "libelle": "Majoration de l'accise sur charbons : reliquat de crédit à rembourser (a-b)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "M9",
+      "colonne": "montant",
+      "code": "8222",
+      "libelle": "Majoration de l'accise sur charbons : taxe due"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "TOTAL",
+      "colonne": "credit-constate",
+      "code": null,
+      "libelle": "Total des crédits constatés (a)"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "X4",
+      "colonne": "montant",
+      "code": null,
+      "libelle": "Total crédit imputé (X1 + X2 + X3 + XA + M1 + M2 + M3), à reporter ligne X5"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Y4",
+      "colonne": "montant",
+      "code": null,
+      "libelle": "Total reliquat (Y1 + Y2 + Y3 + YA + M4 + M5 + M6), à reporter ligne Y5 ou Y6"
+    },
+    {
+      "cadre": "accise",
+      "ligne": "Z4",
+      "colonne": "montant",
+      "code": null,
+      "libelle": "Total taxe due (Z1 + Z2 + Z3 + ZB + M7 + M8 + M9), à reporter ligne Z5"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "26",
+      "colonne": "montant",
+      "code": "8002",
+      "libelle": "Remboursement de crédit de TVA demandé sur formulaire 3519"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "X5",
+      "colonne": "montant",
+      "code": "8103",
+      "libelle": "Crédit d'accise sur les énergies imputé sur la TVA (report de X4)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "AA",
+      "colonne": "montant",
+      "code": "8005",
+      "libelle": "Crédit de TVA transféré à la société tête de groupe (3310-CA3G)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "28",
+      "colonne": "montant",
+      "code": "8901",
+      "libelle": "TVA nette due (ligne TD – ligne X5)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "27",
+      "colonne": "montant",
+      "code": "8003",
+      "libelle": "Crédit de TVA à reporter (ligne 25 – ligne 26), à reporter ligne 22 de la prochaine déclaration"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "29",
+      "colonne": "montant",
+      "code": "9979",
+      "libelle": "Taxes assimilées calculées sur l'annexe 3310-A"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "Y5",
+      "colonne": "montant",
+      "code": "8113",
+      "libelle": "Remboursement de reliquat d'accise demandé (report de Y4)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "Z5",
+      "colonne": "montant",
+      "code": "8123",
+      "libelle": "Total de l'accise sur les énergies due (report de Z4)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "Y6",
+      "colonne": "montant",
+      "code": "8114",
+      "libelle": "Remboursement de reliquat d'accise transféré à la tête de groupe (report de Y4)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "AB",
+      "colonne": "montant",
+      "code": "9991",
+      "libelle": "Total à payer acquitté par la société tête de groupe (lignes 28 + 29 + Z5)"
+    },
+    {
+      "cadre": "B-montant",
+      "ligne": "32",
+      "colonne": "montant",
+      "code": "9992",
+      "libelle": "Total à payer (lignes 28 + 29 + Z5 – AB)"
+    }
+  ]
+}

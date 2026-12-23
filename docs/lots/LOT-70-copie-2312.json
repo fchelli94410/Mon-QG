@@ -1,0 +1,52 @@
+{
+  "lot": "70-copie-2312",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant ac0494cb1cfd32a78",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : copie d’un document de suivi, aucun calcul ne change",
+  "sans_test": "copie d’un document par un programme déjà testé (tests/reference-70.test.js), aucun code ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Action 70 : la copie du dépôt (docs/FEUILLE-DE-ROUTE.md) = la version de travail sans montants, différence vide hors montants",
+        "fait": true,
+        "preuve": "node scripts/feuille-de-route.mjs avec --verifier : 0 différence, le 23/12/2026"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Action dont l'état ou l'intitulé a changé dans la version de travail (16, 61, 67, 70)",
+        "fait": true,
+        "preuve": "git diff du lot : quatre lignes égales à la version de travail"
+      },
+      {
+        "cas": "Compte rendu avec des chiffres réels sous une action",
+        "fait": true,
+        "preuve": "le programme retire les comptes rendus et refuse un montant restant : tests/reference-70.test.js"
+      },
+      {
+        "cas": "Un autre fil change la version de travail après la copie",
+        "fait": true,
+        "preuve": "node scripts/feuille-de-route.mjs avec --verifier ; limite dite dans la fiche"
+      },
+      {
+        "cas": "Note écrite en minuscules sur la ligne d'une action (« décochée le 23/12 : … »), que le programme ne voit pas",
+        "fait": true,
+        "preuve": "note de l’action 16 déplacée dans une sous-ligne « Compte rendu », absente de la copie ; lignes relues une à une"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : fichiers locaux, aucun service appelé",
+      "service_sature": "sans objet : aucun service extérieur appelé",
+      "donnee_absente": "tests/reference-70.test.js : aucune copie écrite si la version de travail manque"
+    },
+    "tests": "tests/reference-70.test.js : 12 réussis, 0 échec ; suite complète verte le même jour sur le lot 53-format-releve, aucun code changé depuis",
+    "retour_arriere": "git revert : un seul document",
+    "controle_en_ligne": "main contient la copie et --verifier répond 0 différence"
+  },
+  "base": "f431a5abb1ff3a5b4e1d1d380a1550c314c934cc",
+  "relu": "da5ff4101aea2f92a9b959794179e7e0221ea7c5",
+  "rapport": "docs/lots/LOT-70-copie-2312-relecture.md",
+  "rapport_sha256": "575fd04d8390758df176a39a06e5447b3076b7b8cdf82f064b7ccc855b8b1aeb"
+}

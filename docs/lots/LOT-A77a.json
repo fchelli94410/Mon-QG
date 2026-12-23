@@ -207,7 +207,7 @@
       "service_sature": "tests/compta-lotA77a.test.js, « exercice sans ligne, autre exercice, entrées absentes ou config fausse : jamais une exception »",
       "donnee_absente": "tests/compta-lotA77a.test.js, « exercice sans ligne, autre exercice, entrées absentes ou config fausse : jamais une exception » et tests/compta-lotA77a.test.js, « ouverture, contrôle de chaque relevé, solde du 31/12 avant clôture, clôture même à découvert »"
     },
-    "tests": "npm test complet : en cours au moment du commit, relancé par la recette",
+    "tests": "npm test complet sur la version fusionnée avec la recette d4541fe5 : 7195 réussis, 0 échec (23/12/2026) ; recette suivante fusionnée ensuite, tests touchés relancés, le reste par la recette",
     "retour_arriere": "git revert du lot par la recette : module non branché, aucun effet en ligne ni donnée modifiée",
     "controle_en_ligne": "Module non branché : après la mise en ligne, vérifier que l'appli répond et que rien n'a changé dans la liasse ; le journal réel sera contrôlé au branchement (lot suivant)"
   }

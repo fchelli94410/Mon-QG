@@ -2,13 +2,13 @@
   "lot": "A59",
   "objet": "Article 39 C : limite de déduction et amortissements reportés du LMNP, comparés à la liasse déposée",
   "auteur": "fil Préparer les prochains calculs LMNP 2025",
-  "relecteur": "agents a2f058eae0dd28698 et a55ff4da1ce08d7ff",
+  "relecteur": "agents a2f058eae0dd28698, a55ff4da1ce08d7ff et a7e2691461dcf1441, a33cfbbb7f1e3843c",
   "verdict": "pro",
   "graves": 0,
   "base": "09a85caff811cb288bb9b855893bbe4d4b0365f8",
-  "relu": "4575db18aa1ccaa94b2f51428f63ee4737db1d8a",
+  "relu": "52a6eca0dce81953f4b8153cf0b680fb25a1c13f",
   "rapport": "docs/lots/LOT-A59-relecture.md",
-  "rapport_sha256": "84cedeba62473c0b9978d89745b8d83a5718cb4d2de9ef083b8396bb67daa686",
+  "rapport_sha256": "337c5b889f988f7495a8110a1616db21db8a48a614e026a72bebf04ebe9735e8",
   "regles_comptables": [
     "lmnp-limite-39c"
   ],
@@ -137,7 +137,7 @@
       "service_sature": "tests/compta-lotA59.test.js, A59-14 : panne rangée à part",
       "donnee_absente": "tests/compta-lotA59.test.js, A59-9 et A59-13"
     },
-    "tests": "npm test complet : en cours au moment du commit, relancé par la recette",
+    "tests": "npm test complet sur la version fusionnée avec la recette d4541fe5 : 7195 réussis, 0 échec (23/12/2026) ; recette suivante fusionnée ensuite, tests touchés relancés, le reste par la recette",
     "retour_arriere": "git revert du lot par la recette puis robot Classement : liasse recalculée sans limite_39c, aucune donnée source modifiée",
     "controle_en_ligne": "Après la mise en ligne et le robot Classement : lire limite_39c dans base-liasse de l'exercice, sans rien modifier : six cases « egal », trois contrôles à vrai, déclaration appliquée (declaration-perimee absente), cases et statuts de la liasse inchangés"
   }

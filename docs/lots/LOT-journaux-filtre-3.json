@@ -1,0 +1,151 @@
+{
+ "lot": "journaux-filtre-3",
+ "objet": "Mémoire totale et mesure T6 : plus de texte privé dans les journaux publics de GitHub",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a76c01d7b3d0011e6",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "d7190aadb54bfaa4287bc93c50d4cb3977e455f7",
+ "relu": "1f1ce34e0bc7188fcb9a7fc96de4b6efd19094b6",
+ "rapport": "docs/lots/LOT-journaux-filtre-3-relecture.md",
+ "rapport_sha256": "ff86ffd2920ae69b702810d5ea3797f8d301578e86c30b52cb4d5f717061c5bc",
+ "fin": {
+  "points": [
+   {
+    "demande": "Corriger les robots qui écrivaient des données privées dans les journaux publics de GitHub, pour qu'ils puissent être rallumés : Mémoire totale et sa mesure d'écran T6",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai » ; aucun robot rallumé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Réponse 200 « ok: false » avec erreur, message ou erreurs remplis de textes privés",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « mémoire, rouge ou vert »"
+   },
+   {
+    "cas": "Attentes : brouillons est un objet {prepares, echecs, questions}, avec 0, puis 5 préparés et 1 échec",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai »"
+   },
+   {
+    "cas": "Attentes : brouillons en panne ({erreur: texte privé})",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai »"
+   },
+   {
+    "cas": "Tirage : un soir normal (« tirage du mois déjà fait »), puis une panne (code 25006 ou texte privé)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne »"
+   },
+   {
+    "cas": "Tirage fait ce soir : la réponse porte le nombre de relances tirées",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne »"
+   },
+   {
+    "cas": "Mémoire : une partie a raté (mails_erreur avec un texte privé), ou une clé d'erreur inconnue",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai »"
+   },
+   {
+    "cas": "Mémoire : un tour raté (pas de réponse, ou ok: false) puis « déjà en cours »",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire, rouge ou vert »"
+   },
+   {
+    "cas": "Place de la base : disques avec leur nom, ou place.erreur",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne »"
+   },
+   {
+    "cas": "À toi de faire : alertes parties ou appel raté",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai »"
+   },
+   {
+    "cas": "Réponse 200 qui est un tableau, ou appel raté (500, page HTML avec du texte privé)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire, rouge ou vert »"
+   },
+   {
+    "cas": "Champ d'un type inattendu (texte à la place d'un nombre, d'une liste ou d'un objet) avec un texte privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout »"
+   },
+   {
+    "cas": "Une date suivie d'un texte privé (« 2026-12-22 … »)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « sur : nombre, oui/non, vide et date seulement »"
+   },
+   {
+    "cas": "T6 : la vue du jour répond 200 mais illisible, ou le navigateur tombe avec un message qui contient un texte privé",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « T6 : au journal, jour et nombres » : vue illisible jouée ; navigateur tombé : même chemin (erreur rendue, puis journalT6), lu par le relecteur, pas joué à part"
+   },
+   {
+    "cas": "Alerte ouverte ou fermée par un robot : la réponse de Mon QG n'est plus imprimée",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » ; appel direct sans scripts/ : joué à la main par le relecteur pour la mémoire, aucune fuite"
+   },
+   {
+    "cas": "scripts/public.jq absent ou cassé pendant un passage de la mémoire",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « public.jq absent ou cassé » ; mémoire jouée sans public.jq par le relecteur : aucune fuite"
+   },
+   {
+    "cas": "Passage normal : nombres, dates, oui/non",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai » et tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne »"
+   },
+   {
+    "cas": "Champ texte nouveau ajouté un jour par le serveur, ou nom de clé privé dans un objet",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai » et tests/journaux-publics-robots.test.js « compteurs et place : clés nommées seulement »"
+   },
+   {
+    "cas": "Une réponse demandée à l'appli par Franck ou Claude (écran, outil)",
+    "fait": true,
+    "preuve": "git diff : aucun fichier de api/ modifié"
+   },
+   {
+    "cas": "Attentes : réponse complète, avec vues, fermees, cochees, taches, questions et manque remplis d'objets ou de titres privés, documents = texte ou vide",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai »"
+   },
+   {
+    "cas": "Attentes : Outlook ne répond pas ({prepares: [], echecs: [objets], questions: [], message}, sans clé erreur)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire : chaque nombre du journal est vrai »"
+   },
+   {
+    "cas": "Compteurs ou tirage : codes rendus par le serveur (25006, 53100, 503, « délai dépassé », « pas de réponse », « compteurs pas gardés (code) », « base pas branchée »)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne »"
+   },
+   {
+    "cas": "Place de la base : disque, mo ou lecture_seule vides (null) ; alerte ou lecture_seule vraies",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne »"
+   },
+   {
+    "cas": "T6 : passage normal, par_taille est un objet (3 tailles d'écran, 4 compteurs chacune)",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « T6 : au journal, jour et nombres »"
+   },
+   {
+    "cas": "T6 : la réponse de l'appli porte raison = message de panne ; ou t6.mjs plante hors de ses essais protégés",
+    "fait": true,
+    "preuve": "tests/journaux-publics-robots.test.js « mémoire, rouge ou vert » (raison privée) ; plantage hors des essais protégés : robots/t6.mjs:185 le rattrape, vu à la lecture, pas joué ; reste FAIBLE dit au rapport"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journaux-publics-robots.test.js « chaque étape de ces robots, jouée avec un mot témoin partout » et tests/journaux-publics-robots.test.js « mémoire, rouge ou vert »",
+   "service_sature": "tests/lire-qg.test.js : mêmes reprises, code HTTP et phrase fixe",
+   "donnee_absente": "tests/journaux-publics-robots.test.js « compteurs de la nuit : tirage normal, fait ou en panne » et tests/journaux-publics-robots.test.js « public.jq absent ou cassé »"
+  },
+  "tests": "Suite complète le 22/12/2026 sur 8b2215ce : 7131 tests réussis, 2 échecs. L'un (tests/scans.test.js) corrigé dans le commit relu, relancé : 0 échec. L'autre (tests/inventaire.test.js) venait d'un autre lot, réglé par la fusion de recette, relancé : 0 échec. eslint et tsc à 0 erreur ; la recette relance tout",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Robot coupé : au rallumage, sur feu vert du fil sécurité, premier journal public lu en entier"
+ }
+}

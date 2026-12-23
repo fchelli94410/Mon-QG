@@ -6,3 +6,5 @@ La cadence (`scripts/cadence.mjs`) réserve la ligne « Urgence » aux pannes en
 |---|---|---|
 | 22/12/2026, 23 h 43 | Oui écrit de Franck, dans la discussion du projet, à la question « mise en ligne maintenant, hors créneau » | Une seule fois : les lots déjà prêts dans `recette` ce soir-là. Tests complets avant, 0 €. Ce n'est pas une panne et cela ne crée pas de règle. |
 | 23/12/2026, 0 h 33 | Oui écrit de Franck, dans la discussion du projet, à la question « je mets l'appli à jour cette nuit dès que c'est prêt et contrôlé, sans attendre une heure fixe » | Cette nuit seulement, jusqu'au 23/12 à 8 h : départ dès la recette verte, un par demi-heure au plus et seulement s'il ferme une étape. Relecture et tests complets inchangés, 0 €. |
+
+Départs faits sous l'accord du 23/12 à 0 h 33 : 0 h 57 ; 2e groupe à 1 h 37 (dont les étapes 22, 24 et 59).

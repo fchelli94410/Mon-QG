@@ -1,0 +1,98 @@
+{
+  "lot": "e65-tva",
+  "demande": [
+    "Enchaîne tout de suite sur ce qui manque pour la finir : la liste des cases LMNP, puis TVA, puis le branchement au robot (sans rallumer un robot suspendu : le fil sécurité donne le feu vert). Même méthode : cas listés et relus avant le code.",
+    "Les deux PDF de la CA3 sont maintenant visibles en ligne dans 00 - Claude/imprimes-officiels. Tu peux coder la liste TVA.",
+    "Ce lot : la liste des cases de l'imprimé 3310-CA3-SD de 2026 dans un fichier config/ca3-cases.json recompté par un test bloquant, citée par config/mesures-2026.json pour la CA3 de FCI (et de Chelsy, application à confirmer) ; aucun calcul de TVA, aucun branchement au robot"
+  ],
+  "existant": "config/mesures-2026.json : FCI|CA3 et CHELSY|CA3 en « aEcrire : pas de liste de cases de la CA3 en config ». tests/mesures-2026.test.js : n'admet que config/liasse-cases.json et config/liasse-2031.json. compta/faits/ca3-entite.js (fil FCI) : cases internes base_ht, collectee, deductible, credit_reporte, nette_due, credit_a_reporter, paiement, sans les numéros de lignes de l'imprimé ; pas touché. Source lue : OneDrive « 00 - Claude/imprimes-officiels/2026 - Impots.gouv - Imprime 3310-CA3-SD (TVA).pdf » (3 pages, déposé par le fil Sites depuis www.impots.gouv.fr le 23/12/2026) et sa notice 3310-NOT-CA3-SD (18 pages) ; texte copié dans les fichiers du projet refaire-zero/ca3/. Cherché par grep « CA3 », « aEcrire », « ca3 ».",
+  "preuve_de_fin": "config/ca3-cases.json : millesime 2026, imprime « 3310-CA3-SD », version « ca3-cases-2026-v1 » (version de notre liste, pas le numéro CERFA à 5 chiffres, écarté par la règle anti-fuite), source (nom du PDF dans OneDrive et date de lecture), une entrée par case remplissable de l'imprimé : cadre (entete, A, B-brute, B-deductible, B-solde, accise, B-montant), ligne imprimée (A1, 08, 22A, X1, 32…), colonne (montant, base, taxe, dont-…, coche, taux, credit-constate), code à 4 chiffres quand l'imprimé en porte un, sinon null, libellé court. Exclus et écrits comme tels dans le fichier : cases de l'administration (9005 à 9007), zone paiement, date, signature, identification (période du/au, SIRET, n° de TVA intracommunautaire, n° de dossier). Nombre à la lecture : 136 = en-tête 0001, 0005, 0010 : 3 ; cadre A : 25 ; TVA brute 22 lignes × base et taxe : 44 ; 15, ses 2 « dont », 5B, 16, 17, 18 : 7 ; déductible 19, 20, 21 et ses 3 « dont », 22, 2C, 22A, 23, 24, 2E : 12 ; 25 et TD : 2 ; accise 21 cases codées + 8 « crédit constaté » (repère = ligne de la colonne b de la même rangée : X1, X2, X3, XA, M1, M2, M3, et TOTAL pour la ligne des totaux) + X4, Y4, Z4 : 32 ; 26, X5, AA, 28, 27, 29, Y5, Z5, Y6, AB, 32 : 11. Test bloquant : identifiants ligne|colonne uniques, codes à 4 chiffres uniques sauf le couple base/taxe d'une même ligne, nombre par cadre et empreinte de ligne|colonne|code (code nul compris) ; le texte de l'imprimé n'est pas dans le dépôt : la conformité case par case est prouvée par la relecture de config/ca3-cases.json contre le texte lu (refaire-zero/ca3/), pas par le test. mesures-2026 : FCI|CA3 et CHELSY|CA3 citent ce fichier, nombre, version et empreinte recomptés. npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "FCI, CA3 du 4e trimestre 2026 déposée en janvier 2027 (ligne tva-fci-2027) : imprimé de 2026",
+      "attendu": "mesures FCI|CA3 = config/ca3-cases.json, 136 cases recomptées, statut « imprimé 2026 ; à revérifier à la parution de l'imprimé 2027 »",
+      "piege": false,
+      "probabilite": "probable (imprimé 2027 pas encore paru ; statut « à revérifier » couvre le risque)"
+    },
+    {
+      "cas": "Chelsy : assujettissement à la TVA à confirmer au SIE",
+      "attendu": "même liste citée, application « à confirmer » et raison gardées ; aucune échéance ajoutée",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Lignes sans code sur l'imprimé (16, 23, 22A, X4, Y4, Z4, « dont », crédit constaté de l'accise)",
+      "attendu": "cases listées avec code null et leur ligne imprimée : la case existe sur l'imprimé, le code n'est pas deviné ; colonne (a) de l'accise et bases d'importation I1 à I6 remplies d'office par l'administration selon la notice : cases de l'imprimé, pas forcément saisies par l'appli",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Ligne de TVA brute à deux colonnes (base hors taxe et taxe due) sous un seul code",
+      "attendu": "deux cases, même code, colonnes base et taxe ; le test admet le même code seulement pour ce couple",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Cases réservées à l'administration (pénalités 9005, 9006, 9007) et zone paiement, date, signature",
+      "attendu": "exclues : rien à produire par l'appli",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Lignes sans objet pour FCI (DOM, Corse, produits pétroliers, accise sur les énergies, groupe TVA)",
+      "attendu": "gardées dans la liste comme pour la liasse : l'imprimé est le même pour tous ; l'appli les laissera vides",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Nouvel imprimé CA3 en 2027 (lignes ajoutées ou renumérotées, comme chaque année)",
+      "attendu": "millésime 2026 écrit ; liste 2027 à recopier à sa parution ; le test refuse un nombre ou une empreinte qui ne correspond plus",
+      "piege": true,
+      "probabilite": "probable"
+    },
+    {
+      "cas": "Annexe 3310-A (ligne 29, taxes assimilées) et LMNP (TVA autoliquidée sur les commissions Booking)",
+      "attendu": "hors de ce lot : l'annexe et la déclaration du LMNP sont d'autres imprimés ; la ligne 29 est une case de la liste",
+      "piege": true,
+      "probabilite": "moyen"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "codes de cases, libellés de l'imprimé et nombres seulement ; ni nom, ni montant, ni numéro CERFA à 5 chiffres",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "config/ca3-cases.json illisible, case sans ligne ou colonne, identifiant en double, code qui n'a pas 4 chiffres ou partagé hors du couple base/taxe : le test échoue en nommant le fichier et la case",
+    "service_sature": "sans objet : aucun appel réseau, l'imprimé a été lu une fois et sa liste rangée en config",
+    "donnee_absente": "imprimé d'une autre année absent : l'entrée reste au millésime 2026 avec son statut ; nombre ou empreinte faux : échec nommé"
+  },
+  "avis_avant_code": {
+    "relecteur": "a4adaa91a6a04d0d0 (agent sonnet indépendant, 2e avis ; 1er ad0af4105a4ffb267 : non, corrigé)",
+    "verdict": "pro",
+    "avis": "Cas et pannes suffisants pour une liste de cases sans calcul ni robot : total 136 recompté cadre par cadre sur l'imprimé 2026, codes uniques hors couples base/taxe ; conformité case par case à prouver par la relecture de config/ca3-cases.json contre le texte, et exclusions à compléter (identification complète, correspondance, champs de l'administration). FAIBLE à régler en codant : ca3-cases.json admis seulement pour les CA3, empreinte écrite en lettres."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots e65-mesures, e65-format, e65-lmnp en recette ; lot e65-branche relu « pro », fini avant ce lot sur la même branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "config/ca3-cases.json nouveau ; config/mesures-2026.json et tests/mesures-2026.test.js de ce fil ; compta/faits/ca3-entite.js (fil FCI) pas touché"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Imprimé et notice 2026 lus dans OneDrive (00 - Claude/imprimes-officiels), texte dans les fichiers du projet refaire-zero/ca3/"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Config et test seulement : aucun effet sur l'écran ni les robots"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code"
+    }
+  }
+}
