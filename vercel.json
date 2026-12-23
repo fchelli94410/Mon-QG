@@ -68,6 +68,10 @@
       "destination": "/sans-justificatif.html"
     },
     {
+      "source": "/ecarts-constates",
+      "destination": "/ecarts-constates.html"
+    },
+    {
       "source": "/api/lmnp",
       "destination": "/api/home?op=lmnp"
     },

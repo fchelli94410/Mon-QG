@@ -40,7 +40,7 @@ const ligneDe = (/** @type {any} */ v, /** @type {string} */ id) => v.lignes.fin
 
 test('vue : sûres d\'abord, boutons permis, comptes de lignes, jamais un total en euros', async () => {
   const m = await monde([L('B2', DOUTE), L('A1'), L('C3', { reserve: null }), L('D4', { ...DOUTE, type: 'choix' }), L('E5', { type: 'corrige' })]), v = await m.vue();
-  assert.deepEqual(Object.keys(v), ['code', 'maj', 'illisibles', 'lignes', 'partis', 'comptes']); assert.deepEqual([v.code, v.maj, v.illisibles, v.partis], [null, QUAND, 0, []]);
+  assert.deepEqual(Object.keys(v), ['code', 'maj', 'illisibles', 'lignes', 'partis', 'comptes', 'majorations']); assert.deepEqual(v.majorations, { bonne_foi: '10 %', deliberee: '40 %' }); assert.deepEqual([v.code, v.maj, v.illisibles, v.partis], [null, QUAND, 0, []]);
   assert.deepEqual(v.lignes.map((/** @type {any} */ x) => [x.ligne.id, x.permis, x.choix]), [['A1', ['valide', 'pas-un-ecart'], null], ['C3', ['valide'], null], ['E5', ['valide'], null], ['B2', ['valide', 'pas-un-ecart'], null], ['D4', ['valide'], null]]);
   assert.deepEqual(v.comptes, { a_voir: 5, validees: 0, pas_un_ecart: 0 }); assert.equal((await m.appel()).dit, 'ecarts-constates a-jour 5 0');
 });

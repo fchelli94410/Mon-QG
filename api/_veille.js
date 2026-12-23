@@ -14,7 +14,7 @@ export const NOMS_REGLES = {
   prelevementsFonciers: 'prélèvements sociaux fonciers', get seuilRecouvrementPS() { return `seuil de ${eurosFiscaux('seuilRecouvrementPS', 'montant')} (prélèvements sociaux)`; }, deficitFoncier: 'déficit foncier',
   amendesComptesEtranger: 'amendes comptes à l’étranger', casesDeficitsLMNP: 'cases des déficits LMNP (5GA à 5GJ)',
   acomptesIS: 'acomptes de l’impôt sur les sociétés', regimeSimplifie: 'plafonds du réel simplifié', prelevementsSociauxLMNP: 'prélèvements sociaux de la location meublée',
-  statutLoueurMeuble: 'loueur professionnel ou non', microBIC: 'micro-BIC', plusValueImmo: 'plus-value immobilière', lmp151septies: 'exonération des petites entreprises (loueur professionnel)',
+  statutLoueurMeuble: 'loueur professionnel ou non', microBIC: 'micro-BIC', plusValueImmo: 'plus-value immobilière', lmp151septies: 'exonération des petites entreprises (loueur professionnel)', majorationsRappel: 'majorations en cas de rappel d’impôt',
   cfeMinimum: 'cotisation minimum de CFE', cfeAcompte: 'acompte de CFE', das2: 'déclaration des honoraires (DAS2)', acomptesTVA: 'acomptes de TVA (régime simplifié)',
   nuitsResidencePrincipale: 'nuits louées dans la résidence principale', mecenat: 'réduction d’impôt mécénat',
 };

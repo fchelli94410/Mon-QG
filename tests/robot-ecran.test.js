@@ -102,9 +102,9 @@ const de = (/** @type {string[]} */ ...f) => ECRANS.filter((e) => f.includes(e.f
 }
 const OUVERTS = ECRANS.filter((e) => e.appels.some((a) => a.code === 200) && !e.appels.some((a) => a.code !== 200));
 
-test('les 10 écrans, listes vides comprises : tous bons, une seule ouverture chacun, aucun POST, tri et image jamais demandés', saut, async () => {
+test('les 11 écrans, listes vides comprises : tous bons, une seule ouverture chacun, aucun POST, tri et image jamais demandés', saut, async () => {
   const r = await tour();
-  assert.deepEqual(r.casses, [], r.journal); assert.equal(r.ouverts, 10); assert.equal(r.total, 10);
+  assert.deepEqual(r.casses, [], r.journal); assert.equal(r.ouverts, 11); assert.equal(r.total, 11);
   assert.doesNotMatch(r.journal, /1re ouverture/);
   assert.deepEqual(recus.filter((x) => x.methode !== 'GET' || /\/api\/tri|papier-image/.test(x.url)), []);
   assert.ok(recus.filter((x) => x.url.startsWith('/api/')).every((x) => x.cookie.includes('qg_ecran=invente')));

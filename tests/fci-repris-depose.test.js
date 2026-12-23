@@ -27,7 +27,7 @@ const run = (/** @type {any} */ cfg, /** @type {any} */ j, /** @type {any} */ li
 const avec = { ...BASE, liasse_repris: true };
 const sansCh = (/** @type {any} */ x) => { const { repris_depose, ...r } = x; return r; };
 
-test('repris-0 : version de la liasse changée', () => assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-19'));
+test('repris-0 : version de la liasse changée', () => assert.equal(VERSION_LIASSE_ENTITE, 'liasse-entite-20'));
 
 test('repris-1 : statuts, raisons, montants et compteur des justes identiques avec et sans le réglage', () => {
   for (const j of [journal([OUV]), journal([OUV], false)]) {

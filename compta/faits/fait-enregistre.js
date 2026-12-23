@@ -17,15 +17,17 @@
 // (SARL : C. com. L223-31 ; SAS : statuts), lue sur le PV.
 import { arrondiEuro } from '../preuves/liasse.js';
 
-export const SORTES_FAIT = /** @type {const} */ (['plaquette', 'pv-approbation', 'recu-don']);
+export const SORTES_FAIT = /** @type {const} */ (['plaquette', 'pv-approbation', 'recu-don', 'pv-sci']);
 export const STATUT_IDENTIFIE = 'bilan-n1-identifie';
 /** valeurs obligatoires (chacune avec une citation) par sorte */
 export const CHAMPS_FAIT = /** @type {Record<string, string[]>} */ ({
   plaquette: ['denomination', 'du', 'au', 'resultat_net', 'total_actif_net', 'total_passif'],
   'pv-approbation': ['denomination', 'exercice_au', 'resultat_net', 'date_decision', 'decision'],
   'recu-don': ['organisme', 'donateur', 'montant', 'date_versement', 'mode'], // lot fait-lu-1
+  // lot chelsy-qp-ag : PV de l'AG d'une SCI dont l'entité est associée (denomination = la SCI ; associe = l'entité ; quote_part signée comme imprimée)
+  'pv-sci': ['denomination', 'siren', 'exercice_au', 'resultat_net', 'date_decision', 'decision', 'associe', 'parts', 'quote_part', 'attribution'],
 });
-const MONTANTS = new Set(['resultat_net', 'total_actif_net', 'total_passif', 'montant']);
+const MONTANTS = new Set(['resultat_net', 'total_actif_net', 'total_passif', 'montant', 'quote_part']);
 const DATES = new Set(['du', 'au', 'exercice_du', 'exercice_au', 'date_decision', 'date_versement']);
 const HEX = /^[0-9a-f]{64}$/;
 const ISO = /^\d{4}-\d\d-\d\d$/;
@@ -44,7 +46,7 @@ export function normaliserNom(s) {
     .replace(/[\u2018\u2019\u02bc'`]/g, ' ').replace(/[.,;:()«»"\-_/\u2010-\u2015]/g, ' ').replace(/(?<=\b[a-z]) (?=[a-z]\b)/g, '')
     .replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 }
-const NOMS = new Set(['denomination', 'organisme', 'donateur']);
+const NOMS = new Set(['denomination', 'organisme', 'donateur', 'associe']);
 const sansBlanc = (/** @type {any} */ x) => String(x ?? '').replace(/\s/g, '');
 /** même valeur pour un champ : nom comparé sans casse ni ponctuation, SIREN sans espaces @param {string} k @param {any} va @param {any} vb */
 export const memeValeur = (k, va, vb) => (NOMS.has(k) ? normaliserNom(va) === normaliserNom(vb) : k === 'siren' ? sansBlanc(va) === sansBlanc(vb) : JSON.stringify(va) === JSON.stringify(vb));
@@ -59,7 +61,7 @@ export function cleFaitEnregistre({ entite, exercice, sorte, empreinte }) {
 
 /** @param {any} cle @returns {{ entite: string, exercice: number, sorte: string, empreinte: string } | null} */
 export function lireCle(cle) {
-  const m = /^enregistre:([a-z0-9-]+):(\d{4}):(plaquette|pv-approbation|recu-don):([0-9a-f]{64})$/.exec(String(cle ?? ''));
+  const m = /^enregistre:([a-z0-9-]+):(\d{4}):(plaquette|pv-approbation|recu-don|pv-sci):([0-9a-f]{64})$/.exec(String(cle ?? ''));
   return m ? { entite: m[1], exercice: Number(m[2]), sorte: m[3], empreinte: m[4] } : null;
 }
 
@@ -88,7 +90,12 @@ function erreursLecture(l, maintenant) {
     if (DATES.has(k) && v !== undefined && v !== null && !dateVraie(v)) e.push(`date « ${k} » illisible (AAAA-MM-JJ attendu)`);
   }
   if (l.valeurs.denomination !== undefined && (typeof l.valeurs.denomination !== 'string' || !normaliserNom(l.valeurs.denomination))) e.push('dénomination illisible (texte non vide attendu)');
-  if (l.sorte === 'pv-approbation' && l.valeurs.decision !== undefined && l.valeurs.decision !== 'approuve') e.push('décision autre qu\'approbation des comptes');
+  if ((l.sorte === 'pv-approbation' || l.sorte === 'pv-sci') && l.valeurs.decision !== undefined && l.valeurs.decision !== 'approuve') e.push('décision autre qu\'approbation des comptes');
+  if (l.sorte === 'pv-sci') { // lot chelsy-qp-ag
+    if (l.valeurs.attribution !== undefined && l.valeurs.attribution !== 'associes') e.push('attribution autre qu\'aux associés');
+    if (l.valeurs.parts !== undefined && (!Number.isInteger(l.valeurs.parts) || l.valeurs.parts <= 0)) e.push('parts illisibles (entier positif attendu)');
+    if (Number.isInteger(l.valeurs.quote_part) && Number.isInteger(l.valeurs.resultat_net) && l.valeurs.quote_part * l.valeurs.resultat_net < 0) e.push('quote-part de signe contraire au résultat');
+  }
   return e;
 }
 
@@ -120,7 +127,7 @@ export function fusionnerLectures(a, b, maintenant = new Date()) {
  * @param {{ cle: string, valeur: any }[]} faits @param {string} entite @param {number} exercice @param {string} sorte @param {any} empreinte @param {Date} maintenant
  */
 function trouver(faits, entite, exercice, sorte, empreinte, maintenant) {
-  const nom = sorte === 'plaquette' ? 'plaquette' : 'PV d\'approbation';
+  const nom = sorte === 'plaquette' ? 'plaquette' : sorte === 'pv-sci' ? 'PV de la SCI' : 'PV d\'approbation';
   const miens = (faits || []).map((f) => ({ f, k: lireCle(f && f.cle) })).filter((x) => x.k && x.k.entite === entite.toLowerCase() && x.k.exercice === exercice && x.k.sorte === sorte);
   if (!miens.length) return { raison: `${nom} : fait enregistré absent` };
   if (typeof empreinte !== 'string' || !HEX.test(empreinte)) return { raison: `${nom} : empreinte actuelle du fichier absente` };
@@ -138,7 +145,17 @@ function trouver(faits, entite, exercice, sorte, empreinte, maintenant) {
   if (lp.some((l) => !instantVrai(estObjet(l) ? l.date : '')) || dates.some((d) => d > maintenant.getTime())) return { raison: `${nom} : date de lecture illisible ou future` };
   const e = erreursLecture({ ...v, lu_par: lp[0] }, maintenant);
   if (e.length) return { raison: `${nom} : ${e.join(' ; ')}` };
-  return { valeurs: v.valeurs };
+  return { valeurs: v.valeurs, texte_verifie: v.texte_verifie === true, limite: typeof v.limite === 'string' ? v.limite : null };
+}
+
+/**
+ * Lot chelsy-qp-ag : fait enregistré d'une sorte, lu par clé exacte, REVALIDÉ (deux agents, accord, dates, champs), sans lecture
+ * du fichier. Limite : l'empreinte actuelle du fichier n'est pas relue (un fichier remplacé n'est vu qu'en changeant la config).
+ * @param {{ cle: string, valeur: any }[]} faits @param {string} entite @param {number} exercice @param {string} sorte @param {any} empreinte @param {Date} [maintenant]
+ * @returns {{ valeurs?: any, texte_verifie?: boolean, limite?: string | null, raison?: string }}
+ */
+export function faitEnregistre(faits, entite, exercice, sorte, empreinte, maintenant = new Date()) {
+  return trouver(faits, entite, exercice, sorte, empreinte, maintenant);
 }
 
 /**

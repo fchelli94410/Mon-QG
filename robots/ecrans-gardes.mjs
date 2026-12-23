@@ -20,6 +20,7 @@ export const ECRANS = [
   { fichier: 'public/compta-reglages.html', adresse: '/reglages-compta?r=comptes', appels: [compta({ s: 'liste' }), compta({ s: 'reglages', r: 'comptes' }, 403), compta({ s: 'reglages', r: 'collecte' }, 403)] },
   { fichier: 'public/sites.html', adresse: '/sites', appels: [home({ op: 'sites' }, 403)] },
   { fichier: 'public/sans-justificatif.html', adresse: '/sans-justificatif', appels: [home({ op: 'sans-justificatif' }, 403)] },
+  { fichier: 'public/ecarts-constates.html', adresse: '/ecarts-constates', appels: [home({ op: 'ecarts-constates' }, 403)] },
   { fichier: 'public/siri.html', adresse: '/siri.html', appels: [home({ op: 'siri-cle' }, 403)] }
 ];
 /** Écran cassé exprès (entrée « casse » du lancement à la main) : toutes ses lectures attendues rendent 500. */
