@@ -9,7 +9,7 @@
   {"id": "booking", "sens": "credit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "booking-saint-maurice"}, "exemples": 1, "motif": "54d49f240d60f07c"},
   {"id": "airbnb", "sens": "credit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "airbnb"}, "exemples": 1, "motif": "86850b7a079bf25b"},
   {"id": "abritel", "sens": "credit", "comptes": "toutes", "effet": {"type": "intermediaire", "source": "abritel"}, "exemples": 2, "motif": "6d621b7ae4dee91a"},
-  {"id": "loyer-fci", "sens": "credit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "706300", "bien": "saint-maurice"}, "exemples": 2, "motif": "33d8d870a99d8986"},
+  {"id": "loyer-fci", "sens": "credit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "706300", "bien": "saint-maurice"}, "contrat": {"entite": "FCI", "entree": "loyer"}, "exemples": 2, "motif": "33d8d870a99d8986"},
   {"id": "loyer-chelsy", "sens": "credit", "comptes": "toutes", "effet": {"type": "lmnp", "compte": "706300", "bien": "saint-maurice"}, "contrat": {"entite": "CHELSY", "entree": "loyer"}, "exemples": 2, "motif": "f3fc61a82d18a7ca"},
   {"id": "pret-arles", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "arles-ca"}, "exemples": 2, "motif": "685287e50b9091fe"},
   {"id": "pret-cbv-1", "sens": "les deux", "comptes": "toutes", "effet": {"type": "pret", "pret": "courbevoie-ca-1"}, "exemples": 6, "motif": "b73095029a467019"},
