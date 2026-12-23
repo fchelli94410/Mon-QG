@@ -3,12 +3,13 @@
 //  - une déclaration exigée par l'action 65 manque pour une entité, ou un formulaire du calendrier (action 75) n'est ni repris ni écarté ;
 //  - un canal sort de la liste fermée, n'a pas sa source officielle https, ou un EDI n'a pas de partenaire nommé ;
 //  - une échéance n'est pas celle du calendrier (même formulaire, même entité) ou l'application diffère du calendrier ;
-//  - un nombre de cases diffère du fichier de cases recompté ;
+//  - un nombre de cases diffère du fichier de cases recompté (2031 du LMNP : modèle de config/liasse-2031.json, nombre et empreinte) ;
 //  - un compte suivi manque, est inconnu, son rythme diffère de son motif (numéroté jamais compté 12), un compte hors suivi est oublié ;
 //  - une valeur ressemble à un numéro de compte, un montant ou une fin de numéro (dépôt public).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const lire = (/** @type {string} */ f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
 const M = lire('config/mesures-2026.json');
@@ -115,18 +116,61 @@ test('e65 : chaque échéance du calendrier d’un formulaire repris est citée 
   }
 });
 
+// Lot e65-lmnp : 2031 du LMNP = tableau « cases » du modèle de config/liasse-2031.json (liste que sort f2031.js), recompté, avec
+// l'empreinte des codes triés (sha256 en lettres : 0-9 → g-p, jamais 5 chiffres de suite) ; modèle plus récent que celui cité = échec.
+const lettres = (/** @type {string} */ h) => h.replace(/[0-9]/g, (x) => String.fromCharCode(103 + Number(x)));
+/** @param {string} n @param {any} d @param {any} c */
+function verifier2031(n, d, c) {
+  assert.deepEqual([d.entite, d.formulaire], ['LMNP', '2031'], `${n} : la 2031 ne vaut que pour le LMNP`);
+  const modeles = lire(c.fichier).modeles || {};
+  const pages = modeles[c.modele];
+  assert.ok(Array.isArray(pages) && pages.length, `${n} : modèle ${c.modele} absent de ${c.fichier}`);
+  const plusRecent = Object.keys(modeles).filter((k) => Number(k) > Number(c.modele));
+  assert.deepEqual(plusRecent, [], `${n} : modèle plus récent que celui cité (${plusRecent.join(', ')}) : liste à reprendre`);
+  /** @type {string[]} */ const codes = [];
+  for (const p of pages) {
+    const ici = (p.cases || []).map((/** @type {any} */ x) => x.case);
+    assert.ok(ici.length, `${n} : page ${p.formulaire} sans cases`);
+    const dansLignes = new Set([...(p.lignes || []).join('\n').matchAll(/\{([^}]*)\}/g)].flatMap((m) => m[1].replace(/^\*/, '').split('@')[0].split('|')).filter((x) => x && !x.startsWith('=')));
+    assert.deepEqual([...dansLignes].filter((x) => !ici.includes(x)), [], `${n} : page ${p.formulaire} : case des lignes absente de « cases »`);
+    assert.deepEqual(ici.filter((/** @type {string} */ x) => !dansLignes.has(x)), [], `${n} : page ${p.formulaire} : case absente des lignes`);
+    codes.push(...ici);
+  }
+  assert.equal(new Set(codes).size, codes.length, `${n} : code en double dans le modèle`);
+  assert.deepEqual(c.formulaires, pages.map((/** @type {any} */ p) => p.formulaire), `${n} : formulaires du modèle`);
+  assert.equal(c.nombre, codes.length, `${n} : ${c.nombre} cases écrites, ${codes.length} dans le modèle`);
+  assert.equal(c.empreinte, lettres(createHash('sha256').update([...codes].sort().join('\n')).digest('hex')), `${n} : empreinte des codes (case renommée ou remplacée ?)`);
+  assert.ok(texte(c.statut), `${n} : statut du millésime absent`);
+}
+
+/** lot e65-tva : liste de l'imprimé CA3 (config/ca3-cases.json), seulement pour une CA3 ; nombre, version et empreinte recomptés */
+function verifierCa3(/** @type {string} */ n, /** @type {any} */ d, /** @type {any} */ c) {
+  assert.equal(d.formulaire, 'CA3', `${n} : la liste des cases de la CA3 ne vaut que pour une CA3`);
+  const liste = lire(c.fichier);
+  assert.deepEqual(c.formulaires, [liste.imprime], `${n} : imprimé de la liste`);
+  assert.equal(c.nombre, liste.cases.length, `${n} : ${c.nombre} cases écrites, ${liste.cases.length} dans ${c.fichier}`);
+  assert.equal(c.version, liste.version, `${n} : version de la liste`);
+  const ids = liste.cases.map((/** @type {any} */ x) => `${x.ligne}|${x.colonne}|${x.code ?? ''}`).sort();
+  assert.equal(c.empreinte, lettres(createHash('sha256').update(ids.join('\n')).digest('hex')), `${n} : empreinte des cases (case renommée, code changé ?)`);
+  assert.ok(texte(c.statut), `${n} : statut du millésime absent`);
+}
+
 test('e65 : nombre de cases recompté depuis le fichier cité, sinon « à écrire » avec raison', () => {
   for (const d of M.declarations) {
     const n = `${d.entite}|${d.formulaire}`;
     const c = d.cases;
     assert.ok(c && typeof c === 'object', `${n} : cases absent`);
     if (c.fichier === undefined) {
+      assert.notEqual(d.formulaire, 'CA3', `${n} : la liste des cases de la CA3 existe (config/ca3-cases.json)`);
       assert.ok(texte(c.aEcrire), `${n} : ni fichier ni raison`);
       assert.equal(c.nombre, undefined, `${n} : nombre sans fichier source`);
       continue;
     }
-    assert.equal(c.fichier, 'config/liasse-cases.json', `${n} : seul fichier de cases admis aujourd'hui`);
-    assert.ok(['FCI', 'CHELSY'].includes(d.entite), `${n} : la liste des cases IS ne vaut pas pour ${d.entite}`);
+    if (c.fichier === 'config/liasse-2031.json') { verifier2031(n, d, c); continue; }
+    if (c.fichier === 'config/ca3-cases.json') { verifierCa3(n, d, c); continue; }
+    assert.notEqual(d.formulaire, 'CA3', `${n} : une CA3 cite config/ca3-cases.json`);
+    assert.equal(c.fichier, 'config/liasse-cases.json', `${n} : fichier de cases inconnu`);
+    assert.ok(['FCI', 'CHELSY'].includes(d.entite) || (d.entite === 'LMNP' && d.formulaire === '2033'), `${n} : la liste des cases IS ne vaut pas pour ${d.entite}`);
     const liste = lire(c.fichier);
     const attendus = d.formulaire === '2065' ? ['2065'] : [...new Set(liste.cases.map((/** @type {any} */ x) => x.formulaire))].filter((f) => f.startsWith(`${d.formulaire}-`));
     assert.deepEqual([...c.formulaires].sort(), attendus.sort(), `${n} : formulaires de la liste`);

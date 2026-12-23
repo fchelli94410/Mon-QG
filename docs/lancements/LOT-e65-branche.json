@@ -1,0 +1,104 @@
+{
+  "lot": "e65-branche",
+  "demande": [
+    "Enchaîne tout de suite sur ce qui manque pour la finir : la liste des cases LMNP, puis TVA, puis le branchement au robot (sans rallumer un robot suspendu : le fil sécurité donne le feu vert). Même méthode : cas listés et relus avant le code.",
+    "Branchement : d'accord de mon côté ; écris tout de suite au fil « Vérifier Chelsy 2025 » avec les lignes exactes à changer dans api/_compta_liasse_entite.js, et mets-vous d'accord sur qui le modifie. Prépare et fais relire le code sans attendre ; le feu vert du fil sécurité ne concerne que le passage du robot.",
+    "Ce lot : le contrôle de format (compta/faits/liasse-format.js › controleFormat) appelé par rangerLiasseEntite sur les cases calculées ; résultat rangé dans le jeu liasse-appli-<e>, rendu par op=liasseentite et écrit sur une ligne à part du robot ; aucun robot lancé ni rallumé par ce lot"
+  ],
+  "existant": "api/_compta_liasse_entite.js › rangerLiasseEntite (fil Chelsy) : casesEntite → jeu « liasse-appli-<e> » (contenu : cases, compteur, sources, version_code), appelé par api/compta.js op=liasseentite, lui-même appelé par compta/preuves/pieces-entite.mjs (robot « Journal de banque », ligne « liasse appli … »). chercherLiasseEntite juge la fraîcheur par les clés des jeux sources et version_code, pas par la clé du jeu. compta/faits/liasse-format.js › controleFormat({cases}, exercice) (lot e65-format, en recette) : { ok, erreur, total, absentes, sans_statut, hors_liste }, erreur si la liste du millésime exercice+1 n'existe pas. Cherché par grep « rangerLiasseEntite », « liasseentite », « liasse-appli ». tests/chelsy-c2-2b2-rangement.test.js:35-43 (fil Chelsy) compare exactement les clés du retour et n'admet que nombres et booléens ; :110 compare la ligne « liasse appli » en entier. compta/faits/liasse-entite.js:248-255 boucle sur LIASSE_CASES.cases : une case ajoutée à la liste est calculée d'office « à prouver ». config/inventaire.json : liasse-format.js « a-brancher » ; docs/INDEX-FICHIERS.md : « pas encore branché ». compta/preuves/charger.mjs › sansChiffre coupe à 160 caractères.",
+  "preuve_de_fin": "rangerLiasseEntite appelle controleFormat({ cases: r.cases }, an) une fois ; contenu.format = { ok, erreur, total, absentes, sans_statut, hors_liste } ; retour : format = texte (« ok », le texte de l'erreur, ou « incomplet : N absente(s), N sans statut, N hors liste », nombres avant toute liste), mis en texte par une fonction exportée texteFormat. Cases, statuts, compteur et impôt inchangés (test). Robot : ligne à part « liasse appli <E> <an> : format ok » ou ::warning:: « … format : <raison passée par sansChiffre> », écrite seulement si la réponse porte un champ format texte ; ligne existante et code de sortie inchangés. Tests : exercice 2025 sur le journal de test du fil Chelsy = ok ; exercice 2026 = erreur millésime 2027 nommée, jeu quand même rangé ; « incomplet » prouvé sur controleFormat seul (tests/liasse-format.test.js) et sur texteFormat ; réponse sans format = aucune ligne de format. tests/chelsy-c2-2b2-rangement.test.js : « format » ajouté aux clés attendues et sorti du contrôle de type, avec l'accord du fil Chelsy. config/inventaire.json : liasse-format.js passé à « moteur » ; INDEX-FICHIERS à jour. npm test à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Chelsy ou FCI, exercice 2025 : casesEntite rend les 360 cases avec un statut",
+      "attendu": "format ok, jeu rangé avec format.ok = true, ligne du robot « format ok »",
+      "piege": false,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Exercice 2026 demandé (entrée an=2026 du robot, ou 2026 ajouté à config/annees-jugees.json) : liste du millésime 2027 pas encore écrite",
+      "attendu": "format = « liste des cases du millésime 2027 pas encore écrite… », cases et statuts rangés comme avant, ::warning:: dans le robot, aucun échec du robot",
+      "piege": true,
+      "probabilite": "certain dès que 2026 sera jugé (aujourd'hui annees-jugees = [2025])"
+    },
+    {
+      "cas": "Exercice ancien (2024) relancé",
+      "attendu": "format = « pas de liste pour le millésime 2025… », le reste inchangé",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Journal absent ou plaquette non lue : casesEntite rend quand même toutes les cases en à prouver",
+      "attendu": "format ok (le format juge la présence et le statut, pas la preuve)",
+      "piege": true,
+      "probabilite": "moyen"
+    },
+    {
+      "cas": "Liste commune changée (case ajoutée) : casesEntite la calcule d'office « à prouver » (liasse-entite.js:248-255)",
+      "attendu": "format ok ; « incomplet » ne peut signaler qu'une régression de casesEntite (case oubliée, statut hors liste) : prouvé sur controleFormat seul",
+      "piege": true,
+      "probabilite": "faible"
+    },
+    {
+      "cas": "Premier passage après la mise en ligne : le contenu du jeu change, donc sa clé",
+      "attendu": "un seul jeu réécrit par entité et exercice, puis « inchangé » ; chercherLiasseEntite reste à jour (fraîcheur jugée par les sources et la version, pas par la clé)",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Réponse de op=liasseentite sans champ format (serveur pas encore reconstruit face à un robot à jour, ou réponse simulée des tests existants)",
+      "attendu": "aucune ligne de format écrite, jamais « format ok » ni « undefined » ; ligne « liasse appli » existante inchangée",
+      "piege": true,
+      "probabilite": "certain au premier passage si Vercel n'a pas encore construit"
+    },
+    {
+      "cas": "Test du fil Chelsy qui compare exactement les clés du retour (2b2-1)",
+      "attendu": "« format » ajouté aux clés attendues et sorti du contrôle de type (texte), avec l'accord du fil Chelsy ; aucune autre ligne de ce test changée",
+      "piege": true,
+      "probabilite": "certain"
+    },
+    {
+      "cas": "Robot « Journal de banque » suspendu par le fil sécurité",
+      "attendu": "ce lot ne lance ni ne rallume aucun robot ; l'effet n'arrive qu'au prochain passage autorisé",
+      "piege": true,
+      "probabilite": "moyen"
+    },
+    {
+      "cas": "Dépôt public, lu par tous",
+      "attendu": "aucun nom, montant ni numéro dans le code, les tests ou la ligne du robot : codes de cases et nombres seulement",
+      "piege": false,
+      "probabilite": "certain"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "cases calculées qui ne sont pas un objet : controleFormat rend « liasse produite illisible », rangé et écrit en ::warning:: ; le jeu est rangé comme avant",
+    "service_sature": "base des faits saturée : comportement inchangé de rangerLiasseEntite (exception, robot en ::error:: et code 1, comme aujourd'hui) ; le contrôle de format n'appelle rien",
+    "donnee_absente": "liste du millésime absente : format = erreur nommée, jamais « ok »"
+  },
+  "avis_avant_code": {
+    "relecteur": "a463ef8f17930ccb8 (agent sonnet indépendant, 2e avis ; 1er a084b37643240435d : non, corrigé)",
+    "verdict": "pro",
+    "avis": "Les cas et les pannes couvrent les situations réalistes (2025 ok, millésime absent, réponse sans format, premier passage, test des clés du fil Chelsy) ; seule la panne « cases illisibles » est théorique, et l'accord du fil Chelsy reste à obtenir avant de coder. FAIBLE à régler en codant : texteFormat teste l'erreur avant les listes."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot e65-format (controleFormat) en recette ; origin/recette fusionnée (c5eea46, avec liasse-entite-16 du fil Chelsy) ; ce lot part de ce commit"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Fil « Vérifier Chelsy 2025 », 22/12 23 h 49 UTC : aucun lot en cours sur api/_compta_liasse_entite.js, « fais tes 3 ajouts dans ton lot, je n'y touche pas », fusionner origin/recette avant (fait). Le test 2b2-1 et la ligne du robot (pieces-entite.mjs) sont signalés à ce fil dans le même lot."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée nouvelle : contrôle des cases déjà calculées"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Un champ ajouté au jeu et au retour ; un jeu réécrit au premier passage ; aucun statut ni montant changé"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; le jeu suivant se range sans le champ"
+    }
+  }
+}

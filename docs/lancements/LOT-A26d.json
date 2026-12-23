@@ -1,0 +1,141 @@
+{
+  "lot": "A26d",
+  "demande": [
+    "Action 26, case 218 (loyers) : les loyers du bureau payés au loueur par les deux sociétés (règles loyer-fci et loyer-chelsy de config/classement.json, 20 lignes de banque 2025, type lmnp, crédit) restent « à prouver » : aucune pièce LMNP n'est reliée. Règle 4 (consigne n° 11 de l'utilisateur) : document ET banque ; le document peut être un contrat ou une attestation.",
+    "Une ligne lmnp de crédit classée par une règle liée dans la config à un contrat (lien explicite : règle → entité → entrée de documents de config/classement-entites.json ; lien absent ou inconnu = a-prouver) reçoit le verdict « reliee » quand le jeu actif « documents-<entité>-<entrée> » de l'exercice est complet (version du lecteur courante, aucun « à prouver », aucun manquant ni non lu) et qu'un seul contrat la couvre : montant de la ligne = loyer mensuel imprimé, date de la ligne à partir de la date d'effet (et avant la fin si imprimée), payeur du libellé = bénéficiaire imprimé. Le document est celui que l'entité a déjà rangé (même fait, jamais une 2e lecture). Une pièce déjà reliée à la ligne (liens) passe avant : son verdict reste.",
+    "Partie de cette demande : la société Chelsy, dont l'avenant de convention est déjà lu en faits (compta/faits/convention-loyer.js, lot C2-2c7). La société FCI suit dès qu'un fait de son attestation ou avenant existe (fil FCI interrogé) ; sans fait, ses lignes restent « à prouver » avec la raison « contrat de loyer non rangé en faits ».",
+    "La liasse ne demande plus la quote-part du bien pour une ligne rapprochée d'un compte de PRODUIT (classe 7) : la quote-part répartit les CHARGES d'un local à usage mixte (CGI art. 39-1 : charges déduites si exposées pour l'exploitation) ; tous les produits de l'exploitation entrent dans le bénéfice (CGI art. 38-1 : « résultats d'ensemble des opérations de toute nature »). Le choix se fait par le compte 7xx, jamais par le sens crédit (un remboursement de charge garde la quote-part).",
+    "Montant du contrat lu par OCR (scan) : la ligne prouvée porte montant_ocr = true (la liasse la laisse « à prouver », règle du lot A26c), sauf si l'empreinte du PDF figure dans une liste « montant_vu » de l'entrée de config, notée après lecture du montant à l'image avec sa date (même principe que « signes ») ; aucun montant écrit dans la config."
+  ],
+  "existant": "Cherché (branche claude/a26c 76a28c55) : config/classement.json règles loyer-fci, loyer-chelsy (crédit, lmnp, 706300, bien saint-maurice) ; compta/faits/convention-loyer.js (lireConventionLoyer, faitsConventionLoyer, lectureConventionLoyer ; référence C[I1]+6 chiffres, contrôle de signature par empreinte en config) ; config/classement-entites.json CHELSY › documents › loyer (dossier 221 - Juridique, signes) ; api/_compta_base.js:404 recalculerLiens → jugerLignes(lignes, liens, pieces) ; compta/preuves/verdicts.js (TYPES_JUGES piece, lmnp ; lot A26c) ; compta/preuves/liasse.js:149-153 (quote-part sur toute ligne rapprochée). Mesure avant code : base-liasse:2025 case 218, 20 causes « verdict absent » (10 + 10 lignes, deux montants mensuels), bien saint-maurice = bien à quote-part. Meubles du bureau en 2025 : à prouver (l'utilisateur ne s'en souvient pas, aucune facture ni inventaire) ; ce lot ne juge pas le caractère meublé (BIC) : il prouve seulement l'encaissement contre le contrat.",
+  "preuve_de_fin": "Tests rouges puis verts (tests/compta-lotA26d.test.js, montants inventés en centimes) ; tests verdicts et liasse relancés ; npm test sans autre échec que les 3 connus hors lot ; en ligne, après un passage du robot Classement autorisé : les 10 lignes loyer-chelsy de base-verdicts:2025 en « reliee » avec la pièce du contrat, les 10 loyer-fci en « a-prouver » avec la raison écrite, et la case 218 sans cause « verdict absent » pour ces lignes.",
+  "cas_reels": [
+    {
+      "cas": "Loyer mensuel de la société, montant = loyer imprimé, date après l'effet, payeur = bénéficiaire",
+      "attendu": "reliee, pièce = le document du contrat",
+      "piege": false
+    },
+    {
+      "cas": "Même montant payé par l'autre société (payeur différent du bénéficiaire imprimé)",
+      "attendu": "a-prouver « payeur différent du bénéficiaire du contrat »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne d'un montant différent du loyer (rattrapage de deux mois en un virement, frais en plus)",
+      "attendu": "a-prouver « montant différent du loyer mensuel du contrat » (jamais une somme de mois devinée)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne datée avant la date d'effet du contrat",
+      "attendu": "a-prouver « hors de la période du contrat »",
+      "piege": true
+    },
+    {
+      "cas": "Deux contrats rangés pour la même société qui couvrent la date (avenant plus récent)",
+      "attendu": "a-prouver « plusieurs contrats couvrent la date » (aucun choix deviné)",
+      "piege": true
+    },
+    {
+      "cas": "Contrat lu avec un « à prouver » (signature non vue, référence ou bénéficiaire différent)",
+      "attendu": "ne prouve rien : a-prouver avec la raison du document",
+      "piege": true
+    },
+    {
+      "cas": "Contrat absent des faits (FCI tant que son document n'est pas rangé)",
+      "attendu": "a-prouver « contrat de loyer non rangé en faits »",
+      "piege": false
+    },
+    {
+      "cas": "Ligne de recette rapprochée d'un bien à quote-part avec pièce reliée et montant vérifié",
+      "attendu": "prouvée (plus de quote-part demandée sur une recette)",
+      "piege": false
+    },
+    {
+      "cas": "Ligne de charge rapprochée d'un bien à quote-part",
+      "attendu": "inchangé : a-prouver « quote-part du bien non prouvée »",
+      "piege": false
+    },
+    {
+      "cas": "Règle de classement sans déclaration « contrat » (autres loyers, plateformes)",
+      "attendu": "inchangé : verdict par les liens des pièces",
+      "piege": false
+    },
+    {
+      "cas": "Deux lignes de crédit du même mois au loyer exact (doublon ou rattrapage)",
+      "attendu": "les deux a-prouver « plusieurs loyers le même mois » (aucun choix de la 2e)",
+      "piege": true
+    },
+    {
+      "cas": "Virement de loyer reçu puis rejeté (débit inverse, même montant, même payeur, dans les 31 jours)",
+      "attendu": "la ligne de crédit a-prouver « loyer repris par un débit inverse » ; test dédié (les contreparties actuelles ignorent les virements)",
+      "piege": true
+    },
+    {
+      "cas": "Mois sans aucun virement",
+      "attendu": "rien à prouver côté banque (aucune ligne) ; aucun loyer inventé",
+      "piege": false
+    },
+    {
+      "cas": "Avenant plus récent rangé, illisible ou non signé, qui touche l'exercice",
+      "attendu": "jeu documents incomplet → toutes les lignes a-prouver (l'ancien ne prouve plus)",
+      "piege": true
+    },
+    {
+      "cas": "Faits d'une ancienne version du lecteur ou jeu d'un autre exercice",
+      "attendu": "a-prouver « jeu du contrat absent ou périmé »",
+      "piege": true
+    },
+    {
+      "cas": "Contrat lu par OCR sans « montant_vu » pour son empreinte",
+      "attendu": "reliee avec montant_ocr true → liasse a-prouver « montant non vérifié sur son texte »",
+      "piege": true
+    },
+    {
+      "cas": "Ligne déjà reliée à une pièce perso ou d'un autre domaine",
+      "attendu": "verdict des liens gardé (perso) ; le contrat ne la change pas",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement de charge au crédit d'un compte de charge d'un bien à quote-part",
+      "attendu": "quote-part toujours demandée",
+      "piege": true
+    },
+    {
+      "cas": "Loyer TTC imprimé, ligne de banque au même montant",
+      "attendu": "égalité exigée au centime sur le montant imprimé ; aucune conversion HT/TTC",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "contrat illisible ou mal lu (fait manquant, plusieurs valeurs) : le lecteur existant le met à prouver ; la ligne reste a-prouver avec cette raison",
+    "service_sature": "sans objet : fonction pure dans recalculerLiens ; une seule lecture de plus en base (faits du contrat déjà rangés), aucun appel réseau nouveau",
+    "donnee_absente": "jeu documents de l'entrée absent, incomplet, d'une autre version, ou base illisible : a-prouver avec la raison, jamais un verdict reliee par défaut"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "mesure avant code dans base-liasse:2025 (20 causes) écrite dans l'existant"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "verdicts.js et liasse.js : lots A26c et AOUV seulement, sur cette branche ; convention-loyer.js lu, pas modifié"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-banque:2025, base-liasse:2025 lus en lecture seule ; faits convention-loyer rangés par le robot Journal de banque"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "empreinte des verdicts change (version verdicts-4) → jeu classement recalculé ; liasse : VERSION_LIASSE et juge IS montés avec l'empreinte"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; verdicts-3 revient au passage suivant du robot, les lignes repassent a-prouver"
+    }
+  },
+  "avis_avant_code": {
+    "relecteur": "aee6484cb47ab163d",
+    "verdict": "pro",
+    "avis": "2e relecture (1re a704aebe53abd39bc : non, 3 GRAVE). GRAVE 1 virement rejeté : réglé (cas et test dédié). GRAVE 2 montant OCR : réglé (montant_ocr true sauf empreinte dans montant_vu). GRAVE 3 jeu complet et à jour : réglé. MOYEN lien explicite, deux lignes le même mois, pièce déjà reliée, quote-part par compte 7xx et texte fiscal : réglés. Pas de GRAVE nouveau. À surveiller : rejet dont le libellé ne nomme pas le payeur = à prouver ; montant_ocr false seulement si l'origine texte est lue ; avenant mal nommé invisible (motif sans listerTout)."
+  }
+}

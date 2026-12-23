@@ -1,8 +1,7 @@
-// Tests des règles pures : quand une tâche et une attente sont-elles liées ? la mémoire « en vol » expire-t-elle ?
+// Tests des règles pures : quand une tâche et une attente sont-elles liées ?
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lies, effetsItem, effetsRelance, appliquerEffets } from '../public/dominos.js';
-import { creerJournal, VIE_CONFIRME, VIE_EN_VOL } from '../public/etat.js';
 
 const T = (title, o = {}) => ({ id: 't' + title.length, title, type: 'Tâche', archived: false, ...o });
 const R = (contact, dossier = 'Devis', o = {}) => ({ id: 'r1', contact, dossier, statut: 'En attente', ...o });
@@ -70,35 +69,6 @@ test('appliquerEffets : relance remise à plus tard sort des échéances mais re
   assert.equal(etat.home.relances.toutes.length, 1);
 });
 
-test('mémoire en vol : expire 45 s après confirmation, 2 min au plus sans confirmation', () => {
-  let t = 1000, stock = {};
-  const J = creerJournal(() => stock, (v) => { stock = v; }, () => t);
-  J.noter('i', 'a', { archived: true });
-  J.noter('i', 'b', { archived: true }); J.confirmer('i', 'b');
-  t += VIE_CONFIRME + 1; J.purger();
-  assert.deepEqual(J.entrees().map((e) => e.id), ['a']);
-  t += VIE_EN_VOL; J.purger();
-  assert.equal(J.taille(), 0);
-});
-
-test('mémoire en vol : survit à la fermeture de l’appli (relue au démarrage)', () => {
-  let stock = {};
-  const J1 = creerJournal(() => stock, (v) => { stock = JSON.parse(JSON.stringify(v)); });
-  J1.noter('i', 'a', { archived: true });
-  const J2 = creerJournal(() => stock, () => {});
-  const S = { items: [{ id: 'a', archived: false }] };
-  J2.appliquer(S, '2026-11-10');
-  assert.equal(S.items[0].archived, true);
-});
-
-test('mémoire en vol : mémoire du téléphone pleine ou cassée -> l’appli continue', () => {
-  const J = creerJournal(() => { throw new Error('cassé'); }, () => { throw new Error('plein'); });
-  J.noter('i', 'a', { archived: true });
-  const S = { items: [{ id: 'a', archived: false }] };
-  J.appliquer(S, '2026-11-10');
-  assert.equal(S.items[0].archived, true);
-});
-
 test('relecture : actions de Franck sur la même personne ne sont PAS des attentes', () => {
   assert.equal(lies(T('Signer le devis Dupont'), R('Dupont')), false);
   assert.equal(lies(T('Répondre à Dupont'), R('Dupont')), false);
@@ -122,16 +92,4 @@ test('relecture : compteur Relances juste quand il y a plus de 8 échéances', (
   appliquerEffets(etat, [{ k: 'relance', id: 'r1', set: { statut: 'Clos' } }]);
   assert.equal(etat.home.relances.nb_dues, 10);
   assert.equal(etat.home.relances.attente, 4);
-});
-
-test('relecture : un échec n’efface que ses propres changements', () => {
-  let stock = {};
-  const J = creerJournal(() => stock, (v) => { stock = v; });
-  J.noter('i', 'a', { archived: true }); J.confirmer('i', 'a');
-  J.noter('i', 'a', { date: { start: '2026-12-01' } });
-  J.retirer('i', 'a', ['date']);
-  const S = { items: [{ id: 'a', archived: false, date: null }] };
-  J.appliquer(S, '2026-11-10');
-  assert.equal(S.items[0].archived, true, 'la coche précédente reste protégée');
-  assert.equal(S.items[0].date, null);
 });

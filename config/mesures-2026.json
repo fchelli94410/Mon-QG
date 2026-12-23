@@ -131,7 +131,16 @@
         "liasse-lmnp-2026"
       ],
       "cases": {
-        "aEcrire": "aucune liste de cases 2026 en config : config/liasse-2031.json est un modèle d'imprimé du millésime 2025"
+        "fichier": "config/liasse-2031.json",
+        "modele": "2025",
+        "formulaires": [
+          "2031",
+          "2031-BIS",
+          "2031-BIS-SUITE"
+        ],
+        "nombre": 96,
+        "empreinte": "monoggjgmlikfpdnaidefacnieojnlgbbpakigejgggnmeojcdknhmdifkdmcgbp",
+        "statut": "tableau « cases » du modèle de l'imprimé de l'exercice 2025 (identification et coches comprises, chaque colonne une case, liste que sort f2031.js) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; cadre E et section 8 (sociétés de personnes) imprimés mais sans objet pour un loueur individuel"
       }
     },
     {
@@ -145,7 +154,17 @@
         "liasse-lmnp-2026"
       ],
       "cases": {
-        "aEcrire": "la liste config/liasse-cases.json est celle de la liasse IS ; la 2033 du LMNP n'a pas encore sa liste de cases"
+        "fichier": "config/liasse-cases.json",
+        "formulaires": [
+          "2033-A",
+          "2033-B",
+          "2033-C",
+          "2033-D",
+          "2033-E"
+        ],
+        "nombre": 337,
+        "version": "liasse-cases-2026-v4",
+        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste comme pour l'IS"
       }
     },
     {
@@ -217,7 +236,14 @@
         "tva-fci-2027"
       ],
       "cases": {
-        "aEcrire": "pas de liste de cases de la CA3 en config"
+        "fichier": "config/ca3-cases.json",
+        "formulaires": [
+          "3310-CA3-SD"
+        ],
+        "nombre": 136,
+        "version": "ca3-cases-2026-v1",
+        "empreinte": "nlpjhhaiclecebdabobdcjkfncgakoapolliklionkafdhionbllimafaidgimdo",
+        "statut": "imprimé 3310-CA3-SD de 2026 (lu le 23/12/2026) ; à revérifier à la parution de l'imprimé 2027 ; lignes DOM, Corse, produits pétroliers, accise sur les énergies et groupe gardées (même imprimé pour tous), vides pour l'entité"
       },
       "periode2026": "CA3 des trimestres 1 à 3 de 2026, dues en 2026, hors calendrier 2027 : non suivies par cette liste ; la ligne tva-fci-2027 couvre le dernier trimestre 2026"
     },
@@ -333,7 +359,14 @@
       "sourceDit": "Page du 03/04/2024 : service « déclarer la TVA et les taxes assimilées » de l'espace professionnel en EFI (le numéro CA3 n'y est pas écrit)",
       "echeances": [],
       "cases": {
-        "aEcrire": "pas de liste de cases de la CA3 en config"
+        "fichier": "config/ca3-cases.json",
+        "formulaires": [
+          "3310-CA3-SD"
+        ],
+        "nombre": 136,
+        "version": "ca3-cases-2026-v1",
+        "empreinte": "nlpjhhaiclecebdabobdcjkfncgakoapolliklionkafdhionbllimafaidgimdo",
+        "statut": "imprimé 3310-CA3-SD de 2026 (lu le 23/12/2026) ; à revérifier à la parution de l'imprimé 2027 ; lignes DOM, Corse, produits pétroliers, accise sur les énergies et groupe gardées (même imprimé pour tous), vides pour l'entité"
       },
       "sansEcheance": "Chelsy non assujettie à la TVA selon le calendrier (tva-chelsy-2027 « à confirmer », formulaire CA3 du calendrier sans ligne Chelsy)",
       "raison": "assujettissement de Chelsy à la TVA à confirmer au SIE",

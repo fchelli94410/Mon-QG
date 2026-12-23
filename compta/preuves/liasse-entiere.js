@@ -48,7 +48,8 @@ export function comptesDuFec(fec, an, journauxOuverture) {
 export function sansEcriture(comptesFec, prefixes) {
   return !Object.entries(comptesFec).some(([num, c]) => (c.lignes || c.debit || c.credit) && prefixes.some((p) => String(num).startsWith(String(p))));
 }
-const SANS_ECRITURE = { cause: 'aucune écriture de l’exercice ni à-nouveau dans le FEC sur les comptes de cette case : 0 à l’ouverture (à-nouveaux = bilan de l’an dernier déposé, PCG art. 112-2 ; colonne N-1 lue à 0 pour le passif) et 0 à la clôture' };
+// lot A22a (action 22) : le 0 « sans écriture » ne vient que du FEC du cabinet : « lu-cabinet », jamais « prouvee » (règles 4 et 5 de REFERENCE.md)
+const SANS_ECRITURE = { cause: '0 lu au FEC du cabinet seulement (aucune écriture de l’exercice ni à-nouveau sur les comptes de cette case ; ouverture = bilan de l’an dernier déposé, PCG art. 112-2) : aucune source indépendante (relevés, pièces, papiers du gérant) ne dit 0' };
 // totaux du bilan : composantes (une composante absente des règles compte comme touchée)
 const TOTAUX_A = /** @type {Record<string, string[]>} */ ({ '044': ['010', '014', '028', '040'], '048': ['012', '016', '030', '042'],
   '096': ['050', '060', '064', '068', '072', '092', '080', '084'], '098': ['052', '062', '066', '070', '074', '094', '082', '086'],
@@ -58,7 +59,7 @@ TOTAUX_A['180'] = [...TOTAUX_A['142'], '154', ...TOTAUX_A['176']];
 
 /**
  * @param {{ an: number, fec: any[], journauxOuverture: string[], regles: any, b: any,
- *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], precN1?: any, prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any> } | null }} e
+ *   pages: Record<string, string>|null, prec39c: string|null, accuseOk: boolean, plusRecentes?: string[], precN1?: any, prets?: { prets: any[], tableaux: any[], lus: Record<string, any>, quotesParts: Record<string, any>, horsBilan?: any, choix?: any } | null }} e
  *   b = résultat de liasse2033B (cases et etat39c) ; pages = textes des pages du juge ('2033-A', '2033-C', '2033-D', '39C') ;
  *   prec39c = page 39 C de la plaquette de l'an dernier (null = non lue) ; precN1 = plaquette de l'an dernier rangée (base-juge-liasse-prec, null = non rangée) ; prets (lot 30) = config des prêts et tableaux lus (case 156)
  */
@@ -129,7 +130,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   for (const [k, cab] of Object.entries(A)) {
     if (!/^\d{3}$/.test(k)) continue;
     const vide = preuveOk && cab === 0 && intacte(k);
-    const st = [vide ? 'prouvee' : 'a-prouver'], cs = [vide ? SANS_ECRITURE : aNouveaux];
+    const st = [vide ? 'lu-cabinet' : 'a-prouver'], cs = [vide ? SANS_ECRITURE : aNouveaux];
     if (k === '136' && B['310']) { st.push(B['310'].statut); if (k in pa && B['310'].juge !== null && pa[k] !== B['310'].juge) { st.push('controle-different'); cs.push({ cause: 'résultat du bilan (136) ≠ résultat du compte de résultat (310) lus' }); } }
     if (k === '156') {
       // lot 30 : capital restant dû lu sur chaque tableau de prêt contre le solde de ses comptes 164 (le pire statut gagne)
@@ -144,8 +145,8 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   }
   for (const k of CODES_RENVOIS.filter((x) => x !== '182')) {
     // action 27 : dettes à plus d'un an lues sur les tableaux de prêt ; prouvée seulement si tout est lu et égal à la case déposée
-    const d = k === '195' && prets ? dettesPlusUnAn({ an, ...prets, soldes }) : null, lu195 = '195' in jR.cases ? jR.cases['195'] : null;
-    const st = d ? d.prets.map((x) => x.statut) : ['lu-cabinet'], cs = /** @type {any[]} */ (d ? [...d.prets] : [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }]);
+    const d = k === '195' && prets ? dettesPlusUnAn({ an, ...prets, soldes, case156: jP.illisibles.includes('156') ? null : jP.cases['156'] ?? null, fecComplet: preuveOk }) : null, lu195 = '195' in jR.cases ? jR.cases['195'] : null;
+    const st = d ? d.prets.map((x) => x.statut).filter((x) => x !== 'hors-bilan') : ['lu-cabinet'], cs = /** @type {any[]} */ (d ? [...d.prets] : [{ cause: 'renvoi non calculé depuis le FEC (échéancier ou détail non rangé)' }]);
     let det = {};
     if (d) {
       const ecart = lu195 === null ? null : lu195 - Math.round(d.total_lu / 100), ok = d.total !== null && preuveOk;
@@ -181,7 +182,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   /** @type {Record<string, string>} */ const finalDebut = {};
   for (const [k, cab] of Object.entries(C)) {
     const vide = preuveOk && cab === 0 && videsC.has(k) && rangeeNulle(jC, RANGEES_2033C, k);
-    const st = [vide ? 'prouvee' : 'lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
+    const st = ['lu-cabinet'], cs = [vide ? SANS_ECRITURE : tableau];
     const o = k in n1.debuts ? jugerOuvertureN1({ debut: k in c && !jC.illisibles.includes(k) ? c[k] : cab, ouverture: cab, finN1: n1.fins[k] ?? null, raisonN1: n1.raison(k), raisonFec, statut: st[0] }) : null;
     if (o) { st[0] = o.statut; if (o.cause) cs.unshift(o.cause); st.push(...(RANGEES_DES_TOTAUX[k] || []).map((x) => finalDebut[x] || 'a-prouver')); }
     const lien = /** @type {Record<string, [string, number|null|undefined]>} */ ({ 572: ['254', B['254'] && B['254'].juge], 496: ['044', a['044']], 576: ['048', a['048']] })[k];
@@ -198,7 +199,7 @@ export function liasseEntiere({ an, fec, journauxOuverture, regles, b, pages, pr
   if (rangsD.length && rangsD.every((x) => x.vide) && !touches.some((n) => /^(14|15|29|39|49|59)/.test(n))) ['680', '682', '684', '686'].forEach((k) => videsD.add(k));
   for (const k of RANGEES_2033D.flat()) {
     const cab = r.d[k] ?? 0, vide = preuveOk && cab === 0 && videsD.has(k) && rangeeNulle(jD, RANGEES_2033D, k);
-    ajouter('2033-D', k, cab, jD, [vide ? 'prouvee' : 'lu-cabinet'], [vide ? SANS_ECRITURE : { cause: 'provisions du FEC (comptes 14, 15, 29, 39, 49, 59) ; déficits reportables : régime IR, hors liasse (2042 C PRO)' }]);
+    ajouter('2033-D', k, cab, jD, ['lu-cabinet'], [vide ? SANS_ECRITURE : { cause: 'provisions du FEC (comptes 14, 15, 29, 39, 49, 59) ; déficits reportables : régime IR, hors liasse (2042 C PRO)' }]);
   }
 
   // ---- état de suivi 39 C ----

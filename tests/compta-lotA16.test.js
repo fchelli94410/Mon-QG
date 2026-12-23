@@ -59,7 +59,7 @@ test('2. dépense reliée dont une pièce n\'a qu\'un montant lu par OCR : reste
   assert.equal(jugerLignes([L], [lien], [{ ...P, montant_verifie: false, montant_ocr: true }]).verdicts[0].montant_ocr, true);
   const ok = jugerLignes([L], [lien], [{ ...P, montant_verifie: true }]).verdicts[0];
   assert.equal(ok.montant_ocr, false); assert.deepEqual(ok.biens, ['biena']); assert.deepEqual(ok.domaines, ['lmnp']);
-  assert.equal(VERSION_VERDICTS, 'verdicts-3');
+  assert.equal(VERSION_VERDICTS, 'verdicts-4');
 });
 
 test('3. achat et remboursement au même montant, tous deux annule et pièce attendue : deux lignes annulee, aucun repli, net nul', () => {

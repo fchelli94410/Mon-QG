@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { jouer, yml } from './aide-robots.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { alerte, retabli } from '../api/_garde.js';
@@ -15,30 +16,7 @@ import { tailleBase } from '../api/_taille_base.js';
 import { modeDe } from '../robots/pieces-lent.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname;
-const yml = (/** @type {string} */ f) => readFileSync(`${RACINE}.github/workflows/${f}.yml`, 'utf8');
 const ROBOTS = ['bilan-nuit', 'controles-nuit', 'maintenance', 'memoire', 'pieces', 'sauvegarde', 'surveillance', 'tri-claude', 'tri-mails'];
-
-/** Joue une étape avec de faux curl, sleep et date. `reponses` : une ligne « code HTTP, sortie de curl, corps » par appel à Mon QG (la
- * dernière est répétée). @param {string} robot @param {string} nom @param {{ reponses?: [number, number, string][], copie?: boolean, env?: Record<string, string> }} o */
-function jouer(robot, nom, { reponses = [[200, 0, '{"ok":true}']], copie = true, env = {} } = {}) {
-  const y = yml(robot), i = y.indexOf('- name: ' + nom); assert.ok(i > 0, nom);
-  const bloc = y.slice(i), lignes = bloc.slice(bloc.indexOf('run: |\n') + 7).split('\n');
-  const fin = lignes.findIndex((l) => l && !l.startsWith('          '));
-  const script = lignes.slice(0, fin < 0 ? undefined : fin).map((l) => l.slice(10)).join('\n').replace(/\$\{\{[^}]*\}\}/g, 'valeur');
-  const d = mkdtempSync(join(tmpdir(), 'reprise-')); mkdirSync(join(d, 'bin')); mkdirSync(join(d, 'scripts'));
-  if (copie) cpSync(`${RACINE}scripts/lire-qg.sh`, join(d, 'scripts/lire-qg.sh'));
-  reponses.forEach(([c, s, t], n) => writeFileSync(join(d, `r${n + 1}`), `${c}\n${s}\n${t}`));
-  const outil = (/** @type {string} */ n, /** @type {string} */ c) => { writeFileSync(join(d, 'bin', n), '#!/usr/bin/env bash\n' + c); chmodSync(join(d, 'bin', n), 0o755); };
-  outil('sleep', ':\n');
-  outil('curl', `F=''; P=("$@"); for ((k=0;k<$#;k++)); do [ "\${P[$k]}" = -o ] && F="\${P[$((k+1))]}"; done
-sortir() { if [ -n "$F" ]; then echo -n "$1" > "$F"; echo -n "$2"; else echo -n "$1"; fi; }
-case "$*" in *"https://jeton"*) sortir '{"value":"jeton-valable"}' 200; exit 0;; esac
-echo "$*" >> ${d}/vus; N=$(grep -c . ${d}/vus); [ -f ${d}/r$N ] || N=${reponses.length}
-C=$(sed -n 1p ${d}/r$N); S=$(sed -n 2p ${d}/r$N); sortir "$(tail -n +3 ${d}/r$N)" "$C"; exit "$S"\n`);
-  const r = spawnSync('bash', ['-e', '-c', script], { cwd: d, encoding: 'utf8', env: { ...process.env, PATH: `${d}/bin:${process.env.PATH}`, LIRE_PAUSE: '0', GITHUB_OUTPUT: join(d, 'sortie'), RUNNER_TEMP: d, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x', LIEN: 'lien', ROBOT: 'Robot', ...env } });
-  const lu = (/** @type {string} */ f) => { try { return readFileSync(join(d, f), 'utf8'); } catch { return ''; } };
-  return { code: r.status, texte: r.stdout + r.stderr, sortie: lu('sortie').trim(), vus: lu('vus').split('\n').filter(Boolean) };
-}
 
 test('un seul fichier : dans ces robots, aucun appel direct de Mon QG, sauf le secours des étapes d’alerte', () => {
   for (const f of ROBOTS) {
@@ -132,13 +110,13 @@ test('bilan de nuit : 503 une fois parti = rouge, pas de seconde notification ; 
   r = jouer('bilan-nuit', N, { reponses: [[0, 7, ''], [200, 0, B]] }); assert.deepEqual([r.code, r.vus.length], [0, 2], r.texte);
 });
 
-test('contrôles : « ok: false » lisible reste rouge avec sa raison, sans second essai ; 500 puis bon = vert ; raison du 500 gardée', () => {
+test('contrôles : « ok: false » lisible reste rouge avec sa raison, sans second essai ; 500 puis bon = vert ; code du 500 dit, jamais son message', () => {
   const C = 'Contrôle de bout en bout';
-  let r = jouer('controles-nuit', C, { reponses: [[200, 0, '{"ok":false,"controles":[],"rates":["écran jour"]}'], [200, 0, '{"ok":true,"controles":[]}']] });
-  assert.deepEqual([r.code, r.vus.length], [1, 1]); assert.match(r.texte, /écran jour/);
-  r = jouer('controles-nuit', C, { reponses: [[500, 0, '{"ok":true}'], [200, 0, '{"ok":true,"controles":[]}']] }); assert.deepEqual([r.code, r.vus.length], [0, 2], r.texte);
+  let r = jouer('controles-nuit', C, { reponses: [[200, 0, '{"ok":false,"controles":[{"nom":"écran jour","ok":false,"ms":12,"erreur":"mot privé"}],"rates":["écran jour : mot privé"]}'], [200, 0, '{"ok":true,"controles":[{"nom":"OneDrive","ok":true,"ms":5}]}']] });
+  assert.deepEqual([r.code, r.vus.length], [1, 1]); assert.match(r.texte, /écran jour : RATÉ cause non affichée ici \(12 ms\)/); assert.match(r.texte, /1 étape\(s\) ratée\(s\)/); assert.doesNotMatch(r.texte, /mot privé/, '22/12 (journaux-filtre-2) : journal public');
+  r = jouer('controles-nuit', C, { reponses: [[500, 0, '{"ok":true}'], [200, 0, '{"ok":true,"controles":[{"nom":"OneDrive","ok":true,"ms":5}]}']] }); assert.deepEqual([r.code, r.vus.length], [0, 2], r.texte);
   r = jouer('controles-nuit', 'Contrôle du contrôle', { reponses: [[500, 0, '{"message":"base muette"}']] });
-  assert.equal(r.code, 1); assert.match(r.texte, /en échec : .*HTTP 500.*base muette/); assert.doesNotMatch(r.texte, /jeton-valable/);
+  assert.equal(r.code, 1); assert.match(r.texte, /en échec : .*HTTP 500.*cause non affichée ici/); assert.doesNotMatch(r.texte, /base muette/, '22/12 : jamais le message du serveur'); assert.doesNotMatch(r.texte, /jeton-valable/);
 });
 
 const ALERTES = /** @type {[string, string, Record<string, string>?][]} */ ([['bilan-nuit', "Alerte rouge à l'écran si le bilan a échoué"], ['tri-mails', 'Prévenir si le tri a échoué'], ['memoire', 'Prévenir l’utilisateur si la mémoire a échoué'], ['surveillance', 'Prévenir l’utilisateur'], ['controles-nuit', "Alerte rouge à l'écran si un job a échoué", { RESULTATS: 'failure' }]]);

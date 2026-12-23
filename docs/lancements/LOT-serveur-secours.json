@@ -1,0 +1,139 @@
+{
+  "lot": "serveur-secours",
+  "demande": [
+    "Solution gratuite qui tient même si Vercel coupe : la même appli peut démarrer ailleurs (hébergeur gratuit ou PC), avec un seul petit serveur",
+    "Les robots compta (Journal, Classement) peuvent appeler cette autre adresse par un seul réglage du dépôt, sans changer de code",
+    "Aucun compte ouvert, aucune clé copiée, rien ne change sur Vercel tant que le réglage n'existe pas"
+  ],
+  "existant": "L'appli = public/ + api/*.js, avec les réécritures et en-têtes de vercel.json. Essai du 22/12 (sans données) : un serveur Node de 30 lignes répond 200 aux écrans et 401 aux accès fermés. MONQG_URL est déjà lu par api/_direct.js, api/_outlookpc.js, compta/preuves/charger.mjs et compta/garde/garde.mjs ; l'adresse est écrite en dur dans api/_ms.js, api/_oauth.js et api/home.js (siri). Aucun serveur dans le dépôt. Le serveur va dans scripts/serveur-secours.mjs (dossier déjà contrôlé, sans effet sur Vercel)",
+  "preuve_de_fin": "Tests : le serveur démarre sur un dépôt sans clé, sert chaque page de vercel.json (200), refuse les accès fermés (401), ne sert jamais un fichier hors de public ni un module api/_*.js ni l'horaire privé ; l'adresse suit MONQG_URL et reste celle d'aujourd'hui sans réglage ; mémoire mesurée",
+  "cas_reels": [
+    {
+      "cas": "Ouvrir /, /jour, /lmnp, /papiers-a-valider et chaque réécriture de vercel.json",
+      "attendu": "200, même fichier et mêmes en-têtes de sécurité que Vercel",
+      "piege": false
+    },
+    {
+      "cas": "Réécriture vers une fonction avec paramètre (/api/lmnp vers /api/home?op=lmnp), paramètres de l'appel gardés",
+      "attendu": "op et paramètres d'origine reçus par la fonction",
+      "piege": true
+    },
+    {
+      "cas": "Adresses /.well-known/oauth-* et /oauth/* du connecteur",
+      "attendu": "mêmes réponses, avec l'adresse du réglage",
+      "piege": true
+    },
+    {
+      "cas": "Chemin malveillant : /../package.json, %2e%2e, /api/_ms, /api/tri-horloge, /config/…",
+      "attendu": "404, jamais un fichier du dépôt",
+      "piege": true
+    },
+    {
+      "cas": "Envoi JSON, formulaire, corps vide, corps illisible",
+      "attendu": "corps lu comme sur Vercel ; illisible = 400 ; plus de 4,5 Mo = 413",
+      "piege": true
+    },
+    {
+      "cas": "Erreur dans une fonction",
+      "attendu": "500 sans détail à l'écran ni secret au journal ; le serveur continue",
+      "piege": true
+    },
+    {
+      "cas": "Aucun réglage MONQG_URL (Vercel aujourd'hui)",
+      "attendu": "connexion Microsoft, connecteur et avis Outlook inchangés au signe près",
+      "piege": true
+    },
+    {
+      "cas": "MONQG_URL avec une barre finale, vide, ou qui n'est pas https",
+      "attendu": "barre retirée ; vide ou faux = adresse actuelle",
+      "piege": true
+    },
+    {
+      "cas": "Deux adresses actives en même temps",
+      "attendu": "le serveur ne lance aucun horaire de tri et l'écran ne lance le tri que depuis l'adresse officielle : pas de travail en double",
+      "piege": true
+    },
+    {
+      "cas": "Robots Journal et Classement sans variable de dépôt",
+      "attendu": "adresse d'aujourd'hui (variable vide)",
+      "piege": true
+    },
+    {
+      "cas": "Écriture compta d'une période (registre, décisions) depuis le serveur",
+      "attendu": "refusée comme sur Vercel : le serveur pose VERCEL=1, seul signe lu par api/_porte.js › ecritureComptaCoupee",
+      "piege": true
+    },
+    {
+      "cas": "x-forwarded-for inventé par un visiteur pour essayer des mots de passe sans limite",
+      "attendu": "l'en-tête est toujours réécrit par le serveur : dernière adresse de la chaîne ajoutée par l'hébergeur si HOTE est public, sinon adresse de la prise",
+      "piege": true
+    },
+    {
+      "cas": "Retour de connexion Microsoft (api/auth/callback.js : req.query et res.redirect)",
+      "attendu": "marche ; seules routes ouvertes : liste blanche compta, home, journal, login, mcp, auth/login, auth/callback ; tri-horloge exclu",
+      "piege": true
+    },
+    {
+      "cas": "Demande sans corps : POST lu par api/home.js, api/_lib.js, api/_oauth.js",
+      "attendu": "req.body toujours posé ({} si vide), aucun flux attendu, pas de blocage",
+      "piege": true
+    },
+    {
+      "cas": "op demandé en double, ou op ajouté à une adresse réécrite",
+      "attendu": "req.query et req.url disent la même chose ; l'op de la réécriture gagne",
+      "piege": true
+    },
+    {
+      "cas": "Adresse mal formée (« % » seul)",
+      "attendu": "400, le serveur continue",
+      "piege": true
+    },
+    {
+      "cas": "Travail en arrière-plan qui échoue après la réponse (waitUntil)",
+      "attendu": "le serveur continue, une ligne sans détail au journal",
+      "piege": true
+    },
+    {
+      "cas": "Cookies « Secure »",
+      "attendu": "HTTPS obligatoire : fourni par l'hébergeur ; sur le PC, http://localhost est accepté par le navigateur (à vérifier au branchement)",
+      "piege": true
+    },
+    {
+      "cas": "Robots Comptes intermédiaires et Garde compta",
+      "attendu": "même variable de dépôt que Journal et Classement",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Corps de requête illisible : 400, la fonction n'est pas lancée",
+    "service_sature": "Base ou OneDrive lents : chaque fonction garde ses propres délais ; le serveur coupe à 300 s comme Vercel. Les autres robots (tri, surveillance, fiches) et le tri depuis l'écran restent sur l'adresse officielle : ils sont en panne si Vercel coupe, dit dans la notice du serveur",
+    "donnee_absente": "Clé absente : l'appli répond comme aujourd'hui (refus ou message), le serveur ne s'arrête pas"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a4b1330dbe8deb9d8 (2e avis avant code ; 1er avis « non » de a24a06dfc580c7cfa, repris point par point)",
+    "verdict": "pro",
+    "avis": "Les dix points du 1er avis sont couverts, aucun cas grave manquant. À tenir : req.body jamais une chaîne vide ; nettoyer MONQG_URL aussi dans api/_direct.js, api/_outlookpc.js, compta/garde/garde.mjs, compta/preuves/charger.mjs ; sans VERCEL_ENV le serveur réécrit la clé Outlook en base (api/_tri_boite.js), accepté."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Options comparées sur les pages officielles et avis indépendant du 23/12/2026 (vercel-gratuit/solution-si-coupure.md) : un seul serveur, aucune clé dans GitHub"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "api/_ms.js, api/_oauth.js : aucun changement en attente entre origin/main et origin/recette (git diff, 23/12/2026)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée ni clé nécessaire : essais sans variable d'environnement"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Mémoire mesurée le 23/12/2026 : 90 Mo au repos, 361 Mo pour la lecture d'un scan, 512 Mo permis chez l'hébergeur étudié. Abonnements Outlook : un par adresse ; MONQG_URL n'est posé sur le serveur qu'au moment de la bascule, quand Vercel est arrêté, donc pas de double tri. Adresse de retour à déclarer chez Microsoft avant la bascule"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer la variable de dépôt MONQG_URL, ou git revert : Vercel n'utilise pas le serveur"
+    }
+  }
+}

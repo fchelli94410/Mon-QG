@@ -1,0 +1,140 @@
+{
+  "lot": "53-format-releve",
+  "demande": [
+    "Action 53 de la feuille de route, 3e critère : un exemple de nouveau format de relevé passe le lecteur",
+    "Action 53 : un nouveau format de relevé s'ajoute par une règle et un test, sans réécrire le lecteur"
+  ],
+  "existant": "Lu avant le code : compta/preuves/releves.js (banqueDuNom, lireReleve, jugerReleve, jugerChaine, position de chaque valeur par « trace ») lit 5 banques écrites en code, avec 3 lecteurs ; compta/faits/releves.js refuse toute autre banque ; compta/preuves/charger.mjs passe la banque du compte (config/comptes-suivis.json). Trouvé : aujourd'hui, une banque inconnue est lue en silence comme un relevé du Crédit Agricole (dernière branche du lecteur). Réutilisés tels quels : montants, sens par colonne, année déduite, juge, faits, robot, tables.",
+  "methode": "Trois façons comparées. (a) Un nouveau lecteur en code par banque : sûr, mais à écrire à chaque fois, ce que l'action veut éviter. (b) Faire lire le relevé par une IA : payant ou limité, pas reproductible. (c) RETENUE : un format décrit dans config/formats-releves.json par les mots imprimés (étiquettes simples, pas d'expressions à interpréter), lu par UNE fonction générique (compta/preuves/format-decrit.js) ; les 5 lecteurs prouvés sur les vrais relevés ne changent pas. Gratuit, quelques millisecondes par relevé. Le même juge refuse toute lecture qui ne tombe pas juste au centime.",
+  "preuve_de_fin": "Un relevé inventé d'une banque inventée, décrit seulement en configuration, est lu, jugé juste et rangé en faits ; le même relevé sans sa description, ou avec un chiffre changé, est refusé avec la raison. Tous les tests des 5 banques passent sans changement.",
+  "cas_reels": [
+    {
+      "cas": "Relevé d'une banque nouvelle, colonnes Débit et Crédit, dates jj/mm/aaaa, montants à virgule avec séparateur de milliers, décrit en configuration",
+      "attendu": "période, soldes, totaux, opérations signées, page et rang lus ; juge : juste ; faits rangés avec leur position",
+      "piege": false
+    },
+    {
+      "cas": "Relevé d'une banque nouvelle à une seule colonne avec le signe imprimé devant ou derrière le montant (signe moins collé avant ou après)",
+      "attendu": "sens pris sur le signe imprimé ; montant sans signe = crédit seulement si la description le dit, sinon illisible",
+      "piege": false
+    },
+    {
+      "cas": "Dates des opérations sans année (jj/mm), relevé à cheval sur deux années",
+      "attendu": "année déduite de la fin de période, comme pour les banques actuelles ; décembre va à l'année d'avant",
+      "piege": true
+    },
+    {
+      "cas": "Banque inconnue, sans description",
+      "attendu": "refusée avec la raison « format de relevé inconnu » ; plus jamais lue en silence comme un relevé du Crédit Agricole",
+      "piege": true
+    },
+    {
+      "cas": "Un chiffre change dans le relevé, ou une opération n'est pas vue",
+      "attendu": "refusé par le juge : la somme des lignes ne fait plus le total imprimé",
+      "piege": true
+    },
+    {
+      "cas": "Étiquette imprimée deux fois (rappel du solde en page 2) avec la même valeur ; ou avec deux valeurs différentes",
+      "attendu": "même valeur : une seule lecture ; valeurs différentes : « à prouver », jamais un choix",
+      "piege": true
+    },
+    {
+      "cas": "Mot de l'étiquette présent dans le libellé d'une opération (« SOLDE INITIAL FACTURE 12 »)",
+      "attendu": "la ligne qui commence par une date d'opération n'est jamais lue comme un solde",
+      "piege": true
+    },
+    {
+      "cas": "Opération sur plusieurs lignes, ligne de date de valeur en 2e colonne, saut de page avec en-tête répété",
+      "attendu": "libellé complété, date d'opération = la première, page exacte",
+      "piege": true
+    },
+    {
+      "cas": "Relevé d'un mois sans opération",
+      "attendu": "totaux imprimés à 0 lus, 0 opération, juste",
+      "piege": true
+    },
+    {
+      "cas": "Total imprimé absent du format (la banque n'imprime pas de total)",
+      "attendu": "description refusée : sans total imprimé, rien ne prouve que toutes les lignes sont lues",
+      "piege": true
+    },
+    {
+      "cas": "Description fautive : champ absent, champ inconnu (faute de frappe), code déjà pris par une des 5 banques, deux formats au même nom de fichier",
+      "attendu": "refusée par un test qui nomme le format et le champ",
+      "piege": true
+    },
+    {
+      "cas": "Étiquette contenant un caractère spécial (« Solde (EUR) », « Total + frais »)",
+      "attendu": "prise mot pour mot, jamais interprétée",
+      "piege": true
+    },
+    {
+      "cas": "Relevé d'une des 5 banques actuelles, et relevé annuel du dépôt à terme",
+      "attendu": "lecture, juge et faits identiques à aujourd'hui",
+      "piege": false
+    },
+    {
+      "cas": "Compte à découvert : solde de début ou de fin négatif",
+      "attendu": "sens du solde lu sur ce que le relevé imprime (colonne Débit ou Crédit, signe, ou mot « débiteur » / « créditeur »), selon la règle obligatoire de la description ; sinon illisible, jamais positif par défaut, même un mois sans opération",
+      "piege": true
+    },
+    {
+      "cas": "Deux mois enchaînés, dont un à découvert",
+      "attendu": "nouveau solde du premier = ancien solde du second, signe compris",
+      "piege": false
+    },
+    {
+      "cas": "Montant sans séparateur de milliers (« 1200 » et deux décimales) ou avec un séparateur inattendu",
+      "attendu": "lu en entier (1200) ou déclaré illisible, jamais tronqué en 200, même si les totaux tronqués tombaient juste",
+      "piege": true
+    },
+    {
+      "cas": "Relevé qui n'imprime qu'un total net, ou une période sans début ou sans fin",
+      "attendu": "description refusée : deux totaux (débit et crédit), début et fin de période obligatoires",
+      "piege": true
+    },
+    {
+      "cas": "Le relevé inventé suivi jusqu'au jeu « releves » de l'année (faits, journal, jeu)",
+      "attendu": "équilibré, aucune raison « à prouver »",
+      "piege": false
+    },
+    {
+      "cas": "Nom de fichier qui contient le nom de la banque nouvelle",
+      "attendu": "banque reconnue par le mot décrit ; les 5 banques actuelles gardent la priorité",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "texte vide, tronqué ou d'un autre format : soldes ou totaux absents, le juge dit « illisible » et le relevé n'entre pas en base (chaîne existante)",
+    "service_sature": "sans objet : lecture d'un texte déjà reçu, aucun service extérieur appelé par ce lot",
+    "donnee_absente": "valeur absente du relevé = absente du résultat, jamais 0 ; description absente = format inconnu, dit avec la raison"
+  },
+  "limites": "L'exemple est INVENTÉ (aucun nouveau format réel n'est rangé aujourd'hui) : il prouve le mécanisme, pas la lecture d'une vraie banque future. Décimales à virgule seulement. Un format hors de ce modèle (sans total imprimé, carte à débit différé, plusieurs comptes sur un relevé) demande toujours du code. Les cinq banques restent en code.",
+  "avis_avant_code": {
+    "relecteur": "agent relecteur indépendant (2e avis, 23/12/2026)",
+    "verdict": "pro",
+    "avis": "Premier avis « non » : signe des soldes à découvert, montants tronqués, deux totaux et période obligatoires, essai jusqu'au jeu ; tout est ajouté, second avis « pro », aucun trou bloquant. Conseils suivis : ligne de solde ou de total avec trop de montants = illisible ; signe contraire à la colonne = illisible ; liste des banques des faits ouverte aux seuls codes décrits ; nom de fichier ambigu refusé en test ; dates jj/mm/aaaa ou jj.mm.aaaa, les autres refusées dès la description."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "étapes 1 à 3 du plan (lecture des relevés, juge, faits) finies et en ligne ; le lot 53-regles-fiscales est indépendant et ne bloque pas celui-ci"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "branches récentes comparées à la recette : aucune ne modifie compta/preuves/releves.js ni compta/faits/releves.js ; à revoir avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "aucune donnée réelle nécessaire : relevé inventé dans le test ; les tests existants des 5 banques sont dans le dépôt"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : changer la lecture des 5 banques ; évité car leurs fonctions ne sont pas touchées, version du lecteur inchangée, tests existants relancés ; la nouvelle configuration est ajoutée aux fichiers embarqués de chaque fonction en ligne qui charge ce lecteur (vercel.json), avec un test"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : aucun changement de base ni de données ; aucun format décrit n'est utilisé par un compte suivi"
+    }
+  }
+}

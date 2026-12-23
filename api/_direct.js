@@ -5,6 +5,7 @@
 // nommé (secours du tri, tri-claude.yml) et la vérification du jeton des robots. Jamais d'envoi.
 import crypto from 'node:crypto';
 import { DEPOT } from './_config.js';
+import { adresse } from './_adresse.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const REPO = DEPOT; // 07/12 (T13) : lu dans config/profil.json
@@ -12,12 +13,12 @@ const AUD = 'mon-qg';
 
 // ---------- Abonnement Outlook (créé ou renouvelé à chaque tri ; dure 3 jours, renouvelé avant) ----------
 export const clientState = () => crypto.createHash('sha256').update('mon-qg-notif-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '')).digest('hex').slice(0, 64);
-const NOTIF_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif';
+const NOTIF_URL = () => adresse() + '/api/notif';
 // 17/11 : 2e abonnement sur les mails ENVOYÉS (un mail envoyé à un contact est rattaché à sa fiche et coche sa tâche dès l'envoi)
-const NOTIF_ENV_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif-envoyes';
+const NOTIF_ENV_URL = () => adresse() + '/api/notif-envoyes';
 // 13/12 (C112, règle 4) : 3e abonnement sur le dossier « À traiter » (identifiant fixe noté par le tri, dossierStable) : un mail
 // que Franck y met devient une tâche en moins d'une minute (api/_atraiter.js). Adresse à part : un abonnement par adresse.
-const NOTIF_AT_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif-atraiter';
+const NOTIF_AT_URL = () => adresse() + '/api/notif-atraiter';
 
 async function unAbonnement(at, etat, { url, resource, kId, kFin, kRes = '' }) {
   const dans = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString();

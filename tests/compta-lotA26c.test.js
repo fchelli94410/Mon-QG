@@ -14,7 +14,7 @@ const REGLES = createRequire(import.meta.url)('../config/liasse_is.json').result
 const L = (/** @type {string} */ id, /** @type {string} */ type, extra = {}) => ({ id, compte: 'banque1', date: '2025-03-10', montant: -1000, libelle: `Fournisseur ${id}`, regle: 'r', type, ...extra }); // inventé
 const P = (/** @type {string} */ cle, domaine = 'lmnp') => ({ cle, domaine, type: 'facture', vendeur: 'Fournisseur', date: '2025-03-05', montant: 1000, montant_verifie: true, bien: 'b' }); // inventé
 
-test('version du juge montée', () => assert.equal(VERSION_VERDICTS, 'verdicts-3'));
+test('version du juge montée', () => assert.equal(VERSION_VERDICTS, 'verdicts-4'));
 
 test('lignes « lmnp » jugées comme « piece » ; perso, interne, prêt : jamais', () => {
   const ls = [L('a', 'piece'), L('b', 'lmnp'), L('c', 'perso'), L('d', 'interne'), L('e', 'pret'), L('f', 'lmnp', { montant: -2000 })];

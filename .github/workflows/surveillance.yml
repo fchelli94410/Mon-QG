@@ -5,7 +5,7 @@ name: Surveillance (robots et mise en ligne)
 # (prévient elle-même, voir memoire.yml) ne déclenche plus la surveillance.
 on:
   workflow_run:
-    workflows: ['Tri des mails', 'Journal de banque (compta)', 'Comptes intermédiaires (compta)', 'Classement (compta)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
+    workflows: ['Tri des mails', 'Journal de banque (compta)', 'Comptes intermédiaires (compta)', 'Classement (compta)', 'Maintenance Mon QG', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Contrôles de nuit', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)', 'Bilan de nuit (compteur des 30 nuits)', 'Taux moyens BCE (janvier)']
     types: [completed]
   # 22/12 (C9) : une alerte « robot · cible » née d'une faute de saisie, jamais rejouée, se ferme ici, à la main, avec son nom exact
   workflow_dispatch:
@@ -67,9 +67,9 @@ jobs:
           echo "robot : $ROBOT"
           A=(--data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN")
           # reprise partagée ; copie du dépôt ratée = appel direct, l'alerte part quand même
-          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}"
+          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}" > /dev/null
           else JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
+            curl -sS --fail -o /dev/null --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
   retabli:
     # 04/12 : un passage réussi ferme l'alerte « en panne » de ce robot (sinon elle restait à l'accueil)
     # 22/12 : le tri ferme lui-même la sienne, seulement après une vraie réponse (« déjà en cours » finit en vert sans rien prouver)
@@ -93,9 +93,9 @@ jobs:
           echo "robot : $ROBOT"
           A=(--data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=$ROBOT")
           # reprise partagée ; copie du dépôt ratée = appel direct, l'alerte part quand même
-          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}"
+          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}" > /dev/null
           else JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi || echo "::warning::alerte pas fermée"
+            curl -sS --fail -o /dev/null --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi || echo "::warning::alerte pas fermée"
   mise-en-ligne:
     # 22/12 (C1) : ne tournait plus depuis le 07/12 (« Tests à la mise en ligne » n'est plus lancé tout seul). C'est la recette
     # réussie qui met en ligne : elle lance ce contrôle, qui attend d'abord que Vercel ait fini.
@@ -149,16 +149,15 @@ jobs:
             # 18/12 (étape 0 de docs/PLAN-RECONSTRUCTION.md) : parties compta (2 et plus, anciens chiffres) coupées.
             for P in 1; do
               R=$(bash scripts/lire-qg.sh --raison --budget 180 --chemin "/api/home?op=garde&quoi=controle&partie=$P" || true)
-              echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"' 2>/dev/null || true
-              echo "$R" | jq -r '.lents[]? | "::warning::\(.)"' 2>/dev/null || true
-              [ "$(echo "$R" | jq -r .ok 2>/dev/null)" = "true" ] || { TOUT=0; RATES="$RATES partie $P : $(echo "$R" | jq -r '.rates // [.erreur // "réponse illisible ou coupée"] | join(" ; ")' 2>/dev/null || echo 'réponse illisible') ;"; }
+              echo "$(echo "$R" | bash scripts/public.sh 'controles, lentes')"
+              [ "$(echo "$R" | jq -r 'type == "object" and .ok == true and (.controles | type == "array" and length > 0)' 2>/dev/null)" = "true" ] || { TOUT=0; RATES="$RATES partie $P : $(echo "$R" | bash scripts/public.sh ratees || echo 'réponse illisible') ;"; } # « || » : un affichage raté n'arrête jamais l'étape avant l'alerte
             done
-            if [ "$TOUT" = 1 ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=Appli en ligne (après mise en ligne)" || echo "::warning::alerte pas fermée"; exit 0; fi
+            if [ "$TOUT" = 1 ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=Appli en ligne (après mise en ligne)" > /dev/null || echo "::warning::alerte pas fermée"; exit 0; fi
             echo "contrôle raté :$RATES"
           fi
           A=(--data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.workflow_run.html_url }}")
           # reprise partagée ; copie du dépôt ratée = appel direct, l'alerte part quand même
-          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}"
+          if [ -f scripts/lire-qg.sh ]; then bash scripts/lire-qg.sh --ecrit --exiger-ok --essais 3 --budget 110 "${A[@]}" > /dev/null
           else JWT=$(curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            curl -sS --fail --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
+            curl -sS --fail -o /dev/null --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" "${A[@]}"; fi
           exit 1

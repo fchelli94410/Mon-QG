@@ -30,7 +30,7 @@ const BASE = [
 ];
 
 test('version et ordre des statuts (le pire d\'abord)', () => {
-  assert.equal(VERSION_LIASSE, 'liasse-8'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
+  assert.equal(VERSION_LIASSE, 'liasse-10'); // lot AOUV (liasse-7 : lot A-19b ; liasse-6 : action 27 ; liasse-5 : lot A-4c ; liasse-4 : lot A-4b)
   assert.deepEqual(ORDRE_STATUTS.slice(-1), ['prouvee']);
   assert.ok(ORDRE_STATUTS.indexOf('a-prouver') < ORDRE_STATUTS.indexOf('lu-cabinet') && ORDRE_STATUTS.indexOf('lu-cabinet') < ORDRE_STATUTS.indexOf('a-corriger'));
   assert.ok(HORS_LOT_LIASSE.some((x) => /2033-A/.test(x)) && HORS_LOT_LIASSE.some((x) => /39 C/.test(x)));
@@ -95,7 +95,7 @@ test('case prouvée : banque reliée à sa pièce, pièce reliée, source sans �
   assert.equal(cas(r, '242').statut, 'prouvee'); assert.equal(cas(r, '242').cabinet, 600); assert.equal(cas(r, '242').prouve_centimes, 60000);
   assert.equal(cas(r, '244').statut, 'prouvee'); assert.equal(cas(r, '294').statut, 'prouvee'); assert.equal(cas(r, '218').statut, 'prouvee');
   assert.equal(cas(r, '254').statut, 'lu-cabinet', 'dotations : tableau du cabinet, pas prouvé par pièces');
-  assert.equal(cas(r, '232').statut, 'prouvee'); assert.equal(cas(r, '264').statut, 'lu-cabinet', 'le total hérite du pire');
+  assert.equal(cas(r, '232').statut, 'lu-cabinet', 'lot A22a : composantes 209, 210… sans compte au FEC'); assert.equal(cas(r, '264').statut, 'lu-cabinet', 'le total hérite du pire');
   assert.equal(cas(r, '310').cabinet, -500); assert.equal(cas(r, '318').cabinet, 500, 'CGI 39 C II : dotation non déductible = 700 − 200');
   assert.equal(cas(r, '314').cabinet, 500); assert.equal(cas(r, '318').statut, 'lu-cabinet');
   // lot 29 : corrections fiscales calculées ; sans régime lu sur un accusé, 360 reste à prouver
@@ -109,7 +109,7 @@ test('ligne de banque rapprochée sans pièce reliée = a-prouver, montant hors 
   const r = base({ verdicts: [{ ligne: 'b1', verdict: 'a-prouver' }, { ligne: 'b2', verdict: 'reliee', montant_ocr: false }] });
   assert.equal(cas(r, '242').statut, 'a-prouver'); assert.equal(cas(r, '242').prouve_centimes, 0);
   assert.match(cas(r, '242').causes[0].cause, /sans pièce reliée/);
-  assert.equal(cas(r, '232').statut, 'prouvee');
+  assert.equal(cas(r, '232').statut, 'lu-cabinet', 'lot A22a : composantes sans compte au FEC');
 });
 
 test('source de l\'étape 3 avec un écart « a-prouver » inscrit : ses écritures restent à prouver', () => {
