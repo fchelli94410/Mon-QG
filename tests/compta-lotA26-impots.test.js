@@ -64,7 +64,7 @@ test('parts absentes ou mal formées, ancien champ sans année : à prouver, jam
 });
 test('bien à part : débit différent, usage mixte, plusieurs débits, demi-centime', () => {
   const parts = { [AN]: TIERS };
-  refusee(lots(parts, { lignes: [debit('l1', { montant: -9999 })] }), 'montant-different');
+  for (const montant of [-9999, -10001]) refusee(lots(parts, { lignes: [debit('l1', { montant })] }), 'montant-different');
   refusee(lots(parts, { quotePart: ['Lots'] }), 'part-non-prouvee');
   const r = lots(parts, { pieces: [avis('p1', { bien: 'lots', montant: 10004 })], lignes: [debit('l1', { montant: -5002 }), debit('l2', { montant: -5002 })], liens: [lien('p1', 'l1', 'l2')] });
   assert.equal(r.prouve_centimes, 7000 + 3335); // avis entier ; débit par débit donnerait 1 667 deux fois, un centime de moins // inventé

@@ -281,7 +281,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'diviseur 366 une année bissextile',
       'une nuit déclarée sans preuve de date n\'entre pas dans la clé',
       'une plateforme sans relevé annuel égal : aucune clé',
-      'nuits à vérifier : aucune clé',
+      'même nuit louée deux fois : aucune clé',
+      'nuits signalées « à vérifier » : aucune clé',
       'méthode affichée pour un loueur professionnel : charges communes × clé',
       'statut du loueur non lu : aucune méthode, « à prouver »',
       'méthode affichée pour un loueur non professionnel : charges communes entières',
@@ -364,7 +365,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'deux avis fonciers la même année : la part n\'est appliquée à aucun',
       'bien à usage mixte : « à prouver », même avec une part écrite',
       'la part du lot est appliquée à l\'avis, pas l\'avis entier',
-      'débit différent du total de l\'avis : « à prouver »',
+      'débit plus petit que le total de l\'avis : « à prouver »',
+      'débit plus grand que le total de l\'avis : « à prouver »',
       'part sans source : refusée',
       'source qui nomme une autre année : refusée',
       'part arrondie au centime le plus proche, pas au centime du dessous',
@@ -439,11 +441,13 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'la dotation de l\'année passe avant le report',
       'le report ne dépasse pas ce qui reste de la limite',
       'limite nulle ou négative : rien de déduit',
+      'dotation plus grande que la limite : le surplus n\'est pas déduit',
       'un déficit est affiché tel quel, pas ramené à 0',
       'la case déposée est rendue telle quelle à côté du calcul',
       'l\'écart avec le dépôt est dit'
     ],
     sans_code: [
+      'Limite de déduction des amortissements d\'une location meublée exploitée par une personne physique = loyers acquis − autres charges afférentes aux biens, hors dotations aux amortissements, sur l\'ensemble des biens loués.',
       'tout autre produit reste hors de la limite tant que sa nature n\'est pas prouvée (une dépense du propriétaire mise par contrat à la charge du locataire majore le loyer, § 50).',
       'le texte ne fixe aucune durée au report.',
       'Non tranché : loyers à ventiler entre biens amortissables et non amortissables (§ 50).',
@@ -455,7 +459,8 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     essais: [
       'recettes de passage au-dessus du seuil : affilié',
       'recettes égales au seuil : pas dépassé',
-      'seuil de 23 000 €',
+      'seuil de 23 000 €, pas plus haut',
+      'seuil de 23 000 €, pas plus bas',
       'un loueur professionnel est affilié même sans clientèle de passage',
       'recettes de passage inconnues : jamais « non »',
       'statut non tranché : jamais « non »',
@@ -482,7 +487,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 260, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 264, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

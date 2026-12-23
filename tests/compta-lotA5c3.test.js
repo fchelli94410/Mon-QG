@@ -44,6 +44,10 @@ test('règle : version à jour citée, plus de renvoi à la version de 2018 ; an
   for (const an of [2024, 2027]) { const x = await jugerStatut(an, {}); assert.equal(x.absent, true, String(an)); assert.match(String(x.raison), /pas relue/); }
 });
 
+test('A5c3 ter : seuil d\'affiliation des réglages = 23 000 €, ni plus haut ni plus bas (CSS art. L611-1, 6°)', () => {
+  assert.equal(json('fiscalite.json').statutLoueurMeuble.seuilAffiliation, 23000);
+});
+
 test('A5c3 bis : année pas relue : rien de jugé, rien d\'écrit', async () => {
   /** @type {any[]} */ const ecrits = [];
   const faits = /** @type {any} */ ({ jeuActif: async () => null, ajouter: async (/** @type {any} */ x) => { ecrits.push(...x); return { ecrites: x.length }; } });
