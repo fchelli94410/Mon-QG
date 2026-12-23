@@ -5,7 +5,7 @@
 //  - E après le 31/12 de l'exercice : fenêtre non couverte (aucune ligne de l'exercice suivant n'est lue).
 //  - ligne de carte à débit différé sans détail (motif strict de releves.js, sans date d'achat), datée du début de la fenêtre au 31/12
 //    ou non datée : bloquante (un remboursement peut s'y cacher).
-//  - chaque compte suivi (lecteurCompte, seule définition) qui a des parts de carte ventilées dans l'exercice : la plus tardive date
+//  - chaque compte suivi (lecteurCompte, seule définition) qui a des prélèvements de carte ou des parts dans l'exercice : la plus tardive date
 //    d'achat LUE de ses parts doit être ≥ E (sinon un remboursement peut être sur le prélèvement suivant) ; une part sans date d'achat
 //    lisible ne compte pas, jamais la date du prélèvement à sa place.
 import { lecteurCompte } from './acquisitions-paiement.js';
@@ -45,8 +45,12 @@ export function fenetreAchat(a, c) {
   }
   const suivi = lecteurCompte(c);
   /** @type {Map<string, string>} */ const derniere = new Map();
+  // compte « à carte » : une ligne de l'exercice au motif strict (ventilée ou non) ou une part (date d'achat présente, ou id « …#n » du
+  // classement, même sans date d'achat écrite) ; date de prélèvement illisible = gardée (prudence) ; aucune date d'achat lue = bloqué
+  const partOuCarte = (/** @type {any} */ y) => y.date_achat != null || /#\d+$/.test(String(y.id ?? '')) || MOTIF_CARTE_DIFFEREE.test(String(y.libelle ?? ''));
   for (const y of ls) {
-    if (y.date_achat == null || typeof y.date !== 'string' || !y.date.startsWith(`${an}-`) || !suivi(y)) continue;
+    const lisible = typeof y.date === 'string' && o.dateOk(y.date);
+    if (!partOuCarte(y) || (lisible && !y.date.startsWith(`${an}-`)) || !suivi(y)) continue;
     const prec = derniere.get(y.compte) ?? '';
     const lue = typeof y.date_achat === 'string' && o.dateOk(y.date_achat) ? y.date_achat : '';
     derniere.set(y.compte, lue > prec ? lue : prec);

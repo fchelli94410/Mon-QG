@@ -91,7 +91,12 @@ test('A23c : ligne de carte sans détail (somme des parts fausse = ligne entièr
   assert.match(a.fenetre.raison, /carte/);
   bloque(avec([carte('2025-12-31', 'Virement Carte X9999')]), 'virement carte au 31/12');
   bloque(avec([carte('illisible', 'Dépenses Carte X9999')]), 'carte sans détail non datée');
-  libre(avec([carte('2025-01-03', 'Virement Carte X9999')]), 'avant le début de la fenêtre');
+  libre(avec([carte('2025-01-03', 'Virement Carte X9999'), part('C1#1', '2025-10-05', '2025-07-01')]), 'avant le début de la fenêtre, compte couvert par ses parts');
+  // relecture 1 (GRAVE) : compte à carte sans aucune date d'achat lue = jamais couvert
+  bloque(avec([carte('2025-01-03', 'Virement Carte X9999')]), 'compte à carte sans part lue');
+  bloque(avec([{ ...part('C1#1', '2025-01-05', null), date_achat: undefined }]), 'part sans date d\'achat (id « #n ») seule');
+  libre(avec([part('C1#1', 'illisible', '2025-07-01')]), 'part au prélèvement illisible : comptée, sa date d\'achat lue couvre E');
+  bloque(avec([part('C1#1', 'illisible', '2025-05-01')]), 'part au prélèvement illisible : comptée, ne couvre pas E');
   libre(avec([carte('2025-05-31', 'PAIEMENT Carte X9999 MAGASIN')]), 'motif large seul');
 });
 
