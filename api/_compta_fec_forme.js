@@ -45,7 +45,9 @@ async function ranger(an, entite, d) {
   if (!j.jeu && !j.perdu && !ancien) return { ok: true, code: 'journal-absent' };
   const v = j.jeu && j.jeu.valeur, doc = f.jeu && f.jeu.valeur && f.jeu.valeur.doc;
   const avant = doc ? (await faits.faitsDuDoc('fec', doc, { max: 50000 })).map((/** @type {[string, any]} */ [, x]) => x) : [];
-  const erreur = !v || !Array.isArray(v.ecritures) || !v.ecritures.length ? 'journal-illisible' : f.perdu || (f.jeu && !avant.length) ? 'fec-avant-illisible' : null;
+  const objet = (/** @type {any} */ x) => !!x && typeof x === 'object';
+  const lisible = objet(v) && Array.isArray(v.ecritures) && v.ecritures.length && v.ecritures.every((/** @type {any} */ x) => objet(x) && Array.isArray(x.lignes) && x.lignes.every(objet));
+  const erreur = !lisible ? 'journal-illisible' : f.perdu || (f.jeu && !avant.length) ? 'fec-avant-illisible' : null;
   const soc = chiffresSociete(e), siren = d.siren !== undefined ? d.siren : (soc && soc.identite && soc.identite.siren) || null;
   const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC };
   const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren }) }, calcul = empreinte(contenu);

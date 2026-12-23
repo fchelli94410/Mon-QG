@@ -71,6 +71,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
     const an1 = x.origine === 'ouverture';
     if (an1 && hors) plus(erreurs, 'a-nouveaux-pas-en-tete');
     if (!an1) hors = true;
+    else if (cloture === '12-31' && x.date !== `${an}-01-01`) plus(erreurs, 'a-nouveaux-mauvaise-date');
     // ce que le journal rangé ne porte pas
     const journalLib = libJournal.get(jr) || '';
     if (!journalLib) plus(erreurs, 'journal-sans-libelle', ls.length);
@@ -95,7 +96,7 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
       if (!y.aux && /^4[01]1/.test(c)) plus(alertes, 'compte-de-tiers-sans-tiers');
       if (y.lettrage) {
         plus(erreurs, 'lettrage-sans-date'); // le journal rangé n'a pas de date de lettrage
-        const k = `${c}|${y.lettrage}`; lettres.set(k, (lettres.get(k) || 0) + (y.debit || 0) - (y.credit || 0));
+        const k = `${c}|${y.aux || ''}|${y.lettrage}`; lettres.set(k, (lettres.get(k) || 0) + (y.debit || 0) - (y.credit || 0));
       }
       if (!PROUVES.has(y.statut)) plus(dits, 'lignes-a-prouver');
       return { ...y, compteLib, auxLib };
@@ -103,7 +104,11 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   });
   for (const t of suites.values()) if (t.d !== t.c) plus(erreurs, 'journal-desequilibre');
   for (const s of lettres.values()) if (s !== 0) plus(erreurs, 'lettrage-desequilibre');
-  if (!ecritures.some((x) => x.origine === 'ouverture')) plus(avant.soldes ? erreurs : dits, avant.soldes ? 'a-nouveaux-absents' : 'a-nouveaux-sans-objet');
+  // sans FEC d'avant, on ne sait pas s'il y avait des soldes à reprendre : dit comme une erreur, jamais « sans objet »
+  if (!ecritures.some((x) => x.origine === 'ouverture')) {
+    if (!fecAvant.length) plus(erreurs, 'a-nouveaux-non-verifiables');
+    else plus(avant.soldes ? erreurs : dits, avant.soldes ? 'a-nouveaux-absents' : 'a-nouveaux-sans-objet');
+  }
 
   const g = genererFEC(completes, { an, brouillard: true });
   plus(erreurs, 'ecriture-refusee', g.erreurs.length);

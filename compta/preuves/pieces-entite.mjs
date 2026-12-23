@@ -81,7 +81,11 @@ export async function formeFec(an, entite, appel, log) {
   const mots = (/** @type {any} */ o) => Object.entries(o || {}).filter(([k, n]) => /^[a-z0-9-]{2,40}$/.test(k) && Number.isInteger(n) && Number(n) > 0).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune';
   if (!f || !f.ok) { log(`::error::forme du FEC ${entite} ${an} : ${f && /^[a-z-]{3,40}$/.test(String(f.code)) ? f.code : 'réponse illisible'}`); return 1; }
   if (f.code === 'journal-absent') { log(`forme du FEC ${entite} ${an} : aucun journal rangé, sautée`); return 0; }
-  log(`forme du FEC ${entite} ${an} (forme seulement, ne prouve aucun montant) : ${f.statut === 'forme-brouillard' ? 'forme-brouillard' : 'forme-en-erreur'}, ${Number(f.ecritures)} écritures, ${Number(f.lignes)} lignes ; erreurs : ${mots(f.erreurs)} ; alertes : ${mots(f.alertes)} ; dits : ${mots(f.dits)} ; ordre de validation non vérifiable et non transmissible (brouillard)${f.deja ? ' ; déjà rangé' : ''}`);
+  const objet = (/** @type {any} */ o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  if (!['forme-brouillard', 'forme-en-erreur'].includes(f.statut) || !Number.isInteger(f.ecritures) || !Number.isInteger(f.lignes) || ![f.erreurs, f.alertes, f.dits].every(objet) || (f.statut === 'forme-en-erreur') !== (Object.keys(f.erreurs).length > 0)) {
+    log(`::error::forme du FEC ${entite} ${an} : réponse illisible`); return 1;
+  }
+  log(`forme du FEC ${entite} ${an} (forme seulement, ne prouve aucun montant) : ${f.statut}, ${f.ecritures} écritures, ${f.lignes} lignes ; erreurs : ${mots(f.erreurs)} ; alertes : ${mots(f.alertes)} ; dits : ${mots(f.dits)} ; ordre de validation non vérifiable et non transmissible (brouillard)${f.deja ? ' ; déjà rangé' : ''}`);
   return 0;
 }
 

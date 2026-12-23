@@ -73,6 +73,8 @@ test('numéros : doublon fondu par l\'écrivain, trou, date qui recule, illisibl
 test('à-nouveaux : en tête, sinon erreur ; absents = erreur si le FEC d\'avant a des soldes de bilan, sans objet sinon', () => {
   assert.deepEqual(avec((e) => { e.push(e.shift()); }).erreurs, { 'a-nouveaux-pas-en-tete': 1 });
   assert.deepEqual(avec((e) => { e.shift(); }).erreurs, { 'a-nouveaux-absents': 1 });
+  const inconnu = avec((e) => { e.shift(); }, { fecAvant: [] }); assert.equal(inconnu.erreurs['a-nouveaux-non-verifiables'], 1); assert.deepEqual(inconnu.dits, {}); // FEC d'avant jamais rangé : on ne sait pas
+  assert.deepEqual(avec((e) => { e[0].date = `${AN}-01-02`; }).erreurs, { 'a-nouveaux-mauvaise-date': 1 });
   const zero = AVANT().map((x) => ({ ...x, champs: { ...x.champs, debit: 0, credit: 0 } })), r = avec((e) => { e.shift(); }, { fecAvant: zero });
   assert.deepEqual(r.erreurs, {}); assert.deepEqual(r.dits, { 'a-nouveaux-sans-objet': 1 }); assert.equal(nomsDuFecAvant([FA('706000', 'x', 10)]).soldes, false);
 });
@@ -95,6 +97,7 @@ test('libellé avec tabulation ou retour : espace ; caractère illisible : erreu
 test('lettrage sans date : compté, date non inventée ; lettre déséquilibrée dite ; à prouver et reprises comptées à part', () => {
   assert.deepEqual(avec((e) => { e[1].lignes.push(L('401000', 9, { lettrage: 'A' }), L('401000', -9, { lettrage: 'A' })); }).erreurs, { 'lettrage-sans-date': 2 });
   assert.equal(avec((e) => { e[2].lignes[0].lettrage = 'A'; }).erreurs['lettrage-desequilibre'], 1);
+  const deux = avec((e, j) => { j.auxiliaires[401000].FAUTRE = { lib: 'AUTRE' }; e[1].lignes.push(L('401000', 9, { lettrage: 'A', aux: 'FTRUC' }), L('401000', -9, { lettrage: 'A', aux: 'FAUTRE' })); }); assert.equal(deux.erreurs['lettrage-desequilibre'], 2); // même lettre, deux tiers
   const r = avec((e) => { e[1].lignes[0].statut = 'a-prouver'; e[2].lignes.forEach((y) => { y.statut = 'repris-cabinet'; }); });
   assert.equal(r.statut, 'forme-brouillard'); assert.equal(r.dits['lignes-a-prouver'], 3); assert.equal(r.dits['reprises-cabinet'], 1);
 });
@@ -128,6 +131,7 @@ test('rangement : codes et nombres seulement, aucun compte, tiers, libellé ni m
 test('journal refait : ancien résultat remplacé ; résultat abîmé en base : réécrit', async () => {
   const b = await base(); await lancer(b); const v = structuredClone(await lu(b)); v.forme.erreurs = { x: 1 }; await b.depot.etatEcrire(CLE_FORME('FCI', AN), v);
   assert.equal((await lancer(b)).deja, false); assert.deepEqual((await lu(b)).forme.erreurs, { 'libelle-a-verifier': 1 }); // 401000 : autre numéro chez le cabinet (config réelle de la société)
+  assert.match((await lu(b)).sources.journal, /^jeu:journal-fci:/); await lancer(b, { siren: '111111111' }); assert.equal((await lancer(b)).deja, false); // réglage changé = recalculé
   const c = await base({ journal: null }); await c.depot.etatEcrire(CLE_FORME('FCI', AN), v); await jeu(c.faits, 'journal-fci', AN, { ...JOURNAL(), ecritures: JOURNAL().ecritures.slice(0, 2) });
   assert.equal((await lancer(c)).lignes, 4); assert.equal((await lu(c)).forme.lignes, 4);
 });
@@ -135,6 +139,8 @@ test('journal refait : ancien résultat remplacé ; résultat abîmé en base : 
 test('pannes : journal absent, illisible, FEC d\'avant absent ou vide, lecture et écriture ratées', async () => {
   let b = await base({ journal: null }); assert.deepEqual(await lancer(b), { ok: true, code: 'journal-absent' }); assert.ok(!(await lu(b)));
   b = await base({ journal: { ecritures: [] } }); assert.equal((await lancer(b)).code, 'journal-illisible'); assert.equal((await lu(b)).erreur, 'journal-illisible'); assert.equal((await lancer(b)).code, 'journal-illisible');
+  for (const casse of [[null], [{ num: 'x' }], [{ lignes: [null, null] }]]) assert.equal((await lancer(await base({ journal: { ecritures: casse } }))).code, 'journal-illisible');
+  b = await base({ journal: null }); await b.depot.etatEcrire(CLE_FORME('FCI', AN), { ancien: 1 }); assert.equal((await lancer(b)).code, 'journal-illisible'); assert.equal((await lu(b)).ancien, undefined); // journal disparu : l'ancien résultat ne reste pas
   b = await base(); await lancer(b); const vrai = b.faits.jeuActif.bind(b.faits);
   const perdu = (mot) => ({ ...b.faits, jeuActif: async (m, a) => { if (m === mot) throw new Error(`fin x : jeu ${m} introuvable`); return vrai(m, a); } });
   assert.equal((await lancer(b, { faits: { ...b.faits, jeuActif: async () => { throw new Error('délai dépassé'); } } })).code, 'lecture-ratee'); assert.ok((await lu(b)).forme); // ancien gardé
@@ -156,9 +162,10 @@ test('robot : une ligne par société, erreurs de forme non bloquantes, panne = 
   const dit = async (rep) => { const log = []; const c = await robotForme(AN, 'FCI', async (q) => { assert.equal(q, `op=formefec&an=${AN}&entite=FCI`); if (rep instanceof Error) throw rep; return rep; }, (m) => log.push(m)); return [c, log.join('\n')]; };
   const bon = { ok: true, deja: true, ...f({ fecAvant: [...AVANT(), FA('627500', 'Autre')] }) };
   let [c, t] = await dit(bon); assert.equal(c, 0); assert.match(t, /forme seulement, ne prouve aucun montant.*forme-en-erreur, 3 écritures, 6 lignes ; erreurs : libelle-ambigu 1 ; alertes : aucune.*non transmissible.*déjà rangé/);
-  [c, t] = await dit({ ...bon, statut: 'ZORGLUB', erreurs: { 'M. ZORGLUB': 1, ok: 'ZORGLUB' } }); assert.doesNotMatch(t, /ZORGLUB/);
+  [c, t] = await dit({ ...bon, erreurs: { 'M. ZORGLUB': 1, ok: 'ZORGLUB' } }); assert.doesNotMatch(t, /ZORGLUB/);
   assert.deepEqual(await dit({ ok: true, code: 'journal-absent' }), [0, `forme du FEC FCI ${AN} : aucun journal rangé, sautée`]);
-  for (const x of [null, {}, new Error('x'), { ok: false, code: 'M. ZORGLUB' }, { ok: false, code: 'journal-illisible' }]) { [c, t] = await dit(x); assert.equal(c, 1); assert.match(t, /^::error::/); assert.doesNotMatch(t, /ZORGLUB/); }
+  for (const x of [null, {}, { ok: true }, { ok: true, statut: 'forme-brouillard' }, { ...bon, statut: 'forme-brouillard' }, { ...bon, erreurs: {} }, { ...bon, lignes: null }, { ...bon, statut: 'ZORGLUB' }, new Error('x'), { ok: false, code: 'M. ZORGLUB' }, { ok: false, code: 'journal-illisible' }]) { [c, t] = await dit(x); assert.equal(c, 1); assert.match(t, /^::error::/); assert.doesNotMatch(t, /ZORGLUB/); }
   const ref = (w) => `x/y/.github/workflows/${w}@refs/heads/main`; assert.equal(opAutorisee('formefec', ref('compta-journal.yml')), true); assert.equal(opAutorisee('formefec', ref('compta-classement.yml')), false);
+  const route = readFileSync('api/compta.js', 'utf8'); assert.match(route, /\n    if \(op === 'formefec' && req\.method === 'POST'\) return send\(res, 200, await \(await import\('\.\/_compta_fec_forme\.js'\)\)\.rangerFormeFec\(Number\(u\.get\('an'\)\), String\(u\.get\('entite'\) \|\| ''\)\)\)/); assert.match(route, /'liasseentite', 'formefec',/);
   const s = readFileSync('compta/preuves/pieces-entite.mjs', 'utf8'), i = s.indexOf('c = Math.max(c, await formeFec('); assert.ok(i > s.indexOf('op=journalentite&') && i < s.indexOf('op=liasseentite&'));
 });
