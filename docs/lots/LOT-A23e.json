@@ -95,7 +95,7 @@
    "service_sature": "aucune lecture nouvelle",
    "donnee_absente": "tests/compta-lotA23e.test.js, test « A23e-7 »"
   },
-  "tests": "suite complète : 7 695 réussis, 0 échec, 140 sautés (tests d'écran, lancés en recette) ; types : 0 erreur ; tests/compta-lotA23d.test.js et tests/compta-lotA23e.test.js",
+  "tests": "suite complète : 7 695 réussis, 0 échec, 140 sautés (clé des vraies données absente ici, ils tournent en recette) ; types : 0 erreur ; tests/compta-lotA23d.test.js et tests/compta-lotA23e.test.js",
   "retour_arriere": "git revert du lot ; aucune donnée à défaire, liens et fin d'année recalculés à chaque passage de Classement",
   "controle_en_ligne": "Après « Classement » 2025 : 11 achats amortissables avec durée usuelle, texte et paragraphe, la literie sans texte ; sommes de dotations identiques au centime à avant"
  }

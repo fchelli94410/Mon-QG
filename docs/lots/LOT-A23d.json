@@ -125,7 +125,7 @@
    "service_sature": "aucune lecture nouvelle",
    "donnee_absente": "tests/compta-lotA23d.test.js, test « A23d règle 4 : un centime » (compte rendu incomplet, remarque absente) ; tests/compta-lotA23d.test.js, test « A23d règle 2 : bien du dossier » (dossier sans bien)"
   },
-  "tests": "suite complète : 7 695 réussis, 0 échec, 140 sautés (tests d'écran, lancés en recette) ; types : 0 erreur ; tests/compta-lotA23d.test.js et tests/compta-lotA23e.test.js",
+  "tests": "suite complète : 7 695 réussis, 0 échec, 140 sautés (clé des vraies données absente ici, ils tournent en recette) ; types : 0 erreur ; tests/compta-lotA23d.test.js et tests/compta-lotA23e.test.js",
   "retour_arriere": "git revert du lot ; aucune donnée à défaire, liens et fin d'année recalculés à chaque passage de Classement",
   "controle_en_ligne": "Après correction des quatre factures mal typées (noter_pieces) et « Classement » 2025 : paiements 1 prouvé en banque, 2 par un gérant, 10 à prouver avec leur raison ; la literie porte remboursement-lie ; aucune immobilisation prouvée"
  }
