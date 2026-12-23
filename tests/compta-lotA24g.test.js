@@ -116,3 +116,12 @@ test('A24g : lecture de la banque suivante : de janvier à mai, comptes de l’e
   assert.deepEqual([r.length, r[0]], [1001, { id: '7', compte: 'c', date: '2026-01-19', montant: -M, libelle: '' }]); assert.match(vus[0], /date_op=gte\.2026-01-01&date_op=lte\.2026-05-31/); assert.match(vus[1], /offset=1000/);
   await assert.rejects(lignesSuivantes(2025, { base: async () => null }), /illisibles/);
 });
+
+test('A24g : la banque d’après la clôture ne change que dettes_cloture (acquisitions, complétude, cessions, impôts identiques)', async () => {
+  const fec = [od('h', '408100', 700), od('i', '622600', 0, { debit: 700 })];
+  const fx = { jeuActif: async () => null, faitsDuDoc: async () => [], etatLire: async () => null }; // base des faits lisible, sans jeu
+  const e = { fx, an: 2025, fec, lignes: [D('x', '2025-12-01', { montant: -7 })], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], pieces: [P('a')], liens: [{ piece: 'a#1', ligne: null }], lireTextes: async () => new Map() };
+  const [sans, avec] = await Promise.all([finLmnpBase(e), finLmnpBase({ ...e, lireSuivantes: async () => [D('L1', '2026-01-19'), LOIN] })]);
+  assert.notDeepEqual(avec.dettes_cloture, sans.dettes_cloture); assert.equal(avec.acquisitions.erreur, undefined); assert.ok(Array.isArray(avec.acquisitions.acquisitions) && avec.completude && avec.cessions);
+  const { dettes_cloture: _a, ...x } = avec, { dettes_cloture: _b, ...y } = sans; assert.deepEqual(x, y);
+});
