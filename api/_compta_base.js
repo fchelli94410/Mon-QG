@@ -489,7 +489,7 @@ export async function partsDesLots(depot, pieces, sources = SOURCES_INTER, /** @
  * null si aucun jeu actif. Faits : depot.faits (tests) sinon la base Mon QG.
  * @param {any} depot @param {number} an
  */
-async function lignesFec(depot, an) {
+export async function lignesFec(depot, an) {
   const faits = faitsDe(depot);
   if (!faits) return null;
   const actif = await faits.jeuActif('fec', an);

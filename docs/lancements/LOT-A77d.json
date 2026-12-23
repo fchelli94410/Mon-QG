@@ -1,0 +1,133 @@
+{
+  "lot": "A77d",
+  "demande": [
+    "Action 77 : brancher le journal en partie double de la location meublée (journal-lmnp, journal-prets, journal-fin-annee) sur les vraies données de l'exercice, avec le moteur commun, jamais un deuxième",
+    "Action 63 : brancher la comparaison compte par compte avec le FEC du cabinet (fec-comptes) sur ce journal",
+    "Seule la coche attend les étapes d'avant : rien n'est coché, le journal reste « brouillon » et chaque écart reste à expliquer"
+  ],
+  "existant": "Les quatre modules purs compta/preuves/journal-lmnp.js, journal-prets.js, journal-fin-annee.js et fec-comptes.js (lots A77a, A77b, A77c, A63a), jamais appelés. Entrées déjà en base : lignes imprimées (api/_compta_intermediaires.js › lignesDuJournal), jeux « classement », « releves » et « fec » (api/_faits.js), base-verdicts (compta/faits/classement-verdicts.js › verdictsDuJeu), base-liasse et sa fraîcheur (api/_compta_fin_table.js › liasseFraiche), tableaux de prêt (api/_compta_liasse_juge.js › pretsPourLiasse), à-nouveaux (compta/faits/journal.js › aNouveauxDuFec), lignes du FEC (api/_compta_base.js › lignesFec, à exporter). Modèle : api/_compta_journal_entite.js (sociétés). Cherché dans docs/INDEX-FICHIERS.md et par grep",
+  "preuve_de_fin": "Après le prochain passage du robot « Classement » : une ligne « journal LMNP » et une ligne « FEC du cabinet » dans son journal, en comptes seulement ; en base, base-journal-lmnp:2025 avec autant d'écritures de banque que de lignes imprimées non nulles, débit = crédit, et base-fec-comptes:2025 dont la somme des écarts est zéro ; aucune autre clé de la base changée ; nombre de comptes de banque contrôlés sur 5 dit dans le journal du robot, avec ses codes si moins de 5",
+  "cas_reels": [
+    {
+      "cas": "Passage normal du robot « Classement » : base rangée, jeu « classement » actif, 5 comptes suivis, relevés complets",
+      "attendu": "journal construit, comparaison faite ; écriture après porteEcriture (sauvegarde trop vieille = rien d'écrit, ok: false) ; les deux clés portent le même identifiant de calcul et sont relues ; identifiants différents ou relecture ratée = ok: false ; réponse en nombres d'éléments et codes seulement, dont le nombre de comptes de banque contrôlés sur ceux de la configuration"
+    },
+    {
+      "cas": "Deuxième passage sans aucun changement des entrées",
+      "attendu": "fraîcheur par le contenu, jamais par l'heure : sont rangés les clés des jeux classement, releves, fec N et fec N-1, l'empreinte des lignes de banque, verdicts_sha, l'empreinte des écritures de fin d'année, la signature des prêts, l'empreinte des configurations et les versions des modules ; mêmes valeurs et même résultat = « déjà rangé », rien n'est réécrit ; une valeur différente = périmé"
+    },
+    {
+      "cas": "Relevé qui chevauche deux exercices (du 24 décembre au 22 janvier) et relevé entièrement en janvier de l'année suivante",
+      "attendu": "seules les lignes de l'exercice donnent une écriture ; le relevé à cheval est accepté, celui de janvier est hors exercice ; soldes au 1er janvier et au 31 décembre lus dans le jeu « releves », jamais recalculés",
+      "piege": true
+    },
+    {
+      "cas": "Relevés du jeu « releves » : identifiant de compte et clé de document différents de ceux des lignes de banque",
+      "attendu": "compte = banque du jeu (jamais l'identifiant du compte suivi), releve = empreinte extraite de doc, debut = du, fin = au, solde_debut = ancien, solde_fin = nouveau ; soldes d'ouverture et de fin rangés par banque depuis solde_ouverture et solde_31_12 ; un solde null reste absent, jamais 0 ; deux comptes suivis de même banque = erreur ; clé de document d'une autre forme = relevé « non fourni »",
+      "piege": true
+    },
+    {
+      "cas": "Jeu « classement » ou verdicts d'un autre passage (version, configuration ou verdicts différents)",
+      "attendu": "Jeu « classement » refusé si version_code, config_sha (empreinte de config/classement.json) ou verdicts_sha (celui de verdictsDuJeu, null compris) diffèrent : ok: false, code « classement-perime », aucune écriture calculée. Si basebanque a échoué ou rendu erreur_jeu, le robot n'appelle pas l'op et dit « journal LMNP : non fait » (ÉCART)",
+      "piege": true
+    },
+    {
+      "cas": "Liasse rangée périmée ou absente (dotations, intérêts courus, séjours, charges d'avance d'un ancien passage)",
+      "attendu": "liasse périmée ou absente, fin_lmnp en erreur ou ecrituresFinAnnee en erreur : od = null, jamais une liste vide, raison du journal « ecritures-de-fin-d-annee-non-fournies » ; le résultat de fin d'année (familles, écartées, non calculées) est rangé avec le journal ; toute famille absente, refusée ou incomplète donne le code « fin-annee-incomplete » avec leur nombre",
+      "piege": true
+    },
+    {
+      "cas": "Achats de l'exercice comparés au tableau des immobilisations, mais leur preuve porte encore des raisons ouvertes (relevés ou comptes rendus incomplets)",
+      "attendu": "acquisitionsLues est vrai seulement si an est l'exercice, erreur absente, controle = [], raisons = [], gerants_sans_jeu vide et aucune acquisition de source « banque » ; sinon faux : la famille « dotations » est dite incomplète",
+      "piege": true
+    },
+    {
+      "cas": "À-nouveaux : FEC du cabinet de l'année d'avant rangé en faits",
+      "attendu": "à-nouveaux = clôture de ce FEC (aNouveauxDuFec, PCG art. 112-2) sur les faits bruts, nombre égal à celui du jeu ; jamais dits prouvés dans la comparaison (copie du cabinet) ; l'état du contrôle d'ouverture de la liasse est rangé à côté"
+    },
+    {
+      "cas": "FEC de l'année d'avant absent, illisible, vide, ou nombre de faits différent de celui du jeu",
+      "attendu": "ouvertures = null, raison « a-nouveaux-non-fournis » du journal et code dit ; jamais une ouverture partielle ni une liste vide lue comme « aucune dette »",
+      "piege": true
+    },
+    {
+      "cas": "Dettes ou créances ouvertes au 1er janvier (comptes 4, intérêts courus)",
+      "attendu": "charges et produits réglés restent « à prouver » (règle déjà codée du journal) ; le branchement ne lève rien"
+    },
+    {
+      "cas": "Bien à usage mixte ou à quote-part non prouvée",
+      "attendu": "liste = id, nom et nom court des biens rendus par biensAQuotePart, plus toutes les clés de quotesParts, part prouvée ou non, tant que la part privée n'est pas écrite ; la même liste sert au journal, aux prêts, à la fin d'année et à la comparaison ; liste illisible = tous les biens",
+      "piege": true
+    },
+    {
+      "cas": "Numéro d'écriture du FEC rangé dans les champs du fait (ecriture_num)",
+      "attendu": "lu par lignesFec, la lecture qui sert déjà à la liasse ; un nombre de lignes différent de celui du jeu fait échouer la lecture ; aucune ligne partielle comparée",
+      "piege": true
+    },
+    {
+      "cas": "Écarts avec le FEC du cabinet sans aucune cause écrite dans ce lot",
+      "attendu": "tous comptés « sans cause » ; comparaison « pas finie », résultat « à prouver » ; pas d'écart bloquant pour le robot, seulement compté"
+    },
+    {
+      "cas": "Tableaux des prêts lus par le juge (base-juge-prets) absents ou d'une autre version",
+      "attendu": "mêmes entrées que la liasse (pretsPourLiasse) ; prêt sans texte lu : échéance non partagée, « à prouver » avec sa raison",
+      "piege": true
+    },
+    {
+      "cas": "Appel par un autre robot, par une autre branche ou sans jeton",
+      "attendu": "refusé (table ACCES_COMPTA : robot « Classement » de main seulement), testé avec la table complète",
+      "piege": true
+    },
+    {
+      "cas": "Exercice sans FEC du cabinet (2026), ou FEC présent mais illisible",
+      "attendu": "aucun jeu FEC : ok: true, code « fec-absent », non bloquant ; journal rangé ; comparaison rangée en erreur, sans chiffre, jamais celle d'un ancien passage. FEC présent mais illisible, hors exercice ou déséquilibré, ou moteur faux : ok: false, bloquant",
+      "piege": true
+    },
+    {
+      "cas": "Raison ou erreur contenant un montant, un compte ou un nom, envoyée au journal public du robot",
+      "attendu": "la réponse et la ligne du robot ne portent jamais un message d'erreur ni une raison en texte : seulement des codes d'une liste fermée et des nombres ; un code inconnu devient « autre » ; une exception est attrapée dans l'op et rendue en code ; le texte complet d'une erreur de calcul reste en base",
+      "piege": true
+    },
+    {
+      "cas": "Pièce notée ou scan tranché pendant le calcul (liens et verdicts recalculés entre la lecture et l'écriture)",
+      "attendu": "maj de base-banque et de base-liens relues avant l'écriture ; changées = rien d'écrit, ok: false, code « entrees-changees »",
+      "piege": true
+    },
+    {
+      "cas": "Tests notés par les relecteurs d'A77b et d'A63a pour le branchement (carte à zéro au détail illisible, règle visant un prêt absent, 661 et 27 séparés, causes à null)",
+      "attendu": "tests ajoutés dans ce lot, sans changer les modules ; un défaut trouvé est dit"
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "lignes de banque, classement ou relevés illisibles : le module concerné rend { erreur } ; les deux clés sont écrites avec cette erreur (jamais un ancien chiffre laissé comme à jour), réponse ok: false avec un code, ligne ÉCART bloquante du robot",
+    "service_sature": "base muette ou lecture partielle (exception) : rien n'est écrit, réponse ok: false avec un code, ligne ÉCART du robot ; l'ancien contenu garde les clés et empreintes de ses sources, comparables à celles du moment. L'op se rejoue sans dommage : ajoutée aux appels relancés",
+    "donnee_absente": "lignes de banque, jeu « classement » ou jeu « releves » absents, ou classement périmé : ok: false avec un code, rien n'est calculé, clés écrites en erreur ; verdicts, liasse, prêts, FEC de l'année d'avant absents : journal construit, raison dite, éléments « à prouver »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent independant aaebd905ab409c87e (expert-comptable et developpeur)",
+    "verdict": "pro",
+    "avis": "Pro à condition d'ajouter ses 2 GRAVE, 6 MOYEN et 4 FAIBLE, recopiés dans les cas ci-dessus : jeu « classement » périmé refusé, compte des relevés converti en banque, écritures de fin d'année absentes jamais lues comme vides, fraîcheur par le contenu, même identifiant de calcul sur les deux clés, faits bruts du FEC de l'année d'avant, acquisitionsLues strict, biens à quote-part complets, réponse en codes seulement, FEC absent non bloquant, entrées relues avant l'écriture, tests reportés"
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots A77a en ligne, A77b, A77c et A63a relus « pro » et envoyés en recette (commit 921cfa2c, contenu dans origin/recette, départ de ce lot)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "api/_compta_journal_lmnp.js nouveau ; api/compta.js, api/_compta_acces.js, compta/preuves/charger.mjs et classement.mjs : une à trois lignes ; api/_compta_base.js : seulement le mot export devant lignesFec, aucune ligne ajoutée (699 lignes) ; fil LMNP prévenu"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Formes de toutes les entrées 2025 vues en base le 23/12/2026 (lecture seule) : 1 391 lignes de classement, 68 relevés, FEC 2024 et 2025 rangés, tableaux de prêts lus"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Base près de sa limite : deux clés écrasées, jamais un historique ; montants dans un journal public : réponse en nombres d'éléments seulement ; chiffre pris pour prouvé : statut brouillon, aucun écran ne les lit dans ce lot"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : l'op et la ligne du robot disparaissent ; les deux clés ne sont lues par rien d'autre"
+    }
+  }
+}

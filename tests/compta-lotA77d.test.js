@@ -1,0 +1,242 @@
+// Lot A77d (actions 77 et 63, 23/12/2026) : branchement du journal LMNP et de la comparaison au FEC du cabinet sur la base.
+// Un test au moins par cas et par panne de docs/lancements/LOT-A77d.json. Base en mémoire, chiffres, prêts et libellés inventés.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { CLES, acquisitionsLues, biensAPart, rangerJournalLmnp, relevesDuJournal } from '../api/_compta_journal_lmnp.js';
+import { ARRETS, RAISONS, codesPublics, messageJournalLmnp } from '../compta/preuves/journal-message.js';
+import { opAutorisee } from '../api/_compta_acces.js';
+import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
+import { depotMemoire } from '../api/_pieces.js';
+import { VERSION_JEU_CLASSEMENT, empreinteConfig } from '../compta/faits/classement.js';
+import { VERSION_VERDICTS } from '../compta/preuves/verdicts.js';
+import { empreinteVerdicts, verdictsDuJeu } from '../compta/faits/classement-verdicts.js';
+import { VERSION_LIASSE } from '../compta/preuves/liasse.js';
+import { signatureFinLmnp } from '../compta/preuves/fin-lmnp.js';
+import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
+import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
+import { comparerFec } from '../compta/preuves/fec-comptes.js';
+
+const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
+const AN = 2031, MAJ = '2031-12-31T01:00:00.000Z', S1 = 'a'.repeat(64), S2 = 'b'.repeat(64), S3 = 'c'.repeat(64);
+const CFG = { ...JOURNAL, comptes: { BA: '512910', BB: '512920' }, journaux: { BA: { code: 'BA', lib: 'Banque A' }, BB: { code: 'BB', lib: 'Banque B' } }, intermediaires: {} };
+const CFGC = { regles: [{ id: 'perso', sens: 'debit', categorie: { type: 'perso' } }, { id: 'charge', sens: 'debit', categorie: { type: 'lmnp', compte: '614000' } }, { id: 'piece', sens: 'debit', categorie: { type: 'piece' } }], prets: [], quotesParts: { partage: { num: 1, den: 3, source: 'x' } } };
+const L = (compte, releve, rang, date, montant) => ({ compte, releve, rang, date, montant, libelle: `ZORGLUB ${rang}` });
+const BANQUE = [L('BA', S1, 1, '2031-02-03', -5000), L('BA', S1, 2, '2031-03-04', -700), L('BA', S2, 1, '2031-12-28', -300), L('BA', S2, 2, '2032-01-05', -900), L('BA', S3, 1, '2032-01-20', -40), L('BB', S1, 1, '2031-06-01', -250)];
+const C = (l, regle) => { const k = CFGC.regles.find((r) => r.id === regle).categorie; return { id: `${l.compte}|${l.releve}|${l.rang}#0`, compte: l.compte, date: l.date, date_achat: null, montant: l.montant, regle, type: k.type, pcg: k.compte ?? null, bien: null, statut: k.type === 'piece' ? 'piece-attendue' : 'classee', raison: null, journal_ok: true }; };
+const R = (sha, du, au, ancien, nouveau) => ({ doc: `doc:${sha}:releves-faits-v9`, du, au, ancien, nouveau });
+const COMPTES = () => [
+  { compte: 'ba-courant', banque: 'BA', solde_ouverture: 10000, solde_31_12: 4000, releves: [R(S1, '2031-01-01', '2031-12-23', 10000, 4300), R(S2, '2031-12-24', '2032-01-15', 4300, 3100), R(S3, '2032-01-16', '2032-01-31', 3100, 3060)] },
+  { compte: 'bb-courant', banque: 'BB', solde_ouverture: 250, solde_31_12: 0, releves: [R(S1, '2031-01-01', '2031-12-31', 250, 0)] }];
+const F = (journal, num, date, compte, montant) => ({ journal_fec: journal, date, compte_fec: compte, reference: null, libelle_imprime: 'ZORGLUB', montant: Math.abs(montant), sens_fec: montant > 0 ? 'D' : 'C', champs: { ecriture_num: num, piece_date: null, debit: Math.max(montant, 0), credit: Math.max(-montant, 0) } });
+const FEC = [F('HA', '1', '2031-03-04', '614000', 700), F('HA', '1', '2031-03-04', '108000', -700)], PREC = [F('OD', '1', '2030-12-31', '213000', 9000), F('OD', '1', '2030-12-31', '101000', -9000)];
+
+async function jeu(faits, mot, an, valeur) { const cle = cleJeu(mot, an, valeur); await faits.ajouter([[cle, valeur], [cleFin(mot, an, new Date('2026-01-02T01:00:00.000Z')), { jeu: cle, version_code: 'x' }]]); return cle; }
+async function fec(faits, an, lignes, sha, nombre = lignes.length) {
+  const doc = cleDoc(sha, 'fec-1');
+  await faits.ajouter([[doc, { nom: 'fec.txt', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: 'fec-1', texte_sha: sha }], ...lignes.map((v, i) => [cleFait({ type: 'fec', sha, position: 10 + i, version: 'fec-1' }), { ...v, texte_sha: sha }])]);
+  return jeu(faits, 'fec', an, { regle: 'r', version_code: 'fec-1', doc, fichier: { id: 'x', modifie: null }, lignes: nombre, totaux: {}, docs_sans_fait: 0 });
+}
+const PIECES = [{ ligne: `BA|${S1}|2#0`, verdict: 'reliee', montant_ocr: false, biens: ['b9'], pieces: ['p1'] }];
+/** base en mémoire complète ; o retire ou remplace une entrée */
+async function base(o = {}) {
+  const depot = depotMemoire([]), faits = creerFaits(stockageMemoire()); depot.faits = faits;
+  const vs = { maj: MAJ, banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: PIECES };
+  await depot.etatEcrire(`base-banque:${AN}`, { maj: MAJ, lignes: [] }); await depot.etatEcrire(`base-liens:${AN}`, { maj: MAJ, liens: [] }); await depot.etatEcrire(`base-verdicts:${AN}`, vs);
+  const cl = { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: empreinteVerdicts(PIECES), lignes: [C(BANQUE[0], 'perso'), C(BANQUE[1], 'charge'), C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')], ...(o.cl || {}) };
+  if (o.cl !== null) await jeu(faits, 'classement', AN, cl);
+  if (o.comptes !== null) await jeu(faits, 'releves', AN, { complet: true, comptes: o.comptes || COMPTES() });
+  if (o.prec !== null) await fec(faits, AN - 1, o.prec || PREC, 'd'.repeat(64), o.nPrec);
+  const cleFec = o.fec === null ? null : await fec(faits, AN, o.fec || FEC, 'e'.repeat(64), o.nFec);
+  if (o.liasse) await depot.etatEcrire(`base-liasse:${AN}`, { an: AN, version: VERSION_LIASSE, maj: MAJ, banque_maj: MAJ, fec_jeu: cleFec, cases: [], juge: null, juge_sha: null, prec_sha: null, accuse_sha: null, prets_sig: null, f2031_jeu: null,
+    interets_courus: { an: AN, statut: 'prouve', complet: true, od: [], total_lu: 0, prets: [], manquants: [], causes: [] }, fin_lmnp: { sources_sha: await signatureFinLmnp({ fx: faits, an: AN, precA: null }), acquisitions: ACQ, ouverture: { statut: 'lu-cabinet', compteurs: { ecarts: 0 } } }, ...(typeof o.liasse === 'object' ? o.liasse : {}) });
+  return { depot, faits };
+}
+const ACQ = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ source: 'fec' }] };
+const lancer = (b, o = {}) => rangerJournalLmnp(AN, { depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
+const lu = async (b) => Promise.all(CLES(AN).map((c) => b.depot.etatLire(c)));
+const codes = (r) => r.raisons.map((x) => x.code);
+
+test('passage normal : journal et comparaison rangés ensemble, réponse en codes et en nombres', async () => {
+  const b = await base(), r = await lancer(b), [j, c] = await lu(b);
+  assert.equal(r.ok, true); assert.equal(r.deja, false); assert.deepEqual(r.banque, { lignes: 4, ecritures: 4, comptes_controles: 2, comptes: 2 });
+  assert.equal(j.journal.statut, 'brouillon'); assert.equal(j.journal.compteurs.cloture, true); assert.equal(j.journal.controles.equilibre, true); assert.equal(j.calcul, c.calcul); assert.match(j.calcul, /^[0-9a-f]{64}$/);
+  assert.equal(j.journal.controles.a_prouver, r.a_prouver); assert.ok(!codes(r).includes('banque-non-controlee'));
+  assert.equal(c.comparaison.fini, false); assert.equal(c.comparaison.comptes.find((x) => x.compte === '614000').prouve, true); assert.equal(r.fec.prouves, c.comparaison.compteurs.prouves); assert.equal(c.comparaison.resultat.statut, 'a-prouver'); assert.equal(c.comparaison.comptes.reduce((s, x) => s + x.ecart.solde, 0), 0);
+  // la réponse ne contient aucun montant, compte, banque, libellé
+  assert.doesNotMatch(JSON.stringify(r), /ZORGLUB|614000|108000|512|\bBA\b|5000|700|9000/);
+});
+
+test('deuxième passage : même contenu, heure différente = rien d\'écrit ; une entrée changée = réécrit', async () => {
+  const b = await base(); await lancer(b); let n = 0; const ecrire = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrire = async (k, v) => { n++; return ecrire(k, v); }; b.depot.etatEcrirePlusieurs = undefined;
+  await ecrire(`base-banque:${AN}`, { maj: '2032-01-01T01:00:00.000Z', lignes: [] }); await ecrire(`base-liens:${AN}`, { maj: '2032-01-01T01:00:00.000Z', liens: [] });
+  await ecrire(`base-verdicts:${AN}`, { maj: '2032-01-01T01:00:00.000Z', banque_maj: '2032-01-01T01:00:00.000Z', version: VERSION_VERDICTS, verdicts: PIECES });
+  const r = await lancer(b); assert.equal(r.deja, true); assert.equal(n, 0); assert.equal(r.ok, true); assert.ok(r.banque);
+  const s = await lancer(b, { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }); assert.equal(s.deja, false); assert.equal(n, 2); assert.equal(s.banque.comptes_controles, 1);
+});
+
+test('relevé à cheval et de janvier : lignes de l\'exercice seulement ; soldes du jeu', async () => {
+  const b = await base(); await lancer(b); const [j] = await lu(b);
+  assert.deepEqual(j.journal.controles_banque.releves.map((x) => x.etat).sort(), ['hors exercice', 'juste', 'juste', 'à cheval']); assert.ok(j.journal.ecritures.every((e) => e.date.startsWith('2031-')));
+  assert.equal(j.journal.balance['512910'].solde, 0);
+});
+
+test('relevés du jeu : banque et empreinte du document, jamais l\'identifiant du compte ; solde null absent', () => {
+  const r = relevesDuJournal({ comptes: COMPTES() }); assert.deepEqual(r.releves[1], { compte: 'BA', releve: S2, debut: '2031-12-24', fin: '2032-01-15', solde_debut: 4300, solde_fin: 3100 }); assert.deepEqual(r.fin, { BA: 4000, BB: 0 });
+  const c = COMPTES(); c[0].solde_31_12 = null; assert.deepEqual(relevesDuJournal({ comptes: c }).fin, { BB: 0 });
+  c[1].banque = 'BA'; for (const x of [{ comptes: c }, null, {}, { comptes: [] }, { comptes: [null] }, { comptes: [{ banque: 'BA' }] }]) assert.equal(relevesDuJournal(x), null);
+  const d = COMPTES(); d[0].releves[0].doc = S1; assert.notEqual(relevesDuJournal({ comptes: d }).releves[0].releve, S1);
+});
+
+test('clé de document illisible ou solde absent : banque non contrôlée, dit', async () => {
+  for (const f of [(c) => { c[0].releves[0].doc = 'illisible'; }, (c) => { c[0].solde_31_12 = null; }, (c) => { c[0].releves.splice(0, 1); }]) {
+    const c = COMPTES(); f(c); const r = await lancer(await base({ comptes: c })); assert.equal(r.ok, true); assert.equal(r.banque.comptes_controles, 1); assert.ok(codes(r).includes('banque-non-controlee'));
+  }
+});
+
+test('jeu « classement » d\'un autre passage : refusé, rien de calculé, ancien chiffre effacé', async () => {
+  for (const cl of [{ version_code: 'autre' }, { config_sha: 'autre' }, { verdicts_sha: null }, { verdicts_sha: 'f'.repeat(64) }]) {
+    const b = await base({ cl }); await b.depot.etatEcrire(CLES(AN)[0], { calcul: 'x', journal: {} });
+    assert.deepEqual(await lancer(b), { ok: false, code: 'classement-perime', deja: false }); const [j, c] = await lu(b); assert.equal(j.erreur, 'classement-perime'); assert.equal(j.journal, undefined); assert.equal(c.erreur, 'classement-perime');
+  }
+  // verdicts périmés (autres liens) : le jeu qui les a utilisés est refusé
+  const b = await base(); await b.depot.etatEcrire(`base-liens:${AN}`, { maj: 'autre', liens: [] }); assert.equal((await lancer(b)).code, 'classement-perime');
+});
+
+test('liasse absente, périmée, en erreur : pas de fin d\'année, jamais une liste vide ; à jour : famille incomplète comptée', async () => {
+  const SANS = 'ecritures-de-fin-d-annee-non-fournies';
+  let r = await lancer(await base()); assert.ok(codes(r).includes('liasse-absente') && codes(r).includes(SANS));
+  r = await lancer(await base({ liasse: { banque_maj: 'autre' } })); assert.ok(codes(r).includes('liasse-perimee') && codes(r).includes(SANS));
+  let b = await base({ liasse: true }), l = await b.depot.etatLire(`base-liasse:${AN}`); r = await lancer(b); let [j] = await lu(b);
+  assert.ok(!codes(r).includes('liasse-perimee')); assert.equal(codes(r).includes(SANS), false); assert.ok(r.raisons.find((x) => x.code === 'fin-annee-incomplete').nombre >= 1); assert.ok(Array.isArray(j.fin_annee.familles)); assert.equal(typeof j.fin_annee.od, 'number'); assert.deepEqual(j.ouverture.controle, { statut: 'lu-cabinet', compteurs: { ecarts: 0 } });
+  b = await base({ liasse: { fin_lmnp: { ...l.fin_lmnp, erreur: 'x' } } }); r = await lancer(b); assert.ok(codes(r).includes('fin-annee-en-erreur') && codes(r).includes(SANS));
+});
+
+test('acquisitionsLues : vrai seulement sans aucune réserve', () => {
+  assert.equal(acquisitionsLues(ACQ, AN), true);
+  for (const x of [null, { ...ACQ, an: 2030 }, { ...ACQ, erreur: 'x' }, { ...ACQ, raisons: ['releves-incomplets'] }, { ...ACQ, controle: ['x'] }, { ...ACQ, gerants_sans_jeu: ['g'] }, { ...ACQ, gerants_sans_jeu: undefined }, { ...ACQ, acquisitions: [{ source: 'banque' }] }, { ...ACQ, acquisitions: [null] }, { ...ACQ, acquisitions: undefined }]) assert.equal(acquisitionsLues(x, AN), false);
+});
+
+test('à-nouveaux : clôture du FEC de l\'an dernier, jamais prouvés dans la comparaison ; absent, partiel, illisible = non fournis', async () => {
+  let b = await base(), r = await lancer(b); const [j, c] = await lu(b); assert.equal(j.journal.balance['213000'].solde, 9000); assert.equal(c.comparaison.comptes.find((x) => x.compte === '213000').prouve, false); assert.ok(!codes(r).includes('a-nouveaux-non-fournis'));
+  for (const [o, code] of [[{ prec: null }, 'fec-precedent-absent'], [{ nPrec: 3 }, 'fec-precedent-illisible'], [{ prec: [F('OD', '1', '2030-12-31', '8XX', 5)] }, 'fec-precedent-illisible']]) {
+    b = await base(o); r = await lancer(b); assert.ok(codes(r).includes(code) && codes(r).includes('a-nouveaux-non-fournis'), code); assert.equal((await lu(b))[0].journal.balance['213000'], undefined);
+  }
+});
+
+test('dette ouverte de l\'an dernier : une charge de l\'exercice reste à prouver', async () => {
+  const r = await lancer(await base({ prec: [...PREC, F('OD', '2', '2030-12-31', '614000', 60), F('OD', '2', '2030-12-31', '408100', -60)] })), s = await lancer(await base()); assert.ok(codes(r).includes('dettes-ou-creances-ouvertes')); assert.ok(r.a_prouver > s.a_prouver);
+});
+
+test('biens à quote-part : id, nom, nom court, et toute part écrite, prouvée ou non ; liste illisible = tous', () => {
+  const B = [{ id: 'b1', nom: 'Bien Un', nomCourt: 'Un' }, { id: 'b2', nom: 'Bien Deux', nomCourt: 'Deux' }];
+  assert.deepEqual(biensAPart({ ecrit: { num: 1, den: 2 }, vide: { taux: null } }, B, ['Un']), ['b1', 'Bien Un', 'Un', 'ecrit', 'vide']); assert.equal(biensAPart({}, B, null).length, 6); assert.deepEqual(biensAPart(null, B, []), []);
+});
+
+test('FEC : numéro lu dans les champs ; absent = dit, non bloquant ; partiel, déséquilibré, hors exercice = bloquant', async () => {
+  let b = await base(), r = await lancer(b); assert.ok(r.fec.comptes >= 2); assert.ok(r.fec.sans_cause >= 1);
+  b = await base({ fec: null }); await b.depot.etatEcrire(CLES(AN)[1], { calcul: 'x', comparaison: { ancien: true } }); r = await lancer(b); assert.equal(r.ok, true); assert.equal(r.fec, null); assert.ok(codes(r).includes('fec-absent')); const c = (await lu(b))[1]; assert.equal(c.erreur, 'fec-absent'); assert.equal(c.comparaison, undefined);
+  for (const o of [{ nFec: 9 }, { fec: [FEC[0], F('HA', '1', '2031-03-04', '108000', -600)] }, { fec: FEC.map((x) => ({ ...x, date: '2030-03-04' })) }]) { b = await base(o); r = await lancer(b); assert.equal(r.ok, false); assert.equal(r.code, 'fec-en-erreur'); assert.ok((await lu(b))[0].journal); assert.equal((await lu(b))[1].comparaison, undefined); }
+});
+
+test('entrée obligatoire absente ou illisible : arrêt en code, clés en erreur', async () => {
+  for (const [o, l, code] of [[{}, { banque: async () => ({ ok: false }) }, 'banque-illisible'], [{}, { banque: async () => ({ ok: true, lignes: [] }) }, 'banque-absente'], [{ cl: null }, {}, 'classement-absent'], [{ comptes: null }, {}, 'releves-absents'], [{ comptes: [{ banque: 'BA' }] }, {}, 'releves-illisibles'], [{}, { cfg: { ...CFG, attente: 'x' } }, 'journal-en-erreur']]) {
+    const b = await base(o), r = await lancer(b, l); assert.equal(r.ok, false); assert.equal(r.code, code); for (const x of await lu(b)) { assert.equal(x.erreur, code); assert.equal(x.journal || x.comparaison, undefined); }
+  }
+  assert.equal((await rangerJournalLmnp(Number('x'), {})).code, 'annee-illisible');
+});
+
+test('panne : lecture ratée, sauvegarde trop vieille, entrées changées, écriture non relue = rien de juste annoncé', async () => {
+  let b = await base(); assert.deepEqual(await lancer(b, { banque: async () => { throw new Error('ZORGLUB 12'); } }), { ok: false, code: 'lecture-ratee' }); assert.deepEqual(await lu(b), [null, null]);
+  assert.deepEqual(await lancer(b, { porte: async () => { throw new Error('x'); } }), { ok: false, code: 'ecriture-refusee' }); assert.deepEqual(await lu(b), [null, null]);
+  assert.deepEqual(await lancer(b, { porte: async () => { await b.depot.etatEcrire(`base-liens:${AN}`, { maj: 'plus tard', liens: [] }); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(b), [null, null]);
+  b = await base(); const e = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrirePlusieurs = async (/** @type {any[]} */ ps) => e(...ps[0]); assert.deepEqual(await lancer(b), { ok: false, code: 'ecriture-ratee' });
+  assert.match(readFileSync('compta/preuves/charger.mjs', 'utf8'), /avisfaits\|journallmnp\)/);
+});
+
+test('accès : robot « Classement » de main seulement', () => {
+  const ref = (f, b = 'main') => `x/y/.github/workflows/${f}@refs/heads/${b}`; assert.equal(opAutorisee('journallmnp', ref('compta-classement.yml')), true);
+  for (const x of [ref('compta-journal.yml'), ref('compta-intermediaires.yml'), ref('compta-garde.yml'), ref('compta-classement.yml', 'recette'), '']) assert.equal(opAutorisee('journallmnp', x), false);
+});
+
+test('robot : codes de la liste fermée et nombres ; texte, nom ou montant jamais repris', async () => {
+  assert.deepEqual(codesPublics([{ code: 'lignes-a-prouver', nombre: 3 }, { code: 'Zorglub 12,50' }, null, { code: 'fec-absent', nombre: 'x' }]), [{ code: 'lignes-a-prouver', nombre: 3 }, { code: 'autre' }, { code: 'autre' }, { code: 'fec-absent' }]); // inventé
+  let m = messageJournalLmnp(await lancer(await base())); assert.equal(m.ecart, false); assert.equal(m.textes.length, 2); assert.match(m.textes[0], /2\/2 comptes de banque contrôlés/); assert.match(m.textes[1], /écart sans cause/);
+  m = messageJournalLmnp({ ok: false, code: 'Zorglub', erreur: 'Zorglub 614000', ecritures: 'Zorglub', banque: { lignes: 'Zorglub' }, raisons: [{ code: 'Zorglub' }] }); assert.equal(m.ecart, true); assert.doesNotMatch(m.textes.join(' '), /Zorglub|614000/); assert.match(m.textes.at(-1), /ÉCART journal LMNP : autre/);
+  for (const r of [null, undefined, {}, { ok: false, code: 'classement-perime' }]) assert.equal(messageJournalLmnp(r).ecart, true); assert.match(messageJournalLmnp(null).textes[0], /non fait/);
+  assert.match(readFileSync('compta/preuves/classement.mjs', 'utf8'), /bb\.ok && !bb\.erreur_jeu \? await appli\(`op=journallmnp/);
+});
+
+test('liste fermée : contient chaque code écrit dans les modules', () => {
+  const src = ['journal-lmnp', 'fec-comptes'].map((f) => readFileSync(`compta/preuves/${f}.js`, 'utf8')).join('\n');
+  const vus = [...src.matchAll(/\bsi\([^;]*?, '([a-z0-9-]+)'/g), ...src.matchAll(/\['([a-z-]+)', [^\]]*?\]/g)].map((x) => x[1]).filter((x) => x.includes('-') && !/^(mauvaise|charge-ou|brut-ou|a-prouver)/.test(x)); assert.ok(vus.length >= 30, String(vus.length)); for (const c of vus) assert.ok(RAISONS.includes(c), c);
+  const api = readFileSync('api/_compta_journal_lmnp.js', 'utf8'); for (const [, c] of api.matchAll(/code: '([a-z-]+)'/g)) assert.ok(ARRETS.includes(c) || RAISONS.includes(c), c);
+});
+
+test('reports A77b : carte à zéro au détail illisible, règle visant un prêt absent', () => {
+  const cfgC = { ...CFGC, prets: [{ id: 'p1', bien: 'b1', comptes: ['164900'] }], regles: [...CFGC.regles, { id: 'p1', categorie: { type: 'pret', pret: 'p1' } }, { id: 'fantome', categorie: { type: 'pret', pret: 'absent' } }] };
+  const J = (ls, cs) => journalLmnp({ an: AN, banque: ls, classement: cs, cfgClassement: cfgC, cfg: CFG, ouvertures: [{ compte: '213000', debit: 100, credit: 0 }, { compte: '101000', debit: 0, credit: 100 }], biensQuotePart: [], tableaux: [], lus: {} });
+  const z = L('BA', S1, 1, '2031-02-03', 0), part = (n, m) => ({ ...C({ ...z, montant: m }, 'charge'), id: `BA|${S1}|1#${n}` });
+  let j = J([z], [part(1, -50), part(2, 40)]); assert.equal(j.erreur, undefined); assert.ok(j.raisons.some((x) => x.code === 'detail-de-carte-illisible')); assert.equal(j.balance['614000'], undefined);
+  const l = L('BA', S1, 2, '2031-02-03', -60); j = J([l], [{ ...C(l, 'charge'), regle: 'fantome', type: 'pret', pcg: null }]); assert.equal(j.erreur, undefined); assert.equal(j.ecritures.find((e) => e.origine === 'banque').lignes[1].statut, 'a-prouver');
+});
+
+test('reports A63a : 661 et 27 comparés chacun à leur compte, causes à null', () => {
+  const E = (source, date, ...js) => ({ source, date, lignes: js.map(([compte, m]) => ({ compte, debit: Math.max(m, 0), credit: Math.max(-m, 0), statut: 'reliee' })) }), ecritures = [E('s1', '2031-03-04', ['512910', -30], ['661100', 20], ['275000', 10])];
+  const balance = Object.fromEntries(ecritures[0].lignes.map((y) => [y.compte, { solde: y.debit - y.credit }])), f = (n, compte, m) => ({ cle: `k${n}`, journal: 'HA', ecriture: '1', date: '2031-03-04', compte, debit: Math.max(m, 0), credit: Math.max(-m, 0) });
+  const r = comparerFec({ an: AN, cfg: CFG, journal: { ecritures, balance, raisons: [] }, fec: [f(1, '661100', 10), f(2, '275000', 20), f(3, '108000', -30)], causes: null });
+  assert.equal(r.erreur, undefined); const e = Object.fromEntries(r.comptes.map((x) => [x.compte, x.ecart.solde])); assert.deepEqual([e['661100'], e['275000'], e['108000']], [10, -10, 0]); assert.equal(r.compteurs.sans_cause, 2); assert.deepEqual(r.causes_refusees, []);
+});
+
+test('verdictsDuJeu : même empreinte que celle rangée dans le jeu « classement »', () => {
+  assert.equal(verdictsDuJeu({ maj: 'l', banque_maj: 'b', version: VERSION_VERDICTS, verdicts: PIECES }, 'b', 'l').sha, empreinteVerdicts(PIECES));
+});
+
+/** passage dont chaque module garde l'entrée reçue */
+async function espion(b, o = {}) {
+  const vu = {}, garder = (nom, f) => (e) => { vu[nom] = e; return f(e); };
+  vu.r = await lancer(b, { ...o, modules: { ecrituresFinAnnee: garder('fin', ecrituresFinAnnee), journalLmnp: garder('journal', journalLmnp), comparerFec: garder('fec', comparerFec), ...(o.modules || {}) } }); return vu;
+}
+
+test('dates de la banque et des liens lues par clé, quel que soit l\'ordre rendu par la base', async () => {
+  const b = await base(), d = b.depot; await d.etatEcrire(`base-liens:${AN}`, { maj: 'L', liens: [] }); await d.etatEcrire(`base-verdicts:${AN}`, { maj: 'L', banque_maj: MAJ, version: VERSION_VERDICTS, verdicts: PIECES });
+  d.etatPlusieurs = async (ks) => new Map(await Promise.all([...ks].reverse().map(async (k) => [k, await d.etatLire(k)]))); assert.equal((await lancer(b)).ok, true);
+  await d.etatEcrire(`base-banque:${AN}`, null); assert.equal((await lancer(b)).code, 'banque-absente');
+});
+
+test('chaque entrée va au bon module, sous le bon nom', async () => {
+  const fin_lmnp = { acquisitions: ACQ, dotations: { an: AN, marque: 'dotations' }, sejours_a_recevoir: { an: AN, marque: 'sejours' }, charges_avance: { an: AN, marque: 'avances' } };
+  const b = await base({ liasse: true }), l = await b.depot.etatLire(`base-liasse:${AN}`), od = [{ journal: 'OD', journalLib: 'OD', date: '2031-12-31', piece: 'x', source: 'dotation|x', lib: 'x', lignes: [{ compte: '681100', debit: 70, credit: 0, statut: 'reliee' }, { compte: '281000', debit: 0, credit: 70, statut: 'reliee' }] }];
+  await b.depot.etatEcrire(`base-juge-prets:${AN}`, { sig: 'S', docs: { t1: { texte: 'x' } } }); await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, prets_sig: 'S', fin_lmnp: { ...l.fin_lmnp, ...fin_lmnp } });
+  /** @type {any} */ let recu; const vu = await espion(b, { modules: { ecrituresFinAnnee: (e) => { recu = e; return { ...ecrituresFinAnnee(e), od }; } } });
+  assert.deepEqual([recu.dotations.marque, recu.sejours.marque, recu.chargesAvance.marque, recu.interetsCourus, recu.acquisitionsLues, recu.an], ['dotations', 'sejours', 'avances', l.interets_courus, true, AN]);
+  const biens = biensAPart(CFGC.quotesParts); assert.ok(biens.includes('partage') && biens.length > 1); for (const e of [recu, vu.journal, vu.fec]) assert.deepEqual(e.biensQuotePart, biens);
+  assert.deepEqual(vu.journal.od, od); assert.ok(Array.isArray(vu.journal.tableaux)); assert.deepEqual(vu.journal.lus, { t1: { texte: 'x' } }); assert.equal(vu.journal.verdicts.ok, true); assert.notEqual(vu.fec.ouverturesProuvees, true); assert.equal(vu.fec.causes, null);
+  const [j] = await lu(b); assert.equal(j.journal.balance['681100'].solde, 70); assert.equal(j.fin_annee.od, 1);
+  await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, prets_sig: 'S', fin_lmnp: { ...l.fin_lmnp, ...fin_lmnp, acquisitions: { ...ACQ, raisons: ['x'] } } }); await espion(b, { modules: { ecrituresFinAnnee: (e) => { recu = e; return ecrituresFinAnnee(e); } } }); assert.equal(recu.acquisitionsLues, false);
+});
+
+test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () => {
+  const b = await base({ fec: [...FEC, F('AN', '2', '2031-01-01', '213000', 9000), F('AN', '2', '2031-01-01', '101000', -9000)] }); await lancer(b); const c = (await lu(b))[1].comparaison.comptes.find((x) => x.compte === '213000'); assert.equal(c.etat, 'egal'); assert.equal(c.prouve, false);
+});
+
+test('sources rangées : chacune change l\'identifiant de calcul', async () => {
+  const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 4); assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  // même résultat (journal figé), une seule entrée changée : réécrit
+  const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
+  for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
+  for (const [mot, an, v] of [['releves', AN, { complet: true, comptes: COMPTES(), autre: 1 }]]) { const cle = cleJeu(mot, an, v); await b.faits.ajouter([[cle, v], [cleFin(mot, an, new Date('2026-01-03T01:00:00.000Z')), { jeu: cle, version_code: 'x' }]]); assert.equal((await lancer(b, fige)).deja, false); }
+});
+
+test('moteur faux et comparaison en erreur : bloquants, chacun son code', async () => {
+  let r = await lancer(await base(), { modules: { journalLmnp: (e) => { const j = journalLmnp(e); return { ...j, raisons: [...j.raisons, { code: 'moteur-faux' }] }; } } }); assert.deepEqual([r.ok, r.code], [false, 'moteur-faux']);
+  const b = await base(); r = await lancer(b, { modules: { comparerFec: () => ({ erreur: 'moteur faux : somme des écarts non nulle' }) } }); assert.deepEqual([r.ok, r.code], [false, 'comparaison-en-erreur']); assert.equal((await lu(b))[1].erreur, 'comparaison-en-erreur');
+  for (const v of [{ regle: 'sans document', lignes: 2 }, { regle: 'sans nombre', doc: cleDoc('e'.repeat(64), 'fec-1') }]) { const c = await base(), cle = cleJeu('fec', AN, v); await c.faits.ajouter([[cle, v], [cleFin('fec', AN, new Date('2026-01-03T01:00:00.000Z')), { jeu: cle, version_code: 'x' }]]); assert.equal((await lancer(c)).code, 'fec-en-erreur'); }
+});
+
+test('comptes contrôlés : rupture de chaîne ou solde différent du relevé = compte non compté', async () => {
+  const c = COMPTES(); c[0].releves[1].ancien = 4200; c[0].releves[1].nouveau = 3000; assert.equal((await lancer(await base({ comptes: c }))).banque.comptes_controles, 1);
+  const d = COMPTES(); d[1].releves[0].nouveau = 0; d[1].releves[0].ancien = 250; d[1].solde_ouverture = 240; assert.equal((await lancer(await base({ comptes: d }))).banque.comptes_controles, 1);
+});
