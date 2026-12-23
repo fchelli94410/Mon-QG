@@ -125,6 +125,23 @@ function marquerPosteAnnexe(ops, annexe) {
   }
 }
 
+/**
+ * Lot releves-2026-1 : LCL imprime les intérêts débiteurs à la date de l'arrêté (« INTERETS DEBITEURS AU 31 12 25 », colonne 31.12)
+ * dans le relevé SUIVANT : l'argent sort après la fin du relevé d'avant (soldes enchaînés). Date de banque = premier jour du relevé,
+ * date imprimée gardée en tête du libellé ; sinon la ligne entrerait dans l'exercice clos sans être dans son solde. Seulement si le
+ * libellé et la colonne disent la même date, 31 jours au plus avant le début ; sinon, date non prouvée : relevé refusé.
+ * @param {Record<string, any>} r lecture en cours (du, ops)
+ */
+function daterInterets(r) {
+  for (const o of r.ops) {
+    if (!r.du || !o.date || o.date >= r.du || !/^INTERETS DEBITEURS\b/i.test(o.libelle)) continue;
+    const m = /^INTERETS DEBITEURS AU (\d\d) (\d\d) (\d\d)\b/i.exec(o.libelle);
+    if (!m || `20${m[3]}-${m[2]}-${m[1]}` !== o.date || o.date < plusJours(r.du, -31)) { r.refus = ['intérêts débiteurs datés d\'avant le début du relevé, date non prouvée']; continue; }
+    o.libelle = `[date imprimée : ${m[1]}/${m[2]}/20${m[3]}] | ${o.libelle}`;
+    o.date = r.du;
+  }
+}
+
 /** soldes et totaux imprimés, LCL / BRED / CA */
 function soldesColonnes(/** @type {string[]} */ lignes, /** @type {string} */ banque, /** @type {Trace} */ trace = () => {}) {
   /** @type {Record<string, any>} */ const r = {};
@@ -244,6 +261,8 @@ function lireSG(/** @type {string} */ texte, /** @type {Trace} */ trace = () => 
 
 function lireN26(/** @type {string} */ texte, /** @type {Trace} */ trace = () => {}) {
   /** @type {Record<string, any>} */ const r = {};
+  // lot releves-2026-1 : relevé demandé avant la fin du mois, repris en entier par le relevé définitif : jamais compté ni chargé
+  if (/(^|\s{2,})Relevé\s+préliminaire(?=\s{2,}|\s*$)/im.test(texte.normalize('NFC'))) { r.preliminaire = true; r.refus = ['relevé préliminaire : relevé définitif attendu']; }
   const v = (/** @type {string} */ k, /** @type {string} */ cle) => { const re = new RegExp(k + String.raw`\s+([+-]?)` + AM_POINT + '€'); tracerTout(trace, texte, re, [[cle, 2]]); const m = re.exec(texte); return m ? (m[1] === '-' ? -1 : 1) * centimes(m[2]) : undefined; };
   r.ancien = v('Ancien solde', 'ancien'); const s = v('Transactions sortantes', 'total_debit'); const e = v('Transactions entrantes', 'total_credit'); r.nouveau = v('Votre nouveau solde', 'nouveau');
   if (s !== undefined) r.totD = -s; if (e !== undefined) r.totC = e;
@@ -279,6 +298,7 @@ export function lireReleve(texte, banque, trace, formats = FORMATS) {
     const ops = operationsColonnes(lignes, banque);
     if (banque === 'BRED') marquerPosteAnnexe(ops, operationsColonnes(lignes, banque, true));
     r.ops = ops.map((o) => ({ date: avecAnnee(o.jjmm, r.au || null), montant: o.montant, libelle: o.libelle, page: o.page }));
+    if (banque === 'LCL') daterInterets(r);
   }
   r.banque = banque;
   r.ops = r.ops.map((/** @type {any} */ o, /** @type {number} */ i) => ({ ...o, rang: i + 1 }));

@@ -22,11 +22,13 @@ export const couvreFinAnnee = (/** @type {string|null|undefined} */ au, /** @typ
  * @param {string[]} suivanteNoms relevés du dossier de l'année suivante (déjà filtrés)
  * @param {number} an
  * @param {(nom: string) => string|null} finDe
+ * @param {(nom: string) => boolean} [saute] relevé préliminaire (lot releves-2026-1) : il ne couvre rien, le suivant est pris
  */
-export function couvertureAnnee(anneeNoms, suivanteNoms, an, finDe) {
+export function couvertureAnnee(anneeNoms, suivanteNoms, an, finDe, saute = () => false) {
   const lus = [...anneeNoms];
   for (const n of [...suivanteNoms].sort()) {
     lus.push(n);
+    if (saute(n)) continue;
     const f = finDe(n);
     if (!f || couvreFinAnnee(f, an)) break;
   }

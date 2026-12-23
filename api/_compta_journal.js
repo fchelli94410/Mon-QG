@@ -176,7 +176,15 @@ export async function chargerReleve({ at, compte, id, lecture, versionCode, base
     const autre = Object.keys(d).filter((k) => String(d[k]) !== String(/** @type {any} */ (entete)[k] ?? null));
     if (autre.length) return { ok: false, refus: [`en-tête déjà en base différent (${autre.join(', ')})`] };
     rangsLa = new Set(((await base(`compta_lignes?releve=eq.${pdf.empreinte}&version_lecteur=eq.${v}&select=rang&limit=10000`)) || []).map((/** @type {any} */ x) => x.rang));
-  } else await base('compta_releves', { method: 'POST', prefer: 'return=minimal', body: [{ ...entete, version_code: versionCode }] });
+  } else {
+    // lot releves-2026-1 : N26 donne un relevé par mois : même début sous une autre empreinte = l'un des deux est provisoire ; la base
+    // est en ajout seul, le mois serait compté deux fois
+    if (c.banque === 'N26') {
+      const memes = await base(`compta_releves?compte=eq.${c.id}&version_lecteur=eq.${v}&du=eq.${lecture.du}&select=empreinte`);
+      if ((memes || []).some((/** @type {any} */ x) => x.empreinte !== pdf.empreinte)) return { ok: false, refus: ['autre relevé de même début déjà en base'] };
+    }
+    await base('compta_releves', { method: 'POST', prefer: 'return=minimal', body: [{ ...entete, version_code: versionCode }] });
+  }
   const manquent = lecture.ops.filter((/** @type {any} */ o) => !rangsLa.has(o.rang));
   for (let i = 0; i < manquent.length; i += 500) {
     await base('compta_lignes', { method: 'POST', prefer: 'return=minimal', body: manquent.slice(i, i + 500).map((/** @type {any} */ o) => ({
