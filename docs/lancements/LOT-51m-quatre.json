@@ -1,0 +1,104 @@
+{
+ "lot": "51m-quatre",
+ "demande": [
+  "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier quatre choix : dépôt à terme, compte des SCI, provision du notaire, séjours à cheval sur le 31/12"
+ ],
+ "existant": "Lots 51h à 51l : forme « parties », listes fermées dans tests/compta-lot51e.test.js, outil tests/aide-pannes.js. Les quatre choix ont une panne chacun et un « non_couvert ». Leurs essais existent déjà (C1-J-1, 2c5-6, C2-SCI-C-3, 37e-3 à 37e-9, A24b).",
+ "methode": "Comparées : A) garder une panne par choix (laisse les trous) ; B) réécrire des essais (doublons) ; C) retenue : « parties », essai cité choisi à la main pour contenir le cas nommé. Mesure : 27 pannes vues sur 27 en 4 secondes. Aucun code de calcul ni essai changé.",
+ "preuve_de_fin": "tests/regles-choix.json : dépôt à terme 2 essais, 3 sans code ; compte des SCI 3, 3 sans code, 1 hors règle ; notaire 10, 2 sans code ; séjours à cheval 12, 3 sans code, 2 hors règle ; soit 27 essais, 11 sans code, 3 hors règle. Recette rouge si une panne n'est plus vue, si un mot d'un choix n'est plus couvert, si une phrase change de sorte.",
+ "cas_reels": [
+  {
+   "cas": "Séjour du 30/12 au 02/01, versé après la clôture",
+   "attendu": "sept pannes : part des nuits passées, net et non brut, jour du départ exclu, nuit du 31/12 comptée, un seul arrondi, produit et commission",
+   "piege": true
+  },
+  {
+   "cas": "Séjour fini le 01/01 et versé après",
+   "attendu": "net entier au compte 418 ; cause : versement pas contrôlé en banque",
+   "piege": false
+  },
+  {
+   "cas": "Séjour versé avant la clôture avec des nuits après",
+   "attendu": "signalé, non chiffré ; dit en « sans_code » que le produit reste entier",
+   "piege": true
+  },
+  {
+   "cas": "Départ le 1er janvier d'un séjour déjà versé",
+   "attendu": "rien à signaler",
+   "piege": true
+  },
+  {
+   "cas": "Nuits de l'an dernier encaissées cette année",
+   "attendu": "dites en « sans_code » : l'ouverture n'est pas traitée",
+   "piege": true
+  },
+  {
+   "cas": "Notaire : somme gardée sans provision imprimée",
+   "attendu": "aucune charge",
+   "piege": true
+  },
+  {
+   "cas": "Notaire : provision rendue sous un autre mot, ou restitution sans ligne de banque",
+   "attendu": "deux pannes : aucune charge pour la première, raison dite pour la seconde",
+   "piege": true
+  },
+  {
+   "cas": "Notaire : relevé d'un autre exercice, refusé, ou avec un solde créditeur",
+   "attendu": "solde créditeur : aucune charge ; autre exercice et relevé refusé : raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Notaire : achat non réalisé, décompte des frais",
+   "attendu": "dits en « sans_code » : établis à la main",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt à terme : intérêts imprimés au relevé, écrits « prouvés » par le programme",
+   "attendu": "dit en « sans_code » comme défaut connu, jamais présenté comme testé",
+   "piege": true
+  },
+  {
+   "cas": "SCI : le choix refuse le 455, l'appli y écrit elle-même les quotes-parts",
+   "attendu": "dit en « sans_code » comme défaut connu : écrites « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Dépôt à terme : à-nouveau du cabinet au 503 repris au 512, alors que le choix dit « pas modifiés »",
+   "attendu": "dit en « sans_code » comme défaut connu",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "tableau illisible ou partie incomplète : échec qui nomme le choix ; essai sauté, en double ou panne jamais chargée : échec",
+  "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « panne vue »",
+  "donnee_absente": "morceau de code, fichier ou titre disparu : échec qui nomme la partie"
+ },
+ "limites": "Une panne ne prouve que « prouve ». Dépôt à terme : les intérêts courus imprimés sont écrits « prouvés », contre le choix (correction mise de côté par le fil Chelsy). SCI : aucun reclassement codé, seul le réglage est vérifié. Séjours : l'arrondi de la créance n'est pas prouvé, seulement celui du produit. L'étape 51 n'est pas cochée.",
+ "avis_avant_code": {
+  "relecteur": "agent a5790c4da302f3da3",
+  "verdict": "pro",
+  "avis": "Premier avis « non » (agent ac5286bb6f6b543d6) : arrondi de la créance non prouvé, « prouve » trop larges (SCI, notaire), deux défauts connus de l'appli mal dits (quotes-parts écrites en 455, à-nouveau 503 repris au 512) ; tout corrigé. Second avis : 0 GRAVE, 27 pannes vues sur 27, phrases couvertes. MOYEN appliqués : provision du notaire (panne plus juste), 487, nombre de pannes."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots 51k-lmnp et 51l-repris relus « pro » et poussés en recette (089136de), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-choix.json et tests/compta-lot51e.test.js seulement ; aucun fichier de l'étape 72, aucun code de calcul"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "tout est dans le dépôt, exemples inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "pannes en mémoire seulement"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert, rien en base"
+  }
+ }
+}
