@@ -494,7 +494,7 @@
     "types_facture": [
       "facture"
     ],
-    "facture_reconnue": "Lot A23d (23/12/2026) : (1) facture au même centime et du même jour que l'écriture : un mot distinctif du vendeur suffit ; un autre jour, tous les mots restent exigés ; (2) bien de l'achat = bien écrit sur la facture, sinon bien du dossier où l'utilisateur l'a rangée (décision du 22/12/2026), dit par bien_source ; jamais pour écarter un avoir ; (3) montant lu par OCR (montant_ocr) admis seulement si le paiement relié, banque ou gérant, tombe au centime sans aucune raison ; dans un groupe de plusieurs pièces, jamais ; (4) ligne de gérant sans date : son mois imprimé doit recouper paiement_fenetre_jours. Limite : une facture concurrente illisible au nom partiel n'est pas vue.",
+    "facture_reconnue": "Lot A23d (23/12/2026) : (1) facture au même centime et du même jour que l'écriture : un mot distinctif du vendeur suffit ; un autre jour, tous les mots restent exigés ; (2) bien de l'achat = bien écrit sur la facture, sinon bien du dossier où l'utilisateur l'a rangée (décision du 22/12/2026), dit par bien_source ; le dossier d'un avoir ne sert jamais à l'écarter ; (3) montant lu par OCR (montant_ocr) admis seulement si le paiement relié, banque ou gérant, tombe au centime sans aucune raison ; dans un groupe de plusieurs pièces, jamais ; (4) ligne de gérant sans date : son mois imprimé doit recouper paiement_fenetre_jours. Limite : une facture concurrente illisible au nom partiel n'est pas vue.",
     "types_facture_source": "feuille de route, action 23 : « facture + paiement au centime » ; un devis, un ticket ou un appel de fonds rangé au même montant ne prouve pas l'achat (raison piece-non-facture), et ne donne jamais le bien",
     "types_avoir": [
       "avoir"

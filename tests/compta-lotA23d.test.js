@@ -111,7 +111,7 @@ test('A23d règle 4 : un centime, objet différent ou absent, trois lignes, deux
   sans(AS.map((l) => ({ ...l, periode: '2025-09' })), undefined, 'hors fenêtre');
   sans([AS[0], G('b', 'Acompte facture plaque', 3250)], undefined, 'deux acomptes'); // inventé
   // relecture : un mot vide, un nombre ou un mois n'est jamais l'objet ; 3e ligne hors fenêtre ; vendeur nommé au montant entier
-  for (const m of ['pour', 'avec', 'dans', '2025', 'mars', 'devis']) sans([G('a', `Acompte facture ${m} salon`, 1750), G('s', `Solde facture ${m} salon`, 3250)], [P({ remarque: `Table ${m} chambre` })], m); // inventé
+  for (const m of ['pour', 'avec', 'dans', '2025', 'mars', 'devis', 'pose', 'remplacement', 'reparation', 'intervention', 'salle']) sans([G('a', `Acompte facture ${m} salon`, 1750), G('s', `Solde facture ${m} salon`, 3250)], [P({ remarque: `Table ${m} chambre` })], m); // inventé
   sans([...AS, G('t', 'Solde facture plaque', 100, { periode: '2025-11' })], undefined, 'troisième ligne hors fenêtre'); // inventé
   sans([...AS, G('u', 'TOTOR intervention', 5000), G('w', 'TOTOR intervention', 5000)], undefined, 'vendeur nommé au montant entier'); // inventé
   const deux = relierGerants({ pieces: [P()], liens: [{ piece: 'q1', ligne: null }], gerants: [{ source: 'g', complet: true, lignes: [AS[0]] }, { source: 'h', complet: true, lignes: [AS[1]] }], biens });

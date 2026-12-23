@@ -60,8 +60,10 @@ export function moisDuLibelle(libelle) {
   return x ? `${m[2] || `20${m[3]}`}-${String(x[1]).padStart(2, '0')}` : null;
 }
 const MOIS_LONGS = new Map([['janvier', 1], ['fevrier', 2], ['mars', 3], ['avril', 4], ['mai', 5], ['juin', 6], ['juillet', 7], ['aout', 8], ['septembre', 9], ['octobre', 10], ['novembre', 11], ['decembre', 12]]);
-// lot A23d : prépositions et déterminants de 4 lettres et plus, jamais l'objet d'un acompte ou d'un solde
-const MOTS_LIAISON = ['avec', 'dans', 'pour', 'sans', 'chez', 'entre', 'vers', 'sous', 'votre', 'notre', 'cette', 'leur', 'tout', 'toute', 'selon', 'suivant', 'devis', 'date', 'numero', 'montant', 'paiement', 'virement'];
+// lot A23d : prépositions, déterminants, mots de travaux et de pièces trop généraux, jamais l'objet d'un acompte ou d'un solde
+const MOTS_LIAISON = ['avec', 'dans', 'pour', 'sans', 'chez', 'entre', 'vers', 'sous', 'votre', 'notre', 'cette', 'leur', 'tout', 'toute', 'selon', 'suivant', 'devis', 'date', 'numero', 'montant', 'paiement', 'virement',
+  'pose', 'depose', 'repose', 'fourniture', 'fournitures', 'remplacement', 'installation', 'reparation', 'reparations', 'intervention', 'travaux', 'prestation', 'livraison', 'achat', 'materiel', 'equipement',
+  'salle', 'bain', 'bains', 'chambre', 'salon', 'sejour', 'appartement', 'studio', 'logement', 'maison', 'immeuble', 'locataire'];
 const MONTANT = '(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})*,\\d\\d)\\s*€';
 /**
  * part d'un lot imprimée sur un appel de fonds commun à plusieurs lots et mois de l'appel ; un seul montant et un seul mois, sinon null.
