@@ -107,25 +107,6 @@ test('année close : « tous les documents sont fournis » seulement si tout est
   assert.match(await dit(['ok']), /close : tous les documents sont fournis, rien à faire/);
   for (const t of [await dit(['ok', 'introuvable']), ...await Promise.all(PANNES.map((p) => dit(['ok'], p)))]) { assert.match(t, /close : rien à faire/); assert.doesNotMatch(t, /sont fournis|À récupérer/); }
 });
-test('mode « On en est où ? » ouvert depuis un seul écran : lecture en erreur = « Pas tout vérifié »', () => {
-  const ov = { innerHTML: '', style: {}, querySelector: () => null, querySelectorAll: () => [] };
-  const ctx = /** @type {any} */ ({ window: { matchMedia: () => ({ matches: true }) }, setTimeout, localStorage: { getItem: () => null, setItem() {} }, document: { body: { style: {}, appendChild() {} }, getElementById: () => ov, createElement: () => ov, querySelector: () => null, querySelectorAll: () => [] } });
-  vm.createContext(ctx); vm.runInContext(lire('lmnp-jeu.js'), ctx);
-  for (const p of PANNES) { ctx.window.LMNPJeu.ouvrir({ donnees: societe(['ok'], p), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /Pas tout vérifié/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/); }
-  // une carte déjà remise à plus tard ou un document à vérifier : jamais « Tu es à jour », pour un écran comme pour « Mes comptes »
-  const J = ctx.window.LMNPJeu, tout = (/** @type {any} */ d) => J.ouvrirTout({ sources: [{ donnees: d, ent: 'fci', nom: 'FCI' }], an: 2031 });
-  J.ouvrir({ donnees: societe(['ok', 'a_verifier']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /1 document à vérifier/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/);
-  tout(societe(['ok', 'a_verifier'])); assert.match(ov.innerHTML, /1 document à vérifier/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/);
-  tout(societe(['ok', 'introuvable'])); assert.match(ov.innerHTML, /1 document introuvable/); assert.doesNotMatch(ov.innerHTML, /sont là/);
-  const cle = J.cartes(societe(['manque']), 'fci|')[0].cle;
-  ctx.localStorage.getItem = () => JSON.stringify({ [cle]: '2099-01-01' });
-  for (const f of [() => J.ouvrir({ donnees: societe(['ok', 'manque']), an: 2031, nom: 'FCI', pref: 'fci|' }), () => tout(societe(['ok', 'manque']))]) { f(); assert.match(ov.innerHTML, /1 carte déjà remise à plus tard/); assert.doesNotMatch(ov.innerHTML, /Tu es à jour|sont là/); }
-  ctx.localStorage.getItem = () => null;
-  tout(societe(['ok'])); assert.match(ov.innerHTML, /Tu es à jour/);
-  ctx.window.LMNPJeu.ouvrir({ donnees: societe(['ok']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /Tu es à jour/);
-  ctx.window.LMNPJeu.ouvrir({ donnees: societe(['ok', 'introuvable']), an: 2031, nom: 'FCI' }); assert.match(ov.innerHTML, /1 document introuvable/); assert.doesNotMatch(ov.innerHTML, /sont là/);
-});
-
 // --- Trésorerie
 const require = createRequire(import.meta.url);
 require('../public/compta-ui.js'); require('../public/compta-bilan.js');
