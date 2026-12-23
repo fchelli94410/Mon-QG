@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { ECRANS, CASSE, estAppel, defautReponse } from '../robots/ecrans-gardes.mjs';
 import { passer, bilan, entrer } from '../robots/ecrans.mjs';
@@ -73,7 +74,7 @@ function normale(u) {
   return { code: 403, corps: { error: 'lecture_seule' } };
 }
 const TYPES = /** @type {Record<string, string>} */ ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' });
-/** @type {any} */ let serveur, nav, base, change = null, fichierAbsent = '';
+/** @type {any} */ let serveur, nav, base, change = null, fichierAbsent = '', ajout = '', codePage = 200;
 /** @type {{ methode: string, url: string, cookie: string }[]} */ let recus = [];
 const cwd = process.cwd(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ecrans-'));
 before(async () => {
@@ -87,7 +88,7 @@ before(async () => {
     }
     const f = (COURTES[u.pathname] || u.pathname).split('?')[0];
     if (f === fichierAbsent) { res.writeHead(404); res.end(); return; }
-    try { const d = fs.readFileSync(new URL('../public' + f, import.meta.url)); res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(d); } catch { res.writeHead(404); res.end(); }
+    try { const d = fs.readFileSync(new URL('../public' + f, import.meta.url)); const page = f.endsWith('.html'); res.writeHead(page ? codePage : 200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(page ? String(d).replace('</body>', () => ajout + '</body>') : d); } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((ok) => serveur.listen(0, '127.0.0.1', () => ok(null)));
   base = `http://127.0.0.1:${serveur.address().port}`; nav = await chromium.launch(); process.chdir(tmp);
@@ -95,8 +96,8 @@ before(async () => {
 after(async () => { process.chdir(cwd); fs.rmSync(tmp, { recursive: true, force: true }); if (nav) await nav.close(); if (serveur) { serveur.closeAllConnections(); serveur.close(); } });
 const cookie = { name: 'qg_ecran', value: 'invente' }, delais = { reponses: 1500, repere: 700, entre: 20, total: 240000 };
 const de = (/** @type {string[]} */ ...f) => ECRANS.filter((e) => f.includes(e.fichier));
-/** @param {any} o */ async function tour({ rend = null, absent = '', ecrans = ECRANS, ...o } = {}) {
-  change = rend; fichierAbsent = absent; recus = []; fs.rmSync('captures', { recursive: true, force: true });
+/** @param {any} o */ async function tour({ rend = null, absent = '', html = '', code = 200, ecrans = ECRANS, ...o } = {}) {
+  change = rend; fichierAbsent = absent; ajout = html; codePage = code; recus = []; fs.rmSync('captures', { recursive: true, force: true });
   const r = await passer(nav, { base, cookie, delais, ecrans, ...o }); return { ...r, journal: fs.readFileSync('captures/ecrans.txt', 'utf8') };
 }
 const OUVERTS = ECRANS.filter((e) => e.appels.some((a) => a.code === 200) && !e.appels.some((a) => a.code !== 200));
@@ -133,7 +134,8 @@ test('serveur froid : raté une fois puis bon = bon', saut, async () => {
 test('script absent, texte technique, page sans son appel : cassé', saut, async () => {
   const js = fs.readFileSync(path.join(cwd, 'public/compta.html'), 'utf8').match(/src="(\/compta\.js)/)[1];
   assert.deepEqual((await tour({ ecrans: de('public/compta.html'), absent: js })).casses, ['public/compta.html']);
-  assert.deepEqual((await tour({ ecrans: de(CASSE), rend: () => ({ corps: { ouvertes: [{ id: 'd', texte: 'undefined\nb\nc', lien: '/' }], compteur: { total: 1, faites: 0 } } }) })).casses, [CASSE]);
+  assert.deepEqual((await tour({ ecrans: de(CASSE), html: '<p>NaN €</p>' })).casses, [CASSE]);
+  assert.deepEqual((await tour({ ecrans: de(CASSE), rend: () => ({ corps: { ouvertes: [{ id: 'd', texte: 'undefined\nb\nc', lien: '/' }], compteur: { total: 1, faites: 0 } } }) })).casses, [], 'mot venu des données de l’utilisateur');
   const a = de(CASSE)[0], sans = { ...a, appels: [...a.appels, { chemin: '/api/home', avec: { op: 'jamais' }, code: 200, sans: [] }] };
   const r = await tour({ ecrans: [sans] }); assert.deepEqual(r.casses, [CASSE]); assert.match(r.journal, /jamais arrivé/);
 });
@@ -170,4 +172,34 @@ test('entrée refusée ou jeton absent : exception, jamais un vert', async () =>
     await assert.rejects(entrer('https://x', { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://g?a=1' }), /entrée refusée/);
   } finally { globalThis.fetch = vrai; }
   await assert.rejects(entrer('https://x', {}));
+});
+
+test('chaque protection compte : script qui plante (écrans refusés et Notifications compris), message d’erreur visible, autre lecture en 500, page pas en 200', saut, async () => {
+  const plante = await tour({ ecrans: de(CASSE, 'public/siri.html', 'public/notifications.html'), html: '<script>throw new Error("x")</script>' });
+  assert.deepEqual(plante.casses.length, 3, plante.journal); assert.match(plante.journal, /erreur JavaScript/);
+  for (const bloc of ['<p class="err">x</p>', '<p class="erreur">x</p>', '<div class="etat" role="alert">x</div>', '<div class="attente" role="alert">x</div>', '<div id="attente-max">x</div>']) {
+    assert.deepEqual((await tour({ ecrans: de(CASSE), html: bloc })).casses, [CASSE], bloc);
+    assert.deepEqual((await tour({ ecrans: de(CASSE), html: bloc.replace('>', ' hidden>') })).casses, [], 'bloc caché : ' + bloc);
+  }
+  const autre = await tour({ ecrans: de(CASSE), html: '<script>fetch("/api/home?op=autre")</script>', rend: (/** @type {URL} */ u) => (u.searchParams.get('op') === 'autre' ? { code: 502, corps: {} } : null) });
+  assert.deepEqual(autre.casses, [CASSE]); assert.match(autre.journal, /code 502/);
+  assert.deepEqual((await tour({ ecrans: de(CASSE), code: 503 })).casses, [CASSE]);
+});
+
+test('rien ne sort : POST bloqué, autre site jamais appelé', saut, async () => {
+  let dehors = 0; const autre = http.createServer((_q, r) => { dehors++; r.end(); }); await new Promise((ok) => autre.listen(0, '127.0.0.1', () => ok(null)));
+  try {
+    const port = /** @type {any} */ (autre.address()).port;
+    const r = await tour({ ecrans: de(CASSE), html: `<script>fetch("/api/home?op=a-toi",{method:"POST",body:"{}"}).catch(()=>{});fetch("http://127.0.0.1:${port}/").catch(()=>{})</script>` });
+    assert.match(r.journal, /bloqué : POST/); assert.deepEqual(recus.filter((x) => x.methode !== 'GET'), []); assert.equal(dehors, 0); assert.deepEqual(r.casses, []);
+  } finally { autre.close(); }
+});
+
+test('« casse » et « pages » ensemble : refusé en rouge avant tout lancement', () => {
+  const y = lire('.github/workflows/ecran.yml'), bloc = y.slice(y.indexOf("if [ -n \"$PAGES\" ] && [ \"$CASSE\" = oui ]")).split('\n')[0];
+  assert.match(bloc, /; exit 1; fi$/); assert.ok(y.indexOf(bloc) < y.indexOf('node ecran'));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'refus-')); fs.mkdirSync(path.join(d, 'captures'));
+  const code = (/** @type {string} */ PAGES, /** @type {string} */ CASSE_) => spawnSync('bash', ['-c', bloc], { cwd: d, env: { PATH: process.env.PATH, PAGES, CASSE: CASSE_ } }).status;
+  assert.deepEqual([code('/lmnp', 'oui'), code('', 'oui'), code('/lmnp', 'non')], [1, 0, 0]);
+  fs.rmSync(d, { recursive: true, force: true });
 });
