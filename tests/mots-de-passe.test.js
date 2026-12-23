@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { listerSites, lireJournal, ligne, tableau, caseDuRobot, rangerCases, enTexte, noterEnregistrement, TYPE_LISTE } from '../pc/mots-de-passe.mjs';
 import { CAUSE } from '../pc/seance.mjs';
-import { TYPE_CS, caseNumero, motDePasseNouveau, noterEssaye, dateTapee, exclusImport, EXCLUS_IMPORT } from '../pc/coffre.mjs';
+import { TYPE_CS, caseNumero, saisieNouvelle, noterEssaye, dateTapee, exclusImport, EXCLUS_IMPORT } from '../pc/coffre.mjs';
 
 const PC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'pc');
 const lire = (f) => fs.readFileSync(path.join(PC, f), 'utf8');
@@ -174,18 +174,18 @@ test('cases du coffre : le code secret à part (:totp) n’est pas un mot de pas
 test('nouveau mot de passe : un essai de nouveau permis, un seul ; un refus du nouveau n’est jamais effacé', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mdp-'));
   const A = '2026-01-10T10:00:30Z', B = '2026-01-11T10:00:30Z', verrou = path.join(d, 'veilleur-en-cours.txt');
-  assert.equal(motDePasseNouveau('essai', d), false); // jamais tapé dans le tableau : rien ne change
+  assert.equal(saisieNouvelle('essai', d), false); // jamais tapé dans le tableau : rien ne change
   fs.writeFileSync(verrou, 'x');
   assert.match(noterEnregistrement('essai', A, { dossier: d }), /robot tourne/); fs.rmSync(verrou);
-  assert.equal(motDePasseNouveau('essai', d), true);
+  assert.equal(saisieNouvelle('essai', d), true);
   noterEssaye('essai', dateTapee('essai', d), d); // le robot en marche l'a pris et essayé
-  assert.equal(motDePasseNouveau('essai', d), false); // refusé ou non, plus de second essai rendu
+  assert.equal(saisieNouvelle('essai', d), false); // refusé ou non, plus de second essai rendu
   assert.equal(noterEnregistrement('essai', B, { dossier: d }), 'Enregistré et relu.');
-  assert.equal(motDePasseNouveau('essai', d), true);
+  assert.equal(saisieNouvelle('essai', d), true);
   noterEssaye('autre', '', d); // site jamais tapé : rien d'écrit
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d, 'mots-de-passe-essayes.json'), 'utf8')), { essai: A });
   fs.writeFileSync(path.join(d, 'mots-de-passe-essayes.json'), '{abîmé'); // illisible : aucun essai rendu
-  assert.equal(motDePasseNouveau('essai', d), false);
+  assert.equal(saisieNouvelle('essai', d), false);
   fs.rmSync(d, { recursive: true });
   // une saisie nouvelle rouvre aussi le délai de D286 (empreinte de la fiche) ; les autres sites gardent la leur
   assert.match(lire('fouille.mjs'), /\[utile, !!coffre\(s\.id\), \.\.\.\[tapee\(s\.id\)\]\.filter\(Boolean\)\]/); assert.match(lire('factures.mjs'), /tapee: dateTapee/);

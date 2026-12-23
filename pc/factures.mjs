@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance, optionsPassage, validationTelephone, attente, CAUSE, adresseCourte } from './seance.mjs';
 import { validerConfig, avecDefauts, touchesDuCode, lienPermis, boutonPermis, INTERDIT, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS, moisDuBouton, pageDeconnectee } from './sites.mjs';
-import { lireCoffre, caseNumero, motDePasseNouveau, dateTapee, noterEssaye } from './coffre.mjs';
+import { lireCoffre, caseNumero, saisieNouvelle, dateTapee, noterEssaye } from './coffre.mjs';
 import { totp } from './totp.mjs';
 import { attendreCodeSms } from './sms-pc.mjs';
 import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par mail (Abritel) lu dans Outlook du PC // 14/12 : code SMS lu sur le PC (Lien avec Windows), jamais écrit nulle part
@@ -323,7 +323,7 @@ async function codeParMailPc(page, s, fin, envoi, mode) {
 // Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
-  const tapee = dateTapee(s.id); if (motDePasseNouveau(s.id)) { delete demandes[s.id]; delete essais[s.id]; const f = lireJson(DEMANDES_F); delete f[s.id]; fs.writeFileSync(DEMANDES_F, JSON.stringify(f, null, 1)); } // D480 : mot de passe tapé depuis dans le tableau : un essai de nouveau permis, un seul
+  const tapee = dateTapee(s.id); if (saisieNouvelle(s.id)) { delete demandes[s.id]; delete essais[s.id]; const f = lireJson(DEMANDES_F); delete f[s.id]; fs.writeFileSync(DEMANDES_F, JSON.stringify(f, null, 1)); } // D480 : saisie faite depuis dans le tableau : un essai de nouveau permis, un seul
   // D94 : validation sur le téléphone pas faite à temps (pavé) = nouvel essai le jour suivant permis (aucun risque de blocage du compte)
   if (demandes[s.id] && !(s.clavierVirtuel && demandes[s.id].raison === 'code')) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   const bon = (a) => (a && (!s.identifiantMotif || new RegExp(s.identifiantMotif, 'i').test(a.identifiant || '')) ? a : null); // D198 : Free veut l'identifiant « fbx… », pas l'adresse mail

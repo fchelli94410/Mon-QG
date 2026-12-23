@@ -161,7 +161,7 @@ function lignesDuPc() {
   let histo = {}; const f = path.join(INDEX, HISTO); if (fs.existsSync(f)) histo = json(f);
   return tableau(sitesDuPc(), lireCases(), journal, histo, dateEssayee());
 }
-/** Date de l'enregistrement gardée (lue dans le coffre) ; le robot la compare à celle qu'il a essayée (pc/coffre.mjs, motDePasseNouveau). */
+/** Date de l'enregistrement gardée (lue dans le coffre) ; le robot la compare à celle qu'il a essayée (pc/coffre.mjs, saisieNouvelle). */
 export function noterEnregistrement(id, ecrit, { dossier = INDEX, maintenant = Date.now() } = {}) {
   const f = path.join(dossier, HISTO), h = fs.existsSync(f) ? json(f) : {};
   (h[id] ??= []).push(ecrit);
