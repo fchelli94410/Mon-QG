@@ -53,6 +53,7 @@ jobs:
     env:
       LIRE: ${{ inputs.voie == 'mon-qg' && 'bash scripts/lire-qg.sh' || 'node scripts/lire-base.mjs' }}
       OCTETS: ${{ github.workspace }}/octets.txt
+      ALLEGEMENT: ${{ inputs.allegement }}
     # 05/12 (faille A14) : base vide, pour restaurer la sauvegarde de la nuit et la comparer
     services:
       postgres:
@@ -185,7 +186,7 @@ jobs:
           NODE_OPTIONS="--max-old-space-size=$MO" node scripts/export-compta.mjs --sauvegarde sauvegarde --sauvegarde export-brut --sortie export-tmp --signalements signalements.json --version "$(git rev-parse --short HEAD)" \
             --manque 'FEC des sociétés : pas dans cet export de nuit ; ils sont avec leurs écritures et récapitulatifs dans OneDrive « Exports Mon QG/AAAA-MM » (export mensuel)'
           mv export-tmp export
-          [ "${{ inputs.allegement }}" = true ] || rm -rf export-brut # gardé, sur cette machine seulement, pour l'essai d'allègement
+          [ "${ALLEGEMENT:-}" = true ] || rm -rf export-brut # gardé, sur cette machine seulement, pour l'essai d'allègement
           # 07/12 (2e relecture) : longues chaînes signalées (sans bloquer) : dans le LISEZ-MOI et une tâche Mon QG unique
           N=$(jq -r '.n' signalements.json)
           if [ "$N" -gt 0 ]; then

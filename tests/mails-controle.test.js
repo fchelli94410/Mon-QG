@@ -78,7 +78,7 @@ test('robot : seulement sur le choix ; sans lui, copie en clair effacée comme a
   assert.match(y, /allegement:\n\s+description: .*\n\s+type: boolean\n\s+default: false/);
   assert.match(y, /if: \$\{\{ !cancelled\(\) && inputs\.allegement && steps\.export\.outcome == 'success' \}\}\n\s+env:\n\s+PGHOST: localhost[\s\S]*?run: node scripts\/essai-allegement\.mjs export-brut/);
   assert.match(y, /if: \$\{\{ always\(\) && inputs\.allegement \}\}\n\s+run: rm -rf export-brut/);
-  assert.match(y, /\[ "\$\{\{ inputs\.allegement \}\}" = true \] \|\| rm -rf export-brut/);
+  assert.match(y, /ALLEGEMENT: \$\{\{ inputs\.allegement \}\}[\s\S]*\[ "\$\{ALLEGEMENT:-\}" = true \] \|\| rm -rf export-brut/);
   assert.doesNotMatch(y, /path: export-brut/);
 });
 
