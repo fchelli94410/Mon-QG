@@ -41,6 +41,7 @@ test('A22d-2 : apport sans terrain, ou terrain seul dans son écriture : « acha
   assert.deepEqual(nature(E('1', ['213400', 5], ['218140', 5], ['108000', -10]), '213400'), ['achat']);
   assert.deepEqual(nature(E('1', ['211400', 5], ['108000', -5]), '211400'), ['achat']);
   assert.deepEqual(nature(E('1', ['211400', 5], ['213400', 5], ['164000', -10]), '211400'), ['achat'], 'payé par un prêt : pas un apport');
+  for (const c of ['164000', '512000', '404000']) { const N = naturesDuFec(E('1', ['211400', 20], ['213400', 80], [c, -90], ['108000', -10]), 2031, []); assert.deepEqual([...N.natures.get('213400')?.values() || []], ['achat'], c); assert.deepEqual(N.exploitant, { 'achats immobilisés': 1 }); } // relecture G1 : financé en partie
 });
 
 test('A22d-3 : achat : facture (ou acte) et paiement ; case mixte : deux phrases, chacune avec ses comptes', () => {
@@ -78,6 +79,12 @@ test('A22d-8 : compte de l’exploitant : écritures comptées par nature ; banq
   const b = lancer([...FEC, ...E('20', ['512000', 100], ['706000', -100])]).cases; assert.doesNotMatch(txt(cas(b, '2033-A', '120')), /aucun compte de banque/); // inventé
   const N = naturesDuFec([...E('1', ['164000', 5], ['661100', 1], ['108000', -6]), ...E('2', ['120000', 5], ['108000', -5]), ...E('3', ['401000', 5], ['108000', -5])], 2031, []); // inventé
   assert.deepEqual(N.exploitant, { 'échéances de prêt': 1, 'affectation du résultat': 1, 'dettes ou créances réglées': 1 });
+  const M = naturesDuFec([...E('4', ['108000', 5], ['165000', -5]), ...E('5', ['108000', 5], ['164000', -5])], 2031, []); // inventé, relecture M3
+  assert.deepEqual(M.exploitant, { 'dépôts de garantie': 1, 'autres mouvements d’emprunts': 1 });
+});
+
+test('A22d-18 : immobilisations financières (26, 27) : ni « acte d’achat » ni « achat »', () => {
+  assert.deepEqual(nature(E('1', ['275000', 5], ['108000', -5]), '275000'), ['autre']);
 });
 
 test('A22d-9 : sortie, virement : chacune sa phrase, jamais « achat »', () => {
@@ -117,7 +124,7 @@ const FIN = () => ({ // inventé
     A('218400', 2000, { raisons: ['montant-non-verifie'] }), A('218400', 3000, { piece: 'q', plan: { duree_usuelle: { statut: 'charge' } } }), { ...A('218110', 700, {}), source: 'banque', cle: 'autre' }] },
   dotations: { cabinet: 9000, sommes: { prouve: 0, total: 9100, egal_cabinet: 6000, a_prouver: 3100 }, lignes: [{ raisons: ['duree-non-sourcee'] }] },
   dettes_cloture: { comptes: [{ compte: '408', fec: 8000, calcul: 0, ecart: -8000, causes: [{ cause: 'aucune pièce' }] }, { compte: '401', fec: 0, calcul: 0, ecart: 0, causes: [] }] },
-  impots: { prouve_centimes: 4000, prouvees: [{ preuve: 'ocr', piece: 'p1', bien: 'b1' }, { preuve: 'texte', piece: 'p2', bien: 'b2' }], a_prouver: [{ raison: 'part-non-prouvee', bien: 'b3', avis: 900 }], cabinet: { total_centimes: 5000, ecritures_sans_avis_prouve: [{ libelle: 'TF', montant: 300 }], avis_sans_ecriture: [{ piece: 'p2', montant: 200 }] } },
+  impots: { prouve_centimes: 4000, prouvees: [{ preuve: 'ocr', piece: 'p1', bien: 'b1', montant: 1000 }, { preuve: 'texte', piece: 'p2', bien: 'b2' }], a_prouver: [{ raison: 'part-non-prouvee', bien: 'b3', avis: 900 }], cabinet: { total_centimes: 5000, ecritures_sans_avis_prouve: [{ libelle: 'TF', montant: 300 }], avis_sans_ecriture: [{ piece: 'p2', montant: 200 }] } },
 });
 const LIM = { cases: [{ case: '318', depose: 1500, selon_texte: 400, ecart: -1100, causes: ['frais-activite'] }, { case: '39C-C', depose: 5, selon_texte: 5, ecart: 0, causes: null }] }; // inventé
 const base2 = () => lancer(F2).cases.map((/** @type {any} */ x) => (['254', '244', '318', '242'].includes(x.case) && x.formulaire === '2033-B' ? { ...x, statut: 'a-prouver', causes: x.causes.length ? x.causes : [{ cause: 'r' }] } : x));
@@ -128,7 +135,9 @@ test('A22d-13 : achats : lignes du FEC seulement, sans le bien entré au bilan ;
   assert.match(c472, /2 achats : 1 facture reliée, 0 paiement prouvé.*1 montant non vérifié sur sa facture \(20,00 €\) ; 2 achats peut-être passés aussi en charge \(20,00 ; 30,00 €\) ; 1 qui peut être passé en charge \(élément non significatif, faculté, PCG art. 212-6\) \(30,00 €\) ; aucun prouvé en entier/);
   assert.match(c452, /^bien entré.* \| achats de l’exercice.* \| 1 achat : 1 facture reliée, 1 paiement prouvé.*aucun prouvé en entier : relevés de banque ou comptes rendus de gérance pas prouvés complets jusqu’au 01\/03\/2032, remboursement ou annulation encore possible, durée sans source lue/);
   assert.match(txt(cas(r, '2033-A', '028')), /3 achats :/); assert.match(txt(cas(r, '2033-C', '422')), /terrain : aucun acte lu ne donne sa valeur/);
-  assert.match(txt(cas(r, '2033-B', '242')), /^achats immobilisés peut-être passés aussi en charge ici : 7,00 € \(compte 614000\) ; 20,00 \+ 30,00 €, réunis en une écriture de 50,00 € \(compte 615200\) : à prouver, à ne compter qu’une fois/);
+  assert.match(txt(cas(r, '2033-B', '242')), / \| achats immobilisés peut-être passés aussi en charge ici : 7,00 € \(compte 614000\) ; 20,00 \+ 30,00 €, réunis en une écriture de 50,00 € \(compte 615200\) : à prouver, à ne compter qu’une fois$/);
+  const t = completerRaisons([{ formulaire: '2033-B', case: '242', statut: 'a-prouver', causes: [{ cause: 'prouvé à ce jour : x' }, { cause: 'r' }], nb_causes: 9 }], { fin: FIN(), limite: null, fec: F2, an: 2031, journauxOuverture: ['AN'], regles: CFG })[0]; // relecture M2 : la tête reste en tête, son nombre reste vrai
+  assert.deepEqual([t.causes.length, t.causes[0].cause, t.causes[1].cause, t.nb_causes], [3, 'prouvé à ce jour : x', 'r', 9]);
   const as = [{ bien: 'x', date: '2031-06-01', montant: 20 }, { bien: 'x', date: '2031-06-01', montant: 30 }], ch = (/** @type {any} */ p) => [{ date: '2031-06-30', debit: 50, credit: 0, ...p }]; // inventé
   assert.equal(chargesGroupees(as, ch({})).length, 1); assert.equal(chargesGroupees(as, ch({ debit: 51 })).length, 0); assert.equal(chargesGroupees(as, ch({ date: '2031-09-30' })).length, 0);
   assert.equal(chargesGroupees([as[0], { ...as[1], bien: 'y' }], ch({})).length, 0); assert.equal(chargesGroupees([{ ...as[0], bien: null }, { ...as[1], bien: null }], ch({})).length, 0);
@@ -140,7 +149,15 @@ test('A22d-14 : dotations, dettes, impôts, limite 39 C : lus dans leur calcul, 
   assert.match(txt(cas(r, '2033-A', '166')), /compte 408 : 80,00 € au cabinet, 0,00 € au calcul de l’appli \(aucune pièce\) ; calcul provisoire/); assert.doesNotMatch(txt(cas(r, '2033-A', '166')), /compte 401/);
   assert.match(txt(cas(r, '2033-B', '318')), /selon le texte \(CGI art. 39 C\) : 400 € et non 1.500 € déposés, écart .1.100 € : à trancher \(le dépôt retranche/); assert.doesNotMatch(txt(cas(r, '39C', '39C-C')), /selon le texte/);
   const t = txt(completerRaisons([{ formulaire: '2033-B', case: '244', statut: 'a-prouver', causes: [{ cause: 'r' }], nb_causes: 1 }], { fin: FIN(), limite: null, fec: F2, an: 2031, journauxOuverture: ['AN'], regles: CFG })[0]); // inventé
-  assert.match(t, /^avis d’impôt prouvés \(avis et paiement\) : 2, dont 1 lu par OCR seulement, soit 40,00 € contre 50,00 € au cabinet \(écart .10,00 €\) ; à prouver : avis payé, part louée non prouvée \(b3, 9,00 €\) ; écritures du cabinet sans avis payé du même montant : TF \(3,00 €\) ; avis payé d’un montant absent du cabinet : b2 \(2,00 €\) \| r$/);
+  assert.match(t, /^avis d’impôt prouvés \(avis et paiement\) : 2, dont 1 lu par OCR seulement \(10,00 €\), soit 40,00 € contre 50,00 € au cabinet \(écart .10,00 €\) ; à prouver : avis payé, part du bien en location meublée non prouvée \(b3, 9,00 €\) ; écritures du cabinet sans avis payé du même montant : TF \(3,00 €\) ; avis payé d’un montant absent du cabinet : b2 \(2,00 €\) \| r$/);
+});
+
+test('A22d-17 : impôts : chaque raison de la liste fermée dite en mots simples ; avis relié jamais dit « sans avis »', () => {
+  const raisons = Object.keys(createRequire(import.meta.url)('../config/fin-lmnp.json').impots_taxes.raisons);
+  const dit = (/** @type {any} */ x) => { const f = FIN(); f.impots.a_prouver = [x]; return completerRaisons([{ formulaire: '2033-B', case: '244', statut: 'a-prouver', causes: [{ cause: 'r' }] }], { fin: f, limite: null, fec: F2, an: 2031, journauxOuverture: ['AN'], regles: CFG })[0].causes[0].cause; };
+  for (const raison of raisons) assert.ok(raison === 'degrevement' || !dit({ raison }).includes(raison), raison);
+  assert.doesNotMatch(dit({ raison: 'occupant-a-etablir', piece: 'p9', avis: 100 }), /sans avis rattaché/); assert.match(dit({ raison: 'occupant-a-etablir', debite: 100 }), /impôt débité sans avis rattaché, taxe d'habitation/);
+  assert.match(dit({ raison: 'inconnue' }), /raison non reconnue/);
 });
 
 test('A22d-15 : calcul absent, en erreur ou de forme inattendue : aucun ajout, aucune exception', () => {
@@ -155,5 +172,5 @@ test('A22d-16 : montants, statuts, ordre et nombre identiques ; aucune année, a
   assert.deepEqual(chiffres(cases), chiffres(avant)); assert.deepEqual(chiffres(plus()), chiffres(base2()));
   for (const x of plus()) if (x.statut !== 'prouvee') assert.ok(x.causes.length && x.causes.every((/** @type {any} */ c) => c.cause && !/undefined|NaN|null/.test(c.cause)), x.case);
   assert.doesNotMatch(readFileSync(new URL('../compta/preuves/liasse-natures.js', import.meta.url), 'utf8'), /\b202\d\b/);
-  assert.match(readFileSync(new URL('../api/_compta_base.js', import.meta.url), 'utf8'), /l\.fin_lmnp = await[^\n]*l\.cases = completerRaisons\(l\.cases/, 'branché après le calcul des actions 57, 58, 25');
+  assert.match(readFileSync(new URL('../api/_compta_base.js', import.meta.url), 'utf8'), /l\.fin_lmnp = await[^\n]*\n\s*l\.cases = completerRaisons\(l\.cases/, 'branché après le calcul des actions 57, 58, 25');
 });

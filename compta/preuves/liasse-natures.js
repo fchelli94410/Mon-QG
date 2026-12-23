@@ -1,25 +1,29 @@
 // Lot A22d (action 22) : la raison d'une case « à prouver » est calculée depuis la NATURE de ses écritures au FEC, jamais une phrase par
 // défaut. Fonctions pures ; aucun nom, aucune année, aucun montant écrit ici.
 // Nature d'une écriture = ses contreparties (clé : journal + numéro, dans l'exercice, hors journaux d'ouverture), montants nets par compte :
-//  - apport : débit d'un terrain (211) et d'une autre immobilisation, crédit du compte de l'exploitant ou d'un associé (10, 455) : bien
+//  - apport : débit d'un terrain (211) et d'une autre immobilisation, TOUS les crédits au compte de l'exploitant ou d'un associé (10, 455) : bien
 //    entré au bilan ; « apport, ou achat payé hors de l'activité » : le FEC seul ne tranche pas ;
 //  - virement : une immobilisation créditée, une autre débitée, sans 28 ni 67 ; sortie : immobilisation créditée avec 28, 67, tiers ou exploitant ;
 //  - achat : autre débit d'immobilisation contre un tiers, un prêt, la banque ou l'exploitant ; dotation : 28 crédité, 68 débité ;
 //  - non-parvenue : 408 crédité, charge débitée ; tout le reste, écriture sans numéro ou déséquilibrée : « autre », rien n'est deviné.
+import { createRequire } from 'node:module';
 import { ligneImmobilisation } from '../../api/_liasse_is.js';
 import { euros } from './quote-part.js';
+const req = createRequire(import.meta.url), RAISONS_IMPOTS = /** @type {Record<string, string>} */ (req('../../config/fin-lmnp.json').impots_taxes.raisons); // liste fermée, déjà en mots simples
 
 /** @typedef {{ natures: Map<string, Map<string, string>>, parCle: Map<string, string>, exploitant: Record<string, number>, sansBanque: boolean }} Natures */
 
 export const liste = (/** @type {string[]} */ ns) => ns.length > 12 ? `${ns.slice(0, 12).join(', ')} et ${ns.length - 12} autres` : ns.join(', ');
-const immo = (/** @type {string} */ c) => /^2[0-7]/.test(c), TERRAIN = /^211/, EXPLOITANT = /^(10|455)/, TIERS = /^(10|16|40|45|46|5)/;
+const immo = (/** @type {string} */ c) => /^2[0-3]/.test(c), TERRAIN = /^211/, EXPLOITANT = /^(10|455)/, TIERS = /^(10|16|40|45|46|5)/;
 
 /** natures (par ordre d'essai) des écritures du compte de l'exploitant, pour la raison de son solde @param {[string, number][]} ns comptes nets hors 108 */
 function natureExploitant(ns) {
   const d = (/** @type {RegExp} */ r) => ns.some(([c, v]) => r.test(c) && v > 0), a = (/** @type {RegExp} */ r) => ns.some(([c]) => r.test(c));
-  if (d(TERRAIN) && ns.some(([c, v]) => immo(c) && !TERRAIN.test(c) && v > 0)) return 'biens entrés au bilan';
+  if (d(TERRAIN) && ns.some(([c, v]) => immo(c) && !TERRAIN.test(c) && v > 0) && !ns.some(([c, v]) => v < 0 && !EXPLOITANT.test(c))) return 'biens entrés au bilan';
   if (ns.some(([c, v]) => immo(c) && v > 0)) return 'achats immobilisés';
-  if (a(/^16/)) return 'échéances de prêt';
+  if (d(/^164/)) return 'échéances de prêt';
+  if (a(/^165/)) return 'dépôts de garantie';
+  if (a(/^16/)) return 'autres mouvements d’emprunts';
   if (a(/^7/)) return 'recettes';
   if (a(/^6/)) return 'charges';
   if (a(/^12/)) return 'affectation du résultat';
@@ -33,7 +37,7 @@ function natureLigne(compte, v, ns) {
   if (immo(compte) && v > 0) {
     if (k(immo)) return hors ? 'autre' : 'virement';
     const terrain = TERRAIN.test(compte) || d((c) => TERRAIN.test(c)), bati = !TERRAIN.test(compte) || d((c) => immo(c) && !TERRAIN.test(c));
-    if (terrain && bati && k((c) => EXPLOITANT.test(c))) return 'apport';
+    if (terrain && bati && k((c) => EXPLOITANT.test(c)) && !k((c) => !EXPLOITANT.test(c))) return 'apport';
     return k((c) => TIERS.test(c)) ? 'achat' : 'autre';
   }
   if (immo(compte)) return d(immo) && !hors ? 'virement' : hors || d((c) => TIERS.test(c)) ? 'sortie' : 'autre';
@@ -133,12 +137,19 @@ const MAX_JOURS = 62, MAX_ACHATS = 14;
 /** écritures de charge égales, au centime, à la somme d'au moins deux achats immobilisés du même bien @param {any[]} achats @param {any[]} charges lignes de charge du FEC @returns {{ ligne: any, achats: any[] }[]} */
 export function chargesGroupees(achats, charges) {
   /** @type {{ ligne: any, achats: any[] }[]} */ const out = [];
-  for (const l of charges) for (const bien of new Set(achats.map((a) => a.bien).filter(Boolean))) {
-    const xs = achats.filter((a) => a.bien === bien && n(a.montant) && a.montant > 0 && jours(a.date, l.date) <= MAX_JOURS), v = l.debit - l.credit;
-    if (xs.length < 2 || xs.length > MAX_ACHATS) continue;
-    for (let m = 3; m < 1 << xs.length; m++) {
-      const pris = xs.filter((_, i) => m & (1 << i));
-      if (pris.length > 1 && pris.reduce((t, a) => t + a.montant, 0) === v) { out.push({ ligne: l, achats: pris }); break; }
+  for (const bien of new Set(achats.map((a) => a.bien).filter(Boolean))) {
+    const siens = achats.filter((a) => a.bien === bien && n(a.montant) && a.montant > 0);
+    /** sommes d'au moins deux achats, calculées une fois par groupe d'achats à portée @type {Map<string, Map<number, any[]>>} */ const connues = new Map();
+    for (const l of charges) {
+      const xs = siens.filter((a) => jours(a.date, l.date) <= MAX_JOURS), cle = xs.map((a) => siens.indexOf(a)).join();
+      if (xs.length < 2 || xs.length > MAX_ACHATS) continue;
+      if (!connues.has(cle)) {
+        /** @type {Map<number, any[]>} */ const sommes = new Map();
+        for (let m = 3; m < 1 << xs.length; m++) { const pris = xs.filter((_, i) => m & (1 << i)), t = pris.reduce((x, a) => x + a.montant, 0); if (pris.length > 1 && !sommes.has(t)) sommes.set(t, pris); }
+        connues.set(cle, sommes);
+      }
+      const pris = /** @type {Map<number, any[]>} */ (connues.get(cle)).get(l.debit - l.credit);
+      if (pris) out.push({ ligne: l, achats: pris });
     }
   }
   return out;
@@ -160,7 +171,8 @@ function resumeAchats(xs, doubles, completude) {
     `${prouves.length ? nb(prouves.length, 'prouvé en entier', 'prouvés en entier') : 'aucun prouvé en entier'}${motifs.length ? ` : ${motifs.join(', ')}` : ''}`].filter(Boolean).join(' ; ');
 }
 
-const RESTE_IMPOTS = /** @type {Record<string, string>} */ ({ 'part-non-prouvee': 'avis payé, part louée non prouvée', 'occupant-a-etablir': 'impôt débité sans avis rattaché, occupant à établir', 'debit-sans-avis': 'impôt débité sans avis rattaché' });
+/** raison d'un impôt à prouver, tirée de la liste fermée du calcul @param {any} x */
+const resteImpot = (x) => `${!x.piece && x.raison === 'occupant-a-etablir' ? 'impôt débité sans avis rattaché, ' : x.raison === 'part-non-prouvee' ? 'avis payé, ' : ''}${RAISONS_IMPOTS[x.raison] || 'raison non reconnue par ce calcul'}`;
 const CAUSES_39C = /** @type {Record<string, string>} */ ({ 'frais-activite': 'le dépôt retranche des loyers des frais d’activité que le texte ne retranche pas', 'produits-hors-loyers': 'produits hors loyers' });
 
 /** @param {any} t fin_lmnp.impots */
@@ -168,10 +180,10 @@ function raisonImpots(t) {
   if (!t || t.erreur || !Array.isArray(t.prouvees) || !Array.isArray(t.a_prouver) || !n(t.prouve_centimes)) return null;
   const c = t.cabinet || {}, ocr = t.prouvees.filter((/** @type {any} */ x) => x.preuve === 'ocr');
   const val = (/** @type {any} */ x) => { const v = n(x.avis) ? x.avis : n(x.debite) ? x.debite : null; return [x.bien, v !== null && `${euros(v)} €`].filter(Boolean).join(', '); };
-  const reste = t.a_prouver.map((/** @type {any} */ x) => `${RESTE_IMPOTS[x.raison] || String(x.raison).replace(/-/g, ' ')}${val(x) ? ` (${val(x)})` : ''}`);
+  const reste = t.a_prouver.map((/** @type {any} */ x) => `${resteImpot(x)}${val(x) ? ` (${val(x)})` : ''}`);
   const sans = (c.ecritures_sans_avis_prouve || []).map((/** @type {any} */ x) => `${x.libelle} (${euros(x.montant)} €)`), absents = (c.avis_sans_ecriture || []).map((/** @type {any} */ x) => { const p = t.prouvees.find((/** @type {any} */ y) => y.piece === x.piece); return `${(p && p.bien) || 'avis'} (${euros(x.montant)} €)`; });
-  return [`avis d’impôt prouvés (avis et paiement) : ${t.prouvees.length}${ocr.length ? `, dont ${ocr.length} lu${ocr.length > 1 ? 's' : ''} par OCR seulement` : ''}, soit ${euros(t.prouve_centimes)} €${n(c.total_centimes) ? ` contre ${euros(c.total_centimes)} € au cabinet (écart ${euros(t.prouve_centimes - c.total_centimes)} €)` : ''}`,
-    reste.length && `à prouver : ${reste.join(', ')}`, sans.length && `écritures du cabinet sans avis payé du même montant : ${sans.join(', ')}`, absents.length && `avis payé d’un montant absent du cabinet : ${absents.join(', ')}`].filter(Boolean).join(' ; ');
+  return [`avis d’impôt prouvés (avis et paiement) : ${t.prouvees.length}${ocr.length ? `, dont ${ocr.length} lu${ocr.length > 1 ? 's' : ''} par OCR seulement (${ocr.map((/** @type {any} */ x) => `${euros(x.montant)} €`).join(' ; ')})` : ''}, soit ${euros(t.prouve_centimes)} €${n(c.total_centimes) ? ` contre ${euros(c.total_centimes)} € au cabinet (écart ${euros(t.prouve_centimes - c.total_centimes)} €)` : ''}`,
+    reste.length && `à prouver : ${reste.join(' ; ')}`, sans.length && `écritures du cabinet sans avis payé du même montant : ${sans.join(', ')}`, absents.length && `avis payé d’un montant absent du cabinet : ${absents.join(', ')}`].filter(Boolean).join(' ; ');
 }
 
 /**
@@ -182,8 +194,13 @@ function raisonImpots(t) {
 export function completerRaisons(cases, { fin, limite, fec, an, journauxOuverture, regles }) {
   const F = fin || {}, out = cases.map((x) => ({ ...x }));
   const cas = (/** @type {string} */ f, /** @type {string} */ k) => out.find((x) => x.formulaire === f && x.case === k && x.statut !== 'prouvee' && Array.isArray(x.causes) && x.causes.length);
-  /** place une raison après la première qui répond, sinon en tête @param {any} x @param {string|null} cause @param {(c: any) => boolean} [apres] */
-  const ajouter = (x, cause, apres) => { if (!x || !cause) return; const i = apres ? x.causes.findIndex(apres) : -1; x.causes = [...x.causes.slice(0, i + 1), { cause }, ...x.causes.slice(i + 1)]; x.nb_causes = (x.nb_causes || 0) + 1; };
+  const tete = (/** @type {any} */ x) => /^prouvé à ce jour/.test(String((x.causes[0] || {}).cause)); // écrite par raisonsDesCases, avec le nombre des raisons listées : un ajout ne change pas ce nombre
+  /** place une raison après la première qui répond ('fin' = la dernière), sinon en tête, toujours après « prouvé à ce jour » @param {any} x @param {string|null} cause @param {((c: any) => boolean)|'fin'} [apres] */
+  const ajouter = (x, cause, apres) => {
+    if (!x || !cause) return;
+    const t = tete(x), i = Math.max(apres === 'fin' ? x.causes.length - 1 : apres ? x.causes.findIndex(apres) : -1, t ? 0 : -1);
+    x.causes = [...x.causes.slice(0, i + 1), { cause }, ...x.causes.slice(i + 1)]; if (!t) x.nb_causes = (x.nb_causes || 0) + 1;
+  };
   const sur = (/** @type {() => void} */ f) => { const avant = out.map((x) => ({ causes: x.causes, nb: x.nb_causes })); try { f(); } catch { out.forEach((x, i) => { x.causes = avant[i].causes; if (avant[i].nb !== undefined) x.nb_causes = avant[i].nb; }); } };
   const calcul = (/** @type {any} */ v) => (v && !v.erreur ? v : null);
   sur(() => {
@@ -202,7 +219,7 @@ export function completerRaisons(cases, { fin, limite, fec, an, journauxOuvertur
       const t = parCase.get(r.case) || []; t.push(xs.length > 1 ? `${xs.map((x) => euros(x.montant)).join(' + ')} €, réunis en une écriture de ${euros(l.debit - l.credit)} € (compte ${l.compte})` : `${euros(xs[0].montant)} € (compte ${l.compte})`); parCase.set(r.case, t); };
     for (const a of seuls) dire((fec || []).find((l) => l && l.cle === a.double_passage), [a]);
     for (const g of groupes) dire(g.ligne, g.achats);
-    for (const [k, t] of parCase) ajouter(cas('2033-B', k), `achats immobilisés peut-être passés aussi en charge ici : ${t.join(' ; ')} : à prouver, à ne compter qu’une fois`);
+    for (const [k, t] of parCase) ajouter(cas('2033-B', k), `achats immobilisés peut-être passés aussi en charge ici : ${t.join(' ; ')} : à prouver, à ne compter qu’une fois`, 'fin');
   });
   sur(() => {
     const s = (calcul(F.dotations) || {}).sommes, x = cas('2033-B', '254'), i = x ? x.causes.findIndex((/** @type {any} */ c) => /^somme des écritures du cabinet non expliquée/.test(c.cause)) : -1;
