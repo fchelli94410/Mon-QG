@@ -124,6 +124,13 @@ test('chiffres faux ou statut inconnu : aucun chiffre rendu, code dit', () => {
   const l = L(1, -700), od = [{ journal: 'OD', date: '2031-12-31', piece: 'x', source: 'z', lib: 'x', lignes: [{ compte: '614000', debit: 5, credit: 0, statut: 'zorglub' }, { compte: '213000', debit: 0, credit: 5 }] }], j = J([l], [U(l)], null, { od }); assert.equal(j.sans_justificatif.charges, null); assert.ok(codes(j).includes('charges-incoherentes'));
 });
 
+test('deux parts d\'un même paiement de carte ne se confondent pas ; crédit absent de la liste ; code d\'abord, sans refus de compter', () => {
+  const l = L(1, -5000), a = U(l, { montant: -3000, date_achat: '2031-03-01' }, 1), b = U(l, { montant: -2000, date_achat: '2031-03-01', statut: 'classee', type: 'zorglub' }, 2), s = juste(J([l], [a, b]));
+  assert.deepEqual(s.examinees.map((x) => x.ligne), [a.id]); assert.deepEqual([s.attente.examinee.total, s.attente.autre.total], [3000, 2000]);
+  const c = L(1, 3490); assert.deepEqual(juste(J([c], [U(c)])).examinees, []);
+  const { e } = un({ u: { regle: IMPOT }, v: { pieces: ['p1'] } }); assert.deepEqual([e.code, e.refus_compter], ['papier-possible', null]);
+});
+
 // branchement sur la base
 const S1 = 'a'.repeat(64);
 async function base(libelle = 'ZORGLUB') {
