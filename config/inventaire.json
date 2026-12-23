@@ -441,6 +441,7 @@
   "api/_secret.js": "organisation",
   "api/_signature.js": "anciens-controles",
   "api/_simulations.js": "anciens-chiffres",
+  "api/_session_ecran.js": "robot-main",
   "api/_sites.js": "collecte",
   "api/_sites_depart.js": "collecte",
   "api/_sites_preuves.js": "collecte",

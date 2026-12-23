@@ -77,7 +77,9 @@ export async function reveillerClaude(workflow) {
 let JWKS = null;
 async function cleGithub(kid) {
   if (!JWKS || !JWKS.keys.some((k) => k.kid === kid)) {
-    JWKS = await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks')).json();
+    const lu = await (await fetch('https://token.actions.githubusercontent.com/.well-known/jwks')).json();
+    if (!Array.isArray(lu && lu.keys)) return null; // 23/12 : réponse d'erreur jamais gardée, l'appel suivant relit
+    JWKS = lu;
   }
   const jwk = (JWKS.keys || []).find((k) => k.kid === kid);
   return jwk ? crypto.createPublicKey({ key: jwk, format: 'jwk' }) : null;
