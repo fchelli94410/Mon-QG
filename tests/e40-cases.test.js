@@ -76,12 +76,17 @@ test('E40-7 : blocs d\'économie collaborative dans l\'ordre, homonymes à part,
   const r = statutsCases40(AN, { decl: decl(IMPRIMEES), statutbic: null, connues: LISTE });
   const eco = r.cases.filter((/** @type {any} */ x) => /^eco /.test(x.case));
   assert.deepEqual(eco.map((/** @type {any} */ x) => x.case), ['eco 1', 'eco 2', 'eco 3']);
-  assert.ok(eco.every((/** @type {any} */ x) => x.statut === 'à prouver' && /DAC7.*étape 29/.test(x.raison)));
+  // lot e40-2 : sans relevés DAC7 lus (pas de jeton OneDrive), chaque bloc reste à prouver
+  assert.ok(eco.every((/** @type {any} */ x) => x.statut === 'à prouver' && /DAC7\) non lu/.test(x.raison)));
   assert.ok(!JSON.stringify(eco).includes('PLATEFORME'));
-  const d = decl(IMPRIMEES, { illisibles: [{ cle: 'eco_brut PLATEFORME C', raison: 'x' }] }); delete d.lecture.eco[1].commissions;
+  const d = decl(IMPRIMEES, { illisibles: [{ cle: 'eco_brut PLATEFORME A', raison: 'x' }] }); delete d.lecture.eco[1].commissions;
   const r2 = statutsCases40(AN, { decl: d, statutbic: null, connues: LISTE });
-  assert.match(de(r2, 'eco 2').raison, /rubrique non imprimée : commissions ; valeur de bloc illisible/);
-  assert.match(de(r2, 'eco 1').raison, /valeur de bloc illisible/);
+  assert.match(de(r2, 'eco 2').raison, /rubrique non imprimée : commissions/);
+  // illisible d'un bloc nommé : tous les blocs de ce nom (les rubriques ont pu glisser de l'un à l'autre), pas les autres
+  assert.match(de(r2, 'eco 1').raison, /valeur de bloc illisible \(eco_brut\)/);
+  assert.match(de(r2, 'eco 3').raison, /valeur de bloc illisible/);
+  const r3 = statutsCases40(AN, { decl: decl(IMPRIMEES, { illisibles: [{ cle: 'eco_brut', raison: 'x' }] }), statutbic: null, connues: LISTE });
+  assert.ok(r3.cases.filter((/** @type {any} */ x) => /^eco /.test(x.case)).every((/** @type {any} */ x) => /illisible/.test(x.raison)));
 });
 
 test('E40-8 : déclaration absente = 0 sur 0 avec la raison ; liste absente = erreur', async () => {
@@ -107,7 +112,7 @@ test('E40-9 : jeux rangés → jeu « cases40 » écrit, 2e passage rien écrit 
   const code = await robot(AN, async (/** @type {string} */ q) => { appels.push(q); return r1; }, (/** @type {string} */ l) => lignes.push(l));
   assert.equal(code, 0);
   assert.equal(appels[0], `op=avisfaits&an=${AN}&sorte=cases40`);
-  assert.match(lignes[0], /^Cases de l'action 40 2031 : 20 case\(s\) dont 3 bloc\(s\) d'économie collaborative, 1 justes, 0 écarts, 19 à prouver \(dont 3 en attente de l'étape 29\), 0 sans statut/);
+  assert.match(lignes[0], /^Cases de l'action 40 2031 : 20 case\(s\) dont 3 bloc\(s\) d'économie collaborative \(0 juste\(s\) ; relevés DAC7 non lus\), 1 justes, 0 écarts, 19 à prouver \(dont 3 en attente de l'étape 29\), 0 sans statut/);
   assert.doesNotMatch(lignes[0], /€|\d{4,}(?!\b)|PLATEFORME/);
   assert.equal(await robot(AN, async () => ({ ok: false, erreur: 'x' }), () => {}), 1);
 });

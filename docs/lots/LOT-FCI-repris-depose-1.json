@@ -1,0 +1,97 @@
+{
+  "lot": "FCI-repris-depose-1",
+  "objet": "Montant de la plaquette du cabinet repris à part pour chaque case de la liasse FCI, statuts et justes inchangés",
+  "auteur": "Claude Opus (fil Vérifier FCI et Chelsy 2025)",
+  "relecteur": "agent Sonnet indépendant a9cc1ac883d58da7c",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "daff4984ff40c6021678d103d0503a941755a996",
+  "relu": "78086637c6f7b4e9899a6713b6f5f3014495fd3d",
+  "rapport": "docs/lots/LOT-FCI-repris-depose-1-relecture.md",
+  "rapport_sha256": "25cc9e9b3b9b73f7f12fc690ff377f609266064c7a6f4f120bf219fad32d9909",
+  "regles_comptables": "aucune : affichage d'un montant lu sur la plaquette, aucune règle de calcul ni de compte ne change",
+  "fin": {
+    "points": [
+      {
+        "demande": "Calcule toute la liasse 2025 avec ce qui existe. Chaque montant sans papier reste compté à part, « à prouver », jamais « prouvé ».",
+        "fait": false,
+        "raison": "Calcul complet refusé deux fois au contrôle (plan-liasse-complete-2025 v1, v2) : mis de côté ; ce lot donne le montant de la plaquette à part, jamais prouvé"
+      },
+      {
+        "demande": "Chaque case avec le montant du bilan déposé, sous le statut « repris du bilan déposé » déjà utilisé, et ses raisons.",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-2 ; écart : champ séparé repris_depose au lieu d'un statut (un statut nouveau changerait le compteur), écrit dans la fiche de lancement"
+      },
+      {
+        "demande": "Le compteur de cases justes ne doit pas bouger, et l'écran doit le dire clairement.",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-1 (justes et par_statut identiques) ; repris-6 (phrase PHRASE_REPRIS_DEPOSE dans la réponse de chercher, nombre de cases reprises et justes côte à côte)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Case à prouver (cause globale banque), montant lisible sur la plaquette",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-2 (case à prouver, contrôles faux)"
+      },
+      {
+        "cas": "Case juste (appli = plaquette, aucune cause)",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-2 (case juste reprise, compteur)"
+      },
+      {
+        "cas": "Case illisible, absente de la plaquette, ou centimes non ronds",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-3"
+      },
+      {
+        "cas": "Case vide imprimée (vide-ancre) ou montant négatif imprimé",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-2 (vide-ancre, négatif)"
+      },
+      {
+        "cas": "Case en écart (appli ≠ plaquette)",
+        "fait": true,
+        "preuve": "repris-1 : statut et raison de chaque case identiques avec et sans réglage (case en écart comprise) ; pas d'essai dédié"
+      },
+      {
+        "cas": "Cases 330/350 des corrections fiscales",
+        "fait": true,
+        "preuve": "Calcul placé après la boucle des corrections (liasse-entite.js) ; repris-1 compare toutes les cases ; pas d'essai dédié 330/350"
+      },
+      {
+        "cas": "Case non monétaire (nombre, date, coche)",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-3 (case non monétaire)"
+      },
+      {
+        "cas": "Plaquette absente ou deux plaquettes (a_prouver de la plaquette)",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-4 et repris-7 (deux plaquettes via rangerLiasseEntite)"
+      },
+      {
+        "cas": "Entité sans réglage liasse_repris (Chelsy) ou autre année",
+        "fait": false,
+        "raison": "Fait pour une autre entité (essais repris-1, repris-6) ; « autre année » non bornée : le réglage vaut pour toute année de FCI (montant de la plaquette de cet exercice ou null, rien de faux) ; borne par année laissée à un lot suivant si besoin"
+      },
+      {
+        "cas": "Jeu périmé ou ancien jeu sans le champ, case absente du jeu",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-6 (jeu périmé, champ absent)"
+      },
+      {
+        "cas": "Case hors du périmètre calculé par l'appli (appli null, boucle qui saute la case)",
+        "fait": true,
+        "preuve": "tests/fci-repris-depose.test.js : repris-5"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/fci-repris-depose.test.js : repris-3 (illisible, centimes non ronds : null)",
+      "service_sature": "sans objet : aucun appel réseau ajouté, même passage du robot",
+      "donnee_absente": "tests/fci-repris-depose.test.js : repris-4, repris-6, repris-7"
+    },
+    "tests": "npm test complet : 8 295 tests, 0 échec ; syntaxe, eslint et types sans erreur",
+    "retour_arriere": "git revert du lot, ou retrait de liasse_repris de config/journal-entites.json",
+    "controle_en_ligne": "non fait : base au-dessus de ses limites, aucun passage du robot sans l'avis du fil Audit ; à faire au prochain passage du robot Journal de banque FCI 2025, en lecture seule (cases avec repris_depose, justes inchangées)"
+  }
+}
