@@ -1,0 +1,128 @@
+{
+ "lot": "A24g",
+ "demande": [
+  "Action 24, dernier morceau, règle demandée par le coordinateur : une dette fournisseur au 31/12 (401) est comptée seulement si la facture et son paiement en banque après la clôture sont trouvés au centime ; sinon « à prouver », jamais comptée",
+  "Comptes 401 et 408 comparés au FEC du cabinet, écart écrit avec ses causes"
+ ],
+ "existant": "Lot A24f (code gardé hors dépôt, refusé deux fois : les mots de paiement imprimés ne prouvent rien) : la comparaison au FEC et la somme des causes ont été relues justes et sont reprises ; lecture des mouvements du 1er trimestre suivant : même requête que api/_compta_journal_entite.js",
+ "preuve_de_fin": "Tests du lot verts, relecture indépendante ; en ligne après « Classement » : fin_lmnp.dettes_cloture donne pour le 401 et le 408 : calcul, FEC, écart et causes dont la somme fait l'écart au centime ; la facture de décembre payée en janvier est citée avec sa ligne de banque, comptée ou « à prouver : relevés pas encore lus assez loin » ; aucune autre facture comptée",
+ "cas_reels": [
+  {
+   "cas": "RÈGLE UNIQUE (compte 401) : seules les factures (jamais les tickets), datées du 01/01 au 31/12 de l'exercice, sont jugées ; une facture LMNP est une dette au 31/12 seulement si TOUT est prouvé : montant vérifié sur le texte, aucun débit relié, aucun débit du même montant exact au nom du même vendeur dans tout l'exercice, avant ou après la date de la facture (même relié à une autre pièce), et aucune autre pièce du même vendeur au même montant, même datée après le 31/12 ; puis UN SEUL débit du même montant exact, daté du 01/01 au 31/03 suivant et au plus 90 jours après la date de la facture, dont le libellé de banque porte un mot distinctif du vendeur, relié à cette seule facture ; un second débit du même montant au même vendeur = « montant récurrent : à prouver » ; des relevés du compte débité lus moins de 35 jours après le débit = « à prouver : relevés pas encore lus assez loin »",
+   "attendu": "montant entier compté au 401, avec la clé de la pièce et celle de la ligne de banque",
+   "piege": true
+  },
+  {
+   "cas": "La vraie dette : prestation de décembre d'une conciergerie, datée du 30/12, virement au centime à son nom le 19/01 suivant",
+   "attendu": "retenue une fois au 401 quand les relevés sont lus jusqu'à 35 jours après le virement ; aujourd'hui ils s'arrêtent 3 jours après : « à prouver : relevés pas encore lus assez loin », montant et ligne de banque cités, calcul 0",
+   "piege": false
+  },
+  {
+   "cas": "Facture datée du dernier mois de l'exercice, sans débit après la clôture",
+   "attendu": "jamais comptée : « à prouver », aucun paiement après la clôture trouvé, montant écrit ; l'absence de paiement ne prouve pas une dette",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée par carte ou par le compte d'un tiers, « acquittée », « payée » imprimé sur la page, quel que soit le format",
+   "attendu": "aucun motif de texte à reconnaître : sans débit après la clôture, elle n'est pas comptée",
+   "piege": true
+  },
+  {
+   "cas": "Abonnement mensuel de même montant : facture de décembre payée en décembre, facture de janvier payée en janvier",
+   "attendu": "le débit de janvier ne prouve pas celle de décembre : un débit du même montant et du même vendeur n'importe quand dans l'exercice (prélèvement ou carte avant la date de la facture compris), une autre pièce au même montant, ou deux débits après la clôture = à part, « montant récurrent : à prouver » ; au pire une vraie dette reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Même facture en deux fichiers (définitive et brouillon), un seul débit",
+   "attendu": "à part, « montant récurrent : à prouver », que la seconde soit datée avant ou après la clôture",
+   "piege": true
+  },
+  {
+   "cas": "Pièce déjà reliée à un paiement de l'exercice ou au compte rendu d'un gérant, entier ou partiel",
+   "attendu": "jamais une dette",
+   "piege": true
+  },
+  {
+   "cas": "Débit d'un montant différent (paiement partiel, compensation, escompte)",
+   "attendu": "jamais rapproché : la facture reste « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Pièce datée après le 31/12 (honoraires de clôture, régularisation du syndic, facture annuelle reçue en janvier) : compte 408",
+   "attendu": "aucun montant compté au 408 par l'appli : les pièces datées dans l'année suivante dont le texte imprime l'exercice sont citées une à une, montant et date, « service de l'exercice à prouver » ; le solde du FEC est cité avec sa cause",
+   "piege": true
+  },
+  {
+   "cas": "Pièce d'un bien en quote-part ou à part non prouvée, bien non lu ou commun, immobilisation, montant non vérifié, vendeur non lu",
+   "attendu": "à part avec sa raison, jamais comptée",
+   "piege": true
+  },
+  {
+   "cas": "Appel de fonds, avis d'impôt, assurance, avoir, devis, attestation, tableau de prêt, autre entité",
+   "attendu": "hors du 401 calculé ; seules les factures sont jugées ; tickets hors du calcul (payés sur place) ; appels de fonds non reliés du dernier mois cités à part",
+   "piege": true
+  },
+  {
+   "cas": "Commission de plateforme retenue sur le versement",
+   "attendu": "à part, « commission retenue sur le versement : pas une dette »",
+   "piege": true
+  },
+  {
+   "cas": "Relevés de l'année suivante lus jusqu'à une date seulement",
+   "attendu": "la dernière date lue par compte est écrite ; une facture sans débit reste « à prouver », jamais « impayée »",
+   "piege": true
+  },
+  {
+   "cas": "Écart par compte (401, 408) avec le FEC",
+   "attendu": "écart = calcul moins solde du FEC, égal à la somme des causes citées au centime, sinon erreur bloquante : dette de l'appli absente du FEC (« non passée en dette, à prouver si passée comme payée par l'exploitant »), écriture créditrice du cabinet encore ouverte sans pièce (« pièce absente des pièces de l'exercice ou à part : à prouver »), reste « solde non expliqué ligne à ligne » ; facture passée par le cabinet à sa date et encore ouverte = rapprochée, sans cause",
+   "piege": true
+  },
+  {
+   "cas": "Reprise de l'exercice précédent (écriture passée puis soldée dans l'année) et écritures d'ouverture",
+   "attendu": "jamais citées comme cause ; solde seul comparé",
+   "piege": true
+  },
+  {
+   "cas": "Aucune case de la liasse, aucun résultat",
+   "attendu": "inchangés : bloc d'information, statut « à prouver » pour le compte entier (autres dettes non rangées possibles), seule la ligne est dite prouvée par sa pièce et son paiement",
+   "piege": true
+  },
+  {
+   "cas": "Rejouer sur un autre exercice",
+   "attendu": "mêmes règles, aucune année, aucun nom ni montant réel dans le code",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "FEC ou ligne de banque illisible : solde ou paiement absent, raison écrite, aucun écart affirmé",
+  "service_sature": "Base muette pendant la lecture des mouvements de l'année suivante ou des textes : le bloc rend { erreur }, les autres résultats de fin d'année restent rangés",
+  "donnee_absente": "Aucun relevé de l'année suivante, banque de l'exercice non complète, liens ou liste des immobilisations absents : pièces listées « à prouver », aucun total ni écart, raison écrite"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a56a888d63de70976",
+  "verdict": "pro",
+  "avis": "Trois avis « non » avant (ac2141ebcf2774c58, aa25a0e542e748e15, afe183600aa2292ca), chacun corrigé avec la phrase du relecteur : aucun débit identique dans tout l'exercice, factures datées dans l'exercice seulement, relevés lus 35 jours après le débit, débit au plus 90 jours après la facture. Dernier avis « pro » : cas restant estimé bien sous 1 % par exercice, aucune contradiction entre les cas ; phrase des risques corrigée à sa demande"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A24a1, A24b et A24d en ligne et contrôlés ; aucun autre lot n'est attendu"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Nouveaux modules à part ; fin-lmnp.js, config/fin-lmnp.json et une ligne de api/_compta_base.js : aucun autre fil n'y touche (réponses du 23/12)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lu en base le 23/12 par clé exacte : la facture, et son virement du 19/01 suivant au centime au nom du vendeur ; relevés de janvier déjà chargés pour trois comptes ; celui du virement s'arrête 3 jours après lui, donc « à prouver » au premier passage"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dette fausse : très improbable, il faut une facture ET un seul débit exact après la clôture au nom du vendeur ; reste connu : facture payée autrement puis un unique prélèvement identique ; tout autre doute = non comptée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucune donnée à défaire, le bloc est recalculé à chaque passage de Classement"
+  }
+ }
+}
