@@ -410,6 +410,100 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     ],
     sans_code: [],
     hors_regle: []
+  },
+  'lmnp-interets-courus': {
+    essais: [
+      'intérêts de l\'échéance qui suit le 31/12, pas de celle d\'avant',
+      'prêt sans échéance lue après le 31/12 : aucun montant, jamais 0',
+      'seul le tableau en vigueur au 31/12 est lu',
+      'intérêts limités aux jours courus, pas comptés en entier',
+      'jours réels entre les deux échéances, pas 30',
+      'jours comptés jusqu\'au 31/12, pas un de plus',
+      'part du bien appliquée, pas le prêt entier',
+      'un seul arrondi, après la part',
+      'intérêts payés comptés',
+      'variation des intérêts différés comptée',
+      'intérêts capitalisés comptés',
+      'exercice 2025 : compte 164800',
+      'exercice 2024 : compte 168840',
+      'le changement de compte commence à l\'exercice 2025',
+      'montant toujours « à prouver », jamais prouvé',
+      'le prélèvement pas encore contrôlé en banque est dit dans la cause',
+      'intérêts courus à l\'ouverture : signalés par une cause, un compte égal sans eux n\'est plus dit égal'
+    ],
+    sans_code: [
+      'L\'ouverture (31/12 précédent) est un écart de l\'exercice précédent, jamais mélangé'
+    ],
+    hors_regle: [
+      'la banque peut compter en 30/360, l\'écart tient dans les jours du mois.'
+    ]
+  },
+  'lmnp-limite-39c': {
+    essais: [
+      'les charges des biens réduisent la limite',
+      'les dotations ne réduisent pas la limite',
+      'une écriture d\'un autre exercice ne compte pas',
+      'une écriture d\'ouverture ne compte pas',
+      'le compte 704 est un loyer',
+      'le compte 705 est un loyer',
+      'le compte 707 est un loyer',
+      'le compte 709 est un loyer',
+      'le compte 703 n\'est pas un loyer',
+      'le compte 706 est un loyer',
+      'le compte 708 est un loyer, nature à confirmer',
+      'un autre produit (758) n\'entre pas dans la limite',
+      'impôt sur les bénéfices en charge (compte 695) : calcul refusé',
+      'frais de comptabilité déclarés : sortis des charges',
+      'compte dont le nombre de lignes a changé : déclaration refusée',
+      'déclaration faite pour un autre FEC : refusée',
+      'déclaration d\'un autre exercice : jamais reprise',
+      'la CFE (635100) réduit la limite',
+      'la dotation de l\'année passe avant le report',
+      'le report ne dépasse pas ce qui reste de la limite',
+      'limite nulle ou négative : rien de déduit',
+      'dotation plus grande que la limite : le surplus n\'est pas déduit',
+      'un déficit est affiché tel quel, pas ramené à 0',
+      'un bénéfice est affiché tel quel, pas ramené à 0',
+      'la case déposée est rendue telle quelle à côté du calcul',
+      'l\'écart avec le dépôt est dit'
+    ],
+    sans_code: [
+      'Limite de déduction des amortissements d\'une location meublée exploitée par une personne physique = loyers acquis − autres charges afférentes aux biens, hors dotations aux amortissements, sur l\'ensemble des biens loués.',
+      'tout autre produit reste hors de la limite tant que sa nature n\'est pas prouvée (une dépense du propriétaire mise par contrat à la charge du locataire majore le loyer, § 50).',
+      'Toute autre charge est retranchée, sauf les frais de comptabilité, liés à l\'activité et non au bien (§ 70), quand leur compte a été lu ligne par ligne et déclaré pour l\'exercice.',
+      'le texte ne fixe aucune durée au report.',
+      'Non tranché : loyers à ventiler entre biens amortissables et non amortissables (§ 50).',
+      'Non détecté par le programme : bien loué une partie de l\'exercice (§ 1 : la limite ne vise que la fraction d\'amortissement de la période de location).'
+    ],
+    hors_regle: []
+  },
+  'lmnp-part-fonciere-lot': {
+    essais: [
+      'avis de plusieurs lots sans part écrite : « à prouver », jamais l\'avis entier',
+      'deux avis fonciers la même année : la part n\'est appliquée à aucun',
+      'bien à usage mixte : « à prouver », même avec une part écrite',
+      'la part du lot est appliquée à l\'avis, pas l\'avis entier',
+      'débit plus petit que le total de l\'avis : « à prouver »',
+      'débit plus grand que le total de l\'avis : « à prouver »',
+      'part sans source : refusée',
+      'source qui nomme une autre année : refusée',
+      'part arrondie au centime le plus proche, pas au centime du dessous',
+      'part d\'une autre année jamais reprise',
+      'part absente : « à prouver », jamais l\'avis entier',
+      'part écrite en taux décimal : « à prouver », jamais l\'avis entier',
+      'fraction non réduite, nulle ou plus grande que 1 : « à prouver », jamais l\'avis entier'
+    ],
+    sans_code: [
+      'Un seul avis de taxe foncière pour plusieurs lots d\'une même commune, dont un seul est en location meublée au réel toute l\'année :',
+      'part du lot loué = valeur locative cadastrale brute de ses locaux / total des valeurs locatives de l\'avis (2 × les bases imprimées, la base étant 50 % de la valeur locative),',
+      'appliquée au montant total de l\'avis payé, ordures ménagères et frais compris.',
+      'Condition : mêmes taxes et mêmes taux sur toutes les lignes de l\'avis, contrôlés par le rapport cotisations / base ; sinon à prouver.',
+      'Valeurs lues sur des pièces de l\'administration de l\'année même (avis foncier ; pour le lot : avis de taxe d\'habitation, fiche du local ou relevé de propriété) ;',
+      'le lot est relié à son local par une pièce qui écrit les deux.'
+    ],
+    hors_regle: [
+      'Clé déduite du mode de calcul de l\'impôt, aucun texte lu ne traitant ce partage ; les bases étant arrondies à l\'euro, la part est exacte à moins de 1 € près et le centime est une convention.'
+    ]
   }
 });
 const CODE = ['compta', 'api'].flatMap((d) => fs.readdirSync(path.join(RACINE, d), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.m?js$/.test(f.name)).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), 'utf8'))).join('\n');
@@ -426,7 +520,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 231, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 284, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

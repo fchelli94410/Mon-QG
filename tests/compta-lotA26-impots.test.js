@@ -54,7 +54,7 @@ test('part d\'une autre année : jamais reprise ; deux années écrites : chacun
   assert.equal(suivant.prouvees.find((/** @type {any} */ x) => x.piece === 'p1').montant, 2500);
 });
 test('part refusée : source absente, vide ou sans l\'année, taux décimal, fraction non réduite, nulle ou plus grande que 1', () => {
-  for (const q of [{ num: 1, den: 3 }, { ...TIERS, source: '' }, { ...TIERS, source: '   ' }, { ...TIERS, source: 'pièce sans date' }, { ...TIERS, source: `n° 1${AN}7` }, { taux: 0.5, source: TIERS.source },
+  for (const q of [{ num: 1, den: 3 }, { ...TIERS, source: '' }, { ...TIERS, source: '   ' }, { ...TIERS, source: 'pièce sans date' }, { ...TIERS, source: `pièces inventées de ${AN - 1}` }, { ...TIERS, source: `n° 1${AN}7` }, { taux: 0.5, source: TIERS.source },
     { ...TIERS, source: `pièces de ${AN}, lues en ${AN + 1}` }, { ...TIERS, source: { toString: () => TIERS.source } },
     { ...TIERS, num: 2, den: 6 }, { ...TIERS, num: 0 }, { ...TIERS, num: 4 }, null, 'x', []]) refusee(lots({ [AN]: q }), 'part-non-prouvee');
 });

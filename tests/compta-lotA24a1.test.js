@@ -74,6 +74,12 @@ test('A24a1 : part du bien : fraction exacte et un seul arrondi ; part non prouv
   assert.equal(un(calcul(mensuel('05'), { quotePart: 'q' }, { quotesParts: {} }))[0], null, 'part absente des réglages');
 });
 
+test('A24a1 bis : un seul arrondi, après la part : 1000 × 26 / 31 × 1/2 = 419, pas 839 / 2 = 420', () => {
+  const t = [L('2025-12-05', 10000, 1000, 980000), L('2026-01-05', 10000, 1000, 970000), L('2026-02-05', 10000, 1000, 960000)].join('\n');
+  assert.deepEqual(un(calcul(t)), [839, 'a-prouver']);
+  assert.deepEqual(un(calcul(t, { quotePart: 'q' }, { quotesParts: { q: { num: 1, den: 2 } } })), [419, 'a-prouver']);
+});
+
 test('A24a1 : deux prêts dont un sans montant : l\'autre reste calculé, le total est dit incomplet', () => {
   const r = calcul(mensuel('05'), {}, { prets: [{ id: 'a', bien: 'bxvilla' }, { id: 'b', bien: 'bxstudio' }] });
   assert.deepEqual([r.total_lu, r.complet, r.manquants, r.prets[1].montant], [2600, false, ['b'], null]);
