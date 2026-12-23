@@ -76,15 +76,12 @@ test('op robot pieces-fiche : réservée au robot GitHub, sans OneDrive', async 
   assert.equal(jeton, 0, 'aucun jeton OneDrive demandé');
 });
 
-test('pieces.yml : entrée « fiche » = seul le job fiche tourne ; la nuit reste identique', async () => {
+test('pieces.yml : plus d’entrée « fiche » : la fiche d’un papier ne se montre jamais dans un journal public', async () => {
   const { readFileSync } = await import('node:fs');
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
-  assert.match(y, /  fiche:\n(?:.*\n){0,2}    if: inputs\.fiche/);
-  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche[ &!a-z.]*\}\}/);
-  for (const job of ['lent', 'empreintes', 'taux', 'controle', 'export']) {
-    const bloc = y.split(`\n  ${job}:\n`)[1].split('\n  ')[0] + y.split(`\n  ${job}:\n`)[1].split('\n    steps:')[0];
-    assert.match(bloc, /!inputs\.fiche/, job);
-  }
+  assert.doesNotMatch(y, /inputs\.fiche|op=pieces-fiche|\n {2}fiche:|\n {6}fiche:/);
+  assert.deepEqual([...y.slice(y.indexOf('\njobs:')).matchAll(/\n {2}([a-z]+):\n/g)].map((m) => m[1]), ['retirer', 'fiches', 'lent', 'empreintes', 'taux', 'controle', 'export', 'prevenir']);
+  assert.match(y, /group: pieces-\$\{\{ inputs\.retirer && 'tous' \|\| inputs\.domaine \|\| 'tous' \}\}/);
 });
 
 test('retirer : seulement un fichier supprimé de OneDrive ; fiche, facture et contrôle retirés', async () => {
@@ -107,8 +104,8 @@ test('pieces.yml : entrée « retirer » isolée', async () => {
   const { readFileSync } = await import('node:fs');
   const y = readFileSync(new URL('../.github/workflows/pieces.yml', import.meta.url), 'utf8');
   assert.match(y, /  retirer:\n(?:.*\n){0,2}    if: inputs\.retirer/);
-  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.fiche && !inputs\.retirer \}\}/);
-  assert.equal((y.match(/always\(\) && !inputs\.fiche && !inputs\.retirer/g) || []).length, 6); // D398 : + job « prevenir »
+  assert.match(y, /  fiches:\n    if: \$\{\{ !inputs\.retirer \}\}/);
+  assert.equal((y.match(/always\(\) && !inputs\.retirer/g) || []).length, 6); // D398 : + job « prevenir »
 });
 
 test('retirer (base réelle simulée) : filtres exacts, contrôle avant fiche, lignes relues ; identifiant douteux refusé', async () => {

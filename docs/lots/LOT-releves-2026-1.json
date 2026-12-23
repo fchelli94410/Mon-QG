@@ -1,0 +1,162 @@
+{
+ "lot": "releves-2026-1",
+ "objet": "Relevés 2026 : intérêts débiteurs LCL datés avant le relevé, relevé préliminaire N26 écarté",
+ "auteur": "session_01VeuriofYbFimHqnJd1QM86",
+ "relecteur": "a83b418c6e44f3537",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "fa331fab760dd4d2771dd00bfa9b6d06119bb500",
+ "relu": "d119c87bcedff867a857f78ba011984ac4dd3a01",
+ "rapport": "docs/lots/LOT-releves-2026-1-relecture.md",
+ "rapport_sha256": "ed7c43f4c6651972fce88c3a9eaa82c65b4e63a77ce2de7f1a768e7403dbbb35",
+ "regles_comptables": "aucune : la règle déjà écrite (dépense à la date de banque) ne change pas ; la date de banque est mieux lue, exception de lecture notée à la règle 7 du plan",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 42 : les relevés 2026 des 5 comptes (LCL, BRED, CA, SG, N26) sont lus et jugés justes : les 3 vrais défauts parmi les 67 écarts du passage 51212863819 (23/12/2026) sont corrigés à la cause",
+    "fait": false,
+    "raison": "les 3 défauts sont corrigés dans le code et essayés sur les deux vrais relevés ; « lus et jugés justes » sera prouvé par le passage 2026 après la mise en ligne"
+   },
+   {
+    "demande": "LCL, relevé du 5 février 2026 : les intérêts débiteurs « au 31 12 25 », imprimés dans un relevé qui commence le 6 janvier, ne font plus refuser le relevé, sans jamais changer les lignes ni les soldes de 2025",
+    "fait": true,
+    "preuve": "test « premier jour du relevé » ; vrai relevé relu avec ce code : juste, 10 opérations ; tests/releves-2026.test.js : test « aucune ligne dans l'exercice clos »"
+   },
+   {
+    "demande": "N26 : le « Relevé préliminaire » du 26 octobre, repris en entier par le relevé définitif d'octobre, n'est plus compté deux fois (soldes non enchaînés, 3 opérations en double)",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « motif suivi », liste du serveur avec les deux fichiers ; tests/releves-2026.test.js : test « titre Relevé préliminaire » et branchements du robot ; vrai relevé préliminaire relu : refusé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "LCL : « INTERETS DEBITEURS AU 31 12 25 » daté 31.12, date de valeur 31.12.25 collée au libellé, relevé du 06.01.2026 au 05.02.2026 ; le relevé d'avant, arrêté au 05.01, ne les a pas",
+    "fait": true,
+    "preuve": "test « premier jour du relevé » ; vrai relevé relu avec ce code : juste, 10 opérations"
+   },
+   {
+    "cas": "Même ligne daté de l'année d'avant, à 5 jours ou moins du début (relevé qui commence du 1er au 5 janvier)",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « relevé qui commence du 1er au 5 janvier »"
+   },
+   {
+    "cas": "Effet sur 2025 : lignes",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « aucune ligne dans l'exercice clos »"
+   },
+   {
+    "cas": "Effet sur 2025 : la lecture 2025 va jusqu'au 31/03/2026 (paiements d'après la clôture)",
+    "fait": false,
+    "raison": "suite du lot, au chargement des relevés 2026 : 2025 comparé avant et après ; intérêts arrêtés au 31/12/2025 signalés au coordinateur pour le fil LMNP"
+   },
+   {
+    "cas": "Intérêts courus : charge de 2025 payée en 2026",
+    "fait": false,
+    "raison": "suite du lot, au chargement des relevés 2026 : 2025 comparé avant et après ; intérêts arrêtés au 31/12/2025 signalés au coordinateur pour le fil LMNP"
+   },
+   {
+    "cas": "Intérêts débiteurs dont la date imprimée est dans la période",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « ce qui reste comme avant », date dans la période"
+   },
+   {
+    "cas": "Deux lignes d'intérêts dans le même relevé",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « deux lignes d'intérêts »"
+   },
+   {
+    "cas": "Autre opération (virement, carte) datée avant le début",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « ce qui reste comme avant », carte à 5 jours et au-delà"
+   },
+   {
+    "cas": "Date du libellé (« AU 31 12 25 ») différente de la colonne date",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « du 1er au 5 janvier », date du libellé différente"
+   },
+   {
+    "cas": "Intérêts datés plus de 31 jours avant le début, ou après la fin",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « ce qui reste comme avant », plus de 31 jours ; date après la fin essayée par le relecteur"
+   },
+   {
+    "cas": "Libellé d'intérêts sans date lisible, ou jour impossible (31 02), date imprimée avant le début",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « du 1er au 5 janvier », libellé sans date et 31 02"
+   },
+   {
+    "cas": "Relevé d'une autre banque avec le même libellé",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « ce qui reste comme avant », texte BRED"
+   },
+   {
+    "cas": "Totaux et soldes imprimés faux sur ce relevé",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « ce qui reste comme avant », nouveau solde faux"
+   },
+   {
+    "cas": "Relevés déjà en base (2025, janvier 2026)",
+    "fait": true,
+    "preuve": "base lue le 23/12 : 0 ligne d'intérêts débiteurs LCL ; tests/compta-journal.test.js réussi"
+   },
+   {
+    "cas": "N26 : préliminaire « 2026-10-26 » (01.10 au 26.10) et définitif « 2026-10-31 » (01.10 au 31.10)",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « motif suivi », liste du serveur avec les deux fichiers"
+   },
+   {
+    "cas": "Février : 28 et 29, année bissextile ou non",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « motif suivi », toutes les fins de mois"
+   },
+   {
+    "cas": "Préliminaire demandé le dernier jour du mois (nom de fin de mois)",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « titre Relevé préliminaire » et branchements du robot ; vrai relevé préliminaire relu : refusé"
+   },
+   {
+    "cas": "Préliminaire au titre non reconnu (accent décomposé, titre collé à une autre colonne)",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : tests « titre » (accents décomposés) et « deux relevés de même début »"
+   },
+   {
+    "cas": "Préliminaire non reconnu, déjà rangé en base un autre jour, puis le définitif arrive",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « serveur : même début déjà en base »"
+   },
+   {
+    "cas": "N26 : fin de période lue différente de la date du nom du fichier",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « fin lue différente de la date du nom »"
+   },
+   {
+    "cas": "Relevé définitif mal daté dans son nom (ex. 2026-10-30)",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « motif suivi » (30 octobre refusé) ; trou vu par jugerChaine, tests/compta-journal.test.js"
+   },
+   {
+    "cas": "Préliminaire de janvier de l'année suivante, lu pour couvrir la fin d'année",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « année suivante sauté »"
+   },
+   {
+    "cas": "Lecture « préliminaire » envoyée au serveur",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « titre », controlerLecture"
+   },
+   {
+    "cas": "Un relevé ordinaire dont le texte contient « préliminaire » ailleurs que dans un titre",
+    "fait": true,
+    "preuve": "tests/releves-2026.test.js : test « titre », mot ailleurs dans le texte"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/releves-2026.test.js : libellé et date illisibles refusés ; préliminaire = écart affiché",
+   "service_sature": "tests/releves-2026.test.js : « deux relevés de même début » avec un PDF injoignable : aucun relevé couvert à tort",
+   "donnee_absente": "tests/releves-2026.test.js : libellé d'intérêts sans date : relevé refusé"
+  },
+  "controle_en_ligne": "à faire juste après la mise en ligne : passage 2026 du Journal de banque sans charger, écarts lus un par un, puis passage 2025 comparé",
+  "tests": "suite complète : 7 408 réussis, 0 échec sur 9b4367df ; après le dernier commit, les 23 tests des relevés et du journal, 0 échec ; suite relancée après la fusion avec la recette",
+  "retour_arriere": "git revert des deux commits de code ; aucune donnée écrite par le lot ; le chargement des relevés 2026 est un ajout à part, après la mise en ligne"
+ }
+}
