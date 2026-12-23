@@ -1,0 +1,162 @@
+{
+  "lot": "robots-sans-document-1",
+  "demande": [
+    "Audit C4 (grave) : les robots des sites ne finissent plus « vert » quand ils n'ont ni pris ni reconnu aucun document"
+  ],
+  "existant": "robots/sites.mjs (robot GitHub) : l'erreur d'un site va dans son bilan, mais le passage finit toujours en succès et un site à 0 document n'a pas d'erreur ; api/_agenda_collecte.js relance 2 jours tant que « réussi » n'est pas daté ; api/_collecte_voyants.js affiche « A marché » d'après GitHub, et bilanSuivant date un « réussi » dès qu'il n'y a pas d'erreur. pc/factures.mjs : même défaut dans bilan.json et code de fin 0. Le modèle existe : robots/ohm.mjs finit déjà en erreur avec une phrase fixe.",
+  "preuve_de_fin": "Test bloquant avec une fonction pure commune et le vrai robot lancé sur un faux Mon QG : 0 document = code 1 et bilan avec « aucun document trouvé » ; document rangé ou déjà là = code 0. Après la mise en ligne : prochain passage du robot lu, couleur comparée au bilan de chaque site.",
+  "cas_reels": [
+    {
+      "cas": "Site ouvert, au moins un document rangé",
+      "attendu": "site réussi, passage vert",
+      "piege": false
+    },
+    {
+      "cas": "Site ouvert, tous les documents déjà rangés",
+      "attendu": "site réussi : « déjà là » prouve la lecture",
+      "piege": false
+    },
+    {
+      "cas": "Site ouvert, 0 document reçu sur toutes ses pages et tous ses liens",
+      "attendu": "erreur « aucun document trouvé », dernier succès gardé, passage rouge",
+      "piege": true
+    },
+    {
+      "cas": "Une page vide, une autre page du même compte avec des documents",
+      "attendu": "site réussi : jugé par compte, sur la somme des pages et des liens",
+      "piege": true
+    },
+    {
+      "cas": "Boutons « PDF » ou « Télécharger » qui ne donnent pas un document de Franck (application, conditions générales, bouton caché, délai dépassé)",
+      "attendu": "jamais comptés comme ratés, jamais d'alerte tant qu'un vrai document est rangé ou déjà là",
+      "piege": true
+    },
+    {
+      "cas": "Fichier reçu, mais date ou bien introuvable, à côté d'un document rangé",
+      "attendu": "site réussi, nombre « reçus, pas rangés » dans le bilan, pas d'alerte",
+      "piege": true
+    },
+    {
+      "cas": "Fichiers reçus, aucun rangé ni déjà là",
+      "attendu": "erreur « reçus, aucun rangé », passage rouge",
+      "piege": true
+    },
+    {
+      "cas": "Erreur de connexion (mot de passe refusé, double authentification)",
+      "attendu": "cette erreur reste, jamais remplacée par « aucun document » ; passage rouge",
+      "piege": true
+    },
+    {
+      "cas": "0 document, mot de passe refusé ou double authentification, puis agenda du lendemain et du surlendemain",
+      "attendu": "aucun nouvel essai de connexion avant le prochain passage prévu (suite testée sur 3 jours)",
+      "piege": true
+    },
+    {
+      "cas": "Mot de passe refusé un jour de la fenêtre de plusieurs jours (Cleerz, du 8 au 10), puis le passage du mois suivant",
+      "attendu": "un seul essai : plus aucune connexion, même dans la fenêtre et au mois suivant, avant une nouvelle saisie du mot de passe dans l'appli ou le bouton « Tester » pressé par Franck",
+      "piege": true
+    },
+    {
+      "cas": "Refus noté, puis repli « tous les sites » du 8, choix des sites en panne, ou lancement à la main",
+      "attendu": "la marque est relue par le robot juste avant la connexion : pas d'essai ; marque illisible : pas de connexion non plus",
+      "piege": true
+    },
+    {
+      "cas": "Refus noté, puis bilans « en pause », « fouille impossible » ou « sans accès », puis passage au 1er janvier",
+      "attendu": "la marque du refus reste jusqu'à la nouvelle saisie, le bouton « Tester » ou une connexion réussie",
+      "piege": true
+    },
+    {
+      "cas": "Bilans illisibles (OneDrive en panne) au moment de choisir les sites du jour",
+      "attendu": "aucune connexion ce jour-là si on ne peut pas lire les refus : passage rouge, repris au passage suivant",
+      "piege": true
+    },
+    {
+      "cas": "Un vrai téléchargement raté à côté d'un document rangé",
+      "attendu": "site réussi, mais « téléchargements ratés » compté et gardé dans le bilan",
+      "piege": true
+    },
+    {
+      "cas": "Panne passagère (site muet, délai dépassé avant la connexion)",
+      "attendu": "rattrapage du lendemain gardé, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Deux comptes pour un site, un seul lu",
+      "attendu": "erreur du compte raté gardée et passage rouge, documents de l'autre rangés",
+      "piege": true
+    },
+    {
+      "cas": "Un site réussit, un autre échoue le même jour",
+      "attendu": "passage rouge, le bilan de chaque site garde son propre état",
+      "piege": true
+    },
+    {
+      "cas": "Site en pause (compte bloqué)",
+      "attendu": "reconnu par un drapeau, pas par le texte ; pas ouvert, pas une panne",
+      "piege": true
+    },
+    {
+      "cas": "Site sans accès enregistré",
+      "attendu": "bilan « sans accès », pas une panne",
+      "piege": true
+    },
+    {
+      "cas": "Document déjà trouvé par la fouille, site pas ouvert",
+      "attendu": "réussi, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Fouille impossible ou accès illisibles (Mon QG en panne)",
+      "attendu": "bilan du site en erreur et passage rouge, rattrapage gardé",
+      "piege": true
+    },
+    {
+      "cas": "Robot du PC : téléchargement général lancé, 0 pris et 0 déjà pris, pas d'erreur",
+      "attendu": "bilan « aucun document trouvé », état « erreur », jamais « ouverte »",
+      "piege": true
+    },
+    {
+      "cas": "Robot du PC : site sans téléchargement lancé (passage, factures par mail, code au téléphone, pas ouvert, prise propre à une banque)",
+      "attendu": "la règle ne s'applique pas ; les prises propres aux banques sont pour le lot PC-2",
+      "piege": true
+    },
+    {
+      "cas": "Journal public de GitHub",
+      "attendu": "une seule phrase fixe : ni site, ni bien, ni nombre",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Liste des documents déjà rangés illisible : erreur du site, jamais prise pour un dossier vide",
+    "service_sature": "Mon QG refuse le bilan : l'envoi rend « faux » (OHM inchangé), passage rouge, détail dans les traces chiffrées",
+    "donnee_absente": "Aucun site au programme du jour : le robot ne tourne pas ; ancien bilan sans les nouveaux champs : lu comme avant"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent indépendant (sonnet), avis avant code",
+    "verdict": "pro",
+    "avis": "Trois avis avant code. 1 : non (connexions répétées par le rattrapage, fausses alertes sur les boutons « PDF »). 2 : non (refus retenté dans une fenêtre de plusieurs jours). 3 : pro, à condition de contrôler la marque de refus juste avant la connexion ; repris dans les cas."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots mots-de-passe-1 et import-refus-1 finis avant le premier code de ce lot"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "À contrôler juste avant le code : branches qui touchent robots/sites.mjs, robots/commun.mjs, robots/agenda-du-jour.mjs, pc/factures.mjs, api/_collecte_voyants.js, api/_agenda_collecte.js, api/_lmnp.js"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucun site ouvert pour les tests : faux Mon QG et fausse page ; bilans réels lus dans OneDrive"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Fausses alertes sur un site vraiment vide : la pause et l'absence d'accès ne sont pas des pannes ; 0 document et refus ne relancent plus le site ; connu et laissé : un seul site en erreur met tout le voyant en panne, le bilan par site reste la référence ; si Mon QG refuse le bilan juste après un refus, la marque est perdue et le site peut être essayé une fois de plus ; le robot OHM garde son ancien fonctionnement ; un nom de fichier générique peut encore passer pour « déjà là »"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Retirer le commit : les robots reprennent l'ancien code de fin, aucune donnée changée"
+    }
+  }
+}
