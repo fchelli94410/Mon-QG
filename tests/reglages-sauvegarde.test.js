@@ -47,13 +47,15 @@ const reconstruire = async (/** @type {(cle: string) => any} */ lireLigne) => {
 
 test('72j-1 : vrais réglages sauvegardés, restaurés dans une base vide, puis appli reconstruite avec le même jeu', { skip: vrais ? false : 'vrais réglages : clé QG_CLE_DONNEES_TEST absente sur ce poste (le test tourne en recette)' }, async () => {
   // l'ajout seul laisse les anciennes copies en base : la reconstruction ne doit jamais prendre celle-ci
-  const ancienne = { cle: `reglages:lmnp.json:${'0'.repeat(64)}`, valeur: { texte: '{"alea":"0","valeurs":{}}' }, maj: '2026-12-22T00:00:00+00:00' };
+  const ancienne = { cle: `reglages:lmnp.json:${'0'.repeat(64)}`, valeur: { texte: JSON.stringify({ alea: '0', valeurs: { a: 'élève « x »\n"y"\t\\z' } }) }, maj: '2026-12-22T00:00:00+00:00' };
   const page = await pageSauvegarde('qg_etat', '', /** @type {any} */ (async () => [...lignes(), ancienne]), null);
   assert.equal(page.lignes.length, noms.length + 1);
   for (const t of TABLES_SAUVEGARDE) writeFileSync(join(tmp, `${t}.jsonl`), t === 'qg_etat' ? page.lignes.map((/** @type {any} */ l) => JSON.stringify(l) + '\n').join('') : '');
   psql('postgres', 'drop database if exists qg_reglages'); psql('postgres', 'create database qg_reglages');
   const r = spawnSync('bash', ['scripts/restaurer-sauvegarde.sh', tmp], { cwd: RACINE, env: { ...env, PGDATABASE: 'qg_reglages' }, encoding: 'utf8' });
+  assert.equal(r.status, 0);
   assert.match(r.stdout, new RegExp(`qg_etat : ${noms.length + 1} lignes restaurées, identiques : ok`));
+  assert.equal(JSON.parse(psql('qg_reglages', `select valeur from qg_etat where cle = '${ancienne.cle}'`)).texte, ancienne.valeur.texte); // accents, guillemets, retour à la ligne
   const { ok, dit, jeu } = await reconstruire((cle) => JSON.parse(psql('qg_reglages', `select valeur from qg_etat where cle = '${cle.replaceAll("'", "''")}'`) || 'null'));
   assert.ok(ok, `reconstruction arrêtée : ${dit.join(' ; ')}`);
   const memes = noms.filter((n, i) => JSON.stringify(jeu[n].valeurs) === JSON.stringify(JSON.parse(lignes()[i].valeur.texte).valeurs)); // jamais les valeurs dans un message d'échec
@@ -84,7 +86,7 @@ test('72j-3 : un nouveau réglage est jugé comme la sauvegarde le jugera : alé
   const faux = 'Tr0ub' + '4dor', champ = 'pass' + 'word'; // par morceaux : l'essai SEC2 refuse un secret écrit d'un bloc, même faux
   for (const [config, chemin] of /** @type {[any, string][]} */ ([[{ a: `mot de passe : ${faux}` }, 'a'], [{ a: { [champ]: faux } }, 'a']])) {
     for (const relues of typeof config.a === 'string' ? [[], [chemin]] : [[]]) { // dite relue ou non, une valeur secrète reste refusée
-      assert.throws(() => preparer('x.json', config, [chemin], { relues }), (/** @type {any} */ e) => /ressemble à un secret/.test(e.message) && !/Tr0ub/.test(e.message));
+      assert.throws(() => preparer('x.json', config, [chemin], { relues }), (/** @type {any} */ e) => /ressemble à un secret \(a\)/.test(e.message) && !/Tr0ub/.test(e.message));
     }
   }
   // une phrase qui parle d'un mot de passe sans le donner ne passe que relue, et la sauvegarde l'accepte avec ce que preparer() rend
