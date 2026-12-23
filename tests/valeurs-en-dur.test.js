@@ -78,15 +78,17 @@ test('T13 point 5 : adresses de l’utilisateur lues dans les réglages, mêmes 
   const { A_MOI } = await import('../api/_liens.js');
   const { estMoi } = await import('../api/_coeur/regles.js');
   const { MOI_MAIL } = await import('../api/_tri.js');
-  const ANCIEN_A_MOI = /^(fchelli(\+[^@]*)?@altedis\.com|chellifranck@gmail\.com|.*@fci-consulting\.fr|ancien-compte\.fchelli@altedis\.com)$/i;
-  const ANCIEN_MOI_MAIL = /fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i;
-  const essais = ['fchelli@altedis.com', 'fchelli+ranger@altedis.com', 'FChelli@Altedis.com', 'chellifranck@gmail.com', 'cf@fci-consulting.fr',
-    'ancien-compte.fchelli@altedis.com', 'bob@altedis.com', 'afchelli@altedis.com.evil.fr', 'contact@fideliance.fr', '/O=EXCHANGELABS/OU=X', ''];
-  for (const a of essais) {
-    assert.equal(A_MOI.test(a), ANCIEN_A_MOI.test(a), `A_MOI ${a}`);
-    assert.equal(MOI_MAIL.test(a), ANCIEN_MOI_MAIL.test(a), `MOI_MAIL ${a}`);
+  const { MOI, PERSO, SOCIETE, alias, motif } = await import('./aide-adresses.js'); // lot 72h : adresses du réglage posé, motifs d'avant écrits autour
+  const [nom, domaine] = MOI.split('@'), AUTRE = C.PROFIL.adresses.moi[2], sansCasse = (/** @type {RegExp} */ r) => new RegExp(r.source, 'i');
+  const ANCIEN_A_MOI = sansCasse(motif`^(${nom}(\+[^@]*)?@${domaine}|${PERSO}|.*@fci-consulting\.fr|${AUTRE})$`);
+  const ANCIEN_MOI_MAIL = sansCasse(motif`${MOI}|@fci-consulting\.fr|^\/o=`);
+  const essais = [MOI, alias('ranger'), MOI[0].toUpperCase() + MOI.slice(1).replace('@' + domaine[0], '@' + domaine[0].toUpperCase()), PERSO, SOCIETE,
+    AUTRE, `bob@${domaine}`, `a${MOI}.evil.fr`, 'contact@fideliance.fr', '/O=EXCHANGELABS/OU=X', ''];
+  for (const [i, a] of essais.entries()) {
+    assert.equal(A_MOI.test(a), ANCIEN_A_MOI.test(a), `A_MOI, essai ${i}`);
+    assert.equal(MOI_MAIL.test(a), ANCIEN_MOI_MAIL.test(a), `MOI_MAIL, essai ${i}`);
   }
-  assert.equal(estMoi('fchelli+justif@altedis.com'), true);
+  assert.equal(estMoi(alias('justif')), true);
   assert.equal(estMoi('quelquun@exemple.fr'), false);
   assert.equal(C.PRENOM, JSON.parse(fs.readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8')).prenom);
   for (const f of ['api/_coeur/regles.js', 'api/_liens.js', 'api/_tri.js', 'api/_coeur/relanceBrouillon.js', 'api/_dossiers.js']) {

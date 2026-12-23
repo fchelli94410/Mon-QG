@@ -6,25 +6,20 @@
   "nom": "Chelli",
   "signature": [
     "Franck CHELLI",
-    "06.50.86.95.10"
+    null
   ],
   "depot": "fchelli94410/Mon-QG",
   "adresses": {
     "_note": "Adresses mail de l'utilisateur (07/12, T13) : un mail venu d'elles n'est jamais à traiter ni à relier. boite = la boîte lue par le tri ; moi = ses adresses (les alias +mot sont reconnus) ; domaines = tout le domaine est à lui ; reperes = morceaux d'adresse qui le désignent.",
-    "boite": "fchelli@altedis.com",
-    "moi": [
-      "fchelli@altedis.com",
-      "chellifranck@gmail.com",
-      "ancien-compte.fchelli@altedis.com",
-      "fc@stimlog.fr"
-    ],
+    "boite": null,
+    "moi": null,
     "domaines": [
       "fci-consulting.fr"
     ],
     "reperes": [
       "fchelli",
       "chellifranck",
-      "fc@stimlog"
+      null
     ],
     "_noteNoms": "08/12 : noms affichés sous lesquels arrivent ses propres mails (en plus de nomComplet), comparés mot pour mot.",
     "noms": [

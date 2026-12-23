@@ -5,11 +5,15 @@
 import fs from 'node:fs';
 import { PROFIL, SOCIETES_TENUES, GESTION, BOITES } from '../api/_config.js';
 
+// Lot 72h : public/reglages.js est servi sans connexion ; ces réglages d'écran sont privés et viennent de la réponse de l'appli.
+const PRIVES_ECRAN = ['lienFraisKm'];
+const ecranPublic = (/** @type {any} */ e) => Object.fromEntries(Object.keys(e).filter((k) => !PRIVES_ECRAN.includes(k)).map((k) => [k, e[k]])); // clé choisie avant lecture
+
 export function reglagesClient() {
   const entites = ((BOITES.rangement || {}).entites || []);
   const societes = SOCIETES_TENUES.map((s) => {
     const g = GESTION.societes[s.id] || {}, e = entites.find((x) => x.entite === s.nom);
-    return { id: s.id, nom: s.nom, court: s.court, principale: s.payeAbonnements, gerant: s.remunereGerant, dossier: e ? String(e.racine).split('/').pop() : '', ecran: g.ecran || {}, carte: g.carte || {} };
+    return { id: s.id, nom: s.nom, court: s.court, principale: s.payeAbonnements, gerant: s.remunereGerant, dossier: e ? String(e.racine).split('/').pop() : '', ecran: ecranPublic(g.ecran || {}), carte: g.carte || {} };
   });
   return { prenom: String(PROFIL.prenom || ''), nomComplet: String(PROFIL.nomComplet || ''), societes };
 }

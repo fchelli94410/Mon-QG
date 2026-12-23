@@ -12,9 +12,8 @@ const T = await import('../api/_tri.js');
 const S = await import('../api/_souvenirs.js');
 const D = await import('../api/_mails_direct.js');
 const X = await import('../api/_recherche_directe.js');
-const { RE_MES_ADRESSES } = await import('../api/_config.js');
-const PROFIL = (await import('node:fs')).readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8');
-const MOI = (PROFIL.match(/[\w.+-]+@[\w.-]+\.\w+/g) || []).find((a) => RE_MES_ADRESSES.test(a)) || 'moi@exemple.fr';
+const { PROFIL } = await import('../api/_config.js');
+const MOI = PROFIL.adresses.moi[0]; // lot 72h : réglage posé, vrai ou inventé
 after(() => { global.fetch = FETCH; for (const k of Object.keys(process.env)) if (!(k in AVANT)) delete process.env[k]; Object.assign(process.env, AVANT); });
 
 const pli = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

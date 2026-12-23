@@ -15,7 +15,6 @@
 //    un manque visible, jamais une erreur muette.
 // Données réelles dans qg_etat (« sites:liste », « sites:descriptions »), jamais dans git. Fonctions pures testées par
 // tests/tableau-sites.test.js ; op `sites` de api/home.js (écran public/sites.html).
-import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
@@ -26,7 +25,7 @@ export { contientSecret };
 import { identifiantHorsFormat, normaliser, comparerChamp } from './_formats.js';
 import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 import { docCollecteEn } from './_doc_annee.js';
-import { LMNP_BRUT } from './_brut.js';
+import { GESTION_BRUT, LMNP_BRUT } from './_brut.js';
 import { verifierPc, CLE_DERNIER_PC } from './_cle_pc.js'; // V8 : robot du PC, action « passage » seulement (signature Ed25519)
 import { listeDeDepart, sourcesDeDepart, completerDepuisDepart } from './_sites_depart.js'; // 07/12 : liste de départ et « completer »
 export { listeDeDepart, sourcesDeDepart, completerDepuisDepart };
@@ -34,8 +33,7 @@ import { accesRobot } from './_fiche_passage.js'; // V7 : même règle d'accès 
 import { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES } from './_sites_preuves.js'; // 07/12 : preuves (relevés, mails reçus, cases sûres)
 export { payeParReleve, motsDuSite, masquerLibelle, EXCLUS_RELEVE, controlerMail, NATURES_MAIL, expediteurDuSite, mailDeDepart, boiteLue, casesSures, compteurCases, CASES_COMPTEES };
 
-const req = createRequire(import.meta.url);
-const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: LMNP_BRUT });
+const CONFIG = () => ({ gestion: GESTION_BRUT, lmnp: LMNP_BRUT });
 
 export const COLONNES = /** @type {const} */ ([
   ['site', 'Site'], ['connexion', 'Adresse de connexion'], ['identifiant', 'Identifiant'], ['mode', 'Mode de connexion'],

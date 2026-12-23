@@ -5,12 +5,16 @@
 import { depotSupabase } from './_pieces.js';
 import { enFile, porteEcriture } from './_porte.js';
 import { readBody } from './_lib.js';
+import { tauxFiscal } from './_fiscalite.js';
 import { appliquer, demandeLue, trie, vueEcarts } from '../compta/preuves/ecarts-constates.js';
 
 export const CLE_LISTE = 'ecarts-constates', CLE_CHOIX = 'ecarts-choix';
 const ESSAIS = 5;
 /** messages de l'écran, en mots fixes */
 const MESSAGES = /** @type {Record<string, string>} */ ({ 400: 'Choix refusé, rien n’est enregistré.', 409: 'La liste a changé depuis l’affichage, rien n’est enregistré.', 423: 'La sauvegarde n’est pas à jour, rien n’est enregistré.', 500: 'Les choix rangés sont illisibles, rien n’est enregistré.', 503: 'Le choix n’a pas pu être enregistré, réessayez.', erreur: 'Le choix n’a pas pu être préparé, rien n’est enregistré.', 'liste-absente': 'La liste des écarts n’est pas encore chargée, rien n’est enregistré.', 'liste-illisible': 'La liste des écarts est illisible, rien n’est enregistré.', 'choix-change': 'Un choix plus récent existe déjà pour cet écart, rien n’est enregistré.' });
+
+/** taux cités à l'écran, lus dans config/fiscalite.json ; illisibles = null, la phrase se dit alors sans chiffre */
+function majorations() { try { return { bonne_foi: tauxFiscal('majorationsRappel', 'bonneFoi'), deliberee: tauxFiscal('majorationsRappel', 'deliberee') }; } catch { return null; } }
 
 /** une lecture de la base en échec se distingue d'une erreur du programme @template T @param {Promise<T>} p @returns {Promise<T>} */
 const lecture = (p) => p.catch(() => { throw Object.assign(new Error('lecture'), { lecture: true }); });
@@ -63,5 +67,5 @@ export async function opEcarts(requete, res, { send, guard, isLoggedIn, ...o }) 
   try { lus = await Promise.all([CLE_LISTE, CLE_CHOIX].map((c) => depot.etatLireMaj(c))); } catch { console.warn('ecarts-constates lecture-ratee'); return send(res, 503, { error: 'base', message: 'La base ne répond pas, réessayez.' }); }
   const r = vueEcarts(valeurDe(lus[0]), valeurDe(lus[1]));
   console.log('ecarts-constates', r.code || 'a-jour', r.lignes ? r.lignes.length : '-', r.partis.length);
-  return send(res, 200, r);
+  return send(res, 200, { ...r, majorations: majorations() });
 }

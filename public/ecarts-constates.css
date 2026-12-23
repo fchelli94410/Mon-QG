@@ -1,0 +1,9 @@
+/* Écran « Écarts constatés » (lot EC-2) : s'ajoute à sans-justificatif.css. Un écart se lit en entier : aucun libellé coupé. */
+.carte .n{display:block;-webkit-line-clamp:none;overflow:visible}
+.o b{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.lignes li.bloc{display:block}
+.lignes li.bloc span{display:block;text-align:left;overflow-wrap:anywhere}
+.lignes .bloc span:first-child{font-weight:600}
+.filtre{display:flex;align-items:center;gap:10px;padding:10px 20px 0;color:#4B5160;flex:none}
+.filtre select{font:inherit;font-weight:600;color:#1A1C21;background:#fff;border:1px solid #D5D8DF;border-radius:12px;min-height:44px;padding:0 12px;flex:1;min-width:0}
+.filtre select:focus-visible{outline:3px solid #1A1C21;outline-offset:2px}

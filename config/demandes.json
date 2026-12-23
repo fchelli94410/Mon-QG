@@ -6,7 +6,7 @@
  "relanceApresJours": 30,
  "maxBrouillons": 5,
  "franck": {
-  "mail": "fchelli@altedis.com"
+  "mail": null
  },
  "contacts": {
   "comptable": {

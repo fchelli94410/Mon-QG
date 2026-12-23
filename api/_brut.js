@@ -13,3 +13,5 @@ export const IMMOS_LMNP = siLu(() => LMNP_BRUT.immobilisations || null);
 export const EMPREINTE_IMMOS = siLu(() => createHash('sha256').update(JSON.stringify(IMMOS_LMNP)).digest('hex'));
 /** Lot 24 : décisions d'expert sur les écarts (règle, source, montants au centime). Jeu absent : arrêt à la lecture, jamais « aucune décision ». */
 export const DECISIONS_ECARTS = siLu(() => garder('decisions-ecarts.json', poser('decisions-ecarts.json', req('../config/decisions-ecarts.json'))).decisions);
+/** Sociétés, texte brut (cases de collecte, écran des sites) : seul le lien personnel de l'écran est gardé (lot 72h). */
+export const GESTION_BRUT = garder('gestion.json', structuredClone(poser('gestion.json', req('../config/gestion.json'))));

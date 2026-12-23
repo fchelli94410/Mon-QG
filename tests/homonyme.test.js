@@ -2,16 +2,15 @@
 // Fausse base qui rend, comme la vraie (qg_chercher), les mails n'ayant qu'UN des mots du nom. Toutes les personnes sont inventées.
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { baseMemoire } from '../api/_coeur/base.js';
 import { coeur } from '../api/_coeur/index.js';
 import { brancherGuichet, personneCherchee } from '../api/_coeur/guichet.js';
 import { mailDeLaPersonne } from '../api/_coeur/guichetProd.js';
-import { RE_MES_ADRESSES } from '../api/_config.js';
+import { PROFIL } from '../api/_config.js';
 
 const AVANT = { ...process.env }, FETCH = global.fetch;
 for (const [nom, v] of [['SUPABASE_URL', 'https://base.test'], ['SUPABASE_SERVICE_KEY', 'k']]) process.env[nom] = v;
-const MOI = (readFileSync(new URL('../config/profil.json', import.meta.url), 'utf8').match(/[\w.+-]+@[\w.-]+\.\w+/g) || []).find((a) => RE_MES_ADRESSES.test(a));
+const MOI = PROFIL.adresses.moi[0]; // lot 72h : réglage posé, vrai ou inventé
 after(() => { global.fetch = FETCH; for (const k of Object.keys(process.env)) if (!(k in AVANT)) delete process.env[k]; Object.assign(process.env, AVANT); });
 
 const T = '2026-11-30T12:00:00Z';

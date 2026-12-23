@@ -9,7 +9,7 @@
 //   - "{an}", "{an+1}", "{an-1}", "{aa}" dans une chaîne → chemin qui dépend de l'année (fonction de l'année)
 // Toute erreur de configuration arrête le chargement avec un message clair (jamais un écran faux en silence).
 import { createRequire } from 'node:module';
-import { poser, garder, PRIVES } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
+import { poser, garder, PRIVES, siLu } from './_prive.js'; // étape 72 : valeurs privées, hors du dépôt
 export { siLu } from './_prive.js';
 const req = createRequire(import.meta.url);
 // Chemins écrits en entier (pas de gabarit) : l'outil de mise en ligne Vercel voit ainsi chaque fichier et l'embarque.
@@ -91,12 +91,12 @@ export function verifierDocs(docs, ou, boites = null) {
   return erreurs;
 }
 
-// COL15 (06/12) : boîtes mail lues par la collecte ; chaque boîte a un id unique, une adresse et une lecture connue
+// COL15 (06/12) : boîtes mail lues par la collecte ; chaque boîte a un id unique, une adresse (null = repère privé, lot 72h) et une lecture connue
 const LECTURES = new Set(['tri', 'imap', 'non_connectee', 'jamais']); // imap : point 9 (07/12), lecture seule
 export function verifierBoites(c) {
   const erreurs = [], ids = new Set();
   for (const b of c.boites || []) {
-    if (!b.id || !b.adresse) erreurs.push('boites.json : boîte sans id ou adresse');
+    if (!b.id || (!b.adresse && b.adresse !== null)) erreurs.push('boites.json : boîte sans id ou adresse');
     if (ids.has(b.id)) erreurs.push(`boites.json : boîte ${b.id} en double`);
     ids.add(b.id);
     if (!LECTURES.has(b.lecture)) erreurs.push(`boites.json › ${b.id} : lecture « ${b.lecture} » inconnue`);
@@ -154,34 +154,35 @@ export const PRENOM = String(PROFIL.prenom || '').trim();
 export const NOM_COMPLET = String(PROFIL.nomComplet || [PROFIL.prenom, PROFIL.nom].filter(Boolean).join(' ')).trim();
 const ADR = PROFIL.adresses || {};
 const echRe = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Lot 72h : les adresses et la signature sont privées. siLu : sans jeu (robots, PC), le module se charge et l'arrêt vient au premier usage.
 /** Boîte mail lue par le tri (config/profil.json › adresses.boite). */
-export const BOITE = String(ADR.boite || '').toLowerCase();
+export const BOITE = siLu(() => String(ADR.boite || '').toLowerCase());
 const AJAMAIS = '(?!)';
-const locales = (ADR.moi || []).map((a) => { const [l, dmn] = String(a).toLowerCase().split('@'); return `${echRe(l)}(\\+[^@]*)?@${echRe(dmn)}`; });
+const locales = siLu(() => (ADR.moi || []).map((/** @type {string} */ a) => { const [l, dmn] = String(a).toLowerCase().split('@'); return `${echRe(l)}(\\+[^@]*)?@${echRe(dmn)}`; }));
 const domaines = (ADR.domaines || []).map((x) => echRe(String(x).toLowerCase()));
 /** Adresse exacte de l'utilisateur (alias +mot compris, ou tout son domaine). */
-export const RE_MES_ADRESSES = new RegExp(`^(${[...locales, ...domaines.map((x) => `[^@\\s]*@${x}`)].join('|') || AJAMAIS})$`, 'i');
+export const RE_MES_ADRESSES = siLu(() => new RegExp(`^(${[...locales, ...domaines.map((x) => `[^@\\s]*@${x}`)].join('|') || AJAMAIS})$`, 'i'));
 const normNom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const MES_NOMS = new Set([PROFIL.nomComplet, ...(ADR.noms || [])].map(normNom).filter(Boolean));
 /** Nom affiché exactement égal à l'un de ceux de l'utilisateur (config/profil.json › nomComplet, adresses.noms). */
 export const estMonNom = (s) => MES_NOMS.has(normNom(s));
 /** Texte qui contient la boîte lue par le tri. */
-export const RE_BOITE = new RegExp(BOITE ? echRe(BOITE) : AJAMAIS, 'i');
+export const RE_BOITE = siLu(() => new RegExp(BOITE ? echRe(BOITE) : AJAMAIS, 'i'));
 /** Texte qui contient la boîte lue par le tri ou un domaine de l'utilisateur. */
-export const RE_BOITE_DANS = new RegExp([BOITE && echRe(BOITE), ...domaines.map((x) => '@' + x)].filter(Boolean).join('|') || AJAMAIS, 'i');
+export const RE_BOITE_DANS = siLu(() => new RegExp([BOITE && echRe(BOITE), ...domaines.map((x) => '@' + x)].filter(Boolean).join('|') || AJAMAIS, 'i'));
 /** Nom de famille de l'utilisateur (config/profil.json › nom). */
 export const NOM = String(PROFIL.nom || '').trim();
 export const RE_NOM = new RegExp(NOM ? echRe(NOM) : AJAMAIS, 'i');
 /** Dépôt GitHub de l'appli (config/profil.json › depot), pour lancer ses robots. */
 export const DEPOT = String(PROFIL.depot || '');
 /** Signature des mails écrits pour l'utilisateur (config/profil.json › signature, une ligne par élément). */
-export const SIGNATURE = (Array.isArray(PROFIL.signature) ? PROFIL.signature : [NOM_COMPLET]).filter(Boolean).join('\n');
+export const SIGNATURE = siLu(() => (Array.isArray(PROFIL.signature) ? PROFIL.signature : [NOM_COMPLET]).filter(Boolean).join('\n'));
 /** Adresse ou nom qui désigne l'utilisateur lui-même : son nom ou un de ses domaines (config/profil.json › nom, domainesPerso). */
 export const RE_SOI = new RegExp([NOM && echRe(NOM), ...(PROFIL.domainesPerso || []).map((x) => echRe(String(x).toLowerCase()))].filter(Boolean).join('|') || AJAMAIS, 'i');
 /** Prénom et nom en minuscules sans accents (pour comparer à un texte plié). */
 export const MOTS_UTILISATEUR_PLIES = [PRENOM, NOM].filter(Boolean).map((x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 /** Adresse qui contient un repère de l'utilisateur (morceau d'adresse, ex. son nom). */
-export const RE_REPERES_MOI = new RegExp((ADR.reperes || []).map(echRe).join('|') || AJAMAIS, 'i');
+export const RE_REPERES_MOI = siLu(() => new RegExp((ADR.reperes || []).map(echRe).join('|') || AJAMAIS, 'i'));
 /** Dossier OneDrive de l'utilisateur (config/profil.json › dossiers), gabarit <an> rempli.
  * @param {string} cle @param {string|number} [an] */
 export const dossierProfil = (cle, an = '') => String(((PROFIL.dossiers || {})[cle]) || '').replace(/<an>/g, String(an));

@@ -40,9 +40,7 @@
   "paypal": {
    "note": "06/12 (COL5 perso) : PayPal n'est pas lu par le robot du pointage. Un relevé PayPal de l'année (nom avec l'année, PDF, CSV ou Excel) est cherché dans ce dossier et lu ; sans relevé : alerte « relevé PayPal à fournir » ; OneDrive en panne ou relevé illisible : « non vérifié ». Jamais vert sans relevé lu.",
    "dossier": "03 - Finances personnelles/Banques/PayPal",
-   "titulaire": {
-    "re": "franck\\s+chelli|chelli\\s+franck|chellifranck@gmail\\.com|fchelli@altedis\\.com"
-   },
+   "titulaire": null,
    "societes": {
     "re": "\\bFCI\\b|chelsy"
    },

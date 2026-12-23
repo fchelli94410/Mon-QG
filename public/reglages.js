@@ -13,7 +13,6 @@ window.QG_REGLAGES = {
    "ecran": {
     "loyerToutLAnnee": false,
     "caseLoyer": "reprend",
-    "lienFraisKm": "https://altedisio-my.sharepoint.com/personal/fchelli_altedis_com/_layouts/15/Doc.aspx?sourcedoc=%7B7185398B-2882-44A7-AA73-5D40F0CD5F63%7D&file=Outil%20calcul%20frais%20km%20-%20FCI.xlsx&action=default&mobileredirect=true",
     "note": "Aucune facture de mission trouvée pour <an>, et pas de salaire pour toi. FCI paie surtout tes cotisations et le bureau."
    },
    "carte": {
