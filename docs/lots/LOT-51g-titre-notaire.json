@@ -1,0 +1,46 @@
+{
+  "lot": "51g-titre-notaire",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "agent indépendant a2fabb2ed4cd030da",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : titre d'essai cité dans un tableau de tests, aucun choix changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Recette rouge depuis le passage 51279850839 : la ligne chelsy-notaire-provision du tableau des choix cite un titre d'essai renommé par le lot chelsy-notaire-1 ; la remettre en accord avec l'essai et le code",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Titre exact du nouvel essai 37e-3",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Contradiction notée dans « non_couvert » (journal « prouvé ») réglée par le lot chelsy-notaire-1",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, ligne chelsy-notaire-provision ; tests/chelsy37e-notaire.test.js, essai 37e-3"
+      },
+      {
+        "cas": "Autre titre renommé par un lot fusionné depuis",
+        "fait": true,
+        "preuve": "tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » : toutes les lignes rejouées, aucun refus"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté »",
+      "service_sature": "sans objet : aucun réseau, essais locaux seulement",
+      "donnee_absente": "passage 51279850839 : « titre introuvable », refus vu"
+    },
+    "tests": "suite complète sur c4b9930f : 8116 réussis, 0 échec, 140 sautés",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir en ligne : la recette suivante doit passer"
+  },
+  "base": "9caf3130fa0c93f5f31782ae88627e8586d04d4c",
+  "relu": "c4b9930fef5807a7fc918527f838ea0916e9f515",
+  "rapport": "docs/lots/LOT-51g-titre-notaire-relecture.md",
+  "rapport_sha256": "74a10408bbac182a847d895e75cf3b9f9767610493e155df34b4560d4f1d095e"
+}
