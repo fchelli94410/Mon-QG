@@ -87,7 +87,7 @@ test('classement : mêmes débits et crédits des deux côtés', () => {
 test('charge ou immobilisation : effet sur le résultat affiché', () => {
   const app = [['s1', '2031-03-05', ['512010', -900], ['213000', 900]]], L = ['appli:s1#1', 'cabinet:HA1-0'];
   const r = R(app, [ACHAT_C], { causes: [K('charge-ou-immobilisation', L)] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.resultat.passage[0].effet, 900); assert.deepEqual([r.resultat.cabinet, r.resultat.appli], [-900, 0]);
-  refusee(R([['s1', '2031-03-05', ['512010', -900], ['615000', 900]]], [ACHAT_C], { causes: [K('charge-ou-immobilisation', L)] }), /classe/);
+  refusee(R([['s1', '2031-03-05', ['512010', -900], ['615000', 900]]], [ACHAT_C], { causes: [K('charge-ou-immobilisation', L)] }), /immobilisation \(20/);
 });
 
 test('clé, prêt, amortissement : comptes et bien exigés', () => {
@@ -234,7 +234,7 @@ test('chaque contrôle de cause, refusé pour sa seule raison', () => {
   refusee(R(app(['606000', 50], ['615000', -50]), cab(['606000', 70], ['615000', -70]), { causes: [K('cle', [...A(0, 1), ...H(0, 1)], { bien: 'b1' })] }), /jambe 108/);
   refusee(R(app(['606000', 50], ['108000', -30], ['108000', -20]), cab(['606000', 50], ['108000', -50]), { causes: [K('cle', [...A(1, 2), ...H(1)], { bien: 'b1' })] }), /108 seul/); refusee(R(app(['606000', 50], ['108000', -30], ['108000', -20]), cab(['606000', 50], ['108000', -50]), { causes: [K('pret', [...A(1, 2), ...H(1)])] }), /prêt/);
   // brut ou net, charge ou immobilisation : comptes permis
-  refusee(R(app(['213000', 50], ['108000', -50]), cab(['215000', 50], ['108000', -50]), { causes: [K('brut-ou-net', [...A(0), ...H(0)])] }), /comptes 6, 7/); refusee(R(app(['213000', 50], ['401000', -50]), cab(['606000', 50], ['411000', -50]), { causes: [K('charge-ou-immobilisation', [...A(0, 1), ...H(0, 1)])] }), /classe/);
+  refusee(R(app(['213000', 50], ['108000', -50]), cab(['215000', 50], ['108000', -50]), { causes: [K('brut-ou-net', [...A(0), ...H(0)])] }), /comptes 6, 7/); refusee(R(app(['213000', 50], ['401000', -50]), cab(['606000', 50], ['411000', -50]), { causes: [K('charge-ou-immobilisation', [...A(0, 1), ...H(0, 1)])] }), /immobilisation \(20/);
   // regroupement : deux contre deux ; arrondi : deux lignes du même côté
   refusee(R(app(['606000', 50], ['606000', 20], ['108000', -70]), cab(['606000', 40], ['606000', 30], ['108000', -70]), { causes: [K('regroupement', [...A(0, 1), ...H(0, 1)])] }), /une ligne contre plusieurs/);
   refusee(R(app(['606000', 50], ['108000', -20], ['108000', -30]), cab(['606000', 51], ['108000', -51]), { causes: [K('arrondi', [...A(0, 1, 2), ...H(0, 1)])] }), /paire/);
@@ -307,7 +307,7 @@ test('brut ou net : produit exigé, 467 permis ; prêt : 616 permis ; clé : mê
 
 test('charge ou immobilisation, dans les deux sens ; jamais des montants différents', () => {
   const L = ['appli:s1#1', 'cabinet:HA1-0'], imm = [['HA', '1', '2031-03-04', ['213000', 900], ['108000', -900]]]; const r = R([ACHAT], imm, { causes: [K('charge-ou-immobilisation', L)] }); assert.equal(r.compteurs.sans_cause, 0); assert.equal(r.resultat.passage[0].effet, -900);
-  refusee(R([ACHAT], [['HA', '1', '2031-03-04', ['213000', 700], ['108000', -700]]], { causes: [K('charge-ou-immobilisation', ['appli:s1#0', ...L, 'cabinet:HA1-1'])] }), /classe/);
+  refusee(R([ACHAT], [['HA', '1', '2031-03-04', ['213000', 700], ['108000', -700]]], { causes: [K('charge-ou-immobilisation', ['appli:s1#0', ...L, 'cabinet:HA1-1'])] }), /immobilisation \(20/);
 });
 
 test('comptes 11 avec 10 et 12 ; regroupement d\'une ligne contre une refusé ; identifiant de cause en double ; motif', () => {
@@ -338,4 +338,30 @@ test('un seul élément faux suffit : ligne à prouver parmi d\'autres, compte n
   refusee(R(app(['606000', 50], ['615000', 20], ['108000', -70]), cab(['606000', 90], ['108000', -90]), { causes: [K('cle', L(3, 2), { bien: 'b1' })] }), /même compte/);
   refusee(R(app(['606000', 1100], ['615000', 440], ['108000', -1540]), cab(['606000', 1000], ['615000', 500], ['108000', -1500]), { causes: [K('arrondi', L(3, 3))] }), /euro/);
   for (const k of ['comptes', 'exploitant', 'virement_interne', 'delai_virement_jours', 'delai_rapprochement_jours']) assert.match(R([ACHAT], [ACHAT_C], { cfg: { ...CFG, [k]: undefined } }).erreur, /configuration/, k);
+});
+
+test('mauvaise année : une seule écriture par cause ; liste exigée ; écriture de l\'appli sans ligne', () => {
+  const cab = [ACHAT_C, ['HA', '2', '2031-06-01', ['606000', 70], ['108000', -70]], ['VE', '3', '2031-06-02', ['706000', -70], ['108000', 70]]];
+  refusee(R([ACHAT], cab, { causes: [K('mauvaise-annee', ['cabinet:HA2-0', 'cabinet:HA2-1', 'cabinet:VE3-0', 'cabinet:VE3-1'], { piece: 'p30' })] }), /une seule écriture/); refusee(R([ACHAT], cab, { causes: [K('mauvaise-annee', ['cabinet:HA2-0', 'cabinet:VE3-0'], { piece: 'p30' })] }), /une seule écriture/);
+  for (const o of [{ causes: {} }, { annulees: 'x' }]) assert.match(R([ACHAT], [ACHAT_C], o).erreur, /liste exigée/);
+  const j = JR([ACHAT]); j.ecritures.push({ source: 'vide', date: '2031-05-01', lignes: [] }); assert.match(comparerFec({ an: 2031, cfg: CFG, journal: j, fec: F([ACHAT_C]) }).erreur, /illisible/);
+});
+
+test('charge ou immobilisation : ni dotation, ni intérêts, ni amortissement, ni dépôt ; chaque côté dans une seule classe', () => {
+  const app = (...j) => [['s1', '2031-03-05', ...j]], cab = (...j) => [['HA', '1', '2031-03-05', ...j]], k = (...lignes) => ({ causes: [K('charge-ou-immobilisation', lignes)] });
+  for (const [a, b] of [['681000', '281000'], ['661000', '275000'], ['606000', '281000'], ['681000', '213000']]) refusee(R(app(['512010', -50], [a, 50]), cab(['108000', -50], [b, 50]), k('appli:s1#1', 'cabinet:HA1-1')), /immobilisation \(20/);
+  // une part en immobilisation du côté de la charge, ou une part en charge du côté de l'immobilisation
+  refusee(R(app(['606000', 50], ['213000', 20], ['108000', -70]), cab(['213000', 50], ['108000', -50]), k('appli:s1#0', 'appli:s1#1', 'appli:s1#2', 'cabinet:HA1-0', 'cabinet:HA1-1')), /immobilisation \(20/);
+  refusee(R(app(['606000', 50], ['108000', -50]), cab(['213000', 50], ['615000', 20], ['108000', -70]), k('appli:s1#0', 'appli:s1#1', 'cabinet:HA1-0', 'cabinet:HA1-1', 'cabinet:HA1-2')), /immobilisation \(20/);
+});
+
+test('double : crédit d\'un autre montant, ou 108 pris pour jumelle : refusé ; arrondi à la baisse ; 46 hors du brut ou net', () => {
+  const vente = (m) => ['VE', '2', '2031-06-01', ['706000', -m], ['108000', m]], k = { causes: [K('double', ['cabinet:VE2-0', 'cabinet:VE2-1'])] };
+  refusee(R([ACHAT], [ACHAT_C, vente(80), ['VE', '3', '2031-06-03', ['706000', -90], ['108000', 90]]], k), /aucune autre ligne/); assert.deepEqual(R([ACHAT], [ACHAT_C, vente(80), ['VE', '3', '2031-06-03', ['706000', -80], ['108000', 80]]], k).causes_refusees, []);
+  refusee(R([ACHAT], [ACHAT_C, ['BQ', '2', '2031-06-01', ['164000', 80], ['108000', -80]], ['BQ', '3', '2031-06-01', ['108000', 80], ['401000', -80]]], { causes: [K('double', ['cabinet:BQ2-0', 'cabinet:BQ2-1'])] }), /aucune autre ligne/);
+  const L = ['appli:s1#0', 'appli:s1#1', 'cabinet:HA1-0', 'cabinet:HA1-1'], a = [['s1', '2031-03-05', ['606000', 900], ['108000', -900]]];
+  for (const n of [1000, 800]) refusee(R(a, [['HA', '1', '2031-03-05', ['606000', n], ['108000', -n]]], { causes: [K('arrondi', L)] }), /euro/); refusee(R([['s1', '2031-03-05', ['606000', 900], ['606000', 5], ['108000', -905]]], [ACHAT_C], { causes: [K('arrondi', ['appli:s1#0', 'appli:s1#1', 'appli:s1#2', 'cabinet:HA1-1'])] }), /somme|paire/);
+  refusee(R([['s1', '2031-03-05', ['462000', 90], ['706000', -90]]], [['VE', '1', '2031-03-05', ['108000', 90], ['706000', -90]]], { causes: [K('brut-ou-net', ['appli:s1#0', 'cabinet:VE1-0'])] }), /467/);
+  // égal en total mais lignes différentes : compté parmi les écarts
+  const g = R([ACHAT, ...SEUL], [['HA', '1', '2031-03-31', ['606000', 950], ['108000', -950]]]).compteurs; assert.deepEqual([g.comptes, g.egaux, g.ecarts], [2, 0, 2]);
 });

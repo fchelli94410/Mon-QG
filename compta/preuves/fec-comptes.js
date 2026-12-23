@@ -35,7 +35,7 @@ function lignesAppli(/** @type {any} */ journal, /** @type {any} */ cfg, /** @ty
   const lignes = journal.ecritures.flatMap((/** @type {any} */ e) => {
     if (!e || typeof e.source !== 'string' || !e.source || vues.has(e.source)) throw new Error('journal de l\'appli : source d\'écriture absente ou en double');
     vues.add(e.source);
-    if (!dateOk(e.date) || !e.date.startsWith(`${an}-`) || !Array.isArray(e.lignes)) throw new Error('journal de l\'appli : écriture illisible ou hors de l\'exercice');
+    if (!dateOk(e.date) || !e.date.startsWith(`${an}-`) || !Array.isArray(e.lignes) || !e.lignes.length) throw new Error('journal de l\'appli : écriture illisible ou hors de l\'exercice');
     if (!e.lignes.every((/** @type {any} */ y) => y && /^\d{4,}$/.test(String(y.compte)) && montantsOk(y)) || total(e.lignes, net) !== 0) throw new Error('journal de l\'appli : écriture illisible ou déséquilibrée');
     return e.lignes.map((/** @type {any} */ y, /** @type {number} */ i) => ({ cote: 'appli', cle: `appli:${e.source}#${i}`, ecriture: e.source, date: e.date, origine: String(y.compte), compte: remplaces.has(String(y.compte)) ? String(cfg.exploitant) : String(y.compte),
       debit: y.debit, credit: y.credit, prouve: (y.statut === 'prouve' || y.statut === 'reliee') && (ouvertures || !e.source.startsWith('ouverture-')) })); // à-nouveau repris du cabinet = copie
@@ -105,11 +105,12 @@ function refusType(k, ls, x) {
     }
     case 'mauvaise-annee': {
       const p = x.pieces.get(k.piece), dansAn = p && dateOk(p.date) ? p.date.startsWith(`${x.an}-`) : null;
+      if (new Set(ls.map((l) => l.ecriture)).size > 1) return 'mauvaise année : une seule écriture par cause (une pièce par écriture)';
       return deux || dansAn === null || dansAn !== A.length > 0 ? 'mauvaise année : date de la pièce citée absente ou contraire' : null;
     }
     case 'charge-ou-immobilisation': {
       const ok = (/** @type {any[]} */ a, /** @type {any[]} */ b) => classe(a, /^6/) !== 0 && classe(a, /^6/) === classe(b, /^2/) && classe(a, /^2/) === 0 && classe(b, /^6/) === 0;
-      return !tous(/^(6|2|108)/) || !(ok(A, K) || ok(K, A)) ? 'même montant exigé en classe 6 d\'un côté et en classe 2 de l\'autre' : null;
+      return !tous(/^(6[0-5]|2[013]|108)/) || !(ok(A, K) || ok(K, A)) ? 'même montant exigé en charge (60 à 65) d\'un côté et en immobilisation (20, 21, 23) de l\'autre' : null;
     }
     case 'brut-ou-net': return !deux ? 'lignes des deux côtés exigées' : !tous(/^(6|7|467|108)/) ? 'brut ou net : comptes 6, 7, 467 et 108 seulement' : !ls.some((l) => /^7/.test(l.compte)) ? 'brut ou net : une ligne de produit (classe 7) exigée' : total(ls.filter(gestion), signe) !== 0 ? 'effet sur le résultat : pas un brut ou net' : null;
     case 'classement': return !deux ? 'lignes des deux côtés exigées' : ls.some(exploitant) ? 'classement : jamais le 108' : total(ls.filter(gestion), signe) !== 0 ? 'effet sur le résultat : pas un classement'
@@ -155,6 +156,7 @@ function construire(/** @type {any} */ e) {
   const { an, cfg, journal, correspondance = {} } = e;
   if (!Number.isInteger(an)) throw new Error('exercice illisible');
   if (!cfg || !cfg.comptes || !cfg.exploitant || !cfg.virement_interne || !Number.isInteger(cfg.delai_virement_jours) || !Number.isInteger(cfg.delai_rapprochement_jours)) throw new Error('configuration incomplète');
+  for (const x of [e.causes, e.annulees]) if (x !== undefined && x !== null && !Array.isArray(x)) throw new Error('causes ou annulations : liste exigée');
   const app = lignesAppli(journal, cfg, an, e.ouverturesProuvees === true), cab = lignesCabinet(e.fec, an);
   const n = neutraliser([...app.lignes, ...cab], cfg, e.annulees);
   // correspondance : entre comptes qui commencent par les deux mêmes chiffres seulement, jamais de ou vers le 108 (le résultat ne peut pas changer)
