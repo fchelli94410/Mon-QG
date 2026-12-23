@@ -2,7 +2,7 @@
 // Module pur, op du serveur, étape « pièces » de bout en bout sur un monde inventé. Aucun nom ni montant réel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { construireRecherche, controlerRecherche, envoyerRecherche, LIBELLE_MAX } from '../compta/preuves/recherche-papier.js';
 import { etapePieces, JUGE_PIECES } from '../compta/preuves/pieces-classement.mjs';
 import { cleFouille, creerCache, sha256 } from '../compta/preuves/cache-robot.js';
@@ -170,4 +170,10 @@ test('classement.mjs compte un seul écart bloquant quand le rangement a échou�
   const s = readFileSync(new URL('../compta/preuves/classement.mjs', import.meta.url), 'utf8');
   assert.equal(s.split('ep.recherche').length - 1 >= 1, true);
   assert.match(s, /if \(ep\.recherche && !ep\.recherche\.ok\) \{ bloquants\+\+; console\.log\(`ÉCART recherche des papiers non rangée en base/);
+});
+
+test('réglages embarqués en ligne : aucun module du serveur ne lit un fichier par createRequire(...)(\'...\'), que Vercel n\'embarque pas', () => {
+  const lire = (/** @type {string} */ d) => readdirSync(new URL(d, import.meta.url), { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => [d + f, readFileSync(new URL(d + f, import.meta.url), 'utf8')]);
+  const vus = [...lire('../api/'), ...lire('../compta/')]; assert.ok(vus.length > 100);
+  assert.deepEqual(vus.filter(([, s]) => /createRequire\(import\.meta\.url\)\(/.test(s)).map(([f]) => f), []);
 });

@@ -7,7 +7,8 @@ import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { controlerRecherche } from '../compta/preuves/recherche-papier.js';
 
-const JUGE = createRequire(import.meta.url)('../config/pieces-juge.json');
+const req = createRequire(import.meta.url); // en deux temps : Vercel n'embarque pas un fichier lu par createRequire(...)('...')
+const JUGE = req('../config/pieces-juge.json');
 export const CLE_RECHERCHE = 'recherche-papier:';
 /** JSON à clés triées : la base peut rendre les clés d'un objet dans un autre ordre @param {any} v @returns {string} */
 const trie = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
