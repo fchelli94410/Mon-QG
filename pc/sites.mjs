@@ -59,8 +59,8 @@ export function validerConfig(conf) {
     if (s.qg !== undefined && !/^s-[a-z0-9-]{1,60}$/.test(String(s.qg))) pb.push(`${n} : qg = id d'un site de Mon QG (s-…)`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     if (s.lienFacture !== undefined) { const f = s.lienFacture || {}; try { if (!f.texte || INTERDIT.test(f.texte)) throw new Error(); new RegExp(f.texte, 'i'); } catch { pb.push(`${n} : motif lienFacture illisible ou interdit`); } if (!/^[a-z0-9.-]+\.[a-z]+$/.test(f.domaine || '')) pb.push(`${n} : domaine lienFacture illisible`); } // D206
-    // D483 : lienDirect = motif de l'adresse d'un PDF lue sans clic (Free) ; un seul groupe : le numéro de la facture, clé stable
-    if (s.lienDirect !== undefined) { try { if (typeof s.lienDirect !== 'string' || INTERDIT.test(s.lienDirect) || (new RegExp(`${s.lienDirect}|`).exec('') || []).length !== 2) throw new Error(); } catch { pb.push(`${n} : motif lienDirect illisible, interdit ou sans numéro`); } }
+    // D483 : lienDirect = motif de l'adresse d'un PDF lue sans clic (Free) ; groupes « mois » (AAAAMM) et « numero » (clé stable) ; « attendu » dit les mois déjà rangés
+    if (s.lienDirect !== undefined) { try { if (typeof s.lienDirect !== 'string' || INTERDIT.test(s.lienDirect) || !s.attendu || ['mois', 'numero'].some((g) => !(g in new RegExp(`${s.lienDirect}|`).exec('').groups))) throw new Error(); } catch { pb.push(`${n} : motif lienDirect illisible, interdit, ou sans mois, numéro ou « attendu »`); } }
     for (const k of ['attendu', 'attenduExport']) if (s[k] !== undefined) { try { if (!String(s[k]).trim()) throw new Error(); new RegExp(s[k], 'i'); } catch { pb.push(`${n} : motif ${k} vide ou illisible`); } } // D286 : noms des documents déjà rangés
     if (s.cohote !== undefined && !(s.cohote && s.cohote.dossier && s.cohote.nom)) pb.push(`${n} : cohote = { dossier, nom }`); // D287
     if (s.lienDocuments !== undefined) { try { new RegExp(s.lienDocuments, 'i'); } catch { pb.push(`${n} : motif lienDocuments illisible`); } }
@@ -249,7 +249,8 @@ export const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|l
 
 /**
  * D483 (audit PC-2) : ce site est-il en panne (code de fin 1) ? Une attente de Franck (code, mot de passe, reconnexion), une prise pas
- * encore faite par le robot ou une suite prévue au prochain passage ne sont pas des pannes. @param {{ erreur?: string, etat?: string }} b
+ * encore faite par le robot, une page des documents pas encore connue (rien essayé) ou une suite prévue au prochain passage ne sont pas des
+ * pannes. @param {{ erreur?: string, etat?: string, pasEssaye?: boolean }} b
  */
-export const siteEnPanne = ({ erreur = '', etat = '' } = {}) => etat === 'erreur' || etat === ETATS.page
+export const siteEnPanne = ({ erreur = '', etat = '', pasEssaye = false } = {}) => etat === 'erreur' || (etat === ETATS.page && !pasEssaye)
   || (!!erreur && ![ETATS.code, ETATS.absent, 'reconnexion', 'par mail'].includes(etat) && !/^reconnexion|pas encore fait par le robot|la suite au prochain passage/.test(erreur));

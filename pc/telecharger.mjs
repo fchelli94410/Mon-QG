@@ -79,25 +79,27 @@ export async function prendreLiens(page, s, b, fin, o) {
 }
 
 /**
- * D483 : PDF dont l'adresse est lue sans clic (s.lienDirect : motif avec le numéro de facture ; Free, où le clic ne donne rien).
+ * D483 : PDF dont l'adresse est lue sans clic (s.lienDirect : motif avec le mois et le numéro ; Free, où le clic ne donne rien).
+ * Seulement les mois finis absents de l'inventaire (o.manquants) : jamais un double d'une facture déjà rangée.
  * Même lecture seule que le clic : liens permis, domaines du site, aucune redirection suivie, gardé seulement si c'est un PDF.
  */
 export async function prendreDirects(page, s, b, fin, o) {
+  if (!o.manquants) { b.erreur = 'inventaire des documents illisible : aucune facture prise (risque de doubles)'; return; }
   const motif = new RegExp(s.lienDirect), vues = new Set();
   const liens = (await page.locator('a[href]').evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 120), href: e.href, ligne: ((e.closest('tr, li, [role=row]') || e.parentElement || e).innerText || '').replace(/\s+/g, ' ').trim() }))).catch(() => [])).filter(lienPermis);
   o.log(`[${s.id}] page ${sansRequete(page.url())} : ${liens.length} lien(s) de PDF permis`);
   for (const l of liens) {
     if (b.pris >= o.max || Date.now() > fin) break;
-    const numero = (motif.exec(l.href) || [])[1], cle = `${s.id}|n° ${numero}`;
+    const { mois = '', numero } = (motif.exec(l.href) || {}).groups || {}, m = mois.replace(/(\d{4})(\d\d)/, '$1-$2'), cle = `${s.id}|n° ${numero}`;
     if (!numero) { o.log(`[${s.id}] ${net(l.ligne).slice(0, 40)} : adresse sans numéro de facture, pas pris`); continue; }
     if (vues.has(numero)) continue;
     vues.add(numero);
-    if (o.pris[cle]) { b.deja++; continue; }
-    if (!adressePermise(l.href, o.domaines)) { o.log(`[${s.id}] facture ${numero} : adresse hors du site, jamais lue`); continue; }
+    if (o.pris[cle] || !o.manquants.includes(m)) { b.deja++; continue; }
+    if (!adressePermise(l.href, o.domaines)) { o.log(`[${s.id}] facture ${numero} : adresse hors du site, jamais lue`); b.erreur = `facture ${m} pas prise`; continue; }
     const r = await page.context().request.get(l.href, { maxRedirects: 0, timeout: 25000 }).catch(() => null);
     const corps = r && r.ok() ? await r.body().catch(() => null) : null;
-    if (!estPdf(corps)) { o.log(`[${s.id}] facture ${numero} : pas de PDF à son adresse (réponse ${r ? r.status() : 'absente'})`); continue; }
-    const f = path.join(o.sortie, `${o.propre(`${s.id} - ${net(l.ligne).slice(0, 40)} - facture ${numero}`)}.pdf`);
+    if (!estPdf(corps)) { o.log(`[${s.id}] facture ${numero} : pas de PDF à son adresse (réponse ${r ? r.status() : 'absente'})`); b.erreur = `facture ${m} pas prise`; continue; }
+    const f = path.join(o.sortie, `${o.propre(`${s.id} - facture ${m} - n° ${numero}`)}.pdf`);
     fs.writeFileSync(f, corps); o.pris[cle] = o.jour; b.pris++; o.log(`[${s.id}] pris : ${path.basename(f)}`);
   }
 }

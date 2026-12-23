@@ -31,7 +31,7 @@ import { attendreCodeMail } from './code-mail.mjs'; // D200 : code envoyé par m
 import { garderSessions, sauverCookiesSession, lireCookiesSession } from './profil-session.mjs'; // D196 : sessions gardées d'une nuit à l'autre
 import { tourAFaire, lireDernier, noterTour } from './tour-nuit.mjs'; // D196 : tour de téléchargement seul, la nuit
 import { prendreCragr } from './banque-cragr.mjs'; // D209
-import { sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { bookingDemande, prendreBooking } from './site-booking.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
+import { moisManquants, sitesPermis, noterVisite, inventaireRecent, reglesPrivees, racineOneDrive } from './fouille.mjs'; import { prendreCohote } from './site-airbnb.mjs'; import { bookingDemande, prendreBooking } from './site-booking.mjs'; import { prendreBunq } from './banque-bunq.mjs'; import { prendreN26 } from './banque-n26.mjs'; import { prendreBred } from './banque-bred.mjs'; import { connecterBunq } from './connexion-bunq.mjs'; import { connecterTr } from './connexion-tr.mjs'; import { connecterSg } from './connexion-sg.mjs'; import { prendreSg } from './banque-sg.mjs'; import { prendreLcl } from './banque-lcl.mjs'; import { prendreAbritel } from './site-abritel.mjs'; import { connecterImpots, gardeImpots, ouvrirImpots, prendreImpots } from './site-impots.mjs'; // D209
 import { prendreLiens, suivreFactures, prendreDirects } from './telecharger.mjs'; // D206
 import { finDeCompte } from '../api/_collecte_voyants.js'; import { lireClePc, vuDuPassage, envoyerPassage, doitEnvoyer, pasEssaye } from './passage-qg.mjs'; import { preveneur } from './a-toi-qg.mjs'; // V8 : passage signé envoyé à Mon QG ; D228 : demandes
 
@@ -471,8 +471,8 @@ async function telecharger(page, s, b, fin) {
     await attendre(page);
   }
   // D206 : clic, visionneuse, retour à la liste et factures derrière un lien : pc/telecharger.mjs
-  const o = { log, pris, jour: JOUR, sortie: SORTIE, propre, max: MAX_PAR_SITE, attendre, ctx, domaines: s.domaines };
-  return s.lienDirect ? prendreDirects(page, s, b, fin, o) : s.lienFacture ? suivreFactures(page, s, b, fin, o) : prendreLiens(page, s, b, fin, o);
+  const o = { log, pris, jour: JOUR, sortie: SORTIE, propre, max: MAX_PAR_SITE, attendre, ctx, domaines: s.domaines }, inv = s.lienDirect && inventaireRecent();
+  return s.lienDirect ? prendreDirects(page, s, b, fin, { ...o, manquants: inv ? moisManquants(s.attendu, inv, JOUR) : null }) : s.lienFacture ? suivreFactures(page, s, b, fin, o) : prendreLiens(page, s, b, fin, o);
 }
 
 // --apprendre : pour chaque site à qui il manque une page, le robot se connecte seul et cherche les pages dans les liens
@@ -615,7 +615,7 @@ async function passerLesSites() {
         }
       }
       b.connexion = RESULTATS[r.resultat] || r.resultat;
-      b.mode = r.mode;
+      b.mode = r.mode; if (pasEssaye(r)) b.pasEssaye = true;
       b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];
       if (['seul', 'deja'].includes(r.resultat)) { delete demandes[s.id]; await prevenir.clore(); } // D280 : geste fait = demande close dans l'appli
       if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat }; if (demandes[s.id]) await prevenir(r.resultat, { depuis: demandes[s.id].depuis });
