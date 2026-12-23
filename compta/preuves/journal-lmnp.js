@@ -18,7 +18,7 @@ import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisio
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-7';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-8';
 
 const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -222,6 +222,8 @@ function construire(/** @type {any} */ e) {
   for (const o of ouv) if (reserve(o.compte)) refusees.push({ source: `à-nouveau ${o.compte}`, raison: 'compte de passage ou d\'attente dans les à-nouveaux : aucun à-nouveau écrit' });
   const dettes = [...new Set([...soldesAn].filter(([c, s]) => estDette(c) && s !== 0).map(([c]) => c.split('|')[0]))].sort(parTexte);
   const blocage = !ouvertures ? 'à-nouveaux non fournis : une dette ou créance d\'avant peut être en cause' : dettes.length ? 'dette ou créance des à-nouveaux pas encore soldée' : null;
+  // lot A26j-1 : la dette d'un fournisseur (compte 40) ne peut pas porter sur un intérêt lu sur le tableau du prêt et débité au même montant
+  const blocagePrets = !ouvertures || dettes.some((c) => !c.startsWith('40')) ? blocage : null;
   // contreparties
   const declares = (cfgClassement.prets || []).filter((/** @type {any} */ p) => p && typeof p === 'object').map((/** @type {any} */ p) => (p.comptes === undefined || (Array.isArray(p.comptes) && p.comptes.every((/** @type {any} */ c) => /^\d{3,}$/.test(String(c)))) ? p : { ...p, comptes: [], illisible: true }));
   const regles = new Map(cfgClassement.regles.map((/** @type {any} */ r) => [r.id, r]));
@@ -259,7 +261,7 @@ function construire(/** @type {any} */ e) {
   for (const c of new Set([...tri.illisibles.map((y) => y.ligne), ...tri.doubles])) douter(parLigne.get(c) || [], 'ligne de banque illisible ou en double');
   for (const y of classement || []) if (!y || !y.id || !connues.has(String(y.id).replace(/#\d+$/, ''))) { if (!(y && dateOk(y.date) && !y.date.startsWith(`${an}-`))) douter([y], 'classement sans ligne de banque'); }
   for (const { l, u } of zeros) if (u.raison || u.parts) for (const id of pretsDe(l)) pretsDouteux.set(String(id), 'part d\'un prélèvement de carte à zéro');
-  const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), soldesOuverts: ouvertures ? soldesAn : null, tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage });
+  const achats = propres.length, prets = partagePrets({ an, cfg, prets: declares, lignes: echeances, creditsAProuver, pretsDouteux, biensQuotePart, comptesOuverts: new Set(ouv.map((o) => String(o.compte))), soldesOuverts: ouvertures ? soldesAn : null, tableaux, lus, quotesParts: cfgClassement.quotesParts, blocage: blocagePrets });
   propres.push(...prets.od);
   for (const l of lignes) if (prets.partagees.has(l.id)) Object.assign(l, { statut: 'reliee', raison: null }); else if (prets.raisons.has(l.id)) l.raison = `${l.raison} ; ${prets.raisons.get(l.id)}`;
   const comptes = Object.keys(cfg.comptes).sort(parTexte);
