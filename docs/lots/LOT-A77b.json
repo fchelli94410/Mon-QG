@@ -2,13 +2,13 @@
   "lot": "A77b",
   "objet": "Partage des échéances de prêt dans le journal LMNP et corrections du lot A77a, non branché",
   "auteur": "fil Préparer les prochains calculs LMNP 2025",
-  "relecteur": "agents a1481f3019395ac2c et ae8b7936de88a9e9d",
+  "relecteur": "agents a1481f3019395ac2c, ae8b7936de88a9e9d et a7d178dd9906d6a40",
   "verdict": "pro",
   "graves": 0,
   "base": "b9a8e449873a0b75a713c3557ff166e5b03f1f0b",
-  "relu": "49c055c5f297a77ea4f6382b921ddef150e76fb0",
+  "relu": "4ee023863fd3d94469c26dedb19fb1e99f97964d",
   "rapport": "docs/lots/LOT-A77b-relecture.md",
-  "rapport_sha256": "7821fd4565a30eaf013a72de56fdaa12f27b632414cefdc3a367c530859a52d0",
+  "rapport_sha256": "c2e6324d0a7522b29afa91cce3c3689c7c1bcaef1e284141d41df1eaffff226e",
   "regles_comptables": [
     "lmnp-echeance-pret"
   ],
