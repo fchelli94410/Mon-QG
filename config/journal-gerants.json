@@ -1,0 +1,32 @@
+{
+ "_source": "Lot A77j (action 77, 23/12/2026), règle config/decisions-compta.json › lmnp-gerant-brut : natures lues sur les comptes rendus des gérants, liste fermée. Motifs comparés au libellé sans accent, ni majuscule, ni ponctuation, ni date de tête ; tout libellé qui ne correspond à aucun motif n'est pas écrit et est listé. Aucune donnée réelle ici.",
+ "gerants": {
+  "baltard-montevrain": { "loyer": "memoire", "autres_lots": true, "_source": "un virement du gérant couvre tous les lots de son récapitulatif (config/intermediaires.json › baltard-virements), le compte rendu lu ici est celui d'un seul lot" },
+  "poulet-le-havre": { "loyer": "detail", "autres_lots": false, "_source": "le relevé de gérance porte un seul immeuble, un seul lot, et son propre solde (config/intermediaires.json › poulet-le-havre)" }
+ },
+ "loyer": "^(loyer( du \\d\\d \\d{4})?|provisions?( sur)? charges|regul(arisation)? (prov(isions?)? )?charges|taxe( d)? ordures menageres|revision)$",
+ "total": "^total periode$",
+ "natures": [
+  { "id": "gestion", "motif": "^(nos )?honoraires de gestion( (janvier|janv|jan|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|sep|octobre|oct|novembre|nov|decembre|dec) \\d{4})?( \\d+)*( (x|sur)( \\d+)+)?$", "compte": "622620", "tva": true },
+  { "id": "location", "motif": "^honoraires de location\\b", "exclus": "sinistre|vente", "compte": "622620", "tva": true },
+  { "id": "assurance", "motif": "^assurance loyers impayes$", "compte": "616120" },
+  { "id": "declaration", "motif": "^(frais( de)? declaration( de)?|honoraires) revenus fonciers( \\d{2}| \\d{4})?$", "compte": "622600", "reserve": "déclaration d'un autre régime que la location meublée, part à vérifier" },
+  { "id": "copropriete", "appel": true, "compte": "614000", "reserve": "fonds de travaux, solde antérieur, régularisation et part d'un autre lot à sortir" }
+ ],
+ "tva": "^(?:tva|t v a)(?: \\d+)* sur (.+)$",
+ "appel": {
+  "expression": "appel de fonds",
+  "syndics": ["orpi", "ys", "citya", "matera"],
+  "mots": ["du", "au", "trim", "trimestre", "1er", "2eme", "3eme", "4eme", "janvier", "janv", "jan", "fevrier", "fevr", "fev", "mars", "avril", "avr", "mai", "juin", "juillet", "juil", "aout", "septembre", "sept", "sep", "octobre", "oct", "novembre", "nov", "decembre", "dec"]
+ },
+ "travaux": "travaux|toiture|refect|ravalement|facade|ascenseur|maconnerie|\\btrx\\b",
+ "taxe_payee": "^(taxe fonciere|ordures menageres|tom|tf)( et (tom|tf|taxe fonciere|ordures menageres))?( \\d{4})? payees? par vos soins$",
+ "acompte_proprietaire": "\\bacompte$",
+ "compte": {
+  "ouverture": "^(\\d\\d )?solde (de votre compte )?precedent$",
+  "virement": "^(\\d\\d )?((reglement|acompte)( par)? virement)\\b",
+  "report": "^immeuble\\b"
+ },
+ "delai_banque_jours": 45,
+ "delai_virement_jours": 10
+}

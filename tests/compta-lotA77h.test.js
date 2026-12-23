@@ -128,7 +128,7 @@ test('crédit de plateforme déjà classé en recette 706 : famille refusée', (
 });
 
 test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits', () => {
-  const r = F(); for (const re of [/conciergerie/, /gérant/, /TVA/, /nuits/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
+  const r = F(); for (const re of [/conciergerie/, /lots privés/, /TVA/, /nuits/]) assert.ok(r.non_calculees.some((x) => re.test(x)), String(re)); assert.deepEqual(r.familles.map((f) => f.famille), ['airbnb', 'abritel', BK]);
 });
 
 test('journal et FEC : écriture ajoutée à part des écritures de fin d\'année, équilibre, reste du 467, écarts à 0, aucun compte prouvé en plus', () => {

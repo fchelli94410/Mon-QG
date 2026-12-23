@@ -571,6 +571,7 @@
   "compta/preuves/journal-fin-annee.js": "moteur",
   "compta/preuves/journal-lmnp.js": "moteur",
   "compta/preuves/journal-message.js": "moteur",
+  "compta/preuves/journal-gerants.js": "moteur",
   "compta/preuves/journal-plateformes.js": "moteur",
   "compta/preuves/fec-comptes.js": "moteur",
   "compta/preuves/compte-piece.js": "moteur",
