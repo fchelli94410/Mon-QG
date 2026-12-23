@@ -2,13 +2,18 @@
 // (POST /api/login { ecran: true }, seulement depuis .github/workflows/ecran.yml sur main). 30 minutes, lecture seule, LISTE FERMÉE :
 // une opération nouvelle reste refusée tant qu'elle n'est pas écrite ici. Module pur : ni base, ni réseau.
 import crypto from 'node:crypto';
-import { DEPOT } from './_config.js';
+import { DEPOT, IDS_SOCIETES } from './_config.js';
 
 export const COOKIE_ECRAN = 'qg_ecran';
 export const DUREE_S = 1800;
 
-/** Lectures permises → valeurs de « vue » acceptées à la lettre ; null = vue libre. coeur&vue=jour écrit (questions triées) : jamais. */
-const LECTURES = new Map(Object.entries({ coeur: ['huit', 'fiche8'], 'a-toi': null, 'compta-etat': null, 'papiers-a-valider': null, 'pieces-recherche': null }));
+/** Lectures permises → pour chacune, les paramètres contrôlés et leurs valeurs, à la lettre (undefined = peut manquer). Ce qui n'est
+ * pas ici est refusé : coeur&vue=jour écrit (questions triées) ; compta-etat&s=reglages rend des numéros de compte. */
+const LECTURES = /** @type {Record<string, Record<string, (string | undefined)[]>>} */ ({
+  coeur: { vue: ['huit', 'fiche8'] },
+  'a-toi': {}, 'papiers-a-valider': {}, 'pieces-recherche': {},
+  'compta-etat': { s: ['liste', 'lmnp', 'perso', ...IDS_SOCIETES], vue: [undefined, 'photo', 'fraicheur'] }
+});
 /** Adresses que vercel.json réécrit vers /api/home, avec l'opération servie. */
 const REECRITES = new Map([['/api/compta-etat', 'compta-etat']]);
 
@@ -29,16 +34,18 @@ export function sessionEcran(valeur, secrets, maintenant = Date.now()) {
   return reste > 0 && reste <= DUREE_S && crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(signer(secrets, m[1])));
 }
 
-/** Demande permise à cette session ? L'opération et la vue doivent être uniques, et les mêmes dans l'adresse et dans req.query (lu d'abord par home.js). @param {any} req */
+/** Demande permise à cette session ? Chaque paramètre contrôlé doit être unique, et le même dans l'adresse et dans req.query (lu d'abord par home.js). @param {any} req */
 export function lecturePermise(req) {
-  if (req.method !== 'GET' || !req.url) return false;
-  const u = new URL(req.url, 'http://x'), ops = u.searchParams.getAll('op'), vues = u.searchParams.getAll('vue'), q = req.query || {};
-  const reecrite = REECRITES.get(u.pathname);
-  const op = ops.length ? ops[0] : reecrite;
-  if (ops.length > 1 || (u.pathname !== '/api/home' && !reecrite) || (reecrite && op !== reecrite)) return false;
-  if ((q.op !== undefined && q.op !== op) || (q.vue !== undefined && q.vue !== vues[0])) return false;
-  const permises = LECTURES.get(String(op));
-  return permises === null || (!!permises && vues.length === 1 && permises.includes(vues[0]));
+  if (req.method !== 'GET') return false;
+  let u; try { u = new URL(req.url, 'http://x'); } catch { return false; }
+  const reecrite = REECRITES.get(u.pathname), q = req.query || {};
+  if (u.pathname !== '/api/home' && !reecrite) return false;
+  const seul = (/** @type {string} */ nom, /** @type {string | undefined} */ defaut, /** @type {(string | undefined)[]} */ permis) => {
+    const l = u.searchParams.getAll(nom), v = l.length ? l[0] : defaut;
+    return l.length < 2 && permis.includes(v) && (q[nom] === undefined || q[nom] === v) ? { v } : null;
+  };
+  const op = seul('op', reecrite, reecrite ? [reecrite] : Object.keys(LECTURES));
+  return !!op && Object.entries(LECTURES[String(op.v)]).every(([nom, permis]) => !!seul(nom, undefined, permis));
 }
 
 /** Le jeton (signature DÉJÀ vérifiée par vientDeGithub) vient-il du robot d'écran sur main ? @param {any} req */

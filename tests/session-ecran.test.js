@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 Object.assign(process.env, { APP_PASSWORD: 'mot-de-passe-de-test', NOTION_TOKEN: 'jeton-de-test', ROBOT_LECTURE: 'x'.repeat(40) });
-const { DEPOT } = await import('../api/_config.js');
+const { DEPOT, IDS_SOCIETES } = await import('../api/_config.js');
 const { guard, isLoggedIn, lectureSeule } = await import('../api/_lib.js');
 const { cookieEcran, sessionEcran, lecturePermise, COOKIE_ECRAN, DUREE_S } = await import('../api/_session_ecran.js');
 const { default: login } = await import('../api/login.js');
@@ -25,7 +25,7 @@ function jeton(/** @type {any} */ change = {}, cle = privateKey, kid = 'k1') {
 }
 let cles = /** @type {any} */ ({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
 const appels = /** @type {string[]} */ ([]);
-globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ u) => { appels.push(String(u)); if (!String(u).includes('.well-known/jwks')) throw new Error('réseau interdit'); return { json: async () => cles }; });
+globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ u) => { appels.push(String(u)); if (!String(u).includes('.well-known/jwks')) throw new Error('réseau interdit'); if (!cles) throw new Error('GitHub injoignable'); return { json: async () => cles }; });
 const rep = () => { const r = /** @type {any} */ ({ statusCode: 0, entetes: {}, setHeader(/** @type {string} */ k, /** @type {any} */ v) { this.entetes[k] = v; }, end(/** @type {any} */ b) { this.corps = b; } }); return r; };
 const entrer = async (/** @type {string} */ t, corps = { ecran: true }) => { const r = rep(); await login({ method: 'POST', url: '/api/login', headers: t ? { authorization: 'Bearer ' + t } : {}, body: corps }, r); return r; };
 const cookie = (maintenant = Date.now(), s = SECRETS) => cookieEcran(s, maintenant).split(';')[0];
@@ -33,7 +33,9 @@ const cookie = (maintenant = Date.now(), s = SECRETS) => cookieEcran(s, maintena
 const garder = (/** @type {string} */ url, { c = cookie(), method = 'GET', query = /** @type {any} */ (undefined) } = {}) => { const r = rep(); return { passe: guard({ method, url, headers: { cookie: c }, ...(query ? { query } : {}) }, r), code: r.statusCode }; };
 
 test('une réponse d’erreur de GitHub à la place des clés n’est pas gardée : l’appel suivant relit', async () => {
-  const bonnes = cles; cles = { message: 'erreur' };
+  const bonnes = cles; cles = null; // injoignable
+  assert.equal((await entrer(jeton())).statusCode, 401);
+  cles = { message: 'erreur' };
   assert.equal(await vientDeGithub({ headers: { authorization: 'Bearer ' + jeton() } }), false);
   cles = bonnes;
   assert.equal(await vientDeGithub({ headers: { authorization: 'Bearer ' + jeton() } }), true);
@@ -88,7 +90,7 @@ test('cookie périmé, prolongé, modifié, signé avec un autre secret, mal for
 
 test('lectures permises : exactement celles des écrans gardés, adresse réécrite par Vercel comprise', () => {
   for (const url of ['/api/home?op=coeur&vue=huit', '/api/home?op=coeur&vue=fiche8&id=abc', '/api/home?op=a-toi', '/api/home?op=papiers-a-valider&an=2025&domaine=lmnp', '/api/home?op=pieces-recherche&q=a',
-    '/api/home?op=compta-etat&s=liste', '/api/compta-etat?s=liste', '/api/compta-etat?op=compta-etat&s=liste']) assert.equal(garder(url).passe, true, url);
+    '/api/home?op=compta-etat&s=liste', '/api/compta-etat?s=liste', '/api/compta-etat?op=compta-etat&s=liste', '/api/compta-etat?s=lmnp&vue=fraicheur', '/api/compta-etat?s=lmnp&vue=photo&an=2025&copie=1', '/api/compta-etat?s=perso&copie=1', `/api/compta-etat?s=${IDS_SOCIETES[0]}&an=2025`]) assert.equal(garder(url).passe, true, url);
   assert.equal(garder('/api/compta-etat?s=liste', { query: { op: 'compta-etat', s: 'liste' } }).passe, true, 'adresse d’origine, op ajoutée par Vercel');
   const v = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.ok(v.rewrites.some((/** @type {any} */ r) => r.source === '/api/compta-etat' && r.destination === '/api/home?op=compta-etat'));
@@ -97,12 +99,13 @@ test('lectures permises : exactement celles des écrans gardés, adresse réécr
 test('tout le reste : 403', () => {
   for (const url of ['/api/home?op=sites', '/api/home?op=siri-cle', '/api/home?op=papier-image&an=2025', '/api/home?op=push&quoi=cle', '/api/home?op=push&quoi=resume', '/api/home?op=memoire', '/api/home?op=lmnp', '/api/home?op=lmnp-coffre', '/api/home?op=nouvelle-op', '/api/home', '/api/home?op=',
     '/api/home?op=coeur', '/api/home?op=coeur&vue=', '/api/home?op=coeur&vue=jour', '/api/home?op=coeur&vue=huit&vue=jour', '/api/home?op=coeur&vue=huit&vue=huit', '/api/home?op=coeur&vue=HUIT', '/api/home?op=COEUR&vue=huit', '/api/home?op=coeur%20&vue=huit',
-    '/api/home?op=a-toi&op=sites', '/api/home?op=sites&op=a-toi', '/api/home?op=a-toi&op=a-toi', '/api/compta-etat?op=sites', '/api/lmnp?op=a-toi', '/api/journal?op=a-toi', '/api/journal?op=coeur&vue=huit&id=x', '/api/auth/login?op=coeur&vue=huit', '/api/home/?op=a-toi', '//api/home?op=a-toi', '/api/home/../journal?op=a-toi']) assert.deepEqual(garder(url), { passe: false, code: 403 }, url);
+    '/api/home?op=a-toi&op=sites', '/api/home?op=sites&op=a-toi', '/api/home?op=a-toi&op=a-toi', '/api/compta-etat?op=sites', '/api/compta-etat?op=a-toi', '/api/compta-etat?s=reglages&r=comptes', '/api/compta-etat?s=reglages&r=collecte', '/api/compta-etat?s=lmnp&s=reglages', '/api/compta-etat', '/api/compta-etat?s=nouveau', '/api/compta-etat?s=lmnp&vue=piece', '/api/compta-etat?s=lmnp&vue=preuves', '/api/compta-etat?s=lmnp&vue=comptable', '/api/compta-etat?s=lmnp&vue=nouvelle', '//[', '/api/lmnp?op=a-toi', '/api/journal?op=a-toi', '/api/journal?op=coeur&vue=huit&id=x', '/api/auth/login?op=coeur&vue=huit', '/api/home/?op=a-toi', '//api/home?op=a-toi', '/api/home/../journal?op=a-toi']) assert.deepEqual(garder(url), { passe: false, code: 403 }, url);
   for (const method of ['POST', 'PATCH', 'PUT', 'DELETE', 'HEAD', 'get']) assert.equal(garder('/api/home?op=a-toi', { method }).code, 403, method);
   // ce que home.js servirait (req.query.op d'abord) doit être ce que l'adresse demande
   for (const query of [{ op: 'sites' }, { op: ['a-toi', 'sites'] }, { op: ['a-toi'] }]) assert.equal(garder('/api/home?op=a-toi', { query }).code, 403, JSON.stringify(query));
   assert.equal(garder('/api/home', { query: { op: 'a-toi' } }).code, 403, 'op absente de l’adresse directe : doute');
   assert.equal(garder('/api/home?op=coeur&vue=huit', { query: { op: 'coeur', vue: 'jour' } }).code, 403);
+  assert.equal(garder('/api/compta-etat?s=lmnp', { query: { op: 'compta-etat', s: 'reglages' } }).code, 403);
   assert.equal(lecturePermise({ method: 'GET' }), false);
 });
 
