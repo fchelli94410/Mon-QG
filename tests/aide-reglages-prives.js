@@ -19,6 +19,8 @@ export const testVraisPerso = selonJeu(['perso.json'], 'vrais montants perso');
 export const testVraisSocietes = selonJeu(['fci.json', 'chelsy.json'], 'vrais montants des sociétés');
 /** `test`, sauté sur le jeu inventé de LMNP ou de la base commune. */
 export const testVraisLmnp = selonJeu(['lmnp.json', 'commun.json'], 'vrais montants LMNP');
+/** `test`, sauté sur le jeu inventé des entrées hors LMNP (config/pointage.json). */
+export const testVraisPointage = selonJeu(['pointage.json'], 'vrais payeurs hors LMNP');
 /** `test`, sauté si un seul des jeux est inventé. */
 export const testVraisTous = selonJeu(['perso.json', 'fci.json', 'chelsy.json', 'lmnp.json', 'commun.json'], 'vrais montants perso, des sociétés et LMNP');
 

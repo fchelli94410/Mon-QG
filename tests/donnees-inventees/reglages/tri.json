@@ -1,0 +1,34 @@
+{
+ "regles": [
+  {
+   "expediteurs": [
+    "syndic.example.com",
+    "artisan@example.com"
+   ],
+   "dossier": "IMMO"
+  },
+  {
+   "expediteurs": [],
+   "dossier": "IMMO",
+   "objet": "REF-EXEMPLE"
+  },
+  {
+   "expediteurs": [
+    "cabinet.example.com"
+   ],
+   "dossier": "SOC"
+  },
+  {
+   "expediteurs": [
+    "formation.example.com"
+   ],
+   "dossier": "PRO"
+  },
+  {
+   "expediteurs": [
+    "proche@example.com"
+   ],
+   "dossier": "PERSO"
+  }
+ ]
+}
