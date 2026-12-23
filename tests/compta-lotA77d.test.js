@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { CLES, acquisitionsLues, biensAPart, rangerJournalLmnp, relevesDuJournal } from '../api/_compta_journal_lmnp.js';
+import { casesRangees } from '../api/_compta_cases_lmnp.js';
 import { ARRETS, RAISONS, codesPublics, messageJournalLmnp } from '../compta/preuves/journal-message.js';
 import { opAutorisee } from '../api/_compta_acces.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
@@ -75,7 +76,7 @@ test('deuxième passage : même contenu, heure différente = rien d\'écrit ; un
   await ecrire(`base-banque:${AN}`, { maj: '2032-01-01T01:00:00.000Z', lignes: [] }); await ecrire(`base-liens:${AN}`, { maj: '2032-01-01T01:00:00.000Z', liens: [] });
   await ecrire(`base-verdicts:${AN}`, { maj: '2032-01-01T01:00:00.000Z', banque_maj: '2032-01-01T01:00:00.000Z', version: VERSION_VERDICTS, verdicts: PIECES });
   const r = await lancer(b); assert.equal(r.deja, true); assert.equal(n, 0); assert.equal(r.ok, true); assert.ok(r.banque);
-  const s = await lancer(b, { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }); assert.equal(s.deja, false); assert.equal(n, 3); assert.equal(s.banque.comptes_controles, 1);
+  const s = await lancer(b, { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }); assert.equal(s.deja, false); assert.equal(n, 4, 'marque « à recalculer » de la clé des cases, puis les trois clés'); assert.equal(s.banque.comptes_controles, 1);
 });
 
 test('relevé à cheval et de janvier : lignes de l\'exercice seulement ; soldes du jeu', async () => {
@@ -240,6 +241,17 @@ test('A26j-1 : cases du journal rangées sous le même calcul ; liasse refaite s
   b.depot.etatEcrire = async (k, v) => { ecrits.push(k); return ecrire(k, v); }; let r = await lancer(b); assert.deepEqual([r.ok, r.deja, ecrits], [true, true, [CLES(AN)[2]]]); assert.equal((await lu(b))[2].liasse_maj, 'refaite'); assert.equal((await lu(b))[2].calcul, j.calcul);
   r = await lancer(b); assert.deepEqual([r.deja, ecrits.length], [true, 1]);
   await refaire('encore'); assert.equal((await lancer(b, { porte: async () => { throw new Error('vieille'); } })).code, 'ecriture-refusee'); b.depot.etatEcrire = async () => { throw new Error('saturé'); }; assert.equal((await lancer(b)).code, 'ecriture-ratee');
+});
+
+test('A26j-1 : écriture coupée après le journal : les cases disent « à recalculer », jamais l\'ancien montant ; passage suivant : refaites', async () => {
+  const b = await base({ liasse: true }); await lancer(b); assert.equal((await casesRangees(b.depot, AN, MAJ)).etat, 'a-jour');
+  const autre = { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }, avant = (await lu(b))[0].calcul;
+  for (const passees of [0, 1, 2]) { // clés du groupe écrites avant la coupure
+    const plusieurs = b.depot.etatEcrirePlusieurs; b.depot.etatEcrirePlusieurs = async (/** @type {any[]} */ ps) => { for (const [k, v] of ps.slice(0, passees)) await b.depot.etatEcrire(k, v); throw new Error('coupée'); };
+    assert.equal((await lancer(b, autre)).code, 'ecriture-ratee'); b.depot.etatEcrirePlusieurs = plusieurs; assert.equal((await lu(b))[0].calcul !== avant, passees > 0);
+    const x = await casesRangees(b.depot, AN, MAJ); assert.equal(x.etat, 'a-recalculer'); assert.equal(x.cases, undefined);
+  }
+  assert.deepEqual([(await lancer(b, autre)).deja, (await casesRangees(b.depot, AN, MAJ)).etat], [false, 'a-jour']);
 });
 
 test('moteur faux et comparaison en erreur : bloquants, chacun son code', async () => {

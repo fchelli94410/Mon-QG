@@ -111,7 +111,7 @@ test('mêmes sources : rien réécrit ; clé des cases d\'un autre calcul : les 
   const { depot, lancer } = await vide(); await lancer();
   /** @type {string[]} */ const ecrits = []; const ecrire = depot.etatEcrire.bind(depot); depot.etatEcrire = async (/** @type {string} */ k, /** @type {any} */ v) => { ecrits.push(k); return ecrire(k, v); }; /** @type {any} */ (depot).etatEcrirePlusieurs = undefined;
   assert.equal((await lancer()).deja, true); assert.deepEqual(ecrits, []);
-  await ecrire(CLES(AN)[2], { ...(await depot.etatLire(CLES(AN)[2])), calcul: 'autre' }); assert.equal((await lancer()).deja, false); assert.deepEqual(ecrits, CLES(AN));
+  await ecrire(CLES(AN)[2], { ...(await depot.etatLire(CLES(AN)[2])), calcul: 'autre' }); assert.equal((await lancer()).deja, false); assert.deepEqual(ecrits, [CLES(AN)[2], ...CLES(AN)]);
 });
 
 test('lecture : à jour, absente, autre liasse, choix changé, ancienne version, illisible, lecture ratée', async () => {
