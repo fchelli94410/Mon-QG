@@ -5,6 +5,7 @@
 //  - statuts : « prouvee » (achat prouvé par acquisitions.js, mise en service déclarée avec sa source, durée sourcée), « egal-cabinet »
 //    (entré avant l'exercice, égal au centime, base à prouver), « a-prouver » (avec ses raisons, liste fermée de la config) ;
 //  - lot A23e : à côté, sans rien changer aux dotations ni aux sommes, dotation à la durée usuelle du texte officiel (durees-usuelles.js) ;
+//  - lot A51n : bien entré avant l'exercice avec une mise en service déclarée pour son numéro : voir declarationAncien ;
 //  - trois sommes jamais mélangées ; une ligne sans montant rend « à prouver » et le total absents (null), jamais partiels.
 import { createRequire } from 'node:module';
 import { dotationTheorique } from '../../api/_compta_plan_amortissement.js';
@@ -13,7 +14,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const FIN = req('../../config/fin-lmnp.json'), CFG = FIN.dotations;
 const TERRAINS = /** @type {string[]} */ (FIN.acquisitions.comptes_terrain);
-export const VERSION_DOTATIONS = 'dotations-3';
+export const VERSION_DOTATIONS = 'dotations-4';
 const LIMITES = [
   'prouvé = 0 tant qu’aucune durée n’a sa source lue (config acquisitions.composants_source) ni aucune mise en service sa pièce',
   'biens entrés avant l’exercice : valeur, durée et amortissements repris du tableau du cabinet, pas prouvés par leurs pièces',
@@ -32,6 +33,16 @@ const somme = (xs) => xs.reduce((s, x) => (s == null || x.dotation == null ? nul
 function miseEnService(liste, l) {
   const xs = (Array.isArray(liste) ? liste : []).filter((m) => m && m.numero === l.numero);
   return xs.length === 1 && dateOk(xs[0].date) && texte(xs[0].source) && xs[0].date >= l.debut ? xs[0].date : null;
+}
+
+/** lot A51n : bien déjà au tableau (début avant l'exercice) et déclarations de mise en service de son numéro ; null = aucune (inchangé),
+ *  'douteuse' = sans source, en double ou date illisible, sinon la date déclarée si elle tombe dans l'exercice ou après (contredit le tableau) ;
+ *  une date valide d'avant l'exercice ne change rien (cumul déposé gardé) @param {any} liste @param {any} l @param {number} an @returns {string | null} */
+function declarationAncien(liste, l, an) {
+  const xs = (Array.isArray(liste) ? liste : []).filter((m) => m && m.numero === l.numero);
+  if (!xs.length) return null;
+  if (xs.length !== 1 || !dateOk(xs[0].date) || !texte(xs[0].source)) return 'douteuse';
+  return xs[0].date >= `${an}-01-01` ? xs[0].date : null;
 }
 
 /** dotation en jours plafonnée au reste, et en 360 jours pour nommer l'écart @param {any} l @param {number} an @param {string} debut */
@@ -87,6 +98,11 @@ export function dotationsJours({ an, immos, acquisitions, misesEnService = (CFG.
     const cause = !ecart ? null : en360 !== cabinet || ancien ? 'inexplique' : debut !== l.debut ? 'mise-en-service' : 'jours';
     /** @type {string[]} */ const raisons = cause === 'inexplique' ? [R('ecart-inexplique')] : [];
     const x = { ...id, debut_retenu: debut, dotation: jours, cabinet, ecart, cause };
+    // lot A51n (BOI-BIC-AMT-20-10 § 120, 140, 240) : déclaration qui contredit le tableau = ni prorata d'office ni égal au cabinet :
+    // à prouver sans dotation (aucune écriture), dotation du cabinet gardée à côté, debut_retenu null (rien n'est calculé) ; douteuse = dotation gardée
+    const dec = ancien ? declarationAncien(misesEnService, l, an) : null;
+    if (dec && dec !== 'douteuse') return { ...x, debut_retenu: null, dotation: null, ecart: null, cause: null, mise_en_service: dec, statut: 'a-prouver', raisons: [R('mise-en-service-contredit-tableau'), ...raisons] };
+    if (dec) return { ...x, statut: 'a-prouver', raisons: [...raisons, R('mise-en-service-a-prouver')] };
     if (ancien) return { ...x, statut: raisons.length ? 'a-prouver' : 'egal-cabinet', raisons };
     if (!lus) return { ...x, statut: 'a-prouver', raisons: [...raisons, R('acquisitions-absentes')] };
     const xs = achatsDe(l), a = xs.length === 1 && brutes.filter((/** @type {any} */ y) => cleLigne(y) === cleLigne(l)).length === 1 ? xs[0] : null;
