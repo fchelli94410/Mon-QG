@@ -164,8 +164,54 @@
         ],
         "nombre": 337,
         "version": "liasse-cases-2026-v4",
-        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste comme pour l'IS"
+        "statut": "même imprimé 2033 que la liasse IS (annexes 2033 A à G des services BIC/RSI et IS/RSI, même numéro CERFA que config/liasse-cases.json) ; liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; lignes propres à l'IS imprimées mais sans objet pour le LMNP ; 2033-F et G hors liste : à écrire à l'étape 81"
       }
+    },
+    {
+      "entite": "LMNP",
+      "formulaire": "CA3",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/portail/professionnel/teleprocedures-efi-ou-edi",
+      "sourceDit": "Page du 03/04/2024 : service « déclarer la TVA et les taxes assimilées » de l'espace professionnel en EFI (le numéro CA3 n'y est pas écrit)",
+      "echeances": [],
+      "cases": {
+        "fichier": "config/ca3-cases.json",
+        "formulaires": [
+          "3310-CA3-SD"
+        ],
+        "nombre": 136,
+        "version": "ca3-cases-2026-v1",
+        "empreinte": "nlpjhhaiclecebdabobdcjkfncgakoapolliklionkafdhionbllimafaidgimdo",
+        "statut": "imprimé 3310-CA3-SD de 2026 (lu le 23/12/2026) ; à revérifier à la parution de l'imprimé 2027 ; lignes DOM, Corse, produits pétroliers, accise sur les énergies et groupe gardées (même imprimé pour tous), vides pour l'entité"
+      },
+      "sansEcheance": "aucune ligne LMNP au calendrier : à écrire ou à dire « sans objet » à l'étape 82",
+      "raison": "TVA due par le preneur sur les commissions d'une plateforme étrangère facturées sans TVA, même en franchise en base (CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 140) : dépend des factures de 2026, pas encore lues",
+      "periode2026": "périodes de 2026 (mois ou trimestre, CGI art. 287) peut-être déjà échues, donc en retard : à régulariser à l'étape 82, décision de l'utilisateur",
+      "etape": "82"
+    },
+    {
+      "entite": "LMNP",
+      "formulaire": "DAS2",
+      "application": "à confirmer",
+      "canal": "EFI",
+      "source": "https://www.impots.gouv.fr/la-procedure-de-declaration-en-ligne-des-donnees-efi",
+      "sourceDit": "Saisie en ligne EFI des tiers déclarants : « Honoraires seuls (DAS2) » et « RCM (IFU 2561) », après adhésion au service « Tiers déclarant » de l'espace professionnel",
+      "echeances": [],
+      "cases": {
+        "fichier": "config/imprimes-2026.json",
+        "formulaires": [
+          "DAS2-T-SD",
+          "DAS2-I"
+        ],
+        "nombre": 36,
+        "version": "imprimes-2026-v1",
+        "empreinte": "mpanfedllbnogmkcihndbmddllgcipghjmcolenjpdmbhlpjhoapglanlocbnmpa",
+        "statut": "imprimé 01-2027 des sommes versées en 2026, à revérifier avant le dépôt ; DAS2-I : une série de cases par bénéficiaire"
+      },
+      "sansEcheance": "aucune ligne LMNP au calendrier : à écrire ou à dire « sans objet » à l'étape 82",
+      "raison": "CGI art. 240 vise les versements faits dans l'exercice de la profession : pas tranché pour ce loueur ; commissions des conciergeries, des gérants et des plateformes, étrangères comprises, à totaliser par bénéficiaire",
+      "etape": "82"
     },
     {
       "entite": "FCI",
@@ -184,7 +230,7 @@
           "2065"
         ],
         "nombre": 23,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement ; le reste et la 2065-bis : listes à écrire à l'étape 81"
       }
     },
     {
@@ -208,7 +254,7 @@
           "2033-E"
         ],
         "nombre": 337,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2033-F et G hors liste : à écrire à l'étape 81"
       }
     },
     {
@@ -320,7 +366,7 @@
         "statut": "modèle 2026, à revoir au millésime 2027 ; aucun taux recopié (la seule notice parue est celle de 2024)"
       },
       "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
-      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'action 75 dans un autre lot) ; la ligne 2777 du calendrier vise les versements de 2027",
+      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'étape 82) ; la ligne 2777 du calendrier vise les versements de 2027",
       "applicationLue": "2777-fci-2027"
     },
     {
@@ -340,7 +386,7 @@
           "2065"
         ],
         "nombre": 23,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2065 = cadre C seulement ; le reste et la 2065-bis : listes à écrire à l'étape 81"
       }
     },
     {
@@ -364,7 +410,7 @@
           "2033-E"
         ],
         "nombre": 337,
-        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027"
+        "statut": "liste du millésime 2026 (exercices clos en 2025) : celle de l'exercice 2026 sera vérifiée à la parution des formulaires 2027 ; 2033-F et G hors liste : à écrire à l'étape 81"
       }
     },
     {
@@ -476,7 +522,7 @@
         "statut": "modèle 2026, à revoir au millésime 2027 ; aucun taux recopié (la seule notice parue est celle de 2024)"
       },
       "raison": "due seulement les mois où la société verse des revenus de capitaux mobiliers",
-      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'action 75 dans un autre lot) ; la ligne 2777 du calendrier vise les versements de 2027",
+      "sansEcheance": "versements de janvier à novembre 2026 : 2777 due en 2026, hors calendrier 2027 ; versement de décembre 2026 : 2777 due en janvier 2027, absente du calendrier (à ajouter à l'étape 82) ; la ligne 2777 du calendrier vise les versements de 2027",
       "applicationLue": "2777-chelsy-2027"
     },
     {
@@ -527,7 +573,7 @@
         "nombre": 1279,
         "version": "cases-2042-2026-v1",
         "empreinte": "nnedmfidimccincekkcjfnfbanegjdjcnchjejepdbejbgdimnflkclibkdakfai",
-        "statut": "modèle 2026 (revenus 2025), à revoir au millésime 2027 ; cases à code seulement ; 2044, DRI et 3916 : annexes hors de cette liste"
+        "statut": "modèle 2026 (revenus 2025), à revoir au millésime 2027 ; cases à code seulement ; 2044, 2086, 3916, 3916-bis et DRI : listes pas écrites, étape 81"
       }
     }
   ],
@@ -562,25 +608,25 @@
     },
     {
       "formulaire": "2044",
-      "raison": "annexe de la 2042 (revenus fonciers), suivie avec elle"
+      "raison": "annexe de la 2042 (revenus fonciers), déposée avec elle ; liste des cases pas écrite : étape 81, avant la 47"
     },
     {
       "formulaire": "DRI",
-      "raison": "annexe de la 2042 (revenus de dirigeant), suivie avec elle ; échéances au calendrier : revenus-2026 et revenus-gerant-fci-2026"
+      "raison": "annexe de la 2042 (revenus de dirigeant), déposée avec elle ; échéances au calendrier : revenus-2026 et revenus-gerant-fci-2026 ; liste des cases pas écrite : étape 81, avant la 47"
     },
     {
       "formulaire": "3916",
-      "raison": "annexe de la 2042 (comptes à l'étranger), suivie avec elle"
+      "raison": "annexe de la 2042 (comptes à l'étranger, 3916-bis comprise), déposée avec elle ; liste des cases pas écrite : étape 81, avant la 47"
     }
   ],
   "horsLot": {
     "siren": {
       "fait": false,
-      "raison": "vérifier dans l'espace professionnel impots.gouv que chaque SIREN (LMNP, FCI, Chelsy) est rattaché avec les services EFI : demande une connexion au site, interdite dans ce lot (lecture seule, robot du PC)"
+      "raison": "accès à l'espace professionnel de chaque SIREN (LMNP, FCI, Chelsy) : étape 80, démarche avec l'accord de l'utilisateur"
     },
     "format": {
       "fait": false,
-      "raison": "l'appli ne produit pas encore la liasse 2026 case par case depuis un FEC ; le test de présence de chaque case de la liste dans la sortie viendra avec la production 2026 (bloc E)"
+      "raison": "contrôle de chaque case fait pour la liasse IS (compta/faits/liasse-format.js) ; pour les autres déclarations, avec leur production : étapes 44, 45a, 45b, 46 et 47"
     }
   },
   "rythmes": {
