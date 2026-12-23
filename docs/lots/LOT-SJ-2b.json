@@ -1,0 +1,132 @@
+{
+ "lot": "SJ-2b",
+ "objet": "Le robot « Classement » range, par année, le résultat final de la recherche des papiers dans les mails et les documents",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "a119f47d63043e197, aadebc2259ab9726a, puis af263f2c318ef3af7",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "ddd12f66a7a379a56fae7fcad87bfa18981fa63a",
+ "relu": "e63061769953145484cbbf3435c932e403184072",
+ "rapport": "docs/lots/LOT-SJ-2b-relecture.md",
+ "rapport_sha256": "a5e0c2985fb16dc9904f69a13b646c666c980d127ee04052a233341f9f49b660",
+ "regles_comptables": "aucune : trace de la recherche, aucun compte ni montant calculé",
+ "fin": {
+  "points": [
+   {
+    "demande": "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans",
+    "fait": false,
+    "raison": "Pas encore : l'utilisateur ne peut rien valider tant que l'enregistrement (SJ-2d) et l'écran (SJ-3) ne sont pas en ligne"
+   },
+   {
+    "demande": "Avant de proposer « Valider sans justificatif », l'écran montre la recherche effectuée : le résultat final doit être en base",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « étape : résultat FINAL rangé (pièce jointe comprise), après le jugement, toutes les lignes » ; « op : rangé sous une clé par an, daté par le serveur, remplacé en entier, réponse sans identifiant »"
+   },
+   {
+    "demande": "Ce lot : le robot « Classement » range ce résultat ; aucune route d'écran, aucun chiffre changé",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « op réservée au robot « Classement », avant le jeton OneDrive » ; « étape : rangement en échec = un code, jugement inchangé ; liste indisponible = rien d'envoyé ; version absente = schéma »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne sans pièce, fouille finie, aucun mail au montant, tous les documents lus",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « résultat fini : toutes les listes lues, aucun mail au montant »"
+   },
+   {
+    "cas": "Le montant n'est écrit que dans une pièce jointe d'un mail, lue après la fouille",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « étape : résultat FINAL rangé (pièce jointe comprise), après le jugement, toutes les lignes »"
+   },
+   {
+    "cas": "Pièce jointe illisible ou injoignable, sans autre mail au montant",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « étape : résultat FINAL rangé (pièce jointe comprise), après le jugement, toutes les lignes »"
+   },
+   {
+    "cas": "Fouille coupée par le temps, reprises épuisées, ou appel en erreur deux fois",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « ligne reliée, ligne jamais fouillée, part de carte : toutes présentes, jamais « finies » »"
+   },
+   {
+    "cas": "Montant écrit dans un document rangé au nom sans date",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « étape : fenêtre des mails encore ouverte, document au nom sans date, page blanche, dossier en erreur »"
+   },
+   {
+    "cas": "Une partie des dossiers illisible, mails de la ligne finis",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « page blanche ou dossier non lu : dossiers faux, la fouille finie de la ligne reste dite »"
+   },
+   {
+    "cas": "Une pièce rangée à page blanche",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « étape : fenêtre des mails encore ouverte, document au nom sans date, page blanche, dossier en erreur »"
+   },
+   {
+    "cas": "Même montant dans une pièce sans mot commun, ou pièces de plusieurs biens : ligne jamais fouillée dans les mails",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « ligne reliée, ligne jamais fouillée, part de carte : toutes présentes, jamais « finies » »"
+   },
+   {
+    "cas": "Ligne reliée à une facture depuis la veille",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « ligne reliée, ligne jamais fouillée, part de carte : toutes présentes, jamais « finies » » ; « op : rangé sous une clé par an, daté par le serveur, remplacé en entier, réponse sans identifiant »"
+   },
+   {
+    "cas": "Part d'un paiement de carte détaillé et ligne entière",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « ligne reliée, ligne jamais fouillée, part de carte : toutes présentes, jamais « finies » »"
+   },
+   {
+    "cas": "Ligne dont la banque ne donne pas l'empreinte du relevé (nom de fichier à la place)",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « schéma fermé : tout écart de forme est refusé »"
+   },
+   {
+    "cas": "Aucune ligne « pièce » dans l'année",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « libellé très long : empreinte sur les 500 premiers caractères ; liste vide acceptée »"
+   },
+   {
+    "cas": "2026 jugé un jour pendant que 2025 l'est encore",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « op : rangé sous une clé par an, daté par le serveur, remplacé en entier, réponse sans identifiant »"
+   },
+   {
+    "cas": "Appel par un autre robot ou un autre workflow",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « op réservée au robot « Classement », avant le jeton OneDrive »"
+   },
+   {
+    "cas": "Même envoi rejoué après une coupure du réseau",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « op : rangé sous une clé par an, daté par le serveur, remplacé en entier, réponse sans identifiant »"
+   },
+   {
+    "cas": "La base rend les clés dans un autre ordre",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « op : la base rend les clés dans un autre ordre, même contenu = rangé »"
+   },
+   {
+    "cas": "Dépense récente : un mail peut encore arriver dans la fenêtre de recherche",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « étape : fenêtre des mails encore ouverte, document au nom sans date, page blanche, dossier en erreur »"
+   },
+   {
+    "cas": "Libellé de banque de plus de 500 caractères",
+    "fait": true,
+    "preuve": "tests/recherche-papier.test.js : « libellé très long : empreinte sur les 500 premiers caractères ; liste vide acceptée »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/recherche-papier.test.js : « schéma fermé : tout écart de forme est refusé » ; « envoi : 3 essais au plus ; schéma, sauvegarde et refus ne sont pas réessayés ; muet dit »",
+   "service_sature": "tests/recherche-papier.test.js : « envoi : 3 essais au plus ; schéma, sauvegarde et refus ne sont pas réessayés ; muet dit » ; « op : schéma, année, sauvegarde, base en panne, relecture différente : code seul, rien de faux »",
+   "donnee_absente": "tests/recherche-papier.test.js : « étape : rangement en échec = un code, jugement inchangé ; liste indisponible = rien d'envoyé ; version absente = schéma » ; « op : schéma, année, sauvegarde, base en panne, relecture différente : code seul, rien de faux »"
+  },
+  "tests": "npm test sur ff657a0 (fusion avec la recette) : 8 522 tests, 8 321 réussis, 0 échec, 201 sautés comme avant ; syntaxe, tsc et eslint propres",
+  "retour_arriere": "git revert ; la clé recherche-papier n'est lue par aucun calcul",
+  "controle_en_ligne": "après le passage de nuit, sans rien lancer ni écrire : recherche-papier:2025 existe, nombre de lignes = lignes « pièce » du juge au journal du robot, aucun écart nouveau"
+ }
+}

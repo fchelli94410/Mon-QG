@@ -1,0 +1,200 @@
+{
+  "lot": "SJ-2d",
+  "demande": [
+    "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans (« Valider sans justificatif », « Ne pas compter », « Annuler »)",
+    "Ce lot : enregistrer un choix, l'annuler ; une dépense à la fois. Le total le compte au prochain calcul du journal : chaque nuit pour les années jugées (2025 aujourd'hui) ; d'ici là la liste dit choix-a-calculer et tait les totaux",
+    "Hors de ce lot : l'écran (SJ-3) ; recalculer tout de suite (SJ-2e, mis de côté après deux refus : pouvait remplacer un journal juste par un moins bon) ; une année non jugée, dont le journal n'est pas refait la nuit : ses 409 durent jusqu'à un passage du robot « Classement » sur elle ; plusieurs dépenses en une demande ; regrouper les paiements pareils"
+  ],
+  "existant": "vueSansJustificatif (compta/preuves/sans-justificatif-liste.js, lot SJ-2c) dit pour chaque dépense ce que l'utilisateur peut choisir ; opSansJustificatif lit les clés ; lireDecisions et jugeDecisions (lots SJ-1, SJ-2a) jugent chaque décision pendant le calcul ; rangerJournalLmnp range le journal ; porteEcriture (sauvegarde de moins de 26 h), enFile ; écriture conditionnelle : api/_souvenirs.js › etatEcrireSi (mêmes requêtes, mais etatLire y ajoute _maj et rend {} pour une clé absente)",
+  "methode": "1) DÉPÔT (api/_pieces.js, base et mémoire ; fichier sous 700 lignes, sinon petit module à part ; en mémoire, toute écriture de la clé change aussi sa date) : etatLireMaj(cle) = { valeur, maj } ou null si absente ; etatEcrireSi(cle, valeur, majLue) = vrai, ou faux si la clé a changé depuis la lecture. Base : majLue null = insertion simple, conflit « base 409 » = faux ; sinon PATCH filtré par cle et maj, une ligne rendue = vrai. Date écrite toujours plus récente que la date lue (au moins une milliseconde), pour qu'une même date ne serve jamais deux fois. Aucun autre appelant.\n2) POST /api/home?op=sans-justificatif, corps { an, ... } : utilisateur connecté seulement (isLoggedIn transmis par api/home.js et contrôlé avant guard, comme opPapiers ; robots, session de lecture et jeton de service : 401), avant toute lecture. ligne : texte exigé pour enregistrer et annuler, cherché par Object.hasOwn. Corps lu dans un essai protégé : illisible, tableau ou texte = 400, jamais 500 ; année illisible 400. GET inchangé ; autre méthode 405. Une demande = enregistrer ou annuler ; aucun ou les deux : 400.\n3) ENREGISTRER { an, ligne, choix: compter|ne-pas-compter, bien, nature, annee_charge, vu }. Le serveur relit tout et refait la vue de SJ-2c sans tenir compte des décisions déjà prises (une ligne déjà tranchée peut être tranchée de nouveau). Ordre des refus, code en liste fermée : décisions illisibles 500 (jamais écrasées) ; journal dont la liste n'est pas lisible (tout code autre que null, choix-a-calculer, totaux-non-surs) 409 avec ce code ; ligne absente de la liste 400 ligne-inconnue ; code de la dépense 400 avec ce code ; pour « compter » : refus_compter 400 ; annee_charge entier (sinon annee-a-dire) et égale à an (sinon autre-annee) ; bien = identifiant d'un logement proposé, et le même que celui de la ligne s'il est connu, comparés comme le juge (net() sur id, nom et nom court) (sinon logement-a-dire) ; nature dans celles permises (sinon nature-refusee). Pour les deux choix : si la recherche du jour montre un mail au même montant ou un document possible, vu doit être la recherche affichée { le, mails, documents }, égale à celle du jour (sinon a-regarder : un papier trouvé depuis l'ouverture de la page n'est jamais dit écarté). Une recherche pas finie n'empêche pas de choisir (il veut pouvoir avancer) : elle est écrite dans la décision, jamais dite « rien trouvé ». Une recherche jamais faite pour la ligne (mails ou documents pas-faite) empêche « compter » (recherche-pas-faite, règle 4 des cas réels : le passage de nuit la fait), jamais « ne pas compter ».\nDécision composée par le serveur : compte, date, date_achat, montant du jeu « classement », libellé de base-banque, choix ; pour « compter » bien, nature, annee_charge, sinon null ; recherche { le, mails, documents, vu } (vu vrai seulement si la recherche du jour montre un mail ou un document et que le corps l'a confirmée ; sinon faux) ; le. Les champs du corps autres que ceux lus ici sont ignorés, jamais écrits. Identique à la décision rangée, aux deux dates « le » près : ok, deja vrai, rien écrit. Une recherche qui a changé (mail écarté après coup) = décision réécrite, avec sa ligne d'historique.\n4) ANNULER { an, ligne, annuler: true } : retire la décision ; aucune pour cette ligne = ok, deja vrai, rien écrit. Possible quel que soit l'état du journal ; seules conditions : clé lisible et sauvegarde de moins de 26 h.\n5) ÉCRITURE : une seule clé, sans-justificatif:<an> = { version, decisions, historique } ; historique (absent = vide ; sinon tableau d'objets avec le et ligne en texte, avant et apres objet ou null ; autre forme = décisions illisibles, contrôlé dans lireDecisions : la liste et le calcul le disent aussi) reçoit { le, ligne, avant, apres }, jamais réécrit ni raccourci. porteEcriture d'abord (423), sans période : cette clé ne sert qu'au journal de comparaison de l'appli, jamais à la liasse déposée, à la signature ni aux versions ; une année close ou déclarée peut donc être tranchée, rien n'est redéclaré. Lecture de la clé, contrôles, écriture conditionnelle : vrai = écrit ; faux (clé changée) = tout refait, contrôles compris, 5 essais au plus, puis 503. Écriture en erreur : clé relue une fois ; notre entrée d'historique y est (JSON à clés triées) = ok (réponse perdue), sinon 503. Dans enFile par année.\n6) Aucun calcul lancé par cette route : ni classement, ni journal, ni robot ; aucun fichier ni mail touché. Réponse { ok, code, deja } ; l'écran relit la liste, et remontre la recherche après a-regarder (page restée ouverte pendant la nuit).\n7) decisionsVues rend aussi la recherche écrite dans la décision et celle d'aujourd'hui, null si la ligne n'est plus en banque ou au classement (un mail trouvé après la validation se voit ; il ne retire pas la décision tant que le juge des pièces ne le cite pas). Journal du serveur : action, code et nombre d'essais, jamais montant, libellé ni identifiant de ligne ; messages en mots fixes. Aucun robot ni Claude n'écrit cette clé : seul ce POST.",
+  "preuve_de_fin": "Un test au moins par cas, écrit avant le code, sur le vrai rangerJournalLmnp et un dépôt en mémoire, lignes inventées. Test croisé : pour chaque dépense et chaque réponse possible, accepté par la route = « comptee » ou « pas-comptee » après calcul, refusé = refusé aussi par le juge du journal, sauf a-regarder et recherche-pas-faite, propres à la route (logements essayés : leurs identifiants). Requêtes de la base vérifiées avec un faux réseau. En ligne, sans rien écrire : POST sans connexion = 401 et sans-justificatif:2025 toujours absente ; le premier vrai choix sera celui de l'utilisateur",
+  "cas_reels": [
+    {
+      "cas": "Dépense sans facture : compter avec logement, nature et année, puis calcul de nuit",
+      "attendu": "enregistrée avec les valeurs de la base, comptée à part au journal, sortie de la liste, prouvé inchangé",
+      "piege": false
+    },
+    {
+      "cas": "« Ne pas compter », puis calcul de nuit",
+      "attendu": "enregistré sans logement ni nature ni année ; état pas-comptee ; charges inchangées",
+      "piege": false
+    },
+    {
+      "cas": "Annuler avant et après le calcul",
+      "attendu": "décision retirée ; au calcul suivant la dépense est hors des totaux ; dans la liste tout de suite ; historique complet",
+      "piege": false
+    },
+    {
+      "cas": "Changer d'avis : autre logement, ou compter puis ne pas compter",
+      "attendu": "la dernière décision remplace, l'ancienne est dans l'historique",
+      "piege": true
+    },
+    {
+      "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+      "attendu": "ok, deja vrai au second envoi, une seule décision, une seule ligne d'historique",
+      "piege": true
+    },
+    {
+      "cas": "Annuler deux fois, ou annuler une ligne jamais tranchée",
+      "attendu": "ok, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Corps avec un autre montant, une autre date, un autre libellé ou des champs en plus",
+      "attendu": "ignorés : valeurs de la base seules écrites",
+      "piege": true
+    },
+    {
+      "cas": "Ligne inconnue, crédit, ligne à facture reliée, ligne à compte fixe",
+      "attendu": "400 ligne-inconnue, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Remboursement possible, papier cité par le juge, achat de l'année d'avant",
+      "attendu": "400 avec le code, pour les deux choix",
+      "piege": true
+    },
+    {
+      "cas": "Impôt, part privée, même montant déjà en charge",
+      "attendu": "compter refusé avec le code ; ne pas compter accepté",
+      "piege": true
+    },
+    {
+      "cas": "Nature « meuble », « autre », inconnue, ou fournitures au-dessus du plafond",
+      "attendu": "400 nature-refusee",
+      "piege": true
+    },
+    {
+      "cas": "Logement inconnu, partie commune, à part privée, ou différent de celui de la ligne",
+      "attendu": "400 logement-a-dire",
+      "piege": true
+    },
+    {
+      "cas": "Année de la charge absente, en texte, ou autre que l'année ouverte",
+      "attendu": "400 annee-a-dire ou autre-annee",
+      "piege": true
+    },
+    {
+      "cas": "Mail au même montant ou document possible : vu absent, ou recherche refaite depuis l'affichage",
+      "attendu": "400 a-regarder ; avec la recherche du jour : accepté, vu vrai écrit",
+      "piege": true
+    },
+    {
+      "cas": "Recherche pas finie ; recherche jamais faite pour la ligne",
+      "attendu": "pas finie : accepté, écrit tel quel ; jamais faite : compter refusé recherche-pas-faite, ne pas compter accepté",
+      "piege": true
+    },
+    {
+      "cas": "Deux appareils en même temps, lignes différentes",
+      "attendu": "les deux choix gardés, aucun perdu",
+      "piege": true
+    },
+    {
+      "cas": "Deux appareils en même temps, même ligne",
+      "attendu": "le dernier gagne, les deux dans l'historique",
+      "piege": true
+    },
+    {
+      "cas": "Clé des décisions ou historique d'une autre forme",
+      "attendu": "500, jamais écrasée, annuler compris",
+      "piege": true
+    },
+    {
+      "cas": "Banque ou papiers refaits depuis le calcul du journal",
+      "attendu": "enregistrer 409 a-recalculer, rien écrit ; annuler possible ; à jour après la nuit (année jugée)",
+      "piege": true
+    },
+    {
+      "cas": "Facture retrouvée après une validation, puis passage de nuit",
+      "attendu": "décision refusée papier-retrouve ou papier-possible, sortie des totaux, encore visible et annulable",
+      "piege": true
+    },
+    {
+      "cas": "Journal en erreur ou absent, année non jugée (2026 aujourd'hui)",
+      "attendu": "enregistrer 409 avec le code, rien écrit ; annuler possible",
+      "piege": true
+    },
+    {
+      "cas": "Un choix arrive pendant le calcul de nuit",
+      "attendu": "calcul sans ce choix ou entrees-changees ; la liste dit choix-a-calculer, jamais à jour sans lui ; choix gardé",
+      "piege": true
+    },
+    {
+      "cas": "Choix enregistré, journal pas encore recalculé",
+      "attendu": "choix visible pas-calculee, sorti de la liste, totaux tus",
+      "piege": true
+    },
+    {
+      "cas": "Robot, session de lecture, robot d'écran, jeton de service, personne non connectée",
+      "attendu": "401, rien lu ni écrit",
+      "piege": true
+    },
+    {
+      "cas": "Deux actions dans un corps, aucune, corps vide ou tableau",
+      "attendu": "400, rien lu",
+      "piege": true
+    },
+    {
+      "cas": "Réglages d'une autre personne sans bloc sans_justificatif",
+      "attendu": "409 reglages-absents",
+      "piege": true
+    },
+    {
+      "cas": "Année close ou déclarée",
+      "attendu": "enregistrer et annuler permis ; liasse, signature et versions inchangées",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « constructor », nombre, ou absente du corps",
+      "attendu": "400, jamais prise pour une décision",
+      "piege": true
+    },
+    {
+      "cas": "Mail au même montant trouvé après la validation",
+      "attendu": "décision gardée, recherche d'aujourd'hui rendue avec elle ; revalidée avec vu : réécrite, vu vrai",
+      "piege": true
+    },
+    {
+      "cas": "Une autre entrée change entre le choix et le calcul (charge d'un gérant au même montant)",
+      "attendu": "décision refusée par le juge avec son code, visible et annulable, jamais comptée",
+      "piege": true
+    },
+    {
+      "cas": "Clé toujours changée par d'autres pendant nos essais",
+      "attendu": "5 essais, puis 503, rien écrit par nous",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "corps illisible 400 ; décisions, historique illisibles 500 sans écraser ; journal illisible 409 a-recalculer",
+    "service_sature": "lecture ratée 503 rien écrit ; écriture ratée ou réponse perdue : relecture, ok seulement si notre entrée d'historique y est, sinon 503 ; sauvegarde impossible à vérifier : 423 ; relecture ratée aussi : 503, et le nouvel envoi rend deja si l'écriture était passée",
+    "donnee_absente": "sauvegarde de plus de 26 h ou inconnue : 423, rien écrit ; verdicts, banque ou classement absents : 409 avec le code ; jamais une valeur supposée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a56ff879b424fd499 (non), a9093843c380c7872 (non) et a01f583972074af74 (avis final)",
+    "verdict": "pro",
+    "avis": "Les deux refus portaient surtout sur le recalcul immédiat, qui pouvait remplacer un journal juste par un moins bon : retiré du lot et mis de côté (SJ-2e). Avis final sur enregistrer et annuler : aucun choix perdu, écrit deux fois, ni accepté puis refusé sur les mêmes entrées ; aucun total faux à jour. Ses sept précisions sont intégrées ici."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "SJ-2a, SJ-2b et SJ-2c codés et relus sur la même branche ; vue et état de chaque décision déjà rendus"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "api/_pieces.js (deux fonctions), api/_compta_sans_justificatif.js, sans-justificatif-liste.js, sans-justificatif.js (lireDecisions), api/home.js (isLoggedIn transmis, et les deux tests qui figent son commit)"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "tests en mémoire seulement ; aucune écriture en base par Claude"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "choix perdu : écriture conditionnelle ; chiffre faux : contrôles refaits par le juge à chaque calcul, aucun calcul lancé ici ; historique perdu : ajout seul ; sans sauvegarde : porteEcriture"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; la clé reste lisible par SJ-1 (champs en plus ignorés) ; sans écran, personne n'appelle encore ce POST"
+    }
+  }
+}

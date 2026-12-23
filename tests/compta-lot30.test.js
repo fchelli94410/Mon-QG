@@ -100,7 +100,7 @@ test('case 156 : causes prêt par prêt dans la liasse ; le pire statut gagne', 
   const ok = c156({ prets: PRETS.slice(0, 1), tableaux: TABLEAUX, lus: LUS, quotesParts: {} });
   assert.equal(ok.causes.find((/** @type {any} */ x) => x.pret === 'p1').statut, 'prouvee');
   const deux = c156({ prets: PRETS.slice(0, 3), tableaux: TABLEAUX, lus: LUS, quotesParts: {} });
-  assert.deepEqual(deux.causes.filter((/** @type {any} */ x) => x.pret).map((/** @type {any} */ x) => x.statut), ['prouvee', 'a-corriger', 'a-prouver']);
+  assert.deepEqual(deux.causes.filter((/** @type {any} */ x) => x.pret).map((/** @type {any} */ x) => x.statut), ['a-corriger', 'a-prouver', 'prouvee']); // lot A22d : non prouvés d'abord
   assert.equal(c156({ prets: PRETS.slice(0, 1), tableaux: TABLEAUX, lus: {}, quotesParts: {} }).statut, 'illisible', 'tableau non lu');
   assert.match(c156(null).causes.map((/** @type {any} */ x) => x.cause).join(), /prêts non fournis/);
   assert.match(c156({ prets: [], tableaux: [], lus: {}, quotesParts: {} }).causes.map((/** @type {any} */ x) => x.cause).join(), /aucun prêt au classement/);

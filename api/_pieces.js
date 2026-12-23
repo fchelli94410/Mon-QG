@@ -13,6 +13,7 @@ import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
 import { IDS_SOCIETES, GESTION } from './_config.js';
+import { etatConditionnelBase, etatConditionnelMemoire } from './_etat_conditionnel.js';
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur', 'date_piece'];
@@ -221,6 +222,7 @@ export function depotSupabase(opts = {}) {
       throw new Error(`etatPrefixe ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
     },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
+    ...etatConditionnelBase(appel), // etatLireMaj, etatEcrireSi (lot SJ-2d)
     // 20/12 (lot 13, base des pièces) : plusieurs clés en une lecture (lots de 80, en parallèle) : une recherche reste sous 3 s
     async etatPlusieurs(cles) {
       const out = new Map(), liste = [...new Set(cles.filter(Boolean))], lots = [];
@@ -267,7 +269,7 @@ export function depotSupabase(opts = {}) {
 // Version tests : en mémoire
 /** @param {any[]} [depart] @param {{ panne?: string | null }} [o] */
 export function depotMemoire(depart = [], { panne = null } = {}) {
-  const t = new Map(depart.map((l) => [l.id, { ...l }])), etat = new Map();
+  const t = new Map(depart.map((l) => [l.id, { ...l }])), etat = new Map(), conditionnel = etatConditionnelMemoire(etat);
   return {
     lignes: t,
     async lire(ids) { if (panne) throw new Error(panne); return new Map(ids.filter((i) => t.has(i)).map((i) => [i, { ...t.get(i) }])); },
@@ -277,7 +279,8 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
     etat,
     async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
     async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
-    async etatEcrire(c, v) { etat.set(c, v); },
+    async etatEcrire(c, v) { conditionnel.dater(c); etat.set(c, v); },
+    etatLireMaj: conditionnel.etatLireMaj, etatEcrireSi: conditionnel.etatEcrireSi,
     async retirer(id) { if (panne) throw new Error(panne); const n = [CLE_FACTURE + id, CLE_CONTROLE + id].filter((c) => etat.delete(c)).length; return { fiches: t.delete(id) ? 1 : 0, etats: n }; },
     async toutes() { if (panne) throw new Error(panne); return [...t.values()].map(({ id, nom, dossier, modifie, bien }) => ({ id, nom, dossier, modifie, bien })); }
   };

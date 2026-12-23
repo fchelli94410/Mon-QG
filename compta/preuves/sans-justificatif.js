@@ -6,11 +6,12 @@
 // le délai, charge à cheval sur deux années : pas vus. Fonctions pures ; montants en centimes. Cas : docs/lancements/LOT-SJ-1.json.
 
 export const VERSION_DECISIONS = 'sans-justificatif-1';
-const CHOIX = ['compter', 'ne-pas-compter'];
+export const CHOIX = ['compter', 'ne-pas-compter'];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const mots = (/** @type {any} */ s) => ` ${String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
-const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
+/** nom comparé en minuscules, sans accent ni signe */
+export const net = (/** @type {any} */ s) => mots(s).replace(/ /g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const jours = (/** @type {string} */ de, /** @type {string} */ a) => (Date.parse(a) - Date.parse(de)) / 86400000;
 
@@ -26,11 +27,13 @@ export function erreursSansJustificatif(b) {
   return err;
 }
 
+/** suite des changements { le, ligne, avant, apres } ; absente = vide @param {any} h */
+const historiqueOk = (h) => h === undefined || (Array.isArray(h) && h.every((x) => objet(x) && typeof x.le === 'string' && typeof x.ligne === 'string' && [x.avant, x.apres].every((d) => d === null || objet(d))));
 /** décisions rangées en base : absentes = aucune ; toute autre forme = illisible, jamais « aucune » @param {any} v
  * @returns {{ ok: true, decisions: Record<string, any> } | { ok: false }} */
 export function lireDecisions(v) {
   if (v === null || v === undefined) return { ok: true, decisions: {} };
-  if (!objet(v) || v.version !== VERSION_DECISIONS || !objet(v.decisions) || !Object.values(v.decisions).every((d) => objet(d) && CHOIX.includes(d.choix))) return { ok: false };
+  if (!objet(v) || v.version !== VERSION_DECISIONS || !objet(v.decisions) || !Object.values(v.decisions).every((d) => objet(d) && CHOIX.includes(d.choix)) || !historiqueOk(v.historique)) return { ok: false };
   return { ok: true, decisions: v.decisions };
 }
 
@@ -46,16 +49,17 @@ export function jugeDecisions(e) {
   const { an, cfg, verdicts, credits } = e, decisions = new Map(Object.entries(objet(e.decisions) ? e.decisions : {})), libelles = objet(e.libelles) ? e.libelles : {};
   const b = cfg.sans_justificatif, delai = cfg.comptes_pieces.delai_remboursement_jours, plafond = cfg.comptes_pieces.plafond_consommable;
   /** @type {any[]} */ const comptees = [], /** @type {any[]} */ nonComptees = [], /** @type {{ ligne: string, code: string }[]} */ refusees = [];
-  const vues = new Set();
+  const vues = new Set(), /** @type {Map<string, any>} */ examinees = new Map();
+  const libelleDe = (/** @type {any} */ u) => (Object.hasOwn(libelles, u.id) && typeof libelles[u.id] === 'string' ? libelles[u.id] : null);
 
-  /** motif de refus commun aux deux choix */
-  const commun = (/** @type {any} */ u, /** @type {any} */ d, /** @type {string} */ datePayee) => {
+  // contrôles qui ne dépendent que de la ligne : les mêmes pour le juge et pour l'examen
+  const nonTranchable = (/** @type {any} */ u) => {
     if (e.doubles.has(String(u.id).replace(/#\d+$/, ''))) return 'ligne-inconnue';
     if (u.montant > 0) return 'recette';
     if (u.statut === 'piece-reliee' || u.statut === 'hors-lmnp') return 'papier-retrouve';
-    if (u.statut !== 'piece-attendue') return 'sans-objet';
-    const lib = Object.hasOwn(libelles, u.id) ? libelles[u.id] : undefined;
-    if (typeof lib !== 'string' || d.libelle !== lib || d.compte !== u.compte || d.date !== u.date || d.montant !== u.montant || (d.date_achat ?? null) !== (u.date_achat ?? null)) return 'ligne-changee';
+    return u.statut !== 'piece-attendue' ? 'sans-objet' : null;
+  };
+  const douteux = (/** @type {any} */ u, /** @type {string} */ datePayee) => {
     if (!/#0$/.test(String(u.id))) { // part de carte : comptée à sa date d'achat
       if (!dateOk(u.date_achat) || u.date_achat > datePayee) return 'date-achat-illisible';
       if (u.date_achat < `${an}-01-01`) return 'autre-annee';
@@ -68,6 +72,30 @@ export function jugeDecisions(e) {
     if (credits.some((c) => c.montant === -u.montant && jours(date, c.date) >= 0 && jours(date, c.date) <= delai)) return 'remboursement-possible';
     return null;
   };
+  const partPrivee = (/** @type {any[]} */ noms) => !e.quotes || noms.some((n) => /** @type {Set<string>} */ (e.quotes).has(net(n)));
+  const contraire = (/** @type {any} */ u, /** @type {string} */ lib) => [...b.regles_refusees, ...cfg.comptes_pieces.regles_en_attente].includes(u.regle) || b.mots_refuses.some((/** @type {string} */ m) => mots(lib).includes(mots(m)));
+
+  /** motif de refus commun aux deux choix */
+  const commun = (/** @type {any} */ u, /** @type {any} */ d, /** @type {string} */ datePayee) => {
+    const non = nonTranchable(u), lib = libelleDe(u);
+    if (non) return non;
+    if (lib === null || d.libelle !== lib || d.compte !== u.compte || d.date !== u.date || d.montant !== u.montant || (d.date_achat ?? null) !== (u.date_achat ?? null)) return 'ligne-changee';
+    return douteux(u, datePayee);
+  };
+
+  /** refus de « compter » que la ligne impose quelle que soit la réponse, dans l'ordre du juge */
+  const refusConnu = (/** @type {any} */ u) => {
+    const bien = e.biens && u.bien ? e.biens.get(net(u.bien)) : undefined;
+    if (!e.biens || (u.bien && !bien)) return 'logement-a-dire';
+    if (partPrivee(bien ? [u.bien, bien] : [])) return 'part-privee';
+    if (contraire(u, String(libelleDe(u)))) return 'nature-contraire';
+    return e.deja.has(-u.montant) ? 'deja-en-charge-possible' : null;
+  };
+  /** examen d'un débit « pièce attendue », tranché ou non : ce que l'écran peut proposer */
+  const examiner = (/** @type {any} */ u, /** @type {string} */ datePayee) => {
+    const ligne = String(u.id), code = nonTranchable(u) || (libelleDe(u) === null ? 'libelle-absent' : douteux(u, datePayee));
+    examinees.set(ligne, { ligne, code, refus_compter: code ? null : refusConnu(u), plafond: -u.montant > plafond, tranchee: decisions.has(ligne) });
+  };
 
   /** nature choisie, ou motif de refus propre à « compter » @returns {{ code: string, nature?: undefined } | { nature: any, code?: undefined }} */
   const aCompter = (/** @type {any} */ u, /** @type {any} */ d) => {
@@ -75,10 +103,10 @@ export function jugeDecisions(e) {
     if (d.annee_charge !== an) return { code: 'autre-annee' };
     const bien = e.biens && d.bien ? e.biens.get(net(d.bien)) : undefined;
     if (!bien || (u.bien && /** @type {Map<string, string>} */ (e.biens).get(net(u.bien)) !== bien)) return { code: 'logement-a-dire' };
-    if (!e.quotes || [d.bien, bien].some((n) => /** @type {Set<string>} */ (e.quotes).has(net(n)))) return { code: 'part-privee' };
+    if (partPrivee([d.bien, bien])) return { code: 'part-privee' };
     const nature = b.natures.find((/** @type {any} */ n) => n.id === d.nature);
     if (!nature || !nature.compte) return { code: 'nature-sans-compte' };
-    if ([...b.regles_refusees, ...cfg.comptes_pieces.regles_en_attente].includes(u.regle) || b.mots_refuses.some((/** @type {string} */ m) => mots(d.libelle).includes(mots(m)))) return { code: 'nature-contraire' };
+    if (contraire(u, d.libelle)) return { code: 'nature-contraire' };
     if (nature.plafond && -u.montant > plafond) return { code: 'a-immobiliser-possible' };
     if (e.deja.has(-u.montant)) return { code: 'deja-en-charge-possible' };
     return { nature };
@@ -88,6 +116,7 @@ export function jugeDecisions(e) {
     /** contrepartie voulue par l'utilisateur, ou null (pas de décision, ou refusée) @param {any} u unité classée @param {string} datePayee date de la ligne de banque */
     contrepartie(u, datePayee) {
       const id = String(u.id), d = decisions.get(id);
+      if (b && u.statut === 'piece-attendue' && u.montant < 0) examiner(u, datePayee);
       if (!d) return null;
       vues.add(id);
       const refuser = (/** @type {string} */ code) => { refusees.push({ ligne: id, code }); return null; };
@@ -107,7 +136,41 @@ export function jugeDecisions(e) {
     /** bilan des décisions, une fois toutes les lignes écrites ; une décision sans ligne écrite est « ligne-inconnue » */
     bilan() {
       const absentes = [...decisions.keys()].filter((id) => !vues.has(id)).map((id) => ({ ligne: id, code: b ? 'ligne-inconnue' : 'reglages-absents' }));
-      return { comptees, total: comptees.reduce((s, x) => s + x.montant, 0), non_comptees: nonComptees, refusees: [...refusees, ...absentes] };
+      return { comptees, total: comptees.reduce((s, x) => s + x.montant, 0), non_comptees: nonComptees, refusees: [...refusees, ...absentes], examinees: b ? [...examinees.values()] : null, ...(b ? {} : { code: 'reglages-absents' }) };
     }
   };
+}
+
+/** ligne entière : « X » dans les écritures, « X#0 » au classement */
+const uniteDe = (/** @type {any} */ source) => String(source).replace(/#0$/, '');
+
+/**
+ * Débits du compte d'attente par cause, chaque jambe une fois : dépense examinée, achat annulé (soldé par son crédit), ou autre avec sa
+ * raison. null si la somme n'est pas le débit de la balance : jamais un chiffre faux.
+ * @param {{ ecritures: any[], balance: Record<string, any>, compte: string, examinees: any[] | null }} e
+ */
+export function attenteParCause({ ecritures, balance, compte, examinees }) {
+  const vues = new Set((examinees || []).map((x) => uniteDe(x.ligne))), examinee = { nombre: 0, total: 0 }, annulee = { nombre: 0, total: 0 };
+  const autre = { nombre: 0, total: 0, raisons: /** @type {Record<string, number>} */ ({}) };
+  for (const x of ecritures) for (const y of x.lignes) if (y.compte === compte && y.debit > 0) {
+    const c = vues.has(uniteDe(x.source)) ? examinee : y.statut === 'reliee' && !y.raison ? annulee : autre;
+    c.nombre++; c.total += y.debit;
+    if (c === autre) { const r = String(y.raison || 'sans-raison'); autre.raisons[r] = (autre.raisons[r] || 0) + 1; }
+  }
+  return examinee.total + annulee.total + autre.total === (balance[compte] ? balance[compte].debit : 0) ? { examinee, annulee, autre } : null;
+}
+
+/**
+ * Charges (classe 6, débit moins crédit, centimes) : prouvées (« prouve » ou « reliee »), sans justificatif (validées par l'utilisateur), encore
+ * à prouver (tout le reste, dotations, intérêts et gérants compris). null si le total du juge, la balance ou un statut ne s'accordent pas.
+ * @param {{ ecritures: any[], balance: Record<string, any>, comptees: { source: string }[], total: number }} e
+ */
+export function chargesParStatut({ ecritures, balance, comptees, total }) {
+  const choisies = new Set(comptees.map((x) => uniteDe(x.source))), r = { prouve: 0, sans_justificatif: 0, a_prouver: 0 };
+  for (const x of ecritures) for (const y of x.lignes) if (/^6/.test(String(y.compte))) {
+    if (!['prouve', 'reliee', 'a-prouver'].includes(y.statut)) return null;
+    r[y.statut !== 'a-prouver' ? 'prouve' : choisies.has(uniteDe(x.source)) ? 'sans_justificatif' : 'a_prouver'] += y.debit - y.credit;
+  }
+  const classe6 = Object.entries(balance).reduce((s, [c, b]) => s + (/^6/.test(c) ? b.solde : 0), 0);
+  return r.sans_justificatif === total && r.prouve + r.sans_justificatif + r.a_prouver === classe6 ? { ...r, total: classe6 } : null;
 }

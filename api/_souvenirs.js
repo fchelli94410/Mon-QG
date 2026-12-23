@@ -124,9 +124,9 @@ const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.me
 // Au plus DE_FRONT recherches à la fois par serveur, les autres attendent leur tour ; sans réponse à 20 s, la place est rendue.
 const DE_FRONT = 2, attendent = /** @type {(() => void)[]} */ ([]);
 let enCours = 0;
-async function rechercheBase(body) {
+/** @param {any} body @param {AbortSignal} [arret] déjà arrêtée quand son tour vient : ne part pas */ export async function rechercheBase(body, arret) {
   if (enCours >= DE_FRONT) await new Promise((ok) => attendent.push(() => ok(null))); else enCours++;
-  try { return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.timeout(20000) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
+  try { arret?.throwIfAborted(); return await sb('rpc/qg_chercher', { method: 'POST', body, signal: AbortSignal.any([AbortSignal.timeout(20000), ...(arret ? [arret] : [])]) }); } finally { const suivante = attendent.shift(); if (suivante) suivante(); else enCours--; }
 }
 /** @param {any} question @param {{ sources?: string[], depuis?: string, jusqua?: string, limite?: number }} [opts] */ export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));

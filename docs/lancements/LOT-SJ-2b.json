@@ -1,0 +1,135 @@
+{
+  "lot": "SJ-2b",
+  "demande": [
+    "Franck, 23/12/2026 : « il faut pouvoir avancer » quand un justificatif est introuvable ; oui écrit le même jour aux 4 écrans",
+    "Avant de proposer « Valider sans justificatif », l'écran montre la recherche effectuée : le résultat final doit être en base",
+    "Ce lot : le robot « Classement » range ce résultat ; aucune route d'écran, aucun chiffre changé"
+  ],
+  "existant": "etapePieces (compta/preuves/pieces-classement.mjs) fouille les mails de chaque ligne sans pièce rangée (r.sansPiece), lit les pièces jointes, puis tient le résultat final { complet, avecMontant } dans la Map « mails », en mémoire seulement. La base ne garde que la fouille d'avant la lecture des pièces jointes (cache-robot:fouille:<empreinte de la ligne>). « presents » (montant écrit dans un document au nom sans date) et « dossiersComplets » ne sont pas rangés non plus. Modèles : op cacherobot (schéma fermé), op piecesrobot, porteEcriture. Vérifié : aucune clé qg_etat ne porte déjà ce résultat",
+  "methode": "1) Module pur compta/preuves/recherche-papier.js, partagé robot et serveur : construireRecherche({ attendues, verdicts, mails, dossiersComplets, pagesBlanches, requetes }) → { v, requetes, dossiers, pages_blanches, lignes }. lignes = TOUTES les lignes « pièce » du passage, une fois chacune : { id, ligne, etat, complet, close, avec }. ligne = cleFouille (empreinte id, date, montant, libellé coupé à 500 caractères comme base-banque ; la clé de la mémoire du robot ne change pas). etat = le mot du juge des pièces déjà calculé (jp.verdicts), jamais recalculé : la raison, ou la règle si « reliee » (listes fermées de config/pieces-juge.json ; elles disent déjà montant-seul, plusieurs-biens, nom-non-date, montant-dans-un-mail, mails-non-finis, aucune-piece). complet et avec = résultat final de la fouille des mails de la ligne, pièces jointes lues ; ligne non fouillée ou sans réponse : complet false, avec 0. avec > 0 = montant trouvé, jamais un nombre exact de mails, et complet ne compte alors plus (il est faux quand le montant est dans une pièce jointe). close = le jour (Paris) de la fouille est après le dernier jour de la fenêtre des mails (requetesMails.au) ; faux si non fouillée : un mail peut encore arriver. dossiers = dossiersComplets ET pagesBlanches = 0 ; pages_blanches = booléen. Aucun libellé, montant, adresse, nom de document ni objet de mail. controlerRecherche(v) : schéma fermé, etat dans les listes fermées, identifiant au motif strict compte|empreinte de relevé|rang#part (200 caractères au plus), identifiants uniques, bornes, 5 000 lignes au plus ; aucune-piece sans complet vrai, avec 0 et dossiers vrai = refusé.\n2) etapePieces appelle op=recherchepapier à la fin, après le jugement (jp), seulement si la liste des pièces des biens est disponible. Elle refait l'appel, 3 fois au plus, sur toute réponse non ok, sauf code « schema » ou « sauvegarde » et 403 ; chaque essai est borné par « course », avec 3 s puis 6 s d'attente (délai réglable dans les tests). Elle rend recherche: { ok, code } ; code en liste fermée (schema, sauvegarde, refuse, ecriture, muet) ; jamais d'exception.\n3) Op POST recherchepapier de api/compta.js, placée avant jetonServeur (une panne OneDrive ne la bloque pas), réservée au robot « Classement » (ACCES_COMPTA et garde de l'op) : { an, resultat } ; an = entier 2000 à 2100 ; controlerRecherche ; porteEcriture ; une seule clé par an, recherche-papier:<an> = { ...resultat, le } (heure du serveur), remplacée à chaque passage, relue après écriture et comparée en JSON à clés triées (la base peut réordonner les clés). L'op attrape ses erreurs et rend seulement { ok: false, code } ; sauvegarde trop vieille = code sauvegarde, sauvegarde impossible à vérifier = code ecriture (réessayé). Réponse en comptes et codes ; aucun identifiant ni empreinte renvoyé ni journalisé.\n4) classement.mjs lit ep.recherche et compte UN écart bloquant, en mots fixes, si le rangement a échoué. Liste des pièces indisponible : recherche absente, pas de deuxième écart.\n5) Taille : environ 220 octets par ligne ; à 1 300 lignes au plus par an, moins de 300 Ko, une clé par an remplacée chaque nuit ; relue une fois après l'écriture.\nLaissé à SJ-2c : comparer l'empreinte de la ligne, exiger un résultat récent et une fenêtre close (ou prévenir), choisir ce que chaque etat permet.",
+  "preuve_de_fin": "Un test par cas, écrit avant le code ; etapePieces rejouée sur les faux serveurs des tests existants, complétés avec la vraie op : verdicts, comptes et lignes de journal identiques à avant, plus une ligne. Après la mise en ligne et un passage de nuit, sans rien lancer ni écrire à la main : recherche-papier:2025 existe, nombre de lignes = lignes « pièce » du juge écrites au journal du robot, aucun écart nouveau",
+  "cas_reels": [
+    {
+      "cas": "Ligne sans pièce, fouille finie, aucun mail au montant, tous les documents lus",
+      "attendu": "etat aucune-piece, complet true, avec 0, dossiers true",
+      "piege": false
+    },
+    {
+      "cas": "Le montant n'est écrit que dans une pièce jointe d'un mail, lue après la fouille",
+      "attendu": "avec 1, complet false, etat montant-dans-un-mail : le résultat final est rangé, pas celui de la fouille",
+      "piege": true
+    },
+    {
+      "cas": "Pièce jointe illisible ou injoignable, sans autre mail au montant",
+      "attendu": "complet false, etat mails-non-finis",
+      "piege": true
+    },
+    {
+      "cas": "Fouille coupée par le temps, reprises épuisées, ou appel en erreur deux fois",
+      "attendu": "complet false, avec 0, ligne présente",
+      "piege": true
+    },
+    {
+      "cas": "Montant écrit dans un document rangé au nom sans date",
+      "attendu": "etat nom-non-date",
+      "piege": true
+    },
+    {
+      "cas": "Une partie des dossiers illisible, mails de la ligne finis",
+      "attendu": "dossiers false, etat pieces-non-toutes-lues, mais complet true gardé pour la ligne",
+      "piege": true
+    },
+    {
+      "cas": "Une pièce rangée à page blanche",
+      "attendu": "dossiers false, pages_blanches true, etat pages-blanches",
+      "piege": true
+    },
+    {
+      "cas": "Même montant dans une pièce sans mot commun, ou pièces de plusieurs biens : ligne jamais fouillée dans les mails",
+      "attendu": "présente, etat montant-seul ou plusieurs-biens, complet false, avec 0",
+      "piege": true
+    },
+    {
+      "cas": "Ligne reliée à une facture depuis la veille",
+      "attendu": "présente, etat = la règle de lien ; l'ancien résultat est remplacé en entier",
+      "piege": true
+    },
+    {
+      "cas": "Part d'un paiement de carte détaillé et ligne entière",
+      "attendu": "identifiants #1, #2… et #0 distincts, comme dans attendues",
+      "piege": true
+    },
+    {
+      "cas": "Ligne dont la banque ne donne pas l'empreinte du relevé (nom de fichier à la place)",
+      "attendu": "jamais écrite : envoi refusé, code schema, écart du robot",
+      "piege": true
+    },
+    {
+      "cas": "Aucune ligne « pièce » dans l'année",
+      "attendu": "lignes vide, rangé quand même avec sa date",
+      "piege": true
+    },
+    {
+      "cas": "2026 jugé un jour pendant que 2025 l'est encore",
+      "attendu": "une clé par an, aucune ne touche l'autre",
+      "piege": true
+    },
+    {
+      "cas": "Appel par un autre robot ou un autre workflow",
+      "attendu": "403, rien d'écrit",
+      "piege": true
+    },
+    {
+      "cas": "Même envoi rejoué après une coupure du réseau",
+      "attendu": "même contenu, aucune ligne en double",
+      "piege": true
+    },
+    {
+      "cas": "La base rend les clés dans un autre ordre",
+      "attendu": "relecture égale : pas d'écart",
+      "piege": true
+    },
+    {
+      "cas": "Dépense récente : un mail peut encore arriver dans la fenêtre de recherche",
+      "attendu": "close false, même si complet est vrai",
+      "piege": true
+    },
+    {
+      "cas": "Libellé de banque de plus de 500 caractères",
+      "attendu": "empreinte faite sur les 500 premiers, celle que l'écran pourra refaire depuis la base",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Le serveur refuse tout envoi hors schéma (champ inconnu, doublon, borne, mot hors liste) et n'écrit rien ; réponse du serveur illisible (500, 503, 504) : 3 essais, puis un écart du robot ; l'ancien résultat reste avec son ancienne date",
+    "service_sature": "Serveur ou base muet : chaque essai borné, 3 au plus, puis code muet et un écart ; jamais « rangé » sans relecture égale",
+    "donnee_absente": "Liste des pièces des biens indisponible : rien n'est envoyé, l'écart existant le dit ; version des requêtes absente : code schema ; sauvegarde de la base de plus de 26 h ou jamais faite : rien d'écrit, code sauvegarde, un écart sans nouvel essai"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a430d54509c89fbca (premier avis « non », aucun grave, 4 moyens corrigés) et a39b216d595c26d48 (avis final)",
+    "verdict": "pro",
+    "avis": "Les demandes du premier avis sont réglées : page blanche, toutes les lignes « pièce » rangées, nouveaux essais sur les erreurs du serveur, comparaison à clés triées, op avant le jeton OneDrive, un seul écart, identifiant strict. Aucun grave ni moyen. Huit points faibles intégrés dans cette fiche : fenêtre close, libellé à 500 caractères, attente entre essais, code de la sauvegarde illisible, erreurs sans message brut, sens de complet, cohérence de aucune-piece, liste figée des ops dans le test des accès."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "SJ-1 en recette et SJ-2a codé et relu « pro » ; ce lot ne dépend d'aucun des deux pour ses chiffres, seulement de l'ordre de la branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "git log des branches distantes du 23/12 : pieces-classement.mjs, compta.js, _compta_acces.js sans lot en cours connu ; branches regardées de nouveau avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Le robot tient déjà ces données en mémoire ; tests sur des mails et des lignes inventés ; aucun accès de plus à Outlook ou OneDrive"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Changer un verdict : envoi après les calculs, comparaison avant/après ; base pleine : une clé par an remplacée ; donnée privée : empreintes et nombres seulement ; robot rouge à tort : trois essais avant l'ÉCART"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; la clé recherche-papier:<an> n'est lue par aucun calcul de ce lot"
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+ "lot": "A22d",
+ "objet": "Raison de chaque case à prouver calculée depuis la nature de ses écritures",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a9803f90ca493104d",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "e82a205f728f76ce5729c9a5886d389d05e68264",
+ "relu": "6e81fc6499713f225e308ab0bf56f80080902503",
+ "rapport": "docs/lots/LOT-A22d-relecture.md",
+ "rapport_sha256": "e69f2935369f707a835debf397b72ae13cfb0d5c124c59db82e7cc1246bca912",
+ "regles_comptables": "aucune : seule la raison écrite des cases non prouvées change ; aucun montant ni calcul",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 22, deux refus : une raison était encore fausse (terrain apporté dit « acheté »). Demande du coordinateur du 23/12 : tableau des 58 cases à montant jugé avant le code, puis raison calculée depuis les écritures de la case (apport, à-nouveau, achat, amortissement), pas une phrase par défaut, avec un test par type d'écriture",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-1 » ; tests/compta-lotA22d.test.js, test « A22d-3 » ; tests/compta-lotA22d.test.js, test « A22d-4 » ; tests/compta-lotA22d.test.js, test « A22d-5 » ; tests/compta-lotA22d.test.js, test « A22d-7 » ; tests/compta-lotA22d.test.js, test « A22d-8 » ; tests/compta-lotA22d.test.js, test « A22d-9 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Bien entré au bilan : même écriture (journal + numéro) avec débit d'un terrain (211) et d'une autre immobilisation, crédit du compte de l'exploitant ou d'un associé (2033-C 422, 432, 452 ; 2033-A 028)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-1 »"
+   },
+   {
+    "cas": "Bien apporté sans terrain dans la même écriture, ou terrain dans une autre écriture",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-2 »"
+   },
+   {
+    "cas": "Prêt hors du bilan dont des intérêts sont passés en charges (156, 195, 294)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-11 »"
+   },
+   {
+    "cas": "Raison héritée qui commence par « QUESTION POUR » et un prénom",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-12 »"
+   },
+   {
+    "cas": "Une seule écriture de charge réunit plusieurs achats aussi immobilisés (même bien, somme égale au centime, 62 jours au plus)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-13 »"
+   },
+   {
+    "cas": "Achats de l'exercice (2033-C 452 en partie, 472 ; 2033-A 028)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-3 »"
+   },
+   {
+    "cas": "Détail des achats lu dans fin_lmnp.acquisitions",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-13 »"
+   },
+   {
+    "cas": "Amortissements (2033-A 030 ; 2033-C 522, 542, 562)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-5 »"
+   },
+   {
+    "cas": "Colonne début de la 2033-C (420, 430, 450, 470, 520, 540, 560)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-4 »"
+   },
+   {
+    "cas": "Totaux de la colonne début (490, 570)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-6 »"
+   },
+   {
+    "cas": "Emprunts (2033-A 156) contrôlés prêt par prêt",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-11 »"
+   },
+   {
+    "cas": "Dettes à plus d'un an (2033-A 195)",
+    "fait": true,
+    "preuve": "tests/compta-lotA27c.test.js, test « 27c : case 195 de la liasse » ; compta/preuves/liasse-entiere.js, bloc k === '195'"
+   },
+   {
+    "cas": "Factures non parvenues (408, case 166)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-7 » ; tests/compta-lotA22d.test.js, test « A22d-14 »"
+   },
+   {
+    "cas": "Compte de l'exploitant (108, case 120)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-8 »"
+   },
+   {
+    "cas": "Dotations (2033-B 254)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-14 »"
+   },
+   {
+    "cas": "Impôts et taxes (2033-B 244)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-14 » ; tests/compta-lotA22d.test.js, test « A22d-17 »"
+   },
+   {
+    "cas": "Recettes, charges, intérêts (2033-B 218, 242, 294)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-12 »"
+   },
+   {
+    "cas": "Limite de l'article 39 C (318, 39C-C, 39C-D, 39C-G, 39C-H)",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-14 »"
+   },
+   {
+    "cas": "État 39 C, cases 39C-A et 39C-B",
+    "fait": true,
+    "preuve": "compta/preuves/liasse-entiere.js, table st39 (lignes A et B) ; tests/compta-lotA22d.test.js, test « A22d-16 »"
+   },
+   {
+    "cas": "Sortie (crédit d'immobilisation avec 28, 67, tiers ou exploitant), virement (d'une immobilisation à une autre), correction d'un 28",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-9 » ; tests/compta-lotA22d.test.js, test « A22d-5 »"
+   },
+   {
+    "cas": "Écriture sans numéro, ou nature inconnue",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-10 »"
+   },
+   {
+    "cas": "Toutes les cases : montants, statut, statut_detail, ordre, nombre, compteurs",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-16 »"
+   },
+   {
+    "cas": "Cases à 0, totaux déjà justes, 2033-D, 2031, sociétés à l'IS",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-16 »"
+   },
+   {
+    "cas": "Autre exercice, autre propriétaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA22d.test.js, test « A22d-16 »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA22d.test.js, test « A22d-10 »",
+   "service_sature": "aucune lecture nouvelle : tests/compta-lotA22d.test.js, test « A22d-16 »",
+   "donnee_absente": "tests/compta-lotA22d.test.js, test « A22d-15 »"
+  },
+  "tests": "73 tests du lot et des lots voisins sur 73 ; types et style : 0 erreur ; suite complète relancée après fusion de la recette, et par la recette",
+  "retour_arriere": "git revert du lot ; tout est recalculé à chaque passage de Classement",
+  "controle_en_ligne": "Après « Classement » : les 58 raisons comparées au tableau jugé ; montants et statuts identiques ; juge neuf sur l'étape 22"
+ }
+}
