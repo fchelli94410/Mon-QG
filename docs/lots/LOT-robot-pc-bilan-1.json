@@ -1,0 +1,146 @@
+{
+  "lot": "robot-pc-bilan-1",
+  "objet": "robot du PC : factures Free lues à leur adresse ; code de fin de la nuit vrai",
+  "auteur": "Claude Opus (fil du PC, documents 2025)",
+  "relecteur": "agent indépendant (sonnet), relecture 2",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "91e8087e1c70552bd3f1d7035c15dd7e3a1f8cee",
+  "relu": "479804e1013dd4915eef7154f7a982a2eb5ac1a4",
+  "rapport": "docs/lots/LOT-robot-pc-bilan-1-relecture.md",
+  "rapport_sha256": "7f03580be49cadbdbadf3eec9010d4fa5d7c9f0162b6e24f562113f6e1359051",
+  "fin": {
+    "points": [
+      {
+        "demande": "Audit PC-2 (moyen) : le robot du PC prend les factures Free, et le code de fin de Windows dit la vérité quand une étape ou un site est en panne",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : adresse lue sans clic » ; tests/robot-pc-bilan.test.js : « lancer-ranger.bat lancé pour de vrai » ; pas encore vu sur le vrai site Free (aucun mois manquant)"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Free : lien « Télécharger » vers facture_pdf.pl, session dans l'adresse",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : adresse lue sans clic »"
+      },
+      {
+        "cas": "Free : la même facture au passage suivant, avec une autre session dans l'adresse",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : adresse lue sans clic »"
+      },
+      {
+        "cas": "Free : lien permis dont l'adresse n'a pas de numéro de facture",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection »"
+      },
+      {
+        "cas": "Free : deux contrats ou un avoir le même mois et du même montant",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : même mois et même montant »"
+      },
+      {
+        "cas": "Free : factures du 08/12 absentes de la mémoire du robot, reprises une fois",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : mois déjà rangé » : mois déjà rangé jamais relu, donc aucune reprise"
+      },
+      {
+        "cas": "Free : une facture ratée à côté d'une facture prise",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection » ; un mois manquant raté met le site en erreur"
+      },
+      {
+        "cas": "Free : l'adresse répond une page de connexion ou une erreur au lieu d'un PDF",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection »"
+      },
+      {
+        "cas": "Free : lien de facture qui pointe vers un autre domaine que free.fr",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection »"
+      },
+      {
+        "cas": "Free : l'adresse renvoie vers une autre adresse (redirection)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection »"
+      },
+      {
+        "cas": "Free : tous les mois finis de l'année déjà rangés dans OneDrive",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « fouille : box Free rangée » ; inventaire réel : aucun mois manquant"
+      },
+      {
+        "cas": "Autres sites (Orange, OpenAI, Airbnb, Cleerz) : même façon de prendre qu'avant",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « fiche : lienDirect lisible » : seul Free a ce champ ; tests/telecharger.test.js inchangé et passé"
+      },
+      {
+        "cas": "Fiche d'un site avec un motif d'adresse illisible ou contenant un mot interdit (payer, résilier)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « fiche : lienDirect lisible »"
+      },
+      {
+        "cas": "Adresse relative avec une session au journal (« ./home.pl?id=…&idt=… », « suivi.pl?id=… »)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « journal : requête des adresses relatives effacée »"
+      },
+      {
+        "cas": "Adresse réduite à sa requête (« ?id=…&idt=… ») au journal",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « journal : requête des adresses relatives effacée »"
+      },
+      {
+        "cas": "Texte normal au journal avec un point d'interrogation (« mot de passe refusé ? (le ranger…) »)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « journal : requête des adresses relatives effacée »"
+      },
+      {
+        "cas": "Nuit normale : toutes les étapes finissent bien, sites en pause, sans mot de passe ou à faire par Franck",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « panne d’un site » ; tests/robot-pc-bilan.test.js : « lancer-ranger.bat lancé pour de vrai »"
+      },
+      {
+        "cas": "Un site du tour ou du passage en panne : erreur, lien ou liste introuvable, page à régler",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « panne d’un site »"
+      },
+      {
+        "cas": "Une étape plante (lecture d'Outlook, rangement, import)",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « lancer-ranger.bat lancé pour de vrai »"
+      },
+      {
+        "cas": "Import des mots de passe raté, ou Outlook qui ne répond pas",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « panne d’un site » : codes de coffre.mjs et pj-outlook.ps1"
+      },
+      {
+        "cas": "Outlook ouvert sans aucun mail récent avec pièce jointe",
+        "fait": true,
+        "preuve": "pc/pj-outlook.ps1 : code 1 seulement si Outlook ne répond pas ; tests/robot-pc-bilan.test.js : « panne d’un site »"
+      },
+      {
+        "cas": "Installation de Playwright faite ou ratée la première nuit",
+        "fait": true,
+        "preuve": "tests/robot-pc-bilan.test.js : « lancer-ranger.bat : chaque commande entre guillemets » : étape « installation », même contrôle que les autres"
+      },
+      {
+        "cas": "Veilleur : tour lancé par un ordre, une étape en 1",
+        "fait": true,
+        "preuve": "pc/veilleur.bat pas modifié ; tests/journal-cause.test.js passé"
+      },
+      {
+        "cas": "Crédit Agricole perso et Chelsy : espace suivant pas ouvert (« Autres comptes »)",
+        "fait": true,
+        "preuve": "hors du lot, dit dans le rapport ; tests/robot-pc-bilan.test.js : « panne d’un site » : « page à régler » donne 1"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection »",
+      "service_sature": "tests/robot-pc-bilan.test.js : « Free : page de connexion, redirection », site muet : les autres factures continuent",
+      "donnee_absente": "tests/robot-pc-bilan.test.js : « Free : mois déjà rangé », inventaire illisible : rien pris et erreur"
+    },
+    "tests": "7246 tests lancés sur le PC : aucun échec de plus que la version de départ (105 échecs propres à Windows, sans rapport avec le lot) ; 3 fichiers de tests d'écran pas lancés sur le PC ; tests/robot-pc-bilan.test.js : 10 sur 10, dont le .bat réellement lancé (ce test est sauté hors de Windows, donc sur la recette GitHub)",
+    "retour_arriere": "retirer les commits du lot : l'ancienne prise et l'ancien code de fin reviennent, aucune donnée changée",
+    "controle_en_ligne": "nuit suivante : dernière ligne « Nuit finie » du journal comparée au code de la tâche Windows ; première facture Free prise au premier mois manquant"
+  }
+}
