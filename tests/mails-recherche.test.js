@@ -491,3 +491,16 @@ test('copie lente : Outlook a trouvé = les textes sont lus quand même, dite no
   const r = await D.mailsOutlook('jeton', 'bail', { sources: MAILS, limite: 5, finA: fin, copie: new Promise(() => {}) });
   assert.ok(Date.now() < fin - 2000); assert.equal(r.lignes[0].id, 'mail:' + m.id); assert.match(r.lignes[0].extrait, /au milieu/); assert.deepEqual(r.notes, ['copie non recoupée']); assert.equal(r.complet, false);
 });
+
+test('lien : jumeau non montré ou non lu compté quand même ; sans objet = aucun lien ; vieux texte coupé court ; trop de lignes = non lus ; avertissement jamais perdu', async () => {
+  const a = mail({ objet: 'Bail', conv: 'c1', quand: il(4) }), b = mail({ objet: 'Bail', conv: 'c1', quand: il(4) }); double(a, { fiche_id: 'F1' });
+  assert.deepEqual(fiches(await X.chercherDirect('bail', { sources: MAILS, limite: 1 })), [null]);
+  W.mails.find((x) => x.m === a).pieces.push('a.pdf'); W.copie[0].meta.pieces_jointes = ['a.pdf']; assert.deepEqual(fiches(await trouver()).sort(), [null, null]);
+  W.panne = ({ chemin }) => (chemin.endsWith(a.id) ? rep({}, 500) : null); W.copie[0].meta.pieces_jointes = undefined; assert.deepEqual(fiches(await trouver()), [null, null]); W.panne = null;
+  W.mails = []; W.copie = []; const s = mail({ texte: 'bail', conv: 'c2' }); s.subject = ''; double(s, { fiche_id: 'F1' }); assert.deepEqual(fiches(await trouver()), [null]);
+  W.mails = []; W.copie = []; const v = mail({ objet: 'Bail', texte: 'mot '.repeat(500), quand: il(1300) }), l = double(v, { fiche_id: 'F1' }); l.texte = S.ligneMail(v, DOSSIERS).texte.slice(0, 400) + '…'; assert.deepEqual(fiches(await trouver()), ['F1']);
+  for (let i = 0; i < 201; i++) double(v, { fiche_id: 'F1' }); const r = await trouver(); assert.deepEqual(fiches(r), [null]); assert.match(r.avertissement, /liens avec les dossiers non lus/);
+  W.copie = [l, copier({ ...v, id: 'AAMk-ancien-000000000002', subject: 'Parti' })]; W.basePanne = (u) => /or=\(id\.in/.test(u);
+  assert.match((await X.lireDirect(l.id)).avertissement, /^absent d’Outlook.*lien avec le dossier non lu/); assert.match((await X.lireDirect(W.copie[1].id)).avertissement, /^non retrouvé.*lien avec le dossier non lu/);
+  W.panne = () => rep({}, 500); assert.match((await X.lireDirect(l.id)).avertissement, /^copie de l’appli.*lien avec le dossier non lu/);
+});
