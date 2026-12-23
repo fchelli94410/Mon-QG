@@ -887,5 +887,54 @@
       "ligne-sans-achat": "ligne du tableau entrée dans l'exercice, sans achat au grand livre",
       "achat-sans-ligne": "achat au grand livre sans ligne au tableau (terrain à part)"
     }
+  },
+  "limite_39c": {
+    "version": "limite-39c-1",
+    "regle": "Lot A59 (action 59 ; choix lmnp-limite-39c, config/decisions-compta.json) : limite de déduction des amortissements et amortissements reportés, calculés deux fois par la même fonction (api/_lmnp_calculs.js › fiscalite) : limite du dépôt (résultat avant amortissements) et limite du texte (loyers moins charges des biens). Aucune case déposée n'est remplacée ; tout reste « à prouver » : la base est le FEC du cabinet.",
+    "comptes": {
+      "loyers": ["704", "705", "706", "707", "708", "709"],
+      "loyers_a_confirmer": ["708"],
+      "dotations": ["6811", "6812"],
+      "exceptionnels": ["6871", "6872"],
+      "impot_benefices": ["695", "696", "697", "698", "699"],
+      "immobilisations": ["20", "21", "22", "23"],
+      "charges_a_trancher": ["6351"],
+      "charges_a_trancher_source": "635100 : cotisation foncière des entreprises (config/plan-comptable-lmnp.json) ; aucun paragraphe lu du BOI-BIC-AMT-20-40-10-20 ne la cite : retranchée, montant listé"
+    },
+    "frais_activite": {
+      "2025": [
+        {
+          "compte": "622600",
+          "fec_jeu": "jeu:fec:2025:7a438e9fbf326b2b4f991884d407028e9dfca5d9d896bf82e3b103852a71e411",
+          "lignes": 4,
+          "source": "compte lu ligne par ligne le 23/12/2026 : extourne de la provision du bilan de l'an dernier, facture de l'expert-comptable qui la solde au centime (2 lignes), provision du bilan de l'exercice ; frais de comptabilité, BOI-BIC-AMT-20-40-10-20 § 70"
+        }
+      ]
+    },
+    "frais_activite_note": "par exercice : [{ compte (exact), fec_jeu (empreinte du FEC rangé), lignes (nombre de lignes du compte), source }] ; appliqué seulement si l'empreinte et le nombre de lignes sont les mêmes ; jamais reconnu par un libellé ni par un montant",
+    "causes": {
+      "frais-activite": "frais liés à l'activité et non au bien (§ 70) : retranchés au dépôt, pas selon le texte",
+      "produits-hors-loyers": "produits hors des comptes 704 à 709 : comptés dans la limite du dépôt, pas selon le texte tant que leur nature n'est pas prouvée"
+    },
+    "raisons": {
+      "base-a-prouver": "loyers, charges et dotations lus sur le FEC du cabinet : comparaison, pas une preuve (actions 26 et 28)",
+      "fec-absent": "FEC de l'exercice absent ou vide",
+      "fec-sans-resultat": "FEC sans aucune écriture de charge ou de produit de l'exercice",
+      "fec-ligne-illisible": "au moins une ligne du FEC sans journal, compte, date ou montant lisible : aucun calcul",
+      "dotation-crediteur": "dotations aux amortissements de l'exercice en solde créditeur : aucun calcul",
+      "sortie-possible": "crédit d'une immobilisation, ou mouvement sur un compte de cession : sortie possible d'un bien, calcul du texte refusé",
+      "amortissement-exceptionnel": "amortissement exceptionnel ou dérogatoire : calcul du texte refusé",
+      "impot-benefices": "impôt sur les bénéfices passé en charge, anormal pour une personne physique : calcul du texte refusé",
+      "report-non-lu": "ligne H de l'état 39 C de l'an dernier non lue : report jamais supposé nul",
+      "report-different": "ligne B déposée différente de la ligne H lue l'an dernier",
+      "declaration-absente": "aucun compte de frais d'activité déclaré pour cet exercice : toutes les charges sont retranchées",
+      "declaration-perimee": "déclaration de frais d'activité non appliquée : FEC ou nombre de lignes différents, ou déclaration incomplète ; compte retranché"
+    },
+    "limites": [
+      "Loyers non ventilés entre biens amortissables et non amortissables (BOI-BIC-AMT-20-40-10-20 § 50) : comme au dépôt, point non tranché pour le terrain.",
+      "Bien loué une partie de l'exercice seulement (§ 1) : non détecté par le programme.",
+      "Report non réparti par bien (§ 100) : le report de l'an dernier par bien n'est pas dans les liasses déposées ; utile seulement à une vente.",
+      "Résultat après amortissements : avant tout autre retraitement fiscal (notamment cases 316, 322, 324, 330, 342 et autres déductions de la 350)."
+    ]
   }
 }

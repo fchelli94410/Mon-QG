@@ -1,0 +1,197 @@
+{
+  "lot": "A77a",
+  "demande": [
+    "Action 77 : journal en partie double de l'appli pour la location meublée, avec le moteur commun de Chelsy, jamais un deuxième moteur",
+    "Action 77 : premier lot : chaque ligne de banque imprimée de l'exercice = une écriture équilibrée, numérotée, avec sa source",
+    "Seule la coche attend les étapes d'avant : cas, avis, code et tests sur des chiffres inventés"
+  ],
+  "existant": "compta/faits/journal.js › construireJournal (moteur commun, interface figée, inchangé) ; config/journal-entites.json (réglages LMNP dans une clé « lmnp » à côté de « entites », pour que les robots des sociétés ne rangent jamais un journal LMNP) ; jeu « classement » (compta/faits/classement.js : lignes, parts de carte #1 à #n, statut, raison) ; journal de banque compta_lignes et soldes imprimés des relevés ; config/classement.json (règles, comptes des prêts) ; fiche de cas action 77 relue « pro » le 22/12. Regardé : docs/PLAN-RECONSTRUCTION.md, base en lecture seule",
+  "preuve_de_fin": "Tests écrits avant le code, sur des chiffres inventés, un par cas ; module pur non branché, donc rien ne change en ligne ; journal équilibré, une écriture par ligne imprimée, chaque relevé refait au centime ; toute ligne non tranchée reste au compte d'attente ; le journal reste toujours « brouillon »",
+  "cas_reels": [
+    {
+      "cas": "Ligne de banque imprimée de l'exercice",
+      "attendu": "une seule écriture dans le journal de son compte : compte 512 de passage contre un seul compte ; montant et date pris au journal de banque, jamais au classement ; nombre d'écritures de banque = nombre de lignes imprimées de l'exercice moins les lignes à zéro centime, les lignes illisibles et les répétitions d'un même identifiant, toutes listées ; les achats de carte sont comptés à part"
+    },
+    {
+      "cas": "Ligne classée par une règle vers un compte du plan (loyer, charge, immobilisation)",
+      "attendu": "contrepartie = compte de la règle ; un achat d'immobilisation va au compte 218 et non en charge ; statut « à prouver » sauf verdict « reliee » unique, frais et sans montant lu par OCR seul ; verdict « perso » ou « annule » sur une ligne classée en charge ou produit = « à prouver » ; échéance de prêt et bien à quote-part non prouvée restent « à prouver » même reliés ; sous réserve du cas des dettes et créances ouvertes par les à-nouveaux"
+    },
+    {
+      "cas": "Dépense d'un bien à usage en partie privé, dont la quote-part n'est pas prouvée",
+      "attendu": "charge entière au compte de la règle à la date de banque, « à prouver », raison : part privée à retirer au 31/12 (deuxième lot) ; la clé ne touche jamais la ligne de banque ; quote-part reconnue par la règle (categorie.quotePart) ou par le bien présent dans quotesParts de config/classement.json, dépenses seulement"
+    },
+    {
+      "cas": "Opération privée, ou pièce d'une autre entité",
+      "attendu": "contrepartie 108 ; libellé neutre « Opération privée » : ni nom, ni santé, ni libellé de la banque, y compris dans la raison et la pièce ; une dépense classée « perso » par une règle sans exception est tenue pour prouvée (non déduite) ; une recette classée « perso » est prouvée seulement si la règle dit sa nature, sinon « à prouver : recette à justifier » ; pièce d'une autre entité (statut « hors-lmnp ») : dépense prouvée, recette toujours « à prouver : recette à justifier »"
+    },
+    {
+      "cas": "Virement entre deux comptes suivis",
+      "attendu": "paire = deux lignes entières (jamais une part de carte), toutes deux de type « interne », montants opposés, comptes différents, 5 jours d'écart au plus, une ligne dans une seule paire (la plus proche d'abord, puis l'identifiant) : 580 des deux côtés, prouvée par les deux relevés, solde du 580 nul"
+    },
+    {
+      "cas": "Virement interne sans l'autre côté (épargne, compte non suivi, exercice voisin)",
+      "attendu": "108, « à prouver : compte en face absent » ; jamais un 580 non nul",
+      "piege": true
+    },
+    {
+      "cas": "Virement parti, annulé, reparti, rejeté",
+      "attendu": "quatre lignes, quatre écritures, effet nul ; une paire ne se fait jamais entre deux lignes du même compte : elles restent au 108 avec leur raison",
+      "piege": true
+    },
+    {
+      "cas": "Échéance de prêt",
+      "attendu": "ligne entière au compte 164 du prêt, « à prouver » : intérêts, assurance et part privée sortis par écriture du deuxième lot depuis l'échéancier"
+    },
+    {
+      "cas": "Prêt sans compte au bilan (prêt privé)",
+      "attendu": "108, « à prouver », raison : prêt hors bilan",
+      "piege": true
+    },
+    {
+      "cas": "Versement ou débit d'un gérant ou d'une plateforme",
+      "attendu": "un compte 467 par intermédiaire, « à prouver » tant que le relevé de l'intermédiaire n'est pas lettré ; jamais un loyer au montant net"
+    },
+    {
+      "cas": "Dépense ou recette qui attend sa pièce, ou reliée à une pièce sans compte lu",
+      "attendu": "compte d'attente 471, « à prouver » avec la raison du classement"
+    },
+    {
+      "cas": "Ligne imprimée absente du classement, ou classement différent de la ligne (montant, date, parts)",
+      "attendu": "écriture quand même, au montant imprimé, contre 471, raison dite : aucune ligne perdue",
+      "piege": true
+    },
+    {
+      "cas": "Classement qui porte une ligne absente du journal de banque",
+      "attendu": "aucune écriture ; listé, raison listée au journal",
+      "piege": true
+    },
+    {
+      "cas": "Identifiant en double",
+      "attendu": "en double au classement : une seule écriture, au montant imprimé, contre 471, raison dite ; en double au journal de banque : une seule écriture si les deux lignes sont identiques, sinon aucune des deux n'est écrite, les deux sont listées et le contrôle du relevé est faux ; dans tous les cas raison listée au journal",
+      "piege": true
+    },
+    {
+      "cas": "Ligne au statut « a-prouver » du classement (exception d'une seule ligne, envoi différent des règles)",
+      "attendu": "471, raison du classement, même si une règle est connue",
+      "piege": true
+    },
+    {
+      "cas": "Deux lignes « annulee » l'une par l'autre",
+      "attendu": "471 toutes les deux, prouvées, effet nul ; si l'une manque dans l'exercice : « à prouver »",
+      "piege": true
+    },
+    {
+      "cas": "Paiement ou encaissement en N d'une dette ou créance ouverte par les à-nouveaux (classe 4, 1648, 1688)",
+      "attendu": "hors de ce lot, mis de côté : aucun lien ni extourne traité ici ; tant qu'un compte de classe 4, 1648 ou 1688 est ouvert par les à-nouveaux reçus, ou si les à-nouveaux ne sont pas fournis, toute ligne de banque ou achat de carte passé en charge, en produit ou en immobilisation (classes 2, 6 et 7) reste « à prouver », même relié, avec cette raison ; ces comptes sont listés ; un compte refusé dans les à-nouveaux compte quand même comme ouvert",
+      "piege": true
+    },
+    {
+      "cas": "Prélèvement d'une carte à débit différé, détaillé en achats",
+      "attendu": "prélèvement : 512 contre le compte d'attente de la carte ; chaque achat : son compte contre celui de la carte, à la date d'achat ; après le prélèvement la carte est soldée pour ce détail"
+    },
+    {
+      "cas": "Carte dont le prélèvement est un crédit (remboursements plus forts que les achats)",
+      "attendu": "même schéma, sens inversé ; solde nul",
+      "piege": true
+    },
+    {
+      "cas": "Achat de carte daté de l'exercice d'avant, payé dans celui-ci",
+      "attendu": "écriture au premier jour de l'exercice contre 108, « à prouver » : jamais une charge de l'exercice, la carte reste soldée",
+      "piege": true
+    },
+    {
+      "cas": "Achat sans date, ou daté après son prélèvement",
+      "attendu": "écriture à la date du prélèvement, « à prouver », raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Achats de décembre prélevés en janvier",
+      "attendu": "hors de ce lot : dit dans les raisons, raison listée au journal ; jamais supposés nuls",
+      "piege": true
+    },
+    {
+      "cas": "Soldes d'ouverture des comptes de banque",
+      "attendu": "écriture à part, journal « passage », 512 contre 108, au premier jour ; jamais dans les à-nouveaux ; un solde non fourni = aucune écriture, raison listée au journal, jamais 0 supposé ; statut prouvé quand le solde imprimé est fourni"
+    },
+    {
+      "cas": "Contrôle à chaque relevé",
+      "attendu": "solde imprimé de début + écritures des lignes du relevé = solde imprimé de fin, au centime, pour chaque relevé entier de l'exercice ; relevé à cheval sur deux exercices = « à cheval », contrôlé par le seul solde du 31/12 ; solde de fin d'un relevé = solde de début du suivant du même compte, sinon « relevé manquant ou en double », raison listée au journal ; la continuité des dates entre relevés n'est pas contrôlée ici (déjà faite à la lecture des relevés, étape 1)"
+    },
+    {
+      "cas": "Solde de chaque compte au 31/12",
+      "attendu": "512 = solde fourni au 31/12, contrôlé AVANT l'écriture de clôture : deux appels du moteur, sans clôture puis avec clôture"
+    },
+    {
+      "cas": "Clôture des 512",
+      "attendu": "au 31/12, solde de chaque 512 viré au 108, dans le bon sens même à découvert ; seulement si tous les contrôles de banque sont justes, sinon aucune clôture et la raison"
+    },
+    {
+      "cas": "Deux lignes identiques le même jour",
+      "attendu": "deux écritures : la source est l'identifiant (compte, relevé, rang)",
+      "piege": true
+    },
+    {
+      "cas": "Ligne à zéro centime",
+      "attendu": "pas d'écriture (le moteur la passerait à vide) ; comptée et listée",
+      "piege": true
+    },
+    {
+      "cas": "Montant non entier, date illisible, compte inconnu, relevé absent",
+      "attendu": "ligne listée « illisible » ; raison listée au journal ; jamais une exception",
+      "piege": true
+    },
+    {
+      "cas": "Relance sans changement, ou lignes données dans un autre ordre",
+      "attendu": "mêmes écritures, mêmes numéros, même empreinte : entrées triées avant l'appel, à-nouveaux et écritures de fin d'année compris"
+    },
+    {
+      "cas": "À-nouveaux et écritures de fin d'année",
+      "attendu": "reçus de l'appelant et passés au moteur, aucun calculé ici ; deux écritures de même source, ou un à-nouveau portant un compte 512, 580, 471 ou celui de la carte = refusés, listés, raison listée au journal"
+    },
+    {
+      "cas": "Statut du journal",
+      "attendu": "toujours « brouillon » dans ce lot, jamais « validable » : la validation viendra avec les écritures de fin d'année ; la liste des raisons est rendue : contrôles du moteur ou de banque faux, lignes illisibles ou en trop, 471, 580 ou carte non soldés, lignes « à prouver », à-nouveaux ou écritures de fin d'année non fournis, achats de carte de décembre non lus, opérations hors des comptes suivis non lues"
+    },
+    {
+      "cas": "Autre exercice, autres comptes suivis",
+      "attendu": "année et comptes en paramètre ou en config ; aucun nom, montant ni année dans le code"
+    },
+    {
+      "cas": "Exercice sans aucune ligne",
+      "attendu": "aucune écriture, « brouillon », raison dite",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne illisible listée, jamais ignorée en silence ; raison listée au journal, toujours « brouillon »",
+    "service_sature": "Fonction pure, aucun service ; une panne rend { erreur } à part",
+    "donnee_absente": "Classement absent : toutes les lignes au 471 ; soldes ou relevés absents : contrôle « non fourni », raison listée au journal, toujours « brouillon »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a42cfc471de192c31, a862360e343b601c0 et a51fb8c0377fc4904",
+    "verdict": "pro",
+    "avis": "Règle : « pro » (deux derniers relecteurs). Fiche : trois « non » successifs avant tout code, chacun levé par une phrase dictée : dettes et créances ouvertes par les à-nouveaux mises de côté (tout reste « à prouver »), journal toujours « brouillon ». Dernier avis : « avec la phrase du GRAVE reprise telle quelle et les deux alignements, mon avis passe à Fiche : pro » ; phrase et alignements repris."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Actions 26, 28 et 61 ouvertes ou finies à part : ce lot écrit les lignes connues et laisse le reste au compte d'attente ; seule la coche de l'action 77 attend ces étapes, comme demandé"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Nouveau fichier compta/preuves/journal-lmnp.js, son test, une clé lmnp hors de « entites » dans config/journal-entites.json, une ligne d'inventaire, un choix comptable ; fils LMNP et Chelsy prévenus le 23/12 à 0 h 40 (heure de Paris) ; moteur, classement, verdicts et fin-lmnp.js non touchés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Formes des entrées lues en base en lecture seule (base-banque, jeu classement, compta_lignes) ; tests sur des données inventées de même forme"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Deuxième moteur : interdit, seul construireJournal écrit ; ligne perdue : une écriture par ligne imprimée, contrôlée ; journal pris pour définitif : « brouillon » tant qu'un point reste ; vie privée : libellé neutre ; hors lot : écritures de fin d'année, ventilation des échéances, achats de décembre prélevés en janvier, numéros figés après validation, branchement ; robot des sociétés : journalDe('LMNP') reste nul, testé ; dettes et créances des à-nouveaux : jamais une charge, un produit ni une immobilisation prouvés tant que le deuxième lot ne les solde pas"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Module non branché : git revert du lot, aucun effet en ligne ni donnée modifiée"
+    }
+  }
+}
