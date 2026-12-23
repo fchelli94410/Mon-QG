@@ -88,4 +88,5 @@ details ul{padding-left:20px;color:#3B3F47}
   .menu .on{background:#F0F1F4;color:#1A1C21;font-weight:600}
   .menu a:last-child{margin-top:auto}
   .panneau{width:100%;padding:16px 0}
+  .erreur{left:calc(260px + 20px)}
 }

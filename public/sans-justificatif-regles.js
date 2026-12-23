@@ -116,6 +116,8 @@
     }) })).filter((g) => g.lignes.length);
   }
 
+  /** refus rendus par la route avant toute écriture : les seuls où « pas enregistré » est sûr */
+  const AVANT_ECRITURE = ['sauvegarde', 'decisions-illisibles', 'occupe'];
   const CHANGEE = ['a-regarder', 'ligne-inconnue'];
   /**
    * Ce que veut dire une réponse à un envoi. « ko » : le serveur dit que rien n'est enregistré ; « incertain » : on ne sait pas.
@@ -127,12 +129,12 @@
     if (statut === 200 && objet(j) && j.ok === true) return { type: 'ok' };
     if (statut === 401) return { type: 'login', login: true, titre: 'Pas enregistré', texte: 'Reconnectez-vous à Mon QG, puis réessayez.' };
     if ((statut === 400 || statut === 409) && code) return { type: 'refus', code, ...(statut === 409 || CHANGEE.includes(code) ? { titre: 'La liste a changé', texte: statut === 409 ? etat(code) : 'Vérifiez la dépense avant de choisir de nouveau.' } : { titre: 'Choix refusé', texte: `Raison : ${raison(code)}.` }) };
-    if ([423, 500, 503].includes(statut) && code) return { type: 'ko', titre: 'Pas enregistré', texte: typeof j.message === 'string' && j.message ? j.message : 'Réessayez.' };
+    if ([423, 500, 503].includes(statut) && AVANT_ECRITURE.includes(code)) return { type: 'ko', titre: 'Pas enregistré', texte: typeof j.message === 'string' && j.message ? j.message : 'Réessayez.' };
     return { type: 'incertain', titre: 'Enregistrement non confirmé', texte: 'Le serveur n’a pas répondu clairement.' };
   }
 
   /** réponse arrivée alors qu'un autre essai du même envoi est resté sans réponse sûre : seul un « ok » lève le doute */
-  const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'Le premier envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
+  const douter = (r) => (r.type === 'ok' ? r : { type: 'incertain', titre: 'Enregistrement non confirmé', texte: r.type === 'login' ? 'Reconnectez-vous à Mon QG, puis réessayez.' : 'L’envoi a peut-être été enregistré. « Fermer » montre l’état actuel.', ...(r.type === 'login' ? { login: true } : {}) });
 
   racine.SansJustificatif = { eur, dateFr, dateCourte, pl, libelle, raison, etat, reserves, lire, file, aVerifier, recherche, sous, refusValider, questions, pret, manque, corpsChoix, corpsAnnuler, totaux, groupes, trouveDepuis, reponse, douter, RAISONS, ETATS, RESERVES };
 })(typeof window !== 'undefined' ? window : globalThis);

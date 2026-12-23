@@ -12,12 +12,12 @@
   const IC = { retour: '<path d="M15 5l-7 7 7 7"/>', oui: '<path d="M5 13l4 4L19 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>' };
   const RISQUE = 'En cas de contrôle, l’administration fiscale peut la refuser.';
 
-  /** vue : dernière réponse lue ; perimee : un choix est passé depuis ; ecran : depense, choix, fin, liste, verifier */
-  const S = { vue: /** @type {any} */ (null), perimee: false, ecran: 'depense', d: /** @type {any} */ (null), saisie: { bien: null, nature: null, annee: null }, passees: new Set(), tranchees: new Set(), dernier: /** @type {any} */ (null), confirme: '', message: /** @type {any} */ (null) };
+  /** vue : dernière réponse lue ; ecran : depense, choix, fin, liste, verifier */
+  const S = { vue: /** @type {any} */ (null), ecran: 'depense', d: /** @type {any} */ (null), saisie: { bien: null, nature: null, annee: null }, passees: new Set(), tranchees: new Set(), dernier: /** @type {any} */ (null), confirme: '', message: /** @type {any} */ (null) };
   const refus = new Set(); // « dépense|code » déjà refusés une fois
-  /** connues : dépenses vues dans la file pendant la visite ; flou : un envoi est resté sans réponse sûre, le serveur peut encore l'écrire ; aRelire : une réponse tardive est arrivée */
+  /** connues : dépenses vues dans la file pendant la visite ; aRelire : une réponse tardive est arrivée */
   const connues = new Set();
-  let flou = false, aRelire = false, verrou = 0, lecture = 0, envoi = /** @type {any} */ (null), nouveau = true;
+  let aRelire = false, verrou = 0, lecture = 0, envoi = /** @type {any} */ (null), nouveau = true;
   const restantes = () => R.file(S.vue, S.passees);
   const choisir = () => { S.vue.depenses = (S.vue.depenses || []).filter((x) => !S.tranchees.has(x.id)); };
 
@@ -33,9 +33,11 @@
       if (!r.ok) throw new Error((j && typeof j.message === 'string' && j.message) || `Le serveur a répondu ${r.status}.`);
       const v = R.lire(j, an);
       if (!v) throw new Error('la réponse est illisible.');
-      S.vue = v; S.perimee = flou; aRelire = false; // tant qu'un envoi est sans réponse sûre, chaque liste est relue avant d'être montrée
-      for (const d of R.file(v, new Set())) connues.add(d.id);
-      if (v.decisions) { const faites = new Set(v.decisions.map((d) => d.id)); S.tranchees = new Set([...connues].filter((id) => faites.has(id))); S.passees = new Set([...S.passees].filter((id) => !faites.has(id))); } // l'état du serveur, jamais notre compte
+      S.vue = v; aRelire = false;
+      const file = R.file(v, new Set()).map((d) => d.id);
+      for (const id of file) connues.add(id);
+      if (v.depenses) S.passees = new Set([...S.passees].filter((id) => file.includes(id))); // sortie de la liste : plus « à plus tard »
+      if (v.decisions) { const faites = new Set(v.decisions.map((d) => d.id)); S.tranchees = new Set([...connues].filter((id) => faites.has(id))); S.passees = new Set([...S.passees].filter((id) => !faites.has(id))); if (S.dernier && !v.decisions.some((d) => d.id === S.dernier.d.id && d.choix === S.dernier.choix)) S.dernier = null; } // l'état du serveur, jamais notre compte
       return true;
     } catch (e) {
       if (moi !== lecture) return false;
@@ -54,7 +56,7 @@
     if (!await charger()) return undefined;
     const but = S.ecran, meme = S.d && restantes().find((x) => x.id === S.d.id);
     if (but === 'liste' || but === 'verifier') { if (S.d && !meme) S.d = null; return aller(but); }
-    if (!voulu && S.d && !meme && but !== 'fin') S.message = { titre: 'La liste a changé', texte: 'Un envoi précédent a été enregistré.' };
+    if (!voulu && S.d && !meme && but !== 'fin') S.message = { titre: 'La liste a changé', texte: (S.vue.decisions || []).some((d) => d.id === S.d.id) ? 'Un choix est enregistré pour la dépense précédente.' : 'La dépense précédente n’est plus à choisir ici.' };
     if (meme && but === 'choix') { S.d = meme; const q = R.questions(S.vue, meme); if (!q.biens.some((b) => b.id === S.saisie.bien)) S.saisie.bien = q.choisi; if (!R.refusValider(meme)) return aller('choix'); }
     return montrer(meme || null, true);
   }
@@ -64,13 +66,13 @@
   /** la dépense donnée, sinon la première qui reste, sinon l'écran de fin */
   function montrer(d, lue = false) {
     S.d = d || restantes()[0] || null;
-    if (!S.d && flou && !lue) { attendre(); return relire(); } // l'écran de fin compte les choix : jamais sur une liste douteuse
+    if (!S.d && !lue) { attendre(); return relire(); } // l'écran de fin compte les choix : toujours sur une liste qui vient d'être lue
     return aller(S.d ? 'depense' : 'fin');
   }
   function questionner() { S.message = null; S.dernier = null; S.saisie = { bien: R.questions(S.vue, S.d).choisi, nature: null, annee: null }; aller('choix'); }
   function plusTard() { S.message = null; S.dernier = null; S.passees.add(S.d.id); montrer(null); }
-  /** les listes ne montrent jamais des chiffres d'avant le dernier choix */
-  function ouvrir(ecran) { S.message = null; S.dernier = null; if (!S.perimee) return aller(ecran); attendre(); return relire(ecran); }
+  /** les listes sont toujours relues : un choix a pu passer dans un autre onglet, un calcul cette nuit */
+  function ouvrir(ecran) { S.message = null; S.dernier = null; attendre(); return relire(ecran); }
   function reculer() {
     S.message = null;
     if (S.ecran === 'choix') return montrer(S.d);
@@ -83,13 +85,13 @@
   /** x : { corps, d, quoi } ; quoi : compter, ne-pas-compter ou annuler */
   function envoyer(x) {
     if (envoi) return;
-    lecture++; S.message = null; S.dernier = null; S.perimee = true; // une lecture partie avant est ignorée
+    lecture++; S.message = null; S.dernier = null; // une lecture partie avant est ignorée
     envoi = { ...x, essais: 0, sures: 0, recues: 0, fini: false, ferme: false, but: S.ecran };
     dessiner();
     poster(envoi);
   }
   async function poster(x) {
-    const moi = ++x.essais, minuteur = setTimeout(() => { if (!x.fini && !x.ferme && moi === x.essais) { flou = true; prevenir(x, R.reponse(0, null)); } }, ATTENTE_MAX);
+    const moi = ++x.essais, minuteur = setTimeout(() => { if (!x.fini && !x.ferme && moi === x.essais) prevenir(x, R.reponse(0, null)); }, ATTENTE_MAX);
     let statut = 0, j = null;
     try {
       const r = await fetch(API, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x.corps) });
@@ -97,7 +99,7 @@
     } catch { statut = 0; }
     clearTimeout(minuteur);
     let r = R.reponse(statut, j);
-    x.recues++; if (r.type !== 'incertain') x.sures++; else flou = true;
+    x.recues++; if (r.type !== 'incertain') x.sures++;
     if (x.fini || x.ferme) return tardive(x);
     if (x.sures < x.essais) r = R.douter(r); // un autre essai du même envoi a pu passer
     if (r.type === 'ok') { conclure(x); return reussir(x); }
@@ -108,10 +110,11 @@
   /** réponse arrivée après coup, quelle qu'elle soit : l'état du serveur a pu changer ; relu aussitôt, ou à la fin de l'envoi en cours */
   function tardive(x) {
     if (S.dernier && S.dernier.d.id === x.corps.ligne) S.dernier = null;
-    S.perimee = true; aRelire = true;
-    if (!envoi) { S.message = null; relire(null); }
+    aRelire = true;
+    if (S.message && S.message.de === x) S.message = null; // le refus d'une autre dépense reste dit
+    if (!envoi) relire(null);
   }
-  const conclure = (x) => { x.fini = true; if (x.sures < x.essais) flou = true; envoi = null; retirerBandeau(); };
+  const conclure = (x) => { x.fini = true; envoi = null; retirerBandeau(); };
   const compter = (x) => {
     const autres = (/** @type {Set<string>} */ e) => [...e].filter((id) => id !== x.corps.ligne);
     S.passees = new Set(autres(S.passees)); S.tranchees = new Set([...autres(S.tranchees), ...(x.quoi === 'annuler' ? [] : [x.corps.ligne])]);
@@ -125,7 +128,7 @@
       return montrer(x.d);
     }
     choisir();
-    S.dernier = { d: x.d, titre: x.quoi === 'compter' ? 'Sans justificatif' : 'Pas compté' };
+    S.dernier = { d: x.d, choix: x.quoi, titre: x.quoi === 'compter' ? 'Sans justificatif' : 'Pas compté' };
     return montrer(null);
   }
   /** refus : liste relue, dépense remontrée ; le même refus une seconde fois = plus tard, dit */
@@ -149,7 +152,7 @@
     refaire.addEventListener('click', () => { d.remove(); poster(x); }, { once: true });
     fermer.addEventListener('click', () => {
       d.remove(); x.ferme = true; envoi = null;
-      if (r.type === 'incertain') S.message = { titre: r.titre, texte: x.recues < x.essais ? 'L’enregistrement peut encore aboutir. La liste montre l’état actuel.' : 'La liste montre l’état actuel.' };
+      if (r.type === 'incertain') S.message = { de: x, titre: r.titre, texte: x.recues < x.essais ? 'L’enregistrement peut encore aboutir. La liste montre l’état actuel.' : 'La liste montre l’état actuel.' };
       attendre(); relire(x.but === 'liste' ? 'liste' : 'depense');
     }, { once: true });
   }
@@ -189,9 +192,9 @@
       <div class="bas"><p class="aide">${manque.length ? `À préciser : ${esc(manque.join(', '))}.` : RISQUE}</p><button class="b oui" data-a="valider2"${R.pret(S.vue, d, s) ? '' : ' disabled'}>Valider sans justificatif</button><div class="duo"><button class="b" data-a="ne-pas">Perso ou inconnu</button><button class="b" data-a="tard">Plus tard</button></div></div>`;
   }
   function ecranFin() {
-    const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size;
-    const titre = !liste ? 'Liste indisponible' : n ? 'Rien d’autre à choisir' : t ? 'C’est terminé' : 'Aucun justificatif manquant';
-    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : ''].filter(Boolean);
+    const v = S.vue, liste = v.depenses !== null, n = S.passees.size, t = S.tranchees.size, bloquees = R.aVerifier(v).length;
+    const titre = !liste ? 'Liste indisponible' : n || bloquees || !v.decisions ? 'Rien d’autre à choisir' : v.decisions.length ? 'C’est terminé' : 'Aucun justificatif manquant';
+    const textes = !liste ? [R.etat(v.code)] : [t ? `${R.pl(t, 'choix').replace('choixs', 'choix')} ${t > 1 ? 'enregistrés' : 'enregistré'}.` : '', n ? `${R.pl(n, 'dépense')} ${n > 1 ? 'remises' : 'remise'} à plus tard : rien n’est enregistré pour ${n > 1 ? 'elles' : 'elle'}.` : '', bloquees ? `${R.pl(bloquees, 'dépense')} à vérifier d’abord.` : ''].filter(Boolean);
     return `<div class="fin">${messageHtml()}<h2 class="titre" tabindex="-1">${titre}</h2>${textes.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
       <div class="bas">${bandeau()}<button class="b oui" data-a="quitter">Retour aux papiers</button>${liste && n ? `<button class="b" data-a="revoir">Revoir ${n > 1 ? `les ${n} dépenses` : 'la dépense'}</button>` : ''}${liens()}</div>`;
   }
