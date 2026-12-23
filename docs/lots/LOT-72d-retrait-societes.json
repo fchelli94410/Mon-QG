@@ -1,7 +1,7 @@
 {
   "lot": "72d-retrait-societes",
   "auteur": "fil « Mettre la référence compta dans le dépôt »",
-  "relecteur": "agents indépendants a9d5338acc42b3d27 et a861f4a128a5443cb",
+  "relecteur": "agents indépendants a9d5338acc42b3d27, a861f4a128a5443cb et a600c0c6d60e17a95",
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : mêmes montants, lus ailleurs ; aucun calcul changé",
@@ -121,12 +121,12 @@
       "service_sature": "tests/reglages-prives.test.js, essai 72a-6 et 72c-5",
       "donnee_absente": "tests/reglages-prives.test.js, essai 72d-3 et 72c-5"
     },
-    "tests": "23/12/2026, au commit relu : suite complète avec le vrai jeu, 8 267 réussis, 0 échec, 140 sautés ; essais d'écran avec l'exemple, 115 réussis, 0 sauté. Avec l'exemple, suite complète avant les corrections de relecture : 8 173 réussis, 0 échec ; après, les fichiers touchés relancés : 0 échec",
+    "tests": "23/12/2026 : suite complète avec le vrai jeu, 8 267 réussis, 0 échec, 140 sautés, et essais d'écran avec l'exemple, 115 réussis, 0 sauté (commit da4c6b2a ; depuis, quatre titres d'essais seulement, 3 fichiers relancés, 0 échec). Avec l'exemple, suite complète avant les corrections de relecture : 8 173 réussis, 0 échec ; après, les fichiers touchés relancés : 0 échec",
     "retour_arriere": "git revert : config/ rempli gagne, les lignes en base restent",
     "controle_en_ligne": "journal Vercel : « réglages privés : lus (perso.json 69c6973f4943, fci.json d8d529a59cf6, chelsy.json 1629449913ef) », aucune erreur « réglage privé non lu »"
   },
   "base": "e7838e7f0345808f94fbd06c88b13a37a5b82740",
-  "relu": "da4c6b2aaa953d26f012602dccb03d18c31da381",
+  "relu": "f370db10b3c41c0859a003baf6a68a7234ee3799",
   "rapport": "docs/lots/LOT-72d-retrait-societes-relecture.md",
-  "rapport_sha256": "0afd840a27ea860a2eda0ef08f8613c97e5c6bfa8a57603418b1edf346c3aa9a"
+  "rapport_sha256": "d29b9ff27e3d9888456abfc4ac43e7968cdf2f370efd8efa2937f46589d98af5"
 }
