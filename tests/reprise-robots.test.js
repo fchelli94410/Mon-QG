@@ -16,7 +16,7 @@ import { tailleBase } from '../api/_taille_base.js';
 import { modeDe } from '../robots/pieces-lent.mjs';
 
 const RACINE = new URL('../', import.meta.url).pathname;
-const ROBOTS = ['bilan-nuit', 'controles-nuit', 'maintenance', 'memoire', 'pieces', 'sauvegarde', 'surveillance', 'tri-claude', 'tri-mails'];
+const ROBOTS = ['bilan-nuit', 'chiffres-prets', 'controles-nuit', 'maintenance', 'memoire', 'pieces', 'sauvegarde', 'surveillance', 'tri-claude', 'tri-mails'];
 
 test('un seul fichier : dans ces robots, aucun appel direct de Mon QG, sauf le secours des étapes d’alerte', () => {
   for (const f of ROBOTS) {

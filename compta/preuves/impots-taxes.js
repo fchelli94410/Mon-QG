@@ -2,7 +2,7 @@
 // rangés (pièces « avis-impot ») et leurs débits en banque. Fonction pure : ni base, ni réseau, ni montant écrit ici.
 // Règle, natures, biens à part et liste FERMÉE des raisons : config/fin-lmnp.json › impots_taxes.
 //  - compté : avis de l'exercice, montant retrouvé dans son texte, somme de ses débits de l'exercice égale au centime, bien connu et loué
-//    en entier (ou part prouvée) ; la cotisation foncière des entreprises compte sans bien (reconnue par la règle de son débit) ;
+//    en entier (ou part du lot prouvée pour l'exercice : biens_a_part › parts › <année>, lot A-26-part) ; la cotisation foncière des entreprises compte sans bien (reconnue par la règle de son débit) ;
 //  - tout le reste est listé « à prouver » avec sa raison et le montant de l'avis, jamais ajouté au total ;
 //  - la case est « prouvee » seulement si rien ne reste à prouver et si les relevés sont complets ;
 //  - bien à usage mixte (quotePart) : toujours à prouver ici. Quand sa clé sera prouvée (part-privee.js), le statut décide : en non
@@ -17,6 +17,20 @@ const CFG = req('../../config/fin-lmnp.json').impots_taxes;
 export const VERSION_IMPOTS = CFG.version;
 const entier = (/** @type {any} */ x) => Number.isSafeInteger(x);
 const somme = (/** @type {any[]} */ xs) => xs.reduce((t, x) => t + x.montant, 0);
+
+/**
+ * Part du lot loué écrite en config pour CET exercice : fraction d'entiers réduite, avec une source qui nomme cette année
+ * et aucune autre (une entrée recopiée d'une année sur l'autre est refusée ; date de lecture : champ lu_le) ; sinon null
+ * (année absente, parts mal formées, taux décimal, source vide) : jamais reprise d'une autre année.
+ * @param {any} x entrée de biens_a_part @param {number} an @returns {{ num: number, den: number } | null}
+ */
+function partDeLAn(x, an) {
+  const ps = x && typeof x === 'object' ? x.parts : null;
+  const q = ps && typeof ps === 'object' && !Array.isArray(ps) && Object.hasOwn(ps, String(an)) ? ps[String(an)] : null;
+  if (!q || q.num === undefined || refusPart(q) !== null) return null;
+  const annees = typeof q.source === 'string' ? q.source.match(/(?<!\d)(?:19|20)\d{2}(?!\d)/g) || [] : [];
+  return annees.length && annees.every((x) => x === String(an)) ? { num: q.num, den: q.den } : null;
+}
 
 /**
  * @param {{ an: number, pieces: any[] | null, liens: any[] | null, lignes: any[] | null, fec: any[] | null, journauxOuverture?: string[],
@@ -50,6 +64,8 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
   // un débit porté par deux avis différents ne prouve aucun des deux
   /** @type {Map<string, number>} */ const porte = new Map();
   for (const p of avis) for (const id of reliees.get(p.cle) || []) porte.set(id, (porte.get(id) || 0) + 1);
+  /** avis foncier, ou dont aucun débit ne dit la nature */
+  const foncierPossible = (/** @type {any} */ q) => !(reliees.get(q.cle) || []).some((id) => parId.has(id) && ['cfe', 'habitation'].includes(nature(parId.get(id))));
   /** @type {any[]} */ const prouvees = [], a_prouver = [];
   for (const p of avis) {
     const ls = (reliees.get(p.cle) || []).map((id) => parId.get(id)).filter(Boolean), nat = [...new Set(ls.map(nature))];
@@ -70,10 +86,14 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
     const preuve = p.montant_verifie === true ? 'texte' : 'ocr';
     if (nat[0] === 'cfe') { prouvees.push({ ...ligne, montant: p.montant, preuve }); continue; }
     if (!b) { refus('bien-non-identifie'); continue; }
-    const cle = Object.keys(cfg.biens_a_part).find((k) => memeBien(k, b.id)), part = cle ? cfg.biens_a_part[cle] : null;
+    const cle = Object.keys(cfg.biens_a_part).find((k) => memeBien(k, b.id));
     if (mixte(b)) { refus('part-non-prouvee'); continue; }
-    if (part && (refusPart(part.part) !== null || !part.source)) { refus('part-non-prouvee', { detail: part.raison }); continue; }
-    prouvees.push({ ...ligne, montant: part ? partCentimes(p.montant, part.part) : p.montant, preuve, ...(part ? { part: part.part } : {}) });
+    if (cle === undefined) { prouvees.push({ ...ligne, montant: p.montant, preuve }); continue; }
+    // bien à part (lot A-26-part) : part de l'exercice seulement ; un second avis foncier de l'année la rend douteuse
+    const part = partDeLAn(cfg.biens_a_part[cle], an), raison = cfg.biens_a_part[cle] && cfg.biens_a_part[cle].raison;
+    if (!part) { refus('part-non-prouvee', { detail: raison }); continue; }
+    if (avis.some((q) => q !== p && deLAn(q.date) && bienDe(q) === b && foncierPossible(q))) { refus('part-non-prouvee', { detail: 'plusieurs avis de l\'année pour ce bien : la part n\'est appliquée à aucun' }); continue; }
+    prouvees.push({ ...ligne, montant: partCentimes(p.montant, part), preuve, part });
   }
   // débits et crédits d'impôt local qu'aucun avis n'explique ; avis d'un autre domaine relié = hors location meublée,
   // sauf la cotisation foncière, que la règle du débit classe en location meublée : contradiction dite
@@ -88,7 +108,7 @@ export function impotsTaxes({ an, pieces, liens, lignes, fec, journauxOuverture 
   }
   const sans = (/** @type {string} */ raison, /** @type {any} */ bien = null) => a_prouver.push({ piece: null, numero: null, nature: bien ? 'fonciere' : null, bien, date: null, avis: null, debits: [], raison });
   if (!avis.some((p) => deLAn(p.date))) sans('aucun-avis');
-  for (const b of biens) if (!avis.some((p) => deLAn(p.date) && bienDe(p) === b && !(reliees.get(p.cle) || []).some((id) => parId.has(id) && ['cfe', 'habitation'].includes(nature(parId.get(id)))))) sans('avis-absent', b.id);
+  for (const b of biens) if (!avis.some((p) => deLAn(p.date) && bienDe(p) === b && foncierPossible(p))) sans('avis-absent', b.id);
   if (banqueComplete !== true) sans('releves-incomplets');
   // comparaison avec le cabinet : une écriture au même montant qu'une ligne prouvée est prise une seule fois
   const compte = new RegExp(cfg.comptes_fec), ouv = new Set(journauxOuverture);

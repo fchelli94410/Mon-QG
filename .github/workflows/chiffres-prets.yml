@@ -20,21 +20,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Préparer chaque entité et chaque année
         run: |
-          jwt() { curl -sS --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value; }
-          L=$(curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $(jwt)" "https://mon-qg.vercel.app/api/home?op=garde&quoi=chiffres-prets") || { echo "::error::liste illisible : $L"; exit 1; }
-          N=$(echo "$L" | jq '.liste | length')
+          # journal PUBLIC (D104, 23/12 lot journaux-tri-maintenance) : ni le corps d'une réponse, ni le texte des raisons (montants, noms des
+          # biens) : l'état et le nombre de raisons par scripts/public.sh ; le détail se lit dans l'appli (chiffres_compta)
+          L=$(bash scripts/lire-qg.sh --budget 240 --data-urlencode op=garde --data-urlencode quoi=chiffres-prets) || { echo "::error::liste illisible"; exit 1; }
+          N=$(echo "$L" | jq -r 'if (.liste | type) == "array" then .liste | length else 0 end' 2>/dev/null || true)
           [ "${N:-0}" -gt 0 ] || { echo "::error::liste vide"; exit 1; }
           OK=1
-          for X in $(echo "$L" | jq -r '.liste[] | "\(.s):\(.an)"'); do
-            S=${X%%:*}; A=${X##*:}
-            # chaque appel dans les 300 s de la fonction ; réponse illisible ou coupée = panne (jamais verte en silence)
-            R=$(curl -sS --max-time 290 -H "Authorization: Bearer $(jwt)" "https://mon-qg.vercel.app/api/home?op=garde&quoi=chiffres-prets&s=$S&an=$A" || true)
-            # D422 (relecture) : journal PUBLIC (D104) : ni le corps de la réponse, ni le texte des raisons (montants, noms des biens) ;
-            # seulement l'état et le nombre de raisons, le détail se lit dans l'appli (chiffres_compta)
+          while read -r S A; do
+            [ "$S" != '?' ] || { echo "::error::une entrée de la liste est illisible"; OK=0; continue; }
+            # un seul essai, dans les 300 s de la fonction ; réponse illisible ou coupée = panne (jamais verte en silence)
+            R=$(bash scripts/lire-qg.sh --essais 1 --delai 290 --data-urlencode op=garde --data-urlencode quoi=chiffres-prets --data-urlencode "s=$S" --data-urlencode "an=$A" < /dev/null) || R=''
             echo "$R" | jq -e 'has("etat")' >/dev/null 2>&1 || { echo "::error::$S $A : réponse illisible ou coupée"; OK=0; continue; }
-            echo "$R" | jq -r '"\(.s) \(.an) : \(.etat), \((.raisons // []) | length) raison(s) (\(.ms) ms)"'
-            [ "$(echo "$R" | jq -r .etat)" = "panne" ] && { echo "::error::$S $A en panne"; OK=0; }
-          done
+            echo "$S $A : $(echo "$R" | bash scripts/public.sh 'prets')"
+            [ "$(echo "$R" | jq -r .etat 2>/dev/null)" = "panne" ] && { echo "::error::$S $A en panne"; OK=0; }
+          done < <(echo "$L" | jq -r '.liste[] | if type == "object" and (.s | type) == "string" and (.s | test("\\A[a-z][a-z0-9_-]{0,19}\\z")) and (.an | tostring | test("\\A20[0-9]{2}\\z")) then "\(.s) \(.an)" else "?" end' 2>/dev/null)
           [ "$OK" = 1 ]

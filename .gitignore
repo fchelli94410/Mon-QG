@@ -16,3 +16,5 @@ tests/donnees/2026-12-05 - Releve PayPal activite (2026-01-03 au 2026-12-01).csv
 # C182 : cartes du code, refaites sur place
 .codegraph/
 graphify-out/
+# étape 72 : réglages privés écrits pendant la mise en ligne (scripts/reglages-prives.mjs), jamais dans le dépôt public
+api/_prive_genere.json

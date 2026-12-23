@@ -4,6 +4,7 @@
 // banque de l'exercice et de l'année suivante (tous les comptes suivis). Jeu identique au jeu actif = rien écrit.
 // Réponse en comptes seulement (journal public du robot) : aucun montant, aucun nom.
 import { createRequire } from 'node:module';
+import { poser } from './_prive.js';
 import { creerFaits, stockageQgEtat } from './_faits.js';
 import { jeuCases41 } from '../compta/faits/cases41.js';
 import { SUIVIS, rest } from './_compta_journal.js';
@@ -30,7 +31,7 @@ export async function lignesBanqueAn(/** @type {number} */ an, base = rest) {
 export async function jugerCases41(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
   const t0 = Date.now();
-  const perso = d.perso || req('../config/perso.json'), p = perso.papiersFiscaux || {};
+  const perso = d.perso || poser('perso.json', req('../config/perso.json')), p = perso.papiersFiscaux || {};
   const regles = p.cases41, connues = (p.declaration && p.declaration.actions && p.declaration.actions['41']) || [];
   if (!regles || !regles.pas || !regles.avance) return { ok: false, erreur: 'réglages papiersFiscaux.cases41 absents (config/perso.json)' };
   const faits = d.faits || creerFaits(stockageQgEtat());
