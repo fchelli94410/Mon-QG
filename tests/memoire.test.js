@@ -52,11 +52,11 @@ const texte = (t) => ({ type: 'rich_text', rich_text: [{ plain_text: t }] });
 const choix = (t) => ({ type: 'select', select: { name: t } });
 
 test('Notion : fiche de sujet, tâche, journal, relance', () => {
-  const f = ligneNotion(page({ 'Élément': titre('Suffren 27'), Type: choix('Projet'), 'Détail': texte('Où on en est : vente le 18/11'), Contact: texte('Sylvain Mirault'), 'Archivé': { type: 'checkbox', checkbox: true } }), 'liste');
+  const f = ligneNotion(page({ 'Élément': titre('Suffren 27'), Type: choix('Projet'), 'Détail': texte('Où on en est : vente le 18/11'), Contact: texte('Sulpice Montrel'), 'Archivé': { type: 'checkbox', checkbox: true } }), 'liste');
   assert.equal(f.source, 'fiche');
   assert.equal(f.id, 'notion:p1');
   assert.match(f.texte, /Détail : Où on en est : vente le 18\/11/);
-  assert.equal(f.personnes, 'Sylvain Mirault');
+  assert.equal(f.personnes, 'Sulpice Montrel');
   assert.equal(f.meta.clos, true);
   assert.equal(ligneNotion(page({ 'Élément': titre('Appeler Orange'), Type: choix('Tâche') }), 'liste').source, 'tache');
   const j = ligneNotion(page({ Titre: titre('Décision X'), Type: choix('Décision'), Quand: { type: 'date', date: { start: '2026-11-17' } } }), 'journal');

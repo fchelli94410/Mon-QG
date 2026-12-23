@@ -382,7 +382,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {}, montan
     if (attribue.has(k) && !doute) { const j = attribue.get(k); resultat.push(/hors lmnp/i.test(j) ? { ...o, cle, statut: 'sans facture', raison: 'hors LMNP (facture rangée dans Hors LMNP)', justif: j } : { ...o, cle, statut: 'justifié', justif: j }); continue; }
     // V5 fin : rapprochement douteux (chèque, papier sans date, papier sans le fournisseur) : question, jamais justifié
     if (doute) { resultat.push({ ...o, cle, ...question(doute, attribue.get(k)) }); continue; }
-    // virement à un artisan (« POUR: Bidjad Bendjeddou ») : son attestation ou sa facture. V5 fin (07/12) : plus jamais « quel qu'en
+    // virement à un artisan (« POUR: Bertin Bellecombe ») : son attestation ou sa facture. V5 fin (07/12) : plus jamais « quel qu'en
     // soit le montant » : un virement seul doit valoir le montant du papier au centime (couples ci-dessus) ; plusieurs virements
     // seulement si leur somme vaut EXACTEMENT ce montant (décidé après tous les débits, plus bas) ; sinon question
     const pour = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);

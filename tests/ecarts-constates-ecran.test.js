@@ -1,4 +1,4 @@
-// Lot EC-2 : écran « Écarts constatés » : règles pures, puis l'écran dans Chromium sur trois tailles, branché sur la vraie route
+// Lots EC-2 et EC-4 : écran « Écarts constatés » : règles pures, puis l'écran dans Chromium sur trois tailles, branché sur la vraie route
 // (api/_compta_ecarts.js) et une liste inventée, base en mémoire. Sans Chromium, sauté ici, refusé en recette.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,8 +19,9 @@ const saut = { skip: chromium ? false : 'Chromium absent' };
 
 const MAJ = '2032-01-02T08:00:00.000Z', LE = '2032-01-05T10:00:00.000Z';
 /** écart inventé, sûr et sans réserve */
-const L = (/** @type {string} */ id, o = {}) => ({ id, type: 'ecart', entite: 'ZORG', annee: 2031, bien: 'Bien Un', nature: 'oubli', libelle: `Écart ${id}`, montant: 12345, declare: null, sans_erreur: null, effet_resultat: -12345, effet_impot: '0', risque: 'report', etat: 'sure', reserve: null, manque: null, consequence: null, reste: null, delai: 'fin 2034', ...o });
-const DOUTE = { etat: 'soupconnee' }, liste = (/** @type {any[]} */ lignes) => ({ version: VERSION_LISTE, maj: MAJ, lignes });
+const L = (/** @type {string} */ id, o = {}) => ({ id, type: 'ecart', entite: 'ZORG', annee: 2031, bien: 'Bien Un', nature: 'oubli', libelle: `Écart ${id}`, montant: 12345, declare: null, sans_erreur: null, effet_resultat: -12345, effet_impot: '0', risque: 'report', etat: 'sure', groupe: 'g', reserve: null, manque: null, consequence: null, reste: null, delai: 'fin 2034', ...o });
+const DOUTE = { etat: 'soupconnee' }, G = [{ id: 'g', nom: 'Comptés deux fois', somme: true }, { id: 'h', nom: 'Mauvaise année', somme: false }, { id: 'i', nom: 'Oublis', somme: true }];
+const liste = (/** @type {any[]} */ lignes, /** @type {any} */ groupes = G) => ({ version: VERSION_LISTE, maj: MAJ, groupes, lignes });
 const vueDe = (/** @type {any[]} */ lignes, choix = null) => JSON.parse(JSON.stringify(vueEcarts(liste(lignes), choix)));
 
 // ——— règles pures
@@ -35,21 +36,21 @@ test('chaque risque a sa phrase ; un risque inconnu se dit « à vérifier » ; 
   assert.equal(p('aucun'), 'La déclaration n’est pas modifiée.'); assert.match(p('rappel'), /10 % pour l’impôt sur le revenu, ou 40 % et plus/); for (const m of [null, {}]) assert.match(R.phrase(L('A', { risque: 'rappel' }), m), /parfois une majoration, plus forte si elle la juge volontaire\.$/); assert.match(p('amende'), /une amende est possible/); assert.match(p('cotisations'), /cotisations sociales/); assert.match(p('report'), /peut être réduit/);
   for (const r of ['nouveau', 'toString', undefined]) assert.match(p(/** @type {any} */ (r)), /Le risque est à vérifier\.$/);
   for (const [o, titre, mot] of /** @type {[any, string, string][]} */ ([[{}, 'Un écart a été constaté', 'Valider malgré l’écart'], [DOUTE, 'Un écart est possible', 'Valider malgré l’écart'], [{ type: 'choix' }, 'Un choix à connaître', 'Valider'], [{ type: 'corrige' }, 'Déjà corrigé', 'Valider']])) assert.deepEqual([R.titre(L('A', o)), R.mot(L('A', o))], [titre, mot]);
-  assert.equal(p('rappel', { type: 'corrige' }), 'Une déclaration corrigée a déjà été envoyée. Votre choix n’y change rien.');
+  assert.equal(p('rappel', { type: 'corrige' }), 'Une déclaration corrigée a déjà été envoyée.'); const retire = L('A', { retire: 'Vérifié : juste.' }); assert.deepEqual([R.titre(retire), R.phrase(retire, null)], ['Retiré de la liste', 'Vérifié : juste.']);
   assert.deepEqual([R.savoir(L('A'))[0][0], R.savoir(L('A', { type: 'choix' }))[0][0]], ['Délai de contrôle ou de réclamation', 'Délai']);
 });
 
 test('réponse du serveur : une autre forme est refusée, jamais prise pour « aucun écart »', () => {
   const v = vueDe([L('A')]); assert.equal(R.lire(v), v);
-  for (const x of [null, [], {}, { ...v, lignes: null }, { ...v, partis: null }, { ...v, illisibles: null }, { ...v, code: 'x' }, { ...v, lignes: [{ ...v.lignes[0], permis: null }] }, { ...v, lignes: [{ ...v.lignes[0], ligne: { ...L('A'), montant: '1' } }] }, { ...v, lignes: [{ ...v.lignes[0], choix: { choix: 'autre', le: LE, empreinte: 'x', a_revoir: false } }] }]) assert.equal(R.lire(x), null, JSON.stringify(x));
+  for (const x of [null, [], {}, { ...v, lignes: null }, { ...v, partis: null }, { ...v, illisibles: null }, { ...v, code: 'x' }, { ...v, groupes: undefined }, { ...v, groupes: [{ id: 'g' }] }, { ...v, lignes: [{ ...v.lignes[0], classe: 'autre' }] }, { ...v, lignes: [{ ...v.lignes[0], titre: '' }] }, { ...v, lignes: [{ ...v.lignes[0], permis: null }] }, { ...v, lignes: [{ ...v.lignes[0], ligne: { ...L('A'), montant: '1' } }] }, { ...v, lignes: [{ ...v.lignes[0], choix: { choix: 'autre', le: LE, empreinte: 'x', a_revoir: false } }] }]) assert.equal(R.lire(x), null, JSON.stringify(x));
   for (const c of [null, { version: 'x' }]) { const w = JSON.parse(JSON.stringify(vueEcarts(c, null))); assert.equal(R.lire(w), w); assert.match(R.etat(w.code), c ? /illisible/ : /pas encore chargée/); }
   assert.match(R.etat('nouveau'), /à vérifier/);
 });
 
 test('entité de l’adresse : « zorg » trouve « ZORG » ; inconnue = aucun écart pour elle, jamais tout', () => {
   const v = vueDe([L('A'), L('B', { entite: 'Fizz' })]);
-  assert.equal(R.entite(v, 'zorg'), 'ZORG'); assert.equal(R.file(v, new Set(), 'zorg').length, 1); assert.equal(R.file(v, new Set(), '').length, 2); assert.equal(R.file(v, new Set(), 'autre').length, 0);
-  assert.equal(R.fin(v, new Set(), 'autre').titre, 'Aucun écart pour cette entité'); assert.equal(R.fin(v, new Set(), 'autre').ailleurs, 2);
+  assert.equal(R.entite(v, 'zorg'), 'ZORG'); assert.deepEqual(['zorg', '', 'autre'].map((e) => R.accueil(v, e).reste), [1, 2, 0]);
+  assert.equal(R.accueil(v, 'autre').titre, 'Aucun écart pour cette entité'); assert.equal(R.accueil(v, 'autre').ailleurs, 2);
   assert.equal(R.retour('ZORG', '2031'), '/compta?e=zorg&o=2&an=2031'); assert.equal(R.retour('zorg', 'x'), '/compta?e=zorg&o=2'); for (const e of ['', '"><b>', 'a b']) assert.equal(R.retour(e, '2031'), '/compta');
 });
 
@@ -73,19 +74,55 @@ test('après un envoi : « enregistré » seulement si la liste relue porte ce c
   const illisible = JSON.parse(JSON.stringify(vueEcarts(liste([a]), { version: 'x' }))); for (const recu of [null, perdu, ok]) { const b = R.bilan(illisible, an, recu); assert.equal(b.fait, false); assert.match(b.texte, /illisibles/); }
 });
 
-test('fin : « C’est terminé » seulement si rien ne reste, nulle part ; jamais « aucun écart » avec une ligne illisible', () => {
-  const a = L('A'), b = L('B', { entite: 'Fizz' }), rien = new Set(), t = (/** @type {any} */ v, p = rien, e = '') => R.fin(v, p, e).titre;
-  assert.equal(t(vueDe([])), 'Aucun écart dans la liste'); assert.equal(t(vueDe([{ id: 'X' }])), 'Rien d’autre à choisir'); assert.match(R.fin(vueDe([{ id: 'X' }]), rien, '').textes.join(' '), /1 ligne illisible ne peut pas être montrée/);
-  assert.equal(t(vueDe([a], range(a))), 'C’est terminé'); assert.equal(t(vueDe([a], range(a)), rien, 'ZORG'), 'C’est terminé'); assert.equal(t(vueDe([a, b], range(a)), rien, 'ZORG'), 'Terminé pour ZORG'); assert.match(R.fin(vueDe([a, b], range(a)), rien, 'ZORG').textes.join(' '), /Reste 1 écart à voir/);
-  const change = R.fin(vueDe([L('A', { montant: 1 })], range(a)), new Set(['A']), '').textes.join(' '); assert.match(change, /^1 choix à revoir/); assert.doesNotMatch(change, /rien n’est enregistré/);
-  assert.equal(t(vueDe([a]), new Set(['A'])), 'Rien d’autre à choisir'); assert.equal(t(vueDe([b], range(a))), 'Rien d’autre à choisir', 'choix sans ligne : à revoir'); assert.equal(t(vueDe([a, { id: 'X' }], range(a))), 'Rien d’autre à choisir');
+test('groupe envoyé : « enregistré » seulement si toutes les fiches sont dans la liste relue, sans choix à revoir ; refus = rien pour le groupe', () => {
+  const a = L('A'), b = L('B'), v = vueDe([a, b]), corps = R.corpsGroupe(v.lignes.map((/** @type {any} */ x) => R.corpsChoix(x, 'valide'))), deux = { ...range(a), choix: { ...range(a).choix, ...range(b).choix } };
+  assert.equal(corps.lot.length, 2); assert.equal(R.corpsGroupe([corps.lot[0]]), corps.lot[0]); assert.equal(R.porte(vueDe([a, b], deux), corps), true); assert.equal(R.porte(vueDe([a, b], range(a)), corps), false); assert.equal(R.porte(vueDe([a, L('B', { montant: 3 })], deux), corps), false);
+  const d = L('D', DOUTE); assert.equal(R.porte(vueDe([d], range(d)), { id: 'D', choix: 'valide', empreinte: vueDe([d]).lignes[0].empreinte }), false, 'fiche à prouver : jamais dite enregistrée');
+  assert.match(R.bilan(vueDe([a, b], range(a)), corps, null).titre, /non confirmé$/); assert.match(R.bilan(v, corps, { statut: 409, code: 'ligne-changee' }).texte, /Rien n’est enregistré pour ce groupe\.$/); const perdue = R.bilan(JSON.parse(JSON.stringify(vueEcarts({}, deux))), corps, { statut: 200, code: '', ecrits: ['A', 'B'] }); assert.equal(perdue.titre, 'Enregistrement non confirmé', 'liste devenue illisible : jamais « modifié ailleurs »'); assert.match(perdue.texte, /illisible/);
+  assert.deepEqual([R.ecrites(corps, null), R.ecrites(corps, { statut: 200, ecrits: ['B'] }), R.ecrites(corps.lot[0], { statut: 200, deja: false }), R.ecrites(corps.lot[0], { statut: 200, deja: true }), R.ecrites(corps, { statut: 503, ecrits: [] })], [[], ['B'], ['A'], [], []]);
+});
+
+test('accueil : nombres de l’entité, groupes où il reste à choisir ; « Tout est validé » seulement si rien ne reste, nulle part', () => {
+  const a = L('A'), b = L('B', { entite: 'Fizz' }), t = (/** @type {any} */ v, e = '') => R.accueil(v, e).titre;
+  assert.equal(t(vueDe([])), 'Aucun écart dans la liste'); assert.equal(t(vueDe([{ id: 'X' }])), 'Rien à valider pour le moment'); assert.match(R.accueil(vueDe([{ id: 'X' }]), '').textes.join(' '), /1 ligne illisible ne peut pas être montrée/);
+  assert.equal(t(vueDe([a])), ''); assert.equal(t(vueDe([a], range(a))), 'Tout est validé'); assert.equal(t(vueDe([a, b], range(a)), 'ZORG'), 'Terminé pour ZORG'); assert.match(R.accueil(vueDe([a, b], range(a)), 'ZORG').textes.join(' '), /Reste 1 écart à valider pour les autres/);
+  const r = L('A', { reserve: 'r' }); assert.equal(t(vueDe([r], range(r, 'pas-un-ecart'))), 'Tout est choisi'); assert.equal(t(vueDe([a, { id: 'X' }], range(a))), 'Rien d’autre à valider'); assert.equal(t(vueDe([L('A', { montant: 1 })], range(a))), '', 'à revoir : encore à choisir');
+  const p = R.accueil(vueDe([a, L('B', DOUTE), L('C', { ...DOUTE, groupe: 'h' }), L('D', { type: 'corrige' }), L('E', { retire: 'x' })], range(a)), ''); assert.deepEqual([p.prouves, p.aProuver, p.manquants, p.infos, p.reste, p.titre], [1, 2, 2, 2, 0, 'Tout est validé']);
+  assert.match(R.accueil(vueDe([b], range(a)), '').textes.join(' '), /1 choix à revoir/); const doute = L('D', DOUTE); assert.match(R.accueil(vueDe([doute], range(doute)), '').textes.join(' '), /1 choix à revoir/); assert.equal(t(vueDe([a, doute], { ...range(a), choix: { ...range(a).choix, ...range(doute).choix } })), 'Rien d’autre à valider');
+});
+
+test('groupes : ordre de la liste, « Autres écarts » à la fin, jamais de fiche perdue ; prouvés et à prouver séparés ; groupe suivant', () => {
+  const v = vueDe([L('A', { groupe: 'h' }), L('B'), L('C', { groupe: 'inconnu' }), L('D', DOUTE), L('E', { groupe: undefined })]), noms = (/** @type {string} */ c) => R.groupesDe(v, '', c).map((/** @type {any} */ g) => [g.nom, g.fiches.map((/** @type {any} */ x) => x.ligne.id).join('')]);
+  assert.deepEqual(noms('prouve'), [['Comptés deux fois', 'B'], ['Mauvaise année', 'A'], ['Autres écarts', 'CE']]); assert.deepEqual(noms('a-prouver'), [['Comptés deux fois', 'D']]);
+  assert.equal(R.groupeOuSuivant(v, '', 'g', false).id, 'g'); assert.equal(R.groupeOuSuivant(v, '', 'g', true).id, 'h'); assert.equal(R.groupeOuSuivant(v, '', '', true), null); assert.equal(R.groupeOuSuivant(v, '', 'parti', false), null);
+  const b = L('B'), w = vueDe([b, L('A', { groupe: 'h' })], range(b)); assert.equal(R.groupeOuSuivant(w, '', 'g', false).id, 'h', 'déjà choisi : le suivant');
+});
+
+test('total : seulement si le groupe s’additionne et si toutes les fiches ont un montant ; impôt dit seulement s’il est le même partout', () => {
+  const x = (/** @type {any} */ o) => vueDe([L('A', o)]).lignes[0], a = x({}), b = x({ montant: 5 }), n = x({ montant: null });
+  assert.equal(R.total(G[0], [a, b]), 12350); assert.equal(R.total(G[1], [a, b]), null); assert.equal(R.total(G[0], [a, n]), null); assert.equal(R.total(G[0], []), null);
+  assert.equal(R.impot([a, b]), 'impôt : 0\u00a0€'); for (const o of [{ effet_impot: '120 à payer' }, { effet_impot: null }, { effet_impot: '0 en 2031' }]) assert.equal(R.impot([a, x(o)]), 'impôt : voir chaque écart'); assert.equal(R.impot([]), 'impôt : voir chaque écart');
+  assert.equal(R.manque(L('A', { manque: 'la facture' })), 'Il manque : la facture'); assert.equal(R.manque(L('A')), 'Il manque : à préciser');
+  assert.equal(R.phrases([L('A'), L('B'), L('C', { risque: 'amende' })], null).match(/En cas de contrôle/g).length, 2);
+});
+
+test('bouton du groupe : dit ce qui sera validé ; bloqué sans coche ou au-delà de 60', () => {
+  const x = (/** @type {number} */ k, o = {}) => Array.from({ length: k }, () => ({ ligne: L('A', o) })), t = (/** @type {any[]} */ l, /** @type {number} */ n) => { const b = R.boutonGroupe(l, n); return (b.bloque ? '- ' : '') + b.texte; };
+  assert.deepEqual([t(x(5), 5), t(x(4), 5), t(x(1), 5), t(x(1), 1), t(x(0), 5), t(x(61), 61), t(x(60), 60)], ['Valider les 5 malgré l’écart', 'Valider 4 écarts sur 5', 'Valider 1 écart sur 5', 'Valider malgré l’écart', '- Aucun écart coché', '- 60 écarts au plus à la fois', 'Valider les 60 malgré l’écart']);
+  assert.deepEqual([t(x(2, { type: 'choix' }), 2), t(x(1, { type: 'choix' }), 1), t([...x(1), ...x(1, { type: 'choix' })], 2)], ['Valider les 2', 'Valider', 'Valider les 2 malgré l’écart']);
+});
+
+test('coches : d’avance dans un groupe nommé seulement ; ensuite gardées ; arrivée, changée ou à revoir = décochée', () => {
+  const a = L('A'), oui = (/** @type {any} */ c) => Object.keys(c).filter((k) => c[k].oui).join(''), v = vueDe([a, L('B'), L('C', { groupe: null }), L('D', DOUTE)]), c = R.coches(null, v); assert.equal(oui(c), 'AB'); assert.equal(c.D, undefined);
+  assert.equal(oui(R.coches(null, JSON.parse(JSON.stringify(vueEcarts(liste([a], null), null))))), '', 'liste sans groupes'); assert.equal(oui(R.coches(null, vueDe([L('A', { montant: 1 })], range(a)))), '', 'ancien choix à revoir');
+  c.B.oui = false; assert.equal(oui(R.coches(c, v)), 'A'); const w = vueDe([L('A', { montant: 7 }), L('B'), L('Z')]); assert.equal(oui(R.coches(c, w)), ''); assert.equal(oui(R.coches(c, vueDe([L('A', { titre: 'Neuf', groupe: 'h' })]))), 'A', 'renommée ou reclassée : la coche tient');
 });
 
 test('choix enregistrés : trois groupes ; changé, retiré, illisible, liste absente : à revoir avec la raison ; reste à faire rappelé', () => {
   const a = L('A', { reste: 'Écrire au service' }), g = (/** @type {any} */ v) => R.groupes(v, '2032-01-06').map((/** @type {any} */ x) => [x.titre, x.lignes.map((/** @type {any} */ l) => l.note)]);
   const v = vueDe([a], range(a)); assert.deepEqual(g(v), [['Validés', ['']]]); const l = R.groupes(v, '2032-01-06')[0].lignes[0]; assert.equal(l.reste, 'Reste à faire : Écrire au service'); assert.equal(l.sous, '123,45\u00a0€, ZORG, Bien Un, comptes 2031, validé le 5 janv.');
-  assert.deepEqual(g(vueDe([a], range(a, 'pas-un-ecart'))), [['Pas un écart', ['']]]);
-  assert.match(g(vueDe([L('A')], range(a)))[0][1][0], /a changé depuis votre choix/); assert.match(g(vueDe([], range(a)))[0][1][0], /n’est plus dans la liste/); assert.match(g(vueDe([{ id: 'A' }], range(a)))[0][1][0], /illisible/);
+  const avec = L('A', { reserve: 'r' }); assert.deepEqual(g(vueDe([avec], range(avec, 'pas-un-ecart'))), [['Pas un écart', ['']]]);
+  assert.match(g(vueDe([L('A')], range(a)))[0][1][0], /a changé depuis votre choix/); const d = L('A', DOUTE), i = L('A', { retire: 'x' }); assert.match(g(vueDe([d], range(d)))[0][1][0], /reste à prouver/); assert.match(g(vueDe([i], range(i)))[0][1][0], /corrigé ou retiré/); assert.match(g(vueDe([], range(a)))[0][1][0], /n’est plus dans la liste/); assert.match(g(vueDe([{ id: 'A' }], range(a)))[0][1][0], /illisible/);
   assert.match(g(vueEcarts(null, range(a)))[0][1][0], /pas encore chargée/); assert.match(g(vueEcarts({}, range(a)))[0][1][0], /la liste est illisible/);
 });
 
@@ -101,7 +138,7 @@ const TYPES = /** @type {Record<string, string>} */ ({ '.html': 'text/html', '.c
 async function scene(/** @type {any[]} */ lignes, /** @type {string} */ suite) {
   const depot = depotMemoire([]), posts = /** @type {any[]} */ ([]), etat = /** @type {any} */ ({ get: null, post: null, lectures: 0 });
   let n = 0;
-  const charger = (/** @type {any[]} */ l) => depot.etatEcrire(CLE_LISTE, liste(l));
+  const charger = (/** @type {any[]} */ l, /** @type {any} */ g = G) => depot.etatEcrire(CLE_LISTE, liste(l, g));
   const appel = async (/** @type {string} */ method, /** @type {any} */ body) => {
     /** @type {any} */ let r; const garde = [console.log, console.warn]; console.log = console.warn = () => {};
     try { await opEcarts({ url: '/', method, headers: {}, body }, {}, { send: (/** @type {any} */ _r, /** @type {number} */ s, /** @type {any} */ c) => { r = { s, c }; }, guard: () => true, isLoggedIn: () => true, porte: async () => {}, depot, maintenant: () => new Date(Date.parse(LE) + 1000 * n++).toISOString() }); } finally { [console.log, console.warn] = garde; }
@@ -144,20 +181,23 @@ async function ouvrir(/** @type {any} */ lignes, { taille: [l, h] = [390, 844], 
   await p.goto(sc.url, { waitUntil: 'domcontentloaded' });
   const attendreVerrou = () => (horloge ? p.clock.fastForward(700) : p.waitForTimeout(650));
   const appuyer = async (/** @type {string | RegExp} */ nom) => { await attendreVerrou(); await p.getByRole('button', { name: nom, exact: true }).click(); };
+  const cocher = async (/** @type {string} */ nom) => { await attendreVerrou(); await p.getByRole('checkbox', { name: nom, exact: true }).click(); };
   const texte = () => p.locator('#app').innerText(), choix = async () => Object.fromEntries(Object.entries(((await sc.depot.etatLire(CLE_CHOIX)) || { choix: {} }).choix).map(([k, v]) => [k, /** @type {any} */ (v).choix]));
-  return { ...sc, p, appuyer, texte, choix, attendreVerrou, voir: (/** @type {string | RegExp} */ t) => p.getByText(t).first().waitFor(), muet: async () => { await p.waitForTimeout(200); await p.clock.fastForward(21500); },
+  return { ...sc, p, appuyer, cocher, ouvre: async (/** @type {string} */ nom) => { await attendreVerrou(); await p.locator('button[data-a]', { hasText: nom }).first().click(); }, texte, choix, attendreVerrou, voir: (/** @type {string | RegExp} */ t) => p.getByText(t).first().waitFor(), muet: async () => { await p.waitForTimeout(200); await p.clock.fastForward(21500); },
     fin: async () => { await ctx.close(); sc.s.closeAllConnections(); sc.s.close(); assert.deepEqual(erreurs, []); } };
 }
 /** rien ne déborde, ne se recouvre ni n'est coupé */
 const verifier = async (/** @type {any} */ p, /** @type {string} */ nom) => {
   const pbs = await p.evaluate(() => {
-    const l = [], r = (/** @type {Element} */ e) => e.getBoundingClientRect(), bas = document.querySelector('.bas'), q = document.querySelector('.q,.fin');
+    const l = [], r = (/** @type {Element} */ e) => e.getBoundingClientRect(), bas = document.querySelector('.bas:not(:empty)'), q = document.querySelector('.q,.fin');
     if (document.documentElement.scrollWidth > innerWidth) l.push('déborde en largeur');
     if (bas && (r(bas).bottom > innerHeight + 1 || r(bas).top < 0)) l.push('boutons hors de l’écran');
     if (bas && q && r(q).bottom > r(bas).top + 1) l.push('le bas recouvre le milieu');
     if (q && r(q).height < 120) l.push(`milieu trop petit (${Math.round(r(q).height)})`);
     for (const b of document.querySelectorAll('button')) { if (r(b).height < 44) l.push(`bouton trop petit : ${b.textContent}`); if (b.scrollWidth > b.clientWidth + 1) l.push(`texte coupé : ${b.textContent}`); }
-    for (const e of document.querySelectorAll('.carte .n,.o b,.lignes span,.carte .v')) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4) l.push(`texte coupé : ${e.textContent}`);
+    for (const e of document.querySelectorAll('.o,.deux')) if (e.scrollWidth > e.clientWidth + 1) l.push(`déborde : ${e.textContent}`);
+    for (const e of document.querySelectorAll('.coche')) if (r(e).width < 44 || r(e).height < 44) l.push('coche trop petite');
+    for (const e of document.querySelectorAll('.carte .n,.o b,.lignes span,.carte .v,.deux b,.x small')) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4) l.push(`texte coupé : ${e.textContent}`);
     return l;
   });
   assert.deepEqual(pbs, [], nom);
@@ -165,151 +205,146 @@ const verifier = async (/** @type {any} */ p, /** @type {string} */ nom) => {
 };
 const MOTS = 'ZORGLUB <b>GRAS</b> & "CIE" <img src=x onerror=window.pirate=1> ', LONG = (MOTS + 'une charge payée en janvier a été comptée dans la mauvaise année et le logement écrit n’est pas le bon '.repeat(3)).slice(0, 250);
 
-for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`écran ${l} × ${h} : carte, valider, pas un écart, plus tard, liste, annuler, fin`, saut, async () => {
-  const x = await ouvrir([L('A', { libelle: LONG, montant: 123456789, reserve: LONG, manque: LONG, effet_impot: LONG, reste: 'Écrire au service', risque: 'rappel' }), L('B', { montant: null, effet_resultat: null, bien: null }), L('C', { ...DOUTE, annee: '2020-2023' }), L('D', { ...DOUTE, type: 'choix' }), L('E', { ...DOUTE, type: 'corrige' })], { taille: [l, h] }), { p, appuyer, voir } = x, t = `${l}x${h}`;
+const TOUT = 'Valider malgré l’écart', deux = 'Valider les 2 malgré l’écart';
+for (const [l, h] of [[390, 844], [360, 640], [1440, 900]]) test(`écran ${l} × ${h} : accueil, groupe, coche, détail, à prouver, information, liste, annuler`, saut, async () => {
+  const x = await ouvrir([L('A', { titre: 'Plomberie', libelle: LONG, montant: 123456789, reserve: LONG, reste: 'Écrire au service', risque: 'rappel' }), L('B', { titre: MOTS }), L('C', { titre: 'Serrure', montant: 28600 }), L('D', { groupe: 'h', montant: null, effet_resultat: null, bien: null, effet_impot: LONG }), L('E', { groupe: 'i' }), L('F', { groupe: 'x', type: 'choix' }), L('P', { ...DOUTE, titre: 'Tickets', manque: LONG }), L('Q', { ...DOUTE, groupe: 'h', annee: '2020-2023' }), L('R', { ...DOUTE, groupe: 'h' }), L('S', { type: 'corrige' }), L('T', { retire: 'Vérifié : le montant était juste.' })], { taille: [l, h] }), { p, appuyer, voir, ouvre, cocher } = x, t = `${l}x${h}`;
   try {
-    await voir('Un écart a été constaté'); await verifier(p, `${t}-1-ecart`); let s = await x.texte();
-    assert.match(s, /1 \/ 5/); assert.match(s, /<b>GRAS<\/b>/); assert.equal(await p.evaluate(() => /** @type {any} */ (window).pirate), undefined); assert.match(s, /Montant concerné\s+1\u202f234\u202f567,89/); assert.match(s, /-123,45/); assert.match(s, /ZORG, Bien Un, comptes 2031/); assert.match(s, /40 % et plus/); assert.match(s, /Délai de contrôle ou de réclamation/);
-    assert.equal(await p.locator('select').count(), 0, 'une seule entité : pas de filtre'); assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.textContent), 'Un écart a été constaté');
-    await x.attendreVerrou(); await p.getByRole('button', { name: 'Valider malgré l’écart' }).dblclick(); await voir('Écart B'); assert.equal(x.posts.length, 1, 'double appui : un seul envoi'); await verifier(p, `${t}-2-suivant`);
-    s = await x.texte(); assert.match(s, /2 \/ 5/); assert.match(s, /Non chiffré/); assert.match(s, /non calculé/); assert.doesNotMatch(s, /Montant concerné|0,00|null|undefined/); assert.equal(await p.getByRole('button', { name: 'Pas un écart' }).count(), 0, 'sûr et sans réserve');
-    await appuyer('Plus tard'); await voir('Un écart est possible'); await voir(/comptes 2020-2023/); await appuyer('Pas un écart'); await voir('Un choix à connaître'); assert.equal(await p.getByRole('button', { name: 'Pas un écart' }).count(), 0); await appuyer('Valider'); await voir('Déjà corrigé'); await verifier(p, `${t}-3-corrige`); await appuyer('Valider');
-    await voir('Rien d’autre à choisir'); await voir('4 choix enregistrés.'); await voir(/les cases concernées restent à prouver/); await verifier(p, `${t}-4-fin`); assert.deepEqual(await x.choix(), { A: 'valide', C: 'pas-un-ecart', D: 'valide', E: 'valide' });
-    await appuyer('Choix enregistrés (4)'); await voir('Validés (3)'); await voir('Reste à faire : Écrire au service'); await voir(/pas de total en euros/); await verifier(p, `${t}-5-liste`);
-    await appuyer('Annuler : Écart C'); await p.getByRole('button', { name: 'Confirmer l’annulation : Écart C' }).waitFor(); await p.locator('h1').click(); await p.getByRole('button', { name: 'Annuler : Écart C' }).waitFor(); assert.equal(x.posts.length, 4, 'appui ailleurs : désarmé');
-    await appuyer('Annuler : Écart C'); await appuyer('Confirmer l’annulation : Écart C'); await voir('Annulation enregistrée'); assert.equal((await x.choix()).C, undefined); await verifier(p, `${t}-6-annule`);
-    await appuyer('Retour aux écarts'); await voir('Un écart est possible'); await appuyer('Pas un écart'); await voir('Rien d’autre à choisir'); await appuyer('Revoir l’écart'); await voir('Non chiffré'); await appuyer('Valider malgré l’écart'); await voir('C’est terminé');
+    await voir('Prouvés, 4 groupes à valider'); await verifier(p, `${t}-1-accueil`); let s = await x.texte(); assert.match(s, /Prouvés\s+6\s+À prouver\s+3/); assert.match(s, /Comptés deux fois\s+3 écarts, impôt : 0\u00a0€\s+1\u202f234\u202f977,34/); assert.match(s, /Mauvaise année\s+1 écart, impôt : voir chaque écart\s+détail/); assert.match(s, /Autres écarts/); assert.match(s, /3 écarts, 2 groupes/); assert.match(s, /Déjà corrigés ou retirés\s+2 écarts/); assert.equal(await p.locator('select').count(), 0);
+    await x.attendreVerrou(); await p.locator('button[data-a=groupe]').first().dblclick(); await voir('Valider les 3 malgré l’écart'); await x.attendreVerrou(); await verifier(p, `${t}-2-groupe`); s = await x.texte(); assert.match(s, /1 \/ 4/); assert.match(s, /<b>GRAS<\/b>/); assert.equal(await p.evaluate(() => /** @type {any} */ (window).pirate), undefined); assert.match(s, /Réserve : ZORGLUB/); assert.match(s, /40 % et plus/); assert.equal(await p.locator('input:checked').count(), 3, 'second appui d’un écran à l’autre : aucune coche ne bouge');
+    await cocher('Serrure'); await voir('Valider 2 écarts sur 3'); await voir(/1\u202f234\u202f691,34/); await verifier(p, `${t}-3-decochee`); await ouvre('Serrure'); await voir('Un écart a été constaté'); await verifier(p, `${t}-4-detail`); assert.equal(await p.getByRole('button', { name: 'Pas un écart' }).count(), 0, 'sans réserve'); await appuyer('Retour au groupe'); await voir('Valider 2 écarts sur 3');
+    await x.attendreVerrou(); await p.getByRole('button', { name: 'Valider 2 écarts sur 3' }).dblclick(); await voir('2 écarts validés'); await voir('Mauvaise année'); assert.equal(x.posts.length, 1); assert.deepEqual(await x.choix(), { A: 'valide', B: 'valide' }); s = await x.texte(); assert.match(s, /2 \/ 4/); assert.match(s, /1 écart\n/); assert.doesNotMatch(s, /0,00|null|undefined/); await verifier(p, `${t}-5-suivant`);
+    await appuyer('Plus tard'); await voir('Oublis'); assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.textContent), 'Oublis'); await appuyer(TOUT); await voir('Autres écarts'); await voir('Rien n’est coché'); assert.equal(await p.getByRole('button', { name: 'Aucun écart coché' }).isDisabled(), true); await cocher('Écart F'); await appuyer('Valider'); await voir('Prouvés, 2 groupes à valider (reste 2 écarts)'); await voir('Validé');
+    await ouvre('Ce qui manque'); await voir('Rien à valider ici.'); await verifier(p, `${t}-6-manque`); await voir(/Il manque : ZORGLUB/); assert.match(await x.texte(), /1 \/ 2/); assert.equal(await p.locator('input,[data-a=valide],[data-a=valider-groupe]').count(), 0); await ouvre('Tickets'); await voir('Un écart est possible'); assert.equal(await p.locator('[data-a=valide],[data-a=pas-un-ecart]').count(), 0); await appuyer('Retour au groupe'); await appuyer('Groupe suivant'); await voir('Il manque : à préciser'); await voir(/2020-2023/); await appuyer('Retour aux écarts');
+    await ouvre('Déjà corrigés ou retirés'); await voir('Vérifié : le montant était juste.'); await verifier(p, `${t}-7-info`); await ouvre('Écart T'); await voir('Retiré de la liste'); s = await x.texte(); assert.doesNotMatch(s, /En cas de contrôle|constaté\n|possible/); assert.equal(await p.locator('[data-a=valide]').count(), 0); await appuyer('Retour à la liste'); await appuyer('Retour aux écarts');
+    await appuyer('Choix enregistrés (4)'); await voir('Validés (4)'); await voir('Reste à faire : Écrire au service'); await voir(/pas de total en euros/); await verifier(p, `${t}-8-liste`);
+    await appuyer('Annuler : Écart E'); await p.getByRole('button', { name: 'Confirmer l’annulation : Écart E' }).waitFor(); await p.locator('h1').click(); await p.getByRole('button', { name: 'Annuler : Écart E' }).waitFor(); assert.equal(x.posts.length, 3, 'appui ailleurs : désarmé');
+    await appuyer('Annuler : Écart E'); await appuyer('Confirmer l’annulation : Écart E'); await voir('Annulation enregistrée'); assert.deepEqual(Object.keys(await x.choix()), ['A', 'B', 'F']); await appuyer('Retour aux écarts'); await ouvre('Oublis'); await voir('Rien n’est coché');
   } finally { await x.fin(); }
 });
 
-test('annuler par le bandeau : le choix est retiré et l’écart revient', saut, async () => {
-  const x = await ouvrir([L('A'), L('B')]);
-  try { await x.voir('Écart A'); await x.appuyer('Valider malgré l’écart'); await x.voir('Écart B'); await x.voir('Validé'); await x.p.evaluate(() => { const b = document.querySelector('[data-a=valide]'); if (b instanceof HTMLElement) b.click(); }); await x.p.waitForTimeout(200); assert.equal(x.posts.length, 1, 'appui trop rapide sur l’écart suivant : ignoré'); await x.appuyer('Annuler'); await x.voir('Annulation enregistrée'); await x.voir('Écart A'); assert.match(await x.texte(), /1 \/ 2/); assert.deepEqual(await x.choix(), {}); } finally { await x.fin(); }
+test('annuler le groupe par le bandeau : tout est retiré en un envoi et le groupe revient', saut, async () => {
+  const x = await ouvrir([L('A'), L('B'), L('C', { groupe: 'h' })]);
+  try { await x.ouvre('Comptés deux fois'); await x.appuyer(deux); await x.voir('2 écarts validés'); await x.p.evaluate(() => { const b = document.querySelector('[data-a=valider-groupe]'); if (b instanceof HTMLElement) b.click(); }); await x.p.waitForTimeout(200); assert.equal(x.posts.length, 1, 'appui trop rapide sur le groupe suivant : ignoré'); await x.appuyer('Annuler'); await x.voir('Annulation enregistrée'); await x.voir(deux); assert.equal(x.posts.length, 2); assert.deepEqual(await x.choix(), {}); } finally { await x.fin(); }
 });
 
-test('touche Entrée tenue : un seul écart validé', saut, async () => {
-  const x = await ouvrir([L('A'), L('B'), L('C')], { taille: [1440, 900] });
-  try { await x.voir('Écart A'); await x.attendreVerrou(); await x.p.getByRole('button', { name: 'Valider malgré l’écart' }).focus(); for (let i = 0; i < 6; i++) await x.p.keyboard.down('Enter'); await x.p.keyboard.up('Enter'); await x.voir('Écart B'); await x.p.waitForTimeout(700); assert.equal(x.posts.length, 1);
-    await x.appuyer('Choix enregistrés (1)'); await x.attendreVerrou(); await x.p.getByRole('button', { name: 'Annuler : Écart A' }).focus(); for (let i = 0; i < 12; i++) { await x.p.keyboard.down('Enter'); await x.p.waitForTimeout(80); } await x.p.keyboard.up('Enter'); await x.p.getByRole('button', { name: 'Confirmer l’annulation : Écart A' }).waitFor(); assert.equal(x.posts.length, 1, 'touche tenue : jamais confirmé tout seul'); } finally { await x.fin(); }
+test('« Pas un écart » depuis le détail d’une fiche avec réserve ; tout choisi dit, avec ce qui manque encore', saut, async () => {
+  const x = await ouvrir([L('A', { reserve: 'r' }), L('B'), L('P', DOUTE)]);
+  try { await x.ouvre('Comptés deux fois'); await x.voir('Réserve : r'); await x.ouvre('Écart A'); await x.appuyer('Pas un écart'); await x.voir('Pas un écart'); await x.voir('Valider malgré l’écart'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart' }); await x.appuyer(TOUT); await x.voir('Tout est choisi'); await x.voir('2 choix enregistrés.'); await x.voir('Ce qui manque'); await verifier(x.p, 'tout-choisi'); } finally { await x.fin(); }
 });
 
-test('autre onglet ou liste changée pendant la visite : dit, état du serveur montré, rien d’écrasé', saut, async () => {
-  const x = await ouvrir([L('A', { reserve: 'r' }), L('B')]);
+test('liste sans groupes : rien coché d’avance ; plus de quatre groupes : quatre, puis tous ; douze fiches défilent', saut, async () => {
+  const x = await ouvrir([L('A'), L('B')], { avant: (/** @type {any} */ sc) => sc.charger([L('A'), L('B')], null) });
   try {
-    await x.voir('Écart A'); const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsChoix(v.lignes[0], 'pas-un-ecart'));
-    await x.appuyer('Valider malgré l’écart'); await x.voir('Le choix a changé depuis'); await x.voir('Écart B'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart' });
-    await x.charger([L('A', { reserve: 'r' }), L('B', { montant: 500 })]); await x.appuyer('Valider malgré l’écart'); await x.voir('Cet écart a changé'); await x.voir(/5,00/); await verifier(x.p, 'liste-changee'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart' });
-    await x.charger([L('A', { reserve: 'r' }), L('C')]); await x.appuyer('Valider malgré l’écart'); await x.voir('Écart retiré'); await x.voir('Écart C');
+    await x.ouvre('Autres écarts'); await x.voir('Rien n’est coché'); const g = [1, 2, 3, 4, 5, 6].map((i) => ({ id: `k${i}`, nom: `Groupe ${i}`, somme: true })); await x.charger([...g.map((y) => L(y.id, { groupe: y.id })), ...Array.from({ length: 11 }, (_y, i) => L(`Z${i}`, { groupe: 'k6' }))], g); await x.p.reload();
+    await x.voir('Groupe 4'); assert.doesNotMatch(await x.texte(), /Groupe 5/); await verifier(x.p, 'quatre-groupes'); await x.appuyer('Voir les 2 autres groupes'); await x.ouvre('Groupe 6'); await x.voir('Valider les 12 malgré l’écart'); await verifier(x.p, 'douze'); assert.ok(await x.p.evaluate(() => { const q = /** @type {any} */ (document.querySelector('.q')); return q.scrollHeight > q.clientHeight; }));
   } finally { await x.fin(); }
 });
 
-test('écart changé après le choix : revient dans la file avec la mention, sous « À revoir », et se valide de nouveau', saut, async () => {
-  const a = L('A'), x = await ouvrir([L('A', { montant: 700 }), L('B')], { avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, range(a)) });
+test('clavier : coche à la barre d’espace, foyer gardé ; touche Entrée tenue : un seul envoi, jamais confirmé tout seul', saut, async () => {
+  const x = await ouvrir([L('A'), L('B'), L('C', { groupe: 'h' })], { taille: [1440, 900] });
+  try { await x.ouvre('Comptés deux fois'); await x.attendreVerrou(); await x.p.getByRole('checkbox', { name: 'Écart A' }).focus(); await x.p.keyboard.press('Space'); await x.voir('Valider 1 écart sur 2'); assert.equal(await x.p.evaluate(() => /** @type {any} */ (document.activeElement).dataset.id), 'A'); await x.p.keyboard.press('Space');
+    await x.p.getByRole('button', { name: deux }).focus(); for (let i = 0; i < 6; i++) await x.p.keyboard.down('Enter'); await x.p.keyboard.up('Enter'); await x.voir('Mauvaise année'); await x.p.waitForTimeout(700); assert.equal(x.posts.length, 1);
+    await x.appuyer('Retour'); await x.appuyer('Choix enregistrés (2)'); await x.attendreVerrou(); await x.p.getByRole('button', { name: 'Annuler : Écart A' }).focus(); for (let i = 0; i < 12; i++) { await x.p.keyboard.down('Enter'); await x.p.waitForTimeout(80); } await x.p.keyboard.up('Enter'); await x.p.getByRole('button', { name: 'Confirmer l’annulation : Écart A' }).waitFor(); assert.equal(x.posts.length, 1); } finally { await x.fin(); }
+});
+
+test('fiche changée, choisie autrement ailleurs ou retirée pendant la visite : rien pour le groupe, la fiche est nommée, les coches gardées', saut, async () => {
+  const x = await ouvrir([L('A', { reserve: 'r' }), L('B'), L('C'), L('D')]), trois = 'Valider 3 écarts sur 4';
   try {
-    await x.voir('Cet écart a changé depuis votre choix'); await x.voir('Votre choix d’avant : validé.'); await x.appuyer('Choix enregistrés (1)'); await x.voir('À revoir (1)'); await x.appuyer('Retour aux écarts'); await x.voir(/7,00/);
-    // réponse perdue alors que rien n'est écrit : l'ancien choix ne passe pas pour le nouveau
-    x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir('Enregistrement non confirmé'); await x.voir(/7,00/);
-    await x.appuyer('Valider malgré l’écart'); await x.voir('Écart B'); assert.match(await x.texte(), /2 \/ 2/);
+    await x.ouvre('Comptés deux fois'); await x.cocher('Écart D'); await x.charger([L('A', { reserve: 'r' }), L('B', { montant: 500 }), L('C'), L('D')]); await x.appuyer(trois); await x.voir('Cet écart a changé'); assert.equal(await x.p.locator('.visee').innerText(), 'Écart B'); await x.voir(/Rien n’est enregistré pour ce groupe/); await x.voir('Valider 2 écarts sur 4'); assert.deepEqual(await x.choix(), {}); await verifier(x.p, 'fiche-changee');
+    await x.cocher('Écart B'); const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsChoix(v.lignes[0], 'pas-un-ecart')); await x.appuyer(trois); await x.voir('Le choix a changé depuis'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart' }); await x.voir('Valider 2 écarts sur 3');
+    await x.charger([L('A', { reserve: 'r' }), L('B', { montant: 500 }), L('D')]); await x.appuyer('Valider 2 écarts sur 3'); await x.voir('Écart retiré'); assert.equal(await x.p.locator('.visee').innerText(), 'Écart C'); await x.voir('Valider 1 écart sur 2'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart' });
   } finally { await x.fin(); }
 });
 
-test('écart retiré ou illisible après le choix : gardé sous « À revoir » et annulable ; lignes illisibles comptées', saut, async () => {
-  const a = L('A'), x = await ouvrir([{ id: 'A' }, { id: 'Z' }], { avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, range(a)) });
+test('une fiche déjà rangée à l’identique ailleurs : le bandeau ne compte et n’annule que les autres', saut, async () => {
+  const x = await ouvrir([L('A'), L('B'), L('C')]);
+  try { await x.ouvre('Comptés deux fois'); await x.voir('Valider les 3'); const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsChoix(v.lignes[0], 'valide')); await x.appuyer('Valider les 3 malgré l’écart'); await x.voir('2 écarts validés'); await x.appuyer('Annuler'); await x.voir('Annulation enregistrée'); assert.deepEqual(await x.choix(), { A: 'valide' }); } finally { await x.fin(); }
+});
+
+test('ancien « pas un écart » à revoir : décoché dans le groupe, avec la mention ; se valide par un geste', saut, async () => {
+  const a = L('A', { reserve: 'r' }), x = await ouvrir([L('A', { reserve: 'r', montant: 700 }), L('B')], { avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, range(a, 'pas-un-ecart')) });
   try {
-    await x.voir('Rien d’autre à choisir'); await x.voir(/2 lignes illisibles ne peuvent pas être montrées/); await verifier(x.p, 'illisibles'); await x.appuyer('Choix enregistrés (1)'); await x.voir(/la ligne de cet écart est illisible/); await x.charger([]); await x.p.reload(); await x.appuyer('Choix enregistrés (1)'); await x.voir(/n’est plus dans la liste/);
-    await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Annulation enregistrée'); await x.voir('Aucun choix enregistré.'); await x.appuyer('Retour aux écarts'); await x.voir('Aucun écart dans la liste');
+    await x.ouvre('Comptés deux fois'); await x.voir(/À revoir\. Votre choix d’avant : noté « pas un écart »/); await x.voir('Valider 1 écart sur 2'); await verifier(x.p, 'a-revoir'); await x.appuyer('Valider 1 écart sur 2'); await x.voir('Prouvés, 1 groupe à valider'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart', B: 'valide' });
+    await x.ouvre('Comptés deux fois'); await x.cocher('Écart A'); x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer(TOUT); await x.voir('Enregistrement non confirmé'); await x.appuyer(TOUT); await x.voir('Tout est validé'); assert.equal((await x.choix()).A, 'valide');
   } finally { await x.fin(); }
 });
 
-test('réponse perdue : la liste relue tranche, jamais envoyé deux fois', saut, async () => {
-  const x = await ouvrir([L('A'), L('B')]);
+test('choix sur une fiche à prouver, retirée ou illisible : sous « À revoir », annulable, jamais proposé à valider', saut, async () => {
+  const a = L('A', DOUTE), b = L('B'), x = await ouvrir([a, L('B', { retire: 'juste' }), { id: 'C' }, { id: 'Z' }], { avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, { ...range(a), choix: { ...range(a).choix, ...range(b).choix, ...range(L('C')).choix } }) });
   try {
-    await x.voir('Écart A'); x.etat.post = { perdre: true, une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir('Écart B'); await x.voir('Validé'); assert.equal(x.posts.length, 1);
-    x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir('Enregistrement non confirmé'); await x.voir(/Il peut encore aboutir/); await x.voir('Écart B'); assert.doesNotMatch(await x.texte(), /pas enregistré/i); await verifier(x.p, 'non-confirme'); assert.deepEqual(await x.choix(), { A: 'valide' });
-    x.etat.post = { avant: 'coupe' }; await x.appuyer('Valider malgré l’écart'); await x.voir('Enregistrement non confirmé'); await x.voir(/Il peut encore aboutir/); x.etat.post = null; assert.deepEqual(await x.choix(), { A: 'valide' });
-    await x.appuyer('Choix enregistrés (1)'); x.etat.post = { perdre: true, une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Annulation enregistrée'); assert.deepEqual(await x.choix(), {});
+    await x.voir('Rien à valider pour le moment'); await x.voir('3 choix à revoir dans « Choix enregistrés ».'); await x.voir(/2 lignes illisibles ne peuvent pas être montrées/); await verifier(x.p, 'a-revoir-accueil'); await x.appuyer('Choix enregistrés (3)'); await x.voir('À revoir (3)'); for (const m of [/reste à prouver/, /corrigé ou retiré/, /la ligne de cet écart est illisible/]) await x.voir(m);
+    for (const id of ['A', 'B', 'C']) { await x.appuyer(`Annuler : Écart ${id}`); await x.appuyer(`Confirmer l’annulation : Écart ${id}`); await x.voir('Annulation enregistrée'); } await x.voir('Aucun choix enregistré.'); await x.charger([]); await x.p.reload(); await x.voir('Aucun écart dans la liste');
+  } finally { await x.fin(); }
+});
+
+test('réponse perdue : la liste relue tranche, jamais envoyé deux fois ; enregistré = dit, sans « Annuler » ; coches gardées', saut, async () => {
+  const x = await ouvrir([L('A'), L('B'), L('C', { groupe: 'h' }), L('D', { groupe: 'h' })]);
+  try {
+    await x.ouvre('Comptés deux fois'); x.etat.post = { perdre: true, une: true }; await x.appuyer(deux); await x.voir('Mauvaise année'); await x.voir('Choix enregistré'); assert.equal(await x.p.locator('.ann').count(), 0); assert.equal(x.posts.length, 1); assert.deepEqual(await x.choix(), { A: 'valide', B: 'valide' });
+    await x.cocher('Écart D'); for (const p of [[502, 'x'], 'coupe']) { x.etat.post = { avant: p }; await x.appuyer('Valider 1 écart sur 2'); await x.voir('Enregistrement non confirmé'); await x.voir(/Il peut encore aboutir/); assert.doesNotMatch(await x.texte(), /pas enregistré/i); await x.voir('Valider 1 écart sur 2'); } x.etat.post = null; await verifier(x.p, 'non-confirme'); assert.deepEqual(await x.choix(), { A: 'valide', B: 'valide' });
+    await x.appuyer('Retour'); await x.appuyer('Choix enregistrés (2)'); x.etat.post = { perdre: true, une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Annulation enregistrée'); assert.deepEqual(await x.choix(), { B: 'valide' });
   } finally { await x.fin(); }
 });
 
 test('annulation perdue : choix encore là = « non confirmée » ; choix devenus illisibles = jamais « annulation enregistrée »', saut, async () => {
   const a = L('A'), x = await ouvrir([a, L('B')], { avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, range(a)) });
   try {
-    await x.voir('Écart B'); await x.appuyer('Choix enregistrés (1)'); x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Annulation non confirmée');
+    await x.voir('Comptés deux fois'); await x.appuyer('Choix enregistrés (1)'); x.etat.post = { avant: [502, 'x'], une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Annulation non confirmée');
     await x.attendreVerrou(); await x.p.getByRole('button', { name: 'Annuler : Écart A' }).click(); await x.depot.etatEcrire(CLE_CHOIX, { version: 'x' }); await x.appuyer('Confirmer l’annulation : Écart A'); await x.voir('Pas enregistré'); await x.voir(/choix enregistrés sont illisibles/); assert.doesNotMatch(await x.texte(), /Annulation enregistrée/);
-    await x.appuyer('Retour aux écarts'); await x.voir('Liste indisponible'); await x.p.getByRole('button', { name: 'Retour aux papiers' }).waitFor(); await x.depot.etatEcrire(CLE_CHOIX, range(a)); await x.appuyer('Réessayer'); await x.voir('Écart B');
+    await x.appuyer('Retour aux écarts'); await x.voir('Liste indisponible'); await x.p.getByRole('button', { name: 'Retour aux papiers' }).waitFor(); await x.depot.etatEcrire(CLE_CHOIX, range(a)); await x.appuyer('Réessayer'); await x.voir('Comptés deux fois');
   } finally { await x.fin(); }
 });
 
-test('enregistré, puis changé ailleurs avant la relecture : « Le choix a changé depuis »', saut, async () => {
+test('groupe enregistré, puis une fiche changée ailleurs avant la relecture : « Le choix a changé depuis »', saut, async () => {
   const x = await ouvrir([L('A', { reserve: 'r' }), L('B')]), g = /** @type {(() => void)[]} */ ([]);
   try {
-    await x.voir('Écart A'); x.etat.post = { retenir: g, une: true }; await x.appuyer('Valider malgré l’écart'); while (!g.length) await x.p.waitForTimeout(50);
-    const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsChoix(v.lignes[0], 'pas-un-ecart')); g[0](); await x.voir('Le choix a changé depuis'); await x.voir('Écart B'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart' });
+    await x.ouvre('Comptés deux fois'); x.etat.post = { retenir: g, une: true }; await x.appuyer(deux); while (!g.length) await x.p.waitForTimeout(50);
+    const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsChoix(v.lignes[0], 'pas-un-ecart')); g[0](); await x.voir('Le choix a changé depuis'); assert.deepEqual(await x.choix(), { A: 'pas-un-ecart', B: 'valide' });
   } finally { await x.fin(); }
 });
 
 test('envoi muet 21 s : « il peut encore aboutir » ; arrivé après coup : liste relue, message ancien retiré, écran du moment gardé', saut, async () => {
-  const x = await ouvrir([L('A'), L('B'), L('C')], { horloge: true }), t = /** @type {(() => void)[]} */ ([]);
+  const x = await ouvrir([L('A'), L('B'), L('C', { groupe: 'h' }), L('D', { groupe: 'i' })], { horloge: true }), t = /** @type {(() => void)[]} */ ([]);
   try {
-    await x.voir('Écart A'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.voir(/peut encore aboutir/); await x.voir('Écart A');
-    await x.appuyer('Plus tard'); await x.voir('Écart B'); t[0](); await x.p.waitForFunction(() => /Choix enregistrés \(1\)/.test(document.body.innerText)); await x.voir('Écart B'); assert.deepEqual(await x.choix(), { A: 'valide' }); assert.equal(x.posts.length, 1);
-    // la réponse tardive porte sur l'écart affiché : dit, puis le suivant
-    x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); t[1](); await x.voir('Un choix est enregistré pour cet écart.'); await x.voir('Écart C'); assert.doesNotMatch(await x.texte(), /non confirmé/);
+    await x.ouvre('Comptés deux fois'); x.etat.post = { tenir: t, une: true }; await x.appuyer(deux); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.voir(/peut encore aboutir/); await x.voir(deux);
+    await x.appuyer('Plus tard'); await x.voir('Mauvaise année'); const n = x.etat.lectures; t[0](); while (x.etat.lectures === n) await x.p.waitForTimeout(50); await x.p.waitForTimeout(300); await x.voir('Mauvaise année'); assert.doesNotMatch(await x.texte(), /a changé/); assert.deepEqual(await x.choix(), { A: 'valide', B: 'valide' }); assert.equal(x.posts.length, 1);
+    // la réponse tardive porte sur le groupe affiché : dit, puis le suivant
+    x.etat.post = { tenir: t, une: true }; await x.appuyer(TOUT); await x.muet(); await x.voir('Enregistrement non confirmé'); t[1](); await x.voir('L’envoi d’avant est enregistré.'); await x.voir('Oublis'); assert.doesNotMatch(await x.texte(), /non confirmé/);
   } finally { await x.fin(); }
 });
 
-test('réponse arrivée pendant la relecture : la liste est lue de nouveau avant de conclure, pour cet envoi ou pour un autre', saut, async () => {
-  const x = await ouvrir([L('A'), L('B'), L('C'), L('D')], { horloge: true }), t = /** @type {(() => void)[]} */ ([]), g = /** @type {(() => void)[]} */ ([]);
-  const plein = async (/** @type {number} */ n) => { while (g.length < n) await x.p.waitForTimeout(50); };
+test('réponse arrivée pendant la relecture : la liste est lue de nouveau avant de conclure ; refus tardif : l’ancien message part', saut, async () => {
+  const x = await ouvrir([L('A'), L('B', { groupe: 'h' })], { horloge: true }), t = /** @type {(() => void)[]} */ ([]), g = /** @type {(() => void)[]} */ ([]);
   try {
     // la relecture (d'avant l'écriture) est tenue ; l'écriture et sa réponse arrivent ; puis la relecture
-    await x.voir('Écart A'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider malgré l’écart'); x.etat.get = { retenir: g, une: true }; await x.muet(); await plein(1); t[0](); await x.p.waitForTimeout(400); g[0](); await x.voir('Écart B'); await x.voir('Validé'); assert.doesNotMatch(await x.texte(), /non confirmé/);
-    x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.appuyer('Plus tard'); await x.voir('Écart C');
-    x.etat.get = { retenir: g, une: true }; await x.appuyer('Valider malgré l’écart'); await plein(2); t[1](); await x.p.waitForTimeout(400); g[1](); await x.voir('Écart D'); await x.voir('Choix enregistrés (3)');
+    await x.ouvre('Comptés deux fois'); x.etat.post = { tenir: t, une: true }; await x.appuyer(TOUT); x.etat.get = { retenir: g, une: true }; await x.muet(); while (!g.length) await x.p.waitForTimeout(50); t[0](); await x.p.waitForTimeout(400); g[0](); await x.voir('Mauvaise année'); await x.voir('Validé'); assert.doesNotMatch(await x.texte(), /non confirmé/);
+    x.etat.post = { tenir: t, refuser: [423, { ok: false, code: 'sauvegarde' }], une: true }; await x.appuyer(TOUT); await x.muet(); await x.voir('Enregistrement non confirmé'); t[1](); await x.p.getByText('Enregistrement non confirmé').waitFor({ state: 'detached' }); await x.voir('Mauvaise année'); assert.doesNotMatch(await x.texte(), /a changé/); assert.deepEqual(await x.choix(), { A: 'valide' });
   } finally { await x.fin(); }
 });
 
-test('réponse tardive : un refus retire l’ancien message ; un choix annulé ailleurs n’est plus proposé à « Annuler »', saut, async () => {
-  const x = await ouvrir([L('A'), L('B'), L('C')], { horloge: true }), t = /** @type {(() => void)[]} */ ([]);
+test('envoi muet, puis connexion coupée : le doute reste dit après la relecture ; un choix annulé ailleurs n’est plus proposé à « Annuler »', saut, async () => {
+  const x = await ouvrir([L('A'), L('B', { groupe: 'h' })], { horloge: true }), t = /** @type {(() => void)[]} */ ([]);
   try {
-    await x.voir('Écart A'); x.etat.post = { tenir: t, refuser: [423, { ok: false, code: 'sauvegarde' }], une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); const n = x.etat.lectures; t[0](); await x.p.getByText('Enregistrement non confirmé').waitFor({ state: 'detached' }); while (x.etat.lectures === n) await x.p.waitForTimeout(50); await x.voir('Écart A'); assert.doesNotMatch(await x.texte(), /a changé/);
-    x.etat.post = { tenir: t, une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.appuyer('Plus tard'); await x.voir('Écart B'); await x.appuyer('Valider malgré l’écart'); await x.voir('Écart C'); await x.p.locator('.ann').waitFor();
-    const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsAnnuler('B', v.lignes[1].choix)); t[1](); await x.p.locator('.ann').waitFor({ state: 'detached' });
+    await x.ouvre('Comptés deux fois'); x.etat.post = { tenir: t, couper: true }; await x.appuyer(TOUT); await x.muet(); await x.voir('Enregistrement non confirmé'); const n = x.etat.lectures; while (x.etat.lectures === n) { for (const f of t.splice(0)) f(); await x.p.waitForTimeout(50); } await x.p.waitForTimeout(300); await x.voir(/peut encore aboutir/); x.etat.post = null;
+    x.etat.post = { tenir: t, une: true }; await x.appuyer(TOUT); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.appuyer('Plus tard'); await x.voir('Mauvaise année'); await x.appuyer(TOUT); await x.p.locator('.ann').waitFor(); const v = (await x.appel('GET', undefined)).c; await x.appel('POST', R.corpsAnnuler('B', v.lignes[1].choix)); for (const f of t.splice(0)) f(); await x.p.locator('.ann').waitFor({ state: 'detached' });
   } finally { await x.fin(); }
 });
 
-test('envoi muet, puis connexion coupée : le doute reste dit après la relecture ; choix redevenu « à revoir » jamais dit enregistré', saut, async () => {
-  const a = L('A'), x = await ouvrir([L('A', { montant: 700 }), L('B')], { horloge: true, avant: (/** @type {any} */ sc) => sc.depot.etatEcrire(CLE_CHOIX, range(a)) }), t = /** @type {(() => void)[]} */ ([]);
-  try {
-    await x.voir(/7,00/); x.etat.post = { tenir: t, couper: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); await x.charger([L('A', { montant: 900 }), L('B')]);
-    let n = x.etat.lectures; while (x.etat.lectures === n) { for (const f of t.splice(0)) f(); await x.p.waitForTimeout(50); } await x.voir(/9,00/); await x.voir('La liste a changé'); await x.voir('Votre choix d’avant : validé.'); assert.doesNotMatch(await x.texte(), /Un choix est enregistré/);
-    await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); n = x.etat.lectures; while (x.etat.lectures === n) { for (const f of t.splice(0)) f(); await x.p.waitForTimeout(50); } await x.p.waitForTimeout(300); await x.voir(/peut encore aboutir/);
-  } finally { await x.fin(); }
-});
-
-test('annulation tardive depuis l’écran de fin : l’écart revient, « C’est terminé » ne reste pas', saut, async () => {
+test('annulation tardive depuis l’accueil : l’écart revient, « Tout est validé » ne reste pas', saut, async () => {
   const x = await ouvrir([L('A')], { horloge: true }), t = /** @type {(() => void)[]} */ ([]);
   try {
-    await x.voir('Écart A'); await x.appuyer('Valider malgré l’écart'); await x.voir('C’est terminé'); await x.appuyer('Choix enregistrés (1)'); await x.voir('Validés (1)'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.muet(); await x.voir('Annulation non confirmée'); await x.voir(/Elle peut encore aboutir/);
-    await x.appuyer('Retour aux écarts'); await x.voir('C’est terminé'); t[0](); await x.voir('Un écart a été constaté'); assert.doesNotMatch(await x.texte(), /C’est terminé/); assert.deepEqual(await x.choix(), {});
+    await x.ouvre('Comptés deux fois'); await x.appuyer(TOUT); await x.voir('Tout est validé'); await x.appuyer('Choix enregistrés (1)'); await x.voir('Validés (1)'); x.etat.post = { tenir: t, une: true }; await x.appuyer('Annuler : Écart A'); await x.appuyer('Confirmer l’annulation : Écart A'); await x.muet(); await x.voir('Annulation non confirmée'); await x.voir(/Elle peut encore aboutir/);
+    await x.appuyer('Retour aux écarts'); await x.voir('Tout est validé'); t[0](); await x.voir('Prouvés, 1 groupe à valider'); assert.doesNotMatch(await x.texte(), /Tout est validé/); assert.deepEqual(await x.choix(), {});
   } finally { await x.fin(); }
 });
 
-test('« Plus tard » pendant une relecture tardive : l’écart suivant, sans fausse alerte', saut, async () => {
-  const x = await ouvrir([L('A'), L('B')], { horloge: true }), t = /** @type {(() => void)[]} */ ([]), g = /** @type {(() => void)[]} */ ([]);
+test('filtre par entité : adresse en minuscules, nombres et groupes de l’entité, fin qui dit ce qui reste ailleurs ; entité inconnue dite', saut, async () => {
+  const x = await ouvrir([L('A'), L('B', { entite: 'Fizz' }), L('C', { entite: 'Fizz', groupe: 'h' })], { suite: '?e=fizz&an=2031' });
   try {
-    await x.voir('Écart A'); x.etat.post = { tenir: t, refuser: [423, { ok: false, code: 'sauvegarde' }], une: true }; await x.appuyer('Valider malgré l’écart'); await x.muet(); await x.voir('Enregistrement non confirmé'); x.etat.get = { retenir: g, une: true }; t[0](); while (!g.length) await x.p.waitForTimeout(50);
-    await x.appuyer('Plus tard'); await x.voir('Écart B'); g[0](); await x.p.waitForTimeout(300); await x.voir('Écart B'); assert.doesNotMatch(await x.texte(), /a changé/);
-  } finally { await x.fin(); }
-});
-
-test('filtre par entité : adresse en minuscules, compteur de l’entité, fin qui dit ce qui reste ailleurs ; entité inconnue dite', saut, async () => {
-  const x = await ouvrir([L('A'), L('B', { entite: 'Fizz' }), L('C', { entite: 'Fizz' })], { suite: '?e=fizz&an=2031' });
-  try {
-    await x.voir('Écart B'); assert.match(await x.texte(), /1 \/ 2/); assert.equal(await x.p.locator('select').inputValue(), 'Fizz'); await verifier(x.p, 'filtre'); for (const s of ['Écart B', 'Écart C']) { await x.voir(s); await x.appuyer('Valider malgré l’écart'); }
-    await x.voir('Terminé pour Fizz'); await x.voir('Reste 1 écart à voir pour les autres entités.'); await x.appuyer('Voir les autres entités'); await x.voir('Écart A'); await x.p.locator('select').selectOption('Fizz'); await x.voir('Terminé pour Fizz');
-    await x.p.goto(x.url.replace('fizz', 'autre')); await x.voir('Aucun écart pour cette entité'); await verifier(x.p, 'entite-inconnue'); await x.p.locator('select').selectOption('ZORG'); await x.voir('Écart A');
-    await x.p.goto(x.url); await x.voir('Terminé pour Fizz'); await x.appuyer('Retour aux papiers'); await x.voir('ailleurs'); assert.match(x.p.url(), /\/compta\?e=fizz&o=2&an=2031$/);
+    await x.voir('Prouvés, 2 groupes à valider'); assert.equal(await x.p.locator('select').inputValue(), 'Fizz'); await verifier(x.p, 'filtre'); await x.ouvre('Comptés deux fois'); assert.doesNotMatch(await x.texte(), /Écart A/); await x.appuyer(TOUT); await x.voir('Mauvaise année'); await x.appuyer(TOUT);
+    await x.voir('Terminé pour Fizz'); await x.voir('Reste 1 écart à valider pour les autres entités.'); await x.appuyer('Voir les autres entités'); await x.ouvre('Comptés deux fois'); await x.voir(/ZORG, Bien Un, 2031/); await x.appuyer('Retour'); await x.p.locator('select').selectOption('Fizz'); await x.voir('Terminé pour Fizz');
+    await x.p.goto(x.url.replace('fizz', 'autre')); await x.voir('Aucun écart pour cette entité'); await verifier(x.p, 'entite-inconnue'); await x.p.locator('select').selectOption('ZORG'); await x.voir('Prouvés, 1 groupe à valider');
+    await x.p.goto(x.url); await x.voir('Terminé pour Fizz'); await x.appuyer('Retour'); await x.voir('ailleurs'); assert.match(x.p.url(), /\/compta\?e=fizz&o=2&an=2031$/);
   } finally { await x.fin(); }
 });
 
@@ -318,19 +353,19 @@ test('lecture en panne, coupée, illisible ou muette : dit, « Réessayer » rep
   try {
     await x.voir('La liste des écarts n’est pas encore chargée.'); assert.equal(await x.p.locator('select').count(), 0); await verifier(x.p, 'pas-chargee'); await x.charger([L('A')]);
     for (const p of [[503, { message: 'La base ne répond pas.' }], [200, ''], [200, { code: null }], 'coupe']) { x.etat.get = { avant: p }; await x.p.reload(); await x.voir(/La liste n’a pas pu être lue/); await x.p.getByRole('link', { name: 'Retour aux papiers' }).waitFor(); assert.doesNotMatch(await x.texte(), /Aucun écart/); }
-    x.etat.get = { tenir: [] }; await x.p.reload(); await x.muet(); await x.voir(/trop de temps/); x.etat.get = null; await x.p.getByRole('button', { name: 'Réessayer' }).click(); await x.voir('Écart A');
+    x.etat.get = { tenir: [] }; await x.p.reload(); await x.muet(); await x.voir(/trop de temps/); x.etat.get = null; await x.p.getByRole('button', { name: 'Réessayer' }).click(); await x.voir('Comptés deux fois');
   } finally { await x.fin(); }
 });
 
-test('relecture en panne après un envoi : le choix est contrôlé dès que la liste est lue ; sauvegarde en retard : « Pas enregistré »', saut, async () => {
-  const x = await ouvrir([L('A'), L('B')]);
+test('relecture en panne après un envoi : contrôlé dès que la liste est lue ; sauvegarde en retard : « Pas enregistré », rien pour le groupe', saut, async () => {
+  const x = await ouvrir([L('A'), L('B'), L('C', { groupe: 'h' }), L('D', { groupe: 'h' })]);
   try {
-    await x.voir('Écart A'); x.etat.get = { avant: [503, {}] }; await x.appuyer('Valider malgré l’écart'); await x.voir(/sera contrôlé dès que la liste sera lue/); x.etat.get = null; await x.p.getByRole('button', { name: 'Réessayer' }).click(); await x.voir('Écart B'); await x.voir('Validé'); assert.equal(x.posts.length, 1);
-    for (const [n, code, mot] of /** @type {[number, string, string][]} */ ([[423, 'sauvegarde', 'Pas enregistré'], [503, 'occupe', 'Pas enregistré'], [503, 'ecriture-ratee', 'Enregistrement non confirmé']])) { x.etat.post = { avant: [n, { ok: false, code }], une: true }; await x.appuyer('Valider malgré l’écart'); await x.voir(mot); await x.voir('Écart B'); }
+    await x.ouvre('Comptés deux fois'); x.etat.get = { avant: [503, {}] }; await x.appuyer(deux); await x.voir(/sera contrôlé dès que la liste sera lue/); x.etat.get = null; await x.p.getByRole('button', { name: 'Réessayer' }).click(); await x.voir('Mauvaise année'); await x.voir('2 écarts validés'); assert.equal(x.posts.length, 1);
+    for (const [n, code, mot] of /** @type {[number, string, string][]} */ ([[423, 'sauvegarde', 'Pas enregistré'], [503, 'occupe', 'Pas enregistré'], [503, 'ecriture-ratee', 'Enregistrement non confirmé']])) { x.etat.post = { avant: [n, { ok: false, code }], une: true }; await x.appuyer(deux); await x.voir(mot); await x.voir(deux); }
   } finally { await x.fin(); }
 });
 
 test('session finie pendant la visite : « Reconnectez-vous », rien de dit enregistré', saut, async () => {
   const x = await ouvrir([L('A')]);
-  try { await x.voir('Écart A'); x.etat.post = x.etat.get = { avant: [401, { code: 'login' }] }; await x.appuyer('Valider malgré l’écart'); await x.voir(/Reconnectez-vous/); assert.doesNotMatch(await x.texte(), /enregistré/i); assert.deepEqual(await x.choix(), {}); } finally { await x.fin(); }
+  try { await x.ouvre('Comptés deux fois'); x.etat.post = x.etat.get = { avant: [401, { code: 'login' }] }; await x.appuyer(TOUT); await x.voir(/Reconnectez-vous/); assert.doesNotMatch(await x.texte(), /enregistré/i); assert.deepEqual(await x.choix(), {}); } finally { await x.fin(); }
 });

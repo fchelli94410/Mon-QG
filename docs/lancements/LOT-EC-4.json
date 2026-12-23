@@ -1,0 +1,190 @@
+{
+  "lot": "EC-4",
+  "demande": [
+    "Franck, 23/12/2026 20 h 52 (écrit) : « ok » à la présentation montrée (maquette-ecarts-groupes.png) : les écarts rangés par cause, un bouton par groupe, le choix fiche par fiche, et « à prouver » sans bouton de validation",
+    "Coordinateur, 23/12/2026 20 h 52 : choix enregistré fiche par fiche et annulable ; aucun bouton sur « à prouver » ; les trois séjours à cheval sur deux années restent hors des groupes à valider tant que le lot de règle n'est pas en ligne, nombres affichés ajustés ; l'écran doit pouvoir servir aux autres sociétés sans tout refaire",
+    "Hors de ce lot : compter à part les cases touchées (EC-3), changer la règle des séjours, un écran propre à chaque société, relier une facture à la main"
+  ],
+  "existant": "Route op=ecarts-constates (EC-1), écran /ecarts-constates (EC-2) : lecture, envoi, relecture après chaque envoi, bandeau « Annuler », liste des choix, filtre par entité, carte d'un écart, formats. Tout est gardé ; le parcours « un écart à la fois » est remplacé par l'accueil et les groupes, la carte devient le détail d'un écart. Style : public/sans-justificatif.css et ecarts-constates.css.",
+  "methode": "1) DONNÉE (en base, jamais dans le dépôt) : la liste gagne « groupes » : [{ id, nom, somme }], dans l'ordre à montrer ; chaque ligne gagne, facultatifs, « titre » (nom court), « groupe » (id) et « retire » (raison d'une ligne sortie de la liste à valider). Une liste sans ces champs reste lisible : ses écarts vont dans « Autres écarts ». groupes d'une autre forme, id en double : liste illisible. Groupe inconnu sur une ligne : « Autres écarts », jamais perdu. « titre » et « groupe » hors de l'empreinte (renommer ou reclasser ne remet pas un choix en cause), « retire » dedans ; une ligne sans ces champs garde son empreinte. L'impôt d'un groupe n'est jamais saisi. « titre » ou « groupe » d'une autre forme = absent ; « retire » d'une autre forme = ligne illisible, jamais validable.\n2) CLASSE, donnée par le serveur seul (une seule règle) : « info » = type corrigé ou ligne retirée ; « prouve » = état sûr ; « a-prouver » = tout le reste. Boutons permis par le serveur : « prouve » = valider, et « pas un écart » si une réserve est écrite (type écart seulement) ; « a-prouver » et « info » = aucun. Le serveur refuse aussi un choix envoyé sans bouton. Un choix déjà enregistré sur une fiche « a-prouver » ou « info » est « à revoir », même à empreinte égale : visible et annulable, jamais compté validé.\n3) ENVOI D'UN GROUPE : { lot: [demandes] }, de 1 à 60, ids tous différents, toutes « valide » ou toutes « annuler ». Le serveur relit tout, contrôle chaque fiche, puis écrit en UNE fois : tout ou rien. Un refus sur une fiche = rien n'est écrit, la fiche en cause est nommée. Dans une validation de groupe, présence, empreinte et bouton permis sont contrôlés pour chaque fiche AVANT de regarder si elle est déjà rangée ; alors seulement une fiche déjà rangée à l'identique est passée. Historique : une entrée par fiche. Réponse d'écriture perdue : dit enregistré seulement si toutes les entrées sont relues dans l'historique. Le serveur rend les ids réellement écrits. L'ancien envoi d'une seule fiche ne change pas.\n4) ACCUEIL : « Prouvés » et « À prouver » = toutes les fiches de la classe pour l'entité choisie, déjà choisies comprises ; ce qui reste à choisir est dit à part ; lignes illisibles et choix à revoir dits sur l'accueil ; groupes prouvés où il reste à choisir (4 montrés, puis « Voir les N autres groupes »), « Ce qui manque », « Pour information » (corrigés ou retirés). Quand tout est choisi : « Tout est validé » ou, s'il y a des « pas un écart », « Tout est choisi » ; ce qui manque est toujours dit.\n5) GROUPE : fiches cochées au départ, comme sur la maquette ; décochées dans « Autres écarts » et tant que la liste n'a pas de groupes. Au-delà de 60 cochées, bouton bloqué et raison dite. Les coches de l'utilisateur sont gardées après un détail, un refus, une relecture ou une panne. Une fiche changée ou arrivée pendant la visite, ou dont un choix d'avant est à revoir, est décochée. La réserve de chaque fiche est écrite sous son nom, avant le bouton ; toucher la coche change la fiche, toucher le texte ouvre son détail ; bouton « Valider les 5 malgré l'écart », « Valider 4 écarts sur 5 », « Valider malgré l'écart » pour une seule ; rien de coché = bouton bloqué ; « Valider », sans « malgré l'écart », si les fiches cochées sont toutes de simples choix. Impôt du groupe : « impôt : 0 € » si toutes les fiches cochées portent « 0 », sinon « impôt : voir chaque écart ». Somme en euros seulement si le groupe porte somme = vrai (posé quand ses fiches vont toutes dans le même sens et ne se recouvrent pas) et si toutes ont un montant ; elle suit les coches ; sinon « N écarts ». Jamais de total entre groupes. « La déclaration n'est pas modifiée. » et la phrase de chaque risque différent des fiches cochées. Les fiches déjà choisies n'y sont plus ; un choix à revoir y revient, avec la mention. « Plus tard » et la fin d'un envoi mènent au groupe suivant, puis à l'accueil.\n6) À PROUVER : groupes et fiches avec « Il manque : … », texte de la liste ; « Groupe suivant » ; « Un écart rejoint les prouvés quand son justificatif est trouvé et la liste mise à jour. » ; aucun bouton de choix, ni là ni dans le détail.\n7) DÉTAIL : la carte d'EC-2 sans changement de contenu, sauf : retirée = titre « Retiré de la liste » et sa raison, sans phrase de risque ; corrigée = « Une déclaration corrigée a déjà été envoyée. », sans parler de choix ; boutons permis par le serveur et « Retour au groupe ».\n8) APRÈS CHAQUE ENVOI, comme en EC-2 : la liste est relue avant de rien dire ; « enregistré » seulement si la liste relue porte toutes les fiches envoyées, aucune à revoir ; bandeau « 5 écarts validés », « Annuler » les retire toutes en un envoi, fiche par fiche dans l'historique ; il ne compte et n'annule que les fiches réellement écrites par cet envoi, et ne se montre que si toutes portent encore ce choix ; réponse perdue : pas de bandeau, l'annulation se fait dans la liste des choix.\n9) AUTRES SOCIÉTÉS : rien de propre à une société dans le code ; ?e= et le filtre s'appliquent aux nombres, aux groupes et aux fiches. Un groupe qui mêle deux entités ne montre que les fiches de l'entité choisie.\n10) DONNÉE à charger, relue à part avant le chargement : noms, groupes et raisons des fiches ; rien n'est enregistré comme choix par Claude. Les trois séjours à cheval restent « à prouver », avec ce qui manque : la règle de partage par nuits, pas en ligne. ORDRE : code en ligne et vérifié d'abord, liste ensuite ; si un choix existe au moment du chargement : ne pas charger, le dire ; retour arrière : ancienne liste remise d'abord, puis revert.\nDIFFÉRENCES AVEC LA MAQUETTE : phrase de risque propre aux fiches au lieu d'une phrase unique ; nombres changés ; le détail d'une fiche s'ouvre en la touchant ; sous chaque nom, le logement au lieu de « 2 écritures vues » ; le filtre par entité reste.",
+  "preuve_de_fin": "Essais écrits avant le code : règles pures et route (tout ou rien, refus, réponse perdue), puis parcours dans Chromium sur 390×844, 360×640 et 1440×900 avec la vraie route et une liste inventée. Captures comparées à la maquette. En ligne : liste réelle relue avec le code mis en ligne, nombres attendus, aucun choix enregistré par Claude.",
+  "cas_reels": [
+    {
+      "cas": "Groupe de cinq fiches : tout valider",
+      "attendu": "cinq choix rangés en une écriture, cinq entrées d'historique, groupe suivant montré",
+      "piege": false
+    },
+    {
+      "cas": "Une fiche décochée",
+      "attendu": "quatre choix rangés, la cinquième reste dans le groupe, somme et bouton suivent",
+      "piege": true
+    },
+    {
+      "cas": "Fiche décochée, puis refus, panne ou passage par son détail",
+      "attendu": "elle reste décochée",
+      "piege": true
+    },
+    {
+      "cas": "Ancien « pas un écart » devenu à revoir, dans un groupe",
+      "attendu": "décoché, avec la mention ; jamais inversé sans un geste",
+      "piege": true
+    },
+    {
+      "cas": "Fiches d'un groupe aux effets sur l'impôt différents",
+      "attendu": "« impôt : voir chaque écart », jamais un chiffre de groupe saisi",
+      "piege": true
+    },
+    {
+      "cas": "Séjours à cheval sur deux années",
+      "attendu": "comptés à prouver, sans bouton, avec ce qui manque",
+      "piege": true
+    },
+    {
+      "cas": "Fiche renommée ou changée de groupe après un choix",
+      "attendu": "le choix tient ; retirée ensuite : à revoir",
+      "piege": true
+    },
+    {
+      "cas": "Une fiche du groupe déjà rangée à l'identique ailleurs",
+      "attendu": "le bandeau ne compte et n'annule que les autres",
+      "piege": true
+    },
+    {
+      "cas": "Aucune fiche cochée dans le groupe",
+      "attendu": "bouton bloqué, aucun envoi",
+      "piege": true
+    },
+    {
+      "cas": "Une fiche du groupe a changé ou a été choisie autrement ailleurs pendant la visite",
+      "attendu": "rien n'est écrit pour tout le groupe, la fiche en cause est nommée, état du serveur montré",
+      "piege": true
+    },
+    {
+      "cas": "Réponse perdue alors que le groupe est rangé",
+      "attendu": "dit enregistré après relecture, jamais deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Réponse perdue, groupe pas rangé ou seulement en partie visible",
+      "attendu": "« Enregistrement non confirmé », jamais « enregistré »",
+      "piege": true
+    },
+    {
+      "cas": "Annuler le groupe par le bandeau, ou une seule fiche dans la liste des choix",
+      "attendu": "toutes retirées en un envoi ; ou une seule, les autres gardées",
+      "piege": true
+    },
+    {
+      "cas": "Fiche à prouver, corrigée ou retirée",
+      "attendu": "aucun bouton de choix ; un envoi forcé est refusé par le serveur",
+      "piege": true
+    },
+    {
+      "cas": "Fiche prouvée avec réserve",
+      "attendu": "la réserve est lue ; « Pas un écart » dans son détail seulement",
+      "piege": true
+    },
+    {
+      "cas": "Choix enregistré sur une fiche qui passe ensuite à prouver, ou qui est retirée",
+      "attendu": "sous « À revoir », annulable, jamais proposée à valider",
+      "piege": true
+    },
+    {
+      "cas": "Groupe dont les fiches vont en sens contraire ou se recouvrent, ou une fiche sans montant",
+      "attendu": "« 5 écarts », jamais de somme en euros",
+      "piege": true
+    },
+    {
+      "cas": "Fiche sans groupe, groupe inconnu, liste d'avant ce lot",
+      "attendu": "« Autres écarts », jamais perdue",
+      "piege": true
+    },
+    {
+      "cas": "Groupe avec des fiches prouvées et d'autres à prouver",
+      "attendu": "chaque côté ne montre que les siennes",
+      "piege": true
+    },
+    {
+      "cas": "Groupe d'une seule fiche",
+      "attendu": "« Valider malgré l'écart », sans nombre",
+      "piege": true
+    },
+    {
+      "cas": "Filtre par entité, entité inconnue dans l'adresse",
+      "attendu": "nombres, groupes et fiches de l'entité ; inconnue = dit, les autres proposées",
+      "piege": true
+    },
+    {
+      "cas": "Plus de quatre groupes",
+      "attendu": "quatre montrés, le nombre exact des autres, puis tous",
+      "piege": true
+    },
+    {
+      "cas": "Tout est choisi",
+      "attendu": "dit, avec ce qui manque encore ; jamais « terminé » s'il reste un prouvé d'une autre entité, une ligne illisible ou un choix à revoir",
+      "piege": true
+    },
+    {
+      "cas": "Aucun prouvé, aucun à prouver, ou liste vide",
+      "attendu": "rubrique absente ou « Aucun écart dans la liste », jamais un faux 0 si la liste est illisible",
+      "piege": true
+    },
+    {
+      "cas": "Noms longs, 360 px de large, douze fiches dans un groupe",
+      "attendu": "tout se lit, la zone défile, boutons toujours visibles, rien ne se recouvre",
+      "piege": true
+    },
+    {
+      "cas": "Double appui, touche Entrée tenue",
+      "attendu": "un seul envoi",
+      "piege": true
+    },
+    {
+      "cas": "Clavier et lecteur d'écran",
+      "attendu": "les coches sont de vraies cases avec leur nom",
+      "piege": true
+    },
+    {
+      "cas": "Texte de la liste avec des balises, dans un nom de groupe ou une raison",
+      "attendu": "montré tel quel, jamais exécuté",
+      "piege": true
+    },
+    {
+      "cas": "Lot vide, plus de 60, id en double, choix et annulation mêlés, « pas un écart » en lot",
+      "attendu": "400, rien lu ni écrit",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "lecture d'une autre forme (classe inconnue, groupes absents ou mal formés) = « La liste n'a pas pu être lue », Réessayer, jamais « aucun écart » ; envoi : la liste relue tranche",
+    "service_sature": "lecture 503 ou muette 21 s : raison et Réessayer ; envoi refusé ou perdu : liste relue, tout ou rien, « Pas enregistré » ou « non confirmé » ; sauvegarde en retard : 423, rien d'écrit",
+    "donnee_absente": "liste absente ou illisible : raison, choix rangés toujours annulables ; titre absent : libellé entier ; groupe absent : « Autres écarts » ; manque absent sur une fiche à prouver : « Il manque : à préciser »"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents aa6369af7fd40e32c puis ae64a4fecae3a1374 (indépendants, lecture seule)",
+    "verdict": "pro",
+    "avis": "1er avis « non » : coches remises seules, impôt de groupe saisi, réserve invisible, fiche retirée trompeuse, ordre de mise en ligne ; corrigé. 2e avis « pro », 0 GRAVE ; ses remarques (liste sans groupes décochée, contrôle avant « déjà rangée », 60 au plus, formes des champs) sont dans la méthode."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "EC-1 et EC-2 en ligne ; maquette acceptée par Franck le 23/12/2026 à 20 h 52 (écrit, « ok »)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "fichiers de ce fil seul : api/_compta_ecarts.js, compta/preuves/ecarts-constates.js, public/ecarts-constates*, leurs deux tests ; branche au niveau de recette et main du 23/12 20 h 53"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "liste en base lue le 23/12 ; aucun choix enregistré ; essais sur une liste inventée et une base en mémoire"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "écriture partielle d'un groupe : une seule écriture, tout ou rien ; validation d'une fiche à prouver : refusée par le serveur ; faux total : somme seulement si la liste le dit ; empreintes changées par la nouvelle donnée : aucun choix rangé, contrôlé juste avant le chargement"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "remettre d'abord l'ancienne liste, gardée dans les fichiers du projet, puis git revert (l'ancien écran proposerait de valider une ligne retirée)"
+    }
+  }
+}

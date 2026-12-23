@@ -1,4 +1,4 @@
-// Point 9 (07/12/2026, décision de Franck) : cf@fci-consulting.fr lue en IMAP, LECTURE SEULE, sans bibliothèque ajoutée.
+// Point 9 (07/12/2026, décision de Franck) : boîte de la société lue en IMAP, LECTURE SEULE, sans bibliothèque ajoutée.
 // Faux serveur IMAP local : on vérifie que seules LOGIN, EXAMINE, UID SEARCH, UID FETCH (BODY.PEEK) et LOGOUT sont envoyées,
 // que le mot de passe n'apparaît dans aucune réponse ni erreur, que les pièces jointes PDF sont rangées dans le dossier FCI,
 // et que le passage n'est noté que si tout est traité.

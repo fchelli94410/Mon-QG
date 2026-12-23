@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import { preparerRelance, ecrireRelance, texteParDefaut, dateCitee, choisirFil, historiqueLisible, relanceComprehensible } from '../api/_coeur/relanceBrouillon.js';
 import { PRENOM } from '../api/_config.js';
 import { echangesAvec } from '../api/_echanges.js';
+import { MOI } from './aide-adresses.js';
 
-const MOI = 'fchelli@altedis.com';
 const ORIGINE = `Bonjour,\nL'application Exemple Identité sur mon iPhone affiche « erreur inconnue » à l'étape de lecture de la carte, depuis le 11/12.\nPouvez-vous me dire comment débloquer mon compte ?\nSincères Salutations.\n${PRENOM}`;
 const filExemple = () => [{ id: 'M1', conversationId: 'C1', subject: 'Erreur application Exemple Identité', from: { emailAddress: { address: MOI } }, toRecipients: [{ emailAddress: { address: 'support@exemple-identite.test' } }],
   sentDateTime: '2026-12-11T09:00:00Z', receivedDateTime: '2026-12-11T09:00:00Z', bodyPreview: 'Bonjour, L’application…', uniqueBody: { content: `<html><body><p>${ORIGINE.replace(/\n/g, '<br>')}</p></body></html>` } }];

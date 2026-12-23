@@ -314,7 +314,7 @@ test('V4 3e relecture 4 (c05, c07, c08) : la fenêtre vient du type de la pièce
 });
 
 test('V4 3e relecture 5 (c11, c12, c13) : pièce commune, somme de pièces, pièce nommée par sa nature = au plus non vérifiable', () => {
-  const c11 = cas({ ops: [DB('2026-02-10', 100, 'VIR SEPA POUR: BIDJAD BENDJEDDOU'), DB('2026-03-01', 70, 'VIR SEPA POUR: BIDJAD BENDJEDDOU')], justifs: [Jv('2026-02-01 - Attestation Bidjad Bendjeddou - 170,00 € - Arles.pdf')], outil: [L('2026-02-10', '100,00', 'Bendjeddou'), L('2026-03-01', '70,00', 'Bendjeddou')] });
+  const c11 = cas({ ops: [DB('2026-02-10', 100, 'VIR SEPA POUR: BERTIN BELLECOMBE'), DB('2026-03-01', 70, 'VIR SEPA POUR: BERTIN BELLECOMBE')], justifs: [Jv('2026-02-01 - Attestation Bertin Bellecombe - 170,00 € - Arles.pdf')], outil: [L('2026-02-10', '100,00', 'Bellecombe'), L('2026-03-01', '70,00', 'Bellecombe')] });
   sansEcart(c11.r); assert.equal(c11.r.nonVerifiables.length, 2);
   const c12 = cas({ ops: [DB('2026-06-03', 59.98, 'CARTE AMAZON PAYMENTS')], justifs: [Jv('2026-06-02 - Amazon - 29,99 € - Arles.pdf'), Jv('2026-06-02 - Amazon - Rideau - 29,99 € - Arles.pdf')], outil: [L('2026-06-02', '59,98', 'Amazon')] });
   sansEcart(c12.r); assert.equal(c12.r.verifiees, 0);

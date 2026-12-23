@@ -1,0 +1,110 @@
+{
+  "lot": "51y-trois-fichiers",
+  "demande": [
+    "Étape 51 : les 28 nombres de calcul des trois derniers fichiers de réglages (config/lmnp.json : 11, commun.json : 5, fci.json : 12) ont chacun un essai nommé qui échoue si ce seul nombre change",
+    "La liste RESTE disparaît : tout fichier de config/ qui porte un nombre est suivi, ou écarté avec sa raison écrite"
+  ],
+  "existant": "Lots 51t et 51x : tests/regles-reglages-valeurs.json et son essai suivent déjà douze fichiers ; ces trois-là étaient écrits dans RESTE. Essais voisins pas aux bornes ou qui recopient le réglage : tests/ecart-n1.test.js, tests/societes-suivi.test.js (bornes prises dans le réglage lui-même), tests/marchands.test.js (délai inventé). tests/agenda-collecte.test.js voit déjà le jour du passage mensuel des robots : repris tel quel.",
+  "methode": "Comparées : A) recopier les valeurs dans un essai (ne prouve aucun calcul) ; B) garder RESTE (trou connu) ; C) retenue, comme 51t et 51x : la vraie fonction avec le vrai réglage, au dernier cas admis puis au suivant, le résultat attendu écrit en clair ; puis chaque nombre est changé en mémoire et l'essai doit échouer sur une comparaison. Mesure : 116 nombres vus, 32 secondes pour le fichier entier. Aucun calcul ni réglage changé ; les trois fichiers de config/ sont seulement lus.",
+  "preuve_de_fin": "tests/regles-reglages-valeurs.json : 118 lignes = 116 nombres vus + 2 sans effet (déjà là) ; plus de liste RESTE.",
+  "cas_reels": [
+    {
+      "cas": "Liasse comparée à celle du cabinet : écart de cinq euros sur une case, puis un centime de plus, dans les deux sens",
+      "attendu": "admis, puis écart",
+      "piege": true
+    },
+    {
+      "cas": "Poste nouveau de 499 € puis 500 € ; poste en hausse de 20 % juste, puis un euro de plus",
+      "attendu": "rien puis signalé, deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Second niveau : hausse de 1 000 € à 1 %, puis un euro de plus ; hausse de 20 % sur un petit poste, puis un euro de plus",
+      "attendu": "rien puis « à vérifier », deux fois",
+      "piege": true
+    },
+    {
+      "cas": "Prêt commun à plusieurs biens (Montévrain, Saint-Maurice), capital restant dû inventé qui ne tombe pas juste",
+      "attendu": "seule la part du bien, arrondie au centime",
+      "piege": true
+    },
+    {
+      "cas": "Résidence principale louée 120 nuits, puis 121",
+      "attendu": "alerte non bloquante, puis blocage",
+      "piege": true
+    },
+    {
+      "cas": "Charges du FEC : compte d'impôt, d'intérêts, d'achat et de banque",
+      "attendu": "lignes 244, 294, 242 et 242 de la liasse",
+      "piege": true
+    },
+    {
+      "cas": "Exercice 2025 tenu par le cabinet, 2026 par l'appli : source du FEC, provisions reprises, compte de l'exploitant, années proposées",
+      "attendu": "chaque bascule tombe à la bonne année",
+      "piege": true
+    },
+    {
+      "cas": "FEC de FCI en 2025, puis 2026",
+      "attendu": "cabinet, puis appli",
+      "piege": false
+    },
+    {
+      "cas": "Attestation annuelle de chacun des trois contrats de FCI",
+      "attendu": "attendue jusqu'au 30 avril suivant",
+      "piege": true
+    },
+    {
+      "cas": "Dépôt au greffe de FCI après une approbation le 30 juin",
+      "attendu": "30 juillet, ou 30 août en ligne",
+      "piege": true
+    },
+    {
+      "cas": "Seuils micro et petite entreprise : bilan, chiffre d'affaires, effectif, chacun au seuil exact puis un au-dessus",
+      "attendu": "catégorie gardée, puis suivante",
+      "piege": true
+    },
+    {
+      "cas": "Délai de dépôt mis à zéro dans le réglage",
+      "attendu": "dossier du greffe : même date qu'à un mois ; étape greffe du bilan : délai dit absent, l'essai échoue",
+      "piege": true
+    },
+    {
+      "cas": "Nombre ajouté dans un des trois fichiers, ou fichier de réglages nouveau",
+      "attendu": "recette rouge sans sa ligne ou sa raison",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "réglage illisible : l'essai s'arrête sur la raison de lecture",
+    "service_sature": "aucun réseau ; quatre essais à la fois, 60 secondes chacun : « trop long », jamais « vu »",
+    "donnee_absente": "essai renommé, réglage jamais chargé ou nombre sans effet : échec qui nomme le nombre"
+  },
+  "limites": "L'essai prouve que changer ce nombre d'un petit pas change un résultat, pas que ce nombre est le bon : les seuils du greffe viennent du code de commerce (sources écrites dans fci.json), à revérifier chaque année. Un nombre lu à plusieurs endroits n'est pas vu dans chacun : l'arrondi de la liasse (api/_lmnp_liasse.js, _lmnp_pieces.js), la part d'un bien (intérêts courus, lignes mixtes, trésorerie), les nuits (api/_lmnp_nuits.js, public/lmnp-nuits.js), la première année (api/_lmnp.js, _compta_etat.js, public/lmnp.js), le dernier exercice du cabinet (api/_gestion.js), le premier exercice de FCI (api/_societes_annuel.js, _compta_faits_tva.js, compta/faits/ca3-entite.js). Écartés du tableau : 255 nombres de biens[].docs dans lmnp.json (mois, jour, mois limite, marge des papiers attendus) : case attendue ou manquante, année d'un papier annuel, jamais un montant ; ils ne sont pas prouvés ici, et tout autre nombre ajouté à cet endroit bloque. Les valeurs privées ajoutées à ces trois fichiers en recette (étape 72) ne sont pas suivies par ce tableau.",
+  "avis_avant_code": {
+    "relecteur": "agent indépendant sonnet a95dcf12bf98464d3",
+    "verdict": "pro",
+    "avis": "Premier avis : « non », aucun grave, deux moyens, avec la phrase « il passe à pro dès que les deux moyens sont corrigés ». Les deux sont corrigés comme demandé avant ce commit : délai de dépôt vu aussi dans l'étape greffe du bilan, donc changé dans les deux sens ; exclusion des papiers attendus réduite aux seules clés connues. Remarques faibles appliquées : autres lecteurs de ces nombres nommés dans les limites, capital inventé qui ne tombe pas juste. Les essais étaient déjà écrits, pas commités, quand l'avis a été donné."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots 51t et 51x relus « pro » ; 51x dans la recette ; base de ce lot : recette 3461186f"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "deux fichiers de tests/ complétés ; config/lmnp.json, commun.json et fci.json lus, pas changés ; aucun code de calcul"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "tout est dans le dépôt ; montants et dates inventés"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "nombre changé en mémoire seulement, jamais écrit ; essai entier mesuré à 32 secondes"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert, rien en base"
+    }
+  }
+}

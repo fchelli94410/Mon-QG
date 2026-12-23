@@ -47,7 +47,7 @@ function sauvegardeExemple() {
   psql(src, `insert into qg_dossiers (cle, titre, objectif_fin, avancement, cree_le) values ('lmnp', 'LMNP 2026', 'Liasse déposée', 40, '2026-12-05 10:00:00+01');
     insert into qg_taches (cle, titre, detail, date, ordre, dossier_id) select 'appeler fideliance', 'Appeler Fideliance', ${piege}, '2026-12-08', 1.5, id from qg_dossiers;
     insert into qg_taches (cle, titre, statut, fait_le) values ('payer cfe', 'Payer la CFE', 'faite', now());
-    insert into qg_relances (cle, objet, destinataires, envoye_le) values ('pinel', 'Correction Pinel 7JW', '{"v.soubrier@exemple.fr","x@exemple.fr"}', '2026-11-30');
+    insert into qg_relances (cle, objet, destinataires, envoye_le) values ('pinel', 'Correction Pinel 7JW', '{"v.sombrail@exemple.fr","x@exemple.fr"}', '2026-11-30');
     insert into qg_questions (cle, texte, choix, action, contexte) values ('q1', 'Gervais compté ?', '{Oui,Non,"Plus tard"}', '{"type":"maj","valeur":3700.5}', '{"texte":"a\\\\b « c »"}');
     insert into qg_mails_suivis (internet_id, sens, decision) values ('<a@b>', 'envoye', 'relance');
     insert into qg_historique (table_nom, element_id, action, avant, apres, par) values ('qg_taches', '1', 'maj', '{"titre":"a"}', '{"titre":"b","liste":[1,2,null]}', 'claude'), ('qg_taches', '2', 'creation', null, '{}', 'franck');

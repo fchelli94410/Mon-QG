@@ -11,7 +11,7 @@ const bien = L.BIENS.find((b) => b.docs.some((d) => d.id === 'acte'));
 const acteNom = { ...bien.docs.find((d) => d.id === 'acte'), mots: /\bacte\b|notari/i }; // ancienne règle de nom : « VENTE » pas reconnu
 const docs = bien.docs.map((d) => (d.id === 'acte' ? acteNom : d));
 const AUJ = '2026-12-05';
-const NOM = '2020-07-02 - VENTE - BEN - YOUNES - Courbevoie.pdf';
+const NOM = '2020-07-02 - VENTE - VAL - YVERNE - Courbevoie.pdf';
 const fic = (id, nom, extra = {}) => ({ id, nom, dossier: 'Immo/X/1 - Achat', lien: 'u', modifie: '2026-10-21T00:00:00Z', ...extra });
 const pourIA = (f) => ({ ...f, bien: bien.id, docs: docs.map((d) => ({ id: d.id, nom: d.nom, freq: d.freq })), biens: L.BIENS.map((b) => ({ id: b.id, nom: b.nom })) });
 const lireActe = async () => ({ texte: 'ACTE DE VENTE reçu par Maître Dupont, notaire. Le vendeur vend à Franck Chelli un appartement à Courbevoie. Prix : 250 000,00 €.' });

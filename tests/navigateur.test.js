@@ -40,7 +40,7 @@ test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur',
   const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   await c.creerTache({ titre: 'Appeler le syndic de Montévrain', date: auj, forcer: true });
   await c.creerTache({ titre: 'Payer la taxe foncière Arles', date: auj, forcer: true });
-  await c.creerRelance({ objet: 'Fideliance : FEC 2025 et accusé de dépôt', contact: 'Vanessa Soubrier (Fideliance)', genre: 'attente', envoye_le: auj, prochaine: auj });
+  await c.creerRelance({ objet: 'Fideliance : FEC 2025 et accusé de dépôt', contact: 'Viviane Sombrail (Fideliance)', genre: 'attente', envoye_le: auj, prochaine: auj });
   const s = await serveur(c);
   const b = await chromium.launch();
   const erreurs = [];

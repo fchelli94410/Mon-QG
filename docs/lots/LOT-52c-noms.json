@@ -1,0 +1,187 @@
+{
+  "lot": "52c-noms",
+  "auteur": "fil « Mettre la référence compta dans le dépôt »",
+  "relecteur": "quatre passes par des agents indépendants (a9ee3075338c702e8 « non », aa63d40f046d6c626 « non », ab09d5eda19a1a78b « non », a5077a904591e6582 « pro »)",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : essais seulement, aucun calcul touché",
+  "tests_retires": "aucun retiré, aucun sauté en plus ; cinq titres changés, seul le nom de la personne",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 23/12, 19 h 52 : « 52a avec l'essai bloquant, 52b, 52c » : ici les noms, adresses mail et numéro des essais (les montants : lot suivant, 52c-montants)",
+        "fait": true,
+        "preuve": "tests/valeurs-privees-restantes.json : noms 186 → 5 (laissés exprès), adresses 21 → 0, numéro 1 → 0"
+      },
+      {
+        "demande": "Même message : n'affaiblis aucun essai qui utilise un vrai montant : vrai jeu chiffré, ou exemple inventé qui garde le même contrôle",
+        "fait": true,
+        "preuve": "dix pannes posées dans api/ : mêmes échecs avant et après ; trois autres posées par le relecteur, vues ; aucune assertion retirée ni élargie"
+      },
+      {
+        "demande": "Franck, carte du 23/12, 15 h 58 : « Oui, laisser mon nom » : les noms des autres, ses adresses mail et son téléphone partent, son nom reste",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js : son nom permis, le reste compté"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Nom dans un simple texte d'exemple",
+        "fait": true,
+        "preuve": "49 fichiers changés ; mêmes essais réussis avec les deux jeux"
+      },
+      {
+        "cas": "Même personne écrite de plusieurs façons dans un fichier : « Prénom NOM », « NOM Prénom », prénom seul, p.nom@domaine",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Essai qui compare le prénom écrit au nom de l'adresse (liens, relances, fermeture)",
+        "fait": true,
+        "preuve": "tests/relances.mjs (18 cas), tests/fermeture-auto.test.js, tests/liens.test.js : réussis"
+      },
+      {
+        "cas": "Prénom avec accent, ou écrit sans accent exprès (le même prénom sous ses deux formes)",
+        "fait": true,
+        "preuve": "tests/config.test.js lit le prénom accentué dans la règle privée, avec deux contrôles en plus"
+      },
+      {
+        "cas": "Essai qui vérifie que deux noms proches ne sont pas confondus (deux noms de famille qui commencent pareil)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Longueur de texte coupée par le code (titre limité à N signes)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Ordre alphabétique attendu dans une liste",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Domaine du cabinet reconnu par le réglage",
+        "fait": true,
+        "preuve": "domaine gardé, partie avant @ inventée"
+      },
+      {
+        "cas": "Nom d'une entreprise ou d'un artisan (panneau, conciergerie)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Faux nom qui ressemble par hasard à une vraie personne des réglages",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Adresse de l'utilisateur dans un essai où le code la compare au réglage",
+        "fait": true,
+        "preuve": "tests/aide-adresses.js ; tests/sites-relecture3.test.js corrigé à la 3e relecture (il échouait sans la clé)"
+      },
+      {
+        "cas": "Adresse de l'utilisateur sans effet sur l'essai",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Poste d'un autre fil, sans la clé",
+        "fait": true,
+        "preuve": "suite complète avec l'exemple ; 588 essais des fichiers du lot rejoués sans la clé : 562 réussis, 0 échec, 26 sautés"
+      },
+      {
+        "cas": "Titre d'un essai cité ailleurs (tests/regles-choix.json, garde-fous, docs/lots)",
+        "fait": true,
+        "preuve": "suite complète : garde-fous réussis"
+      },
+      {
+        "cas": "Nom de fichier ou de pièce contenant un nom, comparé par le code",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Autre fil qui modifie le même fichier d'essai pendant le lot",
+        "fait": true,
+        "preuve": "tests/valeurs-privees.test.js, 52b-2"
+      },
+      {
+        "cas": "Fichier .mjs lancé à part (relances, nuit, lmnp)",
+        "fait": true,
+        "preuve": "relances, nuit : OK avec les deux jeux ; lmnp : OK avec le vrai jeu"
+      },
+      {
+        "cas": "Prénom d'une personne inventée déjà homonyme (autre famille que la vraie)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Nom collé dans un identifiant de l'essai",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Personne d'apparence réelle sans empreinte (l'essai 52b ne la voit pas)",
+        "fait": true,
+        "preuve": "trouvées à la main par l'auteur et trois relectures, remplacées ; 52b ne bloquerait pas leur retour"
+      },
+      {
+        "cas": "Assertion négative (« ne contient pas ce nom »), verte même si un remplacement est raté",
+        "fait": true,
+        "preuve": "panne posée par le relecteur : les essais échouent"
+      },
+      {
+        "cas": "Même adresse écrite en casses différentes dans un fichier",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Listes de prénoms courants et mots interdits, qui sont le contrôle lui-même",
+        "fait": true,
+        "preuve": "cinq lignes laissées dans « restes »"
+      },
+      {
+        "cas": "Maintenance de nuit sans clé (QG_SANS_DONNEES_REELLES=1)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Nom attendu par un réglage (l'essai lit config/ et compare au texte)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Ligne d'essai qui porte un nom ET un montant réels (tests/fermeture-auto.test.js)",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Messages de commit, rapport de relecture, docs/lots et journaux, publics eux aussi",
+        "fait": true,
+        "preuve": "aucun ancien nom dans la fiche, le rapport ni les messages de commit"
+      },
+      {
+        "cas": "Nom ou adresse comparé à un réglage ou à un jeu chiffré",
+        "fait": true,
+        "preuve": "suite complète avec le vrai jeu et avec l'exemple, puis relecture du diff mot à mot"
+      },
+      {
+        "cas": "Numéro déjà compté par tests/donnees-publiques.connues.json",
+        "fait": true,
+        "preuve": "essai tests/donnees-publiques.test.js réussi"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : aucun fichier lu en plus ; 52b-6 garde le contrôle",
+      "service_sature": "sans objet : aucun service appelé",
+      "donnee_absente": "sans la clé : exemple inventé, 0 échec sur les fichiers du lot"
+    },
+    "tests": "avant les dernières corrections : vrai jeu 8 727 réussis, 0 échec, 140 sautés ; exemple 8 613 réussis, 252 sautés, 2 échecs : l'essai sans la clé, corrigé, et 49-1 (essai d'écran minuté, hors du lot), réussi relancé seul (62 sur 62). Après : les 588 essais des fichiers du lot, 0 échec avec chaque jeu. La recette rejoue tout",
+    "retour_arriere": "git revert : rien en base ni en ligne ne change",
+    "controle_en_ligne": "rien ne change dans l'appli ; à regarder : recette verte, essais 52b-1 et 52b-2 non sautés"
+  },
+  "base": "8aa615a5c3d2bfa8cdb10e3088c5f004c5474c7e",
+  "relu": "7aee1db3288a578fb22a839026e55b2bcea19a1a",
+  "rapport": "docs/lots/LOT-52c-noms-relecture.md",
+  "rapport_sha256": "4ea711e6b91120a983d6b2a2e99a9cd008255b36c6ef7836d4574c0432136221"
+}

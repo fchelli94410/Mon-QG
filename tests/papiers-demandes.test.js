@@ -47,7 +47,7 @@ test('COL6 : papier en retard jamais demandé → brouillon de demande prêt {a,
 });
 
 test('COL6 : demandé il y a plus de 30 jours, pas reçu → relance à la même personne ; demandé récemment → rien', () => {
-  const vieux = { date: '2026-10-27', a: 'Vanessa Martin <vanessa@exemple.fr>', objet: 'compte courant' };
+  const vieux = { date: '2026-10-27', a: 'Viviane Martin <viviane@exemple.fr>', objet: 'compte courant' };
   const etats = [etat([{ id: 'freeriders', nom: 'Freeriders (SCI)', docs: [
     doc({ id: 'cc', nom: 'Solde du compte courant' }, [{ periode: '2025', libelle: 'exercice 2025', etat: 'manque', limite: '2026-07-31', demande: vieux }]),
     doc({ id: 'appro', nom: 'PV d’AG (approbation des comptes)' }, [{ periode: '2025', etat: 'manque', limite: '2026-07-31', demande: { date: '2026-11-30', a: 'x@exemple.fr' } }])
@@ -55,11 +55,11 @@ test('COL6 : demandé il y a plus de 30 jours, pas reçu → relance à la même
   const l = papiersEnRetard(etats, AUJ);
   assert.equal(l.length, 1);
   assert.equal(l[0].type, 'relance');
-  assert.equal(l[0].a, 'vanessa@exemple.fr');
+  assert.equal(l[0].a, 'viviane@exemple.fr');
   const b = brouillonDemande(l[0]);
-  assert.equal(b.a, 'vanessa@exemple.fr');
+  assert.equal(b.a, 'viviane@exemple.fr');
   assert.match(b.objet, /^Relance : Solde du compte courant exercice 2025 – Freeriders \(SCI\) \(demande du 27\/10\/2026\)$/, 'date de la demande dans l’objet : deux relances jamais confondues');
-  assert.match(b.corps, /^Bonjour Vanessa,\n\nJe reviens à nouveau vers vous/);
+  assert.match(b.corps, /^Bonjour Viviane,\n\nJe reviens à nouveau vers vous/);
   assert.match(b.corps, /demandé le 27\/10\/2026/);
 });
 
@@ -81,7 +81,7 @@ test('COL11 : 2072 : rien avant avril, brouillons dès le 1er avril, alerte à p
     { id: 'letrident', nom: 'Le Trident (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', cases: [{ periode: '2026', etat: etatTrident }] }] },
     { id: 'freeriders', nom: 'Freeriders (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', cases: [{ periode: '2026', etat: 'ok' }] }] }
   ], 'participations', 'Sociétés (contrôle)')];
-  const cfg = { ...DEMANDES, sci2072: [{ groupe: 'letrident', nom: 'Le Trident', gerant: 'Vanessa Soubrier', mail: 'gerant@exemple.fr', regime: 'IR' }, { groupe: 'freeriders', nom: 'Les Freeriders', regime: 'IR' }, { groupe: 'absente', nom: 'Pas lue', regime: 'IR' }] };
+  const cfg = { ...DEMANDES, sci2072: [{ groupe: 'letrident', nom: 'Le Trident', gerant: 'Viviane Sombrail', mail: 'gerant@exemple.fr', regime: 'IR' }, { groupe: 'freeriders', nom: 'Les Freeriders', regime: 'IR' }, { groupe: 'absente', nom: 'Pas lue', regime: 'IR' }] };
   assert.equal(etat2072(part('manque'), '2027-03-31', cfg).phase, 'tot');
   assert.deepEqual(suivi2072(part('manque'), '2027-03-31', cfg).brouillons, []);
   const avril = suivi2072(part('manque'), '2027-04-01', cfg);
@@ -90,7 +90,7 @@ test('COL11 : 2072 : rien avant avril, brouillons dès le 1er avril, alerte à p
   assert.deepEqual(avril.brouillons.map((b) => b.cle), ['2072:letrident:2026'], 'Freeriders reçue ; société non lue jamais « absente »');
   assert.equal(avril.brouillons[0].a, 'gerant@exemple.fr');
   assert.match(avril.brouillons[0].objet, /^Déclaration 2072 2026 – Le Trident$/);
-  assert.match(avril.brouillons[0].corps, /^Bonjour Vanessa,\n\nPouvez-vous m'envoyer la déclaration 2072 de Le Trident pour 2026/);
+  assert.match(avril.brouillons[0].corps, /^Bonjour Viviane,\n\nPouvez-vous m'envoyer la déclaration 2072 de Le Trident pour 2026/);
   assert.equal(suivi2072(part('manque'), '2027-04-29', cfg).alerte, null);
   const fin = suivi2072(part('manque'), '2027-04-30', cfg);
   assert.match(fin.alerte.titre, /^2072 2026 pas reçue au 30 avril : Le Trident$/);

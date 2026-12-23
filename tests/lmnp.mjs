@@ -280,12 +280,12 @@ assert.equal(sujetCompta('FCI et Chelsy Invest'), null); // ex aequo : pas devin
 assert.equal(sujetCompta('BOOST INVEST plaquette du 01 01 2025 au 31 12 2025, SCI Boost Invest'), 'BoostInvest');
 assert.equal(DOSSIERS_COMPTA.BoostInvest, '01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif');
 assert.equal(sujetCompta('SCI LES FREERIDERS comptes annuels'), 'Freeriders');
-assert.equal(COMPTABLE.test('v.soubrier@crowe-fideliance.fr'), true);
+assert.equal(COMPTABLE.test('v.sombrail@crowe-fideliance.fr'), true);
 assert.equal(DOSSIERS_COMPTA.LMNP, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables');
 assert.equal(destination(mail('inconnu@exemple.fr', 'Facture LMNP Courbevoie')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Courbevoie');
 assert.equal(destination(mail('inconnu@exemple.fr', 'Documents'), '', 'Attestation LMNP 2025.pdf').dossier.endsWith('LMNP26/Justificatifs à classer'), true);
 assert.equal(destination(mail('inconnu@exemple.fr', 'Facture'), 'parle de LMNP dans le corps', 'facture.pdf'), null); // corps non lu
-assert.equal(destination(mail('csar@etcgestion.fr', 'AF T1 2027', '2027-01-15T09:00:00Z')).dossier.endsWith('LMNP27/Saint-Maurice'), true);
+assert.equal(destination(mail('x@etcgestion.fr', 'AF T1 2027', '2027-01-15T09:00:00Z')).dossier.endsWith('LMNP27/Saint-Maurice'), true);
 const nomF = nomFichier(mail('elg@pouletimmobilier.fr', 'x'), destination(mail('elg@pouletimmobilier.fr', 'x')), { nom: 'releve 10-2026.PDF' });
 assert.equal(nomF, '2026-11-12 - Relevé de gérance Poulet (releve 10-2026) - Le Havre.pdf');
 // 04/12 (audit LMNP-H1) : relevé de gérance reçu le 12/11 et qui cite « 10-2026 » = relevé d'OCTOBRE (moisSuivant), plus novembre

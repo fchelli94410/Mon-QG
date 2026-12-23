@@ -1,0 +1,143 @@
+{
+  "lot": "chelsy-cause-case",
+  "demande": [
+    "Coordinateur 23/12 18 h 38 UTC : la cause écrite de l'écart 280 (intérêts courus d'épargne).",
+    "Coordinateur 23/12 19 h 35 UTC : la cause 280, avec ses conditions corrigées, relecteur neuf."
+  ],
+  "existant": "Cherché par grep et lecture : compta/faits/liasse-entite.js › casesEntite (l.290-301 : case calculée et lisible, appli ≠ plaquette → statut « ecart », raison « écart sans cause écrite », cause null ; corrections, résultat fiscal et totaux traités après ou à part ; compteur sans_cause) et resultatAvantIsPlaquette (cause du résultat avant IS reprise du grand livre seulement si plaquette = grand livre) ; compta/faits/journal-entite.js › comparer (l.715-781 : une ligne par compte du grand livre, comptes de l'appli rattachés par config correspondance ; cause « explique » seulement si l'écart de solde vaut les OD citées par config causes.<compte>.od et que toutes leurs lignes sont « prouve » ; une cause sans od n'est pas vérifiée) ; api/_liasse_is.js › centimesIS et classer (source unique des cases en centimes, details[case] = comptes avec montant signé). Données en base (jeu journal-chelsy 2025, comparaison.lignes : 30 lignes avec gl_debit, gl_credit) : le grand livre est donc déjà là, aucune nouvelle lecture. Avis avant code d'un premier agent (a703e5613f76c6802, lot chelsy-qp-ag2) : GRAVE si la cause n'est pas fermée ; ses conditions sont reprises ici une par une. Réutilisé : centimesIS appliqué aux totaux du grand livre tirés de comparaison.lignes ; la règle de la cause du résultat avant IS (somme exacte des écarts, chacun avec cause) appliquée case par case. Avis avant code 1 de ce lot (agent a491eb1734cd9c03a, « non ») : GRAVE et MOYEN repris comme conditions fermées : (1) la cause « explique » est revérifiée dans casesEntite sur journal.ecritures et la config du jour (cause « explique », od et article non vides, écritures od présentes et toutes « prouve », somme od sur les comptes appli de la ligne = appli_solde − gl_solde, non nulle ; la ligne rangée porte aussi « explique ») ; (2) toutes les lignes de la case « prouve », même sans écart ; (3) comparaison à jour : somme des soldes de journal.balance des comptes appli = appli_solde, gl_solde = gl_debit − gl_credit, tout compte de la balance classé dans la case a sa ligne ; (4) grand livre reconstruit des lignes de compte numérique équilibré (vu équilibré en base le 23/12, les lignes d'auxiliaires non numériques exclues) et aucun compte non classé (centimesIS › nonClasses vide), sinon aucune cause ; (5) cases permises = cases d'une règle bilan ou resultat de config/liasse_is.json, hors TOTAUX, corrections, résultat fiscal, « dont » et cases mères d'un compte « dont » ; (6) écarts comparés en centimes (centimesIS de la balance et du grand livre), plaquette comparée à l'arrondi du grand livre, au moins un écart non nul. Lignes à écart de solde nul (solde-egal, repris-cabinet) ne bloquent pas si « prouve ». VERSION_LIASSE_ENTITE montée. Avis avant code 2 (agent a7214c764f3b48a6a, « pro ») : MOYEN repris : est « de la case K » toute ligne dont un compte à solde non nul (appli ou grand livre) est classé en K ; tous les comptes à solde non nul de cette ligne doivent être en K, même à écart nul, sinon aucune cause. FAIBLE repris : compte numérique du grand livre hors classes 1 à 7 à solde non nul = aucune cause ; débits et crédits entiers exigés aussi sur les lignes d'OD et de la balance ; article de la raison complété par celui du compte de bilan lié s'il renvoie à lui ; sans_cause lu avant le lot (1 en base le 23/12).",
+  "preuve_de_fin": "Tests (valeurs inventées) verts pour chaque cas ci-dessous et npm test à 0 échec ; en ligne, après un passage du robot Journal CHELSY 2025, lu en base par clé exacte (jeu liasse-appli-chelsy 2025) : case 2033-B 280 statut « ecart » avec cause « ecarts-des-comptes » et une raison qui nomme le compte d'intérêts, sa cause et son article ; compteur sans_cause à 0 ; aucune autre case changée (même nombre de justes, à prouver, illisibles).",
+  "cas_reels": [
+    {
+      "cas": "Case 2033-B 280 de l'entité : deux comptes, l'un égal au grand livre, l'autre (intérêts) en écart avec cause « explique » vérifiée (OD des intérêts courus, toutes lignes « prouve ») ; la case recalculée sur le grand livre vaut la plaquette à l'euro",
+      "attendu": "statut « ecart » gardé, cause « ecarts-des-comptes », raison : écart de la case = somme des écarts des comptes, compte, cause et article nommés ; sans_cause baisse de 1",
+      "piege": false
+    },
+    {
+      "cas": "Même case, mais la cause du compte en config n'a pas d'od (cause non vérifiée par comparer)",
+      "attendu": "aucune cause ; « écart sans cause écrite » comme avant",
+      "piege": true
+    },
+    {
+      "cas": "Compte en écart dont la cause est « a-prouver », « renvoye-c2 », « repris-cabinet », « solde-egal », « an-solde-nul » ou nulle",
+      "attendu": "aucune cause pour la case",
+      "piege": true
+    },
+    {
+      "cas": "Plaquette différente de la case recalculée sur le grand livre (le cabinet a imprimé autre chose que son grand livre)",
+      "attendu": "aucune cause ; la raison le dit",
+      "piege": true
+    },
+    {
+      "cas": "Compte mêlé : un compte de l'appli ou du grand livre de la ligne est classé dans une autre case aussi (correspondance vers un compte classé ailleurs, ou case « dont »)",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Somme des écarts signés des comptes de la case différente de (case appli − case grand livre) au centime, par exemple un compte présent d'un seul côté sans ligne de comparaison",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Case total (2033-B 310, 2033-A 136, 142…), case de correction fiscale (330, 350), case du résultat fiscal, annexe 2033-C, D ou E",
+      "attendu": "jamais de cause par ce lot ; comportement inchangé",
+      "piege": true
+    },
+    {
+      "cas": "Journal sans comparaison au grand livre (gl absent) ou lignes sans gl_debit / gl_credit",
+      "attendu": "aucune cause, aucune erreur levée",
+      "piege": true
+    },
+    {
+      "cas": "Case juste, à prouver ou illisible",
+      "attendu": "inchangée, champ cause null",
+      "piege": false
+    },
+    {
+      "cas": "Cause « explique » rangée dans le journal mais od absent de la config du jour, faux, ou non revérifiable sur les écritures actuelles",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "od présent mais somme des OD différente de l'écart du compte, ou une ligne d'OD non « prouve », ou article vide",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Ligne « explique » au statut « a-prouver », ou autre ligne de la case (même égale) au statut « a-prouver »",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Comparaison périmée : appli_solde différent de la somme des soldes de la balance du journal, ou gl_solde différent de gl_debit − gl_credit",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Correspondances réelles de l'entité : 512200 → 503000 (deux cases selon le côté), 655000 → 661000, 401000 → « 40 » avec lignes d'auxiliaires 401000/xxx",
+      "attendu": "aucune cause pour les cases touchées ; auxiliaires jamais comptés deux fois (lignes non numériques exclues)",
+      "piege": true
+    },
+    {
+      "cas": "Solde de signe opposé entre appli et grand livre (compte de trésorerie à l'actif d'un côté, en dette de l'autre)",
+      "attendu": "aucune cause pour les deux cases",
+      "piege": true
+    },
+    {
+      "cas": "Deux comptes en écart dans la case, un expliqué et un non expliqué, même si leurs écarts se compensent",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Compte présent seulement au grand livre, classé dans la case",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Grand livre avec un compte non classé, un total manquant ou non équilibré",
+      "attendu": "aucune cause",
+      "piege": true
+    },
+    {
+      "cas": "Deux cases en écart, une seule remplit toutes les conditions",
+      "attendu": "seule celle-là reçoit la cause ; sans_cause baisse de 1",
+      "piege": false
+    },
+    {
+      "cas": "Une ligne expliquée plus deux lignes à écart nul, chacune à cheval sur deux cases, qui se compensent",
+      "attendu": "aucune cause (compte mêlé)",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Ligne de comparaison sans nombres entiers (gl_debit, gl_credit, appli_solde, gl_solde) : la case garde « écart sans cause écrite », aucune exception",
+    "service_sature": "Base muette au chargement des jeux : l'erreur remonte comme avant (passage du robot en échec), jamais une liasse à moitié rangée",
+    "donnee_absente": "Comparaison absente (comparaison.absent), lignes qui ne sont pas une liste, ligne sans liste appli, journal.ecritures absent, config causes ou correspondance absente, plaquette non lue : aucune cause pour toute la liasse, aucune exception, raison inchangée"
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a7214c764f3b48a6a (Sonnet, relecteur neuf, 2e avis après « non » de l'agent a491eb1734cd9c03a)",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE : conditions 1 à 6 fermées, données présentes dans le jeu journal (écritures, balance, comparaison.lignes), cas 280 réalisable. MOYEN : ligne à écart nul à cheval sur deux cases = compte mêlé, test exigé. FAIBLE : comptes hors classes 1-7, entiers sur OD et balance, article du compte lié, compteur lu avant, version de la liasse montée. Tous écrits avant le commit de la fiche."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot chelsy-qp-ag2 envoyé en recette (1d0a21ae) ; l'écart 280 et sa cause au grand livre (compte d'intérêts « explique », OD vérifiées) vus en base le 23/12 dans le jeu journal-chelsy 2025"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "liasse-entite.js touché seulement par ce fil depuis 24 h (git log origin/main) ; journal-entite.js et _liasse_is.js lus, non modifiés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "comparaison.lignes (gl_debit, gl_credit, cause) déjà dans le jeu journal : aucune nouvelle lecture ni requête"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Le lot ne fait qu'ajouter une cause à une case déjà « ecart » ; il ne change ni montant, ni statut, ni compteur des justes ; toute condition manquante laisse « sans cause écrite »"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot (fiche propre) ; jeux recalculés au passage suivant du robot"
+    }
+  }
+}

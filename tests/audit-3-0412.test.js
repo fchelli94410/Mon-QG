@@ -6,6 +6,7 @@
 // Fonctions pures, aucun réseau.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MOI } from './aide-adresses.js';
 const L = await import('../api/_lmnp.js');
 const G = await import('../api/_gestion.js');
 const { nomDoc } = await import('../api/_boite.js');
@@ -54,7 +55,7 @@ test('A1 : sansMontants retire les montants, jamais les dates ni les années', (
 });
 
 // ---------- A2 : demandes envoyées par mail ----------
-const P = 'Franck Chelli <fchelli@altedis.com>, Cabinet Fideliance <contact@fideliance.fr>';
+const P = 'Franck Chelli <' + MOI + '>, Cabinet Fideliance <contact@fideliance.fr>';
 const fci = SOCIETES.fci.attendu;
 const perso = SOCIETES.perso;
 const entP = { test: (t) => !perso.horsMails.test(t) };
@@ -64,17 +65,17 @@ const SIGNATURE = '\n\nBien cordialement,\nFranck Chelli\nPrésident — FCI SAS
 test('A2 : demandes réelles qui DOIVENT compter (vœux, échéance, relance, signature, historique cité)', () => {
   const bilan = dg('fci', 'comptes', 'bilan'), fec = dg('fci', 'comptes', 'fec'), rel = dg('fci', 'banque', 'releve'), avis = dg('perso', 'declaration', 'avis');
   const doivent = [
-    ['vœux', bilan, '2025', mail('Bilan FCI', 'Bonjour Christophe,\nPouvez-vous m’envoyer le bilan et la liasse de FCI ?\nBonne année 2026 !\nFranck', '2026-01-08T09:00:00Z')],
-    ['meilleurs vœux pour 2026', bilan, '2025', mail('Comptes FCI', 'Bonjour Christophe,\nTout d’abord, meilleurs vœux pour 2026 !\nPourriez-vous m’envoyer le bilan et la liasse fiscale de FCI dès qu’ils sont prêts ?' + SIGNATURE, '2026-01-12T09:00:00Z')],
+    ['vœux', bilan, '2025', mail('Bilan FCI', 'Bonjour Casimir,\nPouvez-vous m’envoyer le bilan et la liasse de FCI ?\nBonne année 2026 !\nFranck', '2026-01-08T09:00:00Z')],
+    ['meilleurs vœux pour 2026', bilan, '2025', mail('Comptes FCI', 'Bonjour Casimir,\nTout d’abord, meilleurs vœux pour 2026 !\nPourriez-vous m’envoyer le bilan et la liasse fiscale de FCI dès qu’ils sont prêts ?' + SIGNATURE, '2026-01-12T09:00:00Z')],
     ['échéance en mots', fec, '2025', mail('FCI - FEC', 'Bonjour,\nMerci de m’envoyer le FEC de FCI avant le 15 mai 2026 pour ma déclaration.\nFranck', '2026-04-02T09:00:00Z')],
-    ['FEC 2025 + échéance', fec, '2025', mail('FEC FCI', 'Bonjour Vanessa,\nMerci de me transmettre le FEC 2025 de FCI avant le 30 avril 2026, date limite de ma déclaration.' + SIGNATURE, '2026-03-20T09:00:00Z')],
+    ['FEC 2025 + échéance', fec, '2025', mail('FEC FCI', 'Bonjour Viviane,\nMerci de me transmettre le FEC 2025 de FCI avant le 30 avril 2026, date limite de ma déclaration.' + SIGNATURE, '2026-03-20T09:00:00Z')],
     ['relance datée en mots', fec, '2025', mail('Relance FEC FCI', 'Bonjour,\nSuite à ma demande du 4 novembre 2026, pouvez-vous m’envoyer le FEC de FCI ?\nFranck', '2026-11-20T09:00:00Z')],
     ['relance datée en chiffres', bilan, '2025', mail('Bilan FCI - relance', 'Bonjour,\nJe reviens vers vous suite à mon mail du 12/03/2026 : je n’ai toujours pas reçu le bilan de FCI. Pouvez-vous me l’envoyer ?' + SIGNATURE, '2026-04-15T09:00:00Z')],
-    ['comme demandé le 3 février 2026', bilan, '2025', mail('FCI', 'Bonjour Vanessa,\nComme demandé le 3 février 2026, merci de m’envoyer la plaquette de FCI.\nFranck', '2026-03-01T09:00:00Z')],
+    ['comme demandé le 3 février 2026', bilan, '2025', mail('FCI', 'Bonjour Viviane,\nComme demandé le 3 février 2026, merci de m’envoyer la plaquette de FCI.\nFranck', '2026-03-01T09:00:00Z')],
     ['exercice clos le 31/12/2025', bilan, '2025', mail('FCI', 'Bonjour, pouvez-vous m’envoyer le bilan de l’exercice clos le 31/12/2025 de FCI ?', '2026-05-01T09:00:00Z')],
     ['exercice clos le 31 décembre 2025', bilan, '2025', mail('FCI', 'Bonjour, pouvez-vous m’envoyer la liasse de FCI (exercice clos le 31 décembre 2025) ?', '2026-05-01T09:00:00Z')],
     ['réponse citée (en-tête sur 2 lignes)', bilan, '2025', mail('RE: Bilan FCI', 'Bonjour, pouvez-vous m’envoyer le bilan de FCI svp ?\nFranck\n\nLe mar. 4 nov. 2026 à 10:12, Cabinet Fideliance <\ncontact@fideliance.fr> a écrit :\n> Bonjour, voici la plaquette 2024.', '2026-11-05T09:00:00Z')],
-    ['réponse citée (Outlook « De : »)', bilan, '2025', mail('RE: plaquette', 'Merci Vanessa. Pouvez-vous m’envoyer aussi le bilan de FCI ?\n\nDe : Vanessa Soubrier\nEnvoyé : lundi 2 mars 2026\nObjet : plaquette 2024 FCI\nBonjour, ci-joint la plaquette 2024.', '2026-03-03T09:00:00Z')],
+    ['réponse citée (Outlook « De : »)', bilan, '2025', mail('RE: plaquette', 'Merci Viviane. Pouvez-vous m’envoyer aussi le bilan de FCI ?\n\nDe : Viviane Sombrail\nEnvoyé : lundi 2 mars 2026\nObjet : plaquette 2024 FCI\nBonjour, ci-joint la plaquette 2024.', '2026-03-03T09:00:00Z')],
     ['lignes citées « > »', bilan, '2025', mail('Bilan FCI', 'Pouvez-vous m’envoyer le bilan de FCI ?\n> liasse 2024 envoyée le mois dernier', '2026-03-03T09:00:00Z')],
     ['relance qui cite l’ancienne et la nouvelle année', bilan, '2025', mail('Bilan FCI', 'Bonjour, merci pour le bilan 2024 reçu l’an dernier. Pouvez-vous m’envoyer le bilan 2025 de FCI ?', '2026-05-03T09:00:00Z')],
     ['relevé de décembre + vœux', rel, '2025-12', mail('Relevé FCI décembre', 'Bonjour,\nPeux-tu m’envoyer le relevé de décembre du compte FCI ?\nBonne année 2026\nFranck', '2026-01-06T09:00:00Z')]
@@ -89,7 +90,7 @@ test('A2 : demandes réelles qui DOIVENT compter (vœux, échéance, relance, si
 test('A2 : demandes d’un papier d’une AUTRE année qui ne doivent PAS compter', () => {
   const bilan = dg('fci', 'comptes', 'bilan'), fec = dg('fci', 'comptes', 'fec'), appro = dg('fci', 'comptes', 'appro');
   const jamais = [
-    ['liasse fiscale 2024', bilan, mail('FCI - liasse', 'Bonjour Vanessa, peux-tu m’envoyer la liasse fiscale 2024 de FCI ? Je ne l’ai jamais reçue.' + SIGNATURE, '2026-06-20T08:00:00Z')],
+    ['liasse fiscale 2024', bilan, mail('FCI - liasse', 'Bonjour Viviane, peux-tu m’envoyer la liasse fiscale 2024 de FCI ? Je ne l’ai jamais reçue.' + SIGNATURE, '2026-06-20T08:00:00Z')],
     ['bilan de l’exercice 2024', bilan, mail('Bilan FCI', 'Bonjour, pouvez-vous m’envoyer le bilan de l’exercice 2024 de FCI ?', '2026-02-10T08:00:00Z')],
     ['exercice clos le 31 décembre 2024', bilan, mail('FCI', 'Pouvez-vous m’envoyer la plaquette de FCI de l’exercice clos le 31 décembre 2024 ?', '2026-02-10T08:00:00Z')],
     ['FEC 2024 malgré l’échéance 2026', fec, mail('FEC', 'Merci de m’envoyer le FEC 2024 de FCI avant le 15 mai 2026.', '2026-04-10T08:00:00Z')],
@@ -109,8 +110,8 @@ test('A2 : anneesDemandees — seules les années collées au papier ; formulair
 
 test('A2 : texteEcrit coupe l’historique cité, même quand l’en-tête tient sur deux lignes', () => {
   assert.equal(texteEcrit('Merci !\n\nLe mar. 4 nov. 2026 à 10:12, Cabinet <\ncontact@x.fr> a écrit :\n> ancien').trim(), 'Merci !');
-  assert.equal(texteEcrit('Merci !\nLe 4 nov. 2026 à 10:12, Vanessa <v@x.fr> a écrit :\n> ancien').trim(), 'Merci !');
-  assert.equal(texteEcrit('Thanks\n\nOn Tue, Nov 4, 2026 at 10:12 AM Vanessa <\nv@x.fr> wrote:\n> old').trim(), 'Thanks');
+  assert.equal(texteEcrit('Merci !\nLe 4 nov. 2026 à 10:12, Viviane <v@x.fr> a écrit :\n> ancien').trim(), 'Merci !');
+  assert.equal(texteEcrit('Thanks\n\nOn Tue, Nov 4, 2026 at 10:12 AM Viviane <\nv@x.fr> wrote:\n> old').trim(), 'Thanks');
   assert.equal(texteEcrit('Bonjour\n> cité\nFranck').trim(), 'Bonjour\nFranck');
 });
 

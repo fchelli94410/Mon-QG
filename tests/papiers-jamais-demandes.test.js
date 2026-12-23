@@ -34,10 +34,10 @@ test('un papier attendu jamais demandé devient une ligne de la tâche du jour, 
 test('papiers à récupérer soi-même et demandes au mauvais endroit apparaissent dans la tâche', async () => {
   const { papiersJamaisDemandes, textePapiers } = await import('../api/_garde.js');
   const etats = [{ societe: 'fci', nom: 'FCI', groupes: [{ nom: 'Social', docs: [
-    { nom: 'Attestation Urssaf', collecte: 'toi', ou: 'urssaf.fr', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-12-03', a: 'Vanessa' }, malAdresse: 'ce papier se récupère toi-même : urssaf.fr' }] },
+    { nom: 'Attestation Urssaf', collecte: 'toi', ou: 'urssaf.fr', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-12-03', a: 'Viviane' }, malAdresse: 'ce papier se récupère toi-même : urssaf.fr' }] },
     { nom: 'Échéancier Urssaf', collecte: 'toi', ou: 'urssaf.fr', cases: [{ periode: '2025', etat: 'manque', aDemander: true }] }] }] }];
   assert.deepEqual(papiersJamaisDemandes(etats, '2026-12-05'), [
-    'FCI · Attestation Urssaf : demandé à Vanessa le 03/12/2026, mais ce papier se récupère toi-même : urssaf.fr',
+    'FCI · Attestation Urssaf : demandé à Viviane le 03/12/2026, mais ce papier se récupère toi-même : urssaf.fr',
     'FCI · Échéancier Urssaf : à récupérer toi-même (urssaf.fr)']);
   assert.equal(textePapiers(['x'], '2026-12-05', 2025).source_id, 'papiers:2025:2026-12-05');
 });
@@ -45,22 +45,22 @@ test('papiers à récupérer soi-même et demandes au mauvais endroit apparaisse
 test('demande vue même avec les mots sur 2 lignes, pour la bonne participation, et mauvais destinataire signalé', async () => {
   const { demandeDe, malAdresse, SOCIETES } = await import('../api/_gestion.js');
   const att = SOCIETES.fci.groupes.find((g) => g.id === 'social').docs.find((d) => d.id === 'attestation');
-  const envois = [{ titre: 'FCI – documents manquants', texte: 'Bonjour Vanessa,\n- l’attestation\n- de l’Urssaf\nDe : Vanessa', personnes: 'Franck, Vanessa <v.soubrier@crowe-fideliance.fr>', quand: '2026-12-03' }];
+  const envois = [{ titre: 'FCI – documents manquants', texte: 'Bonjour Viviane,\n- l’attestation\n- de l’Urssaf\nDe : Viviane', personnes: 'Franck, Viviane <v.sombrail@crowe-fideliance.fr>', quand: '2026-12-03' }];
   const d = demandeDe(att, { etat: 'manque', periode: '2025' }, envois, SOCIETES.fci.attendu);
   assert.equal(d && d.date, '2026-12-03');
   assert.match(malAdresse(att, d, SOCIETES.fci.comptable), /urssaf\.fr/);
   // 07/12 (relecture G4) : le FEC 2025 se retrouve d'abord dans les mails (collecte « mail ») ; la règle « pas au comptable » vaut
   // pour un papier en collecte « comptable » (dernier recours) : on la vérifie sur ce même papier passé en « comptable »
   const fec = { ...SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'fec'), collecte: 'comptable' };
-  assert.equal(malAdresse(fec, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), null);
-  assert.match(malAdresse(fec, { a: 'Christophe <cs@krisscorp.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
+  assert.equal(malAdresse(fec, { a: 'Viviane <v.sombrail@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), null);
+  assert.match(malAdresse(fec, { a: 'Casimir <c@societe-inventee.fr>' }, SOCIETES.fci.comptable), /pas au comptable/);
   // 07/12 (S6) : le certificat de dépôt se télécharge sur infogreffe.fr : le demander à Fideliance est mal adressé
   const greffe = SOCIETES.fci.groupes.find((g) => g.id === 'comptes').docs.find((x) => x.id === 'greffe');
-  assert.match(malAdresse(greffe, { a: 'Vanessa <v.soubrier@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), /infogreffe\.fr/);
+  assert.match(malAdresse(greffe, { a: 'Viviane <v.sombrail@crowe-fideliance.fr>' }, SOCIETES.fci.comptable), /infogreffe\.fr/);
   // participations : un mail sur Trident ne vaut pas demande pour Boost Invest
   const P = SOCIETES.participations, boost = P.groupes.find((g) => g.id === 'boostinvest');
   const cc = boost.docs.find((x) => x.id === 'cc');
-  const e2 = [{ titre: 'Trident – solde compte courant', texte: 'Peux-tu m’envoyer le solde du compte courant ?', personnes: 'Franck, Christophe', quand: '2026-10-27' }];
+  const e2 = [{ titre: 'Trident – solde compte courant', texte: 'Peux-tu m’envoyer le solde du compte courant ?', personnes: 'Franck, Casimir', quand: '2026-10-27' }];
   assert.equal(demandeDe(cc, { etat: 'manque', periode: '2025' }, e2, boost.attendu), null);
 });
 
@@ -90,20 +90,21 @@ test('pas de fausse demande : mail à soi-même, ou mail d’avant que le papier
   const { demandeDe, SOCIETES } = await import('../api/_gestion.js');
   const att = SOCIETES.fci.groupes.find((g) => g.id === 'social').docs.find((d) => d.id === 'attestation');
   const c = { etat: 'manque', periode: '2025' };
-  assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Franck Chelli <fchelli@altedis.com>', quand: '2026-02-01' }], SOCIETES.fci.attendu), null);
-  assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Vanessa', quand: '2025-03-15' }], SOCIETES.fci.attendu), null);
-  assert.ok(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Vanessa', quand: '2026-03-15' }], SOCIETES.fci.attendu));
+  assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Franck Chelli <' + MOI + '>', quand: '2026-02-01' }], SOCIETES.fci.attendu), null);
+  assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Viviane', quand: '2025-03-15' }], SOCIETES.fci.attendu), null);
+  assert.ok(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Viviane', quand: '2026-03-15' }], SOCIETES.fci.attendu));
 });
 
 test('papier du mois : un mail d’avant ce mois n’est pas une demande', async () => {
   const { demandeDe, SOCIETES } = await import('../api/_gestion.js');
   const fr = SOCIETES.chelsy.groupes.find((g) => g.id === 'banque').docs.find((d) => d.id === 'frais');
-  const e = (quand) => [{ titre: 'Chelsy Invest relevé des frais bancaires', texte: 'frais bancaires', personnes: 'Franck, Vanessa', quand }];
+  const e = (quand) => [{ titre: 'Chelsy Invest relevé des frais bancaires', texte: 'frais bancaires', personnes: 'Franck, Viviane', quand }];
   assert.equal(demandeDe(fr, { etat: 'manque', periode: '2025-08' }, e('2025-04-08'), SOCIETES.chelsy.attendu), null);
 });
 
 // 05/12 (COL4) : fichiers « à classer » et cases « à vérifier » des 4 → une tâche « à trancher » chaque nuit
 import { aTrancherGestion, texteATrancher } from '../api/_garde.js';
+import { MOI } from './aide-adresses.js';
 test('à trancher : fichiers à classer et cases à vérifier de chaque société, rien quand tout est vert', () => {
   const etats = [
     { nom: 'Compta perso', groupes: [{ nom: 'Déclaration', aClasser: [{ nom: 'a.pdf' }, { nom: 'b.pdf' }, { nom: 'c.pdf' }, { nom: 'd.pdf' }], docs: [] }] },

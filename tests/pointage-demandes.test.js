@@ -32,12 +32,12 @@ test('info déjà connue (1GB dans la déclaration) : jamais demandée ; verte s
 
 test('demande déjà faite par mail : « demandé à X le JJ/MM », la plus récente', () => {
   const envois = [
-    { titre: 'FCI : récépissé de dépôt des comptes', texte: 'Bonjour Vanessa, peux-tu m’envoyer le récépissé ?', personnes: 'franck@x.fr, v.soubrier@crowe-fideliance.fr', quand: '2026-12-04T10:00:00Z', lien: 'L' },
+    { titre: 'FCI : récépissé de dépôt des comptes', texte: 'Bonjour Viviane, peux-tu m’envoyer le récépissé ?', personnes: 'franck@x.fr, v.sombrail@crowe-fideliance.fr', quand: '2026-12-04T10:00:00Z', lien: 'L' },
     { titre: 'FCI : documents', texte: 'le récépissé de dépôt des comptes', personnes: 'franck@x.fr, a@b.fr', quand: '2026-02-01T10:00:00Z' }
   ];
   const d = demandeDe(greffe, manque, envois, fci);
   assert.equal(d.date, '2026-12-04');
-  assert.equal(d.a, 'v.soubrier@crowe-fideliance.fr');
+  assert.equal(d.a, 'v.sombrail@crowe-fideliance.fr');
   assert.equal(marquerConnuEtDemande(greffe, manque, 2025, envois, fci, perso).demande.date, '2026-12-04');
 });
 
@@ -46,7 +46,7 @@ test('pas de faux « demandé » : autre société, mail trop ancien, texte seul
   assert.equal(demandeDe(greffe, manque, autre, fci), null);
   const vieux = [{ titre: 'FCI récépissé', texte: '', personnes: 'f, x', quand: '2024-12-01' }];
   assert.equal(demandeDe(greffe, manque, vieux, fci), null);
-  const cite = [{ titre: 'RE: FCI', texte: 'Merci, bien reçu.\nDe : Vanessa\nVoici le récépissé de dépôt des comptes', personnes: 'f, x', quand: '2026-12-01' }];
+  const cite = [{ titre: 'RE: FCI', texte: 'Merci, bien reçu.\nDe : Viviane\nVoici le récépissé de dépôt des comptes', personnes: 'f, x', quand: '2026-12-01' }];
   assert.equal(demandeDe(greffe, manque, cite, fci), null);
   assert.equal(texteEcrit('a\nFrom: b'), 'a');
 });

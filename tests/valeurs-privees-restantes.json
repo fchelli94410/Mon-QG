@@ -108,14 +108,6 @@
   "tests/_valeurs_en_dur.mjs": {
    "nom": 1
   },
-  "tests/audit-3-0412.test.js": {
-   "adresse mail": 1,
-   "nom": 6
-  },
-  "tests/audit-4-0412.test.js": {
-   "adresse mail": 2,
-   "nom": 12
-  },
   "tests/audit-6-0412.test.js": {
    "montant": 1,
    "montant entier": 1
@@ -134,25 +126,11 @@
   "tests/audit-calculs.test.js": {
    "montant": 2
   },
-  "tests/audit-chaine-5-0412.test.js": {
-   "nom": 1
-  },
-  "tests/audit-donnees-entree-0712.test.js": {
-   "numéro": 1
-  },
   "tests/audit-gestion-0412.test.js": {
-   "nom": 2,
-   "adresse mail": 1,
    "montant entier": 3
-  },
-  "tests/audit-gestion-2-0412.test.js": {
-   "nom": 5
   },
   "tests/audit-lmnp-2-0412.test.js": {
    "montant entier": 3
-  },
-  "tests/boite.test.js": {
-   "nom": 2
   },
   "tests/chelsy-c1.test.js": {
    "montant": 4
@@ -175,12 +153,6 @@
   },
   "tests/chiffres-compta.test.js": {
    "montant entier": 4
-  },
-  "tests/claude.test.js": {
-   "nom": 3
-  },
-  "tests/coeur.test.js": {
-   "nom": 51
   },
   "tests/commun.test.js": {
    "montant": 3
@@ -247,11 +219,7 @@
    "nom": 4
   },
   "tests/config.test.js": {
-   "nom": 1,
    "montant entier": 1
-  },
-  "tests/controle-du-controle.test.js": {
-   "nom": 3
   },
   "tests/controles.test.js": {
    "montant entier": 3,
@@ -295,15 +263,9 @@
   "tests/declaration-controles.test.js": {
    "montant entier": 23
   },
-  "tests/depenses.test.js": {
-   "nom": 3
-  },
   "tests/donnees/reference-avant-config.json": {
    "montant": 15,
    "montant entier": 44
-  },
-  "tests/dossiers.test.js": {
-   "nom": 7
   },
   "tests/double-lecture.test.js": {
    "montant entier": 6
@@ -316,10 +278,6 @@
   },
   "tests/ecarts-2025.test.js": {
    "montant entier": 2
-  },
-  "tests/echanges.test.js": {
-   "adresse mail": 5,
-   "nom": 4
   },
   "tests/ecrans-lot8.mjs": {
    "montant entier": 4
@@ -335,41 +293,24 @@
    "montant": 4,
    "montant entier": 3
   },
-  "tests/fermeture-auto.test.js": {
-   "nom": 10,
-   "montant": 1,
-   "adresse mail": 2
-  },
   "tests/feuille-societes.test.js": {
    "montant entier": 1
   },
   "tests/feuille.test.js": {
    "montant entier": 8
   },
-  "tests/fiabilite.test.js": {
-   "nom": 1
-  },
-  "tests/fiches.test.js": {
-   "nom": 2
-  },
   "tests/garde-fous.test.js": {
-   "nom": 1,
    "montant entier": 1
   },
   "tests/guichet.test.js": {
-   "montant entier": 2,
-   "nom": 23
-  },
-  "tests/imap.test.js": {
-   "adresse mail": 1
+   "montant entier": 2
   },
   "tests/interets-2025.test.js": {
    "montant": 1
   },
   "tests/l14-grand-livre-reel-2025.test.js": {
    "montant": 4,
-   "montant entier": 3,
-   "nom": 1
+   "montant entier": 3
   },
   "tests/l6-historique.test.js": {
    "montant": 2,
@@ -383,9 +324,6 @@
   },
   "tests/liasse-lmnp-2025.test.js": {
    "montant entier": 6
-  },
-  "tests/liens.test.js": {
-   "nom": 12
   },
   "tests/lirepdf.test.js": {
    "montant": 3
@@ -404,31 +342,13 @@
    "montant entier": 1
   },
   "tests/lmnp.mjs": {
-   "montant entier": 23,
-   "nom": 1,
-   "adresse mail": 1
+   "montant entier": 23
   },
   "tests/lot3-revision.test.js": {
    "montant entier": 2
   },
-  "tests/mails.test.js": {
-   "nom": 4
-  },
-  "tests/memoire.test.js": {
-   "nom": 2
-  },
   "tests/mutation-renfort-reglees.test.js": {
    "montant": 9
-  },
-  "tests/navigateur.test.js": {
-   "nom": 1
-  },
-  "tests/papiers-demandes.test.js": {
-   "nom": 6
-  },
-  "tests/papiers-jamais-demandes.test.js": {
-   "nom": 8,
-   "adresse mail": 1
   },
   "tests/periodes-verrouillees.test.js": {
    "montant entier": 2
@@ -443,8 +363,7 @@
    "montant entier": 3
   },
   "tests/pointage-demandes.test.js": {
-   "montant entier": 6,
-   "nom": 3
+   "montant entier": 6
   },
   "tests/points-autonomes.test.js": {
    "montant entier": 1
@@ -469,13 +388,6 @@
    "montant": 4,
    "montant entier": 5
   },
-  "tests/relance-comprehensible.test.js": {
-   "adresse mail": 1
-  },
-  "tests/relances.mjs": {
-   "adresse mail": 1,
-   "nom": 5
-  },
   "tests/releve-gerance.test.js": {
    "montant": 4,
    "montant entier": 1
@@ -483,20 +395,11 @@
   "tests/releves-ocr.test.js": {
    "montant": 1
   },
-  "tests/restauration.test.js": {
-   "nom": 1
-  },
   "tests/routes-declaration.test.js": {
    "montant entier": 8
   },
   "tests/simulations-l18.test.js": {
    "montant entier": 2
-  },
-  "tests/sites-relecture3.test.js": {
-   "adresse mail": 3
-  },
-  "tests/sites-relecture4.test.js": {
-   "adresse mail": 2
   },
   "tests/societes-annuel.test.js": {
    "montant entier": 1,
