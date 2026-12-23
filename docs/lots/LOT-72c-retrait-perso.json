@@ -5,6 +5,7 @@
   "verdict": "pro",
   "graves": 0,
   "regles_comptables": "aucune : mêmes montants, lus ailleurs ; aucun calcul changé",
+  "tests_retires": "aucun retiré. tests/reglages-prives.test.js : l'essai 72c-7 est sauté quand le vrai jeu est absent (rien à comparer) ; il tourne toujours en recette. Les 24 essais environ sur vrais montants perso, passés à testVraisPerso (tests/aide-reglages-prives.js), et tests/perso.mjs sont sautés de la même façon sur un poste sans clé, jamais en recette",
   "fin": {
     "points": [
       {
