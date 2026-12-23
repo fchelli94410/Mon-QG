@@ -44,7 +44,7 @@ test('pièce introuvable, en double, d\'une autre société, mal formée, hors l
 
 test('montant différent de la pièce, autre compte, autre statut, autre exercice, paiement avant la clôture : non écrite', () => {
   refuse(F(R([T({ montant: 8999 })])), /différent de celui de la pièce/); refuse(F(R([T({ compte: '408' })])), /autre compte/); refuse(F(R([T({ statut: 'a-prouver' })])), /non prouvée/); refuse(F(R([T({ date: '2030-12-30' })])), /autre exercice/);
-  for (const paiement of [null, { date: '2031-12-31' }, { date: 'x' }]) refuse(F(R([T({ paiement })])), /paiement absent/);
+  for (const paiement of [null, { date: '2031-12-20' }, { date: '2031-12-31' }, { date: 'x' }]) refuse(F(R([T({ paiement })])), /paiement absent/);
   refuse(F(R([T({ cle: '' })])), /clé/); refuse(F(R([T({ montant: 0 })]), { pieces: [P({ montant: 0 })] }), /montant/);
 });
 

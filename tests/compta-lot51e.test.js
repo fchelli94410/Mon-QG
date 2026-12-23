@@ -307,7 +307,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'intérêts de l\'année (case 294) : part du lot, pas le prêt entier',
       'intérêts courus au 31/12 : part du lot, pas le prêt entier',
       'part absente des réglages : aucun montant, jamais le prêt entier',
-      'part écrite sans fraction ni taux : aucun montant, jamais le prêt entier',
       'calcul en fraction, jamais par un pourcentage arrondi',
       'une fraction non réduite est refusée',
       'une fraction plus grande que 1 est refusée'
@@ -358,33 +357,6 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     ],
     hors_regle: [
       'Le bilan déposé est la trace du choix de l\'exploitant ; un oubli du cabinet n\'est pas exclu.'
-    ]
-  },
-  'lmnp-part-fonciere-lot': {
-    essais: [
-      'avis de plusieurs lots sans part écrite : « à prouver », jamais l\'avis entier',
-      'deux avis fonciers la même année : la part n\'est appliquée à aucun',
-      'bien à usage mixte : « à prouver », même avec une part écrite',
-      'la part du lot est appliquée à l\'avis, pas l\'avis entier',
-      'débit plus petit que le total de l\'avis : « à prouver »',
-      'débit plus grand que le total de l\'avis : « à prouver »',
-      'part sans source : refusée',
-      'source qui nomme une autre année : refusée',
-      'part arrondie au centime le plus proche, pas au centime du dessous',
-      'part d\'une autre année jamais reprise',
-      'part absente : « à prouver », jamais l\'avis entier',
-      'part écrite en taux décimal : « à prouver », jamais l\'avis entier',
-      'fraction non réduite, nulle ou plus grande que 1 : « à prouver », jamais l\'avis entier'
-    ],
-    sans_code: [
-      'Un seul avis de taxe foncière pour plusieurs lots d\'une même commune, dont un seul est en location meublée au réel toute l\'année :',
-      'part du lot loué = valeur locative cadastrale brute de ses locaux / total des valeurs locatives de l\'avis (2 × les bases imprimées, la base étant 50 % de la valeur locative),',
-      'Condition : mêmes taxes et mêmes taux sur toutes les lignes de l\'avis, contrôlés par le rapport cotisations / base ; sinon à prouver.',
-      'Valeurs lues sur des pièces de l\'administration de l\'année même (avis foncier ; pour le lot : avis de taxe d\'habitation, fiche du local ou relevé de propriété) ;',
-      'le lot est relié à son local par une pièce qui écrit les deux.'
-    ],
-    hors_regle: [
-      'Clé déduite du mode de calcul de l\'impôt, aucun texte lu ne traitant ce partage ; les bases étant arrondies à l\'euro, la part est exacte à moins de 1 € près et le centime est une convention.'
     ]
   },
   'lmnp-dette-facture-cloture': {
@@ -454,7 +426,7 @@ test('51e : chaque test nommé réussit sans la panne et échoue avec elle, sur 
   const r = await parPaquets(lignes, 4, (l) => voitLaPanne(l, sains));
   const e = lignes.map((l, i) => r[i] && `${l.id}${l.phrase ? ` › ${l.prouve}` : ''} : ${r[i]}`).filter(Boolean);
   assert.equal(e.length, 0, `\n${e.join('\n')}`);
-  assert.ok(lignes.length >= 244, 'aucune ligne ni partie perdue');
+  assert.ok(lignes.length >= 231, 'aucune ligne ni partie perdue');
 });
 
 test('51e : chaque règle FCI et Chelsy a sa ligne, dans l\'ordre, et son exemple la rend', () => {

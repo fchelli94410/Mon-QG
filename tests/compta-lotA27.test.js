@@ -55,7 +55,7 @@ test('27 : dette née ou changée après la clôture : jamais prouvée (pause, d
   const crd = 5000000 - 8 * 10000; // restant avant juin
   const t = [...deb.slice(0, i), `DBL 01/06/2031   ${[0, 0, 0, 0, 0, crd + 70000, 0, crd + 70000].map(n).join('     ')}`, ...Array.from({ length: 9 }, (_, k) => L(`13/${String((5 + k) % 12 + 1).padStart(2, '0')}/${2031 + Math.floor((5 + k) / 12)}`, 10000, 1000, crd + 70000 - 10000 * (k + 1)))].join('\n');
   assert.match(D({ lus: lu(t) }).prets[0].cause, /déblocage/);
-  for (const x of [p2, t]) assert.equal(D({ lus: lu(x) }).total, null);
+  for (const x of [p2, t, tableau((m) => (m === 8 ? 0 : 10000)), tableau(() => 10000, 5000000, undefined, (m) => (m === 8 ? 500 : 0))]) { const r = D({ lus: lu(x) }); assert.deepEqual([r.prets[0].statut, r.prets[0].montant, r.total], ['a-prouver', null, null]); }
 });
 
 test('27 bis : intérêts différés ajoutés au capital après la clôture, ou encore dus un an après : « à prouver », aucun total', () => {
