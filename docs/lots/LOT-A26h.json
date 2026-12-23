@@ -1,0 +1,138 @@
+{
+ "lot": "A26h",
+ "objet": "Loyers du bureau payés par FCI prouvés par l'attestation annuelle signée, chaque crédit relié à un débit attesté",
+ "auteur": "claude-fil-refaire-zero",
+ "relecteur": "a399b06e585de8f70",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "f954aa717c551150d46650a918d708db73613c30",
+ "relu": "4012dbec7e1829d6372e649ee96bbb7d6de07118",
+ "rapport": "docs/lots/LOT-A26h-relecture.md",
+ "rapport_sha256": "f9eda17f22fa6f6c6e2c9d2d109bd5cb046144565d01f9a554486c4831d88dde",
+ "regles_comptables": "aucune : aucune règle de comptabilisation ni de case ne change ; la règle 4 (document ET banque) est appliquée à un loyer encaissé avec une attestation comme document (consigne n° 11 : « le document peut être une facture, une attestation, un contrat… ») ; fenêtre de crédit d'un virement : CMF art. L133-13",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 26, case 218 (loyers) : les 12 loyers du bureau payés au loueur par la société FCI (règle loyer-fci de config/classement.json, crédit, type lmnp, compte 706300) restent « à prouver » : aucune pièce reliée. Règle 4 (consigne n° 11 de l'utilisateur) : document ET banque ; le document peut être une attestation (« Tout chiffre doit être prouvé par un document et par le paiement en banque. Le document peut être une facture, une attestation, un contrat… »).",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (config : règle loyer-fci liée, entrée attestation-loyer) ; config/classement.json"
+   },
+   {
+    "demande": "Nouveau lecteur compta/faits/attestation-loyer.js (faits de type « attestation-loyer », version dans config/lecteurs.json) : attestation annuelle de loyer du bureau (texte du PDF, pdftotext -layout), lue une fois et rangée en faits ; valeurs IMPRIMÉES seulement : exercice, bénéficiaire du titre, référence de l'avenant, parts du loyer (bureau, annexes) et loyer mensuel total (« soit N € par mois »), date d'effet (« à compter du jj/mm/aaaa »), période attestée (« du jj/mm/aaaa au jj/mm/aaaa »), mention « sans modification », nombre et montant unitaire des virements, total de l'exercice, tableau des virements (n°, date du débit, montant), date de signature (« Fait à …, le jj/mm/aaaa »). Contrôles fermés (tout échec = document à prouver, avec la raison) : chaque valeur lue une seule fois (l'exercice peut être imprimé plusieurs fois s'il est toujours le même) ; référence et bénéficiaire = ceux de l'entrée de config ; période = l'exercice entier (01/01 au 31/12) ; effet au plus tard au début de la période ; mention « sans modification » imprimée ; parts lues = somme égale au loyer mensuel ; montant des virements = loyer mensuel ; tableau : lignes numérotées 1 à N, N = nombre imprimé, dates distinctes dans la période, chaque montant = loyer mensuel, total imprimé = N × loyer mensuel ; signature datée après la fin de la période ; empreinte du PDF dans « signes » de l'entrée (signatures vues à l'image).",
+    "fait": true,
+    "preuve": "compta/faits/attestation-loyer.js ; tests/compta-lotA26h.test.js (attestation complète, pièges du texte, faits rangés puis relus, référence par empreinte)"
+   },
+   {
+    "demande": "Branchement par le mécanisme du lot A26d : lecteur ajouté aux tables LECTEURS de api/_compta_contrats.js et api/_compta_faits_documents.js (couverture « annuelle » : un document par exercice, en double = aucun ne prouve) ; la lecture rend du, au (période), effet (date imprimée, jamais remplacée), dates (débits attestés), signe et nature « attestation ». compta/preuves/contrat-loyer.js étendu SANS changer le cas d'un contrat sans dates (Chelsy) : contratDuJeu transmet du, dates, signe, nature ; jugerParContrat exige date ≥ le plus tard de (effet, du) ; si le document est une attestation (nature « attestation »), il doit porter ses dates de débit : dates absentes ou en nombre différent du nombre de virements imprimé = à prouver « dates des virements attestés illisibles » ; chaque crédit doit tomber 0 à 4 jours calendaires après UNE date attestée (règle : virement SEPA crédité au plus tard le jour ouvrable suivant, CMF art. L133-13, plus un week-end), et une date attestée ne sert qu'à une seule ligne de la règle (deux lignes dans la fenêtre d'une même date = à prouver ; ligne sans date attestée proche = à prouver « aucun virement attesté à cette date ») ; la raison affichée dit « attestation de loyer signée le … (établie après l'exercice) » pour une attestation, « contrat de loyer » sinon ; VERSION_VERDICTS montée (verdicts-5). Entrée FCI › documents › loyer dans config/classement-entites.json (dossier des contrats de la société, motif du nom, familles [] : aucun lien dans le journal de FCI) ; règle loyer-fci liée par contrat { entite FCI, entree loyer } ; fichier ajouté à config/inventaire.json. Une ligne dans la fenêtre de deux dates attestées reste à prouver (jamais affectée par choix).",
+    "fait": true,
+    "preuve": "compta/preuves/contrat-loyer.js, api/_compta_contrats.js, api/_compta_faits_documents.js, verdicts-5 ; tests/compta-lotA26h.test.js (12 crédits, fenêtre, une date = une ligne, contrat sans nature inchangé, contratDuJeu, contratsDesRegles, robot des documents)"
+   },
+   {
+    "demande": "Rien d'écrit en dur : bénéficiaire, référence, empreinte et dossier viennent de la config ; aucun montant réel dans le code, les tests ni la config (montants inventés en centimes dans les tests).",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (textes et montants inventés) ; relecture neuve : aucune donnée réelle dans les lignes ajoutées ; config FCI sans numéro (reference_sha, test FCI31b2-4)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Attestation réelle de l'exercice : texte PDF, bénéficiaire et référence de l'entrée, parts et total, effet antérieur à l'exercice, période = exercice entier, tableau de 12 débits, total = 12 × loyer, signée après la fin de l'exercice, empreinte vue signée ; 12 crédits LMNP aux mêmes dates",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (attestation complète, 12 crédits reliee) ; essai local sur la vraie pièce : 0 à prouver"
+   },
+   {
+    "cas": "Loyer imprimé en deux parts (bureau TTC + stationnement et cave) puis total « soit … par mois »",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (parts différentes, parts illisibles)"
+   },
+   {
+    "cas": "Exercice imprimé plusieurs fois (titre, période, paiement, phrase finale)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (exercice discordant)"
+   },
+   {
+    "cas": "« Fait à …, le ____ » en blanc, date de signature sur une autre ligne (texte sans -layout)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (signature en blanc ou sur une autre ligne)"
+   },
+   {
+    "cas": "Loyer de décembre N-1 crédité en janvier N (aucun débit attesté à cette date dans l'attestation N)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (loyer de décembre N-1 crédité en janvier)"
+   },
+   {
+    "cas": "Crédit LMNP 1 à 4 jours après le débit attesté (week-end, virement interbancaire)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (fenêtre)"
+   },
+   {
+    "cas": "Deux crédits du même montant dans la fenêtre d'une même date attestée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (une date = une ligne, fin de mois)"
+   },
+   {
+    "cas": "Tableau incohérent : 11 lignes pour « 12 virements », total imprimé faux, deux dates identiques, une date hors de l'exercice, un montant différent",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (pièges du texte)"
+   },
+   {
+    "cas": "Attestation d'un autre exercice seule dans le dossier",
+    "fait": true,
+    "preuve": "mécanisme générique api/_compta_faits_documents.js (trou si aucune attestation ne couvre l'exercice ; contratDuJeu : « jeu du contrat incomplet », test A26h) ; couvre testé dans tests/compta-lotA26h.test.js"
+   },
+   {
+    "cas": "Deux attestations du même exercice (copie renommée, version corrigée)",
+    "fait": true,
+    "preuve": "mécanisme générique de rangerDocuments (même empreinte = doublon ; même année = « document en double »), testé par tests/fci31b2-annuels.test.js ; pas de test propre à l'attestation (relecture : acceptable)"
+   },
+   {
+    "cas": "Période attestée partielle (du 01/07 au 31/12) ou effet après le début de la période avec « sans modification »",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (période partielle, effet après le début)"
+   },
+   {
+    "cas": "Attestation signée avant la fin de la période qu'elle atteste",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (signée avant la fin)"
+   },
+   {
+    "cas": "Mention « sans modification » absente (loyer changé en cours d'année)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (sans modification)"
+   },
+   {
+    "cas": "PDF scanné (OCR) ou empreinte absente de « signes »",
+    "fait": true,
+    "preuve": "empreinte absente : tests/compta-lotA26h.test.js (signature non vue) ; OCR : contratDuJeu montant_ocr, testé par tests/compta-lotA26d.test.js"
+   },
+   {
+    "cas": "Ligne du même montant payée par un autre payeur, ou suivie d'un débit inverse dans les 31 jours",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (payeur différent, débit inverse)"
+   },
+   {
+    "cas": "Contrat Chelsy (avenant sans dates de débit) après le changement de contrat-loyer.js",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (contrat sans nature inchangé)"
+   },
+   {
+    "cas": "Attestation dont les faits de dates manquent ou sont moins nombreux que les virements imprimés",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (contratDuJeu : dates absentes ou nombre différent)"
+   },
+   {
+    "cas": "Ligne dans la fenêtre de deux dates attestées proches",
+    "fait": true,
+    "preuve": "tests/compta-lotA26h.test.js (ligne proche de deux dates)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26h.test.js : format non lu, valeur lue zéro ou plusieurs fois, tableau incohérent → document à prouver ; contratDuJeu → lignes a-prouver avec la raison",
+   "service_sature": "sans objet : fonctions pures dans recalculerLiens ; lecture par le robot Journal de banque existant (op documentsfaits, relançable)",
+   "donnee_absente": "tests/compta-lotA26h.test.js (contratDuJeu : jeu incomplet, dates absentes) et tests/compta-lotA26d.test.js (jeu absent, base absente) → a-prouver, jamais reliee par défaut"
+  },
+  "tests": "tests/compta-lotA26h.test.js (16 tests, écrits avant le branchement) ; npm test : seuls 4 tests de rendu PDF (polices et pdfjs absents en local) échouent, hors lot ; tests de liste mis à jour : fci31b2, fci31c1, regles-classement.json, versions verdicts-5",
+  "retour_arriere": "git revert du commit de code : la règle loyer-fci redevient sans contrat, verdicts-4 revient, les 12 lignes repassent à prouver au passage suivant du Classement",
+  "controle_en_ligne": "après mise en ligne : robot Journal de banque FCI 2025 (jeu documents-fci-loyer complet, 1 document contrôlé, 0 à prouver), puis robot Classement LMNP 2025 : base-verdicts:2025, 12 lignes loyer-fci « reliee » (pièce = l'attestation, raison « attestation de loyer signée le … ») ; base-liasse:2025 case 218 sans ces 12 causes",
+  "ecarts": "aucun"
+ }
+}
