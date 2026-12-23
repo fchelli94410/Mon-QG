@@ -1,0 +1,121 @@
+{
+  "lot": "51o-piece-plateformes",
+  "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+  "relecteur": "agent indépendant a9b0d77e828195a33",
+  "verdict": "pro",
+  "graves": 0,
+  "regles_comptables": "aucune : tableau des essais et essais seulement ; aucun choix ni calcul changé",
+  "fin": {
+    "points": [
+      {
+        "demande": "Étape 51 : un test par règle, tableau règle ↔ test sans trou : découper en entier les deux choix compte de charge choisi sur la pièce et loyers bruts et commissions des plateformes",
+        "fait": true,
+        "preuve": "90 pannes vues sur 90 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "demande": "Corriger les deux remarques MOYEN de la relecture du lot 51n-taxe-tva dans tests/regles-choix.json",
+        "fait": true,
+        "preuve": "90 pannes vues sur 90 ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Avis d'impôt qui ne nomme pas la taxe foncière, ou la nomme avec un autre impôt, ou la nie",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Assurance de prêt, dite par la pièce ou seulement par la règle de classement ; « reconduction automatique »",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Fourniture à 500 € juste, au-dessus, ou deux pièces de 300 € payées ensemble",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Prestation de ménage, meuble à petit prix",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Petit outillage gardé par le loueur",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Pièce sans date, d'un autre exercice, d'une autre société, en double, d'un autre bien, à vérifier, lue sur image",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Crédit du même montant dans les 90 jours, à 90 jours juste, à 91 jours",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Appel de fonds : fonds de travaux, période non lue ; bien à quote-part",
+        "fait": true,
+        "preuve": "tests/compta-lotA77f.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Airbnb, Abritel, Booking : brut et commission à part ; frais non lus ; montants qui ne tombent pas juste",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Régularisation négative ; somme de résolution de nature non lue",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Taxe de séjour comprise dans le brut",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Séjour déjà au 418, autre ligne de la même réservation, 418 attendu mais non écrit",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Séjour à cheval, avant ou après l'exercice ; départ le 1er janvier ; séjour non versé",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Double compte non exclu : export différent, liasse périmée, versement déjà en recette, facture Booking reliée à un débit",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      },
+      {
+        "cas": "Reste du 467 : causes, deux biens, présentation au 468",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle » ; tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Extourne du 418 l'exercice suivant",
+        "fait": true,
+        "preuve": "tests/regles-choix.json, « sans_code » ; tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »"
+      },
+      {
+        "cas": "Réservation simple : 467, commission, loyer",
+        "fait": true,
+        "preuve": "tests/compta-lotA77h.test.js ; tests/compta-lot51e.test.js, essai « chaque test nommé réussit sans la panne et échoue avec elle »"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot51e.test.js, essai « 51h : choix découpé : mot oublié… »",
+      "service_sature": "aucun réseau ; tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… » (essai trop long)",
+      "donnee_absente": "tests/compta-lot51e.test.js, essai « test inutile, absent, double, sauté… »"
+    },
+    "tests": "essai 51e 10 sur 10 ; aucun code de calcul changé",
+    "retour_arriere": "git revert ; rien en base",
+    "controle_en_ligne": "rien à voir dans l'appli ; mesure de nuit suivante, métrique 8 : aucun choix de plus sans test"
+  },
+  "base": "e2d75cb93b9086be9fe19ef39246a744e0903b0a",
+  "relu": "72e7985a7114de847cd9439548bd29f45d9b7836",
+  "rapport": "docs/lots/LOT-51o-piece-plateformes-relecture.md",
+  "rapport_sha256": "eff451815ab2f8454f461a54b0750047b20022c1c17097d5334e9d6861dc40a1"
+}
