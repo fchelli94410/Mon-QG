@@ -8,7 +8,6 @@ import { VERSION_LECTEUR } from './releves.js';
 import { contenuLiasse, nonRegression } from '../../api/_compta_liasse_suivi.js';
 import { suspendu } from '../../api/_departs_robots.js';
 import { MASQUE } from '../../api/_secret.js';
-import { meme, perime, justes } from './justes-liasse.js'; // lot e48-1 : règles partagées avec l'écran « justes » (api/_compta_justes.js)
 
 export const NOMS = /** @type {Record<string, { nom: string, source: string }>} */ ({
   10: { nom: 'Rapprochement bancaire à 0,00 par compte et par mois', source: 'base restaurée chaque nuit (relevés, juge du journal de banque)' },
@@ -19,6 +18,12 @@ export const NOMS = /** @type {Record<string, { nom: string, source: string }>} 
 });
 const PRINCIPALE = 'LMNP'; // comptes partagés avec le perso : tables base-* ; les autres entités ont leurs jeux « …-<entité> »
 
+/** même texte, ou même texte dont une partie est masquée dans la copie (une suite de chiffres d'une empreinte prise pour un secret) */
+function meme(/** @type {string} */ a, /** @type {string} */ b) {
+  if (a === b) return true;
+  const [m, t] = a.includes(MASQUE) ? [a, b] : [b, a];
+  return m.includes(MASQUE) && !t.includes(MASQUE) && new RegExp(`^${m.split(MASQUE).map((x) => x.replace(/[^\w:-]/g, '\\$&')).join('.+')}$`).test(t);
+}
 
 /** États relus (clé → valeur) rangés par robot et par année ; jeu actif = celui de la dernière fin (api/_faits.js) @param {Map<string, any>} etat */
 export function indexer(etat) {
@@ -42,7 +47,20 @@ export function indexer(etat) {
 }
 /** @typedef {ReturnType<typeof indexer>} Etat @typedef {{ t: string, ok: boolean, illisible?: boolean }} Part */
 
-
+/** nom du premier jeu source qui n'est plus le jeu actif de son robot, sources des sources comprises ; null = à jour */
+function perime(/** @type {Etat} */ etat, /** @type {any} */ v, vus = new Set()) {
+  const sources = [...Object.values((v && v.sources) || {}), ...Object.values((v && v.documents) || {}), v && v.releves].filter((s) => typeof s === 'string');
+  for (const s of sources) {
+    const m = /^jeu:([^:]+):(\d{4}):/.exec(s);
+    if (!m || vus.has(s)) continue;
+    vus.add(s);
+    const a = etat.actif(m[1], Number(m[2]));
+    if (!a || !meme(a.cle, s)) return m[1];
+    const p = perime(etat, a.valeur, vus);
+    if (p) return p;
+  }
+  return null;
+}
 
 /** mois de l'année dont chaque jour est couvert par un relevé juste et enchaîné @param {{ du: string, au: string, ok: boolean, suit: boolean }[]} releves @param {number} an */
 export function moisRapproches(releves, an) {
@@ -142,6 +160,15 @@ function pieces(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe: str
   return { t: t.join(', '), ok: banque.size > 0 && !n.sans && !dehors && !enTrop && !p };
 }
 
+/** cases justes d'un jeu de liasse, au format de nonRegression ; null = forme inconnue */
+function justes(/** @type {any} */ v) {
+  if (v && v.cases && typeof v.cases === 'object' && !Array.isArray(v.cases)) {
+    const c = Object.entries(v.cases);
+    return { total: c.length, jeu: { version: v.version_code, prouvees_journal: c.filter(([, x]) => x && /** @type {any} */ (x).statut === 'juste').map(([k]) => k) } };
+  }
+  if (!v || !Array.isArray(v.prouvees_journal) || !Array.isArray(v.prouvees_sans_ecriture) || !v.compteurs) return null;
+  return { total: v.compteurs.cases, jeu: { ...v, prouvees_journal: [...v.prouvees_journal, ...v.prouvees_sans_ecriture], prouvees_sans_ecriture: [] } };
+}
 
 /** @returns {Part} */
 function regression(/** @type {Etat} */ etat, /** @type {{ nom: string, suffixe: string }} */ e, /** @type {number} */ an, /** @type {any[]} */ baisses, /** @type {any[]} */ decisions) {
@@ -177,7 +204,7 @@ export function mesurer({ releves, lignes, etat, comptes, annees, baisses = [], 
     parts[10].push(...metrique10(detail, an));
     for (const e of entites) {
       const siens = releves.filter((r) => e.comptes.has(r.compte) && r.version_lecteur === VERSION_LECTEUR), siennes = actuelles.filter((l) => e.comptes.has(l.compte) && String(l.date_op).startsWith(`${an}-`));
-      const dit = (/** @type {string} */ id, /** @type {Part} */ p) => parts[id].push({ ...p, t: `${e.nom}${annees.length > 1 ? ` ${an}` : ''} : ${p.t}` });
+      const dit = (/** @type {string} */ id, /** @type {Part} */ p) => parts[id].push({ ...p, t: `${e.nom} ${an} : ${p.t}` });
       const j = journalJuste(etat, e.suffixe, an, e.nom === PRINCIPALE ? null : siennes.length);
       const r = reimport(etat, `journal-banque${e.nom === PRINCIPALE ? '' : `-${e.suffixe}`}`, an, siens, nb);
       const d = detail.filter((c) => e.comptes.has(c.id)), copies = d.reduce((s, c) => s + c.copies, 0), dbl = d.reduce((s, c) => s + c.doublons, 0);

@@ -1,0 +1,57 @@
+{
+  "lot": "e48-retrait",
+  "auteur": "Claude, fil « Vérifier ma déclaration perso 2025 » (session 01VeuriqwBFSbvFMVkvxB8o6)",
+  "relecteur": "agent indépendant a2d471b012f936f7c (pro sur f581e818)",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "030b42b5aa2517914066f04e580a55c70f9535d8",
+  "relu": "f581e81884896d2f9f285bf6a1a8ccbcee6948cb",
+  "rapport": "docs/lots/LOT-e48-retrait-relecture.md",
+  "rapport_sha256": "f21c6efbe90100790a48607a8be40930b2db6818add53f1d7ea01f48a65fd8bb",
+  "regles_comptables": "aucune : retrait d'un écran et de sa lecture, la métrique 13 revient à son code d'origine",
+  "fin": {
+    "points": [
+      {
+        "demande": "À faire tout de suite, avant 5 h : retire de la recette la page /justes et sa route (lots e48-1 et e48-1b) par un lot de retrait, git revert, sans écrasement. Raison : c'est un nouvel écran, et Franck n'a validé que l'interface de /compta, pas de maquette de /justes. Garde ton travail sur ta branche.",
+        "fait": true,
+        "preuve": "commit f581e818 (git revert de 62a5075, 94906e9, 43d8563) relu « pro » ; travail gardé sur la branche claude/lot-e48-1797992097"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Recette au prochain groupe : la page /justes ne doit pas partir en ligne",
+        "fait": true,
+        "preuve": "public/justes.* supprimés, réécriture /justes retirée de vercel.json (relecture)"
+      },
+      {
+        "cas": "Métrique 13 du tableau de nuit (tableau-nuit.js) après le retrait",
+        "fait": true,
+        "preuve": "tableau-nuit.js identique à son état d'avant 43d85630 (relecture) ; npm test vert"
+      },
+      {
+        "cas": "Autres lots arrivés sur recette après e48-1 (A77e, 6e groupe) touchant les mêmes fichiers",
+        "fait": true,
+        "preuve": "conflit seulement dans docs/INDEX-FICHIERS.md, ligne du lot A77d gardée ; aucun conflit de code"
+      },
+      {
+        "cas": "Inventaire et index (config/inventaire.json, docs/INDEX-FICHIERS.md) citant les fichiers retirés",
+        "fait": true,
+        "preuve": "lignes e48 retirées ; tests inventaire et index verts"
+      },
+      {
+        "cas": "Dépôt public, lu par tous",
+        "fait": true,
+        "preuve": "diff : suppressions seulement (relecture)"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "sans objet : aucune lecture ajoutée",
+      "service_sature": "sans objet : aucun appel ajouté",
+      "donnee_absente": "sans objet : aucune donnée lue"
+    },
+    "tests": "TZ=Europe/Paris npm test sur f581e818 : 7 763 tests, 7 623 réussis, 0 échec, 140 sautés, EXIT 0",
+    "retour_arriere": "git revert du commit f581e818",
+    "controle_en_ligne": "après le groupe de mise en ligne : /justes ne répond plus (page absente), /compta inchangé, tableau de nuit avec sa métrique 13"
+  },
+  "tests_retires": "tests/e48-justes.test.js et tests/e48-justes-ecran.test.js : retirés avec le code qu'ils testaient (page /justes et vue=justes retirées par ce lot, écran sans maquette validée) ; ils restent sur la branche claude/lot-e48-1797992097"
+}

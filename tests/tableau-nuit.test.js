@@ -1,5 +1,6 @@
 // Action 69 (lot 69-tableau-base) : métriques 10 à 14 du tableau « travail pro », mesurées sur la base restaurée et l'API GitHub.
 // Comptes, soldes, libellés, cases et entités INVENTÉS ; aucune vraie donnée.
+import { lireCompteurs } from './aide-compteur.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -91,11 +92,11 @@ test('10 : aucun relevé, aucun compte ou aucune année = jamais vert', () => {
 // ---------- 11
 test('11 : entité sans journal en partie double : dit, rouge', () => {
   const b = base(); for (const k of [...b.etat.keys()]) if (/^(jeu|fin):journal-lmnp:/.test(k)) b.etat.delete(k);
-  rouge(b, '11', /LMNP : pas de journal en partie double/);
+  rouge(b, '11', /LMNP 2025 : pas de journal en partie double/);
 });
 test('11 : journal non équilibré, vide, virements non soldés, écriture refusée = rouge, sans montant', () => {
-  for (const [ch, motif] of /** @type {[any, RegExp][]} */ ([[{ ok: false, equilibre: false }, /SOC : journal débit ≠ crédit/], [{ ok: false, virement_interne_solde: -123456 }, /SOC : journal .*virements internes/], // inventé
-    [{ lignes_banque: { attendu: 0, recues: 0, ecritures: 0 } }, /SOC : journal .*vide/], [{ ok: false, refusees: [1] }, /SOC : journal .*refusée/]])) {
+  for (const [ch, motif] of /** @type {[any, RegExp][]} */ ([[{ ok: false, equilibre: false }, /SOC 2025 : journal débit ≠ crédit/], [{ ok: false, virement_interne_solde: -123456 }, /SOC 2025 : journal .*virements internes/], // inventé
+    [{ lignes_banque: { attendu: 0, recues: 0, ecritures: 0 } }, /SOC 2025 : journal .*vide/], [{ ok: false, refusees: [1] }, /SOC 2025 : journal .*refusée/]])) {
     const b = base(), j = b.etat.get(cle('journal-soc', 'js')); Object.assign(j.controles, ch);
     assert.doesNotMatch(rouge(b, '11', motif).valeur, /123456/);
   }
@@ -105,7 +106,7 @@ test('11 : relevé rangé sous deux empreintes, ligne lue deux fois, ligne en tr
   b.releves.push({ ...r, empreinte: e }); b.lignes.push(...b.lignes.filter((l) => l.releve === r.empreinte).map((l) => ({ ...l, releve: e })));
   rouge(b, '11', /1 relevé\(s\) en double/); assert.equal(mes(b)['12'].vert, false, 'lignes hors du classement');
   const t = base(); t.etat.get(cle('journal-banque', 'jb')).compteurs.lignes_en_trop = 2; rouge(t, '11', /2 ligne\(s\) en trop/);
-  const n = base(); n.etat.get(cle('journal-banque-soc', 'jbs')).releves.pop(); rouge(n, '11', /SOC : .*1 relevé\(s\) absent/);
+  const n = base(); n.etat.get(cle('journal-banque-soc', 'jbs')).releves.pop(); rouge(n, '11', /SOC 2025 : .*1 relevé\(s\) absent/);
 });
 
 // ---------- 12
@@ -118,8 +119,8 @@ test('12 : ligne de banque hors du classement, sans verdict ou sans type = rouge
 });
 test('12 : ligne sans règle « à prouver » comptée une fois ; achat de carte éclaté = une seule ligne de banque', () => {
   const b = base(); b.etat.get(cle('classement-soc', 'cs')).lignes[0][2] = null;
-  const m = mes(b)['12']; assert.equal(m.vert, true, m.valeur); assert.match(m.valeur, /SOC : 24 lignes, 23 reliées, 0 annulées, 1 à prouver \(1 sans règle\)/);
-  assert.match(m.valeur, /LMNP : 24 lignes/);
+  const m = mes(b)['12']; assert.equal(m.vert, true, m.valeur); assert.match(m.valeur, /SOC 2025 : 24 lignes, 23 reliées, 0 annulées, 1 à prouver \(1 sans règle\)/);
+  assert.match(m.valeur, /LMNP 2025 : 24 lignes/);
 });
 test('12 : verdicts d’avant la dernière banque = périmé', () => {
   const b = base(); b.etat.get('base-verdicts:2025').banque_maj = 'M0'; rouge(b, '12', /périmé/);
@@ -128,15 +129,15 @@ test('12 : verdicts d’avant la dernière banque = périmé', () => {
 
 // ---------- 13
 test('13 : case perdue vue même si le total reste égal ; perdue puis retrouvée = pas une régression', () => {
-  const b = base(); b.jeu('liasse-appli-soc', 'l3', b.liasseAppli(['A', 'C'])); rouge(b, '13', /SOC : 2 justes sur 3, 1 perdue\(s\)/);
+  const b = base(); b.jeu('liasse-appli-soc', 'l3', b.liasseAppli(['A', 'C'])); rouge(b, '13', /SOC 2025 : 2 justes sur 3, 1 perdue\(s\)/);
   b.jeu('liasse-appli-soc', 'l4', b.liasseAppli(['A', 'B', 'C'])); assert.equal(mes(b)['13'].vert, true);
-  const l = base(); l.jeu('liasse', 'a3', contenuLiasse(l.liasse(['2', '3']))); l.etat.set('base-liasse:2025', l.liasse(['2', '3'])); rouge(l, '13', /LMNP : 2 justes sur 3, 1 perdue\(s\)/);
+  const l = base(); l.jeu('liasse', 'a3', contenuLiasse(l.liasse(['2', '3']))); l.etat.set('base-liasse:2025', l.liasse(['2', '3'])); rouge(l, '13', /LMNP 2025 : 2 justes sur 3, 1 perdue\(s\)/);
 });
 test('13 : un seul jeu = rien à comparer ; liasse d’aujourd’hui pas historisée = périmé ; 0 juste reste affiché', () => {
   const b = base(); for (const k of [...b.etat.keys()]) if (/^fin:liasse-appli-soc:/.test(k) && b.etat.get(k).jeu === cle('liasse-appli-soc', 'l1')) b.etat.delete(k);
-  rouge(b, '13', /SOC : .*rien à comparer/);
-  const p = base(); p.etat.set('base-liasse:2025', p.liasse(['1', '2', '3'])); rouge(p, '13', /LMNP : .*périmé/);
-  const z = base(); z.etat.set(cle('liasse-appli-soc', 'l1'), z.liasseAppli([])); z.etat.set(cle('liasse-appli-soc', 'l2'), z.liasseAppli([])); assert.match(mes(z)['13'].valeur, /SOC : 0 justes sur 3/);
+  rouge(b, '13', /SOC 2025 : .*rien à comparer/);
+  const p = base(); p.etat.set('base-liasse:2025', p.liasse(['1', '2', '3'])); rouge(p, '13', /LMNP 2025 : .*périmé/);
+  const z = base(); z.etat.set(cle('liasse-appli-soc', 'l1'), z.liasseAppli([])); z.etat.set(cle('liasse-appli-soc', 'l2'), z.liasseAppli([])); assert.match(mes(z)['13'].valeur, /SOC 2025 : 0 justes sur 3/);
 });
 test('13 : baisse admise seulement si elle est écrite avec un choix « pro »', () => {
   const b = base(); b.jeu('liasse-appli-soc', 'l3', { ...b.liasseAppli(['A']), version_code: 'v2' });
@@ -148,17 +149,17 @@ test('13 : baisse admise seulement si elle est écrite avec un choix « pro »',
 // ---------- fraîcheur, illisible, masque
 test('jeu dont une source n’est plus la bonne = périmé (11 et 13), même à deux niveaux', () => {
   const b = base(); b.jeu('classement-soc', 'neuf', b.etat.get(cle('classement-soc', 'cs')));
-  rouge(b, '11', /SOC : .*périmé/); rouge(b, '13', /SOC : .*périmé/);
+  rouge(b, '11', /SOC 2025 : .*périmé/); rouge(b, '13', /SOC 2025 : .*périmé/);
   // relecture (MOYEN) : jeux cités par « documents » du classement
   const d = base(); d.etat.get(cle('classement-soc', 'cs')).documents = { factures: cle('factures-soc', 'b'), autre: null }; d.jeu('factures-soc', 'b', {});
   assert.equal(mes(d)['12'].vert, true, mes(d)['12'].valeur); d.jeu('factures-soc', 'c', {});
-  for (const id of ['11', '12', '13']) rouge(d, id, /SOC : .*périmé \(factures-soc/);
+  for (const id of ['11', '12', '13']) rouge(d, id, /SOC 2025 : .*périmé \(factures-soc/);
 });
 test('jeu absent ou de forme inconnue = absent ou illisible, jamais 0 ni vert', () => {
-  const b = base(); for (const k of [...b.etat.keys()]) if (/^fin:classement-soc:/.test(k)) b.etat.delete(k); rouge(b, '12', /SOC : classement absent/);
-  const i = base(); i.etat.set(cle('liasse-appli-soc', 'l2'), { cases: 'x' }); const m = rouge(i, '13', /SOC : .*illisible/); assert.equal(m.illisible, true);
-  const t = base(); t.etat.set('base-banque:2025', { maj: 'M1', lignes: 'coupé' }); assert.equal(rouge(t, '12', /LMNP : .*illisible/).illisible, true);
-  const j = base(); j.etat.delete(cle('journal-soc', 'js')); assert.equal(rouge(j, '11', /SOC : .*illisible/).illisible, true);
+  const b = base(); for (const k of [...b.etat.keys()]) if (/^fin:classement-soc:/.test(k)) b.etat.delete(k); rouge(b, '12', /SOC 2025 : classement absent/);
+  const i = base(); i.etat.set(cle('liasse-appli-soc', 'l2'), { cases: 'x' }); const m = rouge(i, '13', /SOC 2025 : .*illisible/); assert.equal(m.illisible, true);
+  const t = base(); t.etat.set('base-banque:2025', { maj: 'M1', lignes: 'coupé' }); assert.equal(rouge(t, '12', /LMNP 2025 : .*illisible/).illisible, true);
+  const j = base(); j.etat.delete(cle('journal-soc', 'js')); assert.equal(rouge(j, '11', /SOC 2025 : .*illisible/).illisible, true);
 });
 test('empreinte en partie masquée dans la copie : reconnue si une seule convient', () => {
   const b = base(), v = b.etat.get('base-banque:2025'), l = v.lignes[5], w = b.etat.get('base-verdicts:2025').verdicts.find((/** @type {any} */ x) => x.ligne === l.id);
@@ -307,4 +308,11 @@ test('programme entier : base restaurée mesurée, résumé et annotation écrit
   const m = /::notice title=tableau-nuit::(.*)/.exec(r.stdout); assert.ok(m); assert.equal(sortieSure(JSON.parse(m[1].replaceAll('%25', '%'))), true);
   assert.doesNotMatch(r.stdout + r.stderr + t, /FICTIVE|987654/);
   const rate = lancer({ PGDATABASE: 'qg_tab', RESTAURATION: 'failure', JUGE: 'skipped' }); assert.equal(rate.status, 0); assert.match(readFileSync(resume, 'utf8'), /non lues?, restauration ratée/);
+});
+
+test('l’année est toujours écrite (11, 12, 13), et le compteur gelé relit la vraie phrase de la mesure (lot A51d)', () => {
+  const lus = (/** @type {number[]} */ annees) => { const m = mes(base(), { annees }); for (const id of ['11', '12', '13']) for (const p of m[id].valeur.split(' ; ')) assert.match(p, /^(LMNP|SOC) 20\d\d : /); return lireCompteurs({ mesure: { le: '2031-05-01T01:00:00Z', metriques: Object.values(m) } }).valeurs; };
+  const un = lus([2025]), deux = lus([2025, 2026]);
+  assert.deepEqual([...un.keys()], ['LMNP 2025', 'SOC 2025']); assert.deepEqual([...deux.keys()].sort(), ['LMNP 2025', 'LMNP 2026', 'SOC 2025', 'SOC 2026']);
+  assert.equal(un.get('SOC 2025')['lignes reliées'], 23); assert.deepEqual(deux.get('SOC 2025'), un.get('SOC 2025'));
 });
