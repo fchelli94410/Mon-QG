@@ -5,6 +5,7 @@
 // 2. grand livre du cabinet, relevé annuel du DAT, factures, relevé du notaire et plaquette IS (liasse, lot C2-2a4b) en faits (op=piecesentite, même échange que les avis : l'appli renvoie les PDF
 //    non rangés, le robot renvoie leur texte, pdftotext -layout ou OCR si scanné) ;
 // 3. journal en partie double de l'exercice et comparaison au grand livre (op=journalentite).
+// 4. forme du FEC tiré de ce journal (op=formefec, étape 71) : nombres d'erreurs par contrôle, jamais bloquant, sauf panne.
 // Journal PUBLIC : comptes seulement, aucun montant ni nom. Code 1 si l'appli refuse ou si un contrôle du journal est faux.
 import crypto from 'node:crypto';
 import { appli, sansChiffre, texteDuPdf } from './charger.mjs';
@@ -58,6 +59,7 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
   c = Math.max(c, j.controlesOk ? 0 : 1);
+  c = Math.max(c, await formeFec(an, entite, appel, log));
   // lot C2-2b2 : cases de la liasse IS de l'appli, seulement si l'entité a une plaquette réglée, après un journal rangé
   if (!(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite].liasse)) { log(`liasse appli ${entite} ${an} : aucun réglage, sautée`); return c; }
   // plaquette non rangée à ce passage : la comparer à un ancien jeu donnerait des « justes » périmés
@@ -70,6 +72,17 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   // lot e65-branche : ligne à part, seulement si l'appli rend le contrôle de format (serveur à jour) ; jamais bloquante
   if (typeof l.format === 'string') log(l.format === 'ok' ? `liasse appli ${entite} ${an} : format ok` : `::warning::liasse appli ${entite} ${an} : format : ${sansChiffre(l.format)}`);
   return c;
+}
+
+/** Étape 71 : forme du FEC. 0 = dit (erreurs de forme comprises, le journal est un brouillard), 1 = panne. @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log */
+export async function formeFec(an, entite, appel, log) {
+  /** @type {any} */ let f;
+  try { f = await appel(`op=formefec&an=${an}&entite=${entite}`, {}); } catch { f = null; }
+  const mots = (/** @type {any} */ o) => Object.entries(o || {}).filter(([k, n]) => /^[a-z0-9-]{2,40}$/.test(k) && Number.isInteger(n) && Number(n) > 0).map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune';
+  if (!f || !f.ok) { log(`::error::forme du FEC ${entite} ${an} : ${f && /^[a-z-]{3,40}$/.test(String(f.code)) ? f.code : 'réponse illisible'}`); return 1; }
+  if (f.code === 'journal-absent') { log(`forme du FEC ${entite} ${an} : aucun journal rangé, sautée`); return 0; }
+  log(`forme du FEC ${entite} ${an} (forme seulement, ne prouve aucun montant) : ${f.statut === 'forme-brouillard' ? 'forme-brouillard' : 'forme-en-erreur'}, ${Number(f.ecritures)} écritures, ${Number(f.lignes)} lignes ; erreurs : ${mots(f.erreurs)} ; alertes : ${mots(f.alertes)} ; dits : ${mots(f.dits)} ; ordre de validation non vérifiable et non transmissible (brouillard)${f.deja ? ' ; déjà rangé' : ''}`);
+  return 0;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

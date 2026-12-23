@@ -1,0 +1,118 @@
+// Lot fec-forme-1 (étape 71, 23/12/2026) : forme du FEC (18 colonnes) tiré du journal rangé d'une société. Fonctions pures.
+// Textes : LPF art. A47 A-1 (VII : 18 champs, ordre chronologique de validation, premiers numéros = reprise des soldes ; IX : nom) ;
+// BOI-CF-IOR-60-40-20 du 07/06/2017, § 100 (numéros sans trou, par journal), 180 et 190 (pièce, date de pièce), 210 (signe), 250 (validation).
+// Le journal est un brouillard : ValidDate reste vide, le fichier n'est jamais transmissible et l'ordre de validation n'est pas
+// vérifiable. Ce qui manque est COMPTÉ, jamais remplacé. La forme ne dit rien de la justesse d'un montant.
+// Écrivain et contrôles : api/_fec.js et api/_fec_conformite.js (les mêmes que l'export) ; ici seulement ce que ces deux-là masquent.
+import { genererFEC } from '../../api/_fec.js';
+import { controleConformiteFEC } from '../../api/_fec_conformite.js';
+
+export const VERSION_FORME_FEC = 'forme-fec-1';
+const PROUVES = new Set(['prouve', 'reliee']);
+
+/** un seul nom par clé : deux noms différents = null (ambigu) @param {Map<string, string | null>} m @param {string} k @param {any} nom */
+const noter = (m, k, nom) => { const n = String(nom || '').trim(); if (n) m.set(k, m.has(k) && m.get(k) !== n ? null : n); };
+
+/**
+ * Libellés des comptes et noms des tiers lus dans le FEC d'avant (faits), et présence de soldes de bilan à reprendre.
+ * @param {any[]} faits
+ */
+export function nomsDuFecAvant(faits) {
+  /** @type {Map<string, string | null>} */ const comptes = new Map(), /** @type {Map<string, string | null>} */ tiers = new Map();
+  /** @type {Map<string, number>} */ const soldes = new Map();
+  for (const f of faits) {
+    const c = String(f.compte_fec || ''), h = f.champs || {};
+    noter(comptes, c, h.compte_lib);
+    if (h.aux_num) noter(tiers, String(h.aux_num), h.aux_lib);
+    if (/^[1-5]/.test(c)) soldes.set(c, (soldes.get(c) || 0) + (h.debit || 0) - (h.credit || 0));
+  }
+  return { comptes, tiers, soldes: [...soldes.values()].some((s) => s !== 0) };
+}
+
+/**
+ * @param {{ an: number, journal: any, cfg: any, communs?: Record<string, string>, fecAvant?: any[], siren?: string | null, cloture?: string }} e
+ *   journal : contenu rangé (ecritures, auxiliaires) ; cfg : config du journal de la société ; fecAvant : faits du FEC de l'exercice d'avant ;
+ *   cloture : MM-JJ (hypothèse des deux sociétés : 31 décembre)
+ * @returns {{ statut: 'forme-brouillard' | 'forme-en-erreur', transmissible: false, ordre_validation: 'non-verifiable', ecritures: number, lignes: number,
+ *   erreurs: Record<string, number>, alertes: Record<string, number>, dits: Record<string, number> }} nombres et codes seulement
+ */
+export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren = null, cloture = '12-31' }) {
+  /** @type {Record<string, number>} */ const erreurs = {}, /** @type {Record<string, number>} */ alertes = {}, /** @type {Record<string, number>} */ dits = {};
+  const plus = (/** @type {Record<string, number>} */ o, /** @type {string} */ k, n = 1) => { if (n) o[k] = (o[k] || 0) + n; };
+  const ecritures = /** @type {any[]} */ (journal.ecritures), avant = nomsDuFecAvant(fecAvant);
+  const ouv = cfg.ouverture || {}, codeAN = ouv.code;
+  /** @type {Map<string, string>} */ const libJournal = new Map(Object.entries(communs));
+  if (codeAN && ouv.lib) libJournal.set(codeAN, ouv.lib);
+  for (const j of /** @type {any[]} */ (Object.values(cfg.journaux || {}))) if (j && j.lib) libJournal.set(j.code, j.lib);
+  // compte dont le numéro diffère chez le cabinet : le libellé du même numéro peut désigner autre chose
+  const autreNumero = new Set([...Object.keys(cfg.correspondance || {}), ...Object.keys(cfg.alternatives || {}), ...Object.values(cfg.reprise || {}).map(String)]);
+  const nomTiers = (/** @type {string} */ compte, /** @type {string} */ aux) => { const t = ((journal.auxiliaires || {})[compte] || {})[aux]; return (t && t.lib) || avant.tiers.get(aux) || ''; };
+
+  let lignes = 0;
+  /** @type {Set<string>} */ const numeros = new Set();
+  /** @type {Map<string, { n: number, date: string, d: number, c: number }>} */ const suites = new Map();
+  /** @type {Map<string, number>} */ const lettres = new Map();
+  let hors = false; // une écriture qui n'est pas un à-nouveau est déjà passée
+  const completes = ecritures.map((x) => {
+    const ls = Array.isArray(x.lignes) ? x.lignes : [], jr = String(x.journal || '');
+    lignes += ls.length;
+    if (ls.length < 2) plus(erreurs, 'ecriture-sans-lignes');
+    if (!String(x.piece || '').trim()) plus(erreurs, 'reference-de-piece-absente', ls.length);
+    if (!String(x.lib || '').trim()) plus(erreurs, 'libelle-ecriture-absent', ls.length);
+    // numéros : contrôlés ici, avant l'écrivain (deux écritures du même numéro y seraient fondues en une)
+    if (numeros.has(`${jr}|${x.num}`)) plus(erreurs, 'numero-en-double');
+    numeros.add(`${jr}|${x.num}`);
+    const m = /(\d+)$/.exec(String(x.num || '')), s = suites.get(jr), n = m ? Number(m[1]) : NaN;
+    if (!m) plus(erreurs, 'numero-illisible');
+    else if (s && n !== s.n + 1) plus(erreurs, 'numero-rupture');
+    else if (!s && n !== 1) plus(alertes, 'suite-pas-a-1');
+    if (s && String(x.date) < s.date) plus(erreurs, 'date-qui-recule');
+    const t = { n, date: String(x.date), d: s ? s.d : 0, c: s ? s.c : 0 }; suites.set(jr, t);
+    const an1 = x.origine === 'ouverture';
+    if (an1 && hors) plus(erreurs, 'a-nouveaux-pas-en-tete');
+    if (!an1) hors = true;
+    // ce que le journal rangé ne porte pas
+    const journalLib = libJournal.get(jr) || '';
+    if (!journalLib) plus(erreurs, 'journal-sans-libelle', ls.length);
+    let pieceDate = '';
+    if (x.origine === 'banque') pieceDate = x.date; // la pièce est la ligne du relevé
+    else if (an1) { pieceDate = x.date; plus(dits, 'date-piece-enregistrement', ls.length); }
+    else plus(erreurs, 'date-piece-non-rangee', ls.length);
+    if (ls.some((/** @type {any} */ y) => y.statut === 'repris-cabinet')) plus(dits, 'reprises-cabinet');
+    return { ...x, journalLib, pieceDate, lignes: ls.map((/** @type {any} */ y) => {
+      const c = String(y.compte || '');
+      if (!/^\d{3,}$/.test(c)) plus(erreurs, 'compte-illisible');
+      if (Number.isInteger(y.debit) && Number.isInteger(y.credit)) { t.d += y.debit; t.c += y.credit; } else plus(erreurs, 'montant-non-entier');
+      if (y.debit && y.credit) plus(erreurs, 'debit-et-credit');
+      if (y.debit < 0 || y.credit < 0) plus(alertes, 'montant-negatif');
+      if (!y.debit && !y.credit) plus(alertes, 'ligne-a-zero');
+      let compteLib = '';
+      if (autreNumero.has(c)) plus(erreurs, 'libelle-a-verifier');
+      else if (avant.comptes.get(c)) compteLib = String(avant.comptes.get(c));
+      else plus(erreurs, avant.comptes.has(c) ? 'libelle-ambigu' : 'compte-sans-libelle');
+      const auxLib = y.aux ? nomTiers(c, String(y.aux)) : '';
+      if (y.aux && !auxLib) plus(erreurs, 'tiers-sans-nom');
+      if (!y.aux && /^4[01]1/.test(c)) plus(alertes, 'compte-de-tiers-sans-tiers');
+      if (y.lettrage) {
+        plus(erreurs, 'lettrage-sans-date'); // le journal rangé n'a pas de date de lettrage
+        const k = `${c}|${y.lettrage}`; lettres.set(k, (lettres.get(k) || 0) + (y.debit || 0) - (y.credit || 0));
+      }
+      if (!PROUVES.has(y.statut)) plus(dits, 'lignes-a-prouver');
+      return { ...y, compteLib, auxLib };
+    }) };
+  });
+  for (const t of suites.values()) if (t.d !== t.c) plus(erreurs, 'journal-desequilibre');
+  for (const s of lettres.values()) if (s !== 0) plus(erreurs, 'lettrage-desequilibre');
+  if (!ecritures.some((x) => x.origine === 'ouverture')) plus(avant.soldes ? erreurs : dits, avant.soldes ? 'a-nouveaux-absents' : 'a-nouveaux-sans-objet');
+
+  const g = genererFEC(completes, { an, brouillard: true });
+  plus(erreurs, 'ecriture-refusee', g.erreurs.length);
+  const c = controleConformiteFEC(g.texte, { an, siren, cloture, brouillard: true });
+  if (c.lignes !== lignes) plus(erreurs, 'lignes-manquantes', Math.abs(lignes - c.lignes));
+  // contrôles communs : seulement leur nom et leur nombre (leurs détails portent comptes et montants)
+  // champs vides, lettrage et numérotation : chaque cause est déjà comptée une par une plus haut ; le contrôle commun ne compte à part
+  // que s'il voit une faute sans qu'aucune de ces causes n'ait été vue ici
+  const dejaDits = { obligatoires: ['reference-de-piece-absente', 'libelle-ecriture-absent', 'compte-illisible', 'journal-sans-libelle', 'date-piece-non-rangee', 'libelle-a-verifier', 'libelle-ambigu', 'compte-sans-libelle', 'tiers-sans-nom'], lettrage: ['lettrage-sans-date'], numerotation: ['numero-rupture', 'numero-illisible', 'date-qui-recule', 'numero-en-double'] };
+  for (const k of c.controles) if (!k.ok && !(/** @type {any} */ (dejaDits)[k.id] || []).some((/** @type {string} */ x) => erreurs[x])) plus(erreurs, `fec-${k.id}`, k.nombre);
+  return { statut: Object.keys(erreurs).length ? 'forme-en-erreur' : 'forme-brouillard', transmissible: false, ordre_validation: 'non-verifiable', ecritures: ecritures.length, lignes, erreurs, alertes, dits };
+}
