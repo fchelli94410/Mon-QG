@@ -15,6 +15,8 @@ export const LIMITES = Object.freeze(['liasse', 'fec', 'gerants', 'plateformes',
 const LISIBLES = [null, 'choix-a-calculer', 'totaux-non-surs'];
 /** mots du juge des pièces qui disent qu'un document au même montant existe (les règles de lien s'y ajoutent) */
 const DOCUMENT_VU = ['nom-non-date', 'montant-seul', 'plusieurs-biens', 'plusieurs-pieces', 'part-hors-bien-non-lue', 'quote-part', 'non-rapprochee'];
+/** mots du juge compatibles avec « aucun document trouvé » ; tout autre mot, même nouveau = pas tous lus */
+const RIEN_VU = ['aucune-piece', 'montant-dans-un-mail', 'mails-non-finis', 'mails-non-fouilles'];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const memes = (/** @type {any} */ a, /** @type {any} */ b) => a != null && b != null && JSON.stringify(a) === JSON.stringify(b);
@@ -58,7 +60,7 @@ export function recherche(ligne, verdicts, r) {
   const vs = (verdicts.ok && verdicts.parLigne.get(String(ligne.id))) || [], citee = vs.some((/** @type {any} */ v) => Array.isArray(v.pieces) && v.pieces.length > 0);
   const lue = r ? r.parId.get(ligne.id) : null, x = lue && lue.ligne === cleLigne(ligne) ? lue : null;
   if (!r || !x) return { le: null, mails: 'pas-faite', documents: citee ? 'possible' : 'pas-faite' };
-  const documents = citee || r.vus.has(x.etat) ? 'possible' : r.dossiers && vs.length === 1 ? 'rien' : 'pas-tous-lus';
+  const documents = citee || r.vus.has(x.etat) ? 'possible' : r.dossiers && vs.length === 1 && RIEN_VU.includes(x.etat) ? 'rien' : 'pas-tous-lus';
   return { le: r.le, mails: x.avec > 0 ? 'montant-trouve' : x.complet && x.close ? 'rien' : 'pas-finie', documents };
 }
 

@@ -88,6 +88,7 @@ test('op : la base rend les clés dans un autre ordre, même contenu = rangé', 
 });
 
 test('op réservée au robot « Classement », avant le jeton OneDrive', () => {
+  assert.match(readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), /if \(!opAutorisee\([^\n]*send\(res, 403, \{[^}]*code: 'refuse' \}\)/, 'refus d\'accès : code dit, pas trois essais');
   const s = readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8'), i = s.indexOf("op === 'recherchepapier'");
   assert.ok(i > 0 && i < s.indexOf("import('./_tri.js')"), 'avant jetonServeur');
   assert.match(s.slice(i, i + 700), /compta-classement\\\.yml@refs/);
@@ -173,7 +174,7 @@ test('classement.mjs compte un seul écart bloquant quand le rangement a échou�
 });
 
 test('réglages embarqués en ligne : aucun module du serveur ne lit un fichier par createRequire(...)(\'...\'), que Vercel n\'embarque pas', () => {
-  const lire = (/** @type {string} */ d) => readdirSync(new URL(d, import.meta.url), { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => [d + f, readFileSync(new URL(d + f, import.meta.url), 'utf8')]);
-  const vus = [...lire('../api/'), ...lire('../compta/')]; assert.ok(vus.length > 100);
+  const lire = (/** @type {string} */ d) => readdirSync(new URL(d, import.meta.url), { recursive: true }).map(String).filter((f) => /\.js$/.test(f) || (!d.includes('compta') && f.endsWith('.mjs') && !f.includes('node_modules'))).map((f) => [d + f, readFileSync(new URL(d + f, import.meta.url), 'utf8')]);
+  const vus = [...lire('../api/'), ...lire('../compta/'), ...lire('../robots/'), ...lire('../pc/')]; // compta/*.mjs : robots seulement, jamais servis en ligne assert.ok(vus.length > 100);
   assert.deepEqual(vus.filter(([, s]) => /createRequire\(import\.meta\.url\)\(/.test(s)).map(([f]) => f), []);
 });
