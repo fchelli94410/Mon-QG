@@ -6,7 +6,7 @@
   const R = window.PapiersRegles, app = document.getElementById('app'), qs = new URLSearchParams(location.search);
   const ent = qs.get('e') || 'lmnp', an = /^20\d\d$/.test(qs.get('an') || '') ? qs.get('an') : new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }).slice(0, 4);
   const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
-  const API = '/api/home?op=papiers-a-valider', RETOUR = `/compta?e=${encodeURIComponent(ent)}&o=2&an=${an}`, VERROU = 600;
+  const API = '/api/home?op=papiers-a-valider', RETOUR = `/compta?e=${encodeURIComponent(ent)}&o=2&an=${an}`, VERROU = 600, ATTENTE_MAX = 20000;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const svg = (d, t = 20, plus = '') => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${plus}>${d}</svg>`;
   const IC = { retour: '<path d="M15 5l-7 7 7 7"/>', oui: '<path d="M5 13l4 4L19 7"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>', loupe: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/>',
@@ -143,7 +143,7 @@
   /** de quel papier il s'agit ; reçu de don : la date demandée d'abord, car le titre est caché pendant la saisie sur un petit écran */
   const legendeHtml = () => `<p class="legende">${[...(duVersement() && question().champ === 'date' ? ['Date du versement'] : []), ...R.legende(papier())].map((t, i) => (i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p>`;
   /** le papier, qui défile sur place ; ses boutons sont dessous, jamais posés dessus */
-  const photo = () => `<div class="photo">${legendeHtml()}<div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div><button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
+  const photo = () => `<div class="photo">${legendeHtml()}<div class="defile" tabindex="0" role="group" aria-label="Le papier"><div class="feuille" hidden><img alt="Papier de ${esc(nom(papier()))}"></div></div><div class="etat">Le papier arrive…</div><div class="outils" hidden><div class="pages" hidden><button data-a="page-" aria-label="Page d’avant">‹</button><span></span><button data-a="page+" aria-label="Page d’après">›</button></div>${papier().vue ? `<button class="entiere" data-a="entiere">${S.page ? 'Ticket seul' : 'Page entière'}</button>` : ''}<button class="loupe" data-a="grand">${svg(IC.loupe, 22)}Voir en grand</button></div></div>`;
 
   /** reçu de don : c'est la date du versement imprimée qui compte, pas celle du reçu */
   const duVersement = () => (/\bdons?\b|m[ée]c[ée]nat/i.test(papier().theme || '') ? ' du versement' : '');
@@ -202,9 +202,9 @@
   }
   const images = new Map(); // clé|page → promesse { url, l, h, pages }
   function image(p, page) {
-    const k = `${p.cle}|${page}`;
+    const k = `${p.cle}|${page || p.vue || 0}`;
     if (!images.has(k)) images.set(k, (async () => {
-      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : ''}`, { credentials: 'same-origin' });
+      const r = await fetch(`/api/home?op=papier-image&an=${an}&cle=${encodeURIComponent(p.cle)}${page ? `&page=${page}` : p.vue ? `&vue=${encodeURIComponent(p.vue)}` : ''}`, { credentials: 'same-origin' });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || `Le papier ne s’ouvre pas (${r.status}).`); }
       const url = URL.createObjectURL(await r.blob()), im = new Image();
       im.src = url;
@@ -220,7 +220,7 @@
   /** ligne d'une valeur, seulement sur la page notée et si l'image a la forme de la page lue par le robot */
   function cadreDe(p, q, valeur, im) {
     const c = q.choix.find((x) => x.valeur === valeur);
-    if (!c || !c.cadre || (S.page && S.page !== p.page) || !p.ratio || Math.abs(im.l / im.h / p.ratio - 1) > 0.02) return null;
+    if (!c || !c.cadre || (S.page && (p.vue || S.page !== p.page)) || !p.ratio || Math.abs(im.l / im.h / p.ratio - 1) > 0.02) return null;
     const m = 0.006, [x0, y0, x1, y1] = c.cadre;
     return [Math.max(0, x0 - m), Math.max(0, y0 - m * p.ratio), Math.min(1, x1 + m), Math.min(1, y1 + m * p.ratio)];
   }
@@ -239,7 +239,7 @@
       poserCadres(feuille, cadres);
       feuille.hidden = false; etat.hidden = true; boite.querySelector('.outils').hidden = false;
       const pages = boite.querySelector('.pages');
-      if (im.pages > 1) {
+      if (im.pages > 1 && !(p.vue && !S.page)) {
         const n = S.page || p.page || 1;
         pages.hidden = false; pages.querySelector('span').textContent = `Page ${n} / ${im.pages}`;
         pages.children[0].disabled = n <= 1; pages.children[2].disabled = n >= im.pages; pages.dataset.n = String(n);
@@ -314,6 +314,8 @@
     if (a === 'rouvrir') return revoir((p) => p.cle === b.dataset.cle);
     if (a === 'grand') return voirEnGrand();
     if (a === 'page-' || a === 'page+') { S.page = Number(b.parentElement.dataset.n) + (a === 'page+' ? 1 : -1); return dessiner(); }
+    // ticket montré seul : la page entière reste à un clic, sans cadre
+    if (a === 'entiere') { S.page = S.page ? 0 : papier().page; return dessiner(); }
     if (a === 'inconnu') return repondre(null);
     // montant effacé à l'instant : ce bouton vient de prendre la place de « Valider »
     if (a === 'aucun') return Date.now() < efface + VERROU ? undefined : sansMontant();
@@ -349,13 +351,29 @@
 
   /** liste des papiers de l'année ; un échec est dit à l'écran, rien d'autre n'est montré */
   async function charger() {
+    const arret = new AbortController(), minuteur = setTimeout(() => arret.abort(), ATTENTE_MAX);
     try {
-      const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin' }), j = await r.json().catch(() => ({}));
+      const r = await fetch(`${API}&an=${an}&domaine=${encodeURIComponent(ent)}`, { credentials: 'same-origin', signal: arret.signal }), j = await r.json().catch(() => ({}));
+      if (arret.signal.aborted) throw new Error('réponse coupée');
       if (r.status === 401) { app.innerHTML = '<p class="attente">Reconnecte-toi à <a href="/" style="text-decoration:underline">Mon QG</a>, puis reviens ici.</p>'; return false; }
       if (!r.ok || !Array.isArray(j.papiers)) throw new Error(j.message || `Le serveur a répondu ${r.status}.`);
       S.banque = j.banque; S.tous = j.papiers.map((p) => ({ ...p, an: Number(an) }));
       return true;
-    } catch (e) { app.innerHTML = `<p class="attente">Les papiers ne s’affichent pas : ${esc(String((e && e.message) || e))}<br><a href="${RETOUR}" style="text-decoration:underline">Retour aux papiers</a></p>`; return false; }
+    } catch (e) {
+      S.papiers = []; // rien n'est redessiné par-dessus ce message
+      const cause = arret.signal.aborted ? 'le serveur met trop de temps à répondre.' : esc(String((e && e.message) || e));
+      app.innerHTML = `<div class="attente" role="alert"><p>Les papiers ne s’affichent pas : ${cause}</p><button class="b oui">Réessayer</button><p><a href="${RETOUR}" style="text-decoration:underline">Retour aux papiers</a></p></div>`;
+      const b = /** @type {any} */ (app.querySelector('button'));
+      b.addEventListener('click', () => { app.innerHTML = '<p class="attente">Chargement…</p>'; demarrer(); }, { once: true });
+      b.focus();
+      return false;
+    } finally { clearTimeout(minuteur); }
   }
-  charger().then((ok) => { if (!ok) return; S.papiers = S.tous.filter((p) => R.question(p)); if (S.papiers.length) ouvrir(); else aller('fin'); });
+  /** visite depuis le début : au chargement de la page et après « Réessayer » (jamais tout seul : la base est peut-être saturée) */
+  async function demarrer() {
+    if (!await charger()) return;
+    S.papiers = S.tous.filter((p) => R.question(p)); S.i = 0; S.page = 0; S.dernier = null;
+    if (S.papiers.length) ouvrir(); else aller('fin');
+  }
+  demarrer();
 })();
