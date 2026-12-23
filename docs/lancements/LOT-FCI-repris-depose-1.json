@@ -1,0 +1,99 @@
+{
+  "lot": "FCI-repris-depose-1",
+  "demande": [
+    "Calcule toute la liasse 2025 avec ce qui existe. Chaque montant sans papier reste compté à part, « à prouver », jamais « prouvé ».",
+    "Chaque case avec le montant du bilan déposé, sous le statut « repris du bilan déposé » déjà utilisé, et ses raisons.",
+    "Le compteur de cases justes ne doit pas bouger, et l'écran doit le dire clairement."
+  ],
+  "existant": "compta/faits/liasse-entite.js (casesEntite : appli, imprime lu de la plaquette, statut, raison) ; api/_compta_liasse_entite.js (rangerLiasseEntite, chercherLiasseEntite : appli, cabinet, statut) ; compta/preuves/ouverture-n-1.js SOURCE_OUVERTURE_N1 (mention « repris du bilan … jamais une preuve »). Cherché par git grep « repris », « bilan déposé », « liasse-appli » sur origin/main. Aucune page public/*.html ne montre la liasse d'une société : l'écran est la réponse de chercher_base (op liasse entité). Le statut demandé n'existe pas dans STATUTS_R1 : en créer un changerait par_statut et le compteur ; on garde donc le statut et on ajoute un champ séparé repris_depose (écart à la lettre de la demande, écrit ici et dit au coordinateur). Réglage par entité : config/journal-entites.json › entites.<E>.liasse_repris (FCI seulement) ; sans réglage, rien ne change (Chelsy).",
+  "preuve_de_fin": "Essais inventés : avec le réglage, chaque case de type montant dont la plaquette est lisible porte repris_depose { euros, source } égal au montant imprimé (justes comprises, négatif et zéro imprimé compris) ; statut et raison intacts ; calcul fait après les corrections fiscales (330/350) ; case non monétaire, illisible ou plaquette absente : repris_depose null avec raison ; par_statut et justes identiques avec et sans réglage ; sans réglage (autre entité) : aucun champ ; VERSION_LIASSE_ENTITE changée ; chercher : phrase « repris de la plaquette du cabinet, dépôt non prouvé ; jamais compté juste ni prouvé », seulement avec le réglage dans la réponse même filtrée, repris_depose null si jeu périmé ou case absente. npm test 0 échec ; relecture « pro ». Après recette : un passage du robot quand la base le permet (accord du fil Audit), puis contrôle en ligne en lecture seule : nombre de cases FCI 2025 avec repris_depose et justes inchangées. Sans passage du robot, controle_en_ligne dit « non fait » avec la raison, jamais « fini ». Fiche de fin : regles_comptables = « aucune : affichage d'un montant lu, aucune règle de calcul ne change ».",
+  "cas_reels": [
+    {
+      "cas": "Case à prouver (cause globale banque), montant lisible sur la plaquette",
+      "attendu": "statut « a-prouver » et raison intacts ; repris_depose = montant imprimé, source « repris de la plaquette du cabinet, dépôt non prouvé ; jamais une preuve »",
+      "piege": false
+    },
+    {
+      "cas": "Case juste (appli = plaquette, aucune cause)",
+      "attendu": "repris_depose = montant imprimé aussi (chaque case) ; statut « juste » et compteur des justes inchangés",
+      "piege": false
+    },
+    {
+      "cas": "Case illisible, absente de la plaquette, ou centimes non ronds",
+      "attendu": "repris_depose null avec la raison de la plaquette, jamais 0",
+      "piege": true
+    },
+    {
+      "cas": "Case vide imprimée (vide-ancre) ou montant négatif imprimé",
+      "attendu": "repris_depose = 0 lu ou montant négatif tel qu'imprimé, jamais déduit",
+      "piege": true
+    },
+    {
+      "cas": "Case en écart (appli ≠ plaquette)",
+      "attendu": "statut « ecart » inchangé ; repris_depose = imprimé ; l'écart reste visible",
+      "piege": true
+    },
+    {
+      "cas": "Cases 330/350 des corrections fiscales",
+      "attendu": "repris_depose calculé après la boucle des corrections, statut final intact",
+      "piege": true
+    },
+    {
+      "cas": "Case non monétaire (nombre, date, coche)",
+      "attendu": "repris_depose null, raison « case non monétaire : pas de reprise »",
+      "piege": true
+    },
+    {
+      "cas": "Plaquette absente ou deux plaquettes (a_prouver de la plaquette)",
+      "attendu": "repris_depose null partout ; raison = celle calculée par api/_compta_liasse_entite.js (a_prouver de la plaquette : absente, deux plaquettes…) transmise à casesEntite ; liste vide : raison générique « plaquette non lue », jamais « absente » à tort ; essai via rangerLiasseEntite",
+      "piege": true
+    },
+    {
+      "cas": "Entité sans réglage liasse_repris (Chelsy) ou autre année",
+      "attendu": "aucun champ repris_depose ; chercher n'ajoute ni phrase de reprise ni « champ absent » sans le réglage liasse_repris (essai) ; jeu identique hormis la version (le jeu Chelsy est dit périmé jusqu'au prochain passage du robot)",
+      "piege": true
+    },
+    {
+      "cas": "Jeu périmé ou ancien jeu sans le champ, case absente du jeu",
+      "attendu": "chercher : repris_depose null avec « jeu périmé » ou « champ absent : relancer le robot »",
+      "piege": true
+    },
+    {
+      "cas": "Case hors du périmètre calculé par l'appli (appli null, boucle qui saute la case)",
+      "attendu": "repris_depose posé aussi (montant imprimé si lisible), statut « a-prouver » et raison inchangés ; essai dédié",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Case de plaquette illisible ou partielle : repris_depose null avec la raison de la plaquette ; jamais un montant inventé ni 0.",
+    "service_sature": "sans objet : aucun appel réseau ajouté ; le calcul se fait dans le même passage que la liasse existante, sans nouvelle lecture de la base.",
+    "donnee_absente": "Plaquette absente : repris_depose null partout avec la raison de a_prouver_plaquette ; jeu ancien sans le champ ou périmé : chercher rend null avec la raison, jamais 0."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent Sonnet aabb6093 (3e avis, relecteur neuf, ni auteur ni relecteur des avis 1 et 2)",
+    "verdict": "pro",
+    "avis": "Aucun GRAVE ; demande couverte, cas et pannes réalistes. MOYEN : cas hors périmètre calculé (ajouté) ; chercher lit liasse_repris via la config de l'entité, essai avec entité inventée ; écart à dire : ni statut nouveau ni dépôt prouvé, seulement la plaquette. FAIBLE : champ repris_raison distinct de raison ; case vide lue 0 distinguée ; nombre de cases reprises affiché à côté des justes."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Plaquette 2025 lue (lot FCI-B3-34-1, 361 faits) et liasse appli rangée (jeu liasse-appli-fci 2025) : en base."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "Branches distantes regardées le 23/12 : aucune ne modifie liasse-entite.js ni _compta_liasse_entite.js par rapport à main."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Aucune donnée nouvelle : imprime déjà présent dans chaque case du jeu ; essais sur données inventées seulement."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Risque : faire passer une case reprise pour juste ou prouvée. Évité : statut et par_statut jamais modifiés, champ séparé, essai qui compare le compteur avant et après. Changement de VERSION_LIASSE_ENTITE : jeux existants (FCI et Chelsy) dits périmés jusqu'au prochain passage ; essais qui figent la version mis à jour."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code (champ ajouté seulement, aucun statut changé) ; le jeu suivant du robot reprend l'ancienne forme."
+    }
+  }
+}
