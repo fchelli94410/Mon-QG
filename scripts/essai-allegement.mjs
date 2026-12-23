@@ -147,8 +147,11 @@ export async function classer(o, limite, demander, dire) {
 /** Appelle la fonction de la vraie base (docs/fonctions-memoire.sql › qg_alleger_mails) sur la base d'essai, par paquets de 100. @param {string[]} ids @param {{ limite: string, envoyesDepuis: string }} r @param {boolean} ecrire */
 export function alleger(ids, r, ecrire) {
   const n = /** @type {Record<string, number>} */ ({ trouves: 0, gardes: 0, retires: 0, caracteres: 0 });
-  sql('identifiants', `drop table if exists donnes; create table donnes (n serial, id text);\ncopy donnes (id) from stdin;\n${ids.join('\n')}\n\\.\n`);
-  const l = sql('retrait', `do $$ declare p int; r jsonb; begin drop table if exists faits; create table faits (r jsonb);
+  const l = sql('retrait', `create temp table donnes (n serial, id text); create temp table faits (r jsonb);
+copy donnes (id) from stdin;
+${ids.join('\n')}
+\\.
+do $$ declare p int; r jsonb; begin
 for p in 0..(select max(n) / 100 from donnes) loop
   select public.qg_alleger_mails(array(select id from donnes where n / 100 = p), ${texteSql(r.limite)}, ${texteSql(r.envoyesDepuis)}, ${ecrire}) into r;
   insert into faits values (r); end loop; end $$;

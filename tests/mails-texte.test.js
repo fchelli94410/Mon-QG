@@ -32,7 +32,7 @@ test('ligne écrite : pièces jointes gardées et marque posée ; récents, sans
   for (const x of [l('mail_recu', RECENT), l('mail_recu', null), l('mail_pub', VIEUX), l('document', VIEUX), l('mail_recu', VIEUX, { meta: { garder_texte: true } }), l('mail_recu', VIEUX, { texte: '' }), { id: 'x', source: 'mail_recu', quand: VIEUX }]) assert.equal(sansVieuxTexte(x), x);
 });
 
-const DOSSIERS = { recu: 'inbox', 'nom:recu': 'Boîte', poub: 'deleteditems', 'nom:poub': 'Supprimés', 'nom:sp': 'Supprimés/Vieux', 'nom:ar': 'Archives' };
+const DOSSIERS = { recu: 'inbox', 'nom:recu': 'Boîte', poub: 'deleteditems', 'nom:poub': 'Supprimés', 'nom:sp': 'Supprimés/Vieux', 'nom:ar': 'Archives', junk: 'junkemail', 'nom:junk': 'Indésirables', brou: 'drafts', 'nom:brou': 'Brouillons' };
 const mail = (/** @type {string} */ dossier, plus = {}) => ({ id: ID(1), subject: 'Devis', from: { emailAddress: { address: 'paul@exemple.invalid' } }, receivedDateTime: VIEUX, sentDateTime: VIEUX, parentFolderId: dossier, body: { content: 'corps '.repeat(300) }, ...plus });
 /** Base simulée : lignes écrites. @param {(ecrites: any[]) => Promise<any>} f @param {any[]} [refus] */
 async function avecBase(f, refus = []) {
@@ -62,7 +62,7 @@ test('« Mémoire totale » ne remet pas le texte : synchro, mail envoyé, repri
 test('vieux mail en corbeille, dans un de ses sous-dossiers ou dans un dossier inconnu : texte entier ; corbeille non lue aussi', () => {
   const garde = (/** @type {string} */ d, dossiers = DOSSIERS) => sansVieuxTexte(ligneMail(mail(d), dossiers)).texte.length > 0;
   assert.deepEqual(['poub', 'sp', 'inconnu', 'ar', 'recu'].map((d) => garde(d)), [true, true, true, false, false]);
-  assert.equal(garde('ar', /** @type {any} */ ({ 'nom:ar': 'Archives' })), true);
+  assert.equal(garde('ar', /** @type {any} */ ({ ...DOSSIERS, poub: undefined })), true);
   assert.equal(ligneMail(mail('inconnu', { receivedDateTime: RECENT }), DOSSIERS).meta.garder_texte, undefined, 'mail récent : pas de marque');
 });
 

@@ -129,7 +129,7 @@ test('essai entier : classes justes, seuls les vieux mails présents perdent leu
   const j = dit.join('\n');
   assert.match(j, /masqué dans la copie .*: 1\b/);
   assert.deepEqual(r.fait, { trouves: 8, gardes: 1, retires: 5, caracteres: r.fait.caracteres }); assert.equal(r.presents.length, 8);
-  assert.equal(sql('marques', "select string_agg(right(id, 2), ' ' order by id) from qg_memoire where meta->>'texte_retire' = 'true'"), '01 07 09 12 13');
+  assert.equal(sql('marques', "select string_agg(right(id, 2), ',' order by id) from qg_memoire where meta->>'texte_retire' = 'true'"), '01,07,09,12,13');
   // total retiré = textes des mails 1, 7, 9, 12, 13, moins la ligne des pièces jointes du 7
   const retire = [1, 7, 9, 12, 13].reduce((s, n) => s + LIGNES.find((l) => l.id === 'mail:' + ID(n))?.texte.length, 0) - 'Pièces jointes : a.pdf, b.pdf'.length;
   assert.match(j, new RegExp(`texte retiré : 5 mails, ${retire} caractères ; déjà sans texte : 2 ; mails envoyés gardés entiers : 1`));
