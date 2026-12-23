@@ -1,0 +1,80 @@
+{
+  "lot": "69-copie-2312c",
+  "demande": [
+    "Copie de la feuille de route refaite après les actions 53, 59 et 69 (critère de l'action 70 : copie du dépôt = version de travail sans montants, différence vide hors montants)",
+    "Action 69 : le tableau « travail pro » du dépôt montre les métriques 10 à 14 mesurées par le robot de nuit"
+  ],
+  "existant": "scripts/feuille-de-route.mjs fait et contrôle la copie : 3 lignes différentes aujourd'hui, 53, 59 et 69, qui passent d'ouvertes à cochées. scripts/tableau-pro.mjs relit la mesure du robot « Sauvegarde de la base » (passage 51221471494 du 23/12), écrit docs/TABLEAU-PRO.md et docs/tableau-nuit.json (copie de cette mesure, déjà publique dans le journal du passage). Le tableau du dépôt dit encore « mesure de la nuit non lue ».",
+  "methode": "Trois façons comparées. 1) Changer les documents à la main : interdit. 2) Copie seule : le tableau resterait sans les mesures, alors que l'action 69 est cochée. 3) Choix : lancer les deux programmes tels quels, aucun code changé ; les métriques 10 et 13 deviennent vertes, leurs raisons de rouge sont retirées de config/tableau-pro.json (le test refuse une raison sur une métrique verte). Fiche de fin et relecture indépendante, car ce réglage et la feuille comptent comme du code.",
+  "preuve_de_fin": "--verifier : 0 ligne différente ; docs/TABLEAU-PRO.md : 10 à 14 avec leur valeur et « mesuré le 23/12/2026 » ; tests/tableau-pro.test.js et tests/reference-70.test.js verts",
+  "cas_reels": [
+    {
+      "cas": "Actions 53, 59, 69 qui deviennent cochées",
+      "attendu": "acceptées ; gelées ensuite",
+      "piege": false
+    },
+    {
+      "cas": "Action déjà cochée dont le texte aurait changé dans la version de travail",
+      "attendu": "le test la refuse sans raison écrite ; diff relu : aucune",
+      "piege": true
+    },
+    {
+      "cas": "Compte rendu ou montant sous une action",
+      "attendu": "jamais dans la copie publique ; diff relu ligne à ligne",
+      "piege": true
+    },
+    {
+      "cas": "Mesure du robot : montant, nom ou longue suite de chiffres",
+      "attendu": "le robot contrôle déjà sa sortie avant de publier ; fichier relu",
+      "piege": true
+    },
+    {
+      "cas": "Métrique mesurée rouge (11, 12, 14)",
+      "attendu": "reste rouge avec sa raison, jamais verdie par la copie",
+      "piege": true
+    },
+    {
+      "cas": "La feuille change pendant le lot",
+      "attendu": "copie refaite et contrôlée juste avant l'envoi",
+      "piege": true
+    },
+    {
+      "cas": "Métrique devenue verte (10, 13)",
+      "attendu": "sa raison de rouge est retirée des réglages, sinon le test échoue ; si elle redevient rouge, la raison doit être réécrite",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "action disparue, moins de 50 actions ou action non cochée sans critère : refus, rien n'est écrit ; une coupure au milieu du dernier critère n'est pas détectée, elle est vue à la relecture du diff ; une référence coupée dans sa dernière partie n'est pas détectée par le programme : vue au diff",
+    "service_sature": "GitHub injoignable pendant la génération : l'ancienne mesure reste avec sa date et le programme écrit « mesure de la nuit non relue » ; si cette phrase s'affiche, rien n'est envoyé. Sans copie d'avant, le tableau dirait « non lue » : rien n'est envoyé non plus",
+    "donnee_absente": "dossier de travail absent : le programme s'arrête avec un message, la copie reste comme avant"
+  },
+  "limites": "Que l'action 59 soit vraiment finie est jugé par le fil qui l'a cochée, avec sa preuve dans la version de travail. Le tableau du dépôt garde la date de sa mesure ; la mesure de chaque nuit est dans le résumé du robot.",
+  "avis_avant_code": {
+    "relecteur": "agents indépendants (deux avis avant code, 23/12)",
+    "verdict": "pro",
+    "avis": "1er avis « non » : les métriques 10 et 13 deviennent vertes, leurs raisons sont à retirer des réglages ; GitHub injoignable : l'ancienne mesure reste, avec un message ; référence coupée dans sa dernière partie non détectée ; cas « métrique devenue verte » manquant. Fiche corrigée. 2e avis « pro », essai complet dans une copie à part : 3 lignes changées (53, 59, 69) puis 0 différence, métriques 10 et 13 vertes, 11, 12 et 14 rouges, tests ciblés verts."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots 69-tableau-base, 53-regles-fiscales et 70-copie-2312b en ligne (main d735e5fe)"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "documents identiques à la recette du 23/12 à 3 h 20 (Paris) ; à revoir avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "passage du robot lu ; ses nombres comparés à la base en lecture seule : identiques"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : publier un détail privé ; évité par les programmes, le test et la relecture du diff"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert, plus une ligne « reprises » pour 53, 59 et 69 si leur coche disparaît ; aucune donnée touchée"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "_source": "Lot A-3a (21/12/2026, feuille de route actions 55 et 56 ; docs/PLAN-RECONSTRUCTION.md, règles 2, 6 et 11) : taxe de séjour et TVA de la location meublée. Jeu « taxe-tva » calculé par compta/faits/taxe-tva.js depuis les jeux déjà rangés (airbnb, abritel, factures des intermédiaires, classement, fec) : aucun document relu. Rien n'est deviné : sans valeur lue, « a-prouver » avec la raison.",
+  "_source": "Lot A-3a (21/12/2026, feuille de route actions 55 et 56 ; docs/PLAN-RECONSTRUCTION.md, règles 2, 6 et 11) : taxe de séjour et TVA de la location meublée. Jeu « taxe-tva » calculé par compta/faits/taxe-tva.js depuis les jeux déjà rangés (airbnb, abritel, factures des intermédiaires, classement, fec) : aucun document relu. Rien n'est deviné : sans valeur lue, « a-prouver » avec la raison. Lot A-55-56 (22/12/2026) : + relevés de taxe des plateformes (« pieces »), lus une fois ; jugés séjour par séjour par compta/faits/taxe-releves.js.",
   "taxeSejour": {
     "_regle": "Action 55 : la taxe de séjour est collectée par la plateforme ou par l'utilisateur, jamais un loyer (jamais au 706). Statuts par bien × plateforme (plateformes de config/lmnp.json › biens[].nuits) : « plateforme » = chaque réservation de l'exercice imprime une taxe reversée par la plateforme (colonne de rôle « plateforme » vérifié ligne à ligne, ou défini par une pièce de la plateforme) ; « utilisateur » = taxe à reverser par l'utilisateur lue dans le relevé de la plateforme ET Σ des reversements en banque (lignes classées par une règle de « reversement.regles ») égale au centime ; sinon « a-prouver » avec la raison. Relecture du 21/12 (GRAVE) : le rôle d'une colonne n'est jamais déduit de son nom. « plateforme » seulement si la règle est vérifiée ligne à ligne sur l'export (dansBrut « controle ») ou si « piece » (chemin d'un document de la plateforme qui définit la colonne) est écrit ; « utilisateur » et dansBrut true seulement avec « piece » ; sinon « inconnu » : valeur non nulle = à prouver (raison : rôle de la colonne non défini par une pièce de la plateforme), jamais « plateforme » ni écart 706 bloquant. Taxe illisible (champ « taxe_illisible ») = à prouver.",
     "plateformes": {
@@ -18,7 +18,11 @@
             "dansBrut": null,
             "_source": "colonne « Taxes de séjour » d'une autre forme de l'export Airbnb (tests/col12-listes-blanches.test.js) : l'export ne dit pas qui la reverse ; valeur non nulle = à prouver."
           }
-        }
+        },
+        "annulees": [
+          "Annulée par le voyageur"
+        ],
+        "_annulees": "Lot A-55-56 : statuts (liste fermée, lus sur l'export réel) d'une réservation annulée dont l'indemnité est payée : aucune nuit, donc aucune taxe due (la taxe est due par personne hébergée et par nuitée, CGCT art. L. 2333-29 et L. 2333-30 ; guide de la DGCL de juin 2020, p. 18 et 42). Seulement si toutes les colonnes de taxe sont à 0 ou vides."
       },
       "abritel": {
         "type": "export",
@@ -35,7 +39,9 @@
             "dansBrut": null,
             "_source": "colonne « Lodging Tax Owner Remits » du même export : aucune pièce d'Abritel rangée ne la définit (relecture du 21/12 : rôle et présence dans le brut non déduits du nom) ; non nulle = à prouver, jamais écart 706 bloquant. Une pièce de la plateforme qui la définit s'écrit dans « piece » avec son rôle."
           }
-        }
+        },
+        "releve": "taxe-abritel",
+        "_releve": "Lot A-55-56 : la preuve est le rapport officiel d'Abritel « taxe de séjour » : colonnes « Taxes perçues et versées par Abritel » et « Taxes perçues et versées par vous ». « champs » (export des revenus) reste sans rôle : ces deux colonnes ne prouvent pas la taxe versée ; non nulles, elles créent un doute (« Impôts retenus » : 706 à prouver ; « Owner Remits » : séjour à prouver)."
       },
       "booking": {
         "type": "facture",
@@ -43,7 +49,16 @@
           "booking-saint-maurice"
         ],
         "etiquettes": {},
-        "_source": "factures de commission Booking (config/intermediaires.json, lecteur booking-facture) : étiquettes rangées « ventes », « commission », « période », « hébergement », « date » ; aucune étiquette de taxe de séjour n'est lue. Relevé des réservations Booking 2025 introuvable (écart inscrit à l'étape 3)."
+        "_source": "factures de commission Booking (config/intermediaires.json, lecteur booking-facture) : étiquettes rangées « ventes », « commission », « période », « hébergement », « date » ; aucune étiquette de taxe de séjour n'est lue. Relevé des réservations Booking 2025 introuvable (écart inscrit à l'étape 3).",
+        "releve": "versements-booking",
+        "attendu": {
+          "type": "Réservation",
+          "statut": "ok",
+          "statut_paiement": "by_booking"
+        },
+        "delaiBanque": 7,
+        "reglesBanque": ["booking"],
+        "_releve": "Lot A-55-56 : la preuve est le récapitulatif mensuel des versements (colonne « Taxe de séjour » négative = retenue par Booking ; Montant + taxe + commission + frais = Net), séjour par séjour contre le relevé des réservations du jeu « nuits ». attendu = valeurs imprimées admises (liste fermée, lues sur les relevés réels) ; delaiBanque = jours entre le versement et la ligne de banque ; reglesBanque = règles de config/classement.json qui reconnaissent un versement de Booking (un loyer du même montant ne prouve rien)."
       },
       "conciergerie": {
         "type": "facture",
@@ -53,7 +68,7 @@
           ]
         },
         "etiquettes": {},
-        "_source": "factures mensuelles de la conciergerie (config/intermediaires.json, lecteur cleerz-facture) : étiquettes rangées « ttc », « commission », « encaisse », « date » ; aucune étiquette de taxe de séjour n'est lue."
+        "_source": "factures mensuelles de la conciergerie (config/intermediaires.json, lecteur cleerz-facture) : étiquettes rangées « ttc », « commission », « encaisse », « date » ; aucune étiquette de taxe de séjour n'est lue. Lot A-55-56 : le rapport mensuel de Courbevoie liste des réservations manuelles dont le numéro ou les dates ne correspondent à aucun séjour taxé d'une plateforme, et le rapport de la seconde annonce manque : reste à prouver."
       }
     },
     "manque": "plateforme notée « manque » dans config/lmnp.json › biens[].nuits : aucune source rangée",
@@ -62,10 +77,25 @@
       "_source": "Aucune règle de config/classement.json ne classe un reversement de taxe de séjour : aucune ligne du journal de banque LMNP 2025 ne contient « séjour » (base lue le 21/12/2026). Une règle ajoutée ici doit avoir une catégorie hors 706."
     },
     "motif706": "s[ée]jour|tax(e|es)? ?de ?s|tourist|occupancy|lodging",
-    "_motif706": "Test « 0 taxe de séjour dans le 706 » : aucune règle de classement vers un compte 706 dont le motif du libellé contient ces mots ; aucune règle de reversement vers un 706."
+    "_motif706": "Test « 0 taxe de séjour dans le 706 » : aucune règle de classement vers un compte 706 dont le motif du libellé contient ces mots ; aucune règle de reversement vers un 706.",
+    "autresProfils": [
+      {
+        "_source": "Lot A-55-56 : l'annonce d'Arles est sur un autre profil Airbnb ; son export « Montant payé » prouve la taxe si Airbnb + Booking payés dans l'année = total perçu imprimé sur la facture annuelle de la conciergerie (au centime). La facture ne nomme aucune plateforme.",
+        "bien": "arles",
+        "nom": "autres plateformes de la conciergerie d'Arles",
+        "releve": "airbnb-autre-profil",
+        "regle": "airbnb",
+        "annonce": "^Loft moderne 2 ch",
+        "total": {
+          "jeu": "conciergerie-arles",
+          "etiquette": "percu"
+        }
+      }
+    ],
+    "_regime": "Lot A-55-56 : règle du régime au réel (taxe par nuitée, due par le voyageur). Régime de chaque commune pas lu sur pièce ; au forfait, la taxe serait due par le loueur et le statut « plateforme » ne s'appliquerait pas. La taxe imprimée séjour par séjour sur les relevés est la forme du réel."
   },
   "tva": {
-    "_regle": "Action 56 : la location meublée à usage d'habitation est exonérée de TVA sans option (CGI art. 261 D 4°) sauf, notamment, le b du 4° (para-hôtellerie) : hébergement offert avec au moins trois des quatre prestations : petit déjeuner, nettoyage régulier des locaux, fourniture de linge de maison, réception même non personnalisée de la clientèle (BOFiP BOI-TVA-CHAMP-10-10-50-20 du 26/03/2025, § 1 et § 60 à § 100, lu le 21/12/2026). Ici un bien n'est « assujetti » que si au moins « seuil » prestations ont chacune une pièce (chemin du fichier) ; sinon « exonere » seulement avec un « motif » qui dit pourquoi aucune prestation para-hôtelière n'est offerte (lu sur pièce ou dans la config qui la cite), et « a-prouver » avec sa « raison » quand les prestations ne sont pas lues (relecture du 21/12 : jamais « exonere » par défaut ; « a-prouver » est un statut écrit, non bloquant pour le robot). Test « 0 compte 445 en LMNP sauf bien assujetti prouvé ».",
+    "_regle": "Action 56 : la location meublée à usage d'habitation est exonérée de TVA sans option (CGI art. 261 D 4°) sauf, notamment, le b du 4° (para-hôtellerie) : hébergement offert avec au moins trois des quatre prestations : petit déjeuner, nettoyage régulier des locaux, fourniture de linge de maison, réception même non personnalisée de la clientèle (BOFiP BOI-TVA-CHAMP-10-10-50-20 du 26/03/2025, § 1 et § 60 à § 100, lu le 21/12/2026). Ici un bien n'est « assujetti » que si au moins « seuil » prestations ont chacune une pièce (chemin du fichier) ; sinon « exonere » seulement avec un « motif » qui dit pourquoi aucune prestation para-hôtelière n'est offerte (lu sur pièce ou dans la config qui la cite), et « a-prouver » avec sa « raison » quand les prestations ne sont pas lues (relecture du 21/12 : jamais « exonere » par défaut ; « a-prouver » est un statut écrit, non bloquant pour le robot). Test « 0 compte 445 en LMNP sauf bien assujetti prouvé ». Lot A-55-56 (décision du 22/12/2026) : « franchise » = franchise en base (CGI art. 293 B) : aucune TVA sur les nuitées, que la para-hôtellerie soit prouvée ou non. Seuils par année civile, hors TVA, jugés par prudence sur toutes les recettes du loueur. Statut rendu « franchise » seulement si chaque condition de l'année a une pièce (franchise.annees), sinon « a-prouver » (vise : franchise). Aucune déduction en franchise (CGI art. 293 E) : 4456 et 4457 = écart bloquant. TVA sur la commission d'une plateforme non établie en France et facturée sans TVA (CGI art. 283, 2) : due même en franchise, admise dans son seul compte (autoliquidation.comptes) si règle déclarée, facture rangée et montant égal au centime. Aucune régularisation ni déclaration n'est faite ici.",
     "texte": "CGI art. 261 D 4° (b : para-hôtellerie)",
     "legifrance": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000034596921",
     "_legifrance": "Article cité ; Légifrance a refusé la lecture automatique le 21/12/2026 (texte relu par le BOFiP ci-dessous, qui le cite).",
@@ -92,24 +122,141 @@
         "raison": "bail meublé longue durée géré par une agence : le bail lui-même n'est pas lu sur pièce (seule config/lmnp.json le dit) ; exonération à prouver par le bail ou les comptes rendus de l'agence."
       },
       "saintmaurice": {
-        "statut": "a-prouver",
+        "statut": "franchise",
         "prestations": {},
-        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "source": "CGI art. 293 B (franchise en base) ; CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4), sans effet sur la TVA tant que la franchise s'applique.",
         "raison": "location courte durée sur les plateformes, gérée par l'utilisateur : prestations para-hôtelières offertes aux voyageurs (petit déjeuner, ménage, linge, accueil) non lues sur pièce (annonces des plateformes non rangées). Une pièce qui en prouve 3 rend le bien assujetti ; une pièce qui montre qu'aucune n'est offerte le rend exonéré."
       },
       "arles": {
-        "statut": "a-prouver",
+        "statut": "franchise",
         "prestations": {},
-        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "source": "CGI art. 293 B (franchise en base) ; CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4), sans effet sur la TVA tant que la franchise s'applique.",
         "raison": "bien confié à une conciergerie : prestations para-hôtelières de la conciergerie (ménage, linge, accueil) non lues sur pièce ; la facture annuelle rangée n'a que les étiquettes « perçu » et « TTC ». Une pièce qui en prouve 3 rend le bien assujetti ; une pièce qui montre qu'aucune n'est offerte le rend exonéré."
       },
       "courbevoie": {
-        "statut": "a-prouver",
+        "statut": "franchise",
         "prestations": {},
-        "source": "CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4).",
+        "source": "CGI art. 293 B (franchise en base) ; CGI art. 261 D 4° : aucune des 4 prestations para-hôtelières prouvée par une pièce rangée (0/4), sans effet sur la TVA tant que la franchise s'applique.",
         "raison": "bien confié à une conciergerie : prestations para-hôtelières de la conciergerie (ménage, linge, accueil) non lues sur pièce ; les factures rangées n'ont que les étiquettes « TTC », « commission », « encaissé ». Une pièce qui en prouve 3 rend le bien assujetti ; une pièce qui montre qu'aucune n'est offerte le rend exonéré."
       }
     },
-    "_fec": "FEC LMNP 2025 du cabinet (faits « fec » rangés, lus le 21/12/2026) : aucun compte 44x."
+    "_fec": "FEC LMNP 2025 du cabinet (faits « fec » rangés, lus le 21/12/2026) : aucun compte 44x.",
+    "franchise": {
+      "texte": "CGI art. 293 B, I",
+      "bofip": "https://bofip.impots.gouv.fr/bofip/849-PGP.html/identifiant%3DBOI-TVA-DECLA-40-10-10-20230524",
+      "_bofip": "§ 130 : « Ces seuils s'apprécient sur une année civile et s'entendent hors TVA. » Version du 24/05/2023 lue le 22/12/2026 ; une version du 01/07/2026 existe, pas lue.",
+      "conditions": {
+        "annee_precedente": "recettes de l'année précédente au plus égales à 85 000 €",
+        "annee": "recettes de l'année au plus égales à 93 500 €",
+        "autres_services": "dont autres services au plus 37 500 € l'année précédente et 41 250 € dans l'année",
+        "option": "aucune option pour la TVA"
+      },
+      "annees": {
+        "2025": {
+          "annee_precedente": {
+            "raison": "lues seulement dans les comptes du cabinet, pas en banque"
+          },
+          "annee": {
+            "raison": "total des recettes brutes de tous les biens pas encore prouvé"
+          },
+          "autres_services": {
+            "raison": "part des recettes hors hébergement pas encore lue"
+          },
+          "option": {
+            "raison": "aucune pièce lue"
+          }
+        }
+      },
+      "_seuils": "Montants : service-public.gouv.fr, fiche F21746, lue le 22/12/2026 ; activité mixte : BOI-TVA-DECLA-40-10-10 § 160 (les deux limites s'appliquent). La loi ne compte que l'hébergement non exonéré par l'article 261 D 4° ; par prudence toutes les recettes du loueur sont additionnées. TVA reprise dans le CIBS depuis le 01/09/2026 (BOI-RES-TVA-000253)."
+    },
+    "autoliquidation": {
+      "_source": "CGI art. 283, 2 ; BOI-TVA-DECLA-10-10-20 § 130 et 140 (09/09/2026) : la franchise n'a aucune incidence sur la TVA due par le preneur. regles = [{ regle (id de config/classement.json), jeu (factures rangées), etiquette (commission hors taxe) }], seulement pour une plateforme non établie en France qui facture sans TVA ; vide : rien n'est comptabilisé, la régularisation est la décision de l'utilisateur.",
+      "comptes": "^4452",
+      "taux": 20,
+      "regles": []
+    },
+    "autres": [
+      {
+        "id": "bureaux",
+        "statut": "a-prouver",
+        "prestations": {},
+        "source": "CGI art. 261 D 2° (location nue de locaux professionnels exonérée) et 260, 2° (option)",
+        "raison": "loyers de bureaux encaissés avec la location meublée : baux et absence d'option pour la TVA pas lus sur pièce ; par prudence, comptés dans les recettes comparées aux seuils."
+      }
+    ]
+  },
+  "pieces": {
+    "_source": "Lot A-55-56 : relevés qui impriment la taxe de séjour, dans <racine>/<dossier> (racine de config/intermediaires.json ; {an}, {aa} = année et ses deux chiffres, {an-1}, {aa+1} = année voisine ; motif sur le nom du fichier). Rapport d'Abritel = tous les biens, déposé dans plusieurs dossiers (compté une fois) ; celui de l'année d'avant sert aux séjours à cheval. Versements de janvier et février suivants = séjours de fin d'année. Dossier absent = aucune pièce, couple à prouver.",
+    "sources": [
+      {
+        "id": "taxe-abritel-1",
+        "sorte": "taxe-abritel",
+        "plateforme": "abritel",
+        "dossier": "LMNP{aa}/Saint-Maurice",
+        "motif": "^(?:{an}|{an-1}) - Abritel - Rapport taxe de séjour .*\\.csv$"
+      },
+      {
+        "id": "taxe-abritel-2",
+        "sorte": "taxe-abritel",
+        "plateforme": "abritel",
+        "dossier": "LMNP{aa}/Arles",
+        "motif": "^(?:{an}|{an-1}) - Abritel - Rapport taxe de séjour .*\\.csv$"
+      },
+      {
+        "id": "taxe-abritel-3",
+        "sorte": "taxe-abritel",
+        "plateforme": "abritel",
+        "dossier": "LMNP{aa}/Courbevoie",
+        "motif": "^(?:{an}|{an-1}) - Abritel - Rapport taxe de séjour .*\\.csv$"
+      },
+      {
+        "id": "taxe-abritel-precedente",
+        "sorte": "taxe-abritel",
+        "plateforme": "abritel",
+        "dossier": "LMNP{aa-1}/Saint-Maurice",
+        "motif": "^{an-1} - Abritel - Rapport taxe de séjour .*\\.csv$"
+      },
+      {
+        "id": "versements-booking-saintmaurice",
+        "sorte": "versements-booking",
+        "plateforme": "booking",
+        "bien": "saintmaurice",
+        "dossier": "LMNP{aa}/Saint-Maurice/Booking versements {an}",
+        "motif": "^{an}-\\d\\d - Booking - Récapitulatif des versements - .*\\.csv$"
+      },
+      {
+        "id": "versements-booking-saintmaurice-suivante",
+        "sorte": "versements-booking",
+        "plateforme": "booking",
+        "bien": "saintmaurice",
+        "dossier": "LMNP{aa+1}/Saint-Maurice/Booking versements {an+1}",
+        "motif": "^{an+1}-0[12] - Booking - Récapitulatif des versements - .*\\.csv$"
+      },
+      {
+        "id": "versements-booking-arles",
+        "sorte": "versements-booking",
+        "plateforme": "booking",
+        "bien": "arles",
+        "dossier": "LMNP{aa}/Arles/Booking versements {an}",
+        "motif": "^{an}-\\d\\d - Booking - Récapitulatif des versements - .*\\.csv$"
+      },
+      {
+        "id": "versements-booking-arles-suivante",
+        "sorte": "versements-booking",
+        "plateforme": "booking",
+        "bien": "arles",
+        "dossier": "LMNP{aa+1}/Arles/Booking versements {an+1}",
+        "motif": "^{an+1}-0[12] - Booking - Récapitulatif des versements - .*\\.csv$"
+      },
+      {
+        "id": "airbnb-autre-profil-arles",
+        "sorte": "airbnb-autre-profil",
+        "plateforme": "airbnb",
+        "bien": "arles",
+        "dossier": "LMNP{aa+1}/Arles",
+        "motif": "^\\d{4}-\\d\\d-\\d\\d - Airbnb - Montant payé - toutes dates .*\\.csv$",
+        "jour": "^(\\d{4}-\\d\\d-\\d\\d) - "
+      }
+    ]
   }
 }

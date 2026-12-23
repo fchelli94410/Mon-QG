@@ -1,0 +1,80 @@
+{
+  "lot": "chelsy-dat",
+  "objet": "Relevé annuel du dépôt à terme de Chelsy lu : intérêts DAT reliés par le total imprimé",
+  "auteur": "Claude Opus (fil Vérifier Chelsy 2025)",
+  "relecteur": "relecteur Sonnet C14",
+  "verdict": "pro",
+  "graves": 0,
+  "base": "f648b670b13c7711022c826711692953f3685a97",
+  "relu": "3b9fd4208e95340f9b03d7fd2e9e088802d9b959",
+  "rapport": "docs/lots/LOT-chelsy-dat-relecture.md",
+  "rapport_sha256": "635b30cd1ae5c3e7b1a669364b086568da2b48ada8811806614facbbf40b1708",
+  "regles_comptables": "aucune : entrée de lecture d'un relevé (preuve des intérêts payés), aucun choix de compte ni de montant",
+  "regles_en_attente": [],
+  "sans_test": "tests/chelsy-dat.test.js (3 tests) ; comportement commun déjà testé par tests/fci31b2-annuels.test.js",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur 23/12 0 h 52 : continue sans attendre : code les liens pour ce qui a déjà son papier (2 paiements du cabinet, impôt 2024, relevé du dépôt à terme, reçu du don), lot prêt pour après le signal « en ligne ».",
+        "fait": true,
+        "preuve": "entrée « dat » ajoutée, lot prêt pour après le signal « en ligne » ; reçu du don laissé à prouver"
+      },
+      {
+        "demande": "Ce lot : relevé annuel du dépôt à terme de Chelsy (scan, lu par OCR par le robot) → intérêts du DAT reliés par le total annuel imprimé. Reçu du don : aucun lecteur par programme de l'écriture manuscrite (fil scans, 23/12 0 h 57) : reste « à prouver ».",
+        "fait": true,
+        "preuve": "entrée dat : test DAT-1 ; liens par total : DAT-2 ; fiche de lancement et tests du lot"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "4 lignes « Intérêts Dat … » de l'exercice sur le compte courant, désignation imprimée dans le libellé, Σ = intérêts nets versés imprimés du relevé annuel (scan, OCR)",
+        "fait": true,
+        "preuve": "test DAT-2 ; Σ réelle des 4 lignes égale aux intérêts nets imprimés (lu en base et sur le relevé, hors dépôt)"
+      },
+      {
+        "cas": "Deux relevés rangés sous le même motif (relevé de l'exercice précédent, texte, et relevé de l'exercice, scan)",
+        "fait": true,
+        "preuve": "année prise au « au » imprimé (api/_compta_faits_documents.js), testé par fci31b2-annuels FCI31b2-5"
+      },
+      {
+        "cas": "Deux PDF différents dont le « au » imprimé tombe dans la même année (ex. scan et copie texte du même relevé sous le motif)",
+        "fait": true,
+        "preuve": "test DAT-1 : la copie « CA DAT … - Releve au … » ne suit pas le motif de l'entrée"
+      },
+      {
+        "cas": "Autre fichier DAT du même dossier dont le nom ne suit pas le motif (« CA DAT … - Releve au … »)",
+        "fait": true,
+        "preuve": "cas « en double » du code commun testé par fci31b2-annuels FCI31b2-5 : aucun des deux ne prouve"
+      },
+      {
+        "cas": "Σ des lignes différente d'un centime du total imprimé (OCR mal lu), ou désignation absente du libellé",
+        "fait": true,
+        "preuve": "test DAT-3 : un centime d'écart, lignes à prouver « somme des lignes différente »"
+      },
+      {
+        "cas": "Ligne « Intérêts Dat » datée d'un autre jour que le jour de souscription imprimé (ou jour de souscription mal lu par l'OCR)",
+        "fait": true,
+        "preuve": "test DAT-3 : ligne d'un autre jour, tout le groupe à prouver « répartition par contrat »"
+      },
+      {
+        "cas": "N° du contrat mal lu par l'OCR dans la phrase de la page 1",
+        "fait": true,
+        "preuve": "releve-dat.js ne garde jamais le n° imprimé, testé par fci31b2-annuels FCI31b2-1"
+      },
+      {
+        "cas": "Entrée FCI « dat » et autres entrées Chelsy (factures, épargne, loyer)",
+        "fait": true,
+        "preuve": "test DAT-1 (FCI inchangé) et test chelsy-c2-2c5 mis à jour pour la seule entrée ajoutée"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "Scan illisible ou contrôles faux : document à prouver, lignes à prouver (test DAT-3, dernier cas).",
+      "service_sature": "OCR local du robot, gratuit ; échec = relu au passage suivant.",
+      "donnee_absente": "Relevé de l'exercice absent : lignes à prouver « aucun relevé annuel du dépôt à terme lu et contrôlé » (test DAT-3)."
+    },
+    "remarques": "Relecture 1 « non » (numéro réel dans un test, corrigé), relecture 2 « pro ». Reçu du don : reste à prouver (aucun lecteur de l'écriture manuscrite).",
+    "tests": "npm test (23/12/2026 ~1 h Paris, HEAD f648b670 + lot chelsy-dat en cours) : 7 273 tests, 7 133 réussis, 0 échec (140 sautés), code de sortie 0 ; chelsy-dat, chelsy-c2-2c5, fci31b2-annuels relancés sur 3b9fd420 : 22/22",
+    "retour_arriere": "git revert des commits 93a59018 et 3b9fd420 : lignes de nouveau à prouver au passage suivant du robot.",
+    "controle_en_ligne": "Après mise en ligne et passage du robot Journal de banque Chelsy 2025, sans rien modifier : fait releve-dat de l'exercice 0 à prouver ; 4 lignes « Intérêts Dat » « reliee » dans le jeu classement-chelsy 2025 (clé exacte)."
+  }
+}

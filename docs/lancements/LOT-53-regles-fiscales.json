@@ -1,0 +1,171 @@
+{
+  "lot": "53-regles-fiscales",
+  "demande": [
+    "Action 53 : mises à jour : nouvelle loi = règle + test (la partie « nouveau format de relevé » est un second lot, 53-format-releve)",
+    "Fini quand : chaque taux ou seuil fiscal est en config avec article et date",
+    "Fini quand : un test refuse une règle sans source"
+  ],
+  "existant": "config/fiscalite.json : 27 règles en vigueur, chacune avec source, verifieLe et annees ; six sans article précis (baremeIR, prelevementsFonciers, revenusFonciers2044, formulairesRSI, prelevementsSociauxLMNP, casesDeficitsLMNP). api/_veille.js signale à l'écran une règle sans source, sans rien bloquer ; tests/veille.test.js demande verifieLe et annees seulement. sourceOfficielle (scripts/controle-lot.mjs) reconnaît déjà un texte et son article. tests/aide-code.js retire les commentaires. Écrits dans le code (recherche par valeur, par nom de constante et par texte « N % » ou « N € », dans api, compta, robots, public), dans des calculs : loueur professionnel, exonération de CFE, nuits de la résidence principale, acomptes d'IS (doublon), DAS2, acompte de CFE, mécénat (deux), report des déficits d'IS ; dans des textes seulement : amendes 750 et 1 500 € (_controles_compta.js:59), acomptes de TVA 55 % et 40 % (_agenda_societes.js:47-48), acompte de CFE 50 % (:232), 20 € par local (_foncier.js:40), taux réduit 15 %, 42 500 €, 75 %, 10 M€ (_liasse_is.js:221), dividendes au-delà de 10 % du capital (_dri3916.js:84), 2033-F et G à 10 % (_liasse_is.js:242-243), déficits « 1 M€ + 50 % » (_societes_suivi.js:73), 2033-E (public/liasse-is.js:48), forfaits de plus-value 7,5 et 15 % (public/compta-comptable.js:207-208), 23 000 € (public/lmnp.js:482, public/compta-comptable.js:53, _compta_bilan.js:260), noms des règles (_veille.js:9-11) Ajouté après le 2e avis : 75 % du capital pour le taux réduit, appliqué en fraction entière (compta/faits/pme.js:68, textes :16 et :69-70) ; « 90 nuits » (_controles_compta.js:87) ; textes 23 000 € (_controles_compta.js:78-84), 5 000 € (:94-96), 3 000 € (_agenda_societes.js:232-233), 2 400 € (:238-242). Ajouté après le 3e avis : report des déficits de location meublée sur dix ans, écrit « 10 » dans quatre calculs (_lmnp_calculs.js:199, _lmnp.js:745, _declaration_controles.js:84, _comparer_cases.js:23) et des textes (_lmnp.js:745 et 754, _lmnp_liasse.js:96, 111 et 113, public/lmnp.js:344) alors que la config a déjà statutLoueurMeuble.ansReport.",
+  "methode": "Trois façons comparées. 1) Seulement un test sur la config : ne voit pas un seuil resté dans le code. 2) Interdire tout nombre dans le code : des centaines de faux refus (délais, tailles). 3) Choix : un test sur la config (texte officiel + article, date réelle et pas future, années) ET un test sur le code, avec trois recherches : constante nommée SEUIL, PLAFOND, TAUX, ABATTEMENT, FRANCHISE ou BAREME valant un nombre, et valeur d'une règle de la config réécrite dans une ligne qui parle de fiscalité (à partir de 1 000 : en dessous, trop de faux refus), et texte « N % » ou « N € » près d'un mot fiscal, petites valeurs comprises ; une durée « N ans » près de « déficit » ou « report » est vue aussi. Exceptions techniques en liste fermée, avec leur raison. Aucune valeur ne change : déplacement seul",
+  "preuve_de_fin": "tests rouges avant (chaque seuil du code nommé, six règles sans article nommées), verts après ; tests existants des seuils inchangés et verts ; npm test à 0 échec",
+  "cas_reels": [
+    {
+      "cas": "Règle de la config avec un texte et son article (« CGI art. 219 »)",
+      "attendu": "acceptée",
+      "piege": false
+    },
+    {
+      "cas": "Règle dont la source est une notice, un site ou « loi de finances 2026 » sans article",
+      "attendu": "refusée en nommant la règle",
+      "piege": true
+    },
+    {
+      "cas": "Règle sans source, sans date, avec une date impossible ou dans le futur, ou sans années",
+      "attendu": "refusée, chaque raison dite",
+      "piege": true
+    },
+    {
+      "cas": "Loi de finances en discussion (loiFinances)",
+      "attendu": "pas une règle en vigueur : elle garde son propre suivi, pas refusée",
+      "piege": true
+    },
+    {
+      "cas": "Seuil déplacé en centimes dans le code (2 300 000) et en euros dans la config (23 000)",
+      "attendu": "le calcul garde exactement la même limite, au centime : égal au seuil et un centime au-dessus testés",
+      "piege": true
+    },
+    {
+      "cas": "Sens de la comparaison différent selon la règle : acompte de CFE dû dès 3 000 € (égal compris), acompte d'IS dû seulement au-dessus de 3 000 €",
+      "attendu": "les deux sens gardés, un test à la limite pour chacun",
+      "piege": true
+    },
+    {
+      "cas": "Même nombre, deux règles : 3 000 € pour l'IS et pour la CFE",
+      "attendu": "deux règles séparées dans la config, chacune avec son article ; changer l'une ne change pas l'autre",
+      "piege": true
+    },
+    {
+      "cas": "Seuil de loueur professionnel et seuil d'affiliation sociale, tous deux 23 000 €",
+      "attendu": "le contrôle du statut lit seuilRecettes, jamais seuilAffiliation",
+      "piege": true
+    },
+    {
+      "cas": "Seuil recopié dans un texte d'écran (« 23 000 € », « 42 500 premiers euros », « 152 500 € »)",
+      "attendu": "texte écrit depuis la config, identique à aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Limite de nuits de la résidence principale : 120, que la commune peut abaisser à 90",
+      "attendu": "valeur par défaut en config avec son texte ; le réglage du bien gagne toujours ; la marge d'alerte de 20 nuits reste dans le code (choix d'affichage, pas une loi)",
+      "piege": true
+    },
+    {
+      "cas": "Nombre technique égal à un seuil (attente de 3 000 ms, 15 000 ms, 60 000 ms)",
+      "attendu": "pas refusé : la ligne ne parle pas de fiscalité",
+      "piege": true
+    },
+    {
+      "cas": "Constante technique nommée SEUIL ou PLAFOND (heures, ressemblance de textes, lignes lues)",
+      "attendu": "acceptée par la liste fermée des exceptions ; une exception qui ne sert plus est refusée aussi",
+      "piege": true
+    },
+    {
+      "cas": "Développeur qui ajoute demain « const SEUIL_X = 12345 » dans un calcul",
+      "attendu": "refusé, avec le fichier, la ligne et quoi faire",
+      "piege": true
+    },
+    {
+      "cas": "Seuil cité dans un commentaire du code",
+      "attendu": "pas refusé",
+      "piege": true
+    },
+    {
+      "cas": "Seuil DAS2 passé de 1 200 € à 2 400 € depuis les sommes versées en 2024",
+      "attendu": "la valeur 2 400 € est confirmée pour 2025 et 2026 seulement ; une autre année est signalée par la veille",
+      "piege": true
+    },
+    {
+      "cas": "Règles d'une année gelée (config/fiscalite.json › gels)",
+      "attendu": "aucune année n'est gelée aujourd'hui ; tests/regles-gel.test.js reste vert",
+      "piege": true
+    },
+    {
+      "cas": "Nouvelle règle ajoutée à la config sans années ni nom lisible",
+      "attendu": "annees 2025 et 2026 quand le texte lu les couvre, et un nom dans NOMS_REGLES : la veille n'alerte pas à tort et n'affiche pas de clé technique ; testé",
+      "piege": true
+    },
+    {
+      "cas": "Texte d'écran de public/ : la valeur vient de l'API ; ancienne réponse gardée en mémoire sans cette valeur",
+      "attendu": "phrase sans chiffre (« au-dessus du seuil »), jamais « undefined € »",
+      "piege": true
+    },
+    {
+      "cas": "Petit taux écrit dans un texte (« 55 % », « 10 % du capital », « 20 € par local »)",
+      "attendu": "vu par la troisième recherche s'il est près d'un mot fiscal ; phrase écrite depuis la config",
+      "piege": true
+    },
+    {
+      "cas": "Texte imprimé sur un formulaire officiel et recherché par un lecteur (« Bénéfice imposable à 15% », « abattement de 40% »)",
+      "attendu": "exception écrite avec sa raison : c'est le libellé du papier, pas une règle appliquée",
+      "piege": true
+    },
+    {
+      "cas": "Clés de la config qui ne sont pas des règles (version, note, gels)",
+      "attendu": "ignorées par le contrôle",
+      "piege": true
+    },
+    {
+      "cas": "Valeur affichée d'un taux à virgule ou d'un nombre à milliers (un taux de 7 et demi pour cent, 10 000 000 → « 10 M€ », 42500 → « 42 500 »)",
+      "attendu": "même texte qu'aujourd'hui, comparé mot pour mot par les tests",
+      "piege": true
+    },
+    {
+      "cas": "Seuil écrit en fraction entière dans un calcul (4 × parts ≥ 3 × total, pour 75 %)",
+      "attendu": "calcul fait depuis la config, sans arrondi, résultat identique à la limite exacte (75 % tout juste = accepté, une part de moins = refusé)",
+      "piege": true
+    },
+    {
+      "cas": "Texte qui cite deux bornes (« de 90 à 120 nuits »)",
+      "attendu": "les deux bornes viennent de la config, texte identique mot pour mot",
+      "piege": true
+    },
+    {
+      "cas": "Déficit de location meublée de l'année N-9, N-10 et N-11, dans chacun des quatre calculs",
+      "attendu": "durée lue dans statutLoueurMeuble.ansReport, jamais dans deficitFoncier.dureeReport ; chaque calcul garde son sens actuel : en fin d'année N-10 est perdu et N-9 gardé ; au début de l'année N-10 sert encore et N-11 est perdu ; comparaison des cases d'une année à l'autre : N-10 inclus, N-11 exclu",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "config abîmée : l'appli refuse déjà de démarrer sur un JSON illisible, et le test échoue avec la raison",
+    "service_sature": "sans objet : lecture de fichiers du dépôt, aucun service appelé",
+    "donnee_absente": "seuil absent de la config : erreur qui nomme la règle au moment du calcul, pas au chargement (une règle absente n'arrête pas toute l'appli) ; jamais une limite vide ou zéro, qui rendrait tout « en dessous » ou « au-dessus » ; testé"
+  },
+  "limites": "Le programme ne lit pas les textes de loi : que l'article dise bien la valeur reste au relecteur. Un seuil nouveau écrit dans le code sous un nom ordinaire, dans une ligne sans mot fiscal, n'est pas vu ; un petit taux utilisé comme nombre nu dans un calcul (« * 0.15 ») sous un nom ordinaire non plus. La réserve légale (5 % et 10 %, code de commerce art. L232-10) est du droit des sociétés, pas une règle fiscale : laissée. Légifrance n'est pas joignable d'ici : textes lus sur BOFiP, impots.gouv et l'Assemblée nationale, chaque lecture est nommée dans « controle » Un taux écrit en fraction entière (4 et 3) échappe aussi au test : le seul trouvé (pme.js) est déplacé. Dividendes au-delà de 10 % du capital (_dri3916.js:84) : règle de cotisations sociales, texte officiel pas encore lu ; laissé en exception écrite avec cette raison. Une durée écrite en nombre nu dans un calcul (« an - 10 ») échappe au test ; les quatre trouvées sont déplacées.",
+  "avis_avant_code": {
+    "relecteur": "agents a78321a8caee28fb4, a023e488fe3670262, ad671a3d1a67149c7 et afde3527ff5a5f630",
+    "verdict": "pro",
+    "avis": "Quatre avis. Les trois premiers « non », pour un inventaire incomplet : textes en euros et pièges de la veille ; fraction de 75 % et limite de 90 nuits ; report des déficits sur dix ans. Le quatrième demandait un dernier calcul (_comparer_cases.js:23) avec son sens actuel : « Avec cet ajout, c'est pro » ; ajout fait tel quel. Méthode jugée proportionnée à chaque avis."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "aucune étape à attendre : la config fiscale, la veille et le contrôle des lots sont déjà en ligne"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "25 branches les plus récentes comparées à la recette le 23/12 à 0 h 40 : aucune ne change config/fiscalite.json ni les fichiers de calcul de ce lot ; à revoir avant l'envoi"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "textes lus : BOI-IF-CFE-20-20-40-10 § 133, BOI-IF-CFE-40-10 § 10, actualité BOFiP ACTU-2024-00154 et notice DAS2, formulaire 2069-M-FC et sa notice, BOI-IR-LIQ-20-10, BOI-RFPI-BASE-20-10 § 240, réponse de l'Assemblée nationale n° 17685 ; service-public F33175 ; BOI-TVA-DECLA-20-20-30-20 (acomptes de TVA), BOI-IS-LIQ-20 du 21/06/2023 (taux réduit), BOI-RFPI-BASE-30-20 du 16/09/2025 (déficit foncier)"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "risque : une limite changée par erreur d'unité (euros ou centimes) ; évité par un test à la limite exacte et un centime après, et par les tests existants inchangés"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : aucune donnée en base, valeurs identiques avant et après"
+    }
+  }
+}

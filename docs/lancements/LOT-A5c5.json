@@ -1,0 +1,72 @@
+{
+ "lot": "A5c5",
+ "demande": [
+  "Règle du statut du loueur en meublé (professionnel ou non) relue pour les revenus 2026 dans config/fiscalite.json, avec son test"
+ ],
+ "existant": "Lots A5c, A5c3 et A5c4 (en ligne) : compta/faits/statut-bic.js et api/_compta_faits_statut.js jugent un exercice seulement si la règle porte son année ; aujourd'hui 2025 seule, 2026 rend « pas relue pour cet exercice » sans erreur du robot",
+ "preuve_de_fin": "Tests verts ; en ligne après « Journal de banque » 2026 : le journal n'écrit plus « pas relue pour cet exercice » et le jeu statutbic 2026 est rangé, statut « à prouver » tant que l'avis et la déclaration 2026 n'existent pas",
+ "cas_reels": [
+  {
+   "cas": "Exercice 2026 en cours : ni avis ni déclaration 2026",
+   "attendu": "jugé sans erreur : statut « à prouver », affiliation « à prouver », jamais LMP ni LMNP d'office",
+   "piege": true
+  },
+  {
+   "cas": "Exercice 2026 avec avis et déclaration inventés, mêmes seuils qu'en 2025",
+   "attendu": "même calcul qu'en 2025 : loueur professionnel si recettes au-dessus de 23 000 € et au-dessus des revenus d'activité",
+   "piege": false
+  },
+  {
+   "cas": "Exercice pas encore relu (2027, 2024)",
+   "attendu": "toujours « règle pas relue pour cet exercice », rien de rangé",
+   "piege": true
+  },
+  {
+   "cas": "Changement de la loi de finances pour 2026 (art. 53 : non-résidents)",
+   "attendu": "cité dans la règle : ne touche que les foyers non résidents ; ce cas n'est pas lu par le programme et reste dans « non lu »",
+   "piege": true
+  },
+  {
+   "cas": "Loi de finances pour 2027, pas encore promulguée, qui changerait les revenus 2026",
+   "attendu": "écrit dans la règle : à relire avant la déclaration des revenus 2026",
+   "piege": true
+  },
+  {
+   "cas": "Résultat 2025 déjà rangé",
+   "attendu": "inchangé : mêmes seuils, mêmes années de report",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Avis illisible : statut « à prouver », comme en 2025",
+  "service_sature": "Base muette : le robot s'arrête en erreur, rien n'est écrit (test déjà en place)",
+  "donnee_absente": "Avis ou déclaration 2026 absents : « à prouver » avec la raison"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent aacdbc8b6536ead90 (indépendant, sonnet)",
+  "verdict": "pro",
+  "avis": "Aucun chiffre faux plausible : sans avis ni déclaration 2026, statut et affiliation restent « à prouver ». À faire dans le lot : réécrire dans « controle » la phrase « à lire avant d'ajouter 2026 », sinon la règle se contredit. Le jeu 2025 aura une nouvelle clé (la règle est dans son contenu), avec les mêmes chiffres."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A5c3 et A5c4 en ligne, étape 61 contrôlée pour 2025 le 23/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Demande du coordinateur du 23/12 à ce fil ; seule la règle statutLoueurMeuble de config/fiscalite.json et le test A5c3 changent"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "BOFiP, actualité ACTU-2026-00029 du 15/04/2026, lue le 23/12 : seuls les non-résidents changent ; service-public F34102 vérifié le 20/02/2026 : seuil social de 23 000 € ; texte complet du BOI-BIC-CHAMP-40-10 du 15/04/2026 non ouvert (site en erreur), écrit comme tel dans la règle"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Juger une année en cours comme finie : impossible, il faut l'avis et la déclaration de l'exercice ; sinon « à prouver »"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; l'année 2026 redevient « pas relue », aucune donnée à défaire"
+  }
+ }
+}

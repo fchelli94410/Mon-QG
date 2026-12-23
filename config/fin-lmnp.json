@@ -808,8 +808,8 @@
     }
   },
   "impots_taxes": {
-    "version": "impots-1",
-    "regle": "Case 244 (impôts et taxes) depuis les avis : un avis de l'exercice (montant retrouvé dans son texte, OCR compris), relié à ses débits de l'exercice dont la somme est égale à l'avis au centime ; taxe foncière = avec son bien, cotisation foncière des entreprises (reconnue par la règle du débit) = en entier, montant = net à payer. Charge de l'exercice de mise en recouvrement (CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et 40) ; majoration et pénalité jamais déduites (CGI art. 39, 2). Tout le reste est listé à prouver avec une raison de la liste fermée ; la case n'est prouvée que si rien ne reste et si les relevés sont complets. Le FEC du cabinet sert seulement à comparer.",
+    "version": "impots-2",
+    "regle": "Case 244 (impôts et taxes) depuis les avis : un avis de l'exercice (montant retrouvé dans son texte, OCR compris), relié à ses débits de l'exercice dont la somme est égale à l'avis au centime ; taxe foncière = avec son bien, cotisation foncière des entreprises (reconnue par la règle du débit) = en entier, montant = net à payer. Charge de l'exercice de mise en recouvrement (CGI art. 39, 1, 4° ; BOI-BIC-CHG-40-30 § 30 et 40) ; majoration et pénalité jamais déduites (CGI art. 39, 2). Un avis pour plusieurs lots dont un seul est loué meublé : avis entier × part du lot, prouvée pour l'exercice seulement (règle lmnp-part-fonciere-lot). Tout le reste est listé à prouver avec une raison de la liste fermée ; la case n'est prouvée que si rien ne reste et si les relevés sont complets. Le FEC du cabinet sert seulement à comparer.",
     "natures": {
       "tf": "fonciere",
       "cfe": "cfe",
@@ -822,8 +822,15 @@
     },
     "biens_a_part": {
       "montevrain": {
-        "raison": "un seul avis pour plusieurs lots dont un seul est en location meublée : part du lot à prouver par la valeur locative de chaque local (espace « Biens immobiliers » du site des impôts)",
-        "part": null
+        "raison": "un seul avis pour plusieurs lots dont un seul est en location meublée : part du lot = sa valeur locative / total de l'avis, écrite année par année (« parts ») avec ses pièces ; année absente = à prouver",
+        "parts": {
+          "2025": {
+            "num": 587,
+            "den": 1718,
+            "source": "règle lmnp-part-fonciere-lot, pièces de 2025 : valeur locative brute du local sur l'avis de taxe d'habitation / 2 × les bases des deux lignes de l'avis de taxe foncière ; lien entre le local et le lot 76 écrit sur la fiche du bien (impots.gouv). Contrôlé à la lecture : même rapport cotisations / base sur les deux lignes, à l'arrondi à l'euro près ; un seul local sur l'avis d'habitation ; les autres lots de l'avis foncier ne sont pas en location meublée ; loué les douze mois. Exacte à moins d'un euro près (bases arrondies)",
+            "lu_le": "2026-12-23"
+          }
+        }
       }
     },
     "raisons": {
@@ -859,7 +866,50 @@
     "cause_non_passee": "charge payée d'avance non passée par le cabinet, à prouver",
     "cause_differente": "charges payées d'avance du FEC différentes du calcul sur les pièces, à prouver",
     "cause_ouverture": "effet d'ouverture de l'exercice précédent non chiffré : écart à ne pas porter au résultat en l'état",
-    "cause_dettes": "à prouver : dettes de fin d'année non calculées par l'appli ; solde du FEC non vérifié, des dettes connues peuvent y manquer"
+    "cause_dettes": "à prouver : solde du FEC seulement ici ; calcul de l'appli et causes de l'écart dans fin_lmnp.dettes_cloture ; des dettes connues peuvent y manquer"
+  },
+  "dettes_cloture": {
+    "regle": "Lot A24g (action 24, 23/12/2026) : dettes fournisseurs à la clôture (401, 408), compta/preuves/dettes-cloture.js. 401 = facture reçue à la clôture, 408 = facture non parvenue (comptes du plan comptable, texte officiel non lu : à prouver). Comptée seulement avec la facture ET son paiement trouvé en banque après la clôture. delai_facture : jours au plus entre la facture et le débit ; recul : jours de relevés lus après le débit, pour voir un second débit au même prix.",
+    "delai_facture": 90,
+    "recul": 35,
+    "transfert": "(?:^| )(?:vir|virement|prlv|prelevement)(?: |$)",
+    "types_suivants": ["facture", "ticket", "appel-fonds"],
+    "raisons": {
+      "date": "date de la pièce non lue",
+      "montant": "montant non vérifié",
+      "vendeur": "vendeur non lu",
+      "plateforme": "commission retenue sur le versement : pas une dette",
+      "immobilisation": "immobilisation : fournisseur d'immobilisation (404), pas une dette de charge",
+      "bien": "bien non lu ou commun",
+      "part": "part à prouver",
+      "lien": "lien de paiement non lu ou en double",
+      "syndic": "appel ou régularisation du syndic non relié : à prouver",
+      "recurrent": "montant récurrent : à prouver (même montant et même vendeur sur un autre débit ou une autre pièce)",
+      "sans_paiement": "à prouver : aucun paiement trouvé après la clôture (l'absence de paiement ne prouve pas une dette)",
+      "banque_suivante": "à prouver : banque de l'année suivante non lue",
+      "carte": "à prouver : le débit n'est ni un virement ni un prélèvement (un achat par carte peut dater d'avant la clôture)",
+      "nom": "à prouver : le libellé de banque ne porte pas tous les mots du vendeur",
+      "debit_partage": "à prouver : le même débit irait à deux factures",
+      "trop_tard": "à prouver : débit trop éloigné de la date de la facture",
+      "recul": "à prouver : relevés pas encore lus assez loin",
+      "service": "pièce de l'année suivante qui imprime l'exercice : service de l'exercice à prouver"
+    },
+    "causes": {
+      "appli": "dette non passée par le cabinet, ou passée comme payée par l'exploitant : à prouver",
+      "appli_solde": "dette non retrouvée ligne à ligne dans le FEC, dont une part du solde n'est pas expliquée : à prouver",
+      "cabinet": "aucune pièce retenue pour ce montant (facture absente des pièces de l'exercice ou à part) : à prouver",
+      "solde": "solde non expliqué ligne à ligne",
+      "montant_seul": "écriture du cabinet rapprochée par le montant seul : à prouver"
+    },
+    "provisoire": "total provisoire : pièces à part non comptées, d'autres dettes peuvent manquer",
+    "sans_total": {
+      "immobilisations": "liste des immobilisations non lue : aucun total",
+      "banque": "banque de l'exercice non complète : aucun total ni écart",
+      "suivantes": "banque de l'année suivante non lue ou vide : aucun total ni écart",
+      "liens": "liens de paiement non lus : aucun total",
+      "fec": "FEC de l'exercice absent, vide ou illisible : solde non comparé"
+    },
+    "anterieures": "paiement non relié : datées plus tôt dans l'exercice, jamais dites dues"
   },
   "dotations": {
     "version": "dotations-1",
@@ -887,5 +937,54 @@
       "ligne-sans-achat": "ligne du tableau entrée dans l'exercice, sans achat au grand livre",
       "achat-sans-ligne": "achat au grand livre sans ligne au tableau (terrain à part)"
     }
+  },
+  "limite_39c": {
+    "version": "limite-39c-1",
+    "regle": "Lot A59 (action 59 ; choix lmnp-limite-39c, config/decisions-compta.json) : limite de déduction des amortissements et amortissements reportés, calculés deux fois par la même fonction (api/_lmnp_calculs.js › fiscalite) : limite du dépôt (résultat avant amortissements) et limite du texte (loyers moins charges des biens). Aucune case déposée n'est remplacée ; tout reste « à prouver » : la base est le FEC du cabinet.",
+    "comptes": {
+      "loyers": ["704", "705", "706", "707", "708", "709"],
+      "loyers_a_confirmer": ["708"],
+      "dotations": ["6811", "6812"],
+      "exceptionnels": ["6871", "6872"],
+      "impot_benefices": ["695", "696", "697", "698", "699"],
+      "immobilisations": ["20", "21", "22", "23"],
+      "charges_a_trancher": ["6351"],
+      "charges_a_trancher_source": "635100 : cotisation foncière des entreprises (config/plan-comptable-lmnp.json) ; aucun paragraphe lu du BOI-BIC-AMT-20-40-10-20 ne la cite : retranchée, montant listé"
+    },
+    "frais_activite": {
+      "2025": [
+        {
+          "compte": "622600",
+          "fec_jeu": "jeu:fec:2025:7a438e9fbf326b2b4f991884d407028e9dfca5d9d896bf82e3b103852a71e411",
+          "lignes": 4,
+          "source": "compte lu ligne par ligne le 23/12/2026 : extourne de la provision du bilan de l'an dernier, facture de l'expert-comptable qui la solde au centime (2 lignes), provision du bilan de l'exercice ; frais de comptabilité, BOI-BIC-AMT-20-40-10-20 § 70"
+        }
+      ]
+    },
+    "frais_activite_note": "par exercice : [{ compte (exact), fec_jeu (empreinte du FEC rangé), lignes (nombre de lignes du compte), source }] ; appliqué seulement si l'empreinte et le nombre de lignes sont les mêmes ; jamais reconnu par un libellé ni par un montant",
+    "causes": {
+      "frais-activite": "frais liés à l'activité et non au bien (§ 70) : retranchés au dépôt, pas selon le texte",
+      "produits-hors-loyers": "produits hors des comptes 704 à 709 : comptés dans la limite du dépôt, pas selon le texte tant que leur nature n'est pas prouvée"
+    },
+    "raisons": {
+      "base-a-prouver": "loyers, charges et dotations lus sur le FEC du cabinet : comparaison, pas une preuve (actions 26 et 28)",
+      "fec-absent": "FEC de l'exercice absent ou vide",
+      "fec-sans-resultat": "FEC sans aucune écriture de charge ou de produit de l'exercice",
+      "fec-ligne-illisible": "au moins une ligne du FEC sans journal, compte, date ou montant lisible : aucun calcul",
+      "dotation-crediteur": "dotations aux amortissements de l'exercice en solde créditeur : aucun calcul",
+      "sortie-possible": "crédit d'une immobilisation, ou mouvement sur un compte de cession : sortie possible d'un bien, calcul du texte refusé",
+      "amortissement-exceptionnel": "amortissement exceptionnel ou dérogatoire : calcul du texte refusé",
+      "impot-benefices": "impôt sur les bénéfices passé en charge, anormal pour une personne physique : calcul du texte refusé",
+      "report-non-lu": "ligne H de l'état 39 C de l'an dernier non lue : report jamais supposé nul",
+      "report-different": "ligne B déposée différente de la ligne H lue l'an dernier",
+      "declaration-absente": "aucun compte de frais d'activité déclaré pour cet exercice : toutes les charges sont retranchées",
+      "declaration-perimee": "déclaration de frais d'activité non appliquée : FEC ou nombre de lignes différents, ou déclaration incomplète ; compte retranché"
+    },
+    "limites": [
+      "Loyers non ventilés entre biens amortissables et non amortissables (BOI-BIC-AMT-20-40-10-20 § 50) : comme au dépôt, point non tranché pour le terrain.",
+      "Bien loué une partie de l'exercice seulement (§ 1) : non détecté par le programme.",
+      "Report non réparti par bien (§ 100) : le report de l'an dernier par bien n'est pas dans les liasses déposées ; utile seulement à une vente.",
+      "Résultat après amortissements : avant tout autre retraitement fiscal (notamment cases 316, 322, 324, 330, 342 et autres déductions de la 350)."
+    ]
   }
 }

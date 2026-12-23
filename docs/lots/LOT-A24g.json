@@ -1,0 +1,122 @@
+{
+ "lot": "A24g",
+ "objet": "Dettes fournisseurs à la clôture (401, 408), prouvées par le paiement après la clôture",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a5ed0526f647e8b5c",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "568f152d5846720779c8ae2afdd97451e994705a",
+ "relu": "5e592f10357702e1c5aba3e63360e80503d5aa93",
+ "rapport": "docs/lots/LOT-A24g-relecture.md",
+ "rapport_sha256": "ccd1796aafabb818f5e8ce4351ca720a9b892beabfb6775d91a92f97b5962e7a",
+ "regles_comptables": "aucune : aucune case ni résultat changé ; la règle de preuve (facture et paiement trouvés au centime) est celle du plan, réglages dans config/fin-lmnp.json, texte officiel des comptes 401 et 408 non lu, écrit « à prouver »",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 24, dernier morceau, règle demandée par le coordinateur : une dette fournisseur au 31/12 (401) est comptée seulement si la facture et son paiement en banque après la clôture sont trouvés au centime ; sinon « à prouver », jamais comptée",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : facture de l’exercice et un seul débit » ; tests/compta-lotA24g.test.js, test « A24g : sans débit après la clôture »"
+   },
+   {
+    "demande": "Comptes 401 et 408 comparés au FEC du cabinet, écart écrit avec ses causes",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : écart par compte » ; tests/compta-lotA24g.test.js, test « A24g : 408 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "RÈGLE UNIQUE (compte 401) : seules les factures (jamais les tickets), datées du 01/01 au 31/12 de l'exercice, sont jugées ; une facture LMNP est une dette au 31/12 seulement si TOUT est prouvé : montant vérifié sur le texte, aucun débit relié, aucun débit du même montant exact au nom du même vendeur dans tout l'exercice, avant ou après la date de la facture (même relié à une autre pièce), et aucune autre pièce du même vendeur au même montant, même datée après le 31/12 ; puis UN SEUL débit du même montant exact, daté du 01/01 au 31/03 suivant et au plus 90 jours après la date de la facture, dont le libellé de banque porte un mot distinctif du vendeur, relié à cette seule facture ; un second débit du même montant au même vendeur = « montant récurrent : à prouver » ; des relevés du compte débité lus moins de 35 jours après le débit = « à prouver : relevés pas encore lus assez loin »",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : facture de l’exercice et un seul débit » ; tests/compta-lotA24g.test.js, test « A24g : montant récurrent » ; tests/compta-lotA24g.test.js, test « A24g : relevés lus moins de 35 jours » ; tests/compta-lotA24g.test.js, test « A24g : libellé qui ne porte qu’une partie du nom » ; tests/compta-lotA24g.test.js, test « A24g : débit à plus de 90 jours » (ajout prudent : le débit doit dire virement ou prélèvement)"
+   },
+   {
+    "cas": "La vraie dette : prestation de décembre d'une conciergerie, datée du 30/12, virement au centime à son nom le 19/01 suivant",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : relevés lus moins de 35 jours » ; tests/compta-lotA24g.test.js, test « A24g : facture de l’exercice et un seul débit »"
+   },
+   {
+    "cas": "Facture datée du dernier mois de l'exercice, sans débit après la clôture",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : sans débit après la clôture »"
+   },
+   {
+    "cas": "Facture payée par carte ou par le compte d'un tiers, « acquittée », « payée » imprimé sur la page, quel que soit le format",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : sans débit après la clôture » ; aucun motif de texte lu pour le 401"
+   },
+   {
+    "cas": "Abonnement mensuel de même montant : facture de décembre payée en décembre, facture de janvier payée en janvier",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : montant récurrent »"
+   },
+   {
+    "cas": "Même facture en deux fichiers (définitive et brouillon), un seul débit",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : montant récurrent »"
+   },
+   {
+    "cas": "Pièce déjà reliée à un paiement de l'exercice ou au compte rendu d'un gérant, entier ou partiel",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : pièce déjà reliée »"
+   },
+   {
+    "cas": "Débit d'un montant différent (paiement partiel, compensation, escompte)",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : sans débit après la clôture »"
+   },
+   {
+    "cas": "Pièce datée après le 31/12 (honoraires de clôture, régularisation du syndic, facture annuelle reçue en janvier) : compte 408",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : 408 »"
+   },
+   {
+    "cas": "Pièce d'un bien en quote-part ou à part non prouvée, bien non lu ou commun, immobilisation, montant non vérifié, vendeur non lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : bien, quote-part, immobilisation »"
+   },
+   {
+    "cas": "Appel de fonds, avis d'impôt, assurance, avoir, devis, attestation, tableau de prêt, autre entité",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : ticket, avis, assurance »"
+   },
+   {
+    "cas": "Commission de plateforme retenue sur le versement",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : bien, quote-part, immobilisation », plateformes lues dans le réglage"
+   },
+   {
+    "cas": "Relevés de l'année suivante lus jusqu'à une date seulement",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : relevés lus moins de 35 jours » ; tests/compta-lotA24g.test.js, test « A24g : sans débit après la clôture »"
+   },
+   {
+    "cas": "Écart par compte (401, 408) avec le FEC",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : écart par compte » ; limite : une écriture ouverte datée avant le 31/12 est dans « solde non expliqué », pas citée une à une"
+   },
+   {
+    "cas": "Reprise de l'exercice précédent (écriture passée puis soldée dans l'année) et écritures d'ouverture",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : écart par compte »"
+   },
+   {
+    "cas": "Aucune case de la liasse, aucun résultat",
+    "fait": true,
+    "preuve": "bloc ajouté à fin_lmnp seulement, liasse non touchée ; tests/compta-lotA24g.test.js, test « A24g : facture de l’exercice et un seul débit » (statut « à prouver » du compte)"
+   },
+   {
+    "cas": "Rejouer sur un autre exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA24g.test.js, test « A24g : autre exercice »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA24g.test.js, test « A24g : pannes » : FEC absent = solde non comparé, aucun écart ; tests/compta-lotA24g.test.js, test « A24g : lecture de la banque suivante »",
+   "service_sature": "tests/compta-lotA24g.test.js, test « A24g : pannes » : base muette = { erreur }, le reste est rangé",
+   "donnee_absente": "tests/compta-lotA24g.test.js, test « A24g : pannes » : une source absente = aucune dette, tout « à prouver », raison écrite"
+  },
+  "tests": "Suite complète : 7270 réussis, 140 sautés (sans la clé des vraies données), 1 échec : garde-fou de compta-lotA5a5c-sans-suivant.test.js, réglé par le dernier commit, qui ne change que deux fichiers de tests, rejoués : 24 réussis, 0 échec ; eslint et tsc verts",
+  "retour_arriere": "git revert du lot ; aucune donnée à défaire, le bloc est recalculé à chaque passage de Classement",
+  "controle_en_ligne": "Après « Classement » : base-liasse › fin_lmnp.dettes_cloture présent sans erreur ; 401 et 408 avec calcul, FEC, écart = somme des causes ; la facture de décembre payée en janvier citée avec sa ligne de banque ; aucune autre facture comptée"
+ }
+}

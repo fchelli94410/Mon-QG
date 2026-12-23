@@ -1,0 +1,33 @@
+{
+ "relu_le": "2026-12-23T02:26:23.010Z",
+ "mesure": {
+  "le": "2026-12-23T01:50:10.138Z",
+  "metriques": [
+   {
+    "id": "10",
+    "vert": true,
+    "valeur": "lcl-courant 12/12 ; bred-courant 12/12 ; ca-courant 12/12 ; sg-courant 12/12 ; n26-courant 12/12 ; fci-ca-courant 12/12 ; fci-ca-excedent 12/12 ; fci-ca-titres 12/12 ; chelsy-ca-courant 12/12 ; chelsy-ca-excedent 12/12 ; chelsy-ca-dat 12/12"
+   },
+   {
+    "id": "11",
+    "vert": false,
+    "valeur": "LMNP : pas de journal en partie double, 0 doublon, réimport 0 ligne en trop sur 1531 ; FCI : journal juste, 0 doublon, réimport 0 ligne en trop sur 252 ; CHELSY : journal juste, 0 doublon, réimport 0 ligne en trop sur 56"
+   },
+   {
+    "id": "12",
+    "vert": false,
+    "valeur": "LMNP : 1335 lignes, 122 reliées, 13 annulées, 257 à prouver, 679 perso et 86 virements internes à part, 178 sans statut ; FCI : 227 lignes, 115 reliées, 8 annulées, 104 à prouver (2 sans règle) ; CHELSY : 48 lignes, 39 reliées, 0 annulées, 9 à prouver"
+   },
+   {
+    "id": "13",
+    "vert": true,
+    "valeur": "LMNP : 0 justes sur 330, 0 perdue(s) sur 11 calculs ; FCI : 0 justes sur 360, 0 perdue(s) sur 7 calculs ; CHELSY : 202 justes sur 360, 0 perdue(s) sur 22 calculs"
+   },
+   {
+    "id": "14",
+    "vert": false,
+    "valeur": "mise en ligne réussie, appli répond ; 3 robot(s) verts sur 13, 9 suspendu(s) exprès (bilan-nuit, compta-intermediaires, controles-nuit, maintenance, memoire, pieces, robot-ohm, robots-sites, tri-mails), taux-bce pas encore attendu ; restauration prouvée il y a 0 j"
+   }
+  ]
+ }
+}
