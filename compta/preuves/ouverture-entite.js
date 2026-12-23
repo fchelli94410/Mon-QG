@@ -12,7 +12,7 @@ import { liasseN1Entite } from '../faits/inventaire-entite.js';
 export const VERSION_OUVERTURE_ENTITE = 'ouverture-entite-1';
 export const STATUTS = Object.freeze(['repris-egal', 'repris-incomplet', 'non-controle', 'ecart']);
 /** arrêts : aucune ouverture rangée ou résultat faux (grand-livre-absent sans résultat rangé : dit, non bloquant) */
-export const ARRETS = Object.freeze(['societe-inconnue', 'annee-illisible', 'grand-livre-absent', 'grand-livre-a-prouver', 'grand-livre-illisible', 'compte-illisible', 'tiers-differents-du-collectif', 'ouverture-retouchee', 'ecart-plaquette', 'lecture-ratee', 'ecriture-refusee', 'ecriture-ratee']);
+export const ARRETS = Object.freeze(['societe-inconnue', 'annee-illisible', 'grand-livre-absent', 'grand-livre-a-prouver', 'grand-livre-illisible', 'compte-illisible', 'tiers-differents-du-collectif', 'plaquette-illisible', 'ouverture-retouchee', 'ecart-plaquette', 'lecture-ratee', 'ecriture-refusee', 'ecriture-ratee']);
 /** raisons qui empêchent « repris-egal » */
 export const RAISONS = Object.freeze(['ecritures-a-prouver', 'plaquette-absente', 'compte-sans-case', 'case-non-lue', 'case-non-comparee', 'aucune-case-jugee']);
 /** faits dits à part, sans effet sur le statut */
@@ -67,6 +67,7 @@ function lignesDe(faits, an) {
 export function ouvertureEntite({ an, gl, liasse, fecRange, tiers, correspondance, reglesLiasse }) {
   const lu = faitsDuGrandLivre(gl, tiers, correspondance);
   if ('erreur' in lu) return lu;
+  if (liasse !== null && !(objet(liasse) && Array.isArray(liasse.a_prouver) && objet(liasse.cases) && Object.values(liasse.cases).every(objet))) return { erreur: 'plaquette-illisible' };
   const { faits, comptes } = lu, lignes = lignesDe(faits, an);
   if (!lignes.length) return { erreur: 'grand-livre-illisible' };
   /** @type {Set<string>} */ const raisons = new Set(), dits = new Set();
@@ -75,11 +76,14 @@ export function ouvertureEntite({ an, gl, liasse, fecRange, tiers, correspondanc
 
   const r = liasseN1Entite(faits.map((f) => ({ general: f.compte_fec, compte: f.champs.aux_num || f.compte_fec, solde: f.champs.debit - f.champs.credit })), liasse, reglesLiasse, { resultat: { benefice: '120000', perte: '129000' } });
   const n = (/** @type {string} */ etat) => r.cases.filter((c) => c.etat === etat).length, sansCase = r.nonClasses || [];
+  // case illisible : lue sur la plaquette elle-même ; liasseN1Entite dit « non-comparee » d'une case hors calcul, qu'elle soit vide ou illisible
+  const illisibles = new Set(!r.lue ? [] : Object.entries(/** @type {Record<string, any>} */ (liasse.cases)).filter(([k, c]) => k.startsWith('2033-A|') && c.type === 'montant' && c.etat !== 'vide-ancre' && !(c.etat === 'imprime' && Number.isInteger(c.centimes))).map(([k]) => k.slice(7)));
+  const nonComparees = r.cases.filter((c) => c.etat === 'non-comparee' && !illisibles.has(c.case));
   if (!r.lue) raisons.add('plaquette-absente');
   else {
     if (sansCase.length) raisons.add('compte-sans-case');
-    if (n('non-lue')) raisons.add('case-non-lue');
-    if (r.cases.some((c) => c.etat === 'non-comparee' && (c.liasse || c.appli))) raisons.add('case-non-comparee');
+    if (illisibles.size) raisons.add('case-non-lue');
+    if (nonComparees.some((c) => c.liasse || c.appli)) raisons.add('case-non-comparee');
     if (!n('egale') && !n('ecart')) raisons.add('aucune-case-jugee');
   }
 
@@ -92,7 +96,7 @@ export function ouvertureEntite({ an, gl, liasse, fecRange, tiers, correspondanc
   return { version: VERSION_OUVERTURE_ENTITE, exercice_clos: an, date: `${an + 1}-01-01`, statut: n('ecart') ? 'ecart' : !r.lue ? 'non-controle' : raisons.size ? 'repris-incomplet' : 'repris-egal', depot: 'non-prouve',
     note: 'grand livre et plaquette viennent du même cabinet : une égalité montre une copie fidèle, pas des comptes justes ; aucun accusé de dépôt du bilan trouvé',
     raisons: [...raisons], dits: [...dits], lignes, total_debit: total('debit'), total_credit: total('credit'), cases: r.cases, comptes_sans_case: sansCase,
-    compteurs: { lignes: lignes.length, egales: n('egale'), zero: n('zero'), ecarts: n('ecart'), non_lues: n('non-lue'), non_comparees: n('non-comparee') } };
+    compteurs: { lignes: lignes.length, egales: n('egale'), zero: n('zero'), ecarts: n('ecart'), non_lues: illisibles.size, non_comparees: nonComparees.length } };
 }
 
 const COMPTEURS = ['lignes', 'egales', 'zero', 'ecarts', 'non_lues', 'non_comparees'];

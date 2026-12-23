@@ -67,6 +67,10 @@ test('plaquette : absente ou bloquée = non contrôlée ; écart, case non lue, 
   for (const liasse of [null, LIASSE({}, { a_prouver: ['formulaire 2033-A : absent'] })]) { const r = calc({ liasse }); assert.deepEqual([r.statut, r.raisons], ['non-controle', ['plaquette-absente']]); }
   const e = calc({ liasse: LIASSE({ '084': 100100 }) }); assert.deepEqual([e.statut, e.compteurs.ecarts], ['ecart', 1]); assert.ok(cles(e).includes('512000||100000')); // rien corrigé
   assert.deepEqual([calc({ liasse: LIASSE({ '060': '?' }) }).statut, calc({ liasse: LIASSE({ '060': '?' }) }).raisons], ['repris-incomplet', ['case-non-lue']]); // totaux pourtant égaux
+  for (const c of ['060', '066', '086', '094', '131', '182', '184', '193', '195', '197', '180']) for (const e of [K('?'), { etat: 'imprime', centimes: null, type: 'montant' }]) { // même hors calcul (GRAVE de la 1re relecture)
+    const li = LIASSE(); li.cases[`2033-A|${c}`] = e; const r = calc({ liasse: li }); assert.ok(r.statut === 'repris-incomplet' && r.raisons.includes('case-non-lue') && r.compteurs.non_lues === 1, c);
+  }
+  for (const li of [[], 'x', { cases: {} }, { a_prouver: 'x', cases: {} }, { a_prouver: [] }, { a_prouver: [], cases: { '2033-A|060': null } }]) assert.equal(calc({ liasse: li }).erreur, 'plaquette-illisible');
   assert.deepEqual(calc({ liasse: LIASSE({ '068': undefined }) }).raisons, ['case-non-comparee']);
   assert.deepEqual(calc({ liasse: LIASSE({ 195: null }) }).raisons, []); assert.deepEqual(calc({ liasse: LIASSE({ 195: 700 }) }).raisons, ['case-non-comparee']);
   assert.ok(calc({ gl: GL({ 181000: 100, 512000: 99900 }) }).raisons.includes('compte-sans-case'));
@@ -94,6 +98,14 @@ test('sources refaites, retouche à la main, écart', async () => {
   assert.equal((await rangerOuvertureEntite(AN, 'ZORGLUB', d)).code, 'ouverture-retouchee'); assert.equal((await rangerOuvertureEntite(AN, 'ZORGLUB', d)).ok, true);
   await poser(d.faits, 'liasse-zorglub', AN, LIASSE({ '084': 1 }));
   const r = await rangerOuvertureEntite(AN, 'ZORGLUB', d); assert.deepEqual([r.ok, r.code, r.deja], [false, 'ecart-plaquette', false]);
+});
+
+test('plaquette introuvable ou de forme inattendue : erreur bloquante, l\'ancien résultat est remplacé ; société ou année de la clé retouchée = vue', async () => {
+  const d = await base(); await rangerOuvertureEntite(AN, 'ZORGLUB', d); const { jeuActif } = d.faits;
+  const perdue = { ...d, faits: { ...d.faits, jeuActif: async (m, a) => { if (m.startsWith('liasse')) throw new Error(`${m} : jeu x introuvable`); return jeuActif(m, a); } } };
+  assert.deepEqual(await rangerOuvertureEntite(AN, 'ZORGLUB', perdue), { ok: false, code: 'plaquette-illisible' }); const v = await d.depot.etatLire(cle); assert.deepEqual([v.erreur, v.ouverture], ['plaquette-illisible', undefined]);
+  await rangerOuvertureEntite(AN, 'ZORGLUB', d);
+  for (const plus of [{ an: 1999 }, { entite: 'X' }]) { await d.depot.etatEcrire(cle, { ...(await d.depot.etatLire(cle)), ...plus }); assert.equal((await rangerOuvertureEntite(AN, 'ZORGLUB', d)).code, 'ouverture-retouchee'); }
 });
 
 test('données absentes : grand livre jamais rangé = dit, rien écrit ; disparu ensuite = bloquant et ancien résultat remplacé', async () => {
