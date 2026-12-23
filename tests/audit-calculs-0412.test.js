@@ -85,7 +85,7 @@ test('M10 : années exposées par les 3 outils, onglets et textes sans année é
     assert.match(js, /à clôturer/, f);
   }
   const perso = lire('public/perso.js');
-  assert.doesNotMatch(perso, /mai 2027|Pinel \(4 002|relance du 08\/12\/2026/);
+  assert.doesNotMatch(perso, /mai 2027|Pinel \(4 340|relance du 08\/12\/2026/);
   assert.doesNotMatch(perso, /RELANCE_FIDELIANCE = '20/); // 07/12 (T13) : mention ponctuelle datée retirée
   const comptes = lire('public/comptes.js');
   assert.match(comptes, /memes\(d\.annee \|\| AN,/);

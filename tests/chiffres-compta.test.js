@@ -18,7 +18,7 @@ const NOM = LMNP.biens.filter((b) => b.type === 'bien')[0].nomCourt; // un bien 
 const REC = [{ Bien: NOM, Date: '2031-01-10', Montant: 1000, 'Compté': 'Oui', Source: 'Airbnb', Objet: 'séjour' }, { Bien: NOM, Date: '2031-02-10', Montant: 500, 'Compté': 'Non', Source: 'Caution', Objet: 'caution' }];
 const CH = [
   { Bien: NOM, Date: '2031-01-01', 'Montant TTC': -1128, 'Déductible': '', Traitement: 'Charge', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Extourne FNP honoraires bilan 2030' },
-  { Bien: NOM, Date: '2031-03-10', 'Montant TTC': 206.4, 'Déductible': '', Traitement: 'Charge', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Bilan 2030' },
+  { Bien: NOM, Date: '2031-03-10', 'Montant TTC': 225.6, 'Déductible': '', Traitement: 'Charge', 'Catégorie': 'Honoraires', Fournisseur: 'Cabinet', Objet: 'Bilan 2030' },
   { Bien: NOM, Date: '2031-03-12', 'Montant TTC': 80, 'Déductible': '', Traitement: 'Charge', 'Catégorie': 'Intérêts', Fournisseur: 'Banque', Objet: 'intérêts d’emprunt' },
   { Bien: NOM, Date: '2031-04-01', 'Montant TTC': 1200, 'Déductible': '', Traitement: 'À amortir', 'Catégorie': 'Mobilier', Fournisseur: 'Magasin', Objet: 'canapé' },
   { Bien: NOM, Date: '2031-04-02', 'Montant TTC': 50, 'Déductible': '', Traitement: 'Perso', 'Catégorie': 'Divers', Fournisseur: 'X', Objet: 'perso' }
@@ -41,14 +41,14 @@ test('BLOQUANT résultat : les lignes de chaque appartement redonnent son résul
 
 test('trésorerie : l’extourne est gardée à part (non comptée, montrée), les lignes comptées redonnent la trésorerie', () => {
   const C = (date, v, objet) => ({ date, deductible: v, montant: v, ligne: 242, traitement: 'Charge', categorie: 'Honoraires', objet, fournisseur: 'Cabinet' });
-  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true }], lignesCharges: [C('2031-01-01', -112800, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 20640, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [{ date: '2031-04-20', montant: 206.4, libelle: 'PRLV CABINET', compte: 'X', statut: 'justifié', justif: 'facture-bilan.pdf' }], entrees: [{ date: '2031-01-10', montant: 1000, sens: 'credit', libelle: 'VIR LOYER', compte: 'X' }] } });
+  const r = cashflowLMNP({ biensCompte: BCX, an: 2031, aujourdhui: '2031-05-02', biens: [{ nom: 'A', lignesRecettes: [{ date: '2031-01-10', montant: 100000, compte: true }], lignesCharges: [C('2031-01-01', -112800, 'Extourne FNP honoraires bilan 2030'), C('2031-04-10', 22560, 'Bilan 2030')] }], config: [{ nomCourt: 'A', prets: [] }], pointage: { lignes: [{ date: '2031-04-20', montant: 225.6, libelle: 'PRLV CABINET', compte: 'X', statut: 'justifié', justif: 'facture-bilan.pdf' }], entrees: [{ date: '2031-01-10', montant: 1000, sens: 'credit', libelle: 'VIR LOYER', compte: 'X' }] } });
   const b = r.biens[0];
   assert.equal(b.horsTresorerie.length, 1);
   assert.equal(b.horsTresorerie[0].montant, -112800);
   assert.equal(b.horsTresorerie[0].sansArgent, true);
-  const out = CC.chiffresLMNP({ cashflow: r, biens: [{ nom: 'A', recettes: 100000, charges: -82560, amort: 0, resultatComptable: 182560 }] }, { bien: 'A' });
+  const out = CC.chiffresLMNP({ cashflow: r, biens: [{ nom: 'A', recettes: 100000, charges: -90240, amort: 0, resultatComptable: 190240 }] }, { bien: 'A' });
   const t = out.biens[0].tresorerie;
-  assert.equal(t.reste, 793.6);
+  assert.equal(t.reste, 774.4);
   assert.equal(t.controle.egal, true);
   assert.equal(t.non_comptees_sans_argent_ou_sans_debit[0].ecriture_sans_argent, true);
   assert.equal(t.non_comptees_sans_argent_ou_sans_debit[0].montant, 1128, 'extourne : effet + si on la comptait, dit sans être comptée');

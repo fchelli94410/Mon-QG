@@ -18,7 +18,7 @@ const vrai = { charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortisse
 
 // ---------- L9 / CP14 : chauffe-eau du Havre amorti deux fois (incident du 26/11) ----------
 test('CP14 : chauffe-eau du Havre déjà amorti dans l’onglet ET acheté « À amortir » dans les charges → signalé', () => {
-  const amort = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2026': 1365 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52, Remarque: 'Plaquette Fideliance' }];
+  const amort = [{ Bien: 'Le Havre', Composant: 'Bâti', 'Montant 2026': 1205 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52, Remarque: 'Plaquette Fideliance' }];
   const achat = { Date: '2026-03-10', Bien: 'Le Havre', Fournisseur: 'Leroy Merlin', Objet: 'Chauffe-eau 200 L', 'Montant TTC': 520, 'Déductible': 0, Traitement: 'À amortir', Remarque: '' };
   const r = doubleAmortissement(amort, 2026, [achat]);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'double_amortissement'); assert.equal(r[0].bien, 'Le Havre'); assert.match(r[0].detail, /Chauffe-eau/);

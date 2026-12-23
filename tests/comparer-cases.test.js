@@ -32,28 +32,28 @@ test('une cause écrite fait taire l’alerte ; nouvelle case et montant très d
 
 // 06/12 : cases 5GA à 5GJ comparées par année d'origine du déficit (5GA = N-10 … 5GJ = N-1), pas par nom
 test('déficits LMNP : 5GG en 2024 → 5GF en 2025 (même déficit de 2020) = pas d’alerte', () => {
-  const c = comparerCases({ cases: { '5GF': 13408, '5GG': 7718 } }, { cases: { '5GE': 13408, '5GF': 7718 } }, { an: 2025 });
+  const c = comparerCases({ cases: { '5GF': 13408, '5GG': 8254 } }, { cases: { '5GE': 13408, '5GF': 8254 } }, { an: 2025 });
   assert.equal(c.ok, true);
   assert.deepEqual([...c.disparues, ...c.nouvelles, ...c.variations], []);
 });
 
 test('déficits LMNP : un vrai écart = alerte (déficit disparu, déficit qui grossit) ; bénéfice et nouveau déficit de N-1 pris en compte', () => {
-  const c = comparerCases({ cases: { '5GF': 13408, '5GG': 7718 } }, { cases: { '5GF': 7841 } }, { an: 2025 });
+  const c = comparerCases({ cases: { '5GF': 13408, '5GG': 8254 } }, { cases: { '5GF': 8377 } }, { an: 2025 });
   assert.equal(c.ok, false);
-  assert.deepEqual(c.aVoir.map((x) => [x.case, x.avant, x.apres]), [['5GE', 13408, null], ['5GF', 7718, 7841]]);
+  assert.deepEqual(c.aVoir.map((x) => [x.case, x.avant, x.apres]), [['5GE', 13408, null], ['5GF', 8254, 8377]]);
   assert.match(c.aVoir[0].texte, /Déficit LMNP de 2019 : 13 408 € attendus en 5GE \(5GF en 2024\), absent en 2025/);
   assert.match(c.aVoir[1].texte, /ne grossit jamais/);
   // bénéfice LMNP de 2024 (5NA) : efface d'abord le plus ancien ; déficit 2024 (5NY) attendu en 5GJ
-  assert.equal(comparerCases({ cases: { '5GF': 13408, '5GG': 7718, '5NA': 13408 } }, { cases: { '5GF': 7718, '5NA': 0 } }, { an: 2025 }).ok, true);
+  assert.equal(comparerCases({ cases: { '5GF': 13408, '5GG': 8254, '5NA': 13408 } }, { cases: { '5GF': 8254, '5NA': 0 } }, { an: 2025 }).ok, true);
   const n = comparerCases({ cases: { '5NY': 500 } }, { cases: { '5NY': 0 } }, { an: 2025 });
   assert.deepEqual(n.aVoir.map((x) => x.case), ['5GJ']);
   // déficit de plus de dix ans : sort normalement ; cause écrite : fait taire l'alerte
   assert.equal(comparerCases({ cases: { '5GA': 100 } }, { cases: {} }, { an: 2025 }).ok, true);
-  assert.equal(comparerCases({ cases: { '5GG': 7718 } }, { cases: {}, expliquees: { '5GF': 'utilisé' } }, { an: 2025 }).ok, true);
+  assert.equal(comparerCases({ cases: { '5GG': 8254 } }, { cases: {}, expliquees: { '5GF': 'utilisé' } }, { an: 2025 }).ok, true);
 });
 
 testVraisPerso('08/12 (n° 5) : cases en vigueur = déposée remplacée par la corrective ; sans corrective = déposée', () => {
-  assert.deepEqual(casesEnVigueur({ cases: { '5GF': 7841, '1GB': 1 }, corrective: { cases: { '5GE': 13408, '5GF': 7718 } } }), { '5GF': 7718, '1GB': 1, '5GE': 13408 });
+  assert.deepEqual(casesEnVigueur({ cases: { '5GF': 7841, '1GB': 1 }, corrective: { cases: { '5GE': 14219, '5GF': 7718 } } }), { '5GF': 7718, '1GB': 1, '5GE': 14219 });
   assert.deepEqual(casesEnVigueur({ cases: { '1GB': 1 } }), { '1GB': 1 });
   assert.deepEqual(casesEnVigueur(undefined), {});
   assert.equal(PERSO.annee2025.cases2042.cases['5GF'], 7841, 'la déposée reste écrite telle quelle (l’avis s’y rapporte)');

@@ -13,10 +13,10 @@ const cfgClose = {
     sources: ['31 - Impôts/2026-06-03 - Declaration revenus 2025.pdf', '31 - Impôts/2026 - Avis impot 2026 sur revenus 2025.pdf'],
     avis: { impot: 1143 },
     cases2042: { source: '2026-06-03 - Declaration revenus 2025.pdf', cases: { '1GB': 28765, '4BA': 15, '5NA': 0, '6DE': 163 },
-      corrective: { source: 'Déclaration corrective en ligne (30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4340 } } },
+      corrective: { source: 'Déclaration corrective en ligne (30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4002 } } },
     points: [{ id: 'pinel', action: 'Corrigé : corrective du 30/11/2026. Reste l’avis d’impôt corrigé, pas encore reçu.' }]
   },
-  annee2026: { pinel: 4340 }
+  annee2026: { pinel: 4002 }
 };
 const etat = {
   annee: 2026, anneeCloturee: 2025,
@@ -66,10 +66,10 @@ test('P2-3 : avis corrigé lu dans les réglages = correction « fait » ; avis 
 });
 
 test('P2-4 : sans corrective : correction « sans objet » ; sans déclaration lue : dépôt « à vérifier » avec ce qu’il faut fournir', () => {
-  const cfg = { annee2024: { avis: { impot: 2796 }, sources: ['Avis 2025 sur revenus 2024.pdf'], cases2042: { source: 'Declaration 2024.pdf', cases: { '1GB': 1 } } } };
+  const cfg = { annee2024: { avis: { impot: 3057 }, sources: ['Avis 2025 sur revenus 2024.pdf'], cases2042: { source: 'Declaration 2024.pdf', cases: { '1GB': 1 } } } };
   const r = etapesPerso({ an: 2024, cfg, e: { ...etat, anneeCloturee: 2025 }, auj: '2026-12-14' });
   assert.equal(r.find((x) => x.id === 'rectification').etat, 'sans objet');
-  const sans = etapesPerso({ an: 2024, cfg: { annee2024: { avis: { impot: 2796 } } }, e: etat, auj: '2026-12-14' });
+  const sans = etapesPerso({ an: 2024, cfg: { annee2024: { avis: { impot: 3057 } } }, e: etat, auj: '2026-12-14' });
   const d = sans.find((x) => x.id === 'depot');
   assert.equal(d.etat, 'à vérifier');
   assert.match(d.source, /à fournir/);

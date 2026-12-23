@@ -42,7 +42,7 @@ testD('D78 tableau BRED rectificatif : modifié le 09/01/2026, 1re échéance le
   assert.equal(p.numero, '06146137');
   assert.equal(p.modifie, '2026-01');
   const d = p.echeances[0];
-  assert.deepEqual([d.mois, d.centimes, d.interets, d.assurance], ['2026-12', 162716, 18867, 0]);
+  assert.deepEqual([d.mois, d.centimes, d.interets, d.assurance], ['2026-12', 175822, 18867, 0]);
   // D82 : tableau daté du 05/11/2025 (avant la modification du 09/01/2026) : pause de décembre 2025 à novembre 2026 (12 mois)
   assert.deepEqual(p.suspendus, ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
 });
@@ -72,7 +72,7 @@ testD('D84 : intérêts 2025 du prêt de Montévrain : tableau de 2022 de janvie
     { fichier: 'x/2022-07-07 - Tableau amortissement prêt LCL (studio + F2) - Montévrain.pdf', ...a },
     { fichier: 'x/2025-06-12 - Tableau amortissement prêt LCL (studio + F2) - report échéance - Montévrain.pdf', ...b }];
   const r = interetsAnnee(papiers, '50005188AN7X11AH', 2025);
-  // 363,85 + 362,72 + 361,59 + 360,46 + 359,32 + 358,19 (2022) + 0 + 0 + 1 071,15 + 318,82 + 317,68 + 316,54 (report)
+  // 363,85 + 362,72 + 361,59 + 360,46 + 359,32 + 358,19 (2022) + 0 + 0 + 1 071,15 + 356,81 + 355,67 + 354,53 (report)
   assert.equal(r.centimes, 430429); assert.equal(r.complet, true); assert.equal(r.sources.length, 2);
   // part du studio (clé prix d'achat 27,94 %) : 1 202,62 €
   assert.equal(Math.round(r.centimes * 27.94 / 100), 120262);

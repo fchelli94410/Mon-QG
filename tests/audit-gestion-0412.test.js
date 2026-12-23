@@ -186,7 +186,7 @@ test('M12 : info connue : 1GB ET 6DE toutes deux ; l’avance seulement par sa c
   assert.match(c2.motif, /1GB.*CSG/);
   const av = doc('perso', 'declaration', 'avance');
   assert.equal(valeurConnue(av, 2026, { annee2025: { revenus: [{ libelle: 'Avance sur commission Airbnb', montant: 120 }] } }), null);
-  assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2604 } } }).montant, 2604);
+  assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2837 } } }).montant, 2837);
 });
 
 test('M11 : etat_gestion transmet « mal_adresse » à Claude', () => {

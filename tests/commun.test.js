@@ -57,7 +57,7 @@ testVraisLmnp('une correction dans la base change l’impôt perso estimé', () 
   const b = fusion(BASE, { 'flux.lcl_montevrain_interets.annees.2026': { valeur: 4000 } });
   const apres = etatPerso(b).anEstime.connus[1].montant;
   assert.equal(avant, loyersFonciers(BASE, 2026));
-  // (4 000 - 316,54) × (68,89 % + 3,17 %) ≈ 2 627 € de frais en plus pour le F2 et le parking
+  // (4 000 - 354,53) × (68,89 % + 3,17 %) ≈ 2 627 € de frais en plus pour le F2 et le parking
   assert.equal(avant - apres, 2627, `loyers nets ${avant} -> ${apres}`);
 });
 

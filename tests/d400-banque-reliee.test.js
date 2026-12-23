@@ -49,7 +49,7 @@ test('débit relié à une charge du registre (même montant au centime) = rien 
 });
 
 test('deux débits identiques le même jour : un seul relié, l’autre listé (multiensemble, jamais une clé pour deux)', () => {
-  const r = calcul([C('2031-03-05', 3094, 'Magasin', 'achat')], [D('2031-03-18', 30.94, 'CB MAGASIN'), D('2031-03-18', 30.94, 'CB MAGASIN')]);
+  const r = calcul([C('2031-03-05', 2972, 'Magasin', 'achat')], [D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-18', 29.72, 'CB MAGASIN')]);
   assert.equal(r.banqueNonReliee.lignes.length, 1);
 });
 
@@ -129,7 +129,7 @@ test('relecture MOYEN 2 : charge d’un mois pas encore compté (après le derni
 });
 
 test('relecture MOYEN 3 : un même débit pris par deux lignes n’est compté qu’une fois (son jumeau reste listé)', () => {
-  const r = calcul([C('2031-03-05', 3094, 'Magasin', 'achat'), C('2031-03-05', 3094, 'Magasin', 'achat')], [D('2031-03-18', 30.94, 'CB MAGASIN'), D('2031-03-18', 30.94, 'CB MAGASIN'), D('2031-03-19', 99, 'VIR GESTION')]);
+  const r = calcul([C('2031-03-05', 2972, 'Magasin', 'achat'), C('2031-03-05', 2972, 'Magasin', 'achat')], [D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-18', 29.72, 'CB MAGASIN'), D('2031-03-19', 99, 'VIR GESTION')]);
   const n = r.banqueReliee.reduce((a, [, k]) => a + k, 0);
   assert.ok(n <= 2, 'au plus un compte par débit lu');
   assert.ok(r.banqueNonReliee.lignes.some((x) => x.montant === 9900));

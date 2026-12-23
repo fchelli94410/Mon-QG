@@ -4,11 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { casesPreparees } from '../api/_perso.js';
 
-const ANNEE = { pinel: 4340, comptesEtranger: [{ nom: 'Banque X', aDeclarer: true }, { nom: 'Y', aDeclarer: false }] };
+const ANNEE = { pinel: 4002, comptesEtranger: [{ nom: 'Banque X', aDeclarer: true }, { nom: 'Y', aDeclarer: false }] };
 
 test('sans liasse LMNP ni chiffre fourni : tout ce qui est lu est posé, le reste est « manquant »', () => {
   const p = casesPreparees({ an: 2026, annee: ANNEE, lmnp: null });
-  assert.equal(p.cases['7JW'], 4340); assert.equal(p.cases['8UU'], true);
+  assert.equal(p.cases['7JW'], 4002); assert.equal(p.cases['8UU'], true);
   assert.ok(!('4BA' in p.cases), 'revenus fonciers jamais estimés');
   for (const k of ['4BA', '1GB', 'DSEC', 'DSAE', '5NA', '5GA-5GJ', '2TR', '6DE', '8HW']) assert.ok(p.manquants.some((m) => m.case === k), k);
   assert.ok(!('1GB' in p.cases), 'jamais de chiffre deviné');
@@ -49,8 +49,8 @@ test('gérance (toutes les sociétés) : tout à 0 = 1GB 0 tiré des comptes ; s
 });
 
 test('1AP (chômage) lu dans les réglages ; année pas finie = provisoire, close = définitive', () => {
-  const p = casesPreparees({ an: 2026, annee: { allocation: { libelle: 'Allocation versée le 23/03/2026', montant: 4787 } }, aujourdhui: '2026-12-08' });
-  assert.equal(p.cases['1AP'], 4787); assert.match(p.sources['1AP'], /23\/03\/2026/);
+  const p = casesPreparees({ an: 2026, annee: { allocation: { libelle: 'Allocation versée le 23/03/2026', montant: 4554 } }, aujourdhui: '2026-12-08' });
+  assert.equal(p.cases['1AP'], 4554); assert.match(p.sources['1AP'], /23\/03\/2026/);
   assert.equal(p.provisoire, '2026-12-08');
   assert.equal(casesPreparees({ an: 2026, annee: {}, aujourdhui: '2027-01-02' }).provisoire, null);
 });

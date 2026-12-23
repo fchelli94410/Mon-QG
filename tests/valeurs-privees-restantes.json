@@ -112,7 +112,7 @@
    "montant entier": 1
   },
   "tests/audit-calculs-0412.test.js": {
-   "montant entier": 2
+   "montant entier": 3
   },
   "tests/audit-calculs-2-0412.test.js": {
    "montant entier": 1
@@ -124,10 +124,13 @@
    "montant": 4
   },
   "tests/commun.test.js": {
-   "montant": 1
+   "montant": 2
+  },
+  "tests/comparaison-2025.test.js": {
+   "montant entier": 1
   },
   "tests/comparer-cases.test.js": {
-   "montant entier": 2
+   "montant entier": 3
   },
   "tests/compta-bilan-societe.test.js": {
    "montant": 2,
@@ -142,6 +145,9 @@
   },
   "tests/config-sans-montant.test.js": {
    "nom": 4
+  },
+  "tests/config.test.js": {
+   "montant entier": 1
   },
   "tests/controles.test.js": {
    "montant entier": 1
@@ -158,6 +164,9 @@
    "montant entier": 1
   },
   "tests/declaration-controles.test.js": {
+   "montant entier": 1
+  },
+  "tests/dri3916.test.js": {
    "montant entier": 1
   },
   "tests/ecarts-2025.test.js": {
@@ -208,6 +217,9 @@
   },
   "tests/plan-b.test.js": {
    "montant entier": 1
+  },
+  "tests/pret-papier.test.js": {
+   "montant": 2
   },
   "tests/recoupements-lmnp.test.js": {
    "montant entier": 2

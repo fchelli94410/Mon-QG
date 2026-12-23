@@ -157,7 +157,7 @@ const FICHIERS_COMPTA = ['api/_lmnp.js', 'api/_gestion.js', 'api/_commun.js', 'a
 const sansCommentaires = (s) => s.split('\n').map((l) => (/^\s*\/\//.test(l) ? '' : l.replace(/\s\/\/ .*$/, ''))).join('\n');
 test('aucun nom de bien ni montant de Franck écrit en dur dans le code des comptes', () => {
   const noms = LMNP.biens.filter((b) => b.type === 'bien').map((b) => b.nomCourt);
-  const montants = ['1032', '28765', '4340', '1084,64', '1 084,64'];
+  const montants = ['1032', '27655', '4340', '1084,64', '1 084,64'];
   for (const f of FICHIERS_COMPTA) {
     const code = sansCommentaires(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
     for (const n of noms) assert.ok(!code.includes(`'${n}'`) && !code.includes(`"${n}"`), `${f} : nom de bien « ${n} » écrit en dur (le mettre dans config/)`);

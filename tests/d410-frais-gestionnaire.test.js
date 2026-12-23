@@ -12,7 +12,7 @@ const RE = /concz/i;
 const credit = (date, euros, libelle, compte = 'CPT') => ({ date, montant: euros, sens: 'credit', libelle, compte });
 const debit = (date, euros, libelle, extra = {}) => ({ date, montant: euros, sens: 'debit', libelle, compte: 'CPT', ...extra });
 const RELEVES = {
-  versements: [{ id: 'concz|2031-01', payeur: 'concz', du: '2031-02-01', au: '2031-02-10', centimes: 100274 },
+  versements: [{ id: 'concz|2031-01', payeur: 'concz', du: '2031-02-01', au: '2031-02-10', centimes: 95801 },
     { id: 'concz|2031-02', payeur: 'concz', du: '2031-03-01', au: '2031-03-10', centimes: 46080 }],
   lignes: [{ payeur: 'concz', bien: 'A', mois: '2031-01', loyer: 180015, retenues: 84214, versement: 'concz|2031-01', fichier: 'rapport janvier.pdf' },
     { payeur: 'concz', bien: 'A', mois: '2031-02', loyer: 66903, retenues: 20823, versement: 'concz|2031-02', fichier: 'rapport février.pdf' }],
@@ -21,7 +21,7 @@ const RELEVES = {
 const charge = (date, euros, objet) => ({ date, montant: euros, deductible: euros, fournisseur: 'Concz', objet, justificatif: 'Rangé (facture)', categorie: 'Gestion', traitement: 'Charge' });
 const RECETTES = [{ date: '2031-01', montant: 180015, compte: true, source: 'Concz', objet: 'encaissé janvier' }, { date: '2031-02', montant: 66903, compte: true, source: 'Concz', objet: 'encaissé février' }];
 const CHARGES = [charge('2031-01', 84215, 'Frais Concz janvier 2031 (facture FAC-1)'), charge('2031-02', 21303, 'Frais Concz février 2031 (facture F-2)')];
-const ENTREES = [credit('2031-02-03', 1002.73, 'VIR RECU DE: S.A.S. CONCZ VERSEMENT JANVIER'), credit('2031-03-12', 185.02, 'VIR INST DE: S.A.S. CONCZ'), credit('2031-03-12', 284.74, 'VIR INST DE: S.A.S. CONCZ')];
+const ENTREES = [credit('2031-02-03', 958.00, 'VIR RECU DE: S.A.S. CONCZ VERSEMENT JANVIER'), credit('2031-03-12', 185.02, 'VIR INST DE: S.A.S. CONCZ'), credit('2031-03-12', 284.74, 'VIR INST DE: S.A.S. CONCZ')];
 const DIRECTS = [
   debit('2031-02-17', 842.15, 'VIR EUROPEEN EMIS / POUR: Concz / MOTIF: janv31', { statut: 'justifié', justif: '112-A/3 - Factures/Concz 2031/2031-01 - Facture FAC-1 (janvier).pdf' }),
   debit('2031-01-19', 682.30, 'VIR EUROPEEN EMIS / POUR: Concz / MOTIF: dec30', { statut: 'justifié', justif: '116-Compta/LMNP30/A/2030-12-30 - Concz - Facture décembre.pdf' })

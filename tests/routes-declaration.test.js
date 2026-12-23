@@ -92,7 +92,7 @@ testVraisPerso('routes avec OneDrive et mémoire simulés : déficits faux signa
 
   assert.equal((await json('saisie', '&decl=perso')).j.saisie, null, 'rien de relu : mémoire vide ({}) = pas de saisie');
   // cases cochées (true) envoyées comme l'écran : 1 (champ texte)
-  const cases = { ...Object.fromEntries(Object.entries(PERSO.annee2025.cases2042.cases).map(([k, v]) => [k, v === true ? 1 : v])), '1GB': 28675 };
+  const cases = { ...Object.fromEntries(Object.entries(PERSO.annee2025.cases2042.cases).map(([k, v]) => [k, v === true ? 1 : v])), '1GB': 27565 };
   const s = await json('saisie', '', { method: 'POST', body: { decl: 'perso', cases } });
   assert.equal(s.code, 200, JSON.stringify(s.j));
   assert.equal(s.j.comparaison.ok, false);

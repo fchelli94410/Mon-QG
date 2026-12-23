@@ -5,19 +5,19 @@ import assert from 'node:assert/strict';
 import { impotPerso } from '../api/_compta_impot_perso.js';
 
 const P = {
-  annee2024: { avis: { impot: 2796, prelevementsSociaux: 413 }, sources: ['Impôts/2025 - Avis impot 2025 sur revenus 2024.pdf'] },
-  annee2025: { avis: { impot: 1203 }, pinel: 4340, sources: ['Impôts/Déclarations et avis IR/2026-06-03 - Declaration revenus 2025.pdf', 'Impôts/Déclarations et avis IR/2026 - Avis impot 2026 sur revenus 2025.pdf'],
-    cases2042: { corrective: { source: 'Déclaration corrective en ligne (le 30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4340, '5GE': 13408 } } } },
+  annee2024: { avis: { impot: 3057, prelevementsSociaux: 413 }, sources: ['Impôts/2025 - Avis impot 2025 sur revenus 2024.pdf'] },
+  annee2025: { avis: { impot: 1143 }, pinel: 4002, sources: ['Impôts/Déclarations et avis IR/2026-06-03 - Declaration revenus 2025.pdf', 'Impôts/Déclarations et avis IR/2026 - Avis impot 2026 sur revenus 2025.pdf'],
+    cases2042: { corrective: { source: 'Déclaration corrective en ligne (le 30/11/2026)', lueLe: '2026-12-08', cases: { '7JW': 4002, '5GE': 13408 } } } },
   annee2026: {}
 };
 const etat = { annee: 2026, anneeCloturee: 2025,
-  anClos: { controleOk: true, rejoue: { impot: 1203 }, rejoueAvecPinel: { impot: 0 } },
+  anClos: { controleOk: true, rejoue: { impot: 1143 }, rejoueAvecPinel: { impot: 0 } },
   anEstime: { sansSalaire: { totalAPayer: 865, impotFinal: 0, impotCapitaux: 0, prelevementsSociaux: 865, revenuImposable: 10688 }, aCompleter: ['Revenus financiers 2026 : à compléter, comptés 0 € dans l’estimation.'], conseil: 'Ne pas te rémunérer en 2026 : à faire confirmer.' } };
 
 test('année close : impôt lu sur l\'avis, source = le fichier de l\'avis', () => {
   const r = impotPerso({ an: 2024, perso: P, etat });
   assert.equal(r.statut, 'lu');
-  assert.equal(r.montant, 2796);
+  assert.equal(r.montant, 3057);
   assert.deepEqual(r.ps, { statut: 'lu', montant: 413 }, 'prélèvements sociaux lus sur l’avis, à part');
   assert.match(r.source, /Avis impot 2025 sur revenus 2024/);
   assert.deepEqual(r.aVerifier, []);
@@ -26,7 +26,7 @@ test('année close : impôt lu sur l\'avis, source = le fichier de l\'avis', () 
 test('année close avec déclaration corrective : avis corrigé attendu, recalcul dit à part, chiffre lu gardé', () => {
   const r = impotPerso({ an: 2025, perso: P, etat });
   assert.equal(r.statut, 'lu');
-  assert.equal(r.montant, 1203);
+  assert.equal(r.montant, 1143);
   assert.ok(r.aVerifier.some((x) => /avis corrigé/i.test(x.texte) && /30\/11\/2026/.test(x.detail)));
   assert.equal(r.corrige && r.corrige.montant, 0, 'recalcul repris de etatPerso().anClos.rejoueAvecPinel (D72), pas recalculé');
   assert.equal(r.ps.statut, 'aVerifier', 'prélèvements sociaux 2025 pas recopiés de l’avis : à vérifier, jamais deviné');

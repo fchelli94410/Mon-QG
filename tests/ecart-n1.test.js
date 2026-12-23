@@ -12,24 +12,24 @@ import { donnee, testDonnees } from './donnees-lues.js';
 import { testVraisSocietes } from './aide-reglages-prives.js';
 const testD = testDonnees('chelsy-fec-2024.txt');
 
-const N1 = { Loyer: 9588, 'Sous-traitance': 13500, Honoraires: 2224, Fournitures: 300 };
+const N1 = { Loyer: 8746, 'Sous-traitance': 13500, Honoraires: 2094, Fournitures: 300 };
 const EXPL = /** @type {any} */ (COMMUN).ecartsExpliques;
 const fecLMNP = (lignes) => balanceVersComptes(lignes.map(([num, solde]) => ({ num, lib: num, ouverture: 0, solde })));
 const BL = { 218: 1200000, 242: 300000, 244: 80000, 254: 400000, 294: 150000, 232: 1200000 };
 
 test('seuil unique lu dans la configuration (20 % et 500 €)', () => {
   assert.deepEqual({ pourcent: SEUILS.pourcent, euros: SEUILS.euros }, { pourcent: 0.2, euros: 500 });
-  assert.equal(ecartNotable(13285, 12000), false, '+1 285 € mais +10,7 %');
+  assert.equal(ecartNotable(13285, 11310), false, '+1 975 € mais +17,5 %');
   assert.equal(ecartNotable(13285, 11000), true);
   assert.equal(ecartNotable(600, 300), false, '+100 % mais 300 €');
 });
 
 test('poste doublé : détecté (+100 %)', () => {
-  const a = comparerAnnees({ ...N1, Loyer: 19176 }, N1, []);
+  const a = comparerAnnees({ ...N1, Loyer: 17492 }, N1, []);
   assert.equal(a.length, 1);
-  assert.deepEqual(a[0], { poste: 'Loyer', n: 19176, n1: 9588, ecart: 9588, pct: 100, type: 'ecart' });
+  assert.deepEqual(a[0], { poste: 'Loyer', n: 17492, n1: 8746, ecart: 8746, pct: 100, type: 'ecart' });
   // une même ligne saisie deux fois dans une liste : les deux s'additionnent, donc le doublon se voit
-  assert.equal(comparerAnnees([{ libelle: 'Loyer', montant: 9588 }, { libelle: 'Loyer', montant: 9588 }], [{ libelle: 'Loyer', montant: 9588 }], [])[0].type, 'ecart');
+  assert.equal(comparerAnnees([{ libelle: 'Loyer', montant: 8746 }, { libelle: 'Loyer', montant: 8746 }], [{ libelle: 'Loyer', montant: 8746 }], [])[0].type, 'ecart');
 });
 
 test('poste disparu : détecté', () => {

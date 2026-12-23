@@ -133,8 +133,8 @@ test('lettrage : encaissement sans facture du client → « à prouver », jamai
 });
 
 test('lettrage : facture d’une année d’avant lettrée seulement pour son TTC exact, sous le solde client du 1er janvier', () => {
-  const f267 = { numero: '267', date: '2025-05-10', ht: 312700, tva: 64900, ttc: 389400, nom: '2025-05-10 - Fact 267 - FCI.pdf', texte: 'facture 267 up my factory' };
-  const enc = [{ date: '2026-02-03', libelle: 'Virement Vir Inst de Up My Factory', montant: 3894, debit: '512001', credit: '411' }];
+  const f267 = { numero: '267', date: '2025-05-10', ht: 312500, tva: 62500, ttc: 375000, nom: '2025-05-10 - Fact 267 - FCI.pdf', texte: 'facture 267 up my factory' };
+  const enc = [{ date: '2026-02-03', libelle: 'Virement Vir Inst de Up My Factory', montant: 3750, debit: '512001', credit: '411' }];
   const r = ecrituresVentes({ factures: [], anterieures: [f267], encaissements: enc, an: 2026, comptes: COMPTES, cfg: VCFG, ouverture: 588800 });
   assert.equal(r.lettrage.length, 1);
   assert.equal(r.chiffreAffaires, 0); // CA déjà compté l'année de la facture

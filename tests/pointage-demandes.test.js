@@ -64,8 +64,8 @@ import { avecConsigneChiffres } from '../api/_outils_notes.js';
 const avance = { id: 'avance', mots: /avance/i, connu: { cle: 'avis.avance', mot: 'avance', libelle: 'Avance de janvier', decalage: -1 } };
 
 test('avance de janvier : lue sur l’avis des revenus de l’année d’avant (2026 ← avis 2025), 2025 reste à chercher', () => {
-  const p = { annee2025: { avis: { avance: 2604 } } };
-  assert.equal(valeurConnue(avance, 2026, p).montant, 2604);
+  const p = { annee2025: { avis: { avance: 2837 } } };
+  assert.equal(valeurConnue(avance, 2026, p).montant, 2837);
   assert.equal(valeurConnue(avance, 2025, p), null);
 });
 
