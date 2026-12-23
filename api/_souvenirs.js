@@ -16,7 +16,7 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 // 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
 // CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
-import { waitUntil } from '@vercel/functions';
+import { waitUntil } from '@vercel/functions'; import { dossierOrdinaire, envoyeGarde, regleTexte, sansVieuxTexte } from './_mails_texte.js';
 import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
 import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier }; import { PRENOM } from './_config.js'; const ANCIEN_CHAMP = String(PRENOM || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // 08/12 (IND1) : dit par l'utilisateur = « utilisateur » ; anciens échanges sous son prénom
 
@@ -55,7 +55,7 @@ import { fichiersDesAnnees, filtreAnnees, FENETRE_ANS, viderFichiers, noterFichi
 export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
   const parId = new Map();
-  for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...x, maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
+  for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...sansVieuxTexte(x), maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
   const l = [...parId.values()]; let ecrites = 0; const notes = []; // D204 : lignes « fichier: » vraiment écrites, notées pour la liste gardée (api/_fichiers_annees.js)
   // une écriture par jeu de colonnes : une colonne absente (refs, fiche_id) n'est jamais écrasée
   const groupes = {};
@@ -232,10 +232,10 @@ export function ligneMail(m, dossiers = {}) {
     source: envoye ? 'mail_envoye' : pub ? 'mail_pub' : 'mail_recu',
     titre: coupe(m.subject || '(sans objet)', 300),
     personnes: coupe([adr(m.from), ...(m.toRecipients || []).map(adr), ...(m.ccRecipients || []).map(adr)].filter(Boolean).join(', '), 1000),
-    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : vieux ? 500 : 3500),
+    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : vieux && !envoyeGarde(envoye ? 'mail_envoye' : '', date) ? 500 : 3500),
     quand: (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || null,
     lien: m.webLink || null,
-    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}) }
+    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}), ...(pub || !(+new Date(date) < +new Date(regleTexte().limite)) || dossierOrdinaire(m.parentFolderId, dossiers, DOSSIERS_CONNUS) ? {} : { garder_texte: true }) }
   };
 }
 async function graph(at, url, headers = {}) {

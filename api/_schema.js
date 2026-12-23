@@ -43,7 +43,8 @@ export const tacheColonne = ({ table, colonne, sql }) => ({
 // Fonctions de la base (rpc/…) et leurs paramètres, dans l'ordre alphabétique ('' = paramètre sans nom).
 export const FONCTIONS = {
   qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'],
-  qg_immutable_unaccent: [''], qg_enregistrer_discussion: ['j'], qg_compte: [], qg_definitions: []
+  qg_immutable_unaccent: [''], qg_enregistrer_discussion: ['j'], qg_compte: [], qg_definitions: [],
+  qg_alleger_mails: ['ecrire', 'envoyes_depuis', 'ids', 'limite']
 };
 
 // Lit le vrai schéma : la description OpenAPI que la base publie (tables, colonnes, fonctions et paramètres).
