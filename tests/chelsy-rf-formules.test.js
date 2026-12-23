@@ -77,3 +77,20 @@ test('rf-formules-8 : champs de la case gardés (imprime, comptes, repris_depose
   assert.deepEqual(r['2033-B|352'].comptes, ['x']); assert.deepEqual(r['2033-B|352'].repris_depose, { euros: 0 });
   assert.ok(!('2033-B|372' in r));
 });
+
+test('rf-formules-9 : chaque case du cadre B de la 2033-B est classée (imprimé 2033-SD 2026) et le classement suit les formules', () => {
+  const req = createRequire(import.meta.url);
+  const CL = Object.fromEntries(Object.entries(req('../config/liasse-dependances.json').resultat_fiscal_classement).filter(([k]) => !k.startsWith('_')));
+  const cadreB = req('../config/liasse-cases.json').cases.filter((/** @type {any} */ x) => x.formulaire === '2033-B' && x.cadre.startsWith('B')).map((/** @type {any} */ x) => `2033-B|${x.case}`);
+  for (const id of cadreB) assert.ok(id in CL, `${id} non classée`);
+  for (const id of Object.keys(CL)) assert.ok(cadreB.includes(id), `${id} classée mais absente du cadre B`);
+  const plus = RF['2033-B|352'].plus, moins = RF['2033-B|352'].moins;
+  for (const [id, cl] of Object.entries(CL)) {
+    if (cl === 'reintegration') assert.ok(plus.includes(id), id);
+    else if (cl === 'deduction') assert.ok(moins.includes(id), id);
+    else if (cl === 'sortie') assert.ok(id in RF, id);
+    else if (cl === 'imputation') assert.ok(RF['2033-B|370'].moins.includes(id) || RF['2033-B|372'].moins.includes(id), id);
+    else { assert.match(cl, /^dont 2033-B\|\d+$/, id); assert.ok(!ENTREES.includes(id), `${id} détail compté à part`); assert.ok(cl.slice(5) in CL, id); }
+  }
+  for (const id of [...plus, ...moins]) assert.ok(['reintegration', 'deduction', 'sortie'].includes(CL[id]) || id === '2033-B|310', id);
+});

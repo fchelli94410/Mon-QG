@@ -349,7 +349,7 @@
     "2033-A|176"
   ],
   "resultat_fiscal": {
-    "_source": "Lot chelsy-rf-formules (23/12/2026) : résultat fiscal du 2033-B cadre B calculé par l'appli, dans cet ordre. « signe » positif = max(0, somme), negatif = max(0, −somme). Réintégrations et déductions : blocs « RÉINTÉGRATIONS » / « DÉDUCTIONS » de l'imprimé 2033-B-SD ; notice 2033-NOT-SD (impots.gouv.fr, formulaires 2033-sd 2026, 2033-sd_5395.pdf) : 997 à déduire, 998 et 999 à réintégrer, 251 réintégrée (CGI 239 sexies), 249 et 247/248 = détails (« dont ») non comptés, 342 = total des exonérations (détails 986…181 non comptés) ; 346 (créance de report en arrière) et 655-649, 990 (déductions exceptionnelles) = « dont » de 350 « divers à déduire » (notice : cités sous la ligne 350 ; formule 692/693 : « − 350 » puis « + 655 … 990 »), non comptés à part (relecture du code 1) ; 352/354 avant imputation des déficits, 370 = 352 − 360 (déficits antérieurs imputés), 372 = 354 − 356 (déficit reporté en arrière). Une entrée null ou non calculée = case null, jamais 0.",
+    "_source": "Lot chelsy-rf-formules (23/12/2026) : résultat fiscal du 2033-B cadre B calculé par l'appli, dans cet ordre. « signe » positif = max(0, somme), negatif = max(0, −somme). Classement de chaque case : resultat_fiscal_classement (imprimé 2033-SD 2026 lu à l'image). Réintégrations et déductions : blocs « RÉINTÉGRATIONS » / « DÉDUCTIONS » de l'imprimé 2033-B-SD ; notice 2033-NOT-SD (impots.gouv.fr, formulaires 2033-sd 2026, 2033-sd_5395.pdf) : 997 à déduire, 998 et 999 à réintégrer, 251 réintégrée (CGI 239 sexies), 249 et 247/248 = détails (« dont ») non comptés, 342 = total des exonérations (détails 986…181 non comptés) ; 346 (créance de report en arrière) et 655-649, 990 (déductions exceptionnelles) = « dont » de 350 « divers à déduire » (notice : cités sous la ligne 350 ; formule 692/693 : « − 350 » puis « + 655 … 990 »), non comptés à part (relecture du code 1) ; 352/354 avant imputation des déficits, 370 = 352 − 360 (déficits antérieurs imputés), 372 = 354 − 356 (déficit reporté en arrière). Une entrée null ou non calculée = case null, jamais 0.",
     "2033-B|312": {
       "signe": "positif",
       "plus": [
@@ -418,5 +418,50 @@
         "2033-B|356"
       ]
     }
+  },
+  "resultat_fiscal_classement": {
+    "_source": "Lot chelsy-rf-formules : classement de CHAQUE case du cadre B du 2033-B d'après l'imprimé 2033-SD 2026 lu à l'image (refaire-zero/imprimes-2026/, page 2, cadre « B – RÉSULTAT FISCAL ») : « sortie » = calculée ici ; « reintegration » / « deduction » = entrée de 352/354 ; « dont <case> » = détail imprimé dans le bloc d'une autre case, jamais compté à part (247, 248 dans « Divers » 330 ; 249 entre parenthèses de 251 ; grille des exonérations 986…993, 344, 345 totalisée en 342 ; « Dont divers » 346, 655…649, 990 sous 350) ; « imputation » = 356 (déficit reporté en arrière, ôté de 354 → 372) et 360 (déficits antérieurs imputés, ôtés de 352 → 370). Un test échoue si une case du cadre B n'est pas classée.",
+    "2033-B|312": "sortie",
+    "2033-B|314": "sortie",
+    "2033-B|352": "sortie",
+    "2033-B|354": "sortie",
+    "2033-B|370": "sortie",
+    "2033-B|372": "sortie",
+    "2033-B|316": "reintegration",
+    "2033-B|318": "reintegration",
+    "2033-B|322": "reintegration",
+    "2033-B|324": "reintegration",
+    "2033-B|330": "reintegration",
+    "2033-B|251": "reintegration",
+    "2033-B|998": "reintegration",
+    "2033-B|999": "reintegration",
+    "2033-B|997": "deduction",
+    "2033-B|342": "deduction",
+    "2033-B|350": "deduction",
+    "2033-B|247": "dont 2033-B|330",
+    "2033-B|248": "dont 2033-B|330",
+    "2033-B|249": "dont 2033-B|251",
+    "2033-B|987": "dont 2033-B|342",
+    "2033-B|986": "dont 2033-B|342",
+    "2033-B|989": "dont 2033-B|342",
+    "2033-B|127": "dont 2033-B|342",
+    "2033-B|138": "dont 2033-B|342",
+    "2033-B|991": "dont 2033-B|342",
+    "2033-B|181": "dont 2033-B|342",
+    "2033-B|345": "dont 2033-B|342",
+    "2033-B|344": "dont 2033-B|342",
+    "2033-B|992": "dont 2033-B|342",
+    "2033-B|993": "dont 2033-B|342",
+    "2033-B|346": "dont 2033-B|350",
+    "2033-B|655": "dont 2033-B|350",
+    "2033-B|643": "dont 2033-B|350",
+    "2033-B|645": "dont 2033-B|350",
+    "2033-B|647": "dont 2033-B|350",
+    "2033-B|648": "dont 2033-B|350",
+    "2033-B|641": "dont 2033-B|350",
+    "2033-B|990": "dont 2033-B|350",
+    "2033-B|649": "dont 2033-B|350",
+    "2033-B|356": "imputation",
+    "2033-B|360": "imputation"
   }
 }
