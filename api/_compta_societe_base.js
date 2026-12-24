@@ -8,7 +8,7 @@
 // 2. inventaire refait depuis le grand livre rangé (s'il est réglé), puis classement et TVA. Ouverture, journal, forme du FEC et liasse
 //    suivent par leurs opérations. Aucun document lu. Réponse en nombres, codes et noms de jeux seulement (journal public).
 import { createRequire } from 'node:module';
-import { creerFaits, stockageQgEtat } from './_faits.js';
+import { creerFaits, prefixeJeu, stockageQgEtat } from './_faits.js';
 import { depotSupabase } from './_pieces.js';
 import { porteEcriture } from './_porte.js';
 import { comptesDe } from './_compta_journal.js';
@@ -133,7 +133,7 @@ export async function trierAbsents(E, an, absents, faits, lireCle, d = {}) {
     traces.push(la && la.valeur, ouv);
   }
   const texte = JSON.stringify(traces);
-  const neuf = await Promise.all(absents.map(async (x) => possible(x) && !texte.includes(`jeu:${x.nom}:${x.an}:`) && !(await faits.jeuEnBase(x.nom, x.an))));
+  const neuf = await Promise.all(absents.map(async (x) => possible(x) && !texte.includes(prefixeJeu(x.nom, x.an)) && !(await faits.jeuEnBase(x.nom, x.an))));
   return { neufs: absents.filter((_, i) => neuf[i]).map(mot), refuses: absents.filter((_, i) => !neuf[i]).map(mot) };
 }
 
