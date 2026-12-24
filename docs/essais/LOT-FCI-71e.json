@@ -1,6 +1,6 @@
 {
  "lot": "FCI-71e",
- "code": "6b40830c1d3ac20ba0ec85bbd5bd19447da8aefd",
+ "code": "45aaa64f2a38425449f196ec06ac17b8688406bc",
  "cas": [
   {
    "cas": "Compte de l'appli en correspondance, sans reprise ni alternatives, dont le compte du grand livre a un libellé (vrai cas : FCI 411000, 401000, 627100, 767100 ; Chelsy 627800, 613200).",
@@ -10,7 +10,7 @@
   {
    "cas": "Compte de l'appli repris d'un compte du FEC N-1 (reprise) et aussi en correspondance (vrai cas Chelsy : 401000 ← 401 et → 40 ; 518800 ← 518000 et → 518000).",
    "conforme": true,
-   "resultat": "Base réelle : Chelsy 401000 (reprise 401, correspondance 40) et 518800 (reprise et correspondance 518000) ; tests/fci-71e-renumerotes.test.js cas 2 et 10 : FEC N-1 d'abord"
+   "resultat": "Base réelle : Chelsy 401000 (reprise 401, correspondance 40) et 518800 (reprise et correspondance 518000) ; tests/fci-71e-renumerotes.test.js cas 2 et 10 : FEC N-1 d'abord ; reprise sans correspondance et une seule reprise lue sur deux testées (relecture 1)"
   },
   {
    "cas": "Compte de l'appli qui a des alternatives (vrai cas Chelsy : 512200, 455000, 455001, 455002).",
@@ -40,7 +40,7 @@
   {
    "cas": "Location meublée (LMNP) : la branche n'a ni grand livre ni ces tables.",
    "conforme": true,
-   "resultat": "tests/fci-71e-renumerotes.test.js cas 7 et 8 : sans grand livre ni FEC N-1 libellé = à vérifier comme avant"
+   "resultat": "tests/compta-lmnp-fec-controle.test.js renforcé (FEC N-1 avec libellé sous le même numéro : jamais emprunté, échoue sur la version d'avant la correction) ; tests/fci-71e-renumerotes.test.js « relecture 1 » : reprise sous le même numéro jamais source de libellé"
   },
   {
    "cas": "Deux comptes de l'appli qui renvoient au même compte du cabinet, ou compte du cabinet aussi employé tel quel dans le journal de l'appli (ex. 627500 et 627800 → 627500).",
