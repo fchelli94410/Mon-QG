@@ -1,0 +1,159 @@
+{
+ "lot": "A77v",
+ "demande": [
+  "Action 77, validation commune des journaux, premier morceau (ordre du coordinateur du 24/12 à 0 h 59 : « Commence par la validation commune des journaux (valider, geler, écriture de correction), écrite une seule fois pour LMNP, FCI et Chelsy » ; « essaie tous les cas réels de 2025 (journal déjà en base) […] coupe en petits morceaux »). Liste : /mnt/project-files/refaire-zero/preparation/action-77-liste.md, lignes e1 à e5.",
+  "V1 (ce lot) : un module neuf de fonctions pures, compta/faits/validation.js, commun aux trois entités, qui compare un journal validé et un journal recalculé écriture par écriture (identité = « source ») et classe chaque écriture : identique ; preuve seule (statut, raison, preuve ou lettrage d'une ligne changés : permis après validation) ; descriptif (libellé, pièce, date de pièce, libellé de journal, nom de tiers ou origine changés) ; comptable (journal, date, ou lignes : compte, tiers, débit, crédit, comparées sans tenir compte de leur ordre) ; nouvelle ; disparue. Le numéro (num) n'est jamais comparé. Il rend des listes de sources et des nombres, jamais un montant. Un champ absent vaut null (aux, auxLib, lettrage, preuve, raison, statut, lib, piece, pieceDate, journalLib, origine) ; un objet (preuve) est comparé sans dépendre de l'ordre de ses clés. « Preuve seule » est le seul changement permis après validation ; « descriptif » ne l'est pas (champs du FEC d'un enregistrement définitif, LPF art. A47 A-1) : il est listé à part pour que V2 décide. corrections_requises = nombre de comptables + descriptifs + nouvelles + disparues (tout sauf identique et preuve seule).",
+  "Aucune écriture, aucun montant, aucune clé en base ne change : rien n'est branché. La règle comptable (date et journal des corrections, gel du numéro, verrou de l'exercice) est le lot suivant V2, avec son texte officiel et l'avis d'un expert-comptable ; le branchement par entité est V3."
+ ],
+ "existant": "Vérifié sur origin/recette 0c0d73d1. Rien n'existe pour la validation : statut « brouillon » et raison validation-dans-un-autre-lot (compta/preuves/journal-lmnp.js), aucun champ de validation (grep « valid » dans compta/faits et compta/preuves : seul le ValidDate vide du brouillard dans api/_fec.js:111 et compta/preuves/forme-fec.js). Moteur commun compta/faits/journal.js : « Interface figée : une modification passe par le fil Chelsy » (ligne 2), donc non modifié ; il numérote par journal après tri date puis source (lignes 127-130) : un ajout daté avant renumérote les suivantes. CAS RÉELS 2025 MESURÉS EN BASE le 24/12 à 1 h (requêtes en lecture seule, comptes seulement) : journal LMNP (clé base-journal-lmnp:2025, version journal-lmnp-7) 1 747 écritures, 1 747 sources distinctes, 0 sans source ; FCI (dernier jeu journal-fci 2025) 265 écritures, 265 sources distinctes ; Chelsy (dernier jeu journal-chelsy 2025) 60 écritures, 60 sources distinctes ; aucune ne porte de champ de validation. Champs vus : écriture date, journal, lib, lignes, num, origine, piece, source (+ journalLib et pieceDate pour la LMNP) ; ligne aux, compte, credit, debit, lettrage, preuve, raison, statut (+ auxLib pour la LMNP). HISTORIQUE RÉEL : 25 jeux successifs de journal-chelsy 2025 et 25 de journal-fci 2025 ; d'un jeu au suivant, en tout : Chelsy 1 279 identiques (num exclu), 130 « preuve seule », 3 « comptable », 0 « descriptif seul », 9 nouvelles, 4 disparues ; FCI 5 642 identiques, 377 « preuve seule », 6 « comptable », 0 « descriptif seul », 41 nouvelles, 5 disparues ; renumérotations sans autre changement : Chelsy 18, FCI 45. Ces chiffres sont la référence du contrôle sur données réelles (preuve de fin). Le journal LMNP n'a qu'une version en base (clé réécrite) : pas d'historique. Formes : la jambe banque et les à-nouveaux sortent du moteur sans les clés preuve et lettrage (compta/faits/journal.js:90 et 108) ; le rangement des sociétés ajoute lettrage: null et preuve: null et retire journalLib, auxLib, pieceDate (api/_compta_journal_entite.js:59) : d'où « absent = null ». Pour les sociétés, le nom de tiers vit dans journal.auxiliaires, pas sur la ligne (compta/preuves/forme-fec.js, nomTiers) : ce module ne voit pas son changement (à traiter en V3). Les deux journaux comparés doivent avoir la même forme (rangé contre rangé) : règle pour V3.",
+ "preuve_de_fin": "Nouveau fichier tests/compta-lotA77v.test.js dans npm test, données inventées, centimes entiers : chaque cas ci-dessous vert ; aucun autre fichier de test ni de code existant changé (git diff limité au module, au test, à la fiche et à PLAN-RECONSTRUCTION) ; suite complète à 0 échec hors pannes d'environnement connues. Contrôle sur données réelles, hors dépôt, en lecture seule : un script temporaire (jamais commité, fichiers effacés après) passe les 24 paires de jeux successifs de Chelsy et de FCI dans la fonction et retrouve exactement les nombres de « existant » (identiques, preuve seule, comptable, descriptif, nouvelles, disparues) ; écart = défaut à expliquer avant relecture. Rien en base n'est écrit ni changé (module non branché).",
+ "cas_reels": [
+  {
+   "cas": "Même journal recalculé sans changement (cas réel le plus courant : 1 279 Chelsy et 5 642 FCI).",
+   "attendu": "Toutes identiques ; listes vides ; corrections_requises 0.",
+   "piege": false
+  },
+  {
+   "cas": "Une ligne passe de « à prouver » à « prouvé » avec sa preuve et sa raison retirée (cas réel : 130 Chelsy, 377 FCI).",
+   "attendu": "Classée « preuve seule », jamais « comptable » ; corrections_requises 0.",
+   "piege": false
+  },
+  {
+   "cas": "Lettrage ajouté sur une ligne 401 après coup.",
+   "attendu": "« preuve seule ».",
+   "piege": false
+  },
+  {
+   "cas": "Montant d'une ligne changé, ou compte de contrepartie changé (cas réel : 3 Chelsy, 6 FCI).",
+   "attendu": "« comptable » avec le champ nommé (lignes) ; corrections_requises compté.",
+   "piege": false
+  },
+  {
+   "cas": "Date d'écriture changée avec le libellé (cas réel Chelsy : date et libellé changés ensemble).",
+   "attendu": "« comptable » (la date l'emporte), champs date et lib nommés.",
+   "piege": true
+  },
+  {
+   "cas": "Libellé ou référence de pièce seuls changés.",
+   "attendu": "« descriptif », jamais identique ni comptable.",
+   "piege": false
+  },
+  {
+   "cas": "Écriture nouvelle (cas réel : 9 Chelsy, 41 FCI) et écriture disparue (4 Chelsy, 5 FCI).",
+   "attendu": "Listées dans nouvelles et disparues par leur source.",
+   "piege": false
+  },
+  {
+   "cas": "Ajout d'une écriture datée plus tôt qui renumérote les suivantes (cas réel : 18 Chelsy, 45 FCI renumérotées sans autre changement).",
+   "attendu": "Les renumérotées restent identiques (num jamais comparé) ; seule la nouvelle est listée.",
+   "piege": true
+  },
+  {
+   "cas": "Mêmes lignes dans un autre ordre.",
+   "attendu": "Identique.",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes identiques (même compte, même montant) dans une écriture, puis une seule.",
+   "attendu": "« comptable » (comparaison en multiensemble, pas en ensemble).",
+   "piege": true
+  },
+  {
+   "cas": "Changement de journal d'une écriture (ex. OD vers un autre code, cas de A77n à venir).",
+   "attendu": "« comptable », champ journal nommé.",
+   "piege": true
+  },
+  {
+   "cas": "Champ inconnu présent dans une écriture ou une ligne (ex. un champ ajouté par un futur lot).",
+   "attendu": "Résultat { erreur: 'champ-inconnu', champs } sans classement : jamais deviné identique ou comptable.",
+   "piege": true
+  },
+  {
+   "cas": "Source absente ou en double dans l'un des deux journaux.",
+   "attendu": "{ erreur: 'source-absente' } ou { erreur: 'source-en-double' }, rien de classé.",
+   "piege": true
+  },
+  {
+   "cas": "Montant non entier ou ligne sans compte.",
+   "attendu": "{ erreur: 'journal-illisible' }.",
+   "piege": true
+  },
+  {
+   "cas": "Journal de la LMNP (journalLib, pieceDate, auxLib présents) et journal d'une société (absents) : même fonction.",
+   "attendu": "Champs absents des deux côtés = égaux ; présent d'un seul côté = changement de son groupe (descriptif).",
+   "piege": true
+  },
+  {
+   "cas": "Champ facultatif absent d'un côté et null de l'autre (jambe banque sans preuve ni lettrage contre jambe rangée avec preuve: null, lettrage: null).",
+   "attendu": "Identique.",
+   "piege": true
+  },
+  {
+   "cas": "Objet preuve identique mais clés dans un autre ordre (relu depuis la base).",
+   "attendu": "Identique.",
+   "piege": true
+  },
+  {
+   "cas": "Même contenu sous une nouvelle source.",
+   "attendu": "Une disparue et une nouvelle, jamais appariées par le contenu.",
+   "piege": true
+  },
+  {
+   "cas": "Même source réattribuée à une autre opération (autre montant, autre date).",
+   "attendu": "« comptable », jamais identique.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture d'à-nouveaux (origine ouverture, une écriture à plusieurs lignes) dont une ligne change.",
+   "attendu": "« comptable ».",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes de même compte et même montant avec des preuves différentes, réordonnées.",
+   "attendu": "Identique (multiensemble des lignes complètes, preuve comprise).",
+   "piege": true
+  },
+  {
+   "cas": "Journaux de deux exercices différents (champ an présent des deux côtés et différent ; le contenu rangé des sociétés n'a pas de champ an : l'appelant le passe en paramètre, option an).",
+   "attendu": "{ erreur: 'exercice-different' }, rien de classé.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal illisible (pas d'objet, ecritures absent ou pas un tableau, écriture sans lignes, date absente ou pas AAAA-MM-JJ, code de journal absent, débit ou crédit absent ou non entier, compte illisible) : { erreur: 'journal-illisible' }, aucun classement partiel rendu ; un montant manquant n'est jamais lu comme 0.",
+  "service_sature": "Sans objet : fonctions pures sur deux journaux passés en paramètre ; aucune lecture réseau ni base.",
+  "donnee_absente": "Journal validé absent (null) : { erreur: 'valide-absent' } ; journal recalculé absent : { erreur: 'nouveau-absent' } ; jamais « tout identique » par défaut."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a261eb3b0a133c223 (après un premier avis « non » de a2b3e28298190f8a8 dont les 3 points MOYEN et les FAIBLE sont repris)",
+  "verdict": "pro",
+  "avis": "Les cas réels couvrent les situations mesurées (identique, preuve seule, comptable, nouvelle, disparue, renumérotation) et les pièges utiles : absent contre null, ordre des lignes et des clés, doublons de lignes, champ inconnu, source absente, en double ou réattribuée, à-nouveaux, exercice différent. Les pannes rendent une erreur sans classement partiel, et un montant manquant n'est jamais lu comme 0. Restent pour V3 le nom de tiers des sociétés, la forme identique des deux journaux et la présence de an."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Journaux 2025 des trois entités rangés en base (mesures du 24/12 ci-dessus). Ce lot ne dépend d'aucune autre étape."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Deux fichiers neufs (compta/faits/validation.js, tests/compta-lotA77v.test.js), plus la fiche et une ligne d'avancement de docs/PLAN-RECONSTRUCTION.md. Fil « Finir déficits » prévenu le 24/12 à 1 h 15 (il touche journal-prets.js, journal-lmnp.js, api/_compta_journal_lmnp.js) : aucun recouvrement. Moteur commun non touché."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucun accès nouveau ; mesures faites en lecture seule (6 requêtes légères) ; tests sur données inventées ; le contrôle réel lit les jeux en lecture seule, hors dépôt."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Classer « preuve seule » un vrai changement comptable : la liste des champs comptables est fermée et tout champ inconnu est une erreur ; test par champ. Fuite de données réelles : rien de réel dans le dépôt, script de contrôle jamais commité, sorties = nombres. Module ≤ 700 lignes."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit : module non branché, rien d'autre ne change."
+  }
+ },
+ "hors_lot": [
+  "V2 : règle comptable (date et journal des écritures de correction, numéros gelés, verrou de l'exercice, ValidDate du FEC), texte officiel lu et verdict « pro » d'un expert-comptable.",
+  "V3 : branchement LMNP, FCI, Chelsy : instantané validé rangé, réécriture refusée, corrections écrites ; écran.",
+  "Nom de tiers des sociétés (journal.auxiliaires) et forme identique des deux journaux comparés : V3."
+ ]
+}
