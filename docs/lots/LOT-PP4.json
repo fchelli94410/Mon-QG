@@ -7,9 +7,9 @@
  "graves": 0,
  "refus": [],
  "base": "d292c2ce5fb4a1182ae56e8ea051483b2f7f33d0",
- "relu": "d93295ecc83583708649faca05170660bdda769c",
+ "relu": "c2089dec974d9a213f3cf2ccc54d9dc6b1881446",
  "rapport": "docs/lots/LOT-PP4-relecture.md",
- "rapport_sha256": "70f388b74a1548f28fa694b1ee1434d692c83a404dd45e8715af42e22575160b",
+ "rapport_sha256": "1aa765c3487cbc12378e186c634163b246f16d42672749b19d6a2383dbd53fcf",
  "regles_comptables": [
   "lmnp-plateforme-recu-exploitant"
  ],
