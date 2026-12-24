@@ -58,7 +58,14 @@ test('dossiers-4 : téléchargement : seulement dans les dossiers permis, un niv
   for (const d of [[], [{ chemin: '../x' }], [{ chemin: '/x' }], [{ chemin: 'x' }, { chemin: '' }], [null]]) await assert.rejects(telechargerReleve('at', E.compte, 'id1', false, E.motif, /** @type {any} */ (d)), /dossier de documents invalide/);
 });
 
-test('dossiers-5 : réglage mal écrit : illisible, jamais les dossiers des relevés ; entrées à un dossier et sans dossier inchangées', () => {
+test('dossiers-5 : réglage mal écrit : illisible, jamais les dossiers des relevés ; entrées à un dossier et sans dossier inchangées', async () => {
+  const bons = E.dossiers;
+  try {
+    E.dossiers = [];
+    let lus = 0; const l = await avec(async () => { lus += 1; return new Response('{}', { status: 404 }); }, () => listerDocuments('at', 2026, 'FCI', 'achats'));
+    assert.deepEqual([l.ok, lus], [false, 0]); assert.match(l.erreur, /^réglage illisible : dossiers/);
+    assert.match(/** @type {any} */ (await rangerDocuments('at', 2026, { documents: [] }, { faits: creerFaits(stockageMemoire()), societe: () => ({ siren: '100000009' }), sansClassement: true }, 'FCI', 'achats')).erreur, /^réglage illisible : dossiers/);
+  } finally { E.dossiers = bons; }
   for (const c of [{ dossiers: [] }, { dossiers: 'x' }, { dossiers: [{ dossier: '../x' }] }, { dossiers: [{ dossier: '/x' }] }, { dossiers: [{}] }, { dossiers: [null] }, { dossier: 'x', dossiers: [{ dossier: 'x' }] }, { sousDossiers: true, dossiers: [{ dossier: 'x' }] }, { dossier: '' }]) assert.equal(dossiersEntree(c, 2026), false, JSON.stringify(c));
   assert.equal(dossiersEntree({}, 2026), null); assert.equal(dossiersEntree(null, 2026), null);
   assert.deepEqual(dossiersEntree({ dossier: 'x/{an}', sousDossiers: true }, 2026), [{ chemin: 'x/2026', sousDossiers: true, motifSeul: false }]);
