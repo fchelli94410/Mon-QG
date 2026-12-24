@@ -90,7 +90,7 @@ test('D120 : la clé des vraies données de test ne va qu’à la recette et à 
   for (const f of readdirSync(join(RACINE, '.github/workflows'))) {
     const y = lire('.github/workflows/' + f);
     if (!y.includes('secrets.QG_CLE_DONNEES_TEST')) continue;
-    assert.ok(['recette.yml', 'tests.yml', 'chiffrer-donnees-test.yml'].includes(f), f + ' ne doit pas recevoir la clé');
+    assert.ok(['recette.yml', 'tests.yml', 'chiffrer-donnees-test.yml', 'donnees-scellees.yml'].includes(f), f + ' ne doit pas recevoir la clé');
   }
   assert.match(lire('.github/workflows/tests.yml'), /QG_CLE_DONNEES_TEST: \$\{\{ github\.ref == 'refs\/heads\/main' && secrets\.QG_CLE_DONNEES_TEST \|\| '' \}\}/);
   const m = lire('.github/workflows/maintenance.yml');

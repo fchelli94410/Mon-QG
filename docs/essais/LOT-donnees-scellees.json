@@ -1,0 +1,106 @@
+{
+ "lot": "donnees-scellees",
+ "code": "d06e121cef19995300f94f58b470e13e2502910a",
+ "cas": [
+  {
+   "cas": "Fichier scellé ici avec la seule clé publique, ouvert avec la clé secrète",
+   "conforme": true,
+   "resultat": "octets identiques, accents et fichier de 300 000 octets avec octets nuls compris (essai 1)"
+  },
+  {
+   "cas": "Deux scellements du même fichier",
+   "conforme": true,
+   "resultat": "deux textes différents, tous deux ouverts (essai 1)"
+  },
+  {
+   "cas": "Un octet du fichier scellé changé, ou fichier coupé",
+   "conforme": true,
+   "resultat": "chaque octet changé un par un, cinq coupes : toujours refusé, message fixe (essai 3)"
+  },
+  {
+   "cas": "Fichier scellé pour une autre clé",
+   "conforme": true,
+   "resultat": "refusé, « fichier scellé abîmé, ou scellé pour une autre clé » (essai 3)"
+  },
+  {
+   "cas": "Clé secrète absente, vide ou mal formée",
+   "conforme": true,
+   "resultat": "cinq formes refusées, message fixe sans la valeur (essai 5) ; commande lancée avec une clé vide ou coupée : même message (essai 8)"
+  },
+  {
+   "cas": "Clé publique mal formée ou de mauvaise longueur donnée à sceller",
+   "conforme": true,
+   "resultat": "sept formes et la clé nulle refusées (essai 5) ; commande : aucun fichier écrit (essai 7)"
+  },
+  {
+   "cas": "Ancien fichier .enc (AES-256-GCM) lu par les essais",
+   "conforme": true,
+   "resultat": "lu à l'octet par l'outil et par la lecture commune des essais ; sauté ou refusé comme avant sans clé ; même message s'il est abîmé (essais 4 et 9)"
+  },
+  {
+   "cas": "Format inconnu écrit dans un .enc",
+   "conforme": true,
+   "resultat": "cinq formes refusées (essai 3) ; par la lecture commune : échec qui nomme le fichier (essai 9) ; panne posée vue"
+  },
+  {
+   "cas": "Clé secrète ou graine cherchée dans tout ce que l'outil et le robot écrivent",
+   "conforme": true,
+   "resultat": "toutes les sorties de l'outil, réussites et échecs, et les fichiers écrits, fouillés en hexadécimal et en base64 : clé absente (essai 8) ; panne posée (clé écrite au journal) vue ; journal réel du robot à lire après la mise en ligne"
+  },
+  {
+   "cas": "Même clé secrète donnée deux fois, sur deux machines",
+   "conforme": true,
+   "resultat": "même clé publique, espaces et majuscules sans effet ; valeur figée dans l'essai et recalculée à part avec les fonctions de Node, sans libsodium : égale (essai 2)"
+  },
+  {
+   "cas": "Robot lancé avec une branche hors claude/, un chemin avec .. , un lien, ou un nom qui n'est pas un .enc de tests/donnees/",
+   "conforme": true,
+   "resultat": "vingt et une entrées refusées, dont .. , $(…), retour à la ligne, ::, main (essai 6) ; un lien donne son texte ou sa cible, qui doit encore s'ouvrir avec la clé"
+  },
+  {
+   "cas": "Branche contrôlée qui contient un outil modifié",
+   "conforme": true,
+   "resultat": "robot lu par l'essai 10 : une seule prise de code, ref: main, et liste exacte des commandes (en ajouter une, comme prendre les scripts de la branche, est vu) ; le fichier vient par l'interface GitHub dans un dossier à part ; panne posée (autre ref) vue"
+  },
+  {
+   "cas": "Poste sans clé, ou intégration continue sans clé",
+   "conforme": true,
+   "resultat": "sans clé : sauté ; en intégration continue sans clé : échec, comme avant (essai 9)"
+  },
+  {
+   "cas": "Fichier vide à sceller",
+   "conforme": true,
+   "resultat": "refusé, « fichier vide : rien à sceller » (essai 5), panne posée vue"
+  },
+  {
+   "cas": "Essai qui déchiffre sans passer par l'aide commune (d72-2025-bloquant)",
+   "conforme": true,
+   "resultat": "d72-2025-bloquant.test.js ouvre maintenant par le même outil, qui lit les deux formats (essais 1 et 4) ; ici il est sauté faute de clé, il tournera en recette sur les anciens fichiers"
+  },
+  {
+   "cas": "Clé publique remplacée sur une branche pour faire sceller à un tiers",
+   "conforme": true,
+   "resultat": "origin/main absent : refusé avec la commande à lancer ; clé de main employée malgré une autre dans le dossier ; clé différente donnée à la commande : refusée (essai 7) ; clé du dépôt différente de la vraie : commande et essai 11 rouges ; première clé donnée à la main acceptée"
+  },
+  {
+   "cas": "Copie en clair suivie par git, ou pas ignorée, ou sortie qui n'est pas un .enc de tests/donnees/",
+   "conforme": true,
+   "resultat": "copie non ignorée, copie suivie malgré .gitignore, hors du dossier, .enc, lien : cinq refus avec la raison, rien d'écrit (essai 7)"
+  },
+  {
+   "cas": "Branche ou chemin donné au robot contenant $(…), un saut de ligne ou ::",
+   "conforme": true,
+   "resultat": "refusés, message fixe, rien d'écrit pour l'étape suivante, entrée absente de la sortie (essais 6 et 8)"
+  },
+  {
+   "cas": "Caractère parasite dans le texte scellé",
+   "conforme": true,
+   "resultat": "espace, retour à la ligne, point d'exclamation, signes égal en trop : refusés (essai 3), panne posée vue"
+  },
+  {
+   "cas": "Robot lancé avec une branche sans fichier ou un fichier sans branche ; fichier qui ne s'ouvre pas",
+   "conforme": true,
+   "resultat": "branche seule ou fichier seul : refusé (essai 6) ; fichier d'une autre clé, illisible, vide ou absent : commande en échec (essai 8), donc robot rouge"
+  }
+ ]
+}

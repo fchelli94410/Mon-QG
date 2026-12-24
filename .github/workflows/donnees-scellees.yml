@@ -1,0 +1,49 @@
+# 24/12/2026 : clé publique des vraies données de test, pour les chiffrer sur un poste sans jamais envoyer la copie en clair (outil :
+# scripts/donnees-scellees.mjs). À la demande seulement, lecture seule. Sans entrée : écrit la clé publique. Avec une branche et un
+# fichier : dit s'il s'ouvre avec la vraie clé, sans rien montrer de son contenu. Outil et bibliothèques pris sur main, jamais sur la branche.
+name: Données scellées (clé publique, contrôle)
+on:
+  workflow_dispatch:
+    inputs:
+      branche:
+        description: 'Facultatif : branche claude/... qui porte le fichier scellé à contrôler'
+        required: false
+      fichier:
+        description: 'Facultatif : son chemin, tests/donnees/<nom>.enc'
+        required: false
+permissions:
+  contents: read
+jobs:
+  controler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Entrées permises
+        id: entrees
+        run: node scripts/donnees-scellees.mjs entrees
+      - name: Clé publique
+        env:
+          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
+        run: node scripts/donnees-scellees.mjs cle-publique
+      - name: Prendre le fichier scellé sur sa branche
+        if: steps.entrees.outputs.fichier != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHE: ${{ steps.entrees.outputs.branche }}
+          FICHIER: ${{ steps.entrees.outputs.fichier }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$FICHIER?ref=$BRANCHE" > "$RUNNER_TEMP/scelle.enc"
+      - name: L'ouvrir avec la vraie clé
+        if: steps.entrees.outputs.fichier != ''
+        env:
+          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
+        run: node scripts/donnees-scellees.mjs controler "$RUNNER_TEMP/scelle.enc"

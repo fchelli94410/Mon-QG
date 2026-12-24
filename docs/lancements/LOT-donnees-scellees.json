@@ -1,0 +1,145 @@
+{
+ "lot": "donnees-scellees",
+ "demande": [
+  "Coordinateur, 24/12, 0 h 48 (Paris) : « Prends la voie sans aucun envoi en clair : clé publique tirée de la clé secrète, chiffrement ici, seul le fichier chiffré part. Ne pousse jamais le fichier en clair, même sur une branche jetable. »",
+  "« Points à prouver avant la relecture : la clé secrète ne sort dans aucun journal ni fichier, un fichier chiffré ici se relit bien dans la recette, un fichier modifié est refusé, et la méthode de chiffrement est une bibliothèque standard, pas faite maison. »"
+ ],
+ "existant": "scripts/donnees-test.mjs chiffre avec la clé secrète (AES-256-GCM), connue seulement de GitHub et du PC de l'utilisateur ; .github/workflows/chiffrer-donnees-test.yml demande donc de pousser d'abord la copie en clair sur une branche du dépôt public. tests/donnees-lues.js lit les .enc, avec la clé, en recette.",
+ "methode": "Trois façons : 1) boîte scellée de libsodium (crypto_box_seal), la méthode que GitHub demande lui-même pour ses secrets : paire de clés tirée de la clé secrète par HKDF puis crypto_box_seed_keypair ; 2) assembler X25519, HKDF et AES de Node : construction faite maison, refusée ; 3) openssl avec un certificat : demande un nouveau secret à poser à la main, refusée. Choix 1. scripts/donnees-scellees.mjs : clePublique(clé), sceller(clé publique, octets), ouvrir(clé, texte). tests/donnees-lues.js reconnaît le format écrit dans le .enc ; les anciens fichiers se lisent comme avant. Nouveau robot à la demande donnees-scellees.yml, outil pris sur main, droits de lecture seule : il écrit la clé publique au journal et, si une branche et un fichier sont donnés, dit s'il s'ouvre, sans aucun contenu. scripts/donnees-test.mjs et l'ancien robot ne changent pas.",
+ "preuve_de_fin": "essais rouges avant le code, verts après ; panne posée sur chaque refus vue par un essai ; journal du robot lu en ligne : clé publique seulement ; un fichier inventé scellé ici s'ouvre chez GitHub avec la vraie clé ; suite complète sans échec ; relecture « pro ».",
+ "cas_reels": [
+  {
+   "cas": "Fichier scellé ici avec la seule clé publique, ouvert avec la clé secrète",
+   "attendu": "contenu identique à l'octet, accents compris",
+   "piege": false
+  },
+  {
+   "cas": "Deux scellements du même fichier",
+   "attendu": "deux textes différents, tous deux ouvrables : rien à comparer d'une version à l'autre",
+   "piege": true
+  },
+  {
+   "cas": "Un octet du fichier scellé changé, ou fichier coupé",
+   "attendu": "refusé, message fixe sans extrait",
+   "piege": true
+  },
+  {
+   "cas": "Fichier scellé pour une autre clé",
+   "attendu": "refusé, même message",
+   "piege": true
+  },
+  {
+   "cas": "Clé secrète absente, vide ou mal formée",
+   "attendu": "échec net qui ne montre pas la valeur reçue",
+   "piege": true
+  },
+  {
+   "cas": "Clé publique mal formée ou de mauvaise longueur donnée à sceller",
+   "attendu": "refusée avant d'écrire quoi que ce soit",
+   "piege": true
+  },
+  {
+   "cas": "Ancien fichier .enc (AES-256-GCM) lu par les essais",
+   "attendu": "lu comme aujourd'hui, même résultat, même message d'erreur",
+   "piege": false
+  },
+  {
+   "cas": "Format inconnu écrit dans un .enc",
+   "attendu": "refusé, jamais lu comme un ancien fichier",
+   "piege": true
+  },
+  {
+   "cas": "Clé secrète ou graine cherchée dans tout ce que l'outil et le robot écrivent",
+   "attendu": "absente du journal, des erreurs et des fichiers ; seule la clé publique paraît",
+   "piege": true
+  },
+  {
+   "cas": "Même clé secrète donnée deux fois, sur deux machines",
+   "attendu": "même clé publique : elle peut être rangée dans le dépôt",
+   "piege": false
+  },
+  {
+   "cas": "Robot lancé avec une branche hors claude/, un chemin avec .. , un lien, ou un nom qui n'est pas un .enc de tests/donnees/",
+   "attendu": "refusé avant toute lecture",
+   "piege": true
+  },
+  {
+   "cas": "Branche contrôlée qui contient un outil modifié",
+   "attendu": "jamais exécuté : outil et dépendances viennent de main, la branche ne donne que le fichier",
+   "piege": true
+  },
+  {
+   "cas": "Poste sans clé, ou intégration continue sans clé",
+   "attendu": "essais de vraies données sautés ou refusés exactement comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Fichier vide à sceller",
+   "attendu": "refusé : un fichier vide serait lu comme absent",
+   "piege": true
+  },
+  {
+   "cas": "Essai qui déchiffre sans passer par l'aide commune (d72-2025-bloquant)",
+   "attendu": "lit les deux formats lui aussi : un ancien fichier scellé plus tard ne casse pas la recette",
+   "piege": true
+  },
+  {
+   "cas": "Clé publique remplacée sur une branche pour faire sceller à un tiers",
+   "attendu": "la clé vient de main ; la première fois seulement, elle est donnée à la main, lue au journal du robot ; en recette, un essai refuse une clé publique du dépôt différente de celle tirée de la clé secrète",
+   "piege": true
+  },
+  {
+   "cas": "Copie en clair suivie par git, ou pas ignorée, ou sortie qui n'est pas un .enc de tests/donnees/",
+   "attendu": "refus de sceller, avec la raison : la copie en clair ne peut pas partir par erreur",
+   "piege": true
+  },
+  {
+   "cas": "Branche ou chemin donné au robot contenant $(…), un saut de ligne ou ::",
+   "attendu": "refusé, jamais exécuté ni recopié au journal",
+   "piege": true
+  },
+  {
+   "cas": "Caractère parasite dans le texte scellé",
+   "attendu": "refusé",
+   "piege": true
+  },
+  {
+   "cas": "Robot lancé avec une branche sans fichier ou un fichier sans branche ; fichier qui ne s'ouvre pas",
+   "attendu": "robot rouge avec la raison, jamais vert",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "fichier scellé abîmé : refus à message fixe, vu en essai",
+  "service_sature": "robot GitHub en retard : attendre ; rien d'autre n'en dépend",
+  "donnee_absente": "clé ou fichier absent : échec net qui nomme ce qui manque, jamais une valeur"
+ },
+ "limites": "Toute personne qui a la clé publique peut fabriquer un fichier scellé valable, comme elle pourrait changer un essai : c'est la relecture du lot qui le voit. L'ancien robot de chiffrement, qui passe par une copie en clair, reste en place tant qu'un autre fil peut s'en servir. Le robot n'est lançable qu'une fois sur main : son essai avec la vraie clé vient après la mise en ligne, avant tout emploi par 52f. Lancé depuis une autre branche, un robot GitHub suit le texte de cette branche : c'est déjà vrai de tous les robots du dépôt. L'historique public garde les anciennes valeurs.",
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot demandé avant 52f, qui attend un fichier chiffré ; part de origin/recette (87490a9e)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "un script, un robot et un essai neufs ; partagés : tests/donnees-lues.js, package.json et package-lock.json, fusion avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune vraie donnée utile : clés et fichiers inventés ; la vraie clé ne sert que chez GitHub"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "clé montrée au journal : l'outil ne l'écrit jamais, essai qui la cherche ; bibliothèque piégée : version exacte, plus vieille qu'une semaine, empreinte au package-lock"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; les anciens fichiers chiffrés ne changent pas"
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant (Sonnet), a05bb96b2bb8ee242, 24/12",
+  "verdict": "pro",
+  "avis": "Aucun cas grave manquant, la méthode tient. Quatre points moyens, tous ajoutés aux cas : essai qui déchiffre sans passer par l'aide commune ; clé publique remplacée sur une branche ; copie en clair suivie par git ; robot durci (secret donné à la seule étape d'ouverture, entrées par l'environnement). Points faibles repris : caractère parasite, entrée incomplète, version 0.8.4 plutôt que celle sortie hier, preuve en ligne seulement après la mise en ligne."
+ }
+}

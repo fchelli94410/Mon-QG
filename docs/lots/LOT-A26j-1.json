@@ -1,0 +1,159 @@
+{
+ "lot": "A26j-1",
+ "objet": "Cases 218, 230, 242, 262 et 294 lues sur le journal LMNP",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a3d4f67a05766b5fd (après un « non » de l'agent a19d5e3ae2673733c, corrigé)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "1ab762f8084ab8eea5be4fa94c2b33df273e079f",
+ "relu": "f0a2547cc0015c97b842f72693bd583fc68d2c42",
+ "rapport": "docs/lots/LOT-A26j-1-relecture.md",
+ "rapport_sha256": "53237b8e19815e29789930e2e9586e753bbee1a07bf99911c6682da329baca03",
+ "regles_comptables": [
+  "lmnp-echeance-pret"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste.",
+    "fait": true,
+    "preuve": "premier morceau, cinq cases : tests/compta-lotA26j-1.test.js, test « 294 depuis un vrai journal : prouvé = intérêts des échéances payées, première exceptée ; intérêts courus à prouver » ; tests/compta-lotA26j-1.test.js, test « total, prouvé et à prouver par raison ; produit au crédit, remboursement au débit ; statut du journal seule source ». Les raisons des autres charges et des loyers seront levées morceau par morceau dans les lots suivants."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Case avec des lignes reliées et des lignes à prouver",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « total, prouvé et à prouver par raison ; produit au crédit, remboursement au débit ; statut du journal seule source »"
+   },
+   {
+    "cas": "Intérêts d'une échéance ordinaire (pas la première), une facture de fournisseur (compte 40) ouverte par les à-nouveaux",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « dette d'un fournisseur (compte 40) : sans effet sur un intérêt lu et débité ; la première échéance reste à prouver ; autres charges inchangées »"
+   },
+   {
+    "cas": "Autre charge, produit ou immobilisation avec la même dette de fournisseur",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « dette d'un fournisseur (compte 40) : sans effet sur un intérêt lu et débité ; la première échéance reste à prouver ; autres charges inchangées »"
+   },
+   {
+    "cas": "Dette ouverte à un autre compte (168, 1648, 44, 45, 46, 47), seule ou avec une dette de fournisseur",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « autre dette ouverte, seule ou avec celle d'un fournisseur, ou à-nouveaux absents : intérêts à prouver »"
+   },
+   {
+    "cas": "À-nouveaux non fournis",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « autre dette ouverte, seule ou avec celle d'un fournisseur, ou à-nouveaux absents : intérêts à prouver »"
+   },
+   {
+    "cas": "Première échéance de l'exercice d'un prêt (janvier)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « première échéance : celle du premier tableau seulement ; débit de janvier absent : février garde sa preuve ; à zéro : raison jusqu'aux premiers intérêts »"
+   },
+   {
+    "cas": "Deux tableaux successifs du même prêt, ou premier débit de janvier absent",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « première échéance : celle du premier tableau seulement ; débit de janvier absent : février garde sa preuve ; à zéro : raison jusqu'aux premiers intérêts »"
+   },
+   {
+    "cas": "Première échéance différée (sans banque)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « première échéance différée : les deux raisons ; échéance peut-être rendue : à prouver ; payée en deux débits : prouvée ; prêt refusé : dit sur 294 »"
+   },
+   {
+    "cas": "Attestation de la banque différente, échéance peut-être rendue, intérêts différés",
+    "fait": true,
+    "preuve": "tests/compta-lotA77b.test.js, test « attestation de la banque contraire ou non lue, à-nouveaux absents, dette ouverte : 661 à prouver » ; tests/compta-lotA26j-1.test.js, test « première échéance différée : les deux raisons ; échéance peut-être rendue : à prouver ; payée en deux débits : prouvée ; prêt refusé : dit sur 294 »"
+   },
+   {
+    "cas": "Échéance payée en deux débits dans le délai déclaré",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « première échéance différée : les deux raisons ; échéance peut-être rendue : à prouver ; payée en deux débits : prouvée ; prêt refusé : dit sur 294 »"
+   },
+   {
+    "cas": "Intérêts courus de fin d'année (compte 1688)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « 294 depuis un vrai journal : prouvé = intérêts des échéances payées, première exceptée ; intérêts courus à prouver »"
+   },
+   {
+    "cas": "Case sans aucune ligne au journal (230, 262)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « case sans ligne : dite, jamais un 0 prouvé »"
+   },
+   {
+    "cas": "Produit au crédit, remboursement au débit du même compte",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « total, prouvé et à prouver par raison ; produit au crédit, remboursement au débit ; statut du journal seule source »"
+   },
+   {
+    "cas": "Compte 6 ou 7 sans case dans les règles",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « compte sans case listé à part ; case non demandée nommée ; 6087 va en 234 »"
+   },
+   {
+    "cas": "Case 244 (impôts), 254 (amortissements)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « réglages : cinq cases, 244 et 254 calculées ailleurs restent dehors »"
+   },
+   {
+    "cas": "Somme des lignes différente du solde du compte au journal, ou ligne au montant ou statut illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « somme différente du solde, montant ou statut illisible : case en erreur, aucun montant »"
+   },
+   {
+    "cas": "Même calcul la nuit suivante",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A26j-1 : cases du journal rangées sous le même calcul ; liasse refaite sans autre changement : la clé des cases réécrite seule »"
+   },
+   {
+    "cas": "Liasse recalculée après les cases, choix « sans justificatif » changé depuis, ou ancienne version du code",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « lecture : à jour, absente, autre liasse, choix changé, ancienne version, illisible, lecture ratée »"
+   },
+   {
+    "cas": "Liasse d'une société (FCI, Chelsy) ou année sans journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « lecture : à jour, absente, autre liasse, choix changé, ancienne version, illisible, lecture ratée » ; société : tests/chelsy-c2-2b2b-chercher.test.js, inchangé (branche à part de la table « liasse »)"
+   },
+   {
+    "cas": "Prêt refusé, ou échéance non partagée : ses intérêts restent dans le compte du prêt",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « première échéance différée : les deux raisons ; échéance peut-être rendue : à prouver ; payée en deux débits : prouvée ; prêt refusé : dit sur 294 »"
+   },
+   {
+    "cas": "Compte d'attente non soldé, ou écritures refusées par le journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « total du journal, pas la case définitive : attente, écritures refusées ; prêt ou échéance non partagés dits sur 294 seulement »"
+   },
+   {
+    "cas": "Première échéance imprimée à zéro",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « première échéance : celle du premier tableau seulement ; débit de janvier absent : février garde sa preuve ; à zéro : raison jusqu'aux premiers intérêts »"
+   },
+   {
+    "cas": "Compte 6 ou 7 d'une case pas demandée dans ce lot (290, 300…)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « compte sans case listé à part ; case non demandée nommée ; 6087 va en 234 »"
+   },
+   {
+    "cas": "Ligne d'une autre charge déjà reliée par son propre module malgré la dette de fournisseur (séjours d'un autre profil)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j-1.test.js, test « total, prouvé et à prouver par raison ; produit au crédit, remboursement au débit ; statut du journal seule source »"
+   },
+   {
+    "cas": "Clé des cases d'un autre calcul que le journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A26j-1 : écriture coupée après le journal : les cases disent « à recalculer », jamais l'ancien montant ; passage suivant : refaites »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j-1.test.js, test « somme différente du solde, montant ou statut illisible : case en erreur, aucun montant » ; tests/compta-lotA26j-1.test.js, test « lecture : à jour, absente, autre liasse, choix changé, ancienne version, illisible, lecture ratée »",
+   "service_sature": "tests/compta-lotA77d.test.js, test « A26j-1 : écriture coupée après le journal : les cases disent « à recalculer », jamais l'ancien montant ; passage suivant : refaites » ; tests/compta-lotA26j-1.test.js, test « lecture : à jour, absente, autre liasse, choix changé, ancienne version, illisible, lecture ratée »",
+   "donnee_absente": "tests/compta-lotA26j-1.test.js, test « journal arrêté : trois clés en erreur sous le même calcul, jamais un ancien chiffre ; la lecture le dit » ; tests/compta-lotA26j-1.test.js, test « autre dette ouverte, seule ou avec celle d'un fournisseur, ou à-nouveaux absents : intérêts à prouver »"
+  },
+  "tests": "essais du lot : 0 échec ; suite complète lancée après la fusion de recette, avant l'envoi : 0 échec exigé",
+  "retour_arriere": "git revert du lot : le journal est refait à la nuit suivante, la clé des cases n'est plus lue",
+  "controle_en_ligne": "Après le Classement de la nuit : chercher_base, table « liasse » : cases_journal « a-jour » ; sur 294, part prouvée égale au centime aux intérêts des échéances payées hors première, différés et attestations différentes ; 230 et 262 sans ligne ; statuts et montants de la liasse inchangés"
+ }
+}

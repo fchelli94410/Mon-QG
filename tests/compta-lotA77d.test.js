@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { CLES, acquisitionsLues, biensAPart, rangerJournalLmnp, relevesDuJournal } from '../api/_compta_journal_lmnp.js';
+import { casesRangees } from '../api/_compta_cases_lmnp.js';
 import { ARRETS, RAISONS, codesPublics, messageJournalLmnp } from '../compta/preuves/journal-message.js';
 import { opAutorisee } from '../api/_compta_acces.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
@@ -75,7 +76,7 @@ test('deuxième passage : même contenu, heure différente = rien d\'écrit ; un
   await ecrire(`base-banque:${AN}`, { maj: '2032-01-01T01:00:00.000Z', lignes: [] }); await ecrire(`base-liens:${AN}`, { maj: '2032-01-01T01:00:00.000Z', liens: [] });
   await ecrire(`base-verdicts:${AN}`, { maj: '2032-01-01T01:00:00.000Z', banque_maj: '2032-01-01T01:00:00.000Z', version: VERSION_VERDICTS, verdicts: PIECES });
   const r = await lancer(b); assert.equal(r.deja, true); assert.equal(n, 0); assert.equal(r.ok, true); assert.ok(r.banque);
-  const s = await lancer(b, { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }); assert.equal(s.deja, false); assert.equal(n, 2); assert.equal(s.banque.comptes_controles, 1);
+  const s = await lancer(b, { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }); assert.equal(s.deja, false); assert.equal(n, 4, 'marque « à recalculer » de la clé des cases, puis les trois clés'); assert.equal(s.banque.comptes_controles, 1);
 });
 
 test('relevé à cheval et de janvier : lignes de l\'exercice seulement ; soldes du jeu', async () => {
@@ -150,9 +151,9 @@ test('entrée obligatoire absente ou illisible : arrêt en code, clés en erreur
 });
 
 test('panne : lecture ratée, sauvegarde trop vieille, entrées changées, écriture non relue = rien de juste annoncé', async () => {
-  let b = await base(); assert.deepEqual(await lancer(b, { banque: async () => { throw new Error('ZORGLUB 12'); } }), { ok: false, code: 'lecture-ratee' }); assert.deepEqual(await lu(b), [null, null]);
-  assert.deepEqual(await lancer(b, { porte: async () => { throw new Error('x'); } }), { ok: false, code: 'ecriture-refusee' }); assert.deepEqual(await lu(b), [null, null]);
-  assert.deepEqual(await lancer(b, { porte: async () => { await b.depot.etatEcrire(`base-liens:${AN}`, { maj: 'plus tard', liens: [] }); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(b), [null, null]);
+  let b = await base(); assert.deepEqual(await lancer(b, { banque: async () => { throw new Error('ZORGLUB 12'); } }), { ok: false, code: 'lecture-ratee' }); assert.deepEqual(await lu(b), [null, null, null]);
+  assert.deepEqual(await lancer(b, { porte: async () => { throw new Error('x'); } }), { ok: false, code: 'ecriture-refusee' }); assert.deepEqual(await lu(b), [null, null, null]);
+  assert.deepEqual(await lancer(b, { porte: async () => { await b.depot.etatEcrire(`base-liens:${AN}`, { maj: 'plus tard', liens: [] }); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(b), [null, null, null]);
   b = await base(); const e = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrirePlusieurs = async (/** @type {any[]} */ ps) => e(...ps[0]); assert.deepEqual(await lancer(b), { ok: false, code: 'ecriture-ratee' });
   assert.match(readFileSync('compta/preuves/charger.mjs', 'utf8'), /avisfaits\|journallmnp\)/);
 });
@@ -225,11 +226,32 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 10); assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 11); assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
   for (const [mot, an, v] of [['releves', AN, { complet: true, comptes: COMPTES(), autre: 1 }]]) { const cle = cleJeu(mot, an, v); await b.faits.ajouter([[cle, v], [cleFin(mot, an, new Date('2026-01-03T01:00:00.000Z')), { jeu: cle, version_code: 'x' }]]); assert.equal((await lancer(b, fige)).deja, false); }
+});
+
+test('A26j-1 : cases du journal rangées sous le même calcul ; liasse refaite sans autre changement : la clé des cases réécrite seule', async () => {
+  const b = await base({ liasse: true }); await lancer(b); const [j, , c] = await lu(b);
+  assert.equal(c.calcul, j.calcul); assert.equal(c.liasse_maj, MAJ); assert.deepEqual(Object.keys(c.cases), JOURNAL.cases_journal); assert.ok(c.cases['242'].lignes); assert.equal(c.cases['242'].total, j.journal.balance['614000'].solde);
+  const ecrire0 = b.depot.etatEcrire.bind(b.depot), refaire = async (/** @type {string} */ maj) => { for (const k of ['base-liasse', 'base-liens', 'base-verdicts']) await ecrire0(`${k}:${AN}`, { ...(await b.depot.etatLire(`${k}:${AN}`)), maj }); };
+  await refaire('refaite'); /** @type {string[]} */ const ecrits = []; const ecrire = b.depot.etatEcrire.bind(b.depot); b.depot.etatEcrirePlusieurs = undefined;
+  b.depot.etatEcrire = async (k, v) => { ecrits.push(k); return ecrire(k, v); }; let r = await lancer(b); assert.deepEqual([r.ok, r.deja, ecrits], [true, true, [CLES(AN)[2]]]); assert.equal((await lu(b))[2].liasse_maj, 'refaite'); assert.equal((await lu(b))[2].calcul, j.calcul);
+  r = await lancer(b); assert.deepEqual([r.deja, ecrits.length], [true, 1]);
+  await refaire('encore'); assert.equal((await lancer(b, { porte: async () => { throw new Error('vieille'); } })).code, 'ecriture-refusee'); b.depot.etatEcrire = async () => { throw new Error('saturé'); }; assert.equal((await lancer(b)).code, 'ecriture-ratee');
+});
+
+test('A26j-1 : écriture coupée après le journal : les cases disent « à recalculer », jamais l\'ancien montant ; passage suivant : refaites', async () => {
+  const b = await base({ liasse: true }); await lancer(b); assert.equal((await casesRangees(b.depot, AN, MAJ)).etat, 'a-jour');
+  const autre = { banque: async () => ({ ok: true, lignes: [...BANQUE, L('BB', S1, 2, '2031-07-01', -10)] }) }, avant = (await lu(b))[0].calcul;
+  for (const passees of [0, 1, 2]) { // clés du groupe écrites avant la coupure
+    const plusieurs = b.depot.etatEcrirePlusieurs; b.depot.etatEcrirePlusieurs = async (/** @type {any[]} */ ps) => { for (const [k, v] of ps.slice(0, passees)) await b.depot.etatEcrire(k, v); throw new Error('coupée'); };
+    assert.equal((await lancer(b, autre)).code, 'ecriture-ratee'); b.depot.etatEcrirePlusieurs = plusieurs; assert.equal((await lu(b))[0].calcul !== avant, passees > 0);
+    const x = await casesRangees(b.depot, AN, MAJ); assert.equal(x.etat, 'a-recalculer'); assert.equal(x.cases, undefined);
+  }
+  assert.deepEqual([(await lancer(b, autre)).deja, (await casesRangees(b.depot, AN, MAJ)).etat], [false, 'a-jour']);
 });
 
 test('moteur faux et comparaison en erreur : bloquants, chacun son code', async () => {
@@ -271,9 +293,9 @@ test('A77f : pièce vide rangée en base = sautée, le journal n\'est jamais arr
 });
 
 test('A77f : pièce changée pendant le calcul, ou lecture ratée = rien d\'écrit', async () => {
-  const b = await avecPiece(); assert.deepEqual(await lancer(b, { biensConnus: BIENS_INV, porte: async () => { await ranger1(b, 'lmnp', { ...PIECE, bien: 'b2' }); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(b), [null, null]);
+  const b = await avecPiece(); assert.deepEqual(await lancer(b, { biensConnus: BIENS_INV, porte: async () => { await ranger1(b, 'lmnp', { ...PIECE, bien: 'b2' }); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(b), [null, null, null]);
   for (const k of ['etatPrefixe', 'etatLire']) { const c = await avecPiece(), vrai = c.depot[k]; if (!vrai) continue; c.depot[k] = async (x, ...y) => { if (String(x).startsWith('base-pieces')) throw new Error('coupure'); return vrai.call(c.depot, x, ...y); };
-    const r = await lancer(c, { biensConnus: BIENS_INV }); if (r.ok) continue; assert.equal(r.code, 'lecture-ratee'); c.depot[k] = vrai; assert.deepEqual(await lu(c), [null, null]); return; }
+    const r = await lancer(c, { biensConnus: BIENS_INV }); if (r.ok) continue; assert.equal(r.code, 'lecture-ratee'); c.depot[k] = vrai; assert.deepEqual(await lu(c), [null, null, null]); return; }
   assert.fail('aucune lecture de pièce interceptée');
 });
 
@@ -284,7 +306,7 @@ test('A77g : dette 401 écrite, pièce lue et relue avant l\'écriture ; extourn
   const neuve = async (o = {}) => { const b = await base({ liasse: true, ...o }), l = await b.depot.etatLire(`base-liasse:${AN}`); await b.depot.etatEcrire(`base-liasse:${AN}`, { ...l, fin_lmnp: { ...l.fin_lmnp, dettes_cloture } }); await ranger1(b, 'lmnp', piece); return b; };
   const b = await neuve(), r = await lancer(b, { biensConnus: BIENS_INV }), [j] = await lu(b); assert.equal(r.ok, true); assert.equal(j.journal.balance['401000'].solde, -700); assert.equal(j.journal.balance['622620'].solde, 700); assert.equal(j.journal.controles.equilibre, true); assert.deepEqual(j.fin_annee.extournes, []);
   assert.doesNotMatch(JSON.stringify(r), /ZORGLUB|622620|401000|700|f1/); assert.equal((await lancer(b, { biensConnus: BIENS_INV })).deja, true);
-  const c = await neuve(); assert.equal((await lancer(c, { biensConnus: BIENS_INV, porte: async () => { await ranger1(c, 'lmnp', { ...piece, montant: 701 }); } })).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null]);
+  const c = await neuve(); assert.equal((await lancer(c, { biensConnus: BIENS_INV, porte: async () => { await ranger1(c, 'lmnp', { ...piece, montant: 701 }); } })).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null, null]);
   // la même pièce reliée à une ligne de banque de l'exercice : jamais une deuxième charge
   const e = await neuve({ verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] });
   await lancer(e, { biensConnus: BIENS_INV }); const [k] = await lu(e); if (k.erreur) assert.fail(k.erreur); assert.equal(k.journal.balance['401000'], undefined); assert.match(k.fin_annee.ecartees.map((x) => x.raison).join(), /déjà reliée/);
@@ -322,8 +344,8 @@ test('A77h : loyer brut et commission écrits depuis les jeux ; restes du 467 di
 test('A77h : liasse absente : plateformes refusées, raison de fin d\'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d\'écrit', async () => {
   const a = await base(); await plateformes(a); const r = await lancerP(a), [j] = await lu(a); assert.equal(j.plateformes.familles[0].etat, 'refusee'); assert.ok(codes(r).includes('plateformes-refusees')); assert.ok(codes(r).includes('ecritures-de-fin-d-annee-non-fournies'));
   const b = await baseP(); await plateformes(b); const vrai = b.faits.jeuActif; let n = 0; b.faits.jeuActif = async (id, an) => { const x = await vrai(id, an); return id === 'airbnb' && n++ ? { ...x, cle: 'autre' } : x; };
-  assert.equal((await lancerP(b)).code, 'entrees-changees'); assert.deepEqual(await lu(b), [null, null]);
-  const c = await baseP(); await plateformes(c); const g = c.faits.jeuActif; c.faits.jeuActif = async (id, an) => { if (id === 'airbnb') throw new Error('saturé'); return g(id, an); }; assert.equal((await lancerP(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null]);
+  assert.equal((await lancerP(b)).code, 'entrees-changees'); assert.deepEqual(await lu(b), [null, null, null]);
+  const c = await baseP(); await plateformes(c); const g = c.faits.jeuActif; c.faits.jeuActif = async (id, an) => { if (id === 'airbnb') throw new Error('saturé'); return g(id, an); }; assert.equal((await lancerP(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null, null]);
   const d = await baseP(); await plateformes(d); const k = `base-liasse:${AN}`, l = await d.depot.etatLire(k); assert.equal((await lancerP(d, { porte: async () => { await d.depot.etatEcrire(k, { ...l, maj: 'plus tard' }); } })).code, 'entrees-changees');
 });
 
@@ -366,8 +388,8 @@ test('A77j : dépense du gérant écrite depuis son jeu, reste du 467 dit ; rép
 
 test('A77j : jeu changé pendant le passage ou lecture ratée : rien d\'écrit ; module en erreur : journal gardé, dit ; lignes reliées à une pièce passées, null si verdicts absents', async () => {
   const b = await base({ liasse: true }); await gerant(b); const vrai = b.faits.jeuActif; let n = 0; b.faits.jeuActif = async (id, an) => { const x = await vrai(id, an); return id === GERANT && n++ ? { ...x, cle: 'autre' } : x; };
-  assert.equal((await lancerG(b)).code, 'entrees-changees'); assert.deepEqual(await lu(b), [null, null]);
-  const c = await base({ liasse: true }), g = c.faits.jeuActif; c.faits.jeuActif = async (id, an) => { if (id === GERANT) throw new Error('saturé'); return g(id, an); }; assert.equal((await lancerG(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null]);
+  assert.equal((await lancerG(b)).code, 'entrees-changees'); assert.deepEqual(await lu(b), [null, null, null]);
+  const c = await base({ liasse: true }), g = c.faits.jeuActif; c.faits.jeuActif = async (id, an) => { if (id === GERANT) throw new Error('saturé'); return g(id, an); }; assert.equal((await lancerG(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null, null]);
   let vu; const faux = (e) => { vu = e; return { od: [], familles: [], ecartees: [], erreur: 'x' }; }, d = await base({ liasse: true }), r = await lancerG(d, { modules: { ecrituresGerants: faux } }); assert.equal(r.ok, true); assert.ok(codes(r).includes('gerants-en-erreur')); assert.deepEqual(vu.lignesAvecPiece, [PIECES[0].ligne]); assert.ok(Array.isArray(vu.biensQuotePart));
   const f = await base({ liasse: true, verdicts: [{ ...PIECES[0], verdict: 'a-prouver' }] }); await lancerG(f, { modules: { ecrituresGerants: faux } }); assert.deepEqual(vu.lignesAvecPiece, []);
   await f.depot.etatEcrire(`base-verdicts:${AN}`, null); await lancerG(f, { modules: { ecrituresGerants: faux } }); assert.equal(vu.lignesAvecPiece, null);
@@ -384,8 +406,8 @@ test('A77k : récapitulatif du gérant lu par le robot : compte de l\'exploitant
   const b = await base({ liasse: true }); await gerant(b); const k = await poser(b); let vu; const faux = (e) => { vu = e; return { od: [], familles: [], ecartees: [] }; };
   const r = await lancerG(b, { modules: { ecrituresGerants: faux } }); assert.equal(r.ok, true); assert.equal(vu.exploitant, CFGG.exploitant); assert.equal(vu.jeux[REC].cle, k); assert.ok((await lu(b))[0].sources.gerants.includes(k)); assert.doesNotMatch(JSON.stringify(r), /4321|ZORGLUB/);
   assert.equal((await lancerG(b, { modules: { ecrituresGerants: faux } })).deja, true); await poser(b, 4322, '2026-01-03'); assert.equal((await lancerG(b, { modules: { ecrituresGerants: faux } })).deja, false); // inventé
-  const c = await base({ liasse: true }), vrai = c.faits.jeuActif; await poser(c); let n = 0; c.faits.jeuActif = async (id, an) => { const x = await vrai(id, an); return id === REC && n++ ? { ...x, cle: 'autre' } : x; }; assert.equal((await lancerG(c)).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null]);
-  c.faits.jeuActif = async (id, an) => { if (id === REC) throw new Error('saturé'); return vrai(id, an); }; assert.equal((await lancerG(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null]);
+  const c = await base({ liasse: true }), vrai = c.faits.jeuActif; await poser(c); let n = 0; c.faits.jeuActif = async (id, an) => { const x = await vrai(id, an); return id === REC && n++ ? { ...x, cle: 'autre' } : x; }; assert.equal((await lancerG(c)).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null, null]);
+  c.faits.jeuActif = async (id, an) => { if (id === REC) throw new Error('saturé'); return vrai(id, an); }; assert.equal((await lancerG(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null, null]);
 });
 
 // Lot A77L : factures mensuelles de la conciergerie, lues dans leur jeu actif
@@ -404,8 +426,8 @@ test('A77L : facture écrite par le robot ; pièces reliées et empreintes pass�
   await b.depot.etatEcrire(`base-verdicts:${AN}`, null); await lancerC(b, { modules: { ecrituresConciergerie: faux } }); assert.equal(vu.piecesReliees, null);
   // liasse périmée : jamais une liste vide, rien d'écrit
   const p = await base({ liasse: true }); await poser(p); await p.depot.etatEcrire(`base-liasse:${AN}`, { ...(await p.depot.etatLire(`base-liasse:${AN}`)), banque_maj: 'autre' }); const q = await lancerC(p); assert.ok(codes(q).includes('conciergerie-refusees')); assert.equal((await lu(p))[0].conciergerie.od, 0); await lancerC(p, { modules: { ecrituresConciergerie: faux } }); assert.equal(vu.od, null);
-  const c = await base({ liasse: true }), vrai = c.faits.jeuActif; await poser(c); let n = 0; c.faits.jeuActif = async (id, an) => { const y = await vrai(id, an); return id === CON && n++ ? { ...y, cle: 'autre' } : y; }; assert.equal((await lancerC(c)).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null]);
-  c.faits.jeuActif = async (id, an) => { if (id === CON) throw new Error('saturé'); return vrai(id, an); }; assert.equal((await lancerC(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null]);
+  const c = await base({ liasse: true }), vrai = c.faits.jeuActif; await poser(c); let n = 0; c.faits.jeuActif = async (id, an) => { const y = await vrai(id, an); return id === CON && n++ ? { ...y, cle: 'autre' } : y; }; assert.equal((await lancerC(c)).code, 'entrees-changees'); assert.deepEqual(await lu(c), [null, null, null]);
+  c.faits.jeuActif = async (id, an) => { if (id === CON) throw new Error('saturé'); return vrai(id, an); }; assert.equal((await lancerC(c)).code, 'lecture-ratee'); assert.deepEqual(await lu(c), [null, null, null]);
 });
 
 // Lot A63d : causes calculées demandées à la comparaison ; dotations manquantes : liste si les achats sont comparés au tableau, sinon « non fournie »
