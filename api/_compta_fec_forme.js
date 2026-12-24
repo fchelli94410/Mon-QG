@@ -3,6 +3,11 @@
 // N-1 pour les libellés) ; aucun document relu. Calcul : compta/preuves/forme-fec.js. Écrit une clé, toujours écrasée :
 // base-fec-forme:<e>:<N> { calcul, sources, erreur? | forme } : codes et nombres seulement, jamais une ligne, un compte ni un montant.
 // Jeu déclaré mais introuvable = l'erreur remplace l'ancien résultat ; panne de lecture = rien d'écrit. Cas : docs/lancements/LOT-fec-forme-1.json.
+// Lot lmnp-fec-controle-2 (étape 77, f1 et f2, 24/12/2026) : entite=LMNP = location meublée. Journal lu dans le groupe de clés du journal LMNP
+// (api/_compta_journal_lmnp.js › CLES, trois clés sous le même calcul non nul, sinon « journal-incomplet ») ; FEC N-1 = jeu « fec » de l'an - 1
+// (version fec-v1 : aucun libellé de compte, le manque est compté, jamais emprunté : refaire-zero/preparation/lmnp-fec-libelles-choix.md).
+// Même calcul de forme (brouillard, jamais transmissible). Tout lecteur de base-fec-forme:lmnp:<an> compare sources.journal au calcul actuel
+// de base-journal-lmnp:<an> et refuse la forme si c'est différent (forme d'un ancien journal). Cas : docs/lancements/LOT-lmnp-fec-controle-2.json.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat } from './_faits.js';
@@ -11,9 +16,14 @@ import { porteEcriture } from './_porte.js';
 import { chiffresSociete } from './_config.js';
 import { journalDe } from '../compta/faits/journal.js';
 import { VERSION_FORME_FEC, formeFec } from '../compta/preuves/forme-fec.js';
+import { lireGroupe } from './_compta_base.js';
+import { CLES as CLES_JOURNAL_LMNP } from './_compta_journal_lmnp.js';
 
 const req = createRequire(import.meta.url);
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
+const LMNP = req('../config/journal-entites.json').lmnp;
+const PLAN_LMNP = req('../config/plan-comptable-lmnp.json');
+export const VERSION_BRANCHE_LMNP = 'forme-lmnp-1';
 export const CLE_FORME = (/** @type {string} */ entite, /** @type {number} */ an) => `base-fec-forme:${entite.toLowerCase()}:${an}`;
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -36,22 +46,75 @@ export async function rangerFormeFec(an, entite, d = {}) {
   try { return await ranger(an, entite, d); } catch { return { ok: false, code: 'lecture-ratee' }; }
 }
 
+/**
+ * Copie profonde de la config du journal LMNP pour la forme : libellés des journaux de passage, de carte et de prêts ; « reprise » = comptes
+ * que cette config numérote elle-même (comptes suivis, intermédiaires, carte) : leur libellé chez le cabinet peut désigner autre chose.
+ * @param {any} [cfg] config/journal-entites.json › lmnp
+ */
+export function cfgFormeLmnp(cfg = LMNP) {
+  const c = structuredClone(cfg);
+  c.journaux = { ...(c.journaux || {}) };
+  for (const [k, j] of /** @type {[string, any][]} */ ([['_passage', c.passage], ['_carte', c.journal_carte], ['_prets', c.journal_prets]])) if (j && j.code) c.journaux[k] = j;
+  const nums = [...Object.values(c.comptes || {}), ...Object.values(c.intermediaires || {}), ...(c.carte ? [c.carte] : [])].map(String);
+  c.reprise = Object.fromEntries(nums.map((n) => [n, n]));
+  return c;
+}
+
 /** @param {number} an @param {string} entite @param {any} d */
 async function ranger(an, entite, d) {
   if (!Number.isInteger(an) || an < 2000 || an > 2100) return { ok: false, code: 'annee-illisible' };
-  const E = String(entite || '').toUpperCase(), cfg = /^[A-Z][A-Z0-9]{1,19}$/.test(E) ? journalDe(E) : null;
-  if (!cfg) return { ok: false, code: 'societe-inconnue' }; // la location meublée (autre journal, étapes 63 et 77) n'est pas dans « entites »
+  const E = String(entite || '').toUpperCase();
+  if (E === 'LMNP') return rangerLmnp(an, d);
+  const cfg = /^[A-Z][A-Z0-9]{1,19}$/.test(E) ? journalDe(E) : null;
+  if (!cfg) return { ok: false, code: 'societe-inconnue' };
   const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat()), e = E.toLowerCase(), cle = CLE_FORME(E, an);
   const [j, f, ancien] = await Promise.all([jeuDe(faits, `journal-${e}`, an), jeuDe(faits, `fec-${e}`, an - 1), depot.etatLire(cle)]);
   if (!j.jeu && !j.perdu && !ancien) return { ok: true, code: 'journal-absent' };
   const v = j.jeu && j.jeu.valeur, doc = f.jeu && f.jeu.valeur && f.jeu.valeur.doc;
   const avant = doc ? (await faits.faitsDuDoc('fec', doc, { max: 50000 })).map((/** @type {[string, any]} */ [, x]) => x) : [];
-  const objet = (/** @type {any} */ x) => !!x && typeof x === 'object';
-  const lisible = objet(v) && Array.isArray(v.ecritures) && v.ecritures.length && v.ecritures.every((/** @type {any} */ x) => objet(x) && Array.isArray(x.lignes) && x.lignes.every(objet));
-  const erreur = !lisible ? 'journal-illisible' : f.perdu || (f.jeu && !avant.length) ? 'fec-avant-illisible' : null;
+  const erreur = !lisible(v) ? 'journal-illisible' : f.perdu || (f.jeu && !avant.length) ? 'fec-avant-illisible' : null;
   const soc = chiffresSociete(e), siren = d.siren !== undefined ? d.siren : (soc && soc.identite && soc.identite.siren) || null;
   const sources = { journal: j.jeu ? j.jeu.cle : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC };
-  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren }) }, calcul = empreinte(contenu);
+  const contenu = erreur ? { sources, erreur } : { sources, forme: formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: avant, siren }) };
+  return ecrire({ an, E, cle, contenu, ancien, depot, d });
+}
+
+const objet = (/** @type {any} */ x) => !!x && typeof x === 'object';
+/** journal rangé lisible : des écritures, chacune avec des lignes @param {any} v */
+const lisible = (v) => objet(v) && Array.isArray(v.ecritures) && v.ecritures.length > 0 && v.ecritures.every((/** @type {any} */ x) => objet(x) && Array.isArray(x.lignes) && x.lignes.every(objet));
+
+/** location meublée @param {number} an @param {any} d */
+async function rangerLmnp(an, d) {
+  const depot = d.depot || depotSupabase(), faits = d.faits || depot.faits || creerFaits(stockageQgEtat()), cle = CLE_FORME('LMNP', an), cles = CLES_JOURNAL_LMNP(an);
+  const [g, f, ancien] = await Promise.all([lireGroupe(depot, cles), jeuDe(faits, 'fec', an - 1), depot.etatLire(cle)]);
+  const vals = cles.map((k) => g.get(k) ?? null), j = vals[0];
+  if (vals.every((x) => !x) && !ancien) return { ok: true, code: 'journal-absent' };
+  // groupe : trois clés présentes, même calcul non nul ; toutes absentes = journal effacé
+  const complet = vals.every((x) => objet(x) && typeof x.calcul === 'string' && x.calcul && x.calcul === vals[0].calcul);
+  const fv = f.jeu && f.jeu.valeur, doc = fv && fv.doc;
+  /** @type {any[] | null} */ let avant = [];
+  if (f.jeu) {
+    const fs = doc && Number.isInteger(fv.lignes) ? await faits.faitsDuDoc('fec', doc, { max: 50000 }) : [];
+    const bons = fs.length > 0 && fs.length === fv.lignes && fs.every((/** @type {[string, any]} */ [, x]) => x && x.champs && Number.isSafeInteger(x.champs.debit) && Number.isSafeInteger(x.champs.credit));
+    avant = bons ? fs.map((/** @type {[string, any]} */ [, x]) => x) : null;
+  }
+  const v = complet ? j.journal : null;
+  const erreur = vals.every((x) => !x) ? 'journal-illisible' : !complet ? 'journal-incomplet' : !lisible(v) ? 'journal-illisible' : f.perdu || !avant ? 'fec-avant-illisible' : null;
+  const siren = d.siren !== undefined ? d.siren : PLAN_LMNP.siren || null, cfg = cfgFormeLmnp();
+  const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP };
+  /** @type {any} */ let contenu = { sources, erreur };
+  if (!erreur) {
+    const forme = formeFec({ an, journal: v, cfg, communs: COMMUNS, fecAvant: /** @type {any[]} */ (avant), siren });
+    // FEC N-1 lu maintenant différent de celui des à-nouveaux du journal : dit, les libellés ne viennent pas du même FEC
+    if (((j.sources && j.sources.fec_precedent) ?? null) !== (f.jeu ? f.jeu.cle : null)) forme.dits['fec-avant-change'] = 1;
+    contenu = { sources, forme };
+  }
+  return ecrire({ an, E: 'LMNP', cle, contenu, ancien, depot, d });
+}
+
+/** range sous une empreinte (même calcul = rien d'écrit), relit ; réponse de l'op @param {{ an: number, E: string, cle: string, contenu: any, ancien: any, depot: any, d: any }} o */
+async function ecrire({ an, E, cle, contenu, ancien, depot, d }) {
+  const erreur = contenu.erreur || null, calcul = empreinte(contenu);
   const juste = (/** @type {any} */ x) => !!x && x.calcul === calcul && empreinte(x) === calcul, deja = juste(ancien);
   if (!deja) {
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }

@@ -46,3 +46,8 @@ export function messageJournalLmnp(r) {
   if (!r || r.ok !== true) textes.push(`ÉCART journal LMNP : ${code}`);
   return { ecart: !r || r.ok !== true, textes };
 }
+
+/** Lot lmnp-fec-controle-2 : codes de op=journallmnp qui rangent quand même le journal avec ses écritures (api/_compta_journal_lmnp.js, fin de rangerJournalLmnp) */
+export const RANGE_AVEC_ECRITURES = Object.freeze(['moteur-faux', 'fec-en-erreur', 'comparaison-en-erreur']);
+/** le journal LMNP vient d'être rangé à ce passage (liste à permettre) : la forme du FEC peut être calculée @param {any} r réponse de op=journallmnp ou null */
+export const journalRange = (r) => !!r && typeof r === 'object' && !Array.isArray(r) && (r.ok === true || (r.ok === false && RANGE_AVEC_ECRITURES.includes(r.code)));
