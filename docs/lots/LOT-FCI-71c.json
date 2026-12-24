@@ -1,0 +1,114 @@
+{
+ "lot": "FCI-71c",
+ "objet": "FEC brouillard FCI et Chelsy : nom d'un tiers absent du journal et du FEC N-1 lu au compte auxiliaire du grand livre de l'exercice",
+ "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
+ "relecteur": "agent indépendant a630be7b2ebc87bfd",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7cf808ae099b82a15b91914f4a57a32b40c41d55",
+ "relu": "dd9ce44aa09e4d7c83cd6290d2d91550df4681c9",
+ "rapport": "docs/lots/LOT-FCI-71c-relecture.md",
+ "rapport_sha256": "b97179f3d9b549df0dc21962f583bc1df98f47fb73728fa21b732e327d22f061",
+ "refus": [],
+ "regles_comptables": "aucune : forme du FEC brouillard seulement (nom de tiers affiché), aucun montant, compte ni écriture changé ; aucune règle de config/decisions-compta.json ne porte sur le nom des tiers",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 et 3 h 44 UTC) : forme du FEC de FCI et Chelsy ; préparer et régler les 14 « tiers sans nom » dans un autre fichier que journal-entite.js.",
+    "fait": true,
+    "preuve": "Réglé dans compta/preuves/forme-fec.js seul, journal-entite.js non touché ; tests/fci-71c-tiers.test.js"
+   },
+   {
+    "demande": "Nom d'un tiers (CompAuxLib) absent des auxiliaires du journal et du FEC de l'exercice précédent : lu dans le grand livre de l'exercice déjà rangé, au compte auxiliaire de même code ; jamais deviné, jamais écrit dans le code ni la config.",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 1 à 15 ; aucun nom de tiers dans le code, la config ni la forme rangée (test « rangement »)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Ligne d'un compte collectif listé en cfg.comparer_aux dont le code auxiliaire est absent du FEC N-1 et a un libellé au grand livre de l'exercice (vrai cas : 13 lignes FCI, 1 ligne Chelsy).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (journal 2025 et gl-entite-v4 de FCI et Chelsy) : les 5 codes des 14 lignes sont chacun sur un seul collectif de comparer_aux (FCI 411000 ×3 codes, 401000 ×1 ; Chelsy 401000 ×1), ont un libellé au grand livre, aucun imprimé deux fois ; tests/fci-71c-tiers.test.js cas 1 : dit « tiers-gl-n »"
+   },
+   {
+    "cas": "Code auxiliaire présent dans le FEC N-1 (vrai cas : clients et fournisseurs repris de 2024).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 2 et 3 : code du FEC N-1 inchangé, grand livre non lu"
+   },
+   {
+    "cas": "Code auxiliaire nommé dans les auxiliaires du journal.",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 2 et 3 : nom des auxiliaires du journal d'abord"
+   },
+   {
+    "cas": "Code auxiliaire imprimé deux fois au grand livre (deux noms possibles).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 4 et 15 : « tiers-ambigu »"
+   },
+   {
+    "cas": "Code auxiliaire au grand livre avec un libellé vide, ou absent du grand livre.",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 5 et 14 : absent ou vide = « tiers-sans-nom »"
+   },
+   {
+    "cas": "Ligne d'un compte collectif non listé en cfg.comparer_aux (vrai cas Chelsy : 408100, code déjà nommé par le FEC N-1).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 6 : collectif non listé (408100) = grand livre jamais lu ; vrai cas Chelsy 408100 déjà nommé par le FEC N-1 (hors des 14)"
+   },
+   {
+    "cas": "Code auxiliaire égal à un numéro de compte général du grand livre (clé numérique).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 7 : code numérique jamais pris"
+   },
+   {
+    "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version (glPourForme rend null).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 8 : grand livre absent ou ignoré = comportement d'avant"
+   },
+   {
+    "cas": "Location meublée (LMNP).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 9 : sans grand livre (branche LMNP, api/_compta_fec_forme.js inchangé) = comportement d'avant"
+   },
+   {
+    "cas": "Code auxiliaire qui porte deux noms dans le FEC N-1 (nomsDuFecAvant le garde à null), ou nommé avec un libellé vide dans les auxiliaires du journal.",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 10 ; tests/compta-fec-forme.test.js « tiers » mis à jour : deux noms en N-1 = « tiers-ambigu » (avant : tiers-sans-nom) ; aucun vrai cas en 2025 (les 14 lignes sont les 5 codes nouveaux)"
+   },
+   {
+    "cas": "Code de l'appli redirigé vers un autre code du cabinet par cfg.aux_gl (aucun aujourd'hui).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 11 : aux_gl suivi, comme journal-entite.js › comparer ; aucun aux_gl dans la vraie config"
+   },
+   {
+    "cas": "Même code auxiliaire sur deux collectifs différents dans le journal de l'appli (un code client du cabinet sur une ligne 401000).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 12 : même code sur deux collectifs = « tiers-ambigu » ; vrais cas : aucun pour les 5 codes"
+   },
+   {
+    "cas": "cfg.comparer_aux absent ou qui n'est pas une liste (config mal formée).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 13 : comparer_aux absent, chaîne ou objet = aucun nom emprunté"
+   },
+   {
+    "cas": "Libellé du grand livre fait de blancs.",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 5 et 14 : libellé de blancs = « tiers-sans-nom »"
+   },
+   {
+    "cas": "Grand livre lu dans deux documents de la même année (tous les comptes imprimés deux fois).",
+    "fait": true,
+    "preuve": "tests/fci-71c-tiers.test.js cas 4 et 15 : grand livre lu deux fois = tous doubles = « tiers-ambigu »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/fci-71c-tiers.test.js cas 8 : grand livre ignoré par glPourForme (lot FCI-71b) = aucun nom emprunté ; cas 13 : comparer_aux mal formé = aucun nom emprunté",
+   "service_sature": "Lecture du jeu en panne : chemin existant inchangé (api/_compta_fec_forme.js non touché, lecture-ratee, rien d'écrit)",
+   "donnee_absente": "tests/fci-71c-tiers.test.js cas 5 et 8 : grand livre ou code absent = « tiers-sans-nom »"
+  },
+  "tests": "TZ=Europe/Paris node --test sur les 55 fichiers qui touchent la forme du FEC : 888 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert des commits du lot : la forme revient à forme-fec-3 et sera recalculée au passage suivant du robot",
+  "controle_en_ligne": "Après le robot « Journal de banque » : base-fec-forme:fci:2025 et base-fec-forme:chelsy:2025, sources.version forme-fec-4, erreurs sans « tiers-sans-nom » (14 → 0), dit tiers-gl-n 13 et 1 ; lecture seule"
+ }
+}
