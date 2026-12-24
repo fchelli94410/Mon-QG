@@ -1,6 +1,6 @@
 {
  "lot": "FCI-71b",
- "code": "377b321c998c5854f871393b3703495adea71831",
+ "code": "4a53add98aaa08f509c84777361bc9fc3b53974e",
  "cas": [
   {
    "cas": "Compte absent du FEC N-1 dont le grand livre de l'exercice imprime un libellé (vrai cas : 8 comptes sur 9, FCI et Chelsy).",
@@ -40,7 +40,7 @@
   {
    "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version.",
    "conforme": true,
-   "resultat": "tests/fci-71b-libelles.test.js cas 8 : grand livre absent, illisible, sans totaux ou d'une autre version du lecteur = aucun libellé emprunté ; rangement sans jeu gl : sources.gl = null"
+   "resultat": "tests/fci-71b-libelles.test.js cas 8 : grand livre absent, illisible, sans totaux ou d'une autre version du lecteur = aucun libellé emprunté ; rangement sans jeu gl : sources.gl = null ; d'une autre version : sources.gl = null aussi (test de rangement, après relecture)"
   },
   {
    "cas": "Liste PCG de la config mal formée.",
