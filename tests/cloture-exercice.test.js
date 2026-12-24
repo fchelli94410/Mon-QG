@@ -24,6 +24,8 @@ async function geler(es = [A, B], an = AN, entite = 'SOCA', le = LE_V) {
   assert.equal(v.ok, true, v.erreur); await s.inserer([[k, valeur], [cleValidation(entite, an), v.fiche]]);
   const g = await etatGel(creerFaits(s), entite, an); assert.equal(g.etat, 'ok', g.erreur); return g;
 }
+/** corrections proposées par le vrai e3 : le compte de a change */
+const corriger = (g) => proposerCorrections({ entite: 'SOCA', an: AN, valide: { entite: 'SOCA', an: AN, valeur: g.valide }, corrections: [], recalcul: entrees([A2, B]).recalcul, jour: '2032-02-10', a_jour: true, cloture: 'ouvert', versions: {} }, VRAI).corrections;
 const lecture = (gel, x = {}) => ({ entite: 'SOCA', an: AN, cloture: ABS, gel, corrections: ABS, ...x });
 const entrees = (es, x = {}) => ({ recalcul: { entite: 'SOCA', an: AN, valeur: { an: AN, ecritures: es } }, a_jour: true, suivantOuvert: false, versions: { valide: 'v1', recalcul: 'v1' }, ...x });
 const demande = (gel, x = {}) => ({ lecture: lecture(gel), precedente: null, auteur: 'utilisateur', maintenant: LE_C, entrees: entrees([A, B]), ...x });
@@ -55,7 +57,7 @@ test('correction en attente, e3 bloqué ou en erreur : pas closable ; correction
   const b = J(demande(g, { entrees: entrees([A]) })); refuse(b, 'corrections-bloquees'); assert.deepEqual(b.raisons[0].detail, ['disparue-sans-raison']);
   refuse(J(demande(g, { entrees: entrees([A, B], { a_jour: false }) })), 'corrections-bloquees');
   for (const x of [undefined, null, {}, entrees([A, B], { recalcul: { entite: 'SOCB', an: AN, valeur: { ecritures: [A, B] } } }), entrees([A, B], { recalcul: { entite: 'SOCA', an: 2030, valeur: { ecritures: [A, B] } } }), entrees('x')]) refuse(J(demande(g, { entrees: x })), 'corrections-illisibles');
-  const corr = proposerCorrections({ entite: 'SOCA', an: AN, valide: { entite: 'SOCA', an: AN, valeur: g.valide }, corrections: [], recalcul: entrees([A2, B]).recalcul, jour: '2032-02-10', a_jour: true, cloture: 'ouvert', versions: {} }, VRAI).corrections;
+  const corr = corriger(g);
   const r = J(demande(g, { lecture: lecture(g, { corrections: cle(corr) }), entrees: entrees([A2, B]) })); assert.deepEqual(r.raisons, []); assert.equal(r.fiche.corrections.nombre, 2);
   // une raison donnée à e3 lui arrive telle quelle
   const d = J(demande(g, { entrees: entrees([A], { raisons: [{ source: 'b', raison: 'piece-annulee' }] }) })); refuse(d, 'corrections-en-attente');
@@ -66,6 +68,13 @@ test('corrections non lues, illisibles, ou sans journal validé : jamais une lis
   for (const [c, code] of [[undefined, 'corrections-non-lues'], [{ lu: false, presente: false }, 'corrections-non-lues'], [{ lu: true }, 'corrections-non-lues'], [cle('x'), 'corrections-illisibles'], [cle(null), 'corrections-illisibles']]) {
     const x = lecture(g, { corrections: /** @type {any} */ (c) }); assert.deepEqual(etatExercice(x, REG), { etat: 'a-prouver', raison: code, valide: true }); refuse(J(demande(g, { lecture: x })), /** @type {string} */ (code));
   }
+  // chaque correction et leur chaîne sont lues : une seule abîmée = à prouver, verrou fermé
+  const bon = corriger(g);
+  for (const v of [[null], [1], ['x'], [{}], new Array(3), [A], [bon[0]], [bon[1]], [bon[1], bon[0]], [...bon, null], [bon[0], { ...bon[1], num: bon[0].num }]]) {
+    const x = lecture(g, { corrections: cle(v) }); assert.deepEqual(etatExercice(x, REG), { etat: 'a-prouver', raison: 'corrections-illisibles', valide: true }); assert.equal(permettreEcriture({ lecture: x, nature: 'correction', date: FIN }, REG).raison, 'cloture-a-prouver'); refuse(J(demande(g, { lecture: x })), 'corrections-illisibles');
+  }
+  assert.equal(permettreEcriture({ lecture: lecture(g, { corrections: cle(bon) }), nature: 'correction', date: FIN }, REG).permis, true);
+  assert.deepEqual(etatExercice(lecture({ ...g, valide: { ecritures: 'x' } }), REG), { etat: 'a-prouver', raison: 'journal-valide-illisible', valide: null });
   assert.deepEqual(etatExercice(lecture(PAS, { corrections: cle([A]) }), REG), { etat: 'a-prouver', raison: 'corrections-sans-journal-valide', valide: false });
 });
 
@@ -110,9 +119,10 @@ test('réglages : absents ou illisibles = erreur ; entité inconnue refusée ; l
 test('déjà clos, fiche illisible ou nulle, clé non lue : jamais une seconde fiche, jamais « ouvert »', async () => {
   const g = await geler(), f = J(demande(g)).fiche, avec = (c) => lecture(g, { cloture: c });
   assert.deepEqual(etatExercice(avec(cle(f)), REG), { etat: 'clos', raison: null, valide: true }); refuse(J(demande(g, { lecture: avec(cle(f)) })), 'deja-clos');
-  for (const x of [null, {}, 'x', { ...f, version: 'z' }, { ...f, entite: 'SOCB' }, { ...f, an: 2030 }, { ...f, fin: '2031-12-30' }, { ...f, jour: '2032-03-02' }, { ...f, le: 'x' }, { ...f, auteur: 'robot' }, { ...f, valide: null }, { ...f, valide: { ...f.valide, le: '2032-04-01T00:00:00.000Z' } }, { ...f, corrections: { nombre: -1, empreinte: f.corrections.empreinte } }]) {
+  for (const x of [null, {}, 'x', { ...f, version: 'z' }, { ...f, entite: 'SOCB' }, { ...f, an: 2030 }, { ...f, fin: '2031-12-30' }, { ...f, jour: '2032-03-02' }, { ...f, debut: '2031-01-02' }, { ...f, jour: FIN, le: '2031-12-31T12:00:00.000Z', valide: { ...f.valide, le: '2031-06-01T00:00:00.000Z' } }, { ...f, valide: { ...f.valide, empreinte: 'x' } }, { ...f, corrections: { nombre: 0, empreinte: 'x' } }, { ...f, le: 'x' }, { ...f, auteur: 'robot' }, { ...f, valide: null }, { ...f, valide: { ...f.valide, le: '2032-04-01T00:00:00.000Z' } }, { ...f, corrections: { nombre: -1, empreinte: f.corrections.empreinte } }]) {
     assert.deepEqual(etatExercice(avec(cle(x)), REG), { etat: 'a-prouver', raison: 'fiche-illisible', valide: true }); refuse(J(demande(g, { lecture: avec(cle(x)) })), 'fiche-illisible'); }
   for (const c of [undefined, null, { lu: false, presente: false }, { presente: false }, { lu: true }]) assert.deepEqual(etatExercice(avec(/** @type {any} */ (c)), REG), { etat: 'a-prouver', raison: 'cloture-non-lue', valide: null });
+  assert.equal(lireCloture(true, f, 'SOCA', /** @type {any} */ ('2031')).etat, 'illisible');
   assert.equal(etatExercice(avec(ABS), REG).etat, 'ouvert'); assert.deepEqual(etatExercice(lecture(PAS), REG), { etat: 'ouvert', raison: null, valide: false });
   assert.equal(etatExercice(lecture({ etat: 'erreur', erreur: 'x' }), REG).etat, 'a-prouver');
   for (const x of [null, undefined, 3, {}]) { assert.equal(etatExercice(/** @type {any} */ (x), REG).etat, 'a-prouver'); assert.equal(jugerCloture(/** @type {any} */ (x), REG).closable, false); assert.equal(permettreEcriture(/** @type {any} */ (x), REG).permis, false); assert.equal(anneeValidable(/** @type {any} */ (x), REG).ok, false); }
@@ -120,7 +130,7 @@ test('déjà clos, fiche illisible ou nulle, clé non lue : jamais une seconde f
 
 test('changé après la clôture : autre validation, validation absente, correction ajoutée = à prouver, verrou fermé', async () => {
   const g = await geler(), f = cle(J(demande(g)).fiche), autre = await geler([A2, B]), refaite = await geler([A, B], AN, 'SOCA', new Date('2032-02-02T00:00:00.000Z'));
-  for (const [x, code] of [[lecture(autre, { cloture: f }), 'journal-valide-change'], [lecture(refaite, { cloture: f }), 'journal-valide-change'], [lecture(PAS, { cloture: f }), 'journal-non-valide'], [lecture(g, { cloture: f, corrections: cle([{ x: 1 }]) }), 'corrections-changees'], [lecture({ etat: 'erreur', erreur: 'journal validé absent' }, { cloture: f }), 'journal-valide-illisible']]) {
+  for (const [x, code] of [[lecture(autre, { cloture: f }), 'journal-valide-change'], [lecture(refaite, { cloture: f }), 'journal-valide-change'], [lecture(PAS, { cloture: f }), 'journal-non-valide'], [lecture(g, { cloture: f, corrections: cle(corriger(g)) }), 'corrections-changees'], [lecture({ etat: 'erreur', erreur: 'journal validé absent' }, { cloture: f }), 'journal-valide-illisible']]) {
     const s = etatExercice(/** @type {any} */ (x), REG); assert.deepEqual([s.etat, s.raison], ['a-prouver', code]); assert.deepEqual(permettreEcriture({ lecture: /** @type {any} */ (x), nature: 'correction', date: FIN }, REG), { permis: false, raison: 'cloture-a-prouver' });
   }
 });
@@ -140,6 +150,17 @@ test('bout en bout : validé, clos, puis fait nouveau = écarts listés, aucune 
   const p = proposerCorrections({ entite: 'SOCA', an: AN, valide: { entite: 'SOCA', an: AN, valeur: g.valide }, corrections: [], recalcul: entrees([A2, B]).recalcul, jour: '2032-05-01', a_jour: true, cloture: /** @type {any} */ (s.etat), versions: {} }, VRAI);
   assert.equal(p.etat, 'clos'); assert.deepEqual(p.corrections, []); assert.deepEqual(p.ecarts.comptables, ['a']);
   assert.deepEqual(Object.keys(M).sort(), ['VERSION_CLOTURE', 'anneeValidable', 'cleCloture', 'etatExercice', 'jugerCloture', 'lireCloture', 'periodeExercice', 'permettreEcriture']);
+});
+
+test('entrées de e3 transmises telles quelles : comparaison, remplacement, écriture d\'un autre exercice ; location meublée le jour où e2 la prendra', async () => {
+  const g = await geler(); /** @type {any} */ let vu = null; const espion = { juger: (x) => { vu = x; return { validable: true, raisons: [] }; } };
+  jugerCloture(demande(g, { entrees: entrees([A, B], { comparaison: { ici: 1 } }) }), REG, espion); assert.deepEqual(vu.comparaison, { ici: 1 }); assert.equal(vu.jour, '2032-03-01'); assert.equal(vu.a_jour, true);
+  jugerCloture(demande(g), REG, espion); assert.equal('comparaison' in vu, false);
+  const C2 = { ...A2, source: 'c', piece: 'c' }; refuse(J(demande(g, { entrees: entrees([C2, B], { remplacements: [{ ancienne: 'a', nouvelle: 'c' }] }) })), 'corrections-en-attente');
+  refuse(J(demande(g, { entrees: entrees([A], { raisons: [{ source: 'b', raison: 'autre-exercice', voisin: { an: 2032, source: 'v' } }], voisins: [{ an: 2032, etat: 'ouvert', ecritures: [{ ...B, source: 'v', date: '2032-01-02' }] }] }) })), 'corrections-en-attente');
+  // valeur rangée de la location meublée : le journal est à l'intérieur
+  const lm = { an: AN, journal: { ecritures: [A, B] } }, gl = { etat: 'ok', fiche: { ...g.fiche, entite: 'LMNP' }, valide: lm };
+  const r = J(demande(gl, { lecture: lecture(gl, { entite: 'LMNP' }), entrees: entrees([], { recalcul: { entite: 'LMNP', an: AN, valeur: lm } }) })); assert.deepEqual(r.raisons, []); assert.equal(r.cle, 'journal-clos:lmnp:2031');
 });
 
 test('auteur : l\'utilisateur seul ; casse du nom sans effet ; location meublée sans gel ; plusieurs raisons, une fois, ordre fixe', async () => {

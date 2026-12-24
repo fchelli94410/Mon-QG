@@ -30,6 +30,7 @@ export const cleCloture = (entite, an) => `journal-clos:${String(entite).toLower
 
 /** Fiche de clôture lue : seule une clé absente veut dire « pas clos ». @param {boolean} presente @param {any} v @param {string} E @param {number} an */
 export function lireCloture(presente, v, E, an) {
+  if (!annee(an)) return { etat: 'illisible' };
   if (!presente) return { etat: 'absente' };
   const p = periodeExercice(an);
   const ok = objet(v) && v.version === VERSION_CLOTURE && v.entite === E && v.an === an && v.debut === p.debut && v.fin === p.fin && instant(v.le) && v.jour === jourParis(new Date(v.le))
@@ -78,6 +79,11 @@ function etat(l, reglages) {
   if (l.corrections.presente && !Array.isArray(l.corrections.valeur)) return doute('corrections-illisibles', valide);
   const corrections = l.corrections.presente ? l.corrections.valeur : [];
   if (corrections.length && !valide) return doute('corrections-sans-journal-valide', false);
+  // journal validé et chaîne des corrections lus par e3 lui-même, face au journal validé : aucune seconde lecture écrite ici
+  if (valide) {
+    const j = { entite: E, an, valeur: l.gel.valide }, x = proposerCorrections({ entite: E, an, valide: j, corrections, recalcul: j, jour: '', a_jour: false, cloture: 'clos' });
+    if (x.etat === 'erreur') return x.erreur === 'corrections-illisibles' ? doute('corrections-illisibles', true) : doute('journal-valide-illisible');
+  }
   const c = lireCloture(l.cloture.presente, l.cloture.valeur, E, an);
   if (c.etat === 'absente') return { etat: 'ouvert', raison: null, valide };
   if (c.etat !== 'ok') return doute('fiche-illisible', valide);
