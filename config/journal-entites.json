@@ -30,6 +30,13 @@
         { "id": "autre", "lib": "Autre", "compte": null }
       ]
     },
+    "abonnements": {
+      "_source": "Lot A26j-6 (étape 26) : abonnements mensuels dont chaque prélèvement est prouvé par sa facture (compta/preuves/abonnements.js). regles : règle du classement et vendeur imprimé sur la facture ; delai_jours : jours permis entre la facture et le prélèvement ; arrets : mots de la remarque de lecture qui disent autre chose que l'abonnement courant.",
+      "regles": [{ "regle": "orange", "vendeur": ["orange"] }],
+      "themes": ["internet", "telephone"],
+      "delai_jours": 45,
+      "arrets": ["achat", "achats", "appareil", "appareils", "terminal", "mise en service", "installation", "resiliation", "avoir", "avoirs", "remboursement", "solde anterieur", "impaye", "impayes", "report", "penalite", "penalites", "frais"]
+    },
     "comptes_pieces": {
       "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
       "plafond_consommable": 50000,
