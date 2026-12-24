@@ -1,6 +1,6 @@
 {
  "lot": "A26j-10",
- "code": "bcbe288814cbd9983d8eb40795addaff7ae7f3b6",
+ "code": "7887baa1cd5ede8d12288c4a6f438ce0301c99a0",
  "cas": [
   {
    "cas": "Facture internet de janvier ou de décembre, à-nouveaux soldés : plus de réserve générale",
@@ -50,7 +50,7 @@
   {
    "cas": "Taxe foncière payée et prouvée par son avis, achat immobilisé payé, dotations, prêts, plateformes, gérants",
    "conforme": true,
-   "resultat": "Conforme en test. Achat immobilisé réel rejoué : relié. Taxe foncière, prêts, plateformes, gérants : code non touché, leurs tests passent (94 fichiers de tests du journal et du classement relancés, aucun échec). (tests/compta-lotA26j10.test.js)"
+   "resultat": "Conforme en test. Achat immobilisé réel rejoué : relié. Taxe foncière, prêts, plateformes, gérants : code non touché, leurs tests passent (94 fichiers du journal et du classement relancés sur la première version ; suite entière avant la mise en ligne). (tests/compta-lotA26j10.test.js)"
   },
   {
    "cas": "Règle de charge (classe 6) ou de loyer (706) du classement sans réserve écrite, sans abonnement jugé et sans exception motivée",
@@ -65,12 +65,12 @@
   {
    "cas": "Autres charges qui ne tiennent aujourd'hui que par une pièce lue par OCR, un bien non lu ou une pièce absente : box d'Arles, électricité, assurances des biens, assurance de prêt, honoraires du cabinet, plombier",
    "conforme": true,
-   "resultat": "Conforme en test. Les 9 règles ont leur réserve écrite ; aucune n'était prouvée le 24/12, donc aucun nombre changé par ce cas. (tests/compta-lotA26j10.test.js)"
+   "resultat": "Conforme en test. Ces règles ont leur réserve écrite ; aucune n'était prouvée le 24/12, donc aucun nombre changé par ce cas. (tests/compta-lotA26j10.test.js)"
   },
   {
    "cas": "Cotisation foncière des entreprises : impôt de l'année civile, dû et payé dans l'année",
    "conforme": true,
-   "resultat": "Conforme en test. cfe dans regles_sans_reserve avec son motif ; une règle sans réserve reste reliée (test « libre »). (tests/compta-lotA26j10.test.js)"
+   "resultat": "Statut inchangé (elle était déjà à prouver). Après la première relecture, plus prudent que la fiche : au lieu d'une exception, une réserve « année de l'avis d'impôt non lue », car un avis de l'année d'avant payé en janvier serait passé prouvé. Aucune exception n'est utilisée aujourd'hui. (tests/compta-lotA26j10.test.js)"
   }
  ]
 }
