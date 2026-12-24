@@ -1,0 +1,121 @@
+{
+ "lot": "A26j-11",
+ "code": "2c1eb1e07eddaa89212836cfc6705e5a78744087",
+ "cas": [
+  {
+   "cas": "Réparation d'un convecteur, facture reliée à la ligne du gérant",
+   "conforme": true,
+   "resultat": "Conforme : charge d'entretien (6152), contrepartie compte du gérant, « à prouver ». Essai : tests/compta-lotA26j11.test.js, test « réparation et serrure reliées à leur facture : 615200 contre le 467, à prouver, raison dite ; « remplacement » seul n'exclut pas ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Remplacement d'une serrure et de verrous, facture reliée",
+   "conforme": true,
+   "resultat": "Conforme : charge d'entretien (6152) : le mot « remplacement » seul n'exclut pas, l'équipement nommé décide. Essai : tests/compta-lotA26j11.test.js, test « réparation et serrure reliées à leur facture : 615200 contre le 467, à prouver, raison dite ; « remplacement » seul n'exclut pas ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Couette et protège-matelas, facture reliée, notée « équipement », jugée charge par la règle de la liasse (PCG art. 212-6)",
+   "conforme": true,
+   "resultat": "Conforme : petit équipement (6063), jamais aussi au bilan, sa dotation reste écartée. Essai : tests/compta-lotA26j11.test.js, test « couette jugée charge par la liasse : 606300, jamais aussi au bilan ; jugée immobilisation, ou non jugée : listée, jamais au 6 ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Douche remplacée, achat de l'exercice de la liasse payé par une ligne du gérant, montant lu par OCR",
+   "conforme": true,
+   "resultat": "Conforme : compte 218410 de la liasse, réserve « achat repris de la liasse, compte et nature à confirmer (agencement ou mobilier, charge ou immobilisation) », une seule écriture, aucune charge. Essai : tests/compta-lotA26j11.test.js, test « achat au bilan prouvé payé par le gérant : au compte 21 de la liasse, une seule écriture, réserve dite, dotation retrouvée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Plaque de cuisson payée en deux lignes du gérant (acompte et solde) dont la somme est l'achat",
+   "conforme": true,
+   "resultat": "Conforme : deux écritures au même compte 21, somme égale à l'achat au centime ; ses autres lignes du mois inchangées, le mois payé en banque compris. Essai : tests/compta-lotA26j11.test.js, test « achat payé en deux lignes du gérant, acompte et solde : deux écritures, somme au centime ; mois et autres lignes inchangés ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Achat au bilan dont une des lignes du gérant manque, n'est pas contrôlée, ou somme différente",
+   "conforme": true,
+   "resultat": "Conforme : aucune des lignes n'est écrite, toutes listées ; dotation écartée. Essai : tests/compta-lotA26j11.test.js, test « achat au bilan : tout ou rien (ligne absente, non contrôlée, somme différente, autre compte, autre bien, travaux, partagée) ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Achat relié au gérant dont le paiement n'est pas jugé « prouve-gerant » par la liasse, ou au remboursement lié",
+   "conforme": true,
+   "resultat": "Conforme : aucune ligne écrite. Essai : tests/compta-lotA26j11.test.js, test « achat au bilan : paiement non jugé « prouvé par le gérant », ou remboursement lié : rien d'écrit ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Facture entière de l'achat déjà débitée en banque, ou déjà au 21 ou au 6 ailleurs, alors que le gérant l'a payée en deux lignes",
+   "conforme": true,
+   "resultat": "Conforme : double compte testé aussi sur la somme : aucune des deux lignes écrite. Essai : tests/compta-lotA26j11.test.js, test « double compte : facture entière déjà débitée en banque, ou au 21 ou au 6 de la fin d'année ; une seule ligne en double : aucune des deux ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Une seule des deux lignes d'un achat en double compte, en travaux ou rendue par le gérant",
+   "conforme": true,
+   "resultat": "Conforme : tout ou rien : aucune des deux écrite. Essai : tests/compta-lotA26j11.test.js, test « achat au bilan : tout ou rien (ligne absente, non contrôlée, somme différente, autre compte, autre bien, travaux, partagée) ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Ligne d'un achat au bilan que l'étape 1 refuse, mais reliée à une facture dont la nature irait en charge",
+   "conforme": true,
+   "resultat": "Conforme : listée, jamais au 6 : seule une nature jugée « charge » par la liasse y va. Essai : tests/compta-lotA26j11.test.js, test « ligne reliée dont un achat au bilan porte le fait, la pièce ou le montant : jamais en charge ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Chauffe-eau : facture au montant non vérifié, achat sans paiement relié",
+   "conforme": true,
+   "resultat": "Conforme : toujours listé, dotation toujours écartée. Essai : tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Appels de fonds pour la toiture, honoraires sur travaux, y compris reliés à leurs pièces",
+   "conforme": true,
+   "resultat": "Conforme : toujours listés « travaux ». Essai : tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Plomberie (devis seul), état des risques, ménage de départ, diagnostic : aucun lien aujourd'hui",
+   "conforme": true,
+   "resultat": "Conforme : toujours listés ; ménage et diagnostic : lot suivant. Essai : tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Détail « Entretien divers » de la recette, égal au centime à la literie écrite, 68 jours après",
+   "conforme": true,
+   "resultat": "Conforme : refacturation au locataire : écriture à part au compte de loyers du bien, à prouver ; la charge reste entière (PCG art. 112-3, pas de compensation). Essai : tests/compta-lotA26j11.test.js, test « refacturation : détail égal à la charge écrite, en 706 à part ; la charge reste entière ; le détail quitte la liste et le net écarté ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Détail « Nettoyage » alors que la dépense de ménage n'est pas écrite",
+   "conforme": true,
+   "resultat": "Conforme : toujours listé : jamais le produit sans la charge. Essai : tests/compta-lotA26j11.test.js, test « jamais le produit sans la charge : charge listée, en double, ou libellé hors liste (dépôt, caution, indemnité, remise) : détail listé ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Détail « dépôt de garantie », « caution », « indemnité », ou libellé hors liste, égal à une charge écrite",
+   "conforme": true,
+   "resultat": "Conforme : toujours listé. Essai : tests/compta-lotA26j11.test.js, test « jamais le produit sans la charge : charge listée, en double, ou libellé hors liste (dépôt, caution, indemnité, remise) : détail listé ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Un dépôt de garantie (165) ou une créance sur le locataire (411) ouverts dans les à-nouveaux ou en banque, ou à-nouveaux non lus",
+   "conforme": true,
+   "resultat": "Conforme : aucune refacturation écrite : elle pourrait solder le dépôt ou la créance. Essai : tests/compta-lotA26j11.test.js, test « refacturation refusée : dépôt (165) ou créance (411) ouverts, à-nouveaux non lus, dépôt nommé au compte rendu, deux détails égaux, plus de 92 jours, avant la charge ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Deux charges ou deux détails du même montant, détail négatif, détail à plus de 92 jours de la charge",
+   "conforme": true,
+   "resultat": "Conforme : aucune refacturation écrite. Essai : tests/compta-lotA26j11.test.js, test « refacturation refusée : dépôt (165) ou créance (411) ouverts, à-nouveaux non lus, dépôt nommé au compte rendu, deux détails égaux, plus de 92 jours, avant la charge ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Facture reliée lue par OCR, d'un autre exercice, d'un autre bien, notée à vérifier, au montant différent, devis, ou au-dessus du plafond",
+   "conforme": true,
+   "resultat": "Conforme : dépense listée, raison inchangée. Essai : tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Libellé du gérant et thème de la facture en désaccord ; libellé de réparation nommant un équipement à immobiliser (chauffe-eau, chaudière, douche, cuisine) ou une rénovation",
+   "conforme": true,
+   "resultat": "Conforme : listée. Essai : tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Dépense rendue par le gérant (crédit du même montant dans l'année)",
+   "conforme": true,
+   "resultat": "Conforme : listée : ni charge, ni achat, ni refacturation. Essai : tests/compta-lotA26j11.test.js, test « dépense rendue par le gérant dans l'année (crédit du même montant) : ni charge, ni achat ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Même montant déjà payé en banque ou déjà en dette de fin d'année",
+   "conforme": true,
+   "resultat": "Conforme : « double compte non exclu », et sa refacturation reste listée. Essai : tests/compta-lotA26j11.test.js, test « double compte : facture entière déjà débitée en banque, ou au 21 ou au 6 de la fin d'année ; une seule ligne en double : aucune des deux ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  },
+  {
+   "cas": "Liens calculés sur un autre jeu de comptes rendus que l'actif",
+   "conforme": true,
+   "resultat": "Conforme : liens ignorés, tout reste listé. Essai : tests/compta-lotA26j11.test.js, test « lien douteux : règle avec OCR ou acompte, deux lignes, deux pièces, autre jeu de comptes rendus, ligne non contrôlée : listée ». Copie de la vraie base du 24/12 (comptes rendus, liens, factures, achats) : 93 écritures avant, 100 après, les 93 identiques ; les 7 nouvelles sont celles prévues."
+  }
+ ]
+}
