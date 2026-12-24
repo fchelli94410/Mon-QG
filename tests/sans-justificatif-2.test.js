@@ -68,7 +68,7 @@ test('plafond des petites fournitures : seules les natures à plafond sont inter
 
 test('« compter » impossible d\'avance : raison dite, « ne pas compter » reste permis', () => {
   const dette = [{ journal: 'OD', date: '2031-12-31', piece: 'x', source: 'dette', lib: 'x', lignes: [{ compte: '606300', debit: 3490, credit: 0 }, { compte: '401000', debit: 0, credit: 3490 }] }];
-  for (const [o, code] of [[{ u: { regle: IMPOT } }, 'nature-contraire'], [{ u: { regle: PRET } }, 'nature-contraire'], [{ libelles: { 'A|r1|1#0': 'TRESOR PUBLIC' } }, 'nature-contraire'], [{ u: { bien: 'Bien Deux' } }, 'part-privee'], [{ biensQuotePart: null }, 'part-privee'], [{ od: dette }, 'deja-en-charge-possible'],
+  for (const [o, code] of [[{ u: { regle: IMPOT } }, 'nature-contraire'], [{ u: { regle: PRET } }, 'nature-contraire'], [{ libelles: { 'A|r1|1#0': 'TRESOR PUBLIC' } }, 'nature-contraire'], [{ libelles: { 'A|r1|1#0': 'VIR TAXE DE SEJOUR' } }, 'nature-contraire'], [{ u: { bien: 'Bien Deux' } }, 'part-privee'], [{ biensQuotePart: null }, 'part-privee'], [{ od: dette }, 'deja-en-charge-possible'],
     [{ u: { bien: 'commun' } }, 'logement-a-dire'], [{ u: { bien: 'zorglub' } }, 'logement-a-dire'], [{ biensConnus: null }, 'logement-a-dire']]) {
     if (o.libelles) { const l = L(1, -3490), u = U(l); assert.equal(juste(J([l], [u], null, o)).examinees[0].refus_compter, code); continue; }
     const { e } = un(o); assert.equal(e.code, null, code); assert.equal(e.refus_compter, code);
