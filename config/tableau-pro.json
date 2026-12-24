@@ -10,7 +10,10 @@
       "jusqu_au": "2026-12-27T00:00:00Z",
       "source": "config/annees-jugees.json ne porte que 2025 depuis sa création le 22/12/2026"
     },
-    "baisses": []
+    "baisses": [
+      { "compteur": "CHELSY 2025, cases justes", "de": 202, "a": 201, "date": "23/12/2026", "raison": "Voulu : le compte de la provision du notaire est « à prouver » tant que son décompte manque, donc la case 2033-B 244 qui en vient n'est plus dite juste (lot chelsy-notaire-1, choix chelsy-notaire-provision)." },
+      { "compteur": "CHELSY 2025, cases perdues", "de": 0, "a": 1, "date": "23/12/2026", "raison": "Voulu, même case : le compte de la provision du notaire est « à prouver » tant que son décompte manque, donc la case 2033-B 244 qui en vient n'est plus dite juste (lot chelsy-notaire-1, choix chelsy-notaire-provision)." }
+    ]
   },
   "_finies": "Actions ✅ cochées avant la règle « fini quand » (21/12/2026), avec leur preuve dans l'intitulé ; gelées, donc jamais complétées (une action ✅ ne change plus). Liste fermée : toute autre action sans « fini quand » fait échouer la recette.",
   "finiesSansFiniQuand": [
@@ -91,6 +94,7 @@
     "8": "Tests : 0 échec vérifié par la recette. Tableau règle ↔ test tenu par des tests bloquants (lots A51a et 51e) ; rouge tant qu'un choix comptable n'est prouvé qu'en partie (ce qui est prouvé : tests/regles-choix.json › prouve) ou n'a pas de code.",
     "11": "Mesurée chaque nuit ; rouge tant que la LMNP n'a pas de journal en partie double (action 77) et que les contrôles du journal FCI ne sont pas tous justes.",
     "12": "Mesurée chaque nuit ; rouge tant que les lignes de prêts et de comptes intermédiaires de la LMNP n'ont pas de statut de preuve ligne par ligne.",
+    "13": "Mesurée chaque nuit ; rouge tant que la case 2033-B 244 de Chelsy, dite « à prouver » exprès le 23/12 (décompte du notaire manquant, lot chelsy-notaire-1), n'est pas de nouveau juste (action 38).",
     "14": "Mesurée chaque nuit ; rouge tant que des robots sont suspendus exprès (hébergement gratuit dépassé, jusqu'au 05/01/2027).",
     "15": "Journal des choix comptables créé le 21/12 : aucun choix n'a encore le verdict « pro » d'un relecteur expert-comptable indépendant avec son rapport, et quatre n'ont pas de source officielle écrite. Les décisions déjà tranchées dans config/decisions-ecarts.json ne sont pas encore reportées dans ce journal.",
     "16": "Une question comptable a été posée à Franck le 21/12 (ménage de juillet) : faute, la règle et la source devaient trancher. Journal tenu à la main par le coordinateur, pas encore lu automatiquement.",

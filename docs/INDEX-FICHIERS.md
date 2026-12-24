@@ -843,6 +843,7 @@
 | `tests/huit-jours.test.js` | DC09 (npm test) : vue huit, Résumé, glisser / archiver / desarchiver par le cœur, estimations TAC13, fiche remplie par Claude, C97 |
 | `tests/ecrans-tel-jours.mjs` | C123 au navigateur (hors npm test, ?tel=1) : 390 et 430 px, texte 100 et 200 % : 8 pages, points, mêmes nombres que la vue huit, 0 titre coupé, cibles ≥ 44 px, rien sous les points, 4 onglets, Fait, fiche, Demain, Plus, J’attends, Dossiers, Ajouter |
 | `tests/tel-jours.test.js` | C123 (npm test) : rendus de la page des jours, de la fiche pleine page, de Plus, modes téléphone de J’attends et Dossiers, onglets, versions, tel.css rangé sous body.tel |
+| `tests/copie-orga.test.js` | C199 : les robots de l’organisation suivent la variable `MONQG_URL` ; étapes jouées avec un faux Mon QG : adresse vide ou mal écrite, copie endormie ou muette, alertes, contrôle après recette, durées |
 | `tests/ecrans-lot6.mjs` | Lot 6 au navigateur (hors npm test) : Réponses prêtes (carte, Modifier, Pas de réponse et Annuler), Fait tout seul (Annuler), À savoir (J’ai tout vu, question au bout), téléphone et ordinateur |
 | `tests/don1-ecrans.test.js` | DON1 (C90, 09/12) : 4 pannes simulées (D1, D3, D4, D6) + 1 robot rouge = 4 messages justes dans « À savoir », n = pannes + alertes, ligne bleue jamais rouge ; Tout voir et J’attends disent les pannes communes ; D3 entièrement illisible = écran « Je n’arrive pas à lire tes données » avec Réessayer sur chaque page v4 ; robot Mémoire dans J’attends, avertissement de ma_journee et mes_relances, état abîmé, « Rien à faire ici pour l’instant. », À savoir de la page appelante (base en mémoire, aucun réseau) |
 | `tests/d72-2025-bloquant.test.js` | D92 (MET4) : 2025 refait depuis le registre copié = cabinet (FEC, grand livre, liasse) ou écart connu exact ; bloque la recette |
@@ -905,6 +906,8 @@
 | `supabase/functions/sauvegarde/reglages.json` | Seul robot admis par le relais : numéro du dépôt, branche, fichier du robot, déclencheurs, destinataire du jeton |
 | `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
 | `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
+| `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub |
+| `config/transfert.json` | Limites gratuites lues (adresse, date) et plafonds des robots, en Mo |
 | `scripts/comparer-voies.mjs` | Preuve à la demande : tables relues par l'ancienne voie (appli Vercel) et comparées ligne à ligne |
 | `tests/sauvegarde-directe.test.js` | Lot sauvegarde-directe : jetons faux refusés, demandes interdites, mêmes pages que l'ancienne voie, pannes, dimanche de Paris, appli en pause |
 | `tests/onedrive-direct.test.js` | Lot onedrive-direct : mêmes octets, hôtes, taille et empreinte, lien périmé, OneDrive saturé, délai, aucun lien au journal, mêmes refus côté appli |

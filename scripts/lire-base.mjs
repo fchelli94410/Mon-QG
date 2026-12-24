@@ -6,8 +6,9 @@
 // Les règles restent celles de l'appli (api/_garde.js : pages, masquage, totaux). Les lignes brutes ne quittent jamais la mémoire :
 // seul le résultat masqué sort. Journal public : un échec dit la demande et le code HTTP, jamais un texte reçu.
 // CASES=<fichier> : cases à forme de secret (table, clé, champ, motif ; jamais la valeur), gardées seulement dans l'archive chiffrée.
-// OCTETS=<fichier> : une ligne par réponse (demande, octets reçus) pour mesurer la part de l'offre gratuite. LIRE_PAUSE : secondes entre essais.
-import { appendFileSync, readFileSync, realpathSync } from 'node:fs';
+// OCTETS=<fichier> : une ligne par réponse, même coupée (demande, octets reçus), pour mesurer la part de l'offre gratuite. GARDE_FOU=<fichier> :
+// aucun appel tant que scripts/garde-fou.mjs n'y a pas écrit son accord (24/12/2026). LIRE_PAUSE : secondes entre essais.
+import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import https from 'node:https';
 import http from 'node:http';
 import zlib from 'node:zlib';
@@ -21,18 +22,19 @@ const ESSAIS = 6, DELAI = 100_000, ATTENTE_MAX = 120;
 
 /** Échec dont le texte peut aller au journal public (jamais un contenu reçu). */
 export class Echec extends Error {
-  /** @param {string} m @param {{ definitif?: boolean, attendre?: number }} [o] */
-  constructor(m, { definitif = false, attendre = 0 } = {}) { super(m); this.definitif = definitif; this.attendre = attendre; }
+  /** @param {string} m @param {{ definitif?: boolean, attendre?: number, octets?: number }} [o] octets : reçus avant la coupure */
+  constructor(m, { definitif = false, attendre = 0, octets = 0 } = {}) { super(m); this.definitif = definitif; this.attendre = attendre; this.octets = octets; }
 }
 
 /** Réponse entière, décompressée, avec le nombre d'octets vraiment reçus (fetch ne le dit pas). @param {string} url @param {Record<string, string>} headers
  * @returns {Promise<{ code: number, entetes: Record<string, any>, texte: string, octets: number }>} */
 export function recevoir(url, headers, delai = DELAI) {
   return new Promise((ok, rate) => {
-    const non = () => { clearTimeout(t); q.destroy(); rate(new Echec('réponse coupée ou muette')); };
+    let recus = 0;
+    const non = () => { clearTimeout(t); q.destroy(); rate(new Echec('réponse coupée ou muette', { octets: recus })); };
     const q = (url.startsWith('https:') ? https : http).get(url, { headers: { 'Accept-Encoding': 'gzip, br', ...headers } }, (r) => {
       /** @type {Buffer[]} */ const l = [];
-      r.on('data', (x) => l.push(x)); r.on('error', non); r.on('aborted', non);
+      r.on('data', (x) => { l.push(x); recus += x.length; }); r.on('error', non); r.on('aborted', non);
       r.on('end', () => {
         if (!r.complete) return non();
         clearTimeout(t);
@@ -61,10 +63,13 @@ export async function demander(q, env = process.env, dire = (/** @type {string} 
   const adresse = `${env.QG_RELAIS || REGLAGES.relais}?${new URLSearchParams(q)}`, quoi = [q.quoi, q.table].filter(Boolean).join(' ');
   const pause = Number(env.LIRE_PAUSE ?? 15);
   let refus = 0;
+  const noter = (/** @type {number} */ octets) => { if (env.OCTETS) appendFileSync(env.OCTETS, `${quoi} ${octets}\n`); };
+  if (env.GARDE_FOU && !existsSync(env.GARDE_FOU)) { dire(`${quoi} : pas d'accord du garde-fou, appel non fait`); throw new Echec('pas d’accord du garde-fou', { definitif: true }); }
   for (let i = 1; ; i++) {
     try {
-      const r = await recevoir(adresse, { Authorization: `Bearer ${await jeton(env)}` });
-      if (env.OCTETS) appendFileSync(env.OCTETS, `${quoi} ${r.octets}\n`);
+      const cle = await jeton(env);
+      const r = await recevoir(adresse, { Authorization: `Bearer ${cle}` }).catch((e) => { if (e.octets) noter(e.octets); throw e; });
+      noter(r.octets);
       if (r.code !== 200) {
         if (r.code === 401) refus++;
         const attendre = Math.min(Number(r.entetes['retry-after']) || 0, ATTENTE_MAX);

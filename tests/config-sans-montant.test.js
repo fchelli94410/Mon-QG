@@ -17,7 +17,7 @@ const CONFIGS = readdirSync(DOSSIER).filter((x) => x.endsWith('.json'));
 
 /** Fichiers entiers de textes officiels ou de taux publics : montants non cherchés (les noms, si). */
 const OFFICIELS = { 'fiscalite.json': 'barèmes et seuils de la loi', 'taux-bce.json': 'taux publiés par la BCE' };
-const LOI = 'seuil ou montant de la loi', JOURS = 'nombre de jours ou d’heures', PLACE = 'taille de la base en Mo', CHANGE = 'taux de change public', PART = 'part, pas un montant';
+const LOI = 'seuil ou montant de la loi', JOURS = 'nombre de jours ou d’heures', PLACE = 'taille de la base en Mo', TRANSFERT = 'transfert en Mo : limite gratuite lue, plafond choisi', CHANGE = 'taux de change public', PART = 'part, pas un montant';
 const FORMAT = 'exemple de format', ZERO = 'zéro euro', ARRONDI = 'arrondi à l’euro', VERSION = 'numéro de version ou de paragraphe', TVA = 'taux de TVA', CASE = 'numéro de ligne d’un imprimé';
 /** Nombre de cases d'un imprimé officiel, recompté par ses propres essais. */
 const NOMBRE_DE_CASES = /^(?:cases-2042|imprimes-2026)\.json › imprimes\.[^.]+\.nombre$|^mesures-2026\.json › declarations\.\d+\.cases\.nombre$/;
@@ -114,6 +114,12 @@ const PERMIS = {
   'lmnp.json': {
     'biens.id=montevrain.quotePart': [PART, 27.94], 'biens.id=saintmaurice.quotePart': [PART, 64.1], 'biens.id=saintmaurice.nuitsMax': [LOI, 120],
     'fecComptes.charges.0.ligne': [CASE, 244], 'fecComptes.charges.1.ligne': [CASE, 294], 'fecComptes.charges.2.ligne': [CASE, 242],
+  },
+  'transfert.json': {
+    'supabase.limite_mo': [TRANSFERT, 5000], 'supabase.sauvegarde.complete_mo': [TRANSFERT, 110], 'supabase.sauvegarde.jour_mo': [TRANSFERT, 145], 'supabase.sauvegarde.cycle_mo': [TRANSFERT, 1800],
+  },
+  'tableau-pro.json': { // nombres de cases d'un imprimé, comparés à la mesure de nuit par tests/compta-lotA51d.test.js
+    'compteur.baisses.0.de': ['nombre de cases du compteur', 202], 'compteur.baisses.0.a': ['nombre de cases du compteur', 201],
   },
 };
 

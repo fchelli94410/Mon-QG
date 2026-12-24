@@ -61,6 +61,7 @@ jobs:
     env:
       LIRE: ${{ inputs.voie == 'mon-qg' && 'bash scripts/lire-qg.sh' || 'node scripts/lire-base.mjs' }}
       OCTETS: ${{ github.workspace }}/octets.txt
+      GARDE_FOU: ${{ github.workspace }}/garde-fou.json # sans ce fichier (accord de l'étape « Garde-fou »), lire-base.mjs n'appelle rien
       ALLEGEMENT: ${{ inputs.allegement }}
       RETRAIT: ${{ inputs.allegement && inputs.retrait }}
       RETRAIT_SEUL: ${{ inputs.retrait && !inputs.allegement }}
@@ -82,6 +83,13 @@ jobs:
           echo "dimanche=$D" >> "$GITHUB_OUTPUT"
           [ "${RETRAIT_SEUL:-}" != true ] || { echo '::error::« retrait » demande aussi « allegement » : rien n’est fait'; exit 1; }
           [ "${EFFACEMENT_SEUL:-}" != true ] || { echo '::error::« effacement » demande aussi « allegement » et « retrait » : rien n’est fait'; exit 1; }
+      # Lot arret-sauvegarde-1 (24/12/2026) : décidé ici, une fois ; jamais une sauvegarde coupée au milieu
+      - name: Garde-fou (place restante dans l'offre gratuite de Supabase)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPLETE: ${{ steps.jour.outputs.dimanche == '1' || inputs.export || inputs.allegement }}
+          COMPARER: ${{ inputs.comparer }}
+        run: node scripts/garde-fou.mjs debut
       # Lot mails-citations-1 (23/12/2026) : le 23/12, l'effacement s'est arrêté là après 25 minutes de copie ; essayé d'abord
       - name: Mails cités lisibles (avant la copie, seulement pour l'effacement)
         if: inputs.effacement
@@ -166,7 +174,7 @@ jobs:
           bash scripts/lire-qg.sh --budget 300 --data-urlencode op=garde --data-urlencode quoi=sauvegarde-faite | jq -ce 'select(.ok) | {ok, quand}' || echo "::warning::sauvegarde bonne mais pas notée dans l'appli (en pause ou en panne)"
       # texte des fonctions gardé avec la sauvegarde ; sa comparaison à docs/fonctions-memoire.sql est dans controles-nuit.yml
       - name: Texte des fonctions de la base (gardé avec la sauvegarde)
-        if: always()
+        if: always() && steps.copie.outcome != 'skipped'
         run: |
           $LIRE --data-urlencode op=garde --data-urlencode quoi=definitions > sauvegarde/fonctions.json
       # 07/12 (relecture CON2) : mémoire et discussions lues par clé croissante dans export-brut/ (jamais gardé tel quel) ; export
@@ -292,3 +300,18 @@ jobs:
         if: always()
         run: |
           touch "$OCTETS"; awk '{ n[$1 " " $2] += $NF; t += $NF } END { for (k in n) printf "%s : %.1f Mo\n", k, n[k] / 1e6; printf "total : %.1f Mo\n", t / 1e6 }' "$OCTETS"
+      # lot arret-sauvegarde-1 : les octets du passage, dans le nom d'une pièce jointe ; lus par le garde-fou des passages suivants
+      - name: Compter ce passage
+        id: compte
+        if: always()
+        env:
+          VOIE: ${{ inputs.voie }}
+          COPIE: ${{ steps.copie.outcome }}
+        run: node scripts/garde-fou.mjs fin
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.compte.outputs.nom != ''
+        with:
+          name: ${{ steps.compte.outputs.nom }}
+          path: ${{ env.GARDE_FOU }}
+          if-no-files-found: error
+          retention-days: 35
