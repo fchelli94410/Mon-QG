@@ -82,14 +82,14 @@ test('2c5-5 : serveur : relevé annuel contrôlé lu dans le jeu documents-chels
     ajouter: async (/** @type {any[]} */ x) => { ranges.push(...x); return { ecrites: x.length }; }
   });
   const base = async (/** @type {string} */ c) => (c.startsWith('compta_lignes') ? SUIV.map((s) => ({ id: s.id, compte: s.compte, date_op: s.date, montant: s.montant, libelle: s.libelle })) : []);
-  const r = await rangerJournalEntite(2029, 'CHELSY', { faits: /** @type {any} */ (faits('31.12.2029')), base, maintenant: new Date('2026-01-01T00:00:00Z') });
+  const r = await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits: /** @type {any} */ (faits('31.12.2029')), base, maintenant: new Date('2026-01-01T00:00:00Z') });
   assert.equal(r.ok, true);
   const jeu = ranges.find(([k]) => k.startsWith('jeu:journal-chelsy:'))[1];
   assert.equal(jeu.sources.epargne, jeuDoc.cle);
   const od = jeu.ecritures.find((e) => e.source === 'courus-n1-epargne');
   assert.deepEqual(od.lignes.map((l) => [l.debit, l.credit, l.statut]), [[77, 0, 'prouve'], [0, 77, 'prouve']]);
   ranges.length = 0;
-  await rangerJournalEntite(2029, 'CHELSY', { faits: /** @type {any} */ (faits('30.11.2029')), base, maintenant: new Date('2026-01-01T00:00:00Z') });
+  await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits: /** @type {any} */ (faits('30.11.2029')), base, maintenant: new Date('2026-01-01T00:00:00Z') });
   const jeu2 = ranges.find(([k]) => k.startsWith('jeu:journal-chelsy:'))[1];
   assert.ok(!jeu2.ecritures.some((e) => e.source === 'courus-n1-epargne'));
   assert.ok(jeu2.ecritures.some((e) => e.source === 'courus-n1-s2'));

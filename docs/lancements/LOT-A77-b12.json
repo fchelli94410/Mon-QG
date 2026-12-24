@@ -1,0 +1,95 @@
+{
+  "lot": "A77-b12",
+  "demande": [
+    "Étape 77 b12 (coordinateur, 24/12 3 h 08 Paris) : les sorties de biens (étape 58, déjà en ligne) dans le journal LMNP 2025.",
+    "Arbitrage du coordinateur pour b11, repris ici (24/12 3 h 12 Paris, avis d'expert) : n'écrire que ce qui est lu ; aucune écriture avec une valeur devinée ; chaque élément non écrit est listé avec sa raison, jamais mis à 0.",
+    "Coordinateur (24/12 5 h 42 Paris) : commencer b12 sans attendre le contrôle en ligne de b11."
+  ],
+  "existant": "Cherché dans le dépôt et en base le 24/12 (lecture seule). compta/preuves/sorties-remplacement.js (lot A58c) range base-liasse › fin_lmnp.sorties : { sorties[] (bien, date, achat, piece, statut, raison, prix_lu, ancienne_valeur), non_juges[], compteurs } ; compta/preuves/cessions.js range fin_lmnp.cessions : { statut, statut_vente, raisons, sorties[], compteurs } ; compta/preuves/journal-fin-annee.js liste « sorties de biens » dans NON_CALCULEES (rien d'écrit, rien de listé par sortie) ; api/_compta_journal_lmnp.js › finAnnee passe à ecrituresFinAnnee les familles de fin_lmnp mais ni sorties ni cessions ; liasse-natures.js dit déjà « sorties ou reprises de l'exercice : pièce de chaque sortie à prouver » pour la 2033-C. Réutilisé : les familles de journal-fin-annee.js (nouvelle, fermee, ecarter, incomplet), sans nouveau module.",
+  "preuve_de_fin": "1) Tests : une famille « sorties » dans le journal de fin d'année (VERSION_FIN_ANNEE journal-fin-annee-5), JAMAIS « complete » : toujours « incomplete » au moins, avec une raison fixe qui dit les limites de la règle lue (config/fin-lmnp.json › sorties.regle : bien jeté ou donné, facture passée en charge, vente sous libellé neutre ou encaissée après le 31/12 non vus) et « dotation de l'élément sorti peut-être non arrêtée à la date de sortie » ; chaque sortie de fin_lmnp.sorties et chaque ligne de fin_lmnp.cessions.sorties est listée dans « ecartees » avec montant null et sa raison en clair (préfixes de source distincts « sortie-… » et « cession-… », clé nulle = source « ? » jamais dédoublonnée), jamais 0 ; aucune OD de sortie, même si ancienne valeur, compte et cumul sont présents (« écriture de sortie non codée ») ; total null ; ecart et ecrit à 0 dits sans montant de sortie ; achats non jugés comptés en raison ; statut de cessions autre que « aucune-cession », absent ou inconnu = raison ; entrées absentes, en erreur ou illisibles = famille refusée ou absente avec la raison, l'autre source lisible restant listée ; jamais d'exception (le reste de la fin d'année, dotations comprises, n'est pas touché) ; « sorties de biens » sort de non_calculees. Tests existants changés et déclarés : tests/compta-lotA77c.test.js (non_calculees, liste des états des familles). 2) Essais des cas réels avant la relecture (docs/essais). 3) npm test des fichiers touchés à 0 échec, relecture « pro ». 4) En ligne : relever avant, en lecture seule, totaux et nombre d'écritures du journal recalculé avec b11 ; après le passage du robot Journal LMNP 2025 par le fil sécurité : famille « sorties » incomplète, nombre d'écartées = sorties + lignes de cessions (4 + 0), chaque montant null, total null, aucune OD de sortie, totaux et nombre d'écritures inchangés.",
+  "cas_reels": [
+    {
+      "cas": "Bien 1, bien 2, bien 3 (deux fois) : équipement remplacé, facture qui écrit la dépose, ancienne valeur non identifiée (ancienne_valeur null), quatre sorties de l'exercice",
+      "attendu": "4 sorties écartées, montant null, raison « sortie de bien : ancienne valeur non identifiée, aucune écriture » ; aucune OD ; famille incomplète",
+      "piege": false
+    },
+    {
+      "cas": "Six achats d'un bien dont la facture n'est pas reliée (non_juges, raison facture-non-reliee)",
+      "attendu": "raison de la famille « achats sans facture lue : sortie non jugée : 6 » ; rien d'écarté pour eux (pas une sortie)",
+      "piege": true
+    },
+    {
+      "cas": "Cessions de l'exercice : aucune ligne de sortie au FEC ni crédit de vente, statut « a-prouver » (crédits de notaire ou de vente non classés)",
+      "attendu": "famille incomplète, raison « cessions : a-prouver » ; aucune écartée inventée",
+      "piege": true
+    },
+    {
+      "cas": "Aucune sortie, aucun achat non jugé, cessions « aucune-cession » (essai inventé)",
+      "attendu": "famille incomplète quand même, raison fixe des limites de la règle ; jamais « complete » (néant non prouvé)",
+      "piege": true
+    },
+    {
+      "cas": "Sortie avec ancienne valeur, compte d'immobilisation et cumul d'amortissement tous présents (essai inventé)",
+      "attendu": "écartée « écriture de sortie non codée », montant null ; aucune OD",
+      "piege": true
+    },
+    {
+      "cas": "Sortie avec ancienne valeur sans compte ni cumul lus (essai inventé)",
+      "attendu": "écartée « ancienne valeur sans compte ni amortissements lus, aucune écriture »",
+      "piege": true
+    },
+    {
+      "cas": "Même sortie listée deux fois (même achat, même pièce) ; deux achats sur la même pièce (essais inventés)",
+      "attendu": "doublon exact : une seule écartée et « source en double » dite ; deux achats différents : deux sorties",
+      "piege": true
+    },
+    {
+      "cas": "Lignes de sortie de cessions.js : créance sur cession, une cession en plusieurs lignes (657, 21, 462), clé nulle (essais inventés)",
+      "attendu": "chaque ligne écartée avec sa raison en clair, source « cession-… » ou « ? » sans dédoublonnage ; la raison parle de lignes, pas de biens",
+      "piege": true
+    },
+    {
+      "cas": "Sortie datée hors de l'exercice ou sans date ; raisons sortie-en-ouverture, acte-absent, acte-non-lu, ligne-hors-exercice, fec-ligne-non-datee (essais inventés)",
+      "attendu": "listée et dite en clair, jamais filtrée",
+      "piege": true
+    },
+    {
+      "cas": "Même bien vu par les deux sources ; bien sorti dont l'immobilisation n'est pas au journal (b11) (essais inventés)",
+      "attendu": "listé deux fois et dit (préfixes distincts) ; même résultat sans écriture, raison dite",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "fin_lmnp.sorties ou fin_lmnp.cessions illisibles (listes absentes, éléments non objets, statut inconnu, non_juges illisibles) : raison dite et famille refusée si aucune source n'est lisible ; si une source reste lisible, ses sorties restent listées et la famille est dégradée avec la raison ; jamais d'exception, jamais 0 ; le reste du journal inchangé",
+    "service_sature": "sans objet : aucun appel nouveau ; base muette = le calcul s'arrête (lecture-ratee) comme aujourd'hui, rien n'est rangé",
+    "donnee_absente": "sorties ou cessions absentes, en erreur ou d'un autre exercice : raison dite (famille absente ou refusée si les deux manquent) ; jamais « aucune sortie » déduit d'une donnée manquante"
+  },
+  "question_expert": "Une sortie d'équipement remplacé (PCG art. 511-2 : valeur nette d'un élément détruit en charge) peut-elle s'écrire sans son ancienne valeur ? Non : la valeur brute et le cumul d'amortissement de l'élément sorti doivent être lus (tableau d'amortissement ou facture d'origine) ; sans eux, aucune écriture, « à prouver ». Rien d'écrit en 2025.",
+  "avis_avant_code": {
+    "relecteur": "agent indépendant aacb01df952fbbf63 (après un 1er avis « non » de l'agent acc8a977ca8f67786, GRAVE : famille jamais « complete »)",
+    "verdict": "pro",
+    "avis": "Verdict : pro. Aucun GRAVE : le GRAVE du 1er avis est réglé (famille jamais complète, raison fixe des limites, montants null, aucune OD) ; ses MOYEN sont couverts. MOYEN à tenir dans le code et les tests : M1 juger chaque source à part puis fixer l'état (fermee() appelé deux fois), tester les deux sens et « autre exercice » ; M2 dédoublonnage écrit dans la famille, jamais deux lignes de cessions différentes fusionnées, seules les lignes strictement identiques ; M3 dotation de l'élément sorti non touchée : réserve dans « fin ». FAIBLE : compter les non jugés par raison avec les textes de config/fin-lmnp.json › sorties.raisons ; raison fixe complète comme sorties.regle ; codes de cessions.raisons en clair ; élément non objet signalé, les autres listés ; en ligne, compter sur la seule famille « sorties »."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "étape 58 : lots A58c et A58d en ligne (main 78fe8c1a), fin_lmnp.sorties et cessions lues en base le 24/12 ; b11 en recette (8713e0ee), base de cette branche"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/journal-fin-annee.js, api/_compta_journal_lmnp.js (une ligne : passer sorties et cessions à finAnnee), tests. Les deux fichiers bougent souvent en recette (versions) : fusion de la recette juste avant le code, version prise au-dessus, conflits relus à part."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "base-liasse:2025 › fin_lmnp.sorties et fin_lmnp.cessions lus en lecture seule le 24/12"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "aucun montant écrit : le résultat et les cases ne changent pas ; une famille incomplète de plus (code fin-annee-incomplete, nombre +1) ; tests de tests/compta-lotA77c.test.js changés et déclarés ; « incomplete » est déjà permis par config/forme-journaux.json"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du commit de code ; le robot Journal LMNP recalcule"
+    }
+  }
+}

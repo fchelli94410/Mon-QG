@@ -171,11 +171,11 @@ test('C1-J-3 : ops du serveur : pièces en deux temps (lu une fois), journal ran
   const m = new Date('2026-01-01T00:00:00Z');
   const kc = cleJeu('classement-chelsy', 2029, CL), kr = cleJeu('releves-chelsy', 2029, RL);
   await faits.ajouter([[kc, CL], [cleFin('classement-chelsy', 2029, m), { jeu: kc }], [kr, RL], [cleFin('releves-chelsy', 2029, m), { jeu: kr }]]);
-  const j = await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m });
+  const j = await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits, base: async () => [], maintenant: m });
   assert.equal(j.ok, true); assert.equal(j.lignesBanque, 5); assert.equal(j.lignesAttendues, 5);
   assert.ok(await faits.jeuActif('journal-chelsy', 2029));
   assert.equal(j.controlesOk, false, 'grand livre comparé : écarts sans cause (aucun à-nouveau) ou soldes faux');
-  const j2 = await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m });
+  const j2 = await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits, base: async () => [], maintenant: m });
   assert.equal(j2.deja, true);
   assert.equal((await rangerJournalEntite(2029, 'INCONNUE', { faits, base: async () => [] })).ok, false);
 });
@@ -235,7 +235,7 @@ test('37b-7 : facture par le serveur : faits rangés en base (lu une fois), jeu 
   const m = new Date('2026-01-01T00:00:00Z');
   const kc = cleJeu('classement-chelsy', 2029, CL), kr = cleJeu('releves-chelsy', 2029, RL);
   await faits.ajouter([[kc, CL], [cleFin('classement-chelsy', 2029, m), { jeu: kc }], [kr, RL], [cleFin('releves-chelsy', 2029, m), { jeu: kr }]]);
-  assert.equal((await rangerJournalEntite(2029, 'CHELSY', { faits, base: async () => [], maintenant: m })).ok, true);
+  assert.equal((await rangerJournalEntite(2029, 'CHELSY', { premiereAnnee: 2040, faits, base: async () => [], maintenant: m })).ok, true);
   const jj = (await faits.jeuActif('journal-chelsy', 2029)).valeur;
   assert.ok(JSON.stringify(jj).includes('fnp-00000012-2029'), 'FNP tirée de la facture lue');
   assert.ok(JSON.stringify(jj).includes('factures du fournisseur'), 'facture refusée = à prouver');

@@ -1,5 +1,6 @@
 // Lecteur de FEC (fichier des écritures comptables, art. A.47 A-1 LPF) : n'importe quelle année, n'importe quel cabinet.
 // Tout en centimes entiers. Aucune valeur inventée : une colonne ou un montant illisible = erreur signalée, pas un zéro silencieux.
+import { datesLettrage } from '../compta/faits/lettrage-dates.js';
 
 export const COLONNES_FEC = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'];
 const OBLIGATOIRES = ['JournalCode', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit'];
@@ -115,6 +116,7 @@ export function genererFEC(ecritures, { an, brouillard = false } = {}) {
   const d8 = (s) => String(s || '').replace(/-/g, '');
   const eur = (c) => { const n = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(n / 100) + ',' + String(n % 100).padStart(2, '0'); };
   const L = [COLONNES_FEC.join('\t')];
+  /** @type {{ e: any, l: any }[]} */ const ecrites = [];
   for (const e of ecritures || []) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) { erreurs.push(`écriture ${e.num} : date illisible`); continue; }
     if (an && Number(e.date.slice(0, 4)) !== Number(an)) { erreurs.push(`écriture ${e.num} : date hors exercice ${an}`); continue; }
@@ -122,8 +124,16 @@ export function genererFEC(ecritures, { an, brouillard = false } = {}) {
     if (!Number.isInteger(d) || !Number.isInteger(c) || d !== c) { erreurs.push(`écriture ${e.num} : déséquilibrée (${d} / ${c} c)`); continue; }
     for (const l of e.lignes) {
       if (!/^\d{3,}$/.test(String(l.compte))) { erreurs.push(`écriture ${e.num} : compte illisible`); continue; }
-      L.push([e.journal, e.journalLib || (brouillard ? '' : e.journal), e.num, d8(e.date), l.compte, l.compteLib || '', l.aux || '', l.aux ? (l.auxLib || '') : '', e.piece || '', d8(e.pieceDate || (brouillard ? '' : e.date)), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), l.lettrage || '', '', brouillard ? '' : d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
+      ecrites.push({ e, l });
     }
+  }
+  // lot FCI-71g : FEC définitif : code de lettrage écrit seulement avec sa date (groupe soldé, calculé sur les lignes écrites) ;
+  // brouillard : aucune date (lot 71d, les codes y sont retirés en amont)
+  const dl = brouillard ? new Map() : datesLettrage(ecrites.map(({ e, l }) => ({ ...l, date: e.date })));
+  for (const { e, l } of ecrites) {
+    const k = l.lettrage ? dl.get(`${l.compte}|${l.aux || ''}|${l.lettrage}`) : undefined;
+    const lettre = brouillard ? (l.lettrage || '') : (k ? l.lettrage : ''), date = brouillard || !k ? '' : d8(k);
+    L.push([e.journal, e.journalLib || (brouillard ? '' : e.journal), e.num, d8(e.date), l.compte, l.compteLib || '', l.aux || '', l.aux ? (l.auxLib || '') : '', e.piece || '', d8(e.pieceDate || (brouillard ? '' : e.date)), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), lettre, date, brouillard ? '' : d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
   }
   return { texte: L.join('\n') + '\n', erreurs };
 }

@@ -1,0 +1,108 @@
+{
+ "lot": "FCI-71g",
+ "demande": [
+  "Étape 71 (ordre du coordinateur du 24/12/2026 4 h 34 UTC, point 2) : la date de lettrage, dans compta/faits/journal.js, à part, car ce moteur est commun à toutes les entités : l'essai doit montrer qu'aucun journal LMNP ne change.",
+  "Un code de lettrage n'est écrit dans un FEC définitif qu'avec sa date de lettrage (EcritureLet et DateLet vont ensemble, LPF art. A47 A-1, BOI-CF-IOR-60-40-20) ; la date est une règle de calcul écrite sur des dates lues du journal (la plus tardive du groupe soldé), jamais la date d'export."
+ ],
+ "existant": "api/_fec.js › genererFEC écrit EcritureLet = l.lettrage et DateLet toujours vide (l.125) ; compta/preuves/forme-fec.js retire les codes du brouillard faute de date (lot 71d) et compte un groupe « soldé » quand Σ débit − Σ crédit = 0 sur au moins 2 lignes non nulles (l.198). Codes posés aujourd'hui : FCI (VE, relierReglements, lot 71f), Chelsy (relierReglements, fnp) ; base réelle lue : journal LMNP 2025 = 0 ligne lettrée sur 3761. FEC définitif produit par genererFEC sans brouillard : api/_ecritures.js:257 et api/_lmnp_pieces.js:197 seulement (aucun pour FCI ni Chelsy). Troisième appelant définitif : compta/faits/journal.js › ecrituresVersFec (FEC de contrôle), seul dont les lignes portent des codes. journal.js importe déjà api/_fec.js : la fonction vit dans un petit module sans dépendance (compta/faits/lettrage-dates.js), réexportée par journal.js, et genererFEC l'appelle sur les seules lignes qu'il écrit (tri fait une fois, jamais une copie des conditions). Contrôle maison api/_fec_conformite.js l.86-92 : code et date ensemble, DateLet ≥ EcritureDate, lettre équilibrée par compte.",
+ "preuve_de_fin": "Fonction pure exportée de compta/faits/lettrage-dates.js réexportée par compta/faits/journal.js (datesLettrage) : pour chaque groupe compte|tiers|code, date = la plus tardive des dates d'écriture du groupe seulement si le groupe est soldé (règle de forme-fec.js) et toutes ses dates sont lisibles ; genererFEC (définitif) écrit DateLet = cette date et vide EcritureLet d'un groupe non soldé ; brouillard inchangé. Tests sur données inventées ; journal LMNP et FEC LMNP identiques (aucun code) ; npm test 0 échec. Aucun jeu en base ne change (fonction appelée à l'export seulement). Le FEC de contrôle FCI d'essai passe le contrôle de conformité (lettrage) sans erreur. Règle écrite dans docs/PLAN-RECONSTRUCTION.md (section Avancement) comme convention de calcul.",
+ "cas_reels": [
+  {
+   "cas": "Facture de vente FCI soldée par un ou deux encaissements reliés (vrai cas après 71f : 4 groupes, 9 lignes).",
+   "attendu": "DateLet = date d'écriture la plus tardive du groupe (dernier encaissement ou facture), sur chaque ligne du groupe.",
+   "piege": false
+  },
+  {
+   "cas": "Groupe non soldé : facture lettrée sans règlement (vrai cas : 4 factures FCI ; fnp de Chelsy selon l'exercice).",
+   "attendu": "FEC définitif : EcritureLet et DateLet vides pour ces lignes ; le journal garde son code (rien n'est changé en base).",
+   "piege": true
+  },
+  {
+   "cas": "Encaissement daté avant la facture qui le solde.",
+   "attendu": "DateLet = date de la facture (la plus tardive) : le lettrage n'est possible qu'une fois les deux pièces présentes.",
+   "piege": true
+  },
+  {
+   "cas": "Même code sur deux comptes ou deux tiers différents.",
+   "attendu": "Deux groupes distincts, jugés chacun.",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée : aucun code de lettrage dans le journal 2025.",
+   "attendu": "Journal et FEC identiques octet pour octet (essai sur la base réelle lue et test).",
+   "piege": true
+  },
+  {
+   "cas": "Groupe dont une écriture a une date illisible ou hors exercice (non écrite par genererFEC).",
+   "attendu": "Groupe jugé sur les seules lignes écrites ; s'il n'est plus soldé : pas de code ni de date.",
+   "piege": true
+  },
+  {
+   "cas": "Brouillard (forme du FEC).",
+   "attendu": "Inchangé : codes retirés comme au lot 71d (garder le code avec sa date dans le brouillard = lot suivant).",
+   "piege": true
+  },
+  {
+   "cas": "Groupe à cheval sur deux exercices (facture en N réglée en N+1, ou règlement en N d'une facture de N-1 que les à-nouveaux ne lettrent pas).",
+   "attendu": "Non soldé dans le FEC de N : code et date vides.",
+   "piege": true
+  },
+  {
+   "cas": "Groupe soldé dont toutes les lignes ont la même date.",
+   "attendu": "DateLet = cette date.",
+   "piege": true
+  },
+  {
+   "cas": "Code porté par une ligne à zéro.",
+   "attendu": "Règle « au moins 2 lignes non nulles » : un groupe qui n'a qu'une ligne non nulle n'est pas soldé, vidé.",
+   "piege": true
+  },
+  {
+   "cas": "Même code sur le même compte pour deux tiers, un seul soldé.",
+   "attendu": "Seul le groupe soldé garde code et date ; le FEC passe le contrôle de conformité (lettres équilibrées par compte).",
+   "piege": true
+  },
+  {
+   "cas": "Ligne au compte illisible dans un groupe (sautée par genererFEC) : écriture écrite en partie.",
+   "attendu": "Groupe jugé sur les lignes écrites seulement ; non soldé = vidé.",
+   "piege": true
+  },
+  {
+   "cas": "FEC de contrôle (ecrituresVersFec) et FEC de l'ancien moteur (_ecritures.js) et de la location meublée (_lmnp_pieces.js).",
+   "attendu": "Contrôle : DateLet posée ou code vidé ; ancien moteur et location meublée : aucune ligne lettrée, sortie identique (test).",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : aucune lecture nouvelle ; date d'écriture illisible = écriture non écrite (inchangé), groupe rejugé sans elle.",
+  "service_sature": "sans objet : calcul pur à l'export.",
+  "donnee_absente": "Pas de code : rien ; groupe incomplet : ni code ni date dans le FEC définitif."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a533a60b9fe37a7b3 (expert-comptable et lead développeur, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "Règle défendable : les textes ne fixent pas la date, la plus tardive du groupe soldé est ≥ chaque écriture, dans l'exercice, stable d'un export à l'autre ; refusées : date d'export (instable, après clôture) et codes vides partout (perte d'information). Vider le code d'un groupe non soldé : juste. 0 GRAVE. MOYEN portés : boucle d'import (module sans dépendance réexporté), appelant ecrituresVersFec oublié, conditions de genererFEC jamais recopiées (dates calculées sur les lignes écrites, ligne au compte illisible). Cas ajoutés : deux exercices, même date, ligne à zéro, deux tiers sur un compte. FAIBLE portés : convention écrite dans le plan ; risque du lettrage 467 noté."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots 71d (codes retirés du brouillard) en recette ; 71f (codes des encaissements FCI) relu « pro », sur la base de ce lot."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/faits/journal.js et api/_fec.js : aucun autre fil annoncé ; journal-entite.js non touché (lot 66 du fil audit)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux journal-fci, journal-chelsy et base-journal-lmnp 2025 lus par clé ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "FEC définitif de l'ancien moteur (_ecritures.js) : codes non soldés vidés ; LMNP sans code donc identique ; aucun jeu en base ne change. Lettrage provisoire des 467 de la location meublée (compta/preuves/lettrage-lmnp.js) rangé à côté du journal, sans code sur les lignes : s'il y est un jour porté, il recevra une DateLet par cette règle (à dire dans ce lot-là)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucun recalcul nécessaire (export seulement)."
+  }
+ }
+}

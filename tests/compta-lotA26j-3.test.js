@@ -44,7 +44,7 @@ const fam = (r, id) => r.familles.find((f) => f.famille === id);
 // ---- Abritel
 const A1 = A('a1', 'S1', '2031-05-16', '2031-05-12', '2031-05-15', 10000, 1500), A2 = A('a2', 'S2', '2031-05-16', '2031-05-10', '2031-05-12', 6000, 500), c1 = CR('abritel', '2031-05-18', 8500, 'b2'); // inventé
 /** régularisation d'un séjour d'un ancien exercice : écartée du journal, comptée dans le versement */
-const VIEUX = (fait, code, m) => A(fait, code, '2031-05-16', '2028-07-01', '2028-07-05', m, 0);
+const VIEUX = (fait, code, m) => A(fait, code, '2031-05-16', '2030-07-01', '2030-07-05', m, 0); // exercice précédent : toujours écarté (lot A77rb)
 
 test('Abritel, un paiement, un crédit dans les jours de la configuration : trois jambes reliées ; bornes', () => {
   const r = R({ ab: [A1], credits: [c1] }); oui(r, 'S1'); assert.deepEqual(de(r, 'S1').lignes.map((l) => [l.compte, l.debit, l.credit]), [[KA, 8500, 0], ['622620', 1500, 0], [C2, 0, 10000]]); // inventé

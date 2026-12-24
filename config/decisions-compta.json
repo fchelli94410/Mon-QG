@@ -28,6 +28,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-regularisation-sejour-ancien",
+      "date": "2026-12-24",
+      "choix": "Régularisation qu'Abritel, dont les lignes portent la date du paiement, verse ou retient dans l'exercice pour un séjour fini avant l'exercice précédent (départ au plus tard le 1er janvier de l'exercice précédent) : elle est écrite dans l'exercice où la plateforme la paie, au compte de loyer (706) du bien, commission imprimée à part (622), contre le compte de la plateforme (467). Une somme reprise et une somme versée font deux écritures, jamais compensées. Pour un séjour fini dans l'exercice précédent, aucune régularisation n'est écrite : la ligne reste écartée et dite, car elle peut toucher un loyer de cet exercice précédent. Cette limite est un choix de prudence, sans texte. Si l'ouverture porte un solde de créance ou de dette (411, 418, 419, 467, 468), ou si elle n'est pas lue, rien n'est écrit : la somme y est peut-être déjà. Le motif n'est pas lu sur l'export : l'écriture reste « à prouver », même payée en banque ; un motif lu qui révélerait une erreur la ferait revoir.",
+      "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2025, art. 112-3, invoqué pour la seule non-compensation des charges et des produits ; art. 122-6, qui vaut si le motif lu révèle une erreur d'un exercice passé (voir correction-erreur-comptable). L'enregistrement à la date de paiement d'une somme de motif non lu est un choix de tenue, sans texte. Le traitement fiscal d'une erreur d'un exercice passé n'est pas jugé ici (voir correction-erreur-fiscale). Aucun texte lu ne vise les régularisations d'une plateforme de location.",
+      "date_texte": "2025-01-01",
+      "passage": "« Aucune compensation ne peut être opérée entre les postes de charges et de produits. »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent aa057c2c91f14b47d",
+      "rapport": "docs/lots/LOT-A77rb-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-somme-due-plateforme",
       "date": "2026-12-24",
       "choix": "Somme due au 31 décembre par une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : total des versements qu'elle a imprimés dans l'exercice et qui ne sont pas arrivés au 31 décembre. Elle se lit sur les versements imprimés, jamais sur le solde du compte 467 : les deux sont affichés avec leur écart, et l'écart n'est passé ni en charge ni en produit. Un séjour fini avant le 31 décembre dont le versement est daté après relève du 418, pas d'ici. Un versement que rien n'explique, un document absent ou incomplet, une banque incomplète : somme inconnue, jamais zéro. Un versement négatif n'est jamais déduit en silence. Sans versement en attente, on écrit « aucun versement imprimé en attente », pas « rien n'est dû ». Plateforme à facture mensuelle (Booking) : pas encore calculée, donc inconnue.",

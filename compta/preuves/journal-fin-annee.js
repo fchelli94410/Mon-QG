@@ -14,11 +14,11 @@ import { compteDette, contextePieces } from './compte-piece.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const FIN = req('../../config/fin-lmnp.json'), REG = FIN.regularisation;
 /** @type {any} */ const PLAN = req('../../config/plan-comptable-lmnp.json');
-export const VERSION_FIN_ANNEE = 'journal-fin-annee-4'; // lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4)
+export const VERSION_FIN_ANNEE = 'journal-fin-annee-5'; // lot lmnp-date-piece-1 : date de pièce de la dette 401 (3) ; lot A77-b11 : jamais une dotation sans son immobilisation (4) ; lot A77-b12 : sorties de biens listées (5)
 
 const NON_CALCULEES = [
   'part privée des biens à usage mixte', 'factures non parvenues (408)', 'produits constatés d\'avance (487)', 'versements de plateformes en transit', 'créances sur les gérants',
-  'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'sorties de biens', 'partage des échéances de prêt (intérêts, assurance)'];
+  'reprise des extournes et règlement des dettes (401) dans le journal de l\'exercice suivant', 'partage des échéances de prêt (intérêts, assurance)'];
 const TOTAL = 'total différent', DOUBLE = 'source en double';
 /** compte d'immobilisation → compte de ses amortissements et bien du plan ; un terrain n'en a pas */
 const AMORT = new Map(Object.values(PLAN.immobilisations).filter((c) => c && typeof c === 'object').flatMap((c) => Object.entries(c)).filter(([, /** @type {any} */ x]) => x && x.compte && x.amort).map(([bien, /** @type {any} */ x]) => [x.compte, { amort: x.amort, bien }]));
@@ -200,6 +200,65 @@ function avances(r, an) {
   return f;
 }
 
+/** lot A77-b12 : limites de la règle des sorties (config/fin-lmnp.json › sorties.regle), dites à chaque fois : la famille n'est jamais complète */
+const LIMITES_SORTIES = 'sorties vues seulement par les factures reliées aux achats immobilisés et par les lignes du FEC et de la banque : bien jeté ou donné, facture passée en charge, vente sous libellé neutre, encaissée après le 31/12 ou hors des comptes suivis : non vus';
+const DOTATION_SORTIE = 'dotation de l\'élément sorti peut-être non arrêtée à la date de sortie';
+/** code de raison et son texte de config/fin-lmnp.json, sinon le code seul */
+const raisonDe = (/** @type {any} */ cfg, /** @type {any} */ code) => (texte(code) && objet(cfg) && objet(cfg.raisons) && texte(cfg.raisons[code]) ? `${code} : ${cfg.raisons[code]}` : texte(code) ? code : 'raison illisible');
+/** source inutilisable (absente, en erreur, autre exercice), sinon null */
+const inutilisable = (/** @type {any} */ r, /** @type {string} */ nom, /** @type {number} */ an) => (!objet(r) ? `${nom} : résultat non fourni` : r.erreur ? `${nom} : résultat en erreur : ${String(r.erreur).slice(0, 160)}` : r.an !== an ? `${nom} : résultat d'un autre exercice` : null);
+/** date de l'exercice ou non, dite en plus de la raison */
+const horsExercice = (/** @type {any} */ d, /** @type {number} */ an) => (texte(d) && /^\d{4}-\d{2}-\d{2}$/.test(d) ? (d.startsWith(`${an}-`) ? '' : ' ; datée hors de l\'exercice') : ' ; sans date lisible');
+
+/**
+ * lot A77-b12 (étape 77, b12 ; étape 58) : sorties de biens. Aucune écriture : l'ancienne valeur (brute et cumul d'amortissement) d'un élément sorti
+ * n'est jamais lue dans les données de l'exercice (PCG art. 511-2) ; chaque sortie (fin_lmnp.sorties) et chaque ligne de sortie des cessions (fin_lmnp.cessions.sorties)
+ * est écartée, montant null, avec sa raison ; la famille n'est jamais complète (limites de la règle). Chaque source est jugée à part.
+ * @param {any} e
+ */
+function sorties({ an, sorties: s, cessions: c }) {
+  const f = nouvelle('sorties');
+  try {
+    incomplet(f, LIMITES_SORTIES); incomplet(f, DOTATION_SORTIE);
+    const vues = new Set(), double = (/** @type {any} */ x, /** @type {string} */ src) => { const k = JSON.stringify(x); if (!vues.has(k)) { vues.add(k); return false; } incomplet(f, `source en double : ${src}`); return true; };
+    const es = inutilisable(s, 'sorties', an), ec = inutilisable(c, 'cessions', an);
+    if (es) incomplet(f, es);
+    else {
+      if (!Array.isArray(s.sorties)) incomplet(f, 'sorties : liste illisible');
+      else for (const x of s.sorties) {
+        if (!objet(x)) { incomplet(f, 'sorties : élément illisible'); continue; }
+        const src = texte(x.achat) || texte(x.piece) ? `sortie-${an}-${texte(x.achat) ? x.achat : '?'}-${texte(x.piece) ? x.piece : '?'}` : '?';
+        if (src !== '?' && double(['sortie', x], src)) continue;
+        const v = x.ancienne_valeur, complete = objet(v) && texte(v.compte) && centimes(v.montant) && centimes(v.amortissements);
+        const pourquoi = v !== null && v !== undefined ? (complete ? 'écriture de sortie non codée' : 'ancienne valeur sans compte ni amortissements lus')
+          : x.raison === 'ancienne-valeur-non-identifiee' ? 'ancienne valeur non identifiée' : raisonDe(FIN.sorties, x.raison);
+        ecarter(f, src, null, `sortie de bien : ${pourquoi}, aucune écriture${horsExercice(x.date, an)}`);
+      }
+      if (!Array.isArray(s.non_juges)) incomplet(f, 'sorties : achats non jugés illisibles');
+      else {
+        /** @type {Map<string, number>} */ const n = new Map();
+        for (const x of s.non_juges) { const k = objet(x) ? (x.raison === 'facture-non-reliee' ? 'achats sans facture lue' : `achats, ${raisonDe(FIN.sorties, x.raison)}`) : 'achats non jugés illisibles'; n.set(k, (n.get(k) || 0) + 1); }
+        for (const [k, nb] of [...n].sort((a, b) => parTexte(a[0], b[0]))) incomplet(f, `${k} : sortie non jugée : ${nb}`);
+      }
+    }
+    if (ec) incomplet(f, ec);
+    else {
+      if (c.statut !== 'aucune-cession') incomplet(f, `cessions : ${texte(c.statut) ? c.statut : 'statut illisible'}`);
+      if (!Array.isArray(c.raisons)) incomplet(f, 'cessions : raisons illisibles');
+      else for (const r of c.raisons) incomplet(f, `cessions : ${raisonDe(FIN.cessions, r)}`);
+      if (!Array.isArray(c.sorties)) incomplet(f, 'cessions : lignes de sortie illisibles');
+      else for (const x of c.sorties) {
+        if (!objet(x)) { incomplet(f, 'cessions : ligne de sortie illisible'); continue; }
+        const src = texte(x.cle) ? `cession-${an}-${x.cle}` : '?';
+        if (src !== '?' && double(['cession', x], src)) continue;
+        ecarter(f, src, null, `ligne de sortie de l'exercice : ${raisonDe(FIN.cessions, x.raison)}, aucune écriture${horsExercice(x.date, an)}`);
+      }
+    }
+    if (es && ec) fermer(f, [s, c].some((r) => objet(r) && !r.erreur && r.an !== an) ? 'refusee' : 'absente', []);
+  } catch { fermer(f, 'refusee', ['sorties illisibles']); }
+  return f;
+}
+
 /** factures de l'exercice payées après la clôture (dettes-cloture.js) : charge de la pièce contre 401 @param {any} e */
 function dettesFournisseurs({ an, dettes: r, pieces, biensConnus, comptesPieces, piecesReliees, biensQuotePart }) {
   const f = nouvelle('dettes-fournisseurs'), compte = REG.comptes['401'].compte_od, fin = `${an}-12-31`;
@@ -239,7 +298,7 @@ const extourne = (o, an) => ({ ...o, date: `${an + 1}-01-01`, source: `extourne-
 function assembler(e) {
   if (!e || !Number.isInteger(e.an)) throw new Error('exercice illisible');
   const { an } = e;
-  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an), avances(e.chargesAvance, an), dettesFournisseurs(e)];
+  const fs = [dotations(e), reprises('interets-courus', '1648', e.interetsCourus, an), reprises('sejours-a-recevoir', '418', e.sejours, an), avances(e.chargesAvance, an), dettesFournisseurs(e), sorties(e)];
   /** @type {Map<string, number>} */ const vues = new Map();
   for (const s of fs.flatMap((f) => f.recues)) vues.set(s, (vues.get(s) || 0) + 1);
   /** @type {any[]} */ const od = [], extournes = [];
@@ -259,7 +318,7 @@ function assembler(e) {
 /**
  * Écritures de fin d'année à passer à journalLmnp({ od }), ou { erreur, od: [] } : jamais une exception.
  * @param {{ an: number, dotations?: any, interetsCourus?: any, sejours?: any, chargesAvance?: any, biensQuotePart?: string[] | null, acquisitionsLues?: boolean,
- *   dettes?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null, immobilisations?: any }} e
+ *   dettes?: any, sorties?: any, cessions?: any, pieces?: any[] | null, biensConnus?: any[] | null, comptesPieces?: any, piecesReliees?: string[] | null, immobilisations?: any }} e
  *   immobilisations (lot A77-b11) : { achatsEcrits: Map cle d'achat → null (écrit au journal) ou raison, ouvertures: Set des comptes 21 débiteurs à l'à-nouveau, ouverturesLues } ;
  *   absent = chaque dotation écartée (jamais un 28 sans son 21)
  *   dotations, sejours, chargesAvance : base-liasse › fin_lmnp (dotations, sejours_a_recevoir, charges_avance) ; interetsCourus : base-liasse ›

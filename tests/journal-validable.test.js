@@ -7,13 +7,14 @@ import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { avecSommesDues } from '../compta/preuves/somme-due-plateformes.js';
 import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
+import { ecrituresRangees } from '../api/_compta_journal_entite.js';
 import { copie, juste } from './monde-journaux-justes.js';
 import { AN, D, P, idDe, monde } from './monde-sans-justificatif.js';
 
 const req = createRequire(import.meta.url), CALCUL = 'c'.repeat(64), FIN = '2031-12-31', APRES = '2032-01-01';
 /** location meublée dont tous les intermédiaires sont des plateformes : seul cas validable tant que le papier des autres n'est pas rangé */
 const PF = copie(REGLAGES); PF.journaux.lmnp.intermediaires = Object.fromEntries(Object.entries(PF.journaux.lmnp.intermediaires).filter(([f]) => JEUX_PLATEFORMES.includes(f)));
-const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs'];
+const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs', 'sorties'];
 const ligne = (/** @type {string} */ compte, debit = 0, credit = 0, statut = 'reliee') => ({ compte, aux: null, debit, credit, statut, raison: null });
 const ecriture = (/** @type {any[]} */ lignes, date = '2031-05-04') => ({ date, origine: 'banque', lignes });
 const soldes = (/** @type {any} */ cfg) => Object.entries(cfg.comptes).map(([compte, num]) => ({ compte, num, date: FIN, attendu: 5, journal: 5, egal: true })); // inventé
@@ -284,6 +285,32 @@ test('lettrage provisoire : une donnée ; en erreur, impossible pour un compte o
   assert.deepEqual(abime((v) => { v.lettrage = { ...bon, comptes: [...bon.comptes, { ...bon.comptes[0], groupes: [], sans_lettre: null }] }; }), ['.lettrage.comptes[].sans_lettre.lignes=absent(1)'], 'un seul compte impossible');
   assert.deepEqual(abime((v) => { v.lettrage = { ...bon, comptes: [] }; }), [], 'aucun compte mouvementé');
   assert.ok(abime((v) => { delete v.lettrage; }).includes('.lettrage.comptes=absent(1)'));
+});
+
+test('contrôle interne des soldes de la location meublée : exigé égal et daté du 31/12 ; vide quand les clôtures sont écrites', () => {
+  const C = '.journal.controles.soldes_banque[]', pose = (/** @type {(l: any[]) => void} */ f) => (/** @type {any} */ v) => { v.journal.controles.soldes_banque = copie(v.journal.controles_banque.soldes); f(v.journal.controles.soldes_banque); };
+  assert.deepEqual(abime(pose(() => {})), []);
+  assert.deepEqual(abime((v) => { v.journal.controles.soldes_banque = []; }), []);
+  assert.deepEqual(abime(pose((l) => { l[0].egal = false; })), [`${C}.egal=false(1)`]);
+  assert.deepEqual(abime(pose((l) => { l[1].date = '2031-11-30'; })), [`${C}.date=différent(1)`]);
+  assert.deepEqual(abime(pose((l) => { l[0].zorglub = 1; })), [`${C}.zorglub=champ inconnu(1)`]);
+});
+
+test('dépenses sans justificatif : un code de panne bloque', () => {
+  assert.deepEqual(abime((v) => { v.journal.sans_justificatif.code = 'reglages-absents'; }), ['.journal.sans_justificatif.code=présent(1)']);
+  assert.deepEqual(abime((v) => { v.journal.sans_justificatif.zorglub = 1; }), ['.journal.sans_justificatif.zorglub=champ inconnu(1)']);
+});
+
+test('écritures de société : tout ce que le vrai rangement garde est connu, date de pièce comprise', () => {
+  const x = { journal: 'x', num: 1, date: '2031-05-04', piece: 'x', lib: 'x', source: 'x', origine: 'banque', pieceDate: '2031-05-04' }, y = { compte: '606000', aux: 'x', debit: 5, credit: 5, statut: 'reliee', raison: 'x', lettrage: 'x', preuve: 'x' }; // inventé
+  const [rangee] = ecrituresRangees([{ ...x, lignes: [y] }]);
+  assert.equal(rangee.pieceDate, '2031-05-04'); assert.deepEqual(abimeS((v) => { v.ecritures.push(rangee); }), []);
+});
+
+test('statut des frais du notaire : somme gardée et solde imprimé connus, absents permis, rien d\'autre', () => {
+  const s = (/** @type {any} */ plus) => abimeS((v) => { v.statuts = [{ quoi: 'x', statut: 'prouve', raison: null, comptes: [], ...plus }]; });
+  assert.deepEqual(s({ garde: 5, solde_imprime: 3 }), []); assert.deepEqual(s({}), []);
+  assert.deepEqual(s({ garde: 5, solde_imprime: 3, zorglub: 1 }), ['.statuts[].zorglub=champ inconnu(1)']);
 });
 
 test('réglages : lus dans la configuration, prêts et intérêts courus compris', () => {

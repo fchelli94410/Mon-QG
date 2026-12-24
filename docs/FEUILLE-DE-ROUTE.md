@@ -64,7 +64,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : chaque compte ouvert au 01/01 = clôture du bilan 2024 déposé (FEC 2024 ou liasse 2024) au centime, N/N, programme.
 22. ✅ Lot 34 : case à 0 sans aucune écriture = juste (bilan 2024 déposé, PCG art. 112-2), après 57. Décochée le 22/12 après l’audit, recochée le 23/12. Réel : 23/12.
    - Fini quand : chaque case à montant juste et prouvée (pièce + banque) ou « à prouver » avec sa raison ; une case à 0 n'est « prouvée » que si une source dit 0 (le 0 du cabinet seul ne suffit pas).
-23. 🔁 Acquisitions 2025 (case 028/182), par composants. Prévu : 23/12.
+23. ✅ Acquisitions 2025 (case 028/182), par composants. Prévu : 23/12. Réel : 24/12.
    - Fini quand : 12/12 = facture + paiement au centime, ou « à prouver » par achat ; chaque immobilisation a composant, durée et source ; terrain = valeur de l'acte × part lue dans l'acte, non amorti (test) ; égal au FEC ou écart avec cause.
 58. ⬜ Cessions et sorties d'actifs 2025 (après 23). Date à fixer : attend 23, et le lot mis de côté après un refus.
    - Fini quand : 0 crédit de notaire ou de vente non classé ; chaque sortie a son acte ; sinon « aucune cession » prouvé par la règle.
