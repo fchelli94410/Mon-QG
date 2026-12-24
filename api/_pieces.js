@@ -221,6 +221,16 @@ export function depotSupabase(opts = {}) {
       // lot base 1 (relecture) : plafond atteint = erreur, jamais une lecture coupée en silence
       throw new Error(`etatPrefixe ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
     },
+    // 24/12 (lot memoire-classement-1) : clés et dates d'écriture seulement, par pages triées ; même plafond que etatPrefixe
+    async etatDates(p) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle,maj&cle=like.${encodeURIComponent(p + '*')}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l);
+        if (l.length < 1000) return out;
+      }
+      throw new Error(`etatDates ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
+    },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
     ...etatConditionnelBase(appel), // etatLireMaj, etatEcrireSi (lot SJ-2d)
     // 20/12 (lot 13, base des pièces) : plusieurs clés en une lecture (lots de 80, en parallèle) : une recherche reste sous 3 s
