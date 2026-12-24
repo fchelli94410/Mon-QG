@@ -77,7 +77,7 @@ test('reprise du 1er janvier de N-1 et à-nouveau de N-1 : ignorés', () => {
 });
 
 test('grand livre pas lu, absent : rien, cause dite', () => {
-  refuse(lancer(undefined), /aucun grand livre cité/); refuse(lancer(null), /absent ou incomplet/);
+  refuse(lancer(undefined), /aucun grand livre cité/); refuse(lancer(null), /absent, incomplet ou en double/);
 });
 
 test('pas de 486 ou 486 à zéro : rien, aucune remarque ; créditeur, sans réglage, tiers imprimé : dits', () => {
@@ -144,11 +144,29 @@ test('en base : grand livre cité lu par sa clé exacte, clé gardée dans les s
 });
 
 test('en base : grand livre ou document absent, autre texte, autre exercice, clé absente : rien, cause dite', async () => {
-  for (const [quoi, o, re] of /** @type {[string, any, RegExp][]} */ ([['jeu', { jeu: false }, /absent ou incomplet/], ['doc', { doc: false }, /absent ou incomplet/], ['texte', { plus: [...FAITS, fait(9, '606000', 5, { texte_sha: 'c'.repeat(64), date: '2025-05-01' })] }, /absent ou incomplet/],
+  for (const [quoi, o, re] of /** @type {[string, any, RegExp][]} */ ([['jeu', { jeu: false }, /absent, incomplet ou en double/], ['doc', { doc: false }, /absent, incomplet ou en double/], ['texte', { plus: [...FAITS, fait(9, '606000', 5, { texte_sha: 'c'.repeat(64), date: '2025-05-01' })] }, /absent, incomplet ou en double/],
     ['exercice', { gl: cleJeu('gl-fci', 2024, JEU) }, /aucun grand livre cité/], ['cle', { gl: null }, /aucun grand livre cité/], ['refus', { plus: [...FAITS, [cleFait({ type: 'gl', sha: SHA, position: 9, version: V }), { reference: '606000', date: '2025-12-31', champs: { etiquette: 'ecriture', refus: 'x' }, texte_sha: T }]] }, /illisible/]])) {
     const x = await serveur(o); assert.equal(pris(x), 0, quoi); assert.match(x.dit, re, quoi);
   }
-  const deux = { docs: [DOC, cleDoc('d'.repeat(64), V)], version_code: V }, d = await serveur({ valeur: deux, gl: cleJeu('gl-fci', 2025, deux) }); assert.equal(pris(d), 0); assert.match(d.dit, /incomplet/);
+});
+
+test('en base : jeu cité à deux grands livres, les deux présents : aucun détail, ni document ni ligne lus, clé gardée dans les sources', async () => {
+  const D2 = cleDoc('d'.repeat(64), V), deux = { docs: [DOC, D2], version_code: V }, gl = cleJeu('gl-fci', 2025, deux);
+  const d = await serveur({ valeur: deux, gl, plus: [...FAITS, [D2, { nom: 'y', sources: [], modifie: null, pages: 1, origine: 'texte', version_code: V, texte_sha: T }]] });
+  assert.equal(pris(d), 0); assert.match(d.dit, /en double/); assert.ok(d.lus.includes(gl)); assert.ok(!d.lus.includes(DOC) && !d.lus.includes(D2)); assert.equal(d.j.sources.gl_ouverture, gl);
+  assert.equal(reponseProvisoire(d.j, { comptes: [] }, false, d.j.statuts).ouverts486, 1);
+});
+
+test('réponse du robot : un compte 486 non repris = 1, repris = 0, autre sujet jamais compté, statuts absents = champ absent', async () => {
+  const nb = (/** @type {any} */ x) => reponseProvisoire(x.j, { comptes: [] }, false, x.j.statuts).ouverts486;
+  assert.equal(nb(await serveur()), 0); assert.equal(nb(await serveur({ l: ouvrir() })), 0); assert.equal(nb(await serveur({ gl: null })), 1);
+  assert.equal(nb(await serveur({ gl: null, l: ouvrir(O('486000', 300), O('486000', 400)) })), 1); assert.equal(nb(await serveur({ gl: null, l: ouvrir(O('486000', 300), O('486100', 400)) })), 2);
+  assert.equal(nb(await serveur({ entite: 'CHELSY' })), 1); const b = await serveur({ gl: null });
+  assert.ok(b.j.statuts.some((/** @type {any} */ s) => s.quoi !== '486 d\'ouverture')); assert.equal('ouverts486' in reponseProvisoire(b.j, { comptes: [] }, false), false); assert.equal(JSON.stringify(b.j).includes('ouverts486'), false);
+});
+
+test('ligne du 486 à zéro avec un tiers, une autre à montant sans tiers : reprise écrite', () => {
+  const r = lancer(PIECE, ouvrir(O('486000', 0, 'TRUC'), O('486000', 700))); assert.equal(ext(r).length, 1); assert.equal(solde(r, '486000'), 0); assert.equal(dits(r).length, 0);
 });
 
 test('en base : lecture en panne = erreur, aucun journal rangé ; sans 486 à l\'ouverture, grand livre pas lu', async () => {

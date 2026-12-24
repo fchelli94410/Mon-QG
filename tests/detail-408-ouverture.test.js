@@ -106,7 +106,7 @@ test('détail refusé : fournisseur inconnu, somme différente, débit au 31/12,
 
 test('raison dite : la vraie cause du détail absent', () => {
   const dit = (gl408, l = ouvrir(O('408100', -1500))) => dits(lancer([900, 600], [], { gl408, ouverture: { lignes: l } }), RIEN)[0].raison;
-  assert.match(dit(null), /absent ou incomplet/); assert.match(dit([]), /aucune écriture du 408/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
+  assert.match(dit(null), /absent, incomplet ou en double/); assert.match(dit([]), /aucune écriture du 408/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
   assert.match(dit([G(900)]), /différents du solde/); assert.match(dit([G(900), G(600)], ouvrir(O('408600', -1500))), /autre numéro de compte/); assert.match(dit([G(900), G(600, { debit: null })]), /illisible/);
 });
 
