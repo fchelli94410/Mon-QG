@@ -180,7 +180,7 @@
   "controle_en_ligne": "Présence dans main ; les jeux « journal » 2025 des deux sociétés gardent la même empreinte au passage suivant du robot « Journal de banque » ; aucun écran ne change"
  },
  "base": "34daa2026776c0eaf02c0f782b2219f669742b9a",
- "relu": "9698486f49a6e2d85ddf144c443627ac880d8dd2",
+ "relu": "e2466f839c5ec0e9680b8b02457d90cf95b80e48",
  "rapport": "docs/lots/LOT-ouverture-societes-1-relecture.md",
- "rapport_sha256": "fa2c903da36b2e283a1c9924cdc0927b8a72a6b4faa84feda4e9e9445659c069"
+ "rapport_sha256": "7a303df426e02842f60dbe350d8a4d0ba37ae797c517e3d6dbf1acbc06a0a244"
 }
