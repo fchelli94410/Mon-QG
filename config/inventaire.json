@@ -536,6 +536,7 @@
   "compta/faits/grand-livre.js": "moteur",
   "compta/faits/journal-entite.js": "moteur",
   "compta/faits/journal.js": "moteur",
+  "compta/faits/lettrage-dates.js": "moteur",
   "compta/faits/juridique.js": "moteur",
   "compta/faits/liasse-cases.js": "moteur",
   "compta/faits/liasse-entite.js": "moteur",
