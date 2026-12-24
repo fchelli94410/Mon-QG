@@ -1,0 +1,105 @@
+{
+ "lot": "valeurs-branche",
+ "demande": [
+  "Le contrôle des valeurs privées tourne avant la file, à chaque poussée d'une branche de fil, en une à deux minutes",
+  "Seulement pour les branches du dépôt, jamais pour une copie venue de l'extérieur",
+  "Le journal public ne dit que le fichier, la ligne et le genre, jamais la valeur",
+  "Coût en minutes GitHub chiffré avant"
+ ],
+ "existant": "tests/valeurs-privees.test.js, joué avec la clé par recette.yml seulement ; sauté sans clé dans les fils, d'où des refus vus seulement dans la file. tests/journaux-publics.test.js (D120) tient la liste des robots qui reçoivent la clé. chiffrer-donnees-test.yml donne le modèle : outil pris sur main, données prises sur la branche. L'essai lit seulement git et node : aucune installation.",
+ "preuve_de_fin": "Après la publication : une poussée d'une branche claude/ avec le robot est contrôlée en moins de deux minutes, essais 52b-1 et 52b-2 joués et pas sautés ; son résultat est lu par l'adresse donnée aux fils",
+ "cas_reels": [
+  {
+   "cas": "Une branche de fil sans valeur privée est poussée",
+   "attendu": "Contrôle vert, 52b-1 et 52b-2 joués",
+   "piege": false
+  },
+  {
+   "cas": "Une ligne ajoutée porte une valeur des réglages",
+   "attendu": "Contrôle rouge ; le journal dit le fichier, la ligne et le genre, pas la valeur",
+   "piege": false
+  },
+  {
+   "cas": "La branche change l'essai lui-même pour afficher les réglages, ou pour ne rien contrôler",
+   "attendu": "Sans effet : l'essai et ce qu'il importe viennent de main, la branche n'est que lue. Limite déjà vraie avant ce lot : qui peut pousser une branche peut changer le robot lui-même (.yml) ; la relecture de chaque lot le regarde et D120 fige sa forme",
+   "piege": true
+  },
+  {
+   "cas": "Une copie du dépôt faite par un inconnu, ou sa demande de fusion",
+   "attendu": "Aucun départ : seul un envoi sur une branche claude/ de ce dépôt lance le robot",
+   "piege": true
+  },
+  {
+   "cas": "Deux envois de suite sur la même branche",
+   "attendu": "Le premier contrôle est arrêté, seul le dernier compte",
+   "piege": false
+  },
+  {
+   "cas": "La branche a sa propre version du compte des restes, des réglages chiffrés ou de config/",
+   "attendu": "Ce sont les données de la branche qui sont lues : même verdict que la recette",
+   "piege": true
+  },
+  {
+   "cas": "Vert trompeur : l'essai de main ignore la branche, l'adresse de la branche est vide ou fausse, ou 52b-1 et 52b-2 sont sautés",
+   "attendu": "Rouge : un essai prouve que le dépôt lu est la branche, au commit poussé, et le robot exige ces trois essais réussis et pas sautés",
+   "piege": true
+  },
+  {
+   "cas": "La branche dit à git de ne pas montrer un fichier (.gitattributes « -diff »)",
+   "attendu": "Les lignes ajoutées sont lues quand même",
+   "piege": true
+  },
+  {
+   "cas": "Un lien symbolique dans la branche vise un fichier de la machine",
+   "attendu": "Le lien n'est pas suivi ; seul son texte est contrôlé",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle rouge sur une vraie valeur : elle est déjà publiée sur la branche",
+   "attendu": "La marche à suivre dit quoi faire : effacer, prévenir le fil sécurité, ne rien recopier",
+   "piege": true
+  },
+  {
+   "cas": "La branche n'a pas encore reçu le robot de main",
+   "attendu": "Rien ne part ; la recette contrôle toujours : la marche à suivre dit de fusionner main d'abord",
+   "piege": true
+  },
+  {
+   "cas": "Valeur ajoutée puis retirée avant l'envoi, ou lot qui change la recherche elle-même",
+   "attendu": "Pas vue ici : limites écrites en tête du robot ; la recette décide, et la branche de ce lot reste rouge jusqu'à sa publication",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Fichier chiffré ou empreintes illisibles : l'essai échoue avec un message fixe, sans extrait ; de même pour le compte des restes de la branche",
+  "service_sature": "GitHub lent ou en panne : contrôle absent ou rouge ; la recette refait le même contrôle et décide seule",
+  "donnee_absente": "Clé absente chez GitHub : l'essai échoue, il n'est pas sauté (CI) ; origin/main absent : échec"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants aee26defe2b2df2de puis ad0ef56076567fccb",
+  "verdict": "pro",
+  "avis": "Premier avis non : vert trompeur possible, git muet par .gitattributes, liens symboliques, extrait dans une erreur. Tout repris dans les cas. Second avis pro ; à tenir au code : liens refusés aussi pour config et tests/donnees, une seule variable définie = échec, code de sortie de node gardé, limites écrites."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Aucune étape à finir avant : le contrôle 52b existe et tourne déjà dans la recette"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "valeurs-privees.test.js, donnees-lues.js, journaux-publics.test.js, journaux-publics-robots.test.js, inventaire et index : aucun lot en file ne les change (relu avant l'envoi)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Secret déjà présent chez GitHub, utilisé par la recette ; aucun secret créé, copié ni montré"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Clé donnée à un robot de plus : limitée à l'essai pris sur main, lecture seule du dépôt, délai de 5 minutes. Coût : le dépôt est public, les machines standard y sont gratuites (documentation GitHub « GitHub-hosted runners reference », et 0 ms facturée au passage 51488701825) ; 38 envois de branches en 24 h le 23/12, soit environ 38 minutes par jour et 1200 par mois si le dépôt devenait privé : à recompter à ce moment-là"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : la recette contrôle seule, comme avant"
+  }
+ }
+}

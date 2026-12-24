@@ -1,0 +1,47 @@
+{
+ "lot": "inventaire-foncier",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agent indépendant a1521a7b2ca587620 (sonnet)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "811b52cb5d5208c49c151a7462bb5b5dd541c6e6",
+ "relu": "71283958bb7192830b62cfb4015da4fda5f7f7fa",
+ "rapport": "docs/lots/LOT-inventaire-foncier-relecture.md",
+ "rapport_sha256": "a38807503e3c9de7e3d71593f485740a09f2b85eb6f2f8072f716a2214d480d4",
+ "refus": [],
+ "regles_comptables": "aucune : classement d'un fichier dans l'inventaire",
+ "fin": {
+  "points": [
+   {
+    "demande": "La publication repasse : le nouveau fichier compta/preuves/impots-payes.js a sa ligne dans l'inventaire",
+    "fait": true,
+    "preuve": "tests/inventaire.test.js : « action 67 » en échec avant, réussi après"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "compta/preuves/impots-payes.js, ajouté par le lot foncier-prouve-1",
+    "fait": true,
+    "preuve": "« action 67 » en échec avant la ligne, réussi après"
+   },
+   {
+    "cas": "Un autre fichier encore sans ligne",
+    "fait": true,
+    "preuve": "Même essai, non changé : c'est lui qui a nommé le fichier manquant"
+   },
+   {
+    "cas": "L'auteur du lot ajoute la même ligne de son côté",
+    "fait": true,
+    "preuve": "L'auteur est prévenu ; une ligne en double serait vue à la fusion et rejouée par la recette"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/inventaire.test.js lit et contrôle l'inventaire : fichier abîmé = échec",
+   "service_sature": "sans objet : aucun service appelé",
+   "donnee_absente": "sans objet : une ligne de classement, aucune donnée n'est lue"
+  },
+  "tests": "tests/inventaire.test.js et tests/inventaire-docs.test.js : 35 réussis, 0 échec ; suite complète dans la recette",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Rien à voir en ligne : la recette passe"
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "lot": "inventaire-foncier",
+ "code": "233e501b7d7805142bca3ea6fd82680e38fe897c",
+ "cas": [
+  {
+   "cas": "compta/preuves/impots-payes.js, ajouté par le lot foncier-prouve-1",
+   "conforme": true,
+   "resultat": "« action 67 » en échec avant la ligne, réussi après"
+  },
+  {
+   "cas": "Un autre fichier encore sans ligne",
+   "conforme": true,
+   "resultat": "Même essai, non changé : c'est lui qui a nommé le fichier manquant"
+  },
+  {
+   "cas": "L'auteur du lot ajoute la même ligne de son côté",
+   "conforme": true,
+   "resultat": "L'auteur est prévenu ; une ligne en double serait vue à la fusion et rejouée par la recette"
+  }
+ ]
+}
