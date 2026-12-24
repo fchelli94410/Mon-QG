@@ -89,6 +89,7 @@
 | `compta/preuves/journal-conciergerie.js` | Factures mensuelles de la conciergerie écrites dans le journal LMNP (honoraires contre leur compte 467), sans double compte avec le 401 ni une charge de banque ; reste attendu et listes (lot A77L) |
 | `compta/preuves/lignes-conciergerie.js` | Lot A26j-5 (étape 26) : détail imprimé d'une facture de la conciergerie lu ligne par ligne dans le texte gardé, et ce qui est prouvé (services d'une liste fermée, facture payée) |
 | `compta/preuves/causes.js` | Lot A77cg (étape 77, g4) : code de cause de chaque raison « à prouver » des gérants et de la conciergerie, liste fermée ; dit si la validation attend |
+| `compta/preuves/paypal-lien.js` | Lot PP4 (24/12) : crédits de banque expliqués par un seul retrait du compte PayPal de l'exploitant (jeu « paypal-banque »), donc 108 au lieu du compte d'attente ; jamais un jumeau choisi |
 | `compta/preuves/piece-ecriture.js` | Lot A77cg (étape 77, c5) : vraie pièce d'une écriture (document, page, ligne), lue à la place du fait dans le texte gardé, ou « sans pièce » |
 | `compta/preuves/abonnements.js` | Lot A26j-6 (étape 26) : abonnement mensuel (internet) prouvé par sa facture et son prélèvement ; répond à la seule réserve des à-nouveaux |
 | `compta/preuves/impots-payes.js` | Lot foncier-prouve-1 (étape 26, case 244) : taxe foncière prouvée par son avis, son texte gardé et son prélèvement ; biens admis déclarés à la main par exercice ; tout doute = à prouver |
@@ -99,7 +100,7 @@
 | `compta/preuves/journal-gerants-mois.js` | Lot A26j-4 (étape 26) : mois d'un gérant à récapitulatif vraiment payés en banque au centime, et lignes du mois qui restent à prouver (autre mois, autre année, sens inverse) |
 | `compta/preuves/journal-gerants.js` | Comptes rendus des gérants (loyers bruts, honoraires, assurance, copropriété) écrits dans le journal LMNP contre leur compte 467 ; nature lue par une liste fermée, travaux et natures non lues listés, solde attendu comparé au solde imprimé (lot A77j) |
 | `compta/preuves/versements-airbnb.js` | Lot A26j-2 (étape 26) : versements d'un export Airbnb et preuve de leur paiement, en banque (tous profils) ou sur PayPal ; somme reprise = séjour visé à prouver |
-| `compta/preuves/lettrage-lmnp.js` | Lot A77lg (étape 77) : lettrage provisoire des comptes 467 d'Airbnb et d'Abritel, par versement imprimé et paiement établi ; rangé à côté du journal, sans date ; aucune écriture |
+| `compta/preuves/lettrage-lmnp.js` | Lots A77lg et A77lk (étape 77) : lettrage provisoire des comptes 467 d'Airbnb, d'Abritel et de Booking (par facture du mois), par versement imprimé et paiement établi ; rangé à côté du journal, sans date ; aucune écriture |
 | `compta/preuves/somme-due-plateformes.js` | Lot A77se (étape 77) : somme due au 31/12 par Airbnb et Abritel, lue sur leurs versements imprimés, à côté du solde de leur compte 467 ; inconnue au moindre doute ; aucune écriture |
 | `compta/preuves/versements-banque.js` | Lot A26j-3 (étape 26) : règle unique « ce versement de plateforme est-il payé ? » : crédits de banque au centime et dans les jours, rejets, PayPal, versements jumeaux |
 | `compta/preuves/versements-abritel-booking.js` | Lot A26j-3 (étape 26) : paiement prouvé des lignes Abritel (versement = lignes d'un bien payées le même jour) et des factures Booking du mois (récapitulatifs de versements) ; commission jugée à part |
@@ -781,6 +782,7 @@
 | `config/plan-comptable-lmnp.json` | Plan comptable de la location meublée (D66) : comptes repris du FEC du cabinet, rattachement catégorie / bien → compte, SIREN (vide tant que pas fourni) ; lu par api/_lmnp_pieces.js |
 | `config/plan-comptable-societe.json` | D110 : plan comptable général pour une société à l'IS (règle générale) : libellés des familles de comptes, comptes exclus de la trésorerie (virements internes, placements), comptes de coupure de fin d'exercice ; lu par api/_compta_tresorerie_societe.js |
 | `config/paypal-banque.json` | Lot PP2 (24/12) : libellés de l'export PayPal pour les virements avec la banque, les achats, remboursements et dons |
+| `config/paypal-lien.json` | Lot PP4 (24/12) : règle de classement des crédits PayPal et délai entre le retrait et la banque |
 | `config/paypal-versements.json` | Lot PP1 (23/12) : libellés de l'export PayPal (versement, types jamais loyer), payeur, délai de rapprochement |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
 | `config/taux-bce.json` | Moyennes annuelles officielles de la BCE (série EXR A.<devise>.EUR.SP00.A, 2023 à 2025, relevées le 07/12/2026 avec leur source) : 1 € = x devise, taux vers l'euro = 1/x sans arrondi ; une année n'y entre qu'une fois finie (COL21) |

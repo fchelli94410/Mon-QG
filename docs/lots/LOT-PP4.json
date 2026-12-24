@@ -1,0 +1,160 @@
+{
+ "lot": "PP4",
+ "objet": "Crédits de banque venus de PayPal reliés à leur retrait : compte de l'exploitant au lieu du compte d'attente",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants a095323e1bd84005a et a8f038d68e3f6f4e9",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "d292c2ce5fb4a1182ae56e8ea051483b2f7f33d0",
+ "relu": "c2089dec974d9a213f3cf2ccc54d9dc6b1881446",
+ "rapport": "docs/lots/LOT-PP4-relecture.md",
+ "rapport_sha256": "1aa765c3487cbc12378e186c634163b246f16d42672749b19d6a2383dbd53fcf",
+ "regles_comptables": [
+  "lmnp-plateforme-recu-exploitant"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Relier les lignes de banque PayPal encore au compte d'attente (471) à leur opération du relevé PayPal : ici les seuls crédits, c'est-à-dire les retraits du compte PayPal vers la banque ; les débits ne changent pas",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux soldes bougent, aucun compte de résultat » ; tests/compta-lotPP4.test.js, test « écriture du crédit relié : son libellé porte l'opération PayPal en face » ; tests/compta-lotPP4.test.js, test « écran des dépenses sans justificatif : mêmes dépenses examinées, un débit PayPal y est proposé »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Crédit de banque et retrait PayPal du même montant, le même jour ou quelques jours avant",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux soldes bougent, aucun compte de résultat » réussi : 108, prouvé, aucun produit ; test « écriture du crédit relié : son libellé porte l'opération PayPal en face » réussi"
+   },
+   {
+    "cas": "Retrait « à prouver » au jeu (état inconnu, frais, numéro en double, sens inattendu)",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « retrait « à prouver », par sa raison ou par la liste du jeu : pas relié, raison d'aujourd'hui » réussi : compte d'attente, raison d'aujourd'hui"
+   },
+   {
+    "cas": "Deux crédits du même montant dans le délai d'un seul retrait, l'un des deux déjà relié à une pièce ou tranché",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « jumeaux : deux crédits, deux retraits ou les deux : rien n'est relié, quel que soit le statut du jumeau » réussi : aucun relié"
+   },
+   {
+    "cas": "Deux retraits du même montant, l'un « à prouver », dans le délai d'un seul crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « jumeaux : deux crédits, deux retraits ou les deux : rien n'est relié, quel que soit le statut du jumeau » réussi : pas relié"
+   },
+   {
+    "cas": "Deux retraits et deux crédits du même montant",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « jumeaux : deux crédits, deux retraits ou les deux : rien n'est relié, quel que soit le statut du jumeau » réussi : aucun relié : jamais un appariement choisi"
+   },
+   {
+    "cas": "Montant différent d'un centime",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « un crédit et un retrait du même montant, de 0 à 5 jours : relié ; avant, après ou à un centime : non » réussi : pas relié"
+   },
+   {
+    "cas": "Crédit daté avant le retrait, ou après le délai",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « un crédit et un retrait du même montant, de 0 à 5 jours : relié ; avant, après ou à un centime : non » réussi : pas relié"
+   },
+   {
+    "cas": "Crédit de début janvier dont le retrait date de l'exercice d'avant",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « crédit de début janvier dont le retrait date de l'exercice d'avant : pas relié » réussi : pas relié : le jeu de l'exercice ne le contient pas ; limite dite"
+   },
+   {
+    "cas": "Débit PayPal, même du montant d'un achat ou d'un retrait",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « débits PayPal et achats du jeu : jamais touchés » réussi : jamais touché : reste en attente et proposé à l'écran des dépenses sans justificatif ; test « écran des dépenses sans justificatif : mêmes dépenses examinées, un débit PayPal y est proposé » réussi"
+   },
+   {
+    "cas": "Versement d'une plateforme de location payé en banque par la société PayPal",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « versement d'une plateforme payé par la société PayPal : autre règle, jamais relié ni compté comme jumeau » réussi : autre règle de classement : jamais touché, le 467 est soldé comme aujourd'hui"
+   },
+   {
+    "cas": "Versement d'une plateforme reçu sur PayPal, puis retrait vers la banque",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « versement d'une plateforme reçu sur PayPal puis retrait vers la banque : 467 soldé une fois, retrait au 108, aucun loyer de plus » réussi : le reçu solde le 467 par le 108, le retrait passe au 108 : aucun loyer compté deux fois"
+   },
+   {
+    "cas": "Retrait d'une somme reçue d'un locataire ou d'une autre plateforme sur PayPal, jamais écrite",
+    "fait": true,
+    "preuve": "limite acceptée, écrite en tête de compta/preuves/paypal-lien.js, pas un essai : 108 juste pour le retrait ; la recette manquante n'est pas vue par ce lot, la ligne quitte l'attente : limite écrite dans le module"
+   },
+   {
+    "cas": "Crédit déjà relié à une pièce, annulé, perso ou hors location",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « crédit déjà relié à une pièce, annulé, perso ou hors location : inchangé même avec un retrait en face » réussi : inchangé ; test « doute du juge des pièces (annulation, pièce candidate, verdict absent) : jamais relié » réussi"
+   },
+   {
+    "cas": "Part d'un prélèvement de carte, ligne en double ou classée autrement que la ligne imprimée",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « part d'une ligne détaillée : jamais reliée » réussi : inchangée : seule une ligne entière et saine est reliée"
+   },
+   {
+    "cas": "Relevé en doute : tiré avant la fin de l'exercice, lignes illisibles, suite rompue (raison sans fait)",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « relevé en doute (raison sans fait) : rien n'est relié ; un achat à prouver seul ne gêne pas les retraits » réussi : rien n'est relié : un jumeau peut manquer"
+   },
+   {
+    "cas": "Un achat à prouver au jeu, les retraits sains",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « relevé en doute (raison sans fait) : rien n'est relié ; un achat à prouver seul ne gêne pas les retraits » réussi : les crédits restent reliés"
+   },
+   {
+    "cas": "Jeu d'une autre version, retraits avec le même fait deux fois, montant non entier ou date illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « jeu absent, d'une autre version, d'un autre exercice ou de forme inattendue : journal identique » réussi : rien n'est relié"
+   },
+   {
+    "cas": "Aucun jeu ou aucune ligne PayPal",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « jeu absent, d'une autre version, d'un autre exercice ou de forme inattendue : journal identique » réussi : toutes les écritures, statuts et raisons identiques"
+   },
+   {
+    "cas": "Crédit relié et dépense du même montant qui cherche un remboursement possible",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « dépense du même montant qui cherche un remboursement : sa réserve ne change pas » réussi : la dépense garde sa réserve d'aujourd'hui"
+   },
+   {
+    "cas": "Écran des dépenses sans justificatif",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « écran des dépenses sans justificatif : mêmes dépenses examinées, un débit PayPal y est proposé » réussi : mêmes dépenses examinées, mêmes décisions"
+   },
+   {
+    "cas": "Crédit relié, du montant d'une échéance de prêt (journal-prets.js : crédit à prouver = échéance peut-être rendue)",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « échéance de prêt du même montant : le crédit relié n'est plus un doute, les montants ne changent pas » réussi : ce crédit n'est plus un doute pour l'échéance : ses lignes peuvent passer de « à prouver » à prouvées, montants inchangés"
+   },
+   {
+    "cas": "Jumeau illisible ou en double au classement",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « jumeaux : deux crédits, deux retraits ou les deux : rien n'est relié, quel que soit le statut du jumeau » réussi : compté quand même : l'autre crédit n'est pas relié ; montant ou date illisible sur une ligne de la règle : rien n'est relié ; test « ligne de la règle au montant ou à la date illisible : rien n'est relié » réussi"
+   },
+   {
+    "cas": "Virement d'un second compte PayPal, ou remboursement versé directement par PayPal, du même montant qu'un retrait parti vers une banque non suivie",
+    "fait": true,
+    "preuve": "limite acceptée, écrite en tête de compta/preuves/paypal-lien.js, pas un essai : relié à tort au 108 : possible en théorie, effet 471 vers 108 seulement ; limite écrite dans le module"
+   },
+   {
+    "cas": "Résultat de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux soldes bougent, aucun compte de résultat » réussi : inchangé au centime : seuls les montants du 471 et du 108 bougent, du montant des crédits reliés"
+   },
+   {
+    "cas": "Autre exercice, autre banque, ordre des lignes changé",
+    "fait": true,
+    "preuve": "tests/compta-lotPP4.test.js, test « autre exercice, ordre changé : même résultat ; règle et délai viennent de la configuration » réussi : même résultat ; aucun nom ni montant dans le code"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotPP4.test.js, test « jeu absent, d'une autre version, d'un autre exercice ou de forme inattendue : journal identique »",
+   "service_sature": "tests/compta-lotA77d.test.js : base muette pendant la lecture des jeux = lecture ratée, rien d'écrit (chemin commun à tous les jeux)",
+   "donnee_absente": "tests/compta-lotPP4.test.js, test « jeu absent, d'une autre version, d'un autre exercice ou de forme inattendue : journal identique » ; tests/compta-lotPP4.test.js, test « relevé en doute (raison sans fait) : rien n'est relié ; un achat à prouver seul ne gêne pas les retraits »"
+  },
+  "tests": "suite entière en quatre parts après la réunion : environ 9 600 essais réussis ; un essai de durée (« calcul sans fin ») a échoué sous la charge et réussit seul ; sept programmes à part réussis ; types, style et syntaxe : 0 erreur ; vrai relevé, hors base : les trois crédits de l'exercice clos sont reliés",
+  "retour_arriere": "git revert du lot : les crédits reviennent au compte d'attente au recalcul suivant",
+  "controle_en_ligne": "Après la mise en ligne, un passage du robot « Comptes intermédiaires » (OneDrive nécessaire) puis un recalcul du journal LMNP, lecture seule : seuls les comptes 471 et 108 bougent, du montant des crédits reliés ; journal équilibré ; mêmes dépenses proposées à l'écran"
+ }
+}
