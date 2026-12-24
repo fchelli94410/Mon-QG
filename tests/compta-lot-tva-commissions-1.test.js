@@ -104,7 +104,7 @@ async function base() {
   await depot.etatEcrire(`base-banque:${AN}`, { maj: MAJ, lignes: [] }); await poser('classement', { version_code: VERSION_JEU_CLASSEMENT, config_sha: empreinteConfig(CFGC), verdicts_sha: null, lignes: [] });
   await poser('releves', { complet: true, comptes: [{ compte: 'c', banque: 'BA', solde_ouverture: 0, solde_31_12: 70000, releves: [] }] }); // inventé
   const k = await poser(ID, jeu([texte()])), cfgTaxe = { taxe: { autresProfils: [] }, tva: TVA };
-  const lancer = (/** @type {any} */ o = {}) => rangerJournalLmnp(AN, { depot, faits, banque: async () => ({ ok: true, lignes: [{ compte: 'BA', releve: 'a'.repeat(64), rang: 1, date: '2031-05-17', montant: 70000, libelle: 'ZORGLUB' }] }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfgTaxe, biensConnus: [{ id: 'b1', nom: 'b1', type: 'bien' }], cfg: { ...LMNP, comptes: { BA: '512910' }, journaux: { BA: { code: 'BA', lib: 'Banque A' } } }, ...o }); // inventé
+  const lancer = (/** @type {any} */ o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot, faits, banque: async () => ({ ok: true, lignes: [{ compte: 'BA', releve: 'a'.repeat(64), rang: 1, date: '2031-05-17', montant: 70000, libelle: 'ZORGLUB' }] }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfgTaxe, biensConnus: [{ id: 'b1', nom: 'b1', type: 'bien' }], cfg: { ...LMNP, comptes: { BA: '512910' }, journaux: { BA: { code: 'BA', lib: 'Banque A' } } }, ...o }); // inventé
   return { depot, poser, lancer, k, lu: () => depot.etatLire(`base-journal-lmnp:${AN}`) };
 }
 
@@ -145,4 +145,13 @@ test('ligne de fidélité qui répète une ligne payée : ignorée, séjour prou
 test('toute autre ligne inconnue, ou sans ligne payée : le séjour reste à prouver', () => {
   for (const o of [{ R: 90 }, { a: '7 Jan 2025' }, { d: '10 Jan 2025' }, { prop: '901' }, { devise: 'USD' }, { R: 'Inconnu' }, { M: 0 }, { M: null }, { T: -1 }, { C: -1 }, { F: 1 }, { vous: 1 }, { taxe: 1 }, { tva: 1 }, { op: 'op3' }, { type: 'Payé' }, { R: 0 }, { R: -100 }]) assert.equal(juger([...DEUX, fid(o)].join('\n')).length, 1, JSON.stringify(o)); // inventé
   assert.match(juger(fid())[0], /sans ce séjour/); assert.equal(juger([pay({ op: 'r1', type: 'Remboursé' }), fid(), fid()].join('\n')).length, 1);
+});
+
+test('lot A77n3 : écriture de TVA sur commissions reçue par le journal LMNP : reste au journal OD, libellé de la liste fermée, aucun refus', async () => {
+  const { journalLmnp } = await import('../compta/preuves/journal-lmnp.js');
+  const r = R(jeu([texte()])), od = req('../config/fin-lmnp.json').regularisation.journal_od, lib = req('../config/journal-entites.json').journaux_communs[od];
+  const j = journalLmnp({ an: AN, banque: [], classement: [], cfgClassement: { prets: [], quotesParts: {}, regles: [] }, cfg: { ...LMNP, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'Banque A' } } }, verdicts: {}, releves: [], od: [], odPlateformes: r.od, biensQuotePart: [], tableaux: [], lus: {}, ouvertures: [] });
+  assert.equal(j.erreur, undefined); assert.deepEqual(j.listes.refusees, []);
+  const e = j.ecritures.filter((/** @type {any} */ x) => x.source === r.od[0].source); assert.equal(e.length, 1);
+  assert.deepEqual([e[0].journal, e[0].journalLib], [od, lib]); assert.deepEqual(e[0].lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit]), r.od[0].lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit]));
 });

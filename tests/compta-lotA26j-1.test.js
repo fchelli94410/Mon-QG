@@ -98,7 +98,7 @@ test('294 depuis un vrai journal : prouvé = intérêts des échéances payées,
 
 // --- clé rangée et lecture ---
 /** base sans aucune donnée : le journal s'arrête, les trois clés le disent */
-const vide = async () => { const depot = depotMemoire([]); const lancer = () => rangerJournalLmnp(AN, { depot, faits: { jeuActif: async () => null, faitsDuDoc: async () => [], lire: async () => new Map() }, banque: async () => ({ ok: true, lignes: [] }), porte: async () => {}, maintenant: () => '2031-12-31T01:00:00.000Z' }); return { depot, lancer }; };
+const vide = async () => { const depot = depotMemoire([]); const lancer = () => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot, faits: { jeuActif: async () => null, faitsDuDoc: async () => [], lire: async () => new Map() }, banque: async () => ({ ok: true, lignes: [] }), porte: async () => {}, maintenant: () => '2031-12-31T01:00:00.000Z' }); return { depot, lancer }; };
 
 test('journal arrêté : trois clés en erreur sous le même calcul, jamais un ancien chiffre ; la lecture le dit', async () => {
   const { depot, lancer } = await vide(); assert.equal(CLES(AN).length, 3); assert.equal(CLES(AN)[2], `base-cases-lmnp:${AN}`);

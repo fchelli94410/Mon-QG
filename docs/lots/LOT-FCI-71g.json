@@ -2,13 +2,13 @@
  "lot": "FCI-71g",
  "objet": "FEC définitif : date de lettrage du groupe soldé, code vidé sinon (moteur commun)",
  "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
- "relecteur": "agent indépendant a593a5595190b92e7 (avis avant code : a533a60b9fe37a7b3)",
+ "relecteur": "agent indépendant a593a5595190b92e7 (avis avant code : a533a60b9fe37a7b3) ; correctif d'inventaire relu par a6b3a87a62a4f4ccd ; déplacement relu par ad2459ae9446f3f37",
  "verdict": "pro",
  "graves": 0,
  "base": "177b149e72aa2065d18c0f0167f39d53ca4d1d67",
- "relu": "b1bcca295ce3c79a7c241a0800ec1bae6e7990d0",
+ "relu": "776e9f732bf044ca2ea2c134275126b97080379d",
  "rapport": "docs/lots/LOT-FCI-71g-relecture.md",
- "rapport_sha256": "678c2b4d4648a697f1ffd0420298832259cc66ea55ad21eef4547e1de7386838",
+ "rapport_sha256": "cc3a183024411f93cc848459071f0da51c27b5cac088265985c5bc77ecab8ec9",
  "refus": [],
  "regles_comptables": "aucune : forme du FEC définitif (colonnes EcritureLet et DateLet, LPF art. A47 A-1), aucun montant, compte ni écriture changé ; convention de date écrite dans docs/PLAN-RECONSTRUCTION.md",
  "changements_methode": [],
@@ -17,7 +17,7 @@
    {
     "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 4 h 34 UTC, point 2) : la date de lettrage, dans compta/faits/journal.js, à part, car ce moteur est commun à toutes les entités : l'essai doit montrer qu'aucun journal LMNP ne change.",
     "fait": true,
-    "preuve": "compta/faits/lettrage-dates.js réexportée par compta/faits/journal.js ; base réelle : journal LMNP 2025 sans code (0 sur 3761) ; tests/fci-71g-date-lettrage.test.js cas 5 (sortie identique)"
+    "preuve": "api/_fec_lettrage.js réexportée par compta/faits/journal.js ; base réelle : journal LMNP 2025 sans code (0 sur 3761) ; tests/fci-71g-date-lettrage.test.js cas 5 (sortie identique)"
    },
    {
     "demande": "Un code de lettrage n'est écrit dans un FEC définitif qu'avec sa date de lettrage (EcritureLet et DateLet vont ensemble, LPF art. A47 A-1, BOI-CF-IOR-60-40-20) ; la date est une règle de calcul écrite sur des dates lues du journal (la plus tardive du groupe soldé), jamais la date d'export.",
@@ -97,7 +97,7 @@
    "service_sature": "sans objet : calcul pur à l'export",
    "donnee_absente": "tests/fci-71g-date-lettrage.test.js cas 2 et 5 : pas de code ou groupe incomplet, ni code ni date"
   },
-  "tests": "TZ=Europe/Paris node --test sur 289 fichiers liés au FEC, aux journaux et au lettrage : 3790 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
+  "tests": "TZ=Europe/Paris node --test sur 289 fichiers liés au FEC, aux journaux et au lettrage : 3790 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout ; correctif d'inventaire : npm test complet relancé",
   "retour_arriere": "git revert des commits du lot ; aucun recalcul (export seulement)",
   "controle_en_ligne": "Aucun jeu en base ne change (export seulement) : vérifier que base-journal-lmnp:2025 garde la même clé après le passage suivant ; FEC de contrôle FCI à produire après 71f : 4 groupes avec DateLet, contrôle de conformité « lettrage » vert ; lecture seule"
  }

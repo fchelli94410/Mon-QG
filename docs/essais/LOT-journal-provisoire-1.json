@@ -1,0 +1,112 @@
+{
+ "lot": "journal-provisoire-1",
+ "code": "74b8c601b8d6b833e72b58f84a85f28760b8b1d9",
+ "cas": [
+  {
+   "cas": "Exercice en cours, ouverture rangée, aucune ligne de banque classée (cas des deux sociétés aujourd'hui)",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : à-nouveaux au centime après la table des reprises, extourne, tout « à prouver ». Vraies ouvertures 2026 des deux sociétés, essayées hors du dépôt et en mémoire : 16 lignes et 44 lignes à l'écriture d'ouverture, totaux égaux à la base, 1 extourne chacune, passage vert, aucun journal définitif."
+  },
+  {
+   "cas": "Même exercice, relevés complets en janvier : classement rangé, exercice toujours pas à juger",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : toutes les lignes écrites, soldes jugés ; solde faux ou ligne pas écrite = rouge, rangé quand même ; virements internes non soldés rouges pour Chelsy, dits pour FCI."
+  },
+  {
+   "cas": "Lignes classées, un compte suivi sans aucun relevé",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : un compte sans relevé : rouge."
+  },
+  {
+   "cas": "Exercice à juger (écrit dans la config, ou jour après sa limite)",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : refusé « exercice-a-juger » ; appels présents ou absents ici ; leur ordre est tenu par les tests d'avant (chelsy-c2-2b2-rangement, compta-fec-forme, ouverture-entite), tous réussis."
+  },
+  {
+   "cas": "Exercice pas encore commencé",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : refusé « exercice-pas-commence »."
+  },
+  {
+   "cas": "Exercice avant la première année réglée pour l'ouverture, pas à juger",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : « avant-premiere-annee » : dit sauté, vert, rien de rangé."
+  },
+  {
+   "cas": "Janvier de l'année suivante : ouverture absente parce que l'exercice d'avant n'est pas encore à juger",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : ouverture absente et exercice d'avant pas à juger : dit, vert, rien d'écrit."
+  },
+  {
+   "cas": "Ouverture absente alors que l'exercice d'avant est à juger",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : ouverture absente alors qu'elle est attendue : rouge, rien d'écrit."
+  },
+  {
+   "cas": "Robot plus récent que l'appli en ligne (l'appli suit avec retard)",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : réponse d'une ancienne appli (opération inconnue) : refus dit, rouge ; jamais « journalentite » appelé à la place."
+  },
+  {
+   "cas": "Le journal provisoire est le seul jeu de l'année",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : forme du FEC lancée sur la même base : ne trouve pas de journal ; seul « journal-<société> » est lu ailleurs (recherche dans le dépôt)."
+  },
+  {
+   "cas": "Même demande deux fois",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : deuxième fois : « déjà rangé », rien d'écrit."
+  },
+  {
+   "cas": "Ouverture recalculée depuis",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : ouverture changée : nouveau jeu avec la nouvelle empreinte."
+  },
+  {
+   "cas": "L'exercice devient à juger",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : provisoire rangé, puis jour après la limite : provisoire refusé, définitif calculé à neuf, provisoire laissé tel quel."
+  },
+  {
+   "cas": "Pièces de l'exercice (grand livre, factures, dépôt à terme, notaire) pas encore rangées",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : rien demandé par ce passage ; absentes : aucune écriture ; une fiche de pièce déjà en base (don) : écrite par la règle existante et comptée « tirée de papiers »."
+  },
+  {
+   "cas": "Facture de l'an dernier payée dans l'exercice, 408 d'ouverture sans fournisseur",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : 408 sans fournisseur : aucune charge écrite."
+  },
+  {
+   "cas": "Une écriture refusée par le calcul (déséquilibrée, compte illisible, hors exercice), même sans aucune ligne de banque classée",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : écriture refusée : rouge même sans ligne classée ; à-nouveau refusé (retiré du vrai calcul) : « a-nouveaux-differents », rien de rangé."
+  },
+  {
+   "cas": "Écriture d'à-nouveaux différente de l'ouverture lue (ligne perdue ou en trop)",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : ligne perdue, en trop, tiers ou montant changé : fonction de contrôle fausse à chaque fois ; ligne retirée du vrai calcul : « a-nouveaux-differents », rien de rangé."
+  },
+  {
+   "cas": "Jour simulé qui rend l'exercice « en cours » alors qu'il est à juger au vrai jour",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : au vrai jour l'exercice est à juger : provisoire refusé, rien d'écrit, rouge."
+  },
+  {
+   "cas": "Jour simulé après la limite (ou robot plus récent) qui rend l'exercice « à juger » alors qu'il ne l'est pas au vrai jour",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : « journalentite » refusé « exercice-pas-a-juger » au vrai jour, aucun jeu ; 2025 inchangé."
+  },
+  {
+   "cas": "Journal public du robot",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : aucun montant, nom ni libellé dans les messages."
+  },
+  {
+   "cas": "Location meublée ou société sans journal réglé",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : refusée avec un code."
+  }
+ ],
+ "limite": "L'essai sur les vraies ouvertures est fait hors du dépôt, sans lignes de banque, relevés ni factures 2026 : aucun classement 2026 des sociétés n'est encore rangé. Le journal provisoire d'aujourd'hui ne contient donc que l'ouverture, l'extourne et les papiers déjà en base ; ses soldes de banque seront jugés quand les lignes seront classées. L'appli et le robot en ligne ne sont pas essayés avant la mise en ligne : contrôle prévu par un passage du robot 2026 pour chaque société."
+}
