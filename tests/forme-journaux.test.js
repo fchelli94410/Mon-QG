@@ -84,7 +84,7 @@ test('liste figée : valeurs permises, et empreinte de toutes les exigences et d
   const vues = Object.fromEntries(FORMES.map((n) => [n, Object.fromEntries(Object.entries(LISTE.journaux[n].exigences).filter(([, r]) => r.valeurs).map(([c, r]) => [c, Object.keys(r.valeurs).filter((k) => r.valeurs[k] === 'N').join(' ')]))]));
   assert.deepEqual(vues, PERMISES);
   const nu = FORMES.map((n) => [n, LISTE.journaux[n].arret || null, LISTE.journaux[n].dictionnaires, LISTE.journaux[n].donnees, Object.entries(LISTE.journaux[n].exigences).map(([c, { pourquoi: _p, ...r }]) => [c, r])]);
-  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '4ecefd9d08d98d0e', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
+  assert.equal(createHash('sha256').update(JSON.stringify(nu)).digest('hex').slice(0, 16), '8979fddab7cf389c', 'exigence ou donnée changée, ajoutée ou retirée : la faire relire, puis changer cette empreinte');
 });
 
 test('chaque exigence de la liste a sa panne : un journal juste passe, chaque champ abîmé ou retiré bloque', () => {
@@ -219,7 +219,7 @@ test('vrai rangement d\'une société, sans grand livre ni FEC : jugé d\'après
   const cl = { colonnes, compteurs: { lignes: 1 }, lignes: [['a', compte, '2031-02-01', -500, 'x', null, null, null, 'a-prouver', 'r', null]] }, rl = { comptes: [{ compte, releves: [{ au: '2031-12-31', nouveau: -500 }] }] }; // inventé
   const [kc, kr] = [cleJeu(`classement-${e}`, 2031, cl), cleJeu(`releves-${e}`, 2031, rl)];
   await faits.ajouter([[kc, cl], [cleFin(`classement-${e}`, 2031, m), { jeu: kc }], [kr, rl], [cleFin(`releves-${e}`, 2031, m), { jeu: kr }]]);
-  assert.equal((await rangerJournalEntite(2031, E, { faits, base: async () => [], maintenant: m })).ok, true);
+  assert.equal((await rangerJournalEntite(2031, E, { premiereAnnee: 2040, faits, base: async () => [], maintenant: m })).ok, true);
   const r = jugerForme((await faits.jeuActif(`journal-${e}`, 2031))?.valeur, 'societe', { ...attenduDe(E, 2031, REGLAGES), a_jour: true });
   t.diagnostic(`champs inconnus : ${r.inconnus.join(', ') || 'aucun'} ; ${champs(r).join(' ; ')}`);
   assert.equal(r.valide, false); assert.ok(!champs(r).some((x) => /^\.(controles\.(arretes|ventes)|entite)/.test(x)));

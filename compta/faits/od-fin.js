@@ -171,9 +171,9 @@ export function quotePartSci(x, champ) {
  * @param {{ an: number, comptes: { produit: string, charge: string }, sci: { id: string, compte_courant: string, siren?: string, statuts?: any, pv?: any }[],
  *   jeu: { sci: any[], a_prouver: string[] } | null, rattachement?: string | null, pvSci?: { cle: string, valeur: any }[], entite?: string,
  *   fecN1?: { compte_fec: string, champs: { debit: number, credit: number } }[] | null, alternatives?: Record<string, string[]>,
- *   raisonCompte?: Record<string, string>, maintenant?: Date }} e
+ *   raisonCompte?: Record<string, string>, maintenant?: Date, fecEcarte?: string | null }} e fecEcarte : raison dite quand un FEC N-1 existe mais n'est pas celui de l'ouverture (lot ouverture-societes-1)
  */
-export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date() }) {
+export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pvSci = [], entite = '', fecN1 = null, alternatives = {}, raisonCompte = {}, maintenant = new Date(), fecEcarte = null }) {
   const od = [], statuts = [];
   for (const s of sci) {
     const tous = [s.compte_courant, comptes.produit, comptes.charge];
@@ -191,7 +191,7 @@ export function quotesPartsLues({ an, comptes, sci, jeu, rattachement = null, pv
     // est lu et prouvé ; sinon aucune écriture (perte comprise : jamais tenue pour nulle), « a-prouver » avec la vraie raison et ce qui manque
     let echec = 'exercice de rattachement à prouver : décision d\'attribution non lue (option de rattachement par PV absente en config)';
     if (rattachement === 'decision-ag') {
-      const p = preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant });
+      const p = preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant, fecEcarte });
       if (p.ok) {
         const rc = raisonCompte[s.compte_courant] || 'nature du compte courant à prouver';
         od.push({ journal: 'OD', date: p.date, piece: `QP-${s.id}`, lib: 'Quote-part du résultat N-1 de SCI (PV de l\'AG lu)', source: `qp-${s.id}`, statut: 'a-prouver', raison: `${rc} ; ${p.raison}`,
@@ -223,10 +223,10 @@ const PREFIXES_QP = ['761', '755', '655', '661'];
 /**
  * Lot chelsy-qp-ag : preuve du rattachement d'une quote-part N-1 par le PV de l'AG de la SCI (voir quotesPartsLues).
  * @param {{ an: number, s: any, x: any, qp: number, pvSci: { cle: string, valeur: any }[], entite: string, fecN1: any[] | null,
- *   alternatives: Record<string, string[]>, comptes: { produit: string, charge: string }, maintenant: Date }} e
+ *   alternatives: Record<string, string[]>, comptes: { produit: string, charge: string }, maintenant: Date, fecEcarte?: string | null }} e
  * @returns {{ ok: true, date: string, raison: string } | { ok: false, raison: string }}
  */
-export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant }) {
+export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, comptes, maintenant, fecEcarte = null }) {
   const non = (/** @type {string} */ r) => ({ ok: /** @type {false} */ (false), raison: `PV de l'AG de la SCI : ${r}` });
   const liste = s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : [];
   if (!liste.length) return non(`aucun PV sur les comptes ${an - 1} listé en config`);
@@ -247,7 +247,7 @@ export function preuvePvSci({ an, s, x, qp, pvSci, entite, fecN1, alternatives, 
   if (v.parts !== x.parts) return non('parts imprimées sur la ligne de l\'entité ≠ parts lues dans les comptes de la SCI');
   if (v.quote_part !== qp) return non('quote-part du PV ≠ quote-part calculée sur les comptes lus (au centime)');
   if (qp <= 0) return non('perte : mise à la charge définitive des associés non lue (jamais prouvée ici)');
-  if (!Array.isArray(fecN1) || !fecN1.length) return non('FEC N-1 absent : doublon non exclu');
+  if (!Array.isArray(fecN1) || !fecN1.length) return non(fecEcarte || 'FEC N-1 absent : doublon non exclu');
   const surveilles = [s.compte_courant, ...((alternatives || {})[s.compte_courant] || [])].map(String);
   const prefixes = [...PREFIXES_QP, String(comptes.produit).slice(0, 3), String(comptes.charge).slice(0, 3)];
   const doublon = fecN1.some((l) => {
