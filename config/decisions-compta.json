@@ -219,19 +219,6 @@
       "premiere_annee": "2025"
     },
     {
-      "id": "chelsy-notaire-provision",
-      "date": "2026-12-21",
-      "choix": "Provision sur frais versée au notaire pour un achat non réalisé et consommée (conditions : achat non réalisé établi, provision imprimée, rien restitué, dernier relevé de l'exercice sans solde créditeur) : charge de l'exercice, contrepartie 467 ; le compte de config od.notaire.charge (6354, comme le cabinet) reste « à prouver » tant que le décompte du notaire n'établit pas la nature des frais (droits et timbre, ou honoraires et frais d'actes) ; hors ces conditions, « à prouver »",
-      "source": "PCG (règlement ANC 2014-03, version au 1er janvier 2025) art. 511-1 (dépenses à comptabiliser en charges) et art. 213-8 (frais d'actes rattachés au seul coût d'une acquisition)",
-      "verdict": "pro",
-      "relecteur": "expert-comptable Sonnet E6",
-      "rapport": "docs/lots/LOT-chelsy-choix6-expert.md",
-      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
-      "date_texte": "2025-01-01",
-      "passage": "Les dépenses qui ne répondent pas aux conditions cumulées de définition et de comptabilisation des actifs et qui ne sont pas attribuables au coût d’acquisition ou de production tels que définis aux articles 211-1 à 211-8 et 212-1 suivants, doivent être comptabilisées en charges sous réserve des dispositions prévues aux articles 212-9 à 212-11.",
-      "premiere_annee": "2025"
-    },
-    {
       "id": "chelsy-don-reintegre",
       "date": "2026-12-22",
       "choix": "Don à un organisme (charge du compte de don de config od.don, montant de l'OD du journal reliée au reçu) réintégré en 330 (2033-B) ; réduction mécénat : rien à déduire en 350 tant qu'aucune réduction n'est trouvée en 695 / 699 au journal (ligne 350 à 0 lue sur la balance, lot C2-3a1) ; imputation ou report à déterminer quand le résultat fiscal sera prouvé ; organisme éligible et parrainage à vérifier sur le reçu lu par programme",
@@ -504,6 +491,19 @@
       "relecteur": "agent a48254990a79f005e",
       "rapport": "docs/lots/LOT-SJ-1-regle.md",
       "auteur": "fil Claude « Avancer quand un papier manque »"
+    },
+    {
+      "id": "chelsy-notaire-frais",
+      "date": "2026-12-24",
+      "choix": "Frais imputés au compte de l'entité sur le relevé du notaire : chaque frais de l'exercice au compte de sa nature unique (motif du libellé en config), contrepartie 467 ; frais transférés d'un autre dossier écrits à part, réintégrés ; frais imputés avant l'exercice et absents du FEC de l'exercice précédent : correction d'erreur en 678, contrepartie compte courant d'associé « à prouver » pour le versement d'un tiers pour le compte de l'entité et 467 pour le reste, réintégrée ; la provision versée n'est pas une charge ; solde du 467 égal au solde imprimé du dernier relevé de l'exercice ; sinon « à prouver », aucune écriture",
+      "source": "PCG (règlement ANC 2014-03 consolidé au 1er janvier 2025) art. 122-6, 513-5, 1141-2, 1221-67 ; BOI-BIC-BASE-20-10 § 200 et 210 ; BOI-BIC-CHG-10-30-10 § 80 ; BOI-BIC-CHG-10-20-20 § 10",
+      "verdict": "pro",
+      "relecteur": "expert-comptable Sonnet E-notaire-v4 (agent a9655364796c16b80)",
+      "rapport": "docs/lots/LOT-chelsy-notaire-v5-expert.md",
+      "auteur": "fil Claude « Vérifier Chelsy 2025 »",
+      "date_texte": "2025-01-01",
+      "passage": "Les corrections d’erreurs sont comptabilisées dans le résultat de l'exercice au cours duquel elles sont constatées sauf lorsqu'il s'agit de corriger une écriture ayant été directement imputée sur les capitaux propres. L’incidence des corrections d'erreurs significatives est présentée sur une ligne séparée du compte de résultat, en dehors du résultat courant tel que défini à l’article 821-4 du présent règlement ou, le cas échéant, sur une ligne séparée du report à nouveau.",
+      "premiere_annee": "2025"
     }
   ]
 }
