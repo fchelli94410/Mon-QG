@@ -51,7 +51,7 @@ test('contrôles de l\'appli : sauvegarde, relevés absents, d\'une autre versio
   // compte à terme arrêté une fois, suite coupée, compte sans relevé (jamais « coupé », même listé manquant)
   const m = await lu({ comptes: [compte(0, { releves: [rv('2025-12-31')] }), compte(1, { chaine: false, debut_couvert: false }), compte(2, { releves: [], chaine: false, debut_couvert: false })], manquants: [{ compte: IDS[0], id: 'x' }, { compte: IDS[2], id: 'y' }] });
   assert.deepEqual([m.premier, m.dernier, m.sansReleve, m.coupes], ['2025-12-31', '2026-11-30', 1, 2]);
-  assert.equal((await lu({ comptes: [compte(0, { debut_couvert: false }), compte(1), compte(2)] })).coupes, 1);
+  assert.equal((await lu({ comptes: [compte(0, { debut_couvert: false }), compte(1), compte(2)] })).coupes, 1); assert.equal((await lu({ comptes: [compte(0, { chaine: false }), compte(1), compte(2)] })).coupes, 1);
   // jour non lu ; relevé à cheval dit tel quel
   const n = await lu({ comptes: [compte(0, { releves: [rv(null)] }), compte(1, { releves: [rv('2026-11-30'), rv(null)] }), compte(2, { releves: [rv('2027-01-05')] })] });
   assert.deepEqual([n.jourNonLu, n.relevesSansJour, n.sansReleve, n.premier, n.dernier], [1, 2, 0, '2026-11-30', '2027-01-05']);
@@ -122,11 +122,13 @@ test('dans le calcul : ouverture d\'abord, puis contrôles, rien de rangé sur u
   const depot = stockageMemoire(), paires = jeuReleves(an, [compte(0), compte(1), compte(2)]); await creerFaits(depot).ajouter(paires);
   const perdu = creerFaits({ ...depot, lire: async (/** @type {any} */ c) => { const m = await depot.lire(c); m.delete(paires[0][0]); return m; } });
   assert.equal((await demander(perdu, { controle })).code, 'jeu-absent', 'marque de fin sans son jeu'); await assert.rejects(demander(perdu), /introuvable/);
-  const muette = { ...vide, jeuActif: async () => { throw new Error('base muette'); } }; await assert.rejects(demander(muette, { controle }), /base muette/);
+  const muette = { ...vide, jeuActif: async (/** @type {string} */ n, /** @type {number} */ a) => { if (n.startsWith('releves-')) throw new Error('base muette'); return vide.jeuActif(n, a); } }; await assert.rejects(demander(muette, { controle }), /base muette/);
   const faits = creerFaits(stockageMemoire()); await faits.ajouter(jeuReleves(an, [compte(0), compte(1), compte(2)]));
   const complet = await demander(faits); assert.equal(complet.ok, true); assert.ok(!('releves' in complet));
   const jeu = /** @type {any} */ (await faits.jeuActif('journal-provisoire-chelsy', an)), apres = await demander(faits, { controle });
   assert.deepEqual([apres.ok, apres.deja, apres.releves.dernier], [true, true, '2026-11-30']); assert.equal((await faits.jeuActif('journal-provisoire-chelsy', an))?.cle, jeu.cle); assert.ok(!('releves' in jeu.valeur));
+  const cl = { releves: 'jeu:autre', version_code: VERSION_BANQUE_ENTITE }, cle = cleJeu('classement-chelsy', an, cl); await faits.ajouter([[cle, cl], [cleFin('classement-chelsy', an, new Date('2026-12-02T00:00:00Z')), { jeu: cle }]]);
+  assert.equal((await demander(faits, { controle })).code, 'classement-perime');
   assert.match(readFileSync('api/compta.js', 'utf8'), /op === 'journalprovisoire' && code !== undefined\) .*\{ controle: \(await import\('\.\/_compta_societe_base\.js'\)\)\.controlerProvisoire \}/, 'route branchée quand l\'empreinte est envoyée');
   assert.equal((await demanderJournal(an, E, { faits, jour: '2026-12-24', annees: { jugees: [], limite: '04-30' } })).code, 'exercice-pas-a-juger');
 });
