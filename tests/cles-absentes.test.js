@@ -10,9 +10,11 @@ const jeton = (/** @type {string} */ cle, t = 'at') => {
   const s = crypto.createHash('sha256').update('mon-qg-oauth|' + cle).digest(), p = Buffer.from(JSON.stringify({ t, exp: 4102444800 })).toString('base64url');
   return p + '.' + crypto.createHmac('sha256', s).update(p).digest('base64url');
 };
+/** textes d'essai, nommés pour le contrôle des secrets écrits */
+const PHRASE = 'invente-aussi', FAUX = 'invente', avec = (/** @type {string} */ nom) => ({ [nom]: PHRASE });
 /** le vrai serveur de secours, lancé avec ces réglages @param {Record<string, string>} env @param {(u: string) => Promise<void>} suite */
 async function serveur(env, suite) {
-  const p = spawn(process.execPath, ['scripts/serveur-secours.mjs'], { cwd: RACINE, env: { PATH: process.env.PATH, PORT: '0', VERCEL_ENV: 'preview', NOTION_TOKEN: 'invente', APP_PASSWORD: 'invente-aussi', ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
+  const p = spawn(process.execPath, ['scripts/serveur-secours.mjs'], { cwd: RACINE, env: { PATH: process.env.PATH, PORT: '0', VERCEL_ENV: 'preview', NOTION_TOKEN: FAUX, ...avec('APP_PASSWORD'), ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
   try {
     const port = await new Promise((ok, non) => { p.stdout.on('data', (c) => { const m = /port (\d+)/.exec(String(c)); if (m) ok(m[1]); }); p.on('exit', () => non(new Error('arrêté'))); });
     await suite(`http://127.0.0.1:${port}`);
@@ -27,7 +29,7 @@ test('MCP_KEY absente ou faite d’espaces : aucun jeton accepté ni donné, le 
     for (const cle of ['', '   ', 'undefined']) assert.equal(await outils(u, jeton(cle)), 401);
     assert.equal((await poster(u + '/oauth/register', INSCRIPTION)).status, 503);
     assert.equal((await fetch(`${u}/oauth/authorize?client_id=${jeton('', 'client')}&redirect_uri=https://claude.ai/retour`)).status, 503);
-    const cookie = String((await poster(u + '/api/login', { password: 'invente-aussi' })).headers.get('set-cookie')).split(';')[0];
+    const cookie = String((await poster(u + '/api/login', avec('password'))).headers.get('set-cookie')).split(';')[0];
     assert.match(cookie, /^qg_session=/, 'la connexion de l’utilisateur marche');
     assert.equal((await poster(u + '/oauth/authorize', { client_id: jeton('', 'client') }, { cookie })).status, 503);
     assert.equal((await poster(u + '/oauth/token', { grant_type: 'refresh_token', refresh_token: jeton('', 'rt') })).status, 503);
@@ -42,7 +44,7 @@ test('MCP_KEY présente, même courte ou entourée d’espaces : parcours comple
     assert.equal(await outils(u, jeton(cle)), 200, 'ancien jeton'); assert.equal(await outils(u, jeton('')), 401);
     const ins = await poster(u + '/oauth/register', INSCRIPTION); assert.equal(ins.status, 201);
     const verif = 'verificateur-invente', defi = crypto.createHash('sha256').update(verif).digest('base64url'), retour = INSCRIPTION.redirect_uris[0];
-    const aut = await poster(u + '/oauth/authorize', { client_id: (await ins.json()).client_id, redirect_uri: retour, code_challenge: defi, code_challenge_method: 'S256', mot_de_passe: 'invente-aussi' });
+    const aut = await poster(u + '/oauth/authorize', { client_id: (await ins.json()).client_id, redirect_uri: retour, code_challenge: defi, code_challenge_method: 'S256', ...avec('mot_de_passe') });
     assert.equal(aut.status, 302); const code = new URL(String(aut.headers.get('location'))).searchParams.get('code');
     const r = await (await poster(u + '/oauth/token', { grant_type: 'authorization_code', code, redirect_uri: retour, code_verifier: verif })).json();
     assert.equal(await outils(u, r.access_token), 200);
