@@ -1,11 +1,11 @@
 {
  "lot": "ouverture-source-2",
- "code": "53338e2956b1c83036d9e3fad12fb5ae18cc784e",
+ "code": "4a2ca94975befeda513c5ead440586ad3ef5242b",
  "cas": [
   {
    "cas": "Location meublée 2025, cinq comptes suivis (sources contrôlées « bonne » en base le 24/12 au lot ouverture-source-1).",
    "conforme": true,
-   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : la même fonction a rendu « bonne » pour les cinq comptes, lue en base au lot ouverture-source-1 ; ici, rangée par le vrai rangement : ok vrai, une pièce par banque, écriture d'ouverture inchangée (base en mémoire)"
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12, un compte en base en mémoire : ok vrai, une pièce par banque, écriture d'ouverture inchangée. Les cinq vrais comptes ont été lus « bonne » en base au lot ouverture-source-1 par la même fonction ; pas relus dans ce lot, à voir après le prochain passage"
   },
   {
    "cas": "Compte ouvert après le 1er janvier.",
@@ -25,7 +25,7 @@
   {
    "cas": "Le jeu « releves » de N ou de N-1 change pendant le calcul.",
    "conforme": true,
-   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « entrees-changees » pour l'une et l'autre année, rien d'écrit ; le module reçoit le jeu du journal"
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « entrees-changees » pour l'une et l'autre année, rien d'écrit ; jeu de N et de N-1 lus une seule fois avant l'écriture (essai vu rouge si le module relit la base)"
   },
   {
    "cas": "Ancien journal rangé avant ce lot, sans la rubrique.",
@@ -55,7 +55,7 @@
   {
    "cas": "Compte fermé avant l'exercice, sans relevé.",
    "conforme": true,
-   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : aucune entrée inventée pour un compte absent du jeu"
+   "resultat": "tests/ouverture-source-branche.test.js, essai « compte fermé avant l'exercice », réussi le 24/12 : absent de la rubrique, ok vrai, rien de bloquant"
   },
   {
    "cas": "Une opération du relevé du 1er janvier est illisible dans la table, à chaque passage.",
