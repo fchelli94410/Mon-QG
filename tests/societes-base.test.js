@@ -125,7 +125,7 @@ test('chaque jeu lu par les vrais calculs est contrôlé au départ : liste comp
   for (const E of SOCIETES) {
     const e = E.toLowerCase(), b = await apresComplet(E); /** @type {Set<string>} */ const lus = new Set();
     const espion = { ...b.options.faits, jeuActif: (/** @type {string} */ nom, /** @type {number} */ an) => { lus.add(`${nom} ${an}`); return b.faits.jeuActif(nom, an); } };
-    const d = { faits: espion, base: async () => [], maintenant: SOIR };
+    const d = { faits: espion, base: async () => [], maintenant: SOIR, premiereAnnee: 2040 };
     assert.ok((await preparerSociete({ an: AN, entite: E, code: CODE }, { ...b.options, faits: espion })).ok, E);
     for (const f of [rangerOuvertureEntite, rangerJournalEntite, rangerFormeFec, rangerLiasseEntite]) await f(AN, E, d).catch(() => null);
     for (const x of [`classement-${e}`, `releves-${e}`, `gl-${e}`, `liasse-${e}`, `journal-${e}`]) assert.ok(lus.has(`${x} ${AN}`), `${x} : lecture vue`);
@@ -238,7 +238,7 @@ test('accès et réglages : robot « Journal de banque » seul, avant la demande
   for (const x of etapes) assert.match(x, /if: .*(inputs\.depuis_la_base (!=|==) 'oui'|steps\.juger\.outputs\.memoire == 'oui')/);
   // chaque calcul répond sans jeton ; aucun ne lit OneDrive
   const b = await apresComplet(avecInventaire); await demander(avecInventaire, b);
-  const j = await rangerJournalEntite(AN, avecInventaire, { faits: b.faits, base: async () => [], maintenant: SOIR });
+  const j = await rangerJournalEntite(AN, avecInventaire, { premiereAnnee: 2040, faits: b.faits, base: async () => [], maintenant: SOIR });
   assert.ok(j.ok); assert.equal(j.lignesBanque, 1);
 });
 

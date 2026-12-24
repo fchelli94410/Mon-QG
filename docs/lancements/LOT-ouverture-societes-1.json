@@ -1,0 +1,184 @@
+{
+ "lot": "ouverture-societes-1",
+ "demande": [
+  "Étape 66c, morceau 1 : à partir de la première année réglée (config/ouverture-lue.json), le journal d'une société prend ses à-nouveaux dans l'ouverture rangée en base, lue par compta/preuves/ouverture-lue.js, jamais dans le FEC de l'an dernier",
+  "Avant cette année : mêmes écritures, mêmes statuts et même contenu rangé qu'aujourd'hui",
+  "Une somme reprise du cabinet n'est jamais « prouvé » : ni l'à-nouveau, ni l'écriture qui en recopie le montant"
+ ],
+ "existant": "Lecteur unique : compta/preuves/ouverture-lue.js (lot ouverture-lue-1, en ligne, pas branché), réutilisé tel quel. Journal : compta/faits/journal-entite.js (à-nouveaux tirés du FEC par aNouveauxDuFec) et api/_compta_journal_entite.js (lectures et rangement) ; moteur compta/faits/journal.js garde déjà le statut et la raison de chaque ligne d'ouverture. Cherché : aucun autre code ne lit la clé d'ouverture pour un journal",
+ "preuve_de_fin": "Tests sur données inventées : écriture d'à-nouveaux égale à la clé ligne par ligne, tous les cas ci-dessous ; tests existants des journaux des deux sociétés inchangés dans leurs attendus ; les vraies ouvertures 2026 des deux sociétés contrôlées en base (empreinte, année, société, équilibre, chaque ligne) ; suite complète à 0 échec",
+ "cas_reels": [
+  {
+   "cas": "Société sans FEC de l'an dernier, ouverture rangée et égale à la plaquette",
+   "attendu": "Une seule écriture d'à-nouveaux au 1er janvier, une ligne par ligne de la clé, au centime, comptes de banque compris, chaque ligne « à prouver » avec la raison du lecteur, sans la raison de config « ouverture.a_prouver » qui cite le FEC (ni sur l'extourne) ; les autres raisons de config et de contrôle restent ajoutées",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture au statut incomplet (cases illisibles sur la plaquette)",
+   "attendu": "Journal rangé, lignes d'ouverture « à prouver », raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Comptes du cabinet renommés par la table « reprise »",
+   "attendu": "Appliquée une seule fois, par le lecteur : le dépôt à terme arrive sur son compte de banque, l'extourne trouve le compte des intérêts courus",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus à l'ouverture",
+   "attendu": "Extournés une seule fois au 1er janvier, les deux jambes « à prouver » avec la raison de l'à-nouveau recopié ; avec le FEC, statut d'aujourd'hui pour chaque société (prouvé sans ouverture.a_prouver, à prouver avec)",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture avec un 408 sans fournisseur (tout compte commençant par 408, pas le seul compte de config), et facture de l'an dernier datée de l'exercice, lue par programme ou par fiche",
+   "attendu": "Aucune écriture pour cette facture : la charge est peut-être déjà dans le 408 ; statut « à prouver » sur le 408, la charge et le fournisseur, raison dite. Jamais « charge non provisionnée »",
+   "piege": true
+  },
+  {
+   "cas": "Même ouverture, facture dont toutes les lignes citent la clôture de l'exercice",
+   "attendu": "Écrite comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture sans aucun compte commençant par 408, facture de l'an dernier datée de l'exercice",
+   "attendu": "Écriture « charge non provisionnée » gardée, écriture et statut « à prouver » : l'ouverture vient du cabinet",
+   "piege": true
+  },
+  {
+   "cas": "Dette d'ouverture (401) payée en banque dans l'exercice",
+   "attendu": "Pas reliée à une preuve : le paiement reste « à prouver », comme toute dette dont l'ouverture n'est pas prouvée",
+   "piege": true
+  },
+  {
+   "cas": "Quote-part d'une SCI : contrôle du doublon sur le FEC de l'an dernier, absent",
+   "attendu": "Aucune écriture du tout, statut « à prouver », « doublon non exclu », comme aujourd'hui ; l'ouverture lue ne remplace jamais ce FEC (elle n'a ni classe 7 ni détail)",
+   "piege": true
+  },
+  {
+   "cas": "Affectation du résultat de l'an dernier : assemblée lue, résultat à l'ouverture",
+   "attendu": "Contrôlée contre les lignes de l'ouverture lue. Montants imprimés au centime sur le PV et sans report à nouveau : « prouvé » par le PV. PV en euros entiers (centimes pris à l'ouverture) ou report à nouveau (ventilation 110/119 selon l'ouverture) : écriture et statut « à prouver », raison dite. Résultat différent ou assemblée non lue : aucune écriture, le résultat reste au compte 12",
+   "piege": true
+  },
+  {
+   "cas": "TVA collectée : « à-nouveaux inconnus » écrit quand le FEC manque",
+   "attendu": "Plus écrit quand l'ouverture est lue : ses comptes sont connus ; la TVA en attente à l'ouverture reste signalée",
+   "piege": true
+  },
+  {
+   "cas": "FEC de l'an dernier rangé ET ouverture lue",
+   "attendu": "L'ouverture lue gagne pour les à-nouveaux. Le détail 408 du FEC ne sert que si sa somme est égale au centime au 408 de l'ouverture ; sinon traité comme un 408 sans fournisseur. Même égal, l'écriture qui solde le 408 et son statut sont « à prouver ». Le FEC reste lu pour le plan de comptes et le doublon SCI",
+   "piege": true
+  },
+  {
+   "cas": "Exercice avant la première année réglée, alors qu'une clé d'ouverture existe",
+   "attendu": "FEC, clé non lue, contenu rangé identique à celui d'aujourd'hui (même empreinte de jeu à données égales)",
+   "piege": true
+  },
+  {
+   "cas": "Clé d'ouverture recalculée plus tard",
+   "attendu": "Le journal suivant porte la nouvelle empreinte dans ses sources et devient un autre jeu",
+   "piege": true
+  },
+  {
+   "cas": "Même journal demandé deux fois",
+   "attendu": "Deuxième passage : « déjà rangé », rien d'écrit",
+   "piege": true
+  },
+  {
+   "cas": "Compte de banque absent de l'ouverture, ou au solde différent du relevé du 31 décembre",
+   "attendu": "Rien d'ajouté : l'écart se voit au contrôle du solde de banque, qui reste bloquant",
+   "piege": true
+  },
+  {
+   "cas": "Robot sur un exercice pas encore à juger",
+   "attendu": "S'arrête avant le journal comme aujourd'hui : ce lot ne lance aucun journal 2026",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture avec un 408 sans fournisseur, facture de l'exercice qui mêle des lignes closes l'an dernier et des lignes de l'exercice",
+   "attendu": "Aucune écriture pour la facture entière (jamais un 401 crédité d'une partie du T.T.C.), « à prouver », raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Même ouverture, facture de l'exercice avec une ligne sans clôture imprimée",
+   "attendu": "Écrite pour son T.T.C. entier si aucune ligne ne cite l'an dernier, mais « à prouver » : la prestation est peut-être déjà dans le 408",
+   "piege": true
+  },
+  {
+   "cas": "Ligne 408 de l'ouverture avec un fournisseur reconnu, et sa facture datée de l'exercice",
+   "attendu": "Le 408 est soldé au montant de l'ouverture, seul l'écart va en charge, écriture et statut « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Statut « à-nouveaux : FEC de l'exercice précédent non rangé »",
+   "attendu": "Plus écrit quand l'ouverture est lue (sans compte cité, il mettrait toute la liasse « à prouver » pour une raison fausse) ; gardé avant la première année réglée",
+   "piege": true
+  },
+  {
+   "cas": "Avoir à établir (419) à l'ouverture d'une société qui a l'option ventes",
+   "attendu": "Repris tel quel, jamais compensé avec le 411 ; statut « à prouver » sur le 419 et les comptes de produits : l'avoir de l'an dernier peut être émis dans l'exercice (le code ne regarde aujourd'hui que le 418)",
+   "piege": true
+  },
+  {
+   "cas": "Aucun grand livre du cabinet pour l'exercice",
+   "attendu": "Journal rangé, comparaison « absente », contrôles non verts comme aujourd'hui ; comptes hors plan « à prouver ». Rien n'est assoupli dans ce lot",
+   "piege": true
+  },
+  {
+   "cas": "Texte et sources du journal rangé",
+   "attendu": "Ouverture lue : la règle dit « à-nouveaux = ouverture rangée en base », sources porte clé, calcul, statut, raisons et dits. Sinon : aucun champ ajouté, même vide, texte et version inchangés (sinon l'empreinte des jeux d'avant 2026 change)",
+   "piege": true
+  },
+  {
+   "cas": "Tests existants sur les années inventées 2029 et 2030",
+   "attendu": "La fonction de calcul ne décide jamais sur l'année : sans ouverture reçue, elle garde le FEC. Le choix se fait dans api/_compta_journal_entite.js, avec lecture et première année injectables ; ces tests passent une première année plus tardive, leurs attendus ne changent pas. Un test sans injection prouve que 2026 prend la clé",
+   "piege": true
+  },
+  {
+   "cas": "Quote-part d'une SCI, FEC de l'an dernier rangé mais différent de l'ouverture lue (provisoire, incomplet ou lu en partie)",
+   "attendu": "Le FEC ne sert au contrôle du doublon que si ses à-nouveaux (aNouveauxDuFec, puis table « reprise ») sont égaux au centime à l'ouverture lue, compte par compte, résultat compris. Sinon il est traité comme absent pour ce contrôle : aucune écriture, « à prouver », « doublon non exclu », raison dite. Jamais une ligne de produit « prouvé » sur un FEC qui n'est pas celui de l'ouverture",
+   "piege": true
+  },
+  {
+   "cas": "408 d'ouverture en partie reconnu : une ligne avec fournisseur, une autre sans, et une facture de l'an dernier datée de l'exercice",
+   "attendu": "Dès qu'une seule ligne 408 est sans fournisseur, la règle « 408 sans fournisseur » gagne pour toutes les factures de l'an dernier : aucune écriture, « à prouver » sur les 408, la charge et le fournisseur, raison dite. Le solde du 408 avec écart en charge ne sert que si toutes les lignes 408 ont un fournisseur reconnu",
+   "piege": true
+  },
+  {
+   "cas": "Ligne 408 reconnue sur un autre numéro que le compte de config (ex. 408600)",
+   "attendu": "Jamais soldée par le compte de config : soit l'écriture débite le numéro même de l'ouverture, soit aucune écriture et « à prouver ». L'égalité entre le détail du FEC et l'ouverture se vérifie numéro par numéro, pas sur le total des 408",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Clé retouchée, d'une autre année ou société, en écart, déséquilibrée ou illisible : aucun journal rangé, réponse « ouverture : <code> », ancien jeu gardé ; arrêt avant toute écriture de faits. Réglage illisible (première année, société inconnue, table « reprise ») : même arrêt, code dit, jamais de retour au FEC",
+  "service_sature": "La base ne répond pas pour la clé d'ouverture : « ouverture : lecture-ratee », aucun journal rangé, jamais de retour au FEC. Lecture par depotSupabase().etatLire (api/_pieces.js), pas par etatLire de api/_souvenirs.js, qui rend {} pour une clé absente : on dirait « illisible » au lieu d'« absente »",
+  "donnee_absente": "Clé absente à partir de la première année : « ouverture : ouverture-absente », aucun journal rangé ; jamais un journal sans à-nouveaux"
+ },
+ "avis_avant_code": {
+  "relecteur": "a78dfd5ab90a858bf",
+  "verdict": "pro",
+  "avis": "Deux relecteurs neufs avant tout code. Le premier (ad89155e1d36cce99) : « non » pour trois attendus faux et des cas manquants ; ses lignes sont recopiées. Le second, sur la fiche corrigée : aucun attendu à retirer, trois lignes manquantes (FEC différent de l'ouverture pour une SCI, 408 reconnu en partie, 408 sur un autre numéro) ; « une fois les lignes 1 à 3 recopiées telles quelles, le verdict devient pro sans nouvelle relecture ». Elles sont recopiées telles quelles. Limites dites : dans l'ouverture un 408 arrive toujours sans fournisseur, le cas reconnu ne vient que du détail du FEC ; une société sans réglage de 408 garde son 408 « à prouver », jamais soldé dans ce lot (66d)"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lecteur (66a) en ligne ; les trois vraies ouvertures 2026 contrôlées en base le 24/12/2026 : empreinte refaite et égale, année, société, équilibre, chaque ligne lisible"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Aucun fichier du journal de la location meublée. Les deux fils des sociétés ont répondu le 24/12/2026 avant le code : l'un n'a aucun lot en cours sur ces fichiers, l'autre un lot sur d'autres fonctions (notaire, causes), sans chevauchement"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Ouvertures des deux sociétés rangées en base ; tests sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Charge comptée deux fois (408 sans fournisseur) et faux « prouvé » : deux cas dédiés. Journal d'avant changé sans le vouloir : contenu rangé comparé avant et après"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; aucun journal 2026 n'est lancé par le robot, aucune donnée à défaire"
+  }
+ }
+}

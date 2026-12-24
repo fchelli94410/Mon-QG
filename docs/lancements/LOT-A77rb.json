@@ -1,0 +1,128 @@
+{
+ "lot": "A77rb",
+ "demande": [
+  "Étape 77 : écrire les régularisations qu'Abritel paie ou retient dans l'exercice pour des séjours finis avant l'exercice précédent, au lieu de les écarter ; ce qui n'est pas sûr reste écarté ou « à prouver », avec sa raison"
+ ],
+ "existant": "compta/preuves/journal-plateformes.js écarte toute ligne dont le séjour est fini avant l'exercice, même si la plateforme la paie dans l'exercice ; le versement en banque, lui, est écrit en entier, donc le 467 garde un reste. versements-abritel-booking.js compte déjà ces lignes dans la somme du versement. Le lot A77ra, plus large (séjours de l'exercice précédent compris), est mis de côté après deux avis « non » : tous ses trous venaient des séjours de l'exercice précédent, laissés écartés ici",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul du journal 2025 : les deux lignes concernées donnent chacune une écriture « à prouver », le 467 Abritel tombe à zéro, les autres lignes sont inchangées",
+ "methode": "Dans journal-plateformes.js seulement, pour Abritel : une ligne dont toutes les autres vérifications passent et dont le départ est au plus tard le 1er janvier de l'exercice précédent est écrite, par la même construction que les autres (706 du bien, 622 imprimé, 467 net), avec la seule raison « régularisation d'un séjour ancien, motif non lu » en plus de celles du paiement et de la taxe de séjour ; elle est toujours « à prouver ». Les raisons propres aux loyers de l'exercice (dates absentes du jeu « nuits », nuits d'un autre exercice, brut à cheval) ne s'appliquent pas, sauf dates contradictoires : ligne écartée. Si les à-nouveaux ne sont pas lus, ou si un compte 411, 418, 419, 467 ou 468 a un solde à l'ouverture : ligne écartée, raison dite. Version du module augmentée",
+ "pannes": {
+  "reponse_illisible": "Fait de l'export sans champs lisibles : ligne écartée comme aujourd'hui, jamais une exception",
+  "service_sature": "Base muette : le calcul du journal s'arrête comme aujourd'hui ; aucune lecture ajoutée",
+  "donnee_absente": "À-nouveaux absents : aucune régularisation écrite, raison dite"
+ },
+ "cas_reels": [
+  {
+   "cas": "Somme reprise (montant négatif, sans commission) dans l'exercice, séjour fini plusieurs exercices avant, rien à l'ouverture",
+   "attendu": "une écriture à la date de paiement : 706 du bien au débit, 467 Abritel au crédit ; « à prouver », raison dite",
+   "piege": false
+  },
+  {
+   "cas": "Somme versée (positive, avec commission) dans l'exercice, séjour fini avant l'exercice précédent",
+   "attendu": "une écriture : 467 net et 622 au débit, 706 brut au crédit ; « à prouver », même raison",
+   "piege": false
+  },
+  {
+   "cas": "Une somme reprise et une somme versée le même jour, dans le même versement qu'un séjour de l'exercice",
+   "attendu": "trois écritures, jamais compensées ; la preuve du séjour de l'exercice ne change pas ; le 467 est soldé par le crédit",
+   "piege": true
+  },
+  {
+   "cas": "Séjour fini dans l'exercice précédent, somme positive ou négative",
+   "attendu": "ligne écartée et dite comme aujourd'hui, « séjour entièrement de l'exercice précédent »",
+   "piege": true
+  },
+  {
+   "cas": "Bornes : départ le 1er janvier de l'exercice, le 2 janvier précédent, le 1er janvier précédent",
+   "attendu": "les deux premiers : écartés comme aujourd'hui ; le 1er janvier de l'exercice précédent : séjour ancien, ses nuits sont toutes d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Solde à l'ouverture sur un compte 411, 418, 419, 467 ou 468, même d'un autre intermédiaire",
+   "attendu": "ligne écartée : la somme est peut-être déjà au bilan d'ouverture",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux absents ou non lus",
+   "attendu": "ligne écartée, raison dite ; jamais supposé qu'il n'y a rien",
+   "piege": true
+  },
+  {
+   "cas": "Dates absentes ou illisibles, arrivée après le départ, ou dates contradictoires dans le jeu « nuits »",
+   "attendu": "jamais une régularisation : règle d'aujourd'hui, ou ligne écartée",
+   "piege": true
+  },
+  {
+   "cas": "Séjour qui commence avant l'exercice et finit dedans",
+   "attendu": "règle d'aujourd'hui, inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Somme reprise avec commission rendue (brut et frais négatifs)",
+   "attendu": "706 au débit, 622 au crédit, 467 au crédit pour le net",
+   "piege": true
+  },
+  {
+   "cas": "Raisons et totaux d'une régularisation",
+   "attendu": "ni « nuits d'un autre exercice comprises » ni ajout au brut à cheval ; famille incomplète",
+   "piege": true
+  },
+  {
+   "cas": "Régularisation dont le versement est payé en banque au centime",
+   "attendu": "reste « à prouver » : le motif n'est pas lu",
+   "piege": true
+  },
+  {
+   "cas": "Autre refus déjà connu sur la ligne (montant illisible, brut moins frais différent du paiement, bien sans compte de loyer, fait en double)",
+   "attendu": "le refus d'aujourd'hui l'emporte : pas d'écriture",
+   "piege": true
+  },
+  {
+   "cas": "Même réservation reprise puis reversée, deux lignes",
+   "attendu": "chaque ligne a sa propre écriture et sa propre source",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb ou Booking, séjour d'un exercice d'avant",
+   "attendu": "inchangé : ligne écartée et dite",
+   "piege": true
+  },
+  {
+   "cas": "Lettrage provisoire et somme due d'Abritel",
+   "attendu": "le versement qui contient ces lignes peut recevoir sa lettre, ses lignes étant au journal ; la somme due ne lit pas le journal",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre personne",
+   "attendu": "l'année vient du paramètre, les comptes et les biens de la configuration",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant aa057c2c91f14b47d (règle et fiche)",
+  "verdict": "pro",
+  "avis": "Règle et fiche « pro », sans blocage. Ajouts demandés et repris : garder les doutes du paiement et de la taxe de séjour ; dates lisibles et non contradictoires exigées, après les autres refus ; 468 et 419 ajoutés aux comptes d'ouverture contrôlés ; la règle dit qu'une erreur révélée par le motif ferait revoir l'écriture. Articles du PCG non relus par lui"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A77h, A77pp, A77se en ligne ; A77lg et A77tx réunis dans la recette ; à-nouveaux déjà passés au module"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-plateformes.js confié à ce fil le 24/12 ; journal-gerants.js et journal-conciergerie.js non touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lignes de l'export 2025 et à-nouveaux lus en base le 24/12, lecture seule : deux lignes concernées, séjours de 2021 ; un seul compte de la classe 4 à l'ouverture, le 408"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Compter un loyer déjà compté avant : borné par le contrôle des à-nouveaux et par l'exclusion de tout l'exercice précédent ; tout reste « à prouver »"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis recalcul du journal : rien d'autre n'est rangé"
+  }
+ }
+}

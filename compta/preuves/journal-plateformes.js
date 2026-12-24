@@ -20,7 +20,7 @@ import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './verseme
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-7';
+export const VERSION_PLATEFORMES = 'journal-plateformes-8';
 export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
@@ -99,6 +99,13 @@ function refusFamille(p, e, jeu) {
   return meme ? null : 'jeu « nuits » calculé sur un autre export : double compte avec le 418 possible';
 }
 
+/** Lot A77rb : régularisation payée dans l'exercice pour un séjour fini avant l'exercice précédent (règle lmnp-regularisation-sejour-ancien) ; les
+ * séjours de l'exercice précédent restent écartés. Seulement une source dont la ligne porte la date du paiement. */
+const REGUL_ANCIENNE = 'régularisation d\'un séjour ancien, motif non lu', SOURCES_AU_PAIEMENT = ['abritel'];
+/** pourquoi une régularisation ne peut pas être écrite d'après les à-nouveaux ; null = rien à l'ouverture chez les tiers @param {any} ouvertures */
+const ouvertureDouteuse = (ouvertures) => (!Array.isArray(ouvertures) ? 'à-nouveaux non lus'
+  : ouvertures.some((/** @type {any} */ o) => !o || (/^(411|418|419|467|468)/.test(String(o.compte)) && (o.debit || 0) !== (o.credit || 0))) ? 'créance ou dette ouverte dans les à-nouveaux' : null);
+
 /** @param {any} p @param {any} e @param {any[]} connus */
 function famille(p, e, connus) {
   const { an } = e, fin = `${an}-12-31`, debut = `${an}-01-01`, lendemain = `${an + 1}-01-01`, jeu = (e.jeux || {})[p.id];
@@ -133,12 +140,13 @@ function famille(p, e, connus) {
     // dates du séjour : jeu « nuits », sinon le fait
     const dates = p.facture ? null : connu || (champs ? (p.id === 'airbnb' ? { arrivee: champs.debut, depart: champs.fin } : { arrivee: dateLongue(champs.arrivee), depart: dateLongue(champs.depart) }) : null), arrivee = dates && dates.arrivee, depart = dates && dates.depart;
     const frais = l.frais === null || l.frais === undefined ? null : l.frais;
+    const ancien = SOURCES_AU_PAIEMENT.includes(p.id) && dateOk(arrivee) && dateOk(depart) && arrivee < depart && depart <= `${an - 1}-01-01` && !(connu && connu.douteux), ferme = ancien ? ouvertureDouteuse(e.ouvertures) : null;
     const non = !l.cle || vus.get(l.cle) > 1 ? 'fait absent ou en double dans le jeu' : !entier(l.brut) || (frais !== null && !entier(frais)) ? 'montant illisible' : frais === null && estSejour(l) ? 'frais absents : jamais zéro'
       : !dateOk(l.date) || !String(l.date).startsWith(`${an}-`) ? 'date illisible ou hors de l\'exercice' : !compte ? 'bien sans compte de loyer unique' : !l.brut && !frais ? 'brut et frais nuls : rien à écrire'
         : p.facture && ids.length !== 1 ? 'document de la facture absent ou en double : double compte non exclu' : p.facture && debits.has(String(ids[0].id)) ? 'facture reliée à un débit de banque : double compte non exclu'
           : s418 ? (au418(l.code) ? 'séjour déjà au 418' : 'séjour au 418 dont l\'écriture est non écrite') : meme ? 'même réservation qu\'un séjour du 418, autre ligne' : !p.facture && !champs ? 'fait introuvable en base'
             : p.id === 'abritel' && l.brut - (frais || 0) !== l.paiement ? 'brut moins frais différent du paiement' : p.id === 'airbnb' && entier(champs.montant_ligne) && champs.montant_ligne !== l.brut - (frais || 0) ? 'montant de la ligne différent de brut moins frais'
-              : depart && depart <= debut ? 'séjour entièrement de l\'exercice précédent' : arrivee && arrivee > fin ? 'séjour entièrement de l\'exercice suivant' : null;
+              : ferme ? `${REGUL_ANCIENNE} : ${ferme}` : depart && depart <= debut && !ancien ? 'séjour entièrement de l\'exercice précédent' : arrivee && arrivee > fin ? 'séjour entièrement de l\'exercice suivant' : null;
     if (non) { f.ecartees += 1; if (entier(l.brut)) f.brut_ecarte += l.brut; ecartees.push({ famille: p.id, source: String(l.cle || '?'), montant: entier(l.brut) ? l.brut : null, raison: non }); if (!/^(séjour déjà au 418|brut et frais nuls)/.test(non)) incomplet('lignes écartées : voir la liste'); continue; }
 
     const paiement = paiements ? paiements(l.cle) : /** @type {any} */ (facture)(l), taxeLue = taxeReversee(l);
@@ -149,9 +157,10 @@ function famille(p, e, connus) {
       if (paiement.raison || !taxeLue) reserves.push('taxe non lue sur la facture');
       if (paiement.cheval || connus.some((s) => s.plateforme === p.pf && memeBien(s.bien, l.bien) && s.arrivee < debut && s.depart > debut && s.depart.slice(0, 7) === l.periode)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
     } else {
-      if (!connu) doute('séjour annulé ou dates du séjour non lues dans le jeu « nuits »');
+      if (ancien) doute(REGUL_ANCIENNE);
+      else if (!connu) doute('séjour annulé ou dates du séjour non lues dans le jeu « nuits »');
       else if (connu.douteux) doute('dates du séjour contradictoires dans le jeu « nuits »');
-      if ((arrivee && arrivee < debut) || (depart && depart > lendemain)) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
+      if (!ancien && ((arrivee && arrivee < debut) || (depart && depart > lendemain))) { doute('nuits d\'un autre exercice comprises'); f.brut_a_cheval += l.brut; }
       paiement.doutes.forEach(doute);
       if (champs.taxe_illisible || (!taxeLue && (p.id === 'abritel' || String(champs.colonnes_taxe || '').split(',').some((k) => k && champs[k])))) doute('taxe de séjour peut-être comprise dans le brut');
       if (p.id === 'airbnb' && !entier(champs.montant_ligne)) doute('net calculé, montant de la ligne non imprimé');

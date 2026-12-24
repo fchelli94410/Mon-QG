@@ -1,7 +1,7 @@
 // Lot C1 (21/12/2026, plan /mnt/project-files/refaire-zero/chelsy/plan-c1.md v3 relu « pro ») : journal en partie double d'une
 // entité pour l'exercice (compta/faits/journal-entite.js) rangé en jeu « journal-<e> », sur demande du robot « Journal de banque »
 // (POST /api/compta?op=journalentite&entite=E&an=AAAA, compta/preuves/pieces-entite.mjs). Lit la base seulement (jeux de
-// classement, relevés, FEC de N-1, grand livre et DAT, relevé annuel contrôlé du compte rémunéré (lot C2-2c5), fiches des pièces de l'entité, lignes de banque du 1er trimestre de N+1) ;
+// classement, relevés, ouverture rangée ou FEC de N-1, grand livre et DAT, relevé annuel contrôlé du compte rémunéré (lot C2-2c5), fiches des pièces de l'entité, lignes de banque du 1er trimestre de N+1) ;
 // aucun document relu. Réponse en comptes seulement (journal public du robot) : aucun montant ni nom.
 import { createRequire } from 'node:module';
 import { creerFaits, stockageQgEtat, cleJeu, cleFin } from './_faits.js';
@@ -10,6 +10,8 @@ import { VERSION_LECTEUR } from '../compta/preuves/releves.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
 import { journalDe, VERSION_JOURNAL } from '../compta/faits/journal.js';
 import { annuelsControles, ventesDuJeu } from './_compta_faits_documents.js';
+import { depotSupabase } from './_pieces.js';
+import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
@@ -27,7 +29,8 @@ export function ecrituresRangees(ecritures) {
 
 /**
  * @param {number} an @param {string} entite
- * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any }} [d]
+ *   lireCle : lecture d'une clé de qg_etat, null si absente ; premiereAnnee : premier exercice ouvert par la clé (tests)
  */
 export async function rangerJournalEntite(an, entite, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -36,6 +39,10 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const cfg = journalDe(E);
   if (!cfg) return { ok: false, erreur: 'entité sans configuration du journal' };
   const t0 = Date.now();
+  // lot ouverture-societes-1 : dès la première année réglée, l'ouverture rangée en base est la seule source des à-nouveaux ; un doute = rien n'est rangé
+  const lue = await lireOuverture({ an, entite: E, lire: d.lireCle || ((c) => depotSupabase().etatLire(c)), reglages: d.premiereAnnee === undefined ? REGLAGES : { ...REGLAGES, premiereAnnee: d.premiereAnnee } });
+  if (lue.erreur) return { ok: false, erreur: `ouverture : ${lue.erreur}` };
+  const ouverture = lue.source === 'cle' ? lue : null;
   const faits = d.faits || creerFaits(stockageQgEtat());
   const base = d.base || rest;
   const e = E.toLowerCase();
@@ -60,12 +67,12 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   // lot chelsy-qp-ag : faits « pv-sci » des PV listés en config (od.sci.liste[].pv[N-1]), lus par clé EXACTE (jamais un balayage)
   const clesPv = cfg.od && cfg.od.sci && cfg.od.sci.rattachement ? (cfg.od.sci.liste || []).flatMap((/** @type {any} */ s) => (s.pv && Array.isArray(s.pv[String(an - 1)]) ? s.pv[String(an - 1)] : []).map((/** @type {any} */ p) => p && p.sha256)).filter((/** @type {any} */ h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)).map((/** @type {string} */ h) => `enregistre:${e}:${an - 1}:pv-sci:${h}`) : [];
   const pvSci = clesPv.length ? [...(await faits.lire(clesPv))].map(([cle, valeur]) => ({ cle, valeur })) : [];
-  const r = journalEntite({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl }); // lot FCI-B3-78a-2a-1
+  const r = journalEntite({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: gl && gl.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: inv && inv.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
   const contenu = {
-    regle: 'journal en partie double de l\'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = clôture du FEC de N-1, OD de fin d\'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)',
+    regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
     version_code: VERSION_JOURNAL, entite: E,
-    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: inv ? inv.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
+    sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: inv ? inv.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
     balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: r.statuts, comparaison: c
