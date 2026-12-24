@@ -72,7 +72,7 @@ test('« ok » vrai ne suffit pas : ventes, statuts, lignes et compte d\'attente
 
 test('compte d\'attente : chaque ligne bloque, ni le solde ni le montant ni le statut ne suffit ; autres numéros vus aussi', () => {
   const paire = (/** @type {string} */ c) => (/** @type {any} */ v) => { const j = v.journal || v; j.ecritures.push(ecriture([ligne('512001', 9), ligne(c, 0, 9)]), ecriture([ligne('512001', 0, 9), ligne(c, 9)])); j.balance[c] = vide(); }; // inventé
-  for (const c of ['471000', '47100000', '472000', '475100']) { // inventé
+  for (const c of ['471000', '47100000', '472000', '473000', '474000', '475100']) { // inventé
     assert.deepEqual(abimeS(paire(c)), ['.ecritures[].lignes[].compte=compte d\'attente, référence de la ligne en face non rangée(2)'], c);
     assert.deepEqual(abime(paire(c)), ['.journal.ecritures[].lignes[].compte=compte d\'attente, référence de la ligne en face non rangée(2)'], c);
   }
@@ -89,6 +89,7 @@ test('virements internes : chaque montant va deux à deux dans son compte, aucun
   assert.deepEqual(abimeS(p([ligne('580000', 9), ligne('581000', 0, 9)])), [`${V}${F}(2)`], 'deux comptes différents'); // inventé
   assert.deepEqual(abimeS(p([ligne('580000', 9), ligne('580000', 9), ligne('580000', 0, 9)])), [`${V}${F}(1)`]); // inventé
   assert.ok(abimeS(p([ligne('580000', 9, 0, 'a-prouver'), ligne('580000', 0, 9)])).includes(`${V}virement interne à prouver(1)`)); // inventé
+  assert.ok(abimeS(p([ligne('580000', 9, 0, 'repris-cabinet'), ligne('580000', 0, 9)])).includes(`${V}virement interne à prouver(1)`)); // inventé
   assert.ok(abime((v) => { v.journal.ecritures.push(ecriture([ligne('580000', 9, 0, 'a-prouver'), ligne('580000', 0, 9, 'a-prouver')])); v.journal.balance['580000'] = vide(); }).includes('.journal.ecritures[].lignes[].compte=virement interne à prouver(2)'), 'la liste ne bloque pas ce statut en location meublée'); // inventé
   for (const l of [ligne('580000', 9.5), ligne('580000'), ligne('580000', 9, 9), ligne('580000', -9), { ...ligne('580000'), debit: '9' }]) assert.ok(abimeS(p([l])).includes(`${V}virement interne illisible(1)`), JSON.stringify(l)); // inventé
   assert.deepEqual(abimeS((v) => { v.balance['580000'] = vide(); }), ['.balance.*=virement interne sans ligne vue(1)']); // inventé
@@ -126,6 +127,7 @@ test('relevés de la location meublée : au moins un relevé de l\'exercice par 
   const C = '.journal.controles_banque.releves[].compte=compte suivi sans relevé de l\'exercice';
   assert.deepEqual(abime((v) => { v.journal.controles_banque.releves.pop(); }), [`${C}(1)`]);
   assert.deepEqual(abime((v) => { for (const r of v.journal.controles_banque.releves) r.etat = 'hors exercice'; }), [`${C}(${Object.keys(PF.journaux.lmnp.comptes).length})`]);
+  assert.ok(abime((v) => { v.journal.controles_banque.releves[1].etat = 'faux'; }).includes(`${C}(1)`), 'relevé faux : ne compte pas');
 });
 
 test('comptes intermédiaires : exactement les couples famille et compte des réglages', () => {
@@ -153,6 +155,7 @@ test('plateforme : seule une somme due lue et un écart de zéro passent', () =>
   assert.deepEqual(f({ ecart: 0, du_statut: 'lue', du: 12 }), []); // inventé
   assert.deepEqual(f({ ecart: 5 }), ['.plateformes.restes[].ecart=différent(1)']); assert.deepEqual(f({ ecart: null }), ['.plateformes.restes[].ecart=différent(1)']);
   assert.deepEqual(f({ du_statut: 'a-prouver' }), [`${D0}a-prouver(1)`]); assert.deepEqual(f({ du_statut: 'inconnue', ecart: null }), ['.plateformes.restes[].ecart=différent(1)', `${D0}inconnue(1)`].sort());
+  assert.deepEqual(f({ egal: false }), ['.plateformes.restes[].egal=false(1)']);
   assert.deepEqual(f({ du_statut: 'zorglub' }), [`${D0}hors liste(1)`]); assert.deepEqual(f({ egal: true, du_statut: 'a-prouver' }), [`${D0}a-prouver(1)`], '« egal » ne remplace pas la somme due');
   assert.deepEqual(abime((v) => { delete v.plateformes.restes[0].du_statut; delete v.plateformes.restes[0].ecart; }), ['.plateformes.restes[].du_statut=absent(1)', '.plateformes.restes[].ecart=absent(1)']);
 });
@@ -226,6 +229,8 @@ test('ordre fixe, même réponse, entrée jamais modifiée', () => {
 test('jamais un montant, un nom, un compte ni un texte libre dans la réponse', () => {
   const v = societe(); v.ecritures.push(ecriture([{ ...ligne('471000', 987654), raison: 'Zorglub' }, ligne('Zorglub', 0, 987654)])); v.balance.Zorglub = vide(); v.controles.soldes_banque[0].compte = 'Zorglub'; v.controles.ok = 'Zorglub'; v.statuts = [{ statut: 'Zorglub' }]; v.entite = 'Zorglub'; // inventé
   const w = meuble(); w.plateformes.restes[0].famille = 'Zorglub'; w.plateformes.restes[1].du_statut = 'Zorglub'; w.fin_annee.familles[0].famille = 'Zorglub'; w.journal.prets[0].pret = 'Zorglub'; w.journal.balance['164999'] = vide(); // inventé
+  const x = societe(), y = meuble(); x.statuts = [{ statut: 'jean-zorglub' }, { statut: 'luc-zorglub' }]; y.journal.raisons = [{ code: 'jean-zorglub' }]; assert.deepEqual(dit(S(x)), ['.statuts[].statut=hors liste(2)']); assert.deepEqual(dit(M(y)), ['.journal.raisons[].code=hors liste(1)'], 'un nom qui a la forme d\'un code n\'est pas dit');
+  y.journal.raisons = [{ code: 'banque-absente' }]; assert.deepEqual(dit(M(y)), ['.journal.raisons[].code=hors liste (banque-absente)(1)'], 'code du programme : dit');
   for (const r of [S(v), M(w)]) { assert.equal(r.validable, false); assert.doesNotMatch(JSON.stringify(r), /orglub|987654|\d{5}/); assert.ok(r.raisons.every((x) => Number.isSafeInteger(x.nombre) && x.nombre > 0 && x.exige && x.vu && x.champ && x.ou)); } // inventé
 });
 

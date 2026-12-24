@@ -4,6 +4,7 @@
 // Fonction pure : ne lit ni n'écrit rien, ne valide rien ; ce qui sort ne porte jamais un montant, un nom, un compte ni un texte libre.
 import { createRequire } from 'node:module';
 import { LISTE, attenduDe, jugerForme } from './forme-journaux.js';
+import { ARRETS, RAISONS } from './journal-message.js';
 import { JEUX_PLATEFORMES } from './journal-plateformes.js';
 
 const req = createRequire(import.meta.url);
@@ -13,6 +14,8 @@ export const REGLAGES = Object.freeze({ journaux: req('../../config/journal-enti
 const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs'];
 /** comptes transitoires ou d'attente (PCG, comptes 471 à 475), quel que soit le numéro des réglages : des à-nouveaux repris peuvent en porter un autre */
 const ATTENTE = /^47[1-5]/, VIREMENT = /^58/, EMPRUNT = /^(164|1688)/;
+/** valeur que la liste ne connaît pas : dite seulement si c'est un code écrit dans le code ; un texte rangé qui en a l'air (« nom-prenom ») n'est pas recopié */
+const CODES = new Set([...ARRETS, ...RAISONS]), vuSur = (/** @type {string} */ vu) => { const x = /^hors liste \((.*)\)$/.exec(vu); return x && !CODES.has(x[1]) ? 'hors liste' : vu; };
 const RANGS = ['général', 'journal', 'comparaison'];
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const liste = (/** @type {any} */ x) => (Array.isArray(x) ? x : []);
@@ -87,6 +90,7 @@ function locationMeublee(v, cfg, R, an, comptes, non) {
     if (s !== 'lue') non('.plateformes.restes[].du_statut', 'somme due lue sur les papiers de la plateforme', s === undefined ? 'absent' : s === 'a-prouver' || s === 'inconnue' ? s : 'hors liste', 1);
     if (e !== 0) non('.plateformes.restes[].ecart', 'vaut 0', e === undefined ? 'absent' : 'différent', 1);
   }
+  non('.plateformes.restes[].egal', 'jamais faux', 'false', pf.filter((r) => r.egal === false).length);
   non('.plateformes.restes[].egal', 'solde comparé au papier de l\'intermédiaire', 'solde pas comparé au papier de l\'intermédiaire', restes.length - pf.length, true);
 
   const prets = liste(R.prets).filter((p) => objet(p) && typeof p.id === 'string' && Array.isArray(p.comptes)), courus = R.courus, comptesCourus = [champDe(courus, 'compte_od'), champDe(champDe(courus, 'compte_od_avant'), 'compte')].filter(compteOk);
@@ -127,7 +131,7 @@ export function jugerJournal(e, R = REGLAGES, formes = LISTE) {
   const forme = (/** @type {string} */ ou, /** @type {any} */ x, /** @type {string} */ nom, /** @type {any} */ a) => {
     const j = jugerForme(x, nom, a, formes);
     // solde des intermédiaires : jugé plus bas, plateforme par plateforme, plus strictement que la seule liste
-    for (const b of j.bloquants) if (!(lmnp && b.champ === '.plateformes.restes[].egal')) noter(ou, b.champ === 'journal' ? ou : b.champ, b.exige, b.vu, b.nombre, b.permanent);
+    for (const b of j.bloquants) if (!(lmnp && b.champ === '.plateformes.restes[].egal')) noter(ou, b.champ === 'journal' ? ou : b.champ, b.exige, vuSur(b.vu), b.nombre, b.permanent);
     for (const c of j.inconnus) noter(ou, c, 'champ connu de la liste', 'champ inconnu');
   };
   // société : les arrêtés de l'année sont toujours demandés ; l'entité qui ne les range pas le dit en une raison, pas en six champs absents
