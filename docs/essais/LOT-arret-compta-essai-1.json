@@ -1,0 +1,21 @@
+{
+ "lot": "arret-compta-essai-1",
+ "code": "3d7a27959466f0e929560d648e9142cc4ba637da",
+ "cas": [
+  {
+   "cas": "machine calme, essai seul",
+   "conforme": true,
+   "resultat": "essai seul : vert, 3 puis 1"
+  },
+  {
+   "cas": "machine chargée : six copies de l'essai en même temps",
+   "conforme": true,
+   "resultat": "six copies en même temps : six fois vertes ; puis trois fois 24 en parallèle par le relecteur, toutes vertes"
+  },
+  {
+   "cas": "le robot envoie vraiment un appel de trop (place mal calculée exprès)",
+   "conforme": true,
+   "resultat": "place mal calculée exprès dans une copie : rouge à chaque fois, 4 au lieu de 3 et 2 au lieu de 1"
+  }
+ ]
+}

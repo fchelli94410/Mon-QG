@@ -29,11 +29,14 @@ export function ecrituresRangees(ecritures) {
     lignes: x.lignes.map((/** @type {any} */ y) => ({ compte: y.compte, aux: y.aux, debit: y.debit, credit: y.credit, statut: y.statut, raison: y.raison, lettrage: y.lettrage || null, preuve: y.preuve || null })) }));
 }
 
+/** marque de fin sans son jeu = jeu absent ; une panne de base reste une panne @param {any} x */
+const jeuPerdu = (x) => { if (/: jeu .* introuvable$/.test(String(x && x.message))) return null; throw x; };
+
 /**
  * @param {number} an @param {string} entite
- * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, calcul?: typeof journalEntite }} [d]
+ * @param {{ faits?: ReturnType<typeof creerFaits>, base?: (c: string) => Promise<any>, maintenant?: Date, lireCle?: (cle: string) => Promise<any>, premiereAnnee?: any, provisoire?: boolean, controle?: (an: number, E: string, jeux: { releves: any, classement: any }) => Promise<any>, calcul?: typeof journalEntite }} [d]
  *   lireCle : lecture d'une clé de qg_etat, null si absente ; premiereAnnee : premier exercice ouvert par la clé (tests) ;
- *   provisoire : voir demanderJournalProvisoire
+ *   provisoire : voir demanderJournalProvisoire ; controle : passage « depuis la base », refus rendu tel quel, jours des relevés dans la réponse seulement
  */
 export async function rangerJournalEntite(an, entite, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -53,7 +56,9 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   if (d.provisoire && !ouverture) return { ok: false, code: 'avant-premiere-annee', erreur: 'journal provisoire : ouverture prise au FEC avant la première année réglée' };
   const base = d.base || rest;
   const e = E.toLowerCase();
-  const [cl, rl, fe, gl, dat, fac, not, sci, inv, jur] = await Promise.all([faits.jeuActif(`classement-${e}`, an), faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an), faits.jeuActif(`jur-${e}`, an)]); // lot C2-AFF : + jur
+  const [cl, rl, fe, gl, dat, fac, not, sci, inv, jur] = await Promise.all([faits.jeuActif(`classement-${e}`, an), d.controle ? faits.jeuActif(`releves-${e}`, an).catch(jeuPerdu) : faits.jeuActif(`releves-${e}`, an), faits.jeuActif(`fec-${e}`, an - 1), faits.jeuActif(`gl-${e}`, an), faits.jeuActif(`dat-${e}`, an), faits.jeuActif(`fac-${e}`, an), faits.jeuActif(`not-${e}`, an), faits.jeuActif(`sci-${e}`, an), faits.jeuActif(`inventaire-${e}`, an), faits.jeuActif(`jur-${e}`, an)]); // lot C2-AFF : + jur
+  const vu = d.controle ? await d.controle(an, E, { releves: rl, classement: cl }) : null; // lot provisoire-depuis-base-2 : sur les jeux lus ici, avant tout calcul
+  if (vu && !vu.ok) return vu;
   const fec = fe && fe.valeur && fe.valeur.doc ? (await faits.faitsDuDoc('fec', fe.valeur.doc)).map(([, v]) => v) : [];
   const gl408 = ouverture ? await gl408De(an, e, cfg, ouverture, faits) : null; // lot detail-408-ouverture-1
   // lignes de banque du 1er trimestre de N+1 (paiements d'après le 31/12) des comptes de l'entité, version du lecteur en vigueur
@@ -92,7 +97,7 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     const actif = await faits.jeuActif(mot, an);
     const deja = !!actif && actif.cle === jeu[0];
     const ecrites = deja ? 0 : (await faits.ajouter([jeu, [cleFin(mot, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: VERSION_JOURNAL, ecritures: j.ecritures.length }]])).ecrites;
-    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur)), ms: Date.now() - t0 };
+    return { deja, ecrites, ...reponseProvisoire(j, cfg, !!(cl && cl.valeur)), ...(vu ? { releves: vu.releves } : {}), ms: Date.now() - t0 };
   }
   // lot journal-fige-1 : fiche relue juste avant l'écriture (une validation a pu arriver pendant le calcul)
   const gel2 = await gelEntite(faits, E, an, d.maintenant || new Date(), jeu, cfg);
