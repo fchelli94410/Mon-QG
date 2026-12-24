@@ -90,7 +90,7 @@ test('cfg sans ouverture, passage, carte ou prêts : erreur de configuration, co
 
 test('versions montées et code PG dans les empreintes des quatre modules (en fin de tableau)', () => {
   assert.deepEqual([VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_JOURNAL_LMNP, VERSION_BRANCHEMENT],
-    ['journal-plateformes-8', 'journal-autre-profil-4', 'journal-gerants-7', 'journal-conciergerie-4', 'journal-lmnp-13', 'journal-lmnp-base-30']);
+    ['journal-plateformes-8', 'journal-autre-profil-4', 'journal-gerants-7', 'journal-conciergerie-4', 'journal-lmnp-13', 'journal-lmnp-base-31']);
   for (const c of [CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS, CONFIG_CONCIERGERIE]) assert.deepEqual(c.slice(-2), [PG.code, PG.lib]);
   for (const c of [CONFIG_PLATEFORMES, CONFIG_CONCIERGERIE]) assert.equal(c.includes(OD), false); // journal_od sorti des empreintes : plus lu par ces modules
 });
