@@ -1,0 +1,177 @@
+{
+ "lot": "A77cg",
+ "demande": [
+  "Étape 77, c5 et g4, part des gérants et de la conciergerie : « Chaque écriture porte sa vraie pièce (document, page, ligne), sinon elle dit « sans pièce » ; plus jamais un code interne montré comme une pièce ; et chaque signal « à prouver » porte un code de cause fermé avec la référence de la ligne. La liste des codes doit être commune. »"
+ ],
+ "existant": "Lu sur le journal rangé le 24/12/2026 : 93 écritures de gérants, 12 de la part des autres lots et 11 de la conciergerie portent `piece` = « <famille interne> AAAA-MM » ; aucune ne dit le document, la page ni la ligne. Leurs raisons sont du texte libre, sans code. La position de chaque ligne lue est dans la clé du fait (« …:o<position>:… ») et le texte entier du document est gardé (texte-piece:<empreinte>, sauts de page compris) : même texte que celui lu pour un gérant et pour la conciergerie, différent pour l'autre gérant. construireJournal (compta/faits/journal.js, moteur commun) ne recopie qu'une liste fermée de champs : piece_ref et causes y disparaîtraient ; et une pièce vide y redevient l'identifiant interne. Liste commune des 19 codes : config/causes.json, créé ici, lu ensuite par journal-lmnp.js (autre fil) et par la fiche « forme » (autre lot).",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. Rejeu sur les vraies lignes hors dépôt : montants, comptes, statuts, raisons, sources et nombre d'écritures identiques ; chaque écriture a une pièce réelle ou « sans pièce » ; chaque ligne à prouver a au moins une cause de la liste.",
+ "cas_reels": [
+  {
+   "cas": "Ligne d'un compte rendu de gérant dont le texte gardé a la même empreinte que le texte lu",
+   "attendu": "piece = « Compte rendu du gérant MM/AAAA » ; piece_ref = { type: 'compte-rendu', doc: identifiant du fichier rangé, page, ligne } ; page = sauts de page avant la position + 1 ; ligne comptée depuis 1 dans sa page, lignes vides comprises ; le montant du fait (valeur absolue) est écrit exactement à cette position",
+   "piege": false
+  },
+  {
+   "cas": "Texte gardé d'empreinte différente du texte lu (vrai cas : un gérant entier, 12 documents)",
+   "attendu": "document dit, page et ligne à null ; jamais une page comptée dans un autre texte",
+   "piege": true
+  },
+  {
+   "cas": "Position hors du texte ; montant différent à cette position, même s'il est ailleurs sur la ligne (détail et total sur la même ligne)",
+   "attendu": "page et ligne à null",
+   "piege": true
+  },
+  {
+   "cas": "Document sans texte gardé, ou texte coupé avant la position",
+   "attendu": "document dit, page et ligne à null",
+   "piege": true
+  },
+  {
+   "cas": "Fait dont le document n'est pas dans la liste du jeu, ou identifiant du fichier vide",
+   "attendu": "piece = « sans pièce », piece_ref = null ; montant et comptes inchangés ; toutes ses lignes « à prouver », raison ajoutée « document de la ligne inconnu », cause controle-non-fait (bloquante) ; 0 cas attendu sur les vraies données, sinon arrêt",
+   "piege": true
+  },
+  {
+   "cas": "Même PDF rangé sous deux noms dans le jeu",
+   "attendu": "un seul document dit, le premier du jeu (celui que le jeu a lu)",
+   "piege": true
+  },
+  {
+   "cas": "Part des autres lots, écrite depuis le récapitulatif du gérant",
+   "attendu": "pièce = récapitulatif du mois (type compte-rendu), page et ligne du total viré si lues ; cause autre-regime",
+   "piege": false
+  },
+  {
+   "cas": "Facture mensuelle de la conciergerie : l'écriture couvre toute la facture",
+   "attendu": "type facture, document dit, page et ligne à null (toute la facture, jamais une ligne choisie)",
+   "piege": false
+  },
+  {
+   "cas": "Loyer écrit depuis un total dont le détail est partagé",
+   "attendu": "pièce = ligne du total imprimé, pas celle d'un détail",
+   "piege": true
+  },
+  {
+   "cas": "Ligne à prouver avec plusieurs raisons",
+   "attendu": "une cause par raison, chacune avec la référence de la ligne (fait lu du gérant, ligne de banque des autres lots, document de la facture) ; même code deux fois = une seule cause ; ordre de la liste des raisons",
+   "piege": false
+  },
+  {
+   "cas": "Ligne « reliée »",
+   "attendu": "aucune cause (champ absent)",
+   "piege": false
+  },
+  {
+   "cas": "Facture de la conciergerie en deux charges : services reliés, achats à prouver",
+   "attendu": "causes sur la seule charge à prouver ; la contrepartie reliée n'en a pas",
+   "piege": true
+  },
+  {
+   "cas": "Raison dont le texte n'est pas prévu (nouvelle réserve de réglages, texte changé)",
+   "attendu": "cause-inconnue, bloquante ; jamais une erreur qui perd l'écriture, jamais piece-seule",
+   "piege": true
+  },
+  {
+   "cas": "Raison composée « mois non prouvé payé : <détail> »",
+   "attendu": "paiement-non-trouve quel que soit le détail ; le détail reste dans le texte",
+   "piege": false
+  },
+  {
+   "cas": "Réserve de réglage qui contient elle-même une virgule, un point-virgule ou deux points",
+   "attendu": "jugée entière, jamais recoupée après coup dans le texte assemblé",
+   "piege": true
+  },
+  {
+   "cas": "Lignes écartées (non écrites)",
+   "attendu": "causes: [{ code, ref }] sur chacune, détail d'un total partagé et ligne de compte inconnue compris, sauf « déjà au 401 », qui n'est pas un signal à prouver : aucune cause",
+   "piege": false
+  },
+  {
+   "cas": "Code écrit dans le programme mais absent de config/causes.json, ou l'inverse mal formé",
+   "attendu": "test en échec ; à l'exécution, cause-inconnue",
+   "piege": true
+  },
+  {
+   "cas": "Liste vide, code hors liste, ou cause sans référence",
+   "attendu": "la fonction commune « bloque » répond vrai ; elle répond faux seulement si toutes les causes sont non bloquantes",
+   "piege": true
+  },
+  {
+   "cas": "Montrer une pièce : nom de fichier qui contient un nom de personne ou d'entreprise",
+   "attendu": "jamais le nom du fichier dans piece ni piece_ref : seulement l'identifiant du document ; rien de privé dans le dépôt ni dans les journaux du robot",
+   "piege": true
+  },
+  {
+   "cas": "Fiche « forme » des journaux : champs neufs causes, causes[].code, causes[].ref, piece_ref et ses champs",
+   "attendu": "déclarés connus dans config/forme-journaux.json ; `lignes-a-prouver` reste bloquant ; le jugement des codes par la fiche « forme » va à un autre lot",
+   "piege": false
+  },
+  {
+   "cas": "Écriture de bout en bout : gérant ou conciergerie, puis journalLmnp, puis journal rangé",
+   "attendu": "piece, piece_ref et causes arrivent intacts",
+   "piege": false
+  },
+  {
+   "cas": "Journal d'une société, ou écriture LMNP d'une autre famille, sans ces champs",
+   "attendu": "sortie de construireJournal identique, aucun champ neuf ; VERSION_JOURNAL inchangée",
+   "piege": true
+  },
+  {
+   "cas": "Saut de page collé au début de la première ligne de la page suivante",
+   "attendu": "première ligne de la page suivante, pas dernière de la page d'avant",
+   "piege": true
+  },
+  {
+   "cas": "Aucune raison de ces deux familles n'est non bloquante",
+   "attendu": "essai : aucune ne donne piece-seule ni accepte-sans-piece",
+   "piege": true
+  },
+  {
+   "cas": "« charge d'un mois au loyer non prouvé (…) »",
+   "attendu": "code du doute du loyer ; loyer du mois non écrit : controle-non-fait",
+   "piege": false
+  },
+  {
+   "cas": "Deux gérants le même mois",
+   "attendu": "pièce différente : elle dit aussi le bien ; récapitulatif des autres lots dit « Récapitulatif du gérant »",
+   "piege": true
+  },
+  {
+   "cas": "Identifiant de document absent (undefined, null, vide)",
+   "attendu": "jamais « undefined » ni « null » écrit : sans pièce",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "texte gardé illisible ou coupé : page et ligne à null, document dit ; jeu de faits illisible : arrêt d'avant inchangé (famille refusée)",
+  "service_sature": "les textes sont lus par clé exacte avec ceux de la conciergerie, dans la même empreinte d'entrées (texte changé entre-temps = « entrees-changees ») ; lecture en échec : le journal n'est pas réécrit, comme aujourd'hui",
+  "donnee_absente": "document inconnu : « sans pièce » et cause ; texte absent : page et ligne à null ; raison sans code : cause-inconnue, bloquante"
+ },
+ "avis_avant_code": {
+  "relecteur": "a48b0b7630f285bb0",
+  "verdict": "pro",
+  "avis": "Pro à condition de recopier ses corrections, faites ici : champs neufs recopiés par le moteur commun seulement s'ils sont fournis ; « sans pièce » = controle-non-fait bloquant et non piece-seule ; aucun code non bloquant ici ; référence = fait, ligne de banque ou document ; montant contrôlé à la position exacte ; empreinte du texte ; identifiant de document et jamais son nom ; versions des deux familles augmentées ; un gérant entier restera sans page ni ligne : à écrire « pas fait » avec la raison ; hors lot : journal-lmnp.js, forme-fec.js, restes et familles."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "étape 26, morceaux 4 et 5 (gérants et conciergerie prouvés) : codés, relus ; morceau 5 en recette"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "journal-gerants.js, journal-gerants-lots.js, journal-gerants-mois.js, journal-conciergerie.js, lignes-conciergerie.js : ce fil ; causes.js, piece-ecriture.js, config/causes.json : neufs ; forme-journaux.json : lot forme terminé ; compta/faits/journal.js : moteur commun, accord du fil Chelsy reçu le 24/12 (deux ajouts facultatifs) ; journal-lmnp.js : autre fil, pas touché ici"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "jeux de faits et textes gardés déjà en base ; lecture seule ; aucun document rouvert"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "une page fausse serait pire qu'une page absente : contrôle par empreinte et par le montant de la ligne ; un code trop doux débloquerait à tort : aucun code non bloquant n'est utilisé ici ; limites écrites : forme-fec.js accepte tout texte comme référence, « sans pièce » compris ; autre-regime bloque la part des autres lots même rapprochée, à trancher dans un autre lot"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le Classement suivant réécrit le journal ; aucune donnée d'origine touchée"
+  }
+ }
+}
