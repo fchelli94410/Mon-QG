@@ -41,6 +41,17 @@ export function etatConditionnelBase(appel) {
       }
       throw new Error(`etatDates ${p} : plus de 50 000 lignes, lecture incomplète refusée`);
     },
+    /** Lot tva-factures-texte-1 : clés d'un préfixe et leur nom seulement (jamais le contenu), filtrées par la base sur un mot du nom ; coupée = erreur
+     * @param {string} p @param {string} mot @returns {Promise<{ cle: string, nom: string }[]>} */
+    async etatNoms(p, mot) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle,nom:valeur->>nom&cle=like.${encodeURIComponent(p + '*')}&valeur->>nom=ilike.${encodeURIComponent(`*${mot}*`)}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l);
+        if (l.length < 1000) return out;
+      }
+      throw new Error('etatNoms : trop de lignes, lecture incomplète refusée');
+    },
   };
 }
 
@@ -56,6 +67,9 @@ export function etatConditionnelMemoire(etat) {
       if (((await etatLireMaj(c))?.maj ?? null) !== majLue) return false;
       dater(c); etat.set(c, v);
       return true;
+    },
+    async etatNoms(/** @type {string} */ p, /** @type {string} */ mot) {
+      return [...etat].filter(([c, v]) => c.startsWith(p) && v && String(v.nom ?? '').toLowerCase().includes(mot.toLowerCase())).map(([cle, v]) => ({ cle, nom: v.nom })).sort((a, b) => (a.cle < b.cle ? -1 : 1));
     },
   };
 }
