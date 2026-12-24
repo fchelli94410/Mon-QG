@@ -1,0 +1,144 @@
+{
+ "lot": "correction-erreurs-2",
+ "demande": [
+  "Étape 64, lot 64a repris avec une autre méthode (coordinateur, 24/12/2026) : pas de règle générale, un expert neuf écrit la contrepartie de chaque type d'erreur avec le texte officiel, tout type sans contrepartie prouvée reste « à prouver »",
+  "Une seule fiche, bornée aux types dont les deux comptes ont été lus ; les autres types restent à part, sans écriture",
+  "Aucun calcul dans ce lot : aucune écriture créée, aucun chiffre changé ; le programme qui range chaque écart vient avec le lot 64b"
+ ],
+ "existant": "config/decisions-compta.json › correction-erreur-comptable : une phrase sans verdict, qu'aucun code ne cite (grep dans api, compta, scripts) ; tests/regles-choix.json la range « sans test », liste fermée de tests/compta-lot51e.test.js. Le lot correction-erreurs-1 (règle générale, refusée deux fois) n'est jamais parti en ligne. Réutilisés : cette ligne, son empreinte, le contrôle des choix de scripts/controle-lot.mjs",
+ "preuve_de_fin": "scripts/controle-lot.mjs accepte le choix (source, passage, date, première année, verdict, rapport) ; tests/compta-lot51e.test.js réussi avec la nouvelle empreinte ; suite complète à 0 échec ; chaque écart prouvé de la liste relu contre le texte : un seul cas, ou aucune écriture",
+ "cas_reels": [
+  {
+   "cas": "Même facture comptée deux fois en charge, une seule dépense",
+   "attendu": "Cas 1 : débit 108, crédit 772, montant de la facture",
+   "piege": true
+  },
+  {
+   "cas": "Même achat en charge et en immobilisation, déjà amorti un an",
+   "attendu": "Cas 2 : débit 108, crédit 772 ; immobilisation et amortissement inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Achat retenu par le gérant sur un loyer, compté en charge puis une deuxième fois en immobilisation",
+   "attendu": "Cas 2 : le loyer brut ne bouge pas ; débit 108, crédit 772",
+   "piege": true
+  },
+  {
+   "cas": "Mensualités d'un prêt en pause comptées comme payées, intérêts repris ensuite plus élevés",
+   "attendu": "Cas 3 : crédit 164, débit 108, petite différence au 672 ; débit = crédit",
+   "piege": true
+  },
+  {
+   "cas": "Appel de charges du premier trimestre suivant, compté dans l'exercice clos, prélevé en janvier",
+   "attendu": "Cas 4 : débit 108, crédit 772, et la charge de sa nature avec le prélèvement ; effet total nul sur l'exercice de correction",
+   "piege": true
+  },
+  {
+   "cas": "Petite pièce d'entretien ajoutée à la valeur de radiateurs et amortie avec eux",
+   "attendu": "Cas 5 : l'immobilisation et son amortissement sortent pour cette pièce seulement, le reste au 672",
+   "piege": true
+  },
+  {
+   "cas": "Taxe payée en entier par l'exploitant, part de la location comptée trop bas",
+   "attendu": "Cas 6 : débit 672, crédit 108, pour la partie prouvée seulement",
+   "piege": true
+  },
+  {
+   "cas": "Achat de la location remboursé à l'exploitant par une autre société",
+   "attendu": "Aucune écriture : « à prouver », produit ou dette selon ce que la société garde",
+   "piege": true
+  },
+  {
+   "cas": "Assurance payée en 2025 qui couvre aussi 2026",
+   "attendu": "Aucune écriture : charge payée d'avance, « à prouver » tant que le même calcul manque à l'ouverture",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts d'un prêt laissé hors du bilan, déduits par le cabinet",
+   "attendu": "Corrigés sur la déclaration de 2025 seulement ; aucune écriture tant que le sort comptable n'est pas prouvé",
+   "piege": true
+  },
+  {
+   "cas": "Deux écarts qui visent la même somme de l'exercice clos",
+   "attendu": "Une même somme n'est corrigée qu'une fois",
+   "piege": true
+  },
+  {
+   "cas": "Texte du choix changé sans refaire son empreinte ni son verdict",
+   "attendu": "tests/compta-lot51e.test.js et scripts/controle-lot.mjs refusent",
+   "piege": true
+  },
+  {
+   "cas": "Trois factures différentes dans la même ligne groupée du gérant, chacune aussi comptée seule",
+   "attendu": "Cas 1, une correction pour chacune des trois",
+   "piege": true
+  },
+  {
+   "cas": "Doublon dont le paiement au fournisseur par le gérant n'est pas vu",
+   "attendu": "Cas 1 quand même : pièce et deux lignes suffisent ; la dette envers le gérant est un autre écart",
+   "piege": true
+  },
+  {
+   "cas": "Prêt repris après une pause avec une échéance plus élevée que celle des comptes",
+   "attendu": "Cas 3 calculé sur toutes les échéances de l'exercice, jamais sur la seule échéance en pause",
+   "piege": true
+  },
+  {
+   "cas": "Retenue d'une plateforme sans motif écrit",
+   "attendu": "Aucune écriture : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Achat compté une fois et remboursé par le vendeur",
+   "attendu": "Aucune écriture : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Vente comptée trop haut, ou charge comptée une fois mais trop haut",
+   "attendu": "Aucune écriture : « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Solde de charges de l'exercice clos payé seulement l'année suivante",
+   "attendu": "Aucune écriture : hors du cas 6, qui exige un paiement pendant l'exercice clos",
+   "piege": true
+  },
+  {
+   "cas": "Amortissement de l'exercice de correction déjà passé sur la pièce sortie de l'immobilisation",
+   "attendu": "Recalculé sans elle dans l'exercice, sans 672 ni 772",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Texte officiel lu par extraits : le rapport de l'expert dit lesquels ; ce qu'aucun texte n'écrit est marqué « déduction » dans la source du choix",
+  "service_sature": "sans objet : aucun service appelé, un réglage et des documents seulement",
+  "donnee_absente": "Pièce ou paiement absent : le texte dit « à prouver », aucune écriture. Choix sans passage, date ou rapport : refusé par scripts/controle-lot.mjs. Tableau de prêt absent ou qui ne s'équilibre pas avec les comptes, ligne d'origine pas désignée : aucune écriture"
+ },
+ "avis_avant_code": {
+  "relecteur": "a95c941419a3ea918 (expert-comptable neuf)",
+  "verdict": "pro",
+  "avis": "Avis conditionnel : « non en l'état, pro si les mots exacts R1 à R4 sont changés ». Trois graves : montants d'un prêt repris plus cher, preuve de paiement qui écartait les doublons, lignes groupées. Ses remplacements R1 à R9 sont tous recopiés mot pour mot dans le choix ; ses huit cas et ses deux pannes sont ajoutés à cette fiche."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Inventaire des écarts par type et deux avis d'experts sur les contreparties, au dossier de travail (24/12/2026) ; liste en base corrigée et relue le même jour"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Une entrée de config/decisions-compta.json, sa ligne dans tests/regles-choix.json, une ligne du plan ; aucun fichier du journal de la location, de fin d'année ni des gérants"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Textes ouverts par les experts sur anc.gouv.fr et bofip.impots.gouv.fr ; les comptes de chaque type ont été lus dans les écritures du cabinet"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Un choix faux serait suivi par les lots de calcul : six cas fermés, tout le reste sans écriture, avis d'un expert neuf sur le texte exact. Rien n'est calculé ici"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'ancienne phrase revient ; aucun code ne la lit, aucune donnée en base"
+  }
+ }
+}
