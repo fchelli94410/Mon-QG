@@ -1,11 +1,11 @@
 {
   "lot": "journal-validable-2",
-  "code": "35e6c650c0dc5a588e5450505e609421d6eef665",
+  "code": "eec827a3fffb0b999ec8458b6867894b19a60708",
   "cas": [
     {
       "cas": "Vrai journal LMNP 2025 et sa comparaison au FEC.",
       "conforme": true,
-      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 40 raisons, 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels"
+      "resultat": "Vrai journal du 24/12, réduit en lecture seule, sans montant : faux, 41 raisons (dont la liste des extournes, absente car calcul d'avant g1), 0 champ inconnu ; aucune des trois raisons à ne jamais dire. Blocages en dur dits comme tels"
     },
     {
       "cas": "Vrai journal FCI 2025 : contrôles justes et « ok » vrai, mais ventes, statuts, lignes et compte d'attente ouverts.",
@@ -50,7 +50,7 @@
     {
       "cas": "Soldes de banque : un compte suivi manquant et un autre en double (le nombre reste bon) ; un compte non suivi.",
       "conforme": true,
-      "resultat": "Essai « soldes de banque : exactement les comptes » ; numéros échangés et date aussi"
+      "resultat": "Essai « soldes de banque : exactement les comptes » ; numéros échangés et date aussi, sociétés comprises"
     },
     {
       "cas": "Relevés de banque de la location meublée : un compte suivi n'a aucun relevé, ou seulement des relevés « hors exercice », mais a un solde au 31/12.",
@@ -105,7 +105,7 @@
     {
       "cas": "Champs nouveaux des lots fusionnés depuis (A77se : du, ecart, du_statut, du_raisons, du_attente, du_dit ; familles : paypal ; code plateformes-solde-different ; et ceux de g1 s'il est fusionné avant l'envoi).",
       "conforme": true,
-      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues ». Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 pas fusionné"
+      "resultat": "Liste complétée, empreinte changée ; Essai « vrai code des sommes dues » ; Essai « vrai calcul LMNP » : aucun champ inconnu, partout. Un champ de plus trouvé sur le vrai journal Chelsy (liste de sources) classé donnée. g1 fusionné : ses champs de l'extourne d'ouverture classés, essai « extourne d'ouverture : une cause gardée »"
     },
     {
       "cas": "a_jour non dit, faux, ou autre chose que vrai.",
