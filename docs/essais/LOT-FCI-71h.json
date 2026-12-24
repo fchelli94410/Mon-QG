@@ -1,0 +1,51 @@
+{
+ "lot": "FCI-71h",
+ "code": "d0ed02c0a28277ab11dc3d400fff1eb0422ef557",
+ "cas": [
+  {
+   "cas": "Comptes de nature du notaire (vrai cas Chelsy : 622700 Infogreffe, 635800 contribution de sécurité immobilière), absents du FEC N-1 et du grand livre.",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (journal, grand livre 2025 et FEC 2024 de Chelsy) : 622700 (1 ligne) et 635800 (2 lignes) absents du FEC N-1 et du grand livre, ce sont 3 des 4 lignes compte-sans-libelle ; tests/fci-71h-pcg-notaire.test.js cas 1 et 2"
+  },
+  {
+   "cas": "Compte de correction d'erreur du notaire (vrai cas : 678000).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (journal, grand livre 2025 et FEC 2024 de Chelsy) : 678000 (1 ligne) absent du FEC N-1 et du grand livre : 4e ligne ; tests/fci-71h-pcg-notaire.test.js cas 1 et 2"
+  },
+  {
+   "cas": "Compte courant d'associé du notaire (vrai cas : 455100) : le PCG nomme 4551 « Principal » seulement, ce qui ne se comprend pas seul, sous 455 « Associés - Comptes courants ».",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (journal, grand livre 2025 et FEC 2024 de Chelsy) : le vrai 455100 a un libellé au FEC N-1 : il le garde (ordre FEC N-1 avant PCG), le libellé PCG ne sert pas en 2025 ; règle testée sur données inventées : tests/fci-71h-pcg-notaire.test.js cas 3"
+  },
+  {
+   "cas": "Compte du cabinet cité par la config (compte_cabinet 635400), compte du notaire lui-même (467000) ou nature déjà au FEC N-1 ou au grand livre (622600).",
+   "conforme": true,
+   "resultat": "tests/fci-71h-pcg-notaire.test.js cas 4 : 635400, 467000 sans libellé PCG ; 622600 garde le libellé du grand livre"
+  },
+  {
+   "cas": "Config notaire mal formée (natures non tableau, compte non numérique) ou absente (FCI).",
+   "conforme": true,
+   "resultat": "tests/fci-71h-pcg-notaire.test.js cas 5 : config absente ou mal formée"
+  },
+  {
+   "cas": "Compte créé par la config absent de la liste libelles_pcg.",
+   "conforme": true,
+   "resultat": "tests/fci-71h-pcg-notaire.test.js cas 6"
+  },
+  {
+   "cas": "Compte du notaire aussi en correspondance, reprise ou alternatives.",
+   "conforme": true,
+   "resultat": "tests/fci-71h-pcg-notaire.test.js cas 7 : branche des renumérotés d'abord"
+  },
+  {
+   "cas": "Compte du notaire au libellé ambigu au FEC N-1 ou imprimé deux fois au grand livre.",
+   "conforme": true,
+   "resultat": "tests/fci-71h-pcg-notaire.test.js cas 8 : libelle-ambigu gardé"
+  },
+  {
+   "cas": "Location meublée ou FCI sans od.notaire.",
+   "conforme": true,
+   "resultat": "tests/fci-71h-pcg-notaire.test.js cas 9 : sans od.notaire, identique"
+  }
+ ]
+}
