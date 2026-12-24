@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { dossierParAn, dossiersEntree, entreeDe, listerDocuments, rangerDocuments } from '../api/_compta_faits_documents.js';
 import { compteSuivi, sousDossiers, telechargerReleve } from '../api/_compta_journal.js';
 import { jeuxAttendus } from '../api/_compta_societe_base.js';
+import { reglesDe } from '../compta/faits/banque-entite.js';
 import { creerFaits, stockageMemoire } from '../api/_faits.js';
 
 const E = entreeDe('FCI', 'achats'), C = compteSuivi(E.compte), sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -27,6 +28,15 @@ test('dossiers-1 : factures des achats et des frais, sous-dossiers mensuels comp
   assert.deepEqual(l.fichiers.map((/** @type {any} */ x) => x.id).sort(), ['a1', 'f2', 'f5', 'f6']); // sous-dossier des achats : jamais ouvert
   assert.deepEqual(l.horsMotif.map((/** @type {any} */ x) => x.id), ['a2']);
   assert.deepEqual([l.introuvables, l.nomsAVoir], [[], 1]);
+});
+
+test('dossiers-7 : deux dossiers qui se recouvrent : chaque fichier une seule fois', async () => {
+  const vrai = reglesDe('FCI').documents.find((/** @type {any} */ x) => x.id === 'achats'), bons = vrai.dossiers;
+  try {
+    vrai.dossiers = [bons[1], { dossier: `${bons[1].dossier}/0126` }];
+    const l = await lister({ [F]: [{ sous: '0126' }], [`${F}/0126`]: [{ nom: NOM, id: 'f1' }] });
+    assert.deepEqual(l.fichiers.map((/** @type {any} */ x) => x.id), ['f1']);
+  } finally { vrai.dossiers = bons; }
 });
 
 test('dossiers-2 : dossier absent : dit, jamais une erreur ; aucun des deux : liste vide ; même fichier listé une seule fois', async () => {
@@ -59,13 +69,13 @@ test('dossiers-4 : téléchargement : seulement dans les dossiers permis, un niv
 });
 
 test('dossiers-5 : réglage mal écrit : illisible, jamais les dossiers des relevés ; entrées à un dossier et sans dossier inchangées', async () => {
-  const bons = E.dossiers;
+  const vrai = reglesDe('FCI').documents.find((/** @type {any} */ x) => x.id === 'achats'), bons = vrai.dossiers;
   try {
-    E.dossiers = [];
+    vrai.dossiers = [];
     let lus = 0; const l = await avec(async () => { lus += 1; return new Response('{}', { status: 404 }); }, () => listerDocuments('at', 2026, 'FCI', 'achats'));
     assert.deepEqual([l.ok, lus], [false, 0]); assert.match(l.erreur, /^réglage illisible : dossiers/);
     assert.match(/** @type {any} */ (await rangerDocuments('at', 2026, { documents: [] }, { faits: creerFaits(stockageMemoire()), societe: () => ({ siren: '100000009' }), sansClassement: true }, 'FCI', 'achats')).erreur, /^réglage illisible : dossiers/);
-  } finally { E.dossiers = bons; }
+  } finally { vrai.dossiers = bons; }
   for (const c of [{ dossiers: [] }, { dossiers: 'x' }, { dossiers: [{ dossier: '../x' }] }, { dossiers: [{ dossier: '/x' }] }, { dossiers: [{}] }, { dossiers: [null] }, { dossier: 'x', dossiers: [{ dossier: 'x' }] }, { sousDossiers: true, dossiers: [{ dossier: 'x' }] }, { dossier: '' }]) assert.equal(dossiersEntree(c, 2026), false, JSON.stringify(c));
   assert.equal(dossiersEntree({}, 2026), null); assert.equal(dossiersEntree(null, 2026), null);
   assert.deepEqual(dossiersEntree({ dossier: 'x/{an}', sousDossiers: true }, 2026), [{ chemin: 'x/2026', sousDossiers: true, motifSeul: false }]);
@@ -80,13 +90,16 @@ test('dossiers-6 : le jeu garde les dossiers, l\'introuvable et le nombre de nom
     lister: async () => ({ ok: true, ...liste }), telecharger: async () => ({ empreinte: sha(doc) }) }, 'FCI', 'achats');
   const jeu = async () => (await faits.jeuActif('documents-fci-achats', 2026)).valeur;
   let r = await passer({ fichiers: [], introuvables: ['x/ACHATS 2026', 'x/FRAIS 2026'], nomsAVoir: 0 }, []);
-  assert.deepEqual([r.complet, (await jeu()).introuvables.length], [false, 2]);
+  assert.deepEqual([r.complet, r.introuvables, (await jeu()).introuvables.length], [false, 2, 2]);
   assert.match((await jeu()).incomplet[0], /dossier vide ou absent/);
   // même PDF rangé dans les deux dossiers (deux id) : un document, un doublon ; modèle inconnu : à prouver, jeu incomplet
   const deux = [{ id: 'a', empreinte: sha(doc), texte: doc }, { id: 'f', empreinte: sha(doc), texte: doc }];
   r = await passer({ fichiers: [{ id: 'a', nom: NOM }, { id: 'f', nom: 'Facture 00100001.pdf' }], introuvables: [], nomsAVoir: 2 }, deux, 1);
   const j = await jeu();
-  assert.deepEqual([r.documents, r.doublons, r.aProuver, r.complet, j.noms_a_voir, 'incomplet' in j], [1, 1, 1, false, 2, false]);
+  assert.deepEqual([r.documents, r.doublons, r.aProuver, r.complet, r.nomsAVoir, j.noms_a_voir, 'incomplet' in j], [1, 1, 1, false, 2, 2, false]);
+  // dit par le robot en nombres seulement
+  const robot = fs.readFileSync(new URL('../compta/preuves/charger.mjs', import.meta.url), 'utf8');
+  assert.ok(robot.includes('${r.introuvables} dossier(s) introuvable(s)') && robot.includes('${r.nomsAVoir} nom(s) à voir'));
   assert.deepEqual(j.dossiers, E.dossiers);
   // le passage « depuis la base » compare ces dossiers ; les entrées à un seul dossier n'ont pas ce champ
   assert.deepEqual(jeuxAttendus('FCI', 2026).filter((x) => x.dossiers).map((x) => [x.entree, x.dossiers]), [['achats', E.dossiers]]);

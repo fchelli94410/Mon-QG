@@ -157,7 +157,7 @@ test('FCI31c1-7 : op=pdf passe le dossier de l\'entrée', () => {
   const src = fs.readFileSync(new URL('../api/compta.js', import.meta.url), 'utf8');
   assert.ok(src.includes("u.get('copie') === '1', dc ? dc.motif : null, propres, false, lien);") && src.includes('md.dossiersEntree(dc, anPdf)')); // lot achats-fci-dossiers-1 // lot FCI-31c-2a : dossier {an} ; lot onedrive-direct : lien
   const d = fs.readFileSync(new URL('../api/_compta_faits_documents.js', import.meta.url), 'utf8');
-  assert.match(d, /telechargerReleve\(a, cfg\.compte, id, false, cfg\.motif, dossiersEntree\(cfg, an\) \|\| null\)/); // lot FCI-31c-2a
+  assert.match(d, /telechargerReleve\(a, cfg\.compte, id, false, cfg\.motif, propres\)/); // lot FCI-31c-2a
 });
 
 // ---------- classement : famille 1 ----------

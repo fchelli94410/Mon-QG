@@ -265,7 +265,9 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
   }
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
-  const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, dossiersEntree(cfg, an) || null)))(at, e.id)));
+  const propres = dossiersEntree(cfg, an);
+  if (propres === false) return { ok: false, erreur: 'réglage illisible : dossiers' };
+  const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, propres)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
   /** @type {[string, any][]} */ const nouveaux = [];
   /** @type {Map<string, [string, any][]>} */ const faitsDe = new Map();
@@ -335,7 +337,7 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   const ecrites = nouveaux.length || neuf ? (await faits.ajouter([...nouveaux, ...(neuf ? [jeu, fin] : [])])).ecrites : 0;
   let classement = null;
   if (!d.sansClassement) try { classement = await (d.classement || rangerClassementEntite)(an, entite, { faits, maintenant: d.maintenant }); } catch (x) { classement = { ok: false, erreur: String(/** @type {any} */ (x).message || x).slice(0, 200) }; }
-  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, autres: horsMotif.filter((x) => x.autre === true).length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ecrites, ms: Date.now() - t0, classement };
+  return { ok: true, deja: !nouveaux.length && !neuf, documents: docs.length, lus: avecTexte.length, aLire: [], aProuver: docs.length - ok.length, trous: trous.length, manquants: manquants.length, doublons: doublons.length, nonLus: nonLus.length, horsMotif: horsMotif.length, autres: horsMotif.filter((x) => x.autre === true).length, raisons: raisonsDe(docs), ...interetsDe(docs), complet: contenu.complet, ...(cfg.dossiers ? { introuvables: contenu.introuvables.length, nomsAVoir: contenu.noms_a_voir } : {}), ecrites, ms: Date.now() - t0, classement };
 }
 
 /** factures et couverture des documents CONTRÔLÉS du jeu actif (pour le classement) @param {number} an @param {string} entite @param {any} faits */
