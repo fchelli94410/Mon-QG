@@ -35,6 +35,7 @@ import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 import { faitsAttestationLoyer, lectureAttestationLoyer, VERSION_ATTESTATION_LOYER } from '../compta/faits/attestation-loyer.js';
 import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
+import { controlesEnsembleRecues, faitsFactureRecue, lectureFactureRecue, nomFactureRecue, VERSION_FACTURE_RECUE } from '../compta/faits/facture-recue.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
 import { rangerClassementEntite } from './_compta_faits_releves.js';
@@ -104,7 +105,10 @@ export const LECTEURS = {
   // lot A26h : attestation annuelle du loyer (couverture « annuelle ») : un document par exercice, couvre si sa période = l'exercice entier
   'attestation-loyer': { version: VERSION_ATTESTATION_LOYER, type: 'attestation-loyer', faits: faitsAttestationLoyer, lecture: lectureAttestationLoyer, nom: () => [],
     plus: (lu) => ({ effet: lu.effet, signe: lu.signe }), annee: (lu) => lu.periode || null,
-    couvre: (lu, an) => lu.du === `${an}-01-01` && lu.au === `${an}-12-31` }
+    couvre: (lu, an) => lu.du === `${an}-01-01` && lu.au === `${an}-12-31` },
+  // lot achats-fci-lecture-1 : facture reçue (achat) ; ensemble du dossier : copie, n° en double, doublon possible, signaux
+  'facture-recue': { version: VERSION_FACTURE_RECUE, type: 'facture-recue', faits: faitsFactureRecue, lecture: lectureFactureRecue, nom: nomFactureRecue,
+    plus: (lu) => ({ numero: lu.numero, date: lu.date, etiquette: lu.etiquette }), annee: () => null, couvre: () => false, ensemble: controlesEnsembleRecues }
 };
 /** lot FCI-31c-2a : raisons fermées d'un fichier que le robot n'a pas pu lire */
 export const NON_LUS = ['format non lu', 'outil absent', 'fichier illisible'];
@@ -182,7 +186,7 @@ export function couvertureExercice(an, ok) {
 /**
  * @param {string} at @param {number} an @param {{ documents?: { id: string, empreinte: string, texte?: string }[] }} corps
  * @param {{ faits?: ReturnType<typeof creerFaits>, lister?: typeof listerDocuments, telecharger?: (at: string, id: string) => Promise<{ empreinte: string }>,
- *   classement?: (an: number, entite: string, d: any) => Promise<any>, maintenant?: Date, sansClassement?: boolean }} [d]
+ *   classement?: (an: number, entite: string, d: any) => Promise<any>, maintenant?: Date, sansClassement?: boolean, societe?: (id: string) => any }} [d]
  * @param {string} [entite]
  */
 /** lot 31c-2a bis : nombre de documents par raison « à prouver » (phrases fixes, sans nom ni montant : journal du robot) @param {any[]} docs */
@@ -195,6 +199,10 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   if (!cfg || !L) return { ok: false, erreur: 'entrée de documents inconnue' };
   const annuelle = PAR_EXERCICE.includes(cfg.couverture), contrat = cfg.couverture === 'contrat', aucune = cfg.couverture === 'aucune';
   const t0 = Date.now(), faits = d.faits || creerFaits(stockageQgEtat()), nom = nomJeuDocuments(entite, cfg.id);
+  // siren « societe » = celui de la fiche de la société (config/<entité>.json, source unique), jamais recopié ; absent = rien n'est lu
+  // (lot achats-fci-lecture-1 : la raison « SIREN » resterait dans les contrôles déjà rangés après la correction de la fiche)
+  const cfgLu = cfg.siren === 'societe' ? { ...cfg, siren: (d.societe || chiffresSociete)(String(entite).toLowerCase())?.siren || null } : cfg;
+  if (cfg.siren === 'societe' && !cfgLu.siren) return { ok: false, erreur: 'SIREN absent de la fiche de la société : rien écrit' };
   const envoyes = Array.isArray(corps.documents) ? corps.documents : [];
   for (const e of envoyes) if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !SHA.test(String(e.empreinte))) return { ok: false, erreur: 'document illisible dans l\'envoi (id, empreinte) : rien écrit' };
   for (const e of envoyes) if (/** @type {any} */ (e).nonLu !== undefined && (!NON_LUS.includes(/** @type {any} */ (e).nonLu) || typeof e.texte === 'string')) return { ok: false, erreur: 'raison de non-lecture hors liste : rien écrit' };
@@ -229,8 +237,6 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     return { ok: true, deja: false, aLire: aLire.map((e) => e.empreinte), ecrites: 0, ms: Date.now() - t0 };
   }
   for (const e of avecTexte) if (/** @type {string} */ (e.texte).length > MAX_TEXTE_DOC) return { ok: false, erreur: 'texte d\'un document trop long : rien écrit' };
-  // siren « societe » = celui de la fiche de la société (config/<entité>.json, source unique), jamais recopié
-  const cfgLu = cfg.siren === 'societe' ? { ...cfg, siren: chiffresSociete(String(entite).toLowerCase())?.siren || null } : cfg;
   const pdfs = await Promise.all(avecTexte.map((e) => (d.telecharger || ((a, id) => telechargerReleve(a, cfg.compte, id, false, cfg.motif, dossierEntree(cfg, an), !!cfg.sousDossiers)))(at, e.id)));
   if (pdfs.some((p, i) => p.empreinte !== avecTexte[i].empreinte)) return { ok: false, erreur: 'empreinte envoyée différente du PDF re-téléchargé : rien écrit' };
   /** @type {[string, any][]} */ const nouveaux = [];
@@ -238,7 +244,10 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   for (const e of avecTexte) {
     const f = parId.get(e.id);
     const r = L.faits({ texte: /** @type {string} */ (e.texte), octetsSha: e.empreinte, nom: f.nom, id: e.id, modifie: f.modifie || null, origine: /** @type {any} */ (e).origine === 'ocr' ? 'ocr' : 'texte', cfg: cfgLu });
-    nouveaux.push(r.doc, ...r.faits); controles.set(r.doc[0], r.aProuver); faitsDe.set(r.doc[0], r.faits);
+    // lot achats-fci-lecture-1 : fichier retiré puis remis (autre nom, autre id) : sa fiche déjà rangée est reprise, jamais réécrite
+    const range = existants.get(r.doc[0]);
+    nouveaux.push(range && range.texte_sha === r.doc[1].texte_sha ? [r.doc[0], range] : r.doc, ...r.faits);
+    controles.set(r.doc[0], r.aProuver); faitsDe.set(r.doc[0], r.faits);
   }
   const docs = [], lectures = [];
   for (const e of docsEnvoyes) {
@@ -273,6 +282,11 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
   // MOYEN 31c-1 (a) : document de contrat à prouver dont l'année est illisible = touche l'exercice ; couverture « aucune » : tout
   // fichier listé vient du dossier de l'exercice, il le touche
   const touche = (/** @type {any} */ x) => aucune || (contrat && x.a_prouver.length && x.annee === null) || (illisible(x) && !autreAnnee(x)) || (!illisible(x) && (annuelle ? x.annee === String(an) : x.du <= `${an}-12-31` && x.au >= `${an}-01-01`));
+  // lot achats-fci-lecture-1 : réglages d'une entrée : attendu = dossier sans aucun document : jamais complet ; nomsDouteux = mots qui,
+  // dans le nom d'un fichier hors motif, rendent le jeu incomplet (une facture mal nommée n'est jamais ignorée en silence)
+  const sansAccent = (/** @type {string} */ m) => String(m).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const douteux = (cfg.nomsDouteux || []).length ? horsMotif.filter((f) => cfg.nomsDouteux.some((/** @type {string} */ m) => sansAccent(f.nom).includes(sansAccent(m)))).length : 0;
+  const incomplet = [...(cfg.attendu && !fichiers.length ? ['aucun document : dossier vide ou absent'] : []), ...(douteux ? [`${douteux} fichier(s) au nom hors motif qui peuvent être des documents attendus`] : [])];
   const contenu = {
     regle: cfg.regle ? String(cfg.regle) : aucune
       ? 'notes de frais et relevés de km de l\'entité (dossier de l\'exercice et ses sous-dossiers) lus une fois en faits ; un document sert de preuve seulement si tous ses contrôles de lecture passent ; aucune période attendue ; les autres fichiers du dossier sont listés non lus avec leur raison ; complet = tous les fichiers du motif lus et contrôlés'
@@ -284,7 +298,8 @@ export async function rangerDocuments(at, an, corps = {}, d = {}, entite = '', e
     version_code: L.version, entite, ...(cfg.id === 'factures' ? {} : { entree: cfg.id, lecteur: cfg.lecteur }), motif: cfg.motif, docs, manquants, doublons, couverture: periodes, trous, ...(ensemble ? { copies: ensemble.copies, numeros_manquants: ensemble.manquants } : {}),
     ...(aucune || nonLus.length ? { non_lus: nonLus } : {}), ...(cfg.listerTout ? { hors_motif: horsMotif } : {}),
     // un document des années voisines en échec ne prouve rien mais ne rend pas l'exercice incomplet (lot FCI-31b1-bis)
-    complet: !manquants.length && !nonLus.length && docs.filter(touche).every((x) => !x.a_prouver.length) && !trous.length
+    complet: !manquants.length && !nonLus.length && docs.filter(touche).every((x) => !x.a_prouver.length) && !trous.length && !incomplet.length,
+    ...(incomplet.length ? { incomplet } : {})
   };
   const jeu = /** @type {[string, any]} */ ([cleJeu(nom, an, contenu), contenu]);
   const fin = /** @type {[string, any]} */ ([cleFin(nom, an, d.maintenant || new Date()), { jeu: jeu[0], version_code: L.version, documents: docs.length, a_prouver: docs.length - ok.length }]);
@@ -386,7 +401,7 @@ export async function ventesDuJeu(an, entite, faits) {
       if (lu.numero && !lu.date) sansDate.add(String(lu.numero));
       if (!lu.numero || (!lu.date && annee !== String(an))) { sansNumeroDate++; manques.push(`facture émise sans n° ou sans date lue (${(x.a_prouver || [])[0] || 'pièce non lue'})`); continue; }
       const bloquantes = /** @type {string[]} */ (x.a_prouver || []).filter((r) => r !== RAISONS_FACTURES.ordre);
-      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, ...(annee ? { annee } : {}), client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || (annee ? RAISONS_FACTURES.date : null) });
+      factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, ...(annee ? { annee } : {}), client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || (annee ? RAISONS_FACTURES.date : null), raisons: bloquantes }); // lot FCI-72a : toutes les raisons du lecteur
     }
   }
   // une version d'un n° sans date lue n'entre pas dans le contrôle « n° en double » du lecteur : les autres versions de ce n° sont bloquées
@@ -396,7 +411,7 @@ export async function ventesDuJeu(an, entite, faits) {
 
 /**
  * Lot FCI-31d-2 : factures émises du jeu actif de chaque entrée « facture-emise » de l'entité (même version de lecteur), lues dans
- * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null } ; copie identique comptée une fois ;
+ * les faits : { cle, numero, date, client, ttc, aProuver = 1re raison bloquante ou null, raisons = toutes les raisons bloquantes (lot FCI-72a) } ; copie identique comptée une fois ;
  * « ordre » (séquence non chronologique) reste au jeu sans bloquer le lien (plan 31d v2, raisons de séquence non bloquantes).
  * @param {number} an @param {string} entite @param {any} faits
  */
@@ -410,7 +425,7 @@ export async function ventesControlees(an, entite, faits) {
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
       if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
       const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
-      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null });
+      out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null, raisons: bloquantes }); // lot FCI-72a
     }
   }
   return out;

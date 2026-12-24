@@ -8,8 +8,11 @@
 //                    mots de carte, de remboursement, les dates et les numéros ; un seul mot commun ne suffit pas), chacun
 //                    l'unique contrepartie de l'autre, aucun des deux relié à une pièce ni virement : solde nul, rien à
 //                    justifier (les deux lignes sont imprimées sur le relevé) ;
+//                    lot achat-rembourse-1 (règle lmnp-achat-rembourse) : au-delà de 10 jours, ou achat relié à sa facture,
+//                    seulement un achat PAYÉ PAR CARTE, remboursé dans le délai de la configuration (achatsRembourses) ;
 //  - « a-prouver » : sinon, avec la raison (pièce au montant non reliée et la raison du lien manqué, ou aucune pièce au montant).
 // « Payé par un gérant » attend le lot 3 du plan (comptes rendus des gérants rangés en faits) : non produit ici.
+import { createRequire } from 'node:module';
 import { net, apresDe, AVANT_J, APRES_J, APRES_AVIS_J } from './joindre.js';
 import { jugerParContrat } from './contrat-loyer.js';
 import { pieceVerifiee } from './piece-verifiee.js';
@@ -19,28 +22,63 @@ import { pieceVerifiee } from './piece-verifiee.js';
 // verdicts-3 (lot A26c) : les lignes classées « lmnp » sont jugées aussi (règle 4 : document ET banque)
 // verdicts-4 (lot A26d) : une ligne sans pièce reliée, classée par une règle liée à un contrat, est jugée sur ce contrat
 // verdicts-5 (lot A26h) : contrat de nature « attestation » : ligne reliée à UN débit attesté (dates du tableau, fenêtre de 4 jours)
-export const VERSION_VERDICTS = 'verdicts-5';
+// verdicts-6 (lot achat-rembourse-1) : achat par carte remboursé après plus de 10 jours, ou relié à sa facture : « annule »
+export const VERSION_VERDICTS = 'verdicts-6';
 /** types de ligne jugés : pièce attendue, et charge ou recette classée LMNP par sa règle (lot A26c) */
 export const TYPES_JUGES = ['piece', 'lmnp'];
 export const VERDICTS = ['reliee', 'perso', 'annule', 'a-prouver'];
 export const ANNULE_J = 10;
+/** lot achat-rembourse-1 : réglages déjà choisis (délai de retour, libellés qui cachent le vendeur, comptes sans mode de paiement) */
+const req = createRequire(import.meta.url);
+const CFG = req('../../config/journal-entites.json').lmnp, CACHES = CFG.sans_justificatif.beneficiaire_inconnu;
+export const REGLAGE_REMBOURSES = { delai: CFG.comptes_pieces.delai_remboursement_jours, mots: CACHES.mots, comptesSansMode: CACHES.comptes_sans_mode };
 /** mots qui ne désignent pas un marchand (carte, prélèvement, virement…) */
 const GENERIQUES = new Set(['carte', 'rembt', 'remb', 'remboursement', 'commerce', 'electronique', 'mastercard', 'achat', 'avoir', 'suite']);
 const jour = (/** @type {string} */ d) => Date.parse(`${String(d).slice(0, 10)}T12:00:00Z`) / 864e5;
 /** marchand écrit sur la ligne : mots du libellé (3 lettres ou plus), mots de carte et de remboursement, dates et numéros retirés */
 const marchand = (/** @type {any} */ l) => [...new Set(net(l.libelle).split(' ').filter((m) => m.length >= 3 && /^[a-z]+$/.test(m) && !GENERIQUES.has(m) && !/^x\d/.test(m)))].sort().join(' ');
+/** nom entier : comme marchand(), mais les mots courts et les mots à chiffres sont gardés (« H&M » n'est pas « C&A ») ; seuls le numéro de carte et la date jj/mm partent */
+const nomEntier = (/** @type {any} */ l) => net(String(l.libelle ?? '').replace(/\b\d\d\/\d\d\b/g, ' ')).split(' ').filter((m) => m && !GENERIQUES.has(m) && !/^x\d/.test(m)).sort().join(' ');
 const virement = (/** @type {any} */ l) => /\bvir(ement|t|s)?\b/.test(net(l.libelle));
+/** ligne reconnue payée par carte : mot « carte » au libellé, ou date d'achat valide lue sur le relevé de la carte ; jamais un prélèvement */
+const parCarte = (/** @type {any} */ l) => { const n = net(l.libelle); return !/\b(prlv|prelevements?)\b/.test(n) && (/\bcartes?\b/.test(n) || (/^\d{4}-\d\d-\d\d$/.test(String(l.date_achat ?? '')) && jour(l.date_achat) <= jour(l.date))); };
 const euros = (/** @type {number} */ c) => `${(Math.abs(c) / 100).toFixed(2).replace('.', ',')} €`;
 const decrit = (/** @type {any} */ p) => `${p.vendeur} du ${p.date} (${euros(p.montant)})`;
+
+/**
+ * Règle lmnp-achat-rembourse : achats par carte remboursés en entier par le même marchand, chacun seule contrepartie de l'autre.
+ * @param {any[]} libres lignes lisibles qu'aucun couple n'a encore prises, reliées ou non, de tout classement
+ * @param {Map<string, any[]>} versLigne pièces reliées à chaque ligne @param {Record<string, any>} contrats
+ * @param {{ delai: number, mots: string[], comptesSansMode: string[] } | null} reglage absent ou faux : aucun couple
+ * @returns {Map<any, any>} ligne → sa contrepartie, dans les deux sens
+ */
+function achatsRembourses(libres, versLigne, contrats, reglage) {
+  /** @type {Map<any, any>} */ const couples = new Map();
+  if (!reglage || !Number.isInteger(reglage.delai) || reglage.delai <= 0 || !Array.isArray(reglage.mots) || !Array.isArray(reglage.comptesSansMode)) return couples;
+  const cache = reglage.mots.map((m) => ` ${net(m)} `);
+  const permise = (/** @type {any} */ l) => l.compte && !reglage.comptesSansMode.includes(l.compte) && ['piece', 'perso'].includes(String(l.type)) && marchand(l) && parCarte(l) && !virement(l)
+    && !cache.some((m) => ` ${net(l.libelle)} `.includes(m)) && !(l.regle && Object.prototype.hasOwnProperty.call(contrats || {}, l.regle));
+  const le = (/** @type {any} */ l) => (/^\d{4}-\d\d-\d\d$/.test(String(l.date_achat ?? '')) && jour(l.date_achat) <= jour(l.date) ? jour(l.date_achat) : jour(l.date));
+  const enFace = (/** @type {any} */ l) => libres.filter((m) => m !== l && m.compte === l.compte && m.montant === -l.montant && marchand(m) === marchand(l)
+    && (() => { const [d, c] = l.montant < 0 ? [l, m] : [m, l]; const j = le(c) - le(d); return j >= 0 && j <= reglage.delai; })());
+  for (const d of libres) {
+    if (d.montant >= 0 || !permise(d) || (versLigne.get(d.id) || []).some((p) => p.domaine !== 'lmnp')) continue;
+    const c = enFace(d);
+    if (c.length !== 1 || nomEntier(c[0]) !== nomEntier(d) || !permise(c[0]) || versLigne.has(c[0].id) || enFace(c[0]).length !== 1 || (d.type !== 'piece' && c[0].type !== 'piece')) continue;
+    couples.set(d, c[0]).set(c[0], d);
+  }
+  return couples;
+}
 
 /**
  * @param {{ id: string, compte?: string, date: string, date_achat?: string, montant: number, libelle: string, type?: string|null, regle?: string|null }[]} lignes
  * @param {{ piece: string, ligne: string|null, lignes?: string[], regle?: string|null, raison?: string|null }[]} liens
  * @param {{ cle: string, domaine?: string, vendeur?: any, date?: any, montant?: any, type?: any }[]} pieces
  * @param {Record<string, any>} [contrats] lot A26d : règle → contrat de loyer (api/_compta_contrats.js)
+ * @param {{ delai: number, mots: string[], comptesSansMode: string[] } | null} [reglage] lot achat-rembourse-1 : délai de remboursement et libellés refusés (configuration) ; absent : règle à 10 jours seule
  * @returns {{ version: string, compte: Record<string, number>, verdicts: { ligne: string, verdict: string, raison: string, pieces: string[] }[] }}
  */
-export function jugerLignes(lignes, liens, pieces, contrats = {}) {
+export function jugerLignes(lignes, liens, pieces, contrats = {}, reglage = null) {
   const lisible = (/** @type {any} */ l) => l && Number.isInteger(l.montant) && !Number.isNaN(jour(l.date));
   const ls = (lignes || []).filter(lisible);
   const pc = new Map((pieces || []).map((p) => [p.cle, p]));
@@ -52,11 +90,22 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}) {
   const contreparties = (/** @type {any} */ l) => (!l.compte || !marchand(l) ? [] : ls.filter((m) => m !== l && m.compte === l.compte && m.montant === -l.montant && !versLigne.has(m.id) && !virement(m)
     && (() => { const [d, c] = l.montant < 0 ? [l, m] : [m, l]; const j = jour(c.date) - jour(d.date); return j >= 0 && j <= ANNULE_J; })()
     && marchand(m) === marchand(l)));
+  /** premier passage (10 jours, sans pièce) : couples figés avant le second @type {Map<any, any>} */ const proches = new Map();
+  for (const l of ls) if (TYPES_JUGES.includes(String(l.type)) && !versLigne.has(l.id) && l.montant !== 0 && !virement(l)) {
+    const c = contreparties(l);
+    if (c.length === 1 && contreparties(c[0]).length === 1 && contreparties(c[0])[0] === l) proches.set(l, c[0]);
+  }
+  const pris = new Set([...proches].flat()), rembourses = achatsRembourses(ls.filter((l) => !pris.has(l)), versLigne, contrats, reglage);
   // relecture 1 (MOYEN) : une ligne « pièce attendue » illisible a aussi son verdict
   const illisibles = (lignes || []).filter((l) => l && TYPES_JUGES.includes(String(l.type)) && !lisible(l))
     .map((l) => ({ ligne: String(l.id ?? ''), verdict: 'a-prouver', raison: 'montant ou date de la ligne illisible', pieces: [] }));
   const verdicts = ls.filter((l) => TYPES_JUGES.includes(String(l.type))).map((l) => {
-    const ps = versLigne.get(l.id) || [];
+    const ps = versLigne.get(l.id) || [], face = proches.get(l) || rembourses.get(l);
+    if (face) {
+      const [d, r] = l.montant < 0 ? [l, face] : [face, l], preuves = versLigne.get(d.id) || [];
+      // les pièces de l'achat restent sur sa ligne : la facture est vue comme payée, jamais une dette ni une seconde charge
+      return { ligne: l.id, verdict: 'annule', raison: `achat du ${d.date} remboursé le ${r.date} (${euros(l.montant)}, même marchand, même compte) : solde nul${preuves.length ? ` ; pièce${preuves.length > 1 ? 's' : ''} de l'achat : ${preuves.map(decrit).join(' ; ')}` : ''}`, pieces: ps.map((p) => p.cle), contrepartie: face.id };
+    }
     if (ps.length) {
       const cles = ps.map((p) => p.cle), autres = ps.filter((p) => p.domaine !== 'lmnp');
       const domaines = [...new Set(ps.map((p) => String(p.domaine)))].sort();
@@ -64,13 +113,6 @@ export function jugerLignes(lignes, liens, pieces, contrats = {}) {
       if (!autres.length) return { ligne: l.id, verdict: 'reliee', raison: `pièce${ps.length > 1 ? 's' : ''} ${ps.map(decrit).join(' ; ')}`, pieces: cles, montant_ocr: ps.some((p) => !pieceVerifiee(p)), biens: [...new Set(ps.map((p) => p.bien).filter((b) => b != null && b !== '').map(String))].sort(), domaines };
       if (autres.length === ps.length) return { ligne: l.id, verdict: 'perso', raison: `pièce ${[...new Set(autres.map((p) => p.domaine))].join('/')} : ${ps.map(decrit).join(' ; ')}`, pieces: cles, domaines };
       return { ligne: l.id, verdict: 'a-prouver', raison: `pièces de domaines différents reliées à la ligne (${[...new Set(ps.map((p) => p.domaine))].join(', ')})`, pieces: cles };
-    }
-    if (l.montant !== 0 && !virement(l)) {
-      const c = contreparties(l);
-      if (c.length === 1 && contreparties(c[0]).length === 1 && contreparties(c[0])[0] === l) {
-        const [d, r] = l.montant < 0 ? [l, c[0]] : [c[0], l];
-        return { ligne: l.id, verdict: 'annule', raison: `achat du ${d.date} remboursé le ${r.date} (${euros(l.montant)}, même marchand, même compte) : solde nul`, pieces: [], contrepartie: c[0].id };
-      }
     }
     // lot A26d : règle liée à un contrat (aucune pièce reliée) : le contrat seul juge, jamais le chemin des pièces
     if (l.regle && contrats && Object.prototype.hasOwnProperty.call(contrats, l.regle)) return jugerParContrat(l, contrats[l.regle], ls);

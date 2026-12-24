@@ -1,0 +1,109 @@
+{
+ "lot": "FCI-72a",
+ "objet": "Ventes : version payée d'un n° de facture porté par plusieurs factures lues",
+ "auteur": "Claude, fil « Vérifier FCI 2025 »",
+ "relecteur": "agent indépendant a1352e3ab8177d379 (complément : a8cdbe4e64124eb5f ; avis avant code : ac0445f689119fdb5)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "2a357c31fa92dfe5c706190d90e357d5031f2623",
+ "relu": "2fa17ff172a206e2ef3a2638eff3c22fba191f9e",
+ "rapport": "docs/lots/LOT-FCI-72a-relecture.md",
+ "rapport_sha256": "46e2d841638264f93ca6b8e73c252a75c673c6e1db6c996c5d36ba4756b2810e",
+ "refus": [],
+ "regles_comptables": "aucune : aucune règle comptable changée ; preuve = facture lue + encaissement au centime (règle déjà en vigueur), le paiement désigne seulement la version",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur, 24/12 8 h 05 UTC (texte gardé hors du dépôt, qui est public : il cite des noms, des n° et des montants réels) : après 71j, traiter par effet sur le résultat les écarts n° 2 (ventes écartées, journal-entite.js et facture-emise.js), n° 3 (achats jamais écrits), n° 4 (dépréciations jamais calculées) et n° 5 (reprises d'ouverture jamais faites) du fichier refaire-zero/ecarts-sans-cause-fci-2025.md ; cas réels et avis avant code, un lot par sujet ; une facture vendue sous trois n° = une seule vente, jamais deux.",
+    "fait": false,
+    "raison": "Ce lot traite seulement les deux ventes du n° 2 dont l'encaissement cite le n°. Les deux autres (encaissement sans n° imprimé ; date ambiguë et version non payée) vont au lot 72b. Les écarts n° 3, 4 et 5 suivent, un lot par sujet."
+   },
+   {
+    "demande": "Ce lot traite la première partie du n° 2 : un n° de facture porté par plusieurs documents lus (versions différentes, ou même vente sous plusieurs n°), quand l'encaissement en banque cite ce n°, désigne le client et égale au centime le TTC d'une seule version. Les deux autres ventes du n° 2 (encaissement sans n° imprimé ; date ambiguë et version non payée) vont au lot 72b.",
+    "fait": true,
+    "preuve": "tests/fci-72a-version-payee.test.js 72a-1 à 72a-10 ; essai sur les vraies données : deux encaissements de plus reliés"
+   },
+   {
+    "demande": "Avis avant code (agent ac0445f689119fdb5, « pro », 0 GRAVE) : ses MOYEN sont pris ici. Lignes du n° séparées par client imprimé, chaque groupe a une seule version candidate, somme du groupe = TTC. La version candidate porte au moins une raison « n° en double » ou « doublon possible », et toutes ses raisons bloquantes sont de ces deux sortes. Le journal refait le contrôle : il écrit la version seulement si les lignes reliées qui la citent soldent son TTC, et passe toutes les raisons (champ raisons dans ventesControlees et ventesDuJeu). La raison « version non retenue » demande un avoir, une facture rectificative ou la preuve que la version n'a jamais été envoyée (numérotation unique, CGI art. 289 et ann. II art. 242 nonies A ; TVA due du seul fait de sa mention, CGI art. 283-3 ; articles à relire), et un statut est posé aussi sur la TVA collectée. banque-entite.js n'est pas touché ; jugerVentes rend le même format. « Version non retenue » va seulement dans les statuts du journal, jamais dans sansLigne (pas de créance).",
+    "fait": true,
+    "preuve": "MOYEN de l'avis avant code pris dans la fiche et dans le code (groupes par client, au moins une raison de version, contrôle refait au journal, raison qui demande un avoir, statut TVA, banque-entite.js intact, rien dans sansLigne)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "FCI 2025, n° A : deux versions lues, même client, même date, même référence, TTC différents ; un seul encaissement cite « Fact A », du même client, égal au centime au TTC de l'une des versions.",
+    "fait": true,
+    "preuve": "Essai sur les vraies données (valeurs relues en base, script hors dépôt) : la ligne qui cite le n° est reliée à la seule version de même TTC ; avant le lot : « n° en double ». Journal : tests/fci-72a-version-payee.test.js 72a-1 et 72a-6 (VE au TTC lu, TVA virée à l'encaissement, autre version « version non retenue » + statut TVA collectée) ; lettrage de la vente et de l'encaissement vérifié (72a-6) ; champ raisons rendu par ventesControlees et ventesDuJeu (72a-10, en échec sans le code)"
+   },
+   {
+    "cas": "FCI 2025, n° B : deux documents de clients différents portent ce n° (un client X à une date, un client Y à une autre) ; le document Y a aussi deux jumeaux identiques de n° différents C et D (« doublon possible », même vente ; le n° D est mal lu par l'OCR). Un seul encaissement de Y cite « Fact B », égal au TTC du document Y.",
+    "fait": true,
+    "preuve": "Essai sur les vraies données : la ligne du client Y qui cite B est reliée au document Y de n° B ; le document X de n° B reste « encaissement sans n° » (lot 72b) ; aucune créance nouvelle. Tests 72a-3 (n° et dates inventés) (deux clients, jumeau cité seul) et 72a-7 (journal : une seule VE, jumeaux « même vente que la facture B payée, comptée une fois », X garde sa raison)"
+   },
+   {
+    "cas": "n° porté par deux versions du même client, deux encaissements citant ce n°, chacun égal au TTC d'une version différente.",
+    "fait": true,
+    "preuve": "tests 72a-2 (cas 0)"
+   },
+   {
+    "cas": "n° porté par deux versions dont aucune n'a le TTC de l'encaissement (paiement partiel ou acompte).",
+    "fait": true,
+    "preuve": "tests 72a-2 (cas 1)"
+   },
+   {
+    "cas": "La seule version au bon TTC a aussi une autre raison bloquante (date ambiguë, montants, nom du fichier…).",
+    "fait": true,
+    "preuve": "tests 72a-2 (cas 2) ; journal 72a-8"
+   },
+   {
+    "cas": "Version au bon TTC datée après l'encaissement.",
+    "fait": true,
+    "preuve": "tests 72a-2 (cas 3)"
+   },
+   {
+    "cas": "Client de la version absent du libellé de la ligne.",
+    "fait": true,
+    "preuve": "tests 72a-3 (ligne qui imprime les deux clients) et 72a-2"
+   },
+   {
+    "cas": "Ligne qui cite un n° porté par une seule facture (cas habituel).",
+    "fait": true,
+    "preuve": "tests/fci31d2-ventes.test.js inchangé, 0 échec ; journal 72a-9"
+   },
+   {
+    "cas": "Autre version du n° datée de façon ambiguë ou d'un autre exercice : la version datée n'a aucune raison « double » posée par le lecteur (ventesDuJeu l'ajoute à part).",
+    "fait": true,
+    "preuve": "tests 72a-2 (cas 4 : version sans raison de version) et 72a-8 (raisons vides, aProuver posé à part)"
+   },
+   {
+    "cas": "Une ligne du client X cite le n° B en même temps qu'une ligne du client Y.",
+    "fait": true,
+    "preuve": "tests 72a-3 (lignes de deux clients sur le même n°, et une ligne qui imprime les deux)"
+   },
+   {
+    "cas": "Paiement de la version réparti sur deux exercices (somme de l'exercice ≠ TTC).",
+    "fait": true,
+    "preuve": "tests 72a-4 (une partie seulement dans l'exercice : « double »)"
+   },
+   {
+    "cas": "Un jumeau « doublon possible » de la version retenue est lui-même cité par une ligne.",
+    "fait": true,
+    "preuve": "tests 72a-3 (ligne qui cite le jumeau : facture à prouver)"
+   },
+   {
+    "cas": "Dépôt public : aucune valeur réelle.",
+    "fait": true,
+    "preuve": "Tests, fiches et essais sans nom, montant, référence ni date réels (n° et dates de 72a-3 remplacés après relecture) ; contrôle des nombres fait avant l'envoi"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests 72a-2 (autre raison bloquante : jamais candidate)",
+   "service_sature": "sans objet : calcul pur sur les jeux déjà lus, aucun service appelé",
+   "donnee_absente": "tests 72a-8 (ligne non reliée ou somme différente : rien écrit, raison d'avant)"
+  },
+  "tests": "npm test complet relancé après la fusion de la recette, avant l'envoi ; tests du lot 10/10 ; tsc et eslint à 0",
+  "retour_arriere": "git revert des commits du lot ; classement et journal recalculés au passage suivant",
+  "controle_en_ligne": "Après Classement puis Journal FCI 2025 (lecture seule) : deux encaissements de vente de plus reliés ; deux écritures VE de plus (n° cité par l'encaissement) avec TVA virée et lettrage ; les autres versions et les jumeaux à prouver « version non retenue » ou « même vente … comptée une fois », avec statut TVA collectée ; aucune créance nouvelle au 31/12 ; le produit du client concerné se rapproche du cabinet (écart HT des deux ventes)."
+ }
+}

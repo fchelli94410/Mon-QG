@@ -20,7 +20,10 @@ const lignesDe = (/** @type {string} */ t) => t.split(/[\n\f]/).filter((l) => l.
 /** partie de l'appel avant le relevé des paiements, qui cite d'anciens lots et d'anciennes régularisations @param {string} t */
 const avantReleve = (t) => { const ls = lignesDe(t), i = ls.findIndex((l) => /releve de (?:votre )?compte|extrait de compte/.test(plat(l))); return i < 0 ? ls : ls.slice(0, i); };
 /** pièce ou ligne qui n'appelle pas de provisions */
-const AUTRE_PIECE = /regularis|\bdecomptes?\b|\bsoldes? de (?:tout )?compte|etat date|\bmutations?\b|\bvendeurs?\b|\bacquereurs?\b|anciens? copropri|\bventes? (?:de|du|des|d)\b|\bvendue?s?\b|\bcessions?\b/;
+const AUTRE_PIECE = /regularis|\bdecomptes?\b|\bsoldes? de (?:tout )?compte|etat date|\bmutations?\b|\bvendeurs?\b|\bacquereurs?\b|anciens? copropri|\bventes? (?:de|du|des|d)\b|\b(?:votre|la) vente\b|\bvendue?s?\b|\bcessions?\b/;
+/** comptes arrêtés, lus seulement avant le relevé des paiements, qui a son propre solde */
+const COMPTE_ARRETE = /\bsoldes? (?:du|de votre|de ce|des) comptes?\b|\barretes? (?:du|de|des|de votre) comptes?\b|\bcomptes? arretes?\b|\brepartitions? (?:(?:annuelle|definitive|finale|individuelle) )?(?:de|des|de vos) (?:charges|depenses)\b/;
+const CLE_REPARTITION = /\bcles? de repartition(?: des charges)?/g;
 const sansMontant = (/** @type {string} */ l) => !/\d,\d{2}(?!\d)/.test(l);
 
 /** une lettre d'écart au plus @param {string} a @param {string} b */
@@ -58,13 +61,22 @@ export function lireAvis(texte) {
     adresses.push({ adresse: mots(ls[i]).join(' '), base: Number(bases[1]) });
   }
   // une adresse écrite avec une minuscule, ou après une phrase, serait perdue : avis non reconnu
-  if (!adresses.length || ls.some((l, j) => j >= i && /[a-z]/i.test(l) && /^\s*\d+(?:\s+\d+)+\s*$/.test(ls[j + 1] || ''))) return null;
+  if (!adresses.length || ls.some((l, j) => j >= i && /[a-z]/i.test(l) && /^\s*\d+(?:\s+(?:\d+|-))+\s*$/.test(ls[j + 1] || ''))) return null;
   return { an: [...ans][0], numero: m ? m[1] : '', noms: m ? mots(m[2]) : [], adresses, partage };
 }
 
+/** lots cités : « Lot n° 7 », « Lots 7 et n° 8 », « lot A12 » */
+const CITES = /\blots?\s*(?:n[°o]s?\s*|num[ée]ros?\s*|:\s*)?((?:[A-Z]?\d+[A-Z]?)(?:\s*(?:,|;|et|à|au|\+|\/|-)\s*(?:n[°o]s?\s*|num[ée]ros?\s*)?[A-Z]?\d+[A-Z]?)*)/gi;
+/** les mêmes sur une ligne avec montant : une colonne (deux espaces) ou un nombre à centimes n'est pas un numéro de lot */
+const CITES_MONTANT = /\blots? ?(?:n[°o]s?\s*|num[ée]ros?\s*|: ?)?(?!\d+,\d{2}(?!\d))((?:[A-Z]?\d+[A-Z]?)(?: ?(?:,|;|et|à|au|\+|\/|-) ?(?:n[°o]s?\s*|num[ée]ros?\s*)?[A-Z]?\d+[A-Z]?)*)/gi;
+/** date ou rang (« 2ème trimestre ») : pas un numéro de lot */
+const DATE_OU_RANG = /\b\d{2}\/\d{2}\/\d{4}\b|\b\d{1,2}(?:er|e|[èe]me)(?![a-z0-9])/gi;
+const PAIEMENT = /\b(?:vir|virement|prlv|prelevement|cheque)s?\b/;
+const VOIE = /^\s*\d{1,4}\s*(?:[a-z]|bis|ter|quater)?[\s,]+(?:rue|r|avenue|av|boulevard|bd|bld|place|pl|quai|allee|all|impasse|imp|chemin|che|route|rte|cours|square|sq|villa|passage|pas|sentier|residence|res)\b/;
+
 /** lots imprimés par le syndic avant le relevé des paiements ; aucun, ou un lot cité sans être lu = null @param {string} texte @returns {Set<number> | null} */
 export function lireLots(texte) {
-  const ls = avantReleve(texte), lots = new Set([...ls.join('\n').matchAll(/\(Lot (\d+)\)|\bTotal du lot (\d+)|\bGroupe de lots n° ?(\d+)/gi)].map((m) => Number(m[1] || m[2] || m[3])));
+  const ls = avantReleve(texte), lots = new Set([...ls.join('\n').matchAll(/\(Lot (\d+)\)|\bTotal du lot (\d+)(?!\d|,\d| \d{3}(?: \d{3})*,\d)|\bGroupe de lots n° ?(\d+)/gi)].map((m) => Number(m[1] || m[2] || m[3])));
   const rang = (/** @type {string | undefined} */ l) => { const m = /^\s*(\d{1,4})\s{2,}\S*[a-z-]/i.exec(l || ''); return m ? Number(m[1]) : null; };
   const douteuse = (/** @type {string | undefined} */ l) => rang(l) === null && /^\s*[A-Z]?\d{1,4}[A-Z]?\s+\S*[a-z-]/i.test(l || '');
   for (let i = 0; i < ls.length; i++) {
@@ -75,10 +87,17 @@ export function lireLots(texte) {
     for (; rang(ls[j]) !== null; j++) lots.add(/** @type {number} */ (rang(ls[j])));
     if ([0, 1, 2, 3].some((k) => rang(ls[j + k]) !== null || douteuse(ls[j + k]))) return null; // ligne illisible au milieu ou à la fin
   }
-  // tout autre lot cité (« Lot n° 7 », « Lots 7 et 8 », « lot A12 ») doit être un lot lu
-  for (const m of ls.filter(sansMontant).join('\n').matchAll(/\blots?\s*(?:n[°o]s?\s*|num[ée]ros?\s*|:\s*)?((?:[A-Z]?\d+[A-Z]?)(?:\s*(?:,|;|et|à|au|\+|\/|-)\s*[A-Z]?\d+[A-Z]?)*)/gi)) {
-    if (!/^\d+$/.test(m[1]) || !lots.has(Number(m[1]))) return null;
+  // tableau « Lot | Nature de l'appel » : il ne donne pas de lot, chaque numéro doit être lu ailleurs, jusqu'au relevé des paiements
+  const nature = ls.findIndex((l) => /^\s*(?:N° ?)?Lot\s.*Nature/i.test(l));
+  if (nature >= 0) {
+    const suite = ls.slice(nature + 1).filter((l) => !VOIE.test(plat(l))), numeros = suite.map(rang).filter((n) => n !== null);
+    if (!numeros.length || numeros.some((n) => !lots.has(/** @type {number} */ (n)))) return null;
+    const dernier = suite.findLastIndex((l) => rang(l) !== null || /\bTotal du lot\b/i.test(l));
+    if (suite.slice(0, dernier + 2).some(douteuse) || suite.some((l) => douteuse(l) && /^\s*\S+\s{2,}/.test(l))) return null;
   }
+  // tout autre lot cité doit être un lot lu ; sur une ligne avec montant aussi, sauf un paiement
+  const cites = [...ls.filter(sansMontant).join('\n').matchAll(CITES), ...ls.filter((l) => !sansMontant(l) && !PAIEMENT.test(plat(l))).flatMap((l) => [...l.replace(DATE_OU_RANG, '|').matchAll(CITES_MONTANT)])];
+  if (cites.some((m) => !/^\d+$/.test(m[1]) || !lots.has(Number(m[1])))) return null;
   return lots.size ? lots : null;
 }
 
@@ -94,6 +113,28 @@ function seul(ligne, [nom, prenom, ...autres]) {
   });
 }
 
+const LIBELLE = /\b(?:gestionnaire|syndic|comptable|contact|interlocuteur|conseill(?:er|ere)|suivi par)\b/;
+/** ce morceau, à côté du nom, dit-il un autre titulaire (société, succession, couple, autre personne) ? @param {string} x @param {string} nom */
+function autreTitulaire(x, nom) {
+  const w = mots(plat(x).replace(/\b([a-z])\.(?=[a-z]\b)/g, '$1'));
+  if (w.some((y) => /^(?:sci|sccv|successions?|heriti(?:er|ere)s?|hoirie|hoirs|indivisions?|indivis|indivisaires?|consorts|epoux|epouse)$/.test(y))) return true;
+  if (w.length === 1 && /^(?:sarl|sas|sasu|eurl|snc|societe)$/.test(w[0])) return true; // seule : le nom complet du syndic ne gêne pas
+  if (w[0] === 'societe' && w[1] === 'civile') return true;
+  if (/^(?:et|ou) (?:m|mr|mme|mlle|monsieur|madame|mesdames|messieurs)\b/.test(w.join(' '))) return true;
+  if (/^\s*(?:[Ee][Tt]|[Oo][Uu]|&)\s+\p{Lu}/u.test(x) || (w.length <= 4 && /\s(?:et|&)\s*$/i.test(x))) return true;
+  if (/,/.test(x) && w.every((y) => /^(?:chere?s?|madame|mademoiselle|monsieur|mesdames|messieurs)$/.test(y))) return false; // politesse
+  if (/^(?:mmes?|mlles?|melle|madame|mademoiselle|mm|messieurs|mesdames)$/.test(w[0] || '')) return true;
+  return /^(?:m|mr|monsieur)$/.test(w[0] || '') && w.length > 1 && !/\d/.test(w[1]) && !w.includes(nom);
+}
+/** morceaux d'une ligne, sans le gestionnaire ou le syndic annoncé par son libellé @param {string} ligne */
+function morceaux(ligne) {
+  const xs = ligne.trim().split(/\s{2,}/);
+  return xs.filter((x, i) => !LIBELLE.test(plat(x)) && !(i && LIBELLE.test(plat(xs[i - 1])) && (/^:/.test(x) || /(?::|gestionnaire|syndic|comptable|contact|interlocuteur|conseill(?:er|ere)|suivi par)\s*$/.test(plat(xs[i - 1])))));
+}
+/** rien à côté du nom (même ligne, ligne d'avant et d'après) ne dit un autre titulaire @param {string[]} ls @param {string} nom */
+const voisinsSains = (ls, nom) => ls.every((l, i) => !sansMontant(l) || !mots(l).includes(nom)
+  || [ls[i - 1], l, ls[i + 1]].every((v) => !v || morceaux(v).every((x) => !autreTitulaire(x, nom))));
+
 /** la date est-elle imprimée sur la ligne ? @param {string} l @param {string} date AAAA-MM-JJ */
 const imprimee = (l, date) => l.includes(date) || l.includes(date.split('-').reverse().join('/'));
 
@@ -102,12 +143,12 @@ function doutesAppel(texte, d, avis) {
   const ls = lignesDe(texte), nets = ls.filter(sansMontant), out = [];
   // l'appel lui-même : ce qui précède le relevé des paiements, sans l'annonce du « prochain appel »
   const appel = avantReleve(texte), corps = appel.filter(sansMontant).map((l) => ({ l, t: plat(l) })).filter((x) => !/prochain/.test(x.t));
-  if (!corps.some((x) => /appel de fonds|appel n°/.test(x.t)) || !/provision|budget|charges/.test(plat(appel.join('\n'))) || [...appel, ...nets].some((l) => AUTRE_PIECE.test(plat(l)))) out.push(R('copropriete-non-reconnue'));
+  if (!corps.some((x) => /appel de fonds|appel n°/.test(x.t)) || !/provision|budget|charges/.test(plat(appel.join('\n'))) || [...appel, ...nets].some((l) => AUTRE_PIECE.test(plat(l))) || appel.some((l) => COMPTE_ARRETE.test(plat(l).replace(CLE_REPARTITION, ' ')))) out.push(R('copropriete-non-reconnue'));
   if (!ls.some((l) => /\ble\s+\d/i.test(l) && imprimee(l.replace(/^.*?\ble\s+(?=\d)/i, '').slice(0, 10), d.emis))) out.push(R('copropriete-date'));
   if (!corps.some((x) => /budget|periode|appel|exigible|devez/.test(x.t) && imprimee(x.l, d.du))) out.push(R('copropriete-date'));
   const citees = nets.filter((l) => mots(l).includes(avis.noms[0]));
   if (!citees.length) out.push(R('nom-absent'));
-  else if (!citees.every((l) => seul(l, avis.noms))) out.push(R('nom-different'));
+  else if (!citees.every((l) => seul(l, avis.noms)) || !voisinsSains(ls, avis.noms[0])) out.push(R('nom-different'));
   const rues = avis.adresses.map((a) => /^(\d+) ?(?:[a-z]|bis|ter|quater)? \S+ (.+)$/.exec(a.adresse)).filter((m) => m && voie(m[2]));
   if (!nets.some((l) => rues.some((m) => m && new RegExp(`\\b${m[1]}(?: ?[a-z]| bis| ter| quater)? \\w+ ${voie(m[2])}\\b`).test(voie(l))))) out.push(R('copropriete-autre-immeuble'));
   return out;
