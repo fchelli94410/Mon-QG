@@ -10,8 +10,8 @@ Seconde relecture, par un autre agent neuf (a12d12b8860a3d09f), après la correc
 Troisième relecture (ac4439300227e739c) : la fusion avec la recette, conflit réglé dans api/_compta_journal_entite.js. « Pro », 0 grave, 0 moyen : rien des lots des autres n'est perdu, le lot est entier.
 
 ## Essayé par le relecteur
-- 200 000 grands livres tirés au hasard : aucune reprise partielle, aucune écriture déséquilibrée ou hors classe 6, aucun refus sans cause.
-- Ancien et nouveau programmes comparés sur 4 000 bases tirées au hasard pour le 408 : aucune différence de réponse, de clé, de contenu ni de lecture. Exercice 2025 et Chelsy : identiques.
+- Deux cent mille grands livres tirés au hasard : aucune reprise partielle, aucune écriture déséquilibrée ou hors classe 6, aucun refus sans cause.
+- Ancien et nouveau programmes comparés sur quatre mille bases tirées au hasard pour le 408 : aucune différence de réponse, de clé, de contenu ni de lecture. Exercice 2025 et Chelsy : identiques.
 - Liasse, preuve des cases et forme du FEC : la reprise reste « à prouver » ; un 486 non repris garde toute la liasse « à prouver ».
 - 34 défauts introduits exprès, 33 vus par les essais.
 
