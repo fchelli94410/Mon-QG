@@ -1,0 +1,14 @@
+{
+  "_source": "Lot PP2 (24/12/2026) : virements entre le compte PayPal et la banque, et achat que chaque virement venu de la banque paie, lus dans l'export CSV « Activité » de PayPal. Libellés de types et d'états recopiés du vrai export, sauf ceux marqués « prévu » ci-dessous.",
+  "_prevu": "Pas vus dans l'export lu, écrits par prudence : états « Remboursé » et « Partiellement remboursé », type « Paiement de don » (vu par api/_paypal.js), type « Remboursement ».",
+  "devise": "EUR",
+  "depuis_banque": { "type": "Virement bancaire sur le compte PayPal", "etats": ["En attente", "Terminé"] },
+  "vers_banque": { "type": "Retrait initié par l'utilisateur", "etats": ["Terminé", "En cours de traitement"] },
+  "etats_achat": ["Terminé"],
+  "etats_achat_rembourse": ["Remboursé", "Partiellement remboursé"],
+  "types_blocage": ["Suspension de compte pour autorisation en cours", "Annulation de suspension de compte standard"],
+  "types_remboursement": ["Remboursement de paiement", "Remboursement"],
+  "type_conversion": "Conversion de devise standard",
+  "types_don": ["Paiement de don"],
+  "_types_don": "Un don dit une opinion ou une santé : son type et son montant sont gardés, jamais le nom de l'organisme."
+}
