@@ -174,3 +174,13 @@ test('forme des journaux : biens rempli ou vide n\'est pas un champ inconnu', ()
     assert.deepEqual(jugerForme(v, 'lmnp', ATTENDU).inconnus, []);
   }
 });
+
+test('cas 6 (suite, relecture) : classement différent des règles ou règle inconnue : biens [] ; parts d\'un prélèvement de carte à zéro : biens de la part', () => {
+  assert.deepEqual(biens('charge', { pcg: '606100' }), []);
+  assert.deepEqual(biens('charge-gp', { type: 'perso' }), []);
+  assert.deepEqual(biens('inconnue', { bien: 'b1', pcg: '614000', type: 'lmnp' }), []);
+  const a = L(1, 0), j = J([a], [C(a, 'charge-gp', { montant: -50, date_achat: '2031-03-01' }, 1), C(a, 'charge', { montant: 50, date_achat: '2031-03-01' }, 2)], { verdicts: V() });
+  assert.equal(j.compteurs.achats_carte, 2);
+  assert.deepEqual(ecr(j, id(a, 1))[0].lignes[1].biens, ['grandport']);
+  assert.deepEqual(ecr(j, id(a, 2))[0].lignes[1].biens, ['b1']);
+});
