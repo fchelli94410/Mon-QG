@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { journalEntite } from '../compta/faits/journal-entite.js';
-import { annuler, detailGrandLivre, rattacher408, RAISON_AVOIR_ANNULE, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_RESTE_408 } from '../compta/faits/rattacher-408.js';
+import { annuler, detailGrandLivre, rattacher408, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_RESTE_408 } from '../compta/faits/rattacher-408.js';
 import { empreinteOuverture } from '../compta/preuves/ouverture-lue.js';
 import { VERSION_OUVERTURE_ENTITE } from '../compta/preuves/ouverture-entite.js';
 import { attenduDe, jugerForme } from '../compta/preuves/forme-journaux.js';
@@ -38,7 +38,7 @@ test('grand livre à deux crédits au 31/12 : détail trouvé, plus de « fourni
   const r = lancer([900, 600], []);
   assert.equal(dits(r, RIEN).length, 0); assert.deepEqual(S(r), [-1500, 0, 0]);
   assert.deepEqual(dits(r, /^408 FTRUC/).map((s) => [s.cas, s.statut, s.raison]), [['4', 'a-prouver', RAISON_RESTE_408], ['4', 'a-prouver', RAISON_RESTE_408]]);
-  const sans = lancer([900, 600], [], { gl408: null });
+  const sans = lancer([900, 600], [], { gl408: undefined });
   assert.equal(dits(sans, RIEN).length, 1); assert.match(dits(sans, RIEN)[0].raison, /fournisseur non reconnu/);
 });
 
@@ -57,6 +57,8 @@ test('ordre des égalités : total, une contre une, une contre plusieurs, plusie
   assert.deepEqual(R([900, 600], [600]), { parts: [{ id: 'f0', solde: 600, charge: 0 }], pasEcrites: [], restes: [{ id: 'l0', montant: 900 }] });
   assert.deepEqual(R([900, 600, 50], [1500]).restes, [{ id: 'l2', montant: 50 }]);
   assert.deepEqual(R([900, 600], [400, 500]).restes, [{ id: 'l1', montant: 600 }]);
+  assert.deepEqual(rattacher408([{ id: 'a', montant: 500 }], [{ id: 'x', date: '2', montant: 400 }, { id: 'y', date: '1', montant: 300 }]).parts, [{ id: 'y', solde: 300, charge: 0 }, { id: 'x', solde: 200, charge: 200 }], 'ordre des dates');
+  assert.deepEqual(R([100, 200, 300, 700], [1000]).restes.map((x) => x.montant), [100, 200], 'plus petit groupe');
   const onze = Array.from({ length: 11 }, (_, i) => 1000 + i);
   assert.deepEqual(R(onze, [2001]), { parts: [], pasEcrites: ['f0'], restes: R(onze, []).restes }, '11 lignes : somme de deux pas cherchée');
   assert.equal(R(onze.slice(1), [2003]).parts.length, 1, '10 lignes : cherchée'); assert.equal(R(onze, [1004]).parts.length, 1);
@@ -101,6 +103,12 @@ test('détail refusé : fournisseur inconnu, somme différente, débit au 31/12,
   for (const l of [[O('408100', -900), O('408600', -600)], [O('408100', -900, 'TRUC'), O('408100', -600, 'AUTRE')]]) assert.equal(dits(lancer([900, 600], [], { ouverture: { lignes: ouvrir(...l) } }), RIEN).length, 1);
 });
 
+test('raison dite : la vraie cause du détail absent', () => {
+  const dit = (gl408, l = ouvrir(O('408100', -1500))) => dits(lancer([900, 600], [], { gl408, ouverture: { lignes: l } }), RIEN)[0].raison;
+  assert.match(dit(null), /absent ou incomplet/); assert.match(dit([]), /absent ou incomplet/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
+  assert.match(dit([G(900)]), /différents du solde/); assert.match(dit([G(900), G(600)], ouvrir(O('408600', -1500))), /autre numéro de compte/); assert.match(dit([G(900), G(600, { debit: null })]), /illisible/);
+});
+
 test('à-nouveaux et extournes de N-1 : jamais comptés ; numéro du cabinet traduit par la table de reprise', () => {
   const avant = [G(400, { date: `${AN - 1}-01-01` }), G(0, { date: `${AN - 1}-01-01`, debit: 400 })];
   assert.deepEqual(S(lancer([900, 600], [f('A', '03-01', [500, N1])], { gl408: [...avant, G(900), G(600)] })), [-900, 0, -600]);
@@ -122,7 +130,7 @@ test('fiches lues par une IA : même règle ; montant nul ou négatif jamais rat
   assert.equal(dits(r, /^facture /).length, 4, 'l\'avoir de 600 annule x ; y, w pas écrites'); assert.deepEqual(S(r), [-1500, 0, 0]);
   const z = lancer([900], [], { fiches: [fiche('y', '04-01', 0)] }); assert.deepEqual(S(z), [-900, 0, 0]); assert.match(dits(z, /^facture y/)[0].raison, /nul ou négatif/);
   const s = lancer([900, 600], [], { fiches: [fiche('x', '03-01', 600), fiche('w', '06-01', 777)] });
-  assert.deepEqual(S(s), [-1500 + 1377, 0, -1377], 'une ligne restante : 408 débité du seul montant'); assert.ok(od(s).every((x) => x.lignes.every((y) => y.statut === 'a-prouver')));
+  assert.deepEqual(S(s), [-1500 + 1377, 0, -1377], 'une ligne restante : 408 débité du seul montant'); assert.ok(od(s).every((x) => x.lignes.every((y) => y.statut === 'a-prouver' && /IA/.test(y.raison))));
 });
 
 test('facture mêlée : part de N-1 au 408, reste en charge « à prouver », 401 = T.T.C. ; part non rattachable = rien du tout', () => {
@@ -144,7 +152,25 @@ test('avoir du même montant : facture et avoir pas écrits, la facture refaite 
     const r = lancer([900, 600], [f('A', '03-01', [500, N1]), f('AV', '03-15', [-500, c]), f('B', '04-01', [500, N1])]);
     assert.deepEqual(S(r), [-900, 0, -600]); assert.equal(dits(r, /^facture /).filter((s) => s.raison === RAISON_AVOIR_ANNULE).length, 2);
   }
-  assert.deepEqual(annuler([{ ttc: 5, date: 'a' }], [{ ttc: -4, date: 'b' }]).avoirs.length, 1);
+  assert.deepEqual(annuler([{ id: 'x', ttc: 5, date: 'a' }], [{ id: 'y', ttc: -4, date: 'b' }]).avoirs.length, 1);
+  // l'avoir d'une facture de l'exercice n'annule pas celle de la clôture d'avant ; sans clôture imprimée, le doute vaut pour les deux
+  const C = f('C', '03-02', [500, N]), av = (c) => lancer([900, 600], [f('A', '03-01', [500, N1]), C, f('AV', '03-15', [-500, c])]);
+  const n = av(N); assert.deepEqual(S(n), [-900, 600, -1200]); assert.match(dits(n, /^facture AV$/)[0].raison, /avoir citant une clôture/);
+  const d = av(null); assert.deepEqual(S(d), [-1500, 600, -600]); assert.ok(od(d, 'fac-C')[0].lignes.every((y) => y.statut === 'a-prouver'));
+  assert.ok(od(av(N1), 'fac-C')[0].lignes.every((y) => y.statut === 'prouve'), 'clôture d\'avant imprimée : aucun doute sur C');
+});
+
+test('avoir et plusieurs factures du même T.T.C. : même résultat dans tous les ordres ; parts différentes = aucune écrite', () => {
+  const A = f('A', '03-01', [500, N1]), B = f('B', '04-01', [250, N1], [250, N]), av = f('AV', '05-01', [-500, null]);
+  for (const l of [[A, B, av], [B, A, av], [av, B, A]]) { const r = lancer([600], l); assert.deepEqual(S(r), [-600, 0, 0]); assert.equal(dits(r, /^facture /).filter((s) => s.raison === RAISON_AVOIR_AMBIGU).length, 3); }
+  assert.deepEqual(S(lancer([600], [A, B, av, f('AW', '06-01', [-100, null])])), [-600, 0, 0], 'autre avoir : attend aussi');
+  const pareil = [A, f('B', '04-01', [500, N1]), av]; for (const l of [pareil, [...pareil].reverse()]) assert.equal(od(lancer([900, 600], l))[0].date, `${AN}-04-01`, 'la plus ancienne est annulée');
+});
+
+test('sans fournisseur réglé : rien d\'écrit ; avoir de N+1 : hors de l\'exercice ; facture aux signes mêlés : l\'avoir attend', () => {
+  const { aux_factures: _, ...fnp } = FNP; assert.deepEqual(S(lancer([900], [f('A', '03-01', [750, N1])], {}, /** @type {any} */ ({ ...CFG, od: { ...CFG.od, fnp } }))), [-900, 0, 0]);
+  assert.deepEqual(S(lancer([600], [f('A', '03-01', [500, N1]), { ...f('AV', '03-01', [-500, null]), date: `${AN + 1}-01-15` }])), [0, 0, -600]);
+  assert.deepEqual(S(lancer([600], [f('A', '03-01', [500, N1], [-100, N1]), f('AV', '05-01', [-100, null])])), [-600, 0, 0]);
 });
 
 test('avoir d\'un autre montant : pas écrit tant qu\'une facture de la clôture d\'avant ne l\'est pas ; sinon écrit « à prouver »', () => {
@@ -153,6 +179,8 @@ test('avoir d\'un autre montant : pas écrit tant qu\'une facture de la clôture
   const e = lancer([900, 600], [f('A', '03-01', [500, N1]), av]); assert.deepEqual(S(e), [-900, -120, -480]); assert.ok(od(e, 'fac-AV')[0].lignes.every((y) => y.statut === 'a-prouver'));
   const sans = lancer([900, 600], [f('A', '03-01', [500, N1]), av], { gl408: null }); assert.deepEqual(S(sans), [-1500, 0, 0]);
   const refusee = lancer([900, 600], [f('A', '03-01', [500, N1], [100, `${AN - 2}-12-31`]), av]); assert.deepEqual(S(refusee), [-1500, 0, 0], 'facture citant la clôture d\'avant refusée');
+  assert.deepEqual(S(lancer([900], [f('A', '03-01', [500, N1]), f('AW', '03-02', [-500, N1]), av])), [-900, 0, 0], 'facture annulée : pas écrite non plus');
+  assert.deepEqual(S(lancer([600], [], { fac: { factures: [f('A', '03-01', [500, N1]), av], a_prouver: ['une facture illisible'] } })), [0, 0, -600], 'facture illisible : l\'avoir attend');
   assert.match(dits(lancer([900, 600], [f('AV', '05-01', [-100, N1])]), /^facture AV$/)[0].raison, /avoir citant une clôture/);
 });
 
@@ -161,7 +189,9 @@ test('paiement en banque : jamais relié à la facture du 408, ni à une facture
   const paye = (dues, m, fac, plus = {}) => { const r = lancer(dues, fac, { classement: { colonnes, compteurs: { lignes: 1 }, lignes: [['l1', 'b', `${AN}-10-01`, -m, 'VIR TRUC', 'fr', null, null, 'a-prouver', 'r', null]] }, ...plus }); return { r, y: r.journal.ecritures.find((x) => x.source === 'l1').lignes[1] }; };
   const a = paye([900, 600], 600, [f('A', '03-01', [500, N1])]); assert.equal(a.y.statut, 'a-prouver'); assert.equal(a.y.compte, '401000'); assert.deepEqual(S(a.r), [-900, 0, 0]);
   const c = f('C', '09-01', [500, N]);
-  assert.match(paye([900, 700], 600, [c]).y.raison, /autre dette possible/); assert.match(paye([600, 400], 600, [c]).y.raison, /autre dette possible/); assert.equal(paye([599, 400], 600, [c]).y.statut, 'reliee');
+  assert.match(paye([900, 700], 600, [c]).y.raison, /autre dette possible/); assert.match(paye([600, 400], 600, [c]).y.raison, /autre dette possible/); assert.equal(paye([599, 400], 600, [c]).y.statut, 'reliee'); assert.match(paye([350, 250, 100], 600, [c]).y.raison, /autre dette possible/, 'une facture peut couvrir deux lignes');
+  assert.match(paye([900, 700], 600, [c, f('A', '03-01', [500, N1]), f('AV', '03-02', [-500, N1])]).y.raison, /autre dette possible/);
+  assert.match(paye([100], 600, [c, f('A', '03-01', [500, N1]), f('AV', '03-02', [-500, N1])]).y.raison, /autre dette possible/, 'facture annulée du même montant');
   assert.match(paye([900, 700], 600, [c], { gl408: null }).y.raison, /autre dette possible/, 'sans détail : la ligne de l\'ouverture');
   assert.match(paye([500, 400], 600, [c, f('A', '03-01', [500, N1])]).y.raison, /autre dette possible/, 'facture retenue du même montant');
 });
@@ -212,7 +242,7 @@ test('serveur : lit le grand livre cité par sa clé exacte, une seule version d
 });
 
 test('serveur : clé absente, d\'une autre société, d\'une autre année ; aucun 408 ; société sans réglage ; 2025 : rien de lu, champ absent', async () => {
-  for (const gl of [null, GL.replace('chelsy', 'fci'), GL.replace('2025', '2024')]) { const x = await serveur({ gl }); assert.ok(!detaille(x)); assert.ok(!('gl_ouverture' in x.j.sources)); assert.ok(!x.lues.some((c) => c.startsWith('jeu:gl-'))); }
+  for (const gl of [null, GL.replace('chelsy', 'fci'), GL.replace('2025', '2024')]) { const x = await serveur({ gl }); assert.ok(!detaille(x)); assert.match(x.j.statuts.find((s) => RIEN.test(s.quoi)).raison, /fournisseur non reconnu/); assert.ok(!('gl_ouverture' in x.j.sources)); assert.ok(!x.lues.some((c) => c.startsWith('jeu:gl-'))); }
   for (const o of [{ sans408: true }, { entite: 'FCI', gl: GL.replace('chelsy', 'fci') }, { an: 2025 }]) { const x = await serveur(o); assert.equal(x.r.ok, true); assert.ok(!('gl_ouverture' in x.j.sources)); assert.ok(!x.lues.some((c) => /^(jeu:gl-|doc:)/.test(c))); }
 });
 
@@ -220,6 +250,7 @@ test('serveur, pannes : jeu ou document absent, autre texte, écriture refusée 
   for (const o of [{ jeu: false }, { doc: false }, { faits: [ecr(1, 900), ecr(2, 600, { texte_sha: 'c'.repeat(64) })] }, { faits: [ecr(1, 900), ecr(2, 600), ecr(3, 1, { date: '2025-05-02', champs: { refus: 'x' } })] }, { faits: [ecr(1, 900), ecr(2, 600), ecr(3, 1, { reference: null, date: null, champs: { refus: 'x' } })] }]) {
     const x = await serveur(o); assert.equal(x.r.ok, true, JSON.stringify(o)); assert.ok(!detaille(x), JSON.stringify(o)); assert.equal(x.j.sources.gl_ouverture, GL);
   }
+  const R = Object.entries(CONFIG.entites.CHELSY.reprise).find(([, v]) => String(v).startsWith('408')); assert.equal(R, undefined, 'aucun 408 traduit aujourd\'hui : à essayer ici s\'il en vient un');
   const deux = { docs: [DOC, cleDoc('d'.repeat(64), V)], version_code: V }, m = await serveur({ valeur: deux, gl: cleJeu('gl-chelsy', 2025, deux) }); assert.ok(!detaille(m), 'un document sur deux : jamais une liste partielle');
   const p = await serveur({ panne: true }); assert.equal(p.r.ok, false); assert.equal(p.j, null);
 });

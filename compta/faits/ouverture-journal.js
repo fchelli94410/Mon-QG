@@ -4,6 +4,7 @@
 //  - le FEC de N-1 n'aide encore (détail du 408, doublon d'une quote-part) que s'il est celui de l'ouverture, au centime.
 // Fonctions pures. Cas : docs/lancements/LOT-ouverture-societes-1.json. Un 408 sans fournisseur : detailGl et compta/faits/rattacher-408.js.
 import { aNouveauxDuFec } from './journal.js';
+import { groupe } from './rattacher-408.js';
 
 /** @typedef {{ compte: string, aux?: string | null, debit: number, credit: number, raison?: string }} LigneOuverture */
 
@@ -71,5 +72,6 @@ export function affectationSurOuverture(r, pv) {
  */
 export function reglementAmbigu(lignes, horsJournal, compte, aux, montant, attendues = []) {
   const tiers = (/** @type {any} */ x) => x.compte === compte && (!x.aux || !aux || x.aux === aux);
-  return horsJournal.some((f) => tiers(f) && f.montant === montant) || lignes.some((l) => tiers(l) && l.credit >= montant) || attendues.some((r) => tiers(r) && r.montant >= montant);
+  return horsJournal.some((f) => tiers(f) && f.montant === montant) || lignes.some((l) => tiers(l) && l.credit >= montant) || attendues.some((r) => tiers(r) && r.montant >= montant)
+    || groupe(attendues.filter(tiers).slice(0, 10), montant, 1) !== null; // une facture peut couvrir plusieurs lignes
 }

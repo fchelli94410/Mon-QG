@@ -6,6 +6,9 @@
 export const RAISON_NON_RATTACHEE = 'le montant ne correspond à aucune ligne du 408 d\'ouverture : une autre facture peut encore arriver, facture entière pas écrite';
 export const RAISON_AVOIR_ANNULE = 'facture annulée par un avoir du même montant : ni l\'une ni l\'autre n\'est écrite';
 export const RAISON_AVOIR_SEUL = 'avoir pas écrit tant qu\'une facture de la clôture d\'avant ne l\'est pas : seul, il diminuerait la charge à tort';
+export const RAISON_AVOIR_AMBIGU = 'un avoir du même montant peut annuler l\'une ou l\'autre de plusieurs factures différentes : aucune n\'est écrite';
+export const RAISON_AVOIR_ICI = 'un avoir du même montant, sans clôture imprimée, peut annuler cette facture plutôt que celle de l\'exercice d\'avant';
+export const RAISON_PARTAGE = 'part de l\'exercice calculée au prorata, ou prestation peut-être déjà au 408 d\'ouverture';
 export const RAISON_RESTE_408 = 'facture à venir ou provision à reprendre';
 const MAX = 10; // au-delà, la recherche des sommes serait trop longue : seules les égalités simples servent
 
@@ -14,7 +17,7 @@ const MAX = 10; // au-delà, la recherche des sommes serait trop longue : seules
 const somme = (/** @type {{ montant: number }[]} */ l) => l.reduce((s, x) => s + x.montant, 0);
 
 /** plus petit groupe d'au moins deux éléments dont la somme est la cible, à tol près ; null sinon @template {{ montant: number }} T @param {T[]} l @param {number} cible @param {number} tol @returns {T[] | null} */
-function groupe(l, cible, tol) {
+export function groupe(l, cible, tol) {
   /** @type {T[] | null} */ let bon = null;
   for (let m = 1; m < 1 << l.length; m++) {
     const g = l.filter((_, i) => m & (1 << i));
@@ -60,16 +63,21 @@ export function rattacher408(lignes, factures) {
 }
 
 /**
- * Avoirs d'un fournisseur : chacun annule une facture du même montant qui cite la clôture d'avant ; les autres avoirs sont rendus.
- * @template {{ ttc: number, date: string }} T @param {T[]} factures ttc > 0 @param {T[]} avoirs ttc < 0
+ * Avoirs d'un fournisseur : chacun annule une facture du même T.T.C. qui cite la clôture d'avant, la plus ancienne ; plusieurs factures de ce
+ * T.T.C. dont la part d'avant diffère : aucune n'est choisie. Un avoir qui imprime une autre clôture (« ailleurs ») est rendu, comme les autres.
+ * @template {{ ttc: number, date: string, id: string, montant?: number, ailleurs?: boolean }} T @param {T[]} factures ttc > 0 @param {T[]} avoirs ttc < 0
  */
 export function annuler(factures, avoirs) {
-  const reste = [...factures]; /** @type {T[]} */ const annules = [], /** @type {T[]} */ autres = [];
-  for (const a of avoirs) {
-    const i = reste.findIndex((f) => f.ttc === -a.ttc);
-    if (i < 0) autres.push(a); else annules.push(a, ...reste.splice(i, 1));
+  const ordre = (/** @type {T} */ a, /** @type {T} */ b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  let reste = [...factures].sort(ordre); /** @type {T[]} */ const annules = [], /** @type {T[]} */ ambigus = [], /** @type {T[]} */ autres = [];
+  for (const a of [...avoirs].sort(ordre)) {
+    const f = a.ailleurs ? [] : reste.filter((x) => x.ttc === -a.ttc);
+    if (!f.length) { autres.push(a); continue; }
+    const unique = f.every((x) => x.montant === f[0].montant), pris = unique ? [f[0]] : f;
+    (unique ? annules : ambigus).push(a, ...pris);
+    reste = reste.filter((x) => !pris.includes(x));
   }
-  return { factures: reste, annules, avoirs: autres };
+  return { factures: reste, annules, ambigus, avoirs: autres };
 }
 
 /**
@@ -85,4 +93,17 @@ export function detailGrandLivre(ecritures, { compte, reprise, an, fournisseurDe
   const fin = ecritures.filter((x) => x.date === `${an - 1}-12-31`);
   if (fin.some((x) => /** @type {number} */ (x.debit) > 0)) return null;
   return fin.map((x, i) => ({ id: `gl-408-${i + 1}`, fournisseur: fournisseurDe(x.libelle), exercice: an - 1, montant: /** @type {number} */ (x.credit) }));
+}
+
+/**
+ * Pourquoi le 408 d'ouverture n'a pas de détail, dit à l'écran.
+ * @param {any[] | null | undefined} ecritures undefined : aucun grand livre cité @param {ReturnType<typeof detailGrandLivre>} detail @param {boolean} unSeul un seul compte 408, celui des réglages
+ */
+export function causeSansDetail(ecritures, detail, unSeul) {
+  if (!unSeul) return 'autre numéro de compte ou plusieurs comptes 408';
+  if (ecritures === undefined) return 'fournisseur non reconnu ou autre numéro de compte';
+  if (!ecritures || !ecritures.length) return 'grand livre cité par l\'ouverture absent ou incomplet en base';
+  if (!detail) return 'écriture du 408 illisible, au débit le 31/12 ou sous un autre compte au grand livre';
+  if (detail.some((x) => !x.fournisseur)) return 'fournisseur non reconnu au grand livre';
+  return 'plusieurs tiers à l\'ouverture, ou crédits du 31/12 au grand livre différents du solde';
 }
