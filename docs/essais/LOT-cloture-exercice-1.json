@@ -1,6 +1,6 @@
 {
  "lot": "cloture-exercice-1",
- "code": "cafed57a7204d229dcb226a1d7ac9d40b3c44387",
+ "code": "49651c8c5bcb04e8449d460620747e5b71c72942",
  "cas": [
   {
    "cas": "Période de clôture d'un exercice.",
@@ -35,7 +35,7 @@
   {
    "cas": "Corrections déjà validées non lues, ou lues et absentes.",
    "conforme": true,
-   "resultat": "tests/cloture-exercice.test.js, réussi le 24/12 : non lues, liste illisible, valeur nulle : à prouver, jamais une liste vide"
+   "resultat": "tests/cloture-exercice.test.js, réussi le 24/12 : non lues, liste illisible, valeur nulle, une seule correction abîmée ou chaîne incomplète : à prouver, jamais une liste vide"
   },
   {
    "cas": "Exercice pas fini, ou fini le jour même (31 décembre) ; instant absent ou faux.",
@@ -65,7 +65,7 @@
   {
    "cas": "Clôture demandée deux fois ; fiche de clôture déjà là, illisible, ou présente mais nulle.",
    "conforme": true,
-   "resultat": "tests/cloture-exercice.test.js, réussi le 24/12 : « deja-clos » ; treize fiches abîmées dont nulle : « fiche-illisible » ; clé non lue : jamais « ouvert »"
+   "resultat": "tests/cloture-exercice.test.js, réussi le 24/12 : « deja-clos » ; dix-sept fiches abîmées dont nulle : « fiche-illisible » ; clé non lue : jamais « ouvert »"
   },
   {
    "cas": "État d'un exercice, pour e3 et pour les écrans.",
