@@ -53,10 +53,20 @@ test('même marchand : reconnu sous d\'autres mots de banque, après « DE: » e
   for (const lib of [null, undefined, '', '12 | 34']) passe(ACHAT, [[20, 500, lib]]);
 });
 
+test('carte à paiement différé : le remboursement se lit au libellé de la part, et le délai part de la date d\'achat', () => {
+  const l = { compte: 'A', releve: 'r1', rang: 1, date: '2031-04-04', montant: -2490, libelle: 'PRELEVEMENT CARTE' }, part = (/** @type {number} */ n, /** @type {number} */ montant, /** @type {string} */ date_achat) => ({ id: `A|r1|1#${n}`, compte: 'A', date: l.date, date_achat, montant, regle: 'piece', type: 'piece', pcg: null, bien: null, statut: 'piece-attendue', raison: 'x', journal_ok: true, pieces: [] });
+  const faire = (/** @type {string} */ retour, /** @type {string} */ quand) => {
+    const us = [part(1, -3490, '2031-03-10'), part(2, 1000, quand)], j = /** @type {any} */ (journalLmnp({ an: AN, banque: [l], classement: us, cfgClassement: CFGC, cfg: CFG, ouvertures: [{ compte: '213000', debit: 5000, credit: 0 }, { compte: '108000', debit: 0, credit: 5000 }], od: [], biensQuotePart: [], biensConnus: BIENS, pieces: [], libelles: { [us[0].id]: 'ZORGLUB SHOP', [us[1].id]: retour },
+      verdicts: /** @type {any} */ ({ ok: true, sha: 'x', parLigne: new Map(us.map((x) => [x.id, [{ ligne: x.id, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [] }]])) }) }));
+    return j.sans_justificatif.examinees.find((/** @type {any} */ y) => y.ligne === us[0].id).refus_compter;
+  };
+  assert.equal(faire('ZORGLUB SHOP', '2031-03-20'), 'marchand-a-rembourse', 'avant le prélèvement, après l\'achat'); assert.equal(faire('PLOUC', '2031-03-20'), null); assert.equal(faire('ZORGLUB SHOP', '2031-03-09'), null);
+});
+
 test('site de vente dont la livraison n\'est pas lue : « compter » refusé même sans remboursement', () => { bloque('livraison-inconnue', 'ZORGLUB PAYMENTS', [], { regle: SITE }); });
 
 test('virement à une personne, chèque, service de paiement ou d\'envoi d\'argent : refusé quelle que soit la règle de classement', () => {
-  for (const lib of ['VIR INSTANTANE EMIS WERO | POUR: Jeanne Z', '01.04 Virement Vir Inst vers Jeanne Z', 'CHEQUE 12', '10.11 Chèque 12', '02.12 Prlv Paypal Europe', 'PAYPAL *ZORGLUB', 'CARTE X1 Wise | COMMERCE', 'CARTE X1 revolut.me/jeanne', 'CARTE X1 Remitly', 'CARTE X1 MGP*Leetchi SA', 'WESTERN UNION 12']) bloque('beneficiaire-inconnu', lib);
+  for (const lib of ['VIR INSTANTANE EMIS WERO | POUR: Jeanne Z', '01.04 Virement Vir Inst vers Jeanne Z', 'CHEQUE 12', '10.11 Chèque 12', '02.12 Prlv Paypal Europe', 'PAYPAL *ZORGLUB', 'CARTE X1 Wise | COMMERCE', 'CARTE X1 revolut.me/jeanne', 'CARTE X1 Remitly', 'CARTE X1 MGP*Leetchi SA', 'WESTERN UNION 12', 'CARTE X1 LYDIA APP']) bloque('beneficiaire-inconnu', lib);
   for (const lib of ['Virement 123456 vers Jeanne Z', 'VIR EMIS Jeanne Bricozor']) bloque('beneficiaire-inconnu', lib, [], { regle: 'enseigne' });
 });
 

@@ -183,6 +183,7 @@ const PRENOMS_PERMIS = {
     'motsCompta.re': ['maurice'], // la commune, sans « saint »
   },
   'perso.json': { 'releves.dons.organismes7UD.3': ['pierre'] }, // nom d'une fondation
+  'journal-entites.json': { 'lmnp.sans_justificatif.beneficiaire_inconnu.mots.15': ['lydia'] }, // service de paiement
   'pointage.json': { 'entrees.emetteursGeneriques.re': ['lydia'] }, // service de paiement
 };
 /** Noms vus dans un texte : prénom courant, nom connu par son empreinte, civilité suivie d'un nom. @param {any} v @returns {string[]} */

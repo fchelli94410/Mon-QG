@@ -33,7 +33,7 @@
       "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "contravention", "contraventions", "fps", "antai", "urssaf", "tresorerie", "direction generale des finances", "d g f i p", "sie", "cfe", "echeance pret"],
       "_source_sj4": "Lot SJ-4 (24/12/2026) : ce qui n'est pas établi sans papier, donc jamais compté. beneficiaire_inconnu.mots : mots entiers du libellé d'un virement, d'un chèque, d'un service de paiement ou d'envoi d'argent ; comptes_sans_mode : comptes dont le relevé lu ne garde pas le mode de paiement (compta/preuves/releves.js) ; livraison_inconnue.regles : règles de classement d'un site de vente dont l'adresse de livraison n'est pas lue ; remboursement_marchand : jours après l'achat (prudence interne) et mots du libellé qui ne nomment pas un marchand.",
       "beneficiaire_inconnu": {
-        "mots": ["vir", "virement", "virements", "wero", "paylib", "cheque", "cheques", "chq", "paypal", "wise", "revolut", "remitly", "mangopay", "mgp", "leetchi", "skrill", "western union", "moneygram"],
+        "mots": ["vir", "virement", "virements", "wero", "paylib", "cheque", "cheques", "chq", "paypal", "wise", "revolut", "remitly", "mangopay", "mgp", "leetchi", "lydia", "skrill", "western union", "moneygram"],
         "comptes_sans_mode": ["N26"]
       },
       "livraison_inconnue": { "regles": ["amazon"] },
