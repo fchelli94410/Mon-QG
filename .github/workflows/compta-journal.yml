@@ -41,12 +41,15 @@ permissions:
   id-token: write
   actions: read # garde-fou : pièces jointes et passages en cours, lus seulement
 concurrency:
-  # passages qui parlent à l'appli de secours : un à la fois, les trois robots ensemble
-  group: ${{ (inputs.par_le_secours == 'oui' || inputs.depuis_la_base == 'oui') && 'compta-secours' || 'compta-journal' }}
+  group: compta-journal
   cancel-in-progress: false
 jobs:
   journal:
     runs-on: ubuntu-24.04
+    # lot passages-secours-1 : passages qui parlent à l'appli de secours, un à la fois, les trois robots ensemble (en plus du groupe du robot, plus haut)
+    concurrency:
+      group: ${{ (inputs.par_le_secours == 'oui' || inputs.depuis_la_base == 'oui') && 'compta-secours' || format('compta-journal-{0}', github.run_id) }}
+      cancel-in-progress: false
     env:
       MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
       GARDE_COMPTA: ${{ github.workspace }}/garde-compta.json # sans ce fichier (place accordée par « Garde-fou »), aucun appel à l'appli
@@ -61,9 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/garde-fou.mjs debut-compta
-      # lot passages-secours-1 (24/12/2026) : contrôle réussi = MONQG_URL et SECOURS_VERSION pour les étapes suivantes ; avant l'étape « Année »,
-      # que les étapes always() attendent : un refus ne laisse rien partir
       - name: Appli de secours prête, au même code
+        # lot passages-secours-1 (24/12/2026) : contrôle réussi = MONQG_URL et SECOURS_VERSION pour les étapes suivantes ; avant l'étape « Année »,
+        # que les étapes always() attendent : un refus ne laisse rien partir
         if: inputs.par_le_secours == 'oui' && inputs.depuis_la_base != 'oui'
         run: node scripts/secours.mjs --pret
       - name: Année à juger (config/annees-jugees.json, jamais la date du jour)

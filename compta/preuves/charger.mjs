@@ -78,7 +78,7 @@ async function appliUneFois(q, corps, signal) {
   } catch (e) { erreur = e; throw e; } finally { garde.rendre({ ...await transfert.fini(r?.headers?.get?.(EN_TETE)), statut: r?.status, erreur }); }
   // lot passages-secours-1 : secours mis à jour en plein passage ; sans version (page d'erreur de l'hébergeur), traité comme une erreur ordinaire
   const attendue = process.env.SECOURS_VERSION, servie = r.headers?.get?.('x-version');
-  if (attendue && servie && servie !== attendue) garde.arreter('l’appli de secours a changé de version pendant le passage ; à relancer quand elle a le code de main');
+  if (attendue && servie && servie !== attendue) garde.arreterPassage('l’appli de secours a changé de version pendant le passage ; à relancer quand elle a le code de main');
   if (r.status !== 200 && !j.erreur) j.erreur = `HTTP ${r.status}`;
   return j;
 }

@@ -11,7 +11,7 @@ const nombre = (/** @type {any} */ x) => Number.isFinite(x) && x >= 0;
 /** connexion jamais ouverte : rien n'est parti, rien à compter */
 const PAS_PARTIE = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'];
 
-/** @typedef {{ accorde: number, appel: number, hebergement: number, base: number, enVol: number, nuit: boolean }} Accord */
+/** @typedef {{ accorde: number, appel: number, hebergement: number, base: number, enVol: number, nuit: boolean, arret?: boolean }} Accord */
 /** Contenu du fichier d'accord ; lève s'il est abîmé. @param {string} texte @returns {Accord} */
 export function lireAccord(texte) {
   const a = JSON.parse(texte);
@@ -47,8 +47,9 @@ export function plafond({ chemin, dire = console.log, sortir = (code) => process
     try { writeFileSync(`${chemin}.tmp`, JSON.stringify({ ...a, enVol })); renameSync(`${chemin}.tmp`, String(chemin)); } catch { arreter('garde-fou : compte du passage impossible à écrire, aucun appel de plus'); }
   };
   return {
-    /** arrêt rouge pour une autre raison que le plafond, mémoire gardée @param {string} phrase */
-    arreter,
+    /** arrêt rouge du passage entier, pour une autre raison que le plafond : ses programmes suivants (étapes always()) ne demandent plus rien ;
+     * mémoire gardée @param {string} phrase */
+    arreterPassage(phrase) { if (a) { a = { ...a, arret: true }; ecrire(); } arreter(phrase); },
     /** à faire juste avant l'arrêt (mémoire sur place) ; synchrone @param {() => void} f */
     avantArret(f) { avant.push(f); },
     /** attend une place, ou arrête le programme @param {AbortSignal} [signal] */
@@ -56,6 +57,7 @@ export function plafond({ chemin, dire = console.log, sortir = (code) => process
       if (!chemin) return;
       if (!a) {
         let lu; try { lu = lireAccord(readFileSync(chemin, 'utf8')); } catch { return arreter('garde-fou : aucune place accordée à ce passage, aucun appel à l’appli'); }
+        if (lu.arret) return arreter('passage déjà arrêté par un programme précédent, aucun appel de plus à l’appli');
         a = { ...lu, base: lu.base + lu.enVol * lu.appel, enVol: 0 }; // appels d'un programme précédent restés sans réponse : comptés, jamais attendus
         depart = a.hebergement;
       }

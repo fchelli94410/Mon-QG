@@ -182,13 +182,14 @@ test('par le secours, vrai programme et vrai git : adresse et version écrites a
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 test('robots compta : le choix, à la main ; contrôle avant l’année ; un seul passage à la fois vers le secours ; la nuit, rien ne change', () => {
-  const calc = (/** @type {string} */ e, /** @type {any} */ inputs, evenement = 'workflow_dispatch') => new Function('inputs', 'github', `return (${e})`)(inputs, { event_name: evenement });
+  const calc = (/** @type {string} */ e, /** @type {any} */ inputs, evenement = 'workflow_dispatch') => new Function('inputs', 'github', 'format', `return (${e})`)(inputs, { event_name: evenement, run_id: 7 }, (/** @type {string} */ t, /** @type {any} */ x) => t.replace('{0}', x));
   for (const n of ['journal', 'classement', 'intermediaires']) {
     const y = lire(`.github/workflows/compta-${n}.yml`), ex = (/** @type {RegExp} */ re) => (re.exec(y) || [])[1], base = n !== 'intermediaires';
     assert.match(y, /par_le_secours:\n\s+description: .*\n\s+type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/, n);
-    const g = ex(/^ {2}group: \$\{\{ (.*) \}\}$/m), si = ex(/name: Appli de secours prête, au même code\n {8}if: (.*)\n {8}run: node scripts\/secours\.mjs --pret\n/);
+    const g = ex(/^ {4}concurrency:\n {6}group: \$\{\{ (.*) \}\}\n {6}cancel-in-progress: false\n/m), si = ex(/name: Appli de secours prête, au même code\n(?: {8}#.*\n)+ {8}if: (.*)\n {8}run: node scripts\/secours\.mjs --pret\n/);
     const o = { par_le_secours: 'oui', depuis_la_base: 'non' }, nuit = {};
-    assert.equal(calc(g, o), 'compta-secours'); assert.equal(calc(g, nuit, 'schedule'), `compta-${n}`); assert.equal(calc(g, { par_le_secours: 'non', depuis_la_base: 'non' }), `compta-${n}`);
+    assert.equal(calc(g, o), 'compta-secours'); assert.equal(calc(g, nuit, 'schedule'), `compta-${n}-7`, 'à lui seul'); assert.equal(calc(g, { par_le_secours: 'non', depuis_la_base: 'non' }), `compta-${n}-7`);
+    assert.match(y, new RegExp(`^concurrency:\\n {2}group: compta-${n}\\n`, 'm'), 'deux passages du même robot ne se croisent jamais');
     assert.equal(calc(si, o), true); assert.equal(calc(si, nuit, 'schedule'), false); assert.equal(calc(si, { par_le_secours: 'non' }), false);
     if (base) { assert.equal(calc(g, { depuis_la_base: 'oui' }), 'compta-secours'); assert.equal(calc(si, { par_le_secours: 'oui', depuis_la_base: 'oui' }), false); }
     if (n === 'classement') { const c = ex(/^ {2}cancel-in-progress: \$\{\{ (.*) \}\}/m); assert.equal(calc(c, o), false); assert.equal(calc(c, { par_le_secours: 'non', depuis_la_base: 'non' }), true); } else assert.match(y, /cancel-in-progress: false/);

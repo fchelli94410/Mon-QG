@@ -162,11 +162,13 @@ test('secours mis à jour en plein passage : arrêt rouge après cette réponse,
   const memoire = `garderAussiALArret({ enregistrer: () => { console.log('GARDÉE'); return true; } });\n`;
   const x = await robot(memoire + compter, { SECOURS_VERSION: v });
   assert.equal(x.code, 1, x.dit); assert.match(x.dit, /GARDÉE[\s\S]*::error::l’appli de secours a changé de version/); assert.doesNotMatch(x.dit, /FAITS|bbbb/); assert.equal(appli.appels, 1);
+  // étape always() suivante du même passage : aucun appel, même à la version contrôlée
+  const suite = await robot(compter, { SECOURS_VERSION: v }); assert.equal(suite.code, 1); assert.equal(appli.appels, 1); assert.match(suite.dit, /::error::passage déjà arrêté/);
+  assert.equal((await fin()).code, 0); assert.equal(nom(), 'transfert-compta-6000000-main-1'); rmSync(accord); rmSync(sortie); await debut();
   // même arrêt pour une demande de lien OneDrive, qui relance elle-même ses coupures
   appli.appels = 0; const y = await robot(`await appli('op=pdf&compte=x&id=y'); console.log('FAITS');`, { SECOURS_VERSION: v });
   assert.equal(y.code, 1, y.dit); assert.equal(appli.appels, 1); assert.doesNotMatch(y.dit, /FAITS/);
-  assert.equal((await fin()).code, 0); assert.equal(nom(), 'transfert-compta-7000000-main-1');
-  appli.version = ''; appli.statut = 502;
+  rmSync(accord); await debut(); appli.version = ''; appli.statut = 502;
   assert.match((await robot(`const r = await appli('op=releves&an=2026'); console.log('RENDU', r.ok, r.erreur);`, { SECOURS_VERSION: v })).dit, /RENDU true HTTP 502/);
   appli.statut = 200; appli.version = autre; assert.match((await robot(compter)).dit, /FAITS 5/, 'sans le choix : comme avant');
 });
