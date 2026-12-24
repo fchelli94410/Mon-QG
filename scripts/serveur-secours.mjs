@@ -7,9 +7,9 @@
 // En http://localhost, la connexion Microsoft et le connecteur ne marchent pas (MONQG_URL doit être en https) : lecture sur ce PC seulement.
 // Mêmes variables que l'appli (clés), données par l'hébergeur ou le système, jamais écrites ici.
 // Bascule : 1) Vercel arrêté ; 2) MONQG_URL posée ici ET dans les variables du dépôt GitHub (robots compta : Journal, Classement,
-// Comptes intermédiaires, Garde) ; 3) adresse <MONQG_URL>/api/auth/callback déclarée chez Microsoft. Une seule adresse active à la fois,
+// Comptes intermédiaires, Garde ; robots de l'organisation, C199 : tri des mails et son secours, mémoire, bilan de nuit, surveillance) ; 3) adresse <MONQG_URL>/api/auth/callback déclarée chez Microsoft. Une seule adresse active à la fois,
 // sinon chaque mail est trié deux fois (un abonnement Outlook par adresse). Restent sur l'adresse officielle, donc arrêtés avec elle :
-// horaires du tri, tri depuis l'écran, page Siri et tous les autres robots (GitHub et PC).
+// tri de nuit et entretien, tri depuis l'écran, page Siri et tous les autres robots (GitHub et PC).
 import http from 'node:http';
 import { readFileSync, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
