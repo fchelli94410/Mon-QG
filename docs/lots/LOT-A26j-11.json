@@ -1,0 +1,162 @@
+{
+ "lot": "A26j-11",
+ "objet": "Le Havre et Montévrain : dépenses du gérant écrites d'après un lien rangé (achat au bilan, facture reliée), refacturation à part",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agents a46e6e19493d2bf80 et aca71b95b807bae27 (dernier commit), a8c046d45c8619ff9 (fusion), ad5a188b6457f5928 et af347dd6d34e68eed (code)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "ea160b305b908fb85ae3657744455448379d324f",
+ "relu": "02b433da85d30cbcaaf7a51d4da08ed9d0e671b8",
+ "rapport": "docs/lots/LOT-A26j-11-relecture.md",
+ "rapport_sha256": "78a9fa68609e77e52d9c389272de6601f82d5d0f9e37dab0146d1f06a2e20cef",
+ "regles_comptables": [
+  "lmnp-gerant-brut"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Le Havre : un seul lot, a) et b) ensemble si l'expert dit « pro » sur les deux, sinon b) d'abord (5 pièces déjà reliées). La toiture reste à part, « à prouver ». Vérifie aussi si ce lot referme d6 pour Le Havre (solde du gérant opposé au papier).",
+    "fait": true,
+    "preuve": "a) et b) ensemble : tests/compta-lotA26j11.test.js, test « réparation et serrure reliées à leur facture : 615200 contre le 467, à prouver, raison dite ; « remplacement » seul n'exclut pas » ; tests/compta-lotA26j11.test.js, test « refacturation : détail égal à la charge écrite, en 706 à part ; la charge reste entière ; le détail quitte la liste et le net écarté ». Toiture listée : tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée ». d6 vérifié : ce lot ne le referme pas, le solde calculé du gérant reste différent du papier (toiture, honoraires de travaux, chauffe-eau, plomberie, ménage, diagnostic, état des risques et solde du début restent à prouver)."
+   },
+   {
+    "demande": "ajoute à ton lot du Havre la plaque de Montévrain (jamais écrite, journal-gerants.js) ; [les équipements du Havre et la plaque] vont au bilan, une seule fois.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « achat payé en deux lignes du gérant, acompte et solde : deux écritures, somme au centime ; mois et autres lignes inchangés » ; tests/compta-lotA26j11.test.js, test « achat au bilan prouvé payé par le gérant : au compte 21 de la liasse, une seule écriture, réserve dite, dotation retrouvée ». Écart dit au coordinateur : la literie, jugée charge par la règle de la liasse (PCG art. 212-6), va en petit équipement et pas au bilan."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Réparation d'un convecteur, facture reliée à la ligne du gérant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « réparation et serrure reliées à leur facture : 615200 contre le 467, à prouver, raison dite ; « remplacement » seul n'exclut pas »"
+   },
+   {
+    "cas": "Remplacement d'une serrure et de verrous, facture reliée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « réparation et serrure reliées à leur facture : 615200 contre le 467, à prouver, raison dite ; « remplacement » seul n'exclut pas »"
+   },
+   {
+    "cas": "Couette et protège-matelas, facture reliée, notée « équipement », jugée charge par la règle de la liasse (PCG art. 212-6)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « couette jugée charge par la liasse : 606300, jamais aussi au bilan ; jugée immobilisation, ou non jugée : listée, jamais au 6 »"
+   },
+   {
+    "cas": "Douche remplacée, achat de l'exercice de la liasse payé par une ligne du gérant, montant lu par OCR",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « achat au bilan prouvé payé par le gérant : au compte 21 de la liasse, une seule écriture, réserve dite, dotation retrouvée »"
+   },
+   {
+    "cas": "Plaque de cuisson payée en deux lignes du gérant (acompte et solde) dont la somme est l'achat",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « achat payé en deux lignes du gérant, acompte et solde : deux écritures, somme au centime ; mois et autres lignes inchangés »"
+   },
+   {
+    "cas": "Achat au bilan dont une des lignes du gérant manque, n'est pas contrôlée, ou somme différente",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « achat au bilan : tout ou rien (ligne absente, non contrôlée, somme différente, autre compte, autre bien, travaux, partagée) »"
+   },
+   {
+    "cas": "Achat relié au gérant dont le paiement n'est pas jugé « prouve-gerant » par la liasse, ou au remboursement lié",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « achat au bilan : paiement non jugé « prouvé par le gérant », ou remboursement lié : rien d'écrit »"
+   },
+   {
+    "cas": "Facture entière de l'achat déjà débitée en banque, ou déjà au 21 ou au 6 ailleurs, alors que le gérant l'a payée en deux lignes",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « double compte : facture entière déjà débitée en banque, ou au 21 ou au 6 de la fin d'année ; une seule ligne en double : aucune des deux »"
+   },
+   {
+    "cas": "Une seule des deux lignes d'un achat en double compte, en travaux ou rendue par le gérant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « achat au bilan : tout ou rien (ligne absente, non contrôlée, somme différente, autre compte, autre bien, travaux, partagée) »"
+   },
+   {
+    "cas": "Ligne d'un achat au bilan que l'étape 1 refuse, mais reliée à une facture dont la nature irait en charge",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « ligne reliée dont un achat au bilan porte le fait, la pièce ou le montant : jamais en charge »"
+   },
+   {
+    "cas": "Chauffe-eau : facture au montant non vérifié, achat sans paiement relié",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée »"
+   },
+   {
+    "cas": "Appels de fonds pour la toiture, honoraires sur travaux, y compris reliés à leurs pièces",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée »"
+   },
+   {
+    "cas": "Plomberie (devis seul), état des risques, ménage de départ, diagnostic : aucun lien aujourd'hui",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée »"
+   },
+   {
+    "cas": "Détail « Entretien divers » de la recette, égal au centime à la literie écrite, 68 jours après",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « refacturation : détail égal à la charge écrite, en 706 à part ; la charge reste entière ; le détail quitte la liste et le net écarté »"
+   },
+   {
+    "cas": "Détail « Nettoyage » alors que la dépense de ménage n'est pas écrite",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « jamais le produit sans la charge : charge listée, en double, ou libellé hors liste (dépôt, caution, indemnité, remise) : détail listé »"
+   },
+   {
+    "cas": "Détail « dépôt de garantie », « caution », « indemnité », ou libellé hors liste, égal à une charge écrite",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « jamais le produit sans la charge : charge listée, en double, ou libellé hors liste (dépôt, caution, indemnité, remise) : détail listé »"
+   },
+   {
+    "cas": "Un dépôt de garantie (165) ou une créance sur le locataire (411) ouverts dans les à-nouveaux ou en banque, ou à-nouveaux non lus",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « refacturation refusée : dépôt (165) ou créance (411) ouverts, à-nouveaux non lus, dépôt nommé au compte rendu, deux détails égaux, plus de 92 jours, avant la charge »"
+   },
+   {
+    "cas": "Deux charges ou deux détails du même montant, détail négatif, détail à plus de 92 jours de la charge",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « refacturation refusée : dépôt (165) ou créance (411) ouverts, à-nouveaux non lus, dépôt nommé au compte rendu, deux détails égaux, plus de 92 jours, avant la charge »"
+   },
+   {
+    "cas": "Facture reliée lue par OCR, d'un autre exercice, d'un autre bien, notée à vérifier, au montant différent, devis, ou au-dessus du plafond",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « facture douteuse : OCR, autre exercice, autre bien, à vérifier, montant différent, devis, plafond, avoir, devise, date trop loin, en double : listée, raison inchangée »"
+   },
+   {
+    "cas": "Libellé du gérant et thème de la facture en désaccord ; libellé de réparation nommant un équipement à immobiliser (chauffe-eau, chaudière, douche, cuisine) ou une rénovation",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « libellé et facture en désaccord, ou équipement nommé (chauffe-eau, chaudière, douche, cuisine), rénovation, travaux : listée »"
+   },
+   {
+    "cas": "Dépense rendue par le gérant (crédit du même montant dans l'année)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « dépense rendue par le gérant dans l'année (crédit du même montant) : ni charge, ni achat »"
+   },
+   {
+    "cas": "Même montant déjà payé en banque ou déjà en dette de fin d'année",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « double compte : facture entière déjà débitée en banque, ou au 21 ou au 6 de la fin d'année ; une seule ligne en double : aucune des deux »"
+   },
+   {
+    "cas": "Liens calculés sur un autre jeu de comptes rendus que l'actif",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j11.test.js, test « lien douteux : règle avec OCR ou acompte, deux lignes, deux pièces, autre jeu de comptes rendus, ligne non contrôlée : listée »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j11.test.js, test « pannes : liens, pièces ou achats absents, illisibles, périmés ou d'une autre année : mêmes écritures et mêmes raisons qu'avant le lot »",
+   "service_sature": "tests/compta-lotA26j11-branchement.test.js, test « facture ou liens changés pendant le calcul : rien d'écrit »",
+   "donnee_absente": "tests/compta-lotA26j11.test.js, test « pannes : liens, pièces ou achats absents, illisibles, périmés ou d'une autre année : mêmes écritures et mêmes raisons qu'avant le lot » ; tests/compta-lotA26j11-branchement.test.js, test « lien absent ou facture à vérifier : la réparation reste listée, le reste du journal est écrit »"
+  },
+  "tests": "Essais lancés sur l'ancien code : 11 des 16 échouent ; sur le nouveau : tous verts. Suite entière verte sur le dernier code relu, relancée en recette.",
+  "retour_arriere": "git revert du lot puis nouveau calcul du journal ; aucune donnée source n'est modifiée",
+  "controle_en_ligne": "Après un calcul du journal LMNP 2025, lecture seule : 7 écritures de plus, toutes « à prouver » (serrure, convecteur, literie, refacturation de la literie, douche, plaque en deux lignes) ; les 93 autres des deux gérants inchangées ; dotations de la douche et de la plaque écrites, celle de la literie écartée ; aucun « gerants-solde-inattendu »"
+ },
+ "changements_methode": [
+  {
+   "id": "lmnp-gerant-brut",
+   "raison": "La règle ne disait pas quoi faire d'une dépense du gérant dont la facture est lue et reliée, ni d'un achat au bilan payé par lui, ni d'une charge refacturée au locataire.",
+   "effet": "7 écritures de plus, toutes « à prouver », les 93 autres identiques (docs/lots/LOT-A26j-11.json, controle_en_ligne) ; détail chiffré hors du dépôt, dans les fichiers du projet."
+  }
+ ]
+}
