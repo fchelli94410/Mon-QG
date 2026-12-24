@@ -11,8 +11,9 @@
 // sinon erreur date-piece-non-rangee. Liste mal formée = ignorée en entier, erreur. Fiche : docs/lancements/LOT-lmnp-date-piece-1.json.
 import { genererFEC } from '../../api/_fec.js';
 import { controleConformiteFEC } from '../../api/_fec_conformite.js';
+import { comptesCreesNotaire } from '../faits/journal-entite.js';
 
-export const VERSION_FORME_FEC = 'forme-fec-6';
+export const VERSION_FORME_FEC = 'forme-fec-7';
 const PROUVES = new Set(['prouve', 'reliee']);
 const NATURES = new Set(['interne', 'echeancier']);
 /** vraie date AAAA-MM-JJ du calendrier @param {any} d */
@@ -66,7 +67,8 @@ export function formeFec({ an, journal, cfg, communs = {}, fecAvant = [], siren 
   const glDouble = (/** @type {string} */ c) => !!(gl && typeof gl === 'object' && gl.totaux && typeof gl.totaux === 'object' && !Array.isArray(gl.totaux) && gl.totaux[c] && gl.totaux[c].double === true);
   const pcg = libellesPcg === undefined ? {} : pcgLisible(libellesPcg);
   if (!pcg) plus(erreurs, 'libelles-pcg-illisibles');
-  const crees = new Set([cfg.attente, cfg.virement_interne].filter((x) => typeof x === 'string' && x).map(String));
+  // lot FCI-71h : comptes créés par la config du notaire (compte associé, natures, correction), donnés par journal-entite.js seul
+  const crees = new Set([cfg.attente, cfg.virement_interne, ...comptesCreesNotaire(cfg)].filter((x) => typeof x === 'string' && x).map(String));
   const listeNatures = cfg.natures_pieces === undefined ? [] : naturesLisibles(cfg.natures_pieces);
   if (!listeNatures) plus(erreurs, 'natures-pieces-illisibles');
   /** nature de la pièce d'une écriture sans date rangée : 'interne', 'echeancier' ou null @param {any} x */
