@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerInventaireEntite } from '../api/_compta_faits_inventaire.js';
-import { creerFaits, stockageMemoire } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
+import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
+import { journalEntite } from '../compta/faits/journal-entite.js';
 import { faitsDuGrandLivre } from '../compta/preuves/ouverture-entite.js';
 
 const total = (/** @type {string[]} */ v) => ' '.repeat(59) + 'Total'.padEnd(20) + v[0].padStart(15) + v[1].padStart(26) + v[2].padStart(17);
@@ -89,3 +91,33 @@ test('inventaire : jamais calculé sur deux grands livres, avec la raison ; soci
   assert.deepEqual((await dossier('FCI').passer({ [NF('1')]: 'original', [NF('2')]: 'rectifie' })).r.inventaire, { ok: false, erreurs: [RAISON(2)] });
 });
 
+
+/** Journal d'une société sur une base en mémoire ; rend ce qui a été donné au calcul, la réponse et le jeu rangé. @param {string} entite @param {any} gl @param {any} inventaire */
+async function journalDe(entite, gl, inventaire) {
+  const faits = creerFaits(stockageMemoire()), e = entite.toLowerCase(), m = new Date('2026-01-02T00:00:00Z');
+  /** @type {any[]} */ const recu = [], cles = [];
+  for (const [nom, v] of [[`gl-${e}`, gl], [`inventaire-${e}`, inventaire]]) {
+    const cle = cleJeu(nom, 2029, v); cles.push(cle);
+    await faits.ajouter([[cle, v], [cleFin(nom, 2029, m), { jeu: cle }]]);
+  }
+  const r = /** @type {any} */ (await rangerJournalEntite(2029, entite, { premiereAnnee: 2040, faits: /** @type {any} */ (faits), base: async () => [], maintenant: m, calcul: (/** @type {any} */ x) => { recu.push(x); return journalEntite(x); } }));
+  const jeu = /** @type {any} */ (await faits.jeuActif(`journal-${e}`, 2029)).valeur;
+  return { recu: recu[0], r, jeu, cles, dit: jeu.statuts.filter((/** @type {any} */ s) => s.quoi === 'grand livre du cabinet') };
+}
+const INVENTAIRE = { pieces: [], compteurs: {}, fec_n1: null }, TOTAUX = { 606100: { debit: 1000, credit: 0, solde: 1000 } }; // inventé
+
+test('journal : deux grands livres en base (doute, ou ancien mélange) = grand livre absent, inventaire d\'avant non repris ni cité, contrôles faux, raison dite', async () => {
+  for (const entite of ['CHELSY', 'FCI']) for (const totaux of [{}, TOTAUX]) {
+    const x = await journalDe(entite, { docs: ['doc:a', 'doc:b'], totaux, a_prouver: [RAISON(2)] }, INVENTAIRE);
+    assert.deepEqual([x.recu.gl, x.recu.ecrituresGl, x.recu.inventaire], [null, null, null], entite);
+    assert.equal(x.jeu.sources.gl, x.cles[0]); assert.equal(x.jeu.sources.inventaire, null);
+    assert.equal(x.jeu.comparaison.absent, true); assert.equal(x.r.controlesOk, false);
+    assert.deepEqual(x.dit, [{ quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: RAISON(2), comptes: [] }]);
+  }
+});
+
+test('journal : un seul grand livre = rien ne change (grand livre et inventaire donnés au calcul et cités, aucun point de plus)', async () => {
+  const x = await journalDe('CHELSY', { docs: ['doc:a'], totaux: TOTAUX, a_prouver: [] }, INVENTAIRE);
+  assert.deepEqual([x.recu.gl.totaux, x.recu.inventaire], [TOTAUX, INVENTAIRE]);
+  assert.deepEqual([x.jeu.sources.gl, x.jeu.sources.inventaire], x.cles); assert.equal(x.dit.length, 0); assert.notEqual(x.jeu.comparaison.absent, true);
+});
