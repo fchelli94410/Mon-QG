@@ -94,6 +94,8 @@ async function repondre(req, res) {
       const r = await repondreGarde({ mode: u.get('mode'), quoi: u.get('quoi'), an: u.get('an') }, { faits: creerFaits(stockageQgEtat()) });
       return send(res, r.statut, r.corps);
     }
+    // lot secours-lecture-2 : connexion en lecture de l'appli de secours ; mots d'une liste fermée, jamais un message ni une valeur
+    if (op === 'lecturecode') return req.method === 'POST' ? send(res, 200, await (await import('./_ms_lecture.js')).repondreLecture(await corps(req)).catch(() => ({ ok: false, etat: 'base-muette' }))) : send(res, 405, { ok: false, etat: 'demande-inconnue' });
     if (op === 'etat') return send(res, 200, await j.etatJournal(undefined, u.get('fins') === '1'));
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     if (op === 'clejournal') return send(res, 200, (await import('./_compta_cle_journal.js')).repondreCleJournal()); // lot memoire-journal-1, robot vérifié par opAutorisee
@@ -164,7 +166,7 @@ async function repondre(req, res) {
     if ((op === 'mailspieces' && req.method === 'POST') || op === 'mailpj') {
       // lecture seule des mails ; le jeton Outlook du serveur est celui du tri (même droit, rien n'est écrit)
       if (!/\/\.github\/workflows\/compta-classement\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) return send(res, 403, { ok: false, erreur: 'réservé au robot « Classement »' });
-      const am = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access').catch(() => null);
+      const am = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access', { lecture: true }).catch(() => null);
       if (!am) return send(res, 503, { ok: false, erreur: 'connexion Outlook indisponible' });
       if (op === 'mailpj') {
         const { partiePJ } = await import('./_compta_mails.js');
