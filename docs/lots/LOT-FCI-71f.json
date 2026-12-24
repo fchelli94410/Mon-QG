@@ -1,0 +1,109 @@
+{
+ "lot": "FCI-71f",
+ "objet": "Journal FCI : n° de facture en code de lettrage des encaissements reliés qui la soldent",
+ "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
+ "relecteur": "agent indépendant a70ed39250784aa20 (avis avant code : a18940ffc34a8eeab)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "7d43366daf12fa1d2bb076eae6394d44ab861de2",
+ "relu": "82a1bb43bc420b04199056a460e80cdeed077a1f",
+ "rapport": "docs/lots/LOT-FCI-71f-relecture.md",
+ "rapport_sha256": "f70bee17dd754906269f7f58addf9097f91fdad2cb0f1b16745a5e59089a852e",
+ "refus": [],
+ "regles_comptables": "aucune : rapprochement facture ↔ règlement soldé (code de lettrage seulement), aucun montant, compte, statut ni écriture changé ; date de lettrage = lot suivant",
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 4 h 34 UTC, point 1) : les ventes FCI dont l'encaissement n'a pas le code de lettrage de la facture, dans compta/faits/journal-entite.js.",
+    "fait": true,
+    "preuve": "compta/faits/journal-entite.js › lettrerVentes ; base réelle : 4 factures soldées par 5 lignes reliées ; tests/fci-71f-lettrage-ventes.test.js"
+   },
+   {
+    "demande": "Le code de lettrage d'un encaissement est posé seulement quand la preuve est lue (ligne de banque reliée à la facture écrite), jamais déduit.",
+    "fait": true,
+    "preuve": "Code posé seulement si toutes les lignes reliées (preuve = clé de la facture) soldent la facture ; tests/fci-71f-lettrage-ventes.test.js cas 3 à 13"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture écrite en VE soldée par une seule ligne de banque reliée du même client (vrai cas : 2 factures).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 2 factures soldées chacune par 1 ligne reliée, même tiers, total = TTC, aucun code existant ; tests/fci-71f-lettrage-ventes.test.js cas 1"
+   },
+   {
+    "cas": "Facture soldée par deux lignes de banque reliées (vrai cas : 1 facture, 2 virements).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 1 facture soldée par 2 lignes reliées, même tiers, total = TTC ; tests/fci-71f-lettrage-ventes.test.js cas 2"
+   },
+   {
+    "cas": "Facture sans aucun encaissement relié (vrai cas : 4 factures, dont 2 payées sur le compte fermé et reprises du cabinet).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (dernier jeu journal-fci 2025) : 4 factures sans ligne reliée (2 reprises du cabinet sur le compte fermé, statut repris-cabinet ; 2 sans ligne) : rien posé ; tests/fci-71f-lettrage-ventes.test.js cas 3"
+   },
+   {
+    "cas": "Encaissements reliés dont le total est inférieur ou supérieur au TTC (acompte, trop-perçu).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 4 (total inférieur ou supérieur) et cas 11"
+   },
+   {
+    "cas": "Ligne de banque reliée à la facture mais sur un autre client auxiliaire, ou devenue « à prouver » après un marquage de config.",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 5 : autre tiers et marquage de config, groupe entier sans code"
+   },
+   {
+    "cas": "Ligne de banque reliée à un document qui n'a pas d'écriture VE (facture à prouver, n° en double, hors exercice).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 6 : facture à prouver, hors exercice, n° écrit deux fois"
+   },
+   {
+    "cas": "Une des lignes reliées à la facture a déjà un code de lettrage (relierReglements ou autre), différent du n° de facture.",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 7 : code existant gardé, groupe sans code ; collision de code : rien"
+   },
+   {
+    "cas": "Société sans option ventes (Chelsy, location meublée).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 8 : sans option ventes, aucun code ; Chelsy et location meublée n'ont pas l'option"
+   },
+   {
+    "cas": "Virement rejeté ou annulé relié à la facture (ligne « annulee » du classement, que le journal construit comme reliée).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 9 : ligne annulée exclue"
+   },
+   {
+    "cas": "Un seul virement pour plusieurs factures (la ligne n'a qu'une preuve).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 10"
+   },
+   {
+    "cas": "Avoir imputé sur la facture (total relié inférieur au TTC).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 11"
+   },
+   {
+    "cas": "Encaissement daté avant la facture (acompte qui solde).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 12"
+   },
+   {
+    "cas": "Facture de N-1 payée en N, ou facture de N payée en N+1.",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 13 (N+1) ; N-1 : aucune VE dans l'exercice, même chemin"
+   },
+   {
+    "cas": "N° de facture identique à un code déjà posé sur le même compte et le même tiers (n° d'écriture ou AN-…).",
+    "fait": true,
+    "preuve": "tests/fci-71f-lettrage-ventes.test.js cas 7 (collision)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Factures illisibles : pas de VE, donc aucun code (tests/fci-71f-lettrage-ventes.test.js cas 6)",
+   "service_sature": "sans objet : calcul pur sur le journal construit",
+   "donnee_absente": "tests/fci-71f-lettrage-ventes.test.js cas 3 et 8 : ligne non reliée ou pas d'option ventes, aucun code"
+  },
+  "tests": "TZ=Europe/Paris node --test sur les fichiers liés au journal des sociétés, à la forme du FEC et au lettrage : 1225 réussis, 0 échec ; eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert des commits du lot ; le robot recalcule le journal sans ces codes",
+  "controle_en_ligne": "Après le robot « Journal de banque » : jeu journal-fci 2025, 5 lignes de banque client lettrées avec 4 n° de facture, 4 autres factures sans encaissement lettré ; base-fec-forme:fci:2025 lettrage-non-solde −4, lettrage-retire-sans-date +5 ; Chelsy inchangé ; lecture seule"
+ }
+}
