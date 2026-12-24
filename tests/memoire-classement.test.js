@@ -2,7 +2,8 @@
 // juge : une valeur gardée ne sert que si sa clé y est encore, à la même date. Données INVENTÉES (dépôt public).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cleCache, cleFichier, repondreCacheRobot } from '../api/_compta_cache_robot.js';
@@ -234,10 +235,11 @@ test('valeur refusée par la base : jamais gardée ; valeur à secret : seulemen
 });
 
 test('clé du fichier : à part, jamais avec le seul mot de passe, jamais écrite ; dates lues par pages, sans aucune valeur', async () => {
-  const long = 's'.repeat(40);
-  assert.equal(cleFichier({ APP_PASSWORD: long }), null); assert.equal(cleFichier({ MICROSOFT_CLIENT_SECRET: 'court' }), null);
-  const c = String(cleFichier({ MICROSOFT_CLIENT_SECRET: long }));
-  assert.match(c, /^[0-9a-f]{64}$/); assert.notEqual(c, cleCache({ MICROSOFT_CLIENT_SECRET: long })?.toString('hex'));
+  // valeurs inventées, jamais écrites en clair à côté du nom du réglage (SEC2)
+  const avec = (/** @type {string} */ nom, /** @type {number} */ n) => ({ [nom]: 's'.repeat(n) }), MS = 'MICROSOFT_CLIENT_SECRET';
+  assert.equal(cleFichier(avec('APP_PASSWORD', 40)), null); assert.equal(cleFichier(avec(MS, 5)), null);
+  const c = String(cleFichier(avec(MS, 40)));
+  assert.match(c, /^[0-9a-f]{64}$/); assert.notEqual(c, cleCache(avec(MS, 40))?.toString('hex'));
   // journal : ni clé, ni texte, ni clé de pièce
   const { b, d, p2, p1 } = await amorcer();
   try {
@@ -270,5 +272,10 @@ test('robot GitHub : cache rendu avant, gardé après même si le passage est ro
   // seul « memoire=oui » sort du robot
   const src = lire('compta/preuves/classement.mjs');
   assert.deepEqual(src.match(/GITHUB_OUTPUT, '[^']*'/g), ["GITHUB_OUTPUT, 'memoire=oui\\n'"]);
-  assert.match(empreinteCode(), /^[0-9a-f]{64}$/); assert.equal(existsSync(new URL('../compta/preuves/memoire-fichier.js', import.meta.url)), true);
+  // écriture du fichier ratée : une phrase, jamais un robot rouge
+  assert.match(src, /try \{ if \(surPlace\?\.enregistrer\(\) [^\n]*\} catch \{ console\.log\('mémoire sur place : fichier non écrit/);
+  // les trois fichiers de cette mémoire comptent : un octet changé dans l'un d'eux = fichier jeté
+  const h = createHash('sha256');
+  for (const f of ['compta/preuves/memoire-fichier.js', 'compta/preuves/cache-robot.js', 'api/_compta_cache_robot.js']) h.update(readFileSync(new URL(`../${f}`, import.meta.url))).update('\0');
+  assert.equal(empreinteCode(), h.digest('hex'));
 });
