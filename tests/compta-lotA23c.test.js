@@ -165,3 +165,18 @@ test('A23c fusion A23d : fait de gérant daté par son seul mois = premier et de
   assert.match(String(fenetreAchat(a('m'), { ...base, lignesGerant: g('2025-11') }).raison), /finit après le 31\/12/, 'dernier jour de novembre + 60 j');
   for (const p of [null, '2025-13', '2025-3', 'mars']) assert.match(String(fenetreAchat(a('m'), { ...base, lignesGerant: g(p) }).raison), /illisible/, String(p));
 });
+
+test('A23c relecture 1 (GRAVE) : lignes reçues différentes du jeu « releves » = fenêtre non vérifiable (gérant payeur, lignes vides ou partielles)', () => {
+  const o = { dateOk: (/** @type {string} */ d) => /^\d{4}-\d{2}-\d{2}$/.test(d) };
+  const a = { date: '2025-03-05', piece: null, paiement: { lignes: [], gerant: 'g', faits: ['k'] } };
+  const lg = [{ fait: 'k', date: '2025-03-06', source: 'g' }];
+  const debit = { id: 'X|a|1#0', compte: 'BANQX', date: '2025-02-01', montant: -300, libelle: 'QUELCONQUE' }; // inventé
+  const credit = { id: 'X|a|2#0', compte: 'BANQX', date: '2025-05-01', montant: 200, libelle: 'QUELCONQUE' }; // inventé
+  const jeu = { complet: true, comptes: [{ compte: 'x-courant', banque: 'BANQX', solde_ouverture: 1000, solde_31_12: 900 }] }; // inventé
+  const c = (/** @type {any[]} */ lignes) => ({ an: 2025, cfg: { fenetre_jours: 60 }, lignes, lignesGerant: lg, BANQUES: new Set(), releves: jeu, pieceDe: new Map(), ligneDe: new Map(), o });
+  assert.match(String(fenetreAchat(a, c([])).raison), /différentes du jeu/, 'lignes vides');
+  assert.match(String(fenetreAchat(a, c([debit])).raison), /différentes du jeu/, 'lignes partielles');
+  assert.equal(fenetreAchat(a, c([debit, credit])).raison, null, 'lignes du jeu');
+  assert.match(String(fenetreAchat(a, c([debit, credit, { ...credit, id: 'Y|b|1#0', compte: 'AUTRE' }])).raison), /différentes du jeu/, 'banque hors du jeu');
+  assert.equal(fenetreAchat(a, { ...c([]), releves: null }).raison, null, 'sans jeu : relevés déjà « à prouver » par relevesJusquau');
+});

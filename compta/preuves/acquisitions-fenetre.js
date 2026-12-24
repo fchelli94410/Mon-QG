@@ -9,8 +9,10 @@
 //  - chaque compte suivi (lecteurCompte, seule définition) qui a des prélèvements de carte ou des parts dans l'exercice : la plus tardive date
 //    d'achat LUE de ses parts doit être ≥ E (sinon un remboursement peut être sur le prélèvement suivant) ; une part sans date d'achat
 //    lisible ne compte pas, jamais la date du prélèvement à sa place.
+//  - lignes reçues différentes du jeu « releves » (completude.js › banqueDuJeu faux) : fenêtre non vérifiable, raison gardée.
 import { lecteurCompte } from './acquisitions-paiement.js';
 import { MOTIF_CARTE_DIFFEREE } from './releves.js';
+import { banqueDuJeu } from './completude.js';
 
 /** date AAAA-MM-JJ décalée de n jours (UTC), null si hors bornes @param {string} d @param {number} n */
 const decaler = (d, n) => { const t = Date.parse(`${d}T00:00:00Z`) + n * 864e5; return Number.isFinite(t) && Math.abs(t) < 8.64e15 ? new Date(t).toISOString().slice(0, 10) : null; };
@@ -45,6 +47,11 @@ export function fenetreAchat(a, c) {
   const tri = [...dates].sort(), debut = decaler(tri[0], -j), fin = decaler(tri[tri.length - 1], j);
   if (!debut || !fin) return non('fenêtre de l\'achat hors bornes');
   if (fin > fin31) return non('fenêtre de l\'achat non couverte : elle finit après le 31/12', debut, fin);
+  // relecture 1 (GRAVE) : lignes reçues différentes du jeu « releves » (somme par banque ≠ écart des soldes, ou banque hors du jeu) :
+  // comptes et cartes non identifiables, rien n'est jugé couvert (sinon des lignes absentes vaudraient « aucun remboursement »)
+  // (sans jeu ou jeu sans compte : relevesJusquau est null, releves-incomplets déjà posé ; seuls les ids de config/comptes-suivis.json comptent)
+  const jeu = c.releves && Array.isArray(c.releves.comptes) && c.releves.comptes.length > 0;
+  if (jeu && !banqueDuJeu(c.releves, c.lignes)) return non('lignes de banque différentes du jeu « releves » : fenêtre de l\'achat non vérifiable', debut, fin);
   const ls = (Array.isArray(c.lignes) ? c.lignes : []).filter((/** @type {any} */ y) => y && typeof y === 'object');
   const sansDetail = (/** @type {any} */ y) => y.date_achat == null && MOTIF_CARTE_DIFFEREE.test(String(y.libelle ?? ''));
   if (ls.some((y) => sansDetail(y) && (!(typeof y.date === 'string' && o.dateOk(y.date)) || (y.date >= debut && y.date <= fin31)))) {

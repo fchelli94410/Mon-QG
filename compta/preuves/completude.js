@@ -16,7 +16,7 @@
 // Lot A-5a-5c (completude-5) : seuls les jeux de l'exercice sont lus. Relevés plafonnés au 31/12 : les lignes de banque de l'exercice
 // s'arrêtent au 31/12 et aucune ligne de N+1 n'est lue, une date plus loin serait « prouvée » sans ses mouvements lus (la base rendait la
 // date du dernier relevé, à cheval sur N+1, sans lire janvier). Comptes rendus : fin au plus tard le 31/12 (mois de l'exercice seulement).
-// L'extension par les jeux de N+1 (lots A-5a-5 / A-5a-5b) est retirée : le 31/12 + fenetre_jours n'est donc pas prouvable aujourd'hui.
+// L'extension par les jeux de N+1 (lots A-5a-5 / A-5a-5b) est retirée ; depuis le lot A23c, les acquisitions exigent le 31/12 (fenêtre par achat, acquisitions-fenetre.js).
 // Rien n'est deviné : toute preuve absente ou illisible rend null avec sa raison.
 import { createRequire } from 'node:module';
 import { dateOk } from './ligne-fec.js';
