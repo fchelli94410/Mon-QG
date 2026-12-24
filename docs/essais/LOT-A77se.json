@@ -1,0 +1,131 @@
+{
+ "lot": "A77se",
+ "code": "6d83be4194dcd8ec7843fe87089807cdb962d0b7",
+ "cas": [
+  {
+   "cas": "Tous les versements imprimés de l'exercice sont payés en banque ou sur PayPal",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due 0, dite « aucun versement imprimé en attente » ; écart = solde du 467. Essai réussi : tests/compta-lotA77se.test.js, « tous les versements payés, en banque ou sur PayPal : 0, dit « aucun versement imprimé en attente », écart = solde »"
+  },
+  {
+   "cas": "Versement imprimé fin décembre, introuvable en banque au 31/12, délai de banque qui dépasse la clôture",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : compté dans la somme due pour son montant ; « à prouver » : réception en janvier non lue ; date et montant listés. Essai réussi : tests/compta-lotA77se.test.js, « versement de fin décembre que rien ne paie, délai au-delà de la clôture : dans la somme due, à prouver, date et montant listés »"
+  },
+  {
+   "cas": "Versement de fin décembre, crédit de la plateforme d'un autre montant dans son délai (quelques centimes, groupé ou scindé), qui ne correspond à aucun versement reçu",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison dite : l'argent est peut-être arrivé autrement. Essai réussi : tests/compta-lotA77se.test.js, « crédit de la plateforme d'un autre montant, sans versement en face, dans le délai : inconnue ; nom lu au libellé ou au classement »"
+  },
+  {
+   "cas": "Export présent mais sans aucun versement de l'exercice (ancien, vide, mauvais fichier), pour la plateforme ou pour un profil Airbnb déclaré",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison « aucun versement de l'exercice lu » ; jamais 0. Essai réussi : tests/compta-lotA77se.test.js, « export sans aucun versement de l'exercice, principal ou autre profil : inconnue, jamais 0 »"
+  },
+  {
+   "cas": "Versement de fin décembre crédité en banque en janvier (la banque lue va au-delà du 31/12)",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : en attente au 31/12, compté dans la somme due ; le crédit de janvier ne le fait pas passer pour reçu à la clôture. Essai réussi : tests/compta-lotA77se.test.js, « crédité en janvier : toujours en attente au 31/12 »"
+  },
+  {
+   "cas": "Versement imprimé fin décembre et déjà crédité avant le 31/12",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : reçu : pas dans la somme due. Essai réussi : tests/compta-lotA77se.test.js, « crédité avant le 31/12 : reçu, pas dans la somme due »"
+  },
+  {
+   "cas": "Versement introuvable en banque dont le délai est fini avant la clôture",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : non expliqué : somme due inconnue, jamais ajoutée ni mise à zéro ; nombre et raison dits. Essai réussi : tests/compta-lotA77se.test.js, « introuvable alors que son délai est fini : non expliqué, somme inconnue, nombre dit, même avec une vraie attente »"
+  },
+  {
+   "cas": "Rapprochement ambigu : deux versements du même montant fin décembre, un seul crédit",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison dite ; jamais l'un choisi au hasard. Essai réussi : tests/compta-lotA77se.test.js, « deux versements du même montant fin décembre, un seul crédit : inconnue, aucun choisi »"
+  },
+  {
+   "cas": "Crédit peut-être rejeté ensuite, versement différent de la somme de ses lignes, versement sans date ou illisible",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison dite. Essai réussi : tests/compta-lotA77se.test.js, « crédit peut-être rejeté, versement différent de ses lignes, sans date ou illisible : inconnue »"
+  },
+  {
+   "cas": "Versement négatif ou nul (la plateforme retient au lieu de payer)",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue : une dette envers la plateforme ne se déduit pas en silence ; raison dite. Essai réussi : tests/compta-lotA77se.test.js, « versement négatif ou nul : inconnue, jamais déduit en silence »"
+  },
+  {
+   "cas": "Ligne de l'export sans versement en face, ou reprise pas encore retenue",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison dite. Essai réussi : tests/compta-lotA77se.test.js, « ligne de l'export sans versement en face : inconnue »"
+  },
+  {
+   "cas": "Séjour Airbnb ou Abritel fini avant le 31/12 et versé après",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : il relève du 418 (séjours à recevoir), pas de la somme due du 467 : jamais compté deux fois ; une phrase le dit. Essai réussi : tests/compta-lotA77se.test.js, « séjour fini avant le 31/12 et versé en janvier : pas dans la somme due, le 418 est dit ; versements d'un autre exercice ignorés »"
+  },
+  {
+   "cas": "Versement d'un autre exercice présent dans l'export (janvier suivant, décembre d'avant)",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : ignoré pour la somme due de cet exercice. Essai réussi : tests/compta-lotA77se.test.js, « séjour fini avant le 31/12 et versé en janvier : pas dans la somme due, le 418 est dit ; versements d'un autre exercice ignorés »"
+  },
+  {
+   "cas": "Export absent, d'une autre version du lecteur, illisible, tiré avant la fin de l'exercice, ou lignes à prouver qui touchent les versements",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison dite. Essai réussi : tests/compta-lotA77se.test.js, « export absent, autre version, illisible, incomplet ou versements à prouver : inconnue ; une ligne à prouver qui ne touche pas les versements ne gêne pas »"
+  },
+  {
+   "cas": "Export Abritel : la date de tirage n'est pas imprimée",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme donnée mais « à prouver », avec cette raison ; si le fichier est daté d'avant la fin de l'exercice : inconnue. Essai réussi : tests/compta-lotA77se.test.js, « Abritel : date de tirage non imprimée = à prouver ; fichier daté d'avant la fin de l'exercice = inconnue ; biens distincts, crédit sans bien »"
+  },
+  {
+   "cas": "Deux profils Airbnb sur le même compte 467",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : versements des deux profils contrôlés ensemble, mêmes contrôles d'export pour chacun, sommes en attente additionnées ; un profil déclaré et non lu ou tiré trop tôt : inconnue. Essai réussi : tests/compta-lotA77se.test.js, « deux profils Airbnb : versements contrôlés ensemble, attentes additionnées ; un profil non lu = inconnue »"
+  },
+  {
+   "cas": "Relevé PayPal présent mais avec un vrai trou (période partielle, soldes qui ne se suivent pas, lignes illisibles, reçu non relié, autre version, autre export), et versement Airbnb introuvable en banque, fin décembre compris",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue : il est peut-être arrivé sur PayPal ; jamais « en attente ». La seule raison « pas retrouvé sur PayPal : peut être arrivé après la clôture » n'est pas un trou du relevé : elle confirme l'attente. Essai réussi : tests/compta-lotA77se.test.js, « relevé PayPal avec un vrai trou et versement introuvable : inconnue ; sans versement introuvable, le trou ne gêne pas » et « « pas retrouvé sur PayPal », écrit par le vrai jeu, n'est pas un trou : l'autre versement y est reçu, celui de fin décembre reste en attente »"
+  },
+  {
+   "cas": "Solde du 467 différent de la somme due (centimes reçus sans versement, régularisation écartée)",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : les deux chiffres et l'écart affichés ; rien n'est passé en charge ni en produit ; le code « plateformes-solde-different » est compté au journal du robot, sans montant. Essai réussi : tests/compta-lotA77se.test.js, « solde différent de la somme due, ou solde nul et somme due positive : écart affiché et compté, sans montant »"
+  },
+  {
+   "cas": "Solde du 467 à zéro mais somme due positive",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : écart affiché : jamais « tout est bon » parce que le solde est nul. Essai réussi : tests/compta-lotA77se.test.js, « solde différent de la somme due, ou solde nul et somme due positive : écart affiché et compté, sans montant »"
+  },
+  {
+   "cas": "Relevé d'un compte suivi absent, en double ou ne couvrant pas le 31/12, lignes de banque illisibles, classement absent (réserves « releve-manquant-ou-en-double », « banque-non-controlee », « lignes-illisibles », « lignes-en-double », « classement-non-fourni », « aucune-ligne-de-banque » du journal)",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : aucun versement n'est dit en attente ni reçu : somme due inconnue pour chaque plateforme. Essai réussi : tests/compta-lotA77se.test.js, « banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n'est dit reçu ni en attente ; une autre réserve ne gêne pas »"
+  },
+  {
+   "cas": "Versement de fin d'année introuvable chez la plateforme, mais un crédit du même montant existe en banque dans son délai, quel que soit son classement",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison dite : le crédit est peut-être mal classé. Essai réussi : tests/compta-lotA77se.test.js, « crédit du même montant classé ailleurs dans le délai : inconnue ; au-delà ou avant, l'attente reste »"
+  },
+  {
+   "cas": "Personne sans cette plateforme : ni jeu, ni mouvement au 467",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : somme due inconnue, raison « aucun document lu », aucune réserve ni code ajoutés. Essai réussi : tests/compta-lotA77se.test.js, « sans cette plateforme : « aucun document lu », aucun code ; Booking : pas encore calculée, même avec un jeu ; gérants et conciergerie inchangés »"
+  },
+  {
+   "cas": "Booking, dont la somme due demande aussi ses factures mensuelles",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : toujours « inconnue », raison « pas encore calculée pour cette plateforme » ; jamais zéro, aucun code ni réserve ajoutés pour elle. Essai réussi : tests/compta-lotA77se.test.js, « sans cette plateforme : « aucun document lu », aucun code ; Booking : pas encore calculée, même avec un jeu ; gérants et conciergerie inchangés »"
+  },
+  {
+   "cas": "Mêmes documents dans un autre ordre, autre exercice",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : même résultat ; l'année vient du paramètre, délais et comptes de la configuration. Essai réussi : tests/compta-lotA77se.test.js, « autre ordre, autre exercice : même résultat »"
+  },
+  {
+   "cas": "Écritures, soldes et statuts du journal",
+   "conforme": true,
+   "resultat": "Obtenu comme attendu : inchangés par ce lot, au centime. Essai réussi : tests/compta-lotA77se.test.js, « le journal reçu n'est pas modifié par ce calcul : écritures, soldes et réserves intacts » ; tests/compta-lotA77d.test.js, « A77se : … écritures inchangées »"
+  }
+ ]
+}
