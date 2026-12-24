@@ -31,6 +31,7 @@ function reglages(tva) {
   const a = tva && tva.autoliquidation;
   if (!a || !Number.isInteger(a.taux) || a.taux <= 0 || a.taux > 100) throw new Error('TVA des commissions : taux absent ou invalide dans la configuration');
   if (typeof a.comptes !== 'string' || !/^4452\d*$/.test(String(a.compte)) || !new RegExp(a.comptes).test(String(a.compte))) throw new Error('TVA des commissions : compte absent ou invalide dans la configuration');
+  if (typeof tva.comptes !== 'string' || !new RegExp(tva.comptes).test(String(a.compte))) throw new Error('TVA des commissions : comptes de TVA à contrôler absents ou invalides dans la configuration');
   if (!Array.isArray(a.factures) || !a.factures.length || !a.factures.every((/** @type {any} */ x) => x && SOURCES.some((/** @type {any} */ s) => s.id === x.jeu && s.faits && lecteurFacture(s.faits.lecteur)?.montants.includes(x.etiquette)))) throw new Error('TVA des commissions : liste des factures absente ou invalide dans la configuration');
   return a;
 }
@@ -116,7 +117,7 @@ export function ecrituresTvaCommissions(e) {
 
 /** jambes du journal sur un compte de TVA qui ne sont ni une dette écrite ici ou reprise à l'ouverture, ni un paiement (débit) de cette dette ; réglages invalides : 0, l'erreur est déjà dite @param {any[]} ecritures @param {any} tva @returns {number} */
 export function tvaInattendue(ecritures, tva) {
-  try { reglages(tva); if (!tva.comptes) return 0; } catch { return 0; }
+  try { reglages(tva); } catch { return 0; }
   const tous = new RegExp(tva.comptes), dette = new RegExp(tva.autoliquidation.comptes);
   return (ecritures || []).flatMap((w) => (w.lignes || []).map((/** @type {any} */ l) => [w, l])).filter(([w, l]) => tous.test(String(l.compte)) && !(dette.test(String(l.compte)) && (String(w.source).startsWith(`${SOURCE}|`) || String(w.source).startsWith('ouverture-') || l.debit > 0))).length;
 }

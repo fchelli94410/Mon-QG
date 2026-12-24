@@ -70,6 +70,7 @@ test('jeu absent, d\'une ancienne version ou illisible ; réglages invalides : r
   assert.equal(fam(R(null)).etat, 'absente'); assert.equal(fam(R({ ...jeu([texte()]), version_code: 'booking-v1' })).etat, 'refusee'); assert.equal(fam(R({ version_code: V })).etat, 'refusee');
   const a = TVA.autoliquidation;
   for (const x of [{ taux: undefined }, { taux: '20' }, { taux: 0 }, { compte: undefined }, { compte: '445710' }, { factures: [] }, { factures: undefined }, { factures: [{ jeu: ID, etiquette: 'x' }] }, { factures: [{ jeu: 'inconnu', etiquette: 'commission' }] }]) { const r = R(jeu([texte()]), { tva: { ...TVA, autoliquidation: { ...a, ...x } } }); assert.ok(r.erreur, JSON.stringify(x)); assert.deepEqual(r.od, []); }
+  for (const comptes of [undefined, '(', '^999']) { const t = { ...TVA, comptes }; assert.ok(R(jeu([texte()]), { tva: t }).erreur, String(comptes)); assert.equal(tvaInattendue([], t), 0); }
   for (const x of [null, {}]) assert.ok(ecrituresTvaCommissions(/** @type {any} */ (x)).erreur);
 });
 
