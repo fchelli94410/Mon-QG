@@ -42,12 +42,12 @@ function lireMois(periode, ls, r, douteux, fins) {
  * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, virements: any[], douteux: any[],
  *   fins: Map<string, number>, imprimes: any[] }} e
  *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; douteux : lignes du gérant pas encore classées, candidates mais jamais rapprochées ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot
- * @returns {{ od: any[], resume: any, montant: number, complet: boolean }} montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
+ * @returns {{ od: any[], resume: any, montant: number, complet: boolean, payes: { periode: string, lot: number, virement: any }[] }} payes : mois rapprochés d'un virement unique (lot A26j-4) ; montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
  */
 export function partsAutresLots(e) {
   const r = e.recapitulatif, motif = !/^\d+$/.test(String(e.exploitant || '')) ? 'compte de l\'exploitant absent de la configuration' : refusJeu(e.jeu);
   /** @type {any} */ const resume = { recapitulatifs: 0, virements: e.virements.length + e.douteux.length, rapproches: 0, ecrites: 0, montant: 0, chaine: [], restes: [], refus: motif };
-  if (motif) return { od: [], resume, montant: 0, complet: false };
+  if (motif) return { od: [], resume, montant: 0, complet: false, payes: [] };
   const v = /** @type {any} */ (e.jeu).valeur, douteux = new Set(v.a_prouver.map((/** @type {any} */ x) => x.periode));
   /** @type {Map<string, any[]>} */ const parMois = new Map();
   for (const l of v.lignes) parMois.set(String(l.periode), [...(parMois.get(String(l.periode)) || []), l]);
@@ -75,5 +75,6 @@ export function partsAutresLots(e) {
     else if (m.lot === null || -somme(e.imprimes.filter((x) => x.periode === suivant.periode)) !== m.lot) resume.chaine.push(m.periode);
   }
   const suivis = mois.length === 12 && mois.every((m, i) => m.periode === `${e.an}-${String(i + 1).padStart(2, '0')}`);
-  return { od, resume, montant: resume.montant, complet: suivis && !resume.restes.length && !resume.chaine.length && resume.rapproches === 12 };
+  const payes = mois.filter((/** @type {any} */ m) => m.virement).map((/** @type {any} */ m) => ({ periode: m.periode, lot: m.lot, virement: m.virement }));
+  return { od, resume, payes, montant: resume.montant, complet: suivis && !resume.restes.length && !resume.chaine.length && resume.rapproches === 12 };
 }
