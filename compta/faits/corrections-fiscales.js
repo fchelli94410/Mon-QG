@@ -17,6 +17,19 @@
 // Une ligne sans montant n'est jamais lue pour 0 ; aucune ligne n'est « prouvée » (raisons ci-dessous).
 import { ligneSci } from './od-fin.js';
 
+const RAISON_NOTAIRE = 'frais du notaire réintégrés (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md) : correction d\'erreur de frais imputés avant l\'exercice, charge d\'un exercice antérieur non déductible (BOI-BIC-CHG-10-30-10 § 80 ; rectification de l\'exercice antérieur : BOI-BIC-BASE-40-10 § 100) ; frais d\'un autre dossier imputés dans l\'exercice, intérêt de l\'entité non prouvé (BOI-BIC-CHG-10-20-20 § 10)';
+
+/**
+ * Lot chelsy-notaire-v4 : réintégration des frais du notaire (centimes) = débits des comptes 6 des OD « notaire-correction » et
+ * « notaire-frais-transfert » du journal (un frais transféré daté de N-1 est dans la correction seulement : compté une fois). Seul calcul,
+ * repris par la borne de l'impôt (is-bornes.js). null si aucune de ces OD. @param {any} journal @returns {number | null}
+ */
+export function reintegrationNotaire(journal) {
+  const ods = journal ? (journal.ecritures || []).filter((/** @type {any} */ x) => x.source === 'notaire-correction' || x.source === 'notaire-frais-transfert') : [];
+  if (!ods.length) return null;
+  return ods.reduce((t, /** @type {any} */ x) => t + (x.lignes || []).filter((/** @type {any} */ y) => /^6/.test(String(y.compte))).reduce((u, /** @type {any} */ y) => u + (y.debit || 0) - (y.credit || 0), 0), 0);
+}
+
 const RAISON_N = 'ligne 28 de la 2072 de la SCI (résultat fiscal de l\'associé, euros imprimés) ; part imposable au titre de l\'exercice de clôture de la SCI (CGI art. 8 et 238 bis K-I ; BOI-BIC-CHAMP-70-20-10-20 § 260-270) ; calcul de la SCI non refait';
 const RAISON_N1 = 'imposition en N-1 non contrôlée (2033-B N-1 non lue)';
 const raisonPv = (/** @type {number} */ an) => `PV de l'AG ${an} sur les comptes ${an - 1} de la SCI non lu (exercice de rattachement)`;
@@ -67,6 +80,8 @@ export function correctionsFiscales({ an, cfg, journal, sci, sciCle }) {
     pas(st && st.raison ? st.raison : 'quote-part N-1 non calculée');
   }
   lignes.push(...donEtImpot(cfg, journal));
+  const rn = reintegrationNotaire(journal);
+  if (rn !== null) lignes.push({ motif: 'notaire', case: '330', centimes: rn, raison: RAISON_NOTAIRE });
   return { lignes };
 }
 

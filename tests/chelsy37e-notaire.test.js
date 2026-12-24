@@ -64,28 +64,27 @@ const jeuNot = (/** @type {string} */ t) => jeuPieces('not', 'CHELSY', 2029, [fa
 const run = (/** @type {any[][]} */ l, /** @type {any} */ not) => journalEntite({ an: 2029, cfg: CFG, classement: CL(l), fec: [], releves: null, suivants: [], fiches: [], dat: null, gl: null, not });
 const BANQUE = [ligne('b1', '2029-01-08', -105000), ligne('b2', '2029-03-02', 100000)]; // inventé
 
-test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; provision consommée = charge datée du relevé (37e-2b), compte de charge à prouver (chelsy-notaire-1)', () => {
-  const r = run(BANQUE, jeuNot(R0));
+test('37e-3 : versement = somme des « Reçu de » d\'une même date (≤ délai), restitution = débit de même montant : lignes reliées avec preuve ; frais du relevé à sa nature (chelsy-notaire-v4, la provision n\'est plus une charge en bloc)', () => {
+  const r = run(BANQUE, jeuNot(R0.replace(lg('15/01/2029', 'VRT FRAIS DE FORMALITE', '50,00', ''), lg('15/01/2029', 'VRT INFOGREFFE COUT', '50,00', '')))); // inventé
   const contre = r.journal.ecritures.filter((x) => x.origine !== 'od' && x.lignes.some((/** @type {any} */ y) => y.compte === N.compte));
   assert.equal(contre.length, 2);
   for (const e of contre) { const y = e.lignes.find((/** @type {any} */ z) => z.compte === N.compte); assert.equal(y.statut, 'reliee'); assert.match(String(y.preuve), /^fait:not:/); }
-  const od = r.journal.ecritures.find((x) => x.source === 'notaire-provision');
-  assert.deepEqual(od.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]), [[N.charge, 5000, 0, 'a-prouver'], [N.compte, 0, 5000, 'prouve']]);
-  assert.match(String(od.lignes[0].raison), /^compte de charge à prouver : /);
+  assert.ok(!r.journal.ecritures.some((x) => x.source === 'notaire-provision'));
+  const od = r.journal.ecritures.find((x) => x.source === 'notaire-frais');
+  const greffe = String(N.natures.find((/** @type {any} */ x) => /INFOGREFFE/.test(x.motif)).compte);
+  assert.deepEqual(od.lignes.map((/** @type {any} */ y) => [y.compte, y.debit, y.credit, y.statut]), [[greffe, 5000, 0, 'prouve'], [N.compte, 0, 5000, 'prouve']]);
   assert.equal(od.date, '2029-03-20');
   assert.match(String(od.lignes[0].preuve), /^fait:not:.* fait:not:/);
   assert.equal(r.journal.balance[N.compte].solde, 0);
   assert.equal(r.journal.balance[N.compte].statut, 'prouve');
-  assert.equal(r.journal.balance[N.charge].statut, 'a-prouver');
-  assert.ok(r.journal.controles.a_prouver.some((/** @type {any} */ l) => l.source === 'notaire-provision' && l.compte === N.charge && l.montant === 5000));
-  assert.ok(!r.journal.controles.a_prouver.some((/** @type {any} */ l) => l.compte === N.compte));
-  assert.ok(r.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'prouve'));
+  assert.ok(!r.journal.controles.a_prouver.some((/** @type {any} */ l) => l.compte === N.compte || l.compte === greffe));
+  assert.ok(r.statuts.some((s) => s.quoi === 'frais du notaire' && s.statut === 'prouve'));
 });
 
 test('37e-4 : provision non consommée (solde créditeur), ligne sans ligne du relevé, hors délai, relevé absent : « à prouver », aucune charge', () => {
   const a = run(BANQUE, jeuNot(R1));
   assert.ok(!a.journal.ecritures.some((x) => x.source === 'notaire-provision'));
-  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver' && /solde créditeur/.test(s.raison)));
+  assert.ok(a.statuts.some((s) => s.quoi === 'frais du notaire' && s.statut === 'a-prouver' && /nature unique/.test(s.raison)));
   const b = run([...BANQUE, ligne('b3', '2029-06-01', -7000)], jeuNot(R0)); // inventé
   assert.ok(b.statuts.some((s) => s.quoi === 'notaire' && s.statut === 'a-prouver' && /b3/.test(s.raison)));
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
@@ -138,7 +137,7 @@ test('37e-6 (relecture 1) : provision restituée = 467 soldé, prouvé ; somme g
   ], '1 050,00', '1 050,00', '0,00', '0,00'); // inventé
   const b = run(BANQUE, jeuNot(frais));
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
-  assert.ok(b.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
+  assert.ok(b.statuts.some((s) => s.quoi === 'frais du notaire' && s.statut === 'a-prouver'));
   assert.equal(b.journal.balance[N.compte].statut, 'a-prouver');
   // restitution imprimée mais absente de la banque : la ligne de banque reliée reste seule, la somme gardée reste « à prouver »
   const c = run(BANQUE, jeuNot(rest));
@@ -154,14 +153,14 @@ test('37e-7 (relecture 2) : restitution imprimée sans ligne de banque, restitut
   ], td, '1 050,00', '0,00', sc); // inventé
   const a = run(BANQUE, jeuNot(avec('20/03/2029', [lg('02/03/2029', 'N/VRT RESTITUTION PROV', '50,00', '')], '1 050,00', '0,00'))); // inventé
   assert.ok(!a.journal.ecritures.some((x) => x.source === 'notaire-provision'));
-  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && /sans ligne de banque/.test(s.raison)));
+  assert.ok(a.statuts.some((s) => s.quoi === 'frais du notaire' && /solde imprimé/.test(s.raison)));
   const b = run([...BANQUE, ligne('b3', '2029-03-03', 5000)], jeuNot(avec('20/03/2029', [lg('02/03/2029', 'N/VRT RESTITUTION PROV', '50,00', '')], '1 050,00', '0,00'))); // inventé
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
   const c = run(BANQUE, jeuNot(avec('20/03/2030', [lg('05/02/2030', 'N/VRT RESTITUTION PROV', '50,00', '')], '1 050,00', '0,00'))); // inventé
   assert.ok(!c.journal.ecritures.some((x) => x.source === 'notaire-provision'));
   assert.equal(c.journal.balance[N.compte].statut, 'a-prouver');
   const d = run(BANQUE, jeuNot(R0.replace(', le 20/03/2029', ', le 20/03/2030'))); // relevé daté après le 31/12 : aucun relevé de l'exercice
-  assert.ok(d.statuts.some((s) => s.quoi === 'provision du notaire' && /hors de l'exercice/.test(s.raison)));
+  assert.ok(d.statuts.some((s) => s.quoi === 'frais du notaire' && /hors de l'exercice/.test(s.raison)));
 });
 
 test('37e-8 (relecture 3) : relevé ancien à solde nul + relevé de N+1 portant la provision, ou provision rendue sans le mot restitution : aucune charge', () => {
@@ -169,19 +168,19 @@ test('37e-8 (relecture 3) : relevé ancien à solde nul + relevé de N+1 portant
   const lus = [faitsPiece('not', { texte: vieux, nom: 'a', id: 'a', empreinte: '1'.repeat(64) }), faitsPiece('not', { texte: R0.replace(', le 20/03/2029', ', le 20/03/2030'), nom: 'b', id: 'b', empreinte: '2'.repeat(64) })];
   const a = run(BANQUE, jeuPieces('not', 'CHELSY', 2029, lus, new Date('2030-01-01T00:00:00Z')).jeu[1]);
   assert.ok(!a.journal.ecritures.some((x) => x.source === 'notaire-provision'));
-  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && s.statut === 'a-prouver'));
+  assert.ok(a.statuts.some((s) => s.quoi === 'frais du notaire' && s.statut === 'a-prouver'));
   const rendu = R0.replace(lg('15/01/2029', 'VRT FRAIS DE FORMALITE', '50,00', ''), lg('15/01/2029', 'REMBT PROV', '50,00', '')); // inventé
   const b = run(BANQUE, jeuNot(rendu));
   assert.ok(!b.journal.ecritures.some((x) => x.source === 'notaire-provision'));
-  assert.ok(b.statuts.some((s) => s.quoi === 'provision du notaire' && /visant la provision/.test(s.raison)));
+  assert.ok(b.statuts.some((s) => s.quoi === 'frais du notaire' && /nature unique/.test(s.raison)));
 });
 
 test('37e-9 (relecture 4) : relevé refusé à côté d\'un relevé lu, provision rendue au libellé « PROVISION » : conditions non remplies', () => {
   const lus = [faitsPiece('not', { texte: R0, nom: 'a', id: 'a', empreinte: '1'.repeat(64) }), faitsPiece('not', { texte: R1.replace('1 030,00', '1 031,00').replace(', le 20/03/2029', ', le 20/06/2029'), nom: 'b', id: 'b', empreinte: '2'.repeat(64) })]; // inventé
   const a = run(BANQUE, jeuPieces('not', 'CHELSY', 2029, lus, new Date('2030-01-01T00:00:00Z')).jeu[1]);
-  assert.ok(a.statuts.some((s) => s.quoi === 'provision du notaire' && /refusé/.test(s.raison)));
+  assert.ok(a.statuts.some((s) => s.quoi === 'frais du notaire' && /refusé/.test(s.raison)));
   const rendu = R0.replace(lg('15/01/2029', 'VRT FRAIS DE FORMALITE', '50,00', ''), lg('15/01/2029', 'REMBT PROVISION', '50,00', '')); // inventé
-  assert.ok(run(BANQUE, jeuNot(rendu)).statuts.some((s) => s.quoi === 'provision du notaire' && /visant la provision/.test(s.raison)));
+  assert.ok(run(BANQUE, jeuNot(rendu)).statuts.some((s) => s.quoi === 'frais du notaire' && /nature unique/.test(s.raison)));
 });
 
 test('51t : versement jusqu\'à quinze jours avant le reçu du notaire, restitution jusqu\'à quinze jours après, un jour de plus à prouver', () => {

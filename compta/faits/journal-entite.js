@@ -242,7 +242,7 @@ export function journalEntite(e) {
     for (const s of r.statuts) statuts.push({ quoi: `quote-part SCI ${s.sci}`, statut: s.statut, raison: s.raison, comptes: s.comptes });
   }
   // notaire (lot Chelsy-37e) : lignes de banque de la règle reliées au relevé de compte du notaire lu (jeu « not-<e> »)
-  if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts);
+  if (C.notaire) notaire(C.notaire, lignes, e.not || null, an, od, statuts, e.fec || []);
   // lot FCI-B3-78a-2a-1 : écritures d'inventaire de l'appli (jeu « inventaire-<e> », champ appli : construites depuis les valeurs
   // imprimées lues, jamais depuis les lignes du cabinet) ; toute autre pièce de l'exercice = statut « à prouver » avec ses comptes ;
   // jeu absent ou d'une autre version = statut « à prouver » (aucune OD), jamais vert silencieux
@@ -401,18 +401,21 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) 
  * Notaire : un débit de banque de la règle = la somme des crédits « Reçu de » (motif recu) d'une même date du relevé, de la date du
  * débit à delai_jours après ; un crédit de banque = un débit « restitution » de même montant du relevé, de delai_jours avant à la date
  * du crédit. Ligne reliée : statut « reliee », preuve = clés des faits. Somme gardée par le notaire (versements reliés − restitutions
- * reliées) : nulle = 467 soldé (prouvé) ; égale à la provision sur frais imprimée = charge (choix chelsy-notaire-provision) aux
- * conditions ci-dessous ; sinon « à prouver ». Toutes les lignes doivent être reliées. Modifie lignes (statut, preuve), od et statuts.
- * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts
+ * reliées) : nulle = 467 soldé (prouvé) ; sinon frais du notaire par nature et par exercice (fraisNotaire, lot chelsy-notaire-v4).
+ * Toutes les lignes doivent être reliées. Modifie lignes (statut, preuve), od et statuts.
+ * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts @param {any[]} fecN1
  */
-function notaire(N, lignes, not, an, od, statuts) {
-  const comptes = [N.compte, N.charge];
+function notaire(N, lignes, not, an, od, statuts, fecN1) {
+  const comptes = [N.compte, ...(Array.isArray(N.natures) ? N.natures.map((/** @type {any} */ x) => x && x.compte) : []), N.correction].filter(Boolean).map(String);
   const nl = lignes.filter((l) => l.regle === N.regle);
   const rel = not && Array.isArray(not.releves) ? not.releves : [];
   if (not && not.a_prouver && not.a_prouver.length) statuts.push({ quoi: 'relevé du notaire', statut: 'a-prouver', raison: not.a_prouver.join(' ; '), comptes });
   if (!rel.length) { if (nl.length) statuts.push({ quoi: 'notaire', statut: 'a-prouver', raison: 'relevé de compte du notaire non lu', comptes }); return; }
   const RR = new RegExp(N.recu, 'i'), RS = new RegExp(N.restitution, 'i');
-  /** @type {any[]} */ const toutes = rel.flatMap((/** @type {any} */ r) => r.lignes);
+  // lot chelsy-notaire-v4 : une ligne imprimée dans deux relevés qui se recouvrent (même date, libellé, débit, crédit) = une ligne
+  /** @type {Map<string, any>} */ const uniques = new Map();
+  for (const x of rel.flatMap((/** @type {any} */ r) => r.lignes)) { const k = `${x.date}|${x.libelle}|${x.debit}|${x.credit}`; if (!uniques.has(k)) uniques.set(k, x); }
+  /** @type {any[]} */ const toutes = [...uniques.values()];
   /** @type {Set<string>} */ const prises = new Set();
   /** @type {any[]} */ const recus = [];
   /** @type {string[]} */ const libres = [];
@@ -436,26 +439,77 @@ function notaire(N, lignes, not, an, od, statuts) {
   // gardé par le notaire = versements reliés − restitutions reliées (lignes du relevé) ; 0 = 467 soldé, rien à passer
   const garde = recus.reduce((t, x) => t + x.credit, 0) - toutes.filter((x) => prises.has(x.fait) && x.debit).reduce((t, x) => t + x.debit, 0);
   if (!garde) { statuts.push({ quoi: 'notaire', statut: 'prouve', raison: null, comptes }); return; }
-  // lot 37e-2 : charge de la provision sur frais, seulement si TOUTES les conditions imprimées tiennent (sinon « à prouver ») :
-  // 1) aucun « Reçu de » de l'entité daté de l'exercice ni aucune restitution datée de l'exercice ou après laissés sans ligne de banque ; 2) aucune restitution ne vise la
-  // provision (aucun débit imprimé au motif provision) ; 3) somme gardée = provision imprimée de l'exercice ; 4) relevé le plus récent
-  // rangé daté de l'exercice et après la provision, sans solde créditeur (le notaire ne détient plus rien)
-  const fin = `${an}-12-31`, RP = new RegExp(N.provision, 'i');
-  const prov = recus.filter((x) => RP.test(x.libelle) && x.date.startsWith(`${an}-`)), montant = prov.reduce((t, x) => t + x.credit, 0);
-  const dernier = rel[rel.length - 1]; // relevé le plus récent rangé, quel que soit son exercice
-  const raison = not.a_prouver && not.a_prouver.length ? 'relevé du notaire refusé : le plus récent n\'est pas sûr'
-    : toutes.some((x) => !prises.has(x.fait) && x.date >= `${an}-01-01` && ((x.credit && RR.test(x.libelle) && x.date <= fin) || (x.debit && RS.test(x.libelle)))) ? 'versement ou restitution du relevé sans ligne de banque'
-    : toutes.some((x) => x.debit && RP.test(x.libelle)) ? 'débit imprimé visant la provision (restitution possible)'
-      : !montant || garde !== montant ? 'somme gardée par le notaire différente de la provision sur frais imprimée'
-        : !dernier.date.startsWith(`${an}-`) || prov.some((x) => x.date > dernier.date) ? 'relevé du notaire le plus récent hors de l\'exercice ou antérieur à la provision'
-          : dernier.solde_crediteur !== 0 ? 'solde créditeur au dernier relevé du notaire : provision non consommée' : null;
-  if (raison) { statuts.push({ quoi: 'provision du notaire', statut: 'a-prouver', raison, comptes }); return; }
-  od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-PROV', lib: 'Provision sur frais consommée par le notaire', source: 'notaire-provision', statut: 'prouve',
-    lignes: [{ compte: N.charge, debit: montant, credit: 0, preuve: [...prov.map((x) => x.fait), dernier.fait].join(' '),
-      // lot chelsy-notaire-1 : montant et consommation prouvés par le relevé, compte de charge à prouver (choix chelsy-notaire-provision)
-      statut: 'a-prouver', raison: 'compte de charge à prouver : le relevé du notaire n\'impute pas la provision à une nature de frais (décompte non lu)' },
-    { compte: N.compte, debit: 0, credit: montant, statut: 'prouve' }] });
-  statuts.push({ quoi: 'provision du notaire', statut: 'prouve', raison: null, comptes });
+  if (not.a_prouver && not.a_prouver.length) { statuts.push({ quoi: 'frais du notaire', statut: 'a-prouver', raison: 'relevé du notaire refusé : le plus récent n\'est pas sûr', comptes }); return; }
+  fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, comptes);
+}
+
+/**
+ * Lot chelsy-notaire-v4 (24/12/2026, règle refaire-zero/chelsy/notaire-v4.md, expert « pro ») : chaque frais imputé au compte de
+ * l'entité sur le relevé du notaire est passé à sa nature et à son exercice (date d'imputation du relevé : choix de l'expert pour ce
+ * relevé, limite écrite) ; la provision n'est plus une charge en bloc (OD NOTAIRE-PROV retirée).
+ *   frais de l'exercice : compte de la nature unique de config (od.notaire.natures, motif du libellé) ; transférés d'un autre dossier
+ *     (od.notaire.transfert) : OD à part « notaire-frais-transfert », réintégrée en 330 (intérêt de l'entité non prouvé, BOI-BIC-CHG-10-20-20 § 10) ;
+ *   frais imputés avant l'exercice, absents du FEC N-1 : correction d'erreur (od.notaire.correction, PCG 122-6, ligne 300), réintégrée en
+ *     330 ; contrepartie : compte courant d'associé (od.notaire.compte_associe, « à prouver ») pour les versements d'un tiers pour le
+ *     compte de l'entité (od.notaire.pour_compte), 467 pour le reste ;
+ *   dette au 31/12 = solde débiteur imprimé du dernier relevé, contrôlée : frais − versements tiers − somme gardée.
+ * Toute condition manquante : « à prouver » avec la raison, aucune OD.
+ * @param {any} N @param {any[]} rel @param {any[]} toutes @param {any[]} recus @param {Set<string>} prises @param {any[]} fecN1
+ * @param {number} an @param {any[]} od @param {any[]} statuts @param {string[]} comptes
+ */
+function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, comptes) {
+  const pas = (/** @type {string} */ raison) => { statuts.push({ quoi: 'frais du notaire', statut: 'a-prouver', raison, comptes }); };
+  const natures = Array.isArray(N.natures) && N.natures.length && N.natures.every((/** @type {any} */ x) => x && typeof x.motif === 'string' && /^6\d+$/.test(String(x.compte))) ? N.natures : null;
+  if (!natures || !N.transfert || !N.pour_compte || !N.compte_associe || !N.correction || !N.libelle_fec) return pas('natures des frais du notaire non réglées');
+  if (rel.some((/** @type {any} */ r) => !Number.isInteger(r.solde_debiteur) || !Number.isInteger(r.solde_crediteur))) return pas('solde imprimé d\'un relevé du notaire absent');
+  const debut = `${an}-01-01`, fin = `${an}-12-31`, dernier = rel[rel.length - 1];
+  if (!String(dernier.date).startsWith(`${an}-`) || toutes.some((/** @type {any} */ x) => x.date > dernier.date)) return pas('relevé du notaire le plus récent hors de l\'exercice');
+  const lignes = toutes; // déjà une ligne par ligne imprimée (notaire)
+  const RR = new RegExp(N.recu, 'i'), RS = new RegExp(N.restitution, 'i'), RT = new RegExp(N.transfert, 'i'), RC = new RegExp(N.pour_compte, 'i'), RF = new RegExp(N.libelle_fec, 'i');
+  const frais = lignes.filter((x) => x.debit > 0 && !RS.test(x.libelle));
+  const ant = frais.filter((x) => x.date < debut), cour = frais.filter((x) => x.date >= debut && x.date <= fin);
+  const tiers = lignes.filter((x) => x.credit > 0 && !RR.test(x.libelle));
+  if (tiers.some((x) => !RC.test(x.libelle))) return pas('versement au notaire d\'un tiers inconnu');
+  if (tiers.some((x) => x.date >= debut)) return pas('versement d\'un tiers pour le compte de l\'entité daté de l\'exercice : non géré');
+  const somme = (/** @type {any[]} */ l, /** @type {'debit' | 'credit'} */ k) => l.reduce((t, x) => t + x[k], 0);
+  const sAnt = somme(ant, 'debit'), sTiers = somme(tiers, 'credit');
+  if (sTiers > sAnt) return pas('versements d\'un tiers supérieurs aux frais antérieurs à l\'exercice');
+  if (ant.length) {
+    if (!fecN1 || !fecN1.length) return pas('frais antérieurs à l\'exercice : FEC de l\'exercice précédent non rangé');
+    const montants = new Set(tiers.map((x) => x.credit));
+    const vu = fecN1.find((f) => String(f.compte_fec) === String(N.compte) || RF.test(String(f.libelle_imprime || ''))
+      || (String(f.compte_fec) === String(N.compte_associe) && f.champs && (montants.has(f.champs.credit) || montants.has(f.champs.debit))));
+    if (vu) return pas('frais antérieurs à l\'exercice peut-être déjà comptés au FEC de l\'exercice précédent');
+  }
+  /** @type {any[]} */ const courants = [];
+  /** @type {any[]} */ const transferts = [];
+  for (const x of cour) {
+    const n = natures.filter((/** @type {any} */ y) => new RegExp(y.motif, 'i').test(x.libelle));
+    if (n.length !== 1) return pas(`frais du notaire sans nature unique : ${x.date} (${n.length} nature(s) de config)`);
+    (RT.test(x.libelle) ? transferts : courants).push({ ...x, compte: String(n[0].compte) });
+  }
+  // dette au 31/12 : frais − versements tiers − somme gardée (versements de l'entité reliés − restitutions reliées) = solde imprimé
+  const garde = recus.reduce((t, x) => t + x.credit, 0) - toutes.filter((x) => prises.has(x.fait) && x.debit).reduce((t, x) => t + x.debit, 0);
+  const dette = sAnt + somme(cour, 'debit') - sTiers - garde;
+  if (dette !== dernier.solde_debiteur - dernier.solde_crediteur) return pas('solde du compte du notaire différent du solde imprimé du dernier relevé');
+  const preuve = (/** @type {any[]} */ l) => [...l.map((x) => x.fait), dernier.fait].join(' ');
+  const LIMITE = 'exercice = date d\'imputation au relevé du notaire (choix de l\'expert pour ce relevé)';
+  if (ant.length) {
+    /** @type {any[]} */ const l = [{ compte: String(N.correction), debit: sAnt, credit: 0, preuve: preuve(ant), statut: 'prouve' }];
+    if (sTiers) l.push({ compte: String(N.compte_associe), debit: 0, credit: sTiers, preuve: preuve(tiers), statut: 'a-prouver', raison: 'versement au notaire par un tiers pour le compte de l\'entité : banque du tiers non lue' });
+    if (sAnt - sTiers) l.push({ compte: String(N.compte), debit: 0, credit: sAnt - sTiers, statut: 'prouve' });
+    od.push({ journal: 'OD', date: dernier.date, piece: 'NOTAIRE-CORR', lib: `Correction d'erreur : frais du notaire imputés avant ${an}`, source: 'notaire-correction', statut: 'prouve', lignes: l });
+  }
+  const ecrire = (/** @type {any[]} */ l, /** @type {string} */ piece, /** @type {string} */ source, /** @type {string} */ lib) => {
+    if (!l.length) return;
+    /** @type {Record<string, any[]>} */ const g = {};
+    for (const x of l) (g[x.compte] ||= []).push(x);
+    od.push({ journal: 'OD', date: dernier.date, piece, lib, source, statut: 'prouve',
+      lignes: [...Object.keys(g).sort().map((c) => ({ compte: c, debit: somme(g[c], 'debit'), credit: 0, preuve: preuve(g[c]), statut: 'prouve', raison: LIMITE })), { compte: String(N.compte), debit: 0, credit: somme(l, 'debit'), statut: 'prouve' }] });
+  };
+  ecrire(courants, 'NOTAIRE-FRAIS', 'notaire-frais', 'Frais du notaire de l\'exercice');
+  ecrire(transferts, 'NOTAIRE-TRANSF', 'notaire-frais-transfert', 'Frais d\'un autre dossier imputés par le notaire');
+  statuts.push({ quoi: 'frais du notaire', statut: 'prouve', raison: null, comptes });
 }
 
 /**

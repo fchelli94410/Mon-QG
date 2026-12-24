@@ -4,7 +4,8 @@
 //   RF_haut (centimes) = résultat avant IS du journal (classes 6 et 7 hors 695 / 699, comparaison du grand livre)
 //     − quotes-parts comptables des SCI (produit − charge de od.sci, toutes leurs lignes venant d'une OD « qp-<sci> »)
 //     + Σ résultat fiscal de l'associé imprimé à la 2072 de chaque SCI (ligne 28, catégorie IS : CGI art. 238 bis K-I)
-//     + charge du don (réintégrée : CGI art. 238 bis).
+//     + charge du don (réintégrée : CGI art. 238 bis)
+//     + frais du notaire réintégrés (lot chelsy-notaire-v4 : corrections-fiscales.js › reintegrationNotaire).
 //   Pourquoi une borne haute : seules restent non prouvées les écritures du don (réintégrée) et des SCI (remplacées par la part fiscale
 //   imprimée) ; une ligne à prouver n'est admise que si elle ne peut pas cacher un produit (produit à prouver = surestimé au pire ;
 //   sortie de banque classée au bilan = charge cachée au pire) ; toute autre situation → null avec la raison.
@@ -12,6 +13,7 @@
 import { ligneSci } from './od-fin.js';
 import { arrondiEuro } from './comptes-sci.js';
 import { VERSION_JOURNAL } from './journal.js';
+import { reintegrationNotaire } from './corrections-fiscales.js';
 
 /**
  * @param {{ an: number, cfg: any, journal: any, sci: { sci: any[], a_prouver: string[] } | null, sciCle: string | null }} e
@@ -78,6 +80,8 @@ export function borneIs({ an, cfg, journal, sci, sciCle }) {
     rf2072 += g.x.rf_associe * 100 + 50; // euros imprimés arrondis : + 50 centimes par SCI garde la borne haute
   }
   const don = D && bal[String(D.charge)] ? bal[String(D.charge)].debit - bal[String(D.charge)].credit : 0;
-  const borne = r.appli - qp + rf2072 + don;
-  return { borne: arrondiEuro(borne), etabli: borne <= 0, raison: borne <= 0 ? null : 'borne haute du résultat fiscal positive : un bénéfice est possible', detail: { rai: r.appli, quotes_parts: qp, part_fiscale_sci: rf2072, don } };
+  // lot chelsy-notaire-v4 : frais du notaire réintégrés (correction d'erreur et frais d'un autre dossier), même calcul que la ligne 330
+  const notaire = reintegrationNotaire(journal) || 0;
+  const borne = r.appli - qp + rf2072 + don + notaire;
+  return { borne: arrondiEuro(borne), etabli: borne <= 0, raison: borne <= 0 ? null : 'borne haute du résultat fiscal positive : un bénéfice est possible', detail: { rai: r.appli, quotes_parts: qp, part_fiscale_sci: rf2072, don, ...(notaire ? { notaire } : {}) } };
 }
