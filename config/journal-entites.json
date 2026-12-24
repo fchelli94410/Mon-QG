@@ -27,6 +27,16 @@
     "cases_journal": ["218", "230", "242", "254", "262", "294"],
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "virements_internes": {
+      "_source": "Lot A77vi (étape 77, 24/12/2026) : où est l'autre moitié d'un virement interne quand elle est imprimée sur les relevés lus (compta/preuves/virements-internes.js). marque_livret : texte ajouté par le lecteur en tête du libellé (lot A26e) ; hors_suivis : règles de config/classement.json dont le motif dit épargne ou placement ; retour : mots d'un crédit qui rend un virement ; annulations : liste fermée des formes (débit, crédit), lues sans accents ni majuscules, avant la première barre, avec le bénéficiaire entre parenthèses. Une forme nouvelle s'ajoute ici.",
+      "marque_livret": "^\\[poste annexe : [^\\]]+\\] \\|",
+      "hors_suivis": ["epargne-virement"],
+      "retour": "annul|rejet|retour|extourne|rappel",
+      "annulations": [
+        { "debit": "^\\d\\d\\.\\d\\d virement vir inst vers (\\S.*)$", "credit": "^\\d\\d\\.\\d\\d annul\\. vir inst vers (\\S.*)$" },
+        { "debit": "^\\d\\d\\.\\d\\d virement web (\\S.*)$", "credit": "^\\d\\d\\.\\d\\d rejet (?:rejet )?recu virt sepa (\\S.*)$" }
+      ]
+    },
     "credit_tiers": {
       "_source": "Lot prets-credit-tiers-1 (24/12/2026) : un crédit du même montant qu'un débit de prêt met l'échéance en doute (rendue par la banque ?), sauf un virement reçu d'un tiers au plus tard le jour du débit. Motifs lus sur le libellé en minuscules, sans accent ni ponctuation. motif = virement reçu ; sauf = mot de retour, d'échéance ou de prêt ; banques = noms de la banque qui tient le compte débité. Un doute garde l'échéance à prouver.",
       "motif": "^(\\d\\d \\d\\d )?vir(ement)?\\b(?!.*\\b(vers|emis|emise|permanent)\\b)",
