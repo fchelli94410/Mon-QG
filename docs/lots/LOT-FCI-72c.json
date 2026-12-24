@@ -2,7 +2,7 @@
  "lot": "FCI-72c",
  "objet": "Charges constatées d'avance d'ouverture reprises depuis le FEC de N-1",
  "auteur": "Claude, fil « Vérifier FCI 2025 »",
- "relecteur": "agent indépendant a9487f08c2cfd6031 (avis avant code : a7635d9e2bc469b58 ; règle : expert aca61c17cbf67b056)",
+ "relecteur": "agent indépendant a9487f08c2cfd6031 (avis avant code : a7635d9e2bc469b58)",
  "verdict": "pro",
  "graves": 0,
  "base": "c5a152032ca13e6372da2e2441a830f399b1ffde",
