@@ -1,0 +1,174 @@
+{
+ "lot": "A26j-3",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Troisième morceau : les loyers et commissions Abritel et Booking (factures au mois) payés en banque.",
+  "Suite complète du lot A26j-2 : un essai des règles (tests/regles-choix.json, compta-lot51e) cherchait l'ancien texte du code ; le remettre à jour, sans rien retirer.",
+  "Remarques de la relecture du lot A26j-2 : versement PayPal et versement jumeau d'un autre profil ; export d'un autre profil tiré avant la fin de l'exercice ; réservation au net négatif sans brut lisible ; limite du crédit rejeté après la clôture écrite."
+ ],
+ "existant": "compta/preuves/journal-plateformes.js écrit déjà ces lignes, toujours « à prouver ». compta/preuves/versements-airbnb.js (lot A26j-2) juge un versement contre les crédits de banque : réutilisé. compta/preuves/journal-autre-profil.js sait déjà lire les récapitulatifs de versements Booking (versementsBooking, sorti dans un module commun). Jeu « taxe-tva » : pièces « versements-booking » de chaque bien déjà rangées en faits, et taxe de séjour par couple : lue « plateforme » pour Abritel (trois biens) et Booking (bien des factures). exportTropTot (compta/faits/taxe-releves.js) existe. Essai du code actuel sur les vraies données (lecture seule) : 8 lignes Abritel et 7 factures Booking écrites, 0 prouvée. Abritel : 8 versements, 8 crédits, dont un versement de trois lignes le même jour (deux sont des régularisations de séjours d'un ancien exercice, écartées du journal). Booking : 7 mois ; pour chacun, la somme des séjours partis dans le mois sur les récapitulatifs = ventes de la facture ; 18 versements, 18 crédits ; pour un mois, la commission de la facture diffère de deux centimes de celle des récapitulatifs.",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. En ligne, sur les vraies données : 8 lignes Abritel « reliee » ; 7 loyers Booking « reliee », 6 commissions « reliee » et 1 « a-prouver » (deux centimes d'écart avec les récapitulatifs) ; nombre d'écritures, soldes et comparaison au FEC inchangés ; Airbnb, autre profil, gérants et conciergerie inchangés ; statut et montant prouvé de la liasse inchangés.",
+ "cas_reels": [
+  {
+   "cas": "Abritel : un paiement d'une ligne, un seul crédit du même montant dans les jours de la configuration",
+   "attendu": "les trois jambes reliées, sans raison",
+   "piege": false
+  },
+  {
+   "cas": "Abritel : plusieurs lignes du même bien payées le même jour, un seul crédit égal à leur somme, dont des régularisations écartées du journal",
+   "attendu": "la ligne du séjour de l'exercice est reliée ; les lignes écartées comptent dans la somme et restent écartées",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : deux biens payés le même jour",
+   "attendu": "deux versements séparés, un par bien ; un crédit classé sur un autre bien ne prouve rien",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : versement introuvable, crédit en trop ou en moins, crédit pas classé avec certitude ou rejeté ensuite",
+   "attendu": "à prouver, avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : crédit des premiers jours de janvier, qui pourrait payer un versement de l'exercice d'avant",
+   "attendu": "à prouver : les versements d'avant ne sont pas dans le jeu",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : réservation annulée payée, statut inconnu, brut négatif ou nul, déduction négative",
+   "attendu": "à prouver : nature ou signe inattendu",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : ligne négative sur un séjour de même numéro ; ligne négative sans numéro, ou d'un séjour de l'exercice sans autre ligne ; ligne négative d'un séjour imprimé fini avant l'exercice",
+   "attendu": "le séjour de même numéro reste à prouver, « somme reprise » ; sans séjour connu : toutes les lignes ; séjour d'un ancien exercice : aucun effet sur les autres",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : jeu avec des lignes à prouver (illisibles ou sans bien)",
+   "attendu": "toutes les lignes du jeu restent à prouver : une ligne illisible peut viser n'importe quel jour ou séjour",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : couple bien et Abritel pas « plateforme » dans le jeu « taxe-tva », jeu absent, périmé ou calculé sur un autre export, même si la colonne de taxe de l'export est vide ou à zéro",
+   "attendu": "les trois jambes à prouver : la taxe peut être comprise dans le brut",
+   "piege": true
+  },
+  {
+   "cas": "Le jeu « taxe-tva » dit la taxe lue, ou peut-être comprise, dans le brut de cette ligne (listes « taxe_dans_706 » et « a_prouver_706 »), alors que son couple est « plateforme »",
+   "attendu": "la ligne reste à prouver ; une réserve qui vise un autre séjour ne la touche pas ; facture au mois : toute réserve du bien la touche",
+   "piege": true
+  },
+  {
+   "cas": "Abritel : somme reprise payée un exercice suivant",
+   "attendu": "pas vue (le jeu ne porte que les paiements de l'exercice) : limite écrite dans le module et dans le plan",
+   "piege": true
+  },
+  {
+   "cas": "Booking : facture du mois, séjours partis dans le mois sur les récapitulatifs du même bien, sommes égales au centime (ventes hors taxe et commission), chaque versement payé par un seul crédit",
+   "attendu": "les trois jambes reliées, sans raison",
+   "piege": false
+  },
+  {
+   "cas": "Booking : ventes égales et versements payés, mais commission de la facture différente de quelques centimes de celle des récapitulatifs",
+   "attendu": "loyer relié, seul au total prouvé ; commission, net et statut de l'écriture à prouver, avec la raison ; jamais d'arrondi caché",
+   "piege": true
+  },
+  {
+   "cas": "Booking : ventes différentes, séjour manquant ou en trop, aucun récapitulatif, pièce illisible ou vide",
+   "attendu": "les trois jambes à prouver, avec la raison",
+   "piege": true
+  },
+  {
+   "cas": "Booking : un versement qui couvre des séjours de deux mois",
+   "attendu": "il doit être payé en entier ; il sert aux deux factures, chaque séjour dans son mois",
+   "piege": true
+  },
+  {
+   "cas": "Booking : un des versements du mois introuvable, ambigu, rejeté ensuite, au crédit pas classé avec certitude, ou payé après la clôture ; reprise payée l'exercice suivant (limite écrite)",
+   "attendu": "les trois jambes de la facture à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Booking : récapitulatif avec taxe absente ou à zéro, type ou statut hors de la liste, même réservation deux fois ou sous deux biens, signe inattendu",
+   "attendu": "facture à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Booking : couple bien et Booking pas « plateforme » dans le jeu « taxe-tva », jeu absent, périmé ou calculé sur d'autres factures",
+   "attendu": "facture à prouver, taxe non lue",
+   "piege": true
+  },
+  {
+   "cas": "Booking : séjour à cheval sur l'exercice d'avant, parti dans le mois, vu par le jeu « nuits » ou par l'arrivée du récapitulatif",
+   "attendu": "reste à prouver, « nuits d'un autre exercice »",
+   "piege": true
+  },
+  {
+   "cas": "Booking : crédit des premiers jours de janvier, qui pourrait payer un versement de l'exercice d'avant",
+   "attendu": "facture à prouver, même règle qu'Abritel",
+   "piege": true
+  },
+  {
+   "cas": "Booking : deux crédits du même montant, crédits d'un autre bien",
+   "attendu": "crédit d'un autre bien ignoré ; montants égaux jugés comme pour Airbnb",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb : versement relié sur PayPal et versement jumeau d'un autre profil les mêmes jours, sans crédit en banque",
+   "attendu": "à prouver : le reçu peut payer l'un ou l'autre",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb : export d'un autre profil tiré avant la fin de l'exercice",
+   "attendu": "traité comme non lu : rien n'est prouvé en banque",
+   "piege": true
+  },
+  {
+   "cas": "Airbnb : réservation au net négatif, au brut nul ou illisible, sur un séjour payé",
+   "attendu": "vue comme une somme reprise : le séjour reste à prouver",
+   "piege": true
+  },
+  {
+   "cas": "Bien d'un autre profil, gérants, conciergerie ; écritures, montants et soldes",
+   "attendu": "rien ne change",
+   "piege": true
+  },
+  {
+   "cas": "Même entrée deux fois, lignes dans un autre ordre",
+   "attendu": "même résultat ; même calcul = rien d'écrit",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Récapitulatif ou export illisible, vide ou d'une autre version : il ne prouve rien, lignes à prouver.",
+  "service_sature": "Une lecture ratée lève : rien n'est écrit, l'ancien journal reste (« lecture-ratee »). Jeux relus avant l'écriture : changés = « entrees-changees ».",
+  "donnee_absente": "Récapitulatifs, banque, taxe ou export absents : à prouver, jamais zéro ni « prouvé »."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ad261d59d86b300b9 (indépendant, lecture seule, avant tout code)",
+  "verdict": "pro",
+  "avis": "Premier avis (agent aa8da9cbb90f8e107) : « non », un manque grave (taxe de séjour Abritel pas prouvée reversée par la plateforme) ; cas ajouté avec cinq autres. Second avis, autre agent : « pro », aucun grave. Ses quatre remarques (rejet et certitude pour Booking, jeu Abritel entier bloqué par une ligne illisible, limite de la reprise suivante pour Booking, ligne négative sans séjour lu) sont écrites dans les cas ; un séjour imprimé fini avant l exercice ne bloque pas les autres. Ajouté après cet avis, en essayant sur les vraies données : le cas des réserves « taxe_dans_706 » et « a_prouver_706 » (plus sévère), à juger par le relecteur du code."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot A26j-2 (Airbnb) relu « pro » ; jeux abritel, booking, nuits et taxe-tva en base."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Branches récentes regardées ; le fil LMNP a dit par écrit ne pas toucher ces fichiers sans prévenir."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lecture seule par clé exacte : lignes Abritel, factures et récapitulatifs Booking, crédits de banque lus pour l'essai ci-dessus."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Dire prouvé un loyer qui ne l'est pas : sommes au centime, chaque crédit compté une fois, crédit du bon bien. TVA à autoliquider sur les commissions Booking : reste dans « non calculées ». Montants inchangés, donc soldes inchangés."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le journal est entièrement recalculé au passage suivant, aucune donnée perdue."
+  }
+ }
+}
