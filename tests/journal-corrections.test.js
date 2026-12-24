@@ -207,7 +207,8 @@ test('correction abîmée de la même façon dans ses lignes et dans sa cible : 
   for (const [nom, f] of Object.entries({
     'déséquilibre': (x) => { x.lignes[0].debit = 999; }, 'montant en texte': (x) => { x.lignes[0].debit = '1000'; x.lignes[1].credit = '1000'; }, 'montant à virgule': (x) => { x.lignes[0].debit = 10.5; x.lignes[1].credit = 10.5; }, // inventé
     'montant absent': (x) => { delete x.lignes[0].debit; }, 'liste vide': (x) => { x.lignes = []; }, 'une seule ligne': (x) => { x.lignes = [{ ...x.lignes[0], debit: 0 }]; },
-    'compte absent': (x) => { delete x.lignes[0].compte; }, 'compte vide': (x) => { x.lignes[0].compte = ''; }, 'compte illisible': (x) => { x.lignes[0].compte = 'x'; } })) assert.deepEqual([nom, lit(deux(f)).erreur], [nom, 'corrections-illisibles']);
+    'compte absent': (x) => { delete x.lignes[0].compte; }, 'compte vide': (x) => { x.lignes[0].compte = ''; }, 'compte illisible': (x) => { x.lignes[0].compte = 'x'; },
+    'tiers en objet': (x) => { x.lignes[0].aux = { nom: 'T' }; }, 'tiers en nombre': (x) => { x.lignes[0].aux = 7; }, 'tiers vide': (x) => { x.lignes[0].aux = ''; } })) assert.deepEqual([nom, lit(deux(f)).erreur], [nom, 'corrections-illisibles']);
   const un = (f) => { const c = structuredClone(bon); f(c); return c; };
   erreur(lit(un((c) => { c[1].champInconnu = 1; })), 'corrections-illisibles'); erreur(lit(un((c) => { c[1].source = ''; })), 'corrections-illisibles');
   erreur(lit(un((c) => { c[1].correction.cible.champInconnu = 1; })), 'corrections-illisibles');

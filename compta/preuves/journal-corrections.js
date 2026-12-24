@@ -40,7 +40,7 @@ const juste = (/** @type {Ecriture} */ e, /** @type {number} */ an) => jourVrai(
   && e.lignes.every((/** @type {any} */ y) => Number.isSafeInteger(y.debit) && Number.isSafeInteger(y.credit)) && e.lignes.reduce((/** @type {number} */ s, /** @type {any} */ y) => s + y.debit - y.credit, 0) === 0;
 
 /** écritures lisibles (champs, comptes, tiers) et justes : une seule règle pour le validé, le recalcul et les corrections */
-const saines = (/** @type {any[]} */ es, /** @type {number} */ an) => !comparerJournaux({ ecritures: es }, { ecritures: es }).erreur && es.every((e) => juste(e, an));
+const saines = (/** @type {any[]} */ es, /** @type {number} */ an) => !comparerJournaux({ ecritures: es }, { ecritures: es }).erreur && es.every((e) => juste(e, an) && e.lignes.every((/** @type {any} */ y) => y.aux == null || texte(y.aux)));
 
 /** Écritures d'un journal reçu { entite, an, valeur rangée }. @param {any} j @param {string} E @param {number} an @param {string} code */
 function lire(j, E, an, code) {
