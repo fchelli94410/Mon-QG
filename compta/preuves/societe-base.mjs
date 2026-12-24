@@ -44,8 +44,8 @@ export function refusDeLancer(o, d = {}) {
 /** demande sans relance propre : celles de « confirme » suffisent @param {string} q @param {any} [corps] */
 export const appelReseau = (q, corps) => appli(q, corps, true);
 
-/** pièces ajoutées aux réglages et jamais rangées (lot jeu-neuf-societes-1) : dites, sans rougir le passage @param {string} titre @param {any} noms */
-export const phraseNeufs = (titre, noms) => (Array.isArray(noms) ? noms : []).map((n) => `::warning::RÉSERVE ${titre} : ${n} pas encore lu, à prouver ; calculs faits sans lui, comme avant son ajout ; passage complet nécessaire`);
+/** pièces réglées et jamais rangées (lot jeu-neuf-societes-1) : dites, sans rougir le passage @param {string} titre @param {any} noms */
+export const phraseNeufs = (titre, noms) => (Array.isArray(noms) ? noms : []).map((n) => `::warning::RÉSERVE ${titre} : ${n} pas encore lu, à prouver ; calculs faits sans lui ; passage complet nécessaire`);
 
 /** @param {number} an @param {string} entite @param {number} n code de sortie @param {boolean} juger */
 export const phraseDeFin = (an, entite, n, juger) => `${entite} ${an} : ${n ? 'ÉCART(S)' : juger ? 'recalcul depuis la base fini' : 'passage provisoire depuis la base fini'} ; un passage complet reste à faire`;

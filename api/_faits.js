@@ -202,7 +202,7 @@ export function creerFaits(stockage) {
       return x && { cle: x.cle, valeur: x.valeur };
     },
     jeuActifDate,
-    // lot jeu-neuf-societes-1 : un jeu de ce robot et de cet exercice est encore en base, même sans sa marque de fin (une ligne lue au plus)
+    // lot jeu-neuf-societes-1 : un jeu de ce robot et de cet exercice est encore en base, même sans sa marque de fin (lu seulement quand la marque manque)
     /** @param {string} robot @param {number} exercice @returns {Promise<boolean>} */
     async jeuEnBase(robot, exercice) {
       verifier(MOT.test(String(robot)) && Number.isInteger(exercice), 'jeuEnBase : robot et exercice invalides');

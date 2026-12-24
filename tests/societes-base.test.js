@@ -340,6 +340,13 @@ test('pièce disparue ou douteuse : refus sans rien écrire, quelle que soit la 
     for (const t of ['classement', 'journal']) await non(b, `${t} perdu`, avec({ jeuEnBase: async () => false, jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => { if (r === `${t}-${e}`) throw new Error('fin x : jeu y introuvable'); return f.jeuActif(r, a); } }));
     const lit = (/** @type {string} */ nom, /** @type {string} */ erreur) => avec({ jeuEnBase: async () => false, jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => { if (r === nom && (nom !== `liasse-appli-${e}` || a === AN - 1)) throw new Error(erreur); return f.jeuActif(r, a); } });
     if (n.nom.startsWith('liasse')) await non(b, 'liasse calculée N-1 perdue', lit(`liasse-appli-${e}`, 'fin x : jeu y introuvable'));
+    // trace présente, mais sans la liste des jeux lus
+    const abimee = (/** @type {string} */ nom, /** @type {number} */ an, /** @type {any} */ valeur) => avec({ jeuEnBase: async () => false, jeuActif: async (/** @type {string} */ r, /** @type {number} */ a) => (r === nom && a === an ? { cle: 'jeu:x', valeur } : f.jeuActif(r, a)) });
+    await non(b, 'journal sans sources', abimee(`journal-${e}`, AN, { ecritures: [] })); await non(b, 'classement, liste au lieu des entrées', abimee(`classement-${e}`, AN, { documents: [] }));
+    if (n.nom.startsWith('liasse')) {
+      await non(b, 'liasse calculée N-1 vide', abimee(`liasse-appli-${e}`, AN - 1, null));
+      for (const v of ['texte abîmé', {}, { sources: [] }]) await non(b, 'ouverture abîmée', { ...avec({ jeuEnBase: async () => false }), lireCle: async () => v });
+    }
     b.ecrits.length = 0; await assert.rejects(passe(n.E, b, CODE, lit(`classement-${e}`, 'base saturée')), /base saturée/); assert.deepEqual(b.ecrits, [], 'panne sur une trace : erreur');
     // le même nom pour une autre année, ou un nom plus long : pas une trace
     const autre = await cite(`journal-${e}`, AN, (x) => ({ ...x, note: `jeu:${n.nom}:${n.an + 5}:x jeu:${n.nom}-bis:${n.an}:x` })); assert.deepEqual((await passe(n.E, autre)).neufs, [mot]);

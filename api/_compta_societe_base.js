@@ -120,15 +120,17 @@ export async function trierAbsents(E, an, absents, faits, lireCle, d = {}) {
   // marque perdue avec son jeu = trace illisible, comme une trace obligatoire absente : aucun jeu n'est dit neuf
   const lire = (/** @type {string} */ nom, /** @type {number} */ a) => faits.jeuActif(nom, a).catch((/** @type {any} */ x) => { if (introuvable(x)) return undefined; throw x; });
   const [cl, jo] = await Promise.all([lire(`classement-${e}`, an), lire(`journal-${e}`, an)]);
+  // une trace présente mais sans la liste des jeux qu'elle a lus ne prouve rien : aucun jeu n'est dit neuf
+  const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x), sources = (/** @type {any} */ x) => objet(x) && objet(x.sources);
   const cites = cl && cl.valeur && cl.valeur.documents;
-  if (!cites || typeof cites !== 'object' || !jo || !jo.valeur) return tous;
+  if (!objet(cites) || !jo || !sources(jo.valeur)) return tous;
   // entrée renommée ou retirée : son ancien jeu, cité au dernier classement, ne serait plus lu
   if (Object.entries(cites).some(([id, k]) => k && !entrees.some((x) => x.id === id))) return tous;
   const traces = [cl.valeur, jo.valeur];
   if (absents.some(n1)) {
-    const la = await lire(`liasse-appli-${e}`, an - 1);
-    if (la === undefined) return tous;
-    traces.push(la && la.valeur, await lireCle(cleOuverture(E, an)));
+    const la = await lire(`liasse-appli-${e}`, an - 1), ouv = await lireCle(cleOuverture(E, an));
+    if (la === undefined || (la && !sources(la.valeur)) || (ouv !== null && !sources(ouv))) return tous;
+    traces.push(la && la.valeur, ouv);
   }
   const texte = JSON.stringify(traces);
   const neuf = await Promise.all(absents.map(async (x) => possible(x) && !texte.includes(`jeu:${x.nom}:${x.an}:`) && !(await faits.jeuEnBase(x.nom, x.an))));
