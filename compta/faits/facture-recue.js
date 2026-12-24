@@ -12,7 +12,9 @@
 // Tout échec = document « à prouver », raison en liste fermée, jamais une valeur réparée. Signaux (jeu, non bloquants) : date du nom
 // différente, hors exercice, avoir de montants opposés.
 // LIMITES : (1) les contrôles d'ensemble ne voient qu'UN dossier : le lot des écritures doit dédoublonner et chercher les avoirs
-// d'un exercice à l'autre avant toute charge ou TVA ; (2) un scan qui porte déjà une couche de texte ne se distingue pas d'un PDF ordinaire.
+// d'un exercice à l'autre avant toute charge ou TVA ; (2) un scan qui porte déjà une couche de texte ne se distingue pas d'un PDF ordinaire ;
+// (3) un PDF déjà rangé, retiré du dossier plus de deux exercices ou jamais contrôlé, puis remis, dont le texte serait extrait autrement :
+// l'ajout seul refuse l'envoi (rien n'est écrit) ; il faut alors une nouvelle version du lecteur.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { cleDoc, cleFait } from '../../api/_faits.js';
@@ -61,11 +63,14 @@ const uniq = (/** @type {any[]} */ l) => [...new Set(l)];
 const seule = (l) => (uniq(l).length === 1 ? l[0] : null);
 
 const TVA_FR = String.raw`FR${ESP}?\d\d${ESP}?\d{3}${ESP}?\d{3}${ESP}?\d{3}(?!\d)`; // ni IBAN (suite plus longue), ni identifiant de prélèvement
+// autre n° de TVA de l'Union (ou du Royaume-Uni) : préfixe du pays puis 7 chiffres au moins ; cherché seulement sur une ligne qui dit « TVA »
+const TVA_UE = /(?<![A-Za-z0-9])(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|GB|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI) ?[A-Z]?\d(?: ?\d){6,}/;
 const compact = (/** @type {string} */ s) => s.replace(/[\s\u00a0\u202f]/g, '');
 const cleTvaJuste = (/** @type {string} */ n) => (12 + 3 * (Number(n.slice(4)) % 97)) % 97 === Number(n.slice(2, 4));
 
-/** textes qui suivent une étiquette, jusqu'à la fin de la ligne @param {string[]} lignes @param {RegExp} etiquette */
-const suites = (lignes, etiquette) => lignes.flatMap((l) => { const m = etiquette.exec(l); return m ? [l.slice(m.index + m[0].length).replace(/^[\s:]+/, '')] : []; });
+/** textes qui suivent CHAQUE étiquette, jusqu'à la fin de la ligne (deux étiquettes sur une ligne = deux textes) @param {string[]} lignes @param {RegExp} etiquette */
+const suites = (lignes, etiquette) => lignes.flatMap((l) => [...l.matchAll(new RegExp(etiquette.source, `${etiquette.flags}g`))]
+  .map((m) => l.slice(/** @type {number} */ (m.index) + m[0].length).replace(/^[\s:]+/, '')));
 /** montant après une étiquette, seul jusqu'à la fin de la ligne ; null si absent, mal formé, ou deux valeurs @param {string[]} lignes @param {RegExp} etiquette */
 function total(lignes, etiquette) {
   const vus = suites(lignes, etiquette).map((s) => { const m = new RegExp(`^(${MT})\\s*(?:€|EUR)?\\s*$`).exec(s); return m ? centimes(m[1]) : null; });
@@ -79,27 +84,35 @@ const MENTIONS = [
   { sorte: 'encaissements', re: /TVA acquitt[ée]e apr[èe]s encaissement|TVA sur les encaissements(?:\s*\/\s*Prestations? de services?)?/gi },
   { sorte: 'debits', re: /TVA (?:acquitt[ée]e )?(?:d['’]apr[èe]s|sur) les d[ée]bits|Option pour le paiement de la taxe d['’]apr[èe]s les d[ée]bits/gi }
 ];
+// une forme connue niée (« pas d'option… », « … : non ») dit le contraire de ses mots : inconnue, jamais devinée
+const NIE_AVANT = /(?:\bpas (?:d['’]|de |la )?|\bsans |\bsauf |\bnon |\bni |\baucune )$/i, NIE_APRES = /^\s*:?\s*(?:non|sauf)\b/i;
 function lireMention(/** @type {string} */ t) {
   const plat = t.replace(/\s+/g, ' ');
-  let reste = plat; /** @type {string[]} */ const sortes = [], textes = [];
-  for (const { sorte, re } of MENTIONS) for (const m of plat.match(re) || []) { sortes.push(sorte); textes.push(m); reste = reste.replace(m, ' '); }
-  const inconnue = /\bencaissements?\b|\bd[ée]bits\b/i.test(reste.normalize('NFC'));
-  const s = uniq(sortes);
+  let reste = plat, nie = false; /** @type {string[]} */ const sortes = [], textes = [];
+  for (const { sorte, re } of MENTIONS) for (const m of plat.matchAll(re)) {
+    const i = /** @type {number} */ (m.index);
+    if (NIE_AVANT.test(plat.slice(Math.max(0, i - 12), i)) || NIE_APRES.test(plat.slice(i + m[0].length))) nie = true;
+    sortes.push(sorte); textes.push(m[0]); reste = reste.replace(m[0], ' ');
+  }
+  const inconnue = nie || /\bencaissements?\b|\bd[ée]bits\b|\b(?:TVA|taxe)\b[^.]{0,40}\bd[ée]bit\b/i.test(reste), s = uniq(sortes);
   return { sorte: s.length > 1 ? 'contradictoire' : inconnue ? 'inconnue' : s[0] || 'aucune', imprimee: uniq(textes).join(' | ') || null, sure: s.length < 2 && !inconnue };
 }
 
 /** @typedef {{ libelle: string, ht: number, au: string | null }} Ligne */
+/** nombre isolé dans une colonne (quantité ou prix), avec ou sans décimales */
+const NOMBRE_SEUL = /\s{2,}\d+(?:[.,]\d+)?(?=\s|$)/;
 /** modèle « tableau » : une seule ligne chiffrée ; tout le texte du tableau est alors le sien @param {string[]} L @returns {{ lignes: Ligne[], taux: number | null } | null} */
 function lignesTableau(L) {
   const i0 = L.findIndex((l) => /\bD[ée]signation\b.*\bMontant\s*$/.test(l)), i1 = L.findIndex((l) => /Total EUR HT/.test(l));
   if (i0 < 0 || i1 < i0) return null;
   const col = L[i0].search(/D[ée]signation/), bloc = L.slice(i0 + 1, i1).filter((l) => l.trim());
-  const chiffrees = bloc.filter((l) => /\d[.,]\d/.test(l));
+  const chiffrees = bloc.filter((l) => /\d[.,]\d/.test(l) || NOMBRE_SEUL.test(l.trimStart()));
   if (chiffrees.length !== 1) return null;
   const m = new RegExp(String.raw`\s{2,}(\d{1,6},\d\d)\s+(?:\S+\s+)?(${MT})\s+(\d{1,2}(?:,\d{1,2})?)\s{2,}(${MT})\s*$`).exec(chiffrees[0]);
   if (!m) return null;
   const qte = centimes(m[1]), prix = centimes(m[2]), ht = centimes(m[4]);
   if (Math.round((qte * prix) / 100) !== ht) return null;
+  if (bloc.some((l) => /\S\S/.test(l.slice(col - 1, col + 1)))) return null; // texte à cheval sur la colonne : jamais un libellé coupé
   const libelle = bloc.map((l) => (l === chiffrees[0] ? l.slice(0, m.index) : l).slice(col).trim()).filter((x) => x).join(' ').replace(/\s+/g, ' ');
   return libelle ? { lignes: [{ libelle, ht, au: null }], taux: Math.round(Number(m[3].replace(',', '.')) * 100) } : null;
 }
@@ -115,6 +128,32 @@ function detailTvaJuste(L, ht, tva, taux) {
   if (!d || Math.round(Number(d[1].replace(',', '.')) * 100) !== taux || centimes(d[3]) !== ht || centimes(d[4]) !== tva) return false;
   const v = tot.length ? (tot[0].match(new RegExp(MT, 'g')) || []).map(centimes) : null;
   return !v || (v.length === 3 && v[1] === ht && v[2] === tva);
+}
+
+/**
+ * Modèle « honoraires » : lignes lues par la fonction partagée. Quantité ou Prix remplis (le nombre finirait dans le libellé) ou date
+ * « clôturant au » impossible = lignes non lues ; formes = montants écrits comme au total. Seuls les refus qui parlent des lignes
+ * comptent : n°, date, taux et totaux ont leur propre contrôle, plus strict. @param {string} t @param {string[]} L
+ * @returns {{ lignes: Ligne[] | null, formes: boolean }}
+ */
+function lignesHonoraires(t, L) {
+  const i0 = L.findIndex((l) => /^\s*Libellé\s.*Montant H\.T\./.test(l)), bloc = L.slice(i0 + 1, L.findIndex((l) => /^\s*Base H\.T\./.test(l)));
+  const formes = !bloc.some((l) => /\d\.\d{3},\d\d/.test(l));
+  const colonnes = bloc.some((l) => NOMBRE_SEUL.test(l.trimStart().replace(new RegExp(`(?:^|\\s{2,})${MT}\\s*$`), '')));
+  const f = lireFactureHonoraires(t.replace(/\u202f/g, '\u00a0'));
+  const refus = f.refus.some((x) => /ligne de facture|lignes de facture|sans libellé|avant la première/.test(x));
+  const propres = f.lignes.length > 0 && f.lignes.every((l) => !/\d[.,]\d/.test(l.libelle.replace(/\d\d\/\d\d\/\d{4}/g, ''))
+    && (l.cloture === null || iso(l.cloture.split('-').reverse().join('/')) !== null));
+  return { formes, lignes: formes && !colonnes && !refus && propres ? f.lignes.map((l) => ({ libelle: l.libelle, ht: l.ht, au: l.cloture })) : null };
+}
+/** titre d'avoir : « Avoir… » en tête de ligne ou de colonne, « AVOIR », note d'avoir ou de crédit ; jamais le verbe d'une phrase @param {string} t */
+const titreAvoir = (t) => /^\s*Avoir\b|\s{2,}Avoir\b|\bAVOIR\b/m.test(t) || /(?:note|facture) d['’]avoir|notes? de cr[ée]dit|credit note/i.test(t);
+/** net à payer (ou avoir) = TTC partout où il est imprimé, aucun acompte chiffré @param {string} t @param {string[]} L @param {number | null} ttc */
+function netJuste(t, L, ttc) {
+  const nets = suites(L, /\b(?:Net|Reste|Solde|Total)\s+[àa]\s+(?:payer|r[ée]gler)\b|(?:^|\s{2,})[AÀ] (?:payer|r[ée]gler)\b|\bMontant (?:total )?d[ûu](?=[\s:])|\s{2,}Avoir\b(?!\s+sur)/i).filter((s) => s);
+  const verses = suites(L, /\bAcomptes?\b|\bD[ée]j[àa] (?:r[ée]gl|pay|vers)[ée]s?/i).some((s) => /[1-9]/.test(s) && /\d[.,]\d/.test(s));
+  const net = (/** @type {string} */ s) => { const m = new RegExp(`^(${MT})\\s*(?:€|EUR)?\\s*$`).exec(s); return m ? centimes(m[1]) : null; };
+  return !verses && nets.every((s) => net(s) === ttc) && !/facture (?:d['’]acompte|de solde)/i.test(t);
 }
 
 /** modèle reconnu par ses titres ; deux modèles à la fois = aucun @param {string[]} L */
@@ -149,7 +188,7 @@ export function lireFactureRecue(texte, o = {}) {
     const iE = L.flatMap((l, i) => (/N° facture\s+Date facture\s+N° client/.test(l) ? [i] : []));
     const v = iE.map((i) => /^\s*(\S+)\s+(\S+)\s+(\S+)\s*$/.exec(L.slice(i + 1).find((l) => l.trim()) || ''));
     nos = v.map((m) => (m ? m[1] : '')); dates = v.map((m) => (m ? m[2] : ''));
-  } else { nos = suites(L, /\bFacture N[°o]/).map((s) => s.split(/\s/)[0]); dates = suites(L, /\bDate\s*:/).map((s) => s.split(/\s/)[0]); }
+  } else { nos = suites(L, /\bFacture N[°o]/).map((s) => s.split(/\s/)[0]); dates = suites(L, /\bDate(?: de (?:la )?facture)?\s*:/i).map((s) => s.split(/\s/)[0]); }
   if (nos.length === 1 && /^[A-Z]{0,4}\d{6,8}$/.test(nos[0])) lu.numero = nos[0]; else aProuver.push(R.numero);
   if (dates.length === 1) { lu.dateImprimee = dates[0]; lu.date = iso(dates[0]); }
   if (!lu.date) aProuver.push(R.date);
@@ -157,11 +196,15 @@ export function lireFactureRecue(texte, o = {}) {
   // fournisseur et client : étiquettes propres au modèle
   const emetteur = tvaApres(L, T ? /\bCode TVA\b/ : /Notre N° TVA Intracommunautaire/), client = tvaApres(L, T ? /N° TVA Intracom(?!munautaire)/ : /N° TVA client/);
   const tousTva = uniq((t.match(new RegExp(`(?<![A-Za-z0-9])${TVA_FR}`, 'g')) || []).map(compact));
-  const sirets = suites(L, /\bSIRET\b/).map((s) => (/^[\d \u00a0]+/.exec(s) || [''])[0].replace(/\D/g, '').slice(0, 14));
+  const etranger = L.some((l) => /\b(?:TVA|VAT)\b/i.test(l) && TVA_UE.test(l));
+  // SIRET imprimé = celui du fournisseur, sauf derrière une étiquette « client » (alors celui de la société)
+  const sirenDe = (/** @type {RegExp} */ re) => suites(L, re).map((s) => (/^[\d \u00a0]+/.exec(s) || [''])[0].replace(/\D/g, '').slice(0, 9));
+  const siretsEmetteur = sirenDe(/\bSIRET\b(?!\s+(?:du )?client)/i), siretsClient = sirenDe(/\bSIRET\s+(?:du )?client\b/i);
   const pasNous = (/** @type {string | null} */ n) => n !== null && n.slice(4) !== siren;
-  if (emetteur && cleTvaJuste(emetteur) && pasNous(emetteur) && emetteur !== client && tousTva.every((n) => n === emetteur || n === client) && sirets.every((s) => s.slice(0, 9) === emetteur.slice(4))) lu.fournisseurTva = emetteur;
+  const seuls = !etranger && tousTva.every((n) => n === emetteur || n === client);
+  if (emetteur && cleTvaJuste(emetteur) && pasNous(emetteur) && emetteur !== client && seuls && siretsEmetteur.every((x) => x === emetteur.slice(4))) lu.fournisseurTva = emetteur;
   else aProuver.push(R.fournisseur);
-  if (client && cleTvaJuste(client) && !pasNous(client)) lu.clientTva = client; else aProuver.push(R.destinataire);
+  if (client && cleTvaJuste(client) && !pasNous(client) && siretsClient.every((x) => x === siren)) lu.clientTva = client; else aProuver.push(R.destinataire);
 
   // montants, taux
   [lu.ht, lu.ttc] = T ? [total(L, /Total EUR HT/), total(L, /Total EUR TTC/)] : [total(L, /Total H\.T\./), total(L, /Total T\.T\.C\./)];
@@ -184,30 +227,19 @@ export function lireFactureRecue(texte, o = {}) {
   if (!tauxSur || !(o.taux || []).some((x) => Math.round(Number(x) * 100) === lu.taux) || /\b293\s*B\b|autoliquidation|auto-liquidation|reverse charge/i.test(t)) aProuver.push(R.taux);
 
   // lignes
-  /** @type {Ligne[] | null} */ let lignes = null;
+  /** @type {Ligne[] | null} */ let lignes;
   if (T) { const r = lignesTableau(L); lignes = r && r.taux === lu.taux ? r.lignes : null; }
-  else {
-    const f = lireFactureHonoraires(t.replace(/\u202f/g, '\u00a0'));
-    // Quantité ou Prix remplis : un nombre à décimales resterait dans le libellé ; montant d'une autre forme : jamais lu comme juste
-    const net = f.lignes.length > 0 && f.lignes.every((l) => !/\d[.,]\d/.test(l.libelle.replace(/\d\d\/\d\d\/\d{4}/g, '')) && (l.cloture === null || iso(l.cloture.split('-').reverse().join('/')) !== null));
-    const i0 = L.findIndex((l) => /^\s*Libellé\s.*Montant H\.T\./.test(l)), i1 = L.findIndex((l) => /^\s*Base H\.T\./.test(l));
-    const formes = i0 < i1 && !/\d\.\d{3},\d\d/.test(L.slice(i0, i1).join('\n'));
-    if (!formes) aProuver.push(R.montants);
-    // seuls les refus qui parlent des lignes comptent ici : n°, date, taux et totaux ont leur propre contrôle, plus strict, au-dessus
-    if (!f.refus.some((x) => /ligne de facture|lignes de facture|sans libellé|avant la première/.test(x)) && net && formes) lignes = f.lignes.map((l) => ({ libelle: l.libelle, ht: l.ht, au: l.cloture }));
-  }
+  else { const r = lignesHonoraires(t, L); lignes = r.lignes; if (!r.formes) aProuver.push(R.montants); }
   if (lignes && lu.ht !== null && lignes.reduce((x, l) => x + l.ht, 0) === lu.ht) lu.lignes = lignes; else aProuver.push(R.lignes);
 
   // avoir (titre, ou montant négatif), net à payer, acompte
-  const titreAvoir = /^\s*(?:facture d['’])?avoir\b(?:\s*$|\s+(?:sur|n[°o])|\s{2,}-?\d)/im.test(t) || /\bAVOIR\b/.test(t) || L.some((l) => /\s{2,}Avoir(?:\s|$)/.test(l));
-  lu.etiquette = titreAvoir ? 'avoir' : 'facture';
-  if (titreAvoir || [lu.ht, lu.tva, lu.ttc, ...lu.lignes.map((l) => l.ht)].some((x) => x !== null && x < 0)) aProuver.push(R.avoir);
-  const nets = suites(L, /\b(?:Net|Reste|Solde)\s+[àa]\s+payer\b|(?:^|\s{2,})[AÀ] payer\b|\s{2,}Avoir\b(?!\s+sur)/i).filter((s) => s);
-  const acomptes = suites(L, /\bAcomptes?\b/i).some((s) => /[1-9]/.test(s) && /\d,\d/.test(s));
-  if (acomptes || nets.some((s) => { const m = new RegExp(`^(${MT})\\s*(?:€|EUR)?\\s*$`).exec(s); return !m || centimes(m[1]) !== lu.ttc; }) || /facture (?:d['’]acompte|de solde)/i.test(t)) aProuver.push(R.net);
+  const avoir = titreAvoir(t);
+  lu.etiquette = avoir ? 'avoir' : 'facture';
+  if (avoir || [lu.ht, lu.tva, lu.ttc, ...lu.lignes.map((l) => l.ht)].some((x) => x !== null && x < 0)) aProuver.push(R.avoir);
+  if (!netJuste(t, L, lu.ttc)) aProuver.push(R.net);
 
   if (/rectificative|annule et remplace|duplicata|pro[- ]?forma|\bdevis\b|bon de commande/i.test(t)) aProuver.push(R.autre);
-  if (/[$£]|\b(?:USD|GBP|CHF|dollars?|livres? sterling|francs? suisses?)\b/i.test(t)) aProuver.push(R.devise);
+  if (/[$£¥]|\b(?:USD|GBP|CHF|CAD|JPY|AUD|yens?|dollars?|livres? sterling|francs? suisses?)\b/i.test(t)) aProuver.push(R.devise);
   const m = lireMention(t);
   lu.mention = m.sorte; lu.mentionImprimee = m.imprimee;
   if (!m.sure) aProuver.push(R.mention);

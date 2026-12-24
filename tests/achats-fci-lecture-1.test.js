@@ -12,6 +12,7 @@ const tvaDe = (siren) => `FR${String((12 + 3 * (Number(siren) % 97)) % 97).padSt
 const groupe = (n) => n.replace(/^(FR)(\d\d)(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4 $5');
 const E = entreeDe('FCI', 'achats');
 const SOC = '100000009', NOUS = tvaDe(SOC), F1 = tvaDe('200000008'), F2 = tvaDe('300000007'), AUTRE = tvaDe('400000006');
+const IBAN = 'FR76' + '3' + '0'.repeat(22); // forme seulement
 const O = { siren: SOC, taux: E.taux };
 
 /** modèle « tableau » @param {any} p */
@@ -21,7 +22,7 @@ const tableau = (p = {}) => [
   `                              ${p.n ?? 'AB250001'}               ${p.date ?? '30/06/2025'}               CLI1`,
   `N° SIRET        ${p.siret ?? '20000000800011'}`,
   ...(p.fourn === null ? [] : [`Code TVA        ${p.fourn ?? F1}`]),
-  `IBAN                 FR7600000000000000000000000            ${p.client === null ? '' : `N° TVA Intracom        ${p.client ?? NOUS}`}`,
+  `IBAN                 ${IBAN}            ${p.client === null ? '' : `N° TVA Intracom        ${p.client ?? NOUS}`}`,
   '                                                             Date d\'échéance        15/07/2025',
   p.mention ?? 'TVA acquittée après encaissement',
   ...(p.plus ?? []),
@@ -52,7 +53,7 @@ const honoraires = (p = {}) => [
   `                                                              Total T.V.A.                   ${p.tva ?? '20,00'} €`, // inventé
   `                                                              Total T.T.C.                   ${p.ttc ?? '120,00'} €`, // inventé
   ` 05/09/2025 : 120,00                                          Acompte                        ${p.acompte ?? ''}`, // inventé
-  `Prélèvement au 20/09/2025 - ICS : FR73ZZZ000000               ${p.net ?? `A payer                        ${p.ttc ?? '120,00'} €`}`, // inventé
+  `Prélèvement au 20/09/2025 - ICS : FR99ZZZ000000               ${p.net ?? `A payer                        ${p.ttc ?? '120,00'} €`}`, // inventé
   `                                                              ${p.mention ?? 'Tva sur les encaissements'}`,
   '      Pas d\'escompte. Indemnité forfaitaire de 40€',
   ...(p.fin ?? [])
@@ -96,7 +97,7 @@ test('achats-4 : fournisseur et destinataire : jamais choisis ni déduits', () =
   seul(honoraires({ fourn: 'IE1234567X' }), R.fournisseur);
   seul(honoraires({ fin: [`Partenaire ${groupe(AUTRE)}`] }), R.fournisseur);
   seul(tableau({ siret: '40000000600011' }), R.fournisseur);
-  ok(honoraires({ fin: [`Rappel ${F2}`, 'IBAN : FR76 0000 0000 0000 0000 0000 000', 'IBAN FR7630000000000000000000000'] })); // même n° sans espaces ; IBAN jamais pris, tout est inventé
+  ok(honoraires({ fin: [`Rappel ${F2}`, `IBAN : ${IBAN.replace(/(.{4})/g, '$1 ')}`, `IBAN ${IBAN}`] })); // même n° sans espaces ; IBAN jamais pris, tout est inventé
 });
 
 test('achats-5 : n° et dates', () => {
@@ -283,4 +284,20 @@ test('achats-18 : contrôles que seul un cas étroit montre', () => {
   assert.deepEqual(refus(honoraires({ ...grand, lignes: ['   Honoraires                                         1.200,00'] }), R.montants).lignes, []); // inventé
   seul(tableau({ detail: ['TVA2                  20            200,00           200,00                  40,00', 'Total                               200,00          200,00                  41,00'] }), R.taux); // inventé
   seul(honoraires({ lignes: ['   Honoraires : comptes clôturant au 31/02/2024                                      100,00'] }), R.lignes); // inventé
+});
+
+test('achats-19 : remarques de la relecture : chaque passage sans raison devient un refus', () => {
+  for (const x of ['Note d\'avoir', 'Note de crédit', 'Avoir partiel']) { assert.equal(refus(honoraires({ titre: x }), R.avoir).etiquette, 'avoir'); refus(tableau({ plus: [x] }), R.avoir); }
+  for (const q of ['2             50         100,00', '1                        100,00']) assert.deepEqual(seul(honoraires({ lignes: [`   Honoraires                           ${q}`] }), R.lignes).lignes, []); // inventé
+  seul(honoraires({ date: '05/09/2025     Date : 06/09/2025' }), R.date); seul(honoraires({ fin: ['Date de facture : 06/09/2025'] }), R.date);
+  seul(honoraires({ n: '00100001      Facture N° 00100002' }), R.numero);
+  const l = ['                 Mission de conseil jour', 'Prestation       Période : Juin 2025                         2,00         Jours             100,00               20               200,00']; // inventé
+  seul(tableau({ lignes: [l[0].slice(3), l[1]] }), R.lignes); // libellé à cheval sur la colonne
+  seul(tableau({ lignes: [...l, 'Prestation       Autre mission                                5            Jours             100                  20               500'] }), R.lignes); // inventé
+  for (const x of ['Pas d\'option pour le paiement de la taxe d\'après les débits', 'TVA sur les débits : non', 'Sans TVA sur les encaissements', 'TVA exigible au débit']) assert.equal(seul(honoraires({ mention: x }), R.mention).mention, 'inconnue', x);
+  for (const x of ['Total à payer', 'Montant dû :', 'Net à régler', 'Reste à payer']) { seul(honoraires({ fin: [`      ${x}        100,00 €`] }), R.net); ok(honoraires({ fin: [`      ${x}        120,00 €`] })); } // inventé
+  seul(honoraires({ fin: ['      Déjà réglé        20.00 €'] }), R.net); // inventé
+  seul(honoraires({ fin: ['TVA intracommunautaire : BE0000000000'] }), R.fournisseur);
+  ok(tableau({ plus: [`SIRET client : ${SOC}00011`] })); refus(tableau({ plus: ['SIRET client : 40000000600011'] }), R.destinataire);
+  for (const x of ['Montants en CAD', '¥ 100']) seul(honoraires({ fin: [x] }), R.devise);
 });
