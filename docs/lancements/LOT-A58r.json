@@ -1,0 +1,188 @@
+{
+ "lot": "A58r",
+ "demande": [
+  "Étape 58, restes du lot A58d, avant de déclarer les papiers d'un nouvel exercice : un appel de copropriété au nom d'une société, d'une succession ou d'un couple écrit sur la ligne voisine, un arrêté, un solde ou une répartition de compte, un lot cité autrement, ne passent plus pour une preuve que l'immeuble n'est pas vendu"
+ ],
+ "existant": "compta/preuves/immeubles-cedes.js (lot A58d, en ligne) : lireAvis, lireLots, seul, doutesAppel, AUTRE_PIECE ; raisons fermées de config/fin-lmnp.json › immeubles.raisons, inchangées ; essais tests/compta-lotA58d.test.js. Restes écrits dans docs/lots/LOT-A58d-relecture.md",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul de 2025 : mêmes quatre immeubles « non-cede », même « sans-copropriete » pour le cinquième, meubles « à prouver » : aucun résultat de 2025 changé",
+ "methode": "Dans immeubles-cedes.js (et le numéro de version dans config/fin-lmnp.json), toujours dans le sens prudent (un doute de plus = « a-prouver », jamais un « non-cede » de plus). 1. Nom : pour chaque ligne qui porte le nom, les autres morceaux de la ligne (séparés par deux espaces ou plus) et la ligne non vide d'avant et d'après sont lus ; nom-different si un morceau : porte SCI, SCCV, succession, héritiers, hoirie, indivision, consorts ou époux ; n'est qu'une forme de société (SARL, SAS, SASU, EURL, SNC, société : le nom complet d'un syndic à côté ne gêne pas) ; commence par Mme, Mlle, Madame, MM., Messieurs, Mesdames, ou par M., Mr, Monsieur suivi d'un autre nom ; commence par « et », « ou », « & » suivi d'une capitale, ou finit par « et ». Formule de politesse finie par une virgule écartée. Après un libellé explicite (gestionnaire, syndic, comptable, contact, dossier suivi par), ce morceau et sa valeur sont écartés, jamais toute la ligne. 2. Nature : avant le relevé des paiements, « solde du compte », « solde de votre compte », « arrêté de compte », « répartition des charges » (« clé de répartition » retirée d'abord) ; partout sur une ligne sans montant, « votre vente », « la vente » = « copropriete-non-reconnue ». 3. Lots : « n° » admis devant chaque numéro d'une suite ; lots cités sur une ligne avec montant vérifiés aussi, jamais ajoutés ; ligne de paiement (virement, prélèvement, chèque) avec montant écartée ; « Total du lot » suivi d'un montant ne crée plus de lot ; tableau « Lot | Nature » : de l'en-tête au relevé, chaque numéro en tête d'une ligne en colonnes doit être un lot déjà lu, une ligne d'adresse est écartée, une ligne douteuse dans le tableau ou un tableau sans ligne = « lots-non-lus ». 4. Avis : une ligne de bases avec un tiret après une adresse écrite en minuscules = avis non reconnu. Version immeubles-2",
+ "pannes": {
+  "reponse_illisible": "Texte illisible ou tableau sans ligne lue : « a-prouver » avec sa raison, comme aujourd'hui",
+  "service_sature": "Aucune lecture ajoutée ; textes non lus : « immeubles non jugés », comme aujourd'hui",
+  "donnee_absente": "Texte absent, pièce non déclarée : « a-prouver », comme aujourd'hui"
+ },
+ "cas_reels": [
+  {
+   "cas": "Les quatre immeubles avec syndic de 2025 (textes relus en base le 24/12)",
+   "attendu": "toujours « non-cede »",
+   "piege": false
+  },
+  {
+   "cas": "Bien sans syndic et meubles de 2025",
+   "attendu": "mêmes raisons qu'avant",
+   "piege": false
+  },
+  {
+   "cas": "Gestionnaire « M. X » ou « MME Y » imprimé sous le nom du copropriétaire",
+   "attendu": "ne gêne pas : ligne du gestionnaire",
+   "piege": true
+  },
+  {
+   "cas": "« SCI » seule, « Succession » ou « Indivision » sur la ligne au-dessus du nom",
+   "attendu": "nom-different",
+   "piege": true
+  },
+  {
+   "cas": "« Mme X » ou « et Mme X » sur la ligne en dessous du nom",
+   "attendu": "nom-different",
+   "piege": true
+  },
+  {
+   "cas": "« SCI » ou « Mme X » séparée du nom par deux espaces ou plus sur la même ligne",
+   "attendu": "nom-different",
+   "piege": true
+  },
+  {
+   "cas": "Adresse, date, référence ou titre à côté du nom, comme sur les papiers réels",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "Autre personne « M. X » sur la ligne voisine",
+   "attendu": "nom-different",
+   "piege": true
+  },
+  {
+   "cas": "« Solde du compte » ou « Arrêté de compte » en titre d'un papier qui dit aussi « appel de fonds »",
+   "attendu": "copropriete-non-reconnue",
+   "piege": true
+  },
+  {
+   "cas": "« Relevé de votre compte arrêté au … » et « Solde du compte » dans le relevé des paiements, après l'appel",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "« Répartition des charges »",
+   "attendu": "copropriete-non-reconnue",
+   "piege": true
+  },
+  {
+   "cas": "« Clé de répartition » et « Montant à répartir » dans le détail d'un appel",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "« Suite à votre vente », « la vente du lot »",
+   "attendu": "copropriete-non-reconnue",
+   "piege": true
+  },
+  {
+   "cas": "« Achat - Vente » dans l'en-tête du syndic",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "« Lots n° 31 et n° 8 », tous deux lus ailleurs ou non",
+   "attendu": "jamais un numéro perdu en silence : lots-non-lus si la suite n'est pas lue",
+   "piege": true
+  },
+  {
+   "cas": "« Lot n° 48 » sur une ligne avec un montant, lot jamais lu",
+   "attendu": "lots-non-lus",
+   "piege": true
+  },
+  {
+   "cas": "« Lot n° 48 » collé à un montant de milliers",
+   "attendu": "lots-non-lus, le montant ne cache pas le lot",
+   "piege": true
+  },
+  {
+   "cas": "« Total du lot [montant] » : montant sans numéro",
+   "attendu": "ne crée pas de lot",
+   "piege": true
+  },
+  {
+   "cas": "« Total de charges - Parking (Lot 31) : [montant] »",
+   "attendu": "lot déjà lu, ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "Virement ou prélèvement avec montant qui cite un ancien lot, avant le relevé",
+   "attendu": "ne compte pas ; une provision datée qui cite un lot compte",
+   "piege": true
+  },
+  {
+   "cas": "Tableau « Lot | Nature de l'appel » dont tous les numéros sont dans « Lots : »",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "Tableau « Lot | Nature de l'appel » avec un lot absent de « Lots : », ou sans ligne lue",
+   "attendu": "lots-non-lus",
+   "piege": true
+  },
+  {
+   "cas": "Avis de taxe foncière : adresse avec une minuscule, bases avec un tiret",
+   "attendu": "avis non reconnu, jamais une adresse perdue",
+   "piege": true
+  },
+  {
+   "cas": "Avis réel : code postal et ville suivis d'un numéro, bases avec tiret sous les adresses en capitales",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "Politesse « Madame, Monsieur, », « ou par virement », « Où payer », en-tête « SARL X Immobilier » du syndic à côté du nom",
+   "attendu": "ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "« Mme Y » nue à côté d'un libellé « Gestionnaire » déjà suivi de son nom",
+   "attendu": "nom-different : seul le gestionnaire est écarté",
+   "piege": true
+  },
+  {
+   "cas": "Lot vendu cité sur une ligne avec montant de l'appel N+1",
+   "attendu": "jamais ajouté aux lots gardés",
+   "piege": true
+  },
+  {
+   "cas": "Ligne douteuse « 0048 Garage » ou « A48 » dans le tableau « Lot | Nature » ; adresse juste après",
+   "attendu": "lots-non-lus ; l'adresse ne gêne pas",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre propriétaire, autre syndic",
+   "attendu": "même règle ; aucun nom ni lot réel dans le code ou les essais",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ad9dddd2af2eeb50b",
+  "verdict": "pro",
+  "avis": "« pro », huit points repris avant le code : libellé explicite exigé pour écarter le gestionnaire ; formules de politesse et en-tête du syndic qui ne gênent pas ; nature lue avant le relevé seulement ; lots d'une ligne avec montant vérifiés, jamais ajoutés ; premier numéro lu avant de retirer les montants ; paiement écarté seulement avec un montant ; fin du tableau définie ; version changée dans la configuration."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A58c, A58d et A58q en ligne ; résultat 2025 vu en base le 24/12"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/immeubles-cedes.js : seul ce fil y travaille ; aucun commit d'un autre fil depuis le lot A58d"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Lignes utiles des huit appels et des cinq avis N+1 déclarés relues en base le 24/12, lecture seule"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Refuser à tort un papier réel de 2025 : chaque forme réelle relevée est un cas ; accepter à tort : le lot ne fait qu'ajouter des refus"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot ; le résultat est recalculé à chaque passage"
+  }
+ }
+}
