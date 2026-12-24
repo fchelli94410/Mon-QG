@@ -1,0 +1,150 @@
+{
+ "lot": "A77lg",
+ "objet": "Lettrage provisoire des comptes 467 d'Airbnb et d'Abritel, rangé à côté du journal ; aucune écriture changée",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants aeac83cb37c13479b puis a6f82bd3cd537f3e3, a27520ffc5ecdaa0e et a3d4f92c13c8a6a2a (réunions avec la recette)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "3821ab784faa9962b00e52005fc91ad5bda105ce",
+ "relu": "6eb5b3014f236fb258539744d24e2c0af615af6e",
+ "rapport": "docs/lots/LOT-A77lg-relecture.md",
+ "rapport_sha256": "885e22a449b30541ff93b457691418b518feb1fb0b852f51417df9dd90a138db",
+ "regles_comptables": [
+  "lmnp-lettrage-plateformes"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, d8, premier morceau : groupes à lettrer des comptes 467 d'Airbnb et d'Abritel : chaque versement imprimé mis en face de son paiement, lettre provisoire tant que l'exercice est en brouillon ; ce qui ne se solde pas reste sans lettre, avec sa raison",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « chaîne réelle : le journal écrit par les modules du lot précédent (banque, PayPal) se lettre sans être modifié ; crédit en banque écrit une seule fois » ; tests/compta-lotA77lg.test.js, test « un séjour, un crédit : les deux lignes ensemble, une lettre provisoire, aucune date de lettrage » ; tests/compta-lotA77d.test.js, test « A77lg : lettrage rangé à côté du journal ; réponse sans montant ni réservation ; écritures inchangées ; deuxième passage : rien réécrit »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Versement d'un seul séjour payé par un seul crédit de banque",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « un séjour, un crédit : les deux lignes ensemble, une lettre provisoire, aucune date de lettrage »"
+   },
+   {
+    "cas": "Versement de plusieurs séjours, un seul crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « plusieurs séjours, un seul crédit : un seul groupe avec toutes ses lignes »"
+   },
+   {
+    "cas": "Deux versements du même montant dans les mêmes jours, deux crédits",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « deux versements du même montant dans les mêmes jours, deux crédits : un seul groupe, aucun appariement choisi »"
+   },
+   {
+    "cas": "Versement reçu sur PayPal, écrit contre le compte de l'exploitant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « versement reçu sur PayPal : groupe avec l'écriture PayPal ; relevé incomplet ou d'un autre export : pas de lettre »"
+   },
+   {
+    "cas": "Versement dont une ligne est écartée du journal (régularisation d'un séjour d'un exercice d'avant)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « ligne du versement écartée du journal : pas de lettre, même si le crédit a le bon montant »"
+   },
+   {
+    "cas": "Versement qui contient un séjour d'un autre profil Airbnb, écrit sous une autre source",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « séjour d'un autre profil : retrouvé par la clé du fait, seulement sur le même compte ; écrit deux fois : pas de lettre »"
+   },
+   {
+    "cas": "Crédits de vérification d'un centime, sans versement",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « crédits d'un centime sans versement et à-nouveau : sans lettre, comptés et sommés ; leur somme est le solde du compte »"
+   },
+   {
+    "cas": "Versement non reçu au 31/12, crédit de janvier",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « versement de fin décembre crédité en janvier : sans lettre dans l'exercice »"
+   },
+   {
+    "cas": "Somme nulle par hasard : deux lignes sans lien de même montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « même montant sans lien imprimé : jamais lettrées ensemble »"
+   },
+   {
+    "cas": "Somme du groupe différente de zéro (crédit scindé en parts, net du séjour différent)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « somme différente de zéro au journal : pas de lettre, raison dite »"
+   },
+   {
+    "cas": "Rapprochement ambigu, crédit peut-être rejeté, versement illisible ou différent de ses lignes",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « paiement ambigu, rejeté, versement illisible ou différent de ses lignes : la raison de la règle de paiement »"
+   },
+   {
+    "cas": "Ligne présente dans deux groupes, ou source présente deux fois au journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « ligne prise par deux groupes ou source en double au journal : aucun des groupes concernés, jamais deux lettres »"
+   },
+   {
+    "cas": "Crédit Abritel d'un autre bien, ou sans bien lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « Abritel : crédit de son bien = lettre ; d'un autre bien ou sans bien lu = pas de lettre »"
+   },
+   {
+    "cas": "Plus de groupes que de lettres à deux caractères",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « lettres : AA à ZZ, puis trois caractères, sans doublon »"
+   },
+   {
+    "cas": "Même entrée dans un autre ordre ; autre exercice ; autre personne",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « autre ordre, autres clés d'export, deuxième passage : mêmes groupes et mêmes lettres ; entrées non modifiées »"
+   },
+   {
+    "cas": "Banque incomplète ou non contrôlée, export absent, illisible ou d'une autre version, autre profil déclaré et non lu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « banque incomplète, export absent, illisible, d'une autre version, autre profil non lu : aucun groupe, raison dite, lignes comptées »"
+   },
+   {
+    "cas": "Deuxième passage, mêmes données",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A77lg : lettrage rangé à côté du journal ; réponse sans montant ni réservation ; écritures inchangées ; deuxième passage : rien réécrit »"
+   },
+   {
+    "cas": "Nouvel export aux mêmes lignes (autres clés)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « autre ordre, autres clés d'export, deuxième passage : mêmes groupes et mêmes lettres ; entrées non modifiées »"
+   },
+   {
+    "cas": "Lecteur qui prendrait ces lettres pour définitives",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « chaîne réelle : le journal écrit par les modules du lot précédent (banque, PayPal) se lettre sans être modifié ; crédit en banque écrit une seule fois »"
+   },
+   {
+    "cas": "Export Abritel avec une ligne « à prouver » (séjour pas encore payé, propriété inconnue, brut moins déductions différent du paiement)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « Abritel : une seule ligne à prouver dans le jeu = aucune lettre, même au montant exact »"
+   },
+   {
+    "cas": "Personne sans cette plateforme",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « personne sans plateforme : aucun compte, aucune réserve ; Booking, gérants, conciergerie : « pas encore lettré » »"
+   },
+   {
+    "cas": "Écritures, soldes, statuts et réponse publique du robot",
+    "fait": true,
+    "preuve": "tests/compta-lotA77d.test.js, test « A77lg : lettrage rangé à côté du journal ; réponse sans montant ni réservation ; écritures inchangées ; deuxième passage : rien réécrit »"
+   },
+   {
+    "cas": "Booking, gérants, conciergerie",
+    "fait": true,
+    "preuve": "tests/compta-lotA77lg.test.js, test « personne sans plateforme : aucun compte, aucune réserve ; Booking, gérants, conciergerie : « pas encore lettré » »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77lg.test.js, test « panne : entrée de forme inattendue = « calcul impossible », jamais une exception »",
+   "service_sature": "aucune lecture ajoutée ; base muette couverte par les essais existants du branchement (tests/compta-lotA77d.test.js)",
+   "donnee_absente": "tests/compta-lotA77lg.test.js, test « banque incomplète, export absent, illisible, d'une autre version, autre profil non lu : aucun groupe, raison dite, lignes comptées »"
+  },
+  "tests": "suite entière en quatre parts : environ 9 300 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur ; essais sautés faute des vraies données, faits en recette",
+  "retour_arriere": "git revert du lot puis recalcul du journal : aucune écriture ne dépend de lui",
+  "controle_en_ligne": "Après la mise en ligne et le prochain recalcul du journal (non lancé par ce lot), lecture seule : chaque groupe a une somme nulle, les lignes sans lettre ont pour somme le solde du 467, les écritures et soldes sont inchangés"
+ }
+}

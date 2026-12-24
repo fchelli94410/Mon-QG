@@ -15,6 +15,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-lettrage-plateformes",
+      "date": "2026-12-24",
+      "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture, aucun solde et aucun statut de preuve.",
+      "source": "BOI-CF-IOR-60-40-20, § 240 (version du 07/06/2017 lue ; définition du lettrage et de sa date dans le fichier des écritures comptables). LPF art. A47 A-1, VII : champs EcritureLet et DateLet, laissés à blanc si non utilisés (texte non relu ici). Aucun texte lu ne vise les plateformes de location : méthode de contrôle interne.",
+      "date_texte": "2017-06-07",
+      "passage": "Le lettrage de l’écriture fait référence au repère utilisé dans le système comptable",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ab7c271bfd97a07f6",
+      "rapport": "docs/lots/LOT-A77lg-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-somme-due-plateforme",
       "date": "2026-12-24",
       "choix": "Somme due au 31 décembre par une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : total des versements qu'elle a imprimés dans l'exercice et qui ne sont pas arrivés au 31 décembre. Elle se lit sur les versements imprimés, jamais sur le solde du compte 467 : les deux sont affichés avec leur écart, et l'écart n'est passé ni en charge ni en produit. Un séjour fini avant le 31 décembre dont le versement est daté après relève du 418, pas d'ici. Un versement que rien n'explique, un document absent ou incomplet, une banque incomplète : somme inconnue, jamais zéro. Un versement négatif n'est jamais déduit en silence. Sans versement en attente, on écrit « aucun versement imprimé en attente », pas « rien n'est dû ». Plateforme à facture mensuelle (Booking) : pas encore calculée, donc inconnue.",

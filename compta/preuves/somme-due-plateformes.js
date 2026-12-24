@@ -24,7 +24,7 @@ const sourceDe = (/** @type {string} */ id) => SOURCES.find((/** @type {any} */ 
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const parDate = (/** @type {any} */ a, /** @type {any} */ b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.montant - b.montant);
 /** réserves du journal qui empêchent de dire qu'un versement est arrivé ou non */
-const BANQUE_INCOMPLETE = ['aucune-ligne-de-banque', 'classement-non-fourni', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'lignes-illisibles', 'lignes-en-double'];
+export const BANQUE_INCOMPLETE = ['aucune-ligne-de-banque', 'classement-non-fourni', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'lignes-illisibles', 'lignes-en-double'];
 /** seule raison du relevé PayPal qui n'est pas un trou : le versement y a été cherché et n'y est pas (compta/faits/paypal.js) */
 const PAS_RETROUVE = /^pas retrouvé sur PayPal/;
 const LIMITES = 'séjour versé après le 31/12 : compté au 418, pas ici ; versement d\'un exercice d\'avant jamais arrivé : visible seulement dans l\'écart';
