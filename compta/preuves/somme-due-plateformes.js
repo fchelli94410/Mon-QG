@@ -5,7 +5,8 @@
 //    le paie au 31/12 et son délai de banque dépasse la clôture ; tout le reste est « non expliqué » ;
 //  - un seul versement non expliqué, un document ou une banque incomplets : somme inconnue (null), jamais zéro par défaut ;
 //  - Booking (facture mensuelle) : pas encore calculée, donc inconnue.
-// Limite : un versement d'un exercice d'avant jamais arrivé n'est vu que dans l'écart. Cas : docs/lancements/LOT-A77se.json.
+// Limites : un versement d'un exercice d'avant jamais arrivé n'est vu que dans l'écart ; Abritel reste inconnue tant qu'un de ses exports,
+// même celui de l'an d'avant, est daté d'avant la clôture. Cas : docs/lancements/LOT-A77se.json.
 import { createRequire } from 'node:module';
 import { VERSION_ABRITEL } from '../faits/abritel.js';
 import { VERSION_AIRBNB } from '../faits/airbnb.js';
@@ -17,7 +18,8 @@ import { versementsAbritel } from './versements-abritel-booking.js';
 import { versementsAirbnb } from './versements-airbnb.js';
 import { INTROUVABLE, creditsDe, jugePaiements, plusJours, reglesCredits, rejetsDe } from './versements-banque.js';
 
-const SOURCES = createRequire(import.meta.url)('../../config/intermediaires.json').sources;
+const req = createRequire(import.meta.url);
+const SOURCES = req('../../config/intermediaires.json').sources;
 const sourceDe = (/** @type {string} */ id) => SOURCES.find((/** @type {any} */ s) => s.id === id);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const parDate = (/** @type {any} */ a, /** @type {any} */ b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.montant - b.montant);
@@ -63,11 +65,11 @@ function lireAirbnb(jeu, e) {
 
 /** versements d'Abritel : les lignes d'un bien payées le même jour @param {any} jeu @param {any} e */
 function lireAbritel(jeu, e) {
-  const v = jeu.valeur, dates = (Array.isArray(v.docs) ? v.docs : []).map((/** @type {any} */ d) => String((d && d.modifie) || '').slice(0, 10)).sort(), dernier = dates[dates.length - 1];
+  const v = jeu.valeur, dates = (Array.isArray(v.docs) ? v.docs : []).map((/** @type {any} */ d) => String((d && d.modifie) || '').slice(0, 10));
   if (v.version_code !== VERSION_ABRITEL) return { raison: 'export lu par une autre version du lecteur' };
   if (v.a_prouver.length) return { raison: 'lignes à prouver dans l\'export' };
-  // le jeu réunit l'export de l'exercice et celui d'avant : le plus récent décide
-  if (!dateOk(dernier) || dernier <= `${e.an}-12-31`) return { raison: 'export enregistré avant la fin de l\'exercice, ou sans date' };
+  // le jeu réunit l'export de l'exercice et celui d'avant, sans dire lequel est lequel : chacun doit être d'après la clôture
+  if (!dates.length || dates.some((/** @type {string} */ d) => !dateOk(d) || d <= `${e.an}-12-31`)) return { raison: 'export enregistré avant la fin de l\'exercice, ou sans date' };
   if (v.docs_sans_fait) return { raison: 'export sans aucune ligne lue' };
   const { versements } = versementsAbritel(v.lignes);
   if (!versements.some((x) => dateOk(x.date) && x.date.startsWith(`${e.an}-`))) return { raison: 'aucun versement de l\'exercice lu' };
@@ -95,8 +97,8 @@ function sommeDue(id, e, solde) {
   // un crédit d'après la clôture ne rend pas le versement reçu au 31/12
   const delai = source.banque.apresJours, motif = motifDe(id), regles = reglesCredits(id), avant = banque.filter((l) => l && l.montant > 0 && dateOk(l.date) && l.date >= debut && l.date <= fin);
   const credits = creditsDe(classement, regles).filter((c) => c.date <= fin), rejets = rejetsDe(banque, motif);
-  // versement d'un bien (Abritel) : un crédit d'un autre bien ne le paie pas ; un crédit sans bien reste réclamé par les versements de tous les biens
-  const juge = (/** @type {any} */ v) => jugePaiements({ an, tous: lu.tous, credits: credits.filter((c) => !v.bien || !c.bien || memeBien(c.bien, v.bien)), rejets, delai, recus: lu.recus, avantNonLus: lu.avantNonLus })(v);
+  // versement d'un bien (Abritel) : un crédit d'un autre bien ne le paie pas ; un crédit sans bien du même montant est réclamé par les versements de tous les biens
+  const juge = (/** @type {any} */ v) => jugePaiements({ an, tous: !v.bien || credits.some((c) => !c.bien && c.montant === v.montant) ? lu.tous : lu.tous.filter((/** @type {any} */ y) => memeBien(y.bien, v.bien)), credits: credits.filter((c) => !v.bien || !c.bien || memeBien(c.bien, v.bien)), rejets, delai, recus: lu.recus, avantNonLus: lu.avantNonLus })(v);
   const siens = lu.tous.filter((/** @type {any} */ v) => !dateOk(v.date) || v.date.startsWith(`${an}-`)), juges = siens.map((/** @type {any} */ v) => ({ v, non: juge(v) }));
   const ids = new Set(classement.filter((u) => u && regles.includes(u.regle)).map((u) => String(u.id).replace(/#\d+$/, '')));
   const preneurs = [...juges.filter((/** @type {any} */ x) => !x.non && !lu.recus.has(x.v.cle)).map((/** @type {any} */ x) => x.v), ...lu.tous.filter((/** @type {any} */ v) => dateOk(v.date) && v.date < debut)];

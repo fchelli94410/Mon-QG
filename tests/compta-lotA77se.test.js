@@ -85,7 +85,10 @@ test('versement négatif ou nul : inconnue, jamais déduit en silence', () => {
   inconnue(abritel({ abr: [AB('2031-12-30', 500), AB('2031-12-31', -200)], banque: [] }), /négatif ou nul/); // inventé
 });
 
-test('ligne de l\'export sans versement en face : inconnue', () => inconnue(R({ air: [[MAI[1]], MAI] }), /ligne de l'export sans versement/));
+test('ligne de l\'export sans versement en face, ou reprise pas encore retenue : inconnue', () => {
+  inconnue(R({ air: [[MAI[1]], MAI] }), /ligne de l'export sans versement/);
+  const reprise = { date: '2031-12-30', devise: 'EUR', reference: 'H9', champs: { type: 'Ajustement', revenus_bruts: -300, montant_ligne: -300 } }; inconnue(R({ air: [[reprise], MAI] }), /ligne de l'export sans versement/); // inventé
+});
 
 test('séjour fini avant le 31/12 et versé en janvier : pas dans la somme due, le 418 est dit ; versements d\'un autre exercice ignorés', () => {
   const r = R({ air: [PAY('2030-12-20', 4000), MAI, PAY('2032-01-02', 6000)] }); assert.deepEqual([r.du, r.du_statut], [0, 'lue']); assert.match(r.du_dit, /compté au 418, pas ici.*exercice d'avant jamais arrivé/); // inventé
@@ -103,12 +106,12 @@ test('export absent, autre version, illisible, incomplet ou versements à prouve
   inconnue(abritel({ abr, banque, jB: { version_code: 'x' } }), /autre version/); inconnue(abritel({ abr, banque, jB: { a_prouver: [{ fait: 'z', raison: 'date de paiement absente' }] } }), /lignes à prouver/);
 });
 
-test('Abritel : date de tirage non imprimée = à prouver ; fichier daté d\'avant la fin de l\'exercice, sans date ou sans ligne = inconnue ; l\'export de l\'an d\'avant ne gêne pas', () => {
+test('Abritel : date de tirage non imprimée = à prouver ; fichier daté d\'avant la fin de l\'exercice, sans date ou sans ligne = inconnue, un autre export récent n\'y change rien', () => {
   const abr = [AB('2031-06-01', 500), AB('2031-06-01', 200, { reservation: 'R2' }), AB('2031-06-01', 900, { bien: 'b2' }), AB('2031-12-30', 300)], banque = [CR('2031-06-02', 700, 'abritel'), CR('2031-06-03', 900, 'abritel')]; // inventé
   const r = abritel({ abr, banque }, 50); assert.deepEqual([r.du, r.ecart, r.du_statut, r.du_attente], [300, -250, 'a-prouver', [{ date: '2031-12-30', montant: 300 }]]); assert.match(r.du_raisons.join(), /date de tirage de l'export non imprimée/); // inventé
   const z = abritel({ abr: abr.slice(0, 3), banque }); assert.deepEqual([z.du, z.du_statut], [0, 'a-prouver']);
-  for (const docs of [[{ modifie: '2031-12-31T20:00:00Z' }], [{ modifie: '2031-01-20T00:00:00Z' }, { modifie: '2031-10-01T00:00:00Z' }], [{ modifie: null }], []]) inconnue(abritel({ abr, banque, jB: { docs } }), /avant la fin de l'exercice, ou sans date/);
-  assert.equal(abritel({ abr, banque, jB: { docs: [{ modifie: '2032-01-15T00:00:00Z' }, { modifie: '2031-01-20T00:00:00Z' }] } }).du, 300); inconnue(abritel({ abr, banque, jB: { docs_sans_fait: 1 } }), /sans aucune ligne lue/); // inventé
+  for (const docs of [[{ modifie: '2031-12-31T20:00:00Z' }], [{ modifie: '2031-01-20T00:00:00Z' }, { modifie: '2031-10-01T00:00:00Z' }], [{ modifie: null }], [], [{ modifie: '2032-01-15T00:00:00Z' }, { modifie: '2031-12-10T00:00:00Z' }]]) inconnue(abritel({ abr, banque, jB: { docs } }), /avant la fin de l'exercice, ou sans date/);
+  assert.equal(abritel({ abr, banque, jB: { docs: [{ modifie: '2032-01-15T00:00:00Z' }, { modifie: '2032-01-01T00:00:00Z' }] } }).du, 300); inconnue(abritel({ abr, banque, jB: { docs_sans_fait: 1 } }), /sans aucune ligne lue/); // inventé
   inconnue(abritel({ abr: [AB('2031-01-02', 500)], banque: [CR('2031-01-03', 500, 'abritel')] }), /exercice d'avant, non lu/);
 });
 
@@ -117,6 +120,8 @@ test('Abritel, plusieurs biens : le crédit d\'un autre bien ne paie jamais le v
   inconnue(abritel({ abr, banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, 'b2')] }), /crédit du même montant existe en banque/); // inventé
   let r = abritel({ abr, banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, 'b1')] }); assert.equal(r.du, 0); assert.doesNotMatch(r.du_raisons.join(), /sans bien lu/); // inventé
   r = abritel({ abr, banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, null)] }); assert.deepEqual([r.du, r.du_statut], [0, 'a-prouver']); assert.match(r.du_raisons.join(), /sans bien lu/); // inventé
+  // même montant, même jour, deux biens, chacun son crédit : payés tous les deux
+  assert.equal(abritel({ abr: [...abr, AB('2031-12-29', 500, { bien: 'b2' })], banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, 'b1'), c('2031-12-30', 500, 'b2')] }).du, 0); // inventé
   inconnue(abritel({ abr: [...abr, AB('2031-12-29', 500, { bien: 'b2' })], banque: [c('2031-06-02', 900, 'b1'), c('2031-12-30', 500, null)] }), /ambigu/); // inventé
 });
 
