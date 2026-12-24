@@ -1,0 +1,172 @@
+{
+ "lot": "A26j-6",
+ "objet": "Abonnement internet mensuel prouvé par sa facture et son prélèvement",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant af0b55d0be19802fa",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "a3b9a6ec10c651baeb9352966fc5a7efc3db1f66",
+ "relu": "b9b91dbf74fcf78caab1656b4e4ff2f93852f7e9",
+ "rapport": "docs/lots/LOT-A26j-6-relecture.md",
+ "rapport_sha256": "17a9c51af333eef14e00aeb33de82dd50b588de58490894f1c3fa3b4220f9b9e",
+ "fin": {
+  "points": [
+   {
+    "demande": "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Sixième morceau : l'abonnement internet mensuel, prouvé mois par mois par sa facture et son prélèvement.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « facture de février à novembre, reliée seule, même montant : prélèvement relié ; montants inchangés » ; vrai code essayé sur les vraies dates de factures et de prélèvements : 9 mois reliés, 3 à prouver"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture mensuelle d'internet datée de février à novembre, reliée seule à son prélèvement, même montant, bien loué en entier, dette d'ouverture d'un autre montant et d'un autre tiers",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « facture de février à novembre, reliée seule, même montant : prélèvement relié ; montants inchangés »"
+   },
+   {
+    "cas": "Facture de janvier et facture de décembre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « facture de janvier ou de décembre : à prouver, période à cheval possible »"
+   },
+   {
+    "cas": "Mois sans facture reliée (juillet)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « mois sans facture, montant lu par OCR, biens à quote-part : raisons d'avant mot pour mot »"
+   },
+   {
+    "cas": "Facture au montant lu par OCR seulement",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « mois sans facture, montant lu par OCR, biens à quote-part : raisons d'avant mot pour mot »"
+   },
+   {
+    "cas": "Dette ou créance d'ouverture du même montant que le prélèvement, dans un sens ou dans l'autre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « à-nouveaux : même montant, même opérateur ou non fournis = à prouver ; autre tiers, autre montant sans effet »"
+   },
+   {
+    "cas": "À-nouveaux non fournis",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « à-nouveaux : même montant, même opérateur ou non fournis = à prouver ; autre tiers, autre montant sans effet »"
+   },
+   {
+    "cas": "Copropriété, diagnostic avant vente, électricité, assurance, plombier, honoraires du cabinet : même raison générale, règle hors de la liste",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « règle hors de la liste, recettes : inchangées »"
+   },
+   {
+    "cas": "Loyers des bureaux et autres recettes qui n'ont que la raison générale",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « règle hors de la liste, recettes : inchangées »"
+   },
+   {
+    "cas": "Facture d'un autre exercice payée dans l'exercice, ou sans date",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « date de la facture : autre exercice, absente, après le prélèvement ou trop vieille = à prouver ; bornes acceptées »"
+   },
+   {
+    "cas": "Facture datée après le prélèvement, ou bien plus de quarante-cinq jours avant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « date de la facture : autre exercice, absente, après le prélèvement ou trop vieille = à prouver ; bornes acceptées »"
+   },
+   {
+    "cas": "Deux pièces pour un prélèvement, pièce introuvable, en double, ou reliée à deux prélèvements",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « une seule facture par prélèvement et par mois : deux pièces, absente, clé répétée, deux prélèvements, copie du même mois »"
+   },
+   {
+    "cas": "Pièce qui n'est pas une facture (contrat, relevé), d'une autre entité, d'un autre bien que celui de la règle, d'une autre devise ou sans devise, montant non vérifié ou différent",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « pièce qui n'est pas la facture de cet abonnement : à prouver »"
+   },
+   {
+    "cas": "Pièce dont la nature notée n'est pas internet ou téléphone",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « pièce qui n'est pas la facture de cet abonnement : à prouver »"
+   },
+   {
+    "cas": "Remarque de lecture qui porte un doute ou une période d'un autre exercice ; période imprimée sur la pièce qui déborde de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « remarque de lecture : doute, autre année, achat, appareil, frais, avoir, solde antérieur… = à prouver »"
+   },
+   {
+    "cas": "Remarque qui parle d'achat, d'appareil, de frais de mise en service, de résiliation, d'avoir ou de remboursement",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « remarque de lecture : doute, autre année, achat, appareil, frais, avoir, solde antérieur… = à prouver »"
+   },
+   {
+    "cas": "Crédit du même montant dans les jours qui suivent le prélèvement (rejet, remboursement)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « crédit du même montant dans le délai : à prouver ; avant, après le délai ou autre montant sans effet »"
+   },
+   {
+    "cas": "Bien à part privée ou biens à quote-part non fournis",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « mois sans facture, montant lu par OCR, biens à quote-part : raisons d'avant mot pour mot »"
+   },
+   {
+    "cas": "Prélèvement en crédit (avoir de l'opérateur), ou part d'une ligne de carte",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « crédit de l'opérateur : jamais relié ; liste absente, vide, mal formée ou règle inconnue : rien de relié, jamais une exception » ; tests/compta-lotA26j6.test.js, test « part d'une ligne partagée : jamais reliée par une facture d'abonnement »"
+   },
+   {
+    "cas": "Règle en liste mais absente de la configuration du classement, liste absente ou mal formée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « crédit de l'opérateur : jamais relié ; liste absente, vide, mal formée ou règle inconnue : rien de relié, jamais une exception »"
+   },
+   {
+    "cas": "Même entrée dans un autre ordre ; nouvelle année",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « même entrée dans un autre ordre : même journal ; règles de la configuration connues du classement »"
+   },
+   {
+    "cas": "Montant du compte 626, solde de banque, nombre d'écritures, résultat",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « facture de février à novembre, reliée seule, même montant : prélèvement relié ; montants inchangés »"
+   },
+   {
+    "cas": "Facture internet ou téléphone du même montant, d'un vendeur autre que l'opérateur de la règle, ou sans vendeur",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « pièce qui n'est pas la facture de cet abonnement : à prouver »"
+   },
+   {
+    "cas": "Même facture rangée sous deux clés (même vendeur, même numéro ou, sans numéro, même date et même montant), reliée à deux prélèvements ; ou deux factures datées du même mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « une seule facture par prélèvement et par mois : deux pièces, absente, clé répétée, deux prélèvements, copie du même mois »"
+   },
+   {
+    "cas": "Remarque « solde antérieur », « impayé », « report » ou « pénalité »",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « remarque de lecture : doute, autre année, achat, appareil, frais, avoir, solde antérieur… = à prouver »"
+   },
+   {
+    "cas": "Période non imprimée sur une facture de février à novembre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « facture de février à novembre, reliée seule, même montant : prélèvement relié ; montants inchangés »"
+   },
+   {
+    "cas": "Crédit après le 31/12",
+    "fait": true,
+    "preuve": "limite écrite : en-tête de compta/preuves/abonnements.js ; délai lu en configuration"
+   },
+   {
+    "cas": "Facture déjà reprise dans une écriture de fin d'année (dette de clôture) : charge du même montant reçue",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « charge du même montant déjà dans une écriture reçue : à prouver »"
+   },
+   {
+    "cas": "Dette ou créance d'ouverture du même opérateur, d'un autre montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j6.test.js, test « à-nouveaux : même montant, même opérateur ou non fournis = à prouver ; autre tiers, autre montant sans effet »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j6.test.js, test « pièce qui n'est pas la facture de cet abonnement : à prouver »",
+   "service_sature": "tests/compta-lotA77d.test.js, test « A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte changé = recalcul, changé pendant le calcul = rien ; lecture ratée = rien »",
+   "donnee_absente": "tests/compta-lotA26j6.test.js, test « une seule facture par prélèvement et par mois : deux pièces, absente, clé répétée, deux prélèvements, copie du même mois »"
+  },
+  "tests": "13 essais du lot écrits avant le code (9 en échec avant lui), un ajouté ensuite ; relecture 135 sur 135",
+  "retour_arriere": "git revert du lot : le journal est refait au passage suivant, aucune donnée perdue",
+  "controle_en_ligne": "Après le retour de l'appli et un Classement : 9 prélèvements internet reliés, janvier, juillet et décembre à prouver ; totaux, soldes et liasse inchangés"
+ }
+}
