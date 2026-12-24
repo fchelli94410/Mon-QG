@@ -38,6 +38,7 @@ import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmis
 import { controlesEnsembleRecues, faitsFactureRecue, lectureFactureRecue, nomFactureRecue, VERSION_FACTURE_RECUE } from '../compta/faits/facture-recue.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
+import { marquerSansDate } from '../compta/faits/facture-emise.js'; // lot FCI-72b
 import { rangerClassementEntite } from './_compta_faits_releves.js';
 
 const SHA = /^[0-9a-f]{64}$/;
@@ -404,8 +405,9 @@ export async function ventesDuJeu(an, entite, faits) {
       factures.push({ cle: x.doc, numero: lu.numero, date: lu.date, ...(annee ? { annee } : {}), client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || (annee ? RAISONS_FACTURES.date : null), raisons: bloquantes }); // lot FCI-72a : toutes les raisons du lecteur
     }
   }
-  // une version d'un n° sans date lue n'entre pas dans le contrôle « n° en double » du lecteur : les autres versions de ce n° sont bloquées
-  for (const f of factures) if (sansDate.has(String(f.numero)) && !f.aProuver) f.aProuver = RAISONS_FACTURES.double;
+  // une version d'un n° sans date lue n'entre pas dans le contrôle « n° en double » du lecteur : les versions datées de ce n° sont
+  // bloquées par la raison distincte du lot FCI-72b (même règle que ventesControlees)
+  marquerSansDate(factures, sansDate);
   return { lu: true, factures, manques, copies, sansNumeroDate };
 }
 
@@ -416,7 +418,7 @@ export async function ventesDuJeu(an, entite, faits) {
  * @param {number} an @param {string} entite @param {any} faits
  */
 export async function ventesControlees(an, entite, faits) {
-  const out = [];
+  /** @type {any[]} */ const out = []; /** @type {Set<string>} */ const sansDate = new Set(); // lot FCI-72b
   for (const e of entreesDe(entite).filter((x) => x.lecteur === 'facture-emise')) {
     const L = LECTEURS[e.lecteur], actif = await faits.jeuActif(nomJeuDocuments(entite, e.id), an);
     if (!actif || actif.valeur.version_code !== L.version) continue;
@@ -424,9 +426,10 @@ export async function ventesControlees(an, entite, faits) {
       if (x.copie) continue;
       const lu = L.lecture((await faits.faitsDuDoc(L.type, x.doc)).filter(([, y]) => y.texte_sha === x.texte_sha));
       if (!lu.numero) continue; // n° non lu : aucune ligne ne peut le citer (le document reste à prouver dans son jeu)
+      if (!lu.date) sansDate.add(String(lu.numero)); // lot FCI-72b
       const bloquantes = /** @type {string[]} */ (x.a_prouver).filter((r) => r !== RAISONS_FACTURES.ordre);
       out.push({ cle: x.doc, numero: lu.numero, date: lu.date, client: lu.client, ttc: lu.ttc, ht: lu.ht, tva: lu.tva, aProuver: bloquantes[0] || null, raisons: bloquantes }); // lot FCI-72a
     }
   }
-  return out;
+  return marquerSansDate(out, sansDate); // lot FCI-72b : même règle que ventesDuJeu
 }

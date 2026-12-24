@@ -108,9 +108,9 @@ test('78a-3a-9 : ventesDuJeu : jeu absent, autre version, manques listés, copie
   assert.equal(r.manques.length, 5);
   assert.deepEqual([r.copies, r.sansNumeroDate], [1, 1], 'lot 78a-3c : copies et documents sans date comptés');
   assert.match(r.manques.join('|'), /sans n° ou sans date lue \(facture émise : date ambiguë/);
-  // version sans date d'un n° qui a une autre version datée : la version datée est bloquée (« n° en double »)
+  // version sans date d'un n° qui a une autre version datée : la version datée est bloquée (lot FCI-72b : raison distincte « sans date certaine »)
   const r2 = await ventesDuJeu(2029, 'FCI', /** @type {any} */ (faits({ valeur: { ...v, docs: [v.docs[0], { doc: 'd5', texte_sha: 't', a_prouver: [] }] } }, { d1: fait('101', '2029-01-31'), d5: fait('101', null) })));
-  assert.match(String(r2.factures[0].aProuver), /n° en double/);
+  assert.match(String(r2.factures[0].aProuver), /autre version du même n° sans date certaine/);
 });
 
 test('ventes-portee-1 : document sans date certaine mais d\'année certaine → comptes de son client seulement ; sinon tous les comptes', async () => {
@@ -140,7 +140,7 @@ test('ventes-portee-1 : document sans date certaine mais d\'année certaine → 
   }
   // version datée et version sans date du même n° : rien n'est écrit
   const d = await jeu({ a: { ...saine, client: 'ALPHA SOFT' }, b: { n: '101', imprimee: '2/3/2029' } });
-  assert.match(String(d.factures[0].aProuver), /n° en double/); assert.equal(ve(run(d)).length, 0);
+  assert.match(String(d.factures[0].aProuver), /autre version du même n° sans date certaine/); assert.equal(ve(run(d)).length, 0); // lot FCI-72b
   // aucun document daté : « aucune facture émise lue » sur tous les comptes
   assert.deepEqual([...st(run(await jeu({ b: { n: '102', imprimee: '2/3/2029' } })), /aucune facture émise lue/)[0].comptes].sort(), TOUS);
 });
