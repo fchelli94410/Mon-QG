@@ -5,9 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerInventaireEntite } from '../api/_compta_faits_inventaire.js';
-import { creerFaits, stockageMemoire, cleJeu, cleFin } from '../api/_faits.js';
+import { creerFaits, stockageMemoire, cleJeu, cleFin, cleDoc, cleFait } from '../api/_faits.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { journalEntite } from '../compta/faits/journal-entite.js';
+import { VERSIONS } from '../compta/faits/pieces-entite.js';
 import { faitsDuGrandLivre } from '../compta/preuves/ouverture-entite.js';
 
 const total = (/** @type {string[]} */ v) => ' '.repeat(59) + 'Total'.padEnd(20) + v[0].padStart(15) + v[1].padStart(26) + v[2].padStart(17);
@@ -96,6 +97,9 @@ test('inventaire : jamais calculé sur deux grands livres, avec la raison ; soci
 async function journalDe(entite, gl, inventaire) {
   const faits = creerFaits(stockageMemoire()), e = entite.toLowerCase(), m = new Date('2026-01-02T00:00:00Z');
   /** @type {any[]} */ const recu = [], cles = [];
+  // documents rangés pour de vrai, une écriture chacun : la lecture des écritures du cabinet les trouverait
+  for (const [i, doc] of gl.docs.entries()) await faits.ajouter([[doc, { nom: `${i}.pdf`, sources: [`${i}`], modifie: null, pages: null, origine: 'texte', version_code: VERSIONS.gl, texte_sha: SHA(i) }],
+    [cleFait({ type: 'gl', sha: SHA(i), position: 0, version: VERSIONS.gl }), { reference: '606100', date: '2029-03-01', libelle_imprime: 'EAU', champs: { etiquette: 'ecriture', journal: 'BQ', debit: 1000, credit: 0 }, texte_sha: SHA(i) }]]); // inventé
   for (const [nom, v] of [[`gl-${e}`, gl], [`inventaire-${e}`, inventaire]]) {
     const cle = cleJeu(nom, 2029, v); cles.push(cle);
     await faits.ajouter([[cle, v], [cleFin(nom, 2029, m), { jeu: cle }]]);
@@ -104,11 +108,12 @@ async function journalDe(entite, gl, inventaire) {
   const jeu = /** @type {any} */ (await faits.jeuActif(`journal-${e}`, 2029)).valeur;
   return { recu: recu[0], r, jeu, cles, dit: jeu.statuts.filter((/** @type {any} */ s) => s.quoi === 'grand livre du cabinet') };
 }
+const SHA = (/** @type {number} */ i) => String(i + 1).repeat(64), DOC = (/** @type {number} */ i) => cleDoc(SHA(i), VERSIONS.gl);
 const INVENTAIRE = { pieces: [], compteurs: {}, fec_n1: null }, TOTAUX = { 606100: { debit: 1000, credit: 0, solde: 1000 } }; // inventé
 
 test('journal : deux grands livres en base (doute, ou ancien mélange) = grand livre absent, inventaire d\'avant non repris ni cité, contrôles faux, raison dite', async () => {
   for (const entite of ['CHELSY', 'FCI']) for (const totaux of [{}, TOTAUX]) {
-    const x = await journalDe(entite, { docs: ['doc:a', 'doc:b'], totaux, a_prouver: [RAISON(2)] }, INVENTAIRE);
+    const x = await journalDe(entite, { docs: [DOC(0), DOC(1)], totaux, a_prouver: [RAISON(2)] }, INVENTAIRE);
     assert.deepEqual([x.recu.gl, x.recu.ecrituresGl, x.recu.inventaire], [null, null, null], entite);
     assert.equal(x.jeu.sources.gl, x.cles[0]); assert.equal(x.jeu.sources.inventaire, null);
     assert.equal(x.jeu.comparaison.absent, true); assert.equal(x.r.controlesOk, false);
@@ -117,7 +122,8 @@ test('journal : deux grands livres en base (doute, ou ancien mélange) = grand l
 });
 
 test('journal : un seul grand livre = rien ne change (grand livre et inventaire donnés au calcul et cités, aucun point de plus)', async () => {
-  const x = await journalDe('CHELSY', { docs: ['doc:a'], totaux: TOTAUX, a_prouver: [] }, INVENTAIRE);
+  const x = await journalDe('CHELSY', { docs: [DOC(0)], totaux: TOTAUX, a_prouver: [] }, INVENTAIRE);
   assert.deepEqual([x.recu.gl.totaux, x.recu.inventaire], [TOTAUX, INVENTAIRE]);
   assert.deepEqual([x.jeu.sources.gl, x.jeu.sources.inventaire], x.cles); assert.equal(x.dit.length, 0); assert.notEqual(x.jeu.comparaison.absent, true);
+  assert.equal((await journalDe('FCI', { docs: [DOC(0)], totaux: TOTAUX, a_prouver: [] }, INVENTAIRE)).recu.ecrituresGl.length, 1, 'écritures du cabinet lues avec un seul grand livre');
 });
