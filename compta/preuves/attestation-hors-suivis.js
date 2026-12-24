@@ -49,15 +49,17 @@ const suiteLisible = (/** @type {any} */ h) => objet(h) && texte(h.id) && instan
 export function lireReponses(v, entite, an) {
   if (v === null || v === undefined) return { reponses: {}, historique: [] };
   const bon = objet(v) && v.version === VERSION_REPONSES && v.entite === entite && v.an === an && objet(v.reponses) && Object.values(v.reponses).every(reponseLisible) && Array.isArray(v.historique) && v.historique.every(suiteLisible);
-  return bon ? { reponses: v.reponses, historique: v.historique } : null;
+  // chaque réponse est la fin de sa propre suite : une valeur changée sans son histoire n'est pas une réponse de la personne
+  const finales = bon ? new Map(v.historique.map((/** @type {any} */ h) => [h.id, h.apres])) : new Map();
+  return bon && trie(Object.fromEntries([...finales].filter(([, r]) => r))) === trie(v.reponses) ? { reponses: v.reponses, historique: v.historique } : null;
 }
 
 /** Le relevé PayPal est-il lu pour l'exercice entier ? « complet » du jeu ne suffit pas : il devient faux pour un versement simplement absent.
  * @param {any} jeu jeu actif { cle, valeur } @param {number} an */
 export function paypalLu(jeu, an) {
   const v = jeu && jeu.valeur;
-  return objet(v) && v.version_code === VERSION_PAYPAL && objet(v.periode) && texte(v.periode.du) && texte(v.periode.au) && v.periode.du <= `${an}-01-01` && v.periode.au >= `${an}-12-31`
-    && Array.isArray(v.a_prouver) && v.a_prouver.every((/** @type {any} */ x) => objet(x) && PAS_RETROUVE.test(String(x.raison)));
+  return objet(v) && v.version_code === VERSION_PAYPAL && Array.isArray(v.versements) && objet(v.periode) && [v.periode.du, v.periode.au].every((d) => /^\d{4}-\d\d-\d\d$/.test(String(d))) && v.periode.du <= `${an}-01-01` && v.periode.au >= `${an}-12-31`
+    && Array.isArray(v.a_prouver) && v.a_prouver.every((/** @type {any} */ x) => objet(x) && PAS_RETROUVE.test(String(x.raison))) && (v.complet === true || v.a_prouver.length > 0);
 }
 
 /** première raison qui empêche une réponse de lever, ou null @param {any} q @param {any} r @param {{ an: number, empreinte: string | null, lectures: any }} o */

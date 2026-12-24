@@ -22,7 +22,7 @@ const CFG = () => ({
     questions: [{ id: 'epargne', comptes: ['livret'], lecture: null, texte: 'En {an}, un de ces comptes ?' }, { id: 'paypal', comptes: ['portefeuille'], lecture: 'paypal', texte: 'En {an}, ce portefeuille ?' }, { id: 'generale', comptes: [], lecture: null, texte: 'En {an}, ailleurs ?' }]
   } } } }
 });
-const PAYPAL = (o = {}) => ({ cle: 'jeu:paypal', valeur: { version_code: VERSION_PAYPAL, periode: { du: `${AN}-01-01`, au: `${AN}-12-31` }, a_prouver: [], complet: true, ...o } });
+const PAYPAL = (o = {}) => ({ cle: 'jeu:paypal', valeur: { version_code: VERSION_PAYPAL, periode: { du: `${AN}-01-01`, au: `${AN}-12-31` }, a_prouver: [], versements: [], complet: true, ...o } });
 
 function monde(cfg = CFG(), /** @type {any} */ paypal = PAYPAL()) {
   const depot = depotMemoire([]), cle = cleDe('ZORGLUB', AN);
@@ -87,7 +87,7 @@ test('vue : comptes nommés avec leur preuve, compte sans mouvement montré sans
 });
 
 test('PayPal pas lu, autre version, année en partie, ligne illisible : lecture-absente même avec « non » ; versement pas retrouvé = pas un trou', async () => {
-  for (const p of [null, { valeur: null }, PAYPAL({ version_code: 'paypal-v0' }), PAYPAL({ periode: { du: `${AN}-01-02`, au: `${AN}-12-31` } }), PAYPAL({ periode: { du: `${AN}-01-01`, au: `${AN}-12-30` } }), PAYPAL({ periode: null }), PAYPAL({ a_prouver: null }), PAYPAL({ a_prouver: [{ fait: null, raison: 'lignes illisibles', nombre: 1 }] }), PAYPAL({ a_prouver: [{ fait: null, raison: 'pas retrouvé sur PayPal : x' }, null] })]) {
+  for (const p of [null, { valeur: null }, PAYPAL({ version_code: 'paypal-v0' }), PAYPAL({ periode: { du: `${AN}-01-02`, au: `${AN}-12-31` } }), PAYPAL({ periode: { du: `${AN}-01-01`, au: `${AN}-12-30` } }), PAYPAL({ periode: null }), PAYPAL({ periode: { du: `01/01/${AN}`, au: `31/12/${AN}` } }), PAYPAL({ versements: null }), PAYPAL({ complet: false }), PAYPAL({ a_prouver: null }), PAYPAL({ a_prouver: [{ fait: null, raison: 'lignes illisibles', nombre: 1 }] }), PAYPAL({ a_prouver: [{ fait: null, raison: 'pas retrouvé sur PayPal : x' }, null] })]) {
     const m = monde(CFG(), p); await m.toutDire(); const j = (await m.vue()).jugement; assert.deepEqual([j.leve, codes(j)], [false, [['lecture-absente', 'paypal']]], JSON.stringify(p));
   }
   assert.equal(paypalLu(PAYPAL({ complet: false, a_prouver: [{ fait: 'f', raison: 'pas retrouvé sur PayPal, versement trop récent' }] }), AN), true);
@@ -98,7 +98,7 @@ test('date : avant la fin de l\'exercice à Paris = refus, juste après = accept
   const m = monde(), c = m.corps('epargne');
   for (const le of ['2031-06-01T08:00:00.000Z', '2031-12-31T22:30:00.000Z']) await refuse(m, c, 409, 'exercice-ouvert', { maintenant: () => le });
   assert.equal((await m.dire('epargne', 'non', {}, { maintenant: () => '2031-12-31T23:30:00.000Z' })).s, 200);
-  await m.toutDire(); const v = structuredClone(await m.range()); v.reponses.generale.le = '2031-12-31T22:30:00.000Z';
+  await m.toutDire(); const v = structuredClone(await m.range()); v.reponses.generale.le = '2031-12-31T22:30:00.000Z'; v.historique.find((/** @type {any} */ h) => h.id === 'generale').apres.le = v.reponses.generale.le;
   assert.deepEqual(codes(jugerAttestation({ valeur: v, cfg: m.cfg, entite: 'ZORGLUB', an: AN, lectures: { paypal: true } })), [['reponse-avant-cloture', 'generale']]);
 });
 
@@ -120,7 +120,7 @@ test('« non », « oui », annulée : la dernière gagne, l\'historique garde t
 
 test('valeur d\'une autre entité, d\'un autre exercice ou illisible : jamais utilisée, jamais écrasée', async () => {
   const m = monde(); await m.toutDire(); const bonne = structuredClone(await m.range());
-  for (const o of [{ entite: 'AUTRE' }, { an: AN - 1 }, { version: 'vieille' }, { reponses: null }, { reponses: { epargne: { choix: 'non' } } }, { reponses: { epargne: { ...bonne.reponses.epargne, choix: 'oui' } } }, { reponses: { epargne: { ...bonne.reponses.epargne, le: 'hier' } } }, { historique: null }]) {
+  for (const o of [{ entite: 'AUTRE' }, { an: AN - 1 }, { version: 'vieille' }, { reponses: null }, { reponses: { epargne: { choix: 'non' } } }, { reponses: { epargne: { ...bonne.reponses.epargne, choix: 'oui' } } }, { reponses: { ...bonne.reponses, epargne: { ...bonne.reponses.epargne, par: 'robot' } } }, { historique: [] }, { historique: bonne.historique.slice(1) }, { historique: [...bonne.historique, { id: 'epargne', le: QUAND, avant: bonne.reponses.epargne, apres: { ...bonne.reponses.epargne, choix: 'oui', texte: 'a' } }] }, { reponses: { epargne: { ...bonne.reponses.epargne, le: 'hier' } } }, { historique: null }]) {
     await m.depot.etatEcrire(m.cle, { ...bonne, ...o }); assert.deepEqual(codes((await m.vue()).jugement), [['attestation-illisible', null]], JSON.stringify(o)); await refuse(m, m.corps('epargne'), 500, 'attestation-illisible');
   }
   assert.notEqual(cleDe('ZORGLUB', AN), cleDe('ZORGLUB', AN + 1));
@@ -153,6 +153,7 @@ test('vraie liste : bien formée, comptes courants tous nommés, aucun compte co
     assert.ok(listeDe(c, 'LMNP', Number(an)), an); const reponduParRegistre = ex.comptes.map((/** @type {any} */ x) => x.registre).filter(Boolean), noms = [];
     for (const r of reg) { const s = suivis.find((/** @type {any} */ x) => x.id === l.suivis[r.id]); if (s) { noms.push(r.nom); assert.ok(s.entites.includes('LMNP') && s.debut <= `${an}-01-01` && (!s.fin || s.fin >= `${an}-12-31`), r.id); } assert.equal([!!s, reponduParRegistre.includes(r.id), !!c.autres_entites[r.id]].filter(Boolean).length, 1, r.id); }
     assert.deepEqual(new Set(Object.values(l.suivis)), new Set(suivis.filter((/** @type {any} */ s) => s.entites.includes('LMNP')).map((/** @type {any} */ s) => s.id)));
+    for (const q of ex.questions) for (const mot of ['loyer', 'dépôt de garantie', 'remboursement', 'vente']) assert.ok(q.texte.includes(mot), `${q.id} : ${mot}`); // toute opération, pas seulement loyers et dépenses
     for (const q of ex.questions.filter((/** @type {any} */ x) => x.id !== 'epargne')) for (const n of noms) assert.ok(q.texte.includes(n), `${q.id} : ${n}`);
     for (const h of horsSuivi()) assert.ok(c.autres_entites[h] || ex.comptes.some((/** @type {any} */ x) => x.id === c.hors_suivi_connus[h]), h);
   }
