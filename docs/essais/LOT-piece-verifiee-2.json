@@ -1,11 +1,11 @@
 {
  "lot": "piece-verifiee-2",
- "code": "8d75b881f43f1af5f94b93f90104afc401b2c055",
+ "code": "5be5db9193a2f60ac3a49f1778a2da3f2896ac93",
  "cas": [
   {
    "cas": "Pièce au texte natif, montant vérifié (montant_verifie vrai) à chacun des endroits branchés",
    "conforme": true,
-   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « chaque endroit branché » : 20 endroits, 49 combinaisons des deux champs, même réponse"
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « chaque endroit branché » : 19 endroits, 49 combinaisons des deux champs, même réponse"
   },
   {
    "cas": "Pièce lue par OCR (montant_verifie faux, montant_ocr vrai), par le lecteur 1, par le lecteur 2 ou après la réponse de l'utilisateur",
@@ -25,7 +25,7 @@
   {
    "cas": "Pièce null ou absente dans une liste",
    "conforme": true,
-   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « les trois règles » : objet absent = erreur, comme avant ; les tests « absent d'abord » de liasse.js et compte-piece.js sont gardés et essayés"
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « les trois règles » : objet absent = erreur, comme avant ; les tests « absent d'abord » de compte-piece.js sont gardés et essayés ; liasse.js laissé tel quel"
   },
   {
    "cas": "Endroits qui ajoutent une condition (dépense unique du groupe, pièce payée, montant entier, empreinte présente, déjà reliée à un élément)",
@@ -65,7 +65,7 @@
   {
    "cas": "Modules branchés, avec les appels de tous les essais existants, puis les mêmes appels avec les deux champs changés dans leurs pièces",
    "conforme": true,
-   "resultat": "Hors dépôt, deux copies du code (avant, après), 133 fichiers d'essais : environ cent mille appels réels aux modules branchés et environ deux cent cinquante mille appels rejoués avec les deux champs changés dans les pièces et les verdicts, mêmes sorties et mêmes erreurs, 0 différence. Chaque endroit branché est vu dans les deux sens, sauf un de _compta_scans.js, vu dans un seul (l'essai par endroit couvre les deux) ; une erreur mise exprès à chacun des 20 endroits est vue par la comparaison"
+   "resultat": "Hors dépôt, deux copies du code (avant, après), 133 fichiers d'essais : environ cent mille appels réels aux modules branchés et environ deux cent cinquante mille appels rejoués avec les deux champs changés dans les pièces et les verdicts, mêmes sorties et mêmes erreurs, 0 différence. Chaque endroit branché est vu dans les deux sens, sauf un de _compta_scans.js, vu dans un seul (l'essai par endroit couvre les deux) ; une erreur mise exprès à chacun des 20 endroits alors branchés est vue par la comparaison ; liasse.js a ensuite été remis tel quel, les 19 autres sont inchangés"
   },
   {
    "cas": "Données LMNP 2025 en ligne, avant et après un passage du robot",
