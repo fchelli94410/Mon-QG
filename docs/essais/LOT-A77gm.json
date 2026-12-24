@@ -1,0 +1,81 @@
+{
+ "lot": "A77gm",
+ "code": "3932dc75bd64ea39d05556cadcfa782298071219",
+ "cas": [
+  {
+   "cas": "Journal rangé, à jour : à-nouveaux, banque, écritures de fin d'année, clôture des comptes suivis",
+   "conforme": true,
+   "resultat": "essai « chaque ligne de chaque écriture… » et « solde après chaque ligne… » ; vrai journal 2025 lu en base, lecture seule : 1747 écritures, 78 comptes sur 78 égaux à la balance"
+  },
+  {
+   "cas": "Plusieurs écritures le même jour dans des journaux différents ; au 1er janvier, une ouverture de compte suivi dont le code de journal passe avant celui des à-nouveaux",
+   "conforme": true,
+   "resultat": "essai « dans un compte : à-nouveaux, puis date, puis numéro d'écriture ; l'ordre reçu ne change rien »"
+  },
+  {
+   "cas": "Une écriture touche deux fois le même compte (partage d'une échéance, deux tiers)",
+   "conforme": true,
+   "resultat": "essai « deux jambes d'une écriture sur le même compte : deux lignes, chacune avec son tiers »"
+  },
+  {
+   "cas": "Compte dont le solde revient à zéro (compte d'attente, virement interne, 512 après clôture)",
+   "conforme": true,
+   "resultat": "essai « solde après chaque ligne… un compte soldé reste montré »"
+  },
+  {
+   "cas": "Ligne à prouver, avec sa raison",
+   "conforme": true,
+   "resultat": "essai « ligne à prouver : sa raison est gardée, et comptée »"
+  },
+  {
+   "cas": "Journal en brouillon avec des réserves ouvertes (relevé manquant, solde différent, compte d'attente non soldé, plateforme ou gérant incomplet, à-nouveaux absents)",
+   "conforme": true,
+   "resultat": "essai « brouillon, date du calcul et toutes les réserves… » ; vrai journal 2025 : brouillon, réserves présentes dans les deux listes"
+  },
+  {
+   "cas": "Écritures et balance rangées qui ne disent pas la même chose (un centime d'écart, un compte en trop ou en moins, un montant qui n'est pas un entier, une écriture déséquilibrée, une date hors de l'année, un numéro en double)",
+   "conforme": true,
+   "resultat": "essais « un centime d'écart avec la balance… » et « journal illisible : aucun montant rendu »"
+  },
+  {
+   "cas": "Compte sans intitulé propre dans les réglages (471000, 512010, 164120)",
+   "conforme": true,
+   "resultat": "essai « intitulé propre, sinon celui du plan comptable… »"
+  },
+  {
+   "cas": "Référence d'une écriture : numéro de facture, ligne du relevé, mais aussi code interne que le journal met quand il n'y a pas de pièce (échéance de prêt, passage d'un compte suivi, séjour à recevoir, intérêts courus)",
+   "conforme": true,
+   "resultat": "essai « référence rendue telle que le journal la donne… » : une facture, une régularisation et un code interne recopiés ; aucun mot « pièce » ni « facture » hors de la limite, de l'intitulé et de la raison du journal"
+  },
+  {
+   "cas": "Classement, verdicts des pièces, libellés de banque, relevés, liasse, choix de l'utilisateur, réglages ou code changés depuis le calcul du journal",
+   "conforme": true,
+   "resultat": "essai « adresse : journal en cours de réécriture, ou une de ses sources changée ou absente… » : vingt cas, tous « a-recalculer », aucun montant ; date et limite dites"
+  },
+  {
+   "cas": "Écritures refusées par le moteur (déséquilibrées, hors exercice)",
+   "conforme": true,
+   "resultat": "essai « … écritures refusées comptées »"
+  },
+  {
+   "cas": "Export pour un tableur : libellé avec point-virgule, guillemet, retour à la ligne, ou commençant par = + - @",
+   "conforme": true,
+   "resultat": "essai « export : état en tête, une ligne par ligne… »"
+  },
+  {
+   "cas": "Année absente, illisible, en double ou sans journal",
+   "conforme": true,
+   "resultat": "essai « adresse : année ou format illisible… »"
+  },
+  {
+   "cas": "Personne non connectée, ou session de lecture seule du robot d'écran",
+   "conforme": true,
+   "resultat": "même essai, et tests/session-ecran.test.js"
+  },
+  {
+   "cas": "Liste des réserves absente ou illisible, dans le journal ou à côté",
+   "conforme": true,
+   "resultat": "essai « journal illisible… » : liste des réserves absente, objet ou contenant une valeur vide"
+  }
+ ]
+}
