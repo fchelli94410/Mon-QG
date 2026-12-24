@@ -10,7 +10,7 @@ import { causesCalculees } from './fec-causes.js';
 import { dateOk, lireLigneFec } from './ligne-fec.js';
 
 export const VERSION_FEC_COMPTES = 'fec-comptes-3';
-export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
+export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
 /** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
 export const motifEcrit = (m) => { const t = typeof m === 'string' ? m.trim() : ''; return t.length >= MOTIF_MIN && t.split(/\s+/).length >= 3 && !/^divers/i.test(t); };
@@ -94,11 +94,28 @@ function neutraliser(/** @type {any[]} */ lignes, /** @type {any} */ cfg, /** @t
   return { gardees: lignes.filter((l) => (l.debit || l.credit) && !retirees.has(`${l.cote}|${l.ecriture}`)), nombre: retirees.size, admises: admises.sort((a, b) => parTexte(a.ecritures[0], b.ecritures[0])), aProuver: aProuver.sort((a, b) => parTexte(a.source, b.source)), refusees: refusees.sort((a, b) => parTexte(JSON.stringify(a), JSON.stringify(b))) };
 }
 
+/** achat compté par le cabinet en charge ET en immobilisation (lot 63h2) : les lignes citées sont une inscription, les jumelles, nommées une à
+ * une, l'autre. Jamais une ligne de l'appli : chez elle c'est une erreur. @param {any} k @param {any[]} ls lignes citées @param {any} x */
+function refusChargeEtImmobilisation(k, ls, x) {
+  const FAMILLES = [/^6[0-5]/, /^2[013]/], t = 'charge et immobilisation : ', noms = Array.isArray(k.jumelles) ? k.jumelles : [], js = noms.map((/** @type {any} */ c) => x.parCle.get(c));
+  const achat = ls.filter((l) => !exploitant(l)), contre = ls.filter(exploitant), ecritures = new Set([...achat, ...js].map((l) => l && l.ecriture));
+  if (ls.some((l) => l.cote === 'appli')) return `${t}lignes du cabinet seulement`;
+  if (!noms.length || js.some((/** @type {any} */ l) => !l || l.cote !== 'cabinet')) return `${t}jumelle absente ou inconnue`;
+  if (noms.some((/** @type {any} */ c) => x.cites.has(c) || x.jumelles.get(c) > 1)) return `${t}jumelle déjà citée, répétée, ou jumelle de deux causes`;
+  if (!FAMILLES.some((f, i) => achat.every((l) => f.test(l.compte)) && js.every((/** @type {any} */ l) => FAMILLES[1 - i].test(l.compte)))) return `${t}une inscription en charge (60 à 65), l'autre en immobilisation (20, 21, 23)`;
+  if ([...achat, ...js].some((l) => !l.debit)) return `${t}lignes au débit exigées`;
+  if (total(achat, net) !== total(js, net)) return `${t}totaux des deux inscriptions différents`;
+  if (Math.min(achat.length, js.length) !== 1) return `${t}une ligne contre une ou plusieurs`;
+  if (contre.some((l) => !l.credit || !ecritures.has(l.ecriture))) return `${t}108 au crédit, d'une des deux inscriptions`;
+  return achat.some((a) => js.some((/** @type {any} */ j) => jours(a.date, j.date) > x.delai)) ? `${t}dates trop éloignées` : null;
+}
+
 /** raison de refus propre au type de cause, ou null @param {any} k @param {any[]} ls lignes citées @param {any} x */
 function refusType(k, ls, x) {
   const A = ls.filter((l) => l.cote === 'appli'), K = ls.filter((l) => l.cote === 'cabinet'), deux = A.length > 0 && K.length > 0;
   const tous = (/** @type {RegExp} */ re) => ls.every((l) => re.test(l.compte)), classe = (/** @type {any[]} */ c, /** @type {RegExp} */ re) => total(c.filter((l) => re.test(l.compte)), net);
   const sens = grouper(ls, (l) => `${l.compte}|${l.debit ? 'D' : 'C'}`);
+  if (k.jumelles !== undefined && k.type !== 'charge-et-immobilisation') return 'jumelles : réservées au type « charge et immobilisation »';
   if (total(ls, signe) !== 0) return 'somme non nulle : la ligne en face (108 compris) doit être citée';
   switch (k.type) {
     case 'oubli': return K.length ? 'oubli : lignes de l\'appli seulement' : ls.every(exploitant) ? 'oubli : 108 seul' : new Set(ls.map((l) => l.ecriture)).size > 1 ? 'oubli : une seule écriture par cause' : !ls.some(exploitant) ? 'oubli : jambe 108 non citée' : null;
@@ -115,6 +132,7 @@ function refusType(k, ls, x) {
       const ok = (/** @type {any[]} */ a, /** @type {any[]} */ b) => classe(a, /^6/) !== 0 && classe(a, /^6/) === classe(b, /^2/) && classe(a, /^2/) === 0 && classe(b, /^6/) === 0;
       return !tous(/^(6[0-5]|2[013]|108)/) || !(ok(A, K) || ok(K, A)) ? 'même montant exigé en charge (60 à 65) d\'un côté et en immobilisation (20, 21, 23) de l\'autre' : null;
     }
+    case 'charge-et-immobilisation': return refusChargeEtImmobilisation(k, ls, x);
     case 'brut-ou-net': return !deux ? 'lignes des deux côtés exigées' : !tous(/^(6|7|467|108)/) ? 'brut ou net : comptes 6, 7, 467 et 108 seulement' : !ls.some((l) => /^7/.test(l.compte)) ? 'brut ou net : une ligne de produit (classe 7) exigée' : total(ls.filter(gestion), signe) !== 0 ? 'effet sur le résultat : pas un brut ou net' : null;
     case 'classement': return !deux ? 'lignes des deux côtés exigées' : ls.some(exploitant) ? 'classement : jamais le 108' : total(ls.filter(gestion), signe) !== 0 ? 'effet sur le résultat : pas un classement'
       : total(A, (l) => l.debit) !== total(K, (l) => l.debit) || total(A, (l) => l.credit) !== total(K, (l) => l.credit) ? 'classement : débits et crédits différents' : null;
@@ -133,17 +151,18 @@ function refusType(k, ls, x) {
 
 /** causes admises (avec leurs lignes et leur statut) et causes refusées */
 function trierCauses(/** @type {any} */ causes, /** @type {Map<string, any>} */ parCle, /** @type {any} */ x) {
-  const liste = Array.isArray(causes) ? causes : [], cites = new Map(), ids = new Map();
+  const liste = Array.isArray(causes) ? causes : [], cites = new Map(), ids = new Map(), jumelles = new Map();
   for (const k of liste) if (k && Array.isArray(k.lignes)) { ids.set(k.id, (ids.get(k.id) || 0) + 1); for (const c of k.lignes) cites.set(c, (cites.get(c) || 0) + 1); }
+  for (const k of liste) if (k && Array.isArray(k.jumelles)) for (const c of k.jumelles) jumelles.set(c, (jumelles.get(c) || 0) + 1);
   /** @type {any[]} */ const admises = [], refusees = [];
   for (const k of liste) {
     const lisible = k && typeof k === 'object' && typeof k.id === 'string' && k.id !== '' && Array.isArray(k.lignes), motif = lisible && typeof k.motif === 'string' ? k.motif.trim() : '';
     let raison = !lisible ? 'cause illisible (id et lignes exigés)' : ids.get(k.id) > 1 ? 'identifiant de cause en double' : !CAUSES_FEC.includes(k.type) ? 'type hors de la liste fermée' : !motifEcrit(motif) ? 'motif écrit exigé'
       : !k.lignes.length ? 'aucune ligne citée' : k.lignes.some((/** @type {any} */ c) => cites.get(c) > 1) ? 'ligne citée deux fois' : k.lignes.some((/** @type {any} */ c) => !parCle.has(c)) ? 'ligne inconnue ou retirée' : null;
     const ls = raison ? [] : k.lignes.map((/** @type {string} */ c) => parCle.get(c));
-    raison = raison || refusType(k, ls, { ...x, cites });
+    raison = raison || refusType(k, ls, { ...x, cites, jumelles, parCle });
     if (raison) refusees.push({ id: lisible ? k.id : '?', raison });
-    else admises.push({ id: k.id, type: k.type, motif, piece: k.piece || null, lignes: ls, statut: k.type !== 'a-prouver' && x.pieces.has(k.piece) && ls.every((/** @type {any} */ l) => l.prouve) ? 'explique' : 'a-prouver' });
+    else admises.push({ id: k.id, type: k.type, motif, piece: k.piece || null, ...(k.jumelles ? { jumelles: k.jumelles } : {}), lignes: ls, statut: k.type !== 'a-prouver' && x.pieces.has(k.piece) && ls.every((/** @type {any} */ l) => l.prouve) ? 'explique' : 'a-prouver' });
   }
   return { admises: admises.sort((a, b) => parTexte(a.id, b.id)), refusees: refusees.sort((a, b) => parTexte(a.id, b.id) || parTexte(a.raison, b.raison)) };
 }
@@ -163,7 +182,7 @@ function calculer(/** @type {any} */ e, /** @type {any[]} */ recues, /** @type {
   const prets = Array.isArray(e.journal.prets) ? e.journal.prets.map((/** @type {any} */ p) => (p && p.compte ? { ...p, compte: convertir(p.compte) } : p)) : null;
   const manquantes = e.dotationsEcartees ? e.dotationsEcartees.map((/** @type {any} */ d) => (d && d.compte28 ? { ...d, compte28: convertir(d.compte28) } : d)) : null;
   const calcul = causesCalculees({ an: e.an, exploitant: String(e.cfg.exploitant), lignes, seules: avant.seules, prets, dotationsEcartees: manquantes });
-  const nommees = new Set(recues.flatMap((/** @type {any} */ k) => (k && Array.isArray(k.lignes) ? k.lignes : []))), non = [...calcul.non_calculees], retenues = [];
+  const nommees = new Set(recues.flatMap((/** @type {any} */ k) => [k && k.lignes, k && k.jumelles].flatMap((l) => (Array.isArray(l) ? l : [])))), non = [...calcul.non_calculees], retenues = [];
   for (const k of calcul.causes.sort((a, b) => parTexte(a.id, b.id))) {
     const { compte, ...cause } = k, apres = etat([...recues, ...retenues, cause]), siennes = new Set(k.lignes);
     const raison = k.lignes.some((l) => nommees.has(l)) ? 'une cause reçue cite déjà une de ses lignes' : apres.refusees.has(k.id) ? apres.refusees.get(k.id) : apres.nombre > avant.nombre ? 'elle ferait refuser une cause reçue'
@@ -199,7 +218,7 @@ function construire(/** @type {any} */ e) {
   const compte = (/** @type {any} */ l) => { const c = l.cote === 'appli' ? String(correspondance[l.compte] || l.compte) : l.compte; return /^1[012]/.test(c) && !/^108/.test(c) ? CAPITAUX : c; };
   const lignes = n.gardees.map((l) => ({ ...l, compte: compte(l) }));
   const lues = (e.pieces || []).filter((/** @type {any} */ p) => p && p.id), pieces = new Map(lues.filter((/** @type {any} */ p) => lues.filter((/** @type {any} */ q) => q.id === p.id).length === 1).map((/** @type {any} */ p) => [p.id, p])); // identifiant en double = pièce non fournie
-  const parCle = new Map(lignes.map((l) => [l.cle, l])), x = { an, pieces, lignes, biens: new Set(e.biensQuotePart || []) }, reserve = (/** @type {any} */ k) => !!k && typeof k.id === 'string' && k.id.startsWith(CALCUL);
+  const parCle = new Map(lignes.map((l) => [l.cle, l])), x = { an, delai: cfg.delai_rapprochement_jours, pieces, lignes, biens: new Set(e.biensQuotePart || []) }, reserve = (/** @type {any} */ k) => !!k && typeof k.id === 'string' && k.id.startsWith(CALCUL);
   const recues = (e.causes || []).filter((/** @type {any} */ k) => !reserve(k)), prefixees = (e.causes || []).filter(reserve).map((/** @type {any} */ k) => ({ id: k.id, raison: 'préfixe réservé aux causes calculées' }));
   // causes calculées (lot A63d) : une exception les retire toutes, et c'est dit ; la comparaison reste entière
   /** @type {{ retenues: any[], non: any[], ratees?: boolean } | null} */ let calcul = null;
@@ -216,7 +235,7 @@ function construire(/** @type {any} */ e) {
   const comptes = cmp.lignes.map((/** @type {any} */ x) => {
     const c = x.gl, ici = (/** @type {any[]} */ ls) => ls.filter((l) => l.compte === c), A = ici(lignes).filter((l) => l.cote === 'appli'), reste = ici(seules);
     const effet = (/** @type {any[]} */ ls) => ({ debit: total(ls, (l) => (l.cote === 'appli' ? l.debit : -l.debit)), credit: total(ls, (l) => (l.cote === 'appli' ? l.credit : -l.credit)), solde: total(ls, signe) });
-    const causes = admises.map((k) => ({ k, ls: ici(k.lignes) })).filter((y) => y.ls.length).map(({ k, ls }) => ({ id: k.id, type: k.type, statut: k.statut, ...effet(ls) }));
+    const causes = admises.map((k) => ({ k, ls: ici(k.lignes) })).filter((y) => y.ls.length).map(({ k, ls }) => ({ id: k.id, type: k.type, statut: k.statut, ...(k.jumelles ? { jumelles: k.jumelles } : {}), ...effet(ls) }));
     const ecart = { debit: x.appli_debit - x.gl_debit, credit: x.appli_credit - x.gl_credit, solde: x.appli_solde - x.gl_solde }, somme = effet([...reste, ...admises.flatMap((k) => ici(k.lignes))]);
     if (somme.debit !== ecart.debit || somme.credit !== ecart.credit || somme.solde !== ecart.solde) throw new Error('moteur faux : lignes restantes différentes de l\'écart');
     const etat = !x.egal ? 'ecart' : reste.length || causes.length ? 'egal-lignes-differentes' : 'egal';
