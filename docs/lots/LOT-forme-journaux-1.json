@@ -6,7 +6,7 @@
  "verdict": "pro",
  "graves": 0,
  "refus": [],
- "regles_comptables": "aucune règle nouvelle : la liste recopie le tableau des signaux relu par deux experts ; aucun chiffre, écriture ni statut changé",
+ "regles_comptables": "aucune : la liste recopie le tableau des signaux relu par deux experts ; aucun chiffre, écriture ni statut changé",
  "base": "5b242be21be6858e8b6ccaebf1480fca88eac9e2",
  "relu": "d9b00b15f446a7cb4fdbeac8b34054082a433f8d",
  "rapport": "docs/lots/LOT-forme-journaux-1-relecture.md",
