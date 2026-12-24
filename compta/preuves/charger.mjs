@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { adresse } from '../../api/_adresse.js';
+import { compteur, EN_TETE } from '../../api/_octets.js';
 import { lireReleve, jugerReleve, jugerChaine, VERSION_LECTEUR } from './releves.js';
 import { couvertureAnnee, couvreFinAnnee, soldeFinAnnee } from './comptes.js';
 import { estScan, texteOcrColonnes } from './ocr-colonnes.js';
@@ -27,6 +28,7 @@ const ENTITE = typeof args.entite === 'string' && /^[A-Za-z]{2,20}$/.test(args.e
 const ENT = ENTITE === 'LMNP' ? '' : `&entite=${ENTITE}`;
 const BASE = adresse();
 const lireConfig = createRequire(import.meta.url);
+const transfert = compteur({ adresse: BASE });
 
 async function jeton(/** @type {AbortSignal | undefined} */ signal) {
   const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, signal });
@@ -53,10 +55,15 @@ export async function appli(q, corps) {
 /** @param {string} q @param {any} [corps] @param {AbortSignal} [signal] */
 async function appliUneFois(q, corps, signal) {
   const entetes = { Authorization: `Bearer ${await jeton(signal)}`, 'Content-Type': 'application/json' };
-  const r = corps
-    ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) })
-    : await fetch(`${BASE}/api/compta?${q}`, { headers: entetes, signal });
-  let j; try { j = await r.json(); } catch { j = { ok: false, erreur: `réponse illisible (${r.status})` }; }
+  const envoi = corps ? JSON.stringify(corps) : undefined;
+  let r, j;
+  transfert.depart(envoi);
+  try {
+    r = envoi
+      ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: envoi })
+      : await fetch(`${BASE}/api/compta?${q}`, { headers: entetes, signal });
+    try { j = await r.json(); } catch { j = { ok: false, erreur: `réponse illisible (${r.status})` }; }
+  } finally { await transfert.fini(r?.headers?.get?.(EN_TETE)); }
   if (r.status !== 200 && !j.erreur) j.erreur = `HTTP ${r.status}`;
   return j;
 }

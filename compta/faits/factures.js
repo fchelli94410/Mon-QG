@@ -31,7 +31,7 @@ const iso = (/** @type {string} */ s) => { const m = /^(\d\d)\/(\d\d)\/(\d{4})$/
 const dateReelle = (/** @type {string | null} */ d) => { const t = d ? Date.parse(`${d}T00:00:00Z`) : NaN; return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d ? d : null; };
 
 /**
- * @typedef {{ cle: string, re: RegExp, groupes: number[], lire: 'montant' | 'dateFr' | 'iso' | 'texte', champ?: 'reference' | 'periode_imprimee', tous?: boolean }} Etiquette
+ * @typedef {{ cle: string, re: RegExp, groupes: number[], lire: 'montant' | 'dateFr' | 'iso' | 'texte', champ?: 'reference' | 'periode_imprimee', tous?: boolean, facultative?: boolean }} Etiquette
  * @typedef {{ version: string, etiquettes: Etiquette[], montants: string[], revenu: string, libelle_revenu: string, bienPar?: 'hebergement', annee?: 'imprimee' }} Lecteur
  */
 /** @type {Record<string, Lecteur>} lecteurs par nom (config/intermediaires.json › sources[].faits.lecteur) */
@@ -49,7 +49,13 @@ export const LECTEURS_FACTURES = {
     { cle: 'periode', re: /Période\s*:\s*(\d\d\/\d\d\/\d{4}\s*-\s*\d\d\/\d\d\/\d{4})/d, groupes: [1], lire: 'texte', champ: 'periode_imprimee' },
     { cle: 'date', re: /^\s*Date\s*:\s*(\d\d\/\d\d\/\d{4})\s*$/md, groupes: [1], lire: 'iso' },
     { cle: 'ventes', re: /Réservations\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s+EUR/d, groupes: [1], lire: 'montant' },
-    { cle: 'commission', re: /Montant total dû\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' }
+    { cle: 'commission', re: /Montant total dû\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' },
+    // lot tva-commissions-1 : de quoi juger la TVA due par le preneur ; facultatives (absentes : la facture reste lue, sa TVA non écrite).
+    // De l'émetteur, seul le pays de son n° de TVA est gardé
+    { cle: 'emetteur_pays', facultative: true, re: /N° de TVA\s*:\s*([A-Z]{2})[0-9A-Z]{6,}/d, groupes: [1], lire: 'texte' },
+    { cle: 'mention_autoliquidation', facultative: true, re: /TVA sujette à [^\n]{0,60}(autoliquidation)/d, groupes: [1], lire: 'texte' },
+    { cle: 'commission_seule', facultative: true, re: /Réservations\s+EUR\s+\d{1,3}(?:[ \u00a0]\d{3})*,\d{2}\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})/d, groupes: [1], lire: 'montant' },
+    { cle: 'frais_paiement', facultative: true, tous: true, re: /^\s*(?:Coûts de transaction|Frais de service de paiement)\s+EUR\s+(\d{1,3}(?:[ \u00a0]\d{3})*,\d{2})\s*$/gmd, groupes: [1], lire: 'montant' }
   ] },
   // facture annuelle de la conciergerie (ligne « VILLE LE jj/mm/aaaa » = émission, « LOCATIONS année AAAA » = année couverte,
   // total TTC payable, montant perçu sur l'année) ; exercice = année imprimée (lot base 3h)
@@ -153,7 +159,7 @@ export function jeuFacture(an, docs, source, fec, maintenant) {
     if (r.frequence === 'annuelle') {
       if (annuelles++) { aProuver.push({ doc: d.doc, periode, raison: 'deux factures pour le même exercice (doublon ou rectificatif à trancher), la 2e non comptée' }); continue; }
     }
-    const manque = L.etiquettes.map((e) => { const l = par.get(e.cle) || []; return l.length === 0 ? `${e.cle} absent` : l.length > 1 ? `${e.cle} imprimé ${l.length} fois` : l[0][1].champs.illisible ? `${e.cle} illisible` : null; }).filter(Boolean);
+    const manque = L.etiquettes.filter((e) => !e.facultative).map((e) => { const l = par.get(e.cle) || []; return l.length === 0 ? `${e.cle} absent` : l.length > 1 ? `${e.cle} imprimé ${l.length} fois` : l[0][1].champs.illisible ? `${e.cle} illisible` : null; }).filter(Boolean);
     if (manque.length) { aProuver.push({ doc: d.doc, periode, raison: `lecture incomplète (${manque.join(', ')})` }); continue; }
     let bien = r.bien;
     if (L.bienPar === 'hebergement') {
@@ -162,7 +168,9 @@ export function jeuFacture(an, docs, source, fec, maintenant) {
       if (!bien) { aProuver.push({ doc: d.doc, periode, raison: 'identifiant d\'hébergement inconnu de la configuration (proprietes)' }); continue; }
     }
     /** @type {Record<string, number>} */ const montants = Object.fromEntries(L.montants.map((k) => [k, /** @type {number} */ (un(k).montant)]));
-    lignes.push({ doc: d.doc, faits: d.faits.map(([k]) => k).sort(), bien, periode, date: un('date').date, montants, montant: montants[L.revenu] });
+    const tva = L.etiquettes.some((e) => e.cle === 'mention_autoliquidation') ? { tva: { pays: un('emetteur_pays')?.reference ?? null, mention: !!un('mention_autoliquidation'), commission: un('commission_seule')?.montant ?? null,
+      frais: (par.get('frais_paiement') || []).reduce((/** @type {number | null} */ n, [, v]) => (n === null || !Number.isInteger(v.montant) ? null : n + v.montant), 0) } } : {};
+    lignes.push({ doc: d.doc, faits: d.faits.map(([k]) => k).sort(), bien, periode, date: un('date').date, montants, montant: montants[L.revenu], ...tva });
   }
   if (r.frequence === 'annuelle' && !annuelles) aProuver.push({ doc: null, periode: null, raison: 'aucune facture de l\'exercice (facture annuelle attendue, aucune datée de l\'exercice dans le dossier)' });
   if (r.frequence === undefined) aProuver.push({ doc: null, periode: null, raison: 'complétude non prouvée (aucune liste des mois attendus)' });

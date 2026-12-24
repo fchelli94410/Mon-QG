@@ -1,0 +1,115 @@
+{
+ "lot": "A77gm",
+ "objet": "Grand livre de la location meublée, tiré du journal de l'appli et comparé à sa balance au centime ; textes officiels cités",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants af81781c178842b57 (lot entier), a9da1e5af3e93b0d1 et ab4470ed91a5ae2c7 (corrections)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "4093204501972148e3b9036b35b2315546d3433f",
+ "relu": "fe304047bda57e8ea56bf20d2da160360290697f",
+ "rapport": "docs/lots/LOT-A77gm-relecture.md",
+ "rapport_sha256": "73e7fe483fc61e540eb821d1a6f08f08db4c896926be7a0ee7b2a30bf600fe4e",
+ "regles_comptables": [
+  "lmnp-grand-livre"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, c10 : grand livre de la location meublée produit depuis le journal de l'appli : par compte, ses écritures et le solde après chaque ligne",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « chaque ligne de chaque écriture est au grand livre, une fois, au compte de la ligne » ; tests/compta-lotA77gm.test.js, test « dans un compte : à-nouveaux, puis date, puis numéro d'écriture ; l'ordre reçu ne change rien » ; tests/compta-lotA77gm.test.js, test « solde après chaque ligne ; le dernier est celui de la balance ; un compte soldé reste montré » ; tests/compta-lotA77gm.test.js, test « adresse : journal à jour rendu en JSON et en CSV, rien d'écrit ; journal du serveur sans montant ni libellé »"
+   },
+   {
+    "demande": "Étape 77, c11 : textes officiels cités dans le journal des choix comptables (code de commerce R123-173 à R123-175, CGI art. 53 A et 54, annexe III art. 38 quater)",
+    "fait": true,
+    "preuve": "config/decisions-compta.json › lmnp-grand-livre et docs/lots/LOT-A77gm-regle.md ; tests/compta-lot51e.test.js couvre chaque partie du choix"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Journal rangé, à jour : à-nouveaux, banque, écritures de fin d'année, clôture des comptes suivis",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « chaque ligne de chaque écriture est au grand livre, une fois, au compte de la ligne » ; tests/compta-lotA77gm.test.js, test « solde après chaque ligne ; le dernier est celui de la balance ; un compte soldé reste montré »"
+   },
+   {
+    "cas": "Plusieurs écritures le même jour dans des journaux différents ; au 1er janvier, une ouverture de compte suivi dont le code de journal passe avant celui des à-nouveaux",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « dans un compte : à-nouveaux, puis date, puis numéro d'écriture ; l'ordre reçu ne change rien »"
+   },
+   {
+    "cas": "Une écriture touche deux fois le même compte (partage d'une échéance, deux tiers)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « deux jambes d'une écriture sur le même compte : deux lignes, chacune avec son tiers »"
+   },
+   {
+    "cas": "Compte dont le solde revient à zéro (compte d'attente, virement interne, 512 après clôture)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « solde après chaque ligne ; le dernier est celui de la balance ; un compte soldé reste montré »"
+   },
+   {
+    "cas": "Ligne à prouver, avec sa raison",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « ligne à prouver : sa raison est gardée, et comptée ; jamais « prouvé » »"
+   },
+   {
+    "cas": "Journal en brouillon avec des réserves ouvertes (relevé manquant, solde différent, compte d'attente non soldé, plateforme ou gérant incomplet, à-nouveaux absents)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « brouillon, date du calcul et toutes les réserves ; « complet » faux tant qu'il en reste une ; écritures refusées comptées »"
+   },
+   {
+    "cas": "Écritures et balance rangées qui ne disent pas la même chose (un centime d'écart, un compte en trop ou en moins, un montant qui n'est pas un entier, une écriture déséquilibrée, une date hors de l'année, un numéro en double)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « un centime d'écart avec la balance, un compte en trop ou en moins : rien n'est rendu » ; tests/compta-lotA77gm.test.js, test « journal illisible : aucun montant rendu »"
+   },
+   {
+    "cas": "Compte sans intitulé propre dans les réglages (471000, 512010, 164120)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « intitulé propre, sinon celui du plan comptable au début le plus long, sinon vide et listé ; jamais inventé »"
+   },
+   {
+    "cas": "Référence d'une écriture : numéro de facture, ligne du relevé, mais aussi code interne que le journal met quand il n'y a pas de pièce (échéance de prêt, passage d'un compte suivi, séjour à recevoir, intérêts courus)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « référence rendue telle que le journal la donne ; nulle part il n'est dit qu'une pièce existe ou manque »"
+   },
+   {
+    "cas": "Classement, verdicts des pièces, libellés de banque, relevés, liasse, choix de l'utilisateur, réglages ou code changés depuis le calcul du journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « adresse : journal en cours de réécriture, ou une de ses sources changée ou absente : à recalculer, aucun montant »"
+   },
+   {
+    "cas": "Écritures refusées par le moteur (déséquilibrées, hors exercice)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « brouillon, date du calcul et toutes les réserves ; « complet » faux tant qu'il en reste une ; écritures refusées comptées »"
+   },
+   {
+    "cas": "Export pour un tableur : libellé avec point-virgule, guillemet, retour à la ligne, ou commençant par = + - @",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « export : état en tête, une ligne par ligne, colonnes jamais décalées, aucun calcul lancé par un libellé »"
+   },
+   {
+    "cas": "Année absente, illisible, en double ou sans journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « adresse : année ou format illisible, autre méthode, personne non connectée ou robot de lecture : refusés »"
+   },
+   {
+    "cas": "Personne non connectée, ou session de lecture seule du robot d'écran",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « adresse : année ou format illisible, autre méthode, personne non connectée ou robot de lecture : refusés »"
+   },
+   {
+    "cas": "Liste des réserves absente ou illisible, dans le journal ou à côté",
+    "fait": true,
+    "preuve": "tests/compta-lotA77gm.test.js, test « journal illisible : aucun montant rendu »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77gm.test.js, test « journal illisible : aucun montant rendu »",
+   "service_sature": "tests/compta-lotA77gm.test.js, test « adresse : pas calculé, en erreur, différent de la balance : dit en clair ; base muette : 503, jamais une liste vide »",
+   "donnee_absente": "tests/compta-lotA77gm.test.js, test « adresse : journal en cours de réécriture, ou une de ses sources changée ou absente : à recalculer, aucun montant » ; tests/compta-lotA77gm.test.js, test « adresse : pas calculé, en erreur, différent de la balance : dit en clair ; base muette : 503, jamais une liste vide »"
+  },
+  "tests": "suite entière sur b4fef58c, en quatre parts : environ 8900 essais réussis, 1 échec (SEC2, réglages inventés écrits en toutes lettres dans un essai), corrigé puis relancé avec l'essai du lot : 31 réussis, 0 échec ; les sept autres programmes, types, style et syntaxe : 0 erreur ; essais sautés faute des vraies données, faits en recette",
+  "retour_arriere": "git revert du lot : rien n'est écrit en base, aucun écran ni calcul ne dépend de lui",
+  "controle_en_ligne": "Après la mise en ligne et le prochain recalcul du journal (non lancé par ce lot) : /api/home?op=grand-livre-lmnp&an=2025 ne répond plus « a-recalculer », autant de lignes que de jambes d'écritures, chaque compte égal à la balance au centime ; lecture seule. Avant ce recalcul, « a-recalculer » est la réponse attendue"
+ }
+}

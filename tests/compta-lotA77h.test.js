@@ -8,6 +8,7 @@ import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { VERSION_ABRITEL } from '../compta/faits/abritel.js';
+import { VERSION_TAXE_TVA } from '../compta/faits/taxe-tva.js';
 import { lecteurFacture } from '../compta/faits/factures.js';
 
 const req = createRequire(import.meta.url), LMNP = req('../config/journal-entites.json').lmnp, PLAN = req('../config/plan-comptable-lmnp.json').recettes, AN = 2031;
@@ -18,13 +19,13 @@ const A = (fait, brut, frais, x = {}) => ({ fait, bien: 'b1', mois: '2031-03', d
 const B = (fait, brut, frais, x = {}) => ({ fait, bien: 'b2', mois: '2031-04', date: '2031-04-02', reservation: `R${fait}`, brut, frais, paiement: brut - (frais || 0), ...x });
 const K = (doc, ventes, commission, x = {}) => ({ doc, bien: 'b1', periode: '2031-12', date: '2032-01-03', montants: { ventes, commission }, montant: ventes, faits: [], ...x });
 const FA = (l, x = {}) => [l.fait, { champs: { montant_ligne: l.brut - (l.frais || 0), colonnes_taxe: 'taxes_sejour', taxes_sejour: null, debut: '2031-03-05', fin: '2031-03-08', ...x } }];
-const FB = (l, x = {}) => [l.fait, { champs: { colonnes_taxe: 'impots_retenus', impots_retenus: 0, arrivee: '1 avril 2031', depart: '4 avril 2031', ...x } }];
+const FB = (l, x = {}) => [l.fait, { champs: { statut: 'Réservée', colonnes_taxe: 'impots_retenus', impots_retenus: 0, arrivee: '1 avril 2031', depart: '4 avril 2031', ...x } }];
 const S = (plateforme, code, arrivee, depart, bien = 'b1') => ({ plateforme, code, arrivee, depart, bien });
 const sejourDe = (pf) => (l) => S(pf, l.reservation, pf === 'airbnb' ? '2031-03-05' : '2031-04-01', pf === 'airbnb' ? '2031-03-08' : '2031-04-04', l.bien);
 /** entrée complète ; o : airbnb, abritel, booking (lignes), sejours, faits, x (champs remplacés) */
 function E({ airbnb = [], abritel = [], booking = [], sejours, faits, ...x } = {}) {
   const sj = sejours || [...airbnb.map(sejourDe('airbnb')), ...abritel.map(sejourDe('abritel'))], parBien = [...new Set(sj.map((s) => s.bien))].map((bien) => ({ bien, mois: [{ reservations: sj.filter((s) => s.bien === bien).map(({ bien: _b, ...s }) => s) }] }));
-  return { an: AN, comptes: LMNP.intermediaires, biensConnus: BIENS, liasseFraiche: true, sejoursARecevoir: { an: AN, sejours: [], causes: [] }, od: [], classement: [], banque: [], piecesDebits: [], ouvertures: [],
+  return { an: AN, comptes: LMNP.intermediaires, biensConnus: BIENS, liasseFraiche: true, sejoursARecevoir: { an: AN, sejours: [], causes: [] }, od: [], classement: [], banque: [], piecesDebits: [], ouvertures: [], taxeTva: { cle: 'jT', valeur: { version_code: VERSION_TAXE_TVA, a_prouver_706: [], taxe_dans_706: [], cles_jeux: { abritel: 'jB' }, taxe_sejour: [{ bien: 'b2', plateforme: 'abritel', statut: 'plateforme' }] } }, // lot A26j-3
     jeux: { airbnb: { cle: 'jA', valeur: { version_code: VERSION_AIRBNB, lignes: airbnb, a_prouver: [] } }, abritel: { cle: 'jB', valeur: { version_code: VERSION_ABRITEL, lignes: abritel, a_prouver: [] } },
       'booking-saint-maurice': { cle: 'jK', valeur: { version_code: V_BK, lignes: booking, a_prouver: [], docs: booking.map((l) => ({ id: `id-${l.doc}`, doc: l.doc })) } } },
     nuits: { cle: 'jN', valeur: { entrees: { airbnb: 'jA', abritel: ['jB'] }, biens: parBien } }, faits: new Map(faits || [...airbnb.map((l) => FA(l)), ...abritel.map((l) => FB(l))]), ...x };
@@ -119,7 +120,7 @@ test('Airbnb : montant de la ligne différent ou fait introuvable : écartée ; 
 
 test('taxe de séjour non nulle ou illisible : réserve, famille incomplète ; versement de résolution : nature non lue', () => {
   const l = A('a', 10000, 1500), b = B('b', 8000, 800); for (const x of [{ taxes_sejour: 250 }, { taxe_illisible: 'taxes_sejour' }]) { const r = F({ airbnb: [l], faits: [FA(l, x)] }); assert.match(raison(r), /taxe de séjour peut-être/); assert.equal(fam(r, 'airbnb').etat, 'incomplete'); }
-  assert.match(raison(F({ abritel: [b], faits: [FB(b, { impots_retenus: 90 })] })), /taxe de séjour peut-être/); assert.doesNotMatch(raison(F({ airbnb: [l] })), /taxe/); assert.match(raison(F({ airbnb: [A('a', 3000, null, { type: 'Versement de résolution' })] })), /loyer ou indemnité/);
+  for (const n of [90, 0]) assert.match(raison(F({ abritel: [b], faits: [FB(b, { impots_retenus: n })], taxeTva: null })), /taxe de séjour peut-être/); assert.doesNotMatch(raison(F({ airbnb: [l] })), /taxe/); assert.match(raison(F({ airbnb: [A('a', 3000, null, { type: 'Versement de résolution' })] })), /loyer ou indemnité/);
 });
 
 test('crédit de plateforme déjà classé en recette 706 : famille refusée', () => {

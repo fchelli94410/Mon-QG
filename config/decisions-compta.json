@@ -15,6 +15,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-grand-livre",
+      "date": "2026-12-24",
+      "choix": "Le grand livre de la location meublée reprend chaque ligne de chaque écriture du journal, sans en ajouter ni en retirer, rangée par compte. Dans un compte, les à-nouveaux viennent d'abord, puis les lignes suivent la date, puis le numéro d'écriture, avec le solde après chaque ligne. Il n'est rendu que si les totaux de chaque compte sont ceux de la balance du même journal. Une ligne à prouver garde sa raison. Il reste un brouillon tant que le journal n'est pas validé",
+      "source": "BOI-BIC-DECLA-30-10-20-40 (20/07/2018), § 30 (champ d'application), § 50 et 70, qui rappellent les art. R123-173 (livre-journal et grand livre), R123-174 (opération par opération et jour par jour ; origine, contenu, imputation et pièce) et R123-175 (grand livre ventilé selon le plan de comptes) du code de commerce ; § 10 : CGI, ann. III, art. 38 quater (la fiche de l'étape disait annexe II). CGI art. 54, cité au § 10 du BOI-BIC-DECLA-30-10-20-10 (12/09/2012). CGI art. 53 A, cité aux § 140 et 150 du BOI-BIC-DECLA-30-10-20-20 (27/10/2014). Articles lus par ces commentaires seulement, pas sur Légifrance. Aucun texte lu ne vise expressément le loueur en meublé non professionnel au réel simplifié : grand livre tenu par prudence",
+      "date_texte": "2018-07-20",
+      "passage": "les écritures du livre-journal sont portées sur le grand livre et ventilées selon le plan comptable",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent aa7f4d262ed030f57",
+      "rapport": "docs/lots/LOT-A77gm-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-journal-passage",
       "date": "2026-12-23",
       "choix": "Location meublée d'une personne physique dont les opérations passent par ses comptes personnels, comptes absents du bilan déposé. Le journal suit chaque compte bancaire par un compte 512 « de passage » : ouvert au 1er janvier par le 108 pour son solde imprimé, soldé au 31 décembre par le 108 après contrôle avec le relevé. Le bilan ne porte donc aucune banque, comme le bilan déposé, et le 108 (compte de l'exploitant) reçoit toute opération privée. Moyen de contrôle interne : aucun texte lu ne parle de comptes « de passage ». Les écritures de passage (ouverture et clôture des 512, virements, opérations privées) sont sans effet sur le résultat. La date retenue pour un achat par carte peut, elle, changer l'exercice de la charge. Comptes soldés avant validation : 471 (opération pas encore imputée), 580 (virement entre deux comptes suivis), un 467 pour la carte à débit différé (compte de passage soldé ; une dette de carte restant au 31/12 relèverait du 468). Achats détaillés d'un relevé de carte à débit différé : le journal prend la date d'achat du relevé. La date de la facture et celle de la livraison ne servent pas à dater. C'est une date d'attente, pas la règle : la charge suit la livraison du bien ou l'exécution du service (PCG art. 322-7), ni le paiement ni la facture. Pour un bien, le BOI-BIC-CHG-10-30-10 § 20 retient l'achat ferme, quelle que soit la livraison : écart avec le PCG non tranché ici. Exceptions : achat daté de l'exercice précédent = 1er janvier contre 108, jamais une charge de l'exercice, même s'il a été livré dans l'exercice (à reprendre alors à la main) ; date absente ou postérieure au prélèvement = date du prélèvement, à prouver. Avant validation, vérifier sur la pièce les achats proches du 31/12 (livraison) et les services à période (assurance, abonnement, séjour). Ce journal ne le fait pas et ne traite pas les achats de décembre prélevés en janvier : il reste en brouillon. Les autres dépenses sont à la date de banque : le rattachement à l'année (dettes, créances, stocks, avances) vient des écritures de fin d'année, hors de cette règle. Vaut tant qu'aucun compte bancaire n'est inscrit au bilan",
@@ -304,13 +317,13 @@
       "id": "lmnp-tva-franchise-en-base",
       "date": "2026-12-22",
       "choix": "TVA des locations meublées de courte durée : statut « franchise en base » par bien, écrit « franchise » seulement si chaque condition a une pièce : recettes de l'année précédente au plus égales à 85 000 € et de l'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ; sinon « à prouver ». Un chiffre lu seulement dans les comptes du cabinet ne prouve rien. En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456). La TVA sur la commission d'une plateforme non établie en France, facturée sans TVA (autoliquidation, compte 4452), reste due même en franchise ou en exonération : taux × commission hors taxe de la facture, au centime ; non déductible, elle s'ajoute à la charge. Loyers de bureaux : statut à part. L'outil ne régularise ni ne déclare rien",
-      "source": "CGI art. 293 B, I (franchise en base), CGI art. 293 E (pas de déduction) et CGI art. 283, 2 (preneur redevable) ; BOI-TVA-DECLA-40-10-10, § 130 et 160, version du 24/05/2023 (la version du 01/07/2026 n'a pas pu être lue) ; BOI-TVA-DECLA-10-10-20, § 130 et 140 ; montants des seuils : service-public.gouv.fr, fiche F21746 ; TVA reprise dans le CIBS depuis le 01/09/2026 (BOI-RES-TVA-000253), articles du CIBS pas lus",
+      "source": "CGI art. 293 B, I (franchise en base), CGI art. 293 E (pas de déduction) et CGI art. 283, 2 (preneur redevable) ; BOI-TVA-DECLA-40-10-10, § 130 et 160, version du 24/05/2023 (la version du 01/07/2026 n'a pas pu être lue) ; BOI-TVA-DECLA-10-10-20, § 130 et 140 ; montants des seuils : service-public.gouv.fr, fiche F21746 ; TVA reprise dans le CIBS au 01/01/2027, report du 01/09/2026 (BOFiP, ACTU-2026-00126 ; ordonnance n° 2026-671), articles du CIBS pas lus",
       "date_texte": "2023-05-24",
       "passage": "Ces seuils s'apprécient sur une année civile et s'entendent hors TVA.",
       "premiere_annee": 2025,
       "verdict": "pro",
-      "relecteur": "agent ad4a21817f020496b",
-      "rapport": "docs/lots/LOT-A-55-56-regles.md",
+      "relecteur": "agent a2c928ec32c4f0699",
+      "rapport": "docs/lots/LOT-tva-commissions-1-regle.md",
       "auteur": "fil Claude « Prouver les impôts LMNP 2025 »"
     },
     {
