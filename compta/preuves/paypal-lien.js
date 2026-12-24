@@ -2,7 +2,8 @@
 // montants en centimes. Choix : config/decisions-compta.json › lmnp-plateforme-recu-exploitant (« Un virement de ce compte vers la banque est
 // une opération de l'exploitant ») ; cas : docs/lancements/LOT-PP4.json.
 //  - même montant, crédit de 0 à « delai_jours » après le retrait ; un seul candidat de chaque côté, sinon rien : jamais un jumeau choisi ;
-//  - sont comptées toutes les lignes de la règle, quel que soit leur statut, et tous les retraits, « à prouver » compris ;
+//  - sont comptées toutes les lignes de la règle, quel que soit leur statut, celles qu'aucune règle n'a reconnues, et tous les retraits, « à prouver » compris ;
+//  - seulement une ligne que le juge des pièces laisse « à prouver » sans aucune pièce : annulation, pièce candidate ou verdict absent = jamais reliée ;
 //  - part d'une ligne détaillée ou ligne présente deux fois au classement : jamais reliée ;
 //  - relevé en doute (raison sans fait), jeu d'une autre version ou de forme inattendue : rien n'est relié ;
 //  - les débits ne sont pas reliés ici : la facture tranche.
@@ -26,22 +27,24 @@ function retraitsDe(jeu, an) {
   const m = v.mouvements;
   if (m.some((/** @type {any} */ x) => !x || !x.fait || !dateOk(x.date) || !x.date.startsWith(`${an}-`) || !Number.isSafeInteger(x.montant)) || new Set(m.map((/** @type {any} */ x) => x.fait)).size !== m.length) return null;
   const douteux = new Set(v.a_prouver.map((/** @type {any} */ x) => x.fait));
-  return m.filter((/** @type {any} */ x) => x.sens === 'vers-banque').map((/** @type {any} */ x) => ({ date: x.date, montant: -x.montant, sain: !x.raison && !douteux.has(x.fait) }));
+  return m.filter((/** @type {any} */ x) => x.sens === 'vers-banque').map((/** @type {any} */ x) => ({ date: x.date, montant: -x.montant, fait: String(x.fait), sain: !x.raison && !douteux.has(x.fait) }));
 }
 
 /**
  * Crédits de banque reliés à un seul retrait PayPal sans raison « à prouver ».
  * @param {{ an: number, jeu: { valeur: any } | null | undefined, classement: any[] | null | undefined }} e jeu : jeu actif « paypal-banque » ; classement : toutes les lignes du jeu « classement »
- * @param {{ regle_credit: string, delai_jours: number }} [r] @returns {Set<string>} identifiants d'unité ; vide = rien de relié
+ * @param {{ regle_credit: string, delai_jours: number }} [r] @returns {Map<string, string>} identifiant d'unité → opération PayPal en face ; vide = rien de relié
  */
 export function creditsPaypal({ an, jeu, classement }, r = CONFIG_PAYPAL_LIEN) {
   const retraits = retraitsDe(jeu, an), lignes = (classement || []).filter((u) => u && u.regle === r.regle_credit);
-  if (!retraits || lignes.some((u) => !u.id || !dateOk(u.date) || !Number.isSafeInteger(u.montant))) return new Set();
+  if (!retraits || lignes.some((u) => !u.id || !dateOk(u.date) || !Number.isSafeInteger(u.montant))) return new Map();
   const face = (/** @type {any} */ u, /** @type {any} */ x) => { const j = ecart(x.date, u.date); return u.montant > 0 && x.montant === u.montant && j >= 0 && j <= r.delai_jours; };
   const ligneDe = (/** @type {any} */ u) => String(u.id).split('#')[0], parts = new Map();
   for (const u of classement || []) if (u && u.id) parts.set(ligneDe(u), (parts.get(ligneDe(u)) || 0) + 1);
-  return new Set(lignes.filter((u) => {
+  const jumelles = (classement || []).filter((u) => u && (u.regle === r.regle_credit || (u.regle ?? null) === null) && dateOk(u.date)), sansPiece = (/** @type {any} */ u) => u.verdict === 'a-prouver' && Array.isArray(u.pieces) && !u.pieces.length;
+  return new Map(lignes.flatMap((u) => {
     const siens = retraits.filter((/** @type {any} */ x) => face(u, x));
-    return parts.get(ligneDe(u)) === 1 && siens.length === 1 && siens[0].sain && lignes.filter((y) => face(y, siens[0])).length === 1;
-  }).map((u) => String(u.id)));
+    const seul = String(u.id).endsWith('#0') && parts.get(ligneDe(u)) === 1 && sansPiece(u) && siens.length === 1 && siens[0].sain && jumelles.filter((y) => face(y, siens[0])).length === 1;
+    return seul ? [/** @type {[string, string]} */ ([String(u.id), siens[0].fait])] : [];
+  }));
 }

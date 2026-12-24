@@ -120,7 +120,7 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   }
   const prive = (/** @type {boolean} */ prouve) => ({ contre: cfg.exploitant, prouve, raison: prouve ? null : 'recette à justifier', lib: PRIVE });
   if (u.statut === 'hors-lmnp' || u.statut === 'perso') return prive(debit);
-  if (u.statut === 'piece-attendue' && x.retraitsPaypal.has(String(u.id))) return prive(true); // lot PP4 : retrait du compte PayPal de l'exploitant
+  if (u.statut === 'piece-attendue' && x.retraitsPaypal.has(String(u.id))) return { ...prive(true), lib: `Virement du compte PayPal, opération ${x.retraitsPaypal.get(String(u.id))}` }; // lot PP4 : l'opération en face est écrite
   if (u.statut === 'piece-attendue') return aJustifier(u.raison || 'pièce attendue');
   if (u.statut === 'piece-reliee') {
     const p = comptePiece(u, vs, dateOk(u.date_achat) && u.date_achat <= u.date ? u.date_achat : u.date, x.pieces);

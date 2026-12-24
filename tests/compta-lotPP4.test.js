@@ -13,14 +13,15 @@ const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0
 const RET = (fait, date, montant, x = {}) => ({ fait, date, sens: 'vers-banque', montant: -montant, achat: null, raison: null, ...x });
 const PAYE = (fait, date, montant, x = {}) => ({ fait, date, sens: 'depuis-banque', montant, achat: null, raison: null, ...x });
 const JEU = (mouvements, x = {}) => ({ cle: 'jPB', valeur: { version_code: VERSION_PAYPAL_BANQUE, mouvements, a_prouver: mouvements.filter((m) => m && m.raison).map((m) => ({ fait: m.fait, raison: m.raison })), complet: true, ...x } });
-const U = (id, date, montant, x = {}) => ({ id, date, montant, regle: REGLE, type: 'piece', statut: 'piece-attendue', ...x });
-const lies = (jeu, classement, an = AN) => [...creditsPaypal({ an, jeu, classement })].sort();
+const U = (id, date, montant, x = {}) => ({ id, date, montant, regle: REGLE, type: 'piece', statut: 'piece-attendue', verdict: 'a-prouver', pieces: [], ...x });
+const lies = (jeu, classement, an = AN) => [...creditsPaypal({ an, jeu, classement }).keys()].sort();
 const R1 = RET('f1', '2031-04-10', 5000), C1 = U('A|r1|1#0', '2031-04-11', 5000); // inventé
+const BIENS = [{ id: 'b1', nom: 'Bien Un (studio)', nomCourt: 'Bien Un', type: 'bien' }, { id: 'commun', nom: 'Commun', type: 'commun' }];
 /** journal entier : lignes [règle, date, montant, champs de l'unité] ; règles PayPal ajoutées à celles des essais des prêts */
 const CFGC = { ...CFGC0, regles: [...CFGC0.regles, { id: REGLE, sens: 'credit', categorie: { type: 'piece', raison: 'virement du compte PayPal' } }, { id: 'paypal-prlv', sens: 'debit', categorie: { type: 'piece', raison: 'paiement PayPal' } }] };
 const JX = (lignes, paypalBanque, o = {}) => {
   const ls = lignes.map(([, d, m], i) => L(i + 1, d, m)), regle = (id) => CFGC.regles.find((r) => r.id === id).categorie;
-  const classement = ls.map((l, i) => { const [id, , , x = {}] = lignes[i], k = regle(id), piece = k.type === 'piece'; return { id: `A|r1|${l.rang}#0`, compte: 'A', date: l.date, date_achat: null, montant: l.montant, regle: id, type: k.type, pcg: k.compte ?? null, bien: k.bien ?? null, statut: piece ? 'piece-attendue' : 'classee', raison: piece ? k.raison : null, journal_ok: true, ...x }; });
+  const classement = ls.map((l, i) => { const [id, , , x = {}] = lignes[i], k = regle(id), piece = k.type === 'piece'; return { id: `A|r1|${l.rang}#0`, compte: 'A', date: l.date, date_achat: null, montant: l.montant, regle: id, type: k.type, pcg: k.compte ?? null, bien: k.bien ?? null, statut: piece ? 'piece-attendue' : 'classee', raison: piece ? k.raison : null, journal_ok: true, verdict: piece ? 'a-prouver' : null, pieces: piece ? [] : null, ...x }; });
   const j = journalLmnp({ an: AN, banque: ls, classement, cfgClassement: CFGC, cfg: CFG, ouvertures: OUV, biensQuotePart: [], tableaux: [], lus: {}, paypalBanque, ...o }); assert.equal(j.erreur, undefined); return j;
 };
 const contre = (j, n) => { const l = banque(j, n); return [l.compte, l.statut, l.raison]; };
@@ -36,7 +37,16 @@ test('journal : le crédit relié passe du 471 au 108, prouvé ; seuls ces deux 
   assert.deepEqual(contre(a, 2), [CFG.attente, 'a-prouver', 'virement du compte PayPal']); assert.deepEqual(contre(b, 2), [CFG.exploitant, 'reliee', null]);
   const bouge = [...new Set([...Object.keys(a.balance), ...Object.keys(b.balance)])].filter((c) => solde(a, c) !== solde(b, c)).sort(); assert.deepEqual(bouge, [CFG.exploitant, CFG.attente].sort());
   assert.equal(solde(b, CFG.attente) - solde(a, CFG.attente), 5000); assert.equal(solde(b, CFG.exploitant) - solde(a, CFG.exploitant), -5000); assert.equal(b.controles.equilibre, true); // inventé
-  assert.deepEqual(contre(b, 3), contre(a, 3)); assert.deepEqual(b.sans_justificatif, a.sans_justificatif);
+  assert.deepEqual(contre(b, 3), contre(a, 3));
+});
+
+test('écriture du crédit relié : son libellé porte l\'opération PayPal en face', () => {
+  assert.deepEqual([...creditsPaypal({ an: AN, jeu: JEU([R1]), classement: [C1] })], [[C1.id, 'f1']]);
+  const texte = (j) => JSON.stringify(j.ecritures.filter((e) => e.source === 'A|r1|1')); assert.match(texte(JX([[REGLE, C1.date, 5000]], JEU([R1]))), /Virement du compte PayPal, opération f1"/); assert.doesNotMatch(texte(JX([[REGLE, C1.date, 5000]], null)), /opération/); // inventé
+});
+
+test('doute du juge des pièces (annulation, pièce candidate, verdict absent) : jamais relié', () => {
+  for (const x of [{ verdict: 'annule' }, { pieces: ['p1'] }, { verdict: null, pieces: null }, { pieces: null }]) { assert.deepEqual(lies(JEU([R1]), [{ ...C1, ...x }]), []); assert.deepEqual(contre(JX([[REGLE, C1.date, 5000, x]], JEU([R1])), 1), [CFG.attente, 'a-prouver', 'virement du compte PayPal']); } // inventé
 });
 
 test('retrait « à prouver », par sa raison ou par la liste du jeu : pas relié, raison d\'aujourd\'hui', () => {
@@ -48,6 +58,8 @@ test('jumeaux : deux crédits, deux retraits ou les deux : rien n\'est relié, q
   const C2 = U('A|r1|2#0', '2031-04-12', 5000), R2 = RET('f2', '2031-04-09', 5000); // inventé
   for (const x of [{}, { statut: 'piece-reliee' }, { statut: 'annulee' }, { statut: 'a-prouver', raison: 'illisible' }, { id: C1.id }, { id: 'A|r1|2#1' }]) assert.deepEqual(lies(JEU([R1]), [C1, { ...C2, ...x }]), []);
   assert.deepEqual(lies(JEU([R1, R2]), [C1]), []); assert.deepEqual(lies(JEU([R1, { ...R2, raison: 'x' }]), [C1]), []); assert.deepEqual(lies(JEU([R1, R2]), [C1, C2]), []);
+  // jumeau qu'aucune règle n'a reconnu : compté aussi
+  for (const regle of [null, undefined]) assert.deepEqual(lies(JEU([R1]), [C1, { ...C2, regle, statut: 'a-prouver', verdict: null }]), []);
   // un jumeau hors délai ne gêne pas
   assert.deepEqual(lies(JEU([R1, RET('f3', '2031-08-01', 5000)]), [C1]), [C1.id]); // inventé
   // au journal, une ligne en double au classement garde sa raison et bloque l'autre
@@ -60,6 +72,7 @@ test('ligne de la règle au montant ou à la date illisible : rien n\'est relié
 
 test('part d\'une ligne détaillée : jamais reliée', () => {
   assert.deepEqual(lies(JEU([R1]), [C1, U('A|r1|1#1', C1.date, 700, { regle: 'autre' })]), []); // inventé
+  assert.deepEqual(lies(JEU([R1]), [{ ...C1, id: 'A|r1|1#1' }]), []); // une seule part
   assert.deepEqual(lies(JEU([R1]), [C1, U('A|r1|11#0', C1.date, 700, { regle: 'autre' })]), [C1.id]); // inventé
 });
 
@@ -108,13 +121,22 @@ test('échéance de prêt du même montant : le crédit relié n\'est plus un do
 });
 
 test('dépense du même montant qui cherche un remboursement : sa réserve ne change pas', () => {
-  const l = [['paypal-prlv', '2031-04-02', -5000], ['charge', '2031-04-03', -5000], [REGLE, C1.date, 5000]]; // inventé
-  for (const n of [1, 2]) assert.deepEqual(contre(JX(l, JEU([R1])), n), contre(JX(l, null), n));
+  const piece = { cle: 'p#1', domaine: 'lmnp', type: 'facture', theme: 'menage', bien: 'b1', bien_du_dossier: 'b1', vendeur: 'Vendeur Zorglub', remarque: 'lessive', date: '2031-04-02', montant: 5000, devise: 'EUR', montant_verifie: true, montant_ocr: false, periode_du: null, periode_au: null }; // inventé
+  const verdicts = { ok: true, sha: 'x', parLigne: new Map([['A|r1|1#0', [{ ligne: 'A|r1|1#0', verdict: 'reliee', montant_ocr: false, pieces: ['p#1'], biens: [] }]]]) }, o = { pieces: [piece], biensConnus: BIENS, verdicts };
+  const achat = ['paypal-prlv', '2031-04-03', -5000, { statut: 'piece-reliee', raison: null, verdict: 'reliee', pieces: ['p#1'] }], l = [achat, [REGLE, C1.date, 5000]], b = JX(l, JEU([R1]), o); // inventé
+  assert.deepEqual(contre(b, 2).slice(0, 2), [CFG.exploitant, 'reliee']); assert.match(contre(b, 1)[2], /remboursement possible/); assert.deepEqual(contre(b, 1), contre(JX(l, null, o), 1)); assert.doesNotMatch(contre(JX([achat], null, o), 1)[2], /remboursement possible/);
+});
+
+test('écran des dépenses sans justificatif : mêmes dépenses examinées, un débit PayPal y est proposé', () => {
+  const reel = req('../config/journal-entites.json').lmnp, o = { cfg: { ...CFG, sans_justificatif: reel.sans_justificatif }, pieces: [], biensConnus: BIENS, od: [], verdicts: { ok: true, sha: 'x', parLigne: new Map([1, 2, 3].map((n) => [`A|r1|${n}#0`, [{ ligne: `A|r1|${n}#0`, verdict: 'a-prouver', raison: 'aucune pièce', pieces: [] }]])) }, libelles: { 'A|r1|1#0': 'x', 'A|r1|2#0': 'y', 'A|r1|3#0': 'z' } };
+  const l = [[REGLE, C1.date, 5000], ['paypal-prlv', '2031-05-02', -300], ['paypal-prlv', '2031-04-02', -5000]], a = JX(l, null, o), b = JX(l, JEU([R1]), o); // inventé
+  assert.equal(contre(b, 1)[0], CFG.exploitant); assert.deepEqual(b.sans_justificatif.examinees.map((x) => [x.ligne, x.code]).sort(), [['A|r1|2#0', null], ['A|r1|3#0', 'remboursement-possible']]);
+  for (const k of ['comptees', 'total', 'non_comptees', 'refusees', 'examinees']) assert.deepEqual(b.sans_justificatif[k], a.sans_justificatif[k], k);
 });
 
 test('autre exercice, ordre changé : même résultat ; règle et délai viennent de la configuration', () => {
   const R2 = RET('f2', '2031-09-10', 800), C2 = U('A|r1|2#0', '2031-09-10', 800); // inventé
   assert.deepEqual(lies(JEU([R2, R1]), [C2, C1]), lies(JEU([R1, R2]), [C1, C2])); assert.equal(lies(JEU([R1, R2]), [C1, C2]).length, 2);
   const an = (x) => JSON.parse(JSON.stringify(x).replaceAll('2031-', '2040-')); assert.deepEqual(lies(an(JEU([R1])), an([C1]), 2040), [C1.id]);
-  assert.deepEqual([...creditsPaypal({ an: AN, jeu: JEU([R1]), classement: [{ ...C1, regle: 'autre', date: plus(R1.date, 9) }] }, { regle_credit: 'autre', delai_jours: 9 })], [C1.id]);
+  assert.deepEqual([...creditsPaypal({ an: AN, jeu: JEU([R1]), classement: [{ ...C1, regle: 'autre', date: plus(R1.date, 9) }] }, { regle_credit: 'autre', delai_jours: 9 }).keys()], [C1.id]);
 });
