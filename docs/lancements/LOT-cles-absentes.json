@@ -1,0 +1,83 @@
+{
+ "lot": "cles-absentes",
+ "demande": [
+  "Un réglage secret absent chez l'hébergeur ferme l'entrée qui en dépend, au lieu de la laisser utilisable",
+  "Rien ne change quand les réglages sont présents"
+ ],
+ "existant": "api/_oauth.js signe et lit les jetons du connecteur avec MCP_KEY ; api/_outils_aides.js (keyOk) refuse déjà une clé de moins de 20 caractères dans l'adresse ; api/_direct.js signe les avis Outlook avec MICROSOFT_CLIENT_SECRET. Tous les secrets lus dans api/ ont été relus (session, lecture seule, écran, Siri, PC, empreintes, cache, coffre, tri) : les autres entrées refusent déjà quand le réglage manque ; deux chiffrements au repos (tri, coffre LMNP) ne sont pas des entrées, ils restent hors de ce lot.",
+ "preuve_de_fin": "Tests vus en échec avant le correctif : vrai serveur de secours lancé sans MCP_KEY, jeton fabriqué avec une clé vide accepté avant et refusé (401) après, inscription 201 avant et 503 après. Avis fabriqué avec un secret vide : refusé après.",
+ "cas_reels": [
+  {
+   "cas": "MCP_KEY présente, courte ou longue, avec ou sans espaces autour",
+   "attendu": "Inscription, autorisation, échange et jetons marchent comme avant ; les jetons déjà donnés restent valables",
+   "piege": false
+  },
+  {
+   "cas": "MCP_KEY absente, vide ou faite d'espaces",
+   "attendu": "Tout jeton est refusé, même bien formé ; inscription, autorisation et échange répondent 503 ; une opération inconnue reste en 404",
+   "piege": true
+  },
+  {
+   "cas": "MICROSOFT_CLIENT_SECRET fait d'espaces",
+   "attendu": "Compte comme absent",
+   "piege": true
+  },
+  {
+   "cas": "Franck connecté avec son mot de passe sur un serveur sans MCP_KEY",
+   "attendu": "Aucun jeton n'est donné : 503 ; ses écrans marchent",
+   "piege": true
+  },
+  {
+   "cas": "MICROSOFT_CLIENT_SECRET absent, avis Outlook reçu",
+   "attendu": "Avis refusé quel que soit son contenu, sur les trois adresses d'avis",
+   "piege": true
+  },
+  {
+   "cas": "MICROSOFT_CLIENT_SECRET présent",
+   "attendu": "Signature des avis inchangée : les abonnements en cours restent valables",
+   "piege": false
+  },
+  {
+   "cas": "Clé posée après coup chez l'hébergeur",
+   "attendu": "Marche au redémarrage, sans autre changement",
+   "piege": false
+  },
+  {
+   "cas": "Demande préalable du navigateur (OPTIONS) et fiches de découverte",
+   "attendu": "Répondues comme avant : elles ne donnent aucun accès",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeton abîmé ou d'une autre forme : refusé, comme avant",
+  "service_sature": "sans objet : aucun service appelé, calcul local",
+  "donnee_absente": "Réglage absent = entrée fermée, c'est l'objet du lot"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a516521290e6c1128 (sonnet)",
+  "verdict": "pro",
+  "avis": "Aucun grave, aucune autre entrée du même genre. Demandé et repris : ne pas imposer de longueur, preuve sur le vrai serveur avant et après, réglage fait d'espaces, valeur tirée une fois, 503 après les réponses publiques, 404 gardé."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Aucune : correctif indépendant des autres lots"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "api/_oauth.js et api/_direct.js : absents des propositions ouvertes 143, 155, 156, 177 et 192 (à revérifier avant l'envoi)"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune donnée ni clé nécessaire, valeurs inventées dans les tests"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Seule l'absence ferme l'entrée : aucune longueur imposée, celle de la clé en ligne n'est pas lisible. Signatures inchangées, valeur brute gardée, quand les réglages existent. Valeur au hasard tirée une fois par démarrage"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot"
+  }
+ }
+}

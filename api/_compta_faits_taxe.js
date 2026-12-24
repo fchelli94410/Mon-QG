@@ -58,8 +58,9 @@ export function comptes(c) {
 const jeuxFactures = (taxe, tva) => [...new Set([...(taxe.autresProfils || []).map((/** @type {any} */ x) => x.total.jeu), ...((tva.autoliquidation && tva.autoliquidation.regles) || []).map((/** @type {any} */ x) => x.jeu), ...Object.values(taxe.plateformes).filter((/** @type {any} */ p) => p.type === 'facture').flatMap((/** @type {any} */ p) => [...(p.jeux || []), ...Object.values(p.parBien || {}).flat()])])].map(String).sort();
 
 /**
- * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, config?: ReturnType<typeof configTaxeTva>, maintenant?: Date, at?: string, lister?: any, telecharger?: any }} [d]
- *   at : jeton OneDrive, obligatoire dès que la config a des pièces
+ * @param {number} an @param {{ faits?: ReturnType<typeof creerFaits>, config?: ReturnType<typeof configTaxeTva>, maintenant?: Date, at?: string, lister?: any, telecharger?: any, base?: boolean }} [d]
+ *   at : jeton OneDrive, obligatoire dès que la config a des pièces, sauf base
+ *   base : relevés des plateformes repris du jeu actif, sans OneDrive (lot recalcul-base) ; le nouveau jeu dit « liste_reprise »
  */
 export async function rangerTaxeTva(an, d = {}) {
   if (!Number.isInteger(an) || an < 2000) throw new Error('année illisible');
@@ -76,11 +77,15 @@ export async function rangerTaxeTva(an, d = {}) {
   // réservations Booking des années voisines : même raison
   /** @type {{ an: number, v: any }[]} */ const nuitsVoisines = [];
   for (const a of [an - 1, an + 1]) { const x = await faits.jeuActif('nuits', a); cles[`nuits:${a}`] = x ? x.cle : null; if (x) nuitsVoisines.push({ an: a, v: x }); }
-  if (config.pieces && !d.at) throw new Error('taxe de séjour : jeton OneDrive absent, relevés des plateformes non listés');
+  if (config.pieces && !d.at && !d.base) throw new Error('taxe de séjour : jeton OneDrive absent, relevés des plateformes non listés');
   const dp = { ...d, piecesNuits: config.pieces, lecteur: LECTEUR_TAXE }, at = String(d.at);
-  const liste = config.pieces ? await listerPiecesNuits(at, an, dp) : [];
-  const v = actifs['taxe-tva'] && actifs['taxe-tva'].valeur, avant = (v && v.entrees && v.entrees.pieces) || [];
-  if (v && v.version_code === VERSION_TAXE_TVA && canon(v.config) === canon(JSON.parse(JSON.stringify(config))) && canon(v.cles_jeux) === canon(cles) && memesPieces(liste, avant)) {
+  const v = actifs['taxe-tva'] && actifs['taxe-tva'].valeur, avant = /** @type {any[]} */ ((v && v.entrees && v.entrees.pieces) || []);
+  const reprise = !!config.pieces && d.base === true;
+  if (reprise && (!v || canon((v.config || {}).pieces) !== canon(config.pieces) || !avant.every((p) => SORTES[p.sorte] && p.version === SORTES[p.sorte].version))) {
+    return { ok: false, erreur: 'relevés des plateformes jamais lus, ou leur liste ou leur lecteur a changé : passage complet nécessaire' };
+  }
+  const liste = config.pieces && !reprise ? await listerPiecesNuits(at, an, dp) : [];
+  if (v && v.version_code === VERSION_TAXE_TVA && canon(v.config) === canon(JSON.parse(JSON.stringify(config))) && canon(v.cles_jeux) === canon(cles) && (reprise || (memesPieces(liste, avant) && !v.entrees.liste_reprise))) {
     return { ...comptes(v), deja: true, ecrites: 0, ms: Date.now() - t0 }; // comptes relus dans le jeu rangé (ligne du journal complète)
   }
   /** @type {any} */ const entrees = { factures: {}, cles };
@@ -105,9 +110,9 @@ export async function rangerTaxeTva(an, d = {}) {
   }
   for (const id of jeuxFactures(config.taxe, config.tva)) if (actifs[id]) entrees.factures[id] = { jeu: actifs[id].cle, lignes: actifs[id].valeur.lignes || [], a_prouver: actifs[id].valeur.a_prouver || [], revenu: actifs[id].valeur.revenu || null };
   // pièces du jeu « nuits » : réservations et relevés fiscaux annuels déjà rangés, relus en base
-  const piecesDe = async (/** @type {any} */ jeu, /** @type {(p: any) => boolean} */ garder) => {
+  const piecesDe = async (/** @type {any} */ jeu, /** @type {(p: any) => boolean} */ garder, /** @type {(sorte: string) => string} */ type = typeDe) => {
     const pieces = [];
-    for (const p of ((jeu.entrees && jeu.entrees.pieces) || []).filter(garder)) pieces.push({ ...p, faits: p.doc ? await faits.faitsDuDoc(typeDe(p.sorte), p.doc) : [] });
+    for (const p of ((jeu.entrees && jeu.entrees.pieces) || []).filter(garder)) pieces.push({ ...p, faits: p.doc ? await faits.faitsDuDoc(type(p.sorte), p.doc) : [] });
     return pieces;
   };
   if (actifs.nuits) {
@@ -115,8 +120,9 @@ export async function rangerTaxeTva(an, d = {}) {
   }
   entrees.nuits_voisines = [];
   for (const x of nuitsVoisines) entrees.nuits_voisines.push({ an: x.an, jeu: x.v.cle, pieces: await piecesDe(x.v.valeur, (p) => p.sorte === 'sejours') });
-  const lues = await lirePiecesNuits(at, liste, avant, faits, dp);
+  const lues = reprise ? { pieces: await piecesDe(v, () => true, LECTEUR_TAXE.typeDe), paires: [] } : await lirePiecesNuits(at, liste, avant, faits, dp);
   entrees.pieces = lues.pieces;
+  if (reprise) entrees.liste_reprise = true;
   if (actifs.classement) entrees.classement = { jeu: actifs.classement.cle, lignes: actifs.classement.valeur.lignes || [] };
   if (actifs.fec) {
     const fec = await faits.faitsDuDoc('fec', actifs.fec.valeur.doc, { max: 200000 });

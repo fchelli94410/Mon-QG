@@ -1,0 +1,121 @@
+{
+ "lot": "A77q",
+ "objet": "Étape 77 a10 et a12 : choix « à-nouveaux » et affectation du résultat d'une entreprise individuelle ; a11 vérifié non fermé",
+ "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 » (session_01Veurips1wdiu8NYBVvVepQ)",
+ "relecteur": "agent a6830edbf6a70d896",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "a231bb76820750cd0d196ab90a270038f3675b1c",
+ "relu": "3ff15c7a6fdc5366a5d1b3cc0f1cd97c6c82e882",
+ "rapport": "docs/lots/LOT-A77q-relecture.md",
+ "rapport_sha256": "f2f67b5e70868a9ca1ac79682494575d8c7bd48dcedfbc3b1896a59a99ef05ee",
+ "regles_comptables": [
+  "a-nouveaux-bilan-cloture",
+  "affectation-resultat-exploitant-individuel"
+ ],
+ "refus": [
+  {
+   "raison": "1re relecture (agent a1c588ce423f3bf87) : « non » : essai « compte de destination absent » dit conforme alors qu'une perte sans destination part au 119 sans erreur (GRAVE) ; pas de panne pour « FEC illisible » (MOYEN) ; panne qui supprimait la ligne de résultat (FAIBLE). Corrigé au commit 6f6520da."
+  }
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Ordre du coordinateur (24/12, 0 h 36 UTC), étape 77, lot P1 : a10 et a12 (choix « à-nouveaux » et affectation du résultat d'une personne physique : texte officiel, source, avis d'expert), config/decisions-compta.json seulement.",
+    "fait": true,
+    "preuve": "config/decisions-compta.json : « a-nouveaux-bilan-cloture » complété et « affectation-resultat-exploitant-individuel » ajouté, source officielle, date_texte, passage, premiere_annee, verdict « pro » de l'expert ab9be5c5e3e8c0ad8, rapport docs/lots/LOT-A77q-regle.md ; tests/regles-choix.json (parties et pannes, tests/compta-lot51e.test.js 10/10)."
+   },
+   {
+    "demande": "Même ordre : vérifier aussi si a11 est déjà fermé par A51m.",
+    "fait": true,
+    "preuve": "a11 NON fermé par A51m : A51m écrit l'affectation dans api/_ecritures.js (appelé par api/_lmnp_pieces.js) ; le journal de l'étape 77 (compta/preuves/journal-lmnp.js, compta/faits/journal.js, api/_compta_journal_lmnp.js) n'a aucune écriture d'affectation (git grep « AFF », « affect »)."
+   },
+   {
+    "demande": "Même ordre : essayer tous les cas réels avant la relecture, une relecture par lot, papier manquant = « à prouver ».",
+    "fait": true,
+    "preuve": "docs/essais/LOT-A77q.json : 13 cas essayés avant la relecture, dont un non conforme dit (perte sans destination) ; une relecture « non » puis une relecture « pro » (docs/lots/LOT-A77q-relecture.md)."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Location meublée en bénéfice l'année d'avant (données inventées) : bilan de clôture avec le résultat au 120.",
+    "fait": true,
+    "preuve": "aNouveaux (api/_ecritures.js) sur une balance inventée en bénéfice, decision { reste: '108000' } : à-nouveaux avec le 120 au crédit, puis écriture d'affectation débit 120 / crédit 108 ; erreurs vides. Conforme au choix."
+   },
+   {
+    "cas": "Location meublée en perte l'année d'avant (données inventées) : résultat au 129.",
+    "fait": true,
+    "preuve": "Même essai en perte : à-nouveaux avec le résultat au débit, affectation débit 108 / crédit du compte de résultat ; erreurs vides. Panne « dest = '119000' » (api/_ecritures.js) : test « A51m cas 1 » (perte) en échec, vert sans la panne."
+   },
+   {
+    "cas": "Résultat de l'année d'avant nul.",
+    "fait": true,
+    "preuve": "Résultat nul : à-nouveaux sans compte 12, affectationEcriture = null, erreurs vides."
+   },
+   {
+    "cas": "Bilan d'ouverture du cabinet déjà affecté, ou affectation passée par le cabinet au 101 au lieu du 108.",
+    "fait": true,
+    "preuve": "compta/preuves/fec-comptes.js compare les capitaux en groupe (constante CAPITAUX = '10-11-12') : 101 ou 108 côté cabinet sans effet sur l'écart ; aucun chiffre du cabinet recopié par ce lot (config seulement)."
+   },
+   {
+    "cas": "Compte de destination de l'affectation absent de la configuration.",
+    "fait": false,
+    "raison": "En partie seulement. Bénéfice, decision {} : affectationEcriture = null et erreur « compte de destination du reste du bénéfice absent de la décision (reste) … résultat laissé en 120000 » (conforme). Perte, decision {} (essai refait après la 1re relecture) : erreurs vides, affectation débit 119000 / crédit 129000 : la perte part au report à nouveau sans erreur, contraire au choix. Aujourd'hui sans effet en ligne : config/plan-comptable-lmnp.json porte le 108 ; manque écrit dans « non_couvert » de tests/regles-choix.json, à régler avec a11 (code non changé par ce lot, config seulement)."
+   },
+   {
+    "cas": "Report à nouveau (compte 11) présent dans un bilan d'ouverture d'entreprise individuelle.",
+    "fait": true,
+    "preuve": "Hors du choix, écrit dans le texte du choix (« à prouver ») ; aucun 11 dans les à-nouveaux 2025 lus (classes 10, 12, 16, 21, 28, 40, liste de l'étape 77) ; apurement du 119 par affecter noté en réserve dans le rapport de l'expert."
+   },
+   {
+    "cas": "FEC de l'année d'avant absent ou illisible.",
+    "fait": true,
+    "preuve": "api/_compta_journal_lmnp.js › aNouveaux lu : jeu FEC N-1 absent = code « fec-precedent-absent », faits incomplets ou illisibles = « fec-precedent-illisible », ouvertures null ; rien d'inventé. Pannes de tests/regles-choix.json sur « fec-precedent-absent » et « fec-precedent-illisible » : test A77d en échec avec chacune, vert sans."
+   },
+   {
+    "cas": "Journal de l'étape 77 (journal-lmnp.js) : aucune OD d'affectation aujourd'hui.",
+    "fait": true,
+    "preuve": "git grep sur compta/preuves/journal-lmnp.js, compta/faits/journal.js et api/_compta_journal_lmnp.js : aucune écriture AFF ni affectation ; a11 reste ouvert, ce lot ne touche pas ce code."
+   },
+   {
+    "cas": "Bilan de clôture de N-1 qui porte encore un 120 ou un 129 d'une année plus ancienne, jamais affecté, en plus du résultat de N-1.",
+    "fait": true,
+    "preuve": "aNouveauxDuFec sur un FEC inventé portant un 120 ancien et des classes 6 et 7 : deux lignes 120000 distinctes (l'ancien et celui de N-1) ; le lot ne change rien, réserve écrite dans le rapport (à prouver, lot a11)."
+   },
+   {
+    "cas": "FEC de N-1 sans écriture de détermination du résultat (classes 6 et 7 non soldées), face à un FEC qui la porte (120 ou 129 déjà présent).",
+    "fait": true,
+    "preuve": "aNouveauxDuFec sur deux FEC inventés, l'un avec les classes 6 et 7, l'autre avec le 120 déjà soldé : même 120 au crédit pour le même montant inventé, mêmes autres lignes."
+   },
+   {
+    "cas": "Repli de api/_lmnp_pieces.js : FEC de N-1 absent, à-nouveaux lus dans le journal AN du FEC de l'année N tenu par le cabinet.",
+    "fait": true,
+    "preuve": "Repli lu dans api/_lmnp_pieces.js (lignes 107 à 116) : non couvert par le choix ; réserve écrite dans le rapport de l'expert ; code non changé."
+   },
+   {
+    "cas": "Première année d'activité : aucun exercice précédent.",
+    "fait": true,
+    "preuve": "Pas d'exercice précédent : même chemin que le cas 7 (« fec-precedent-absent ») ; réserve écrite dans le rapport ; code non changé."
+   },
+   {
+    "cas": "FEC de N-1 déséquilibré.",
+    "fait": true,
+    "preuve": "aNouveauxDuFec sur un FEC inventé déséquilibré : rend les lignes sans erreur (pas de contrôle d'équilibre) ; le contrôle « equilibre » du journal (compta/faits/journal.js, test JRN-3) le signale ensuite ; rien changé."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "sans objet : le lot n'écrit qu'un texte de configuration, aucune lecture de service ni de document ; un texte officiel lu partiellement est dit « lu en partie » dans la source, jamais présenté comme complet. Texte du PCG servi par l'outil web jusqu'à l'art. 512-2 seulement : la source dit « lu en partie ».",
+   "service_sature": "sans objet pour le code ; site officiel injoignable pendant la recherche (anc.gouv.fr refusé en téléchargement direct, BOFiP par le seul outil web) : la source cite seulement ce qui a été lu, le reste « non lu ».",
+   "donnee_absente": "Texte officiel introuvable pour une affirmation : l'affirmation est retirée du choix ou écrite « aucun texte lu », jamais présentée comme sourcée ; FEC N-1 absent : comportement existant, raison dite (cas 7)."
+  },
+  "reserves": [
+   "Code qui n'applique pas encore tout le choix « affectation » : perte sans destination portée au 119 sans erreur, apurement automatique d'un 119, point « réserve légale », 120 ancien réuni avec celui de N-1, aucune affectation dans le journal de l'étape 77 : à régler avec a11.",
+   "Essais « repli api/_lmnp_pieces.js » et « première année » : conformes à ce que dit la fiche (réserve écrite), mais le code n'applique pas le choix sur ces chemins.",
+   "La source des choix ne dit pas « lu en partie » ; seul le rapport de l'expert le dit (texte du PCG servi jusqu'à l'art. 512-2).",
+   "Test 72i-1 (tests/config-sans-montant.test.js, tableau-pro.json) en échec déjà sur la base, hors de ce lot."
+  ],
+  "tests": "tests/compta-lot51e.test.js : 10 réussis, 0 échec (tableau règle ↔ test des deux choix, parties et listes fermées) ; 4 pannes essayées par l'auteur et les deux relecteurs : JRN-9 (tests/journal-moteur.test.js), A77d absent et illisible (tests/compta-lotA77d.test.js), A51m cas 1 (tests/compta-lotA51m.test.js) rouges avec la panne, verts sans ; npm test complet arrêté par la limite de temps de la session à 600 s : la recette le relance en entier ; échec connu hors lot : 72i-1 (tableau-pro.json).",
+  "retour_arriere": "git revert des commits du lot A77q : les deux choix et le tableau de tests reviennent à leur état d'avant ; aucun calcul ni aucune donnée de la base ne change.",
+  "controle_en_ligne": "Après la mise en ligne, sans rien modifier : lire config/decisions-compta.json sur origin/main (deux choix « pro », rapport docs/lots/LOT-A77q-regle.md présent) et le journal du robot de recette (tests à 0 échec hors échec connu) ; aucun écran ni robot ne change avec ce lot."
+ }
+}
