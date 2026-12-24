@@ -642,6 +642,7 @@
   "compta/preuves/journal-tva-commissions.js": "moteur",
   "compta/preuves/journal-gerants-lots.js": "moteur",
   "compta/preuves/journal-gerants-mois.js": "moteur",
+  "compta/preuves/journal-gerants-solde.js": "moteur",
   "compta/preuves/cases-lmnp.js": "moteur",
   "compta/preuves/versements-airbnb.js": "moteur",
   "compta/preuves/versements-banque.js": "moteur",
