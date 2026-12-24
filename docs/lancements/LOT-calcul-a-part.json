@@ -1,0 +1,119 @@
+{
+ "lot": "calcul-a-part",
+ "demande": [
+  "Pendant un calcul des robots compta, l'appli de secours répond toujours au contrôle de santé de l'hébergeur en moins de 5 secondes",
+  "La fin du robot « depuis la base » ne dépend plus d'une seule réponse : réponse illisible = il attend, redemande, et l'appli compare avec l'identifiant de calcul rangé",
+  "Rien de payant, et la mémoire reste sous 512 Mo"
+ ],
+ "existant": "scripts/serveur-secours.mjs sert toutes les routes dans un seul fil d'exécution : un calcul d'un bloc arrête aussi les pages. api/compta.js répond déjà par un tampon (api/_octets.js › avecMesure : état, en-têtes, texte), donc transportable. api/_compta_journal_lmnp.js › finir compare déjà l'identifiant de calcul des trois clés rangées et répond « deja » avec tous les nombres, sans réécrire. compta/preuves/charger.mjs relance déjà journallmnp sur une coupure réseau, pas sur une réponse illisible. Cherché dans scripts/, api/ et compta/ : aucun fil d'exécution à part aujourd'hui. La file d'attente en mémoire d'api/_porte.js (enFile) ne sera plus commune aux pages et à la route compta : c'est déjà le cas sur Vercel, où api/home.js et api/compta.js sont deux fonctions séparées (vercel.json).",
+ "preuve_de_fin": "Vrai serveur du secours, processeur bridé à 0,15 et mémoire à 512 Mo (groupe de contrôle Linux), calcul d'un bloc en route : page d'accueil servie en moins de 5 s et mémoire mesurée ; la même mesure avant le correctif dépasse 5 s (11,6 s mesurées). Puis, une fois en ligne, un passage « depuis la base » lancé à la main qui finit en vert.",
+ "cas_reels": [
+  {
+   "cas": "Calcul long d'un robot compta en route, l'hébergeur demande « / »",
+   "attendu": "Réponse en moins de 5 s, le calcul continue et rend son résultat",
+   "piege": false
+  },
+  {
+   "cas": "Demande compta sans jeton ou avec une opération inconnue",
+   "attendu": "Même état, mêmes en-têtes et même texte que sans le fil à part",
+   "piege": false
+  },
+  {
+   "cas": "Plusieurs demandes compta en même temps",
+   "attendu": "Chacune reçoit sa propre réponse",
+   "piege": true
+  },
+  {
+   "cas": "Grosse réponse avec des accents (relevé en base64)",
+   "attendu": "Identique octet pour octet",
+   "piege": true
+  },
+  {
+   "cas": "Le fil de calcul s'arrête en plein travail",
+   "attendu": "Erreur 500 sans détail pour les demandes en route, les pages restent servies, la demande suivante repart sur un fil neuf",
+   "piege": true
+  },
+  {
+   "cas": "Calcul qui ne finit jamais",
+   "attendu": "504 au bout de 300 s, comme aujourd'hui ; le fil est ensuite interrogé et arrêté seulement s'il reste muet 60 s de plus ; la demande suivante marche",
+   "piege": true
+  },
+  {
+   "cas": "Promesse rejetée en arrière-plan dans le fil",
+   "attendu": "Notée sans détail, le fil continue, comme aujourd'hui dans le serveur",
+   "piege": true
+  },
+  {
+   "cas": "Fin du journal LMNP : réponse illisible alors que tout est rangé",
+   "attendu": "Le robot attend 30 s, redemande, reçoit « déjà rangé » avec les nombres et finit sans écart",
+   "piege": true
+  },
+  {
+   "cas": "Fin du journal LMNP : trois réponses illisibles de suite",
+   "attendu": "Écart, passage en rouge, jamais présenté comme rangé",
+   "piege": true
+  },
+  {
+   "cas": "Fin du journal LMNP : refus lisible de l'appli",
+   "attendu": "Aucune nouvelle demande, écart avec son code",
+   "piege": true
+  },
+  {
+   "cas": "Deux demandes journallmnp pour la même année en même temps (réponse perdue en route, premier calcul encore vivant)",
+   "attendu": "Un seul calcul et une seule écriture : la seconde, une fois son jeton contrôlé, attend le même résultat ; deux années différentes restent deux calculs ; un calcul suspendu depuis plus de 300 s n'est plus attendu",
+   "piege": true
+  },
+  {
+   "cas": "Le fil de calcul dépasse sa mémoire",
+   "attendu": "Seul le fil s'arrête (plafond propre, sous les 512 Mo), réponse 500, pages toujours servies, fil neuf ensuite",
+   "piege": true
+  },
+  {
+   "cas": "L'hébergeur arrête l'appli (SIGTERM) pendant un calcul",
+   "attendu": "Le serveur s'arrête en 10 s au plus, comme aujourd'hui ; le fil ne le retient pas",
+   "piege": true
+  },
+  {
+   "cas": "Mesure des octets de la base (en-tête du lot mesure-compta-1)",
+   "attendu": "Toujours présente et comptée dans le fil",
+   "piege": false
+  },
+  {
+   "cas": "Correctif futur du seul fichier du fil de calcul",
+   "attendu": "La branche du secours avance, comme pour le serveur lui-même",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Robot : deux nouvelles demandes au plus, après 30 s puis 60 s, pour l'opération journallmnp seulement ; ensuite écart. L'appli ne lance jamais deux calculs journallmnp de la même année à la fois. Les opérations recalculbase et taxefaits ne sont jamais redemandées par ce lot",
+  "service_sature": "Fil de calcul arrêté, muet ou à court de mémoire : 500 ou 504 sans détail, fil neuf à la demande suivante, pages intactes. Programme entier arrêté par l'hébergeur : il le relance, le robot redemande",
+  "donnee_absente": "sans objet : aucun calcul ni aucune donnée ne change, les arrêts existants (banque-absente, classement-absent…) passent tels quels"
+ },
+ "avis_avant_code": {
+  "relecteur": "agents indépendants a7a30cf5dd7e7b4c6 puis a4c2e7047bfbae7c1 (sonnet)",
+  "verdict": "pro",
+  "avis": "Premier avis non : double calcul et mémoire manquaient ; ajoutés, avec arrêt du serveur, délai du ping, en-tête des octets et suivi du secours. Second avis pro, sans grave ; repris : échéance du calcul partagé, limite du plafond mémoire écrite, coupure et 504 traités comme réponses illisibles."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots recalcul-base et mesure-compta-1 : le premier est en ligne, le second est dans la recette, base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "scripts/serveur-secours.mjs et compta/preuves/classement-base.mjs : changés par ce fil seulement ; le compteur de charger.mjs, du fil des robots, n'est pas touché ; api/_compta_journal_lmnp.js : une seule ligne d'entrée, fusion à refaire juste avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Aucune clé ni donnée nécessaire, modules d'essai inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Mesuré avant le code : mémoire du groupe 125 Mo avec le fil à part contre 120 sans, attente 0,19 s contre 11,6 s, sur un calcul d'essai et les vrais modules chargés. Pas mesuré : la mémoire sur les vraies données ; le plafond du fil porte sur les objets JavaScript, pas sur les tampons, donc les 512 Mo ne sont pas garantis par lui : dépassement = l'hébergeur relance et le robot redemande. À contrôler au premier passage. Le passage complet (classement.mjs) n'est pas changé : il ne passe pas par le secours"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, puis mise à jour du secours"
+  }
+ }
+}

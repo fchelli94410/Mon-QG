@@ -853,6 +853,7 @@
   "robots/virements_internes.mjs": "ancien-robot",
   "scripts/audit-collecte.mjs": "outil-recette",
   "scripts/cadence.mjs": "outil-recette",
+  "scripts/calcul-a-part.mjs": "outil-main",
   "scripts/cles-vapid.mjs": "outil-main",
   "scripts/comparer-fonctions.mjs": "outil-recette",
   "scripts/comparer-voies.mjs": "outil-recette",

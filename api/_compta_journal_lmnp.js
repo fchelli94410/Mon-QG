@@ -173,7 +173,17 @@ function comptesControles(j, cfg) {
  *   modules?: { ecrituresFinAnnee?: any, journalLmnp?: any, comparerFec?: any, ecrituresPlateformes?: any, ecrituresAutreProfil?: any, ecrituresGerants?: any, ecrituresConciergerie?: any, ecrituresTvaCommissions?: any } }} [d] modules : remplacés par les tests seulement
  * @returns {Promise<any>}
  */
-export async function rangerJournalLmnp(an, d = {}) {
+export async function rangerJournalLmnp(an, d) {
+  if (d) return calculer(an, d);
+  // lot calcul-a-part : robot qui redemande après une réponse perdue = le calcul déjà en route, jamais deux à la fois. Le serveur répond 504 à 300 s et le robot
+  // redemande jusqu'à 90 s après : il doit encore rejoindre le premier. Au-delà de 600 s, suspendu = plus attendu
+  const deja = enCours.get(an); if (deja && Date.now() - deja.le < 600e3) return deja.p;
+  const c = { le: Date.now(), p: calculer(an, {}) }; enCours.set(an, c);
+  try { return await c.p; } finally { if (enCours.get(an) === c) enCours.delete(an); }
+}
+/** @type {Map<number, { le: number, p: Promise<any> }>} */ const enCours = new Map();
+/** @param {number} an @param {any} d */
+async function calculer(an, d) {
   try { return await ranger(an, d); } catch { return { ok: false, code: 'lecture-ratee' }; }
 }
 
