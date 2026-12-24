@@ -2,13 +2,13 @@
  "lot": "A77n3",
  "objet": "Journal LMNP : liste fermée des journaux, écritures des intermédiaires au journal PG",
  "auteur": "fil Claude « Refaire l'appli compta de zéro »",
- "relecteur": "agent a451dc3e806c7c125 (neuf, pro)",
+ "relecteur": "agent a451dc3e806c7c125 (neuf, pro) ; fusion de la recette : agent a0fbce1c52313b062 (neuf, pro)",
  "verdict": "pro",
  "graves": 0,
  "base": "21c0e663c60568039738aa4bb0e726a477accbf0",
- "relu": "a8fac3f6646bb367b3b3bb3eaa29408c59bff3d0",
+ "relu": "63335d55d7e3ecb51e62552231c58ce1bf0ff919",
  "rapport": "docs/lots/LOT-A77n3-relecture.md",
- "rapport_sha256": "85ae81cfa038425556139b7c7a08979084b4d3fb123668c7d283da5eeae66dd8",
+ "rapport_sha256": "dd70332b56930bfc48e61acfc7f26377fe540c6682509a55b093961adfe2be1e",
  "regles_comptables": "aucune : le lot range les écritures déjà calculées dans des journaux nommés ; aucun montant, compte ni statut ne change",
  "refus": [],
  "fin": {
@@ -36,7 +36,7 @@
    {
     "demande": "Versions montées (chaque sortie change), au-dessus de main 7d43366d (fusionné dans la branche avant tout code : A77-b11 y a pris base-28 et un lot TVA journal-plateformes-6) : journal-plateformes-7, journal-autre-profil-4, journal-gerants-7, journal-conciergerie-4, journal-lmnp-13, journal-lmnp-base-29 ; CONFIG_PLATEFORMES, CONFIG_AUTRE_PROFIL, CONFIG_GERANTS et CONFIG_CONCIERGERIE finissent par le code et le libellé du journal PG.",
     "fait": true,
-    "preuve": "versions montées au-dessus de la recette (journal-plateformes-7, journal-autre-profil-4, journal-gerants-7, journal-conciergerie-4, journal-lmnp-13, journal-lmnp-base-29) ; PG en fin des quatre CONFIG_* (tests/compta-lotA77n.test.js « versions montées »)"
+    "preuve": "versions montées : journal-plateformes-8, journal-autre-profil-4, journal-gerants-7, journal-conciergerie-4, journal-lmnp-13, journal-lmnp-base-30 ; écart à la demande (plateformes-7, base-29) dû à la fusion de la recette 52f36047 (commit a61fb579) : ouverture-lmnp-1 y a pris base-29 et A77rb plateformes-7, chaque version reste au-dessus de celle de la recette ; fusion relue « pro » (agent a0fbce1c52313b062) ; PG en fin des quatre CONFIG_* (tests/compta-lotA77n.test.js « versions montées »)"
    }
   ],
   "cas": [
@@ -88,7 +88,7 @@
    {
     "cas": "Plateforme : un séjour avec sa commission, daté en cours d'année.",
     "fait": true,
-    "preuve": "tests/compta-lotA77n.test.js « plateforme : un séjour… » : journal PG, libellé « Plateformes et gérants » ; version journal-plateformes-7 et empreinte CONFIG_PLATEFORMES avec PG (test des versions)."
+    "preuve": "tests/compta-lotA77n.test.js « plateforme : un séjour… » : journal PG, libellé « Plateformes et gérants » ; version journal-plateformes-8 et empreinte CONFIG_PLATEFORMES avec PG (test des versions)."
    },
    {
     "cas": "Plateforme : loyer d'un séjour daté du 31/12.",
@@ -198,7 +198,7 @@
    {
     "cas": "Écran « sans justificatif » entre la mise en ligne et le passage du robot.",
     "fait": true,
-    "preuve": "VERSION_BRANCHEMENT et VERSIONS changent (journal-lmnp-base-29) : l'écran sans justificatif compare les versions et dit « a-recalculer » (tests sans-justificatif-3, -4, -ecran verts)."
+    "preuve": "VERSION_BRANCHEMENT et VERSIONS changent (journal-lmnp-base-30) : l'écran sans justificatif compare les versions et dit « a-recalculer » (tests sans-justificatif-3, -4, -ecran verts)."
    },
    {
     "cas": "Vraies données 2025 : les écritures d'intermédiaires (plateformes, gérants, lots des gérants, conciergerie, autre profil, reçus PayPal) aujourd'hui au journal OD.",
@@ -266,7 +266,7 @@
    "service_sature": "Sans objet : calcul pur sur les entrées déjà lues ; branchement inchangé (tests/compta-lotA77n-branchement.test.js)",
    "donnee_absente": "tests/compta-lotA77n.test.js « cfg sans ouverture, passage, carte ou prêts » et « journaux de banque absents » : erreur de configuration ; année sans écriture d'intermédiaire : aucun journal PG"
   },
-  "tests": "TZ=Europe/Paris node --test (suite voisine compta-*, sans-justificatif*, forme-journaux, inventaire*, regles-*) : 3067 réussis, 3 échecs connus de tests/compta-a-valider.test.js (PDF.js absent de l'environnement, hors lot) ; tests ciblés du relecteur 570/0",
+  "tests": "TZ=Europe/Paris node --test (suite voisine compta-*, sans-justificatif*, forme-journaux, inventaire*, regles-*) : 3093 réussis après fusion de la recette ; échecs : 3 connus de tests/compta-a-valider.test.js (PDF.js absent de l'environnement) et inventaire (compta/faits/lettrage-dates.js d'un autre lot, absent sur la recette elle-même) ; relecteur de la fusion 599/0",
   "retour_arriere": "git revert du lot : écritures des intermédiaires de nouveau au journal OD, plus de refus « journal hors liste » ; journal recalculé au passage suivant",
   "controle_en_ligne": "Après le passage LMNP 2025 suivant, lecture seule de base-journal-lmnp:2025 : version journal-lmnp-13 ; écritures des intermédiaires au journal PG avec leur libellé ; aucune écriture refusée « journal hors liste » ; mêmes débits et crédits par compte, mêmes statuts et raisons que la référence journal-lmnp-12 / base-28 relevée le 24/12 avant l envoi (seuls journal et journalLib changent) ; FEC de contrôle : même comparaison au cabinet"
  }
