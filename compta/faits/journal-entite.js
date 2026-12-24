@@ -406,16 +406,21 @@ export function controlerBanqueCabinet(j, bc, cfg, statuts, fecRange, ouv = []) 
  * @param {any} N @param {any[]} lignes @param {any} not @param {number} an @param {any[]} od @param {any[]} statuts @param {any[]} fecN1
  */
 function notaire(N, lignes, not, an, od, statuts, fecN1) {
-  const comptes = [N.compte, ...(Array.isArray(N.natures) ? N.natures.map((/** @type {any} */ x) => x && x.compte) : []), N.correction].filter(Boolean).map(String);
+  const comptes = [N.compte, ...(Array.isArray(N.natures) ? N.natures.map((/** @type {any} */ x) => x && x.compte) : []), N.correction, N.compte_cabinet].filter(Boolean).map(String);
   const nl = lignes.filter((l) => l.regle === N.regle);
   const rel = not && Array.isArray(not.releves) ? not.releves : [];
   if (not && not.a_prouver && not.a_prouver.length) statuts.push({ quoi: 'relevé du notaire', statut: 'a-prouver', raison: not.a_prouver.join(' ; '), comptes });
   if (!rel.length) { if (nl.length) statuts.push({ quoi: 'notaire', statut: 'a-prouver', raison: 'relevé de compte du notaire non lu', comptes }); return; }
   const RR = new RegExp(N.recu, 'i'), RS = new RegExp(N.restitution, 'i');
-  // lot chelsy-notaire-v4 : une ligne imprimée dans deux relevés qui se recouvrent (même date, libellé, débit, crédit) = une ligne
-  /** @type {Map<string, any>} */ const uniques = new Map();
-  for (const x of rel.flatMap((/** @type {any} */ r) => r.lignes)) { const k = `${x.date}|${x.libelle}|${x.debit}|${x.credit}`; if (!uniques.has(k)) uniques.set(k, x); }
-  /** @type {any[]} */ const toutes = [...uniques.values()];
+  // lot chelsy-notaire-v4 : une ligne imprimée dans deux relevés qui se recouvrent (même date, libellé, débit, crédit) = une ligne ;
+  // deux lignes identiques d'un même relevé restent deux lignes (on garde, pour chaque ligne, le plus grand nombre vu dans un relevé)
+  /** @type {Map<string, any[]>} */ const uniques = new Map();
+  for (const r of rel) {
+    /** @type {Map<string, any[]>} */ const ici = new Map();
+    for (const x of r.lignes) { const k = `${x.date}|${x.libelle}|${x.debit}|${x.credit}`; ici.set(k, [...(ici.get(k) || []), x]); }
+    for (const [k, l] of ici) if (l.length > (uniques.get(k) || []).length) uniques.set(k, l);
+  }
+  /** @type {any[]} */ const toutes = [...uniques.values()].flat();
   /** @type {Set<string>} */ const prises = new Set();
   /** @type {any[]} */ const recus = [];
   /** @type {string[]} */ const libres = [];
@@ -477,8 +482,11 @@ function fraisNotaire(N, rel, toutes, recus, prises, fecN1, an, od, statuts, com
   if (ant.length) {
     if (!fecN1 || !fecN1.length) return pas('frais antérieurs à l\'exercice : FEC de l\'exercice précédent non rangé');
     const montants = new Set(tiers.map((x) => x.credit));
+    // frais déjà passés sous un autre libellé : débit d'un compte de charge ou d'immobilisation du montant d'un frais antérieur ou de leur somme
+    const frais1 = new Set([...ant.map((x) => x.debit), sAnt]);
     const vu = fecN1.find((f) => String(f.compte_fec) === String(N.compte) || RF.test(String(f.libelle_imprime || ''))
-      || (String(f.compte_fec) === String(N.compte_associe) && f.champs && (montants.has(f.champs.credit) || montants.has(f.champs.debit))));
+      || (String(f.compte_fec) === String(N.compte_associe) && f.champs && (montants.has(f.champs.credit) || montants.has(f.champs.debit)))
+      || (/^[26]/.test(String(f.compte_fec)) && f.champs && frais1.has(f.champs.debit)));
     if (vu) return pas('frais antérieurs à l\'exercice peut-être déjà comptés au FEC de l\'exercice précédent');
   }
   /** @type {any[]} */ const courants = [];
@@ -811,7 +819,14 @@ export function comparer(j, gl, cfg, aProuver = new Set(), /** @type {any} */ op
     const k = causes[g];
     const odSolde = k && k.od ? j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith(k.od)).reduce((t, /** @type {any} */ x) => t + x.lignes.filter((/** @type {any} */ y) => a.appli.includes(y.compte)).reduce((u, /** @type {any} */ y) => u + y.debit - y.credit, 0), 0) : null;
     const odProuve = !!k && !!k.od && j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith(k.od)).every((/** @type {any} */ x) => x.lignes.every((/** @type {any} */ y) => y.statut === 'prouve'));
-    const kOk = !!k && (k.od ? odProuve && odSolde !== 0 && a.solde - c.solde === odSolde : true);
+    // lot chelsy-notaire-v4 : conditions en plus d'une cause (toutes celles écrites doivent tenir) : si_od = une OD de l'appli dont la
+    // source commence par ce texte existe ; gl_nul = solde du grand livre nul ; plafond_od = écart de solde au plus égal aux débits des
+    // comptes 6 de ces OD ; prouve_comptes = seules les lignes des comptes de l'appli de ce compte doivent être prouvées (od)
+    const odsDe = (/** @type {string} */ p) => j.ecritures.filter((/** @type {any} */ x) => String(x.source).startsWith(p));
+    const condOk = !!k && (!k.si_od || odsDe(k.si_od).length > 0) && (!k.gl_nul || c.solde === 0)
+      && (!k.plafond_od || Math.abs(a.solde - c.solde) <= odsDe(k.plafond_od).reduce((t, /** @type {any} */ x) => t + x.lignes.filter((/** @type {any} */ y) => /^6/.test(String(y.compte))).reduce((u, /** @type {any} */ y) => u + y.debit, 0), 0));
+    const odProuveIci = !!k && !!k.od && odsDe(k.od).every((/** @type {any} */ x) => x.lignes.filter((/** @type {any} */ y) => a.appli.includes(y.compte)).every((/** @type {any} */ y) => y.statut === 'prouve'));
+    const kOk = condOk && (k.od ? (k.prouve_comptes ? odProuveIci : odProuve) && odSolde !== 0 && a.solde - c.solde === odSolde : true);
     const ap = a.statut === 'a-prouver' || aProuver.has(g) || a.appli.some((x) => aProuver.has(x.split('/')[0]));
     // solde égal, mouvements différents (le cabinet extourne puis repasse, l'appli solde directement) : règle fixe « solde-egal »,
     // seulement pour un compte prouvé ; la liasse ne reprend que les soldes

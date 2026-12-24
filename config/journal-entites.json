@@ -197,6 +197,7 @@
           "transfert": "^Transfert du folio\\b",
           "pour_compte": "\\(CPTE DE STE CHELSY INVEST\\)",
           "compte_associe": "455100",
+          "compte_cabinet": "635400",
           "correction": "678000",
           "libelle_fec": "\\bnotaire|\\bPUV\\b|\\bCSI\\b|\\bINFOGREFFE\\b"
         }
@@ -210,12 +211,12 @@
         "655000": "661000"
       },
       "causes": {
-        "635400": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400" },
+        "635400": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "si_od": "notaire-frais", "plafond_od": "notaire-" },
         "635800": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
         "622700": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
         "622600": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400", "od": "notaire-frais" },
-        "678000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; frais imputés avant l'exercice, oubliés au FEC N-1 : correction d'erreur" },
-        "467000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; dette envers le notaire au 31/12 = solde imprimé de son dernier relevé" },
+        "678000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; frais imputés avant l'exercice, oubliés au FEC N-1 : correction d'erreur", "od": "notaire-correction", "prouve_comptes": true },
+        "467000": { "cause": "explique", "article": "frais du notaire passés par nature et par exercice (lot chelsy-notaire-v4, règle refaire-zero/chelsy/notaire-v4.md : PCG 122-6 ; BOI-BIC-BASE-20-10 § 200, 210) ; le cabinet a passé la provision versée en bloc en 635400 ; dette envers le notaire au 31/12 = solde imprimé de son dernier relevé", "si_od": "notaire-", "gl_nul": true },
         "518000": {
           "cause": "explique",
           "article": "BOI-BIC-BASE-20-10 § 140 (produits à recevoir rattachés à l'exercice) : part de l'exercice des intérêts du compte rémunéré payés en N+1, non courue par le cabinet",

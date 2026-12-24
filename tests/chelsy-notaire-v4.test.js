@@ -174,3 +174,38 @@ test('cas 19 : borne de l\'impôt : réintégration du notaire ajoutée ; compte
   assert.equal(r2.borne, null);
   assert.match(String(r2.raison), new RegExp(N.compte_associe));
 });
+
+test('cas 10 : comparaison au grand livre : causes du notaire seulement avec ses OD, dans leurs limites', async () => {
+  const { comparer } = await import('../compta/faits/journal-entite.js');
+  const gl = (/** @type {Record<string, number>} */ t) => ({ totaux: Object.fromEntries(Object.entries(t).map(([c, v]) => [c, { debit: v > 0 ? v : 0, credit: v < 0 ? -v : 0, solde: v }])) });
+  const r = run(jeuNot([R]));
+  const appli = Object.fromEntries(Object.entries(r.journal.balance).map(([c, v]) => [c, /** @type {any} */ (v).solde]));
+  const cab = { ...appli, '635400': 20000 }; // inventé : le cabinet passe la provision en charge…
+  for (const c of [N6('CSI'), N6('INFOGREFFE'), N6('HONO'), String(N.correction), String(N.compte), String(N.compte_associe)]) delete cab[c]; // …et rien d'autre
+  const x = comparer(r.journal, gl(cab), CONF);
+  const cause = (/** @type {string} */ c) => (x.lignes.find((/** @type {any} */ l) => l.gl === c) || {}).cause;
+  assert.equal(cause('635400'), 'explique');
+  assert.equal(cause(String(N.correction)), 'explique');
+  assert.equal(cause(N6('INFOGREFFE')), 'explique');
+  assert.equal(cause(String(N.compte)), 'explique');
+  // montant du cabinet au-dessus des frais lus : pas de cause
+  assert.equal((comparer(r.journal, gl({ ...cab, '635400': 999999 }), CONF).lignes.find((/** @type {any} */ l) => l.gl === '635400') || {}).cause, null); // inventé
+  // aucune OD du notaire (frais à prouver) : aucune cause « explique » pour ses comptes, 635400 « à prouver »
+  const s = run(jeuNot([R]), []);
+  assert.ok(sansOd(s));
+  const y = comparer(s.journal, gl({ '635400': 20000, [String(N.correction)]: 5, [String(N.compte)]: -300 }), CONF, new Set(s.statuts.filter((/** @type {any} */ z) => z.statut !== 'prouve').flatMap((/** @type {any} */ z) => z.comptes || []))); // inventé
+  for (const c of ['635400', String(N.correction), String(N.compte)]) assert.notEqual((y.lignes.find((/** @type {any} */ l) => l.gl === c) || {}).cause, 'explique', c);
+  assert.equal((y.lignes.find((/** @type {any} */ l) => l.gl === '635400') || {}).cause, 'a-prouver');
+});
+
+test('M1 : frais antérieurs déjà passés au FEC N-1 sous un autre libellé (même montant, compte 6 ou 2) : pas de correction', () => {
+  pasDe(run(jeuNot([R]), [...FEC, { compte_fec: '622700', date: '2028-12-31', libelle_imprime: 'Frais d acte', journal_fec: 'OD', champs: { debit: 41000, credit: 0 } }]), /déjà comptés/); // inventé
+  pasDe(run(jeuNot([R]), [...FEC, { compte_fec: '211000', date: '2028-12-31', libelle_imprime: 'Promesse', journal_fec: 'OD', champs: { debit: 41500, credit: 0 } }]), /déjà comptés/); // inventé
+});
+
+test('F : deux lignes identiques d\'un même relevé restent deux lignes', () => {
+  const dbl = releve('20/03/2029', [...TOUT, L.greffe], '1 511,00', '1 500,00', '11,00', '0,00'); // inventé
+  const r = run(jeuNot([dbl]));
+  assert.equal(st(r).statut, 'prouve');
+  assert.equal(ods(r, 'notaire-frais')[0].lignes.find((/** @type {any} */ y) => y.compte === N6('INFOGREFFE')).debit, 1600); // inventé
+});
