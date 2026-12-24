@@ -1,0 +1,120 @@
+{
+ "lot": "A77rb",
+ "objet": "Régularisations qu'Abritel paie ou retient pour un séjour fini avant l'exercice précédent : écrites, à prouver",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agent indépendant ae4092c405487d444",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "fda6beb92c4f7c423b22dc7e0f534c8d1c0336f1",
+ "relu": "4e359654c42b5de937d9e9da68710a044db40736",
+ "rapport": "docs/lots/LOT-A77rb-relecture.md",
+ "rapport_sha256": "4bebc3a7c0e1898e5d47fbcae754017e8405d5245bdc5150ef049330d07f3bf6",
+ "regles_comptables": [
+  "lmnp-regularisation-sejour-ancien"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77 : écrire les régularisations qu'Abritel paie ou retient dans l'exercice pour des séjours finis avant l'exercice précédent, au lieu de les écarter ; ce qui n'est pas sûr reste écarté ou « à prouver », avec sa raison",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « somme reprise pour un séjour ancien : loyer au débit, 467 au crédit, à la date de paiement ; à prouver avec sa raison » ; tests/compta-lotA77rb.test.js, test « somme versée pour un séjour ancien : net au 467, commission au 622, loyer brut au crédit ; commission rendue : sens inverse, rien de compensé » ; tests/compta-lotA77rb.test.js, test « séjour fini dans l'exercice précédent : jamais écrit, positif ou négatif ; bornes du 1er janvier et du 2 janvier » ; tests/compta-lotA77rb.test.js, test « à-nouveaux avec un solde de tiers, ou non lus : ligne écartée avec sa raison ; compte soldé ou autre compte : écrite »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Somme reprise (montant négatif, sans commission) dans l'exercice, séjour fini plusieurs exercices avant, rien à l'ouverture",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « somme reprise pour un séjour ancien : loyer au débit, 467 au crédit, à la date de paiement ; à prouver avec sa raison »"
+   },
+   {
+    "cas": "Somme versée (positive, avec commission) dans l'exercice, séjour fini avant l'exercice précédent",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « somme versée pour un séjour ancien : net au 467, commission au 622, loyer brut au crédit ; commission rendue : sens inverse, rien de compensé »"
+   },
+   {
+    "cas": "Une somme reprise et une somme versée le même jour, dans le même versement qu'un séjour de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « reprise et versement le même jour avec un séjour de l'exercice : trois écritures ; le 467 est soldé par le crédit et se lettre ; preuve du séjour inchangée ; payée en banque, la régularisation reste à prouver »"
+   },
+   {
+    "cas": "Séjour fini dans l'exercice précédent, somme positive ou négative",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « séjour fini dans l'exercice précédent : jamais écrit, positif ou négatif ; bornes du 1er janvier et du 2 janvier »"
+   },
+   {
+    "cas": "Bornes : départ le 1er janvier de l'exercice, le 2 janvier précédent, le 1er janvier précédent",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « séjour fini dans l'exercice précédent : jamais écrit, positif ou négatif ; bornes du 1er janvier et du 2 janvier »"
+   },
+   {
+    "cas": "Solde à l'ouverture sur un compte 411, 418, 419, 467 ou 468, même d'un autre intermédiaire",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « à-nouveaux avec un solde de tiers, ou non lus : ligne écartée avec sa raison ; compte soldé ou autre compte : écrite »"
+   },
+   {
+    "cas": "À-nouveaux absents ou non lus",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « à-nouveaux avec un solde de tiers, ou non lus : ligne écartée avec sa raison ; compte soldé ou autre compte : écrite »"
+   },
+   {
+    "cas": "Dates absentes ou illisibles, arrivée après le départ, ou dates contradictoires dans le jeu « nuits »",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « dates absentes, illisibles, à l'envers ou contradictoires : jamais une régularisation »"
+   },
+   {
+    "cas": "Séjour qui commence avant l'exercice et finit dedans",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « séjour à cheval et séjour de l'exercice : règles inchangées »"
+   },
+   {
+    "cas": "Somme reprise avec commission rendue (brut et frais négatifs)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « somme versée pour un séjour ancien : net au 467, commission au 622, loyer brut au crédit ; commission rendue : sens inverse, rien de compensé »"
+   },
+   {
+    "cas": "Raisons et totaux d'une régularisation",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « raisons et totaux : pas de brut à cheval, famille incomplète ; doutes du paiement et de la taxe gardés »"
+   },
+   {
+    "cas": "Régularisation dont le versement est payé en banque au centime",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « reprise et versement le même jour avec un séjour de l'exercice : trois écritures ; le 467 est soldé par le crédit et se lettre ; preuve du séjour inchangée ; payée en banque, la régularisation reste à prouver »"
+   },
+   {
+    "cas": "Autre refus déjà connu sur la ligne (montant illisible, brut moins frais différent du paiement, bien sans compte de loyer, fait en double)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « les refus déjà connus l'emportent ; fait illisible : écartée, jamais une exception »"
+   },
+   {
+    "cas": "Même réservation reprise puis reversée, deux lignes",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « même réservation reprise puis reversée : une écriture et une source par ligne »"
+   },
+   {
+    "cas": "Airbnb ou Booking, séjour d'un exercice d'avant",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « Airbnb, séjour ancien : toujours écarté »"
+   },
+   {
+    "cas": "Lettrage provisoire et somme due d'Abritel",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « reprise et versement le même jour avec un séjour de l'exercice : trois écritures ; le 467 est soldé par le crédit et se lettre ; preuve du séjour inchangée ; payée en banque, la régularisation reste à prouver »"
+   },
+   {
+    "cas": "Autre exercice, autre personne",
+    "fait": true,
+    "preuve": "tests/compta-lotA77rb.test.js, test « autre exercice, autre personne : année et comptes de l'entrée »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77rb.test.js, test « les refus déjà connus l'emportent ; fait illisible : écartée, jamais une exception »",
+   "service_sature": "aucune lecture ajoutée ; base muette couverte par les essais existants du branchement (tests/compta-lotA77d.test.js)",
+   "donnee_absente": "tests/compta-lotA77rb.test.js, test « à-nouveaux avec un solde de tiers, ou non lus : ligne écartée avec sa raison ; compte soldé ou autre compte : écrite »"
+  },
+  "tests": "suite entière en quatre parts : environ 9 400 essais réussis, 1 échec (un essai ancien dont l'exemple devait changer d'année), corrigé puis environ 600 essais comptables relancés : 0 échec ; types, style et syntaxe : 0 erreur",
+  "retour_arriere": "git revert du lot puis recalcul du journal : rien d'autre n'est rangé",
+  "controle_en_ligne": "Après la mise en ligne et le prochain recalcul du journal (non lancé par ce lot), lecture seule : deux écritures de plus, à prouver ; compte 467 d'Abritel à zéro ; autres écritures inchangées"
+ }
+}
