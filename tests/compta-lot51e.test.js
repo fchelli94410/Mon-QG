@@ -17,6 +17,20 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-grand-livre': {
+    essais: [
+      'aucune ligne d\'une écriture ne manque au grand livre',
+      'les à-nouveaux passent avant l\'ouverture d\'un compte suivi du même jour',
+      'les lignes d\'un compte suivent la date avant le numéro',
+      'le même jour, les lignes suivent le numéro d\'écriture, quel que soit l\'ordre reçu',
+      'le solde est celui après la ligne, débit moins crédit',
+      'un centime de crédit en trop à la balance : grand livre refusé',
+      'la raison écrite au journal est rendue sur la ligne',
+      'le statut rendu est celui du journal : brouillon'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-journal-passage': {
     essais: [
       'chaque ligne de banque est écrite au 512 de son propre compte',

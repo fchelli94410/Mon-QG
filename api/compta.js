@@ -49,6 +49,7 @@
 //   POST ?op=recherchepapier           lot SJ-2b : résultat final de la recherche des papiers (api/_compta_recherche.js), schéma fermé
 // Aucune réponse ne contient de montant hors des ops pdf/journal/lignes/piece/piecebien/fec/mailpj/cacherobot (lire) (lues seulement par le robot, jamais imprimées).
 import { vientDeGithub } from './_direct.js';
+import { avecMesure } from './_octets.js';
 
 /** @param {any} res @param {number} status @param {any} body */
 function send(res, status, body) {
@@ -71,8 +72,11 @@ function chargeUtile(/** @type {any} */ req) {
   try { const p = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').split('.')[1]; return JSON.parse(Buffer.from(p.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch { return {}; }
 }
 
+/** lot mesure-compta-1 : la réponse dit au robot les octets que la base a envoyés pour elle (en-tête x-qg-base-octets) */
+export default avecMesure(repondre, () => process.env.SUPABASE_URL);
+
 /** @param {any} req @param {any} res */
-export default async function handler(req, res) {
+async function repondre(req, res) {
   if (!(await vientDeGithub(req))) return send(res, 401, { ok: false, erreur: 'réservé au robot du dépôt (main)' });
   const u = new URL(req.url, 'http://x').searchParams, op = u.get('op');
   const j = await import('./_compta_journal.js');
