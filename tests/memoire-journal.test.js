@@ -70,6 +70,7 @@ globalThis.fetch = async (u, o) => {
   if (op === 'pdf') { const f = tous.find((x) => x.id === q.get('id')); return rep(f.refuse ? { ok: false, erreur: 'OneDrive 404' } : q.get('lien') !== '1' ? { ok: true, fichier: f.dossier + '/' + f.nom, pdf: Buffer.from(f.octets).toString('base64') } : { ok: true, nom: f.nom, fichier: f.dossier + '/' + f.nom, lien: 'https://inventes.sharepoint.com/' + f.id, taille: Buffer.byteLength(f.recu ?? f.octets), quickXor: null }); }
   if (op === 'journal') return rep(w.base[q.get('empreinte')] || { ok: true, releve: null, lignes: [] });
   if (op === 'relevefaits') { appendFileSync(process.env.TRACE + '.faits', String(o.body) + '\\n'); return rep({ ok: true, aLire: [], ecrites: 0, deja: true, aProuver: 0, docsSansFait: 0, complet: true }); }
+  if (op === 'charger') { appendFileSync(process.env.TRACE + '.charge', String(o.body) + '\\n'); return rep({ ok: true, deja: true }); }
   if (op === 'etat') return rep({ ok: true, tables: true, releves: 13, lignes: 26, attendu: 26, sansReleve: 0 });
   return rep({ ok: false, erreur: 'op inconnue' });
 };`;
@@ -87,15 +88,16 @@ function poste() {
   mkdirSync(bin); writeFileSync(join(d, 'reseau.mjs'), RESEAU);
   for (const [n, t] of Object.entries(OUTILS)) { writeFileSync(join(bin, n), t); chmodSync(join(bin, n), 0o755); }
   let n = 0;
-  /** un passage du vrai robot @param {ReturnType<typeof monde>} w @param {Record<string, string>} [env] */
-  const passer = (w, env = {}) => new Promise((/** @type {(x: { code: number, sortie: string, memoire: string[], verdict: string, pris: string[], ocr: number, ops: string[], faits: any, gardee: boolean }) => void} */ ok) => {
+  /** un passage du vrai robot @param {ReturnType<typeof monde>} w @param {Record<string, string>} [env] @param {string[]} [suite] arguments de plus */
+  const passer = (w, env = {}, suite = []) => new Promise((/** @type {(x: { code: number, sortie: string, memoire: string[], verdict: string, pris: string[], ocr: number, ops: string[], faits: any, charge: string, gardee: boolean }) => void} */ ok) => {
     const p = join(d, String(++n)), liste = { annee: w.annee.map(annoncer), suivante: w.suivante.map(annoncer), copies: w.copies.map(annoncer) };
     writeFileSync(`${p}.json`, JSON.stringify({ ...w, liste })); writeFileSync(`${p}.t`, ''); writeFileSync(`${p}.out`, '');
-    execFile(process.execPath, ['--import', pathToFileURL(join(d, 'reseau.mjs')).href, 'compta/preuves/charger.mjs', '--an=2025'], { cwd: RACINE, env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, GITHUB_ACTIONS: '', VOIE_FICHIERS: '', COMPARER_FICHIERS: '', MONQG_URL: 'https://appli.exemple', MONDE: `${p}.json`, TRACE: `${p}.t`, GITHUB_OUTPUT: `${p}.out`,
+    execFile(process.execPath, ['--import', pathToFileURL(join(d, 'reseau.mjs')).href, 'compta/preuves/charger.mjs', '--an=2025', ...suite], { cwd: RACINE, env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, GITHUB_ACTIONS: '', VOIE_FICHIERS: '', COMPARER_FICHIERS: '', MONQG_URL: 'https://appli.exemple', MONDE: `${p}.json`, TRACE: `${p}.t`, GITHUB_OUTPUT: `${p}.out`,
       MEMOIRE_JOURNAL: memoire, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://jeton.exemple/?x=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'x', ...env } }, (e, sortie, err) => {
       const ops = readFileSync(`${p}.t`, 'utf8').trim().split('\n'), lignes = sortie.split('\n');
       const compte = (/** @type {string} */ l) => /^mémoire sur place|^fichiers pris sur OneDrive|transfert par l’appli/.test(l);
       ok({ code: e ? Number(e.code) : 0, sortie: sortie + err, memoire: lignes.filter((l) => /^mémoire/.test(l)), verdict: lignes.filter((l) => !compte(l)).join('\n').replace(/ocr-releve-\w+/g, 'ocr'), pris: ops.filter((o) => o.startsWith('pdf ')).map((o) => o.slice(4)), ocr: ops.filter((o) => o === 'ocr').length, ops,
+        charge: existsSync(`${p}.t.charge`) ? readFileSync(`${p}.t.charge`, 'utf8') : '',
         faits: existsSync(`${p}.t.faits`) ? JSON.parse(readFileSync(`${p}.t.faits`, 'utf8').split('\n')[0]) : null, gardee: readFileSync(`${p}.out`, 'utf8') === 'memoire=oui\n' });
     });
   });
@@ -144,6 +146,12 @@ test('nouveau relevé : lui seul est pris ; base changée : écart redit ; relev
   const faux = structuredClone(w); faux.annee[6].octets = faux.annee[6].octets.replace('nouveau solde           +100,00', 'nouveau solde           +101,00');
   const f1 = await p.passer(faux), f2 = await p.passer(faux);
   assert.deepEqual([f1.pris, f2.pris, f1.code, f2.code], [['R7'], [], 1, 1]); assert.equal(f2.verdict, f1.verdict);
+}));
+
+test('chargement demandé : la même lecture part à l’appli, avec ou sans mémoire', () => avecPoste(async (p, w) => {
+  await p.passer(w);
+  const sans = await p.passer(w, { MEMOIRE_JOURNAL: '' }, ['--charger']), avec = await p.passer(w, {}, ['--charger']);
+  assert.equal(sans.charge.trim().split('\n').length, 14); assert.equal(avec.charge, sans.charge); assert.deepEqual([avec.pris, avec.code], [[], 0]); assert.equal(avec.verdict, sans.verdict);
 }));
 
 test('jamais gardé : sans empreinte, taille ou chemin annoncé, octets autres que la liste, injoignable, scan illisible', () => avecPoste(async (p, w) => {
