@@ -14,7 +14,7 @@ export const ATTENTE_MS = 10 * 60e3, essaisPages = 3;
 /** Pages regardées et réponses admises : les routes privées répondent « connexion demandée ». @type {[string, number[]][]} */
 export const PAGES = [['/', [200]], ['/jour.js', [200]], ['/jour.css', [200]], ['/manifest.webmanifest', [200]], ['/api/home?op=lmnp', [200, 401, 403]], ['/api/mcp', [200, 401, 405, 406]]];
 /** Fichier qui change l'appli de secours : comme pour Vercel, plus son propre serveur. @param {string} f */
-export const effetSecours = (f) => f === 'scripts/serveur-secours.mjs' || !sansEffet(f);
+export const effetSecours = (f) => ['scripts/serveur-secours.mjs', 'scripts/calcul-a-part.mjs'].includes(f) || !sansEffet(f);
 
 /** @param {{ main: () => string, secours: () => string, contient: (a: string, b: string) => boolean, fichiers: (a: string, b: string) => string[],
  *   avancees: () => { timestamp: string }[], pousser: (sha: string) => void, maintenant: () => number, dormir: (ms: number) => Promise<void>, dire: (t: string) => void }} o
