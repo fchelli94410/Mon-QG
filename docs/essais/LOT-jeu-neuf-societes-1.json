@@ -1,0 +1,162 @@
+{
+ "lot": "jeu-neuf-societes-1",
+ "code": "062b6d5d270fe149522e3a9b7840ec14a87fac01",
+ "cas": [
+  {
+   "cas": "FCI ou Chelsy : une entrée de documents ou une plaquette N-1 vient d'être ajoutée aux réglages, aucun passage complet depuis (achats de FCI ; plaquette 2024 de Chelsy)",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce neuve » : achats de FCI et plaquette N-1 de Chelsy ; classement, TVA, inventaire, ouverture, journal, forme du FEC et liasse égaux à ceux des réglages sans la pièce. Vu aussi sur la vraie base, en lecture : aucune marque, aucun jeu, aucune citation des deux pièces, classement et journal 2025 présents."
+  },
+  {
+   "cas": "Même cas, passage relancé une 2e puis une 3e fois",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce neuve » : trois demandes, réserve redite, rien de nouveau écrit."
+  },
+  {
+   "cas": "Le passage complet arrive ensuite et range la pièce",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce neuve » : une fois rangée, plus de réserve, jour de rangement dit."
+  },
+  {
+   "cas": "La marque de fin existe mais son jeu a disparu de la base",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : marque sans jeu, refus, jeu nommé, rien écrit."
+  },
+  {
+   "cas": "Marque de fin et jeu disparus tous les deux, alors que le dernier classement, inventaire, journal ou liasse de la société cite ce jeu",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : citation au classement, au journal, à la liasse N-1, à l'ouverture ; « chaque autre jeu réglé » : refus. L'inventaire n'est pas lu : aucune pièce permise n'y est citée."
+  },
+  {
+   "cas": "Jeu absent et dernier classement ou dernier journal lui-même absent ou perdu",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : jamais de journal, classement perdu, journal perdu ; base sans aucun calcul (essai d'avant) : refus."
+  },
+  {
+   "cas": "Panne de la base pendant une de ces lectures",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : panne sur la recherche du jeu et sur une trace, erreur rendue, rien écrit."
+  },
+  {
+   "cas": "Relevés, FEC de N-1 ou grand livre jamais rangés",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « chaque autre jeu réglé » : relevés, FEC et grand livre refusés."
+  },
+  {
+   "cas": "Jeu présent, d'une autre version de lecteur ou d'un autre motif",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue », fin : une autre entrée d'une version ancienne, jeu-perime."
+  },
+  {
+   "cas": "Deux pièces neuves à la fois",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « deux pièces neuves » : deux réserves."
+  },
+  {
+   "cas": "Une pièce neuve et une pièce disparue ensemble",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « deux pièces neuves » : la disparue seule nommée."
+  },
+  {
+   "cas": "Le même jeu existe pour une autre année seulement",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : même nom, autre année : réserve."
+  },
+  {
+   "cas": "Nom d'un jeu qui commence comme un autre (documents-x et documents-x-achats ; ventes et ventes-bis)",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : nom plus long cité : réserve ; recherche avec le nom, l'année et le séparateur."
+  },
+  {
+   "cas": "Passage complet, avec OneDrive",
+   "conforme": true,
+   "resultat": "Aucun fichier du passage complet modifié ; ses essais toujours verts."
+  },
+  {
+   "cas": "Journal provisoire 2026",
+   "conforme": true,
+   "resultat": "api/_compta_societe_base.js › controlerProvisoire non modifié ; tests/provisoire-depuis-base.test.js vert."
+  },
+  {
+   "cas": "Appli de secours plus ancienne que le robot",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « refus au début » : code différent ou inconnu, refus avant toute lecture."
+  },
+  {
+   "cas": "Journal public du robot",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « robot : réserve dite » : noms de jeux et nombres seulement."
+  },
+  {
+   "cas": "Entrée de documents renommée ou remplacée dans les réglages : l'ancien nom est cité par le dernier classement, le nouveau n'a jamais été rangé",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : entrée renommée, refus."
+  },
+  {
+   "cas": "Entrée neuve qui peut retirer un résultat existant : même lecteur qu'une autre entrée de la société, même compte et même famille de lignes, ou entrée citée par une preuve d'inventaire ou d'intérêts des réglages",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « entrée neuve qui changerait un résultat » : même lecteur, même compte et même famille, trois formes de citation."
+  },
+  {
+   "cas": "Entrée neuve, seule de son lecteur, dont la famille de lignes n'avait aucune entrée sur ce compte",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « entrée neuve qui changerait un résultat » : famille seule sur son compte, réserve permise. Limite : la raison écrite des lignes n'est pas essayée sur un vrai cas, aucune entrée de ce genre n'est neuve."
+  },
+  {
+   "cas": "Marque de fin perdue, jeu encore en base",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : jeu sans marque, refus."
+  },
+  {
+   "cas": "Plaquette de l'année ou de l'année d'avant citée seulement par la liasse calculée (année ou année d'avant) ou par l'ouverture rangée",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : liasse calculée N-1 et ouverture lues ; plaquette de l'année toujours refusée (« deux pièces neuves »)."
+  },
+  {
+   "cas": "Marque et jeu effacés tous les deux, et dernier calcul refait depuis sans ce jeu (ou jeu jamais lu par un calcul)",
+   "conforme": true,
+   "resultat": "Limite écrite dans api/_compta_societe_base.js › trierAbsents et dans le plan."
+  },
+  {
+   "cas": "Entrée neuve lue par une option du journal : factures émises (ventes) ou contrats d'assurance (nature lue sur le document)",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « entrée neuve qui changerait un résultat » : factures émises et contrats d'assurance, refus."
+  },
+  {
+   "cas": "LMNP depuis la base : jeu jamais rangé (gérant, conciergerie, factures), déjà absent au dernier calcul",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, dernier essai : code « absent », pas de refus."
+  },
+  {
+   "cas": "LMNP depuis la base : marque de fin sans son jeu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, dernier essai : erreur, rien écrit."
+  },
+  {
+   "cas": "LMNP depuis la base : liste des relevés des plateformes changée",
+   "conforme": true,
+   "resultat": "tests/recalcul-base.test.js, essai de la taxe depuis la base : refus inchangé."
+  },
+  {
+   "cas": "Autre pièce neuve de la société : dépôt à terme, factures d'honoraires, notes, SCI, pièces juridiques, plaquette de l'année ; ou plaquette N-1 d'une société à inventaire réglé",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « deux pièces neuves » : dat, fac, not, sci, jur, plaquette de l'année, plaquette N-1 de FCI, toutes refusées."
+  },
+  {
+   "cas": "Liasse calculée ou ouverture rangée jamais calculées",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce neuve » : liasse N-1 et ouverture absentes, réserve ; « pièce disparue » : liasse N-1 perdue, refus."
+  },
+  {
+   "cas": "Marque présente, jeu vide ; ou classement d'une ancienne forme, sans la liste des entrées",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « pièce disparue » : jeu vide, ancienne forme du classement, refus."
+  },
+  {
+   "cas": "Code de sortie d'un passage avec réserve, tout le reste juste",
+   "conforme": true,
+   "resultat": "tests/societes-base.test.js, données inventées, « robot : réserve dite » : sortie 0, deux avertissements, rappel en dernière ligne."
+  }
+ ],
+ "limite": "Aucun passage sur la vraie base avant la mise en ligne ; contrôle prévu : un passage FCI 2025 et un Chelsy 2025 depuis la base sur le secours mis à jour."
+}
