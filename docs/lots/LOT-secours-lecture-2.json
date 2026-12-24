@@ -1,0 +1,182 @@
+{
+ "lot": "secours-lecture-2",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agent indépendant a30f97b46bfbf75d7",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "3ce0e4081ef478cf6433c81f3489178d2b71a594",
+ "relu": "8ccfeb52e43340de7c18fecc911f39a481a83b85",
+ "rapport": "docs/lots/LOT-secours-lecture-2-relecture.md",
+ "rapport_sha256": "a15be041d3ffedf01ed18fa6b4bd6db6ffe64a7ccdc203d34983870a7e55a68a",
+ "refus": [],
+ "regles_comptables": "aucune : connexion en lecture de l'appli de secours, aucun calcul",
+ "fin": {
+  "points": [
+   {
+    "demande": "« je veux bien faire tout de suite ce qui te bloque » : l'appli de secours lit les papiers et les mails de l'utilisateur, en lecture seule, gratuit, annulable, avec un code tapé une fois",
+    "fait": true,
+    "preuve": "Connexion par code codée et essayée, 28 cas ; lecture seule, 0 €, annulable. Le dernier code et la première lecture réelle se font après la mise à jour du secours : voir controle_en_ligne"
+   },
+   {
+    "demande": "Jeton chiffré et rangé à part, jamais montré ; l'ancienne inscription Microsoft et l'ancien secret ne bougent pas",
+    "fait": true,
+    "preuve": "Jeton chiffré avec une clé tirée de deux secrets, dans sa propre ligne de base ; ancienne connexion et ancien secret ni lus ni changés, demande d'avant égale champ par champ"
+   },
+   {
+    "demande": "Le code à taper n'apparaît jamais dans un journal public",
+    "fait": true,
+    "preuve": "Le robot n'écrit que des mots d'une liste fermée ; la vraie route ne rend pas le code, essayé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Vercel, ou une machine sans les deux réglages de lecture : rien n'est branché",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : sans réglage ou hors du calcul à part, « pas-branche », zéro appel et zéro écriture ; la demande de l'ancienne connexion est comparée champ par champ, égale."
+   },
+   {
+    "cas": "Un seul des deux réglages est posé, ou mal écrit",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : quatre formes de réglage à moitié posé ou mal écrit : fermé, aucun jeton, aucun appel, ancienne connexion présente ou non."
+   },
+   {
+    "cas": "Secours réglé, jamais connecté",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : aucun jeton, zéro appel à Microsoft et à Notion, rien d'écrit ; dit « jamais-connecte »."
+   },
+   {
+    "cas": "Connexion normale : le robot demande un code, il est lu en base, l'utilisateur le tape et accepte",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : code rangé, une attente, accepté : connexion chiffrée, code effacé de la base, jeton neuf obtenu. Vraies réponses de Microsoft lues le 24/12 : mêmes champs, même page de code."
+   },
+   {
+    "cas": "Le code n'est pas encore tapé, ou Microsoft demande de ralentir",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : attente, puis ralentissement compté par le robot (trois fois moins d'appels), arrêt « temps-depasse » avant quinze minutes."
+   },
+   {
+    "cas": "L'utilisateur refuse, laisse passer les quinze minutes, ou Microsoft exige l'accord d'un administrateur",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : refus, code périmé, accord d'un administrateur, réglage refusé : mot juste, code effacé, connexion précédente égale au caractère près."
+   },
+   {
+    "cas": "Le code est tapé avec un autre compte que celui de l'utilisateur, même dans son organisation",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : même domaine, alias, adresse allongée, autre annuaire, autre application, identité absente ou illisible : « autre-compte », rien de rangé."
+   },
+   {
+    "cas": "Microsoft rend un droit d'écriture ou d'envoi, ou oublie un des deux droits de lecture, ou ne rend pas de jeton durable",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : écriture, envoi, droit inconnu, lecture oubliée, droits pas dits, jeton durable absent : refusés à la connexion et à chaque jeton neuf, connexion gardée, raison effacée quand tout redevient juste."
+   },
+   {
+    "cas": "Une partie de l'appli demande le droit d'écrire (rangement, brouillon, agenda) dans le calcul à part du secours, ou ne dit pas quel droit elle veut, ce qui vaut écriture",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : neuf demandes d'écriture, d'agenda, vides ou inconnues : aucun jeton, zéro appel, rien d'écrit."
+   },
+   {
+    "cas": "La fouille des mails et ses pièces jointes, qui lisent seulement mais demandent aujourd'hui un droit d'écriture",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : un seul endroit de la route dit « lecture seule », la fouille des mails ; sans réglage, une seule demande à Microsoft pour les deux appels."
+   },
+   {
+    "cas": "L'accès est retiré chez Microsoft, ou le mot de passe change",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : marquée une fois avec le numéro seul, plus redemandée, réparée par un nouveau code ; huit pannes ne marquent rien ; une connexion plus récente n'est pas touchée."
+   },
+   {
+    "cas": "Microsoft rend un nouveau jeton durable à chaque usage",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : deux demandes ensemble = un appel ; rangé après treize heures seulement ; jamais par-dessus une connexion plus récente."
+   },
+   {
+    "cas": "Deux lancements du robot l'un après l'autre, ou un ancien passage encore ouvert",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : l'ancienne attente dit « remplace » sans rien ranger, aussi quand la nouvelle arrive pendant l'appel ; robot : un seul passage vivant."
+   },
+   {
+    "cas": "La clé qui chiffre a changé : clé de la base refaite, ou mot de passe du secours changé",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : clé de la base puis mot de passe changés : « a-refaire », zéro appel, un nouveau code répare."
+   },
+   {
+    "cas": "Le journal du robot est public",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : tous les mots du serveur sont dans la liste fermée ; un texte inconnu devient « reponse-inconnue » ; la vraie route ne rend pas le message de la base."
+   },
+   {
+    "cas": "La sauvegarde de nuit recopie la base pendant qu'un code est affiché",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : partie secrète de la demande et connexion illisibles dans la base jouée ; durée du code ramenée à quinze minutes."
+   },
+   {
+    "cas": "Un autre robot, ou un visiteur, appelle la nouvelle opération",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : table des accès et vraie route avec un laissez-passer signé : autre robot refusé, lecture simple refusée, zéro appel."
+   },
+   {
+    "cas": "Une lecture vient d'obtenir un jeton, puis une écriture demande le même droit dans le même programme",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : écriture demandée après une lecture : rien ; la lecture ressert son jeton."
+   },
+   {
+    "cas": "Une page du secours, hors robots, demande OneDrive ou Outlook",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : seul le programme de calcul à part ouvre la lecture ; vrai serveur du secours lancé ici, il répond."
+   },
+   {
+    "cas": "Le nom de connexion Microsoft diffère de l'adresse mail des réglages",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : adresse de connexion différente ou absente : « autre-compte » ; majuscules et espace acceptés."
+   },
+   {
+    "cas": "Microsoft a accepté et la connexion est rangée, mais la réponse au robot se perd, ou deux attentes se croisent",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : même réponse redonnée sans rappeler Microsoft, même après une demande plus récente ; attentes croisées : accepté."
+   },
+   {
+    "cas": "La réponse de Microsoft est coupée juste après l'acceptation : le code est consommé, rien n'est reçu",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : relecture jusqu'à une minute, puis « code-a-refaire » ; vraie réponse de Microsoft à un code inconnu, lue le 24/12 : la même que jouée."
+   },
+   {
+    "cas": "L'appli de secours dort, se relance pendant l'attente, ou n'a pas encore la nouvelle version",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : 502, 503, coupure, page, laissez-passer refusé deux fois : redemandé ; ancienne version : rouge tout de suite."
+   },
+   {
+    "cas": "L'essai de lecture : un des deux services refuse, ou OneDrive et la boîte sont vides",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : oui ou non seulement, vide = oui, rien de lu n'est rendu ; robot rouge si l'un est non."
+   },
+   {
+    "cas": "L'ancien secret Microsoft est posé un jour sur le secours, à côté des réglages de lecture",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : ancien secret présent : aucun appel par l'ancienne connexion, écriture refusée, lecture servie."
+   },
+   {
+    "cas": "Un fichier de la boîte mail est chargé seul, ou l'appli est copiée pour une autre personne sans les programmes de la compta",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : quatre fichiers chargés seuls dans un programme neuf ; copie sans le dossier compta : les deux se chargent."
+   },
+   {
+    "cas": "La base ne répond jamais, ou une écriture passe mais sa réponse se perd ou arrive trop tard",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : réponses de la base en retard de 9 et 14 secondes : accepté en 78 secondes au plus ; muette : arrêt en 17 secondes au plus ; deux attentes croisées acceptées ; dernière écriture passée mais réponse perdue : accepté ; demande plus récente jamais écrasée."
+   },
+   {
+    "cas": "Le secours, à peine relancé, refuse une fois un bon laissez-passer GitHub, ou GitHub ne donne pas de laissez-passer",
+    "fait": true,
+    "preuve": "tests/ms-lecture.test.js, Microsoft, base et Graph joués, données inventées : laissez-passer neuf à chaque appel, une seule opération appelée ; deux refus puis succès ; refus répétés : arrêt au sixième ; pas de laissez-passer : panne redemandée ; autre robot : arrêt immédiat."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/ms-lecture.test.js : réponse vide, coupée, page ou sans champ : attente, rien de rangé, connexion pas marquée",
+   "service_sature": "tests/ms-lecture.test.js : 429, 500, 503, muet quinze secondes, base qui refuse d'écrire ou lente, secours endormi : attente, « base-refuse » ou aucun jeton",
+   "donnee_absente": "tests/ms-lecture.test.js : adresse absente « compte-inconnu », clé absente « cle-absente », rien d'écrit"
+  },
+  "tests": "Suite complète sur la version relue, réglages d'essai : 9989 réussis, 253 sautés faute de clé, 1 essai d'écran sans rapport en délai dépassé, poste chargé (tests/ecarts-constates-ecran.test.js), rejoué seul : réussi, 31 sur 31, 0 échec restant ; tsc et eslint sans erreur",
+  "retour_arriere": "Dans l'ordre : retirer les deux réglages chez l'hébergeur (le secours se relance sans lecture), supprimer l'inscription de lecture chez Microsoft, effacer la connexion rangée ; git revert du lot",
+  "controle_en_ligne": "Après la mise à jour du secours et les deux réglages posés : robot « Accès du secours », mode connecter, un code tapé par l'utilisateur ; attendu « acces accepte », puis « fichiers oui, mails oui » ; en base, connexion rangée chiffrée et code effacé. Après « base-refuse », lancer « essayer » avant de redemander un code. Ne pas lancer « essayer » pendant qu'un code attend : il arrête l'attente"
+ }
+}
