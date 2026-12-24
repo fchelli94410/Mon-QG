@@ -16,10 +16,13 @@ import { depotSupabase } from './_pieces.js';
 import { lireOuverture, REGLAGES } from '../compta/preuves/ouverture-lue.js';
 import { aJuger, jourDuPassage } from '../compta/preuves/annee-en-cours.js';
 import { etatGel, remettreValide, jugerReecriture } from '../compta/preuves/journal-fige.js';
+import { controleAnouveaux, controleAnouveauxActif } from '../compta/preuves/ouverture-entite.js';
 
 const req = createRequire(import.meta.url);
 /** @type {{ pieces?: Record<string, { racine: string }> }} */
 const JOURNAL = req('../config/journal-entites.json'), ANNEES = req('../config/annees-jugees.json');
+const CLASSEMENT = req('../config/classement-entites.json'), REGLES_LIASSE = req('../config/liasse_is.json');
+
 
 /**
  * Écritures du jeu « journal-<e> », liste fermée de champs. Lot FCI-71a (étape 71) : date de pièce lue (pieceDate) gardée seulement si
@@ -87,6 +90,9 @@ export async function rangerJournalEntite(an, entite, d = {}) {
   const pvSci = clesPv.length ? [...(await faits.lire(clesPv))].map(([cle, valeur]) => ({ cle, valeur })) : [];
   const r = (d.calcul || journalEntite)({ an, cfg, entite: E, pvSci, maintenant: d.maintenant || new Date(), classement: cl && cl.valeur, fec, releves: rl && rl.valeur, suivants, fiches, dat: dat && dat.valeur, epargne, gl: glSur && glSur.valeur, fac: fac && fac.valeur, not: not && not.valeur, sci: sci && sci.valeur, inventaire: invSur && invSur.valeur, ventes, jur: jur && jur.valeur, assureurs, ecrituresGl, ouverture, gl408: cite ? cite.e408 : undefined, gl486: cite ? cite.e486 : undefined }); // lot FCI-B3-78a-2a-1
   const j = r.journal, c = r.comparaison;
+  // lot chelsy-an-controle-1 : à-nouveaux tirés du FEC N-1 (jamais l'ouverture rangée, déjà jugée par ouvertureEntite), écrits donc renommés
+  const lN1 = !d.provisoire && !ouverture && controleAnouveauxActif(E, JOURNAL, CLASSEMENT) ? await faits.jeuActif(`liasse-${e}`, an - 1) : undefined;
+  const controleOuverture = lN1 === undefined ? null : controleAnouveaux({ ecritures: j.ecritures, liasse: lN1 ? lN1.valeur : null, source: lN1 ? lN1.cle : null, reglesLiasse: REGLES_LIASSE });
   if (d.provisoire && !ouvertureEcrite(j, ouverture.lignes)) return { ok: false, code: 'a-nouveaux-differents', refusees: j.controles.refusees.length, erreur: 'écriture d’à-nouveaux différente de l’ouverture lue' };
   const contenu = {
     regle: `journal en partie double de l'entité : lignes de banque du jeu de classement (une écriture chacune), à-nouveaux = ${ouverture ? 'ouverture rangée en base' : 'clôture du FEC de N-1'}, OD de fin d'exercice sur valeurs lues, comparaison au grand livre du cabinet (à comparer, jamais juge)`,
@@ -94,7 +100,8 @@ export async function rangerJournalEntite(an, entite, d = {}) {
     sources: { classement: cl ? cl.cle : null, releves: rl ? rl.cle : null, fec: fe ? fe.cle : null, ...(ouverture ? { ouverture: { cle: ouverture.cle, calcul: ouverture.calcul, statut: ouverture.statut, raisons: ouverture.raisons, dits: ouverture.dits } } : {}), gl: gl ? gl.cle : null, ...(cite ? { gl_ouverture: cite.cle } : {}), dat: dat ? dat.cle : null, ...(ann ? { epargne: ann.jeu } : {}), fac: fac ? fac.cle : null, not: not ? not.cle : null, sci: sci ? sci.cle : null, inventaire: invSur ? invSur.cle : null, jur: jur ? jur.cle : null, pv_sci: pvSci.map((x) => x.cle), fiches: fiches.length, suivants: suivants.length },
     ecritures: ecrituresRangees(j.ecritures),
     preuves_lignes: true, // lot e48-calc : preuve de chaque ligne gardée (preuve pièce + banque de chaque case, compta/preuves/preuve-case.js) ; absent = ancien rangement
-    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c
+    balance: j.balance, auxiliaires: j.auxiliaires, controles: j.controles, statuts: doute ? [...r.statuts, { quoi: 'grand livre du cabinet', statut: 'a-prouver', raison: doute, comptes: [] }] : r.statuts, comparaison: d.provisoire ? null : c,
+    ...(controleOuverture ? { controle_ouverture: controleOuverture } : {})
   };
   const mot = d.provisoire ? `journal-provisoire-${e}` : `journal-${e}`; // provisoire : jeu à part, aucun lecteur du journal ne le trouve
   const jeu = /** @type {[string, any]} */ ([cleJeu(mot, an, contenu), contenu]);
@@ -131,7 +138,9 @@ export function reponseJournal(k, cfg) {
     // chaque compte de banque suivi a son solde prouvé (aucun relevé = contrôle vide, jamais vert)
     // lot FCI-B3-78a-1a : mode « a-comparer » (entité dont l'action 33 n'est pas faite) : écarts sans cause et virement interne non soldé
     // (ses jambes sont « à prouver ») comptés mais non bloquants ; le reste des contrôles reste bloquant
-    controlesOk: controlesOk(j.controles, c, cfg)
+    controlesOk: controlesOk(j.controles, c, cfg),
+    // lot chelsy-an-controle-1 : nombres seuls (journal public du robot) ; jamais bloquant ici (copie du cabinet, pas une panne)
+    ...(k.controle_ouverture ? { controleOuverture: { lue: k.controle_ouverture.lue, statut: k.controle_ouverture.statut, ...['egales', 'zero', 'ecarts', 'nonLues', 'nonComparees'].reduce((o, n) => ({ ...o, [n]: k.controle_ouverture.compteurs[n] || 0 }), {}), sansCase: k.controle_ouverture.comptes_sans_case.length } } : {})
   };
 }
 
@@ -153,7 +162,12 @@ async function gelEntite(faits, E, an, maintenant, jeu, cfg, apres = false) {
   if (remis === 'ecrit') return { reponse: { ok: false, fige: true, erreur: 'journal validé remis en place' } };
   if (!jeu || apres) return null;
   const r = jugerReecriture(an, g, jeu[0], jeu[1]);
-  if (!r.refuse) return { reponse: { ...reponseJournal(r.identique ? g.valide : jeu[1], cfg), deja: true, fige: true, ecrites: 0 } };
+  // lot chelsy-an-controle-1 : journal figé = contrôle des à-nouveaux du jeu validé seulement ; un nouveau contrôle n'est pas rangé, donc jamais rendu
+  if (!r.refuse) {
+    const vu = r.identique ? g.valide : { ...jeu[1], controle_ouverture: g.valide && g.valide.controle_ouverture };
+    const nonRefait = !r.identique && !!jeu[1].controle_ouverture;
+    return { reponse: { ...reponseJournal(vu, cfg), ...(nonRefait ? { controleNonRefait: true } : {}), deja: true, fige: true, ecrites: 0 } };
+  }
   return { reponse: { ...reponseJournal(g.valide, cfg), controlesOk: false, deja: false, fige: true, refuse: true, reecriture: r.nombres, ecrites: 0 } };
 }
 

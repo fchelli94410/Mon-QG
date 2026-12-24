@@ -1,0 +1,183 @@
+{
+ "lot": "journal-corrections-2",
+ "objet": "Proposer des écritures de correction quand un journal validé est recalculé avec un fait nouveau",
+ "auteur": "fil Mettre la référence compta dans le dépôt",
+ "relecteur": "agent a7243c14a4f8d3a11 (pro), indépendant, lecture seule",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "regles_comptables": "aucune : le lot applique la règle 15 de docs/REFERENCE.md et la frontière entre journal figé et correction ; module pas branché, aucun chiffre ne change",
+ "base": "c92645703e81aa54ac0a525be47c1e4806db3a54",
+ "relu": "bf914541a6f8670ddbc36bec4442d6c1405d6d11",
+ "rapport": "docs/lots/LOT-journal-corrections-2-relecture.md",
+ "rapport_sha256": "1d8b625215c3eb98e8565e30203c306abbb7ea6074d60404aa642718609ca4ab",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 77, e3 (coordinateur, 24/12/2026, 8 h 14 UTC) : e2 est en ligne, reprendre e3 sous un nouveau nom. Un fait nouveau après la validation donne une écriture de correction, jamais une réécriture. Module à part, sans branchement.",
+    "fait": true,
+    "preuve": "compta/preuves/journal-corrections.js › proposerCorrections ; tests/journal-corrections.test.js"
+   },
+   {
+    "demande": "Reprendre toutes les remarques des deux avis « non » donnés au lot journal-corrections-1 (jamais codé) et la frontière avec e2 : e2 refuse une réécriture, e3 propose les écritures de correction.",
+    "fait": true,
+    "preuve": "compta/preuves/journal-corrections.js › proposerCorrections ; tests/journal-corrections.test.js"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Journal validé, mêmes papiers : recalcul identique, ou seulement renuméroté.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : rien, même renuméroté"
+   },
+   {
+    "cas": "Compte de charge corrigé après la validation : une ligne de banque passe d'un compte à un autre.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : inverse et juste au dernier jour, numéros à la suite, validé intact, soldes égaux ; journal changé : chacun dans le sien"
+   },
+   {
+    "cas": "Second passage après adoption de ces corrections, mêmes papiers.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : second passage vide"
+   },
+   {
+    "cas": "Même écriture changée une deuxième fois ; puis revenue à sa première valeur.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : dernière écriture repassée corrigée, retour à la première valeur compris"
+   },
+   {
+    "cas": "Dates : exercice validé, donc fini ; correction constatée l'année suivante, avant la clôture.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : dates au dernier jour, vraie date en date de pièce ; au 30 juin la banque n'est débitée qu'une fois"
+   },
+   {
+    "cas": "Seule la date de l'écriture était fausse, dans le même exercice.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : aucune écriture, listée « date à revoir »"
+   },
+   {
+    "cas": "Opération mise dans le mauvais exercice : elle disparaît de celui-ci et apparaît dans le voisin.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : voisin ouvert exigé, mêmes montants, une seule fois ; sinon bloqué"
+   },
+   {
+    "cas": "Écriture disparue sans raison écrite.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : tout bloqué, chaque source nommée"
+   },
+   {
+    "cas": "Écriture disparue avec une raison (liste fermée : « double », « piece-annulee », « autre-exercice »).",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : inverse seule une fois ; revenue puis disparue : jugée comme neuve ; double sans copie restante : bloqué"
+   },
+   {
+    "cas": "Écriture nouvelle : facture retrouvée après la validation.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : une seule écriture, date de pièce vraie"
+   },
+   {
+    "cas": "Le programme change le nom interne (la source) d'une écriture sans rien changer d'autre.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : listée sans écriture à chaque passage ; nombres différents ou autre pièce : bloqué"
+   },
+   {
+    "cas": "Seul le libellé, le nom du tiers, le libellé du journal ou l'origine change.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : quatre changements de texte : listés seulement"
+   },
+   {
+    "cas": "Seule la preuve, la raison, le statut, le lettrage, les causes ou l'emplacement dans le document change.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : six changements de preuve : listés seulement, preuve perdue comptée"
+   },
+   {
+    "cas": "Référence ou date de pièce : absente puis trouvée ; une vraie référence remplacée par une autre.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : pièce listée ; autre document lu : inverse et juste, puis rien"
+   },
+   {
+    "cas": "À-nouveaux changés après la validation.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : bloqué dans tous les sens ; preuve seule listée ; solde de passage corrigé"
+   },
+   {
+    "cas": "Exercice clos ; clôture à prouver ; état non dit.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : clos : écarts listés, étape 64 ; état inconnu : bloqué"
+   },
+   {
+    "cas": "Compte de TVA dans une écriture corrigée, nouvelle ou annulée d'une société (facture retrouvée avec 200 de TVA, inventé).",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : TVA signalée sur nouvelle et annulée"
+   },
+   {
+    "cas": "Une seule opération de banque, trois écritures après correction.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : origine « correction » et lien vers la source et le numéro corrigés"
+   },
+   {
+    "cas": "Contrôle final : journal validé + corrections déjà validées + propositions.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : soixante chaînes tirées au hasard : comptes et tiers égaux au recalcul à chaque passage"
+   },
+   {
+    "cas": "Corrections déjà validées abîmées : numéro en double ou déjà pris, inverse qui n'est pas l'exact inverse, lien vers un numéro inconnu, écriture repassée différente de sa cible gardée.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : treize abîmes différents refusés"
+   },
+   {
+    "cas": "Recalcul fait pour une autre entité, une autre année, ou refusé en partie (écritures refusées par le moteur).",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : autre entité, autre année, écritures refusées : refusé"
+   },
+   {
+    "cas": "Correction dans un exercice dont le suivant est déjà ouvert.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : signal « ouverture suivante à refaire »"
+   },
+   {
+    "cas": "Montants dans la réponse.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : compte rendu en nombres et codes seulement"
+   },
+   {
+    "cas": "Écriture remplacée : sa source dépend de ce qui est lu (pièce et date), une relecture change la source et le montant.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : les deux ensemble, suivie sous son nouveau nom, retour compris ; mal visée : refusée"
+   },
+   {
+    "cas": "Recalcul dégradé sans rien refuser : une pièce n'est plus lue, la charge passe au compte d'attente ou devient « à prouver ».",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : bloqué avec les raisons du vrai jugement ; pas dit à jour : bloqué"
+   },
+   {
+    "cas": "Le programme change une règle (40 écritures changent de compte), aucun fait nouveau.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : marque « décision nécessaire », versions absentes comprises"
+   },
+   {
+    "cas": "Forme réelle des écritures : sociétés rangées en forme réduite ; location meublée avec emplacement dans le document et causes.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : moteur commun, forme rangée des sociétés, moteur de la location meublée, relecture depuis JSON"
+   },
+   {
+    "cas": "Compte de tiers lettré (401, 411) dans une écriture annulée.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : inverse d'un compte de tiers signalée « à lettrer ensemble »"
+   },
+   {
+    "cas": "Écriture calculée devenue nulle (solde de passage de clôture ramené à 0 par une ligne de banque retrouvée) ; écriture née d'une mauvaise lecture.",
+    "fait": true,
+    "preuve": "tests/journal-corrections.test.js, réussi le 24/12 : soldes de passage acceptés sans saisie, liste exacte ; motif écrit exigé pour une saisie à tort"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/journal-corrections.test.js : Journal, corrections ou recalcul illisible, champ inconnu, source absente ou en double : erreur nommée, aucune écriture, jamais une exception. Liste de raisons ou de remplacements illisible, raison inconnue, motif vide pour « saisie-a-tort », source citée deux fois : erreur nommée.",
+   "service_sature": "sans objet : fonctions pures, aucune lecture ; l'appelant qui n'a pas pu lire n'appelle pas",
+   "donnee_absente": "tests/journal-corrections.test.js : Journal validé, recalcul, état de clôture ou jour de constatation absent : erreur ou blocage nommé, aucune valeur par défaut. Jour de constatation au plus tard le dernier jour de l'exercice : blocage nommé."
+  },
+  "tests": "suite complète le 24/12/2026 sur bf914541a6f8670ddbc36bec4442d6c1405d6d11 : 10018 réussis, 1 échec sans lien, machine chargée (essai d'écran « envoi muet 21 s ») ; les deux fichiers d'écran relancés seuls : 79 réussis, 0 échec ; types sans erreur, eslint 0 erreur",
+  "retour_arriere": "git revert ; rien ne lit encore ce module",
+  "controle_en_ligne": "sans objet : module pas branché, rien à regarder en ligne avant le lot de branchement"
+ }
+}

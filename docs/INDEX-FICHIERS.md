@@ -925,6 +925,7 @@
 | `tests/compta-lotA77g5.test.js` | 24/12 (lot A77g5) : comptes non suivis : réponses, refus, sessions des robots, dates, liste changée ou mal faite, pannes, cohérence de la vraie liste ; tout est inventé |
 | `tests/fec-causes-ecrites.test.js` | 24/12 (lot 63h) : causes proposées, validées, annulées, à revoir, puis données au vrai `comparerFec` ; refus et pannes, base en mémoire, lignes inventées |
 | `tests/sejour-compte-bien.test.js` | 24/12 (lot sejour-compte-bien-1) : séjour à recevoir rangé au compte de loyer de son logement et au compte des commissions ; logement non trouvé, extourne, contrôles d'origine |
+| `tests/frais-motif.test.js` | 24/12 (lot frais-motif-1) : virement de la société au gérant sans motif : motif lu sur la ligne d'en face, unique, du compte qui reçoit ; note de frais toujours à prouver ; ambigu, coupé ou autre nature : rien ne change |
 | `tests/dette-carte.test.js` | 24/12 (lot dette-carte-2) : relevés inventés rangés par les vraies fonctions, puis dette de carte au 31/12 jugée ; contradictions, relevés manquants, pannes |
 | `tests/ouverture-source.test.js` | 24/12 (lot ouverture-source-1) : relevés inventés rangés par les vraies fonctions, puis source de l'ouverture jugée ; doutes du jeu, opérations manquantes, règles changées, pannes |
 | `tests/forme-journaux.test.js` | 24/12 (lot forme-journaux-1) : une panne par exigence de la liste, cas des experts, vrais calculs LMNP et société sur mondes inventés, forme sans nom ni montant, programme |
