@@ -1,6 +1,6 @@
 {
  "lot": "donnees-scellees",
- "code": "2f90d222795961fa12124481735a6d64cb3e15a3",
+ "code": "d06e121cef19995300f94f58b470e13e2502910a",
  "cas": [
   {
    "cas": "Fichier scellé ici avec la seule clé publique, ouvert avec la clé secrète",
@@ -60,7 +60,7 @@
   {
    "cas": "Branche contrôlée qui contient un outil modifié",
    "conforme": true,
-   "resultat": "robot lu par l'essai 10 : une seule prise de code, ref: main ; le fichier vient par l'interface GitHub dans un dossier à part ; panne posée (autre ref) vue"
+   "resultat": "robot lu par l'essai 10 : une seule prise de code, ref: main, et liste exacte des commandes (en ajouter une, comme prendre les scripts de la branche, est vu) ; le fichier vient par l'interface GitHub dans un dossier à part ; panne posée (autre ref) vue"
   },
   {
    "cas": "Poste sans clé, ou intégration continue sans clé",
@@ -80,7 +80,7 @@
   {
    "cas": "Clé publique remplacée sur une branche pour faire sceller à un tiers",
    "conforme": true,
-   "resultat": "clé de main employée malgré une autre dans le dossier ; clé différente donnée à la commande : refusée (essai 7) ; clé du dépôt différente de la vraie : commande et essai 11 rouges ; première clé donnée à la main acceptée"
+   "resultat": "origin/main absent : refusé avec la commande à lancer ; clé de main employée malgré une autre dans le dossier ; clé différente donnée à la commande : refusée (essai 7) ; clé du dépôt différente de la vraie : commande et essai 11 rouges ; première clé donnée à la main acceptée"
   },
   {
    "cas": "Copie en clair suivie par git, ou pas ignorée, ou sortie qui n'est pas un .enc de tests/donnees/",
