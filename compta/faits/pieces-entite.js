@@ -45,12 +45,18 @@ export function lireGrandLivre(texte) {
     for (let n = 1; n < lignes.length; n++) { if (i - n >= 0 && ok(i - n)) return finsDe[i - n]; if (i + n < lignes.length && ok(i + n)) return finsDe[i + n]; }
     return null;
   };
-  let i = -1;
+  // lot total-classe-1 : « Total Classe n » n'est jamais le total d'un compte. Suite sans ligne datée ni montant du compte dont le total vient
+  // d'être lu (même refusé) = déjà compté ; sinon son total manque : refusé, jamais perdu
+  let i = -1, dernier = /** @type {string | null} */ (null), suiteVide = false;
   for (const l of lignes) {
     i++;
-    const c = /^\s*Compte\s+([0-9A-Z]{2,12})\b\s*(.*)$/.exec(l);
-    if (c) courant = { compte: c[1], lib: c[2].trim() };
-    const t = /^\s+Total\s+(?!des |du )(.*)$/.exec(l);
+    const c = /^\s*Compte\s+([0-9A-Z]{2,12})\b\s*(.*)$/.exec(l), classe = /^\s+Total\s+Classe\b/i.test(l);
+    if (c) { courant = { compte: c[1], lib: c[2].trim() }; suiteVide = c[1] === dernier && /\(Suite\)\s*$/i.test(l); }
+    else if (classe) {
+      if (courant && !suiteVide) refus.push({ position: pos, raison: `total du compte ${courant.compte} absent avant le total de classe` });
+      courant = null;
+    } else if (/^\s*\d\d\/\d\d\/\d{4}\s/.test(l) || new RegExp(MT).test(l)) suiteVide = false;
+    const t = classe ? null : /^\s+Total\s+(?!des |du )(.*)$/.exec(l);
     if (t && courant) {
       const mm = [...l.matchAll(new RegExp(MT, 'g'))], m = mm.map((x) => centimes(x[0]));
       let d = null, k = null, s = null, garde = false;
@@ -82,6 +88,7 @@ export function lireGrandLivre(texte) {
       if (garde) refus.push({ position: pos, raison: `total du compte ${courant.compte} : solde imprimé par signe seul, écritures du compte ≠ total imprimé (ou absentes, ou refusées)` });
       else if (d === null || k === null || s === null || d - k !== s) refus.push({ position: pos, raison: `total du compte ${courant.compte} : solde imprimé ≠ débit − crédit ou montants illisibles` });
       else comptes.push({ ...courant, debit: d, credit: k, solde: s, position: pos });
+      dernier = courant.compte;
       courant = null;
     }
     pos += l.length + 1;
