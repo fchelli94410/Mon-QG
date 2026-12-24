@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
+import { VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { journalLmnp } from '../compta/preuves/journal-lmnp.js';
 import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
@@ -126,6 +126,12 @@ test('taxe de séjour non nulle ou illisible : réserve, famille incomplète ; v
 test('crédit de plateforme déjà classé en recette 706 : famille refusée', () => {
   const banque = [{ compte: 'A', releve: 'r', rang: 1, date: '2031-03-10', montant: 8500, libelle: 'VIR AIRBNB PAYMENTS' }], u = (pcg) => [{ id: 'A|r|1#0', montant: 8500, pcg }]; // libellé inventé
   refuse(F({ airbnb: [A('a', 10000, 1500)], banque, classement: u('706500') }), /deux fois/); assert.equal(F({ airbnb: [A('a', 10000, 1500)], banque, classement: u(null) }).od.length, 1); assert.equal(F({ abritel: [B('b', 8000, 800)], banque, classement: u('706500') }).od.length, 1);
+});
+
+test('A77tx : TVA des commissions : la phrase suit ce que le module de TVA écrit (Booking) et ne juge pas (Airbnb, Abritel) ; honoraires de la conciergerie annuelle et partage par nuits restent dits ; mêmes phrases en erreur', () => {
+  const a = req('../config/taxe-tva.json').tva.autoliquidation, dites = F().non_calculees; assert.deepEqual(a.non_juges, ['airbnb', 'abritel']); assert.ok(a.factures.every((x) => /booking/i.test(x.jeu)));
+  assert.deepEqual(dites, ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : non jugée pour Airbnb et Abritel, écrite pour Booking seulement avec sa facture', 'partage par nuits des séjours à cheval sur deux exercices']);
+  const x = ecrituresPlateformes(/** @type {any} */ (null)); assert.ok(x.erreur); assert.deepEqual(x.non_calculees, dites); assert.equal(VERSION_PLATEFORMES, 'journal-plateformes-6');
 });
 
 test('ce que le lot ne fait pas est dit : conciergerie et « encaissé », gérants, TVA des commissions, partage par nuits', () => {
