@@ -205,7 +205,7 @@
       "compte": "445200",
       "factures": [{ "jeu": "booking-saint-maurice", "etiquette": "commission", "nom": "booking" }],
       "non_juges": ["airbnb", "abritel"],
-      "_factures": "Lot tva-commissions-1 (24/12/2026) : jeux de factures dont la TVA due par le preneur est écrite au journal par compta/preuves/journal-tva-commissions.js, statut « à prouver » (ni déclarée ni payée) ; etiquette = total dû hors taxe, frais de la plateforme compris. nom (lot tva-factures-texte-2) : mot du nom de fichier des factures de cette plateforme ; un bien sans jeu y est lu dans son texte gardé, contrôlé au récapitulatif des versements. non_juges = plateformes dont aucune facture de frais n'est rangée : TVA dite non jugée."
+      "_factures": "Lot tva-commissions-1 (24/12/2026) : jeux de factures dont la TVA due par le preneur est écrite au journal par compta/preuves/journal-tva-commissions.js, statut « à prouver » (ni déclarée ni payée) ; etiquette = total dû hors taxe, frais de la plateforme compris. nom (lot tva-factures-texte-2) : mot du nom de fichier des factures de cette plateforme ; un bien sans jeu y est lu dans son texte gardé, contrôlé au récapitulatif des versements. non_juges = plateformes sans jeu de factures (lot tva-plateformes-1) : leurs frais sont jugés réservation par réservation par compta/preuves/tva-frais-plateformes.js, d'après la facture gardée en texte dont le nom porte ce mot et « facture » ; sans facture, le papier est demandé ; jamais d'écriture."
     },
     "autres": [
       {

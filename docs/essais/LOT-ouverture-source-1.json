@@ -1,0 +1,121 @@
+{
+ "lot": "ouverture-source-1",
+ "code": "8d05f1bc83e980158857932105e264bc41ae974c",
+ "cas": [
+  {
+   "cas": "Relevé à cheval sur le 1er janvier (trois comptes réels) : solde imprimé en décembre, puis des opérations de décembre et de janvier.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé à cheval » ; vrais relevés 2025, lecture seule hors dépôt : trois comptes, tous « bonne »"
+  },
+  {
+   "cas": "Relevé qui commence le 1er janvier (un compte réel) : le solde d'ouverture est imprimé tel quel.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé qui commence le 1er janvier » ; vrai compte : « solde imprimé tel quel »"
+  },
+  {
+   "cas": "Relevé dont toutes les opérations sont d'avant le 1er janvier (un compte réel, relevé qui finit le 2 janvier).",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé tout entier d'avant » ; vrai compte : opérations 1 à 6"
+  },
+  {
+   "cas": "Opération datée du 31/12 ; opération datée du 1er janvier.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé à cheval » : 31/12 cité, 01/01 non"
+  },
+  {
+   "cas": "Opérations de décembre et de janvier mêlées dans l'ordre du relevé.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « décembre et janvier mêlés » : « 1 à 2, 4 »"
+  },
+  {
+   "cas": "Deux relevés contiennent le 1er janvier.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « deux relevés contiennent le 1er janvier »"
+  },
+  {
+   "cas": "Solde de départ négatif, ouverture négative ; ouverture nulle.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « soldes négatifs, ouverture nulle »"
+  },
+  {
+   "cas": "Solde imprimé absent des faits, en double, d'une autre version ou d'un autre texte que le jeu.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « solde imprimé absent, en double ou différent » et « fait d'un autre texte »"
+  },
+  {
+   "cas": "Une opération manque dans la table, ou est en double (deux versions du lecteur), ou le nombre diffère de celui du jeu.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « opérations manquantes, en double, changées ou illisibles »"
+  },
+  {
+   "cas": "Solde imprimé + opérations ≠ ouverture du jeu.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « jeu changé » : ouverture différente d'un centime"
+  },
+  {
+   "cas": "Opération sans page (anciennes lignes chargées avant l'ajout de la colonne).",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « page absente : dite, source gardée »"
+  },
+  {
+   "cas": "Page du solde imprimé : seule sa place dans le texte est rangée.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé à cheval » : page_solde null, complete false, limite dite"
+  },
+  {
+   "cas": "Compte ouvert en cours d'année, compte sans solde d'ouverture dans le jeu, année suivante jamais lue.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « compte ouvert après le 1er janvier… fermé dans l'année »"
+  },
+  {
+   "cas": "Montant, libellé d'opération ou numéro de compte dans la réponse.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé à cheval » : ni montant ni libellé dans la réponse"
+  },
+  {
+   "cas": "Texte court pour la pièce de l'écriture.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé à cheval » et « tout entier d'avant » : texte exact de la pièce"
+  },
+  {
+   "cas": "Relevé dont le jeu dit « faits ≠ journal », « lignes incomplètes » ou « soldes incohérents », alors que l'ouverture est quand même calculée.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « jeu qui porte un doute sur le relevé ou le compte »"
+  },
+  {
+   "cas": "LCL imprime ses totaux avec l'ancien solde.",
+   "conforme": true,
+   "resultat": "vrai compte LCL, lecture seule hors dépôt : « bonne », opérations 1 à 8 ; les totaux imprimés ne sont jamais lus"
+  },
+  {
+   "cas": "Deux comptes d'une même banque, ou banque absente.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « deux comptes de la même banque » et banque vide"
+  },
+  {
+   "cas": "Jeu calculé par une autre version du lecteur ou des règles.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « règles ou comptes changés depuis le jeu »"
+  },
+  {
+   "cas": "Relevé lu par reconnaissance d'image.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « relevé lu par image : dit » et « fiche absente »"
+  },
+  {
+   "cas": "Date d'une opération mal lue autour du 31/12 : la somme ne le voit pas.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « clôture de l'exercice précédent : égale = dite ; différente = inconnue »"
+  },
+  {
+   "cas": "Compte dit ouvert après le 1er janvier alors qu'un relevé contient ce jour.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « compte dit ouvert plus tard : tout relevé d'avant sa date… le contredit »"
+  },
+  {
+   "cas": "Raisons rendues.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source.test.js : « raisons propres au module » : texte exact, jamais celui du jeu"
+  }
+ ]
+}

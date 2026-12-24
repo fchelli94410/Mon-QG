@@ -1,0 +1,178 @@
+{
+ "lot": "arret-compta-2",
+ "demande": [
+  "« chaque robot mesure ce qu’il transfère, a un plafond par passage et par jour, s’arrête avant de le dépasser et ouvre une alerte » (coordinateur, 23/12 23 h 23 UTC) ; « Il doit couvrir Supabase et l’hébergement utilisé, Vercel ou Render » ; « Pour le morceau refusé deux fois, repars du besoin avec un cas réel par robot » (23 h 50 UTC). Ce lot : les quatre robots compta (Classement, Journal de banque, Comptes intermédiaires, Archive). Les autres robots qui passent par l’appli : lot suivant."
+ ],
+ "existant": "Les quatre robots parlent à l’appli par une seule fonction, appliUneFois() de compta/preuves/charger.mjs ; api/_octets.js y compte déjà les octets de l’hébergement et de la base (lot mesure-compta-1, en ligne). scripts/garde-fou.mjs sait déjà lire un total dans le nom de petites pièces jointes GitHub et décider au départ, pour la sauvegarde ; config/transfert.json porte les plafonds ; surveillance.yml ouvre une alerte quand un de ces quatre robots finit rouge. Il manque le plafond et l’arrêt. Limites officielles lues le 24/12/2026 : Supabase gratuit 5 Go par cycle (supabase.com/docs/guides/platform/manage-your-usage/egress) ; Render gratuit 5 Go par mois, services arrêtés jusqu’au mois suivant (render.com/docs/outbound-bandwidth) ; Vercel gratuit 10 Go d’origine, attente de 30 jours (vercel.com/docs/plans/hobby). Vrais passages mesurés le 24/12 : Classement depuis la base 3,7 Mo pour 4 appels ; Journal CHELSY depuis la base 0,5 Mo pour 5 appels ; Journal de nuit devant l’appli coupée (402) : presque rien. Passages complets, pas encore mesurés côté base : la mémoire du Classement fait 13,4 Mo dans la base, avant compression ; Archive 2025 : 536 liens demandés, l’appli garde la liste des pièces entre deux demandes ; les fichiers eux-mêmes viennent de OneDrive, hors de l’appli et de la base. Un robot relit-il du déjà lu : oui, l’Archive relit chaque mois toutes ses copies, c’est sa preuve, sans passer par la base ; « avis » et « pièces d’une entité » reprennent quelques fichiers sur OneDrive : lot à part.",
+ "methode": "Trois façons : a) un total rangé dans la base : coûte ce qu’on veut économiser et dépend de l’appli ; b) couper côté appli : l’appli ne connaît pas le passage et une appli coupée ne compte plus ; c) RETENU : étendre le garde-fou de la sauvegarde. RÉGLAGES, dans config/transfert.json seulement, partie « compta » : passe_mo 25, jour_mo 60, nuit_mo 25, appel_mo 5 (place gardée pour chaque appel ; le plus gros vu : moins de 3,7). Absent, illisible, ou appel plus grand que le passage = refus. Vérifié par un essai : 31 jours pleins de compta et le plafond du cycle de la sauvegarde tiennent dans 5 Go ; 31 jours de compta tiennent dans l’offre de Render et de Vercel ; un jour de semaine plein (compta 60, nuit 42) reste sous l’objectif de 160 Mo ; un dimanche plein irait à 170, la moyenne du cycle reste sous 160 : écrit. UN SEUL NOMBRE par passage : le plus grand des deux, hébergement ou base, donc chaque limite est respectée. DÉBUT (« garde-fou.mjs debut-compta », première étape après l’installation, avant l’étape « Année ») : lit d’abord les passages en cours des quatre robots sur main (lui-même exclu), puis les pièces jointes « transfert-compta-<octets>-<nuit ou main>-<essai> » de main de ce dépôt créées ce jour UTC (dans cet ordre, un passage qui finit entre les deux est compté deux fois, jamais zéro) ; accordé = le plus petit de 25 et de (60 moins le total du jour moins 25 par autre passage en cours) ; avant midi UTC, un lancement à la main laisse en plus 25 aux robots de nuit (nuit_mo), tant que les trois passages de nuit du jour n’ont pas tous leur pièce jointe. Moins qu’un appel (5) = refus rouge avant tout appel. Liste illisible après 3 essais = refus, de nuit comme à la main : un passage de contrôle manqué se refait, à l’inverse d’une sauvegarde. L’accord est écrit dans un petit fichier, GARDE_COMPTA, posé dans l’env du job. PENDANT : appliUneFois demande la place juste avant fetch. Deux sommes gardées à part, hébergement et base (base mesurée + 5 par réponse sans mesure) ; pris = la plus grande. Place = pris + 5 par appel en vol + 5 pour celui-ci, inférieur ou égal à l’accordé. Pas de place et des appels en vol : il attend que l’un finisse, puis regarde de nouveau (le travail passe alors un appel à la fois, jamais un faux arrêt). Pas de place et plus aucun appel en vol : la mémoire sur place est gardée, puis une phrase fixe en ::error:: et sortie du programme, code 1, avant l’envoi. Le fichier est réécrit avant et après chaque appel, appels en vol compris, par un fichier temporaire renommé (jamais à moitié écrit) : les programmes d’un même passage (Journal : trois à la suite) partagent la même place ; un programme n’attend que ses propres appels, ceux laissés en vol par un programme mort sont comptés 5 chacun dans la base. GARDE_COMPTA posé sans fichier d’accord ou avec un fichier abîmé = aucun appel, code 1 ; GARDE_COMPTA absent (PC, essais) = comme aujourd’hui. Réponse 401 ou 402 sans mesure, ou connexion jamais ouverte (adresse introuvable, refusée, délai de connexion) = rien pris à la base : 0, sinon l’appli coupée userait le plafond pour rien. FIN (« fin-compta », always()) : pièce jointe au bon nom, 35 jours, si quelque chose a été pris, et toujours pour un passage de nuit accordé ; rouge si le passage a pris plus que l’accordé ; fichier illisible = passage entier compté (25) et rouge, jamais 0. L’arrêt entre deux appels n’est pas nouveau : c’est ce que font déjà la limite de temps et l’annulation, et chaque écriture de l’appli est une demande entière. Pour que le passage suivant avance au lieu de refaire le même travail, le Classement et le Journal gardent leur mémoire sur place aussi à l’arrêt : enregistrer() garde déjà ce qui a été reçu et laisse le reste, l’arrêt écrit aussi « memoire=oui », que l’étape de rangement attend ; elle tourne déjà sur un passage rouge. Workflows : droit actions: read en plus, rien d’autre. Limites dites : près du plafond, une demande qui attend son tour peut dépasser le délai de son appelant (mailpj, piecebien) : dite injoignable, donc écart visible, jamais un faux vert ; l’Archive ne note qu’à la fin, un arrêt la fait repartir de zéro : première mesure à lire avant de la laisser seule ; config/transfert.json entre dans l’empreinte du code : changer un plafond demande de remettre le secours à jour avant un passage « depuis la base » ; le premier passage après ce lot repart sans mémoire sur place (code changé) ; un appel seul qui prendrait plus de 5 Mo dépasse d’autant, puis rouge ; les fouilles de mails du Classement ne sont rangées qu’à la fin de leur étape : un arrêt au milieu les refait ; tailles des passages complets pas encore mesurées : si 25 est trop petit, l’alerte le dit et le nombre se change dans config ; quatre robots lancés à la même seconde peuvent se refuser tous les quatre (rouge, à relancer) ; le jour où une sauvegarde complète est lancée à la main (plafond 155), la compta s’ajoute : l’objectif de 160 est alors dépassé, la limite du cycle non ; la mesure de la base compte trop les appels en même temps, jamais trop peu ; une machine GitHub perdue sans étape de fin n’est pas comptée ; VOIE_FICHIERS=appli ou « comparer » font passer les fichiers par l’appli : ils comptent et peuvent atteindre le plafond ; le reste de l’appli (écrans, autres robots, compta/garde) n’est pas compté ici.",
+ "preuve_de_fin": "Essais avec un vrai serveur HTTP, la vraie fonction api/compta.js, le vrai appli() dans un autre programme et une fausse liste GitHub : le serveur ne reçoit AUCUN appel après l’arrêt, et le total reçu reste sous l’accordé. En vrai : au premier passage de chaque robot que le coordinateur lancera, la ligne « place accordée », la pièce jointe au bon nom, égale à la ligne « transfert ».",
+ "cas_reels": [
+  {
+   "cas": "Classement 2025 depuis la base, LMNP : 4 appels, 3,7 Mo (passage du 24/12)",
+   "attendu": "passe : accordé 25, pièce jointe d’environ 3,7 Mo",
+   "piege": false
+  },
+  {
+   "cas": "Classement complet : mémoire de 13,4 Mo dans la base, trois lectures en même temps",
+   "attendu": "passe s’il prend moins de 25 ; sinon arrêt avant le dépassement, rouge, alerte",
+   "piege": true
+  },
+  {
+   "cas": "Journal CHELSY 2025 depuis la base : 5 appels, 0,5 Mo, puis trois programmes à la suite dans un passage complet",
+   "attendu": "les programmes partagent la même place ; une seule pièce jointe pour tout le passage",
+   "piege": false
+  },
+  {
+   "cas": "Comptes intermédiaires 2025 : 59 fichiers pris sur OneDrive, seulement les liens par l’appli",
+   "attendu": "passe ; les octets de OneDrive ne comptent pas",
+   "piege": false
+  },
+  {
+   "cas": "Archive 2025 : 536 empreintes, quatre demandes en même temps",
+   "attendu": "passe ; 6 Mo déjà pris : les demandes attendent leur tour au lieu d’arrêter ; seulement 5 à 10 Mo accordés : une demande à la fois",
+   "piege": false
+  },
+  {
+   "cas": "Journal de nuit du 24/12 : l’appli répond 402 à chaque appel",
+   "attendu": "aucun faux arrêt, presque rien compté, le robot dit la panne comme aujourd’hui",
+   "piege": true
+  },
+  {
+   "cas": "un robot qui boucle ou une base qui grossit : la 6e réponse de 4 Mo ferait dépasser 25",
+   "attendu": "arrêt avant l’envoi, le serveur ne voit plus aucun appel, code 1, phrase fixe",
+   "piege": true
+  },
+  {
+   "cas": "quatre appels en même temps près du plafond",
+   "attendu": "ils attendent leur tour ; arrêt quand plus aucun n’est en vol et que la place manque ; total sous l’accordé",
+   "piege": true
+  },
+  {
+   "cas": "le robot rattrape les erreurs d’appel (.catch) et relance trois fois",
+   "attendu": "l’arrêt sort du programme : ni rattrapé, ni relancé",
+   "piege": true
+  },
+  {
+   "cas": "Journal : le premier programme s’arrête au plafond, l’étape « avis » est en always()",
+   "attendu": "elle repart du même compte et s’arrête à son premier appel",
+   "piege": true
+  },
+  {
+   "cas": "beaucoup de passages à la main le même jour (35 Journal le 23/12)",
+   "attendu": "le dernier reçoit ce qui reste, le suivant est refusé avant tout appel, rouge ; le lendemain UTC repart à 60",
+   "piege": true
+  },
+  {
+   "cas": "Journal, Comptes intermédiaires et Classement en même temps (5 h 40, 6 h 10, 6 h 40, retards de GitHub)",
+   "attendu": "25, puis 25, puis 10 : jamais plus de 60 à eux trois",
+   "piege": true
+  },
+  {
+   "cas": "deux passages démarrent à la même seconde et se voient l’un l’autre",
+   "attendu": "chacun garde la place de l’autre : accordé 25 et 25",
+   "piege": true
+  },
+  {
+   "cas": "passage relancé (essai 2) après un arrêt",
+   "attendu": "les deux essais comptent, noms différents ; le passage ne se compte pas lui-même « en cours »",
+   "piege": true
+  },
+  {
+   "cas": "réponse 504, coupée ou sans en-tête",
+   "attendu": "5 Mo comptés à chaque fois, jamais 0 en silence",
+   "piege": true
+  },
+  {
+   "cas": "adresse introuvable ou connexion refusée : rien n’est parti",
+   "attendu": "0 compté",
+   "piege": true
+  },
+  {
+   "cas": "programme tué au milieu de deux appels (annulation, limite de temps)",
+   "attendu": "l’étape de fin compte ces deux appels à 5 Mo chacun",
+   "piege": true
+  },
+  {
+   "cas": "étape de début plantée ou refusée",
+   "attendu": "aucun appel possible ensuite, même dans les étapes always() ; aucune pièce jointe",
+   "piege": true
+  },
+  {
+   "cas": "fichier d’accord vide, coupé ou avec un nombre négatif",
+   "attendu": "aucun appel, code 1 ; l’étape de fin compte 25 et reste rouge",
+   "piege": true
+  },
+  {
+   "cas": "pièce jointe d’une copie du dépôt, d’une autre branche, ou de la sauvegarde",
+   "attendu": "ignorée ; et la sauvegarde ignore celles de la compta",
+   "piege": true
+  },
+  {
+   "cas": "arrêt au milieu du Classement complet ou du Journal",
+   "attendu": "ce qui a été reçu est gardé dans la mémoire sur place, le passage suivant va plus loin",
+   "piege": true
+  },
+  {
+   "cas": "35 lancements à la main avant 5 h 40 UTC",
+   "attendu": "ils s’arrêtent à 35 Mo : 25 restent aux robots de nuit",
+   "piege": true
+  },
+  {
+   "cas": "demande de fichier qui attend sa place et dépasse son délai",
+   "attendu": "la demande d’un lien ne part pas et ne compte pas",
+   "piege": true
+  },
+  {
+   "cas": "un seul appel de 30 Mo",
+   "attendu": "l’appel est parti : compté 30, plus aucun autre, fin rouge « plus que l’accordé »",
+   "piege": true
+  },
+  {
+   "cas": "robot lancé sur un PC ou dans un essai, sans GARDE_COMPTA",
+   "attendu": "rien ne change",
+   "piege": true
+  },
+  {
+   "cas": "config/transfert.json sans la partie compta, ou plafond en texte",
+   "attendu": "refus rouge avant tout appel",
+   "piege": true
+  },
+  {
+   "cas": "fichiers servis par l’appli (VOIE_FICHIERS=appli)",
+   "attendu": "les octets de l’hébergement comptent et arrêtent au même plafond",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "liste GitHub (pièces jointes ou passages) illisible : 3 essais, puis refus rouge",
+  "service_sature": "appli saturée : 504 comptés 5 Mo chacun, arrêt possible après quatre ou cinq, dit dans la phrase (« dont N sans mesure »)",
+  "donnee_absente": "config/transfert.json ou fichier d’accord absent : aucun appel, code 1"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ac2b6dbfe1325963d (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE au second avis. Premier avis (agent a1f7d2189857aa686) « non » : l’arrêt pendant des appels en même temps était un faux arrêt ; corrigé, il attend. MOYEN pris : place de nuit rendue une fois la nuit passée, appels d’un programme mort comptés et jamais attendus, « memoire=oui » écrit à l’arrêt, lecture des passages en cours avant les pièces jointes, fichier renommé. Écrits comme limites : délai des appelants près du plafond, Archive sans reprise."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "mesure en ligne, premiers passages lus le 24/12, limites officielles lues"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "repris de la recette du 24/12 ; fusion automatique seulement avant l’envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table, aucune clé ; un droit de lecture GitHub (actions: read)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "faux arrêt : attente des appels en vol, essais en parallèle, alerte rouge si refus"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, ou plafonds changés dans config/transfert.json"
+  }
+ }
+}

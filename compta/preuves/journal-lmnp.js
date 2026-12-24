@@ -130,6 +130,16 @@ function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai
 }
 
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
+/** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */
+function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
+  if (liste === undefined) return null;
+  const illisible = 'réserve de la règle illisible', texte = (/** @type {any} */ t) => typeof t === 'string' && t.trim() !== '';
+  if (!Array.isArray(liste) || liste.some((r) => !r || !texte(r.regle))) return illisible;
+  const l = liste.filter((r) => r.regle === regle);
+  if (!l.length) return null;
+  return l.length === 1 && texte(l[0].reserve) ? l[0].reserve : illisible;
+}
+
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, paires, blocage, extournees } = x, debit = u.montant < 0;
@@ -184,7 +194,11 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   else if (v.verdict !== 'reliee') raisons.push('aucune pièce reliée selon le juge des pièces');
   else if (v.montant_ocr !== false) raisons.push('pièce au montant lu par OCR seulement');
   // lot A26j-6 : facture mensuelle payée ; elle répond seule à la réserve des à-nouveaux, jamais à une autre
-  if (debit && blocage && raisons.length === 1 && raisons[0] === blocage && x.abonnements.has(String(u.id))) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  // lot A26j-10 : la raison propre reste dite quand la réserve générale tombe ; abonnement non jugé, ou autre règle : sa réserve écrite
+  const juge = debit && x.abonnements.has(String(u.id));
+  if (juge && raisons.every((r) => r === blocage)) { const non = x.abonnements.get(String(u.id)); if (non) raisons.push(non); else raisons.length = 0; }
+  const propre = juge ? null : reserveRegle(cfg.reserves_regles, String(u.regle));
+  if (propre) raisons.push(propre);
   return { contre: k.compte, prouve: !raisons.length, raison: raisons.join(' ; ') || null, lib: null };
 }
 
@@ -332,8 +346,8 @@ function construire(/** @type {any} */ e) {
     const c = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
     // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
-    for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle });
-    if (l.montant > 0 && !c.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant }); // lot A77m : id = retrait d'un crédit apparié
+    for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle, compte: l.compte });
+    if (l.montant > 0 && !c.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant, date: l.date, libelle: l.libelle }); // lot A77m : id = retrait d'un crédit apparié ; date et libellé : virement d'un tiers
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));

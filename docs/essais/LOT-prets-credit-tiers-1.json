@@ -1,0 +1,81 @@
+{
+ "lot": "prets-credit-tiers-1",
+ "code": "cb9ad6ba0fc0ccb5405a46ad2422824ff3b42068",
+ "cas": [
+  {
+   "cas": "Virement reçu d'un tiers le même jour que le débit du même montant, échéance payée en trois débits, dont un « solde retard »",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « le même jour ou la veille » : partagée, trois débits reliés, virement toujours à prouver ; hors dépôt, le vrai libellé du virement répond au motif, sans mot exclu ni nom de la banque débitée"
+  },
+  {
+   "cas": "Même virement, daté de la veille du débit",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « le même jour ou la veille » : partagée"
+  },
+  {
+   "cas": "Même virement, daté du lendemain du débit ou plus tard",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « même virement après le débit » : lendemain et quinze jours après, doute gardé sur les trois débits, aucune écriture perdue"
+  },
+  {
+   "cas": "Même jour, libellé qui n'est pas un virement reçu, ou qui porte un mot de retour (annulation, rejet, retour, remboursement, extourne, régularisation), d'échéance ou de prêt, avec ou sans accent, en majuscules ou non",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « libellé qui n'est pas un virement reçu… » : 27 libellés, doute gardé ; l'essai a trouvé « VIR ECH », absent des mots exclus, ajouté"
+  },
+  {
+   "cas": "Même jour, virement qui nomme la banque prêteuse (réglage du compte)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « virement qui nomme la banque du compte débité » : trois écritures du nom ; compte sans banque réglée : doute gardé"
+  },
+  {
+   "cas": "Même jour, libellé vide ou absent ; crédit sans date ou à date illisible",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « libellé vide ou absent » : doute gardé ; date illisible : jamais partagée"
+  },
+  {
+   "cas": "Deux crédits du même montant : un virement de tiers avant le débit, et un autre qui garde le doute",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « deux crédits du même montant » : doute gardé"
+  },
+  {
+   "cas": "Crédit du montant de l'échéance entière, échéance payée en plusieurs débits : virement de tiers au plus tard le jour du premier débit ; puis après le premier débit",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « crédit du montant de l'échéance entière » : partagée le jour du premier débit, doute après"
+  },
+  {
+   "cas": "Deux échéances du même montant, virement de tiers après la première et avant la seconde",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « deux échéances du même montant » : une en doute, l'autre reliée"
+  },
+  {
+   "cas": "Deux débits partiels du même montant dans une échéance, virement de tiers daté entre les deux",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « deux débits partiels égaux » : les trois débits gardent le doute"
+  },
+  {
+   "cas": "Échéance payée en un seul débit, virement de tiers du même montant le même jour",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « échéance en un seul débit » : partagée le même jour, doute le lendemain"
+  },
+  {
+   "cas": "Crédit déjà apparié à son débit par sa date « ECHE »",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « crédit déjà apparié » : mêmes écritures avec et sans le réglage"
+  },
+  {
+   "cas": "Réglage absent, vide ou motif invalide",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « réglage absent, vide ou motif invalide » : neuf formes, doute gardé, écritures en place"
+  },
+  {
+   "cas": "Autres prêts et autres années, aucun crédit du même montant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-prets-credit-tiers-1.test.js, « aucun crédit du même montant » : mêmes écritures et même résumé ; tests/compta-lotA77b et A77m : échéanciers figés inchangés"
+  },
+  {
+   "cas": "Essais d'autres lots qui figent une version ou une empreinte de réglage",
+   "conforme": true,
+   "resultat": "tests/compta-lotA77m : version 5, aucun contrôle retiré ; suite complète avant la relecture : 0 échec"
+  }
+ ]
+}

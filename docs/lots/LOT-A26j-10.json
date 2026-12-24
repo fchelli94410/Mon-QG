@@ -1,0 +1,112 @@
+{
+ "lot": "A26j-10",
+ "objet": "Réserves propres des lignes du journal LMNP gardées quand la réserve générale des à-nouveaux tombe (étape 26)",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agents indépendants aa6a3c23494246ecd (première version), ad18fbde6b4608238 (version corrigée) et a2aef399b4c3ae06e (version réunie)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "1re relecture (agent aa6a3c23494246ecd) : « non » : identifiant en clé de configuration, essai autre-personne cassé (GRAVE) ; cotisation foncière des entreprises admise sans contrôle de l'année de l'avis (MOYEN). Corrigé : réserves en liste, réserve d'année."
+  }
+ ],
+ "base": "198f2a9a0ef71db92f805e4ec6b088acd1aa4aff",
+ "relu": "119205aa3438ace327dd9f8f9205079f55edf9ef",
+ "rapport": "docs/lots/LOT-A26j-10-relecture.md",
+ "rapport_sha256": "5cc094c3d5f838c6aa22f6752ffd584a96006aa5e5616c91f3c1c701d864df7f",
+ "regles_comptables": "aucune : pas de règle nouvelle, des réserves déjà écrites et relues sont de nouveau dites ; aucun montant, compte ni nombre d'écritures ne change",
+ "fin": {
+  "points": [
+   {
+    "demande": "Corriger les 2 prélèvements internet dits « prouvés » à tort (facture de janvier, facture de décembre), avec un essai qui garde la réserve « à cheval » même sans la réserve générale des à-nouveaux",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « internet, à-nouveaux soldés : février à novembre reliés ; janvier et décembre à prouver, période à cheval »"
+   },
+   {
+    "demande": "Chercher si d'autres réserves tombaient avec la réserve générale des à-nouveaux, et les garder : loyers des bureaux (nature de la location), copropriété (fonds de travaux), diagnostic avant vente",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « loyer de bureau, copropriété, diagnostic, à-nouveaux soldés : à prouver avec leur réserve ; montant et compte inchangés » ; tests/compta-lotA26j10.test.js, test « configuration : chaque règle de charge ou de produit a sa réserve ou son exception motivée, jamais les deux ; chaque règle citée existe »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Facture internet de janvier ou de décembre, à-nouveaux soldés : plus de réserve générale",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « internet, à-nouveaux soldés : février à novembre reliés ; janvier et décembre à prouver, période à cheval »"
+   },
+   {
+    "cas": "Facture internet de février à novembre, à-nouveaux soldés",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « internet, à-nouveaux soldés : février à novembre reliés ; janvier et décembre à prouver, période à cheval »"
+   },
+   {
+    "cas": "Prélèvement internet avec une autre raison propre (crédit du même montant, deux factures le même mois, remarque douteuse), à-nouveaux soldés",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « internet, à-nouveaux soldés : toute autre raison propre reste (crédit du même montant, remarque, vendeur) »"
+   },
+   {
+    "cas": "Prélèvement internet sans facture reliée ou au montant lu par OCR",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « internet sans facture ou lue par OCR : raison d'avant mot pour mot, une seule fois »"
+   },
+   {
+    "cas": "Loyer d'un bureau encaissé et prouvé par son contrat, à-nouveaux soldés",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « loyer de bureau, copropriété, diagnostic, à-nouveaux soldés : à prouver avec leur réserve ; montant et compte inchangés »"
+   },
+   {
+    "cas": "Appel de copropriété d'un bien loué en entier, relié à sa pièce, à-nouveaux soldés",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « loyer de bureau, copropriété, diagnostic, à-nouveaux soldés : à prouver avec leur réserve ; montant et compte inchangés »"
+   },
+   {
+    "cas": "Facture de diagnostic qui dit « avant vente », reliée et payée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « loyer de bureau, copropriété, diagnostic, à-nouveaux soldés : à prouver avec leur réserve ; montant et compte inchangés »"
+   },
+   {
+    "cas": "Réserve générale des à-nouveaux encore présente (dette d'ouverture non soldée, ou à-nouveaux non fournis)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « réserve générale présente : dite d'abord, puis la réserve propre ; une facture d'abonnement en règle lève la générale »"
+   },
+   {
+    "cas": "Règle à réserve dont la ligne a déjà une autre raison (part privée, OCR, pas de pièce)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « autre raison déjà là : gardée mot pour mot, la réserve propre après »"
+   },
+   {
+    "cas": "Taxe foncière payée et prouvée par son avis, achat immobilisé payé, dotations, prêts, plateformes, gérants",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « règle sans réserve, achat immobilisé : inchangés, reliés » ; taxe foncière : tests/compta-lot-foncier-prouve-1.test.js, inchangé"
+   },
+   {
+    "cas": "Règle de charge (classe 6) ou de loyer (706) du classement sans réserve écrite, sans abonnement jugé et sans exception motivée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « configuration : chaque règle de charge ou de produit a sa réserve ou son exception motivée, jamais les deux ; chaque règle citée existe »"
+   },
+   {
+    "cas": "Remboursement (crédit) classé par une règle à réserve",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « remboursement classé par une règle à réserve : à prouver, même raison »"
+   },
+   {
+    "cas": "Autres charges qui ne tiennent aujourd'hui que par une pièce lue par OCR, un bien non lu ou une pièce absente : box d'Arles, électricité, assurances des biens, assurance de prêt, honoraires du cabinet, plombier",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « configuration : chaque règle de charge ou de produit a sa réserve ou son exception motivée, jamais les deux ; chaque règle citée existe »"
+   },
+   {
+    "cas": "Cotisation foncière des entreprises : impôt de l'année civile, dû et payé dans l'année",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j10.test.js, test « configuration : chaque règle de charge ou de produit a sa réserve ou son exception motivée, jamais les deux ; chaque règle citée existe » ; plus prudent que la fiche : une réserve « année de l'avis d'impôt non lue » au lieu d'une exception (première relecture)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j10.test.js, test « liste des réserves mal formée, texte vide ou illisible : à prouver, jamais une erreur »",
+   "service_sature": "sans objet : calcul pur, aucun service appelé",
+   "donnee_absente": "tests/compta-lotA26j10.test.js, test « abonnement non jugé (biens ou pièces non fournis, liste mal formée, avoir, part de carte) : réserve de secours, jamais prouvé »"
+  },
+  "tests": "essais écrits avant le code ; suite entière relancée sur la version réunie avec la recette",
+  "retour_arriere": "git revert du lot puis nouveau calcul ; aucune donnée transformée",
+  "controle_en_ligne": "Après un calcul du journal LMNP 2025, lecture seule : 9 prélèvements internet « reliee » ; janvier, juillet et décembre à prouver ; 24 loyers des bureaux, 4 appels de copropriété et le diagnostic de février à prouver avec leur raison ; 12 lignes de banque des classes 2, 6 et 7 « reliee » au lieu de 43 ; montants et soldes de ces lignes inchangés"
+ }
+}

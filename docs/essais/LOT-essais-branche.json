@@ -1,0 +1,96 @@
+{
+ "lot": "essais-branche",
+ "code": "3d23a8b621b566b3a0c87c473e3b915996e66744",
+ "cas": [
+  {
+   "cas": "Une branche de fil complète est envoyée",
+   "conforme": true,
+   "resultat": "Suite complète sans clé jouée puis bilan lu : 9518 réussis, 253 pas joués, rangés sous 13 raisons, vert"
+  },
+  {
+   "cas": "Un essai casse, comme IND2 ou forme-journaux dans la nuit du 24/12",
+   "conforme": true,
+   "resultat": "Essai inventé en échec : rouge, son nom dans le bilan"
+  },
+  {
+   "cas": "Un contrôle avant ou après les essais casse : syntaxe, eslint, tsc, ou un des programmes tests/*.mjs",
+   "conforme": true,
+   "resultat": "npm en erreur sans sortie d'essais : « pas joués ou coupés avant la fin » ; essais bons puis programme en échec : « un programme joué après eux a échoué » ; rouge dans les deux cas"
+  },
+  {
+   "cas": "Essai sauté faute de clé, de navigateur ou d'un outil absent",
+   "conforme": true,
+   "resultat": "Essai, sous-essai et groupe sautés : nommés avec la raison, vert ; suite complète : mêmes noms que node"
+  },
+  {
+   "cas": "Essai sauté sans raison écrite, ou marqué « à faire »",
+   "conforme": true,
+   "resultat": "skip sans texte et todo en erreur : nommés, avertissement, vert comme node"
+  },
+  {
+   "cas": "Sous GitHub (CI=true) sans la clé, les essais aux vraies données s'arrêtent en erreur au lieu de se sauter",
+   "conforme": true,
+   "resultat": "CI=true et QG_SANS_DONNEES_REELLES='1' : 388 réussis, 192 sautés, 0 échec sur les fichiers concernés ; la variable est contrôlée dans le robot"
+  },
+  {
+   "cas": "Recherche sautée sans SKIP : programmes tests/lmnp.mjs et tests/perso.mjs qui écrivent « sautés » et finissent bien, essais réussis qui disent en simple remarque « recherche sautée », « non cherchés » ou « non faite »",
+   "conforme": true,
+   "resultat": "Suite complète : quatre lignes recopiées, dont tests/lmnp.mjs et tests/perso.mjs ; 72e-4 et 72e-5 le disent maintenant aussi"
+  },
+  {
+   "cas": "Essais annulés (délai, processus arrêté)",
+   "conforme": true,
+   "resultat": "Essai inventé trop long : rouge, « 1 essai(s) annulé(s) », nom donné"
+  },
+  {
+   "cas": "Nom ou raison d'essai contenant un dièse échappé, un pour cent ou un début de commande GitHub (« :: »)",
+   "conforme": true,
+   "resultat": "Noms « ::error:: » et « ##[error] » : affichés après un tiret, jamais en commande ; dièse échappé relu"
+  },
+  {
+   "cas": "Nombre d'essais sautés annoncé par node différent du nombre de noms trouvés ; une suite « describe » sautée porte aussi SKIP sans entrer dans ce nombre",
+   "conforme": true,
+   "resultat": "Résumé annonçant 2 sautés pour 1 nommé : rouge ; groupe sauté : compte juste, vert"
+  },
+  {
+   "cas": "Vert trompeur : sortie coupée, aucun essai joué, résumé absent, échec caché par un tuyau",
+   "conforme": true,
+   "resultat": "Sortie coupée, vide, zéro essai, code 1 derrière le tuyau : rouge ; script du robot joué avec un faux npm"
+  },
+  {
+   "cas": "Fichier d'essais qui ne contient aucun essai joué",
+   "conforme": true,
+   "resultat": "Fichier vide et fichier qui s'arrête par process.exit(0) : rouge, nom du fichier"
+  },
+  {
+   "cas": "La branche change les essais, le robot ou un programme",
+   "conforme": true,
+   "resultat": "Lu dans le robot par un essai : aucun secret, lecture seule, jeton pas gardé, --ignore-scripts"
+  },
+  {
+   "cas": "Copie du dépôt faite par un inconnu, ou sa demande de fusion",
+   "conforme": true,
+   "resultat": "Départ par push sur claude/** seulement, contrôlé par un essai"
+  },
+  {
+   "cas": "Deux envois de suite sur la même branche",
+   "conforme": true,
+   "resultat": "Groupe « essais- » propre à la branche, l'ancien passage arrêté, contrôlé par un essai"
+  },
+  {
+   "cas": "Dix fils envoient en même temps que la recette",
+   "conforme": true,
+   "resultat": "Lu sur docs.github.com : vingt robots à la fois ; environ 30 envois par heure vus cette nuit, soit trois places tenues en moyenne"
+  },
+  {
+   "cas": "Essais d'écran, qui demandent un navigateur",
+   "conforme": true,
+   "resultat": "Navigateur présent ici, donc joués ; absents sous GitHub : à lire au premier vrai passage"
+  },
+  {
+   "cas": "Une branche partie avant ce lot n'a pas le fichier de robot",
+   "conforme": true,
+   "resultat": "Lu dans GitHub : un envoi joue les robots de la branche elle-même ; écrit dans la marche à suivre"
+  }
+ ]
+}
