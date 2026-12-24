@@ -1,0 +1,102 @@
+{
+ "lot": "robot-dit-ouverture-1",
+ "code": "a684847a8155be4d7a68192c4e2ff5a8468e3be4",
+ "cas": [
+  {
+   "cas": "FCI 2026, 486 repris",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : « 0 compte 486 non repris » ajouté à la ligne, sortie 0."
+  },
+  {
+   "cas": "Un ou plusieurs 486 non repris",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : nombre 2 dit, sans numéro de compte ni alarme, sortie 0 ; tests/cca-ouverture.test.js, données inventées : grand livre non cité, un compte compté."
+  },
+  {
+   "cas": "Chelsy 2026, pas de 486",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : ouverture sans 486 : 0."
+  },
+  {
+   "cas": "Appli plus ancienne que le robot : nombre absent de la réponse",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : champ retiré : « 486 : nombre non rendu », sortie 0."
+  },
+  {
+   "cas": "Nombre présent mais illisible (texte, négatif, à virgule)",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : texte, négatif, à virgule : réponse illisible, rouge."
+  },
+  {
+   "cas": "Journal déjà rangé, relancé",
+   "conforme": true,
+   "resultat": "Lu dans le code : le nombre est calculé à chaque passage, avant de savoir si le journal est déjà rangé ; pas d'essai à part."
+  },
+  {
+   "cas": "Le même statut sur deux comptes 486",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux comptes 486 : 2 ; les autres statuts présents ne sont pas comptés."
+  },
+  {
+   "cas": "Ouverture qui cite un jeu de deux grands livres, les deux documents et leurs lignes présents en base",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux documents présents : jeu lu, aucun document ni ligne lus, clé gardée dans les sources, 1 compte compté, cause « en double » ; pour le 408, tests/detail-408-ouverture.test.js, cause identique."
+  },
+  {
+   "cas": "Ouverture qui cite un jeu d'un seul grand livre",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js et tests/detail-408-ouverture.test.js d'avant toujours verts : un seul grand livre, mêmes écritures."
+  },
+  {
+   "cas": "Exercice jugé (2025), journal définitif",
+   "conforme": true,
+   "resultat": "reponseProvisoire et journalProvisoire ne servent qu'à l'exercice en cours ; les tests du journal définitif sont inchangés et verts."
+  },
+  {
+   "cas": "Calcul seul (reprisesCca, journalEntite) : ligne d'ouverture du 486 à zéro avec un tiers, et une autre à montant sans tiers",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : reprise écrite, 486 à zéro, aucun compte non repris."
+  },
+  {
+   "cas": "Même ouverture lue en base",
+   "conforme": true,
+   "resultat": "tests/ouverture-lue.test.js, inchangé et vert : une ligne sans débit ni crédit rend l'ouverture illisible."
+  },
+  {
+   "cas": "Nombre présent mais null",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : nombre null : réponse illisible, rouge."
+  },
+  {
+   "cas": "Le nombre est ajouté à la réponse seulement",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : le nombre n'est pas dans le journal rangé ; deux passages, même clé."
+  },
+  {
+   "cas": "reponseProvisoire appelée sans les statuts (ils sont dans r.statuts, pas dans r.journal)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : champ absent, jamais 0."
+  },
+  {
+   "cas": "Lignes de banque pas encore classées, et passage depuis la base",
+   "conforme": true,
+   "resultat": "tests/journal-provisoire.test.js, données inventées : nombre dit sans classement ; tests/provisoire-depuis-base.test.js : dit aussi depuis la base, même ligne."
+  },
+  {
+   "cas": "486 à l'ouverture dans une société sans réglage od.cca",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : société sans réglage : 1."
+  },
+  {
+   "cas": "Deux lignes d'ouverture du même compte 486, non repris",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux lignes du même compte : 1."
+  },
+  {
+   "cas": "Exercice 2026 devenu à juger, ouverture citant deux grands livres",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : les essais du jeu à deux grands livres passent par le rangement du journal définitif : même règle."
+  }
+ ],
+ "limite": "Aucun essai sur la vraie base avant la mise en ligne ; contrôle prévu par un passage 2026 de FCI et de Chelsy."
+}
