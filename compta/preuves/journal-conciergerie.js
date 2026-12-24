@@ -15,12 +15,14 @@ import { documentEntier, nomDuBien, pieceDite } from './piece-ecriture.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.lecteur === 'cleerz' && s.faits.frequence === 'mensuelle');
-const REGLES = req('../../config/classement.json').regles, JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-3';
+const REGLES = req('../../config/classement.json').regles;
+// lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
+const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-4';
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
-export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), JOURNAL_OD, CONFIG_LIGNES, CONFIG_CAUSES];
+export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), CONFIG_LIGNES, CONFIG_CAUSES, PG.code, PG.lib];
 /** compte d'honoraires de la configuration (nature « conciergerie ») ; un autre compte jugé sur la pièce = facture listée @param {any} b */
 const honorairesDe = (b) => { const c = (b && Array.isArray(b.couples) ? b.couples : []).filter((/** @type {any} */ x) => x && net(x.nature) === 'conciergerie'); return c.length === 1 && /^622\d{3}$/.test(String(c[0].compte)) ? String(c[0].compte) : null; };
 const PAIEMENT = 'facture de la conciergerie, paiement à prouver', ACHAT = 'achat ou ligne hors de la liste des services de la conciergerie, ou débours isolé : nature et compte à juger';
@@ -145,7 +147,7 @@ function famille(source, e) {
     const causes = causesDe(raisons.map((y) => (u && y === PAIEMENT ? DETAIL_NON_LU : y)), l.doc), x = { statut: raison ? 'a-prouver' : 'reliee', raison, ...(raison ? { causes } : {}) }, charge = (/** @type {number} */ m, /** @type {any} */ y) => ({ compte: honoraires, debit: m, credit: 0, ...y });
     // facture sûre : services reliés, toute autre ligne à prouver pour son montant ; le paiement couvre le tout
     const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: ACHAT, causes: causesDe([ACHAT], l.doc) })];
-    od.push({ journal: JOURNAL_OD, date: finDeMois(l.periode), piece: pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
+    od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
       lignes: [...charges, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
     f.ecrites += 1; f.ttc_ecrit += ttc || 0;
   }
