@@ -1,0 +1,88 @@
+{
+ "lot": "A63f2",
+ "demande": [
+  "1) la remarque « moyen » de 63f"
+ ],
+ "existant": "causesVentes (compta/preuves/fec-causes.js, lot A63f) forme trois groupes de ventes : le mois entier, les ventes seules d'un même montant sans commission, toutes les ventes seules de l'année. Seul le mois a une date limite et exige toutes les ventes du mois. Remarque du relecteur de 63f : quand les ventes restées seules tiennent dans un seul mois, le groupe « année » (et de même le groupe « même montant ») refait un groupe du mois sans cette limite ni cette exigence. Remarque faible du même : une vente 706 accompagnée d'un produit 708 dans la même écriture compte pour une seule vente, alors qu'on ne sait pas à quoi va la commission.",
+ "preuve_de_fin": "Essais écrits avant le code et vus en échec. Copie de la vraie base du 24/12 à 6 h 32 : comparaison strictement identique avant et après (14 causes, 170 lignes, mêmes compteurs) ; essayé hors dépôt.",
+ "cas_reels": [
+  {
+   "cas": "Ventes restées seules toutes dans un même mois, ligne du cabinet datée après le délai du mois",
+   "attendu": "aucune cause : le groupe de l'année ne remplace pas le mois",
+   "piege": true
+  },
+  {
+   "cas": "Mois incomplet : une vente du mois déjà rapprochée ailleurs, l'autre reste seule et son net tombe sur une ligne du cabinet",
+   "attendu": "aucune cause",
+   "piege": true
+  },
+  {
+   "cas": "Encaissements égaux sans commission, tous dans un même mois incomplet ou hors délai, leur somme sur une ligne du cabinet",
+   "attendu": "aucune cause par le groupe « même montant »",
+   "piege": true
+  },
+  {
+   "cas": "Écriture de l'appli avec une vente 706, un autre produit (708) et une commission commune",
+   "attendu": "aucune cause : on ne sait pas à quoi va la commission",
+   "piege": true
+  },
+  {
+   "cas": "Écriture de l'appli avec une vente 706 et un autre produit (708), sans commission",
+   "attendu": "cause gardée : rien à répartir",
+   "piege": false
+  },
+  {
+   "cas": "Mois entier avec deux ventes du même montant et une troisième : une ligne du cabinet pour les deux ventes égales, une autre pour le mois entier",
+   "attendu": "aucune cause, comme avant : le groupe refusé compte encore pour voir que deux groupes se partagent des lignes",
+   "piege": true
+  },
+  {
+   "cas": "Conciergerie annuelle : ventes seules sur plusieurs mois, une ligne du cabinet",
+   "attendu": "cause gardée, inchangée",
+   "piege": false
+  },
+  {
+   "cas": "Loyers de deux bureaux, douze encaissements égaux chacun",
+   "attendu": "deux causes gardées, inchangées",
+   "piege": false
+  },
+  {
+   "cas": "Loyer et complément du même mois, mois entier et dans le délai",
+   "attendu": "cause du mois gardée, inchangée, même quand le groupe refusé de l'année ou du même montant est identique",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Inchangé : ligne illisible = la comparaison entière s'arrête ; exception dans les causes = toutes retirées et c'est dit.",
+  "service_sature": "Sans objet : calcul pur, aucun appel.",
+  "donnee_absente": "Aucune vente seule : aucun groupe, aucune cause, aucune erreur (inchangé)."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ad367218487c24503 (la première version, relue par l'agent aba4e1f5b10a93870, avait eu un « non » : un groupe retiré trop tôt faisait apparaître une cause ; corrigé dans la méthode, avec un cas)",
+  "verdict": "pro",
+  "avis": "Cause ajoutée : non, la nouvelle liste est l'ancienne avec un filtre en plus (300 000 tirages au hasard, 0 ajout). Vraies données identiques. Remarques reprises ici : refus de deux produits limité aux écritures avec commission, limites écrites, essai du groupe identique au mois."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "A63f en recette (5623df82), base de ce lot"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fec-causes.js : étape 63 donnée à ce fil ; aucun fichier du journal touché"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "copie de lecture de la base du 24/12 à 6 h 32, hors du dépôt"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "une cause en plus : impossible, les refus se font après la recherche des partages, sur la liste d'avant ; une vraie cause perdue : essayé sur la vraie base, les 14 causes restent ; aucun montant ne change"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis nouveau calcul"
+  }
+ },
+ "methode": "Dans causesVentes, chaque groupe trouvé est gardé jusqu'au bout pour repérer ceux qui se partagent une ligne ; à la fin seulement sont retirés : les groupes sans date limite (« même montant » et « année ») dont toutes les ventes sont du même mois, et ceux dont une écriture porte une commission et plus d'un produit (compte 70). Un groupe du mois identique à un groupe refusé reste retenu : c'est le mois qui l'explique, avec sa date limite. Version : fec-comptes-5, le résultat peut changer pour d'autres données. Limite connue, gardée : des ventes seules de deux mois incomplets restent acceptées par le groupe « année » ; le total est exact et la cause « à prouver ». Autre limite, voulue : dans un mois incomplet, des encaissements égaux ne sont plus expliqués."
+}
