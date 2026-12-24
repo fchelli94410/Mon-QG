@@ -1,0 +1,118 @@
+{
+ "lot": "FCI-71c",
+ "demande": [
+  "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 et 3 h 44 UTC) : forme du FEC de FCI et Chelsy ; préparer et régler les 14 « tiers sans nom » dans un autre fichier que journal-entite.js.",
+  "Nom d'un tiers (CompAuxLib) absent des auxiliaires du journal et du FEC de l'exercice précédent : lu dans le grand livre de l'exercice déjà rangé, au compte auxiliaire de même code ; jamais deviné, jamais écrit dans le code ni la config."
+ ],
+ "existant": "compta/preuves/forme-fec.js › nomTiers : nom pris dans journal.auxiliaires[compte][aux].lib (jamais rempli par journal-entite.js), puis dans le FEC N-1 (aux_num → aux_lib) ; sinon « tiers-sans-nom ». Lot FCI-71b (en recette 7cf808ae) : api/_compta_fec_forme.js lit déjà le jeu gl-<e>:N (glPourForme garde les libellés de toutes les clés de totaux, comptes auxiliaires compris, et marque les doubles). journal-entite.js compare déjà les auxiliaires de l'appli aux comptes auxiliaires du grand livre, de même code, pour les seuls comptes collectifs listés en config (cfg.comparer_aux : FCI 411000 et 401000, Chelsy 401000). Liste réelle : refaire-zero/fci/etape71-forme-fec-cas.md ; lu en base (journal 2025 et gl-entite-v4) : FCI 13 lignes, 4 codes nouveaux en 2025 (un fournisseur 5 lignes, trois clients 5 + 2 + 1), Chelsy 1 ligne (un fournisseur) ; les 5 codes ont un libellé au grand livre 2025, aucun imprimé deux fois. Origine des codes : les codes auxiliaires de l'appli viennent des tables fermées de config (aux_libelle.alias pour la banque, ventes pour les factures émises) dont les valeurs sont les codes du cabinet (lot FCI-B3-78a-3a) ; journal-entite.js › comparer rapproche déjà chaque auxiliaire de l'appli du compte auxiliaire du grand livre par (cfg.aux_gl || {})[code] || code. Lu en base (jeu journal 2025, comparaison) : les 5 codes sont rapprochés chacun d'un seul compte auxiliaire du grand livre (FCI : 3 clients sous 411000, 1 fournisseur sous 401000 ; Chelsy : 1 fournisseur sous 401000), 2 aux montants égaux, 3 à prouver pour des montants. Le jeu du grand livre ne dit pas sous quel collectif est rangé un compte auxiliaire.",
+ "preuve_de_fin": "Tests sur données inventées, un par cas ; npm test 0 échec. En ligne, après le robot « Journal de banque » : base-fec-forme:fci:2025 et chelsy:2025 sans « tiers-sans-nom » (14 → 0), dit « tiers-gl-n » compté (13 et 1). VERSION_FORME_FEC passe à forme-fec-4.",
+ "cas_reels": [
+  {
+   "cas": "Ligne d'un compte collectif listé en cfg.comparer_aux dont le code auxiliaire est absent du FEC N-1 et a un libellé au grand livre de l'exercice (vrai cas : 13 lignes FCI, 1 ligne Chelsy).",
+   "attendu": "Nom du grand livre, compté en « tiers-gl-n » (dit, pas une erreur).",
+   "piege": false
+  },
+  {
+   "cas": "Code auxiliaire présent dans le FEC N-1 (vrai cas : clients et fournisseurs repris de 2024).",
+   "attendu": "Inchangé : nom du FEC N-1, le grand livre n'est pas lu pour lui.",
+   "piege": true
+  },
+  {
+   "cas": "Code auxiliaire nommé dans les auxiliaires du journal.",
+   "attendu": "Inchangé : nom du journal d'abord.",
+   "piege": true
+  },
+  {
+   "cas": "Code auxiliaire imprimé deux fois au grand livre (deux noms possibles).",
+   "attendu": "Aucun nom ; « tiers-ambigu » (erreur), jamais l'un des deux.",
+   "piege": true
+  },
+  {
+   "cas": "Code auxiliaire au grand livre avec un libellé vide, ou absent du grand livre.",
+   "attendu": "« tiers-sans-nom », comme aujourd'hui.",
+   "piege": true
+  },
+  {
+   "cas": "Ligne d'un compte collectif non listé en cfg.comparer_aux (vrai cas Chelsy : 408100, code déjà nommé par le FEC N-1).",
+   "attendu": "Grand livre jamais lu pour ce tiers : le code auxiliaire du cabinet n'est rattaché qu'aux collectifs listés ; sans nom ailleurs = « tiers-sans-nom ».",
+   "piege": true
+  },
+  {
+   "cas": "Code auxiliaire égal à un numéro de compte général du grand livre (clé numérique).",
+   "attendu": "Jamais pris comme nom de tiers : seules les clés non numériques sont des comptes auxiliaires.",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version (glPourForme rend null).",
+   "attendu": "Aucun nom emprunté ; comportement d'aujourd'hui.",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée (LMNP).",
+   "attendu": "Inchangé : la branche LMNP ne reçoit pas de grand livre.",
+   "piege": false
+  },
+  {
+   "cas": "Code auxiliaire qui porte deux noms dans le FEC N-1 (nomsDuFecAvant le garde à null), ou nommé avec un libellé vide dans les auxiliaires du journal.",
+   "attendu": "Deux noms en N-1 : « tiers-ambigu », le grand livre n'est pas lu (même règle que libelle-ambigu). Libellé vide au journal : cas suivant (FEC N-1, puis grand livre).",
+   "piege": true
+  },
+  {
+   "cas": "Code de l'appli redirigé vers un autre code du cabinet par cfg.aux_gl (aucun aujourd'hui).",
+   "attendu": "Nom lu au compte auxiliaire du code redirigé, le même que celui des montants comparés par journal-entite.js ; jamais au code non redirigé.",
+   "piege": true
+  },
+  {
+   "cas": "Même code auxiliaire sur deux collectifs différents dans le journal de l'appli (un code client du cabinet sur une ligne 401000).",
+   "attendu": "Le grand livre ne dit pas le collectif : nom emprunté seulement si toutes les lignes du code dans le journal sont sur un seul collectif de cfg.comparer_aux ; sinon « tiers-ambigu ».",
+   "piege": true
+  },
+  {
+   "cas": "cfg.comparer_aux absent ou qui n'est pas une liste (config mal formée).",
+   "attendu": "Aucun nom emprunté au grand livre (« tiers-sans-nom » comme aujourd'hui).",
+   "piege": true
+  },
+  {
+   "cas": "Libellé du grand livre fait de blancs.",
+   "attendu": "« tiers-sans-nom » (libellé vide après trim).",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre lu dans deux documents de la même année (tous les comptes imprimés deux fois).",
+   "attendu": "« tiers-ambigu » pour tous les codes empruntés : voulu, jamais un des deux noms.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Jeu du grand livre illisible, sans totaux ou d'une autre version : glPourForme rend null (lot FCI-71b), aucun nom emprunté.",
+  "service_sature": "Lecture du jeu en panne : rien d'écrit (chemin existant, lecture-ratee).",
+  "donnee_absente": "Grand livre absent ou code absent du grand livre : « tiers-sans-nom », comme aujourd'hui."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot FCI-71b en recette (7cf808ae) : lecture du jeu gl-<e>:N et glPourForme déjà faits ; ce lot part de cette version."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/forme-fec.js et api/_compta_fec_forme.js : aucune branche claude/ ne les change par rapport à la recette (40 branches les plus récentes regardées le 24/12)."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Jeux journal-fci, journal-chelsy, gl-fci, gl-chelsy 2025 présents et lus par clé (lecture seule) ; essais sur données inventées."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Seul le nom d'un tiers absent du journal et du FEC N-1 change, dans un FEC brouillard jamais transmissible ; aucun montant, compte ni statut ; aucun nom de tiers ajouté au code, à la config ni à la base (base-fec-forme garde codes et nombres)."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot (fiche propre) ; la forme est recalculée au passage suivant du robot."
+  }
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a56a4c4a24276f89d (expert-comptable et lead développeur, neuf, indépendant de l'auteur)",
+  "verdict": "pro",
+  "avis": "Règle acceptable : CompAuxLib = libellé du compte auxiliaire (BOI-CF-IOR-60-40-20, LPF art. A47 A-1), lu au grand livre du même exercice et de la même société ; un nom n'est pas un chiffre, aucun montant ne change, brouillard jamais transmissible, emprunt dit « tiers-gl-n ». 0 GRAVE. MOYEN repris dans cette fiche avant le code : tiers ambigu en N-1 ; même code que comparer (aux_gl) ; origine des codes et collectif (cas « même code sur deux collectifs »). FAIBLE repris : comparer_aux mal formé, libellé de blancs, version forme-fec-4, grand livre lu deux fois ; noms et codes des tests inventés."
+ }
+}
