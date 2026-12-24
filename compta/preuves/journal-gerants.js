@@ -5,6 +5,7 @@
 //  - nature non lue, travaux, double compte non exclu : rien d'écrit, ligne listée dans « ecartees » avec sa raison ;
 //  - dépense sans nature dans son libellé : écrite seulement par un lien rangé, achat au bilan ou facture reliée (lot A26j-11, journal-gerants-pieces.js) ;
 //  - gérant à récapitulatif : lignes d'un mois payé en banque au centime « reliée » (lot A26j-4, journal-gerants-mois.js) ;
+//  - gérant sans récapitulatif : virements imprimés reliés à la banque, honoraires des mois soldés « reliée » (lot A77lh, journal-gerants-solde.js) ;
 //  - chaque ligne de recette ou de dépense finit dans une seule case : écrite, partagée, compensée, déjà au 467 ou écartée.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
@@ -13,6 +14,7 @@ import { CONFIG_CAUSES, DOCUMENT_INCONNU, causesDe } from './causes.js';
 import { partsAutresLots } from './journal-gerants-lots.js';
 import { RESERVE_REFACTURE, depensesReliees, refacturations } from './journal-gerants-pieces.js';
 import { doutesCharge, doutesLoyer, moisPayes } from './journal-gerants-mois.js';
+import { dernierMoisSolde, honorairesJustes, tvaJuste, virementsRelies } from './journal-gerants-solde.js';
 import { compteLoyer, finDeMois, motifDe } from './journal-plateformes.js';
 import { net } from './joindre.js';
 import { dateOk } from './ligne-fec.js';
@@ -22,7 +24,7 @@ const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-9';
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-10';
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -39,7 +41,7 @@ const COMPTE = Object.fromEntries(Object.entries(CFG.compte).map(([k, v]) => [k,
 const NATURES = CFG.natures.map((/** @type {any} */ n) => ({ ...n, motif: n.motif && re(n.motif), exclus: n.exclus && re(n.exclus) }));
 const IGNORES = new Set([...CFG.appel.syndics, ...CFG.appel.mots]);
 
-const LOYER_ECRIT = 'loyer', REFACTURE = 'charge refacturée au locataire', TVA_ECRITE = 'TVA sur honoraires';
+const LOYER_ECRIT = 'loyer', REFACTURE = 'charge refacturée au locataire', TVA_ECRITE = 'TVA sur honoraires', GESTION = 'gestion';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -148,6 +150,27 @@ function statuer(aStatuer, mois, parMois, an, partPrivee) {
     const raisons = [impaye && `compte rendu du gérant, mois non prouvé payé : ${impaye}`, doute, ...reste, partPrivee ? 'part privée à répartir' : '', x.o.piece_ref ? '' : DOCUMENT_INCONNU].filter(Boolean), raison = raisons.join(' ; ') || null, statut = raison ? 'a-prouver' : 'reliee';
     x.o.statut = statut; for (const j of x.o.lignes) { Object.assign(j, { statut, raison }); if (raison) j.causes = causesDe(raisons, x.l.fait); else delete j.causes; }
   }
+}
+
+/** gérant sans récapitulatif, soldes suivis sur douze mois : lignes de banque reliées à leur virement imprimé ; honoraires de gestion et TVA des mois soldés passés « reliée », montants inchangés
+ * @param {{ aStatuer: { o: any, l: any, m: number, quoi: string, reserves: (string | undefined)[] }[], jeu: any, parMois: Map<string, any[]>, soldes: any, bq: any, e: any, id: string, partPrivee: boolean, documente: (l: any) => boolean }} x
+ * @returns {{ ligne: string, compte: string, part: null }[]} */
+function compteCourant({ aStatuer, jeu, parMois, soldes, bq, e, id, partPrivee, documente }) {
+  const motif = motifDe(id), connues = new Set(bq.gerant.map((/** @type {any} */ u) => String(u.id).replace(/#\d+$/, '')));
+  const inconnue = e.banque.some((/** @type {any} */ l) => l && motif.test(String(l.libelle || '')) && !connues.has(`${l.compte}|${l.releve}|${l.rang}`) && !(String(l.date) > `${e.an}-12-31`));
+  if (jeu.a_prouver.length || jeu.hors_section !== 0 || jeu.sans_sens !== 0 || jeu.hors_colonne !== 0 || bq.douteux.length || inconnue) return [];
+  const lignes = [...parMois.values()].flat(), imprimes = [...soldes.virements, ...lignes.filter((l) => l.classe === 'depense' && l.sens === 'credit' && ACOMPTE.test(libelle(l)))];
+  const relies = virementsRelies({ imprimes, gerant: bq.gerant, classement: e.classement, banque: e.banque, documente }), dernier = dernierMoisSolde({ debuts: soldes.debuts, imprimes, gerant: bq.gerant, relies });
+  aStatuer.forEach((x, i) => {
+    const p = x.l.periode, ls = parMois.get(p) || [], tva = aStatuer[i + 1];
+    if (x.quoi !== GESTION || !dernier || p > dernier || partPrivee || ls.filter((l) => l.classe === 'depense' && (natureDe(libelle(l)) || {}).id === GESTION).length !== 1) return;
+    if (!honorairesJustes(x.l, somme(ls.filter((l) => l.classe === 'recette' && l.controlee), signe))) return;
+    for (const y of [x, tva]) {
+      if (!y || (y === tva && (y.quoi !== TVA_ECRITE || y.l.periode !== p || !tvaJuste(y.l, x.l.montant))) || y.reserves.some(Boolean) || !y.o.piece_ref) return;
+      y.o.statut = 'reliee'; for (const j of y.o.lignes) { Object.assign(j, { statut: 'reliee', raison: null }); delete j.causes; }
+    }
+  });
+  return relies.map((r) => ({ ligne: String(r.ligne.id), compte: e.comptes[id], part: null }));
 }
 
 /** @param {string} id @param {any} e */
@@ -299,6 +322,7 @@ function famille(id, e) {
     f.virements = rapprocher(s.virements, bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)));
     if (f.virements.absents_de_la_banque || f.virements.non_imprimes) incomplet(`virements imprimés et lus en banque différents : ${f.virements.absents_de_la_banque + f.virements.non_imprimes}`);
     if (!repris && s.debut) f.causes.push('ouverture à reprendre des à-nouveaux');
+    try { f.virements_payes = compteCourant({ aStatuer, jeu: v, parMois, soldes: s, bq, e, id, partPrivee, documente: (l) => cle(l) && !!placeDuFait(l.fait, l.montant, v.docs, e.textes) }); } catch { f.virements_payes = []; }
   }
   if (ecartees.length) { incomplet('lignes écartées : voir la liste'); f.causes.push('lignes du compte rendu listées, non écrites'); }
   if (copro) incomplet('copropriété : appels peut-être payés aussi en banque');
