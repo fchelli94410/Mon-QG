@@ -34,9 +34,10 @@ import { faitsTableauPret, lectureTableau, VERSION_TABLEAU } from '../compta/fai
 import { faitsNoteFrais, lectureNoteFrais, VERSION_NOTE_FRAIS } from '../compta/faits/note-frais.js';
 import { faitsConventionLoyer, lectureConventionLoyer, VERSION_CONVENTION_LOYER } from '../compta/faits/convention-loyer.js';
 import { faitsAttestationLoyer, lectureAttestationLoyer, VERSION_ATTESTATION_LOYER } from '../compta/faits/attestation-loyer.js';
-import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, marquerSansDate, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
+import { anneeImprimee, controlesEnsemble, faitsFactureEmise, lectureFactureEmise, nomFactureEmise, RAISONS_FACTURES, VERSION_FACTURE_EMISE } from '../compta/faits/facture-emise.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { chiffresSociete } from './_config.js';
+import { marquerSansDate } from '../compta/faits/facture-emise.js'; // lot FCI-72b
 import { rangerClassementEntite } from './_compta_faits_releves.js';
 
 const SHA = /^[0-9a-f]{64}$/;
