@@ -1,11 +1,13 @@
 // Lot A77d (actions 77 et 63, 23/12/2026) : journal en partie double de la location meublée et sa comparaison au FEC du cabinet, sur les
 // données rangées de l'exercice. POST /api/compta?op=journallmnp&an=AAAA, robot « Classement » seulement, après basebanque et taxefaits.
 // Rien n'est calculé ici : ce module lit la base et passe ses entrées à compta/preuves/journal-fin-annee.js, journal-lmnp.js et
-// fec-comptes.js. Aucun document relu. Écrit deux clés, toujours écrasées (aucun historique : base près de sa limite) :
+// fec-comptes.js. Aucun document relu. Écrit trois clés, toujours écrasées (aucun historique : base près de sa limite) :
 //   base-journal-lmnp:<an>  { calcul, sources, erreur? , journal, fin_annee, plateformes, autre_profil, gerants, ouverture }
 //   base-fec-comptes:<an>   { calcul, sources, erreur? , comparaison }
-// « calcul » = empreinte des sources et du résultat, la même sur les deux clés : un lecteur refuse une paire différente. Mêmes sources et
-// même résultat = rien d'écrit. Une entrée obligatoire absente ou périmée = les deux clés disent l'erreur, jamais un ancien chiffre ;
+//   base-cases-lmnp:<an>    { calcul, sources, erreur? , liasse_maj, cases, … } (lot A26j-1, compta/preuves/cases-lmnp.js) ; liasse_maj = liasse
+//     du passage : réécrite seule quand la liasse est refaite et que le calcul ne change pas
+// « calcul » = empreinte des sources et du résultat, la même sur les trois clés : un lecteur refuse des clés différentes. Mêmes sources et
+// même résultat = rien d'écrit. Une entrée obligatoire absente ou périmée = les trois clés disent l'erreur, jamais un ancien chiffre ;
 // une lecture ratée = rien d'écrit. Toujours « brouillon ». Réponse en codes et en nombres (compta/preuves/journal-message.js).
 // Cas : docs/lancements/LOT-A77d.json.
 import { createHash } from 'node:crypto';
@@ -32,20 +34,23 @@ import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecritures
 import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
 import { memeBien } from './_meme_bien.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
+import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
 import { codesPublics } from '../compta/preuves/journal-message.js';
 
 const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-12';
+const REGLES_CASES = req('../config/liasse_is.json').resultat;
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-13';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
-export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`];
+export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
 
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const sha = (/** @type {any} */ v) => createHash('sha256').update(canon(v) ?? 'null').digest('hex');
+export { sha as empreinte };
 /** versions du code qui a calculé le journal */
-const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES];
+export const VERSIONS = [VERSION_JEU_CLASSEMENT, VERSION_PLATEFORMES, VERSION_AUTRE_PROFIL, VERSION_JOURNAL_GERANTS, VERSION_CONCIERGERIE, VERSION_BRANCHEMENT, VERSION_JOURNAL_LMNP, VERSION_JOURNAL_PRETS, VERSION_FIN_ANNEE, VERSION_FEC_COMPTES, VERSION_CASES_LMNP];
 /** id de ligne → libellé de base-banque @param {any[]} lignes @returns {Record<string, any>} */
 export const libellesDe = (lignes) => Object.fromEntries(lignes.filter((x) => x && x.id).map((x) => [String(x.id), x.libelle]));
 /** empreinte des réglages qui décident d'une dépense sans justificatif, sans les tableaux de prêt (lus sur des documents) @param {any} cfgClassement @param {any} cfg @param {any[]} biensConnus */
@@ -236,15 +241,19 @@ async function ranger(an, d) {
     return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles]]);
   }
 
-  /** range les deux clés sous le même identifiant de calcul, puis les relit */
+  /** range les trois clés sous le même identifiant de calcul, puis les relit */
   async function finir(/** @type {any} */ a, /** @type {any} */ b, /** @type {any} */ reponse) {
-    const cles = CLES(an), calcul = sha([sources, a, b]), pareils = (/** @type {Map<string, any>} */ m) => cles.every((k) => { const v = m.get(k); return !!v && v.calcul === calcul; });
-    if (pareils(await lireGroupe(depot, cles))) return { ...reponse, deja: true };
+    const c = a.erreur ? { erreur: a.erreur } : casesDuJournal({ journal: a.journal, regles: REGLES_CASES, cases: cfg.cases_journal || [], attente: cfg.attente }), liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
+    const cles = CLES(an), calcul = sha([sources, a, b, c]), pareils = (/** @type {Map<string, any>} */ m) => cles.every((k) => { const v = m.get(k); return !!v && v.calcul === calcul; });
+    const maj = (d.maintenant || (() => new Date().toISOString()))(), tete = { an, maj, calcul, sources }, cases = { ...tete, liasse_maj, ...c };
+    const avant = await lireGroupe(depot, cles), deja = pareils(avant);
+    if (deja && avant.get(cles[2]).liasse_maj === liasse_maj) return { ...reponse, deja: true };
     try { await (d.porte || porteEcriture)(); } catch { return { ok: false, code: 'ecriture-refusee' }; }
+    if (deja) try { await depot.etatEcrire(cles[2], cases); return { ...reponse, deja: true }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     const tete1 = await lireTete();
     if (canon([tete1.banqueMaj, tete1.liensMaj, tete1.choix]) !== canon([banqueMaj, liensMaj, tete0.choix]) || sha(await lirePieces()) !== pieces_sha || !(await plateformesInchangees())) return { ok: false, code: 'entrees-changees' };
-    const maj = (d.maintenant || (() => new Date().toISOString()))(), tete = { an, maj, calcul, sources };
-    try { await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
+    // écriture en plusieurs requêtes possible : la clé des cases dit d'abord « à recalculer » ; coupée ensuite, aucun ancien montant n'est rendu
+    try { await depot.etatEcrire(cles[2], { an, maj, calcul: null }); await ecrireGroupe(depot, [[cles[0], { ...tete, ...a }], [cles[1], { ...tete, ...b }], [cles[2], cases]]); if (!pareils(await lireGroupe(depot, cles))) return { ok: false, code: 'ecriture-ratee' }; } catch { return { ok: false, code: 'ecriture-ratee' }; }
     return { ...reponse, deja: false };
   }
 }

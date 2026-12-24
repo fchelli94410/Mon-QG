@@ -178,6 +178,8 @@ test('plaquette plus récente du même exercice dans le dossier : juge-a-verifie
 });
 
 import { chercherBase, rangerBanque } from '../api/_compta_base.js';
+import { VERSIONS, empreinte } from '../api/_compta_journal_lmnp.js';
+import { VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
 import { depotMemoire } from '../api/_pieces.js';
 import { accuseFictif } from './aide-liasse.js';
 import { creerFaits, stockageMemoire, cleFait, cleDoc, cleJeu, cleFin } from '../api/_faits.js';
@@ -245,6 +247,13 @@ test('câblage : robot → base-liasse → chercher_base table liasse (périmée
   assert.ok(c.lignes.every((/** @type {any} */ x) => x.statut === 'prouvee' || x.montant === null), 'aucun montant non prouvé rendu');
   assert.equal((await chercherBase({ table: 'liasse', an, statut: 'a-prouver' }, { depot: d })).lignes.every((/** @type {any} */ x) => x.statut === 'a-prouver'), true);
   assert.ok(c.lignes.every((/** @type {any} */ x) => !('prouve_centimes' in x)), 'montant prouvé rendu seulement pour une case prouvée');
+  // lot A26j-1 : cases du journal montrées à côté, statut et montant de la liasse inchangés ; à refaire = aucun montant
+  assert.deepEqual(c.cases_journal, { etat: 'pas-calcule' });
+  const J242 = { total: 90, prouve: 40, a_prouver: [{ raison: 'x', nombre: 1, montant: 50 }], lignes: 2 }, rangee = { maj: 'm', version: VERSION_CASES_LMNP, liasse_maj: l.maj, sources: { versions: VERSIONS, decisions_sha: empreinte(null) }, cases: { 242: J242 }, non_rendues: [], sans_case: [], manques: [] };
+  d.etat.set(`base-cases-lmnp:${an}`, rangee); const cj = await chercherBase({ table: 'liasse', an }, { depot: d });
+  assert.deepEqual(cj.cases_journal, { etat: 'a-jour', maj: 'm', non_rendues: [], sans_case: [], manques: [] }); assert.equal(cj.somme_centimes, c.somme_centimes);
+  assert.deepEqual(cj.lignes, c.lignes.map((/** @type {any} */ x) => (x.formulaire === '2033-B' && x.case === '242' ? { ...x, journal: J242 } : x)));
+  d.etat.set(`base-cases-lmnp:${an}`, { ...rangee, liasse_maj: 'autre' }); const cp = await chercherBase({ table: 'liasse', an }, { depot: d }); assert.equal(cp.cases_journal.etat, 'a-recalculer'); assert.deepEqual(cp.lignes, c.lignes);
   const jg = d.etat.get(`base-juge-liasse:${an}`); d.etat.set(`base-juge-liasse:${an}`, { ...jg, sha256: 'e'.repeat(64) });
   assert.match((await chercherBase({ table: 'liasse', an }, { depot: d })).erreur, /liasse déposée/);
   d.etat.set(`base-juge-liasse:${an}`, jg);

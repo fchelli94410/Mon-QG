@@ -14,11 +14,11 @@ import { interetsTableau, lireAttestationInterets } from './prets-interets.js';
 import { partCentimes, refusPart } from './quote-part.js';
 import { apparierCredits, fenetre, refusVigueur, sousCompte } from './prets-echeances.js';
 
-export const VERSION_JOURNAL_PRETS = 'journal-prets-3';
+export const VERSION_JOURNAL_PRETS = 'journal-prets-4';
 /** débuts de source réservés à ces écritures (refusés dans les écritures reçues) */
 export const SOURCES_PRETS = ['echeance|', 'echeance-differee|'];
 const SANS_DEBIT = 'échéance imprimée non nulle sans débit à la règle du prêt : non débitée dans l\'exercice';
-const FRAIS_DIFFERES = 'des frais peuvent être compris dans les intérêts différés', RENDU = 'crédit à prouver du même montant : échéance peut-être rendue', ASSURANCE = 'assurance imposée par le prêteur à lire sur l\'offre de prêt';
+const FRAIS_DIFFERES = 'des frais peuvent être compris dans les intérêts différés', PREMIERE = 'première échéance de l\'exercice : elle couvre aussi des jours de l\'exercice d\'avant, part à séparer', RENDU = 'crédit à prouver du même montant : échéance peut-être rendue', ASSURANCE = 'assurance imposée par le prêteur à lire sur l\'offre de prêt';
 const net = (/** @type {any} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const dateOk = (/** @type {any} */ d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const somme = (/** @type {any[]} */ l, /** @type {string} */ k) => l.reduce((t, x) => t + x[k], 0);
@@ -147,9 +147,11 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
   const apparies = new Set(ap.paires.flatMap((x) => [x.debit.id, x.credit.id]));
   const rendu = (/** @type {number} */ m) => e.creditsAProuver.some((/** @type {any} */ c) => c.montant === m), parts = partager(ech, q, hors, r.dus0), t = { interets: 0, assurance: 0, capital: 0, part_privee: 0 }, vues = new Set(apparies), pris = new Set(apparies);
   /** @type {{ date: string, raison: string }[]} */ const nonPartagees = [];
+  // lot A26j-1 : première échéance qui porte des intérêts (après des échéances imprimées à zéro, elle peut couvrir l'exercice d'avant)
+  const premiere = (ech.find((/** @type {any} */ x) => x.charge) || {}).date;
   let nonDebitees = 0, rendues = 0;
   out.partagees.push(...apparies);
-  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, x.rendu ? RENDU : null, r.raison661, x.varie ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
+  const lib = 'Partage de l\'échéance de prêt', raison661 = (/** @type {any} */ x) => [blocage, x.date === premiere ? PREMIERE : null, x.rendu ? RENDU : null, r.raison661, x.varie ? FRAIS_DIFFERES : null].filter(Boolean).join(' ; ') || null;
   // paye : montant de banque écrit au 164 pour cette échéance (0 sans banque) ; différés hors du restant dû : 1648 du prêt
   const ecrire = (/** @type {string} */ source, /** @type {any} */ x, /** @type {any} */ y, /** @type {number} */ prive, /** @type {number} */ paye) => {
     const doute = x.rendu ? RENDU : null, jambes = [jambe(cfg.interets, y.charge, raison661(x)), jambe(cfg.assurance_pret, y.assurance, [doute, ASSURANCE].filter(Boolean).join(' ; ')), jambe(cfg.exploitant, prive, doute)];
@@ -206,7 +208,7 @@ function unPret(/** @type {any} */ p, /** @type {any[]} */ lignes, /** @type {an
  *   rendue), id = ligne de banque : un crédit apparié à son débit (lot A77m) en sort par son identifiant, jamais par son montant ;
  *   comptesOuverts : comptes des à-nouveaux (prêt au bilan sans ligne ni tableau = dit) ; soldesOuverts : soldes des à-nouveaux
  *   (« compte|auxiliaire » → débit − crédit ; null = non fournis) ; tableaux, lus, quotesParts : mêmes entrées que controlePrets ;
- *   blocage : raison qui garde toute charge « à prouver » (à-nouveaux non fournis ou dette ouverte)
+ *   blocage : raison qui garde tout intérêt « à prouver » (à-nouveaux non fournis, ou dette ouverte autre que celle d'un fournisseur)
  * @returns {{ od: any[], partagees: Set<string>, raisons: Map<string, string>, prets: any[] }}
  */
 export function partagePrets(e) {

@@ -1,0 +1,122 @@
+{
+ "lot": "arret-sauvegarde-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant a89df0970aa078cf6",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "bcf330b7c6ce0dbbc53cf774f509ff19916ab271",
+ "relu": "9fea4cd37bab952c64d4ea809255ac7b8879b803",
+ "rapport": "docs/lots/LOT-arret-sauvegarde-1-relecture.md",
+ "rapport_sha256": "0a1e6e0088d0705f28e4a79203a2ab851fa65ea83a32bb9c799fe934225e1c13",
+ "regles_comptables": "aucune : consommation d’un robot ; aucun calcul comptable touché",
+ "fin": {
+  "points": [
+   {
+    "demande": "Garde-fou avant les limites gratuites, premier morceau (coordinateur, 23/12 23 h 23 UTC) : la Sauvegarde, seul robot qui lit encore Supabase pendant que l'appli est coupée, mesure ce qu'elle prend, a un plafond par passage, par jour et par cycle, ne part pas si elle doit le dépasser, et le dit en rouge. Les robots qui passent par l'appli : morceau suivant, avant tout rallumage.",
+    "fait": true,
+    "preuve": "scripts/garde-fou.mjs, config/transfert.json, sauvegarde.yml ; tests/garde-fou-transfert.test.js « LA PREUVE DE L’ARRÊT… »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "sauvegarde de nuit, en semaine",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « passage normal : accord, copie, octets du passage dans le nom… » ; en vrai : nuit du 24/12, à contrôler après la mise en ligne"
+   },
+   {
+    "cas": "dimanche : complète de nuit",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « jour : nuit puis une complète à la main = oui… » et « à la main avant la nuit… la nuit passe toujours »"
+   },
+   {
+    "cas": "une complète à la main après celle de la nuit",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « jour : nuit puis une complète à la main = oui ; une deuxième = non »"
+   },
+   {
+    "cas": "deuxième complète à la main le même jour (vu le 23/12)",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « LA PREUVE DE L’ARRÊT : jour plein = rouge au début, puis plus un seul appel au relais »"
+   },
+   {
+    "cas": "complète à la main le soir, puis la nuit à 1 h 41 UTC",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « jour : … la nuit suivante passe »"
+   },
+   {
+    "cas": "beaucoup de passages à la main dans le cycle",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « cycle : les passages à la main s’arrêtent avant de prendre la place des nuits »"
+   },
+   {
+    "cas": "cycle vraiment plein, sauvegarde de nuit",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « cycle : … vraiment plein = non » ; refus = code 1, étape rouge"
+   },
+   {
+    "cas": "passage le 11 du mois, ou un mois de 28 jours, ou le 31",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « cycle : du 11 au 11, en jours UTC, fin d’année et mois de 28 jours compris »"
+   },
+   {
+    "cas": "refus : les étapes always() et !cancelled() suivantes",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « LA PREUVE DE L’ARRÊT : … même des étapes « always() » »"
+   },
+   {
+    "cas": "liste des pièces jointes muette",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « liste GitHub muette : la nuit part, averti ; un passage à la main est refusé »"
+   },
+   {
+    "cas": "pièce jointe d'une copie du dépôt ou d'une autre branche, nom fabriqué",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « pièces jointes : seules celles de main de ce dépôt comptent »"
+   },
+   {
+    "cas": "passage relancé (essai 2)",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « pièces jointes : … les deux essais d’un passage comptent »"
+   },
+   {
+    "cas": "copie ratée au milieu, ou limite de temps",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « réponse coupée : ce qui est arrivé est compté, à chaque essai »"
+   },
+   {
+    "cas": "la base a grossi, complète de 130 Mo",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « fin : plus gros que prévu = rouge mais compté »"
+   },
+   {
+    "cas": "lire-base.mjs lancé hors du robot (PC, essais)",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « passage normal : … sans GARDE_FOU, lire-base.mjs marche comme avant »"
+   },
+   {
+    "cas": "OCTETS absent ou ligne abîmée",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « fin : … compte abîmé = rouge, taille prévue »"
+   },
+   {
+    "cas": "complète à la main entre 0 h et 1 h 41 UTC, la nuit pas encore passée",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « à la main avant la nuit : sa place est gardée ; le dimanche, refus ; la nuit passe toujours »"
+   },
+   {
+    "cas": "voie mon-qg choisie à la main (OCTETS vide)",
+    "fait": true,
+    "preuve": "tests/garde-fou-transfert.test.js « fin : … voie mon-qg = taille prévue »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/garde-fou-transfert.test.js « liste GitHub muette… »",
+   "service_sature": "tests/garde-fou-transfert.test.js « réponse coupée : ce qui est arrivé est compté, à chaque essai »",
+   "donnee_absente": "tests/garde-fou-transfert.test.js « fin : … compte abîmé = rouge » ; réglages sans nombre : refus dans scripts/garde-fou.mjs › reglages"
+  },
+  "tests": "Suite entière le 24/12/2026 sur 9fea4cd3 : 8 965 essais, 8 713 réussis, 0 échec, 252 sautés (clé des vraies données absente sur ce poste, faits en recette) ; syntaxe, eslint et tsc à 0 ; la recette relance tout",
+  "retour_arriere": "git revert du lot, ou plafonds changés dans config/transfert.json",
+  "controle_en_ligne": "Pas encore fait : la sauvegarde de nuit du 24/12 (1 h 41 UTC) doit être verte, avec sa pièce jointe « transfert-supabase-…-nuit-1 » égale à la ligne « total » du journal"
+ }
+}

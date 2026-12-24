@@ -122,6 +122,32 @@ export function defautsFin(fin, lancement) {
   return d;
 }
 
+// Lot essais-avant (23/12/2026, consignes 12 et 24) : chaque cas réel essayé AVANT la relecture, et deux refus du relecteur arrêtent le lot.
+// docs/essais/LOT-<n>.json { lot, code: SHA de la version essayée, cas: [{ cas, conforme, resultat }] }, lu dans la version relue : son SHA est
+// recopié dans le rapport, donc les résultats existaient avant (ordre prouvé par git, pas par une date écrite à la main).
+// Champ « refus » de docs/lots/LOT-<n>.json : [] ou un { raison } par refus du relecteur du code.
+// Marque d'arrivée : la fiche de lancement de ce lot. Limites dites, au relecteur : résultat inventé, refus pas noté, lot renommé sans repartir du besoin,
+// essais écrits après un premier avis puis « relu » relevé.
+const REGLE_ESSAIS = 'docs/lancements/LOT-essais-avant.json';
+/** Défauts des essais, cas par cas. @param {any} essais @param {any} lancement @param {any} fin @returns {string[]} */
+export function defautsEssais(essais, lancement, fin) {
+  const d = [], attendus = listeDe(lancement?.cas_reels).map((c) => texte(c?.cas)), donnes = listeDe(essais?.cas);
+  for (const t of attendus) {
+    const x = donnes.filter((e) => texte(e?.cas) === t), nom = `« ${t.slice(0, 80)} »`;
+    if (x.length !== 1) d.push(`cas pas essayé ou en double : ${nom}`);
+    else if (typeof x[0].conforme !== 'boolean') d.push(`« conforme » (true ou false) absent : ${nom}`);
+    else if (!rempli(x[0].resultat)) d.push(`résultat absent ou trop court : ${nom}`);
+    else if (!x[0].conforme && listeDe(fin?.cas).some((c) => texte(c?.cas) === t && c?.fait !== false)) d.push(`cas essayé pas conforme, mais dit « fait » à la fin : ${nom}`);
+  }
+  for (const e of donnes) if (!attendus.includes(texte(e?.cas))) d.push(`cas absent de la fiche de lancement : « ${texte(e?.cas).slice(0, 80)} »`);
+  return d;
+}
+/** Défauts du champ « refus ». @param {any} refus @returns {string[]} */
+export function defautsRefus(refus) {
+  if (!Array.isArray(refus) || !refus.every((x) => rempli(x?.raison))) return ['« refus » : liste des refus du relecteur du code, [] si aucun, sinon une « raison » par refus (15 caractères au moins)'];
+  return refus.length < 2 ? [] : [`${refus.length} refus du relecteur : lot arrêté, repartir du besoin (nouveau nom de lot, nouvelle fiche de lancement avec ses cas revus, branche repartie de main)`];
+}
+
 // Lot criteres-1 (22/12/2026, Franck : « fait ton outils ») : critères des trois rôles jugés par ce programme, nouveaux lots seulement.
 // C1 texte officiel, C2 première année d'application, C3 avis d'un expert-comptable, 51 test présent, 65 test retiré ou sauté.
 // Champs de docs/lots/LOT-<n>.json (fiche de fin) : regles_comptables (identifiants de config/decisions-compta.json, ou « aucune : raison »),
@@ -317,14 +343,14 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     erreurs.push(nul ? `texte illisible ajouté (octet nul : UTF-16 ou binaire) : ${m} (à convertir en UTF-8 pour être contrôlé)`
       : `montant décimal ajouté en clair : ${m} (dépôt public ; données inventées : tests/donnees-inventees/ ou ligne finie par « // inventé », « # inventé », « <!-- inventé --> »)`);
   }
-  if (montantsSeuls) return { erreurs, lots: [], exemptes: [], sansCriteres: [], commitsCode: 0 };
+  if (montantsSeuls) return { erreurs, lots: [], exemptes: [], sansCriteres: [], sansEssais: [], commitsCode: 0 };
   const parCommit = commits.map((c) => ({ c, f: fichiersDe(c) }));
   const code = parCommit.filter((x) => x.f.some((f) => !HORS_CODE(f)));
-  if (!code.length) return { erreurs, lots: [], exemptes: [], sansCriteres: [], commitsCode: 0 };
+  if (!code.length) return { erreurs, lots: [], exemptes: [], sansCriteres: [], sansEssais: [], commitsCode: 0 };
   const fiches = [...new Set(parCommit.flatMap((x) => x.f).filter((f) => FICHE.test(f)))].filter((f) => existsSync(join(cwd, f)));
   if (!fiches.length) {
     erreurs.push(`code changé (${code.length} commit(s)) sans docs/lots/LOT-<n>.json : verdict « pro » d'un relecteur indépendant et SHA relu obligatoires`);
-    return { erreurs, lots: [], exemptes: [], sansCriteres: [], commitsCode: code.length };
+    return { erreurs, lots: [], exemptes: [], sansCriteres: [], sansEssais: [], commitsCode: code.length };
   }
   /** @type {{ base: string, relu: string, fiche: string, fin: any, auteur: any, l: any }[]} */ const relus = [];
   const lots = fiches.map((f) => {
@@ -373,8 +399,9 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
       || siens.some((c) => parents(c).length === 1 && sansRegle(c, marque))
       || (siens.every((c) => parents(c).length > 1) && siens.some((c) => sansRegle(c, marque)));
   });
-  const anciens = avantMarque(MODELE), avantCriteres = avantMarque(CRITERES), avantCriteres2 = avantMarque(CRITERES2);
+  const anciens = avantMarque(MODELE), avantCriteres = avantMarque(CRITERES), avantCriteres2 = avantMarque(CRITERES2), avantEssais = avantMarque(REGLE_ESSAIS);
   const lanceAvant = (c, r) => { const b = blob('HEAD', chemin(r)); return b !== null && avant(c, chemin(r)).includes(b); };
+  const fichiersCode = new Map(code.map(({ c, f }) => [c, f]));
   for (const r of relus) {
     // relecture 1 (G1) : fiche sans aucun code nouveau (documents seuls, vieille fiche retouchée) : rien à exiger
     if (anciens.includes(r) || !taille.get(r)) continue;
@@ -385,6 +412,18 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     try { l = JSON.parse(git('show', `HEAD:${chemin(r)}`)); } catch { /* illisible : dit par defautsLancement */ }
     for (const m of defautsLancement(l, r.auteur)) dire(`${chemin(r)} : ${m}`);
     for (const m of defautsFin(r.fin, l)) dire(m);
+    if (avantEssais.includes(r)) continue;
+    for (const m of defautsRefus(r.l.refus)) dire(m);
+    const f = r.fiche.replace('docs/lots/', 'docs/essais/');
+    if (blob(r.relu, f) === null) { dire(`${f} absent de la version relue : essayer chaque cas réel et commiter les résultats avant la relecture (modèle : ${MODELE})`); continue; }
+    let e = null;
+    try { e = JSON.parse(git('show', `${r.relu}:${f}`)); } catch { /* illisible : chaque cas est dit « pas essayé » */ }
+    for (const m of defautsEssais(e, l, r.fin)) dire(`${f} : ${m}`);
+    const essaye = /^[0-9a-f]{40}$/.test(String(e?.code)) ? e.code : null;
+    if (!essaye || !ok('merge-base', '--is-ancestor', essaye, r.relu) || ok('merge-base', '--is-ancestor', essaye, r.base)) { dire(`${f} : « code » : SHA complet de la version essayée, dans ce lot et avant la version relue`); continue; }
+    // « après » = pas un ancêtre de la version essayée ; le fichier des essais lui-même ne compte pas
+    const apres = commitsDe(r).filter((c) => possede(r, c) && !ok('merge-base', '--is-ancestor', c, essaye) && (fichiersCode.get(c) || []).some((x) => !HORS_CODE(x) && !x.startsWith('docs/essais/')));
+    if (apres.length) dire(`${f} : essais à refaire, code changé après eux (${apres.map((c) => c.slice(0, 8)).join(', ')})`);
   }
   // lot criteres-1 : bilan du lot entier, commit par commit ; une fusion est comparée à ce que la fusion automatique devait donner
   const contenu = (c, f) => { try { return execFileSync('git', ['show', `${c}:${f}`], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
@@ -488,7 +527,7 @@ export function controlerLot({ cwd = process.cwd(), principale = 'origin/main', 
     if (couvrants.some((r) => anciens.includes(r)) || !presents.length || presents.some((r) => lanceAvant(c, r))) continue;
     erreurs.push(`commit ${c.slice(0, 8)} (${git('log', '-1', '--format=%s', c).slice(0, 70)}) : ${chemin(presents[0])} doit être commitée avant le premier code du lot, puis ne plus changer (demande nouvelle = nouveau lot)`);
   }
-  return { erreurs, lots, exemptes: anciens.map((r) => r.fiche), sansCriteres: avantCriteres.map((r) => r.fiche), commitsCode: code.length };
+  return { erreurs, lots, exemptes: anciens.map((r) => r.fiche), sansCriteres: avantCriteres.map((r) => r.fiche), sansEssais: avantEssais.map((r) => r.fiche), commitsCode: code.length };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -505,6 +544,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const r = controlerLot({ montantsSeuls: process.argv.includes('--montants') });
   for (const e of r.erreurs) console.log(`::error::Liste pro : ${e}`);
   for (const f of r.exemptes) console.log(`${f} : commencé avant la fiche de lancement (consigne 24), pas exigée.`);
+  for (const f of r.sansEssais) console.log(`${f} : commencé avant la règle des essais avant la relecture, pas exigés.`);
   if (r.commitsCode && r.lots.length) {
     for (const f of r.sansCriteres) console.log(`${f} : commencé avant les critères des trois rôles, pas contrôlé dessus.`);
     const brut = existsSync(CRITERES) ? readFileSync(CRITERES, 'utf8') : null;

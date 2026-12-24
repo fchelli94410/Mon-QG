@@ -1,0 +1,127 @@
+{
+ "lot": "essais-avant",
+ "demande": [
+  "Coordinateur, 23/12, 23 h 13 (consignes 12 et 24) : « sans résultat noté pour chaque cas réel, daté d'avant l'avis du relecteur, l'envoi en recette est refusé »",
+  "« après deux refus, la fiche doit repartir du besoin »",
+  "« Un test bloquant prouve les deux refus. »",
+  "« Aucune valeur privée dans le dépôt : des libellés de cas, pas de montants ni de noms. Garde ça minimal, une seule relecture. »"
+ ],
+ "existant": "scripts/controle-lot.mjs exige déjà les cas réels et l'avis avant le code (defautsLancement), puis chaque cas recopié avec sa preuve à la fin (defautsFin). La fiche de fin est commitée avec le rapport du relecteur : rien ne prouve que les cas ont été essayés avant ; les refus du relecteur ne sont notés nulle part. Réutilisés : commitsDe et possede (commits de code propres au lot), avantMarque (lots commencés avant une règle), contenu (fichier à une version donnée).",
+ "methode": "Comparé : A) une date écrite dans la fiche : se remplit après coup, écarté ; B) l'heure du commit : change à une reprise, écarté ; C) retenu : l'ordre prouvé par git. Un fichier docs/essais/LOT-<n>.json { lot, code, cas: [{ cas, conforme, resultat }] } doit exister dans la version SHA relu, que le rapport du relecteur recopie déjà : il existait donc avant le rapport. Le fichier est lu à la version relue, jamais sur le disque. « code » = SHA de la version essayée, ancêtre de relu et pas de base ; « après » se juge par l'ascendance dans git, pas par la date ; tout commit de code du lot venu après « code » (sauf ceux qui ne touchent que docs/essais/) demande de refaire les essais. Champ « refus » obligatoire dans docs/lots/LOT-<n>.json : liste des refus du relecteur du code, vide si aucun, une raison par refus ; à partir de deux, l'envoi est refusé : nouveau nom de lot, nouvelle fiche de lancement, avis avant le code. Entrée en vigueur : la fiche de lancement de ce lot sert de marque, comme pour criteres-2. Mode d'emploi : point 6 de docs/lancements/MODELE.json et messages d'erreur. Ni CLAUDE.md, ni cahier, ni consignes ne changent.",
+ "limites": "Non vu par le programme, laissé au relecteur : résultat inventé ; refus que le fil ne note pas ; lot renommé sans vraiment repartir du besoin ; essais écrits après un premier avis puis « relu » relevé. Un revert ou un correctif urgent est un lot comme un autre : essais exigés.",
+ "preuve_de_fin": "tests/controle-lot-essais.test.js : les deux refus et les cas ci-dessous joués sur de vrais dépôts git jetables, vus rouges avant le code ; les anciens essais controle-lot restent verts ; ce lot porte lui-même son fichier d'essais et le nouveau programme l'accepte. Actif = le programme est sur main, car la recette prend le programme de main.",
+ "cas_reels": [
+  {
+   "cas": "Tous les cas essayés, résultats commités après le code et avant la version relue, aucun refus",
+   "attendu": "accepté",
+   "piege": false
+  },
+  {
+   "cas": "Fichier des essais absent",
+   "attendu": "refusé, le message dit quel fichier écrire et quand",
+   "piege": false
+  },
+  {
+   "cas": "Fichier des essais ajouté seulement après la relecture, avec la fiche de fin",
+   "attendu": "refusé : absent de la version relue",
+   "piege": true
+  },
+  {
+   "cas": "Un cas de la fiche de lancement manque dans les essais, est en double, ou n'a pas de résultat",
+   "attendu": "refusé, le cas est nommé",
+   "piege": false
+  },
+  {
+   "cas": "Code changé après les essais et avant la relecture (correction après un premier refus)",
+   "attendu": "refusé : essais à refaire sur la dernière version",
+   "piege": true
+  },
+  {
+   "cas": "Version essayée inconnue, d'avant le lot, d'une autre branche ou plus récente que la version relue ; fichier illisible",
+   "attendu": "refusé sans plantage : « code » doit être un ancêtre de « relu » et pas de « base »",
+   "piege": true
+  },
+  {
+   "cas": "Cas essayé et pas conforme",
+   "attendu": "accepté seulement si la fiche de fin dit aussi « pas fait » avec sa raison ; refusé si elle dit « fait »",
+   "piege": true
+  },
+  {
+   "cas": "Champ « refus » absent, mal écrit, ou un refus sans raison",
+   "attendu": "refusé, le champ est nommé",
+   "piege": false
+  },
+  {
+   "cas": "Un seul refus noté avec sa raison, essais refaits sur la version corrigée",
+   "attendu": "accepté",
+   "piege": false
+  },
+  {
+   "cas": "Deux refus notés, puis un avis « pro »",
+   "attendu": "refusé : repartir du besoin avec un nouveau lot et sa fiche",
+   "piege": true
+  },
+  {
+   "cas": "Nouveau lot repris après deux refus, sur une branche repartie de main, sa fiche de lancement commitée avant son code",
+   "attendu": "accepté",
+   "piege": false
+  },
+  {
+   "cas": "Nouveau lot repris après deux refus, sur la même branche où l'ancien code reste dans l'historique",
+   "attendu": "refusé : code d'avant la fiche de lancement ; le message des deux refus dit de repartir de main",
+   "piege": true
+  },
+  {
+   "cas": "Lot commencé avant cette règle, qui fusionne ensuite main, ou dont la fiche est élargie ensuite",
+   "attendu": "jamais bloqué, nommé dans le journal",
+   "piege": true
+  },
+  {
+   "cas": "Deux nouveaux lots poussés ensemble, le second couvre aussi les commits du premier",
+   "attendu": "accepté si chacun a ses essais sur ses propres commits",
+   "piege": true
+  },
+  {
+   "cas": "Fusion après les essais : main ou un fil qui a sa fiche, sans conflit ; puis un conflit réglé à la main ; puis un fil sans fiche",
+   "attendu": "sans conflit : rien à refaire ; conflit réglé à la main ou fil sans fiche : essais à refaire",
+   "piege": true
+  },
+  {
+   "cas": "Documents seuls, sans aucun code",
+   "attendu": "rien d'exigé",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "fichier des essais ou fiche illisible (JSON cassé, null, liste) : refusé avec un message, sans plantage",
+  "service_sature": "sans objet : aucun service appelé, seulement git en local",
+  "donnee_absente": "fichier, champ ou SHA absent : refusé et nommé, jamais supposé bon"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a08490d10cb72d966 (après un premier avis « non » de adbc9d06344b35069)",
+  "verdict": "pro",
+  "avis": "Premier avis : non, cinq points à ajouter (version essayée ancêtre de la version relue, essais lus à cette version, fil sans fiche fusionné après, reprise sur la même branche, fiche élargie d un vieux lot). Second avis : les cinq points y sont, justes et réalisables, limites déclarées, aucun cas nécessaire ne manque."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lots 24, 24b, criteres-1 et criteres-2 en ligne sur main (91126802)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "scripts/controle-lot.mjs et MODELE.json : aucun écart entre origin/main et origin/recette (18cf6d45), branches claude/ récentes regardées"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune donnée nécessaire : dépôts git jetables et libellés inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "bloquer un lot d'un autre fil déjà commencé : évité par la marque d'arrivée, prouvé par un essai ; bloquer un correctif urgent : même exigence que la fiche de lancement déjà en place"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit de code ; aucun fichier de l'appli touché"
+  }
+ }
+}

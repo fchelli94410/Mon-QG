@@ -1,0 +1,133 @@
+{
+ "lot": "arret-sauvegarde-1",
+ "demande": [
+  "Garde-fou avant les limites gratuites, premier morceau (coordinateur, 23/12 23 h 23 UTC) : la Sauvegarde, seul robot qui lit encore Supabase pendant que l'appli est coupée, mesure ce qu'elle prend, a un plafond par passage, par jour et par cycle, ne part pas si elle doit le dépasser, et le dit en rouge. Les robots qui passent par l'appli : morceau suivant, avant tout rallumage."
+ ],
+ "existant": "scripts/lire-base.mjs écrit déjà chaque réponse vraiment reçue du relais dans OCTETS (octets du réseau, compressés) et sauvegarde.yml affiche le total à la fin ; aucun plafond. Mesuré dans les journaux : nuit 30 à 31 Mo, complète 88 à 101 Mo ; 6 passages le 23/12. Limite officielle lue le 23/12 : Supabase gratuit 5 Go par cycle, base, fonctions et reste réunis, puis restriction (supabase.com/docs/guides/platform/manage-your-usage/egress) ; cycle du 11 au 11. surveillance.yml ouvre l'alerte d'une sauvegarde rouge ; droit actions: read déjà donné. Deux avis « non » sur le lot unique arret-limites-1 (tous les robots d'un coup) : découpé.",
+ "methode": "Trois façons : a) total rangé dans la base : coûte du transfert et dépend de l'appli ; b) usage lu par l'API de Supabase : clé de compte à créer ; c) RETENU : le nom d'une petite pièce jointe GitHub porte les octets du passage, « transfert-supabase-<octets>-<nuit ou main>-<essai> », gardée 35 jours. scripts/garde-fou.mjs, deux ordres. DÉBUT (juste après l'étape « jour », qui sait si c'est complet) : lit les noms des pièces jointes du cycle (pages de 100, passages de main de ce dépôt seulement), et décide UNE fois, jamais au milieu : sauvegarde de nuit : seulement cycle + taille prévue ≤ 1 800 Mo ; passage à la main : jour UTC + taille prévue + place de la nuit si elle n'est pas encore passée ce jour ≤ 145 Mo (une nuit et une complète), et cycle + taille prévue + place des nuits et des dimanches qui restent ≤ 1 800 Mo, donc il ne prend jamais la place de la nuit ; « complète » = dimanche, export ou allegement. Refus = étape rouge, phrase fixe. Refusé, plus rien n'est lu : les étapes always() et !cancelled() qui restent sont protégées par lire-base.mjs, qui refuse tout appel tant que l'accord n'est pas écrit (GARDE_FOU posé dans l'env du job, donc aussi si l'étape de début a planté). FIN (après la ligne des octets, always()) : pièce jointe du passage, puis rouge si le passage a pris plus que sa taille prévue (la taille est à revoir dans config/transfert.json). Total illisible après 3 essais : la sauvegarde de nuit part quand même, avec un avertissement (une copie manquée est pire) ; un passage à la main est refusé. Tailles prévues : nuit 34 Mo, complète 110 Mo (mesuré 101 au plus). Budget du cycle : sauvegarde 1,8 Go (un cycle normal : 26 × 34 + 5 × 110 = 1,4 Go), le reste pour l'appli et les autres robots. Limites écrites : le compte part de zéro à la mise en ligne ; Supabase compte peut-être aussi la lecture faite par le relais lui-même (à comparer à la page Usage) ; la voie mon-qg, sans mesure, est comptée à sa taille prévue ; les étapes par Vercel seront comptées avec les robots de l'appli ; une réponse coupée compte pour ce qui est arrivé.",
+ "preuve_de_fin": "Essais avec un faux GitHub et un faux relais : jour plein, cycle plein, passage à la main qui prendrait la place des nuits = refus, code 1, zéro appel reçu par le faux relais ; passage normal = accord, pièce jointe au bon nom. En vrai : la sauvegarde de nuit verte, sa pièce jointe présente, égale à la ligne « total » du journal.",
+ "cas_reels": [
+  {
+   "cas": "sauvegarde de nuit, en semaine",
+   "attendu": "accord, même travail qu'avant, une ligne « transfert » en plus",
+   "piege": false
+  },
+  {
+   "cas": "dimanche : complète de nuit",
+   "attendu": "accord, même si une complète a été lancée à la main juste avant",
+   "piege": false
+  },
+  {
+   "cas": "une complète à la main après celle de la nuit",
+   "attendu": "accord : 34 + 110 = 144 sur 145",
+   "piege": true
+  },
+  {
+   "cas": "deuxième complète à la main le même jour (vu le 23/12)",
+   "attendu": "refus rouge avant de lire",
+   "piege": true
+  },
+  {
+   "cas": "complète à la main le soir, puis la nuit à 1 h 41 UTC",
+   "attendu": "la nuit passe : autre jour UTC",
+   "piege": true
+  },
+  {
+   "cas": "beaucoup de passages à la main dans le cycle",
+   "attendu": "refusés dès qu'ils mordraient sur la place des nuits restantes ; les nuits passent",
+   "piege": true
+  },
+  {
+   "cas": "cycle vraiment plein, sauvegarde de nuit",
+   "attendu": "refus rouge et alerte, jamais verte",
+   "piege": true
+  },
+  {
+   "cas": "passage le 11 du mois, ou un mois de 28 jours, ou le 31",
+   "attendu": "le cycle va du 11 au 11, jours UTC, année suivante comprise",
+   "piege": true
+  },
+  {
+   "cas": "refus : les étapes always() et !cancelled() suivantes",
+   "attendu": "aucun appel au relais, refus dit une fois par appel",
+   "piege": true
+  },
+  {
+   "cas": "liste des pièces jointes muette",
+   "attendu": "nuit : part avec un avertissement ; à la main : refus",
+   "piege": true
+  },
+  {
+   "cas": "pièce jointe d'une copie du dépôt ou d'une autre branche, nom fabriqué",
+   "attendu": "ignorée",
+   "piege": true
+  },
+  {
+   "cas": "passage relancé (essai 2)",
+   "attendu": "les deux essais comptent",
+   "piege": true
+  },
+  {
+   "cas": "copie ratée au milieu, ou limite de temps",
+   "attendu": "ce qui a été reçu est compté (étape always)",
+   "piege": true
+  },
+  {
+   "cas": "la base a grossi, complète de 130 Mo",
+   "attendu": "copie finie et envoyée, puis rouge « plus gros que prévu »",
+   "piege": true
+  },
+  {
+   "cas": "lire-base.mjs lancé hors du robot (PC, essais)",
+   "attendu": "rien ne change sans GARDE_FOU",
+   "piege": true
+  },
+  {
+   "cas": "OCTETS absent ou ligne abîmée",
+   "attendu": "rouge « compte illisible », jamais 0 en silence",
+   "piege": true
+  },
+  {
+   "cas": "complète à la main entre 0 h et 1 h 41 UTC, la nuit pas encore passée",
+   "attendu": "en semaine : accord avec la place de la nuit gardée ; le dimanche : refus ; la nuit passe toujours",
+   "piege": true
+  },
+  {
+   "cas": "voie mon-qg choisie à la main (OCTETS vide)",
+   "attendu": "comptée à la taille prévue, jamais 0 ni un faux rouge",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "liste GitHub illisible : 3 essais, puis règle nuit / main ci-dessus",
+  "service_sature": "relais saturé : reprises comme avant, comptées par OCTETS",
+  "donnee_absente": "config/transfert.json absent ou sans nombre : refus rouge"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ae8bb4249ab4549c6 (sonnet, lecture seule)",
+  "verdict": "pro",
+  "avis": "0 GRAVE. MOYEN pris : la nuit n'est jamais refusée pour le plafond du jour, voie mon-qg comptée à sa taille prévue, « complète » = dimanche, export ou allegement, marge à 110 Mo, réponses coupées comptées, pièce jointe obligatoire et liste lue sans supposer son ordre. FAIBLE pris : étape des définitions sautée si la copie n'a pas tourné, refus sans reprise. Avant : deux avis « non » sur le lot unique, d'où ce découpage."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "limite officielle lue, tailles lues dans les journaux de 6 passages"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "sauvegarde.yml : accord écrit du fil sécurité le 23/12 à 23 h 31 UTC, qui n'y touche pas cette nuit"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucune table, aucune clé, aucun droit nouveau"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "une nuit bloquée à tort : sa place est réservée, liste muette = elle part, refus = alerte rouge"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot, ou plafonds changés dans config/transfert.json"
+  }
+ }
+}
