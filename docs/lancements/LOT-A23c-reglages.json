@@ -1,0 +1,57 @@
+{
+ "lot": "A23c-reglages",
+ "demande": [
+  "Registre tests/regles-reglages-valeurs.json (lot 51t, arrivé de main) : deux échecs de npm test au relu du lot A23c. (1) le nouveau nombre fin-lmnp.json › acquisitions.completude.comptes_rendus.biens.saintmaurice.sans_gerant.exercice n'a pas de ligne : la rattacher à l'essai « A23c : config : chaque bien de l'entité déclaré ; le bien sans gérant porte source, date de lecture, exercice et limite » ; (2) fin-lmnp.json › acquisitions.fenetre_jours est suivi par un essai du lot A-5a-2a2e que le lot A23c a rendu insensible au délai : le rattacher à l'essai « A23c : complétude exigée au 31/12 ; relevés et comptes rendus au 31/12 + fenêtre close = raisons communes levées, paiement prouvé », qui compare les dates de la fenêtre. Registre seul : aucun code, aucune règle, aucun test retiré."
+ ],
+ "existant": "tests/regles-reglages-valeurs.test.js (lot 51t) lit le registre, change chaque nombre en plus puis en moins et exige que l'essai nommé échoue sur une comparaison ; vu en échec au relu 6df9b666 du lot A23c (npm test : 2 échecs, ces deux lignes). Limites (avis avant code) : « exercice » vu par une valeur recopiée de la config ; fenetre_jours suivi par les seules dates de la fenêtre d'un achat.",
+ "preuve_de_fin": "node --test tests/regles-reglages-valeurs.test.js : 0 échec (vu en échec avant) ; npm test complet 0 échec ; controle-lot 0 erreur.",
+ "cas_reels": [
+  {
+   "cas": "Nombre exercice de la déclaration sans gérant changé en plus puis en moins",
+   "attendu": "l'essai de config A23c échoue sur sa comparaison (assert.equal exercice)",
+   "piege": false
+  },
+  {
+   "cas": "Délai fenetre_jours changé en plus puis en moins",
+   "attendu": "l'essai A23c de complétude échoue sur les dates de la fenêtre (deepEqual)",
+   "piege": true
+  },
+  {
+   "cas": "Ancien essai A-5a-2a2e toujours présent, devenu insensible au délai",
+   "attendu": "plus nommé par le registre pour ce nombre ; l'essai reste et passe",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "sans objet : registre JSON lu par le test ; JSON illisible = test en échec, vu par npm test",
+  "service_sature": "sans objet : registre JSON local lu par le test, aucun appel réseau ni base",
+  "donnee_absente": "ligne absente du registre = le test 51t échoue (c'est l'état corrigé ici)"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent indépendant a1d79f4f864390a81",
+  "verdict": "pro",
+  "avis": "Pro sur la demande, les cas et les pannes ; vérifié sur une copie : registre 35/35, titres exacts, les deux nombres vus en plus et en moins. Textes trop courts corrigés. Limites écrites : « exercice » vu par une valeur recopiée de la config (effet sur le calcul testé à part, données inventées) ; fenetre_jours suivi seulement par les dates de la fenêtre d'un achat, ses autres usages (avoirs, mouvements inverses) non suivis par cette ligne. Fiche du lot et relecture du code exigées."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot A23c relu « pro » (docs/lots/LOT-A23c.json), échecs vus dans sa suite complète"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "tests/regles-reglages-valeurs.json : deux lignes de la section fin-lmnp acquisitions, aucune autre ligne"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "aucun accès à la base ni à un service : fichier du dépôt seulement"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "registre pointé vers un essai qui ne voit pas le nombre : refusé par le test 51t lui-même (changement en plus et en moins)"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du commit du registre"
+  }
+ }
+}

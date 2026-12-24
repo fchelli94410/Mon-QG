@@ -7,7 +7,7 @@
 //  - ce qui n'est pas écrit est dans « ecartees » ou dans les raisons de sa famille. Fonctions pures, montants en centimes.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
-import { lecteurFacture } from '../faits/factures.js';
+import { lecteurFacture, versionsMemesMontants } from '../faits/factures.js';
 import { statutTva } from '../faits/taxe-tva.js';
 import { lignesVersements, versementsDe } from '../faits/taxe-releves.js';
 import { finDeMois } from './journal-plateformes.js';
@@ -15,7 +15,7 @@ import { finDeMois } from './journal-plateformes.js';
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, REG = req('../../config/fin-lmnp.json').regularisation;
 const COMMISSION = req('../../config/plan-comptable-lmnp.json').charges.regles.find((/** @type {any} */ x) => x.categorie === 'Commissions');
-export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-1';
+export const VERSION_TVA_COMMISSIONS = 'journal-tva-commissions-2';
 /** part de la configuration qui décide de ces écritures (son empreinte va dans les sources du journal) */
 export const CONFIG_TVA_COMMISSIONS = [req('../../config/taxe-tva.json').tva];
 /** jeux de factures lus @param {any} tva config taxe-tva.json › tva @returns {string[]} */
@@ -62,7 +62,9 @@ function famille(g, a, e) {
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
   if (!v) return fermer('absente', 'jeu de factures absent');
   if (!Array.isArray(v.lignes) || !Array.isArray(v.a_prouver)) return fermer('refusee', 'jeu de factures illisible');
-  if (v.version_code !== lecteurFacture(SOURCES.find((/** @type {any} */ s) => s.id === id).faits.lecteur)?.version) return fermer('refusee', 'jeu de factures d\'une autre version que le lecteur');
+  const lecteur = SOURCES.find((/** @type {any} */ s) => s.id === id).faits.lecteur;
+  // les mentions de TVA ne sont lues que par la version courante : jamais une TVA supposée
+  if (v.version_code !== lecteurFacture(lecteur)?.version) return fermer('refusee', versionsMemesMontants(lecteur).includes(v.version_code) ? 'factures à relire : mentions de TVA pas lues par l\'ancien lecteur, TVA non écrite' : 'jeu de factures d\'une autre version que le lecteur');
 
   const vus = new Set();
   for (const l of v.lignes) {

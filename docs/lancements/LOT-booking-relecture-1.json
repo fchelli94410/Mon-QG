@@ -1,0 +1,83 @@
+{
+  "lot": "booking-relecture-1",
+  "demande": [
+    "Le journal de la location meublée ne doit jamais perdre une écriture Booking parce qu'une facture attend une relecture : l'ancienne lecture sert quand ses montants sont les mêmes",
+    "Essai avant et après sur les vraies factures de 2025 : même total Booking"
+  ],
+  "existant": "compta/faits/factures.js › LECTEURS_FACTURES.booking, passé de booking-v1 à booking-v2 par le lot tva-commissions-1 : étiquettes facultatives ajoutées pour la TVA ; ventes, total dû, période, date et hébergement lus comme avant. compta/preuves/journal-plateformes.js › famille refuse tout jeu d'une autre version que le lecteur ; compta/preuves/journal-tva-commissions.js aussi. api/_compta_faits_factures.js relit les factures dans OneDrive seulement, absent sur l'appli de secours. Le texte des factures est en base, mais aucun robot ne le reprend : voie plus longue, gardée pour la suite.",
+  "preuve_de_fin": "Vraies factures de 2025 lues par les deux versions : mêmes montants, et mêmes écritures de loyers et de commissions, une par une, au centime ; avec l'ancienne lecture et sans ce lot, elles disparaissent. Tests à 0 échec.",
+  "cas_reels": [
+    {
+      "cas": "Jeu de factures Booking rangé par booking-v1, OneDrive absent",
+      "attendu": "loyers et commissions écrits comme avant : mêmes dates, comptes, montants, statuts et raisons ; aucune TVA écrite, famille de TVA refusée avec « à relire »",
+      "piege": false
+    },
+    {
+      "cas": "Passage de booking-v1 à booking-v2 après la relecture",
+      "attendu": "clés des documents changées, mêmes écritures de loyers et de commissions, aucun doublon, aucune perte ; TVA écrite",
+      "piege": false
+    },
+    {
+      "cas": "Jeu d'une version jamais déclarée : version inconnue, absente, future, ou d'un autre lecteur",
+      "attendu": "famille refusée, comme aujourd'hui",
+      "piege": true
+    },
+    {
+      "cas": "Lecteur Booking changé plus tard sans dire si les montants restent les mêmes, ou étiquette de montant changée sous une version déclarée",
+      "attendu": "un essai échoue avant la mise en ligne : pour chaque version déclarée, les motifs obligatoires, les montants et le revenu sont figés",
+      "piege": true
+    },
+    {
+      "cas": "Jeu booking-v1 incomplet : mois absent ou facture à prouver, montant manquant",
+      "attendu": "reste incomplet ou écarté comme aujourd'hui, jamais présenté comme sûr",
+      "piege": true
+    },
+    {
+      "cas": "Facture de conciergerie, export Airbnb ou Abritel d'une autre version",
+      "attendu": "toujours refusé : aucune ancienne version déclarée pour eux",
+      "piege": true
+    },
+    {
+      "cas": "Taxe de séjour calculée sur un autre jeu de factures que celui lu",
+      "attendu": "la réserve de taxe reste, le loyer n'est pas prouvé",
+      "piege": true
+    },
+    {
+      "cas": "Journal rangé avant ce lot, avec la famille refusée",
+      "attendu": "recalculé au passage suivant : la version du calcul change",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Jeu booking-v1 de forme inattendue : famille « refusée » avec sa raison ; la version déclarée ne dispense d'aucun autre contrôle.",
+    "service_sature": "Relecture OneDrive partielle ou ratée : rien d'écrit par le robot des factures, l'ancien jeu reste actif et sert ; chemin existant inchangé.",
+    "donnee_absente": "OneDrive absent : c'est le cas traité, l'ancienne lecture sert. Jeu absent de la base : famille « absente », dite."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent aa27f84a10118ae12 (expert-comptable et développeur, pas l'auteur)",
+    "verdict": "pro",
+    "avis": "Verdict : pro. Listes justes et réalisables. À respecter dans le code : 1. Passage v1 vers v2 : la clé du jeu change. Tant que « taxe-tva » n'est pas recalculé, la réserve de taxe revient et des loyers prouvés redeviennent « à prouver ». Ordre : factures, taxe-tva, journal ; comparer les statuts après. 2. « Mêmes écritures » : dates, comptes, montants ; pièce et source changent avec la clé du document. 3. Versions acceptées : liste exacte par lecteur, jamais un préfixe ; vide pour les autres. La TVA exige toujours la version courante. 4. Monter VERSION_PLATEFORMES, et VERSION_TVA_COMMISSIONS si son motif de refus change ; sinon l'ancien journal paraît à jour. 5. L'essai fige motif, options, groupes et type de lecture de chaque étiquette obligatoire (période, date et hébergement compris), plus montants et revenu."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot tva-commissions-1 fini et en file de recette ; aucun Classement lancé d'ici là sur ce code, convenu avec le coordinateur."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "journal-plateformes.js est au fil « Finir déficits » : ses lots A26j-2 à 4 sont déjà réunis ici ; changement d'une ligne, prévenu."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Vraies factures de Saint-Maurice gardées hors du dépôt ; totaux du journal lus en base par une requête légère."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Accepter une ancienne lecture fausse : seule une version déclarée passe et un essai fige ses étiquettes ; les autres contrôles de la famille restent tous."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; aucune donnée modifiée, le journal est recalculé au passage suivant."
+    }
+  }
+}

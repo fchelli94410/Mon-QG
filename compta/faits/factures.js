@@ -32,7 +32,7 @@ const dateReelle = (/** @type {string | null} */ d) => { const t = d ? Date.pars
 
 /**
  * @typedef {{ cle: string, re: RegExp, groupes: number[], lire: 'montant' | 'dateFr' | 'iso' | 'texte', champ?: 'reference' | 'periode_imprimee', tous?: boolean, facultative?: boolean }} Etiquette
- * @typedef {{ version: string, etiquettes: Etiquette[], montants: string[], revenu: string, libelle_revenu: string, bienPar?: 'hebergement', annee?: 'imprimee' }} Lecteur
+ * @typedef {{ version: string, etiquettes: Etiquette[], montants: string[], revenu: string, libelle_revenu: string, bienPar?: 'hebergement', annee?: 'imprimee', memesMontants?: string[] }} Lecteur
  */
 /** @type {Record<string, Lecteur>} lecteurs par nom (config/intermediaires.json › sources[].faits.lecteur) */
 export const LECTEURS_FACTURES = {
@@ -44,7 +44,7 @@ export const LECTEURS_FACTURES = {
     { cle: 'encaisse', re: new RegExp(String.raw`(?:Chiffre d'affaire|Total encaissé sur les plateformes\s*:)\s*` + MT, 'id'), groupes: [1], lire: 'montant' }
   ] },
   // facture mensuelle de commission Booking.com (une par hébergement ; identifiant de l'hébergement imprimé)
-  booking: { version: LECTEURS.booking, montants: ['ventes', 'commission'], revenu: 'ventes', libelle_revenu: 'ventes de nuitées imprimées sur la facture de commission Booking ; exercice = mois du début de la période imprimée (départs)', bienPar: 'hebergement', etiquettes: [
+  booking: { version: LECTEURS.booking, memesMontants: ['booking-v1'], montants: ['ventes', 'commission'], revenu: 'ventes', libelle_revenu: 'ventes de nuitées imprimées sur la facture de commission Booking ; exercice = mois du début de la période imprimée (départs)', bienPar: 'hebergement', etiquettes: [
     { cle: 'hebergement', re: /Identifiant de l.hébergement\s*:\s*(\d+)/d, groupes: [1], lire: 'texte', champ: 'reference' },
     { cle: 'periode', re: /Période\s*:\s*(\d\d\/\d\d\/\d{4}\s*-\s*\d\d\/\d\d\/\d{4})/d, groupes: [1], lire: 'texte', champ: 'periode_imprimee' },
     { cle: 'date', re: /^\s*Date\s*:\s*(\d\d\/\d\d\/\d{4})\s*$/md, groupes: [1], lire: 'iso' },
@@ -67,6 +67,9 @@ export const LECTEURS_FACTURES = {
   ] }
 };
 export const lecteurFacture = (/** @type {string} */ nom) => (Object.hasOwn(LECTEURS_FACTURES, String(nom)) ? LECTEURS_FACTURES[nom] : null);
+/** versions dont un jeu rangé donne les mêmes montants que la version courante (lot booking-relecture-1) : une facture qui attend sa relecture
+ * garde ses écritures. Liste exacte, déclarée par lecteur (memesMontants) et figée par tests/compta-lot-booking-relecture-1.test.js @param {string} nom @returns {string[]} */
+export const versionsMemesMontants = (nom) => { const L = lecteurFacture(nom); return L ? [L.version, ...(L.memesMontants || [])] : []; };
 
 /**
  * Faits d'une facture : une valeur imprimée par étiquette trouvée (toutes, pour une étiquette « tous »). Texte vide (scan sans
