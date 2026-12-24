@@ -1,0 +1,118 @@
+{
+ "lot": "A77lc",
+ "demande": [
+  "Un morceau libre et utile : les 947 lignes LMNP 2025 « à prouver ». […] papier ET paiement déjà en base mais pas reliés par le programme. Ce dernier groupe est le plus rentable : classe-le par montant, avec les cas réels, et prends le premier lot si ses fichiers sont libres. (suite, rang 4 du tri : factures de la conciergerie)"
+ ],
+ "existant": "compta/preuves/journal-conciergerie.js › rapprocher trouve déjà, pour chaque facture mensuelle, son unique paiement en banque, et preuveFacture (lignes-conciergerie.js) juge la facture avec lui ; mais ce lien n'est pas rendu. compta/preuves/lettrage-lmnp.js dit « pas encore lettré » pour cette famille. compta/preuves/lettrage-statut.js (lot A77ls) dit déjà « reliée » la ligne de banque d'un groupe lettré : rien à y changer. Gérants : hors de ce lot (leurs parts hors location meublée sont encore « à prouver »).",
+ "preuve_de_fin": "Copie de la vraie base : 11 factures sur 11 écrites lettrées avec leur paiement ; 11 lignes de banque de plus « reliée » ; la 12e, de janvier, paie une facture de l'an dernier et reste « à prouver » ; aucun montant, compte, date, solde ni nombre d'écritures ne change ; groupes des plateformes identiques.",
+ "cas_reels": [
+  {
+   "cas": "Facture du mois payée quelques jours ou semaines après, au centime, facture « reliée »",
+   "attendu": "les deux lignes ont la même lettre ; ligne de banque « reliée »",
+   "piege": false
+  },
+  {
+   "cas": "Paiement de janvier d'une facture de l'an dernier, absente du compte",
+   "attendu": "sans lettre, « à prouver », raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Facture de décembre déjà au 401 (dette de clôture)",
+   "attendu": "pas écrite au 467 : aucun groupe",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures du même montant et deux paiements dans le même délai",
+   "attendu": "aucun rapprochement unique : pas de lettre, jamais un choix au hasard",
+   "piege": true
+  },
+  {
+   "cas": "Paiement d'un montant différent de la facture",
+   "attendu": "pas de lettre, somme jamais forcée",
+   "piege": true
+  },
+  {
+   "cas": "Facture payée deux fois",
+   "attendu": "pas de lettre, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Un paiement pour deux factures",
+   "attendu": "pas de lettre, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Paiement hors du délai",
+   "attendu": "pas de lettre, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Paiement suivi d'un crédit du même montant (peut-être rendu), somme reçue de la conciergerie ou dette d'ouverture du même montant",
+   "attendu": "facture « à prouver » : pas de lettre",
+   "piege": true
+  },
+  {
+   "cas": "Facture dont le détail contient un achat encore « à prouver »",
+   "attendu": "ligne 467 déjà « reliée » : lettre posée ; la charge de l'achat reste « à prouver »",
+   "piege": true
+  },
+  {
+   "cas": "Facture au détail non lu",
+   "attendu": "ligne 467 « à prouver » : pas de lettre",
+   "piege": true
+  },
+  {
+   "cas": "Ligne de banque découpée en parts, dont une seule paie la facture",
+   "attendu": "pas de lettre : la part n'est pas une ligne entière de ce compte, ou la somme est différente de zéro",
+   "piege": true
+  },
+  {
+   "cas": "Une plateforme et la conciergerie sur le même compte 467",
+   "attendu": "chaque groupe garde ses lignes ; ligne prise par deux groupes = pas de lettre",
+   "piege": true
+  },
+  {
+   "cas": "Gérants sur leurs comptes",
+   "attendu": "« pas encore lettré », inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Personne sans conciergerie mensuelle",
+   "attendu": "aucun compte, aucune réserve",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Résultat de la conciergerie absent, refusé, en erreur ou illisible : aucun groupe, sa vraie raison dite (jamais « pas encore lettré »), lignes comme aujourd'hui ; les autres comptes restent lettrés.",
+  "service_sature": "Aucune lecture nouvelle : le lien vient du calcul déjà fait en mémoire.",
+  "donnee_absente": "Facture, texte ou banque absents : la famille n'est pas écrite ou la facture est « à prouver » : pas de lettre."
+ },
+ "methode": "1) journal-conciergerie.js : la famille rend « reglees » = { source: document, ligne: identifiant de la ligne de banque, date du paiement } pour chaque facture écrite dont la ligne 467 est « reliée » (paiement trouvé, aucune raison) ; version suivante. 2) lettrage-lmnp.js : la famille de conciergerie reçoit ces liens (champ « conciergerie » = familles rendues) ; un groupe par lien ; mêmes contrôles que les plateformes (lignes présentes une seule fois, somme nulle, une ligne dans un seul groupe) ; version suivante. 3) api/_compta_journal_lmnp.js : passe con.familles au lettrage. lettrage-statut.js et journal-lmnp.js inchangés. 4) règle nouvelle lmnp-lettrage-conciergerie dans config/decisions-compta.json : « Lettrage du compte 467 d'une conciergerie payée sur facture mensuelle : une facture écrite et la ligne de banque qui la paie reçoivent la même lettre. Le lien est celui qui prouve la facture (lmnp-facture-conciergerie-mensuelle) : paiement au nom de la conciergerie, au montant exact de la facture, dans les jours qui la suivent, seul candidat dans les deux sens, sans crédit du même montant dans le délai contrôlé (un remboursement après la clôture n'est pas vu) ; une somme qui tombe juste ne suffit pas. La lettre est posée seulement si la facture et son paiement sont établis, si les deux lignes sont au journal sur ce compte et si leur somme est nulle au centime ; jamais un lettrage partiel ni plusieurs factures ensemble ; sinon la ligne reste sans lettre, avec sa raison. Le paiement d'une facture de l'exercice précédent reste sans lettre tant que cette facture n'est pas au compte. Lettre provisoire et sans date tant que l'exercice est en brouillon. Le lettrage ne change aucune écriture ni aucun solde. La ligne de banque lettrée devient reliée : le document et le paiement sont rapprochés ; les lignes de charge de la facture gardent leur propre statut. » Source : BOI-CF-IOR-60-40-20 § 240 ; aucun texte ne vise la conciergerie : contrôle interne. Écarté : lettrer depuis la seule égalité de montants dans lettrage-lmnp.js (deuxième calcul du même lien) ; lettrer aussi une facture encore « à prouver » (le paiement peut être ce qui manque).",
+ "avis_avant_code": {
+  "relecteur": "agent a265c5067261cfa6e (relecteur neuf, développeur et expert-comptable)",
+  "verdict": "pro",
+  "avis": "Méthode et règle « pro », rien de bloquant ; 11 factures reliées, un seul paiement chacune, 12e paiement sans facture, vérifié sur la copie. Ses quatre remarques sont reprises : raison d'une ligne découpée, « jamais rendu » trop fort, trois cas ajoutés, vraie raison d'une famille refusée."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "lot A77ls relu « pro » (branche de départ)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "« Préparer les prochains calculs LMNP 2025 » a répondu le 24/12 : lettrage des gérants et de la conciergerie, prenez-le"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "journal, conciergerie et classement lus en base le 24/12, copie hors du dépôt"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot puis nouveau calcul ; aucune donnée source modifiée"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "lettre posée sur une facture douteuse : seule une facture reliée est lettrée ; ligne prise deux fois : contrôle déjà en place, essayé"
+  }
+ }
+}

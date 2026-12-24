@@ -1,0 +1,81 @@
+{
+ "lot": "A77lc",
+ "code": "bfef1500c15466e835e988d64b184b984a2fb2a0",
+ "cas": [
+  {
+   "cas": "Facture du mois payée quelques jours ou semaines après, au centime, facture « reliée »",
+   "conforme": true,
+   "resultat": "Conforme : les deux lignes ont la même lettre ; ligne de banque « reliée ». Mesuré : copie de la base : 11 factures sur 11. Essai : tests/compta-lotA77lc.test.js, test « facture reliée et son paiement : une lettre par facture, ligne de banque à relier ; facture d'achat aussi, sa charge reste à prouver »"
+  },
+  {
+   "cas": "Paiement de janvier d'une facture de l'an dernier, absente du compte",
+   "conforme": true,
+   "resultat": "Conforme : sans lettre, « à prouver », raison dite. Mesuré : copie de la base : 1 ligne, de janvier, sans lettre. Essai : tests/compta-lotA77lc.test.js, test « paiement de janvier d'une facture de l'an dernier : sans lettre, raison dite ; facture de décembre au 401 : aucun groupe »"
+  },
+  {
+   "cas": "Facture de décembre déjà au 401 (dette de clôture)",
+   "conforme": true,
+   "resultat": "Conforme : pas écrite au 467 : aucun groupe. Essai : tests/compta-lotA77lc.test.js, test « paiement de janvier d'une facture de l'an dernier : sans lettre, raison dite ; facture de décembre au 401 : aucun groupe »"
+  },
+  {
+   "cas": "Deux factures du même montant et deux paiements dans le même délai",
+   "conforme": true,
+   "resultat": "Conforme : aucun rapprochement unique : pas de lettre, jamais un choix au hasard. Essai : tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+  },
+  {
+   "cas": "Paiement d'un montant différent de la facture",
+   "conforme": true,
+   "resultat": "Conforme : pas de lettre, somme jamais forcée. Essai : tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+  },
+  {
+   "cas": "Facture payée deux fois",
+   "conforme": true,
+   "resultat": "Conforme : pas de lettre, raison dite. Essai : tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+  },
+  {
+   "cas": "Un paiement pour deux factures",
+   "conforme": true,
+   "resultat": "Conforme : pas de lettre, raison dite. Essai : tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+  },
+  {
+   "cas": "Paiement hors du délai",
+   "conforme": true,
+   "resultat": "Conforme : pas de lettre, raison dite. Essai : tests/compta-lotA77lc.test.js, test « deux factures du même montant, facture payée deux fois, un paiement pour deux factures, montant différent, hors délai : jamais de lettre »"
+  },
+  {
+   "cas": "Paiement suivi d'un crédit du même montant (peut-être rendu), somme reçue de la conciergerie ou dette d'ouverture du même montant",
+   "conforme": true,
+   "resultat": "Conforme : facture « à prouver » : pas de lettre. Essai : tests/compta-lotA77lc.test.js, test « paiement peut-être rendu, somme reçue, dette d'ouverture du même montant, détail non lu : facture à prouver, jamais lettrée »"
+  },
+  {
+   "cas": "Facture dont le détail contient un achat encore « à prouver »",
+   "conforme": true,
+   "resultat": "Conforme : ligne 467 déjà « reliée » : lettre posée ; la charge de l'achat reste « à prouver ». Essai : tests/compta-lotA77lc.test.js, test « facture reliée et son paiement : une lettre par facture, ligne de banque à relier ; facture d'achat aussi, sa charge reste à prouver »"
+  },
+  {
+   "cas": "Facture au détail non lu",
+   "conforme": true,
+   "resultat": "Conforme : ligne 467 « à prouver » : pas de lettre. Essai : tests/compta-lotA77lc.test.js, test « paiement peut-être rendu, somme reçue, dette d'ouverture du même montant, détail non lu : facture à prouver, jamais lettrée »"
+  },
+  {
+   "cas": "Ligne de banque découpée en parts, dont une seule paie la facture",
+   "conforme": true,
+   "resultat": "Conforme : pas de lettre : la part n'est pas une ligne entière de ce compte, ou la somme est différente de zéro. Essai : tests/compta-lotA77lc.test.js, test « ligne de banque découpée, absente ou en double au journal, somme différente de zéro : pas de lettre, raison dite »"
+  },
+  {
+   "cas": "Une plateforme et la conciergerie sur le même compte 467",
+   "conforme": true,
+   "resultat": "Conforme : chaque groupe garde ses lignes ; ligne prise par deux groupes = pas de lettre. Essai : tests/compta-lotA77lc.test.js, test « même compte qu'une plateforme : chaque famille garde ses lignes ; ligne prise par deux groupes : pas de lettre »"
+  },
+  {
+   "cas": "Gérants sur leurs comptes",
+   "conforme": true,
+   "resultat": "Conforme : « pas encore lettré », inchangés. Essai : tests/compta-lotA77lc.test.js, test « gérants : pas encore lettrés ; personne sans conciergerie : aucun compte »"
+  },
+  {
+   "cas": "Personne sans conciergerie mensuelle",
+   "conforme": true,
+   "resultat": "Conforme : aucun compte, aucune réserve. Essai : tests/compta-lotA77lc.test.js, test « gérants : pas encore lettrés ; personne sans conciergerie : aucun compte »"
+  }
+ ]
+}
