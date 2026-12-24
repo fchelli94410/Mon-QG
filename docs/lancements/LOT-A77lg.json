@@ -1,0 +1,158 @@
+{
+ "lot": "A77lg",
+ "demande": [
+  "Étape 77, d8, premier morceau : groupes à lettrer des comptes 467 d'Airbnb et d'Abritel : chaque versement imprimé mis en face de son paiement, lettre provisoire tant que l'exercice est en brouillon ; ce qui ne se solde pas reste sans lettre, avec sa raison"
+ ],
+ "existant": "Le journal prévoit un champ « lettrage » par ligne, jamais rempli (0 ligne lettrée en base) ; versements-banque.js sait dire si un versement est payé, sans dire par quel crédit ; journal-plateformes.js et journal-autre-profil.js écrivent une ligne au 467 par séjour, sous la clé du fait ; le reçu PayPal a sa propre écriture (A77pp). La comptabilité FCI a un lettrage des ventes par facture, sur d'autres données : pas réutilisable. La sortie du FEC (forme-fec.js) refuse une lettre sans date : non touchée ici, elle attend la validation. Le lot A77lt, qui posait aussi une date et la gardait d'un passage à l'autre, est arrêté le 24/12 après deux avis « non » sur cette seule conservation : dates et lettres définitives sortent du lot",
+ "preuve_de_fin": "Tests verts, relecture indépendante ; après mise en ligne et recalcul du journal 2025 : chaque groupe a une somme nulle, la somme des lignes sans lettre est égale au solde du 467, aucune écriture changée",
+ "methode": "Module neuf compta/preuves/lettrage-lmnp.js, fonction pure, appelée au rangement du journal ; rien n'est écrit dans les écritures : les groupes sont rangés à côté (« lettrage »), par la source de chaque ligne. Un groupe = un versement imprimé (ou plusieurs du même montant que rien ne départage) avec toutes ses lignes au 467, et le crédit de banque ou l'écriture PayPal qui le paie. Il reçoit une lettre seulement si son paiement est prouvé (« payé » = la même preuve que celle des lignes du journal : paiementsAirbnb, paiementsAbritel, gardes comprises et mêmes entrées ; Abritel : une seule entrée « à prouver » dans le jeu, aucun groupe Abritel, raison « lignes à prouver dans le jeu » ; Airbnb : reçu PayPal utilisé seulement si le relevé est complet et calculé sur ce même export), pour chaque versement du groupe, si toutes ses lignes et son paiement sont au journal sur ce même compte, et si la somme est nulle au centime ; jamais parce qu'une somme tombe juste. Ces trois fonctions rendent aussi, sans changer aucun statut, les versements, crédits ou reçu du groupe. Lettre provisoire par compte, dans l'ordre AA, AB… des groupes triés par date ; aucune date de lettrage : le journal est un brouillon, recalculé à chaque passage, et rien n'est relu du passage d'avant. La lettre définitive et sa date se poseront une seule fois, à la validation de l'exercice, dans un autre lot ; le résultat le dit (« provisoire »). Quand la banque ou les documents ne permettent pas de juger : aucun groupe, raison dite. Lignes sans lettre : comptées et sommées par compte, avec leur raison",
+ "pannes": {
+  "reponse_illisible": "Document de forme inattendue ou erreur dans ce module : aucun groupe, raison « calcul impossible » ; le journal reste rendu",
+  "service_sature": "Base muette : le calcul du journal s'arrête comme aujourd'hui ; aucune lecture ajoutée",
+  "donnee_absente": "Export ou relevé absent : aucun groupe pour cette plateforme, raison dite ; ses lignes au 467 restent comptées sans lettre"
+ },
+ "cas_reels": [
+  {
+   "cas": "Versement d'un seul séjour payé par un seul crédit de banque",
+   "attendu": "les deux lignes du 467 dans un groupe, somme nulle, une lettre provisoire, sans date",
+   "piege": false
+  },
+  {
+   "cas": "Versement de plusieurs séjours, un seul crédit",
+   "attendu": "un seul groupe avec toutes ses lignes",
+   "piege": false
+  },
+  {
+   "cas": "Deux versements du même montant dans les mêmes jours, deux crédits",
+   "attendu": "un seul groupe de tous ces versements et crédits : aucun appariement deviné",
+   "piege": true
+  },
+  {
+   "cas": "Versement reçu sur PayPal, écrit contre le compte de l'exploitant",
+   "attendu": "groupe avec l'écriture PayPal ; jamais avec un crédit de banque",
+   "piege": true
+  },
+  {
+   "cas": "Versement dont une ligne est écartée du journal (régularisation d'un séjour d'un exercice d'avant)",
+   "attendu": "pas de lettre, même si le crédit existe ; raison « ligne du versement absente du journal »",
+   "piege": true
+  },
+  {
+   "cas": "Versement qui contient un séjour d'un autre profil Airbnb, écrit sous une autre source",
+   "attendu": "ligne retrouvée par la clé du fait ; même compte exigé",
+   "piege": true
+  },
+  {
+   "cas": "Crédits de vérification d'un centime, sans versement",
+   "attendu": "sans lettre, comptés et sommés",
+   "piege": true
+  },
+  {
+   "cas": "Versement non reçu au 31/12, crédit de janvier",
+   "attendu": "sans lettre dans l'exercice",
+   "piege": true
+  },
+  {
+   "cas": "Somme nulle par hasard : deux lignes sans lien de même montant",
+   "attendu": "jamais lettrées ensemble : seul le versement imprimé relie",
+   "piege": true
+  },
+  {
+   "cas": "Somme du groupe différente de zéro (crédit scindé en parts, net du séjour différent)",
+   "attendu": "pas de lettre, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Rapprochement ambigu, crédit peut-être rejeté, versement illisible ou différent de ses lignes",
+   "attendu": "pas de lettre, raison de la règle de paiement",
+   "piege": true
+  },
+  {
+   "cas": "Ligne présente dans deux groupes, ou source présente deux fois au journal",
+   "attendu": "aucun des groupes concernés n'est lettré ; une ligne n'a jamais deux lettres",
+   "piege": true
+  },
+  {
+   "cas": "Crédit Abritel d'un autre bien, ou sans bien lu",
+   "attendu": "autre bien : jamais dans le groupe ; sans bien : pas de lettre, le paiement n'est pas prouvé par la règle en vigueur",
+   "piege": true
+  },
+  {
+   "cas": "Plus de groupes que de lettres à deux caractères",
+   "attendu": "la suite continue à trois caractères, sans doublon",
+   "piege": true
+  },
+  {
+   "cas": "Même entrée dans un autre ordre ; autre exercice ; autre personne",
+   "attendu": "mêmes groupes et mêmes lettres ; année et comptes viennent de l'entrée",
+   "piege": true
+  },
+  {
+   "cas": "Banque incomplète ou non contrôlée, export absent, illisible ou d'une autre version, autre profil déclaré et non lu",
+   "attendu": "aucun groupe pour cette plateforme, raison dite ; jamais un groupe sur une partie des données",
+   "piege": true
+  },
+  {
+   "cas": "Deuxième passage, mêmes données",
+   "attendu": "même résultat ; rien n'est réécrit en base",
+   "piege": true
+  },
+  {
+   "cas": "Nouvel export aux mêmes lignes (autres clés)",
+   "attendu": "mêmes groupes et mêmes lettres provisoires ; sources mises à jour",
+   "piege": true
+  },
+  {
+   "cas": "Lecteur qui prendrait ces lettres pour définitives",
+   "attendu": "le résultat porte « provisoire » et aucune date ; les lignes du journal ne portent aucune lettre, le contrôle de forme du FEC est inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Export Abritel avec une ligne « à prouver » (séjour pas encore payé, propriété inconnue, brut moins déductions différent du paiement)",
+   "attendu": "aucune lettre Abritel, raison dite, même si un crédit a le montant exact des lignes lues",
+   "piege": true
+  },
+  {
+   "cas": "Personne sans cette plateforme",
+   "attendu": "aucun groupe, aucune réserve",
+   "piege": true
+  },
+  {
+   "cas": "Écritures, soldes, statuts et réponse publique du robot",
+   "attendu": "inchangés ; ni montant ni nom de plus dans la réponse",
+   "piege": true
+  },
+  {
+   "cas": "Booking, gérants, conciergerie",
+   "attendu": "pas lettrés ici : dit « pas encore lettré », jamais une lettre",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent indépendant ab540ddc1c8db9c8c (règle : ab7c271bfd97a07f6, « pro »)",
+  "verdict": "pro",
+  "avis": "Un premier avis (ab7c271bfd97a07f6) avait dit « non » sur la fiche : le lettrage devait suivre la même preuve de paiement que les lignes du journal, garde Abritel « une ligne à prouver = rien de prouvé » comprise ; ajouté. Deuxième avis « pro » : aucun cas réaliste ne forme un groupe faux ni ne change le journal ; la précision Abritel de la règle est juste. À suivre au code : juger les versements d'un autre profil avec la même règle, essayer la somme reprise Abritel, partir des écritures finales et compter les à-nouveaux, garder l'identifiant des crédits, monter la version du branchement et isoler le calcul"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Écritures des plateformes et PayPal en ligne (A77h, A77pp sur main) ; somme due en recette (A77se)"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module neuf ; versements-banque.js confié à ce fil le 24/12 ; un seul appel dans api/_compta_journal_lmnp.js, accepté par le fil « Finir déficits » ; journal-gerants.js et journal-conciergerie.js non touchés"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Cas tirés du journal et des jeux 2025 lus en base le 24/12, lecture seule (dossier du projet, action 77)"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Lettrer à tort : exclu par le lien imprimé et la somme nulle. Dates : aucune posée tant que l'exercice est en brouillon. Taille en base : une liste de clés déjà présentes, environ 100 groupes"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : aucune écriture ne dépend de lui ; le rangement du journal reste lisible"
+  }
+ }
+}
