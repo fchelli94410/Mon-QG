@@ -362,6 +362,7 @@
   "api/_fci.js": "partage",
   "api/_fec.js": "partage",
   "api/_fec_conformite.js": "partage",
+  "api/_fec_lettrage.js": "partage",
   "api/_fermeture.js": "organisation",
   "api/_feuille.js": "partage",
   "api/_fiche_passage.js": "collecte",

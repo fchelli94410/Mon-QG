@@ -2,7 +2,7 @@
 // ensemble). Les textes ne fixent pas cette date : convention de calcul écrite (docs/PLAN-RECONSTRUCTION.md), sur des dates lues du
 // journal : la date d'écriture la plus tardive d'un groupe compte|tiers|code SOLDÉ (Σ débit − Σ crédit = 0, au moins 2 lignes non
 // nulles : même règle que compta/preuves/forme-fec.js), premier jour où le lettrage est possible ; jamais la date d'export.
-// Module sans dépendance (api/_fec.js l'importe, compta/faits/journal.js le réexporte : pas de boucle d'import).
+// Module sans dépendance (api/_fec.js l'importe, compta/faits/journal.js le réexporte : pas de boucle d'import ; dans api/ pour que api/_fec.js reste autonome).
 
 /**
  * @param {{ compte: string | number, aux?: string | null, lettrage?: string | null, debit?: number, credit?: number, date: string }[]} lignes
