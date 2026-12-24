@@ -18,7 +18,7 @@
 // Une écriture déséquilibrée ou hors exercice n'est jamais écrite : elle est listée dans controles.refusees.
 import { createRequire } from 'node:module';
 import { genererFEC } from '../../api/_fec.js';
-export { datesLettrage } from './lettrage-dates.js'; // lot FCI-71g : date de lettrage, moteur commun
+export { datesLettrage } from '../../api/_fec_lettrage.js'; // lot FCI-71g : date de lettrage, moteur commun
 
 const req = createRequire(import.meta.url);
 /** @type {{ entites: Record<string, any> }} */

@@ -63,7 +63,7 @@ async function base(o = {}) {
   return { depot, faits };
 }
 const ACQ = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ source: 'fec' }] };
-const lancer = (b, o = {}) => rangerJournalLmnp(AN, { depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
+const lancer = (b, o = {}) => rangerJournalLmnp(AN, { premiereAnnee: 9999, depot: b.depot, faits: b.faits, banque: async () => ({ ok: true, lignes: BANQUE }), porte: async () => {}, maintenant: () => MAJ, cfgClassement: CFGC, cfg: CFG, ...o });
 const lu = async (b) => Promise.all(CLES(AN).map((c) => b.depot.etatLire(c)));
 const codes = (r) => r.raisons.map((x) => x.code);
 
@@ -554,4 +554,97 @@ test('A77-b11 : achat de l\'exercice non payé = aucune dotation au journal, lis
   assert.deepEqual(j.fin_annee.ecartees.filter((x) => x.famille === 'dotations').map((x) => [x.source, x.montant, x.raison]), [[`dotation-${AN}-Z2`, 50, 'immobilisation absente du journal : facture lue, paiement à prouver : achat non écrit']]);
   assert.deepEqual(cs.cases['254'].ecart_tableau, { montant: 50, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' }); assert.equal(cs.cases['254'].total, 100);
   assert.equal(j.sources.fin_sha.length, 64); assert.ok(v.fin.immobilisations.achatsEcrits.get('fait:z2'), 'second passage : immobilisations lues sur le journal');
+});
+
+// Lot ouverture-lmnp-1 (étape 66b, 24/12/2026) : à partir de la première année réglée, à-nouveaux = ouverture rangée en base, sans retouche.
+// Cas : docs/lancements/LOT-ouverture-lmnp-1.json. Clés et montants inventés.
+const { empreinteOuverture, ARRETS_LECTURE } = await import('../compta/preuves/ouverture-lue.js');
+const { arretOuverture } = await import('../api/_compta_journal_lmnp.js');
+const LO = (compte, debit, credit) => ({ compte, date: `${AN}-01-01`, tiers: null, debit, credit });
+/** clé d'ouverture valide (empreinte refaite) ; o change l'ouverture avant l'empreinte */
+function cleOuv(lignes, o = {}) {
+  const t = lignes.reduce((s, l) => s + l.debit, 0);
+  const v = { an: AN, exercice_clos: AN - 1, sources: { bilan: 'zorglub' }, ouverture: { version: 'ouverture-suivante-1', exercice_clos: AN - 1, date: `${AN}-01-01`, statut: 'egal-depose', raisons: [], dits: [], lignes, compteurs: { lignes: lignes.length }, total_debit: t, total_credit: lignes.reduce((s, l) => s + l.credit, 0), ...o } };
+  return { ...v, calcul: empreinteOuverture(v) };
+}
+const EGALE = [LO('213000', 9000, 0), LO('101000', 0, 9000)];
+const avecCle = async (cle, o = {}) => { const b = await base(o); if (cle !== null) await b.depot.etatEcrire(`base-ouverture:${AN}`, cle); return b; };
+const ouvertureDe = (j) => j.journal.ecritures.filter((e) => e.source === `ouverture-${AN}`);
+const DEPUIS = { premiereAnnee: AN };
+
+test('ouverture-lmnp-1 cas 1 : écriture AN = lignes de la clé, « a-prouver » avec la raison de la clé ; source et empreinte dites ; FEC égal', async () => {
+  const cle = cleOuv(EGALE), b = await avecCle(cle), r = await lancer(b, DEPUIS), [j] = await lu(b);
+  assert.equal(r.ok, true);
+  const an = ouvertureDe(j); assert.equal(an.length, 1, 'une seule écriture AN');
+  assert.deepEqual(an[0].lignes.map((l) => [l.compte, l.aux, l.debit, l.credit, l.statut]).sort(), [['101000', null, 0, 9000, 'a-prouver'], ['213000', null, 9000, 0, 'a-prouver']]);
+  for (const l of an[0].lignes) assert.equal(l.raison, `repris du bilan déposé de ${AN - 1}`);
+  assert.equal(j.sources.ouverture, `base-ouverture:${AN}`); assert.equal(j.sources.ouverture_calcul, cle.calcul); assert.equal(j.sources.fec_precedent_ouverture, 'egal');
+});
+
+test('ouverture-lmnp-1 : clé différente du FEC de N-1 = la clé seule, jamais une ligne du FEC ; FEC absent = clé seule', async () => {
+  const cle = cleOuv([LO('213000', 8000, 0), LO('218400', 500, 0), LO('101000', 0, 8500)]);
+  for (const [o, etat] of [[{}, 'different'], [{ prec: null }, 'absent']]) {
+    const b = await avecCle(cle, o), r = await lancer(b, DEPUIS), [j] = await lu(b);
+    assert.equal(r.ok, true, etat);
+    assert.deepEqual(ouvertureDe(j)[0].lignes.map((l) => [l.compte, l.debit, l.credit]).sort(), [['101000', 0, 8500], ['213000', 8000, 0], ['218400', 500, 0]], etat);
+    assert.equal(j.sources.fec_precedent_ouverture, etat);
+  }
+});
+
+test('ouverture-lmnp-1 : avant la première année réglée, la clé n\'est pas lue : journal identique au FEC de N-1', async () => {
+  const sans = await base(), avec = await avecCle(cleOuv([LO('213000', 1, 0), LO('101000', 0, 1)]));
+  await lancer(sans); await lancer(avec); const [a] = await lu(sans), [c] = await lu(avec);
+  assert.deepEqual(c.journal.ecritures, a.journal.ecritures); assert.deepEqual(c.journal.balance, a.journal.balance); assert.deepEqual(c.raisons, a.raisons);
+  assert.equal(c.sources.ouverture, undefined); assert.deepEqual(ouvertureDe(c)[0].lignes.map((l) => l.statut), ['prouve', 'prouve']);
+});
+
+test('ouverture-lmnp-1 : clé absente, retouchée, d\'une autre année, déséquilibrée, en écart = arrêt rangé, jamais le FEC', async () => {
+  const bonne = cleOuv(EGALE);
+  const cas = [[null, 'ouverture-absente'], [{ ...bonne, calcul: 'f'.repeat(64) }, 'ouverture-retouchee'], [cleOuv(EGALE, { exercice_clos: AN - 2 }), 'ouverture-autre-annee'],
+    [cleOuv([LO('213000', 9000, 0), LO('101000', 0, 8000)]), 'ouverture-desequilibree'], [cleOuv(EGALE, { statut: 'ecart' }), 'ouverture-ecart']];
+  for (const [cle, code] of cas) {
+    const b = await avecCle(cle), r = await lancer(b, DEPUIS), [j, c, cs] = await lu(b);
+    assert.equal(r.ok, false, code); assert.equal(r.code, code); assert.equal(j.erreur, code); assert.equal(c.erreur, code); assert.equal(cs.erreur, code); assert.equal(j.journal, undefined);
+    assert.ok(ARRETS.includes(code), code);
+  }
+});
+
+test('ouverture-lmnp-1 : base muette sur la clé = lecture ratée, rien d\'écrit ; clé changée avant l\'écriture = entrées changées', async () => {
+  const b = await avecCle(cleOuv(EGALE)), lire = b.depot.etatLire.bind(b.depot);
+  b.depot.etatLire = async (k) => { if (k === `base-ouverture:${AN}`) throw new Error('muette'); return lire(k); };
+  assert.equal((await lancer(b, DEPUIS)).code, 'lecture-ratee'); b.depot.etatLire = lire;
+  assert.deepEqual(await lu(b), [null, null, null]);
+  const r = await lancer(b, { ...DEPUIS, porte: async () => { await b.depot.etatEcrire(`base-ouverture:${AN}`, cleOuv([LO('213000', 7000, 0), LO('101000', 0, 7000)])); } });
+  assert.equal(r.code, 'entrees-changees'); assert.deepEqual(await lu(b), [null, null, null]);
+});
+
+test('ouverture-lmnp-1 cas 8 : 129 de la clé gardé tel quel, aucune affectation déduite ; 408 sans FEC égal = aucune extourne, cause dite', async () => {
+  const cle = cleOuv([LO('213000', 9000, 0), LO('129000', 400, 0), LO('101000', 0, 9000), LO('408100', 0, 400)]);
+  const b = await avecCle(cle), r = await lancer(b, DEPUIS), [j] = await lu(b);
+  assert.equal(r.ok, true);
+  assert.deepEqual(ouvertureDe(j)[0].lignes.map((l) => l.compte).sort(), ['101000', '129000', '213000', '408100']);
+  assert.ok(!j.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')), 'aucune affectation');
+  assert.ok(codes(j).includes('affectation-a-prouver'));
+  assert.deepEqual(j.journal.listes.extournes_ouverture.causes.map((x) => [x.compte, x.cause]), [['408100', 'fec-precedent-absent']]);
+  assert.equal(j.sources.fec_precedent_ouverture, 'different');
+});
+
+test('ouverture-lmnp-1 : chaque erreur de lireOuverture qui arrête le journal a son code d\'arrêt dans la liste fermée', () => {
+  for (const e of ARRETS_LECTURE.filter((x) => !['annee-illisible', 'societe-inconnue', 'lecture-ratee'].includes(x))) assert.ok(ARRETS.includes(arretOuverture(e)), e);
+  assert.equal(arretOuverture('reglage-illisible'), 'ouverture-reglage-illisible'); assert.equal(arretOuverture('ouverture-absente'), 'ouverture-absente');
+});
+
+test('ouverture-lmnp-1 cas 4 : 408 de la clé, FEC de N-1 égal à la clé = extourne écrite ; FEC illisible = aucune extourne, aucun arrêt', async () => {
+  const prec = [...PREC, F('OD', '2', `${AN - 1}-12-31`, '614000', 60), F('OD', '2', `${AN - 1}-12-31`, '408100', -60)];
+  const cle = cleOuv([LO('213000', 9000, 0), LO('129000', 60, 0), LO('101000', 0, 9000), LO('408100', 0, 60)]);
+  const b = await avecCle(cle, { prec }), r = await lancer(b, DEPUIS), [j] = await lu(b);
+  assert.equal(r.ok, true); assert.equal(j.sources.fec_precedent_ouverture, 'egal');
+  const ext = j.journal.ecritures.filter((e) => String(e.source).startsWith('extourne-ouverture-'));
+  assert.equal(ext.length, 1, 'une extourne'); assert.deepEqual(ext[0].lignes.map((l) => [l.compte, l.debit, l.credit]).sort(), [['408100', 60, 0], ['614000', 0, 60]]);
+  assert.deepEqual(j.journal.listes.extournes_ouverture.causes, []);
+  const b2 = await avecCle(cle, { prec, nPrec: prec.length + 1 }), r2 = await lancer(b2, DEPUIS), [j2] = await lu(b2);
+  assert.equal(r2.ok, true); assert.equal(j2.sources.fec_precedent_ouverture, 'absent');
+  assert.ok(!j2.journal.ecritures.some((e) => String(e.source).startsWith('extourne-ouverture-')));
+  assert.deepEqual(j2.journal.listes.extournes_ouverture.causes.map((x) => [x.compte, x.cause]), [['408100', 'fec-precedent-absent']]);
+  assert.deepEqual(ouvertureDe(j2)[0].lignes.map((l) => l.compte).sort(), ['101000', '129000', '213000', '408100']);
 });

@@ -110,15 +110,17 @@ test('FEC d\'avant : « manquant » seulement jamais rangé et exercice pas à j
   for (const [nom, robot] of /** @type {any[]} */ ([
     ['FCI', (appel, log, juger) => rangerGrandLivre(2026, 'FCI', appel, log, juger)],
     ['CHELSY', (appel, log, juger) => journalEntite(2026, 'CHELSY', appel, log, undefined, juger)]])) {
-    const essai = async (reponse, juger) => { const vus = [], dits = []; const code = await robot(async (q) => { vus.push(q); return reponse; }, (m) => dits.push(m), juger); return { code, vus, dits: dits.join('\n') }; };
+    const essai = async (reponse, juger) => { const vus = [], dits = []; const code = await robot(async (q) => { vus.push(q); return q.startsWith('op=journalprovisoire') ? { ok: false, code: 'avant-premiere-annee', erreur: 'x' } : reponse; }, (m) => dits.push(m), juger); return { code, vus, dits: dits.join('\n') }; };
     const m = await essai(FEC, false);
-    assert.equal(m.code, 0, nom); assert.equal(m.vus.length, 1); assert.match(m.dits, /manquant \(jamais rangé\)/); assert.match(m.dits, /pas encore calculés/);
+    // lot journal-provisoire-1 : après le FEC, la société au journal en partie double demande son journal provisoire, rien d'autre
+    const suite = nom === 'CHELSY' ? ['op=journalprovisoire&an=2026&entite=CHELSY'] : [];
+    assert.equal(m.code, 0, nom); assert.deepEqual(m.vus.slice(1), suite); assert.match(m.dits, /manquant \(jamais rangé\)/); assert.match(m.dits, /pas encore calculés/);
     assert.doesNotMatch(m.dits, /égal|comparé/);
     assert.equal((await essai(FEC, true)).code, 1, `${nom} : à juger`);
     assert.equal((await essai({ ok: false, absent: true, erreur: 'x' }, false)).code, 1, `${nom} : rangé puis disparu`);
     assert.equal((await essai({ ok: false, erreur: 'FEC ambigu' }, false)).code, 1);
     const p = await essai({ ok: true, lignes: 12, deja: true }, false);
-    assert.equal(p.code, 0); assert.equal(p.vus.length, 1); assert.match(p.dits, /12 lignes/);
+    assert.equal(p.code, 0); assert.deepEqual(p.vus.slice(1), suite); assert.match(p.dits, /12 lignes/);
   }
 });
 
