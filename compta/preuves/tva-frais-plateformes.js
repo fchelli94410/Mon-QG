@@ -8,7 +8,8 @@ import { createRequire } from 'node:module';
 import { MASQUE } from '../../api/_secret.js';
 import { bienDeAnnonce } from '../faits/airbnb.js';
 
-const SOURCES = createRequire(import.meta.url)('../../config/intermediaires.json').sources;
+const req = createRequire(import.meta.url);
+const SOURCES = req('../../config/intermediaires.json').sources;
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
 
