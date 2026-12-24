@@ -1,0 +1,123 @@
+{
+ "lot": "provisoire-depuis-base-1",
+ "demande": [
+  "Le passage « depuis la base » du robot « Journal de banque » (appli de secours, sans OneDrive) accepte aussi un exercice commencé et pas encore à juger : il demande alors le journal provisoire de la société (lot journal-provisoire-1), rien d'autre",
+  "Un exercice à juger garde exactement son passage depuis la base ; l'appli refuse un robot dont le code n'est pas le sien, comme pour les autres calculs de ce passage"
+ ],
+ "existant": "compta/preuves/societe-base.mjs › refusDeLancer refuse aujourd'hui tout exercice pas encore à juger ; passageSociete appelle op=societebase puis calculsEntite, chaque demande portant l'empreinte du code et redemandée si la réponse est perdue. compta/preuves/pieces-entite.mjs › journalProvisoire sait déjà demander op=journalprovisoire et dire le résultat (nombres et codes). api/_compta_journal_entite.js › demanderJournalProvisoire juge le vrai jour, refuse un exercice à juger ou pas commencé et range à part. api/compta.js contrôle l'empreinte du code pour journalentite, ouvertureentite, formefec et liasseentite, pas encore pour journalprovisoire. Pourquoi maintenant : l'appli Vercel est coupée par son quota gratuit, le contrôle en ligne des journaux 2026 ne peut passer que par l'appli de secours",
+ "preuve_de_fin": "Tests sur données inventées, un par cas et par panne ; suite complète à 0 échec. En ligne : un passage 2026 de chaque société « depuis la base », version de l'appli de secours vérifiée avant ; ligne « journal provisoire … écritures » lue (pas « sauté ») et jeu rangé en base ; vert, ou rouge seulement pour un contrôle du journal faux, dit et transmis ; aucun journal définitif 2026, jeux 2025 inchangés",
+ "cas_reels": [
+  {
+   "cas": "Exercice commencé, pas encore à juger, société réglée, ouverture rangée",
+   "attendu": "Une seule demande, op=journalprovisoire, avec l'empreinte du code ; résultat dit par les mots du passage complet ; code de sortie 0 si les contrôles sont bons",
+   "piege": true
+  },
+  {
+   "cas": "Exercice à juger",
+   "attendu": "Mêmes demandes qu'aujourd'hui (societebase, ouvertureentite, journalentite, formefec, liasseentite), dans le même ordre, mêmes phrases ; jamais op=journalprovisoire",
+   "piege": true
+  },
+  {
+   "cas": "Exercice pas encore commencé (année plus grande que celle du jour)",
+   "attendu": "Refusé avant toute demande, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Exercice d'avant la première année ouverte par la base, ou ouverture pas encore attendue",
+   "attendu": "Dit, rien de rangé, sortie 0, comme au passage complet (avant-premiere-annee, ou ouverture-absente avec attendue = false) ; la dernière ligne ne dit pas qu'un journal est calculé. Ouverture absente et attendue : rouge",
+   "piege": true
+  },
+  {
+   "cas": "Robot plus récent que l'appli de secours, opération connue",
+   "attendu": "L'appli répond code-different ou code-inconnu : rien de rangé, rouge, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Appli de secours d'avant ce lot, qui connaît l'opération mais pas ce contrôle",
+   "attendu": "L'empreinte envoyée est ignorée : le journal provisoire est rangé par l'ancien calcul. Limite dite : vérifier la version de l'appli de secours avant le premier passage ; un passage suivant range un nouveau jeu seulement si le contenu change. Appli encore plus ancienne, qui ne connaît pas l'opération : « op inconnue », rouge, rien de rangé",
+   "piege": true
+  },
+  {
+   "cas": "Passage complet (sans empreinte) qui demande le journal provisoire",
+   "attendu": "Accepté comme aujourd'hui : pas d'empreinte, pas de contrôle",
+   "piege": true
+  },
+  {
+   "cas": "Réponse perdue ou illisible, puis bonne",
+   "attendu": "Redemandée comme les autres (30 puis 60 secondes) ; même contenu = déjà rangé, aucun deuxième jeu. Une réponse lisible mais incomplète, ou un refus lisible, n'est jamais redemandée : rouge, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Location meublée, société sans journal, « charger » à oui, jour simulé",
+   "attendu": "Refusés comme aujourd'hui, avec les mêmes raisons, aussi pour un exercice en cours",
+   "piege": true
+  },
+  {
+   "cas": "Bascule du 1er janvier et du jour limite pendant que robot et appli n'ont pas le même jour",
+   "attendu": "Le robot choisit, l'appli juge au vrai jour : exercice-a-juger ou exercice-pas-commence = refus, rouge, rien de rangé",
+   "piege": true
+  },
+  {
+   "cas": "Journal public du robot",
+   "attendu": "Dit que le passage est incomplet, que seul le journal provisoire est demandé, que relevés, papiers, FEC et classement ne sont ni relus ni refaits ; ne parle ni de jeux repris ni de liasse, phrase de fin comprise ; aucun montant ni libellé",
+   "piege": true
+  },
+  {
+   "cas": "Alerte du passage complet",
+   "attendu": "Pas fermée par ce passage (nom du passage inchangé, « depuis la base »)",
+   "piege": true
+  },
+  {
+   "cas": "Un contrôle du journal provisoire est faux (solde de banque, arrêté, équilibre, écriture refusée, virement interne)",
+   "attendu": "Même règle qu'au passage complet : journal provisoire rangé quand même, contrôle faux dit, sortie 1. Écriture d'à-nouveaux différente de l'ouverture lue : rien de rangé, sortie 1",
+   "piege": true
+  },
+  {
+   "cas": "Classement de l'exercice en cours absent de la base, ou rangé par un passage plus ancien",
+   "attendu": "Ce passage ne refait ni l'inventaire ni le classement et n'appelle pas op=societebase. Absent : ouverture et papiers déjà en base seulement, « lignes de banque pas encore classées » dit, sortie 0 si le reste est bon. Présent : repris tel quel, sans contrôle de sa version ni de sa date. Le journal public dit que le classement est repris de la base, pas refait",
+   "piege": true
+  },
+  {
+   "cas": "Exercice fini mais pas encore à juger (1er janvier au jour limite de l'année suivante, absent de la liste des jugés)",
+   "attendu": "Journal provisoire seulement, comme un exercice en cours ; le lendemain du jour limite, ou dès qu'il est écrit dans la liste, passage d'un exercice à juger",
+   "piege": true
+  },
+  {
+   "cas": "FEC de l'exercice d'avant absent, ou changé sur OneDrive",
+   "attendu": "Pas demandé ni relu par ce passage (le passage complet le fait) : jeu en base repris s'il existe, dit dans la liste de ce qui n'est pas relu ; l'à-nouveau vient de l'ouverture rangée, jamais du FEC",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Trois réponses illisibles : rouge, « réponse illisible », rien d'autre lancé. Réponse lisible sans les nombres attendus : rouge dès la première, « réponse illisible »",
+  "service_sature": "Appli de secours endormie ou relancée : nouvelles demandes à 30 puis 60 secondes, puis rouge ; relancer suffit. Base muette : refus lisible de l'appli, pas redemandé, rouge ; relancer suffit. Place gratuite épuisée : le garde-fou refuse avant tout appel, rouge",
+  "donnee_absente": "Ouverture absente alors qu'elle est attendue, retouchée ou douteuse : refus de l'appli dit, rouge, rien de rangé. Sauvegarde de la base ancienne : pas contrôlée pour le journal provisoire (op=societebase la contrôle, op=journalprovisoire non), comme au passage complet ; rangement en ajout seul, limite acceptée"
+ },
+ "avis_avant_code": {
+  "relecteur": "a7c19346d75723b95",
+  "verdict": "pro",
+  "avis": "« Pro » sous réserve de recopier ses textes, recopiés tels quels : quatre cas ajoutés (contrôle faux, classement absent ou ancien, exercice fini pas encore à juger, FEC pas relu), cinq cas et les trois pannes précisés, preuve de fin corrigée (un exercice sauté est vert aussi). Vérifié par lecture : le fichier du robot laisse déjà passer un exercice en cours, rien à y changer"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots societes-base et journal-provisoire-1 en ligne sur main le 24/12/2026"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "compta/preuves/societe-base.mjs : dernier changement le 24/12 à 4 h 09 UTC, lot en ligne ; api/compta.js : une ligne ; aucun autre fil n'a annoncé de lot dessus, recette fusionnée au départ et avant l'envoi"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Ouvertures 2026 des deux sociétés en base, contrôlées les 23 et 24/12/2026 ; tests sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Passage 2025 changé sans le vouloir : test des demandes dans l'ordre. Journal rangé par un ancien calcul : empreinte du code contrôlée par l'appli"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le passage depuis la base refuse de nouveau un exercice en cours ; un journal provisoire rangé n'est lu par aucun chiffre"
+  }
+ }
+}
