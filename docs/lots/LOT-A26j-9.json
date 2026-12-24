@@ -1,0 +1,142 @@
+{
+ "lot": "A26j-9",
+ "objet": "Phrases vraies et lisibles des cases de la liasse LMNP (affichage seulement)",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a51061c3a1c8f30c2",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "66b7679f5c7270740d321c754d5503efcfcc5e73",
+ "relu": "72e7e7e0ea1f0f1acd899277f5a2c7ad31593f2d",
+ "rapport": "docs/lots/LOT-A26j-9-relecture.md",
+ "rapport_sha256": "7a81926db481140420bc6fd69115a0e2c417a9299b0294d9f54f135e471dcfba",
+ "fin": {
+  "points": [
+   {
+    "demande": "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Huitième morceau : les phrases fausses, répétées ou illisibles des cases (294, 156, 066, 086, 094, 510, 512, 514). Affichage seulement : aucun montant, aucun statut ne change.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-1 : case à 0, rangée lue et vide : la phrase dit d'où vient le 0, statut inchangé » ; tests/compta-lotA26j9.test.js, test « A26j9-5 : même raison répétée pour un prêt : une seule fois, nombre et somme dits, détail gardé » ; tests/compta-lotA26j9.test.js, test « A26j9-7 : intérêts courus au 31 décembre : dits, jamais ajoutés ; rien quand il n'y a rien de sûr à dire » ; tests/compta-lotA26j9.test.js, test « A26j9-8 : mots internes enlevés par une liste fermée ; reste mot pour mot ; parenthèses équilibrées » ; rejoué hors dépôt sur les vraies lignes lues : 26 raisons deviennent 4 en 294, sommes égales au centime"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Case à 0 au FEC, rangée lue et vide sur la liasse, aucune règle de compte pour cette colonne (066, 086, 094)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-1 : case à 0, rangée lue et vide : la phrase dit d'où vient le 0, statut inchangé »"
+   },
+   {
+    "cas": "Case d'amortissement à 0, rangée lue et vide, alors que le compte de l'immobilisation de la même rangée a une écriture (510, 512, 514)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-1 : case à 0, rangée lue et vide : la phrase dit d'où vient le 0, statut inchangé »"
+   },
+   {
+    "cas": "Case à 0 au FEC, mais un code de la rangée porte un montant sur la liasse lue, ou la colonne de l'an dernier en porte un",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-2 : rangée qui porte un montant, ou pas lue ; jamais « l'an dernier » sur la 2033-C » ; tests/compta-lotA26j9.test.js, test « A26j9-3 : état d'une rangée : montant gagne sur illisible ; passif : année ou année d'avant »"
+   },
+   {
+    "cas": "Case à 0 au FEC dont la rangée n'est pas lue en entier sur la liasse (code absent ou illisible)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-2 : rangée qui porte un montant, ou pas lue ; jamais « l'an dernier » sur la 2033-C » ; tests/compta-lotA26j9.test.js, test « A26j9-3 : état d'une rangée : montant gagne sur illisible ; passif : année ou année d'avant »"
+   },
+   {
+    "cas": "Case du passif à 0 : colonne de l'an dernier non nulle, ou case non lue",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-3 : état d'une rangée : montant gagne sur illisible ; passif : année ou année d'avant »"
+   },
+   {
+    "cas": "Comptes touchés, ou FEC incomplet",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-4 : ordre des raisons d'une case à 0 : touchés, FEC incomplet, hors rangée, montant, pas lue, 0 lu »"
+   },
+   {
+    "cas": "294 : douze écritures d'un prêt avec la même raison et le même statut",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-5 : même raison répétée pour un prêt : une seule fois, nombre et somme dits, détail gardé »"
+   },
+   {
+    "cas": "294 : même prêt, raison ou statut différents ; ou raison identique de deux prêts",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-5 : même raison répétée pour un prêt : une seule fois, nombre et somme dits, détail gardé »"
+   },
+   {
+    "cas": "Raison répétée sans prêt (autres cases : une raison par écriture, avec son écriture et son montant)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-6 : liste coupée : « parmi celles écrites ici » ; sans prêt, prouvée ou mal formée : inchangée »"
+   },
+   {
+    "cas": "« prouvé à ce jour … (N raisons) » en tête de 294",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-5 : même raison répétée pour un prêt : une seule fois, nombre et somme dits, détail gardé »"
+   },
+   {
+    "cas": "294 : plus de raisons que celles écrites (liste coupée)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-6 : liste coupée : « parmi celles écrites ici » ; sans prêt, prouvée ou mal formée : inchangée »"
+   },
+   {
+    "cas": "Intérêts courus à la clôture calculés, différents du compte 1648 du cabinet",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-7 : intérêts courus au 31 décembre : dits, jamais ajoutés ; rien quand il n'y a rien de sûr à dire »"
+   },
+   {
+    "cas": "Intérêts courus égaux au cabinet, en erreur, absents, sans aucun prêt lu ; ou case 294 prouvée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-7 : intérêts courus au 31 décembre : dits, jamais ajoutés ; rien quand il n'y a rien de sûr à dire »"
+   },
+   {
+    "cas": "Mots internes dans une raison (numéro et date de lot, « détail hors dépôt : fichier », fichier .json ou .md entre parenthèses, « config quotesParts › … »)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-8 : mots internes enlevés par une liste fermée ; reste mot pour mot ; parenthèses équilibrées »"
+   },
+   {
+    "cas": "Case prouvée, case sans raison, raison absente ou mal formée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-6 : liste coupée : « parmi celles écrites ici » ; sans prêt, prouvée ou mal formée : inchangée » ; tests/compta-lotA26j9.test.js, test « A26j9-8 : mots internes enlevés par une liste fermée ; reste mot pour mot ; parenthèses équilibrées »"
+   },
+   {
+    "cas": "Toute la liasse",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-5 : même raison répétée pour un prêt : une seule fois, nombre et somme dits, détail gardé » ; tests/compta-lotA26j9.test.js, test « A26j9-6 : liste coupée : « parmi celles écrites ici » ; sans prêt, prouvée ou mal formée : inchangée »"
+   },
+   {
+    "cas": "294 : prêt sans écart calculé (tableau absent ou illisible, part du bien non prouvée)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-5 : même raison répétée pour un prêt : une seule fois, nombre et somme dits, détail gardé »"
+   },
+   {
+    "cas": "2033-C : un compte 20 à 28 hors de toute rangée (216, 2816) et une case à 0",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-4 : ordre des raisons d'une case à 0 : touchés, FEC incomplet, hors rangée, montant, pas lue, 0 lu »"
+   },
+   {
+    "cas": "Rangée où un montant est lu et un autre code illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-3 : état d'une rangée : montant gagne sur illisible ; passif : année ou année d'avant »"
+   },
+   {
+    "cas": "510 à 514 : amortissement de terrains",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-1 : case à 0, rangée lue et vide : la phrase dit d'où vient le 0, statut inchangé »"
+   },
+   {
+    "cas": "Plusieurs défauts à la fois sur une case à 0",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j9.test.js, test « A26j9-4 : ordre des raisons d'une case à 0 : touchés, FEC incomplet, hors rangée, montant, pas lue, 0 lu »"
+   },
+   {
+    "cas": "Test existant A22c-6, qui exige l'ancienne phrase « rangée de la liasse déposée »",
+    "fait": true,
+    "preuve": "tests/compta-lotA22c.test.js, test « A22c-6 : case à 0 : jamais une raison inventée ; FEC incomplet = « 0 non établi » »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j9.test.js, test « A26j9-7 : intérêts courus au 31 décembre : dits, jamais ajoutés ; rien quand il n'y a rien de sûr à dire »",
+   "service_sature": "Aucune lecture nouvelle dans ce lot : tests/compta-lotA26j9.test.js, test « A26j9-8 : mots internes enlevés par une liste fermée ; reste mot pour mot ; parenthèses équilibrées »",
+   "donnee_absente": "tests/compta-lotA26j9.test.js, test « A26j9-2 : rangée qui porte un montant, ou pas lue ; jamais « l'an dernier » sur la 2033-C »"
+  },
+  "tests": "8 essais du lot écrits avant le code et en échec avant lui ; relecture : onze fichiers liés sans échec, 400 liasses inventées comparées",
+  "retour_arriere": "git revert du lot : la liasse est refaite au passage suivant, aucune donnée à réparer",
+  "controle_en_ligne": "Après le retour de l'appli et un Classement : 294 a quatre raisons et les intérêts courus, 066, 086, 094, 510, 512, 514 disent « 0 lu », 156 sans mot interne ; montants, statuts et compteurs inchangés"
+ }
+}
