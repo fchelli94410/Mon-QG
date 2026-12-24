@@ -440,3 +440,19 @@ test('A63d : la comparaison calcule ses causes ; dotations manquantes passées, 
   await poser({ an: AN, erreur: 'x' }); v = await espion(b); assert.equal(v.fec.dotationsEcartees, null);
   v = await espion(await base()); assert.equal(v.fec.dotationsEcartees, null);
 });
+
+// Lot A77-b11, relecture 1 (M1) : de bout en bout par rangerJournalLmnp : second passage branché (jamais une dotation sans son immobilisation)
+test('A77-b11 : achat de l\'exercice non payé = aucune dotation au journal, listée, case 254 avec l\'écart ; bien ancien à l\'à-nouveau écrit', async () => {
+  const b = await base({ liasse: true }), cle = `base-liasse:${AN}`, l = await b.depot.etatLire(cle);
+  const lignes = [{ numero: 'Z1', compte: '213000', bien: 'Arles', designation: 'Zorglub', dotation: 100, statut: 'egal-cabinet', raisons: [], debut: '2020-01-01', debut_retenu: '2020-01-01' }, // inventé
+    { numero: 'Z2', compte: '218400', bien: 'Arles', designation: 'Zorglub', dotation: 50, statut: 'a-prouver', raisons: ['achat-non-prouve'], achat: 'fait:z2', debut: `${AN}-05-01`, debut_retenu: `${AN}-05-01` }];
+  const dot = { an: AN, raisons: [], lignes, anomalies: [], sommes: { prouve: 0, egal_cabinet: 100, a_prouver: 50, total: 150 } };
+  const acq = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ cle: 'fait:z2', compte: '218400', montant: 500, source: 'fec', piece: 'p#1', raisons: ['paiement-absent'], paiement: null, verdict_paiement: { statut: 'a-prouver', raisons: ['paiement-absent'] } }] };
+  await b.depot.etatEcrire(cle, { ...l, fin_lmnp: { ...l.fin_lmnp, dotations: dot, acquisitions: acq } });
+  const v = await espion(b), [j, , cs] = await lu(b);
+  const od28 = j.journal.ecritures.filter((e) => String(e.source).startsWith(`dotation-${AN}-`)).map((e) => e.source);
+  assert.deepEqual(od28, [`dotation-${AN}-Z1`], 'seule la dotation du bien à l\'à-nouveau est écrite');
+  assert.deepEqual(j.fin_annee.ecartees.filter((x) => x.famille === 'dotations').map((x) => [x.source, x.montant, x.raison]), [[`dotation-${AN}-Z2`, 50, 'immobilisation absente du journal : facture lue, paiement à prouver : achat non écrit']]);
+  assert.deepEqual(cs.cases['254'].ecart_tableau, { montant: 50, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' }); assert.equal(cs.cases['254'].total, 100);
+  assert.equal(j.sources.fin_sha.length, 64); assert.ok(v.fin.immobilisations.achatsEcrits.get('fait:z2'), 'second passage : immobilisations lues sur le journal');
+});

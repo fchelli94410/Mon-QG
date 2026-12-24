@@ -41,9 +41,9 @@ export function immobilisationsDuJournal({ journal: j, acquisitions: acq, an }) 
   const ouvertures = new Set([...solde].filter(([, s]) => s > 0).map(([c]) => c));
   /** @type {Map<string, string | null>} */ const achatsEcrits = new Map();
   const lisible = objet(acq) && acq.an === an && !acq.erreur && Array.isArray(acq.acquisitions);
-  // écritures de banque par identifiant de ligne (« #0 » = ligne entière, comme compta/faits/classement.js)
+  // écritures par identifiant de ligne de banque ou de part de carte (« #0 » = ligne entière, comme compta/faits/classement.js) ; jamais les à-nouveaux
   /** @type {Map<string, any[]>} */ const parLigne = new Map();
-  for (const e of ecritures) if (e.origine === 'banque' && texte(e.source)) { const k = String(e.source); parLigne.set(k, [...(parLigne.get(k) || []), e]); }
+  for (const e of ecritures) if (e.origine !== 'ouverture' && texte(e.source)) { const k = String(e.source); parLigne.set(k, [...(parLigne.get(k) || []), e]); }
   const ecrituresDe = (/** @type {string} */ id) => parLigne.get(id) || parLigne.get(id.replace(/#0$/, '')) || [];
   for (const a of lisible ? acq.acquisitions.filter(objet) : []) {
     if (!texte(a.cle) || a.source === 'banque') continue; // ligne de banque seule : dédoublonnée avec l'achat qu'elle paie
@@ -53,7 +53,7 @@ export function immobilisationsDuJournal({ journal: j, acquisitions: acq, an }) 
     if (es.some((x) => x.length !== 1)) { achatsEcrits.set(a.cle, 'ligne de banque du paiement absente du journal'); continue; }
     const debit = es.flat().reduce((t, e) => t + liste(e.lignes).filter((l) => String(l.compte) === String(a.compte)).reduce((s, l) => s + (l.debit || 0) - (l.credit || 0), 0), 0);
     achatsEcrits.set(a.cle, !Number.isSafeInteger(a.montant) ? 'montant de l\'achat illisible' : debit === a.montant ? null
-      : debit === 0 ? 'ligne de banque du paiement classée à un autre compte' : 'paiement partiel au journal');
+      : debit === 0 ? 'ligne de banque du paiement classée à un autre compte' : debit < a.montant ? 'paiement partiel au journal' : 'paiement supérieur à l\'achat au journal');
   }
   return { achatsEcrits, ouvertures, ouverturesLues: an0.length > 0 };
 }

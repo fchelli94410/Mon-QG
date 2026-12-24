@@ -262,7 +262,8 @@ async function ranger(an, d) {
   /** range les trois clés sous le même identifiant de calcul, puis les relit */
   async function finir(/** @type {any} */ a, /** @type {any} */ b, /** @type {any} */ reponse) {
     const c = a.erreur ? { erreur: a.erreur } : casesDuJournal({ journal: a.journal, regles: REGLES_CASES, cases: cfg.cases_journal || [], attente: cfg.attente,
-      dotations: { case: CASE_DOTATIONS, ecartees: a.fin_annee && Array.isArray(a.fin_annee.ecartees) ? a.fin_annee.ecartees.filter((/** @type {any} */ x) => x && x.famille === 'dotations') : null, controles: a.controles_immobilisations } }), liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
+      dotations: { case: CASE_DOTATIONS, ecartees: a.fin_annee && Array.isArray(a.fin_annee.ecartees) ? a.fin_annee.ecartees.filter((/** @type {any} */ x) => x && x.famille === 'dotations') : null, controles: a.controles_immobilisations,
+        famille: a.fin_annee && Array.isArray(a.fin_annee.familles) ? a.fin_annee.familles.find((/** @type {any} */ x) => x && x.famille === 'dotations') ?? null : null } }), liasse_maj = liasse.fr.ok && liasse.l ? liasse.l.maj ?? null : null;
     const cles = CLES(an), calcul = sha([sources, a, b, c]), pareils = (/** @type {Map<string, any>} */ m) => cles.every((k) => { const v = m.get(k); return !!v && v.calcul === calcul; });
     const maj = (d.maintenant || (() => new Date().toISOString()))(), tete = { an, maj, calcul, sources }, cases = { ...tete, liasse_maj, ...c };
     const avant = await lireGroupe(depot, cles), deja = pareils(avant);

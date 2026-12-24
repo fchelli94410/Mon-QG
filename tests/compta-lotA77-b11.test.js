@@ -83,15 +83,32 @@ test('journal final : amortissements supérieurs à l\'immobilisation = raison ;
 const CASE = REGLES.find((r) => r.p.some((x) => String(PLAN.dotations.compte).startsWith(x))).case;
 const E = (...ls) => ({ lignes: ls.map(([compte, debit, credit, statut = 'a-prouver', raison = 'r']) => ({ compte, debit, credit, statut, raison })) });
 const bal = (es) => { const b = {}; for (const l of es.flatMap((e) => e.lignes)) { b[l.compte] = b[l.compte] || { solde: 0 }; b[l.compte].solde += l.debit - l.credit; } return b; };
+const FAM = { etat: 'incomplete', raisons: [] };
 const cases = (es, dotations) => casesDuJournal({ journal: { ecritures: es, balance: bal(es), prets: [], listes: { refusees: [] } }, regles: REGLES, cases: [CASE], attente: '471000', dotations });
 
 test('case des dotations : écart avec le tableau, sa raison et ses manques ; toutes écartées = total inconnu, jamais 0', () => {
-  const es = [E([String(PLAN.dotations.compte), 1000, 0], [P1.amort, 0, 1000])], ec = [{ source: 'dotation-x-Z2', montant: 300, raison: 'immobilisation absente du journal : à-nouveau absent pour ce compte' }, { source: 'dotation-x-Z4', montant: 200, raison: 'r2' }];
-  const c = cases(es, { case: CASE, ecartees: ec }).cases[CASE];
-  assert.equal(c.total, 1000); assert.deepEqual(c.ecart_tableau, { montant: 500, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' });
+  const es = [E([String(PLAN.dotations.compte), 1000, 0], [P1.amort, 0, 1000])], ec = [{ source: 'dotation-x-Z2', montant: 300, raison: 'immobilisation absente du journal : à-nouveau absent pour ce compte' }, { source: 'dotation-x-Z4', montant: 200, raison: 'r2' }], achats = [{ source: 'dotation-x-Z7', montant: 40, raison: 'immobilisation absente du journal : facture lue, paiement à prouver : achat non écrit' }];
+  const c = cases(es, { case: CASE, ecartees: ec, famille: FAM }).cases[CASE];
+  assert.equal(c.total, 1000); assert.deepEqual(c.ecart_tableau, { montant: 500, raison: 'dotations au tableau, absentes du journal' }, 'raisons mêlées : jamais « achats »');
+  assert.deepEqual(cases(es, { case: CASE, ecartees: achats, famille: FAM }).cases[CASE].ecart_tableau, { montant: 40, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' });
   assert.deepEqual(c.manques, ['dotation dotation-x-Z2 : immobilisation absente du journal : à-nouveau absent pour ce compte', 'dotation dotation-x-Z4 : r2']);
-  const vide = cases([], { case: CASE, ecartees: ec }).cases[CASE]; assert.equal(vide.total, null); assert.equal(vide.ecart_tableau.montant, 500);
-  assert.deepEqual(cases([], { case: CASE, ecartees: null }).cases[CASE].manques, ['dotations écartées du journal non lues']);
-  assert.deepEqual(cases(es, { case: CASE, ecartees: [], controles: ['amortissements supérieurs'] }).cases[CASE].manques, ['amortissements supérieurs']);
-  assert.equal(cases(es, { case: CASE, ecartees: [] }).cases[CASE].manques, undefined, 'rien écarté : case comme avant');
+  const vide = cases([], { case: CASE, ecartees: ec, famille: FAM }).cases[CASE]; assert.equal(vide.total, null); assert.equal(vide.ecart_tableau.montant, 500);
+  assert.deepEqual(cases([], { case: CASE, ecartees: null, famille: FAM }).cases[CASE].manques, ['dotations écartées du journal non lues']);
+  assert.deepEqual(cases(es, { case: CASE, ecartees: [], controles: ['amortissements supérieurs'], famille: FAM }).cases[CASE].manques, ['amortissements supérieurs']);
+  assert.equal(cases(es, { case: CASE, ecartees: [], famille: FAM }).cases[CASE].manques, undefined, 'rien écarté : case comme avant');
+});
+
+test('relecture 1 (M2) : tableau des dotations non lu (famille absente ou refusée, ou non fournie) : case 254 au total inconnu, raisons dites, jamais 0', () => {
+  for (const famille of [{ etat: 'absente', raisons: ['résultat non fourni'] }, { etat: 'refusee', raisons: ['total différent'] }, null]) {
+    const c = cases([], { case: CASE, ecartees: [], famille }).cases[CASE];
+    assert.equal(c.total, null); assert.ok(c.manques.length >= 1); assert.ok(c.manques.every((m) => /^dotations/.test(m)), JSON.stringify(c.manques));
+  }
+});
+
+test('relecture 1 (M4) : achat payé par une part de carte écrite au journal (écriture de carte, pas de banque) : reconnu écrit ; débit supérieur dit à part', () => {
+  const carte = { journal: 'CB', origine: 'od', source: 'XB|h1|3#1', lignes: [L(C2, 700, 0), L('467000', 0, 700)] };
+  const de = (ecritures, lignes = ['XB|h1|3#1']) => immobilisationsDuJournal({ journal: { ecritures }, acquisitions: ACQ([A({ paiement: { gerant: null, lignes } })]), an: AN }).achatsEcrits.get('fait:k1');
+  assert.equal(de([carte]), null);
+  assert.equal(de([BQ('XB|h1|3', C2, 800)], ['XB|h1|3#0']), 'paiement supérieur à l\'achat au journal');
+  assert.equal(de([{ ...ANX, source: 'XB|h1|3#1' }]), 'ligne de banque du paiement absente du journal', 'jamais un à-nouveau');
 });
