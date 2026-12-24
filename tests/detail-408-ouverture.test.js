@@ -106,7 +106,7 @@ test('détail refusé : fournisseur inconnu, somme différente, débit au 31/12,
 
 test('raison dite : la vraie cause du détail absent', () => {
   const dit = (gl408, l = ouvrir(O('408100', -1500))) => dits(lancer([900, 600], [], { gl408, ouverture: { lignes: l } }), RIEN)[0].raison;
-  assert.match(dit(null), /absent ou incomplet/); assert.match(dit([]), /aucune écriture du 408/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
+  assert.match(dit(null), /plusieurs grands livres/); assert.match(dit([]), /aucune écriture du 408/); assert.match(dit([G(900), G(600, { refus: true })]), /illisible/); assert.match(dit([G(900), G(600, { libelle: 'X' })]), /non reconnu au grand livre/);
   assert.match(dit([G(900)]), /différents du solde/); assert.match(dit([G(900), G(600)], ouvrir(O('408600', -1500))), /autre numéro de compte/); assert.match(dit([G(900), G(600, { debit: null })]), /illisible/);
 });
 
@@ -274,6 +274,8 @@ test('serveur, pannes : jeu ou document absent, autre texte, écriture refusée 
   }
   const R = Object.entries(CONFIG.entites.CHELSY.reprise).find(([, v]) => String(v).startsWith('408')); assert.equal(R, undefined, 'aucun 408 traduit aujourd\'hui : à essayer ici s\'il en vient un');
   const deux = { docs: [DOC, cleDoc('d'.repeat(64), V)], version_code: V }, m = await serveur({ valeur: deux, gl: cleJeu('gl-chelsy', 2025, deux) }); assert.ok(!detaille(m), 'un document sur deux : jamais une liste partielle');
+  const D2 = cleDoc('d'.repeat(64), V), d = await serveur({ valeur: deux, gl: cleJeu('gl-chelsy', 2025, deux), faits: [ecr(1, 900), ecr(2, 600), [D2, { nom: 'y', sources: [], modifie: null, pages: 1, origine: 'texte', version_code: V, texte_sha: 'b'.repeat(64) }]] });
+  assert.ok(!detaille(d), 'deux documents présents : aucun ne fait foi'); assert.match(d.j.statuts.find((/** @type {any} */ s) => RIEN.test(s.quoi)).raison, /plusieurs grands livres/); assert.ok(!d.lues.some((/** @type {string} */ c) => c.startsWith('doc:')));
   const p = await serveur({ panne: true }); assert.equal(p.r.ok, false); assert.equal(p.j, null);
 });
 

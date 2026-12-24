@@ -1,0 +1,181 @@
+{
+  "lot": "corrections-charges-2",
+  "code": "dcbfde63d11367f19300b542ad68c10037da6320",
+  "cas": [
+    {
+      "cas": "Facture comptée deux fois en charge, la deuxième dans une ligne groupée du gérant",
+      "conforme": true,
+      "resultat": "Vrais écarts du FEC 2025 complet (751 lignes lues en base, copie vérifiée à l'empreinte) : les cinq factures du gérant en ligne groupée (D5, D11, D12, D15, D16) ont une écriture cas 1 ; test « ligne groupée » vert"
+    },
+    {
+      "cas": "Trois factures différentes corrigées dans la même ligne groupée",
+      "conforme": true,
+      "resultat": "Vrai cas : D12, D15 et D16 dans la même ligne groupée du compte rendu de novembre, trois écritures distinctes, aucune ligne gardée citée deux fois"
+    },
+    {
+      "cas": "Achat en charge et en immobilisation, l'immobilisation gardée, en une ou plusieurs lignes d'immobilisation",
+      "conforme": true,
+      "resultat": "Vrais cas D1 (trois immobilisations) et D9 (une) : écriture cas 2 ; tests une ou plusieurs lignes d'immobilisation verts"
+    },
+    {
+      "cas": "Achat retenu sur un loyer : la charge est dans une écriture où l'exploitant est au débit",
+      "conforme": true,
+      "resultat": "Test « exploitant au débit dans l'écriture de la charge » vert : la charge retenue sur un loyer est admise, le 108 au débit vu comme contrepartie"
+    },
+    {
+      "cas": "Charge de l'exercice suivant comptée trop tôt, rien payé ni dû à la clôture, payée en entier l'exercice suivant",
+      "conforme": true,
+      "resultat": "Vrai cas D38 : le paiement de l'exercice de correction n'a pas de clé de fait en base, donc « paye-apres-la-cloture-non-lu », aucune écriture (à prouver) ; test avec le paiement lu et sa clé : écriture cas 4, reste « charge de l'exercice de correction »"
+    },
+    {
+      "cas": "Charge payée avant la clôture, ou due à la clôture, ou en partie seulement payée ensuite",
+      "conforme": true,
+      "resultat": "Tests « payée d'avance », « due à la clôture », « payée ensuite en partie » et leurs versions non lues : aucune écriture, raison dite"
+    },
+    {
+      "cas": "Crédit d'un compte de charge qui annule la ligne en trop ou la ligne gardée, pour un autre montant ou sur un autre compte de charge",
+      "conforme": true,
+      "resultat": "Test du crédit d'un compte de charge pour un autre montant ou un autre compte : « deja-corrige »"
+    },
+    {
+      "cas": "Un crédit de charge de l'exercice clos n'est pas dans les faits (jamais lu)",
+      "conforme": true,
+      "resultat": "Essai réel : un mouvement retiré des faits = aucun résultat, « mouvements-pas-tous-lus » avec la ligne nommée"
+    },
+    {
+      "cas": "Crédit global de part privée sur un compte de charge, sans pièce précise",
+      "conforme": true,
+      "resultat": "Vrai cas : deux écritures de part privée d'un bien (614000 et 606100, avec leur 108) lues ; aucun écart bloqué à tort ; tests autre bien, autre compte, bien non lu verts"
+    },
+    {
+      "cas": "Relevé de gérant annulé puis remplacé : le crédit vise une ligne ou une écriture entière, pas une pièce",
+      "conforme": true,
+      "resultat": "Test relevé annulé puis remplacé : la ligne annulée bloque, l'autre ligne de la même écriture ne bloque rien ; essai réel : crédit du relevé de gérant visant la ligne de D12 = D12 seule bloquée, les 7 autres gardées"
+    },
+    {
+      "cas": "Extourne d'une facture non parvenue de l'exercice d'avant, ou aller-retour interne au compte 108",
+      "conforme": true,
+      "resultat": "Test : un à-nouveau au 108 et le 108 d'une écriture de vente ne sont jamais pris pour une correction ; tout autre crédit de charge ou débit du 108 doit être lu un par un, sinon aucune écriture"
+    },
+    {
+      "cas": "Annulation passée au crédit d'un produit divers (75, 77) au lieu de la charge",
+      "conforme": true,
+      "resultat": "Test d'une annulation passée au 772 ou au 758 : « deja-corrige »"
+    },
+    {
+      "cas": "Facture dite « sans immobilisation » alors qu'une ligne d'immobilisation du FEC porte cette pièce, même en plusieurs morceaux",
+      "conforme": true,
+      "resultat": "Tests « immobilisation oubliée », même en un morceau, et débit d'immobilisation dont la pièce n'est pas lue (« immobilisation-piece-non-lue ») : aucune écriture ; essai réel inchangé"
+    },
+    {
+      "cas": "Entretien courant compté en charge et en immobilisation, ou deux charges et une immobilisation pour le même achat",
+      "conforme": true,
+      "resultat": "Tests entretien en charge et immobilisation, deux charges et une immobilisation : hors du cas, aucune écriture"
+    },
+    {
+      "cas": "Même pièce comptée trois fois : une troisième charge du même montant au FEC, pas citée",
+      "conforme": true,
+      "resultat": "Test d'une troisième charge du même montant non citée : « autre-charge-du-meme-montant », aucune écriture"
+    },
+    {
+      "cas": "Même pièce, ou même ligne gardée et corrigée, dans deux écarts ; noms de pièce presque pareils (majuscules, espaces, tirets, accents)",
+      "conforme": true,
+      "resultat": "Tests même pièce ou même ligne dans deux écarts, noms presque pareils (majuscules, espaces, tirets, accents) : « somme-corrigee-deux-fois » pour les deux"
+    },
+    {
+      "cas": "Achat compté deux fois dont l'autre ligne est remboursée par une autre société",
+      "conforme": true,
+      "resultat": "Test : un compte de tiers ou un compte courant (401, 455, 512…) dans l'écriture de la ligne citée = « ecriture-avec-un-tiers », aucune écriture"
+    },
+    {
+      "cas": "Tiers, banque ou autre compte de capitaux dans l'écriture d'une ligne citée, ou aucun compte 108 dans cette écriture",
+      "conforme": true,
+      "resultat": "Tests tiers, banque, capitaux sans 108 : « ecriture-avec-un-tiers » ou « sans-compte-de-l-exploitant », aucune écriture"
+    },
+    {
+      "cas": "Effet calculé différent, même d'un centime, de l'effet écrit dans la liste",
+      "conforme": true,
+      "resultat": "Tests effet d'un centime et de sens contraire : « effet-different » ; essai réel : les 8 écritures égalent au centime l'effet de la liste"
+    },
+    {
+      "cas": "Écart à prouver, retiré, d'une société, d'une autre année, ou sans effet sur le résultat",
+      "conforme": true,
+      "resultat": "Essai réel : 35 à prouver, 5 sans effet et 6 d'information comptés à part, jamais rangés"
+    },
+    {
+      "cas": "Écart prouvé d'un autre lot : prêt, charge oubliée ou trop basse, entretien dans une immobilisation, vente, intérêts, nature inconnue",
+      "conforme": true,
+      "resultat": "Essai réel : prêts, ventes, retenues de plateforme, intérêts « hors-de-ce-lot » avec leur nature ; six écarts des cas 5 et 6 (D6, D8, D14, D29, D30, D46) sortent « faits-illisibles » : leur paiement est dit lu sans la clé de son fait (à relever au morceau b) ; rien d'écrit pour eux"
+    },
+    {
+      "cas": "Écart prouvé sans faits, ou deux fois dans les faits",
+      "conforme": true,
+      "resultat": "Tests faits absents, en double, mal écrits : cet écart seul sans écriture, les autres gardés"
+    },
+    {
+      "cas": "Ligne citée absente du FEC, d'un autre compte, au crédit, à-nouveau, d'un autre exercice, ou part citée plus grande que la ligne",
+      "conforme": true,
+      "resultat": "Tests ligne absente, autre compte, crédit, à-nouveau, autre exercice, part trop grande : refusés avec la raison"
+    },
+    {
+      "cas": "Parts comptées moins la part en trop différentes du montant juste",
+      "conforme": true,
+      "resultat": "Test « juste-charge » quand les parts moins la part en trop diffèrent du montant juste : aucune écriture"
+    },
+    {
+      "cas": "Numéro d'écart ou nom de pièce qui n'est pas un texte",
+      "conforme": true,
+      "resultat": "Tests id ou pièce non texte : faits illisibles ou absents, aucune écriture"
+    },
+    {
+      "cas": "Facture vraiment payée deux fois (au fournisseur par l'exploitant ET par le gérant), comptée deux fois en charge",
+      "conforme": true,
+      "resultat": "Tests « paye-deux-fois » à la clôture, dans l'exercice de correction, ou clôture pas lue et deux paiements ensuite ; essai réel avec un deuxième paiement ajouté à D12 : D12 sans écriture, les 7 autres gardées"
+    },
+    {
+      "cas": "Paiement de la pièce lu une seule fois, par le gérant dans son compte rendu (vrais écarts D1, D5, D9, D11, D12, D15, D16), avec la clé du fait du compte rendu",
+      "conforme": true,
+      "resultat": "Essai réel : les 7 paiements de l'exercice clos lus une fois chez le gérant ; chaque écriture cite les clés des faits du compte rendu (champ « paiement ») ; les paiements de l'exercice de correction n'ont pas de clé, donc les 8 écritures portent aussi « verification : double-paiement-pas-verifie » et le compteur dit 8"
+    },
+    {
+      "cas": "Paiement de la pièce non lu (paye.clos null)",
+      "conforme": true,
+      "resultat": "Tests : clôture ou exercice de correction pas lu = écriture gardée avec les clés lues, marquée « verification : double-paiement-pas-verifie », comptée ; lu et payée par personne = « aucun-paiement », aucune écriture ; essai réel : 8 sur 8 marquées"
+    },
+    {
+      "cas": "paye.clos lu, plus grand que la juste dépense",
+      "conforme": true,
+      "resultat": "Tests d'un centime au-dessus de la juste dépense, et de la somme clôture + correction au-dessus : « paye-deux-fois »"
+    },
+    {
+      "cas": "Facture annotée « imputée sur le dépôt de garantie » (vrai cas D11)",
+      "conforme": true,
+      "resultat": "Vrai cas D11 : écriture cas 1 pour la seule charge en double, marquée paiement pas vérifié ; la retenue sur le dépôt de garantie n'est pas compensée ici, à ajouter à la liste comme autre écart à prouver"
+    },
+    {
+      "cas": "Noms de pièce avec œ, æ, ß ou ligatures, ou presque pareils",
+      "conforme": true,
+      "resultat": "Test œ, æ, ß, ligature fi, majuscules : noms égaux, « somme-corrigee-deux-fois » pour les deux"
+    },
+    {
+      "cas": "Part privée créditée sur un compte qui n'est pas de classe 6, ou compte du crédit absent de sa base",
+      "conforme": true,
+      "resultat": "Base de la part privée hors classe 6 = faits illisibles ; compte crédité ajouté à la base (test) ; vrai cas : la ligne 108 de l'écriture de part privée porte aussi la part privée, donc la ligne elle-même peut ne pas être de classe 6"
+    },
+    {
+      "cas": "Deuxième charge du même montant que la charge du cas 4 dans l'exercice clos",
+      "conforme": true,
+      "resultat": "Test d'appels de fonds égaux : « autre-charge-du-meme-montant », aucune écriture ; limite écrite dans LIMITES"
+    },
+    {
+      "cas": "Compte 28 ou 29 cité en contrepartie",
+      "conforme": true,
+      "resultat": "Tests 281840 et 291000 en contrepartie : « ecriture-avec-amortissement-ou-depreciation »"
+    },
+    {
+      "cas": "Cas 4 sans charge due à l'exercice de correction ; juste charge du cas 2 ; ligne de classe 3 ; clé en double dans un FEC équilibré ; compte 29",
+      "conforme": true,
+      "resultat": "Tests verts : cas 4 rien payé à la correction, paiement ensuite déclaré lu sans clé (illisible), juste charge du cas 2, classe 3, clé en double dans un FEC équilibré, compte 29, nombre non fini (illisible, jamais « pas lu »)"
+    }
+  ]
+}
