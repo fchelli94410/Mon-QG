@@ -15,6 +15,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-plateforme-recu-exploitant",
+      "date": "2026-12-24",
+      "choix": "Versement d'une plateforme de location reçu sur un compte personnel de l'exploitant que le journal ne suit pas (PayPal) : l'argent est encaissé, le compte de la plateforme (467) est donc crédité et le compte de l'exploitant (108) débité, à la date et pour le montant du reçu. Une écriture par reçu, jamais une somme de plusieurs. Le reçu doit être relié au versement imprimé par la plateforme, au centime ; un reçu ou un versement non relié n'est pas écrit et reste « à prouver ». Un versement trouvé aussi en banque n'est pas écrit ici : le crédit de banque solde déjà le 467. Relevé PayPal incomplet ou versement douteux : l'écriture est faite et reste « à prouver ». Aucun effet sur le résultat : ni charge ni produit. Un virement de ce compte vers la banque est une opération de l'exploitant, jamais un deuxième loyer.",
+      "source": "PCG (règlement ANC n° 2014-03), version consolidée au 1er janvier 2025, art. 112-3 (produits et charges sans tenir compte de la date de paiement ou d'encaissement) ; plan de comptes du PCG 2025 (art. 1121-1), intitulés lus : 108 « Compte de l'exploitant », 467 « Divers comptes débiteurs et produits à recevoir ». Articles de fonctionnement des comptes non lus. Aucun texte lu ne vise PayPal : suite des choix lmnp-journal-passage (compte personnel absent du bilan, contrepartie 108) et lmnp-loyers-bruts-commissions",
+      "date_texte": "2025-01-01",
+      "passage": "Compte de l'exploitant",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a9da5915ae4a70344",
+      "rapport": "docs/lots/LOT-A77pp-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-grand-livre",
       "date": "2026-12-24",
       "choix": "Le grand livre de la location meublée reprend chaque ligne de chaque écriture du journal, sans en ajouter ni en retirer, rangée par compte. Dans un compte, les à-nouveaux viennent d'abord, puis les lignes suivent la date, puis le numéro d'écriture, avec le solde après chaque ligne. Il n'est rendu que si les totaux de chaque compte sont ceux de la balance du même journal. Une ligne à prouver garde sa raison. Il reste un brouillon tant que le journal n'est pas validé",

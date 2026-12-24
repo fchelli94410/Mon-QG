@@ -5,6 +5,7 @@
 //  - double compte avec le 418 (sejours-a-recevoir.js) : jeux de même origine exigés, le séjour déjà au 418 n'est pas repris ;
 //  - une ligne est prouvée si son versement entier est payé (versements-airbnb.js, versements-abritel-booking.js), si la taxe de séjour du bien
 //    est reversée par la plateforme (jeu « taxe-tva ») et si aucune autre raison ne reste ; facture Booking : loyer et commission jugés à part ;
+//  - un versement reçu sur PayPal solde le 467 contre le compte de l'exploitant, un par un (lmnp-plateforme-recu-exploitant, lot A77pp) ;
 //  - rien n'est deviné : une ligne non écrite est dans « ecartees » avec sa raison ; un séjour connu sans écriture dans « produit_manquant ».
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
@@ -14,12 +15,12 @@ import { lecteurFacture } from '../faits/factures.js';
 import { dateLongue } from './pieces.js';
 import { dateOk } from './ligne-fec.js';
 import { VERSION_TAXE_TVA } from '../faits/taxe-tva.js';
-import { paiementsAirbnb } from './versements-airbnb.js';
+import { paiementsAirbnb, recusPaypal } from './versements-airbnb.js';
 import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './versements-abritel-booking.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-4';
+export const VERSION_PLATEFORMES = 'journal-plateformes-5';
 export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA à autoliquider sur les commissions', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
@@ -164,6 +165,26 @@ function famille(p, e, connus) {
     f.ecrites += 1; f.brut_ecrit += l.brut; if (!reserves.length) { f.brut_prouve += l.brut; if (!ecart) f.prouvees += 1; } if (estSejour(l) && (p.facture || l.brut > 0)) ecrits.push(l);
   }
 
+  if (p.id === 'airbnb') recusDansJournal();
+
+  /** reçus PayPal, isolés des loyers : une erreur ici n'efface aucun loyer */
+  function recusDansJournal() {
+    let r;
+    try { r = recusPaypal({ ...commun, principal: e.airbnbPrincipal, autres: e.airbnbAutres, paypal: e.paypal }); } catch { r = { refus: 'relevé PayPal illisible', aProuver: 0, recus: [], ecartes: [] }; }
+    if (!r) return;
+    if (!r.refus && r.recus.length && !/^\d+$/.test(String(e.exploitant || ''))) r = { ...r, refus: 'reçus PayPal : compte de l\'exploitant absent de la configuration', recus: [] };
+    if (r.refus) incomplet(r.refus);
+    if (r.aProuver) incomplet(`lignes ou complétude à prouver dans le relevé PayPal : ${r.aProuver}`);
+    if (r.ecartes.length) incomplet('reçus PayPal écartés : voir la liste');
+    for (const x of r.ecartes) ecartees.push({ famille: p.id, ...x });
+    for (const x of r.recus) {
+      const s = { statut: x.raison ? 'a-prouver' : 'reliee', raison: x.raison };
+      od.push({ journal: REG.journal_od, date: x.date, piece: x.recu, source: `plateforme-paypal|${an}|${x.recu}`, lib: `Versement ${p.pf} reçu sur PayPal, compte de l'exploitant`, statut: s.statut,
+        lignes: [{ compte: String(e.exploitant), debit: x.montant, credit: 0, ...s }, { compte: e.comptes[p.id], debit: 0, credit: x.montant, ...s }] });
+    }
+    f.paypal = { recus: r.recus.length, montant: r.recus.reduce((/** @type {number} */ t, /** @type {any} */ x) => t + x.montant, 0), relies: r.recus.filter((/** @type {any} */ x) => !x.raison).length, ecartes: r.ecartes.length, a_prouver: r.aProuver };
+  }
+
   // séjours connus ayant des nuits dans l'exercice et portés par aucune écriture
   for (const s of connus) {
     if (s.plateforme !== p.pf || (e.ecritsAilleurs || []).includes(`${s.plateforme}|${s.code}`) || (!s.douteux && (s.arrivee > fin || s.depart <= debut))) continue;
@@ -184,10 +205,10 @@ function famille(p, e, connus) {
 
 /**
  * Écritures de loyers et commissions des plateformes ; jamais une exception ({ od: [], erreur }).
- * @param {{ an: number, comptes: Record<string, string>, biensConnus: any[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, nuits: { cle: string, valeur: any } | null, faits: Map<string, any>,
+ * @param {{ an: number, comptes: Record<string, string>, exploitant?: string, biensConnus: any[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, nuits: { cle: string, valeur: any } | null, faits: Map<string, any>,
  *   liasseFraiche: boolean, sejoursARecevoir: any, od: any[] | null, classement: any[], banque: any[], piecesDebits: { cle: string, vendeur: any }[] | null, ouvertures: any[] | null, ecritsAilleurs?: string[],
  *   airbnbPrincipal?: [string, any][] | null, airbnbAutres?: [string, any][][] | null, paypal?: { cle: string, valeur: any } | null, taxeTva?: { cle: string, valeur: any } | null, versementsBooking?: any[] | null }} e
- *   comptes : config/journal-entites.json › lmnp.intermediaires ; faits : clé → fait des lignes airbnb et abritel ; sejoursARecevoir : fin_lmnp.sejours_a_recevoir ; od : écritures de
+ *   comptes : config/journal-entites.json › lmnp.intermediaires ; exploitant : lmnp.exploitant (108) ; faits : clé → fait des lignes airbnb et abritel ; sejoursARecevoir : fin_lmnp.sejours_a_recevoir ; od : écritures de
  *   fin d'année gardées ; classement, banque : jeu « classement » et lignes de banque ; piecesDebits : pièces reliées à un débit de l'exercice (null = non lues) ; ouvertures : à-nouveaux ;
  *   ecritsAilleurs : séjours « plateforme|numéro » écrits par journal-autre-profil.js ;
  *   airbnbPrincipal : tous les faits de l'export du jeu « airbnb » ; airbnbAutres : ceux de l'export de chaque autre profil déclaré (null = non lus) ; paypal, taxeTva : jeux actifs ;
