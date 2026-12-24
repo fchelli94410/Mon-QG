@@ -156,7 +156,7 @@ test('solde différent de la somme due, ou solde nul et somme due positive : éc
 });
 
 test('banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n\'est dit reçu ni en attente ; une autre réserve ne gêne pas', () => {
-  for (const c of ['releve-manquant-ou-en-double', 'banque-non-controlee', 'lignes-illisibles', 'lignes-en-double', 'classement-non-fourni', 'aucune-ligne-de-banque']) { assert.ok(RAISONS.includes(c)); const t = TOUS({ raisons: [c], abr: [AB('2031-06-01', 500)] }); for (const f of ['airbnb', 'abritel']) inconnue(t.find((r) => r.famille === f), /banque de l'exercice incomplète/); }
+  for (const c of ['releve-manquant-ou-en-double', 'banque-non-controlee', 'lignes-illisibles', 'lignes-en-double', 'classement-en-double', 'classement-non-fourni', 'aucune-ligne-de-banque']) { assert.ok(RAISONS.includes(c)); const t = TOUS({ raisons: [c], abr: [AB('2031-06-01', 500)] }); for (const f of ['airbnb', 'abritel']) inconnue(t.find((r) => r.famille === f), /banque de l'exercice incomplète/); }
   assert.equal(R({ raisons: ['achats-de-decembre-non-lus'] }).du, 0); for (const x of [{ classement: null }, { banque: null }, { journal: null }]) inconnue(R({ x }), /banque/);
 });
 
