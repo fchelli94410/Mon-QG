@@ -228,7 +228,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 13); assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 14); /* lot A77t : + VERSION_AFFECTATION ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
@@ -488,6 +488,22 @@ test('A26j-5 : texte gardé lu par empreinte ; achat partagé au journal ; texte
   await b.depot.etatEcrire(KT, null); assert.equal((await lancerC(b)).ok, true); // texte absent : raisons d'avant
   const c = await base({ liasse: true }); await poser(c); assert.deepEqual(await lancerC(c, { porte: async () => { await c.depot.etatEcrire(KT, texte('autre')); } }), { ok: false, code: 'entrees-changees' }); assert.deepEqual(await lu(c), [null, null, null]);
   const d = await base({ liasse: true }); await poser(d); const lire = d.depot.etatLire; for (const k of ['etatLire', 'etatPlusieurs']) { const f = d.depot[k]; if (f) d.depot[k] = async (/** @type {any} */ x) => { if ([x].flat().includes(KT)) throw new Error('coupure'); return f.call(d.depot, x); }; } assert.equal((await lancerC(d)).code, 'lecture-ratee'); d.depot.etatLire = lire; assert.deepEqual(await lu(d), [null, null, null]);
+});
+
+// lot A77t (étape 77, a11) : affectation du résultat de N-1 branchée sur la base (montants inventés)
+test('A77t : bénéfice de N-1 : OD AFF du 1er janvier au journal, 120 soldé ; à-nouveaux écartés : pas d’OD, code dit', async () => {
+  const P = [F('OD', '1', '2030-12-31', '706000', -1000), F('OD', '1', '2030-12-31', '108000', 1000)]; // inventé
+  let b = await base({ prec: P }), r = await lancer(b), [j] = await lu(b);
+  const a = j.journal.ecritures.find((e) => e.source === `affectation|${AN}`);
+  assert.ok(a, JSON.stringify(r.raisons));
+  assert.deepEqual([a.date, a.piece], [`${AN}-01-01`, `AFF${AN - 1}`]);
+  assert.deepEqual(a.lignes.map((l) => [l.compte, l.debit, l.credit, l.statut]), [['120000', 1000, 0, 'a-prouver'], ['108000', 0, 1000, 'a-prouver']]);
+  const s120 = j.journal.ecritures.flatMap((e) => e.lignes).filter((l) => l.compte === '120000').reduce((t, l) => t + l.debit - l.credit, 0);
+  assert.equal(s120, 0); assert.ok(!r.raisons.some((x) => /^affectation-/.test(x.code)));
+  const Q = [F('OD', '1', '2030-12-31', '512910', 500), F('OD', '1', '2030-12-31', '706000', -500)]; // à-nouveau sur un compte de banque suivi : écarté
+  b = await base({ prec: Q }); r = await lancer(b); [j] = await lu(b);
+  assert.ok(!j.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')));
+  assert.ok(r.raisons.some((x) => x.code === 'affectation-sans-a-nouveaux'), JSON.stringify(r.raisons));
 });
 
 // Lot A77-b11, relecture 1 (M1) : de bout en bout par rangerJournalLmnp : second passage branché (jamais une dotation sans son immobilisation)

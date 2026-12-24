@@ -183,7 +183,9 @@ export function aNouveauxDuFec(faits) {
     const x = m.get(cle) || { compte: c, aux, auxLib: f.champs.aux_lib || null, solde: 0 };
     x.solde += d - k; m.set(cle, x);
   }
+  /** @type {{ compte: string, aux: string | null, auxLib: string | null, debit: number, credit: number, statut: string, resultat_n1?: true }[]} */
   const out = [...m.values()].filter((x) => x.solde !== 0).map((x) => ({ compte: x.compte, aux: x.aux, auxLib: x.auxLib, debit: x.solde > 0 ? x.solde : 0, credit: x.solde < 0 ? -x.solde : 0, statut: 'prouve' }));
-  if (resultat) out.push({ compte: resultat > 0 ? '120000' : '129000', aux: null, auxLib: null, debit: resultat < 0 ? -resultat : 0, credit: resultat > 0 ? resultat : 0, statut: 'prouve' });
+  // lot A77t : ligne marquée « resultat_n1 » (distincte d'un 120 ou 129 ancien repris du bilan) ; le journal ne recopie que des champs nommés
+  if (resultat) out.push({ compte: resultat > 0 ? '120000' : '129000', aux: null, auxLib: null, debit: resultat < 0 ? -resultat : 0, credit: resultat > 0 ? resultat : 0, statut: 'prouve', resultat_n1: true });
   return out.sort((a, b) => a.compte.localeCompare(b.compte) || String(a.aux || '').localeCompare(String(b.aux || '')));
 }

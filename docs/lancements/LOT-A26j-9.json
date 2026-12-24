@@ -1,0 +1,152 @@
+{
+ "lot": "A26j-9",
+ "demande": [
+  "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Huitième morceau : les phrases fausses, répétées ou illisibles des cases (294, 156, 066, 086, 094, 510, 512, 514). Affichage seulement : aucun montant, aucun statut ne change."
+ ],
+ "existant": "compta/preuves/liasse-raisons.js (zero, raisonsDesCases), liasse-natures.js (completerRaisons), liasse-entiere.js (causesA, causesC, rangeeNulle). Essai du code actuel sur la vraie liasse (base, lecture seule) : 066, 086, 094, 510, 512 et 514 disent « la rangée de la liasse déposée porte un montant ou n'est pas lue » alors que la page lue les montre vides et lues à 0 : phrase fausse. 294 répète la même raison une fois par écriture : 24 lignes pour deux prêts. Les intérêts courus au 31 décembre, déjà calculés par interets-courus.js, ne sont dits dans aucune case. 156 et 294 montrent des mots internes (numéro de lot, nom de fichier, « config »). 172 : vérifié, un compte 467 au crédit va en 175 dans config/liasse_is.json, pas en 172 : rien à changer. 244 : confiée à un autre lot.",
+ "preuve_de_fin": "Tests écrits avant le code et en échec avant lui. Sur la vraie liasse, rejouée hors dépôt : seules les raisons de ces cases changent ; montants, statuts et compteurs par statut identiques.",
+ "cas_reels": [
+  {
+   "cas": "Case à 0 au FEC, rangée lue et vide sur la liasse, aucune règle de compte pour cette colonne (066, 086, 094)",
+   "attendu": "« 0 lu au FEC et sur la liasse du cabinet seulement : aucune source indépendante ne dit 0 » (« liasse du cabinet », jamais « déposée » : vrai aussi sans accusé de dépôt lu ou avec une version plus récente) ; statut inchangé (à prouver)",
+   "piege": false
+  },
+  {
+   "cas": "Case d'amortissement à 0, rangée lue et vide, alors que le compte de l'immobilisation de la même rangée a une écriture (510, 512, 514)",
+   "attendu": "même phrase vraie ; statut inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Case à 0 au FEC, mais un code de la rangée porte un montant sur la liasse lue, ou la colonne de l'an dernier en porte un",
+   "attendu": "« 0 au FEC du cabinet, mais cette rangée porte un montant sur la liasse du cabinet (cette année ou l'an dernier) » ; pour les tableaux 2033-C, sans colonne de l'an dernier, jamais « l'an dernier »",
+   "piege": true
+  },
+  {
+   "cas": "Case à 0 au FEC dont la rangée n'est pas lue en entier sur la liasse (code absent ou illisible)",
+   "attendu": "« 0 au FEC du cabinet ; rangée pas lue en entier sur la liasse du cabinet » ; jamais « vide » ni « porte un montant »",
+   "piege": true
+  },
+  {
+   "cas": "Case du passif à 0 : colonne de l'an dernier non nulle, ou case non lue",
+   "attendu": "porte un montant (montant de cette année ou de l'an dernier non nul), ou pas lue, selon le cas",
+   "piege": true
+  },
+  {
+   "cas": "Comptes touchés, ou FEC incomplet",
+   "attendu": "phrases d'avant, mot pour mot",
+   "piege": false
+  },
+  {
+   "cas": "294 : douze écritures d'un prêt avec la même raison et le même statut",
+   "attendu": "une seule raison pour ce prêt, qui dit le nombre d'écritures ; si un écart a été calculé pour ce prêt, elle dit qu'il vaut pour l'ensemble de l'année et pas pour chacune ; somme des montants, avec leur signe, et liste des écritures gardées dans la raison (clé, libellé et montant de chacune)",
+   "piege": false
+  },
+  {
+   "cas": "294 : même prêt, raison ou statut différents ; ou raison identique de deux prêts",
+   "attendu": "jamais réunis ; compte différent : jamais réuni non plus",
+   "piege": true
+  },
+  {
+   "cas": "Raison répétée sans prêt (autres cases : une raison par écriture, avec son écriture et son montant)",
+   "attendu": "inchangée, une par écriture",
+   "piege": true
+  },
+  {
+   "cas": "« prouvé à ce jour … (N raisons) » en tête de 294",
+   "attendu": "N = nombre de raisons après réunion ; montants inchangés",
+   "piege": false
+  },
+  {
+   "cas": "294 : plus de raisons que celles écrites (liste coupée)",
+   "attendu": "le nombre total baisse seulement des raisons réellement réunies ; nombre et somme dits « parmi les raisons écrites »",
+   "piege": true
+  },
+  {
+   "cas": "Intérêts courus à la clôture calculés, différents du compte 1648 du cabinet",
+   "attendu": "294 dit la somme calculée au prorata des jours et de la part du bien d'après les tableaux de prêt, celle du cabinet (comptes 1648 et 1688), qu'elle n'est ni ajoutée au montant de la case ni prouvée, et que l'effet sur l'année demande aussi les intérêts courus de l'an dernier ; prêts manquants nommés ; total incomplet sans prêt manquant : dit incomplet",
+   "piege": false
+  },
+  {
+   "cas": "Intérêts courus égaux au cabinet, en erreur, absents, sans aucun prêt lu ; ou case 294 prouvée",
+   "attendu": "rien n'est dit ; de même si le cabinet n'a pas pu être comparé (montant absent) ; égal mais total incomplet : dit incomplet, égalité provisoire, prêts manquants nommés",
+   "piege": true
+  },
+  {
+   "cas": "Mots internes dans une raison (numéro et date de lot, « détail hors dépôt : fichier », fichier .json ou .md entre parenthèses, « config quotesParts › … »)",
+   "attendu": "enlevés par une liste fermée de formes, en dernier, après tous les ajouts ; « config quotesParts › clé : motif » : motif gardé ; le reste de la phrase mot pour mot ; une phrase sans ces mots inchangée ; parenthèses toujours équilibrées",
+   "piege": false
+  },
+  {
+   "cas": "Case prouvée, case sans raison, raison absente ou mal formée",
+   "attendu": "inchangée, jamais d'exception",
+   "piege": false
+  },
+  {
+   "cas": "Toute la liasse",
+   "attendu": "mêmes cases, montants, statuts et compteurs par statut avant et après ; entrées jamais modifiées sur place",
+   "piege": true
+  },
+  {
+   "cas": "294 : prêt sans écart calculé (tableau absent ou illisible, part du bien non prouvée)",
+   "attendu": "raisons réunies sans jamais parler d'écart",
+   "piege": true
+  },
+  {
+   "cas": "2033-C : un compte 20 à 28 hors de toute rangée (216, 2816) et une case à 0",
+   "attendu": "« 0 non établi : un compte d'immobilisation ou d'amortissement n'a de place dans aucune rangée » ; jamais « 0 lu »",
+   "piege": true
+  },
+  {
+   "cas": "Rangée où un montant est lu et un autre code illisible",
+   "attendu": "« porte un montant » gagne",
+   "piege": true
+  },
+  {
+   "cas": "510 à 514 : amortissement de terrains",
+   "attendu": "la phrase ne laisse jamais croire à un oubli : elle dit seulement d'où vient le 0 (un terrain nu ne s'amortit pas) ; elle est exactement celle du premier cas et n'écrit jamais qu'un terrain ne s'amortit pas (la rangée porte aussi les agencements, amortissables) ; même phrase pour toute autre rangée",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs défauts à la fois sur une case à 0",
+   "attendu": "ordre : comptes touchés, FEC incomplet, compte hors de toute rangée, montant lu, rangée pas lue, 0 lu",
+   "piege": true
+  },
+  {
+   "cas": "Test existant A22c-6, qui exige l'ancienne phrase « rangée de la liasse déposée »",
+   "attendu": "attente changée, car cette phrase est celle que le lot corrige ; aucun autre test affaibli",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Intérêts courus mal formés (montant non entier, liste absente) : aucune phrase ajoutée, le reste de la liasse inchangé.",
+  "service_sature": "Aucune lecture nouvelle : textes calculés sur des données déjà lues.",
+  "donnee_absente": "Liasse déposée non lue : « pas lue en entier », jamais « vide » ; intérêts courus absents : rien n'est dit."
+ },
+ "avis_avant_code": {
+  "relecteur": "Agent relecteur indépendant aaedf978e86a2ee62 (24/12/2026, lecture seule, n'a écrit ni la fiche ni le code)",
+  "verdict": "pro",
+  "avis": "Premier avis (agent a0623cd1c477da387) : « non », douze ajouts, tous repris. Second avis, relecteur neuf : « Listes suffisantes pour coder ; attendus conformes au code lu », aucun point grave ; ses deux points moyens et quatre faibles sont repris."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lots A22b, A22c, A22d en ligne ; lot A24a1 (intérêts courus) en ligne."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "liasse-raisons.js, liasse-natures.js, liasse-entiere.js : aucun autre lot annoncé dessus ; les autres fils ont le journal."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Liasse et page déposée lues en base par clé exacte, lecture seule."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Une phrase plus rassurante que la vérité : la phrase neuve dit toujours qu'aucune source indépendante ne dit 0, et aucun statut ne change."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : la liasse est refaite au passage suivant, aucune donnée à réparer."
+  }
+ }
+}
