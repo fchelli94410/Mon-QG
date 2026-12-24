@@ -141,3 +141,10 @@ test('remboursement : des frais ajoutés à la ligne qui rembourse les différé
   const q = differesProuves(lcl(['Taux d\'intérêt : 1,200000'], e), 'lcl');
   assert.equal(q.has('2031-03-05'), true); assert.equal(q.has('2031-04-05'), false);
 });
+
+test('LCL : 1re ligne lue avec des différés déjà dus (ni DBL ni zéro imprimé avant) : doute jusqu\'au retour à zéro', () => {
+  const t = ['Taux d\'intérêt : 1,200000', ...[['2031-02-05', 0, 0, 500, 0, 9900], ['2031-03-05', 0, 0, 500, 0, 19800], ['2031-04-05', 80200, 29700, 500, 0, 0], ['2031-05-05', 0, 0, 500, 0, 9820]]
+    .map(([d, k, i, a, f, x], n) => { const r = 9900000 - (n >= 2 ? 80200 : 0); return `ECH ${d.split('-').reverse().join('/')}   ${[k, i, a, f, k + i + a + f, r, x, r + x].map(eu).join('   ')}`; })].join('\n');
+  const p = differesProuves(t, 'lcl');
+  assert.deepEqual(['2031-02-05', '2031-03-05', '2031-04-05', '2031-05-05'].map((d) => p.has(d)), [false, false, false, true]);
+});
