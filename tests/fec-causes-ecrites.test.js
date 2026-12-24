@@ -273,3 +273,55 @@ test('seule la personne connectée valide : robot, session de lecture, robot d�
     for (const [headers, statut] of /** @type {[any, number][]} */ ([[{ cookie }, 400], [{}, 401]])) { let corps = ''; const res = { statusCode: 0, setHeader() {}, end(/** @type {string} */ c) { corps = c; } }; await home({ url, method: 'POST', headers, query, body: {} }, res); assert.equal(res.statusCode, statut); assert.equal(JSON.parse(corps).code, statut === 400 ? 'demande-illisible' : 'login'); }
   } finally { for (const k of reglages) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
 });
+
+// Lot 63h2 : achat compté par le cabinet en charge et en immobilisation
+/** appli : l'achat une fois (charge) ; cabinet : immobilisation K1 et charge K2 */
+const immo = achat(4000, '218400'), charge = achat(4000, '614000');
+const DEUX = (/** @type {any} */ appli = {}, /** @type {any} */ cab = {}) => ({ j: journalDe({ autre: AUTRE, f1: ['2031-03-01', charge], ...appli }), k: fecDe({ autre: AUTRE, K1: ['2031-03-10', immo], K2: ['2031-03-01', charge], ...cab }) });
+const avecJumelles = (/** @type {string} */ id, /** @type {string[]} */ citees, /** @type {string[]} */ jumelles, /** @type {any} */ e = DEUX()) => P(id, 'charge-et-immobilisation', citees, e, { jumelles: P('x', 'double', jumelles, e).lignes });
+const CI = avecJumelles('CI', paire('K1'), ['cabinet:K2.0']);
+
+test('charge et immobilisation chez le cabinet : validée, donnée à la comparaison avec ses jumelles, admise', async () => {
+  const e = DEUX(), m = await monde([CI]); ok(await m.valider(['CI']), ['CI']);
+  const r = causesPourComparaison(await m.depot.etatLire(ECRITES), AN, lignesActuelles(e.j, e.k)); assert.deepEqual([r.a_revoir, r.causes[0].jumelles], [[], ['cabinet:K2.0']]);
+  const c = compare(e, r.causes); assert.deepEqual([c.causes_refusees, compte(c, '218400').sans_cause.nombre, compte(c, '614000').sans_cause.nombre], [[], 0, 0]);
+  assert.equal(Object.hasOwn(pour([D1], DOUBLE).causes[0], 'jumelles'), false); // les autres causes sortent comme avant
+});
+
+test('jumelle changée, absente ou annulée par le cabinet : la cause entière est à revoir', () => {
+  const vu = (/** @type {any} */ e, c = CI) => { const r = pour([c], e); assert.equal(r.causes.length + r.a_revoir.length, 1); return revoir(r).CI; };
+  assert.equal(vu(DEUX()), undefined);
+  assert.equal(vu(DEUX({}, { K2: ['2031-03-01', achat(4001, '614000')] })), 'ligne changée'); assert.equal(vu(DEUX({}, { K2: ['2031-03-02', charge] })), 'ligne changée');
+  const { k, j } = DEUX(); assert.equal(vu({ j, k: k.filter((l) => !l.cle.startsWith('K2')) }), 'ligne absente');
+  // reclassement par une opération diverse : une seule inscription reste
+  const od = /** @type {Jambe[]} */ ([['218400', 4000, 0], ['614000', 0, 4000]]), K3 = ['2031-12-31', [['614000', 0, 4000], [EXPLOITANT, 4000, 0]]];
+  assert.equal(vu(DEUX({}, { K3 })), 'jumelle annulée'); assert.equal(vu(DEUX({}, { K1: ['2031-03-10', immo], K3: ['2031-12-31', od] })), 'jumelle annulée');
+  // une autre charge du même montant, annulée : la jumelle reste ; deux charges dont les deux annulées : non
+  assert.equal(vu(DEUX({}, { K3, K4: ['2031-04-01', charge] })), undefined); assert.equal(vu(DEUX({}, { K3, K4: ['2031-04-01', charge], K5: K3 })), 'jumelle annulée');
+  // la ligne citée annulée, ou inscrite par l'appli à sa place
+  assert.equal(vu(DEUX({}, { K3: ['2031-12-31', [['218400', 0, 4000], [EXPLOITANT, 4000, 0]]] })), 'contrepartie apparue');
+  assert.equal(vu(DEUX({ f1: ['2031-03-01', immo] })), 'contrepartie apparue');
+  // l'appli a les deux : c'est son erreur, et c'est dit
+  assert.equal(vu(DEUX({ f2: ['2031-03-10', immo] })), 'charge et immobilisation dans l’appli');
+  assert.equal(vu(DEUX({ f2: ['2031-03-10', immo], f3: ['2031-04-10', [['614000', 0, 4000], [EXPLOITANT, 4000, 0]]] })), 'contrepartie apparue');
+});
+
+test('deux causes à jumelles identiques : une annulation du cabinet met les deux à revoir', () => {
+  const cab = { K3: ['2031-03-11', immo], K4: ['2031-03-02', charge] }, e = DEUX({}, cab), A = avecJumelles('A', paire('K1'), ['cabinet:K2.0'], e), B = avecJumelles('B', paire('K3'), ['cabinet:K4.0'], e);
+  assert.deepEqual(revoir(pour([A, B], e)), {});
+  assert.deepEqual(revoir(pour([A, B], DEUX({}, { ...cab, K5: ['2031-12-31', [['614000', 0, 4000], [EXPLOITANT, 4000, 0]]] }))), { A: 'jumelle annulée', B: 'jumelle annulée' });
+});
+
+test('jumelles illisibles, ou sur un autre type : proposition comptée, jamais validable ; dans l’empreinte', async () => {
+  const j = CI.jumelles, faux = [undefined, null, [], {}, j[0], [null], [...j, ...j], [{ ...j[0], compte: 'x' }], [{ ...j[0], debit: 1.5 }], [{ ...j[0], cle: 'appli:f1#0' }], [CI.lignes[0]]];
+  for (const jumelles of faux) { const p = lireProposees(rangees([{ ...CI, jumelles }]), AN); assert.deepEqual([p.ok && p.causes.length, p.ok && p.illisibles], [0, 1], JSON.stringify(jumelles)); }
+  for (const jumelles of [j, [], null]) assert.equal(/** @type {any} */ (lireProposees(rangees([{ ...D1, jumelles }]), AN)).illisibles, 1);
+  assert.notEqual(empreinteCause(CI), empreinteCause({ ...CI, jumelles: [{ ...j[0], date: '2031-03-02' }] }));
+});
+
+test('jumelle déjà prise par une autre cause validée, ou l’inverse : 409, rien d’écrit', async () => {
+  const inverse = avecJumelles('INV', paire('K2'), ['cabinet:K1.0']), e = DEUX({}, { K3: ['2031-03-12', immo] }), partage = avecJumelles('PAR', paire('K3'), ['cabinet:K2.0'], e), simple = P('SIM', 'double', paire('K2'), e);
+  for (const [a, b] of [[CI, inverse], [CI, partage], [CI, simple], [simple, CI]]) {
+    const m = await monde([a, b]); ok(await m.valider([a.id]), [a.id]); await refuse(m, await m.demande([b.id]), 409, 'ligne-deja-citee', b.id);
+  }
+});
