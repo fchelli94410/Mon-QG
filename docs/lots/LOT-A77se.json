@@ -1,0 +1,164 @@
+{
+ "lot": "A77se",
+ "objet": "Somme due au 31/12 par Airbnb et Abritel, lue sur leurs versements imprimés, à côté du solde du 467 ; aucune écriture changée",
+ "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
+ "relecteur": "agents indépendants ace325520968e1d60, a8814b86bdbdf1312 (« non », corrigé) et ab06a295de9b4e17a (« pro » sur la version finale)",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "Relecture 2 (agent a8814b86bdbdf1312) : un export Abritel tiré trop tôt, couvert par celui de l'an d'avant réenregistré, donnait zéro à tort ; corrigé et essayé"
+  }
+ ],
+ "base": "690c710fd3e289f75a9e0f8eddb292e6e1d560fc",
+ "relu": "156022e5fd8d545d0cd30bf9671124bd23f614b8",
+ "rapport": "docs/lots/LOT-A77se-relecture.md",
+ "rapport_sha256": "b4d3ec006ccdc294fb28e8d0f3de23f36aaec79d01497da42240128150f2d246",
+ "regles_comptables": [
+  "lmnp-somme-due-plateforme"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77, d7, premier morceau : pour Airbnb et Abritel, la somme due au 31/12 lue sur leurs propres versements imprimés, montrée à côté du solde de leur compte 467 dans le journal, avec l'écart ; inconnue quand les documents ne suffisent pas, jamais zéro par défaut",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « tous les versements payés, en banque ou sur PayPal : 0, dit « aucun versement imprimé en attente », écart = solde » ; tests/compta-lotA77se.test.js, test « versement de fin décembre que rien ne paie, délai au-delà de la clôture : dans la somme due, à prouver, date et montant listés » ; tests/compta-lotA77se.test.js, test « solde différent de la somme due, ou solde nul et somme due positive : écart affiché et compté, sans montant » ; tests/compta-lotA77se.test.js, test « export sans aucun versement de l'exercice, principal ou autre profil : inconnue, jamais 0 »"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Tous les versements imprimés de l'exercice sont payés en banque ou sur PayPal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « tous les versements payés, en banque ou sur PayPal : 0, dit « aucun versement imprimé en attente », écart = solde »"
+   },
+   {
+    "cas": "Versement imprimé fin décembre, introuvable en banque au 31/12, délai de banque qui dépasse la clôture",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « versement de fin décembre que rien ne paie, délai au-delà de la clôture : dans la somme due, à prouver, date et montant listés »"
+   },
+   {
+    "cas": "Versement de fin décembre, crédit de la plateforme d'un autre montant dans son délai (quelques centimes, groupé ou scindé), qui ne correspond à aucun versement reçu",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « crédit de la plateforme d'un autre montant, sans versement en face, dans le délai : inconnue ; nom lu au libellé ou au classement »"
+   },
+   {
+    "cas": "Export présent mais sans aucun versement de l'exercice (ancien, vide, mauvais fichier), pour la plateforme ou pour un profil Airbnb déclaré",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « export sans aucun versement de l'exercice, principal ou autre profil : inconnue, jamais 0 »"
+   },
+   {
+    "cas": "Versement de fin décembre crédité en banque en janvier (la banque lue va au-delà du 31/12)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « crédité en janvier : toujours en attente au 31/12 »"
+   },
+   {
+    "cas": "Versement imprimé fin décembre et déjà crédité avant le 31/12",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « crédité avant le 31/12 : reçu, pas dans la somme due »"
+   },
+   {
+    "cas": "Versement introuvable en banque dont le délai est fini avant la clôture",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « introuvable alors que son délai est fini : non expliqué, somme inconnue, nombre dit, même avec une vraie attente »"
+   },
+   {
+    "cas": "Rapprochement ambigu : deux versements du même montant fin décembre, un seul crédit",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « deux versements du même montant fin décembre, un seul crédit : inconnue, aucun choisi »"
+   },
+   {
+    "cas": "Crédit peut-être rejeté ensuite, versement différent de la somme de ses lignes, versement sans date ou illisible",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « crédit peut-être rejeté, versement différent de ses lignes, sans date ou illisible : inconnue »"
+   },
+   {
+    "cas": "Versement négatif ou nul (la plateforme retient au lieu de payer)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « versement négatif ou nul : inconnue, jamais déduit en silence »"
+   },
+   {
+    "cas": "Ligne de l'export sans versement en face, ou reprise pas encore retenue",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « ligne de l'export sans versement en face, ou reprise pas encore retenue : inconnue »"
+   },
+   {
+    "cas": "Séjour Airbnb ou Abritel fini avant le 31/12 et versé après",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « séjour fini avant le 31/12 et versé en janvier : pas dans la somme due, le 418 est dit ; versements d'un autre exercice ignorés »"
+   },
+   {
+    "cas": "Versement d'un autre exercice présent dans l'export (janvier suivant, décembre d'avant)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « séjour fini avant le 31/12 et versé en janvier : pas dans la somme due, le 418 est dit ; versements d'un autre exercice ignorés »"
+   },
+   {
+    "cas": "Export absent, d'une autre version du lecteur, illisible, tiré avant la fin de l'exercice, ou lignes à prouver qui touchent les versements",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « export absent, autre version, illisible, incomplet ou versements à prouver : inconnue ; une ligne à prouver qui ne touche pas les versements ne gêne pas »"
+   },
+   {
+    "cas": "Export Abritel : la date de tirage n'est pas imprimée",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « Abritel : date de tirage non imprimée = à prouver ; fichier daté d'avant la fin de l'exercice, sans date ou sans ligne = inconnue, un autre export récent n'y change rien » et « Abritel, plusieurs biens : le crédit d'un autre bien ne paie jamais le versement ; crédit sans bien réclamé par deux biens = inconnue ; sans bien lu, dit »"
+   },
+   {
+    "cas": "Deux profils Airbnb sur le même compte 467",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « deux profils Airbnb : versements contrôlés ensemble, attentes additionnées ; un profil non lu = inconnue »"
+   },
+   {
+    "cas": "Relevé PayPal présent mais avec un vrai trou (période partielle, soldes qui ne se suivent pas, lignes illisibles, reçu non relié, autre version, autre export), et versement Airbnb introuvable en banque, fin décembre compris",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « relevé PayPal avec un vrai trou et versement introuvable : inconnue ; sans versement introuvable, le trou ne gêne pas » et « « pas retrouvé sur PayPal », écrit par le vrai jeu, n'est pas un trou : l'autre versement y est reçu, celui de fin décembre reste en attente »"
+   },
+   {
+    "cas": "Solde du 467 différent de la somme due (centimes reçus sans versement, régularisation écartée)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « solde différent de la somme due, ou solde nul et somme due positive : écart affiché et compté, sans montant »"
+   },
+   {
+    "cas": "Solde du 467 à zéro mais somme due positive",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « solde différent de la somme due, ou solde nul et somme due positive : écart affiché et compté, sans montant »"
+   },
+   {
+    "cas": "Relevé d'un compte suivi absent, en double ou ne couvrant pas le 31/12, lignes de banque illisibles, classement absent (réserves « releve-manquant-ou-en-double », « banque-non-controlee », « lignes-illisibles », « lignes-en-double », « classement-non-fourni », « aucune-ligne-de-banque » du journal)",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « banque incomplète ou classement absent : inconnue pour chaque plateforme, rien n'est dit reçu ni en attente ; une autre réserve ne gêne pas »"
+   },
+   {
+    "cas": "Versement de fin d'année introuvable chez la plateforme, mais un crédit du même montant existe en banque dans son délai, quel que soit son classement",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « crédit du même montant classé ailleurs dans le délai : inconnue ; au-delà ou avant, l'attente reste »"
+   },
+   {
+    "cas": "Personne sans cette plateforme : ni jeu, ni mouvement au 467",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « sans cette plateforme : « aucun document lu », aucun code ; Booking : pas encore calculée, même avec un jeu ; gérants et conciergerie inchangés »"
+   },
+   {
+    "cas": "Booking, dont la somme due demande aussi ses factures mensuelles",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « sans cette plateforme : « aucun document lu », aucun code ; Booking : pas encore calculée, même avec un jeu ; gérants et conciergerie inchangés »"
+   },
+   {
+    "cas": "Mêmes documents dans un autre ordre, autre exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « autre ordre, autre exercice : même résultat »"
+   },
+   {
+    "cas": "Écritures, soldes et statuts du journal",
+    "fait": true,
+    "preuve": "tests/compta-lotA77se.test.js, test « le journal reçu n'est pas modifié par ce calcul : écritures, soldes et réserves intacts » ; tests/compta-lotA77d.test.js, « A77se : … écritures inchangées »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA77se.test.js, test « panne : entrée de forme inattendue = « calcul impossible » pour cette plateforme, jamais une exception »",
+   "service_sature": "aucune lecture ajoutée ; base muette couverte par les essais existants du branchement (tests/compta-lotA77d.test.js)",
+   "donnee_absente": "tests/compta-lotA77se.test.js, test « sans cette plateforme : « aucun document lu », aucun code ; Booking : pas encore calculée, même avec un jeu ; gérants et conciergerie inchangés » ; tests/compta-lotA77se.test.js, test « export absent, autre version, illisible, incomplet ou versements à prouver : inconnue ; une ligne à prouver qui ne touche pas les versements ne gêne pas »"
+  },
+  "tests": "suite entière sur la réunion avec la recette, en quatre parts : environ 9100 essais réussis, 0 échec ; types, style et syntaxe : 0 erreur ; essais sautés faute des vraies données, faits en recette",
+  "retour_arriere": "git revert du lot puis recalcul du journal : aucune écriture ne dépend de lui",
+  "controle_en_ligne": "Après la mise en ligne et le prochain recalcul du journal (non lancé par ce lot), lecture seule : pour chaque plateforme, somme due ou « inconnue » avec sa raison, écart au centime avec le solde du 467 ; écritures, soldes et charges inchangés"
+ }
+}

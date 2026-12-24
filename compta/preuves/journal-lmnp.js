@@ -14,12 +14,13 @@ import { createRequire } from 'node:module';
 import { construireJournal, controlerConfigJournal } from '../faits/journal.js';
 import { partagePrets, SOURCES_PRETS } from './journal-prets.js';
 import { abonnementsPayes } from './abonnements.js';
+import { impotsPayes } from './impots-payes.js';
 import { comptePiece, contextePieces, erreursComptesPieces } from './compte-piece.js';
 import { attenteParCause, chargesParStatut, erreursSansJustificatif, jugeDecisions } from './sans-justificatif.js';
 
 const req = createRequire(import.meta.url);
 /** @type {any} */ const CONFIG = req('../../config/journal-entites.json').lmnp;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-9';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-11';
 
 const PRIVE = 'Opération privée', A_JUSTIFIER = 'Ligne à justifier';
 const canon = (/** @type {any} */ v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
@@ -98,6 +99,7 @@ function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai
   return pris;
 }
 
+const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
 function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
   const { cfg, regles, prets, quotes, verdicts, unites, paires, blocage } = x, debit = u.montant < 0;
@@ -118,7 +120,11 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     const p = comptePiece(u, vs, dateOk(u.date_achat) && u.date_achat <= u.date ? u.date_achat : u.date, x.pieces);
     x.comptage.push(dateOk(u.date_achat) && u.date_achat < `${x.an}-01-01` ? { raison: 'achat de l\'exercice précédent' } : p);
     if (p.compte === undefined) return aJustifier(`pièce reliée : ${p.raison}`);
-    return { contre: p.compte, prouve: false, raison: [blocage, 'compte choisi sur la pièce', ...p.reserves].filter(Boolean).join(' ; '), lib: null };
+    // lot foncier-prouve-1 : avis de taxe foncière payé ; il répond à quatre réserves nommées, jamais à une autre
+    const reserves = [blocage, CHOISI, ...p.reserves].filter(Boolean), non = x.impots.get(String(u.id));
+    const levees = [blocage, CHOISI, APRES_CLOTURE, ...cfg.comptes_pieces.couples.filter((/** @type {any} */ c) => c.taxe_fonciere && c.compte === p.compte).map((/** @type {any} */ c) => c.reserve)];
+    if (non === null && reserves.every((r) => levees.includes(r))) return { contre: p.compte, prouve: true, raison: null, lib: null };
+    return { contre: p.compte, prouve: false, raison: [...reserves, non && `taxe foncière : ${non}`].filter(Boolean).join(' ; '), lib: null };
   }
   const r = regles.get(u.regle), k = (r && r.categorie) || {};
   if (!coherent(u, r)) return aJustifier('classement différent des règles');
@@ -243,7 +249,8 @@ function construire(/** @type {any} */ e) {
   const deja = new Set([...recues.flatMap((o) => (Array.isArray(o.lignes) ? o.lignes : [])).filter(Boolean).map((/** @type {any} */ y) => (/^6/.test(String(y.compte)) ? y.debit : /^4/.test(String(y.compte)) ? y.credit : 0)), ...[...soldesAn].filter(([c]) => estDette(c)).map(([, s]) => Math.abs(s))].filter((m) => m > 0));
   const contexte = contextePieces({ an, cfg: cfg.comptes_pieces, pieces, biensConnus, quotes, credits });
   const abonnements = ouvertures ? abonnementsPayes({ an, cfg, regles, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), verdicts, pieces: contexte, ouvertures: ouv, deja }) : new Map();
-  const x = { an, cfg, abonnements, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, paires: pairesInternes(internes, cfg.delai_virement_jours),
+  const impots = impotsPayes({ an, declares: cfg.taxes_foncieres, taxes: ouvertures ? e.taxes : null, pieces: contexte, ouvertures: ouv, deja, unites: [...jugees, ...zeros].flatMap(({ u }) => (u.entiere ? [u.entiere] : [])), biensConnus });
+  const x = { an, cfg, abonnements, impots, regles, prets: new Map(declares.map((/** @type {any} */ p) => [p.id, p])), verdicts, unites, blocage, paires: pairesInternes(internes, cfg.delai_virement_jours),
     quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, libelles, verdicts, biens: contexte.biens, quotes, credits, deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles) }) };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));

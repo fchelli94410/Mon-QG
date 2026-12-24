@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 24/12/2026 (lot secours-suit) : l'appli de secours (Render, scripts/serveur-secours.mjs) suit les publications.
-// --suivre    : recette.yml, après la publication. Avance la branche « secours » jusqu'à main ; Render construit à chaque avancée.
+// --suivre    : recette.yml, après la publication. Avance la branche « secours » jusqu'à main ; Render ne construit que si on l'y a relié (render.yaml : « off »).
 //               Rien ici ne fait échouer la mise en ligne : un doute = la branche ne bouge pas, avertissement au journal.
 // --controler : surveillance.yml. Vercel coupé (402) : le secours est contrôlé à sa place, ses pages seulement. Sinon rien.
 import { execFileSync } from 'node:child_process';

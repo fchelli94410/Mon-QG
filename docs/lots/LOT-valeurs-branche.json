@@ -1,0 +1,107 @@
+{
+ "lot": "valeurs-branche",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agents indépendants a36d596e956d041cc et ad06ab965b00672e5",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "690c710fd3e289f75a9e0f8eddb292e6e1d560fc",
+ "relu": "56aaece34758df9b059afc8e4c4ca4c561137743",
+ "rapport": "docs/lots/LOT-valeurs-branche-relecture.md",
+ "rapport_sha256": "98355b903d5988e3e41a746a6b60fbac47d57577b0a5077cc0d901afba078c7d",
+ "refus": [],
+ "regles_comptables": "aucune : contrôle du dépôt, aucun calcul",
+ "fin": {
+  "points": [
+   {
+    "demande": "Le contrôle des valeurs privées tourne avant la file, à chaque poussée d'une branche de fil, en une à deux minutes",
+    "fait": true,
+    "preuve": "Essai réel du robot sur ce poste, réglages inventés : 15 à 18 s d'essai ; départ à chaque envoi d'une branche claude/, figé dans tests/journaux-publics.test.js. Vu chez GitHub seulement après la publication"
+   },
+   {
+    "demande": "Seulement pour les branches du dépôt, jamais pour une copie venue de l'extérieur",
+    "fait": true,
+    "preuve": "Départ « push » seulement, figé par un essai ; GitHub ne donne pas les secrets aux copies"
+   },
+   {
+    "demande": "Le journal public ne dit que le fichier, la ligne et le genre, jamais la valeur",
+    "fait": true,
+    "preuve": "Essai réel : valeur ajoutée, le journal donne le fichier, la ligne et le genre, 0 fois la valeur ; erreurs à message fixe"
+   },
+   {
+    "demande": "Coût en minutes GitHub chiffré avant",
+    "fait": true,
+    "preuve": "Écrit dans la fiche de lancement : 0 € tant que le dépôt est public ; environ une minute par envoi, à recompter s'il devient privé"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Une branche de fil sans valeur privée est poussée",
+    "fait": true,
+    "preuve": "Essai réel sur ce poste, réglages inventés : vert en 15 s, les trois essais joués"
+   },
+   {
+    "cas": "Une ligne ajoutée porte une valeur des réglages",
+    "fait": true,
+    "preuve": "Rouge ; le journal dit le fichier, la ligne et le genre ; aucune trace de la valeur"
+   },
+   {
+    "cas": "La branche change l'essai lui-même pour afficher les réglages, ou pour ne rien contrôler",
+    "fait": true,
+    "preuve": "Essai remplacé dans la branche par un autre programme : jamais lancé, et la valeur est vue quand même"
+   },
+   {
+    "cas": "Une copie du dépôt faite par un inconnu, ou sa demande de fusion",
+    "fait": true,
+    "preuve": "Départ « push » sur claude/** seulement, figé par un essai ; à revoir en vrai après la publication"
+   },
+   {
+    "cas": "Deux envois de suite sur la même branche",
+    "fait": true,
+    "preuve": "Annulation par branche, figée par un essai ; à revoir en vrai après la publication"
+   },
+   {
+    "cas": "La branche a sa propre version du compte des restes, des réglages chiffrés ou de config/",
+    "fait": true,
+    "preuve": "Restes, réglages chiffrés et config/ lus dans la branche ; déchiffrement joué avec une clé d'essai ; compte illisible : rouge, aucun extrait"
+   },
+   {
+    "cas": "Vert trompeur : l'essai de main ignore la branche, l'adresse de la branche est vide ou fausse, ou 52b-1 et 52b-2 sont sautés",
+    "fait": true,
+    "preuve": "Autre commit : rouge ; adresse vide : rouge ; essai absent ou sauté : rouge, joué pour les trois"
+   },
+   {
+    "cas": "La branche dit à git de ne pas montrer un fichier (.gitattributes « -diff »)",
+    "fait": true,
+    "preuve": "Fichier marqué -diff : 52b-2 voit la ligne ; une image ajoutée au même envoi ne compte pas"
+   },
+   {
+    "cas": "Un lien symbolique dans la branche vise un fichier de la machine",
+    "fait": true,
+    "preuve": "Liens vers les variables de la machine dans docs/ et config/ ensemble : rouge, rien recopié"
+   },
+   {
+    "cas": "Contrôle rouge sur une vraie valeur : elle est déjà publiée sur la branche",
+    "fait": true,
+    "preuve": "Marche à suivre écrite dans les fichiers du projet, envoyée aux fils à la publication"
+   },
+   {
+    "cas": "La branche n'a pas encore reçu le robot de main",
+    "fait": true,
+    "preuve": "Écrit au point 1 de la marche à suivre ; la recette fait le même contrôle, un peu plus strict : fichiers marqués -diff lus, liens non suivis"
+   },
+   {
+    "cas": "Valeur ajoutée puis retirée avant l'envoi, ou lot qui change la recherche elle-même",
+    "fait": true,
+    "preuve": "Limites écrites en tête du robot"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "Essai réel : compte des restes illisible, rouge, aucun extrait ; réglages et empreintes : essai 52b-6",
+   "service_sature": "GitHub absent ou lent : pas de vert ; la recette refait le même contrôle",
+   "donnee_absente": "Essai réel sans clé ni copie : rouge, pas sauté ; essai sauté : rouge, tests/journaux-publics.test.js"
+  },
+  "tests": "Suite complète : 9074 réussis, 0 échec ; tsc et eslint sans erreur ; robot joué en vrai avec des réglages inventés",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "Après la publication : premier envoi d'une branche claude/ à jour, essais 52b-0, 52b-1 et 52b-2 joués et pas sautés, durée lue"
+ }
+}
