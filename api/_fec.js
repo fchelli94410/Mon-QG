@@ -1,6 +1,6 @@
 // Lecteur de FEC (fichier des écritures comptables, art. A.47 A-1 LPF) : n'importe quelle année, n'importe quel cabinet.
 // Tout en centimes entiers. Aucune valeur inventée : une colonne ou un montant illisible = erreur signalée, pas un zéro silencieux.
-import { datesLettrage } from '../compta/faits/lettrage-dates.js';
+import { datesLettrage } from './_fec_lettrage.js';
 
 export const COLONNES_FEC = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'];
 const OBLIGATOIRES = ['JournalCode', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit'];
