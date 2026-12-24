@@ -2,13 +2,13 @@
   "lot": "prets-differes-2",
   "objet": "Journal LMNP : le doute « frais dans les intérêts différés » tombe quand le tableau de la banque le prouve",
   "auteur": "fil Claude « Rassembler les preuves Pinel Montévrain » (étape 64 et blocages L13)",
-  "relecteur": "agent a1f91811eb994e2cf",
+  "relecteur": "agents a1f91811eb994e2cf et a758a50c7f31c1b06 (relecture complémentaire)",
   "verdict": "pro",
   "graves": 0,
   "base": "01a1117fd6d28133b2dfa6a5805e18d5602ae458",
-  "relu": "45077372a52d8a496b94b5160b5fc09ae00664a6",
+  "relu": "a96c0383a3ba796e89d63c1740b5554930b7395c",
   "rapport": "docs/lots/LOT-prets-differes-2-relecture.md",
-  "rapport_sha256": "084492a39b137cacce39a4f9be89e54fc8a2beb8d28dd5063ba58c556ff9d5ec",
+  "rapport_sha256": "dea640e27c240e696c22fe76bb41bf3959ac08b30f64ff41ce2ce3bf57cd2980",
   "refus": [],
   "regles_comptables": [
     "lmnp-echeance-pret"
@@ -88,23 +88,15 @@
         "cas": "Piège origine LCL et années : tableau LCL sans DBL initial ni ligne antérieure imprimant des différés à 0, ou tableau réédité / successif ; hausse non prouvée une année d'avant puis baisse dans l'exercice.",
         "fait": true,
         "preuve": "tests/compta-lot-prets-differes-2.test.js, « LCL : 1re ligne lue avec des différés déjà dus… » et « CA : un différé hors formule… » (années d'avant)"
-      },
-      {
-        "cas": "reponse_illisible : Tableau illisible ou ligne non reconnue : lireEcheances refuse déjà le tableau entier ; aucune écriture, rien de levé.",
-        "fait": true,
-        "preuve": "tests/compta-lot-prets-differes-2.test.js, « autres lecteurs, tableau illisible : rien de prouvé » ; fonction pure sans réseau"
-      },
-      {
-        "cas": "service_sature : sans objet : fonctions pures, aucun appel réseau ; le passage du robot garde ses propres reprises.",
-        "fait": true,
-        "preuve": "tests/compta-lot-prets-differes-2.test.js, « autres lecteurs, tableau illisible : rien de prouvé » ; fonction pure sans réseau"
-      },
-      {
-        "cas": "donnee_absente : Taux, restant précédent, titre d'origine, en-tête de frais ou colonne absents : le doute reste (jamais levé par défaut). Hors périmètre, dit : le même doute sur les intérêts courus de fin d'année n'est pas traité ici. Arrondi commun aux lecteurs ca et lcl : taux à 6 décimales, calcul en entiers, demi-centime vers le haut. Les 17 lignes sont un attendu : une ligne qui ne tombe pas juste garde le doute, la règle n'est jamais ajustée pour la faire passer.",
-        "fait": true,
-        "preuve": "tests/compta-lot-prets-differes-2.test.js, « autres lecteurs, tableau illisible : rien de prouvé » ; fonction pure sans réseau"
       }
     ],
-    "controle_en_ligne": "Après le passage du Journal LMNP 2025 avec journal-prets-6, lecture seule de base-journal-lmnp:2025 : 0 ligne avec « des frais peuvent être compris dans les intérêts différés » ; 17 lignes sans raison ; 3 avec seule la raison d'attestation ; mêmes écritures, comptes et montants que la version d'avant ; lignes à prouver − 17."
+    "controle_en_ligne": "Après le passage du Journal LMNP 2025 avec journal-prets-6, lecture seule de base-journal-lmnp:2025 : 0 ligne avec « des frais peuvent être compris dans les intérêts différés » ; 17 lignes sans raison ; 3 avec seule la raison d'attestation ; mêmes écritures, comptes et montants que la version d'avant ; lignes à prouver − 17.",
+    "pannes": {
+      "reponse_illisible": "tests/compta-lot-prets-differes-2.test.js, « autres lecteurs, tableau illisible : rien de prouvé » : tableau illisible = aucune date prouvée, doute gardé",
+      "service_sature": "sans objet : fonctions pures, aucun appel réseau",
+      "donnee_absente": "tests/compta-lot-prets-differes-2.test.js : en-tête, taux, titre ou montant absent = aucune date prouvée (« CA : en-tête de frais absent… », « LCL : taux de la liste fermée… »)"
+    },
+    "tests": "npm test complet : résultat ci-dessous au moment de l'envoi ; tests du lot 13/13 ; tests de prêts existants 265/265 ; tests/compta-lot51e.test.js 10/10 ; eslint sans erreur sur les fichiers du lot",
+    "retour_arriere": "git revert des commits du lot (fiche à part) ; le prochain passage du journal LMNP remet la raison « frais » (VERSION journal-prets-6 force le recalcul)"
   }
 }

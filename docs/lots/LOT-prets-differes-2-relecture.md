@@ -13,3 +13,8 @@ MOYEN :
 FAIBLE : déblocage daté du jour de l'échéance précédente non mis en doute (la formule tombe juste sur le nouveau restant) ; texte « restant de l'échéance d'avant » après un déblocage à préciser ; commentaire « deblocagesAvant » sans objet ; résultats des pannes recopiés.
 
 Vérifié : seule la condition de la raison change (x.varie && !x.sansFrais), lireEcheances n'ajoute que « details » ; VERSION journal-prets-6 ; 64/64 tests demandés et compta-lot51e 10/10 ; aucune valeur réelle dans le code ni les tests ; centimes entiers.
+
+Relecture complémentaire (agent a758a50c7f31c1b06) : Verdict : pro.
+Base : 45077372a52d8a496b94b5160b5fc09ae00664a6
+Relu : a96c0383a3ba796e89d63c1740b5554930b7395c
+Seuls des commentaires « // inventé » en fin de lignes de test et le retrait des entrées « Panne » des essais ; logique et assertions intactes ; 13/13 réussis.
