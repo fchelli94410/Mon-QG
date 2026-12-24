@@ -18,6 +18,7 @@ import { journalDe } from '../compta/faits/journal.js';
 import { VERSION_FORME_FEC, formeFec } from '../compta/preuves/forme-fec.js';
 import { lireGroupe } from './_compta_base.js';
 import { CLES as CLES_JOURNAL_LMNP } from './_compta_journal_lmnp.js';
+import { SOURCES_PRETS } from '../compta/preuves/journal-prets.js';
 
 const req = createRequire(import.meta.url);
 const COMMUNS = req('../config/journal-entites.json').journaux_communs;
@@ -51,10 +52,17 @@ export async function rangerFormeFec(an, entite, d = {}) {
  * que cette config numérote elle-même (comptes suivis, intermédiaires, carte) : leur libellé chez le cabinet peut désigner autre chose.
  * @param {any} [cfg] config/journal-entites.json › lmnp
  */
-export function cfgFormeLmnp(cfg = LMNP) {
+export function cfgFormeLmnp(cfg = LMNP, an = 0) {
   const c = structuredClone(cfg);
   c.journaux = { ...(c.journaux || {}) };
-  for (const [k, j] of /** @type {[string, any][]} */ ([['_passage', c.passage], ['_carte', c.journal_carte], ['_prets', c.journal_prets]])) if (j && j.code) c.journaux[k] = j;
+  for (const [k, j] of /** @type {[string, any][]} */ ([['_passage', c.passage], ['_carte', c.journal_carte], ['_prets', c.journal_prets], ['_intermediaires', c.journal_intermediaires]])) if (j && j.code) c.journaux[k] = j;
+  // lot lmnp-date-piece-1 : liste fermée des pièces sans date rangée (date conventionnelle = date d'écriture, dite) ; débuts exacts des sources
+  // écrites par journal-fin-annee.js (dotations l. 58, régularisations reprises 1648 et 418 l. 221), journal-lmnp.js (passage l. 195) et journal-prets.js
+  c.natures_pieces = [
+    { nature: 'interne', journal: null, debuts: [`dotation-${an}-`, 'regul-1648-', 'regul-418-'] },
+    { nature: 'interne', journal: c.passage && c.passage.code ? String(c.passage.code) : '?', debuts: ['passage-ouverture|', 'passage-cloture|'] },
+    { nature: 'echeancier', journal: c.journal_prets && c.journal_prets.code ? String(c.journal_prets.code) : '?', debuts: [...SOURCES_PRETS] }
+  ];
   const nums = [...Object.values(c.comptes || {}), ...Object.values(c.intermediaires || {}), ...(c.carte ? [c.carte] : [])].map(String);
   c.reprise = Object.fromEntries(nums.map((n) => [n, n]));
   return c;
@@ -100,7 +108,7 @@ async function rangerLmnp(an, d) {
   }
   const v = complet ? j.journal : null;
   const erreur = vals.every((x) => !x) ? 'journal-illisible' : !complet ? 'journal-incomplet' : !lisible(v) ? 'journal-illisible' : f.perdu || !avant ? 'fec-avant-illisible' : null;
-  const siren = d.siren !== undefined ? d.siren : PLAN_LMNP.siren || null, cfg = cfgFormeLmnp();
+  const siren = d.siren !== undefined ? d.siren : PLAN_LMNP.siren || null, cfg = cfgFormeLmnp(LMNP, an);
   const sources = { journal: objet(j) && typeof j.calcul === 'string' ? j.calcul : null, fec_avant: f.jeu ? f.jeu.cle : null, config_sha: sha([cfg, COMMUNS, siren]), version: VERSION_FORME_FEC, branche: VERSION_BRANCHE_LMNP };
   /** @type {any} */ let contenu = { sources, erreur };
   if (!erreur) {

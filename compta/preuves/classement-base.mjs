@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Robot « Classement », passage « depuis la base » (lot recalcul-base, 24/12/2026), lancé à la main seulement :
 //   node compta/preuves/classement-base.mjs --an=2025
-// Quand OneDrive n'est pas joignable (appli de secours) : reclasse les lignes déjà rangées, refait liens, liasse, taxe et journal LMNP
+// Quand OneDrive n'est pas joignable (appli de secours) : reclasse les lignes déjà rangées, refait liens, liasse, factures, taxe et journal LMNP
 // depuis la base. N'est PAS un passage complet : ni relevé, ni papier, ni FEC, ni liasse déposée relus ; il le dit et ne ferme pas
 // l'alerte du passage complet (run-name de compta-classement.yml). Journal PUBLIC : des comptes et des codes, aucun montant ni libellé.
 import { readFileSync } from 'node:fs';
@@ -53,7 +53,13 @@ export async function passageDepuisLaBase(an, d = {}) {
   bloquants += eb.bloquants;
   for (const t of eb.textes) dire(t);
   if (bb.erreur_jeu) { dire('taxe de séjour et journal LMNP : pas lancés'); return bloquants; }
-  const mt = messageTaxeTva(await appel(`op=taxefaits&base=1&an=${an}`, {}).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message })), sansChiffre);
+  // avant la taxe : la taxe de séjour et le journal visent le jeu de factures actif ; en cas d'échec, l'ancien jeu sert et la suite passe
+  const rf = await appel(`op=facturesbase&an=${an}`, {}).catch(() => ({ ok: false }));
+  if (!rf.ok) bloquants++;
+  for (const x of rf.sources || [{ source: 'factures', code: 'lecture-ratee' }]) dire(`${rf.ok ? '' : 'ÉCART '}factures relues depuis la base : ${x.source} ${x.code}${x.factures ? `, ${x.factures} facture(s)` : ''}${x.ecartees ? `, ${x.ecartees} sans texte sûr` : ''}`);
+  const rt = await appel(`op=taxefaits&base=1&an=${an}`, {}).catch((/** @type {any} */ e) => ({ ok: false, erreur: e.message })), mt = messageTaxeTva(rt, sansChiffre);
+  // taxe pas rangée = elle peut viser l'ancien jeu de factures : un journal refait maintenant perdrait des écritures ; celui en place reste
+  if (!rt || !rt.ok) { dire(mt.texte); dire('journal LMNP : pas refait, celui en place reste'); return bloquants + 1; }
   if (mt.ecart) bloquants++;
   dire(mt.texte);
   const ml = messageJournalLmnp(await journalConfirme(appel, an, d.attendre || ((ms) => new Promise((ok) => setTimeout(ok, ms))), dire));

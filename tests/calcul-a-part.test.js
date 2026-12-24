@@ -128,13 +128,13 @@ test('fin du robot : réponse illisible = attente puis nouvelle demande ; « dé
   const range = { ok: true, deja: true, ecritures: 7, a_prouver: 0, raisons: [], banque: { lignes: 7, ecritures: 7, comptes: 2, comptes_controles: 2 }, fec: null }, perdue = { ok: false, erreur: 'réponse illisible (502)' };
   const passer = async (/** @type {any[]} */ suite) => {
     /** @type {string[]} */ const ops = [], dits = [], attentes = [];
-    const n = await passageDepuisLaBase(2025, { cfg: { regles: [] }, code: 'c', dire: (t) => dits.push(t), attendre: async (ms) => { attentes.push(ms); }, appel: async (q) => { ops.push(q.slice(3).split('&')[0]); if (q === 'op=recalculbase') return bon; if (/^op=taxe/.test(q)) return { ok: true, couples: 1 }; const r = suite.shift(); if (r instanceof Error) throw r; return r; } });
+    const n = await passageDepuisLaBase(2025, { cfg: { regles: [] }, code: 'c', dire: (t) => dits.push(t), attendre: async (ms) => { attentes.push(ms); }, appel: async (q) => { ops.push(q.slice(3).split('&')[0]); if (q === 'op=recalculbase') return bon; if (/^op=(?:taxe|factures)/.test(q)) return { ok: true, couples: 1 }; const r = suite.shift(); if (r instanceof Error) throw r; return r; } });
     return { n, ops: ops.filter((x) => x === 'journallmnp').length, autres: ops.filter((x) => x !== 'journallmnp').length, attentes, texte: dits.join('\n') };
   };
   const direct = await passer([range]); assert.equal(direct.ops, 1); assert.deepEqual(direct.attentes, []);
   for (const raté of [perdue, new Error('fetch failed'), { ok: false, erreur: 'réponse illisible (504)' }]) {
     const r = await passer([raté, range]);
-    assert.equal(r.n, direct.n); assert.deepEqual(r.attentes, [30e3]); assert.equal(r.autres, 2); assert.match(r.texte, /réponse illisible, nouvelle demande dans 30 s[\s\S]*déjà rangé, 7 écritures/);
+    assert.equal(r.n, direct.n); assert.deepEqual(r.attentes, [30e3]); assert.equal(r.autres, 3); assert.match(r.texte, /réponse illisible, nouvelle demande dans 30 s[\s\S]*déjà rangé, 7 écritures/);
   }
   const rouge = await passer([perdue, perdue, perdue, range]);
   assert.equal(rouge.n, direct.n + 1); assert.deepEqual(rouge.attentes, [30e3, 60e3]); assert.equal(rouge.ops, 3); assert.match(rouge.texte, /ÉCART journal LMNP : lecture-ratee/);
