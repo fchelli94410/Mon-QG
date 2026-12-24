@@ -1,7 +1,7 @@
 Verdict : pro
 
 base : c93dd25ef6ee2b563288573fadb7aa5459b15c06
-relu : 132998f8c8bff8127d120b9888618b912d7dd7b4
+relu : 9fe58fe4af26cdd0b1a2bffa2ee217feffd52726
 (code relu par les deux premiers relecteurs : 560193debdeef63ffc9c8aead41217c7494e2a9f ; fusions avec la recette et main relues à part, plus bas)
 
 Rapport de l'agent a40f4d81e4ca91c57 (sonnet, lecture seule), recopié.
@@ -99,4 +99,36 @@ Rien n'a été modifié, commité ni poussé.
 
 Note de l'auteur : FAIBLE 2 fait dans ce commit (ligne du lot dans docs/PLAN-RECONSTRUCTION.md, section D, sans montant). FAIBLE 1 laissé : renommer un test le ferait compter comme retiré.
 
-Relu de la fiche de fin : 132998f8c8bff8127d120b9888618b912d7dd7b4 = commit des essais refaits sur la dernière fusion, qui ne change que docs/essais ; aucun code après abe617a5.
+## Fusion avec la recette (d453464b8c57f7219792fa1654c77bdf68157f98), conflits réglés à la main
+
+Rapport de l'agent ada620f6807f1c19e (sonnet, lecture seule), recopié.
+
+Verdict : pro
+
+Fusion d453464b : la résolution est correcte, rien n'est perdu des deux côtés.
+
+**GRAVE** : aucun. La résolution n'introduit aucune valeur déduite.
+
+**MOYEN** : aucun.
+
+**FAIBLE** :
+- `api/_compta_journal_lmnp.js:5` : le commentaire du format rangé liste `lettrage` mais pas `controles_immobilisations`. L'oubli existait déjà dans le parent 1.
+
+**Vérifications**
+- L'écart avec la fusion automatique se limite aux deux zones en conflit, dans les deux fichiers annoncés.
+- `VERSIONS` (ligne 68) a 16 entrées : la liste de la recette (avec `VERSION_LETTRAGE`) plus `VERSION_IMMOBILISATIONS`.
+- L'appel `finir()` (ligne 290) porte à la fois `controles_immobilisations: superieurs` et `lettrage`. Les deux sont rangés avec le journal, et `controles_immobilisations` alimente aussi les cases (ligne 307).
+- `lettrageLmnp` (ligne 283) reçoit `journal: j`, le journal final, et non `j0`. `restes` et `superieurs` partent aussi de `j`.
+- L'import du lettrage et le commentaire d'en-tête venant de la recette sont conservés.
+- `VERSION_BRANCHEMENT` reste à `journal-lmnp-base-28` (ligne 59), comme l'attend `compta-lotA77g1`. Le lot A77lg ne l'avait pas changé, et `VERSION_LETTRAGE` dans `VERSIONS` suffit à changer les sources.
+- Aucun test affaibli : dans `tests/compta-lotA77d.test.js:235`, le nombre de versions passe de 15 à 16 et les autres assertions sont identiques.
+
+**Tests** (les 5 fichiers demandés, `TZ=Europe/Paris`) : 118 réussis, 0 échec, 0 sauté.
+
+Ils ont tourné sur HEAD `9fe58fe4`, un commit après la fusion, qui ne change que `docs/essais/LOT-A77-b11.json`. Le code testé est donc celui de d453464b. Je n'ai pas vérifié le « 880 réussis » annoncé par ce commit.
+
+Je n'ai rien modifié, commité ni poussé dans le dépôt.
+
+Note de l'auteur : le champ controles_immobilisations et le code amortissements-superieurs ne sont pas encore dans config/forme-journaux.json (MOYEN de la 1re relecture de fusion) ; la liste est figée par une empreinte, son changement part dans un petit lot à part après le lot e1b.
+
+Relu de la fiche de fin : 9fe58fe4af26cdd0b1a2bffa2ee217feffd52726 = commit des essais refaits sur la dernière fusion, qui ne change que docs/essais ; aucun code après d453464b.
