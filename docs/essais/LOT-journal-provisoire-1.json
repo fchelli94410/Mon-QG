@@ -1,6 +1,6 @@
 {
  "lot": "journal-provisoire-1",
- "code": "3a65d7fccae4b10180b139088e2786bd8baf7612",
+ "code": "74b8c601b8d6b833e72b58f84a85f28760b8b1d9",
  "cas": [
   {
    "cas": "Exercice en cours, ouverture rangée, aucune ligne de banque classée (cas des deux sociétés aujourd'hui)",
@@ -20,7 +20,7 @@
   {
    "cas": "Exercice à juger (écrit dans la config, ou jour après sa limite)",
    "conforme": true,
-   "resultat": "tests/journal-provisoire.test.js, données inventées : refusé « exercice-a-juger » ; passage habituel inchangé (appels, ordre)."
+   "resultat": "tests/journal-provisoire.test.js, données inventées : refusé « exercice-a-juger » ; appels présents ou absents ici ; leur ordre est tenu par les tests d'avant (chelsy-c2-2b2-rangement, compta-fec-forme, ouverture-entite), tous réussis."
   },
   {
    "cas": "Exercice pas encore commencé",
@@ -65,7 +65,7 @@
   {
    "cas": "L'exercice devient à juger",
    "conforme": true,
-   "resultat": "tests/journal-provisoire.test.js, données inventées : journal définitif calculé à neuf, provisoire laissé tel quel."
+   "resultat": "tests/journal-provisoire.test.js, données inventées : provisoire rangé, puis jour après la limite : provisoire refusé, définitif calculé à neuf, provisoire laissé tel quel."
   },
   {
    "cas": "Pièces de l'exercice (grand livre, factures, dépôt à terme, notaire) pas encore rangées",
@@ -80,12 +80,12 @@
   {
    "cas": "Une écriture refusée par le calcul (déséquilibrée, compte illisible, hors exercice), même sans aucune ligne de banque classée",
    "conforme": true,
-   "resultat": "tests/journal-provisoire.test.js, données inventées : écriture refusée : rouge même sans ligne classée ; à-nouveau refusé : rien de rangé."
+   "resultat": "tests/journal-provisoire.test.js, données inventées : écriture refusée : rouge même sans ligne classée ; à-nouveau refusé (retiré du vrai calcul) : « a-nouveaux-differents », rien de rangé."
   },
   {
    "cas": "Écriture d'à-nouveaux différente de l'ouverture lue (ligne perdue ou en trop)",
    "conforme": true,
-   "resultat": "tests/journal-provisoire.test.js, données inventées : ligne perdue, en trop, tiers ou montant changé : « a-nouveaux-differents », rien de rangé."
+   "resultat": "tests/journal-provisoire.test.js, données inventées : ligne perdue, en trop, tiers ou montant changé : fonction de contrôle fausse à chaque fois ; ligne retirée du vrai calcul : « a-nouveaux-differents », rien de rangé."
   },
   {
    "cas": "Jour simulé qui rend l'exercice « en cours » alors qu'il est à juger au vrai jour",
