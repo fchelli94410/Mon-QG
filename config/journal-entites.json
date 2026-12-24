@@ -64,6 +64,8 @@
   },
   "entites": {
     "CHELSY": {
+      "_arretes": "Lot chelsy-arretes (24/12/2026) : solde du journal comparé au nouveau solde imprimé de chaque relevé arrêté dans l'exercice (même contrôle que FCI, lot FCI-B3-78a-2c ; C. com. art. L123-14 al. 1).",
+      "arretes": true,
       "journaux": {
         "chelsy-ca-courant": {
           "code": "BQ1",
