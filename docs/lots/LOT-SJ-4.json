@@ -1,0 +1,172 @@
+{
+  "lot": "SJ-4",
+  "objet": "Sans justificatif : « compter » refusé si le bénéficiaire, le coût final ou la livraison n'est pas établi",
+  "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+  "relecteur": "agents indépendants a4b738532590534b7 puis ac0ec51bd89d75dc1",
+  "verdict": "pro",
+  "graves": 0,
+  "refus": [],
+  "regles_comptables": [
+    "lmnp-sans-justificatif"
+  ],
+  "changements_methode": [
+    {
+      "id": "lmnp-sans-justificatif",
+      "raison": "deux achats remboursés et des virements à des personnes étaient encore validables sans papier",
+      "effet": "moins de dépenses validables ; aucun chiffre déjà compté ne change, aucune décision n'est encore enregistrée"
+    }
+  ],
+  "base": "dfd1ec94be9828f55976fed37f8280ed282957d3",
+  "relu": "cb2dbf29a2f23a7a55af257ec5c6ac06bea030fd",
+  "rapport": "docs/lots/LOT-SJ-4-relecture.md",
+  "rapport_sha256": "f85f6f4351269c9beb7f9b8e41ba2bfa245de0dbff79606713d0a05a1e582897",
+  "fin": {
+    "points": [
+      {
+        "demande": "Coordinateur, 24/12/2026 : ce lot passe avant « version rectifiée » ; le lien de l'écran n'est pas donné à Franck avant",
+        "fait": true,
+        "preuve": "Lot fini avant « version rectifiée » ; aucun lien donné à Franck : il le sera par le coordinateur après le contrôle en ligne"
+      },
+      {
+        "demande": "Coordinateur, 24/12/2026 : achat Amazon dont l'adresse de livraison n'est pas connue : seulement « Ne pas compter » ou « Plus tard »",
+        "fait": true,
+        "preuve": "Refus « livraison-inconnue » ; tests/sans-justificatif-5.test.js, essai « site de vente dont la livraison »"
+      },
+      {
+        "demande": "Coordinateur, 24/12/2026 : une dépense de location validée sans papier ne peut pas être un virement personnel ; même règle, sauf si la base prouve qui est payé et pour quoi",
+        "fait": true,
+        "preuve": "Refus « beneficiaire-inconnu » (virement, chèque, PayPal, service d'envoi d'argent, compte sans mode de paiement) ; seule exception : la règle de classement nomme le bénéficiaire et sa charge ; un papier relié sort la ligne de la liste ; essais « virement à une personne… », « syndic », « papier relié »"
+      },
+      {
+        "demande": "Coordinateur, 24/12/2026 : remboursement cherché chez le même marchand, avec un délai borné, pour ne pas marier deux montants par hasard",
+        "fait": true,
+        "preuve": "Refus « marchand-a-rembourse » : même marchand, même compte, 0 à 180 jours ; aucun montant marié à un autre ; essais « marchand qui a remboursé ensuite », « délai », « aucun montant marié par hasard »"
+      },
+      {
+        "demande": "Coordinateur, 24/12/2026 : cas réels, avis d'expert, puis code ; les boutons de l'écran ne changent pas",
+        "fait": true,
+        "preuve": "Cas réels et avis dans la fiche ; règle jugée « pro » par l'expert (docs/lots/LOT-SJ-4-regle.md) avant la relecture du code ; écran : trois phrases de raison de plus, aucun bouton changé"
+      }
+    ],
+    "cas": [
+      {
+        "cas": "Achat chez un marchand, crédit du même marchand et du même montant 92 jours après, même compte (code actuel : comptée)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse ; « ne pas compter » accepté"
+      },
+      {
+        "cas": "Achat remboursé en deux crédits du même marchand, 11 et 13 jours après (code actuel : comptée)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse"
+      },
+      {
+        "cas": "Achat remboursé en partie seulement par le même marchand (code actuel : comptée en entier)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse"
+      },
+      {
+        "cas": "Crédit plus grand que l'achat : deux achats du même marchand remboursés ensemble",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « marchand qui a remboursé ensuite : tard, en deux fois, en partie ou avec un autre achat : « compter » refusé » : passe ; attendu vu : « compter » refusé, marchand-a-rembourse"
+      },
+      {
+        "cas": "Crédits d'autres marchands dont la somme égale l'achat",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « aucun montant marié par hasard : autres marchands dont la somme égale l'achat, autre compte, crédit déjà apparié » : passe ; attendu vu : comptée : aucun montant marié par hasard"
+      },
+      {
+        "cas": "Crédit du même marchand sur un autre compte de banque, montant différent",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « aucun montant marié par hasard : autres marchands dont la somme égale l'achat, autre compte, crédit déjà apparié » : passe ; attendu vu : comptée : limite écrite"
+      },
+      {
+        "cas": "Crédit du même marchand à 180 jours juste, puis à 181 jours, puis la veille de l'achat",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « délai : 0 et 180 jours juste refusés ; 181 jours et la veille comptés » : passe ; attendu vu : refusée à 180 ; comptée à 181 et la veille"
+      },
+      {
+        "cas": "Libellés « CARTE X1 10/03 MARCHAND | … » et « CARTE X1 REMBT 20/03 MARCHAND | … » ; deux marchands différents passés par le même encaisseur",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « même marchand : reconnu sous d'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand » : passe ; attendu vu : même marchand reconnu ; encaisseur commun jamais pris pour un marchand"
+      },
+      {
+        "cas": "Libellé du crédit absent, ou sans aucun mot utile",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « même marchand : reconnu sous d'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand » : passe ; attendu vu : pas de marchand : comptée si rien d'autre ne l'arrête, jamais une exception"
+      },
+      {
+        "cas": "Achat Amazon sans aucun remboursement (code actuel : comptée)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « site de vente dont la livraison n'est pas lue : « compter » refusé même sans remboursement » : passe ; attendu vu : « compter » refusé, livraison-inconnue ; « ne pas compter » accepté"
+      },
+      {
+        "cas": "Virement instantané ou Wero à une personne, petit ou gros montant (code actuel : comptée)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu ; « ne pas compter » accepté"
+      },
+      {
+        "cas": "Chèque, prélèvement PayPal, service d'envoi d'argent par carte (code actuel : comptés)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu"
+      },
+      {
+        "cas": "Virement à une personne pris par une autre règle : libellé « Virement 123456 vers X », ou nom qui contient un mot d'une enseigne de bricolage",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu"
+      },
+      {
+        "cas": "« PAYPAL *MARCHAND » par carte",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « virement à une personne, chèque, service de paiement ou d'envoi d'argent : refusé quelle que soit la règle de classement » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu : la commande n'est pas lue"
+      },
+      {
+        "cas": "Commerçant nommé derrière un encaisseur, poste, hébergeur, prélèvement d'eau",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « commerçant nommé derrière un encaisseur, poste, hébergeur, eau : toujours comptés ; un mot entier seulement » : passe ; attendu vu : inchangés : toujours validables"
+      },
+      {
+        "cas": "Virement ou prélèvement du syndic, classé par la règle qui le nomme, logement à part privée ; autre logement choisi (code actuel : comptée)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « syndic nommé par sa règle : part privée quel que soit le logement choisi ; jamais « bénéficiaire inconnu » » : passe ; attendu vu : part-privee dès l'examen, quel que soit le logement choisi ; jamais beneficiaire-inconnu"
+      },
+      {
+        "cas": "Débit d'un compte dont le relevé ne garde pas le mode de paiement : libellé réduit à un nom (code actuel : comptée)",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « compte dont le relevé ne garde pas le mode de paiement : un nom seul ne prouve pas un achat » : passe ; attendu vu : « compter » refusé, beneficiaire-inconnu"
+      },
+      {
+        "cas": "Crédit du même marchand déjà apparié à un autre achat",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « aucun montant marié par hasard : autres marchands dont la somme égale l'achat, autre compte, crédit déjà apparié » : passe ; attendu vu : ne compte pas comme remboursement de celui-ci"
+      },
+      {
+        "cas": "Remboursement reçu par virement, nom du marchand après « DE: » ; crédit dont le classement est douteux",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « même marchand : reconnu sous d'autres mots de banque, après « DE: » et si le classement du crédit est douteux ; encaisseur commun, mot de banque ou libellé absent : pas un marchand » : passe ; attendu vu : même marchand reconnu : « compter » refusé, marchand-a-rembourse"
+      },
+      {
+        "cas": "Achat de septembre validé, sans crédit vu",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « fin d'exercice : réserve sur les 180 derniers jours ; avant, aucune » : passe ; attendu vu : comptée avec la réserve « remboursement après le 31/12 non vérifié »"
+      },
+      {
+        "cas": "Papier relié depuis à un virement ou à un achat Amazon",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « papier relié depuis : la pièce gagne, pour un virement comme pour un site de vente » : passe ; attendu vu : papier-retrouve : la pièce gagne, comme aujourd'hui"
+      },
+      {
+        "cas": "Aucune décision en base",
+        "fait": true,
+        "preuve": "tests/sans-justificatif-5.test.js, essai « sans décision : la dépense reste en attente ; seul l'examen dit le motif » : passe ; attendu vu : mêmes écritures et mêmes totaux qu'avant ; seuls les motifs de l'examen changent"
+      }
+    ],
+    "pannes": {
+      "reponse_illisible": "essai du bloc de réglages mal formé (tests/sans-justificatif-5.test.js et -2) : erreur nommée, pas de journal",
+      "service_sature": "sans objet : fonctions pures, aucun service appelé",
+      "donnee_absente": "libellé absent : refus existant « libelle-absent » ; crédit sans libellé : pas de marchand, contrôle au même montant sur 90 jours gardé"
+    },
+    "tests": "npm test complet le 24/12/2026 : 9 914 essais, 9 661 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste). Mots ajoutés à la liste de la fiche : pluriels de virement et de chèque, « mgp ». Libellés inventés d'essais existants précisés, aucune attente changée.",
+    "retour_arriere": "git revert du lot : aucune donnée en base changée, le journal se recalcule",
+    "controle_en_ligne": "après le recalcul du journal de location 2025, en lecture seule : nombre de refus par motif et par compte ; aucun Amazon, virement à une personne, chèque ou PayPal parmi les dépenses validables ; totaux du journal inchangés"
+  }
+}
