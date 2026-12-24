@@ -17,6 +17,53 @@ const CHOIX = lire('config/decisions-compta.json').choix, ENTITES = lire('config
 const SANS_TEST = ['correction-erreur-comptable', 'correction-erreur-fiscale', 'part-charges-tantiemes'];
 // choix découpés en parties (lot 51h-journal) : tout ce que chacun prouve, et les phrases sans code ou qui ne sont pas une règle de calcul. En retirer ou en déplacer une = relecture de ce fichier
 const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[], hors_regle: string[] }>} */ ({
+  'lmnp-somme-due-plateforme': {
+    essais: [
+      'un versement de fin décembre que rien ne paie est compté dans la somme due',
+      'un crédit de janvier ne rend pas le versement reçu au 31/12',
+      'l\'écart est le solde du 467 moins la somme lue sur les versements',
+      'le journal reçu par ce calcul n\'est pas modifié : aucune écriture',
+      'un versement daté de janvier suivant n\'entre pas dans la somme due',
+      'un versement introuvable dont le délai est fini rend la somme inconnue',
+      'un export sans versement de l\'exercice ne donne jamais zéro',
+      'une banque incomplète rend la somme inconnue pour chaque plateforme',
+      'un versement négatif ou nul rend la somme inconnue',
+      'sans versement en attente, la phrase affichée parle des versements imprimés',
+      'Booking reste inconnue même quand son jeu est lu'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-plateforme-recu-exploitant': {
+    essais: [
+      'le 467 de la plateforme est crédité et le 108 débité du montant du reçu',
+      'écriture à la date du reçu, pas à celle du versement imprimé',
+      'deux reçus du même montant le même jour : deux écritures acceptées par le journal',
+      'un centime d\'écart avec le versement imprimé : pas écrit',
+      'les lignes non reliées du relevé sont comptées et la famille est incomplète',
+      'présent en banque dans le délai : aucune écriture PayPal, même si un autre doute existe',
+      'relevé incomplet : écrit, jamais « reliée »',
+      'versement différent de la somme de ses lignes : écrit, « à prouver »',
+      'aucun compte de charge ni de produit dans l\'écriture',
+      'virement classé hors de la plateforme : le 467 n\'est crédité qu\'une fois'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
+  'lmnp-grand-livre': {
+    essais: [
+      'aucune ligne d\'une écriture ne manque au grand livre',
+      'les à-nouveaux passent avant l\'ouverture d\'un compte suivi du même jour',
+      'les lignes d\'un compte suivent la date avant le numéro',
+      'le même jour, les lignes suivent le numéro d\'écriture, quel que soit l\'ordre reçu',
+      'le solde est celui après la ligne, débit moins crédit',
+      'un centime de crédit en trop à la balance : grand livre refusé',
+      'la raison écrite au journal est rendue sur la ligne',
+      'le statut rendu est celui du journal : brouillon'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-journal-passage': {
     essais: [
       'chaque ligne de banque est écrite au 512 de son propre compte',
@@ -615,14 +662,16 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'admise seulement avec la facture rangée',
       'taux × commission hors taxe, au centime',
       'une facture ne justifie qu\'une ligne',
+      'écrite au journal, taux × total dû hors taxe de la facture, au centime',
+      'écrite seulement si la facture porte la mention d\'autoliquidation',
+      'débit du compte des commissions, aucune TVA déductible',
       'bureaux : statut écrit à part',
       'la liste des règles d\'autoliquidation est vide dans le réglage'
     ],
     sans_code: [
       'recettes de l\'année précédente au plus égales à 85 000 € et de l\'année à 93 500 €, dont autres services au plus 37 500 € et 41 250 € (année civile, hors taxe ; par prudence toutes les recettes du loueur sont additionnées, même exonérées), aucune option ;',
       'Un chiffre lu seulement dans les comptes du cabinet ne prouve rien.',
-      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).',
-      'non déductible, elle s\'ajoute à la charge.'
+      'En franchise ou en exonération : aucune TVA collectée (4457) ni déduite (4456).'
     ],
     hors_regle: []
   },
@@ -892,12 +941,26 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'paiement de la conciergerie déjà classé en charge : famille refusée',
       'deux factures pour le même mois : aucune écrite',
       'deux copies du même document notées différemment : la raison dit « notées différemment »',
-      'une écriture de facture n\'est jamais « prouvée »'
+      'détail imprimé absent ou illisible : la facture n\'est jamais reliée',
+      'lignes dont la somme n\'est pas le total de la facture : tout reste à prouver',
+      'mois imprimé différent du mois du fichier : tout reste à prouver',
+      'aucun mois imprimé et facture émise loin de la fin du mois nommé : tout reste à prouver',
+      'facture sans paiement unique en banque : jamais reliée',
+      'paiement suivi d\'un crédit du même montant (rendu) : tout reste à prouver',
+      'libellé voisin d\'un service, hors de la liste fermée : cette ligne reste à prouver',
+      'ménage et débours en une seule unité (débours isolé) : cette ligne reste à prouver',
+      'ménage et débours en un autre nombre d\'unités que la buanderie : cette ligne reste à prouver',
+      'achat imprimé sur la facture : au 622, à prouver pour son montant',
+      'autre mois ou autre année nommés sur une ligne : tout reste à prouver',
+      'autre bien nommé sur une ligne : tout reste à prouver',
+      'titres différents d\'une facture à l\'autre (autre client possible) : tout reste à prouver',
+      'somme reçue de la conciergerie : aucune facture reliée',
+      'dette d\'ouverture du même montant : paiement ambigu, tout reste à prouver'
     ],
     sans_code: [
-      'Tout au 622 est provisoire : ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées restent à sortir après lecture du détail.',
       'Au bilan, une facture non payée se présente en dettes fournisseurs (401) ; un autre reste créditeur du 467 se présente en 468.',
-      'Si le contenu de la facture est noté avoir, caution, travaux ou achat à immobiliser, ou si l\'absence de double compte ne peut pas être vérifiée, rien n\'est écrit et la facture est listée.'
+      'Si la pièce de la facture est notée avoir, caution, travaux ou achat à immobiliser, ou si l\'absence de double compte ne peut pas être vérifiée, rien n\'est écrit et la facture est listée.',
+      'Un avoir ou un remboursement postérieur à la clôture n\'est pas vu : à contrôler avant l\'arrêté des comptes, il diminuerait la charge.'
     ],
     hors_regle: [
       'Pour cette seule famille, cette règle l\'emporte sur « sans paiement trouvé : jamais écrite ».'

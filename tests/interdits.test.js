@@ -255,9 +255,10 @@ const FILET_PERMIS = [
   { fichier: 'public/sites.js', motif: /\{ method: corps \? 'POST' : 'GET',/, n: 1, source: 'réglages des sites (POST ou GET)' },
   { fichier: 'api/mcp.js', motif: /const \{ id, method, params = \{\} \} = msg;/, n: 1, source: 'méthode JSON-RPC du connecteur lue dans le message reçu, pas un verbe HTTP' },
   { fichier: 'public/lmnp-jeu.js', motif: /\{ method: methode, credentials: 'same-origin'/, n: 1, source: 'écran compta : methode = POST par défaut, PATCH pour une réponse au journal' },
+  { fichier: 'scripts/calcul-a-part.mjs', motif: /demander\(\{ demande: \{ method: req\.method, url: req\.url,/, n: 1, source: 'appli de secours : demande déjà reçue, passée telle quelle au programme de calcul du même serveur ; aucun appel HTTP' },
 ];
 test('SEC1 : second filet : aucune chaîne « send » isolée ; verbe HTTP en variable seulement aux cas nommés', () => {
-  assert.deepEqual(figer(FILET_PERMIS), ['api/_tri_boite.js × 1', 'api/mcp.js × 1', 'public/lmnp-jeu.js × 1', 'public/sites.js × 1']);
+  assert.deepEqual(figer(FILET_PERMIS), ['api/_tri_boite.js × 1', 'api/mcp.js × 1', 'public/lmnp-jeu.js × 1', 'public/sites.js × 1', 'scripts/calcul-a-part.mjs × 1']);
   assert.deepEqual(confronter(releve(tout, FILET), FILET_PERMIS), []);
 });
 

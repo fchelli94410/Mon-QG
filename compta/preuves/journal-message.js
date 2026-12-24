@@ -6,14 +6,18 @@ export const ARRETS = Object.freeze(['annee-illisible', 'banque-absente', 'banqu
   'journal-en-erreur', 'moteur-faux', 'decisions-illisibles', 'fec-en-erreur', 'comparaison-en-erreur', 'lecture-ratee', 'entrees-changees', 'ecriture-refusee', 'ecriture-ratee']);
 /** raisons du journal, de la fin d'année et de la comparaison : comptées, jamais bloquantes */
 export const RAISONS = Object.freeze(['liasse-absente', 'liasse-perimee', 'fin-annee-en-erreur', 'fin-annee-incomplete', 'fec-absent', 'fec-precedent-absent', 'fec-precedent-illisible',
+  // compta/preuves/affectation.js (lot A77t)
+  'affectation-a-prouver', 'affectation-sans-destination', 'affectation-sans-a-nouveaux',
   // compta/preuves/journal-plateformes.js
-  'plateformes-en-erreur', 'plateformes-refusees', 'plateformes-incompletes',
+  'plateformes-en-erreur', 'plateformes-refusees', 'plateformes-incompletes', 'plateformes-solde-different',
   // compta/preuves/journal-autre-profil.js
   'autre-profil-en-erreur', 'autre-profil-refusees', 'autre-profil-incompletes',
   // compta/preuves/journal-gerants.js
   'gerants-en-erreur', 'gerants-refusees', 'gerants-incompletes', 'gerants-solde-inattendu',
   // compta/preuves/journal-conciergerie.js
   'conciergerie-en-erreur', 'conciergerie-refusees', 'conciergerie-incompletes', 'conciergerie-solde-inattendu',
+  // compta/preuves/journal-tva-commissions.js
+  'tva-commissions-en-erreur', 'tva-commissions-refusees', 'tva-commissions-incompletes', 'tva-inattendue',
   // compta/preuves/journal-lmnp.js
   'aucune-ligne-de-banque', 'classement-non-fourni', 'moteur-faux', 'banque-non-controlee', 'releve-manquant-ou-en-double', 'solde-fourni-different-du-releve', 'lignes-illisibles', 'lignes-en-double', 'classement-en-trop',
   'classement-en-double', 'detail-de-carte-illisible', 'ecritures-refusees', 'attente-non-soldee', 'virements-non-soldes', 'carte-non-soldee', 'lignes-a-prouver', 'sans-justificatif', 'decisions-refusees', 'attente-incoherente', 'charges-incoherentes', 'echeances-de-pret-incompletes', 'capital-restant-du-different',
@@ -44,3 +48,8 @@ export function messageJournalLmnp(r) {
   if (!r || r.ok !== true) textes.push(`ÉCART journal LMNP : ${code}`);
   return { ecart: !r || r.ok !== true, textes };
 }
+
+/** Lot lmnp-fec-controle-2 : codes de op=journallmnp qui rangent quand même le journal avec ses écritures (api/_compta_journal_lmnp.js, fin de rangerJournalLmnp) */
+export const RANGE_AVEC_ECRITURES = Object.freeze(['moteur-faux', 'fec-en-erreur', 'comparaison-en-erreur']);
+/** le journal LMNP vient d'être rangé à ce passage (liste à permettre) : la forme du FEC peut être calculée @param {any} r réponse de op=journallmnp ou null */
+export const journalRange = (r) => !!r && typeof r === 'object' && !Array.isArray(r) && (r.ok === true || (r.ok === false && RANGE_AVEC_ECRITURES.includes(r.code)));

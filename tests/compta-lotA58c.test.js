@@ -132,5 +132,5 @@ test('A58c-12 : dotations : charge = dotation usuelle 0, écart = moins la reten
 
 test('A58c-13 : versions dans l\'empreinte des sources', async () => {
   const r = await finLmnpBase({ fx: null, an: AN, fec: FEC, lignes: [], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], pieces: [] });
-  for (const v of ['cessions-8', 'acquisitions-22', 'dotations-4', 'sorties-1']) assert.ok(r.sources.versions.includes(v), v);
+  for (const v of ['cessions-8', 'acquisitions-23', 'dotations-4', 'sorties-1']) assert.ok(r.sources.versions.includes(v), v);
 });

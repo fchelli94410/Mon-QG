@@ -41,6 +41,22 @@
         { "id": "autre", "lib": "Autre", "compte": null }
       ]
     },
+    "taxes_foncieres": {
+      "note": "Lot foncier-prouve-1 : biens dont l'avis de taxe foncière ne couvre que le local loué, loué ou proposé en meublé toute l'année ; déclaré à la main, par exercice, avec la source lue. Bien ou exercice absent = taxe foncière à prouver. Jamais repris d'une année sur l'autre.",
+      "par_exercice": {
+        "2025": {
+          "arles": {"source": "attestation d'achat du notaire et fiche du bien des impôts : un seul lot ; séjours loués en meublé du premier au dernier jour de 2025", "lu_le": "2026-12-24"},
+          "courbevoie": {"source": "appels du syndic : le local loué et sa cave, qui sert de réserve à la conciergerie du logement (consigne écrite à la conciergerie en 2025) ; séjours en meublé et factures de la conciergerie sur les douze mois de 2025", "lu_le": "2026-12-24"}
+        }
+      }
+    },
+    "abonnements": {
+      "_source": "Lot A26j-6 (étape 26) : abonnements mensuels dont chaque prélèvement est prouvé par sa facture (compta/preuves/abonnements.js). regles : règle du classement et vendeur imprimé sur la facture ; delai_jours : jours permis entre la facture et le prélèvement ; arrets : mots de la remarque de lecture qui disent autre chose que l'abonnement courant.",
+      "regles": [{ "regle": "orange", "vendeur": ["orange"] }],
+      "themes": ["internet", "telephone"],
+      "delai_jours": 45,
+      "arrets": ["achat", "achats", "appareil", "appareils", "terminal", "mise en service", "installation", "resiliation", "avoir", "avoirs", "remboursement", "solde anterieur", "impaye", "impayes", "report", "penalite", "penalites", "frais"]
+    },
     "comptes_pieces": {
       "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
       "plafond_consommable": 50000,
@@ -359,5 +375,9 @@
         ]
       }
     }
+  },
+  "libelles_pcg": {
+    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel.",
+    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes" }
   }
 }

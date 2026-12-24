@@ -7,6 +7,7 @@ const robots = (/** @type {string} */ noms) => new RegExp(`/\\.github/workflows/
 const TROIS = robots('intermediaires|journal|classement');
 const CLASSEMENT = robots('classement');
 const JOURNAL = robots('journal');
+const JOURNAL_CLASSEMENT = robots('journal|classement');
 const INTERMEDIAIRES = robots('intermediaires');
 const GARDE = robots('garde');
 const ARCHIVE = robots('archive');
@@ -28,11 +29,13 @@ export const ACCES_COMPTA = Object.freeze({
   nuitsfaits: INTERMEDIAIRES, paypalfaits: INTERMEDIAIRES,
   taxefaits: CLASSEMENT, // lot A-3a (21/12/2026) : jeu « taxe-tva » (taxe de séjour, TVA), robot « Classement » après basebanque
   recalculbase: CLASSEMENT, // lot recalcul-base (24/12/2026) : lignes déjà rangées reclassées, sans OneDrive (api/_compta_recalcul.js)
+  facturesbase: CLASSEMENT, // lot booking-relecture-2 : factures relues depuis leur texte en base, sans OneDrive, avant taxefaits
   journallmnp: CLASSEMENT, // lot A77d : journal LMNP et comparaison au FEC du cabinet, après basebanque
   ouverturelmnp: CLASSEMENT, // étape 66 : ouverture LMNP de l'année suivante, après journallmnp
-  formefec: JOURNAL, // étape 71 : forme du FEC d'une société, après journalentite
+  formefec: JOURNAL_CLASSEMENT, // étape 71 : forme du FEC d'une société, après journalentite ; lot lmnp-fec-controle-2 : celle de la LMNP, robot « Classement » après journallmnp
   ouvertureentite: JOURNAL, // lot ouverture-entites-2026-1 : ouverture d'une société de l'année suivante, après piecesentite
   charger: JOURNAL,
+  clejournal: JOURNAL, // lot memoire-journal-1 : clé du fichier que ce robot garde sur place (api/_compta_cle_journal.js)
   // lot 9.1 : garde compta (lecture seule, mesure) ; le garde n'ouvre aucune autre op
   gardecompta: GARDE,
   archive: ARCHIVE // lot 74a-archive : copies de sécurité des pièces, robot « Archive des pièces » ; ce robot n'ouvre aucune autre op

@@ -1,0 +1,46 @@
+{
+ "lot": "booking-relecture-1",
+ "code": "fab04d7cb0ed2ceb15aedfeef4b566c87826cd8c",
+ "cas": [
+  {
+   "cas": "Jeu de factures Booking rangé par booking-v1, OneDrive absent",
+   "conforme": true,
+   "resultat": "Les 7 vraies factures de 2025 lues par l'ancien code puis par le nouveau (hors dépôt) : 7 écritures dans les deux cas, identiques au centime, et égales à celles du vrai journal lu en base ; TVA non écrite avec l'ancien, « à relire »"
+  },
+  {
+   "cas": "Passage de booking-v1 à booking-v2 après la relecture",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-1.test.js, essai « relecture : clés des documents changées » : une écriture par facture ; les mêmes 7 vraies factures donnent les mêmes dates, comptes et montants, puis 7 écritures de TVA"
+  },
+  {
+   "cas": "Jeu d'une version jamais déclarée : version inconnue, absente, future, ou d'un autre lecteur",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-1.test.js, essai « version non déclarée, absente, future, d'un autre lecteur, ou jeu illisible » : neuf formes refusées"
+  },
+  {
+   "cas": "Lecteur Booking changé plus tard sans dire si les montants restent les mêmes, ou étiquette de montant changée sous une version déclarée",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-1.test.js, essai « anciennes versions déclarées : liste exacte » : liste et empreinte des étiquettes obligatoires figées ; empreinte calculée sur l'ancien code et sur le nouveau : la même"
+  },
+  {
+   "cas": "Jeu booking-v1 incomplet : mois absent ou facture à prouver, montant manquant",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-1.test.js, essai « ancien jeu incomplet » : facture sans total écartée, famille incomplète"
+  },
+  {
+   "cas": "Facture de conciergerie, export Airbnb ou Abritel d'une autre version",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-1.test.js, essai « anciennes versions déclarées » : seule la version courante pour les autres lecteurs de factures ; Airbnb et Abritel gardent leur seule version"
+  },
+  {
+   "cas": "Taxe de séjour calculée sur un autre jeu de factures que celui lu",
+   "conforme": true,
+   "resultat": "tests/compta-lot-booking-relecture-1.test.js, essai « versement payé en banque » : prouvé avec l'ancienne lecture, réserve de taxe rendue quand le jeu de taxe vise un autre jeu"
+  },
+  {
+   "cas": "Journal rangé avant ce lot, avec la famille refusée",
+   "conforme": true,
+   "resultat": "Versions journal-plateformes-5 et journal-tva-commissions-2 dans VERSIONS : l'écran compare cette liste ; relu dans api/_compta_journal_lmnp.js"
+  }
+ ]
+}

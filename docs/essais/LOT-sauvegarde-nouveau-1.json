@@ -1,0 +1,126 @@
+{
+ "lot": "sauvegarde-nouveau-1",
+ "code": "ac2e1a2b7248881c8c706ca1fbaafe1f1f1cf7a9",
+ "cas": [
+  {
+   "cas": "nuit ordinaire : environ 3 700 lignes changées sur 35 000",
+   "conforme": true,
+   "resultat": "essai « nuit ordinaire … trois nuits de suite » : 2 lignes relues, toutes les autres reprises, texte égal à une lecture entière"
+  },
+  {
+   "cas": "première nuit, état absent ou expiré, ou dernière lecture complète de plus de 8 jours (dimanches ratés)",
+   "conforme": true,
+   "resultat": "essai « première nuit, état trop ancien… » et « la date de la dernière lecture ENTIÈRE se transmet » : lecture entière, état neuf"
+  },
+  {
+   "cas": "ligne effacée de la base depuis la veille (verrou lâché, marque annulée)",
+   "conforme": true,
+   "resultat": "essai « nuit ordinaire » : la ligne effacée est absente"
+  },
+  {
+   "cas": "ligne ajoutée puis changée dans la même journée",
+   "conforme": true,
+   "resultat": "essai « nuit ordinaire » : écrite deux fois, une seule ligne, dernière valeur"
+  },
+  {
+   "cas": "ligne changée ou effacée pendant la copie",
+   "conforme": true,
+   "resultat": "essai « écritures pendant la lecture » : aucune ligne manquante, nuit suivante égale"
+  },
+  {
+   "cas": "ligne corrigée à la main en SQL sans changer « maj »",
+   "conforme": true,
+   "resultat": "essai « correction à la main sans changer la date » : vue la nuit même ; sans xmin, vue le dimanche avec un avertissement"
+  },
+  {
+   "cas": "« maj » plus ancienne que la marge d’une heure (ligne remise d’une copie, horloge en retard)",
+   "conforme": true,
+   "resultat": "essai « date qui recule, date ancienne sur une ligne neuve » : lecture entière, avec et sans xmin"
+  },
+  {
+   "cas": "« maj » dans le futur sur une ligne",
+   "conforme": true,
+   "resultat": "essai « date dans le futur » : la ligne changée ensuite est bien relue"
+  },
+  {
+   "cas": "ligne au nom de secret, écartée de la copie",
+   "conforme": true,
+   "resultat": "essai « secrets » : absente de la copie, aucune valeur dans l’état, contrôle réussi"
+  },
+  {
+   "cas": "texte à secret probable dans une ligne inchangée",
+   "conforme": true,
+   "resultat": "essai « secrets » : cases égales à celles d’une lecture entière, sans relire la ligne"
+  },
+  {
+   "cas": "règles de masquage changées dans le code",
+   "conforme": true,
+   "resultat": "essai « première nuit… règles changées » : état ignoré, lecture entière"
+  },
+  {
+   "cas": "clé dont le texte est lui-même masqué",
+   "conforme": true,
+   "resultat": "essai « secrets » : ligne « note:… » à clé masquée reprise par sa clé brute, une seule fois, sans lecture entière"
+  },
+  {
+   "cas": "aucune ligne changée depuis la veille",
+   "conforme": true,
+   "resultat": "essai « aucune ligne changée » : page vide acceptée"
+  },
+  {
+   "cas": "ligne connue effacée entre la liste et les pages",
+   "conforme": true,
+   "resultat": "essai « écritures pendant la lecture » : ligne reprise, pas de trou"
+  },
+  {
+   "cas": "clé nouvelle effacée entre la liste et les pages",
+   "conforme": true,
+   "resultat": "essai « écritures pendant la lecture » : liste relue, clé absente acceptée"
+  },
+  {
+   "cas": "réglages privés copiés tels quels",
+   "conforme": true,
+   "resultat": "essai « nuit relancée… ; un réglage privé relu passe par l’état sans changer » : texte exact, repris deux nuits"
+  },
+  {
+   "cas": "pièce jointe fabriquée depuis une copie du dépôt, d’une autre branche, ou abîmée",
+   "conforme": true,
+   "resultat": "essai « pièce jointe » et « première nuit… abîmée ou fabriquée » : ignorée ou refusée"
+  },
+  {
+   "cas": "clé de la base changée chez Supabase",
+   "conforme": true,
+   "resultat": "essai « première nuit… autre clé » : état illisible, lecture entière"
+  },
+  {
+   "cas": "restauration ratée ou secret trouvé",
+   "conforme": true,
+   "resultat": "essai « robot : le programme lancé en vrai » : pas joué sur GitHub, seulement la condition d’envoi de l’état lue dans le robot (restauration, contrôle, copie envoyée)"
+  },
+  {
+   "cas": "dimanche, export ou allègement",
+   "conforme": true,
+   "resultat": "essai « dimanche, export » : lecture entière, toutes les lignes comparées et égales"
+  },
+  {
+   "cas": "passage à la main par l’ancienne voie (mon-qg)",
+   "conforme": true,
+   "resultat": "essai « robot : la boucle de copie » : sans ETAT, la boucle d’avant, programme jamais appelé"
+  },
+  {
+   "cas": "ancien relais encore en ligne, qui ne connaît pas « cles »",
+   "conforme": true,
+   "resultat": "essai « dimanche… ancien relais » : lecture entière, copie égale, pas d’état"
+  },
+  {
+   "cas": "différences lues puis lecture complète la même nuit",
+   "conforme": true,
+   "resultat": "nuit prévue : calcul, pas un essai : deux listes de 2 Mo, 4 et 31 Mo mesurés à part, donc 39 pour 42 prévus dans config/transfert.json"
+  },
+  {
+   "cas": "nuit relancée (essai 2)",
+   "conforme": true,
+   "resultat": "essai « nuit relancée : le même état repris deux fois » : même copie, sans lecture entière"
+  }
+ ]
+}

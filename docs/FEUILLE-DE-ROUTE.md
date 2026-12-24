@@ -45,7 +45,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand (nouveau critère, 22/12/2026, décidé par le coordinateur et le fil des scans, pas par Franck) : chaque pièce notée 2025 au montant non vérifié sur le texte du fichier a date + montant + fournisseur, retrouvés par un lecteur gratuit, OU reste « à prouver » avec sa raison ; reliée à la banque, ou raison de ne pas l'être.
 15. ✅ Classer les 52 autres par règle fixe écrite (config/classement.json). Prévu : 22/12. Réel : 22/12
    - Fini quand : 52/52 = reliée à une ligne de banque au centime, OU « à prouver » avec la raison ; test bloquant « 0 ligne classée hors règle » créé ici ; 51 le reprend et ajoute le tableau règle ↔ test.
-55. 🔶 Taxe de séjour (après 12) : collectée par la plateforme ou par Franck, jamais un loyer. Prévu : 22/12.
+55. ✅ Taxe de séjour (après 12) : collectée par la plateforme ou par Franck, jamais un loyer. Prévu : 22/12. Réel : 24/12.
    - Fini quand : pour chaque bien × plateforme, « collectée par la plateforme » (lu sur le relevé de la plateforme) ou « collectée par Franck » (montant + reversement en banque) ; test « 0 taxe de séjour dans le 706 ».
 56. 🔶 TVA LMNP (après 16) : location meublée exonérée sauf para-hôtellerie (CGI art. 261 D 4°). Prévu : 22/12.
    - Fini quand : chaque bien a un statut TVA écrit en config avec sa source ; test « 0 compte 445 en LMNP sauf bien assujetti prouvé ».
@@ -204,11 +204,11 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
 50. ⬜ Robot de nuit : relit seulement le nouveau, refait les calculs, compteur à jour. Prévu : 05/01/2027.
    - Fini quand : 7 passages réussis de suite, compteur ≥ la veille, 0 erreur dans les journaux, durée de chaque passage ≤ budget en minutes écrit en config, lue dans le journal du robot, et l'alerte de contrôle (panne injectée) reçue en moins de 24 h.
    - À prévoir (état des lieux du 22/12, C6 et F15, sans fil) : compteur « 30 nuits sans alerte » bloqué à 0. Il compte de vieilles tâches (« RIB à changer ») et un contrôle de l'ancien registre qui échoue chaque nuit. Fini quand : ces deux causes sont sorties du compte par une règle écrite et testée, une nuit sans panne le fait monter de 1, une panne injectée le remet à 0.
-51. ⬜ Tests bloquants : 2025 refait = compteur gelé ; un test par règle ; « 0 ligne classée hors règle » (créé en 15, repris ici). Prévu : 29/12.
+51. ✅ Tests bloquants : 2025 refait = compteur gelé ; un test par règle ; « 0 ligne classée hors règle » (créé en 15, repris ici). Prévu : 29/12. Réel : 24/12.
    - Fini quand : la recette refuse toute baisse du compteur ; tableau règle ↔ test sans trou.
 71. ⬜ FEC conforme (LPF art. A47 A-1) pour LMNP, FCI et Chelsy : 2025 prévu le 05/01/2027 ; 2026 prévu le 31/03/2027, après 44, 45b et 46.
    - Fini quand : contrôle des 18 colonnes, ordre chronologique, numérotation continue, équilibre par écriture et par journal ; 0 erreur.
-52. ⬜ Sécurité : aucun montant, relevé, nom ou numéro de compte dans le dépôt public ; banques et impôts en lecture seule. Prévu : 23/12 (scan), reste le 29/12. Reste ouverte jusqu'au passage en dépôt privé, choisi par Franck le 22/12.
+52. ⬜ Sécurité : aucun montant, relevé, nom ou numéro de compte dans le dépôt public ; banques et impôts en lecture seule. Prévu : 23/12 (scan) ; le reste en TOUT DERNIER, quand l'application est finie (décision de Franck du 24/12 : « rien qui ralentisse », « dernier point »). Ne rien préparer d'ici là. Reste ouverte jusque-là.
    - Fini quand : contrôle automatique en recette vert ; scan de tout l'historique git = 0 donnée réelle en clair, ou dépôt privé (accord de Franck) ; remède écrit avant le scan (dépôt privé ou historique réécrit, puis secrets changés ; accord de Franck demandé une seule fois, sous forme de choix) ; contrôle RLS Supabase à 0 erreur ; secret des empreintes sauvegardé.
 72. ✅ (partie de 52) Fichiers config sans montants ni noms (config/fci.json et autres ; règle 25 de REFERENCE, signalé par le fil FCI le 21/12). Prévu : 29/12. Réel : 23/12.
    - Fini quand : 0 montant et 0 nom de personne dans config/ du dépôt, contrôlé par un test bloquant ; les valeurs déplacées en base.

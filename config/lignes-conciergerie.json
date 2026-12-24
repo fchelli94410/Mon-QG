@@ -1,0 +1,18 @@
+{
+  "_source": "Lot A26j-5 (étape 26) : ce que le lecteur du détail des factures mensuelles de conciergerie accepte (compta/preuves/lignes-conciergerie.js), par lecteur de config/intermediaires.json. Relevé sur les deux mises en page des factures gardées en base. services : liste FERMÉE, comparée en entier, des prestations courantes reliées au compte d'honoraires ; toute autre ligne (achat, travaux, inconnue) reste à prouver. au_forfait : service cru seulement s'il est facturé en plusieurs unités au même prix, autant que la ligne citée quand elle est sur la facture (un débours isolé reste à prouver). achats : titres sous lesquels aucune ligne n'est un service. emission : jours permis entre la fin du mois nommé et la date de la facture quand aucun mois n'est imprimé. Règle : config/decisions-compta.json › lmnp-facture-conciergerie-mensuelle.",
+  "mois": ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"],
+  "cleerz": {
+    "entete": "services base montant total ht tva total ttc",
+    "fin": "^details tva",
+    "titre": "^facture de prestation ([a-z]+) ([0-9]+)(?: (.*))?$",
+    "services": ["prestations de conciergerie", "menage et debours", "gestion de la buanderie et approvisionnement menage", "livraison de consommables"],
+    "au_forfait": { "menage et debours": "gestion de la buanderie et approvisionnement menage" },
+    "sections": ["conciergerie", "menage", "detail menage", "detail consommables"],
+    "achats": ["achat entretien"],
+    "references": ["reference presta conciergerie", "reference menage debours", "reference gestion buanderie appro menage", "reference livraison consommables"],
+    "bas_de_page": ["^(?:page )?[0-9]+ [0-9]+$", "^genere par$", "au capital social de .* siren "],
+    "sous_total": "^sous total ",
+    "taux": [20, 10],
+    "emission": { "avant": 3, "apres": 10 }
+  }
+}

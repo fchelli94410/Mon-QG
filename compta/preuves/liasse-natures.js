@@ -189,9 +189,9 @@ function raisonImpots(t) {
 /**
  * Raisons complétées par ce que d'autres calculs ont déjà établi. Aucun montant de case, statut ni ordre ne change ; un calcul absent, en
  * erreur ou de forme inattendue n'ajoute rien.
- * @param {any[]} cases @param {{ fin: any, limite: any, fec: any[], an: number, journauxOuverture: string[], regles: any }} e @returns {any[]}
+ * @param {any[]} cases @param {{ fin: any, limite: any, courus?: any, fec: any[], an: number, journauxOuverture: string[], regles: any }} e @returns {any[]}
  */
-export function completerRaisons(cases, { fin, limite, fec, an, journauxOuverture, regles }) {
+export function completerRaisons(cases, { fin, limite, courus, fec, an, journauxOuverture, regles }) {
   const F = fin || {}, out = cases.map((x) => ({ ...x }));
   const cas = (/** @type {string} */ f, /** @type {string} */ k) => out.find((x) => x.formulaire === f && x.case === k && x.statut !== 'prouvee' && Array.isArray(x.causes) && x.causes.length);
   const tete = (/** @type {any} */ x) => /^prouvé à ce jour/.test(String((x.causes[0] || {}).cause)); // écrite par raisonsDesCases, avec le nombre des raisons listées : un ajout ne change pas ce nombre
@@ -234,6 +234,7 @@ export function completerRaisons(cases, { fin, limite, fec, an, journauxOuvertur
     if (ts.length) ajouter(x, `${ts.join(' ; ')} ; calcul provisoire : d’autres dettes peuvent manquer`, () => true);
   });
   sur(() => ajouter(cas('2033-B', '244'), raisonImpots(F.impots)));
+  sur(() => ajouter(cas('2033-B', '294'), raisonCourus(courus), 'fin'));
   sur(() => {
     const l = calcul(limite); if (!l || !Array.isArray(l.cases)) return;
     for (const c of l.cases) if (n(c.ecart) && c.ecart !== 0 && n(c.selon_texte) && n(c.depose)) {
@@ -244,5 +245,19 @@ export function completerRaisons(cases, { fin, limite, fec, an, journauxOuvertur
   return out;
 }
 
-/** la liasse assemblée, avec ses calculs déjà faits (fin_lmnp, limite_39c), avant son rangement en base @param {any} l @param {{ fec: any[], an: number, journauxOuverture: string[], regles: any }} e */
-export const completerLiasse = (l, e) => Object.assign(l, { cases: completerRaisons(l.cases, { ...e, fin: l.fin_lmnp, limite: l.limite_39c }) });
+/** lot A26j-9 : mots internes d'une raison, liste fermée de formes [forme, remplacement] ; le reste reste mot pour mot */
+const INTERNES = /** @type {[RegExp, string][]} */ ([[/\blot [A-Z]+-?\w+ \(\d\d\/\d\d\/\d{4}\) : /g, ''], [/ \((?:détail hors dépôt : |étape \d+, |compta\/)[^()\s]+\.(?:md|json)\)/g, ''],
+  [/ \(config quotesParts › [\w-]+\)/g, ''], [/\(config quotesParts › [\w-]+ : /g, '(']]);
+export const enClair = (/** @type {string} */ t) => INTERNES.reduce((s, [forme, par]) => s.replace(forme, par), t);
+const clair = (/** @type {any} */ x) => (Array.isArray(x.causes) && x.causes.some((/** @type {any} */ c) => c && typeof c.cause === 'string' && enClair(c.cause) !== c.cause)
+  ? { ...x, causes: x.causes.map((/** @type {any} */ c) => (c && typeof c.cause === 'string' ? { ...c, cause: enClair(c.cause) } : c)) } : x);
+
+/** lot A26j-9 : intérêts courus à la clôture (interets-courus.js), dits en 294, jamais ajoutés ; null = rien de sûr à dire @param {any} c */
+function raisonCourus(c) {
+  if (!c || c.erreur || !n(c.total_lu) || !n(c.fec) || !n(c.ecart) || !Array.isArray(c.manquants) || (c.ecart === 0 && c.complet === true)) return null;
+  const incomplet = c.complet === true ? '' : ` ; total incomplet${c.ecart === 0 ? ', égalité provisoire' : ''}${c.manquants.length ? `, à prouver aussi : ${c.manquants.join(', ')}` : ''}`;
+  return `intérêts courus au 31 décembre : ${euros(c.total_lu)} € calculés au prorata des jours et de la part du bien d’après les tableaux de prêt, ${euros(c.fec)} € au cabinet (comptes 1648 et 1688)${incomplet} ; ni prouvés ni ajoutés au montant de cette case ; l’effet sur l’année demande aussi les intérêts courus de l’an dernier`;
+}
+
+/** la liasse assemblée, avec ses calculs déjà faits (fin_lmnp, limite_39c, interets_courus), avant son rangement en base @param {any} l @param {{ fec: any[], an: number, journauxOuverture: string[], regles: any }} e */
+export const completerLiasse = (l, e) => Object.assign(l, { cases: completerRaisons(l.cases, { ...e, fin: l.fin_lmnp, limite: l.limite_39c, courus: l.interets_courus }).map(clair) });

@@ -10,6 +10,9 @@ const req = createRequire(import.meta.url), LMNP = req('../config/journal-entite
 const M = 'baltard-montevrain', D = 'poulet-le-havre', REC = CFG.gerants[M].recapitulatif, K = LMNP.intermediaires[M], [PARKING, NU] = REC.lots_hors_lmnp;
 const p2 = (k) => String(k).padStart(2, '0'), mois = (k) => `${AN}-${p2(k)}`, entete = { version_code: VERSION_GERANT, hors_section: 0, sans_sens: 0, hors_colonne: 0 };
 const ligne = (fait, classe, m, libelle, periode, x = {}) => ({ fait, bien: 'montevrain', classe, sens: m < 0 ? 'debit' : 'credit', montant: Math.abs(m), libelle, date: null, periode, controlee: true, ...x });
+/** lot A77cg : vraies clés de faits et document du jeu, comme en base */
+const RANGS = new Map(), cleDe = (fait, s) => { if (!RANGS.has(fait)) RANGS.set(fait, RANGS.size); return `fait:gerant:${s.repeat(64)}:o${RANGS.get(fait)}:${VERSION_GERANT}`; };
+const range = (v, s) => (v && Array.isArray(v.lignes) ? { docs: [{ id: `DOC-${s}`, doc: `doc:${s.repeat(64)}:${VERSION_GERANT}` }], ...v, lignes: v.lignes.map((l) => (l && typeof l.fait === 'string' ? { ...l, fait: cleDe(l.fait, s) } : l)) } : v);
 const LOYER = 60000, HON = -4200, TVA = -840, ASS = -1380, NET = LOYER + HON + TVA + ASS, DEBUT = 41000; // inventé
 const AUTRE = (k) => 70000 + k; // inventé
 /** compte rendu d'un mois ; o : loyer, memoire (lignes [montant, libellé]), honoraires, tva, assurance, libelle, plus (dépenses en plus), verse (virement imprimé), debut */
@@ -30,10 +33,10 @@ function calcul(par = {}, x = {}) {
     banque.push({ compte: 'BRED', releve: 'r', rang: k, montant: total, date: `${mois(k)}-16`, libelle: 'VIR IMMO BALTARD' });
   }
   const b = { lot: { ...entete, a_prouver: [], lignes }, recap: { ...entete, a_prouver: [], lignes: recap }, classement: cl, banque }; if (x.changer) x.changer(b);
-  const r = ecrituresGerants({ an: AN, comptes: LMNP.intermediaires, exploitant: LMNP.exploitant, biensConnus: [{ id: 'montevrain', nom: 'Montévrain', type: 'bien' }], biensQuotePart: x.quotePart || [], jeux: { [D]: null, [M]: { cle: 'jM', valeur: b.lot }, [REC.jeu]: b.recap && { cle: 'jR', valeur: b.recap } }, od: [], classement: b.classement, banque: b.banque, lignesAvecPiece: [], ouvertures: [] });
+  const r = ecrituresGerants({ an: AN, comptes: LMNP.intermediaires, exploitant: LMNP.exploitant, biensConnus: [{ id: 'montevrain', nom: 'Montévrain', type: 'bien' }], biensQuotePart: x.quotePart || [], jeux: { [D]: null, [M]: { cle: 'jM', valeur: range(b.lot, 'a') }, [REC.jeu]: b.recap && { cle: 'jR', valeur: range(b.recap, 'b') } }, od: [], classement: b.classement, banque: b.banque, lignesAvecPiece: [], ouvertures: [] });
   assert.equal(r.erreur, undefined);
-  const de = (fait) => r.od.find((o) => o.source === `gerant|${AN}|${fait}`), statut = (fait) => { const o = de(fait); assert.ok(o, fait); for (const l of o.lignes) assert.equal(l.statut, o.statut); return o.statut; };
-  return { r, de, statut, raison: (fait) => de(fait).lignes[0].raison, relies: r.od.filter((o) => o.statut === 'reliee' && o.source.startsWith('gerant|')).map((o) => o.source.split('|')[2]) };
+  const de = (fait) => r.od.find((o) => o.source === `gerant|${AN}|${cleDe(fait, 'a')}`), statut = (fait) => { const o = de(fait); assert.ok(o, fait); for (const l of o.lignes) assert.equal(l.statut, o.statut); return o.statut; };
+  return { r, de, statut, raison: (fait) => de(fait).lignes[0].raison, relies: r.od.filter((o) => o.statut === 'reliee' && o.source.startsWith('gerant|')).map((o) => [...RANGS.keys()].find((f) => cleDe(f, 'a') === o.source.split('|')[2])) };
 }
 const TOUTES = (k) => [`l${k}`, `h${k}`, `t${k}`, `a${k}`];
 /** les quatre lignes de ces mois sont à prouver, celles des autres mois reliées */
@@ -146,7 +149,7 @@ test('honoraires d\'une autre année, à deux chiffres, ou sans année sûre : �
 
 test('copropriété et déclaration de revenus fonciers : réserve propre gardée ; ligne écartée : les autres reliées', () => {
   const c = calcul({ 4: { plus: [[-7000, 'Appel de fonds Avril 31'], [-5000, 'Honoraires revenus fonciers 30'], [-3000, 'Facture zinc']] } }); saufMois(c, []); // inventé
-  assert.match(c.raison('e4-0'), /^fonds de travaux/); assert.match(c.raison('e4-1'), /^déclaration d'un autre régime/); assert.equal(c.de('e4-2'), undefined); assert.ok(c.r.ecartees.some((x) => x.source === 'e4-2'));
+  assert.match(c.raison('e4-0'), /^fonds de travaux/); assert.match(c.raison('e4-1'), /^déclaration d'un autre régime/); assert.equal(c.de('e4-2'), undefined); assert.ok(c.r.ecartees.some((x) => x.source === cleDe('e4-2', 'a')));
 });
 
 test('solde du 467, montants et nombre d\'écritures inchangés par le statut ; banque dans un autre ordre : même résultat', () => {

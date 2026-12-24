@@ -1,9 +1,9 @@
 {
  "_note": "Limites gratuites et plafonds des robots, en Mo (1 Mo = un million d'octets), lus par scripts/garde-fou.mjs. Un plafond se change ici, jamais dans le code.",
  "supabase": {
-  "_note": "5 Go par cycle, base, fonctions et reste réunis (supabase.com/docs/guides/platform/manage-your-usage/egress, lu le 23/12/2026). Mesuré dans les journaux du 21 au 23/12/2026 : nuit 31, complète 88 à 101.",
+  "_note": "5 Go par cycle, base, fonctions et reste réunis (supabase.com/docs/guides/platform/manage-your-usage/egress, lu le 23/12/2026). Mesuré dans les journaux du 21 au 23/12/2026 : nuit 31, complète 88 à 101. Nuit 42 = pire cas : différences, puis lecture entière.",
   "limite_mo": 5000,
   "premier_jour_du_cycle": 11,
-  "sauvegarde": { "nuit_mo": 34, "complete_mo": 110, "jour_mo": 145, "cycle_mo": 1800 }
+  "sauvegarde": { "nuit_mo": 42, "complete_mo": 110, "jour_mo": 155, "cycle_mo": 1800 }
  }
 }

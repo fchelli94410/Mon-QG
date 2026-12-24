@@ -5,8 +5,11 @@
 //  - virement et récapitulatif rapprochés au centime, un pour un, dans la fenêtre du mois ; sinon rien d'écrit, mois dit dans « restes ».
 // Fonctions pures, centimes.
 import { VERSION_GERANT } from '../faits/gerant.js';
+import { DOCUMENT_INCONNU, causesDe } from './causes.js';
 import { finDeMois } from './journal-plateformes.js';
+import { pieceDite, placeDuFait } from './piece-ecriture.js';
 
+const PART = 'part des lots hors location meublée, lue sur le récapitulatif du gérant';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const signe = (/** @type {any} */ l) => (l.sens === 'credit' ? l.montant : -l.montant);
 const somme = (/** @type {any[]} */ l) => l.reduce((s, x) => s + signe(x), 0);
@@ -35,13 +38,13 @@ function lireMois(periode, ls, r, douteux, fins) {
   const raison = douteux.has(periode) || !ls.every((l) => l.controlee) ? 'récapitulatif à prouver' : !lisibles ? 'montant ou sens non lu' : totaux.length + lots.length !== ls.length ? 'ligne de nature inconnue' : total === null ? 'total viré absent ou en double'
     : lot === null ? 'ligne du lot loué meublé absente ou en double' : new Set(nus).size !== nus.length || nus.some((/** @type {string | null} */ x) => x !== r.lot && !r.lots_hors_lmnp.includes(String(x))) ? 'lot inconnu, en double ou numéro non lu' : somme(lots) !== total ? 'total différent de la somme des lots'
       : !fins.has(periode) ? 'compte rendu du lot absent pour ce mois' : fins.get(periode) !== lot ? 'ligne du lot différente du solde de fin de son compte rendu' : null;
-  return { periode, total, lot, raison };
+  return { periode, total, lot, raison, ligne: totaux.length === 1 ? totaux[0] : null };
 }
 
 /**
  * @param {{ an: number, id: string, recapitulatif: { lot: string, lots_hors_lmnp: string[], delai_jours: number }, jeu: { cle: string, valeur: any } | null, compte: string, exploitant: string, journal: string, journalLib: string, virements: any[], douteux: any[],
- *   fins: Map<string, number>, imprimes: any[] }} e
- *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; douteux : lignes du gérant pas encore classées, candidates mais jamais rapprochées ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot
+ *   fins: Map<string, number>, imprimes: any[], bien: string, textes?: Record<string, any> | null }} e
+ *   virements : lignes de banque classées au gérant, acomptes du propriétaire retirés ; douteux : lignes du gérant pas encore classées, candidates mais jamais rapprochées ; fins : solde de fin imprimé du lot par mois ; imprimes : virements imprimés sur les comptes rendus du lot ; bien : son nom ; textes : texte gardé par empreinte du PDF
  * @returns {{ od: any[], resume: any, montant: number, complet: boolean, payes: { periode: string, lot: number, virement: any }[] }} payes : mois rapprochés d'un virement unique (lot A26j-4) ; montant : part sortie du 467 ; complet : 12 mois rapprochés, chaîne des papiers égale
  */
 export function partsAutresLots(e) {
@@ -51,7 +54,7 @@ export function partsAutresLots(e) {
   const v = /** @type {any} */ (e.jeu).valeur, douteux = new Set(v.a_prouver.map((/** @type {any} */ x) => x.periode));
   /** @type {Map<string, any[]>} */ const parMois = new Map();
   for (const l of v.lignes) parMois.set(String(l.periode), [...(parMois.get(String(l.periode)) || []), l]);
-  const mois = [...parMois].sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, ls]) => (MOIS.test(p) && p.startsWith(`${e.an}-`) ? lireMois(p, ls, r, douteux, e.fins) : { periode: p, total: null, lot: null, raison: 'mois non lu ou hors de l\'exercice' }));
+  const mois = [...parMois].sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, ls]) => (MOIS.test(p) && p.startsWith(`${e.an}-`) ? lireMois(p, ls, r, douteux, e.fins) : { periode: p, total: null, lot: null, raison: 'mois non lu ou hors de l\'exercice', ligne: null }));
   resume.recapitulatifs = mois.length;
   const convient = (/** @type {any} */ m, /** @type {any} */ u) => m.total !== null && u.montant === m.total && u.date >= `${m.periode}-01` && u.date <= plusJours(String(finDeMois(m.periode)), r.delai_jours);
   /** @type {any[]} */ const od = [];
@@ -62,8 +65,9 @@ export function partsAutresLots(e) {
     m.virement = u; resume.rapproches += 1;
     const part = /** @type {number} */ (m.total) - /** @type {number} */ (m.lot);
     if (!part) continue;
-    const jambe = (/** @type {string} */ compte, /** @type {number} */ s) => ({ compte, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'a-prouver', raison: 'part des lots hors location meublée, lue sur le récapitulatif du gérant' });
-    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, piece: `${e.id} ${m.periode}`, source: `gerant-lots|${e.an}|${u.id}`, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
+    const ref = m.ligne ? placeDuFait(m.ligne.fait, m.ligne.montant, v.docs, e.textes) : null, raisons = [PART, ...(ref ? [] : [DOCUMENT_INCONNU])];
+    const jambe = (/** @type {string} */ compte, /** @type {number} */ s) => ({ compte, debit: Math.max(s, 0), credit: Math.max(-s, 0), statut: 'a-prouver', raison: raisons.join(' ; '), causes: causesDe(raisons, u.id) });
+    od.push({ journal: e.journal, journalLib: e.journalLib, date: u.date, piece: pieceDite(ref, 'Récapitulatif du gérant', m.periode, e.bien), piece_ref: ref, source: `gerant-lots|${e.an}|${u.id}`, lib: `Virement du gérant ${m.periode} : part des lots hors location meublée`, statut: 'a-prouver', lignes: [jambe(e.compte, part), jambe(e.exploitant, -part)] });
     resume.ecrites += 1; resume.montant += part;
   }
   const pris = new Set(mois.map((/** @type {any} */ m) => m.virement).filter(Boolean));

@@ -6,23 +6,29 @@
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { lecteurFacture } from '../faits/factures.js';
+import { CONFIG_CAUSES, DETAIL_NON_LU, DOCUMENT_INCONNU, causesDe } from './causes.js';
 import { compteDette, contextePieces } from './compte-piece.js';
 import { finDeMois, motifDe } from './journal-plateformes.js';
 import { dateOk } from './ligne-fec.js';
+import { CONFIG_LIGNES, emissionDe, lireLignes, preuveFacture } from './lignes-conciergerie.js';
+import { documentEntier, nomDuBien, pieceDite } from './piece-ecriture.js';
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources.filter((/** @type {any} */ s) => s.faits && s.faits.lecteur === 'cleerz' && s.faits.frequence === 'mensuelle');
 const REGLES = req('../../config/classement.json').regles;
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const VERSION_CONCIERGERIE = 'journal-conciergerie-2';
+export const VERSION_CONCIERGERIE = 'journal-conciergerie-4';
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures */
 export const JEUX_CONCIERGERIE = Object.freeze(SOURCES.map((/** @type {any} */ s) => String(s.id)));
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
-export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), PG.code, PG.lib];
+export const CONFIG_CONCIERGERIE = [SOURCES, JEUX_CONCIERGERIE.map((id) => reglesDe(id)), PG.code, PG.lib, CONFIG_LIGNES, CONFIG_CAUSES];
 /** compte d'honoraires de la configuration (nature « conciergerie ») ; un autre compte jugé sur la pièce = facture listée @param {any} b */
 const honorairesDe = (b) => { const c = (b && Array.isArray(b.couples) ? b.couples : []).filter((/** @type {any} */ x) => x && net(x.nature) === 'conciergerie'); return c.length === 1 && /^622\d{3}$/.test(String(c[0].compte)) ? String(c[0].compte) : null; };
-const DEJA = 'déjà au 401 : dette de clôture';
+const PAIEMENT = 'facture de la conciergerie, paiement à prouver', ACHAT = 'achat ou ligne hors de la liste des services de la conciergerie, ou débours isolé : nature et compte à juger';
+const DEJA = 'déjà au 401 : dette de clôture', NON_LU = 'contenu de la facture non lu : avoir, caution, ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées à sortir';
+/** réserves levées par la lecture du détail (lignes-conciergerie.js) ; l'avoir d'après la clôture devient une limite écrite @param {any} b */
+const leveesPar = (b) => [NON_LU, ...b.couples.filter((/** @type {any} */ x) => net(x.nature) === 'conciergerie').map((/** @type {any} */ x) => x.reserve), 'période non lue : charge d\'un autre exercice possible', 'devise non lue', 'avoir ou remboursement après la clôture non vérifié'];
 
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
@@ -109,7 +115,7 @@ function famille(source, e) {
     if (porte(au401)) return { non: DEJA };
     if (porte(reliees)) return { non: 'pièce reliée à une ligne de banque : charge déjà écrite ailleurs' };
     if (sansMontant || autres.includes(ttc) || bq.ailleurs.some((/** @type {any} */ u) => u.montant === -ttc)) return { non: 'pièce ou paiement de la conciergerie du même montant ailleurs : double compte non exclu' };
-    if (!siennes.length) return { reserves: ['contenu de la facture non lu : avoir, caution, ménage, fournitures, travaux, achats à immobiliser et sommes avancées ou reversées à sortir', !quotes ? 'biens à quote-part non fournis' : biens.some((/** @type {any} */ b) => b && memeBien(b.id, idBien) && [b.id, b.nom, b.nomCourt].some((n) => n && quotes.has(net(n)))) ? 'part privée à retirer au 31/12' : ''], lue: false };
+    if (!siennes.length) return { reserves: [NON_LU, !quotes ? 'biens à quote-part non fournis' : biens.some((/** @type {any} */ b) => b && memeBien(b.id, idBien) && [b.id, b.nom, b.nomCourt].some((n) => n && quotes.has(net(n)))) ? 'part privée à retirer au 31/12' : ''], lue: false };
     if (new Set(siennes.map((/** @type {any} */ p) => fichierDe(p.cle))).size !== siennes.length) return { non: 'plusieurs pièces notées pour le document : à trancher' };
     if (new Set(siennes.map(notes)).size > 1) return { non: 'copies du même document notées différemment : à trancher' };
     const p = siennes[0], j = compteDette(p.cle, ttc, ctx);
@@ -122,19 +128,27 @@ function famille(source, e) {
 
   const payables = v.lignes.filter((/** @type {any} */ l) => dateOk(l.date) && entier(l.montants.ttc) && l.montants.ttc > 0).map((/** @type {any} */ l) => ({ doc: l.doc, date: l.date, ttc: l.montants.ttc }));
   const paye = rapprocher(payables, bq.paiements, source.banque.apresJours), /** @type {Set<any>} */ regles = new Set();
+  // détail imprimé de chaque facture (lot A26j-5) : lu dans le texte gardé, jamais dans le PDF
+  const lus = new Map(v.docs.map((/** @type {any} */ d) => [d.doc, lireLignes(source.faits.lecteur, (e.textes || {})[String(empreinteDe(d.doc))])])), titres = new Set([...lus.values()].map((x) => x.titre).filter((x) => x !== null)), levees = leveesPar(e.comptesPieces);
+  const autresBiens = biens.filter((/** @type {any} */ b) => b && !memeBien(b.id, idBien)).flatMap((/** @type {any} */ b) => [b.id, b.nom, b.nomCourt]).filter(Boolean);
   for (const l of v.lignes) {
     const ttc = entier(l.montants.ttc) ? l.montants.ttc : null, r = juger(l);
     f.lignes += 1; f.ttc += ttc || 0;
     if (r.non !== undefined) {
       f.ecartees += 1; f.ttc_ecarte += ttc || 0; if (r.non === DEJA) f.deja_au_401 += 1; else incomplet('factures listées, non écrites : voir la liste');
-      ecartees.push({ famille: id, source: String(l.doc || '?'), periode: l.periode ?? null, montant: ttc, raison: r.non }); continue;
+      ecartees.push({ famille: id, source: String(l.doc || '?'), periode: l.periode ?? null, montant: ttc, raison: r.non, ...(r.non === DEJA ? {} : { causes: causesDe([r.non], l.doc) }) }); continue;
     }
-    const u = paye.get(l.doc), reserves = ['facture de la conciergerie, paiement à prouver', 'mois lu dans le nom du fichier', ...r.reserves];
+    const u = paye.get(l.doc), reserves = [PAIEMENT, 'mois lu dans le nom du fichier', ...r.reserves];
     if (u) regles.add(u); else { reserves.push('paiement non trouvé ou non unique en banque : dette fournisseur (401) à établir'); f.factures_sans_paiement.push({ source: l.doc, periode: l.periode, montant: ttc }); incomplet('factures écrites sans paiement rapproché dans l\'exercice'); }
     if (!r.lue) incomplet('contenu d\'une facture non lu : aucune pièce notée');
-    const x = { statut: 'a-prouver', raison: reserves.filter(Boolean).join(' ; ') };
-    od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: `${id} ${l.periode}`, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: 'a-prouver',
-      lignes: [{ compte: honoraires, debit: ttc, credit: 0, ...x }, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
+    const p = preuveFacture({ facture: l, paiement: u, lu: lus.get(l.doc) || null, titres, emission: emissionDe(source.faits.lecteur), banque: e.banque, classement: e.classement, delai: e.comptesPieces.delai_remboursement_jours, recus: bq.recus.length, ouvertures: e.ouvertures, autresBiens, reserves: r.reserves.filter((x) => x && !levees.includes(x)) });
+    const ref = documentEntier('facture', v.docs, l.doc), raisons = [...(p ? p.raisons : reserves.filter(Boolean)), ...(ref ? [] : [DOCUMENT_INCONNU])], raison = raisons.join(' ; ') || (p ? null : '');
+    // paiement trouvé, détail non lu : ce n'est pas le paiement qui manque
+    const causes = causesDe(raisons.map((y) => (u && y === PAIEMENT ? DETAIL_NON_LU : y)), l.doc), x = { statut: raison ? 'a-prouver' : 'reliee', raison, ...(raison ? { causes } : {}) }, charge = (/** @type {number} */ m, /** @type {any} */ y) => ({ compte: honoraires, debit: m, credit: 0, ...y });
+    // facture sûre : services reliés, toute autre ligne à prouver pour son montant ; le paiement couvre le tout
+    const charges = !p || raison || !p.autres ? [charge(ttc || 0, x)] : [...(p.services ? [charge(p.services, x)] : []), charge(p.autres, { statut: 'a-prouver', raison: ACHAT, causes: causesDe([ACHAT], l.doc) })];
+    od.push({ journal: PG.code, journalLib: PG.lib, date: finDeMois(l.periode), piece: pieceDite(ref, 'Facture de la conciergerie', l.periode, nomDuBien(biens, idBien)), piece_ref: ref, source: `conciergerie|${an}|${l.doc}`, lib: `Facture de la conciergerie ${l.periode}`, statut: charges.every((c) => c.statut === 'reliee') ? 'reliee' : 'a-prouver',
+      lignes: [...charges, { compte: e.comptes[id], debit: 0, credit: ttc, ...x }] });
     f.ecrites += 1; f.ttc_ecrit += ttc || 0;
   }
 
@@ -160,9 +174,10 @@ function famille(source, e) {
 /**
  * Écritures des factures mensuelles de conciergerie ; jamais une exception ({ od: [], erreur }).
  * @param {{ an: number, comptes: Record<string, string>, comptesPieces: any, biensConnus: any[] | null, biensQuotePart: string[] | null, jeux: Record<string, { cle: string, valeur: any } | null>, od: any[] | null,
- *   classement: any[], banque: any[], pieces: any[] | null, piecesReliees: string[] | null, ouvertures: any[] | null }} e
+ *   classement: any[], banque: any[], pieces: any[] | null, piecesReliees: string[] | null, ouvertures: any[] | null, textes?: Record<string, any> | null }} e
  *   comptes, comptesPieces : config/journal-entites.json › lmnp ; od : écritures de fin d'année gardées (null = liasse périmée ou absente) ; pieces : pièces des documents du jeu, au nom de la conciergerie, reliées ou en dette, avec
- *   leur empreinte ; piecesReliees : clés reliées par le classement ou un verdict tranché (null = non lues), jamais base-liens
+ *   leur empreinte ; piecesReliees : clés reliées par le classement ou un verdict tranché (null = non lues), jamais base-liens ;
+ *   textes : texte gardé de chaque facture, par empreinte du PDF (null ou absent = détail non lu)
  * @returns {{ version: string, od: any[], familles: any[], ecartees: any[], erreur?: string }}
  */
 export function ecrituresConciergerie(e) {
@@ -177,4 +192,9 @@ export function ecrituresConciergerie(e) {
 export function piecesConciergerie(pieces, jeux) {
   const docs = jeux.flatMap((j) => (j && j.valeur && Array.isArray(j.valeur.docs) ? j.valeur.docs : [])).filter(objet), ids = new Set(docs.map((d) => String(d.id))), shas = new Set(docs.map((d) => empreinteDe(d.doc)).filter(Boolean)), motifs = JEUX_CONCIERGERIE.map((id) => motifDe(id));
   return pieces.filter((p) => p && (ids.has(fichierDe(p.cle)) || shas.has(p.empreinte_fichier) || motifs.some((m) => m.test(`${p.vendeur || ''} ${p.nom || ''}`))));
+}
+
+/** empreintes des PDF des jeux de la conciergerie, triées : leur texte gardé est lu par le branchement @param {({ valeur: any } | null)[]} jeux @returns {string[]} */
+export function empreintesConciergerie(jeux) {
+  return [...new Set(jeux.flatMap((j) => (j && j.valeur && Array.isArray(j.valeur.docs) ? j.valeur.docs : [])).filter(objet).map((d) => String(empreinteDe(d.doc) || '')).filter(Boolean))].sort();
 }

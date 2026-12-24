@@ -1,0 +1,45 @@
+# Lot valeurs-branche (24/12/2026) : le contrôle des valeurs privées (tests/valeurs-privees.test.js, essais 52b) passe ici à chaque
+# envoi d'une branche de fil, avant la recette ; sans la clé, les fils le sautaient et le découvraient dans la file commune.
+# L'essai vient de main, la branche est seulement lue. Une copie du dépôt (fork) ne reçoit jamais la clé et ne lance rien ici : départ par « push » seulement.
+# Le journal public dit le fichier, la ligne et le genre, jamais la valeur. Rouge : voir en tête de tests/valeurs-privees.test.js.
+# Pas vu ici : une valeur ajoutée puis retirée avant l'envoi ; un lot qui change la recherche elle-même. La recette décide toujours.
+# Coût : 0 € tant que le dépôt est public ; à recompter s'il devient privé (une minute par envoi).
+name: Valeurs privées (branche d'un fil)
+on:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: read
+concurrency:
+  group: valeurs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  valeurs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: juge
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: branche
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Contrôler la branche avec l'essai de main
+        env:
+          QG_CLE_DONNEES_TEST: ${{ secrets.QG_CLE_DONNEES_TEST }}
+          QG_DEPOT_A_CONTROLER: ${{ github.workspace }}/branche
+          QG_COMMIT_A_CONTROLER: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap juge/tests/valeurs-privees.test.js | tee "$RUNNER_TEMP/sortie.txt"
+          for n in 0 1 2; do
+            grep -E "^ok [0-9]+ - 52b-$n " "$RUNNER_TEMP/sortie.txt" | grep -qv '# SKIP' || { echo "::error::essai 52b-$n absent ou sauté : rien n'est contrôlé"; exit 1; }
+          done

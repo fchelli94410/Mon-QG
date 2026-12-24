@@ -13,6 +13,10 @@ const M = 'baltard-montevrain', D = 'poulet-le-havre', REC = G[M].recapitulatif,
 const BIENS = [{ id: 'montevrain', nom: 'Montévrain', type: 'bien' }];
 const p2 = (k) => String(k).padStart(2, '0'), mois = (k) => `${AN}-${p2(k)}`, entete = { version_code: VERSION_GERANT, hors_section: 0, sans_sens: 0, hors_colonne: 0 };
 const ligne = (fait, classe, m, libelle, periode, x = {}) => ({ fait, bien: 'montevrain', classe, sens: m < 0 ? 'debit' : 'credit', montant: Math.abs(m), libelle, date: null, periode, controlee: true, ...x });
+/** lot A77cg : vraies clés de faits et document du jeu, comme en base */
+const RANGS = new Map(), cleDe = (fait, s) => { if (!RANGS.has(fait)) RANGS.set(fait, RANGS.size); return `fait:gerant:${s.repeat(64)}:o${RANGS.get(fait)}:${VERSION_GERANT}`; };
+const range = (v, s) => (v && Array.isArray(v.lignes) ? { docs: [{ id: `DOC-${s}`, doc: `doc:${s.repeat(64)}:${VERSION_GERANT}` }], ...v, lignes: v.lignes.map((l) => (l && typeof l.fait === 'string' ? { ...l, fait: cleDe(l.fait, s) } : l)) } : v);
+const dite = (k) => `Récapitulatif du gérant ${p2(k)}/${AN}, Montévrain`;
 const LOT = 57000, DEBUT = 41000; // inventé : net du lot loué meublé chaque mois, solde payé en décembre d'avant
 const autres = (k) => [k % 2 ? 0 : -1300, 70000 + k]; // inventé
 const total = (k) => LOT + autres(k)[0] + autres(k)[1];
@@ -32,7 +36,7 @@ const recapDuMois = (k, net = LOT, a = autres(k)) => [ligne(`r${k}a`, 'lots', ne
 const recap = (changer = (_k, ls) => ls, x = {}) => ({ ...entete, a_prouver: [], lignes: Array.from({ length: 12 }, (_, i) => changer(i + 1, recapDuMois(i + 1))).flat(), ...x });
 const V = (montant, date, i, x = {}) => ({ statut: 'classee', id: `BRED|r|${i}#0`, compte: 'BRED', montant, date, type: 'intermediaire', regle: 'baltard', journal_ok: true, pcg: null, bien: null, ...x });
 const virements = () => Array.from({ length: 12 }, (_, i) => V(total(i + 1), `${mois(i + 1)}-16`, i + 1));
-const E = (o = {}) => ({ an: AN, comptes: LMNP.intermediaires, exploitant: X, biensConnus: BIENS, biensQuotePart: [], jeux: { [D]: null, [M]: { cle: 'jM', valeur: o.lot || lot() }, [REC.jeu]: o.recap === null ? null : { cle: 'jR', valeur: o.recap || recap() } }, od: [], classement: o.vs || virements(), banque: [], lignesAvecPiece: [], ouvertures: [], ...o.e });
+const E = (o = {}) => ({ an: AN, comptes: LMNP.intermediaires, exploitant: X, biensConnus: BIENS, biensQuotePart: [], jeux: { [D]: null, [M]: { cle: 'jM', valeur: range(o.lot || lot(), 'a') }, [REC.jeu]: o.recap === null ? null : { cle: 'jR', valeur: range(o.recap || recap(), 'b') } }, od: [], classement: o.vs || virements(), banque: [], lignesAvecPiece: [], ouvertures: [], ...o.e });
 function calcul(o = {}) {
   const e = E(o), r = ecrituresGerants(e); assert.equal(r.erreur, undefined); const f = r.familles.find((x) => x.famille === M), parts = r.od.filter((x) => x.source.startsWith('gerant-lots|'));
   for (const x of r.od) assert.equal(x.lignes.reduce((s, l) => s + l.debit - l.credit, 0), 0);
@@ -42,14 +46,14 @@ function calcul(o = {}) {
 const raisons = (c) => c.a.restes.map((x) => x.raison).join(' | ');
 /** un mois refusé : les onze autres sont écrits, solde attendu non calculé, cause dite */
 function refuse(o, motif, k = 4) {
-  const c = calcul(o); assert.match(raisons(c), motif); assert.ok(!c.parts.some((x) => x.piece === `${M} ${mois(k)}`)); assert.equal(c.parts.length, 11); assert.equal(c.f.attendu, null); assert.equal(c.reste.egal, null); assert.ok(c.f.causes.some((x) => /part des lots hors location meublée/.test(x)));
+  const c = calcul(o); assert.match(raisons(c), motif); assert.ok(!c.parts.some((x) => x.piece === dite(k))); assert.equal(c.parts.length, 11); assert.equal(c.f.attendu, null); assert.equal(c.reste.egal, null); assert.ok(c.f.causes.some((x) => /part des lots hors location meublée/.test(x)));
   assert.ok(c.f.raisons.includes('virements du gérant et récapitulatifs non tous rapprochés')); return c;
 }
 const auMois = (k0, f) => recap((k, ls) => (k === k0 ? f(ls) : ls));
 
 test('douze virements rapprochés : 467 au débit, 108 au crédit, à la date de banque ; solde du 467 = attendu ; ouverture réglée l\'an d\'avant', () => {
   const c = calcul(), part = (k) => autres(k)[0] + autres(k)[1]; assert.equal(c.parts.length, 12); assert.deepEqual([c.a.recapitulatifs, c.a.virements, c.a.rapproches, c.a.ecrites, c.a.restes, c.a.chaine], [12, 12, 12, 12, [], []]);
-  const x = c.parts.find((o) => o.piece === `${M} ${mois(4)}`); assert.deepEqual(x.lignes.map((l) => [l.compte, l.debit, l.credit, l.statut]), [[K, part(4), 0, 'a-prouver'], [X, 0, part(4), 'a-prouver']]); assert.equal(x.date, `${mois(4)}-16`); assert.equal(x.statut, 'a-prouver');
+  const x = c.parts.find((o) => o.piece === dite(4)); assert.deepEqual(x.lignes.map((l) => [l.compte, l.debit, l.credit, l.statut]), [[K, part(4), 0, 'a-prouver'], [X, 0, part(4), 'a-prouver']]); assert.equal(x.date, `${mois(4)}-16`); assert.equal(x.statut, 'a-prouver');
   assert.equal(c.a.montant, virements().reduce((s, u) => s + u.montant, 0) - 12 * LOT); assert.equal(c.a.dernier_sans_suite, mois(12)); assert.equal(c.solde467, 0); assert.deepEqual([c.f.attendu, c.reste.egal], [0, true]); assert.ok(!c.f.causes.some((y) => /ouverture/.test(y)));
 });
 
@@ -64,7 +68,7 @@ test('part manquante, en double ou de sens inversé : « égal » devient faux',
 
 test('part négative : 108 au débit ; part nulle : aucune écriture, virement rapproché', () => {
   const avec = (a) => calcul({ recap: auMois(3, () => recapDuMois(3, LOT, a)), vs: virements().map((u, i) => (i === 2 ? { ...u, montant: LOT + a[0] + a[1] } : u)) });
-  let c = avec([-900, 0]); const x = c.parts.find((o) => o.piece === `${M} ${mois(3)}`); assert.deepEqual(x.lignes.map((l) => [l.compte, l.debit, l.credit]), [[K, 0, 900], [X, 900, 0]]); assert.equal(c.reste.egal, true); // inventé
+  let c = avec([-900, 0]); const x = c.parts.find((o) => o.piece === dite(3)); assert.deepEqual(x.lignes.map((l) => [l.compte, l.debit, l.credit]), [[K, 0, 900], [X, 900, 0]]); assert.equal(c.reste.egal, true); // inventé
   c = avec([0, 0]); assert.equal(c.parts.length, 11); assert.equal(c.a.rapproches, 12); assert.equal(c.reste.egal, true);
 });
 
