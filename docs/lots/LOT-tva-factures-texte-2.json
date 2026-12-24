@@ -2,13 +2,13 @@
   "lot": "tva-factures-texte-2",
   "objet": "TVA due sur les commissions Booking d'un bien sans jeu de factures, lue dans le texte gardé et contrôlée au récapitulatif",
   "auteur": "fil Prouver les recettes et la TVA LMNP",
-  "relecteur": "agent acf956d30ab3c8797",
+  "relecteur": "agents acf956d30ab3c8797 et a8837bcf8f46cd96e",
   "verdict": "pro",
   "graves": 0,
   "base": "60b6b9c54df5cd4683f4ec95642e81a144022df3",
-  "relu": "2ae9a2d13818e0a96e4721d409d4c06151c7589f",
+  "relu": "b10302ba2b74d361ed1a8ef550a72c4ced6b494c",
   "rapport": "docs/lots/LOT-tva-factures-texte-2-relecture.md",
-  "rapport_sha256": "15f5e1a8af126dbc998d088b272544b0b61035c79effa2e2eea6c315721713da",
+  "rapport_sha256": "fbe2db8246e7bc343554b86cf75f1808ba910aa5089e2728cfc874675136c38b",
   "refus": [],
   "regles_comptables": [
     "lmnp-tva-franchise-en-base"
