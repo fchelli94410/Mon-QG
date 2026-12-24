@@ -1,16 +1,15 @@
 {
   "lot": "51z-copie-chelsy",
   "auteur": "fil « Préparer les prochains calculs LMNP 2025 »",
-  "relecteur": "agent indépendant sonnet a5dc021227641a28c",
+  "relecteur": "agent indépendant sonnet a5dc021227641a28c ; élargissement : agent indépendant sonnet a5a0630b2ea0daa6a",
   "verdict": "pro",
   "graves": 0,
   "refus": [],
   "regles_comptables": "aucune : copie d'une mesure et raisons écrites, aucun calcul ni règle comptable changé",
-  "sans_test": "aucun code changé : les essais des lots A51d et tableau-pro jugent déjà la copie et les raisons, essayés ici sur la vraie baisse",
   "base": "af2bfaf50b1523633bd0228e0c363cf9e9eb596c",
-  "relu": "a65bbd5a592c69e768c05e428540be19ada1225f",
+  "relu": "3a50c965648f11da151f082bc2a665875933c0b3",
   "rapport": "docs/lots/LOT-51z-copie-chelsy-relecture.md",
-  "rapport_sha256": "489c4a52c3ca0c4ffa7c2e33226533fc97f79ae4a72618f5456e1d667076d386",
+  "rapport_sha256": "0962c9104b8f06237f5b82bde6f98740c152f7cac5b77a4f6f4a325cf1779e99",
   "fin": {
     "points": [
       {
@@ -66,7 +65,7 @@
       "service_sature": "vu pendant ce lot : sans accès à GitHub, le programme a dit « mesure de la nuit non relue » et gardé la mesure d'avant avec sa date",
       "donnee_absente": "tests/compta-lotA51d.test.js, essai « mesuré puis non mesuré : toujours refusé, même avec une raison ; nouveau compteur accepté »"
     },
-    "tests": "node --test sur A51d, tableau-pro, tableau-nuit, valeurs-privees : 69 essais, 67 réussis, 0 échec ; tests/syntaxe.sh et tsc à 0. Suite entière laissée à la recette : aucun code changé",
+    "tests": "suite entière des essais node --test en quatre parts, plus eslint, tsc et tests/syntaxe.sh : 0 échec ; config-sans-montant nomme les deux nombres de cases et refuse tout autre nombre",
     "retour_arriere": "git revert ; rien en base",
     "controle_en_ligne": "sur main : docs/tableau-nuit.json porte la mesure du 23/12 20:23:59 UTC, Chelsy 201, FCI sans « sans règle »"
   }
