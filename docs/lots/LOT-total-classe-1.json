@@ -1,0 +1,102 @@
+{
+ "lot": "total-classe-1",
+ "objet": "Un total de classe n'est jamais lu comme total de compte dans le grand livre du cabinet",
+ "auteur": "session_01Veuripzuh6pUKrqwxBRNcS",
+ "relecteur": "agents indépendants a17b2d66c813fb002 puis a5dc3cb6608b6ecf5",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [
+  {
+   "raison": "1re relecture du code (agent a17b2d66c813fb002) : un compte de trois pages, suite vide sur la dernière, n’était plus refusé (GRAVE) ; corrigé avec deux essais, relu en entier par un agent neuf"
+  }
+ ],
+ "regles_comptables": "aucune : lecture d'un document seulement, aucun calcul ni choix comptable changé",
+ "base": "28c5b947147814e37dfce02faea84dd7067fc0ee",
+ "relu": "e077159f16ad4c17cf029551ee1bf4db522994d0",
+ "rapport": "docs/lots/LOT-total-classe-1-relecture.md",
+ "rapport_sha256": "4f05ddbd7b05ca3b51505f600f3185207be875d8e196a04e6b378a892a7c2400",
+ "fin": {
+  "points": [
+   {
+    "demande": "Coordinateur, 24/12/2026 : le total de classe lu comme total de compte est un risque de chiffre faux ; vérifier d'abord les grands livres LMNP 2025 et ceux de 2024, puis un petit lot, avec un cas de page finie par un compte",
+    "fait": true,
+    "preuve": "grands livres 2025 des trois activités mesurés : aucun total de classe pris pour un compte dans ceux que l'appli lit ; aucun grand livre 2024 d'elles trouvé ; tests/total-classe.test.js, essais 1 et 2 pour la page finie par un compte"
+   },
+   {
+    "demande": "Coordinateur, 24/12/2026 : cela ne doit pas bloquer les passages « depuis la base »",
+    "fait": true,
+    "preuve": "version du lecteur gardée (essai 12) : aucun jeu périmé ; résultat identique sur les deux seuls documents rangés"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Page finie par le total d'un compte ; page suivante : « Compte X (Suite) » puis « Total Classe n » à deux montants (vu en vrai)",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 1 : un seul total pour 512001, aucun refus ; hors dépôt, le refus à tort du vrai LMNP du 18/11 disparaît"
+   },
+   {
+    "cas": "Le même, total de classe à trois montants",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 2 : un seul total, jamais celui de la classe"
+   },
+   {
+    "cas": "Page finie au milieu d'un compte : suite avec écritures, puis son total, puis le total de classe (cas courant)",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 3 : total lu après la suite gardé, aucun refus"
+   },
+   {
+    "cas": "Total de compte absent ou illisible comme ligne, puis « Total Classe »",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 4 : « Total Classe », « classe », « CLASSE » : refus exact, compte suivant lu"
+   },
+   {
+    "cas": "Suite avec des écritures datées, puis « Total Classe » sans nouveau total du compte",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 5, 6 et 7 : refus exact, aussi quand le compte tient trois pages, est réimprimé, ou que la ligne datée n'a pas de montant"
+   },
+   {
+    "cas": "Suite avec une ligne sans date mais avec montants (« Centralisation … », forme vue en vrai), puis « Total Classe »",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 5 : refus exact avec une ligne « Centralisation » sans date"
+   },
+   {
+    "cas": "Total du compte refusé en bas de page, puis « (Suite) » et « Total Classe »",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 8 : un seul refus, celui du total"
+   },
+   {
+    "cas": "« Compte Y (Suite) » d'un autre compte que le dernier total, puis « Total Classe »",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 9 : refus pour 512002 ; aussi sans « (Suite) »"
+   },
+   {
+    "cas": "Compte à un seul côté dont le sens se lit grâce aux colonnes d'un total de classe à trois montants",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 10 : 0 au débit, le montant au crédit, comme avant"
+   },
+   {
+    "cas": "Libellé de compte ou d'écriture contenant « Total Classe »",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 11 : sans effet"
+   },
+   {
+    "cas": "Compte imprimé deux fois avec deux vrais totaux",
+    "fait": true,
+    "preuve": "tests/total-classe.test.js, essai 12 : les deux totaux gardés, version gl-entite-v4"
+   },
+   {
+    "cas": "Les deux vrais documents rangés en base (2025)",
+    "fait": true,
+    "preuve": "Hors dépôt, sur les textes dont l'empreinte est celle de la base : empreinte du résultat complet de lireGrandLivre identique avant et après (30 comptes et 100 comptes, 0 refus) ; seuls documents de cette version en base"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "essais 4 à 9 : refus dit, jamais un compte perdu avant un total de classe",
+   "service_sature": "sans objet : fonction pure",
+   "donnee_absente": "texte vide : aucun compte, comme avant"
+  },
+  "tests": "npm test complet le 24/12/2026, lot réuni avec la recette : 10 493 essais, 10 240 réussis, 0 échec, 253 sautés (clé des vraies données absente sur ce poste)",
+  "retour_arriere": "git revert ; rien en base",
+  "controle_en_ligne": "après un passage des deux sociétés, en lecture seule : même jeu de grand livre 2025 (même clé) et rien de nouveau à prouver"
+ }
+}
