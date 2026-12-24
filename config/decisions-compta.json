@@ -40,12 +40,28 @@
     {
       "id": "a-nouveaux-bilan-cloture",
       "date": "2026-12-21",
-      "choix": "Bilan d'ouverture de l'année N = bilan de clôture de N-1, avant répartition",
-      "source": "PCG art. 112-2",
-      "verdict": "",
-      "relecteur": "",
-      "rapport": "",
-      "auteur": "fil Claude « Refaire l'appli compta de zéro »"
+      "choix": "Bilan d'ouverture de l'année N = bilan de clôture de N-1, avant répartition : les à-nouveaux du 1er janvier reprennent tels quels les soldes des comptes de bilan (classes 1 à 5) du bilan de clôture de N-1, lus dans son FEC, jamais recalculés ; le résultat de N-1 y reste au 120 (bénéfice) ou au 129 (perte) ; son affectation est une écriture distincte, passée après les à-nouveaux. FEC de N-1 absent ou illisible : aucun à-nouveau inventé, raison dite (à prouver).",
+      "source": "PCG (règlement ANC n° 2014-03), art. 112-2, version consolidée au 1er janvier 2026 lue sur anc.gouv.fr",
+      "verdict": "pro",
+      "relecteur": "agent ab9be5c5e3e8c0ad8",
+      "rapport": "docs/lots/LOT-A77q-regle.md",
+      "auteur": "fil Claude « Refaire l'appli compta de zéro »",
+      "date_texte": "2026-01-01",
+      "passage": "« Le bilan d'ouverture d'un exercice correspond au bilan de clôture avant répartition de l'exercice précédent. »",
+      "premiere_annee": "2025"
+    },
+    {
+      "id": "affectation-resultat-exploitant-individuel",
+      "date": "2026-12-24",
+      "choix": "Entreprise individuelle (location meublée d'une personne physique) : aucun texte lu ne prévoit d'assemblée ni de décision d'affectation pour une entreprise individuelle ; le bénéfice est défini par la variation de l'actif net de l'entreprise (CGI art. 38-2). Au 1er janvier N, après les à-nouveaux, une écriture distincte (journal des opérations diverses, pièce AFF<N-1>) solde le 120 ou le 129 contre le 108 « Compte de l'exploitant » : bénéfice = débit 120, crédit 108 ; perte = débit 108, crédit 129. Aucune réserve ni report à nouveau n'est créé : aucun texte lu ne l'impose à une entreprise individuelle. Résultat nul : pas d'écriture. Compte de destination absent de la configuration : erreur dite, résultat laissé au 120 ou 129. Le 108 plutôt que le 101 est un choix interne qu'aucun texte lu ne fixe ; il ne change ni le résultat ni le total des capitaux propres : la comparaison avec un cabinet regroupe les comptes 10, 11 et 12. Un report à nouveau (11), ou un 120 ou 129 d'une année antérieure encore présent à l'ouverture, n'est pas traité par ce choix : à prouver.",
+      "source": "CGI art. 38-2, cité par BOI-BIC-BASE-10-10 (03/02/2016) ; PCG (règlement ANC n° 2014-03), art. 112-2, version au 1er janvier 2026 ; plan de comptes du PCG 2025 (anc.gouv.fr), intitulés lus : 101 « Capital », 108 « Compte de l'exploitant », 11 « Report à nouveau », 12 « Résultat de l'exercice », 120 « Résultat de l'exercice - bénéfice », 129 « Résultat de l'exercice – perte » ; articles de fonctionnement des comptes 101 et 108 non lus ; aucun texte lu sur l'affectation du résultat d'une entreprise individuelle",
+      "date_texte": "2016-02-03",
+      "passage": "(CGI art. 38-2) le bénéfice net « est constitué par la différence entre les valeurs de l'actif net à la clôture et à l'ouverture de la période », « diminuée des suppléments d'apport et augmentée des prélèvements effectués au cours de cette période par l'exploitant ou par les associés »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent ab9be5c5e3e8c0ad8",
+      "rapport": "docs/lots/LOT-A77q-regle.md",
+      "auteur": "fil Claude « Vérifier FCI et Chelsy 2025 »"
     },
     {
       "id": "correction-erreur-comptable",
