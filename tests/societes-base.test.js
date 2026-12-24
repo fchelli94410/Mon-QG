@@ -213,7 +213,8 @@ test('robot : société sans plaquette réglée = liasse sautée et dite, comme 
 test('robot : lancements refusés en clair', () => {
   const d = { annees: { jugees: [2029], limite: '05-31' }, jour: '2030-01-10' }, o = { an: 2029, entite: SANS_INV, charger: 'non', date: '' };
   assert.equal(refusDeLancer(o, d), null);
-  for (const [plus, mot] of /** @type {[any, RegExp][]} */ ([[{ entite: '' }, /société obligatoire/], [{ entite: 'LMNP' }, /Classement/], [{ entite: 'INCONNUE' }, /sans journal réglé/], [{ charger: 'oui' }, /charger/], [{ date: '2030-02-01' }, /jour simulé/], [{ an: 2030 }, /pas encore à juger/], [{ an: NaN }, /année illisible/]])) assert.match(String(refusDeLancer({ ...o, ...plus }, d)), mot);
+  for (const [plus, mot] of /** @type {[any, RegExp][]} */ ([[{ entite: '' }, /société obligatoire/], [{ entite: 'LMNP' }, /Classement/], [{ entite: 'INCONNUE' }, /sans journal réglé/], [{ charger: 'oui' }, /charger/], [{ date: '2030-02-01' }, /jour simulé/], [{ an: 2031 }, /pas encore commencé/], [{ an: NaN }, /année illisible/]])) assert.match(String(refusDeLancer({ ...o, ...plus }, d)), mot);
+  assert.equal(refusDeLancer({ ...o, an: 2030 }, d), null, 'exercice en cours : accepté, journal provisoire seulement (lot provisoire-depuis-base-1)');
   // le refus est bien branché : le robot lancé pour de vrai s'arrête rouge, sans rien appeler
   const r = spawnSync(process.execPath, ['compta/preuves/societe-base.mjs', `--an=${AN}`, '--entite=LMNP'], { cwd: new URL('../', import.meta.url).pathname, encoding: 'utf8', env: { ...process.env, MONQG_URL: '', ACTIONS_ID_TOKEN_REQUEST_URL: '' } });
   assert.equal(r.status, 1); assert.match(r.stdout, /^::error::passage depuis la base refusé : société obligatoire/);
@@ -233,7 +234,7 @@ test('accès et réglages : robot « Journal de banque » seul, avant la demande
   assert.match(y, /^ {8}if: inputs\.depuis_la_base == 'oui'\n {8}env:\n {10}MONQG_URL: https:\/\/[a-z.-]+ /m);
   assert.equal((y.match(/MONQG_URL:/g) || []).length, 2);
   // toute étape après l'année est soit celle « depuis la base », soit sautée par elle, soit attachée au jugement, lui-même sauté
-  const etapes = y.slice(y.indexOf('GITHUB_OUTPUT')).split(/\n {6}- /).slice(1);
+  const etapes = y.slice(y.indexOf('GITHUB_OUTPUT')).split(/\n {6}- /).slice(1).filter((x) => !/^name: Compter ce passage\n {8}if: always\(\)\n {8}uses: \.\/\.github\/actions\/compte-compta\s*$/.test(x)); // le compte ne lit que son fichier
   assert.equal(etapes.length, 8);
   for (const x of etapes) assert.match(x, /if: .*(inputs\.depuis_la_base (!=|==) 'oui'|steps\.juger\.outputs\.memoire == 'oui')/);
   // chaque calcul répond sans jeton ; aucun ne lit OneDrive
@@ -256,7 +257,7 @@ test('appli : sans jeton OneDrive, les opérations d’un passage depuis la base
     await compta({ method: 'POST', url: `/api/compta?${q}&an=${AN}&entite=${SANS_INV}`, headers: { authorization: `Bearer ${jeton}` }, body: corps }, res);
     return { statut: res.statusCode, ...JSON.parse(res.corps) };
   };
-  for (const op of ['societebase', ...CALCULS]) {
+  for (const op of ['societebase', 'journalprovisoire', ...CALCULS]) {
     const r = await demande(`op=${op}`, { code: 'autre' });
     assert.equal(r.code, 'code-different', op); assert.equal(r.statut, 200, op);
     assert.equal((await demande(`op=${op}`, { code: CODE }, 'intermediaires')).statut, 403, op);

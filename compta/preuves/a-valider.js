@@ -5,6 +5,7 @@
 // (montant_ocr) : montant_verifie reste faux et la banque reste le juge du paiement (compta/preuves/joindre.js).
 import { net } from './joindre.js';
 import { dates, datesDePiece, montants, totauxLus } from './lecture-scan.js';
+import { pieceVerifiee, pieceLueOcr } from './piece-verifiee.js';
 
 /** réponses d'une année : { reponses: { <clé de réponse>: { champs, montant?, date?, inconnu?, le } } } */
 export const CLE_REPONSES = 'reponses-scans:';
@@ -23,7 +24,7 @@ export const repondue = (r) => !!r && r.inconnu !== true && Array.isArray(r.cham
 /** papiers souvent sans aucun montant (lettre d'information, attestation) : notés sans montant, ils n'ont rien à demander */
 const SANS_MONTANT = new Set(['attestation', 'assurance']);
 /** pièce sans preuve de lecture : une réponse de l'utilisateur s'y applique toujours @param {any} p */
-export const sansPreuve = (p) => p.montant_verifie !== true && p.montant_ocr !== true && !!p.empreinte_fichier && !SANS_QUESTION.has(String(p.type));
+export const sansPreuve = (p) => !pieceVerifiee(p) && !pieceLueOcr(p) && !!p.empreinte_fichier && !SANS_QUESTION.has(String(p.type));
 /** pièce sans preuve qui devient une question @param {any} p */
 export const enDoute = (p) => sansPreuve(p) && !(SANS_MONTANT.has(String(p.type)) && !p.montant);
 

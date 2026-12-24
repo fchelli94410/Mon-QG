@@ -1,0 +1,47 @@
+{
+ "lot": "arret-compta-essai-1",
+ "auteur": "fil « Réparer les deux robots en panne »",
+ "relecteur": "agent indépendant ac1eeba000ee1359e",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "b3bf6b1b512850a646d7bb26c94e21411d1470e3",
+ "relu": "a7a5b05467339ca92b6ce89ae96c113a0df5a8c4",
+ "rapport": "docs/lots/LOT-arret-compta-essai-1-relecture.md",
+ "rapport_sha256": "d0ce6f3ce706dbd0e6c2aca8bebf31ffc76dd2f50eb70c25a3b4c1b60cf87e86",
+ "regles_comptables": "aucune : un essai seulement, aucun fichier de l’appli",
+ "fin": {
+  "points": [
+   {
+    "demande": "Un essai du lot arret-compta-2 échoue par moments quand la machine est chargée (fil « Auditer ce qui est déjà fait », 24/12 7 h 39 UTC) : tests/arret-compta.test.js, « Archive, quatre demandes ensemble », lit 2 au lieu de 1. Il peut bloquer une mise en ligne sans défaut du code.",
+    "fait": true,
+    "preuve": "tests/arret-compta.test.js « Archive, quatre demandes ensemble, 6 Mo déjà pris » : vert six fois en même temps, puis trois fois 24"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "machine calme, essai seul",
+    "fait": true,
+    "preuve": "essai seul : vert, 3 puis 1"
+   },
+   {
+    "cas": "machine chargée : six copies de l'essai en même temps",
+    "fait": true,
+    "preuve": "six copies en même temps : six fois vertes ; puis trois fois 24 en parallèle par le relecteur, toutes vertes"
+   },
+   {
+    "cas": "le robot envoie vraiment un appel de trop (place mal calculée exprès)",
+    "fait": true,
+    "preuve": "place mal calculée exprès dans une copie : rouge à chaque fois, 4 au lieu de 3 et 2 au lieu de 1"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/arret-compta.test.js « 504, réponse sans en-tête ou coupée » : vert, compte baissé avant la coupure",
+   "service_sature": "tests/arret-compta.test.js « Archive, quatre demandes ensemble, 6 Mo déjà pris » : 24 copies en même temps, vertes",
+   "donnee_absente": "sans objet : essai seul, données inventées"
+  },
+  "tests": "tests/arret-compta.test.js entier : 24 essais, 0 échec ; suite entière rejouée par la recette (un seul fichier d’essai changé)",
+  "retour_arriere": "git revert du lot, un seul fichier d’essai",
+  "controle_en_ligne": "Pas encore fait : travail « tests » vert au passage de recette qui contient ce lot"
+ }
+}

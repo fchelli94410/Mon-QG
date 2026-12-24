@@ -162,8 +162,9 @@ test('attendu : année, société, clôture, nombre de comptes, calcul et fraîc
   assert.deepEqual(champs(jugerForme(s, 'societe', { ...ATTENDU, a_jour: undefined })), ['à jour=attendu non fourni']);
   assert.ok(champs(jugerForme(s, 'societe', null)).includes('.entite=attendu non fourni'));
   assert.deepEqual(attenduDe('lmnp', 2025, REGLAGES), { an: 2025, entite: 'LMNP', cloture: '2025-12-31', comptes: Object.keys(REGLAGES.lmnp.comptes).length, arretes: false, ventes: false });
-  const [avec, autre] = [attenduDe('fci', 2025, REGLAGES), attenduDe('chelsy', 2025, REGLAGES)];
-  assert.deepEqual([avec.arretes, avec.ventes, autre.arretes, autre.ventes], [true, true, false, false]);
+  const SANS = copie(REGLAGES); delete SANS.entites.CHELSY.arretes; // lot chelsy-arretes : Chelsy a l'option ; le cas « sans » sur réglages copiés
+  const [avec, autre, sans] = [attenduDe('fci', 2025, REGLAGES), attenduDe('chelsy', 2025, REGLAGES), attenduDe('chelsy', 2025, SANS)];
+  assert.deepEqual([avec.arretes, avec.ventes, autre.arretes, autre.ventes, sans.arretes], [true, true, true, false, false]);
   assert.equal(attenduDe('constructor', 2025, REGLAGES).comptes, null); assert.equal(attenduDe('INCONNUE', 2025, null).comptes, null);
 });
 
@@ -214,7 +215,9 @@ test('vrai moteur des journaux de société : liste des soldes vide et « ok » 
 });
 
 test('vrai rangement d\'une société, sans grand livre ni FEC : jugé d\'après ses réglages, bloqué champ par champ', async (t) => {
-  const E = Object.keys(REGLAGES.entites).find((k) => !REGLAGES.entites[k].arretes) || '', e = E.toLowerCase(), compte = Object.keys(REGLAGES.entites[E].comptes)[0], faits = creerFaits(stockageMemoire()), m = new Date('2026-01-01T00:00:00Z');
+  // lot chelsy-arretes : plus aucune société réelle sans l'option ; l'une d'elles la perd le temps de l'essai (même objet que le robot lit), rendue à la fin
+  const E = Object.keys(REGLAGES.entites).find((k) => k !== 'FCI') || '', avant = REGLAGES.entites[E].arretes; delete REGLAGES.entites[E].arretes; t.after(() => { if (avant !== undefined) REGLAGES.entites[E].arretes = avant; });
+  const e = E.toLowerCase(), compte = Object.keys(REGLAGES.entites[E].comptes)[0], faits = creerFaits(stockageMemoire()), m = new Date('2026-01-01T00:00:00Z');
   const colonnes = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
   const cl = { colonnes, compteurs: { lignes: 1 }, lignes: [['a', compte, '2031-02-01', -500, 'x', null, null, null, 'a-prouver', 'r', null]] }, rl = { comptes: [{ compte, releves: [{ au: '2031-12-31', nouveau: -500 }] }] }; // inventé
   const [kc, kr] = [cleJeu(`classement-${e}`, 2031, cl), cleJeu(`releves-${e}`, 2031, rl)];

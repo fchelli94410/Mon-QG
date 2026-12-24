@@ -1,0 +1,168 @@
+{
+ "lot": "PP4",
+ "demande": [
+  "Relier les lignes de banque PayPal encore au compte d'attente (471) à leur opération du relevé PayPal : ici les seuls crédits, c'est-à-dire les retraits du compte PayPal vers la banque ; les débits ne changent pas"
+ ],
+ "existant": "Règle de classement « paypal-compte » (crédit, type « pièce ») : compte d'attente au journal (journal-lmnp.js › contrepartie, branche « pièce attendue »). Le lot PP2 range un jeu « paypal-banque » avec les retraits vers la banque. Le choix lmnp-plateforme-recu-exploitant dit déjà qu'un virement de ce compte vers la banque est une opération de l'exploitant, jamais un deuxième loyer ; aucun code ne le relie. Les débits ont été étudiés (lot PP3, deux avis « non » avant code) : mis de côté",
+ "preuve_de_fin": "Tests verts, relecture indépendante. Hors base, sur le vrai relevé et les vraies lignes de banque de l'exercice clos : 3 crédits sur 3 reliés. En base, après la première lecture du jeu « paypal-banque » et un recalcul : ces 3 lignes au 108, les 6 débits inchangés, résultat inchangé",
+ "methode": "Module neuf et pur compta/preuves/paypal-lien.js, réglages neufs config/paypal-lien.json (identifiant de la règle, délai en jours). Pour chaque crédit entier classé « pièce attendue » par cette règle : le retrait PayPal de montant opposé, daté de 0 à 5 jours avant la ligne, écart compté dans ce sens seulement (mesuré : 0 à 1). Relié seulement si la ligne et le retrait n'ont chacun qu'un seul candidat, en comptant toutes les lignes de la règle quel que soit leur statut et tous les retraits, « à prouver » compris. Relié à un retrait sans raison « à prouver » : contrepartie 108, prouvée, libellé « Opération privée » d'aujourd'hui. Tout le reste garde le compte d'attente et sa raison. Une raison « à prouver » du jeu sans fait (tout le relevé en doute) : rien n'est relié. Le journal appelle ce module à un seul endroit ; les décisions de l'utilisateur passent avant. Le jeu lu entre dans les sources du journal : un nouveau jeu fait recalculer, un jeu changé pendant le calcul arrête l'écriture, comme les autres. Écarté : choisir au plus proche entre deux jumeaux. Aucune règle comptable nouvelle : le choix lmnp-plateforme-recu-exploitant est désormais prouvé par un essai sur ce point",
+ "pannes": {
+  "reponse_illisible": "Jeu de forme inattendue : aucune ligne reliée, le journal reste comme aujourd'hui, jamais une exception",
+  "service_sature": "Base muette : le calcul du journal s'arrête comme aujourd'hui",
+  "donnee_absente": "Jeu « paypal-banque » pas encore rangé (cas tant que la lecture OneDrive attend) : journal identique à aujourd'hui"
+ },
+ "cas_reels": [
+  {
+   "cas": "Crédit de banque et retrait PayPal du même montant, le même jour ou quelques jours avant",
+   "attendu": "108, prouvé, aucun produit",
+   "piege": false
+  },
+  {
+   "cas": "Retrait « à prouver » au jeu (état inconnu, frais, numéro en double, sens inattendu)",
+   "attendu": "compte d'attente, raison d'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Deux crédits du même montant dans le délai d'un seul retrait, l'un des deux déjà relié à une pièce ou tranché",
+   "attendu": "aucun relié",
+   "piege": true
+  },
+  {
+   "cas": "Deux retraits du même montant, l'un « à prouver », dans le délai d'un seul crédit",
+   "attendu": "pas relié",
+   "piege": true
+  },
+  {
+   "cas": "Deux retraits et deux crédits du même montant",
+   "attendu": "aucun relié : jamais un appariement choisi",
+   "piege": true
+  },
+  {
+   "cas": "Montant différent d'un centime",
+   "attendu": "pas relié",
+   "piege": true
+  },
+  {
+   "cas": "Crédit daté avant le retrait, ou après le délai",
+   "attendu": "pas relié",
+   "piege": true
+  },
+  {
+   "cas": "Crédit de début janvier dont le retrait date de l'exercice d'avant",
+   "attendu": "pas relié : le jeu de l'exercice ne le contient pas ; limite dite",
+   "piege": true
+  },
+  {
+   "cas": "Débit PayPal, même du montant d'un achat ou d'un retrait",
+   "attendu": "jamais touché : reste en attente et proposé à l'écran des dépenses sans justificatif",
+   "piege": true
+  },
+  {
+   "cas": "Versement d'une plateforme de location payé en banque par la société PayPal",
+   "attendu": "autre règle de classement : jamais touché, le 467 est soldé comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Versement d'une plateforme reçu sur PayPal, puis retrait vers la banque",
+   "attendu": "le reçu solde le 467 par le 108, le retrait passe au 108 : aucun loyer compté deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Retrait d'une somme reçue d'un locataire ou d'une autre plateforme sur PayPal, jamais écrite",
+   "attendu": "108 juste pour le retrait ; la recette manquante n'est pas vue par ce lot, la ligne quitte l'attente : limite écrite dans le module",
+   "piege": true
+  },
+  {
+   "cas": "Crédit déjà relié à une pièce, annulé, perso ou hors location",
+   "attendu": "inchangé",
+   "piege": true
+  },
+  {
+   "cas": "Part d'un prélèvement de carte, ligne en double ou classée autrement que la ligne imprimée",
+   "attendu": "inchangée : seule une ligne entière et saine est reliée",
+   "piege": true
+  },
+  {
+   "cas": "Relevé en doute : tiré avant la fin de l'exercice, lignes illisibles, suite rompue (raison sans fait)",
+   "attendu": "rien n'est relié : un jumeau peut manquer",
+   "piege": true
+  },
+  {
+   "cas": "Un achat à prouver au jeu, les retraits sains",
+   "attendu": "les crédits restent reliés",
+   "piege": true
+  },
+  {
+   "cas": "Jeu d'une autre version, retraits avec le même fait deux fois, montant non entier ou date illisible",
+   "attendu": "rien n'est relié",
+   "piege": true
+  },
+  {
+   "cas": "Aucun jeu ou aucune ligne PayPal",
+   "attendu": "toutes les écritures, statuts et raisons identiques",
+   "piege": true
+  },
+  {
+   "cas": "Crédit relié et dépense du même montant qui cherche un remboursement possible",
+   "attendu": "la dépense garde sa réserve d'aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Écran des dépenses sans justificatif",
+   "attendu": "mêmes dépenses examinées, mêmes décisions",
+   "piege": true
+  },
+  {
+   "cas": "Crédit relié, du montant d'une échéance de prêt (journal-prets.js : crédit à prouver = échéance peut-être rendue)",
+   "attendu": "ce crédit n'est plus un doute pour l'échéance : ses lignes peuvent passer de « à prouver » à prouvées, montants inchangés",
+   "piege": true
+  },
+  {
+   "cas": "Jumeau illisible ou en double au classement",
+   "attendu": "compté quand même : l'autre crédit n'est pas relié ; montant ou date illisible sur une ligne de la règle : rien n'est relié",
+   "piege": true
+  },
+  {
+   "cas": "Virement d'un second compte PayPal, ou remboursement versé directement par PayPal, du même montant qu'un retrait parti vers une banque non suivie",
+   "attendu": "relié à tort au 108 : possible en théorie, effet 471 vers 108 seulement ; limite écrite dans le module",
+   "piege": true
+  },
+  {
+   "cas": "Résultat de l'exercice",
+   "attendu": "inchangé au centime : seuls les montants du 471 et du 108 bougent, du montant des crédits reliés",
+   "piege": true
+  },
+  {
+   "cas": "Autre exercice, autre banque, ordre des lignes changé",
+   "attendu": "même résultat ; aucun nom ni montant dans le code",
+   "piege": true
+  }
+ ],
+ "avis_avant_code": {
+  "relecteur": "agent a764acc9a3865fd22 (relecteur indépendant, avant tout code)",
+  "verdict": "pro",
+  "avis": "Aucun cas réel plausible ne donne une écriture fausse ; le résultat ne bouge pas. À écrire et à tester : effet sur les échéances de prêt du même montant, jumeau au classement illisible compté quand même, écart de jours signé, limite d'un second compte PayPal. Ces quatre points sont repris dans les cas et la méthode."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot PP2 relu « pro », prêt à l'envoi ; ce lot part après lui"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil des décisions « j'assume » a répondu le 24/12 : aucun lot en cours sur journal-lmnp.js ni sur api/_compta_journal_lmnp.js ; envoi après son contrôle du matin"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Vrai relevé et vraies lignes de banque lus le 24/12, lecture seule : 3 crédits et 3 retraits du même montant, écart de 0 à 1 jour, aucun jumeau"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Cacher une recette au 108 : le retrait n'en est jamais une, la limite est écrite. Aucun débit touché, donc aucune charge cachée"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : ces lignes reviennent au compte d'attente au calcul suivant"
+  }
+ }
+}

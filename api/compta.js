@@ -141,12 +141,15 @@ async function repondre(req, res) {
     // lot societes-base : calculs d'une société qui lisent seulement la base, donc avant la demande de jeton ; un passage depuis la base envoie
     // l'empreinte de son code, refusée si le serveur n'a pas le même (le passage complet n'en envoie pas)
     if (op === 'societebase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_societe_base.js')).preparerSociete({ an: Number(u.get('an')), entite: u.get('entite'), code: (await corps(req)).code }));
-    if (['journalentite', 'ouvertureentite', 'formefec', 'liasseentite'].includes(String(op)) && req.method === 'POST') {
+    if (['journalentite', 'journalprovisoire', 'ouvertureentite', 'formefec', 'liasseentite'].includes(String(op)) && req.method === 'POST') {
       const { code } = await corps(req), autre = code === undefined ? null : (await import('./_compta_societe_base.js')).codeRefuse(code);
       if (autre) return send(res, 200, autre);
+      // lot provisoire-depuis-base-2 : ce passage saute op=societebase, ses contrôles (sauvegarde, relevés) se font dans le calcul
+      if (op === 'journalprovisoire' && code !== undefined) return send(res, 200, await (await import('./_compta_journal_entite.js')).demanderJournalProvisoire(Number(u.get('an')), String(u.get('entite') || ''), { controle: (await import('./_compta_societe_base.js')).controlerProvisoire }));
     }
     // lot C1 : journal en partie double d'une entité (jeu journal-<e>) et comparaison au grand livre ; comptes seulement
-    if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
+    if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).demanderJournal(Number(u.get('an')), String(u.get('entite') || '')));
+    if (op === 'journalprovisoire' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).demanderJournalProvisoire(Number(u.get('an')), String(u.get('entite') || ''))); // lot journal-provisoire-1
     if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
     if (op === 'ouvertureentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot ouverture-entites-2026-1
     if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2

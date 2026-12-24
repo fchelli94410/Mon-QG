@@ -14,7 +14,7 @@ import { aNouveauxLmnp } from './a-nouveaux.js';
 import { codeJournal, lireLigneFec } from './ligne-fec.js';
 import { CODES_PASSIF, MONTANT, RANGEES_ACTIF } from './liasse-pages.js';
 
-export const VERSION_OUVERTURE_SUIVANTE = 'ouverture-suivante-1';
+export const VERSION_OUVERTURE_SUIVANTE = 'ouverture-suivante-2'; // lot ouverture-lmnp-2 : ligne du résultat de N marquée resultat_exercice
 /** arrêts : aucune ouverture rangée ou résultat faux, écart bloquant du robot (fec-absent : dit, non bloquant) */
 export const ARRETS_OUVERTURE = Object.freeze(['annee-illisible', 'fec-absent', 'fec-illisible', 'ouverture-retouchee', 'ecart-bilan-depose', 'lecture-ratee', 'ecriture-refusee', 'ecriture-ratee']);
 /** raisons qui empêchent « egal-depose » */
@@ -39,8 +39,13 @@ export function faitsLisibles(faits, an) {
   return Number.isSafeInteger(debit) && Number.isSafeInteger(credit) && debit === credit ? out : null;
 }
 
-/** clôture de N (faits déjà contrôlés) → lignes d'ouverture au 1er janvier N+1 @param {any[]} lisibles @param {number} an */
-const lignesOuverture = (lisibles, an) => aNouveauxDuFec(lisibles).map((x) => ({ compte: x.compte, tiers: x.aux, debit: x.debit, credit: x.credit, date: `${an + 1}-01-01` }));
+/**
+ * clôture de N (faits déjà contrôlés) → lignes d'ouverture au 1er janvier N+1. Lot ouverture-lmnp-2 : la ligne du résultat de N, calculée et marquée
+ * par aNouveauxDuFec sur les seules classes 6 et 7 du FEC, garde sa marque (resultat_exercice: true, comme les sociétés) ; jamais reposée d'après le compte.
+ * @param {any[]} lisibles @param {number} an
+ */
+const lignesOuverture = (lisibles, an) => aNouveauxDuFec(lisibles).map((x) => ({ compte: x.compte, tiers: x.aux, debit: x.debit, credit: x.credit, date: `${an + 1}-01-01`,
+  ...(x.resultat_n1 === true ? { resultat_exercice: true } : {}) }));
 
 /**
  * Contrôle bloquant : les lignes données sont exactement la clôture de N, comparées en liste (deux lignes d'un même compte sont possibles).
@@ -49,7 +54,7 @@ const lignesOuverture = (lisibles, an) => aNouveauxDuFec(lisibles).map((x) => ({
 export function controlerOuverture(lignes, faits, an) {
   const f = faitsLisibles(faits, an);
   if (!f || !Array.isArray(lignes)) return false;
-  const cle = (/** @type {any} */ l) => JSON.stringify(l && [l.compte, l.tiers, l.debit, l.credit, l.date]);
+  const cle = (/** @type {any} */ l) => JSON.stringify(l && [l.compte, l.tiers, l.debit, l.credit, l.date, l.resultat_exercice === true]); // marque comprise (lot ouverture-lmnp-2)
   const a = lignes.map(cle).sort(), b = lignesOuverture(f, an).map(cle).sort();
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }

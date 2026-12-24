@@ -79,6 +79,7 @@ test('2c5-5 : serveur : relevé annuel contrôlé lu dans le jeu documents-chels
   const faits = (icneAu) => ({
     jeuActif: async (/** @type {string} */ nom) => (nom === 'classement-chelsy' ? { cle: 'jeu:cl', valeur: CL } : nom === 'releves-chelsy' ? { cle: 'jeu:rl', valeur: RL } : nom === 'documents-chelsy-epargne' ? jeuDoc : null),
     faitsDuDoc: async (/** @type {string} */ type) => (type === 'releve-epargne' ? [['fait:e', { montant: 5, texte_sha: 't', champs: { etiquette: 'interets', icne: 77, icne_au: icneAu } }]] : []),
+    lire: async () => new Map(), // lot journal-fige-1 : fiche de validation absente
     ajouter: async (/** @type {any[]} */ x) => { ranges.push(...x); return { ecrites: x.length }; }
   });
   const base = async (/** @type {string} */ c) => (c.startsWith('compta_lignes') ? SUIV.map((s) => ({ id: s.id, compte: s.compte, date_op: s.date, montant: s.montant, libelle: s.libelle })) : []);
@@ -103,4 +104,13 @@ test('2c5-6 : courus du DAT non imprimés : 518800 et 768000 restent « à prouv
   assert.equal(r.journal.balance[CFG.od.produit_interets].statut, 'a-prouver');
   const ok = journalEntite({ ...args, dat: { courus: { montant: 700, du: '2029-11-24', au: '2029-12-31' } }, epargne: { doc: 'doc:x', icne: 4321, icneAu: '2029-12-31' } });
   assert.ok(!ok.statuts.some((x) => x.quoi === 'intérêts courus du DAT'));
+});
+
+// Lot FCI-71i : ICNE imprimé = date de pièce lue (arrêté du relevé annuel) ; part déduite du trimestre = aucune date de pièce
+test('71i-6 : courus-n1-epargne daté de l\'arrêté imprimé ; courus-n1-<id> (part déduite) sans date de pièce', () => {
+  const r = journalEntite({ ...args, epargne: { doc: 'doc:x', icne: 4321, icneAu: '2029-12-31' } });
+  assert.equal(r.journal.ecritures.find((e) => e.source === 'courus-n1-epargne').pieceDate, '2029-12-31');
+  const d = journalEntite({ ...args, epargne: null });
+  const x = d.journal.ecritures.find((e) => String(e.source).startsWith('courus-n1-'));
+  assert.ok(x && x.source !== 'courus-n1-epargne' && !x.pieceDate);
 });

@@ -15,10 +15,11 @@
 const ECRITURE_COMPTABLE = ['journal', 'date'];
 const ECRITURE_DESCRIPTIF = ['lib', 'piece', 'pieceDate', 'journalLib', 'origine'];
 const ECRITURE_AUTRES = ['num', 'source', 'lignes'];
+const ECRITURE_PREUVE = ['pieceManque']; // lot FCI-71j : ce qui manque pour dater la pièce (change quand le papier est relié)
 const LIGNE_COMPTABLE = ['compte', 'aux', 'debit', 'credit'];
 const LIGNE_DESCRIPTIF = ['auxLib'];
 const LIGNE_PREUVE = ['statut', 'raison', 'preuve', 'lettrage'];
-const CHAMPS_ECRITURE = new Set([...ECRITURE_COMPTABLE, ...ECRITURE_DESCRIPTIF, ...ECRITURE_AUTRES]);
+const CHAMPS_ECRITURE = new Set([...ECRITURE_COMPTABLE, ...ECRITURE_DESCRIPTIF, ...ECRITURE_AUTRES, ...ECRITURE_PREUVE]);
 const CHAMPS_LIGNE = new Set([...LIGNE_COMPTABLE, ...LIGNE_DESCRIPTIF, ...LIGNE_PREUVE]);
 
 export const VERSION_VALIDATION = 'validation-1';
@@ -81,7 +82,9 @@ export function classerEcriture(a, b) {
   if (comptables.length) return { classe: 'comptable', champs: [...comptables, ...descriptifs] };
   if (descriptifs.length) return { classe: 'descriptif', champs: descriptifs };
   const toutes = [...avecTiers, ...LIGNE_PREUVE];
-  if (!egaux(lignesDe(a.lignes, toutes), lignesDe(b.lignes, toutes))) return { classe: 'preuve', champs: LIGNE_PREUVE.filter((k) => !egaux(lignesDe(a.lignes, [...LIGNE_COMPTABLE, k]), lignesDe(b.lignes, [...LIGNE_COMPTABLE, k]))) };
+  const preuvesEcriture = ECRITURE_PREUVE.filter((k) => canon(a[k]) !== canon(b[k])); // lot FCI-71j
+  const preuvesLignes = egaux(lignesDe(a.lignes, toutes), lignesDe(b.lignes, toutes)) ? [] : LIGNE_PREUVE.filter((k) => !egaux(lignesDe(a.lignes, [...LIGNE_COMPTABLE, k]), lignesDe(b.lignes, [...LIGNE_COMPTABLE, k])));
+  if (preuvesEcriture.length || !egaux(lignesDe(a.lignes, toutes), lignesDe(b.lignes, toutes))) return { classe: 'preuve', champs: [...preuvesEcriture, ...preuvesLignes] };
   return { classe: 'identique', champs: [] };
 }
 

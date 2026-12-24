@@ -25,6 +25,7 @@ import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
+import { versionsMemesMontants } from '../compta/faits/factures.js';
 
 const shaTexte = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
@@ -402,8 +403,15 @@ test('A77h : pièce Booking reliée à un débit : lue en base et passée au mod
   // vendeur non lu : nom du fichier ; liasse absente : écritures de fin d'année nulles, jamais une liste vide
   const e = await base({ verdicts: [{ ...PIECES[0], pieces: ['f1#1'] }] }); await ranger1(e, 'lmnp', { ...PIECE, vendeur: null }); await lancerP(e, { modules: { ecrituresPlateformes: faux } }); assert.deepEqual(vu.piecesDebits, [{ cle: 'f1#1', vendeur: 'f1.pdf' }]); assert.equal(vu.od, null); assert.equal(vu.liasseFraiche, false);
   // résultat des plateformes dans les sources : changé seul (journal figé), il fait réécrire
-  const s = (await lu(e))[0].sources; assert.match(s.plateformes_sha, /^[0-9a-f]{64}$/); assert.equal(s.plateformes.length, 6); const fige = { journalLmnp: () => ({ erreur: 'fige' }) }, avec = (x) => lancerP(e, { modules: { ...fige, ecrituresPlateformes: () => ({ od: [], familles: [], ecartees: x, non_calculees: [] }) } });
+  const s = (await lu(e))[0].sources; assert.match(s.plateformes_sha, /^[0-9a-f]{64}$/); assert.equal(s.plateformes.length, 7); const fige = { journalLmnp: () => ({ erreur: 'fige' }) }, avec = (x) => lancerP(e, { modules: { ...fige, ecrituresPlateformes: () => ({ od: [], familles: [], ecartees: x, non_calculees: [] }) } });
   await avec([]); assert.equal((await avec([])).deja, true); assert.equal((await avec([1])).deja, false);
+});
+
+test('A77lk : factures et récapitulatifs Booking passés au lettrage : facture sans récapitulatif = sans lettre, raison dite', async () => {
+  const b = await baseP(), v = versionsMemesMontants('booking')[0]; await jeu(b.faits, 'booking-saint-maurice', AN, { version_code: v, lignes: [{ doc: 'dz', bien: 'b1', periode: '2031-06', montants: { ventes: 900, commission: 100 } }], a_prouver: [], docs: [] });
+  const l = (compte, debit, credit) => ({ compte, debit, credit, statut: 'a-prouver', raison: 'essai' }), od = [{ journal: 'OD', date: '2031-06-30', piece: 'dz', source: `plateforme|${AN}|dz`, lib: 'essai', statut: 'a-prouver', lignes: [l('467040', 800, 0), l('622620', 100, 0), l('706100', 0, 900)] }];
+  const r = await lancerP(b, { modules: { ecrituresPlateformes: () => ({ od, familles: [], ecartees: [], non_calculees: [] }) } }), [j] = await lu(b); assert.equal(r.ok, true);
+  const c = j.lettrage.comptes.find((x) => x.compte === '467040'); assert.deepEqual([c.groupes, c.raisons, c.sans_lettre.raisons], [[], [], [{ raison: 'aucun récapitulatif de versements lu pour ce bien', lignes: 1, montant: 800 }]]);
 });
 
 // Lot A77j : comptes rendus des gérants, lus dans les jeux actifs
@@ -556,6 +564,12 @@ test('A77-b11 : achat de l\'exercice non payé = aucune dotation au journal, lis
   assert.equal(j.sources.fin_sha.length, 64); assert.ok(v.fin.immobilisations.achatsEcrits.get('fait:z2'), 'second passage : immobilisations lues sur le journal');
 });
 
+test('lot PP4 : le jeu « paypal-banque » actif arrive au journal, sa clé est dans les sources ; un nouveau jeu fait recalculer', async () => {
+  const b = await base(), vus = [], modules = { journalLmnp: (e) => { vus.push(e.paypalBanque); return journalLmnp(e); } }; await lancer(b, { modules }); assert.equal(vus.at(-1), null); assert.equal((await lancer(b)).deja, true);
+  const cle = await jeu(b.faits, 'paypal-banque', AN, { version_code: 'x', mouvements: [], a_prouver: [] }), r = await lancer(b, { modules }); assert.deepEqual([r.ok, r.deja], [true, false]);
+  assert.equal(vus.at(-1).cle, cle); assert.ok((await lu(b))[0].sources.plateformes.includes(cle)); assert.equal((await lancer(b)).deja, true);
+});
+
 // Lot ouverture-lmnp-1 (étape 66b, 24/12/2026) : à partir de la première année réglée, à-nouveaux = ouverture rangée en base, sans retouche.
 // Cas : docs/lancements/LOT-ouverture-lmnp-1.json. Clés et montants inventés.
 const { empreinteOuverture, ARRETS_LECTURE } = await import('../compta/preuves/ouverture-lue.js');
@@ -647,4 +661,18 @@ test('ouverture-lmnp-1 cas 4 : 408 de la clé, FEC de N-1 égal à la clé = ext
   assert.ok(!j2.journal.ecritures.some((e) => String(e.source).startsWith('extourne-ouverture-')));
   assert.deepEqual(j2.journal.listes.extournes_ouverture.causes.map((x) => [x.compte, x.cause]), [['408100', 'fec-precedent-absent']]);
   assert.deepEqual(ouvertureDe(j2)[0].lignes.map((l) => l.compte).sort(), ['101000', '129000', '213000', '408100']);
+});
+
+// Lot ouverture-lmnp-2 (24/12/2026) : la ligne de résultat marquée dans la clé est le résultat de N-1 de l'affectation (lot A77t).
+test('ouverture-lmnp-2 : 129 marqué dans la clé = affectation du 1er janvier (débit 108, crédit 129), à prouver ; marque sur un autre compte ou deux 12 = rien', async () => {
+  const M = (l) => ({ ...l, resultat_exercice: true });
+  const b = await avecCle(cleOuv([LO('213000', 9000, 0), M(LO('129000', 400, 0)), LO('101000', 0, 9400)])), r = await lancer(b, DEPUIS), [j] = await lu(b);
+  assert.equal(r.ok, true);
+  const aff = j.journal.ecritures.filter((e) => String(e.source).startsWith('affectation|'));
+  assert.equal(aff.length, 1); assert.deepEqual(aff[0].lignes.map((l) => [l.compte, l.debit, l.credit, l.statut]).sort(), [['108000', 400, 0, 'a-prouver'], ['129000', 0, 400, 'a-prouver']]);
+  assert.ok(!codes(j).includes('affectation-a-prouver'));
+  for (const [nom, ls] of [['marque sur un 213', [M(LO('213000', 9000, 0)), LO('129000', 400, 0), LO('101000', 0, 9400)]], ['deux 12', [LO('213000', 9000, 0), M(LO('129000', 400, 0)), LO('129000', 100, 0), LO('101000', 0, 9500)]]]) {
+    const b2 = await avecCle(cleOuv(ls)), [j2] = (await lancer(b2, DEPUIS), await lu(b2));
+    assert.ok(!j2.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')), nom); assert.ok(codes(j2).includes('affectation-a-prouver'), nom);
+  }
 });

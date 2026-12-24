@@ -4,6 +4,7 @@
 // rangé ». Aucun document relu. Lot B2-1b-1 : intérêts courus prouvés par les ICNE des relevés annuels déjà rangés (icneDe). Lot B2-3-1 : pièces d'achat et de vente de titres prouvées par l'historique du compte-titres (titresDe). Réponse en comptes seulement (journal public du robot).
 import { cleJeu, cleFin } from './_faits.js';
 import { inventaireEntite, VERSION_INVENTAIRE } from '../compta/faits/inventaire-entite.js';
+import { grandsLivresEnDoute } from '../compta/faits/pieces-entite.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
 import { empreinteConfig } from '../compta/faits/classement.js';
 import { annuelsControles } from './_compta_faits_documents.js';
@@ -22,6 +23,8 @@ export const nomJeuInventaire = (/** @type {string} */ entite) => `inventaire-${
 export async function rangerInventaireEntite(an, entite, d) {
   const cfg = reglesDe(entite);
   if (!cfg || !cfg.inventaire) return null;
+  const doute = grandsLivresEnDoute(d.gl); // lot VR-1 : jamais les écritures de deux grands livres additionnées
+  if (doute) return { ok: false, erreurs: [doute] };
   /** @type {any[]} */ const ecritures = [];
   let refus = 0;
   for (const { faits } of d.lus) for (const [, v] of faits) {

@@ -172,3 +172,53 @@ test('robot : une ligne par société, erreurs de forme non bloquantes, panne = 
   const route = readFileSync('api/compta.js', 'utf8'); assert.match(route, /\n    if \(op === 'formefec' && req\.method === 'POST'\) return send\(res, 200, await \(await import\('\.\/_compta_fec_forme\.js'\)\)\.rangerFormeFec\(Number\(u\.get\('an'\)\), String\(u\.get\('entite'\) \|\| ''\)\)\)/); assert.match(route, /'liasseentite', 'formefec',/);
   const s = readFileSync('compta/preuves/pieces-entite.mjs', 'utf8'), i = s.indexOf('c = Math.max(c, await formeFec('); assert.ok(i > s.indexOf('op=journalentite&') && i < s.indexOf('op=liasseentite&'));
 });
+
+// Lot FCI-71i : l'extourne des sociétés (natures_pieces de config/journal-entites.json, lue par journalDe) est dite « pièce interne »
+test('71i-7 : config réelle FCI et CHELSY : extourne au journal OD = date-piece-interne, jamais date-piece-non-rangee', async () => {
+  const { journalDe } = await import('../compta/faits/journal.js');
+  for (const ent of ['FCI', 'CHELSY']) {
+    const cfg = { ...CFG, natures_pieces: journalDe(ent).natures_pieces };
+    const j = JOURNAL();
+    j.ecritures.splice(1, 0, E('OD', 1, `${AN}-01-01`, [L('768000', 500), L('518800', -500)], { origine: 'od', source: 'extourne-518800' })); // inventé
+    const r = formeFec({ an: AN, journal: j, cfg, communs: COMMUNS, fecAvant: AVANT(), siren: SIREN });
+    assert.equal(r.dits['date-piece-interne'], 2, ent);
+    assert.ok(!r.erreurs['date-piece-non-rangee'], ent);
+  }
+});
+
+// Lot FCI-71j (docs/lancements/LOT-FCI-71j.json) : écriture sans date lue qui dit ce qui manque ; pièces à relier, jamais « manquantes »
+const avecOd = (plus) => { const j = JOURNAL(); j.ecritures.splice(1, 0, E('OD', 1, `${AN}-01-05`, [L('768000', 500), L('518800', -500)], { origine: 'od', source: 'zorglub-1', ...plus })); return j; }; // inventé
+test('71j-1 : pieceManque lisible = erreur date-piece-<cas> et pièce à relier { journal, num, cas, papier } seulement ; aucun fec-obligatoires en plus', () => {
+  for (const cas of ['releve-non-relie', 'lecture-ia']) {
+    const r = f({ journal: avecOd({ pieceManque: { cas, papier: '  papier ZORGLUB  ' } }) });
+    assert.equal(r.erreurs[`date-piece-${cas}`], 2, cas);
+    assert.ok(!r.erreurs['date-piece-non-rangee'] && !r.erreurs['fec-obligatoires'], JSON.stringify(r.erreurs));
+    assert.deepEqual(r.pieces_a_relier, [{ journal: 'OD', num: 'OD-0001', cas, papier: 'papier ZORGLUB' }]);
+    assert.ok(!('manques' in r));
+  }
+});
+
+test('71j-2 : pieceManque mal formé ou papier en espaces = date-piece-non-rangee + alerte ; date lue + pieceManque : la date gagne, alerte ; banque : ignoré', () => {
+  for (const m of [{ cas: 'absent', papier: 'x' }, { cas: 'lecture-ia', papier: '   ' }, 'texte', [1]]) {
+    const r = f({ journal: avecOd({ pieceManque: m }) });
+    assert.equal(r.erreurs['date-piece-non-rangee'], 2, JSON.stringify(m)); assert.equal(r.alertes['piece-manque-illisible'], 2);
+    assert.ok(!r.pieces_a_relier);
+  }
+  const d = f({ journal: avecOd({ pieceManque: { cas: 'lecture-ia', papier: 'x' }, pieceDate: `${AN}-01-04` }) });
+  assert.equal(d.alertes['piece-manque-et-date'], 2); assert.ok(!d.erreurs['date-piece-lecture-ia'] && !d.pieces_a_relier);
+  const j = JOURNAL(); j.ecritures[1].pieceManque = { cas: 'lecture-ia', papier: 'x' };
+  const b = f({ journal: j });
+  assert.ok(!b.pieces_a_relier && !b.alertes['piece-manque-et-date'] && !b.erreurs['date-piece-lecture-ia']);
+});
+
+test('71j-3 : sans pieceManque, la forme n\'a pas de pieces_a_relier (location meublée : même contenu) ; config réelle FCI : inv- au journal OD = interne, pas ailleurs', async () => {
+  const sans = f({ journal: avecOd({}) });
+  assert.ok(!('pieces_a_relier' in sans)); assert.equal(sans.erreurs['date-piece-non-rangee'], 2);
+  const { journalDe } = await import('../compta/faits/journal.js');
+  const cfg = { ...CFG, natures_pieces: journalDe('FCI').natures_pieces };
+  assert.equal(f({ cfg, journal: avecOd({ source: 'inv-OD-1-x' }) }).dits['date-piece-interne'], 2);
+  const autre = f({ cfg, journal: (() => { const j = JOURNAL(); j.ecritures.splice(1, 0, E('AC', 1, `${AN}-01-05`, [L('768000', 500), L('518800', -500)], { origine: 'od', source: 'inv-AC-1' })); return j; })() }); // inventé
+  assert.equal(autre.erreurs['date-piece-non-rangee'], 2);
+  assert.equal(f({ cfg, journal: avecOd({ source: 'titres-1' }) }).erreurs['date-piece-non-rangee'], 2);
+  assert.equal(f({ cfg: { ...CFG, natures_pieces: journalDe('CHELSY').natures_pieces }, journal: avecOd({ source: 'inv-OD-1-x' }) }).erreurs['date-piece-non-rangee'], 2, 'Chelsy : inv- hors liste');
+});

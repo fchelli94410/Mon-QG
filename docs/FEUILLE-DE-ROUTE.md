@@ -47,7 +47,7 @@ Relecture : pro (21/12/2026, relecteur indépendant a8c9e5d9ebca13477, 3e relect
    - Fini quand : 52/52 = reliée à une ligne de banque au centime, OU « à prouver » avec la raison ; test bloquant « 0 ligne classée hors règle » créé ici ; 51 le reprend et ajoute le tableau règle ↔ test.
 55. ✅ Taxe de séjour (après 12) : collectée par la plateforme ou par Franck, jamais un loyer. Prévu : 22/12. Réel : 24/12.
    - Fini quand : pour chaque bien × plateforme, « collectée par la plateforme » (lu sur le relevé de la plateforme) ou « collectée par Franck » (montant + reversement en banque) ; test « 0 taxe de séjour dans le 706 ».
-56. 🔶 TVA LMNP (après 16) : location meublée exonérée sauf para-hôtellerie (CGI art. 261 D 4°). Prévu : 22/12.
+56. ✅ TVA LMNP (après 16) : location meublée exonérée sauf para-hôtellerie (CGI art. 261 D 4°). Prévu : 22/12. Réel : 24/12.
    - Fini quand : chaque bien a un statut TVA écrit en config avec sa source ; test « 0 compte 445 en LMNP sauf bien assujetti prouvé ».
 ### A4. Prêts
 17. ✅ Pauses 2025 prouvées : Arles (juillet), Le Havre (juin-juillet), Courbevoie (juil.-déc.), Montévrain (juil.-août).

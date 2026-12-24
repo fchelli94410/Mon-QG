@@ -23,6 +23,7 @@ import { aJuger, controlerRythmes, fecManquant, jourDuPassage, releveAttendu } f
 import { bilanFichiers, nouveauCompte, opDirecte, prendreFichier } from './fichier-direct.js';
 import { ligneDossiers } from './dossiers.js';
 import { memoireJournal } from './memoire-journal.js';
+import { plafond } from './plafond.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v === undefined ? true : v]; }));
 const AN = Number(args.an);
@@ -31,6 +32,8 @@ const ENT = ENTITE === 'LMNP' ? '' : `&entite=${ENTITE}`;
 const BASE = adresse();
 const lireConfig = createRequire(import.meta.url);
 const transfert = compteur({ adresse: BASE });
+/** lot arret-compta-2 : le robot s'arrête avant la limite gratuite */
+const garde = plafond({ chemin: process.env.GARDE_COMPTA });
 
 async function jeton(/** @type {AbortSignal | undefined} */ signal) {
   const r = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, signal });
@@ -46,7 +49,7 @@ export async function appli(q, corps, seul = false) {
     return prendreFichier(q, { demander: (x, signal) => appliUneFois(x, undefined, signal), compte: fichiers, comparer: Number(process.env.COMPARER_FICHIERS) || 0 });
   }
   // coupure réseau (« fetch failed ») : lectures et calcul d'empreintes relancés 2 fois ; jamais une écriture (op=charger)
-  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|recalculbase|facturesbase|taxefaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
+  const relancable = !corps || /^op=(empreintes|mailspieces|piecesrobot|scansrobot|cacherobot|fecfaits|plateformefaits|paypalfaits|gerantfaits|relevefaits|documentsfaits|archive|ouverturelmnp|formefec|ouvertureentite|journalprovisoire|recalculbase|facturesbase|taxefaits|avisfaits|journallmnp)\b/.test(q); // deux lectures ; piecesrobot : rangement qui se rejoue sans dommage (lot 14) ; cacherobot : lecture ou rangement de la mémoire du robot, rejouable ; scansrobot : idem
   for (let essai = 1; ; essai++) {
     try { return await appliUneFois(q, corps); } catch (e) {
       if (seul === true || !relancable || essai >= 3) throw e;
@@ -54,18 +57,25 @@ export async function appli(q, corps, seul = false) {
     }
   }
 }
+/** garde la mémoire sur place et le dit à l'étape qui la range ; en panne = passage inchangé, phrase fixe @param {{ enregistrer: () => boolean } | null | undefined} m */
+export function garderMemoire(m) {
+  try { if (m?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : pas gardée (écriture impossible)'); }
+}
+/** lot arret-compta-2 : un robot arrêté au plafond garde ce qu'il a lu, le passage suivant va plus loin @param {{ enregistrer: () => boolean } | null | undefined} m */
+export const garderAussiALArret = (m) => garde.avantArret(() => garderMemoire(m));
 /** @param {string} q @param {any} [corps] @param {AbortSignal} [signal] */
 async function appliUneFois(q, corps, signal) {
   const entetes = { Authorization: `Bearer ${await jeton(signal)}`, 'Content-Type': 'application/json' };
   const envoi = corps ? JSON.stringify(corps) : undefined;
-  let r, j;
+  let r, j, erreur;
+  await garde.place(signal);
   transfert.depart(envoi);
   try {
     r = envoi
       ? await fetch(`${BASE}/api/compta?${q}`, { method: 'POST', headers: entetes, body: envoi })
       : await fetch(`${BASE}/api/compta?${q}`, { headers: entetes, signal });
     try { j = await r.json(); } catch { j = { ok: false, erreur: `réponse illisible (${r.status})` }; }
-  } finally { await transfert.fini(r?.headers?.get?.(EN_TETE)); }
+  } catch (e) { erreur = e; throw e; } finally { garde.rendre({ ...await transfert.fini(r?.headers?.get?.(EN_TETE)), statut: r?.status, erreur }); }
   if (r.status !== 200 && !j.erreur) j.erreur = `HTTP ${r.status}`;
   return j;
 }
@@ -366,6 +376,7 @@ async function main() {
   };
   // lot memoire-journal-1 : fichiers déjà lus et inchangés, ni repris ni relus ; « comparer » = passage complet de contrôle, sans mémoire
   const memoire = await memoireJournal({ appel: appli, chemin: Number(process.env.COMPARER_FICHIERS) > 0 ? '' : process.env.MEMOIRE_JOURNAL });
+  garderAussiALArret(memoire);
   const liste = await appli(`op=releves&an=${AN}${ENT}`);
   if (!liste.ok) { console.log(`::error::liste des relevés : ${sansChiffre(liste.erreur)}`); process.exit(1); }
   console.log(ligneDossiers(liste.comptes));
@@ -472,7 +483,7 @@ async function main() {
   if (ENT) ecarts += await rangerFaitsDocuments(AN, ENTITE, appli, console.log, texteDuPdf, texteOcrColonnes, texteDuDoc, !juger && attentes > 0 && !retards, memoire); // lot FCI-31b-1 : après les relevés (le classement les lit)
   if (ENT) ecarts += await rangerGrandLivre(AN, ENTITE, appli, console.log, juger); // lot FCI-B2-0 : grand livre du cabinet en faits (entité sans étape « pièces et journal »)
   // lot memoire-journal-1 : gardé même si le passage finit rouge (écart compta) ; en panne = passage inchangé, phrase fixe
-  try { if (memoire?.enregistrer() && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'memoire=oui\n'); } catch { console.log('mémoire sur place : pas gardée (écriture impossible)'); }
+  garderMemoire(memoire);
   const etat = await etatBase();
   console.log(`base : ${etat.tables ? `${etat.releves} relevés, ${etat.lignes} lignes, ${etat.sansReleve} ligne(s) sans relevé connu${etat.attendu !== etat.lignes ? ', lignes ≠ total des relevés' : ''}` : `illisible (${sansChiffre(etat.erreur)})`}`);
   if (!etat.ok) ecarts++;

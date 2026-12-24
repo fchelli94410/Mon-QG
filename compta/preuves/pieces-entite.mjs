@@ -6,6 +6,7 @@
 //    non rangés, le robot renvoie leur texte, pdftotext -layout ou OCR si scanné) ;
 // 2 bis. ouverture de N+1 tirée du grand livre de N (op=ouvertureentite, lot ouverture-entites-2026-1) ;
 // 3. journal en partie double de l'exercice et comparaison au grand livre (op=journalentite).
+// Exercice pas encore à juger : 1, puis journal provisoire seulement (op=journalprovisoire, lot journal-provisoire-1).
 // 4. forme du FEC tiré de ce journal (op=formefec, étape 71) : nombres d'erreurs par contrôle, jamais bloquant, sauf panne.
 // Journal PUBLIC : comptes seulement, aucun montant ni nom. Code 1 si l'appli refuse ou si un contrôle du journal est faux.
 import crypto from 'node:crypto';
@@ -45,13 +46,13 @@ export async function rangerPieces(an, entite, sorte, appel = appli, log = conso
 }
 
 /** @param {number} an @param {string} entite @param {typeof appli} [appel] @param {(m: string) => void} [log] @param {any} [cfg]
- * @param {boolean} [juger] lot annee-en-cours-1 : false = exercice pas encore à juger, FEC N-1 seulement (jamais reçu = « manquant ») */
+ * @param {boolean} [juger] lot annee-en-cours-1 : false = exercice pas encore à juger : FEC N-1 (jamais reçu = « manquant ») puis journal provisoire ; un FEC en échec arrête avant */
 export async function journalEntite(an, entite, appel = appli, log = console.log, cfg = JOURNAL, juger = true) {
   const f = await appel(`op=fecfaits&an=${an - 1}&entite=${entite}`, {});
   if (!juger && fecManquant(f)) log(`FEC ${entite} ${an - 1} : manquant (jamais rangé)`);
   else if (!f.ok) { log(`::error::FEC ${entite} ${an - 1} : ${sansChiffre(f.erreur)}`); return 1; }
   else log(`FEC ${entite} ${an - 1} : ${f.lignes} lignes${f.deja ? ' (déjà rangé, rien relu)' : ''}`);
-  if (!juger) { log(`pièces et journal ${entite} ${an} : pas encore calculés, exercice pas encore à juger`); return 0; }
+  if (!juger) { log(`pièces et journal définitif ${entite} ${an} : pas encore calculés, exercice pas encore à juger`); return journalProvisoire(an, entite, appel, log); }
   let c = 0, plaquetteEnErreur = false, jurEnErreur = false, glEnErreur = false;
   for (const s of SORTES) {
     if (FACULTATIVES.includes(s) && !(cfg.pieces && cfg.pieces[entite] && cfg.pieces[entite][s])) { log(`${s} ${entite} ${an} : aucun réglage, sautée`); continue; }
@@ -64,6 +65,47 @@ export async function journalEntite(an, entite, appel = appli, log = console.log
   return Math.max(c, await calculsEntite(an, entite, appel, log, cfg, { glEnErreur, plaquetteEnErreur, jurEnErreur }));
 }
 
+/** Lot provisoire-depuis-base-2 : relevés rangés en base, jours et nombres seulement ; null si la réponse n'a pas ce contrôle. @param {any} r @param {boolean} classees */
+export function phraseReleves(r, classees) {
+  const jour = (/** @type {any} */ x) => /^\d{4}-\d\d-\d\d$/.test(String(x)), n = ['comptes', 'sansReleve', 'jourNonLu', 'relevesSansJour', 'coupes'];
+  if (!r || !n.every((k) => Number.isInteger(r[k]) && r[k] >= 0) || r.repris !== classees || typeof r.ancienClassement !== 'boolean') return null;
+  if (!(jour(r.premier) && jour(r.dernier)) && !(r.premier === null && r.dernier === null)) return null;
+  const suite = `${r.sansReleve} compte(s) sans relevé sur ${r.comptes}, ${r.coupes} à la suite coupée, ${r.jourNonLu} au jour non lu, ${r.relevesSansJour} relevé(s) sans jour lu`;
+  if (r.sansReleve === r.comptes) return `aucun relevé rangé en base ; ${suite}`;
+  const jours = r.premier ? `rangés en base, derniers arrêtés entre le ${r.premier} et le ${r.dernier}` : 'rangés en base, aucun jour d\'arrêté lu';
+  return `${jours}, ${r.repris ? `repris dans ce journal${r.ancienClassement ? ' par un classement aux règles plus anciennes' : ''}` : 'PAS encore dans ce journal'} ; ${suite}`;
+}
+
+/** Lot journal-provisoire-1 : journal d'un exercice en cours, parti de l'ouverture rangée en base. 0 = dit, 1 = contrôle faux, refus ou panne.
+ * @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log
+ * @param {boolean} [depuisBase] passage « depuis la base » : l'appli doit avoir contrôlé la sauvegarde et les relevés, et dire leurs jours */
+export async function journalProvisoire(an, entite, appel, log, depuisBase = false) {
+  const titre = `journal provisoire ${entite} ${an}`, entier = (/** @type {any} */ n) => Number.isInteger(n) && n >= 0;
+  /** @type {any} */ let j;
+  try { j = await appel(`op=journalprovisoire&an=${an}&entite=${entite}`, {}); } catch { j = null; }
+  if (j && j.ok === false && j.code === 'avant-premiere-annee') { log(`${titre} : sauté, exercice d'avant la première année ouverte par la base`); return 0; }
+  if (j && j.ok === false && j.code === 'ouverture-absente' && j.attendue === false) { log(`${titre} : ouverture pas encore rangée, exercice ${an - 1} pas encore à juger`); return 0; }
+  if (j && j.ok === false) { log(`::error::${titre} : ${sansChiffre(j.erreur)}${j.code === 'sauvegarde-ancienne' ? ' : sauvegarde trop ancienne, ou impossible à vérifier' : j.code === 'classement-perime' ? ' : passage complet nécessaire' : ''}${entier(j.refusees) ? `, ${j.refusees} écriture(s) refusée(s)` : ''}`); return 1; }
+  const n = ['ecritures', 'extournes', 'papiers', 'lignesBanque', 'lignesAttendues', 'refusees', 'aProuver', ...(j && j.classees ? ['soldes', 'soldesEgaux', 'comptesSuivis', 'arretesFaux'] : [])];
+  if (!j || j.ok !== true || j.provisoire !== true || typeof j.classees !== 'boolean' || typeof j.controlesOk !== 'boolean' || typeof j.equilibre !== 'boolean' || !n.every((k) => entier(j[k]))) { log(`::error::${titre} : réponse illisible`); return 1; }
+  if (depuisBase) {
+    const dit = phraseReleves(j.releves, j.classees);
+    if (!dit) { log(`::error::${titre} : appli sans les contrôles de ce passage (sauvegarde, relevés), journal pas jugé`); return 1; }
+    log(`relevés de banque ${entite} ${an} : ${dit}`);
+  }
+  const banque = j.classees ? `lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, soldes de banque ${j.soldesEgaux}/${j.comptesSuivis} égaux (${j.soldes} contrôlés), ${j.arretesFaux} arrêté(s) faux, virements internes ${j.virementsSoldes === true ? 'soldés' : 'NON soldés'}`
+    : 'lignes de banque pas encore classées, soldes de banque pas jugés';
+  log(`${j.controlesOk ? '' : '::error::'}${titre} : ${j.ecritures} écritures, dont 1 d'ouverture, ${j.extournes} extourne(s), ${j.papiers} tirée(s) de papiers ; ${banque} ; équilibre ${j.equilibre ? 'oui' : 'NON'}, ${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre pas encore comparé${j.deja ? ' (déjà rangé)' : ''}`);
+  return j.controlesOk ? 0 : 1;
+}
+
+/** Lot journal-fige-1 : ligne du robot pour un journal validé (nombres seuls). @param {number} an @param {string} entite @param {any} j réponse du rangement */
+export function ligneFige(an, entite, j) {
+  if (!j.refuse) return `journal ${entite} ${an} figé : journal validé gardé`;
+  const r = j.reecriture;
+  return `::error::journal ${entite} ${an} figé : réécriture refusée : ${r ? `${r.nouvelles} nouvelles, ${r.disparues} disparues, ${r.changees} changées` : 'écarts non comptés'}`;
+}
+
 /** Calculs qui lisent seulement la base, dans l'ordre : ouverture de N+1, journal, forme du FEC, liasse ; aussi pour un passage depuis la base
  * (lot societes-base, compta/preuves/societe-base.mjs). @param {number} an @param {string} entite @param {typeof appli} appel @param {(m: string) => void} log
  * @param {any} cfg @param {{ glEnErreur?: boolean, plaquetteEnErreur?: boolean, jurEnErreur?: boolean }} [rates] pièces non rangées à ce passage */
@@ -71,6 +113,8 @@ export async function calculsEntite(an, entite, appel, log, cfg, { glEnErreur = 
   let c = await ouvertureSuivante(an, entite, appel, log, glEnErreur || plaquetteEnErreur);
   const j = await appel(`op=journalentite&an=${an}&entite=${entite}`, {});
   if (!j.ok) { log(`::error::journal ${entite} ${an} : ${sansChiffre(j.erreur)}`); return 1; }
+  // lot journal-fige-1 : journal validé figé ; nombres seuls (dépôt public), le robot continue (forme du FEC, liasse)
+  if (j.fige) log(ligneFige(an, entite, j));
   log(`journal ${entite} ${an} : ${j.ecritures} écritures, lignes de banque ${j.lignesBanque}/${j.lignesAttendues}, équilibre ${j.equilibre ? 'oui' : 'NON'}, soldes de banque ${j.soldesEgaux}/${j.soldes}, ${j.arretes ? `arrêtés ${j.arretes.egaux}/${j.arretes.controles} égaux (${j.arretes.nonControles} non contrôlés sur ${j.arretes.total}), ` : ''}${j.refusees} refusée(s), ${j.aProuver} jambe(s) à prouver ; grand livre : ${j.comptes} comptes, ${j.egaux} égaux, ${j.ecarts} écarts (${j.sansCause} sans cause)`);
   if (j.ventes) log(j.ventes.lu ? `ventes ${entite} ${an} : ${j.ventes.documents} documents = ${j.ventes.copies} copie(s) + ${j.ventes.sans_numero_date} sans n° ou date + ${j.ventes.factures} facture(s) ; ${j.ventes.exercice} de l'exercice (${j.ventes.hors_exercice} hors exercice), ${j.ventes.ecrites} écrite(s), ${j.ventes.a_prouver} à prouver` : `ventes ${entite} ${an} : non lues`);
   c = Math.max(c, j.controlesOk ? 0 : 1);

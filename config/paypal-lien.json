@@ -1,0 +1,7 @@
+{
+  "_source": "Lot PP4 (24/12/2026) : lien entre un crédit de banque et le retrait du compte PayPal qui l'explique (compta/preuves/paypal-lien.js).",
+  "regle_credit": "paypal-compte",
+  "_regle_credit": "Règle de config/classement.json qui reconnaît un virement venu du compte PayPal. Les débits (« paypal-prlv ») ne sont pas reliés : la facture tranche.",
+  "delai_jours": 5,
+  "_delai_jours": "Le crédit arrive de 0 à 5 jours après le retrait (0 à 1 vu sur l'exercice clos) ; jamais avant."
+}

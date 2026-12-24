@@ -18,7 +18,7 @@ const GL = (totaux) => ({ totaux });
 const f = (lignes, o = {}) => formeFec({ an: AN, journal: { ecritures: [AN_E, E(1, lignes)], ...(o.auxiliaires ? { auxiliaires: o.auxiliaires } : {}) }, cfg: o.cfg || CFG, communs: {}, fecAvant: o.avant || AVANT, siren: SIREN, gl: o.gl === undefined ? GL({ CNOUVEAU: { lib: 'NOUVEAU CLIENT' } }) : o.gl });
 const T = (r) => [r.erreurs['tiers-sans-nom'], r.erreurs['tiers-ambigu'], r.dits['tiers-gl-n']];
 
-test('version : forme-fec-6 (lot FCI-71e)', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-6'));
+test('version : forme-fec-8 (lot FCI-71j)', () => assert.equal(VERSION_FORME_FEC, 'forme-fec-8'));
 
 test('cas 1 : code nouveau sur un collectif listé, libellé au grand livre : pris, dit « tiers-gl-n »', () => {
   assert.deepEqual(T(f([L('411000', 100, 'CNOUVEAU'), L('512100', -100)])), [undefined, undefined, 1]);

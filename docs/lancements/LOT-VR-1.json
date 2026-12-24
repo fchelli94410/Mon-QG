@@ -1,0 +1,115 @@
+{
+ "lot": "VR-1",
+ "demande": [
+  "Franck, 23/12/2026 (écrit) : « ça veut dire comment on fait quand je serai plus là pour vérifier à chaque fois quand ça sera notre utilisateur »",
+  "Coordinateur, 23/12/2026 : repartir du besoin (un document remplacé ne doit jamais donner un ancien chiffre), garder le plus petit morceau utile",
+  "Coordinateur, 23/12/2026 : FCI et Chelsy ne lisent jamais deux grands livres ensemble"
+ ],
+ "existant": "api/_compta_faits_entite.js (rangerPiecesEntite) range les grands livres trouvés ; compta/faits/pieces-entite.js (jeuPieces, sorte gl) mêle leurs totaux compte par compte : avec deux versions, le dernier nom gagne, donc parfois l'ancien chiffre, et un compte supprimé par le rectifié reste ; api/_compta_faits_inventaire.js additionne leurs écritures ; api/_compta_journal_entite.js compare le journal à ce mélange. Le cas « grand livre absent » (gl null) existe déjà partout : comparaison absente, contrôles faux, robot rouge. L'ouverture de l'année suivante est déjà refusée dès qu'un point est à prouver. Code en ligne essayé sur chaque cas (étude version-rectifiee.md, essai-code-actuel.mjs)",
+ "methode": "Un seul principe : deux contenus différents rangés pour la même société et la même année = aucun chiffre du cabinet repris, jusqu'à ce qu'un seul reste. Quatre changements. 1) rangerPiecesEntite, sorte gl : fichiers de même empreinte = un seul document (le premier nom), avant la demande de lecture ; le nombre de fichiers trouvés rendu au robot ne change pas (FCI reste rouge à deux fichiers). 2) jeuPieces, sorte gl, plus d'un document : totaux vides, pas d'écritures, une ligne à prouver « N grands livres différents rangés : lequel fait foi n'est pas établi », et les refus de lecture rangés à part, document par document (champ refus_par_doc ; documents triés, pour que l'ordre des noms ne change pas la clé), pour que le restant retrouve les siens et seulement les siens, sans liste qui grossit à chaque passage ; la relecture prend ce champ s'il existe, sinon la liste d'aujourd'hui ; un seul document ou aucun : jeu identique, même clé. 3) rangerInventaireEntite, après le retour des sociétés sans réglage d'inventaire (Chelsy inchangée) : jeu du grand livre à plus d'un document = réponse en erreur avec la raison, rien rangé. 4) journal : jeu du grand livre à plus d'un document = grand livre absent (gl null), écritures du cabinet null et inventaire null (l'ancien inventaire n'est donc pas repris) ; la clé du jeu reste dans les sources et un point « grand livre du cabinet » à prouver dit la raison exacte (sans compte : la liasse passe donc aussi à prouver, par prudence) ; l'inventaire non employé n'est pas cité dans les sources. Le nombre de documents du jeu suffit (docs.length > 1) : un ancien mélange déjà en base est aussi refusé. Aucun choix automatique de la version la plus récente. Hors lot : ancien inventaire repris quand il ne reste qu'UN grand livre et que son inventaire échoue (défaut d'aujourd'hui, robot rouge ; lot suivant : lier l'inventaire à la clé du grand livre, ce qui demande un passage complet des robots, impossible pendant la coupure) ; lire la date d'édition et choisir seul ; fichier nommé autrement ; mails ; liste des écarts ; note « total illisible » perdue quand un document disparaît seul puis revient (défaut d'avant ; une suite de plus y mène : deux versions, une seule, les deux, puis l'autre ; aucun chiffre faux vu, l'ouverture exige l'équilibre) ; fichier rectifié de plus de 3 Mo : non rangé, robot rouge, ancien jeu gardé ; journal provisoire de l'année suivante déjà rangé : reste en base, ouverture refusée ; deux copies exactes pour FCI : le robot reste rouge « 2 fichiers, un seul attendu », comme aujourd'hui",
+ "preuve_de_fin": "Un essai par cas, écrit avant le code et vu échouer d'abord, textes inventés, rangement complet en mémoire. npm test à 0 échec. Après le passage normal des robots, en lecture seule : jeux grand livre, inventaire et journal 2025 des deux sociétés au même contenu qu'avant",
+ "cas_reels": [
+  {
+   "cas": "Un seul grand livre rangé (les deux sociétés en 2025)",
+   "attendu": "Même jeu, même clé, même inventaire, même journal",
+   "piege": false
+  },
+  {
+   "cas": "Aucun grand livre rangé",
+   "attendu": "« absent », comme aujourd'hui",
+   "piege": false
+  },
+  {
+   "cas": "Original et rectifié côte à côte (aujourd'hui : totaux mêlés)",
+   "attendu": "Aucun total, aucune écriture, la raison en tête des points à prouver, ouverture suivante refusée",
+   "piege": false
+  },
+  {
+   "cas": "Les mêmes, noms dans l'ordre inverse (aujourd'hui : l'ancien chiffre gagne)",
+   "attendu": "Même résultat",
+   "piege": true
+  },
+  {
+   "cas": "Le rectifié supprime un compte (aujourd'hui : le compte reste, sans note)",
+   "attendu": "Le compte n'apparaît nulle part",
+   "piege": true
+  },
+  {
+   "cas": "Même fichier rangé deux fois sous deux noms (aujourd'hui : « imprimé deux fois », ouverture bloquée)",
+   "attendu": "Un seul document, mêmes chiffres, aucun point à prouver de plus, ouverture non bloquée",
+   "piege": true
+  },
+  {
+   "cas": "Trois fichiers : l'original, sa copie et le rectifié",
+   "attendu": "Deux contenus : aucun chiffre",
+   "piege": true
+  },
+  {
+   "cas": "Grand livre reçu en deux morceaux",
+   "attendu": "Aucun chiffre (jamais vu dans nos dossiers ; prudent)",
+   "piege": true
+  },
+  {
+   "cas": "Deux versions alors qu'un ancien inventaire est rangé (aujourd'hui : le journal le reprend)",
+   "attendu": "Inventaire non recalculé, avec la raison, et non repris par le journal",
+   "piege": true
+  },
+  {
+   "cas": "Deux versions, puis un des deux fichiers retiré",
+   "attendu": "Le jeu redevient celui du restant, même clé qu'avant le doute : ses chiffres, ses refus de lecture et seulement les siens ; un ancien inventaire peut rester si le nouveau échoue (hors lot, robot rouge)",
+   "piege": true
+  },
+  {
+   "cas": "Une version au total illisible, trois passages de suite avec les deux fichiers",
+   "attendu": "Le jeu ne change pas d'un passage à l'autre, aucune liste qui grossit",
+   "piege": true
+  },
+  {
+   "cas": "Écritures de banque ou d'ouverture reprises du grand livre du cabinet, avec deux versions",
+   "attendu": "Non reprises ; contrôles du journal faux, robot rouge",
+   "piege": true
+  },
+  {
+   "cas": "Mélange de deux versions déjà en base avant ce lot",
+   "attendu": "Refusé par le journal",
+   "piege": true
+  },
+  {
+   "cas": "Deux plaquettes différentes",
+   "attendu": "À prouver, comme aujourd'hui",
+   "piege": false
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "PDF sans aucun total : compte comme un contenu différent, donc aucun chiffre ; envoi illisible : rien écrit, comme aujourd'hui",
+  "service_sature": "OneDrive ou base muets : erreur du passage, rien écrit ; la liste du dossier est lue entière ou en erreur",
+  "donnee_absente": "aucun grand livre : absent, comme aujourd'hui"
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ae4bb1af2832dd5ca (neuf), après un « non » avant code (ae83ce3409e98d183), fiche corrigée",
+  "verdict": "pro",
+  "avis": "Aucun bloquant ; méthode codée et essayée dans une copie, clé identique avec un seul fichier. Au codage : inventaire non cité en doute, point sans compte = cause globale à tester, essai FCI avec un ancien inventaire, documents triés ; limites reprises ici"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "étude version-rectifiee.md ; code en ligne lancé sur chaque cas ; deux avis « non » du 23/12 sur des lots plus gros, repartis du besoin"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "fils FCI et Chelsy prévenus le 24/12 avant le premier code ; accord des deux ; api/_compta_journal_entite.js codé après l'envoi en recette du lot journal-fige-1 (Chelsy), par fusion ; aucun changement de leurs réglages"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "un seul grand livre 2025 rangé par société le 23/12 ; essais sur textes inventés"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "un rectifié rangé à côté de l'original met la comparaison « absente » et le robot au rouge jusqu'à ce qu'un seul reste : jamais un chiffre faux, mais une action à dire ; le cas d'aujourd'hui (un seul fichier) garde la même clé"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; aucune forme de fait changée, le passage suivant refait le jeu"
+  }
+ }
+}

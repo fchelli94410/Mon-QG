@@ -60,7 +60,8 @@ import { rangerPiecesEntite } from '../api/_compta_faits_entite.js';
 import { rangerJournalEntite } from '../api/_compta_journal_entite.js';
 import { cleJeu, cleFin } from '../api/_faits.js';
 
-const CFG = journalDe('CHELSY');
+// lot chelsy-arretes : ces essais (relevés inventés sans soldes imprimés ni lignes) jugent le reste du journal ; les arrêtés de Chelsy sont jugés dans tests/chelsy-arretes.test.js
+const CFG = { ...journalDe('CHELSY'), arretes: false };
 const COL = ['id', 'compte', 'date', 'montant', 'libelle', 'regle', 'type', 'famille', 'statut', 'raison', 'en_face'];
 const ligneCl = (id, compte, date, montant, libelle, regle, statut = 'a-prouver') => [id, compte, date, montant, libelle, regle, null, null, statut, statut === 'reliee' ? null : 'r', null];
 const CL = { colonnes: COL, compteurs: { lignes: 5 }, lignes: [
@@ -273,4 +274,49 @@ test('C2-S31-2 (relecture) : solde au 31/12 entier mais point à prouver ouvert 
   assert.equal(autre.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent').date, '2029-12-31');
   const nul = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: { comptes: RL.comptes.map((c) => (c.compte === 'chelsy-ca-excedent' ? { ...c, solde_31_12: null } : c)) }, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
   assert.equal(nul.journal.controles.soldes_banque.find((s) => s.compte === 'chelsy-ca-excedent').date, '2029-11-30');
+});
+
+// Lot FCI-71i (fiche docs/lancements/LOT-FCI-71i.json) : date de pièce lue sur le papier, jamais la date d'écriture tenue pour lue
+test('71i-1 : courus imprimés datés de l\'arrêté lu ; extourne sans date (pièce interne, natures_pieces) ; facture non parvenue = date de sa facture lue par programme', () => {
+  const FAC = { factures: [{ numero: '00000009', date: '2030-03-01', taux: '20,00', ht: 8000, ttc: 9600, lignes: [{ libelle: 'Bilan', ht: 7500, cloture: '2029-12-31' }, { libelle: 'Registre', ht: 500, cloture: null }] }], a_prouver: [] }; // inventé
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
+  const src = (s) => r.journal.ecritures.find((e) => String(e.source).startsWith(s));
+  assert.equal(src('courus-dat').pieceDate, '2029-12-31');
+  assert.equal(src('extourne-').pieceDate, null);
+  const fnp = src('fnp-');
+  assert.equal(fnp.date, '2029-12-31');
+  assert.equal(fnp.pieceDate, '2030-03-01', 'date de la facture de N+1, pas la date d\'écriture');
+  assert.deepEqual(CFG.natures_pieces, [{ nature: 'interne', journal: 'OD', debuts: ['extourne-'] }]);
+});
+
+test('71i-2 : 408 soldé par plusieurs factures lues = date de la plus récente ; même n° de facture porté deux fois = aucune date ; fiches IA = aucune date', () => {
+  const FAC = { factures: [{ numero: '00000010', date: '2029-03-01', taux: '20,00', ht: 1000, ttc: 1200, lignes: [{ libelle: 'Bilan', ht: 1000, cloture: '2028-12-31' }] }, // inventé
+    { numero: '00000013', date: '2029-05-02', taux: '20,00', ht: 500, ttc: 600, lignes: [{ libelle: 'Liasse', ht: 500, cloture: '2028-12-31' }] }], a_prouver: [] }; // inventé
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
+  const s408 = r.journal.ecritures.find((e) => String(e.source).startsWith('408-'));
+  assert.ok(s408, 'écriture 408');
+  assert.equal(s408.pieceDate, '2029-05-02');
+  const DOUBLE = { factures: [0, 1].map((i) => ({ numero: '00000009', date: `2030-0${i + 2}-01`, taux: '20,00', ht: 100, ttc: 120, lignes: [{ libelle: 'Bilan', ht: 100, cloture: '2029-12-31' }] })), a_prouver: [] }; // inventé
+  const r2 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: DOUBLE });
+  const fnps = r2.journal.ecritures.filter((e) => String(e.source).startsWith('fnp-'));
+  assert.ok(fnps.length >= 1);
+  assert.ok(fnps.every((e) => !e.pieceDate), 'deux factures du même n° : aucune date choisie au hasard');
+  const r3 = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const ia = r3.journal.ecritures.filter((e) => /^(fnp-|408-|don-)/.test(String(e.source)));
+  assert.ok(ia.length > 0);
+  assert.ok(ia.every((e) => !e.pieceDate), 'fiche remplie par IA ou reçu du don : jamais une date lue');
+});
+
+// Lot FCI-71j : don et 408 ou facture non parvenue venus des fiches IA = pièce à relier « lecture-ia » ; facture de l'exercice lue = date de pièce
+test('71j-6 : fiches IA (don, fnp, 408) : pieceManque lecture-ia, papier sans identifiant de fiche ; jeu fac : fac-<n°> daté de sa facture, n° en double = sans date', () => {
+  const r = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null });
+  const ia = r.journal.ecritures.filter((e) => /^(fnp-|408-|don-)/.test(String(e.source)));
+  assert.ok(ia.some((e) => String(e.source).startsWith('don-')) && ia.length > 1);
+  for (const e of ia) { assert.equal(e.pieceManque.cas, 'lecture-ia'); assert.ok(['reçu fiscal du don (fiche remplie par IA, non relue par programme)', 'facture du fournisseur (fiche remplie par IA, non relue par programme)'].includes(e.pieceManque.papier), 'texte fixe, sans identifiant de fiche'); }
+  const FAC = { factures: [{ numero: '00000011', date: '2029-06-01', taux: '20,00', ht: 100, ttc: 120, lignes: [{ libelle: 'Forfait', ht: 100, cloture: null }] }], a_prouver: [] }; // inventé
+  const a = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: FAC });
+  const fac = a.journal.ecritures.find((e) => e.source === 'fac-00000011');
+  assert.equal(fac.pieceDate, '2029-06-01'); assert.ok(!fac.pieceManque);
+  const b = journalEntite({ an: 2029, cfg: CFG, classement: CL, fec: FEC1, releves: RL, suivants: SUIV, fiches: FICHES, dat: DATJ, gl: null, fac: { ...FAC, factures: [FAC.factures[0], { ...FAC.factures[0], date: '2029-07-01' }] } });
+  assert.ok(b.journal.ecritures.filter((e) => e.source === 'fac-00000011').every((e) => !e.pieceDate));
 });

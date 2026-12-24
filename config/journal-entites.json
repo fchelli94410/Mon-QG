@@ -27,10 +27,26 @@
     "cases_journal": ["218", "230", "242", "254", "262", "294"],
     "intermediaires": { "cleerz-courbevoie": "467010", "baltard-montevrain": "467020", "poulet-le-havre": "467030", "booking-saint-maurice": "467040", "airbnb": "467050", "abritel": "467060" },
     "delai_virement_jours": 5, "delai_rapprochement_jours": 45,
+    "credit_tiers": {
+      "_source": "Lot prets-credit-tiers-1 (24/12/2026) : un crédit du même montant qu'un débit de prêt met l'échéance en doute (rendue par la banque ?), sauf un virement reçu d'un tiers au plus tard le jour du débit. Motifs lus sur le libellé en minuscules, sans accent ni ponctuation. motif = virement reçu ; sauf = mot de retour, d'échéance ou de prêt ; banques = noms de la banque qui tient le compte débité. Un doute garde l'échéance à prouver.",
+      "motif": "^(\\d\\d \\d\\d )?vir(ement)?\\b(?!.*\\b(vers|emis|emise|permanent)\\b)",
+      "sauf": "annul|\\bann\\b|rejet|\\brej\\b|refus|retour|\\bremb|\\bprlv|prelev|\\brbt|\\brmb|extourn|regul|\\beche|\\bech\\b|\\bpret|impaye|contre ?pass|restitu|mensualite|credit immo",
+      "banques": { "BRED": "\\bbred\\b|banque populaire", "CA": "\\bc ?a\\b|crcam|credit agricole", "LCL": "\\blcl\\b|credit lyonnais", "N26": "\\bn26\\b", "SG": "\\bs ?g\\b|societe generale" }
+    },
     "sans_justificatif": {
       "_source": "Lot SJ-1 (23/12/2026), règle config/decisions-compta.json › lmnp-sans-justificatif : natures que l'utilisateur peut donner à une dépense sans justificatif qu'il valide → compte de charge ; compte null = jamais comptée ; plafond : comptes_pieces.plafond_consommable ; periode : réserve de période ; regles_refusees : règles de classement d'un impôt (s'ajoutent à comptes_pieces.regles_en_attente) ; mots_refuses : mots entiers du libellé d'un impôt ou d'une amende. Aucune donnée réelle ici.",
       "regles_refusees": ["tf", "th"],
       "mots_refuses": ["impf", "impot", "impots", "dgfip", "tresor public", "finances publiques", "taxe", "taxes", "amende", "amendes", "contravention", "contraventions", "fps", "antai", "urssaf", "tresorerie", "direction generale des finances", "d g f i p", "sie", "cfe", "echeance pret"],
+      "_source_sj4": "Lot SJ-4 (24/12/2026) : ce qui n'est pas établi sans papier, donc jamais compté. beneficiaire_inconnu.mots : mots entiers du libellé d'un virement, d'un chèque, d'un service de paiement ou d'envoi d'argent ; comptes_sans_mode : comptes dont le relevé lu ne garde pas le mode de paiement (compta/preuves/releves.js) ; livraison_inconnue.regles : règles de classement d'un site de vente dont l'adresse de livraison n'est pas lue ; remboursement_marchand : jours après l'achat (prudence interne) et mots du libellé qui ne nomment pas un marchand.",
+      "beneficiaire_inconnu": {
+        "mots": ["vir", "virement", "virements", "wero", "paylib", "cheque", "cheques", "chq", "paypal", "wise", "revolut", "remitly", "mangopay", "mgp", "leetchi", "lydia", "skrill", "western union", "moneygram"],
+        "comptes_sans_mode": ["N26"]
+      },
+      "livraison_inconnue": { "regles": ["amazon"] },
+      "remboursement_marchand": {
+        "delai_jours": 180,
+        "mots_vides": ["carte", "cartes", "achat", "achats", "paiement", "paiements", "payments", "facture", "commerce", "electronique", "prlv", "prelevement", "sepa", "rcur", "core", "europeen", "instantane", "inst", "vir", "virement", "recu", "emis", "vers", "pour", "chez", "provenance", "motif", "date", "ref", "libelle", "mandat", "creancier", "contrat", "numero", "client", "compte", "iban", "cpt", "suite", "web", "www", "com", "ademe", "logitel", "pays", "bas", "france", "luxembourg", "rembt", "remb", "remboursement", "rbt", "remise", "avoir", "annulation", "annul", "retour", "rejet", "credit", "les", "des", "aux", "sur", "sas", "sasu", "sarl", "eurl", "sci", "snc", "cie", "ste", "societe", "ets", "sumup", "zettle", "paypal", "stripe", "mgp", "mangopay"]
+      },
       "natures": [
         { "id": "fournitures", "lib": "Petites fournitures", "compte": "606300", "plafond": true },
         { "id": "reparation", "lib": "Réparation du logement", "compte": "615200", "plafond": true },
@@ -57,6 +73,29 @@
       "delai_jours": 45,
       "arrets": ["achat", "achats", "appareil", "appareils", "terminal", "mise en service", "installation", "resiliation", "avoir", "avoirs", "remboursement", "solde anterieur", "impaye", "impayes", "report", "penalite", "penalites", "frais"]
     },
+    "_reserves_regles": "Lot A26j-10 (étape 26, 24/12/2026) : réserve propre des lignes d'une règle du classement, dite même quand les à-nouveaux sont soldés. Une ligne ainsi réservée reste « à prouver » ; son montant ne change pas. Lever une réserve = la retirer ici avec la pièce qui la lève, dans un lot relu. Un abonnement jugé par sa facture prend la place de sa réserve.",
+    "reserves_regles": [
+      {"regle": "loyer-fci", "reserve": "nature de la location, meublée ou nue, non prouvée par une pièce"},
+      {"regle": "loyer-chelsy", "reserve": "nature de la location, meublée ou nue, non prouvée par une pièce"},
+      {"regle": "copro-cbv", "reserve": "fonds de travaux, gros travaux et solde antérieur à sortir de l'appel de copropriété"},
+      {"regle": "copro-stm", "reserve": "fonds de travaux, gros travaux et solde antérieur à sortir de l'appel de copropriété"},
+      {"regle": "copro-mtv", "reserve": "fonds de travaux, gros travaux et solde antérieur à sortir de l'appel de copropriété"},
+      {"regle": "diag-2", "reserve": "frais de vente possibles, pas une charge courante de la location : objet du diagnostic à confirmer"},
+      {"regle": "diag-bs", "reserve": "frais de vente possibles, pas une charge courante de la location : objet du diagnostic à confirmer"},
+      {"regle": "orange", "reserve": "abonnement non jugé : facture, bien ou réglage manquant"},
+      {"regle": "sfr-box", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "edf-ca", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "edf-bred", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "axa-arles", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "axa-cbv", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "axa-mtv", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "assur-pret-mi", "reserve": "période de la facture non lue : charge d'un autre exercice possible"},
+      {"regle": "fideliance", "reserve": "exercice des honoraires non lu : charge à payer de l'exercice précédent possible"},
+      {"regle": "saa-plomberie", "reserve": "bien loué et nature des travaux à confirmer : charge ou immobilisation"},
+      {"regle": "cfe", "reserve": "année de l'avis d'impôt non lue : cotisation d'un autre exercice possible"}
+    ],
+    "_regles_sans_reserve": "Même lot : exceptions motivées [{ regle, motif }] ; aucune aujourd'hui. Une règle de charge ou de produit absente des deux listes, ou présente dans les deux, fait échouer tests/compta-lotA26j10.test.js.",
+    "regles_sans_reserve": [],
     "comptes_pieces": {
       "_source": "Lot A77f (23/12/2026), règle config/decisions-compta.json › lmnp-compte-sur-piece : nature et type notés à la lecture de la pièce → compte de charge ; toute autre combinaison reste au compte d'attente. plafond_consommable : centimes, toutes taxes comprises (BOI-BIC-CHG-20-30-10 § 20 : 500 € hors taxes) ; delai_remboursement_jours : délai de retour courant, prudent ; doutes : mots de la remarque de lecture qui arrêtent la ligne ; regles_en_attente : règles de classement d'un prêt ou de son assurance, jamais celle du bien ; exclus : mots entiers de la remarque ou du vendeur. Aucune donnée réelle ici.",
       "plafond_consommable": 50000,
@@ -75,6 +114,10 @@
   },
   "entites": {
     "CHELSY": {
+      "_natures_pieces": "Lot FCI-71i : pièce interne sans papier (extourne des intérêts courus au 1er jour, journal OD) : date de pièce = date d'écriture, dite date-piece-interne (compta/preuves/forme-fec.js), comme la location meublée.",
+      "natures_pieces": [{ "nature": "interne", "journal": "OD", "debuts": ["extourne-"] }],
+      "_arretes": "Lot chelsy-arretes (24/12/2026) : solde du journal comparé au nouveau solde imprimé de chaque relevé arrêté dans l'exercice (même contrôle que FCI, lot FCI-B3-78a-2c ; C. com. art. L123-14 al. 1).",
+      "arretes": true,
       "journaux": {
         "chelsy-ca-courant": {
           "code": "BQ1",
@@ -280,6 +323,8 @@
       "reglements": { "comptes": ["401000", "444000"], "aux_obligatoire": ["401000"] }
     },
     "FCI": {
+      "_natures_pieces": "Lot FCI-71i : pièce interne sans papier (extourne des intérêts courus au 1er jour, journal OD) : date de pièce = date d'écriture, dite date-piece-interne (compta/preuves/forme-fec.js), comme la location meublée. Lot FCI-71j (FCI) : écriture d'inventaire de l'appli (inv-, journal OD) = pièce interne (état de calcul d'inventaire) datée de la clôture, PCG art. 112-3, comme les dotations de la location meublée.",
+      "natures_pieces": [{ "nature": "interne", "journal": "OD", "debuts": ["extourne-", "inv-"] }],
       "_liasse_repris": "Lot FCI-repris-depose-1 (23/12/2026) : chaque case de la liasse porte à part le montant imprimé de la plaquette du cabinet (dépôt non prouvé, jamais une preuve) ; statuts et compteur des justes inchangés.", "liasse_repris": true,
       "_source": "Lot FCI-B3-78a-1b (22/12/2026, plan /mnt/project-files/refaire-zero/fci/plan-B3-78a1.md v3, feuille action 78a) : journal en partie double de la société, moteur commun. Numéros de comptes = plan de comptes de la société (grand livre 2025 du cabinet et FEC 2024, libellés des comptes lus par gl-entite-v3) ; imputation par la nature du compte (Plan de comptes du PCG, ANC, « Plan-de-comptes-PCG-2025.pdf », anc.gouv.fr : 164 emprunts, 455 comptes courants d'associés, 467 débiteurs et créditeurs divers, 4455 TVA à décaisser, 503 valeurs mobilières, 580 virements internes, 613 locations, 627 services bancaires, 635 impôts et taxes, 646 cotisations de l'exploitant, 661 charges d'intérêts, 764 revenus des valeurs mobilières, 768 autres produits financiers). Règles à plusieurs comptes (prêt, avances, prévoyance, impôts, titres) : compte choisi par le nom imprimé (compte_libelle), sinon 471000 « à prouver » (feuille 78 c', amendée le 22/12). Comparaison au grand livre : « a-comparer » tant que l'action 33 n'est pas faite. Lot FCI-B3-78a-2b-2 : plus-value de cession de l'appli au compte 767100 (PCG 767 « Produits nets sur cessions de valeurs mobilières de placement », 221-1 → 213-8 : frais en charges, produit = brut de cession − brut d'achat), comparée au 767300 du cabinet. Lot FCI-B3-78a-2c : arretes = solde du journal comparé au nouveau solde imprimé de CHAQUE relevé arrêté dans l'exercice (lignes rattachées par relevé ; écart = contrôle faux ; C. com. art. L123-14 al. 1, comptes réguliers et sincères). Lot FCI-B3-78a-3a : ventes = une écriture VE par facture émise lue et contrôlée (jeu documents-<entité>-ventes) à la date de la facture (approximation : achèvement de la prestation non lu ; CGI art. 38-2 bis) : 411000 auxiliaire du client (alias) TTC / 706 du client HT (comptes « PRESTATIONS <CLIENT> 20% » du grand livre 2025 du cabinet, nom vérifié par le code) / TVA en attente 445863 « TVA A REGULARISER » (sous-compte du 4458 du Plan de comptes PCG 2025, lu au grand livre du cabinet qui y passe la « REGUL TVA COLLECTEE » des factures non encaissées) : TVA des prestations exigible à l'encaissement (CGI art. 269-2-c ; option pour les débits non lue en 2025) ; 445712 = TVA collectée du cabinet. Lot FCI-B3-78a-3b : à chaque encaissement relié à une facture écrite, OD attente → 445712 = cumul encaissé × TVA / TTC arrondi au centime moins déjà viré (convention écrite ; CGI art. 269-2-c : exigible à hauteur des sommes encaissées) ; facture non soldée, encaissement non relié, à-nouveau d'attente : à prouver. Coupon 764000 : avis de couponnement rangé et lu, mais la nature du montant retenu (prélèvement français ou retenue étrangère) n'est pas imprimée de façon lisible : produit brut et charge non passés (C. com. L123-19 al. 2 et PCG art. 112-3 : non-compensation, à appliquer une fois la nature lue).",
       "journaux": { "fci-ca-courant": { "code": "BQ1", "lib": "Banque compte courant" }, "fci-ca-excedent": { "code": "BQ2", "lib": "Banque compte excédent" }, "fci-ca-titres": { "code": "BQ3", "lib": "Banque compte espèces titres" } },
@@ -393,7 +438,7 @@
     }
   },
   "libelles_pcg": {
-    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel.",
-    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes" }
+    "_source": "Lot FCI-71b (étape 71, 24/12/2026) : libellé du plan comptable général (règlement ANC n° 2014-03, liste des comptes, article 932-1) pour les seuls comptes créés par la configuration d'une société (attente, virement_interne) quand ni le FEC de N-1 ni le grand livre de l'exercice ne donnent de libellé ; texte officiel non joignable depuis le cloud le 24/12 (site de l'ANC refusé), libellés recoupés sur trois plans comptables publiés, à relire sur le texte officiel. Lot FCI-71h (24/12/2026) : comptes créés par la config du notaire (compta/faits/journal-entite.js › comptesCreesNotaire), libellés des comptes PCG à 4 chiffres 6227, 6358 et 678 (inchangés par le règlement ANC 2022-06), recoupés sur deux nomenclatures publiées (tableau comparatif EBP 2025, plan comptable Mooncard 2026), à relire sur le texte officiel (678 en vigueur en 2025 compris) ; 455100 : libellé du compte le plus précis qui se comprend seul, 455 « Associés - Comptes courants », car 4551 n'est nommé que « Principal ».",
+    "comptes": { "471000": "Comptes d'attente", "580000": "Virements internes", "455100": "Associés - Comptes courants", "622700": "Frais d'actes et de contentieux", "635800": "Autres droits", "678000": "Autres charges exceptionnelles" }
   }
 }
