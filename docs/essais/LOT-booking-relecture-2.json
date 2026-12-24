@@ -1,6 +1,6 @@
 {
  "lot": "booking-relecture-2",
- "code": "a01376b4407200a61bbd0a7d3daa6e5bba398a05",
+ "code": "d09418aa80549b33c4312379078eb5da99373574",
  "cas": [
   {
    "cas": "Jeu actif rangé par booking-v1, textes des factures complets en base, OneDrive absent",
@@ -55,7 +55,7 @@
   {
    "cas": "Relecture refusée ou en panne",
    "conforme": true,
-   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « robot » : refus et panne, les quatre opérations passent"
+   "resultat": "tests/compta-lot-booking-relecture-2.test.js, essai « robot » : refus et panne de la relecture, les quatre opérations passent ; taxe de séjour pas rangée : journal pas refait, celui en place reste"
   }
  ]
 }
