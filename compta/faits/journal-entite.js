@@ -17,6 +17,7 @@ import { affectationN1 } from './affectation.js';
 import { VERSION_ASSUREUR } from './releve-assureur.js';
 import { affectationSurOuverture, fecEgalOuverture, quatreCentHuit, reglementAmbigu, RAISON_408, RAISON_419, RAISON_CHARGE_N1, RAISON_REGLEMENT } from './ouverture-journal.js'; // lot ouverture-societes-1
 import { annuler, detailGrandLivre, rattacher408, causeSansDetail, RAISON_AVOIR_AMBIGU, RAISON_AVOIR_ANNULE, RAISON_AVOIR_ICI, RAISON_AVOIR_SEUL, RAISON_NON_RATTACHEE, RAISON_PARTAGE, RAISON_RESTE_408 } from './rattacher-408.js'; // lot detail-408-ouverture-1
+import { reprisesCca, RAISON_CCA } from './cca-ouverture.js';
 const DOC_ASSUREUR = new RegExp(`^doc:[0-9a-f]{64}:${VERSION_ASSUREUR}$`); // lot FCI-B3-33-1c
 
 const date = (/** @type {number} */ an, /** @type {string} */ jjmm) => `${an}-${jjmm.slice(3, 5)}-${jjmm.slice(0, 2)}`;
@@ -160,6 +161,13 @@ export function journalEntite(e) {
   // extourne des courus d'ouverture (comptes de config), au 1er jour
   for (const o of ouv.filter((x) => (C.extourne || []).includes(x.compte) && x.debit)) {
     od.push({ journal: 'OD', date: `${an}-01-01`, piece: `EXT-${o.compte}`, lib: 'Extourne des intérêts courus', source: `extourne-${o.compte}`, ...(lue ? { statut: 'a-prouver', raison: `extourne : ${o.raison}` } : { statut: 'prouve' }), lignes: [{ compte: C.produit_interets, debit: o.debit, credit: 0 }, { compte: o.compte, debit: 0, credit: o.debit }] });
+  }
+  // lot cca-ouverture-1 : charges constatées d'avance (486) d'une ouverture rangée, reprises au 1er jour sur les comptes de charge du grand livre
+  // cité ; non reprises : statut sans compte cité, les charges de l'exercice sont incomplètes et les comptes touchés inconnus
+  if (lue) {
+    const cca = reprisesCca(e.gl486, ouv, { comptes: C.cca || [], reprise, an });
+    for (const x of cca.ecritures) od.push({ journal: 'OD', piece: `EXT-486-${x.journal}-${x.piece}`, date: `${an}-01-01`, lib: 'Reprise des charges constatées d\'avance', source: `extourne-486-${x.journal}-${x.piece}`, statut: 'a-prouver', raison: RAISON_CCA, lignes: x.lignes });
+    for (const x of cca.causes) statuts.push({ quoi: '486 d\'ouverture', statut: 'a-prouver', raison: `compte ${x.compte} non repris, charges de l'exercice incomplètes : ${x.cause}` });
   }
   // courus du DAT au 31/12 : montant imprimé par la banque (jeu dat-<e>)
   if (C.courus_dat) {

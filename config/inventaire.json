@@ -548,6 +548,7 @@
   "compta/faits/nuits.js": "moteur",
   "compta/faits/od-fin.js": "moteur",
   "compta/faits/ouverture-journal.js": "moteur",
+  "compta/faits/cca-ouverture.js": "moteur",
   "compta/faits/rattacher-408.js": "moteur",
   "compta/faits/pieces-entite.js": "moteur",
   "compta/faits/pme.js": "moteur",
