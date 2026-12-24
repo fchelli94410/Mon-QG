@@ -1,0 +1,198 @@
+{
+ "lot": "journal-corrections-2",
+ "demande": [
+  "Action 77, e3 (coordinateur, 24/12/2026, 8 h 14 UTC) : e2 est en ligne, reprendre e3 sous un nouveau nom. Un fait nouveau après la validation donne une écriture de correction, jamais une réécriture. Module à part, sans branchement.",
+  "Reprendre toutes les remarques des deux avis « non » donnés au lot journal-corrections-1 (jamais codé) et la frontière avec e2 : e2 refuse une réécriture, e3 propose les écritures de correction."
+ ],
+ "existant": "docs/REFERENCE.md, règle 15 : « Écritures validées non modifiables, correction par écriture inverse. » compta/faits/validation.js (A77v) classe une écriture : identique, preuve, descriptif, comptable ; pas branché ; il refuse aujourd'hui « piece_ref » et « causes », champs ajoutés depuis par compta/faits/journal.js : à compléter dans ce lot. compta/faits/journal.js numérote par journal (« CODE-000001 »), met la source à la place d'une pièce absente et refuse une date hors exercice. compta/preuves/journal-validable.js n'accepte qu'un exercice fini. Erreur d'un exercice clos : choix « correction-erreur-comptable » (étape 64), pas repris ici. e2 en ligne (compta/preuves/journal-fige.js) : etatGel rend le journal validé vérifié et sa fiche ; jugerReecriture refuse un autre journal ; remettreValide remet le validé actif. compta/preuves/journal-validable.js › jugerJournal (e1b) dit si un journal est validable et pourquoi.",
+ "preuve_de_fin": "tests/journal-corrections.test.js, journaux inventés, un essai au moins par cas, vus rouges avant le code : construits par le moteur commun (construireJournal), par le moteur de la location meublée (journalLmnp) et dans la forme rangée des sociétés (ecrituresRangees). Un essai tiré au hasard à graine fixe (écritures ajoutées, retirées, changées, plusieurs passages, dont « disparue, revenue, disparue » et « remplacée puis retour ») : après adoption, chaque compte et chaque tiers égale le journal recalculé, et un second passage ne propose rien. Suite complète à 0 échec. Rien à voir en ligne : module pas branché.",
+ "cas_reels": [
+  {
+   "cas": "Journal validé, mêmes papiers : recalcul identique, ou seulement renuméroté.",
+   "attendu": "État « rien », aucune écriture.",
+   "piege": false
+  },
+  {
+   "cas": "Compte de charge corrigé après la validation : une ligne de banque passe d'un compte à un autre.",
+   "attendu": "Deux écritures : l'inverse entière (débit et crédit échangés, mêmes comptes et tiers) et la nouvelle juste. Même journal, numéros à la suite du dernier numéro de ce journal, corrections déjà validées comprises. Le journal validé reçu n'est pas modifié. Si le journal lui-même change, l'inverse va dans l'ancien journal et la juste dans le nouveau, chacun avec sa suite de numéros.",
+   "piege": false
+  },
+  {
+   "cas": "Second passage après adoption de ces corrections, mêmes papiers.",
+   "attendu": "Zéro écriture. La comparaison se fait entre l'état net de la chaîne (origine, inverses, écritures repassées) et le recalcul : c'est la remarque grave n° 1 du deuxième avis.",
+   "piege": true
+  },
+  {
+   "cas": "Même écriture changée une deuxième fois ; puis revenue à sa première valeur.",
+   "attendu": "On corrige la dernière écriture repassée, jamais l'origine une seconde fois ; le retour à la première valeur est une correction comme une autre.",
+   "piege": true
+  },
+  {
+   "cas": "Dates : exercice validé, donc fini ; correction constatée l'année suivante, avant la clôture.",
+   "attendu": "Toutes les corrections sont datées du dernier jour de l'exercice, inverse et nouvelle ensemble ; la vraie date de l'opération est gardée dans la date de pièce et dans le lien, le jour de la constatation est rendu à part, pour la date de validation. Séparer les deux dates compterait l'opération deux fois entre elles (charge et banque) ; l'exercice n'est pas clos : on date au dernier jour, et la date de validation dit quand. Exemple inventé : charge de 1000 au 15/03 mise au mauvais compte ; au 30/06 la banque n'est débitée qu'une fois.",
+   "piege": true
+  },
+  {
+   "cas": "Seule la date de l'écriture était fausse, dans le même exercice.",
+   "attendu": "Aucune écriture : aucun compte de l'exercice ne change ; listé « date à revoir ». L'erreur d'exercice, elle, est traitée au cas suivant.",
+   "piege": true
+  },
+  {
+   "cas": "Opération mise dans le mauvais exercice : elle disparaît de celui-ci et apparaît dans le voisin.",
+   "attendu": "Contre-passée ici seulement avec la raison « autre-exercice », l'appelant désignant l'écriture du voisin ; le module vérifie mêmes comptes, tiers et montants (la source porte souvent l'année, elle ne peut pas servir). Sinon bloqué. Le voisin la traite dans son propre calcul. Une écriture du voisin ne justifie qu'une seule disparue, corrections passées comprises ; voisin clos ou d'état inconnu : bloqué, renvoi à l'étape 64.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture disparue sans raison écrite.",
+   "attendu": "Tout est bloqué, aucune écriture proposée, même pour les autres : une disparue et une nouvelle peuvent être la même opération, en passer une seule la compterait deux fois. Sortie : une raison écrite, ou « remplacée par » (cas suivant). Le blocage nomme chaque source à régler.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture disparue avec une raison (liste fermée : « double », « piece-annulee », « autre-exercice »).",
+   "attendu": "Inverse seule, la raison est gardée. Au passage suivant : rien (jamais contre-passée deux fois). Si elle revient plus tard : écriture nouvelle seule. Une raison est ignorée (identique) ou refusée (différente) seulement si sa source est absente de l'état net ; si la source y est revenue, la raison est jugée comme neuve (disparue, revenue, disparue). Raison donnée pour une source encore présente dans le recalcul : refus, jamais d'inverse. « double » exige qu'une écriture de mêmes comptes, tiers et montants reste dans l'état net APRÈS toutes les annulations du passage : deux copies ne se justifient jamais l'une l'autre.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture nouvelle : facture retrouvée après la validation.",
+   "attendu": "Une seule écriture, au dernier jour de l'exercice, date de pièce vraie, numérotée à la suite.",
+   "piege": false
+  },
+  {
+   "cas": "Le programme change le nom interne (la source) d'une écriture sans rien changer d'autre.",
+   "attendu": "Aucune écriture : disparue et nouvelle au contenu égal (journal, date, comptes, tiers, montants ; pièce comparée seulement si elle existe vraiment) sont listées « même écriture, autre identifiant ». Autant de disparues que de nouvelles pour ce contenu, sinon bloqué. Refait à chaque passage ; si le montant change ensuite, la sortie est « remplacée par ». La règle du nombre ne vaut que pour un contenu présent à la fois chez les disparues sans raison et chez les nouvelles.",
+   "piege": true
+  },
+  {
+   "cas": "Seul le libellé, le nom du tiers, le libellé du journal ou l'origine change.",
+   "attendu": "Aucune écriture ; le texte validé est gardé ; listé « à revoir ».",
+   "piege": true
+  },
+  {
+   "cas": "Seule la preuve, la raison, le statut, le lettrage, les causes ou l'emplacement dans le document change.",
+   "attendu": "Aucune écriture ; listé « preuve changée ». Une preuve perdue est comptée à part.",
+   "piege": true
+  },
+  {
+   "cas": "Référence ou date de pièce : absente puis trouvée ; une vraie référence remplacée par une autre.",
+   "attendu": "Pièce absente = vide, égale à la source, ou « sans pièce ». Absente puis trouvée, date de pièce changée, libellé de pièce fabriqué qui change (rang, nom du bien) : aucune écriture, listé « pièce à revoir ». Seul un autre document lu (piece_ref.doc présent des deux côtés et différent) est corrigé par inverse et nouvelle.",
+   "piege": true
+  },
+  {
+   "cas": "À-nouveaux changés après la validation.",
+   "attendu": "Bloqué « ouverture changée » : écriture d'à-nouveaux (source « ouverture-<année> ») apparue, disparue, ou dont le journal, les comptes, les tiers ou les montants changent. Preuve, statut, raison ou nom de tiers seuls : listés, sans blocage. L'ouverture vient de la clôture précédente et ne se corrige pas par une écriture ici. Pas de sortie dans ce lot. Un solde de passage « passage-ouverture| » n'est pas un à-nouveau : il se corrige au dernier jour comme une autre écriture.",
+   "piege": true
+  },
+  {
+   "cas": "Exercice clos ; clôture à prouver ; état non dit.",
+   "attendu": "Clos : aucune écriture, les écarts sont listés et renvoyés à l'étape 64. « À prouver » ou non dit : bloqué, la liste des écarts est quand même rendue. Remarque grave n° 3.",
+   "piege": true
+  },
+  {
+   "cas": "Compte de TVA dans une écriture corrigée, nouvelle ou annulée d'une société (facture retrouvée avec 200 de TVA, inventé).",
+   "attendu": "Toute proposition qui touche un compte 445, nouvelle et annulée comprises, porte « TVA à revoir » ; la déclaration déjà déposée n'est jamais changée ni devinée.",
+   "piege": true
+  },
+  {
+   "cas": "Une seule opération de banque, trois écritures après correction.",
+   "attendu": "Les corrections ont l'origine « correction » et un lien vers la source et le numéro corrigés : le compte des lignes de banque reste celui du journal validé.",
+   "piege": true
+  },
+  {
+   "cas": "Contrôle final : journal validé + corrections déjà validées + propositions.",
+   "attendu": "Par compte et par tiers, même solde au 31/12 que le journal recalculé, au centime ; et les corrections proposées ne touchent aucun solde avant le dernier jour ; sinon erreur et aucune écriture.",
+   "piege": true
+  },
+  {
+   "cas": "Corrections déjà validées abîmées : numéro en double ou déjà pris, inverse qui n'est pas l'exact inverse, lien vers un numéro inconnu, écriture repassée différente de sa cible gardée.",
+   "attendu": "Le lien d'une correction garde l'écriture visée (journal, date réelle, pièce, comptes, tiers, montants) : la « cible gardée » ; l'écriture repassée doit avoir les mêmes journal, comptes, tiers et montants. Tout défaut, dont un même numéro contre-passé deux fois : refusé « corrections illisibles », rien n'est proposé.",
+   "piege": true
+  },
+  {
+   "cas": "Recalcul fait pour une autre entité, une autre année, ou refusé en partie (écritures refusées par le moteur).",
+   "attendu": "Refusé : un recalcul incomplet ferait contre-passer à tort des écritures justes.",
+   "piege": true
+  },
+  {
+   "cas": "Correction dans un exercice dont le suivant est déjà ouvert.",
+   "attendu": "Signal « ouverture suivante à refaire » : ce lot ne la touche pas.",
+   "piege": true
+  },
+  {
+   "cas": "Montants dans la réponse.",
+   "attendu": "Les écritures proposées portent leurs montants, elles sont faites pour être rangées ; le compte rendu (nombres, raisons) n'en porte aucun.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture remplacée : sa source dépend de ce qui est lu (pièce et date), une relecture change la source et le montant.",
+   "attendu": "Raison « remplacée par <nouvelle source> » donnée par l'appelant : inverse de l'ancienne et nouvelle proposées ensemble ; le lien ancien → nouveau est gardé dans la correction, la chaîne suit ensuite la nouvelle source. Une source remplacée une seule fois, vers une seule ; sinon refusé. Remplacement déjà appliqué et redonné à l'identique : ignoré ; différent : refusé. « Remplacée par X » avec X absent du recalcul ou déjà dans l'état net : refus. Si l'ancienne source est revenue entre-temps (A remplacée par B, puis retour à A), le remplacement est jugé comme neuf.",
+   "piege": true
+  },
+  {
+   "cas": "Recalcul dégradé sans rien refuser : une pièce n'est plus lue, la charge passe au compte d'attente ou devient « à prouver ».",
+   "attendu": "Bloqué « recalcul non validable » avec les raisons : le recalcul doit passer le même jugement que le journal validé (jugerJournal, e1b), refait par ce module ; et l'appelant doit dire que le recalcul est à jour, sinon bloqué. Sans cela, le module annulerait une charge juste, et le contrôle final serait d'accord avec l'erreur. Le module reçoit la valeur rangée entière du recalcul, la comparaison au cabinet en location meublée, le jour et a_jour.",
+   "piege": true
+  },
+  {
+   "cas": "Le programme change une règle (40 écritures changent de compte), aucun fait nouveau.",
+   "attendu": "Versions du validé et du recalcul différentes : propositions marquées « règle du programme changée, décision nécessaire » ; versions absentes : même marque. La version comparée est une empreinte du code des règles donnée par l'appelant ; une société n'en range pas aujourd'hui (version_code = moteur commun) : toute proposition y porte la marque.",
+   "piege": true
+  },
+  {
+   "cas": "Forme réelle des écritures : sociétés rangées en forme réduite ; location meublée avec emplacement dans le document et causes.",
+   "attendu": "Le recalcul reçu a la forme rangée, comme le validé. La chaîne est réduite à son état net, sans le lien de correction, avant la comparaison. « causes » compte comme preuve d'une ligne, « piece_ref » comme preuve de l'écriture, document mis à part. Un champ que le module ne connaît pas = erreur, essai rouge. Avant toute comparaison (classement, même identifiant, cible gardée), l'état net reprend la date réelle, la date de pièce, la pièce, le libellé et l'origine gardés dans le lien ; la date au 31/12 et l'origine « correction » ne sont jamais comparées ; une date de pièce déjà là est gardée. Essai : ajout en correction puis changement de source = zéro écriture.",
+   "piege": true
+  },
+  {
+   "cas": "Compte de tiers lettré (401, 411) dans une écriture annulée.",
+   "attendu": "L'inverse et l'écriture annulée sont signalées « à lettrer ensemble » ; ce module ne lettre rien.",
+   "piege": true
+  },
+  {
+   "cas": "Écriture calculée devenue nulle (solde de passage de clôture ramené à 0 par une ligne de banque retrouvée) ; écriture née d'une mauvaise lecture.",
+   "attendu": "Deux raisons de plus : « calcul-sans-objet », acceptée sans saisie quand le recalcul est validable, pour les seules sources qui commencent par « passage-ouverture| » ou « passage-cloture| » (liste exacte ; tout ajout = autre lot) ; « saisie-a-tort », avec un motif écrit par l'appelant.",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Journal, corrections ou recalcul illisible, champ inconnu, source absente ou en double : erreur nommée, aucune écriture, jamais une exception. Liste de raisons ou de remplacements illisible, raison inconnue, motif vide pour « saisie-a-tort », source citée deux fois : erreur nommée.",
+  "service_sature": "sans objet : fonctions pures, aucune lecture ; l'appelant qui n'a pas pu lire n'appelle pas",
+  "donnee_absente": "Journal validé, recalcul, état de clôture ou jour de constatation absent : erreur ou blocage nommé, aucune valeur par défaut. Jour de constatation au plus tard le dernier jour de l'exercice : blocage nommé."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent ace944633fc683e21 (neuf), Sonnet",
+  "verdict": "pro",
+  "avis": "Aucun point grave : les choix comptables tiennent pour un exercice validé, fini, non clos ; aucune boucle d'écritures ; le contrôle final arrête tout solde différent ; pannes couvertes. Huit remarques moyennes et quatre faibles, toutes reprises dans cette fiche avant son envoi (doubles qui se justifient, raison redonnée, remplacement mal visé, liste exacte des calculs, solde de passage, ouverture changée, cible gardée, pannes des raisons)."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "e2 (lot journal-fige-1) et e1b (journal-validable-2) sur main ; frontière e2/e3 écrite et acceptée par les deux fils."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Module neuf compta/preuves/journal-corrections.js ; compta/faits/validation.js : « piece_ref » et « causes » ajoutés une seule fois, ici, d'accord avec le fil Chelsy ; aucun autre fichier de calcul."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Journaux inventés ; aucune lecture ni écriture en base."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Module pas branché : rien ne change en ligne. Risque pour la suite = compter deux fois : contrôle final par compte et par tiers, tout ou rien."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert ; rien n'est rangé."
+  }
+ },
+ "hors_lot": [
+  "Rangement, date et auteur de la validation des corrections, bouton : lot suivant, même forme de fiche que e2.",
+  "FEC, balance, grand livre et liasse qui lisent le journal validé et ses corrections.",
+  "Correction d'un exercice clos (étape 64) ; fiscalité (déclaration rectificative, réclamation) ; déclarations de TVA.",
+  "e5 : la clôture exige la fiche de e2 et aucune correction en attente ici.",
+  "Texte officiel : l'article du plan comptable sur la validation n'a pas été lu (site refusé) ; le choix s'appuie sur la règle 15 déjà validée par Franck et C. com. R123-174, lu le 24/12 par le premier expert. Numéro d'article « à prouver ».",
+  "Branchement : l'appelant lit le validé par etatGel (e2), refait le recalcul sans le ranger ; un refus de e2 entièrement couvert par des corrections validées ne doit plus mettre le robot en rouge.",
+  "Ouverture changée sur un exercice déjà validé : bloquée, sortie à décider avant le branchement ; e5 devra interdire de valider une année tant que la précédente n'est pas close.",
+  "En société, « piece_ref » n'est pas rangé : le cas « autre document lu » n'y est que listé, sans effet sur les soldes."
+ ]
+}

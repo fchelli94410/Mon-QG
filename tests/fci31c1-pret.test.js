@@ -77,7 +77,7 @@ test('FCI31c1-3 : entrée pret-pge (dossier sans année, couverture contrat), au
   assert.ok(new RegExp(e.motif).test('2021-05-04 - Avenant PGE CA avec tableau d\'amortissement - FCI.pdf'));
   assert.ok(!new RegExp(e.motif).test('2021-05-04 - Contrat PGE CA - FCI.pdf'));
   assert.ok(!/\d{5,}/.test(JSON.stringify(e)));
-  assert.deepEqual(entreesDe('FCI').map((x) => x.id), ['factures', 'dat', 'epargne', 'titres', 'cessions', 'pret-pge', 'frais', 'ventes', 'assureur', 'loyer', 'conventions']); // lot FCI-31c-2a ; lot FCI-B2-3-3a-5 : + conventions : + notes de frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur ; lot FCI-B2-3-4a : + cessions
+  assert.deepEqual(entreesDe('FCI').map((x) => x.id), ['factures', 'dat', 'epargne', 'titres', 'cessions', 'pret-pge', 'frais', 'ventes', 'achats', 'assureur', 'loyer', 'conventions']); // lot FCI-31c-2a ; lot FCI-B2-3-3a-5 : + conventions : + notes de frais ; lot FCI-31d-1 : + ventes ; lot FCI-31e-1 : + assureur ; lot FCI-B2-3-4a : + cessions
   for (const x of entreesDe('FCI')) assert.ok(['mensuelle', 'annuelle', 'contrat', 'aucune'].includes(x.couverture));
   assert.equal(nomJeuDocuments('FCI', 'pret-pge'), 'documents-fci-pret-pge');
 });
@@ -208,7 +208,7 @@ test('FCI31c1-10 : sans_ligne : composantes > 0 des échéances de l\'exercice ;
 });
 
 test('FCI31c1-11 : version du classement, autres familles inchangées', () => {
-  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-10'); // lot C2-2c7 : famille 6 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
+  assert.equal(VERSION_BANQUE_ENTITE, 'banque-entite-11'); // lot C2-2c7 : famille 6 ; lot FCI-31c-2b-1 : famille 7 ; lot FCI-31d-2 : famille 12
   const autres = [L('u', '2025-01-06', -1000, '06.01 Prlv URSSAF D\'ile De France')]; // inventé
   assert.equal(juge(autres, [PRET]).u.raison, raisonFamille(3, CFG, 2025));
   const k = jeuBanqueEntite('FCI', 2025, { lignes: JAN, releves: 'jeu:r', documents: { 'pret-pge': 'jeu:p' }, annuels: [PRET] }, new Date('2026-12-21T00:00:00Z'));

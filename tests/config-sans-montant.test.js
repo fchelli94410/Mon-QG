@@ -100,7 +100,7 @@ const PERMIS = {
   },
   'classement-entites.json': {
     'entites.FCI.inventaire.rubriques.id=interets-cc.source': [VERSION, 2.1], 'entites.FCI.inventaire.soldes.plusValue.source': [VERSION, 2.1], 'entites.FCI.documents.id=cessions._source': [VERSION, 2.1],
-    'entites.FCI.documents.id=ventes._source': [VERSION, 2.1], 'entites.FCI.documents.id=ventes.taux.2': [TVA, 5.5], 'entites.FCI.documents.id=ventes.taux.3': [TVA, 2.1],
+    'entites.FCI.documents.id=ventes._source': [VERSION, 2.1], 'entites.FCI.documents.id=ventes.taux.2': [TVA, 5.5], 'entites.FCI.documents.id=ventes.taux.3': [TVA, 2.1], 'entites.FCI.documents.id=achats.taux.2': [TVA, 5.5], 'entites.FCI.documents.id=achats.taux.3': [TVA, 2.1],
   },
   'commun.json': {
     'seuilsEcartN1.euros': ['seuil d’alerte rond', 500], 'seuilsEcartN1.verifier.euros': ['seuil d’alerte rond', 1000],
