@@ -1,0 +1,126 @@
+{
+ "lot": "passages-secours-1",
+ "code": "a507754cae87000fa4b2da6b13fca3ef46b8075e",
+ "cas": [
+  {
+   "cas": "Lancement à la main avec « par_le_secours = oui », secours réveillé et au même code",
+   "conforme": true,
+   "resultat": "Vu : choix calculé dans les trois robots, contrôle réussi avec un vrai git, adresse et version écrites pour les étapes suivantes (tests/secours.test.js). Pas encore vu sur un vrai passage : demande la mise à jour du secours"
+  },
+  {
+   "cas": "Passage de nuit ou lancement sans ce choix, ou avec « non »",
+   "conforme": true,
+   "resultat": "Vu : groupe et condition calculés sans choix et avec « non », identiques à avant ; la ligne d'adresse du travail est inchangée (serveur-secours, recalcul-base, societes-base)"
+  },
+  {
+   "cas": "Le secours dort (réveil d'environ une minute)",
+   "conforme": true,
+   "resultat": "Vu : quatre demandes muettes puis la version, accepté ; vraie demande au secours le 24/12 : réponse avec sa version"
+  },
+  {
+   "cas": "Le secours porte un autre commit, mais seuls des documents, des essais, des robots GitHub ou des outils diffèrent",
+   "conforme": true,
+   "resultat": "Vu : documents, essais, robots GitHub et outils différents, accepté ; aussi avec un vrai dépôt git"
+  },
+  {
+   "cas": "Le secours porte un commit où un fichier de l'appli, de la compta, des réglages ou de son propre serveur diffère",
+   "conforme": true,
+   "resultat": "Vu pour de vrai le 24/12 : le secours porte l'ancien commit, refus « son code n'est pas celui de ce robot », code 1, rien d'écrit pour la suite ; cinq sortes de fichiers essayées"
+  },
+  {
+   "cas": "Un fichier de l'appli supprimé ou renommé entre les deux commits",
+   "conforme": true,
+   "resultat": "Vu dans le code : comparaison sans détection de renommage, donc l'ancien et le nouveau nom sortent tous deux ; un seul suffit à refuser (essai du vrai git : fichier changé, pas renommé)"
+  },
+  {
+   "cas": "Réponse du secours sans version, version mal formée ou page d'erreur de l'hébergeur",
+   "conforme": true,
+   "resultat": "Vu : version vide, trop courte, en majuscules, suivie d'une ligne piégée ou en forme d'option : refus en trois minutes, jamais recopiée ni donnée à git"
+  },
+  {
+   "cas": "Commit servi inconnu de GitHub",
+   "conforme": true,
+   "resultat": "Vu : trois essais puis refus ; un autre commit rapporté est refusé aussi"
+  },
+  {
+   "cas": "Les deux choix « depuis la base » et « par le secours » mis à oui",
+   "conforme": true,
+   "resultat": "Vu : contrôle non joué quand les deux choix sont à oui, étape depuis la base inchangée"
+  },
+  {
+   "cas": "Accès du secours aux fichiers pas encore ouvert, ou perdu",
+   "conforme": true,
+   "resultat": "Vu dans le code : l'appli répond 503 « connexion OneDrive indisponible », inchangé par ce lot ; le passage réel sera fait après l'ouverture de l'accès"
+  },
+  {
+   "cas": "Passage arrêté au plafond de transfert",
+   "conforme": true,
+   "resultat": "Vu : arrêt au plafond inchangé (tests/arret-compta.test.js, 25 réussis) ; clé de la mémoire sur place rendue sans le secret de Microsoft (tests/memoire-journal.test.js)"
+  },
+  {
+   "cas": "Alerte d'un passage par le secours, réussi ou raté",
+   "conforme": true,
+   "resultat": "Vu : nom de cible inchangé (tests/alerte-par-cible.test.js, 8 réussis) ; alerte non envoyée tant que Vercel est coupé, résultat à lire sur GitHub"
+  },
+  {
+   "cas": "LMNP 2026, année en cours, relevés jamais rangés",
+   "conforme": false,
+   "resultat": "Pas encore essayé : demande la mise à jour du secours et l'accès aux fichiers ; ordre Journal, Comptes intermédiaires, Classement lu dans les robots. À dire « pas fait » à la fin du lot"
+  },
+  {
+   "cas": "Le secours est mis à jour ou change de version pendant le passage",
+   "conforme": true,
+   "resultat": "Vu avec le vrai robot : une réponse d'une autre version l'arrête, réponse comptée, mémoire gardée, aucune relance, même pour une demande de lien OneDrive"
+  },
+  {
+   "cas": "Bouton « Re-run » d'un ancien passage, alors que main a avancé",
+   "conforme": true,
+   "resultat": "Vu : main différente du secours, robot d'accord avec lui, refus « plus celui de main » ; vu aussi avec un vrai git"
+  },
+  {
+   "cas": "Deux passages par le secours lancés presque en même temps, même robots différents",
+   "conforme": true,
+   "resultat": "Vu : même groupe pour les trois robots, annulation fausse pour le Classement par le secours"
+  },
+  {
+   "cas": "Un passage « depuis la base » et un passage « par le secours » lancés ensemble",
+   "conforme": true,
+   "resultat": "Vu : même groupe calculé pour les deux choix, dans Journal et Classement"
+  },
+  {
+   "cas": "Robot de nuit de la même famille en cours pendant un passage par le secours",
+   "conforme": true,
+   "resultat": "Vu : la nuit garde son groupe et son adresse ; la place d'un autre passage en cours est comptée par le garde-fou, inchangé"
+  },
+  {
+   "cas": "Le secours se rendort pendant une longue lecture locale du robot",
+   "conforme": true,
+   "resultat": "Vu dans le code : la demande suivante le réveille ; une coupure est relancée deux fois, puis erreur du robot ; pas vu en vrai"
+  },
+  {
+   "cas": "Le secours n'a pas le secret Microsoft qui fait la clé de la mémoire sur place",
+   "conforme": true,
+   "resultat": "Vu : clé rendue avec la seule clé de la base ; inchangée quand le secret de Microsoft existe ; aucune clé avec le seul mot de passe"
+  },
+  {
+   "cas": "Lectures rangées chiffrées en base par l'ancienne appli, illisibles pour le secours",
+   "conforme": true,
+   "resultat": "Vu dans le code : valeur illisible rendue absente, relue, rangée avec l'autre clé (tests/compta-cache-robot.test.js, 18 réussis)"
+  },
+  {
+   "cas": "Erreur 502 ou 504 de l'hébergeur, ou calcul arrêté faute de mémoire, en plein passage",
+   "conforme": true,
+   "resultat": "Vu : 502 sans version rendu au robot comme erreur « HTTP 502 », jamais arrêté comme un changement de version"
+  },
+  {
+   "cas": "Plusieurs passages le même jour",
+   "conforme": true,
+   "resultat": "Vu dans le code : garde-fou inchangé ; refus et place du jour tenus par tests/arret-compta.test.js"
+  },
+  {
+   "cas": "Essais existants qui tiennent les robots à la lettre",
+   "conforme": true,
+   "resultat": "Vu : une seule ligne d'un essai change (annulation du Classement), rendue plus stricte ; aucun essai retiré"
+  }
+ ]
+}
