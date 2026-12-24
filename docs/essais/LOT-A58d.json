@@ -1,6 +1,6 @@
 {
  "lot": "A58d",
- "code": "f5d24d5edced8828fa39bf5e3b8d36770a6cdd4c",
+ "code": "79e9d23ef9585597b378258cb6b08f460356c27a",
  "cas": [
   {
    "cas": "Bien avec syndic : avis de taxe foncière N rangé (pièce avis-impot du bien), avis N+1 et appels de copropriété de début N et de N+1 déclarés par leur empreinte en config, textes complets gardés",
@@ -35,7 +35,7 @@
   {
    "cas": "Autre redevable, autre numéro de propriétaire, ou mention nu-propriétaire, usufruitier, indivision sur la ligne du redevable",
    "conforme": true,
-   "resultat": "A58d-3 : quatre formes de partage, autre nom, autre numéro, second nom sans mention"
+   "resultat": "A58d-3 : quatre formes de partage, autre nom, autre numéro, second nom sans mention, adresse avec minuscule jamais perdue"
   },
   {
    "cas": "Avis N+1 de même empreinte que celui de N, ou qui n'est pas un avis de taxe foncière du rôle général (taxe d'habitation, avis rectificatif), ou d'une autre année (date limite de paiement imprimée)",
@@ -50,7 +50,7 @@
   {
    "cas": "Nom du redevable absent de l'appel (appel d'un autre copropriétaire) ; prénom écrit autrement",
    "conforme": true,
-   "resultat": "A58d-6 ; vrais textes : une lettre d'écart sur le prénom chez un syndic, accepté"
+   "resultat": "A58d-6 : autre prénom, couple, société, héritiers, second nom refusés ; vrais textes : une lettre d'écart sur le prénom chez un syndic, accepté"
   },
   {
    "cas": "Crédit de notaire ou de vente en N (statut_vente « a-prouver »), sortie au FEC, toute raison ou panne du calcul des cessions, FEC ou relevés non complets",
@@ -70,12 +70,12 @@
   {
    "cas": "Pièce N+1 qui imprime les lots sans être un appel de provisions d'une période de N+1 (régularisation des comptes de N, relevé ou solde de compte, décompte ou état daté de vente, mention de mutation, de vendeur, d'acquéreur ou d'ancien copropriétaire)",
    "conforme": true,
-   "resultat": "A58d-6 : régularisation, état daté, mutation, vendeur, acquéreur, ancien copropriétaire ; vrais appels : aucun de ces mots"
+   "resultat": "A58d-6 : régularisation, relevé, solde, décompte, état daté, vente, mutation, vendeur, acquéreur, ancien copropriétaire refusés, même avec les mots « appel de fonds » ; lot gardé suivi d'une régularisation du lot vendu refusé. Vrais appels : mots cherchés en base sur les huit textes entiers, aucun hors du relevé des paiements"
   },
   {
    "cas": "Aucun lot lu sur l'appel de début N, ou tableau de lots lu en partie (ligne illisible au milieu)",
    "conforme": true,
-   "resultat": "A58d-5 : « lots-non-lus »"
+   "resultat": "A58d-5 : « lots-non-lus » ; tableau coupé, dernière ligne mal lue, « Lot n° », « Lots x et y », lot à lettre"
   },
   {
    "cas": "Appel de début N ou de N+1 qui n'imprime pas la voie de l'immeuble de l'avis (appel d'un autre bien du même propriétaire, mêmes numéros de lots), ou même pièce déclarée pour deux biens",
