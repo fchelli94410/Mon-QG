@@ -41,6 +41,19 @@
       "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
     },
     {
+      "id": "lmnp-energie-eau-sur-piece",
+      "date": "2026-12-24",
+      "choix": "Facture d'électricité, de gaz ou d'eau d'un bien loué, payée en banque et reliée à son paiement, sans règle de classement à compte fixe : fournitures non stockables (6061), pour le montant toutes taxes comprises (franchise en base), mêmes contrôles et mêmes refus que lmnp-compte-sur-piece. La ligne reste « à prouver » : période de consommation non lue, solde antérieur, options et part privée du bien à vérifier. Jamais : échéance d'un calendrier de prélèvements, dont la facture est la seule charge ; facture dont le montant diffère du paiement ; raccordement, travaux, matériel, équipement, entretien, combustible stockable, dépôt de garantie ; impayé ou solde antérieur écrit ; avoir ou remboursement.",
+      "source": "Plan de comptes du PCG 2025 (règlement ANC n° 2014-03, art. 1121-1), site de l'ANC, intitulé du compte 6061",
+      "date_texte": "2025-01-01",
+      "passage": "« Fournitures non stockables (eau, énergie, etc.) »",
+      "premiere_annee": "2025",
+      "verdict": "pro",
+      "relecteur": "agent a9b166fa65e7f8abe",
+      "rapport": "docs/lots/LOT-energie-eau-1-regle.md",
+      "auteur": "fil Claude « Préparer les prochains calculs LMNP 2025 »"
+    },
+    {
       "id": "lmnp-lettrage-plateformes",
       "date": "2026-12-24",
       "choix": "Lettrage du compte 467 d'une plateforme de location qui paie séjour par séjour (Airbnb, Abritel) : un versement imprimé et son paiement reçoivent la même lettre. Le groupe se forme par les documents (lignes du versement imprimé, ou pour Abritel lignes d'un même bien à la même date de paiement imprimée ; crédit de banque ou reçu PayPal qui le paie), jamais parce qu'une somme tombe juste. Des versements du même montant que rien ne départage font un seul groupe. La lettre est posée seulement si le paiement est établi, si toutes les lignes sont au journal sur ce compte et si leur somme est nulle au centime ; sinon la ligne reste sans lettre, avec sa raison. Tant que l'exercice est en brouillon, la lettre est provisoire et sans date, refaite à chaque calcul ; la lettre définitive et sa date se posent une seule fois, à la validation. Le lettrage ne change aucune écriture, aucun solde et aucun statut de preuve.",

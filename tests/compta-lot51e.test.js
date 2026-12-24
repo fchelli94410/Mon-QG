@@ -48,6 +48,19 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
     sans_code: ['Limites connues : un retour du même montant venu d\'une autre commande, ou d\'un achat de l\'exercice d\'avant, ne se distingue pas.'],
     hors_regle: []
   },
+  'lmnp-energie-eau-sur-piece': {
+    essais: [
+      'une facture d\'électricité va au 606100',
+      'une facture d\'eau va au 606100',
+      'facture sans période lue : la réserve le dit',
+      'bien à part privée : la réserve le dit',
+      'une échéance d\'eau ou d\'énergie de type « autre » reste au compte d\'attente',
+      'du matériel, un impayé ou un combustible stockable reste au compte d\'attente',
+      'une facture dont le montant diffère du paiement reste au compte d\'attente'
+    ],
+    sans_code: [],
+    hors_regle: []
+  },
   'lmnp-lettrage-plateformes': {
     essais: [
       'un versement et le crédit qui le paie ont la même lettre',
