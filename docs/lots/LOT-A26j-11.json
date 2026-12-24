@@ -2,14 +2,14 @@
  "lot": "A26j-11",
  "objet": "Le Havre et Montévrain : dépenses du gérant écrites d'après un lien rangé (achat au bilan, facture reliée), refacturation à part",
  "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
- "relecteur": "agent ad5a188b6457f5928 (dernier code), après agent af347dd6d34e68eed (lot entier)",
+ "relecteur": "agents a46e6e19493d2bf80 et aca71b95b807bae27 (dernier commit), a8c046d45c8619ff9 (fusion), ad5a188b6457f5928 et af347dd6d34e68eed (code)",
  "verdict": "pro",
  "graves": 0,
  "refus": [],
  "base": "ea160b305b908fb85ae3657744455448379d324f",
- "relu": "d3bc86a94e59248ec6b6c24437816a29779ea893",
+ "relu": "02b433da85d30cbcaaf7a51d4da08ed9d0e671b8",
  "rapport": "docs/lots/LOT-A26j-11-relecture.md",
- "rapport_sha256": "aed3d923f7cea2525de790a240bd86f2579521e0c6971509c9ed82c71bd0d624",
+ "rapport_sha256": "78a9fa68609e77e52d9c389272de6601f82d5d0f9e37dab0146d1f06a2e20cef",
  "regles_comptables": [
   "lmnp-gerant-brut"
  ],
@@ -151,5 +151,12 @@
   "tests": "Essais lancés sur l'ancien code : 11 des 16 échouent ; sur le nouveau : tous verts. Suite entière verte sur le dernier code relu, relancée en recette.",
   "retour_arriere": "git revert du lot puis nouveau calcul du journal ; aucune donnée source n'est modifiée",
   "controle_en_ligne": "Après un calcul du journal LMNP 2025, lecture seule : 7 écritures de plus, toutes « à prouver » (serrure, convecteur, literie, refacturation de la literie, douche, plaque en deux lignes) ; les 93 autres des deux gérants inchangées ; dotations de la douche et de la plaque écrites, celle de la literie écartée ; aucun « gerants-solde-inattendu »"
- }
+ },
+ "changements_methode": [
+  {
+   "id": "lmnp-gerant-brut",
+   "raison": "La règle ne disait pas quoi faire d'une dépense du gérant dont la facture est lue et reliée, ni d'un achat au bilan payé par lui, ni d'une charge refacturée au locataire.",
+   "effet": "7 écritures de plus, toutes « à prouver », les 93 autres identiques (docs/lots/LOT-A26j-11.json, controle_en_ligne) ; détail chiffré hors du dépôt, dans les fichiers du projet."
+  }
+ ]
 }
