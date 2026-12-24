@@ -9,7 +9,7 @@ import { comparer } from '../faits/journal-entite.js';
 import { causesCalculees } from './fec-causes.js';
 import { dateOk, lireLigneFec } from './ligne-fec.js';
 
-export const VERSION_FEC_COMPTES = 'fec-comptes-4';
+export const VERSION_FEC_COMPTES = 'fec-comptes-5';
 export const CAUSES_FEC = ['oubli', 'double', 'mauvaise-annee', 'charge-ou-immobilisation', 'charge-et-immobilisation', 'brut-ou-net', 'cle', 'classement', 'pret', 'arrondi', 'regroupement', 'amortissement', 'a-prouver'];
 const CAPITAUX = '10-11-12', MOTIF_MIN = 15, EURO = 100, CALCUL = 'calcul|';
 /** motif écrit par une personne : trois mots au moins, jamais « divers » @param {any} m */
