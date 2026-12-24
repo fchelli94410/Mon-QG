@@ -2,14 +2,14 @@
   "lot": "A77vg",
   "objet": "Virement d'un gérant et part des lots hors location meublée, reliés quand le mois est payé",
   "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
-  "relecteur": "agent a81d8bf21814118c3 ; fusion : agent adf03f7a330f73cd2",
+  "relecteur": "agent a81d8bf21814118c3 ; fusion : agent adf03f7a330f73cd2 ; fiche d'essais : agent ae2803813abe1176a",
   "verdict": "pro",
   "graves": 0,
   "refus": [],
   "base": "50232be516033227864904636db77eda281e408e",
-  "relu": "f9d7be4d46671a16a9e88f424886a6c6f3eab7ca",
+  "relu": "3e151d614e2a07e27f1e7a9ceb3480ea5ad4d36b",
   "rapport": "docs/lots/LOT-A77vg-relecture.md",
-  "rapport_sha256": "7bd162dfe2d27dc932e7427d1ccf5a649ee39d8514aee3a56d7dcc6fb7668722",
+  "rapport_sha256": "cb8ed47061cc6383c095f9c28d4bb98983a5f645f3daa3f43496d2846033c48f",
   "regles_comptables": [
     "lmnp-gerant-virement-rapproche"
   ],
