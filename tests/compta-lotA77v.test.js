@@ -129,3 +129,13 @@ test('sortie : sources et nombres seulement, aucun montant', () => {
   const b = E('a'); b.lignes = [L('512010', 0, 98765), L('606300', 98765, 0)];
   assert.doesNotMatch(JSON.stringify(cmp([E('a'), E('b')], [b, E('c')])), /1234|98765/);
 });
+
+// Lot FCI-71j : pieceManque = champ d'écriture « preuve » (apparition ou disparition seule) ; avec une date de pièce qui change = descriptif
+test('71j-8 : classerEcriture : pieceManque seul = preuve ; pieceDate posée en même temps = descriptif ; journal qui le porte : pas de champ inconnu', () => {
+  const m = { pieceManque: { cas: 'lecture-ia', papier: 'p' } };
+  assert.deepEqual(classerEcriture(E('a'), E('a', m)), { classe: 'preuve', champs: ['pieceManque'] });
+  assert.deepEqual(classerEcriture(E('a', m), E('a')), { classe: 'preuve', champs: ['pieceManque'] });
+  assert.equal(classerEcriture(E('a', m), E('a', { pieceDate: '2025-03-01' })).classe, 'descriptif');
+  const r = comparerJournaux({ ecritures: [E('a', m)] }, { ecritures: [E('a', m)] });
+  assert.ok(!r.erreur, JSON.stringify(r));
+});

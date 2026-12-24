@@ -37,7 +37,7 @@ test('78a-3c-3 : facture à prouver d\'un client relié → statut sur 411, 706 
 });
 
 test('78a-3c-5 : serveur : rangerJournalEntite transmet ventes (jeu absent → non lues)', async () => {
-  const faits = { jeuActif: async () => null, faitsDuDoc: async () => [], ajouter: async () => ({ ecrites: 1 }) };
+  const faits = { jeuActif: async () => null, faitsDuDoc: async () => [], lire: async () => new Map(), ajouter: async () => ({ ecrites: 1 }) }; // lire : lot journal-fige-1
   const r = await rangerJournalEntite(2029, 'FCI', { premiereAnnee: 2040, faits: /** @type {any} */ (faits), base: async () => [], maintenant: new Date('2026-01-01T00:00:00Z') });
   assert.deepEqual(r.ventes, { lu: false });
 });
