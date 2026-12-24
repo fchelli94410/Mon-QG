@@ -231,6 +231,9 @@
     ".journal.listes.dettes_ouvertes": {
      "vide": true
     },
+    ".journal.listes.extournes_ouverture.causes": {
+     "vide": true
+    },
     ".journal.prets": {
      "liste": true
     },
@@ -716,6 +719,20 @@
     ".journal.listes.details_illisibles[]",
     ".journal.listes.dettes_ouvertes[]",
     ".journal.listes.doubles[]",
+    ".journal.listes.extournes_ouverture",
+    ".journal.listes.extournes_ouverture.causes[]",
+    ".journal.listes.extournes_ouverture.causes[].aux",
+    ".journal.listes.extournes_ouverture.causes[].cause",
+    ".journal.listes.extournes_ouverture.causes[].compte",
+    ".journal.listes.extournes_ouverture.causes[].extourne",
+    ".journal.listes.extournes_ouverture.causes[].ouverture",
+    ".journal.listes.extournes_ouverture.causes[].reglement",
+    ".journal.listes.extournes_ouverture.ecrites",
+    ".journal.listes.extournes_ouverture.ecrites[]",
+    ".journal.listes.extournes_ouverture.ecrites[].comptes",
+    ".journal.listes.extournes_ouverture.ecrites[].comptes[]",
+    ".journal.listes.extournes_ouverture.ecrites[].reglement",
+    ".journal.listes.extournes_ouverture.ecrites[].source",
     ".journal.listes.illisibles[]",
     ".journal.listes.illisibles[].ligne",
     ".journal.listes.illisibles[].raison",

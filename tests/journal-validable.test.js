@@ -120,6 +120,7 @@ test('soldes de banque : exactement les comptes des réglages, une fois chacun, 
     assert.deepEqual(f((/** @type {any} */ v) => { const s = de(v); s.push({ ...s[0], compte: 'zorglub' }, { ...s[0], compte: 'zorglub' }); }).filter((/** @type {string} */ x) => x.startsWith(champ)), [`${champ}=en trop(2)`]);
     assert.deepEqual(f((/** @type {any} */ v) => { de(v)[0].egal = false; }), [`${champ.replace('compte', 'egal')}=false(1)`]);
   }
+  assert.equal(abimeS((v) => { v.controles.soldes_banque[1].date = '2031-11-30'; }).length, 1, 'société, autre jour'); assert.equal(abimeS((v) => { delete v.controles.soldes_banque[1].date; }).length, 1, 'société, date absente');
   assert.deepEqual(abime((v) => { v.journal.controles_banque.soldes[0].date = '2031-11-30'; delete v.journal.controles_banque.soldes[1].date; }), ['.journal.controles_banque.soldes[].date=absent(1)', '.journal.controles_banque.soldes[].date=autre jour(1)']);
 });
 
@@ -248,12 +249,12 @@ test('journal absent, illisible, ou morceau d\'un autre type : raison, jamais un
   assert.throws(() => jugerJournal({ entite: 'FCI', an: 2031, jour: APRES, a_jour: true, journal: societe() }, REGLAGES, { version: 'x', journaux: {} }), /forme-journaux/);
 });
 
-test('vrai calcul LMNP (monde d\'essai) : bloqué pour ses vraies raisons, aucune répétée, aucun champ inconnu des plateformes', async (t) => {
+test('vrai calcul LMNP (monde d\'essai) : bloqué pour ses vraies raisons, aucune répétée, aucun champ inconnu', async (t) => {
   const m = await monde({ lignes: [P(1, -3490), P(2, -1200)], decisions: { [idDe(1)]: D(P(1, -3490)) } }), [v, f] = [await m.depot.etatLire(`base-journal-lmnp:${AN}`), await m.depot.etatLire(`base-fec-comptes:${AN}`)]; // inventé
   const r = jugerJournal({ entite: 'LMNP', an: AN, jour: `${AN + 1}-01-01`, a_jour: true, journal: v, comparaison: f }), inconnus = r.raisons.filter((x) => x.vu === 'champ inconnu');
   t.diagnostic(`champs inconnus : ${inconnus.map((x) => x.champ).join(', ') || 'aucun'}`);
   assert.equal(r.validable, false); assert.ok(r.raisons.some((x) => x.vu === 'achats-de-decembre-non-lus' && x.permanent)); assert.ok(!r.raisons.some((x) => /validation-dans-un-autre-lot|journal-brouillon|raisons-du-journal/.test(x.vu)));
-  assert.deepEqual(inconnus.filter((x) => /^\.plateformes\./.test(x.champ)), []);
+  assert.deepEqual(inconnus, []);
 });
 
 test('vrai code des sommes dues : ses champs sont connus, une somme inconnue bloque', () => {
@@ -261,6 +262,13 @@ test('vrai code des sommes dues : ses champs sont connus, une somme inconnue blo
   const n = v.plateformes.restes.length; assert.deepEqual(dit(M(v)), [`.plateformes.restes[].du_statut=inconnue(${n})`, `.plateformes.restes[].ecart=différent(${n})`]);
   v.raisons = [{ code: 'plateformes-solde-different', nombre: 1 }]; assert.ok(dit(M(v)).includes('.raisons[].code=plateformes-solde-different(1)'));
   v.plateformes.familles[0].paypal = { recus: 1, montant: 5, relies: 1, ecartes: 0, a_prouver: 0 }; assert.ok(!dit(M(v)).some((x) => /paypal/.test(x))); v.plateformes.familles[0].paypal.a_prouver = 1; assert.ok(dit(M(v)).includes('.plateformes.familles[].paypal.a_prouver=différent(1)')); // inventé
+});
+
+test('extourne d\'ouverture : une cause gardée ou une liste absente bloque ; une extourne écrite est une donnée', () => {
+  const C = '.journal.listes.extournes_ouverture.causes';
+  assert.deepEqual(abime((v) => { v.journal.listes.extournes_ouverture = { ecrites: [{ source: 'x', comptes: ['x'], reglement: 'x' }], causes: [] }; }), []);
+  assert.deepEqual(abime((v) => { v.journal.listes.extournes_ouverture.causes = [{ compte: 'x', aux: null, ouverture: 1, extourne: 0, cause: 'x', reglement: null }]; }), [`${C}=pas vide(1)`]);
+  assert.deepEqual(abime((v) => { delete v.journal.listes.extournes_ouverture; }), [`${C}=absent(1)`]);
 });
 
 test('réglages : lus dans la configuration, prêts et intérêts courus compris', () => {
