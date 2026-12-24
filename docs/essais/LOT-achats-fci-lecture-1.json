@@ -1,0 +1,272 @@
+{
+ "lot": "achats-fci-lecture-1",
+ "code": "5097afa9617f8f61c11092747caa97d3280cba2e",
+ "cas": [
+  {
+   "cas": "Modèle « tableau » : ligne de titres « N° facture | Date facture | N° client », valeurs dessous, une ligne chiffrée, « Total EUR HT », « TVA t % », « Total EUR TTC »",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : 5 factures de ce modèle, toutes sans raison, une ligne chacune avec sa période ; achats-1."
+  },
+  {
+   "cas": "Modèle « honoraires » : « Facture N° », « Date : », tableau des lignes, Total H.T., T.V.A., T.T.C., une, deux ou trois lignes ; titre « Note d'honoraires » (2025) ou « Facture d'honoraires » (2026)",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : 11 factures (une, deux et trois lignes, titres de 2025 et de 2026), toutes sans raison ; achats-2."
+  },
+  {
+   "cas": "Avoir au modèle honoraires : l'étiquette du n° reste « Facture N° », seul le titre dit « Avoir sur Facture d'honoraires », montants négatifs, « Avoir » à la place de « A payer »",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : 2 avoirs, signe gardé, une seule raison : avoir ; achats-3."
+  },
+  {
+   "cas": "Titre « Avoir » avec des montants positifs, ou montants négatifs sans le titre « Avoir »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-3 : les deux sens, à prouver : avoir."
+  },
+  {
+   "cas": "Facture adressée à une autre société, ou n° de TVA du client absent",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-4 : autre société ou n° absent, aux deux modèles, destinataire refusé et non rangé."
+  },
+  {
+   "cas": "Facture d'un des deux modèles où le n° de TVA de la société est derrière l'étiquette de l'émetteur, ou le même n° des deux côtés",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-4 et 18 : n° échangés et même n° des deux côtés, les deux raisons ; achats-9 : modèle de vente de la société non reconnu."
+  },
+  {
+   "cas": "N° de TVA du fournisseur absent, clé de contrôle fausse, ou un troisième n° de TVA distinct imprimé",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-4 : absent, clé fausse, étranger, troisième n° : fournisseur laissé vide."
+  },
+  {
+   "cas": "N° de TVA imprimé avec des espaces d'un côté et sans espace de l'autre",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : émetteur avec espaces, client sans ; achats-2 : même n° gardé sans espace."
+  },
+  {
+   "cas": "IBAN « FR… », identifiant de prélèvement ou SIRET imprimés à côté",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : IBAN et identifiant de prélèvement présents sur chaque facture, jamais pris ; achats-4 : IBAN groupé et collé."
+  },
+  {
+   "cas": "SIRET de l'émetteur imprimé et différent du SIREN contenu dans son n° de TVA",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-4 : SIRET d'une autre société, fournisseur refusé."
+  },
+  {
+   "cas": "Nom du fournisseur absent du texte (il est dans l'image du logo)",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : nom absent du texte des honoraires, seul le n° de TVA est rangé, aucun champ pour le nom."
+  },
+  {
+   "cas": "Date d'échéance, « Prélèvement au » ou échéancier imprimés, égaux ou différents de la date de facture",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : échéance et prélèvement imprimés, seule la date de facture est lue ; achats-5."
+  },
+  {
+   "cas": "Date impossible au calendrier, ou jour et mois sans deux chiffres",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-5 : 31 février, 31 juin, jour sans deux chiffres : date vide, fait accepté par la base (achats-11)."
+  },
+  {
+   "cas": "Somme des lignes différente du Total HT ; quantité × prix différente du montant de la ligne (modèle tableau)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-8 : somme fausse, quantité fausse : lignes à prouver, aucune rangée."
+  },
+  {
+   "cas": "Modèle tableau avec plusieurs lignes chiffrées : on ne sait pas à quelle ligne va un libellé imprimé sur sa propre ligne",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-8 et 18 : deux lignes chiffrées : aucune ligne rangée, total HT gardé."
+  },
+  {
+   "cas": "HT + TVA différent du TTC, TVA différente de HT × taux au centime, taux hors de la liste légale, deux taux, ou tableau du détail de la TVA différent des totaux",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-7 et 18 : chaque écart donne somme ou taux ; la TVA imprimée reste."
+  },
+  {
+   "cas": "Facture sans TVA : article 293 B, autoliquidation, « reverse charge », fournisseur étranger",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-7 : trois mentions, à prouver : taux ; achats-4 : n° étranger, à prouver : fournisseur."
+  },
+  {
+   "cas": "« A payer » ou « Net à payer » différent du TTC, acompte avec un montant, facture d'acompte ou de solde",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : case « Acompte » vide sur chaque facture d'honoraires, sans raison ; achats-9 : net différent, acompte chiffré, facture d'acompte : net à prouver."
+  },
+  {
+   "cas": "Total nul, total absent, total imprimé deux fois avec deux valeurs",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-6 : nul, absent, deux valeurs : montants à prouver."
+  },
+  {
+   "cas": "Montants : espace entre les milliers et virgule décimale ; espace insécable, simple ou fine ; une seule décimale ; point entre les milliers ; virgule entre les milliers et point décimal",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-6 et 18 : trois espaces lues ; les trois autres formes à prouver, valeur vide."
+  },
+  {
+   "cas": "Modèle reconnu, mais autre devise que l'euro imprimée (dollar, livre, franc)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-9 : quatre écritures de devise, à prouver : devise."
+  },
+  {
+   "cas": "Facture rectificative, « annule et remplace », duplicata, proforma, devis, bon de commande",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-9 : six mots, à prouver : autre papier, montants gardés."
+  },
+  {
+   "cas": "Lettre de relance qui nomme plusieurs factures et un « Net à payer »",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : la relance donne « modèle non reconnu », aucun fait ; achats-9."
+  },
+  {
+   "cas": "Facture d'un modèle jamais vu (téléphone, logiciel étranger)",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : facture de téléphone et facture d'un logiciel étranger : modèle non reconnu, aucun fait."
+  },
+  {
+   "cas": "Deux factures dans un même PDF, ou facture de plusieurs pages (reports) ; un saut de page termine aussi le texte d'une facture d'une seule page",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-5 : deux factures à la suite, deux pages ; saut de page final accepté (achats-2) ; vrais textes, tous finis par un saut de page, sans raison."
+  },
+  {
+   "cas": "Facture scannée, lue par reconnaissance de caractères",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-9 : scan, seule raison, montants gardés ; limite écrite en tête du module."
+  },
+  {
+   "cas": "Mention « TVA acquittée après encaissement », « Tva sur les encaissements », « Tva sur les encaissements / Prestation de services », « TVA d'après les débits », aucune mention, ou les deux ensemble",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : les deux formes « encaissements » rangées ; achats-10 : débits, aucune, les deux ensemble."
+  },
+  {
+   "cas": "Le nom du fichier porte un autre n° que le texte",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-12 : autre n°, à prouver : nom ; formes de nom acceptées."
+  },
+  {
+   "cas": "Le nom du fichier porte une autre date que la facture (date de réception, vue sur deux avoirs)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 et 16 : signal, aucune raison, date de la facture gardée."
+  },
+  {
+   "cas": "Même PDF rangé deux fois dans le dossier",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-14 : un document, un doublon."
+  },
+  {
+   "cas": "Deux PDF différents, même fournisseur, même n° et mêmes valeurs",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 : une copie, la moins douteuse est comptée."
+  },
+  {
+   "cas": "Même n° chez le même fournisseur avec des valeurs différentes",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 : les deux à prouver, n° en double."
+  },
+  {
+   "cas": "Même n° chez deux fournisseurs différents",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 : aucune raison."
+  },
+  {
+   "cas": "Même fournisseur, mêmes montants, n° et dates différents (honoraires de chaque trimestre)",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : honoraires de chaque trimestre, aucune raison ; achats-13."
+  },
+  {
+   "cas": "Même fournisseur, même date, mêmes montants et mêmes lignes, n° différents",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 : les deux à prouver, doublon possible."
+  },
+  {
+   "cas": "Facture datée d'un autre exercice que le dossier (facture de décembre réglée l'année suivante)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 : signal hors exercice, aucune raison."
+  },
+  {
+   "cas": "Fichier retiré du dossier ou remplacé",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-14 : le jeu suivant ne liste plus le fichier retiré."
+  },
+  {
+   "cas": "Autre papier du dossier, ou facture dont le nom ne porte aucun n° : hors du motif « Facture » ou « Avoir », un mot facultatif, puis un n° de 6 à 8 chiffres avec lettres devant ou non",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-15 et 17 : motif essayé sur cinq formes de nom acceptées et quatre refusées ; autre papier listé hors motif."
+  },
+  {
+   "cas": "Dossier des achats de l'exercice absent (2026 : les factures sont dans le dossier des frais)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-15 : zéro document, jeu incomplet avec sa raison ; l'entrée des ventes, vide, reste comme avant."
+  },
+  {
+   "cas": "Passage suivant sans rien de nouveau",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-14 : rien relu, rien écrit ; même essai sur les 10 vrais textes de 2025."
+  },
+  {
+   "cas": "Lecteur de la société sœur (sorte « fac »), qui partage la fonction des lignes",
+   "conforme": true,
+   "resultat": "compta/faits/pieces-entite.js et sa version non modifiés dans ce lot ; ses tests toujours verts."
+  },
+  {
+   "cas": "Journal, TVA et liasse de la société après ce lot",
+   "conforme": true,
+   "resultat": "Aucun fichier du journal, de la TVA ou de la liasse modifié ; seule la liste des entrées de documents change ; leurs tests toujours verts."
+  },
+  {
+   "cas": "Avoir qui annule une facture entière (même fournisseur, HT, TVA et TTC opposés), sans que le n° de la facture d'origine soit imprimé",
+   "conforme": true,
+   "resultat": "Vrais textes lus hors dépôt : une facture de 2026 et son avoir : signal avec la clé de l'avoir, facture sans raison ; achats-13."
+  },
+  {
+   "cas": "Un avoir de montants opposés à deux factures à la fois",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-13 : deux factures signalées, aucune choisie."
+  },
+  {
+   "cas": "Fichier retiré du dossier puis remis plus tard, sous un autre nom ou un autre identifiant",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-16 : relu, rangé, fiche d'origine gardée en base, nom et identifiant du jour dans le jeu."
+  },
+  {
+   "cas": "SIREN absent de la fiche de la société",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-17 : passage refusé, aucun jeu écrit."
+  },
+  {
+   "cas": "Modèle honoraires avec les colonnes Quantité et Prix remplies",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-8 : aucune ligne rangée."
+  },
+  {
+   "cas": "Modèle honoraires : un deuxième Total H.T., une deuxième ligne de taux ou une deuxième date de facture dans le texte",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-5, 6 et 7 : date, montants ou taux à prouver."
+  },
+  {
+   "cas": "Deux factures du même jour dans le dossier",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-14 : deux documents sans raison."
+  },
+  {
+   "cas": "Une entrée de documents en échec",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-17 : entrée placée après les ventes, jamais la dernière ; le robot passe à l'entrée suivante après un écart (preuves/charger.mjs, lu). Limite : une panne de réseau arrête toute la boucle, comme avant."
+  },
+  {
+   "cas": "Mention de TVA écrite autrement, avec « débits » ou « encaissement(s) », par exemple « Option pour le paiement de la taxe d'après les débits »",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-10 : forme avec « Option » rangée avec son texte ; deux phrases inconnues à prouver."
+  },
+  {
+   "cas": "Fichier du dossier hors du motif, mais dont le nom contient « facture » ou « avoir » (majuscules ou accents compris)",
+   "conforme": true,
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-15 : deux noms avec accents et majuscules comptés, jeu incomplet, raison distincte."
+  },
+  {
+   "cas": "Avoir rangé dans le dossier d'une autre année, ou même facture rangée dans deux dossiers",
+   "conforme": true,
+   "resultat": "Limite écrite en tête de compta/faits/facture-recue.js et dans le plan."
+  }
+ ],
+ "limite": "Vrais textes essayés sur une base en mémoire (10 pièces de 2025 : 0 à prouver, jeu complet ; 8 de 2026 : 2 avoirs à prouver). Aucun essai sur la vraie base avant la mise en ligne ; contrôle prévu par un passage complet de FCI 2025."
+}
