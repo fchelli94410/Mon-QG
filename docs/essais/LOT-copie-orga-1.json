@@ -1,0 +1,56 @@
+{
+ "lot": "copie-orga-1",
+ "code": "1e3813e67f04350163d1c40e928f5fe903cf46d7",
+ "cas": [
+  {
+   "cas": "Variable MONQG_URL vide ou absente",
+   "conforme": true,
+   "resultat": "Étape jouée : aucun appel, rien de posé. Alertes et contrôle après recette partis vers l'adresse officielle, Vercel attendu (gh api appelé)."
+  },
+  {
+   "cas": "Variable posée avec une adresse https simple",
+   "conforme": true,
+   "resultat": "Étape jouée : adresse posée pour tout le passage ; alertes directes sans copie du dépôt parties vers cette adresse, aucune vers l'officielle. Aucune adresse en dur restante dans les 8 tâches."
+  },
+  {
+   "cas": "Adresse posée avec une barre finale",
+   "conforme": true,
+   "resultat": "Même résultat que sans barre, essayé aussi sur la vraie copie : https://…/api/home, une seule barre."
+  },
+  {
+   "cas": "Adresse posée en http, avec un chemin, un port, une espace ou des identifiants",
+   "conforme": true,
+   "resultat": "http, identifiants, chemin, port, espace avant ou après, retour à la ligne : tous ignorés, adresse officielle, aucun appel. T6 lit la valeur déjà vérifiée par la même étape."
+  },
+  {
+   "cas": "Copie endormie au moment du tri des mails",
+   "conforme": true,
+   "resultat": "Étape jouée : appel de réveil de 90 s au plus avant le tri ; vraie copie : réponse reçue, code 0. Elle était déjà réveillée, pas essayé sur une copie vraiment endormie."
+  },
+  {
+   "cas": "Copie qui ne se réveille pas, ou répond 502, au moment du tri",
+   "conforme": true,
+   "resultat": "Faux curl en échec (comme muette ou 502 avec --fail) : étape du tri en échec, code 1, le tri n'est pas lancé ; l'étape d'alerte suit sa condition habituelle."
+  },
+  {
+   "cas": "Copie endormie au moment du bilan de nuit ou d'une alerte de surveillance",
+   "conforme": true,
+   "resultat": "Faux curl en échec : bilan, surveillance, mémoire et secours du tri continuent avec un avertissement, code 0 ; la même étape est placée avant le premier appel."
+  },
+  {
+   "cas": "Recette réussie pendant que la copie sert (elle n'est jamais mise à jour toute seule)",
+   "conforme": true,
+   "resultat": "Étape jouée : aucun appel à Vercel, pages de la copie contrôlées, journal « pas attendue, version non vérifiée », jamais « success »."
+  },
+  {
+   "cas": "Pire cas de durée de chaque robot qui reçoit un réveil (tri, bilan, mémoire, surveillance)",
+   "conforme": true,
+   "resultat": "Réveil compté dans les 8 tâches : 6 par le nouveau test, démarrage compris ; mémoire 28 min au pire pour 31, contrôle après recette 31 min pour 35, par leurs propres tests (démarrage hors compte, dans la marge)."
+  },
+  {
+   "cas": "Copie endormie au départ de la Mémoire (19 h 07 UTC)",
+   "conforme": true,
+   "resultat": "Étape de réveil placée avant le premier appel de la mémoire ; réveil raté : avertissement, code 0, le passage continue."
+  }
+ ]
+}
