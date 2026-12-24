@@ -98,6 +98,10 @@ jobs:
         id: copie
         env:
           CASES: sauvegarde/cases.jsonl # où sont les textes à forme de secret (jamais la valeur) : seulement dans l'archive chiffrée
+          # lot sauvegarde-nouveau-1 : la nuit, qg_etat est refaite avec l'état de la veille et les seules lignes changées ; vide (voie mon-qg) = comme avant
+          ETAT: ${{ inputs.voie != 'mon-qg' && format('{0}/etat-nuit', runner.temp) || '' }}
+          COMPLET: ${{ steps.jour.outputs.dimanche == '1' || inputs.export || inputs.allegement }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
           mkdir -p sauvegarde
@@ -108,8 +112,12 @@ jobs:
           : > sauvegarde/lecture.txt; SECRETS=''
           for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces compta_releves compta_lignes; do
             : > "sauvegarde/$T.jsonl"
-            LUES=0; TOTAL=''; FINI=0; APRES=''; MASQ=0
-            for P in $(seq 0 500); do
+            LUES=0; TOTAL=''; FINI=0; APRES=''; MASQ=0; PAGES=500
+            if [ "$T" = qg_etat ] && [ -n "${ETAT:-}" ]; then
+              R=$(node scripts/copie-nouveau.mjs "sauvegarde/$T.jsonl")
+              LUES=$(echo "$R" | jq -r .lues); TOTAL=$(echo "$R" | jq -r .total); MASQ=$(echo "$R" | jq -r .masquees); FINI=1; PAGES=-1
+            fi
+            for P in $(seq 0 $PAGES); do
               R=$($LIRE --data-urlencode op=garde --data-urlencode quoi=sauvegarde --data-urlencode "table=$T" --data-urlencode "apres=$APRES")
               echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
               LUES=$(( LUES + $(echo "$R" | jq -r '.lues // 0') ))
@@ -245,6 +253,16 @@ jobs:
           name: sauvegarde-${{ github.run_id }}
           path: sauvegarde/
           retention-days: 90
+      # Lot sauvegarde-nouveau-1 : état chiffré, repris la nuit suivante ; gardé seulement si cette copie est restaurée, bonne et envoyée
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.restauration.outcome == 'success' && steps.complete.outcome == 'success' && steps.gardee.outcome == 'success'
+        continue-on-error: true # sans lui, la nuit suivante relit tout
+        with:
+          name: etat-nuit
+          path: ${{ runner.temp }}/etat-nuit/etat.bin
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 4
       # Étape 73 (lot juge-restaure) : juge des relevés bancaires rejoué sur la base restaurée. Après les envois : un écart vient de la
       # vraie base, la copie est donc gardée et notée ; le robot devient rouge
       - name: Rejouer le juge du journal de banque sur la base restaurée (étape 73)

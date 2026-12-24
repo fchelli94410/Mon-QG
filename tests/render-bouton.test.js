@@ -11,10 +11,10 @@ const champ = (/** @type {string} */ n) => lignes.filter((l) => new RegExp(`^ {4
 /** @type {Record<string, string>} */ const env = {};
 lignes.forEach((l, i) => { const m = /^ {6}- key: (\S+)$/.exec(l); if (m) env[m[1]] = (/^ {8}value: "?([^"]+)"?$/.exec(lignes[i + 1]) || [])[1]; });
 
-test('un seul service, gratuit, sans mise à jour automatique', () => {
+test('un seul service, gratuit, mis à jour par la seule branche secours', () => {
   assert.equal(lignes.filter((l) => /^ {2}- /.test(l)).length, 1);
   assert.deepEqual(lignes.filter((l) => /^\S/.test(l)), ['services:'], 'ni base ni autre ressource (payante)');
-  assert.deepEqual([champ('plan'), champ('autoDeployTrigger'), champ('branch')], [['free'], ['off'], []]);
+  assert.deepEqual([champ('plan'), champ('autoDeployTrigger'), champ('branch')], [['free'], ['commit'], ['secours']]);
   assert.doesNotMatch(texte, /previews|scaling|disk|numInstances/);
 });
 

@@ -96,6 +96,7 @@
 | `compta/preuves/cases-lmnp.js` | Lot A26j-1 (étape 26) : cases 218, 230, 242, 262 et 294 sommées sur le journal LMNP, prouvé et à prouver séparés, contrôlées contre le solde des comptes |
 | `compta/preuves/journal-plateformes.js` | Loyers bruts et commissions des plateformes (Airbnb, Abritel, Booking) écrits dans le journal LMNP contre leur compte 467, depuis les jeux de faits ; lignes écartées, séjours sans loyer et restes des comptes 467 dits (lot A77h) |
 | `compta/preuves/ouverture-entite.js` | Ouverture d'une société au 1er janvier N+1 = soldes imprimés du grand livre du cabinet de N (tiers repris, collectif en contrôle), cases comparées à la 2033-A de la plaquette ; message public du robot ; réglage `config/ouverture-entites.json` |
+| `compta/preuves/ouverture-lue.js` | Lecteur unique des ouvertures rangées (`base-ouverture:<N>`, `base-ouverture-<société>:<N>`) pour le journal de N : obligatoire dès l'année de `config/ouverture-lue.json`, avant = FEC de N-1 ; un doute = un code et aucune ligne ; lignes toujours « à prouver ». Pas encore branché (66b, 66c) |
 | `compta/preuves/ouverture-suivante.js` | Étape 66 : ouverture LMNP au 1er janvier N+1 = clôture du FEC de N (moteur `aNouveauxDuFec`), refus de toute ligne retouchée, cases comparées à la 2033-A déposée ; message public du robot |
 | `compta/preuves/forme-fec.js` | Étape 71 : forme du FEC (LPF art. A47 A-1) tiré d'un journal en brouillard : ce qui manque, numéros, ordre, équilibre ; ne juge aucun montant |
 | `compta/preuves/fec-causes.js` | Lot A63d (action 63) : causes calculées par règle des écarts avec le FEC du cabinet (dotations, prêts entièrement partagés, intérêts courus), toujours « à prouver » ; ce qu'une règle ne peut pas dire est rendu avec sa raison ; contrôlées par `fec-comptes.js` |
@@ -166,6 +167,7 @@
 | `tests/outils-cloud.test.js` | C182 (21/12) : le script ne fait rien hors du cloud, versions fixées, `CLAUDE.md` le demande, cartes jamais versionnées |
 | `render.yaml` | Lot render-bouton (23/12) : appli de secours chez Render, gratuite, sans clé, créée par le bouton « Deploy to Render » |
 | `scripts/serveur-secours.mjs` | Lot serveur-secours (23/12) : sert l'appli sans Vercel (autre hébergeur ou PC), avec les réécritures et en-têtes de `vercel.json` ; mode d'emploi en tête du fichier |
+| `scripts/secours.mjs` | Lot secours-suit (24/12) : après chaque publication, avance la branche `secours` (Render construit), 30 fois en 3 jours au plus ; Vercel coupé = contrôle du secours à sa place |
 | `scripts/cles-vapid.mjs` | Point 34 (07/12) : fabrique la paire de clés VAPID à recopier dans Vercel (rien n'est écrit sur le disque) |
 | `api/_imap.js` | Point 9 (07/12) : client IMAP minimal sans bibliothèque, LECTURE SEULE (EXAMINE, BODY.PEEK) ; lecture des pièces jointes PDF, XML, ZIP d'un mail ; mot de passe jamais renvoyé dans une erreur |
 | `api/_compta_cibler.js` | 08/12 (go de Franck) : étape de nuit op=garde&quoi=cibler : pour chaque débit « à justifier » du pointage (LMNP et sociétés), recherche ciblée dans Outlook (marchand, 15 j avant à 40 j après, montant exact lu dans le PDF ou le corps) ; une seule pièce = rangée (bien du compte, frais du mois de la société, sinon « Justificatifs à classer »), plusieurs = pistes pour la revue finale ; `mentionsPiece` : un mail n'est une pièce qu'avec vendeur, date, montant, numéro. État qg_etat « cibler:<an> ». |
@@ -924,6 +926,7 @@
 | `supabase/functions/sauvegarde/reglages.json` | Seul robot admis par le relais : numéro du dépôt, branche, fichier du robot, déclencheurs, destinataire du jeton |
 | `config/sauvegarde.json` | Adresse du relais Supabase et tables qui ont le droit d'être vides |
 | `scripts/lire-base.mjs` | Lecture de la base par le robot de sauvegarde, par le relais Supabase : reprise bornée, masquage de api/_garde.js avant toute écriture, octets mesurés |
+| `scripts/copie-nouveau.mjs` | Sauvegarde de nuit : `qg_etat` refaite avec l'état chiffré de la veille et les seules lignes changées ; au moindre doute, lecture entière |
 | `scripts/garde-fou.mjs` | Garde-fou avant les limites gratuites : la sauvegarde ne part pas si elle doit dépasser son plafond Supabase du jour ou du cycle ; octets de chaque passage dans le nom d'une pièce jointe GitHub |
 | `config/transfert.json` | Limites gratuites lues (adresse, date) et plafonds des robots, en Mo |
 | `scripts/comparer-voies.mjs` | Preuve à la demande : tables relues par l'ancienne voie (appli Vercel) et comparées ligne à ligne |

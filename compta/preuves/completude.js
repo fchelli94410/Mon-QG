@@ -16,7 +16,7 @@
 // Lot A-5a-5c (completude-5) : seuls les jeux de l'exercice sont lus. Relevés plafonnés au 31/12 : les lignes de banque de l'exercice
 // s'arrêtent au 31/12 et aucune ligne de N+1 n'est lue, une date plus loin serait « prouvée » sans ses mouvements lus (la base rendait la
 // date du dernier relevé, à cheval sur N+1, sans lire janvier). Comptes rendus : fin au plus tard le 31/12 (mois de l'exercice seulement).
-// L'extension par les jeux de N+1 (lots A-5a-5 / A-5a-5b) est retirée : le 31/12 + fenetre_jours n'est donc pas prouvable aujourd'hui.
+// L'extension par les jeux de N+1 (lots A-5a-5 / A-5a-5b) est retirée ; depuis le lot A23c, les acquisitions exigent le 31/12 (fenêtre par achat, acquisitions-fenetre.js).
 // Rien n'est deviné : toute preuve absente ou illisible rend null avec sa raison.
 import { createRequire } from 'node:module';
 import { dateOk } from './ligne-fec.js';
@@ -84,9 +84,10 @@ function finSource(v, f, an) {
   return dernier ? finDeMois(an, dernier) : null;
 }
 
-/** déclaration « sans gérant » lisible : source écrite et date de lecture réelle (M1) @param {any} d */
-const sansGerantLu = (d) => !!d && typeof d === 'object' && !!d.sans_gerant && typeof d.sans_gerant.source === 'string' && d.sans_gerant.source.trim() !== ''
-  && dateOk(d.sans_gerant.lu_le);
+/** déclaration « sans gérant » lisible : source écrite, date de lecture réelle (M1) et exercice déclaré = celui jugé (lot A23c : une
+ * déclaration ne vaut que pour son exercice) @param {any} d @param {number} an */
+const sansGerantLu = (d, an) => !!d && typeof d === 'object' && !!d.sans_gerant && typeof d.sans_gerant.source === 'string' && d.sans_gerant.source.trim() !== ''
+  && dateOk(d.sans_gerant.lu_le) && Number.isSafeInteger(an) && d.sans_gerant.exercice === an;
 
 /**
  * Comptes rendus des gérants complets jusqu'à quelle date : chaque bien de la couverture est déclaré (sources de ses comptes rendus, ou
@@ -110,7 +111,7 @@ export function comptesRendusJusquau(jeux, sources, an, couverture) {
   for (const b of bs) {
     const d = Object.prototype.hasOwnProperty.call(decl, b) ? decl[b] : null;
     if (d && Array.isArray(d.sources) && d.sources.length && d.sources.every((x) => typeof x === 'string' && x)) { parBien[b] = 'sources'; for (const x of d.sources) exigees.add(x); }
-    else if (sansGerantLu(d)) parBien[b] = 'sans-gerant';
+    else if (sansGerantLu(d, an)) parBien[b] = 'sans-gerant';
     else { parBien[b] = 'non-declare'; manque.push(b); }
   }
   /** @type {Record<string, string | null>} */ const par = Object.fromEntries([...exigees].map((id) => { const s = ss.find((y) => y.id === id); return [id, s ? finSource((jeux || {})[id], s.faits, an) : null]; }));

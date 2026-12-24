@@ -365,3 +365,74 @@ test('double : crédit d\'un autre montant, ou 108 pris pour jumelle : refusé ;
   // égal en total mais lignes différentes : compté parmi les écarts
   const g = R([ACHAT, ...SEUL], [['HA', '1', '2031-03-31', ['606000', 950], ['108000', -950]]]).compteurs; assert.deepEqual([g.comptes, g.egaux, g.ecarts], [2, 0, 2]);
 });
+
+// Lot 63h2 : achat compté par le cabinet en charge et en immobilisation (docs/lancements/LOT-63h2-charge-et-immobilisation.json)
+const CI = (lignes, jumelles, o = {}) => K('charge-et-immobilisation', lignes, { jumelles, ...o }), H = (n, i) => `cabinet:HA${n}-${i}`;
+/** appareil : immobilisation (HA 2) et charge dans le compte rendu du gérant (HA 3) ; l'appli l'a une fois */
+const APPAREIL = ['HA', '2', '2031-03-10', ['218400', 380], ['108000', -380]], RENDU = ['HA', '3', '2031-03-01', ['706000', -680], ['614000', 380], ['622600', 60], ['108000', 240]];
+const TENU = (compte) => [ACHAT, ['s2', '2031-03-01', ['706000', -680], ['622600', 60], ['108000', 620]], ['s3', '2031-03-10', [compte, 380], ['108000', -380]]];
+const CAB2 = [ACHAT_C, APPAREIL, RENDU], refus1 = (r, re) => { assert.equal(r.erreur, undefined); assert.equal(r.causes_refusees.length, 1); assert.match(r.causes_refusees[0].raison, re); };
+
+test('charge et immobilisation chez le cabinet : admise dans les deux sens, chiffres identiques', () => {
+  for (const [tenu, trop, cause] of [['614000', '218400', CI([H(2, 0), H(2, 1)], [H(3, 1)])], ['218400', '614000', CI([H(3, 1), H(2, 1)], [H(2, 0)])]]) {
+    const avant = R(TENU(tenu), CAB2), r = R(TENU(tenu), CAB2, { causes: [cause] });
+    assert.deepEqual(r.causes_refusees, []); assert.deepEqual([cpt(avant, trop).sans_cause.nombre, cpt(r, trop).sans_cause.nombre, cpt(r, tenu).sans_cause.nombre], [1, 0, 0]);
+    assert.deepEqual(r.comptes.map((c) => [c.compte, c.ecart]), avant.comptes.map((c) => [c.compte, c.ecart])); assert.deepEqual([r.resultat.appli, r.resultat.cabinet, r.fini], [avant.resultat.appli, avant.resultat.cabinet, avant.fini]);
+    const montree = (x) => x.comptes.flatMap((c) => c.causes)[0]; assert.deepEqual([montree(r).statut, montree(r).jumelles], ['explique', cause.jumelles]);
+    assert.equal(montree(R(TENU(tenu), CAB2, { causes: [{ ...cause, piece: null }] })).statut, 'a-prouver');
+  }
+});
+
+/** trois immobilisations et une charge groupée du même total */
+const TROIS = [ACHAT_C, ['HA', '2', '2031-07-22', ['218100', 1100], ['108000', -1100]], ['HA', '3', '2031-07-24', ['218400', 40], ['108000', -40]], ['HA', '4', '2031-07-29', ['218400', 860], ['108000', -860]], ['VE', '5', '2031-07-31', ['615200', 2000], ['108000', -2000]]];
+test('trois immobilisations et une charge groupée : une ligne contre plusieurs, au centime', () => {
+  const immos = [H(2, 0), H(3, 0), H(4, 0)], charge = ['cabinet:VE5-0', 'cabinet:VE5-1'], S = (causes, cab = TROIS) => R([ACHAT], cab, { causes });
+  for (const c of [CI(charge, immos), CI([...immos, H(2, 1), H(3, 1), H(4, 1)], [charge[0]])]) assert.deepEqual(S([c]).causes_refusees, []);
+  refus1(S([CI(charge, immos.slice(0, 2))]), /totaux/); refus1(S([CI(charge, immos)], TROIS.map((x) => (x[1] === '3' ? ['HA', '3', '2031-07-24', ['218400', 41], ['108000', -41]] : x))), /totaux/);
+  const deux = [ACHAT_C, ...['2', '3'].map((n) => ['HA', n, '2031-07-22', ['218400', 50], ['108000', -50]]), ...['4', '5'].map((n) => ['HA', n, '2031-07-22', ['615200', 50], ['108000', -50]])];
+  refus1(S([CI([H(2, 0), H(3, 0), H(2, 1), H(3, 1)], [H(4, 0), H(5, 0)])], deux), /une ligne contre/);
+});
+
+test('charge et immobilisation : jamais une ligne de l\'appli, ni deux charges, ni un avoir, ni un amortissement', () => {
+  const avecAppli = [...TENU('614000'), ['s4', '2031-03-10', ['218400', 380], ['108000', -380]]];
+  refus1(R(avecAppli, [ACHAT_C, RENDU], { causes: [CI(['appli:s4#0', 'appli:s4#1'], [H(3, 1)])] }), /cabinet seulement/);
+  refus1(R(avecAppli, CAB2, { causes: [CI([H(2, 0), H(2, 1)], ['appli:s3#0'])] }), /jumelle/);
+  const S = (a, b, sa = 1, sb = 1) => R([ACHAT], [ACHAT_C, ['HA', '2', '2031-06-01', [a, 80 * sa], ['108000', -80 * sa]], ['HA', '3', '2031-06-01', [b, 80 * sb], ['108000', -80 * sb]]], { causes: [CI([H(2, 0), H(2, 1)], [H(3, 0)])] });
+  for (const [a, b] of [['606000', '615200'], ['218400', '218100'], ['218400', '681100'], ['606000', '281800'], ['606000', '271000'], ['606000', '401000'], ['471000', '218400'], ['606000', '108000']]) refus1(S(a, b), /charge.*immobilisation|jumelle/);
+  for (const a of ['606000', '654000']) for (const b of ['201000', '213400', '231000']) assert.deepEqual([S(a, b).causes_refusees, S(b, a).causes_refusees], [[], []], a + b);
+  refus1(S('606000', '218400', -1, -1), /débit/); refus1(S('606000', '218400', 1, -1), /débit/); refus1(S('606000', '218400', -1, 1), /débit/);
+});
+
+test('jumelles : inconnue, répétée, citée, partagée ou croisée : refusée ; champ interdit aux autres types', () => {
+  const S = (...causes) => R(TENU('614000'), CAB2, { causes }), L = [H(2, 0), H(2, 1)], J = H(3, 1);
+  for (const j of [undefined, null, [], J, {}, [J, J], ['cabinet:HA9-0'], [null], [H(2, 0)], [H(3, 3)], [J, H(3, 3)]]) refus1(S(CI(L, j)), /jumelle|une inscription en charge/);
+  refus1(S(CI([], [J])), /aucune ligne/);
+  refus1(R([ACHAT], [ACHAT_C, APPAREIL, RENDU, ['HA', '4', '2031-03-01', ['108000', 7], ['108000', -7]]], { causes: [CI([H(4, 0), H(4, 1)], [J])] }), /charge|inconnue/);
+  for (const jumelles of [[J], [], null]) refus1(S(K('double', L, { jumelles })), /jumelles : réservées/);
+  assert.equal(S(CI(L, [J], { id: 'a' }), CI([J, H(3, 3)], [H(2, 0)], { id: 'b' })).causes_refusees.length, 2);
+  // croisées, chacune équilibrée : l'achat ne disparaît pas en entier
+  const seule = ['HA', '3', '2031-03-01', ['614000', 380], ['108000', -380]], P = [H(3, 0), H(3, 1)], X = (causes, plus = []) => R([ACHAT], [ACHAT_C, APPAREIL, seule, ...plus], { causes });
+  assert.deepEqual(X([CI(L, [H(3, 0)], { id: 'a' })]).causes_refusees, []); assert.deepEqual(X([CI(P, [H(2, 0)], { id: 'b' })]).causes_refusees, []);
+  const croisees = X([CI(L, [H(3, 0)], { id: 'a' }), CI(P, [H(2, 0)], { id: 'b' })]); assert.deepEqual(croisees.causes_refusees.map((x) => x.id), ['a', 'b']); assert.deepEqual([cpt(croisees, '218400').sans_cause.nombre, cpt(croisees, '614000').sans_cause.nombre], [1, 1]);
+  // une seule immobilisation ne justifie pas deux charges
+  const autre = ['HA', '4', '2031-03-05', ['614000', 380], ['108000', -380]], partagee = X([CI(P, [H(2, 0)], { id: 'a' }), CI([H(4, 0), H(4, 1)], [H(2, 0)], { id: 'b' })], [autre]);
+  assert.deepEqual(partagee.causes_refusees.map((x) => x.id), ['a', 'b']); for (const x of partagee.causes_refusees) assert.match(x.raison, /jumelle/);
+});
+
+test('charge et immobilisation : 108 de l\'une des deux écritures, au crédit ; dates au plus au délai réglé', () => {
+  const autre = ['HA', '4', '2031-03-05', ['616000', 380], ['108000', -380]], envers = ['HA', '5', '2031-03-05', ['108000', 5], ['616000', -5]];
+  refus1(R([ACHAT], [...CAB2, autre], { causes: [CI([H(2, 0), H(4, 1)], [H(3, 1)])] }), /108/);
+  refus1(R([ACHAT], [ACHAT_C, RENDU, ['HA', '2', '2031-03-10', ['218400', 380], ['108000', -385], ['108000', 5]], envers], { causes: [CI([H(2, 0), H(2, 1), H(2, 2)], [H(3, 1)])] }), /108/);
+  refus1(R([ACHAT], CAB2, { causes: [CI([H(2, 0)], [H(3, 1)])] }), /somme non nulle/);
+  const S = (d, cab = TROIS) => R([ACHAT], cab.map((x) => (x[1] === '2' ? ['HA', '2', d, ...x.slice(3)] : x)), { causes: [CI(['cabinet:VE5-0', 'cabinet:VE5-1'], [H(2, 0), H(3, 0), H(4, 0)])] });
+  assert.deepEqual([S('2031-06-16').causes_refusees, S('2031-09-14').causes_refusees], [[], []]); refus1(S('2031-06-15'), /dates/); refus1(S('2031-09-15'), /dates/);
+});
+
+test('« double » inchangé : deux fois la même charge admis, charge et immobilisation refusé ; le nouveau type refuse le vrai doublon', () => {
+  const cab = [ACHAT_C, ['HA', '2', '2031-03-09', ['606000', 900], ['108000', -900]]], L = [H(2, 0), H(2, 1)];
+  assert.deepEqual(R([ACHAT], cab, { causes: [K('double', L)] }).causes_refusees, []); refus1(R([ACHAT], cab, { causes: [CI(L, [H(1, 0)])] }), /charge/);
+  refus1(R(TENU('614000'), CAB2, { causes: [K('double', L)] }), /^double/);
+  // facture passée une fois seule et une fois dans une ligne groupée de charge : ni l'un ni l'autre
+  const groupee = [ACHAT_C, ['HA', '2', '2031-06-25', ['615200', 330], ['108000', -330]], ['VE', '3', '2031-06-30', ['615200', 1930], ['108000', -1930]]];
+  refus1(R([ACHAT], groupee, { causes: [K('double', L)] }), /^double/); refus1(R([ACHAT], groupee, { causes: [CI(L, ['cabinet:VE3-0'])] }), /charge/);
+});

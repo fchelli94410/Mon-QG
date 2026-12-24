@@ -1,0 +1,154 @@
+{
+ "lot": "A23c",
+ "objet": "Complétude des acquisitions au 31/12 et fenêtre de chaque achat",
+ "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6) ; code d'origine du fil du lot A23c",
+ "relecteur": "a74ad23e1370e4d34 (agent sonnet neuf, lecture seule ; la relecture a36618cfb6482ee7e de la même version disait « non », un GRAVE corrigé en 6df9b666)",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "8cb128cfc25ea2d8fddee71bb6adada9b47a549c",
+ "relu": "6df9b66646b73b4cdb8c2c6b08cf0f16b0d3b77a",
+ "rapport": "docs/lots/LOT-A23c-relecture.md",
+ "rapport_sha256": "58261af7903c68e7acb72373962224216ca1da94344323e4d65a2b857ec440be",
+ "regles_comptables": "aucune : aucune règle comptable, case ni dotation ne change ; règle de preuve des acquisitions (complétude au 31/12, fenêtre de chaque achat) ; aucun achat ne devient prouvé sans facture et paiement au centime",
+ "maquettes": "aucun écran",
+ "tests_retires": "aucun test retiré ; tests changés : numéro de version acquisitions-23 (A5a*, A58c), complétude au 31/12 (A23b, A5a2a2e, A5a4, A5a4b, A5a5c, A5a6) ; ajoutés tests/compta-lotA23c.test.js",
+ "fin": {
+  "points": [
+   {
+    "demande": "Action 23 (feuille de route) : une règle commune bloque les 14 acquisitions LMNP 2025 (13 achats et un immeuble entré) : relevés de TOUS les comptes et comptes rendus de TOUS les gérants exigés complets jusqu'au 31/12 + fenetre_jours (01/03 N+1), alors que la complétude des relevés est plafonnée au 31/12 depuis le lot A-5a-5c : impossible à satisfaire (relecture expert-comptable a0e1f35a264aa34db, verdict « trop »). Version 5 de la fiche (v3 et v4 refusées : ac2763500457babb8, a5707a0707c37dbd7 ; reprise demandée par le coordinateur avec la seule déclaration sourcée qui manquait), après deux avis « non » (af5dd50eaeb425fcf, abb7c280e1789e18c) et la liste des cas de remboursement sur les 13 vrais achats (hors dépôt : preparation/action-23-cas-remboursement.md), donnée au relecteur.",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js, test « A23c : complétude exigée au 31/12 » ; vrai cas en base (24/12, lecture seule) : base-liasse:2025 completude exigée au 01/03 avant le lot, 14 acquisitions toutes à prouver"
+   },
+   {
+    "demande": "Règle : un achat ne perd les raisons releves-incomplets et comptes-rendus-incomplets que si (a) les relevés de TOUS les comptes suivis de l'entité sont complets au 31/12 (relevesJusquau, inchangé) ; (b) la date GLOBALE des comptes rendus (comptesRendusJusquau, inchangée : chaque bien de l'entité déclaré, toutes les sources de config chaînées) est au 31/12 ; aucune lecture par bien ou par payeur ; (c) E = plus tardive des dates de facture, d'écriture et de paiement + fenetre_jours ; E ≤ 31/12 ; et pour chaque compte suivi (lecteurCompte) ayant des prélèvements de carte à débit différé dans l'exercice, la plus tardive date d'achat LUE (date_achat) des parts ventilées de ce compte dans l'exercice est ≥ E ; sinon releves-incomplets gardée, « fenêtre de l'achat non couverte ». Date illisible = raison gardée. Le verdict de paiement (acquisitions-paiement.js:74-84) n'utilise plus comptesRendus par bien ou par source pour lever ces raisons : il prend la même date globale (test : gérant d'un autre bien incomplet, paiement jamais « prouvé »).",
+    "fait": true,
+    "preuve": "acquisitions-fenetre.js › fenetreAchat, une seule fonction appelée par acquisitions.js et lue par acquisitions-paiement.js ; tests « fin de fenêtre au 31/12 », « carte ventilée … avant E », « deux comptes à carte », « relecture 1 (GRAVE) : lignes reçues différentes du jeu » ; fait de gérant daté par son mois (fusion avec A23d en ligne) : test « A23c fusion A23d »"
+   },
+   {
+    "demande": "Déclaration en config (config/fin-lmnp.json › acquisitions.completude.comptes_rendus.biens) du seul bien encore non déclaré : « sans_gerant » avec sa source et sa date de lecture (lu le 23/12/2026) : relevé fiscal DAC7 2025 de Booking en PDF (rangé dans LMNP25/<bien> ; le compte de versement n'est lisible que dans le PDF, pas dans le CSV : compte du titulaire lui-même, type IBAN, compte suivi) et rapport annuel DAC7 2025 d'Abritel (rangé dans « Abritel - rapports annuels ») ; résidence principale du titulaire, loyers versés par les plateformes sur son propre compte suivi. Limite écrite dans la config : c'est une déclaration appuyée sur ces pièces, pas une preuve d'absence ; un gérant découvert plus tard = une source ajoutée. La déclaration porte son exercice (2025 seulement) : sans effet pour 2024 ni 2026 (test). Le champ « gestion » de config/lmnp.json (gestion par le titulaire) est cité, et « biens_source » de la config, qui dit le contraire, est réécrit. Airbnb et Abritel : leur compte de versement n'est pas cité tant qu'il n'est pas lu.",
+    "fait": true,
+    "preuve": "config/fin-lmnp.json › acquisitions.completude.comptes_rendus.biens : déclaration sans_gerant avec source, lu_le et exercice 2025 ; tests/compta-lotA23c.test.js, test « A23c : déclaration « sans gérant » limitée à son exercice »"
+   },
+   {
+    "demande": "Carte : une ligne de prélèvement de carte (motif de config, « Virement Carte » compris) sans parts ventilées, datée entre le début de la fenêtre de l'achat (plus ancienne date - fenetre_jours) et le 31/12, bloque cet achat (releves-incomplets, « carte à débit différé sans détail lu »). Les parts ventilées entrent dans mouvementsInverses : une part est dans la fenêtre si sa date d'achat (date_achat) OU sa date de prélèvement y est.",
+    "fait": true,
+    "preuve": "tests « ligne de carte sans détail … dans la fenêtre : bloquée ; avant la fenêtre ou motif large : sans effet » et « A23c : part de carte créditée dont la date d'achat est dans la fenêtre » ; motif strict MOTIF_CARTE_DIFFEREE exporté par releves.js, réutilisé (test « motif strict lu une seule fois »)"
+   },
+   {
+    "demande": "mouvementsInverses (portée 31/12 + fenetre_jours sur les lignes de l'exercice), terrain, crédits 20/21, comparaison des comptes et autres raisons : inchangés. Le verdict de paiement (acquisitions-paiement.js) appelle la MÊME fonction (fenêtre, carte sans détail, relevés, comptes rendus) : il ne retire plus releves-incomplets sans elle, et une ligne de carte non ventilée n'est plus sautée en silence. Motif « prélèvement de carte » lu une seule fois (déjà dans releves.js, réutilisé, pas recopié). Aucune ligne de l'exercice suivant lue ; aucune attestation demandée. completude (base-liasse) : exigee devient le 31/12 et chaque achat porte sa fenêtre et la raison qui la bloque. Mesure avant / après donnée au coordinateur après le Classement LMNP 2025 (groupé).",
+    "fait": true,
+    "preuve": "mouvementsInverses, terrain, crédits 20/21 inchangés : suites tests/compta-lotA5a*.test.js et tests/compta-lotA23b.test.js vertes ; verdict de paiement : même fenêtre (acquisitions-paiement.js), chaque test d'achat bloqué de tests/compta-lotA23c.test.js vérifie aussi le verdict de paiement « a-prouver ». Mesure avant / après : faite après le Classement LMNP 2025 en ligne (controle_en_ligne)"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Achat 3 (travaux d'un bien, virement bancaire en avril ; bien déclaré avec une source de comptes rendus)",
+    "fait": true,
+    "preuve": "vrai cas (24/12) : l'achat payé par une ligne bancaire entière « #0 » du compte à carte : la ligne n'est pas une part ; fenêtre close au printemps, couverte par la plus tardive date d'achat lue du compte (17/12)"
+   },
+   {
+    "cas": "Achat 4 (équipement payé par retenue du gérant du bien, deux comptes du gérant)",
+    "fait": true,
+    "preuve": "vrai cas (24/12) : les deux faits du gérant n'ont que le mois du compte rendu (pas de jour) : pris au 1er et au dernier jour du mois (test « A23c fusion A23d ») ; date globale des comptes rendus exigée (test « A23c : gérant d'un autre bien incomplet »)"
+   },
+   {
+    "cas": "Achats 6 et 7 (bien C, avancés par le gérant du bien C, compte débiteur)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Achat 5 (bien C, date de facture non lue)",
+    "fait": true,
+    "preuve": "vrai cas (24/12) : date de pièce absente de la fiche de la pièce : fenêtre illisible, raison gardée (test « date de facture illisible »)"
+   },
+   {
+    "cas": "Achat 2 (payé par un compte de paiement en ligne non suivi)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Achat 1 (facture de l'année suivante, autre société) et achats 8 à 13 (immeuble entré, composants)",
+    "fait": true,
+    "preuve": "vrais cas (24/12) : deux factures datées de l'année suivante : fenêtre après le 31/12, bloquées ; six composants au 01/01 sans facture ni paiement : fenêtre close en mars, à prouver pour leurs raisons propres"
+   },
+   {
+    "cas": "Remboursement réel de l'exercice d'un achat en ligne trois mois plus tard (piège connu, pas une acquisition)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Virement de montant voisin (pas au centime) à un proche peu avant un achat",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Remboursement par le gérant d'un autre bien que celui de l'achat",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Avoir du vendeur jamais remboursé, rangé comme pièce",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Achat de décembre (E après le 31/12)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Compte à carte différée dont la plus tardive date d'achat lue est d'octobre, achat avec E en novembre (remboursement possible sur le prélèvement de janvier N+1)",
+    "fait": true,
+    "preuve": "vrai cas (24/12) : un seul compte suivi a des parts de carte différée en 2025, toutes avec date d'achat, la plus tardive le 17/12 ; les quatre autres comptes n'en ont aucune ; tests « carte ventilée … avant E »"
+   },
+   {
+    "cas": "Ligne « Virement Carte » sans parts en mars, achat de juillet",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Immeuble entré sans déclaration de comptes rendus (un bien aujourd'hui)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Deux comptes à carte différée, un seul avec des parts couvrant E",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Prélèvement de carte dont les parts lues ne font pas le total (somme fausse)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Bien déclaré « sans gérant » sans source ou sans date de lecture",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Centaines de lignes d'un compte au motif large « Carte X » sans parts (paiements carte immédiats)",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Déclaration « sans gérant » d'un exercice appliquée à un autre exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   },
+   {
+    "cas": "Part de carte ventilée sans date d'achat lue",
+    "fait": true,
+    "preuve": "tests/compta-lotA23c.test.js : test qui rejoue ce cas (données inventées)"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests « date de facture illisible, ou date du fait de gérant illisible » et « A23c fusion A23d » (mois illisible) : fenêtre illisible, raison gardée",
+   "service_sature": "sans objet : fonctions pures, aucun réseau ; robot Classement en échec = base inchangée",
+   "donnee_absente": "tests « A23c : carte ventilée dont la plus tardive date d'achat lue est avant E » (part sans date d'achat) et « A23c : ligne de carte sans détail » (compte à carte sans part lue, part sans date d'achat seule), « A23c : déclaration « sans gérant » limitée à son exercice » (sans source) et « relecture 1 (GRAVE) : lignes reçues différentes du jeu » (lignes vides) : raison gardée"
+  },
+  "tests": "suite complète au relu 6df9b666 : 8965 tests, 8711 réussis, 2 échecs, 252 sautés (clé des vraies données absente ici) ; les 2 échecs viennent du lot 51t arrivé de main (registre tests/regles-reglages-valeurs.json : nouveau nombre « exercice » de la déclaration sans gérant, et fenetre_jours suivi par un essai dont le calcul a changé) : réparés par le lot A23c-reglages (fiche docs/lots/LOT-A23c-reglages.json), registre seul ; tests/compta-lotA23*.test.js, A5a*, A58c : 398 réussis, 0 échec ; eslint et types : 0 erreur",
+  "retour_arriere": "git revert des commits du lot sur une branche de lot avec sa fiche, puis passage du robot Classement LMNP 2025 : base-liasse:2025 revient à la complétude exigée au 01/03",
+  "controle_en_ligne": "Après le passage du robot Classement LMNP 2025 (fil sécurité, groupé) : base-liasse:2025 › fin_lmnp.acquisitions.completude.exigee = 2025-12-31 ; chaque achat porte sa fenêtre et sa raison ; aucun achat prouvé sans facture et paiement ; raisons par achat comparées à la mesure d'avant (14 à prouver)"
+ }
+}

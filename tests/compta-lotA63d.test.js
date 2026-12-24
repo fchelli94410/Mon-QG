@@ -36,6 +36,11 @@ test('dotations : une cause par compte 28, contrepartie 681 de même montant, ef
   assert.deepEqual(r.causes_non_calculees, []); assert.equal(r.compteurs.sans_cause, 0); assert.match(r.causes_calculees[0].motif, /par immobilisation dans l'appli, par compte chez le cabinet/);
 });
 
+test('ligne nommée comme jumelle par une cause reçue : pas prise par une cause calculée', () => {
+  const r = R([D('a', '281300', 100), D('b', '281300', 50)], [DK(['281300', 150]), ['HA', '1', '2031-03-05', ['606000', 5], ['108000', -5]]], { causes: [{ id: 'k1', type: 'charge-et-immobilisation', motif: 'motif écrit pour cet essai', lignes: ['cabinet:HA1-0', 'cabinet:HA1-1'], jumelles: ['cabinet:DK9-0'] }] });
+  assert.equal(r.causes_refusees.length, 1); assert.deepEqual(types(r), []); assert.match(raison(r, '281300'), /une cause reçue cite déjà/);
+});
+
 test('dotations : total différent, motif distinct, effet montré, jamais « arrondi »', () => {
   const app = [D('a', '281300', 100), D('b', '281300', 52)], cab = [DK(['281300', 150])], r = R(app, cab);
   sain(r, app, cab); const k = r.causes_calculees[0]; assert.equal(k.type, 'amortissement'); assert.match(k.motif, /montant.*différent/); assert.doesNotMatch(k.motif, /arrondi/);
