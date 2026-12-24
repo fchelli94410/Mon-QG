@@ -1,0 +1,113 @@
+{
+ "lot": "prets-credit-tiers-1",
+ "objet": "Une échéance de prêt n'est plus dite peut-être rendue à cause d'un virement reçu d'un tiers au plus tard le jour du débit",
+ "auteur": "fil Prouver les recettes et la TVA LMNP",
+ "relecteur": "agents a4de7d879f67e65c1 et a5e7c4be4ef2e6c4c",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "5d4baab8d7c17e40f428bcb067cb4027a3678d45",
+ "relu": "9c5e984d77ce2418ad8437d861eb096ec595580b",
+ "rapport": "docs/lots/LOT-prets-credit-tiers-1-relecture.md",
+ "rapport_sha256": "435bb6e82f672a3190bcc68cb873683ba04febff7e32ae17bce40b4147788677",
+ "refus": [],
+ "regles_comptables": "aucune : le partage d'une échéance suit toujours le tableau de la banque ; le lot change seulement quand une échéance est mise en doute",
+ "fin": {
+  "points": [
+   {
+    "demande": "Raison « echeances-de-pret-incompletes » du journal LMNP (étape 77, g2, reste) : l'échéance de juin d'un prêt ne reste pas en doute à cause d'un virement reçu d'une autre banque, du même montant et arrivé avant le débit",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « le même jour ou la veille » : partagée, trois débits reliés, virement toujours à prouver ; hors dépôt, le vrai libellé du virement répond au motif, sans mot exclu ni nom de la banque débitée"
+   },
+   {
+    "demande": "Une échéance qui a pu être rendue par la banque reste à prouver",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « même virement après le débit » : lendemain et quinze jours après, doute gardé sur les trois débits, aucune écriture perdue ; tests/compta-lot-prets-credit-tiers-1.test.js, « libellé qui n'est pas un virement reçu… » : 27 libellés, doute gardé ; l'essai a trouvé « VIR ECH », absent des mots exclus, ajouté"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Virement reçu d'un tiers le même jour que le débit du même montant, échéance payée en trois débits, dont un « solde retard »",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « le même jour ou la veille » : partagée, trois débits reliés, virement toujours à prouver ; hors dépôt, le vrai libellé du virement répond au motif, sans mot exclu ni nom de la banque débitée"
+   },
+   {
+    "cas": "Même virement, daté de la veille du débit",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « le même jour ou la veille » : partagée"
+   },
+   {
+    "cas": "Même virement, daté du lendemain du débit ou plus tard",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « même virement après le débit » : lendemain et quinze jours après, doute gardé sur les trois débits, aucune écriture perdue"
+   },
+   {
+    "cas": "Même jour, libellé qui n'est pas un virement reçu, ou qui porte un mot de retour (annulation, rejet, retour, remboursement, extourne, régularisation), d'échéance ou de prêt, avec ou sans accent, en majuscules ou non",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « libellé qui n'est pas un virement reçu… » : 27 libellés, doute gardé ; l'essai a trouvé « VIR ECH », absent des mots exclus, ajouté"
+   },
+   {
+    "cas": "Même jour, virement qui nomme la banque prêteuse (réglage du compte)",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « virement qui nomme la banque du compte débité » : trois écritures du nom ; compte sans banque réglée : doute gardé"
+   },
+   {
+    "cas": "Même jour, libellé vide ou absent ; crédit sans date ou à date illisible",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « libellé vide ou absent » : doute gardé ; date illisible : jamais partagée"
+   },
+   {
+    "cas": "Deux crédits du même montant : un virement de tiers avant le débit, et un autre qui garde le doute",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « deux crédits du même montant » : doute gardé"
+   },
+   {
+    "cas": "Crédit du montant de l'échéance entière, échéance payée en plusieurs débits : virement de tiers au plus tard le jour du premier débit ; puis après le premier débit",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « crédit du montant de l'échéance entière » : partagée le jour du premier débit, doute après"
+   },
+   {
+    "cas": "Deux échéances du même montant, virement de tiers après la première et avant la seconde",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « deux échéances du même montant » : une en doute, l'autre reliée"
+   },
+   {
+    "cas": "Deux débits partiels du même montant dans une échéance, virement de tiers daté entre les deux",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « deux débits partiels égaux » : les trois débits gardent le doute"
+   },
+   {
+    "cas": "Échéance payée en un seul débit, virement de tiers du même montant le même jour",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « échéance en un seul débit » : partagée le même jour, doute le lendemain"
+   },
+   {
+    "cas": "Crédit déjà apparié à son débit par sa date « ECHE »",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « crédit déjà apparié » : mêmes écritures avec et sans le réglage"
+   },
+   {
+    "cas": "Réglage absent, vide ou motif invalide",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « réglage absent, vide ou motif invalide » : neuf formes, doute gardé, écritures en place"
+   },
+   {
+    "cas": "Autres prêts et autres années, aucun crédit du même montant",
+    "fait": true,
+    "preuve": "tests/compta-lot-prets-credit-tiers-1.test.js, « aucun crédit du même montant » : mêmes écritures et même résumé ; tests/compta-lotA77b et A77m : échéanciers figés inchangés"
+   },
+   {
+    "cas": "Essais d'autres lots qui figent une version ou une empreinte de réglage",
+    "fait": true,
+    "preuve": "tests/compta-lotA77m : version 5, aucun contrôle retiré ; suite complète avant la relecture : 0 échec"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lot-prets-credit-tiers-1.test.js, « libellé vide ou absent » : doute gardé, jamais partagée",
+   "service_sature": "Sans objet : aucune lecture nouvelle, lignes de banque déjà lues par le journal",
+   "donnee_absente": "tests/compta-lot-prets-credit-tiers-1.test.js, « réglage absent, vide ou motif invalide » : doute gardé"
+  },
+  "tests": "Suite complète en quatre parties sur la version relue, après la réunion avec la recette : 0 échec. Types et style : 0 erreur.",
+  "retour_arriere": "git revert du lot : l'échéance redevient à prouver, rien n'est effacé en base.",
+  "controle_en_ligne": "Au premier Classement après la mise en ligne, dans base-journal-lmnp:2025, partie prêts : les cinq prêts à l'état « partage », aucune raison « échéance peut-être rendue » sur les trois débits de juin, les quatre autres prêts inchangés, balance égale."
+ }
+}
