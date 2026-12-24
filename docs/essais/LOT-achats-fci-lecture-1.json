@@ -1,6 +1,6 @@
 {
  "lot": "achats-fci-lecture-1",
- "code": "5097afa9617f8f61c11092747caa97d3280cba2e",
+ "code": "fbbb398f254620d603744058b424b8ecf393d70c",
  "cas": [
   {
    "cas": "Modèle « tableau » : ligne de titres « N° facture | Date facture | N° client », valeurs dessous, une ligne chiffrée, « Total EUR HT », « TVA t % », « Total EUR TTC »",
@@ -20,7 +20,7 @@
   {
    "cas": "Titre « Avoir » avec des montants positifs, ou montants négatifs sans le titre « Avoir »",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-3 : les deux sens, à prouver : avoir."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-3 et 19 : les deux sens et trois autres titres, à prouver : avoir."
   },
   {
    "cas": "Facture adressée à une autre société, ou n° de TVA du client absent",
@@ -235,12 +235,12 @@
   {
    "cas": "Modèle honoraires avec les colonnes Quantité et Prix remplies",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-8 : aucune ligne rangée."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-8 et 19 : avec ou sans décimales, un seul nombre ou deux : aucune ligne rangée."
   },
   {
    "cas": "Modèle honoraires : un deuxième Total H.T., une deuxième ligne de taux ou une deuxième date de facture dans le texte",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-5, 6 et 7 : date, montants ou taux à prouver."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-5, 6, 7 et 19 : date, montants ou taux à prouver, aussi quand les deux valeurs sont sur la même ligne."
   },
   {
    "cas": "Deux factures du même jour dans le dossier",
@@ -255,7 +255,7 @@
   {
    "cas": "Mention de TVA écrite autrement, avec « débits » ou « encaissement(s) », par exemple « Option pour le paiement de la taxe d'après les débits »",
    "conforme": true,
-   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-10 : forme avec « Option » rangée avec son texte ; deux phrases inconnues à prouver."
+   "resultat": "tests/achats-fci-lecture-1.test.js, données inventées, achats-10 : forme avec « Option » rangée avec son texte ; deux phrases inconnues, trois négations et un singulier (achats-19) à prouver."
   },
   {
    "cas": "Fichier du dossier hors du motif, mais dont le nom contient « facture » ou « avoir » (majuscules ou accents compris)",
