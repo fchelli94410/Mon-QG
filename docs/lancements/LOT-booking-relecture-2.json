@@ -1,0 +1,98 @@
+{
+  "lot": "booking-relecture-2",
+  "demande": [
+    "Relire les 7 factures Booking de 2025 depuis leur texte déjà en base, sans OneDrive, pour que la TVA sur commissions puisse être écrite au journal",
+    "Aucun loyer ni aucune commission changé ou perdu par cette relecture"
+  ],
+  "existant": "api/_compta_faits_factures.js › rangerFacture relit les factures, mais liste les fichiers dans OneDrive, absent sur l'appli de secours. Le texte de chaque pièce lue par le robot est gardé en base (clé texte-piece:<empreinte du PDF>, api/_compta_pieces_robot.js). compta/preuves/classement-base.mjs enchaîne recalcul, taxe de séjour, journal, sans OneDrive. Lots tva-commissions-1 et booking-relecture-1 : nouvelle lecture booking-v2, anciennes versions aux mêmes montants déclarées (versionsMemesMontants).",
+  "preuve_de_fin": "Vrais textes des 7 factures en base : relus par la nouvelle lecture, mêmes dates, biens, ventes et montants dus que le jeu en base, pays et mention de TVA lus sur les 7. Essais à 0 échec : une différence, même d'un centime, n'écrit rien.",
+  "cas_reels": [
+    {
+      "cas": "Jeu actif rangé par booking-v1, textes des factures complets en base, OneDrive absent",
+      "attendu": "nouveau jeu booking-v2 : mêmes factures, biens, périodes, dates et montants ; pays, mention et commission seule lus ; ancien jeu gardé en base",
+      "piege": false
+    },
+    {
+      "cas": "Deuxième passage, jeu déjà en booking-v2",
+      "attendu": "rien relu, rien écrit, dit « déjà lues »",
+      "piege": false
+    },
+    {
+      "cas": "Ordre du passage depuis la base",
+      "attendu": "relecture des factures avant la taxe de séjour, puis le journal : la réserve de taxe ne revient pas",
+      "piege": false
+    },
+    {
+      "cas": "Un montant, une date, un bien ou une période relu différent de l'ancien jeu",
+      "attendu": "rien écrit, l'ancien jeu reste actif, écart dit en nombre de factures, sans montant",
+      "piege": true
+    },
+    {
+      "cas": "Texte d'une facture absent, tronqué, incomplet, lu par reconnaissance d'image ou avec un passage masqué",
+      "attendu": "rien écrit pour toute la source : pas de jeu à moitié relu ; écart dit",
+      "piege": true
+    },
+    {
+      "cas": "Mention ou pays de TVA absent du texte",
+      "attendu": "facture relue, TVA non écrite pour elle avec sa raison au journal, jamais supposée",
+      "piege": true
+    },
+    {
+      "cas": "Factures de conciergerie (lecteurs sans ancienne version déclarée), jeu absent, ou jeu d'une version inconnue",
+      "attendu": "jamais relus par cette voie ; version inconnue dite, rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "Jeu remplacé par un autre robot pendant la relecture",
+      "attendu": "rien écrit",
+      "piege": true
+    },
+    {
+      "cas": "OneDrive revient plus tard, le robot habituel repasse",
+      "attendu": "mêmes fichiers et même version : reconnus déjà lus, aucun doublon",
+      "piege": true
+    },
+    {
+      "cas": "Réglages de la source (biens, règles) changés depuis l'ancien jeu",
+      "attendu": "rien écrit, refus dit : la comparaison n'aurait plus de sens",
+      "piege": true
+    },
+    {
+      "cas": "Relecture refusée ou en panne",
+      "attendu": "la taxe de séjour et le journal passent quand même avec l'ancien jeu : aucune écriture perdue",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Texte ou jeu de forme inattendue : rien écrit, code de refus ; l'ancien jeu sert.",
+    "service_sature": "Lecture ou écriture en base ratée : écart dit, l'ancien jeu reste actif tant que la fin du nouveau n'est pas écrite (écrite en dernier) ; le passage continue.",
+    "donnee_absente": "Texte d'une facture absent : rien écrit pour la source, écart dit ; jeu absent : rien à relire, dit."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent a55ce5b0b5b51526c (expert-comptable et développeur, pas l'auteur)",
+    "verdict": "pro",
+    "avis": "Verdict : pro. Cas et pannes justes, réalisables (code lu, base non vérifiée). À respecter :\n1. Appel après le contrôle `erreur_jeu`, avant la taxe ; échec = écart compté.\n2. Op dans `_compta_acces.js` (Classement seul), avant le jeton OneDrive.\n3. Reprendre `id`, `modifie`, et le nom depuis l'ancienne fiche `doc:` (absente = refus).\n4. Comparer par empreinte, sans la version : documents, lignes, totaux, `a_prouver` avec raisons, hors exercice. FEC et `tva` exclus.\n5. Exiger origine « texte », complet, non tronqué, sans « •••• » ; vérifier d'abord que les 7 textes réels passent (IBAN masqué ?).\n6. Configuration changée depuis l'ancien jeu : refus dit (cas à ajouter).\n7. Relire le jeu actif juste avant d'écrire ; un seul `ajouter`, clés dédoublonnées. Course résiduelle à dire.\n8. Tester le retour OneDrive avec FEC changé.\n9. Remplacer « à venir » dans la fiche avant commit."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot booking-relecture-1 fini et en file de recette (6e9d6a25) ; aucun Classement lancé avant sa mise en ligne, convenu avec le fil sécurité."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "compta/preuves/classement-base.mjs aussi modifié par le lot calcul-a-part du fil sécurité : endroits différents, convenu par message ; sa version sera fusionnée avant l'envoi."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Les 7 textes existent en base, complets, non tronqués ; montants, dates, pays et mention lus par une requête légère et égaux aux textes des PDF."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Remplacer un bon jeu par un mauvais : comparaison complète avec l'ancien avant d'écrire, tout ou rien ; l'ancien jeu n'est jamais effacé."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot ; l'ancien jeu reste en base et le journal accepte les deux lectures (lot booking-relecture-1)."
+    }
+  }
+}
