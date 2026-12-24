@@ -1,0 +1,156 @@
+{
+  "lot": "A77vi",
+  "code": "dd75a2dfbf85a8186f9107e32b9ff04970e5ac99",
+  "cas": [
+    {
+      "cas": "Virement instantané débité puis « Annul. » le même jour, même bénéficiaire",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-19 : au journal : virement annulé et virement rejeté au 471, « Opération annulée », prouvés, solde nul ; rangés « annulée » dans l'attente » réussi : les deux lignes au 471, « Opération annulée », prouvées, solde nul"
+    },
+    {
+      "cas": "Virement SEPA débité puis « Rejet » quelques jours après, même bénéficiaire, à côté d'un virement instantané annulé de même montant",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-19 : au journal : virement annulé et virement rejeté au 471, « Opération annulée », prouvés, solde nul ; rangés « annulée » dans l'attente » réussi : chaque crédit avec son débit ; les quatre lignes au 471, solde nul"
+    },
+    {
+      "cas": "« Annul. » ou « Rejet » vers un autre bénéficiaire, un autre montant, un autre compte ou hors délai",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-3 : autre bénéficiaire, autre montant, autre compte, hors délai, crédit daté avant : rien » réussi : à prouver, comme avant"
+    },
+    {
+      "cas": "Crédit « Annul. » daté avant le débit",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-3 : autre bénéficiaire, autre montant, autre compte, hors délai, crédit daté avant : rien » réussi : à prouver"
+    },
+    {
+      "cas": "Deux débits de même libellé pour un seul rejet",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-5 : deux débits pour un rejet : même libellé, un seul pris et l'autre jamais apparié ; libellés différents, aucun choisi » réussi : un seul pris, l'autre reste à prouver, jamais apparié à un autre compte"
+    },
+    {
+      "cas": "Deux débits candidats de libellés différents pour un seul rejet",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-5 : deux débits pour un rejet : même libellé, un seul pris et l'autre jamais apparié ; libellés différents, aucun choisi » réussi : aucun choisi : tout reste à prouver"
+    },
+    {
+      "cas": "Deux annulations pour un seul débit",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-6 : deux annulations pour un débit : une seule prise ; deux couples : deux annulations dans l'ordre des dates » réussi : une seule prise, l'autre à prouver"
+    },
+    {
+      "cas": "Crédit d'annulation ou de rejet resté seul, et débit de même montant sur un autre compte suivi",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-7 : retour resté seul (bénéficiaire vide, forme inconnue, autre mot) : ni lui ni le débit visé dans une paire » réussi : jamais apparié au 580 : à prouver"
+    },
+    {
+      "cas": "Virement, annulation, nouveau virement, arrivée sur l'autre compte suivi",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-8 : virement annulé puis refait, arrivé sur l'autre compte suivi : une annulation et une paire » réussi : une annulation au 471 et une paire au 580"
+    },
+    {
+      "cas": "Débit du 30 décembre et rejet en janvier, ou l'inverse",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-10 : exercice coupé : une seule des deux lignes reçue, rien » réussi : sans autre candidat : à prouver, une seule des deux lignes est dans l'exercice"
+    },
+    {
+      "cas": "Rejet d'un prélèvement, d'un chèque ou d'une carte, frais de rejet, montant rendu en partie",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-11 : rejet de prélèvement, de chèque ou de carte, frais de rejet, montant rendu en partie : rien » réussi : jamais appariés par cette règle"
+    },
+    {
+      "cas": "Débit classé en charge, en pièce reliée, en prêt ou déjà annulé",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-22 : au journal : charge, dépense privée et prêt de même montant qu'un retour : leur sort ne change pas » réussi : jamais pris par cette règle : son traitement ne change pas"
+    },
+    {
+      "cas": "Bénéficiaire vide, coupé, ou forme de libellé inconnue ; suite de signes après la barre",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-7 : retour resté seul (bénéficiaire vide, forme inconnue, autre mot) : ni lui ni le débit visé dans une paire » réussi : vide, coupé ou inconnu : aucune paire ; la suite après la barre ne gêne pas"
+    },
+    {
+      "cas": "Libellé « épargne » classé par la règle générale des virements",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-13 : la sortie vers l'épargne ne prend plus la place du virement mensuel, même classée par la règle générale » réussi : reconnu par le motif : jamais apparié"
+    },
+    {
+      "cas": "« Annul. » d'un virement SEPA ou « Rejet » d'un instantané face à l'autre sorte",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-4 : annulation d'un virement SEPA, rejet d'un instantané : jamais la mauvaise sorte » réussi : à prouver"
+    },
+    {
+      "cas": "Virement avec le livret imprimé sur le même relevé",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-18 : au journal : livret du même relevé au 108, prouvé ; épargne au 108, à prouver, comme avant ; libellé sans nom de livret » réussi : 108, prouvé"
+    },
+    {
+      "cas": "Règle « poste annexe » sans la marque du lecteur, ou marque sans la règle",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-12 : livret du même relevé : la règle et la marque ; l'une sans l'autre, rien, et jamais dans une paire » réussi : à prouver"
+    },
+    {
+      "cas": "Virement avec le livret de même montant qu'un virement vers un autre compte suivi",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-12 : livret du même relevé : la règle et la marque ; l'une sans l'autre, rien, et jamais dans une paire » réussi : le livret reste au 108 ; l'autre moitié du virement suivi n'est pas volée"
+    },
+    {
+      "cas": "Virement mensuel reçu quatre jours après, et sortie vers l'épargne de même montant deux jours après",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-20 : au journal : virement mensuel entre deux comptes suivis au 580, soldé ; sortie vers l'épargne de même montant à prouver » réussi : la paire est le virement mensuel ; la sortie vers l'épargne reste à prouver au 108"
+    },
+    {
+      "cas": "Virement vers l'épargne sans aucune autre ligne",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-18 : au journal : livret du même relevé au 108, prouvé ; épargne au 108, à prouver, comme avant ; libellé sans nom de livret » réussi : 108, à prouver, comme avant"
+    },
+    {
+      "cas": "Deux comptes suivis, même montant, dans le délai",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-14 : deux comptes suivis : dernier jour du délai admis, lendemain refusé, la plus proche d'abord » réussi : 580, prouvé, comme avant"
+    },
+    {
+      "cas": "Annulation qui porte un débit déjà pris par une paire entre deux comptes suivis de même montant",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-9 : l'annulation passe avant la paire entre deux comptes : le débit annulé n'est pas pris par l'arrivée d'un autre virement » réussi : l'annulation passe d'abord ; la paire restante se fait avec un autre débit ou reste à prouver"
+    },
+    {
+      "cas": "Annulation au libellé inconnu ou au bénéficiaire vide, débit de même montant avant, crédit égal sur un autre compte suivi",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-7 : retour resté seul (bénéficiaire vide, forme inconnue, autre mot) : ni lui ni le débit visé dans une paire » réussi : les trois lignes à prouver"
+    },
+    {
+      "cas": "Deux virements vers le même bénéficiaire, chacun annulé, même montant",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-6 : deux annulations pour un débit : une seule prise ; deux couples : deux annulations dans l'ordre des dates » réussi : deux annulations, dans l'ordre des dates"
+    },
+    {
+      "cas": "Crédit « Retour », « Extourne » ou « Rappel » de virement",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-7 : retour resté seul (bénéficiaire vide, forme inconnue, autre mot) : ni lui ni le débit visé dans une paire » réussi : jamais apparié au 580"
+    },
+    {
+      "cas": "Dernier jour du délai ; lendemain",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-14 : deux comptes suivis : dernier jour du délai admis, lendemain refusé, la plus proche d'abord » réussi : admis ; refusé"
+    },
+    {
+      "cas": "Libellé vide, date illisible, montant nul",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-15 : libellé vide, date illisible, montant nul : rien » réussi : aucune paire"
+    },
+    {
+      "cas": "Bloc de réglages absent, mal formé, règle listée inconnue, motif illisible",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-21 : au journal : réglage mal formé : tout au 108, à prouver, raison dite » réussi : absent : calcul d'aujourd'hui ; sinon aucune paire"
+    },
+    {
+      "cas": "Grand livre : compte 445200",
+      "conforme": true,
+      "resultat": "tests/compta-lotA77vi.test.js, test « A77vi-17 : grand livre : le compte de la TVA due sur les achats dans l'Union porte l'intitulé du plan de comptes » réussi : intitulé officiel de 4452 affiché, à la place d'une case vide"
+    },
+    {
+      "cas": "Autre exercice, autre banque, autre personne",
+      "conforme": true,
+      "resultat": "année, noms, montants et numéros inventés dans tous les essais ; tests/config-sans-montant.test.js réussi : même règle ; aucun nom, montant ni numéro réel dans le code ou les essais"
+    }
+  ]
+}
