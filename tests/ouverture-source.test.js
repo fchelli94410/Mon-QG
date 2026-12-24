@@ -110,7 +110,7 @@ test('jeu changé (équilibre, soldes, nombre, ouverture, texte, banque) : incon
   for (const [i, f] of cas.entries()) { const c = await seul([CHEVAL, FIN], { changerJeu: (/** @type {any} */ j) => f(j.comptes[0], j) }); assert.equal(c.etat, 'inconnue', `cas ${i}`); assert.equal(c.piece, null); assert.equal(c.raisons.length, 1); }
 });
 test('opérations manquantes, en double, changées ou illisibles : inconnue ; page absente : dite, source gardée', async () => {
-  /** @type {((l: any[]) => any[])[]} */ const cas = [(l) => l.slice(1), (l) => [...l, l[0]], (l) => l.map((x, i) => (i ? x : { ...x, montant: x.montant + 1 })), (l) => l.map((x, i) => (i ? x : { ...x, date_op: '2025-01-03' })), (l) => l.map((x, i) => (i ? x : { ...x, date_op: null })), () => []];
+  /** @type {((l: any[]) => any[])[]} */ const cas = [(l) => l.slice(1), (l) => [...l, l[0]], (l) => l.map((x, i) => (i ? x : { ...x, montant: x.montant + 1 })), (l) => l.map((x, i) => (i ? x : { ...x, date_op: '2025-01-03' })), (l) => l.map((x, i) => (i ? x : { ...x, date_op: null })), (l) => l.map((x, i) => (i ? x : { ...x, montant: null })), (l) => l.map((x) => ({ ...x, rang: x.rang + 1 })), () => []];
   for (const [i, f] of cas.entries()) assert.equal((await seul([CHEVAL, FIN], { changerLignes: f })).etat, 'inconnue', `cas ${i}`);
   const c = await seul([CHEVAL, FIN], { changerLignes: (/** @type {any[]} */ l) => l.map((x, i) => (i ? x : { ...x, page: null })) });
   assert.deepEqual([c.etat, c.pages], ['bonne', null]); assert.doesNotMatch(c.piece, / p\. /); assert.ok(c.limites.some((/** @type {string} */ x) => /page d'une opération/.test(x)));
@@ -142,6 +142,22 @@ test('compte ouvert après le 1er janvier, contredit par un relevé, fermé dans
   assert.equal((await seul([CHEVAL, FIN], { comptes: [{ ...COMPTES[0], debut: '2025-03-01' }] })).etat, 'inconnue');
   assert.equal((await seul([CHEVAL, FIN], { comptes: [{ ...COMPTES[0], fin: '2025-06-30' }] })).etat, 'inconnue');
 });
+test('compte dit ouvert plus tard : tout relevé d\'avant sa date, ou aux dates illisibles, le contredit ; ouvert le 1er janvier = compte normal', async () => {
+  const plusTard = { comptes: [{ ...COMPTES[0], debut: '2025-03-01' }] };
+  assert.equal((await seul([{ du: '2025-01-02', au: '2025-12-31', ops: [['2025-01-05', 100]] }], plusTard)).etat, 'inconnue');
+  assert.equal((await seul([{ du: '2024-12-01', au: '2024-12-31', ops: [['2024-12-05', 100]] }], plusTard)).etat, 'inconnue');
+  assert.equal((await seul([CHEVAL, FIN], { ...plusTard, changerJeu: (/** @type {any} */ j) => { for (const r of j.comptes[0].releves) r.du = null; } })).etat, 'inconnue');
+  assert.equal((await seul([CHEVAL, FIN], { comptes: [{ ...COMPTES[0], debut: '2025-01-01' }] })).etat, 'bonne');
+});
+test('doute sur le second relevé qui contient le 1er janvier ; fait d\'un autre texte ; fiche absente ; raisons propres au module', async () => {
+  const deux = [{ du: '2024-12-05', au: '2025-01-01', ops: [['2024-12-06', -1000]] }, { du: '2025-01-01', au: '2025-01-20', ops: [['2025-01-10', 30]] }, FIN];
+  const c = await seul(deux, { changerJeu: (/** @type {any} */ j) => { j.a_prouver.push({ compte: 'x', doc: j.comptes[0].releves[1].doc, raison: 'SECRET.pdf illisible' }); } });
+  assert.deepEqual([c.etat, c.raisons], ['inconnue', ['relevé ou compte à prouver dans le jeu des relevés']]);
+  const f = await seul([CHEVAL, FIN], { changerDocs: (/** @type {any[]} */ ds) => { ds[0].faits = ds[0].faits.map((/** @type {any} */ x) => (x[1].champs.etiquette === 'ancien' ? [x[0], { ...x[1], texte_sha: sha('autre') }] : x)); } });
+  assert.deepEqual(f.raisons, ['solde imprimé absent, en double ou différent du jeu des relevés']);
+  const m = await monde({ 2025: { x: [CHEVAL, FIN] } }), r = await ouvertureSourceDe({ ...m.faits, lire: async () => new Map() }, 2025, m.d);
+  assert.deepEqual(r.comptes[0].raisons, ['fiche du relevé absente ou d\'un autre texte']);
+});
 test('deux comptes de la même banque : inconnue pour les deux ; relevé lu par image : dit', async () => {
   const r = await src({ 2025: { x: [CHEVAL, FIN], y: [CHEVAL, FIN] } }, { comptes: [...COMPTES, { ...COMPTES[0], id: 'y' }] });
   assert.deepEqual([r.ok, ...r.comptes.map((/** @type {any} */ c) => c.etat)], [false, 'inconnue', 'inconnue']);
@@ -151,4 +167,5 @@ test('lecture de la base ratée ou réponse illisible : l\'erreur remonte', asyn
   const m = await monde({ 2025: { x: [CHEVAL, FIN] } });
   await assert.rejects(ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => { throw new Error('saturé'); } }), /saturé/);
   await assert.rejects(ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => null }), /illisibles/);
+  await assert.rejects(ouvertureSourceDe(m.faits, 2025, { ...m.d, base: async () => [null] }), /illisibles/);
 });

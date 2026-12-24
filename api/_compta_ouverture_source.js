@@ -11,8 +11,8 @@ async function lignesDuReleve(sha, base) {
   const out = [];
   for (let o = 0; ; o += 1000) {
     const p = await base(`compta_lignes?releve=eq.${sha}&version_lecteur=eq.${encodeURIComponent(VERSION_LECTEUR)}&select=page,rang,date_op,montant&order=rang&limit=1000&offset=${o}`);
-    if (!Array.isArray(p)) throw new Error('opérations du relevé illisibles');
-    out.push(...p.map((l) => ({ page: l.page ?? null, rang: Number(l.rang), date: String(l.date_op), montant: Number(l.montant) })));
+    if (!Array.isArray(p) || p.some((l) => !l)) throw new Error('opérations du relevé illisibles');
+    out.push(...p.map((l) => ({ page: l.page ?? null, rang: Number(l.rang), date: String(l.date_op), montant: l.montant == null ? NaN : Number(l.montant) })));
     if (p.length < 1000) return out;
   }
 }

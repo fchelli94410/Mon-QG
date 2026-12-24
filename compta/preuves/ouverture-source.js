@@ -53,7 +53,7 @@ function jugerCompte(an, c, { jeu, precedent, docs, faits, lignes }) {
   // même clé que relevesDuJournal : la banque
   if (!banque || jeu.comptes.filter((/** @type {any} */ x) => x.banque === banque).length !== 1 || jeu.comptes.filter((/** @type {any} */ x) => x.compte === c.compte).length !== 1) return non('banque absente, ou partagée par deux comptes');
   const reglage = ((jeu.config && jeu.config.comptes) || []).find((/** @type {any} */ x) => x && x.id === c.compte);
-  if (reglage && estDate(reglage.debut) && reglage.debut > deb) return r ? non('compte dit ouvert après le 1er janvier, mais un relevé contient ce jour') : { ...base, etat: 'sans-ouverture' };
+  if (reglage && estDate(reglage.debut) && reglage.debut > deb) return c.releves.some((/** @type {any} */ x) => !estDate(x.du) || !estDate(x.au) || x.du < reglage.debut) ? non('compte dit ouvert après le 1er janvier, mais un relevé commence avant ou a des dates illisibles') : { ...base, etat: 'sans-ouverture' };
   if (!entier(c.solde_ouverture)) return non('ouverture non calculée par le jeu des relevés');
   if (!r) return non('aucun relevé ne contient le 1er janvier');
   if (vus.filter((/** @type {any} */ x) => x.au === r.au).length !== 1) return non('deux relevés arrêtés le même jour');
