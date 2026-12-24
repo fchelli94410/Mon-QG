@@ -1,0 +1,167 @@
+{
+ "lot": "cca-ouverture-1",
+ "code": "e8c3779d092857e0e25afbc8ecd3518eb0c5c66a",
+ "cas": [
+  {
+   "cas": "FCI, vraie forme : un solde 486 à l'ouverture, une seule pièce au 31/12 qui débite le 486 et crédite deux comptes de classe 6",
+   "conforme": true,
+   "resultat": "Essai en mémoire, hors du dépôt, sur la vraie ouverture 2026 et le vrai grand livre 2025 de FCI : une écriture au 01/01/2026, les deux comptes de charge attendus au débit, 486 à zéro, équilibre juste ; tests/cca-ouverture.test.js, données inventées : même forme, statut et raison."
+  },
+  {
+   "cas": "Plusieurs pièces au 31/12 débitent le 486, leur somme égale le solde d'ouverture",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : trois pièces, une écriture chacune, même ordre quel que soit l'ordre de lecture."
+  },
+  {
+   "cas": "Somme des pièces du 31/12 différente du solde d'ouverture (reste plus ancien, repris en partie)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : solde plus grand que les débits : rien d'écrit, 486 inchangé, cause dite."
+  },
+  {
+   "cas": "Pièce dont une autre ligne n'est pas en classe 6 (TVA, fournisseur, banque)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : ligne de TVA, ligne de fournisseur : rien d'écrit, cause dite."
+  },
+  {
+   "cas": "Pièce déséquilibrée ou ligne de charge au débit dans la même pièce",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : pièce déséquilibrée, charge au débit : rien d'écrit, cause dite."
+  },
+  {
+   "cas": "486 crédité au 31/12 (correction, annulation)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : crédit, débit à zéro, montant absent, deux sens : rien d'écrit, cause dite."
+  },
+  {
+   "cas": "Reprise de l'exercice d'avant datée du 1er janvier N-1, et à-nouveau de N-1",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : trois écritures du 1er janvier N-1 ignorées, la reprise est écrite ; vu aussi dans l'essai sur les vrais chiffres."
+  },
+  {
+   "cas": "Même numéro de pièce dans deux journaux",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : même numéro au journal AC et DK : deux écritures, deux sources."
+  },
+  {
+   "cas": "Ligne du grand livre refusée à la lecture (le refus ne garde ni pièce ni journal), ou ligne lue sans pièce ou sans journal",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : refus du 31/12, sans date, sans compte, sur un 486 : rien ; refus d'une autre date et d'un autre compte : sans effet ; 486 sans pièce ou sans journal : rien. Mesuré en base : aucun refus dans le vrai grand livre 2025 de FCI."
+  },
+  {
+   "cas": "Grand livre cité absent de la base, document absent, texte d'une autre lecture, clé d'un autre exercice",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : jeu absent, document absent, un document sur deux, autre texte sur une ligne d'un autre compte, autre exercice, clé absente : rien, cause dite."
+  },
+  {
+   "cas": "Pas de 486 à l'ouverture",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : sans 486 ou solde nul : aucune écriture, aucune remarque, grand livre jamais demandé."
+  },
+  {
+   "cas": "486 créditeur à l'ouverture",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : rien d'écrit, cause dite."
+  },
+  {
+   "cas": "Société sans réglage du 486",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : rien d'écrit, cause dite, grand livre jamais demandé."
+  },
+  {
+   "cas": "Exercice ouvert par le FEC de l'exercice d'avant (2025)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : journal identique avec et sans le réglage et le grand livre ; ancien et nouveau programme comparés en mémoire pour 2025, deux sociétés : même clé."
+  },
+  {
+   "cas": "Deux comptes 486 à l'ouverture (486000 et 486100), un seul réglé ou un seul exact",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : un seul exact : lui seul repris ; pièce commune, un seul réglé : rien ; les deux exacts : une écriture ; chaîne de trois comptes : rien."
+  },
+  {
+   "cas": "Charge payée d'avance pour plus d'un an",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : la raison dit que la période n'est pas lue et qu'une part d'un exercice suivant resterait au 486."
+  },
+  {
+   "cas": "Trop-versé de cotisations rangé au 486 par le cabinet",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : la raison dit qu'un trop-versé remboursable serait une créance."
+  },
+  {
+   "cas": "Compte changé de numéro dans les réglages (table de reprise)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : 486 du grand livre traduit par la table, charges inchangées ; sans la table : rien d'écrit."
+  },
+  {
+   "cas": "Cases de la liasse et comptes de charge touchés",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : chaque ligne de la reprise porte « à prouver » et la raison."
+  },
+  {
+   "cas": "Même passage lancé deux fois",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux passages : même clé."
+  },
+  {
+   "cas": "Date de pièce au FEC",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : réglage de FCI : une source qui commence par « extourne- » est une pièce interne."
+  },
+  {
+   "cas": "Compte de charge du grand livre qui a un autre numéro dans l'appli (table correspondance)",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : compte de charge gardé malgré la table correspondance ; la raison le dit."
+  },
+  {
+   "cas": "Nom de l'écriture",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : extourne-486-DK-P1 et extourne-486-AC-P1, compteur des extournes à 1."
+  },
+  {
+   "cas": "486 d'ouverture non repris, quelle qu'en soit la cause",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : statut sans compte cité, avec le numéro du 486 et la cause, vérifié pour chaque refus."
+  },
+  {
+   "cas": "Société avec 408 et sans 486 à l'ouverture (forme de Chelsy 2026)",
+   "conforme": true,
+   "resultat": "Ancien et nouveau programme comparés en mémoire sur la forme de Chelsy 2026 (408 à l'ouverture, détail au grand livre) : même clé de journal ; tests/detail-408-ouverture.test.js inchangé et vert."
+  },
+  {
+   "cas": "Clé du grand livre lue pour le 486",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : clé présente quand le grand livre est lu, champ absent sinon."
+  },
+  {
+   "cas": "Grand livre rangé en deux documents, ou en double",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : lignes en double : somme différente, rien d'écrit."
+  },
+  {
+   "cas": "Plusieurs lignes d'ouverture sur le même 486",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux lignes sans tiers : reprises ensemble ; tiers imprimé : rien, cause dite."
+  },
+  {
+   "cas": "486 débité un autre jour que le 31/12 et encore au solde",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : débit au 30/11 : rien d'écrit, somme différente."
+  },
+  {
+   "cas": "Même pièce et même journal à deux dates",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : une ligne de la pièce au 30/12 : pièce déséquilibrée, rien d'écrit."
+  },
+  {
+   "cas": "Montant nul ou négatif sur une ligne de la pièce",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : montant nul, négatif, absent ou dans les deux sens : rien d'écrit."
+  },
+  {
+   "cas": "Grand livre de l'exercice reçu ensuite du cabinet, avec sa propre reprise au 1er janvier",
+   "conforme": true,
+   "resultat": "tests/cca-ouverture.test.js, données inventées : grand livre de l'exercice présent : toujours une seule reprise, 486 à zéro."
+  }
+ ],
+ "limite": "La vraie base n'est pas essayée avant la mise en ligne ; l'essai sur les vrais chiffres prend le bloc de calcul, pas la lecture en base. Contrôle prévu par un passage 2026 de FCI."
+}
