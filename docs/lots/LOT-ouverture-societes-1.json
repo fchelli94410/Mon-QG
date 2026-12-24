@@ -1,7 +1,7 @@
 {
  "lot": "ouverture-societes-1",
  "auteur": "session_01VeuriofYbFimHqnJd1QM86",
- "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a et ad2be561687116856 (après un refus de l'agent ae8b906701d9b38f4)",
+ "relecteur": "agents a58c379f894c23e7f, afc7a03bed01c192a, ad2be561687116856 et a201a7e65c748695a (après un refus de l'agent ae8b906701d9b38f4)",
  "verdict": "pro",
  "graves": 0,
  "refus": [
@@ -175,12 +175,12 @@
    "service_sature": "Même test : lecture qui lève une erreur = « ouverture : lecture-ratee », aucun jeu rangé, jamais de retour au FEC ; lecture par depotSupabase().etatLire",
    "donnee_absente": "Même test : clé absente = « ouverture : ouverture-absente », aucun jeu rangé"
   },
-  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9322 réussis, 0 échec, 253 sautés (essais d'écran et données absentes de ce poste, joués par la recette) ; eslint, tsc et les sept suites .mjs : 0 échec ; contrôle des valeurs privées de la branche : réussi",
+  "tests": "Suite complète le 24/12/2026 sur le lot réuni avec la recette, en quatre parts parallèles : 9391 réussis, 0 échec, 253 sautés (essais d'écran et données absentes de ce poste, joués par la recette) ; eslint, tsc et les sept suites .mjs : 0 échec ; contrôle des valeurs privées de la branche : réussi",
   "retour_arriere": "git revert du lot : le journal reprend le FEC de l'an dernier ; aucun journal 2026 n'est lancé, aucune donnée à défaire",
   "controle_en_ligne": "Présence dans main ; les jeux « journal » 2025 des deux sociétés gardent la même empreinte au passage suivant du robot « Journal de banque » ; aucun écran ne change"
  },
  "base": "34daa2026776c0eaf02c0f782b2219f669742b9a",
- "relu": "01ddc93319a55ca15dd0cd3ee5ea040766c524ae",
+ "relu": "9698486f49a6e2d85ddf144c443627ac880d8dd2",
  "rapport": "docs/lots/LOT-ouverture-societes-1-relecture.md",
- "rapport_sha256": "bf5e14842bbaff00d87d19a41526dcded734292770987456641526824ec655c0"
+ "rapport_sha256": "fa2c903da36b2e283a1c9924cdc0927b8a72a6b4faa84feda4e9e9445659c069"
 }
