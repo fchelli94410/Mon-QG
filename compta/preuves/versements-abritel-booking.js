@@ -10,7 +10,7 @@ import { memeBien } from '../../api/_meme_bien.js';
 import { lignesVersements, versementsDe } from '../faits/taxe-releves.js';
 import { dateLongue } from './pieces.js';
 import { dateOk } from './ligne-fec.js';
-import { creditsDe, jugePaiements, rejetsDe, reglesCredits } from './versements-banque.js';
+import { creditsDe, facesPaiements, groupesPaiements, jugePaiements, rejetsDe, reglesCredits } from './versements-banque.js';
 
 const req = createRequire(import.meta.url);
 const ABRITEL = req('../../config/intermediaires.json').sources.find((/** @type {any} */ s) => s.id === 'abritel'), BOOKING = req('../../config/taxe-tva.json').taxeSejour.plateformes.booking;
@@ -32,6 +32,21 @@ export function versementsAbritel(brutes) {
   return { versements, de: (/** @type {any} */ l) => par.get(l) };
 }
 
+const INCOMPLET = 'lignes à prouver dans le jeu : somme de chaque versement non sûre';
+/** entrées de la règle de paiement pour un versement : versements et crédits de son bien @param {number} an @param {any} v @param {any[]} versements @param {any[]} credits @param {any[]} rejets */
+const entreesDuBien = (an, v, versements, credits, rejets) => ({ an, tous: versements.filter((x) => memeBien(x.bien, v.bien)), credits: pourBien(credits, v.bien), rejets, delai: ABRITEL.banque.apresJours, avantNonLus: true });
+
+/**
+ * Lot A77lg : versements d'Abritel et leur paiement, pour le lettrage du compte de la plateforme ; même preuve que paiementsAbritel.
+ * @param {{ an: number, jeu: { valeur: any }, classement: any[], banque: any[], motif: RegExp }} e
+ * @returns {{ raison: string | null, groupes: ReturnType<typeof groupesPaiements> }} raison = pourquoi aucun groupe n'est jugé
+ */
+export function groupesAbritel({ an, jeu, classement, banque, motif }) {
+  if (jeu.valeur.a_prouver.length) return { raison: INCOMPLET, groupes: [] };
+  const brutes = jeu.valeur.lignes, credits = creditsDe(classement, reglesCredits('abritel')), rejets = rejetsDe(banque, motif), { versements, de } = versementsAbritel(brutes);
+  return { raison: null, groupes: groupesPaiements(versements, (v) => facesPaiements(entreesDuBien(an, v, versements, credits, rejets))(v), (v) => brutes.filter((/** @type {any} */ l) => de(l) === v).map((/** @type {any} */ l) => String(l.fait))) };
+}
+
 /**
  * Preuve du paiement de chaque ligne du jeu « abritel ».
  * @param {{ an: number, jeu: { valeur: any }, faits: Map<string, any>, classement: any[], banque: any[], motif: RegExp }} e faits : clé → fait des lignes
@@ -48,8 +63,8 @@ export function paiementsAbritel({ an, jeu, faits, classement, banque, motif }) 
   const visees = new Set(reprises.map((/** @type {any} */ l) => l.code));
   // séjour repris fini avant l'exercice : il ne touche aucun loyer de l'exercice
   const perdue = reprises.some((/** @type {any} */ l) => !codes.has(l.code) && !(l.code && dateOk(l.depart) && l.depart <= `${an}-01-01`));
-  const incomplet = jeu.valeur.a_prouver.length ? 'lignes à prouver dans le jeu : somme de chaque versement non sûre' : null;
-  const par = new Map(versements.map((v) => [v, jugePaiements({ an, tous: versements.filter((x) => memeBien(x.bien, v.bien)), credits: pourBien(credits, v.bien), rejets, delai: ABRITEL.banque.apresJours, avantNonLus: true })]));
+  const incomplet = jeu.valeur.a_prouver.length ? INCOMPLET : null;
+  const par = new Map(versements.map((v) => [v, jugePaiements(entreesDuBien(an, v, versements, credits, rejets))]));
   return (cle) => {
     const l = lignes.find((/** @type {any} */ x) => x.cle === cle);
     if (!l) return { raison: 'ligne absente de l\'export lu', doutes: [] };

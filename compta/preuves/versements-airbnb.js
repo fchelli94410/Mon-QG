@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { PAYOUT } from '../faits/airbnb.js';
 import { parPosition } from '../faits/nuits.js';
 import { VERSION_PAYPAL } from '../faits/paypal.js';
-import { creditsDe, jugePaiements, plusJours, rejetsDe, reglesCredits } from './versements-banque.js';
+import { creditsDe, facesPaiements, groupesPaiements, jugePaiements, plusJours, rejetsDe, reglesCredits } from './versements-banque.js';
 import { dateOk } from './ligne-fec.js';
 
 const req = createRequire(import.meta.url);
@@ -44,12 +44,12 @@ function surPaypal(paypal, jeu) {
 }
 
 /** tous les versements qui peuvent réclamer un crédit : profil principal et autres profils ; raison = pourquoi ils ne sont pas tous lus
- * @param {[string, any][] | null | undefined} principal @param {[string, any][][] | null | undefined} autres @returns {{ raison?: string, p?: any, tous?: any[] }} */
+ * @param {[string, any][] | null | undefined} principal @param {[string, any][][] | null | undefined} autres @returns {{ raison?: string, p?: any, tous?: any[], lignes?: any[] }} */
 function versementsLus(principal, autres) {
   if (!Array.isArray(principal) || !principal.length) return { raison: 'versements de l\'export non lus' };
   if (!Array.isArray(autres) || autres.some((x) => !Array.isArray(x) || !x.length)) return { raison: 'versements d\'un autre profil non lus : unicité du crédit non contrôlée' };
-  const p = versementsAirbnb(principal, AIRBNB.devise);
-  return { p, tous: [...p.versements, ...autres.flatMap((f) => versementsAirbnb(f, AIRBNB.devise).versements)] };
+  const lus = [principal, ...autres].map((f) => versementsAirbnb(f, AIRBNB.devise));
+  return { p: lus[0], tous: lus.flatMap((x) => x.versements), lignes: lus.flatMap((x) => x.lignes) };
 }
 
 /**
@@ -64,6 +64,19 @@ export function paiementsAirbnb({ an, jeu, principal, autres, paypal, classement
   const juge = jugePaiements({ an, tous, credits: creditsDe(classement, reglesCredits('airbnb')), rejets: rejetsDe(banque, motif), delai: AIRBNB.banque.apresJours, recus: surPaypal(paypal, jeu) });
   const lignes = new Map(p.lignes.map((/** @type {any} */ l) => [l.cle, l]));
   return (cle) => { const l = lignes.get(cle); return l ? { raison: juge(l.versement), doutes: l.doutes } : { raison: 'ligne absente de l\'export lu', doutes: [] }; };
+}
+
+/**
+ * Lot A77lg : versements de tous les profils et leur paiement, pour le lettrage du compte de la plateforme ; même preuve que paiementsAirbnb.
+ * @param {Parameters<typeof paiementsAirbnb>[0]} e
+ * @returns {{ raison: string | null, groupes: ReturnType<typeof groupesPaiements> }} raison = pourquoi aucun groupe n'est jugé
+ */
+export function groupesAirbnb({ an, jeu, principal, autres, paypal, classement, banque, motif }) {
+  const { raison, tous, lignes } = versementsLus(principal, autres);
+  if (!tous || !lignes) return { raison: String(raison), groupes: [] };
+  const recus = surPaypal(paypal, jeu), parFait = new Map((recus.size ? paypal.valeur.versements : []).map((/** @type {any} */ x) => [String(x && x.fait), x && x.recu ? String(x.recu) : '?']));
+  const face = facesPaiements({ an, tous, credits: creditsDe(classement, reglesCredits('airbnb')), rejets: rejetsDe(banque, motif), delai: AIRBNB.banque.apresJours, recus });
+  return { raison: null, groupes: groupesPaiements(tous, face, (v) => lignes.filter((l) => l.versement === v).map((l) => String(l.cle)), (v) => (recus.has(v.cle) ? parFait.get(String(v.cle)) || '?' : null)) };
 }
 
 /**

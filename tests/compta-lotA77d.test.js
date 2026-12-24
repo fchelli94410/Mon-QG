@@ -24,6 +24,7 @@ import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
 import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
+import { VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
 
 const shaTexte = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json').lmnp;
@@ -231,7 +232,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 14); /* lot A77t : + VERSION_AFFECTATION */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 16); /* lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
@@ -376,6 +377,12 @@ test('A77se : somme due lue sur les versements de l\'export, à côté du solde 
   assert.deepEqual([reste.du, reste.ecart, reste.du_statut, reste.du_attente], [7000, reste.solde - 7000, 'a-prouver', [{ date: '2031-12-30', montant: 7000 }]]); // inventé
   assert.deepEqual(r.raisons.find((x) => x.code === 'plateformes-solde-different'), reste.ecart ? { code: 'plateformes-solde-different', nombre: 1 } : undefined); assert.doesNotMatch(JSON.stringify(r), /7000|RZORG/); assert.equal(j.journal.balance['467050'] ? j.journal.balance['467050'].solde : 0, reste.solde);
   assert.equal((await lancerP(b)).ok, true); assert.equal((await lu(b))[0].plateformes.restes.find((x) => x.famille === 'airbnb').du, null);
+});
+
+test('A77lg : lettrage rangé à côté du journal ; réponse sans montant ni réservation ; écritures inchangées ; deuxième passage : rien réécrit', async () => {
+  const b = await baseP(); await plateformes(b); const r = await lancerP(b), [j] = await lu(b), c = j.lettrage.comptes.find((x) => x.compte === '467050');
+  assert.equal(j.lettrage.statut, 'provisoire'); assert.deepEqual([c.groupes, c.sans_lettre.lignes, c.sans_lettre.montant], [[], 1, j.journal.balance['467050'].solde]); assert.ok(c.raisons.length);
+  assert.ok(j.sources.versions.includes(VERSION_LETTRAGE)); assert.doesNotMatch(JSON.stringify(r), /lettrage|sans_lettre|RZORG|43210|38889/); assert.equal((await lancerP(b)).deja, true);
 });
 
 test('A77h : liasse absente : plateformes refusées, raison de fin d\'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d\'écrit', async () => {
@@ -531,4 +538,20 @@ test('A77t : bénéfice de N-1 : OD AFF du 1er janvier au journal, 120 soldé ; 
   b = await base({ prec: Q }); r = await lancer(b); [j] = await lu(b);
   assert.ok(!j.journal.ecritures.some((e) => String(e.source).startsWith('affectation|')));
   assert.ok(r.raisons.some((x) => x.code === 'affectation-sans-a-nouveaux'), JSON.stringify(r.raisons));
+});
+
+// Lot A77-b11, relecture 1 (M1) : de bout en bout par rangerJournalLmnp : second passage branché (jamais une dotation sans son immobilisation)
+test('A77-b11 : achat de l\'exercice non payé = aucune dotation au journal, listée, case 254 avec l\'écart ; bien ancien à l\'à-nouveau écrit', async () => {
+  const b = await base({ liasse: true }), cle = `base-liasse:${AN}`, l = await b.depot.etatLire(cle);
+  const lignes = [{ numero: 'Z1', compte: '213000', bien: 'Arles', designation: 'Zorglub', dotation: 100, statut: 'egal-cabinet', raisons: [], debut: '2020-01-01', debut_retenu: '2020-01-01' }, // inventé
+    { numero: 'Z2', compte: '218400', bien: 'Arles', designation: 'Zorglub', dotation: 50, statut: 'a-prouver', raisons: ['achat-non-prouve'], achat: 'fait:z2', debut: `${AN}-05-01`, debut_retenu: `${AN}-05-01` }];
+  const dot = { an: AN, raisons: [], lignes, anomalies: [], sommes: { prouve: 0, egal_cabinet: 100, a_prouver: 50, total: 150 } };
+  const acq = { an: AN, controle: [], raisons: [], gerants_sans_jeu: [], acquisitions: [{ cle: 'fait:z2', compte: '218400', montant: 500, source: 'fec', piece: 'p#1', raisons: ['paiement-absent'], paiement: null, verdict_paiement: { statut: 'a-prouver', raisons: ['paiement-absent'] } }] };
+  await b.depot.etatEcrire(cle, { ...l, fin_lmnp: { ...l.fin_lmnp, dotations: dot, acquisitions: acq } });
+  const v = await espion(b), [j, , cs] = await lu(b);
+  const od28 = j.journal.ecritures.filter((e) => String(e.source).startsWith(`dotation-${AN}-`)).map((e) => e.source);
+  assert.deepEqual(od28, [`dotation-${AN}-Z1`], 'seule la dotation du bien à l\'à-nouveau est écrite');
+  assert.deepEqual(j.fin_annee.ecartees.filter((x) => x.famille === 'dotations').map((x) => [x.source, x.montant, x.raison]), [[`dotation-${AN}-Z2`, 50, 'immobilisation absente du journal : facture lue, paiement à prouver : achat non écrit']]);
+  assert.deepEqual(cs.cases['254'].ecart_tableau, { montant: 50, raison: 'achats de l\'exercice à prouver : dotations au tableau, absentes du journal' }); assert.equal(cs.cases['254'].total, 100);
+  assert.equal(j.sources.fin_sha.length, 64); assert.ok(v.fin.immobilisations.achatsEcrits.get('fait:z2'), 'second passage : immobilisations lues sur le journal');
 });
