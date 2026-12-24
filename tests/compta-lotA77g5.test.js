@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { cleDe, opAttestation } from '../api/_compta_attestation.js';
 import home from '../api/home.js';
 import { guard, isLoggedIn, send, setSessionCookie } from '../api/_lib.js';
@@ -65,11 +65,12 @@ test('corps refusés : rien d\'écrit', async () => {
 
 test('seule la session connectée répond : vraie route, vraies sessions des robots, jeton', async () => {
   const avant = { APP_PASSWORD: process.env.APP_PASSWORD, NOTION_TOKEN: process.env.NOTION_TOKEN, ROBOT_LECTURE: process.env.ROBOT_LECTURE };
-  Object.assign(process.env, { APP_PASSWORD: 'essai-mdp', NOTION_TOKEN: 'essai-jeton', ROBOT_LECTURE: 'r'.repeat(40) });
+  const tires = Object.fromEntries(Object.keys(avant).map((k) => [k, randomBytes(20).toString('hex')])); // tirés au hasard à chaque essai : rien d'écrit dans le dépôt
+  Object.assign(process.env, tires);
   try {
     const m = monde(), vrai = { guard, isLoggedIn, send };
     const route = async (/** @type {any} */ requete, f = (/** @type {any} */ q, /** @type {any} */ r) => opAttestation(q, r, { ...vrai, depot: m.depot, cfg: m.cfg, porte: async () => {}, maintenant: () => QUAND, faits: { jeuActif: async () => PAYPAL() } })) => { const res = /** @type {any} */ ({ statusCode: 0, h: {}, setHeader(/** @type {string} */ k, /** @type {any} */ v) { this.h[k] = v; }, end(/** @type {any} */ b) { this.b = b; } }); await f(requete, res); return res.statusCode; };
-    const url = `/api/home?op=attestation-hors-suivis&e=ZORGLUB&an=${AN}`, lecture = `qg_lecture=${createHmac('sha256', /** @type {string} */ (process.env.ROBOT_LECTURE)).update('mon-qg-lecture-v1').digest('hex')}`, ecran = cookieEcran(['essai-jeton', 'essai-mdp']).split(';')[0];
+    const url = `/api/home?op=attestation-hors-suivis&e=ZORGLUB&an=${AN}`, lecture = `qg_lecture=${createHmac('sha256', /** @type {string} */ (process.env.ROBOT_LECTURE)).update('mon-qg-lecture-v1').digest('hex')}`, ecran = cookieEcran([tires.NOTION_TOKEN, tires.APP_PASSWORD]).split(';')[0];
     const robots = [{ cookie: lecture }, { cookie: ecran }], POST = { method: 'POST', url, body: m.corps('epargne') };
     for (const headers of robots) { assert.equal(await route({ method: 'GET', url, headers }), 403); assert.equal(await route({ method: 'GET', url, headers }, home), 403); }
     for (const headers of [{}, ...robots, { authorization: `Bearer ${process.env.ROBOT_LECTURE}` }]) { assert.equal(await route({ ...POST, headers }), 401); assert.equal(await route({ ...POST, headers }, home), 401); }
@@ -120,7 +121,7 @@ test('« non », « oui », annulée : la dernière gagne, l\'historique garde t
 
 test('valeur d\'une autre entité, d\'un autre exercice ou illisible : jamais utilisée, jamais écrasée', async () => {
   const m = monde(); await m.toutDire(); const bonne = structuredClone(await m.range());
-  for (const o of [{ entite: 'AUTRE' }, { an: AN - 1 }, { version: 'vieille' }, { reponses: null }, { reponses: { epargne: { choix: 'non' } } }, { reponses: { epargne: { ...bonne.reponses.epargne, choix: 'oui' } } }, { reponses: { ...bonne.reponses, epargne: { ...bonne.reponses.epargne, par: 'robot' } } }, { historique: [] }, { historique: bonne.historique.slice(1) }, { historique: [...bonne.historique, { id: 'epargne', le: QUAND, avant: bonne.reponses.epargne, apres: { ...bonne.reponses.epargne, choix: 'oui', texte: 'a' } }] }, { reponses: { epargne: { ...bonne.reponses.epargne, le: 'hier' } } }, { historique: null }]) {
+  for (const o of [{ entite: 'AUTRE' }, { an: AN - 1 }, { version: 'vieille' }, { reponses: null }, { reponses: { epargne: { choix: 'non' } } }, { reponses: { epargne: { ...bonne.reponses.epargne, choix: 'oui' } } }, { reponses: { ...bonne.reponses, epargne: { ...bonne.reponses.epargne, par: 'robot' } }, historique: bonne.historique.map((/** @type {any} */ h) => h.id === 'epargne' ? { ...h, apres: { ...h.apres, par: 'robot' } } : h) }, { historique: [] }, { historique: bonne.historique.slice(1) }, { historique: [...bonne.historique, { id: 'epargne', le: QUAND, avant: bonne.reponses.epargne, apres: { ...bonne.reponses.epargne, choix: 'oui', texte: 'a' } }] }, { reponses: { epargne: { ...bonne.reponses.epargne, le: 'hier' } } }, { historique: null }]) {
     await m.depot.etatEcrire(m.cle, { ...bonne, ...o }); assert.deepEqual(codes((await m.vue()).jugement), [['attestation-illisible', null]], JSON.stringify(o)); await refuse(m, m.corps('epargne'), 500, 'attestation-illisible');
   }
   assert.notEqual(cleDe('ZORGLUB', AN), cleDe('ZORGLUB', AN + 1));
