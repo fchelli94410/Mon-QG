@@ -1434,6 +1434,7 @@
     ".ecritures[].lignes[].raison",
     ".ecritures[].num",
     ".ecritures[].piece",
+    ".ecritures[].pieceDate",
     ".ecritures[].source",
     ".regle",
     ".sources",

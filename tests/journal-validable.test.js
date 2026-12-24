@@ -7,6 +7,7 @@ import { attenduDe } from '../compta/preuves/forme-journaux.js';
 import { avecSommesDues } from '../compta/preuves/somme-due-plateformes.js';
 import { JEUX_PLATEFORMES, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { ecrituresFinAnnee } from '../compta/preuves/journal-fin-annee.js';
+import { ecrituresRangees } from '../api/_compta_journal_entite.js';
 import { copie, juste } from './monde-journaux-justes.js';
 import { AN, D, P, idDe, monde } from './monde-sans-justificatif.js';
 
@@ -297,6 +298,13 @@ test('contrôle interne des soldes de la location meublée : exigé égal et dat
 
 test('dépenses sans justificatif : un code de panne bloque', () => {
   assert.deepEqual(abime((v) => { v.journal.sans_justificatif.code = 'reglages-absents'; }), ['.journal.sans_justificatif.code=présent(1)']);
+  assert.deepEqual(abime((v) => { v.journal.sans_justificatif.zorglub = 1; }), ['.journal.sans_justificatif.zorglub=champ inconnu(1)']);
+});
+
+test('écritures de société : tout ce que le vrai rangement garde est connu, date de pièce comprise', () => {
+  const x = { journal: 'x', num: 1, date: '2031-05-04', piece: 'x', lib: 'x', source: 'x', origine: 'banque', pieceDate: '2031-05-04' }, y = { compte: '606000', aux: 'x', debit: 5, credit: 5, statut: 'reliee', raison: 'x', lettrage: 'x', preuve: 'x' }; // inventé
+  const [rangee] = ecrituresRangees([{ ...x, lignes: [y] }]);
+  assert.equal(rangee.pieceDate, '2031-05-04'); assert.deepEqual(abimeS((v) => { v.ecritures.push(rangee); }), []);
 });
 
 test('statut des frais du notaire : somme gardée et solde imprimé connus, absents permis, rien d\'autre', () => {
