@@ -12,7 +12,8 @@ const BASE = adresse();
 const RESOURCE = BASE + '/api/mcp';
 const DUREE = { code: 5 * 60, at: 30 * 24 * 3600, rt: 365 * 24 * 3600 }; // secondes
 
-const secret = () => crypto.createHash('sha256').update('mon-qg-oauth|' + (process.env.MCP_KEY || '').trim()).digest();
+const cle = () => (process.env.MCP_KEY || '').trim(); // absente chez l'hébergeur : aucun jeton donné ni accepté (lot cles-absentes)
+const secret = () => crypto.createHash('sha256').update('mon-qg-oauth|' + cle()).digest();
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 
 function signer(type, data, duree) {
@@ -21,7 +22,7 @@ function signer(type, data, duree) {
 }
 function lire(jeton, type) {
   const [p, s] = String(jeton || '').split('.');
-  if (!p || !s) return null;
+  if (!cle() || !p || !s) return null;
   const want = b64u(crypto.createHmac('sha256', secret()).update(p).digest());
   if (want.length !== s.length || !crypto.timingSafeEqual(Buffer.from(want), Buffer.from(s))) return null;
   let d; try { d = JSON.parse(Buffer.from(p, 'base64url').toString('utf8')); } catch { return null; }
@@ -75,6 +76,7 @@ export async function oauth(req, res, op) {
       token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'], scopes_supported: ['monqg']
     });
   }
+  if (['register', 'authorize', 'token'].includes(op) && !cle()) return json(res, 503, { error: 'temporarily_unavailable', error_description: 'Connexion de Claude pas réglée sur ce serveur.' });
   if (op === 'register') {
     if (req.method !== 'POST') return json(res, 405, { error: 'invalid_request' });
     const b = await corps(req);

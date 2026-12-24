@@ -123,5 +123,7 @@ test('A24g : la banque d’après la clôture ne change que dettes_cloture (acqu
   const e = { fx, an: 2025, fec, lignes: [D('x', '2025-12-01', { montant: -7 })], precA: null, pages: null, journauxOuverture: ['AN'], reglesBilan: [], pieces: [P('a')], liens: [{ piece: 'a#1', ligne: null }], lireTextes: async () => new Map() };
   const [sans, avec] = await Promise.all([finLmnpBase(e), finLmnpBase({ ...e, lireSuivantes: async () => [D('L1', '2026-01-19'), LOIN] })]);
   assert.notDeepEqual(avec.dettes_cloture, sans.dettes_cloture); assert.equal(avec.acquisitions.erreur, undefined); assert.ok(Array.isArray(avec.acquisitions.acquisitions) && avec.completude && avec.cessions);
-  const { dettes_cloture: _a, ...x } = avec, { dettes_cloture: _b, ...y } = sans; assert.deepEqual(x, y);
+  // lot A58d : les immeubles disent si cette banque a été lue, rien d'autre ne change
+  assert.equal(avec.immeubles.banque_suivante, 'lue'); assert.equal(sans.immeubles.banque_suivante, 'non-lue'); assert.deepEqual({ ...avec.immeubles, banque_suivante: 'non-lue' }, sans.immeubles);
+  const { dettes_cloture: _a, immeubles: _c, ...x } = avec, { dettes_cloture: _b, immeubles: _d, ...y } = sans; assert.deepEqual(x, y);
 });

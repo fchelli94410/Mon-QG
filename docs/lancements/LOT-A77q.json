@@ -1,0 +1,109 @@
+{
+  "lot": "A77q",
+  "demande": [
+    "Ordre du coordinateur (24/12, 0 h 36 UTC), étape 77, lot P1 : a10 et a12 (choix « à-nouveaux » et affectation du résultat d'une personne physique : texte officiel, source, avis d'expert), config/decisions-compta.json seulement.",
+    "Même ordre : vérifier aussi si a11 est déjà fermé par A51m.",
+    "Même ordre : essayer tous les cas réels avant la relecture, une relecture par lot, papier manquant = « à prouver »."
+  ],
+  "existant": "Lu le 24/12 sur origin/recette a231bb76 : config/decisions-compta.json › « a-nouveaux-bilan-cloture » (choix et source PCG art. 112-2 écrits le 21/12, verdict, relecteur et rapport vides) ; aucun choix sur l'affectation du résultat d'une entreprise individuelle. Code qui applique déjà ces choix, non modifié ici : compta/faits/journal.js › aNouveauxDuFec (à-nouveaux du FEC N-1, résultat en 120000 ou 129000) ; api/_ecritures.js › aNouveaux et affecter (lot A51m : OD AFF<N-1> du 1er janvier, appelée par api/_lmnp_pieces.js avec decision { reste: compte de l'exploitant 108000 }). Constat pour a11 : le journal de l'étape 77 (compta/preuves/journal-lmnp.js, api/_compta_journal_lmnp.js) n'écrit aucune OD d'affectation, donc a11 n'est PAS fermé par A51m. Textes lus : PCG (règlement ANC n° 2014-03, version consolidée au 1er janvier 2026, anc.gouv.fr) art. 112-2 ; BOI-BIC-BASE-10-10 (03/02/2016) qui cite CGI art. 38-2. Liste de l'étape : refaire-zero/preparation/action-77-liste.md (a10, a11, a12).",
+  "preuve_de_fin": "config/decisions-compta.json porte « a-nouveaux-bilan-cloture » et un nouveau choix « affectation-resultat-exploitant-individuel », chacun avec source officielle, date_texte, passage, premiere_annee, verdict « pro » d'un expert-comptable qui n'est ni l'auteur ni le relecteur, et rapport docs/lots/LOT-A77q-regle.md ; node scripts/controle-lot.mjs sans refus ; npm test à 0 échec hors échecs d'environnement connus ; aucun code de calcul changé (git diff base..relu limité à la config et aux docs) ; a11 noté « non fermé » dans la liste de l'étape avec sa raison.",
+  "cas_reels": [
+    {
+      "cas": "Location meublée en bénéfice l'année d'avant (données inventées) : bilan de clôture avec le résultat au 120.",
+      "attendu": "Le choix dit : à-nouveaux du 1er janvier avec le 120 tel quel, puis une OD distincte du 1er janvier qui solde le 120 contre le 108 (débit 120, crédit 108). Conforme à ce que fait déjà api/_ecritures.js (lot A51m).",
+      "piege": false
+    },
+    {
+      "cas": "Location meublée en perte l'année d'avant (données inventées) : résultat au 129.",
+      "attendu": "À-nouveaux avec le 129, puis OD distincte : débit 108, crédit 129. Le choix ne propose ni report à nouveau ni réserve pour une personne physique.",
+      "piege": false
+    },
+    {
+      "cas": "Résultat de l'année d'avant nul.",
+      "attendu": "Aucune OD d'affectation ; les à-nouveaux n'ont ni 120 ni 129.",
+      "piege": true
+    },
+    {
+      "cas": "Bilan d'ouverture du cabinet déjà affecté, ou affectation passée par le cabinet au 101 au lieu du 108.",
+      "attendu": "Aucun effet sur le résultat ni sur le total des capitaux propres ; la comparaison avec le cabinet regroupe les comptes 10, 11 et 12 (déjà fait par fec-comptes.js) ; jamais un chiffre du cabinet recopié.",
+      "piege": true
+    },
+    {
+      "cas": "Compte de destination de l'affectation absent de la configuration.",
+      "attendu": "Erreur dite, résultat laissé en 120 ou 129, rien de deviné (comportement existant d'api/_ecritures.js, lot A51m).",
+      "piege": true
+    },
+    {
+      "cas": "Report à nouveau (compte 11) présent dans un bilan d'ouverture d'entreprise individuelle.",
+      "attendu": "Hors du choix : repris tel quel dans les à-nouveaux et signalé « à prouver » ; le choix ne dit pas de l'apurer. Le code A51m l'apurerait d'abord : noté en réserve pour le lot qui codera a11. Aucun cas réel en 2025 (à-nouveaux lus : classes 10, 12, 16, 21, 28, 40).",
+      "piege": true
+    },
+    {
+      "cas": "FEC de l'année d'avant absent ou illisible.",
+      "attendu": "Aucun à-nouveau ni affectation inventés : raison « fec-precedent-absent » ou « fec-precedent-illisible » (api/_compta_journal_lmnp.js, existant), donc à prouver.",
+      "piege": true
+    },
+    {
+      "cas": "Journal de l'étape 77 (journal-lmnp.js) : aucune OD d'affectation aujourd'hui.",
+      "attendu": "a11 reste ouvert, dit dans la liste de l'étape et dans la fiche de fin ; ce lot ne touche pas ce code (ordre : config seulement).",
+      "piege": true
+    },
+    {
+      "cas": "Bilan de clôture de N-1 qui porte encore un 120 ou un 129 d'une année plus ancienne, jamais affecté, en plus du résultat de N-1.",
+      "attendu": "Hors du choix : « à prouver ». Le code existant (aNouveauxDuFec, puis affecter) le confondrait avec le résultat de N-1 dans une seule écriture AFF<N-1> : réserve notée pour le lot qui codera a11.",
+      "piege": true
+    },
+    {
+      "cas": "FEC de N-1 sans écriture de détermination du résultat (classes 6 et 7 non soldées), face à un FEC qui la porte (120 ou 129 déjà présent).",
+      "attendu": "Les deux formes donnent le même 120 ou 129 : solde net des classes 6 et 7 lues, regroupement de soldes lus, jamais un chiffre déduit d'ailleurs ; essayé sur les deux formes avec des données inventées.",
+      "piege": true
+    },
+    {
+      "cas": "Repli de api/_lmnp_pieces.js : FEC de N-1 absent, à-nouveaux lus dans le journal AN du FEC de l'année N tenu par le cabinet.",
+      "attendu": "Non couvert par le choix « a-nouveaux-bilan-cloture » (AN du cabinet possiblement déjà répartis) : noté en réserve dans la fiche de fin, à couvrir par un choix à part ; ce lot ne change pas ce code.",
+      "piege": true
+    },
+    {
+      "cas": "Première année d'activité : aucun exercice précédent.",
+      "attendu": "Aucun à-nouveau ni affectation ; le code existant dit « fec-precedent-absent » (à prouver) alors que l'absence est normale : noté en réserve pour le lot qui codera a11, pas changé ici.",
+      "piege": true
+    },
+    {
+      "cas": "FEC de N-1 déséquilibré.",
+      "attendu": "aNouveauxDuFec ne contrôle pas l'équilibre ; le contrôle « equilibre » du journal le signale ensuite (existant) : vérifié à l'essai, rien changé ici.",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "sans objet : le lot n'écrit qu'un texte de configuration, aucune lecture de service ni de document ; un texte officiel lu partiellement est dit « lu en partie » dans la source, jamais présenté comme complet. Texte du PCG servi par l'outil web jusqu'à l'art. 512-2 seulement : la source dit « lu en partie ».",
+    "service_sature": "sans objet pour le code ; site officiel injoignable pendant la recherche (anc.gouv.fr refusé en téléchargement direct, BOFiP par le seul outil web) : la source cite seulement ce qui a été lu, le reste « non lu ».",
+    "donnee_absente": "Texte officiel introuvable pour une affirmation : l'affirmation est retirée du choix ou écrite « aucun texte lu », jamais présentée comme sourcée ; FEC N-1 absent : comportement existant, raison dite (cas 7)."
+  },
+  "avis_avant_code": {
+    "relecteur": "agent ab9be5c5e3e8c0ad8 (expert-comptable senior, indépendant de l'auteur)",
+    "verdict": "pro",
+    "avis": "Pro, sans GRAVE, à condition d'ajouter quatre cas MOYEN (résultat d'une année plus ancienne jamais affecté ; FEC sans écriture de détermination du résultat ; repli D74 d'api/_lmnp_pieces.js ; première année d'activité) et deux FAIBLE (FEC de N-1 déséquilibré ; source « lu en partie »). Ajoutés ci-dessus avant tout changement de config. a11 non fermé : constat confirmé. Réserves pour le lot a11 : apurement automatique du 119 et point « réserve légale » d'affecter à ne pas appliquer à une entreprise individuelle."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lot A51m en ligne (docs/lots/LOT-A51m.json sur origin/recette) ; à-nouveaux de l'étape 77 déjà construits (a9 vu en base) ; rien d'autre n'est requis pour écrire un choix."
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "24/12 : aucune des 40 branches distantes les plus récentes ne change config/decisions-compta.json par rapport à origin/recette ; le fil propriétaire de l'étape prévenu."
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Texte de l'article 112-2 du PCG lu (anc.gouv.fr, version au 1er janvier 2026) ; BOI-BIC-BASE-10-10 lu (CGI art. 38-2 cité) ; dépôt et recette accessibles."
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Changer le texte d'un choix déjà « pro » serait un changement de méthode : ici « a-nouveaux-bilan-cloture » n'a pas de verdict, aucun choix « pro » n'est touché ; aucune valeur réelle dans le texte (dépôt public)."
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert du lot : les deux choix reviennent à leur état d'avant ; aucun calcul ni aucune donnée de la base ne change."
+    }
+  }
+}

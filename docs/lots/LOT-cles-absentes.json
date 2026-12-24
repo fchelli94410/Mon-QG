@@ -1,0 +1,76 @@
+{
+ "lot": "cles-absentes",
+ "auteur": "Claude (fil Contrôler la sécurité des données)",
+ "relecteur": "agents indépendants a97bee6e0a4613c37, aa1700a9d44534f6e et a28c2bba39c95858b",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "0c0d73d121511ab5b217b5a5db9fc841435c2924",
+ "relu": "f4c5b72f0b25a7d54ee917b605120df1912be020",
+ "rapport": "docs/lots/LOT-cles-absentes-relecture.md",
+ "rapport_sha256": "d0277f9920c4136cea10f6ad2f9c893ee62b53a6b647b2612ac4c97c5e913f7d",
+ "refus": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Un réglage secret absent chez l'hébergeur ferme l'entrée qui en dépend, au lieu de la laisser utilisable",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : vrai serveur sans réglage, 401 et 503 ; en échec avant le correctif"
+   },
+   {
+    "demande": "Rien ne change quand les réglages sont présents",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : ancien jeton accepté, parcours complet, signature égale à l'ancienne formule"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "MCP_KEY présente, courte ou longue, avec ou sans espaces autour",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : vrai serveur, clé courte puis longue, espaces autour : parcours complet, ancien jeton accepté"
+   },
+   {
+    "cas": "MCP_KEY absente, vide ou faite d'espaces",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : vrai serveur, 401 pour trois jetons fabriqués, 503 aux trois étapes, 404 gardé ; en échec avant le correctif"
+   },
+   {
+    "cas": "MICROSOFT_CLIENT_SECRET fait d'espaces",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : signature différente de celle calculable, avec un réglage fait d'espaces"
+   },
+   {
+    "cas": "Franck connecté avec son mot de passe sur un serveur sans MCP_KEY",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : connexion au mot de passe puis autorisation : 503"
+   },
+   {
+    "cas": "MICROSOFT_CLIENT_SECRET absent, avis Outlook reçu",
+    "fait": true,
+    "preuve": "Essai sur le vrai serveur : avis signé avec un secret vide et un identifiant, « refusée » ou 0 au journal sur les trois adresses"
+   },
+   {
+    "cas": "MICROSOFT_CLIENT_SECRET présent",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : signature égale à l'ancienne formule, valeur brute gardée"
+   },
+   {
+    "cas": "Clé posée après coup chez l'hébergeur",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : le réglage est lu à chaque demande ; même code avec et sans clé"
+   },
+   {
+    "cas": "Demande préalable du navigateur (OPTIONS) et fiches de découverte",
+    "fait": true,
+    "preuve": "tests/cles-absentes.test.js : OPTIONS 204 et fiche de découverte 200 sans clé"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/cles-absentes.test.js et code inchangé : jeton d'une autre forme refusé",
+   "service_sature": "sans objet : aucun service appelé",
+   "donnee_absente": "tests/cles-absentes.test.js : réglage absent ou fait d'espaces = entrée fermée"
+  },
+  "tests": "npm test en 4 parts, 831 fichiers, plus de 9 000 essais, les 7 programmes, eslint, tsc et syntaxe : 4 ratés (trois textes de robot, l'inventaire), corrigés, puis relancés avec tous les essais qui lisent les robots : 0 échec",
+  "retour_arriere": "git revert du lot",
+  "controle_en_ligne": "À regarder après la mise en ligne : la connexion de Claude marche toujours là où le réglage existe"
+ }
+}

@@ -1,0 +1,191 @@
+{
+  "lot": "63h-causes-ecrites",
+  "demande": [
+    "Étape 63 : une personne écrit la cause d'un écart avec le cabinet que ni un calcul ni une règle ne tranche (double, oubli, mauvaise année, charge ou immobilisation, classement) ; Claude propose, la personne connectée valide ou annule",
+    "Une proposition de Claude ne passe jamais pour une cause écrite par une personne : deux clés séparées, et seules les causes validées sortent pour la comparaison",
+    "Une ligne citée qui a changé ou disparu depuis la validation : la cause devient « à revoir », elle n'explique plus rien. Une cause ne change aucun chiffre, aucune écriture, aucun statut du juge",
+    "Hors de ce lot : le branchement dans api/_compta_journal_lmnp.js (fichier pris par l'étape 77), les propositions elles-mêmes (63i), tout écran (maquette d'abord), les écritures passées puis annulées du cabinet. Tant que le branchement manque, une cause validée ne réduit aucun écart"
+  ],
+  "existant": "compta/preuves/fec-comptes.js › comparerFec({ causes }) contrôle déjà chaque cause (type, motif, lignes, somme nulle, règle du type) : seul changement : un export du contrôle du motif, comportement et version inchangés ; aucun deuxième contrôle. Enregistrement par une personne : api/_compta_ecarts.js (ranger : relire, recontrôler, etatEcrireSi, 5 essais, réponse perdue cherchée dans l'historique), porteEcriture et enFile (api/_porte.js), isLoggedIn transmis par api/home.js, OPS_INTERDITES_LECTURE (api/_lib.js). trie() de compta/preuves/ecarts-constates.js pour les empreintes, lireLigneFec() de compta/preuves/ligne-fec.js. Cherché aussi : aucune clé fec-causes en base ni dans le dépôt",
+  "methode": "1) compta/preuves/fec-causes-ecrites.js, fonctions pures. Propositions « fec-causes-proposees:<an> » = { version, an, maj, causes: [{ id, type, motif, piece, bien, lignes: [{ cle, compte, date, debit, credit }] }] } ; id : lettres, chiffres, point, tiret, 80 au plus (jamais « calcul| », réservé aux causes calculées) ; types permis : oubli, double, mauvaise-annee, charge-ou-immobilisation, classement ; tout autre (clé, brut ou net, prêt, amortissement, arrondi, regroupement, à prouver) = illisible, ces causes se calculent ; motif, même exigence que comparerFec (constante et règle exportées de là-bas, pas recopiées) ; piece et bien : texte ou null ; lignes : une au moins, clés différentes, « appli: » ou « cabinet: », montants en centimes entiers ; une ligne de l'appli à un compte d'attente (471 à 475) rend la proposition illisible, son compte final est inconnu. Absente, illisible (forme, année différente, id en double) et vide = trois réponses ; une cause illisible est comptée et dite, les autres montrées. Empreinte = SHA-256 de la proposition entière à clés triées.\n2) Validées « fec-causes-ecrites:<an> » = { version, an, causes: { id: { empreinte, le, auteur: 'utilisateur', cause } }, historique: [{ le, id, avant, apres }] }, historique jamais raccourci ; autre forme ou autre année = illisible, jamais écrasée. « cause » = copie de la proposition au moment du geste : une proposition modifiée ou retirée ensuite ne change pas ce que la personne a validé.\n3) Vue : chaque proposition avec son empreinte et validee { le, empreinte } ou null, a_revoir vrai si la proposition a changé depuis ; validées dont la proposition est partie ou illisible, montrées et annulables ; comptes a_voir et validees ; jamais de total en euros. La vue ne lit pas le journal : elle dit « lignes_controlees: false », donc « validée, pas encore contrôlée », jamais « expliquée ».\n4) api/_compta_fec_causes.js, op=fec-causes&an=<année>, une ligne d'aiguillage dans api/home.js ; identifiants lus par Object.hasOwn seulement. GET : guard, deux clés lues, rien d'écrit. POST : personne connectée seulement (401 avant toute lecture), corps { causes: [{ id, empreinte, vu }], annuler?: true }, 1 à 60 id différents ; vu = validation affichée { le, empreinte } ou null. Tout ou rien, une seule écriture.\n5) VALIDER, dans cet ordre, pour chaque cause : validées illisibles 500 ; propositions absentes ou illisibles 409 ; proposition partie ou illisible 409 ; empreinte différente 409 proposition-changee ; déjà validée avec la même empreinte = rien à écrire ; vu différent 409 choix-change ; une de ses lignes déjà citée par une autre cause validée, ou deux fois dans la demande, 409 ligne-deja-citee (comparerFec refuserait les deux). Le serveur écrit la proposition de la base, jamais celle du corps.\n6) ANNULER : rien de validé = déjà fait ; vu différent 409 ; possible sans propositions.\n7) causesPourComparaison(ecrites, lignesActuelles) → { ok, code, causes, a_revoir: [{ id, raison }] } ; causes au format de comparerFec (id, type, motif, piece, bien, clés des lignes) ; raison « ligne absente », « ligne changée » (compte, date, débit ou crédit) ou « contrepartie apparue » : pour chaque ligne citée hors 108, à compte, débit et crédit égaux : lignes du côté cité, moins ses lignes de sens inverse (contre-passées), moins celles de l'autre côté, doit rester au moins égal au nombre de lignes citées par les causes validées dont toutes les lignes sont inchangées ; sinon toutes ces causes sont à revoir. Pour « oubli » seulement : à revoir aussi si le cabinet a, dans un autre compte de classe 2, 6 ou 7, une ligne en trop de même sens et de même montant (achat inscrit ailleurs) ; une coïncidence de montant laisse donc la cause à revoir, jamais l'inverse. Une cause est entière ou rien. lignesActuelles(journal, fec) → clé → { compte, date, debit, credit }, mêmes clés que comparerFec (appli:<source>#<rang>, cabinet:<cle>), compte brut du journal, avant tout remplacement par le 108 (aucune correspondance de comptes n'est passée aujourd'hui) ; ce que comparerFec retire (écritures au 108 seul, virements internes, lignes à zéro) reste refusé et dit par lui ; un essai compare les deux modules de bout en bout. La date d'une pièce n'est jamais prise dans une proposition : le branchement la lira en base.\n8) L'enregistrement de api/_compta_ecarts.js (ranger) passe dans api/_ecriture_personne.js, utilisé par les deux routes : même comportement, prouvé par tests/ecarts-constates.test.js, non modifié. Journal du serveur : action, code, nombre ; jamais montant, motif ni identifiant. op ajoutée à OPS_INTERDITES_LECTURE. Aucun robot n'écrit fec-causes-ecrites.",
+  "preuve_de_fin": "Un essai au moins par cas et par panne, écrit avant le code, données inventées, base en mémoire ; bout en bout avec le vrai comparerFec. Cas réels joués hors du dépôt sur les vraies lignes du cabinet, sans rien écrire en base. En ligne, sans rien écrire : route sans connexion = 401, les deux clés toujours absentes",
+  "cas_reels": [
+    {
+      "cas": "Cas réel : une même facture d'achat enregistrée deux fois par le cabinet (même compte, même montant, même jour, deux écritures)",
+      "attendu": "type double, toutes les lignes d'une seule des deux écritures citées, contrepartie comprise : validée, puis admise par comparerFec ; l'écart du compte a une cause",
+      "piege": false
+    },
+    {
+      "cas": "Cas réel piège : les deux écritures du double proposées chacune comme le double de l'autre",
+      "attendu": "les deux se valident (lignes différentes) ; à la comparaison, si l'appli a la facture une fois : les deux à revoir, « contrepartie apparue » ; si elle ne l'a pas : comparerFec refuse les deux et le dit. Jamais expliqué",
+      "piege": true
+    },
+    {
+      "cas": "Cas réel piège : un achat compté en charge et aussi en immobilisation, deux écritures du cabinet",
+      "attendu": "type double : proposition validable ; comparerFec la refuse aujourd'hui (jumelle cherchée dans la même classe) et le dit dans causes_refusees ; jamais présenté comme expliqué ; type à ajouter dans un autre lot",
+      "piege": true
+    },
+    {
+      "cas": "Cas réel : facture de l'année suivante inscrite dans l'année par le cabinet",
+      "attendu": "type mauvaise-annee, validée ; admise seulement si la date de la pièce est fournie par la base, sinon refusée et dite",
+      "piege": true
+    },
+    {
+      "cas": "Cas réel : même achat en charge dans l'appli et en immobilisation chez le cabinet",
+      "attendu": "type charge-ou-immobilisation, lignes des deux côtés, contreparties 108 comprises : admise par comparerFec",
+      "piege": false
+    },
+    {
+      "cas": "« Oubli » validé, puis le cabinet inscrit l'écriture ; « double » validé, puis l'appli écrit la seconde",
+      "attendu": "cause « à revoir », raison « contrepartie apparue » ; elle n'explique plus rien",
+      "piege": true
+    },
+    {
+      "cas": "« Oubli » validé, puis le cabinet inscrit l'achat dans un autre compte",
+      "attendu": "cause « à revoir » : jamais « oublié » alors qu'il est classé ailleurs",
+      "piege": true
+    },
+    {
+      "cas": "« Double » validé, puis le cabinet contre-passe la seconde écriture",
+      "attendu": "cause « à revoir », raison « contrepartie apparue »",
+      "piege": true
+    },
+    {
+      "cas": "Deux achats identiques dans l'appli, un seul chez le cabinet, un « oubli » validé",
+      "attendu": "la cause tient : une ligne en trop, une ligne citée ; un second « oubli » sur l'autre ligne met les deux à revoir",
+      "piege": true
+    },
+    {
+      "cas": "Ligne de l'appli à un compte d'attente ; type réservé au calcul (clé, prêt, brut ou net…)",
+      "attendu": "proposition illisible, comptée, jamais validable : un manque de l'appli ne passe pas pour une erreur du cabinet",
+      "piege": true
+    },
+    {
+      "cas": "Écriture en double dans l'appli elle-même, proposée comme « oubli » du cabinet",
+      "attendu": "le module ne peut pas le voir : statut au mieux « expliqué », jamais « prouvé » ni « erreur du cabinet » ; la personne lit les lignes et le motif ; 63i cite la pièce avant de proposer",
+      "piege": true
+    },
+    {
+      "cas": "Ligne que comparerFec retire (virement interne, 108 seul)",
+      "attendu": "dite dans causes_refusees, jamais comptée expliquée",
+      "piege": true
+    },
+    {
+      "cas": "Nouvelle proposition sur une ligne d'une cause à revoir",
+      "attendu": "409 ligne-deja-citee : annuler d'abord l'ancienne",
+      "piege": true
+    },
+    {
+      "cas": "Proposition de Claude jamais validée",
+      "attendu": "absente de causesPourComparaison, même si la clé des validées n'existe pas",
+      "piege": true
+    },
+    {
+      "cas": "Relevé rechargé : l'identifiant d'une ligne de l'appli change",
+      "attendu": "cause « à revoir », raison « ligne absente » ; les autres causes restent",
+      "piege": true
+    },
+    {
+      "cas": "Même identifiant, mais compte, date ou montant changé (écriture reclassée)",
+      "attendu": "cause « à revoir », raison « ligne changée »",
+      "piege": true
+    },
+    {
+      "cas": "Cause à plusieurs lignes dont une seule a changé",
+      "attendu": "la cause entière est « à revoir », jamais une moitié de cause",
+      "piege": true
+    },
+    {
+      "cas": "Ligne revenue comme elle était",
+      "attendu": "la cause explique de nouveau, sans geste",
+      "piege": true
+    },
+    {
+      "cas": "Deux propositions qui citent la même ligne",
+      "attendu": "la première validée passe, la seconde est refusée ; les deux dans la même demande : rien n'est écrit",
+      "piege": true
+    },
+    {
+      "cas": "Plusieurs causes validées d'un seul geste, dont une a changé depuis l'affichage",
+      "attendu": "rien n'est écrit, la cause en faute est nommée",
+      "piege": true
+    },
+    {
+      "cas": "Proposition modifiée ou retirée après la validation",
+      "attendu": "la validation garde sa copie et continue de servir ; la vue la montre à revoir ou partie, annulable",
+      "piege": true
+    },
+    {
+      "cas": "Annuler puis valider de nouveau",
+      "attendu": "dernier état seul, historique complet",
+      "piege": false
+    },
+    {
+      "cas": "Double appui, ou réponse perdue puis nouvel envoi",
+      "attendu": "déjà fait, une seule ligne d'historique",
+      "piege": true
+    },
+    {
+      "cas": "Onglet ancien, ou deux appareils en même temps",
+      "attendu": "validation plus récente gardée ; deux causes différentes : les deux gardées",
+      "piege": true
+    },
+    {
+      "cas": "Corps avec un autre motif, un autre montant ou des champs en plus",
+      "attendu": "le texte de la base est écrit, jamais celui du corps",
+      "piege": true
+    },
+    {
+      "cas": "Identifiant « calcul|… », « __proto__ », « constructor », nombre, vide ; liste vide, plus de 60, id en double",
+      "attendu": "jamais pris pour une cause validée ; demande illisible = 400, rien lu",
+      "piege": true
+    },
+    {
+      "cas": "Année absente, illisible ou différente de celle rangée dans la clé",
+      "attendu": "400 sans lecture ; clé d'une autre année = illisible, jamais utilisée",
+      "piege": true
+    },
+    {
+      "cas": "Robot, session de lecture, robot d'écran, inconnu",
+      "attendu": "401 au POST, rien lu ; GET refusé à la session de lecture et au robot d'écran",
+      "piege": true
+    },
+    {
+      "cas": "Cause validée sur un compte : chiffres avant et après",
+      "attendu": "soldes de l'appli et du cabinet, écart de chaque compte et écritures identiques au centime ; seuls changent la liste des causes et ce qui reste sans cause",
+      "piege": true
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "propositions ou validées d'une autre forme : dites illisibles, jamais « aucune » ; validées illisibles jamais écrasées (500) et aucune cause rendue pour la comparaison ; une proposition illisible est comptée ; journal ou FEC illisible : aucune cause rendue, code dit",
+    "service_sature": "lecture en échec 503, rien écrit ; écriture concurrente : relue et recontrôlée, 5 essais, puis 503 ; réponse perdue : cherchée dans l'historique, sinon 503 ; sauvegarde pas à jour 423",
+    "donnee_absente": "aucune proposition rangée (état au départ) : vue « propositions-absentes », validation 409 ; aucune validée : liste vide, sans erreur ; année sans journal : code dit, aucune cause rendue"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents a492f9997966780d9 (non), puis aa01fb281597c9ebd (avis final), autres que l'auteur",
+    "verdict": "pro",
+    "avis": "Premier avis non : une cause périmée expliquait encore quand la contrepartie apparaissait, et des types réservés au calcul ou un compte d'attente pouvaient être proposés ; corrigé. Avis final pro, aucun grave ; ses remarques sont reprises : achat inscrit dans un autre compte, écriture contre-passée, règle des lignes en trop écrite exactement, attendu des chiffres précisé. Reste pour 63i : passer chaque proposition dans comparerFec avant de l'écrire en base."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "lots A63a et A63d (comparaison et causes calculées) en ligne ; mécanique d'enregistrement des lots EC-1 et EC-4 en ligne"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "quatre fichiers nouveaux (module, route, enregistrement partagé, essais) ; api/_compta_ecarts.js, compta/preuves/fec-comptes.js (un export), api/home.js et api/_lib.js : aucune branche des 25 plus récentes ne les change ; les trois modules du journal LMNP et api/_compta_journal_lmnp.js ne sont pas touchés"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "essais en mémoire ; quelques lignes réelles du cabinet déjà lues, gardées hors du dépôt ; aucune écriture en base"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "validation perdue : écriture conditionnelle et état vu ; cause périmée : lignes recontrôlées à chaque comparaison ; faux chiffre : rien ne lit ces clés avant le branchement ; données privées : aucune proposition dans le dépôt"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "git revert ; aucune autre partie de l'application ne lit les deux clés"
+    }
+  }
+}
