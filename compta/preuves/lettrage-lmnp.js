@@ -4,7 +4,7 @@
 //  - lettre posée si le paiement est établi (même preuve que les lignes du journal), si toutes les lignes sont au journal sur ce compte et si
 //    leur somme est nulle ; sinon la ligne reste sans lettre, avec sa raison ;
 //  - exercice en brouillon : lettre provisoire, sans date, refaite à chaque calcul ; rien n'est relu du calcul d'avant ;
-//  - rangé à côté du journal, par la source de chaque ligne : aucune écriture, aucun solde, aucun statut ne change ;
+//  - rangé à côté du journal, par la source de chaque ligne : aucune écriture, aucun solde ne change ; statut de la ligne de banque : lettrage-statut.js ;
 //  - Booking : un séjour compris dans une facture et écrit aussi à part = pas de lettre ; gérants, conciergerie : pas encore lettrés, dit.
 // Cas : docs/lancements/LOT-A77lg.json et LOT-A77lk.json.
 import { createRequire } from 'node:module';

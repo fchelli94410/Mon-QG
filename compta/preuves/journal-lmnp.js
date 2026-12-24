@@ -23,7 +23,7 @@ import { PREFIXE_EXTOURNE, REGLEMENT, est408 } from './extournes-ouverture.js';
 const req = createRequire(import.meta.url);
 /** @type {any} */ const ENTITES = req('../../config/journal-entites.json'), CONFIG = ENTITES.lmnp;
 /** @type {string} */ const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_LMNP = 'journal-lmnp-15';
+export const VERSION_JOURNAL_LMNP = 'journal-lmnp-16';
 /** lot A77g1 : ligne de charge sur un compte crédité par une extourne d'ouverture encore à prouver */
 const CHARGE_EXTOURNEE = 'charge de l\'an dernier extournée, à prouver : ce paiement peut la solder';
 const CODE = /^[A-Z0-9]{2,6}$/;
@@ -179,7 +179,7 @@ function contrepartie(/** @type {any} */ u, /** @type {any} */ x) {
     if (p.comptes.length > 1) return aJustifier('prêt à plusieurs comptes');
     return { contre: p.comptes[0], prouve: false, raison: 'échéance entière : intérêts, assurance et part privée à sortir depuis l\'échéancier', lib: null, pret: k.pret };
   }
-  if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null } : aJustifier('intermédiaire sans compte');
+  if (k.type === 'intermediaire') return Object.hasOwn(cfg.intermediaires, k.source) ? { contre: cfg.intermediaires[k.source], prouve: false, raison: 'relevé de l\'intermédiaire à lettrer', lib: null, aLettrer: true } : aJustifier('intermédiaire sans compte');
   if (k.type !== 'lmnp' || !k.compte) return aJustifier('règle sans compte');
   /** @type {string[]} */ const raisons = [];
   if (blocage && /^[267]/.test(k.compte)) raisons.push(blocage);
@@ -342,12 +342,15 @@ function construire(/** @type {any} */ e) {
     retraitsPaypal: creditsPaypal({ an, jeu: e.paypalBanque, classement }), quotes, comptage, pieces: contexte, decisions: jugeDecisions({ an, cfg, decisions, libelles, verdicts, biens: contexte.biens, quotes, credits, deja, verifiable: !!ouvertures && Array.isArray(od), blocage, doubles: new Set(tri.doubles), regles }) };
   /** @type {any[]} */ const lignes = [], propres = [], echeances = [], creditsAProuver = [];
   const pretsDe = (/** @type {any} */ l) => new Set((parLigne.get(cleDe(l)) || []).map((y) => { const k = (regles.get(y.regle) || {}).categorie; return k && k.type === 'pret' ? k.pret : null; }).filter(Boolean));
+  const lettres = new Set(Array.isArray(e.lettres) ? e.lettres : []);
   for (const { l, u } of jugees) {
-    const c = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
+    const c0 = u.raison ? { contre: cfg.attente, prouve: false, raison: u.raison, lib: A_JUSTIFIER } : u.entiere ? x.decisions.contrepartie(u.entiere, l.date) || contrepartie(u.entiere, x) : { contre: cfg.carte, prouve: true, raison: null, lib: 'Prélèvement de la carte' };
+    // lot A77ls : virement d'une plateforme lettré avec son document déjà relié (lettrage-statut.js) ; aucune autre raison n'est levée
+    const lettre = c0.aLettrer === true && lettres.has(cleDe(l)), c = lettre ? { ...c0, prouve: true, raison: null } : c0;
     lignes.push({ id: cleDe(l), compte: l.compte, date: l.date, montant: l.montant, libelle: c.lib || l.libelle, regle: null, contre: c.contre, statut: c.prouve ? 'reliee' : 'a-prouver', raison: c.raison });
     // toute ligne qui porte la règle d'un prêt compte, même « à prouver » : un crédit ou un deuxième débit n'est jamais ignoré
     for (const id of pretsDe(l)) echeances.push({ id: cleDe(l), pret: id, date: l.date, montant: l.montant, ecrite: c.pret === id, libelle: l.libelle, compte: l.compte });
-    if (l.montant > 0 && !c.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant, date: l.date, libelle: l.libelle }); // lot A77m : id = retrait d'un crédit apparié ; date et libellé : virement d'un tiers
+    if (l.montant > 0 && !c0.prouve) creditsAProuver.push({ id: cleDe(l), montant: l.montant, date: l.date, libelle: l.libelle }); // lot A77m : id = retrait d'un crédit apparié ; date et libellé : virement d'un tiers ; lot A77ls : un crédit lettré y reste, le doute d'une échéance rendue aussi
     for (const p of u.parts || []) propres.push(achatCarte(p, l, x));
   }
   for (const { l, u } of zeros) for (const p of u.parts || []) propres.push(achatCarte(p, l, x));

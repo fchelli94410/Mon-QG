@@ -25,6 +25,7 @@ import { comparerFec } from '../compta/preuves/fec-comptes.js';
 import { VERSION_GERANT } from '../compta/faits/gerant.js';
 import { VERSION_AIRBNB } from '../compta/faits/airbnb.js';
 import { VERSION_LETTRAGE } from '../compta/preuves/lettrage-lmnp.js';
+import { VERSION_LETTRAGE_STATUT } from '../compta/preuves/lettrage-statut.js';
 import { versionsMemesMontants } from '../compta/faits/factures.js';
 
 const shaTexte = (/** @type {string} */ t) => createHash('sha256').update(t).digest('hex');
@@ -233,7 +234,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 16); /* lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 17); /* lot A77ls : + VERSION_LETTRAGE_STATUT ; lots A77g1 et A77lg : + VERSION_EXTOURNES_OUVERTURE, + VERSION_LETTRAGE ; lot A77-b11 : + VERSION_IMMOBILISATIONS */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
@@ -384,6 +385,26 @@ test('A77lg : lettrage rangé à côté du journal ; réponse sans montant ni r�
   const b = await baseP(); await plateformes(b); const r = await lancerP(b), [j] = await lu(b), c = j.lettrage.comptes.find((x) => x.compte === '467050');
   assert.equal(j.lettrage.statut, 'provisoire'); assert.deepEqual([c.groupes, c.sans_lettre.lignes, c.sans_lettre.montant], [[], 1, j.journal.balance['467050'].solde]); assert.ok(c.raisons.length);
   assert.ok(j.sources.versions.includes(VERSION_LETTRAGE)); assert.doesNotMatch(JSON.stringify(r), /lettrage|sans_lettre|RZORG|43210|38889/); assert.equal((await lancerP(b)).deja, true);
+});
+
+test('A77ls : virement payé et lettré, séjour relié : ligne de banque reliée ; loyer à prouver, lettrage instable : comme avant ; deuxième passage : rien réécrit', async () => {
+  const net = 38889, cr = L('BB', S1, 2, '2031-03-10', net), cgc = { ...CFGC, regles: [...CFGC.regles, { id: 'airbnb', sens: 'credit', categorie: { type: 'intermediaire', source: 'airbnb' } }] }, c4 = [C(BANQUE[0], 'perso'), C(BANQUE[1], 'charge'), C(BANQUE[2], 'perso'), C(BANQUE[5], 'perso')]; // inventé
+  const monde = async (statut = 'Ancien voyageur') => {
+    const cs = COMPTES(); cs[1].solde_31_12 = net; cs[1].releves[0].nouveau = net;
+    const b = await base({ liasse: true, comptes: cs, cl: { config_sha: empreinteConfig(cgc), lignes: [...c4, { ...C(cr, 'perso'), regle: 'airbnb', type: 'intermediaire' }] } }), k = `base-liasse:${AN}`, sha = 'f'.repeat(64), cle = (n) => cleFait({ type: 'airbnb', sha, position: n, version: VERSION_AIRBNB }), v = (champs) => ({ ...F('HA', '1', '2031-03-09', '706100', 43210), devise: 'EUR', reference: 'RZORG', texte_sha: sha, champs });
+    const doc = cleDoc(sha, VERSION_AIRBNB); await b.faits.ajouter([[doc, { nom: 'x.csv', sources: ['x'], modifie: null, pages: null, origine: 'tableur', version_code: VERSION_AIRBNB, texte_sha: sha }], [cle(1), v({ type: 'Payout', verse: net })], [cle(2), v({ type: 'Réservation', statut, debut: '2031-03-05', fin: '2031-03-08', revenus_bruts: 43210, frais_service: 4321, montant_ligne: net, colonnes_taxe: '' })]]);
+    const ja = await jeu(b.faits, 'airbnb', AN, { version_code: VERSION_AIRBNB, docs: [{ doc }], lignes: [{ fait: cle(2), bien: 'b1', mois: '2031-03', date: '2031-03-09', reservation: 'RZORG', type: 'Réservation', brut: 43210, frais: 4321 }], a_prouver: [] });
+    await jeu(b.faits, 'nuits', AN, { entrees: { airbnb: ja, abritel: [] }, biens: [{ bien: 'b1', mois: [{ reservations: [{ plateforme: 'airbnb', code: 'RZORG', arrivee: '2031-03-05', depart: '2031-03-08' }] }] }] });
+    const l = await b.depot.etatLire(k); await b.depot.etatEcrire(k, { ...l, fin_lmnp: { ...l.fin_lmnp, sources_sha: await signatureFinLmnp({ fx: b.faits, an: AN, precA: null }), sejours_a_recevoir: { an: AN, sejours: [], causes: [], a_prouver: [], sans_montant: [], od: [], statut: 'prouve', complet: true } } }); return b;
+  };
+  const sansProfil = { ...configTaxeTva(), taxe: { ...configTaxeTva().taxe, autresProfils: [] } }, passer = (b, o = {}) => lancerP(b, { banque: async () => ({ ok: true, lignes: [...BANQUE, cr] }), cfgClassement: cgc, cfgTaxe: sansProfil, ...o }), jambe = (j) => { const y = j.journal.ecritures.find((e) => e.source === `BB|${S1}|2`).lignes.find((x) => x.compte === '467050'); return [y.credit, y.statut, y.raison]; }, OUI = [net, 'reliee', null], NON = [net, 'a-prouver', 'relevé de l\'intermédiaire à lettrer'];
+  const b = await monde(), r = await passer(b), [j] = await lu(b); assert.equal(r.ok, true); assert.equal(j.lettrage.comptes[0].groupes.length, 1); assert.deepEqual(jambe(j), OUI); assert.ok(j.sources.versions.includes(VERSION_LETTRAGE_STATUT)); assert.equal((await passer(b)).deja, true);
+  // même monde, journal qui ne reçoit pas la liste : même lettrage, mêmes montants et mêmes soldes, une jambe à prouver de plus
+  const s = await monde(), t = await passer(s, { modules: { journalLmnp: (e) => journalLmnp({ ...e, lettres: [] }) } }), [k] = await lu(s), soldes = (x) => Object.fromEntries(Object.entries(x.journal.balance).map(([c, y]) => [c, [y.debit, y.credit, y.solde]])); assert.deepEqual(jambe(k), NON); assert.deepEqual(k.lettrage, j.lettrage); assert.deepEqual(soldes(k), soldes(j)); assert.equal(t.a_prouver, r.a_prouver + 1);
+  // séjour annulé payé : lettré, mais sa ligne reste à prouver
+  const c = await monde('zorglub'); await passer(c); const [m] = await lu(c); assert.equal(m.lettrage.comptes[0].groupes.length, 1); assert.deepEqual(jambe(m), NON);
+  // le journal rendu ne donne plus la même liste (séjour devenu à prouver) : refait sans elle
+  const d = await monde(); let n = 0; await passer(d, { modules: { journalLmnp: (e) => { const x = journalLmnp(e); if (e.lettres.length) { n += 1; for (const y of x.ecritures) if (y.source.startsWith('plateforme|')) for (const z of y.lignes) z.statut = 'a-prouver'; } return x; } } }); assert.equal(n > 0, true); assert.deepEqual(jambe((await lu(d))[0]), NON);
 });
 
 test('A77h : liasse absente : plateformes refusées, raison de fin d\'année gardée ; jeu changé pendant le passage ou lecture ratée : rien d\'écrit', async () => {

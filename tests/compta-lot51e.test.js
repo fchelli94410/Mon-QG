@@ -29,7 +29,9 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'un seul versement non payé laisse toute la facture sans lettre',
       'une somme différente de zéro au journal empêche la lettre',
       'le résultat Booking est provisoire et ne porte aucune date de lettrage',
-      'les entrées et le journal ne sont pas modifiés par le lettrage de Booking'
+      'les entrées et le journal ne sont pas modifiés par le lettrage de Booking',
+      'une ligne en face encore à prouver garde le virement de Booking à prouver',
+      'le virement de Booking lettré devient relié au journal, sans changer un montant, un compte ni un solde'
     ],
     sans_code: [],
     hors_regle: []
@@ -45,7 +47,9 @@ const PARTIES = /** @type {Record<string, { essais: string[], sans_code: string[
       'une somme différente de zéro empêche la lettre',
       'le résultat est dit provisoire et ne porte aucune date de lettrage',
       'deux calculs des mêmes données donnent les mêmes lettres, même dans un autre ordre',
-      'le journal reçu n\'est pas modifié et ses lignes ne portent aucune lettre'
+      'le journal reçu n\'est pas modifié et ses lignes ne portent aucune lettre',
+      'une ligne en face encore à prouver garde le virement d\'une plateforme à prouver',
+      'le virement d\'une plateforme lettré devient relié au journal, sans changer un montant, un compte ni un solde'
     ],
     sans_code: ['la lettre définitive et sa date se posent une seule fois, à la validation'],
     hors_regle: []
