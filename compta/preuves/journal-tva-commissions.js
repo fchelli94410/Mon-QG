@@ -102,17 +102,19 @@ function facturesEnTexte(e, a) {
   for (const g of a.factures) {
     if (typeof g.nom !== 'string' || !g.nom.trim()) continue;
     const src = SOURCES.find((/** @type {any} */ s) => s.id === String(g.jeu)), nom = src.faits.lecteur, biens = (e.sources && e.sources[g.jeu]) || src.proprietes || {};
-    for (const { sha, texte: t } of e.textes || []) {
+    for (const { sha, texte: t } of (e.textes || []).filter(Boolean)) {
       if (!t || !nomDeFacture(t.nom, g.nom)) continue;
       if (t.origine !== 'texte' || t.complet !== true || t.tronque !== false || typeof t.texte !== 'string' || t.texte.includes(MASQUE) || t.texte.includes('=== Lu par OCR ===')) { illisibles += 1; continue; }
-      const r = faitsFacture(nom, { texte: t.texte, octetsSha: sha, nom: String(t.nom), id: sha }), heb = r.faits.filter(([, v]) => v.champs.etiquette === 'hebergement');
-      if (heb.length !== 1) { illisibles += 1; continue; }
-      const ref = String(heb[0][1].reference), bien = Object.hasOwn(biens, ref) ? String(biens[ref]) : null;
-      if (!bien) continue; // hébergement d'un autre
-      const v = jeuFacture(e.an, [{ doc: r.doc[0], id: sha, modifie: null, nom: String(t.nom), faits: r.faits }], { ...src, proprietes: biens }, { fec: null, jeuFec: null }, new Date(0)).jeu[1], doute = v.a_prouver.find((/** @type {any} */ x) => x.doc);
-      if (doute && !doute.periode) { illisibles += 1; continue; }
-      const l = v.lignes[0], num = [...t.texte.matchAll(/(?:Numéro|N°) de facture\s*:\s*(\d+)/g)];
-      if (l || doute) lues.push({ jeu: g.jeu, plateforme: nom, bien, sha, mois: l ? l.periode : doute.periode, ligne: l || null, base: l ? l.montants[g.etiquette] : null, numero: num.length === 1 ? num[0][1] : null, doute: doute ? doute.raison : null });
+      try {
+        const r = faitsFacture(nom, { texte: t.texte, octetsSha: sha, nom: String(t.nom), id: sha }), heb = r.faits.filter(([, v]) => v.champs.etiquette === 'hebergement');
+        if (heb.length !== 1) { illisibles += 1; continue; }
+        const ref = String(heb[0][1].reference), bien = Object.hasOwn(biens, ref) ? String(biens[ref]) : null;
+        if (!bien) continue; // hébergement d'un autre
+        const v = jeuFacture(e.an, [{ doc: r.doc[0], id: sha, modifie: null, nom: String(t.nom), faits: r.faits }], { ...src, proprietes: biens }, { fec: null, jeuFec: null }, new Date(0)).jeu[1], doute = v.a_prouver.find((/** @type {any} */ x) => x.doc);
+        if (doute && !doute.periode) { illisibles += 1; continue; }
+        const l = v.lignes[0], num = [...t.texte.matchAll(/(?:Numéro|N°) de facture\s*:\s*(\d+)/g)];
+        if (l || doute) lues.push({ jeu: g.jeu, plateforme: nom, bien, sha, mois: l ? l.periode : doute.periode, ligne: l || null, base: l ? l.montants[g.etiquette] : null, numero: num.length === 1 ? num[0][1] : null, doute: doute ? doute.raison : null });
+      } catch { illisibles += 1; } // un papier abîmé n'arrête pas les autres
     }
   }
   return { lues, illisibles };
@@ -152,12 +154,13 @@ function sansFacture(e, lignes, a) {
     for (const [m, montant] of [...mois].sort((x, y) => parTexte(x[0], y[0]))) if (montant !== 0 && !lignes.some((l) => memeBien(l.bien, bien) && l.periode === m)) {
       const fs = jeu ? [] : lues.filter((x) => x.mois === m && memeBien(x.bien, bien)).sort((x, y) => parTexte(x.sha, y.sha));
       for (const x of fs) vues.add(x);
-      const raison = fs.length ? refusTexte(e, fs, montant ?? null) : `commission lue au récapitulatif des versements, aucune facture rangée pour ce mois : TVA non écrite${illisibles && !jeu ? ` (${illisibles} facture(s) de la plateforme au texte illisible)` : ''}`;
+      const raison = fs.length ? refusTexte(e, fs, montant ?? null) : `commission lue au récapitulatif des versements, aucune facture rangée pour ce mois : TVA non écrite`;
       if (raison) { non(`${bien}|${m}`, montant ?? null, raison); continue; }
       const { m: tva, o } = ecriture(e, a, String(finDeMois(m)), `texte-piece:${fs[0].sha}`, `TVA due sur commission ${fs[0].plateforme} ${bien} ${m}`, fs[0].base);
       od.push(o); f.base += fs[0].base; f.tva += tva;
     }
   }
+  if (illisibles) non('?', null, `${illisibles} facture(s) de la plateforme au texte illisible ou incomplet : bien et mois pas sûrs, à relire`);
   for (const x of lues) if (!vues.has(x) && !aSonJeu(x.bien)) non(`${x.bien}|${x.mois}`, x.base, 'facture sans commission au récapitulatif des versements pour ce mois : TVA non écrite');
   return { ecartees, od, famille: od.length ? [{ famille: 'factures-en-texte', etat: ecartees.length ? 'incomplete' : 'complete', raisons: ecartees.length ? ['commissions sans facture retenue : voir la liste'] : [], lignes: od.length, ecrites: od.length, base: f.base, tva: f.tva, ecartees: 0 }] : [] };
 }

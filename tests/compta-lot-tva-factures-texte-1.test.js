@@ -81,8 +81,10 @@ test('avoir, total nul ou facture suivie de son avoir : à trancher, jamais comp
 
 test('mois sans facture : raison d\'avant ; texte tronqué, incomplet, lu par reconnaissance d\'image, masqué ou sans hébergement : dit', () => {
   const avant = non([], /aucune facture rangée pour ce mois : TVA non écrite$/); assert.deepEqual(sans(avant).map((/** @type {any} */ x) => [x.source, x.montant]), [['b2|2031-08', 1203]]); // inventé
-  for (const x of [{ tronque: true }, { complet: false }, { origine: 'ocr' }, { texte: `=== Lu par OCR ===\n${facture()}` }, { texte: `${facture()}\n••••` }, { texte: 3 }, { texte: facture({ heb: null }) }, { texte: '' }]) non([T(facture(), x)], /aucune facture rangée.*1 facture\(s\).*illisible/);
+  for (const x of [{ tronque: true }, { complet: false }, { origine: 'ocr' }, { texte: `=== Lu par OCR ===\n${facture()}` }, { texte: `${facture()}\n••••` }, { texte: 3 }, { texte: facture({ heb: null }) }, { texte: '' }]) non([T(facture(), x)], /aucune facture rangée.*1 facture\(s\) de la plateforme au texte illisible/);
   non([T(facture({ per: 'août 2031' }))], /illisible/);
+  // illisible à côté d'une facture valide : l'écriture reste, l'autre papier est dit ; papier abîmé : n'arrête ni l'écriture ni le journal
+  for (const x of [T(`${facture()}\n`, { origine: 'ocr' }), { ...T(`${facture()}\n`), sha: 'abc' }]) { const r = R([T(facture()), x, /** @type {any} */ (null)]); assert.equal(r.erreur, undefined); assert.equal(r.od.length, 1); assert.deepEqual(sans(r).map((/** @type {any} */ e) => e.raison), ['1 facture(s) de la plateforme au texte illisible ou incomplet : bien et mois pas sûrs, à relire']); }
 });
 
 test('mêmes refus que pour un jeu : mention absente, émetteur en France ou inconnu, lignes qui ne font pas le total', () => {
@@ -114,7 +116,7 @@ test('bien exonéré ou en franchise : TVA de la commission écrite quand même 
 
 test('réglages : bail reconduit lu sans service = exonéré avec son motif ; bail de l\'exercice pas trouvé = à prouver, raison à jour', () => {
   const m = statutTva(VRAIE.biens.montevrain, VRAIE, 2025), h = statutTva(VRAIE.biens.lehavre, VRAIE, 2025);
-  assert.equal(m.statut, 'exonere'); assert.match(m.motif, /bail lu/); assert.equal(h.statut, 'a-prouver'); assert.match(h.raison, /2019 et 2020 lus.*n'est pas trouvé/);
+  assert.equal(m.statut, 'exonere'); assert.match(m.motif, /bail lu/); for (const an of [2024, 2026, undefined]) { const x = statutTva(VRAIE.biens.montevrain, VRAIE, an); assert.equal(x.statut, 'a-prouver'); assert.match(x.raison, /la pièce lue couvre 2025/); } assert.equal(h.statut, 'a-prouver'); assert.match(h.raison, /2019 et 2020 lus.*n'est pas trouvé/);
   assert.deepEqual(nomsFactures(VRAIE), ['booking']); for (const x of [null, {}, { autoliquidation: { factures: 3 } }]) assert.deepEqual(nomsFactures(x), []);
 });
 
@@ -122,7 +124,7 @@ test('données mal formées : jamais une erreur du journal, jamais une écriture
   for (const textes of [null, undefined, [], [{ sha: sha('x'), texte: null }], [{ sha: sha('x'), texte: {} }]]) { const r = R(/** @type {any} */ (textes)); assert.equal(r.erreur, undefined); assert.equal(r.od.length, 0); }
 });
 
-test('liste des noms : préfixe et mot seulement, sans le contenu ; base : filtre et colonnes demandés, page pleine suivie, panne = erreur', async () => {
+test('liste des noms : préfixe et mot seulement, sans le contenu ; base : filtre et colonnes demandés, page pleine suivie', async () => {
   const d = depotMemoire(); await d.etatEcrire('texte-piece:a', { nom: 'X - Booking - Facture.pdf', texte: 'secret' }); await d.etatEcrire('texte-piece:b', { nom: 'Autre.pdf' }); await d.etatEcrire('autre:c', { nom: 'Booking' });
   assert.deepEqual(await d.etatNoms('texte-piece:', 'booking'), [{ cle: 'texte-piece:a', nom: 'X - Booking - Facture.pdf' }]);
   const vues = /** @type {string[]} */ ([]), garde = globalThis.fetch, env = { u: process.env.SUPABASE_URL, k: process.env.SUPABASE_SERVICE_KEY };
