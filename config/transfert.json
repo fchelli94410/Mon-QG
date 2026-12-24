@@ -5,5 +5,14 @@
   "limite_mo": 5000,
   "premier_jour_du_cycle": 11,
   "sauvegarde": { "nuit_mo": 42, "complete_mo": 110, "jour_mo": 155, "cycle_mo": 1800 }
+ },
+ "compta": {
+  "_note": "Classement, Journal de banque, Comptes intermédiaires et Archive réunis ; le plus grand des deux, hébergement ou base. Limites gratuites lues le 24/12/2026 : Render 5 Go par mois (render.com/docs/outbound-bandwidth), Vercel 10 Go sur 30 jours (vercel.com/docs/plans/hobby). appel_mo = place gardée pour un appel ; nuit_mo = place laissée aux robots de nuit par un lancement à la main.",
+  "hebergement_mo": 5000,
+  "passe_mo": 25,
+  "jour_mo": 60,
+  "nuit_mo": 25,
+  "robots_de_nuit": 3,
+  "appel_mo": 5
  }
 }

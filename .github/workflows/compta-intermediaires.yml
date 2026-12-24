@@ -22,6 +22,7 @@ on:
 permissions:
   contents: read
   id-token: write
+  actions: read # garde-fou : pièces jointes et passages en cours, lus seulement
 concurrency:
   group: compta-intermediaires
   cancel-in-progress: false
@@ -30,12 +31,18 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       MONQG_URL: ${{ vars.MONQG_URL }} # vide = adresse officielle (scripts/serveur-secours.mjs)
+      GARDE_COMPTA: ${{ github.workspace }}/garde-compta.json # sans ce fichier (place accordée par « Garde-fou »), aucun appel à l'appli
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # lot arret-compta-2 (24/12/2026) : place de ce passage dans les offres gratuites ; avant l'étape « Année », que les étapes always() attendent
+      - name: Garde-fou (place restante dans les offres gratuites)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/garde-fou.mjs debut-compta
       - name: Année à juger (config/annees-jugees.json, jamais la date du jour)
         id: annee
         env:
@@ -49,3 +56,15 @@ jobs:
           VOIE_FICHIERS: ${{ vars.VOIE_FICHIERS }}
           COMPARER_FICHIERS: ${{ inputs.comparer }}
         run: node compta/preuves/intermediaires.mjs --an="$AN"
+      # les octets du passage, dans le nom d'une pièce jointe (nombres seulement) ; lus par le garde-fou des passages suivants
+      - name: Compter ce passage
+        id: compte
+        if: always()
+        run: node scripts/garde-fou.mjs fin-compta
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.compte.outputs.nom != ''
+        with:
+          name: ${{ steps.compte.outputs.nom }}
+          path: ${{ env.GARDE_COMPTA }}
+          if-no-files-found: error
+          retention-days: 35
