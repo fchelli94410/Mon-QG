@@ -1,6 +1,6 @@
 {
  "lot": "corrections-abimees-1",
- "code": "d3b8dae9b152a152a4340eb7545919f6d0c73c86",
+ "code": "d6b4d4059593d60c9106d3f04fff0471535c2f71",
  "cas": [
   {
    "cas": "Correction validée dont le même montant a été changé dans ses lignes et dans la cible gardée : écriture déséquilibrée.",
@@ -50,7 +50,7 @@
   {
    "cas": "Paire entière retirée en base, ou correction équilibrée mais fausse des deux côtés.",
    "conforme": true,
-   "resultat": "tests/journal-corrections.test.js, réussi le 24/12 : limite connue, rien de codé : écrite en hors lot"
+   "resultat": "limite connue et gardée, aucun essai : une paire retirée est proposée de nouveau (vu par le relecteur) ; hors lot"
   }
  ]
 }
