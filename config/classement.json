@@ -168,6 +168,16 @@
    "source": "Étape 3 : virements à Cleerz = factures Cleerz (config/intermediaires.json)."
   },
   {
+   "id": "cleerz-recu",
+   "sens": "credit",
+   "libelle": "(?:^|DE: )S\\.A\\.S\\. CLEERZ\\b",
+   "categorie": {
+    "type": "intermediaire",
+    "source": "cleerz-courbevoie"
+   },
+   "source": "Étape 76 (lot cleerz-recu-1, 24/12/2026) : virements reçus de la conciergerie quand elle encaisse et reverse un net ; émetteur imprimé, jamais un mot du motif ; au 467, à prouver par son rapport de gestion."
+  },
+  {
    "id": "baltard",
    "sens": "credit",
    "libelle": "baltard",
