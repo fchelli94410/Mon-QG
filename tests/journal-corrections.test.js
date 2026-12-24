@@ -79,6 +79,12 @@ test('mauvais exercice : contre-passée si le voisin ouvert la porte, une seule 
   bloque(P(V, R, { raisons: deux, voisins: voisin() }), 'autre-exercice-non-vu');
   const un = P(V, [OUV, B, C], { raisons: dit(), voisins: voisin() });
   bloque(P(V, R, { raisons: [deux[1]], voisins: voisin(), corrections: un.corrections }), 'autre-exercice-non-vu');
+  // revenue dans l'exercice puis disparue encore : jugée comme neuve, l'écriture du voisin est de nouveau libre
+  const { vus, corr } = suite(BASE, [[R, { raisons: dit(), voisins: voisin() }], [BASE], [R, { raisons: dit(), voisins: voisin() }], [R, { raisons: dit(), voisins: voisin() }]]);
+  assert.deepEqual(vus.map((x) => [x.etat, x.corrections.length]), [['propose', 1], ['propose', 1], ['propose', 1], ['rien', 0]]); assert.deepEqual(solde([...num(BASE), ...corr]), solde(R));
+  // le voisin est un autre exercice, et son écriture est datée de cet exercice
+  bloque(P(BASE, R, { raisons: [{ ...dit()[0], voisin: { an: AN, source: 'x' } }], voisins: voisin({ an: AN }, [e('x', CH, BQ, 1000)]) }), 'autre-exercice-non-vu'); // inventé
+  bloque(P(BASE, R, { raisons: dit(), voisins: voisin({}, [e('x', CH, BQ, 1000, { date: '1999-01-03' })]) }), 'autre-exercice-non-vu'); // inventé
 });
 
 test('disparue sans raison : tout est bloqué, chaque source nommée, écarts rendus', () => {
@@ -166,6 +172,22 @@ test('TVA touchée, tiers à lettrer, exercice suivant ouvert : signalés', () =
   assert.deepEqual(P(BASE, BASE, { suivantOuvert: true }).signaux, []);
 });
 
+test('tiers seul changé : inverse et juste, chacune à son tiers ; inverse validée au mauvais tiers : refusée', () => {
+  const F = (aux) => { const x = e('f', CH, FO, 400, { journal: 'AC' }); x.lignes[1].aux = aux; x.lignes[1].lettrage = 'AA'; return x; }; // inventé
+  const p = P([...BASE, F('F1')], [...BASE, F('F2')]);
+  assert.deepEqual(p.corrections.map((x) => x.lignes.map(mont)[1]), [[FO, 'F1', 400, 0], [FO, 'F2', 0, 400]]); assert.equal(p.corrections[0].lignes[1].lettrage, null); // inventé
+  assert.deepEqual(solde([...num([...BASE, F('F1')]), ...p.corrections]), solde([...BASE, F('F2')]));
+  const c = structuredClone(p.corrections); c[0].lignes[1].aux = 'F2'; erreur(P([...BASE, F('F1')], [...BASE, F('F2')], { corrections: c }), 'corrections-illisibles');
+  // la proposition ne partage rien avec l'entrée : la changer ne change pas le recalcul
+  const r = val([...BASE, F('F2')]), q = proposerCorrections({ ...demande([...BASE, F('F1')], BASE), recalcul: r }, VRAI); q.corrections[1].lignes[0].debit = 1; assert.equal(r.valeur.ecritures[3].lignes[0].debit, 400); // inventé
+});
+
+test('toutes les sources renommées d\'un coup : reconnues, et le temps ne grandit pas au carré', () => {
+  const lot = (p, n) => Array.from({ length: n }, (_, i) => e(`${p}${i}`, CH, BQ, 1 + i, { piece: `F${i}` })), temps = (n) => { const a = lot('x', n), b = lot('y', n), t = process.cpuUsage(); const p = P([OUV, ...a], [OUV, ...b]); const u = process.cpuUsage(t); rien(p); assert.equal(p.ecarts.identifiants.length, n); return u.user + u.system; };
+  temps(100); const petit = temps(200), grand = temps(1600);
+  assert.ok(grand < petit * 30, `huit fois plus d'écritures : ${Math.round(grand / petit)} fois plus de calcul`); // au carré : environ 64 fois
+});
+
 test('corrections déjà validées abîmées : refusées', () => {
   const R = [OUV, e('a', CH2, BQ, 1000), B], bon = P(BASE, R).corrections; // inventé
   const casse = (f) => { const c = structuredClone(bon); return f(c) || c; };
@@ -174,13 +196,15 @@ test('corrections déjà validées abîmées : refusées', () => {
     'inverse inexacte': (c) => { c[0].lignes[0].credit = 1; c[0].lignes[1].debit = 1; }, 'lien inconnu': (c) => { c[0].correction.num = 'BQ1-000077'; },
     'juste différente de sa cible': (c) => { c[1].lignes[0].compte = CH; }, 'sans lien': (c) => { delete c[0].correction; }, 'inverse seule': (c) => [c[0]], 'juste seule': (c) => [c[1]],
     'contre-passée deux fois': (c) => [c[0], { ...c[0], num: 'BQ1-000009' }], 'autre date': (c) => { c[0].date = '2031-06-01'; }, 'raison inconnue': (c) => { c[0].correction.raison = { code: 'zz' }; return [c[0]]; },
-    'pas une liste': () => 'x', 'vide': () => [null] })) erreur(P(BASE, R, { corrections: casse(f) }), 'corrections-illisibles', nom);
+    'cible au mauvais compte': (c) => { c[0].correction.cible.lignes[0].compte = CH2; }, 'cible d\'un autre journal': (c) => { c[0].correction.cible.journal = 'AC'; }, 'juste au numéro inconnu': (c) => { c[1].correction.num = 'ZZ-999999'; },
+    'vraie date hors exercice': (c) => { c[1].correction.cible.date = '2099-01-01'; }, 'vraie date absente': (c) => { delete c[1].correction.cible.date; }, 'pas une liste': () => 'x', 'vide': () => [null] })) erreur(P(BASE, R, { corrections: casse(f) }), 'corrections-illisibles', nom);
   rien(P(BASE, R, { corrections: bon }));
 });
 
 test('recalcul d\'une autre entité, d\'une autre année ou refusé en partie : refusé', () => {
   for (const x of [{ recalcul: val(BASE, 'SOCB') }, { recalcul: val(BASE, 'SOCA', 2030) }, { valide: val(BASE, 'SOCB') }]) erreur(P(BASE, BASE, x), 'autre-journal');
   const r = val(BASE); r.valeur.controles = { refusees: [{ source: 'z' }] }; erreur(P(BASE, BASE, { recalcul: r }), 'recalcul-incomplet');
+  const r2 = val(BASE); r2.valeur.listes = { refusees: ['z'] }; erreur(P(BASE, BASE, { recalcul: r2 }), 'recalcul-incomplet');
 });
 
 test('compte rendu : nombres et raisons, jamais un montant', () => {

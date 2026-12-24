@@ -57,7 +57,6 @@ function chaine(valide, corrections, fin) {
   /** @type {Map<string, any>} */ const retraits = new Map(); // dernière raison appliquée à une source
   /** @type {Set<string>} */ const nums = new Set();
   /** @type {Map<string, number>} */ const derniers = new Map();
-  /** @type {{ an: number, source: string }[]} */ const voisins = [];
   const numeroter = (/** @type {Ecriture} */ e, /** @type {string} */ code) => { const n = numero(e.num, e.journal); exiger(n !== null && !nums.has(e.num), code); nums.add(e.num); derniers.set(e.journal, Math.max(derniers.get(e.journal) || 0, /** @type {number} */ (n))); };
   for (const e of valide) numeroter(e, 'valide-illisible');
   const code = 'corrections-illisibles';
@@ -67,6 +66,7 @@ function chaine(valide, corrections, fin) {
     exiger(objet(c) && objet(c.correction) && objet(c.correction.cible) && Array.isArray(c.lignes) && c.lignes.every(objet) && c.origine === 'correction' && c.date === fin, code);
     const { type, source, num, raison, cible } = c.correction;
     exiger(texte(source) && cible.source === source && cible.journal === c.journal && Array.isArray(cible.lignes) && cible.lignes.every(objet), code);
+    exiger((num === null || nums.has(num)) && jourVrai(cible.date) && cible.date.startsWith(fin.slice(0, 5)), code); // vraie date dans l'exercice, numéro corrigé connu
     numeroter(c, code);
     if (type === 'inverse') {
       const e = net.get(source);
@@ -76,7 +76,7 @@ function chaine(valide, corrections, fin) {
       else {
         exiger(objet(raison) && (RAISONS.includes(raison.code) || (raison.code === 'remplacee' && texte(raison.par))), code);
         if (raison.code === 'remplacee') attendues.add(raison.par);
-        if (raison.code === 'autre-exercice') { exiger(objet(raison.voisin), code); voisins.push(raison.voisin); }
+        if (raison.code === 'autre-exercice') exiger(objet(raison.voisin), code);
         retraits.set(source, raison);
       }
     } else {
@@ -87,6 +87,8 @@ function chaine(valide, corrections, fin) {
     }
   }
   exiger(!attendues.size, code);
+  // écritures d'un autre exercice déjà prises : seulement pour une source toujours absente (revenue = l'écriture du voisin est libre de nouveau)
+  const voisins = [...retraits].filter(([s, r]) => !net.has(s) && r.code === 'autre-exercice').map(([, r]) => r.voisin);
   return { net, retraits, derniers, voisins };
 }
 
@@ -122,8 +124,11 @@ function memesEcritures(disparues, nouvelles) {
   const pareil = (/** @type {any} */ a, /** @type {any} */ b) => a === null || b === null || a === b;
   const va = (/** @type {Ecriture} */ a, /** @type {Ecriture} */ b) => pareil(pieceVraie(a), pieceVraie(b)) && pareil(docDe(a), docDe(b));
   const exact = (/** @type {Ecriture} */ a, /** @type {Ecriture} */ b) => pieceVraie(a) === pieceVraie(b) && docDe(a) === docDe(b);
-  for (const k of new Set(disparues.map(cle))) {
-    const N0 = nouvelles.filter((e) => cle(e) === k), D = disparues.filter((e) => cle(e) === k && N0.some((n) => va(e, n))), N = N0.filter((n) => D.some((e) => va(e, n)));
+  // chaque clé est calculée une seule fois : le nom interne de toutes les écritures peut changer d'un coup
+  const grouper = (/** @type {Ecriture[]} */ es) => { /** @type {Map<string, Ecriture[]>} */ const m = new Map(); for (const e of es) { const k = cle(e), g = m.get(k); if (g) g.push(e); else m.set(k, [e]); } return m; };
+  const parCle = grouper(nouvelles);
+  for (const [k, D0] of grouper(disparues)) {
+    const N0 = parCle.get(k) || [], D = D0.filter((e) => N0.some((n) => va(e, n))), N = N0.filter((n) => D.some((e) => va(e, n)));
     if (!D.length) continue;
     const reste = [...N], trouvees = [];
     for (const test of [exact, va]) for (const d of D) {
@@ -228,9 +233,9 @@ function proposer(e, juger) {
   const { paires, ambigues } = memesEcritures(sansRaison.map((s) => net.get(s)), libres.map((s) => nouveau.get(s)));
   ecarts.identifiants = paires;
   if (ambigues.length) bloquer('identifiants-ambigus', ambigues);
-  const reglees = new Set([...paires.map((p) => p.ancienne), ...ambigues]), renommees = new Set(paires.map((p) => p.nouvelle));
+  const anciennes = new Set(paires.map((p) => p.ancienne)), reglees = new Set([...anciennes, ...ambigues]), renommees = new Set(paires.map((p) => p.nouvelle));
   for (const s of sansRaison.filter((x) => !reglees.has(x))) { if (CALCULS.some((p) => s.startsWith(p))) retenues.set(s, { code: 'calcul-sans-objet' }); else bloquer('disparue-sans-raison', [s]); }
-  ecarts.disparues = ecarts.disparues.filter((s) => !paires.some((p) => p.ancienne === s)); ecarts.nouvelles = ecarts.nouvelles.filter((s) => !renommees.has(s));
+  ecarts.disparues = ecarts.disparues.filter((s) => !anciennes.has(s)); ecarts.nouvelles = ecarts.nouvelles.filter((s) => !renommees.has(s));
 
   // 4. raisons à vérifier : une copie reste après toutes les annulations ; l'écriture du voisin existe, une seule fois
   const annulees = new Set([...retenues.keys(), ...changees.map((x) => x.source)]), restent = [...net.values()].filter((x) => !annulees.has(x.source)).map((x) => cleLignes(x.lignes));
@@ -239,7 +244,7 @@ function proposer(e, juger) {
     const a = net.get(s);
     if (r.code === 'double' && !restent.includes(cleLignes(a.lignes))) bloquer('double-non-vu', [s]);
     if (r.code === 'autre-exercice') {
-      const v = (e.voisins || []).filter((/** @type {any} */ x) => x.an === r.voisin.an), k = canon([r.voisin.an, r.voisin.source]), trouvees = v.length === 1 && v[0].etat === 'ouvert' && r.voisin.an !== an ? v[0].ecritures.filter((/** @type {any} */ x) => x.source === r.voisin.source) : [];
+      const v = (e.voisins || []).filter((/** @type {any} */ x) => x.an === r.voisin.an), k = canon([r.voisin.an, r.voisin.source]), trouvees = v.length === 1 && v[0].etat === 'ouvert' && r.voisin.an !== an ? v[0].ecritures.filter((/** @type {any} */ x) => x.source === r.voisin.source && String(x.date).startsWith(`${r.voisin.an}-`)) : [];
       if (pris.has(k) || trouvees.length !== 1 || cleLignes(trouvees[0].lignes) !== cleLignes(a.lignes)) bloquer('autre-exercice-non-vu', [s]);
       pris.add(k);
     }
