@@ -31,7 +31,7 @@ import { comparerFec, VERSION_FEC_COMPTES } from '../compta/preuves/fec-comptes.
 import { CONFIG_PLATEFORMES, JEUX_PLATEFORMES, VERSION_PLATEFORMES, ecrituresPlateformes, restesIntermediaires } from '../compta/preuves/journal-plateformes.js';
 import { CONFIG_GERANTS, JEUX_LUS_GERANTS, VERSION_JOURNAL_GERANTS, ecrituresGerants } from '../compta/preuves/journal-gerants.js';
 import { CONFIG_CONCIERGERIE, JEUX_CONCIERGERIE, VERSION_CONCIERGERIE, ecrituresConciergerie, piecesConciergerie } from '../compta/preuves/journal-conciergerie.js';
-import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
+import { CONFIG_AUTRE_PROFIL, VERSION_AUTRE_PROFIL, ecrituresAutreProfil, exportsAutresProfils, jeuxAutreProfil } from '../compta/preuves/journal-autre-profil.js';
 import { memeBien } from './_meme_bien.js';
 import { configTaxeTva, LECTEUR_TAXE } from './_compta_faits_taxe.js';
 import { casesDuJournal, VERSION_CASES_LMNP } from '../compta/preuves/cases-lmnp.js';
@@ -41,7 +41,9 @@ const req = createRequire(import.meta.url);
 const CLASSEMENT = req('../config/classement.json');
 const JOURNAL = req('../config/journal-entites.json').lmnp;
 const REGLES_CASES = req('../config/liasse_is.json').resultat;
-export const VERSION_BRANCHEMENT = 'journal-lmnp-base-13';
+/** jeux lus pour les plateformes : leurs lignes, les nuits, les versements reçus sur PayPal et la taxe de séjour */
+const JEUX_LUS_PLATEFORMES = [...JEUX_PLATEFORMES, 'nuits', 'paypal', 'taxe-tva'];
+export const VERSION_BRANCHEMENT = 'journal-lmnp-base-16';
 /** dépenses sans justificatif tranchées par l'utilisateur (lot SJ-1) : lues ici, jamais écrites */
 export const CLE_DECISIONS = (/** @type {number} */ an) => `sans-justificatif:${an}`;
 export const CLES = (/** @type {number} */ an) => [`base-journal-lmnp:${an}`, `base-fec-comptes:${an}`, `base-cases-lmnp:${an}`];
@@ -119,24 +121,25 @@ function lignesAvecPiece(jeu, verdicts) {
   return [...new Set([...jeu.lignes.filter((/** @type {any} */ x) => x && x.statut !== 'piece-attendue' && a(x)).map((/** @type {any} */ x) => String(x.id)), ...[...verdicts.parLigne].filter(([, vs]) => vs.some((/** @type {any} */ v) => v.verdict !== 'a-prouver' && a(v))).map(([k]) => String(k))])].sort();
 }
 
-/** jeux des plateformes et des nuits, et les faits de leurs lignes (montant de la ligne, taxe, dates) ; une lecture ratée lève
+/** jeux des plateformes, des nuits, PayPal et taxe, les faits de leurs lignes (montant de la ligne, taxe, dates) et tout l'export Airbnb du profil principal ; une lecture ratée lève
  * @param {any} faits @param {number} an */
 async function lirePlateformes(faits, an) {
-  const ids = [...JEUX_PLATEFORMES, 'nuits'], lus = await Promise.all(ids.map((id) => faits.jeuActif(id, an))), jeux = Object.fromEntries(ids.map((id, i) => [id, lus[i]]));
-  const cles = lus.slice(0, -1).flatMap((j) => (j && j.valeur && Array.isArray(j.valeur.lignes) ? j.valeur.lignes : [])).map((/** @type {any} */ l) => l && l.fait).filter((/** @type {any} */ k) => typeof k === 'string');
-  return { jeux, faits: cles.length ? await faits.lire(cles) : new Map(), cles: lus.map((j) => (j ? j.cle : null)) };
+  const ids = JEUX_LUS_PLATEFORMES, lus = await Promise.all(ids.map((id) => faits.jeuActif(id, an))), jeux = Object.fromEntries(ids.map((id, i) => [id, lus[i]]));
+  // export cumulé : le plus récent, premier de la liste (comme api/_compta_faits_taxe.js)
+  const doc = jeux.airbnb && jeux.airbnb.valeur && (jeux.airbnb.valeur.docs || [])[0], principal = doc && doc.doc ? await faits.faitsDuDoc('airbnb', doc.doc, { max: 50000 }) : [];
+  const deja = new Map(principal), cles = JEUX_PLATEFORMES.flatMap((id) => { const j = jeux[id]; return j && j.valeur && Array.isArray(j.valeur.lignes) ? j.valeur.lignes : []; }).map((/** @type {any} */ l) => l && l.fait).filter((/** @type {any} */ k) => typeof k === 'string');
+  const reste = cles.filter((k) => !deja.has(k)), autres = reste.length ? await faits.lire(reste) : new Map();
+  return { jeux, faits: new Map([...cles.filter((k) => deja.has(k)).map((k) => /** @type {[string, any]} */ ([k, deja.get(k)])), ...autres]), principal: principal.length ? principal : null, cles: lus.map((j) => (j ? j.cle : null)) };
 }
 
-/** jeu « taxe-tva », jeux qu'il a lus et faits des pièces des biens d'un autre profil (lot arles-brut-1), export Airbnb du profil principal ; une lecture ratée lève
+/** jeu « taxe-tva », jeux qu'il a lus, faits des pièces des biens d'un autre profil (lot arles-brut-1) et des récapitulatifs Booking de tous les biens ; une lecture ratée lève
  * @param {any} faits @param {number} an @param {any} config configTaxeTva() */
 async function lireAutreProfil(faits, an, config) {
-  const autres = config.taxe.autresProfils || [], ids = autres.length ? ['taxe-tva', 'nuits', 'airbnb', ...jeuxAutreProfil(config.taxe)] : [];
+  const autres = config.taxe.autresProfils || [], ids = autres.length ? ['taxe-tva', 'nuits', ...jeuxAutreProfil(config.taxe)] : ['taxe-tva'];
   const lus = await Promise.all(ids.map((id) => faits.jeuActif(id, an))), jeux = Object.fromEntries(ids.map((id, i) => [id, lus[i]])), v = jeux['taxe-tva'] && jeux['taxe-tva'].valeur;
-  const siennes = ((v && v.entrees && v.entrees.pieces) || []).filter((/** @type {any} */ p) => autres.some((/** @type {any} */ x) => memeBien(p.bien, x.bien) && ['versements-booking', x.releve].includes(p.sorte)));
+  const siennes = ((v && v.entrees && v.entrees.pieces) || []).filter((/** @type {any} */ p) => p.sorte === 'versements-booking' || autres.some((/** @type {any} */ x) => memeBien(p.bien, x.bien) && p.sorte === x.releve));
   const pieces = await Promise.all(siennes.map(async (/** @type {any} */ p) => ({ ...p, faits: p.doc ? await faits.faitsDuDoc(LECTEUR_TAXE.typeDe(p.sorte), p.doc, { max: 50000 }) : [] })));
-  // export cumulé : le plus récent, premier de la liste (comme api/_compta_faits_taxe.js)
-  const doc = siennes.length && jeux.airbnb && jeux.airbnb.valeur && (jeux.airbnb.valeur.docs || [])[0], principal = doc && doc.doc ? await faits.faitsDuDoc('airbnb', doc.doc, { max: 50000 }) : [];
-  return { ids, jeux, pieces, principal: principal.length ? principal : null, cles: lus.map((j) => (j ? j.cle : null)) };
+  return { ids, jeux, pieces, exports: exportsAutresProfils(an, autres, pieces), cles: lus.map((j) => (j ? j.cle : null)) };
 }
 
 /** champs d'une pièce qui décident du compte, et eux seuls (leur empreinte est dans « sources ») */
@@ -206,9 +209,10 @@ async function ranger(an, d) {
   const fin = finAnnee(liasse, an, biens, M.ecrituresFinAnnee, { pieces, biensConnus, comptesPieces: cfg.comptes_pieces, piecesReliees: reliees }), prets = pretsPourLiasse(an, liasse.jr);
   const recevoir = liasse.fr.ok && liasse.l.fin_lmnp ? liasse.l.fin_lmnp.sejours_a_recevoir : null;
   // séjours d'un bien à facture annuelle de conciergerie (lot arles-brut-1), avant les plateformes : ses séjours ne leur manquent plus
-  const aut = M.ecrituresAutreProfil({ an, comptes: cfg.intermediaires || {}, biensConnus, config: cfgTaxe, taxeTva: ap.jeux['taxe-tva'] || null, jeux: ap.jeux, pieces: ap.pieces, airbnbPrincipal: ap.principal, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir, od: fin.od, classement: jeu && jeu.lignes, piecesDebits: relues.debits });
+  const aut = M.ecrituresAutreProfil({ an, comptes: cfg.intermediaires || {}, biensConnus, config: cfgTaxe, taxeTva: ap.jeux['taxe-tva'] || null, jeux: ap.jeux, pieces: ap.pieces, airbnbPrincipal: pf.principal, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir, od: fin.od, classement: jeu && jeu.lignes, piecesDebits: relues.debits });
   const plat = M.ecrituresPlateformes({ an, comptes: cfg.intermediaires || {}, biensConnus, jeux: pf.jeux, nuits: pf.jeux.nuits, faits: pf.faits, liasseFraiche: liasse.fr.ok, sejoursARecevoir: recevoir,
-    od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits });
+    od: fin.od, classement: jeu && jeu.lignes, banque: lignes, piecesDebits: relues.debits, ouvertures: ouv.ouvertures, ecritsAilleurs: aut.ecrits,
+    airbnbPrincipal: pf.principal, airbnbAutres: ap.exports, paypal: pf.jeux.paypal, taxeTva: pf.jeux['taxe-tva'], versementsBooking: ap.pieces });
   // comptes rendus des gérants (lot A77j)
   const cles_gerants = jg.map((j) => (j ? j.cle : null)), ger = M.ecrituresGerants({ an, comptes: cfg.intermediaires || {}, exploitant: cfg.exploitant, biensConnus, biensQuotePart: biens, jeux: Object.fromEntries(JEUX_LUS_GERANTS.map((id, i) => [id, jg[i]])), od: fin.od, classement: jeu && jeu.lignes, banque: lignes, lignesAvecPiece: lignesAvecPiece(jeu, verdicts), ouvertures: ouv.ouvertures });
   // factures mensuelles de la conciergerie (lot A77L)
@@ -237,7 +241,7 @@ async function ranger(an, d) {
 
   /** mêmes jeux et même liasse qu'au calcul */
   async function plateformesInchangees() {
-    const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_PLATEFORMES, 'nuits', ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids].map((id) => faits.jeuActif(id, an))]);
+    const [l, ...js] = await Promise.all([depot.etatLire(`base-liasse:${an}`), ...[...JEUX_LUS_PLATEFORMES, ...JEUX_LUS_GERANTS, ...JEUX_CONCIERGERIE, ...ap.ids].map((id) => faits.jeuActif(id, an))]);
     return canon([l ? l.maj ?? null : null, js.map((j) => (j ? j.cle : null))]) === canon([liasse.l ? liasse.l.maj ?? null : null, [...pf.cles, ...cles_gerants, ...cles_conciergerie, ...ap.cles]]);
   }
 

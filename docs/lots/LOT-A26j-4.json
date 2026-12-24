@@ -1,0 +1,185 @@
+{
+ "lot": "A26j-4",
+ "objet": "Lignes du gérant à récapitulatif prouvées quand le mois est payé en banque",
+ "auteur": "fil « Finir déficits, statut et 2031 LMNP »",
+ "relecteur": "agent indépendant a55a8a2b41dcf0c3e",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "ca25459c0b65e6fa8901599eeeb4b93ddfae1dcc",
+ "relu": "379b4bb2ec78a44b6fd230d7b9813284701814d2",
+ "rapport": "docs/lots/LOT-A26j-4-relecture.md",
+ "rapport_sha256": "8edef45b9f9ea6c9b6d228bbd9b4721fb1fb2765dca8817528bcfcf5df941d4b",
+ "regles_comptables": [
+  "lmnp-gerant-brut"
+ ],
+ "fin": {
+  "points": [
+   {
+    "demande": "Les cases LMNP doivent se lire sur le journal de l'appli, et un montant sans papier reste « à prouver », hors du total juste. Quatrième morceau : loyers, honoraires et assurances des comptes rendus du gérant qui envoie chaque mois un récapitulatif de ses virements, quand le mois est vraiment versé en banque.",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « mois payés : loyer, honoraires, TVA et assurance reliés, sans raison ; décembre aussi ; janvier soldé par un virement de l'an d'avant » ; vrai code essayé sur les vraies données (docs/essais/LOT-A26j-4.json) : 12 mois sur 12, 48 lignes reliées"
+   },
+   {
+    "demande": "Consigne 22 : la même règle pour le gérant à un seul lot (plusieurs virements par mois, argent retenu) a été refusée deux fois avant code : mise de côté. Ses lignes restent « à prouver », texte et statut inchangés.",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js inchangé et vert ; le gérant à un seul lot est noté mis de côté dans docs/PLAN-RECONSTRUCTION.md"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Solde du mois versé dans le virement du mois, rapproché au centime du récapitulatif et d'un seul crédit de banque ; solde du mois d'avant soldé par un virement imprimé dans ce mois",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « mois payés : loyer, honoraires, TVA et assurance reliés, sans raison ; décembre aussi ; janvier soldé par un virement de l'an d'avant »"
+   },
+   {
+    "cas": "Mois au récapitulatif refusé, au lot inconnu, au virement introuvable, en double, pas classé avec certitude ou à un autre montant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « récapitulatif refusé, lot inconnu, virement en double, pas sûr, à un autre montant : ce mois seul à prouver »"
+   },
+   {
+    "cas": "Virement du gérant en banque sans récapitulatif",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « virement du gérant classé, hors de toute fenêtre d'un mois refusé : aucun mois »"
+   },
+   {
+    "cas": "Virement rendu : débit de la banque au nom du gérant, à n'importe quelle date de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « virement rendu ou acompte du propriétaire : tout débit au nom du gérant, à toute date, même hors de ses règles : aucun mois »"
+   },
+   {
+    "cas": "Débit du même montant qu'un virement du gérant, après lui et dans les jours de la configuration, sans nom du gérant (« rejet », « retour virement »)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « débit du même montant après le virement, sans nom du gérant : ce mois ; avant, trop tard, ou autre montant : rien »"
+   },
+   {
+    "cas": "Ligne de banque dont le libellé nomme le gérant, mais classée ailleurs ou pas classée",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « ligne au nom du gérant classée ailleurs ou pas classée : aucun mois ; virement de janvier suivant : normal »"
+   },
+   {
+    "cas": "Solde du mois nul ou débiteur, compensé avec un autre lot",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « solde nul ou débiteur, compensé avec un autre lot : ce mois »"
+   },
+   {
+    "cas": "Solde d'avant pas soldé par un virement imprimé dans le mois, solde imprimé qui ne tombe pas juste, chaîne rompue avec le mois suivant, ligne de compte inconnue",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « solde d'avant versé en partie, solde faux, chaîne rompue, ligne de compte inconnue : le mois en cause »"
+   },
+   {
+    "cas": "Jeu avec un document ou un solde à prouver, un compte rendu absent, un montant hors section, sans sens ou hors colonne",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « jeu à prouver, montants hors section, sans sens ou hors colonne, compte rendu absent : aucun mois »"
+   },
+   {
+    "cas": "Décembre versé en décembre, compte rendu suivant pas encore reçu",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « mois payés : loyer, honoraires, TVA et assurance reliés, sans raison ; décembre aussi ; janvier soldé par un virement de l'an d'avant »"
+   },
+   {
+    "cas": "Décembre versé en janvier suivant ; virement de décembre rendu en janvier (banque de l'exercice seule lue)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « récapitulatif refusé, lot inconnu, virement en double, pas sûr, à un autre montant : ce mois seul à prouver »"
+   },
+   {
+    "cas": "Janvier : le solde de l'année d'avant est soldé par un virement imprimé daté de décembre, hors de la banque lue",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « mois payés : loyer, honoraires, TVA et assurance reliés, sans raison ; décembre aussi ; janvier soldé par un virement de l'an d'avant »"
+   },
+   {
+    "cas": "Loyer « pour mémoire » d'une autre année ou d'un autre mois que le compte rendu (arriéré, avance), mois non lu, ou révision, régularisation, taxe sans mois dans une liste où aucun loyer du mois n'est imprimé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « loyer d'un autre mois, sans mois, régularisation ou taxe comprise : loyer, honoraires, TVA et assurance de ce mois à prouver »"
+   },
+   {
+    "cas": "Régularisation de charges, ou taxe d'ordures ménagères (rappel d'une autre année possible), comprise dans un total de loyer",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « loyer d'un autre mois, sans mois, régularisation ou taxe comprise : loyer, honoraires, TVA et assurance de ce mois à prouver »"
+   },
+   {
+    "cas": "Loyer ou honoraires au sens inverse (annulation, remise), dans un mois payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « sens inverse : loyer rendu, honoraires remis, assurance au crédit : à prouver, les autres lignes du mois reliées »"
+   },
+   {
+    "cas": "Honoraires ou assurance dont le libellé imprime une autre année que l'exercice (une base de calcul dont les premiers chiffres ressemblent à une année n'en est pas une) ; TVA de ces honoraires",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « honoraires d'une autre année, à deux chiffres, ou sans année sûre : à prouver avec leur TVA ; une base qui ressemble à une année n'en est pas une »"
+   },
+   {
+    "cas": "Honoraires d'un mois dont le loyer n'est pas prouvé (arriéré, non lu)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « loyer d'un autre mois, sans mois, régularisation ou taxe comprise : loyer, honoraires, TVA et assurance de ce mois à prouver »"
+   },
+   {
+    "cas": "Appel de copropriété, frais de déclaration de revenus fonciers, bien à part privée, dans un mois payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « copropriété et déclaration de revenus fonciers : réserve propre gardée ; ligne écartée : les autres reliées » ; part privée essayée hors dépôt"
+   },
+   {
+    "cas": "Ligne écartée (achat, travaux, nature à lire) dans un mois payé",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « copropriété et déclaration de revenus fonciers : réserve propre gardée ; ligne écartée : les autres reliées »"
+   },
+   {
+    "cas": "Gérant à un seul lot, sans récapitulatif",
+    "fait": true,
+    "preuve": "tests/compta-lotA77j.test.js, inchangé et vert : statut et raison d'avant"
+   },
+   {
+    "cas": "Statut du compte 467 du gérant",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « part des autres lots : reste à prouver ; autre lot débiteur : mois relié »"
+   },
+   {
+    "cas": "Part des autres lots, plateformes, conciergerie ; montants, nombre d'écritures, soldes attendus",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « solde du 467, montants et nombre d'écritures inchangés par le statut ; banque dans un autre ordre : même résultat »"
+   },
+   {
+    "cas": "Même entrée, lignes de banque dans un autre ordre",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « solde du 467, montants et nombre d'écritures inchangés par le statut ; banque dans un autre ordre : même résultat »"
+   },
+   {
+    "cas": "Assurance d'un mois dont le loyer n'est pas prouvé (arriéré, avance, mois non lu)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « loyer d'un autre mois, sans mois, régularisation ou taxe comprise : loyer, honoraires, TVA et assurance de ce mois à prouver »"
+   },
+   {
+    "cas": "Assurance au crédit : indemnité de loyers impayés ou remboursement",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « sens inverse : loyer rendu, honoraires remis, assurance au crédit : à prouver, les autres lignes du mois reliées »"
+   },
+   {
+    "cas": "Honoraires dont le libellé porte une année à deux chiffres",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « honoraires d'une autre année, à deux chiffres, ou sans année sûre : à prouver avec leur TVA ; une base qui ressemble à une année n'en est pas une »"
+   },
+   {
+    "cas": "Autre lot débiteur retenu sur le virement, lot meublé positif",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « part des autres lots : reste à prouver ; autre lot débiteur : mois relié »"
+   },
+   {
+    "cas": "Acompte du propriétaire versé au gérant (débit)",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « virement rendu ou acompte du propriétaire : tout débit au nom du gérant, à toute date, même hors de ses règles : aucun mois »"
+   },
+   {
+    "cas": "Solde de décembre d'avant viré en janvier, sans récapitulatif de l'exercice",
+    "fait": true,
+    "preuve": "tests/compta-lotA26j4.test.js, test « virement du gérant classé, hors de toute fenêtre d'un mois refusé : aucun mois »"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/compta-lotA26j4.test.js, test « jeu à prouver, montants hors section, sans sens ou hors colonne, compte rendu absent : aucun mois »",
+   "service_sature": "tests/compta-lot-arles-brut-1.test.js, test « robot : liasse absente = familles refusées et dites ; jeu changé pendant le passage ou base muette : rien d'écrit »",
+   "donnee_absente": "tests/compta-lotA26j4.test.js, test « récapitulatif du mois ou de l'année absent : à prouver, jamais supposé payé » ; tests/compta-lotA26j4.test.js, test « ligne de banque du virement absente de la banque lue : ce mois »"
+  },
+  "tests": "64 essais ciblés, 0 échec ; première version du code écrite avant les essais (écart à la méthode), essais ensuite lancés sur l'ancien code : 17 échecs sur 18 ; suite complète avant l'envoi : 0 échec exigé",
+  "retour_arriere": "git revert du lot : le journal est refait au passage suivant, aucune donnée perdue",
+  "controle_en_ligne": "Après le retour de l'appli et un Classement : gérant à récapitulatif, 48 lignes prouvées (12 mois), 7 à prouver (copropriété, déclaration) ; gérant à un seul lot tout à prouver ; soldes et liasse inchangés"
+ }
+}
