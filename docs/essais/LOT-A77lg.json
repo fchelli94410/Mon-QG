@@ -1,0 +1,121 @@
+{
+ "lot": "A77lg",
+ "code": "661c23c52fabb5a4221cf48f981d7fb0ba4f3fcd",
+ "cas": [
+  {
+   "cas": "Versement d'un seul séjour payé par un seul crédit de banque",
+   "conforme": true,
+   "resultat": "Essai « un séjour, un crédit » réussi : les deux lignes du 467 dans un groupe, somme nulle, une lettre provisoire, sans date"
+  },
+  {
+   "cas": "Versement de plusieurs séjours, un seul crédit",
+   "conforme": true,
+   "resultat": "Essai « plusieurs séjours, un seul crédit » réussi : un seul groupe avec toutes ses lignes"
+  },
+  {
+   "cas": "Deux versements du même montant dans les mêmes jours, deux crédits",
+   "conforme": true,
+   "resultat": "Essai « deux versements du même montant dans les mêmes jours » réussi : un seul groupe de tous ces versements et crédits : aucun appariement deviné"
+  },
+  {
+   "cas": "Versement reçu sur PayPal, écrit contre le compte de l'exploitant",
+   "conforme": true,
+   "resultat": "Essai « versement reçu sur PayPal » réussi : groupe avec l'écriture PayPal ; jamais avec un crédit de banque"
+  },
+  {
+   "cas": "Versement dont une ligne est écartée du journal (régularisation d'un séjour d'un exercice d'avant)",
+   "conforme": true,
+   "resultat": "Essai « ligne du versement écartée du journal » réussi : pas de lettre, même si le crédit existe ; raison « ligne du versement absente du journal »"
+  },
+  {
+   "cas": "Versement qui contient un séjour d'un autre profil Airbnb, écrit sous une autre source",
+   "conforme": true,
+   "resultat": "Essai « séjour d'un autre profil » réussi : ligne retrouvée par la clé du fait ; même compte exigé"
+  },
+  {
+   "cas": "Crédits de vérification d'un centime, sans versement",
+   "conforme": true,
+   "resultat": "Essai « crédits d'un centime sans versement et à-nouveau » réussi : sans lettre, comptés et sommés"
+  },
+  {
+   "cas": "Versement non reçu au 31/12, crédit de janvier",
+   "conforme": true,
+   "resultat": "Essai « versement de fin décembre crédité en janvier » réussi : sans lettre dans l'exercice"
+  },
+  {
+   "cas": "Somme nulle par hasard : deux lignes sans lien de même montant",
+   "conforme": true,
+   "resultat": "Essai « même montant sans lien imprimé » réussi : jamais lettrées ensemble : seul le versement imprimé relie"
+  },
+  {
+   "cas": "Somme du groupe différente de zéro (crédit scindé en parts, net du séjour différent)",
+   "conforme": true,
+   "resultat": "Essai « somme différente de zéro au journal » réussi : pas de lettre, raison dite"
+  },
+  {
+   "cas": "Rapprochement ambigu, crédit peut-être rejeté, versement illisible ou différent de ses lignes",
+   "conforme": true,
+   "resultat": "Essai « paiement ambigu, rejeté, versement illisible » réussi : pas de lettre, raison de la règle de paiement"
+  },
+  {
+   "cas": "Ligne présente dans deux groupes, ou source présente deux fois au journal",
+   "conforme": true,
+   "resultat": "Essai « ligne prise par deux groupes » réussi : aucun des groupes concernés n'est lettré ; une ligne n'a jamais deux lettres"
+  },
+  {
+   "cas": "Crédit Abritel d'un autre bien, ou sans bien lu",
+   "conforme": true,
+   "resultat": "Essai « Abritel : crédit de son bien = lettre » réussi : autre bien : jamais dans le groupe ; sans bien : pas de lettre, le paiement n'est pas prouvé par la règle en vigueur"
+  },
+  {
+   "cas": "Plus de groupes que de lettres à deux caractères",
+   "conforme": true,
+   "resultat": "Essai « lettres : AA à ZZ » réussi : la suite continue à trois caractères, sans doublon"
+  },
+  {
+   "cas": "Même entrée dans un autre ordre ; autre exercice ; autre personne",
+   "conforme": true,
+   "resultat": "Essai « autre ordre, autres clés d'export (et : autre exercice, autre personne) » réussi : mêmes groupes et mêmes lettres ; année et comptes viennent de l'entrée"
+  },
+  {
+   "cas": "Banque incomplète ou non contrôlée, export absent, illisible ou d'une autre version, autre profil déclaré et non lu",
+   "conforme": true,
+   "resultat": "Essai « banque incomplète, export absent » réussi : aucun groupe pour cette plateforme, raison dite ; jamais un groupe sur une partie des données"
+  },
+  {
+   "cas": "Deuxième passage, mêmes données",
+   "conforme": true,
+   "resultat": "Essai « A77lg (compta-lotA77d) : deuxième passage, rien réécrit » réussi : même résultat ; rien n'est réécrit en base"
+  },
+  {
+   "cas": "Nouvel export aux mêmes lignes (autres clés)",
+   "conforme": true,
+   "resultat": "Essai « autre ordre, autres clés d'export, deuxième passage » réussi : mêmes groupes et mêmes lettres provisoires ; sources mises à jour"
+  },
+  {
+   "cas": "Lecteur qui prendrait ces lettres pour définitives",
+   "conforme": true,
+   "resultat": "Essai « un séjour, un crédit (provisoire, sans date) ; chaîne réelle (aucune lettre dans les lignes du journal) » réussi : le résultat porte « provisoire » et aucune date ; les lignes du journal ne portent aucune lettre, le contrôle de forme du FEC est inchangé"
+  },
+  {
+   "cas": "Export Abritel avec une ligne « à prouver » (séjour pas encore payé, propriété inconnue, brut moins déductions différent du paiement)",
+   "conforme": true,
+   "resultat": "Essai « Abritel : une seule ligne à prouver dans le jeu » réussi : aucune lettre Abritel, raison dite, même si un crédit a le montant exact des lignes lues"
+  },
+  {
+   "cas": "Personne sans cette plateforme",
+   "conforme": true,
+   "resultat": "Essai « personne sans plateforme » réussi : aucun groupe, aucune réserve"
+  },
+  {
+   "cas": "Écritures, soldes, statuts et réponse publique du robot",
+   "conforme": true,
+   "resultat": "Essai « A77lg (compta-lotA77d) : réponse et écritures inchangées ; chaîne réelle » réussi : inchangés ; ni montant ni nom de plus dans la réponse"
+  },
+  {
+   "cas": "Booking, gérants, conciergerie",
+   "conforme": true,
+   "resultat": "Essai « personne sans plateforme ; Booking, gérants, conciergerie » réussi : pas lettrés ici : dit « pas encore lettré », jamais une lettre"
+  }
+ ]
+}
