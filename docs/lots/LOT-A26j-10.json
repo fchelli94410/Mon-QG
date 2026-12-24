@@ -14,7 +14,7 @@
  "relu": "119205aa3438ace327dd9f8f9205079f55edf9ef",
  "rapport": "docs/lots/LOT-A26j-10-relecture.md",
  "rapport_sha256": "5cc094c3d5f838c6aa22f6752ffd584a96006aa5e5616c91f3c1c701d864df7f",
- "regles_comptables": "aucune règle nouvelle : des réserves déjà écrites et relues sont de nouveau dites ; aucun montant, compte ni nombre d'écritures ne change",
+ "regles_comptables": "aucune : pas de règle nouvelle, des réserves déjà écrites et relues sont de nouveau dites ; aucun montant, compte ni nombre d'écritures ne change",
  "fin": {
   "points": [
    {
