@@ -249,8 +249,10 @@ async function repondre(req, res) {
       if (u.get('document') && (!dc || dc.compte !== String(u.get('compte') || ''))) return send(res, 400, { ok: false, erreur: 'document non suivi' });
       // lot FCI-31c-2a : dossier « {an} » = exercice demandé (&an=AAAA obligatoire), sous-dossiers d'un niveau si l'entrée le dit
       const anPdf = Number(u.get('an'));
-      if (dc && /\{an\}/.test(String(dc.dossier || '')) && !(Number.isInteger(anPdf) && anPdf >= 2000)) return send(res, 400, { ok: false, erreur: 'année illisible' });
-      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, dc && md ? md.dossierEntree(dc, anPdf) : null, !!(dc && dc.sousDossiers), lien); // lot Chelsy-35 : copie d'un relevé
+      if (dc && md && md.dossierParAn(dc) && !(Number.isInteger(anPdf) && anPdf >= 2000)) return send(res, 400, { ok: false, erreur: 'année illisible' });
+      const propres = dc && md ? md.dossiersEntree(dc, anPdf) : null;
+      if (propres === false) return send(res, 400, { ok: false, erreur: 'réglage illisible : dossiers' });
+      const p = await j.telechargerReleve(at, String(u.get('compte') || ''), String(u.get('id') || ''), u.get('copie') === '1', dc ? dc.motif : null, propres, false, lien); // lot Chelsy-35 : copie d'un relevé
       if (lien) return parLien(p);
       return send(res, 200, { ok: true, nom: p.nom, fichier: p.fichier, empreinte: p.empreinte, pdf: p.octets.toString('base64') });
     }
