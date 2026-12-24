@@ -1,0 +1,104 @@
+{
+  "lot": "cadence-coupure",
+  "demande": [
+    "Pendant que Vercel est coupé (réponse 402), une publication toutes les 30 minutes au plus, jour et nuit, au lieu d'une par heure et une toutes les deux heures la nuit (rythme choisi au début de l'attente de chaque passage)",
+    "Dès que Vercel répond de nouveau, le rythme d'avant revient tout seul",
+    "Rien ne coûte, aucun test ni aucune relecture n'est sauté"
+  ],
+  "existant": "scripts/cadence.mjs : borner() est le seul endroit qui fixe l'heure de départ (cherché dans scripts, .github, tests). Raison d'origine (docs/lancements/LOT-vercel-cadence.json, 22/12) : Vercel facturait chaque construction, 100 constructions en 21 h 30. Depuis le 22/12 au soir Vercel est gratuit ; il est coupé depuis le 23/12 vers 23 h 30 (402 DEPLOYMENT_DISABLED). Limite gratuite lue sur vercel.com/docs/limits : 100 déploiements par jour pour le compte ; un envoi sur main en crée deux (mon-qg, et product-builder annulé, compté aussi), donc 48 envois de code par jour en font 96. Dépôt public : minutes GitHub gratuites. Render : mise à jour à la main seulement, aucune construction. Supabase : la construction ne lit que les réglages privés.",
+  "preuve_de_fin": "Tests écrits avant le code dans tests/cadence.test.js. En ligne : le journal d'un passage dit « Vercel est coupé » et l'heure de départ, 30 min après le dernier envoi ; liste des envois sur main à l'appui.",
+  "cas_reels": [
+    {
+      "cas": "Vercel coupé (402), dernier envoi il y a 20 min, le jour",
+      "attendu": "Part dans 10 min",
+      "piege": false
+    },
+    {
+      "cas": "Vercel coupé (402), dernier envoi à 23 h 30, lot prêt à 23 h 45",
+      "attendu": "Part à 0 h 00 : pas de règle de nuit pendant la coupure",
+      "piege": false
+    },
+    {
+      "cas": "Vercel coupé, dernier envoi il y a plus de 30 min",
+      "attendu": "Part tout de suite",
+      "piege": false
+    },
+    {
+      "cas": "Vercel répond 200",
+      "attendu": "Rythme d'avant : une heure le jour, deux la nuit",
+      "piege": false
+    },
+    {
+      "cas": "Vercel répond une autre erreur (500, 503, 403, 404 ou 429)",
+      "attendu": "Rythme d'avant : seule la réponse 402 vaut coupure",
+      "piege": true
+    },
+    {
+      "cas": "Vercel coupé et dernière construction refusée, une fois ou plusieurs",
+      "attendu": "Aucun départ anticipé : 30 min au plus après le dernier envoi, sinon chaque refus ferait repartir un lot",
+      "piege": true
+    },
+    {
+      "cas": "Vercel coupé, des lots plus récents arrivent pendant les 30 min",
+      "attendu": "Le plus récent est testé en entier 13 min avant l'heure, une seule fois, puis part ; ses tests ratés = le lot déjà testé part",
+      "piege": true
+    },
+    {
+      "cas": "Vercel coupé, documents seulement, ou ligne « Urgence »",
+      "attendu": "Part sans attendre, comme avant ; documents après une construction refusée : comme un lot ordinaire, 30 min au plus",
+      "piege": false
+    },
+    {
+      "cas": "Vercel revient, ou se coupe, pendant l'attente d'un lot",
+      "attendu": "Ce lot garde son heure ; le rythme change au passage suivant",
+      "piege": true
+    },
+    {
+      "cas": "Vercel coupé, un envoi de documents il y a 5 min, le dernier envoi de code il y a 25 min",
+      "attendu": "Part dans 5 min : seul un envoi qui fait construire compte",
+      "piege": true
+    },
+    {
+      "cas": "Passage déjà en attente quand ce lot arrive en ligne",
+      "attendu": "Il garde l'ancien code et son heure ; les 30 min valent dès le passage suivant",
+      "piege": true
+    },
+    {
+      "cas": "Journal d'un lot qui attend pendant la coupure",
+      "attendu": "Dit que Vercel est coupé, une publication par demi-heure, l'heure de départ et la ligne « Urgence »",
+      "piege": false
+    }
+  ],
+  "pannes": {
+    "reponse_illisible": "Seul le code de réponse compte ; tout autre code que 402 = rythme d'avant",
+    "service_sature": "Vercel muet ou trop lent (10 s) : rythme d'avant, jamais plus rapide par erreur",
+    "donnee_absente": "Heure du dernier envoi illisible : date du dernier commit de main, 30 min au plus après ; date dans le futur : 30 min au plus"
+  },
+  "avis_avant_code": {
+    "relecteur": "agents indépendants a38452e8dfc548058, a4d03d350663c10ac puis af8df0dbf2416b66b (sonnet)",
+    "verdict": "pro",
+    "avis": "1er avis « non » : cinq ajouts demandés (100 déploiements, coupure pendant l'attente, refus, passage déjà en attente, envoi qui compte). 2e « non » : ajouts pas encore écrits dans la fiche, et documents après un refus. 3e avis « pro » : tout est écrit, attendus justes ; à revérifier dans le code : le 402 avant tout départ anticipé sur refus."
+  },
+  "controles": {
+    "etapes_avant": {
+      "ok": true,
+      "preuve": "Lots vercel-cadence et vercel-nuit en ligne depuis le 22/12"
+    },
+    "fichiers_libres": {
+      "ok": true,
+      "preuve": "scripts/cadence.mjs et son test sont de ce fil ; origin/recette ne les change pas"
+    },
+    "donnees_acces": {
+      "ok": true,
+      "preuve": "Le robot GitHub joint déjà mon-qg.vercel.app (surveillance.yml) ; aucune clé"
+    },
+    "risques": {
+      "ok": true,
+      "preuve": "Au plus 48 envois de code par jour, 96 déploiements sous la limite de 100. Documents et urgences partent sans attendre, comme avant, et peuvent faire dépasser 100 : Vercel refuse alors les suivants pour la journée, sans frais, main est déjà à jour. Une seule lecture de plus par passage ; limite de temps du robot inchangée car l'attente raccourcit"
+    },
+    "retour_arriere": {
+      "ok": true,
+      "preuve": "Automatique dès que Vercel répond ; sinon git revert du lot"
+    }
+  }
+}
