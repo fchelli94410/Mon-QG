@@ -1,0 +1,61 @@
+{
+ "lot": "FCI-71j",
+ "code": "854638dc318c1d93e1351d824eaf721d1669484d",
+ "cas": [
+  {
+   "cas": "FCI, banque reprise du grand livre du cabinet (banque-cabinet-<date>, 5 jours, 11 lignes ; compte bancaire fermé, non suivi par l'appli ; relevé de janvier rangé comme document, février à avril absents).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025) + chemin du code : FCI banque-cabinet 5 jours, 11 lignes → pieceManque releve-non-relie, papier « relevé du compte de banque du journal <code> couvrant le <date> : ligne non reliée à un relevé lu (compte non suivi) », sans numéro de compte ni montant ; liste de la forme = pieces_a_relier ; tests/fci-b3-348.test.js 71j-4. Recherche par programme du relevé rangé non faite (fiche de fin : fait false partiel)"
+  },
+  {
+   "cas": "FCI, écritures d'inventaire de l'appli (inv-…, journal OD, 2 écritures, 12 lignes) : ICNE (arrêté imprimé contrôlé au 31/12 en amont, non porté par l'écriture) et intérêts des conventions (rapport rangé).",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025) + chemin du code : FCI inv- 2 écritures, 12 lignes, journal OD → natures_pieces « interne » de l'entrée FCI ; dit date-piece-interne ; AC ou titres- ou Chelsy : non ; tests/compta-fec-forme.test.js 71j-3"
+  },
+  {
+   "cas": "Chelsy, don (don-<id>, 1 écriture, 2 lignes) : reçu = fiche remplie par IA, statut à prouver.",
+   "conforme": true,
+   "resultat": "Base réelle lue (jeux journal-fci et journal-chelsy 2025) + chemin du code : Chelsy don, 2 lignes, fiche IA → pieceManque lecture-ia « reçu fiscal du don (fiche remplie par IA, non relue par programme) » ; tests/chelsy-c1-journal.test.js 71j-6"
+  },
+  {
+   "cas": "408 ou facture non parvenue venus des fiches IA (pas de jeu fac).",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-journal.test.js 71j-6 et tests/detail-408-ouverture.test.js 71j-5 : fnp et 408 venus des fiches IA → lecture-ia, texte fixe sans identifiant de fiche, aucune date"
+  },
+  {
+   "cas": "408 du bloc « if (ouvert) » (ouverture rangée, 2026 et après) et écriture fac-<n°> : aucune en 2025.",
+   "conforme": true,
+   "resultat": "tests/detail-408-ouverture.test.js 71j-5 (408 ouvert, facture lue = date de pièce) et tests/chelsy-c1-journal.test.js 71j-6 (fac-<n°> daté de sa facture) ; aucune de ces écritures en 2025 (base relue)"
+  },
+  {
+   "cas": "Écriture d'une famille sans pieceManque ni date (lot futur).",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js 71j-3 : sans pieceManque ni date = date-piece-non-rangee, pas de pieces_a_relier"
+  },
+  {
+   "cas": "pieceManque mal formé (cas inconnu, papier vide).",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js 71j-2 : cas inconnu, papier en espaces, texte, tableau = date-piece-non-rangee + alerte piece-manque-illisible"
+  },
+  {
+   "cas": "Location meublée : journal.js et forme-fec.js communs.",
+   "conforme": true,
+   "resultat": "Empreinte avant (7984f2c5) et après : cfgFormeLmnp(2025) 58262f39f8e36252 = 58262f39f8e36252, config.lmnp 615ba2ea214369da = 615ba2ea214369da ; journal.js recopie pieceManque seulement s'il est rempli (tests/fci-b3-348.test.js 71j-4, aucune clé ajoutée aux autres écritures) ; forme sans pieces_a_relier si aucun pieceManque (71j-3) ; forme-fec-8 = version seule"
+  },
+  {
+   "cas": "Dépôt public : forme.manques rangée en base.",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js 71j-1 : pieces_a_relier = { journal, num, cas, papier } exactement ; en-tête d'api/_compta_fec_forme.js mis à jour ; données inventées"
+  },
+  {
+   "cas": "Numéro de facture porté deux fois parmi les factures lues (fac-<n°>, 408 ouvert).",
+   "conforme": true,
+   "resultat": "tests/chelsy-c1-journal.test.js 71j-6 : fac-<n°> en double = aucune date ; 408 ouvert : identifiant porté deux fois = aucune date (journal-entite.js, filtre sur n1)"
+  },
+  {
+   "cas": "Écriture qui porte à la fois une date lue et pieceManque ; pieceManque sur une écriture de banque ou d'à-nouveau.",
+   "conforme": true,
+   "resultat": "tests/compta-fec-forme.test.js 71j-2 : date lue + pieceManque = date gagne, alerte piece-manque-et-date ; écriture de banque : ignoré"
+  }
+ ]
+}
