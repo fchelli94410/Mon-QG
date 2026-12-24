@@ -1,0 +1,76 @@
+{
+ "lot": "piece-verifiee-2",
+ "code": "8d75b881f43f1af5f94b93f90104afc401b2c055",
+ "cas": [
+  {
+   "cas": "Pièce au texte natif, montant vérifié (montant_verifie vrai) à chacun des endroits branchés",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « chaque endroit branché » : 20 endroits, 49 combinaisons des deux champs, même réponse"
+  },
+  {
+   "cas": "Pièce lue par OCR (montant_verifie faux, montant_ocr vrai), par le lecteur 1, par le lecteur 2 ou après la réponse de l'utilisateur",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « chaque endroit branché » : non vérifiée, lue par OCR, même réponse"
+  },
+  {
+   "cas": "Pièce dont montant_verifie ET montant_ocr sont vrais",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « les trois règles » : vérifiée et OCR ne vont jamais ensemble"
+  },
+  {
+   "cas": "Champs absents, null, ou d'un autre type (« true » en texte, 1, 0)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « les trois règles » : absent, null, « true », 1 et 0 : non vérifiée"
+  },
+  {
+   "cas": "Pièce null ou absente dans une liste",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « les trois règles » : objet absent = erreur, comme avant ; les tests « absent d'abord » de liasse.js et compte-piece.js sont gardés et essayés"
+  },
+  {
+   "cas": "Endroits qui ajoutent une condition (dépense unique du groupe, pièce payée, montant entier, empreinte présente, déjà reliée à un élément)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « chaque endroit branché » : montant, empreinte, rang, groupe, paiement, élément voisin croisés avec les 49 combinaisons ; les deux réponses vues à chaque endroit"
+  },
+  {
+   "cas": "Verdict « reliée » sans contrôle du montant (montant_ocr absent) et verdict lu par OCR",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « deux raisons distinctes d'un verdict » : contrôle absent jugé avant l'OCR"
+  },
+  {
+   "cas": "Verdict fait de plusieurs pièces dont une seule est lue par OCR",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « chaque endroit branché », verdicts.js : une seule pièce non vérifiée suffit"
+  },
+  {
+   "cas": "Objet qui n'est pas une pièce mais porte montant_verifie (revenu, ligne de banque, case de liasse, solde de relevé)",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, liste EXCEPTIONS : chaque écriture ou lecture gardée porte sa raison et son nombre"
+  },
+  {
+   "cas": "Ligne de l'écran des pièces (champ montant_verifie recopié brut)",
+   "conforme": true,
+   "resultat": "api/_compta_base.js n'est pas touché par le lot ; sa copie brute est dans la liste des exceptions"
+  },
+  {
+   "cas": "Test de journal-lmnp.js sur le montant du verdict",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, liste EXCEPTIONS : journal-lmnp.js, marqué « à brancher » ; si la ligne change, l'essai échoue"
+  },
+  {
+   "cas": "Nouvelle lecture directe d'un des deux champs ajoutée plus tard dans compta/, api/, pc/ ou scripts/, y compris par crochets, chaînage « ?. » ou déstructuration",
+   "conforme": true,
+   "resultat": "tests/compta-lot-piece-verifiee-2.test.js, « l'essai anti-copie voit une lecture par point, crochets, chaînage ou déstructuration, et une exception disparue »"
+  },
+  {
+   "cas": "Modules branchés, avec les appels de tous les essais existants, puis les mêmes appels avec les deux champs changés dans leurs pièces",
+   "conforme": true,
+   "resultat": "Hors dépôt, deux copies du code (avant, après), 133 fichiers d'essais : environ cent mille appels réels aux modules branchés et environ deux cent cinquante mille appels rejoués avec les deux champs changés dans les pièces et les verdicts, mêmes sorties et mêmes erreurs, 0 différence. Chaque endroit branché est vu dans les deux sens, sauf un de _compta_scans.js, vu dans un seul (l'essai par endroit couvre les deux) ; une erreur mise exprès à chacun des 20 endroits est vue par la comparaison"
+  },
+  {
+   "cas": "Données LMNP 2025 en ligne, avant et après un passage du robot",
+   "conforme": false,
+   "resultat": "Pas encore vérifiable : se contrôle après la mise en ligne, par empreinte des résultats rangés avant et après un passage"
+  }
+ ]
+}
