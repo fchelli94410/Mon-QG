@@ -1,6 +1,6 @@
 {
  "lot": "ouverture-societes-1",
- "code": "d26a60387fea113d35d80f5cea203689e8fb02ab",
+ "code": "dcec4d08d2dbd851b38f70fe8bb5d56091a7f28a",
  "cas": [
   {
    "cas": "Société sans FEC de l'an dernier, ouverture rangée et égale à la plaquette",
@@ -40,7 +40,7 @@
   {
    "cas": "Dette d'ouverture (401) payée en banque dans l'exercice",
    "conforme": true,
-   "resultat": "tests/ouverture-societes.test.js, données inventées : paiement resté « à prouver » ; avec le FEC, relié comme avant."
+   "resultat": "tests/ouverture-societes.test.js, données inventées : paiement resté « à prouver » ; avec le FEC, relié comme avant. Paiement relié à une facture prouvée seulement si aucune facture non écrite du même montant ni dette d'ouverture au moins aussi grande n'existe pour ce tiers."
   },
   {
    "cas": "Quote-part d'une SCI : contrôle du doublon sur le FEC de l'an dernier, absent",
@@ -143,5 +143,5 @@
    "resultat": "tests/ouverture-societes.test.js, données inventées : rien n'est soldé ; même total sur deux numéros différents : refusé aussi."
   }
  ],
- "limite": "Aucun journal 2026 n'est encore lancé : l'essai sur les vraies ouvertures est fait hors du dépôt, sans lignes de banque, relevés ni factures 2026. Dans la clé, un 408 arrive sans fournisseur : il reste « à prouver », jamais soldé ici (66d). Une société sans réglage de 408 n'a aucune écriture de facture."
+ "limite": "Aucun journal 2026 n'est encore lancé : l'essai sur les vraies ouvertures est fait hors du dépôt, sans lignes de banque, relevés ni factures 2026. Dans la clé, un 408 arrive sans fournisseur : il reste « à prouver », jamais soldé ici (66d). Une société sans réglage de 408 n'a aucune écriture de facture. Un compte de bilan absent de l'ouverture part de zéro sans être marqué « à prouver » (66d). Les 486, 487, 428, 438 et 448 d'ouverture ne sont ni extournés ni signalés (66d)."
 }
