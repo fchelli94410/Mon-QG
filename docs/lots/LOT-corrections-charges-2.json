@@ -224,7 +224,7 @@
    "service_sature": "sans objet : module pur, aucun appel",
    "donnee_absente": "Tests : valeur pas lue = null, le cas ne s'applique pas ; mouvement non lu bloque tout ; paiement non lu = écriture marquée et comptée, jamais présentée comme vérifiée"
   },
-  "tests": "Test du lot 16/16, test 51e et inventaires 0 échec, eslint et tsc à 0 ; npm test complet : voir la ligne ajoutée après son passage",
+  "tests": "npm test complet sur 56e61eb5 + fiche : 9 826 réussis, 1 échec hors lot (tests/arret-compta.test.js « Archive, quatre demandes ensemble » : chronométrage sous charge ; relancé seul 3 fois : 24/24) ; test du lot 16/16, eslint et tsc à 0",
   "retour_arriere": "git revert des commits du lot : module pur, branché nulle part, aucune donnée écrite",
   "controle_en_ligne": "Rien à regarder en ligne : le module n'est branché sur aucun journal ni écran (64c) ; contrôle = rejouer l'essai privé sur la version en ligne (8 écritures marquées, 21 sans), lecture seule"
  }
