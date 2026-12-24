@@ -9,7 +9,8 @@ import { reglesAbonnements } from '../compta/preuves/abonnements.js';
 const req = createRequire(import.meta.url), CFG0 = req('../config/journal-entites.json').lmnp, CLASSEMENT = req('../config/classement.json');
 const AN = 2031, M = 1234, BLOCAGE = 'dette ou créance des à-nouveaux pas encore soldée', ILLISIBLE = 'réserve de la règle illisible';
 const RESERVES = { box: 'abonnement non jugé', copro: 'fonds de travaux à sortir', loyer: 'nature de la location à prouver', diag: 'frais de vente possibles' };
-const CFG = { ...CFG0, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'Banque A' } }, intermediaires: {}, abonnements: { ...CFG0.abonnements, regles: [{ regle: 'box', vendeur: ['zorgtel'] }] }, reserves_regles: RESERVES };
+const LISTE = (/** @type {any} */ o) => Object.entries(o).map(([regle, reserve]) => ({ regle, reserve }));
+const CFG = { ...CFG0, comptes: { A: '512910' }, journaux: { A: { code: 'BA', lib: 'Banque A' } }, intermediaires: {}, abonnements: { ...CFG0.abonnements, regles: [{ regle: 'box', vendeur: ['zorgtel'] }] }, reserves_regles: LISTE(RESERVES) };
 const R = (id, compte, sens = 'debit', o = {}) => ({ id, sens, categorie: { type: 'lmnp', compte, bien: 'b1', ...o } });
 const CFGC = { prets: [], quotesParts: {}, regles: [R('box', '626100'), R('copro', '614000'), R('diag', '615200'), R('loyer', '706300', 'credit'), R('libre', '635100'), R('achat', '218420'), R('copro2', '614000', 'debit', { bien: 'b2', quotePart: 'b2' })] };
 const PCG = Object.fromEntries(CFGC.regles.map((r) => [r.id, r.categorie.compte]));
@@ -64,22 +65,24 @@ test('réserve générale présente : dite d\'abord, puis la réserve propre ; u
 });
 
 test('autre raison déjà là : gardée mot pour mot, la réserve propre après', () => {
-  assert.equal(vu('copro2')[1], 'part privée à retirer au 31/12'); assert.equal(vu('copro2', 5, { cfg: { reserves_regles: { copro2: 'fonds à sortir' } } })[1], 'part privée à retirer au 31/12 ; fonds à sortir');
+  assert.equal(vu('copro2')[1], 'part privée à retirer au 31/12'); assert.equal(vu('copro2', 5, { cfg: { reserves_regles: LISTE({ copro2: 'fonds à sortir' }) } })[1], 'part privée à retirer au 31/12 ; fonds à sortir');
   assert.equal(vu('copro', 5, { verdict: { montant_ocr: true } })[1], `pièce au montant lu par OCR seulement ; ${RESERVES.copro}`);
 });
 
 test('règle sans réserve, achat immobilisé : inchangés, reliés', () => { assert.deepEqual(vu('libre'), OUI); assert.deepEqual(vu('achat'), OUI); });
 
 test('liste des réserves mal formée, texte vide ou illisible : à prouver, jamais une erreur', () => {
-  for (const reserves_regles of [[], 'x', 3, { copro: '' }, { copro: '  ' }, { copro: null }, { copro: ['x'] }]) assert.deepEqual(vu('copro', 5, { cfg: { reserves_regles } }), ['a-prouver', ILLISIBLE], JSON.stringify(reserves_regles));
-  assert.deepEqual(vu('copro', 5, { cfg: { reserves_regles: Object.create({ copro: 'héritée' }) } }), OUI);
+  const bon = { regle: 'copro', reserve: 'fonds' };
+  for (const reserves_regles of [null, {}, { copro: 'fonds' }, 'x', 3, [null], ['x'], [{ reserve: 'sans règle' }], [{ regle: 'copro' }], [{ ...bon, reserve: '  ' }], [{ ...bon, reserve: ['x'] }], [bon, bon]]) assert.deepEqual(vu('copro', 5, { cfg: { reserves_regles } }), ['a-prouver', ILLISIBLE], JSON.stringify(reserves_regles));
+  for (const reserves_regles of [undefined, [], [{ ...bon, regle: 'autre' }]]) assert.deepEqual(vu('copro', 5, { cfg: { reserves_regles } }), OUI);
 });
 
 test('configuration : chaque règle de charge ou de produit a sa réserve ou son exception motivée, jamais les deux ; chaque règle citée existe', () => {
-  const texte = (/** @type {any} */ t) => typeof t === 'string' && t.trim().length >= 15, avec = CFG0.reserves_regles, sans = CFG0.regles_sans_reserve, ids = CLASSEMENT.regles.map((r) => r.id);
+  const texte = (/** @type {any} */ t) => typeof t === 'string' && t.trim().length >= 15, avec = Object.fromEntries(CFG0.reserves_regles.map((r) => [r.regle, r.reserve])), sans = Object.fromEntries(CFG0.regles_sans_reserve.map((r) => [r.regle, r.motif])), ids = CLASSEMENT.regles.map((r) => r.id);
   const lmnp = CLASSEMENT.regles.filter((r) => r.categorie && r.categorie.type === 'lmnp' && /^[67]/.test(String(r.categorie.compte))).map((r) => r.id); assert.ok(lmnp.length > 10);
+  assert.equal(Object.keys(avec).length + Object.keys(sans).length, CFG0.reserves_regles.length + CFG0.regles_sans_reserve.length, 'règle en double');
   assert.deepEqual(lmnp.filter((id) => Object.hasOwn(avec, id) === Object.hasOwn(sans, id)), [], 'règle sans réserve ni exception, ou dans les deux listes');
   for (const l of [avec, sans]) for (const [id, t] of Object.entries(l)) { assert.ok(ids.includes(id), id); assert.ok(texte(t), id); }
   for (const id of reglesAbonnements(CFG0.abonnements)) assert.match(avec[id], /abonnement non jugé/);
-  for (const r of CLASSEMENT.regles.filter((x) => lmnp.includes(x.id))) { if (/^706/.test(r.categorie.compte)) assert.match(avec[r.id], /meublée ou nue/, r.id); if (/^614/.test(r.categorie.compte)) assert.match(avec[r.id], /fonds de travaux/, r.id); }
+  for (const r of CLASSEMENT.regles.filter((x) => lmnp.includes(x.id))) { if (/^706/.test(r.categorie.compte)) assert.match(avec[r.id], /meublée ou nue/, r.id); if (/^614/.test(r.categorie.compte)) assert.match(avec[r.id], /fonds de travaux/, r.id); if (/^635/.test(r.categorie.compte)) assert.match(avec[r.id], /année de l'avis/, r.id); }
 });

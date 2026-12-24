@@ -104,12 +104,14 @@ function pairesInternes(/** @type {any[]} */ lignes, /** @type {number} */ delai
 }
 
 const CHOISI = 'compte choisi sur la pièce', APRES_CLOTURE = 'remboursement après le 31/12 non vérifié';
-/** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible = à prouver, jamais ignoré */
+/** réserve propre d'une règle (lot A26j-10), ou null ; liste ou texte illisible, règle en double = à prouver, jamais ignoré */
 function reserveRegle(/** @type {any} */ liste, /** @type {string} */ regle) {
-  if (liste === undefined || liste === null) return null;
-  if (typeof liste !== 'object' || Array.isArray(liste)) return 'réserve de la règle illisible';
-  if (!Object.hasOwn(liste, regle)) return null;
-  return typeof liste[regle] === 'string' && liste[regle].trim() ? liste[regle] : 'réserve de la règle illisible';
+  if (liste === undefined) return null;
+  const illisible = 'réserve de la règle illisible', texte = (/** @type {any} */ t) => typeof t === 'string' && t.trim() !== '';
+  if (!Array.isArray(liste) || liste.some((r) => !r || !texte(r.regle))) return illisible;
+  const l = liste.filter((r) => r.regle === regle);
+  if (!l.length) return null;
+  return l.length === 1 && texte(l[0].reserve) ? l[0].reserve : illisible;
 }
 
 /** contrepartie d'une unité classée (ligne entière ou achat de carte) : { contre, prouve, raison, lib } */
