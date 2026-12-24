@@ -618,6 +618,8 @@
   "compta/preuves/journal-message.js": "moteur",
   "compta/preuves/journal-conciergerie.js": "moteur",
   "compta/preuves/lignes-conciergerie.js": "moteur",
+  "compta/preuves/causes.js": "moteur",
+  "compta/preuves/piece-ecriture.js": "moteur",
   "compta/preuves/abonnements.js": "moteur",
   "compta/preuves/journal-tva-commissions.js": "moteur",
   "compta/preuves/journal-gerants-lots.js": "moteur",

@@ -81,7 +81,7 @@ export function lireLignes(lecteur, piece) {
  * @param {{ facture: any, paiement: any, lu: ReturnType<typeof lireLignes> | null, titres: Set<string>, emission: { avant: number, apres: number }, banque: any[], classement: any[], delai: number, recus: number, ouvertures: any[] | null,
  *   autresBiens: string[], reserves: string[] }} e facture : ligne du jeu ; lu : lireLignes ; titres : fins de titre des factures de la famille ;
  *   delai : jours où un paiement rendu est cherché ; recus : sommes reçues de la conciergerie ; autresBiens : noms des autres biens ; reserves : réserves de fond de la pièce
- * @returns {{ raison: string | null, services: number, autres: number } | null}
+ * @returns {{ raisons: string[], raison: string | null, services: number, autres: number } | null}
  */
 export function preuveFacture(e) {
   const { facture: f, paiement: u, lu } = e, ttc = f.montants.ttc;
@@ -103,7 +103,7 @@ export function preuveFacture(e) {
     dette && 'à-nouveaux non lus, ou dette ouverte du même montant : paiement ambigu'
   ].filter(Boolean);
   const services = somme(lu.lignes.filter((x) => x.service), 'ttc');
-  return { raison: raisons.join(' ; ') || null, services, autres: ttc - services };
+  return { raisons: /** @type {string[]} */ (raisons), raison: raisons.join(' ; ') || null, services, autres: ttc - services };
 }
 
 /** jours permis entre la fin du mois et la facture @param {string} lecteur */
