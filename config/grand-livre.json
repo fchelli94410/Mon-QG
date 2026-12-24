@@ -1,0 +1,14 @@
+{
+  "_source": "Lot A77gm (étape 77, 24/12/2026) : intitulés du plan de comptes général, pris pour un compte du journal de la location meublée qui n'a pas d'intitulé propre dans config/plan-comptable-lmnp.json ni dans config/journal-entites.json. Clé = début du numéro de compte, le plus long gagne. Texte lu sur anc.gouv.fr, « Plan de comptes PCG 2025 » (règlement ANC n° 2014-03, art. 1121-1). Aucun intitulé connu = case vide, jamais un intitulé inventé.",
+  "intitules_pcg": {
+    "120": "Résultat de l'exercice - bénéfice",
+    "164": "Emprunts auprès des établissements de crédit",
+    "401": "Fournisseurs",
+    "467": "Divers comptes débiteurs et produits à recevoir",
+    "471": "Comptes d'attente",
+    "512": "Banques",
+    "58": "Virements internes",
+    "622": "Rémunérations d'intermédiaires et honoraires",
+    "706": "Prestations de services"
+  }
+}
