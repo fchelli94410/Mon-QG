@@ -1,0 +1,146 @@
+{
+ "lot": "A77-b11",
+ "objet": "Jamais une dotation sans son immobilisation au journal LMNP ; case 254 avec l'écart au tableau",
+ "auteur": "Claude (fil « Rassembler les preuves Pinel Montévrain », session 01VeuriqwBFSbvFMVkvxB8o6)",
+ "relecteur": "a40f4d81e4ca91c57 (agent sonnet neuf, lecture seule, sur 560193de ; 1re relecture ad38c74863d8eb9a8 « pro » sur c8a76c51, ses MOYEN M1 à M4 corrigés en 560193de) ; relu de la fiche = commit des essais (docs/essais seulement) juste après 560193de",
+ "verdict": "pro",
+ "graves": 0,
+ "refus": [],
+ "base": "c93dd25ef6ee2b563288573fadb7aa5459b15c06",
+ "relu": "2eb0075bd43705b2fa10a0c9808185ff95431647",
+ "rapport": "docs/lots/LOT-A77-b11-relecture.md",
+ "rapport_sha256": "b7f96476085b845681042a7436e4ba8dff5540647c096f0519c95b00da433c70",
+ "regles_comptables": "aucune : aucune règle de calcul d'un montant ne change ; règle de preuve : une dotation n'est écrite au journal que si son immobilisation y est (PCG 212-1, 213-7 ; avis d'expert de la fiche) ; le tableau des amortissements et la liasse ne changent pas",
+ "maquettes": "aucun écran",
+ "tests_retires": "aucun test retiré ; tests changés : entrée immobilisations fournie (A77c, A51n, A77g), 13 versions (A77d), case 254 rendue (A26j-1, accord du fil « Finir déficits ») ; ajoutés tests/compta-lotA77-b11.test.js et l'essai de bout en bout A77-b11 de tests/compta-lotA77d.test.js",
+ "sans_test": "MOYEN 2 de la relecture 2 (dotation écartée à 0 comptée dans les manques et la raison de l'écart) et FAIBLE de la même relecture : non corrigés, lot suivant",
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 77 b11 (coordinateur, 24/12 3 h 08 Paris) : les écritures des acquisitions 2025 par composants dans le journal et la dotation des biens achetés en 2025.",
+    "fait": true,
+    "preuve": "Lot réduit à la dotation par l'arbitrage (points 2 à 4) : aucune écriture d'achat ; dotations sans immobilisation écartées (tests/compta-lotA77-b11.test.js, essai de bout en bout tests/compta-lotA77d.test.js « A77-b11 »)."
+   },
+   {
+    "demande": "Arbitrage du coordinateur (24/12 3 h 12 Paris, après l'avis d'expert) : écrire seulement les achats dont la facture est lue ; retirer les dotations sans immobilisation en face (« 28 sans 21 »).",
+    "fait": true,
+    "preuve": "Aucune OD d'achat ; essai « dotations : ligne par ligne… » et essai de bout en bout : la dotation d'un achat non écrit n'est pas au journal."
+   },
+   {
+    "demande": "Condition 1 : un paiement sorti de la banque ne disparaît jamais du journal ; il reste où il est, avec sa raison « à prouver » ; seule l'écriture d'immobilisation attend la facture.",
+    "fait": true,
+    "preuve": "Aucun code ne retire ni ne déplace une écriture de banque ; achat payé par banque reconnu écrit sur son écriture réelle (essai « achat payé par la banque… »)."
+   },
+   {
+    "demande": "Condition 2 : chaque dotation retirée est listée avec son montant et sa raison ; la case de la liasse concernée passe « à prouver », jamais 0 ; effet avant et après sur le résultat 2025 donné au coordinateur.",
+    "fait": true,
+    "preuve": "Dotations écartées listées avec montant et raison (fin_annee.ecartees) ; case 254 : manques, ecart_tableau, total null si tout est écarté ou si le tableau n'est pas lu (essais « case des dotations… », « relecture 1 (M2) »). Effet avant/après donné au coordinateur hors dépôt."
+   },
+   {
+    "demande": "Condition 3 : un test : un compte 28 sans son compte 21 est refusé.",
+    "fait": true,
+    "preuve": "Essais « dotations : ligne par ligne… » (28 sans 21 écarté) et « journal final : amortissements supérieurs… »."
+   },
+   {
+    "demande": "Saint-Maurice : pas d'écriture du bâti pour l'instant ; question posée à l'expert dans cette fiche : le prix total étant prouvé par l'acte, existe-t-il une écriture d'attente admise par un texte, sans terrain inventé ? Si non, on reste ainsi.",
+    "fait": true,
+    "preuve": "Aucune écriture du bâti ni du terrain ; réponse de l'expert écrite dans la fiche (non)."
+   },
+   {
+    "demande": "Avis avant code n° 1 (non) appliqué : aucune OD d'achat dans ce lot. Aucun achat 2025 n'a à la fois sa facture lue ET son paiement prouvé hors banque déjà écrite : Montévrain 22/01 et 26/01 et Le Havre 22/07 (aucun paiement trouvé), Montévrain 10/03 et Le Havre 29/07 (payés par le gérant, faits écartés), Le Havre 24/07 (remboursement lié), Saint-Maurice (pas de facture) ; Courbevoie est déjà au journal par sa ligne de banque. Ces achats sont listés « facture lue, paiement à prouver » ou « payé par le gérant, non écrit », leur dotation écartée et listée. L'écriture 21/467 des achats payés par un gérant (montant et date pris sur la facture) = lot suivant.",
+    "fait": true,
+    "preuve": "Fiche reprise après l'avis n° 1 ; aucune OD d'achat."
+   },
+   {
+    "demande": "Avis avant code n° 2 (pro, M1 à M6) appliqué : achat payé par banque relié par les identifiants acquisition.paiement.lignes, verdict_paiement « prouve-banque » et débit 21 de la même écriture égal au montant de l'achat au centime, sinon non écrit ; second passage après le journal : les dotations d'achats dont l'écriture de banque n'est pas retrouvée sont retirées puis le journal refait (ou écartées avant si la ligne n'est pas classée au 21) ; casesDuJournal reçoit les dotations écartées (montant, raison) ; case 254 : manques = ces dotations, total = somme des lignes écrites, total null si toutes sont écartées (jamais 0 avec « aucune ligne ») ; « refusé » = dotation écartée ligne par ligne, et contrôle final 28 ≤ 21 qui pose une raison au journal et un manque à la 254 ; à-nouveaux passés à finAnnee ; versions VERSION_FIN_ANNEE, VERSION_CASES_LMNP montées.",
+    "fait": true,
+    "preuve": "Fiche reprise selon M1 à M6 de l'avis n° 2 ; voir essais."
+   },
+   {
+    "demande": "Coordinateur (24/12 3 h 21 Paris) : le journal et la liasse ne diront plus la même dotation ; la comparaison doit montrer cet écart avec sa raison (« achats à prouver »), jamais deux chiffres muets. Fait dans les données, sans nouvel écran (aucun écran sans maquette) : la case 254 lue sur le journal porte « ecart_tableau » = somme des dotations écartées, avec la raison « achats de l'exercice à prouver : dotations au tableau, absentes du journal », et la liste de ses manques.",
+    "fait": true,
+    "preuve": "Case 254 rendue (config/journal-entites.json), ecart_tableau et raison, jamais ajouté au total (accord du fil « Finir déficits », essai A26j-1 changé)."
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Saint-Maurice : 5 lignes de dotation de 2025 (213400 ×3, 218140 ×2), aucune ligne 213400/218140 au journal",
+    "fait": true,
+    "preuve": "Essai « dotations : ligne par ligne… » (tests/compta-lotA77-b11.test.js) : dotation d'un achat de l'exercice non écrit écartée avec montant et raison, aucune OD ; essai « achats non payés par la banque… » : achat sans pièce = « facture absente, achat non écrit ». En base (lecture seule, 24/12) : les 5 achats de Saint-Maurice n'ont pas de pièce ; aucune ligne 213400/218140 au journal. Case 254 : essai « case des dotations… ». Vu en ligne : à faire après le passage du robot."
+   },
+   {
+    "cas": "Montévrain 22/01 et 26/01, Le Havre 22/07 : facture lue de l'exercice, aucun paiement trouvé",
+    "fait": true,
+    "preuve": "Essai « achats non payés par la banque… » : achat sans paiement = « facture lue, paiement à prouver : achat non écrit », jamais d'OD ; sa dotation écartée (essai « dotations : ligne par ligne… », ligne Z4). La date du nom de fichier n'est lue nulle part."
+   },
+   {
+    "cas": "Courbevoie 05/03 payé par la ligne de banque du 09/04 classée au 218420 (BQ2) ; 14e ligne d'acquisition = cette même ligne",
+    "fait": true,
+    "preuve": "Essai « achat payé par la banque… » : ligne au journal, au compte de l'achat, débit égal = écrit, dotation écrite (Z3) ; ligne de banque seule (source banque) dédoublonnée (essai « achats non payés… »). En base (lecture seule, 24/12) : l'écriture BQ2 de cette ligne existe une fois et son débit au 218420 égale le montant de l'achat."
+   },
+   {
+    "cas": "Même ligne de banque reclassée ailleurs par une décision (essai inventé)",
+    "fait": true,
+    "preuve": "Essai « piège : ligne reclassée ailleurs (décision)… » : débit au compte de l'achat nul = « ligne de banque du paiement classée à un autre compte », achat non écrit."
+   },
+   {
+    "cas": "Montévrain 10/03 et Le Havre 29/07 payés par le gérant (faits écartés au journal des gérants)",
+    "fait": true,
+    "preuve": "Essai « achats non payés par la banque… » : paiement par le gérant = « achat payé par le gérant, non écrit au journal », aucune OD ; journal des gérants non touché."
+   },
+   {
+    "cas": "Le Havre 24/07 : remboursement lié",
+    "fait": true,
+    "preuve": "Essai « achats non payés par la banque… » : verdict remboursement-lie = « remboursement lié non tranché, achat non écrit »."
+   },
+   {
+    "cas": "Dotations des biens des années passées, 21 aux à-nouveaux (solde débiteur)",
+    "fait": true,
+    "preuve": "Essai « dotations : ligne par ligne… » : Z1 (début avant l'exercice, à-nouveau débiteur du compte) écrite ; essais A77c, A51n, A77g verts avec tous les comptes ouverts."
+   },
+   {
+    "cas": "Ligne du tableau commencée dans l'exercice sans achat relié (achat nul)",
+    "fait": true,
+    "preuve": "Essai « dotations : ligne par ligne… » : Z5 (début dans l'exercice, aucun achat) = « achat de l'exercice non relié » ; Z6 (achat inconnu) = « non lu »."
+   },
+   {
+    "cas": "Dotation ancienne sur un 28 dont le 21 n'a pas d'à-nouveau, ou à-nouveaux refusés par le journal (essai inventé)",
+    "fait": true,
+    "preuve": "Essai « dotations : ligne par ligne… » : Z2 (aucun à-nouveau pour son compte) écartée ; essai « pannes… » : à-nouveaux absents = toutes écartées."
+   },
+   {
+    "cas": "Cumul des amortissements (à-nouveau 28 + dotations) supérieur à l'à-nouveau 21 (essai inventé)",
+    "fait": true,
+    "preuve": "Essai « journal final : amortissements supérieurs… » : 28 > 21 (et 28 sans 21) = raison ; code « amortissements-superieurs » rangé dans les totaux non sûrs (sans-justificatif-3 vert) et passé en manque à la case 254 (essai « case des dotations… »)."
+   },
+   {
+    "cas": "Toutes les dotations écartées (essai inventé)",
+    "fait": true,
+    "preuve": "Essai « case des dotations… » : toutes écartées = total null, écart et manques rendus, jamais 0 ; l'écart n'est jamais ajouté au total."
+   },
+   {
+    "cas": "Terrain (211400) de Saint-Maurice",
+    "fait": true,
+    "preuve": "Aucun code ne crée d'écriture d'achat ni de terrain ; un terrain n'a pas de compte d'amortissement au plan (comportement d'avant gardé)."
+   },
+   {
+    "cas": "Achat payé par banque pour une partie seulement (débit 21 inférieur au montant de l'achat, essai inventé)",
+    "fait": true,
+    "preuve": "Essai « piège : … paiement partiel » : débit inférieur = « paiement partiel au journal », achat non écrit."
+   },
+   {
+    "cas": "Lignes de paiement d'un achat absentes du journal final (essai inventé)",
+    "fait": true,
+    "preuve": "Essai « piège : … ligne absente du journal » (et ligne en double) = « ligne de banque du paiement absente du journal »."
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "essais « pannes… » et « relecture 1 (M2) » : immobilisations non fournies = dotations écartées ; tableau non lu = case 254 au total null avec ses raisons",
+   "service_sature": "sans objet : lecture ratée = « lecture-ratee » comme avant (rangerJournalLmnp), rien rangé",
+   "donnee_absente": "essai « pannes… » : à-nouveaux absents = dotations anciennes écartées ; acquisitions d'un autre exercice = aucun achat lu, dotations d'achats écartées"
+  },
+  "tests": "npm test lancé au code c8a76c51 (fichiers compta, sans-justificatif, liasse : 2715 essais, 0 échec après accord A26j-1) ; relecteur 2 au relu 560193de : node --test tests/*.test.js 9308 essais, 1 échec d'écran (délai, fichier non touché, 35/35 relancé seul) ; essais ciblés du lot 54/54",
+  "retour_arriere": "git revert des commits de code du lot (lot à part avec sa fiche), puis passage du robot Journal LMNP 2025 : les dotations reviennent au journal comme avant",
+  "controle_en_ligne": "Après le passage du robot Journal LMNP 2025 (fil sécurité) : base-journal-lmnp:2025 sans OD sur 281340/281814 ; fin_annee.ecartees famille dotations = 11 lignes d'achats 2025 (Saint-Maurice ×5, Montévrain ×3, Le Havre ×3) ; Courbevoie écrite ; base-cases-lmnp:2025 case 254 avec ecart_tableau (raison « achats ») et ses manques ; ligne BQ2 et faits des gérants inchangés ; aucun code amortissements-superieurs"
+ }
+}
