@@ -2,13 +2,13 @@
  "lot": "tva-plateformes-1",
  "objet": "TVA des frais d'Airbnb et d'Abritel jugée réservation par réservation ; factures Booking d'un bien prouvées complètes mois par mois",
  "auteur": "fil Prouver les recettes et la TVA LMNP",
- "relecteur": "agents ac58f124401b50a35, ab4d7ccee62d45ef8 et add1aa43b7f5791bf",
+ "relecteur": "agents ac58f124401b50a35, ab4d7ccee62d45ef8, add1aa43b7f5791bf et a5e7c4be4ef2e6c4c",
  "verdict": "pro",
  "graves": 0,
  "base": "7d43366daf12fa1d2bb076eae6394d44ab861de2",
- "relu": "f69db66a7109d7ae14e267dc53586b5fb225cfec",
+ "relu": "9c5e984d77ce2418ad8437d861eb096ec595580b",
  "rapport": "docs/lots/LOT-tva-plateformes-1-relecture.md",
- "rapport_sha256": "f07948829895c299edd7d67fd56f800b73de247b0bda421d98aa0ae6bdb0e279",
+ "rapport_sha256": "b2320d91534496c9a8e7fab2cbf8ca106399c5071bc130e1e316d03a1cd8f4ea",
  "refus": [
   {
    "raison": "Première lecture : une ligne de l'autre profil sans date de fin lisible était oubliée en silence, une donnée abîmée effaçait les écritures Booking, deux factures différentes étaient fondues en une ; corrigé et essayé"
@@ -155,7 +155,7 @@
    "service_sature": "comportement inchangé : la lecture des textes ratée arrête le passage avant l'écriture (tests/compta-lot-tva-factures-texte-2.test.js)",
    "donnee_absente": "tests/compta-lot-tva-plateformes-1.test.js, « jeu des réservations absent, illisible… » et « Booking : jeu des nuits ou récapitulatif absent » : incomplet, raison dite, écritures Booking gardées"
   },
-  "tests": "Suite complète en quatre parties avant la dernière réunion : 0 échec dû à ce lot (un essai en échec, né de la réunion de deux autres lots, corrigé depuis par un autre lot) ; après la dernière réunion, essais du journal, de l'ouverture, de la TVA, des formes et des règles : 829 réussis, 0 échec. Types et style : 0 erreur.",
+  "tests": "Suite complète en quatre parties sur la version relue, après la réunion avec la recette : 0 échec. Types et style : 0 erreur.",
   "retour_arriere": "git revert du lot : Airbnb et Abritel redeviennent « non jugés » ; rien d'effacé en base.",
   "controle_en_ligne": "Au premier Classement après la mise en ligne, dans base-journal-lmnp:2025, partie TVA des commissions : famille Booking de Saint-Maurice complète ; famille Airbnb incomplète avec cinq lignes dites (une facture à fournir, quatre à juger à la main) ; famille Abritel incomplète avec neuf factures à fournir ; plus aucune phrase « non jugée » ; le nombre et le montant des écritures de TVA inchangés."
  }
