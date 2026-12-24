@@ -1,21 +1,21 @@
 {
  "lot": "secours-suit",
- "code": "510712344d511d1554facf06bc7984d11d339536",
+ "code": "4d7493e04938c95994d0534a3b5d80ee6244d447",
  "cas": [
   {
    "cas": "Publication de code, moins de 30 avancées de la branche secours en 3 jours",
    "conforme": true,
-   "resultat": "tests/secours.test.js : branche avancée jusqu'à main ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « envoyé (2 sur 30 en 3 jours) »"
+   "resultat": "tests/secours.test.js : branche avancée jusqu'à main ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « envoyé (2 sur 30 en 3 jours) » (essai fait sur 51071234 ; scripts/secours.mjs inchangé depuis)"
   },
   {
    "cas": "Première fois : la branche secours n'existe pas",
    "conforme": true,
-   "resultat": "tests/secours.test.js : branche créée ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « envoyé (1 sur 30 en 3 jours) »"
+   "resultat": "tests/secours.test.js : branche créée ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « envoyé (1 sur 30 en 3 jours) » (essai fait sur 51071234 ; scripts/secours.mjs inchangé depuis)"
   },
   {
    "cas": "Publication de documents ou de tests seulement",
    "conforme": true,
-   "resultat": "tests/secours.test.js : aucun envoi ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « rien à construire »"
+   "resultat": "tests/secours.test.js : aucun envoi ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : « rien à construire » (essai fait sur 51071234 ; scripts/secours.mjs inchangé depuis)"
   },
   {
    "cas": "Documents publiés après un code que le secours n'a pas encore",
@@ -30,7 +30,7 @@
   {
    "cas": "La branche secours ne peut pas avancer simplement (elle porte un commit absent de main)",
    "conforme": true,
-   "resultat": "tests/secours.test.js : aucun envoi, avertissement, code 0 ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : rien d'écrasé"
+   "resultat": "tests/secours.test.js : aucun envoi, avertissement, code 0 ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : rien d'écrasé (essai fait sur 51071234 ; scripts/secours.mjs inchangé depuis)"
   },
   {
    "cas": "Vercel répond autre chose que 402 (200, 500, muet)",
@@ -95,7 +95,7 @@
   {
    "cas": "La branche secours existe mais GitHub rend une liste d'avancées vide",
    "conforme": true,
-   "resultat": "tests/secours.test.js : aucun envoi, avertissement ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : même résultat"
+   "resultat": "tests/secours.test.js : aucun envoi, avertissement ; Essai avec un vrai dépôt git local et une fausse réponse GitHub : même résultat (essai fait sur 51071234 ; scripts/secours.mjs inchangé depuis)"
   },
   {
    "cas": "Pendant la coupure, la branche secours porte un commit absent de main",
