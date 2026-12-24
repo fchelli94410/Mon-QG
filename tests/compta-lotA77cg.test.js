@@ -68,7 +68,7 @@ test('document inconnu ou sans identifiant : aucune pièce ; même PDF sous deux
 
 /** un compte rendu à récapitulatif, mois par mois, avec de vraies clés de faits : le texte est lu par le vrai lecteur */
 const p2 = (k) => String(k).padStart(2, '0');
-function gerants({ docs = (d) => d, textes = (t) => t, loyer = 'LOYER' } = {}) {
+function gerants({ docs = (d) => d, textes = (t) => t, loyer = 'LOYER', changer = (_j) => {} } = {}) {
   const lignes = [], recap = [], docsLot = [], docsRecap = [], gardes = {}, cl = [], banque = [];
   let avant = 0;
   for (let k = 1; k <= 12; k++) {
@@ -82,6 +82,7 @@ function gerants({ docs = (d) => d, textes = (t) => t, loyer = 'LOYER' } = {}) {
     avant = fin;
   }
   const entete = { version_code: VERSION_GERANT, hors_section: 0, sans_sens: 0, hors_colonne: 0, a_prouver: [] }, jeux = { [D]: null, [M]: { cle: 'jM', valeur: { ...entete, lignes, docs: docs(docsLot) } }, [REC.jeu]: { cle: 'jR', valeur: { ...entete, lignes: recap, docs: docsRecap } } };
+  changer(jeux[REC.jeu]);
   const r = ecrituresGerants({ an: AN, comptes: LMNP.intermediaires, exploitant: LMNP.exploitant, biensConnus: [{ id: 'montevrain', nom: 'Montévrain', type: 'bien' }], biensQuotePart: [], jeux, od: [], classement: cl, banque, lignesAvecPiece: [], ouvertures: [], textes: textes(gardes) });
   assert.equal(r.erreur, undefined); return { r, jeux };
 }
@@ -92,6 +93,16 @@ test('gérant : chaque ligne dit son document, sa page et sa ligne ; reliée san
   for (const o of siennes) { const k = Number(o.date.slice(5, 7)), loyer = /loyer/.test(o.lib); assert.deepEqual(o.piece_ref, { type: 'compte-rendu', doc: `LOT-${k}`, page: 2, ligne: loyer ? 1 : 2 }); assert.equal(o.piece, `Compte rendu du gérant ${p2(k)}/${AN}, Montévrain`); assert.equal(o.statut, 'reliee'); for (const l of o.lignes) assert.ok(!('causes' in l)); }
   for (const o of autres) { const k = Number(o.date.slice(5, 7)); assert.deepEqual(o.piece_ref, { type: 'compte-rendu', doc: `REC-${k}`, page: null, ligne: null }); assert.equal(o.piece, `Récapitulatif du gérant ${p2(k)}/${AN}, Montévrain`); for (const l of o.lignes) assert.deepEqual(l.causes, [{ code: 'autre-regime', ref: o.source.split('|').slice(2).join('|') }]); }
   assert.equal(empreintesGerants(Object.values(jeux)).length, 24);
+});
+
+test('part des autres lots : page et ligne du total viré quand il est lu à sa place ; récapitulatif inconnu : « sans pièce », deux causes, montants inchangés', () => {
+  const lots = (x) => x.r.od.filter((o) => o.source.startsWith('gerant-lots|')), texte = (k) => `garde ${k}\n\f\nSoit à vous régler 1 258,${p2(k)}\n`; // inventé
+  const changer = (jeu) => { const v = jeu.valeur; v.lignes.forEach((l) => { const k = Number(l.periode.slice(5)); if (l.classe === 'solde') l.fait = l.fait.replace(/:o\d+:/, `:o${texte(k).indexOf('1 258')}:`); }); v.docs.forEach((d, i) => { d.texte_sha = sha(texte(i + 1)); }); }; // inventé
+  const lus = lots(gerants({ changer, textes: (t) => { for (let k = 1; k <= 12; k++) t[sha(`rec${k}`)] = { texte: texte(k) }; return t; } })); assert.equal(lus.length, 12);
+  for (const o of lus) assert.deepEqual(o.piece_ref, { type: 'compte-rendu', doc: `REC-${Number(o.date.slice(5, 7))}`, page: 2, ligne: 2 });
+  const vrai = lots(gerants()), sans = lots(gerants({ changer: (jeu) => { jeu.valeur.docs = jeu.valeur.docs.filter((d) => d.id !== 'REC-4'); } })), o = sans.find((x) => x.date.startsWith(`${AN}-04`)), ref = o.source.split('|').slice(2).join('|');
+  assert.equal(o.piece, SANS_PIECE); assert.equal(o.piece_ref, null); for (const l of o.lignes) assert.deepEqual(l.causes, [{ code: 'autre-regime', ref }, { code: 'controle-non-fait', ref }]);
+  const nus = (os) => os.map((x) => [x.source, x.lignes.map((l) => [l.compte, l.debit, l.credit, l.statut])]); assert.deepEqual(nus(sans), nus(vrai)); assert.equal(sans.filter((x) => x.piece_ref).length, 11);
 });
 
 test('gérant : ligne à prouver, une cause par raison, avec le fait lu ; ligne écartée aussi', () => {
