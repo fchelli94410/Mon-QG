@@ -615,6 +615,7 @@
   "compta/preuves/intermediaires.js": "moteur",
   "compta/preuves/journal-fin-annee.js": "moteur",
   "compta/preuves/journal-lmnp.js": "moteur",
+  "compta/preuves/extournes-ouverture.js": "moteur",
   "compta/preuves/journal-message.js": "moteur",
   "compta/preuves/journal-conciergerie.js": "moteur",
   "compta/preuves/lignes-conciergerie.js": "moteur",

@@ -131,7 +131,7 @@ test('à-nouveaux : clôture du FEC de l\'an dernier, jamais prouvés dans la co
 });
 
 test('dette ouverte de l\'an dernier : une charge de l\'exercice reste à prouver', async () => {
-  const r = await lancer(await base({ prec: [...PREC, F('OD', '2', '2030-12-31', '614000', 60), F('OD', '2', '2030-12-31', '408100', -60)] })), s = await lancer(await base()); assert.ok(codes(r).includes('dettes-ou-creances-ouvertes')); assert.ok(r.a_prouver > s.a_prouver);
+  const r = await lancer(await base({ prec: [...PREC, F('OD', '2', '2030-12-31', '614000', 60), F('OD', '2', '2030-12-31', '401000', -60)] })), s = await lancer(await base()); assert.ok(codes(r).includes('dettes-ou-creances-ouvertes')); assert.ok(r.a_prouver > s.a_prouver);
 });
 
 test('biens à quote-part : id, nom, nom court, et toute part écrite, prouvée ou non ; liste illisible = tous', () => {
@@ -228,7 +228,7 @@ test('à-nouveau égal au compte du cabinet : égal, jamais prouvé', async () =
 
 test('sources rangées : chacune change l\'identifiant de calcul', async () => {
   const b = await base({ liasse: true }); await lancer(b); const [j] = await lu(b), s = j.sources;
-  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 13); /* lot A77t : + VERSION_AFFECTATION */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
+  assert.match(s.classement, /^jeu:classement:2031:/); assert.match(s.releves, /^jeu:releves:2031:/); assert.match(s.fec, /^jeu:fec:2031:/); assert.match(s.fec_precedent, /^jeu:fec:2030:/); for (const k of ['banque_sha', 'verdicts_sha', 'fin_sha', 'config_sha']) assert.match(s[k], /^[0-9a-f]{64}$/); assert.equal(s.versions.length, 14); /* lot A77t : + VERSION_AFFECTATION */ assert.ok(s.versions.every((v) => typeof v === 'string' && v));
   // même résultat (journal figé), une seule entrée changée : réécrit
   const fige = { modules: { journalLmnp: () => j.journal && { ...journalLmnp(null), erreur: 'fige' } } }; await lancer(b, fige); assert.equal((await lancer(b, fige)).deja, true);
   for (const o of [{ banque: async () => ({ ok: true, lignes: BANQUE.slice(1) }) }, { cfg: { ...CFG, delai_rapprochement_jours: 9 } }]) { assert.equal((await lancer(b, { ...fige, ...o })).deja, false); await lancer(b, fige); }
