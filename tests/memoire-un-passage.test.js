@@ -90,7 +90,7 @@ test('C197 : le serveur dit combien d’attentes sont ouvertes ; le délai du jo
   assert.match(lire('api/_fermeture.js'), /etatEcrire\('fermeture:vues', vues\)\.catch\([^\n]*bilan\.vues = 0/, 'vues non gardées : jamais comptées comme vues');
   const n = (/** @type {RegExp} */ r, s = synchro) => Number(/** @type {any} */ (s.match(r))[1]);
   const mem = n(/for i in \$\(seq 1 (\d+)\)/), att = n(/for n in \$\(seq 1 (\d+)\)/);
-  const pire = 40 + mem * 85 + (mem - 1) * 5 + att * 85 + 45 + 85 + 85 + n(/Garder les causes[\s\S]*?timeout-minutes: (\d+)/) * 60;
+  const pire = n(/--max-time (\d+) "\$S\/"/) + 40 + mem * 85 + (mem - 1) * 5 + att * 85 + 45 + 85 + 85 + n(/Garder les causes[\s\S]*?timeout-minutes: (\d+)/) * 60;
   assert.deepEqual([mem, att], [6, 8]);
   assert.ok(n(/timeout-minutes: (\d+)/) * 60 >= pire, `${pire} s`);
 });

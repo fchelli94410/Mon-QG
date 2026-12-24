@@ -13,13 +13,22 @@ concurrency:
 jobs:
   lire:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 14
     env:
       QG_CAUSES: '1' # réponses de Mon QG gardées, chiffrées (.github/actions/causes)
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # C199 : variable vide ou pas une adresse https simple = adresse officielle ; sinon tout le passage suit la copie, réveillée ici (elle s'endort sans visite)
+      - name: Adresse de Mon QG
+        env:
+          MONQG_URL: ${{ vars.MONQG_URL }}
+        run: |
+          S=${MONQG_URL%/}
+          [[ "$S" =~ ^https://[A-Za-z0-9.-]+$ ]] || exit 0
+          printf 'QG_SITE=%s\nQG_URL=%s/api/home\n' "$S" "$S" >> "$GITHUB_ENV"
+          curl -s --fail -o /dev/null --max-time 90 "$S/" || echo "::warning::l'appli ne se réveille pas, on essaie quand même"
       # 23/12 (lot journaux-tri-maintenance) : relancé avec le débogage de GitHub, l'action montre toute la conversation au journal public
       - name: Refuser un passage avec le débogage de GitHub
         if: runner.debug == '1'
