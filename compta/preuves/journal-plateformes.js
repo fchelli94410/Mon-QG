@@ -20,10 +20,10 @@ import { CONFIG_VERSEMENTS, paiementsAbritel, paiementsBooking } from './verseme
 
 const req = createRequire(import.meta.url);
 const SOURCES = req('../../config/intermediaires.json').sources, DEVISE = SOURCES.find((/** @type {any} */ s) => s.id === 'abritel').devise, REGLES = req('../../config/classement.json').regles, PLAN = req('../../config/plan-comptable-lmnp.json'), REG = req('../../config/fin-lmnp.json').regularisation;
-export const VERSION_PLATEFORMES = 'journal-plateformes-8';
+export const VERSION_PLATEFORMES = 'journal-plateformes-9';
 // lot A77n : écritures au journal des intermédiaires (code et libellé lus à un seul endroit)
 const PG = req('../../config/journal-entites.json').lmnp.journal_intermediaires;
-export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : non jugée pour Airbnb et Abritel, écrite pour Booking seulement avec sa facture', 'partage par nuits des séjours à cheval sur deux exercices'];
+export const NON_CALCULEES = ['honoraires d\'une conciergerie à facture annuelle', 'TVA des commissions : écrite pour Booking seulement avec sa facture ; frais d\'Airbnb et d\'Abritel jugés à part d\'après leurs factures, sans écriture', 'partage par nuits des séjours à cheval sur deux exercices'];
 const reglesDe = (/** @type {string} */ id) => REGLES.filter((/** @type {any} */ r) => r.categorie && r.categorie.source === id);
 /** jeux lus par le branchement, et la part de la configuration qui décide des écritures (son empreinte va dans les sources du journal) */
 export const JEUX_PLATEFORMES = Object.freeze(['airbnb', 'abritel', 'booking-saint-maurice']);

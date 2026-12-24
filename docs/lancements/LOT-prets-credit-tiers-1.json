@@ -1,0 +1,118 @@
+{
+ "lot": "prets-credit-tiers-1",
+ "demande": [
+  "Raison « echeances-de-pret-incompletes » du journal LMNP (étape 77, g2, reste) : l'échéance de juin d'un prêt ne reste pas en doute à cause d'un virement reçu d'une autre banque, du même montant et arrivé avant le débit",
+  "Une échéance qui a pu être rendue par la banque reste à prouver"
+ ],
+ "existant": "compta/preuves/journal-prets.js, fonction rendu(montant) : tout crédit à prouver du même montant met l'échéance en doute, sans regarder sa date ni son libellé. compta/preuves/journal-lmnp.js range ces crédits avec leur identifiant et leur montant seulement. L'appariement « ECHE jjmmaaaa » (lot A77m) et les échéances en plusieurs débits (fenetre) existent et ne changent pas.",
+ "preuve_de_fin": "Hors dépôt, sur les vraies lignes de banque : l'échéance de juin (trois débits) est partagée au montant imprimé par le tableau. En ligne après un Classement : ce prêt à l'état « partage », les autres inchangés, le code « echeances-de-pret-incompletes » absent des raisons, balance égale. Chaque cas ci-dessous a son essai.",
+ "cas_reels": [
+  {
+   "cas": "Virement reçu d'un tiers le même jour que le débit du même montant, échéance payée en trois débits, dont un « solde retard »",
+   "attendu": "échéance partagée, aucun débit ne garde la raison « peut-être rendue » ; le virement reste « recette à justifier »",
+   "piege": false
+  },
+  {
+   "cas": "Même virement, daté de la veille du débit",
+   "attendu": "échéance partagée",
+   "piege": false
+  },
+  {
+   "cas": "Même virement, daté du lendemain du débit ou plus tard",
+   "attendu": "doute gardé : l'échéance a pu être rendue",
+   "piege": true
+  },
+  {
+   "cas": "Même jour, libellé qui n'est pas un virement reçu, ou qui porte un mot de retour (annulation, rejet, retour, remboursement, extourne, régularisation), d'échéance ou de prêt, avec ou sans accent, en majuscules ou non",
+   "attendu": "doute gardé",
+   "piege": true
+  },
+  {
+   "cas": "Même jour, virement qui nomme la banque prêteuse (réglage du compte)",
+   "attendu": "doute gardé",
+   "piege": true
+  },
+  {
+   "cas": "Même jour, libellé vide ou absent ; crédit sans date ou à date illisible",
+   "attendu": "doute gardé",
+   "piege": true
+  },
+  {
+   "cas": "Deux crédits du même montant : un virement de tiers avant le débit, et un autre qui garde le doute",
+   "attendu": "doute gardé à cause de l'autre",
+   "piege": true
+  },
+  {
+   "cas": "Crédit du montant de l'échéance entière, échéance payée en plusieurs débits : virement de tiers au plus tard le jour du premier débit ; puis après le premier débit",
+   "attendu": "pas de doute ; doute gardé",
+   "piege": true
+  },
+  {
+   "cas": "Deux échéances du même montant, virement de tiers après la première et avant la seconde",
+   "attendu": "la première garde le doute, la seconde est partagée",
+   "piege": true
+  },
+  {
+   "cas": "Deux débits partiels du même montant dans une échéance, virement de tiers daté entre les deux",
+   "attendu": "doute gardé pour toute l'échéance, à cause du premier débit",
+   "piege": true
+  },
+  {
+   "cas": "Échéance payée en un seul débit, virement de tiers du même montant le même jour",
+   "attendu": "échéance partagée",
+   "piege": false
+  },
+  {
+   "cas": "Crédit déjà apparié à son débit par sa date « ECHE »",
+   "attendu": "inchangé : paire annulée, comme avant le lot",
+   "piege": true
+  },
+  {
+   "cas": "Réglage absent, vide ou motif invalide",
+   "attendu": "comportement d'avant : tout crédit du même montant met en doute, le journal n'est pas perdu",
+   "piege": true
+  },
+  {
+   "cas": "Autres prêts et autres années, aucun crédit du même montant",
+   "attendu": "mêmes écritures au centime, mêmes raisons",
+   "piege": false
+  },
+  {
+   "cas": "Essais d'autres lots qui figent une version ou une empreinte de réglage",
+   "attendu": "mis à jour sans être affaiblis ; suite complète à 0 échec avant la relecture",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Date ou libellé du crédit illisible : doute gardé, comme aujourd'hui.",
+  "service_sature": "Aucune lecture nouvelle : la date et le libellé viennent des lignes de banque déjà lues par le journal.",
+  "donnee_absente": "Réglage ou libellé absent : doute gardé, comme aujourd'hui ; jamais une échéance dite partagée à tort."
+ },
+ "avis_avant_code": {
+  "relecteur": "agent a2efb0c2385aa7391 (expert-comptable et développeur, pas l'auteur)",
+  "verdict": "pro",
+  "avis": "« Bloquant : aucun. Le montant vient toujours du tableau. Le doute n'est levé que si les trois conditions sont réunies. » Non bloquant, repris : motif ancré au début du libellé, sans « vers » ni « émis » ; mots de retour par racines (annul, rejet, RBT, ECHE, impayé, contre-passation, restitution) ; banque prêteuse = celle du compte débité, avec ses abréviations, nom absent = doute gardé ; deux cas ajoutés (deux débits partiels égaux avec un virement entre les deux ; échéance en un seul débit le même jour) ; identifiant du crédit gardé, version montée."
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "Lot prets-montevrain-1 en ligne et vu en base le 24/12 : quatre prêts partagés sur cinq, une seule échéance reste en doute. Lot A77n3 (même fichier journal-lmnp.js) en recette avant celui-ci."
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Ordre fixé avec le coordinateur : ce lot passe après A77n3 sur journal-lmnp.js ; journal-prets.js n'est changé par aucun autre lot."
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Trois débits et virement lus en base (base-banque de l'exercice et journal rangé) : virement d'une autre banque le même jour, ligne imprimée avant celle du débit."
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Risque : partager une échéance rendue. Trois conditions cumulées (date au plus tard celle du débit, libellé de virement reçu, aucun mot de retour ni nom de la banque prêteuse) ; une échéance ne peut pas être rendue avant d'être prélevée. Le montant de l'échéance vient toujours du tableau de la banque."
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : l'échéance redevient à prouver, rien n'est effacé en base."
+  }
+ }
+}

@@ -1,0 +1,209 @@
+{
+ "lot": "detail-408-ouverture-1",
+ "demande": [
+  "Étape 66d, morceau 1 (cas 11 de la fiche 66) : quand le 408 (factures pas encore reçues) de l'ouverture d'une société n'a pas de fournisseur, le journal lit son détail dans le grand livre de l'exercice d'avant, celui dont l'ouverture a été tirée, déjà rangé en base",
+  "Une facture de l'exercice qui cite la clôture d'avant solde alors ce 408, sans deuxième charge ; seul un surplus va en charge, le tout « à prouver ». Un 408 plus grand que les factures n'est jamais repris tout seul : le reste demeure au 408 et est dit",
+  "Sans détail sûr, ou si une facture ne peut pas être rattachée à une ligne : comme aujourd'hui, rien n'est écrit et la raison est dite. Les journaux ouverts par le FEC (2025 et avant) ne changent pas"
+ ],
+ "existant": "compta/faits/ouverture-journal.js › quatreCentHuit choisit déjà le détail (lignes de l'ouverture avec tiers, sinon FEC de N-1) et exige que chaque ligne ait un fournisseur reconnu et que la somme soit le solde ; il reçoit une troisième source. compta/faits/od-fin.js › regles408 écrit déjà la facture contre le 408, groupées par fournisseur et exercice. api/_compta_journal_entite.js › ecrituresGlDe lit déjà les écritures d'un grand livre rangé, sans leur libellé. L'ouverture rangée cite le jeu du grand livre dont elle vient (sources.gl). Vrais grands livres 2025 lus en base : Chelsy, deux lignes au 408 le 31/12, toutes deux au nom du fournisseur réglé en config, somme = ouverture ; FCI, deux lignes, mais aucun réglage de 408 (od.fnp nul) : hors de ce lot",
+ "preuve_de_fin": "Tests sur données inventées, un par cas et par panne ; essai hors du dépôt avec l'ouverture et les deux lignes réelles du grand livre de Chelsy : détail trouvé, facture du premier semestre soldée, rien en charge ; journaux 2025 identiques ; suite complète à 0 échec. En ligne : le journal provisoire 2026 de Chelsy cite le grand livre et ne dit plus « fournisseur non reconnu »",
+ "cas_reels": [
+  {
+   "cas": "408 d'ouverture en une ligne sans tiers ; grand livre de N-1 avec deux crédits au 31/12, libellés au nom du fournisseur réglé, somme égale (cas de Chelsy)",
+   "attendu": "Détail à deux lignes, trouvé dans le grand livre ; le statut « 408 d'ouverture non soldé : fournisseur non reconnu » disparaît",
+   "piege": true
+  },
+  {
+   "cas": "Deux factures de l'exercice citant la clôture d'avant, deux lignes au 408",
+   "attendu": "Rattachement décidé avant toute écriture, dans cet ordre : (1) total des factures = total du 408 : tout est soldé ; (2) une facture = une ligne ; (3) une facture = la somme de plusieurs lignes ; (4) plusieurs factures = une ligne ; (5) ce qui reste suit les cas suivants de cette fiche. Une écriture par facture, à sa date : crédit du 401 de son montant, débit du 408 jusqu'à ce qui reste à solder, le surplus seul en charge. Écriture et statut « à prouver ». Plus de 10 factures ou plus de 10 lignes : seules les règles (1) et (2) servent",
+   "piege": true
+  },
+  {
+   "cas": "En cours d'année : une seule des deux factures est arrivée, son montant est celui d'une ligne du 408",
+   "attendu": "Seule cette ligne est soldée, charge nulle ; l'autre reste au 408 et est dite. Aujourd'hui le calcul groupé solderait les deux lignes et créerait une charge négative fausse",
+   "piege": true
+  },
+  {
+   "cas": "En cours d'année : une seule facture arrivée, d'un montant différent des deux lignes et de leur somme",
+   "attendu": "Pas rattachable : facture entière pas écrite, dite « à prouver », T.T.C. retenu dans les factures connues ; les deux lignes restent au 408. La raison dit que le montant ne correspond à aucune ligne du 408, jamais « sans fournisseur »",
+   "piege": true
+  },
+  {
+   "cas": "Deux lignes du 408 du même montant, une seule facture de ce montant",
+   "attendu": "Une seule des deux est soldée (elles sont égales : le résultat est le même)",
+   "piege": true
+  },
+  {
+   "cas": "Une facture qui couvre à elle seule les deux lignes (montant = somme)",
+   "attendu": "Une facture pour deux lignes, montant égal à leur somme : les deux soldées, charge nulle",
+   "piege": true
+  },
+  {
+   "cas": "Après les égalités exactes, il reste au moins deux lignes au 408, et autant ou plus de factures que de lignes",
+   "attendu": "Total des factures restantes au moins égal au total des lignes restantes : tout est soldé, le surplus seul en charge, « à prouver ». Total plus petit : factures restantes pas écrites, retenues et dites, lignes laissées au 408 (acompte et solde d'une même facture possibles, l'autre facture peut encore arriver). Jamais de charge négative",
+   "piege": true
+  },
+  {
+   "cas": "Une ligne du grand livre au nom d'un fournisseur non reconnu (frais de greffe, par exemple)",
+   "attendu": "Aucun détail : rien n'est soldé, comme aujourd'hui, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Somme des crédits du 31/12 différente du solde de l'ouverture (ligne ancienne jamais soldée), ou débit du 408 daté du 31/12",
+   "attendu": "Aucun détail, raison dite. Un débit du 408 au 31/12 suffit à refuser, même si la somme des crédits tombe par hasard sur le solde",
+   "piege": true
+  },
+  {
+   "cas": "Extournes du 1er janvier et à-nouveaux de N-1 au même compte dans le grand livre",
+   "attendu": "Jamais pris : seuls les crédits du 31/12 de N-1 comptent, et seulement si leur somme est le solde",
+   "piege": true
+  },
+  {
+   "cas": "Le grand livre actif de N-1 a changé depuis l'ouverture",
+   "attendu": "Le journal lit le jeu cité par l'ouverture, par sa clé exacte, jamais le plus récent",
+   "piege": true
+  },
+  {
+   "cas": "Le même grand livre a été lu par plusieurs versions du lecteur (trois en base aujourd'hui)",
+   "attendu": "Seules les écritures de la version du document cité comptent ; sinon tout serait compté trois fois",
+   "piege": true
+  },
+  {
+   "cas": "L'ouverture ne cite aucun grand livre, une clé d'une autre société ou d'une autre année, ou un jeu disparu",
+   "attendu": "Aucun détail, comme aujourd'hui ; jamais un autre grand livre",
+   "piege": true
+  },
+  {
+   "cas": "L'ouverture porte déjà un tiers reconnu au 408, ou le FEC de N-1 donne un détail sûr",
+   "attendu": "Ils gardent la priorité pour le détail ; le grand livre ne sert qu'à défaut. La même règle de rattachement s'applique aux trois sources dès que l'ouverture vient de la base ; sans ouverture lue, regles408 ne change pas",
+   "piege": true
+  },
+  {
+   "cas": "Plusieurs comptes 408 ou plusieurs tiers à l'ouverture",
+   "attendu": "Aucun détail, comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Factures lues par une IA (fiches), sans facture lue par programme",
+   "attendu": "Même règle ; statuts « à prouver » comme aujourd'hui. Fiche au montant nul ou négatif : jamais rattachée, dite. Fiche non écrite : son montant est retenu dans les factures connues",
+   "piege": true
+  },
+  {
+   "cas": "Paiement en banque de la facture qui solde le 408",
+   "attendu": "Jamais relié ni « prouvé » : le crédit du 401 est « à prouver », la ligne de banque reste « à prouver » avec le 401 débité ; aucune charge, le 408 n'est pas touché par la banque",
+   "piege": true
+  },
+  {
+   "cas": "Société sans réglage de 408 (FCI)",
+   "attendu": "Rien ne change ; le grand livre de N-1 n'est même pas lu",
+   "piege": true
+  },
+  {
+   "cas": "Exercice ouvert par le FEC (2025 et avant)",
+   "attendu": "Mêmes écritures, mêmes statuts, même contenu rangé, aucune lecture de plus",
+   "piege": true
+  },
+  {
+   "cas": "Journal rangé : contenu et sources",
+   "attendu": "sources.gl_ouverture donne la clé exacte du grand livre, seulement s'il a été lu ; sinon le champ est absent, même pas vide. config/forme-journaux.json l'accepte déjà par « .sources.* » : un test le prouve, sa version et VERSION_JOURNAL ne changent pas. Aucun montant ni libellé au journal public",
+   "piege": true
+  },
+  {
+   "cas": "Après les égalités exactes, il reste une seule ligne au 408 et une ou plusieurs factures",
+   "attendu": "Total des factures restantes plus grand que la ligne : 408 soldé, surplus en charge, « à prouver ». Total plus petit (acompte, facture partielle ou provision trop forte) : 408 débité du seul montant des factures, charge nulle, le reste demeure au 408 et est dit « facture à venir ou provision à reprendre, à prouver ». Jamais de diminution de charge automatique, en cours d'année comme à la clôture",
+   "piege": true
+  },
+  {
+   "cas": "Acompte puis solde du bilan (400 + 500 pour une ligne de 900), la juridique (600) pas arrivée",
+   "attendu": "Les deux factures soldent la ligne de 900, charge nulle, 600 restent au 408. Aujourd'hui : charge de -600",
+   "piege": true
+  },
+  {
+   "cas": "Toutes les lignes du 408 déjà soldées, une facture de plus citant la clôture d'avant",
+   "attendu": "Écrite en charge entière, « à prouver », dite « charge non provisionnée » ; le 408 reste à zéro, jamais débiteur",
+   "piege": true
+  },
+  {
+   "cas": "Une même facture porte des lignes de la clôture d'avant et des lignes de l'exercice ou sans clôture",
+   "attendu": "Part de N-1 (prorata H.T./T.T.C.) rattachée par la règle commune ; le reste en charge de l'exercice, « à prouver » car le partage est calculé ; les crédits du 401 font exactement le T.T.C. Part non rattachable : facture entière pas écrite, part de l'exercice comprise, T.T.C. entier retenu",
+   "piege": true
+  },
+  {
+   "cas": "Écart d'un centime dû à l'arrondi (deux lignes au 408 arrondies séparément pour une facture commune, ou prorata d'une facture mixte)",
+   "attendu": "L'égalité exacte est cherchée d'abord ; sinon un écart d'un centime au plus vaut égalité pour le rattachement : 408 soldé, ce centime au compte de charge, au débit ou au crédit, « à prouver ». C'est la seule diminution de charge permise. Deux centimes : pas une égalité",
+   "piege": true
+  },
+  {
+   "cas": "Avoir du fournisseur daté de l'exercice, avec ou sans clôture citée, du même montant T.T.C. qu'une facture citant la clôture d'avant (facture annulée puis refaite)",
+   "attendu": "L'avoir et une seule facture de ce montant ne sont pas écrits : ils s'annulent, montants retenus, « à prouver ». La facture refaite suit la règle commune. Ni charge négative, ni 408 soldé deux fois",
+   "piege": true
+  },
+  {
+   "cas": "Avoir d'un autre montant alors qu'une facture citant la clôture d'avant n'est pas écrite",
+   "attendu": "Avoir pas écrit non plus, retenu et dit : seul, il créerait une charge négative. Si toutes ces factures sont écrites : avoir sans clôture écrit « à prouver » comme aujourd'hui",
+   "piege": true
+  },
+  {
+   "cas": "Paiement en banque au fournisseur, alors qu'il reste une ligne au 408 ou que le 408 n'a aucun détail, et qu'une facture prouvée de l'exercice a le même montant",
+   "attendu": "Pas relié si une ligne restante du 408 (ou, sans détail, une ligne 408 de l'ouverture) est au moins égale au paiement : il peut régler la facture pas encore lue. « À prouver », « autre dette possible ». Si toutes les lignes restantes sont plus petites : règle existante",
+   "piege": true
+  },
+  {
+   "cas": "Facture citant la clôture N-1 mais datée de N+1, ou facture de N citant N-2",
+   "attendu": "Pas écrite dans N, « à prouver », retenue ; la ligne reste au 408 au 31/12/N. Dans N+1, la ligne ancienne n'est pas un crédit du 31/12/N : aucun détail, raison dite",
+   "piege": true
+  },
+  {
+   "cas": "Facture datée de N-1, reçue ou payée en N, alors que le cabinet l'a mise au 408",
+   "attendu": "Pas écrite dans N, comme aujourd'hui ; le 408 reste ouvert et dit non soldé ; le paiement reste « à prouver » ; aucune charge en N",
+   "piege": true
+  },
+  {
+   "cas": "Le compte 408 porte un autre numéro au grand livre du cabinet que dans l'appli (table reprise)",
+   "attendu": "Même table appliquée au numéro lu avant de comparer ; compte final différent du compte de config : aucun détail",
+   "piege": true
+  },
+  {
+   "cas": "Facture non écrite ou écrite plus tard, journal refait",
+   "attendu": "Le rattachement est recalculé en entier à chaque passage, sans mémoire du précédent : quand toutes les factures sont arrivées, les totaux sont les mêmes quel que soit l'ordre d'arrivée",
+   "piege": true
+  },
+  {
+   "cas": "Ouverture lue sans aucun compte 408",
+   "attendu": "Le grand livre de N-1 n'est pas lu, rien ne change",
+   "piege": true
+  }
+ ],
+ "pannes": {
+  "reponse_illisible": "Écriture du 408 marquée « refus », sans date, ou avec un montant illisible, quelle que soit sa date : aucun détail, même si la somme des autres crédits tombe sur le solde ; raison dite. Les refus sont donc comptés, pas sautés comme dans ecrituresGlDe. Écriture illisible sur un autre compte : sans effet",
+  "service_sature": "Lecture du grand livre qui échoue : erreur, aucun journal rangé, rouge, comme les autres lectures ; relancer suffit",
+  "donnee_absente": "Jeu cité absent, un de ses documents absent, ou écritures d'un autre texte que celui du document : aucun détail (jamais une liste partielle), rien n'est soldé, raison dite"
+ },
+ "avis_avant_code": {
+  "relecteur": "a7b2c4a6cf4977d0b",
+  "verdict": "pro",
+  "avis": "Premier avis « non » : le calcul groupé créait des charges négatives (acompte, avoir, facture attendue), le paiement et les refus de lecture étaient mal décrits. Vrai regles408 et vrai journal essayés sur données inventées. Ses textes sont recopiés tels quels : « il devient pro sans nouvelle relecture si les textes ci-dessous sont recopiés tels quels ». Limite qu'il demande d'écrire : une première facture supérieure à la seule ligne restante peut concerner une prestation non provisionnée ; la charge est alors provisoirement trop faible et se corrige à l'arrivée de la facture attendue. Textes sûrs : C. com. L123-19, L123-20, R123-174 ; numéros PCG du 408 non vérifiés"
+ },
+ "controles": {
+  "etapes_avant": {
+   "ok": true,
+   "preuve": "66a et 66c-1 en ligne ; 66c-2 (journal-provisoire-1) relu « pro », en recette, ce lot part de sa version"
+  },
+  "fichiers_libres": {
+   "ok": true,
+   "preuve": "Le fil FCI a confirmé le 24/12/2026 qu'il n'a plus qu'un petit lot ouvert (71h), sur d'autres lignes de compta/faits/journal-entite.js ; ce lot touche le passage du 408 de ce fichier, api/_compta_journal_entite.js, compta/preuves/ouverture-lue.js, compta/faits/ouverture-journal.js, et un module neuf pour la règle de rattachement ; compta/faits/od-fin.js › regles408 reste inchangé"
+  },
+  "donnees_acces": {
+   "ok": true,
+   "preuve": "Écritures des grands livres 2025 des deux sociétés lues en base le 24/12/2026 ; tests sur données inventées"
+  },
+  "risques": {
+   "ok": true,
+   "preuve": "Une charge comptée deux fois ou négative : cas de la facture seule en cours d'année. Journal 2025 changé sans le vouloir : contenu comparé avant et après"
+  },
+  "retour_arriere": {
+   "ok": true,
+   "preuve": "git revert du lot : le 408 redevient « non soldé, fournisseur non reconnu » ; rien d'autre ne lit le champ ajouté"
+  }
+ }
+}

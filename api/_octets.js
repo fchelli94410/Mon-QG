@@ -70,12 +70,13 @@ export function compteur({ adresse, dire = console.log }) {
       if (!c.appels) process.once('exit', () => dire(bilan()));
       c.appels++; c.envoye += corps ? Buffer.byteLength(corps) : 0;
     },
-    /** @param {string | null | undefined} enTete */
+    /** rend la mesure de cet appel et le total du programme, pour le plafond @param {string | null | undefined} enTete */
     async fini(enTete) {
       const b = lireEnTete(enTete), t = await lire(adresse);
       c.finis++; if (t) c.recu = Math.max(c.recu, t.octets);
       if (!b) c.sansMesure++; else { c.base += b.octets; if (!b.requetes) c.sansLecture++; }
       if (c.finis % 200 === 0) dire(`${bilan()} (en cours)`);
+      return { mesure: b ? b.octets : null, hebergement: c.recu + c.envoye };
     }
   };
 }

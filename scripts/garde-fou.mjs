@@ -4,9 +4,12 @@
 //                                      cycle (config/transfert.json) ; un passage à la main laisse la place des nuits qui restent
 //   node scripts/garde-fou.mjs fin     écrit les octets du passage dans le NOM d'une pièce jointe GitHub (gardée 35 jours) : le total
 //                                      se lit sans l'appli ni la base, et ne coûte rien
+//   node scripts/garde-fou.mjs debut-compta | fin-compta   même chose pour les quatre robots compta (lot arret-compta-2) : place accordée
+//                                      au passage, tenue appel par appel par compta/preuves/plafond.js
 // Sans accord écrit dans GARDE_FOU, scripts/lire-base.mjs refuse tout appel. Journal public : des nombres d'octets et des phrases fixes.
 import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { lireAccord, pris } from '../compta/preuves/plafond.js';
 
 const JOUR = 86_400_000, MO = 1e6;
 const minuit = (/** @type {number} */ t) => Math.floor(t / JOUR) * JOUR;
@@ -59,23 +62,26 @@ export function passagesDe(liste) {
   return [...vus.values()];
 }
 
-/** Toutes les pièces jointes (GitHub ne promet pas leur ordre) ; null après 3 essais. @param {any} env */
-export async function lirePassages(env) {
+/** Une liste entière de GitHub, page par page ; null après 3 essais. @param {any} env @param {string} chemin @param {string} cle */
+async function lireListe(env, chemin, cle) {
   for (let essai = 1; essai <= 3; essai++) {
     try {
       const l = [];
       for (let page = 1; ; page++) {
-        const r = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/actions/artifacts?per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${env.GH_TOKEN}`, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20_000) });
+        const r = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/actions/${chemin}per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${env.GH_TOKEN}`, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20_000) });
         const j = await r.json();
-        if (!r.ok || !Array.isArray(j.artifacts) || !Number.isInteger(j.total_count)) throw new Error('liste illisible');
-        l.push(...j.artifacts);
-        if (page * 100 >= j.total_count) return passagesDe(l);
-        if (!j.artifacts.length || page >= 200) throw new Error('liste incomplète');
+        if (!r.ok || !Array.isArray(j[cle]) || !Number.isInteger(j.total_count)) throw new Error('liste illisible');
+        l.push(...j[cle]);
+        if (page * 100 >= j.total_count) return l;
+        if (!j[cle].length || page >= 200) throw new Error('liste incomplète');
       }
     } catch { if (essai < 3) await new Promise((ok) => setTimeout(ok, 1000 * Number(env.LIRE_PAUSE ?? 10))); }
   }
   return null;
 }
+
+/** Toutes les pièces jointes (GitHub ne promet pas leur ordre) ; null = illisible. @param {any} env */
+export async function lirePassages(env) { const l = await lireListe(env, 'artifacts?', 'artifacts'); return l && passagesDe(l); }
 
 /** Octets écrits par scripts/lire-base.mjs, une ligne par réponse ; null si vide ou si une ligne est abîmée : jamais 0 en silence. @param {string} texte */
 export function totalOctets(texte) {
@@ -83,6 +89,42 @@ export function totalOctets(texte) {
   let t = 0;
   for (const l of texte.split('\n').filter(Boolean)) { const n = / (\d+)$/.exec(l); if (!n) return null; t += Number(n[1]); }
   return t;
+}
+
+/** Réglages des robots compta, ou erreur : un plafond absent n'est jamais « pas de plafond ». @param {any} config */
+export function reglagesCompta(config) {
+  const r = config && config.compta;
+  for (const k of ['passe_mo', 'jour_mo', 'nuit_mo', 'robots_de_nuit', 'appel_mo']) if (!r || !(Number.isFinite(r[k]) && r[k] > 0)) throw new Error('config/transfert.json : plafond compta absent ou illisible');
+  if (r.appel_mo > r.passe_mo || r.passe_mo > r.jour_mo) throw new Error('config/transfert.json : plafonds compta dans le désordre');
+  return /** @type {{ passe_mo: number, jour_mo: number, nuit_mo: number, robots_de_nuit: number, appel_mo: number }} */ (r);
+}
+
+/** Passages compta comptés, lus dans les noms, main de ce dépôt seulement. @param {any[]} liste */
+export function passagesCompta(liste) {
+  const vus = new Map();
+  for (const a of liste) {
+    const m = /^transfert-compta-(\d{1,12})-(nuit|main)-\d+$/.exec(String(a.name)), w = a.workflow_run, le = Date.parse(a.created_at);
+    if (m && w && w.head_branch === 'main' && w.repository_id && w.head_repository_id === w.repository_id && Number.isFinite(le)) vus.set(a.id, { octets: Number(m[1]), nuit: m[2] === 'nuit', le, passage: w.id });
+  }
+  return [...vus.values()];
+}
+
+const ROBOTS_COMPTA = /^\.github\/workflows\/compta-(classement|journal|intermediaires|archive)\.yml(@|$)/;
+/** Autres passages compta en cours sur main. @param {any[]} liste @param {any} moi numéro de ce passage */
+export const enCoursCompta = (liste, moi) => new Set(liste.filter((p) => ROBOTS_COMPTA.test(String(p.path)) && p.head_branch === 'main' && String(p.id) !== String(moi)).map((p) => p.id)).size;
+
+/**
+ * Place accordée à un passage compta : ce qui reste du jour (UTC), une place entière gardée pour chaque autre passage en cours ; le matin, un
+ * lancement à la main laisse celle des robots de nuit tant qu'ils ne sont pas tous passés. Liste illisible = refus, de nuit aussi.
+ * @param {{ maintenant: number, nuit: boolean, passages: ReturnType<typeof passagesCompta> | null, enCours: number | null, r: ReturnType<typeof reglagesCompta> }} o
+ */
+export function deciderCompta({ maintenant, nuit, passages, enCours, r }) {
+  if (!passages || enCours === null) return { ok: false, accorde: 0, duJour: 0, raison: 'total déjà pris illisible' };
+  const jour = minuit(maintenant), faits = passages.filter((p) => p.le >= jour), duJour = faits.reduce((s, p) => s + p.octets, 0);
+  const nuits = new Set(faits.filter((p) => p.nuit).map((p) => p.passage)).size;
+  const reserve = !nuit && maintenant - jour < JOUR / 2 && nuits < r.robots_de_nuit ? r.nuit_mo * MO : 0;
+  const accorde = Math.min(r.passe_mo * MO, r.jour_mo * MO - duJour - enCours * r.passe_mo * MO - reserve), ok = accorde >= r.appel_mo * MO;
+  return { ok, accorde: ok ? accorde : 0, duJour, raison: ok ? '' : 'plafond du jour' };
 }
 
 const erreur = (/** @type {string} */ m) => { console.log(`::error::${m}`); return 1; };
@@ -112,7 +154,35 @@ function fin(env) {
   return octets > prevu ? erreur('garde-fou : la sauvegarde a pris plus que sa taille prévue (config/transfert.json) ; la copie est gardée') : 0;
 }
 
+const lireReglagesCompta = () => reglagesCompta(JSON.parse(readFileSync(new URL('../config/transfert.json', import.meta.url), 'utf8')));
+
+/** @param {any} env @param {number} [maintenant] */
+async function debutCompta(env, maintenant = Date.now()) {
+  let r; try { r = lireReglagesCompta(); } catch { return erreur('garde-fou : config/transfert.json absent ou sans plafond compta, passage refusé'); }
+  // dans cet ordre : un passage qui finit entre les deux lectures est compté deux fois, jamais zéro
+  const runs = await lireListe(env, 'runs?status=in_progress&', 'workflow_runs'), l = runs && await lireListe(env, 'artifacts?', 'artifacts');
+  const enCours = runs && enCoursCompta(runs, env.GITHUB_RUN_ID), nuit = env.GITHUB_EVENT_NAME === 'schedule';
+  const d = deciderCompta({ maintenant, nuit, passages: l && passagesCompta(l), enCours, r });
+  if (l) console.log(`transfert compta : ${mo(d.duJour)} Mo pris ce jour sur ${r.jour_mo}, ${enCours} autre(s) passage(s) en cours ; place accordée à celui-ci : ${mo(d.accorde)} Mo`);
+  if (!d.ok) return erreur(`garde-fou : passage refusé avant tout appel à l’appli (${d.raison}, config/transfert.json)`);
+  // l'Archive (une fois par mois) n'est pas un des robots de chaque nuit : son passage ne rend pas leur place
+  writeFileSync(env.GARDE_COMPTA, JSON.stringify({ accorde: d.accorde, appel: r.appel_mo * MO, hebergement: 0, base: 0, enVol: 0, nuit: nuit && !/compta-archive\.yml@/.test(String(env.GITHUB_WORKFLOW_REF)) }));
+  return 0;
+}
+
+/** @param {any} env */
+function finCompta(env) {
+  if (!existsSync(env.GARDE_COMPTA)) { console.log('garde-fou : pas de place accordée au début, rien de pris, rien à compter'); return 0; }
+  let a = null; try { a = lireAccord(readFileSync(env.GARDE_COMPTA, 'utf8')); } catch { /* compté en entier plus bas */ }
+  const nuit = a ? a.nuit : env.GITHUB_EVENT_NAME === 'schedule', octets = Math.round(a ? pris(a) : lireReglagesCompta().passe_mo * MO);
+  if (octets || nuit) appendFileSync(env.GITHUB_OUTPUT, `nom=transfert-compta-${octets}-${nuit ? 'nuit' : 'main'}-${env.GITHUB_RUN_ATTEMPT || 1}\n`);
+  console.log(`transfert compta de ce passage : ${mo(octets)} Mo${a ? ` pour ${mo(a.accorde)} accordés` : ''}`);
+  if (!a) return erreur('garde-fou : compte du passage illisible, passage compté en entier');
+  return octets > a.accorde ? erreur('garde-fou : le passage a pris plus que sa place (un appel plus gros que prévu, config/transfert.json)') : 0;
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const quoi = process.argv[2];
-  process.exitCode = quoi === 'debut' ? await debut(process.env, process.env.MAINTENANT ? Number(process.env.MAINTENANT) * 1000 : undefined) : quoi === 'fin' ? fin(process.env) : erreur('garde-fou : ordre inconnu');
+  const env = process.env, maintenant = env.MAINTENANT ? Number(env.MAINTENANT) * 1000 : undefined;
+  /** @type {Record<string, () => number | Promise<number>>} */ const ORDRES = { debut: () => debut(env, maintenant), fin: () => fin(env), 'debut-compta': () => debutCompta(env, maintenant), 'fin-compta': () => finCompta(env) };
+  process.exitCode = await (ORDRES[process.argv[2]] || (() => erreur('garde-fou : ordre inconnu')))();
 }
