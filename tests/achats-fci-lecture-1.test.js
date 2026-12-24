@@ -96,7 +96,7 @@ test('achats-4 : fournisseur et destinataire : jamais choisis ni déduits', () =
   seul(honoraires({ fourn: 'IE1234567X' }), R.fournisseur);
   seul(honoraires({ fin: [`Partenaire ${groupe(AUTRE)}`] }), R.fournisseur);
   seul(tableau({ siret: '40000000600011' }), R.fournisseur);
-  ok(honoraires({ fin: [`Rappel ${F2}`, 'IBAN : FR76 0000 0000 0000 0000 0000 000', 'IBAN FR7630000000000000000000000'] })); // même n° sans espaces ; IBAN jamais pris
+  ok(honoraires({ fin: [`Rappel ${F2}`, 'IBAN : FR76 0000 0000 0000 0000 0000 000', 'IBAN FR7630000000000000000000000'] })); // même n° sans espaces ; IBAN jamais pris, tout est inventé
 });
 
 test('achats-5 : n° et dates', () => {
@@ -270,4 +270,17 @@ test('achats-17 : SIREN absent de la fiche de la société : rien lu, rien écri
   for (const n of ['2025-06-30 - Facture AB250001 - FCI.pdf', '2025-09-05 - Facture 00100001 - copie 2 - FCI.pdf', 'X Facture N° 00100001 05_09_2025.pdf', '2026-09-05 - Facture Exemple 00100001.pdf', 'Avoir 00100009.pdf']) assert.ok(re.test(n), n);
   for (const n of ['Facture.pdf', 'Relance 00100001.pdf', 'Facture 00100001.docx', 'Facture 12.pdf']) assert.ok(!re.test(n), n);
   assert.equal(LECTEURS['facture-recue'].version, 'facture-recue-v1');
+});
+
+test('achats-18 : contrôles que seul un cas étroit montre', () => {
+  assert.equal(refus(honoraires({ fourn: AUTRE, client: AUTRE }), R.fournisseur, R.destinataire).fournisseurTva, null); // même n° des deux côtés
+  const faux = `FR${NOUS.slice(2, 4) === '01' ? '02' : '01'}${SOC}`;
+  assert.equal(seul(honoraires({ client: faux }), R.destinataire).clientTva, null); // bon SIREN, clé fausse
+  const ligne = (t, x = '20') => `Prestation       Juin                         1,00         Jours             ${t}               ${x}               ${t}`;
+  seul(tableau({ lignes: [ligne('200,00'), ligne('0,00')] }), R.lignes); // inventé
+  seul(tableau({ lignes: [ligne('200,00', '10')] }), R.lignes); // inventé
+  const grand = { ht: '1 200,00', tva: '240,00', ttc: '1 440,00' }; // inventé
+  assert.deepEqual(refus(honoraires({ ...grand, lignes: ['   Honoraires                                         1.200,00'] }), R.montants).lignes, []); // inventé
+  seul(tableau({ detail: ['TVA2                  20            200,00           200,00                  40,00', 'Total                               200,00          200,00                  41,00'] }), R.taux); // inventé
+  seul(honoraires({ lignes: ['   Honoraires : comptes clôturant au 31/02/2024                                      100,00'] }), R.lignes); // inventé
 });
