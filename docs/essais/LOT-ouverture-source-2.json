@@ -1,0 +1,66 @@
+{
+ "lot": "ouverture-source-2",
+ "code": "53338e2956b1c83036d9e3fad12fb5ae18cc784e",
+ "cas": [
+  {
+   "cas": "Location meublée 2025, cinq comptes suivis (sources contrôlées « bonne » en base le 24/12 au lot ouverture-source-1).",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : la même fonction a rendu « bonne » pour les cinq comptes, lue en base au lot ouverture-source-1 ; ici, rangée par le vrai rangement : ok vrai, une pièce par banque, écriture d'ouverture inchangée (base en mémoire)"
+  },
+  {
+   "cas": "Compte ouvert après le 1er janvier.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : état « sans-ouverture », aucune raison de plus à la validation"
+  },
+  {
+   "cas": "Le solde imprimé et les opérations d'avant le 1er janvier ne refont pas l'ouverture.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : état « inconnue », ok faux, journal rangé, écriture d'ouverture inchangée, validation bloquée"
+  },
+  {
+   "cas": "Jeu des relevés calculé avec d'autres règles ou d'autres comptes.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : ok faux avec sa raison, aucun compte, validation bloquée"
+  },
+  {
+   "cas": "Le jeu « releves » de N ou de N-1 change pendant le calcul.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « entrees-changees » pour l'une et l'autre année, rien d'écrit ; le module reçoit le jeu du journal"
+  },
+  {
+   "cas": "Ancien journal rangé avant ce lot, sans la rubrique.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : rubrique retirée : champ absent, pas validable"
+  },
+  {
+   "cas": "Vrai rangement jugé par la liste des champs, pour chaque état (bonne, sans ouverture, inconnue, jeu refusé).",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : aucun champ inconnu pour chaque état"
+  },
+  {
+   "cas": "Arrêt du calcul (relevés absents ou illisibles, classement périmé…).",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : même valeur rangée, module pas appelé"
+  },
+  {
+   "cas": "Rien n'a changé entre deux passages.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : « deja », aucune écriture"
+  },
+  {
+   "cas": "Journal validé figé, puis rubrique différente et mêmes écritures.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : année validée : écritures intactes, rubrique rangée"
+  },
+  {
+   "cas": "Compte fermé avant l'exercice, sans relevé.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : aucune entrée inventée pour un compte absent du jeu"
+  },
+  {
+   "cas": "Une opération du relevé du 1er janvier est illisible dans la table, à chaque passage.",
+   "conforme": true,
+   "resultat": "tests/ouverture-source-branche.test.js, réussi le 24/12 : opération illisible : « inconnue », journal rangé ; lecture ratée : rien d'écrit"
+  }
+ ]
+}
