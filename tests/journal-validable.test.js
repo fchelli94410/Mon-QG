@@ -14,7 +14,7 @@ import { AN, D, P, idDe, monde } from './monde-sans-justificatif.js';
 const req = createRequire(import.meta.url), CALCUL = 'c'.repeat(64), FIN = '2031-12-31', APRES = '2032-01-01';
 /** location meublée dont tous les intermédiaires sont des plateformes : seul cas validable tant que le papier des autres n'est pas rangé */
 const PF = copie(REGLAGES); PF.journaux.lmnp.intermediaires = Object.fromEntries(Object.entries(PF.journaux.lmnp.intermediaires).filter(([f]) => JEUX_PLATEFORMES.includes(f)));
-const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs'];
+const RUBRIQUES = ['dotations', 'interets-courus', 'sejours-a-recevoir', 'charges-d-avance', 'dettes-fournisseurs', 'sorties'];
 const ligne = (/** @type {string} */ compte, debit = 0, credit = 0, statut = 'reliee') => ({ compte, aux: null, debit, credit, statut, raison: null });
 const ecriture = (/** @type {any[]} */ lignes, date = '2031-05-04') => ({ date, origine: 'banque', lignes });
 const soldes = (/** @type {any} */ cfg) => Object.entries(cfg.comptes).map(([compte, num]) => ({ compte, num, date: FIN, attendu: 5, journal: 5, egal: true })); // inventé
