@@ -30,6 +30,14 @@
   "virement": "^(\\d\\d )?((reglement|acompte)( par)? virement)\\b",
   "report": "^immeuble\\b"
  },
+ "preuve": {
+  "_source": "Lot A26j-4 (24/12/2026) : ce qui laisse à prouver une ligne d'un mois payé. taux : pourcentage et sa seule base en fin de libellé, lus sur le libellé imprimé, pour qu'une base ne soit pas prise pour une année.",
+  "loyer_du_mois": "^loyer du (\\d\\d) (\\d{4})$",
+  "autre_periode": "\\b(?:rappel|regul|complement|retard|arrier|anter|preced|dernier|passe|exercice|annee|solde)",
+  "autre_annee_possible": "^(regul|taxe)",
+  "taux": "\\s\\d+(?:[.,]\\d+)?\\s*%\\s*(?:x|sur)\\s*\\d+(?:[ .,]\\d{3})*(?:[.,]\\d\\d?)?\\s*$",
+  "mois": "janvier|janv|jan|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|sep|octobre|oct|novembre|nov|decembre|dec"
+ },
  "delai_banque_jours": 45,
  "delai_virement_jours": 10
 }

@@ -3,11 +3,13 @@
 //  - lignes d'un jeu « gerant » recopiées, jamais recalculées ; montant signé = crédit − débit du compte rendu (+ : dû au propriétaire) ;
 //  - le loyer n'est écrit que si sa nature est lue : lignes « détail » placées avant leur total, ou lignes « pour mémoire » du mois, au centime ;
 //  - nature non lue, travaux, double compte non exclu : rien d'écrit, ligne listée dans « ecartees » avec sa raison ;
+//  - gérant à récapitulatif : lignes d'un mois payé en banque au centime « reliée » (lot A26j-4, journal-gerants-mois.js) ;
 //  - chaque ligne de recette ou de dépense finit dans une seule case : écrite, partagée, compensée, déjà au 467 ou écartée.
 import { createRequire } from 'node:module';
 import { memeBien } from '../../api/_meme_bien.js';
 import { VERSION_GERANT } from '../faits/gerant.js';
 import { partsAutresLots } from './journal-gerants-lots.js';
+import { doutesCharge, doutesLoyer, moisPayes } from './journal-gerants-mois.js';
 import { compteLoyer, finDeMois, motifDe } from './journal-plateformes.js';
 import { net } from './joindre.js';
 import { dateOk } from './ligne-fec.js';
@@ -15,7 +17,7 @@ import { dateOk } from './ligne-fec.js';
 const req = createRequire(import.meta.url);
 const CFG = req('../../config/journal-gerants.json'), SOURCES = req('../../config/intermediaires.json').sources, REGLES = req('../../config/classement.json').regles;
 const JOURNAL_OD = req('../../config/fin-lmnp.json').regularisation.journal_od;
-export const VERSION_JOURNAL_GERANTS = 'journal-gerants-3';
+export const VERSION_JOURNAL_GERANTS = 'journal-gerants-4';
 export const JEUX_GERANTS = Object.freeze(Object.keys(CFG.gerants));
 /** jeux à lire : comptes rendus, puis récapitulatifs des virements (lot A77k) */
 export const JEUX_LUS_GERANTS = Object.freeze([...JEUX_GERANTS, ...JEUX_GERANTS.flatMap((id) => (CFG.gerants[id].recapitulatif ? [CFG.gerants[id].recapitulatif.jeu] : []))]);
@@ -30,6 +32,7 @@ const COMPTE = Object.fromEntries(Object.entries(CFG.compte).map(([k, v]) => [k,
 const NATURES = CFG.natures.map((/** @type {any} */ n) => ({ ...n, motif: n.motif && re(n.motif), exclus: n.exclus && re(n.exclus) }));
 const IGNORES = new Set([...CFG.appel.syndics, ...CFG.appel.mots]);
 
+const LOYER_ECRIT = 'loyer', TVA_ECRITE = 'TVA sur honoraires';
 const objet = (/** @type {any} */ x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const entier = (/** @type {any} */ n) => Number.isSafeInteger(n);
 const parTexte = (/** @type {string} */ a, /** @type {string} */ b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -89,7 +92,7 @@ function refus(id, e) {
 /** soldes imprimés : chaque mois, début + recettes et dépenses + virements = fin ; chaque début = la fin du mois d'avant
  * @param {Map<string, any[]>} parMois @param {number} an */
 function soldesImprimes(parMois, an) {
-  const mois = [...parMois.keys()].sort(parTexte), virements = [], ecarts = [], inconnues = [], fins = new Map();
+  const mois = [...parMois.keys()].sort(parTexte), virements = [], ecarts = [], inconnues = [], debuts = new Map(), fins = new Map();
   let debut = null, fin = null, suivi = mois.length === 12 && mois.every((m, i) => m === `${an}-${String(i + 1).padStart(2, '0')}`);
   for (const m of mois) {
     const ls = /** @type {any[]} */ (parMois.get(m)).filter((l) => l.controlee && (l.sens === 'credit' || l.sens === 'debit') && entier(l.montant));
@@ -99,13 +102,14 @@ function soldesImprimes(parMois, an) {
     virements.push(...vs);
     if (ouvre.length !== 1 || !soldes.length) { suivi = false; ecarts.push({ periode: m, ecart: null }); continue; }
     const d = signe(ouvre[0]), f = signe(soldes[soldes.length - 1]), ecart = d + somme([...ls.filter((l) => l.classe === 'recette' || l.classe === 'depense'), ...vs], signe) - f;
+    debuts.set(m, d);
     if (ecart) ecarts.push({ periode: m, ecart });
     if (fin !== null && fin !== d) { suivi = false; ecarts.push({ periode: m, ecart: d - fin }); }
     if (debut === null) debut = d;
     fin = f;
     if (!ecart && soldes.length === 1) fins.set(m, f);
   }
-  return { debut, fin, mois: mois.length, suivi: suivi && !ecarts.length && !inconnues.length, ecarts, virements, inconnues, fins };
+  return { debut, fin, mois: mois.length, suivi: suivi && !ecarts.length && !inconnues.length, ecarts, virements, inconnues, debuts, fins };
 }
 
 /** nombre de virements imprimés sans leur ligne de banque, et de lignes de banque sans virement imprimé @param {any[]} imprimes @param {any[]} banque */
@@ -119,12 +123,31 @@ function rapprocher(imprimes, banque) {
   return { absents_de_la_banque: absents, non_imprimes: libres.length };
 }
 
+/** statut des écritures d'un gérant à récapitulatif : reliées si le mois est payé et si rien ne reste à lire sur la ligne ; montants inchangés
+ * @param {{ o: any, l: any, m: number, quoi: string, reserves: (string | undefined)[] }[]} aStatuer dans l'ordre du compte rendu @param {(p: string) => string | null} mois @param {Map<string, any[]>} parMois @param {number} an @param {boolean} partPrivee */
+function statuer(aStatuer, mois, parMois, an, partPrivee) {
+  const loyers = new Map(aStatuer.filter((x) => x.quoi === LOYER_ECRIT).map((x) => [x.l.periode, doutesLoyer(x.m, (parMois.get(x.l.periode) || []).filter((l) => l.sens === 'memoire'), x.l.periode)]));
+  /** @type {string | null} */ let honoraires = null; // la TVA suit le doute de ses honoraires
+  for (const x of aStatuer) {
+    const p = x.l.periode, impaye = mois(p), loyer = loyers.has(p) ? loyers.get(p) : 'loyer du mois non écrit';
+    /** @type {string | null | undefined} */ let doute = loyer;
+    if (x.quoi !== LOYER_ECRIT) {
+      const propre = x.quoi === TVA_ECRITE ? honoraires || (x.m >= 0 ? doutesCharge(x.m, '', an) : null) : doutesCharge(x.m, x.reserves.some(Boolean) ? '' : x.l.libelle, an); // une réserve propre dit déjà pourquoi
+      if (x.quoi !== TVA_ECRITE) honoraires = propre;
+      doute = propre || (loyer && `charge d'un mois au loyer non prouvé (${loyer})`);
+    }
+    const reste = x.quoi !== LOYER_ECRIT || impaye || doute ? x.reserves : []; // loyer prouvé : provisions et charges refacturées comprises, écrites au 706 par la règle
+    const raison = [impaye && `compte rendu du gérant, mois non prouvé payé : ${impaye}`, doute, ...reste, partPrivee ? 'part privée à répartir' : ''].filter(Boolean).join(' ; ') || null, statut = raison ? 'a-prouver' : 'reliee';
+    x.o.statut = statut; for (const j of x.o.lignes) Object.assign(j, { statut, raison });
+  }
+}
+
 /** @param {string} id @param {any} e */
 function famille(id, e) {
   const { an } = e, g = CFG.gerants[id], source = SOURCES.find((/** @type {any} */ s) => s.id === id), jeu = (e.jeux || {})[id];
   /** @type {any} */ const f = { famille: id, gerant: true, etat: 'complete', raisons: [], lignes: 0, net: 0, ecrites: 0, partagees: 0, compensees: 0, deja_au_467: 0, ecartees: 0, net_ecrit: 0, net_deja: 0, net_ecarte: 0,
     lectures: 0, soldes: null, attendu: null, causes: [], biens: [String((source && source.faits.bien) || id)] };
-  /** @type {any[]} */ const od = [], ecartees = [];
+  /** @type {any[]} */ const od = [], ecartees = [], aStatuer = [];
   const fermer = (/** @type {string} */ etat, /** @type {string} */ raison) => ({ f: { ...f, etat, raisons: [raison], causes: ['comptes rendus du gérant non écrits'] }, od: [], ecartees: [] });
   const incomplet = (/** @type {string} */ r) => { f.etat = 'incomplete'; if (!f.raisons.includes(r)) f.raisons.push(r); };
   if (jeu === null || jeu === undefined) return fermer('absente', 'jeu de faits absent');
@@ -149,7 +172,7 @@ function famille(id, e) {
     const x = { statut: 'a-prouver', raison: ['compte rendu du gérant, virement à rapprocher de la banque', ...reserves, partPrivee ? 'part privée à répartir' : ''].filter(Boolean).join(' ; ') };
     const jambe = (/** @type {string} */ c, /** @type {number} */ s) => ({ compte: c, debit: Math.max(s, 0), credit: Math.max(-s, 0), ...x });
     od.push({ journal: JOURNAL_OD, date: finDeMois(l.periode), piece: `${id} ${l.periode}`, source: `gerant|${an}|${l.fait}`, lib: `Compte rendu du gérant ${l.periode} : ${quoi}`, statut: 'a-prouver', lignes: [jambe(e.comptes[id], m), jambe(contre, -m)] });
-    f.net_ecrit += m;
+    f.net_ecrit += m; aStatuer.push({ o: od[od.length - 1], l, m, quoi, reserves });
   };
 
   /** @type {Map<string, any[]>} */ const parMois = new Map();
@@ -168,7 +191,7 @@ function famille(id, e) {
     if (bons.length !== lus.length && (!partage || !bons.length)) return ecarter(l, 'nature d\'un détail non lue : dépôt de garantie, indemnité ou frais refacturés possibles');
     const s = somme(bons, (d) => d.montant);
     if (bons.length === lus.length) f.ecrites += 1; else { f.partagees += 1; for (const d of lus) if (!bons.includes(d)) lister({ ...d, sens: 'credit' }, 'détail d\'un total écrit en partie, nature non lue : dépôt de garantie, indemnité ou frais refacturés possibles'); }
-    if (s) ecrire(l, compte, s, 'loyer', ['provisions et charges refacturées comprises']);
+    if (s) ecrire(l, compte, s, LOYER_ECRIT, ['provisions et charges refacturées comprises']);
   };
 
   for (const [periode, ls] of [...parMois].sort(([a], [b]) => parTexte(a, b))) {
@@ -215,7 +238,7 @@ function famille(id, e) {
       const double = bq.charges.some((/** @type {any} */ u) => Math.abs(u.montant) === Math.abs(m) && memeOuNonLu(u.bien) && jours(u.date, jourDe(l)) <= CFG.delai_banque_jours) || fins.includes(Math.abs(m));
       if (double) { ecarter(l, 'charge du même montant en banque ou en fin d\'année : double compte non exclu'); continue; }
       f.ecrites += 1; if (n) avant = { nature: n, montant: Math.abs(m), libelle: t };
-      ecrire(l, nature.compte, m, tva ? 'TVA sur honoraires' : nature.id, [nature.reserve, nature.appel && copro ? 'appels peut-être payés aussi en banque' : '']);
+      ecrire(l, nature.compte, m, tva ? TVA_ECRITE : nature.id, [nature.reserve, nature.appel && copro ? 'appels peut-être payés aussi en banque' : '']);
     }
     if (details.length) incomplet('détails sans total imprimé');
   }
@@ -229,7 +252,7 @@ function famille(id, e) {
   if (g.autres_lots !== false) {
     // part des autres lots (lot A77k) : écrite mois par mois ; solde attendu seulement si les 12 mois sont rapprochés et si le lot n'a rien d'ouvert au 1er janvier
     const p = g.recapitulatif ? partsAutresLots({ an, id, recapitulatif: g.recapitulatif, jeu: (e.jeux || {})[g.recapitulatif.jeu] || null, compte: e.comptes[id], exploitant: String(e.exploitant || ''), journal: JOURNAL_OD, virements: bq.gerant.filter((/** @type {any} */ u) => !pris.has(u)), douteux: bq.douteux, fins: s.fins, imprimes: s.virements }) : null;
-    if (p) { od.push(...p.od); f.autres_lots = p.resume; }
+    if (p) { od.push(...p.od); f.autres_lots = p.resume; statuer(aStatuer, moisPayes({ an, jeu: v, parMois, soldes: s, resume: p.resume, payes: p.payes, gerant: bq.gerant, douteux: bq.douteux, classement: e.classement, banque: e.banque, motif: motifDe(id), delai: CFG.delai_banque_jours, fenetre: g.recapitulatif.delai_jours }), parMois, an, partPrivee); }
     const janvier = s.virements.filter((l) => l.periode === `${an}-01` && anneeDe(libelle(l)) === String(an - 1)), solde = !s.debut || somme(janvier, signe) === -s.debut;
     const repris = !Array.isArray(e.ouvertures) || e.ouvertures.some((/** @type {any} */ o) => o && String(o.compte) === e.comptes[id] && (o.debit || 0) !== (o.credit || 0));
     if (!p || !p.complet) f.causes.push('part des lots hors location meublée dans les virements du gérant, à sortir vers le compte de l\'exploitant');
