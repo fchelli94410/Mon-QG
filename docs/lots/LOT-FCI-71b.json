@@ -1,0 +1,89 @@
+{
+ "lot": "FCI-71b",
+ "objet": "FEC brouillard FCI et Chelsy : libellé d'un compte absent du FEC N-1 lu au grand livre de l'exercice, ou PCG pour les comptes créés par la config",
+ "auteur": "Claude, fil « Vérifier FCI et Chelsy 2025 »",
+ "relecteur": "agents indépendants aa1391af9df6d1188 puis ae0a5d212ea6284c4",
+ "verdict": "pro",
+ "graves": 0,
+ "base": "60b6b9c54df5cd4683f4ec95642e81a144022df3",
+ "relu": "a7f9f7e2721e7a9a2543fe6c2f45588eaf2dd5e8",
+ "rapport": "docs/lots/LOT-FCI-71b-relecture.md",
+ "rapport_sha256": "af53459a1af8747fe32df278a066e26d3421403c1e896d52915ee3e59c8b074d",
+ "refus": [],
+ "regles_comptables": [],
+ "changements_methode": [],
+ "fin": {
+  "points": [
+   {
+    "demande": "Étape 71 (ordre du coordinateur du 24/12/2026 3 h 39 UTC) : forme du FEC de FCI et Chelsy ; préparer et régler les comptes sans libellé dans un autre fichier que journal-entite.js (ordre de 3 h 44 UTC).",
+    "fait": true,
+    "preuve": "Réglé dans compta/preuves/forme-fec.js et api/_compta_fec_forme.js, journal-entite.js non touché ; tests/fci-71b-libelles.test.js"
+   },
+   {
+    "demande": "Libellé d'un compte absent du FEC de l'exercice précédent : lu dans le grand livre de l'exercice déjà rangé, ou, pour un compte créé par la configuration de la société seulement, libellé du plan comptable général écrit avec sa source ; jamais deviné.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 1 à 10, 5 bis et rangement ; liste PCG avec sa source dans config/journal-entites.json › libelles_pcg"
+   }
+  ],
+  "cas": [
+   {
+    "cas": "Compte absent du FEC N-1 dont le grand livre de l'exercice imprime un libellé (vrai cas : 8 comptes sur 9, FCI et Chelsy).",
+    "fait": true,
+    "preuve": "Base réelle lue sans rien écrire (jeux gl-fci:2025 et gl-chelsy:2025, lecteur gl-entite-v4 = version de config) : libellé présent pour FCI 467000, 455870, 706006, 706005 et Chelsy 580000, 467000, 623800, 635400, aucun compte imprimé deux fois ; tests/fci-71b-libelles.test.js cas 1 et test de rangement : dit « libelle-gl-n »"
+   },
+   {
+    "cas": "Compte d'attente créé par la configuration (cfg.attente), absent du FEC N-1 et sans libellé au grand livre (vrai cas FCI, 13 lignes).",
+    "fait": true,
+    "preuve": "Base réelle : FCI 471000 sans libellé au grand livre ; config FCI attente = 471000 ; tests/fci-71b-libelles.test.js cas 2 : libellé PCG de la liste fermée, dit « libelle-pcg »"
+   },
+   {
+    "cas": "Compte présent dans le FEC N-1.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 3 : compte du FEC N-1 inchangé, aucun dit, le grand livre n'est pas lu pour lui"
+   },
+   {
+    "cas": "Compte renuméroté par la config (correspondance, alternatives, reprise), y compris un collectif 401 ou 411 de N-1 contre 401000 ou 411000.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 4 : compte renuméroté = « libelle-a-verifier », ni grand livre ni PCG"
+   },
+   {
+    "cas": "Compte présent au grand livre avec deux libellés différents, ou libellé vide.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 5 et 6, cas 5 bis : libellé vide = « compte-sans-libelle » ; compte imprimé deux fois au grand livre (a_prouver du lecteur) = « libelle-ambigu »"
+   },
+   {
+    "cas": "Compte absent du FEC N-1 et du grand livre, et qui n'est pas un compte créé par la config.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 5 et 6 : compte sans aucune source et non créé par la config = « compte-sans-libelle »"
+   },
+   {
+    "cas": "Compte créé par la config mais présent au grand livre avec un libellé.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 7 : 580000 créé par la config et présent au grand livre = libellé du grand livre d'abord"
+   },
+   {
+    "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 8 : grand livre absent, illisible, sans totaux ou d'une autre version du lecteur = aucun libellé emprunté ; rangement sans jeu gl : sources.gl = null ; d'une autre version : sources.gl = null aussi (test de rangement, après relecture)"
+   },
+   {
+    "cas": "Liste PCG de la config mal formée.",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 9 : liste PCG mal formée (4 formes) = erreur « libelles-pcg-illisibles », liste ignorée"
+   },
+   {
+    "cas": "Location meublée (LMNP).",
+    "fait": true,
+    "preuve": "tests/fci-71b-libelles.test.js cas 10 : appel sans grand livre ni liste PCG (branche location meublée inchangée, api/_compta_fec_forme.js) = comportement d'avant"
+   }
+  ],
+  "pannes": {
+   "reponse_illisible": "tests/fci-71b-libelles.test.js cas 8 : grand livre illisible, sans totaux, d'une autre version ou a_prouver mal formé = ignoré, sources.gl null",
+   "service_sature": "Lecture du jeu gl en panne : jeuDe lève, Promise.all échoue, réponse lecture-ratee, rien d'écrit (chemin existant, tests/compta-fec-forme.test.js)",
+   "donnee_absente": "tests/fci-71b-libelles.test.js rangement : grand livre absent = sources.gl null, comportement d'avant ; compte sans source = compte-sans-libelle"
+  },
+  "tests": "TZ=Europe/Paris node --test sur les 55 fichiers qui touchent la forme du FEC : 855 réussis, 0 échec réel (2 « échecs » = fichiers JSON pris par la recherche, pas des tests)",
+  "retour_arriere": "git revert des commits du lot : la forme revient à forme-fec-2 et sera recalculée au passage suivant du robot",
+  "controle_en_ligne": "Après le robot « Journal de banque » : base-fec-forme:fci:2025 et base-fec-forme:chelsy:2025, sources.version forme-fec-3, sources.gl rempli, erreurs sans « compte-sans-libelle » (39 → 0), dits libelle-gl-n et libelle-pcg ; lecture seule"
+ }
+}
