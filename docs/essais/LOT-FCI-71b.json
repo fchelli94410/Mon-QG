@@ -1,0 +1,56 @@
+{
+ "lot": "FCI-71b",
+ "code": "377b321c998c5854f871393b3703495adea71831",
+ "cas": [
+  {
+   "cas": "Compte absent du FEC N-1 dont le grand livre de l'exercice imprime un libellé (vrai cas : 8 comptes sur 9, FCI et Chelsy).",
+   "conforme": true,
+   "resultat": "Base réelle lue sans rien écrire (jeux gl-fci:2025 et gl-chelsy:2025, lecteur gl-entite-v4 = version de config) : libellé présent pour FCI 467000, 455870, 706006, 706005 et Chelsy 580000, 467000, 623800, 635400, aucun compte imprimé deux fois ; tests/fci-71b-libelles.test.js cas 1 et test de rangement : dit « libelle-gl-n »"
+  },
+  {
+   "cas": "Compte d'attente créé par la configuration (cfg.attente), absent du FEC N-1 et sans libellé au grand livre (vrai cas FCI, 13 lignes).",
+   "conforme": true,
+   "resultat": "Base réelle : FCI 471000 sans libellé au grand livre ; config FCI attente = 471000 ; tests/fci-71b-libelles.test.js cas 2 : libellé PCG de la liste fermée, dit « libelle-pcg »"
+  },
+  {
+   "cas": "Compte présent dans le FEC N-1.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 3 : compte du FEC N-1 inchangé, aucun dit, le grand livre n'est pas lu pour lui"
+  },
+  {
+   "cas": "Compte renuméroté par la config (correspondance, alternatives, reprise), y compris un collectif 401 ou 411 de N-1 contre 401000 ou 411000.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 4 : compte renuméroté = « libelle-a-verifier », ni grand livre ni PCG"
+  },
+  {
+   "cas": "Compte présent au grand livre avec deux libellés différents, ou libellé vide.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 5 et 6, cas 5 bis : libellé vide = « compte-sans-libelle » ; compte imprimé deux fois au grand livre (a_prouver du lecteur) = « libelle-ambigu »"
+  },
+  {
+   "cas": "Compte absent du FEC N-1 et du grand livre, et qui n'est pas un compte créé par la config.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 5 et 6 : compte sans aucune source et non créé par la config = « compte-sans-libelle »"
+  },
+  {
+   "cas": "Compte créé par la config mais présent au grand livre avec un libellé.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 7 : 580000 créé par la config et présent au grand livre = libellé du grand livre d'abord"
+  },
+  {
+   "cas": "Grand livre de l'exercice absent, illisible ou d'une autre version.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 8 : grand livre absent, illisible, sans totaux ou d'une autre version du lecteur = aucun libellé emprunté ; rangement sans jeu gl : sources.gl = null"
+  },
+  {
+   "cas": "Liste PCG de la config mal formée.",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 9 : liste PCG mal formée (4 formes) = erreur « libelles-pcg-illisibles », liste ignorée"
+  },
+  {
+   "cas": "Location meublée (LMNP).",
+   "conforme": true,
+   "resultat": "tests/fci-71b-libelles.test.js cas 10 : appel sans grand livre ni liste PCG (branche location meublée inchangée, api/_compta_fec_forme.js) = comportement d'avant"
+  }
+ ]
+}
