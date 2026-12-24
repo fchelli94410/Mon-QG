@@ -1,21 +1,21 @@
 {
  "lot": "robot-dit-ouverture-1",
- "code": "a684847a8155be4d7a68192c4e2ff5a8468e3be4",
+ "code": "76307d341cee8ec5fc1920c2c955b6ca7542777f",
  "cas": [
   {
    "cas": "FCI 2026, 486 repris",
    "conforme": true,
-   "resultat": "tests/journal-provisoire.test.js, données inventées : « 0 compte 486 non repris » ajouté à la ligne, sortie 0."
+   "resultat": "tests/cca-ouverture.test.js, données inventées : vrai passage provisoire, 486 repris : 0 ; tests/journal-provisoire.test.js, données inventées : « 0 compte(s) 486 (charges payées d'avance) non repris » ajouté à la ligne, sortie 0."
   },
   {
    "cas": "Un ou plusieurs 486 non repris",
    "conforme": true,
-   "resultat": "tests/journal-provisoire.test.js, données inventées : nombre 2 dit, sans numéro de compte ni alarme, sortie 0 ; tests/cca-ouverture.test.js, données inventées : grand livre non cité, un compte compté."
+   "resultat": "tests/journal-provisoire.test.js, données inventées : nombre 2 dit, sans numéro de compte ni alarme, sortie 0 ; tests/cca-ouverture.test.js, données inventées : vrai passage provisoire, grand livre non cité ou absent : 1."
   },
   {
    "cas": "Chelsy 2026, pas de 486",
    "conforme": true,
-   "resultat": "tests/cca-ouverture.test.js, données inventées : ouverture sans 486 : 0."
+   "resultat": "tests/cca-ouverture.test.js, données inventées : vrai passage provisoire de la société sans réglage, ouverture sans 486 : 0."
   },
   {
    "cas": "Appli plus ancienne que le robot : nombre absent de la réponse",
@@ -40,12 +40,12 @@
   {
    "cas": "Ouverture qui cite un jeu de deux grands livres, les deux documents et leurs lignes présents en base",
    "conforme": true,
-   "resultat": "tests/cca-ouverture.test.js, données inventées : deux documents présents : jeu lu, aucun document ni ligne lus, clé gardée dans les sources, 1 compte compté, cause « en double » ; pour le 408, tests/detail-408-ouverture.test.js, cause identique."
+   "resultat": "tests/cca-ouverture.test.js, données inventées : deux documents présents : jeu lu, aucun document ni ligne lus, clé gardée dans les sources, 1 compte compté, cause « plusieurs grands livres différents » ; tests/detail-408-ouverture.test.js : même essai pour le 408, aucun détail, aucun document lu, même cause."
   },
   {
    "cas": "Ouverture qui cite un jeu d'un seul grand livre",
    "conforme": true,
-   "resultat": "tests/cca-ouverture.test.js et tests/detail-408-ouverture.test.js d'avant toujours verts : un seul grand livre, mêmes écritures."
+   "resultat": "tests/cca-ouverture.test.js et tests/detail-408-ouverture.test.js d'avant toujours verts : un seul grand livre, mêmes écritures ; clés comparées avant et après par le relecteur, identiques. Quand le grand livre cité manque, seul le texte de la cause change, donc le journal est rangé une fois de plus, sans chiffre changé."
   },
   {
    "cas": "Exercice jugé (2025), journal définitif",
