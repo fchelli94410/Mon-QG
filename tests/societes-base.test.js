@@ -2,7 +2,7 @@
 // sans OneDrive. Données INVENTÉES (dépôt public) ; réglages du dépôt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createSign, generateKeyPairSync } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { cleFin, cleJeu, creerFaits, stockageMemoire } from '../api/_faits.js';
@@ -16,6 +16,8 @@ import { configReleves, rangerClassementEntite } from '../api/_compta_faits_rele
 import { comptesDe } from '../api/_compta_journal.js';
 import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { reglesDe } from '../compta/faits/banque-entite.js';
+import compta from '../api/compta.js';
+import { DEPOT } from '../api/_config.js';
 import { ACCES_COMPTA, opAutorisee } from '../api/_compta_acces.js';
 
 const req = createRequire(import.meta.url), JOURNAL = req('../config/journal-entites.json');
@@ -59,14 +61,17 @@ const demander = (/** @type {string} */ E, /** @type {any} */ b, code = CODE, pl
 test('préparation : chaque société réglée passe depuis la base ; inventaire égal à celui du passage complet, 2e demande sans rien de nouveau', async () => {
   assert.ok(SOCIETES.length >= 2 && avecInventaire);
   for (const E of SOCIETES) {
-    const b = await apresComplet(E), r = await demander(E, b);
+    const b = await apresComplet(E), ancien = `classement-${E.toLowerCase()}`;
+    await b.poser(ancien, AN, { regle: 'classement d’avant le changement de règle', lignes: [] });
+    const r = await demander(E, b);
     assert.ok(r.ok, `${E} ${JSON.stringify(r)}`);
     assert.equal(r.jeux, jeuxAttendus(E, AN).length);
     assert.equal(r.ranges[`gl-${E.toLowerCase()} ${AN}`], '2026-01-01');
     assert.ok(r.classement.ok, JSON.stringify(r.classement)); assert.equal(r.classement.lignes, 1);
     assert.deepEqual(r.inventaire && { ok: r.inventaire.ok, compteurs: r.inventaire.compteurs }, b.inventaire ? { ok: b.inventaire.ok, compteurs: b.inventaire.compteurs } : null);
     if (E === avecInventaire) assert.equal(r.inventaire.ecrites, 0, 'même inventaire : rien de nouveau');
-    assert.ok(b.ecrits.some((k) => k.startsWith(`jeu:classement-${E.toLowerCase()}:`)));
+    assert.ok(b.ecrits.some((k) => k.startsWith(`jeu:${ancien}:`)));
+    assert.equal(/** @type {any} */ (await b.faits.jeuActif(ancien, AN)).valeur.lignes.length, 1, 'le classement neuf remplace l’ancien');
     b.ecrits.length = 0;
     assert.ok((await demander(E, b)).ok);
     assert.deepEqual(b.ecrits, [], 'mêmes jeux : rien d’écrit');
@@ -150,8 +155,15 @@ test('robot : rouge et arrêt sur refus, classement ou journal ; rouge sans arr�
   assert.equal(deux.n, 0); assert.deepEqual(deux.attentes, [30e3, 60e3]);
   const jamais = await passer({ societebase: perdue });
   assert.equal(jamais.n, 1); assert.deepEqual(jamais.ops, ['societebase', 'societebase', 'societebase']);
+  assert.match((await passer({ journalentite: { ...jr, controlesOk: false } })).texte, /journal /);
   // société dont l'inventaire est réglé : absent de la réponse = rouge
   const s = serveur(); assert.equal(await passageSociete(AN, avecInventaire, { appel: s.appel, dire: () => {}, code: CODE, cfg: { pieces: {} } }), 1);
+});
+
+test('robot : société sans plaquette réglée = liasse sautée et dite, comme au passage complet', async () => {
+  const s = serveur(); /** @type {string[]} */ const t = [];
+  assert.equal(await passageSociete(AN, SANS_INV, { appel: s.appel, dire: (x) => t.push(x), code: CODE, cfg: { pieces: { [SANS_INV]: { gl: {} } } } }), 0);
+  assert.ok(!s.vus.some((v) => v.op === 'liasseentite')); assert.match(t.join('\n'), /liasse appli .* aucun réglage, sautée/);
 });
 
 test('robot : lancements refusés en clair', () => {
@@ -165,8 +177,8 @@ test('accès et réglages : robot « Journal de banque » seul, avant la demande
   for (const [wf, bon] of /** @type {[string, boolean][]} */ ([['journal', true], ['classement', false], ['intermediaires', false], ['garde', false]])) assert.equal(opAutorisee('societebase', `x/y/.github/workflows/compta-${wf}.yml@refs/heads/main`), bon, wf);
   assert.equal(codeRefuse(CODE, () => CODE), null); assert.equal(codeRefuse('x', () => CODE).code, 'code-different');
   const route = lire('api/compta.js'), jeton = route.indexOf('jetonServeur(');
-  for (const op of ['societebase', ...CALCULS.slice(0, 3)]) { const i = route.indexOf(`if (op === '${op}'`); assert.ok(i > 0 && i < jeton, op); assert.equal(route.split(`if (op === '${op}'`).length, 2, op); }
-  assert.ok(route.indexOf('rangerLiasseEntite(an, entite)') < jeton && route.indexOf('codeRefuse(b.code)') < route.indexOf('rangerJournalEntite(an, entite)'));
+  for (const op of ['societebase', ...CALCULS]) { const i = route.indexOf(`if (op === '${op}'`); assert.ok(i > 0 && i < jeton, op); assert.equal(route.split(`if (op === '${op}'`).length, 2, op); }
+  assert.ok(route.indexOf('codeRefuse(code)') < route.indexOf("if (op === 'journalentite'"));
   for (const op of ['fecfaits', 'piecesentite', 'releves']) assert.ok(route.indexOf(`if (op === '${op}'`) > jeton, op);
   const y = lire('.github/workflows/compta-journal.yml');
   assert.match(y, /depuis_la_base:[\s\S]*?type: choice\n\s+options: \['non', 'oui'\]\n\s+default: 'non'/);
@@ -181,4 +193,28 @@ test('accès et réglages : robot « Journal de banque » seul, avant la demande
   const b = await apresComplet(avecInventaire); await demander(avecInventaire, b);
   const j = await rangerJournalEntite(AN, avecInventaire, { faits: b.faits, base: async () => [], maintenant: SOIR });
   assert.ok(j.ok); assert.equal(j.lignesBanque, 1);
+});
+
+test('appli : sans jeton OneDrive, les opérations d’un passage depuis la base répondent, les autres refusent ; autre code ou autre robot refusé', async (t) => {
+  const cles = generateKeyPairSync('rsa', { modulusLength: 2048 }), b64 = (/** @type {any} */ x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
+  /** @type {string[]} */ const dehors = [];
+  t.mock.method(globalThis, 'fetch', async (/** @type {any} */ url) => {
+    if (String(url).startsWith('https://token.actions.githubusercontent.com/')) return { ok: true, json: async () => ({ keys: [{ ...cles.publicKey.export({ format: 'jwk' }), kid: 'essai' }] }) };
+    dehors.push(String(url)); throw new Error('aucune sortie dans un essai');
+  });
+  const demande = async (/** @type {string} */ q, /** @type {any} */ corps, wf = 'journal') => {
+    const s = Math.floor(Date.now() / 1000), corpsJeton = `${b64({ alg: 'RS256', kid: 'essai' })}.${b64({ iss: 'https://token.actions.githubusercontent.com', aud: 'mon-qg', repository: DEPOT, ref: 'refs/heads/main', exp: s + 60, nbf: s, job_workflow_ref: `${DEPOT}/.github/workflows/compta-${wf}.yml@refs/heads/main` })}`;
+    const jeton = `${corpsJeton}.${createSign('RSA-SHA256').update(corpsJeton).sign(cles.privateKey).toString('base64url')}`;
+    /** @type {any} */ const res = { statusCode: 200, corps: '', setHeader() {}, writeHead(/** @type {number} */ c) { res.statusCode = c; }, end(/** @type {any} */ x) { res.corps = String(x || ''); } };
+    await compta({ method: 'POST', url: `/api/compta?${q}&an=${AN}&entite=${SANS_INV}`, headers: { authorization: `Bearer ${jeton}` }, body: corps }, res);
+    return { statut: res.statusCode, ...JSON.parse(res.corps) };
+  };
+  for (const op of ['societebase', ...CALCULS]) {
+    const r = await demande(`op=${op}`, { code: 'autre' });
+    assert.equal(r.code, 'code-different', op); assert.equal(r.statut, 200, op);
+    assert.equal((await demande(`op=${op}`, { code: CODE }, 'intermediaires')).statut, 403, op);
+    if (op !== 'societebase') assert.doesNotMatch(JSON.stringify(await demande(`op=${op}`, {})), /OneDrive|code-different/, `${op} : sans empreinte, le calcul est tenté`);
+  }
+  for (const op of ['piecesentite&sorte=gl', 'fecfaits']) assert.match(String((await demande(`op=${op}`, {})).erreur), /OneDrive indisponible/, op);
+  assert.ok(!dehors.some((x) => /microsoft|graph/.test(x)), dehors.join(' '));
 });

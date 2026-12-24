@@ -98,7 +98,7 @@ async function repondre(req, res) {
     if (op === 'journal') return send(res, 200, await j.journalDuReleve(String(u.get('empreinte') || '')));
     const im = await import('./_compta_intermediaires.js');
     // étape 3 : pièces et lignes servies au seul robot « Comptes intermédiaires » (et au juge du journal pour lignes)
-    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'formefec', 'ouvertureentite', 'societebase', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
+    if (['lignes', 'pieces', 'piece', 'piecesbiens', 'piecebien', 'empreintes', 'fec', 'fecfaits', 'piecesentite', 'journalentite', 'liasseentite', 'formefec', 'ouvertureentite', 'plateformefaits', 'gerantfaits', 'facturefaits', 'relevefaits', 'avisfaits', 'mailspieces', 'mailpj', 'basebanque', 'piecesrobot', 'liassejuge'].includes(String(op)) && !/\/\.github\/workflows\/compta-(intermediaires|journal|classement)\.yml@refs\/heads\/main$/.test(String(chargeUtile(req).job_workflow_ref || ''))) {
       return send(res, 403, { ok: false, erreur: 'réservé au robot « Comptes intermédiaires »' });
     }
     if (op === 'lignes') return send(res, 200, await im.lignesDuJournal(Number(u.get('an'))));
@@ -141,14 +141,14 @@ async function repondre(req, res) {
     // l'empreinte de son code, refusée si le serveur n'a pas le même (le passage complet n'en envoie pas)
     if (op === 'societebase' && req.method === 'POST') return send(res, 200, await (await import('./_compta_societe_base.js')).preparerSociete({ an: Number(u.get('an')), entite: u.get('entite'), code: (await corps(req)).code }));
     if (['journalentite', 'ouvertureentite', 'formefec', 'liasseentite'].includes(String(op)) && req.method === 'POST') {
-      const b = await corps(req), an = Number(u.get('an')), entite = String(u.get('entite') || '');
-      if (b && b.code !== undefined) { const r = (await import('./_compta_societe_base.js')).codeRefuse(b.code); if (r) return send(res, 200, r); }
-      // lot C1 : journal en partie double (jeu journal-<e>) et comparaison au grand livre ; comptes seulement
-      if (op === 'journalentite') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(an, entite));
-      if (op === 'ouvertureentite') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(an, entite)); // lot ouverture-entites-2026-1
-      if (op === 'formefec') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(an, entite)); // étape 71
-      return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(an, entite)); // lot C2-2b2
+      const { code } = await corps(req), autre = code === undefined ? null : (await import('./_compta_societe_base.js')).codeRefuse(code);
+      if (autre) return send(res, 200, autre);
     }
+    // lot C1 : journal en partie double d'une entité (jeu journal-<e>) et comparaison au grand livre ; comptes seulement
+    if (op === 'journalentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_journal_entite.js')).rangerJournalEntite(Number(u.get('an')), String(u.get('entite') || '')));
+    if (op === 'formefec' && req.method === 'POST') return send(res, 200, await (await import('./_compta_fec_forme.js')).rangerFormeFec(Number(u.get('an')), String(u.get('entite') || ''))); // étape 71
+    if (op === 'ouvertureentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_ouverture_entite.js')).rangerOuvertureEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot ouverture-entites-2026-1
+    if (op === 'liasseentite' && req.method === 'POST') return send(res, 200, await (await import('./_compta_liasse_entite.js')).rangerLiasseEntite(Number(u.get('an')), String(u.get('entite') || ''))); // lot C2-2b2
     const { jetonServeur } = await import('./_tri.js');
     if (op === 'archive') {
       // lot 74a-archive : copies de sécurité des pièces notées (robot vérifié par opAutorisee) ; codes et nombres, ou un lien temporaire

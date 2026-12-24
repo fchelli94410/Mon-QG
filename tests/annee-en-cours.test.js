@@ -210,7 +210,7 @@ test('robot : année future et date illisible refusées, date simulée passée a
   assert.equal(an('--an=2026', '--date=2026-13-01').status, 1);
   const y = readFileSync('.github/workflows/compta-journal.yml', 'utf8');
   for (const s of ['charger', 'pieces-entite', 'avis']) assert.match(y, new RegExp(`${s}\\.mjs --an="\\$AN"[^\\n]*--date="\\$DATE"`), s);
-  assert.equal((y.match(/DATE: \$\{\{ inputs\.date \}\}/g) || []).length, 5);
+  assert.equal((y.match(/DATE: \$\{\{ inputs\.date \}\}/g) || []).length, 6);
   // l'empreinte de la liasse prend comptes-suivis.json : les rythmes n'y sont pas
   assert.ok(!JSON.stringify(SUIVIS.comptes).includes('rythme'));
   // le robot passe bien le jugement calculé, pas la valeur par défaut

@@ -19,7 +19,8 @@ import { VERSIONS } from '../compta/faits/pieces-entite.js';
 import { REGLES_JEU_RELEVES, VERSION_RELEVES } from '../compta/faits/releves.js';
 import { empreinteDuCode } from '../compta/preuves/empreinte-code.js';
 
-const JOURNAL = createRequire(import.meta.url)('../config/journal-entites.json');
+const req = createRequire(import.meta.url);
+const JOURNAL = req('../config/journal-entites.json');
 /** ordre des clés sans effet ; seule la forme compte @param {any} x */
 const canon = (x) => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
